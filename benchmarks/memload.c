@@ -21,8 +21,8 @@
  * half the threads, the program that is measured (or something else) took the cores, and the run was not under the full load.
  *
  * --nice N lowers the priority of the load (datapath's --stress-nice): the nice value N on Linux and macOS, and on Windows the class
- * below normal for 1 to 9 and idle for 10 and more. With threads on every logical processor, a nice load still takes the caches and the
- * memory from the program, but not most of its processor time.
+ * below normal for 1 to 9 and idle for 10 and more. It leaves the program little more processor time: on Irkela, a stress load on every
+ * logical processor kept 14.5 of 16 cores busy at idle and 14.7 at normal priority, and the game was as slow under either.
  *
  * Build: cc -O2 -o memload memload.c -lpthread (clang or MinGW on Windows: clang -O2 -o memload.exe memload.c). ab.py builds it itself.
  */
