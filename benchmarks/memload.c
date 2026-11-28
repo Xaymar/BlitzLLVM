@@ -2,7 +2,7 @@
  * memload: a steady load on the caches and the memory, for A/B runs (ab.py --load) that should show what a change costs on a machine
  * with less cache or slower memory than this one.
  *
- *     memload [--mode chase|stream|stress] [--kb N] [--threads N|all] [--cpus LIST] [--nice N] [--seconds N]
+ *     memload [--mode chase|stream|stress] [--kb N] [--threads N|N%|all] [--cpus LIST] [--nice N] [--seconds N]
  *
  * chase walks a random cycle through a buffer of --kb kilobytes, one cache line per step, so that every step is a miss of the levels
  * the buffer does not fit in: run on the other logical processor of the core that the program runs on (its SMT sibling), with a buffer
@@ -10,8 +10,10 @@
  * stream reads and writes the buffer from start to end, which takes the bandwidth of the memory.
  * stress is the load of the --stress option of datapath's benchmark (github.com/Xaymar/datapath): every round is a burst of work in
  * registers, then one pass that reads and writes one word of each cache line of the buffer (8 MB by default), then one read at a place
- * that the burst picked. It keeps all cores busy and the caches full of other data, and by default runs one unpinned thread on every
- * logical processor (--threads all), so that the program that is measured has to share the cores, the caches and the memory.
+ * that the burst picked. It keeps cores busy and the caches full of other data. By default it runs unpinned threads on 80% of the
+ * logical processors (--threads 80%, at least one), so that the program that is measured has to share the cores, the caches and the
+ * memory; every logical processor (--threads all, as datapath does) is a worst case that slows a game down far more than any real
+ * machine would. --threads N% asks for N percent of the logical processors in the other modes too.
  *
  * Every thread has a buffer of its own. --cpus pins thread i to the i-th logical processor of the list (such as 1,3,5), one thread for
  * each unless --threads says fewer; without it the system places --threads threads (1 by default). It runs for --seconds (0, the default, until it is stopped) and prints the steps per second of each thread at the
@@ -213,14 +215,14 @@ static int logical_processors(void)
 
 static void usage(void)
 {
-	fprintf(stderr, "usage: memload [--mode chase|stream|stress] [--kb N] [--threads N|all] [--cpus LIST] [--nice N] [--seconds N]\n");
+	fprintf(stderr, "usage: memload [--mode chase|stream|stress] [--kb N] [--threads N|N%%|all] [--cpus LIST] [--nice N] [--seconds N]\n");
 	exit(2);
 }
 
 int main(int argc, char** argv)
 {
 	enum mode mode = CHASE;
-	int       threads = 0, all = 0, cpus[MAX_THREADS], cpu_count = 0, nice_value = 0;
+	int       threads = 0, percent = 0, cpus[MAX_THREADS], cpu_count = 0, nice_value = 0;
 	double    kb = 0, seconds = 0;
 	for (int i = 1; i < argc; i += 2) {
 		const char* a = argv[i];
@@ -242,7 +244,12 @@ int main(int argc, char** argv)
 			kb = atof(v);
 		} else if (!strcmp(a, "--threads")) {
 			if (!strcmp(v, "all")) {
-				all = 1;
+				percent = 100;
+			} else if (v[0] && v[strlen(v) - 1] == '%') {
+				percent = atoi(v);
+				if (percent < 1 || percent > 100) {
+					usage();
+				}
 			} else {
 				threads = atoi(v);
 			}
@@ -267,8 +274,14 @@ int main(int argc, char** argv)
 	if (kb == 0) {
 		kb = (mode == STRESS) ? 8192 : 1024;
 	}
-	if (all || (!threads && !cpu_count && mode == STRESS)) {
-		threads = logical_processors(); // stress, like datapath's, takes every logical processor unless told otherwise.
+	if (!percent && !threads && !cpu_count && mode == STRESS) {
+		percent = 80; // Of the logical processors: all of them, as datapath does, is a worst case that no real machine sees.
+	}
+	if (percent) {
+		threads = logical_processors() * percent / 100;
+		if (threads < 1) {
+			threads = 1;
+		}
 	} else if (!threads) {
 		threads = cpu_count ? cpu_count : 1; // One thread for each listed processor.
 	}
