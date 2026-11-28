@@ -51,11 +51,16 @@ def main():
     args = runner.parse()
     if args.quick:
         args.windows = 2
-    files = [os.path.join(DRAW3D2, "userlibs", "Draw3D2.bb")]
+
     if runner.llvm:
         runner.flags += ["--userlibs-dir", os.path.join(DRAW3D2, "userlibs")]
     env = {"BENCH_WINDOWS": args.windows, "BENCH_ITEMS": args.items, "BENCH_IMAGES": os.path.join(DRAW3D2, "images")}
     with tempfile.TemporaryDirectory() as shim:
+        # The library goes next to the program under another name: on Windows and macOS, where names ignore case, Draw3D2.bb would
+        # replace draw3d2.bb itself.
+        library = os.path.join(shim, "draw3d2_library.bb")
+        shutil.copy(os.path.join(DRAW3D2, "userlibs", "Draw3D2.bb"), library)
+        files = [library]
         if platform.system() != "Windows":
             files.append(build_shim(shim))
         values = runner.run(env, "%d windows of %d items" % (args.windows, args.items), files)

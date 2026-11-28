@@ -21,7 +21,7 @@
 ; The original needs tests/draw3d2/userlibs/draw3d2.decls in its userlibs folder.
 Include "bench_compiler.bi"
 Include "bench_begin.bi"
-Include "Draw3D2.bb"
+Include "draw3d2_library.bb" ; tests/draw3d2/userlibs/Draw3D2.bb, which draw3d2.py copies under this name
 
 Global windows = Int(Env$("BENCH_WINDOWS", 10))
 Global items = Int(Env$("BENCH_ITEMS", 120))
