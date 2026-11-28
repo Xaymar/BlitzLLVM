@@ -114,7 +114,8 @@ listed logical processor.
   make the load light: on Irkela (Ryzen 7 7940HS, 16 logical processors) `--stress 0` took beyond.frontiers from 34 to 5.6 fps at
   idle priority as well as at normal priority, too slow for a run to finish, and its threads still kept 14.5 of 16 cores busy, so the
   cost was the shared caches, memory and SMT siblings and not processor time. If the runs do not finish, lower the
-  percentage or the count.
+  percentage or the count: on Irkela, 80% (12 threads) took the game to 7.4 fps with runs near the timeout, while `--stress 50%`
+  (9.6 fps) finished every run and showed the #744 stride difference as +2.98% against +1.51% unloaded.
 
 `memload` prints the rate of each thread at the end, and how many cores its threads kept busy on average, which says whether both
 builds had the same load; under half of its threads, it warns that the run was not under the full load. Numbers from runs under
