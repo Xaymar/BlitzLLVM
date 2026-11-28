@@ -1,0 +1,231 @@
+{
+ "label": "r00-original-dxwrapper",
+ "rev": "",
+ "date": "2026-11-28T16:53:00+00:00",
+ "compiler": "Compiler version:11.18:SoLoud Runtime version:11.18:SoLoud Debugger version:0.0: Linker version:11.18:SoLoud",
+ "wrapper": [
+  "License.txt",
+  "ddraw.dll",
+  "dxwrapper.dll",
+  "dxwrapper.ini"
+ ],
+ "runs": 3,
+ "set": "real",
+ "machine": {
+  "cpu": "AMD Ryzen 7 5800H",
+  "threads": 16,
+  "ram": "16 GB DDR4-3200",
+  "os": "Windows 11 Pro 26H2 (10.0.26300)",
+  "gpu": "AMD Radeon RX 6600M (8 GB)",
+  "baseline_gpu": "AMD Radeon Graphics (Vega 8, integrated, drives the display)",
+  "vram": "8 GB",
+  "renderer": "Vulkan, AMD Software: Adrenalin Edition 25.10.45.29 (driver 32.0.21045.29003, native)",
+  "baseline_gpu_short": "Vega iGPU",
+  "baselines": [
+   {
+    "file": "r00-original-dxwrapper.json",
+    "name": "Baseline: original Blitz3D 1.118 via DxWrapper 1.9.8700.25 (D3D9, RX 6600M)"
+   },
+   {
+    "file": "r00-original.json",
+    "name": "Original Blitz3D 1.118, native (Windows D3D7 layer, Vega iGPU)"
+   }
+  ],
+  "baseline_note": "Windows 10 and 11 run DirectX 1 to 8 through Microsoft's own built-in emulation layer on top of Direct3D 9, not through the GPU driver, and that layer's DirectDraw only sees the adapter that drives the display: on this laptop the Vega iGPU, so the original can not use the RX 6600M on its own. The native row is the original as it runs on this laptop today, through Windows' D3D7 layer on the Vega. The first baseline row runs the same program through DxWrapper 1.9.8700.25 (Dd7to9: its own Direct3D 7 to 9 layer, ddraw.dll next to the program), which can use the RX 6600M, the GPU of the BlitzLLVM rows. Both rows end on Direct3D 9, so they differ in the layer, not the API: on the Vega alone, DxWrapper drew the first 30 frames of the forest 18 times faster than Windows' layer (172 ms against 3123 ms per frame, the same picture). The DxWrapper row therefore flatters the original's engine, and the native row shows what it really does on this laptop. In the forest that cost grows with the triangle count (about 220 ns of single-thread CPU work per triangle in Windows' layer against about 10 ns in DxWrapper's; removing the bloom's back-buffer copies changed it by 0.1%), so the native row is slowest where most geometry is in view."
+ },
+ "benchmarks": {
+  "forest_full": {
+   "ms_avg": {
+    "value": 166.902,
+    "stdev": 0.0,
+    "runs": [
+     166.902
+    ],
+    "min": 166.902,
+    "max": 166.902,
+    "n": 1
+   },
+   "ms_p95": {
+    "value": 187.0,
+    "stdev": 0.0,
+    "runs": [
+     187.0
+    ],
+    "min": 187.0,
+    "max": 187.0,
+    "n": 1
+   },
+   "update_ms": {
+    "value": 40.376,
+    "stdev": 0.0,
+    "runs": [
+     40.376
+    ],
+    "min": 40.376,
+    "max": 40.376,
+    "n": 1
+   },
+   "tris": {
+    "value": 10023924.0,
+    "stdev": 0.0,
+    "runs": [
+     10023924.0
+    ],
+    "min": 10023924.0,
+    "max": 10023924.0,
+    "n": 1
+   },
+   "draws": {
+    "value": 0.0,
+    "stdev": 0.0,
+    "runs": [
+     0.0
+    ],
+    "min": 0.0,
+    "max": 0.0,
+    "n": 1
+   },
+   "_timer": "milliseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "0",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle": {
+   "ms_avg": {
+    "value": 46.295433333333335,
+    "stdev": 1.5477356891062923,
+    "runs": [
+     45.905,
+     48.001,
+     44.9803
+    ],
+    "min": 44.9803,
+    "max": 48.001,
+    "n": 3
+   },
+   "ms_p95": {
+    "value": 59.666666666666664,
+    "stdev": 2.0816659994661326,
+    "runs": [
+     59.0,
+     62.0,
+     58.0
+    ],
+    "min": 58.0,
+    "max": 62.0,
+    "n": 3
+   },
+   "ai_ms": {
+    "value": 0.5755556666666667,
+    "stdev": 0.013035424670233522,
+    "runs": [
+     0.59,
+     0.572,
+     0.564667
+    ],
+    "min": 0.564667,
+    "max": 0.59,
+    "n": 3
+   },
+   "pick_ms": {
+    "value": 3.6021099999999997,
+    "stdev": 0.018034001219917967,
+    "runs": [
+     3.61367,
+     3.58133,
+     3.61133
+    ],
+    "min": 3.58133,
+    "max": 3.61367,
+    "n": 3
+   },
+   "effects_ms": {
+    "value": 0.156667,
+    "stdev": 0.006000000000000005,
+    "runs": [
+     0.150667,
+     0.156667,
+     0.162667
+    ],
+    "min": 0.150667,
+    "max": 0.162667,
+    "n": 3
+   },
+   "collide_ms": {
+    "value": 35.9081,
+    "stdev": 1.5569896370881835,
+    "runs": [
+     35.504,
+     37.6273,
+     34.593
+    ],
+    "min": 34.593,
+    "max": 37.6273,
+    "n": 3
+   },
+   "physics_ms": {
+    "value": 0.000111111,
+    "stdev": 0.00019244989727978552,
+    "runs": [
+     0.000333333,
+     0.0,
+     0.0
+    ],
+    "min": 0.0,
+    "max": 0.000333333,
+    "n": 3
+   },
+   "render_ms": {
+    "value": 6.051333333333333,
+    "stdev": 0.010137664096493292,
+    "runs": [
+     6.04467,
+     6.063,
+     6.04633
+    ],
+    "min": 6.04467,
+    "max": 6.063,
+    "n": 3
+   },
+   "kills": {
+    "value": 503.0,
+    "stdev": 0.0,
+    "runs": [
+     503.0,
+     503.0,
+     503.0
+    ],
+    "min": 503.0,
+    "max": 503.0,
+    "n": 3
+   },
+   "shots": {
+    "value": 11410.0,
+    "stdev": 0.0,
+    "runs": [
+     11410.0,
+     11410.0,
+     11410.0
+    ],
+    "min": 11410.0,
+    "max": 11410.0,
+    "n": 3
+   },
+   "_timer": "milliseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "0",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle_physics": {
+   "error": "needs BlitzLLVM"
+  }
+ }
+}

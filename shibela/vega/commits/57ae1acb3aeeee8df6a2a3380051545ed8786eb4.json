@@ -1,0 +1,244 @@
+{
+ "commit": "57ae1acb3aeeee8df6a2a3380051545ed8786eb4",
+ "commits": [
+  "57ae1acb3aeeee8df6a2a3380051545ed8786eb4",
+  "002c4ed3680cb0241f7e303e46f297ead095136d",
+  "e6274567ad886e2d886a2db2591a93697fb9fbbc",
+  "c84b148a28b95ff9ae36b214ea7a3f5d8cccd64a"
+ ],
+ "subject": "Improve the BC1 and BC7 encoders of DDS files",
+ "date": "2026-10-31",
+ "label": "c0008-57ae1acb",
+ "rev": "57ae1acb3aeeee8df6a2a3380051545ed8786eb4",
+ "compiler": "Compiler version:2026.11.28.24486 Runtime version:2026.11.28.24486",
+ "wrapper": [],
+ "runs": 3,
+ "set": "real",
+ "machine": {
+  "cpu": "AMD Ryzen 7 5800H",
+  "threads": 16,
+  "ram": "16 GB DDR4-3200",
+  "os": "Windows 11 Pro 26H2 (10.0.26300)",
+  "gpu": "AMD Radeon RX 6600M (8 GB)",
+  "baseline_gpu": "AMD Radeon Graphics (Vega 8, integrated, drives the display)",
+  "vram": "8 GB",
+  "renderer": "Vulkan, AMD Software: Adrenalin Edition 25.10.45.29 (driver 32.0.21045.29003, native)",
+  "baseline_gpu_short": "Vega iGPU",
+  "baselines": [
+   {
+    "file": "r00-original-dxwrapper.json",
+    "name": "Baseline: original Blitz3D 1.118 via DxWrapper 1.9.8700.25 (D3D9, RX 6600M)"
+   },
+   {
+    "file": "r00-original.json",
+    "name": "Original Blitz3D 1.118, native (Windows D3D7 layer, Vega iGPU)"
+   }
+  ],
+  "baseline_note": "Windows 10 and 11 run DirectX 1 to 8 through Microsoft's own built-in emulation layer on top of Direct3D 9, not through the GPU driver, and that layer's DirectDraw only sees the adapter that drives the display: on this laptop the Vega iGPU, so the original can not use the RX 6600M on its own. The native row is the original as it runs on this laptop today, through Windows' D3D7 layer on the Vega. The first baseline row runs the same program through DxWrapper 1.9.8700.25 (Dd7to9: its own Direct3D 7 to 9 layer, ddraw.dll next to the program), which can use the RX 6600M, the GPU of the BlitzLLVM rows. Both rows end on Direct3D 9, so they differ in the layer, not the API: on the Vega alone, DxWrapper drew the first 30 frames of the forest 18 times faster than Windows' layer (172 ms against 3123 ms per frame, the same picture). The DxWrapper row therefore flatters the original's engine, and the native row shows what it really does on this laptop. In the forest that cost grows with the triangle count (about 220 ns of single-thread CPU work per triangle in Windows' layer against about 10 ns in DxWrapper's; removing the bloom's back-buffer copies changed it by 0.1%), so the native row is slowest where most geometry is in view."
+ },
+ "benchmarks": {
+  "forest_full": {
+   "ms_avg": {
+    "value": 127.503,
+    "stdev": 2.1952419001103234,
+    "runs": [
+     130.01,
+     125.925,
+     126.574
+    ],
+    "min": 125.925,
+    "max": 130.01,
+    "n": 3
+   },
+   "ms_p95": {
+    "value": 150.833,
+    "stdev": 4.097654451024396,
+    "runs": [
+     155.497,
+     147.811,
+     149.191
+    ],
+    "min": 147.811,
+    "max": 155.497,
+    "n": 3
+   },
+   "update_ms": {
+    "value": 19.8283,
+    "stdev": 1.0793304081698059,
+    "runs": [
+     21.0702,
+     19.1167,
+     19.298
+    ],
+    "min": 19.1167,
+    "max": 21.0702,
+    "n": 3
+   },
+   "tris": {
+    "value": 10026105.0,
+    "stdev": 0.0,
+    "runs": [
+     10026105.0,
+     10026105.0,
+     10026105.0
+    ],
+    "min": 10026105.0,
+    "max": 10026105.0,
+    "n": 3
+   },
+   "draws": {
+    "value": 1517.0,
+    "stdev": 0.0,
+    "runs": [
+     1517.0,
+     1517.0,
+     1517.0
+    ],
+    "min": 1517.0,
+    "max": 1517.0,
+    "n": 3
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "2",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle": {
+   "ms_avg": {
+    "value": 9.049913333333334,
+    "stdev": 0.026020871110193463,
+    "runs": [
+     9.0549,
+     9.02176,
+     9.07308
+    ],
+    "min": 9.02176,
+    "max": 9.07308,
+    "n": 3
+   },
+   "ms_p95": {
+    "value": 18.494,
+    "stdev": 0.041581245772584034,
+    "runs": [
+     18.541,
+     18.479,
+     18.462
+    ],
+    "min": 18.462,
+    "max": 18.541,
+    "n": 3
+   },
+   "ai_ms": {
+    "value": 0.6276653333333333,
+    "stdev": 0.003364135599724446,
+    "runs": [
+     0.631377,
+     0.624817,
+     0.626802
+    ],
+    "min": 0.624817,
+    "max": 0.631377,
+    "n": 3
+   },
+   "pick_ms": {
+    "value": 4.621626666666667,
+    "stdev": 0.019840681271905376,
+    "runs": [
+     4.61789,
+     4.60392,
+     4.64307
+    ],
+    "min": 4.60392,
+    "max": 4.64307,
+    "n": 3
+   },
+   "effects_ms": {
+    "value": 0.022865466666666667,
+    "stdev": 0.002301142273596602,
+    "runs": [
+     0.0254037,
+     0.0209157,
+     0.022277
+    ],
+    "min": 0.0209157,
+    "max": 0.0254037,
+    "n": 3
+   },
+   "collide_ms": {
+    "value": 3.025063333333333,
+    "stdev": 0.0025238132524678662,
+    "runs": [
+     3.02482,
+     3.02267,
+     3.0277
+    ],
+    "min": 3.02267,
+    "max": 3.0277,
+    "n": 3
+   },
+   "physics_ms": {
+    "value": 4.277776666666667e-05,
+    "stdev": 1.0715236643832628e-06,
+    "runs": [
+     4.2e-05,
+     4.23333e-05,
+     4.4e-05
+    ],
+    "min": 4.2e-05,
+    "max": 4.4e-05,
+    "n": 3
+   },
+   "render_ms": {
+    "value": 0.7530953333333333,
+    "stdev": 0.0030587239714190213,
+    "runs": [
+     0.755815,
+     0.749784,
+     0.753687
+    ],
+    "min": 0.749784,
+    "max": 0.755815,
+    "n": 3
+   },
+   "kills": {
+    "value": 507.0,
+    "stdev": 0.0,
+    "runs": [
+     507.0,
+     507.0,
+     507.0
+    ],
+    "min": 507.0,
+    "max": 507.0,
+    "n": 3
+   },
+   "shots": {
+    "value": 12006.0,
+    "stdev": 0.0,
+    "runs": [
+     12006.0,
+     12006.0,
+     12006.0
+    ],
+    "min": 12006.0,
+    "max": 12006.0,
+    "n": 3
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "2",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle_physics": {
+   "error": "build failed: llvm: AppData/Local/Temp/tmpt_o8pnud/spacebattle_compiler.bi:14:9: error: 6 functions don't exist: CreatePhysicsBody, PhysicsAngularVelocity, PhysicsDeterministic, PhysicsGravity, PhysicsLinearVelocity, PhysicsUpdate.\n\tbody = CreatePhysicsBody(2, 1, 32, 0, 0)\n\t       ^-------------------------------- HERE"
+  }
+ }
+}

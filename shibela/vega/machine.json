@@ -1,0 +1,14 @@
+{
+    "gpu":  "AMD Radeon Graphics (Vega 8, integrated, drives the display)",
+    "baselines":  [
+                      {
+                          "file":  "r00-original-dxwrapper.json",
+                          "name":  "Baseline: original Blitz3D 1.118 via DxWrapper 1.9.8700.25 (D3D9, Vega iGPU)"
+                      },
+                      {
+                          "file":  "../r00-original.json",
+                          "name":  "Original Blitz3D 1.118, native (Windows D3D7 layer, Vega iGPU)"
+                      }
+                  ],
+    "note":  "BlitzLLVM (Vulkan) and both baselines on the Vega 8 iGPU, a stand-in for very weak, netbook-class systems. The native original is too slow for the 3000 frames of the forest: over its first 600 frames it averages 2300 ms per frame (0.43 fps, two runs on 28 Nov 2026 that agree to 0.03%)."
+}

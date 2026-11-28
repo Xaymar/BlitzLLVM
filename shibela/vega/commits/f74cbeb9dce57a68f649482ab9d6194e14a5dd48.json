@@ -1,0 +1,242 @@
+{
+ "commit": "f74cbeb9dce57a68f649482ab9d6194e14a5dd48",
+ "commits": [
+  "f74cbeb9dce57a68f649482ab9d6194e14a5dd48",
+  "502251a851cc32a76291262825f44cf693031367"
+ ],
+ "subject": "Raise the lightmaps of a level to 1 - gamma like the original",
+ "date": "2026-10-30",
+ "label": "c0007-f74cbeb9",
+ "rev": "f74cbeb9dce57a68f649482ab9d6194e14a5dd48",
+ "compiler": "Compiler version:2026.11.28.23671 Runtime version:2026.11.28.23671",
+ "wrapper": [],
+ "runs": 3,
+ "set": "real",
+ "machine": {
+  "cpu": "AMD Ryzen 7 5800H",
+  "threads": 16,
+  "ram": "16 GB DDR4-3200",
+  "os": "Windows 11 Pro 26H2 (10.0.26300)",
+  "gpu": "AMD Radeon RX 6600M (8 GB)",
+  "baseline_gpu": "AMD Radeon Graphics (Vega 8, integrated, drives the display)",
+  "vram": "8 GB",
+  "renderer": "Vulkan, AMD Software: Adrenalin Edition 25.10.45.29 (driver 32.0.21045.29003, native)",
+  "baseline_gpu_short": "Vega iGPU",
+  "baselines": [
+   {
+    "file": "r00-original-dxwrapper.json",
+    "name": "Baseline: original Blitz3D 1.118 via DxWrapper 1.9.8700.25 (D3D9, RX 6600M)"
+   },
+   {
+    "file": "r00-original.json",
+    "name": "Original Blitz3D 1.118, native (Windows D3D7 layer, Vega iGPU)"
+   }
+  ],
+  "baseline_note": "Windows 10 and 11 run DirectX 1 to 8 through Microsoft's own built-in emulation layer on top of Direct3D 9, not through the GPU driver, and that layer's DirectDraw only sees the adapter that drives the display: on this laptop the Vega iGPU, so the original can not use the RX 6600M on its own. The native row is the original as it runs on this laptop today, through Windows' D3D7 layer on the Vega. The first baseline row runs the same program through DxWrapper 1.9.8700.25 (Dd7to9: its own Direct3D 7 to 9 layer, ddraw.dll next to the program), which can use the RX 6600M, the GPU of the BlitzLLVM rows. Both rows end on Direct3D 9, so they differ in the layer, not the API: on the Vega alone, DxWrapper drew the first 30 frames of the forest 18 times faster than Windows' layer (172 ms against 3123 ms per frame, the same picture). The DxWrapper row therefore flatters the original's engine, and the native row shows what it really does on this laptop. In the forest that cost grows with the triangle count (about 220 ns of single-thread CPU work per triangle in Windows' layer against about 10 ns in DxWrapper's; removing the bloom's back-buffer copies changed it by 0.1%), so the native row is slowest where most geometry is in view."
+ },
+ "benchmarks": {
+  "forest_full": {
+   "ms_avg": {
+    "value": 135.49166666666667,
+    "stdev": 2.1394009286090707,
+    "runs": [
+     137.959,
+     134.152,
+     134.364
+    ],
+    "min": 134.152,
+    "max": 137.959,
+    "n": 3
+   },
+   "ms_p95": {
+    "value": 164.062,
+    "stdev": 6.901239236542956,
+    "runs": [
+     171.941,
+     159.089,
+     161.156
+    ],
+    "min": 159.089,
+    "max": 171.941,
+    "n": 3
+   },
+   "update_ms": {
+    "value": 19.816166666666664,
+    "stdev": 0.7601716407057915,
+    "runs": [
+     20.6932,
+     19.3465,
+     19.4088
+    ],
+    "min": 19.3465,
+    "max": 20.6932,
+    "n": 3
+   },
+   "tris": {
+    "value": 10026105.0,
+    "stdev": 0.0,
+    "runs": [
+     10026105.0,
+     10026105.0,
+     10026105.0
+    ],
+    "min": 10026105.0,
+    "max": 10026105.0,
+    "n": 3
+   },
+   "draws": {
+    "value": 1517.0,
+    "stdev": 0.0,
+    "runs": [
+     1517.0,
+     1517.0,
+     1517.0
+    ],
+    "min": 1517.0,
+    "max": 1517.0,
+    "n": 3
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "2",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle": {
+   "ms_avg": {
+    "value": 14.161233333333334,
+    "stdev": 0.07584367695024645,
+    "runs": [
+     14.2486,
+     14.1123,
+     14.1228
+    ],
+    "min": 14.1123,
+    "max": 14.2486,
+    "n": 3
+   },
+   "ms_p95": {
+    "value": 40.940666666666665,
+    "stdev": 0.21160419025466823,
+    "runs": [
+     41.185,
+     40.82,
+     40.817
+    ],
+    "min": 40.817,
+    "max": 41.185,
+    "n": 3
+   },
+   "ai_ms": {
+    "value": 0.6225653333333333,
+    "stdev": 0.0005892048313900503,
+    "runs": [
+     0.622252,
+     0.622199,
+     0.623245
+    ],
+    "min": 0.622199,
+    "max": 0.623245,
+    "n": 3
+   },
+   "pick_ms": {
+    "value": 9.91521,
+    "stdev": 0.07033513986621463,
+    "runs": [
+     9.99531,
+     9.86354,
+     9.88678
+    ],
+    "min": 9.86354,
+    "max": 9.99531,
+    "n": 3
+   },
+   "effects_ms": {
+    "value": 0.025467899999999998,
+    "stdev": 0.0014278022692235787,
+    "runs": [
+     0.0241667,
+     0.0252417,
+     0.0269953
+    ],
+    "min": 0.0241667,
+    "max": 0.0269953,
+    "n": 3
+   },
+   "collide_ms": {
+    "value": 2.873456666666667,
+    "stdev": 0.015756193491238038,
+    "runs": [
+     2.88497,
+     2.8799,
+     2.8555
+    ],
+    "min": 2.8555,
+    "max": 2.88497,
+    "n": 3
+   },
+   "physics_ms": {
+    "value": 3.6e-05,
+    "stdev": 2.333364285747084e-06,
+    "runs": [
+     3.7e-05,
+     3.76667e-05,
+     3.33333e-05
+    ],
+    "min": 3.33333e-05,
+    "max": 3.76667e-05,
+    "n": 3
+   },
+   "render_ms": {
+    "value": 0.7248843333333334,
+    "stdev": 0.004972248217188382,
+    "runs": [
+     0.722338,
+     0.721701,
+     0.730614
+    ],
+    "min": 0.721701,
+    "max": 0.730614,
+    "n": 3
+   },
+   "kills": {
+    "value": 507.0,
+    "stdev": 0.0,
+    "runs": [
+     507.0,
+     507.0,
+     507.0
+    ],
+    "min": 507.0,
+    "max": 507.0,
+    "n": 3
+   },
+   "shots": {
+    "value": 12006.0,
+    "stdev": 0.0,
+    "runs": [
+     12006.0,
+     12006.0,
+     12006.0
+    ],
+    "min": 12006.0,
+    "max": 12006.0,
+    "n": 3
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "2",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle_physics": {
+   "error": "build failed: llvm: AppData/Local/Temp/tmppcz5awp5/spacebattle_compiler.bi:14:9: error: 6 functions don't exist: CreatePhysicsBody, PhysicsAngularVelocity, PhysicsDeterministic, PhysicsGravity, PhysicsLinearVelocity, PhysicsUpdate.\n\tbody = CreatePhysicsBody(2, 1, 32, 0, 0)\n\t       ^-------------------------------- HERE"
+  }
+ }
+}

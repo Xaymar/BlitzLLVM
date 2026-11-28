@@ -1,0 +1,24 @@
+{
+    "commit":  "d05823a64b116829ce98b2b367538851fe4bca6a",
+    "commits":  [
+                    "d05823a64b116829ce98b2b367538851fe4bca6a"
+                ],
+    "subject":  "Load Opus audio files",
+    "date":  "2026-10-26",
+    "label":  "c0002-d05823a6",
+    "rev":  "d05823a64b116829ce98b2b367538851fe4bca6a",
+    "compiler":  "Compiler version:2026.11.26.14241 Runtime version:2026.11.26.14241",
+    "runs":  3,
+    "set":  "real",
+    "benchmarks":  {
+                       "forest_full":  {
+                                           "error":  "not run on the Vega: SetGfxDriver can not choose the GPU before eced2afb (2026-10-27), so this commit always runs on the RX 6600M (and its forest_full caused a TDR there)"
+                                       },
+                       "spacebattle":  {
+                                           "error":  "not run on the Vega: SetGfxDriver can not choose the GPU before eced2afb (2026-10-27), so this commit always runs on the RX 6600M (and its forest_full caused a TDR there)"
+                                       },
+                       "spacebattle_physics":  {
+                                                   "error":  "not run on the Vega: SetGfxDriver can not choose the GPU before eced2afb (2026-10-27), so this commit always runs on the RX 6600M (and its forest_full caused a TDR there)"
+                                               }
+                   }
+}
