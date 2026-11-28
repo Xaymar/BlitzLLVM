@@ -105,9 +105,11 @@ listed logical processor.
   writes one word of each cache line of its buffer (`--kb`, 8192 by default), and one read at a place that the burst picked. By
   default it runs one unpinned thread on every logical processor, so that the program shares the cores, the caches and the memory
   with it. `ab.py --stress N` is short for `--load "--mode stress --threads N"`, with 0 for every logical processor, and
-  `--stress-nice M` runs it at nice M (below normal priority for 1 to 9 and idle for 10 and more on Windows), which keeps the load on
-  the caches and the memory but leaves the program most of its processor time. Without it, the program also has to win processor
-  time from the load, which is a different test.
+  `--stress-nice M` runs it at nice M (below normal priority for 1 to 9 and idle for 10 and more on Windows). A low priority does not
+  make the load light: on Irkela (Ryzen 7 7940HS, 16 logical processors) `--stress 0` took beyond.frontiers from 34 to 5.6 fps at
+  idle priority as well as at normal priority, too slow for a run to finish, and its threads still kept 14.5 of 16 cores busy, so the
+  cost was the shared caches, memory and SMT siblings and not processor time. Start with a few threads (`--stress 4`) and raise
+  them while the program still finishes its runs.
 
 `memload` prints the rate of each thread at the end, and how many cores its threads kept busy on average, which says whether both
 builds had the same load; under half of its threads, it warns that the run was not under the full load. Numbers from runs under
