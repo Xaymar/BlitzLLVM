@@ -89,6 +89,10 @@ benchmark that times only the part that changed.
 
 === Under load: memload
 
+A load is the last resort, for a change whose cost this machine cannot show unloaded: try a microbenchmark (`micro.py`) of the code
+that changed first, which covers most of these cases. Runs under a load take longer, often much longer, and only compare with each
+other.
+
 `--load "ARGS"` keeps `memload` (`memload.c`, built by `ab.py` with `$CC`, `clang` or `cc`) running through all runs of both builds,
 so that a cost of the caches or the memory that a fast machine hides shows as it would on one with less cache or slower memory.
 `--mode chase` (the default) walks a random cycle through a buffer of `--kb` kilobytes per thread, one cache line per step;
