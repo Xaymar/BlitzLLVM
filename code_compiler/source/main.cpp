@@ -804,6 +804,27 @@ static int compiler_main(int argc, char** argv)
 		}
 
 		// Back-end: LLVM IR + Runtime -> Executable
+		std::string cc = opt.cc;
+		if (cc.empty()) {
+			const char* env = std::getenv("BLITZLLVM_CC");
+			cc              = env ? env : "clang";
+		}
+		// A clang given as a path (not looked up in PATH) that is not there would only fail later as "returned 127", after a warning about
+		// the runtime.
+		if (cc.find_first_of("/\\") != std::string::npos) {
+			std::error_code ec;
+			bool        found = std::filesystem::exists(cc, ec);
+#ifdef _WIN32
+			found = found || std::filesystem::exists(cc + ".exe", ec); // CreateProcess adds it.
+#endif
+			if (!found) {
+				if (!opt.very_quiet) {
+					std::cerr << "error: clang was not found at \"" << cc << "\"." << std::endl;
+					std::cerr << "Pass a clang that exists with --cc, or set BLITZLLVM_CC." << std::endl;
+				}
+				return 1;
+			}
+		}
 		temp_dir = make_temp_dir();
 		if (run_it) {
 			opt.output = temp_dir / opt.output;
@@ -893,12 +914,6 @@ static int compiler_main(int argc, char** argv)
 					system_libraries.push_back(line);
 				}
 			}
-		}
-
-		std::string cc = opt.cc;
-		if (cc.empty()) {
-			const char* env = std::getenv("BLITZLLVM_CC");
-			cc              = env ? env : "clang";
 		}
 
 		std::vector<std::string> command{ cc, opt.optimization, "-w" };
