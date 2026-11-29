@@ -39,6 +39,7 @@ void blitz::compiler::begin_function()
 	_gosub_stack.clear();
 	_gosub_depth.clear();
 	_gosub_dispatch = false;
+	_gosub_shared   = false;
 	_terminated   = false;
 	_uses_strings = false;
 	_string_locals.clear();
@@ -147,6 +148,7 @@ void blitz::compiler::store_value(address const& target, value const& v)
 void blitz::compiler::prepare_flow(ast::block const& block)
 {
 	std::vector<ast::for_statement const*>  loops; // The For Each loops around the statements being walked.
+	size_t                                  returns = 0; // Returns without a value, which may go back to a Gosub.
 	std::function<void(ast::block const&)> walk = [&](ast::block const& statements) {
 		for (auto const& stmt : statements) {
 			if (auto label = dynamic_cast<ast::label_statement const*>(stmt.get())) {
@@ -157,6 +159,8 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 			} else if (auto gosub = dynamic_cast<ast::gosub_statement const*>(stmt.get())) {
 				int id         = int(_gosubs.size());
 				_gosubs[gosub] = id;
+			} else if (auto ret = dynamic_cast<ast::return_statement const*>(stmt.get())) {
+				returns += ret->value ? 0 : 1;
 			} else if (auto i = dynamic_cast<ast::if_statement const*>(stmt.get())) {
 				for (auto const& b : i->branches) {
 					walk(b.body);
@@ -183,6 +187,10 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 	};
 	walk(block);
 
+	// Each Return with a switch of its own is the fastest when the program runs (the CPU predicts each of them by itself), but the IR
+	// grows with Returns times Gosubs: above about 4096 cases clang takes seconds, and minutes for a few hundred Gosubs. Then all
+	// Returns share one switch.
+	_gosub_shared = (returns * _gosubs.size()) > 4096;
 	if (!_gosubs.empty()) {
 		_gosub_stack = "%gosub.stack";
 		_gosub_depth = "%gosub.depth";
@@ -297,11 +305,22 @@ void blitz::compiler::gen_gosub_return(ast::location const& where)
 	auto last = tmp();
 	emit(last + " = sub i32 " + depth + ", 1");
 	emit("store i32 " + last + ", ptr " + _gosub_depth);
-	_gosub_dispatch = true;
-	emit_terminator("br label %gosub.dispatch");
+	if (_gosub_shared) {
+		_gosub_dispatch = true;
+		emit_terminator("br label %gosub.dispatch");
+		return;
+	}
+	auto slot = tmp(), id = tmp();
+	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + last);
+	emit(id + " = load i32, ptr " + slot);
+	std::string cases;
+	for (size_t i = 0; i < _gosubs.size(); i++) {
+		cases += " i32 " + std::to_string(i) + ", label %gosub.back." + std::to_string(i);
+	}
+	emit_terminator("switch i32 " + id + ", label %" + none_l + " [" + cases + " ]");
 }
 
-// The one block that every Return of a function jumps to, which goes on behind the Gosub that was called last. A switch over every
+// With many Gosubs and Returns, the one block that every Return of a function jumps to, which goes on behind the Gosub that was called last. A switch over every
 // Gosub in each Return made the IR grow with Returns times Gosubs, and clang took minutes for a
 // program that used Gosub a lot.
 void blitz::compiler::gen_gosub_dispatch()
@@ -330,7 +349,7 @@ void blitz::compiler::gen_gosub_dispatch()
 // switch is a tree of compares, which stays where it is. A Select that LLVM turns into a switch in such a function gets compares too.
 std::string blitz::compiler::gosub_attributes() const
 {
-	return _gosub_stack.empty() ? std::string() : std::string(" \"no-jump-tables\"=\"true\"");
+	return (_gosub_stack.empty() || !_gosub_shared) ? std::string() : std::string(" \"no-jump-tables\"=\"true\"");
 }
 
 // `@"bb.f.3"` is called `bb.f.3` in the debug information.

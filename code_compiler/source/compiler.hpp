@@ -198,6 +198,7 @@ namespace blitz {
 		std::string                                           _gosub_stack; // Pointer to the return addresses, empty if there are no Gosubs.
 		std::string                                           _gosub_depth; // Pointer to how many there are.
 		bool                                                  _gosub_dispatch = false; // A Return jumps to gosub.dispatch, which has to be made.
+		bool                                                  _gosub_shared   = false; // Returns share gosub.dispatch instead of a switch each.
 
 		// Debug information, see compiler_debug.cpp.
 		std::vector<std::string>                     _md;       // Metadata nodes, the index is their number.
