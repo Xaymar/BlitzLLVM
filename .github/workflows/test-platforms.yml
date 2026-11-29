@@ -117,13 +117,15 @@ jobs:
           XDG_RUNTIME_DIR: /tmp/xdg
           BLITZLLVM_RENDERER: opengl
         # The same tests once more with the OpenGL renderer (Mesa's llvmpipe again), without the ones of tests/vulkan_only.txt. Only the
-        # tests that draw (label gpu) and the suite: the others do not reach a renderer.
+        # tests that draw (label gpu) and the suite: the others do not reach a renderer. The programs of the suite are the ones that the
+        # step above compiled, so their compile tests (suite-compile-*, which never reach a renderer) are left out, and so are the fixtures
+        # that would compile them again (-FS).
         run: |
-          EXCLUDE="^($(grep -v '^#' "$GITHUB_WORKSPACE/tests/vulkan_only.txt" | grep . | paste -sd'|'))\$"
+          EXCLUDE="^($(grep -v '^#' "$GITHUB_WORKSPACE/tests/vulkan_only.txt" | grep . | paste -sd'|'))\$|^suite-(debug-)?compile-"
           # The tests of this pass, for the test comment, which lists the pass like a platform of its own.
-          ctest -C Release --show-only=json-v1 -L "gpu|suite" -E "$EXCLUDE" > "$RUNNER_TEMP/tests-opengl.json"
+          ctest -C Release --show-only=json-v1 -L "gpu|suite" -E "$EXCLUDE" -FS "^suite-" > "$RUNNER_TEMP/tests-opengl.json"
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
-          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 -L "gpu|suite" -E "$EXCLUDE" --output-junit "$RUNNER_TEMP/junit-opengl.xml" "${SELECTED[@]}"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 -L "gpu|suite" -E "$EXCLUDE" -FS "^suite-" --output-junit "$RUNNER_TEMP/junit-opengl.xml" "${SELECTED[@]}"
       - name: Run the tests (Windows)
         if: env.RUN == 'true' && matrix.label == 'Windows'
         working-directory: build/code_compiler
