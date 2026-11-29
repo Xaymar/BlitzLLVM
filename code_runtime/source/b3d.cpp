@@ -394,7 +394,7 @@ namespace {
 		out.color[0]  = b.color[0];
 		out.color[1]  = b.color[1];
 		out.color[2]  = b.color[2];
-		out.alpha     = b.color[3];
+		out.color.w   = b.color[3];
 		out.shininess = b.shininess;
 		out.texture   = texture_of_model(m, b.texture);
 		if (b.normal >= 0) {
