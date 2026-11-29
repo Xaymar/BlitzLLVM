@@ -331,7 +331,7 @@ namespace bb::collision {
 	void destination_matrix(entity const& dst, int handle, float y_scale, bool now, float* m)
 	{
 		if (dst.old_valid && !now) {
-			memcpy(m, dst.old_matrix, 16 * sizeof(float));
+			memcpy(m, dst.old_matrix.data(), 16 * sizeof(float));
 		} else {
 			world_matrix(handle, m);
 		}
@@ -442,7 +442,7 @@ namespace bb::collision {
 		if (e->parent) {
 			world_matrix(handle, s.world);
 		}
-		memcpy(s.old_matrix, e->old_matrix, sizeof(s.old_matrix));
+		memcpy(s.old_matrix, e->old_matrix.data(), sizeof(s.old_matrix));
 		s.old_valid = e->old_valid;
 		s.radius    = e->radius[0];
 		s.has_box   = e->has_box;
@@ -1260,7 +1260,7 @@ namespace bb::collision {
 			world_matrix(handle, m);
 			if (!e->old_valid) {
 				// It was just made or reset: nothing to sweep from.
-				memcpy(e->old_matrix, m, sizeof(m));
+				e->old_matrix = matrix4x4::from(m);
 				e->old_pos[0] = m[12];
 				e->old_pos[1] = m[13];
 				e->old_pos[2] = m[14];
@@ -1270,7 +1270,7 @@ namespace bb::collision {
 				collide(handle, *e);
 				world_matrix(handle, m);
 			}
-			memcpy(e->old_matrix, m, sizeof(m));
+			e->old_matrix = matrix4x4::from(m);
 			e->old_pos[0] = m[12];
 			e->old_pos[1] = m[13];
 			e->old_pos[2] = m[14];

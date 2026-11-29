@@ -35,6 +35,7 @@ extern "C" void bb_runtime_error(const char* message);
 namespace bb {
 	using blitzllvm::vector3;
 	using blitzllvm::vector4;
+	using blitzllvm::matrix4x4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
 	inline void prefetch(const void* address)
@@ -438,8 +439,8 @@ namespace bb {
 		int   cam_buffer = 0;      // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
 		bool  cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
 		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
-		float cam_projection_matrix[16] = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
-		float cam_view_matrix[16]          = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
+		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
+		matrix4x4 cam_view_matrix       = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
 		float cam_clip_planes[6][4] = {};   // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
 		int   cam_clip_enabled      = 0;    // SetCameraClipPlaneEnabled: one bit for each plane.
 		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
@@ -485,7 +486,7 @@ namespace bb {
 		bool  pick_obscure = true;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		bool  old_valid    = false;
-		float old_matrix[16] = {};          // Where it was, for what collides with it.
+		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
 
 		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
 		float sprite_scale[2] = { 1, 1 };
