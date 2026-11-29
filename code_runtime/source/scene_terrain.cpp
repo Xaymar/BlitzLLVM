@@ -55,12 +55,14 @@ namespace bb::scene {
 	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what)
 	{
 		entity* e = need_terrain(handle, what);
-		float   world[16], inverse[16], p[3] = { x, y, z }, local[3];
-		world_matrix(handle, world);
-		mat_affine_inverse(world, inverse);
-		transform_point(inverse, p, local);
-		float on_terrain[3] = { local[0], terrain_local_height(*e, local[0], local[2]), local[2] };
-		transform_point(world, on_terrain, out);
+		matrix4x4 world, inverse;
+		vector3   p = { x, y, z };
+		world_matrix(handle, world.data());
+		mat_affine_inverse(world.data(), inverse.data());
+		vector3 local      = blitzllvm::transform_point(inverse, p);
+		vector3 on_terrain = { local.x, terrain_local_height(*e, local.x, local.z), local.z };
+		vector3 r          = blitzllvm::transform_point(world, on_terrain);
+		memcpy(out, r.data(), sizeof(r));
 	}
 } // namespace bb::scene
 
@@ -175,22 +177,22 @@ void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph)
 
 float bb_terrain_x(int32_t handle, float x, float y, float z)
 {
-	float p[3];
-	terrain_point(handle, x, y, z, p, "TerrainX");
+	vector3 p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainX");
 	return p[0];
 }
 
 float bb_terrain_y(int32_t handle, float x, float y, float z)
 {
-	float p[3];
-	terrain_point(handle, x, y, z, p, "TerrainY");
+	vector3 p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainY");
 	return p[1];
 }
 
 float bb_terrain_z(int32_t handle, float x, float y, float z)
 {
-	float p[3];
-	terrain_point(handle, x, y, z, p, "TerrainZ");
+	vector3 p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainZ");
 	return p[2];
 }
 

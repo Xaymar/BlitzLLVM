@@ -3450,7 +3450,7 @@ namespace bb::gfx {
 					record.light_hash = current_light_hash;
 					record.light_channel = channel;
 					record.light_radius = radius;
-					memcpy(record.light_center, world, sizeof(world));
+					memcpy(record.light_center.data(), world, sizeof(world));
 					memcpy(record.light_places, push.lights, sizeof(push.lights));
 				}
 			} else {

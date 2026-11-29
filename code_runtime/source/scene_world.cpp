@@ -101,8 +101,8 @@ float bb_get_mat_element(int32_t handle, int32_t row, int32_t column)
 	if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
 		return 0;
 	}
-	float world[16];
-	world_matrix(handle, world);
+	matrix4x4 world;
+	world_matrix(handle, world.data());
 	return world[row * 4 + column];
 }
 

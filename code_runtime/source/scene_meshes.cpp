@@ -67,12 +67,12 @@ namespace bb::scene {
 	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c)
 	{
 		vertex3d const &va = s->vertices[a], &vb = s->vertices[b], &vc = s->vertices[c];
-		float e1[3] = { vb.x - va.x, vb.y - va.y, vb.z - va.z }, e2[3] = { vc.x - va.x, vc.y - va.y, vc.z - va.z };
-		float n[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
-		float na[3], nb[3], nc[3];
-		va.get_normal(na);
-		vb.get_normal(nb);
-		vc.get_normal(nc);
+		vector3 e1 = { vb.x - va.x, vb.y - va.y, vb.z - va.z }, e2 = { vc.x - va.x, vc.y - va.y, vc.z - va.z };
+		vector3 n = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+		vector3 na, nb, nc;
+		va.get_normal(na.data());
+		vb.get_normal(nb.data());
+		vc.get_normal(nc.data());
 		float facing = n[0] * (na[0] + nb[0] + nc[0]) + n[1] * (na[1] + nb[1] + nc[1]) + n[2] * (na[2] + nb[2] + nc[2]);
 		if (facing < 0) {
 			uint32_t t = b;
@@ -102,11 +102,11 @@ namespace bb::scene {
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
 	static void make_cube(surface* s)
 	{
-		static const float normals[6][3] = { { 0, 0, -1 }, { 1, 0, 0 }, { 0, 0, 1 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 } };
-		static const float uvs[4][2]     = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+		static const vector3 normals[6] = { { 0, 0, -1 }, { 1, 0, 0 }, { 0, 0, 1 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 } };
+		static const vector2 uvs[4]     = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
 		static const int   corners[24]   = { 2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4 };
 		for (int k = 0; k < 24; k += 4) {
-			const float* n = normals[k / 4];
+			const float* n = normals[k / 4].data();
 			for (int j = 0; j < 4; j++) {
 				int c = corners[k + j];
 				add_vertex(s, (c & 1) ? 1.0f : -1.0f, (c & 2) ? 1.0f : -1.0f, (c & 4) ? 1.0f : -1.0f, n[0], n[1], n[2], uvs[j][0], uvs[j][1]);
@@ -238,8 +238,8 @@ namespace bb::scene {
 		std::vector<key>      keys(count);
 		for (uint32_t i = 0; i < count; i++) {
 			// Adding 0 turns -0 into 0, which is the same position.
-			const float c[3] = { vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f };
-			std::memcpy(keys[i].bits, c, sizeof(c));
+			const vector3 c = { vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f };
+			std::memcpy(keys[i].bits, c.data(), sizeof(c));
 			keys[i].index = i;
 		}
 		std::sort(keys.begin(), keys.end(), [](const key& l, const key& r) {
@@ -263,8 +263,8 @@ namespace bb::scene {
 		std::vector<char>                 hit(sums.size(), 0);
 		for (uint32_t i = 0; i + 2 < indices.size; i += 3) {
 			vertex3d &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
-			float e1[3] = { b.x - a.x, b.y - a.y, b.z - a.z }, e2[3] = { c.x - a.x, c.y - a.y, c.z - a.z };
-			float n[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+			vector3 e1 = { b.x - a.x, b.y - a.y, b.z - a.z }, e2 = { c.x - a.x, c.y - a.y, c.z - a.z };
+			vector3 n = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
 			float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 			if (length <= 0.000001f) {
 				continue;
@@ -279,13 +279,13 @@ namespace bb::scene {
 		}
 		for (uint32_t i = 0; i < count; i++) {
 			vertex3d& v = vertices[i];
-			float n[3] = { 0, 0, 0 };
+			vector3 n = { 0, 0, 0 };
 			if (hit[group[i]]) {
 				n[0] = sums[group[i]][0];
 				n[1] = sums[group[i]][1];
 				n[2] = sums[group[i]][2];
 			}
-			length_normalize(n);
+			length_normalize(n.data());
 			v.set_normal(n);
 		}
 	}
@@ -352,8 +352,8 @@ namespace bb::scene {
 	static float mesh_extent(int32_t mesh, int axis, const char* what)
 	{
 		entity* e = need_kind(mesh, MESH, what);
-		float   lo[3], hi[3];
-		if (!mesh_bounds(*e, lo, hi)) {
+		vector3 lo, hi;
+		if (!mesh_bounds(*e, lo.data(), hi.data())) {
 			return 0;
 		}
 		return hi[axis] - lo[axis];
@@ -389,16 +389,16 @@ namespace {
 			vlo      = _mm_min_ps(c, vlo);
 			vhi      = _mm_max_ps(c, vhi);
 		}
-		float a[4], b[4];
-		_mm_storeu_ps(a, vlo);
-		_mm_storeu_ps(b, vhi);
-		memcpy(lo, a, 3 * sizeof(float));
-		memcpy(hi, b, 3 * sizeof(float));
+		vector4 a, b;
+		_mm_storeu_ps(a.data(), vlo);
+		_mm_storeu_ps(b.data(), vhi);
+		memcpy(lo, a.data(), 3 * sizeof(float));
+		memcpy(hi, b.data(), 3 * sizeof(float));
 #else
 		lo[0] = lo[1] = lo[2] = 1e30f;
 		hi[0] = hi[1] = hi[2] = -1e30f;
 		for (uint32_t v = 0; v < count; v++) {
-			const float c[3] = { vertices[v].x, vertices[v].y, vertices[v].z };
+			const vector3 c = { vertices[v].x, vertices[v].y, vertices[v].z };
 			for (int k = 0; k < 3; k++) {
 				lo[k] = c[k] < lo[k] ? c[k] : lo[k];
 				hi[k] = c[k] > hi[k] ? c[k] : hi[k];
@@ -420,10 +420,10 @@ bool bb::mesh_bounds(entity& e, float* lo, float* hi)
 		}
 		// The box of a surface is kept until it changes, which is when surface_changed makes it invalid.
 		if (!s.bound_valid) {
-			float slo[3], shi[3];
-			vertex_bounds(s.vertices.data, s.vertices.size, slo, shi);
-			memcpy(s.bound_min, slo, sizeof(slo));
-			memcpy(s.bound_max, shi, sizeof(shi));
+			vector3 slo, shi;
+			vertex_bounds(s.vertices.data, s.vertices.size, slo.data(), shi.data());
+			s.bound_min = slo;
+			s.bound_max = shi;
 			s.bound_valid = true;
 		}
 		for (int k = 0; k < 3; k++) {
@@ -553,8 +553,8 @@ void bb_flip_mesh(int32_t mesh)
 			s->indices[t + 2]  = tmp;
 		}
 		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			float n[3];
-			s->vertices[v].get_normal(n);
+			vector3 n;
+			s->vertices[v].get_normal(n.data());
 			s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
 		}
 		s->dirty = true;
@@ -565,28 +565,28 @@ void bb_flip_mesh(int32_t mesh)
 
 void bb_scale_mesh(int32_t mesh, float x, float y, float z)
 {
-	float arg[3] = { x, y, z };
-	transform_mesh(mesh, "ScaleMesh", [](float* p, const float* a) { p[0] *= a[0]; p[1] *= a[1]; p[2] *= a[2]; }, arg);
+	vector3 arg = { x, y, z };
+	transform_mesh(mesh, "ScaleMesh", [](float* p, const float* a) { p[0] *= a[0]; p[1] *= a[1]; p[2] *= a[2]; }, arg.data());
 }
 
 void bb_position_mesh(int32_t mesh, float x, float y, float z)
 {
-	float arg[3] = { x, y, z };
-	transform_mesh(mesh, "PositionMesh", [](float* p, const float* a) { p[0] += a[0]; p[1] += a[1]; p[2] += a[2]; }, arg);
+	vector3 arg = { x, y, z };
+	transform_mesh(mesh, "PositionMesh", [](float* p, const float* a) { p[0] += a[0]; p[1] += a[1]; p[2] += a[2]; }, arg.data());
 }
 
 void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 {
-	float angles[3] = { pitch, yaw, roll };
+	vector3 angles = { pitch, yaw, roll };
 	entity* e       = need_kind(mesh, MESH, "RotateMesh");
-	float   r[9];
-	rotation_matrix(r, angles);
+	matrix3x3 r;
+	rotation_matrix(r.data(), angles.data());
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
 		for (uint32_t v = 0; v < s->vertices.size; v++) {
 			vertex3d& vert = s->vertices[v];
-			float     p[3] = { vert.x, vert.y, vert.z }, n[3], turned[3];
-			vert.get_normal(n);
+			vector3 p = { vert.x, vert.y, vert.z }, n, turned;
+			vert.get_normal(n.data());
 			for (int row = 0; row < 3; row++) {
 				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
 				turned[row]    = r[0 + row] * n[0] + r[3 + row] * n[1] + r[6 + row] * n[2];
@@ -632,8 +632,8 @@ float bb_vertex_y(int32_t surface, int32_t index) { return read_vertex(surface, 
 float bb_vertex_z(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexZ").z; }
 static float vertex_normal(int32_t surface, int32_t index, int axis, const char* what)
 {
-	float n[3];
-	read_vertex(surface, index, what).get_normal(n);
+	vector3 n;
+	read_vertex(surface, index, what).get_normal(n.data());
 	return n[axis];
 }
 float bb_vertex_nx(int32_t surface, int32_t index) { return vertex_normal(surface, index, 0, "VertexNX"); }
@@ -736,12 +736,12 @@ int32_t bb_copy_mesh(int32_t mesh, int32_t parent)
 void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, float d, int32_t uniform)
 {
 	entity* e = need_kind(mesh, MESH, "FitMesh");
-	float   lo[3], hi[3];
-	if (!mesh_bounds(*e, lo, hi) || (lo[0] > hi[0])) {
+	vector3 lo, hi;
+	if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 		return;
 	}
-	float scale[3], from[3], to[3];
-	float target[3] = { w, h, d }, origin[3] = { x, y, z };
+	vector3 scale, from, to;
+	vector3 target = { w, h, d }, origin = { x, y, z };
 	for (int k = 0; k < 3; k++) {
 		float size = hi[k] - lo[k];
 		scale[k]   = size > 0 ? target[k] / size : 1.0f;
@@ -766,12 +766,12 @@ void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, floa
 				p[k] = (p[k] - from[k]) * scale[k] + to[k];
 			}
 			// A normal turns by the inverse of how the mesh is stretched.
-			float n[3];
-			vert.get_normal(n);
+			vector3 n;
+			vert.get_normal(n.data());
 			n[0] /= scale[0];
 			n[1] /= scale[1];
 			n[2] /= scale[2];
-			length_normalize(n);
+			length_normalize(n.data());
 			vert.set_normal(n);
 		}
 		s->dirty       = true;
@@ -837,17 +837,17 @@ float bb_vertex_w(int32_t handle, int32_t index, int32_t set)
 void bb_light_mesh(int32_t mesh, float r, float g, float b, float range, float x, float y, float z)
 {
 	entity* e = need_kind(mesh, MESH, "LightMesh");
-	float   light[3] = { r / 255.0f, g / 255.0f, b / 255.0f };
+	vector3 light = { r / 255.0f, g / 255.0f, b / 255.0f };
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
 		for (uint32_t v = 0; v < s->vertices.size; v++) {
 			vertex3d& vert = s->vertices[v];
 			float     amount = 1;
 			if (range != 0) {
-				float lv[3] = { x - vert.x, y - vert.y, z - vert.z };
-				float n[3];
-				vert.get_normal(n);
-				length_normalize(n);
+				vector3 lv = { x - vert.x, y - vert.y, z - vert.z };
+				vector3 n;
+				vert.get_normal(n.data());
+				length_normalize(n.data());
 				float dot = n[0] * lv[0] + n[1] * lv[1] + n[2] * lv[2];
 				if (dot <= 0) {
 					continue;
@@ -855,8 +855,8 @@ void bb_light_mesh(int32_t mesh, float r, float g, float b, float range, float x
 				float distance = sqrtf(lv[0] * lv[0] + lv[1] * lv[1] + lv[2] * lv[2]);
 				amount         = range / distance * (dot / distance);
 			}
-			float color[4];
-			vert.get_color(color);
+			vector4 color;
+			vert.get_color(color.data());
 			for (int k = 0; k < 3; k++) {
 				float value = color[k] + light[k] * amount;
 				color[k]    = value < 0 ? 0 : (value > 1 ? 1 : value);
