@@ -31,8 +31,17 @@ Type MicroItem
 	Field name$
 End Type
 
+; 88 bytes with the header of BlitzLLVM (24 bytes): two cache lines, read from both.
+Type MicroNode
+	Field a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p
+End Type
+
 Dim MicroArray(4095)
 Dim MicroBanks(65535)
+Dim MicroNodes(0)
+; How many objects the scattered list cases walk: 1048576 objects of 88 bytes (about 100 MiB with the allocator) are more than the
+; last level cache of a desktop CPU.
+Global MicroListObjects = Int(Env$("MICRO_LIST_OBJECTS", 1048576))
 Global MicroCallValue = 0
 Global MicroPath$ = Env$("MICRO_FILE", "micro_file.tmp")
 
@@ -98,6 +107,14 @@ Types_Each()
 Types_FirstAfter()
 Types_Insert()
 Types_HandleObject()
+; Lists whose order has nothing to do with where the objects are in memory, larger than the cache: every next object is a cache miss
+; that the hardware prefetcher can't guess.
+Types_ScatteredEachLight()
+Types_ScatteredEachHeavy()
+Types_ScatteredEachWork()
+Types_ScatteredAfterHeavy()
+Types_ScatteredAfterWork()
+Types_ScatteredBeforeHeavy()
 
 ; Banks
 Banks_CreateFree(16)
@@ -777,6 +794,167 @@ Function Types_FirstAfter()
 	Wend
 	MicroSinkI = MicroSinkI + s
 	Delete Each MicroItem
+End Function
+
+; Makes count objects of MicroNode and shuffles their list, so that the next object of each is somewhere else in memory.
+Function MicroMakeScattered(count)
+	Delete Each MicroNode
+	Dim MicroNodes(count - 1)
+	For i = 0 To count - 1
+		o.MicroNode = New MicroNode
+		o\a = i
+		o\p = i Xor 21845
+		MicroNodes(i) = Handle(o)
+	Next
+	SeedRnd 12345
+	For i = count - 1 To 1 Step -1
+		r = Rand(0, i)
+		h = MicroNodes(i)
+		MicroNodes(i) = MicroNodes(r)
+		MicroNodes(r) = h
+	Next
+	prev.MicroNode = Object.MicroNode(MicroNodes(0))
+	Insert prev Before First MicroNode
+	For i = 1 To count - 1
+		o.MicroNode = Object.MicroNode(MicroNodes(i))
+		Insert o After prev
+		prev = o
+	Next
+	Dim MicroNodes(0)
+End Function
+
+; Per object: a For Each loop that reads one field.
+Function Types_ScatteredEachLight()
+	If Not MicroCase("types/scattered-each-light") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			For o.MicroNode = Each MicroNode
+				s = s + o\a
+			Next
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
+End Function
+
+; Per object: a For Each loop that reads and writes both cache lines of the object and does a little work, as a game update does.
+Function Types_ScatteredEachHeavy()
+	If Not MicroCase("types/scattered-each-heavy") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			For o.MicroNode = Each MicroNode
+				o\b = o\b + o\a
+				o\c = (o\c * 3 + o\b) And 65535
+				o\d = o\d Xor o\c
+				o\o = (o\o + o\p * 5) And 65535
+				o\p = o\p Xor (o\d Shr 3)
+				s = s + o\o + o\d
+			Next
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
+End Function
+
+; Per object: a For Each loop with as much work per object as a cache miss takes (some math), where waiting for the next object
+; costs the most.
+Function Types_ScatteredEachWork()
+	If Not MicroCase("types/scattered-each-work") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			For o.MicroNode = Each MicroNode
+				x# = Sin(o\a) * Cos(o\b) + Sqr(o\p + MicroHalf)
+				y# = ATan2(o\c + MicroHalf, x) + Exp(MicroHalf * Sin(x))
+				o\b = o\b + Int(x * 10)
+				o\c = Int(y * 100) And 65535
+				o\p = o\p Xor o\c
+				s = s + o\c
+			Next
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
+End Function
+
+; Per object: the same work as scattered-each-heavy, with First and After.
+Function Types_ScatteredAfterHeavy()
+	If Not MicroCase("types/scattered-after-heavy") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			o.MicroNode = First MicroNode
+			While o <> Null
+				o\b = o\b + o\a
+				o\c = (o\c * 3 + o\b) And 65535
+				o\d = o\d Xor o\c
+				o\o = (o\o + o\p * 5) And 65535
+				o\p = o\p Xor (o\d Shr 3)
+				s = s + o\o + o\d
+				o = After o
+			Wend
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
+End Function
+
+; Per object: the same work as scattered-each-work, with First and After.
+Function Types_ScatteredAfterWork()
+	If Not MicroCase("types/scattered-after-work") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			o.MicroNode = First MicroNode
+			While o <> Null
+				x# = Sin(o\a) * Cos(o\b) + Sqr(o\p + MicroHalf)
+				y# = ATan2(o\c + MicroHalf, x) + Exp(MicroHalf * Sin(x))
+				o\b = o\b + Int(x * 10)
+				o\c = Int(y * 100) And 65535
+				o\p = o\p Xor o\c
+				s = s + o\c
+				o = After o
+			Wend
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
+End Function
+
+; Per object: the same work as scattered-each-heavy, with Last and Before.
+Function Types_ScatteredBeforeHeavy()
+	If Not MicroCase("types/scattered-before-heavy") Then Return
+	MicroPer = MicroListObjects
+	MicroMakeScattered MicroListObjects
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			o.MicroNode = Last MicroNode
+			While o <> Null
+				o\b = o\b + o\a
+				o\c = (o\c * 3 + o\b) And 65535
+				o\d = o\d Xor o\c
+				o\o = (o\o + o\p * 5) And 65535
+				o\p = o\p Xor (o\d Shr 3)
+				s = s + o\o + o\d
+				o = Before o
+			Wend
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Delete Each MicroNode
 End Function
 
 Function Types_Insert()
