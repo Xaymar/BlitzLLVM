@@ -68,6 +68,7 @@
 		{"match": "^tools/suite_(functions|signatures)\\.py$", "areas": []},
 		{"match": "^tools/generate_shaders\\.py$", "areas": "gpu"},
 		{"match": "^tools/(pre-commit|install-hooks)\\.sh$", "areas": "none"},
+		{"match": "^(tools/changelog\\.py|tests/ci/test_changelog\\.py)$", "areas": [], "note": "Only the test ci-changelog, which no area owns, runs"},
 		{"match": "^\\.github/workflows/(test|build)\\.yml$", "areas": "all", "note": "The tests run on the build of build.yml"},
 		{"match": "^tests/known_failures_", "areas": "all", "note": "The tests that fail on a platform"},
 		{"match": "^\\.github/actions/", "areas": "all", "note": "The steps that prepare the tests"},
