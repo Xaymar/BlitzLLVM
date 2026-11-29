@@ -147,6 +147,12 @@ void blitz::compiler::register_types(ast::program const& program)
 				}
 				field.shape = f.shape;
 			}
+			{
+				// The size of the object, as LLVM lays it out: every member aligned to its own size.
+				uint64_t one   = ((f.type == type::STRING) || (f.type == type::STRUCT)) ? 8 : std::max<uint64_t>(1, blitz::types::bits(f.type) / 8);
+				uint64_t many  = !field.shape.empty() ? shape_total(field.shape) : (field.count ? field.count : 1);
+				info.bytes     = (info.bytes + one - 1) / one * one + one * many;
+			}
 			members += ", " + (!field.shape.empty() ? "[" + std::to_string(shape_total(field.shape)) + " x " + blitz::types::to_llvm(f.type) + "]" : (field.count ? "[" + std::to_string(field.count) + " x " + blitz::types::to_llvm(f.type) + "]" : blitz::types::to_llvm(f.type)));
 			info.fields.push_back(field);
 		}
@@ -445,6 +451,31 @@ blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const* n
 	return result;
 }
 
+// Asks the CPU to bring the object into the cache, for a loop that walks a list: the objects of a list are wherever they were made,
+// so the hardware prefetcher can't guess the next one, and every object would be a cache miss. A prefetch never faults, so the
+// object may be Null or deleted. Gives the instructions that ask for every 64 byte line the object may cover, up to four.
+std::vector<std::string> blitz::compiler::prefetch_object(std::string const& object, type_info const& info)
+{
+	declare("llvm.prefetch.p0", "declare void @llvm.prefetch.p0(ptr nocapture readonly, i32 immarg, i32 immarg, i32 immarg)");
+	std::vector<uint64_t> offsets;
+	for (uint64_t offset = 0; (offset < info.bytes) && (offsets.size() < 3); offset += 64) {
+		offsets.push_back(offset);
+	}
+	if (info.bytes > 64) {
+		offsets.push_back(info.bytes - 1); // The object need not start at a line, so its end may be in one more.
+	}
+	std::vector<std::string> lines;
+	for (auto offset : offsets) {
+		auto line = object;
+		if (offset) {
+			line = tmp();
+			lines.push_back(line + " = getelementptr i8, ptr " + object + ", i64 " + std::to_string(offset));
+		}
+		lines.push_back("call void @llvm.prefetch.p0(ptr " + line + ", i32 0, i32 3, i32 1)");
+	}
+	return lines;
+}
+
 blitz::compiler::value blitz::compiler::gen_from_handle(ast::object_from_handle const* node)
 {
 	auto& info   = need_type(node->type_name, node->where);
@@ -452,6 +483,27 @@ blitz::compiler::value blitz::compiler::gen_from_handle(ast::object_from_handle 
 	auto  result = call_runtime("bb_object_from_handle", type::STRUCT, { handle, { info.list, type::STRUCT } });
 	result.sname = lower(info.name);
 	return result;
+}
+
+// Whether the code from offset on calls a function, other than the error paths (cold) and LLVM's own intrinsics.
+static bool each_body_calls(std::string const& code, size_t offset)
+{
+	for (auto at = code.find("call ", offset); at != std::string::npos; at = code.find("call ", at + 5)) {
+		auto name = code.find('@', at);
+		auto end  = code.find('\n', at);
+		if ((name == std::string::npos) || (name > end)) {
+			return true; // An indirect call.
+		}
+		auto cold = code.find(" cold", at);
+		if ((cold != std::string::npos) && (cold < end)) {
+			continue; // Errors and other paths that are not meant to run.
+		}
+		auto callee = code.substr(name + 1, code.find('(', name) - name - 1);
+		if ((callee.rfind("llvm.", 0) != 0) && (callee.rfind("\"llvm.", 0) != 0) && (callee != "bb_runtime_error")) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void blitz::compiler::gen_for_each(ast::for_statement const* node)
@@ -485,11 +537,24 @@ void blitz::compiler::gen_for_each(ast::for_statement const* node)
 
 	begin_label(body_l);
 	emit("store ptr " + current + ", ptr " + cur);
+	auto top = _body.text.size();
 	_exits.push_back(end_l);
 	_each_active.push_back({ node, flag, info.list });
 	gen_block(node->body);
 	_each_active.pop_back();
 	_exits.pop_back();
+
+	// The next object can come into the cache while the body works on this one (Delete leaves the next pointer of an object as it
+	// is). That only pays when the body takes a while, which here means it calls something: a body of a few loads and sums waits for
+	// each object anyway, and with a list that is in the cache the prefetch costs about half a nanosecond per object.
+	if (each_body_calls(_body.text, top)) {
+		auto        ahead = tmp();
+		std::string text  = "  " + ahead + " = load ptr, ptr " + current + "\n";
+		for (auto const& line : prefetch_object(ahead, info)) {
+			text += "  " + line + "\n";
+		}
+		_body.text.insert(top, text);
+	}
 
 	// The body might have deleted the object, which still knows what comes next.
 	begin_label(step_l);
