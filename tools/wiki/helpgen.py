@@ -409,8 +409,9 @@ class Site:
         return links
 
     def nav(self, here, current=None, current_cat=None):
-        """The sidebar: the guides, then the dialects with their categories. The category of the page is open and
-        lists its commands. here is the folder of the page, so that links within it stay short."""
+        """The sidebar: the dialects with their categories first, because the commands are what the help is mostly
+        used for, then the guides. The category of the page is open and lists its commands. here is the folder of the
+        page, so that links within it stay short."""
         prefix = "../" if here else ""
 
         def href(target):
@@ -421,12 +422,7 @@ class Site:
 
         out = ['<div class="nav-group">%s%s</div>' % (
             item("index.html", "Home", current == "home"), item("commands/a-z.html", "All commands A-Z", current == "a-z")),
-            '<p class="nav-label">Guides</p>']
-        for g, names in self.groups:
-            out.append('<details class="nav-group"%s><summary>%s</summary><ul>%s</ul></details>' % (
-                " open" if current in names or g == "Language" else "", ESC(g), "".join(
-                    "<li>%s</li>" % item("pages/%s.html" % n, ESC(self.titles[n]), n == current) for n in names)))
-        out.append('<p class="nav-label">Commands</p>')
+            '<p class="nav-label">Commands</p>']
         for dialect in self.wiki.DIALECT_ORDER:
             items = []
             for k in (k for k in self.cat_order if k[0] == dialect):
@@ -443,6 +439,11 @@ class Site:
             open_ = current_cat is not None and current_cat[0] == dialect
             out.append('<details class="nav-group"%s><summary>%s</summary><ul>%s</ul></details>' % (
                 " open" if open_ else "", ESC(categories.TITLES.get(dialect, dialect)), "".join(items)))
+        out.append('<p class="nav-label">Guides</p>')
+        for g, names in self.groups:
+            out.append('<details class="nav-group"%s><summary>%s</summary><ul>%s</ul></details>' % (
+                " open" if current in names else "", ESC(g), "".join(
+                    "<li>%s</li>" % item("pages/%s.html" % n, ESC(self.titles[n]), n == current) for n in names)))
         return "\n".join(out)
 
     def page(self, path, title, body, kind, current=None, current_cat=None, description=None):

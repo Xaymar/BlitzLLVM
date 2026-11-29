@@ -73,9 +73,9 @@ command names never have a dash.
 
 * **Top bar** (sticky): logo and name (home), the search field, the theme button. On small screens also the menu
   button.
-* **Sidebar**: Home, All commands A-Z, then **Guides** (the groups of the wiki sidebar: Language, Tools, Features,
-  Differences) and **Commands** (Language Features, BlitzBasic, Blitz3D, BlitzPlus, each a collapsible list of its
-  categories with a count). The category of the page is open and lists its commands; the current page is highlighted
+* **Sidebar**: Home, All commands A-Z, then **Commands** first, since they are what the help is used for most
+  (Language Features, BlitzBasic, Blitz3D, BlitzPlus, each a collapsible list of its categories with a count), then
+  **Guides** (the groups of the wiki sidebar, such as Language, Tools and Differences). The category of the page is open and lists its commands; the current page is highlighted
   and scrolled into view. Built with `details`/`summary`, so it folds without the script.
 * **Footer**: where the text comes from, and credit to Blitz Research.
 
