@@ -1017,6 +1017,35 @@ elseif(CASE STREQUAL "missing_cc")
 		message(FATAL_ERROR "Expected the message to name the missing clang, got:\n${ERR}")
 	endif()
 
+elseif(CASE STREQUAL "gosub_many")
+	# A program with many Gosubs and Returns: each Return used to have a switch over every Gosub, so the IR grew with Returns times
+	# Gosubs, and clang took minutes (hours for bigger programs) with no message. Now it builds in seconds (see the TIMEOUT of the test).
+	set(_SOURCE "Global total\nFor i = 1 To 3\n")
+	foreach(_CALL RANGE 299)
+		math(EXPR _LABEL "(${_CALL} * 7) % 150")
+		string(APPEND _SOURCE "\tGosub sub${_LABEL}\n")
+	endforeach()
+	string(APPEND _SOURCE "Next\nIf total <> 3 * 300 * 2 Then RuntimeError \"Gosub total \" + total\nPrint \"gosub ok\"\nEnd\n")
+	foreach(_LABEL RANGE 149)
+		string(APPEND _SOURCE ".sub${_LABEL}\n\ttotal = total + 1\n\tIf total Mod 2 = 1 Then Gosub tail\n\tReturn\n")
+	endforeach()
+	string(APPEND _SOURCE ".tail\n\ttotal = total + 1\n\tReturn\n")
+	file(WRITE "${WORK}/gosub.bb" "${_SOURCE}")
+	blitzcc(-q "${WORK}/gosub.bb" -o "${EXE}")
+	expect_ok()
+	blitzcc(-q "${WORK}/gosub.bb")
+	expect_ok()
+	expect_contains("gosub ok")
+	# The IR has one switch per function, not one per Return.
+	blitzcc(-S "${WORK}/gosub.bb" -o "${WORK}/gosub.ll")
+	expect_ok()
+	file(READ "${WORK}/gosub.ll" _IR)
+	string(REGEX MATCHALL "\n  switch " _SWITCHES "${_IR}")
+	list(LENGTH _SWITCHES _COUNT)
+	if(NOT _COUNT EQUAL 1)
+		message(FATAL_ERROR "Expected one switch for the Returns, got ${_COUNT}.")
+	endif()
+
 elseif(CASE STREQUAL "runtime_layout")
 	# The compiler finds the runtime from where it is: <prefix>/lib/blitzllvm/runtime for <prefix>/bin/blitzcc (zips and packages),
 	# and 'runtime' next to it in the build directory, which is what the other tests use.

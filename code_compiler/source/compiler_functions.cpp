@@ -38,6 +38,7 @@ void blitz::compiler::begin_function()
 	_gosubs.clear();
 	_gosub_stack.clear();
 	_gosub_depth.clear();
+	_gosub_dispatch = false;
 	_terminated   = false;
 	_uses_strings = false;
 	_string_locals.clear();
@@ -293,16 +294,43 @@ void blitz::compiler::gen_gosub_return(ast::location const& where)
 	}
 
 	begin_label(pop_l);
-	auto last = tmp(), slot = tmp(), id = tmp();
+	auto last = tmp();
 	emit(last + " = sub i32 " + depth + ", 1");
 	emit("store i32 " + last + ", ptr " + _gosub_depth);
-	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + last);
+	_gosub_dispatch = true;
+	emit_terminator("br label %gosub.dispatch");
+}
+
+// The one block that every Return of a function jumps to, which goes on behind the Gosub that was called last. A switch over every
+// Gosub in each Return made the IR grow with Returns times Gosubs, and clang took minutes for a
+// program that used Gosub a lot.
+void blitz::compiler::gen_gosub_dispatch()
+{
+	if (!_gosub_dispatch) {
+		return;
+	}
+	_gosub_dispatch = false;
+	begin_label("gosub.dispatch");
+	auto depth = tmp(), slot = tmp(), id = tmp();
+	emit(depth + " = load i32, ptr " + _gosub_depth);
+	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + depth);
 	emit(id + " = load i32, ptr " + slot);
 	std::string cases;
 	for (size_t i = 0; i < _gosubs.size(); i++) {
 		cases += " i32 " + std::to_string(i) + ", label %gosub.back." + std::to_string(i);
 	}
-	emit_terminator("switch i32 " + id + ", label %" + none_l + " [" + cases + " ]");
+	// Only Gosubs put their numbers on the stack.
+	emit_terminator("switch i32 " + id + ", label %gosub.invalid [" + cases + " ]");
+	begin_label("gosub.invalid");
+	emit_terminator("unreachable");
+}
+
+// The machine code of a switch that becomes a jump table is a jump through a register, and the back-end copies small blocks that end
+// in one into every block that jumps to them, so that each Return would get its own copy of the table again. Without jump tables the
+// switch is a tree of compares, which stays where it is. A Select that LLVM turns into a switch in such a function gets compares too.
+std::string blitz::compiler::gosub_attributes() const
+{
+	return _gosub_stack.empty() ? std::string() : std::string(" \"no-jump-tables\"=\"true\"");
 }
 
 // `@"bb.f.3"` is called `bb.f.3` in the debug information.
@@ -419,6 +447,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 		}
 		emit_terminator("br label %" + _exit_label);
 	}
+	gen_gosub_dispatch();
 
 	// Everything leaves through here: what the function made is freed, and then the value goes back.
 	begin_label(_exit_label);
@@ -480,7 +509,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 	}
 
 	di_end_function();
-	_definitions << "define internal " << (fn.shape.empty() ? blitz::types::to_llvm(fn.type) : std::string("void")) << " " << info.symbol << "(" << params << ")" << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
+	_definitions << "define internal " << (fn.shape.empty() ? blitz::types::to_llvm(fn.type) : std::string("void")) << " " << info.symbol << "(" << params << ")" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
 				 << "entry:\n"
 				 << _allocas.str() << _body.str() << "}\n\n";
 }
@@ -809,9 +838,10 @@ void blitz::compiler::gen_main(ast::program const& program)
 		call_runtime("bb_end", type::UNKNOWN, {}); // Falling off the end is End, which takes the graphics down before the libraries unwind.
 		emit_terminator("ret i32 0");
 	}
+	gen_gosub_dispatch();
 
 	di_end_function();
-	_definitions << "define i32 @bb_program()" << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
+	_definitions << "define i32 @bb_program()" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
 				 << "entry:\n"
 				 << _allocas.str() << _body.str() << "}\n\n";
 }

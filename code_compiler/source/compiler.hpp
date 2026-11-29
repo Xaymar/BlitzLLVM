@@ -197,6 +197,7 @@ namespace blitz {
 		std::map<ast::gosub_statement const*, int>            _gosubs;
 		std::string                                           _gosub_stack; // Pointer to the return addresses, empty if there are no Gosubs.
 		std::string                                           _gosub_depth; // Pointer to how many there are.
+		bool                                                  _gosub_dispatch = false; // A Return jumps to gosub.dispatch, which has to be made.
 
 		// Debug information, see compiler_debug.cpp.
 		std::vector<std::string>                     _md;       // Metadata nodes, the index is their number.
@@ -505,6 +506,8 @@ namespace blitz {
 		void gen_goto(ast::goto_statement const* node);
 		void gen_gosub(ast::gosub_statement const* node);
 		void gen_gosub_return(ast::location const& where);
+		void gen_gosub_dispatch();
+		std::string gosub_attributes() const;
 		void gen_copy_outs();
 		void check_written(ast::function const& fn);
 		void gen_reference_parameter(ast::parameter const& param, variable const& var, size_t idx);
