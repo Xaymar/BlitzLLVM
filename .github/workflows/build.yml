@@ -47,14 +47,16 @@ jobs:
       matrix:
         # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
         # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
-        # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package-linux'). "test" is the name of the platform in the test comment, and marks the ones that are
+        # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
         # built without packages, and tested by the Test workflow (the Linux tests run the very build that is packaged).
+        # The second architecture of Windows and of the .tar.gz is built by the job 'package' (after this one), which also makes their packages.
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages (all test
         # platforms, or Linux alone with 'all-tests' off),
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"windows-arm64","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64"},{"name":"linux-arm64","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","os":"ubuntu-22.04","kind":"tarball"},{"name":"linux-arm64-tarball","os":"ubuntu-22.04-arm","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
+        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","os":"ubuntu-22.04","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
     runs-on: ${{ matrix.os }}
-    steps:
+    # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
+    steps: &platform-steps
       # Containers have no git yet when checkout runs, so it is installed first.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -98,6 +100,8 @@ jobs:
           {
             echo "VERSION=$VERSION"
             echo "ARTIFACT=blitzllvm-${FULL_VERSION}-${{ matrix.name }}"
+            # The packages of both architectures, made by the job 'package': blitzllvm-<version>-windows and -linux.
+            [ -z "${{ matrix.package }}" ] || echo "PACKAGE_NAME=blitzllvm-${FULL_VERSION}-${{ matrix.package }}"
           } >> "$GITHUB_ENV"
       - name: Date the package cache
         id: month
@@ -230,7 +234,7 @@ jobs:
           compression-level: 0
       - name: Package
         # Linux packs the Flatpaks from its own stage (see below) and the tarball from dist here. Windows is packed once for both architectures by the
-        # job 'package-windows', so here it only installs, checks and uploads the install tree of its own architecture.
+        # job 'package' (the steps after this one), so here it only installs and checks the install tree of its own architecture.
         if: (runner.os != 'Linux' || matrix.kind == 'tarball') && inputs.packages
         shell: bash
         env:
@@ -274,7 +278,7 @@ jobs:
           find dist -type f -exec ls -l {} + | sort -k5 -n -r
           if [ "$RUNNER_OS" = Linux ]; then
             # The .tar.gz (named without the "-tarball" of the platform) and a self-installing .sh of this architecture alone, which is only
-            # tested here: the one that is released holds both architectures and is made by the job 'package-linux'.
+            # tested here: the one that is released holds both architectures and is made by the job 'package'.
             NAME="${ARTIFACT%-tarball}"
             echo "PACKAGE=$NAME" >> "$GITHUB_ENV"
             packaging/linux/make-packages.sh dist "$NAME" packages
@@ -320,9 +324,9 @@ jobs:
           path: packages/${{ env.PACKAGE }}.tar.gz
           archive: false
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.kind == 'tarball' && inputs.packages
+        if: matrix.kind == 'tarball' && inputs.packages && !matrix.package
         with:
-          # Not a package: the job 'package-linux' makes the self-installing .sh of both architectures from the .tar.gz of each (an archive, as
+          # Not a package: the job 'package' makes the self-installing .sh of both architectures from the .tar.gz of each (an archive, as
           # an artifact loses the permissions of the files). The Nightly and Release workflows skip the names that end in -install.
           name: ${{ matrix.name }}-install
           path: packages/${{ env.PACKAGE }}.tar.gz
@@ -341,9 +345,9 @@ jobs:
           path: ${{ env.ARTIFACT }}.zip
           archive: false
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'Windows' && inputs.packages
+        if: runner.os == 'Windows' && inputs.packages && !matrix.package
         with:
-          # Not a package: the job 'package-windows' merges the install trees of both architectures into the zip and the installer. The
+          # Not a package: the job 'package' merges the install trees of both architectures into the zip and the installer. The
           # Nightly and Release workflows skip the names that end in -install.
           name: ${{ matrix.name }}-install
           path: dist
@@ -389,44 +393,21 @@ jobs:
           path: packages/${{ env.ARTIFACT }}.pkg
           archive: false
 
-
-  package-windows:
-    name: package (windows)
-    # One zip and one installer for Windows that hold both architectures (x64 and arm64), so that blitzcc on either one can build programs for
-    # either one: bin/x86_64/ is the x64 tools, bin/arm64/ the arm64 tools, and the runtime libraries and the MinGW sysroot have a folder per architecture.
-    needs: build
-    if: inputs.packages
-    runs-on: windows-latest
-    permissions:
-      contents: read
-      actions: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ inputs.ref }}
-      - name: Check out the submodule for the version
-        run: git submodule update --init --depth 1 cmake/version
-      - name: Determine the version
-        # The same one as in the builds (see there).
-        run: |
-          VERSION="$(cmake -P cmake/project_version.cmake)"
-          {
-            echo "VERSION=$VERSION"
-            echo "ARTIFACT=blitzllvm-${VERSION}-${GITHUB_SHA::7}-windows"
-          } >> "$GITHUB_ENV"
+      # The packages of both architectures. The second build of a platform (see the job 'package') takes the install of the first one and merges
+      # it with its own: Windows into one zip and one installer, Linux into one self-installing .sh. Nothing is built again for this.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.package == 'windows'
         with:
           name: windows-x64-install
           path: install/x64
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: windows-arm64-install
-          path: install/arm64
-      - name: Merge the architectures
+      - name: Merge the architectures (Windows)
+        # One zip and one installer for Windows that hold both architectures (x64 and arm64), so that blitzcc on either one can build programs for
+        # either one: bin/x86_64/ is the x64 tools, bin/arm64/ the arm64 tools, and the runtime libraries and the MinGW sysroot have a folder per architecture.
+        if: matrix.package == 'windows'
+        shell: bash
         run: |
+          # This job's own install is the arm64 one.
+          mv dist install/arm64
           cp -r install/x64 dist
           # The tools of the other architecture, and its folders in the runtime and the sysroot. Everything else (inline sources, licenses, userlibs,
           # help) is the same in both and stays as it is; 'cp -n' makes sure that a file only the arm64 build has is not lost.
@@ -451,25 +432,30 @@ jobs:
           duplicates=$(find dist -type f -size +1M -not -path 'dist/samples/*' -not -path 'dist/lib/blitzllvm/mingw/*-w64-mingw32/lib/*' -exec sha256sum {} + | sort | uniq -w64 -D)
           test -z "$duplicates" || { echo "Files of the package that are in it twice:"; echo "$duplicates"; exit 1; }
           find dist -type f | wc -l
-      - name: Set up llvm-mingw
-        uses: ./.github/actions/setup-mingw
-      - name: Build for both architectures from the merged package
-        # blitzcc of the x64 tools builds a program for each architecture. The arm64 one can not run on this runner, so its machine type is checked.
+      - name: Build for both architectures from the merged package (Windows)
+        # blitzcc of the arm64 tools builds a program for each architecture. This runner is arm64, which runs x64 programs too (emulated).
+        # llvm-mingw is on the PATH since the build (tools/build.cmake).
+        if: matrix.package == 'windows'
+        shell: bash
         run: |
           printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
           for target in x86_64-w64-mingw32 aarch64-w64-mingw32; do
-            dist/bin/x86_64/blitzcc --target "$target" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged-$target.exe" 2>&1 | tee "$RUNNER_TEMP/packaged-$target.log"
+            dist/bin/arm64/blitzcc --target "$target" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged-$target.exe" 2>&1 | tee "$RUNNER_TEMP/packaged-$target.log"
             if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged-$target.log"; then echo "blitzcc reported a problem for $target"; exit 1; fi
           done
+          "$RUNNER_TEMP/packaged-aarch64-w64-mingw32.exe" | grep -q "packaged ok"
           "$RUNNER_TEMP/packaged-x86_64-w64-mingw32.exe" | grep -q "packaged ok"
           llvm-objdump -f "$RUNNER_TEMP/packaged-x86_64-w64-mingw32.exe" | grep -q "file format coff-x86-64"
           llvm-objdump -f "$RUNNER_TEMP/packaged-aarch64-w64-mingw32.exe" | grep -q "file format coff-arm64"
-          # The tools of the arm64 folder are arm64 programs.
+          # The tools of each folder are programs of that architecture.
+          llvm-objdump -f dist/bin/x86_64/blitzcc.exe | grep -q "file format coff-x86-64"
           llvm-objdump -f dist/bin/arm64/blitzcc.exe | grep -q "file format coff-arm64"
-      - name: Compile the inline runtime against the packaged sysroot
+      - name: Compile the inline runtime against the packaged sysroot (Windows)
         # blitzcc only warns when the inline C of the runtime does not compile (the program is built without it, just slower), which is how the
         # missing C headers went unnoticed. So the sources that the package ships are compiled here on their own, once per architecture, with
         # nothing but the sysroot of the package (no include path of the toolchain), and every error fails the job.
+        if: matrix.package == 'windows'
+        shell: bash
         run: |
           sysroot="$PWD/dist/lib/blitzllvm/mingw"
           resource="$(echo "$sysroot"/lib/clang/*)"
@@ -480,36 +466,40 @@ jobs:
                 || { echo "$source does not compile against the sysroot of the package for $target"; exit 1; }
             done
           done
-      - name: Zip
+      - name: Zip (Windows)
+        if: matrix.package == 'windows'
+        shell: bash
         run: |
-          (cd dist && cmake -E tar cf "../${ARTIFACT}.zip" --format=zip .)
+          (cd dist && cmake -E tar cf "../${PACKAGE_NAME}.zip" --format=zip .)
           # The licenses and the help were checked in the install tree of each architecture, which this merges without changing.
-      - name: Build the installer
+      - name: Build the installer (Windows)
         # Inno Setup (free, also for programs that are not) builds one setup.exe from the same directory as the zip, see installer/blitzllvm.iss. It
         # installs the tools of the architecture of the computer (arm64 or x64) and the runtimes of both.
+        if: matrix.package == 'windows'
         shell: pwsh
         run: |
-          # The runner images ship Inno Setup; it is installed only when an image does not.
+          # Inno Setup is installed only when the runner image does not have it.
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'Installing Inno Setup failed' } }
           New-Item -ItemType Directory -Force packages, tools | Out-Null
           # The zip is made already. The tools leave the directory, so that the installer takes the ones of the computer's architecture.
           Move-Item dist\bin\x86_64 tools\x86_64
           Move-Item dist\bin\arm64 tools\arm64
-          & $iscc /Qp "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist" "/DToolsDir=$PWD\tools" "/DOutputDir=$PWD\packages" "/DOutputName=$env:ARTIFACT-setup" installer\blitzllvm.iss
+          & $iscc /Qp "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist" "/DToolsDir=$PWD\tools" "/DOutputDir=$PWD\packages" "/DOutputName=$env:PACKAGE_NAME-setup" installer\blitzllvm.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
           # Back in place, as the artifact is the whole package.
           Move-Item tools\x86_64 dist\bin\x86_64
           Move-Item tools\arm64 dist\bin\arm64
           Get-ChildItem packages | Format-Table Name, Length
-      - name: Test the installer
+      - name: Test the installer (Windows)
         # Installs silently (per user, which installs nothing but BlitzLLVM), checks the files and PATH, uninstalls and checks that all of it is gone again.
-        # The runner is x64, so it gets the x64 tools in bin; both runtimes must be there.
+        # The runner is arm64, so it gets the arm64 tools in bin; both runtimes must be there.
+        if: matrix.package == 'windows'
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'blitzllvm-installed'
           $log = Join-Path $env:RUNNER_TEMP 'setup.log'
-          $setup = (Get-Item "packages\$env:ARTIFACT-setup.exe").FullName
+          $setup = (Get-Item "packages\$env:PACKAGE_NAME-setup.exe").FullName
           $machinePath = { [Environment]::GetEnvironmentVariable('Path', 'User') }
           $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir", '/TASKS=addtopath', "/LOG=$log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content $log; throw "Setup failed ($($p.ExitCode))" }
@@ -517,6 +507,7 @@ jobs:
             if (-not (Test-Path (Join-Path $dir $f))) { throw "Not installed: $f" }
           }
           foreach ($f in 'bin\x86_64', 'bin\arm64') { if (Test-Path (Join-Path $dir $f)) { throw "$f must not be installed, bin has the tools of this computer" } }
+          if (-not ((llvm-objdump -f (Join-Path $dir 'bin\blitzcc.exe')) -match 'file format coff-arm64')) { throw 'bin has other tools than the arm64 ones of this computer' }
           if (-not ((& $machinePath) -split ';' -contains "$dir\bin")) { throw 'PATH was not changed' }
           $p = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Uninstall failed ($($p.ExitCode))" }
@@ -524,115 +515,72 @@ jobs:
           if (Test-Path (Join-Path $dir 'bin')) { throw 'The uninstaller left bin behind' }
           if ((& $machinePath) -split ';' -contains "$dir\bin") { throw 'The uninstaller left PATH changed' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
+        if: matrix.package == 'windows' && !inputs.loose
         with:
-          name: ${{ env.ARTIFACT }}
+          name: ${{ env.PACKAGE_NAME }}
           path: dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
+        if: matrix.package == 'windows' && !inputs.loose
         with:
-          name: ${{ env.ARTIFACT }}-packages
+          name: ${{ env.PACKAGE_NAME }}-packages
           path: packages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
+        if: matrix.package == 'windows' && inputs.loose
         with:
-          path: ${{ env.ARTIFACT }}.zip
+          path: ${{ env.PACKAGE_NAME }}.zip
           archive: false
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
+        if: matrix.package == 'windows' && inputs.loose
         with:
-          path: packages/${{ env.ARTIFACT }}-setup.exe
+          path: packages/${{ env.PACKAGE_NAME }}-setup.exe
           archive: false
-      - name: Delete the installs of the architectures
-        # They only carried the builds to this job. Left behind they are listed with the build results, under names that are not the packages'
-        # (the zip and the installer are made from them above). Not being able to delete them (a pull request from a fork has a read-only
-        # token) leaves them to expire after their day.
-        if: always()
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for name in windows-x64-install windows-arm64-install; do
-            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${name}" --jq '.artifacts[].id' | while read -r id; do
-              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
-            done
-          done
-
-
-  package-linux:
-    name: package (linux installer)
-    # One self-installing .sh for Linux that holds both architectures (x86_64 and arm64), like the Windows installer: bin/x86_64/ and bin/arm64/
-    # are the tools, and the runtime libraries have a folder per architecture. The installer installs the tools of the computer and the runtimes
-    # that the user picks (packaging/linux/installer.sh, --arch). The .tar.gz stays one per architecture, made by the build jobs.
-    needs: build
-    if: inputs.packages
-    # Ubuntu 22.04 like the builds, so the installed tools are tested with the oldest glibc that they are made for.
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ inputs.ref }}
-      - name: Check out the submodule for the version
-        run: git submodule update --init --depth 1 cmake/version
-      - name: Determine the version
-        # The same one as in the builds (see there).
-        run: |
-          VERSION="$(cmake -P cmake/project_version.cmake)"
-          {
-            echo "VERSION=$VERSION"
-            echo "ARTIFACT=blitzllvm-${VERSION}-${GITHUB_SHA::7}-linux"
-          } >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.package == 'linux'
         with:
           name: linux-x64-tarball-install
           path: install
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: linux-arm64-tarball-install
-          path: install
-      - name: Merge the architectures
+      - name: Merge the architectures (Linux)
+        # One self-installing .sh for Linux that holds both architectures (x86_64 and arm64), like the Windows installer: bin/x86_64/ and bin/arm64/
+        # are the tools, and the runtime libraries have a folder per architecture. The installer installs the tools of the computer and the runtimes
+        # that the user picks (packaging/linux/installer.sh, --arch). The .tar.gz stays one per architecture (the step 'Package').
+        if: matrix.package == 'linux'
         run: |
+          # This job's own .tar.gz is the arm64 one.
+          cp "packages/$PACKAGE.tar.gz" install/
           mkdir -p install/x86_64 install/arm64
           tar -xzf install/*-linux-x64.tar.gz -C install/x86_64 --strip-components=1
           tar -xzf install/*-linux-arm64.tar.gz -C install/arm64 --strip-components=1
-          cp -a install/x86_64 dist
+          cp -a install/x86_64 dist-merged
           # The tools of each architecture are in bin/<architecture>, and the runtime of the other one is added. Everything else (inline sources,
           # licenses, userlibs, help, samples) is the same in both and stays as it is; 'cp -n' makes sure that a file only the arm64 build has is not lost.
-          mkdir dist/bin-x86_64
-          mv dist/bin/* dist/bin-x86_64/
-          mv dist/bin-x86_64 dist/bin/x86_64
-          cp -a install/arm64/bin dist/bin/arm64
-          cp -a install/arm64/lib/blitzllvm/runtime/arm64 dist/lib/blitzllvm/runtime/arm64
+          mkdir dist-merged/bin-x86_64
+          mv dist-merged/bin/* dist-merged/bin-x86_64/
+          mv dist-merged/bin-x86_64 dist-merged/bin/x86_64
+          cp -a install/arm64/bin dist-merged/bin/arm64
+          cp -a install/arm64/lib/blitzllvm/runtime/arm64 dist-merged/lib/blitzllvm/runtime/arm64
           rm -r install/arm64/bin
-          cp -an install/arm64/. dist/
-          for d in dist/lib/blitzllvm/runtime/x86_64 dist/lib/blitzllvm/runtime/arm64 dist/bin/x86_64 dist/bin/arm64; do
+          cp -an install/arm64/. dist-merged/
+          for d in dist-merged/lib/blitzllvm/runtime/x86_64 dist-merged/lib/blitzllvm/runtime/arm64 dist-merged/bin/x86_64 dist-merged/bin/arm64; do
             test -d "$d" || { echo "The merged package has no $d"; exit 1; }
           done
-          test -z "$(find dist/bin -maxdepth 1 -type f)" || { echo "bin has files of its own, they belong in bin/x86_64 or bin/arm64"; exit 1; }
-          file dist/bin/x86_64/blitzcc | grep -q "x86-64" || { file dist/bin/x86_64/blitzcc; exit 1; }
-          file dist/bin/arm64/blitzcc | grep -q "aarch64" || { file dist/bin/arm64/blitzcc; exit 1; }
-          find dist -type f | wc -l
-      - name: Build the installer
-        run: packaging/linux/make-packages.sh dist "$ARTIFACT" packages sh
-      - name: Install clang 21
-        # The clang that users are told to install (21 or newer), as in the tarball builds.
+          test -z "$(find dist-merged/bin -maxdepth 1 -type f)" || { echo "bin has files of its own, they belong in bin/x86_64 or bin/arm64"; exit 1; }
+          file dist-merged/bin/x86_64/blitzcc | grep -q "x86-64" || { file dist-merged/bin/x86_64/blitzcc; exit 1; }
+          file dist-merged/bin/arm64/blitzcc | grep -q "aarch64" || { file dist-merged/bin/arm64/blitzcc; exit 1; }
+          find dist-merged -type f | wc -l
+      - name: Build the installer (Linux)
+        if: matrix.package == 'linux'
+        run: packaging/linux/make-packages.sh dist-merged "$PACKAGE_NAME" installer sh
+      - name: Test the installer (Linux)
+        # Installed like a user does, into a prefix of its own, with the clang 21 that the build installed. The runner is arm64, so it gets the
+        # arm64 tools in bin; the runtimes are the ones picked. Ubuntu 22.04 like the build, so the tools are tested with the oldest glibc that they are made for.
+        if: matrix.package == 'linux'
         run: |
-          wget -qO "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
-          sudo bash "$RUNNER_TEMP/llvm.sh" 21
-      - name: Test the installer
-        # Installed like a user does, into a prefix of its own. The runner is x86_64, so it gets the x86_64 tools in bin; the runtimes are
-        # the ones picked.
-        run: |
-          setup="packages/$ARTIFACT-installer.sh"
-          prefix="$RUNNER_TEMP/prefix"
+          setup="installer/$PACKAGE_NAME-installer.sh"
+          prefix="$RUNNER_TEMP/prefix-merged"
           runtime="$prefix/opt/blitzllvm/lib/blitzllvm/runtime"
           # Without --arch and not in a terminal: both runtimes, no question.
           sh "$setup" --prefix "$prefix" < /dev/null
-          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "x86-64"
+          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "aarch64"
           test -d "$runtime/x86_64" && test -d "$runtime/arm64"
           for d in bin/x86_64 bin/arm64; do test ! -e "$prefix/opt/blitzllvm/$d" || { echo "$d must not be installed, bin has the tools of this computer"; exit 1; }; done
           printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
@@ -647,7 +595,7 @@ jobs:
           test -d "$runtime/x86_64" && test ! -e "$runtime/arm64"
           sh "$setup" --prefix "$prefix" --arch arm64
           test -d "$runtime/arm64" && test ! -e "$runtime/x86_64"
-          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "x86-64"
+          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "aarch64"
           # A name that is no architecture is refused, and leaves the earlier install as it was.
           if sh "$setup" --prefix "$prefix" --arch x86 2>/dev/null; then echo "--arch x86 was not refused"; exit 1; fi
           test -d "$runtime/arm64"
@@ -656,30 +604,51 @@ jobs:
           # --extract unpacks the package as it is, with the tools of both architectures.
           sh "$setup" --extract "$RUNNER_TEMP/extracted"
           test -x "$RUNNER_TEMP/extracted/bin/x86_64/blitzcc" && test -x "$RUNNER_TEMP/extracted/bin/arm64/blitzcc"
-          ls -l packages
+          ls -l installer
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
+        if: matrix.package == 'linux' && !inputs.loose
         with:
-          name: ${{ env.ARTIFACT }}-packages
-          path: packages
+          name: ${{ env.PACKAGE_NAME }}-packages
+          path: installer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
+        if: matrix.package == 'linux' && inputs.loose
         with:
-          path: packages/${{ env.ARTIFACT }}-installer.sh
+          path: installer/${{ env.PACKAGE_NAME }}-installer.sh
           archive: false
-      - name: Delete the installs of the architectures
-        # They only carried the builds to this job (see the same step of 'package-windows').
-        if: always()
+      - name: Delete the install of the other architecture
+        # It only carried the build of the first job to this one. Left behind it is listed with the build results, under a name that is not a
+        # package's (the packages are made from it above). Not being able to delete it (a pull request from a fork has a read-only token) leaves
+        # it to expire after its day.
+        if: always() && matrix.package
         continue-on-error: true
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.package == 'windows' && 'windows-x64-install' || 'linux-x64-tarball-install' }}
         run: |
-          for name in linux-x64-tarball-install linux-arm64-tarball-install; do
-            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${name}" --jq '.artifacts[].id' | while read -r id; do
-              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
-            done
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${NAME}" --jq '.artifacts[].id' | while read -r id; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
           done
 
+  package:
+    name: build (${{ matrix.name }})
+    # The second architecture of Windows and of the Linux .tar.gz, which needs the build of the first (the job 'build'), and makes the packages of
+    # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
+    # the packages: the test platforms are all in 'build'.
+    needs: build
+    if: inputs.packages
+    strategy:
+      fail-fast: true
+      matrix:
+        # The same keys as the matrix of 'build'; "package" names the packages that the job makes. (An expression like there, so that the keys
+        # this matrix lacks are known to be empty; without the packages the job does not run.)
+        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-arm64","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]') }}
+    runs-on: ${{ matrix.os }}
+    # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
+    permissions:
+      contents: read
+      actions: write
+    steps: *platform-steps
 
   flatpak:
     name: package (flatpak ${{ matrix.arch }})

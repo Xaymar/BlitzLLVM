@@ -138,7 +138,7 @@ jobs:
     name: Build
     needs: changes
     if: needs.changes.outputs.mode != 'none'
-    # The Windows package job deletes the installs that it merges (actions: write), so they are not listed with the results.
+    # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
     permissions:
       contents: read
       actions: write

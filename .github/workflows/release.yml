@@ -67,7 +67,7 @@ jobs:
   build:
     name: Build
     needs: tag
-    # The Windows package job deletes the installs that it merges (actions: write), so they are not listed with the results.
+    # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
     permissions:
       contents: read
       actions: write
@@ -103,7 +103,7 @@ jobs:
               *-packages) mv "$d"/* release/ ;;
               # The installs that the flatpak job of build.yml packs, only passed between its jobs.
               */flatpak-stage-*) ;;
-              # The installs that the Windows packages are made from.
+              # The installs that the Windows and Linux packages of both architectures are made from.
               *-install) ;;
               *) (cd "$d" && zip -qr "../../release/$(basename "$d").zip" .) ;;
             esac
