@@ -128,6 +128,7 @@ Light_Color()
 Pick_Line()
 Pick_Camera()
 Pick_Entity()
+Pick_Moving()
 Collide_UpdateWorld()
 
 ; RenderWorld and Flip
@@ -941,6 +942,35 @@ Function Pick_Entity()
 		Next
 	Wend
 	MicroFreeGrid()
+	MicroSinkI = MicroSinkI + s
+End Function
+
+; Per frame of an animated scene: 1000 cubes (pickable as polygons) that all move a little, then 16 line picks through them. With
+; more than 256 entities the picks use a tree, which has to follow what moved before the first pick of the frame.
+Function Pick_Moving()
+	If Not MicroCase("pick/moving-1000-cubes-16-linepicks") Then Return
+	For i = 0 To 999
+		MicroCubes(i) = CopyEntity(MicroCube)
+		ShowEntity MicroCubes(i)
+		EntityPickMode MicroCubes(i), 2
+	Next
+	s = 0
+	frame = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			frame = frame + 1
+			wobble# = Sin(frame * 7) * 0.25
+			For k = 0 To 999
+				PositionEntity MicroCubes(k), (k Mod 10) * 4 - 18 + wobble, ((k / 10) Mod 10) * 4 - 18, (k / 100) * 4 + wobble
+			Next
+			For p = 0 To 15
+				s = s + LinePick((p And 3) * 8 - 14, (p Shr 2) * 8 - 14, -10, 0, 0, 60)
+			Next
+		Next
+	Wend
+	For i = 0 To 999
+		FreeEntity MicroCubes(i)
+	Next
 	MicroSinkI = MicroSinkI + s
 End Function
 
