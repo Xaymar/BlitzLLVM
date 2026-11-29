@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "math_matrix.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <xmmintrin.h>
 #endif
@@ -540,6 +541,17 @@ namespace bb {
 	void mat_identity(float* m);
 	void mat_multiply(float* out, const float* a, const float* b);
 	void mat_affine_inverse(const float* m, float* out);
+	// A point through the matrix (turned, scaled and moved), and a direction (turned and scaled).
+	inline void transform_point(const float* m, const float* p, float* out)
+	{
+		blitzllvm::vector3 r = blitzllvm::transform_point(blitzllvm::matrix4x4::from(m), blitzllvm::vector3::from(p));
+		memcpy(out, r.data(), sizeof(r));
+	}
+	inline void transform_direction(const float* m, const float* p, float* out)
+	{
+		blitzllvm::vector3 r = blitzllvm::transform_direction(blitzllvm::matrix4x4::from(m), blitzllvm::vector3::from(p));
+		memcpy(out, r.data(), sizeof(r));
+	}
 
 	/** Highest entity handle in use. Handles start at 1. */
 	int          entity_count();

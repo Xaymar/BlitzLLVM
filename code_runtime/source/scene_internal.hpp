@@ -66,8 +66,6 @@ namespace bb::scene {
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
 	const float* world_matrix_of(int handle, float* scratch);
-	void transform_point(const float* m, const float* p, float* out);
-	void affine_inverse(const float* m, float* out);
 	void parent_matrix(entity const& e, float* m);
 	void world_to_local_point(entity const& e, const float* world, float* local);
 	void length_normalize(float* v);
