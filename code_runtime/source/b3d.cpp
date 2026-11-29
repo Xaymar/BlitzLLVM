@@ -612,11 +612,11 @@ namespace {
 
 	void set_transform(entity& e, node_info const& n)
 	{
-		memcpy(e.position, n.pos.data(), sizeof(n.pos));
-		memcpy(e.scale, n.scale.data(), sizeof(n.scale));
+		e.position = n.pos;
+		e.scale = n.scale;
 		float matrix[16], unit[3] = { 1, 1, 1 };
 		compose(matrix, n.pos.data(), unit, n.rot);
-		euler_from_matrix(matrix, e.rotation);
+		euler_from_matrix(matrix, e.rotation.data());
 	}
 
 	// The whole model as entities, with its animation.

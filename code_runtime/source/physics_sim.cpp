@@ -248,8 +248,8 @@ void place(int handle, entity& e, const float* position, const float* rotation)
 {
 	float local4[16];
 	local_rotation(e, rotation, local4);
-	euler_from_matrix_impl(local4, e.rotation);
-	world_to_local_point(e, position, e.position);
+	euler_from_matrix_impl(local4, e.rotation.data());
+	world_to_local_point(e, position, e.position.data());
 	entity_moved(handle);
 }
 
@@ -530,8 +530,8 @@ void update_world(world_rec& w, float dt)
 		if (w.mode == 0 && awake) {
 			float p0[3], q0[4];
 			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0, q0);
-			local_pose(*e, p0, q0, e->capt_pos, e->capt_rot);
-			memcpy(e->capt_scl, e->scale, sizeof(e->capt_scl));
+			local_pose(*e, p0, q0, e->capt_pos.data(), e->capt_rot);
+			e->capt_scl    = e->scale;
 			e->capt_color  = e->color;
 			e->captured    = true;
 			e->tween_alpha = w.alpha;

@@ -31,6 +31,7 @@
 extern "C" void bb_runtime_error(const char* message);
 
 namespace bb {
+	using blitzllvm::vector3;
 	using blitzllvm::vector4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
@@ -456,9 +457,9 @@ namespace bb {
 		// static or captured, and the tree of children.
 		int         kind   = PIVOT;
 		int         parent = 0; // Handle, 0 for none.
-		float       position[3] = { 0, 0, 0 };
-		float       rotation[3] = { 0, 0, 0 }; // Pitch, Yaw, Roll
-		float       scale[3]    = { 1, 1, 1 };
+		vector3     position = { 0, 0, 0 };
+		vector3     rotation = { 0, 0, 0 }; // Pitch, Yaw, Roll
+		vector3     scale    = { 1, 1, 1 };
 		bool        hidden = false;
 		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
 		int8_t      static_mode = 0; // EntityStatic: -1 never in the GPU-driven draw table, 0 decided by the renderer, 1 goes in as soon as it can.
@@ -484,7 +485,7 @@ namespace bb {
 		float box[6]    = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
-		float old_pos[3]   = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
+		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		bool  old_valid    = false;
 		float old_matrix[16] = {};          // Where it was, for what collides with it.
 
@@ -496,7 +497,7 @@ namespace bb {
 		float cull_box[6]  = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
-		float capt_pos[3] = { 0, 0, 0 }, capt_scl[3] = { 1, 1, 1 };
+		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
 		float capt_rot[4] = { 1, 0, 0, 0 }; // w, x, y, z
 		vector4 capt_color = { 1, 1, 1, 1 };
 		float sprite_angle    = 0;

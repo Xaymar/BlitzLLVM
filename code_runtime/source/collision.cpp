@@ -436,9 +436,9 @@ namespace bb::collision {
 		if (s.moves || s.terrain) {
 			return; // Always tested, so its numbers do not matter.
 		}
-		memcpy(s.state, e->position, 3 * sizeof(float));
-		memcpy(s.state + 3, e->rotation, 3 * sizeof(float));
-		memcpy(s.state + 6, e->scale, 3 * sizeof(float));
+		memcpy(s.state, e->position.data(), 3 * sizeof(float));
+		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
+		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
 		if (e->parent) {
 			world_matrix(handle, s.world);
 		}
@@ -708,9 +708,9 @@ namespace bb::collision {
 		s.parent  = e->parent;
 		s.hidden  = e->hidden;
 		s.terrain = e->terrain != nullptr;
-		memcpy(s.state, e->position, 3 * sizeof(float));
-		memcpy(s.state + 3, e->rotation, 3 * sizeof(float));
-		memcpy(s.state + 6, e->scale, 3 * sizeof(float));
+		memcpy(s.state, e->position.data(), 3 * sizeof(float));
+		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
+		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
 		memcpy(s.radius, e->radius, sizeof(s.radius));
 		s.has_box = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
@@ -730,9 +730,9 @@ namespace bb::collision {
 			}
 			s.above[level].handle = up;
 			s.above[level].hidden = a->hidden;
-			memcpy(s.above[level].state, a->position, 3 * sizeof(float));
-			memcpy(s.above[level].state + 3, a->rotation, 3 * sizeof(float));
-			memcpy(s.above[level].state + 6, a->scale, 3 * sizeof(float));
+			memcpy(s.above[level].state, a->position.data(), 3 * sizeof(float));
+			memcpy(s.above[level].state + 3, a->rotation.data(), 3 * sizeof(float));
+			memcpy(s.above[level].state + 6, a->scale.data(), 3 * sizeof(float));
 			up = a->parent;
 		}
 		(void)handle;

@@ -494,9 +494,9 @@ bb::cull_record& bb::cull_record_of(int handle)
 const float* bb::scene::entity_rotation(int handle, entity const& e)
 {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
-	if (!c.rotation_valid || memcmp(c.rotation_of, e.rotation, sizeof(c.rotation_of))) {
-		rotation_matrix(c.rotation, e.rotation);
-		memcpy(c.rotation_of, e.rotation, sizeof(c.rotation_of));
+	if (!c.rotation_valid || memcmp(c.rotation_of, e.rotation.data(), sizeof(c.rotation_of))) {
+		rotation_matrix(c.rotation, e.rotation.data());
+		memcpy(c.rotation_of, e.rotation.data(), sizeof(c.rotation_of));
 		c.rotation_valid = true;
 	}
 	return c.rotation;
@@ -532,11 +532,11 @@ namespace {
 		transform_cache& c        = transforms[uint32_t(handle) - 1];
 		const bool       keepable = !parent || parent_stamp;
 		if (keepable && c.stamp && (c.parent == e->parent) && (c.parent_stamp == parent_stamp)
-		    && !memcmp(c.made_of, e->position, sizeof(c.made_of))) {
+		    && !memcmp(c.made_of, e->position.data(), sizeof(c.made_of))) {
 			stamp = c.stamp;
 			return c.world;
 		}
-		compose_local(entity_rotation(handle, *e), e->position, e->scale, local);
+		compose_local(entity_rotation(handle, *e), e->position.data(), e->scale.data(), local);
 		float* out = keepable ? c.world : scratch;
 		if (parent) {
 			mat_multiply(out, parent, local);
@@ -546,7 +546,7 @@ namespace {
 		if (keepable) {
 			c.parent       = e->parent;
 			c.parent_stamp = parent_stamp;
-			memcpy(c.made_of, e->position, sizeof(c.made_of));
+			memcpy(c.made_of, e->position.data(), sizeof(c.made_of));
 			c.stamp = stamp = ++transform_stamps;
 		}
 		return out;
@@ -719,7 +719,7 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 	if (global) {
 		// Keep the position, rotation and scale in the world, like the original.
 		float p[3] = { world[12], world[13], world[14] };
-		world_to_local_point(*e, p, e->position);
+		world_to_local_point(*e, p, e->position.data());
 		bb_rotate_entity(handle, world_angles[0], world_angles[1], world_angles[2], 1);
 		bb_scale_entity(handle, world_scale[0], world_scale[1], world_scale[2], 1);
 	}
@@ -730,9 +730,9 @@ void bb_position_entity(int32_t handle, float x, float y, float z, int32_t globa
 	entity* e = need_moving(handle, "PositionEntity");
 	float   p[3] = { x, y, z };
 	if (global) {
-		world_to_local_point(*e, p, e->position);
+		world_to_local_point(*e, p, e->position.data());
 	} else {
-		memcpy(e->position, p, sizeof(p));
+		e->position = vector3::from(p);
 	}
 }
 
@@ -743,7 +743,7 @@ void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t glob
 		float world[16];
 		world_matrix(handle, world);
 		float p[3] = { world[12] + x, world[13] + y, world[14] + z };
-		world_to_local_point(*e, p, e->position);
+		world_to_local_point(*e, p, e->position.data());
 	} else {
 		e->position[0] += x;
 		e->position[1] += y;
@@ -779,7 +779,7 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 			}
 		}
 		mat_multiply(local, inv, rot);
-		euler_from_matrix_impl(local, e->rotation);
+		euler_from_matrix_impl(local, e->rotation.data());
 		return;
 	}
 	e->rotation[0] = pitch;
@@ -852,7 +852,7 @@ namespace {
 void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
 	entity* e   = need_moving(handle, "TurnEntity");
-	float*  rot = e->rotation;
+	float*  rot = e->rotation.data();
 	if ((!global || !e->parent) && canonical_angles(rot)) {
 		if (pitch == 0.0f && yaw == 0.0f && !global) {
 			rot[2] = wrap_half_turn(rot[2] + roll);

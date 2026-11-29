@@ -155,7 +155,7 @@ namespace bb::scene {
 		if (local_tweened(e)) {
 			// Between where it was at CaptureWorld (or at the step of the physics simulation before) and where it is.
 			float now[9], turn_now[4], turn[4];
-			rotation_matrix(now, e.rotation);
+			rotation_matrix(now, e.rotation.data());
 			quaternion_from_rotation(now, turn_now);
 			quaternion_slerp(e.capt_rot, turn_now, between, turn);
 			rotation_from_quaternion(turn, r);
@@ -164,7 +164,7 @@ namespace bb::scene {
 				scale[i]    = (e.scale[i] - e.capt_scl[i]) * between + e.capt_scl[i];
 			}
 		} else {
-			rotation_matrix(r, e.rotation);
+			rotation_matrix(r, e.rotation.data());
 		}
 		compose_local(r, position, scale, m);
 	}
@@ -458,10 +458,10 @@ void bb_capture_world(void)
 			continue;
 		}
 		float r[9];
-		rotation_matrix(r, e->rotation);
+		rotation_matrix(r, e->rotation.data());
 		quaternion_from_rotation(r, e->capt_rot);
-		memcpy(e->capt_pos, e->position, sizeof(e->capt_pos));
-		memcpy(e->capt_scl, e->scale, sizeof(e->capt_scl));
+		e->capt_pos   = e->position;
+		e->capt_scl   = e->scale;
 		e->capt_color = e->color;
 		e->captured = true;
 		entity_moved(handle);
