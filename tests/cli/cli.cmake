@@ -1537,6 +1537,14 @@ elseif(CASE STREQUAL "diagnostics")
 	blitzcc(-c "${WORK}/eof.bb")
 	expect_err("\nLocal a = (1 +\n              ^ HERE")
 
+	# Gosub only works in the main program, like in the original.
+	file(WRITE "${WORK}/gosub_function.bb" "Function F()\n\tGosub inner\n\tReturn\n.inner\n\tReturn\nEnd Function\nF()\n")
+	blitzcc(-q -c "${WORK}/gosub_function.bb")
+	if(RC EQUAL 0)
+		message(FATAL_ERROR "Gosub inside of a function was accepted.")
+	endif()
+	expect_err("gosub_function.bb:2:2: error: 'Gosub' may not be used inside a function")
+
 	# Semantic error.
 	file(WRITE "${WORK}/semantic.bb" "Print nofunc(1)\n")
 	blitzcc(-c "${WORK}/semantic.bb")
