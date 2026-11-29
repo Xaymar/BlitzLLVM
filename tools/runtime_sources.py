@@ -44,10 +44,59 @@ SKIP_WITH_VALUE = {"-o", "-MF", "-MT", "-MQ", "-I", "-isystem", "-iquote", "-idi
 SKIP_ALONE = {"-c", "-MD", "-MMD", "-MP", "-fcolor-diagnostics", "-fdiagnostics-color", "-fdiagnostics-color=always"}
 
 
+def split_windows(command):
+	"""Splits a command line as the C runtime of Windows does (CommandLineToArgvW): a run of backslashes is literal unless a quote follows it,
+	then each pair is one backslash and an odd one makes the quote literal. shlex keeps \\" as it is in its non-POSIX mode, so a define
+	like -DNAME=\\"text\\" would reach the compiler with the backslashes."""
+	arguments = []
+	current = ""
+	has_argument = False
+	quoted = False
+	i = 0
+	while i < len(command):
+		c = command[i]
+		if c == "\\":
+			start = i
+			while i < len(command) and command[i] == "\\":
+				i += 1
+			count = i - start
+			if i < len(command) and command[i] == '"':
+				current += "\\" * (count // 2)
+				if count % 2:
+					current += '"'
+					i += 1
+			else:
+				current += "\\" * count
+			has_argument = True
+			continue
+		if c == '"':
+			if quoted and i + 1 < len(command) and command[i + 1] == '"':
+				current += '"'
+				i += 2
+				continue
+			quoted = not quoted
+			has_argument = True
+		elif c in " \t" and not quoted:
+			if has_argument:
+				arguments.append(current)
+			current = ""
+			has_argument = False
+		else:
+			current += c
+			has_argument = True
+		i += 1
+	if has_argument:
+		arguments.append(current)
+	return arguments
+
+
 def split_command(entry):
 	if "arguments" in entry:
 		return list(entry["arguments"])
-	return shlex.split(entry["command"], posix=(os.name != "nt"))
+	# Ninja writes the commands for the shell of Windows on Windows, also for a Python of MSYS2 (which says "posix").
+	if os.name == "nt" or sys.platform in ("msys", "cygwin"):
+		return split_windows(entry["command"])
+	return shlex.split(entry["command"])
 
 
 def parse(entry):
