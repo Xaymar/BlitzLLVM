@@ -317,16 +317,16 @@ namespace bb::anim {
 				entity* e = get_entity(n.handle);
 				entity_moved(n.handle);
 				if (n.pos_keys.size) {
-					memcpy(e->position, pos, sizeof(pos));
+					e->position = vector3::from(pos);
 				}
 				if (n.scale_keys.size) {
-					memcpy(e->scale, scale, sizeof(scale));
+					e->scale = vector3::from(scale);
 				}
 				if (n.rot_keys.size) {
 					float rotation_matrix[16];
 					float unit[3] = { 1, 1, 1 };
 					compose(rotation_matrix, pos, unit, rot);
-					euler_from_matrix(rotation_matrix, e->rotation);
+					euler_from_matrix(rotation_matrix, e->rotation.data());
 				}
 			}
 		}
@@ -692,14 +692,14 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	}
 	anim_node& keys = *e->pending_keys;
 	if (position) {
-		set_key3(keys.pos_keys, frame, e->position);
+		set_key3(keys.pos_keys, frame, e->position.data());
 	}
 	if (scale) {
-		set_key3(keys.scale_keys, frame, e->scale);
+		set_key3(keys.scale_keys, frame, e->scale.data());
 	}
 	if (rotation) {
 		float r[9], q[4];
-		euler_to_rotation(e->rotation, r);
+		euler_to_rotation(e->rotation.data(), r);
 		rotation_to_quaternion(r, q);
 		set_key4(keys.rot_keys, frame, q);
 	}
@@ -714,10 +714,10 @@ namespace {
 		n->parent    = parent;
 		n->handle    = handle;
 		n->has_mesh  = e->kind == MESH;
-		memcpy(n->pos, e->position, sizeof(n->pos));
-		memcpy(n->scale, e->scale, sizeof(n->scale));
+		memcpy(n->pos, e->position.data(), sizeof(n->pos));
+		memcpy(n->scale, e->scale.data(), sizeof(n->scale));
 		float r[9];
-		euler_to_rotation(e->rotation, r);
+		euler_to_rotation(e->rotation.data(), r);
 		rotation_to_quaternion(r, n->rot);
 		n->user_keys = true;
 		float local[16];

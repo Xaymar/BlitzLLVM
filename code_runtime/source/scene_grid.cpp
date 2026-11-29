@@ -96,7 +96,7 @@ namespace {
 	bool record_holds(int handle, entity& e)
 	{
 		cull_record& r = cull_record_of(handle);
-		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && (memcmp(r.state, e.position, sizeof(r.state)) == 0) && isfinite(r.radius)
+		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && (memcmp(r.state, e.position.data(), sizeof(r.state)) == 0) && isfinite(r.radius)
 			&& isfinite(r.center[0]) && isfinite(r.center[1]) && isfinite(r.center[2]);
 	}
 

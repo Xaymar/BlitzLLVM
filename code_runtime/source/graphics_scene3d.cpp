@@ -2179,7 +2179,7 @@ namespace bb::gfx {
 			r.radius = growth * sqrtf(diagonal) * 1.001f + 1e-5f * magnitude + 1e-3f;
 		}
 		r.sprite = mesh.sprite_mode ? 1 : 0;
-		memcpy(r.state, mesh.position, sizeof(r.state));
+		memcpy(r.state, mesh.position.data(), sizeof(r.state));
 		r.epoch = bb::mesh_epoch;
 		for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
 			mesh.surfaces[i]->cull_cached = true;
@@ -2214,7 +2214,7 @@ namespace bb::gfx {
 		// What is outside of the view is found from the record, without reading the rest of the entity or making its matrix.
 		static_assert(offsetof(bb::entity, rotation) == offsetof(bb::entity, position) + 3 * sizeof(float) && offsetof(bb::entity, scale) == offsetof(bb::entity, rotation) + 3 * sizeof(float), "place, rotation and scale are remembered as one piece");
 		bb::cull_record& record = bb::cull_record_of(handle);
-		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position, sizeof(record.state)) == 0)
+		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0)
 			&& sphere_outside_view(record, c->origin, c->planes, c->camera_growth)) {
 			return;
 		}
