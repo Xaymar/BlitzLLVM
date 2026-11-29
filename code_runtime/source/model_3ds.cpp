@@ -747,9 +747,8 @@ namespace {
 			uint32_t g = uint32_t(*slot);
 
 			const float *a = position.data + corner[0] * 3, *b = position.data + corner[1] * 3, *c = position.data + corner[2] * 3;
-			float        e1[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, e2[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
-			float        n[3]   = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
-			float        length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+			vector3      n      = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
+			float        length = blitzllvm::length(n);
 			if (length > 1e-6f) { // A triangle without an area has no direction to add.
 				for (int c2 = 0; c2 < 3; c2++) {
 					for (int i = 0; i < 3; i++) {

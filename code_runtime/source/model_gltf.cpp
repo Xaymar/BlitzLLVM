@@ -547,8 +547,7 @@ namespace {
 				normal.assign(size_t(count) * 3, 0.0f);
 				for (size_t i = 0; i < kept.size(); i += 3) {
 					const float *p0 = &position[kept[i] * 3], *p1 = &position[kept[i + 1] * 3], *p2 = &position[kept[i + 2] * 3];
-					float        e1[3] = { p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] }, e2[3] = { p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2] };
-					float        f[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+					vector3      f = cross(vector3::from(p1) - vector3::from(p0), vector3::from(p2) - vector3::from(p0));
 					for (int k = 0; k < 3; k++) {
 						for (int c = 0; c < 3; c++) {
 							normal[kept[i + size_t(k)] * 3 + size_t(c)] += f[c];
