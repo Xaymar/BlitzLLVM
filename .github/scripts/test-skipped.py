@@ -44,7 +44,7 @@ def main():
     if args.selection_skipped:
         with open(args.selection_skipped, encoding="utf-8") as f:
             left_out = json.load(f)
-        print(f"{len(left_out)} tests were left out because the change can not affect them (see `Detect changes`).")
+        print(f"{len(left_out)} tests were left out because the change can not affect them (see `Gather Information`).")
 
 
 if __name__ == "__main__":
