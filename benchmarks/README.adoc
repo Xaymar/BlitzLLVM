@@ -107,9 +107,10 @@ listed logical processor.
 * Everything at once: `--mode stress` is the load of the `--stress` option of the benchmark of
   https://github.com/Xaymar/datapath[datapath]. Every round of a thread is a burst of work in registers, one pass that reads and
   writes one word of each cache line of its buffer (`--kb`, 8192 by default), and one read at a place that the burst picked. By
-  default it runs unpinned threads on 80% of the logical processors (`--threads 80%`), so that the program shares the cores, the
-  caches and the memory with it; `--threads all`, which is what datapath does, is a worst case. `ab.py --stress N` is short for
-  `--load "--mode stress --threads N"`, where N is a count or a percentage (`--stress 80%`, or `--stress 0` for all), and
+  default it runs unpinned threads on 50% of the logical processors (`--threads 50%`), which on an SMT machine keeps every core
+  busy, as while streaming or on a weaker machine (DDR3, a small L3), so that the program shares the cores, the caches and the
+  memory with it; `--threads all`, which is what datapath does, is a worst case. `ab.py --stress N` is short for
+  `--load "--mode stress --threads N"`, where N is a count or a percentage (`--stress 50%`, or `--stress 0` for all), and
   `--stress-nice M` runs it at nice M (below normal priority for 1 to 9 and idle for 10 and more on Windows). A low priority does not
   make the load light: on Irkela (Ryzen 7 7940HS, 16 logical processors) `--stress 0` took beyond.frontiers from 34 to 5.6 fps at
   idle priority as well as at normal priority, too slow for a run to finish, and its threads still kept 14.5 of 16 cores busy, so the

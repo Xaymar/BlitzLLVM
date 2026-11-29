@@ -10,8 +10,8 @@
  * stream reads and writes the buffer from start to end, which takes the bandwidth of the memory.
  * stress is the load of the --stress option of datapath's benchmark (github.com/Xaymar/datapath): every round is a burst of work in
  * registers, then one pass that reads and writes one word of each cache line of the buffer (8 MB by default), then one read at a place
- * that the burst picked. It keeps cores busy and the caches full of other data. By default it runs unpinned threads on 80% of the
- * logical processors (--threads 80%, at least one), so that the program that is measured has to share the cores, the caches and the
+ * that the burst picked. It keeps cores busy and the caches full of other data. By default it runs unpinned threads on 50% of the
+ * logical processors (--threads 50%, at least one), so that the program that is measured has to share the cores, the caches and the
  * memory; every logical processor (--threads all, as datapath does) is a worst case that slows a game down far more than any real
  * machine would. --threads N% asks for N percent of the logical processors in the other modes too.
  *
@@ -275,7 +275,7 @@ int main(int argc, char** argv)
 		kb = (mode == STRESS) ? 8192 : 1024;
 	}
 	if (!percent && !threads && !cpu_count && mode == STRESS) {
-		percent = 80; // Of the logical processors: all of them, as datapath does, is a worst case that no real machine sees.
+		percent = 50; // Every core busy, as while streaming or on a weaker machine; all logical processors (datapath) is a worst case.
 	}
 	if (percent) {
 		threads = logical_processors() * percent / 100;
