@@ -31,11 +31,6 @@ namespace bb {
 	bool            pick_touch_tracking = false;
 	buffer<int>     pick_touched_list;
 	buffer<uint8_t> pick_touched_flags;
-	uint32_t texture_epoch = 1;
-	bool     gpu_static_active = false;
-	bool     gpu_static_skip = false;
-	const uint32_t* gpu_static_member_of = nullptr;
-	uint32_t gpu_static_member_size = 0, gpu_static_generation = 0;
 	vector3 ambient_light = { 0.5f, 0.5f, 0.5f };
 	float render_tween = 1.0f;
 	bool            entity_overrides = false;
@@ -578,9 +573,6 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 			}
 		}
 		if (entity_kinds[i] != wanted) {
-			continue;
-		}
-		if (gpu_static_skipped(int(i) + 1)) {
 			continue;
 		}
 		entity* e = entities[i];

@@ -135,8 +135,6 @@ namespace {
 		g.can_gpu_cull    = false;
 		g.cull_pipeline_layout = bb::rhi::pipeline_layout();
 		g.cull          = cull_buffers();
-		g.statics       = static_buffers();
-		g.static_pipeline_layout = bb::rhi::pipeline_layout();
 		forget_layered_pipelines();
 		bb::rhi::forget_pipelines();
 		g.opaque3d = g.solid3d = g.blend3d = g.mul3d = g.mul2x3d = g.add3d = bb::rhi::pipeline();

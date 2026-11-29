@@ -589,8 +589,8 @@ namespace bb {
 	/** Counts the changes of surfaces that a cull_record was made from, which are all of the records that are not made again. */
 	extern uint32_t mesh_epoch;
 	/**
-	 * Goes up whenever the geometry or the paint of any surface may have changed, and whenever anything about a texture may have: what the draws
-	 * that the GPU drives (gpu_static_*) were made from. Changes only set surface_epoch_pending (surface_epoch_changed), and surface_epoch_now()
+	 * Goes up whenever the geometry or the paint of any surface may have changed: the pick tree and the bodies of the physics library
+	 * look at it. Changes only set surface_epoch_pending (surface_epoch_changed), and surface_epoch_now()
 	 * counts them when the epoch is read, so that many changes in a row cost one store each.
 	 */
 	extern uint32_t surface_epoch_count;
@@ -607,21 +607,8 @@ namespace bb {
 		}
 		return surface_epoch_count;
 	}
-	extern uint32_t texture_epoch;
-	/** The draws that the GPU drives (BLITZLLVM_GPU_DRAWS=1) have to know when an entity may have changed. */
-	extern bool     gpu_static_active;
 	// Counts every call of entity_moved, for what keeps something made from where entities are (the bodies of the physics library) and has to look again after any.
 	extern uint32_t entity_epoch;
-	void            gpu_static_touched(int handle);
-	/** While the meshes are collected for a camera that the GPU draws the table for, the ones in it are not visited: the table is checked by this. */
-	extern bool            gpu_static_skip;
-	extern const uint32_t* gpu_static_member_of;
-	extern uint32_t        gpu_static_member_size, gpu_static_generation;
-	inline bool gpu_static_skipped(int handle)
-	{
-		uint32_t index = uint32_t(handle) - 1;
-		return gpu_static_skip && (index < gpu_static_member_size) && (gpu_static_member_of[index] == gpu_static_generation);
-	}
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
 	inline void surface_settle(surface const& s)
@@ -765,9 +752,6 @@ namespace bb {
 	{
 		entity_epoch++;
 		pick_touched(handle);
-		if (gpu_static_active) {
-			gpu_static_touched(handle);
-		}
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
 			if (flags & 1) {

@@ -173,16 +173,6 @@ namespace bb::gfx {
 		uint32_t        clusters_capacity = 0, groups_capacity = 0, commands_capacity = 0;
 	};
 
-	/** The table of the draws that the GPU drives (BLITZLLVM_GPU_DRAWS), once for each frame in flight: a copy of what graphics_scene3d.cpp keeps, brought up to date when a frame records. */
-	struct static_buffers {
-		bb::rhi::binding_group set;
-		rhi::gpu_buffer table, infos;
-		uint32_t        capacity = 0;     // Entries.
-		uint64_t        version = 0;      // Of the table that it holds a copy of, 0 for none.
-		uint32_t        log_position = 0; // How much of the list of entries that were switched off since is done in the copy.
-		uint64_t        commands_bound = 0; // The buffer of commands that the set points at.
-	};
-
 	// Everything that belongs to one window that the picture is shown in, as opposed to the device that draws it.
 	// There is one for now (the window of Graphics), the rest of the program reaches it through surface().
 	struct surface_state {
@@ -263,9 +253,6 @@ namespace bb::gfx {
 		bb::rhi::pipeline_layout cull_pipeline_layout;
 		bb::rhi::pipeline     cull_pipeline;
 		cull_buffers          cull;
-		static_buffers        statics;
-		bb::rhi::pipeline_layout static_pipeline_layout;
-		bb::rhi::pipeline     static_pipeline;
 		bb::rhi::pipeline            opaque3d       ;
 		bb::rhi::pipeline            solid3d        ; // The same without the discard, so that depth is tested before the shader runs.
 		bb::rhi::pipeline            oit3d[4]; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
@@ -461,7 +448,6 @@ namespace bb::gfx {
 		rhi::gpu_buffer scene_buffer;
 		bb::rhi::binding_group scene_set;
 		cull_buffers    cull;
-		static_buffers  statics;
 		bb::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
 		int             state    = 0;  // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
 		int64_t         flush_id = -1; // The last flush that is in it.
@@ -653,10 +639,6 @@ namespace bb::gfx {
 		float    color[3];
 		int      x, y, w, h; // Area of the target image that it draws to.
 		float    cull_planes[24]; // The planes of the view, for the culling of clusters on the GPU.
-		bool     have_planes;     // Whether the view is culled at all.
-		float    origin[3];       // Where the camera is, which the draws that the GPU drives are moved by.
-		// The draws that the GPU drives (BLITZLLVM_GPU_DRAWS) come after the ones with order behind everything: how many entries there are (a multiple of the lanes of a group), where their data and commands go.
-		uint32_t static_count, static_after, static_entities, static_commands;
 	};
 
 
@@ -727,7 +709,6 @@ namespace bb::gfx {
 		const float* origin; // Where the camera is, which positions are relative to on the GPU.
 		const float* planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
 		float        camera_growth; // How much longer than 1 the axes of the camera are (at least 1), which sprites that face it are scaled by.
-		bool         skip_static = false; // The meshes in the table of the draws that the GPU drives are drawn from there, see gpu_static.
 	};
 
 

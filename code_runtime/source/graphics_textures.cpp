@@ -161,7 +161,6 @@ namespace bb::gfx {
 
 	void free_texture(texture_entry& t)
 	{
-		bb::texture_epoch++;
 		camera_buffers_forget(int(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
 		if (t.pending) {
 			async_discard(t.pending);
@@ -233,7 +232,6 @@ namespace bb::gfx {
 	static texture_entry* need_texture(int32_t handle, const char* what)
 	{
 		texture_entry* t = live_texture_of(handle);
-		bb::texture_epoch++; // Whatever asks for a texture may change it.
 		if (!t) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the texture does not exist.", what);
@@ -286,7 +284,6 @@ namespace bb::gfx {
 		destroy_image(t.image);
 		t.image       = fresh;
 		t.set         = set;
-		bb::texture_epoch++;
 		t.width       = t.frame_w;
 		t.height      = t.frame_h;
 		t.frame_w     = t.frame_h = 0;
@@ -760,7 +757,6 @@ namespace bb::gfx {
 
 	void resolve_texture(texture_entry& t)
 	{
-		bb::texture_epoch++;
 		texture_job* job = static_cast<texture_job*>(t.pending);
 		t.pending        = nullptr;
 		async_wait(job);

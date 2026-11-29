@@ -219,7 +219,6 @@ void bb::grid_entity_added(int handle, int kind)
 	}
 	grid_flags[index] = 0;
 	generations[index]++;
-	gpu_static_touched(handle); // A new entity may go in the table once it has settled.
 	if (kind == MESH) {
 		mesh_count++;
 		if (active) {
@@ -252,7 +251,6 @@ void bb::grid_kind_changed(int handle, int was, int now)
 	}
 	grid_flags[index] = 0;
 	generations[index]++; // Whatever list had it does not count it any more.
-	gpu_static_touched(handle);
 	if (now == MESH) {
 		mesh_count++;
 		if (active) {
@@ -355,9 +353,7 @@ bool bb::grid_visit(const float* planes, const float* origin, float camera_growt
 		for (size_t i = 0; i < c.members.size(); i++) {
 			entry m = c.members[i];
 			if (generations[m.handle - 1] == m.generation) {
-				if (!gpu_static_skipped(int(m.handle))) {
-					candidates.push_back(m.handle);
-				}
+				candidates.push_back(m.handle);
 				c.members[kept++] = m;
 			}
 		}
@@ -369,9 +365,7 @@ bool bb::grid_visit(const float* planes, const float* origin, float camera_growt
 		for (size_t i = 0; i < loose.size(); i++) {
 			entry m = loose[i];
 			if (generations[m.handle - 1] == m.generation) {
-				if (!gpu_static_skipped(int(m.handle))) {
-					candidates.push_back(m.handle);
-				}
+				candidates.push_back(m.handle);
 				loose[kept++] = m;
 			}
 		}
@@ -403,7 +397,7 @@ bool bb::grid_visit(const float* planes, const float* origin, float camera_growt
 		// Everything that was not asked about has to be outside of the view, and be where the grid thinks it is.
 		for (int handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity_raw(handle);
-			if (!e || (e->kind != MESH) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle)) || gpu_static_skipped(handle)) {
+			if (!e || (e->kind != MESH) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle))) {
 				continue;
 			}
 			if (!(grid_flags[uint32_t(handle) - 1] & 1)) {
