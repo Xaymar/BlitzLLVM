@@ -9,20 +9,73 @@
 # with their path relative to the root of llvm-mingw, into the sysroot of the package. llvm-mingw has more than 100 MB of headers (all of Windows, COM,
 # MSHTML, ...), of which the runtime uses a few MB.
 #
+# blitzcc also compiles the whole runtime (runtime/lto, C and C++) once per clang into its cache, which needs the C++ headers of libc++ and the
+# headers of Windows that the C++ sources include on top of those of the inline runtime. When LTO_DIRECTORY is given, the sources of its manifest
+# are listed too, each language with its own flags and include folders, as blitzcc compiles them.
+#
 # Variables: COMPILER (clang of llvm-mingw), ROOT (llvm-mingw), DESTINATION (the sysroot of the package), SOURCE_DIRECTORY and SOURCES
-# (the C files and where they are).
+# (the C files and where they are), LTO_DIRECTORY (optional, runtime/lto of the build).
 if(NOT COMPILER OR NOT ROOT OR NOT DESTINATION OR NOT SOURCES)
 	message(FATAL_ERROR "install_mingw_headers.cmake needs COMPILER, ROOT, DESTINATION, SOURCE_DIRECTORY and SOURCES")
 endif()
 file(REAL_PATH "${ROOT}" _ROOT)
-execute_process(
-	COMMAND "${COMPILER}" -M -D__STDC_WANT_LIB_EXT1__=1 "-I${SOURCE_DIRECTORY}" ${SOURCES}
-	OUTPUT_VARIABLE _DEPENDENCIES
-	ERROR_VARIABLE _ERRORS
-	RESULT_VARIABLE _RESULT
-)
-if(NOT _RESULT EQUAL 0)
-	message(FATAL_ERROR "Listing the headers of the runtime failed (${_RESULT}): ${_ERRORS}")
+
+# Runs "COMPILER -M <arguments>" and appends its output (Makefile syntax) to _DEPENDENCIES.
+set(_DEPENDENCIES "")
+function(_list_headers)
+	execute_process(
+		COMMAND "${COMPILER}" -M ${ARGN}
+		OUTPUT_VARIABLE _OUTPUT
+		ERROR_VARIABLE _ERRORS
+		RESULT_VARIABLE _RESULT
+	)
+	if(NOT _RESULT EQUAL 0)
+		message(FATAL_ERROR "Listing the headers of the runtime failed (${_RESULT}): ${_ERRORS}")
+	endif()
+	set(_DEPENDENCIES "${_DEPENDENCIES}\n${_OUTPUT}" PARENT_SCOPE)
+endfunction()
+
+_list_headers(-D__STDC_WANT_LIB_EXT1__=1 "-I${SOURCE_DIRECTORY}" ${SOURCES})
+
+if(LTO_DIRECTORY)
+	if(NOT EXISTS "${LTO_DIRECTORY}/manifest.txt")
+		message(FATAL_ERROR "The runtime for LTO has no manifest: ${LTO_DIRECTORY}/manifest.txt")
+	endif()
+	# Lines of tab separated fields: "flag <c|c++> <argument>", "include|system <folder>", "source <c|c++> <lto|native> <file>"; the others
+	# (extra, file) do not change what is included.
+	file(STRINGS "${LTO_DIRECTORY}/manifest.txt" _LINES)
+	set(_FLAGS_c "")
+	set(_FLAGS_c++ "")
+	set(_SOURCES_c "")
+	set(_SOURCES_c++ "")
+	set(_INCLUDES "")
+	foreach(_LINE IN LISTS _LINES)
+		string(REPLACE "\t" ";" _FIELDS "${_LINE}")
+		list(GET _FIELDS 0 _KIND)
+		if(_KIND STREQUAL "flag")
+			list(GET _FIELDS 1 _LANGUAGE)
+			list(GET _FIELDS 2 _ARGUMENT)
+			list(APPEND _FLAGS_${_LANGUAGE} "${_ARGUMENT}")
+		elseif(_KIND STREQUAL "include")
+			list(GET _FIELDS 1 _FOLDER)
+			list(APPEND _INCLUDES "-I${LTO_DIRECTORY}/${_FOLDER}")
+		elseif(_KIND STREQUAL "system")
+			list(GET _FIELDS 1 _FOLDER)
+			list(APPEND _INCLUDES "-isystem" "${LTO_DIRECTORY}/${_FOLDER}")
+		elseif(_KIND STREQUAL "source")
+			list(GET _FIELDS 1 _LANGUAGE)
+			list(GET _FIELDS 3 _FILE)
+			list(APPEND _SOURCES_${_LANGUAGE} "${LTO_DIRECTORY}/${_FILE}")
+		endif()
+	endforeach()
+	if(NOT _SOURCES_c++)
+		message(FATAL_ERROR "The manifest of the runtime for LTO lists no C++ sources: ${LTO_DIRECTORY}/manifest.txt")
+	endif()
+	foreach(_LANGUAGE IN ITEMS c c++)
+		if(_SOURCES_${_LANGUAGE})
+			_list_headers(-x ${_LANGUAGE} ${_FLAGS_${_LANGUAGE}} ${_INCLUDES} ${_SOURCES_${_LANGUAGE}})
+		endif()
+	endforeach()
 endif()
 # Makefile syntax: "target: file file \<newline> file". Paths have no spaces (the toolchain is in a path that has none).
 string(REPLACE "\\\n" " " _DEPENDENCIES "${_DEPENDENCIES}")

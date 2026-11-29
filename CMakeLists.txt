@@ -152,6 +152,9 @@ endfunction()
 ################################################################################
 # Sub-projects
 ################################################################################
+# blitzcc compiles the runtime itself for whole-program optimization (docs/Runtime-LTO.md), with the flags that the build compiles it with,
+# which tools/runtime_sources.py reads from here. Only the Ninja and Makefile generators write it.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_subdirectory("code_runtime")
 add_subdirectory("code_physics")
 add_subdirectory("code_compiler")

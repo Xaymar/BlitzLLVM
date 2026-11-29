@@ -58,7 +58,7 @@ target_link_libraries(blitzfront PUBLIC Threads::Threads)
 add_executable(${PROJECT_NAME})
 init_project(${PROJECT_NAME})
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME blitzcc)
-target_sources(${PROJECT_NAME} PRIVATE "source/main.cpp" "source/windows_resource.hpp" "source/windows_resource.cpp")
+target_sources(${PROJECT_NAME} PRIVATE "source/main.cpp" "source/windows_resource.hpp" "source/windows_resource.cpp" "source/runtime_cache.hpp" "source/runtime_cache.cpp")
 target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront)
 
 # What 'blitzcc -v' reports: the version and the short commit, such as 2026.11.25.27127-793240a (see cmake/project_version.cmake).
@@ -107,6 +107,30 @@ add_custom_command(OUTPUT "${_RUNTIME_STAMP}"
 add_custom_target(${PROJECT_NAME}_runtime ALL DEPENDS "${_RUNTIME_STAMP}")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
+# All of the runtime as source, for the cached whole-program optimization of blitzcc (docs/Runtime-LTO.md): the sources of blitzrt, the
+# headers they include from the project and its libraries, and a manifest with the flags of every source (tools/runtime_sources.py), in
+# runtime/lto next to the compiler. It is made from the compile commands of this build, which only the Ninja and Makefile generators write;
+# without them blitzcc has no runtime/lto and links programs as before. The allocator stays machine code, see the document.
+find_package(Python3 QUIET COMPONENTS Interpreter)
+set(_RUNTIME_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_runtime_lto$<CONFIG>.stamp")
+if(Python3_FOUND AND (CMAKE_GENERATOR MATCHES "Ninja|Makefiles"))
+	add_custom_command(OUTPUT "${_RUNTIME_LTO_STAMP}"
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
+			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt.dir"
+			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native memory.cpp memory_interpose.c
+		COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_LTO_STAMP}"
+		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
+		COMMENT "Collecting the sources of the runtime for blitzcc"
+		VERBATIM
+	)
+	add_custom_target(${PROJECT_NAME}_runtime_lto ALL DEPENDS "${_RUNTIME_LTO_STAMP}")
+	add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime_lto)
+	set(BLITZRT_LTO_DIRECTORY "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto/")
+else()
+	message(STATUS "Runtime sources for blitzcc: not collected (needs Python and the Ninja or Makefile generator), programs link the prebuilt runtime")
+	set(BLITZRT_LTO_DIRECTORY "")
+endif()
+
 # The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler, where it finds them in the build
 # directory. Copied on every build so that a changed file is used without relinking the compiler.
 file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*")
@@ -121,6 +145,9 @@ add_dependencies(${PROJECT_NAME}_include ${PROJECT_NAME})
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline)
+if(BLITZRT_LTO_DIRECTORY)
+	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
+endif()
 install(FILES "userlibs/README.txt" DESTINATION userlibs)
 install(DIRECTORY "include/" DESTINATION include)
 if(MINGW)
@@ -140,6 +167,8 @@ if(MINGW)
 	# C sources of the runtime include (with everything they include) are installed, as llvm-mingw has over 100 MB of headers of all of
 	# Windows. They are installed with the same path as in llvm-mingw, so the sysroot has the layout clang expects. The compiler's own headers
 	# (<root>/lib/clang/<version>/include) are among them. The x64 and the arm64 build install the same headers (or each the ones of its target).
+	# With the runtime for LTO (runtime/lto) the headers that its C and C++ sources include are installed too: libc++ (include/c++/v1) and some
+	# more of Windows, so that blitzcc can compile the runtime into its cache with the package alone.
 	set(_MINGW_HEADER_SOURCES "")
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
 		if(_FILE MATCHES "\\.c$")
@@ -153,12 +182,13 @@ if(MINGW)
 		set(DESTINATION \"\${CMAKE_INSTALL_PREFIX}/lib/blitzllvm/mingw\")
 		set(SOURCE_DIRECTORY [[${_RT}]])
 		set(SOURCES [[${_MINGW_HEADER_SOURCES}]])
+		set(LTO_DIRECTORY [[${BLITZRT_LTO_DIRECTORY}]])
 		include([[${PROJECT_SOURCE_DIR}/../cmake/install_mingw_headers.cmake]])
 	")
 	# Programs of BlitzBasic need the C headers (the inline C of the runtime) and what blitzcc links: the startup objects, the C and C++ runtime
 	# libraries and the import libraries of the Windows DLLs that the runtime uses (the list in main.cpp, SDL3, FFmpeg and what the
 	# runtime libraries and the C++ library ask for on their own). Userlibs are loaded when the program runs and link to nothing in here, so the
-	# other ~900 import libraries of llvm-mingw (DirectX 9, MFC, the print drivers, ...) are not shipped, nor the C++ headers, nor DLLs, nor the
+	# other ~900 import libraries of llvm-mingw (DirectX 9, MFC, the print drivers, ...) are not shipped, nor DLLs, nor the
 	# C runtimes of other versions of Visual Studio. A library that is missing here makes the check of the package job fail, as it links programs.
 	set(_MINGW_LIBRARIES
 		# The C and C++ runtime: static libraries.
@@ -209,6 +239,9 @@ blitz_install_licenses(licenses)
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
+if(BLITZRT_LTO_DIRECTORY)
+	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)
+endif()
 install(FILES "userlibs/README.txt" DESTINATION share/blitzllvm/userlibs COMPONENT system EXCLUDE_FROM_ALL)
 install(DIRECTORY "include/" DESTINATION share/blitzllvm/include COMPONENT system EXCLUDE_FROM_ALL)
 blitz_install_licenses(share/licenses/blitzllvm COMPONENT system EXCLUDE_FROM_ALL)
@@ -573,7 +606,7 @@ if(Python3_FOUND AND NOT WIN32)
 endif()
 
 # The command line options of the compiler: -q, +q, -c, -d, -g, -k, +k, -v, and the diagnostics. Each case is in tests/cli/cli.cmake.
-foreach(_CASE IN ITEMS default quiet very_quiet options_not_case_sensitive compile_only debug profile debug_info error_line fast_math sane_evaluation_order field_defaults pragmas parameter_modes vector_errors inline_checks for_step joined_block_ends runtime_inline runtime_layout missing_cc link_failure optimizer_failure cc_crash gosub_many runtime_architecture image_codecs audio_codecs stop gfx_driver gpu_preference keywords keywords_syntax keywords_native keywords_bad_userlib userlib_shared userlib_env userlib_evaluation_order userlib_missing_library userlib_missing_function userlib_system userlib_output_dir userlib_layout shipped_include shipped_include_layout shipped_include_files include_device_names temp_directory shell_quoting warnings version long_version verbose_long_only console_subsystem windows_manifest windows_icon_option run run_directory run_exit_code diagnostics help)
+foreach(_CASE IN ITEMS default quiet very_quiet options_not_case_sensitive compile_only debug profile debug_info error_line fast_math sane_evaluation_order field_defaults pragmas parameter_modes vector_errors inline_checks for_step joined_block_ends runtime_inline runtime_cache runtime_layout missing_cc link_failure optimizer_failure cc_crash gosub_many runtime_architecture image_codecs audio_codecs stop gfx_driver gpu_preference keywords keywords_syntax keywords_native keywords_bad_userlib userlib_shared userlib_env userlib_evaluation_order userlib_missing_library userlib_missing_function userlib_system userlib_output_dir userlib_layout shipped_include shipped_include_layout shipped_include_files include_device_names temp_directory shell_quoting warnings version long_version verbose_long_only console_subsystem windows_manifest windows_icon_option run run_directory run_exit_code diagnostics help)
 	add_test(
 		NAME "cli-${_CASE}"
 		COMMAND ${CMAKE_COMMAND}
