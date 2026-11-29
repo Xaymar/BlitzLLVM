@@ -16,6 +16,7 @@
 #define VK_NO_PROTOTYPES
 #include "rhi_backend.hpp"
 #include <atomic>
+#include <bit>
 #include <vulkan/vulkan.h>
 #include <vk_mem_alloc.h>
 #include <SDL3/SDL_vulkan.h>
@@ -179,9 +180,7 @@ namespace bb::gfx {
 	}
 	inline VkComponentMapping vk_mapping(const image_recipe& recipe)
 	{
-		VkComponentMapping mapping;
-		memcpy(&mapping, recipe.mapping, sizeof(mapping));
-		return mapping;
+		return std::bit_cast<VkComponentMapping>(recipe.mapping);
 	}
 
 	/** Lets a Vulkan call write a handle into a field that keeps it as a number: vkCreateX(..., vk_out<VkX>{ field }). The field has the handle once the statement is over. */

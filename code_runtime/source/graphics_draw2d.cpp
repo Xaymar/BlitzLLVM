@@ -530,12 +530,11 @@ namespace {
 	// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
 	// it back when they are done.
 	struct front_drawing {
-		int     target, ox, oy, vx, vy, vw, vh;
-		uint8_t color[3];
+		int                    target, ox, oy, vx, vy, vw, vh;
+		std::array<uint8_t, 3> color;
 
-		front_drawing() : target(g.target), ox(g.origin_x), oy(g.origin_y), vx(g.view_x), vy(g.view_y), vw(g.view_w), vh(g.view_h)
+		front_drawing() : target(g.target), ox(g.origin_x), oy(g.origin_y), vx(g.view_x), vy(g.view_y), vw(g.view_w), vh(g.view_h), color(g.color)
 		{
-			memcpy(color, g.color, 3);
 			g.target   = front_buffer;
 			g.origin_x = g.origin_y = g.view_x = g.view_y = 0;
 			g.view_w = g.view_h = -1;
@@ -550,7 +549,7 @@ namespace {
 			g.view_y   = vy;
 			g.view_w   = vw;
 			g.view_h   = vh;
-			memcpy(g.color, color, 3);
+			g.color    = color;
 		}
 	};
 } // namespace
@@ -571,9 +570,9 @@ int32_t bb_screen_print(const char* s, int32_t newline)
 	if (scroll > 0) {
 		g.cursor_y = screen - height;
 		bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
-		memcpy(g.color, g.clscolor, 3);
+		g.color = g.clscolor;
 		add_rect(0, float(screen - scroll), float(width), float(scroll));
-		memcpy(g.color, drawing.color, 3);
+		g.color = drawing.color;
 	}
 	if (s && *s) {
 		bb_text(g.cursor_x, g.cursor_y, s, 0, 0);
@@ -671,10 +670,10 @@ const char* bb_screen_input(const char* prompt)
 			bb_rect(cx, y, current_width(), height, 1);
 			if (under) {
 				char shown[2] = { under, 0 };
-				memcpy(g.color, g.clscolor, 3);
+				g.color = g.clscolor;
 				bb_text(cx, y, shown, 0, 0);
 			}
-			memcpy(g.color, drawing.color, 3);
+			g.color = drawing.color;
 		}
 	}
 

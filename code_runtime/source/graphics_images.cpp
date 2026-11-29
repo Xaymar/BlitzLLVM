@@ -1121,7 +1121,7 @@ int32_t bb_copy_image(int32_t handle)
 	copy.first    = e->first;
 	copy.handle_x = e->handle_x;
 	copy.handle_y = e->handle_y;
-	memcpy(copy.mask, e->mask, 3);
+	copy.mask     = e->mask;
 	copy.masked = e->masked;
 	if (pixels) {
 		upload_texture(copy.image, copy.set, uint32_t(copy.sheet_w), uint32_t(copy.sheet_h), pixels, g.sampler);

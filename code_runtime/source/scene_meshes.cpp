@@ -677,7 +677,7 @@ static bool same_paint(surface const& a, surface const& b)
 	material const& x = a.painted ? a.paint : none;
 	material const& y = b.painted ? b.paint : none;
 	return !memcmp(x.color.data(), y.color.data(), 3 * sizeof(float)) && (x.color.w == y.color.w) && (x.shininess == y.shininess)
-	    && (x.texture == y.texture) && !memcmp(x.layers, y.layers, sizeof(x.layers)) && (x.blend == y.blend) && (x.fx == y.fx);
+	    && (x.texture == y.texture) && (x.layers == y.layers) && (x.blend == y.blend) && (x.fx == y.fx);
 }
 
 // Puts the surfaces of a mesh into another, where surfaces that look the same become one.
