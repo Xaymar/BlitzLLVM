@@ -4851,8 +4851,8 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		if (e->has_cull_box) {
 			// MeshCullBox says what box decides.
 			for (int k = 0; k < 3; k++) {
-				mesh_lo[k] = e->cull_box[k];
-				mesh_hi[k] = e->cull_box[k] + e->cull_box[3 + k];
+				mesh_lo[k] = e->cull_box[0][k];
+				mesh_hi[k] = e->cull_box[0][k] + e->cull_box[1][k];
 			}
 			any = true;
 		}

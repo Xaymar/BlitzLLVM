@@ -25,8 +25,8 @@ namespace bb::collision {
 	{
 		box3 box;
 		if (e.has_box) {
-			box.add({ e.box[0], e.box[1], e.box[2] });
-			box.add({ e.box[0] + e.box[3], e.box[1] + e.box[4], e.box[2] + e.box[5] });
+			box.add(e.box[0]);
+			box.add(e.box[0] + e.box[1]);
 			return box;
 		}
 		for (uint32_t i = 0; i < e.surfaces.size; i++) {

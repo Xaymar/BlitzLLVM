@@ -152,8 +152,8 @@ namespace bb::collision {
 	{
 		box3 box;
 		if (e.has_box) {
-			box.add({ e.box[0], e.box[1], e.box[2] });
-			box.add({ e.box[0] + e.box[3], e.box[1] + e.box[4], e.box[2] + e.box[5] });
+			box.add(e.box[0]);
+			box.add(e.box[0] + e.box[1]);
 		} else {
 			box.add({ -1, -1, -1 });
 			box.add({ 1, 1, 1 });
@@ -1485,12 +1485,8 @@ void bb_entity_box(int32_t handle, float x, float y, float z, float w, float h, 
 {
 	entity* e = need(handle, "EntityBox");
 	e->has_box = true;
-	e->box[0] = x;
-	e->box[1] = y;
-	e->box[2] = z;
-	e->box[3] = w;
-	e->box[4] = h;
-	e->box[5] = d;
+	e->box[0] = { x, y, z };
+	e->box[1] = { w, h, d };
 }
 // Response: 1 = stop, 2 = slide, 3 = slide, but not down slopes. Any other value slides like 2 without limiting how far, as in the original.
 void bb_collisions(int32_t source, int32_t destination, int32_t method, int32_t response)

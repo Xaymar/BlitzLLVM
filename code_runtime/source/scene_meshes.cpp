@@ -785,12 +785,8 @@ void bb_mesh_cull_box(int32_t mesh, float x, float y, float z, float width, floa
 {
 	entity* e     = need_kind(mesh, MESH, "MeshCullBox");
 	e->has_cull_box = true;
-	e->cull_box[0]  = x;
-	e->cull_box[1]  = y;
-	e->cull_box[2]  = z;
-	e->cull_box[3]  = width;
-	e->cull_box[4]  = height;
-	e->cull_box[5]  = depth;
+	e->cull_box[0]  = { x, y, z };
+	e->cull_box[1]  = { width, height, depth };
 }
 
 void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles)

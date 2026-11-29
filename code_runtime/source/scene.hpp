@@ -484,7 +484,7 @@ namespace bb {
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool  has_box   = false;
-		float box[6]    = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
+		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
@@ -496,7 +496,7 @@ namespace bb {
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
-		float cull_box[6]  = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
+		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
