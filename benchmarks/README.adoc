@@ -87,6 +87,41 @@ verdict: B is faster or slower only when the permutation p is below `--alpha` (0
 (twenty runs of each build) find differences of about a third of the spread between runs; smaller ones need more rounds, or a
 benchmark that times only the part that changed.
 
+=== Under load: memload
+
+A load is the last resort, for a change whose cost this machine cannot show unloaded: try a microbenchmark (`micro.py`) of the code
+that changed first, which covers most of these cases. Runs under a load take longer, often much longer, and only compare with each
+other.
+
+`--load "ARGS"` keeps `memload` (`memload.c`, built by `ab.py` with `$CC`, `clang` or `cc`) running through all runs of both builds,
+so that a cost of the caches or the memory that a fast machine hides shows as it would on one with less cache or slower memory.
+`--mode chase` (the default) walks a random cycle through a buffer of `--kb` kilobytes per thread, one cache line per step;
+`--mode stream` reads and writes it from start to end, for the bandwidth of the memory. `--cpus 2,4,6` pins one thread to each
+listed logical processor.
+
+* L3: a buffer a few times the size of L3 on other cores, such as `--load "--kb 24576 --cpus 4,6,8,10"`.
+* L1 and L2: a buffer about the size of L2 on the SMT sibling of the processor that the program runs on, such as
+  `--load "--kb 1024 --cpus 1"` with the program on processor 0 (on Windows logical processors 0 and 1 are usually the two of core 0;
+  on Linux see `lscpu -e`). Pin the program yourself, for example by running `ab.py` itself under `start /affinity 1` or `taskset -c 0`.
+
+* Everything at once: `--mode stress` is the load of the `--stress` option of the benchmark of
+  https://github.com/Xaymar/datapath[datapath]. Every round of a thread is a burst of work in registers, one pass that reads and
+  writes one word of each cache line of its buffer (`--kb`, 8192 by default), and one read at a place that the burst picked. By
+  default it runs unpinned threads on 50% of the logical processors (`--threads 50%`), which on an SMT machine keeps every core
+  busy, as while streaming or on a weaker machine (DDR3, a small L3), so that the program shares the cores, the caches and the
+  memory with it; `--threads all`, which is what datapath does, is a worst case. `ab.py --stress N` is short for
+  `--load "--mode stress --threads N"`, where N is a count or a percentage (`--stress 50%`, or `--stress 0` for all), and
+  `--stress-nice M` runs it at nice M (below normal priority for 1 to 9 and idle for 10 and more on Windows). A low priority does not
+  make the load light: on Irkela (Ryzen 7 7940HS, 16 logical processors) `--stress 0` took beyond.frontiers from 34 to 5.6 fps at
+  idle priority as well as at normal priority, too slow for a run to finish, and its threads still kept 14.5 of 16 cores busy, so the
+  cost was the shared caches, memory and SMT siblings and not processor time. If the runs do not finish, lower the
+  percentage or the count: on Irkela, 80% (12 threads) took the game to 7.4 fps with runs near the timeout, while `--stress 50%`
+  (9.6 fps) finished every run and showed the #744 stride difference as +2.98% against +1.51% unloaded.
+
+`memload` prints the rate of each thread at the end, and how many cores its threads kept busy on average, which says whether both
+builds had the same load; under half of its threads, it warns that the run was not under the full load. Numbers from runs under
+load only compare with each other.
+
 == micro: what one builtin costs, in nanoseconds
 
 The game benchmarks vary by about 10% between runs, and `ab.py` with them resolves about 1% of a frame: a change that saves a millionth of
