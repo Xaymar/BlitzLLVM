@@ -448,6 +448,19 @@ blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const* n
 	}
 	auto result  = call_runtime(node->after ? "bb_object_next" : "bb_object_prev", type::STRUCT, { object });
 	result.sname = object.sname;
+	if (!object.sname.empty()) {
+		// A While loop that walks the list with After (or Before) goes on to the neighbour of this object next: ask for it now.
+		// Null has no neighbour, and then the end of the list stands in for it (first and last are where next and previous are).
+		auto& info = need_type(object.sname, node->where);
+		auto  none = tmp(), from = tmp(), slot = tmp(), ahead = tmp();
+		emit(none + " = icmp eq ptr " + result.repr + ", null");
+		emit(from + " = select i1 " + none + ", ptr " + info.list + ", ptr " + result.repr);
+		emit(slot + " = getelementptr inbounds i8, ptr " + from + ", i64 " + (node->after ? "0" : "8"));
+		emit(ahead + " = load ptr, ptr " + slot);
+		for (auto const& line : prefetch_object(ahead, info)) {
+			emit(line);
+		}
+	}
 	return result;
 }
 
