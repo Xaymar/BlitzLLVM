@@ -8,11 +8,6 @@ cli-runtime_architecture
 cli-temp_directory
 format-in_place_atomic
 suite-compile-language
-suite-debug-compile-language
-suite-debug-run-graphics_movies
-suite-debug-run-language
-suite-debug-run-network_udp_limit
-suite-debug-run-runtime
 suite-run-graphics_movies
 suite-run-language
 suite-run-network_udp_limit

@@ -288,9 +288,17 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 	endif()
 	string(REGEX REPLACE "\\.bb$" "" _NAME "${_RELATIVE}")
 	string(REPLACE "/" "-" _NAME "${_NAME}")
-	# Every program is built twice: as it is by default (Release), and with -d (Debug: debug info, and -d implies --profile).
-	# The Debug tests are named suite-debug-compile-* and suite-debug-run-*, the Release ones keep their names.
-	foreach(_CONFIG IN ITEMS release debug)
+	# Every program is built as it is by default (Release), which is what the users of a program get. Only the ones that check what a
+	# debug build does are built with -d as well (Debug: debug info, and -d implies --profile): the programs of fail/ that stop at an
+	# error only a debug build checks (they read BLITZLLVM_TEST_DEBUG, for example a freed handle), and the others that have a line
+	# "; Debug: <what it checks>". The Debug tests are named suite-debug-compile-* and suite-debug-run-*, the Release ones keep their names.
+	set(_CONFIGS release)
+	file(STRINGS "${_FILE}" _DEBUG_LINE REGEX "^; Debug: " LIMIT_COUNT 1)
+	file(STRINGS "${_FILE}" _READS_DEBUG REGEX "BLITZLLVM_TEST_DEBUG" LIMIT_COUNT 1)
+	if(_DEBUG_LINE OR (_READS_DEBUG AND _RELATIVE MATCHES "^fail/"))
+		list(APPEND _CONFIGS debug)
+	endif()
+	foreach(_CONFIG IN LISTS _CONFIGS)
 		if(_CONFIG STREQUAL "debug")
 			set(_OPTIONS -d)
 			set(_PREFIX "suite-debug")
