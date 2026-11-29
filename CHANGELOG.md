@@ -35,6 +35,7 @@ Everything merged into `root` between 1.0 (`2026.11.5.23019`) and 2.0.
 
 ### Things that can break existing programs
 
+- **`Gosub` inside a `Function` is an error, like in the original** ([#808](https://github.com/Xaymar/BlitzLLVM/pull/808)). Was: BlitzLLVM accepted it and kept a separate Gosub stack per function; the original stops with "'Gosub' may not be used inside a function", because its Gosub is a machine `call` into the frame of the main program. Now: the same error at the `Gosub`. Migrate: make the subroutine a Function, or move it to the main program. When: code written for BlitzLLVM that used Gosub in a Function stops compiling.
 - **`Graphics`, `Graphics3D` and `EndGraphics` free the program's graphics** ([#630](https://github.com/Xaymar/BlitzLLVM/pull/630)).
   Was: a second `Graphics` call kept every entity, brush, texture, image and font. Now: they are freed and `Dither`, `AntiAlias`, `WireFrame`, collision rules, `AmbientLight` and texture filters are reset, as in Blitz3D. Sounds stay.
   Migrate: pass the new 5th argument `keep` (`Graphics3D w, h, d, mode, True`) to keep everything across a resolution change. Programs from original BlitzPlus, which kept images and fonts, compile with `--blitzplus`.
