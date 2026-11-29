@@ -24,6 +24,10 @@ Everything merged into `root` since 2.0 (`2026.11.27.28792`).
 - **`EntityX/Y/Z(e, True)`, `EntityDistance`, `TFormPoint/Vector/Normal`, `DeltaYaw/Pitch` and `MoveEntity` are about 3x faster** ([#750](https://github.com/Xaymar/BlitzLLVM/pull/750)). Was: every call worked the world matrix of the entity and all its parents out again, with three sines and cosines each (EntityX(e, True) 53 ns, MoveEntity 22 ns in the Linux container). Now: like the original, each entity keeps its world and rotation matrix until its position, rotation, scale or parent (or a parent's matrix) changes, which is found by comparing, so the results are exactly the same (EntityX(e, True) 15 ns, MoveEntity 7.5 ns). The fields nearly every entity command reads are on the entity's first cache line. Migrate: nothing. When: asking many entities for world positions or distances each frame is cheap now, as long as they did not move; an entity that moves pays once at the next query.
 - **`MeshWidth`, `MeshHeight` and `MeshDepth` no longer read every vertex** ([#751](https://github.com/Xaymar/BlitzLLVM/pull/751)). Was: each call walked all vertices of all surfaces (532 ns for a 16 segment sphere in the Linux container, 6 ns in the original, which keeps the box of a mesh). Now: they read the box each surface keeps until it changes, which the renderer already uses (8 ns), with the same results. Migrate: nothing. When: calling them every frame is fine now.
 
+### Internal, no change for programs
+
+- **Small copies in the runtime and compiler are typed** ([#779](https://github.com/Xaymar/BlitzLLVM/pull/779)). Was: float bits were reinterpreted with `memcpy` into an integer, and the texture layers of brushes and entities and the 2D colours were C arrays copied with `memcpy` and compared with `memcmp`. Now: `std::bit_cast` and `std::array` with `=` and `==`; the generated code is the same. When: writing runtime C++, reinterpret bits with `std::bit_cast` and keep `memcpy` for unaligned byte buffers (banks, pixels, files); float arrays become `vector3`/`vector4`/`matrix4x4` instead.
+
 ## 2.0 (2026.11.27.28792)
 
 Everything merged into `root` between 1.0 (`2026.11.5.23019`) and 2.0.
