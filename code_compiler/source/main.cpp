@@ -37,10 +37,12 @@
 #include <windows.h>
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #else
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -305,10 +307,37 @@ namespace {
 		return name;
 	}
 
+	// How a process that blitzcc started ended: its exit code, or the signal (or, on Windows, the exception) that ended it.
+	struct process_result {
+		int  code   = 0;     // The exit code, 128 + the signal when a signal ended it.
+		int  signal = 0;     // POSIX: the signal that ended it, 0 when it exited.
+		bool crashed = false; // Windows: the exit code is an exception (NTSTATUS 0xC...), such as an access violation or a stack overflow.
+	};
+
+	// Says how a process ended in words for an error message, such as "returned 1" or "was killed by signal 9 (Killed)".
+	std::string describe(process_result const& result)
+	{
+		char buffer[160];
+		if (result.signal != 0) {
+			char const* name = "unknown";
+#if !defined(_WIN32)
+			name = strsignal(result.signal);
+#endif
+			std::snprintf(buffer, sizeof(buffer), "was killed by signal %d (%s)%s", result.signal, name ? name : "unknown",
+				(result.signal == 9) ? ", as the system does when it runs out of memory" : "");
+		} else if (result.crashed) {
+			auto status = static_cast<unsigned>(result.code);
+			std::snprintf(buffer, sizeof(buffer), "crashed with exception 0x%08X%s", status,
+				(status == 0xC00000FDu) ? " (stack overflow)" : ((status == 0xC0000005u) ? " (access violation)" : ((status == 0xC0000017u) ? " (out of memory)" : "")));
+		} else {
+			std::snprintf(buffer, sizeof(buffer), "returned %d", result.code);
+		}
+		return buffer;
+	}
+
+	// Only what no shell does anything with is left as it is, for the command line that --verbose prints.
 	std::string quote(std::string const& arg)
 	{
-		// Only what no shell does anything with is left as it is. A list of what shells do something with is never complete (a line
-		// break, a leading ~ or #, [ ] { } and ! are some that it used to miss), and what is missing from it starts another command.
 		if (!arg.empty() && (arg.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-+=:,./@") == std::string::npos)) {
 			return arg;
 		}
@@ -323,25 +352,11 @@ namespace {
 #endif
 	}
 
-	int run(std::vector<std::string> const& command, bool verbose)
-	{
-		std::string line;
-		for (auto const& part : command) {
-			line += (line.empty() ? "" : " ") + quote(part);
-		}
-		if (verbose) {
-			std::cout << line << std::endl;
-		}
 #if defined(_WIN32)
-		line = "\"" + line + "\""; // cmd.exe strips the outermost quotes.
-#endif
-		return std::system(line.c_str());
-	}
-
-#if defined(_WIN32)
-	// The built program, started straight away with CreateProcess in this folder, like the original does. std::system goes through
-	// cmd.exe, which first runs the AutoRun commands of the registry (HKCU and HKLM\Software\Microsoft\Command Processor), and an AutoRun
-	// with a "cd" in it (conda, clink and others set one up) moved the program away from the folder of its source.
+	// Processes are started straight away with CreateProcess, never through cmd.exe: cmd.exe first runs the AutoRun commands of the
+	// registry (HKCU and HKLM\Software\Microsoft\Command Processor), and an AutoRun with a "cd" in it (conda, clink and others set one
+	// up) moved the program away from the folder of its source. It also can't take a command line longer than 8191 characters, which
+	// the link line of a program in a deep folder reaches, and it expands %NAME% even inside quotes.
 	std::wstring widen(std::string const& text)
 	{
 		if (text.empty()) {
@@ -375,7 +390,9 @@ namespace {
 		return out + L"\"";
 	}
 
-	int run_program(std::vector<std::string> const& command, std::filesystem::path const& directory, bool verbose)
+	// Starts the command and waits for it. With search, the first word is looked up like a command (in PATH, with .exe added), else it
+	// is the path of the program.
+	process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
 	{
 		std::wstring line;
 		for (auto const& part : command) {
@@ -395,20 +412,25 @@ namespace {
 		startup.hStdError  = GetStdHandle(STD_ERROR_HANDLE);
 		std::cout.flush();
 		std::cerr.flush();
-		if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, TRUE, 0, nullptr, folder.empty() ? nullptr : folder.c_str(), &startup, &process)) {
+		if (!CreateProcessW(search ? nullptr : program.c_str(), line.data(), nullptr, nullptr, TRUE, 0, nullptr, folder.empty() ? nullptr : folder.c_str(), &startup, &process)) {
 			throw std::runtime_error("Starting '" + command.front() + "' failed (error " + std::to_string(GetLastError()) + ").");
 		}
 		WaitForSingleObject(process.hProcess, INFINITE);
 		DWORD code = 1;
-		GetExitCodeProcess(process.hProcess, &code);
+		if (!GetExitCodeProcess(process.hProcess, &code)) {
+			code = 1;
+		}
 		CloseHandle(process.hThread);
 		CloseHandle(process.hProcess);
-		return int(code);
+		process_result result;
+		result.code    = int(code);
+		result.crashed = (code & 0xF0000000u) == 0xC0000000u;
+		return result;
 	}
 #else
-	// The built program, started straight away with fork and execv in this folder, without a shell in between that could change
-	// the folder or what the arguments are.
-	int run_program(std::vector<std::string> const& command, std::filesystem::path const& directory, bool verbose)
+	// Processes are started straight away with fork and exec, without a shell in between that could change the folder or what the
+	// arguments are. That exec failed comes back through a pipe, so it isn't mistaken for a program that returned 127.
+	process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
 	{
 		if (verbose) {
 			std::string line;
@@ -422,28 +444,84 @@ namespace {
 			args.push_back(const_cast<char*>(part.c_str()));
 		}
 		args.push_back(nullptr);
+		int report[2];
+		if (::pipe(report) != 0) {
+			throw std::runtime_error("Starting '" + command.front() + "' failed: " + std::strerror(errno));
+		}
+		::fcntl(report[0], F_SETFD, FD_CLOEXEC);
+		::fcntl(report[1], F_SETFD, FD_CLOEXEC);
 		std::cout.flush();
 		std::cerr.flush();
 		pid_t child = fork();
 		if (child < 0) {
-			throw std::runtime_error("Starting '" + command.front() + "' failed: " + std::strerror(errno));
+			int error = errno;
+			::close(report[0]);
+			::close(report[1]);
+			throw std::runtime_error("Starting '" + command.front() + "' failed: " + std::strerror(error));
 		}
 		if (child == 0) {
-			if (!directory.empty() && (::chdir(directory.c_str()) != 0)) {
-				_exit(127);
+			// Only async-signal-safe calls between fork and exec.
+			::close(report[0]);
+			char const* step = "c";
+			if (directory.empty() || (::chdir(directory.c_str()) == 0)) {
+				step = "e";
+				if (search) {
+					execvp(args[0], args.data());
+				} else {
+					execv(args[0], args.data());
+				}
 			}
-			execv(args[0], args.data());
-			_exit(127); // Only async-signal-safe calls between fork and exec.
+			int error = errno;
+			ssize_t ignored = ::write(report[1], step, 1);
+			ignored = ::write(report[1], &error, sizeof(error));
+			(void)ignored;
+			_exit(127);
 		}
+		::close(report[1]);
+		char    step = 0;
+		int     error = 0;
+		ssize_t got = 0;
+		while (((got = ::read(report[0], &step, 1)) < 0) && (errno == EINTR)) {
+		}
+		if (got == 1) {
+			while ((::read(report[0], &error, sizeof(error)) < 0) && (errno == EINTR)) {
+			}
+		}
+		::close(report[0]);
 		int status = 0;
 		while (waitpid(child, &status, 0) < 0) {
 			if (errno != EINTR) {
-				return 1;
+				throw std::runtime_error("Waiting for '" + command.front() + "' failed: " + std::strerror(errno));
 			}
 		}
-		return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+		if (got == 1) {
+			throw std::runtime_error((step == 'c') ? ("Entering the folder '" + directory.generic_string() + "' to run '" + command.front() + "' failed: " + std::strerror(error))
+												   : ("Starting '" + command.front() + "' failed: " + std::strerror(error)));
+		}
+		process_result result;
+		if (WIFEXITED(status)) {
+			result.code = WEXITSTATUS(status);
+		} else if (WIFSIGNALED(status)) {
+			result.signal = WTERMSIG(status);
+			result.code   = 128 + result.signal;
+		} else {
+			result.code = 1;
+		}
+		return result;
 	}
 #endif
+
+	// A tool (clang), looked up in PATH unless it is given as a path.
+	process_result run(std::vector<std::string> const& command, bool verbose)
+	{
+		return spawn(command, {}, command.front().find_first_of("/\\") == std::string::npos, verbose);
+	}
+
+	// The built program, in the folder of its source like the original does it.
+	int run_program(std::vector<std::string> const& command, std::filesystem::path const& directory, bool verbose)
+	{
+		return spawn(command, directory, false, verbose).code;
+	}
 
 	void write_file(std::filesystem::path const& path, std::string const& data)
 	{
@@ -1127,7 +1205,8 @@ static int compiler_main(int argc, char** argv)
 			}
 			std::sort(inline_sources.begin(), inline_sources.end());
 		}
-		int result = 1;
+		process_result result;
+		result.code = 1;
 		if (!inline_sources.empty()) {
 			auto with = command;
 			with.insert(with.begin() + long(ir_at), inline_sources.begin(), inline_sources.end());
@@ -1145,16 +1224,33 @@ static int compiler_main(int argc, char** argv)
 			}
 			with.insert(with.begin() + 2, { "-flto=thin", "-D__STDC_WANT_LIB_EXT1__=1", "-I" + (runtime_dir / "inline").generic_string(), "-ffunction-sections", "-fdata-sections" });
 			result = run(with, opt.verbose);
-			if ((result != 0) && !opt.quiet) {
-				std::cerr << "warning: Optimizing the runtime together with the program failed, building without it." << std::endl;
+			if ((result.code != 0) && !opt.quiet) {
+				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
 			}
 		}
-		if (result != 0) {
+		if (result.code != 0) {
 			result = run(command, opt.verbose);
 		}
-		if (result != 0) {
+		// The executable has to be there too: a clang that says it succeeded without making it would otherwise leave nothing to run.
+		std::string failure;
+		if (result.code != 0) {
+			failure = cc + " " + describe(result);
+		} else {
+			std::error_code ec;
+			auto            made = opt.output;
+			if (windows_target && !windows_msvc && !opt.output.has_extension() && !std::filesystem::exists(made, ec)) {
+				made += ".exe"; // See below.
+			}
+			if (!std::filesystem::is_regular_file(made, ec) || (std::filesystem::file_size(made, ec) == 0) || ec) {
+				failure = cc + " returned 0, but \"" + made.generic_string() + "\" was not created";
+			}
+		}
+		if (!failure.empty()) {
 			if (!opt.very_quiet) {
-				std::cerr << "Building the executable failed (" << cc << " returned " << result << ")." << std::endl;
+				std::cerr << "error: Building the executable failed (" << failure << ")." << std::endl;
+				if (!opt.verbose) {
+					std::cerr << "Run blitzcc with --verbose to see the commands it runs." << std::endl;
+				}
 			}
 			if (!keep) {
 				std::error_code ec;
@@ -1240,6 +1336,7 @@ static int compiler_main(int argc, char** argv)
 				}
 			}
 		}
+		int exit_code = 0;
 		if (run_it) {
 			if (!opt.very_quiet) {
 				std::cout << "Executing..." << std::endl;
@@ -1254,14 +1351,14 @@ static int compiler_main(int argc, char** argv)
 			if (ec) {
 				throw std::runtime_error("Entering the folder '" + directory.generic_string() + "' of the program to run it failed: " + ec.message());
 			}
-			result = run_program(program, directory, opt.verbose);
+			exit_code = run_program(program, directory, opt.verbose);
 		}
 		if (!keep) {
 			std::error_code ec;
 			std::filesystem::remove_all(temp_dir, ec);
 			temp_dir.clear();
 		}
-		return run_it ? result : 0;
+		return run_it ? exit_code : 0;
 	} catch (blitz::error const& ex) {
 		if (!silent) {
 			std::cerr << blitz::diagnostic(ex.file(), ex.at().first, ex.at().second, "error", ex.what()) << std::endl;
