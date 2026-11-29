@@ -196,13 +196,15 @@ namespace bb::gfx {
 	}
 
 	// Copies a lot of vertices to a buffer that the GPU reads with all threads of the pool: one thread does not reach what the memory can do,
-	// least of all for video memory that the CPU writes over PCIe. Small copies are not worth waking the threads for.
+	// least of all for video memory that the CPU writes over PCIe. Each thread gets at least 4 MiB, so copies below 8 MiB stay on this
+	// thread: a surface of 1.5 MB that a program fills again every frame (text drawn as quads) waited 0.7 ms per frame for the pool, for a
+	// copy that one thread does in a fraction of that.
 	static void copy_vertices(void* to, const void* from, size_t bytes)
 	{
 		constexpr size_t grain = 256 * 1024;
 		bb::work_pool&   threads = bb::pool();
 		const uint32_t   chunks  = uint32_t((bytes + grain - 1) / grain);
-		threads.split(threads.parts(chunks, 2), chunks, [&](uint32_t, uint32_t first, uint32_t last) {
+		threads.split(threads.parts(chunks, 16), chunks, [&](uint32_t, uint32_t first, uint32_t last) {
 			const size_t begin = size_t(first) * grain;
 			const size_t end   = std::min(bytes, size_t(last) * grain);
 			memcpy(static_cast<char*>(to) + begin, static_cast<const char*>(from) + begin, end - begin);
@@ -4193,7 +4195,7 @@ namespace bb::gfx {
 		if (cam.cam->cam_custom_projection) {
 			// The matrix of the program has Y up and the depth from 0 at the near plane to 1 at the far plane. The renderer's Y points
 			// down and its depth is reversed: the second row is negated and the third becomes the fourth minus the third.
-			const float* m = cam.cam->cam_projection_matrix;
+			const float* m = cam.cam->cam_projection_matrix.data();
 			for (int c = 0; c < 4; c++) {
 				p[c * 4 + 0] = m[c * 4 + 0];
 				p[c * 4 + 1] = -m[c * 4 + 1];
@@ -4241,7 +4243,7 @@ namespace bb::gfx {
 		if (!cam.cam->cam_custom_projection) {
 			return lens;
 		}
-		const float* m = cam.cam->cam_projection_matrix;
+		const float* m = cam.cam->cam_projection_matrix.data();
 		lens.custom    = true;
 		lens.ortho     = (fabsf(m[3]) < 1e-7f) && (fabsf(m[7]) < 1e-7f) && (fabsf(m[11]) < 1e-7f);
 		double w       = lens.ortho ? 1.0 : double(m[11]); // How much of z the fourth row takes.
@@ -4271,7 +4273,7 @@ namespace bb::gfx {
 	static void camera_view(int handle, bb::entity const& cam, float* world, float* view)
 	{
 		if (cam.cam->cam_custom_view) {
-			memcpy(view, cam.cam->cam_view_matrix, sizeof(float) * 16);
+			memcpy(view, cam.cam->cam_view_matrix.data(), sizeof(float) * 16);
 			bb::mat_affine_inverse(view, world);
 			return;
 		}
@@ -4463,7 +4465,7 @@ namespace bb::gfx {
 				}
 			}
 		}
-		memcpy(data.fog_color, cam.cam->fog_color, sizeof(cam.cam->fog_color));
+		memcpy(data.fog_color, cam.cam->fog_color.data(), sizeof(cam.cam->fog_color));
 		// The clip planes move with everything else to be relative to the camera: d grows by the distance of the camera along the normal.
 		for (int i = 0; i < 6; i++) {
 			const float* plane = cam.cam->cam_clip_planes[i];
@@ -4600,7 +4602,7 @@ namespace bb::gfx {
 		scene.stencil       = cam.cam->cam_stencil;
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
-		memcpy(scene.color, cam.cam->cam_color, sizeof(scene.color));
+		memcpy(scene.color, cam.cam->cam_color.data(), sizeof(scene.color));
 		scene.x = target.x + vx;
 		scene.y = target.y + vy;
 		scene.w = vw;
@@ -4952,7 +4954,7 @@ int32_t bb_camera_pick(int32_t camera, float x, float y)
 	if (cam->cam->cam_custom_projection) {
 		// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
 		double inverse[16];
-		if (!invert_matrix(cam->cam->cam_projection_matrix, inverse)) {
+		if (!invert_matrix(cam->cam->cam_projection_matrix.data(), inverse)) {
 			return 0;
 		}
 		double ends[2][3];
@@ -5112,7 +5114,7 @@ static void world_end(camera_collector& mirrors)
 void bb_set_camera_projection_matrix(int32_t camera, const float* matrix)
 {
 	bb::entity* cam = need_camera(camera, "SetCameraProjectionMatrix");
-	memcpy(cam->cam->cam_projection_matrix, matrix, sizeof(cam->cam->cam_projection_matrix));
+	cam->cam->cam_projection_matrix = blitzllvm::matrix4x4::from(matrix);
 	cam->cam->cam_custom_projection = true;
 }
 
@@ -5122,7 +5124,7 @@ void bb_get_camera_projection_matrix(float* out, int32_t camera)
 {
 	bb::entity* cam = need_camera(camera, "GetCameraProjectionMatrix");
 	if (cam->cam->cam_custom_projection) {
-		memcpy(out, cam->cam->cam_projection_matrix, sizeof(cam->cam->cam_projection_matrix));
+		memcpy(out, cam->cam->cam_projection_matrix.data(), sizeof(cam->cam->cam_projection_matrix));
 		return;
 	}
 	int w, h, vx, vy, vw, vh;
@@ -5154,7 +5156,7 @@ void bb_reset_camera_projection_matrix(int32_t camera)
 void bb_set_camera_view_matrix(int32_t camera, const float* matrix)
 {
 	bb::entity* cam = need_camera(camera, "SetCameraViewMatrix");
-	bb::mat_identity(cam->cam->cam_view_matrix);
+	cam->cam->cam_view_matrix = blitzllvm::matrix4x4::identity();
 	for (int c = 0; c < 4; c++) {
 		for (int r = 0; r < 3; r++) {
 			cam->cam->cam_view_matrix[c * 4 + r] = matrix[c * 3 + r];

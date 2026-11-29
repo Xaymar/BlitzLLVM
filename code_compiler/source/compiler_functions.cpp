@@ -157,6 +157,10 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 				}
 				_label_loops[lower(label->name)] = loops;
 			} else if (auto gosub = dynamic_cast<ast::gosub_statement const*>(stmt.get())) {
+				// Like in the original, which calls into the frame of the main program and has nothing to come back to in a function.
+				if (!_in_main) {
+					throw err(gosub->where, "'Gosub' may not be used inside a function");
+				}
 				int id         = int(_gosubs.size());
 				_gosubs[gosub] = id;
 			} else if (auto ret = dynamic_cast<ast::return_statement const*>(stmt.get())) {

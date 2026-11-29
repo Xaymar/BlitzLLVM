@@ -331,7 +331,7 @@ namespace bb::collision {
 	void destination_matrix(entity const& dst, int handle, float y_scale, bool now, float* m)
 	{
 		if (dst.old_valid && !now) {
-			memcpy(m, dst.old_matrix, 16 * sizeof(float));
+			memcpy(m, dst.old_matrix.data(), 16 * sizeof(float));
 		} else {
 			world_matrix(handle, m);
 		}
@@ -442,7 +442,7 @@ namespace bb::collision {
 		if (e->parent) {
 			world_matrix(handle, s.world);
 		}
-		memcpy(s.old_matrix, e->old_matrix, sizeof(s.old_matrix));
+		memcpy(s.old_matrix, e->old_matrix.data(), sizeof(s.old_matrix));
 		s.old_valid = e->old_valid;
 		s.radius    = e->radius[0];
 		s.has_box   = e->has_box;
@@ -667,13 +667,21 @@ namespace bb::collision {
 	// Every pick looks at every entity that can be picked, which for a scene with many of them is most of the time of the pick. So the
 	// boxes around what can be picked are put in a tree, and a pick only looks at the entities whose box touches the box around its
 	// line. Nothing tells the tree that an entity moved, so every pick compares what the box of each entity is made from with what it
-	// was made from (a few numbers, no matrices), and what changed is looked at without the tree until the tree is made again.
+	// was made from (a few numbers, no matrices), and what changed is looked at without the tree until there is too much of it. Then
+	// the boxes of what changed are worked out again and the boxes of the nodes made to fit them (a refit), which keeps the shape of
+	// the tree; only when that made the nodes cover more than twice the surface they had when the tree was made (the entities moved
+	// far from where they were) is the tree made again.
 	// The tree is only a filter: what it lets through is tested the same as before, and in the order of the entities.
+
+	// Where an entity is kept by the pick tree, besides its number in items.
+	constexpr uint32_t pick_slot_none   = ~uint32_t(0);     // Not in the tree: it can not be picked or can not hit anything.
+	constexpr uint32_t pick_slot_always = ~uint32_t(0) - 1; // In always.
 
 	struct pick_phase {
 		buffer<pick_signature> signatures; // Of every entity by its number, as the tree was made.
 		buffer<uint8_t>        loose;      // Whether an entity is no longer where the tree has it.
 		buffer<int>            loose_list;
+		buffer<uint32_t>       slot; // Of every entity by its number: its item, or pick_slot_none or pick_slot_always.
 		buffer<bp_item>        items;
 		buffer<bp_node>        nodes;
 		buffer<int>            always; // Entities that have no usable box.
@@ -683,9 +691,11 @@ namespace bb::collision {
 		uint32_t               picks_since_build = 0;
 		uint32_t               cooldown = 0; // Picks that are not given a tree, as the tree was made again and again.
 		uint32_t               pause    = 0; // How long the last cooldown was, 0 once a tree lasted.
+		float                  built_cost = 0; // Of the nodes as the tree was made (see pick_tree_cost), against which a refit is measured.
 		bool                   valid = false;
 		// For BLITZLLVM_PICK_STATS: what the tree did.
 		uint64_t               calls = 0, used = 0, builds = 0, overflow = 0, count_changed = 0, cooled = 0, few = 0, disabled = 0, found_total = 0;
+		uint64_t               refits = 0, refit_items = 0, refit_worse = 0;
 		uint64_t               full_checks = 0, touched_checks = 0;
 	} pick_tree;
 
@@ -711,7 +721,7 @@ namespace bb::collision {
 		memcpy(s.state, e->position.data(), 3 * sizeof(float));
 		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
 		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
-		memcpy(s.radius, e->radius, sizeof(s.radius));
+		memcpy(s.radius, e->radius.data(), sizeof(s.radius));
 		s.has_box = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
 		if (bounds && s.mode == 2 && !s.terrain) {
@@ -743,6 +753,7 @@ namespace bb::collision {
 		pick_tree.signatures.release();
 		pick_tree.loose.release();
 		pick_tree.loose_list.release();
+		pick_tree.slot.release();
 		pick_tree.items.release();
 		pick_tree.nodes.release();
 		pick_tree.always.release();
@@ -809,8 +820,9 @@ namespace bb::collision {
 		pick_touched_list.clear();
 	}
 
-	// Compares the signature of one entity with the one the tree has. Returns false once too much has changed for the tree.
-	bool check_pick_signature(uint32_t k, uint32_t limit)
+	// Compares the signature of one entity with the one the tree has. Returns false once too much has changed for the tree. With
+	// refit, what changed is only collected, however much it is: the tree is refitted once all of it is known.
+	bool check_pick_signature(uint32_t k, uint32_t limit, bool refit)
 	{
 		int            handle = int(k) + 1;
 		pick_signature now;
@@ -822,12 +834,125 @@ namespace bb::collision {
 		if (!pick_tree.loose[k]) {
 			pick_tree.loose[k] = 1;
 			pick_tree.loose_list.push(handle);
-			if (pick_tree.loose_list.size > limit) {
+			if (!refit && (pick_tree.loose_list.size > limit)) {
 				pick_tree.overflow++;
 				pick_tree.valid = false;
 				return false;
 			}
 		}
+		return true;
+	}
+
+	// Where the tree keeps an entity now, by what build_pick_phase does with it: pick_slot_none, pick_slot_always, or 0 with its box.
+	uint32_t pick_slot_of(int handle, entity* e, pick_signature const& sig, bp_box& box)
+	{
+		if (!e || (e->pick_mode == 0)) {
+			return pick_slot_none;
+		}
+		if (sig.deep || (e->pick_mode == 2 && e->terrain)) {
+			return pick_slot_always;
+		}
+		float m[16];
+		world_matrix(handle, m);
+		if (!destination_box(*e, m, e->pick_mode, box)) {
+			return pick_slot_none; // Can not hit anything.
+		}
+		if (!box_is_finite(box)) {
+			return pick_slot_always;
+		}
+		return 0;
+	}
+
+	// How much of the space the nodes cover: the sum of the surface of the box of every node that has children, which is what a
+	// line pays for as it goes through the tree. A box that holds nothing (all of its entities were freed) counts nothing.
+	float pick_tree_cost()
+	{
+		double cost = 0;
+		for (uint32_t i = 0; i < pick_tree.nodes.size; i++) {
+			bp_node const& node = pick_tree.nodes[i];
+			if (node.left < 0) {
+				continue;
+			}
+			float dx = node.box.hi.x - node.box.lo.x, dy = node.box.hi.y - node.box.lo.y, dz = node.box.hi.z - node.box.lo.z;
+			if ((dx >= 0) && (dy >= 0) && (dz >= 0)) {
+				cost += double(dx) * dy + double(dy) * dz + double(dz) * dx;
+			}
+		}
+		return float(cost);
+	}
+
+	// Puts what changed back into the tree: the entities on the loose list get their box worked out again, and every node is made to
+	// fit its children again. What the tree can not hold now (it moved into always, or out of it, or into the tree from outside of
+	// it) stays on the loose list. Returns false if the tree is to be made again instead: too much stays on the loose list, or the
+	// nodes grew too big to help.
+	bool refit_pick_phase(uint32_t limit)
+	{
+		pick_tree.refits++;
+		uint32_t kept = 0;
+		for (uint32_t i = 0; i < pick_tree.loose_list.size; i++) {
+			int      handle = pick_tree.loose_list[i];
+			uint32_t k      = uint32_t(handle) - 1;
+			entity*  e      = get_entity(handle);
+			bp_box   box;
+			uint32_t where = pick_slot_of(handle, e, pick_tree.signatures[k], box);
+			uint32_t had   = pick_tree.slot[k];
+			bool     back  = false;
+			if ((had != pick_slot_none) && (had != pick_slot_always)) {
+				// In the tree: a new box, or one that touches nothing while it can not be hit.
+				if (where == 0) {
+					pick_tree.items[had].box = box;
+					back                     = true;
+				} else if (where == pick_slot_none) {
+					for (int a = 0; a < 3; a++) {
+						pick_tree.items[had].box.lo[a] = INFINITY;
+						pick_tree.items[had].box.hi[a] = -INFINITY;
+					}
+					back = true;
+				}
+			} else {
+				back = (where == had); // Still where it was: always still looks at it, and none still can not be hit.
+			}
+			if (back) {
+				pick_tree.loose[k] = 0;
+				pick_tree.refit_items++;
+			} else {
+				pick_tree.loose_list[kept++] = handle;
+			}
+		}
+		pick_tree.loose_list.size = kept;
+		if (kept > limit) {
+			return false;
+		}
+		// The children of a node come after it, so from the back every node is made from boxes that are already right.
+		for (uint32_t i = pick_tree.nodes.size; i-- > 0;) {
+			bp_node& node = pick_tree.nodes[i];
+			bp_box   box;
+			for (int a = 0; a < 3; a++) {
+				box.lo[a] = INFINITY;
+				box.hi[a] = -INFINITY;
+			}
+			auto add = [&box](bp_box const& b) {
+				for (int a = 0; a < 3; a++) {
+					box.lo[a] = fminf(box.lo[a], b.lo[a]);
+					box.hi[a] = fmaxf(box.hi[a], b.hi[a]);
+				}
+			};
+			if (node.left < 0) {
+				for (uint32_t j = node.first; j < node.first + node.count; j++) {
+					add(pick_tree.items[j].box);
+				}
+			} else {
+				add(pick_tree.nodes[uint32_t(node.left)].box);
+				add(pick_tree.nodes[uint32_t(node.right)].box);
+			}
+			node.box = box;
+		}
+		// Twice what the tree had when it was made: a new one would let a pick look at much less.
+		if (pick_tree_cost() > 2 * pick_tree.built_cost) {
+			pick_tree.refit_worse++;
+			return false;
+		}
+		pick_tree.picks_since_build = 0;
 		return true;
 	}
 
@@ -837,6 +962,7 @@ namespace bb::collision {
 		pick_tree.signatures.clear();
 		pick_tree.loose.clear();
 		pick_tree.loose_list.clear();
+		pick_tree.slot.clear();
 		pick_tree.items.clear();
 		pick_tree.nodes.clear();
 		pick_tree.always.clear();
@@ -847,28 +973,23 @@ namespace bb::collision {
 			make_pick_signature(sig, handle, e);
 			pick_tree.signatures.push(sig);
 			pick_tree.loose.push(0);
-			if (!e || (e->pick_mode == 0)) {
-				continue;
-			}
-			if (sig.deep || (e->pick_mode == 2 && e->terrain)) {
+			bp_box   box;
+			uint32_t where = pick_slot_of(handle, e, sig, box);
+			pick_tree.slot.push(where);
+			if (where == pick_slot_always) {
 				pick_tree.always.push(handle);
-				continue;
+			} else if (where != pick_slot_none) {
+				pick_tree.items.push({ box, handle });
 			}
-			float m[16];
-			world_matrix(handle, m);
-			bp_box box;
-			if (!destination_box(*e, m, e->pick_mode, box)) {
-				continue; // Can not hit anything.
-			}
-			if (!box_is_finite(box)) {
-				pick_tree.always.push(handle);
-				continue;
-			}
-			pick_tree.items.push({ box, handle });
 		}
 		if (pick_tree.items.size) {
 			build_pick_node(0, pick_tree.items.size);
 		}
+		// The items were sorted into the nodes.
+		for (uint32_t i = 0; i < pick_tree.items.size; i++) {
+			pick_tree.slot[uint32_t(pick_tree.items[i].index) - 1] = i;
+		}
+		pick_tree.built_cost = pick_tree_cost();
 		forget_touched();
 		pick_touch_tracking   = true;
 		pick_tree.surfaces    = surface_epoch;
@@ -895,16 +1016,20 @@ namespace bb::collision {
 				memset(&none, 0, sizeof(none));
 				pick_tree.signatures.push(none);
 				pick_tree.loose.push(0);
+				pick_tree.slot.push(pick_slot_none);
 			}
 			pick_tree.count = n;
 		}
 		if (pick_tree.valid && (n == pick_tree.count)) {
 			uint32_t limit = n / 16 > 32 ? n / 16 : 32;
+			// A refit straight after the tree was made or refitted is the sign of a scene that changes between all picks: then the
+			// tree is made again, which pauses it (see below).
+			bool refit = pick_tree.picks_since_build >= 4;
 			if (pick_tree.surfaces != surface_epoch) {
 				// The vertices of some mesh changed, which only its box shows: every entity is checked.
 				pick_tree.full_checks++;
 				for (uint32_t k = 0; (k < n) && pick_tree.valid; k++) {
-					check_pick_signature(k, limit);
+					check_pick_signature(k, limit, refit);
 				}
 				pick_tree.surfaces = surface_epoch;
 			} else {
@@ -919,13 +1044,13 @@ namespace bb::collision {
 						if (uint32_t(handle) - 1 >= n) {
 							continue;
 						}
-						check_pick_signature(uint32_t(handle) - 1, limit);
+						check_pick_signature(uint32_t(handle) - 1, limit, refit);
 						entity* e = get_entity_raw(handle);
 						for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
 							if (top == 64) {
 								// Too many to follow here: everything is checked instead.
 								for (uint32_t k = 0; (k < n) && pick_tree.valid; k++) {
-									check_pick_signature(k, limit);
+									check_pick_signature(k, limit, refit);
 								}
 								top = 0;
 								break;
@@ -936,6 +1061,10 @@ namespace bb::collision {
 				}
 			}
 			forget_touched();
+			if (pick_tree.valid && (pick_tree.loose_list.size > limit) && !refit_pick_phase(limit)) {
+				pick_tree.overflow++;
+				pick_tree.valid = false;
+			}
 			if (pick_tree.valid) {
 				pick_tree.picks_since_build++;
 				return true;
@@ -972,9 +1101,10 @@ namespace bb::collision {
 			return;
 		}
 		if (FILE* f = fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %llu used %llu disabled %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls,
+			fprintf(f, "runtime built %s %s\ncalls %llu used %llu disabled %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu refits %llu refit_items %llu refit_worse %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls,
 			        (unsigned long long)pick_tree.used, (unsigned long long)pick_tree.disabled, (unsigned long long)pick_tree.few, (unsigned long long)pick_tree.cooled, (unsigned long long)pick_tree.builds,
-			        (unsigned long long)pick_tree.overflow, (unsigned long long)pick_tree.count_changed, (unsigned long long)pick_tree.full_checks, (unsigned long long)pick_tree.touched_checks, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size,
+			        (unsigned long long)pick_tree.overflow, (unsigned long long)pick_tree.count_changed, (unsigned long long)pick_tree.full_checks, (unsigned long long)pick_tree.touched_checks, (unsigned long long)pick_tree.refits,
+			        (unsigned long long)pick_tree.refit_items, (unsigned long long)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size,
 			        pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
 			pick_physics_stats(f);
 			fclose(f);
@@ -1260,7 +1390,7 @@ namespace bb::collision {
 			world_matrix(handle, m);
 			if (!e->old_valid) {
 				// It was just made or reset: nothing to sweep from.
-				memcpy(e->old_matrix, m, sizeof(m));
+				e->old_matrix = matrix4x4::from(m);
 				e->old_pos[0] = m[12];
 				e->old_pos[1] = m[13];
 				e->old_pos[2] = m[14];
@@ -1270,7 +1400,7 @@ namespace bb::collision {
 				collide(handle, *e);
 				world_matrix(handle, m);
 			}
-			memcpy(e->old_matrix, m, sizeof(m));
+			e->old_matrix = matrix4x4::from(m);
 			e->old_pos[0] = m[12];
 			e->old_pos[1] = m[13];
 			e->old_pos[2] = m[14];
