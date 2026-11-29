@@ -481,7 +481,7 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// The layouts of the kinds of group, apart from the one of the textures. Null until first asked for.
 	static struct {
-		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, cull = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE;
 	} kind_layouts;
 
 	// The layout of a kind of group, made when it is first asked for. (The one of the textures is made with the device.)
@@ -527,15 +527,6 @@ namespace bb::gfx {
 				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
 			};
 			return made_set_layout(kind_layouts.entity, bindings, 2);
-		}
-		case bb::rhi::group_kind::cull: {
-			// The clusters, the runs of them for each draw and the commands that come out: see compute_shader_cull in generate_shaders.py.
-			const VkDescriptorSetLayoutBinding bindings[3] = {
-				{ 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr },
-				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr },
-				{ 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr },
-			};
-			return made_set_layout(kind_layouts.cull, bindings, 3);
 		}
 		case bb::rhi::group_kind::images3:
 			return images_layout(kind_layouts.images3, 3);
@@ -1254,8 +1245,7 @@ namespace bb::gfx {
 		enabled.fillModeNonSolid = supported.fillModeNonSolid;
 		g.can_anisotropy         = supported.samplerAnisotropy == VK_TRUE;
 		enabled.samplerAnisotropy = supported.samplerAnisotropy;
-		// Culling on the GPU draws the runs of triangles that survive with one indirect call for each draw, with the number of the draw as first instance.
-		g.can_gpu_cull = (supported.multiDrawIndirect == VK_TRUE) && (supported.drawIndirectFirstInstance == VK_TRUE);
+		// Indirect draws (draw_indexed_indirect) of more than one command, with the number of the draw as first instance.
 		enabled.multiDrawIndirect = supported.multiDrawIndirect;
 		enabled.drawIndirectFirstInstance = supported.drawIndirectFirstInstance;
 		// The clip planes of SetCameraClipPlane are clip distances; without them the 3D vertex shader is the one that has none, and the planes do nothing.
@@ -1470,7 +1460,7 @@ namespace bb::rhi::vulkan {
 		}
 		made_layouts.clear();
 		// The layouts of the kinds of group, which vk_set_layout made when they were first asked for.
-		for (VkDescriptorSetLayout* layout : { &bb::gfx::kind_layouts.scene, &bb::gfx::kind_layouts.entity, &bb::gfx::kind_layouts.cull, &bb::gfx::kind_layouts.images3, &bb::gfx::kind_layouts.images8 }) {
+		for (VkDescriptorSetLayout* layout : { &bb::gfx::kind_layouts.scene, &bb::gfx::kind_layouts.entity, &bb::gfx::kind_layouts.images3, &bb::gfx::kind_layouts.images8 }) {
 			if (*layout) {
 				vkDestroyDescriptorSetLayout(bb::gfx::vkd.device, *layout, nullptr);
 				*layout = VK_NULL_HANDLE;
@@ -1481,7 +1471,7 @@ namespace bb::rhi::vulkan {
 	void forget_layouts()
 	{
 		made_layouts.clear();
-		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.cull = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = VK_NULL_HANDLE;
+		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = VK_NULL_HANDLE;
 	}
 }
 
@@ -3017,8 +3007,6 @@ namespace bb::rhi::vulkan {
 		gfx::drop_texture_pools(false);
 		kind_layouts.scene  = VK_NULL_HANDLE;
 		kind_layouts.entity = VK_NULL_HANDLE;
-		kind_layouts.cull   = VK_NULL_HANDLE;
-		g.cull_pipeline   = {};
 	}
 } // namespace bb::rhi::vulkan
 

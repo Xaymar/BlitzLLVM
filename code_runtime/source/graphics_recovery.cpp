@@ -132,9 +132,6 @@ namespace {
 		g.entity_capacity = 0;
 		g.layer_buffer   = bb::rhi::gpu_buffer();
 		g.layer_capacity = 0;
-		g.can_gpu_cull    = false;
-		g.cull_pipeline_layout = bb::rhi::pipeline_layout();
-		g.cull          = cull_buffers();
 		forget_layered_pipelines();
 		bb::rhi::forget_pipelines();
 		g.opaque3d = g.solid3d = g.blend3d = g.mul3d = g.mul2x3d = g.add3d = bb::rhi::pipeline();

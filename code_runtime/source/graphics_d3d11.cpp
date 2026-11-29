@@ -2810,7 +2810,6 @@ namespace bb::rhi::d3d11 {
 			g.can_wireframe     = true;
 			g.can_anisotropy    = true;
 			g.can_custom_border = true;
-			g.can_gpu_cull      = true;  // The draws that the GPU makes are one call each, and the first instance reaches the shaders through BBINSTANCE.
 			g.can_memory_budget = dx.adapter3 != nullptr;
 			g.can_present_wait  = false;
 			devices_made++;
@@ -2948,7 +2947,6 @@ namespace bb::rhi::d3d11 {
 		sampler_cache.clear();
 		layouts.clear();
 		gfx::surface().surface = 0;
-		g.cull_pipeline        = {};
 		drop_device(false);
 	}
 

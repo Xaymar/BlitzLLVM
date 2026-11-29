@@ -70,7 +70,7 @@ namespace bb {
 		float    last_values[PROFILE_ITEMS] = {}; // And what it measured.
 	} // namespace
 
-	const char* const profile_item_names[PROFILE_ITEMS] = { "frame", "UpdateWorld", "animation", "RenderWorld", "EntityInView", "CopyRect", "Flip", "Delay", "RenderWorld: lights+cameras", "RenderWorld: collect", "RenderWorld: draws", "RenderWorld: sort+group", "clusters for GPU culling", "record commands", "waiting for the GPU", "gpu scene", "gpu 2d", "gpu copy", "gpu present", "gpu frame", "vkQueueSubmit" };
+	const char* const profile_item_names[PROFILE_ITEMS] = { "frame", "UpdateWorld", "animation", "RenderWorld", "EntityInView", "CopyRect", "Flip", "Delay", "RenderWorld: lights+cameras", "RenderWorld: collect", "RenderWorld: draws", "RenderWorld: sort+group", "record commands", "waiting for the GPU", "gpu scene", "gpu 2d", "gpu copy", "gpu present", "gpu frame", "vkQueueSubmit" };
 
 	void profile_print(const char* format, ...)
 	{

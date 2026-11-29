@@ -12,13 +12,7 @@ BlitzLLVM leaves out work before the GPU does it, and some of it can be controll
 Every frame BlitzLLVM decides which meshes can not be seen and does not give them to the GPU.
 
 * **Frustum culling.** [CameraCulling](CameraCulling) bit 1 (on by default) leaves out each mesh whose box is completely outside of what the camera sees, including everything behind it and everything farther than `CameraRange` allows. [EntityInView](EntityInView) asks the same for one mesh. `TrisRendered` counts what was given to the GPU, so it shows what this saved.
-* **Culling parts of big meshes.** A single mesh with many faces (a terrain, a level or a scan) is otherwise either out of view or drawn completely. [CameraCulling](CameraCulling) bit 2 (off by default) lets the GPU cut such meshes into runs of 128 faces and skip the runs that are out of view. It helps when the GPU is the limit and most of such a mesh is out of view. Meshes whose vertices change (wind, `VertexCoords` every frame) cost CPU time to fit the runs again, so it is off until a program turns it on; while it is off, nothing of it is done.
-  * It applies to solid surfaces of at least 4096 faces. See-through or distance-ordered surfaces, sprites and planes are drawn as a whole.
-  * The faces of such a surface are drawn in a different order, which cannot change a solid picture.
-  * A surface that changes every frame (`VertexCoord` in a loop) is cut again at most once every 30 frames, so keep dynamic meshes small.
-  * It needs a GPU with `multiDrawIndirect` and `drawIndirectFirstInstance`. The bit is ignored without it.
-  * `Stats3D(1004)` counts the runs the GPU decided about in the last `RenderWorld`. `TrisRendered` still counts all faces of such a surface.
-* **Back-facing runs.** Bit 4 (needs bit 2, off by default) also leaves out runs whose faces all look away from the camera. It only helps meshes with many faces that look away (the inside of a hull, a level seen from outside), and only applies to solid faces that are not two-sided, entities that are turned and scaled equally and not mirrored, and perspective cameras.
+* **Big meshes are drawn whole.** A single mesh with many faces (a terrain, a level or a scan) is either out of view or drawn completely; the GPU leaves out the faces that are off screen by itself. Cut such a mesh into several meshes when most of it is usually out of view. (BlitzLLVM 2.1 and earlier could cull parts of big meshes on the GPU with `CameraCulling` bits 2 and 4, which was removed: it seldom helped in real programs.)
 * **Debugging.** [CameraCullingSource](CameraCullingSource) makes a camera use the culling of another camera. Moving that camera away shows what the other one leaves out.
 
 ## Spatial grid

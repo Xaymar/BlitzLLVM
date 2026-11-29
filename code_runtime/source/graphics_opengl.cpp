@@ -2233,7 +2233,6 @@ namespace bb::rhi::opengl {
 		g.can_wireframe     = true;
 		g.can_anisotropy    = glc.anisotropy;
 		g.can_custom_border = true;
-		g.can_gpu_cull      = glc.draw_parameters; // The shaders of the draws that the GPU makes read the first instance.
 		g.can_memory_budget = false;
 		g.can_present_wait  = false;
 		devices_made++;
@@ -2356,7 +2355,6 @@ namespace bb::rhi::opengl {
 		sampler_cache.clear();
 		layouts.clear();
 		gfx::surface().surface = 0;
-		g.cull_pipeline        = {};
 		drop_context();
 	}
 
