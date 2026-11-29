@@ -107,6 +107,30 @@ add_custom_command(OUTPUT "${_RUNTIME_STAMP}"
 add_custom_target(${PROJECT_NAME}_runtime ALL DEPENDS "${_RUNTIME_STAMP}")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
+# All of the runtime as source, for the cached whole-program optimization of blitzcc (docs/Runtime-LTO.md): the sources of blitzrt, the
+# headers they include from the project and its libraries, and a manifest with the flags of every source (tools/runtime_sources.py), in
+# runtime/lto next to the compiler. It is made from the compile commands of this build, which only the Ninja and Makefile generators write;
+# without them blitzcc has no runtime/lto and links programs as before. The allocator stays machine code, see the document.
+find_package(Python3 QUIET COMPONENTS Interpreter)
+set(_RUNTIME_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_runtime_lto$<CONFIG>.stamp")
+if(Python3_FOUND AND (CMAKE_GENERATOR MATCHES "Ninja|Makefiles"))
+	add_custom_command(OUTPUT "${_RUNTIME_LTO_STAMP}"
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
+			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt.dir"
+			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native memory.cpp memory_interpose.c
+		COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_LTO_STAMP}"
+		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
+		COMMENT "Collecting the sources of the runtime for blitzcc"
+		VERBATIM
+	)
+	add_custom_target(${PROJECT_NAME}_runtime_lto ALL DEPENDS "${_RUNTIME_LTO_STAMP}")
+	add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime_lto)
+	set(BLITZRT_LTO_DIRECTORY "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto/")
+else()
+	message(STATUS "Runtime sources for blitzcc: not collected (needs Python and the Ninja or Makefile generator), programs link the prebuilt runtime")
+	set(BLITZRT_LTO_DIRECTORY "")
+endif()
+
 # The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler, where it finds them in the build
 # directory. Copied on every build so that a changed file is used without relinking the compiler.
 file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*")
@@ -121,6 +145,9 @@ add_dependencies(${PROJECT_NAME}_include ${PROJECT_NAME})
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline)
+if(BLITZRT_LTO_DIRECTORY)
+	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
+endif()
 install(FILES "userlibs/README.txt" DESTINATION userlibs)
 install(DIRECTORY "include/" DESTINATION include)
 if(MINGW)
@@ -209,6 +236,9 @@ blitz_install_licenses(licenses)
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
+if(BLITZRT_LTO_DIRECTORY)
+	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)
+endif()
 install(FILES "userlibs/README.txt" DESTINATION share/blitzllvm/userlibs COMPONENT system EXCLUDE_FROM_ALL)
 install(DIRECTORY "include/" DESTINATION share/blitzllvm/include COMPONENT system EXCLUDE_FROM_ALL)
 blitz_install_licenses(share/licenses/blitzllvm COMPONENT system EXCLUDE_FROM_ALL)
