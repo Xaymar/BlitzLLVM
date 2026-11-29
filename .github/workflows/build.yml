@@ -37,7 +37,8 @@ permissions:
 
 jobs:
   build:
-    name: build (${{ matrix.name }})
+    # "Platform (architecture)": the checks read "Build / Windows (x64)" and so on.
+    name: ${{ matrix.title }}
     strategy:
       # One platform failing fails the whole run: the other platforms are cancelled instead of building to the end.
       fail-fast: true
@@ -45,6 +46,7 @@ jobs:
       # time, so that other pull requests can run too. The platforms that run the tests are first in the list, so they start first.
       max-parallel: 3
       matrix:
+        # "title" is the name of the job, the platform and the architecture.
         # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
         # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
         # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
@@ -53,7 +55,7 @@ jobs:
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages (all test
         # platforms, or Linux alone with 'all-tests' off),
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","os":"ubuntu-22.04","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
+        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
     runs-on: ${{ matrix.os }}
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
     steps: &platform-steps
@@ -631,7 +633,7 @@ jobs:
           done
 
   package:
-    name: build (${{ matrix.name }})
+    name: ${{ matrix.title }}
     # The second architecture of Windows and of the Linux .tar.gz, which needs the build of the first (the job 'build'), and makes the packages of
     # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
     # the packages: the test platforms are all in 'build'.
@@ -642,7 +644,7 @@ jobs:
       matrix:
         # The same keys as the matrix of 'build'; "package" names the packages that the job makes. (An expression like there, so that the keys
         # this matrix lacks are known to be empty; without the packages the job does not run.)
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-arm64","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]') }}
+        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]') }}
     runs-on: ${{ matrix.os }}
     # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
     permissions:
@@ -651,7 +653,7 @@ jobs:
     steps: *platform-steps
 
   flatpak:
-    name: package (flatpak ${{ matrix.arch }})
+    name: Flatpak (${{ matrix.title }})
     # One compiler Flatpak and one runtime extension per architecture (a Flatpak holds one). Each holds the runtime of both architectures, so
     # it can make programs for both; only the shared libraries of its own architecture are in the extension.
     if: inputs.packages
@@ -661,10 +663,12 @@ jobs:
       matrix:
         include:
           - arch: x86_64
+            title: x64
             other: arm64
             name: linux-x64
             os: ubuntu-24.04
           - arch: arm64
+            title: arm64
             other: x86_64
             name: linux-arm64
             os: ubuntu-24.04-arm
@@ -759,7 +763,7 @@ jobs:
 
 
   vscode:
-    name: build (vscode extension)
+    name: VS Code extension
     # The extension is the same on every platform, so it is built once, next to the matrix of the platforms, and only with the packages.
     if: inputs.packages
     runs-on: ubuntu-latest
