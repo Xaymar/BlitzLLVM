@@ -613,7 +613,7 @@ void bb::reset_movement(int handle)
 	}
 	float m[16];
 	world_matrix(handle, m);
-	memcpy(e->old_matrix, m, sizeof(m));
+	e->old_matrix = matrix4x4::from(m);
 	e->old_pos[0] = m[12];
 	e->old_pos[1] = m[13];
 	e->old_pos[2] = m[14];
