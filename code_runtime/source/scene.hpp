@@ -323,7 +323,9 @@ namespace bb {
 
 	struct surface {
 		skin_data* skin = nullptr; // If the vertices are moved by bones, which makes them different for each copy.
-		bool     bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
+		// The flags that the commands which change vertices write (bound_valid, pending_change, pending_topology, dirty) are 32 bits wide, not bool:
+		// a loop of VertexCoords or VertexNormal stores them on every call, and on Zen 3 a byte store costs much more than a dword store there.
+		uint32_t bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
 		vector3  bound_min = { 0, 0, 0 }, bound_max = { 0, 0, 0 };
 		bool     painted = false;
 		material paint;
@@ -345,12 +347,12 @@ namespace bb {
 		mutable uint32_t vertex_count = 0;
 		// The changes since the counts were read last. The commands that change a surface only set these (stores of constants, the same on every
 		// call), so a loop of VertexCoords or VertexNormal has no count that every call has to wait for; the counts go up once when they are read.
-		mutable bool pending_change   = false;
-		mutable bool pending_topology = false; // One of the pending changes was more than the vertices: how many there are, or the triangles.
+		mutable uint32_t pending_change   = false;
+		mutable uint32_t pending_topology = false; // One of the pending changes was more than the vertices: how many there are, or the triangles.
 
 		// Set by the renderer for its own use, and cleared whenever the geometry changes.
-		bool dirty = true;
-		void* gpu  = nullptr;
+		uint32_t dirty = true;
+		void*    gpu   = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
@@ -593,7 +595,7 @@ namespace bb {
 	 * counts them when the epoch is read, so that many changes in a row cost one store each.
 	 */
 	extern uint32_t surface_epoch_count;
-	extern bool     surface_epoch_pending;
+	extern uint32_t surface_epoch_pending; // 32 bits wide, not bool, like the flags of a surface.
 	inline void     surface_epoch_changed()
 	{
 		surface_epoch_pending = true;
