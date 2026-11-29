@@ -264,9 +264,9 @@ namespace bb {
 	float tweened_alpha(entity const& e)
 	{
 		if ((render_tween != 1.0f) && e.captured) {
-			return (e.alpha - e.capt_alpha) * render_tween + e.capt_alpha;
+			return (e.color.w - e.capt_color.w) * render_tween + e.capt_color.w;
 		}
-		return e.alpha;
+		return e.color.w;
 	}
 
 	void tweened_color(entity const& e, float* out)
@@ -462,8 +462,7 @@ void bb_capture_world(void)
 		quaternion_from_rotation(r, e->capt_rot);
 		memcpy(e->capt_pos, e->position, sizeof(e->capt_pos));
 		memcpy(e->capt_scl, e->scale, sizeof(e->capt_scl));
-		memcpy(e->capt_color, e->color, sizeof(e->capt_color));
-		e->capt_alpha = e->alpha;
+		e->capt_color = e->color;
 		e->captured = true;
 		entity_moved(handle);
 	}

@@ -532,8 +532,7 @@ void update_world(world_rec& w, float dt)
 			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0, q0);
 			local_pose(*e, p0, q0, e->capt_pos, e->capt_rot);
 			memcpy(e->capt_scl, e->scale, sizeof(e->capt_scl));
-			memcpy(e->capt_color, e->color, sizeof(e->capt_color));
-			e->capt_alpha  = e->alpha;
+			e->capt_color  = e->color;
 			e->captured    = true;
 			e->tween_alpha = w.alpha;
 			r.interpolating = true;

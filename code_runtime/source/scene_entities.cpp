@@ -47,7 +47,7 @@ namespace bb {
 				look.color[0] = look.color[1] = look.color[2] = 1.0f;
 			}
 			if (e.overrides & 2) {
-				look.alpha = 1.0f;
+				look.color.w = 1.0f;
 			}
 			if (e.overrides & 4) {
 				look.fx = 0;
@@ -954,7 +954,7 @@ void bb_entity_color(int32_t handle, float r, float g, float b)
 void bb_entity_alpha(int32_t handle, float alpha)
 {
 	entity* e = need(handle, "EntityAlpha");
-	e->alpha  = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
+	e->color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 	e->overrides |= 2;
 }
 

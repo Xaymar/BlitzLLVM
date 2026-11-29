@@ -676,7 +676,7 @@ static bool same_paint(surface const& a, surface const& b)
 	material none;
 	material const& x = a.painted ? a.paint : none;
 	material const& y = b.painted ? b.paint : none;
-	return !memcmp(x.color, y.color, sizeof(x.color)) && (x.alpha == y.alpha) && (x.shininess == y.shininess)
+	return !memcmp(x.color.data(), y.color.data(), 3 * sizeof(float)) && (x.color.w == y.color.w) && (x.shininess == y.shininess)
 	    && (x.texture == y.texture) && !memcmp(x.layers, y.layers, sizeof(x.layers)) && (x.blend == y.blend) && (x.fx == y.fx);
 }
 

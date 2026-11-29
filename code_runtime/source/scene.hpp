@@ -31,6 +31,8 @@
 extern "C" void bb_runtime_error(const char* message);
 
 namespace bb {
+	using blitzllvm::vector4;
+
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
 	inline void prefetch(const void* address)
 	{
@@ -301,8 +303,7 @@ namespace bb {
 
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
-		float color[3]  = { 1, 1, 1 };
-		float alpha     = 1;
+		vector4 color     = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
 		float shininess = 0;
 		int   texture   = 0; // Handle, 0 for none.
 		int   layers[7] = {}; // The textures on the layers after the first, which are drawn over it.
@@ -469,8 +470,7 @@ namespace bb {
 		char*       name   = nullptr;
 
 		// Appearance (meshes)
-		float color[3] = { 1, 1, 1 };
-		float alpha    = 1;
+		vector4 color  = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
 		int   fx       = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
 		int   texture  = 0; // Handle, 0 for none.
 		int   layers[7] = {}; // The textures on the layers after the first, which are drawn over it.
@@ -498,7 +498,7 @@ namespace bb {
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		float capt_pos[3] = { 0, 0, 0 }, capt_scl[3] = { 1, 1, 1 };
 		float capt_rot[4] = { 1, 0, 0, 0 }; // w, x, y, z
-		float capt_color[3] = { 1, 1, 1 }, capt_alpha = 1;
+		vector4 capt_color = { 1, 1, 1, 1 };
 		float sprite_angle    = 0;
 		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
 		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.

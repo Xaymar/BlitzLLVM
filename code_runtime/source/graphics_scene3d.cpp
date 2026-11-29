@@ -2053,7 +2053,7 @@ namespace bb::gfx {
 			see_through = explicit_alpha ? any_alpha : false;
 		}
 		bool vertex_alpha = ((e.fx | look.fx) & 32) != 0;
-		return (alpha * look.alpha < 0.999f) || (blend != 1) || see_through || vertex_alpha;
+		return (alpha * look.color.w < 0.999f) || (blend != 1) || see_through || vertex_alpha;
 	}
 
 	// Whether the eight corners of a box (relative to the camera) are all on the outside of one of the planes of the view.
@@ -3511,7 +3511,7 @@ namespace bb::gfx {
 			push.material[0] = tween_color[0] * paint.color[0];
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];
-			push.material[3] = item.alpha * paint.alpha;
+			push.material[3] = item.alpha * paint.color.w;
 			int fx = e->fx | paint.fx;
 			push.params[0]   = (fullbright || (fx & 1)) ? 1.0f : 0.0f;
 			push.params[1]   = (fx & 2) ? 1.0f : 0.0f; // Vertex colors instead of the color of the entity.
@@ -3522,7 +3522,7 @@ namespace bb::gfx {
 			push.soft[1] = texture_layer(texture, texture_handle);
 			// Masked textures are cut out where they are nearly not there, which is what makes leaves and fences solid.
 			bool cutout = texture && (texture->flags & TEXTURE_MASKED);
-			push.mask[0] = cutout ? 0.5f * item.alpha * paint.alpha : 0.0f;
+			push.mask[0] = cutout ? 0.5f * item.alpha * paint.color.w : 0.0f;
 			push.mask[1] = (fx & 8) ? 1.0f : 0.0f; // No fog.
 			push.mask[2] = (fx & 4) ? 1.0f : 0.0f; // Flat shading.
 			push.extra[0] = (texture && (texture->flags & 0x10000)) ? 1.0f : 0.0f;
@@ -3802,7 +3802,7 @@ namespace bb::gfx {
 	static bool static_eligible(bb::entity& e)
 	{
 		if ((e.static_mode < 0) || (e.kind != bb::MESH) || e.hidden || e.parent || e.captured || e.order || e.sprite_mode || e.plane_divs || e.terrain || e.cls || e.has_cull_box
-			|| (e.fade_far > 0) || e.unresolved || e.anim || e.md2 || e.loading || (e.alpha <= 0.001f) || (e.surfaces.size == 0) || entity_has_stencil(e)) {
+			|| (e.fade_far > 0) || e.unresolved || e.anim || e.md2 || e.loading || (e.color.w <= 0.001f) || (e.surfaces.size == 0) || entity_has_stencil(e)) {
 			return false;
 		}
 		if (!static_texture_ready(e.texture)) {
@@ -3810,7 +3810,7 @@ namespace bb::gfx {
 		}
 		for (uint32_t i = 0; i < e.surfaces.size; i++) {
 			bb::surface const& s = *e.surfaces[i];
-			if (s.skin || surface_is_blended(e, s, e.alpha) || (s.painted && !static_texture_ready(s.paint.texture))) {
+			if (s.skin || surface_is_blended(e, s, e.color.w) || (s.painted && !static_texture_ready(s.paint.texture))) {
 				return false;
 			}
 		}
@@ -4087,7 +4087,7 @@ namespace bb::gfx {
 		bb::world_matrix(handle, m);
 		uint32_t   draws_before = draws.size, pushes_before = pushes.size, layers_before = layer_pushes.size;
 		uint32_t   triangles    = g.triangles_drawn;
-		draw_item  item         = { handle, e->alpha, 0.0f, 0 };
+		draw_item  item         = { handle, e->color.w, 0.0f, 0 };
 		draw_entity(item, 0, true);
 		g.triangles_drawn = triangles; // Nothing is drawn for this.
 		bool     ok    = (draws.size > draws_before);
