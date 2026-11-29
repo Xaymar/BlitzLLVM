@@ -430,7 +430,7 @@ namespace bb {
 	// (a scene has one or two cameras, and thousands of other entities).
 	struct camera_data {
 		float cam_near = 1, cam_far = 1000, cam_zoom = 1;
-		float cam_color[3] = { 0, 0, 0 };
+		vector3 cam_color = { 0, 0, 0 };
 		bool  cam_clear_color = true, cam_clear_depth = true;
 		int   cam_viewport[4] = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
 		int   cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
@@ -448,7 +448,7 @@ namespace bb {
 		uint8_t cam_stencil_value   = 0;
 		int   fog_mode = 0;       // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1, fog_far = 1000;
-		float fog_color[3] = { 0, 0, 0 };
+		vector3 fog_color = { 0, 0, 0 };
 	};
 
 	struct entity {
@@ -474,9 +474,9 @@ namespace bb {
 		int   fx       = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
 		int   texture  = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		float bsp_ambient[3] = { 0, 0, 0 }; // Of a level: BSPAmbientLight, which is added to the light of the level.
+		vector3 bsp_ambient = { 0, 0, 0 }; // Of a level: BSPAmbientLight, which is added to the light of the level.
 		int   bsp_lights = 0; // Of a level: how many light entities of the map became point lights.
-		float bsp_tint[3] = { 1, 1, 1 }; // Of a level: BSPLightmapColor, which the whole level is multiplied with.
+		vector3 bsp_tint = { 1, 1, 1 }; // Of a level: BSPLightmapColor, which the whole level is multiplied with.
 		// Collisions and picking, see collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
 		float radius[2] = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
@@ -525,7 +525,7 @@ namespace bb {
 
 		// Light
 		int   light_type = 1; // 1 = directional, 2 = point, 3 = spot
-		float light_color[3] = { 1, 1, 1 };
+		vector3 light_color = { 1, 1, 1 };
 		float light_range    = 1000;
 		float light_cone[2]  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
 
@@ -639,7 +639,7 @@ namespace bb {
 	bool         mesh_bounds(entity& e, float* lo, float* hi);
 	/** Makes where an entity is now the place that it moves from for collisions, like ResetEntity. */
 	void         reset_movement(int handle);
-	extern float ambient_light[3];
+	extern vector3 ambient_light;
 	/** How far between CaptureWorld and now entities are drawn, 1 for where they are. Set by RenderWorld. */
 	extern float render_tween;
 	/** The program was built with the feature entity-overrides (`;#pragma modern`): what it set with EntityColor, EntityAlpha, EntityFX,

@@ -646,7 +646,7 @@ namespace {
 			if (n.light) {
 				entity* light     = get_entity(handle);
 				light->light_type = n.light;
-				memcpy(light->light_color, n.light_color, sizeof(n.light_color));
+				light->light_color = vector3::from(n.light_color);
 				light->light_range = n.light_range;
 				memcpy(light->light_cone, n.light_cone, sizeof(n.light_cone));
 			}

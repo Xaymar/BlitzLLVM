@@ -4463,7 +4463,7 @@ namespace bb::gfx {
 				}
 			}
 		}
-		memcpy(data.fog_color, cam.cam->fog_color, sizeof(cam.cam->fog_color));
+		memcpy(data.fog_color, cam.cam->fog_color.data(), sizeof(cam.cam->fog_color));
 		// The clip planes move with everything else to be relative to the camera: d grows by the distance of the camera along the normal.
 		for (int i = 0; i < 6; i++) {
 			const float* plane = cam.cam->cam_clip_planes[i];
@@ -4600,7 +4600,7 @@ namespace bb::gfx {
 		scene.stencil       = cam.cam->cam_stencil;
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
-		memcpy(scene.color, cam.cam->cam_color, sizeof(scene.color));
+		memcpy(scene.color, cam.cam->cam_color.data(), sizeof(scene.color));
 		scene.x = target.x + vx;
 		scene.y = target.y + vy;
 		scene.w = vw;
