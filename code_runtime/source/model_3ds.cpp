@@ -510,13 +510,8 @@ namespace {
 
 	void multiply3(const float* a, const float* b, float* out)
 	{
-		float result[9];
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
-				result[col * 3 + row] = a[0 * 3 + row] * b[col * 3 + 0] + a[1 * 3 + row] * b[col * 3 + 1] + a[2 * 3 + row] * b[col * 3 + 2];
-			}
-		}
-		memcpy(out, result, sizeof(result));
+		blitzllvm::matrix3x3 result = blitzllvm::matrix3x3::from(a) * blitzllvm::matrix3x3::from(b);
+		memcpy(out, result.values, sizeof(result.values));
 	}
 
 	// The value of a track at a frame, between the two keys around it and the closest key outside of them.
