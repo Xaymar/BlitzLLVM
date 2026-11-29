@@ -768,7 +768,7 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 		// Rotation of the entity in the world: remove the parent's rotation.
 		float pm[16], inv[16], local[16], r[9];
 		parent_matrix(*e, pm);
-		affine_inverse(pm, inv);
+		mat_affine_inverse(pm, inv);
 		float target[3] = { pitch, yaw, roll };
 		rotation_matrix(r, target);
 		float rot[16];

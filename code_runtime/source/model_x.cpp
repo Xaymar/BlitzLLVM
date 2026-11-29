@@ -1027,19 +1027,14 @@ namespace {
 	// A matrix as three columns, like the matrix of LoaderMatrix.
 	void multiply3(const float* a, const float* b, float* out)
 	{
-		float r[9];
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
-				r[col * 3 + row] = a[row] * b[col * 3] + a[3 + row] * b[col * 3 + 1] + a[6 + row] * b[col * 3 + 2];
-			}
-		}
-		memcpy(out, r, sizeof(r));
+		blitzllvm::matrix3x3 r = blitzllvm::matrix3x3::from(a) * blitzllvm::matrix3x3::from(b);
+		memcpy(out, r.values, sizeof(r.values));
 	}
 
 	void transform3(const float* a, const float* v, float* out)
 	{
-		float r[3] = { a[0] * v[0] + a[3] * v[1] + a[6] * v[2], a[1] * v[0] + a[4] * v[1] + a[7] * v[2], a[2] * v[0] + a[5] * v[1] + a[8] * v[2] };
-		memcpy(out, r, sizeof(r));
+		vector3 r = blitzllvm::matrix3x3::from(a) * vector3::from(v);
+		memcpy(out, r.data(), sizeof(r));
 	}
 
 	// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.

@@ -39,7 +39,7 @@ namespace bb::collision {
 
 	inline vector3 transform(const float* m, vector3 p)
 	{
-		return { m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14] };
+		return transform_point(matrix4x4::from(m), p);
 	}
 
 

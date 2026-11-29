@@ -142,20 +142,6 @@ namespace bb::anim {
 		m[15] = 1;
 	}
 
-	void transform_point(const float* m, const float* p, float* out)
-	{
-		for (int row = 0; row < 3; row++) {
-			out[row] = m[0 + row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row];
-		}
-	}
-
-	void transform_direction(const float* m, const float* p, float* out)
-	{
-		for (int row = 0; row < 3; row++) {
-			out[row] = m[0 + row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2];
-		}
-	}
-
 	////////////////////////////////////////////////////////////////////////////
 	// Where a node is at a time
 	////////////////////////////////////////////////////////////////////////////

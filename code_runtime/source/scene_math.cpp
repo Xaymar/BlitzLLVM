@@ -13,10 +13,12 @@
 
 // Matrices, angles, and moving points between the spaces of entities.
 
+#include "math_matrix.hpp"
 #include "scene_internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
+using blitzllvm::matrix4x4;
 
 namespace bb::scene {
 
@@ -167,35 +169,6 @@ namespace bb::scene {
 		compose_local(r, position, scale, m);
 	}
 
-	void transform_point(const float* m, const float* p, float* out)
-	{
-		for (int row = 0; row < 3; row++) {
-			out[row] = m[0 + row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row];
-		}
-	}
-
-	// Inverse of an affine matrix (rotation, scale and translation).
-	void affine_inverse(const float* m, float* out)
-	{
-		float a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
-		float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-		float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
-		float r[9] = {
-			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv,
-			(f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv,
-			(d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
-		};
-		mat_identity(out);
-		for (int row = 0; row < 3; row++) {
-			for (int col = 0; col < 3; col++) {
-				out[col * 4 + row] = r[row * 3 + col];
-			}
-		}
-		out[12] = -(out[0] * m[12] + out[4] * m[13] + out[8] * m[14]);
-		out[13] = -(out[1] * m[12] + out[5] * m[13] + out[9] * m[14]);
-		out[14] = -(out[2] * m[12] + out[6] * m[13] + out[10] * m[14]);
-	}
-
 	void parent_matrix(entity const& e, float* m)
 	{
 		if (e.parent) {
@@ -210,7 +183,7 @@ namespace bb::scene {
 	{
 		float pm[16], inv[16];
 		parent_matrix(e, pm);
-		affine_inverse(pm, inv);
+		mat_affine_inverse(pm, inv);
 		transform_point(inv, world, local);
 	}
 
@@ -270,7 +243,7 @@ namespace bb::scene {
 		}
 		if (destination) {
 			world_matrix(destination, m);
-			affine_inverse(m, inverse);
+			mat_affine_inverse(m, inverse);
 			if (point) {
 				transform_point(inverse, p, out);
 			} else {
@@ -313,28 +286,20 @@ void bb::euler_from_matrix(const float* m, float* euler)
 
 void bb::mat_identity(float* m)
 {
-	memset(m, 0, sizeof(float) * 16);
-	m[0] = m[5] = m[10] = m[15] = 1;
+	matrix4x4 r = matrix4x4::identity();
+	memcpy(m, r.values, sizeof(r.values));
 }
 
 void bb::mat_multiply(float* out, const float* a, const float* b)
 {
-	float r[16];
-	for (int c = 0; c < 4; c++) {
-		for (int row = 0; row < 4; row++) {
-			float sum = 0;
-			for (int k = 0; k < 4; k++) {
-				sum += a[k * 4 + row] * b[c * 4 + k];
-			}
-			r[c * 4 + row] = sum;
-		}
-	}
-	memcpy(out, r, sizeof(r));
+	matrix4x4 r = matrix4x4::from(a) * matrix4x4::from(b);
+	memcpy(out, r.values, sizeof(r.values));
 }
 
 void bb::mat_affine_inverse(const float* m, float* out)
 {
-	affine_inverse(m, out);
+	matrix4x4 r = blitzllvm::affine_inverse(matrix4x4::from(m));
+	memcpy(out, r.values, sizeof(r.values));
 }
 
 extern "C" {
