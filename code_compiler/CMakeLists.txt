@@ -58,7 +58,7 @@ target_link_libraries(blitzfront PUBLIC Threads::Threads)
 add_executable(${PROJECT_NAME})
 init_project(${PROJECT_NAME})
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME blitzcc)
-target_sources(${PROJECT_NAME} PRIVATE "source/main.cpp" "source/windows_resource.hpp" "source/windows_resource.cpp")
+target_sources(${PROJECT_NAME} PRIVATE "source/main.cpp" "source/windows_resource.hpp" "source/windows_resource.cpp" "source/runtime_cache.hpp" "source/runtime_cache.cpp")
 target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront)
 
 # What 'blitzcc -v' reports: the version and the short commit, such as 2026.11.25.27127-793240a (see cmake/project_version.cmake).
