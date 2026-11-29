@@ -1011,6 +1011,10 @@ elseif(CASE STREQUAL "runtime_cache")
 		message(STATUS "No runtime/lto in this build (it needs the Ninja or Makefile generator), nothing to test.")
 		return()
 	endif()
+	if(CMAKE_HOST_APPLE)
+		message(STATUS "macOS builds with --runtime-lto inline (docs/Runtime-LTO.md), nothing to test.")
+		return()
+	endif()
 	set(_CACHE "${WORK}/cache")
 	# What the program is linked with: a response file of lazy objects, or on Windows an archive of them (the MinGW driver of lld has no
 	# --start-lib).
