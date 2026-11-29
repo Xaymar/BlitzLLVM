@@ -483,13 +483,13 @@ namespace {
 					vertex3d out         = {};
 					if (matrix) {
 						float p[3], n[3];
-						transform_point(matrix, v.pos, p);
-						transform_normal(matrix, v.normal, n);
+						transform_point(matrix, v.pos.data(), p);
+						transform_normal(matrix, v.normal.data(), n);
 						out.x = p[0]; out.y = p[1]; out.z = p[2];
 						out.set_normal(n);
 					} else {
 						out.x = v.pos[0]; out.y = v.pos[1]; out.z = v.pos[2];
-						out.set_normal(v.normal);
+						out.set_normal(v.normal.data());
 					}
 					out.u = v.uv[0];
 					out.v = v.uv[1];
@@ -590,7 +590,7 @@ namespace {
 			if (!hierarchy) {
 				world = static_cast<float*>(bb_malloc(16 * sizeof(float)));
 				float local[16];
-				compose(local, n.pos, n.scale, n.rot);
+				compose(local, n.pos.data(), n.scale.data(), n.rot);
 				if (n.parent >= 0) {
 					mat_multiply(world, models[uint32_t(n.parent)], local);
 				} else {
@@ -612,10 +612,10 @@ namespace {
 
 	void set_transform(entity& e, node_info const& n)
 	{
-		memcpy(e.position, n.pos, sizeof(n.pos));
-		memcpy(e.scale, n.scale, sizeof(n.scale));
+		memcpy(e.position, n.pos.data(), sizeof(n.pos));
+		memcpy(e.scale, n.scale.data(), sizeof(n.scale));
 		float matrix[16], unit[3] = { 1, 1, 1 };
-		compose(matrix, n.pos, unit, n.rot);
+		compose(matrix, n.pos.data(), unit, n.rot);
 		euler_from_matrix(matrix, e.rotation);
 	}
 
@@ -669,8 +669,8 @@ namespace {
 			node->handle    = handle;
 			node->has_mesh  = n.has_mesh;
 			node->is_bone   = n.is_bone;
-			memcpy(node->pos, n.pos, sizeof(n.pos));
-			memcpy(node->scale, n.scale, sizeof(n.scale));
+			memcpy(node->pos, n.pos.data(), sizeof(n.pos));
+			memcpy(node->scale, n.scale.data(), sizeof(n.scale));
 			memcpy(node->rot, n.rot, sizeof(n.rot));
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
@@ -679,7 +679,7 @@ namespace {
 
 			// Where the node is in the model when nothing moves.
 			float local[16];
-			compose(local, n.pos, n.scale, n.rot);
+			compose(local, n.pos.data(), n.scale.data(), n.rot);
 			if (n.parent >= 0) {
 				mat_multiply(node->bind_model, anim->nodes[uint32_t(n.parent)]->bind_model, local);
 			} else {
