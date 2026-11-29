@@ -871,8 +871,8 @@ namespace {
 	// The keys and the first pose of a node, from the tracks of a tag.
 	void set_pose(node_info& out, node3ds& tag, float shift, const float* pos, const float* scale, const float* rotation)
 	{
-		swap_point(pos, out.pos);
-		swap_point(scale, out.scale);
+		swap_point(pos, out.pos.data());
+		swap_point(scale, out.scale.data());
 		quaternion_of(rotation, out.rot);
 		for (uint32_t k = 0; k < tag.pos.count(); k++) {
 			key3 key = { tag.pos.at(k)[0] - shift, {} };
@@ -999,7 +999,7 @@ namespace {
 	void add_loose(model& m, object3ds& o)
 	{
 		node_info* n = add_node(m, 0, o.name);
-		swap_point(o.position, n->pos);
+		swap_point(o.position, n->pos.data());
 		if (o.kind == 1) {
 			set_light(*n, o, nullptr);
 		}

@@ -665,7 +665,7 @@ namespace {
 			if (node->name && node->name[0]) {
 				n->name = duplicate(node->name);
 			}
-			node_transform(*node, n->pos, n->scale, n->rot);
+			node_transform(*node, n->pos.data(), n->scale.data(), n->rot);
 			m.nodes.push(n);
 			int index       = int(m.nodes.size) - 1;
 			node_map[node]  = index;
@@ -752,7 +752,7 @@ namespace {
 				uint32_t   i = uint32_t(binds.size());
 				node_info& n = *m.nodes[i];
 				float      local[16];
-				compose(local, n.pos, n.scale, n.rot);
+				compose(local, n.pos.data(), n.scale.data(), n.rot);
 				std::array<float, 16> world;
 				if (n.parent >= 0) {
 					mat_multiply(world.data(), binds[size_t(n.parent)].data(), local);
@@ -814,14 +814,14 @@ namespace {
 				for (uint32_t v = 0; v < n.vertices.size; v++) {
 					vertex_info& vertex = n.vertices[v];
 					float        p[3], q[3];
-					transform_point(inverse, vertex.pos, p);
-					memcpy(vertex.pos, p, sizeof(p));
-					transform_direction(inverse, vertex.normal, q);
+					transform_point(inverse, vertex.pos.data(), p);
+					vertex.pos = vector3::from(p);
+					transform_direction(inverse, vertex.normal.data(), q);
 					float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 					if (len > 1e-20f) {
 						for (float& c : q) c /= len;
 					}
-					memcpy(vertex.normal, q, sizeof(q));
+					vertex.normal = vector3::from(q);
 				}
 			}
 		}
@@ -936,9 +936,9 @@ namespace {
 					if (!ch) {
 						if (multiple) {
 							sample rest = {};
-							if (path == 0) memcpy(rest.v, node.pos, sizeof(node.pos));
+							if (path == 0) memcpy(rest.v, node.pos.data(), sizeof(node.pos));
 							if (path == 1) memcpy(rest.v, node.rot, sizeof(node.rot));
-							if (path == 2) memcpy(rest.v, node.scale, sizeof(node.scale));
+							if (path == 2) memcpy(rest.v, node.scale.data(), sizeof(node.scale));
 							rest.frame = animation.start;
 							run.push_back(rest);
 							rest.frame = animation.end;

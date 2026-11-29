@@ -14,10 +14,13 @@
 // What b3d.cpp, model_3ds.cpp, model_x.cpp and model_gltf.cpp share: a model that was read from a file, as a tree of nodes with meshes, brushes and keys.
 // The loaders of each file type fill it, and b3d.cpp builds the entities of it.
 #pragma once
+#include "math_vector.hpp"
 #include "animation_internal.hpp"
 #include "memory.h"
 
 namespace bb::models {
+	using blitzllvm::vector2;
+	using blitzllvm::vector3;
 	struct reader {
 		const uint8_t* data;
 		size_t         size;
@@ -89,11 +92,11 @@ namespace bb::models {
 	};
 
 	struct vertex_info {
-		float pos[3] = { 0, 0, 0 };
-		float normal[3] = { 0, 0, 0 };
-		float color[4]  = { 1, 1, 1, 1 };
-		float uv[2]     = { 0, 0 };
-		float uv2[2]    = { 0, 0 }; // The second set, the first if there is none.
+		vector3 pos    = { 0, 0, 0 };
+		vector3 normal = { 0, 0, 0 };
+		float   color[4] = { 1, 1, 1, 1 };
+		vector2 uv     = { 0, 0 };
+		vector2 uv2    = { 0, 0 }; // The second set, the first if there is none.
 	};
 
 	struct triangle_group {
@@ -104,7 +107,9 @@ namespace bb::models {
 	struct node_info {
 		char*  name = nullptr;
 		int    parent = -1;
-		float  pos[3] = { 0, 0, 0 }, scale[3] = { 1, 1, 1 }, rot[4] = { 1, 0, 0, 0 };
+		vector3 pos   = { 0, 0, 0 };
+		vector3 scale = { 1, 1, 1 };
+		float  rot[4] = { 1, 0, 0, 0 }; // w, x, y, z
 		bool   has_mesh = false, has_normals = true, is_bone = false;
 		bool   hidden = false;
 		bool   has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
