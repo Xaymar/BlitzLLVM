@@ -28,7 +28,8 @@
 <ul>
 <li><a href="Warnings">Warnings</a></li>
 <li><a href="blitz-format">blitz-format</a></li>
-<li><a href="Blitz-Tidy">Blitz-Tidy</a></li>
+<li><a href="Blitz-Tidy">blitz-tidy</a></li>
+<li><a href="Blitz-Recompiler">blitz-recompiler</a></li>
 <li><a href="Environment-Variables">Environment variables</a></li>
 </ul>
 
@@ -1426,7 +1427,7 @@
 <li><details><summary>Features (37)</summary>
 <ul>
 <li><a href="Asynchronous-Loading">Asynchronous loading</a></li>
-<li><a href="Blitz-Recompiler">Blitz-Recompiler</a></li>
+<li><a href="Blitz-Recompiler">blitz-recompiler</a></li>
 <li><a href="Colors">Colors</a></li>
 <li><a href="CPU-Optimizations">CPU optimizations</a></li>
 <li><a href="Debug-Handle-Checks">Debug handle checks</a></li>
