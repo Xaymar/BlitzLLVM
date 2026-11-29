@@ -254,6 +254,9 @@ void blitz::compiler::gen_gosub(ast::gosub_statement const* node)
 	if (!_labels.count(lower(node->label))) {
 		throw err(node->where, "Label '" + node->label + "' does not exist in this function.");
 	}
+	if (forbid_gosub) {
+		throw err(node->where, "Gosub is not allowed in modern mode (forbid-gosub). Make '" + node->label + "' a Function and call it instead, or turn it off with ;#pragma no-forbid-gosub.");
+	}
 	int id = _gosubs.at(node);
 
 	auto depth = tmp(), full = tmp(), slot = tmp(), next = tmp();

@@ -633,6 +633,27 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# forbid-gosub (in modern) makes Gosub an error that says to use a Function, and no-forbid-gosub allows it again.
+	set(_GOSUB "Gosub sub\nEnd\n.sub\nPrint 1\nReturn\n")
+	file(WRITE "${WORK}/gosub.bb" "${_GOSUB}")
+	file(WRITE "${WORK}/gosub_modern.bb" ";#pragma modern\n${_GOSUB}")
+	file(WRITE "${WORK}/gosub_allowed.bb" ";#pragma modern no-forbid-gosub\n${_GOSUB}")
+	foreach(_CASE IN ITEMS "gosub_modern|1|" "gosub|1|--forbid-gosub" "gosub|1|--modern" "gosub|0|" "gosub_allowed|0|" "gosub|0|--modern;--no-forbid-gosub")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed Gosub.")
+			endif()
+			expect_err("error: Gosub is not allowed in modern mode (forbid-gosub). Make 'sub' a Function and call it instead")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "fast_math")
 	# Float math is precise by default (the same result on every CPU). --fast-math safe adds everything but the NaN and Infinity
 	# assumptions, which would break "x <> x" checks.
