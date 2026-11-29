@@ -272,6 +272,9 @@ namespace blitz {
 		/** Return outside of a Function is an error, instead of ending the main program (or a Gosub) like in the original. */
 		bool forbid_main_return = false;
 
+		/** Goto into or out of a For, For Each, While or Repeat loop is an error. */
+		bool forbid_loop_goto = false;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 
