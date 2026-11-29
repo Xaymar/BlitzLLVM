@@ -167,6 +167,8 @@ if(MINGW)
 	# C sources of the runtime include (with everything they include) are installed, as llvm-mingw has over 100 MB of headers of all of
 	# Windows. They are installed with the same path as in llvm-mingw, so the sysroot has the layout clang expects. The compiler's own headers
 	# (<root>/lib/clang/<version>/include) are among them. The x64 and the arm64 build install the same headers (or each the ones of its target).
+	# With the runtime for LTO (runtime/lto) the headers that its C and C++ sources include are installed too: libc++ (include/c++/v1) and some
+	# more of Windows, so that blitzcc can compile the runtime into its cache with the package alone.
 	set(_MINGW_HEADER_SOURCES "")
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
 		if(_FILE MATCHES "\\.c$")
@@ -180,12 +182,13 @@ if(MINGW)
 		set(DESTINATION \"\${CMAKE_INSTALL_PREFIX}/lib/blitzllvm/mingw\")
 		set(SOURCE_DIRECTORY [[${_RT}]])
 		set(SOURCES [[${_MINGW_HEADER_SOURCES}]])
+		set(LTO_DIRECTORY [[${BLITZRT_LTO_DIRECTORY}]])
 		include([[${PROJECT_SOURCE_DIR}/../cmake/install_mingw_headers.cmake]])
 	")
 	# Programs of BlitzBasic need the C headers (the inline C of the runtime) and what blitzcc links: the startup objects, the C and C++ runtime
 	# libraries and the import libraries of the Windows DLLs that the runtime uses (the list in main.cpp, SDL3, FFmpeg and what the
 	# runtime libraries and the C++ library ask for on their own). Userlibs are loaded when the program runs and link to nothing in here, so the
-	# other ~900 import libraries of llvm-mingw (DirectX 9, MFC, the print drivers, ...) are not shipped, nor the C++ headers, nor DLLs, nor the
+	# other ~900 import libraries of llvm-mingw (DirectX 9, MFC, the print drivers, ...) are not shipped, nor DLLs, nor the
 	# C runtimes of other versions of Visual Studio. A library that is missing here makes the check of the package job fail, as it links programs.
 	set(_MINGW_LIBRARIES
 		# The C and C++ runtime: static libraries.

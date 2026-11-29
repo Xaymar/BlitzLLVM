@@ -4,7 +4,7 @@
 # Cached whole-runtime LTO
 
 Status: moved to 2.1 (Xaymar, 29 Nov 2026), the open questions decided (26 Nov, see *Decisions*). Implemented for
-Linux; Windows needs the headers of step 5 first and uses `inline` until then, macOS and the MSVC target use `inline`.
+Linux and for Windows (MinGW, the headers of step 5); macOS and the MSVC target use `inline`.
 The numbers marked *prototype* come from a Linux cloud container and only show the shape of the costs. The real numbers come
 from Irkela, Shibela and merenka (see *Measurements*).
 
@@ -145,8 +145,8 @@ ThinLTO cache, because the program rarely changes what they import or export.
 ### Windows (llvm-mingw)
 
 The package already ships a MinGW sysroot (`lib/blitzllvm/mingw`) with the C headers that the inline C includes,
-found by scanning those sources (`cmake/install_mingw_headers.cmake`). It does not ship C++ headers. For the cached
-mode it needs:
+found by scanning those sources (`cmake/install_mingw_headers.cmake`). For the cached mode the same script also scans
+the sources of `runtime/lto` (each language with the flags and include folders of the manifest) and installs:
 
 * the libc++ headers (`include/c++/v1`) of the same llvm-mingw whose `libc++.a` is shipped, so that headers and library
   match;
@@ -371,7 +371,8 @@ One change per PR, in this order:
    `--prepare-runtime`, `--clear-cache`, `--cache-dir`), and linking with it (`--runtime-lto`, `--start-lib` in a
    response file, ThinLTO cache flags, fallback chain, the `cli-runtime_cache` test: cold, warm, a new key, the modes
    that don't use it, a cache that can't be made, two builds at once, `--prepare-runtime`, `--clear-cache`).
-5. **Windows (MinGW)**: libc++ and the extra Windows headers in the sysroot, tested on Irkela.
+5. **Windows (MinGW)**: libc++ and the extra Windows headers in the sysroot, tested on Irkela. Without them blitzcc
+   falls back to `inline` (it checks for `include/c++/v1` in the sysroot).
 6. **CI**: the whole suite in `cached` mode; the cache folder kept between runs of a job.
 7. **Benchmarks** on the machines above, numbers into this document.
 8. Later: the Flatpak seed entry.
