@@ -15,6 +15,7 @@
 // apply_gamma), so it is made linear and scaled so that SDR white lands where the system has it. Where there is no HDR the swapchain is the one it was, and nothing here runs.
 
 #include <algorithm>
+#include <bit>
 #include <string>
 #include <vector>
 #include "graphics_internal.hpp"
@@ -81,9 +82,7 @@ namespace {
 		} else {
 			bits = sign | ((exponent + 127 - 15) << 23) | (fraction << 13);
 		}
-		float value;
-		memcpy(&value, &bits, sizeof(value));
-		return value;
+		return std::bit_cast<float>(bits);
 	}
 
 	void read_environment()

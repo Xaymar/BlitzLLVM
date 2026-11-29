@@ -38,6 +38,7 @@
 #endif
 
 #include <atomic>
+#include <bit>
 #include <condition_variable>
 #include <mutex>
 #include <string>
@@ -627,8 +628,7 @@ namespace bb::gfx {
 
 		void add_define(std::string& defines, uint32_t id, float value)
 		{
-			uint32_t bits;
-			memcpy(&bits, &value, sizeof(bits));
+			uint32_t bits = std::bit_cast<uint32_t>(value);
 			char line[96];
 			snprintf(line, sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u uintBitsToFloat(0x%08Xu)\n", id, bits); // The exact number, whatever it is.
 			defines += line;

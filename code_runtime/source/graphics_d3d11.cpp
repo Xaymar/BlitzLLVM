@@ -36,6 +36,7 @@
 #include <dxgi1_5.h>
 
 #include <algorithm>
+#include <bit>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -750,7 +751,7 @@ namespace bb::gfx {
 		// The value of a constant of a shader (the numbers of tools/generate_shaders.py: the vertex shader has the limits, the fragment shader the rest), as the bits of a 4 byte member of bb_constants.
 		uint32_t constant_bits(const bb::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback)
 		{
-			auto bits_f = [](float f) { uint32_t b; memcpy(&b, &f, 4); return b; };
+			auto bits_f = [](float f) { return std::bit_cast<uint32_t>(f); };
 			if (!fragment) {
 				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : fallback);
 			}
