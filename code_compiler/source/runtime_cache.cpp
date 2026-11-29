@@ -298,7 +298,8 @@ namespace blitz::runtime_cache {
 				return "missing";
 			}
 			auto time = std::filesystem::last_write_time(path, ec);
-			return std::to_string(size) + "\t" + std::to_string(time.time_since_epoch().count());
+			// The tick count is __int128 on macOS (libc++), which std::to_string has no overload for.
+			return std::to_string(static_cast<unsigned long long>(size)) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
