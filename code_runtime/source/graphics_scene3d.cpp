@@ -190,8 +190,8 @@ namespace bb::gfx {
 		s.gpu         = gpu;
 		s.dirty       = false;
 		s.bound_valid = false;
-		gpu->uploaded_geometry       = s.geometry_version;
-		gpu->uploaded_vertex_version = s.vertex_version;
+		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		return true;
 	}
 
@@ -216,13 +216,13 @@ namespace bb::gfx {
 	static bool clusters_fit(bb::surface const& s, surface_gpu const& gpu)
 	{
 		return gpu.clusters_made && gpu.cluster_index_buffer && (s.indices.size == gpu.clusters_indices) && (s.vertices.size == gpu.clusters_vertices)
-			&& ((s.geometry_version - gpu.clusters_geometry) == (s.vertex_version - gpu.clusters_vertex_version));
+			&& ((bb::geometry_version(s) - gpu.clusters_geometry) == (bb::vertex_version(s) - gpu.clusters_vertex_version));
 	}
 
 	static void clusters_remember(bb::surface const& s, surface_gpu& gpu)
 	{
-		gpu.clusters_geometry       = s.geometry_version;
-		gpu.clusters_vertex_version = s.vertex_version;
+		gpu.clusters_geometry       = bb::geometry_version(s);
+		gpu.clusters_vertex_version = bb::vertex_version(s);
 		gpu.clusters_vertices       = s.vertices.size;
 		gpu.clusters_indices        = s.indices.size;
 	}
@@ -245,8 +245,8 @@ namespace bb::gfx {
 		uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
 		// When only what is in the vertices changed since the buffers were filled, the index buffer still has the right triangles. A surface
 		// that was made dirty without a new geometry_version (the renderer's own, see build_plane) is copied whole.
-		const uint32_t changes        = gpu ? s.geometry_version - gpu->uploaded_geometry : 0;
-		const bool     same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == s.vertex_version - gpu->uploaded_vertex_version)
+		const uint32_t changes        = gpu ? bb::geometry_version(s) - gpu->uploaded_geometry : 0;
+		const bool     same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == bb::vertex_version(s) - gpu->uploaded_vertex_version)
 			&& (s.indices.size == gpu->index_count);
 		// The GPU may still read it for the flushes that were sent and are not done, and the draws that wait use it as well.
 		bool unused = gpu && ((gpu->used_by_flush == 0xFFFFFFFFu) || ((gpu->used_by_flush != flush_number) && flush_is_done(gpu->used_by_flush)));
@@ -262,8 +262,8 @@ namespace bb::gfx {
 			}
 			gpu->index_count             = s.indices.size;
 			gpu->clusters_valid          = false;
-			gpu->uploaded_geometry       = s.geometry_version;
-			gpu->uploaded_vertex_version = s.vertex_version;
+			gpu->uploaded_geometry       = bb::geometry_version(s);
+			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
 		}
 		surface_gpu* old = gpu;
@@ -309,8 +309,8 @@ namespace bb::gfx {
 		}
 
 		gpu->index_count             = s.indices.size;
-		gpu->uploaded_geometry       = s.geometry_version;
-		gpu->uploaded_vertex_version = s.vertex_version;
+		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		s.gpu                        = gpu;
 		return gpu;
 	}
@@ -3037,10 +3037,10 @@ namespace bb::gfx {
 	// only for them and not for every triangle of the surface. Kept until the geometry changes.
 	static bool surface_has_long_edges(bb::surface& s)
 	{
-		if (s.long_edges_version == s.geometry_version) {
+		if (s.long_edges_version == bb::geometry_version(s)) {
 			return s.long_edges;
 		}
-		s.long_edges_version = s.geometry_version;
+		s.long_edges_version = bb::geometry_version(s);
 		s.long_edges         = false;
 		s.long_triangles.clear();
 		const float limit = clip_edge_limit * clip_edge_limit;
@@ -3096,12 +3096,12 @@ namespace bb::gfx {
 		memcpy(key + 32, current_view, sizeof(float) * 3);
 		key[35] = current_near;
 		// The last value of the key is not compared: it says whether anything was cut.
-		if (src.clip_key_valid && (src.clip_key_version == src.geometry_version) && !memcmp(src.clip_key, key, sizeof(key) - sizeof(float))) {
+		if (src.clip_key_valid && (src.clip_key_version == bb::geometry_version(src)) && !memcmp(src.clip_key, key, sizeof(key) - sizeof(float))) {
 			return (src.clip_key[39] > 0.5f) ? src.clip_draw : nullptr;
 		}
 		memcpy(src.clip_key, key, sizeof(key));
 		src.clip_key_valid   = true;
-		src.clip_key_version = src.geometry_version;
+		src.clip_key_version = bb::geometry_version(src);
 		src.clip_key[39]     = 0.0f;
 
 		const uint32_t count = src.vertices.size;
@@ -4049,7 +4049,7 @@ namespace bb::gfx {
 		if (!started) {
 			return;
 		}
-		built_from now = { bb::mesh_epoch, bb::surface_epoch, bb::texture_epoch, current_light_hash, current_light_count, g.wireframe, g.opaque3d, g.solid3d, g.wire3d[0] };
+		built_from now = { bb::mesh_epoch, bb::surface_epoch_now(), bb::texture_epoch, current_light_hash, current_light_count, g.wireframe, g.opaque3d, g.solid3d, g.wire3d[0] };
 		if (!(now == built)) {
 			static uint32_t last_change = 0, backoff = 0;
 			if (!table.empty() || !made.empty()) {

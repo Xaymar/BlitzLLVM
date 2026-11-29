@@ -161,7 +161,6 @@ namespace bb {
 			v.set_normal(n);
 		}
 		surf.dirty       = true;
-		bb::surface_epoch++;
 		bb::surface_vertices_changed(surf);
 		surf.bound_valid = false;
 	}

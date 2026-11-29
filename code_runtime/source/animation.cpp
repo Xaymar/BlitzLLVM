@@ -408,7 +408,6 @@ namespace bb::anim {
 						vert.set_normal(local_normal);
 					}
 					surf->dirty = true;
-					bb::surface_epoch++;
 					bb::surface_vertices_changed(*surf);
 					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
 					memcpy(surf->bound_min.data(), box_lo, sizeof(box_lo));

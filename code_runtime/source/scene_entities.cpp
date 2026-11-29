@@ -25,7 +25,8 @@ using namespace bb::scene;
 
 namespace bb {
 	uint32_t mesh_epoch = 1;
-	uint32_t surface_epoch = 1;
+	uint32_t surface_epoch_count   = 1;
+	bool     surface_epoch_pending = false;
 	uint32_t entity_epoch  = 1;
 	bool            pick_touch_tracking = false;
 	buffer<int>     pick_touched_list;
@@ -372,7 +373,7 @@ namespace bb::scene {
 				own->indices.size = original->indices.size;
 				own->painted = original->painted;
 				own->paint   = original->paint;
-				bb::surface_epoch++;
+				bb::surface_epoch_changed();
 				own->skin    = original->skin ? clone_skin(*original->skin) : nullptr;
 			} else {
 				original->refs++; // Shares the geometry.

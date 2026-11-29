@@ -114,7 +114,6 @@ void bb::update_terrain(entity& e)
 		}
 	}
 	s->dirty = true;
-	bb::surface_epoch++;
 	bb::surface_changed(*s);
 }
 

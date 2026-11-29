@@ -337,10 +337,16 @@ namespace bb {
 		int refs = 1; // Copies of an entity share its surfaces.
 
 		// Counts up whenever the vertices or the triangles change (surface_changed), for what is made from them and kept, like the mesh of the physics library.
-		uint32_t geometry_version = 0;
-		// Counts the changes of geometry_version that only changed vertices (surface_vertices_changed): the triangles and how many vertices there
+		// Read it through geometry_version(s), which first counts the changes that are still pending.
+		mutable uint32_t geometry_count = 0;
+		// Counts the changes of geometry_count that only changed vertices (surface_vertices_changed): the triangles and how many vertices there
 		// are stayed the same. When both went up by the same, the renderer fits what it made from the triangles to the vertices instead of making it new.
-		uint32_t vertex_version = 0;
+		// Read it through vertex_version(s).
+		mutable uint32_t vertex_count = 0;
+		// The changes since the counts were read last. The commands that change a surface only set these (stores of constants, the same on every
+		// call), so a loop of VertexCoords or VertexNormal has no count that every call has to wait for; the counts go up once when they are read.
+		mutable bool pending_change   = false;
+		mutable bool pending_topology = false; // One of the pending changes was more than the vertices: how many there are, or the triangles.
 
 		// Set by the renderer for its own use, and cleared whenever the geometry changes.
 		bool dirty = true;
@@ -581,8 +587,25 @@ namespace bb {
 
 	/** Counts the changes of surfaces that a cull_record was made from, which are all of the records that are not made again. */
 	extern uint32_t mesh_epoch;
-	/** Bumped whenever the geometry or the paint of any surface may have changed, and whenever anything about a texture may have: what the draws that the GPU drives (gpu_static_*) were made from. */
-	extern uint32_t surface_epoch;
+	/**
+	 * Goes up whenever the geometry or the paint of any surface may have changed, and whenever anything about a texture may have: what the draws
+	 * that the GPU drives (gpu_static_*) were made from. Changes only set surface_epoch_pending (surface_epoch_changed), and surface_epoch_now()
+	 * counts them when the epoch is read, so that many changes in a row cost one store each.
+	 */
+	extern uint32_t surface_epoch_count;
+	extern bool     surface_epoch_pending;
+	inline void     surface_epoch_changed()
+	{
+		surface_epoch_pending = true;
+	}
+	inline uint32_t surface_epoch_now()
+	{
+		if (surface_epoch_pending) {
+			surface_epoch_pending = false;
+			surface_epoch_count++;
+		}
+		return surface_epoch_count;
+	}
 	extern uint32_t texture_epoch;
 	/** The draws that the GPU drives (BLITZLLVM_GPU_DRAWS=1) have to know when an entity may have changed. */
 	extern bool     gpu_static_active;
@@ -599,22 +622,47 @@ namespace bb {
 		return gpu_static_skip && (index < gpu_static_member_size) && (gpu_static_member_of[index] == gpu_static_generation);
 	}
 
-	/** To be called after the vertices of a surface (and so the box around them) were changed. */
-	inline void surface_changed(surface& s)
+	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
+	inline void surface_settle(surface const& s)
 	{
-		s.bound_valid = false;
-		s.geometry_version++;
+		if (s.pending_change) {
+			s.geometry_count++;
+			if (!s.pending_topology) {
+				s.vertex_count++;
+			}
+			s.pending_change   = false;
+			s.pending_topology = false;
+		}
+	}
+	inline uint32_t geometry_version(surface const& s)
+	{
+		surface_settle(s);
+		return s.geometry_count;
+	}
+	inline uint32_t vertex_version(surface const& s)
+	{
+		surface_settle(s);
+		return s.vertex_count;
+	}
+
+	/** To be called instead of surface_changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
+	inline void surface_vertices_changed(surface& s)
+	{
+		s.bound_valid    = false;
+		s.pending_change = true;
+		surface_epoch_changed();
+		// Records that were made from the box of the vertices are made again. Only the first change after one was made takes the branch.
 		if (s.cull_cached) {
 			s.cull_cached = false;
 			mesh_epoch++;
 		}
 	}
 
-	/** To be called instead of surface_changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
-	inline void surface_vertices_changed(surface& s)
+	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
+	inline void surface_changed(surface& s)
 	{
-		surface_changed(s);
-		s.vertex_version++;
+		surface_vertices_changed(s);
+		s.pending_topology = true;
 	}
 
 	/**
