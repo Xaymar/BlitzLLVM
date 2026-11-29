@@ -308,7 +308,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.kind == 'tarball' && inputs.packages && !inputs.loose
         with:
-          name: ${{ env.PACKAGE }}-packages
+          # The files inside drop the "-tarball", but the artifact keeps it: the Flatpak job's artifact has the shorter name, and two
+          # artifacts with the same name leave only one of them in the release.
+          name: ${{ env.ARTIFACT }}-packages
           path: packages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: matrix.kind == 'tarball' && inputs.packages && inputs.loose
