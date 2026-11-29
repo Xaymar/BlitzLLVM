@@ -52,7 +52,7 @@ namespace bb::collision {
 	}
 
 
-	bool hit_update(hit_info& c, line3 const& line, float t, vec3 n)
+	bool hit_update(hit_info& c, line3 const& line, float t, vector3 n)
 	{
 		if (t > c.time) {
 			return false;
@@ -69,7 +69,7 @@ namespace bb::collision {
 		return true;
 	}
 
-	bool hit_sphere(hit_info& c, line3 const& line, float radius, vec3 dest, float dest_radius)
+	bool hit_sphere(hit_info& c, line3 const& line, float radius, vector3 dest, float dest_radius)
 	{
 		radius += dest_radius;
 		line3 l = { line.o - dest, line.d };
@@ -92,15 +92,15 @@ namespace bb::collision {
 	}
 
 	// v0, v1: the ends of the edge, pn: normal of the polygon, en: normal of the plane of the edge.
-	bool hit_edge(hit_info& c, vec3 v0, vec3 v1, vec3 pn, vec3 en, line3 const& line, float radius)
+	bool hit_edge(hit_info& c, vector3 v0, vector3 v1, vector3 pn, vector3 en, line3 const& line, float radius)
 	{
-		vec3 axis_j = normalized(v1 - v0);
+		vector3 axis_j = normalized(v1 - v0);
 		// The matrix with en, the direction of the edge and pn as its columns, which turns what is in the world into
 		// what is around the edge.
-		auto to_edge   = [&](vec3 p) { return vec3{ dot(en, p), dot(axis_j, p), dot(pn, p) }; };
-		auto from_edge = [&](vec3 p) { return en * p.x + axis_j * p.y + pn * p.z; };
+		auto to_edge   = [&](vector3 p) { return vector3{ dot(en, p), dot(axis_j, p), dot(pn, p) }; };
+		auto from_edge = [&](vector3 p) { return en * p.x + axis_j * p.y + pn * p.z; };
 
-		vec3  sv = to_edge(line.o - v0), dv = to_edge(line.o + line.d - v0);
+		vector3  sv = to_edge(line.o - v0), dv = to_edge(line.o + line.d - v0);
 		line3 l  = { sv, dv - sv };
 		// The cylinder around the edge...
 		float a = l.d.x * l.d.x + l.d.z * l.d.z;
@@ -118,7 +118,7 @@ namespace bb::collision {
 		if (t > c.time) {
 			return false;
 		}
-		vec3 i = at(l, t), p;
+		vector3 i = at(l, t), p = {};
 		if (i.y > length(v1 - v0)) {
 			return false; // Above the cylinder.
 		}
@@ -147,7 +147,7 @@ namespace bb::collision {
 		return hit_update(c, line, t, normalized(from_edge(i - p)));
 	}
 
-	bool hit_triangle(hit_info& c, line3 const& line, float radius, vec3 v0, vec3 v1, vec3 v2)
+	bool hit_triangle(hit_info& c, line3 const& line, float radius, vector3 v0, vector3 v1, vector3 v2)
 	{
 		plane3 p = plane_of(v0, v1, v2);
 		if (dot(p.n, line.d) >= 0) {
@@ -159,7 +159,7 @@ namespace bb::collision {
 			return false;
 		}
 		plane3 p0 = plane_of(v0 + p.n, v1, v0), p1 = plane_of(v1 + p.n, v2, v1), p2 = plane_of(v2 + p.n, v0, v2);
-		vec3   i = at(line, t);
+		vector3   i = at(line, t);
 		if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0)) {
 			return hit_update(c, line, t, p.n);
 		}
@@ -172,12 +172,12 @@ namespace bb::collision {
 		return hit;
 	}
 
-	bool hit_box(hit_info& c, line3 const& line, float radius, vec3 const* corners)
+	bool hit_box(hit_info& c, line3 const& line, float radius, vector3 const* corners)
 	{
 		static const int quads[] = { 2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4 };
 		bool             hit     = false;
 		for (int n = 0; n < 24; n += 4) {
-			vec3   v0 = corners[quads[n]], v1 = corners[quads[n + 1]], v2 = corners[quads[n + 2]], v3 = corners[quads[n + 3]];
+			vector3   v0 = corners[quads[n]], v1 = corners[quads[n + 1]], v2 = corners[quads[n + 2]], v3 = corners[quads[n + 3]];
 			plane3 p = plane_of(v0, v1, v2);
 			if (dot(p.n, line.d) >= 0) {
 				continue;
@@ -188,7 +188,7 @@ namespace bb::collision {
 				return false;
 			}
 			plane3 p0 = plane_of(v0 + p.n, v1, v0), p1 = plane_of(v1 + p.n, v2, v1), p2 = plane_of(v2 + p.n, v3, v2), p3 = plane_of(v3 + p.n, v0, v3);
-			vec3   i = at(line, t);
+			vector3   i = at(line, t);
 			if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0) && (p3.distance(i) >= 0)) {
 				hit |= hit_update(c, line, t, p.n);
 				continue;
@@ -230,20 +230,20 @@ namespace bb::collision {
 	}
 
 	// Ray against a triangle, with the length of the direction as the range. Returns the time in [0, 1].
-	bool ray_triangle(vec3 origin, vec3 direction, vec3 a, vec3 b, vec3 c, float& t)
+	bool ray_triangle(vector3 origin, vector3 direction, vector3 a, vector3 b, vector3 c, float& t)
 	{
-		vec3  e1 = b - a, e2 = c - a, p = cross(direction, e2);
+		vector3  e1 = b - a, e2 = c - a, p = cross(direction, e2);
 		float det = dot(e1, p);
 		if (fabsf(det) < 1e-12f) {
 			return false;
 		}
 		float inverse = 1.0f / det;
-		vec3  from    = origin - a;
+		vector3  from    = origin - a;
 		float u       = dot(from, p) * inverse;
 		if ((u < 0) || (u > 1)) {
 			return false;
 		}
-		vec3  q = cross(from, e1);
+		vector3  q = cross(from, e1);
 		float v = dot(direction, q) * inverse;
 		if ((v < 0) || (u + v > 1)) {
 			return false;
@@ -253,9 +253,9 @@ namespace bb::collision {
 	}
 
 	// Ray (or sphere with a radius) against a sphere. Time in [0, 1].
-	bool ray_sphere(vec3 origin, vec3 direction, vec3 center, float radius, float& t)
+	bool ray_sphere(vector3 origin, vector3 direction, vector3 center, float radius, float& t)
 	{
-		vec3  d = origin - center;
+		vector3  d = origin - center;
 		float a = dot(direction, direction), b = 2 * dot(direction, d), c = dot(d, d) - radius * radius, root;
 		if (c <= 0) {
 			t = 0;
@@ -296,7 +296,7 @@ int32_t bb_meshes_intersect(int32_t first, int32_t second)
 		if (hit) {
 			return;
 		}
-		vec3 edges[3][2] = { { t.a, t.b }, { t.b, t.c }, { t.c, t.a } };
+		vector3 edges[3][2] = { { t.a, t.b }, { t.b, t.c }, { t.c, t.a } };
 		for (uint32_t i = 0; i < from_b.size && !hit; i++) {
 			triangle const& u = from_b[i];
 			float           time;
@@ -306,7 +306,7 @@ int32_t bb_meshes_intersect(int32_t first, int32_t second)
 					return;
 				}
 			}
-			vec3 other_edges[3][2] = { { u.a, u.b }, { u.b, u.c }, { u.c, u.a } };
+			vector3 other_edges[3][2] = { { u.a, u.b }, { u.b, u.c }, { u.c, u.a } };
 			for (auto& edge : other_edges) {
 				if (ray_triangle(edge[0], edge[1] - edge[0], t.a, t.b, t.c, time)) {
 					hit = true;
