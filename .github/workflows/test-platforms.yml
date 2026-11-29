@@ -40,6 +40,9 @@ jobs:
       # all or partial: whether only some of the tests run (see .github/scripts/test-select.py).
       MODE: ${{ inputs.mode }}
       SELECTION: ${{ inputs.selection }}
+      # The original samples and games (label original) only run on pushes to root and manual runs: they check what users run, which
+      # the function test suite covers now, and took about 13 minutes of every test job.
+      ORIGINALS: ${{ github.event_name == 'pull_request' && 'skip' || 'run' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Check out the submodules
@@ -82,6 +85,24 @@ jobs:
         with:
           platform: ${{ matrix.platform }}
           python: ${{ matrix.python }}
+      - name: Leave out the original programs (pull requests)
+        if: env.RUN == 'true' && env.ORIGINALS == 'skip'
+        env:
+          PY: ${{ matrix.python }}
+        # They show as skipped (not as not run) in the test comment. The test steps below pass LEAVE_OUT to ctest -LE.
+        run: |
+          $PY - <<'PYTHON'
+          import json, os
+          temp = os.environ["RUNNER_TEMP"]
+          path = os.path.join(temp, "skipped.json")
+          skipped = json.load(open(path)) if os.path.exists(path) else {}
+          for test in json.load(open(os.path.join(temp, "tests.json")))["tests"]:
+              labels = [p["value"] for p in test.get("properties", []) if p["name"] == "LABELS"]
+              if any("original" in label for label in labels):
+                  skipped.setdefault(test["name"], "Only on pushes to root")
+          json.dump(skipped, open(path, "w"))
+          PYTHON
+          echo "LEAVE_OUT=original" >> "$GITHUB_ENV"
       - name: Check that the shaders translate to GLSL and HLSL (Linux)
         if: env.RUN == 'true' && matrix.label == 'Linux'
         # The SPIR-V of the runtime has to keep feeding the Direct3D 11 and OpenGL backends: every module has to validate, translate and (GLSL) compile.
@@ -109,7 +130,8 @@ jobs:
         run: |
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
-          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${SELECTED[@]}"
+          LE=(); [ -n "$LEAVE_OUT" ] && LE=(-LE "$LEAVE_OUT")
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the GPU tests with OpenGL (Linux)
         if: env.RUN == 'true' && matrix.label == 'Linux'
         working-directory: build/code_compiler
@@ -131,7 +153,8 @@ jobs:
           VK_DRIVER_FILES: C:\lavapipe\share\vulkan\icd.d\lvp_icd.x86_64.json
         run: |
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
-          ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${SELECTED[@]}"
+          LE=(); [ -n "$LEAVE_OUT" ] && LE=(-LE "$LEAVE_OUT")
+          ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the tests (macOS)
         if: env.RUN == 'true' && matrix.label == 'macOS'
         working-directory: build/code_compiler
@@ -140,10 +163,11 @@ jobs:
           export SDL_VULKAN_LIBRARY="$PREFIX/lib/libMoltenVK.dylib" VK_ICD_FILENAMES="$PREFIX/etc/vulkan/icd.d/MoltenVK_icd.json"
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
           # Without a Metal device MoltenVK has no GPU to show: leave out the tests that need a window and a GPU (labeled gpu).
-          GPU=(); GPUSTATE=ON
+          # The labels to leave out, as one expression (ctest takes one -LE).
+          LEAVE="$LEAVE_OUT"; GPUSTATE=ON
           if ! system_profiler SPDisplaysDataType 2>/dev/null | grep -q 'Metal'; then
             echo "::warning::This runner has no Metal device, so the tests that need a window and a GPU are left out."
-            GPU=(-LE gpu); GPUSTATE=OFF
+            LEAVE="${LEAVE:+$LEAVE|}gpu"; GPUSTATE=OFF
             # They show as skipped (not as not run) in the test comment.
             python3 - <<'PYTHON'
           import json, os
@@ -158,7 +182,8 @@ jobs:
           PYTHON
           fi
           echo "GPUSTATE=$GPUSTATE" >> "$GITHUB_ENV"
-          ctest -C Release -j"$(sysctl -n hw.ncpu)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${GPU[@]}" "${SELECTED[@]}"
+          LE=(); [ -n "$LEAVE" ] && LE=(-LE "$LEAVE")
+          ctest -C Release -j"$(sysctl -n hw.ncpu)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Keep the results for the test comment
         if: always() && env.RUN == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
