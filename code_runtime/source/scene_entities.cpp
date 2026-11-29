@@ -35,7 +35,7 @@ namespace bb {
 	bool     gpu_static_skip = false;
 	const uint32_t* gpu_static_member_of = nullptr;
 	uint32_t gpu_static_member_size = 0, gpu_static_generation = 0;
-	float ambient_light[3] = { 0.5f, 0.5f, 0.5f };
+	vector3 ambient_light = { 0.5f, 0.5f, 0.5f };
 	float render_tween = 1.0f;
 	bool            entity_overrides = false;
 
