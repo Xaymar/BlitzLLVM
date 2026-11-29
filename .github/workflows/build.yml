@@ -46,8 +46,8 @@ jobs:
       max-parallel: 3
       matrix:
         # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
-        # of the ones that a distribution has, and as a .tar.gz with a self-installing .sh (packaging/linux, "tarball"), built the same way on
-        # Ubuntu 22.04 so that it runs with glibc 2.35 and newer. "test" is the name of the platform in the test comment, and marks the ones that are
+        # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
+        # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package-linux'). "test" is the name of the platform in the test comment, and marks the ones that are
         # built without packages, and tested by the Test workflow (the Linux tests run the very build that is packaged).
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages (all test
         # platforms, or Linux alone with 'all-tests' off),
@@ -273,7 +273,8 @@ jobs:
           fi
           find dist -type f -exec ls -l {} + | sort -k5 -n -r
           if [ "$RUNNER_OS" = Linux ]; then
-            # The .tar.gz and the self-installing .sh (packaging/linux), named without the "-tarball" of the platform.
+            # The .tar.gz (named without the "-tarball" of the platform) and a self-installing .sh of this architecture alone, which is only
+            # tested here: the one that is released holds both architectures and is made by the job 'package-linux'.
             NAME="${ARTIFACT%-tarball}"
             echo "PACKAGE=$NAME" >> "$GITHUB_ENV"
             packaging/linux/make-packages.sh dist "$NAME" packages
@@ -293,6 +294,7 @@ jobs:
             [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -n 1)" = GLIBC_2.35 ]
             sh "packages/$NAME-installer.sh" --prefix "$RUNNER_TEMP/prefix" --uninstall
             test ! -e "$RUNNER_TEMP/prefix/opt/blitzllvm"
+            rm "packages/$NAME-installer.sh"
             list() { tar tzf "packages/$NAME.tar.gz" | sed "s|^$NAME/||"; }
           elif [ "$LOOSE" = true ] && [ "$RUNNER_OS" != Windows ]; then
             # Zipped here, so the artifact is the .zip file itself and its name carries the extension.
@@ -317,11 +319,15 @@ jobs:
         with:
           path: packages/${{ env.PACKAGE }}.tar.gz
           archive: false
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.kind == 'tarball' && inputs.packages && inputs.loose
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: matrix.kind == 'tarball' && inputs.packages
         with:
-          path: packages/${{ env.PACKAGE }}-installer.sh
-          archive: false
+          # Not a package: the job 'package-linux' makes the self-installing .sh of both architectures from the .tar.gz of each (an archive, as
+          # an artifact loses the permissions of the files). The Nightly and Release workflows skip the names that end in -install.
+          name: ${{ matrix.name }}-install
+          path: packages/${{ env.PACKAGE }}.tar.gz
+          retention-days: 1
+          compression-level: 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'macOS' && inputs.packages && !inputs.loose
         with:
@@ -548,6 +554,127 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for name in windows-x64-install windows-arm64-install; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${name}" --jq '.artifacts[].id' | while read -r id; do
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
+            done
+          done
+
+
+  package-linux:
+    name: package (linux installer)
+    # One self-installing .sh for Linux that holds both architectures (x86_64 and arm64), like the Windows installer: bin/x86_64/ and bin/arm64/
+    # are the tools, and the runtime libraries have a folder per architecture. The installer installs the tools of the computer and the runtimes
+    # that the user picks (packaging/linux/installer.sh, --arch). The .tar.gz stays one per architecture, made by the build jobs.
+    needs: build
+    if: inputs.packages
+    # Ubuntu 22.04 like the builds, so the installed tools are tested with the oldest glibc that they are made for.
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Check out the submodule for the version
+        run: git submodule update --init --depth 1 cmake/version
+      - name: Determine the version
+        # The same one as in the builds (see there).
+        run: |
+          VERSION="$(cmake -P cmake/project_version.cmake)"
+          {
+            echo "VERSION=$VERSION"
+            echo "ARTIFACT=blitzllvm-${VERSION}-${GITHUB_SHA::7}-linux"
+          } >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux-x64-tarball-install
+          path: install
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux-arm64-tarball-install
+          path: install
+      - name: Merge the architectures
+        run: |
+          mkdir -p install/x86_64 install/arm64
+          tar -xzf install/*-linux-x64.tar.gz -C install/x86_64 --strip-components=1
+          tar -xzf install/*-linux-arm64.tar.gz -C install/arm64 --strip-components=1
+          cp -a install/x86_64 dist
+          # The tools of each architecture are in bin/<architecture>, and the runtime of the other one is added. Everything else (inline sources,
+          # licenses, userlibs, help, samples) is the same in both and stays as it is; 'cp -n' makes sure that a file only the arm64 build has is not lost.
+          mkdir dist/bin-x86_64
+          mv dist/bin/* dist/bin-x86_64/
+          mv dist/bin-x86_64 dist/bin/x86_64
+          cp -a install/arm64/bin dist/bin/arm64
+          cp -a install/arm64/lib/blitzllvm/runtime/arm64 dist/lib/blitzllvm/runtime/arm64
+          rm -r install/arm64/bin
+          cp -an install/arm64/. dist/
+          for d in dist/lib/blitzllvm/runtime/x86_64 dist/lib/blitzllvm/runtime/arm64 dist/bin/x86_64 dist/bin/arm64; do
+            test -d "$d" || { echo "The merged package has no $d"; exit 1; }
+          done
+          test -z "$(find dist/bin -maxdepth 1 -type f)" || { echo "bin has files of its own, they belong in bin/x86_64 or bin/arm64"; exit 1; }
+          file dist/bin/x86_64/blitzcc | grep -q "x86-64" || { file dist/bin/x86_64/blitzcc; exit 1; }
+          file dist/bin/arm64/blitzcc | grep -q "aarch64" || { file dist/bin/arm64/blitzcc; exit 1; }
+          find dist -type f | wc -l
+      - name: Build the installer
+        run: packaging/linux/make-packages.sh dist "$ARTIFACT" packages sh
+      - name: Install clang 21
+        # The clang that users are told to install (21 or newer), as in the tarball builds.
+        run: |
+          wget -qO "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
+          sudo bash "$RUNNER_TEMP/llvm.sh" 21
+      - name: Test the installer
+        # Installed like a user does, into a prefix of its own. The runner is x86_64, so it gets the x86_64 tools in bin; the runtimes are
+        # the ones picked.
+        run: |
+          setup="packages/$ARTIFACT-installer.sh"
+          prefix="$RUNNER_TEMP/prefix"
+          runtime="$prefix/opt/blitzllvm/lib/blitzllvm/runtime"
+          # Without --arch and not in a terminal: both runtimes, no question.
+          sh "$setup" --prefix "$prefix" < /dev/null
+          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "x86-64"
+          test -d "$runtime/x86_64" && test -d "$runtime/arm64"
+          for d in bin/x86_64 bin/arm64; do test ! -e "$prefix/opt/blitzllvm/$d" || { echo "$d must not be installed, bin has the tools of this computer"; exit 1; }; done
+          printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
+          BLITZLLVM_HEADLESS=1 "$prefix/bin/blitzcc" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged" 2>&1 | tee "$RUNNER_TEMP/packaged.log"
+          # (A leading ! does not stop a script with -e, so this is an if.)
+          if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
+          BLITZLLVM_HEADLESS=1 "$RUNNER_TEMP/packaged" | grep -q "packaged ok"
+          sh "$setup" --prefix "$prefix" --uninstall
+          test ! -e "$prefix/opt/blitzllvm"
+          # Only the runtime that is picked.
+          sh "$setup" --prefix "$prefix" --arch x86_64
+          test -d "$runtime/x86_64" && test ! -e "$runtime/arm64"
+          sh "$setup" --prefix "$prefix" --arch arm64
+          test -d "$runtime/arm64" && test ! -e "$runtime/x86_64"
+          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "x86-64"
+          # A name that is no architecture is refused, and leaves the earlier install as it was.
+          if sh "$setup" --prefix "$prefix" --arch x86 2>/dev/null; then echo "--arch x86 was not refused"; exit 1; fi
+          test -d "$runtime/arm64"
+          sh "$setup" --prefix "$prefix" --uninstall
+          test ! -e "$prefix/opt/blitzllvm"
+          # --extract unpacks the package as it is, with the tools of both architectures.
+          sh "$setup" --extract "$RUNNER_TEMP/extracted"
+          test -x "$RUNNER_TEMP/extracted/bin/x86_64/blitzcc" && test -x "$RUNNER_TEMP/extracted/bin/arm64/blitzcc"
+          ls -l packages
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: '!inputs.loose'
+        with:
+          name: ${{ env.ARTIFACT }}-packages
+          path: packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.loose
+        with:
+          path: packages/${{ env.ARTIFACT }}-installer.sh
+          archive: false
+      - name: Delete the installs of the architectures
+        # They only carried the builds to this job (see the same step of 'package-windows').
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in linux-x64-tarball-install linux-arm64-tarball-install; do
             gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${name}" --jq '.artifacts[].id' | while read -r id; do
               gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
             done
