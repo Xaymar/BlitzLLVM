@@ -675,6 +675,9 @@ void blitz::compiler::gen_select(ast::select_statement const* node)
 
 void blitz::compiler::gen_return(ast::return_statement const* node)
 {
+	if (_in_main && forbid_main_return) {
+		throw err(node->where, "Return is not allowed outside of a Function in modern mode (forbid-main-return). Use End to end the program, or make the code a Function, or turn it off with ;#pragma no-forbid-main-return.");
+	}
 	// Without a value, Return ends a Gosub if there is one to end.
 	if (!node->value && !_gosub_stack.empty()) {
 		gen_gosub_return(node->where);

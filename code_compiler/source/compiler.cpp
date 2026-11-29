@@ -772,6 +772,8 @@ namespace {
 		{ "sane-evaluation-order", &blitz::compiler::sane_evaluation_order, "evaluates from left to right", "evaluates in the order of the original" },
 		{ "field-defaults", &blitz::compiler::field_defaults, "lets New apply the default values of fields", "ignores the default values of fields like the original" },
 		{ "entity-overrides", &blitz::compiler::entity_overrides, "lets EntityColor, EntityAlpha, EntityFX and EntityShininess replace the brushes of a model", "combines them with the brushes like the original" },
+		{ "forbid-gosub", &blitz::compiler::forbid_gosub, "forbids Gosub, so subroutines are Functions", "allows Gosub like the original" },
+		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
 	};
 
 	feature const* find_feature(std::string const& name)

@@ -118,6 +118,8 @@ namespace {
 		bool                     sane_order   = false; // --sane-evaluation-order
 		bool                     field_defaults = false; // --field-defaults
 		bool                               entity_overrides = false; // --entity-overrides
+		bool                               forbid_gosub     = false; // --forbid-gosub
+		bool                               forbid_main_return = false; // --forbid-main-return
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
 		bool                     dump_native  = false; // --dump-keywords
@@ -181,6 +183,8 @@ namespace {
 				  << "                        uses it, so by default the field starts at 0, 0.0, \"\" or Null (see -Wfield-default-ignored).\n"
 				  << "  --entity-overrides    EntityColor, EntityAlpha, EntityFX, EntityShininess and PaintEntity replace the brushes of the surfaces\n"
 				  << "                        of a model. The original combines them: colors and alphas multiplied, FX OR'd, shininess added.\n"
+				  << "  --forbid-gosub        Make Gosub an error, so that subroutines are written as Functions.\n"
+				  << "  --forbid-main-return  Make Return outside of a Function an error, so that the main program ends with End.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -645,11 +649,17 @@ namespace {
 				opt.field_defaults = (arg[2] != 'n');
 			} else if ((arg == "--entity-overrides") || (arg == "--no-entity-overrides")) {
 				opt.entity_overrides = (arg[2] != 'n');
+			} else if ((arg == "--forbid-gosub") || (arg == "--no-forbid-gosub")) {
+				opt.forbid_gosub = (arg[2] != 'n');
+			} else if ((arg == "--forbid-main-return") || (arg == "--no-forbid-main-return")) {
+				opt.forbid_main_return = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
 				opt.field_defaults = (arg[2] != 'n');
 				opt.entity_overrides = (arg[2] != 'n');
+				opt.forbid_gosub     = (arg[2] != 'n');
+				opt.forbid_main_return = (arg[2] != 'n');
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
@@ -816,6 +826,8 @@ static int compiler_main(int argc, char** argv)
 			compiler.sane_evaluation_order = opt.sane_order;
 			compiler.field_defaults = opt.field_defaults;
 			compiler.entity_overrides      = opt.entity_overrides;
+			compiler.forbid_gosub          = opt.forbid_gosub;
+			compiler.forbid_main_return    = opt.forbid_main_return;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
 			compiler.source     = opt.input;
