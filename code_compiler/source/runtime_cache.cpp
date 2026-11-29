@@ -608,6 +608,9 @@ namespace blitz::runtime_cache {
 		for (auto const& flag : with.flags) {
 			key_text += "flag " + flag + "\n";
 		}
+		if (with.archive) {
+			key_text += "archive\n";
+		}
 		hash.add(key_text);
 		hash.add(manifest_text);
 		std::string key   = hash.hex().substr(0, 32);
@@ -617,12 +620,15 @@ namespace blitz::runtime_cache {
 		result.key     = key;
 		result.thinlto = with.cache_dir / "thinlto";
 		std::filesystem::create_directories(result.thinlto, ec);
-		auto objects_of = [&](std::filesystem::path const& root) {
+		auto object_files = [&](std::filesystem::path const& root) {
 			std::vector<std::string> objects;
 			for (auto const& s : list.sources) {
 				objects.push_back((root / "objects" / (s.path + ".o")).generic_string());
 			}
 			return objects;
+		};
+		auto objects_of = [&](std::filesystem::path const& root) {
+			return with.archive ? std::vector<std::string>{ (root / "runtime.a").generic_string() } : object_files(root);
 		};
 		if (std::filesystem::exists(entry / "complete", ec) && system_headers_unchanged(entry)) {
 			result.objects = objects_of(entry);
@@ -730,6 +736,36 @@ namespace blitz::runtime_cache {
 			}
 			std::filesystem::remove(object.string() + ".d", ec);
 			std::filesystem::remove(object.string() + ".log", ec);
+		}
+		if (with.archive) {
+			// llvm-ar of the same LLVM as clang (next to it), else the one on the PATH. The objects go to it in a response file, as they do
+			// not fit on the command line of Windows.
+			auto ar = clang_file.empty() ? std::filesystem::path() : find_program((clang_file.parent_path() / "llvm-ar").string());
+			if (ar.empty()) {
+				ar = find_program("llvm-ar");
+			}
+			if (ar.empty()) {
+				error = "llvm-ar was found neither next to " + with.cc + " nor on the PATH";
+				write_text(failed_file, error);
+				std::filesystem::remove_all(building, ec);
+				return std::nullopt;
+			}
+			std::string members;
+			for (auto const& object : object_files(building)) {
+				members += "\"" + object + "\"\n";
+			}
+			auto response = building / "objects.rsp";
+			write_text(response, members);
+			auto log = building / "archive.log";
+			if (run({ ar.string(), "rcsD", (building / "runtime.a").generic_string(), "@" + response.generic_string() }, log) != 0) {
+				error = "making the archive of the runtime failed:\n" + read_text(log);
+				write_text(failed_file, error);
+				std::filesystem::remove_all(building, ec);
+				return std::nullopt;
+			}
+			std::filesystem::remove(response, ec);
+			std::filesystem::remove(log, ec);
+			std::filesystem::remove_all(building / "objects", ec);
 		}
 		std::string deps;
 		for (auto const& [path, stamp] : system) {

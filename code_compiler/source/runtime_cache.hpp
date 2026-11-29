@@ -25,10 +25,13 @@ namespace blitz::runtime_cache {
 		std::string              version;   // Of blitzcc.
 		bool                     verbose = false;
 		bool                     quiet   = false;
+		// The objects are put into an archive (runtime.a, made with llvm-ar), for a linker that can't take them as lazy objects: the MinGW
+		// driver of lld has no --start-lib.
+		bool archive = false;
 	};
 
 	struct prepared {
-		std::vector<std::string> objects; // What the program is linked with instead of the runtime library.
+		std::vector<std::string> objects; // What the program is linked with instead of the runtime library: the objects, or the archive.
 		std::filesystem::path    thinlto; // lld's own cache.
 		std::string              key;
 	};

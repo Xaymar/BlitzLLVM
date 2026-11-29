@@ -81,7 +81,10 @@ Windows. lld stays the linker on every platform; a faster linker would only shor
    (below) into `<cache>/runtime/<key>.tmp-<pid>/`, in parallel on all cores, then renames the folder to `<key>` and
    writes `complete`. It says so once: `Preparing the runtime for clang 23.1.0 (only once): 41/96`.
 3. The program is linked with the runtime's objects instead of `blitzrt.a`, between `--start-lib`/`--end-lib` so that
-   only what the program needs is pulled in, as from an archive. The third-party libraries (SDL3, SDL_image, SDL_mixer
+   only what the program needs is pulled in, as from an archive. The MinGW driver of lld has no `--start-lib` (its
+   `-Xlink` options are not placed among the inputs), so on Windows the prepare step puts the objects into an archive,
+   `runtime.a`, with the `llvm-ar` next to clang (else the one on the `PATH`), which takes the place of `blitzrt.a`.
+   The third-party libraries (SDL3, SDL_image, SDL_mixer
    and their codecs) and `blitzphysics` stay prebuilt; they are C behind a stable interface and are not what the hot
    loops call.
 4. lld gets the ThinLTO cache (`-Wl,--thinlto-cache-dir=<cache>/thinlto` for ELF and MinGW, `-Wl,/lldltocache:` for

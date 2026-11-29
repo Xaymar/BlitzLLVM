@@ -1300,6 +1300,7 @@ static int compiler_main(int argc, char** argv)
 			settings.version   = BLITZLLVM_VERSION;
 			settings.verbose   = opt.verbose;
 			settings.quiet     = opt.quiet;
+			settings.archive   = windows_target;
 			std::string error;
 			auto        prepared = blitz::runtime_cache::prepare(settings, error);
 			// The objects take the place of the runtime library. They go to clang in a response file: their paths are too long together for
@@ -1311,18 +1312,23 @@ static int compiler_main(int argc, char** argv)
 			})
 								  : with.end();
 			if (prepared && (found != with.end())) {
-				auto        response = temp_dir / "runtime.rsp";
-				std::string text     = "-Wl,--start-lib\n";
-				for (auto const& object : prepared->objects) {
-					text += ((object.find(' ') != std::string::npos) ? ("\"" + object + "\"") : object) + "\n";
+				if (settings.archive) {
+					// The archive of the objects takes the place of the runtime library (the MinGW driver of lld has no --start-lib).
+					*found = prepared->objects.front();
+				} else {
+					auto        response = temp_dir / "runtime.rsp";
+					std::string text     = "-Wl,--start-lib\n";
+					for (auto const& object : prepared->objects) {
+						text += ((object.find(' ') != std::string::npos) ? ("\"" + object + "\"") : object) + "\n";
+					}
+					text += "-Wl,--end-lib\n";
+					write_file(response, text);
+					// lld does not take --start-lib inside the group of the libraries, so the objects come before it. The runtime calls into
+					// the libraries after it, not the other way around.
+					auto at    = with.erase(found);
+					auto group = std::find(with.begin(), with.end(), std::string("-Wl,--start-group"));
+					with.insert((group != with.end()) ? group : at, "@" + response.generic_string());
 				}
-				text += "-Wl,--end-lib\n";
-				write_file(response, text);
-				// lld does not take --start-lib inside the group of the libraries, so the objects come before it. The runtime calls into the
-				// libraries after it, not the other way around.
-				auto at    = with.erase(found);
-				auto group = std::find(with.begin(), with.end(), std::string("-Wl,--start-group"));
-				with.insert((group != with.end()) ? group : at, "@" + response.generic_string());
 				with.insert(with.begin() + 2, { "-flto=thin", "-fuse-ld=lld", "-ffunction-sections", "-fdata-sections", "-Wl,--thinlto-cache-dir=" + prepared->thinlto.generic_string() });
 				if (!windows_target) {
 					// Two weeks, and at most 1 GiB of the code that lld made.
