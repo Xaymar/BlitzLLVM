@@ -246,6 +246,24 @@ Areldir (2560x1440 desktop): 2047x2047, 2048x2048, 2048x1080, 1080x2048, 1000x14
 why the original could not start at 2560x1440. The runners stop with a clear message above 2048 in either direction with the original;
 BlitzLLVM has no such limit. wined3d under Wine has no such limit either, so it does not show there.
 
+== draw3d2: a game's user interface drawn with Draw3D2
+
+`draw3d2.bb` draws windows of a game's interface every frame with Draw3D2 (hectic's 3D drawing library, the copy in
+`tests/draw3d2/userlibs`): a frame and a title bar, labels, numbers that change every frame, progress bars, icons and lines. Draw3D2
+puts all of it into the surfaces of a few meshes in front of the camera and empties them with `Clear3D` at the start of every frame,
+so this is the cost of `AddVertex`, `VertexColor`, `AddTriangle` and the strings of `Text3D`, and of drawing surfaces that changed
+since the last frame. The drawing is `update_ms`; the rest of the frame is `RenderWorld` and `Flip`.
+
+[source,sh]
+----
+python3 benchmarks/draw3d2.py --quick                    # 2 windows, 30 frames: does it work?
+python3 benchmarks/draw3d2.py                            # 10 windows of 120 things, 600 frames at 1280x720
+python3 benchmarks/draw3d2.py --windows 20 --items 240   # a heavy interface
+----
+
+Draw3D2 calls two functions of `user32.dll`; where there is none, the runner builds `tests/draw3d2/shim/user32_shim.c` next to the
+program. The original Blitz3D works too (`--blitzcc`), with `tests/draw3d2/userlibs/draw3d2.decls` copied into its `userlibs` folder.
+
 == waterfall: a river over a cliff, made of see-through sprites
 
 `waterfall.bb` is the opposite of the flythrough: little geometry, a lot of blending. A river meanders over a plateau and falls
