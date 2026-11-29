@@ -83,6 +83,7 @@ namespace blitz {
 			std::string             llvm;  // Name of the LLVM structure.
 			std::string             list;  // Global that holds the first and last object.
 			std::vector<field_info> fields;
+			uint64_t                bytes = 24; // Size of an object with its header, for prefetching it (see prefetch_object).
 		};
 
 		// Where something lives in memory.
@@ -480,6 +481,7 @@ namespace blitz {
 		value gen_new(ast::new_object const* node);
 		value gen_list_end(ast::list_end const* node);
 		value gen_neighbor(ast::list_neighbor const* node);
+		std::vector<std::string> prefetch_object(std::string const& object, type_info const& info);
 		value gen_insert_object(ast::expression const* object_expr, ast::expression const* other_expr, bool after, ast::location const& where);
 		value gen_from_handle(ast::object_from_handle const* node);
 		std::string compare(ast::binary::op kind, value lhs, value rhs, ast::location const& where);
