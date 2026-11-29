@@ -31,6 +31,7 @@
 #include "lexer.hpp"
 #include "parser.hpp"
 #include "warnings.hpp"
+#include "runtime_cache.hpp"
 #include "windows_resource.hpp"
 
 #if defined(_WIN32)
@@ -101,7 +102,10 @@ namespace {
 		std::vector<std::string> flags; // Passed to clang as-is.
 		bool                     emit_ir    = false;
 		bool                     keep_temps = false;
-		bool                     no_inline  = false; // --no-runtime-inline
+		std::string              runtime_lto;          // --runtime-lto: cached, inline or off. Empty is $BLITZLLVM_RUNTIME_LTO, then cached.
+		std::filesystem::path    cache_dir;            // --cache-dir
+		bool                     prepare_runtime = false; // --prepare-runtime
+		bool                     clear_cache     = false; // --clear-cache
 		bool                     verbose    = false;
 		bool                     tokens     = false;
 		std::filesystem::path    userlibs_dir;
@@ -188,8 +192,18 @@ namespace {
 				  << "                        original Blitz3D frees. Programs written for BlitzPlus need it when they draw images made before Graphics.\n"
 				  << "  --profile             Let the program time the parts of the runtime (UpdateWorld, RenderWorld, CopyRect, Flip, ...), which BLITZLLVM_PROFILE_FPS=1 reports\n"
 				  << "                        once a second. With -g or -d, BLITZLLVM_PROFILE_SAMPLE also records call stacks. Costs a clock read per call of them, so it is off unless asked for or implied by -d.\n"
-				  << "  --no-runtime-inline   Don't compile the hot parts of the runtime (runtime/inline) together with the program. Without it they are\n"
-				  << "                        optimized with the program (-flto=thin), which falls back to the plain build when the linker can't do it.\n"
+				  << "  --runtime-lto <mode>  How the runtime is optimized together with the program (-flto=thin), see Runtime-LTO in the docs:\n"
+				  << "                          cached  The whole runtime, compiled by this clang once into the cache (the default).\n"
+				  << "                          inline  Only the hot parts of the runtime (runtime/inline), the rest is the prebuilt library.\n"
+				  << "                          off     The prebuilt library only, the fastest build.\n"
+				  << "                        Each falls back to the next when it can't be done. $BLITZLLVM_RUNTIME_LTO sets the default (0 is off).\n"
+				  << "                        -O0 and -d always use off.\n"
+				  << "  --no-runtime-inline   The same as --runtime-lto off.\n"
+				  << "  --cache-dir <dir>     Where the compiled runtime and the cache of the linker are kept. Defaults to $BLITZLLVM_CACHE_DIR, then\n"
+				  << "                        the cache folder of the user (%LOCALAPPDATA%\\BlitzLLVM\\Cache, ~/.cache/blitzllvm).\n"
+				  << "  --prepare-runtime     Compile the runtime into the cache for this clang and target (what the first build does by itself).\n"
+				  << "                        Without a source file, nothing else is done.\n"
+				  << "  --clear-cache         Delete the compiled runtimes and the cache of the linker.\n"
 				  << "  --runtime-dir <dir>   Where the runtime libraries to link are. Defaults to '../lib/blitzllvm/runtime' relative to the compiler ('../../lib/blitzllvm/runtime' when it is in bin/<architecture>), then 'runtime' next to it.\n"
 				  << "                        The libraries of the target are in its x86_64 or arm64 folder, when there is one.\n"
 				  << "  --userlibs-dir <dir>  Where the userlibs (*.decls) to list with -k, +k and --dump-keywords are. The libraries are loaded when the program runs, from there, then from where the program is, then from where the source is, then through the system. Defaults to $BLITZLLVM_USERLIBS, then 'userlibs' next to 'bin', next to the compiler, then '../share/blitzllvm/userlibs'.\n"
@@ -550,7 +564,7 @@ namespace {
 				}
 				input_seen = true;
 			} else if ((lowered == "--fast-math") || (arg == "--userlibs-dir") || (arg == "-o") || (arg == "--target") || (arg == "--llvm-flag")
-					   || (arg == "--llvm-arg") || (arg == "--cc") || (arg == "--runtime-dir") || (arg == "--icon")
+					   || (arg == "--llvm-arg") || (arg == "--cc") || (arg == "--runtime-dir") || (arg == "--icon") || (arg == "--runtime-lto") || (arg == "--cache-dir")
 					   || (arg == "-I") || (arg == "--include-dir")) {
 				idx++; // The value of an option, which may well be spelled like --help.
 			} else if ((arg == "-h") || (arg == "--help")) {
@@ -655,7 +669,18 @@ namespace {
 			} else if (lowered == "--blitzplus") {
 				opt.blitzplus = true;
 			} else if (arg == "--no-runtime-inline") {
-				opt.no_inline = true;
+				opt.runtime_lto = "off";
+			} else if (arg == "--runtime-lto") {
+				opt.runtime_lto = value();
+				if ((opt.runtime_lto != "cached") && (opt.runtime_lto != "inline") && (opt.runtime_lto != "off")) {
+					throw std::runtime_error("--runtime-lto takes cached, inline or off, not '" + opt.runtime_lto + "'.");
+				}
+			} else if (arg == "--cache-dir") {
+				opt.cache_dir = value();
+			} else if (arg == "--prepare-runtime") {
+				opt.prepare_runtime = true;
+			} else if (arg == "--clear-cache") {
+				opt.clear_cache = true;
 			} else if (arg == "--runtime-dir") {
 				opt.runtime_dir = value();
 			} else if (arg == "--dump-tokens") {
@@ -738,6 +763,39 @@ static int compiler_main(int argc, char** argv)
 		if (opt.version) {
 			std::cout << "Compiler version:" << BLITZLLVM_VERSION << "\n"
 					  << "Runtime version:" << BLITZLLVM_VERSION << std::endl;
+		}
+		if (opt.cache_dir.empty()) {
+			opt.cache_dir = blitz::runtime_cache::default_cache_dir();
+		}
+		if (opt.clear_cache) {
+			std::string error;
+			if (!blitz::runtime_cache::clear(opt.cache_dir, error)) {
+				throw std::runtime_error(error);
+			}
+			if (!opt.quiet) {
+				std::cout << "Cleared the cache in '" << opt.cache_dir.generic_string() << "'." << std::endl;
+			}
+			if (opt.input.empty() && !opt.prepare_runtime) {
+				return 0;
+			}
+		}
+		// --prepare-runtime without a program builds the smallest one, which makes the runtime of the cache on the way, and throws it away.
+		struct remove_folder {
+			std::filesystem::path path;
+			~remove_folder()
+			{
+				std::error_code ec;
+				if (!path.empty()) {
+					std::filesystem::remove_all(path, ec);
+				}
+			}
+		} prepare_folder;
+		if (opt.prepare_runtime && opt.input.empty()) {
+			prepare_folder.path = make_temp_dir();
+			opt.input           = prepare_folder.path / "prepare.bb";
+			opt.output          = prepare_folder.path / "prepare";
+			opt.runtime_lto     = "cached";
+			write_file(opt.input, "End\n");
 		}
 		if (opt.input.empty()) {
 			if (!(opt.dump_keys || opt.version)) {
@@ -1192,12 +1250,97 @@ static int compiler_main(int argc, char** argv)
 #endif
 		}
 
-		// The hot parts of the runtime (strings, banks, objects, Rnd) come as source next to the libraries. With the program they go through
-		// the optimizer as one: clang compiles them with the program's clang, so there is no bitcode version to match, and thin LTO lets
-		// the program inline them. The libraries still define the same symbols, which the linker then doesn't take from them. Not with
-		// -O0, which is for debugging, and if the linker can't do LTO the program is built the plain way.
+		// How much of the runtime goes through the optimizer together with the program (docs/Runtime-LTO.md). clang compiles it, so there is
+		// no bitcode version to match, and thin LTO lets the program inline it:
+		//   cached  All of the runtime, compiled once per clang into the cache (runtime/lto has the sources), linked instead of its library.
+		//   inline  The hot C parts (runtime/inline: strings, banks, objects, Rnd), compiled with every program. The library still defines the
+		//           same symbols, which the linker then doesn't take from it.
+		//   off     The library only.
+		// Each falls back to the next when it can't be done. Not with -O0, which is for debugging.
+		std::string mode = opt.runtime_lto;
+		if (mode.empty()) {
+			const char* env = std::getenv("BLITZLLVM_RUNTIME_LTO");
+			std::string value = env ? env : "";
+			mode = (value == "0") ? "off" : (((value == "inline") || (value == "off") || (value == "cached")) ? value : "cached");
+		}
+		if ((opt.optimization == "-O0") || opt.debug) {
+			mode = "off";
+		}
+		// clang only does LTO with lld on most platforms (Windows reports "LTO requires -fuse-ld=lld"), and lld ships with clang.
+		// The linker of Apple does LTO by itself, and is not tried with the cached runtime yet.
+		bool apple_target = opt.target.empty() ?
+#ifdef __APPLE__
+								true
+#else
+								false
+#endif
+								: (opt.target.find("apple") != std::string::npos);
+		process_result result;
+		result.code = 1;
+		if (mode == "cached") {
+			std::error_code ec;
+			bool explicitly = (opt.runtime_lto == "cached") && !opt.prepare_runtime;
+			// The MinGW sysroot that the Windows package ships has the C headers of the inline runtime; the C++ runtime needs the headers of
+			// libc++ and more of Windows too, which a package only has once it ships them. A toolchain of llvm-mingw brings its own.
+			auto sysroot       = runtime_dir.parent_path() / "mingw";
+			bool sysroot_lacks = windows_target && !windows_msvc && std::filesystem::is_directory(sysroot / "lib" / "clang", ec) && !std::filesystem::is_directory(sysroot / "include" / "c++" / "v1", ec);
+			if (apple_target || (windows_target && windows_msvc) || sysroot_lacks || !std::filesystem::exists(runtime_dir / "lto" / "manifest.txt", ec)) {
+				if (explicitly && !opt.quiet) {
+					std::cerr << "warning: The whole runtime can't be compiled for this target or installation (no " << (runtime_dir / "lto" / "manifest.txt").generic_string() << "), using --runtime-lto inline." << std::endl;
+				}
+				mode = "inline";
+			}
+		}
+		if (mode == "cached") {
+			blitz::runtime_cache::settings settings;
+			settings.lto_dir   = runtime_dir / "lto";
+			settings.cache_dir = opt.cache_dir;
+			settings.cc        = cc;
+			settings.flags     = blitz::runtime_cache::codegen_flags(command);
+			settings.version   = BLITZLLVM_VERSION;
+			settings.verbose   = opt.verbose;
+			settings.quiet     = opt.quiet;
+			std::string error;
+			auto        prepared = blitz::runtime_cache::prepare(settings, error);
+			// The objects take the place of the runtime library. They go to clang in a response file: their paths are too long together for
+			// the command line of cmd.exe, which std::system goes through on Windows.
+			auto with  = command;
+			auto found = prepared ? std::find_if(with.begin(), with.end(), [](std::string const& part) {
+				auto name = std::filesystem::path(part).filename().string();
+				return name.rfind("blitzrt.", 0) == 0;
+			})
+								  : with.end();
+			if (prepared && (found != with.end())) {
+				auto        response = temp_dir / "runtime.rsp";
+				std::string text     = "-Wl,--start-lib\n";
+				for (auto const& object : prepared->objects) {
+					text += ((object.find(' ') != std::string::npos) ? ("\"" + object + "\"") : object) + "\n";
+				}
+				text += "-Wl,--end-lib\n";
+				write_file(response, text);
+				// lld does not take --start-lib inside the group of the libraries, so the objects come before it. The runtime calls into the
+				// libraries after it, not the other way around.
+				auto at    = with.erase(found);
+				auto group = std::find(with.begin(), with.end(), std::string("-Wl,--start-group"));
+				with.insert((group != with.end()) ? group : at, "@" + response.generic_string());
+				with.insert(with.begin() + 2, { "-flto=thin", "-fuse-ld=lld", "-ffunction-sections", "-fdata-sections", "-Wl,--thinlto-cache-dir=" + prepared->thinlto.generic_string() });
+				if (!windows_target) {
+					// Two weeks, and at most 1 GiB of the code that lld made.
+					with.insert(with.begin() + 2, "-Wl,--thinlto-cache-policy=cache_size_bytes=1g:prune_after=336h");
+				}
+				result = run(with, opt.verbose);
+				if ((result.code != 0) && !opt.quiet) {
+					std::cerr << "warning: Linking the program with the runtime of the cache failed (" << cc << " " << describe(result) << "), building it with --runtime-lto inline." << std::endl;
+				}
+			} else if (!opt.quiet) {
+				std::cerr << "warning: The runtime could not be compiled into the cache, building with --runtime-lto inline: " << (error.empty() ? std::string("its library was not found") : error) << std::endl;
+			}
+			if (result.code != 0) {
+				mode = "inline";
+			}
+		}
 		std::vector<std::string> inline_sources;
-		if (!opt.no_inline && (opt.optimization != "-O0") && !opt.debug && std::filesystem::is_directory(runtime_dir / "inline")) {
+		if ((result.code != 0) && (mode == "inline") && std::filesystem::is_directory(runtime_dir / "inline")) {
 			for (auto const& entry : std::filesystem::directory_iterator(runtime_dir / "inline")) {
 				if (entry.path().extension() == ".c") {
 					inline_sources.push_back(entry.path().generic_string());
@@ -1205,20 +1348,9 @@ static int compiler_main(int argc, char** argv)
 			}
 			std::sort(inline_sources.begin(), inline_sources.end());
 		}
-		process_result result;
-		result.code = 1;
 		if (!inline_sources.empty()) {
 			auto with = command;
 			with.insert(with.begin() + long(ir_at), inline_sources.begin(), inline_sources.end());
-			// clang only does LTO with lld on most platforms (Windows reports "LTO requires -fuse-ld=lld"), and lld ships with clang.
-			// The linker of Apple does LTO by itself.
-			bool apple_target = opt.target.empty() ?
-#ifdef __APPLE__
-									true
-#else
-									false
-#endif
-									: (opt.target.find("apple") != std::string::npos);
 			if (!apple_target) {
 				with.insert(with.begin() + 2, "-fuse-ld=lld");
 			}
