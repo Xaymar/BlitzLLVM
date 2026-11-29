@@ -57,7 +57,8 @@ namespace bb::collision {
 
 	struct contact {
 		int   entity;
-		vec3  point, normal;
+		vector3  point = {};
+		vector3  normal = {};
 		float time;
 		int   surface, triangle;
 	};
@@ -109,7 +110,7 @@ namespace bb::collision {
 	}
 
 	// The radii that the original uses: the one for the width is also the one for the depth.
-	vec3 radii_of(entity const& e) { return { e.radius[0], e.radius[1] > 0 ? e.radius[1] : e.radius[0], e.radius[0] }; }
+	vector3 radii_of(entity const& e) { return { e.radius[0], e.radius[1] > 0 ? e.radius[1] : e.radius[0], e.radius[0] }; }
 
 	// Everything that can be collided with, by type.
 	buffer<int> by_type[1000];
@@ -125,7 +126,7 @@ namespace bb::collision {
 	}
 
 	// Sets where an entity is in the world, without changing anything else.
-	void put_in_world(int handle, entity& e, vec3 world)
+	void put_in_world(int handle, entity& e, vector3 world)
 	{
 		entity_moved(handle);
 		if (e.static_mode > 0) {
@@ -135,7 +136,7 @@ namespace bb::collision {
 			float m[16], inverse[16];
 			world_matrix(e.parent, m);
 			mat_affine_inverse(m, inverse);
-			vec3 local    = transform(inverse, world);
+			vector3 local    = transform(inverse, world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -176,17 +177,18 @@ namespace bb::collision {
 			box3 area;
 			area.add(line.o);
 			area.add(line.o + line.d);
-			area.lo = area.lo - vec3{ radius, radius, radius };
-			area.hi = area.hi + vec3{ radius, radius, radius };
+			area.lo = area.lo - vector3{ radius, radius, radius };
+			area.hi = area.hi + vector3{ radius, radius, radius };
 			// Most objects are nowhere near, so they are skipped from the box around them before looking at triangles.
 			if (!e.terrain) {
-				float lo[3], hi[3];
-				if (!mesh_bounds(e, lo, hi)) {
+				vector3 lo;
+				vector3 hi;
+				if (!mesh_bounds(e, lo.data(), hi.data())) {
 					return false;
 				}
 				box3 world;
 				for (int corner = 0; corner < 8; corner++) {
-					world.add(transform(tform, { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] }));
+					world.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 				}
 				if (!world.overlaps(area)) {
 					return false;
@@ -224,7 +226,7 @@ namespace bb::collision {
 			float m[16];
 			memcpy(m, tform, sizeof(m));
 			for (int axis = 0; axis < 3; axis++) {
-				vec3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
+				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
 				if (len > 1e-12f) {
 					m[axis * 4] /= len;
@@ -232,12 +234,12 @@ namespace bb::collision {
 					m[axis * 4 + 2] /= len;
 				}
 			}
-			vec3  position = { m[12], m[13], m[14] };
-			auto  inverse_rotate = [&](vec3 p) { return vec3{ m[0] * p.x + m[1] * p.y + m[2] * p.z, m[4] * p.x + m[5] * p.y + m[6] * p.z, m[8] * p.x + m[9] * p.y + m[10] * p.z }; };
-			auto  rotate         = [&](vec3 p) { return vec3{ m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z }; };
+			vector3  position = { m[12], m[13], m[14] };
+			auto  inverse_rotate = [&](vector3 p) { return vector3{ m[0] * p.x + m[1] * p.y + m[2] * p.z, m[4] * p.x + m[5] * p.y + m[6] * p.z, m[8] * p.x + m[9] * p.y + m[10] * p.z }; };
+			auto  rotate         = [&](vector3 p) { return vector3{ m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z }; };
 			line3 local          = { inverse_rotate(line.o - position), inverse_rotate(line.d) };
 			box3  box            = collision_box(e);
-			vec3  corners[8];
+			vector3  corners[8] = {};
 			for (int i = 0; i < 8; i++) {
 				corners[i] = { (i & 1) ? box.hi.x : box.lo.x, (i & 2) ? box.hi.y : box.lo.y, (i & 4) ? box.hi.z : box.lo.z };
 			}
@@ -258,7 +260,8 @@ namespace bb::collision {
 	// when the first mover needs it, and a mover only looks at the entities whose box touches the box around its path.
 	// The tree is only a filter: what it lets through is tested the same as before, and in the same order.
 	struct bp_box {
-		float lo[3], hi[3];
+		vector3 lo;
+		vector3 hi;
 	};
 
 	struct bp_node {
@@ -281,7 +284,8 @@ namespace bb::collision {
 		float old_matrix[16];
 		float radius;
 		float box[6];
-		float mesh_lo[3], mesh_hi[3];
+		vector3 mesh_lo;
+		vector3 mesh_hi;
 		bool  old_valid, moves, terrain, has_box, has_mesh;
 	};
 
@@ -351,12 +355,13 @@ namespace bb::collision {
 			break;
 		}
 		case 2: {
-			float lo[3], hi[3];
-			if (!mesh_bounds(e, lo, hi)) {
+			vector3 lo;
+			vector3 hi;
+			if (!mesh_bounds(e, lo.data(), hi.data())) {
 				return false;
 			}
 			for (int corner = 0; corner < 8; corner++) {
-				box.add(transform(tform, { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] }));
+				box.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 			}
 			break;
 		}
@@ -365,7 +370,7 @@ namespace bb::collision {
 			float m[16];
 			memcpy(m, tform, sizeof(m));
 			for (int axis = 0; axis < 3; axis++) {
-				vec3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
+				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
 				if (len > 1e-12f) {
 					m[axis * 4] /= len;
@@ -384,18 +389,18 @@ namespace bb::collision {
 			box3  local = collision_box(e);
 			float reach = 0;
 			for (int i = 0; i < 8; i++) {
-				vec3 p = { (i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z };
+				vector3 p = { (i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z };
 				box.add({ m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14] });
 				reach = fmaxf(reach, length(p));
 			}
 			// For what the check of the axes lets through.
 			float grow = 1e-3f + 1e-4f * reach;
-			box.lo     = box.lo - vec3{ grow, grow, grow };
-			box.hi     = box.hi + vec3{ grow, grow, grow };
+			box.lo     = box.lo - vector3{ grow, grow, grow };
+			box.hi     = box.hi + vector3{ grow, grow, grow };
 			break;
 		}
 		}
-		out = { { box.lo.x, box.lo.y, box.lo.z }, { box.hi.x, box.hi.y, box.hi.z } };
+		out = { box.lo, box.hi };
 		return true;
 	}
 
@@ -443,7 +448,7 @@ namespace bb::collision {
 		s.has_box   = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
 		if (method == 2) {
-			s.has_mesh = mesh_bounds(*e, s.mesh_lo, s.mesh_hi);
+			s.has_mesh = mesh_bounds(*e, s.mesh_lo.data(), s.mesh_hi.data());
 		}
 	}
 
@@ -486,7 +491,8 @@ namespace bb::collision {
 			return self;
 		}
 		// Split at the middle of the boxes along the longest side of the box around their centers.
-		float clo[3], chi[3];
+		vector3 clo;
+		vector3 chi;
 		for (int k = 0; k < 3; k++) {
 			clo[k] = chi[k] = bp.items[first].box.lo[k] + bp.items[first].box.hi[k];
 		}
@@ -612,7 +618,7 @@ namespace bb::collision {
 		bp_box area;
 		float  size = 0;
 		for (int k = 0; k < 3; k++) {
-			float a = (&line.o.x)[k], b = a + (&line.d.x)[k];
+			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size       = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
@@ -766,7 +772,8 @@ namespace bb::collision {
 		if (count <= 4) {
 			return self;
 		}
-		float clo[3], chi[3];
+		vector3 clo;
+		vector3 chi;
 		for (int k = 0; k < 3; k++) {
 			clo[k] = chi[k] = pick_tree.items[first].box.lo[k] + pick_tree.items[first].box.hi[k];
 		}
@@ -974,7 +981,7 @@ namespace bb::collision {
 		}
 	}
 
-	bool pick_candidates(vec3 origin, vec3 direction, float radius, buffer<int> const*& out)
+	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int> const*& out)
 	{
 		pick_tree.calls++;
 		if ((pick_tree.calls % 1000) == 1) {
@@ -997,7 +1004,7 @@ namespace bb::collision {
 		float  size = 0;
 		line3  line = { origin, direction };
 		for (int k = 0; k < 3; k++) {
-			float a = (&line.o.x)[k], b = a + (&line.d.x)[k];
+			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size       = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
@@ -1052,14 +1059,14 @@ namespace bb::collision {
 	{
 		float now_matrix[16];
 		world_matrix(handle, now_matrix);
-		vec3 dv = { now_matrix[12], now_matrix[13], now_matrix[14] };
-		vec3 sv = { src.old_pos[0], src.old_pos[1], src.old_pos[2] };
+		vector3 dv = { now_matrix[12], now_matrix[13], now_matrix[14] };
+		vector3 sv = { src.old_pos[0], src.old_pos[1], src.old_pos[2] };
 		if ((sv.x == dv.x) && (sv.y == dv.y) && (sv.z == dv.z)) {
 			return;
 		}
-		vec3 panic = sv;
+		vector3 panic = sv;
 
-		vec3  radii  = radii_of(src);
+		vector3  radii  = radii_of(src);
 		float radius = radii.x, y_scale = 1, inv_y_scale = 1;
 		if (radii.x != radii.y) {
 			y_scale     = radius / radii.y;
@@ -1071,9 +1078,9 @@ namespace bb::collision {
 		int      n_hit = 0;
 		plane3   planes[2];
 		line3    coll_line = { sv, dv - sv };
-		vec3     dir       = coll_line.d;
+		vector3     dir       = coll_line.d;
 		float    td        = length(coll_line.d);
-		float    td_xz     = length({ coll_line.d.x, 0, coll_line.d.z });
+		float    td_xz     = length(vector3{ coll_line.d.x, 0, coll_line.d.z });
 		int      hits      = 0;
 		const int max_hits = 10;
 
@@ -1146,7 +1153,7 @@ namespace bb::collision {
 			}
 
 			// The nearest point on the plane to where it wanted to go.
-			vec3 nv = coll_plane.nearest(dv);
+			vector3 nv = coll_plane.nearest(dv);
 			if (n_hit == 0) {
 				dv = nv;
 			} else if (n_hit == 1) {
@@ -1167,7 +1174,7 @@ namespace bb::collision {
 				break;
 			}
 
-			vec3 dd = dv - sv;
+			vector3 dd = dv - sv;
 
 			// Not going backwards.
 			if (dot(dd, dir) <= 0) {
@@ -1185,7 +1192,7 @@ namespace bb::collision {
 					dd = dd * (td / d);
 				}
 			} else if (coll_response == 3) {
-				float d = length({ dd.x, 0, dd.z });
+				float d = length(vector3{ dd.x, 0, dd.z });
 				if (d <= 0.0001f) {
 					dv = sv;
 					break;
