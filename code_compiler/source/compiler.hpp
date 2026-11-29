@@ -269,6 +269,9 @@ namespace blitz {
 		/** Gosub is an error: the subroutines of a modern program are Functions, which have their own Locals, parameters and results. */
 		bool forbid_gosub = false;
 
+		/** Return outside of a Function is an error, instead of ending the main program (or a Gosub) like in the original. */
+		bool forbid_main_return = false;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 
