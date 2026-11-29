@@ -17,7 +17,7 @@ Gosub label
 
 ## Description
 
-Runs the code at `.label` like a subroutine. The code has to end with [Return](Return), which comes back to the line after the `Gosub`. The label has to be in the same function or in the main program, depending on where the `Gosub` is.
+Runs the code at `.label` like a subroutine. The code has to end with [Return](Return), which comes back to the line after the `Gosub`. `Gosub` and its label can only be in the main program; inside a [Function](Function) it is an error, like in the original.
 
 ## Examples
 
