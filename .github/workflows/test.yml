@@ -60,6 +60,9 @@ jobs:
           # A push only needs the commit it stopped at, which is fetched below. A pull request needs no history: its changed files
           # come from the API (the whole pull request, not the latest commit).
           fetch-depth: 2
+      - name: Check the changelog fragments
+        # Every pull request runs this job, also one that only adds a fragment (which runs no tests), see changelog.d/README.md.
+        run: python3 tools/changelog.py check
       - name: Detect what changed
         id: detect
         env:
