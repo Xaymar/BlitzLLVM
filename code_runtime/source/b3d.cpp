@@ -648,7 +648,7 @@ namespace {
 				light->light_type = n.light;
 				light->light_color = vector3::from(n.light_color);
 				light->light_range = n.light_range;
-				memcpy(light->light_cone, n.light_cone, sizeof(n.light_cone));
+				light->light_cone = vector2::from(n.light_cone);
 			}
 			if (n.camera) {
 				entity* camera       = get_entity(handle);

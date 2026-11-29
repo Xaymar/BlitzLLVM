@@ -711,7 +711,7 @@ namespace bb::collision {
 		memcpy(s.state, e->position.data(), 3 * sizeof(float));
 		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
 		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
-		memcpy(s.radius, e->radius, sizeof(s.radius));
+		memcpy(s.radius, e->radius.data(), sizeof(s.radius));
 		s.has_box = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
 		if (bounds && s.mode == 2 && !s.terrain) {

@@ -33,6 +33,7 @@
 extern "C" void bb_runtime_error(const char* message);
 
 namespace bb {
+	using blitzllvm::vector2;
 	using blitzllvm::vector3;
 	using blitzllvm::vector4;
 	using blitzllvm::matrix4x4;
@@ -479,7 +480,7 @@ namespace bb {
 		vector3 bsp_tint = { 1, 1, 1 }; // Of a level: BSPLightmapColor, which the whole level is multiplied with.
 		// Collisions and picking, see collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
-		float radius[2] = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
+		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool  has_box   = false;
 		float box[6]    = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
@@ -489,8 +490,8 @@ namespace bb {
 		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
 
 		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
-		float sprite_scale[2] = { 1, 1 };
-		float sprite_handle[2] = { 0, 0 }; // Where the sprite is held, in half the size of it.
+		vector2 sprite_scale = { 1, 1 };
+		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
 		float cull_box[6]  = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
@@ -527,7 +528,7 @@ namespace bb {
 		int   light_type = 1; // 1 = directional, 2 = point, 3 = spot
 		vector3 light_color = { 1, 1, 1 };
 		float light_range    = 1000;
-		float light_cone[2]  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
+		vector2 light_cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
 
 		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
