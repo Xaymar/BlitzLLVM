@@ -130,9 +130,9 @@ function(init_project TARGET)
 		endif()
 	endif()
 
-	if(MSVC) # Microsoft Visual C/C++ (cl, or clang-cl)
+	if(MSVC) # clang-cl (cl.exe is not supported, see the warning above)
 		target_compile_definitions(${TARGET} PRIVATE
-			# Disable useless/terrible behavior from MSVC
+			# Disable useless/terrible behavior of the Microsoft C runtime and STL
 			_CRT_SECURE_NO_WARNINGS
 			_ENABLE_EXTENDED_ALIGNED_STORAGE
 		)
@@ -143,9 +143,6 @@ function(init_project TARGET)
 			$<$<CONFIG:Release>:/MD>
 			$<$<CONFIG:RelWithDebInfo>:/MD>
 			$<$<CONFIG:MinSizeRel>:/MD>
-
-			# Always compile using multiple processors. Why is this defaulting off anyway?!
-			/MP
 
 			# We want full exception support all the time, not conditionally.
 			/EHa
