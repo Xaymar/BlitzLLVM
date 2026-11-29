@@ -181,13 +181,14 @@ namespace bb::collision {
 			area.hi = area.hi + vector3{ radius, radius, radius };
 			// Most objects are nowhere near, so they are skipped from the box around them before looking at triangles.
 			if (!e.terrain) {
-				float lo[3], hi[3];
-				if (!mesh_bounds(e, lo, hi)) {
+				vector3 lo;
+				vector3 hi;
+				if (!mesh_bounds(e, lo.data(), hi.data())) {
 					return false;
 				}
 				box3 world;
 				for (int corner = 0; corner < 8; corner++) {
-					world.add(transform(tform, { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] }));
+					world.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 				}
 				if (!world.overlaps(area)) {
 					return false;
@@ -259,7 +260,8 @@ namespace bb::collision {
 	// when the first mover needs it, and a mover only looks at the entities whose box touches the box around its path.
 	// The tree is only a filter: what it lets through is tested the same as before, and in the same order.
 	struct bp_box {
-		float lo[3], hi[3];
+		vector3 lo;
+		vector3 hi;
 	};
 
 	struct bp_node {
@@ -282,7 +284,8 @@ namespace bb::collision {
 		float old_matrix[16];
 		float radius;
 		float box[6];
-		float mesh_lo[3], mesh_hi[3];
+		vector3 mesh_lo;
+		vector3 mesh_hi;
 		bool  old_valid, moves, terrain, has_box, has_mesh;
 	};
 
@@ -352,12 +355,13 @@ namespace bb::collision {
 			break;
 		}
 		case 2: {
-			float lo[3], hi[3];
-			if (!mesh_bounds(e, lo, hi)) {
+			vector3 lo;
+			vector3 hi;
+			if (!mesh_bounds(e, lo.data(), hi.data())) {
 				return false;
 			}
 			for (int corner = 0; corner < 8; corner++) {
-				box.add(transform(tform, { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] }));
+				box.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 			}
 			break;
 		}
@@ -396,7 +400,7 @@ namespace bb::collision {
 			break;
 		}
 		}
-		out = { { box.lo.x, box.lo.y, box.lo.z }, { box.hi.x, box.hi.y, box.hi.z } };
+		out = { box.lo, box.hi };
 		return true;
 	}
 
@@ -444,7 +448,7 @@ namespace bb::collision {
 		s.has_box   = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
 		if (method == 2) {
-			s.has_mesh = mesh_bounds(*e, s.mesh_lo, s.mesh_hi);
+			s.has_mesh = mesh_bounds(*e, s.mesh_lo.data(), s.mesh_hi.data());
 		}
 	}
 
@@ -487,7 +491,8 @@ namespace bb::collision {
 			return self;
 		}
 		// Split at the middle of the boxes along the longest side of the box around their centers.
-		float clo[3], chi[3];
+		vector3 clo;
+		vector3 chi;
 		for (int k = 0; k < 3; k++) {
 			clo[k] = chi[k] = bp.items[first].box.lo[k] + bp.items[first].box.hi[k];
 		}
@@ -613,7 +618,7 @@ namespace bb::collision {
 		bp_box area;
 		float  size = 0;
 		for (int k = 0; k < 3; k++) {
-			float a = (&line.o.x)[k], b = a + (&line.d.x)[k];
+			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size       = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
@@ -767,7 +772,8 @@ namespace bb::collision {
 		if (count <= 4) {
 			return self;
 		}
-		float clo[3], chi[3];
+		vector3 clo;
+		vector3 chi;
 		for (int k = 0; k < 3; k++) {
 			clo[k] = chi[k] = pick_tree.items[first].box.lo[k] + pick_tree.items[first].box.hi[k];
 		}
@@ -998,7 +1004,7 @@ namespace bb::collision {
 		float  size = 0;
 		line3  line = { origin, direction };
 		for (int k = 0; k < 3; k++) {
-			float a = (&line.o.x)[k], b = a + (&line.d.x)[k];
+			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size       = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));

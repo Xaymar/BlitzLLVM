@@ -120,14 +120,15 @@ bool collision_triangles(int handle, entity& e, const float* m, box3 const& area
 	if (!isfinite(pad) || !isfinite(size)) {
 		return false;
 	}
-	float lo[3] = { local.lo.x - pad, local.lo.y - pad, local.lo.z - pad }, hi[3] = { local.hi.x + pad, local.hi.y + pad, local.hi.z + pad };
+	vector3 lo = local.lo - vector3{ pad, pad, pad };
+	vector3 hi = local.hi + vector3{ pad, pad, pad };
 	if (found.size() < 4096) {
 		found.resize(4096);
 	}
-	uint32_t count = lib->mesh_query_box(c->mesh, lo, hi, found.data(), uint32_t(found.size()));
+	uint32_t count = lib->mesh_query_box(c->mesh, lo.data(), hi.data(), found.data(), uint32_t(found.size()));
 	if (count > found.size()) {
 		found.resize(count);
-		count = lib->mesh_query_box(c->mesh, lo, hi, found.data(), uint32_t(found.size()));
+		count = lib->mesh_query_box(c->mesh, lo.data(), hi.data(), found.data(), uint32_t(found.size()));
 	}
 	out.clear();
 	uint32_t surface = 0;
