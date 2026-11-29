@@ -118,15 +118,6 @@ namespace bb::scene {
 		return e;
 	}
 
-	entity* need_moving(int handle, const char* what)
-	{
-		entity* e = need(handle, what);
-		if (e->static_mode > 0) {
-			e->static_mode = 0; // It was not static after all.
-		}
-		return e;
-	}
-
 	entity* need_kind(int handle, int kind, const char* what)
 	{
 		entity* e = need(handle, what);
@@ -683,7 +674,7 @@ void bb_free_entity(int32_t handle)
 
 void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 {
-	entity* e = need_moving(handle, "EntityParent");
+	entity* e = need(handle, "EntityParent");
 	if (parent) {
 		need(parent, "EntityParent");
 		for (int p = parent; p; p = get_entity(p)->parent) {
@@ -727,7 +718,7 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 
 void bb_position_entity(int32_t handle, float x, float y, float z, int32_t global)
 {
-	entity* e = need_moving(handle, "PositionEntity");
+	entity* e = need(handle, "PositionEntity");
 	vector3 p = { x, y, z };
 	if (global) {
 		world_to_local_point(*e, p.data(), e->position.data());
@@ -738,7 +729,7 @@ void bb_position_entity(int32_t handle, float x, float y, float z, int32_t globa
 
 void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t global)
 {
-	entity* e = need_moving(handle, "TranslateEntity");
+	entity* e = need(handle, "TranslateEntity");
 	if (global) {
 		matrix4x4 world;
 		world_matrix(handle, world.data());
@@ -754,7 +745,7 @@ void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t glob
 // Moves relative to where the entity is facing.
 void bb_move_entity(int32_t handle, float x, float y, float z)
 {
-	entity*      e = need_moving(handle, "MoveEntity");
+	entity*      e = need(handle, "MoveEntity");
 	const float* r = entity_rotation(handle, *e);
 	for (int row = 0; row < 3; row++) {
 		e->position[row] += r[0 + row] * x + r[3 + row] * y + r[6 + row] * z;
@@ -763,7 +754,7 @@ void bb_move_entity(int32_t handle, float x, float y, float z)
 
 void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
-	entity* e = need_moving(handle, "RotateEntity");
+	entity* e = need(handle, "RotateEntity");
 	if (global && e->parent) {
 		// Rotation of the entity in the world: remove the parent's rotation.
 		matrix4x4 pm;
@@ -852,7 +843,7 @@ namespace {
 // in R are 0. Otherwise only the parts of the turned matrix that the Euler angles are read from are made.
 void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
-	entity* e   = need_moving(handle, "TurnEntity");
+	entity* e   = need(handle, "TurnEntity");
 	float*  rot = e->rotation.data();
 	if ((!global || !e->parent) && canonical_angles(rot)) {
 		if (pitch == 0.0f && yaw == 0.0f && !global) {
@@ -902,7 +893,7 @@ void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t 
 
 void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global)
 {
-	entity* e = need_moving(handle, "ScaleEntity");
+	entity* e = need(handle, "ScaleEntity");
 	if (e->terrain) {
 		e->terrain->dirty = true; // Its normals depend on the scale.
 	}
@@ -1010,7 +1001,7 @@ float bb_entity_distance(int32_t a, int32_t b)
 
 void bb_point_entity(int32_t handle, int32_t target, float roll)
 {
-	entity* e = need_moving(handle, "PointEntity");
+	entity* e = need(handle, "PointEntity");
 	need(target, "PointEntity");
 	matrix4x4 me, mt;
 	world_matrix(handle, me.data());
@@ -1128,11 +1119,6 @@ void bb_set_entity_stencil_back(int32_t handle, int32_t compare, int32_t fail, i
 	e->stencil_fail[1]       = stencil_code(fail, what, "fail operation");
 	e->stencil_depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
 	e->stencil_pass[1]       = stencil_code(pass, what, "pass operation");
-}
-
-void bb_entity_static(int32_t handle, int32_t is_static)
-{
-	need(handle, "EntityStatic")->static_mode = (is_static > 0) - (is_static < 0);
 }
 
 void bb_entity_blend(int32_t handle, int32_t blend)

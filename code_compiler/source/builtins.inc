@@ -372,7 +372,6 @@
 		{ "EntityOrder", "bb_entity_order", 'v', "ii", 2, {}, false, "entity,order" },
 		{ "SetEntityStencil", "bb_set_entity_stencil", 'v', "iiiiiiii", 2, { 0, 0, 0, 255, 255, 0, 0, 0 }, false, "entity,compare,reference,read_mask,write_mask,fail,depth_fail,pass" },
 		{ "SetEntityStencilBack", "bb_set_entity_stencil_back", 'v', "iiiii", 2, { 0, 0, 0, 0, 0 }, false, "entity,compare,fail,depth_fail,pass" },
-		{ "EntityStatic", "bb_entity_static", 'v', "ii", 2, {}, false, "entity,is_static" },
 		{ "EntityBlend", "bb_entity_blend", 'v', "ii", 2, {}, false, "entity,blend" },
 		{ "EntityShininess", "bb_entity_shininess", 'v', "if", 2, {}, false, "entity,shininess" },
 		{ "EntityAutoFade", "bb_entity_auto_fade", 'v', "iff", 3, {}, false, "entity,near,far" },

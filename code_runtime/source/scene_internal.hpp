@@ -48,8 +48,6 @@ namespace bb::scene {
 	float rad(float degrees);
 	float deg(float radians);
 	entity* need(int handle, const char* what);
-	/** Like need, for the commands that move, turn, scale or re-parent the entity: an entity that EntityStatic made always static is automatic again. */
-	entity* need_moving(int handle, const char* what);
 	entity* need_kind(int handle, int kind, const char* what);
 	surface* need_surface(int handle, const char* what);
 	int add_entity(int kind, int parent);
@@ -133,7 +131,6 @@ const char* bb_entity_name(int32_t handle);
 int32_t bb_find_child(int32_t parent, const char* name);
 int32_t bb_copy_entity(int32_t handle, int32_t parent);
 void bb_entity_order(int32_t handle, int32_t order);
-void bb_entity_static(int32_t handle, int32_t is_static);
 void bb_entity_blend(int32_t handle, int32_t blend);
 void bb_entity_shininess(int32_t handle, float shininess);
 void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);

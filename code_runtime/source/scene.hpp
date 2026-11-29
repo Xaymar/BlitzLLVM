@@ -463,8 +463,8 @@ namespace bb {
 	};
 
 	struct entity {
-		// The first cache line has what nearly every command reads: the parent, where the entity is, whether it is hidden, still loading,
-		// static or captured, and the tree of children.
+		// The first cache line has what nearly every command reads: the parent, where the entity is, whether it is hidden, still loading
+		// or captured, and the tree of children.
 		int         kind   = PIVOT;
 		int         parent = 0; // Handle, 0 for none.
 		vector3     position = { 0, 0, 0 };
@@ -472,7 +472,6 @@ namespace bb {
 		vector3     scale    = { 1, 1, 1 };
 		bool        hidden = false;
 		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
-		int8_t      static_mode = 0; // EntityStatic: -1 never in the GPU-driven draw table, 0 decided by the renderer, 1 goes in as soon as it can.
 		bool        captured = false; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
 		int         children = 0; // How many entities have this one as their parent.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
