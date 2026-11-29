@@ -259,21 +259,16 @@ if(WIN32 AND NOT MSVC AND NOT MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 	# clang uses the STL of Visual Studio on Windows, see dependencies.cmake.
 	target_compile_definitions(blitzrt PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
 endif()
-if(NOT MSVC)
-	# Float results have to be the same on every CPU (they are compared across the network): no fused multiply-add where the CPU has one,
-	# which GCC does by default and clang within an expression. MSVC does not contract with /fp:precise, its default.
-	target_compile_options(blitzrt PRIVATE -ffp-contract=off)
-endif()
-if(MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-	# clang-cl (the Windows build uses it, see build.yml) contracts like clang does, and /fp:precise does not turn that off.
+# Float results have to be the same on every CPU (they are compared across the network): no fused multiply-add where the CPU has one,
+# which GCC does by default and clang within an expression. clang-cl contracts like clang does, and /fp:precise does not turn that off.
+if(MSVC)
 	target_compile_options(blitzrt PRIVATE /clang:-ffp-contract=off)
+else()
+	target_compile_options(blitzrt PRIVATE -ffp-contract=off)
 endif()
 if(MSVC)
 	# No C++ runtime dependencies: the library is linked by clang into programs.
 	target_compile_options(blitzrt PRIVATE /GR- /EHs-c-)
-	if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-		target_compile_options(blitzrt PRIVATE /Zc:preprocessor)
-	endif()
 	target_compile_definitions(blitzrt PRIVATE _HAS_EXCEPTIONS=0)
 	# The vectorized STL algorithms need helpers (__std_rotate, ...) that older toolsets' msvcprt.lib lacks, see dependencies.cmake.
 	target_compile_definitions(blitzrt PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
