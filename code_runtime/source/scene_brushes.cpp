@@ -184,7 +184,7 @@ void bb_paint_entity(int32_t handle, int32_t brush)
 	e->color     = look.color;
 	e->shininess = look.shininess;
 	e->texture   = look.texture;
-	memcpy(e->layers, look.layers, sizeof(e->layers));
+	e->layers    = look.layers;
 	e->blend     = look.blend ? look.blend : 1;
 	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
 	e->fx        = look.fx;
@@ -215,7 +215,7 @@ int32_t bb_find_surface(int32_t mesh, int32_t brush)
 		surface*        s = e->surfaces[i];
 		material const& m = s->painted ? s->paint : none;
 		if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess)
-		    && (m.texture == look.texture) && !memcmp(m.layers, look.layers, sizeof(m.layers)) && (m.blend == look.blend) && (m.fx == look.fx)) {
+		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx)) {
 			return surface_handle(s);
 		}
 	}
@@ -231,7 +231,7 @@ int32_t bb_get_entity_brush(int32_t handle)
 	b.look.color     = e->color;
 	b.look.shininess = e->shininess;
 	b.look.texture   = e->texture;
-	memcpy(b.look.layers, e->layers, sizeof(b.look.layers));
+	b.look.layers    = e->layers;
 	b.look.blend = e->blend;
 	b.look.fx    = e->fx;
 	b.layers[0]  = e->texture;
