@@ -3,7 +3,6 @@
 # label "pending": it stays visible in the results, and the run only fails when one of them passes, which means it has to be removed
 # from the list. A program that does not compile has its run test in the list as well, as that has no program to run.
 audio-output
-audio-output-debug
 cli-runtime_architecture
 cli-temp_directory
 format-in_place_atomic
