@@ -5,8 +5,13 @@
 # BlitzLLVM for Linux: a self-installing archive. The prebuilt BlitzLLVM (the same files as the .tar.gz) is appended to this script and is
 # unpacked by it; nothing is compiled. BlitzLLVM needs clang 21 or newer (and lld) to build programs, which this script can install too.
 #
-#   sh blitzllvm-<version>-linux-<arch>-installer.sh [options]
+# It holds BlitzLLVM for x86_64 and arm64: the commands are always those of this computer, the runtimes (which programs are built for) are
+# the ones picked with --arch, or asked for when run in a terminal.
+#
+#   sh blitzllvm-<version>-linux-installer.sh [options]
 #     --prefix <dir>     Install into <dir>/opt/blitzllvm, with the commands in <dir>/bin. Default: ~/.local (no root needed).
+#     --arch <list>      The runtimes to install, separated by commas: x86_64, arm64 or all. Default: all (without a question when
+#                        not run in a terminal). Building for another architecture than this computer's also needs its sysroot.
 #     --install-clang    Install clang and lld with the package manager of the distribution (apt, dnf, pacman or zypper; asks sudo).
 #     --uninstall        Remove what an earlier run installed into the prefix.
 #     --extract <dir>    Only unpack the files into <dir>.
@@ -15,12 +20,15 @@ set -eu
 
 prefix="$HOME/.local"
 install_clang=0
+arch=
 mode=install
 extract_dir=
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--prefix) prefix="${2:?--prefix needs a folder}"; shift ;;
 		--prefix=*) prefix="${1#--prefix=}" ;;
+		--arch) arch="${2:?--arch needs a list of architectures}"; shift ;;
+		--arch=*) arch="${1#--arch=}" ;;
 		--install-clang) install_clang=1 ;;
 		--uninstall) mode=uninstall ;;
 		--extract) mode=extract; extract_dir="${2:?--extract needs a folder}"; shift ;;
@@ -32,6 +40,14 @@ done
 
 dest="$prefix/opt/blitzllvm"
 tools="blitzcc blitz-format blitz-tidy blitz-recompiler blitz-lsp"
+architectures="x86_64 arm64"
+
+# The architecture of this computer, by the names of the folders in the package.
+case "$(uname -m)" in
+	x86_64|amd64) host=x86_64 ;;
+	aarch64|arm64) host=arm64 ;;
+	*) host=$(uname -m) ;;
+esac
 
 unpack() {
 	# The archive starts on the line after the marker; the marker is found by its line number, so the script can't match itself.
@@ -64,6 +80,20 @@ clang_command() {
 	fi
 }
 
+# The runtimes that a list names (commas or spaces; "all" is every one), or an error for a name that is none of them.
+pick() {
+	picked=
+	for a in $(echo "$1" | tr ',' ' '); do
+		case "$a" in
+			all) picked="$architectures" ;;
+			x86_64|arm64) case " $picked " in *" $a "*) ;; *) picked="$picked $a" ;; esac ;;
+			*) echo "Unknown architecture '$a': x86_64, arm64 or all." >&2; return 1 ;;
+		esac
+	done
+	[ -n "$picked" ] || { echo "No architecture picked." >&2; return 1; }
+	echo $picked
+}
+
 case "$mode" in
 	extract)
 		mkdir -p "$extract_dir"
@@ -80,6 +110,12 @@ case "$mode" in
 		exit 0 ;;
 esac
 
+if [ -z "$arch" ] && [ -t 0 ]; then
+	printf 'Install the runtimes for which architectures (x86_64, arm64; this computer is %s)? [all] ' "$host"
+	read -r arch || arch=
+fi
+runtimes=$(pick "${arch:-all}") || exit 2
+
 if [ "$install_clang" = 1 ] && ! find_clang >/dev/null; then
 	command=$(clang_command) || { echo "No apt, dnf, pacman or zypper found: install clang 21 or newer and lld yourself." >&2; exit 1; }
 	echo "Installing clang: $command"
@@ -90,6 +126,27 @@ fi
 rm -rf "$dest.new"
 mkdir -p "$dest.new" "$prefix/bin"
 unpack "$dest.new"
+# A package of both architectures has the tools in bin/<architecture>: those of this computer become bin, the others are not installed.
+if [ -d "$dest.new/bin/x86_64" ] || [ -d "$dest.new/bin/arm64" ]; then
+	if [ ! -d "$dest.new/bin/$host" ]; then
+		rm -rf "$dest.new"
+		echo "This package has no BlitzLLVM for this computer ($(uname -m)), only for: $(ls "$dest.new/bin" 2>/dev/null | tr '\n' ' ')" >&2
+		exit 1
+	fi
+	mv "$dest.new/bin/$host" "$dest.new/bin.$host"
+	rm -rf "$dest.new/bin"
+	mv "$dest.new/bin.$host" "$dest.new/bin"
+fi
+for a in $architectures; do
+	case " $runtimes " in
+		*" $a "*)
+			[ -d "$dest.new/lib/blitzllvm/runtime/$a" ] && continue
+			# "all" is all that the package has (a package of one architecture has one); an architecture that is named must be there.
+			case ",$arch," in *",all,"*|,,) runtimes=$(echo " $runtimes " | sed "s/ $a / /") ;; *) rm -rf "$dest.new"; echo "This package has no runtime for $a." >&2; exit 1 ;; esac ;;
+		*) rm -rf "$dest.new/lib/blitzllvm/runtime/$a" ;;
+	esac
+done
+runtimes=$(echo $runtimes)
 rm -rf "$dest"
 mv "$dest.new" "$dest"
 
@@ -107,7 +164,8 @@ if [ -n "$cc" ] && [ "$(basename "$cc")" != clang ]; then
 	chmod +x "$prefix/bin/blitzcc"
 fi
 
-echo "Installed BlitzLLVM into $dest, the commands are in $prefix/bin."
+echo "Installed BlitzLLVM into $dest, the commands are in $prefix/bin, with the runtimes for: $runtimes."
+case " $runtimes " in *" $host "*) ;; *) echo "No runtime for this computer ($host) was installed: blitzcc only builds programs for $runtimes here." ;; esac
 case ":$PATH:" in *":$prefix/bin:"*) ;; *) echo "Add $prefix/bin to your PATH to run blitzcc by its name." ;; esac
 if [ -n "$cc" ]; then
 	echo "Programs are built with $cc."
