@@ -42,7 +42,7 @@ namespace bb::scene {
 
 	// Shared state
 	extern buffer<surface*> surface_table;
-	extern float            tformed[3];
+	extern vector3          tformed;
 
 	// Shared functions
 	float rad(float degrees);

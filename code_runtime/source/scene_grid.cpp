@@ -46,7 +46,7 @@ namespace {
 	};
 
 	struct cell {
-		float    lo[3], hi[3];      // The box around the centers of the meshes in it.
+		vector3 lo, hi;      // The box around the centers of the meshes in it.
 		float    radius;            // The largest sphere of a mesh in it.
 		float    sprite_radius;     // The same for sprites, which grow with the camera.
 		uint32_t live;              // How many entries count.
@@ -119,7 +119,7 @@ namespace {
 	{
 		cull_record& r = cull_record_of(handle);
 		uint64_t key;
-		if ((r.radius > cell_size * oversize) || !cell_key(r.center, key)) {
+		if ((r.radius > cell_size * oversize) || !cell_key(r.center.data(), key)) {
 			return false;
 		}
 		auto     found = cell_index.find(key);
@@ -185,7 +185,7 @@ namespace {
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
 	bool box_may_be_seen(const cell& c, const float* origin, const float* planes, float inflate)
 	{
-		float middle[3], half[3];
+		vector3 middle, half;
 		for (int k = 0; k < 3; k++) {
 			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
 			half[k]   = 0.5f * (c.hi[k] - c.lo[k]);

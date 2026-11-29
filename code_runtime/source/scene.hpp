@@ -36,6 +36,7 @@ namespace bb {
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
 	using blitzllvm::vector4;
+	using blitzllvm::matrix3x3;
 	using blitzllvm::matrix4x4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
@@ -242,12 +243,13 @@ namespace bb {
 
 		void set_normal(float nx, float ny, float nz) { normal_encode(nx, ny, nz, stored_normal); }
 		void set_normal(const float* n) { set_normal(n[0], n[1], n[2]); }
+		void set_normal(vector3 n) { set_normal(n.x, n.y, n.z); }
 		void get_normal(float* out) const { normal_decode(stored_normal, out); }
 
 		/** Red, green, blue and alpha from 0 to 1, rounded to the nearest of 256 steps. */
 		void set_color(float r, float g, float b, float a)
 		{
-			const float in[4] = { r, g, b, a };
+			const vector4 in = { r, g, b, a };
 			for (int k = 0; k < 4; k++) {
 				float value     = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
 				stored_color[k] = uint8_t(value * 255.0f + 0.5f);
@@ -256,7 +258,7 @@ namespace bb {
 		/** Red, green, blue and alpha from 0 to 255, cut to whole numbers as the original's VertexColor does. */
 		void set_color_255(float r, float g, float b, float a)
 		{
-			const float in[4] = { r, g, b, a };
+			const vector4 in = { r, g, b, a };
 			for (int k = 0; k < 4; k++) {
 				float value     = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
 				stored_color[k] = uint8_t(value);
@@ -315,14 +317,14 @@ namespace bb {
 	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in graphics_scene3d.cpp).
 	struct long_triangle {
 		uint32_t first;     // The index of its first corner.
-		float    center[3]; // Where its corners are around, in the space of the surface.
+		vector3  center; // Where its corners are around, in the space of the surface.
 		float    length;    // The longest of its edges.
 	};
 
 	struct surface {
 		skin_data* skin = nullptr; // If the vertices are moved by bones, which makes them different for each copy.
 		bool     bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
-		float    bound_min[3] = { 0, 0, 0 }, bound_max[3] = { 0, 0, 0 };
+		vector3  bound_min = { 0, 0, 0 }, bound_max = { 0, 0, 0 };
 		bool     painted = false;
 		material paint;
 		int      lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
@@ -482,7 +484,7 @@ namespace bb {
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool  has_box   = false;
-		float box[6]    = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
+		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
@@ -494,7 +496,7 @@ namespace bb {
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
-		float cull_box[6]  = { 0, 0, 0, 0, 0, 0 }; // x, y, z, width, height, depth
+		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
@@ -623,12 +625,12 @@ namespace bb {
 	struct cull_record {
 		float    state[9]; // position, rotation and scale of the entity, as they are in it.
 		uint32_t epoch;
-		float    center[3];
+		vector3  center;
 		float    radius;
 		uint32_t sprite; // 1 for a sprite, whose size also depends on how big the camera is.
 		// The lights that were picked for the entity with more than eight in the scene: they are the same as long as the sphere
 		// around the entity (in the world) and the lights stay as they are, so they are not picked again.
-		float    light_center[3];
+		vector3  light_center;
 		float    light_radius;
 		uint32_t light_hash; // Of the lights they were picked from, 0 if none were.
 		uint64_t light_channel; // The light channels of the entity that they were picked for.

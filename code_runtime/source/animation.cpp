@@ -411,8 +411,8 @@ namespace bb::anim {
 					bb::surface_epoch++;
 					bb::surface_vertices_changed(*surf);
 					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
-					memcpy(surf->bound_min, box_lo, sizeof(box_lo));
-					memcpy(surf->bound_max, box_hi, sizeof(box_hi));
+					memcpy(surf->bound_min.data(), box_lo, sizeof(box_lo));
+					memcpy(surf->bound_max.data(), box_hi, sizeof(box_hi));
 					surf->bound_valid = true;
 				}
 			}
