@@ -36,26 +36,26 @@ namespace blitzllvm {
 	struct matrix3x3 {
 		float values[9];
 
-		static matrix3x3 from(const float* m)
+		[[gnu::always_inline]] static matrix3x3 from(const float* m)
 		{
 			matrix3x3 r;
 			memcpy(r.values, m, sizeof(r.values));
 			return r;
 		}
 
-		float* data()
+		[[gnu::always_inline]] float* data()
 		{
 			return values;
 		}
-		const float* data() const
+		[[gnu::always_inline]] const float* data() const
 		{
 			return values;
 		}
-		float& operator[](size_t i)
+		[[gnu::always_inline]] float& operator[](size_t i)
 		{
 			return values[i];
 		}
-		float operator[](size_t i) const
+		[[gnu::always_inline]] float operator[](size_t i) const
 		{
 			return values[i];
 		}
@@ -64,33 +64,33 @@ namespace blitzllvm {
 	struct matrix4x4 {
 		float values[16];
 
-		static matrix4x4 from(const float* m)
+		[[gnu::always_inline]] static matrix4x4 from(const float* m)
 		{
 			matrix4x4 r;
 			memcpy(r.values, m, sizeof(r.values));
 			return r;
 		}
 
-		static matrix4x4 identity()
+		[[gnu::always_inline]] static matrix4x4 identity()
 		{
 			matrix4x4 r = {};
 			r[0] = r[5] = r[10] = r[15] = 1;
 			return r;
 		}
 
-		float* data()
+		[[gnu::always_inline]] float* data()
 		{
 			return values;
 		}
-		const float* data() const
+		[[gnu::always_inline]] const float* data() const
 		{
 			return values;
 		}
-		float& operator[](size_t i)
+		[[gnu::always_inline]] float& operator[](size_t i)
 		{
 			return values[i];
 		}
-		float operator[](size_t i) const
+		[[gnu::always_inline]] float operator[](size_t i) const
 		{
 			return values[i];
 		}
