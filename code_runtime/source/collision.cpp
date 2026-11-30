@@ -129,9 +129,6 @@ namespace bb::collision {
 	void put_in_world(int handle, entity& e, vector3 world)
 	{
 		entity_moved(handle);
-		if (e.static_mode > 0) {
-			e.static_mode = 0; // Moved by the collisions: not static.
-		}
 		if (e.parent) {
 			float m[16], inverse[16];
 			world_matrix(e.parent, m);

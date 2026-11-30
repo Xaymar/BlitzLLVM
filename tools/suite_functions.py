@@ -80,7 +80,6 @@ EXTENSIONS = {
     "getgraphicsrefreshrate": ("graphics", "GetGraphicsRefreshRate:Float32()"),
     "entitylightchannel": ("blitz3d", "EntityLightChannel(entity:Int32, channel:Int32)"),
     "entitydepthfade": ("blitz3d", "EntityDepthFade(entity:Int32, fade_distance:Float32)"),
-    "entitystatic": ("blitz3d", "EntityStatic(entity:Int32, is_static:Int32)"),
     "spritedepthfade": ("blitz3d", "SpriteDepthFade(sprite:Int32, fade_distance:Float32)"),
     "animateentity": ("blitz3d", "AnimateEntity(entity:Int32, mode:Int32 = 1, speed:Float32 = 1, sequence:Int32 = 0, transition:Float32 = 0)"),
     "gfxdriver": ("graphics", "GfxDriver:Int32()"),

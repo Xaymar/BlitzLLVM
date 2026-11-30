@@ -2357,7 +2357,6 @@ namespace bb::rhi::opengl {
 		layouts.clear();
 		gfx::surface().surface = 0;
 		g.cull_pipeline        = {};
-		g.static_pipeline      = {};
 		drop_context();
 	}
 

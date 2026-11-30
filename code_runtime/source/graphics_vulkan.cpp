@@ -3019,7 +3019,6 @@ namespace bb::rhi::vulkan {
 		kind_layouts.entity = VK_NULL_HANDLE;
 		kind_layouts.cull   = VK_NULL_HANDLE;
 		g.cull_pipeline   = {};
-		g.static_pipeline = {};
 	}
 } // namespace bb::rhi::vulkan
 

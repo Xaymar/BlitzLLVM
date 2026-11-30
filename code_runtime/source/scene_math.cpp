@@ -388,7 +388,7 @@ float bb_vector_pitch(float x, float y, float z)
 // rate below 1 only goes part of the way.
 void bb_align_to_vector(int32_t handle, float nx, float ny, float nz, int32_t axis, float rate)
 {
-	need_moving(handle, "AlignToVector");
+	need(handle, "AlignToVector");
 	float length = sqrtf(nx * nx + ny * ny + nz * nz);
 	if (length <= 1e-6f) {
 		return;

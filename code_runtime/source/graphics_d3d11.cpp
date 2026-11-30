@@ -2949,7 +2949,6 @@ namespace bb::rhi::d3d11 {
 		layouts.clear();
 		gfx::surface().surface = 0;
 		g.cull_pipeline        = {};
-		g.static_pipeline      = {};
 		drop_device(false);
 	}
 

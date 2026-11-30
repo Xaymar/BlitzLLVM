@@ -27,17 +27,6 @@ From 4096 meshes on, meshes that stay where they are go into the cells of a grid
 
 A mesh goes into a cell after it has stayed as it is for a few frames, and any command that takes the entity takes it out again. Children of other entities, terrains, planes and entities that were part of `CaptureWorld` are never put in cells. When more than 5% of the meshes are touched in one frame the grid is not used (until fewer than 4.5% are), and neither in a frame where more than a tenth of the meshes are in cells that are in view. `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE=<share>` sets that tenth, and `BLITZLLVM_SPATIAL_GRID=0` turns the grid off. Programs built with `-d` look at every mesh each frame and stop with an error if the grid left out one that is in view.
 
-## GPU-driven draws
-
-Experimental and off by default: `BLITZLLVM_GPU_DRAWS=1` turns it on. It needs a GPU that can draw many indirect commands in one call.
-
-Meshes that stay as they are for a few frames have their draws made once and kept in a table. A compute shader makes the draws of each camera from it, leaves out the ones outside of the view and draws each group that shares pipeline, texture and buffers with one indirect call.
-
-* A mesh goes in the table after four untouched frames, and only if it is solid and stands alone: no parent, no `EntityOrder`, no fade, not a sprite, plane, terrain, level, animated or skinned mesh, no extra texture layers and no see-through surfaces. [EntityStatic](EntityStatic) changes the wait: `-1` never puts it in, `1` puts it in without the wait (it still has to qualify), `0` is the default.
-* Any command that takes the entity (moving, coloring, hiding, freeing, painting) takes the mesh out, and it goes back in after four frames (an `EntityStatic 1` mesh that is moved, turned, scaled or re-parented goes back to `EntityStatic 0`).
-* These throw the whole table away: any change of a light, the vertices or paint of any surface, any command that takes a texture, `WireFrame`, and a change of `Dither`. When that happens every frame, the table waits longer and longer before it is made again, so a scene that changes all the time is drawn the usual way.
-* Cameras that look into a mirror draw everything the usual way. `TrisRendered` does not count the triangles of the table.
-
 ## Sprite shapes
 
 @difference Sprites with a round or cut-out texture are drawn as the smallest octagon that the texture can be seen in, not as a square; the picture is the same within one level of a color.
