@@ -18,40 +18,28 @@
 #include <stdint.h>
 #include <string.h>
 
+// Every case is computed and the right one picked, which compiles to selects instead of branches: values that change between ranges
+// (as in pixel data) then cost no mispredicted branch.
 static inline uint16_t bb_float_to_half(float value)
 {
 	uint32_t bits;
 	memcpy(&bits, &value, 4);
-	uint32_t sign = (bits >> 16) & 0x8000u;
-	uint32_t abs  = bits & 0x7FFFFFFFu;
-	if (abs > 0x7F800000u) { // NaN keeps the top of its payload and stays a NaN.
-		return (uint16_t)(sign | 0x7E00u | ((abs >> 13) & 0x1FFu));
-	}
-	if (abs >= 0x47800000u) { // 65536 or more, and infinity, are infinity (65520 up rounds there below).
-		return (uint16_t)(sign | 0x7C00u);
-	}
-	if (abs < 0x33000000u) { // Below 2^-25 rounds to zero.
-		return (uint16_t)sign;
-	}
-	if (abs < 0x38800000u) { // Subnormal half.
-		uint32_t exponent = abs >> 23;
-		uint32_t mantissa = (abs & 0x7FFFFFu) | 0x800000u;
-		uint32_t shift    = 126u - exponent; // 14 to 24
-		uint32_t result   = mantissa >> shift;
-		uint32_t rest     = mantissa & ((1u << shift) - 1u);
-		uint32_t halfway  = 1u << (shift - 1u);
-		if (rest > halfway || (rest == halfway && (result & 1u))) {
-			result++;
-		}
-		return (uint16_t)(sign | result);
-	}
-	// Normal half: rebias the exponent, round the 13 dropped bits to nearest even. A carry may run into the exponent, which is right.
-	uint32_t result = ((abs - 0x38000000u) >> 13);
-	uint32_t rest   = abs & 0x1FFFu;
-	if (rest > 0x1000u || (rest == 0x1000u && (result & 1u))) {
-		result++;
-	}
-	return (uint16_t)(sign | result);
+	uint32_t abs = bits & 0x7FFFFFFFu;
+	// Normal half: rebias the exponent from 127 to 15 and round the 13 dropped bits to nearest even (adding 0xFFF, plus 1 if the kept
+	// bit is odd, carries exactly when it has to). A carry may run into the exponent, up to infinity, which is right.
+	uint32_t normal = (abs - 0x38000000u + 0xFFFu + ((abs >> 13) & 1u)) >> 13;
+	// Subnormal half and zero: adding 0.5 lines the half's mantissa up with the low bits of the float, and the FPU rounds to nearest
+	// even. A float below 2^-25 becomes 0.5, which is a zero half.
+	float    shifted;
+	uint32_t small;
+	memcpy(&shifted, &abs, 4);
+	shifted += 0.5f;
+	memcpy(&small, &shifted, 4);
+	small -= 0x3F000000u;
+	uint32_t result = (abs < 0x38800000u) ? small : normal;
+	result          = (abs >= 0x47800000u) ? 0x7C00u : result;                              // 65536 or more, and infinity.
+	result          = (abs > 0x7F800000u) ? (0x7E00u | ((abs >> 13) & 0x1FFu)) : result; // NaN keeps the top of its payload.
+	return (uint16_t)(result | ((bits >> 16) & 0x8000u));
 }
 
 static inline float bb_half_to_float(uint16_t half)
