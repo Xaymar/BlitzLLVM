@@ -12,6 +12,36 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+namespace bb::gfx {
+	void destroy_surface_buffers();
+	void destroy_device_objects();
+	void empty_graveyard();
+	void wait_gpu();
+	void gpu_idle();
+	void flush();
+	void submit_commands(uint64_t wait, uint64_t signal);
+	void record_operations();
+	void present_front(bool copy_back);
+	void forget_recorded();
+} // namespace bb::gfx
+namespace bb::rhi::vulkan {
+	void destroy_device();
+}
+extern "C" {
+	void    bb_end_graphics(void);
+	void    bb_flip(int32_t);
+	void    bb_render_world(float);
+	int32_t bb_read_pixel(int32_t, int32_t, int32_t);
+	void    bb_shutdown(void);
+	void    bb_init(int, char**);
+	int32_t bb_program(void);
+}
+struct VmaAllocator_T;
+struct VmaAllocation_T;
+struct VkBuffer_T;
+extern "C" void vmaDestroyBuffer(VmaAllocator_T*, VkBuffer_T*, VmaAllocation_T*);
+extern "C" void vmaDestroyAllocator(VmaAllocator_T*);
+
 namespace {
 	struct module_symbols {
 		uintptr_t base = 0;
@@ -157,6 +187,36 @@ namespace {
 				DWORD64 frame        = 0;
 				RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data, &frame, nullptr);
 			}
+		}
+		struct reference {
+			const char* name;
+			void*       address;
+		};
+		const reference references[] = {
+			{ "destroy_surface_buffers", reinterpret_cast<void*>(&bb::gfx::destroy_surface_buffers) },
+			{ "destroy_device_objects", reinterpret_cast<void*>(&bb::gfx::destroy_device_objects) },
+			{ "empty_graveyard", reinterpret_cast<void*>(&bb::gfx::empty_graveyard) },
+			{ "wait_gpu", reinterpret_cast<void*>(&bb::gfx::wait_gpu) },
+			{ "gpu_idle", reinterpret_cast<void*>(&bb::gfx::gpu_idle) },
+			{ "flush", reinterpret_cast<void*>(&bb::gfx::flush) },
+			{ "submit_commands", reinterpret_cast<void*>(&bb::gfx::submit_commands) },
+			{ "record_operations", reinterpret_cast<void*>(&bb::gfx::record_operations) },
+			{ "present_front", reinterpret_cast<void*>(&bb::gfx::present_front) },
+			{ "forget_recorded", reinterpret_cast<void*>(&bb::gfx::forget_recorded) },
+			{ "vulkan::destroy_device", reinterpret_cast<void*>(&bb::rhi::vulkan::destroy_device) },
+			{ "bb_end_graphics", reinterpret_cast<void*>(&bb_end_graphics) },
+			{ "bb_flip", reinterpret_cast<void*>(&bb_flip) },
+			{ "bb_render_world", reinterpret_cast<void*>(&bb_render_world) },
+			{ "bb_read_pixel", reinterpret_cast<void*>(&bb_read_pixel) },
+			{ "bb_shutdown", reinterpret_cast<void*>(&bb_shutdown) },
+			{ "bb_init", reinterpret_cast<void*>(&bb_init) },
+			{ "bb_program", reinterpret_cast<void*>(&bb_program) },
+			{ "vmaDestroyBuffer", reinterpret_cast<void*>(&vmaDestroyBuffer) },
+			{ "vmaDestroyAllocator", reinterpret_cast<void*>(&vmaDestroyAllocator) },
+		};
+		HMODULE self = GetModuleHandleW(nullptr);
+		for (reference const& r : references) {
+			fprintf(stderr, "crash: ref %s = exe+0x%llx\n", r.name, (unsigned long long)(uintptr_t(r.address) - uintptr_t(self)));
 		}
 		fflush(stderr);
 		return EXCEPTION_CONTINUE_SEARCH;
