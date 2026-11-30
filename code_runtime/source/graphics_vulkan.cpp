@@ -1219,6 +1219,15 @@ namespace bb::gfx {
 			fail("No GPU supporting Vulkan 1.3 and presenting to the window found.");
 		}
 		vkGetPhysicalDeviceMemoryProperties(vkd.physical, &vkd.memory);
+		{
+			VkPhysicalDeviceProperties chosen;
+			vkGetPhysicalDeviceProperties(vkd.physical, &chosen);
+#if defined(_WIN32)
+			g.present_waits_queue = (chosen.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) && bb_env_bool("BLITZLLVM_CPU_PRESENT_WAIT", true);
+#else
+			g.present_waits_queue = false;
+#endif
+		}
 
 		// Queue 0 is the one of Graphics. Where the family has more, the threads of windows get queues of their own, so that a present
 		// of one window that waits inside the driver holds up neither the other windows nor Graphics (graphics_presenter.cpp).

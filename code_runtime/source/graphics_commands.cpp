@@ -142,13 +142,15 @@ namespace bb::gfx {
 	// the thread that runs the program.
 	struct gpu_context {
 		uint64_t queue; // bb::rhi::main_queue
+		bool     wait_queue = false; // The present waits until the queue is idle (state::present_waits_queue).
 	};
 	static gpu_context gpu_start;
 
 	static int SDLCALL gpu_main(void* argument)
 	{
 		bb_affinity_helper(2);
-		uint64_t queue = static_cast<gpu_context*>(argument)->queue;
+		uint64_t queue      = static_cast<gpu_context*>(argument)->queue;
+		bool     wait_queue = static_cast<gpu_context*>(argument)->wait_queue;
 		for (;;) {
 			SDL_LockMutex(gpu_mutex);
 			while (!gpu_queue_count && !gpu_quit) {
@@ -179,7 +181,7 @@ namespace bb::gfx {
 				bb::rhi::swapchain chain;
 				chain.handle               = job.swapchain;
 				Uint64 present_start       = BB_PROFILE_NOW();
-				bb::rhi::present_result shown = bb::rhi::present_image(chain, queue, job.what.signal, job.index, true, false);
+				bb::rhi::present_result shown = bb::rhi::present_image(chain, queue, job.what.signal, job.index, true, wait_queue);
 				SDL_LockMutex(gpu_mutex);
 				profile_gpu_present += BB_PROFILE_NOW() - present_start;
 				if ((shown.status == bb::rhi::present_status::out_of_date) || (shown.status == bb::rhi::present_status::suboptimal)) {
@@ -501,7 +503,8 @@ namespace bb::gfx {
 		if (!gpu_thread) {
 			gpu_mutex  = SDL_CreateMutex();
 			gpu_cond   = SDL_CreateCondition();
-			gpu_start.queue = bb::rhi::main_queue();
+			gpu_start.queue      = bb::rhi::main_queue();
+			gpu_start.wait_queue = g.present_waits_queue;
 			gpu_thread      = SDL_CreateThread(gpu_main, "BlitzLLVM GPU", &gpu_start);
 			if (!gpu_thread) {
 				fail("The submission thread could not be started.");
