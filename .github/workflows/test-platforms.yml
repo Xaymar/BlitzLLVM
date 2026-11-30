@@ -56,16 +56,47 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils spirv-cross spirv-tools glslang-tools
-      - name: Install a software Vulkan driver (Windows)
-        # The Vulkan loader (vulkan-1.dll) and Mesa's lavapipe (Vulkan on the CPU, like llvmpipe on Linux), which the action registers as a driver.
+      - name: Install the Vulkan loader (Windows)
+        # The Vulkan loader (vulkan-1.dll). The software driver comes from the next step.
         if: env.RUN == 'true' && matrix.label == 'Windows'
         uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
         with:
           install_runtime_only: true
           install_runtime: true
-          install_lavapipe: true
           # The action reads release information from the GitHub API, which answered 503 for the runners without a token.
           github_token: ${{ github.token }}
+      - name: Install a software Vulkan driver (Windows)
+        # Mesa's lavapipe (Vulkan on the CPU, like llvmpipe on Linux), from the same releases the action above uses. The action's own
+        # lavapipe (its lavapipe-win64 build) is Mesa 25.2.5, whose vkAcquireNextImageKHR now and then reads address 0 when the CPU is
+        # busy: blitz3d_mesh_every_frame_pixels crashed in about one run of three (Irkela, 4 cores, 8 at once: 6 of 200 runs, and 24 of
+        # 200 with the validation layer, which found nothing wrong with the calls). Mesa 26.2.4 (lavapipe-x64) crashed in none of 200.
+        # Its zip has no driver manifest, so one is written. VK_DRIVER_FILES of the test step points at it.
+        if: env.RUN == 'true' && matrix.label == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAVAPIPE_RELEASE: '20261006'
+          LAVAPIPE_PATTERN: '*lavapipe-x64*.zip'
+          LAVAPIPE_SHA256: ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/lavapipe-zip"
+          gh release download "$LAVAPIPE_RELEASE" --repo jakoch/rasterizers --pattern "$LAVAPIPE_PATTERN" --dir "$RUNNER_TEMP/lavapipe-zip"
+          ZIP=$(ls "$RUNNER_TEMP"/lavapipe-zip/*.zip | head -n 1)
+          HASH=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          echo "$(basename "$ZIP") sha256 $HASH"
+          if [ -n "$LAVAPIPE_SHA256" ] && [ "$HASH" != "$LAVAPIPE_SHA256" ]; then
+            echo "::error::$(basename "$ZIP") has sha256 $HASH, expected $LAVAPIPE_SHA256"
+            exit 1
+          fi
+          rm -rf /c/lavapipe && mkdir -p /c/lavapipe
+          unzip -q "$ZIP" -d /c/lavapipe
+          DLL=$(find /c/lavapipe -iname vulkan_lvp.dll | head -n 1)
+          if [ -z "$DLL" ]; then
+            echo "::error::$(basename "$ZIP") has no vulkan_lvp.dll"
+            exit 1
+          fi
+          mkdir -p /c/lavapipe/share/vulkan/icd.d
+          printf '{ "file_format_version": "1.0.1", "ICD": { "library_path": "%s", "api_version": "1.4.0" } }\n' "$(cygpath -w "$DLL" | sed 's/\\/\\\\/g')" > /c/lavapipe/share/vulkan/icd.d/lvp_icd.x86_64.json
+          cat /c/lavapipe/share/vulkan/icd.d/lvp_icd.x86_64.json
       - name: Set up llvm-mingw (Windows)
         # blitzcc links the programs of the tests with clang, for the MinGW target.
         if: env.RUN == 'true' && matrix.label == 'Windows'
