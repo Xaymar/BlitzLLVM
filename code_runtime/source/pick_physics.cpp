@@ -77,7 +77,7 @@ namespace {
 	}
 
 	// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
-	bool decompose(const float* m, float position[3], float rotation[4], float scale[3])
+	bool decompose(matrix4x4 const& m, float position[3], float rotation[4], float scale[3])
 	{
 		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 		vector3 s;
@@ -191,7 +191,7 @@ namespace {
 		vector3   position, scale;
 		float     rotation[4]; // A quaternion.
 		world_matrix(handle, m.data());
-		if (!decompose(m.data(), position.data(), rotation, scale.data())) {
+		if (!decompose(m, position.data(), rotation, scale.data())) {
 			drop_body(r);
 			r.mode = state::legacy;
 			return;

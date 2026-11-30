@@ -39,14 +39,14 @@ namespace bb::collision {
 	}
 
 	// Box that is around the entity in the world.
-	box3 world_bounds(entity const& e, const float* m)
+	box3 world_bounds(entity const& e, matrix4x4 const& m)
 	{
 		box3 local = local_bounds(e), result;
 		if (local.empty) {
 			return result;
 		}
 		for (int corner = 0; corner < 8; corner++) {
-			result.add(transform(m, { (corner & 1) ? local.hi.x : local.lo.x, (corner & 2) ? local.hi.y : local.lo.y, (corner & 4) ? local.hi.z : local.lo.z }));
+			result.add(transform_point(m, { (corner & 1) ? local.hi.x : local.lo.x, (corner & 2) ? local.hi.y : local.lo.y, (corner & 4) ? local.hi.z : local.lo.z }));
 		}
 		return result;
 	}
@@ -280,7 +280,7 @@ int32_t bb_meshes_intersect(int32_t first, int32_t second)
 	matrix4x4 ma, mb;
 	world_matrix(first, ma.data());
 	world_matrix(second, mb.data());
-	box3 wa = world_bounds(*a, ma.data()), wb = world_bounds(*b, mb.data());
+	box3 wa = world_bounds(*a, ma), wb = world_bounds(*b, mb);
 	if (!wa.overlaps(wb)) {
 		return 0;
 	}

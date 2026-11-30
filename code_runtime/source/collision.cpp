@@ -130,10 +130,9 @@ namespace bb::collision {
 	{
 		entity_moved(handle);
 		if (e.parent) {
-			matrix4x4 m, inverse;
+			matrix4x4 m;
 			world_matrix(e.parent, m.data());
-			mat_affine_inverse(m.data(), inverse.data());
-			vector3 local    = transform(inverse.data(), world);
+			vector3 local = transform_point(affine_inverse(m), world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -159,7 +158,7 @@ namespace bb::collision {
 	}
 
 	// Tests one entity that is collided with.
-	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, const float* tform, int method, int handle)
+	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, matrix4x4 const& tform, int method, int handle)
 	{
 		switch (method) {
 		case 1:
@@ -185,7 +184,7 @@ namespace bb::collision {
 				}
 				box3 world;
 				for (int corner = 0; corner < 8; corner++) {
-					world.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
+					world.add(transform_point(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 				}
 				if (!world.overlaps(area)) {
 					return false;
@@ -220,8 +219,7 @@ namespace bb::collision {
 		}
 		default: {
 			// The box is in the space of the entity, with its axes one long so that the box is not stretched.
-			matrix4x4 m;
-			memcpy(m.data(), tform, sizeof(m));
+			matrix4x4 m = tform;
 			for (int axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
@@ -325,12 +323,12 @@ namespace bb::collision {
 
 	// The matrix that is used for what is collided with: where it was (as the original does), squashed like the mover.
 	// With now, where it is instead.
-	void destination_matrix(entity const& dst, int handle, float y_scale, bool now, float* m)
+	void destination_matrix(entity const& dst, int handle, float y_scale, bool now, matrix4x4& m)
 	{
 		if (dst.old_valid && !now) {
-			memcpy(m, dst.old_matrix.data(), 16 * sizeof(float));
+			m = dst.old_matrix;
 		} else {
-			world_matrix(handle, m);
+			world_matrix(handle, m.data());
 		}
 		if (y_scale != 1) {
 			m[1] *= y_scale;
@@ -341,7 +339,7 @@ namespace bb::collision {
 	}
 
 	// The box around what hit_entity can hit, with the matrix that it is given. False if it can not hit anything.
-	bool destination_box(entity& e, const float* tform, int method, bp_box& out)
+	bool destination_box(entity& e, matrix4x4 const& tform, int method, bp_box& out)
 	{
 		box3 box;
 		switch (method) {
@@ -358,14 +356,13 @@ namespace bb::collision {
 				return false;
 			}
 			for (int corner = 0; corner < 8; corner++) {
-				box.add(transform(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
+				box.add(transform_point(tform, { (corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z }));
 			}
 			break;
 		}
 		default: {
 			// Like hit_entity: the axes are made one long, then the corners are turned.
-			matrix4x4 m;
-			memcpy(m.data(), tform, sizeof(m));
+			matrix4x4 m = tform;
 			for (int axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
@@ -540,10 +537,10 @@ namespace bb::collision {
 			}
 			// Where it is now is where the ones after it in the update see it, and where it was is what the ones before see.
 			matrix4x4 m;
-			destination_matrix(*e, handle, y_scale, false, m.data());
-			bool has_was = destination_box(*e, m.data(), method, was);
-			destination_matrix(*e, handle, y_scale, true, m.data());
-			bool has_now = destination_box(*e, m.data(), method, now);
+			destination_matrix(*e, handle, y_scale, false, m);
+			bool has_was = destination_box(*e, m, method, was);
+			destination_matrix(*e, handle, y_scale, true, m);
+			bool has_now = destination_box(*e, m, method, now);
 			if (!has_was && !has_now) {
 				continue; // Can not hit anything.
 			}
@@ -851,7 +848,7 @@ namespace bb::collision {
 		}
 		matrix4x4 m;
 		world_matrix(handle, m.data());
-		if (!destination_box(*e, m.data(), e->pick_mode, box)) {
+		if (!destination_box(*e, m, e->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
 		if (!box_is_finite(box)) {
@@ -1235,8 +1232,8 @@ namespace bb::collision {
 					}
 					entity* dst = get_entity(other);
 					matrix4x4 m;
-					destination_matrix(*dst, other, y_scale, false, m.data()); // Where it was, as the original does.
-					if (hit_entity(coll, coll_line, radius, *dst, m.data(), rules[r].method, other)) {
+					destination_matrix(*dst, other, y_scale, false, m); // Where it was, as the original does.
+					if (hit_entity(coll, coll_line, radius, *dst, m, rules[r].method, other)) {
 						coll_object   = other;
 						coll_response = rules[r].response;
 					}
