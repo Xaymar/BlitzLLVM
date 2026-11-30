@@ -33,7 +33,7 @@ __attribute__((noreturn, cold)) void bb_handle_error(const char* what, const cha
 // Where a command found no object for a handle: a debug build stops, any other build carries on with whatever the command does for that.
 #define BB_DEBUG_HANDLE_MISSING(what, kind, handle) \
 	do { \
-		if (bb_is_debug()) { \
+		if (__builtin_expect(bb_is_debug() != 0, 0)) { \
 			bb_handle_error((what), (kind), (int32_t)(handle)); \
 		} \
 	} while (0)

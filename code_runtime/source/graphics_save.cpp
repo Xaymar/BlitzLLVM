@@ -736,7 +736,7 @@ namespace bb::gfx {
 
 	bool save_async_enabled()
 	{
-		if (bb_is_debug()) {
+		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build saves on the spot, so that a failing save is reported by the call that asked for it.
 		}
 		if (!async_decided) {

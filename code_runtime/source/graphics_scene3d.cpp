@@ -4008,7 +4008,7 @@ static void check_world_target(int32_t buffer, const char* what)
 {
 	char message[160];
 	// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
-	if (bb_is_debug() && (buffer >= texture_buffer_base)) {
+	if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
 		texture_entry* tex = live_texture_of(int32_t((buffer - texture_buffer_base) >> 10));
 		if (tex && !(tex->flags & TEXTURE_TARGET)) {
 			snprintf(message, sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
