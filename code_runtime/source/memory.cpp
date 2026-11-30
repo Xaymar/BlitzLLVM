@@ -144,10 +144,24 @@ namespace {
 	};
 	thread_local cache t_cache; // Plain data: no constructor, so no check on each use.
 
+	// Tells the core that this is a spin-wait: the other hardware thread of the core runs on in the meantime, and leaving the loop
+	// does not flush the pipeline for the store of the thread that let go.
+	inline void spin_pause()
+	{
+#if defined(_MSC_VER) && !defined(__clang__) && (defined(_M_X64) || defined(_M_IX86))
+		_mm_pause();
+#elif defined(__x86_64__) || defined(__i386__)
+		__builtin_ia32_pause();
+#elif defined(__aarch64__) || defined(_M_ARM64)
+		__asm__ __volatile__("yield");
+#endif
+	}
+
 	void pool_lock(pool& p)
 	{
 		while (p.lock.exchange(true, std::memory_order_acquire)) {
 			while (p.lock.load(std::memory_order_relaxed)) {
+				spin_pause();
 			}
 		}
 	}
@@ -288,6 +302,7 @@ namespace {
 	{
 		while (g_spare_lock.exchange(true, std::memory_order_acquire)) {
 			while (g_spare_lock.load(std::memory_order_relaxed)) {
+				spin_pause();
 			}
 		}
 	}
