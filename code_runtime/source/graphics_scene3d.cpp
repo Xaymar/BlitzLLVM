@@ -66,7 +66,41 @@ namespace bb::gfx {
 		if (gpu->index_buffer) {
 			graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
 		}
+		for (surface_gpu::spare_vertices& spare : gpu->spares) {
+			if (spare.buffer) {
+				graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
+			}
+		}
 		delete gpu;
+	}
+
+	// Whether the GPU is done with a buffer that draws of that flush used (0xFFFFFFFF: none did).
+	static bool buffer_is_free(uint32_t used_by_flush)
+	{
+		return (used_by_flush == 0xFFFFFFFFu) || ((used_by_flush != flush_number) && flush_is_done(used_by_flush));
+	}
+
+	// Spares that were not taken again for this many flushes (a surface that stopped changing) are given back.
+	constexpr uint32_t spare_lifetime = 240;
+
+	static void drop_spare(surface_gpu::spare_vertices& spare)
+	{
+		if (spare.buffer) {
+			graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
+		}
+		spare = surface_gpu::spare_vertices();
+	}
+
+	// Gives back the spares of the surfaces that stopped changing. Called now and then, not every flush: it walks every surface.
+	static void drop_old_spares()
+	{
+		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
+			for (surface_gpu::spare_vertices& spare : gpu->spares) {
+				if (spare.buffer && (flush_number - spare.parked > spare_lifetime)) {
+					drop_spare(spare);
+				}
+			}
+		}
 	}
 
 	void destroy_surface_buffers()
@@ -82,6 +116,10 @@ namespace bb::gfx {
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			rhi::destroy_buffer(gpu->vertex_buffer);
 			rhi::destroy_buffer(gpu->index_buffer);
+			for (surface_gpu::spare_vertices& spare : gpu->spares) {
+				rhi::destroy_buffer(spare.buffer);
+				spare = surface_gpu::spare_vertices();
+			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
@@ -205,6 +243,91 @@ namespace bb::gfx {
 		});
 	}
 
+	// Fills a surface that has buffers already, but the GPU may still read them or they are too small. The vertices go to a spare
+	// that the GPU is done with and that is big enough, or to a new buffer, and the buffer that was in use becomes a spare. The index
+	// buffer is kept when the triangles are the same (nothing writes to it), otherwise it is replaced as before.
+	static surface_gpu* refill_surface(bb::surface& s, surface_gpu* gpu, bool unused, bool same_triangles, bool second)
+	{
+		const uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
+		const uint32_t busy  = gpu->used_by_flush;
+
+		// The buffer in use becomes a spare, unless it is too small or of the other layout, which nothing would take again.
+		surface_gpu::spare_vertices current;
+		current.buffer        = gpu->vertex_buffer;
+		current.capacity      = gpu->vertex_capacity;
+		current.second_offset = gpu->second_offset;
+		current.used_by_flush = busy;
+		current.parked        = flush_number;
+		gpu->vertex_buffer    = rhi::gpu_buffer();
+		const auto fits = [&](surface_gpu::spare_vertices const& spare) {
+			return spare.buffer && (s.vertices.size <= spare.capacity) && (second == (spare.second_offset != 0));
+		};
+
+		surface_gpu::spare_vertices* take = nullptr;
+		for (surface_gpu::spare_vertices& spare : gpu->spares) {
+			if (fits(spare) && buffer_is_free(spare.used_by_flush)) {
+				take = &spare;
+				break;
+			}
+		}
+		if (take) {
+			gpu->vertex_buffer   = take->buffer;
+			gpu->vertex_capacity = take->capacity;
+			gpu->second_offset   = take->second_offset;
+			*take                = surface_gpu::spare_vertices();
+		} else {
+			gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
+			rhi::create_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data, rhi::memory::mesh);
+		}
+		if (fits(current)) {
+			// Into an empty place, else in place of one that does not fit any more, else of the one that waited longest.
+			surface_gpu::spare_vertices* place = nullptr;
+			for (surface_gpu::spare_vertices& spare : gpu->spares) {
+				if (!spare.buffer) {
+					place = &spare;
+					break;
+				}
+			}
+			for (surface_gpu::spare_vertices& spare : gpu->spares) {
+				if (!place && !fits(spare)) {
+					place = &spare;
+				}
+			}
+			for (surface_gpu::spare_vertices& spare : gpu->spares) {
+				if (!place || (place->buffer && fits(*place) && (spare.parked < place->parked))) {
+					place = &spare;
+				}
+			}
+			drop_spare(*place);
+			*place = current;
+		} else {
+			drop_spare(current);
+		}
+
+		copy_vertices(gpu->vertex_buffer.mapped, s.vertices.data, size_t(s.vertices.size) * sizeof(bb::vertex3d));
+		if (second) {
+			copy_vertices(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
+		}
+		if (!same_triangles) {
+			if (unused && gpu->index_buffer && (s.indices.size <= gpu->index_capacity)) {
+				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+			} else {
+				if (gpu->index_buffer) {
+					graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
+				}
+				gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
+				rhi::create_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+			}
+		}
+		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
+		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
+		gpu->index_count             = s.indices.size;
+		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->uploaded_vertex_version = bb::vertex_version(s);
+		return gpu;
+	}
+
 	static surface_gpu* upload_surface(bb::surface& s)
 	{
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
@@ -227,7 +350,7 @@ namespace bb::gfx {
 		const bool     same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == bb::vertex_version(s) - gpu->uploaded_vertex_version)
 			&& (s.indices.size == gpu->index_count);
 		// The GPU may still read it for the flushes that were sent and are not done, and the draws that wait use it as well.
-		bool unused = gpu && ((gpu->used_by_flush == 0xFFFFFFFFu) || ((gpu->used_by_flush != flush_number) && flush_is_done(gpu->used_by_flush)));
+		bool unused = gpu && buffer_is_free(gpu->used_by_flush);
 		// A surface that gets or loses its second set of texture coordinates gets a new buffer, so that draws of one buffer always read it the same way.
 		bool second = s.has_second;
 		if (unused && (s.vertices.size <= gpu->vertex_capacity) && (s.indices.size <= gpu->index_capacity) && (second == (gpu->second_offset != 0))) {
@@ -242,6 +365,9 @@ namespace bb::gfx {
 			gpu->uploaded_geometry       = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
+		}
+		if (gpu && gpu->vertex_buffer) {
+			return refill_surface(s, gpu, unused, same_triangles, second);
 		}
 		surface_gpu* old = gpu;
 		gpu = new surface_gpu();
@@ -729,6 +855,9 @@ namespace bb::gfx {
 	void forget_recorded()
 	{
 		flush_number++; // What was recorded has been drawn, so its buffers can be filled again.
+		if ((flush_number % 64) == 0) {
+			drop_old_spares();
+		}
 		draws.clear();
 		pushes.clear();
 		layer_pushes.clear();

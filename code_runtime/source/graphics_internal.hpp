@@ -542,6 +542,17 @@ namespace bb::gfx {
 		// What the surface was when the buffers were filled last: when only its vertices changed since (see surface_vertices_changed), the
 		// indices in the buffer are still right and only the vertices are copied again.
 		uint32_t       uploaded_geometry = 0, uploaded_vertex_version = 0;
+		// Vertex buffers that the surface had before, kept to be filled again once the GPU is done with them: a surface that changes every
+		// frame (grass in the wind) takes turns with these instead of making a new buffer each frame and destroying it a few frames later.
+		struct spare_vertices {
+			rhi::gpu_buffer buffer;
+			uint32_t        capacity      = 0;
+			uint64_t        second_offset = 0;
+			uint32_t        used_by_flush = 0xFFFFFFFFu; // As used_by_flush above, for when it was the surface's buffer.
+			uint32_t        parked        = 0;           // The flush_number when it became a spare: spares that are not taken again are destroyed.
+		};
+		static constexpr uint32_t spare_count = frame_slots; // With the one in use: one for each frame that can be on its way to the GPU.
+		spare_vertices spares[spare_count];
 		surface_gpu* previous = nullptr; // All that exist are in a list, so that they can be destroyed when the window closes.
 		surface_gpu* next     = nullptr;
 	};
