@@ -20,7 +20,7 @@
 		},
 		"graphics": {
 			"description": "2D graphics, images, fonts, DDS and PNG, displays, gamma and input.",
-			"tests": ["^suite-(debug-)?(compile|run)-(graphics(_(?!movies)|$)|displays|gfx_driver|input|fail-graphics_device_lost_|fail-pixel_fast_|fail-freeimage_)", "^profile-"]
+			"tests": ["^suite-(debug-)?(compile|run)-(graphics(_(?!movies)|$)|displays|gfx_driver|input|clipboard|fail-graphics_device_lost_|fail-pixel_fast_|fail-freeimage_)", "^profile-"]
 		},
 		"movies": {
 			"description": "Movies, also as textures.",
@@ -88,6 +88,7 @@
 		{"match": "^tests/suite/images/", "areas": "gpu"},
 		{"match": "^tests/suite/models/", "areas": "3d"},
 		{"match": "^tests/suite/movies/", "areas": "movies"},
+		{"match": "^tests/clipboard/", "areas": "graphics", "note": "The user32 declarations of suite-run-clipboard_user32"},
 		{"match": "^tests/suite/(?P<suite>.+)\\.bb$", "areas": []},
 		{"match": "^tests/audio/", "areas": "audio"},
 		{"match": "^tests/gui/", "areas": "gui"},
@@ -106,7 +107,7 @@
 		{"match": "^code_runtime/source/movie\\.cpp$", "areas": "movies"},
 		{"match": "^code_runtime/source/gui_[a-z_]+\\.(cpp|hpp)$", "areas": "gui"},
 		{"match": "^code_runtime/source/(scene[a-z_0-9]*|animation[a-z_]*|b3d|bsp|collision[a-z_]*|md2|model_[a-z0-9_]+|picking|graphics_scene3d)\\.(cpp|hpp)$", "areas": "3d"},
-		{"match": "^code_runtime/source/graphics_(input|joystick|devices)\\.cpp$", "areas": ["graphics", "gui"]},
+		{"match": "^code_runtime/source/graphics_(input|joystick|devices|clipboard)\\.cpp$", "areas": ["graphics", "gui"]},
 		{"match": "^code_runtime/source/graphics_[a-z0-9]+\\.cpp$", "areas": "gpu", "note": "Everything that draws shares the window and Vulkan code"},
 		{"match": "^code_runtime/source/shaders\\.inc$", "areas": "gpu"}
 	]
