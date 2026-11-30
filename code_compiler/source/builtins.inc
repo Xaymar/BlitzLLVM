@@ -809,13 +809,15 @@
 		{ "RawInput", "bb_raw_input", 'v', "i", 1, {}, false, "enable" },
 		{ "RawInputEnabled", "bb_raw_input_enabled", 'i', "", 0, {}, false, "" },
 		{ "FlushJoy", "bb_flush_joy", 'v', "", 0, {}, false, "" },
-		// Clipboard (from the user32 library that Blitz programs declare)
+		// Clipboard. GetClipboardData() and SetClipboardData(text) are the commands. The format number in front and the other four
+		// are the names of the user32 library that programs such as Stranded II declare, which these take the place of: the
+		// format is ignored, as the clipboard only holds text.
+		{ "GetClipboardData", "bb_get_clipboard_data", 's', "i", 0, { 0 }, false, "format" },
+		{ "SetClipboardData", "bb_set_clipboard_data", 'i', "is", 1, { 0 }, true, "format,text" },
 		{ "OpenClipboard", "bb_open_clipboard", 'i', "i", 0, { 0 }, false, "window" },
 		{ "CloseClipboard", "bb_close_clipboard", 'v', "", 0, {}, false, "" },
 		{ "EmptyClipboard", "bb_empty_clipboard", 'v', "", 0, {}, false, "" },
 		{ "ExamineClipboard", "bb_examine_clipboard", 'i', "i", 1, {}, false, "format" },
-		{ "GetClipboardData", "bb_get_clipboard_data", 's', "i", 1, {}, false, "format" },
-		{ "SetClipboardData", "bb_set_clipboard_data", 'i', "is", 2, {}, false, "format,text" },
 		// Graphics information
 		{ "GraphicsDepth", "bb_graphics_depth", 'i', "", 0, {}, false, "" },
 		{ "GraphicsPalette", "bb_graphics_palette", 'v', "s", 1, {}, false, "imagefile" },

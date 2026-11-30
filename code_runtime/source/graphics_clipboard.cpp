@@ -24,8 +24,10 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	// Clipboard
 	//
-	// Stranded II talks to the Windows clipboard through a user library. Only text is supported, and without a window
-	// the clipboard is only shared within the program.
+	// GetClipboardData() and SetClipboardData(text) read and write the text of the system clipboard. The format numbers and
+	// the open, close, empty and examine functions are those of the user32 library that programs such as Stranded II
+	// declare, which the commands take the place of on every system. Only text is supported, and without a window (or
+	// with BLITZLLVM_HEADLESS) the clipboard is only shared within the program.
 	////////////////////////////////////////////////////////////////////////////////
 	static char* clipboard_fallback = nullptr;
 } // namespace bb::gfx
