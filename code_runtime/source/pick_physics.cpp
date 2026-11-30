@@ -80,7 +80,7 @@ namespace {
 	bool decompose(const float* m, float position[3], float rotation[4], float scale[3])
 	{
 		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
-		float s[3];
+		vector3 s;
 		for (int k = 0; k < 3; k++) {
 			s[k] = length(axis[k]);
 			if (!(s[k] > 1e-6f) || !isfinite(s[k])) {
@@ -187,9 +187,11 @@ namespace {
 			}
 			r.geometry_of_mesh = geometry;
 		}
-		float m[16], position[3], rotation[4], scale[3];
-		world_matrix(handle, m);
-		if (!decompose(m, position, rotation, scale)) {
+		matrix4x4 m;
+		vector3   position, scale;
+		float     rotation[4]; // A quaternion.
+		world_matrix(handle, m.data());
+		if (!decompose(m.data(), position.data(), rotation, scale.data())) {
 			drop_body(r);
 			r.mode = state::legacy;
 			return;
@@ -197,14 +199,14 @@ namespace {
 		if (r.body && r.kinematic && (obscure == r.obscure)) {
 			if (moved) {
 				stat_moves++;
-				lib->body_set_transform(world, r.body, position, rotation, scale);
+				lib->body_set_transform(world, r.body, position.data(), rotation, scale.data());
 			}
 		} else {
 			// A body that was there and has to change is moved from now on, which is cheaper than making it again every time.
 			bool kinematic = (r.body != 0);
 			drop_body(r);
 			stat_adds++;
-			r.body = lib->body_add_mesh(world, r.mesh, position, rotation, scale, uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
+			r.body = lib->body_add_mesh(world, r.mesh, position.data(), rotation, scale.data(), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
 			if (!r.body) {
 				r.mode = state::legacy;
 				return;

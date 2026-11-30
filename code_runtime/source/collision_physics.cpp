@@ -102,11 +102,11 @@ bool collision_triangles(int handle, entity& e, const float* m, box3 const& area
 		return false;
 	}
 	// The box in the space of the mesh, a little larger as the tests of the runtime have an epsilon of their own.
-	float inverse[16];
-	mat_affine_inverse(m, inverse);
+	matrix4x4 inverse;
+	mat_affine_inverse(m, inverse.data());
 	box3 local;
 	for (int corner = 0; corner < 8; corner++) {
-		local.add(transform(inverse, { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
+		local.add(transform(inverse.data(), { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
 	}
 	float shortest = fminf(length(vector3{ m[0], m[1], m[2] }), fminf(length(vector3{ m[4], m[5], m[6] }), length(vector3{ m[8], m[9], m[10] })));
 	if (!(shortest > 1e-6f) || !isfinite(shortest)) {

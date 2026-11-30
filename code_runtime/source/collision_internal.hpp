@@ -100,11 +100,11 @@ namespace bb::collision {
 		if (e.terrain) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
-			float inverse[16];
-			mat_affine_inverse(m, inverse);
+			matrix4x4 inverse;
+			mat_affine_inverse(m, inverse.data());
 			box3 local;
 			for (int corner = 0; corner < 8; corner++) {
-				local.add(transform(inverse, { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
+				local.add(transform(inverse.data(), { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
 			}
 			int n  = e.terrain->size;
 			int x0 = int(floorf(local.lo.x)) - 1, x1 = int(ceilf(local.hi.x)) + 1;
@@ -146,9 +146,9 @@ namespace bb::collision {
 	template<typename F>
 	void each_triangle(int handle, entity& e, box3 const& area, F&& visit)
 	{
-		float m[16];
-		world_matrix(handle, m);
-		each_triangle_matrix(e, m, area, visit);
+		matrix4x4 m;
+		world_matrix(handle, m.data());
+		each_triangle_matrix(e, m.data(), area, visit);
 	}
 
 	// The 12 triangles of a box, in world coordinates.
@@ -244,9 +244,9 @@ namespace bb::collision {
 	struct pick_signature {
 		int     parent;
 		float   state[9]; // Position, rotation and scale.
-		float   radius[2];
-		float   box[6];
-		float   mesh[6];
+		vector2 radius;
+		vector3 box[2];  // The corner and the size, as in the entity.
+		vector3 mesh[2]; // The lowest and the highest corner of the box around the mesh.
 		uint8_t mode, hidden, has_box, has_mesh, terrain, deep;
 		struct ancestor {
 			int     handle;

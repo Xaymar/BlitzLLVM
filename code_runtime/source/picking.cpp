@@ -76,10 +76,10 @@ namespace {
 			if (only_obscuring && !e->pick_obscure) {
 				continue;
 			}
-			float m[16];
-			world_matrix(handle, m);
+			matrix4x4 m;
+			world_matrix(handle, m.data());
 			int surface = hit.surface, triangle = hit.triangle;
-			if (hit_entity(hit, { origin, direction }, radius, *e, m, e->pick_mode)) {
+			if (hit_entity(hit, { origin, direction }, radius, *e, m.data(), e->pick_mode)) {
 				if (e->pick_mode == 2) {
 					memory.entity = handle;
 				} else {
@@ -148,8 +148,8 @@ int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, fl
 int32_t bb_entity_pick(int32_t handle, float range)
 {
 	need(handle, "EntityPick");
-	float m[16];
-	world_matrix(handle, m);
+	matrix4x4 m;
+	world_matrix(handle, m.data());
 	vector3 forward = { m[8], m[9], m[10] }; // Not made one long, so a scaled entity looks further.
 	return set_pick(find_pick({ m[12], m[13], m[14] }, forward * range, 0, handle, 0, false));
 }
@@ -159,9 +159,9 @@ int32_t bb_entity_visible(int32_t source, int32_t destination)
 {
 	need(source, "EntityVisible");
 	need(destination, "EntityVisible");
-	float a[16], b[16];
-	world_matrix(source, a);
-	world_matrix(destination, b);
+	matrix4x4 a, b;
+	world_matrix(source, a.data());
+	world_matrix(destination, b.data());
 	vector3 from = { a[12], a[13], a[14] }, to = { b[12], b[13], b[14] };
 	pick p    = find_pick(from, to - from, 0, source, destination, true);
 	return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
