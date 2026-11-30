@@ -1166,11 +1166,13 @@ void bb_scale_texture(int32_t handle, float u, float v)
 	t->uv[1]         = (v != 0) ? 1.0f / v : 1.0f;
 }
 
+// PositionTexture moves the picture by the offset: like the original, the coordinates are moved by the negated offset, so a
+// growing V makes the picture slide towards larger V (down on a surface whose V goes down).
 void bb_position_texture(int32_t handle, float u, float v)
 {
 	texture_entry* t = need_texture(handle, "PositionTexture");
-	t->uv[2]         = u;
-	t->uv[3]         = v;
+	t->uv[2]         = -u;
+	t->uv[3]         = -v;
 }
 
 // The original keeps the negated angle in radians.

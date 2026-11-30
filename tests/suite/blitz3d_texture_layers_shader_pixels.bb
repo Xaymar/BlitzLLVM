@@ -107,8 +107,9 @@ CheckPixel "four layers", Center(), Clamp255((200 * 180 / 255.0 + 60) * 128 / 25
 EntityTexture quad, 0, 0, 3
 EntityTexture quad, 0, 0, 2
 
-; A layer has coordinates of its own: scaled by 2 the middle of the quad is in the left half of the texture (red), and moved by a quarter of
-; the texture it is in the right half (green).
+; A layer has coordinates of its own: scaled by 2 the middle of the quad is in the left half of the texture (red). PositionTexture moves the
+; picture like the original, which takes the offset from the coordinates: moved right by a quarter the left half (red) reaches the middle,
+; moved left by a quarter the right half (green) does.
 h = Halves()
 TextureBlend h, 2
 EntityTexture quad, Flat(255, 255, 255), 0, 0
@@ -117,7 +118,9 @@ ScaleTexture h, 2, 1
 CheckPixel "layer with its own scale", Center(), 255, 0, 0, 2
 ScaleTexture h, 1, 1
 PositionTexture h, 0.25, 0
-CheckPixel "layer with its own offset", Center(), 0, 255, 0, 2
+CheckPixel "layer with its own offset", Center(), 255, 0, 0, 2
+PositionTexture h, -0.25, 0
+CheckPixel "layer with its own negative offset", Center(), 0, 255, 0, 2
 PositionTexture h, 0, 0
 
 ; Something see-through: the layers are blended on it as well.

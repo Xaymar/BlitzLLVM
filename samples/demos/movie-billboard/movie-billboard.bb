@@ -570,7 +570,7 @@ Function UpdateCity()
 			If EntityZ(c\ent) < -CITY - 40 Then PositionEntity c\ent, EntityX(c\ent), EntityY(c\ent), CITY + 40
 		EndIf
 	Next
-	If testPattern <> 0 Then PositionTexture testPattern, 0, (frame Mod 240) / 240.0
+	If testPattern <> 0 Then PositionTexture testPattern, 0, -(frame Mod 240) / 240.0
 End Function
 
 Function UpdatePlay()
