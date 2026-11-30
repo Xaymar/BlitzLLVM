@@ -64,31 +64,6 @@ namespace {
 		return (path && path[0]) ? path : nullptr;
 	}
 
-	float half_to_float(uint16_t h)
-	{
-		uint32_t sign     = uint32_t(h >> 15) << 31;
-		uint32_t exponent = (h >> 10) & 31;
-		uint32_t fraction = h & 1023;
-		uint32_t bits;
-		if (exponent == 0) {
-			if (fraction == 0) {
-				bits = sign;
-			} else { // A subnormal half is a normal float.
-				exponent = 127 - 15 + 1;
-				while (!(fraction & 1024)) {
-					fraction <<= 1;
-					exponent--;
-				}
-				bits = sign | (exponent << 23) | ((fraction & 1023) << 13);
-			}
-		} else if (exponent == 31) {
-			bits = sign | 0x7F800000u | (fraction << 13);
-		} else {
-			bits = sign | ((exponent + 127 - 15) << 23) | (fraction << 13);
-		}
-		return std::bit_cast<float>(bits);
-	}
-
 	void read_environment()
 	{
 		if (mode < 0) {
@@ -485,7 +460,7 @@ namespace bb::gfx {
 		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
-			vector3 rgb = { half_to_float(halves[i * 4 + 0]), half_to_float(halves[i * 4 + 1]), half_to_float(halves[i * 4 + 2]) };
+			vector3 rgb = { bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2]) };
 			fwrite(rgb.data(), sizeof(float), 3, file);
 		}
 		fclose(file);
