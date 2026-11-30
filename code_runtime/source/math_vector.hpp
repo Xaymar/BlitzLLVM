@@ -25,30 +25,33 @@ namespace blitzllvm {
 	// Like a float[N], a vector that is declared without a value is not set to anything: `vector3 v = {};` and `vector3()`
 	// are all 0. data() gives the floats to code that still takes a float pointer.
 	//
+	// Every function is always inlined, like those of math_matrix.hpp: the compiler is not left to decide, and data()
+	// and from() are only ever a pointer or a copy that inlining removes.
+	//
 	// The operators work on each component, like + - * / of vectors in a program (vector * vector is not the dot product).
 	// Each one is written out the way the code did by hand, in the same order, so results stay the same to the bit.
 	struct vector2 {
 		float x;
 		float y;
 
-		static vector2 from(const float* v)
+		[[gnu::always_inline]] static vector2 from(const float* v)
 		{
 			return { v[0], v[1] };
 		}
 
-		float* data()
+		[[gnu::always_inline]] float* data()
 		{
 			return &x;
 		}
-		const float* data() const
+		[[gnu::always_inline]] const float* data() const
 		{
 			return &x;
 		}
-		float& operator[](size_t i)
+		[[gnu::always_inline]] float& operator[](size_t i)
 		{
 			return data()[i];
 		}
-		float operator[](size_t i) const
+		[[gnu::always_inline]] float operator[](size_t i) const
 		{
 			return data()[i];
 		}
@@ -59,24 +62,24 @@ namespace blitzllvm {
 		float y;
 		float z;
 
-		static vector3 from(const float* v)
+		[[gnu::always_inline]] static vector3 from(const float* v)
 		{
 			return { v[0], v[1], v[2] };
 		}
 
-		float* data()
+		[[gnu::always_inline]] float* data()
 		{
 			return &x;
 		}
-		const float* data() const
+		[[gnu::always_inline]] const float* data() const
 		{
 			return &x;
 		}
-		float& operator[](size_t i)
+		[[gnu::always_inline]] float& operator[](size_t i)
 		{
 			return data()[i];
 		}
-		float operator[](size_t i) const
+		[[gnu::always_inline]] float operator[](size_t i) const
 		{
 			return data()[i];
 		}
@@ -88,24 +91,24 @@ namespace blitzllvm {
 		float z;
 		float w;
 
-		static vector4 from(const float* v)
+		[[gnu::always_inline]] static vector4 from(const float* v)
 		{
 			return { v[0], v[1], v[2], v[3] };
 		}
 
-		float* data()
+		[[gnu::always_inline]] float* data()
 		{
 			return &x;
 		}
-		const float* data() const
+		[[gnu::always_inline]] const float* data() const
 		{
 			return &x;
 		}
-		float& operator[](size_t i)
+		[[gnu::always_inline]] float& operator[](size_t i)
 		{
 			return data()[i];
 		}
-		float operator[](size_t i) const
+		[[gnu::always_inline]] float operator[](size_t i) const
 		{
 			return data()[i];
 		}
@@ -119,119 +122,119 @@ namespace blitzllvm {
 	static_assert(offsetof(vector4, w) == 3 * sizeof(float));
 
 	// vector2
-	inline vector2 operator+(vector2 a, vector2 b)
+	[[gnu::always_inline]] inline vector2 operator+(vector2 a, vector2 b)
 	{
 		return { a.x + b.x, a.y + b.y };
 	}
-	inline vector2 operator-(vector2 a, vector2 b)
+	[[gnu::always_inline]] inline vector2 operator-(vector2 a, vector2 b)
 	{
 		return { a.x - b.x, a.y - b.y };
 	}
-	inline vector2 operator*(vector2 a, vector2 b)
+	[[gnu::always_inline]] inline vector2 operator*(vector2 a, vector2 b)
 	{
 		return { a.x * b.x, a.y * b.y };
 	}
-	inline vector2 operator/(vector2 a, vector2 b)
+	[[gnu::always_inline]] inline vector2 operator/(vector2 a, vector2 b)
 	{
 		return { a.x / b.x, a.y / b.y };
 	}
-	inline vector2 operator*(vector2 a, float s)
+	[[gnu::always_inline]] inline vector2 operator*(vector2 a, float s)
 	{
 		return { a.x * s, a.y * s };
 	}
-	inline vector2 operator*(float s, vector2 a)
+	[[gnu::always_inline]] inline vector2 operator*(float s, vector2 a)
 	{
 		return { s * a.x, s * a.y };
 	}
-	inline vector2 operator/(vector2 a, float s)
+	[[gnu::always_inline]] inline vector2 operator/(vector2 a, float s)
 	{
 		return { a.x / s, a.y / s };
 	}
-	inline vector2 operator-(vector2 a)
+	[[gnu::always_inline]] inline vector2 operator-(vector2 a)
 	{
 		return { -a.x, -a.y };
 	}
-	inline float dot(vector2 a, vector2 b)
+	[[gnu::always_inline]] inline float dot(vector2 a, vector2 b)
 	{
 		return a.x * b.x + a.y * b.y;
 	}
 
 	// vector3
-	inline vector3 operator+(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline vector3 operator+(vector3 a, vector3 b)
 	{
 		return { a.x + b.x, a.y + b.y, a.z + b.z };
 	}
-	inline vector3 operator-(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline vector3 operator-(vector3 a, vector3 b)
 	{
 		return { a.x - b.x, a.y - b.y, a.z - b.z };
 	}
-	inline vector3 operator*(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline vector3 operator*(vector3 a, vector3 b)
 	{
 		return { a.x * b.x, a.y * b.y, a.z * b.z };
 	}
-	inline vector3 operator/(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline vector3 operator/(vector3 a, vector3 b)
 	{
 		return { a.x / b.x, a.y / b.y, a.z / b.z };
 	}
-	inline vector3 operator*(vector3 a, float s)
+	[[gnu::always_inline]] inline vector3 operator*(vector3 a, float s)
 	{
 		return { a.x * s, a.y * s, a.z * s };
 	}
-	inline vector3 operator*(float s, vector3 a)
+	[[gnu::always_inline]] inline vector3 operator*(float s, vector3 a)
 	{
 		return { s * a.x, s * a.y, s * a.z };
 	}
-	inline vector3 operator/(vector3 a, float s)
+	[[gnu::always_inline]] inline vector3 operator/(vector3 a, float s)
 	{
 		return { a.x / s, a.y / s, a.z / s };
 	}
-	inline vector3 operator-(vector3 a)
+	[[gnu::always_inline]] inline vector3 operator-(vector3 a)
 	{
 		return { -a.x, -a.y, -a.z };
 	}
-	inline float dot(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline float dot(vector3 a, vector3 b)
 	{
 		return a.x * b.x + a.y * b.y + a.z * b.z;
 	}
-	inline vector3 cross(vector3 a, vector3 b)
+	[[gnu::always_inline]] inline vector3 cross(vector3 a, vector3 b)
 	{
 		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
 	}
 
 	// vector4
-	inline vector4 operator+(vector4 a, vector4 b)
+	[[gnu::always_inline]] inline vector4 operator+(vector4 a, vector4 b)
 	{
 		return { a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
 	}
-	inline vector4 operator-(vector4 a, vector4 b)
+	[[gnu::always_inline]] inline vector4 operator-(vector4 a, vector4 b)
 	{
 		return { a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
 	}
-	inline vector4 operator*(vector4 a, vector4 b)
+	[[gnu::always_inline]] inline vector4 operator*(vector4 a, vector4 b)
 	{
 		return { a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w };
 	}
-	inline vector4 operator/(vector4 a, vector4 b)
+	[[gnu::always_inline]] inline vector4 operator/(vector4 a, vector4 b)
 	{
 		return { a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w };
 	}
-	inline vector4 operator*(vector4 a, float s)
+	[[gnu::always_inline]] inline vector4 operator*(vector4 a, float s)
 	{
 		return { a.x * s, a.y * s, a.z * s, a.w * s };
 	}
-	inline vector4 operator*(float s, vector4 a)
+	[[gnu::always_inline]] inline vector4 operator*(float s, vector4 a)
 	{
 		return { s * a.x, s * a.y, s * a.z, s * a.w };
 	}
-	inline vector4 operator/(vector4 a, float s)
+	[[gnu::always_inline]] inline vector4 operator/(vector4 a, float s)
 	{
 		return { a.x / s, a.y / s, a.z / s, a.w / s };
 	}
-	inline vector4 operator-(vector4 a)
+	[[gnu::always_inline]] inline vector4 operator-(vector4 a)
 	{
 		return { -a.x, -a.y, -a.z, -a.w };
 	}
-	inline float dot(vector4 a, vector4 b)
+	[[gnu::always_inline]] inline float dot(vector4 a, vector4 b)
 	{
 		return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 	}
@@ -241,43 +244,43 @@ namespace blitzllvm {
 	concept any_vector = std::is_same_v<V, vector2> || std::is_same_v<V, vector3> || std::is_same_v<V, vector4>;
 
 	template<any_vector V>
-	inline V& operator+=(V& a, V b)
+	[[gnu::always_inline]] inline V& operator+=(V& a, V b)
 	{
 		return a = a + b;
 	}
 	template<any_vector V>
-	inline V& operator-=(V& a, V b)
+	[[gnu::always_inline]] inline V& operator-=(V& a, V b)
 	{
 		return a = a - b;
 	}
 	template<any_vector V>
-	inline V& operator*=(V& a, V b)
+	[[gnu::always_inline]] inline V& operator*=(V& a, V b)
 	{
 		return a = a * b;
 	}
 	template<any_vector V>
-	inline V& operator/=(V& a, V b)
+	[[gnu::always_inline]] inline V& operator/=(V& a, V b)
 	{
 		return a = a / b;
 	}
 	template<any_vector V>
-	inline V& operator*=(V& a, float s)
+	[[gnu::always_inline]] inline V& operator*=(V& a, float s)
 	{
 		return a = a * s;
 	}
 	template<any_vector V>
-	inline V& operator/=(V& a, float s)
+	[[gnu::always_inline]] inline V& operator/=(V& a, float s)
 	{
 		return a = a / s;
 	}
 
 	template<any_vector V>
-	inline float length_squared(V a)
+	[[gnu::always_inline]] inline float length_squared(V a)
 	{
 		return dot(a, a);
 	}
 	template<any_vector V>
-	inline float length(V a)
+	[[gnu::always_inline]] inline float length(V a)
 	{
 		return sqrtf(dot(a, a));
 	}
@@ -286,7 +289,7 @@ namespace blitzllvm {
 	// which has no direction that can be trusted. Code that divides by the length or keeps short vectors as they are
 	// keeps doing so until its area is converted and its tests say the results may change.
 	template<any_vector V>
-	inline V normalized(V a)
+	[[gnu::always_inline]] inline V normalized(V a)
 	{
 		float l = length(a);
 		return l > 1e-12f ? a * (1.0f / l) : V();
