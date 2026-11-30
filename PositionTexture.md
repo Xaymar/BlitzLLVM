@@ -23,7 +23,7 @@ PositionTexture:Void texture:Int32, u_offset:Float32, v_offset:Float32
 
 ## Description
 
-Moves the texture coordinates by an absolute offset. The image appears to slide across the surface, which is how scrolling water or conveyor belts are done. The offset is a fraction of the texture: 1 moves it by one full repeat, which looks the same as 0. Every entity that uses the texture changes at once.
+Moves the texture coordinates by an absolute offset. The image appears to slide across the surface, which is how scrolling water or conveyor belts are done. The offset is a fraction of the texture: 1 moves it by one full repeat, which looks the same as 0. Every entity that uses the texture changes at once. As in the original, the picture moves towards larger coordinates: the offset is taken from the coordinates, so with U to the right and V going down (like a quad or CreateCylinder) a growing U slides the picture right and a growing V slides it down.
 
 ## Examples
 
