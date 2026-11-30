@@ -28,7 +28,6 @@ namespace bb::rhi {
 		index_data           = 1u << 1,
 		uniform_data         = 1u << 2,
 		storage_data         = 1u << 3,
-		indirect_data        = 1u << 6, // Holds the commands of indirect draws.
 		transfer_source      = 1u << 4, // The GPU copies from it (upload).
 		transfer_destination = 1u << 5, // The GPU copies to it (readback).
 	};
@@ -201,7 +200,7 @@ namespace bb::rhi {
 		images3,  // Three sampled images (SMAA).
 		images8,  // Eight sampled images (order independent transparency).
 	};
-	constexpr uint8_t stage_vertex = 1, stage_fragment = 2, stage_compute = 4;
+	constexpr uint8_t stage_vertex = 1, stage_fragment = 2;
 
 	/** What a pipeline reads: up to five groups in order, and the push constants (a size, and the stages that read them). */
 	struct layout_desc {
@@ -269,13 +268,11 @@ namespace bb::rhi {
 	pipeline create_pipeline(pipeline_recipe recipe);
 	/** A pipeline of one description, whose target format is the one of the description whatever it is bound with (the passes over a picture: SMAA, gamma, the transparency composites). Built at once. */
 	pipeline create_fixed_pipeline(const pipeline_desc& desc);
-	/** A pipeline of one compute shader, for dispatch. Built at once. Bound with bind_compute_pipeline, not bind_pipeline. */
 	/** Builds the version of the pipeline for targets of the format now and not at the first draw, so that nothing is compiled in the middle of a frame. */
 	void prebuild_pipeline(pipeline p, format target);
 	/** Whether images of the format can be the buffers of Graphics: drawn to with blending, sampled with a linear filter, copied and scaled from and to. */
 	bool format_fits_buffers(format f);
 
-	pipeline create_compute_pipeline(shader compute, pipeline_layout layout);
 	/** Frees a pipeline and what was built for it. The GPU must be done with it. */
 	void     destroy_pipeline(pipeline p);
 	void     destroy_pipelines();
@@ -477,14 +474,11 @@ namespace bb::rhi {
 	void set_viewport(float x, float y, float w, float h);
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h);
 
-	/** Draw state, recorded inside a pass (or, for dispatch, outside one). Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
+	/** Draw state, recorded inside a pass. Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
 	enum class cull_mode : uint8_t { none = 0, front = 1, back = 2 };
 
 	/** Binds the pipeline built for the format of the target that the pass draws to. */
 	void bind_pipeline(pipeline p, format target);
-	/** Binds a pipeline of create_compute_pipeline for the dispatches that follow, and a group for them (outside a pass). */
-	void bind_compute_pipeline(pipeline p);
-	void bind_compute_group(pipeline_layout layout, uint32_t index, binding_group group);
 	/** Makes the draws that follow read the group as number index of the layout. bind_group_at: a group whose uniform block is read from that offset of its buffer (the kind scene). */
 	void bind_group(pipeline_layout layout, uint32_t index, binding_group group);
 	void bind_group_at(pipeline_layout layout, uint32_t index, binding_group group, uint32_t offset);
@@ -509,11 +503,6 @@ namespace bb::rhi {
 
 	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance);
 	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance);
-	/** count commands of the given stride in the buffer, starting at offset. */
-	void draw_indexed_indirect(uint64_t buffer, uint64_t offset, uint32_t count, uint32_t stride);
-	void dispatch(uint32_t x, uint32_t y, uint32_t z);
-	/** After dispatches: what they wrote to buffers is there for the indirect draws that follow, and with shaders_read for the shaders of those draws too. */
-	void sync_compute_writes(bool shaders_read);
 	/** Between copies: what a copy wrote to a buffer is there for the copies that follow. */
 	void sync_copy_writes();
 
