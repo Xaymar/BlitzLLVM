@@ -127,10 +127,7 @@
 	X(vkCmdSetStencilOp) \
 	X(vkCmdSetStencilCompareMask) \
 	X(vkCmdSetStencilWriteMask) \
-	X(vkCmdSetStencilReference) \
-	X(vkCreateComputePipelines) \
-	X(vkCmdDispatch) \
-	X(vkCmdDrawIndexedIndirect)
+	X(vkCmdSetStencilReference)
 
 #define BB_VK_DECLARE(name) extern PFN_##name name;
 BB_VK_GLOBAL(BB_VK_DECLARE)
