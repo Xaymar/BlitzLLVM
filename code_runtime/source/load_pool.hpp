@@ -25,10 +25,10 @@ namespace bb::gfx {
 	struct load_job {
 		virtual ~load_job() = default;
 		virtual void run()  = 0;
-		load_job*    next   = nullptr;
-		std::atomic<int> state{ 0 }; // 0 waiting, 1 running, 2 done. Changed under the lock of the queue, and read without it to ask if a job is done.
-		bool         cancelled = false;
-		bool         ok     = false; // Decoded without an error, set by run().
+		// 0 waiting, 1 running, 2 done, 3 given up while it waited (the loader thread that takes it deletes it). A loader thread
+		// takes a job by changing 0 to 1, async_discard gives it up by changing 0 to 3: only one of them can.
+		std::atomic<uint32_t> state{ 0 };
+		bool                  ok = false; // Decoded without an error, set by run().
 	};
 
 	/** Loading on other threads. Off, LoadTexture, LoadImage, LoadMesh and LoadAnimMesh finish before they return. */
