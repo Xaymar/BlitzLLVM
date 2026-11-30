@@ -33,6 +33,10 @@
 #endif
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace {
 	constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
@@ -413,7 +417,7 @@ namespace bb::gfx {
 		int   bits  = bb_env_int("BLITZLLVM_AUTOHDR_BITS", levels.bits);
 		float code  = dither_code();
 		float step  = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
-		float push[4] = { white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f }; // Values above the peak are cut.
+		vector4 push = { white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f }; // Values above the peak are cut.
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
 			std::string info = std::string(test_path()) + ".info";
@@ -439,7 +443,7 @@ namespace bb::gfx {
 		bb::rhi::begin_pass(pass);
 		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
 		bb::rhi::bind_group(layout, 0, set);
-		bb::rhi::push_constants(layout, bb::rhi::stage_fragment, 0, sizeof(push), push);
+		bb::rhi::push_constants(layout, bb::rhi::stage_fragment, 0, sizeof(push), push.data());
 		bb::rhi::draw(3, 1, 0, 0);
 		bb::rhi::end_pass();
 
@@ -481,8 +485,8 @@ namespace bb::gfx {
 		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
-			float rgb[3] = { half_to_float(halves[i * 4 + 0]), half_to_float(halves[i * 4 + 1]), half_to_float(halves[i * 4 + 2]) };
-			fwrite(rgb, sizeof(float), 3, file);
+			vector3 rgb = { half_to_float(halves[i * 4 + 0]), half_to_float(halves[i * 4 + 1]), half_to_float(halves[i * 4 + 2]) };
+			fwrite(rgb.data(), sizeof(float), 3, file);
 		}
 		fclose(file);
 		rename(temporary, test_path());

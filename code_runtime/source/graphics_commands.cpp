@@ -21,6 +21,10 @@
 #include "environment.h"
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace bb::gfx {
 
@@ -576,8 +580,8 @@ namespace bb::gfx {
 		pass.scissor[3]     = target.h;
 		bb::rhi::begin_pass(pass);
 
-		float scale[2] = { 1.0f / float(target.w), 1.0f / float(target.h) };
-		bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(scale), scale);
+		vector2 scale = { 1.0f / float(target.w), 1.0f / float(target.h) };
+		bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(scale), scale.data());
 		bb::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
 
 		bb::rhi::rect  current  = scissor;
@@ -599,7 +603,7 @@ namespace bb::gfx {
 			}
 
 			if (op.kind == OP_CLEAR) {
-				bb::rhi::clear_color(op.color, current.x, current.y, current.w, current.h);
+				bb::rhi::clear_color(op.color.data(), current.x, current.y, current.w, current.h);
 				continue;
 			}
 
@@ -613,7 +617,7 @@ namespace bb::gfx {
 			}
 			bb::rhi::bind_pipeline(op.kind == OP_LINES ? g.lines : g.triangles, target.image->format);
 			bb::rhi::bind_group(g.layout, 0, set);
-			bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 16, sizeof(op.mask), op.mask);
+			bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 16, sizeof(op.mask), op.mask.data());
 			bb::rhi::draw(op.count, 1, op.first, 0);
 		}
 		bb::rhi::end_pass();
@@ -730,8 +734,8 @@ namespace bb::gfx {
 		bb::rhi::filter filter = bb::rhi::filter::nearest;
 		if (surface().fullscreen) {
 			// Black around the buffer. Whole-number sizes stay sharp, others are smoothed.
-			const float black[4] = { 0, 0, 0, 0 };
-			bb::rhi::clear_image(uint64_t(surface().chain.images[index]), black, 1, 1);
+			const vector4 black = { 0, 0, 0, 0 };
+			bb::rhi::clear_image(uint64_t(surface().chain.images[index]), black.data(), 1, 1);
 			const char* rule = bb_env("BLITZLLVM_FULLSCREEN_FILTER"); // "nearest" or "linear" instead of the choice by size.
 			if (rule && (strcmp(rule, "linear") == 0)) {
 				filter = bb::rhi::filter::linear;
@@ -808,9 +812,9 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image, const float* mask)
 	{
-		static const float no_mask[4] = { 0, 0, 0, 0 };
+		static const vector4 no_mask = { 0, 0, 0, 0 };
 		if (!mask) {
-			mask = no_mask;
+			mask = no_mask.data();
 		}
 		if (g.vertex_count + vertices > max_vertices) {
 			flush();
@@ -824,7 +828,7 @@ namespace bb::gfx {
 		// Merge with the previous operation if possible.
 		if (g.op_count > 0) {
 			operation& last = g.ops[g.op_count - 1];
-			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask, mask, sizeof(last.mask)) == 0)
+			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask.data(), mask, sizeof(last.mask)) == 0)
 			    && (last.clip[0] == g.view_x) && (last.clip[1] == g.view_y) && (last.clip[2] == g.view_w) && (last.clip[3] == g.view_h)) {
 				last.count += vertices;
 				g.vertex_count += vertices;
@@ -843,7 +847,7 @@ namespace bb::gfx {
 		op.target     = g.target;
 		op.texture    = texture;
 		op.image      = image;
-		memcpy(op.mask, mask, sizeof(op.mask));
+		memcpy(op.mask.data(), mask, sizeof(op.mask));
 		op.clip[0]    = g.view_x;
 		op.clip[1]    = g.view_y;
 		op.clip[2]    = g.view_w;

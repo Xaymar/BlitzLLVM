@@ -146,9 +146,9 @@ namespace bb::gfx {
 		int      target;   // Buffer that this is for.
 		int      texture;
 		uint32_t first, count;
-		float    color[4]; // OP_CLEAR only
+		vector4    color; // OP_CLEAR only
 		int      image;    // If not 0, the image to draw instead of an internal texture.
-		float    mask[4];  // The mask color of the image, and whether it is on.
+		vector4    mask;  // The mask color of the image, and whether it is on.
 		int      clip[4];  // The viewport when it was drawn: x, y, width and height, with a width below 0 for none.
 	};
 
@@ -336,7 +336,7 @@ namespace bb::gfx {
 		load_job*       pending = nullptr;      // Still being decoded: the picture is not here yet, see resolve_texture.
 		int             flags = 0;
 		int             width = 0, height = 0;
-		float           uv[4] = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
+		vector4           uv = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		float           rotation = 0;           // RotateTexture, in radians.
 		int             blend = 2;              // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
 		int             frames = 1;             // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
@@ -366,7 +366,7 @@ namespace bb::gfx {
 		int       filter_min = 1, filter_mag = 1, filter_mip = 1; // 0 nearest, 1 linear.
 		int       address[3] = { 0, 0, 0 };                       // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
 		float     anisotropy = 1.0f;
-		float     border[4] = { 0.0f, 0.0f, 0.0f, 1.0f };         // Where the address mode is border: red, green, blue, alpha.
+		vector4     border = { 0.0f, 0.0f, 0.0f, 1.0f };         // Where the address mode is border: red, green, blue, alpha.
 		float     lod_bias = 0.0f, lod_min = 0.0f, lod_max = 1000.0f;
 	};
 
@@ -485,42 +485,42 @@ namespace bb::gfx {
 
 	// What the vertex shader reads as the scene: matches the uniform block in tools/generate_shaders.py.
 	struct scene_data {
-		float viewprojection[16];
-		float ambient[4];
-		float fog[4];       // Near, far, whether it is on and whether it is measured to the camera.
-		float fog_color[4];
-		float eye[4];                       // Where the camera is, for the highlights of lights.
-		float camera[3][4];                 // The right, up and forward axes of the camera, for textures that are made from the view.
+		matrix4x4 viewprojection;
+		vector4 ambient;
+		vector4 fog;       // Near, far, whether it is on and whether it is measured to the camera.
+		vector4 fog_color;
+		vector4 eye;                       // Where the camera is, for the highlights of lights.
+		vector4 camera[3];                 // The right, up and forward axes of the camera, for textures that are made from the view.
 		float light_position[max_lights][4];
 		float light_color[max_lights][4];
 		float light_direction[max_lights][4]; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
-		float projection[4];                // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
-		float dither[4];                    // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
-		float clip_planes[6][4];            // SetCameraClipPlane, relative to the camera like everything else: 0, 0, 0, 1 for a plane that is off.
+		vector4 projection;                // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
+		vector4 dither;                    // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
+		vector4 clip_planes[6];            // SetCameraClipPlane, relative to the camera like everything else: 0, 0, 0, 1 for a plane that is off.
 	};
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
 
 	// Per-entity values, pushed to the vertex shader.
 	struct entity_push {
-		float model[3][4]; // Rows of the model matrix.
-		float material[4];
-		float params[4];
-		float uv[4];   // Scale and offset of the texture coordinates.
-		float mask[4]; // For the fragment shader: where pixels are cut off, whether there is fog, flat shading and whether black is not there.
-		float extra[4]; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
-		float texgen[4]; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
-		float lights[4]; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
-		float soft[4];   // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
-		float layers[4]; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are.
+		vector4 model[3]; // Rows of the model matrix.
+		vector4 material;
+		vector4 params;
+		vector4 uv;   // Scale and offset of the texture coordinates.
+		vector4 mask; // For the fragment shader: where pixels are cut off, whether there is fog, flat shading and whether black is not there.
+		vector4 extra; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
+		vector4 texgen; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
+		vector4 lights; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
+		vector4 soft;   // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
+		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are.
 	};
 
 	// What a texture layer after the first needs of its own, read by the fragment shader (see declare_layers in generate_shaders.py): the draws that have layers point into a buffer of these.
 	struct layer_data {
-		float uv[4];     // Scale and offset of the texture coordinates.
-		float extra[4];  // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
-		float texgen[4]; // As in entity_push.
-		float blend[4];  // x: what TextureBlend asks (0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply), y: the layer of the texture (its frame), z: 1 if black is not there, w: 1 if the texture has an alpha channel.
+		vector4 uv;     // Scale and offset of the texture coordinates.
+		vector4 extra;  // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
+		vector4 texgen; // As in entity_push.
+		vector4 blend;  // x: what TextureBlend asks (0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply), y: the layer of the texture (its frame), z: 1 if black is not there, w: 1 if the texture has an alpha channel.
 	};
 
 
@@ -565,7 +565,7 @@ namespace bb::gfx {
 		bool        cull, depth_test, depth_write;
 		float       depth;      // Distance in front of the camera of the entity, which orders what is see-through.
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
-		float       screen[4];  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
+		vector4       screen;  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 	};
@@ -579,7 +579,7 @@ namespace bb::gfx {
 		bool     stencil, clear_stencil; // SetCameraStencil: the depth buffer has stencil; SetCameraStencilClear: it is cleared to stencil_value first.
 		uint8_t  stencil_value;
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
-		float    color[3];
+		vector3    color;
 		int      x, y, w, h; // Area of the target image that it draws to.
 	};
 
@@ -596,7 +596,7 @@ namespace bb::gfx {
 		int   mode      = 0;
 		int   phase     = 0;
 		int   slot      = -1;
-		float jitter[2] = { 0, 0 };
+		vector2 jitter = { 0, 0 };
 	};
 
 	// A camera that was drawn and waits for its picture to be smoothed.
@@ -609,7 +609,7 @@ namespace bb::gfx {
 		bool     masked;     // The camera did not clear the picture, so what 3D did not draw (no depth) is left as it is.
 		int      phase;
 		float    history_weight;
-		float    reproject[16];
+		matrix4x4    reproject;
 	};
 
 
@@ -649,7 +649,7 @@ namespace bb::gfx {
 		draw_list*   list;
 		const float* view;
 		const float* origin; // Where the camera is, which positions are relative to on the GPU.
-		const float* planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
+		const vector4* planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
 		float        camera_growth; // How much longer than 1 the axes of the camera are (at least 1), which sprites that face it are scaled by.
 	};
 
