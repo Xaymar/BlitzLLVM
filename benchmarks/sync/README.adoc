@@ -1,0 +1,22 @@
+= syncbench
+
+A C++ microbenchmark for the synchronization the runtime uses: locks (uncontended and contended), the wake-up of a sleeping
+thread, the work pool's `split()` (`code_runtime/source/parallel.hpp`) and queues (mutex + condition variable against a
+lock-free MPMC ring). It does not use the runtime; it compares candidates.
+
+Windows (llvm-mingw or MSYS2 CLANG64):
+
+----
+clang++ -O2 -std=c++20 syncbench.cpp -o syncbench.exe -static -lsynchronization -lwinpthread
+----
+
+Linux:
+
+----
+clang++ -O2 -std=c++20 syncbench.cpp -o syncbench -pthread
+----
+
+`syncbench [seconds per test] [max threads] [tests]`, tests being letters of `ucwpq` (uncontended, contended, wake-up, pool,
+queues). On Windows, pthreads4w (pthreads-win32 3.0, what OBS ships as w32-pthreads) is included when `pthreadGC3.dll` is
+next to the exe; build it from the pthreads4w sources with
+`clang -O2 -shared -include stdint.h -D__PTW32_BUILD_INLINED -D__PTW32_CLEANUP_C -DHAVE_CONFIG_H -I. pthread.c -o pthreadGC3.dll`.
