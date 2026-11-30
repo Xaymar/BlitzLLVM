@@ -128,6 +128,7 @@ target_sources(blitzrt PRIVATE
 	"source/collision_internal.hpp"
 	"source/math_vector.hpp"
 	"source/math_matrix.hpp"
+	"source/math_quaternion.hpp"
 	"source/picking.cpp"
 	"source/collision_physics.cpp"
 	"source/physics_mesh.cpp"

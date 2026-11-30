@@ -588,8 +588,7 @@ namespace {
 			float*     world = nullptr;
 			if (!hierarchy) {
 				world = static_cast<float*>(bb_malloc(16 * sizeof(float)));
-				matrix4x4 local;
-				compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
+				matrix4x4 local = compose(n.pos, n.scale, n.rot);
 				if (n.parent >= 0) {
 					mat_multiply(world, models[uint32_t(n.parent)], local.data());
 				} else {
@@ -613,9 +612,7 @@ namespace {
 	{
 		e.position = n.pos;
 		e.scale = n.scale;
-		matrix4x4 matrix;
-		vector3   unit = { 1, 1, 1 };
-		compose(matrix.data(), n.pos.data(), unit.data(), n.rot);
+		matrix4x4 matrix = compose(n.pos, { 1, 1, 1 }, n.rot);
 		euler_from_matrix(matrix.data(), e.rotation.data());
 	}
 
@@ -671,20 +668,15 @@ namespace {
 			node->is_bone   = n.is_bone;
 			node->pos = n.pos;
 			node->scale = n.scale;
-			memcpy(node->rot, n.rot, sizeof(n.rot));
+			node->rot       = n.rot;
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
 			copy_buffer(node->rot_keys, n.rot_keys);
 			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone;
 
 			// Where the node is in the model when nothing moves.
-			matrix4x4 local;
-			compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
-			if (n.parent >= 0) {
-				mat_multiply(node->bind_model.data(), anim->nodes[uint32_t(n.parent)]->bind_model.data(), local.data());
-			} else {
-				node->bind_model = local;
-			}
+			matrix4x4 local  = compose(n.pos, n.scale, n.rot);
+			node->bind_model = (n.parent >= 0) ? anim->nodes[uint32_t(n.parent)]->bind_model * local : local;
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
 			} else {
@@ -738,15 +730,11 @@ namespace {
 				skin->mesh_node = int(i);
 				for (uint32_t v = 0; v < ids.size; v++) {
 					vertex_info const& original = n.vertices[ids[v]];
-					for (int k = 0; k < 3; k++) {
-						skin->bind_position.push(original.pos[k]);
-					}
+					skin->bind_position.push(original.pos);
 					vertex3d const& built = surf->vertices[v];
 					vector3         built_normal;
 					built.get_normal(built_normal.data());
-					skin->bind_normal.push(built_normal[0]);
-					skin->bind_normal.push(built_normal[1]);
-					skin->bind_normal.push(built_normal[2]);
+					skin->bind_normal.push(built_normal);
 				}
 				for (uint32_t v = 0; v < ids.size; v++) {
 					skin->start.push(skin->bone.size);

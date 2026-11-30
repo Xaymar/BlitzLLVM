@@ -43,7 +43,7 @@ namespace bb {
 
 	struct key4 {
 		float frame;
-		float q[4]; // w, x, y, z
+		quaternion q;
 	};
 
 	// What is known about the keys of one channel of a node, so that finding the keys of a frame does not read all of them: whether they
@@ -64,12 +64,19 @@ namespace bb {
 		bool  user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
 		vector3 pos = { 0, 0, 0 };
 		vector3 scale = { 1, 1, 1 };
-		float rot[4]   = { 1, 0, 0, 0 };
+		quaternion        rot       = { 1, 0, 0, 0 };
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
 		mutable key_cache pos_cache, scale_cache, rot_cache;
 		matrix4x4 bind_model;    // Where the node is in the model, when nothing is animated.
 		matrix4x4 inverse_bind;
+	};
+
+	// Where a node is at a time.
+	struct node_pose {
+		vector3    pos;
+		vector3    scale;
+		quaternion rot;
 	};
 
 	struct seq_range {
@@ -86,26 +93,26 @@ namespace bb {
 		int               sequence  = 0;
 		float             time      = 0;
 		float             direction = 1;
-		// A change from the pose a model had to the first pose of its new animation: where each node was (position, scale and
-		// rotation, ten floats), how many frames the change takes and how many have gone by.
-		buffer<float>     trans_from;
+		// A change from the pose a model had to the first pose of its new animation: where each node was, how many frames the
+		// change takes and how many have gone by.
+		buffer<node_pose> trans_from;
 		float             trans_length = 0, trans_time = 0;
 	};
 
 	// For each vertex of a surface: where it was and by which bones it is moved.
 	struct skin_data {
-		using vertex_floats = buffer<float, vertex_alignment>; // Per vertex, so aligned like the vertices.
+		using vertex_vectors        = buffer<vector3, vertex_alignment>; // One per vertex, so aligned like the vertices.
 		int               mesh_node = 0;
-		vertex_floats     bind_position; // 3 per vertex
-		vertex_floats     bind_normal;   // 3 per vertex
+		vertex_vectors    bind_position;
+		vertex_vectors    bind_normal;
 		buffer<uint32_t>  start;         // Where the weights of a vertex start, one more than there are vertices.
 		buffer<int>       bone;          // Node index
 		buffer<float>     weight;
 		// The bind pose in the space of the model (bind_position and bind_normal turned by the bind matrix of the mesh node), which
 		// only has to be worked out once. It is made the first time the model is posed.
 		bool              posed = false;
-		vertex_floats     posed_position;
-		vertex_floats     posed_normal;
+		vertex_vectors    posed_position;
+		vertex_vectors    posed_normal;
 	};
 
 	template<typename T, size_t Align>
@@ -124,8 +131,8 @@ namespace bb {
 
 namespace bb::anim {
 	[[noreturn]] void fail(const char* what);
-	/** The matrix for a position, a scale and a quaternion (w, x, y, z). */
-	void compose(float* m, const float* pos, const float* scale, const float* q);
+	/** The matrix for a position, a scale and a rotation. */
+	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q);
 	/** The animation of the model that an entity is part of: the closest one above it that has one. */
 	animation* animation_of(int handle);
 } // namespace bb::anim

@@ -827,7 +827,7 @@ namespace {
 		for (uint32_t k = 0; k < rot.count(); k++) {
 			key4 key = {};
 			key.frame = rot.at(k)[0];
-			quaternion_of(turns.data + k * 9, key.q);
+			quaternion_of(turns.data + k * 9, key.q.data());
 			out.rot_keys.push(key);
 		}
 		turns.release();
@@ -869,7 +869,7 @@ namespace {
 	{
 		swap_point(pos, out.pos.data());
 		swap_point(scale, out.scale.data());
-		quaternion_of(rotation, out.rot);
+		quaternion_of(rotation, out.rot.data());
 		for (uint32_t k = 0; k < tag.pos.count(); k++) {
 			key3 key = { tag.pos.at(k)[0] - shift, {} };
 			swap_point(tag.pos.at(k) + 1, key.v.data());
@@ -903,7 +903,7 @@ namespace {
 		}
 		for (uint32_t k = 0; k < tag.roll.count(); k++) frames.push(tag.roll.at(k)[0]);
 
-		auto turn = [&](float frame, float* q) {
+		auto turn = [&](float frame, quaternion& q) {
 			vector3 p, t;
 			float   r = roll;
 			p         = pos;
@@ -916,7 +916,7 @@ namespace {
 			vector3 pb, tb;
 			swap_point(p.data(), pb.data());
 			swap_point(t.data(), tb.data());
-			look_at(pb.data(), tb.data(), r, q);
+			look_at(pb.data(), tb.data(), r, q.data());
 		};
 
 		if (tag.pos.count() <= 1 && (!target || target->pos.count() <= 1) && tag.roll.count() <= 1) {
@@ -940,7 +940,7 @@ namespace {
 				out.rot_keys.push(key);
 			}
 			if (out.rot_keys.size) {
-				memcpy(out.rot, out.rot_keys[0].q, sizeof(out.rot));
+				out.rot = out.rot_keys[0].q;
 			}
 		}
 		frames.release();

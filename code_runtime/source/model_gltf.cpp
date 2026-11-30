@@ -664,7 +664,7 @@ namespace {
 			if (node->name && node->name[0]) {
 				n->name = duplicate(node->name);
 			}
-			node_transform(*node, n->pos.data(), n->scale.data(), n->rot);
+			node_transform(*node, n->pos.data(), n->scale.data(), n->rot.data());
 			m.nodes.push(n);
 			int index       = int(m.nodes.size) - 1;
 			node_map[node]  = index;
@@ -750,8 +750,7 @@ namespace {
 			while (binds.size() <= index) {
 				uint32_t   i = uint32_t(binds.size());
 				node_info& n = *m.nodes[i];
-				matrix4x4  local;
-				compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
+				matrix4x4  local = compose(n.pos, n.scale, n.rot);
 				matrix4x4 world;
 				if (n.parent >= 0) {
 					mat_multiply(world.data(), binds[size_t(n.parent)].data(), local.data());
@@ -935,7 +934,8 @@ namespace {
 						if (multiple) {
 							sample rest = {};
 							if (path == 0) memcpy(rest.v, node.pos.data(), sizeof(node.pos));
-							if (path == 1) memcpy(rest.v, node.rot, sizeof(node.rot));
+							if (path == 1)
+								memcpy(rest.v, node.rot.data(), sizeof(node.rot));
 							if (path == 2) memcpy(rest.v, node.scale.data(), sizeof(node.scale));
 							rest.frame = animation.start;
 							run.push_back(rest);
@@ -1013,7 +1013,7 @@ namespace {
 					if (path == 1) {
 						key4 k;
 						k.frame = s.frame;
-						memcpy(k.q, s.v, sizeof(k.q));
+						k.q     = quaternion::from(s.v);
 						node.rot_keys.push(k);
 					} else {
 						key3 k;
