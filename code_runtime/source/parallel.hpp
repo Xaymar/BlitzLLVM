@@ -13,15 +13,20 @@
 #pragma once
 // A few threads that split work over ranges, for work that is the same for every element: BLITZLLVM_THREADS is how many threads work (the one
 // that asks included, 1 turns it off), by default half of the cores, at most 8. Only the thread that renders asks for work.
+//
+// The helpers sleep on a counter that changes with every split (WaitOnAddress on Windows, a futex on Linux) instead of a condition
+// variable, so a split takes no lock and wakes them with one call. They do not spin before they sleep: splits come one or a few
+// per frame, and spinning helpers cost the next split 4 to 5 times more at 8 threads (benchmarks/sync).
 
 #include <algorithm>
-#include <condition_variable>
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <thread>
 
 #include "affinity.h"
 #include "environment.h"
+#include "wait_address.hpp"
 
 namespace bb {
 	class work_pool {
@@ -70,48 +75,41 @@ namespace bb {
 		void run(void (*job)(uint32_t, void*), void* user)
 		{
 			std::lock_guard<std::mutex> only(run_lock_);
-			{
-				std::lock_guard<std::mutex> lock(mutex_);
-				job_       = job;
-				user_      = user;
-				remaining_ = count_ - 1;
-				generation_++;
-			}
-			start_.notify_all();
+			job_  = job;
+			user_ = user;
+			remaining_.store(count_ - 1, std::memory_order_relaxed);
+			generation_.fetch_add(1, std::memory_order_release); // Hands over job_ and user_ with it.
+			address_wake_all(generation_);
 			job(0, user);
-			std::unique_lock<std::mutex> lock(mutex_);
-			done_.wait(lock, [this] { return remaining_ == 0; });
+			for (uint32_t left; (left = remaining_.load(std::memory_order_acquire)) != 0;) {
+				address_wait(remaining_, left);
+			}
 		}
 
 		void loop(uint32_t thread)
 		{
-			uint64_t seen = 0;
+			// A split waits for every helper before it returns, so a helper is never more than one split behind.
+			uint32_t seen = 0;
 			for (;;) {
-				void (*job)(uint32_t, void*);
-				void* user;
-				{
-					std::unique_lock<std::mutex> lock(mutex_);
-					start_.wait(lock, [&] { return generation_ != seen; });
-					seen = generation_;
-					job  = job_;
-					user = user_;
+				uint32_t now;
+				while ((now = generation_.load(std::memory_order_acquire)) == seen) {
+					address_wait(generation_, seen);
 				}
-				job(thread, user);
-				{
-					std::lock_guard<std::mutex> lock(mutex_);
-					remaining_--;
+				seen = now;
+				job_(thread, user_);
+				if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+					address_wake_one(remaining_);
 				}
-				done_.notify_all();
 			}
 		}
 
-		uint32_t                count_ = 1;
-		std::mutex              run_lock_, mutex_;
-		std::condition_variable start_, done_;
-		uint64_t                generation_ = 0;
-		uint32_t                remaining_  = 0;
-		void (*job_)(uint32_t, void*)       = nullptr;
-		void* user_                         = nullptr;
+		uint32_t   count_ = 1;
+		std::mutex run_lock_; // Only one split at a time.
+		// What the helpers read when they wake, on a cache line of its own, apart from what they write when they are done.
+		alignas(64) std::atomic<uint32_t> generation_{ 0 };
+		void (*job_)(uint32_t, void*) = nullptr;
+		void* user_                   = nullptr;
+		alignas(64) std::atomic<uint32_t> remaining_{ 0 };
 	};
 
 	inline work_pool& pool()
