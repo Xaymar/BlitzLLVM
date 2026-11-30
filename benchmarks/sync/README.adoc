@@ -21,5 +21,10 @@ queues). On Windows, pthreads4w (pthreads-win32 3.0, what OBS ships as w32-pthre
 next to the exe; build it from the pthreads4w sources with
 `clang -O2 -shared -include stdint.h -D__PTW32_BUILD_INLINED -D__PTW32_CLEANUP_C -DHAVE_CONFIG_H -I. pthread.c -o pthreadGC3.dll`.
 
+The wake-up, pool and queue tests also try a short wait before sleeping: PAUSE, AMD `MONITORX`/`MWAITX` (Zen 1 and later)
+and Intel `UMONITOR`/`UMWAIT` (WAITPKG, Tremont / Alder Lake and later), each for 2 or 20 microseconds. The instructions are
+found with CPUID once at start, and rows show `n/a` on CPUs without them. With work between pool splits, a second table shows
+how long the asking thread took for that work, which is where waiting helpers slow down the other half of an SMT core.
+
 `rtbench.cpp` measures the runtime's own work pool and allocator; `build_ab.sh <before ref> <after ref>` builds it against the
 files of two git refs, for an A/B on one machine.
