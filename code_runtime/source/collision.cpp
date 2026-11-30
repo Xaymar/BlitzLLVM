@@ -37,7 +37,7 @@
 #include "scene_internal.hpp"
 
 extern "C" {
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 void bb_animation_update(float speed);
 void bb_sound_update(void);
 }

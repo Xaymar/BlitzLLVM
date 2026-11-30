@@ -32,7 +32,7 @@
 #include "path.h"
 
 extern "C" {
-void    bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
 int32_t bb_load_texture(const char* file, int32_t flags);
 void    bb_light_cone_angles(int32_t handle, float inner, float outer);
 int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels);

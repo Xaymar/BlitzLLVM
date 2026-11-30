@@ -29,7 +29,7 @@
 #include "runtime_internal.h"
 #include "environment.h"
 
-extern void    bb_runtime_error(const char* message);
+extern __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
 extern int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port);
 extern void    bb_close_tcp_stream(int32_t handle);
 extern int32_t bb_create_tcp_server(int32_t port);

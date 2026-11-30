@@ -31,7 +31,7 @@
 #include "environment.h"
 #include "sound_effects.h"
 
-extern void bb_runtime_error(const char* message);
+extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 extern void* bb_malloc_or_fail(size_t size);
 extern void* bb_realloc_or_fail(void* ptr, size_t size);
 extern int  bb_entity_world_matrix(int32_t handle, float* matrix);

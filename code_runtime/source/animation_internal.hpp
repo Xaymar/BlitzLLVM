@@ -27,7 +27,7 @@
 #include "scene.hpp"
 
 extern "C" {
-void    bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
 int32_t bb_load_texture_flags(const char* file, int32_t flags);
 int32_t bb_texture_loading(int32_t handle);
 int32_t bb_filter_texture_flags(const char* file, int32_t flags);

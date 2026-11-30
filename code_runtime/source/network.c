@@ -50,7 +50,7 @@ typedef int bb_socket;
 #include "streams.h"
 #include "runtime_internal.h"
 
-extern void        bb_runtime_error(const char* message);
+extern __attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);
 extern const char* bb_str_from_i64(int64_t v);
 
 #define BB_MAX_HOST_IPS 64

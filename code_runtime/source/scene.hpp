@@ -30,7 +30,7 @@
 //
 // This part knows nothing about the GPU. graphics.cpp draws what is in here.
 
-extern "C" void bb_runtime_error(const char* message);
+extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace bb {
 	using blitzllvm::vector2;

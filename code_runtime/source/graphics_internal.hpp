@@ -43,7 +43,7 @@ int32_t bb_event_hotkey(int32_t scan, int32_t mods);
 int32_t bb_create_bank(int32_t size);
 void bb_free_bank(int32_t handle);
 uint8_t* bb_bank_data(int32_t handle, int32_t* size);
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 void bb_sound_update(void);
 void bb_movie_update(void);
 int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius);

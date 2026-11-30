@@ -26,7 +26,7 @@
 #include "path.h"
 
 extern "C" {
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
 namespace bb {
