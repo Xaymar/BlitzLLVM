@@ -83,3 +83,74 @@ def steady_peak(samples, start=4000, length=30000):
 	if not loud:
 		return 0
 	return max(abs(v) for v in samples[loud[0] + start : loud[0] + start + length])
+
+
+def analyze(samples):
+	loud = [i for i, v in enumerate(samples) if abs(v) > 300]
+	if not loud:
+		return 0.0, 0.0, 0
+	segment = samples[loud[0] + 4000 : loud[0] + 34000]
+	crossings = [i for i in range(1, len(segment)) if segment[i - 1] < 0 <= segment[i]]
+	frequency = OUTPUT_RATE * (len(crossings) - 1) / (crossings[-1] - crossings[0]) if len(crossings) > 2 else 0.0
+	# A gap or a click is a jump the smooth tone does not have.
+	d2 = [abs(segment[i + 1] - 2 * segment[i] + segment[i - 1]) for i in range(1, len(segment) - 1)]
+	smoothness = max(d2) / max(1, sorted(d2)[len(d2) // 2])
+	return frequency, smoothness, (loud[-1] - loud[0]) / OUTPUT_RATE
+
+
+def crossings_frequency(segment):
+	crossings = [i for i in range(1, len(segment)) if segment[i - 1] < 0 <= segment[i]]
+	return OUTPUT_RATE * (len(crossings) - 1) / (crossings[-1] - crossings[0]) if len(crossings) > 2 else 0.0
+
+
+def samples_after(samples, start, length):
+	"""The pitch of a stretch of the sound, from `start` seconds after it got loud, so that the shift has settled."""
+	loud = [i for i, v in enumerate(samples) if abs(v) > 300]
+	first = loud[0] + int(start * OUTPUT_RATE)
+	return crossings_frequency(samples[first : first + int(length * OUTPUT_RATE)])
+
+
+def largest_step(samples):
+	"""The largest change from one sample to the next, from 4000 samples after the sound starts (it starts mid-block) for 30000 samples
+	(0.68 s), which holds the change made 300 ms in. The end of the render is left out: what the device writes while the program exits is
+	not part of the test."""
+	loud = [i for i, v in enumerate(samples) if abs(v) > 30]
+	if not loud:
+		return 0
+	start = loud[0] + 4000
+	end = min(len(samples) - 1, start + 30000)
+	steps = [(abs(samples[i + 1] - samples[i]), i - loud[0]) for i in range(start, end)]
+	step, at = max(steps) if steps else (0, 0)
+	if step > 2000:  # Where it was, for a failure: in samples after the start of the sound, of how many it played.
+		print("     largest step at sample %d after the start, %d samples after the start in all" % (at, len(samples) - loud[0]))
+	return step
+
+
+def bursts(samples, window=441):
+	"""The loudest sample of every 10 ms, from the start of the sound."""
+	loud = [i for i, v in enumerate(samples) if abs(v) > 30]
+	if not loud:
+		return []
+	return [max(abs(v) for v in samples[i : i + window]) for i in range(loud[0], len(samples) - window, window)]
+
+
+def blips():
+	"""Writes blip.wav, a short sound (10 cycles, 23 ms), and late_blip.wav, the same blip after 0.3 s of silence, for the tests that change
+	the channel after PlaySound: the mixer plays a block of about 23 ms whenever it wants, so on a busy machine it can play all of blip.wav
+	before the next line of the program has run."""
+	tone("blip.wav", 22050, 1, 16, cycles=10)
+	with wave.open("blip.wav", "rb") as source:
+		blip = source.readframes(source.getnframes())
+	with wave.open("late_blip.wav", "wb") as out:
+		out.setnchannels(1)
+		out.setsampwidth(2)
+		out.setframerate(22050)
+		out.writeframes(bytes(2 * int(22050 * 0.3)) + blip)
+
+
+# Effects on buses (BlitzLLVM), for audio_effects_*.py.
+FX = 'Include "<audio.bb>"\nb = CreateAudioBus()\nSoundBus s, b\ne = AddAudioEffect(b, BB_EFFECT_%s)\n'
+
+
+def fx_setup(effect, *params):
+	return FX % effect + "".join("AudioEffectParam e, BB_EFFECTPARAM_%s, %s\n" % (name, value) for name, value in params)
