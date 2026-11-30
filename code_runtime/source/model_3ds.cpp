@@ -870,12 +870,12 @@ namespace {
 		quaternion_of(rotation, out.rot);
 		for (uint32_t k = 0; k < tag.pos.count(); k++) {
 			key3 key = { tag.pos.at(k)[0] - shift, {} };
-			swap_point(tag.pos.at(k) + 1, key.v);
+			swap_point(tag.pos.at(k) + 1, key.v.data());
 			out.pos_keys.push(key);
 		}
 		for (uint32_t k = 0; k < tag.scale.count(); k++) {
 			key3 key = { tag.scale.at(k)[0] - shift, {} };
-			swap_point(tag.scale.at(k) + 1, key.v);
+			swap_point(tag.scale.at(k) + 1, key.v.data());
 			out.scale_keys.push(key);
 		}
 		set_rotation_keys(out, tag.rot);

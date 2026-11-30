@@ -38,7 +38,7 @@ void    bb_name_entity(int32_t handle, const char* name);
 namespace bb {
 	struct key3 {
 		float frame;
-		float v[3];
+		vector3 v;
 	};
 
 	struct key4 {
@@ -62,14 +62,14 @@ namespace bb {
 		bool  has_mesh = false;
 		bool  is_bone  = false;
 		bool  user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
-		float pos[3]   = { 0, 0, 0 };
-		float scale[3] = { 1, 1, 1 };
+		vector3 pos = { 0, 0, 0 };
+		vector3 scale = { 1, 1, 1 };
 		float rot[4]   = { 1, 0, 0, 0 };
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
 		mutable key_cache pos_cache, scale_cache, rot_cache;
-		float bind_model[16];    // Where the node is in the model, when nothing is animated.
-		float inverse_bind[16];
+		matrix4x4 bind_model;    // Where the node is in the model, when nothing is animated.
+		matrix4x4 inverse_bind;
 	};
 
 	struct seq_range {

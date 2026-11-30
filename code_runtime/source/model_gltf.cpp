@@ -1019,7 +1019,7 @@ namespace {
 					} else {
 						key3 k;
 						k.frame = s.frame;
-						memcpy(k.v, s.v, sizeof(k.v));
+						memcpy(k.v.data(), s.v, sizeof(k.v));
 						(path == 0 ? node.pos_keys : node.scale_keys).push(k);
 					}
 				}
