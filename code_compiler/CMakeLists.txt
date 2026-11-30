@@ -379,6 +379,12 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 		set_tests_properties("${_PREFIX}-compile-${_NAME}" PROPERTIES FIXTURES_SETUP "${_PREFIX}-${_NAME}" LABELS "suite")
 		add_test(NAME "${_PREFIX}-run-${_NAME}" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
 		set_tests_properties("${_PREFIX}-run-${_NAME}" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite")
+		if(WIN32 AND _NAME STREQUAL "blitz3d_mesh_every_frame_pixels")
+			# About 500 Flip 0 in a row. The software Vulkan driver of the Windows CI, Mesa's lavapipe 25.2.5, reads address 0 inside
+			# vkAcquireNextImageKHR now and then when the CPU is oversubscribed (Irkela, 4 cores, 8 runs at once: 8 of 200 crashed; the
+			# validation layer finds nothing wrong with the calls; lavapipe 26.2.4 does not crash but breaks other tests). Alone it does not.
+			set_property(TEST "${_PREFIX}-run-${_NAME}" PROPERTY RUN_SERIAL TRUE)
+		endif()
 		if(_NAME STREQUAL "blitz3d_many_lights_pixels")
 			# Makes the runtime check the lights that the cells of the view pick against those of all lights.
 			set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY ENVIRONMENT "BLITZLLVM_DEBUG_CHECK_LIGHTS=1")
