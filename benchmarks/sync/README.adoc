@@ -20,3 +20,6 @@ clang++ -O2 -std=c++20 syncbench.cpp -o syncbench -pthread
 queues). On Windows, pthreads4w (pthreads-win32 3.0, what OBS ships as w32-pthreads) is included when `pthreadGC3.dll` is
 next to the exe; build it from the pthreads4w sources with
 `clang -O2 -shared -include stdint.h -D__PTW32_BUILD_INLINED -D__PTW32_CLEANUP_C -DHAVE_CONFIG_H -I. pthread.c -o pthreadGC3.dll`.
+
+`rtbench.cpp` measures the runtime's own work pool and allocator; `build_ab.sh <before ref> <after ref>` builds it against the
+files of two git refs, for an A/B on one machine.
