@@ -165,7 +165,7 @@ namespace bb::gfx {
 		begin_commands();
 		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
 		const vector4 color = { r, gr, b, 1.0f };
-		bb::rhi::clear_image(uint64_t(s->chain.images[index]), color.data(), 1, 1);
+		bb::rhi::clear_image(uint64_t(s->chain.images[index]), color, 1, 1);
 		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::copy_dst, bb::rhi::image_state::present);
 		submit_commands(s->acquired, uint64_t(s->chain.done[index]));
 

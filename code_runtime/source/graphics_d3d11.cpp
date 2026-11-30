@@ -603,8 +603,8 @@ namespace bb::gfx {
 			c->PSSetShader(p->ps, nullptr, 0);
 			c->IASetInputLayout(p->layout);
 			c->IASetPrimitiveTopology((p->desc.primitives == bb::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			static const float factor[4] = { 1, 1, 1, 1 };
-			c->OMSetBlendState(p->blend, factor, 0xFFFFFFFFu);
+			static const vector4 factor = { 1, 1, 1, 1 };
+			c->OMSetBlendState(p->blend, factor.data(), 0xFFFFFFFFu);
 			uint32_t ds = p->desc.depth ? ((dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u)) : 0u;
 			if (p->desc.depth && dx.pass_stencil && dx.stencil.enable) {
 				c->OMSetDepthStencilState(stencil_state_for(p->desc), dx.stencil.reference);
@@ -1305,7 +1305,7 @@ namespace bb::rhi::d3d11 {
 		desc.MipLODBias     = s.lod_bias;
 		desc.MaxAnisotropy  = anisotropic ? UINT(std::min(std::max(s.anisotropy, 1.0f), 16.0f)) : 1;
 		desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-		memcpy(desc.BorderColor, s.border, sizeof(desc.BorderColor));
+		memcpy(desc.BorderColor, s.border.data(), sizeof(desc.BorderColor));
 		desc.MinLOD = s.lod_min;
 		desc.MaxLOD = (s.lod_max < s.lod_min) ? s.lod_min : s.lod_max; // lod_max 0 is the first level only.
 		ID3D11SamplerState* state = nullptr;
@@ -1576,10 +1576,10 @@ namespace bb::rhi::d3d11 {
 			uint8_t             saved_push[32];
 			memcpy(saved_push, dx.push_data, sizeof(saved_push));
 
-			float scale[2] = { 1.0f / float(dst_w), 1.0f / float(dst_h) };
-			float mask[4]  = { -1, -1, -1, 0 }; // Nothing is made see-through.
-			memcpy(dx.push_data, scale, sizeof(scale));
-			memcpy(dx.push_data + 16, mask, sizeof(mask));
+			vector2 scale = { 1.0f / float(dst_w), 1.0f / float(dst_h) };
+			vector4 mask = { -1, -1, -1, 0 }; // Nothing is made see-through.
+			memcpy(dx.push_data, scale.data(), sizeof(scale));
+			memcpy(dx.push_data + 16, mask.data(), sizeof(mask));
 			dx.push_dirty = true;
 
 			vertex corners[6];
@@ -1693,7 +1693,7 @@ namespace bb::rhi::d3d11 {
 			apply_pass_state();
 			for (uint32_t i = 0; i < desc.color_count; i++) {
 				if (dx.colors[i] && dx.colors[i]->rtv && (desc.colors[i].load == load_op::clear)) {
-					dx.context->ClearRenderTargetView(dx.colors[i]->rtv, desc.colors[i].clear);
+					dx.context->ClearRenderTargetView(dx.colors[i]->rtv, desc.colors[i].clear.data());
 				}
 			}
 			if (dx.depth_view && dx.depth_view->dsv && !dx.depth_read_only && (desc.depth.load == load_op::clear)) {
@@ -1729,16 +1729,16 @@ namespace bb::rhi::d3d11 {
 		void set_depth_write(bool enable) { dx.depth_write = enable; }
 		void set_stencil(const bb::rhi::stencil_state& state) { dx.stencil = state; }
 
-		void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h)
+		void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 		{
 			if (!dx.colors[0] || !dx.colors[0]->rtv) {
 				return;
 			}
 			if ((x <= 0) && (y <= 0) && (uint32_t(x + w) >= dx.pass_w) && (uint32_t(y + h) >= dx.pass_h)) {
-				dx.context->ClearRenderTargetView(dx.colors[0]->rtv, rgba);
+				dx.context->ClearRenderTargetView(dx.colors[0]->rtv, rgba.data());
 			} else if (dx.context1) {
 				D3D11_RECT rect = { LONG(x), LONG(y), LONG(x + w), LONG(y + h) };
-				dx.context1->ClearView(dx.colors[0]->rtv, rgba, &rect, 1);
+				dx.context1->ClearView(dx.colors[0]->rtv, rgba.data(), &rect, 1);
 			} else {
 				fail("internal error: a part of a colour attachment was asked to be cleared, which this Direct3D 11 device cannot do (it has no ClearView).");
 			}
@@ -1807,8 +1807,8 @@ namespace bb::rhi::d3d11 {
 			c->PSSetShader(nullptr, nullptr, 0);
 			c->IASetInputLayout(nullptr);
 			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			static const float factor[4] = { 1, 1, 1, 1 };
-			c->OMSetBlendState(dx.clear_blend, factor, 0xFFFFFFFFu);
+			static const vector4 factor = { 1, 1, 1, 1 };
+			c->OMSetBlendState(dx.clear_blend, factor.data(), 0xFFFFFFFFu);
 			c->OMSetDepthStencilState(state, reference);
 			c->RSSetState(dx.clear_raster);
 			c->Draw(3, 0);
@@ -1889,14 +1889,14 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers)
+		void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 		{
 			const d3d_image*   target = image_of(image);
 			const format_info* info   = info_of(target->format);
 			for (uint32_t mip = 0; mip < mips; mip++) {
 				for (uint32_t layer = 0; layer < layers; layer++) {
 					ID3D11RenderTargetView* rtv = make_rtv(target, info, mip, layer);
-					dx.context->ClearRenderTargetView(rtv, rgba);
+					dx.context->ClearRenderTargetView(rtv, rgba.data());
 					release(rtv);
 				}
 			}
@@ -2111,9 +2111,9 @@ namespace bb::rhi::d3d11 {
 	void set_stencil(const stencil_state& state) { record([=] { direct::set_stencil(state); }); }
 	format depth_stencil_format() { return format::d32f_s8; } // Every Direct3D 11 device has it.
 
-	void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h)
+	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		const float* color = keep(rgba, 4);
+		vector4 color = rgba;
 		record([=] { direct::clear_color(color, x, y, w, h); });
 	}
 
@@ -2134,9 +2134,9 @@ namespace bb::rhi::d3d11 {
 		record([=] { direct::blit_image(src, dst, copies, count, mode); });
 	}
 
-	void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers)
+	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 	{
-		const float* color = keep(rgba, 4);
+		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
 	}
 

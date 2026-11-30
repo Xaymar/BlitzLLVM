@@ -21,7 +21,13 @@
 #include <functional>
 #include <vector>
 
+#include "math_vector.hpp"
+
 namespace bb::rhi {
+	using blitzllvm::vector2;
+	using blitzllvm::vector3;
+	using blitzllvm::vector4;
+
 	/** What a buffer is used for, any of them together. */
 	enum buffer_usage : uint32_t {
 		vertex_data          = 1u << 0,
@@ -175,8 +181,8 @@ namespace bb::rhi {
 	struct shader_constants {
 		bool  dither = false;
 		float factor[5]{};
-		float limit[2]{};
-		float scale[3]{};
+		vector2 limit{};
+		vector3 scale{};
 		bool  palette = false;
 		float bayer_levels = 0;
 		float multiply     = 1;
@@ -290,7 +296,7 @@ namespace bb::rhi {
 		filter min = filter::nearest, mag = filter::nearest, mip = filter::nearest;
 		wrap   address[3] = { wrap::clamp, wrap::clamp, wrap::clamp }; // U, V, W.
 		float  anisotropy = 1.0f;
-		float  border[4]  = { 0.0f, 0.0f, 0.0f, 1.0f }; // Red, green, blue, alpha where the address mode is border.
+		vector4 border = { 0.0f, 0.0f, 0.0f, 1.0f }; // Red, green, blue, alpha where the address mode is border.
 		float  lod_bias = 0.0f, lod_min = 0.0f, lod_max = 0.0f; // lod_max 0 is the first level only.
 
 		bool operator==(const sampler_desc& o) const;
@@ -388,7 +394,7 @@ namespace bb::rhi {
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count);
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode);
 	/** Clears the levels and layers of a colour image (in the copy_dst state) to a colour. */
-	void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers);
+	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers);
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count);
 	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count);
 
@@ -443,7 +449,7 @@ namespace bb::rhi {
 		load_op  load  = load_op::load;
 		bool     store = true;
 		bool     read_only = false; // Depth only: the pass reads it (a depth fade) and does not write.
-		float    clear[4] = { 0, 0, 0, 0 };
+		vector4 clear = { 0, 0, 0, 0 };
 	};
 
 	/** A pass: the attachments it draws to, the area it covers, and the first viewport and scissor (the viewport is in pixels as floats, the scissor in whole pixels). */
@@ -454,7 +460,7 @@ namespace bb::rhi {
 		bool            has_depth = false;
 		uint8_t         stencil_clear = 0; // When the depth attachment has stencil and is cleared (depth.load), what the stencil is cleared to; loaded and stored like the depth otherwise.
 		uint32_t        width = 0, height = 0;      // The area of the images.
-		float           viewport[4] = { 0, 0, 0, 0 }; // x, y, width, height.
+		vector4 viewport = { 0, 0, 0, 0 }; // x, y, width, height.
 		int32_t         scissor[4]  = { 0, 0, 0, 0 }; // x, y, width, height.
 	};
 
@@ -496,7 +502,7 @@ namespace bb::rhi {
 	format depth_stencil_format();
 
 	/** Clears the colour attachment 0 of the pass (within the rectangle x, y, w, h) or its depth. */
-	void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h);
+	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h);
 	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h);
 	/** Clears the stencil of the depth attachment of the pass within the rectangle, if it has stencil. */
 	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h);

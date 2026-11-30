@@ -1103,7 +1103,7 @@ namespace bb::rhi::opengl {
 			gl::GetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &most);
 			gl::SamplerParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, s.anisotropy > most ? most : s.anisotropy);
 		}
-		gl::SamplerParameterfv(id, GL_TEXTURE_BORDER_COLOR, s.border);
+		gl::SamplerParameterfv(id, GL_TEXTURE_BORDER_COLOR, s.border.data());
 		sampler_cache.push_back({ s, id });
 		return sampler{ id };
 	}
@@ -1340,11 +1340,11 @@ namespace bb::rhi::opengl {
 		set_scissor(desc.scissor[0], desc.scissor[1], desc.scissor[2], desc.scissor[3]);
 		for (uint32_t i = 0; i < desc.color_count; i++) {
 			if (views[i] && (desc.colors[i].load == load_op::clear)) {
-				clear_attachment(GL_COLOR, GLint(i), desc.colors[i].clear, nullptr);
+				clear_attachment(GL_COLOR, GLint(i), desc.colors[i].clear.data(), nullptr);
 			}
 		}
 		if (views[4] && (desc.depth.load == load_op::clear)) {
-			clear_attachment(GL_DEPTH, 0, desc.depth.clear, nullptr);
+			clear_attachment(GL_DEPTH, 0, desc.depth.clear.data(), nullptr);
 			if (glc.pass_stencil) {
 				clear_stencil_attachment(desc.stencil_clear, nullptr);
 			}
@@ -1414,10 +1414,10 @@ namespace bb::rhi::opengl {
 		}
 	}
 
-	void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h)
+	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		const int32_t rect[4] = { x, y, w, h };
-		clear_attachment(GL_COLOR, 0, rgba, rect);
+		clear_attachment(GL_COLOR, 0, rgba.data(), rect);
 	}
 
 	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h)
@@ -1479,13 +1479,13 @@ namespace bb::rhi::opengl {
 		apply_state();
 	}
 
-	void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers)
+	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 	{
 		const gl_image* target = image_of(image);
 		for (uint32_t mip = 0; mip < mips; mip++) {
 			for (uint32_t layer = 0; layer < layers; layer++) {
 				bind_copy_framebuffer(GL_DRAW_FRAMEBUFFER, target, mip, layer);
-				clear_attachment(GL_COLOR, 0, rgba, nullptr);
+				clear_attachment(GL_COLOR, 0, rgba.data(), nullptr);
 			}
 		}
 	}
@@ -1647,9 +1647,9 @@ namespace bb::rhi::opengl {
 		record([=] { direct::set_depth_write(enable); });
 	}
 
-	void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h)
+	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		const float* color = keep(rgba, 4);
+		vector4 color = rgba;
 		record([=] { direct::clear_color(color, x, y, w, h); });
 	}
 
@@ -1695,9 +1695,9 @@ namespace bb::rhi::opengl {
 		record([=] { direct::blit_image(src, dst, copies, count, mode); });
 	}
 
-	void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers)
+	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 	{
-		const float* color = keep(rgba, 4);
+		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
 	}
 

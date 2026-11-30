@@ -603,7 +603,7 @@ namespace bb::gfx {
 			}
 
 			if (op.kind == OP_CLEAR) {
-				bb::rhi::clear_color(op.color.data(), current.x, current.y, current.w, current.h);
+				bb::rhi::clear_color(op.color, current.x, current.y, current.w, current.h);
 				continue;
 			}
 
@@ -735,7 +735,7 @@ namespace bb::gfx {
 		if (surface().fullscreen) {
 			// Black around the buffer. Whole-number sizes stay sharp, others are smoothed.
 			const vector4 black = { 0, 0, 0, 0 };
-			bb::rhi::clear_image(uint64_t(surface().chain.images[index]), black.data(), 1, 1);
+			bb::rhi::clear_image(uint64_t(surface().chain.images[index]), black, 1, 1);
 			const char* rule = bb_env("BLITZLLVM_FULLSCREEN_FILTER"); // "nearest" or "linear" instead of the choice by size.
 			if (rule && (strcmp(rule, "linear") == 0)) {
 				filter = bb::rhi::filter::linear;
