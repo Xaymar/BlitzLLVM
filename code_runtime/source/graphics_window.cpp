@@ -22,6 +22,10 @@
 #include <atomic>
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 uint32_t bb::gfx::flip_serial = 0;
 
@@ -311,7 +315,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 			fprintf(file, "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int(area.x), int(area.y), int(area.w), int(area.h));
 			int ww = 1, wh = 1;
 			SDL_GetWindowSize(surface().window, &ww, &wh);
-			float points[3][2] = { { 0, 0 }, { float(ww) * 0.5f, float(wh) * 0.5f }, { float(ww - 1), float(wh - 1) } };
+			vector2 points[3] = { { 0, 0 }, { float(ww) * 0.5f, float(wh) * 0.5f }, { float(ww - 1), float(wh - 1) } };
 			for (auto& point : points) {
 				int x, y;
 				window_to_buffer(point[0], point[1], &x, &y);

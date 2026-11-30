@@ -22,6 +22,10 @@
 #include <vector>
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace {
 	float working[3][256]; // What SetGamma changes and GammaRed and the others read.
@@ -37,7 +41,7 @@ namespace {
 	uint8_t         palette[256][3];
 	bool            palette_ready   = false;
 	bool            palette_changed = true; // The lookup texture does not have the palette yet.
-	float           palette_steps[3];       // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
+	vector3 palette_steps;       // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
 	bb::rhi::pipeline_layout palette_layout;
 	bb::rhi::pipeline palette_pipeline;
 	gpu_image        palette_lookup;

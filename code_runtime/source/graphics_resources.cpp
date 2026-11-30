@@ -22,6 +22,10 @@
 #include "shaders.inc"
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace bb::gfx {
 
@@ -390,7 +394,7 @@ namespace bb::gfx {
 			d.address[i] = modes[s.address[i]];
 		}
 		d.anisotropy = s.anisotropy;
-		memcpy(d.border, s.border, sizeof(d.border));
+		memcpy(d.border, s.border.data(), sizeof(d.border));
 		d.lod_bias = s.lod_bias;
 		d.lod_min  = s.lod_min;
 		d.lod_max  = s.lod_max;
@@ -540,8 +544,8 @@ namespace bb::gfx {
 				begin_commands();
 				barrier(fresh.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst, depth);
 				if (!depth) {
-					const float clear[4] = { 0, 0, 0, 0 };
-					bb::rhi::clear_image(uint64_t(fresh.image), clear, recipe->mips, recipe->layers);
+					const vector4 clear = { 0, 0, 0, 0 };
+					bb::rhi::clear_image(uint64_t(fresh.image), clear.data(), recipe->mips, recipe->layers);
 				}
 				barrier(fresh.image, bb::rhi::image_state::copy_dst, layout, depth);
 				fresh.layout = layout;
@@ -738,11 +742,11 @@ namespace bb::gfx {
 		submit_commands();
 		g.op_count     = 0;
 		g.vertex_count = 0;
-		float black[4] = { 0, 0, 0, 1 };
+		vector4 black = { 0, 0, 0, 1 };
 		for (int i = 0; i < 2; i++) {
 			g.target                 = i == 0 ? front_buffer : back_buffer;
 			operation& op            = add_operation(OP_CLEAR, 0, 0);
-			memcpy(op.color, black, sizeof(black));
+			memcpy(op.color.data(), black.data(), sizeof(black));
 			begin_commands();
 			record_operations();
 			submit_commands();

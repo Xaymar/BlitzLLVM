@@ -183,7 +183,7 @@ namespace {
 	}
 
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
-	bool box_may_be_seen(const cell& c, const float* origin, const float* planes, float inflate)
+	bool box_may_be_seen(const cell& c, const float* origin, const vector4* planes, float inflate)
 	{
 		vector3 middle, half;
 		for (int k = 0; k < 3; k++) {
@@ -191,8 +191,8 @@ namespace {
 			half[k]   = 0.5f * (c.hi[k] - c.lo[k]);
 		}
 		for (int plane = 0; plane < 6; plane++) {
-			const float* p = planes + plane * 4;
-			float        reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
+			vector4 const& p     = planes[plane];
+			float          reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
 			if (p[0] * middle[0] + p[1] * middle[1] + p[2] * middle[2] + p[3] < -(inflate + reach + 0.01f)) {
 				return false;
 			}
@@ -299,7 +299,7 @@ static void promote_loose()
 	}
 }
 
-bool bb::grid_visit(const float* planes, const float* origin, float camera_growth, void (*visit)(int, entity&, void*), void* user,
+bool bb::grid_visit(const vector4* planes, const float* origin, float camera_growth, void (*visit)(int, entity&, void*), void* user,
 					bool (*outside)(int, entity&, void*))
 {
 	static const bool disabled = !bb_env_bool("BLITZLLVM_SPATIAL_GRID", true);

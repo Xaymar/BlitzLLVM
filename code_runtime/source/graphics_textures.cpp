@@ -26,6 +26,10 @@
 #include "runtime_internal.h"
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace bb::gfx {
 
@@ -1385,7 +1389,7 @@ void bb_set_texture_sampler(int32_t texture, int32_t handle)
 void bb_set_sampler_border_color(int32_t handle, float r, float g, float b, float a)
 {
 	sampler_entry* s = need_sampler(handle, "SetSamplerBorderColor");
-	float          v[4] = { r, g, b, a };
+	vector4 v = { r, g, b, a };
 	for (int i = 0; i < 4; i++) {
 		s->border[i] = v[i] < 0.0f ? 0.0f : (v[i] > 1.0f ? 1.0f : v[i]);
 	}

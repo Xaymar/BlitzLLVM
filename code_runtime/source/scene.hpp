@@ -452,7 +452,7 @@ namespace bb {
 		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
 		matrix4x4 cam_view_matrix       = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
-		float cam_clip_planes[6][4] = {};   // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
+		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
 		int   cam_clip_enabled      = 0;    // SetCameraClipPlaneEnabled: one bit for each plane.
 		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
 		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
@@ -772,6 +772,6 @@ namespace bb {
 	 * planes are those of the camera, relative to the origin. If outside is not null, it is asked about every mesh that was
 	 * skipped (in debug programs), and has to say whether it can really not be seen.
 	 */
-	bool         grid_visit(const float* planes, const float* origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user,
+	bool         grid_visit(const vector4* planes, const float* origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user,
 							bool (*outside)(int handle, entity& e, void* user));
 } // namespace bb

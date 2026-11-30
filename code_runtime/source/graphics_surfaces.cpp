@@ -20,6 +20,10 @@
 #include "environment.h"
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace {
 	surface_state* extras[max_extra_surfaces]; // Handle n is extras[n - 1].
@@ -160,8 +164,8 @@ namespace bb::gfx {
 
 		begin_commands();
 		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
-		const float color[4] = { r, gr, b, 1.0f };
-		bb::rhi::clear_image(uint64_t(s->chain.images[index]), color, 1, 1);
+		const vector4 color = { r, gr, b, 1.0f };
+		bb::rhi::clear_image(uint64_t(s->chain.images[index]), color.data(), 1, 1);
 		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::copy_dst, bb::rhi::image_state::present);
 		submit_commands(s->acquired, uint64_t(s->chain.done[index]));
 

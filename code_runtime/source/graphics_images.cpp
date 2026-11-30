@@ -22,6 +22,10 @@
 #include "path.h"
 
 using namespace bb::gfx;
+using blitzllvm::matrix4x4;
+using blitzllvm::vector2;
+using blitzllvm::vector3;
+using blitzllvm::vector4;
 
 namespace bb::gfx {
 
@@ -447,14 +451,14 @@ namespace bb::gfx {
 		float x0 = float(dx + g.origin_x), y0 = float(dy + g.origin_y);
 		float x1 = x0 + float(rw) * stretch_x, y1 = y0 + float(rh) * stretch_y;
 
-		float mask[4] = { 0, 0, 0, 0 };
+		vector4 mask = { 0, 0, 0, 0 };
 		if (masked && e->masked) {
 			mask[0] = float(e->mask[0]) / 255.0f;
 			mask[1] = float(e->mask[1]) / 255.0f;
 			mask[2] = float(e->mask[2]) / 255.0f;
 			mask[3] = 1.0f;
 		}
-		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask);
+		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0]      = { x0, y0, u0, v0, 255, 255, 255, 255 };
 		v[1]      = { x1, y0, u1, v0, 255, 255, 255, 255 };
 		v[2]      = { x0, y1, u0, v1, 255, 255, 255, 255 };
@@ -472,8 +476,8 @@ namespace bb::gfx {
 		}
 		float x0 = float(x), y0 = float(y), x1 = float(x + w), y1 = float(y + h);
 		float u1 = float(e->frame_w) / float(e->sheet_w), v1 = float(e->frame_h) / float(e->sheet_h);
-		float mask[4] = { 0, 0, 0, 0 };
-		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask);
+		vector4 mask = { 0, 0, 0, 0 };
+		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0]      = { x0, y0, 0, 0, 255, 255, 255, 255 };
 		v[1]      = { x1, y0, u1, 0, 255, 255, 255, 255 };
 		v[2]      = { x0, y1, 0, v1, 255, 255, 255, 255 };
@@ -1153,8 +1157,8 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 
 	// Where the corners of a frame go.
 	float ox = float(e->handle_x), oy = float(e->handle_y);
-	float cx[4] = { -ox, float(e->frame_w) - ox, float(e->frame_w) - ox, -ox };
-	float cy[4] = { -oy, -oy, float(e->frame_h) - oy, float(e->frame_h) - oy };
+	vector4 cx = { -ox, float(e->frame_w) - ox, float(e->frame_w) - ox, -ox };
+	vector4 cy = { -oy, -oy, float(e->frame_h) - oy, float(e->frame_h) - oy };
 	float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
 	for (int i = 0; i < 4; i++) {
 		float x = m[0][0] * cx[i] + m[0][1] * cy[i], y = m[1][0] * cx[i] + m[1][1] * cy[i];
