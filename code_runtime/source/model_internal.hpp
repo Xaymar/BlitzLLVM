@@ -84,7 +84,7 @@ namespace bb::models {
 	};
 
 	struct brush_info {
-		float color[4]  = { 1, 1, 1, 1 };
+		vector4 color     = { 1, 1, 1, 1 };
 		float shininess = 0;
 		int   blend = 1, fx = 0;
 		int   texture = -1;
@@ -94,7 +94,7 @@ namespace bb::models {
 	struct vertex_info {
 		vector3 pos    = { 0, 0, 0 };
 		vector3 normal = { 0, 0, 0 };
-		float   color[4] = { 1, 1, 1, 1 };
+		vector4 color  = { 1, 1, 1, 1 };
 		vector2 uv     = { 0, 0 };
 		vector2 uv2    = { 0, 0 }; // The second set, the first if there is none.
 	};
@@ -113,11 +113,11 @@ namespace bb::models {
 		bool   has_mesh = false, has_normals = true, is_bone = false;
 		bool   hidden = false;
 		bool   has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
-		float  inverse_bind[16] = {};
+		matrix4x4               inverse_bind     = {};
 		int    light = 0;                   // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
-		float  light_color[3] = { 1, 1, 1 };
+		vector3                 light_color      = { 1, 1, 1 };
 		float  light_range    = 1000;
-		float  light_cone[2]  = { 0, 90 };
+		vector2                 light_cone       = { 0, 90 };
 		int    camera = 0;                  // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
 		float  cam_zoom = 1, cam_near = 1, cam_far = 1000;
 		int    mesh_brush = -1;

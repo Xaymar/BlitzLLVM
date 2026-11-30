@@ -170,7 +170,7 @@ namespace {
 
 	// The matrix of LoaderMatrix for .x files, which loader threads read.
 	std::mutex x_matrix_lock;
-	float      x_matrix[9];
+	matrix3x3  x_matrix;
 	bool       x_matrix_set = false;
 
 	// The bytes of a file, which the caller frees. False if there is no such file.
@@ -277,14 +277,14 @@ namespace {
 		} else if ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) {
 			ok = read_3ds(data, got, m);
 		} else if ((got > 16) && !memcmp(data, "xof ", 4)) {
-			float matrix[9];
+			matrix3x3 matrix;
 			bool  turned;
 			{
 				std::lock_guard<std::mutex> guard(x_matrix_lock);
 				turned = x_matrix_set;
-				memcpy(matrix, x_matrix, sizeof(matrix));
+				matrix = x_matrix;
 			}
-			ok = read_x(data, got, m, turned ? matrix : nullptr);
+			ok = read_x(data, got, m, turned ? matrix.data() : nullptr);
 		} else if (looks_like_gltf(data, got)) {
 			ok = read_gltf(path, data, got, m);
 		}
@@ -451,9 +451,9 @@ namespace {
 	void transform_normal(const float* m, const float* n, float* out)
 	{
 		const float *i = m, *j = m + 4, *k = m + 8;
-		float        c0[3] = { j[1] * k[2] - j[2] * k[1], j[2] * k[0] - j[0] * k[2], j[0] * k[1] - j[1] * k[0] };
-		float        c1[3] = { k[1] * i[2] - k[2] * i[1], k[2] * i[0] - k[0] * i[2], k[0] * i[1] - k[1] * i[0] };
-		float        c2[3] = { i[1] * j[2] - i[2] * j[1], i[2] * j[0] - i[0] * j[2], i[0] * j[1] - i[1] * j[0] };
+		vector3      c0 = { j[1] * k[2] - j[2] * k[1], j[2] * k[0] - j[0] * k[2], j[0] * k[1] - j[1] * k[0] };
+		vector3      c1 = { k[1] * i[2] - k[2] * i[1], k[2] * i[0] - k[0] * i[2], k[0] * i[1] - k[1] * i[0] };
+		vector3      c2 = { i[1] * j[2] - i[2] * j[1], i[2] * j[0] - i[0] * j[2], i[0] * j[1] - i[1] * j[0] };
 		for (int a = 0; a < 3; a++) {
 			out[a] = c0[a] * n[0] + c1[a] * n[1] + c2[a] * n[2];
 		}
@@ -482,9 +482,9 @@ namespace {
 					vertex_info const& v = node.vertices[original];
 					vertex3d out         = {};
 					if (matrix) {
-						float p[3], n[3];
-						transform_point(matrix, v.pos.data(), p);
-						transform_normal(matrix, v.normal.data(), n);
+						vector3 p, n;
+						transform_point(matrix, v.pos.data(), p.data());
+						transform_normal(matrix, v.normal.data(), n.data());
 						out.x = p[0]; out.y = p[1]; out.z = p[2];
 						out.set_normal(n);
 					} else {
@@ -527,7 +527,7 @@ namespace {
 		}
 		brush_info const& x = m.brushes[uint32_t(a)];
 		brush_info const& y = m.brushes[uint32_t(b)];
-		if (memcmp(x.color, y.color, sizeof(x.color)) || (x.shininess != y.shininess) || (x.blend != y.blend) || (x.fx != y.fx) || (x.normal != y.normal)) {
+		if (memcmp(x.color.data(), y.color.data(), sizeof(x.color)) || (x.shininess != y.shininess) || (x.blend != y.blend) || (x.fx != y.fx) || (x.normal != y.normal)) {
 			return false;
 		}
 		// What the brush has for a picture: none, one that is there (the same one is the same handle), or one that was not found,
@@ -588,12 +588,12 @@ namespace {
 			float*     world = nullptr;
 			if (!hierarchy) {
 				world = static_cast<float*>(bb_malloc(16 * sizeof(float)));
-				float local[16];
-				compose(local, n.pos.data(), n.scale.data(), n.rot);
+				matrix4x4 local;
+				compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
 				if (n.parent >= 0) {
-					mat_multiply(world, models[uint32_t(n.parent)], local);
+					mat_multiply(world, models[uint32_t(n.parent)], local.data());
 				} else {
-					memcpy(world, local, sizeof(local));
+					memcpy(world, local.data(), sizeof(local));
 				}
 			}
 			models.push(world);
@@ -613,9 +613,10 @@ namespace {
 	{
 		e.position = n.pos;
 		e.scale = n.scale;
-		float matrix[16], unit[3] = { 1, 1, 1 };
-		compose(matrix, n.pos.data(), unit, n.rot);
-		euler_from_matrix(matrix, e.rotation.data());
+		matrix4x4 matrix;
+		vector3   unit = { 1, 1, 1 };
+		compose(matrix.data(), n.pos.data(), unit.data(), n.rot);
+		euler_from_matrix(matrix.data(), e.rotation.data());
 	}
 
 	// The whole model as entities, with its animation.
@@ -645,9 +646,9 @@ namespace {
 			if (n.light) {
 				entity* light     = get_entity(handle);
 				light->light_type = n.light;
-				light->light_color = vector3::from(n.light_color);
+				light->light_color = n.light_color;
 				light->light_range = n.light_range;
-				light->light_cone = vector2::from(n.light_cone);
+				light->light_cone  = n.light_cone;
 			}
 			if (n.camera) {
 				entity* camera       = get_entity(handle);
@@ -677,15 +678,15 @@ namespace {
 			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone;
 
 			// Where the node is in the model when nothing moves.
-			float local[16];
-			compose(local, n.pos.data(), n.scale.data(), n.rot);
+			matrix4x4 local;
+			compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
 			if (n.parent >= 0) {
-				mat_multiply(node->bind_model.data(), anim->nodes[uint32_t(n.parent)]->bind_model.data(), local);
+				mat_multiply(node->bind_model.data(), anim->nodes[uint32_t(n.parent)]->bind_model.data(), local.data());
 			} else {
-				memcpy(node->bind_model.data(), local, sizeof(local));
+				node->bind_model = local;
 			}
 			if (n.has_inverse_bind) {
-				memcpy(node->inverse_bind.data(), n.inverse_bind, sizeof(node->inverse_bind));
+				node->inverse_bind = n.inverse_bind;
 			} else {
 				mat_affine_inverse(node->bind_model.data(), node->inverse_bind.data());
 			}
@@ -741,8 +742,8 @@ namespace {
 						skin->bind_position.push(original.pos[k]);
 					}
 					vertex3d const& built = surf->vertices[v];
-					float built_normal[3];
-					built.get_normal(built_normal);
+					vector3         built_normal;
+					built.get_normal(built_normal.data());
 					skin->bind_normal.push(built_normal[0]);
 					skin->bind_normal.push(built_normal[1]);
 					skin->bind_normal.push(built_normal[2]);
@@ -1183,9 +1184,9 @@ void bb_loader_matrix(const char* extension, float xx, float xy, float xz, float
 		extension++;
 	}
 	if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
-		const float matrix[9] = { xx, xy, xz, yx, yy, yz, zx, zy, zz };
+		const matrix3x3             matrix = { xx, xy, xz, yx, yy, yz, zx, zy, zz };
 		std::lock_guard<std::mutex> guard(x_matrix_lock);
-		memcpy(x_matrix, matrix, sizeof(matrix));
+		x_matrix     = matrix;
 		x_matrix_set = true;
 	}
 }

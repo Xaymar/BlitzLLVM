@@ -194,7 +194,7 @@ namespace {
 			t[0] = m[12];
 			t[1] = m[13];
 			t[2] = m[14];
-			float col[3][3];
+			vector3 col[3];
 			for (int c = 0; c < 3; c++) {
 				float len = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 				s[c]      = len;
@@ -264,7 +264,8 @@ namespace {
 		const cgltf_texture* texture = nullptr;
 		int                  coord   = 0;
 		bool                 transform = false;
-		float                offset[2] = { 0, 0 }, scale[2] = { 1, 1 }, rotation = 0;
+		vector2              offset = { 0, 0 }, scale = { 1, 1 };
+		float                rotation = 0;
 	};
 
 	struct material_data {
@@ -304,7 +305,7 @@ namespace {
 		material_data                           fallback;
 		std::map<std::pair<int, int>, int>      texture_cache;
 		std::vector<pending_skin>               skins;
-		std::vector<std::array<float, 16>>      binds; // Where the nodes are in the model when nothing moves.
+		std::vector<matrix4x4>                  binds; // Where the nodes are in the model when nothing moves.
 
 		builder(const cgltf_data* doc, model& mod, const char* path) : d(doc), m(mod), file_name(name_of_file(path)) {}
 
@@ -320,8 +321,8 @@ namespace {
 			out.coord   = int(view.texcoord);
 			if (view.has_transform) {
 				out.transform = true;
-				memcpy(out.offset, view.transform.offset, sizeof(out.offset));
-				memcpy(out.scale, view.transform.scale, sizeof(out.scale));
+				memcpy(out.offset.data(), view.transform.offset, sizeof(out.offset));
+				memcpy(out.scale.data(), view.transform.scale, sizeof(out.scale));
 				out.rotation = view.transform.rotation;
 				if (view.transform.has_texcoord) {
 					out.coord = int(view.transform.texcoord);
@@ -372,11 +373,11 @@ namespace {
 				float rough = 1;
 				bool  have  = false;
 				if (mat.has_pbr_metallic_roughness) {
-					memcpy(out.brush.color, mat.pbr_metallic_roughness.base_color_factor, sizeof(out.brush.color));
+					memcpy(out.brush.color.data(), mat.pbr_metallic_roughness.base_color_factor, sizeof(out.brush.color));
 					rough = mat.pbr_metallic_roughness.roughness_factor;
 					have  = read_texture_ref(mat.pbr_metallic_roughness.base_color_texture, out.base);
 				} else if (mat.has_pbr_specular_glossiness) {
-					memcpy(out.brush.color, mat.pbr_specular_glossiness.diffuse_factor, sizeof(out.brush.color));
+					memcpy(out.brush.color.data(), mat.pbr_specular_glossiness.diffuse_factor, sizeof(out.brush.color));
 					rough = 1 - mat.pbr_specular_glossiness.glossiness_factor;
 					have  = read_texture_ref(mat.pbr_specular_glossiness.diffuse_texture, out.base);
 				}
@@ -407,8 +408,7 @@ namespace {
 				// only solid drawing does, so it is for opaque materials; it also needs the same coordinates as the picture.
 				texture_ref normal;
 				if ((mat.alpha_mode == cgltf_alpha_mode_opaque) && read_texture_ref(mat.normal_texture, normal)) {
-					bool same = !out.base.texture || ((normal.coord == out.base.coord) && (normal.transform == out.base.transform)
-						&& (!normal.transform || (!memcmp(normal.offset, out.base.offset, sizeof(normal.offset)) && !memcmp(normal.scale, out.base.scale, sizeof(normal.scale)) && (normal.rotation == out.base.rotation))));
+					bool same = !out.base.texture || ((normal.coord == out.base.coord) && (normal.transform == out.base.transform) && (!normal.transform || (!memcmp(normal.offset.data(), out.base.offset.data(), sizeof(normal.offset)) && !memcmp(normal.scale.data(), out.base.scale.data(), sizeof(normal.scale)) && (normal.rotation == out.base.rotation))));
 					if (same) {
 						int n = model_texture(normal.texture, 1 | 8, 6);
 						if (n >= 0) {
@@ -750,13 +750,13 @@ namespace {
 			while (binds.size() <= index) {
 				uint32_t   i = uint32_t(binds.size());
 				node_info& n = *m.nodes[i];
-				float      local[16];
-				compose(local, n.pos.data(), n.scale.data(), n.rot);
-				std::array<float, 16> world;
+				matrix4x4  local;
+				compose(local.data(), n.pos.data(), n.scale.data(), n.rot);
+				matrix4x4 world;
 				if (n.parent >= 0) {
-					mat_multiply(world.data(), binds[size_t(n.parent)].data(), local);
+					mat_multiply(world.data(), binds[size_t(n.parent)].data(), local.data());
 				} else {
-					memcpy(world.data(), local, sizeof(local));
+					world = local;
 				}
 				binds.push_back(world);
 			}
@@ -808,19 +808,18 @@ namespace {
 				}
 				// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 				// the animation puts back in, so they are moved by the opposite of it here.
-				float inverse[16];
-				mat_affine_inverse(bind_of(uint32_t(pending.node)), inverse);
+				matrix4x4 inverse;
+				mat_affine_inverse(bind_of(uint32_t(pending.node)), inverse.data());
 				for (uint32_t v = 0; v < n.vertices.size; v++) {
 					vertex_info& vertex = n.vertices[v];
-					float        p[3], q[3];
-					transform_point(inverse, vertex.pos.data(), p);
-					vertex.pos = vector3::from(p);
-					transform_direction(inverse, vertex.normal.data(), q);
-					float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
+					vertex.pos          = transform_point(inverse, vertex.pos);
+					vector3 q           = transform_direction(inverse, vertex.normal);
+					float   len         = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 					if (len > 1e-20f) {
-						for (float& c : q) c /= len;
+						for (int c = 0; c < 3; c++)
+							q[c] /= len;
 					}
-					vertex.normal = vector3::from(q);
+					vertex.normal = q;
 				}
 			}
 		}

@@ -55,15 +55,15 @@ namespace {
 		int  flags, contents;
 	};
 	struct level_vertex {
-		float         coordinates[3];
-		float         texture_coordinates[4];
-		float         normal[3];
+		vector3       coordinates;
+		vector2       texture_coordinates[2]; // The surface's, then the lightmap's.
+		vector3       normal;
 		unsigned char color[4];
 	};
 	struct level_face {
 		int   texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
 		int   lightmap_start[2], lightmap_size[2];
-		float lightmap_origin[3], lightmap_vectors[6], normal[3];
+		vector3 lightmap_origin, lightmap_vectors[2], normal;
 		int   patch_size[2];
 	};
 #pragma pack(pop)
@@ -91,9 +91,9 @@ namespace {
 	blend_vertex to_blend(level_vertex const& in)
 	{
 		blend_vertex b;
-		memcpy(b.v, in.coordinates, 3 * sizeof(float));
+		memcpy(b.v, in.coordinates.data(), 3 * sizeof(float));
 		memcpy(b.v + 3, in.texture_coordinates, 4 * sizeof(float));
-		memcpy(b.v + 7, in.normal, 3 * sizeof(float));
+		memcpy(b.v + 7, in.normal.data(), 3 * sizeof(float));
 		for (int i = 0; i < 4; i++) {
 			b.v[10 + i] = float(in.color[i]);
 		}
@@ -136,10 +136,10 @@ namespace {
 	void add_vertex(surface& s, blend_vertex const& b)
 	{
 		vertex3d v = {};
-		float    coordinates[3] = { b.v[0], b.v[1], b.v[2] }, normal[3] = { b.v[7], b.v[8], b.v[9] };
-		float    c[3], n[3];
-		convert(coordinates, c);
-		convert(normal, n);
+		vector3  coordinates = { b.v[0], b.v[1], b.v[2] }, normal = { b.v[7], b.v[8], b.v[9] };
+		vector3  c, n;
+		convert(coordinates.data(), c.data());
+		convert(normal.data(), n.data());
 		v.x = c[0];
 		v.y = c[1];
 		v.z = c[2];
@@ -238,7 +238,8 @@ namespace {
 
 	// What a light entity of the map says.
 	struct map_light {
-		float       origin[3], color[3], intensity, radius;
+		vector3     origin, color;
+		float       intensity, radius;
 		std::string target;
 	};
 	// The light entities of a level become point lights, or spot lights when they have a target, that are children of the level,
@@ -249,7 +250,8 @@ namespace {
 		const char* p     = text;
 		const char* end   = text + length;
 		char        key[64], value[256];
-		float       origin[3] = {}, color[3] = { 1, 1, 1 }, intensity = 300, radius = 64;
+		vector3                                                 origin = {}, color = { 1, 1, 1 };
+		float                                                   intensity = 300, radius = 64;
 		bool        is_light = false, has_origin = false;
 		std::string target, targetname;
 		std::vector<map_light>                  lights;
@@ -297,7 +299,7 @@ namespace {
 						intensity = f;
 					}
 				} else if (!strcmp(key, "_color") || !strcmp(key, "color")) {
-					float c[3];
+					vector3 c;
 					if (sscanf(value, "%f %f %f", &c[0], &c[1], &c[2]) == 3) {
 						// The colors of a map are 0 to 1.
 						for (int i = 0; i < 3; i++) {
@@ -331,15 +333,15 @@ namespace {
 				}
 			}
 			int   light = bb_create_light(aim ? 3 : 2, level);
-			float converted[3];
-			convert(l.origin, converted);
+			vector3 converted;
+			convert(l.origin.data(), converted.data());
 			bb_position_entity(light, converted[0], converted[1], converted[2], 0);
 			bb_light_color(light, l.color[0] * 255.0f, l.color[1] * 255.0f, l.color[2] * 255.0f);
 			bb_light_range(light, l.intensity);
 			if (aim) {
-				float target_position[3] = { (*aim)[0], (*aim)[1], (*aim)[2] }, t[3];
-				convert(target_position, t);
-				float d[3] = { t[0] - converted[0], t[1] - converted[1], t[2] - converted[2] };
+				vector3 target_position = { (*aim)[0], (*aim)[1], (*aim)[2] }, t;
+				convert(target_position.data(), t.data());
+				vector3 d    = { t[0] - converted[0], t[1] - converted[1], t[2] - converted[2] };
 				float flat = sqrtf(d[0] * d[0] + d[2] * d[2]);
 				float dist = sqrtf(flat * flat + d[1] * d[1]);
 				// Blitz3D looks down the Z axis: yaw turns it around Y, a positive pitch looks down.

@@ -91,13 +91,14 @@ namespace {
 
 	struct material3ds {
 		char* name = nullptr;
-		float diffuse[3] = { 0.8f, 0.8f, 0.8f };
+		vector3 diffuse   = { 0.8f, 0.8f, 0.8f };
 		float shininess = 0, strength = 1;
 		float transparency = 0, self_illum = 0;
 		bool  two_sided = false, additive = false, flat = false;
 		char* map = nullptr;
 		int   map_flags = 0;
-		float tile[2] = { 1, 1 }, offset[2] = { 0, 0 }, angle = 0;
+		vector2 tile = { 1, 1 }, offset = { 0, 0 };
+		float   angle = 0;
 	};
 
 	struct mesh3ds {
@@ -112,9 +113,10 @@ namespace {
 		int     kind = 0; // 0 = mesh, 1 = light, 2 = camera
 		mesh3ds mesh;
 		// Lights and cameras
-		float   position[3] = { 0, 0, 0 }, target[3] = { 0, 0, 0 };
+		vector3 position = { 0, 0, 0 }, target = { 0, 0, 0 };
 		bool    has_target = false, off = false;
-		float   color[3] = { 1, 1, 1 }, multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
+		vector3 color      = { 1, 1, 1 };
+		float   multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
 	};
 
 	struct node3ds {
@@ -127,7 +129,7 @@ namespace {
 		int      object = -1;
 		int      target = -1; // The node that a light or camera looks at
 		int      made = -1;   // The node of the model
-		float    world[16];   // Where it is in the first frame.
+		matrix4x4 world;         // Where it is in the first frame.
 		bool     placed = false;
 	};
 
@@ -218,7 +220,7 @@ namespace {
 				m.name = r.read_string();
 				break;
 			case 0xA020:
-				each_chunk(r, stop, [&](uint32_t sub, size_t) { read_color(r, sub, m.diffuse); });
+				each_chunk(r, stop, [&](uint32_t sub, size_t) { read_color(r, sub, m.diffuse.data()); });
 				break;
 			case 0xA040:
 				m.shininess = read_percent(r, stop) / 100.0f;
@@ -336,7 +338,7 @@ namespace {
 					o.position[i] = r.read_float();
 				}
 				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
-					if (read_color(r, sub, o.color)) {
+					if (read_color(r, sub, o.color.data())) {
 						return;
 					}
 					switch (sub) {
@@ -543,12 +545,12 @@ namespace {
 	// out gets a matrix for each key.
 	void rotations(track const& t, buffer<float>& out)
 	{
-		float total[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+		matrix3x3 total = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 		for (uint32_t k = 0; k < t.count(); k++) {
 			const float* key = t.at(k);
-			float        turn[9];
-			axis_angle(key + 2, key[1], turn);
-			multiply3(total, turn, total);
+			matrix3x3    turn;
+			axis_angle(key + 2, key[1], turn.data());
+			multiply3(total.data(), turn.data(), total.data());
 			for (int i = 0; i < 9; i++) {
 				out.push(total[i]);
 			}
@@ -558,13 +560,13 @@ namespace {
 	// The rotation matrix of 3D Studio as the quaternion of the keys in Blitz3D.
 	void quaternion_of(const float* r, float* q)
 	{
-		float turned[9];
+		matrix3x3 turned;
 		for (int col = 0; col < 3; col++) {
 			for (int row = 0; row < 3; row++) {
 				turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
 			}
 		}
-		rotation_to_quaternion(turned, q);
+		rotation_to_quaternion(turned.data(), q);
 	}
 
 	void matrix_of(const float* pos, const float* scale, const float* r, float* m)
@@ -637,11 +639,11 @@ namespace {
 		buffer<float> position;
 		for (uint32_t v = 0; v < count; v++) {
 			const float* in = mesh.vertices.data + v * 3;
-			float        p[3];
+			vector3      p;
 			if (inverse) {
-				transform_point(inverse, in, p);
+				transform_point(inverse, in, p.data());
 			} else {
-				memcpy(p, in, sizeof(p));
+				memcpy(p.data(), in, sizeof(p));
 			}
 			position.push(p[0]);
 			position.push(p[2]);
@@ -768,7 +770,7 @@ namespace {
 				int&     slot = (*made[g])[v];
 				if (slot < 0) {
 					vertex_info out;
-					float       n[3]   = { (*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2] };
+					vector3     n      = { (*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2] };
 					float       length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 					if (length > 1e-20f) {
 						for (int i = 0; i < 3; i++) {
@@ -779,7 +781,7 @@ namespace {
 						n[1] = 1;
 						n[2] = 0;
 					}
-					float uv[2] = { 0, 0 };
+					vector2 uv = { 0, 0 };
 					if (v * 2 + 1 < mesh.uvs.size) {
 						uv[0] = mesh.uvs[v * 2];
 						uv[1] = mesh.uvs[v * 2 + 1];
@@ -836,14 +838,14 @@ namespace {
 	{
 		float dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
 		float flat = sqrtf(dx * dx + dz * dz);
-		float euler[3] = { 0, 0, -roll };
+		vector3 euler = { 0, 0, -roll };
 		if (flat > 1e-9f || fabsf(dy) > 1e-9f) {
 			euler[0] = atan2f(-dy, flat) * 180.0f / pi;
 			euler[1] = flat > 1e-9f ? atan2f(-dx, dz) * 180.0f / pi : 0;
 		}
-		float r[9];
-		euler_to_rotation(euler, r);
-		rotation_to_quaternion(r, q);
+		matrix3x3 r;
+		euler_to_rotation(euler.data(), r.data());
+		rotation_to_quaternion(r.data(), q);
 	}
 
 	void swap_point(const float* in, float* out)
@@ -887,10 +889,11 @@ namespace {
 	// Lights and cameras that look at a target are turned at it, in the frames where the light or the target move.
 	void aim(node_info& out, node3ds& tag, node3ds* target, object3ds* definition, float shift)
 	{
-		float pos[3] = { 0, 0, 0 }, at[3] = { 0, 0, 0 }, roll = 0;
+		vector3 pos = { 0, 0, 0 }, at = { 0, 0, 0 };
+		float   roll = 0;
 		if (definition) {
-			memcpy(pos, definition->position, sizeof(pos));
-			memcpy(at, definition->target, sizeof(at));
+			pos  = definition->position;
+			at   = definition->target;
 			roll = definition->bank;
 		}
 		buffer<float> frames;
@@ -901,18 +904,19 @@ namespace {
 		for (uint32_t k = 0; k < tag.roll.count(); k++) frames.push(tag.roll.at(k)[0]);
 
 		auto turn = [&](float frame, float* q) {
-			float p[3], t[3], r = roll;
-			memcpy(p, pos, sizeof(p));
-			memcpy(t, at, sizeof(t));
-			evaluate(tag.pos, frame, p);
+			vector3 p, t;
+			float   r = roll;
+			p         = pos;
+			t         = at;
+			evaluate(tag.pos, frame, p.data());
 			if (target) {
-				evaluate(target->pos, frame, t);
+				evaluate(target->pos, frame, t.data());
 			}
 			evaluate(tag.roll, frame, &r);
-			float pb[3], tb[3];
-			swap_point(p, pb);
-			swap_point(t, tb);
-			look_at(pb, tb, r, q);
+			vector3 pb, tb;
+			swap_point(p.data(), pb.data());
+			swap_point(t.data(), tb.data());
+			look_at(pb.data(), tb.data(), r, q);
 		};
 
 		if (tag.pos.count() <= 1 && (!target || target->pos.count() <= 1) && tag.roll.count() <= 1) {
@@ -945,10 +949,10 @@ namespace {
 	void set_light(node_info& out, object3ds const& light, node3ds* tag)
 	{
 		out.light = light.has_target ? 3 : 2;
-		float color[3];
-		memcpy(color, light.color, sizeof(color));
+		vector3 color;
+		color = light.color;
 		if (tag && tag->color.count()) {
-			evaluate(tag->color, tag->color.at(0)[0], color);
+			evaluate(tag->color, tag->color.at(0)[0], color.data());
 		}
 		for (int c = 0; c < 3; c++) {
 			float v = color[c] * light.multiplier;
@@ -993,7 +997,7 @@ namespace {
 	void add_loose(model& m, object3ds& o)
 	{
 		node_info* n = add_node(m, 0, o.name);
-		swap_point(o.position, n->pos.data());
+		swap_point(o.position.data(), n->pos.data());
 		if (o.kind == 1) {
 			set_light(*n, o, nullptr);
 		}
@@ -1084,41 +1088,42 @@ bool read_3ds(const uint8_t* data, size_t size, model& m)
 		const char* name    = dummy ? tag.instance : tag.name;
 
 		// Where the node is in the first frame, which is also how it is for what hangs from it.
-		float pos[3] = { 0, 0, 0 }, scale[3] = { 1, 1, 1 }, turn[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+		vector3   pos = { 0, 0, 0 }, scale = { 1, 1, 1 };
+		matrix3x3 turn   = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 		int   kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
 		int   object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
 		tag.object   = object;
 		if (tag.pos.count()) {
-			memcpy(pos, tag.pos.at(0) + 1, sizeof(pos));
+			memcpy(pos.data(), tag.pos.at(0) + 1, sizeof(pos));
 		} else if ((object >= 0) && kind) {
-			memcpy(pos, scene.objects[uint32_t(object)]->position, sizeof(pos));
+			pos = scene.objects[uint32_t(object)]->position;
 		}
 		if (tag.scale.count()) {
-			memcpy(scale, tag.scale.at(0) + 1, sizeof(scale));
+			memcpy(scale.data(), tag.scale.at(0) + 1, sizeof(scale));
 		}
 		if (tag.rot.count()) {
 			buffer<float> turns;
 			rotations(tag.rot, turns);
-			memcpy(turn, turns.data, sizeof(turn));
+			memcpy(turn.data(), turns.data, sizeof(turn));
 			turns.release();
 		}
-		float local[16];
-		matrix_of(pos, scale, turn, local);
+		matrix4x4 local;
+		matrix_of(pos.data(), scale.data(), turn.data(), local.data());
 		if (up) {
-			mat_multiply(tag.world, up->world, local);
+			mat_multiply(tag.world.data(), up->world.data(), local.data());
 		} else {
-			memcpy(tag.world, local, sizeof(local));
+			tag.world = local;
 		}
 
 		node_info* out = add_node(m, up ? up->made : 0, name);
 		tag.made       = int(m.nodes.size) - 1;
 		out->hidden    = (tag.flags & 0x800) != 0;
-		set_pose(*out, tag, shift, pos, scale, turn);
+		set_pose(*out, tag, shift, pos.data(), scale.data(), turn.data());
 
 		if (kind == 0 && object >= 0) {
-			float inverse[16];
-			mat_affine_inverse(tag.world, inverse);
-			make_mesh(scene, scene.objects[uint32_t(object)]->mesh, inverse, *out);
+			matrix4x4 inverse;
+			mat_affine_inverse(tag.world.data(), inverse.data());
+			make_mesh(scene, scene.objects[uint32_t(object)]->mesh, inverse.data(), *out);
 			mesh_used[uint32_t(object)] = 1;
 		} else if (kind) {
 			if (kind == 1 && object >= 0) {
