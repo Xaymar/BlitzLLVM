@@ -111,10 +111,10 @@ namespace bb::anim {
 	////////////////////////////////////////////////////////////////////////////
 	// Matrices and quaternions
 	////////////////////////////////////////////////////////////////////////////
-	// Matrix for a position, a scale and a quaternion (w, x, y, z).
-	void compose(float* m, const float* pos, const float* scale, const float* q)
+	// Matrix for a position, a scale and a rotation: scaled along the turned axes, then moved.
+	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q)
 	{
-		float w = q[0], x = q[1], y = q[2], z = q[3];
+		float w = q.w, x = q.x, y = q.y, z = q.z;
 		float len = sqrtf(w * w + x * x + y * y + z * z);
 		if (len > 1e-12f) {
 			w /= len;
@@ -123,23 +123,13 @@ namespace bb::anim {
 			z /= len;
 		}
 		float xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
-		float r[3][3] = {
-			// The matrices of the original hold the axes of the turned space as columns, which is the transpose of the usual
-			// quaternion matrix: the same quaternion turns the other way round than it would in a right-handed library.
-			{ 1 - 2 * (yy + zz), 2 * (xy + wz), 2 * (xz - wy) },
-			{ 2 * (xy - wz), 1 - 2 * (xx + zz), 2 * (yz + wx) },
-			{ 2 * (xz + wy), 2 * (yz - wx), 1 - 2 * (xx + yy) },
+		// The axes of the turned space, one per column. The matrices of the original hold them as columns, which is the
+		// transpose of the usual quaternion matrix: the same quaternion turns the other way round than it would in a
+		// right-handed library.
+		matrix3x3 turn = {
+			1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy), 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx), 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy),
 		};
-		memset(m, 0, sizeof(float) * 16);
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
-				m[col * 4 + row] = r[row][col] * scale[col];
-			}
-		}
-		m[12] = pos[0];
-		m[13] = pos[1];
-		m[14] = pos[2];
-		m[15] = 1;
+		return matrix4x4::from_axes(turn.column(0) * scale.x, turn.column(1) * scale.y, turn.column(2) * scale.z, pos);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -210,7 +200,7 @@ namespace bb::anim {
 		blend      = span > 1e-6f ? (frame - keys[i - 1].frame) / span : 0;
 	}
 
-	void sample_vector(buffer<key3> const& keys, key_cache& cache, float frame, float* out)
+	void sample_vector(buffer<key3> const& keys, key_cache& cache, float frame, vector3& out)
 	{
 		if (keys.size == 0) {
 			return;
@@ -218,12 +208,10 @@ namespace bb::anim {
 		uint32_t a, b;
 		float    t;
 		find_keys(keys, cache, frame, a, b, t);
-		for (int i = 0; i < 3; i++) {
-			out[i] = keys[a].v[i] + (keys[b].v[i] - keys[a].v[i]) * t;
-		}
+		out = keys[a].v + (keys[b].v - keys[a].v) * t;
 	}
 
-	void sample_rotation(buffer<key4> const& keys, key_cache& cache, float frame, float* out)
+	void sample_rotation(buffer<key4> const& keys, key_cache& cache, float frame, quaternion& out)
 	{
 		if (keys.size == 0) {
 			return;
@@ -232,7 +220,7 @@ namespace bb::anim {
 		float    t;
 		find_keys(keys, cache, frame, a, b, t);
 		float sign = 1;
-		float d    = keys[a].q[0] * keys[b].q[0] + keys[a].q[1] * keys[b].q[1] + keys[a].q[2] * keys[b].q[2] + keys[a].q[3] * keys[b].q[3];
+		float d    = dot(keys[a].q, keys[b].q);
 		if (d < 0) {
 			sign = -1; // The short way around.
 		}
@@ -242,34 +230,34 @@ namespace bb::anim {
 	}
 
 	// The pose of one node at a frame: position, scale and rotation.
-	void node_pose(anim_node const& n, float frame, float* pos, float* scale, float* rot)
+	node_pose pose_at(anim_node const& n, float frame)
 	{
-		memcpy(pos, n.pos.data(), sizeof(n.pos));
-		memcpy(scale, n.scale.data(), sizeof(n.scale));
-		memcpy(rot, n.rot, sizeof(n.rot));
-		sample_vector(n.pos_keys, n.pos_cache, frame, pos);
-		sample_vector(n.scale_keys, n.scale_cache, frame, scale);
-		sample_rotation(n.rot_keys, n.rot_cache, frame, rot);
+		node_pose p = { n.pos, n.scale, n.rot };
+		sample_vector(n.pos_keys, n.pos_cache, frame, p.pos);
+		sample_vector(n.scale_keys, n.scale_cache, frame, p.scale);
+		sample_rotation(n.rot_keys, n.rot_cache, frame, p.rot);
+		return p;
 	}
 
 	// While an animation is changing into the next one, each channel of a node that has keys is part of the way (rotations on the
 	// short way around, like in the original) between where it was and where the animation puts it.
-	void transition_pose(animation const& a, uint32_t i, float* pos, float* scale, float* rot)
+	void transition_pose(animation const& a, uint32_t i, node_pose& p)
 	{
-		if ((a.trans_length <= 0) || (a.trans_time >= a.trans_length) || (a.trans_from.size != a.nodes.size * 10)) {
+		if ((a.trans_length <= 0) || (a.trans_time >= a.trans_length) || (a.trans_from.size != a.nodes.size)) {
 			return;
 		}
 		anim_node const& n    = *a.nodes[i];
-		const float*     from = &a.trans_from[i * 10];
+		node_pose const& from = a.trans_from[i];
 		float            t    = a.trans_time / a.trans_length;
-		for (int k = 0; k < 3 && n.pos_keys.size; k++) {
-			pos[k] = from[k] + (pos[k] - from[k]) * t;
+		if (n.pos_keys.size) {
+			p.pos = from.pos + (p.pos - from.pos) * t;
 		}
-		for (int k = 0; k < 3 && n.scale_keys.size; k++) {
-			scale[k] = from[3 + k] + (scale[k] - from[3 + k]) * t;
+		if (n.scale_keys.size) {
+			p.scale = from.scale + (p.scale - from.scale) * t;
 		}
 		if (n.rot_keys.size) {
-			float d = from[6] * rot[0] + from[7] * rot[1] + from[8] * rot[2] + from[9] * rot[3];
+			quaternion& rot  = p.rot;
+			float       d    = dot(from.rot, rot);
 			float sign = d < 0 ? -1.0f : 1.0f;
 			d *= sign;
 			float w0 = 1 - t, w1 = t * sign;
@@ -279,9 +267,10 @@ namespace bb::anim {
 				w0          = sinf((1 - t) * angle) / sine;
 				w1          = sinf(t * angle) / sine * sign;
 			}
-			float q[4], len = 0;
+			quaternion q;
+			float      len = 0;
 			for (int k = 0; k < 4; k++) {
-				q[k] = from[6 + k] * w0 + rot[k] * w1;
+				q[k] = from.rot[k] * w0 + rot[k] * w1;
 				len += q[k] * q[k];
 			}
 			len = sqrtf(len);
@@ -295,23 +284,16 @@ namespace bb::anim {
 	void apply_pose(animation& a, float frame)
 	{
 		uint32_t count = a.nodes.size;
-		float*   models = static_cast<float*>(bb_malloc(size_t(count) * 16 * sizeof(float)));
-		bool     any_bones = false;
+		matrix4x4* models    = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+		bool       any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
-			vector3   pos, scale;
-			float     rot[4];
-			matrix4x4 local;
-			node_pose(n, frame, pos.data(), scale.data(), rot);
+			node_pose  p = pose_at(n, frame);
 			if (i > 0) {
-				transition_pose(a, i, pos.data(), scale.data(), rot);
+				transition_pose(a, i, p);
 			}
-			compose(local.data(), pos.data(), scale.data(), rot);
-			if (n.parent >= 0) {
-				mat_multiply(models + i * 16, models + size_t(n.parent) * 16, local.data());
-			} else {
-				memcpy(models + i * 16, local.data(), sizeof(local));
-			}
+			matrix4x4 local = compose(p.pos, p.scale, p.rot);
+			models[i]       = (n.parent >= 0) ? models[n.parent] * local : local;
 			any_bones = any_bones || n.is_bone;
 
 			// The first node is where the whole model is placed, which belongs to the program and not to the animation.
@@ -319,15 +301,13 @@ namespace bb::anim {
 				entity* e = get_entity(n.handle);
 				entity_moved(n.handle);
 				if (n.pos_keys.size) {
-					e->position = vector3::from(pos.data());
+					e->position = p.pos;
 				}
 				if (n.scale_keys.size) {
-					e->scale = vector3::from(scale.data());
+					e->scale = p.scale;
 				}
 				if (n.rot_keys.size) {
-					matrix4x4 rotation_matrix;
-					vector3 unit = { 1, 1, 1 };
-					compose(rotation_matrix.data(), pos.data(), unit.data(), rot);
+					matrix4x4 rotation_matrix = compose(p.pos, { 1, 1, 1 }, p.rot);
 					euler_from_matrix(rotation_matrix.data(), e->rotation.data());
 				}
 			}
@@ -335,10 +315,10 @@ namespace bb::anim {
 
 		if (any_bones) {
 			// Bone matrices: from the bind pose to now.
-			float* skin       = static_cast<float*>(bb_malloc(size_t(count) * 16 * sizeof(float)));
-			float* local_skin = nullptr; // Made for the first mesh that is skinned.
+			matrix4x4* skin       = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+			matrix4x4* local_skin = nullptr; // Made for the first mesh that is skinned.
 			for (uint32_t i = 0; i < count; i++) {
-				mat_multiply(skin + i * 16, models + i * 16, a.nodes[i]->inverse_bind.data());
+				skin[i] = models[i] * a.nodes[i]->inverse_bind;
 			}
 			for (uint32_t i = 0; i < count; i++) {
 				anim_node& n = *a.nodes[i];
@@ -346,15 +326,14 @@ namespace bb::anim {
 				if (!e) {
 					continue;
 				}
-				matrix4x4 pose_inverse;
-				mat_affine_inverse(models + i * 16, pose_inverse.data());
+				matrix4x4 pose_inverse = affine_inverse(models[i]);
 				// The bones of this mesh, from the bind pose straight into the space of the mesh: one matrix per bone instead of
 				// a second pair of transforms per vertex.
 				if (!local_skin) {
-					local_skin = static_cast<float*>(bb_malloc(size_t(count) * 16 * sizeof(float)));
+					local_skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 				}
 				for (uint32_t b = 0; b < count; b++) {
-					mat_multiply(local_skin + b * 16, pose_inverse.data(), skin + b * 16);
+					local_skin[b] = pose_inverse * skin[b];
 				}
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
 					surface*   surf = e->surfaces[s];
@@ -363,37 +342,32 @@ namespace bb::anim {
 						continue;
 					}
 					if (!sk->posed) {
-						const float* bind = a.nodes[sk->mesh_node]->bind_model.data();
-						sk->posed_position.reserve(surf->vertices.size * 3);
-						sk->posed_normal.reserve(surf->vertices.size * 3);
-						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size * 3;
+						matrix4x4 const& bind = a.nodes[sk->mesh_node]->bind_model;
+						sk->posed_position.reserve(surf->vertices.size);
+						sk->posed_normal.reserve(surf->vertices.size);
+						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size;
 						for (uint32_t v = 0; v < surf->vertices.size; v++) {
-							transform_point(bind, &sk->bind_position[v * 3], &sk->posed_position[v * 3]);
-							transform_direction(bind, &sk->bind_normal[v * 3], &sk->posed_normal[v * 3]);
+							sk->posed_position[v] = transform_point(bind, sk->bind_position[v]);
+							sk->posed_normal[v]   = transform_direction(bind, sk->bind_normal[v]);
 						}
 						sk->posed = true;
 					}
 					vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
 					for (uint32_t v = 0; v < surf->vertices.size; v++) {
-						const float* p  = &sk->posed_position[v * 3];
-						const float* n3 = &sk->posed_normal[v * 3];
-						vector3 moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
-						float total = 0;
+						vector3 const& p     = sk->posed_position[v];
+						vector3 const& n3    = sk->posed_normal[v];
+						vector3        moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
+						float          total = 0;
 						for (uint32_t w = sk->start[v]; w < sk->start[v + 1]; w++) {
-							const float* m = local_skin + size_t(sk->bone[w]) * 16;
-							vector3 q, qn;
-							transform_point(m, p, q.data());
-							transform_direction(m, n3, qn.data());
-							for (int k = 0; k < 3; k++) {
-								moved[k] += q[k] * sk->weight[w];
-								moved_normal[k] += qn[k] * sk->weight[w];
-							}
+							matrix4x4 const& m = local_skin[sk->bone[w]];
+							moved += transform_point(m, p) * sk->weight[w];
+							moved_normal += transform_direction(m, n3) * sk->weight[w];
 							total += sk->weight[w];
 						}
 						vector3 local, local_normal;
 						if (total < 1e-6f) {
-							transform_point(pose_inverse.data(), p, local.data());
-							transform_direction(pose_inverse.data(), n3, local_normal.data());
+							local        = transform_point(pose_inverse, p);
+							local_normal = transform_direction(pose_inverse, n3);
 						} else {
 							local        = moved;
 							local_normal = moved_normal;
@@ -560,14 +534,13 @@ void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, flo
 		// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
 		// new animation waits at its first frame.
 		if (transition > 0) {
-			buffer<float> now;
-			now.reserve(a.nodes.size * 10);
-			now.size = a.nodes.size * 10;
+			buffer<node_pose> now;
+			now.reserve(a.nodes.size);
+			now.size = a.nodes.size;
 			for (uint32_t i = 0; i < a.nodes.size; i++) {
-				float* from = &now[i * 10];
-				node_pose(*a.nodes[i], a.time, from, from + 3, from + 6);
+				now[i] = pose_at(*a.nodes[i], a.time);
 				if (i > 0) {
-					transition_pose(a, i, from, from + 3, from + 6); // A change that was not done yet.
+					transition_pose(a, i, now[i]); // A change that was not done yet.
 				}
 			}
 			a.trans_from.release();
@@ -641,17 +614,17 @@ int32_t bb_extract_anim_seq(int32_t handle, int32_t first, int32_t last, int32_t
 	return int32_t(a.sequences.size) - 1;
 }
 
-static void set_key3(buffer<key3>& keys, int frame, const float* v)
+static void set_key3(buffer<key3>& keys, int frame, vector3 v)
 {
 	uint32_t at = 0;
 	while ((at < keys.size) && (keys[at].frame < float(frame))) {
 		at++;
 	}
 	if ((at < keys.size) && (keys[at].frame == float(frame))) {
-		memcpy(keys[at].v.data(), v, sizeof(keys[at].v));
+		keys[at].v = v;
 		return;
 	}
-	key3 key = { float(frame), { v[0], v[1], v[2] } };
+	key3 key = { float(frame), v };
 	keys.push(key); // Makes room, the key is put where it belongs.
 	for (uint32_t i = keys.size - 1; i > at; i--) {
 		keys[i] = keys[i - 1];
@@ -659,17 +632,17 @@ static void set_key3(buffer<key3>& keys, int frame, const float* v)
 	keys[at] = key;
 }
 
-static void set_key4(buffer<key4>& keys, int frame, const float* q)
+static void set_key4(buffer<key4>& keys, int frame, quaternion q)
 {
 	uint32_t at = 0;
 	while ((at < keys.size) && (keys[at].frame < float(frame))) {
 		at++;
 	}
 	if ((at < keys.size) && (keys[at].frame == float(frame))) {
-		memcpy(keys[at].q, q, sizeof(keys[at].q));
+		keys[at].q = q;
 		return;
 	}
-	key4 key = { float(frame), { q[0], q[1], q[2], q[3] } };
+	key4 key = { float(frame), q };
 	keys.push(key);
 	for (uint32_t i = keys.size - 1; i > at; i--) {
 		keys[i] = keys[i - 1];
@@ -693,16 +666,16 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	}
 	anim_node& keys = *e->pending_keys;
 	if (position) {
-		set_key3(keys.pos_keys, frame, e->position.data());
+		set_key3(keys.pos_keys, frame, e->position);
 	}
 	if (scale) {
-		set_key3(keys.scale_keys, frame, e->scale.data());
+		set_key3(keys.scale_keys, frame, e->scale);
 	}
 	if (rotation) {
 		matrix3x3 r;
-		float     q[4];
+		quaternion q;
 		euler_to_rotation(e->rotation.data(), r.data());
-		rotation_to_quaternion(r.data(), q);
+		rotation_to_quaternion(r.data(), q.data());
 		set_key4(keys.rot_keys, frame, q);
 	}
 }
@@ -720,16 +693,11 @@ namespace {
 		n->scale = e->scale;
 		matrix3x3 r;
 		euler_to_rotation(e->rotation.data(), r.data());
-		rotation_to_quaternion(r.data(), n->rot);
+		rotation_to_quaternion(r.data(), n->rot.data());
 		n->user_keys = true;
-		matrix4x4 local;
-		compose(local.data(), n->pos.data(), n->scale.data(), n->rot);
-		if (parent >= 0) {
-			mat_multiply(n->bind_model.data(), a.nodes[uint32_t(parent)]->bind_model.data(), local.data());
-		} else {
-			n->bind_model = local;
-		}
-		mat_affine_inverse(n->bind_model.data(), n->inverse_bind.data());
+		matrix4x4 local = compose(n->pos, n->scale, n->rot);
+		n->bind_model   = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
+		n->inverse_bind = affine_inverse(n->bind_model);
 		int index = int(a.nodes.size);
 		a.nodes.push(n);
 		buffer<int> kids;
