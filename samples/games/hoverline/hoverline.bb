@@ -286,9 +286,9 @@ While Not quit
 
 	UpdateSparks()
 	If messageTimer > 0 Then messageTimer = messageTimer - 1
-	PositionTexture padTex, 0, -frame * 0.04
-	PositionTexture chargeTex, 0, -frame * 0.02
-	PositionTexture fieldTex, frame * 0.01, 0
+	PositionTexture padTex, 0, frame * 0.04
+	PositionTexture chargeTex, 0, frame * 0.02
+	PositionTexture fieldTex, -frame * 0.01, 0
 	DrawGame()
 	Flip 0 ; The timer already paces the game, so Flip does not have to wait as well.
 Wend

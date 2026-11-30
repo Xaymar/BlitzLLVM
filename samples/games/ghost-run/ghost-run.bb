@@ -191,7 +191,7 @@ While Not quit
 
 	If messageTimer > 0 Then messageTimer = messageTimer - 1
 	If splitTimer > 0 Then splitTimer = splitTimer - 1
-	PositionTexture padTex, 0, -frame * 0.05
+	PositionTexture padTex, 0, frame * 0.05
 	DrawGame()
 	Flip 0 ; The timer already paces the game, so Flip does not have to wait as well.
 Wend
