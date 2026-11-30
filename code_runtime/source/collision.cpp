@@ -130,10 +130,10 @@ namespace bb::collision {
 	{
 		entity_moved(handle);
 		if (e.parent) {
-			float m[16], inverse[16];
-			world_matrix(e.parent, m);
-			mat_affine_inverse(m, inverse);
-			vector3 local    = transform(inverse, world);
+			matrix4x4 m, inverse;
+			world_matrix(e.parent, m.data());
+			mat_affine_inverse(m.data(), inverse.data());
+			vector3 local    = transform(inverse.data(), world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -220,8 +220,8 @@ namespace bb::collision {
 		}
 		default: {
 			// The box is in the space of the entity, with its axes one long so that the box is not stretched.
-			float m[16];
-			memcpy(m, tform, sizeof(m));
+			matrix4x4 m;
+			memcpy(m.data(), tform, sizeof(m));
 			for (int axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
@@ -276,11 +276,11 @@ namespace bb::collision {
 	// none of these changed. What moves in the update is always tested, and its numbers change all the time, so they are left out.
 	struct bp_signature {
 		int   handle, parent;
-		float state[9]; // Position, rotation and scale.
-		float world[16]; // Only for what has a parent, as without it the matrix is made from the state.
-		float old_matrix[16];
+		float     state[9]; // Position, rotation and scale.
+		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
+		matrix4x4 old_matrix;
 		float radius;
-		float box[6];
+		vector3 box[2];
 		vector3 mesh_lo;
 		vector3 mesh_hi;
 		bool  old_valid, moves, terrain, has_box, has_mesh;
@@ -364,8 +364,8 @@ namespace bb::collision {
 		}
 		default: {
 			// Like hit_entity: the axes are made one long, then the corners are turned.
-			float m[16];
-			memcpy(m, tform, sizeof(m));
+			matrix4x4 m;
+			memcpy(m.data(), tform, sizeof(m));
 			for (int axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
@@ -437,9 +437,9 @@ namespace bb::collision {
 		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
 		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
 		if (e->parent) {
-			world_matrix(handle, s.world);
+			world_matrix(handle, s.world.data());
 		}
-		memcpy(s.old_matrix, e->old_matrix.data(), sizeof(s.old_matrix));
+		s.old_matrix = e->old_matrix;
 		s.old_valid = e->old_valid;
 		s.radius    = e->radius[0];
 		s.has_box   = e->has_box;
@@ -539,11 +539,11 @@ namespace bb::collision {
 				continue;
 			}
 			// Where it is now is where the ones after it in the update see it, and where it was is what the ones before see.
-			float m[16];
-			destination_matrix(*e, handle, y_scale, false, m);
-			bool has_was = destination_box(*e, m, method, was);
-			destination_matrix(*e, handle, y_scale, true, m);
-			bool has_now = destination_box(*e, m, method, now);
+			matrix4x4 m;
+			destination_matrix(*e, handle, y_scale, false, m.data());
+			bool has_was = destination_box(*e, m.data(), method, was);
+			destination_matrix(*e, handle, y_scale, true, m.data());
+			bool has_now = destination_box(*e, m.data(), method, now);
 			if (!has_was && !has_now) {
 				continue; // Can not hit anything.
 			}
@@ -718,11 +718,11 @@ namespace bb::collision {
 		memcpy(s.state, e->position.data(), 3 * sizeof(float));
 		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
 		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
-		memcpy(s.radius, e->radius.data(), sizeof(s.radius));
+		s.radius = e->radius;
 		s.has_box = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
 		if (bounds && s.mode == 2 && !s.terrain) {
-			s.has_mesh = mesh_bounds(*e, s.mesh, s.mesh + 3);
+			s.has_mesh = mesh_bounds(*e, s.mesh[0].data(), s.mesh[1].data());
 		}
 		int up = e->parent;
 		for (int level = 0; up; level++) {
@@ -849,9 +849,9 @@ namespace bb::collision {
 		if (sig.deep || (e->pick_mode == 2 && e->terrain)) {
 			return pick_slot_always;
 		}
-		float m[16];
-		world_matrix(handle, m);
-		if (!destination_box(*e, m, e->pick_mode, box)) {
+		matrix4x4 m;
+		world_matrix(handle, m.data());
+		if (!destination_box(*e, m.data(), e->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
 		if (!box_is_finite(box)) {
@@ -1184,8 +1184,8 @@ namespace bb::collision {
 	// Moves one entity from where it was to where it is now, the way the original does it.
 	void collide(int handle, entity& src)
 	{
-		float now_matrix[16];
-		world_matrix(handle, now_matrix);
+		matrix4x4 now_matrix;
+		world_matrix(handle, now_matrix.data());
 		vector3 dv = { now_matrix[12], now_matrix[13], now_matrix[14] };
 		vector3 sv = { src.old_pos[0], src.old_pos[1], src.old_pos[2] };
 		if ((sv.x == dv.x) && (sv.y == dv.y) && (sv.z == dv.z)) {
@@ -1234,9 +1234,9 @@ namespace bb::collision {
 						continue;
 					}
 					entity* dst = get_entity(other);
-					float   m[16];
-					destination_matrix(*dst, other, y_scale, false, m); // Where it was, as the original does.
-					if (hit_entity(coll, coll_line, radius, *dst, m, rules[r].method, other)) {
+					matrix4x4 m;
+					destination_matrix(*dst, other, y_scale, false, m.data()); // Where it was, as the original does.
+					if (hit_entity(coll, coll_line, radius, *dst, m.data(), rules[r].method, other)) {
 						coll_object   = other;
 						coll_response = rules[r].response;
 					}
@@ -1383,11 +1383,11 @@ namespace bb::collision {
 			if (!is_enabled(handle)) {
 				continue;
 			}
-			float m[16];
-			world_matrix(handle, m);
+			matrix4x4 m;
+			world_matrix(handle, m.data());
 			if (!e->old_valid) {
 				// It was just made or reset: nothing to sweep from.
-				e->old_matrix = matrix4x4::from(m);
+				e->old_matrix = matrix4x4::from(m.data());
 				e->old_pos[0] = m[12];
 				e->old_pos[1] = m[13];
 				e->old_pos[2] = m[14];
@@ -1395,9 +1395,9 @@ namespace bb::collision {
 			}
 			if (is_source(e->coll_type)) {
 				collide(handle, *e);
-				world_matrix(handle, m);
+				world_matrix(handle, m.data());
 			}
-			e->old_matrix = matrix4x4::from(m);
+			e->old_matrix = matrix4x4::from(m.data());
 			e->old_pos[0] = m[12];
 			e->old_pos[1] = m[13];
 			e->old_pos[2] = m[14];
