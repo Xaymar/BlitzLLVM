@@ -321,6 +321,13 @@
 <li><a href="WritePixelFast64">WritePixelFast64</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 </ul>
 </details></li>
+<li><details><summary>Clipboard (2)</summary>
+<ul>
+<li><a href="BlitzBasic-Clipboard">Overview</a></li>
+<li><a href="GetClipboardData">GetClipboardData</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
+<li><a href="SetClipboardData">SetClipboardData</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
+</ul>
+</details></li>
 <li><details><summary>Display (50)</summary>
 <ul>
 <li><a href="BlitzBasic-Display">Overview</a></li>
