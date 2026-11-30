@@ -661,6 +661,17 @@ add_test(NAME work-pool-16 COMMAND parallel_test)
 set_tests_properties(work-pool-16 PROPERTIES ENVIRONMENT "BLITZLLVM_THREADS=16")
 set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 120)
 
+# The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
+add_executable(mpmc_test "${TEST_DIRECTORY}/parallel/mpmc_test.cpp")
+target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+set_target_properties(mpmc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(mpmc_test PRIVATE Threads::Threads)
+if(MINGW)
+	target_link_options(mpmc_test PRIVATE -nostdlib++ -Wl,-Bstatic -lc++ -lunwind -Wl,-Bdynamic)
+endif()
+add_test(NAME mpmc-queue COMMAND mpmc_test)
+set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
+
 # The physics library (code_physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
 add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
