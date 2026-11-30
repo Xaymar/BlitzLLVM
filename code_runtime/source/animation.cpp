@@ -244,8 +244,8 @@ namespace bb::anim {
 	// The pose of one node at a frame: position, scale and rotation.
 	void node_pose(anim_node const& n, float frame, float* pos, float* scale, float* rot)
 	{
-		memcpy(pos, n.pos, sizeof(n.pos));
-		memcpy(scale, n.scale, sizeof(n.scale));
+		memcpy(pos, n.pos.data(), sizeof(n.pos));
+		memcpy(scale, n.scale.data(), sizeof(n.scale));
 		memcpy(rot, n.rot, sizeof(n.rot));
 		sample_vector(n.pos_keys, n.pos_cache, frame, pos);
 		sample_vector(n.scale_keys, n.scale_cache, frame, scale);
@@ -299,16 +299,18 @@ namespace bb::anim {
 		bool     any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
-			float      pos[3], scale[3], rot[4], local[16];
-			node_pose(n, frame, pos, scale, rot);
+			vector3   pos, scale;
+			float     rot[4];
+			matrix4x4 local;
+			node_pose(n, frame, pos.data(), scale.data(), rot);
 			if (i > 0) {
-				transition_pose(a, i, pos, scale, rot);
+				transition_pose(a, i, pos.data(), scale.data(), rot);
 			}
-			compose(local, pos, scale, rot);
+			compose(local.data(), pos.data(), scale.data(), rot);
 			if (n.parent >= 0) {
-				mat_multiply(models + i * 16, models + size_t(n.parent) * 16, local);
+				mat_multiply(models + i * 16, models + size_t(n.parent) * 16, local.data());
 			} else {
-				memcpy(models + i * 16, local, sizeof(local));
+				memcpy(models + i * 16, local.data(), sizeof(local));
 			}
 			any_bones = any_bones || n.is_bone;
 
@@ -317,16 +319,16 @@ namespace bb::anim {
 				entity* e = get_entity(n.handle);
 				entity_moved(n.handle);
 				if (n.pos_keys.size) {
-					e->position = vector3::from(pos);
+					e->position = vector3::from(pos.data());
 				}
 				if (n.scale_keys.size) {
-					e->scale = vector3::from(scale);
+					e->scale = vector3::from(scale.data());
 				}
 				if (n.rot_keys.size) {
-					float rotation_matrix[16];
-					float unit[3] = { 1, 1, 1 };
-					compose(rotation_matrix, pos, unit, rot);
-					euler_from_matrix(rotation_matrix, e->rotation.data());
+					matrix4x4 rotation_matrix;
+					vector3 unit = { 1, 1, 1 };
+					compose(rotation_matrix.data(), pos.data(), unit.data(), rot);
+					euler_from_matrix(rotation_matrix.data(), e->rotation.data());
 				}
 			}
 		}
@@ -336,7 +338,7 @@ namespace bb::anim {
 			float* skin       = static_cast<float*>(bb_malloc(size_t(count) * 16 * sizeof(float)));
 			float* local_skin = nullptr; // Made for the first mesh that is skinned.
 			for (uint32_t i = 0; i < count; i++) {
-				mat_multiply(skin + i * 16, models + i * 16, a.nodes[i]->inverse_bind);
+				mat_multiply(skin + i * 16, models + i * 16, a.nodes[i]->inverse_bind.data());
 			}
 			for (uint32_t i = 0; i < count; i++) {
 				anim_node& n = *a.nodes[i];
@@ -344,15 +346,15 @@ namespace bb::anim {
 				if (!e) {
 					continue;
 				}
-				float pose_inverse[16];
-				mat_affine_inverse(models + i * 16, pose_inverse);
+				matrix4x4 pose_inverse;
+				mat_affine_inverse(models + i * 16, pose_inverse.data());
 				// The bones of this mesh, from the bind pose straight into the space of the mesh: one matrix per bone instead of
 				// a second pair of transforms per vertex.
 				if (!local_skin) {
 					local_skin = static_cast<float*>(bb_malloc(size_t(count) * 16 * sizeof(float)));
 				}
 				for (uint32_t b = 0; b < count; b++) {
-					mat_multiply(local_skin + b * 16, pose_inverse, skin + b * 16);
+					mat_multiply(local_skin + b * 16, pose_inverse.data(), skin + b * 16);
 				}
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
 					surface*   surf = e->surfaces[s];
@@ -361,7 +363,7 @@ namespace bb::anim {
 						continue;
 					}
 					if (!sk->posed) {
-						const float* bind = a.nodes[sk->mesh_node]->bind_model;
+						const float* bind = a.nodes[sk->mesh_node]->bind_model.data();
 						sk->posed_position.reserve(surf->vertices.size * 3);
 						sk->posed_normal.reserve(surf->vertices.size * 3);
 						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size * 3;
@@ -371,30 +373,30 @@ namespace bb::anim {
 						}
 						sk->posed = true;
 					}
-					float box_lo[3] = { 1e30f, 1e30f, 1e30f }, box_hi[3] = { -1e30f, -1e30f, -1e30f };
+					vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
 					for (uint32_t v = 0; v < surf->vertices.size; v++) {
 						const float* p  = &sk->posed_position[v * 3];
 						const float* n3 = &sk->posed_normal[v * 3];
-						float moved[3] = { 0, 0, 0 }, moved_normal[3] = { 0, 0, 0 };
+						vector3 moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
 						float total = 0;
 						for (uint32_t w = sk->start[v]; w < sk->start[v + 1]; w++) {
 							const float* m = local_skin + size_t(sk->bone[w]) * 16;
-							float        q[3], qn[3];
-							transform_point(m, p, q);
-							transform_direction(m, n3, qn);
+							vector3 q, qn;
+							transform_point(m, p, q.data());
+							transform_direction(m, n3, qn.data());
 							for (int k = 0; k < 3; k++) {
 								moved[k] += q[k] * sk->weight[w];
 								moved_normal[k] += qn[k] * sk->weight[w];
 							}
 							total += sk->weight[w];
 						}
-						float local[3], local_normal[3];
+						vector3 local, local_normal;
 						if (total < 1e-6f) {
-							transform_point(pose_inverse, p, local);
-							transform_direction(pose_inverse, n3, local_normal);
+							transform_point(pose_inverse.data(), p, local.data());
+							transform_direction(pose_inverse.data(), n3, local_normal.data());
 						} else {
-							memcpy(local, moved, sizeof(local));
-							memcpy(local_normal, moved_normal, sizeof(local_normal));
+							local        = moved;
+							local_normal = moved_normal;
 						}
 						// No normalizing: the octahedral encoding (normal_encode) divides by the length of the normal itself.
 						vertex3d& vert = surf->vertices[v];
@@ -410,8 +412,8 @@ namespace bb::anim {
 					surf->dirty = true;
 					bb::surface_vertices_changed(*surf);
 					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
-					memcpy(surf->bound_min.data(), box_lo, sizeof(box_lo));
-					memcpy(surf->bound_max.data(), box_hi, sizeof(box_hi));
+					surf->bound_min = box_lo;
+					surf->bound_max = box_hi;
 					surf->bound_valid = true;
 				}
 			}
@@ -646,7 +648,7 @@ static void set_key3(buffer<key3>& keys, int frame, const float* v)
 		at++;
 	}
 	if ((at < keys.size) && (keys[at].frame == float(frame))) {
-		memcpy(keys[at].v, v, sizeof(keys[at].v));
+		memcpy(keys[at].v.data(), v, sizeof(keys[at].v));
 		return;
 	}
 	key3 key = { float(frame), { v[0], v[1], v[2] } };
@@ -697,9 +699,10 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 		set_key3(keys.scale_keys, frame, e->scale.data());
 	}
 	if (rotation) {
-		float r[9], q[4];
-		euler_to_rotation(e->rotation.data(), r);
-		rotation_to_quaternion(r, q);
+		matrix3x3 r;
+		float     q[4];
+		euler_to_rotation(e->rotation.data(), r.data());
+		rotation_to_quaternion(r.data(), q);
 		set_key4(keys.rot_keys, frame, q);
 	}
 }
@@ -713,20 +716,20 @@ namespace {
 		n->parent    = parent;
 		n->handle    = handle;
 		n->has_mesh  = e->kind == MESH;
-		memcpy(n->pos, e->position.data(), sizeof(n->pos));
-		memcpy(n->scale, e->scale.data(), sizeof(n->scale));
-		float r[9];
-		euler_to_rotation(e->rotation.data(), r);
-		rotation_to_quaternion(r, n->rot);
+		n->pos = e->position;
+		n->scale = e->scale;
+		matrix3x3 r;
+		euler_to_rotation(e->rotation.data(), r.data());
+		rotation_to_quaternion(r.data(), n->rot);
 		n->user_keys = true;
-		float local[16];
-		compose(local, n->pos, n->scale, n->rot);
+		matrix4x4 local;
+		compose(local.data(), n->pos.data(), n->scale.data(), n->rot);
 		if (parent >= 0) {
-			mat_multiply(n->bind_model, a.nodes[uint32_t(parent)]->bind_model, local);
+			mat_multiply(n->bind_model.data(), a.nodes[uint32_t(parent)]->bind_model.data(), local.data());
 		} else {
-			memcpy(n->bind_model, local, sizeof(local));
+			n->bind_model = local;
 		}
-		mat_affine_inverse(n->bind_model, n->inverse_bind);
+		mat_affine_inverse(n->bind_model.data(), n->inverse_bind.data());
 		int index = int(a.nodes.size);
 		a.nodes.push(n);
 		buffer<int> kids;

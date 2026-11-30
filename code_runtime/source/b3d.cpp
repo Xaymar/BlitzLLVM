@@ -668,8 +668,8 @@ namespace {
 			node->handle    = handle;
 			node->has_mesh  = n.has_mesh;
 			node->is_bone   = n.is_bone;
-			memcpy(node->pos, n.pos.data(), sizeof(n.pos));
-			memcpy(node->scale, n.scale.data(), sizeof(n.scale));
+			node->pos = n.pos;
+			node->scale = n.scale;
 			memcpy(node->rot, n.rot, sizeof(n.rot));
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
@@ -680,14 +680,14 @@ namespace {
 			float local[16];
 			compose(local, n.pos.data(), n.scale.data(), n.rot);
 			if (n.parent >= 0) {
-				mat_multiply(node->bind_model, anim->nodes[uint32_t(n.parent)]->bind_model, local);
+				mat_multiply(node->bind_model.data(), anim->nodes[uint32_t(n.parent)]->bind_model.data(), local);
 			} else {
-				memcpy(node->bind_model, local, sizeof(local));
+				memcpy(node->bind_model.data(), local, sizeof(local));
 			}
 			if (n.has_inverse_bind) {
-				memcpy(node->inverse_bind, n.inverse_bind, sizeof(node->inverse_bind));
+				memcpy(node->inverse_bind.data(), n.inverse_bind, sizeof(node->inverse_bind));
 			} else {
-				mat_affine_inverse(node->bind_model, node->inverse_bind);
+				mat_affine_inverse(node->bind_model.data(), node->inverse_bind.data());
 			}
 			anim->nodes.push(node);
 		}

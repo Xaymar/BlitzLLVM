@@ -1465,14 +1465,14 @@ namespace {
 				} else if ((type == 1) && (n == 3)) {
 					key3 s = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv, s.v, s.v);
+						transform3(conv, s.v.data(), s.v.data());
 					}
 					for (int i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
 					put_key(node.scale_keys, s);
 				} else if ((type == 2) && (n == 3)) {
 					key3 p = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv, p.v, p.v);
+						transform3(conv, p.v.data(), p.v.data());
 					}
 					put_key(node.pos_keys, p);
 				}
