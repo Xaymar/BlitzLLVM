@@ -23,7 +23,7 @@
 #include <SDL3/SDL.h>
 
 extern "C" {
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 void bb_graphics_idle(void);
 int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
 void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks));

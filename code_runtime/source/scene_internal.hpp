@@ -21,7 +21,7 @@
 #include <string.h>
 
 extern "C" {
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 void bb_release_surface_gpu(void* gpu);
 void bb_paint_surface(int32_t surface, int32_t brush);
 }

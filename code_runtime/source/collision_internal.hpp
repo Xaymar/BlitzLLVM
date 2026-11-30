@@ -27,7 +27,7 @@ namespace bb::physics {
 #include "scene.hpp"
 
 extern "C" {
-void bb_runtime_error(const char* message);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
 namespace bb::collision {
