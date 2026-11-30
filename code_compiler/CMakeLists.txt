@@ -644,6 +644,19 @@ set_tests_properties(memory-allocator-debug PROPERTIES ENVIRONMENT "BLITZLLVM_DE
 set_tests_properties(memory-allocator-keep-spans PROPERTIES ENVIRONMENT "BLITZLLVM_ALLOC_RELEASE=0")
 set_tests_properties(memory-allocator memory-allocator-debug memory-allocator-keep-spans PROPERTIES LABELS "memory")
 
+# The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
+add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
+target_link_libraries(parallel_test PRIVATE Threads::Threads)
+if(MINGW)
+	target_link_options(parallel_test PRIVATE -nostdlib++ -Wl,-Bstatic -lc++ -lunwind -Wl,-Bdynamic)
+endif()
+add_test(NAME work-pool COMMAND parallel_test)
+add_test(NAME work-pool-16 COMMAND parallel_test)
+set_tests_properties(work-pool-16 PROPERTIES ENVIRONMENT "BLITZLLVM_THREADS=16")
+set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 120)
+
 # The physics library (code_physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
 add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
