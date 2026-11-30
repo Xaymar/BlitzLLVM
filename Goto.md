@@ -17,7 +17,7 @@ Goto label
 
 ## Description
 
-Continues at the line after `.label`. The label has to be in the same function (or in the main program, when `Goto` is in the main program).
+Continues at the line after `.label`. The label has to be in the same function (or in the main program, when `Goto` is in the main program). In [Modern Mode](Modern-Mode) (`forbid-loop-goto`) a `Goto` can not jump into or out of a loop; [Exit](Exit) leaves one.
 
 ## Examples
 
