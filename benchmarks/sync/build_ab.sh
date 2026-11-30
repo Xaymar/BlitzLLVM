@@ -20,6 +20,9 @@ ext=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ext=".exe";; esac
 for v in before after; do
 	clang -O2 -c "$out/$v/affinity.c" -o "$out/$v/affinity.o"
 	clang -O2 -c "$out/$v/environment.c" -o "$out/$v/environment.o"
-	clang++ -O2 -std=c++20 -DBB_ALLOC_NO_SDL -I"$out/$v" benchmarks/sync/rtbench.cpp "$out/$v/memory.cpp" "$out/$v/affinity.o" "$out/$v/environment.o" -o "$out/rtbench-$v$ext" -static -pthread
+	# Compiled and linked in separate steps: MSYS2's clang++ failed to make its temporary files when doing both in one.
+	clang++ -O2 -std=c++20 -DBB_ALLOC_NO_SDL -I"$out/$v" -c benchmarks/sync/rtbench.cpp -o "$out/$v/rtbench.o"
+	clang++ -O2 -std=c++20 -DBB_ALLOC_NO_SDL -I"$out/$v" -c "$out/$v/memory.cpp" -o "$out/$v/memory.o"
+	clang++ "$out/$v/rtbench.o" "$out/$v/memory.o" "$out/$v/affinity.o" "$out/$v/environment.o" -o "$out/rtbench-$v$ext" -static -pthread
 done
 echo "built $out/rtbench-before$ext and $out/rtbench-after$ext"
