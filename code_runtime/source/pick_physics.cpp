@@ -235,7 +235,7 @@ bool pick_physics_begin()
 	}
 	uint32_t count = uint32_t(entity_count());
 	// Whatever changes an entity says so (entity_moved), and whatever changes a mesh (surface_changed), so nothing is looked at while neither did.
-	if ((count == seen_entities) && (entity_epoch == seen_epoch) && (surface_epoch == seen_surfaces)) {
+	if ((count == seen_entities) && (entity_epoch == seen_epoch) && (bb::surface_epoch_now() == seen_surfaces)) {
 		return true;
 	}
 	while (records.size < count) {
@@ -256,7 +256,7 @@ bool pick_physics_begin()
 	stat_syncs++;
 	seen_entities = count;
 	seen_epoch    = entity_epoch;
-	seen_surfaces = surface_epoch;
+	seen_surfaces = bb::surface_epoch_now();
 	return true;
 }
 

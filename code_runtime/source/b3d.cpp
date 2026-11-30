@@ -554,7 +554,6 @@ namespace {
 			from.second           = {};
 			from.indices          = {};
 			s->dirty = true;
-			bb::surface_epoch++;
 			bb::surface_changed(*s);
 			if (from.gpu) {
 				gfx::surface_adopt(*s, from.gpu); // The first draw has nothing left to upload.
@@ -915,7 +914,6 @@ namespace {
 					}
 				}
 				s->dirty = true;
-				bb::surface_epoch++;
 				bb::surface_changed(*s);
 				if (part.gpu) {
 					if (t.groups == 1) {

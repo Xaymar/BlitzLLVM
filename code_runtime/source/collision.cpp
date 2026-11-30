@@ -687,7 +687,7 @@ namespace bb::collision {
 		buffer<int>            always; // Entities that have no usable box.
 		buffer<int>            found;  // What a query returned, as entity numbers in their order.
 		uint32_t               count = 0;
-		uint32_t               surfaces = 0; // surface_epoch when the tree last looked: a mesh whose vertices changed is not in pick_touched_list.
+		uint32_t               surfaces = 0; // surface_epoch_now() when the tree last looked: a mesh whose vertices changed is not in pick_touched_list.
 		uint32_t               picks_since_build = 0;
 		uint32_t               cooldown = 0; // Picks that are not given a tree, as the tree was made again and again.
 		uint32_t               pause    = 0; // How long the last cooldown was, 0 once a tree lasted.
@@ -992,7 +992,7 @@ namespace bb::collision {
 		pick_tree.built_cost = pick_tree_cost();
 		forget_touched();
 		pick_touch_tracking   = true;
-		pick_tree.surfaces    = surface_epoch;
+		pick_tree.surfaces    = bb::surface_epoch_now();
 		pick_tree.builds++;
 		pick_tree.count             = n;
 		pick_tree.valid             = true;
@@ -1007,7 +1007,7 @@ namespace bb::collision {
 		if (pick_tree.cooldown) {
 			pick_tree.cooldown--;
 		}
-		if (pick_tree.valid && (n > pick_tree.count) && (pick_tree.surfaces == surface_epoch)) {
+		if (pick_tree.valid && (n > pick_tree.count) && (pick_tree.surfaces == bb::surface_epoch_now())) {
 			// New entities beyond the old end (a program that makes more than it ever had) are not in the tree yet: they start with an
 			// empty signature and are in pick_touched_list, so the check below puts those that can be picked on the loose list. Made
 			// again for them, the tree would be made again for every entity that is made between two picks.
@@ -1025,13 +1025,13 @@ namespace bb::collision {
 			// A refit straight after the tree was made or refitted is the sign of a scene that changes between all picks: then the
 			// tree is made again, which pauses it (see below).
 			bool refit = pick_tree.picks_since_build >= 4;
-			if (pick_tree.surfaces != surface_epoch) {
+			if (pick_tree.surfaces != bb::surface_epoch_now()) {
 				// The vertices of some mesh changed, which only its box shows: every entity is checked.
 				pick_tree.full_checks++;
 				for (uint32_t k = 0; (k < n) && pick_tree.valid; k++) {
 					check_pick_signature(k, limit, refit);
 				}
-				pick_tree.surfaces = surface_epoch;
+				pick_tree.surfaces = bb::surface_epoch_now();
 			} else {
 				// Only what was touched since the last look can have changed: an entity and, through it, its children.
 				pick_tree.touched_checks++;

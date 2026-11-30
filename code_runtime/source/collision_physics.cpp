@@ -23,7 +23,7 @@ namespace {
 	struct cache {
 		bp_mesh*    mesh = nullptr;
 		uint64_t    geometry = 0;
-		uint32_t    checked = 0; // The surface_epoch at which the mesh was last known to be current.
+		uint32_t    checked = 0; // The surface epoch (surface_epoch_now) at which the mesh was last known to be current.
 		uint16_t    rebuilds = 0;
 		bool        usable = false; // Whether the entity is a mesh for the library, as of the geometry.
 		bool        churn = false;  // Its triangles change all the time, so the runtime always looks at all of them.
@@ -50,10 +50,10 @@ namespace {
 		if (c.churn) {
 			return false;
 		}
-		if (c.checked == surface_epoch) {
+		if (c.checked == bb::surface_epoch_now()) {
 			return c.mesh != nullptr;
 		}
-		c.checked = surface_epoch;
+		c.checked = bb::surface_epoch_now();
 		uint64_t geometry = physics_mesh_geometry(e);
 		if ((geometry == c.geometry) && (c.mesh || !c.usable)) {
 			return c.mesh != nullptr;
