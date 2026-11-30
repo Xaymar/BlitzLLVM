@@ -346,8 +346,6 @@ void bb::gfx::destroy_device_objects()
 	destroy_frame_slot_buffers();
 	oit_destroy();
 	destroy_pipelines_3d();
-	bb::rhi::destroy_pipeline(g.cull_pipeline);
-	g.cull_pipeline = {};
 	for (int i = 0; i < TEXTURES; i++) {
 		destroy_image(g.textures[i]);
 	}

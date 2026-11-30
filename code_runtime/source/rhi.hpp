@@ -198,7 +198,6 @@ namespace bb::rhi {
 		texture,  // The textures of a draw: one image with its sampler, and the layers of it.
 		scene,    // The uniform buffer of the scene, bound with a dynamic offset.
 		entities, // The per-entity buffers.
-		cull,     // What the culling and static draw passes read and write.
 		images3,  // Three sampled images (SMAA).
 		images8,  // Eight sampled images (order independent transparency).
 	};

@@ -69,7 +69,7 @@ void bb_camera_proj_mode(int32_t handle, int32_t mode)
 
 void bb_camera_culling(int32_t handle, int32_t flags)
 {
-	need_kind(handle, CAMERA, "CameraCulling")->cam->cam_cull_flags = flags & 7;
+	need_kind(handle, CAMERA, "CameraCulling")->cam->cam_cull_flags = flags & 1;
 }
 
 void bb_camera_culling_source(int32_t handle, int32_t source)

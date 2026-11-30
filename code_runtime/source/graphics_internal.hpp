@@ -166,13 +166,6 @@ namespace bb::gfx {
 	constexpr int      back_buffer          = 2;
 
 
-	/** What the culling on the GPU reads and writes, once for each frame in flight. The first two are filled by the program, the commands by the GPU. */
-	struct cull_buffers {
-		bb::rhi::binding_group set;
-		rhi::gpu_buffer clusters, groups, commands;
-		uint32_t        clusters_capacity = 0, groups_capacity = 0, commands_capacity = 0;
-	};
-
 	// Everything that belongs to one window that the picture is shown in, as opposed to the device that draws it.
 	// There is one for now (the window of Graphics), the rest of the program reaches it through surface().
 	struct surface_state {
@@ -248,11 +241,6 @@ namespace bb::gfx {
 		rhi::gpu_buffer       layer_buffer; // The layer_data of the draws that wait, see frame_slot.
 		uint32_t              layer_capacity  = 0;
 		uint32_t              entity_capacity = 0;
-		// Culling of clusters of big surfaces on the GPU, if it can draw the commands that come out of it.
-		bool                  can_gpu_cull   = false;
-		bb::rhi::pipeline_layout cull_pipeline_layout;
-		bb::rhi::pipeline     cull_pipeline;
-		cull_buffers          cull;
 		bb::rhi::pipeline            opaque3d       ;
 		bb::rhi::pipeline            solid3d        ; // The same without the discard, so that depth is tested before the shader runs.
 		bb::rhi::pipeline            oit3d[4]; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
@@ -447,7 +435,6 @@ namespace bb::gfx {
 		uint32_t        layer_capacity    = 0;
 		rhi::gpu_buffer scene_buffer;
 		bb::rhi::binding_group scene_set;
-		cull_buffers    cull;
 		bb::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
 		int             state    = 0;  // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
 		int64_t         flush_id = -1; // The last flush that is in it.
@@ -540,36 +527,8 @@ namespace bb::gfx {
 	// What the draws of a frame cost the GPU: calls, and how often what they use had to change.
 	struct draw_stats {
 		uint32_t draws = 0, pipelines = 0, textures = 0, buffers = 0;
-		uint32_t clusters = 0; // Runs of triangles that the GPU decided about, see gpu_cluster.
 	};
 	extern draw_stats stats3d;
-
-	/** Triangles of a big surface per cluster: the GPU culls by clusters, each a run of this many triangles that lie close together. */
-	constexpr uint32_t cluster_triangles = 128;
-	/** Surfaces with fewer triangles are not culled on the GPU, the work of deciding is not worth it. */
-	constexpr uint32_t cluster_min_triangles = 4096;
-	/** Clusters per workgroup of the culling shader. */
-	constexpr uint32_t cluster_group_size = 64;
-
-	/** What the culling shader reads of a cluster: the sphere around its triangles and where its indices are. Same layout as in the shader. */
-	struct gpu_cluster {
-		float    sphere[4]; // Center in the space of the mesh, and radius.
-		int32_t  first_index, index_count, unused0, unused1;
-		float    cone[4]; // Axis (the way the faces look) and cutoff of the cone around the normals of the faces: the cutoff is above 1 when they are too different.
-	};
-
-	/** What the culling shader reads of a run of clusters of one draw, and where it writes their commands. */
-	struct gpu_cluster_group {
-		int32_t draw, first_cluster, clusters, first_command;
-		float   growth, cone, unused[2]; // How much the matrix of the draw can lengthen a vector, and 1 when the faces that look away can be left out.
-	};
-
-	/** The five numbers of VkDrawIndexedIndirectCommand. */
-	struct gpu_draw_command {
-		uint32_t index_count, instance_count, first_index;
-		int32_t  vertex_offset;
-		uint32_t first_instance;
-	};
 
 	struct surface_gpu {
 		// The buffers stay mapped, and are filled again when the surface changes and nothing waits to use them.
@@ -583,15 +542,6 @@ namespace bb::gfx {
 		// What the surface was when the buffers were filled last: when only its vertices changed since (see surface_vertices_changed), the
 		// indices in the buffer are still right and only the vertices are copied again.
 		uint32_t       uploaded_geometry = 0, uploaded_vertex_version = 0;
-		// Big surfaces are also kept as clusters for culling on the GPU: the triangles ordered by where they are, in an index buffer of their own.
-		bool           clusters_valid  = false;       // Whether they match the surface as it is.
-		uint32_t       clusters_flush  = 0;           // The flush they were made in, to not make them again for a surface that changes all the time.
-		bool           clusters_made   = false;
-		// What the surface was when the clusters were made or fitted last: when only its vertices changed since (see surface_vertices_changed), the
-		// clusters are fitted to them (refit_clusters) instead of made new.
-		uint32_t       clusters_geometry = 0, clusters_vertex_version = 0, clusters_vertices = 0, clusters_indices = 0;
-		bb::buffer<gpu_cluster> clusters;
-		rhi::gpu_buffer cluster_index_buffer;
 		surface_gpu* previous = nullptr; // All that exist are in a list, so that they can be destroyed when the window closes.
 		surface_gpu* next     = nullptr;
 	};
@@ -616,13 +566,6 @@ namespace bb::gfx {
 		float       depth;      // Distance in front of the camera of the entity, which orders what is see-through.
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
 		float       screen[4];  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
-		// If not 0, the draw is made of that many clusters (from first_cluster in the buffer of clusters) that the GPU culls: it is
-		// never one of many instances, and index_buffer is the one that the clusters belong to.
-		uint32_t    cluster_count;
-		uint32_t    first_cluster;
-		uint32_t    first_command; // Where the GPU writes the commands to draw the clusters, once it is recorded.
-		float       growth; // How much its matrix lengthens a vector, at most.
-		bool        cone;   // Whether the GPU can leave out clusters of faces that all look away (CameraCulling bit 4), see record_culling.
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 	};
@@ -638,7 +581,6 @@ namespace bb::gfx {
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
 		float    color[3];
 		int      x, y, w, h; // Area of the target image that it draws to.
-		float    cull_planes[24]; // The planes of the view, for the culling of clusters on the GPU.
 	};
 
 

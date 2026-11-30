@@ -66,10 +66,6 @@ namespace bb::gfx {
 		if (gpu->index_buffer) {
 			graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
 		}
-		if (gpu->cluster_index_buffer) {
-			graveyard.push({ gpu->cluster_index_buffer.vk, gpu->cluster_index_buffer.allocation });
-		}
-		gpu->clusters.release();
 		delete gpu;
 	}
 
@@ -86,10 +82,8 @@ namespace bb::gfx {
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			rhi::destroy_buffer(gpu->vertex_buffer);
 			rhi::destroy_buffer(gpu->index_buffer);
-			rhi::destroy_buffer(gpu->cluster_index_buffer);
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
-			gpu->clusters_valid = gpu->clusters_made = false;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
 		}
 	}
@@ -211,22 +205,6 @@ namespace bb::gfx {
 		});
 	}
 
-	// Whether only what is in the vertices of a surface changed since its clusters were made or fitted (see surface_vertices_changed): the same
-	// triangles and as many vertices, so that the order of the triangles in the clusters is still right.
-	static bool clusters_fit(bb::surface const& s, surface_gpu const& gpu)
-	{
-		return gpu.clusters_made && gpu.cluster_index_buffer && (s.indices.size == gpu.clusters_indices) && (s.vertices.size == gpu.clusters_vertices)
-			&& ((bb::geometry_version(s) - gpu.clusters_geometry) == (bb::vertex_version(s) - gpu.clusters_vertex_version));
-	}
-
-	static void clusters_remember(bb::surface const& s, surface_gpu& gpu)
-	{
-		gpu.clusters_geometry       = bb::geometry_version(s);
-		gpu.clusters_vertex_version = bb::vertex_version(s);
-		gpu.clusters_vertices       = s.vertices.size;
-		gpu.clusters_indices        = s.indices.size;
-	}
-
 	static surface_gpu* upload_surface(bb::surface& s)
 	{
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
@@ -261,7 +239,6 @@ namespace bb::gfx {
 				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
 			}
 			gpu->index_count             = s.indices.size;
-			gpu->clusters_valid          = false;
 			gpu->uploaded_geometry       = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
@@ -273,19 +250,6 @@ namespace bb::gfx {
 			surface_list->previous = gpu;
 		}
 		surface_list = gpu;
-		// The clusters only depend on the triangles, which the new buffers have the same of when only vertices moved: they go on with them.
-		if (old && clusters_fit(s, *old)) {
-			gpu->clusters_made           = true;
-			gpu->clusters_flush          = old->clusters_flush;
-			gpu->clusters_geometry       = old->clusters_geometry;
-			gpu->clusters_vertex_version = old->clusters_vertex_version;
-			gpu->clusters_vertices       = old->clusters_vertices;
-			gpu->clusters_indices        = old->clusters_indices;
-			gpu->clusters                = old->clusters;
-			gpu->cluster_index_buffer    = old->cluster_index_buffer;
-			old->clusters                = bb::buffer<gpu_cluster>();
-			old->cluster_index_buffer    = rhi::gpu_buffer();
-		}
 		// So does the index buffer: the GPU may still read it for draws that wait, which is fine as nothing writes to it.
 		if (same_triangles) {
 			gpu->index_buffer   = old->index_buffer;
@@ -544,297 +508,6 @@ namespace bb::gfx {
 		bb::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
 	}
 
-	// How much of the buffers for culling on the GPU the draws that wait use: what is filled in when the draws are collected, and what is
-	// given to the draws when they are recorded.
-	static uint32_t cull_filled_clusters = 0, cull_filled_groups = 0, cull_filled_commands = 1; // Command 0 is for the lanes that have no cluster.
-	static uint32_t cull_recorded_groups = 0, cull_recorded_commands = 1;
-
-	// Makes room in the buffers for culling on the GPU. Like the buffer of draw data this is only done while nothing is recorded, and what
-	// the filled part holds is kept.
-	static void ensure_cull(uint32_t clusters, uint32_t groups, uint32_t commands)
-	{
-		acquire_frame();
-		cull_buffers& c       = g.cull;
-		bool          changed = false;
-		auto          grow    = [&](uint32_t& capacity, uint32_t needed, uint32_t stride, rhi::buffer_usage usage, bool host, rhi::gpu_buffer& buffer) {
-			if (needed <= capacity) {
-				return;
-			}
-			uint32_t bigger = capacity ? capacity : 1024;
-			while (bigger < needed) {
-				bigger *= 2;
-			}
-			rhi::gpu_buffer fresh;
-			rhi::create_buffer(fresh, uint64_t(bigger) * stride, usage, host ? rhi::memory::mapped : rhi::memory::device);
-			if (host && buffer) {
-				memcpy(fresh.mapped, buffer.mapped, size_t(capacity) * stride);
-			}
-			if (buffer) {
-				graveyard.push({ buffer.vk, buffer.allocation });
-			}
-			buffer = fresh;
-			capacity = bigger;
-			changed  = true;
-		};
-		// All three are made together, as a descriptor can not point at no buffer.
-		clusters = std::max(clusters, 1u);
-		groups   = std::max(groups, 1u);
-		commands = std::max(commands, 1u);
-		grow(c.clusters_capacity, clusters, sizeof(gpu_cluster), rhi::storage_data, true, c.clusters);
-		grow(c.groups_capacity, groups, sizeof(gpu_cluster_group), rhi::storage_data, true, c.groups);
-		grow(c.commands_capacity, commands, sizeof(gpu_draw_command), rhi::storage_data | rhi::indirect_data, false, c.commands);
-		if (!changed) {
-			return;
-		}
-		bb::rhi::set_group_buffer(c.set, 0, uint64_t(c.clusters.vk), 0, false);
-		bb::rhi::set_group_buffer(c.set, 1, uint64_t(c.groups.vk), 0, false);
-		bb::rhi::set_group_buffer(c.set, 2, uint64_t(c.commands.vk), 0, false);
-	}
-
-	// A draw of that many clusters needs groups for the shader and room for the commands it writes.
-	static void cull_account(uint32_t clusters)
-	{
-		cull_filled_groups += (clusters + cluster_group_size - 1) / cluster_group_size;
-		cull_filled_commands += clusters;
-		ensure_cull(cull_filled_clusters, cull_filled_groups, cull_filled_commands);
-	}
-
-	// Orders the triangles of a surface by where they are and cuts them into runs (clusters) that each have a sphere around them, so
-	// that the GPU can decide for each run whether any of it is in view. The order of the triangles does not matter for a surface that is
-	// solid: what is nearest wins. Returns whether there are clusters now.
-	static bool make_clusters(bb::surface const& s, surface_gpu& gpu)
-	{
-		if (gpu.clusters_made && (flush_number - gpu.clusters_flush < 30)) {
-			return false; // A surface that changes every frame would be sorted every frame.
-		}
-		bb::profile_scope timer(bb::PROFILE_CLUSTERS);
-		// Surfaces with many triangles are split over the threads: what each element does does not depend on the others, and the result is the
-		// same as one thread makes. Smaller ones are not worth waking the threads for.
-		constexpr uint32_t grain = 4096;
-		bb::work_pool&     threads = bb::pool();
-		uint32_t           triangles = s.indices.size / 3;
-		bool               bad       = false;
-		float              lo[3] = { INFINITY, INFINITY, INFINITY }, hi[3] = { -INFINITY, -INFINITY, -INFINITY };
-		{
-			uint32_t parts = threads.parts(s.vertices.size, grain);
-			float    part_lo[16][3], part_hi[16][3];
-			std::atomic<bool> outside{ false };
-			threads.split(parts, s.vertices.size, [&](uint32_t part, uint32_t first, uint32_t last) {
-				float l[3] = { INFINITY, INFINITY, INFINITY }, h[3] = { -INFINITY, -INFINITY, -INFINITY };
-				for (uint32_t v = first; v < last; v++) {
-					const float p[3] = { s.vertices[v].x, s.vertices[v].y, s.vertices[v].z };
-					for (int k = 0; k < 3; k++) {
-						l[k] = fminf(l[k], p[k]);
-						h[k] = fmaxf(h[k], p[k]);
-					}
-				}
-				memcpy(part_lo[part], l, sizeof(l));
-				memcpy(part_hi[part], h, sizeof(h));
-			});
-			threads.split(threads.parts(s.indices.size, grain), s.indices.size, [&](uint32_t, uint32_t first, uint32_t last) {
-				for (uint32_t i = first; i < last; i++) {
-					if (s.indices[i] >= s.vertices.size) {
-						outside.store(true, std::memory_order_relaxed);
-						return;
-					}
-				}
-			});
-			bad = outside.load();
-			for (uint32_t part = 0; part < parts; part++) {
-				for (int k = 0; k < 3; k++) {
-					lo[k] = fminf(lo[k], part_lo[part][k]);
-					hi[k] = fmaxf(hi[k], part_hi[part][k]);
-				}
-			}
-		}
-		if (bad) {
-			return false;
-		}
-		float extent[3];
-		for (int k = 0; k < 3; k++) {
-			extent[k] = fmaxf(hi[k] - lo[k], 1e-20f);
-		}
-		// A Morton code of the center of each triangle puts those that are close together close together in the order.
-		auto spread = [](uint32_t x) {
-			x = (x | (x << 16)) & 0x030000FFu;
-			x = (x | (x << 8)) & 0x0300F00Fu;
-			x = (x | (x << 4)) & 0x030C30C3u;
-			x = (x | (x << 2)) & 0x09249249u;
-			return x;
-		};
-		std::vector<std::pair<uint32_t, uint32_t>> order(triangles);
-		uint32_t parts = threads.parts(triangles, grain);
-		threads.split(parts, triangles, [&](uint32_t, uint32_t first, uint32_t last) {
-			for (uint32_t t = first; t < last; t++) {
-				float center[3] = { 0, 0, 0 };
-				for (int c = 0; c < 3; c++) {
-					bb::vertex3d const& v = s.vertices[s.indices[t * 3 + c]];
-					center[0] += v.x;
-					center[1] += v.y;
-					center[2] += v.z;
-				}
-				uint32_t q[3];
-				for (int k = 0; k < 3; k++) {
-					float unit = (center[k] / 3.0f - lo[k]) / extent[k];
-					q[k]       = uint32_t(fminf(fmaxf(unit, 0.0f), 1.0f) * 1023.0f);
-				}
-				order[t] = { spread(q[0]) | (spread(q[1]) << 1) | (spread(q[2]) << 2), t };
-			}
-		});
-		// Every part sorts its share and the shares are merged in pairs. The triangle numbers are all different, so the order is the same
-		// whatever the number of threads.
-		threads.split(parts, triangles, [&](uint32_t, uint32_t first, uint32_t last) { std::sort(order.begin() + first, order.begin() + last); });
-		for (uint32_t width = 1; width < parts; width *= 2) {
-			uint32_t pairs = (parts + 2 * width - 1) / (2 * width);
-			auto     edge  = [&](uint32_t part) { return uint32_t(uint64_t(triangles) * std::min(part, parts) / parts); };
-			threads.split(pairs, pairs, [&](uint32_t, uint32_t first, uint32_t last) {
-				for (uint32_t pair = first; pair < last; pair++) {
-					uint32_t begin = pair * 2 * width, middle = begin + width;
-					if (middle < parts) {
-						std::inplace_merge(order.begin() + edge(begin), order.begin() + edge(middle), order.begin() + edge(begin + 2 * width));
-					}
-				}
-			});
-		}
-
-		rhi::gpu_buffer buffer;
-		rhi::create_buffer(buffer, uint64_t(triangles) * 3 * sizeof(uint32_t), rhi::index_data, rhi::memory::mapped);
-		uint32_t* mapped = static_cast<uint32_t*>(buffer.mapped);
-		uint32_t count_clusters = (triangles + cluster_triangles - 1) / cluster_triangles;
-		gpu.clusters.clear();
-		gpu.clusters.reserve(count_clusters);
-		gpu.clusters.size = count_clusters;
-		threads.split(threads.parts(count_clusters, 32), count_clusters, [&](uint32_t, uint32_t first_cluster, uint32_t last_cluster) {
-			for (uint32_t number = first_cluster; number < last_cluster; number++) {
-				uint32_t first = number * cluster_triangles;
-				uint32_t count = std::min(cluster_triangles, triangles - first);
-				uint32_t indices[cluster_triangles * 3];
-				float    box_lo[3] = { INFINITY, INFINITY, INFINITY }, box_hi[3] = { -INFINITY, -INFINITY, -INFINITY };
-				for (uint32_t k = 0; k < count; k++) {
-					for (int c = 0; c < 3; c++) {
-						uint32_t index = s.indices[order[first + k].second * 3 + c];
-						indices[k * 3 + c] = index;
-						mapped[(first + k) * 3 + c] = index;
-						bb::vertex3d const& v = s.vertices[index];
-						const float p[3] = { v.x, v.y, v.z };
-						for (int a = 0; a < 3; a++) {
-							box_lo[a] = fminf(box_lo[a], p[a]);
-							box_hi[a] = fmaxf(box_hi[a], p[a]);
-						}
-					}
-				}
-				gpu_cluster cluster = {};
-				float       reach   = 0;
-				for (int a = 0; a < 3; a++) {
-					cluster.sphere[a] = 0.5f * (box_lo[a] + box_hi[a]);
-				}
-				for (uint32_t k = 0; k < count * 3; k++) {
-					bb::vertex3d const& v = s.vertices[indices[k]];
-					float dx = v.x - cluster.sphere[0], dy = v.y - cluster.sphere[1], dz = v.z - cluster.sphere[2];
-					reach = fmaxf(reach, dx * dx + dy * dy + dz * dz);
-				}
-				cluster.sphere[3]   = sqrtf(reach) * 1.0001f + 1e-6f;
-				// The cone around the directions that the faces look in: the faces that all look away from the camera need not be drawn.
-				// Faces without an area do not draw anything and are left out. Clockwise faces look at the camera.
-				const float front_sign = 1.0f;
-				float sum[3] = { 0, 0, 0 };
-				float normals[cluster_triangles * 3];
-				uint32_t kept = 0;
-				for (uint32_t k = 0; k < count; k++) {
-					bb::vertex3d const* v[3];
-					for (int c = 0; c < 3; c++) {
-						v[c] = &s.vertices[indices[k * 3 + c]];
-					}
-					float e1[3] = { v[1]->x - v[0]->x, v[1]->y - v[0]->y, v[1]->z - v[0]->z };
-					float e2[3] = { v[2]->x - v[0]->x, v[2]->y - v[0]->y, v[2]->z - v[0]->z };
-					float n[3]  = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
-					float len   = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-					if (!(len > 1e-20f)) {
-						continue;
-					}
-					for (int a = 0; a < 3; a++) {
-						n[a] /= len;
-						sum[a] += n[a];
-						normals[kept * 3 + a] = n[a];
-					}
-					kept++;
-				}
-				float axis_len = sqrtf(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
-				cluster.cone[3] = 2.0f;
-				if (axis_len > 1e-6f) {
-					float mindot = 1.0f;
-					for (uint32_t k = 0; k < kept * 3; k += 3) {
-						mindot = fminf(mindot, (normals[k] * sum[0] + normals[k + 1] * sum[1] + normals[k + 2] * sum[2]) / axis_len);
-					}
-					if (mindot > 0.1f) {
-						for (int a = 0; a < 3; a++) {
-							cluster.cone[a] = front_sign * sum[a] / axis_len;
-						}
-						cluster.cone[3] = fminf(1.0f, sqrtf(fmaxf(0.0f, 1.0f - mindot * mindot)) + 0.002f);
-					}
-				}
-				cluster.first_index = int32_t(first * 3);
-				cluster.index_count = int32_t(count * 3);
-				gpu.clusters.data[number] = cluster;
-			}
-		});
-		if (gpu.cluster_index_buffer) {
-			graveyard.push({ gpu.cluster_index_buffer.vk, gpu.cluster_index_buffer.allocation });
-		}
-		gpu.cluster_index_buffer = buffer;
-		gpu.clusters_valid           = true;
-		gpu.clusters_made            = true;
-		gpu.clusters_flush           = flush_number;
-		clusters_remember(s, gpu);
-		return true;
-	}
-
-	// Fits the clusters of a surface whose vertices moved, and whose triangles stayed the same (clusters_fit), to where the vertices are now,
-	// which is much less work than making them again: the order of the triangles is kept, so a sphere can come out a little bigger than a new
-	// order would make it. The faces may look another way now, so the cone of each cluster is turned off (the cluster is drawn whichever way the
-	// faces look), as working the cones out again would cost about as much as the rest.
-	static bool refit_clusters(bb::surface const& s, surface_gpu& gpu)
-	{
-		bb::profile_scope timer(bb::PROFILE_CLUSTERS);
-		const uint32_t* indices = static_cast<const uint32_t*>(gpu.cluster_index_buffer.mapped);
-		if (!indices) {
-			return false;
-		}
-		bb::work_pool& threads = bb::pool();
-		const uint32_t count   = gpu.clusters.size;
-		threads.split(threads.parts(count, 32), count, [&](uint32_t, uint32_t first_cluster, uint32_t last_cluster) {
-			for (uint32_t number = first_cluster; number < last_cluster; number++) {
-				gpu_cluster&    cluster = gpu.clusters.data[number];
-				const uint32_t* run     = indices + cluster.first_index;
-				const uint32_t  length  = uint32_t(cluster.index_count);
-				float           box_lo[3] = { INFINITY, INFINITY, INFINITY }, box_hi[3] = { -INFINITY, -INFINITY, -INFINITY };
-				for (uint32_t k = 0; k < length; k++) {
-					bb::vertex3d const& v = s.vertices[run[k]];
-					const float p[3] = { v.x, v.y, v.z };
-					for (int a = 0; a < 3; a++) {
-						box_lo[a] = fminf(box_lo[a], p[a]);
-						box_hi[a] = fmaxf(box_hi[a], p[a]);
-					}
-				}
-				for (int a = 0; a < 3; a++) {
-					cluster.sphere[a] = 0.5f * (box_lo[a] + box_hi[a]);
-				}
-				float reach = 0;
-				for (uint32_t k = 0; k < length; k++) {
-					bb::vertex3d const& v = s.vertices[run[k]];
-					float dx = v.x - cluster.sphere[0], dy = v.y - cluster.sphere[1], dz = v.z - cluster.sphere[2];
-					reach = fmaxf(reach, dx * dx + dy * dy + dz * dz);
-				}
-				cluster.sphere[3] = sqrtf(reach) * 1.0001f + 1e-6f;
-				cluster.cone[0] = cluster.cone[1] = cluster.cone[2] = 0.0f;
-				cluster.cone[3] = 2.0f;
-			}
-		});
-		gpu.clusters_valid = true;
-		clusters_remember(s, gpu);
-		return true;
-	}
-
 	void build_pipelines_3d();
 
 	void create_3d()
@@ -856,9 +529,6 @@ namespace bb::gfx {
 			g.entity_set = bb::rhi::create_group(bb::rhi::group_kind::entities);
 			ensure_entities(1024);
 			ensure_layers(64);
-			if (g.can_gpu_cull) {
-				g.cull.set = bb::rhi::create_group(bb::rhi::group_kind::cull);
-			}
 		}
 		select_frame_slot(0);
 
@@ -870,19 +540,6 @@ namespace bb::gfx {
 		layout3d.sets[3]   = bb::rhi::group_kind::texture;
 		layout3d.set_count = 4;
 		g.layout3d         = bb::rhi::get_layout(layout3d);
-
-		if (g.can_gpu_cull) {
-			bb::rhi::layout_desc cull_desc;
-			cull_desc.sets[0]     = bb::rhi::group_kind::entities;
-			cull_desc.sets[1]     = bb::rhi::group_kind::cull;
-			cull_desc.set_count   = 2;
-			cull_desc.push_size   = 6 * 16 + 16; // The planes of the view and the first group.
-			cull_desc.push_stages = bb::rhi::stage_compute;
-			g.cull_pipeline_layout = bb::rhi::get_layout(cull_desc);
-			bb::rhi::shader cs = create_shader(bb_shader_compute_cull, sizeof(bb_shader_compute_cull));
-			g.cull_pipeline    = bb::rhi::create_compute_pipeline(cs, g.cull_pipeline_layout);
-			destroy_shader(cs);
-		}
 
 		build_pipelines_3d();
 	}
@@ -1071,8 +728,6 @@ namespace bb::gfx {
 
 	void forget_recorded()
 	{
-		cull_filled_clusters = cull_filled_groups = cull_recorded_groups = 0;
-		cull_filled_commands = cull_recorded_commands = 1;
 		flush_number++; // What was recorded has been drawn, so its buffers can be filled again.
 		draws.clear();
 		pushes.clear();
@@ -1119,7 +774,7 @@ namespace bb::gfx {
 	// Whether two draws only differ in their data, which makes them instances of the same call.
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
-		return !a.cluster_count && !b.cluster_count && (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
+		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
 			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil);
 	}
 
@@ -1142,47 +797,6 @@ namespace bb::gfx {
 			bb::rhi::copy_image(uint64_t(face(i).image), uint64_t(c.sheet.image), &region, 1);
 		}
 		transition(c.sheet, bb::rhi::image_state::sampled);
-	}
-
-	// Has the GPU decide for the clusters of the draws of a scene which are in view, writing a command for each that draws it or not.
-	static void record_culling(scene_record const& scene)
-	{
-		gpu_cluster_group* groups = static_cast<gpu_cluster_group*>(g.cull.groups.mapped);
-		uint32_t           first  = cull_recorded_groups;
-		for (uint32_t i = 0; i < scene.draw_count; i++) {
-			draw_record& d = draws[scene.first_draw + i];
-			if (!d.cluster_count) {
-				continue;
-			}
-			d.first_command = cull_recorded_commands;
-			for (uint32_t done = 0; done < d.cluster_count; done += cluster_group_size) {
-				gpu_cluster_group group = {};
-				group.draw          = int32_t(scene.first_draw + i);
-				group.first_cluster = int32_t(d.first_cluster + done);
-				group.clusters      = int32_t(std::min(cluster_group_size, d.cluster_count - done));
-				group.first_command = int32_t(cull_recorded_commands + done);
-				group.growth        = d.growth;
-				group.cone          = (d.cone && !scene.reflected) ? 1.0f : 0.0f;
-				groups[cull_recorded_groups++] = group;
-			}
-			cull_recorded_commands += d.cluster_count;
-			stats3d.clusters += d.cluster_count;
-		}
-		if (cull_recorded_groups == first) {
-			return;
-		}
-		struct {
-			float   planes[24];
-			int32_t first_group[4];
-		} push = {};
-		memcpy(push.planes, scene.cull_planes, sizeof(push.planes));
-		push.first_group[0] = int32_t(first);
-		bb::rhi::bind_compute_pipeline(g.cull_pipeline);
-		bb::rhi::bind_compute_group(g.cull_pipeline_layout, 0, g.entity_set);
-		bb::rhi::bind_compute_group(g.cull_pipeline_layout, 1, g.cull.set);
-		bb::rhi::push_constants(g.cull_pipeline_layout, bb::rhi::stage_compute, 0, sizeof(push), &push);
-		bb::rhi::dispatch(cull_recorded_groups - first, 1, 1);
-		bb::rhi::sync_compute_writes(false);
 	}
 
 	// Draws what a camera had waiting.
@@ -1226,7 +840,6 @@ namespace bb::gfx {
 				}
 			}
 		}
-		record_culling(scene);
 		transition(*target.image, bb::rhi::image_state::color_target);
 		target.image->mips_stale = target.image->mips > 1;
 		bool fresh_depth = depth_image.layout == bb::rhi::image_state::undefined;
@@ -1647,11 +1260,7 @@ namespace bb::gfx {
 				bound_indices  = d.index_buffer;
 				stats3d.buffers++;
 			}
-			if (d.cluster_count) {
-				bb::rhi::draw_indexed_indirect(uint64_t(g.cull.commands.vk), uint64_t(d.first_command) * sizeof(gpu_draw_command), d.cluster_count, sizeof(gpu_draw_command));
-			} else {
-				bb::rhi::draw_indexed(d.index_count, instances, 0, 0, scene.first_draw + i);
-			}
+			bb::rhi::draw_indexed(d.index_count, instances, 0, 0, scene.first_draw + i);
 			stats3d.draws++;
 			i += instances;
 		}
@@ -1834,31 +1443,6 @@ namespace bb::gfx {
 			}
 		}
 		return corners_outside_view(corners, planes);
-	}
-
-	// Whether the box around a mesh is completely inside of what the camera sees. There is nothing for the GPU to cull of such a
-	// mesh, so it is drawn whole. Meshes without a box (planes, nothing) are not inside.
-	static bool mesh_inside_view(bb::entity& mesh, const float* m, const float* origin, const float* planes)
-	{
-		float lo[3], hi[3];
-		if (!planes || mesh.plane_divs || !bb::mesh_bounds(mesh, lo, hi) || (lo[0] > hi[0])) {
-			return false;
-		}
-		for (int corner = 0; corner < 8; corner++) {
-			float local[3] = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-			float place[3];
-			for (int row = 0; row < 3; row++) {
-				place[row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
-			}
-			for (int plane = 0; plane < 6; plane++) {
-				const float* p = planes + plane * 4;
-				// A bit of room for the error of the floats: a corner this close to a plane counts as outside of it.
-				if (p[0] * place[0] + p[1] * place[1] + p[2] * place[2] + p[3] < 0.01f) {
-					return false;
-				}
-			}
-		}
-		return true;
 	}
 
 	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
@@ -2564,8 +2148,6 @@ namespace bb::gfx {
 	}
 	static float current_planes[24]; // The planes of what the camera sees, see mesh_collector.
 	static bool  have_planes;
-	static bool  gpu_cones;          // Whether it also leaves out the clusters of faces that look away.
-	static bool  gpu_culling;        // Whether the camera of this pass lets the GPU cull the clusters of big surfaces.
 	static float current_pixels[2];  // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
 	static float current_view[3];    // Zoom, far plane and height divided by width of the camera, for planes.
 	static float current_near = 0.1f;          // The near plane of the camera.
@@ -3321,22 +2903,6 @@ namespace bb::gfx {
 				}
 			}
 
-			// What is solid and has many triangles can have the clusters of triangles that are out of view left out by the GPU, unless the whole
-			// mesh is in view.
-			uint32_t cull_clusters = 0, cull_first = 0;
-			if (gpu_culling && (pass == 0) && depth_test && !surface_blended && (shape == gpu) && !e->sprite_mode && !e->plane_divs
-				&& (surface.indices.size >= cluster_min_triangles * 3) && (surface.indices.size == gpu->index_count)
-				&& !mesh_inside_view(*e, m, current_origin, current_planes)) {
-				if (gpu->clusters_valid || (clusters_fit(surface, *gpu) && refit_clusters(surface, *gpu)) || make_clusters(surface, *gpu)) {
-					cull_clusters = gpu->clusters.size;
-					cull_first    = cull_filled_clusters;
-					ensure_cull(cull_filled_clusters + cull_clusters, cull_filled_groups, cull_filled_commands);
-					memcpy(static_cast<gpu_cluster*>(g.cull.clusters.mapped) + cull_first, gpu->clusters.data, size_t(cull_clusters) * sizeof(gpu_cluster));
-					cull_filled_clusters += cull_clusters;
-					gpu->used_by_flush = flush_number;
-				}
-			}
-
 			// The textures on the layers after the first are blended by the fragment shader, in the stages of Direct3D 7 that come after the first: each
 			// gets what it needs (its coordinates and blend) in the buffer of layers, where the draw points to them, and the draw has the textures.
 			ensure_layers(layer_pushes.size + max_texture_layers);
@@ -3384,51 +2950,6 @@ namespace bb::gfx {
 			record.depth        = item.depth;
 			record.unit_start   = true;
 			memcpy(record.screen, screen, sizeof(screen));
-			record.cone          = false;
-			record.cluster_count = cull_clusters;
-			record.first_cluster = cull_first;
-			record.first_command = 0;
-			record.growth        = 1.0f;
-			if (cull_clusters) {
-				// The most that the matrix can lengthen a vector by: the square root of the largest row sum of M^T M, which is the size of the entity
-				// for the scales and turns that Blitz3D makes, and still a limit for a matrix that shears.
-				float most = 0;
-				for (int i = 0; i < 3; i++) {
-					float row_sum = 0;
-					for (int j = 0; j < 3; j++) {
-						float dot = 0;
-						for (int k = 0; k < 3; k++) {
-							dot += push.model[k][i] * push.model[k][j];
-						}
-						row_sum += fabsf(dot);
-					}
-					most = fmaxf(most, row_sum);
-				}
-				record.growth = sqrtf(most) * 1.0001f;
-				// The faces that look away are only known when the matrix turns and scales the same in every direction (not
-				// mirrored), the faces are cut at all, and the camera looks from a point.
-				float g3[3][3];
-				for (int i = 0; i < 3; i++) {
-					for (int j = 0; j < 3; j++) {
-						g3[i][j] = push.model[i][j];
-					}
-				}
-				float det = g3[0][0] * (g3[1][1] * g3[2][2] - g3[1][2] * g3[2][1]) - g3[0][1] * (g3[1][0] * g3[2][2] - g3[1][2] * g3[2][0]) + g3[0][2] * (g3[1][0] * g3[2][1] - g3[1][1] * g3[2][0]);
-				bool similar = det > 0;
-				for (int i = 0; i < 3; i++) {
-					for (int j = 0; j < 3; j++) {
-						float dot = 0;
-						for (int k = 0; k < 3; k++) {
-							dot += push.model[k][i] * push.model[k][j];
-						}
-						float want = (i == j) ? most : 0.0f;
-						similar    = similar && (fabsf(dot - want) <= 1e-3f * most);
-					}
-				}
-				record.cone = similar && record.cull && gpu_cones && current_pixels[1] == 0.0f;
-				cull_account(cull_clusters);
-				record.index_buffer = gpu->cluster_index_buffer.vk;
-			}
 			shape->used_by_flush = flush_number;
 			ensure_entities(draws.size + 1 + 7);
 			draws.push(record);
@@ -3460,9 +2981,6 @@ namespace bb::gfx {
 				tint.unit_start       = false;
 				tint.push_index = pushes.size;
 				pushes.push(tint_push);
-				if (tint.cluster_count) {
-					cull_account(tint.cluster_count);
-				}
 				ensure_entities(draws.size + 1);
 				draws.push(tint);
 			}
@@ -3489,9 +3007,6 @@ namespace bb::gfx {
 				ambient.unit_start       = false;
 				ambient.push_index = pushes.size;
 				pushes.push(ambient_push);
-				if (ambient.cluster_count) {
-					cull_account(ambient.cluster_count);
-				}
 				ensure_entities(draws.size + 1);
 				draws.push(ambient);
 			}
@@ -3504,7 +3019,7 @@ namespace bb::gfx {
 	namespace mesh_defrag_state {
 		struct owner {
 			surface_gpu* gpu;
-			int          which; // 0 vertices, 1 indices, 2 the indices of the clusters.
+			int          which; // 0 vertices, 1 indices.
 		};
 		static std::unordered_map<uint64_t, owner>      owners;
 		static std::vector<owner>                       moved_in_pass;
@@ -3512,7 +3027,7 @@ namespace bb::gfx {
 
 		static rhi::gpu_buffer& buffer_of(owner const& o)
 		{
-			return (o.which == 0) ? o.gpu->vertex_buffer : (o.which == 1) ? o.gpu->index_buffer : o.gpu->cluster_index_buffer;
+			return (o.which == 0) ? o.gpu->vertex_buffer : o.gpu->index_buffer;
 		}
 	} // namespace mesh_defrag_state
 
@@ -3526,7 +3041,7 @@ namespace bb::gfx {
 		empty_graveyard();
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			// A buffer that the device lost has no handle.
-			for (int which = 0; which < 3; which++) {
+			for (int which = 0; which < 2; which++) {
 				owner o = { gpu, which };
 				rhi::gpu_buffer& buffer = buffer_of(o);
 				if (buffer && buffer.allocation && buffer.mapped) {
@@ -3885,9 +3400,6 @@ namespace bb::gfx {
 			}
 		}
 		memcpy(current_planes, planes, sizeof(current_planes));
-		memcpy(scene.cull_planes, planes, sizeof(scene.cull_planes));
-		gpu_culling = g.can_gpu_cull && ((culling.flags & 2) != 0);
-		gpu_cones   = (culling.flags & 4) != 0;
 		have_planes = (culling.flags & 1) != 0;
 		float camera_norm = 0;
 		for (int i = 0; i < 12; i++) {
@@ -4259,7 +3771,6 @@ int32_t bb_draw_stats(int32_t which)
 	case 1: return int32_t(stats3d.pipelines);
 	case 2: return int32_t(stats3d.textures);
 	case 3: return int32_t(stats3d.buffers);
-	case 4: return int32_t(stats3d.clusters);
 	}
 	return 0;
 }

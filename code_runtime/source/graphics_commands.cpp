@@ -401,7 +401,6 @@ namespace bb::gfx {
 		s.layer_capacity = g.layer_capacity;
 		s.scene_buffer = g.scene_buffer;
 		s.scene_set = g.scene_set;
-		s.cull = g.cull;
 	}
 
 	static void load_slot(frame_slot const& s)
@@ -415,7 +414,6 @@ namespace bb::gfx {
 		g.layer_capacity = s.layer_capacity;
 		g.scene_buffer = s.scene_buffer;
 		g.scene_set = s.scene_set;
-		g.cull = s.cull;
 	}
 
 	void select_frame_slot(uint32_t index)
@@ -446,10 +444,6 @@ namespace bb::gfx {
 			rhi::destroy_buffer(g.scene_buffer);
 			rhi::destroy_buffer(g.entity_buffer);
 			rhi::destroy_buffer(g.layer_buffer);
-			rhi::destroy_buffer(g.cull.clusters);
-			rhi::destroy_buffer(g.cull.groups);
-			rhi::destroy_buffer(g.cull.commands);
-			g.cull = cull_buffers();
 		}
 		select_frame_slot(0);
 	}
