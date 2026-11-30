@@ -37,20 +37,23 @@ struct body_rec {
 	std::vector<float> points;      // Of a convex hull, which desc.points points to.
 	bp_mesh*           mesh = nullptr; // A reference of ours, as long as the body has the mesh.
 	uint32_t           slot = 0;    // Position in the list of the bodies of the world.
-	float              synced_pos[3] = {}, synced_rot[4] = { 0, 0, 0, 1 }; // Where the entity was when the body was last put there or read.
+	// Where the entity was when the body was last put there or read.
+	vector3            synced_pos    = {};
+	float              synced_rot[4] = { 0, 0, 0, 1 };
 	bool               interpolating = false;
 };
 
 struct pending_force {
 	int   entity;
 	int   kind;     // 0 force, 1 force at a point, 2 torque
-	float value[3];
-	float point[3];
+	vector3 value;
+	vector3 point;
 };
 
 struct contact_rec {
 	int   a = 0, b = 0; // Entities.
-	float point[3] = {}, normal[3] = {}, depth = 0;
+	vector3 point = {}, normal = {};
+	float   depth  = 0;
 	int   sensor = 0;
 };
 
@@ -182,9 +185,9 @@ void matrix_from_quat(const float* q, float* r)
 // Where the entity is in the world: position, turn and scale.
 void world_pose(int handle, float* position, float* rotation, float* scale)
 {
-	float m[16];
-	world_matrix(handle, m);
-	float r[9];
+	matrix4x4 m;
+	world_matrix(handle, m.data());
+	matrix3x3 r;
 	for (int c = 0; c < 3; c++) {
 		float length = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 		if (scale) {
@@ -201,7 +204,7 @@ void world_pose(int handle, float* position, float* rotation, float* scale)
 		position[2] = m[14];
 	}
 	if (rotation) {
-		quat_from_matrix(r, rotation);
+		quat_from_matrix(r.data(), rotation);
 	}
 }
 
@@ -212,8 +215,8 @@ void parent_rotation(entity const& e, float* p)
 		p[i] = (i % 4 == 0) ? 1.0f : 0.0f;
 	}
 	if (e.parent) {
-		float m[16];
-		world_matrix(e.parent, m);
+		matrix4x4 m;
+		world_matrix(e.parent, m.data());
 		for (int c = 0; c < 3; c++) {
 			float length  = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 			float inverse = (length > 1e-12f) ? 1.0f / length : 0.0f;
@@ -227,9 +230,9 @@ void parent_rotation(entity const& e, float* p)
 // The turn in the space of the parent of an entity, from one in the world, as a matrix of 4x4 for euler_from_matrix_impl.
 void local_rotation(entity const& e, const float* world_quat, float* local4)
 {
-	float rw[9], pr[9];
-	matrix_from_quat(world_quat, rw);
-	parent_rotation(e, pr);
+	matrix3x3 rw, pr;
+	matrix_from_quat(world_quat, rw.data());
+	parent_rotation(e, pr.data());
 	memset(local4, 0, sizeof(float) * 16);
 	for (int col = 0; col < 3; col++) {
 		for (int row = 0; row < 3; row++) {
@@ -246,9 +249,9 @@ void local_rotation(entity const& e, const float* world_quat, float* local4)
 // Puts the entity at a place in the world.
 void place(int handle, entity& e, const float* position, const float* rotation)
 {
-	float local4[16];
-	local_rotation(e, rotation, local4);
-	euler_from_matrix_impl(local4, e.rotation.data());
+	matrix4x4 local4;
+	local_rotation(e, rotation, local4.data());
+	euler_from_matrix_impl(local4.data(), e.rotation.data());
 	world_to_local_point(e, position, e.position.data());
 	entity_moved(handle);
 }
@@ -256,11 +259,11 @@ void place(int handle, entity& e, const float* position, const float* rotation)
 // What the entity has to be drawn at: the same, in the space of its parent, as position and a turn of w, x, y, z.
 void local_pose(entity const& e, const float* position, const float* rotation, float* local_position, float* local_rotation_wxyz)
 {
-	float local4[16];
-	local_rotation(e, rotation, local4);
-	float r[9] = { local4[0], local4[1], local4[2], local4[4], local4[5], local4[6], local4[8], local4[9], local4[10] };
+	matrix4x4 local4;
+	local_rotation(e, rotation, local4.data());
+	matrix3x3 r = { local4[0], local4[1], local4[2], local4[4], local4[5], local4[6], local4[8], local4[9], local4[10] };
 	float q[4];
-	quat_from_matrix(r, q);
+	quat_from_matrix(r.data(), q);
 	local_rotation_wxyz[0] = q[3];
 	local_rotation_wxyz[1] = q[0];
 	local_rotation_wxyz[2] = q[1];
@@ -274,15 +277,16 @@ void to_world(int handle, bool global, float* v)
 	if (global) {
 		return;
 	}
-	float p[3], q[4];
-	world_pose(handle, p, q, nullptr);
-	float r[9];
-	matrix_from_quat(q, r);
-	float out[3];
+	vector3 p;
+	float   q[4];
+	world_pose(handle, p.data(), q, nullptr);
+	matrix3x3 r;
+	matrix_from_quat(q, r.data());
+	vector3 out;
 	for (int row = 0; row < 3; row++) {
 		out[row] = r[0 + row] * v[0] + r[3 + row] * v[1] + r[6 + row] * v[2];
 	}
-	memcpy(v, out, sizeof(out));
+	memcpy(v, out.data(), sizeof(out));
 }
 
 void from_world(int handle, bool global, float* v)
@@ -290,15 +294,16 @@ void from_world(int handle, bool global, float* v)
 	if (global) {
 		return;
 	}
-	float p[3], q[4];
-	world_pose(handle, p, q, nullptr);
-	float r[9];
-	matrix_from_quat(q, r);
-	float out[3];
+	vector3 p;
+	float   q[4];
+	world_pose(handle, p.data(), q, nullptr);
+	matrix3x3 r;
+	matrix_from_quat(q, r.data());
+	vector3 out;
 	for (int col = 0; col < 3; col++) {
 		out[col] = r[col * 3 + 0] * v[0] + r[col * 3 + 1] * v[1] + r[col * 3 + 2] * v[2];
 	}
-	memcpy(v, out, sizeof(out));
+	memcpy(v, out.data(), sizeof(out));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -306,13 +311,14 @@ void from_world(int handle, bool global, float* v)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void sync_record(int handle, body_rec& r)
 {
-	world_pose(handle, r.synced_pos, r.synced_rot, nullptr);
+	world_pose(handle, r.synced_pos.data(), r.synced_rot, nullptr);
 }
 
 bool pose_changed(int handle, body_rec const& r)
 {
-	float p[3], q[4];
-	world_pose(handle, p, q, nullptr);
+	vector3 p;
+	float   q[4];
+	world_pose(handle, p.data(), q, nullptr);
 	for (int i = 0; i < 3; i++) {
 		if (fabsf(p[i] - r.synced_pos[i]) > 1e-4f * (1.0f + fabsf(r.synced_pos[i]))) {
 			return true;
@@ -416,7 +422,7 @@ void hull_points(entity const& e, const float* scale, std::vector<float>& out)
             out.push_back(all[best]->z * scale[2]);
         }
 	};
-	const float axes[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	const vector3 axes[6] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
 	for (auto const& a : axes) {
 		take(a[0], a[1], a[2]);
 	}
@@ -439,9 +445,9 @@ void apply_forces(physics::api const& l, world_rec& w)
 			continue;
 		}
 		if (f.kind == 2) {
-			l.sim_body_add_torque(w.sim, found->second.body, f.value);
+			l.sim_body_add_torque(w.sim, found->second.body, f.value.data());
 		} else {
-			l.sim_body_add_force(w.sim, found->second.body, f.value, (f.kind == 1) ? f.point : nullptr);
+			l.sim_body_add_force(w.sim, found->second.body, f.value.data(), (f.kind == 1) ? f.point.data() : nullptr);
 		}
 	}
 }
@@ -453,10 +459,11 @@ void sync_poses(world_rec& w, physics::api const& l)
 		body_rec& r = body_table[handle];
 		if (r.desc.motion == BP_DYNAMIC || r.desc.motion == BP_KINEMATIC || r.desc.motion == BP_STATIC) {
 			if (pose_changed(handle, r)) {
-				float p[3], q[4];
-				world_pose(handle, p, q, nullptr);
-				l.sim_body_set_transform(w.sim, r.body, p, q, (r.desc.motion == BP_KINEMATIC) ? 0 : 1);
-				memcpy(r.synced_pos, p, sizeof(p));
+				vector3 p;
+				float   q[4];
+				world_pose(handle, p.data(), q, nullptr);
+				l.sim_body_set_transform(w.sim, r.body, p.data(), q, (r.desc.motion == BP_KINEMATIC) ? 0 : 1);
+				r.synced_pos = p;
 				memcpy(r.synced_rot, q, sizeof(q));
 			}
 		}
@@ -503,8 +510,8 @@ void update_world(world_rec& w, float dt)
 		contact_rec r;
 		r.a = int(c.user_a);
 		r.b = int(c.user_b);
-		memcpy(r.point, c.point, sizeof(r.point));
-		memcpy(r.normal, c.normal, sizeof(r.normal));
+		r.point  = vector3::from(c.point);
+		r.normal = vector3::from(c.normal);
 		r.depth  = c.depth;
 		r.sensor = int(c.sensor);
 		w.contacts.push_back(r);
@@ -522,15 +529,17 @@ void update_world(world_rec& w, float dt)
 		}
 		bool awake = l.sim_body_is_awake(w.sim, r.body) != 0;
 		if (awake && steps > 0) {
-			float p[3], q[4];
-			l.sim_body_get_transform(w.sim, r.body, p, q);
-			place(handle, *e, p, q);
+			vector3 p;
+			float   q[4];
+			l.sim_body_get_transform(w.sim, r.body, p.data(), q);
+			place(handle, *e, p.data(), q);
 			sync_record(handle, r); // As the entity has it now, so that the rounding of the angles is not taken for the program moving it.
 		}
 		if (w.mode == 0 && awake) {
-			float p0[3], q0[4];
-			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0, q0);
-			local_pose(*e, p0, q0, e->capt_pos.data(), e->capt_rot);
+			vector3 p0;
+			float   q0[4];
+			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
+			local_pose(*e, p0.data(), q0, e->capt_pos.data(), e->capt_rot);
 			e->capt_scl    = e->scale;
 			e->capt_color  = e->color;
 			e->captured    = true;
@@ -689,15 +698,17 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 	body_rec rec;
 	l.body_desc_default(&rec.desc);
 	rec.desc.motion = motion_from_blitz(motion, "CreatePhysicsBodyFromEntity");
-	float position[3], rotation[4], scale[3];
-	world_pose(source, position, rotation, scale);
+	vector3 position;
+	float   rotation[4];
+	vector3 scale;
+	world_pose(source, position.data(), rotation, scale.data());
 
 	bool has_geometry = false;
-	float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
+	vector3 lo = { 1e30f, 1e30f, 1e30f }, hi = { -1e30f, -1e30f, -1e30f };
 	for (uint32_t s = 0; s < e->surfaces.size; s++) {
 		for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
 			vertex3d const& vert = e->surfaces[s]->vertices[v];
-			const float     at[3] = { vert.x, vert.y, vert.z };
+			const vector3   at   = { vert.x, vert.y, vert.z };
 			for (int i = 0; i < 3; i++) {
 				lo[i] = fminf(lo[i], at[i]);
 				hi[i] = fmaxf(hi[i], at[i]);
@@ -718,17 +729,17 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 		die("CreatePhysicsBodyFromEntity", "a triangle mesh can only be static or kinematic.");
 	}
 
-	float body_position[3] = { position[0], position[1], position[2] };
+	vector3 body_position = { position[0], position[1], position[2] };
 	if (shape == 1 || shape == 3) {
 		// Around the middle of the box that holds the mesh, so the body is placed there and not at the origin of the entity.
-		float centre[3], half[3], local_centre[3];
+		vector3 centre, half, local_centre;
 		for (int i = 0; i < 3; i++) {
 			centre[i] = (lo[i] + hi[i]) * 0.5f * scale[i];
 			half[i]   = fmaxf((hi[i] - lo[i]) * 0.5f * scale[i], 1e-4f);
 			local_centre[i] = centre[i];
 		}
-		float r[9];
-		matrix_from_quat(rotation, r);
+		matrix3x3 r;
+		matrix_from_quat(rotation, r.data());
 		for (int row = 0; row < 3; row++) {
 			body_position[row] += r[0 + row] * local_centre[0] + r[3 + row] * local_centre[1] + r[6 + row] * local_centre[2];
 		}
@@ -743,7 +754,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 			rec.desc.c *= 1.7320508f;
 		}
 	} else if (shape == 4) {
-		hull_points(*e, scale, rec.points);
+		hull_points(*e, scale.data(), rec.points);
 		if (rec.points.size() < 12) {
 			die("CreatePhysicsBodyFromEntity", "the entity has too few points for a convex hull.");
 		}
@@ -762,7 +773,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 			rec.desc.scale[i] = scale[i];
 		}
 	}
-	return new_body("CreatePhysicsBodyFromEntity", rec, w, 0, body_position, rotation);
+	return new_body("CreatePhysicsBodyFromEntity", rec, w, 0, body_position.data(), rotation);
 }
 
 int32_t bb_get_physics_body_motion(int32_t entity)
@@ -808,10 +819,10 @@ void bb_physics_body_world(int32_t entity, int32_t world)
 	}
 	physics::api const& l = lib("PhysicsBodyWorld");
 	world_rec&          from = world_of(r.world, "PhysicsBodyWorld");
-	float               linear[3], angular[3];
-	l.sim_body_get_velocity(from.sim, r.body, linear, angular);
+	vector3             linear, angular;
+	l.sim_body_get_velocity(from.sim, r.body, linear.data(), angular.data());
 	remove_from_world(entity, r, from);
-	if (!make_in_world(entity, r, to, linear, angular)) {
+	if (!make_in_world(entity, r, to, linear.data(), angular.data())) {
 		die("PhysicsBodyWorld", "the body could not be made in the other world (there is no room for it).");
 	}
 }
@@ -930,10 +941,10 @@ void bb_physics_linear_velocity(int32_t entity, float x, float y, float z, int32
 	body_rec& r = body_of(entity, "PhysicsLinearVelocity");
 	world_rec& w = world_of(r.world, "PhysicsLinearVelocity");
 	physics::api const& l = lib("PhysicsLinearVelocity");
-	float linear[3] = { x, y, z }, current[3], angular[3];
-	to_world(entity, global != 0, linear);
-	l.sim_body_get_velocity(w.sim, r.body, current, angular);
-	l.sim_body_set_velocity(w.sim, r.body, linear, angular);
+	vector3             linear = { x, y, z }, current, angular;
+	to_world(entity, global != 0, linear.data());
+	l.sim_body_get_velocity(w.sim, r.body, current.data(), angular.data());
+	l.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
 }
 
 void bb_physics_angular_velocity(int32_t entity, float x, float y, float z, int32_t global)
@@ -941,23 +952,23 @@ void bb_physics_angular_velocity(int32_t entity, float x, float y, float z, int3
 	body_rec& r = body_of(entity, "PhysicsAngularVelocity");
 	world_rec& w = world_of(r.world, "PhysicsAngularVelocity");
 	physics::api const& l = lib("PhysicsAngularVelocity");
-	float angular[3] = { x * deg_to_rad, -y * deg_to_rad, z * deg_to_rad }, linear[3], current[3];
-	to_world(entity, global != 0, angular);
-	l.sim_body_get_velocity(w.sim, r.body, linear, current);
-	l.sim_body_set_velocity(w.sim, r.body, linear, angular);
+	vector3             angular = { x * deg_to_rad, -y * deg_to_rad, z * deg_to_rad }, linear, current;
+	to_world(entity, global != 0, angular.data());
+	l.sim_body_get_velocity(w.sim, r.body, linear.data(), current.data());
+	l.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
 }
 
 static float velocity_axis(int32_t entity, int axis, bool angular, int32_t global, const char* what)
 {
 	body_rec& r = body_of(entity, what);
 	world_rec& w = world_of(r.world, what);
-	float linear[3], spin[3];
-	lib(what).sim_body_get_velocity(w.sim, r.body, linear, spin);
+	vector3    linear, spin;
+	lib(what).sim_body_get_velocity(w.sim, r.body, linear.data(), spin.data());
 	if (!angular) {
-		from_world(entity, global != 0, linear);
+		from_world(entity, global != 0, linear.data());
 		return linear[axis];
 	}
-	from_world(entity, global != 0, spin);
+	from_world(entity, global != 0, spin.data());
 	return (axis == 1 ? -spin[1] : spin[axis]) * rad_to_deg;
 }
 float bb_get_physics_linear_velocity_x(int32_t e, int32_t g) { return velocity_axis(e, 0, false, g, "GetPhysicsLinearVelocityX"); }
@@ -976,22 +987,24 @@ static void apply(int32_t entity, int kind, float x, float y, float z, bool at, 
 	if (r.desc.motion != BP_DYNAMIC) {
 		die(what, "only a dynamic body takes forces and impulses.");
 	}
-	float v[3] = { x, y, z }, p[3] = { px, py, pz };
+	vector3 v = { x, y, z }, p = { px, py, pz };
 	if (kind == 2 || kind == 5) {
 		v[1] = -v[1]; // Torque and turning impulse in the sense of TurnEntity.
 	}
-	to_world(entity, global != 0, v);
+	to_world(entity, global != 0, v.data());
 	if (at) {
 		// The point is in the space of the body, or in the world.
 		if (!global) {
-			float pos[3], q[4], rm[9];
-			world_pose(entity, pos, q, nullptr);
-			matrix_from_quat(q, rm);
-			float world_p[3];
+			vector3   pos;
+			float     q[4];
+			matrix3x3 rm;
+			world_pose(entity, pos.data(), q, nullptr);
+			matrix_from_quat(q, rm.data());
+			vector3 world_p;
 			for (int row = 0; row < 3; row++) {
 				world_p[row] = pos[row] + rm[0 + row] * p[0] + rm[3 + row] * p[1] + rm[6 + row] * p[2];
 			}
-			memcpy(p, world_p, sizeof(p));
+			p = world_p;
 		}
 	}
 	switch (kind) {
@@ -1004,10 +1017,10 @@ static void apply(int32_t entity, int kind, float x, float y, float z, bool at, 
 	}
 	case 3:
 	case 4:
-		l.sim_body_add_impulse(w.sim, r.body, v, at ? p : nullptr);
+		l.sim_body_add_impulse(w.sim, r.body, v.data(), at ? p.data() : nullptr);
 		break;
 	case 5:
-		l.sim_body_add_angular_impulse(w.sim, r.body, v);
+		l.sim_body_add_angular_impulse(w.sim, r.body, v.data());
 		break;
 	}
 }
@@ -1023,13 +1036,13 @@ void bb_physics_apply_angular_impulse(int32_t e, float x, float y, float z, int3
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void bb_physics_gravity(float x, float y, float z, int32_t world)
 {
-	float g[3] = { x, y, z };
-	lib("PhysicsGravity").sim_set_gravity(world_of(world, "PhysicsGravity").sim, g);
+	vector3 g = { x, y, z };
+	lib("PhysicsGravity").sim_set_gravity(world_of(world, "PhysicsGravity").sim, g.data());
 }
 static float gravity_axis(int axis, int32_t world, const char* what)
 {
-	float g[3];
-	lib(what).sim_get_gravity(world_of(world, what).sim, g);
+	vector3 g;
+	lib(what).sim_get_gravity(world_of(world, what).sim, g.data());
 	return g[axis];
 }
 float bb_get_physics_gravity_x(int32_t world) { return gravity_axis(0, world, "GetPhysicsGravityX"); }
@@ -1126,7 +1139,8 @@ BB_PHYSICS_INT(bb_physics_deterministic, bb_get_physics_deterministic, determini
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 static struct {
 	int   entity = 0;
-	float point[3] = {}, normal[3] = {}, distance = 0;
+	vector3 point = {}, normal = {};
+	float   distance = 0;
 } last_hit;
 static std::vector<int> last_overlaps;
 
@@ -1135,8 +1149,8 @@ static uint64_t layer_mask(int32_t low, int32_t high) { return (uint64_t(uint32_
 static void keep_hit(bp_query_hit const& h)
 {
 	last_hit.entity = int(h.user);
-	memcpy(last_hit.point, h.point, sizeof(last_hit.point));
-	memcpy(last_hit.normal, h.normal, sizeof(last_hit.normal));
+	last_hit.point    = vector3::from(h.point);
+	last_hit.normal   = vector3::from(h.normal);
 	last_hit.distance = h.distance;
 }
 
@@ -1149,10 +1163,10 @@ int32_t bb_physics_ray_cast(float x1, float y1, float z1, float x2, float y2, fl
 {
 	world_rec&          w = world_of(world, "PhysicsRayCast");
 	physics::api const& l = lib("PhysicsRayCast");
-	float               from[3] = { x1, y1, z1 }, along[3] = { x2 - x1, y2 - y1, z2 - z1 };
+	vector3             from = { x1, y1, z1 }, along = { x2 - x1, y2 - y1, z2 - z1 };
 	bp_query_hit        hit{};
 	clear_hit();
-	if (!l.sim_ray_cast(w.sim, from, along, layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!l.sim_ray_cast(w.sim, from.data(), along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1162,19 +1176,20 @@ int32_t bb_physics_ray_cast(float x1, float y1, float z1, float x2, float y2, fl
 // A turn of pitch, yaw and roll (degrees, as TurnEntity takes them) as a quaternion (x, y, z, w) for the library.
 static void euler_quat(float pitch, float yaw, float roll, float* q)
 {
-	float angles[3] = { pitch, yaw, roll }, r[9];
-	rotation_matrix(r, angles);
-	quat_from_matrix(r, q);
+	vector3   angles = { pitch, yaw, roll };
+	matrix3x3 r;
+	rotation_matrix(r.data(), angles.data());
+	quat_from_matrix(r.data(), q);
 }
 
 static int32_t shape_cast(const char* name, uint32_t kind, const float size[3], const float* rotation, float x1, float y1, float z1, float x2, float y2, float z2, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
 	world_rec&          w = world_of(world, name);
 	physics::api const& l = lib(name);
-	float        from[3] = { x1, y1, z1 }, along[3] = { x2 - x1, y2 - y1, z2 - z1 };
+	vector3             from = { x1, y1, z1 }, along = { x2 - x1, y2 - y1, z2 - z1 };
 	bp_query_hit hit{};
 	clear_hit();
-	if (!l.sim_shape_cast(w.sim, kind, size, from, rotation, along, layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!l.sim_shape_cast(w.sim, kind, size, from.data(), rotation, along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1189,14 +1204,16 @@ int32_t bb_physics_sphere_cast(float x1, float y1, float z1, float x2, float y2,
 
 int32_t bb_physics_box_cast(float x1, float y1, float z1, float x2, float y2, float z2, float half_x, float half_y, float half_z, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
-	float size[3] = { half_x, half_y, half_z }, q[4];
+	float size[3] = { half_x, half_y, half_z };
+	float q[4];
 	euler_quat(pitch, yaw, roll, q);
 	return shape_cast("PhysicsBoxCast", BP_SHAPE_BOX, size, q, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
 }
 
 int32_t bb_physics_capsule_cast(float x1, float y1, float z1, float x2, float y2, float z2, float radius, float half_height, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
-	float size[3] = { radius, half_height, 0 }, q[4];
+	float size[3] = { radius, half_height, 0 };
+	float q[4];
 	euler_quat(pitch, yaw, roll, q);
 	return shape_cast("PhysicsCapsuleCast", BP_SHAPE_CAPSULE, size, q, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
 }
@@ -1205,10 +1222,10 @@ int32_t bb_physics_point_inside(float x, float y, float z, int32_t mask_low, int
 {
 	world_rec&          w = world_of(world, "PhysicsPointInside");
 	physics::api const& l = lib("PhysicsPointInside");
-	float               p[3] = { x, y, z };
+	vector3             p = { x, y, z };
 	bp_query_hit        hit{};
 	clear_hit();
-	if (!l.sim_point_inside(w.sim, p, layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!l.sim_point_inside(w.sim, p.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1228,13 +1245,13 @@ int32_t bb_physics_overlap_sphere(float x, float y, float z, float radius, int32
 {
 	world_rec&          w = world_of(world, "PhysicsOverlapSphere");
 	physics::api const& l = lib("PhysicsOverlapSphere");
-	float               c[3] = { x, y, z };
+	vector3               c     = { x, y, z };
 	uint64_t            mask = layer_mask(mask_low, mask_high);
 	uint32_t            flags = sensors ? BP_QUERY_SENSORS : 0;
-	uint32_t            count = l.sim_overlap_sphere(w.sim, c, radius, mask, flags, nullptr, 0);
+	uint32_t              count = l.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, nullptr, 0);
 	std::vector<uint64_t> users(count);
 	if (count) {
-		l.sim_overlap_sphere(w.sim, c, radius, mask, flags, users.data(), count);
+		l.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, users.data(), count);
 	}
 	return keep_overlaps(count, users);
 }
@@ -1243,14 +1260,15 @@ int32_t bb_physics_overlap_box(float x, float y, float z, float half_x, float ha
 {
 	world_rec&          w = world_of(world, "PhysicsOverlapBox");
 	physics::api const& l = lib("PhysicsOverlapBox");
-	float               c[3] = { x, y, z }, half[3] = { half_x, half_y, half_z }, q[4];
+	vector3             c = { x, y, z }, half = { half_x, half_y, half_z };
+	float               q[4];
 	euler_quat(pitch, yaw, roll, q);
 	uint64_t            mask = layer_mask(mask_low, mask_high);
 	uint32_t            flags = sensors ? BP_QUERY_SENSORS : 0;
-	uint32_t            count = l.sim_overlap_box(w.sim, c, half, q, mask, flags, nullptr, 0);
+	uint32_t              count = l.sim_overlap_box(w.sim, c.data(), half.data(), q, mask, flags, nullptr, 0);
 	std::vector<uint64_t> users(count);
 	if (count) {
-		l.sim_overlap_box(w.sim, c, half, q, mask, flags, users.data(), count);
+		l.sim_overlap_box(w.sim, c.data(), half.data(), q, mask, flags, users.data(), count);
 	}
 	return keep_overlaps(count, users);
 }
