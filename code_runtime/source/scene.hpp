@@ -19,6 +19,7 @@
 #include <string.h>
 #include <math.h>
 #include "math_matrix.hpp"
+#include "math_quaternion.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <xmmintrin.h>
 #endif
@@ -33,11 +34,12 @@
 extern "C" void bb_runtime_error(const char* message);
 
 namespace bb {
+	using blitzllvm::matrix3x3;
+	using blitzllvm::matrix4x4;
+	using blitzllvm::quaternion;
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
 	using blitzllvm::vector4;
-	using blitzllvm::matrix3x3;
-	using blitzllvm::matrix4x4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
 	inline void prefetch(const void* address)

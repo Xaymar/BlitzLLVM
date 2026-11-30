@@ -59,6 +59,12 @@ namespace blitzllvm {
 		{
 			return values[i];
 		}
+
+		// One column: one axis of the space.
+		[[gnu::always_inline]] vector3 column(size_t c) const
+		{
+			return { values[c * 3], values[c * 3 + 1], values[c * 3 + 2] };
+		}
 	};
 
 	struct matrix4x4 {
@@ -69,6 +75,12 @@ namespace blitzllvm {
 			matrix4x4 r;
 			memcpy(r.values, m, sizeof(r.values));
 			return r;
+		}
+
+		// The matrix with these axes and this position as its columns, and 0 0 0 1 as its last row.
+		[[gnu::always_inline]] static matrix4x4 from_axes(vector3 x, vector3 y, vector3 z, vector3 position)
+		{
+			return { x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, position.x, position.y, position.z, 1 };
 		}
 
 		[[gnu::always_inline]] static matrix4x4 identity()
