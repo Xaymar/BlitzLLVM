@@ -106,6 +106,8 @@ EXTENSIONS = {
     "countrefreshrates": ("graphics", "CountRefreshRates:Int32(display:Int32, width:Int32, height:Int32)"),
     "refreshrateat": ("graphics", "RefreshRateAt:Int32(display:Int32, width:Int32, height:Int32, index:Int32)"),
     "microseconds": ("runtime", "Microseconds:UInt64()"),
+    "getclipboarddata": ("input", "GetClipboardData:String()"),
+    "setclipboarddata": ("input", "SetClipboardData:Int32(text:String)"),
     "readpixel64": ("graphics", "ReadPixel64:Int64(x:Int32, y:Int32, buffer:Int32 = 0, Out red:Float16 = 0, Out green:Float16 = 0, Out blue:Float16 = 0, Out alpha:Float16 = 0)"),
     "writepixel64": ("graphics", "WritePixel64(x:Int32, y:Int32, buffer:Int32 = 0, red:Float16, green:Float16, blue:Float16, alpha:Float16)"),
     "readpixelfast64": ("graphics", "ReadPixelFast64:Int64(x:Int32, y:Int32, buffer:Int32 = 0, Out red:Float16 = 0, Out green:Float16 = 0, Out blue:Float16 = 0, Out alpha:Float16 = 0)"),
