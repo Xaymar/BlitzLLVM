@@ -667,7 +667,7 @@ struct std_queue {
 		items.pop_front();
 		return true;
 	}
-	void close()
+	void close(int)
 	{
 		{ std::lock_guard<std::mutex> g(m); closed = true; }
 		cv.notify_all();
@@ -782,11 +782,81 @@ template <size_t CellAlign, int Spins> struct mpmc_queue {
 			waiters.fetch_sub(1, std::memory_order_relaxed);
 		}
 	}
-	void close()
+	void close(int)
 	{
 		closed.store(true, std::memory_order_seq_cst);
 		epoch.fetch_add(1, std::memory_order_release);
 		addr_wake_all(epoch);
+	}
+};
+
+
+// Erik Rigtorp's MPMCQueue (github.com/rigtorp/MPMCQueue, MIT): a producer or consumer takes a ticket with fetch_add, which never
+// fails or retries, and waits for the turn counter of its slot; every slot is on cache lines of its own. Spin: the original, the
+// waiter spins on the slot. Sleep: the waiter marks the turn (top bit) and sleeps on it with WaitOnAddress / futex, and whoever
+// hands the slot on wakes it only when marked. Closing hands every consumer a null pointer.
+template <bool Sleep> struct ticket_queue {
+	struct alignas(64) slot {
+		std::atomic<uint32_t> turn{ 0 };
+		void*                 data = nullptr;
+	};
+	static constexpr uint32_t waiting = 0x80000000u;
+	size_t                    capacity;
+	slot*                     slots;
+	alignas(64) std::atomic<uint64_t> head{ 0 };
+	alignas(64) std::atomic<uint64_t> tail{ 0 };
+	char                      pad[64 - sizeof(std::atomic<uint64_t>)];
+
+	ticket_queue() : capacity(4096)
+	{
+		slots = static_cast<slot*>(::operator new[](sizeof(slot) * capacity, std::align_val_t(64)));
+		for (size_t i = 0; i < capacity; i++) new (&slots[i]) slot();
+	}
+	~ticket_queue() { ::operator delete[](slots, std::align_val_t(64)); }
+
+	void wait_turn(slot& s, uint32_t want)
+	{
+		for (int i = 0;; i++) {
+			uint32_t t = s.turn.load(std::memory_order_acquire);
+			if ((t & ~waiting) == want) return;
+			if (!Sleep || i < 64) {
+				cpu_relax();
+				continue;
+			}
+			if (!(t & waiting) && !s.turn.compare_exchange_weak(t, t | waiting, std::memory_order_relaxed)) continue;
+			addr_wait(s.turn, t | waiting);
+		}
+	}
+	void hand_on(slot& s, uint32_t next)
+	{
+		if (Sleep) {
+			if (s.turn.exchange(next, std::memory_order_release) & waiting) addr_wake_all(s.turn);
+		} else {
+			s.turn.store(next, std::memory_order_release);
+		}
+	}
+	void push(void* p)
+	{
+		uint64_t t  = head.fetch_add(1, std::memory_order_relaxed);
+		slot&    s  = slots[t % capacity];
+		uint32_t tn = uint32_t(t / capacity) * 2;
+		wait_turn(s, tn & ~waiting);
+		s.data = p;
+		hand_on(s, (tn + 1) & ~waiting);
+	}
+	bool pop(void*& p)
+	{
+		uint64_t t  = tail.fetch_add(1, std::memory_order_relaxed);
+		slot&    s  = slots[t % capacity];
+		uint32_t tn = uint32_t(t / capacity) * 2;
+		wait_turn(s, (tn + 1) & ~waiting);
+		p = s.data;
+		hand_on(s, (tn + 2) & ~waiting);
+		return p != nullptr;
+	}
+	void close(int consumers)
+	{
+		for (int i = 0; i < consumers; i++) push(nullptr);
 	}
 };
 
@@ -820,7 +890,7 @@ template <class Q> static void time_queue(int producers, int consumers, int work
 		});
 	}
 	for (auto& t : prod) t.join();
-	q.close();
+	q.close(consumers);
 	for (auto& t : threads) t.join();
 	double secs = std::chrono::duration<double>(clk::now() - t0).count();
 	printf(" %9.2f", per_producer * producers / secs / 1e6);
@@ -847,6 +917,12 @@ static void bench_queues(int max_threads)
 		for (auto s : shapes) time_queue<mpmc_queue<16, 200>>(s.p, s.c, work);
 		printf("\n  %-38s", "MPMC ring, 64 B cells, spin 200");
 		for (auto s : shapes) time_queue<mpmc_queue<64, 200>>(s.p, s.c, work);
+		printf("\n  %-38s", "ticket queue (rigtorp), sleeping");
+		for (auto s : shapes) time_queue<ticket_queue<true>>(s.p, s.c, work);
+		if (max_threads >= 9) { // Spinning consumers need a core each, or they starve the producers.
+			printf("\n  %-38s", "ticket queue (rigtorp), spinning");
+			for (auto s : shapes) time_queue<ticket_queue<false>>(s.p, s.c, work);
+		}
 		printf("\n");
 	}
 }
