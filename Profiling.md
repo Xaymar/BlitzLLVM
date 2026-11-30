@@ -65,7 +65,7 @@ fps: 497, submits: 497, waiting: 12.4 ms
 ```
 
 * Every number is the **total for that second in milliseconds**, not per frame: divide by `fps`.
-* Indented parts of `RenderWorld` (lights+cameras, collect, draws, sort+group, record commands) are included in it; do not add them up again. `clusters for GPU culling` is part of `draws`.
+* Indented parts of `RenderWorld` (lights+cameras, collect, draws, sort+group, record commands) are included in it; do not add them up again.
 * A large `waiting` means the program is limited by the GPU. The GPU passes come back a frame or two late and run next to the CPU, so they do not add up with the CPU timers.
 * If the program is vsynced (`Flip 1`), `Flip` contains the wait for the display and `fps` is the refresh rate. Use `Flip 2` or `Flip 0` to measure how fast it can go, see [Flip](Flip#flip-2).
 

@@ -26,7 +26,7 @@ For example `BLITZLLVM_CPU=v3,-fma` runs as an AVX2 machine without FMA. A progr
 
 Some work is the same for every element and does not depend on the others. The runtime splits it over a few threads, and the result is the same as one thread makes.
 
-Today that is cutting big surfaces into the runs that the GPU culls (see [GPU optimizations](GPU-Optimizations#culling)). Surfaces with fewer than 4096 vertices or indices are not worth waking the threads for.
+Today that is copying the vertices of big surfaces to the GPU. Copies below 8 MiB are not worth waking the threads for and stay on the thread that renders.
 
 `BLITZLLVM_THREADS` sets how many threads work, the thread that renders included. The default is half of the cores, at most 8, and `1` does everything on the thread that renders.
 

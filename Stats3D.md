@@ -24,7 +24,7 @@ Stats3D:Float32 type:Int32
 ## Description
 
 Gives debugging numbers about the engine. The original help has no entry for this command, and its numbers were only meant for the developers. Index 0 is the number of triangles that the collisions of the last [UpdateWorld](UpdateWorld) looked at.
-Index 1000 to 1004 count what the last [RenderWorld](RenderWorld) cost, which does not depend on how fast the computer is: draw calls (1000), pipeline changes (1001), texture changes (1002), vertex and index buffer changes (1003) and the runs of faces that the GPU decided about with [CameraCulling](CameraCulling) bit 2 (1004). These are BlitzLLVM extensions.
+Index 1000 to 1004 count what the last [RenderWorld](RenderWorld) cost, which does not depend on how fast the computer is: draw calls (1000), pipeline changes (1001), texture changes (1002), vertex and index buffer changes (1003). 1004 counted the runs of faces that the GPU culling of BlitzLLVM 2.1 and earlier decided about, and is always 0 now. These are BlitzLLVM extensions.
 
 ## Differences
 
