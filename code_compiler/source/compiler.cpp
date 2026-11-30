@@ -83,7 +83,7 @@ std::string blitz::compiler::label(const char* prefix)
 	return std::string(prefix) + "." + std::to_string(_counter++);
 }
 
-// Two unrelated scalar types, so that stores to the elements of a Dim array can't change the descriptor (data pointer and sizes) of an array,
+// The metadata of every module. Two unrelated scalar types, so that stores to the elements of a Dim array can't change the descriptor (data pointer and sizes) of an array,
 // which lets loops keep these in registers. Anything without a tag still aliases all of them.
 std::string blitz::compiler::tbaa_metadata()
 {
@@ -91,7 +91,11 @@ std::string blitz::compiler::tbaa_metadata()
 		   "!900002 = !{!\"descriptor\", !900001, i64 0}\n"
 		   "!900003 = !{!900002, !900002, i64 0}\n"
 		   "!900005 = !{!\"element\", !900001, i64 0}\n"
-		   "!900004 = !{!900005, !900005, i64 0}\n";
+		   "!900004 = !{!900005, !900005, i64 0}\n"
+		   // Branch weights: !900006 for a branch whose true side is uncommon but not an error (the last holder of a deleted object lets go
+		   // of it, which a loop that deletes as it goes does every time), !900007 for one whose true side is nearly always taken.
+		   "!900006 = !{!\"branch_weights\", i32 1, i32 64}\n"
+		   "!900007 = !{!\"branch_weights\", i32 2000, i32 1}\n";
 }
 
 void blitz::compiler::emit(std::string const& line)

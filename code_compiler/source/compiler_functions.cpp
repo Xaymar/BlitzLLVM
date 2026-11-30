@@ -86,6 +86,8 @@ void blitz::compiler::store_value(address const& target, value const& v)
 	if ((target.type == type::STRUCT) && !target.sname.empty()) {
 		// The counting is part of the program: the new object gets a holder, the old one loses its, and the runtime is only called
 		// when that was the last holder of a deleted object. The count is in flags (see bb_object): bit 0 deleted, holders from bit 2.
+		// An object that was held almost always still is (the variable held it), and the last holder of a deleted one is rare: the
+		// branch weights say so, which keeps the call out of the way of the store.
 		auto const tbaa = std::string(target.element ? ", !tbaa !900004" : "");
 		auto        list = need_type(target.sname, {}).list;
 		auto        old = tmp();
@@ -115,13 +117,13 @@ void blitz::compiler::store_value(address const& target, value const& v)
 		emit(old_f + " = load i32, ptr " + old_p);
 		emit(held + " = icmp uge i32 " + old_f + ", 4");
 		auto sub_l = label("hold.sub");
-		emit_terminator("br i1 " + held + ", label %" + sub_l + ", label %" + done_l + "_store");
+		emit_terminator("br i1 " + held + ", label %" + sub_l + ", label %" + done_l + "_store, !prof !900007");
 		begin_label(sub_l);
 		auto old_n = tmp(), last = tmp();
 		emit(old_n + " = sub i32 " + old_f + ", 4");
 		emit("store i32 " + old_n + ", ptr " + old_p);
 		emit(last + " = icmp eq i32 " + old_n + ", 1");
-		emit_terminator("br i1 " + last + ", label %" + free_l + ", label %" + done_l + "_store");
+		emit_terminator("br i1 " + last + ", label %" + free_l + ", label %" + done_l + "_store, !prof !900006");
 		begin_label(free_l);
 		declare("bb_object_unheld", "declare void @bb_object_unheld(ptr, ptr)");
 		emit("call void @bb_object_unheld(ptr " + old + ", ptr " + list + ")");
