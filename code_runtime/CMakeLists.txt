@@ -59,6 +59,7 @@ target_sources(blitzrt PRIVATE
 	"source/files_internal.h"
 	"source/events.cpp"
 	"source/system.cpp"
+	"source/crash_report.cpp"
 	"source/network.c"
 	"source/multiplayer.c"
 	"source/sound.c"

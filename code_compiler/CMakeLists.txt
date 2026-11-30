@@ -343,6 +343,9 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			set(_SUFFIX)
 		endif()
 		set(_EXE "${PROJECT_BINARY_DIR}/suite/${_NAME}${_SUFFIX}${CMAKE_EXECUTABLE_SUFFIX}")
+		if(_NAME STREQUAL "blitz3d_mesh_every_frame_pixels")
+			list(APPEND _OPTIONS -g) # DIAGNOSTIC: keep the symbol table for the crash report.
+		endif()
 		if(_NAME MATCHES "^draw3d2_")
 			list(APPEND _OPTIONS ${_DRAW3D2_USERLIBS})
 		endif()
@@ -384,6 +387,16 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			# vkAcquireNextImageKHR now and then when the CPU is oversubscribed (Irkela, 4 cores, 8 runs at once: 8 of 200 crashed; the
 			# validation layer finds nothing wrong with the calls; lavapipe 26.2.4 does not crash but breaks other tests). Alone it does not.
 			set_property(TEST "${_PREFIX}-run-${_NAME}" PROPERTY RUN_SERIAL TRUE)
+		endif()
+		if(_NAME STREQUAL "blitz3d_mesh_every_frame_pixels")
+			# DIAGNOSTIC: run it more often to catch the Windows crash; alone on Windows too, like the test itself.
+			foreach(_REPEAT RANGE 1 12)
+				add_test(NAME "${_PREFIX}-run-${_NAME}-repeat${_REPEAT}" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+				set_tests_properties("${_PREFIX}-run-${_NAME}-repeat${_REPEAT}" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite;gpu")
+				if(WIN32)
+					set_property(TEST "${_PREFIX}-run-${_NAME}-repeat${_REPEAT}" PROPERTY RUN_SERIAL TRUE)
+				endif()
+			endforeach()
 		endif()
 		if(_NAME STREQUAL "blitz3d_many_lights_pixels")
 			# Makes the runtime check the lights that the cells of the view pick against those of all lights.

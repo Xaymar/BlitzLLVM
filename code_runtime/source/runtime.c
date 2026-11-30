@@ -361,8 +361,10 @@ void bb_end(void)
 // runs, and the runtime is taken down in one place again, however the program ends.
 int32_t bb_program(void);
 
+void bb_crash_report_install(void);
 int main(int argc, char** argv)
 {
+	bb_crash_report_install();
 	bb_init(argc, argv);
 	int32_t result = bb_program();
 	bb_shutdown();
