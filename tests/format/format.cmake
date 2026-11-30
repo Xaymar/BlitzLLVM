@@ -111,6 +111,9 @@ elseif(CASE STREQUAL "same_program")
 	# Formatting must not change what the compiler makes of the program: The LLVM IR is the same.
 	file(COPY "${MESSY}" DESTINATION "${WORK}/before")
 	file(COPY "${EXPECTED}" DESTINATION "${WORK}/after")
+	# The IR holds the time it was compiled at (for SystemProperty$("timestamp")), to the second. Two compiles on either side of a
+	# second would differ, so both get the same time.
+	set(ENV{SOURCE_DATE_EPOCH} 0)
 	foreach(_DIR IN ITEMS before after)
 		set(_FILE "${WORK}/${_DIR}/messy.bb")
 		if(_DIR STREQUAL "after")
