@@ -44,6 +44,7 @@ CATEGORY_TEXT = {
     (BASIC, "Keyboard"): "Key state, key hits and waiting for keys.",
     (BASIC, "Mouse"): "Mouse position, speed and buttons.",
     (BASIC, "Joystick"): "Joystick and gamepad axes, buttons and hats.",
+    (BASIC, "Clipboard"): "Copying text to and from the clipboard of the system.",
     (BASIC, "Audio"): "Sounds, channels and music.",
     (BASIC, "Network"): "TCP and UDP streams, servers and host lookup.",
     (BASIC, "Multiplayer"): "Hosting and joining a network game and exchanging messages.",
@@ -110,6 +111,7 @@ _RULES = {
     "network": [(r".", BASIC, "Network")],
     "multiplayer": [(r".", BASIC, "Multiplayer")],
     "input": [
+        (r"clipboard", BASIC, "Clipboard"),
         (r"key", BASIC, "Keyboard"),
         (r"joy|waitjoy", BASIC, "Joystick"),
         (r".", BASIC, "Mouse"),
