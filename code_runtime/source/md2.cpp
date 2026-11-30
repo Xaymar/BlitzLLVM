@@ -156,8 +156,8 @@ namespace bb {
 			v.x            = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
 			v.y            = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
 			v.z            = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
-			float n[3]     = { (nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2] };
-			normalize(n);
+			vector3 n      = { (nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2] };
+			normalize(n.data());
 			v.set_normal(n);
 		}
 		surf.dirty       = true;
@@ -351,11 +351,11 @@ namespace {
 				ok = false;
 				break;
 			}
-			float scale[3], translate[3];
-			memcpy(scale, block, 12);
-			memcpy(translate, block + 12, 12);
+			vector3 scale, translate;
+			memcpy(scale.data(), block, 12);
+			memcpy(translate.data(), block + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
-			float s[3] = { scale[1], scale[2], scale[0] }, t[3] = { translate[1], translate[2], translate[0] };
+			vector3 s = { scale[1], scale[2], scale[0] }, t = { translate[1], translate[2], translate[0] };
 
 			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
 			float* normals   = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
@@ -383,10 +383,10 @@ namespace {
 				}
 			}
 			for (int i = 0; i < d->verts; i++) {
-				float n[3];
-				memcpy(n, sums.data + size_t(corners[uint32_t(i)].vertex) * 3, sizeof(n));
-				normalize(n);
-				memcpy(normals + i * 3, n, sizeof(n));
+				vector3 n;
+				memcpy(n.data(), sums.data + size_t(corners[uint32_t(i)].vertex) * 3, sizeof(n));
+				normalize(n.data());
+				memcpy(normals + i * 3, n.data(), sizeof(n));
 			}
 			sums.release();
 		}

@@ -1047,9 +1047,9 @@ namespace {
 
 	bool inverse3(const float* a, float* out)
 	{
-		float c[9];
-		cofactor3(a, c);
-		float det = dot3(a, c);
+		matrix3x3 c;
+		cofactor3(a, c.data());
+		float det = dot3(a, c.data());
 		if (fabsf(det) < 1e-20f) {
 			return false;
 		}
@@ -1084,9 +1084,9 @@ namespace {
 	struct builder {
 		model&                 m;
 		bool                   convert = false, flip = false;
-		float                  conv[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-		float                  conv_inverse[9];
-		float                  conv_cofactor[9];
+		matrix3x3              conv = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+		matrix3x3              conv_inverse;
+		matrix3x3              conv_cofactor;
 		buffer<frame_name>     frames;
 		buffer<material_made>  made;
 		float                  length = 0;
@@ -1107,17 +1107,17 @@ namespace {
 			if (!matrix) {
 				return;
 			}
-			float identity[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-			if (!memcmp(matrix, identity, sizeof(identity))) {
+			matrix3x3 identity = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+			if (!memcmp(matrix, identity.data(), sizeof(identity))) {
 				return;
 			}
-			memcpy(conv, matrix, sizeof(conv));
-			cofactor3(conv, conv_cofactor);
-			if (!inverse3(conv, conv_inverse)) {
+			memcpy(conv.data(), matrix, sizeof(conv));
+			cofactor3(conv.data(), conv_cofactor.data());
+			if (!inverse3(conv.data(), conv_inverse.data())) {
 				return;
 			}
 			convert = true;
-			flip    = dot3(conv, conv_cofactor) < 0;
+			flip    = dot3(conv.data(), conv_cofactor.data()) < 0;
 		}
 
 		int add_node(int parent, const char* name)
@@ -1197,7 +1197,7 @@ namespace {
 			int found = -1;
 			for (uint32_t i = 0; (i < m.brushes.size) && (found < 0); i++) {
 				brush_info const& o = m.brushes[i];
-				if (!memcmp(o.color, b.color, sizeof(b.color)) && (o.texture == b.texture)) {
+				if (!memcmp(o.color.data(), b.color.data(), sizeof(b.color)) && (o.texture == b.texture)) {
 					found = int(i);
 				}
 			}
@@ -1234,12 +1234,12 @@ namespace {
 			}
 			for (uint32_t v = 0; v < vertices; v++) {
 				vertex_info info;
-				float       p[3] = { number(mesh, at), number(mesh, at + 1), number(mesh, at + 2) };
+				vector3     p = { number(mesh, at), number(mesh, at + 1), number(mesh, at + 2) };
 				at += 3;
 				if (convert) {
-					transform3(conv, p, info.pos.data());
+					transform3(conv.data(), p.data(), info.pos.data());
 				} else {
-					info.pos = vector3::from(p);
+					info.pos = p;
 				}
 				node.vertices.push(info);
 			}
@@ -1303,12 +1303,12 @@ namespace {
 				} else if (same_name(child->type, "MeshNormals")) {
 					if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
 						for (uint32_t v = 0; v < vertices; v++) {
-							float n[3] = { number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3) };
+							vector3 n = { number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3) };
 							if (convert) {
-								transform3(conv_cofactor, n, n);
+								transform3(conv_cofactor.data(), n.data(), n.data());
 							}
-							normalize3(n);
-							node.vertices[base + v].normal = vector3::from(n);
+							normalize3(n.data());
+							node.vertices[base + v].normal = n;
 						}
 						normals = true;
 					}
@@ -1346,32 +1346,32 @@ namespace {
 		// The matrix of a frame goes into the position, scale and rotation of the node.
 		void set_matrix_of(node_info& node, object& matrix)
 		{
-			float m4[16];
+			matrix4x4 m4;
 			for (int i = 0; i < 16; i++) {
 				m4[i] = number(matrix, uint32_t(i));
 			}
 			if (convert) {
 				// conv * frame * inverse(conv)
-				float a[9] = { m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10] };
-				multiply3(conv, a, a);
-				multiply3(a, conv_inverse, a);
-				float t[3] = { m4[12], m4[13], m4[14] };
-				transform3(conv, t, t);
+				matrix3x3 a = { m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10] };
+				multiply3(conv.data(), a.data(), a.data());
+				multiply3(a.data(), conv_inverse.data(), a.data());
+				vector3 t = { m4[12], m4[13], m4[14] };
+				transform3(conv.data(), t.data(), t.data());
 				m4[0] = a[0]; m4[1] = a[1]; m4[2] = a[2];
 				m4[4] = a[3]; m4[5] = a[4]; m4[6] = a[5];
 				m4[8] = a[6]; m4[9] = a[7]; m4[10] = a[8];
 				m4[12] = t[0]; m4[13] = t[1]; m4[14] = t[2];
 			}
-			float r[9];
+			matrix3x3 r;
 			for (int col = 0; col < 3; col++) {
-				const float* c = m4 + col * 4;
+				const float* c  = m4.data() + col * 4;
 				float        s = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
 				node.scale[col] = s;
 				for (int row = 0; row < 3; row++) {
 					r[col * 3 + row] = s > epsilon ? c[row] / s : (row == col ? 1.0f : 0.0f);
 				}
 			}
-			rotation_to_quaternion(r, node.rot);
+			rotation_to_quaternion(r.data(), node.rot);
 			node.pos[0] = m4[12];
 			node.pos[1] = m4[13];
 			node.pos[2] = m4[14];
@@ -1448,9 +1448,9 @@ namespace {
 							if (flip) {
 								half = -half;
 							}
-							float axis[3] = { q.q[1], q.q[2], q.q[3] };
-							transform3(conv, axis, axis);
-							normalize3(axis);
+							vector3 axis = { q.q[1], q.q[2], q.q[3] };
+							transform3(conv.data(), axis.data(), axis.data());
+							normalize3(axis.data());
 							float s = sinf(half);
 							q.q[0] = cosf(half);
 							q.q[1] = axis[0] * s;
@@ -1465,14 +1465,14 @@ namespace {
 				} else if ((type == 1) && (n == 3)) {
 					key3 s = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv, s.v.data(), s.v.data());
+						transform3(conv.data(), s.v.data(), s.v.data());
 					}
 					for (int i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
 					put_key(node.scale_keys, s);
 				} else if ((type == 2) && (n == 3)) {
 					key3 p = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv, p.v.data(), p.v.data());
+						transform3(conv.data(), p.v.data(), p.v.data());
 					}
 					put_key(node.pos_keys, p);
 				}
