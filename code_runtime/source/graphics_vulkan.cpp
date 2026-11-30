@@ -635,8 +635,8 @@ namespace bb::gfx {
 		struct {
 			VkBool32 dither;
 			float    factor[5];
-			float    limit[2];
-			float    scale[3];
+			vector2 limit;
+			vector3 scale;
 			VkBool32 palette;
 			float    bayer_levels;
 			float    multiply;
@@ -650,8 +650,8 @@ namespace bb::gfx {
 			const bb::rhi::shader_constants& k = desc.constants;
 			constants.dither                   = k.dither ? VK_TRUE : VK_FALSE;
 			memcpy(constants.factor, k.factor, sizeof(constants.factor));
-			memcpy(constants.limit, k.limit, sizeof(constants.limit));
-			memcpy(constants.scale, k.scale, sizeof(constants.scale));
+			memcpy(constants.limit.data(), k.limit.data(), sizeof(constants.limit));
+			memcpy(constants.scale.data(), k.scale.data(), sizeof(constants.scale));
 			constants.palette      = k.palette ? VK_TRUE : VK_FALSE;
 			constants.bayer_levels = k.bayer_levels;
 			constants.multiply     = k.multiply;
@@ -1842,11 +1842,11 @@ namespace bb::rhi::vulkan {
 		vkCmdSetDepthWriteEnable(gfx::vkd.cmd, enable ? VK_TRUE : VK_FALSE);
 	}
 
-	void clear_color(const float rgba[4], int32_t x, int32_t y, int32_t w, int32_t h)
+	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		VkClearAttachment clear = {};
 		clear.aspectMask        = VK_IMAGE_ASPECT_COLOR_BIT;
-		memcpy(clear.clearValue.color.float32, rgba, 4 * sizeof(float));
+		memcpy(clear.clearValue.color.float32, rgba.data(), 4 * sizeof(float));
 		VkClearRect rect = { { { x, y }, { uint32_t(w), uint32_t(h) } }, 0, 1 };
 		vkCmdClearAttachments(gfx::vkd.cmd, 1, &clear, 1, &rect);
 	}
@@ -1963,7 +1963,7 @@ namespace bb::rhi::vulkan {
 		vkCmdBlitImage(gfx::vkd.cmd, VkImage(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkImage(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, blits.data(), mode == filter::linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 	}
 
-	void clear_image(uint64_t image, const float rgba[4], uint32_t mips, uint32_t layers)
+	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 	{
 		VkClearColorValue       color = { { rgba[0], rgba[1], rgba[2], rgba[3] } };
 		VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, mips, 0, layers };

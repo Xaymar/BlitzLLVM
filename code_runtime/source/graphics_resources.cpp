@@ -394,7 +394,7 @@ namespace bb::gfx {
 			d.address[i] = modes[s.address[i]];
 		}
 		d.anisotropy = s.anisotropy;
-		memcpy(d.border, s.border.data(), sizeof(d.border));
+		memcpy(d.border.data(), s.border.data(), sizeof(d.border));
 		d.lod_bias = s.lod_bias;
 		d.lod_min  = s.lod_min;
 		d.lod_max  = s.lod_max;
@@ -545,7 +545,7 @@ namespace bb::gfx {
 				barrier(fresh.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst, depth);
 				if (!depth) {
 					const vector4 clear = { 0, 0, 0, 0 };
-					bb::rhi::clear_image(uint64_t(fresh.image), clear.data(), recipe->mips, recipe->layers);
+					bb::rhi::clear_image(uint64_t(fresh.image), clear, recipe->mips, recipe->layers);
 				}
 				barrier(fresh.image, bb::rhi::image_state::copy_dst, layout, depth);
 				fresh.layout = layout;
@@ -1037,6 +1037,6 @@ namespace bb::rhi {
 	bool sampler_desc::operator==(const sampler_desc& o) const
 	{
 		return (min == o.min) && (mag == o.mag) && (mip == o.mip) && (address[0] == o.address[0]) && (address[1] == o.address[1]) && (address[2] == o.address[2])
-		       && (anisotropy == o.anisotropy) && (memcmp(border, o.border, sizeof(border)) == 0) && (lod_bias == o.lod_bias) && (lod_min == o.lod_min) && (lod_max == o.lod_max);
+		       && (anisotropy == o.anisotropy) && (memcmp(border.data(), o.border.data(), sizeof(border)) == 0) && (lod_bias == o.lod_bias) && (lod_min == o.lod_min) && (lod_max == o.lod_max);
 	}
 } // namespace bb::rhi

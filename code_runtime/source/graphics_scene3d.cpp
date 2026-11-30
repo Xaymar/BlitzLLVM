@@ -324,7 +324,7 @@ namespace bb::gfx {
 		k.multiply     = (mode == 4) ? 2.0f : 1.0f; // Order-independent transparency: what the multiplied color is scaled by (2 for multiply twice).
 		k.layers       = layers;
 		memcpy(k.factor, factors[mode], sizeof(k.factor));
-		memcpy(k.limit, limits.data(), sizeof(limits));
+		memcpy(k.limit.data(), limits.data(), sizeof(limits));
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
 		const packed_layout* packed = packed_layout_of(color_format);
 		for (int c = 0; c < 3; c++) {
@@ -902,7 +902,7 @@ namespace bb::gfx {
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
-			bb::rhi::clear_color(rgba_clear.data(), scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_color(rgba_clear, scene.x, scene.y, scene.w, scene.h);
 		}
 		if (scene.clear_depth) {
 			bb::rhi::clear_depth(0.0f, scene.x, scene.y, scene.w, scene.h);
