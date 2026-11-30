@@ -149,6 +149,10 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 {
 	std::vector<ast::for_statement const*>  loops; // The For Each loops around the statements being walked.
 	size_t                                  returns = 0; // Returns without a value, which may go back to a Gosub.
+	// For forbid-loop-goto: every loop (For, For Each, While, Repeat) around each label and each Goto, outermost first.
+	std::vector<ast::statement const*>                                              all_loops;
+	std::map<std::string, std::vector<ast::statement const*>>                       label_all_loops;
+	std::vector<std::pair<ast::goto_statement const*, std::vector<ast::statement const*>>> gotos;
 	std::function<void(ast::block const&)> walk = [&](ast::block const& statements) {
 		for (auto const& stmt : statements) {
 			if (auto label = dynamic_cast<ast::label_statement const*>(stmt.get())) {
@@ -156,6 +160,9 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 					throw err(label->where, "Label '" + label->name + "' already exists.");
 				}
 				_label_loops[lower(label->name)] = loops;
+				label_all_loops[lower(label->name)] = all_loops;
+			} else if (auto jump = dynamic_cast<ast::goto_statement const*>(stmt.get())) {
+				gotos.emplace_back(jump, all_loops);
 			} else if (auto gosub = dynamic_cast<ast::gosub_statement const*>(stmt.get())) {
 				// Like in the original, which calls into the frame of the main program and has nothing to come back to in a function.
 				if (!_in_main) {
@@ -170,15 +177,21 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 					walk(b.body);
 				}
 			} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
+				all_loops.push_back(w);
 				walk(w->body);
+				all_loops.pop_back();
 			} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
+				all_loops.push_back(r);
 				walk(r->body);
+				all_loops.pop_back();
 			} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {
 				bool each = !f->each_type.empty();
 				if (each) {
 					loops.push_back(f);
 				}
+				all_loops.push_back(f);
 				walk(f->body);
+				all_loops.pop_back();
 				if (each) {
 					loops.pop_back();
 				}
@@ -190,6 +203,25 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 		}
 	};
 	walk(block);
+
+	// Labels belong to one Function (or the main program) already, so a Goto can't leave or enter one. In modern mode it can't leave
+	// or enter a loop either: the label has to be inside of exactly the loops that the Goto is inside of.
+	if (forbid_loop_goto) {
+		for (auto const& [jump, around] : gotos) {
+			auto target = label_all_loops.find(lower(jump->label));
+			if ((target == label_all_loops.end()) || (target->second == around)) {
+				continue; // A label that doesn't exist is reported by gen_goto.
+			}
+			auto prefix = [](std::vector<ast::statement const*> const& a, std::vector<ast::statement const*> const& b) {
+				return (a.size() <= b.size()) && std::equal(a.begin(), a.end(), b.begin());
+			};
+			bool leaves = !prefix(around, target->second); // A loop around the Goto is not around the label.
+			bool enters = !prefix(target->second, around); // A loop around the label is not around the Goto.
+			std::string what = (leaves && enters) ? "out of a loop and into another one" : (leaves ? "out of a loop" : "into a loop");
+			throw err(jump->where, "Goto '" + jump->label + "' jumps " + what + ", which is not allowed in modern mode (forbid-loop-goto). Use Exit to leave a loop, "
+			                       "move the label, or turn it off with ;#pragma no-forbid-loop-goto.");
+		}
+	}
 
 	// Each Return with a switch of its own is the fastest when the program runs (the CPU predicts each of them by itself), but the IR
 	// grows with Returns times Gosubs: above about 4096 cases clang takes seconds, and minutes for a few hundred Gosubs. Then all

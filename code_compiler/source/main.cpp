@@ -124,6 +124,7 @@ namespace {
 		bool                               entity_overrides = false; // --entity-overrides
 		bool                               forbid_gosub     = false; // --forbid-gosub
 		bool                               forbid_main_return = false; // --forbid-main-return
+		bool                               forbid_loop_goto   = false; // --forbid-loop-goto
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
 		bool                     dump_native  = false; // --dump-keywords
@@ -189,6 +190,7 @@ namespace {
 				  << "                        of a model. The original combines them: colors and alphas multiplied, FX OR'd, shininess added.\n"
 				  << "  --forbid-gosub        Make Gosub an error, so that subroutines are written as Functions.\n"
 				  << "  --forbid-main-return  Make Return outside of a Function an error, so that the main program ends with End.\n"
+				  << "  --forbid-loop-goto    Make a Goto that jumps into or out of a For, While or Repeat loop an error (Exit leaves a loop).\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -667,6 +669,8 @@ namespace {
 				opt.forbid_gosub = (arg[2] != 'n');
 			} else if ((arg == "--forbid-main-return") || (arg == "--no-forbid-main-return")) {
 				opt.forbid_main_return = (arg[2] != 'n');
+			} else if ((arg == "--forbid-loop-goto") || (arg == "--no-forbid-loop-goto")) {
+				opt.forbid_loop_goto = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -674,6 +678,7 @@ namespace {
 				opt.entity_overrides = (arg[2] != 'n');
 				opt.forbid_gosub     = (arg[2] != 'n');
 				opt.forbid_main_return = (arg[2] != 'n');
+				opt.forbid_loop_goto   = (arg[2] != 'n');
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
@@ -886,6 +891,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.entity_overrides      = opt.entity_overrides;
 			compiler.forbid_gosub          = opt.forbid_gosub;
 			compiler.forbid_main_return    = opt.forbid_main_return;
+			compiler.forbid_loop_goto      = opt.forbid_loop_goto;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
 			compiler.source     = opt.input;

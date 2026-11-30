@@ -676,6 +676,28 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# forbid-loop-goto (in modern) makes a Goto into or out of a loop an error; a Goto that stays in the same loops is fine.
+	file(WRITE "${WORK}/goto_out.bb" "For i = 1 To 3\n\tIf i = 2 Then Goto done\nNext\n.done\nPrint 1\n")
+	file(WRITE "${WORK}/goto_in.bb" "Goto inside\nWhile True\n.inside\n\tExit\nWend\nPrint 1\n")
+	file(WRITE "${WORK}/goto_across.bb" "For i = 1 To 2\n\tGoto other\nNext\nRepeat\n.other\n\tExit\nForever\n")
+	file(WRITE "${WORK}/goto_same.bb" "For i = 1 To 3\n.again\n\tj = j + 1\n\tIf j < 5 Then Goto again\nNext\nGoto finish\n.finish\nPrint j\n")
+	foreach(_CASE IN ITEMS "goto_out|out of a loop|--modern" "goto_in|into a loop|--forbid-loop-goto" "goto_across|out of a loop and into another one|--modern"
+	                       "goto_out||" "goto_in||--modern;--no-forbid-loop-goto" "goto_same||--modern")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed the Goto.")
+			endif()
+			expect_err("jumps ${_WANT}, which is not allowed in modern mode (forbid-loop-goto). Use Exit to leave a loop")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "fast_math")
 	# Float math is precise by default (the same result on every CPU). --fast-math safe adds everything but the NaN and Infinity
 	# assumptions, which would break "x <> x" checks.
