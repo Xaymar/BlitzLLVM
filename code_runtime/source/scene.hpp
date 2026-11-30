@@ -452,7 +452,7 @@ namespace bb {
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
-		float capt_rot[4] = { 1, 0, 0, 0 }; // w, x, y, z
+		quaternion capt_rot = quaternion::identity();
 		vector4 capt_color = { 1, 1, 1, 1 };
 		float sprite_angle    = 0;
 		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
@@ -492,22 +492,6 @@ namespace bb {
 		int8_t lighting = -1;
 	};
 
-	// Matrices are 4x4, column-major, for column vectors.
-	void mat_identity(float* m);
-	void mat_multiply(float* out, const float* a, const float* b);
-	void mat_affine_inverse(const float* m, float* out);
-	// A point through the matrix (turned, scaled and moved), and a direction (turned and scaled).
-	inline void transform_point(const float* m, const float* p, float* out)
-	{
-		blitzllvm::vector3 r = blitzllvm::transform_point(blitzllvm::matrix4x4::from(m), blitzllvm::vector3::from(p));
-		memcpy(out, r.data(), sizeof(r));
-	}
-	inline void transform_direction(const float* m, const float* p, float* out)
-	{
-		blitzllvm::vector3 r = blitzllvm::transform_direction(blitzllvm::matrix4x4::from(m), blitzllvm::vector3::from(p));
-		memcpy(out, r.data(), sizeof(r));
-	}
-
 	/** Highest entity handle in use. Handles start at 1. */
 	int          entity_count();
 	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
@@ -521,7 +505,7 @@ namespace bb {
 	void         destroy_model_load(model_load* l, int handle);
 	/** For loading models: the kind that an entity turned out to be. */
 	void         set_entity_kind(int handle, int kind);
-	void         world_matrix(int handle, float* out);
+	matrix4x4    world_matrix(int handle);
 	/** The handles of the children of an entity, in the order they became its children. */
 	void         children_of(int handle, buffer<int>& out);
 	/** Changes whenever the children of any entity change, so that what was found in them can be kept until then. */
@@ -635,7 +619,7 @@ namespace bb {
 	extern bool  rendering_world; // RenderWorld is drawing, which is the only time that the bodies of the physics simulation are shown between their steps (tween_alpha).
 	/** The alpha and color of an entity as RenderWorld draws them: between where they were at CaptureWorld and now. */
 	float        tweened_alpha(entity const& e);
-	void         tweened_color(entity const& e, float* out);
+	vector3      tweened_color(entity const& e);
 
 	// For loading models (animation.cpp), which builds entities and surfaces itself.
 	int       create_entity(int kind, int parent);
@@ -643,13 +627,13 @@ namespace bb {
 	void      recalculate_normals(surface* s);
 	/** The normals of UpdateNormals for vertices that are not in a surface (yet), which loader threads may call. */
 	void      compute_normals(vertex_array& vertices, buffer<uint32_t> const& indices);
-	void      euler_from_matrix(const float* m, float* euler);
+	vector3   euler_from_matrix(matrix4x4 const& m);
 	void      destroy_animation(animation* a);
 	void      destroy_md2(md2_state* s);
 	void      destroy_pending_keys(anim_node* n);
 	/** The turn of euler angles as a rotation matrix (3x3, columns), and of such a matrix as a quaternion of w, x, y and z. */
-	void      euler_to_rotation(const float* euler, float* rotation);
-	void      rotation_to_quaternion(const float* rotation, float* quaternion);
+	matrix3x3  euler_to_rotation(vector3 euler);
+	quaternion rotation_to_quaternion(matrix3x3 const& rotation);
 	md2_state* clone_md2(md2_state const& s);
 	/** Moves the animation of an .md2 model on by some frames. */
 	void      md2_animate(int handle, float elapsed);

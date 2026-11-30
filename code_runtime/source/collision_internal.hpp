@@ -139,8 +139,7 @@ namespace bb::collision {
 	template<typename F>
 	void each_triangle(int handle, entity& e, box3 const& area, F&& visit)
 	{
-		matrix4x4 m;
-		world_matrix(handle, m.data());
+		matrix4x4 m = world_matrix(handle);
 		each_triangle_matrix(e, m, area, visit);
 	}
 

@@ -130,9 +130,8 @@ namespace bb::collision {
 	{
 		entity_moved(handle);
 		if (e.parent) {
-			matrix4x4 m;
-			world_matrix(e.parent, m.data());
-			vector3 local = transform_point(affine_inverse(m), world);
+			matrix4x4 m     = world_matrix(e.parent);
+			vector3   local = transform_point(affine_inverse(m), world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -328,7 +327,7 @@ namespace bb::collision {
 		if (dst.old_valid && !now) {
 			m = dst.old_matrix;
 		} else {
-			world_matrix(handle, m.data());
+			m = world_matrix(handle);
 		}
 		if (y_scale != 1) {
 			m[1] *= y_scale;
@@ -434,7 +433,7 @@ namespace bb::collision {
 		memcpy(s.state + 3, e->rotation.data(), 3 * sizeof(float));
 		memcpy(s.state + 6, e->scale.data(), 3 * sizeof(float));
 		if (e->parent) {
-			world_matrix(handle, s.world.data());
+			s.world = world_matrix(handle);
 		}
 		s.old_matrix = e->old_matrix;
 		s.old_valid = e->old_valid;
@@ -846,8 +845,7 @@ namespace bb::collision {
 		if (sig.deep || (e->pick_mode == 2 && e->terrain)) {
 			return pick_slot_always;
 		}
-		matrix4x4 m;
-		world_matrix(handle, m.data());
+		matrix4x4 m = world_matrix(handle);
 		if (!destination_box(*e, m, e->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
@@ -1181,8 +1179,7 @@ namespace bb::collision {
 	// Moves one entity from where it was to where it is now, the way the original does it.
 	void collide(int handle, entity& src)
 	{
-		matrix4x4 now_matrix;
-		world_matrix(handle, now_matrix.data());
+		matrix4x4 now_matrix = world_matrix(handle);
 		vector3 dv = { now_matrix[12], now_matrix[13], now_matrix[14] };
 		vector3 sv = { src.old_pos[0], src.old_pos[1], src.old_pos[2] };
 		if ((sv.x == dv.x) && (sv.y == dv.y) && (sv.z == dv.z)) {
@@ -1380,11 +1377,10 @@ namespace bb::collision {
 			if (!is_enabled(handle)) {
 				continue;
 			}
-			matrix4x4 m;
-			world_matrix(handle, m.data());
+			matrix4x4 m = world_matrix(handle);
 			if (!e->old_valid) {
 				// It was just made or reset: nothing to sweep from.
-				e->old_matrix = matrix4x4::from(m.data());
+				e->old_matrix = m;
 				e->old_pos[0] = m[12];
 				e->old_pos[1] = m[13];
 				e->old_pos[2] = m[14];
@@ -1392,9 +1388,9 @@ namespace bb::collision {
 			}
 			if (is_source(e->coll_type)) {
 				collide(handle, *e);
-				world_matrix(handle, m.data());
+				m = world_matrix(handle);
 			}
-			e->old_matrix = matrix4x4::from(m.data());
+			e->old_matrix = m;
 			e->old_pos[0] = m[12];
 			e->old_pos[1] = m[13];
 			e->old_pos[2] = m[14];

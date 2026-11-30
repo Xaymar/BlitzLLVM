@@ -277,10 +277,8 @@ extern "C" {
 int32_t bb_meshes_intersect(int32_t first, int32_t second)
 {
 	entity *a = need(first, "MeshesIntersect"), *b = need(second, "MeshesIntersect");
-	matrix4x4 ma, mb;
-	world_matrix(first, ma.data());
-	world_matrix(second, mb.data());
-	box3 wa = world_bounds(*a, ma), wb = world_bounds(*b, mb);
+	matrix4x4 ma = world_matrix(first), mb = world_matrix(second);
+	box3      wa = world_bounds(*a, ma), wb = world_bounds(*b, mb);
 	if (!wa.overlaps(wb)) {
 		return 0;
 	}

@@ -1371,7 +1371,7 @@ namespace {
 					r[col * 3 + row] = s > epsilon ? c[row] / s : (row == col ? 1.0f : 0.0f);
 				}
 			}
-			rotation_to_quaternion(r.data(), node.rot.data());
+			node.rot    = rotation_to_quaternion(r);
 			node.pos[0] = m4[12];
 			node.pos[1] = m4[13];
 			node.pos[2] = m4[14];

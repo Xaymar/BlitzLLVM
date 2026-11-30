@@ -275,7 +275,7 @@ namespace bb::scene {
 			return e->position[axis];
 		}
 		matrix4x4 scratch;
-		return world_matrix_of(handle, scratch.data())[12 + axis];
+		return world_matrix_of(handle, scratch)[12 + axis];
 	}
 
 	static float entity_angle(int32_t handle, int axis, int32_t global, const char* what)
@@ -284,11 +284,7 @@ namespace bb::scene {
 		if (!global) {
 			return e->rotation[axis];
 		}
-		matrix4x4 world;
-		vector3   angles;
-		world_matrix(handle, world.data());
-		euler_from_matrix_impl(world.data(), angles.data());
-		return angles[axis];
+		return euler_from_matrix(world_matrix(handle))[axis];
 	}
 
 	static bool same_name(const char* a, const char* b)
@@ -479,42 +475,37 @@ bb::cull_record& bb::cull_record_of(int handle)
 	return cull_records[uint32_t(handle) - 1];
 }
 
-const float* bb::scene::entity_rotation(int handle, entity const& e)
+matrix3x3 const& bb::scene::entity_rotation(int handle, entity const& e)
 {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (!c.rotation_valid || memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
-		rotation_matrix(c.rotation.data(), e.rotation.data());
-		c.rotation_of = e.rotation;
+		c.rotation       = rotation_matrix(e.rotation);
+		c.rotation_of    = e.rotation;
 		c.rotation_valid = true;
 	}
-	return c.rotation.data();
+	return c.rotation;
 }
 
 namespace {
 	// The world matrix of an entity, from the cache if nothing it is made of changed. stamp is that of the matrix, or 0 if it can't be
 	// kept (the entity or one of its parents is between two captures, see local_tweened); then the matrix is in scratch.
-	const float* cached_world(int handle, uint64_t& stamp, float* scratch)
+	matrix4x4 const& cached_world(int handle, uint64_t& stamp, matrix4x4& scratch)
 	{
 		entity* e = get_entity(handle);
 		stamp     = 0;
 		if (!e) {
-			mat_identity(scratch);
+			scratch = matrix4x4::identity();
 			return scratch;
 		}
-		uint64_t     parent_stamp = 0;
-		const float* parent       = nullptr;
-		matrix4x4    parent_scratch;
+		uint64_t         parent_stamp = 0;
+		matrix4x4 const* parent       = nullptr;
+		matrix4x4        parent_scratch;
 		if (e->parent) {
-			parent = cached_world(e->parent, parent_stamp, parent_scratch.data());
+			parent = &cached_world(e->parent, parent_stamp, parent_scratch);
 		}
-		matrix4x4 local;
 		if (local_tweened(*e)) {
-			local_matrix(*e, local.data());
-			if (parent) {
-				mat_multiply(scratch, parent, local.data());
-			} else {
-				memcpy(scratch, local.data(), sizeof(local));
-			}
+			matrix4x4 local = local_matrix(*e);
+			scratch         = parent ? *parent * local : local;
 			return scratch;
 		}
 		transform_cache& c        = transforms[uint32_t(handle) - 1];
@@ -522,15 +513,11 @@ namespace {
 		if (keepable && c.stamp && (c.parent == e->parent) && (c.parent_stamp == parent_stamp)
 		    && !memcmp(c.made_of, e->position.data(), sizeof(c.made_of))) {
 			stamp = c.stamp;
-			return c.world.data();
+			return c.world;
 		}
-		compose_local(entity_rotation(handle, *e), e->position.data(), e->scale.data(), local.data());
-		float* out = keepable ? c.world.data() : scratch;
-		if (parent) {
-			mat_multiply(out, parent, local.data());
-		} else {
-			memcpy(out, local.data(), sizeof(local));
-		}
+		matrix4x4  local = compose_local(entity_rotation(handle, *e), e->position, e->scale);
+		matrix4x4& out   = keepable ? c.world : scratch;
+		out              = parent ? *parent * local : local;
 		if (keepable) {
 			c.parent       = e->parent;
 			c.parent_stamp = parent_stamp;
@@ -541,16 +528,14 @@ namespace {
 	}
 } // namespace
 
-void bb::world_matrix(int handle, float* out)
+matrix4x4 bb::world_matrix(int handle)
 {
-	uint64_t     stamp;
-	const float* world = cached_world(handle, stamp, out);
-	if (world != out) {
-		memcpy(out, world, sizeof(float) * 16);
-	}
+	uint64_t  stamp;
+	matrix4x4 scratch;
+	return cached_world(handle, stamp, scratch);
 }
 
-const float* bb::scene::world_matrix_of(int handle, float* scratch)
+matrix4x4 const& bb::scene::world_matrix_of(int handle, matrix4x4& scratch)
 {
 	uint64_t stamp;
 	return cached_world(handle, stamp, scratch);
@@ -596,7 +581,7 @@ void bb::reset_movement(int handle)
 	if (!e) {
 		return;
 	}
-	world_matrix(handle, e->old_matrix.data());
+	e->old_matrix = world_matrix(handle);
 	e->old_pos[0] = e->old_matrix[12];
 	e->old_pos[1] = e->old_matrix[13];
 	e->old_pos[2] = e->old_matrix[14];
@@ -625,7 +610,8 @@ int bb_entity_world_matrix(int32_t handle, float* matrix)
 	if (!get_entity(handle)) {
 		return 0;
 	}
-	world_matrix(handle, matrix);
+	matrix4x4 world = world_matrix(handle);
+	memcpy(matrix, world.data(), sizeof(world));
 	return 1;
 }
 
@@ -676,10 +662,8 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 			}
 		}
 	}
-	matrix4x4 world;
-	world_matrix(handle, world.data());
-	vector3 world_angles, world_scale = e->scale;
-	euler_from_matrix_impl(world.data(), world_angles.data());
+	matrix4x4 world        = world_matrix(handle);
+	vector3   world_angles = euler_from_matrix(world), world_scale = e->scale;
 	for (int p = e->parent; p;) {
 		entity* old_parent = get_entity(p);
 		if (!old_parent) {
@@ -701,8 +685,7 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 	}
 	if (global) {
 		// Keep the position, rotation and scale in the world, like the original.
-		vector3 p = vector3::from(world.data() + 12);
-		world_to_local_point(*e, p.data(), e->position.data());
+		e->position = world_to_local_point(*e, { world[12], world[13], world[14] });
 		bb_rotate_entity(handle, world_angles[0], world_angles[1], world_angles[2], 1);
 		bb_scale_entity(handle, world_scale[0], world_scale[1], world_scale[2], 1);
 	}
@@ -713,7 +696,7 @@ void bb_position_entity(int32_t handle, float x, float y, float z, int32_t globa
 	entity* e = need(handle, "PositionEntity");
 	vector3 p = { x, y, z };
 	if (global) {
-		world_to_local_point(*e, p.data(), e->position.data());
+		e->position = world_to_local_point(*e, p);
 	} else {
 		e->position = p;
 	}
@@ -723,10 +706,8 @@ void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t glob
 {
 	entity* e = need(handle, "TranslateEntity");
 	if (global) {
-		matrix4x4 world;
-		world_matrix(handle, world.data());
-		vector3 p = { world[12] + x, world[13] + y, world[14] + z };
-		world_to_local_point(*e, p.data(), e->position.data());
+		matrix4x4 world = world_matrix(handle);
+		e->position     = world_to_local_point(*e, { world[12] + x, world[13] + y, world[14] + z });
 	} else {
 		e->position[0] += x;
 		e->position[1] += y;
@@ -737,8 +718,8 @@ void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t glob
 // Moves relative to where the entity is facing.
 void bb_move_entity(int32_t handle, float x, float y, float z)
 {
-	entity*      e = need(handle, "MoveEntity");
-	const float* r = entity_rotation(handle, *e);
+	entity*          e = need(handle, "MoveEntity");
+	matrix3x3 const& r = entity_rotation(handle, *e);
 	for (int row = 0; row < 3; row++) {
 		e->position[row] += r[0 + row] * x + r[3 + row] * y + r[6 + row] * z;
 	}
@@ -749,21 +730,9 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 	entity* e = need(handle, "RotateEntity");
 	if (global && e->parent) {
 		// Rotation of the entity in the world: remove the parent's rotation.
-		matrix4x4 pm;
-		matrix3x3 r;
-		parent_matrix(*e, pm.data());
-		matrix4x4 inv, local;
-		mat_affine_inverse(pm.data(), inv.data());
-		vector3   target = { pitch, yaw, roll };
-		rotation_matrix(r.data(), target.data());
-		matrix4x4 rot = matrix4x4::identity();
-		for (int c = 0; c < 3; c++) {
-			for (int row = 0; row < 3; row++) {
-				rot[c * 4 + row] = r[c * 3 + row];
-			}
-		}
-		mat_multiply(local.data(), inv.data(), rot.data());
-		euler_from_matrix_impl(local.data(), e->rotation.data());
+		matrix3x3 r   = rotation_matrix({ pitch, yaw, roll });
+		matrix4x4 rot = matrix4x4::from_axes(r.column(0), r.column(1), r.column(2), { 0, 0, 0 });
+		e->rotation   = euler_from_matrix(affine_inverse(parent_matrix(*e)) * rot);
 		return;
 	}
 	e->rotation[0] = pitch;
@@ -772,7 +741,7 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 }
 
 namespace {
-	// An angle of an Euler rotation as euler_from_matrix_impl gives it: yaw and roll in (-180, 180].
+	// An angle of an Euler rotation as euler_from_matrix gives it: yaw and roll in (-180, 180].
 	float wrap_half_turn(float angle)
 	{
 		if (angle > 180.0f || angle <= -180.0f) {
@@ -798,9 +767,10 @@ namespace {
 	}
 
 	// rotation_matrix, with sin_cos: Ry * Rx * Rz, 3x3, column-major.
-	void turn_matrix(float* r, const float* rotation)
+	matrix3x3 turn_matrix(vector3 rotation)
 	{
-		float sp, cp, sy, cy, sr, cr;
+		matrix3x3 r;
+		float     sp, cp, sy, cy, sr, cr;
 		sin_cos(rotation[0], sp, cp);
 		sin_cos(rotation[1], sy, cy);
 		sin_cos(rotation[2], sr, cr);
@@ -815,11 +785,12 @@ namespace {
 		r[6] = -cp * sy; // +Z
 		r[7] = -sp;
 		r[8] = cp * cy;
+		return r;
 	}
 
-	// Whether the angles are the ones euler_from_matrix_impl would give for their own rotation, so that a turn about a single
+	// Whether the angles are the ones euler_from_matrix would give for their own rotation, so that a turn about a single
 	// axis may change one of them without going through a matrix. A pitch of +-90 is left to the matrix, where yaw and roll are one.
-	inline bool canonical_angles(const float* a)
+	inline bool canonical_angles(vector3 a)
 	{
 		return a[0] > -90.0f && a[0] < 90.0f && a[1] > -180.0f && a[1] <= 180.0f && a[2] > -180.0f && a[2] <= 180.0f;
 	}
@@ -835,8 +806,8 @@ namespace {
 // in R are 0. Otherwise only the parts of the turned matrix that the Euler angles are read from are made.
 void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
-	entity* e   = need(handle, "TurnEntity");
-	float*  rot = e->rotation.data();
+	entity*  e   = need(handle, "TurnEntity");
+	vector3& rot = e->rotation;
 	if ((!global || !e->parent) && canonical_angles(rot)) {
 		if (pitch == 0.0f && yaw == 0.0f && !global) {
 			rot[2] = wrap_half_turn(rot[2] + roll);
@@ -854,24 +825,24 @@ void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t 
 			}
 		}
 	}
-	vector3   turn = { pitch, yaw, roll };
-	matrix3x3 by, current;
-	turn_matrix(by.data(), turn.data());
+	matrix3x3 by = turn_matrix({ pitch, yaw, roll }), current;
 	if (global) {
-		matrix4x4 world;
-		world_matrix(handle, world.data());
+		matrix4x4 world = world_matrix(handle);
 		for (int col = 0; col < 3; col++) {
-			memcpy(current.data() + col * 3, world.data() + col * 4, sizeof(float) * 3);
-			length_normalize(current.data() + col * 3);
+			vector3 axis = { world[col * 4], world[col * 4 + 1], world[col * 4 + 2] };
+			length_normalize(axis);
+			for (int row = 0; row < 3; row++) {
+				current[col * 3 + row] = axis[row];
+			}
 		}
 	} else {
-		turn_matrix(current.data(), rot);
+		current = turn_matrix(rot);
 	}
 	// Local: current * by. World: by * current. Only the +Z axis and the y of +X and +Y of the result are needed (see
-	// euler_from_matrix_impl); a product of rotations keeps its axes 1 long, so they are not normalized again.
-	const float* a = global ? by.data() : current.data();
-	const float* b = global ? current.data() : by.data();
-	vector3      z;
+	// euler_from_matrix); a product of rotations keeps its axes 1 long, so they are not normalized again.
+	matrix3x3 const& a = global ? by : current;
+	matrix3x3 const& b = global ? current : by;
+	vector3          z;
 	for (int row = 0; row < 3; row++) {
 		z[row] = a[0 * 3 + row] * b[6] + a[1 * 3 + row] * b[7] + a[2 * 3 + row] * b[8];
 	}
@@ -984,9 +955,9 @@ float bb_entity_distance(int32_t a, int32_t b)
 {
 	need(a, "EntityDistance");
 	need(b, "EntityDistance");
-	float        scratch_a[16], scratch_b[16];
-	const float* ma = world_matrix_of(a, scratch_a);
-	const float* mb = world_matrix_of(b, scratch_b);
+	matrix4x4        scratch_a, scratch_b;
+	matrix4x4 const& ma = world_matrix_of(a, scratch_a);
+	matrix4x4 const& mb = world_matrix_of(b, scratch_b);
 	float dx = ma[12] - mb[12], dy = ma[13] - mb[13], dz = ma[14] - mb[14];
 	return sqrtf(dx * dx + dy * dy + dz * dz);
 }
@@ -995,9 +966,7 @@ void bb_point_entity(int32_t handle, int32_t target, float roll)
 {
 	entity* e = need(handle, "PointEntity");
 	need(target, "PointEntity");
-	matrix4x4 me, mt;
-	world_matrix(handle, me.data());
-	world_matrix(target, mt.data());
+	matrix4x4 me = world_matrix(handle), mt = world_matrix(target);
 	vector3 d = { mt[12] - me[12], mt[13] - me[13], mt[14] - me[14] };
 	float len  = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 	if (len < 1e-9f) {

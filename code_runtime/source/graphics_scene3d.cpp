@@ -1451,8 +1451,7 @@ namespace bb::gfx {
 			return;
 		}
 		light_channels[c->count] = light.light_channel;
-		matrix4x4 m;
-		bb::world_matrix(handle, m.data());
+		matrix4x4 m = bb::world_matrix(handle);
 		float* position = c->data->light_position[c->count];
 		float* color    = c->data->light_color[c->count];
 		if (light.light_type == 1) {
@@ -1677,8 +1676,7 @@ namespace bb::gfx {
 			&& sphere_outside_view(record, c->origin, c->planes, c->camera_growth)) {
 			return;
 		}
-		matrix4x4 m;
-		bb::world_matrix(handle, m.data());
+		matrix4x4 m = bb::world_matrix(handle);
 		// The distance is the one in space, not the one in front of the camera: it is what Blitz3D sorts and fades by.
 		float dx = float(double(m[12]) - double(c->origin[0])), dy = float(double(m[13]) - double(c->origin[1])), dz = float(double(m[14]) - double(c->origin[2]));
 		float depth = sqrtf(dx * dx + dy * dy + dz * dz);
@@ -2340,7 +2338,7 @@ namespace bb::gfx {
 
 	// The part of a plane that the camera sees: a grid over the far end of the view that is let down onto the ground,
 	// and cut off where it is above the horizon. Returns nothing if the camera is below the plane.
-	static bb::surface* build_plane(bb::entity& e, const float* model)
+	static bb::surface* build_plane(bb::entity& e, matrix4x4 const& model)
 	{
 		if (!e.plane_draw) {
 			e.plane_draw = new bb::surface();
@@ -2356,8 +2354,7 @@ namespace bb::gfx {
 		s.painted = e.surfaces[0]->painted;
 		s.paint   = e.surfaces[0]->paint;
 
-		matrix4x4 inverse;
-		bb::mat_affine_inverse(model, inverse.data());
+		matrix4x4 inverse = affine_inverse(model);
 		auto to_local = [&](float x, float y, float z, vector3& out) {
 			vector3 world, p = { x, y, z };
 			for (int r = 0; r < 3; r++) {
@@ -2778,8 +2775,7 @@ namespace bb::gfx {
 		if (!e) {
 			return;
 		}
-		matrix4x4 m;
-		bb::world_matrix(item.handle, m.data());
+		matrix4x4 m = bb::world_matrix(item.handle);
 		bool fullbright = (e->fx & 1) != 0;
 		bool two_sided  = (e->fx & 16) != 0;
 
@@ -2916,7 +2912,7 @@ namespace bb::gfx {
 		uint32_t      count    = e->surfaces.size;
 		bb::surface*  plane[1];
 		if (e->plane_divs) {
-			plane[0] = build_plane(*e, m.data());
+			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
 				return;
 			}
@@ -2962,8 +2958,7 @@ namespace bb::gfx {
 				continue;
 			}
 
-			vector3 tween_color;
-			bb::tweened_color(*e, tween_color.data());
+			vector3 tween_color = bb::tweened_color(*e);
 			push.material[0] = tween_color[0] * paint.color[0];
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];
@@ -3297,15 +3292,15 @@ namespace bb::gfx {
 	}
 
 	// Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix.
-	static void camera_view(int handle, bb::entity const& cam, float* world, float* view)
+	static void camera_view(int handle, bb::entity const& cam, matrix4x4& world, matrix4x4& view)
 	{
 		if (cam.cam->cam_custom_view) {
-			memcpy(view, cam.cam->cam_view_matrix.data(), sizeof(float) * 16);
-			bb::mat_affine_inverse(view, world);
+			view  = cam.cam->cam_view_matrix;
+			world = affine_inverse(view);
 			return;
 		}
-		bb::world_matrix(handle, world);
-		bb::mat_affine_inverse(world, view);
+		world = bb::world_matrix(handle);
+		view  = affine_inverse(world);
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
@@ -3372,10 +3367,10 @@ namespace bb::gfx {
 			vh = target_h;
 		}
 		matrix4x4 world, view, proj, vp;
-		camera_view(handle, cam, world.data(), view.data());
+		camera_view(handle, cam, world, view);
 		view[12] = view[13] = view[14] = 0;
 		projection(proj.data(), cam, float(vw), float(vh));
-		bb::mat_multiply(vp.data(), proj.data(), view.data());
+		vp = proj * view;
 		view_planes(vp.data(), planes);
 		memcpy(origin, world.data() + 12, sizeof(float) * 3);
 	}
@@ -3451,7 +3446,7 @@ namespace bb::gfx {
 		if (aa_plan.mode) {
 			// SMAA T2x: the picture moves by a fraction of a pixel, which the pass after the camera undoes by looking at where everything was.
 			if (!reflected) {
-				bb::mat_multiply(aa_vp.data(), proj.data(), view_rotation.data());
+				aa_vp = proj * view_rotation;
 				for (int k = 0; k < 3; k++) {
 					aa_origin[k] = double(current_origin[k]); // A float each, not the bytes of doubles.
 				}
@@ -3462,7 +3457,7 @@ namespace bb::gfx {
 				proj[c * 4 + 1] += aa_plan.jitter[1] * proj[c * 4 + 3];
 			}
 		}
-		bb::mat_multiply(data.viewprojection.data(), proj.data(), view_rotation.data());
+		data.viewprojection = proj * view_rotation;
 		for (int axis = 0; axis < 3; axis++) {
 			for (int k = 0; k < 3; k++) {
 				data.camera[axis][k] = view_rotation[k * 4 + axis]; // The rows of the view are the axes of the camera.
@@ -3666,7 +3661,7 @@ namespace bb::gfx {
 		}
 
 		matrix4x4 world, view;
-		camera_view(handle, cam, world.data(), view.data());
+		camera_view(handle, cam, world, view);
 		culling_choice culling = choose_culling(handle, cam, target.w, target.h);
 		aa_plan = antialias_begin(handle, int(g.target), target, vx, vy, vw, vh);
 
@@ -3674,15 +3669,11 @@ namespace bb::gfx {
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
 		for (uint32_t i = 0; i < mirrors.size; i++) {
 			// Where the camera would have to be to see what a mirror shows: on the other side of its ground.
-			matrix4x4 t, inverse, flip, reflect, steps, mirrored, mirrored_view;
-			bb::world_matrix(mirrors[i], t.data());
-			bb::mat_affine_inverse(t.data(), inverse.data());
-			bb::mat_identity(flip.data());
-			flip[5] = -1;
-			bb::mat_multiply(steps.data(), t.data(), flip.data());
-			bb::mat_multiply(reflect.data(), steps.data(), inverse.data());
-			bb::mat_multiply(mirrored.data(), reflect.data(), world.data());
-			bb::mat_affine_inverse(mirrored.data(), mirrored_view.data());
+			matrix4x4 t             = bb::world_matrix(mirrors[i]);
+			matrix4x4 flip          = matrix4x4::identity();
+			flip[5]                 = -1;
+			matrix4x4 mirrored      = t * flip * affine_inverse(t) * world;
+			matrix4x4 mirrored_view = affine_inverse(mirrored);
 			render_pass(cam, culling, data, mirrored.data(), mirrored_view.data(), true, clear_color, clear_depth, clear_stencil, vx, vy, vw, vh, target);
 			clear_color = clear_depth = clear_stencil = false;
 		}
@@ -3711,9 +3702,9 @@ namespace bb::gfx {
 			return false;
 		}
 		matrix4x4 world, view, proj, vp;
-		camera_view(cam_handle, cam, world.data(), view.data());
+		camera_view(cam_handle, cam, world, view);
 		projection(proj.data(), cam, float(vw), float(vh));
-		bb::mat_multiply(vp.data(), proj.data(), view.data());
+		vp = proj * view;
 
 		vector4 clip;
 		for (int row = 0; row < 4; row++) {
@@ -3846,8 +3837,7 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		}
 	}
 
-	matrix4x4 m;
-	bb::world_matrix(entity, m.data());
+	matrix4x4 m = bb::world_matrix(entity);
 	vector3 corners[8];
 	for (int corner = 0; corner < 8; corner++) {
 		vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
@@ -3857,9 +3847,9 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 	}
 
 	matrix4x4 world, view, proj, vp;
-	camera_view(camera, *cam, world.data(), view.data());
+	camera_view(camera, *cam, world, view);
 	projection(proj.data(), *cam, float(vw), float(vh));
-	bb::mat_multiply(vp.data(), proj.data(), view.data());
+	vp = proj * view;
 
 	// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
 	vector4 row[4];
@@ -3933,7 +3923,7 @@ int32_t bb_camera_pick(int32_t camera, float x, float y)
 	float ndc_x = (x - float(vx)) / float(vw) * 2 - 1, ndc_y = (y - float(vy)) / float(vh) * 2 - 1;
 	vector3 local = { ndc_x / sx, -ndc_y / sy, 1 };
 	matrix4x4 m, view;
-	camera_view(camera, *cam, m.data(), view.data());
+	camera_view(camera, *cam, m, view);
 	if (cam->cam->cam_custom_projection) {
 		// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
 		double inverse[16];
@@ -4149,7 +4139,7 @@ void bb_get_camera_view_matrix(float* out, int32_t camera)
 {
 	bb::entity* cam = need_camera(camera, "GetCameraViewMatrix");
 	matrix4x4 world, view;
-	camera_view(camera, *cam, world.data(), view.data());
+	camera_view(camera, *cam, world, view);
 	for (int c = 0; c < 4; c++) {
 		for (int r = 0; r < 3; r++) {
 			out[c * 3 + r] = view[c * 4 + r];

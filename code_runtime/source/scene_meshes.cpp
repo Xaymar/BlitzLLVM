@@ -281,7 +281,7 @@ namespace bb::scene {
 				n[1] = sums[group[i]][1];
 				n[2] = sums[group[i]][2];
 			}
-			length_normalize(n.data());
+			length_normalize(n);
 			v.set_normal(n);
 		}
 	}
@@ -569,10 +569,8 @@ void bb_position_mesh(int32_t mesh, float x, float y, float z)
 
 void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 {
-	vector3 angles = { pitch, yaw, roll };
-	entity* e       = need_kind(mesh, MESH, "RotateMesh");
-	matrix3x3 r;
-	rotation_matrix(r.data(), angles.data());
+	entity*   e = need_kind(mesh, MESH, "RotateMesh");
+	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
 		for (uint32_t v = 0; v < s->vertices.size; v++) {
@@ -761,7 +759,7 @@ void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, floa
 			n[0] /= scale[0];
 			n[1] /= scale[1];
 			n[2] /= scale[2];
-			length_normalize(n.data());
+			length_normalize(n);
 			vert.set_normal(n);
 		}
 		s->dirty       = true;
@@ -830,7 +828,7 @@ void bb_light_mesh(int32_t mesh, float r, float g, float b, float range, float x
 				vector3 lv = { x - vert.x, y - vert.y, z - vert.z };
 				vector3 n;
 				vert.get_normal(n.data());
-				length_normalize(n.data());
+				length_normalize(n);
 				float dot = n[0] * lv[0] + n[1] * lv[1] + n[2] * lv[2];
 				if (dot <= 0) {
 					continue;
