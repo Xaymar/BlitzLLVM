@@ -120,3 +120,39 @@ char* bb_utf8_to_1252(const char* text, size_t length)
 {
 	return bb_utf8_to_1252_n(text, length, NULL);
 }
+
+uint32_t bb_utf8_next(const char** text)
+{
+	const unsigned char* in   = (const unsigned char*)*text;
+	unsigned char        lead = in[0];
+	if (lead < 0x80) {
+		if (lead) {
+			(*text)++;
+		}
+		return lead;
+	}
+	size_t   extra = 0;
+	uint32_t c = 0, least = 0;
+	if ((lead & 0xE0) == 0xC0) {
+		extra = 1, c = lead & 0x1F, least = 0x80;
+	} else if ((lead & 0xF0) == 0xE0) {
+		extra = 2, c = lead & 0x0F, least = 0x800;
+	} else if ((lead & 0xF8) == 0xF0) {
+		extra = 3, c = lead & 0x07, least = 0x10000;
+	}
+	(*text)++;
+	if (!extra) {
+		return 0xFFFD;
+	}
+	for (size_t k = 1; k <= extra; k++) {
+		if ((in[k] & 0xC0) != 0x80) { // Also stops at the NUL of a cut sequence.
+			return 0xFFFD;
+		}
+		c = (c << 6) | (in[k] & 0x3F);
+	}
+	if ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+		return 0xFFFD;
+	}
+	*text = (const char*)(in + 1 + extra);
+	return c;
+}
