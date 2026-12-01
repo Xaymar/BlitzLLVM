@@ -145,7 +145,7 @@ struct pose {
 };
 
 // Where the entity is in the world: position, turn and scale.
-pose world_pose(int handle)
+[[gnu::always_inline]] inline pose world_pose(int handle)
 {
 	matrix4x4 m = world_matrix(handle);
 	matrix3x3 r;
