@@ -6,6 +6,7 @@ Asks for the path of a system folder, or for a few facts about the machine and t
 
 ```blitzbasic
 Print "Temporary files go to " + SystemProperty$("tempdir")
+Print "Settings go to " + SystemProperty$("configdir") + "My Game/"
 Print "Running on " + SystemProperty$("os") + " with " + SystemProperty$("cpu")
 Print "Installed memory: " + SystemProperty$("ram") + " bytes"
 Print "Drawing with " + SystemProperty$("renderer")
@@ -15,6 +16,10 @@ Print "Runtime " + SystemProperty$("runtime") + ", program compiled " + SystemPr
 | --- | --- | --- |
 | `appdir` | The folder of the program. | The folder of the program. |
 | `tempdir` | `%TEMP%` | `$TEMP`, `$TMPDIR` or `/tmp`. |
+| `homedir` | The folder of the user (`FOLDERID_Profile`), such as `C:\Users\Name\`. | `$HOME/`, or the folder of the user in the user database if `HOME` is not set. |
+| `configdir` | Settings of this machine (`FOLDERID_LocalAppData`), such as `C:\Users\Name\AppData\Local\`. | `$XDG_CONFIG_HOME/` or `~/.config/`; `~/Library/Application Support/` on macOS. |
+| `datadir` | Data that roams with the user to other machines (`FOLDERID_RoamingAppData`), such as `C:\Users\Name\AppData\Roaming\`. | `$XDG_DATA_HOME/` or `~/.local/share/`; `~/Library/Application Support/` on macOS. |
+| `cachedir` | Caches, logs and updates (`FOLDERID_LocalAppDataLow`), such as `C:\Users\Name\AppData\LocalLow\`. | `$XDG_CACHE_HOME/` or `~/.cache/`; `~/Library/Caches/` on macOS. |
 | `windowsdir` | `%SystemRoot%` | `/etc/` (`/System/` on macOS), where the system keeps its settings. |
 | `systemdir` | The System32 folder. | `/usr/lib/` (`/System/Library/` on macOS), where the system keeps its libraries. |
 | `cpu` | The name of the processor, such as `AMD Ryzen 7 9800X3D 8-Core Processor`. | The same, from `/proc/cpuinfo` or `sysctl` (macOS). |
@@ -24,12 +29,16 @@ Print "Runtime " + SystemProperty$("runtime") + ", program compiled " + SystemPr
 | `timestamp` | When the program was compiled, in UTC, such as `2026-11-05T11:00:05Z`. | The same. |
 | `renderer` | What draws the graphics: `vulkan`, `d3d11` or `opengl`. | The same. |
 
-Folders end with a separator, except for the ones of Windows, which are as the system gives them.
+Folders end with a separator, except for `windowsdir` and `systemdir` on Windows, which are as the system gives them.
+
+`homedir`, `configdir`, `datadir` and `cachedir` are the folders of the user, which every program shares. A program adds a folder of its own below them, such as `SystemProperty$("configdir") + "My Game/"`, and creates it with `CreateDir` before it writes there. Settings go below `configdir`, saves, screenshots and other things the user made below `datadir`, and files that can be made again (such as converted textures), logs and downloaded updates below `cachedir`. On Windows `datadir` roams with the user to other machines, `configdir` and `cachedir` stay on this one. This keeps them out of the folder of the program, which may not be writable. Documents, Pictures and Saved Games are left out on purpose: they exist only on Windows, and Windows no longer recommends them for program data.
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` are only followed if they hold an absolute path; a relative one is ignored, as the XDG specification says. In the Flatpak they point into the sandbox of the program. On Windows the paths are converted to the code page of the system like `appdir`, so a folder with a name that the code page cannot show may not work.
 
 `ram` is a string of digits, because the amount does not fit into an `Int`. It is the physical memory of the machine, not what is free, and `0` if the system does not say. `runtime` has no commit (`2026.11.4.27883`) if the runtime was not built from a git checkout. `timestamp` is the time `blitzcc` compiled the program, not the time of the runtime build, and follows `SOURCE_DATE_EPOCH` if that is set, so builds can be reproduced. `cpu` and `os` are empty or only a short name if the system does not say more.
 
 `renderer` is known before `Graphics`. The environment variable `BLITZLLVM_RENDERER` picks the renderer: `auto` (the default), `vulkan`, `opengl` or `d3d11`. `auto` takes Vulkan. If no GPU does Vulkan 1.3, it takes the next one that can start: Direct3D 11 (Windows only), then OpenGL. OpenGL is in the Linux and the Windows runtime. Direct3D 11 is in the Windows runtime only. Asking for one that the runtime does not have ends the program with an error.
 
-@param property  One of `tempdir`, `appdir`, `windowsdir`, `systemdir`, `cpu`, `os`, `ram`, `runtime`, `timestamp` or `renderer`.
+@param property  One of `tempdir`, `appdir`, `homedir`, `configdir`, `datadir`, `cachedir`, `windowsdir`, `systemdir`, `cpu`, `os`, `ram`, `runtime`, `timestamp` or `renderer`.
 @returns The path or the text, or an empty string for a name that is not known.
 @gap Off Windows `windowsdir` and `systemdir` are the folders where the system keeps its settings and its libraries, not the Windows folders.
