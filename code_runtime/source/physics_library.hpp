@@ -7,6 +7,7 @@
 #pragma once
 
 #include "blitzphysics.h"
+#include "math_quaternion.hpp"
 
 namespace bb::physics {
 	struct api {
@@ -73,4 +74,18 @@ namespace bb::physics {
 
 	// The library, or null if it is not next to the program or is not the version that the runtime is made for. Looked for once.
 	api const* library();
+
+	// The quaternions of the library are x, y, z, w, and those of the runtime w, x, y, z: these turn one into the other where
+	// a quaternion goes into or comes out of the library.
+	[[gnu::always_inline]] inline blitzllvm::quaternion quaternion_from_library(const float* q)
+	{
+		return { q[3], q[0], q[1], q[2] };
+	}
+	[[gnu::always_inline]] inline void quaternion_to_library(blitzllvm::quaternion q, float* out)
+	{
+		out[0] = q.x;
+		out[1] = q.y;
+		out[2] = q.z;
+		out[3] = q.w;
+	}
 } // namespace bb::physics
