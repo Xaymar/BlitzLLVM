@@ -42,6 +42,8 @@ void blitz::compiler::begin_function()
 	_gosub_shared   = false;
 	_terminated   = false;
 	_uses_strings = false;
+	_strbuf_top   = 0;
+	_strbuf_max   = 0;
 	_string_locals.clear();
 	_object_locals.clear();
 	_heap_locals.clear();
@@ -52,6 +54,7 @@ void blitz::compiler::begin_function()
 
 void blitz::compiler::scope_begin(scope& sc)
 {
+	sc.strbuf = _strbuf_top;
 	if (_terminated) {
 		sc.active = false; // Unreachable code does not need cleaning up.
 		return;
@@ -63,6 +66,8 @@ void blitz::compiler::scope_begin(scope& sc)
 
 void blitz::compiler::scope_end(scope& sc)
 {
+	// The stack strings of the statement are done, the next statement uses their buffers again.
+	_strbuf_top = sc.strbuf;
 	if (!sc.active) {
 		return;
 	}
@@ -569,7 +574,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 	di_end_function();
 	_definitions << "define internal " << (fn.shape.empty() ? blitz::types::to_llvm(fn.type) : std::string("void")) << " " << info.symbol << "(" << params << ")" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
 				 << "entry:\n"
-				 << _allocas.str() << _body.str() << "}\n\n";
+				 << stack_string_alloca() << _allocas.str() << _body.str() << "}\n\n";
 }
 
 // Starts an Out or InOut parameter: Out begins with its default value, InOut with what the caller has.
@@ -901,5 +906,5 @@ void blitz::compiler::gen_main(ast::program const& program)
 	di_end_function();
 	_definitions << "define i32 @bb_program()" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
 				 << "entry:\n"
-				 << _allocas.str() << _body.str() << "}\n\n";
+				 << stack_string_alloca() << _allocas.str() << _body.str() << "}\n\n";
 }

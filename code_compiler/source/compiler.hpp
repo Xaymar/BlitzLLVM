@@ -175,6 +175,10 @@ namespace blitz {
 		// Strings: temporaries are freed by the statement that made them, variables own what they are given.
 		size_t                                           _string_temps = 0;   // How many temporaries have been made so far.
 		bool                                             _uses_strings = false; // Whether the function that is generated has any.
+		// Temporary strings on the stack (see stack_string): the bytes in use by the statements being generated, and the most the
+		// function needs at once.
+		uint32_t                                         _strbuf_top = 0;
+		uint32_t                                         _strbuf_max = 0;
 		std::string                                      _exit_label;
 		std::string                                      _ret_slot;
 		std::vector<std::string>                         _heap_locals;        // Arrays of the function that live on the heap and are freed when it ends.
@@ -369,6 +373,7 @@ namespace blitz {
 		struct scope {
 			code_buffer outer;
 			size_t      before = 0;
+			uint32_t    strbuf = 0; // The stack strings in use before the scope, given back at its end.
 			bool        active = false;
 		};
 		void        scope_begin(scope& s);
@@ -387,6 +392,8 @@ namespace blitz {
 		value       constant(blitz::types::type type, double number);
 		value       convert(value from, blitz::types::type to, ast::location const& where, bool warn, std::string const& to_sname = std::string(), ast::range const* covers = nullptr);
 		value       call_runtime(const char* symbol, blitz::types::type ret, std::vector<value> const& args);
+		std::string stack_string(uint32_t size);
+		std::string stack_string_alloca();
 		void        guard(std::string const& failed, const char* message);
 		value       inline_builtin(std::string const& symbol, std::vector<value> const& args, bool& handled);
 		blitz::types::type common_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const& where);
