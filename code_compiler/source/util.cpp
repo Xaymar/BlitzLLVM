@@ -73,3 +73,125 @@ char blitz::utility::utf8_safe_tolower(char code)
 	}
 	return (char)std::tolower(code);
 }
+
+bool blitz::utility::is_ascii(std::string_view text)
+{
+	for (char chr : text) {
+		if (static_cast<unsigned char>(chr) >= 0x80) {
+			return false;
+		}
+	}
+	return true;
+}
+
+namespace {
+	/** Decodes one UTF-8 character at `at`: Returns its length and sets `code`, or returns 0 if the bytes there aren't valid UTF-8. */
+	size_t decode_utf8(std::string_view text, size_t at, char32_t& code)
+	{
+		auto byte = [&](size_t off) -> unsigned { return (at + off < text.size()) ? static_cast<unsigned char>(text[at + off]) : 0u; };
+		unsigned lead = byte(0);
+		size_t   length;
+		char32_t min;
+		if (lead < 0x80) {
+			code = lead;
+			return 1;
+		} else if ((lead & 0xE0) == 0xC0) {
+			length = 2, code = lead & 0x1F, min = 0x80;
+		} else if ((lead & 0xF0) == 0xE0) {
+			length = 3, code = lead & 0x0F, min = 0x800;
+		} else if ((lead & 0xF8) == 0xF0) {
+			length = 4, code = lead & 0x07, min = 0x10000;
+		} else {
+			return 0;
+		}
+		for (size_t idx = 1; idx < length; idx++) {
+			unsigned next = byte(idx);
+			if ((next & 0xC0) != 0x80) {
+				return 0;
+			}
+			code = (code << 6) | (next & 0x3F);
+		}
+		if ((code < min) || (code > 0x10FFFF) || ((code >= 0xD800) && (code <= 0xDFFF))) {
+			return 0;
+		}
+		return length;
+	}
+
+	/** The characters of Windows-1252 from 0x80 to 0x9F. The five bytes that Windows-1252 leaves free (0x81, 0x8D, 0x8F, 0x90
+	 * and 0x9D) are the control characters of the same number, like Windows turns them into Unicode. */
+	constexpr char32_t windows1252_80_9f[32] = {
+		0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F, //
+		0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178, //
+	};
+
+	/** The Windows-1252 byte for the character, or -1 if it has none. */
+	int to_windows1252(char32_t code)
+	{
+		if ((code < 0x80) || ((code >= 0xA0) && (code <= 0xFF))) {
+			return int(code);
+		}
+		for (int idx = 0; idx < 32; idx++) {
+			if (windows1252_80_9f[idx] == code) {
+				return 0x80 + idx;
+			}
+		}
+		return -1;
+	}
+} // namespace
+
+bool blitz::utility::is_utf8(std::string_view text)
+{
+	for (size_t at = 0; at < text.size();) {
+		char32_t code;
+		size_t   length = decode_utf8(text, at, code);
+		if (length == 0) {
+			return false;
+		}
+		at += length;
+	}
+	return true;
+}
+
+std::string blitz::utility::utf8_to_windows1252(std::string_view text, std::vector<char32_t>& lost)
+{
+	std::string out;
+	out.reserve(text.size());
+	for (size_t at = 0; at < text.size();) {
+		char32_t code;
+		size_t   length = decode_utf8(text, at, code);
+		if (length == 0) {
+			out.push_back(text[at]); // Not UTF-8, so most likely already Windows-1252.
+			at++;
+			continue;
+		}
+		int byte = to_windows1252(code);
+		if (byte < 0) {
+			lost.push_back(code);
+			byte = '?';
+		}
+		out.push_back(static_cast<char>(byte));
+		at += length;
+	}
+	return out;
+}
+
+std::string blitz::utility::utf8_encode(char32_t code)
+{
+	std::string out;
+	if (code < 0x80) {
+		out.push_back(static_cast<char>(code));
+	} else if (code < 0x800) {
+		out.push_back(static_cast<char>(0xC0 | (code >> 6)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	} else if (code < 0x10000) {
+		out.push_back(static_cast<char>(0xE0 | (code >> 12)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	} else {
+		out.push_back(static_cast<char>(0xF0 | (code >> 18)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 12) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	}
+	return out;
+}

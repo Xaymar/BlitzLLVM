@@ -89,6 +89,7 @@ keeps the two in step and means the help only has to explain each feature once.
 | `forbid-gosub` | `--forbid-gosub` | `Gosub` is an error, subroutines are Functions (Xaymar, 29 Nov 2026). |
 | `forbid-main-return` | `--forbid-main-return` | `Return` outside of a Function is an error, the main program ends with `End` (Xaymar, 29 Nov 2026). |
 | `forbid-loop-goto` | `--forbid-loop-goto` | A `Goto` into or out of a `For`, `While` or `Repeat` loop is an error; `Exit` leaves a loop (Xaymar, 29 Nov 2026). |
+| `forbid-lossy-strings` | `--forbid-lossy-strings` | A string in a file saved as UTF-8 with characters that a `String` (Windows-1252) can't hold is an error instead of the warning `lossy-string-literal` (Xaymar, 1 Dec 2026). |
 | `modern` | `--modern` (new) | All of the above. |
 
 `modern` is the umbrella and always means the newest set (Xaymar, 26 Nov 2026): it turns on every feature that is in

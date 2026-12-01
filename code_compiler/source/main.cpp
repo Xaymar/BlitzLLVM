@@ -125,6 +125,7 @@ namespace {
 		bool                               forbid_gosub     = false; // --forbid-gosub
 		bool                               forbid_main_return = false; // --forbid-main-return
 		bool                               forbid_loop_goto   = false; // --forbid-loop-goto
+		bool                               forbid_lossy_strings = false; // --forbid-lossy-strings
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
 		bool                     dump_native  = false; // --dump-keywords
@@ -191,6 +192,7 @@ namespace {
 				  << "  --forbid-gosub        Make Gosub an error, so that subroutines are written as Functions.\n"
 				  << "  --forbid-main-return  Make Return outside of a Function an error, so that the main program ends with End.\n"
 				  << "  --forbid-loop-goto    Make a Goto that jumps into or out of a For, While or Repeat loop an error (Exit leaves a loop).\n"
+				  << "  --forbid-lossy-strings  Make a string of a UTF-8 file with characters that a String (Windows-1252) can't hold an error.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -671,6 +673,8 @@ namespace {
 				opt.forbid_main_return = (arg[2] != 'n');
 			} else if ((arg == "--forbid-loop-goto") || (arg == "--no-forbid-loop-goto")) {
 				opt.forbid_loop_goto = (arg[2] != 'n');
+			} else if ((arg == "--forbid-lossy-strings") || (arg == "--no-forbid-lossy-strings")) {
+				opt.forbid_lossy_strings = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -679,6 +683,7 @@ namespace {
 				opt.forbid_gosub     = (arg[2] != 'n');
 				opt.forbid_main_return = (arg[2] != 'n');
 				opt.forbid_loop_goto   = (arg[2] != 'n');
+				opt.forbid_lossy_strings = (arg[2] != 'n');
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
@@ -892,6 +897,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_gosub          = opt.forbid_gosub;
 			compiler.forbid_main_return    = opt.forbid_main_return;
 			compiler.forbid_loop_goto      = opt.forbid_loop_goto;
+			compiler.forbid_lossy_strings  = opt.forbid_lossy_strings;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
 			compiler.source     = opt.input;

@@ -66,6 +66,32 @@ blitz::compiler::value blitz::compiler::gen_node(ast::expression const* expr)
 	throw err(expr->where, "Unsupported expression.");
 }
 
+void blitz::compiler::warn_lossy_string(ast::literal const* node)
+{
+	if (node->lost.empty() || !_lossy_strings.insert(node).second) {
+		return;
+	}
+	// Name each character once, with its code point, so that it is clear which ones are the problem.
+	std::string           names;
+	std::vector<char32_t> seen;
+	for (char32_t code : node->lost) {
+		if (std::find(seen.begin(), seen.end(), code) != seen.end()) {
+			continue;
+		}
+		seen.push_back(code);
+		names += (names.empty() ? "" : ", ") + std::string("'") + blitz::utility::utf8_encode(code) + "' (" + blitz::format("U+%04X", unsigned(code)) + ")";
+	}
+	if (forbid_lossy_strings) {
+		throw err(node->where, "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold: " + names +
+		                           ". A String ($) holds Windows-1252, so this is not allowed in modern mode (forbid-lossy-strings). Write the text without them, or turn it off "
+		                           "with ;#pragma no-forbid-lossy-strings to get '?' instead.");
+	}
+	warn(node->where, "lossy-string-literal",
+		 "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
+		 "A String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write the text without "
+		 "them; a Unicode string type ($$, U\"...\") is planned for BlitzLLVM 2.2.");
+}
+
 blitz::compiler::value blitz::compiler::gen_literal(ast::literal const* node)
 {
 	if (node->clamped) {
@@ -95,6 +121,7 @@ blitz::compiler::value blitz::compiler::gen_literal(ast::literal const* node)
 	}
 	switch (node->kind) {
 	case ast::literal::variant::STRING:
+		warn_lossy_string(node);
 		return { string_constant(node->text), type::STRING };
 	case ast::literal::variant::NULLPTR:
 		return { "null", type::STRUCT, "" };

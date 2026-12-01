@@ -136,7 +136,8 @@ std::string blitz::compiler::string_constant(std::string const& text)
 	std::string name = "@.str." + std::to_string(_strings.size());
 	std::string escaped;
 	for (unsigned char c : text) {
-		if (isalnum(c) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
+		// Only ASCII as it is: isalnum() of a byte above 0x7F depends on the C library and its locale (true for 0xC4 on macOS).
+		if (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
 			escaped += char(c);
 		} else {
 			escaped += blitz::format("\\%02X", c);
@@ -817,6 +818,7 @@ namespace {
 		{ "forbid-gosub", &blitz::compiler::forbid_gosub, "forbids Gosub, so subroutines are Functions", "allows Gosub like the original" },
 		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
+		{ "forbid-lossy-strings", &blitz::compiler::forbid_lossy_strings, "forbids strings with characters that a String can't hold", "turns those characters into '?' with a warning" },
 	};
 
 	feature const* find_feature(std::string const& name)
