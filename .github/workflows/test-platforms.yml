@@ -38,8 +38,9 @@ permissions:
 jobs:
   test:
     name: ${{ matrix.label }}
-    # Without tests the job only says so, on the cheapest runner.
-    runs-on: ${{ inputs.run && matrix.os || 'ubuntu-latest' }}
+    # Without tests (also when the build failed or was cancelled) the job only says so, on the cheapest runner, so that it never waits for a
+    # runner of the platform (GitHub cancels a macOS build that no runner picked up, and the test job would then queue for one too).
+    runs-on: ${{ inputs.run && inputs.build == 'success' && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       matrix:
