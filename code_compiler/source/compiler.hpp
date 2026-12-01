@@ -175,10 +175,13 @@ namespace blitz {
 		// Strings: temporaries are freed by the statement that made them, variables own what they are given.
 		size_t                                           _string_temps = 0;   // How many temporaries have been made so far.
 		bool                                             _uses_strings = false; // Whether the function that is generated has any.
-		// Temporary strings on the stack (see stack_string): the bytes in use by the statements being generated, and the most the
-		// function needs at once.
+		// Temporary strings on the stack (see stack_string): the bytes in use by the statements being generated, the most the function
+		// needs at once, the concatenations whose buffer the next one may append to (result -> buffer, size), and the concatenation
+		// whose result is stored, which is made on the heap so that the variable can take it over.
 		uint32_t                                         _strbuf_top = 0;
 		uint32_t                                         _strbuf_max = 0;
+		std::map<std::string, std::pair<std::string, uint32_t>> _strbuf_concats;
+		ast::expression const*                           _stored_string = nullptr;
 		std::string                                      _exit_label;
 		std::string                                      _ret_slot;
 		std::vector<std::string>                         _heap_locals;        // Arrays of the function that live on the heap and are freed when it ends.

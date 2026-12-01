@@ -771,7 +771,32 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const* nod
 		}
 		auto a = convert(lhs, type::STRING, node->where, false);
 		auto b = convert(rhs, type::STRING, node->where, false);
-		return call_runtime("bb_str_concat", type::STRING, { a, b });
+		// A concatenation that a variable is given is made on the heap, so that the variable takes it over instead of copying it.
+		if (node == _stored_string) {
+			return call_runtime("bb_str_concat", type::STRING, { a, b });
+		}
+		// The others are made on the stack (see stack_string) while they fit. In a chain (a + b + c) the left side is the
+		// concatenation before, which nothing else uses, so the next part is added to the end of its buffer instead of copying it.
+		std::string buffer;
+		uint32_t    size  = 128;
+		auto        chain = _strbuf_concats.find(a.repr);
+		if (chain != _strbuf_concats.end()) {
+			buffer = chain->second.first;
+			size   = chain->second.second;
+		} else {
+			buffer = stack_string(size);
+		}
+		if (buffer.empty()) {
+			return call_runtime("bb_str_concat", type::STRING, { a, b });
+		}
+		// What doesn't fit is made on the heap by the runtime, as a temporary of the pool that the statement frees.
+		declare("bb_str_concat_into", "declare ptr @bb_str_concat_into(ptr, ptr, ptr, i32)");
+		auto r = tmp();
+		emit(r + " = call ptr @bb_str_concat_into(ptr " + a.repr + ", ptr " + b.repr + ", ptr " + buffer + ", i32 " + std::to_string(size) + ")");
+		_strbuf_concats[r] = { buffer, size };
+		_string_temps++;
+		_uses_strings = true;
+		return { r, type::STRING };
 	}
 
 	if (node->kind == op::POWER) {

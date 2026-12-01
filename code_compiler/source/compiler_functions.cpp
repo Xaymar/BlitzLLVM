@@ -44,6 +44,8 @@ void blitz::compiler::begin_function()
 	_uses_strings = false;
 	_strbuf_top   = 0;
 	_strbuf_max   = 0;
+	_strbuf_concats.clear();
+	_stored_string = nullptr;
 	_string_locals.clear();
 	_object_locals.clear();
 	_heap_locals.clear();
