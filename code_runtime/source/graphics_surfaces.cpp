@@ -18,6 +18,8 @@
 
 #include "graphics_internal.hpp"
 #include "environment.h"
+#include "memory.h"
+#include "text_1252.h"
 
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;
@@ -379,7 +381,9 @@ void bb_gui_window_close(int32_t handle)
 void bb_gui_window_set_title(int32_t handle, const char* title)
 {
 	if (surface_state* s = extra_surface(handle)) {
-		SDL_SetWindowTitle(s->window, title ? title : "");
+		char* utf8 = bb_1252_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8, the program has Windows-1252.
+		SDL_SetWindowTitle(s->window, utf8);
+		bb_free(utf8);
 	}
 }
 
