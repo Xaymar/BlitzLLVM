@@ -26,6 +26,7 @@
 #include "model_internal.hpp"
 #include "memory.h"
 #include "path.h"
+#include "text_1252.h"
 
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
@@ -94,6 +95,18 @@ namespace {
 		return options;
 	}
 
+	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in Windows-1252 like all its strings.
+	// The name a glTF file gives, as the program would write it, so that it joins the path of the program to it.
+	std::string program_name_of_uri(const char* uri)
+	{
+		std::string decoded = uri;
+		decoded.resize(cgltf_decode_uri(&decoded[0]));
+		char*       name = bb_utf8_to_1252(decoded.data(), decoded.size());
+		std::string out  = name;
+		bb_free(name);
+		return out;
+	}
+
 	struct document {
 		cgltf_data* data = nullptr;
 		~document()
@@ -109,6 +122,22 @@ namespace {
 		if (cgltf_parse(&options, bytes, size, &d.data) != cgltf_result_success) {
 			d.data = nullptr;
 			return false;
+		}
+		// cgltf joins the path of the program and the name of a buffer file, and decodes that name again.
+		for (cgltf_size i = 0; i < d.data->buffers_count; i++) {
+			cgltf_buffer& buffer = d.data->buffers[i];
+			if (buffer.uri && strncmp(buffer.uri, "data:", 5) && !strstr(buffer.uri, "://")) {
+				std::string name = program_name_of_uri(buffer.uri), escaped;
+				for (char c : name) {
+					escaped += (c == '%') ? std::string("%25") : std::string(1, c);
+				}
+				char* uri = static_cast<char*>(malloc(escaped.size() + 1)); // cgltf_free frees it with free.
+				if (uri) {
+					memcpy(uri, escaped.c_str(), escaped.size() + 1);
+					free(buffer.uri);
+					buffer.uri = uri;
+				}
+			}
 		}
 		if (cgltf_load_buffers(&options, d.data, path) != cgltf_result_success) {
 			if (checks) {
@@ -345,9 +374,7 @@ namespace {
 			}
 			tex_info info;
 			if (image->uri && strncmp(image->uri, "data:", 5)) {
-				std::string path = image->uri;
-				path.resize(cgltf_decode_uri(&path[0]));
-				info.name = duplicate(path);
+				info.name = duplicate(program_name_of_uri(image->uri));
 			} else {
 				info.name = duplicate(file_name + "#" + std::to_string(number));
 			}
@@ -1112,8 +1139,7 @@ bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& 
 		bytes.assign(static_cast<uint8_t*>(out), static_cast<uint8_t*>(out) + decoded);
 		free(out);
 	} else if (image.uri) {
-		std::string uri = image.uri;
-		uri.resize(cgltf_decode_uri(&uri[0]));
+		std::string uri = program_name_of_uri(image.uri);
 		for (char& c : uri) {
 			if (c == '\\') c = '/';
 		}
