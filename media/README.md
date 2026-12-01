@@ -27,3 +27,18 @@ The screenshots of the samples in `samples/` live in `samples/` here, in the sam
 
 * `benchmarks/spacebattle.png`: four frames of `benchmarks/spacebattle.bb` at 640x360 (llvmpipe), frames 100, 630, 1330 and 2430 of the
   default run: the start, the camera behind a trader at a planet, behind a fighter in the fight, and circling a station.
+
+## Performance progress charts
+
+`progress/` holds bar charts of how the frame time of a benchmark went down over the releases, 550x200, one machine per chart,
+with the light or dark colors of whatever shows them:
+
+* `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360, on Shibela's Vega 8 iGPU.
+* `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360, on Shibela's Vega 8 iGPU. The native original is too slow to finish
+  the 3000 frames, so its bar is the average of the first 600 frames and is cut off. The releases before 2026.10.29.33585 rendered the
+  forest incorrectly, so their faster numbers are marked.
+
+`progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
+`progress/progress_charts.json`; run it again after a release has its results:
+
+    python3 media/progress/progress_charts.py --history ../performance-history
