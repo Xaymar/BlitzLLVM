@@ -37,15 +37,12 @@ permissions:
 
 jobs:
   test:
+    # No matrix: GitHub would add its values to the name ("Linux / Test (Linux, ubuntu-24.04, ...)").
     name: Test
     # Without tests (also when the build failed or was cancelled) the job only says so, on the cheapest runner, so that it never waits for a
     # runner of the platform (GitHub cancels a macOS build that no runner picked up, and the test job would then queue for one too).
-    runs-on: ${{ inputs.run && inputs.build == 'success' && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.run && inputs.build == 'success' && (inputs.platform == 'Windows' && 'windows-latest' || inputs.platform == 'macOS' && 'macos-latest' || 'ubuntu-24.04') || 'ubuntu-latest' }}
     timeout-minutes: 90
-    strategy:
-      matrix:
-        # The one platform of this call (a matrix of one, so that the steps keep their names for its values).
-        include: ${{ fromJSON((inputs.platform == 'Windows' && '[{"label":"Windows","os":"windows-latest","platform":"windows-x64","python":"python"}]') || (inputs.platform == 'macOS' && '[{"label":"macOS","os":"macos-latest","platform":"macos-universal","python":"python3"}]') || '[{"label":"Linux","os":"ubuntu-24.04","platform":"linux-x64","python":"python3"}]') }}
     defaults:
       run:
         shell: bash
@@ -73,7 +70,7 @@ jobs:
         # All of them, shallow, like in build-platforms.yml. The tests compile the original samples and games of third_party/blitz3d and third_party/blitzplus_msvc2017.
         run: git submodule update --init --depth 1 --jobs 8
       - name: Install dependencies (Linux)
-        if: env.RUN == 'true' && matrix.label == 'Linux'
+        if: env.RUN == 'true' && inputs.platform == 'Linux'
         # What the build links to at run time, and the software Vulkan driver, the virtual X server and the tools the GUI tests use,
         # and the shader tools of tools/translate_shaders.py. The downloaded packages are cached.
         uses: ./.github/actions/apt-install
@@ -81,7 +78,7 @@ jobs:
           packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils spirv-cross spirv-tools glslang-tools
       - name: Install the Vulkan loader (Windows)
         # The Vulkan loader (vulkan-1.dll). The software driver comes from the next step.
-        if: env.RUN == 'true' && matrix.label == 'Windows'
+        if: env.RUN == 'true' && inputs.platform == 'Windows'
         uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
         with:
           install_runtime_only: true
@@ -94,7 +91,7 @@ jobs:
         # (Irkela, 4 cores, 8 runs at once, 200 runs: 9 to 19 crashes with three different builds of 25.2.5, none with 26.2.4, 26.2.8 or
         # 26.3.1). Its driver manifest names the library relative to itself, which the loader does not take, so one is written and
         # registered.
-        if: env.RUN == 'true' && matrix.label == 'Windows'
+        if: env.RUN == 'true' && inputs.platform == 'Windows'
         env:
           MESA_VERSION: '26.2.8'
           MESA_SHA256: 'e4d6da116961fc5ab94c0b94ec3717a2f1c6fb93571d39f7544a20bb56c13c53'
@@ -118,27 +115,27 @@ jobs:
           MSYS_NO_PATHCONV=1 reg query 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers'
       - name: Set up llvm-mingw (Windows)
         # blitzcc links the programs of the tests with clang, for the MinGW target.
-        if: env.RUN == 'true' && matrix.label == 'Windows'
+        if: env.RUN == 'true' && inputs.platform == 'Windows'
         uses: ./.github/actions/setup-mingw
       - name: Pin Python (Windows, same version as the build, see build-platforms.yml)
-        if: env.RUN == 'true' && matrix.label == 'Windows'
+        if: env.RUN == 'true' && inputs.platform == 'Windows'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12.10'
       - name: Install MoltenVK (macOS)
         # The Vulkan driver, loaded directly (SDL_VULKAN_LIBRARY below), so no Vulkan loader is needed. It needs Metal.
-        if: env.RUN == 'true' && matrix.label == 'macOS'
+        if: env.RUN == 'true' && inputs.platform == 'macOS'
         run: brew install molten-vk
       - name: Prepare the tests
         if: env.RUN == 'true'
         uses: ./.github/actions/prepare-tests
         with:
-          platform: ${{ matrix.platform }}
-          python: ${{ matrix.python }}
+          platform: ${{ inputs.platform == 'Windows' && 'windows-x64' || inputs.platform == 'macOS' && 'macos-universal' || 'linux-x64' }}
+          python: ${{ inputs.platform == 'Windows' && 'python' || 'python3' }}
       - name: Leave out the original programs (pull requests)
         if: env.RUN == 'true' && env.ORIGINALS == 'skip'
         env:
-          PY: ${{ matrix.python }}
+          PY: ${{ inputs.platform == 'Windows' && 'python' || 'python3' }}
         # They show as skipped (not as not run) in the test comment. The test steps below pass LEAVE_OUT to ctest -LE.
         run: |
           $PY - <<'PYTHON'
@@ -154,7 +151,7 @@ jobs:
           PYTHON
           echo "LEAVE_OUT=original" >> "$GITHUB_ENV"
       - name: Check that the shaders translate to GLSL and HLSL (Linux)
-        if: env.RUN == 'true' && matrix.label == 'Linux'
+        if: env.RUN == 'true' && inputs.platform == 'Linux'
         # The SPIR-V of the runtime has to keep feeding the Direct3D 11 and OpenGL backends: every module has to validate, translate and (GLSL) compile.
         # The HLSL that the repository keeps (the Windows build compiles it to bytecode) and the GLSL that it keeps (the OpenGL backend compiles
         # it when the program runs) have to be what the SPIR-V translates to.
@@ -167,7 +164,7 @@ jobs:
             exit 1
           fi
       - name: Run the tests (Linux)
-        if: env.RUN == 'true' && matrix.label == 'Linux'
+        if: env.RUN == 'true' && inputs.platform == 'Linux'
         working-directory: build/code_compiler
         env:
           # SDL wants a runtime directory, and complains on stderr without one, which the close prompt test would read as output.
@@ -183,7 +180,7 @@ jobs:
           LE=(); [ -n "$LEAVE_OUT" ] && LE=(-LE "$LEAVE_OUT")
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the GPU tests with OpenGL (Linux)
-        if: env.RUN == 'true' && matrix.label == 'Linux'
+        if: env.RUN == 'true' && inputs.platform == 'Linux'
         working-directory: build/code_compiler
         env:
           XDG_RUNTIME_DIR: /tmp/xdg
@@ -199,7 +196,7 @@ jobs:
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 -L "gpu|suite" -E "$EXCLUDE" -FS "^suite-" --output-junit "$RUNNER_TEMP/junit-opengl.xml" "${SELECTED[@]}"
       - name: Run the tests (Windows)
-        if: env.RUN == 'true' && matrix.label == 'Windows'
+        if: env.RUN == 'true' && inputs.platform == 'Windows'
         working-directory: build/code_compiler
         env:
           # Vulkan, so that a driver that does not load ends the tests with an error instead of them drawing with Direct3D 11 (WARP).
@@ -210,7 +207,7 @@ jobs:
           LE=(); [ -n "$LEAVE_OUT" ] && LE=(-LE "$LEAVE_OUT")
           ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the tests (macOS)
-        if: env.RUN == 'true' && matrix.label == 'macOS'
+        if: env.RUN == 'true' && inputs.platform == 'macOS'
         working-directory: build/code_compiler
         run: |
           PREFIX="$(brew --prefix molten-vk)"
@@ -242,7 +239,7 @@ jobs:
         if: always() && env.RUN == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-results-${{ matrix.label }}
+          name: test-results-${{ inputs.platform }}
           path: |
             ${{ runner.temp }}/tests.json
             ${{ runner.temp }}/junit.xml
@@ -256,8 +253,8 @@ jobs:
         continue-on-error: true
         env:
           SKIPPED: ${{ runner.temp }}/skipped.json
-          PLATFORM: ${{ matrix.label }}
-          PY: ${{ matrix.python }}
+          PLATFORM: ${{ inputs.platform }}
+          PY: ${{ inputs.platform == 'Windows' && 'python' || 'python3' }}
         run: |
           [ -f "$RUNNER_TEMP/junit.xml" ] && $PY .github/scripts/test-skipped.py --platform "$PLATFORM" --gpu "${GPUSTATE:-ON}" --junit "$RUNNER_TEMP/junit.xml" ${SKIPPED:+--selection-skipped "$SKIPPED"} >> "$GITHUB_STEP_SUMMARY" || true
       - name: Keep what the tests wrote
@@ -270,7 +267,7 @@ jobs:
         if: failure() && env.RUN == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-output-${{ matrix.label }}
+          name: test-output-${{ inputs.platform }}
           path: ${{ runner.temp }}/test-output.tar.gz
           if-no-files-found: ignore
       - name: Nothing to test
