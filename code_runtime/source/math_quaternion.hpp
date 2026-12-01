@@ -18,6 +18,8 @@
 #include <cstddef>
 #include <type_traits>
 
+#include "math_matrix.hpp"
+
 namespace blitzllvm {
 	// The storage is exactly the four floats of a float[4] in the order w, x, y, z, aligned like a float, so the type can
 	// take the place of those arrays without changing a layout. Like them a quaternion declared without a value is not
@@ -65,5 +67,55 @@ namespace blitzllvm {
 	[[gnu::always_inline]] inline float dot(quaternion a, quaternion b)
 	{
 		return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+	}
+
+	// The turn of a rotation matrix (3x3, columns) as a quaternion of w, x, y and z, and back.
+	[[gnu::always_inline]] inline quaternion quaternion_from_rotation(matrix3x3 const& r)
+	{
+		quaternion q;
+		float m00 = r[0], m10 = r[1], m20 = r[2], m01 = r[3], m11 = r[4], m21 = r[5], m02 = r[6], m12 = r[7], m22 = r[8];
+		float trace = m00 + m11 + m22;
+		if (trace > 0) {
+			float s = sqrtf(trace + 1) * 2;
+			q[0] = s / 4;
+			q[1] = (m21 - m12) / s;
+			q[2] = (m02 - m20) / s;
+			q[3] = (m10 - m01) / s;
+		} else if (m00 > m11 && m00 > m22) {
+			float s = sqrtf(1 + m00 - m11 - m22) * 2;
+			q[0] = (m21 - m12) / s;
+			q[1] = s / 4;
+			q[2] = (m01 + m10) / s;
+			q[3] = (m02 + m20) / s;
+		} else if (m11 > m22) {
+			float s = sqrtf(1 + m11 - m00 - m22) * 2;
+			q[0] = (m02 - m20) / s;
+			q[1] = (m01 + m10) / s;
+			q[2] = s / 4;
+			q[3] = (m12 + m21) / s;
+		} else {
+			float s = sqrtf(1 + m22 - m00 - m11) * 2;
+			q[0] = (m10 - m01) / s;
+			q[1] = (m02 + m20) / s;
+			q[2] = (m12 + m21) / s;
+			q[3] = s / 4;
+		}
+		return q;
+	}
+
+	[[gnu::always_inline]] inline matrix3x3 rotation_from_quaternion(quaternion q)
+	{
+		matrix3x3 r;
+		float     w = q.w, x = q.x, y = q.y, z = q.z;
+		r[0] = 1 - 2 * (y * y + z * z);
+		r[1] = 2 * (x * y + w * z);
+		r[2] = 2 * (x * z - w * y);
+		r[3] = 2 * (x * y - w * z);
+		r[4] = 1 - 2 * (x * x + z * z);
+		r[5] = 2 * (y * z + w * x);
+		r[6] = 2 * (x * z + w * y);
+		r[7] = 2 * (y * z - w * x);
+		r[8] = 1 - 2 * (x * x + y * y);
+		return r;
 	}
 } // namespace blitzllvm

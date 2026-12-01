@@ -77,7 +77,7 @@ namespace {
 	}
 
 	// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
-	bool decompose(matrix4x4 const& m, float position[3], float rotation[4], float scale[3])
+	bool decompose(matrix4x4 const& m, vector3& position, quaternion& rotation, vector3& scale)
 	{
 		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 		vector3 s;
@@ -95,47 +95,12 @@ namespace {
 			return false;
 		}
 		// A rotation matrix with these columns, as a quaternion.
-		float r00 = axis[0].x, r10 = axis[0].y, r20 = axis[0].z;
-		float r01 = axis[1].x, r11 = axis[1].y, r21 = axis[1].z;
-		float r02 = axis[2].x, r12 = axis[2].y, r22 = axis[2].z;
-		float x, y, z, w;
-		float trace = r00 + r11 + r22;
-		if (trace > 0) {
-			float t = sqrtf(trace + 1.0f) * 2;
-			w = 0.25f * t;
-			x = (r21 - r12) / t;
-			y = (r02 - r20) / t;
-			z = (r10 - r01) / t;
-		} else if ((r00 > r11) && (r00 > r22)) {
-			float t = sqrtf(1.0f + r00 - r11 - r22) * 2;
-			w = (r21 - r12) / t;
-			x = 0.25f * t;
-			y = (r01 + r10) / t;
-			z = (r02 + r20) / t;
-		} else if (r11 > r22) {
-			float t = sqrtf(1.0f + r11 - r00 - r22) * 2;
-			w = (r02 - r20) / t;
-			x = (r01 + r10) / t;
-			y = 0.25f * t;
-			z = (r12 + r21) / t;
-		} else {
-			float t = sqrtf(1.0f + r22 - r00 - r11) * 2;
-			w = (r10 - r01) / t;
-			x = (r02 + r20) / t;
-			y = (r12 + r21) / t;
-			z = 0.25f * t;
-		}
-		float n = sqrtf(x * x + y * y + z * z + w * w);
-		rotation[0] = x / n;
-		rotation[1] = y / n;
-		rotation[2] = z / n;
-		rotation[3] = w / n;
-		position[0] = m[12];
-		position[1] = m[13];
-		position[2] = m[14];
-		scale[0] = s[0];
-		scale[1] = s[1];
-		scale[2] = s[2];
+		matrix3x3  turn = { axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z };
+		quaternion q    = quaternion_from_rotation(turn);
+		float      n    = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+		rotation        = { q.w / n, q.x / n, q.y / n, q.z / n };
+		position        = { m[12], m[13], m[14] };
+		scale           = s;
 		return true;
 	}
 
@@ -188,13 +153,15 @@ namespace {
 			r.geometry_of_mesh = geometry;
 		}
 		matrix4x4 m = world_matrix(handle);
-		vector3   position, scale;
-		float     rotation[4]; // A quaternion.
-		if (!decompose(m, position.data(), rotation, scale.data())) {
+		vector3    position, scale;
+		quaternion turn;
+		if (!decompose(m, position, turn, scale)) {
 			drop_body(r);
 			r.mode = state::legacy;
 			return;
 		}
+		float rotation[4];
+		physics::quaternion_to_library(turn, rotation);
 		if (r.body && r.kinematic && (obscure == r.obscure)) {
 			if (moved) {
 				stat_moves++;
