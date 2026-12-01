@@ -1,0 +1,51 @@
+{
+  "_comment": "Charts made by media/progress/progress_charts.py from the performance-history branch. One machine per chart; machine is a folder of that branch.",
+  "width": 550,
+  "height": 200,
+  "charts": [
+    {
+      "output": "spacebattle-vega.svg",
+      "title": "Space battle, 640x360",
+      "machine": "shibela/vega",
+      "machine_name": "Shibela, Vega 8 iGPU",
+      "benchmark": "spacebattle",
+      "metric": "ms_avg",
+      "baselines": [
+        {
+          "file": "../r00-original.json",
+          "label": "Blitz3D"
+        },
+        {
+          "file": "r00-original-dxwrapper.json",
+          "label": "Blitz3D (DxWrapper)"
+        }
+      ],
+      "label_step": 10
+    },
+    {
+      "output": "forest-vega.svg",
+      "title": "Forest, 640x360",
+      "machine": "shibela/vega",
+      "machine_name": "Shibela, Vega 8 iGPU",
+      "benchmark": "forest_full",
+      "metric": "ms_avg",
+      "baselines": [
+        {
+          "file": "../r00-original.json",
+          "label": "Blitz3D",
+          "value": 2300,
+          "note": "first 600 frames only"
+        },
+        {
+          "file": "r00-original-dxwrapper.json",
+          "label": "Blitz3D (DxWrapper)"
+        }
+      ],
+      "notes": {
+        "2026.10.27.31154": "rendered incorrectly",
+        "2026.10.28.19245": "rendered incorrectly",
+        "2026.10.28.34905": "rendered incorrectly"
+      }
+    }
+  ]
+}
