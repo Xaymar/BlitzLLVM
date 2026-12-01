@@ -136,7 +136,8 @@ std::string blitz::compiler::string_constant(std::string const& text)
 	std::string name = "@.str." + std::to_string(_strings.size());
 	std::string escaped;
 	for (unsigned char c : text) {
-		if (isalnum(c) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
+		// Only ASCII as it is: isalnum() of a byte above 0x7F depends on the C library and its locale (true for 0xC4 on macOS).
+		if (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
 			escaped += char(c);
 		} else {
 			escaped += blitz::format("\\%02X", c);
