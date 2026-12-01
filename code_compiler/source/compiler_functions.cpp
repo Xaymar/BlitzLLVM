@@ -39,6 +39,7 @@ void blitz::compiler::begin_function()
 	_gosub_depth.clear();
 	_gosub_dispatch = false;
 	_gosub_shared   = false;
+	_return_targets.clear();
 	_terminated   = false;
 	_uses_strings = false;
 	_strbuf_top   = 0;
@@ -165,7 +166,6 @@ void blitz::compiler::store_value(address const& target, value const& v)
 void blitz::compiler::prepare_flow(ast::block const& block)
 {
 	std::vector<ast::for_statement const*>  loops; // The For Each loops around the statements being walked.
-	size_t                                  returns = 0; // Returns without a value, which may go back to a Gosub.
 	// For forbid-loop-goto: every loop (For, For Each, While, Repeat) around each label and each Goto, outermost first.
 	std::vector<ast::statement const*>                                              all_loops;
 	std::map<std::string, std::vector<ast::statement const*>>                       label_all_loops;
@@ -187,8 +187,6 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 				}
 				int id         = int(_gosubs.size());
 				_gosubs[gosub] = id;
-			} else if (auto ret = dynamic_cast<ast::return_statement const*>(stmt.get())) {
-				returns += ret->value ? 0 : 1;
 			} else if (auto i = dynamic_cast<ast::if_statement const*>(stmt.get())) {
 				for (auto const& b : i->branches) {
 					walk(b.body);
@@ -240,10 +238,7 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 		}
 	}
 
-	// Each Return with a switch of its own is the fastest when the program runs (the CPU predicts each of them by itself), but the IR
-	// grows with Returns times Gosubs: above about 4096 cases clang takes seconds, and minutes for a few hundred Gosubs. Then all
-	// Returns share one switch.
-	_gosub_shared = (returns * _gosubs.size()) > 4096;
+	resolve_gosub_returns(block);
 	if (!_gosubs.empty()) {
 		_gosub_stack = "%gosub.stack";
 		_gosub_depth = "%gosub.depth";
@@ -251,6 +246,148 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 		_allocas << "  " << _gosub_depth << " = alloca i32\n";
 		_allocas << "  store i32 0, ptr " << _gosub_depth << "\n";
 	}
+}
+
+// Works out which Gosubs each Return can go back to, so that a Return jumps straight behind its Gosub instead of looking at every
+// Gosub of the program when it runs.
+//
+// The statements become a graph of where the program can go on from each of them. In it, a Gosub goes on with the statement behind it,
+// as if the subroutine had come back already, and a Return goes nowhere. A Return can go back to a Gosub only if the Return can be
+// reached from that Gosub's label in this graph: when the Return runs, the Gosub's number is on top of the stack, so every Gosub that
+// ran since then has been returned from, and the way from the label to the Return is a way through the graph. The graph has more
+// ways than the program can take (each If can go either way, each loop runs any number of times, each Gosub comes back), so a Return
+// gets every Gosub it can go back to, and maybe a few that it never does.
+void blitz::compiler::resolve_gosub_returns(ast::block const& block)
+{
+	_return_targets.clear();
+	_gosub_shared = false;
+	if (_gosubs.empty()) {
+		return;
+	}
+
+	std::vector<std::vector<int>>                    next_of; // Per statement: the statements that can run after it.
+	std::map<std::string, int>                       labels;
+	std::vector<std::pair<int, std::string>>         gotos;
+	std::map<int, ast::return_statement const*>      returns;
+	std::vector<int>                                 exits; // Where Exit goes for each loop around the statement, innermost last.
+	auto                                             add = [&](std::vector<int> next) {
+        next_of.push_back(std::move(next));
+        return int(next_of.size()) - 1;
+	};
+	// Returns the first statement of the block. `after` is where the program goes on when the block is done.
+	std::function<int(ast::block const&, int)> walk = [&](ast::block const& statements, int after) -> int {
+		int next = after;
+		for (auto it = statements.rbegin(); it != statements.rend(); ++it) {
+			auto const* stmt = it->get();
+			int         self = 0;
+			if (auto label = dynamic_cast<ast::label_statement const*>(stmt)) {
+				self                       = add({ next });
+				labels[lower(label->name)] = self;
+			} else if (auto jump = dynamic_cast<ast::goto_statement const*>(stmt)) {
+				self = add({});
+				gotos.emplace_back(self, lower(jump->label));
+			} else if (auto ret = dynamic_cast<ast::return_statement const*>(stmt)) {
+				self = add({});
+				if (!ret->value) {
+					returns[self] = ret;
+				}
+			} else if (dynamic_cast<ast::end_statement const*>(stmt)) {
+				self = add({});
+			} else if (dynamic_cast<ast::exit_statement const*>(stmt)) {
+				self = add(exits.empty() ? std::vector<int>{} : std::vector<int>{ exits.back() });
+			} else if (auto i = dynamic_cast<ast::if_statement const*>(stmt)) {
+				std::vector<int> next_set;
+				bool             has_else = false;
+				for (auto const& b : i->branches) {
+					has_else = has_else || !b.condition;
+					next_set.push_back(walk(b.body, next));
+				}
+				if (!has_else) {
+					next_set.push_back(next);
+				}
+				self = add(std::move(next_set));
+			} else if (auto s = dynamic_cast<ast::select_statement const*>(stmt)) {
+				std::vector<int> next_set{ next }; // Without a Default (or a matching Case) nothing of it runs.
+				for (auto const& c : s->cases) {
+					next_set.push_back(walk(c.body, next));
+				}
+				self = add(std::move(next_set));
+			} else if (dynamic_cast<ast::while_statement const*>(stmt) || dynamic_cast<ast::for_statement const*>(stmt)) {
+				// The condition first: into the body, or past the loop. The end of the body goes back to the condition.
+				auto const& body = dynamic_cast<ast::while_statement const*>(stmt) ? dynamic_cast<ast::while_statement const*>(stmt)->body
+				                                                                    : dynamic_cast<ast::for_statement const*>(stmt)->body;
+				self = add({ next });
+				exits.push_back(next);
+				int first = walk(body, self);
+				exits.pop_back();
+				next_of[size_t(self)].push_back(first);
+			} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt)) {
+				// The body first, then Until (or Forever): back into the body, or past the loop.
+				int until = add({ next });
+				exits.push_back(next);
+				int first = walk(r->body, until);
+				exits.pop_back();
+				next_of[size_t(until)].push_back(first);
+				self = add({ first });
+			} else {
+				// A Gosub goes on behind itself, like every other statement (see above).
+				self = add({ next });
+			}
+			next = self;
+		}
+		return next;
+	};
+	int end   = add({}); // Behind the last statement, the program ends.
+	int start = walk(block, end);
+	(void)start;
+	for (auto const& [from, name] : gotos) {
+		auto target = labels.find(name);
+		if (target != labels.end()) { // A label that doesn't exist is reported by gen_goto.
+			next_of[size_t(from)].push_back(target->second);
+		}
+	}
+
+	// From each label that a Gosub jumps to: the Returns that can be reached.
+	std::map<std::string, std::vector<int>> by_label;
+	for (auto const& [gosub, id] : _gosubs) {
+		by_label[lower(gosub->label)].push_back(id);
+	}
+	std::vector<char> seen(next_of.size());
+	std::vector<int>  todo;
+	for (auto const& [name, ids] : by_label) {
+		auto target = labels.find(name);
+		if (target == labels.end()) {
+			continue; // Reported by gen_gosub.
+		}
+		std::fill(seen.begin(), seen.end(), 0);
+		todo.assign(1, target->second);
+		seen[size_t(target->second)] = 1;
+		while (!todo.empty()) {
+			int at = todo.back();
+			todo.pop_back();
+			if (auto ret = returns.find(at); ret != returns.end()) {
+				auto& targets = _return_targets[ret->second];
+				targets.insert(targets.end(), ids.begin(), ids.end());
+			}
+			for (int to : next_of[size_t(at)]) {
+				if (!seen[size_t(to)]) {
+					seen[size_t(to)] = 1;
+					todo.push_back(to);
+				}
+			}
+		}
+	}
+
+	// A Return that can go back to one Gosub jumps there. One that can go back to several has a switch over those, which LLVM can make
+	// fast for each Return on its own, but whose IR grows with Returns times Gosubs: above about 4096 cases clang takes seconds, and
+	// minutes for a few hundred Gosubs. Then those Returns share one switch.
+	size_t cases = 0;
+	for (auto& [ret, targets] : _return_targets) {
+		std::sort(targets.begin(), targets.end());
+		targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+		cases += (targets.size() > 1) ? targets.size() : 0;
+	}
+	_gosub_shared = cases > 4096;
 }
 
 // The block of a label of the program. Names can have characters that are not allowed in a name of the IR (bytes of UTF-8 are), so
@@ -328,9 +465,8 @@ void blitz::compiler::gen_gosub(ast::gosub_statement const* node)
 }
 
 // Return from a Gosub: jumps to the block behind the Gosub that was called last.
-void blitz::compiler::gen_gosub_return(ast::location const& where)
+void blitz::compiler::gen_gosub_return(ast::return_statement const* node)
 {
-	(void)where;
 	auto depth = tmp(), any = tmp();
 	auto pop_l = label("return.pop"), none_l = label("return.none");
 	emit(depth + " = load i32, ptr " + _gosub_depth);
@@ -361,6 +497,18 @@ void blitz::compiler::gen_gosub_return(ast::location const& where)
 	auto last = tmp();
 	emit(last + " = sub i32 " + depth + ", 1");
 	emit("store i32 " + last + ", ptr " + _gosub_depth);
+	// Which Gosubs this Return can go back to was worked out before, see resolve_gosub_returns.
+	auto found = _return_targets.find(node);
+	if ((found == _return_targets.end()) || found->second.empty()) {
+		// No Gosub can reach this Return, so it only runs when there is no Gosub to go back to.
+		emit_terminator("br label %" + none_l);
+		return;
+	}
+	auto const& targets = found->second;
+	if (targets.size() == 1) {
+		emit_terminator("br label %gosub.back." + std::to_string(targets.front()));
+		return;
+	}
 	if (_gosub_shared) {
 		_gosub_dispatch = true;
 		emit_terminator("br label %gosub.dispatch");
@@ -370,8 +518,8 @@ void blitz::compiler::gen_gosub_return(ast::location const& where)
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + last);
 	emit(id + " = load i32, ptr " + slot);
 	std::string cases;
-	for (size_t i = 0; i < _gosubs.size(); i++) {
-		cases += " i32 " + std::to_string(i) + ", label %gosub.back." + std::to_string(i);
+	for (int target : targets) {
+		cases += " i32 " + std::to_string(target) + ", label %gosub.back." + std::to_string(target);
 	}
 	emit_terminator("switch i32 " + id + ", label %" + none_l + " [" + cases + " ]");
 }
@@ -390,9 +538,16 @@ void blitz::compiler::gen_gosub_dispatch()
 	emit(depth + " = load i32, ptr " + _gosub_depth);
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + depth);
 	emit(id + " = load i32, ptr " + slot);
+	// Only the Gosubs that a Return which jumps here can go back to.
+	std::set<int> ids;
+	for (auto const& [ret, targets] : _return_targets) {
+		if (targets.size() > 1) {
+			ids.insert(targets.begin(), targets.end());
+		}
+	}
 	std::string cases;
-	for (size_t i = 0; i < _gosubs.size(); i++) {
-		cases += " i32 " + std::to_string(i) + ", label %gosub.back." + std::to_string(i);
+	for (int target : ids) {
+		cases += " i32 " + std::to_string(target) + ", label %gosub.back." + std::to_string(target);
 	}
 	// Only Gosubs put their numbers on the stack.
 	emit_terminator("switch i32 " + id + ", label %gosub.invalid [" + cases + " ]");
