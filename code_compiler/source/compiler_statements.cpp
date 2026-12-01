@@ -236,7 +236,9 @@ void blitz::compiler::hoist_constant(std::string const& key, std::set<std::strin
 	};
 	uses(decl->initial.get());
 
-	auto v = convert(gen(decl->initial.get()), var.type, decl->initial->where, true, var.sname, &decl->initial->covers);
+	_stored_string = decl->initial.get();
+	auto v         = convert(gen(decl->initial.get()), var.type, decl->initial->where, true, var.sname, &decl->initial->covers);
+	_stored_string = nullptr;
 	store_value({ var.pointer, var.type, var.sname, 0, false }, v);
 }
 
@@ -320,7 +322,9 @@ void blitz::compiler::gen_declare(ast::declare const* node)
 
 		auto llvm = blitz::types::to_llvm(var.type);
 		if (decl.initial) {
-			auto v = convert(gen(decl.initial.get()), var.type, decl.initial->where, true, var.sname, &decl.initial->covers);
+			_stored_string = decl.initial.get();
+			auto v         = convert(gen(decl.initial.get()), var.type, decl.initial->where, true, var.sname, &decl.initial->covers);
+			_stored_string = nullptr;
 			store_value({ var.pointer, var.type, var.sname, 0, false }, v);
 		} else if (!node->global) {
 			// Locals start out as zero every time the declaration is executed.
@@ -380,13 +384,16 @@ void blitz::compiler::gen_assign(ast::assign const* node)
 {
 	value   rhs;
 	address addr;
+	_stored_string = node->value.get(); // A concatenation that is stored is made on the heap, see gen_binary_values.
 	if (dynamic_cast<ast::reference const*>(node->target.get())) {
-		rhs  = gen(node->value.get());
-		addr = gen_address(node->target.get(), true);
+		rhs            = gen(node->value.get());
+		_stored_string = nullptr;
+		addr           = gen_address(node->target.get(), true);
 	} else {
 		// The original evaluates the value and the place it is stored to in the order of the registers they need. Numbers are moved
 		// to the place, strings and objects are handed to a function together with it.
 		auto value_part = capture(node->value.get());
+		_stored_string  = nullptr;
 		auto addr_code  = capture_code([&] { addr = gen_address(node->target.get(), true); });
 		bool by_call    = (addr.type == type::STRING) || (addr.type == type::STRUCT);
 		bool addr_first = sane_evaluation_order || (by_call ? !compiler_detail::right_first(addr.need, value_part.v.need) : compiler_detail::right_first(value_part.v.need, addr.need));

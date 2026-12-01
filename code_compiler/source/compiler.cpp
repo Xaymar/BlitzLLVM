@@ -208,6 +208,40 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 	return { r, ret };
 }
 
+// Temporary strings that only live until the end of their statement (the text of a Text, the parts of a concatenation, a
+// comparison) are made in a buffer in the stack frame of the function instead of on the heap, which saves the allocation, the
+// pool and the free. Every place in the code that makes one gets its own buffer while its statement runs, and the statements
+// after it use the buffer again, so a function needs as much as its biggest statement and loops don't grow the stack. Strings
+// stored in a variable, field or element are copied out of it (bb_str_assign), and Return copies too (bb_str_return), so nothing
+// keeps a pointer into it after the statement. The stack is finite (1 MB on Windows) and a recursive function has this in every
+// frame, so a function gets at most STRBUF_LIMIT bytes, and what doesn't fit is made on the heap like before.
+namespace {
+	constexpr uint32_t STRBUF_LIMIT = 256;
+}
+
+// A buffer of the given size for a temporary string, or "" when the function has no room left for it.
+std::string blitz::compiler::stack_string(uint32_t size)
+{
+	if (_strbuf_top + size > STRBUF_LIMIT) {
+		return std::string();
+	}
+	auto offset = _strbuf_top;
+	_strbuf_top += size;
+	_strbuf_max = std::max(_strbuf_max, _strbuf_top);
+	auto r      = tmp();
+	emit(r + " = getelementptr inbounds i8, ptr %strbuf, i64 " + std::to_string(offset));
+	return r;
+}
+
+// The buffer of the temporary strings, for the entry block of the function.
+std::string blitz::compiler::stack_string_alloca()
+{
+	if (!_strbuf_max) {
+		return std::string();
+	}
+	return "  %strbuf = alloca [" + std::to_string(_strbuf_max) + " x i8], align 16\n";
+}
+
 // Raises a runtime error when the i1 condition holds. The check is part of the program, not a call into the runtime, so that
 // LLVM can see it, hoist it out of loops and drop it where it can prove it can't fail.
 void blitz::compiler::guard(std::string const& failed, const char* message)
@@ -367,13 +401,21 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		if (warn_lossy) {
 			warn(where, "implicit-number-to-string", "Implicit conversion from " + t::long_name(from.type) + " to String.", "Use Str(value) to convert on purpose.", wrap_in(where, covers, "Str"));
 		}
-		if (from_int) {
-			bool sign = t::is_signed(from.type);
-			auto wide = convert(from, sign ? type::INT64 : type::UINT64, where, false);
-			return call_runtime(sign ? "bb_str_from_i64" : "bb_str_from_u64", type::STRING, { wide });
+		// A number never needs more than 32 bytes (the length, "-9223372036854775808" or "-1.23457e+308", and the NUL), so it is
+		// made on the stack when there is room. The stack string is no temporary of the pool, a variable that is given it copies it.
+		bool        sign   = t::is_signed(from.type);
+		auto        wide   = from_int ? convert(from, sign ? type::INT64 : type::UINT64, where, false) : convert(from, type::FLOAT64, where, false);
+		const char* symbol = from_int ? (sign ? "bb_str_from_i64" : "bb_str_from_u64") : "bb_str_from_f64";
+		auto        buffer = stack_string(32);
+		if (buffer.empty()) {
+			return call_runtime(symbol, type::STRING, { wide });
 		}
-		auto wide = convert(from, type::FLOAT64, where, false);
-		return call_runtime("bb_str_from_f64", type::STRING, { wide });
+		std::string into   = std::string(symbol) + "_into";
+		std::string llvm   = t::to_llvm(wide.type);
+		declare(into, "declare ptr @" + into + "(" + llvm + ", ptr)");
+		auto r = tmp();
+		emit(r + " = call ptr @" + into + "(" + llvm + " " + wide.repr + ", ptr " + buffer + ")");
+		return { r, type::STRING };
 	} else if (from_str && (to_int || to_real)) {
 		if (warn_lossy) {
 			warn(where, "implicit-string-to-number", "Implicit conversion from String to " + t::long_name(to) + ".", "Use " + t::converter(to) + "(value) to convert on purpose.", wrap_in(where, covers, t::converter(to)));
