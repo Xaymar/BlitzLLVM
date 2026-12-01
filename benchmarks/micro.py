@@ -16,6 +16,7 @@ Groups (one program each, see the comment at the top of each file):
   2d    2D drawing, images, pixels (micro_2d.bb)
   3d    entities, meshes, surfaces, textures, brushes, picks, collisions and RenderWorld (micro_3d.bb)
   llvm  what only BlitzLLVM has (micro_llvm.bb); left out with the original Blitz3D
+  tips  slow and fast versions of the performance tips for programs (micro_tips.bb)
 
 Each case runs until one pass takes --target-us (calibration, not counted), then times --samples passes; the time of an iteration is the
 median pass divided by its iterations. The spread column is the half distance between the first and third quartile of the passes, in
@@ -35,7 +36,7 @@ import sys
 import tempfile
 import benchutil
 
-GROUPS = ("core", "2d", "3d", "llvm")
+GROUPS = ("core", "2d", "3d", "llvm", "tips")
 LLVM_ONLY = ("llvm",)
 
 
