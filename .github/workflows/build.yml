@@ -1,13 +1,14 @@
 name: Build
 
-# Builds the pull request and runs the whole test suite on Linux, Windows and macOS (the jobs "Test / Linux", "Test / Windows" and "Test / macOS", in test-platforms.yml),
+# Builds the pull request and runs the whole test suite on Linux, Windows and macOS (the jobs "Linux tests", "Windows tests" and "macOS tests", which call test-platforms.yml),
 # including the tests that need a window and a GPU (the ones ending in _pixels, the GUI and the close prompt tests). There is no GPU on the
 # runners, so Linux renders Vulkan on the CPU with Mesa's llvmpipe inside a virtual X server (xvfb), Windows with lavapipe and macOS with MoltenVK.
 #
-# The checks to require in the branch protection rule or ruleset of root are "Test / Linux" and "Test / Windows" (or "Build and test
-# result", which always runs and fails if the build or a test of Linux or Windows failed, see Building in the wiki). They always report: the
-# jobs of the builds only exist when something is built, and a required check that never reports stays "pending" and blocks the pull request
-# forever. macOS is not part of them, as its runners are often unavailable for hours. For the same reason this workflow has no 'paths' filter.
+# The checks to require in the branch protection rule or ruleset of root are "Linux result" and "Windows result" (see the jobs result-linux
+# and result-windows, and Building in the wiki). They always run and report, also when nothing was built: the jobs of the builds and tests
+# only exist when something is built or tested, and a required check that never reports stays "pending" and blocks the pull request
+# forever. "Build and test result" (the two together) still works too. macOS ("macOS result") is best left optional, as its runners are
+# often unavailable for hours. For the same reason this workflow has no 'paths' filter.
 # Instead the 'changes' job always runs and decides which tests the commit can affect:
 #   - a push to root, a manual run, a pull request with the label "run-all-tests" and a change to anything that is shared (the
 #     compiler, the runtime core, the build files, the dependencies, this workflow, the selection rules) build and run everything.
@@ -19,8 +20,8 @@ name: Build
 # runs everything. A push to root runs everything, so a rule that skips too much is found there.
 #
 # The builds: this workflow is the build of a pull request (it replaces the Pull Request workflow). Each test platform has a chain of its own:
-# a Build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries, which
-# pull-request-comment.yml lists), and a Test job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
+# a build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries, which
+# pull-request-comment.yml lists), and a tests job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
 # uploaded. A platform that waits for a runner (macOS) only holds back its own tests.
 #
 # The test comment: for pull requests of this repository, a single comment (found by the hidden marker on its first line) lists
@@ -141,13 +142,13 @@ jobs:
   # matrix waits for every entry of it, so with one build matrix a macOS build that waits for a runner held back the tests of Linux and
   # Windows too. Each chain calls build-platforms.yml for its platform (packaged too when the pull request changes the binaries), which uploads the
   # build tree as test-build-<platform>, and test-platforms.yml, which unpacks it (.github/actions/prepare-tests) and runs the tests.
-  # The jobs of a kind share their name, so that the checks read "Build / Linux (x64)", "Test / Linux" and so on, as with one matrix.
+  # Every job has a name of its own (GitHub's rules match a required check by the name it shows): the checks read "Linux build / Linux (x64)",
+  # "Linux packages / Flatpak (x64)", "Linux tests / Linux" and so on. The checks to require are the result jobs further below.
   # Windows and macOS are only built when all of the tests run or the binaries are packaged; a change to one part is tested on Linux alone.
   # The packages of Linux and Windows that need more than the build of the test platform (the second architecture, the Flatpaks, the VS Code
   # extension) are made by package-linux and package-windows, next to the tests instead of before them. macOS makes its package in its build.
-  # The test jobs always report (also when nothing is tested on the platform), so that "Test / Linux" and "Test / Windows" can be required.
   build-linux:
-    name: Build
+    name: Linux build
     needs: changes
     if: needs.changes.outputs.mode != 'none'
     # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
@@ -163,7 +164,7 @@ jobs:
       tests: true
 
   package-linux:
-    name: Build
+    name: Linux packages
     needs: [changes, build-linux]
     if: needs.build-linux.result == 'success' && needs.changes.outputs.packages == 'true'
     permissions:
@@ -177,7 +178,7 @@ jobs:
       loose: true
 
   build-windows:
-    name: Build
+    name: Windows build
     needs: changes
     if: needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true')
     permissions:
@@ -192,7 +193,7 @@ jobs:
       tests: true
 
   package-windows:
-    name: Build
+    name: Windows packages
     needs: [changes, build-windows]
     if: needs.build-windows.result == 'success' && needs.changes.outputs.packages == 'true'
     permissions:
@@ -206,7 +207,7 @@ jobs:
       loose: true
 
   build-macos:
-    name: Build
+    name: macOS build
     needs: changes
     if: needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true')
     permissions:
@@ -220,7 +221,7 @@ jobs:
       tests: true
 
   test-linux:
-    name: Test
+    name: Linux tests
     needs: [changes, build-linux]
     # Also when the build was skipped (nothing to test) or failed: the job then succeeds or fails at once, under its own name.
     if: ${{ !cancelled() }}
@@ -233,7 +234,7 @@ jobs:
       build: ${{ needs.build-linux.result }}
 
   test-windows:
-    name: Test
+    name: Windows tests
     needs: [changes, build-windows]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/test-platforms.yml
@@ -245,7 +246,7 @@ jobs:
       build: ${{ needs.build-windows.result }}
 
   test-macos:
-    name: Test
+    name: macOS tests
     needs: [changes, build-macos]
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/test-platforms.yml
@@ -255,6 +256,42 @@ jobs:
       selection: ${{ needs.changes.outputs.selection }}
       run: ${{ needs.changes.outputs.mode == 'all' }}
       build: ${{ needs.build-macos.result }}
+
+  # The checks to require, one per platform: "Linux result", "Windows result" and "macOS result". A job that a skipped job needs, or one in a
+  # skipped call of a reusable workflow, is never created, and a required check that is never reported stays pending forever, so these are
+  # plain jobs that always run. Each fails when the build, the packages or the tests of its platform failed or were cancelled, and passes
+  # when they passed or were skipped because the change does not need them (documentation only, or a change that is tested on Linux alone).
+  # macOS runners are often unavailable for hours, so "macOS result" is best left optional.
+  result-linux:
+    name: Linux result
+    needs: [changes, build-linux, package-linux, test-linux]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: &platform-result
+      - name: The build, the packages and the tests have to have worked
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          [ "$CHANGES" = success ] || { echo "Gather Information did not work ($CHANGES)."; exit 1; }
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "The build, the packages or a test failed or was cancelled."; exit 1 ;;
+          esac
+
+  result-windows:
+    name: Windows result
+    needs: [changes, build-windows, package-windows, test-windows]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: *platform-result
+
+  result-macos:
+    name: macOS result
+    needs: [changes, build-macos, test-macos]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: *platform-result
 
   # One comment for the three platforms, with a column for each (see "The test comment" above). It is written when all three platforms
   # are done (so it waits for macOS too), and also after a failure or a cancel, so the comment is never left pending. A run that was cancelled by a newer push is
@@ -303,8 +340,8 @@ jobs:
   # A check to require that covers Linux and Windows: the jobs of the build only exist when something is built (a pull request that only
   # changes documentation skips the calls of build-platforms.yml, and then its checks are never reported, which would leave a required check pending
   # forever). This job always runs, and fails when the build, the packages or a test of Linux or Windows failed. macOS is left out on purpose: its runners
-  # are often unavailable for hours, and this job would wait for them. Its results are in "Build / macOS (universal)" and "Test / macOS",
-  # which fail the run when they fail, but do not hold back this check. "Test / Linux" and "Test / Windows" can be required instead of this.
+  # are often unavailable for hours, and this job would wait for them. Its result is "macOS result", which fails the run when macOS
+  # fails, but does not hold back this check. "Linux result" and "Windows result" can be required instead of this.
   result:
     name: Build and test result
     needs: [changes, build-linux, package-linux, build-windows, package-windows, test-linux, test-windows]

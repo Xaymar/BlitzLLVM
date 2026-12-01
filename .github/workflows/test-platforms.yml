@@ -1,13 +1,13 @@
 name: Test platforms
 
 # The tests of one platform for the Build workflow (build.yml), which calls this once for each test platform, so that each platform only waits
-# for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The job is named after the platform, so
-# that the checks read "Test / Linux", "Test / Windows" and "Test / macOS". It runs ctest on the build tree that build-platforms.yml uploaded for its
+# for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The job is named after the platform, and
+# the caller's job names the platform too ("Linux tests / Linux"). It runs ctest on the build tree that build-platforms.yml uploaded for its
 # platform (.github/actions/prepare-tests).
 #
-# The job always reports, so that "Test / Linux" and "Test / Windows" can be required checks: when there is nothing to test on the platform
-# (nothing the tests depend on changed, or Windows and macOS for a change to one part, which is tested on Linux alone) it succeeds at once on
-# a Linux runner, and when the build of the platform failed it fails at once.
+# The job reports whenever it is called: when there is nothing to test on the platform (nothing the tests depend on changed, or Windows
+# and macOS for a change to one part, which is tested on Linux alone) it succeeds at once on a Linux runner, and when the build of the
+# platform failed or was cancelled it fails at once, also on a Linux runner. The checks to require are the result jobs of build.yml.
 on:
   workflow_call:
     inputs:
