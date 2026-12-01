@@ -126,20 +126,16 @@ namespace {
 	}
 
 	// The coordinates of the level are the ones of Quake: x forward, y left and z up.
-	void convert(float const* in, float* out)
+	vector3 convert(vector3 in)
 	{
-		out[0] = -in[1];
-		out[1] = in[2];
-		out[2] = in[0];
+		return { -in[1], in[2], in[0] };
 	}
 
 	void add_vertex(surface& s, blend_vertex const& b)
 	{
 		vertex3d v = {};
 		vector3  coordinates = { b.v[0], b.v[1], b.v[2] }, normal = { b.v[7], b.v[8], b.v[9] };
-		vector3  c, n;
-		convert(coordinates.data(), c.data());
-		convert(normal.data(), n.data());
+		vector3  c = convert(coordinates), n = convert(normal);
 		v.x = c[0];
 		v.y = c[1];
 		v.z = c[2];
@@ -333,14 +329,12 @@ namespace {
 				}
 			}
 			int   light = bb_create_light(aim ? 3 : 2, level);
-			vector3 converted;
-			convert(l.origin.data(), converted.data());
+			vector3 converted = convert(l.origin);
 			bb_position_entity(light, converted[0], converted[1], converted[2], 0);
 			bb_light_color(light, l.color[0] * 255.0f, l.color[1] * 255.0f, l.color[2] * 255.0f);
 			bb_light_range(light, l.intensity);
 			if (aim) {
-				vector3 target_position = { (*aim)[0], (*aim)[1], (*aim)[2] }, t;
-				convert(target_position.data(), t.data());
+				vector3 t = convert({ (*aim)[0], (*aim)[1], (*aim)[2] });
 				vector3 d    = { t[0] - converted[0], t[1] - converted[1], t[2] - converted[2] };
 				float flat = sqrtf(d[0] * d[0] + d[2] * d[2]);
 				float dist = sqrtf(flat * flat + d[1] * d[1]);

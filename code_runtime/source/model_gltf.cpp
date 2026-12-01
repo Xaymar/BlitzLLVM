@@ -177,16 +177,13 @@ namespace {
 	// glTF to Blitz3D
 	////////////////////////////////////////////////////////////////////////////
 	// A quaternion of glTF (x, y, z, w) as the model has it (w, x, y, z).
-	void quaternion_in(const float* q, float* out)
+	quaternion quaternion_in(const float* q)
 	{
-		out[0] = q[3];
-		out[1] = -q[0];
-		out[2] = q[1];
-		out[3] = q[2];
+		return { q[3], -q[0], q[1], q[2] };
 	}
 
 	// The position, scale and rotation of a node, from its matrix or its parts.
-	void node_transform(const cgltf_node& node, float* pos, float* scale, float* rot)
+	void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot)
 	{
 		float t[3] = { 0, 0, 0 }, s[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 };
 		if (node.has_matrix) {
@@ -250,11 +247,9 @@ namespace {
 			q[0] = q[1] = q[2] = 0;
 			q[3]               = 1;
 		}
-		pos[0] = -t[0];
-		pos[1] = t[1];
-		pos[2] = t[2];
-		memcpy(scale, s, sizeof(s));
-		quaternion_in(q, rot);
+		pos   = { -t[0], t[1], t[2] };
+		scale = vector3::from(s);
+		rot   = quaternion_in(q);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -664,7 +659,7 @@ namespace {
 			if (node->name && node->name[0]) {
 				n->name = duplicate(node->name);
 			}
-			node_transform(*node, n->pos.data(), n->scale.data(), n->rot.data());
+			node_transform(*node, n->pos, n->scale, n->rot);
 			m.nodes.push(n);
 			int index       = int(m.nodes.size) - 1;
 			node_map[node]  = index;
@@ -831,7 +826,8 @@ namespace {
 				out[1] = in[1];
 				out[2] = in[2];
 			} else {
-				quaternion_in(in, out);
+				quaternion q = quaternion_in(in);
+				memcpy(out, q.data(), sizeof(q));
 			}
 		}
 
