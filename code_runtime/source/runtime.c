@@ -33,6 +33,7 @@
 #if defined(_WIN32)
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
 __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) int __stdcall SetConsoleCP(unsigned int);
 __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long);
 __declspec(dllimport) int __stdcall AttachConsole(unsigned long);
 __declspec(dllimport) int __stdcall MessageBoxA(void*, const char*, const char*, unsigned int);
@@ -291,6 +292,7 @@ void bb_init(int32_t argc, char** argv)
 #if defined(_WIN32)
 	bb_attach_console();
 	SetConsoleOutputCP(65001);
+	SetConsoleCP(65001); // What is typed for Input comes as UTF-8 too, and is converted to Windows-1252.
 #endif
 }
 
