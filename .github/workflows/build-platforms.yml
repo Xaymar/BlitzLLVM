@@ -394,6 +394,17 @@ jobs:
           rm -rf pkg-expanded
           pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-licenses.sh "${ARTIFACT}.pkg" build/required-licenses.txt
           pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-help.sh "${ARTIFACT}.pkg"
+          # Installed like a user does, without sudo: the package installs into the home folder only and must not need an admin.
+          installer -pkg "packages/${ARTIFACT}.pkg" -target CurrentUserHomeDirectory
+          prefix="$HOME/.local/opt/blitzllvm"
+          test -x "$prefix/bin/blitzcc"
+          test -d "$prefix/share/blitzllvm/samples"
+          printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
+          BLITZLLVM_HEADLESS=1 "$prefix/bin/blitzcc" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged" 2>&1 | tee "$RUNNER_TEMP/packaged.log"
+          # (A leading ! does not stop a script with -e, so this is an if.)
+          if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
+          BLITZLLVM_HEADLESS=1 "$RUNNER_TEMP/packaged" | grep -q "packaged ok"
+          rm -rf "$prefix"
           ls -l packages
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'macOS' && inputs.packages && !inputs.loose
