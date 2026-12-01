@@ -143,6 +143,8 @@ jobs:
   # build tree as test-build-<platform>, and test-platforms.yml, which unpacks it (.github/actions/prepare-tests) and runs the tests.
   # The jobs of a kind share their name, so that the checks read "Build / Linux (x64)", "Test / Linux" and so on, as with one matrix.
   # Windows and macOS are only built when all of the tests run or the binaries are packaged; a change to one part is tested on Linux alone.
+  # The packages of Linux and Windows that need more than the build of the test platform (the second architecture, the Flatpaks, the VS Code
+  # extension) are made by package-linux and package-windows, next to the tests instead of before them. macOS makes its package in its build.
   # The test jobs always report (also when nothing is tested on the platform), so that "Test / Linux" and "Test / Windows" can be required.
   build-linux:
     name: Build
@@ -155,9 +157,24 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       platform: linux
+      stage: build
       packages: ${{ needs.changes.outputs.packages == 'true' }}
       loose: true
       tests: true
+
+  package-linux:
+    name: Build
+    needs: [changes, build-linux]
+    if: needs.build-linux.result == 'success' && needs.changes.outputs.packages == 'true'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: linux
+      stage: package
+      packages: true
+      loose: true
 
   build-windows:
     name: Build
@@ -169,9 +186,24 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       platform: windows
+      stage: build
       packages: ${{ needs.changes.outputs.packages == 'true' }}
       loose: true
       tests: true
+
+  package-windows:
+    name: Build
+    needs: [changes, build-windows]
+    if: needs.build-windows.result == 'success' && needs.changes.outputs.packages == 'true'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: windows
+      stage: package
+      packages: true
+      loose: true
 
   build-macos:
     name: Build
@@ -270,12 +302,12 @@ jobs:
 
   # A check to require that covers Linux and Windows: the jobs of the build only exist when something is built (a pull request that only
   # changes documentation skips the calls of build.yml, and then its checks are never reported, which would leave a required check pending
-  # forever). This job always runs, and fails when the build or a test of Linux or Windows failed. macOS is left out on purpose: its runners
+  # forever). This job always runs, and fails when the build, the packages or a test of Linux or Windows failed. macOS is left out on purpose: its runners
   # are often unavailable for hours, and this job would wait for them. Its results are in "Build / macOS (universal)" and "Test / macOS",
   # which fail the run when they fail, but do not hold back this check. "Test / Linux" and "Test / Windows" can be required instead of this.
   result:
     name: Build and test result
-    needs: [changes, build-linux, build-windows, test-linux, test-windows]
+    needs: [changes, build-linux, package-linux, build-windows, package-windows, test-linux, test-windows]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
