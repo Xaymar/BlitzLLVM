@@ -29,6 +29,7 @@ The original Blitz3D and BlitzPlus see a comment and build the program as always
 | `forbid-gosub` | `--forbid-gosub` | [Gosub](Gosub) is an error. A subroutine is a [Function](Function) instead, which has its own Locals, can take parameters and give back a result, and can't be entered by falling into its label. |
 | `forbid-main-return` | `--forbid-main-return` | [Return](Return) outside of a [Function](Function) is an error, instead of ending the main program (or going back from a [Gosub](Gosub)). The main program ends with [End](End) or at its last line. |
 | `forbid-loop-goto` | `--forbid-loop-goto` | A [Goto](Goto) that jumps into or out of a `For`, `For Each`, `While` or `Repeat` loop is an error; [Exit](Exit) leaves a loop. A Goto to a label inside of the same loops still works. (Labels always belong to one Function or the main program, so a Goto can never leave or enter a Function.) |
+| `forbid-lossy-strings` | `--forbid-lossy-strings` | A string in a file saved as UTF-8 that has characters a `String` can't hold (`Print "日本"`) is an error. Without it they become `?` with the warning `lossy-string-literal`, see [Warnings](Warnings). A `String` holds Windows-1252: the letters of Western European languages, but no others and no emoji. |
 
 `modern` always means every feature of the BlitzLLVM that builds the program, so a newer BlitzLLVM can add more. A program that has to stay the same lists the features it wants instead of `modern`. `no-` in front of a name turns a feature off again, and the last pragma for a feature wins:
 
