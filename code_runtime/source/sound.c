@@ -381,7 +381,7 @@ static int32_t bb_load(const char* path, int is_3d)
 	if (!path) {
 		return 0;
 	}
-	char* real = bb_path(path);
+	char* real = bb_path_utf8(path); // SDL_mixer takes UTF-8.
 
 	bb_sound sound;
 	memset(&sound, 0, sizeof(sound));
@@ -411,12 +411,12 @@ static int32_t bb_load(const char* path, int is_3d)
 		}
 	} else {
 		// No sound device: just remember that the file is there.
-		FILE* file = fopen(real, "rb");
+		SDL_IOStream* file = SDL_IOFromFile(real, "rb");
 		if (!file) {
 			bb_free(real);
 			return 0;
 		}
-		fclose(file);
+		SDL_CloseIO(file);
 	}
 	bb_free(real);
 

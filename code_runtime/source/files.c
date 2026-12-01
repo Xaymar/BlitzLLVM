@@ -148,6 +148,30 @@ char* bb_path(const char* path)
 	return out;
 }
 
+// The same path for libraries that take UTF-8 on every system (SDL, SDL_mixer and FFmpeg). On Windows the path is in the
+// ANSI code page that the file functions of the C library and the original use, so it is converted from that.
+char* bb_path_utf8(const char* path)
+{
+	char* out = bb_path(path);
+#if defined(_WIN32)
+	int wide_length = MultiByteToWideChar(CP_ACP, 0, out, -1, NULL, 0);
+	if (wide_length <= 0) {
+		return out;
+	}
+	wchar_t* wide = (wchar_t*)bb_malloc((size_t)wide_length * sizeof(wchar_t));
+	MultiByteToWideChar(CP_ACP, 0, out, -1, wide, wide_length);
+	int length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, NULL, 0, NULL, NULL);
+	if (length > 0) {
+		char* utf8 = (char*)bb_malloc((size_t)length);
+		WideCharToMultiByte(CP_UTF8, 0, wide, -1, utf8, length, NULL, NULL);
+		bb_free(out);
+		out = utf8;
+	}
+	bb_free(wide);
+#endif
+	return out;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Streams
 //

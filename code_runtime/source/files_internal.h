@@ -50,6 +50,7 @@ static inline char* bb_dup(const char* data, size_t length)
 }
 
 char*    bb_path(const char* path);
+char*    bb_path_utf8(const char* path);
 int32_t  bb_open(const char* path, const char* mode);
 FILE*    bb_file(int32_t handle, const char* what);
 size_t   bb_read_bytes(int32_t handle, void* data, size_t size, const char* what);
