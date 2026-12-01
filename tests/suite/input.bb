@@ -156,6 +156,11 @@ Check "ExamineClipboard when empty", ExamineClipboard(1), 0
 SetClipboardData 1, "from Blitz"
 Check "ExamineClipboard with text", ExamineClipboard(1), 1
 CheckS "GetClipboardData", GetClipboardData(1), "from Blitz"
+; Strings are Windows-1252 and the clipboard of the system UTF-8: every character comes back as it was, even the five that
+; Windows-1252 leaves undefined.
+special$ = "Gr" + Chr(246) + Chr(223) + "e " + Chr(128) + Chr(129) + Chr(141) + Chr(159) + Chr(255)
+SetClipboardData 1, special$
+CheckS "GetClipboardData with Windows-1252 characters", GetClipboardData(1), special$
 CloseClipboard
 
 EndGraphics
