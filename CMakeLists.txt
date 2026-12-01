@@ -236,7 +236,16 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.adoc" "${CMAKE_CURRENT_BINAR
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt")
 set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
 if(APPLE)
-	set(CPACK_PACKAGING_INSTALL_PREFIX "/usr/local")
+	# A per-user install that needs no admin password: the package only offers the home folder of the user (the "current user home"
+	# domain), and its install location is relative to that, so BlitzLLVM goes into ~/.local/opt/blitzllvm, like the Linux installer.
+	# Removing that folder uninstalls it.
+	set(CPACK_PACKAGING_INSTALL_PREFIX "/.local/opt/blitzllvm")
+	set(CPACK_PRODUCTBUILD_DOMAINS ON)
+	set(CPACK_PRODUCTBUILD_DOMAINS_ANYWHERE OFF)
+	set(CPACK_PRODUCTBUILD_DOMAINS_USER ON)
+	set(CPACK_PRODUCTBUILD_DOMAINS_ROOT OFF)
+	# The page before the install says where it goes and how to put blitzcc on the PATH (macOS does not have ~/.local/... on it).
+	set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/readme.txt")
 	# The logo in the corner of the installer window (a .pkg file has no icon of its own to set).
 	set(CPACK_PRODUCTBUILD_RESOURCES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/resources")
 	set(CPACK_PRODUCTBUILD_BACKGROUND "background.png")
