@@ -185,8 +185,7 @@ void matrix_from_quat(const float* q, float* r)
 // Where the entity is in the world: position, turn and scale.
 void world_pose(int handle, float* position, float* rotation, float* scale)
 {
-	matrix4x4 m;
-	world_matrix(handle, m.data());
+	matrix4x4 m = world_matrix(handle);
 	matrix3x3 r;
 	for (int c = 0; c < 3; c++) {
 		float length = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
@@ -215,8 +214,7 @@ void parent_rotation(entity const& e, float* p)
 		p[i] = (i % 4 == 0) ? 1.0f : 0.0f;
 	}
 	if (e.parent) {
-		matrix4x4 m;
-		world_matrix(e.parent, m.data());
+		matrix4x4 m = world_matrix(e.parent);
 		for (int c = 0; c < 3; c++) {
 			float length  = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 			float inverse = (length > 1e-12f) ? 1.0f / length : 0.0f;
@@ -227,7 +225,7 @@ void parent_rotation(entity const& e, float* p)
 	}
 }
 
-// The turn in the space of the parent of an entity, from one in the world, as a matrix of 4x4 for euler_from_matrix_impl.
+// The turn in the space of the parent of an entity, from one in the world, as a matrix of 4x4 for euler_from_matrix.
 void local_rotation(entity const& e, const float* world_quat, float* local4)
 {
 	matrix3x3 rw, pr;
@@ -251,24 +249,21 @@ void place(int handle, entity& e, const float* position, const float* rotation)
 {
 	matrix4x4 local4;
 	local_rotation(e, rotation, local4.data());
-	euler_from_matrix_impl(local4.data(), e.rotation.data());
-	world_to_local_point(e, position, e.position.data());
+	e.rotation = euler_from_matrix(local4);
+	e.position = world_to_local_point(e, vector3::from(position));
 	entity_moved(handle);
 }
 
 // What the entity has to be drawn at: the same, in the space of its parent, as position and a turn of w, x, y, z.
-void local_pose(entity const& e, const float* position, const float* rotation, float* local_position, float* local_rotation_wxyz)
+void local_pose(entity const& e, const float* position, const float* rotation, vector3& local_position, quaternion& local_rotation_wxyz)
 {
 	matrix4x4 local4;
 	local_rotation(e, rotation, local4.data());
 	matrix3x3 r = { local4[0], local4[1], local4[2], local4[4], local4[5], local4[6], local4[8], local4[9], local4[10] };
 	float q[4];
 	quat_from_matrix(r.data(), q);
-	local_rotation_wxyz[0] = q[3];
-	local_rotation_wxyz[1] = q[0];
-	local_rotation_wxyz[2] = q[1];
-	local_rotation_wxyz[3] = q[2];
-	world_to_local_point(e, position, local_position);
+	local_rotation_wxyz = { q[3], q[0], q[1], q[2] };
+	local_position      = world_to_local_point(e, vector3::from(position));
 }
 
 // A vector of the entity as one of the world: the turn of the entity applied to it (or nothing, for one that already is).
@@ -539,7 +534,7 @@ void update_world(world_rec& w, float dt)
 			vector3 p0;
 			float   q0[4];
 			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
-			local_pose(*e, p0.data(), q0, e->capt_pos.data(), e->capt_rot);
+			local_pose(*e, p0.data(), q0, e->capt_pos, e->capt_rot);
 			e->capt_scl    = e->scale;
 			e->capt_color  = e->color;
 			e->captured    = true;
@@ -1176,9 +1171,7 @@ int32_t bb_physics_ray_cast(float x1, float y1, float z1, float x2, float y2, fl
 // A turn of pitch, yaw and roll (degrees, as TurnEntity takes them) as a quaternion (x, y, z, w) for the library.
 static void euler_quat(float pitch, float yaw, float roll, float* q)
 {
-	vector3   angles = { pitch, yaw, roll };
-	matrix3x3 r;
-	rotation_matrix(r.data(), angles.data());
+	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	quat_from_matrix(r.data(), q);
 }
 

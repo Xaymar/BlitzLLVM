@@ -745,21 +745,15 @@ namespace {
 		// Skins
 		////////////////////////////////////////////////////////////////////////
 		// Where a node of the model is when nothing moves.
-		const float* bind_of(uint32_t index)
+		matrix4x4 const& bind_of(uint32_t index)
 		{
 			while (binds.size() <= index) {
 				uint32_t   i = uint32_t(binds.size());
 				node_info& n = *m.nodes[i];
 				matrix4x4  local = compose(n.pos, n.scale, n.rot);
-				matrix4x4 world;
-				if (n.parent >= 0) {
-					mat_multiply(world.data(), binds[size_t(n.parent)].data(), local.data());
-				} else {
-					world = local;
-				}
-				binds.push_back(world);
+				binds.push_back(n.parent >= 0 ? binds[size_t(n.parent)] * local : local);
 			}
-			return binds[index].data();
+			return binds[index];
 		}
 
 		void finish_skins()
@@ -807,8 +801,7 @@ namespace {
 				}
 				// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 				// the animation puts back in, so they are moved by the opposite of it here.
-				matrix4x4 inverse;
-				mat_affine_inverse(bind_of(uint32_t(pending.node)), inverse.data());
+				matrix4x4 inverse = affine_inverse(bind_of(uint32_t(pending.node)));
 				for (uint32_t v = 0; v < n.vertices.size; v++) {
 					vertex_info& vertex = n.vertices[v];
 					vertex.pos          = transform_point(inverse, vertex.pos);

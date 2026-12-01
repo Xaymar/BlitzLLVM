@@ -558,7 +558,7 @@ namespace {
 	}
 
 	// The rotation matrix of 3D Studio as the quaternion of the keys in Blitz3D.
-	void quaternion_of(const float* r, float* q)
+	quaternion quaternion_of(const float* r)
 	{
 		matrix3x3 turned;
 		for (int col = 0; col < 3; col++) {
@@ -566,7 +566,7 @@ namespace {
 				turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
 			}
 		}
-		rotation_to_quaternion(turned.data(), q);
+		return rotation_to_quaternion(turned);
 	}
 
 	void matrix_of(const float* pos, const float* scale, const float* r, float* m)
@@ -629,7 +629,7 @@ namespace {
 	// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
 	// has for it; neither smoothing groups nor the normal or the texture coordinates split it. The normal is the sum of the unit
 	// normals of every triangle of the group that touches a vertex at its position, so vertices at one position have one normal.
-	void make_mesh(scene3ds& scene, mesh3ds& mesh, const float* inverse, node_info& node)
+	void make_mesh(scene3ds& scene, mesh3ds& mesh, matrix4x4 const* inverse, node_info& node)
 	{
 		uint32_t count = mesh.vertices.size / 3;
 		uint32_t faces = mesh.faces.size / 3;
@@ -638,12 +638,9 @@ namespace {
 
 		buffer<float> position;
 		for (uint32_t v = 0; v < count; v++) {
-			const float* in = mesh.vertices.data + v * 3;
-			vector3      p;
+			vector3 p = vector3::from(mesh.vertices.data + v * 3);
 			if (inverse) {
-				transform_point(inverse, in, p.data());
-			} else {
-				memcpy(p.data(), in, sizeof(p));
+				p = transform_point(*inverse, p);
 			}
 			position.push(p[0]);
 			position.push(p[2]);
@@ -827,14 +824,14 @@ namespace {
 		for (uint32_t k = 0; k < rot.count(); k++) {
 			key4 key = {};
 			key.frame = rot.at(k)[0];
-			quaternion_of(turns.data + k * 9, key.q.data());
+			key.q     = quaternion_of(turns.data + k * 9);
 			out.rot_keys.push(key);
 		}
 		turns.release();
 	}
 
 	// The turn of something that looks at a target, from where it is, and rolled around the way that it looks (in degrees).
-	void look_at(const float* from, const float* to, float roll, float* q)
+	quaternion look_at(vector3 from, vector3 to, float roll)
 	{
 		float dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
 		float flat = sqrtf(dx * dx + dz * dz);
@@ -843,9 +840,7 @@ namespace {
 			euler[0] = atan2f(-dy, flat) * 180.0f / pi;
 			euler[1] = flat > 1e-9f ? atan2f(-dx, dz) * 180.0f / pi : 0;
 		}
-		matrix3x3 r;
-		euler_to_rotation(euler.data(), r.data());
-		rotation_to_quaternion(r.data(), q);
+		return rotation_to_quaternion(euler_to_rotation(euler));
 	}
 
 	void swap_point(const float* in, float* out)
@@ -869,7 +864,7 @@ namespace {
 	{
 		swap_point(pos, out.pos.data());
 		swap_point(scale, out.scale.data());
-		quaternion_of(rotation, out.rot.data());
+		out.rot = quaternion_of(rotation);
 		for (uint32_t k = 0; k < tag.pos.count(); k++) {
 			key3 key = { tag.pos.at(k)[0] - shift, {} };
 			swap_point(tag.pos.at(k) + 1, key.v.data());
@@ -913,10 +908,7 @@ namespace {
 				evaluate(target->pos, frame, t.data());
 			}
 			evaluate(tag.roll, frame, &r);
-			vector3 pb, tb;
-			swap_point(p.data(), pb.data());
-			swap_point(t.data(), tb.data());
-			look_at(pb.data(), tb.data(), r, q.data());
+			q = look_at({ p.x, p.z, p.y }, { t.x, t.z, t.y }, r);
 		};
 
 		if (tag.pos.count() <= 1 && (!target || target->pos.count() <= 1) && tag.roll.count() <= 1) {
@@ -1109,11 +1101,7 @@ bool read_3ds(const uint8_t* data, size_t size, model& m)
 		}
 		matrix4x4 local;
 		matrix_of(pos.data(), scale.data(), turn.data(), local.data());
-		if (up) {
-			mat_multiply(tag.world.data(), up->world.data(), local.data());
-		} else {
-			tag.world = local;
-		}
+		tag.world = up ? up->world * local : local;
 
 		node_info* out = add_node(m, up ? up->made : 0, name);
 		tag.made       = int(m.nodes.size) - 1;
@@ -1121,9 +1109,8 @@ bool read_3ds(const uint8_t* data, size_t size, model& m)
 		set_pose(*out, tag, shift, pos.data(), scale.data(), turn.data());
 
 		if (kind == 0 && object >= 0) {
-			matrix4x4 inverse;
-			mat_affine_inverse(tag.world.data(), inverse.data());
-			make_mesh(scene, scene.objects[uint32_t(object)]->mesh, inverse.data(), *out);
+			matrix4x4 inverse = affine_inverse(tag.world);
+			make_mesh(scene, scene.objects[uint32_t(object)]->mesh, &inverse, *out);
 			mesh_used[uint32_t(object)] = 1;
 		} else if (kind) {
 			if (kind == 1 && object >= 0) {

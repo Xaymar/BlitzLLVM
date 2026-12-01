@@ -53,21 +53,20 @@ namespace bb::scene {
 	int add_entity(int kind, int parent);
 	int surface_handle(surface* s);
 	float clamp255(float v);
-	void rotation_matrix(float* r, const float* rotation);
-	void local_matrix(entity const& e, float* m);
+	matrix3x3 rotation_matrix(vector3 rotation);
+	matrix4x4 local_matrix(entity const& e);
 	/** Whether local_matrix of the entity is between where it was captured and where it is (see CaptureWorld), and so changes with the tween. */
 	bool local_tweened(entity const& e);
 	/** The local matrix of a rotation matrix (columns), a position and a scale, the way local_matrix makes it. */
-	void compose_local(const float* r, const float* position, const float* scale, float* m);
+	matrix4x4 compose_local(matrix3x3 const& r, vector3 position, vector3 scale);
 	/** rotation_matrix of the entity's rotation, kept until the rotation changes. */
-	const float* entity_rotation(int handle, entity const& e);
+	matrix3x3 const& entity_rotation(int handle, entity const& e);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
-	const float* world_matrix_of(int handle, float* scratch);
-	void parent_matrix(entity const& e, float* m);
-	void world_to_local_point(entity const& e, const float* world, float* local);
-	void length_normalize(float* v);
-	void euler_from_matrix_impl(const float* m, float* out);
+	matrix4x4 const& world_matrix_of(int handle, matrix4x4& scratch);
+	matrix4x4 parent_matrix(entity const& e);
+	vector3 world_to_local_point(entity const& e, vector3 world);
+	void length_normalize(vector3& v);
 	int new_surface(int mesh_handle);
 	surface* surface_of(int handle);
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v);

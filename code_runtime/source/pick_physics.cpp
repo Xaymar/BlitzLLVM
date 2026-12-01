@@ -187,10 +187,9 @@ namespace {
 			}
 			r.geometry_of_mesh = geometry;
 		}
-		matrix4x4 m;
+		matrix4x4 m = world_matrix(handle);
 		vector3   position, scale;
 		float     rotation[4]; // A quaternion.
-		world_matrix(handle, m.data());
 		if (!decompose(m, position.data(), rotation, scale.data())) {
 			drop_body(r);
 			r.mode = state::legacy;

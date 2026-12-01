@@ -448,20 +448,15 @@ namespace {
 
 	// A normal that goes through a matrix the way the original does it: by the cofactor matrix, whose columns are the cross products
 	// of the other two columns, and without making it one long again. For a turn it is the same, and for a scale of s it is s * s.
-	void transform_normal(const float* m, const float* n, float* out)
+	vector3 transform_normal(matrix4x4 const& m, vector3 n)
 	{
-		const float *i = m, *j = m + 4, *k = m + 8;
-		vector3      c0 = { j[1] * k[2] - j[2] * k[1], j[2] * k[0] - j[0] * k[2], j[0] * k[1] - j[1] * k[0] };
-		vector3      c1 = { k[1] * i[2] - k[2] * i[1], k[2] * i[0] - k[0] * i[2], k[0] * i[1] - k[1] * i[0] };
-		vector3      c2 = { i[1] * j[2] - i[2] * j[1], i[2] * j[0] - i[0] * j[2], i[0] * j[1] - i[1] * j[0] };
-		for (int a = 0; a < 3; a++) {
-			out[a] = c0[a] * n[0] + c1[a] * n[1] + c2[a] * n[2];
-		}
+		vector3 i = { m[0], m[1], m[2] }, j = { m[4], m[5], m[6] }, k = { m[8], m[9], m[10] };
+		return cross(j, k) * n.x + cross(k, i) * n.y + cross(i, j) * n.z;
 	}
 
 	// Vertices and indices for the triangle groups of a node, with vertices passed through the matrix (or as they are).
 	// A node that has no normals gets them made like UpdateNormals does.
-	void prepare_surfaces(node_info& node, const float* matrix, bool upload, prepared_node& into)
+	void prepare_surfaces(node_info& node, matrix4x4 const* matrix, bool upload, prepared_node& into)
 	{
 		for (uint32_t g = 0; g < node.groups.size; g++) {
 			triangle_group& group = *node.groups[g];
@@ -482,9 +477,7 @@ namespace {
 					vertex_info const& v = node.vertices[original];
 					vertex3d out         = {};
 					if (matrix) {
-						vector3 p, n;
-						transform_point(matrix, v.pos.data(), p.data());
-						transform_normal(matrix, v.normal.data(), n.data());
+						vector3 p = transform_point(*matrix, v.pos), n = transform_normal(*matrix, v.normal);
 						out.x = p[0]; out.y = p[1]; out.z = p[2];
 						out.set_normal(n);
 					} else {
@@ -582,28 +575,19 @@ namespace {
 	// The world matrices of the nodes of a model, which are the same as long as it is not changed.
 	void prepare_model(model& m, bool hierarchy, bool upload, prepared_model& out)
 	{
-		buffer<float*> models;
+		// The world matrix of every node, when the model is flattened into one mesh.
+		buffer<matrix4x4> models;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
-			float*     world = nullptr;
 			if (!hierarchy) {
-				world = static_cast<float*>(bb_malloc(16 * sizeof(float)));
 				matrix4x4 local = compose(n.pos, n.scale, n.rot);
-				if (n.parent >= 0) {
-					mat_multiply(world, models[uint32_t(n.parent)], local.data());
-				} else {
-					memcpy(world, local.data(), sizeof(local));
-				}
+				models.push(n.parent >= 0 ? models[uint32_t(n.parent)] * local : local);
 			}
-			models.push(world);
 			prepared_node made = {};
 			if (n.has_mesh && (hierarchy || !n.hidden)) {
-				prepare_surfaces(n, world, upload, made);
+				prepare_surfaces(n, hierarchy ? nullptr : &models[i], upload, made);
 			}
 			out.nodes.push(made);
-		}
-		for (uint32_t i = 0; i < models.size; i++) {
-			bb_free(models[i]);
 		}
 		models.release();
 	}
@@ -612,8 +596,7 @@ namespace {
 	{
 		e.position = n.pos;
 		e.scale = n.scale;
-		matrix4x4 matrix = compose(n.pos, { 1, 1, 1 }, n.rot);
-		euler_from_matrix(matrix.data(), e.rotation.data());
+		e.rotation = euler_from_matrix(compose(n.pos, { 1, 1, 1 }, n.rot));
 	}
 
 	// The whole model as entities, with its animation.
@@ -680,7 +663,7 @@ namespace {
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
 			} else {
-				mat_affine_inverse(node->bind_model.data(), node->inverse_bind.data());
+				node->inverse_bind = affine_inverse(node->bind_model);
 			}
 			anim->nodes.push(node);
 		}

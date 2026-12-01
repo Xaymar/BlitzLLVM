@@ -54,14 +54,11 @@ namespace bb::scene {
 	// The point of the terrain that is above or below a point in the world.
 	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what)
 	{
-		entity* e = need_terrain(handle, what);
-		matrix4x4 world, inverse;
-		vector3   p = { x, y, z };
-		world_matrix(handle, world.data());
-		mat_affine_inverse(world.data(), inverse.data());
-		vector3 local      = blitzllvm::transform_point(inverse, p);
-		vector3 on_terrain = { local.x, terrain_local_height(*e, local.x, local.z), local.z };
-		vector3 r          = blitzllvm::transform_point(world, on_terrain);
+		entity*   e          = need_terrain(handle, what);
+		matrix4x4 world      = world_matrix(handle);
+		vector3   local      = transform_point(affine_inverse(world), { x, y, z });
+		vector3   on_terrain = { local.x, terrain_local_height(*e, local.x, local.z), local.z };
+		vector3   r          = transform_point(world, on_terrain);
 		memcpy(out, r.data(), sizeof(r));
 	}
 } // namespace bb::scene
