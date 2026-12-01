@@ -37,12 +37,6 @@ namespace bb::collision {
 	[[noreturn]] void fail(const char* what);
 	entity*           need(int handle, const char* what);
 
-	inline vector3 transform(const float* m, vector3 p)
-	{
-		return transform_point(matrix4x4::from(m), p);
-	}
-
-
 	struct triangle {
 		vector3 a = {};
 		vector3 b = {};
@@ -81,30 +75,29 @@ namespace bb::collision {
 	box3 local_bounds(entity const& e);
 
 	// Box that is around the entity in the world.
-	box3 world_bounds(entity const& e, const float* m);
+	box3 world_bounds(entity const& e, matrix4x4 const& m);
 
 	// The triangle of a surface in world coordinates, with the number of the surface (from 1) and the number of the triangle in it.
-	inline triangle world_triangle(entity const& e, uint32_t s, uint32_t number, const float* m)
+	inline triangle world_triangle(entity const& e, uint32_t s, uint32_t number, matrix4x4 const& m)
 	{
 		surface const& surf = *e.surfaces[s];
 		uint32_t       i    = number * 3;
 		vertex3d const &a = surf.vertices[surf.indices[i]], &b = surf.vertices[surf.indices[i + 1]], &c = surf.vertices[surf.indices[i + 2]];
-		return { transform(m, { a.x, a.y, a.z }), transform(m, { b.x, b.y, b.z }), transform(m, { c.x, c.y, c.z }), int(s) + 1, int(i / 3) };
+		return { transform_point(m, { a.x, a.y, a.z }), transform_point(m, { b.x, b.y, b.z }), transform_point(m, { c.x, c.y, c.z }), int(s) + 1, int(i / 3) };
 	}
 
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
 	template<typename F>
-	void each_triangle_matrix(entity& e, const float* m, box3 const& area, F&& visit)
+	void each_triangle_matrix(entity& e, matrix4x4 const& m, box3 const& area, F&& visit)
 	{
 
 		if (e.terrain) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
-			matrix4x4 inverse;
-			mat_affine_inverse(m, inverse.data());
+			matrix4x4 inverse = affine_inverse(m);
 			box3 local;
 			for (int corner = 0; corner < 8; corner++) {
-				local.add(transform(inverse.data(), { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
+				local.add(transform_point(inverse, { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
 			}
 			int n  = e.terrain->size;
 			int x0 = int(floorf(local.lo.x)) - 1, x1 = int(ceilf(local.hi.x)) + 1;
@@ -116,10 +109,10 @@ namespace bb::collision {
 			const float* h = e.terrain->heights;
 			for (int z = z0; z <= z1; z++) {
 				for (int x = x0; x <= x1; x++) {
-					vector3 p00 = transform(m, { float(x), h[z * (n + 1) + x], float(z) });
-					vector3 p10 = transform(m, { float(x + 1), h[z * (n + 1) + x + 1], float(z) });
-					vector3 p01 = transform(m, { float(x), h[(z + 1) * (n + 1) + x], float(z + 1) });
-					vector3 p11 = transform(m, { float(x + 1), h[(z + 1) * (n + 1) + x + 1], float(z + 1) });
+					vector3 p00 = transform_point(m, { float(x), h[z * (n + 1) + x], float(z) });
+					vector3 p10 = transform_point(m, { float(x + 1), h[z * (n + 1) + x + 1], float(z) });
+					vector3 p01 = transform_point(m, { float(x), h[(z + 1) * (n + 1) + x], float(z + 1) });
+					vector3 p11 = transform_point(m, { float(x + 1), h[(z + 1) * (n + 1) + x + 1], float(z + 1) });
 					// Same winding as the mesh: clockwise seen from above.
 					visit(triangle{ p00, p01, p10, 0, (z * n + x) * 2 });
 					visit(triangle{ p10, p01, p11, 0, (z * n + x) * 2 + 1 });
@@ -148,12 +141,12 @@ namespace bb::collision {
 	{
 		matrix4x4 m;
 		world_matrix(handle, m.data());
-		each_triangle_matrix(e, m.data(), area, visit);
+		each_triangle_matrix(e, m, area, visit);
 	}
 
 	// The 12 triangles of a box, in world coordinates.
 	template<typename F>
-	void each_box_triangle(entity const& e, const float* m, F&& visit)
+	void each_box_triangle(entity const& e, matrix4x4 const& m, F&& visit)
 	{
 		box3 local = local_bounds(e);
 		if (local.empty) {
@@ -161,7 +154,7 @@ namespace bb::collision {
 		}
 		vector3 c[8] = {};
 		for (int i = 0; i < 8; i++) {
-			c[i] = transform(m, { (i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z });
+			c[i] = transform_point(m, { (i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z });
 		}
 		static const int faces[12][3] = {
 			{ 0, 2, 1 }, { 1, 2, 3 }, { 4, 5, 6 }, { 5, 7, 6 }, { 0, 1, 4 }, { 1, 5, 4 }, { 2, 6, 3 }, { 3, 6, 7 }, { 0, 4, 2 }, { 2, 4, 6 }, { 1, 3, 5 }, { 3, 7, 5 },
@@ -224,7 +217,7 @@ namespace bb::collision {
 	// The entities (by number, in their order) that a pick along the line could hit. False if every entity is to be looked at.
 	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int> const*& out);
 	// handle: the entity, if it may be given to the physics library (collision_physics.cpp) to tell which of its triangles are near the line; 0 if not.
-	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, const float* tform, int method, int handle = 0);
+	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, matrix4x4 const& tform, int method, int handle = 0);
 
 	// What the physics library takes of the meshes (physics_mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
 	// triangles that are not moved by bones, a number that changes when its triangles do, and the mesh of the library made from it, with the
@@ -238,7 +231,7 @@ namespace bb::collision {
 	struct candidate_triangle {
 		uint32_t surface, index;
 	};
-	bool collision_triangles(int handle, entity& e, const float* m, box3 const& area, buffer<candidate_triangle>& out);
+	bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& area, buffer<candidate_triangle>& out);
 
 	// Everything that the place and the shape of a pickable entity are made from, to tell that it changed without making its matrix.
 	struct pick_signature {

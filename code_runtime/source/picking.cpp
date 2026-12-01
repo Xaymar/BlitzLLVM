@@ -79,7 +79,7 @@ namespace {
 			matrix4x4 m;
 			world_matrix(handle, m.data());
 			int surface = hit.surface, triangle = hit.triangle;
-			if (hit_entity(hit, { origin, direction }, radius, *e, m.data(), e->pick_mode)) {
+			if (hit_entity(hit, { origin, direction }, radius, *e, m, e->pick_mode)) {
 				if (e->pick_mode == 2) {
 					memory.entity = handle;
 				} else {
