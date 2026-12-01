@@ -393,7 +393,7 @@ bool bb::grid_visit(const vector4* planes, const float* origin, float camera_gro
 		}
 	}
 
-	if (outside && bb_is_debug()) {
+	if (outside && __builtin_expect(bb_is_debug() != 0, 0)) {
 		// Everything that was not asked about has to be outside of the view, and be where the grid thinks it is.
 		for (int handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity_raw(handle);
