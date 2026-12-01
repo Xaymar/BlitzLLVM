@@ -130,9 +130,16 @@ void blitz::parser::parse_function()
 namespace {
 	// Windows opens a device for these names in any folder, with any extension (`COM1.bb`, `nul.txt`), which can block the compiler or
 	// send data to real hardware. They are never a file that can be included.
+	/** The path as UTF-8. Not string(), which throws on Windows for characters outside of its code page. */
+	std::string utf8_text(std::filesystem::path const& path)
+	{
+		auto text = path.u8string();
+		return std::string(text.begin(), text.end());
+	}
+
 	bool is_device_name(std::filesystem::path const& part)
 	{
-		std::string name = part.string();
+		std::string name = utf8_text(part);
 		name             = name.substr(0, name.find('.'));
 		while (!name.empty() && ((name.back() == ' ') || (name.back() == '.'))) {
 			name.pop_back();
@@ -151,17 +158,22 @@ namespace {
 } // namespace
 
 std::filesystem::path blitz::parser::find_include(std::string const& name, std::filesystem::path const& from_dir, std::filesystem::path const& root_dir,
-                                                  std::vector<std::filesystem::path> const& include_dirs, std::string& why)
+                                                  std::vector<std::filesystem::path> const& include_dirs, std::string& why, bool utf8)
 {
+	// The name is in the encoding of the file that includes: A std::string path is read in the code page of Windows
+	// (Windows-1252), so the name of a file saved as UTF-8 has to be made into a path as UTF-8. Elsewhere both are the same.
+	auto make_path = [utf8](std::string const& text) {
+		return utf8 ? std::filesystem::path(std::u8string(text.begin(), text.end())) : std::filesystem::path(text);
+	};
 	// Includes are relative to the file that includes them.
 	// Blitz programs come from Windows: paths use backslashes, and don't care about the case of names.
 	std::string text = name;
 	std::replace(text.begin(), text.end(), '\\', '/');
-	std::filesystem::path target  = std::filesystem::path(text);
+	std::filesystem::path target  = make_path(text);
 	bool                  shipped = (text.size() >= 2) && (text.front() == '<') && (text.back() == '>');
-	for (auto const& part : (shipped ? std::filesystem::path(text.substr(1, text.size() - 2)) : target).relative_path()) {
+	for (auto const& part : (shipped ? make_path(text.substr(1, text.size() - 2)) : target).relative_path()) {
 		if (is_device_name(part)) {
-			why = blitz::format("Can't include '%s': '%s' is the name of a Windows device, not of a file.", name.c_str(), part.string().c_str());
+			why = blitz::format("Can't include '%s': '%s' is the name of a Windows device, not of a file.", name.c_str(), utf8_text(part).c_str());
 			return {};
 		}
 	}
@@ -169,7 +181,7 @@ std::filesystem::path blitz::parser::find_include(std::string const& name, std::
 		// `Include "<keys.bb>"` names a file shipped with BlitzLLVM. Windows forbids '<' and '>' in file names, so the original
 		// can never open such a file and stops with "Unable to open include file". The form is decided by the text alone: a file
 		// that is really called '<keys.bb>' is never looked for.
-		std::filesystem::path shipped_name = std::filesystem::path(text.substr(1, text.size() - 2));
+		std::filesystem::path shipped_name = make_path(text.substr(1, text.size() - 2));
 		bool                  valid        = !shipped_name.empty() && !shipped_name.has_root_path();
 		for (auto const& part : shipped_name) {
 			valid = valid && (part != "..");
@@ -217,7 +229,7 @@ void blitz::parser::parse_include(ast::block& into)
 	advance();
 
 	std::string why;
-	auto        target = find_include(file_tk.text, _file.parent_path(), _root_dir, include_dirs, why);
+	auto        target = find_include(file_tk.text, _file.parent_path(), _root_dir, include_dirs, why, file_tk.utf8);
 	if (target.empty()) {
 		throw error(file_tk, why);
 	}
