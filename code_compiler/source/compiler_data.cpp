@@ -169,6 +169,7 @@ bool blitz::compiler::fold_data(ast::expression const* expr, data_value& out)
 			out = { data_value::REAL, 0, l->f, {} };
 			return true;
 		case ast::literal::variant::STRING:
+			warn_lossy_string(l);
 			out = { data_value::STRING, 0, 0.0, l->text };
 			return true;
 		default:
