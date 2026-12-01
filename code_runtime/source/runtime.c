@@ -409,7 +409,9 @@ const char* bb_source_location = NULL;
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
 {
 	fflush(stdout);
-	fprintf(stderr, "Runtime Error: %s\n", bb_s(message));
+	fputs("Runtime Error: ", stderr);
+	bb_console_write(stderr, bb_s(message), strlen(bb_s(message)));
+	fputc('\n', stderr);
 	if (bb_source_location) {
 		fprintf(stderr, "    at %s\n", bb_s(bb_source_location));
 	}
