@@ -1,10 +1,13 @@
 name: Test platforms
 
-# The tests of the Test workflow (test.yml), one job for each test platform, named after it, so that the checks read "Test / Linux" and so on.
-# Windows and macOS only run when all of the tests run (a change to one part is tested on Linux alone). At most 3 jobs at the same time:
-# the repository has 20 runners for every run, 5 of them macOS. Windows and macOS do not exist for a partial selection, so "Build and test
-# result" (in test.yml) is the check to require. Each job runs ctest on the build tree that build.yml uploaded for its platform
-# (.github/actions/prepare-tests).
+# The tests of one platform for the Test workflow (test.yml), which calls this once for each test platform, so that each platform only waits
+# for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The job is named after the platform, so
+# that the checks read "Test / Linux", "Test / Windows" and "Test / macOS". It runs ctest on the build tree that build.yml uploaded for its
+# platform (.github/actions/prepare-tests).
+#
+# The job always reports, so that "Test / Linux" and "Test / Windows" can be required checks: when there is nothing to test on the platform
+# (nothing the tests depend on changed, or Windows and macOS for a change to one part, which is tested on Linux alone) it succeeds at once on
+# a Linux runner, and when the build of the platform failed it fails at once.
 on:
   workflow_call:
     inputs:
@@ -16,6 +19,18 @@ on:
         description: 'The whole selection as JSON, for a partial run (see .github/scripts/test-select.py)'
         type: string
         default: ''
+      platform:
+        description: 'The platform to test: Linux, Windows or macOS'
+        type: string
+        required: true
+      run:
+        description: 'Whether the platform is tested at all. Off succeeds without testing'
+        type: boolean
+        default: true
+      build:
+        description: 'The result of the build of the platform (success, failure, cancelled or skipped). Anything but success fails a job that tests'
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -23,20 +38,19 @@ permissions:
 jobs:
   test:
     name: ${{ matrix.label }}
-    runs-on: ${{ matrix.os }}
+    # Without tests the job only says so, on the cheapest runner.
+    runs-on: ${{ inputs.run && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
-      fail-fast: false
-      max-parallel: 3
       matrix:
-        # Only Linux for a partial selection: the entries to leave out are named in an expression, as 'exclude' needs the matrix values.
-        include: ${{ fromJSON(inputs.mode == 'all' && '[{"label":"Linux","os":"ubuntu-24.04","platform":"linux-x64","python":"python3"},{"label":"Windows","os":"windows-latest","platform":"windows-x64","python":"python"},{"label":"macOS","os":"macos-latest","platform":"macos-universal","python":"python3"}]' || '[{"label":"Linux","os":"ubuntu-24.04","platform":"linux-x64","python":"python3"}]') }}
+        # The one platform of this call (a matrix of one, so that the steps keep their names for its values).
+        include: ${{ fromJSON((inputs.platform == 'Windows' && '[{"label":"Windows","os":"windows-latest","platform":"windows-x64","python":"python"}]') || (inputs.platform == 'macOS' && '[{"label":"macOS","os":"macos-latest","platform":"macos-universal","python":"python3"}]') || '[{"label":"Linux","os":"ubuntu-24.04","platform":"linux-x64","python":"python3"}]') }}
     defaults:
       run:
         shell: bash
     env:
-      # Whether anything the tests depend on changed. If not, every step below is skipped and the job succeeds.
-      RUN: ${{ inputs.mode != 'none' }}
+      # Whether this platform is tested (and its build worked). If not, every step below is skipped and the job succeeds, or fails if the build did.
+      RUN: ${{ inputs.run && inputs.mode != 'none' && inputs.build == 'success' }}
       # all or partial: whether only some of the tests run (see .github/scripts/test-select.py).
       MODE: ${{ inputs.mode }}
       SELECTION: ${{ inputs.selection }}
@@ -44,7 +58,15 @@ jobs:
       # the function test suite covers now, and took about 13 minutes of every test job.
       ORIGINALS: ${{ github.event_name == 'pull_request' && 'skip' || 'run' }}
     steps:
+      - name: The build failed
+        if: inputs.run && inputs.mode != 'none' && inputs.build != 'success'
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          echo "::error::The build of this platform did not work ($BUILD), so there is nothing to test."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.RUN == 'true'
       - name: Check out the submodules
         if: env.RUN == 'true'
         # All of them, shallow, like in build.yml. The tests compile the original samples and games of third_party/blitz3d and third_party/blitzplus_msvc2017.
@@ -251,6 +273,7 @@ jobs:
           path: ${{ runner.temp }}/test-output.tar.gz
           if-no-files-found: ignore
       - name: Nothing to test
-        if: env.RUN != 'true'
-        run: echo "Nothing that the tests depend on changed (documentation, the wiki, other workflows), so there is nothing to test."
+        if: env.RUN != 'true' && !failure()
+        run: |
+          echo "Nothing to test on this platform: nothing that the tests depend on changed (documentation, the wiki, other workflows), or the change only affects some of the tests, which run on Linux alone."
 
