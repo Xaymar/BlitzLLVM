@@ -17,7 +17,7 @@ on:
       - 'LICENSE.adoc'
       - '.github/scripts/check-licenses.sh'
       - '.github/workflows/nightly.yml'
-      - '.github/workflows/build.yml'
+      - '.github/workflows/build-platforms.yml'
   # By hand, for a commit that no push built (one that only changed documentation), so that it can be released. Only a run on
   # root replaces the nightly release.
   workflow_dispatch:
@@ -32,8 +32,8 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # The platforms, packages and their checks are in build.yml, which the Test workflow uses as well.
-    uses: ./.github/workflows/build.yml
+    # The platforms, packages and their checks are in build-platforms.yml, which the Test workflow uses as well.
+    uses: ./.github/workflows/build-platforms.yml
 
   release:
     needs: build
@@ -62,7 +62,7 @@ jobs:
             case "$d" in
               # Packages are already named after their version and platform.
               *-packages) mv "$d"/* release/ ;;
-              # The installs that the flatpak job of build.yml packs, only passed between its jobs.
+              # The installs that the flatpak job of build-platforms.yml packs, only passed between its jobs.
               */flatpak-stage-*) ;;
               # The installs that the Windows and Linux packages of both architectures are made from.
               *-install) ;;

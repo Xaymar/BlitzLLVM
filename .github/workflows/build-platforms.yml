@@ -1,4 +1,4 @@
-name: Build
+name: Build platforms
 
 # The build and packaging of all platforms, for the Nightly workflow (which publishes the result), the Release workflow (with 'clean') and the Test workflow (which builds pull requests and tests them). The caller decides what to do with the
 # artifacts, which are named blitzllvm-<version>-<platform> and, for the Linux and macOS packages, blitzllvm-<version>-<platform>-packages.

@@ -19,7 +19,7 @@ name: Test
 # runs everything. A push to root runs everything, so a rule that skips too much is found there.
 #
 # The builds: this workflow is the build of a pull request (it replaces the Pull Request workflow). Each test platform has a chain of its own:
-# a Build job that calls build.yml for that platform (with its packages when the pull request changes the binaries, which
+# a Build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries, which
 # pull-request-comment.yml lists), and a Test job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
 # uploaded. A platform that waits for a runner (macOS) only holds back its own tests.
 #
@@ -139,7 +139,7 @@ jobs:
 
   # The builds and tests: one chain per test platform, so that each platform's tests start as soon as its own build is done. A 'needs' on a
   # matrix waits for every entry of it, so with one build matrix a macOS build that waits for a runner held back the tests of Linux and
-  # Windows too. Each chain calls build.yml for its platform (packaged too when the pull request changes the binaries), which uploads the
+  # Windows too. Each chain calls build-platforms.yml for its platform (packaged too when the pull request changes the binaries), which uploads the
   # build tree as test-build-<platform>, and test-platforms.yml, which unpacks it (.github/actions/prepare-tests) and runs the tests.
   # The jobs of a kind share their name, so that the checks read "Build / Linux (x64)", "Test / Linux" and so on, as with one matrix.
   # Windows and macOS are only built when all of the tests run or the binaries are packaged; a change to one part is tested on Linux alone.
@@ -154,7 +154,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build-platforms.yml
     with:
       platform: linux
       stage: build
@@ -169,7 +169,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build-platforms.yml
     with:
       platform: linux
       stage: package
@@ -183,7 +183,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build-platforms.yml
     with:
       platform: windows
       stage: build
@@ -198,7 +198,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build-platforms.yml
     with:
       platform: windows
       stage: package
@@ -212,7 +212,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/build-platforms.yml
     with:
       platform: macos
       packages: ${{ needs.changes.outputs.packages == 'true' }}
@@ -301,7 +301,7 @@ jobs:
           .github/scripts/test-comment.sh post "$NUMBER" "$SHA" comment.md
 
   # A check to require that covers Linux and Windows: the jobs of the build only exist when something is built (a pull request that only
-  # changes documentation skips the calls of build.yml, and then its checks are never reported, which would leave a required check pending
+  # changes documentation skips the calls of build-platforms.yml, and then its checks are never reported, which would leave a required check pending
   # forever). This job always runs, and fails when the build, the packages or a test of Linux or Windows failed. macOS is left out on purpose: its runners
   # are often unavailable for hours, and this job would wait for them. Its results are in "Build / macOS (universal)" and "Test / macOS",
   # which fail the run when they fail, but do not hold back this check. "Test / Linux" and "Test / Windows" can be required instead of this.

@@ -2,7 +2,7 @@ name: Test platforms
 
 # The tests of one platform for the Test workflow (test.yml), which calls this once for each test platform, so that each platform only waits
 # for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The job is named after the platform, so
-# that the checks read "Test / Linux", "Test / Windows" and "Test / macOS". It runs ctest on the build tree that build.yml uploaded for its
+# that the checks read "Test / Linux", "Test / Windows" and "Test / macOS". It runs ctest on the build tree that build-platforms.yml uploaded for its
 # platform (.github/actions/prepare-tests).
 #
 # The job always reports, so that "Test / Linux" and "Test / Windows" can be required checks: when there is nothing to test on the platform
@@ -70,7 +70,7 @@ jobs:
         if: env.RUN == 'true'
       - name: Check out the submodules
         if: env.RUN == 'true'
-        # All of them, shallow, like in build.yml. The tests compile the original samples and games of third_party/blitz3d and third_party/blitzplus_msvc2017.
+        # All of them, shallow, like in build-platforms.yml. The tests compile the original samples and games of third_party/blitz3d and third_party/blitzplus_msvc2017.
         run: git submodule update --init --depth 1 --jobs 8
       - name: Install dependencies (Linux)
         if: env.RUN == 'true' && matrix.label == 'Linux'
@@ -120,7 +120,7 @@ jobs:
         # blitzcc links the programs of the tests with clang, for the MinGW target.
         if: env.RUN == 'true' && matrix.label == 'Windows'
         uses: ./.github/actions/setup-mingw
-      - name: Pin Python (Windows, same version as the build, see build.yml)
+      - name: Pin Python (Windows, same version as the build, see build-platforms.yml)
         if: env.RUN == 'true' && matrix.label == 'Windows'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:

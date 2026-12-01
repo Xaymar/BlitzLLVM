@@ -23,7 +23,7 @@ npx vsce package
 code --install-extension blitzllvm-0.1.0.vsix
 ```
 
-CI packages it in the `vscode` job of `.github/workflows/build.yml`, with the first three numbers of the build version as the version of the `.vsix`.
+CI packages it in the `vscode` job of `.github/workflows/build-platforms.yml`, with the first three numbers of the build version as the version of the `.vsix`.
 
 `blitz-lsp` is built together with the other programs (`cmake --build <build> --target lsp`). The extension does not contain it; it looks for it as described in `README.md`. A `bin/` folder next to the extension's `src/` folder is also searched, which is handy while developing.
 
