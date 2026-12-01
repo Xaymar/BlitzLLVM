@@ -5,7 +5,8 @@ name: Build
 # A call builds every platform of the matrix below, except without 'packages': then only the ones with a "test" entry (Linux, Windows and
 # macOS) are built, as the others would only be built to be packaged. With 'platform' a call builds (and packages) only that platform: the
 # Test workflow calls this once per platform, so that a platform that waits for a runner (macOS) holds back nothing but its own tests.
-# With 'tests' those also upload their build tree for the Test workflow.
+# With 'stage' a call only builds, or only packages what an earlier call of the same run built, so that the tests do not wait for the
+# packages. With 'tests' those also upload their build tree for the Test workflow.
 on:
   workflow_call:
     inputs:
@@ -29,6 +30,10 @@ on:
         description: 'Only build one platform: linux, windows or macos, with its packages (the second architecture, the Flatpaks and the VS Code extension go with linux). Empty: every platform'
         type: string
         default: ''
+      stage:
+        description: 'Only run part of the jobs: build (the platforms, without the jobs that package the second architecture, the Flatpaks and the VS Code extension) or package (only those jobs, from the builds that an earlier call in the same run uploaded). Empty: both'
+        type: string
+        default: ''
       tests:
         description: 'Also configure the tests that need a window and a GPU, and upload the build tree for the Test workflow as test-build-<platform>'
         type: boolean
@@ -41,6 +46,7 @@ jobs:
   build:
     # "Platform (architecture)": the checks read "Build / Windows (x64)" and so on.
     name: ${{ matrix.title }}
+    if: inputs.stage != 'package'
     strategy:
       # One platform failing fails the whole run: the other platforms are cancelled instead of building to the end.
       fail-fast: true
@@ -642,8 +648,9 @@ jobs:
     # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
     # the packages: the test platforms are all in 'build'.
     needs: build
-    # Not for a call that only builds macOS, which has no second architecture (its matrix would be empty).
-    if: inputs.packages && inputs.platform != 'macos'
+    # Not for a call that only builds macOS, which has no second architecture (its matrix would be empty). With 'stage' package the job
+    # 'build' is skipped (an earlier call of the run made the builds), so only a failed or cancelled build stops it.
+    if: ${{ !cancelled() && needs.build.result != 'failure' && inputs.packages && inputs.platform != 'macos' && inputs.stage != 'build' }}
     strategy:
       fail-fast: true
       matrix:
@@ -661,7 +668,7 @@ jobs:
     name: Flatpak (${{ matrix.title }})
     # One compiler Flatpak and one runtime extension per architecture (a Flatpak holds one). Each holds the runtime of both architectures, so
     # it can make programs for both; only the shared libraries of its own architecture are in the extension.
-    if: inputs.packages && (inputs.platform == '' || inputs.platform == 'linux')
+    if: ${{ !cancelled() && needs.build.result != 'failure' && inputs.packages && (inputs.platform == '' || inputs.platform == 'linux') && inputs.stage != 'build' }}
     needs: build
     strategy:
       fail-fast: true
@@ -771,7 +778,7 @@ jobs:
     name: VS Code extension
     # The extension is the same on every platform, so it is built once, next to the matrix of the platforms, and only with the packages
     # (with the Linux call when the platforms are built one by one).
-    if: inputs.packages && (inputs.platform == '' || inputs.platform == 'linux')
+    if: inputs.packages && (inputs.platform == '' || inputs.platform == 'linux') && inputs.stage != 'build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
