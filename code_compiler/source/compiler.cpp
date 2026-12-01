@@ -817,6 +817,7 @@ namespace {
 		{ "forbid-gosub", &blitz::compiler::forbid_gosub, "forbids Gosub, so subroutines are Functions", "allows Gosub like the original" },
 		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
+		{ "forbid-lossy-strings", &blitz::compiler::forbid_lossy_strings, "forbids strings with characters that a String can't hold", "turns those characters into '?' with a warning" },
 	};
 
 	feature const* find_feature(std::string const& name)

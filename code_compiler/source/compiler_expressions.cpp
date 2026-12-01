@@ -81,6 +81,11 @@ void blitz::compiler::warn_lossy_string(ast::literal const* node)
 		seen.push_back(code);
 		names += (names.empty() ? "" : ", ") + std::string("'") + blitz::utility::utf8_encode(code) + "' (" + blitz::format("U+%04X", unsigned(code)) + ")";
 	}
+	if (forbid_lossy_strings) {
+		throw err(node->where, "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold: " + names +
+		                           ". A String ($) holds Windows-1252, so this is not allowed in modern mode (forbid-lossy-strings). Write the text without them, or turn it off "
+		                           "with ;#pragma no-forbid-lossy-strings to get '?' instead.");
+	}
 	warn(node->where, "lossy-string-literal",
 		 "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
 		 "A String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write the text without "
