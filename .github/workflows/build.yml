@@ -3,7 +3,9 @@ name: Build
 # The build and packaging of all platforms, for the Nightly workflow (which publishes the result), the Release workflow (with 'clean') and the Test workflow (which builds pull requests and tests them). The caller decides what to do with the
 # artifacts, which are named blitzllvm-<version>-<platform> and, for the Linux and macOS packages, blitzllvm-<version>-<platform>-packages.
 # A call builds every platform of the matrix below, except without 'packages': then only the ones with a "test" entry (Linux, Windows and
-# macOS) are built, as the others would only be built to be packaged. With 'tests' those also upload their build tree for the Test workflow.
+# macOS) are built, as the others would only be built to be packaged. With 'platform' a call builds (and packages) only that platform: the
+# Test workflow calls this once per platform, so that a platform that waits for a runner (macOS) holds back nothing but its own tests.
+# With 'tests' those also upload their build tree for the Test workflow.
 on:
   workflow_call:
     inputs:
@@ -27,6 +29,10 @@ on:
         description: 'Without packages: build all the test platforms. Off builds Linux alone (a change that only some of the tests depend on is tested on Linux alone)'
         type: boolean
         default: true
+      platform:
+        description: 'Only build one platform: linux, windows or macos, with its packages (the second architecture, the Flatpaks and the VS Code extension go with linux). Empty: every platform'
+        type: string
+        default: ''
       tests:
         description: 'Also configure the tests that need a window and a GPU, and upload the build tree for the Test workflow as test-build-<platform>'
         type: boolean
@@ -55,7 +61,9 @@ jobs:
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages (all test
         # platforms, or Linux alone with 'all-tests' off),
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
+        # With 'platform' only the entries of that platform are built (with packages: Linux also builds its arm64 Flatpak and the
+        # .tar.gz), so that the Test workflow can build and test each platform on its own.
+        include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || (inputs.all-tests && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
     runs-on: ${{ matrix.os }}
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
     steps: &platform-steps
@@ -638,13 +646,14 @@ jobs:
     # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
     # the packages: the test platforms are all in 'build'.
     needs: build
-    if: inputs.packages
+    # Not for a call that only builds macOS, which has no second architecture (its matrix would be empty).
+    if: inputs.packages && inputs.platform != 'macos'
     strategy:
       fail-fast: true
       matrix:
         # The same keys as the matrix of 'build'; "package" names the packages that the job makes. (An expression like there, so that the keys
         # this matrix lacks are known to be empty; without the packages the job does not run.)
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]') }}
+        include: ${{ fromJSON((inputs.platform == 'windows' && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"}]') || (inputs.platform == 'linux' && '[{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]') || (inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]')) }}
     runs-on: ${{ matrix.os }}
     # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
     permissions:
@@ -656,7 +665,7 @@ jobs:
     name: Flatpak (${{ matrix.title }})
     # One compiler Flatpak and one runtime extension per architecture (a Flatpak holds one). Each holds the runtime of both architectures, so
     # it can make programs for both; only the shared libraries of its own architecture are in the extension.
-    if: inputs.packages
+    if: inputs.packages && (inputs.platform == '' || inputs.platform == 'linux')
     needs: build
     strategy:
       fail-fast: true
@@ -764,8 +773,9 @@ jobs:
 
   vscode:
     name: VS Code extension
-    # The extension is the same on every platform, so it is built once, next to the matrix of the platforms, and only with the packages.
-    if: inputs.packages
+    # The extension is the same on every platform, so it is built once, next to the matrix of the platforms, and only with the packages
+    # (with the Linux call when the platforms are built one by one).
+    if: inputs.packages && (inputs.platform == '' || inputs.platform == 'linux')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
