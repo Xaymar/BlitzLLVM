@@ -1,8 +1,8 @@
 name: Test platforms
 
 # The tests of one platform for the Build workflow (build.yml), which calls this once for each test platform, so that each platform only waits
-# for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The job is named after the platform, and
-# the caller's job names the platform too ("Linux tests / Linux"). It runs ctest on the build tree that build-platforms.yml uploaded for its
+# for its own build (a macOS build that waits for a runner holds back nothing but the macOS tests). The caller's job is named after the platform,
+# so the checks read "Linux / Test" and so on. It runs ctest on the build tree that build-platforms.yml uploaded for its
 # platform (.github/actions/prepare-tests).
 #
 # The job reports whenever it is called: when there is nothing to test on the platform (nothing the tests depend on changed, or Windows
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.label }}
+    name: Test
     # Without tests (also when the build failed or was cancelled) the job only says so, on the cheapest runner, so that it never waits for a
     # runner of the platform (GitHub cancels a macOS build that no runner picked up, and the test job would then queue for one too).
     runs-on: ${{ inputs.run && inputs.build == 'success' && matrix.os || 'ubuntu-latest' }}

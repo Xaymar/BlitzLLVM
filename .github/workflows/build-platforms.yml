@@ -45,7 +45,7 @@ permissions:
 jobs:
   build:
     # "Platform (architecture)": the checks read "Build / Windows (x64)" and so on.
-    name: ${{ matrix.title }}
+    name: ${{ inputs.platform != '' && matrix.task || matrix.title }}
     if: inputs.stage != 'package'
     strategy:
       # One platform failing fails the whole run: the other platforms are cancelled instead of building to the end.
@@ -54,7 +54,8 @@ jobs:
       # time, so that other pull requests can run too. The platforms that run the tests are first in the list, so they start first.
       max-parallel: 3
       matrix:
-        # "title" is the name of the job, the platform and the architecture.
+        # "title" is the name of the job, the platform and the architecture. "task" is its name when a call builds one platform: the caller's
+        # job is named after the platform, so the checks read "Linux / Build (x64)" instead of "Linux / Linux (x64)".
         # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
         # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
         # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
@@ -65,7 +66,7 @@ jobs:
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
         # With 'platform' only the entries of that platform are built (with packages: Linux also builds its arm64 Flatpak and the
         # .tar.gz), so that the Build workflow can build and test each platform on its own.
-        include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
+        include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"linux-arm64","title":"Linux (arm64)","task":"Build (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","task":"Build (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
     runs-on: ${{ matrix.os }}
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
     steps: &platform-steps
@@ -643,7 +644,7 @@ jobs:
           done
 
   package:
-    name: ${{ matrix.title }}
+    name: ${{ inputs.platform != '' && matrix.task || matrix.title }}
     # The second architecture of Windows and of the Linux .tar.gz, which needs the build of the first (the job 'build'), and makes the packages of
     # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
     # the packages: the test platforms are all in 'build'.
@@ -656,7 +657,7 @@ jobs:
       matrix:
         # The same keys as the matrix of 'build'; "package" names the packages that the job makes. (An expression like there, so that the keys
         # this matrix lacks are known to be empty; without the packages the job does not run.)
-        include: ${{ fromJSON((inputs.platform == 'windows' && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"}]') || (inputs.platform == 'linux' && '[{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]') || (inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]')) }}
+        include: ${{ fromJSON((inputs.platform == 'windows' && '[{"name":"windows-arm64","title":"Windows (arm64)","task":"Build (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"}]') || (inputs.platform == 'linux' && '[{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","task":"Build .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]') || (inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","task":"Build (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","task":"Build .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]')) }}
     runs-on: ${{ matrix.os }}
     # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
     permissions:

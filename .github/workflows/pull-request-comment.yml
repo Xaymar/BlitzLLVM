@@ -65,7 +65,7 @@ jobs:
             STATE=pending
           else
             # The result is the one of the builds, not of the tests: a failing test does not make the build fail.
-            if [ "$(gh api --paginate "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.name | test(" (build|packages) / ")) | select(.conclusion == "failure")] | length' | awk '{s += $1} END {print s + 0}')" != 0 ]; then
+            if [ "$(gh api --paginate "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.name | test("^(Linux|Windows|macOS) / ") and (test(" / (Test|Result)$") | not)) | select(.conclusion == "failure")] | length' | awk '{s += $1} END {print s + 0}')" != 0 ]; then
               STATE=failure
             else
               case "$CONCLUSION" in
