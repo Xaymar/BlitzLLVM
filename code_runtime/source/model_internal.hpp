@@ -179,7 +179,7 @@ namespace bb::models {
 	/** Reads the 3D Studio model in the data into the model. False if it is not one. */
 	bool read_3ds(const uint8_t* data, size_t size, model& m);
 	/** Reads the DirectX model (text, binary or compressed) in the data into the model, with the matrix of LoaderMatrix (nine floats, or null). False if it is not one. */
-	bool read_x(const uint8_t* data, size_t size, model& m, const float* matrix);
+	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix);
 	/** Reads the glTF 2.0 model (.gltf as JSON or .glb as binary) in the data into the model. The path is the file that it came from, which names the buffers and pictures next to it. False if it is not one. */
 	bool read_gltf(const char* path, const uint8_t* data, size_t size, model& m);
 } // namespace bb::models

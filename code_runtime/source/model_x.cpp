@@ -1005,18 +1005,9 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	const float epsilon = 0.000001f;
 
-	void cross3(const float* a, const float* b, float* out)
+	void normalize3(vector3& v)
 	{
-		out[0] = a[1] * b[2] - a[2] * b[1];
-		out[1] = a[2] * b[0] - a[0] * b[2];
-		out[2] = a[0] * b[1] - a[1] * b[0];
-	}
-
-	float dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-
-	void normalize3(float* v)
-	{
-		float l = sqrtf(dot3(v, v));
+		float l = length(v);
 		if (l > 0) {
 			v[0] /= l;
 			v[1] /= l;
@@ -1024,32 +1015,17 @@ namespace {
 		}
 	}
 
-	// A matrix as three columns, like the matrix of LoaderMatrix.
-	void multiply3(const float* a, const float* b, float* out)
-	{
-		blitzllvm::matrix3x3 r = blitzllvm::matrix3x3::from(a) * blitzllvm::matrix3x3::from(b);
-		memcpy(out, r.values, sizeof(r.values));
-	}
-
-	void transform3(const float* a, const float* v, float* out)
-	{
-		vector3 r = blitzllvm::matrix3x3::from(a) * vector3::from(v);
-		memcpy(out, r.data(), sizeof(r));
-	}
-
 	// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
-	void cofactor3(const float* a, float* out)
+	matrix3x3 cofactor3(matrix3x3 const& a)
 	{
-		cross3(a + 3, a + 6, out);
-		cross3(a + 6, a, out + 3);
-		cross3(a, a + 3, out + 6);
+		vector3   x = cross(a.column(1), a.column(2)), y = cross(a.column(2), a.column(0)), z = cross(a.column(0), a.column(1));
+		return { x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2] };
 	}
 
-	bool inverse3(const float* a, float* out)
+	bool inverse3(matrix3x3 const& a, matrix3x3& out)
 	{
-		matrix3x3 c;
-		cofactor3(a, c.data());
-		float det = dot3(a, c.data());
+		matrix3x3 c   = cofactor3(a);
+		float     det = dot(a.column(0), c.column(0));
 		if (fabsf(det) < 1e-20f) {
 			return false;
 		}
@@ -1102,22 +1078,22 @@ namespace {
 			made.release();
 		}
 
-		void set_matrix(const float* matrix)
+		void set_matrix(matrix3x3 const* matrix)
 		{
 			if (!matrix) {
 				return;
 			}
 			matrix3x3 identity = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-			if (!memcmp(matrix, identity.data(), sizeof(identity))) {
+			if (!memcmp(matrix->data(), identity.data(), sizeof(identity))) {
 				return;
 			}
-			memcpy(conv.data(), matrix, sizeof(conv));
-			cofactor3(conv.data(), conv_cofactor.data());
-			if (!inverse3(conv.data(), conv_inverse.data())) {
+			conv          = *matrix;
+			conv_cofactor = cofactor3(conv);
+			if (!inverse3(conv, conv_inverse)) {
 				return;
 			}
 			convert = true;
-			flip    = dot3(conv.data(), conv_cofactor.data()) < 0;
+			flip    = dot(conv.column(0), conv_cofactor.column(0)) < 0;
 		}
 
 		int add_node(int parent, const char* name)
@@ -1237,7 +1213,7 @@ namespace {
 				vector3     p = { number(mesh, at), number(mesh, at + 1), number(mesh, at + 2) };
 				at += 3;
 				if (convert) {
-					transform3(conv.data(), p.data(), info.pos.data());
+					info.pos = conv * p;
 				} else {
 					info.pos = p;
 				}
@@ -1305,9 +1281,9 @@ namespace {
 						for (uint32_t v = 0; v < vertices; v++) {
 							vector3 n = { number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3) };
 							if (convert) {
-								transform3(conv_cofactor.data(), n.data(), n.data());
+								n = conv_cofactor * n;
 							}
-							normalize3(n.data());
+							normalize3(n);
 							node.vertices[base + v].normal = n;
 						}
 						normals = true;
@@ -1353,10 +1329,9 @@ namespace {
 			if (convert) {
 				// conv * frame * inverse(conv)
 				matrix3x3 a = { m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10] };
-				multiply3(conv.data(), a.data(), a.data());
-				multiply3(a.data(), conv_inverse.data(), a.data());
+				a = conv * a * conv_inverse;
 				vector3 t = { m4[12], m4[13], m4[14] };
-				transform3(conv.data(), t.data(), t.data());
+				t = conv * t;
 				m4[0] = a[0]; m4[1] = a[1]; m4[2] = a[2];
 				m4[4] = a[3]; m4[5] = a[4]; m4[6] = a[5];
 				m4[8] = a[6]; m4[9] = a[7]; m4[10] = a[8];
@@ -1449,8 +1424,8 @@ namespace {
 								half = -half;
 							}
 							vector3 axis = { q.q[1], q.q[2], q.q[3] };
-							transform3(conv.data(), axis.data(), axis.data());
-							normalize3(axis.data());
+							axis = conv * axis;
+							normalize3(axis);
 							float s = sinf(half);
 							q.q[0] = cosf(half);
 							q.q[1] = axis[0] * s;
@@ -1465,14 +1440,14 @@ namespace {
 				} else if ((type == 1) && (n == 3)) {
 					key3 s = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv.data(), s.v.data(), s.v.data());
+						s.v = conv * s.v;
 					}
 					for (int i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
 					put_key(node.scale_keys, s);
 				} else if ((type == 2) && (n == 3)) {
 					key3 p = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
 					if (convert) {
-						transform3(conv.data(), p.v.data(), p.v.data());
+						p.v = conv * p.v;
 					}
 					put_key(node.pos_keys, p);
 				}
@@ -1526,7 +1501,7 @@ namespace {
 	}
 } // namespace
 
-bool read_x(const uint8_t* data, size_t size, model& m, const float* matrix)
+bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 {
 	if ((size < 16) || memcmp(data, "xof ", 4)) {
 		return false;

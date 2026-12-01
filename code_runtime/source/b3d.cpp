@@ -284,7 +284,7 @@ namespace {
 				turned = x_matrix_set;
 				matrix = x_matrix;
 			}
-			ok = read_x(data, got, m, turned ? matrix.data() : nullptr);
+			ok = read_x(data, got, m, turned ? &matrix : nullptr);
 		} else if (looks_like_gltf(data, got)) {
 			ok = read_gltf(path, data, got, m);
 		}

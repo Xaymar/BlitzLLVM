@@ -80,7 +80,7 @@ namespace bb {
 		return copy; // It stands still, whatever the original is doing.
 	}
 
-	static void normalize(float* v)
+	static void normalize(vector3& v)
 	{
 		float length = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (length > 1e-12f) {
@@ -157,7 +157,7 @@ namespace bb {
 			v.y            = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
 			v.z            = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
 			vector3 n      = { (nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2] };
-			normalize(n.data());
+			normalize(n);
 			v.set_normal(n);
 		}
 		surf.dirty       = true;
@@ -385,7 +385,7 @@ namespace {
 			for (int i = 0; i < d->verts; i++) {
 				vector3 n;
 				memcpy(n.data(), sums.data + size_t(corners[uint32_t(i)].vertex) * 3, sizeof(n));
-				normalize(n.data());
+				normalize(n);
 				memcpy(normals + i * 3, n.data(), sizeof(n));
 			}
 			sums.release();
