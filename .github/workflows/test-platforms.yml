@@ -56,16 +56,43 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils spirv-cross spirv-tools glslang-tools
-      - name: Install a software Vulkan driver (Windows)
-        # The Vulkan loader (vulkan-1.dll) and Mesa's lavapipe (Vulkan on the CPU, like llvmpipe on Linux), which the action registers as a driver.
+      - name: Install the Vulkan loader (Windows)
+        # The Vulkan loader (vulkan-1.dll). The software driver comes from the next step.
         if: env.RUN == 'true' && matrix.label == 'Windows'
         uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
         with:
           install_runtime_only: true
           install_runtime: true
-          install_lavapipe: true
           # The action reads release information from the GitHub API, which answered 503 for the runners without a token.
           github_token: ${{ github.token }}
+      - name: Install a software Vulkan driver (Windows)
+        # Mesa's lavapipe (Vulkan on the CPU, like llvmpipe on Linux), from the Windows builds of Mesa by pal1000/mesa-dist-win. The
+        # lavapipe of the action above is Mesa 25.2.5, whose vkAcquireNextImageKHR now and then reads address 0 when the CPU is busy
+        # (Irkela, 4 cores, 8 runs at once, 200 runs: 9 to 19 crashes with three different builds of 25.2.5, none with 26.2.4, 26.2.8 or
+        # 26.3.1). Its driver manifest names the library relative to itself, which the loader does not take, so one is written and
+        # registered.
+        if: env.RUN == 'true' && matrix.label == 'Windows'
+        env:
+          MESA_VERSION: '26.2.8'
+          MESA_SHA256: 'e4d6da116961fc5ab94c0b94ec3717a2f1c6fb93571d39f7544a20bb56c13c53'
+        run: |
+          ARCHIVE="$RUNNER_TEMP/mesa3d-$MESA_VERSION-release-msvc.7z"
+          curl -fsSL --retry 5 --retry-all-errors -o "$ARCHIVE" "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_VERSION/mesa3d-$MESA_VERSION-release-msvc.7z"
+          # Read from stdin: Git Bash puts a backslash before the hash of a file whose name holds one.
+          HASH=$(sha256sum < "$ARCHIVE" | cut -d' ' -f1)
+          if [ "$HASH" != "$MESA_SHA256" ]; then
+            echo "::error::$(basename "$ARCHIVE") has sha256 $HASH, expected $MESA_SHA256"
+            exit 1
+          fi
+          rm -rf /c/lavapipe && mkdir -p /c/lavapipe/bin /c/lavapipe/share/vulkan/icd.d
+          7z e -y -o"$(cygpath -w /c/lavapipe/bin)" "$(cygpath -w "$ARCHIVE")" x64/vulkan_lvp.dll > /dev/null
+          test -f /c/lavapipe/bin/vulkan_lvp.dll
+          printf '{ "file_format_version": "1.0.1", "ICD": { "library_path": "C:\\\\lavapipe\\\\bin\\\\vulkan_lvp.dll", "library_arch": "64", "api_version": "1.4.354" } }\n' > /c/lavapipe/share/vulkan/icd.d/lvp_icd.x86_64.json
+          cat /c/lavapipe/share/vulkan/icd.d/lvp_icd.x86_64.json
+          # The loader ignores VK_DRIVER_FILES in a process with administrator rights, which the runner gives every process, and
+          # only reads the drivers of the registry there.
+          MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v 'C:\lavapipe\share\vulkan\icd.d\lvp_icd.x86_64.json' /t REG_DWORD /d 0 /f
+          MSYS_NO_PATHCONV=1 reg query 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers'
       - name: Set up llvm-mingw (Windows)
         # blitzcc links the programs of the tests with clang, for the MinGW target.
         if: env.RUN == 'true' && matrix.label == 'Windows'
@@ -152,7 +179,9 @@ jobs:
         if: env.RUN == 'true' && matrix.label == 'Windows'
         working-directory: build/code_compiler
         env:
-          VK_DRIVER_FILES: C:\lavapipe\share\vulkan\icd.d\lvp_icd.x86_64.json
+          # Vulkan, so that a driver that does not load ends the tests with an error instead of them drawing with Direct3D 11 (WARP).
+          BLITZLLVM_RENDERER: vulkan
+          VK_LOADER_DEBUG: error,warn
         run: |
           SELECTED=(); [ "$MODE" = partial ] && SELECTED=(--tests-from-file "$RUNNER_TEMP/selected.txt")
           LE=(); [ -n "$LEAVE_OUT" ] && LE=(-LE "$LEAVE_OUT")
