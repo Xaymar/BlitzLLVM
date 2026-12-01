@@ -136,7 +136,7 @@ namespace {
 	// picture to the clip space of the one before. The shift of the two pictures is left in on purpose: the same pixel
 	// of both looks at two different places in it, which is what the second sample is. Returns false if the matrix can
 	// not be inverted.
-	bool reprojection(slot const& s, const float* vp, const double* origin, float* out)
+	bool reprojection(slot const& s, matrix4x4 const& vp, const double* origin, matrix4x4& out)
 	{
 		double now[16], before[16], inverse[16], move[16], a[16], b[16];
 		for (int i = 0; i < 16; i++) {
@@ -390,7 +390,7 @@ namespace bb::gfx {
 		return plan;
 	}
 
-	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh, const float* vp, const double* origin, bool masked)
+	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh, matrix4x4 const& vp, const double* origin, bool masked)
 	{
 		(void)target_handle;
 		antialias_record record = {};
@@ -406,10 +406,10 @@ namespace bb::gfx {
 		record.phase            = plan.phase;
 		if (record.temporal) {
 			slot& s = slots[plan.slot];
-			if (continues(s, vw, vh) && reprojection(s, vp, origin, record.reproject.data())) {
+			if (continues(s, vw, vh) && reprojection(s, vp, origin, record.reproject)) {
 				record.history_weight = 0.5f;
 			}
-			memcpy(s.vp.data(), vp, sizeof(s.vp));
+			s.vp = vp;
 			memcpy(s.origin, origin, sizeof(s.origin));
 			s.phase     = plan.phase;
 			s.serial    = frame_serial;
