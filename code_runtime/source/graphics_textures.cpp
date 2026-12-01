@@ -687,7 +687,7 @@ namespace bb::gfx {
 			// What the file has is not kept in memory too: after a lost device the file is read again.
 			image_recipe* recipe = entry.image.recipe;
 			SDL_PathInfo  info;
-			if (recipe && entry.file && (recipe->kind != image_recipe::content::blank) && !recipe->data.empty() && SDL_GetPathInfo(bb_native_path(entry.file), &info) && (info.type == SDL_PATHTYPE_FILE)) {
+			if (recipe && entry.file && (recipe->kind != image_recipe::content::blank) && !recipe->data.empty() && SDL_GetPathInfo(bb_utf8_path(entry.file), &info) && (info.type == SDL_PATHTYPE_FILE)) {
 				recipe->from_file  = true;
 				recipe->file       = entry.file;
 				recipe->file_flags = flags;
@@ -706,7 +706,7 @@ namespace bb::gfx {
 		picture      source;
 		prepared_texture prepared;
 		recipe.data.clear();
-		if (!SDL_GetPathInfo(bb_native_path(recipe.file.c_str()), &info) || (info.type != SDL_PATHTYPE_FILE)) {
+		if (!SDL_GetPathInfo(bb_utf8_path(recipe.file.c_str()), &info) || (info.type != SDL_PATHTYPE_FILE)) {
 			problem = "the file is gone";
 		} else if (!load_picture(recipe.file.c_str(), source)) {
 			problem = "the file can't be read as a picture";

@@ -756,7 +756,7 @@ namespace bb::gfx {
 			return 0;
 		}
 		open_codec_libraries(); // Before another thread can look for the encoders.
-		std::string path = std::string(static_cast<const char*>(bb_native_path(file)));
+		std::string path = std::string(static_cast<const char*>(bb_utf8_path(file)));
 		std::string title = save_title();
 		if (!save_async_enabled()) {
 			std::string error;
