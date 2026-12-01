@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the comment that lists every test with its Debug and Release result (see test.yml).
+"""Renders the comment that lists every test with its Debug and Release result (see build.yml).
 
   test-report.py --state pending|done|skipped|cancelled|failed --sha SHA [--run-url URL]
                  [--platform NAME=ctest-tests.json,ctest-junit.xml,skipped.json]...

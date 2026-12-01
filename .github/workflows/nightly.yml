@@ -32,7 +32,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # The platforms, packages and their checks are in build-platforms.yml, which the Test workflow uses as well.
+    # The platforms, packages and their checks are in build-platforms.yml, which the Build workflow uses as well.
     uses: ./.github/workflows/build-platforms.yml
 
   release:

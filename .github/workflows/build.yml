@@ -1,4 +1,4 @@
-name: Test
+name: Build
 
 # Builds the pull request and runs the whole test suite on Linux, Windows and macOS (the jobs "Test / Linux", "Test / Windows" and "Test / macOS", in test-platforms.yml),
 # including the tests that need a window and a GPU (the ones ending in _pixels, the GUI and the close prompt tests). There is no GPU on the

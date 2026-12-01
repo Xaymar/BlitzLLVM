@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # The platforms, packages and their checks are in build-platforms.yml, which the Nightly and Test workflows use as well.
+    # The platforms, packages and their checks are in build-platforms.yml, which the Nightly and Build workflows use as well.
     uses: ./.github/workflows/build-platforms.yml
     with:
       clean: true

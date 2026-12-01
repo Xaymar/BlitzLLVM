@@ -1,12 +1,12 @@
 name: Build platforms
 
-# The build and packaging of all platforms, for the Nightly workflow (which publishes the result), the Release workflow (with 'clean') and the Test workflow (which builds pull requests and tests them). The caller decides what to do with the
+# The build and packaging of all platforms, for the Nightly workflow (which publishes the result), the Release workflow (with 'clean') and the Build workflow (which builds pull requests and tests them). The caller decides what to do with the
 # artifacts, which are named blitzllvm-<version>-<platform> and, for the Linux and macOS packages, blitzllvm-<version>-<platform>-packages.
 # A call builds every platform of the matrix below, except without 'packages': then only the ones with a "test" entry (Linux, Windows and
 # macOS) are built, as the others would only be built to be packaged. With 'platform' a call builds (and packages) only that platform: the
-# Test workflow calls this once per platform, so that a platform that waits for a runner (macOS) holds back nothing but its own tests.
+# Build workflow calls this once per platform, so that a platform that waits for a runner (macOS) holds back nothing but its own tests.
 # With 'stage' a call only builds, or only packages what an earlier call of the same run built, so that the tests do not wait for the
-# packages. With 'tests' those also upload their build tree for the Test workflow.
+# packages. With 'tests' those also upload their build tree for the Build workflow.
 on:
   workflow_call:
     inputs:
@@ -35,7 +35,7 @@ on:
         type: string
         default: ''
       tests:
-        description: 'Also configure the tests that need a window and a GPU, and upload the build tree for the Test workflow as test-build-<platform>'
+        description: 'Also configure the tests that need a window and a GPU, and upload the build tree for the Build workflow as test-build-<platform>'
         type: boolean
         default: false
 
@@ -58,13 +58,13 @@ jobs:
         # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
         # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
         # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
-        # built without packages, and tested by the Test workflow (the Linux tests run the very build that is packaged).
+        # built without packages, and tested by the Build workflow (the Linux tests run the very build that is packaged).
         # The second architecture of Windows and of the .tar.gz is built by the job 'package' (after this one), which also makes their packages.
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages and for a
         # single platform,
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
         # With 'platform' only the entries of that platform are built (with packages: Linux also builds its arm64 Flatpak and the
-        # .tar.gz), so that the Test workflow can build and test each platform on its own.
+        # .tar.gz), so that the Build workflow can build and test each platform on its own.
         include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
     runs-on: ${{ matrix.os }}
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
@@ -228,7 +228,7 @@ jobs:
           python=$(command -v python3 || command -v python)
           "$python" tools/check_no_fma.py --require ${ARCH:+--arch "$ARCH"} $libraries
       - name: Keep the build for the tests
-        # The Test workflow runs ctest on this tree instead of building again. Without the objects and the dependencies' sources (the runtime
+        # The Build workflow runs ctest on this tree instead of building again. Without the objects and the dependencies' sources (the runtime
         # and everything the tests run are in the tree), as a tar file because artifacts lose the permissions of the files.
         if: inputs.tests && matrix.test
         shell: bash
@@ -241,7 +241,7 @@ jobs:
         with:
           name: test-build-${{ matrix.name }}
           path: ${{ runner.temp }}/test-build.tgz
-          # Only for the Test workflow of this run.
+          # Only for the Build workflow of this run.
           retention-days: 1
           compression-level: 0
       - name: Package
