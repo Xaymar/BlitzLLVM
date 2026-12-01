@@ -16,6 +16,12 @@
 #include "files_internal.h"
 #include "memory.h"
 #include "text_1252.h"
+#if defined(_WIN32)
+#include <knownfolders.h>
+#include <shlobj.h>
+#else
+#include <pwd.h>
+#endif
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
 #include <sys/utsname.h>
@@ -99,6 +105,123 @@ static const char* bb_app_dir(void)
 	}
 	return bb_copy_system_path(buffer, length);
 }
+
+// The folders of the user: where a program keeps its settings, data and cache. A program
+// adds its own folder to these, such as configdir + "My Game/". Each one ends with a separator, also on Windows.
+enum bb_user_folder {
+	BB_FOLDER_HOME,
+	BB_FOLDER_CONFIG,
+	BB_FOLDER_DATA,
+	BB_FOLDER_CACHE,
+};
+
+#if defined(_WIN32)
+// The known folder of Windows, converted to the ANSI code page that the file commands use, like GetModuleFileNameA.
+static const char* bb_user_folder(enum bb_user_folder folder)
+{
+	const KNOWNFOLDERID* id = &FOLDERID_Profile;
+	switch (folder) {
+	case BB_FOLDER_HOME:
+		id = &FOLDERID_Profile;
+		break;
+	case BB_FOLDER_CONFIG: // Settings belong to this machine.
+		id = &FOLDERID_LocalAppData;
+		break;
+	case BB_FOLDER_DATA: // Saves roam with the user to other machines.
+		id = &FOLDERID_RoamingAppData;
+		break;
+	case BB_FOLDER_CACHE: // What Windows recommends for caches, logs and updates.
+		id = &FOLDERID_LocalAppDataLow;
+		break;
+	}
+	PWSTR wide = NULL;
+	char  buffer[MAX_PATH * 4];
+	int   length = 0;
+	if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, NULL, &wide)) && wide) {
+		length = WideCharToMultiByte(CP_ACP, 0, wide, -1, buffer, (int)sizeof(buffer) - 1, NULL, NULL);
+	}
+	CoTaskMemFree(wide);
+	if (length <= 1) {
+		return bb_copy("", 0);
+	}
+	length--; // The NUL.
+	if ((buffer[length - 1] != '\\') && (buffer[length - 1] != '/')) {
+		buffer[length++] = '\\';
+	}
+	return bb_copy(buffer, (size_t)length);
+}
+#else
+// The home folder from $HOME, or from the user database if that is not set. NULL if neither says.
+static const char* bb_home_path(void)
+{
+	const char* home = getenv("HOME");
+	if (home && *home) {
+		return home;
+	}
+	struct passwd* user = getpwuid(getuid());
+	return (user && user->pw_dir && *user->pw_dir) ? user->pw_dir : NULL;
+}
+
+// base (an absolute path) and then rest, with a separator at the end, as Windows-1252. Empty if base is not absolute.
+static const char* bb_user_path(const char* base, const char* rest)
+{
+	if (!base || (base[0] != '/')) {
+		return bb_copy("", 0);
+	}
+	size_t base_length = strlen(base);
+	size_t rest_length = rest ? strlen(rest) : 0;
+	char*  path        = (char*)bb_malloc(base_length + rest_length + 3);
+	memcpy(path, base, base_length);
+	size_t length = base_length;
+	if (rest_length) {
+		if (path[length - 1] != '/') {
+			path[length++] = '/';
+		}
+		memcpy(path + length, rest, rest_length);
+		length += rest_length;
+	}
+	if (path[length - 1] != '/') {
+		path[length++] = '/';
+	}
+	const char* result = bb_copy_system_path(path, length);
+	bb_free(path);
+	return result;
+}
+
+// An XDG base directory: the variable if it holds an absolute path (the specification says to ignore a relative one),
+// otherwise the default below the home folder.
+static const char* bb_xdg_path(const char* variable, const char* fallback)
+{
+	const char* value = getenv(variable);
+	if (value && (value[0] == '/')) {
+		return bb_user_path(value, NULL);
+	}
+	return bb_user_path(bb_home_path(), fallback);
+}
+
+static const char* bb_user_folder(enum bb_user_folder folder)
+{
+	switch (folder) {
+	case BB_FOLDER_HOME:
+		return bb_user_path(bb_home_path(), NULL);
+#if defined(__APPLE__)
+	case BB_FOLDER_CONFIG:
+	case BB_FOLDER_DATA:
+		return bb_user_path(bb_home_path(), "Library/Application Support");
+	case BB_FOLDER_CACHE:
+		return bb_user_path(bb_home_path(), "Library/Caches");
+#else
+	case BB_FOLDER_CONFIG:
+		return bb_xdg_path("XDG_CONFIG_HOME", ".config");
+	case BB_FOLDER_DATA:
+		return bb_xdg_path("XDG_DATA_HOME", ".local/share");
+	case BB_FOLDER_CACHE:
+		return bb_xdg_path("XDG_CACHE_HOME", ".cache");
+#endif
+	}
+	return bb_copy("", 0);
+}
+#endif
 
 // The name of the processor, as the processor or the system gives it. Empty if there is none.
 static const char* bb_cpu_name(void)
@@ -291,7 +414,8 @@ static const char* bb_ram_size(void)
 
 const char* bb_renderer_name(void); // graphics_backend.cpp
 
-// SystemProperty$(name): tempdir, appdir, windowsdir and systemdir, cpu, os and ram for the machine, runtime and timestamp for the build, and renderer for what draws. Off Windows there is no such thing as the Windows
+// SystemProperty$(name): tempdir, appdir, windowsdir and systemdir, the folders of the user (homedir, configdir, datadir,
+// cachedir), cpu, os and ram for the machine, runtime and timestamp for the build, and renderer for what draws. Off Windows there is no such thing as the Windows
 // folder, so windowsdir is where the system keeps its configuration (/etc/ or /System/ on macOS) and systemdir is
 // where it keeps its libraries (/usr/lib/ or /System/Library/ on macOS). Anything else is an empty string.
 const char* bb_system_property(const char* name)
@@ -309,6 +433,14 @@ const char* bb_system_property(const char* name)
 		return bb_copy_system_path(value, strlen(value));
 	} else if (!strcmp(wanted, "appdir") || !strcmp(wanted, "APPDIR")) {
 		return bb_app_dir();
+	} else if (!strcmp(wanted, "homedir") || !strcmp(wanted, "HOMEDIR")) {
+		return bb_user_folder(BB_FOLDER_HOME);
+	} else if (!strcmp(wanted, "configdir") || !strcmp(wanted, "CONFIGDIR")) {
+		return bb_user_folder(BB_FOLDER_CONFIG);
+	} else if (!strcmp(wanted, "datadir") || !strcmp(wanted, "DATADIR")) {
+		return bb_user_folder(BB_FOLDER_DATA);
+	} else if (!strcmp(wanted, "cachedir") || !strcmp(wanted, "CACHEDIR")) {
+		return bb_user_folder(BB_FOLDER_CACHE);
 	} else if (!strcmp(wanted, "cpu") || !strcmp(wanted, "CPU")) {
 		return bb_cpu_name();
 	} else if (!strcmp(wanted, "os") || !strcmp(wanted, "OS")) {
