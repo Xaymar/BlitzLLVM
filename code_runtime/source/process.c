@@ -15,6 +15,7 @@
 
 #include "files_internal.h"
 #include "memory.h"
+#include "text_1252.h"
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
 #include <sys/utsname.h>
@@ -53,6 +54,19 @@ const char* bb_command_line(void)
 	return out;
 }
 
+// A path of the system as the program knows it: Windows gives Windows-1252 already, elsewhere it is UTF-8.
+static const char* bb_copy_system_path(const char* path, size_t length)
+{
+#if defined(_WIN32)
+	return bb_copy(path, length);
+#else
+	char*       name   = bb_utf8_to_1252(path, length);
+	const char* result = bb_copy(name, strlen(name));
+	bb_free(name);
+	return result;
+#endif
+}
+
 // The folder that the program is in, with a separator at the end.
 static const char* bb_app_dir(void)
 {
@@ -83,7 +97,7 @@ static const char* bb_app_dir(void)
 	if (!length) {
 		return bb_current_dir(); // Nothing is known about where the program is, so this is the best guess.
 	}
-	return bb_copy(buffer, length);
+	return bb_copy_system_path(buffer, length);
 }
 
 // The name of the processor, as the processor or the system gives it. Empty if there is none.
@@ -292,6 +306,7 @@ const char* bb_system_property(const char* name)
 		if (!value) {
 			value = "/tmp";
 		}
+		return bb_copy_system_path(value, strlen(value));
 	} else if (!strcmp(wanted, "appdir") || !strcmp(wanted, "APPDIR")) {
 		return bb_app_dir();
 	} else if (!strcmp(wanted, "cpu") || !strcmp(wanted, "CPU")) {

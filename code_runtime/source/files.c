@@ -14,33 +14,56 @@
 // Files, and the streams that files and directories are.
 //
 // Blitz programs come from Windows, so paths in them use backslashes and don't care about the case of names. Paths
-// are converted to what the system wants where that is possible.
+// are converted to what the system wants where that is possible. Their names are Windows-1252, like all strings of a
+// program: Windows takes them as they are (the ANSI functions, like the original), elsewhere they become UTF-8.
 
 #include "files_internal.h"
 #include "memory.h"
+#include "text_1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Paths
 ////////////////////////////////////////////////////////////////////////////////
 #if !defined(_WIN32)
 #include <dirent.h>
-#include <strings.h>
 #include <unistd.h>
 
-// Finds the name in directory that only differs in case, as Windows would. Returns a copy, or NULL.
+// A Windows-1252 letter in lower case, so that names compare as Windows compares them: É is é, Š is š and Ÿ is ÿ.
+static unsigned char bb_lower_1252(unsigned char c)
+{
+	if (((c >= 'A') && (c <= 'Z')) || ((c >= 0xC0) && (c <= 0xDE) && (c != 0xD7))) {
+		return (unsigned char)(c + 32);
+	}
+	if ((c == 0x8A) || (c == 0x8C) || (c == 0x8E)) {
+		return (unsigned char)(c + 16); // Š, Œ and Ž.
+	}
+	return (c == 0x9F) ? 0xFF : c; // Ÿ.
+}
+
+// Finds the name in directory that only differs in case, as Windows would. Both are UTF-8 and compared as the
+// Windows-1252 names the program knows them by. Returns a copy, or NULL.
 static char* bb_find_name(const char* directory, const char* name)
 {
 	DIR* handle = opendir(directory);
 	if (!handle) {
 		return NULL;
 	}
-	char* found = NULL;
-	for (struct dirent* entry = readdir(handle); entry; entry = readdir(handle)) {
-		if (strcasecmp(entry->d_name, name) == 0) {
-			found = bb_dup(entry->d_name, strlen(entry->d_name));
-			break;
+	char* wanted = bb_utf8_to_1252(name, strlen(name));
+	char* found  = NULL;
+	for (struct dirent* entry = readdir(handle); entry && !found; entry = readdir(handle)) {
+		char*                candidate = bb_utf8_to_1252(entry->d_name, strlen(entry->d_name));
+		const unsigned char* a         = (const unsigned char*)wanted;
+		const unsigned char* b         = (const unsigned char*)candidate;
+		while (*a && (bb_lower_1252(*a) == bb_lower_1252(*b))) {
+			a++;
+			b++;
 		}
+		if (!*a && !*b) {
+			found = bb_dup(entry->d_name, strlen(entry->d_name));
+		}
+		bb_free(candidate);
 	}
+	bb_free(wanted);
 	closedir(handle);
 	return found;
 }
@@ -108,8 +131,11 @@ static char* bb_match_case(char* path)
 // are used, as Windows would.
 char* bb_path(const char* path)
 {
-	char* out = bb_dup(bb_s(path), strlen(bb_s(path)));
-#if !defined(_WIN32)
+	const char* text = bb_s(path);
+#if defined(_WIN32)
+	char* out = bb_dup(text, strlen(text));
+#else
+	char* out = bb_1252_to_utf8(text, strlen(text));
 	for (char* c = out; *c; c++) {
 		if (*c == '\\') {
 			*c = '/';
