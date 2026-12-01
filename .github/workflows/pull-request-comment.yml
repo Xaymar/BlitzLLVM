@@ -1,6 +1,6 @@
 name: Pull Request Comment
 
-# Lists the builds of the 'Test' workflow (which builds a pull request and tests it) in the pull request, with links to the built binaries. A single comment is
+# Lists the builds of the 'Build' workflow (which builds a pull request and tests it) in the pull request, with links to the built binaries. A single comment is
 # kept per pull request: the newest commit is listed in full, the commits before it are folded into <details> blocks (see
 # .github/scripts/pr-build-report.py). The comment is only touched when a build starts ("Build pending" for that commit) or
 # finishes (the result), so a pull request that causes no build never gets or changes a comment.
@@ -13,7 +13,7 @@ name: Pull Request Comment
 
 on:
   workflow_run:
-    workflows: ['Test']
+    workflows: ['Build']
     types: [requested, completed]
 
 permissions:
@@ -65,7 +65,7 @@ jobs:
             STATE=pending
           else
             # The result is the one of the builds, not of the tests: a failing test does not make the build fail.
-            if [ "$(gh api --paginate "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.name | startswith("Build / ")) | select(.conclusion == "failure")] | length' | awk '{s += $1} END {print s + 0}')" != 0 ]; then
+            if [ "$(gh api --paginate "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.name | test("^(Linux|Windows|macOS) / ") and (test(" / (Test|Result)$") | not)) | select(.conclusion == "failure")] | length' | awk '{s += $1} END {print s + 0}')" != 0 ]; then
               STATE=failure
             else
               case "$CONCLUSION" in

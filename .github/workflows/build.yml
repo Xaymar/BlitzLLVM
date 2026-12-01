@@ -1,803 +1,339 @@
 name: Build
 
-# The build and packaging of all platforms, for the Nightly workflow (which publishes the result), the Release workflow (with 'clean') and the Test workflow (which builds pull requests and tests them). The caller decides what to do with the
-# artifacts, which are named blitzllvm-<version>-<platform> and, for the Linux and macOS packages, blitzllvm-<version>-<platform>-packages.
-# A call builds every platform of the matrix below, except without 'packages': then only the ones with a "test" entry (Linux, Windows and
-# macOS) are built, as the others would only be built to be packaged. With 'tests' those also upload their build tree for the Test workflow.
-on:
-  workflow_call:
-    inputs:
-      clean:
-        description: 'Build without restoring or saving any cache, from a fresh checkout'
-        type: boolean
-        default: false
-      ref:
-        description: 'Check out this ref (tag, branch or commit) instead of the one that started the workflow. Empty: the default'
-        type: string
-        default: ''
-      loose:
-        description: 'Upload every package and archive as a file of its own that is not zipped again, instead of one artifact per platform that holds a directory'
-        type: boolean
-        default: false
-      packages:
-        description: 'Package the build (archives, the Flatpaks, the Windows installer, macOS package) and upload them. Without it only the build is made'
-        type: boolean
-        default: true
-      all-tests:
-        description: 'Without packages: build all the test platforms. Off builds Linux alone (a change that only some of the tests depend on is tested on Linux alone)'
-        type: boolean
-        default: true
-      tests:
-        description: 'Also configure the tests that need a window and a GPU, and upload the build tree for the Test workflow as test-build-<platform>'
-        type: boolean
-        default: false
+# Builds the pull request and runs the whole test suite on Linux, Windows and macOS (the jobs "Linux / Test", "Windows / Test" and "macOS / Test", from test-platforms.yml),
+# including the tests that need a window and a GPU (the ones ending in _pixels, the GUI and the close prompt tests). There is no GPU on the
+# runners, so Linux renders Vulkan on the CPU with Mesa's llvmpipe inside a virtual X server (xvfb), Windows with lavapipe and macOS with MoltenVK.
+#
+# The checks to require in the branch protection rule or ruleset of root are "Linux / Result" and "Windows / Result" (see the jobs result-linux
+# and result-windows, and Building in the wiki). They always run and report, also when nothing was built: the jobs of the builds and tests
+# only exist when something is built or tested, and a required check that never reports stays "pending" and blocks the pull request
+# forever. macOS ("macOS / Result") is best left optional, as its runners are
+# often unavailable for hours. For the same reason this workflow has no 'paths' filter.
+# Instead the 'changes' job always runs and decides which tests the commit can affect:
+#   - a push to root, a manual run, a pull request with the label "run-all-tests" and a change to anything that is shared (the
+#     compiler, the runtime core, the build files, the dependencies, this workflow, the selection rules) build and run everything.
+#   - a change that only touches one part (the audio code, the 3D code, one test program, the formatter, ...) builds the same way
+#     (from the cache if it can), but only runs the tests of that part, and the ones that always run. The others are listed as
+#     skipped in the test comment. Skipped tests count as passed.
+#   - a change that no test depends on (documentation, the wiki, the other workflows) succeeds without building anything.
+# What belongs to which part is in tests/test_selection.json, and how it works is in docs/wiki/Building.md, Which tests run. A file without a rule
+# runs everything. A push to root runs everything, so a rule that skips too much is found there.
+#
+# The builds: this workflow is the build of a pull request (it replaces the Pull Request workflow). Each test platform has a chain of its own:
+# a build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries, which
+# pull-request-comment.yml lists), and a tests job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
+# uploaded. A platform that waits for a runner (macOS) only holds back its own tests.
+#
+# The test comment: for pull requests of this repository, a single comment (found by the hidden marker on its first line) lists
+# every test with its result in the Debug and in the Release version, a column for each platform (.github/scripts/test-report.py
+# renders it, .github/scripts/test-comment.sh posts it). It is reset to pending as soon as the run starts, and written by the job
+# 'Test comment' once the build and the tests of the three platforms are done, also when the tests failed or the run was cancelled. It is separate from the
+# comment about the build of pull-request-comment.yml.
 
+on:
+  # Every pull request, whatever branch it targets, so that stacked pull requests (a pull request onto the branch of another one) are built and tested too.
+  pull_request:
+  push:
+    branches: [root]
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# pull-requests: write is for the comment that lists the tests (see "The test comment" below). The token of a pull request from a
+# fork can not write, so those pull requests get no comment, and nothing else changes for them.
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
-  build:
-    # "Platform (architecture)": the checks read "Build / Windows (x64)" and so on.
-    name: ${{ matrix.title }}
-    strategy:
-      # One platform failing fails the whole run: the other platforms are cancelled instead of building to the end.
-      fail-fast: true
-      # The repository has 20 runners in total (5 of them macOS), shared by every run. Only this many platforms of a run build at the same
-      # time, so that other pull requests can run too. The platforms that run the tests are first in the list, so they start first.
-      max-parallel: 3
-      matrix:
-        # "title" is the name of the job, the platform and the architecture.
-        # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
-        # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
-        # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
-        # built without packages, and tested by the Test workflow (the Linux tests run the very build that is packaged).
-        # The second architecture of Windows and of the .tar.gz is built by the job 'package' (after this one), which also makes their packages.
-        # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages (all test
-        # platforms, or Linux alone with 'all-tests' off),
-        # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || (inputs.all-tests && '[{"name":"windows-x64","title":"Windows (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]' || '[{"name":"linux-x64","title":"Linux (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) }}
-    runs-on: ${{ matrix.os }}
-    # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
-    steps: &platform-steps
-      # Containers have no git yet when checkout runs, so it is installed first.
+  changes:
+    name: Gather Information
+    runs-on: ubuntu-latest
+    outputs:
+      # all, partial or none, and the whole selection as JSON (see .github/scripts/test-select.py).
+      mode: ${{ steps.detect.outputs.mode }}
+      selection: ${{ steps.detect.outputs.selection }}
+      # Whether the pull request changes the binaries, so that the builds are packaged and uploaded (see .github/scripts/pr-needs-build.sh).
+      packages: ${{ steps.detect.outputs.packages }}
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.ref }}
-      - name: Check out the submodules
-        # All of the top-level ones, shallow, whatever the checked out commit has: a release can be built from an old tag, which has fewer submodules than the current root, so none are listed by name.
-        run: git submodule update --init --depth 1 --jobs 8
-      - name: Hash the dependency submodules
-        id: dependencies
-        shell: bash
-        # The recorded commits of the submodules in third_party/, so that updating a submodule changes the cache key. Stranded II
-        # (third_party/Stranded2) is not a dependency, so a change to it keeps the cache.
-        run: echo "hash=$(git ls-tree HEAD third_party/ | grep -v $'\tthird_party/Stranded2$' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Pin Python (Windows)
-        if: runner.os == 'Windows' && runner.arch == 'X64'
-        # CMake records the path of the Python it was configured with, and the tests run on this runner right after the build, so the
-        # version is fixed to keep every run the same (a newer image brought Python 3.15.2 once, which the tests did not work with).
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.12.10'
-      - name: Install CMake
-        # From PyPI, which is a few seconds on every runner. The project needs a newer CMake than the runners ship, and this
-        # is a fixed version, so the release binaries are not built with a CMake that nobody looked at; raise it by hand.
-        shell: bash
-        run: |
-          pipx install cmake==4.4.4
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          cmake --version
-      - name: Determine the version
-        # From the commit date (see cmake/project_version.cmake), so every platform of a run gets the same version without a job of
-        # its own in front of the builds. The names of the packages and artifacts also carry the short commit, so a file can be
-        # traced back to its source: <version>-<commit>. That is not '+<commit>' (semver build metadata) because GitHub rewrites
-        # '+' in the names of release assets, which would make the files of a release differ from the ones that were built. The
-        # version inside of the binaries and packages stays numeric (A.B.C.D), as VERSIONINFO requires.
-        shell: bash
-        run: |
-          VERSION="$(cmake -P cmake/project_version.cmake)"
-          FULL_VERSION="${VERSION}-${GITHUB_SHA::7}"
-          echo "Version: $VERSION, in names: $FULL_VERSION"
-          {
-            echo "VERSION=$VERSION"
-            echo "ARTIFACT=blitzllvm-${FULL_VERSION}-${{ matrix.name }}"
-            # The packages of both architectures, made by the job 'package': blitzllvm-<version>-windows and -linux.
-            [ -z "${{ matrix.package }}" ] || echo "PACKAGE_NAME=blitzllvm-${FULL_VERSION}-${{ matrix.package }}"
-          } >> "$GITHUB_ENV"
-      - name: Date the package cache
-        id: month
-        if: (runner.os == 'Linux' || runner.os == 'Windows') && !inputs.clean
-        # Ubuntu and MSYS2 publish updates to these packages, so the caches are replaced every month and never serve old ones for long.
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - name: Install Linux dependencies for SDL (clean)
-        if: runner.os == 'Linux' && inputs.clean
-        # No package cache: apt installs the current packages.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build nasm libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev  zstd
-      - name: Install Linux dependencies for SDL
-        if: runner.os == 'Linux' && !inputs.clean
-        uses: awalsh128/cache-apt-pkgs-action@5902b33ae29014e6ca012c5d8025d4346556bd40 # v1.4.3
-        with:
-          # The packages and the files they installed are restored from the cache, so apt does not update, download and unpack
-          # them on every run. The key is made from the list and the month.
-          packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev  zstd
-          # Ubuntu 22.04 (the tarball) has packages of its own, which must not come from the cache of 24.04.
-          version: 2-${{ runner.arch }}-${{ steps.month.outputs.month }}${{ matrix.kind == 'tarball' && '-jammy' || '' }}
-      # NASM on macOS, and the packages of MSYS2 on Windows, are installed by tools/build.cmake (--install-deps below), which also downloads
-      # Ninja and llvm-mingw. The downloads are cached; the key is the script, which pins their versions.
-      - name: Cache the tools of the build script
-        if: ${{ !inputs.clean }}
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .tools
-          key: build-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/build.cmake') }}
-      # FFmpeg (movies) has a configure script, so on Windows it is built in MSYS2 (see code_runtime/dependencies.cmake).
-      # The whole installation is cached, as setup-msys2 itself only caches the downloaded packages and still fetches the base installation from
-      # GitHub every run (which fails now and then with HTTP 504). The key is made from the platform, the build script (which lists the packages
-      # it installs into MSYS2) and the month, so a changed package list installs from scratch, and an updated MSYS2 is picked up at the latest a
-      # month later. Runs with 'clean' skip the cache.
-      - name: Cache MSYS2 for FFmpeg
-        id: msys2-cache
-        if: runner.os == 'Windows' && !inputs.clean
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}\msys64
-          key: msys2-${{ matrix.name }}-${{ matrix.msystem }}-${{ hashFiles('tools/build.cmake') }}-${{ steps.month.outputs.month }}
-      - name: Install MSYS2 for FFmpeg
-        if: runner.os == 'Windows' && steps.msys2-cache.outputs.cache-hit != 'true'
-        id: msys2
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: false
-      - name: Tell the build where MSYS2 is
-        if: runner.os == 'Windows'
-        shell: bash
-        # Restored from the cache, or where setup-msys2 installed it (the same folder, runner.temp/msys64).
-        run: echo "BLITZLLVM_MSYS2=${{ steps.msys2.outputs.msys2-location || format('{0}\\msys64', runner.temp) }}" >> "$GITHUB_ENV"
-      # SDL3, SDL3_image (with its AVIF, JPEG XL and WebP codecs), SDL3_mixer and the Vulkan headers come from the submodules in third_party/ and are built by ExternalContent (see code_runtime/dependencies.cmake),
-      # which skips every stage whose inputs are unchanged. Restoring its directory therefore skips their compilation entirely. Their
-      # build options are defined in that file, so it is part of the key, and so are the ExternalContent module and the commits of the dependency submodules.
-      # Pull requests restore the caches that nightly builds of root save, and only save one of their own when none exists yet.
-      # The prefix is not shared with the caches from before the dependencies were submodules, as those were built from another source directory.
-      - name: Cache dependencies
-        if: ${{ !inputs.clean }}
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: build/ExternalContentFiles
-          key: submodule-dependencies-mingw-${{ matrix.name }}-${{ hashFiles('code_runtime/dependencies.cmake', 'cmake/externalcontent/ExternalContent.cmake') }}-${{ steps.dependencies.outputs.hash }}
-          restore-keys: |
-            submodule-dependencies-mingw-${{ matrix.name }}-
-      # The same script that builds on a computer of a developer (see docs/wiki/Building.md): it gets the tools, installs what the system lacks,
-      # configures, builds and, for the packages, installs into dist. Windows is built with llvm-mingw's clang (Ninja, lld) for the MinGW target,
-      # so that building and linking programs needs neither Visual Studio nor the Windows SDK; the script also puts llvm-mingw on the PATH of the
-      # later steps. Linux builds every library from the submodules, as the Flatpaks have to bundle them.
-      - name: Install clang 21 (Linux tarball)
-        # Ubuntu 22.04's own compilers are too old for the build, and the tarball's smoke test needs the clang that users are told to install
-        # (21 or newer). From the packages of the LLVM project, through their script, which adds apt.llvm.org for this Ubuntu.
-        if: matrix.kind == 'tarball'
-        run: |
-          wget -qO "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
-          sudo bash "$RUNNER_TEMP/llvm.sh" 21
-          sudo apt-get install -y --no-install-recommends lld-21 llvm-21
-          # Everything is linked with lld: Jolt is built with LTO, which GNU ld can't read from clang ("file format not recognized"), and the
-          # dependencies (libtiff, ...) are built by their own CMake, which doesn't see LDFLAGS. So CC and CXX are wrappers that always pass
-          # -fuse-ld=lld; the plain 'clang' on PATH stays the one of Ubuntu.
-          mkdir -p "$RUNNER_TEMP/cc"
-          for tool in clang clang++; do
-            printf '#!/bin/sh\nexec /usr/lib/llvm-21/bin/%s -fuse-ld=lld -Wno-unused-command-line-argument "$@"\n' "$tool" > "$RUNNER_TEMP/cc/$tool"
-            chmod +x "$RUNNER_TEMP/cc/$tool"
-          done
-          # CMake looks for llvm-ar and llvm-ranlib (for the LTO archives) next to the compiler.
-          ln -s /usr/lib/llvm-21/bin/llvm-ar /usr/lib/llvm-21/bin/llvm-ranlib "$RUNNER_TEMP/cc/"
-          { echo "CC=$RUNNER_TEMP/cc/clang"; echo "CXX=$RUNNER_TEMP/cc/clang++"; } >> "$GITHUB_ENV"
-      - name: Build
-        shell: bash
+          # A push only needs the commit it stopped at, which is fetched below. A pull request needs no history: its changed files
+          # come from the API (the whole pull request, not the latest commit).
+          fetch-depth: 2
+      - name: Check the changelog fragments
+        # Every pull request runs this job, also one that only adds a fragment (which runs no tests), see changelog.d/README.md.
+        run: python3 tools/changelog.py check
+      - name: Detect what changed
+        id: detect
         env:
-          ARCHITECTURES: ${{ matrix.architectures }}
-          # Registers the tests that need a window and a GPU, which the test steps below run (it does not change what is built).
-          GPU_TESTS: ${{ inputs.tests && matrix.test && '--gpu-tests' || '' }}
-          # The archives and installers are made from an install; Linux stages its own for the Flatpaks below (the tarball uses dist).
-          INSTALL: ${{ inputs.packages && (runner.os != 'Linux' || matrix.kind == 'tarball') && '--install dist' || '' }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          ARCH="$ARCHITECTURES"
-          if [ "$RUNNER_OS" = Windows ]; then ARCH=x64; [ "${{ matrix.platform }}" != ARM64 ] || ARCH=arm64; fi
-          cmake -P tools/build.cmake -- --install-deps --version "$VERSION" ${ARCH:+--arch "$ARCH"} $GPU_TESTS $INSTALL
-      - name: Check that the runtime has no fused multiply-adds (arm64)
-        # The default fast-math mode "precise" gives the same floats on every CPU, which a fused multiply-add (one rounding instead of two)
-        # would break. Nobody can test Windows on ARM64 by hand, so the disassembly of the runtime is checked here.
-        if: contains(matrix.name, 'arm64') || matrix.name == 'macos-universal'
-        shell: bash
-        env:
-          ARCH: ${{ matrix.name == 'macos-universal' && 'arm64' || '' }}
-        run: |
-          libraries=$(find build \( -name 'blitzrt.a' -o -name 'libblitzrt.a' -o -name 'blitzrt.lib' \) -type f)
-          test -n "$libraries" || { echo "no blitzrt library found"; exit 1; }
-          python=$(command -v python3 || command -v python)
-          "$python" tools/check_no_fma.py --require ${ARCH:+--arch "$ARCH"} $libraries
-      - name: Keep the build for the tests
-        # The Test workflow runs ctest on this tree instead of building again. Without the objects and the dependencies' sources (the runtime
-        # and everything the tests run are in the tree), as a tar file because artifacts lose the permissions of the files.
-        if: inputs.tests && matrix.test
-        shell: bash
-        run: |
-          # Through a pipe: GNU tar reads "D:\a\..." as a file on a computer called D.
-          tar -cf - --exclude='*.o' --exclude='*.obj' --exclude='*.pdb' --exclude='*.ilk' --exclude='*.pch' --exclude='.ninja_*' --exclude='build/ExternalContentFiles' build | gzip -1 > "$RUNNER_TEMP/test-build.tgz"
-          ls -l "$RUNNER_TEMP/test-build.tgz"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.tests && matrix.test
-        with:
-          name: test-build-${{ matrix.name }}
-          path: ${{ runner.temp }}/test-build.tgz
-          # Only for the Test workflow of this run.
-          retention-days: 1
-          compression-level: 0
-      - name: Package
-        # Linux packs the Flatpaks from its own stage (see below) and the tarball from dist here. Windows is packed once for both architectures by the
-        # job 'package' (the steps after this one), so here it only installs and checks the install tree of its own architecture.
-        if: (runner.os != 'Linux' || matrix.kind == 'tarball') && inputs.packages
-        shell: bash
-        env:
-          LOOSE: ${{ inputs.loose }}
-        run: |
-          # tools/build.cmake installed into dist already (with LICENSE.adoc, README.adoc and CHANGELOG.md).
-          .github/scripts/check-samples.sh dist/samples
-          # The libraries must not need the newer STL helpers (__std_rotate, ...), or programs fail to link with an older Visual Studio.
-          [ "$RUNNER_OS" != Windows ] || .github/scripts/check-std-helpers.sh dist
-          # The package compiles and runs a program by itself, with the MinGW headers and libraries it ships.
-          if [ "$RUNNER_OS" = Windows ]; then
-            # Programs and libraries carry libc++ and libunwind themselves. The runner has them next to its clang, so a missing DLL would
-            # not show when the program below runs, but it keeps the tools from starting on a computer that only has an LLVM install.
-            missing=0
-            while IFS= read -r -d '' file; do
-              if llvm-objdump -p "$file" | grep -qiE "DLL Name: (libc\+\+|libunwind)\.dll"; then
-                echo "$file imports libc++.dll or libunwind.dll, which the package does not ship"
-                missing=1
-              fi
-            done < <(find dist -type f \( -name '*.exe' -o -name '*.dll' \) -print0)
-            [ "$missing" = 0 ]
-            printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
-            # The inline C code of the runtime is compiled in the same step. When the headers are missing it fails and the program is slower, but it still builds.
-            dist/bin/blitzcc "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged.exe" 2>&1 | tee "$RUNNER_TEMP/packaged.log"
-            # (A leading ! does not stop a script with -e, so this is an if.)
-            if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
-            "$RUNNER_TEMP/packaged.exe" | grep -q "packaged ok"
-            # And with the clang that comes with the runner's LLVM install, which does not default to compiler-rt and libc++ for the MinGW target
-            # the way llvm-mingw's does (it asked for libgcc and libgcc_eh, which the package does not ship).
-            dist/bin/blitzcc --cc "C:/Program Files/LLVM/bin/clang.exe" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged_plain.exe" 2>&1 | tee "$RUNNER_TEMP/packaged_plain.log"
-            # (A leading ! does not stop a script with -e, so this is an if.)
-            # The compiler headers of the package are those of clang 23 (the minimum the installer asks for). An older clang can not compile them (the
-            # inline runtime then falls back, with the warning, and the program is only slower), so the inline runtime is only required of clang 23 or newer.
-            plain_major=$("C:/Program Files/LLVM/bin/clang.exe" --version | sed -n 's/.*clang version \([0-9]*\)\..*/\1/p' | head -n 1)
-            echo "The clang of the runner is version $plain_major"
-            if [ "${plain_major:-0}" -ge 23 ]; then
-              if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged_plain.log"; then echo "blitzcc reported a problem"; exit 1; fi
-            fi
-            "$RUNNER_TEMP/packaged_plain.exe" | grep -q "packaged ok"
-          fi
-          find dist -type f -exec ls -l {} + | sort -k5 -n -r
-          if [ "$RUNNER_OS" = Linux ]; then
-            # The .tar.gz (named without the "-tarball" of the platform) and a self-installing .sh of this architecture alone, which is only
-            # tested here: the one that is released holds both architectures and is made by the job 'package'.
-            NAME="${ARTIFACT%-tarball}"
-            echo "PACKAGE=$NAME" >> "$GITHUB_ENV"
-            packaging/linux/make-packages.sh dist "$NAME" packages
-            # Installed like a user does, into a prefix of its own, and used with the clang 21 that the installer finds (clang-21 here).
-            sh "packages/$NAME-installer.sh" --prefix "$RUNNER_TEMP/prefix"
-            grep -q 'clang-21' "$RUNNER_TEMP/prefix/bin/blitzcc"
-            printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
-            BLITZLLVM_HEADLESS=1 "$RUNNER_TEMP/prefix/bin/blitzcc" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged" 2>&1 | tee "$RUNNER_TEMP/packaged.log"
-            # (A leading ! does not stop a script with -e, so this is an if.)
-            if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
-            BLITZLLVM_HEADLESS=1 "$RUNNER_TEMP/packaged" | grep -q "packaged ok"
-            # The programs and libraries need nothing newer than the glibc of Ubuntu 22.04 (2.35).
-            # (objdump fails on the files that are no ELF, such as scripts, which pipefail would take for a failed check.)
-            newest=$({ find "$RUNNER_TEMP/prefix/opt/blitzllvm" -type f \( -perm -u+x -o -name '*.so*' \) -exec objdump -T {} + 2>/dev/null || true; } | grep -o 'GLIBC_[0-9.]*' | sort -u -V | tail -n 1)
-            test -n "$newest"
-            echo "Newest glibc symbol: $newest"
-            [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -n 1)" = GLIBC_2.35 ]
-            sh "packages/$NAME-installer.sh" --prefix "$RUNNER_TEMP/prefix" --uninstall
-            test ! -e "$RUNNER_TEMP/prefix/opt/blitzllvm"
-            rm "packages/$NAME-installer.sh"
-            list() { tar tzf "packages/$NAME.tar.gz" | sed "s|^$NAME/||"; }
-          elif [ "$LOOSE" = true ] && [ "$RUNNER_OS" != Windows ]; then
-            # Zipped here, so the artifact is the .zip file itself and its name carries the extension.
-            (cd dist && cmake -E tar cf "../${ARTIFACT}.zip" --format=zip .)
-            NAME="${ARTIFACT}.zip"
-            list() { cmake -E tar tf "$NAME"; }
-          else
-            NAME="$ARTIFACT"
-            list() { (cd dist && find . -type f); }
-          fi
-          list | .github/scripts/check-licenses.sh "$NAME" build/required-licenses.txt
-          list | .github/scripts/check-help.sh "$NAME"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.kind == 'tarball' && inputs.packages && !inputs.loose
-        with:
-          # The files inside drop the "-tarball", but the artifact keeps it: the Flatpak job's artifact has the shorter name, and two
-          # artifacts with the same name leave only one of them in the release.
-          name: ${{ env.ARTIFACT }}-packages
-          path: packages
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.kind == 'tarball' && inputs.packages && inputs.loose
-        with:
-          path: packages/${{ env.PACKAGE }}.tar.gz
-          archive: false
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.kind == 'tarball' && inputs.packages && !matrix.package
-        with:
-          # Not a package: the job 'package' makes the self-installing .sh of both architectures from the .tar.gz of each (an archive, as
-          # an artifact loses the permissions of the files). The Nightly and Release workflows skip the names that end in -install.
-          name: ${{ matrix.name }}-install
-          path: packages/${{ env.PACKAGE }}.tar.gz
-          retention-days: 1
-          compression-level: 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'macOS' && inputs.packages && !inputs.loose
-        with:
-          name: ${{ env.ARTIFACT }}
-          path: dist
-      # With 'loose' every file is uploaded on its own with 'archive: false', so it is a separate entry that is not zipped. The
-      # artifact is named after the file.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: runner.os == 'macOS' && inputs.packages && inputs.loose
-        with:
-          path: ${{ env.ARTIFACT }}.zip
-          archive: false
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'Windows' && inputs.packages && !matrix.package
-        with:
-          # Not a package: the job 'package' merges the install trees of both architectures into the zip and the installer. The
-          # Nightly and Release workflows skip the names that end in -install.
-          name: ${{ matrix.name }}-install
-          path: dist
-          retention-days: 1
-      - name: Stage the install for the Flatpaks (Linux)
-        if: inputs.packages && matrix.kind == 'flatpak'
-        run: |
-          # The Flatpaks are made by the flatpak job below from the installs of both architectures, so that each of them can make programs for both.
-          mkdir flatpak-stage-root
-          DESTDIR="$PWD/flatpak-stage-root/stage" cmake --install build --config Release --component system --prefix /app
-          .github/scripts/check-samples.sh flatpak-stage-root/stage/app/share/blitzllvm/samples
-          cp build/required-licenses.txt flatpak-stage-root/
-          printf 'VERSION=%s\nARTIFACT_SUFFIX=%s\n' "$VERSION" "${ARTIFACT#blitzllvm-}" > flatpak-stage-root/version.env
-          tar -C flatpak-stage-root -cf flatpak-stage.tar .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.packages && matrix.kind == 'flatpak'
-        with:
-          name: flatpak-stage-${{ matrix.name }}
-          path: flatpak-stage.tar
-          retention-days: 1
-      - name: Build packages (macOS)
-        if: inputs.packages && runner.os == 'macOS'
-        run: |
-          mkdir packages
-          (cd build && cpack -G productbuild -C Release -D CPACK_COMPONENTS_ALL=system -B "$PWD/../packages")
-          rm -rf packages/_CPack_Packages
-          mv packages/*.pkg "packages/${ARTIFACT}.pkg"
-          # The installer shows the logo (the background image is in the Resources of the package).
-          pkgutil --expand "packages/${ARTIFACT}.pkg" pkg-expanded
-          test -f pkg-expanded/Resources/background.png
-          rm -rf pkg-expanded
-          pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-licenses.sh "${ARTIFACT}.pkg" build/required-licenses.txt
-          pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-help.sh "${ARTIFACT}.pkg"
-          ls -l packages
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'macOS' && inputs.packages && !inputs.loose
-        with:
-          name: ${{ env.ARTIFACT }}-packages
-          path: packages
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.packages && inputs.loose && runner.os == 'macOS'
-        with:
-          path: packages/${{ env.ARTIFACT }}.pkg
-          archive: false
+          FORCE=
+          case "$EVENT" in
+            pull_request)
+              BASE=
+              # Read from the pull request now, not from the event, so that re-running the workflow after adding the label works.
+              if gh api "repos/$GH_REPO/issues/$NUMBER/labels" --jq '.[].name' 2>/dev/null | grep -qx 'run-all-tests'; then
+                FORCE='the pull request has the label run-all-tests'
+              fi ;;
+            push)
+              BASE="$BEFORE"
+              FORCE='push to root'
+              # A new branch or a forced update may point at a commit this clone does not have. Run everything then.
+              if ! git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null; then BASE=; fi ;;
+            *)
+              BASE=
+              FORCE='manual run' ;;
+          esac
 
-      # The packages of both architectures. The second build of a platform (see the job 'package') takes the install of the first one and merges
-      # it with its own: Windows into one zip and one installer, Linux into one self-installing .sh. Nothing is built again for this.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: matrix.package == 'windows'
-        with:
-          name: windows-x64-install
-          path: install/x64
-      - name: Merge the architectures (Windows)
-        # One zip and one installer for Windows that hold both architectures (x64 and arm64), so that blitzcc on either one can build programs for
-        # either one: bin/x86_64/ is the x64 tools, bin/arm64/ the arm64 tools, and the runtime libraries and the MinGW sysroot have a folder per architecture.
-        if: matrix.package == 'windows'
-        shell: bash
-        run: |
-          # This job's own install is the arm64 one.
-          mv dist install/arm64
-          cp -r install/x64 dist
-          # The tools of the other architecture, and its folders in the runtime and the sysroot. Everything else (inline sources, licenses, userlibs,
-          # help) is the same in both and stays as it is; 'cp -n' makes sure that a file only the arm64 build has is not lost.
-          # The tools of each architecture are in bin/<architecture>, which blitzcc finds the runtime from too.
-          mkdir dist/bin-x86_64
-          mv dist/bin/* dist/bin-x86_64/
-          mv dist/bin-x86_64 dist/bin/x86_64
-          cp -r install/arm64/bin dist/bin/arm64
-          cp -r install/arm64/lib/blitzllvm/runtime/arm64 dist/lib/blitzllvm/runtime/arm64
-          # Not again: the tools of arm64 are in bin/arm64 now, and bin/ itself holds only the folders of the architectures.
-          rm -r install/arm64/bin
-          # The MinGW folder is shared: the headers are the same, and the triple of each architecture is a folder of its own.
-          cp -rn install/arm64/. dist/
-          for d in dist/lib/blitzllvm/runtime/x86_64 dist/lib/blitzllvm/runtime/arm64 dist/lib/blitzllvm/mingw/x86_64-w64-mingw32 dist/lib/blitzllvm/mingw/aarch64-w64-mingw32 dist/bin/x86_64 dist/bin/arm64; do
-            test -d "$d" || { echo "The merged package has no $d"; exit 1; }
-          done
-          # Nothing else is in bin, and no target that is not offered is in the sysroot.
-          test -z "$(find dist/bin -maxdepth 1 -type f)" || { echo "bin has files of its own, they belong in bin/x86_64 or bin/arm64"; exit 1; }
-          test "$(ls dist/lib/blitzllvm/mingw | grep -c -e '-w64-mingw32$')" = 2 || { echo "The sysroot has other triples than x86_64 and aarch64"; ls dist/lib/blitzllvm/mingw; exit 1; }
-          # No file of a megabyte or more is in the package twice (a copy of the same files in two places is what made it twice as large). Not
-          # in the samples (the originals have copies of their own) and the libraries of the sysroot (llvm-mingw makes libmsvcrt.a and libucrt.a the same file on arm64).
-          duplicates=$(find dist -type f -size +1M -not -path 'dist/samples/*' -not -path 'dist/lib/blitzllvm/mingw/*-w64-mingw32/lib/*' -exec sha256sum {} + | sort | uniq -w64 -D)
-          test -z "$duplicates" || { echo "Files of the package that are in it twice:"; echo "$duplicates"; exit 1; }
-          find dist -type f | wc -l
-      - name: Build for both architectures from the merged package (Windows)
-        # blitzcc of the arm64 tools builds a program for each architecture. This runner is arm64, which runs x64 programs too (emulated).
-        # llvm-mingw is on the PATH since the build (tools/build.cmake).
-        if: matrix.package == 'windows'
-        shell: bash
-        run: |
-          printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
-          for target in x86_64-w64-mingw32 aarch64-w64-mingw32; do
-            dist/bin/arm64/blitzcc --target "$target" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged-$target.exe" 2>&1 | tee "$RUNNER_TEMP/packaged-$target.log"
-            if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged-$target.log"; then echo "blitzcc reported a problem for $target"; exit 1; fi
-          done
-          "$RUNNER_TEMP/packaged-aarch64-w64-mingw32.exe" | grep -q "packaged ok"
-          "$RUNNER_TEMP/packaged-x86_64-w64-mingw32.exe" | grep -q "packaged ok"
-          llvm-objdump -f "$RUNNER_TEMP/packaged-x86_64-w64-mingw32.exe" | grep -q "file format coff-x86-64"
-          llvm-objdump -f "$RUNNER_TEMP/packaged-aarch64-w64-mingw32.exe" | grep -q "file format coff-arm64"
-          # The tools of each folder are programs of that architecture.
-          llvm-objdump -f dist/bin/x86_64/blitzcc.exe | grep -q "file format coff-x86-64"
-          llvm-objdump -f dist/bin/arm64/blitzcc.exe | grep -q "file format coff-arm64"
-      - name: Compile the inline runtime against the packaged sysroot (Windows)
-        # blitzcc only warns when the inline C of the runtime does not compile (the program is built without it, just slower), which is how the
-        # missing C headers went unnoticed. So the sources that the package ships are compiled here on their own, once per architecture, with
-        # nothing but the sysroot of the package (no include path of the toolchain), and every error fails the job.
-        if: matrix.package == 'windows'
-        shell: bash
-        run: |
-          sysroot="$PWD/dist/lib/blitzllvm/mingw"
-          resource="$(echo "$sysroot"/lib/clang/*)"
-          test -d "$resource" || { echo "The package has no compiler headers in $sysroot/lib/clang"; exit 1; }
-          for target in x86_64-w64-mingw32 aarch64-w64-mingw32; do
-            for source in dist/lib/blitzllvm/runtime/inline/*.c; do
-              clang --target="$target" --sysroot="$sysroot" -resource-dir="$resource" -nostdinc++ -fsyntax-only -Idist/lib/blitzllvm/runtime/inline "$source" \
-                || { echo "$source does not compile against the sysroot of the package for $target"; exit 1; }
-            done
-          done
-      - name: Zip (Windows)
-        if: matrix.package == 'windows'
-        shell: bash
-        run: |
-          (cd dist && cmake -E tar cf "../${PACKAGE_NAME}.zip" --format=zip .)
-          # The licenses and the help were checked in the install tree of each architecture, which this merges without changing.
-      - name: Build the installer (Windows)
-        # Inno Setup (free, also for programs that are not) builds one setup.exe from the same directory as the zip, see installer/blitzllvm.iss. It
-        # installs the tools of the architecture of the computer (arm64 or x64) and the runtimes of both.
-        if: matrix.package == 'windows'
-        shell: pwsh
-        run: |
-          # Inno Setup is installed only when the runner image does not have it.
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'Installing Inno Setup failed' } }
-          New-Item -ItemType Directory -Force packages, tools | Out-Null
-          # The zip is made already. The tools leave the directory, so that the installer takes the ones of the computer's architecture.
-          Move-Item dist\bin\x86_64 tools\x86_64
-          Move-Item dist\bin\arm64 tools\arm64
-          & $iscc /Qp "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist" "/DToolsDir=$PWD\tools" "/DOutputDir=$PWD\packages" "/DOutputName=$env:PACKAGE_NAME-setup" installer\blitzllvm.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
-          # Back in place, as the artifact is the whole package.
-          Move-Item tools\x86_64 dist\bin\x86_64
-          Move-Item tools\arm64 dist\bin\arm64
-          Get-ChildItem packages | Format-Table Name, Length
-      - name: Test the installer (Windows)
-        # Installs silently (per user, which installs nothing but BlitzLLVM), checks the files and PATH, uninstalls and checks that all of it is gone again.
-        # The runner is arm64, so it gets the arm64 tools in bin; both runtimes must be there.
-        if: matrix.package == 'windows'
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'blitzllvm-installed'
-          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
-          $setup = (Get-Item "packages\$env:PACKAGE_NAME-setup.exe").FullName
-          $machinePath = { [Environment]::GetEnvironmentVariable('Path', 'User') }
-          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir", '/TASKS=addtopath', "/LOG=$log" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content $log; throw "Setup failed ($($p.ExitCode))" }
-          foreach ($f in 'bin\blitzcc.exe', 'bin\blitz-format.exe', 'bin\blitz-tidy.exe', 'bin\blitz-recompiler.exe', 'lib\blitzllvm\runtime\x86_64', 'lib\blitzllvm\runtime\arm64', 'lib\blitzllvm\mingw\x86_64-w64-mingw32', 'lib\blitzllvm\mingw\aarch64-w64-mingw32', 'LICENSE.adoc', 'CHANGELOG.md', 'unins000.exe') {
-            if (-not (Test-Path (Join-Path $dir $f))) { throw "Not installed: $f" }
-          }
-          foreach ($f in 'bin\x86_64', 'bin\arm64') { if (Test-Path (Join-Path $dir $f)) { throw "$f must not be installed, bin has the tools of this computer" } }
-          if (-not ((llvm-objdump -f (Join-Path $dir 'bin\blitzcc.exe')) -match 'file format coff-arm64')) { throw 'bin has other tools than the arm64 ones of this computer' }
-          if (-not ((& $machinePath) -split ';' -contains "$dir\bin")) { throw 'PATH was not changed' }
-          $p = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Uninstall failed ($($p.ExitCode))" }
-          Start-Sleep -Seconds 3
-          if (Test-Path (Join-Path $dir 'bin')) { throw 'The uninstaller left bin behind' }
-          if ((& $machinePath) -split ';' -contains "$dir\bin") { throw 'The uninstaller left PATH changed' }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.package == 'windows' && !inputs.loose
-        with:
-          name: ${{ env.PACKAGE_NAME }}
-          path: dist
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.package == 'windows' && !inputs.loose
-        with:
-          name: ${{ env.PACKAGE_NAME }}-packages
-          path: packages
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.package == 'windows' && inputs.loose
-        with:
-          path: ${{ env.PACKAGE_NAME }}.zip
-          archive: false
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.package == 'windows' && inputs.loose
-        with:
-          path: packages/${{ env.PACKAGE_NAME }}-setup.exe
-          archive: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: matrix.package == 'linux'
-        with:
-          name: linux-x64-tarball-install
-          path: install
-      - name: Merge the architectures (Linux)
-        # One self-installing .sh for Linux that holds both architectures (x86_64 and arm64), like the Windows installer: bin/x86_64/ and bin/arm64/
-        # are the tools, and the runtime libraries have a folder per architecture. The installer installs the tools of the computer and the runtimes
-        # that the user picks (packaging/linux/installer.sh, --arch). The .tar.gz stays one per architecture (the step 'Package').
-        if: matrix.package == 'linux'
-        run: |
-          # This job's own .tar.gz is the arm64 one.
-          cp "packages/$PACKAGE.tar.gz" install/
-          mkdir -p install/x86_64 install/arm64
-          tar -xzf install/*-linux-x64.tar.gz -C install/x86_64 --strip-components=1
-          tar -xzf install/*-linux-arm64.tar.gz -C install/arm64 --strip-components=1
-          cp -a install/x86_64 dist-merged
-          # The tools of each architecture are in bin/<architecture>, and the runtime of the other one is added. Everything else (inline sources,
-          # licenses, userlibs, help, samples) is the same in both and stays as it is; 'cp -n' makes sure that a file only the arm64 build has is not lost.
-          mkdir dist-merged/bin-x86_64
-          mv dist-merged/bin/* dist-merged/bin-x86_64/
-          mv dist-merged/bin-x86_64 dist-merged/bin/x86_64
-          cp -a install/arm64/bin dist-merged/bin/arm64
-          cp -a install/arm64/lib/blitzllvm/runtime/arm64 dist-merged/lib/blitzllvm/runtime/arm64
-          rm -r install/arm64/bin
-          cp -an install/arm64/. dist-merged/
-          for d in dist-merged/lib/blitzllvm/runtime/x86_64 dist-merged/lib/blitzllvm/runtime/arm64 dist-merged/bin/x86_64 dist-merged/bin/arm64; do
-            test -d "$d" || { echo "The merged package has no $d"; exit 1; }
-          done
-          test -z "$(find dist-merged/bin -maxdepth 1 -type f)" || { echo "bin has files of its own, they belong in bin/x86_64 or bin/arm64"; exit 1; }
-          file dist-merged/bin/x86_64/blitzcc | grep -q "x86-64" || { file dist-merged/bin/x86_64/blitzcc; exit 1; }
-          file dist-merged/bin/arm64/blitzcc | grep -q "aarch64" || { file dist-merged/bin/arm64/blitzcc; exit 1; }
-          find dist-merged -type f | wc -l
-      - name: Build the installer (Linux)
-        if: matrix.package == 'linux'
-        run: packaging/linux/make-packages.sh dist-merged "$PACKAGE_NAME" installer sh
-      - name: Test the installer (Linux)
-        # Installed like a user does, into a prefix of its own, with the clang 21 that the build installed. The runner is arm64, so it gets the
-        # arm64 tools in bin; the runtimes are the ones picked. Ubuntu 22.04 like the build, so the tools are tested with the oldest glibc that they are made for.
-        if: matrix.package == 'linux'
-        run: |
-          setup="installer/$PACKAGE_NAME-installer.sh"
-          prefix="$RUNNER_TEMP/prefix-merged"
-          runtime="$prefix/opt/blitzllvm/lib/blitzllvm/runtime"
-          # Without --arch and not in a terminal: both runtimes, no question.
-          sh "$setup" --prefix "$prefix" < /dev/null
-          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "aarch64"
-          test -d "$runtime/x86_64" && test -d "$runtime/arm64"
-          for d in bin/x86_64 bin/arm64; do test ! -e "$prefix/opt/blitzllvm/$d" || { echo "$d must not be installed, bin has the tools of this computer"; exit 1; }; done
-          printf 'Print "packaged ok"\n' > "$RUNNER_TEMP/packaged.bb"
-          BLITZLLVM_HEADLESS=1 "$prefix/bin/blitzcc" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged" 2>&1 | tee "$RUNNER_TEMP/packaged.log"
-          # (A leading ! does not stop a script with -e, so this is an if.)
-          if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
-          BLITZLLVM_HEADLESS=1 "$RUNNER_TEMP/packaged" | grep -q "packaged ok"
-          sh "$setup" --prefix "$prefix" --uninstall
-          test ! -e "$prefix/opt/blitzllvm"
-          # Only the runtime that is picked.
-          sh "$setup" --prefix "$prefix" --arch x86_64
-          test -d "$runtime/x86_64" && test ! -e "$runtime/arm64"
-          sh "$setup" --prefix "$prefix" --arch arm64
-          test -d "$runtime/arm64" && test ! -e "$runtime/x86_64"
-          file -L "$prefix/opt/blitzllvm/bin/blitzcc" | grep -q "aarch64"
-          # A name that is no architecture is refused, and leaves the earlier install as it was.
-          if sh "$setup" --prefix "$prefix" --arch x86 2>/dev/null; then echo "--arch x86 was not refused"; exit 1; fi
-          test -d "$runtime/arm64"
-          sh "$setup" --prefix "$prefix" --uninstall
-          test ! -e "$prefix/opt/blitzllvm"
-          # --extract unpacks the package as it is, with the tools of both architectures.
-          sh "$setup" --extract "$RUNNER_TEMP/extracted"
-          test -x "$RUNNER_TEMP/extracted/bin/x86_64/blitzcc" && test -x "$RUNNER_TEMP/extracted/bin/arm64/blitzcc"
-          ls -l installer
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: matrix.package == 'linux' && !inputs.loose
-        with:
-          name: ${{ env.PACKAGE_NAME }}-packages
-          path: installer
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.package == 'linux' && inputs.loose
-        with:
-          path: installer/${{ env.PACKAGE_NAME }}-installer.sh
-          archive: false
-      - name: Delete the install of the other architecture
-        # It only carried the build of the first job to this one. Left behind it is listed with the build results, under a name that is not a
-        # package's (the packages are made from it above). Not being able to delete it (a pull request from a fork has a read-only token) leaves
-        # it to expire after its day.
-        if: always() && matrix.package
-        continue-on-error: true
-        shell: bash
+          : > "$RUNNER_TEMP/changed.txt"
+          if [ "$EVENT" = pull_request ]; then
+            # Every file the pull request changes against its base (the diff to the merge base), however many commits it has and
+            # whichever one was pushed last. No answer runs everything.
+            if gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt.new"; then
+              mv "$RUNNER_TEMP/changed.txt.new" "$RUNNER_TEMP/changed.txt"
+              [ -s "$RUNNER_TEMP/changed.txt" ] || FORCE='the changed files of the pull request are unknown'
+            else
+              FORCE='the changed files of the pull request are unknown'
+            fi
+          elif [ -n "$BASE" ]; then git diff --name-only "$BASE" HEAD > "$RUNNER_TEMP/changed.txt"; fi
+          echo "Changed files:"; cat "$RUNNER_TEMP/changed.txt"
+
+          # No changed files known (no base to compare with) runs everything.
+          SELECTION="$(python3 .github/scripts/test-select.py changes --changed "$RUNNER_TEMP/changed.txt" ${FORCE:+--force "$FORCE"})"
+          MODE="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["mode"])' "$SELECTION")"
+          echo "Selection: $SELECTION"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          PACKAGES=false
+          [ "$EVENT" != pull_request ] || PACKAGES="$(.github/scripts/pr-needs-build.sh "$NUMBER")"
+          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+          echo "selection=$SELECTION" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Test selection: $MODE"
+            echo
+            echo '```json'; echo "$SELECTION"; echo '```'
+            echo
+            echo "Changed files:"; echo '```'; cat "$RUNNER_TEMP/changed.txt"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Reset the test comment
+        # Before anything is built, so the comment never shows the results of an older commit.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
-          NAME: ${{ matrix.package == 'windows' && 'windows-x64-install' || 'linux-x64-tarball-install' }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NEEDED: ${{ steps.detect.outputs.mode != 'none' }}
         run: |
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${NAME}" --jq '.artifacts[].id' | while read -r id; do
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
-          done
+          STATE=pending
+          [ "$NEEDED" = true ] || STATE=skipped
+          python3 .github/scripts/test-report.py --state "$STATE" --sha "$SHA" --run-url "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+          .github/scripts/test-comment.sh post "$NUMBER" "$SHA" "$RUNNER_TEMP/comment.md"
 
-  package:
-    name: ${{ matrix.title }}
-    # The second architecture of Windows and of the Linux .tar.gz, which needs the build of the first (the job 'build'), and makes the packages of
-    # both in the same job right after its own build: it has the same steps as 'build' (the steps with 'matrix.package' only run here). Only with
-    # the packages: the test platforms are all in 'build'.
-    needs: build
-    if: inputs.packages
-    strategy:
-      fail-fast: true
-      matrix:
-        # The same keys as the matrix of 'build'; "package" names the packages that the job makes. (An expression like there, so that the keys
-        # this matrix lacks are known to be empty; without the packages the job does not run.)
-        include: ${{ fromJSON(inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]') }}
-    runs-on: ${{ matrix.os }}
-    # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
+  # The builds and tests: one chain per test platform, so that each platform's tests start as soon as its own build is done. A 'needs' on a
+  # matrix waits for every entry of it, so with one build matrix a macOS build that waits for a runner held back the tests of Linux and
+  # Windows too. Each chain calls build-platforms.yml for its platform (packaged too when the pull request changes the binaries), which uploads the
+  # build tree as test-build-<platform>, and test-platforms.yml, which unpacks it (.github/actions/prepare-tests) and runs the tests.
+  # The jobs of a platform are named after it, and the jobs they call after the task, so the checks read "Linux / Build (x64)",
+  # "Linux / Flatpak (x64)", "Linux / Test", and every check has a name of its own (GitHub's rules match a required check by the name it
+  # shows). The checks to require are the result jobs further below.
+  # Windows and macOS are only built when all of the tests run or the binaries are packaged; a change to one part is tested on Linux alone.
+  # The packages of Linux and Windows that need more than the build of the test platform (the second architecture, the Flatpaks, the VS Code
+  # extension) are made by package-linux and package-windows, next to the tests instead of before them. macOS makes its package in its build.
+  build-linux:
+    name: Linux
+    needs: changes
+    if: needs.changes.outputs.mode != 'none'
+    # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
     permissions:
       contents: read
       actions: write
-    steps: *platform-steps
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: linux
+      stage: build
+      packages: ${{ needs.changes.outputs.packages == 'true' }}
+      loose: true
+      tests: true
 
-  flatpak:
-    name: Flatpak (${{ matrix.title }})
-    # One compiler Flatpak and one runtime extension per architecture (a Flatpak holds one). Each holds the runtime of both architectures, so
-    # it can make programs for both; only the shared libraries of its own architecture are in the extension.
-    if: inputs.packages
-    needs: build
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - arch: x86_64
-            title: x64
-            other: arm64
-            name: linux-x64
-            os: ubuntu-24.04
-          - arch: arm64
-            title: arm64
-            other: x86_64
-            name: linux-arm64
-            os: ubuntu-24.04-arm
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: flatpak-stage-*
-      - name: Merge the installs of both architectures
-        run: |
-          # The other architecture first, then this one: its bin (blitzcc, the tools) is what runs here.
-          mkdir -p flatpak-stage-root
-          tar -C flatpak-stage-root -xf flatpak-stage-linux-${{ matrix.other == 'arm64' && 'arm64' || 'x64' }}/flatpak-stage.tar
-          tar -C flatpak-stage-root -xf flatpak-stage-${{ matrix.name }}/flatpak-stage.tar
-          . flatpak-stage-root/version.env
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "ARTIFACT=blitzllvm-$ARTIFACT_SUFFIX" >> "$GITHUB_ENV"
-          mkdir -p build packages
-          cp flatpak-stage-root/required-licenses.txt build/
-          mv flatpak-stage-root/stage flatpak-stage
-      - name: Build the Flatpaks
-        run: |
-          # The install of the build, packed as two Flatpaks (see packaging/flatpak): the compiler, and the extension with the shared libraries that
-          # programs load, which the compiler and every game share. The build was configured without system libraries.
-          # The package lists of the runner image go stale when Ubuntu replaces a package (a 404 for the old version), so they are read again first.
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils
-          # Ubuntu 24.04 stops flatpak-builder from making the namespaces of its sandbox otherwise.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          packaging/flatpak/split.sh flatpak-stage flatpak-runtime ${{ matrix.arch }}
-          sed -i "s/@VERSION@/$VERSION/;s/@DATE@/$(date -u +%Y-%m-%d)/" packaging/flatpak/com.xaymar.BlitzLLVM.metainfo.xml
-          appstreamcli validate --no-net --pedantic packaging/flatpak/com.xaymar.BlitzLLVM.metainfo.xml
-          # The compiler first, and installed: it declares the extension point that the extension is built against.
-          flatpak-builder --user --install --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=flatpak-repo flatpak-build packaging/flatpak/com.xaymar.BlitzLLVM.yml
-          flatpak-builder --user --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=flatpak-repo flatpak-runtime-build packaging/flatpak/com.xaymar.BlitzLLVM.Runtime.yml
-          flatpak build-bundle --runtime --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo flatpak-repo "packages/${ARTIFACT}-runtime.flatpak" com.xaymar.BlitzLLVM.Runtime 25.08
-          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo flatpak-repo "packages/${ARTIFACT}.flatpak" com.xaymar.BlitzLLVM
-          # Licenses and help are in the two together; the shared libraries are in the extension alone.
-          # The compiler also carries clang and lld (copy-clang.sh).
-          echo LLVM/LICENSE.TXT >> build/required-licenses.txt
-          (cd flatpak-build/files && find . -type f; cd ../../flatpak-runtime-build/files && find . -type f) | .github/scripts/check-licenses.sh "${ARTIFACT}.flatpak" build/required-licenses.txt
-          (cd flatpak-build/files && find . -type f) | .github/scripts/check-help.sh "${ARTIFACT}.flatpak"
-          # The compiler must not carry the libraries that the extension has.
-          ! (cd flatpak-build/files && find . -name 'libavcodec*' -o -name 'libjxl*' -o -name 'libopus*' | grep .)
-          # Install them like a user does, into a user installation of its own that has nothing that the build installed (no flathub remote,
-          # no SDK, no llvm21), with the commands of docs/wiki/Flatpak.md. The later steps use it too.
-          export FLATPAK_USER_DIR="$RUNNER_TEMP/flatpak-user"
-          echo "FLATPAK_USER_DIR=$FLATPAK_USER_DIR" >> "$GITHUB_ENV"
-          flatpak install --user --noninteractive --bundle "packages/${ARTIFACT}-runtime.flatpak"
-          flatpak install --user --noninteractive --bundle "packages/${ARTIFACT}.flatpak"
-          # clang comes with the compiler (copy-clang.sh): the SDK extension is not installed and not needed.
-          if flatpak list --user --columns=application | grep -q 'org.freedesktop.Sdk.Extension.llvm21'; then echo "llvm21 got installed"; exit 1; fi
-          flatpak run --command=sh com.xaymar.BlitzLLVM -c '! test -e /usr/lib/sdk/llvm21/bin/clang && /app/llvm/bin/clang --version && /app/llvm/bin/ld.lld --version'
-          mkdir -p "$HOME/flatpak-smoke"
-          echo 'Print "Hello from the Flatpak"' > "$HOME/flatpak-smoke/hello.bb"
-          flatpak run --env=BLITZLLVM_HEADLESS=1 com.xaymar.BlitzLLVM --verbose -o "$HOME/flatpak-smoke/hello" "$HOME/flatpak-smoke/hello.bb" 2>&1 | tee smoke-build.txt
-          # The whole build ran: the runtime was optimized together with the program (ThinLTO through ld.lld), with no fallback.
-          if grep -q 'building without it' smoke-build.txt; then exit 1; fi
-          # blitzcc copied no shared library next to the program: the extension has them.
-          ! ls "$HOME/flatpak-smoke" | grep -E '\.so'
-          "$HOME/flatpak-smoke/hello" | tee smoke.txt
-          grep -q "Hello from the Flatpak" smoke.txt
-          # The loader finds the libraries of the extension.
-          flatpak run --command=sh com.xaymar.BlitzLLVM -c 'ls /app/lib/blitzllvm-shared/lib*avcodec*'
-          ls -l packages
-      - name: Check that the runtimes of both architectures are in the compiler
-        run: |
-          # The clang of the SDK extension only has the target of its own CPU, so this Flatpak outputs programs for its own architecture
-          # unless BLITZLLVM_CC points at a clang with both. The runtime of the other architecture is shipped for that (see docs/wiki/Flatpak.md).
-          for arch in x86_64 arm64; do
-            flatpak run --command=sh com.xaymar.BlitzLLVM -c "ls /app/lib/blitzllvm/runtime/$arch/system-libraries.txt && grep -q '#system ffmpeg' /app/lib/blitzllvm/runtime/$arch/system-libraries.txt"
-          done
-          # Only the libraries of this architecture are in the extension.
-          ! flatpak run --command=sh com.xaymar.BlitzLLVM -c 'ls /app/lib/blitzllvm/runtime/${{ matrix.other }}/*.so* | grep -v blitzphysics'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
-        with:
-          name: ${{ env.ARTIFACT }}-packages
-          path: packages
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
-        with:
-          path: packages/${{ env.ARTIFACT }}.flatpak
-          archive: false
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
-        with:
-          path: packages/${{ env.ARTIFACT }}-runtime.flatpak
-          archive: false
+  package-linux:
+    name: Linux
+    needs: [changes, build-linux]
+    if: needs.build-linux.result == 'success' && needs.changes.outputs.packages == 'true'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: linux
+      stage: package
+      packages: true
+      loose: true
 
+  build-windows:
+    name: Windows
+    needs: changes
+    if: needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true')
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: windows
+      stage: build
+      packages: ${{ needs.changes.outputs.packages == 'true' }}
+      loose: true
+      tests: true
 
-  vscode:
-    name: VS Code extension
-    # The extension is the same on every platform, so it is built once, next to the matrix of the platforms, and only with the packages.
-    if: inputs.packages
+  package-windows:
+    name: Windows
+    needs: [changes, build-windows]
+    if: needs.build-windows.result == 'success' && needs.changes.outputs.packages == 'true'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: windows
+      stage: package
+      packages: true
+      loose: true
+
+  build-macos:
+    name: macOS
+    needs: changes
+    if: needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true')
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: macos
+      packages: ${{ needs.changes.outputs.packages == 'true' }}
+      loose: true
+      tests: true
+
+  test-linux:
+    name: Linux
+    needs: [changes, build-linux]
+    # Also when the build was skipped (nothing to test) or failed: the job then succeeds or fails at once, under its own name.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/test-platforms.yml
+    with:
+      platform: Linux
+      mode: ${{ needs.changes.outputs.mode }}
+      selection: ${{ needs.changes.outputs.selection }}
+      run: ${{ needs.changes.outputs.mode != 'none' }}
+      build: ${{ needs.build-linux.result }}
+
+  test-windows:
+    name: Windows
+    needs: [changes, build-windows]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/test-platforms.yml
+    with:
+      platform: Windows
+      mode: ${{ needs.changes.outputs.mode }}
+      selection: ${{ needs.changes.outputs.selection }}
+      run: ${{ needs.changes.outputs.mode == 'all' }}
+      build: ${{ needs.build-windows.result }}
+
+  test-macos:
+    name: macOS
+    needs: [changes, build-macos]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/test-platforms.yml
+    with:
+      platform: macOS
+      mode: ${{ needs.changes.outputs.mode }}
+      selection: ${{ needs.changes.outputs.selection }}
+      run: ${{ needs.changes.outputs.mode == 'all' }}
+      build: ${{ needs.build-macos.result }}
+
+  # The checks to require, one per platform: "Linux / Result", "Windows / Result" and "macOS / Result". A job that a skipped job needs, or one in a
+  # skipped call of a reusable workflow, is never created, and a required check that is never reported stays pending forever, so these are
+  # plain jobs that always run. Each fails when the build, the packages or the tests of its platform failed or were cancelled, and passes
+  # when they passed or were skipped because the change does not need them (documentation only, or a change that is tested on Linux alone).
+  # macOS runners are often unavailable for hours, so "macOS result" is best left optional.
+  result-linux:
+    name: Linux / Result
+    needs: [changes, build-linux, package-linux, test-linux]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: &platform-result
+      - name: The build, the packages and the tests have to have worked
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          [ "$CHANGES" = success ] || { echo "Gather Information did not work ($CHANGES)."; exit 1; }
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "The build, the packages or a test failed or was cancelled."; exit 1 ;;
+          esac
+
+  result-windows:
+    name: Windows / Result
+    needs: [changes, build-windows, package-windows, test-windows]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: *platform-result
+
+  result-macos:
+    name: macOS / Result
+    needs: [changes, build-macos, test-macos]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps: *platform-result
+
+  # One comment for the three platforms, with a column for each (see "The test comment" above). It is written when all three platforms
+  # are done (so it waits for macOS too), and also after a failure or a cancel, so the comment is never left pending. A run that was cancelled by a newer push is
+  # not the head of the pull request anymore, so test-comment.sh leaves the comment to the new run.
+  report:
+    name: Test comment
+    needs: [changes, build-linux, build-windows, build-macos, test-linux, test-windows, test-macos]
+    if: always() && needs.changes.outputs.mode != 'none' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Check out the submodule for the version
-        run: git submodule update --init --depth 1 cmake/version
-      - name: Determine the version
-        run: |
-          VERSION="$(cmake -P cmake/project_version.cmake)"
-          echo "Version: $VERSION"
-          {
-            echo "VERSION=$VERSION"
-            echo "ARTIFACT=blitzllvm-${VERSION}-vscode"
-          } >> "$GITHUB_ENV"
-      - name: Check out the originals
-        # The grammar takes the names of the commands from the list of tools/suite_functions.py, which is made from their sources.
-        run: git submodule update --init --depth 1 third_party/blitz3d third_party/blitzplus_msvc2017
-      - name: Package the extension
-        # The extension does not contain blitz-lsp: that is in every package of BlitzLLVM, and the extension finds it in PATH or in
-        # blitz.installPath. The version of a .vsix has three numbers, the first three of the version of the build.
-        working-directory: tools/vscode
-        run: |
-          python3 ../generate_vscode_grammar.py
-          npm install --no-audit --no-fund
-          npx vsce package "$(echo "$VERSION" | cut -d. -f1-3)" --no-git-tag-version --no-update-package-json --out "../../${ARTIFACT}.vsix"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
         with:
-          # Named like the packages of the other platforms, so that the release takes the file as it is.
-          name: ${{ env.ARTIFACT }}-packages
-          path: ${{ env.ARTIFACT }}.vsix
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
         with:
-          path: ${{ env.ARTIFACT }}.vsix
-          archive: false
+          pattern: test-results-*
+          path: results
+      - name: Write the test comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: |
+          # Windows and macOS only run the tests when all of them run (see the jobs test-windows and test-macos).
+          PLATFORMS=(Linux); [ "$MODE" = all ] && PLATFORMS=(Linux Windows macOS)
+          STATE=done
+          case " $RESULTS " in *" cancelled "*) STATE=cancelled ;; esac
+          ARGS=()
+          for P in "${PLATFORMS[@]}"; do
+            ARGS+=(--platform "$P=results/test-results-$P/tests.json,results/test-results-$P/junit.xml,results/test-results-$P/skipped.json")
+          done
+          # The second pass of Linux, with the OpenGL renderer, is listed like a platform of its own.
+          [ -f results/test-results-Linux/junit-opengl.xml ] && ARGS+=(--platform "Linux (OpenGL)=results/test-results-Linux/tests-opengl.json,results/test-results-Linux/junit-opengl.xml,results/test-results-Linux/skipped.json")
+          # A platform that did not write its results failed before (or while) running the tests.
+          if [ "$STATE" = done ]; then
+            for P in "${PLATFORMS[@]}"; do [ -f "results/test-results-$P/junit.xml" ] || STATE=failed; done
+          fi
+          python3 .github/scripts/test-report.py --state "$STATE" --sha "$SHA" --run-url "$RUN_URL" "${ARGS[@]}" > comment.md
+          .github/scripts/test-comment.sh post "$NUMBER" "$SHA" comment.md

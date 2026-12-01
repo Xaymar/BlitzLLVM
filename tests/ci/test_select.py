@@ -53,7 +53,7 @@ class Selection(unittest.TestCase):
 
     def test_shared_files_run_everything(self):
         for f in ("code_compiler/source/parser.cpp", "code_runtime/source/runtime.c", "code_runtime/source/graphics_internal.hpp", "CMakeLists.txt",
-                  "cmake/foo.cmake", "third_party/SDL", ".github/workflows/test.yml", "tests/test_selection.json", ".github/scripts/test-select.py",
+                  "cmake/foo.cmake", "third_party/SDL", ".github/workflows/build.yml", "tests/test_selection.json", ".github/scripts/test-select.py",
                   "code_runtime/CMakeLists.txt", "code_compiler/CMakeLists.txt"):
             self.assertEqual(run(f)[0]["mode"], "all", f)
 

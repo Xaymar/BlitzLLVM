@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lists the tests that did not run, as Markdown for the job summary of a test job (see test.yml).
+"""Lists the tests that did not run, as Markdown for the job summary of a test job (see build.yml).
 
   test-skipped.py --platform NAME --gpu ON|OFF --junit ctest-junit.xml [--selection-skipped skipped.json]
 
