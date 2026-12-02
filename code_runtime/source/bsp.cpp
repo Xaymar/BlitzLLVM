@@ -15,6 +15,7 @@
 // faces are made of triangles. A face that has a lightmap is drawn with it as a second layer that multiplies the texture
 // once, as the original does, and the other faces are lit by the colors of their vertices. The visibility data is not used: all of the level is drawn.
 
+#include "math_int_vector.hpp"
 #include "scene.hpp"
 #include "offscreen_hold.hpp"
 #include "scene_internal.hpp"
@@ -39,6 +40,7 @@ int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32
 }
 
 using namespace bb;
+using blitzllvm::int32_vector2_t;
 
 namespace {
 #pragma pack(push, 1)
@@ -61,11 +63,12 @@ namespace {
 		unsigned char color[4];
 	};
 	struct level_face {
-		int   texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
-		int   lightmap_start[2], lightmap_size[2];
-		vector3 lightmap_origin, lightmap_vectors[2], normal;
-		int   patch_size[2];
+		int             texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
+		int32_vector2_t lightmap_start, lightmap_size;
+		vector3         lightmap_origin, lightmap_vectors[2], normal;
+		int32_vector2_t patch_size;
 	};
+	static_assert(sizeof(level_face) == 104, "a face is 104 bytes in the file");
 #pragma pack(pop)
 
 	enum {
@@ -482,7 +485,7 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 
 		if (face.type == 2) {
 			// A curved face: 3x3 control points for every piece, cut into many triangles.
-			int px = face.patch_size[0], py = face.patch_size[1];
+			int px = face.patch_size.x, py = face.patch_size.y;
 			if ((px < 3) || (py < 3) || (px > 33) || (py > 33) || (px % 2 == 0) || (py % 2 == 0) || (px * py != face.vertices)) {
 				continue;
 			}
