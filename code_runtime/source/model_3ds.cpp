@@ -120,6 +120,7 @@ namespace {
 	};
 
 	struct node3ds {
+		matrix4x4 world;         // Where it is in the first frame. First, as it is aligned to 16.
 		uint32_t tag = 0;
 		int      id = -1, parent = -1; // The id of another node, or -1
 		uint32_t flags = 0;
@@ -129,7 +130,6 @@ namespace {
 		int      object = -1;
 		int      target = -1; // The node that a light or camera looks at
 		int      made = -1;   // The node of the model
-		matrix4x4 world;         // Where it is in the first frame.
 		bool     placed = false;
 	};
 
