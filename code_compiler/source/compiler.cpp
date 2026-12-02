@@ -648,7 +648,7 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> const& calls)
 {
 	for (auto const& call : calls) {
-		// The original only takes the parentheses as the ones of the call when a line break or ':' follows them. Before Else it reads
+		// The original only takes the parentheses as the ones of the call when a line break or ':' follows them. Before Else (or ElseIf) it reads
 		// them as an expression in parentheses: "Foo(1, 2)" stops at the comma with "')' expected", "Foo()" with "Expecting expression".
 		std::string expected = (call.arguments == 0) ? "Expecting expression" : "')' expected";
 		std::vector<edit> edits;
@@ -659,7 +659,7 @@ void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> c
 			edits.push_back(edit{ *call.close.file, ast::range{ call.close.line, call.close.column, call.close.line, call.close.column + 1 }, "" });
 		}
 		std::string fixed = (call.arguments == 0) ? call.name + " Else" : call.name + " a, b Else";
-		warn(call.where, "compatibility-one-line-if-else", "The original rejects the parentheses around the arguments of '" + call.name + "' before Else (\"" + expected + "\").", "Leave out the parentheses ('" + fixed + "'), or write the If on several lines.", std::move(edits));
+		warn(call.where, "compatibility-one-line-if-else", "The original rejects the parentheses around the arguments of '" + call.name + "' before Else or ElseIf (\"" + expected + "\").", "Leave out the parentheses ('" + fixed + "'), or write the If on several lines.", std::move(edits));
 	}
 }
 
