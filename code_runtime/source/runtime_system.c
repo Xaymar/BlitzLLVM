@@ -260,24 +260,17 @@ void bb_delay(int32_t ms)
 // were since it was last asked.
 ////////////////////////////////////////////////////////////////////////////////
 typedef struct bb_timer {
-	int     used;
-	double  frequency;
-	double  elapsed;   // Seconds that it ran for, before it was last paused.
-	double  resumed;   // When it last started running.
-	int     paused;
-	int64_t delivered; // Ticks that WaitTimer has given out.
-	int64_t announced; // Ticks that an event was made for.
+	int            used;
+	double         frequency;
+	uint64_t       elapsed;   // Microseconds that it ran for, before it was last paused.
+	uint64_t       resumed;   // When it last started running, on the clock of Microseconds.
+	int            paused;
+	int64_t        delivered; // Ticks that WaitTimer has given out.
+	int64_t        announced; // Ticks that an event was made for.
 } bb_timer;
 
 static bb_timer* bb_timers      = NULL;
 static int32_t   bb_timer_count = 1;
-
-static double bb_seconds(void)
-{
-	struct timespec ts;
-	timespec_get(&ts, TIME_UTC);
-	return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-}
 
 static bb_timer* bb_timer_get(int32_t handle, const char* what)
 {
@@ -291,8 +284,9 @@ static bb_timer* bb_timer_get(int32_t handle, const char* what)
 
 static int64_t bb_timer_ticks(bb_timer* timer)
 {
-	double seconds = timer->elapsed + (timer->paused ? 0.0 : bb_seconds() - timer->resumed);
-	return (int64_t)(seconds * timer->frequency);
+	// The clock that only goes forward, so that changing the time of the system can't stop or rush a timer.
+	uint64_t us = timer->elapsed + (timer->paused ? 0u : bb_microseconds() - timer->resumed);
+	return (int64_t)((double)us * timer->frequency / 1e6);
 }
 
 int32_t bb_create_timer(float hertz)
@@ -315,7 +309,7 @@ int32_t bb_create_timer(float hertz)
 	memset(timer, 0, sizeof(*timer));
 	timer->used      = 1;
 	timer->frequency = hertz;
-	timer->resumed   = bb_seconds();
+	timer->resumed   = bb_microseconds();
 	return handle;
 }
 
@@ -360,7 +354,7 @@ void bb_reset_timer(int32_t handle)
 {
 	bb_timer* timer = bb_timer_get(handle, "ResetTimer");
 	timer->elapsed   = 0;
-	timer->resumed   = bb_seconds();
+	timer->resumed   = bb_microseconds();
 	timer->delivered = 0;
 	timer->announced = 0;
 }
@@ -394,7 +388,7 @@ void bb_pause_timer(int32_t handle)
 {
 	bb_timer* timer = bb_timer_get(handle, "PauseTimer");
 	if (!timer->paused) {
-		timer->elapsed += bb_seconds() - timer->resumed;
+		timer->elapsed += bb_microseconds() - timer->resumed;
 		timer->paused = 1;
 	}
 }
@@ -403,7 +397,7 @@ void bb_resume_timer(int32_t handle)
 {
 	bb_timer* timer = bb_timer_get(handle, "ResumeTimer");
 	if (timer->paused) {
-		timer->resumed = bb_seconds();
+		timer->resumed = bb_microseconds();
 		timer->paused  = 0;
 	}
 }
