@@ -55,9 +55,9 @@ namespace bb::gui {
 
 		struct drag_state {
 			int kind = D_NONE, handle = 0;
-			int ox = 0, oy = 0; // Where the grab was.
+			int32_vector2_t grab_at = {}; // Where the grab was.
 			int edges = 0;
-			int x = 0, y = 0, w = 0, h = 0; // The window when it started.
+			int32_rect_t    start   = {}; // The window when it started.
 			int grab = 0;
 			int vertical = 1;
 		};
@@ -890,25 +890,25 @@ namespace bb::gui {
 
 		void resize_to(int handle, gadget& w, int x, int y)
 		{
-			int dx = x - drag.ox, dy = y - drag.oy;
-			int nx = drag.x, ny = drag.y, nw = drag.w, nh = drag.h;
+			int dx = x - drag.grab_at.x, dy = y - drag.grab_at.y;
+			int nx = drag.start.x, ny = drag.start.y, nw = drag.start.w, nh = drag.start.h;
 			int min_w = w.min_size.x > 100 ? w.min_size.x : 100, min_h = w.min_size.y > 40 ? w.min_size.y : 40;
 			if (drag.edges & 1) {
-				nw = drag.w - dx;
+				nw = drag.start.w - dx;
 				if (nw < min_w) nw = min_w;
-				nx = drag.x + drag.w - nw;
+				nx = drag.start.x + drag.start.w - nw;
 			}
 			if (drag.edges & 2) {
-				nw = drag.w + dx;
+				nw = drag.start.w + dx;
 				if (nw < min_w) nw = min_w;
 			}
 			if (drag.edges & 4) {
-				nh = drag.h - dy;
+				nh = drag.start.h - dy;
 				if (nh < min_h) nh = min_h;
-				ny = drag.y + drag.h - nh;
+				ny = drag.start.y + drag.start.h - nh;
 			}
 			if (drag.edges & 8) {
-				nh = drag.h + dy;
+				nh = drag.start.h + dy;
 				if (nh < min_h) nh = min_h;
 			}
 			set_shape(handle, nx, ny, nw, nh);
@@ -923,8 +923,8 @@ namespace bb::gui {
 			case D_WINDOW: {
 				gadget* w = gadget_of(drag.handle);
 				if (w) {
-					int ny = y - drag.oy;
-					set_shape(drag.handle, x - drag.ox, ny < 0 ? 0 : ny, w->shape.w, w->shape.h);
+					int ny = y - drag.grab_at.y;
+					set_shape(drag.handle, x - drag.grab_at.x, ny < 0 ? 0 : ny, w->shape.w, w->shape.h);
 				}
 				return;
 			}
@@ -1372,22 +1372,17 @@ namespace bb::gui {
 				break;
 			case PART_TITLE:
 				if (!w->maximized) {
-					drag.kind   = D_WINDOW;
-					drag.handle = t.window;
-					drag.ox     = x - w->shape.x;
-					drag.oy     = y - w->shape.y;
+					drag.kind    = D_WINDOW;
+					drag.handle  = t.window;
+					drag.grab_at = int32_vector2_t{ x, y } - w->shape.position();
 				}
 				break;
 			case PART_EDGE:
-				drag.kind   = D_RESIZE;
-				drag.handle = t.window;
-				drag.edges  = t.edges;
-				drag.ox     = x;
-				drag.oy     = y;
-				drag.x = w->shape.x;
-				drag.y = w->shape.y;
-				drag.w = w->shape.w;
-				drag.h = w->shape.h;
+				drag.kind    = D_RESIZE;
+				drag.handle  = t.window;
+				drag.edges   = t.edges;
+				drag.grab_at = { x, y };
+				drag.start   = w->shape;
 				break;
 			case PART_MENUBAR:
 				open_menu_bar(t.window, t.index);
