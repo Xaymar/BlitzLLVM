@@ -23,15 +23,15 @@ on:
         type: boolean
         default: false
       packages:
-        description: 'Package the build (archives, the Flatpaks, the Windows installer, macOS package) and upload them. Without it only the build is made'
+        description: 'Package the build (archives, the Linux and Windows installers, macOS package) and upload them. Without it only the build is made'
         type: boolean
         default: true
       platform:
-        description: 'Only build one platform: linux, windows or macos, with its packages (the second architecture, the Flatpaks and the VS Code extension go with linux). Empty: every platform'
+        description: 'Only build one platform: linux, windows or macos, with its packages (the second architecture of the .tar.gz and the VS Code extension go with linux). Empty: every platform'
         type: string
         default: ''
       stage:
-        description: 'Only run part of the jobs: build (the platforms, without the jobs that package the second architecture, the Flatpaks and the VS Code extension) or package (only those jobs, from the builds that an earlier call in the same run uploaded). Empty: both'
+        description: 'Only run part of the jobs: build (the platforms, without the jobs that package the second architecture and the VS Code extension) or package (only those jobs, from the builds that an earlier call in the same run uploaded). Empty: both'
         type: string
         default: ''
       tests:
@@ -56,17 +56,17 @@ jobs:
       matrix:
         # "title" is the name of the job, the platform and the architecture. "task" is its name when a call builds one platform: the caller's
         # job is named after the platform, so the checks read "Linux / Build (x64)" instead of "Linux / Linux (x64)".
-        # Linux is released as Flatpaks (packaging/flatpak), built on Ubuntu 24.04 with every library bundled, as the freedesktop runtime has none
-        # of the ones that a distribution has, and as a .tar.gz per architecture (packaging/linux, "tarball"), built the same way on Ubuntu 22.04 so
-        # that it runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). "test" is the name of the platform in the test comment, and marks the ones that are
-        # built without packages, and tested by the Build workflow (the Linux tests run the very build that is packaged).
+        # Linux is released as a .tar.gz per architecture (packaging/linux, "tarball"), built on Ubuntu 22.04 with every library bundled so that it
+        # runs with glibc 2.35 and newer, plus one self-installing .sh of both architectures (the job 'package'). The Linux (x64) entry on Ubuntu
+        # 24.04 is only the build that the tests run, so it is left out of the full list with packages (Nightly, Release), which runs no tests.
+        # "test" is the name of the platform in the test comment, and marks the ones that are built without packages, and tested by the Build workflow.
         # The second architecture of Windows and of the .tar.gz is built by the job 'package' (after this one), which also makes their packages.
         # This is the list of all of them; the entries with "test" are repeated in the shorter lists for builds without packages and for a
         # single platform,
         # because a matrix can only be cut down by an expression on the inputs (an 'exclude' does not apply to entries of 'include').
-        # With 'platform' only the entries of that platform are built (with packages: Linux also builds its arm64 Flatpak and the
+        # With 'platform' only the entries of that platform are built (with packages: Linux also builds the
         # .tar.gz), so that the Build workflow can build and test each platform on its own.
-        include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"linux-arm64","title":"Linux (arm64)","task":"Build (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-arm64","title":"Linux (arm64)","task":"Build (arm64)","os":"ubuntu-24.04-arm","kind":"flatpak"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","kind":"flatpak","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
+        include: ${{ fromJSON((inputs.platform == 'linux' && (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]' || '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
     runs-on: ${{ matrix.os }}
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
     steps: &platform-steps
@@ -188,7 +188,7 @@ jobs:
       # The same script that builds on a computer of a developer (see docs/wiki/Building.md): it gets the tools, installs what the system lacks,
       # configures, builds and, for the packages, installs into dist. Windows is built with llvm-mingw's clang (Ninja, lld) for the MinGW target,
       # so that building and linking programs needs neither Visual Studio nor the Windows SDK; the script also puts llvm-mingw on the PATH of the
-      # later steps. Linux builds every library from the submodules, as the Flatpaks have to bundle them.
+      # later steps. Linux builds every library from the submodules, as the .tar.gz has to bundle them.
       - name: Install clang 21 (Linux tarball)
         # Ubuntu 22.04's own compilers are too old for the build, and the tarball's smoke test needs the clang that users are told to install
         # (21 or newer). From the packages of the LLVM project, through their script, which adds apt.llvm.org for this Ubuntu.
@@ -214,7 +214,7 @@ jobs:
           ARCHITECTURES: ${{ matrix.architectures }}
           # Registers the tests that need a window and a GPU, which the test steps below run (it does not change what is built).
           GPU_TESTS: ${{ inputs.tests && matrix.test && '--gpu-tests' || '' }}
-          # The archives and installers are made from an install; Linux stages its own for the Flatpaks below (the tarball uses dist).
+          # The archives and installers are made from an install (dist); the Linux build that only runs the tests installs nothing.
           INSTALL: ${{ inputs.packages && (runner.os != 'Linux' || matrix.kind == 'tarball') && '--install dist' || '' }}
         run: |
           ARCH="$ARCHITECTURES"
@@ -250,7 +250,7 @@ jobs:
           retention-days: 1
           compression-level: 0
       - name: Package
-        # Linux packs the Flatpaks from its own stage (see below) and the tarball from dist here. Windows is packed once for both architectures by the
+        # Linux packs the tarball from dist here. Windows is packed once for both architectures by the
         # job 'package' (the steps after this one), so here it only installs and checks the install tree of its own architecture.
         if: (runner.os != 'Linux' || matrix.kind == 'tarball') && inputs.packages
         shell: bash
@@ -325,8 +325,8 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.kind == 'tarball' && inputs.packages && !inputs.loose
         with:
-          # The files inside drop the "-tarball", but the artifact keeps it: the Flatpak job's artifact has the shorter name, and two
-          # artifacts with the same name leave only one of them in the release.
+          # The files inside drop the "-tarball", but the artifact keeps it, so that it never has the name of another platform's artifact
+          # (two artifacts with the same name leave only one of them in the release).
           name: ${{ env.ARTIFACT }}-packages
           path: packages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -350,22 +350,6 @@ jobs:
           # Nightly and Release workflows skip the names that end in -install.
           name: ${{ matrix.name }}-install
           path: dist
-          retention-days: 1
-      - name: Stage the install for the Flatpaks (Linux)
-        if: inputs.packages && matrix.kind == 'flatpak'
-        run: |
-          # The Flatpaks are made by the flatpak job below from the installs of both architectures, so that each of them can make programs for both.
-          mkdir flatpak-stage-root
-          DESTDIR="$PWD/flatpak-stage-root/stage" cmake --install build --config Release --component system --prefix /app
-          .github/scripts/check-samples.sh flatpak-stage-root/stage/app/share/blitzllvm/samples
-          cp build/required-licenses.txt flatpak-stage-root/
-          printf 'VERSION=%s\nARTIFACT_SUFFIX=%s\n' "$VERSION" "${ARTIFACT#blitzllvm-}" > flatpak-stage-root/version.env
-          tar -C flatpak-stage-root -cf flatpak-stage.tar .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.packages && matrix.kind == 'flatpak'
-        with:
-          name: flatpak-stage-${{ matrix.name }}
-          path: flatpak-stage.tar
           retention-days: 1
       - name: Build packages (macOS)
         if: inputs.packages && runner.os == 'macOS'
@@ -661,116 +645,6 @@ jobs:
       contents: read
       actions: write
     steps: *platform-steps
-
-  flatpak:
-    name: Flatpak (${{ matrix.title }})
-    # One compiler Flatpak and one runtime extension per architecture (a Flatpak holds one). Each holds the runtime of both architectures, so
-    # it can make programs for both; only the shared libraries of its own architecture are in the extension.
-    if: ${{ !cancelled() && needs.build.result != 'failure' && inputs.packages && (inputs.platform == '' || inputs.platform == 'linux') && inputs.stage != 'build' }}
-    needs: build
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - arch: x86_64
-            title: x64
-            other: arm64
-            name: linux-x64
-            os: ubuntu-24.04
-          - arch: arm64
-            title: arm64
-            other: x86_64
-            name: linux-arm64
-            os: ubuntu-24.04-arm
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: flatpak-stage-*
-      - name: Merge the installs of both architectures
-        run: |
-          # The other architecture first, then this one: its bin (blitzcc, the tools) is what runs here.
-          mkdir -p flatpak-stage-root
-          tar -C flatpak-stage-root -xf flatpak-stage-linux-${{ matrix.other == 'arm64' && 'arm64' || 'x64' }}/flatpak-stage.tar
-          tar -C flatpak-stage-root -xf flatpak-stage-${{ matrix.name }}/flatpak-stage.tar
-          . flatpak-stage-root/version.env
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "ARTIFACT=blitzllvm-$ARTIFACT_SUFFIX" >> "$GITHUB_ENV"
-          mkdir -p build packages
-          cp flatpak-stage-root/required-licenses.txt build/
-          mv flatpak-stage-root/stage flatpak-stage
-      - name: Build the Flatpaks
-        run: |
-          # The install of the build, packed as two Flatpaks (see packaging/flatpak): the compiler, and the extension with the shared libraries that
-          # programs load, which the compiler and every game share. The build was configured without system libraries.
-          # The package lists of the runner image go stale when Ubuntu replaces a package (a 404 for the old version), so they are read again first.
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils
-          # Ubuntu 24.04 stops flatpak-builder from making the namespaces of its sandbox otherwise.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          packaging/flatpak/split.sh flatpak-stage flatpak-runtime ${{ matrix.arch }}
-          sed -i "s/@VERSION@/$VERSION/;s/@DATE@/$(date -u +%Y-%m-%d)/" packaging/flatpak/com.xaymar.BlitzLLVM.metainfo.xml
-          appstreamcli validate --no-net --pedantic packaging/flatpak/com.xaymar.BlitzLLVM.metainfo.xml
-          # The compiler first, and installed: it declares the extension point that the extension is built against.
-          flatpak-builder --user --install --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=flatpak-repo flatpak-build packaging/flatpak/com.xaymar.BlitzLLVM.yml
-          flatpak-builder --user --force-clean --disable-rofiles-fuse --install-deps-from=flathub --repo=flatpak-repo flatpak-runtime-build packaging/flatpak/com.xaymar.BlitzLLVM.Runtime.yml
-          flatpak build-bundle --runtime --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo flatpak-repo "packages/${ARTIFACT}-runtime.flatpak" com.xaymar.BlitzLLVM.Runtime 25.08
-          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo flatpak-repo "packages/${ARTIFACT}.flatpak" com.xaymar.BlitzLLVM
-          # Licenses and help are in the two together; the shared libraries are in the extension alone.
-          # The compiler also carries clang and lld (copy-clang.sh).
-          echo LLVM/LICENSE.TXT >> build/required-licenses.txt
-          (cd flatpak-build/files && find . -type f; cd ../../flatpak-runtime-build/files && find . -type f) | .github/scripts/check-licenses.sh "${ARTIFACT}.flatpak" build/required-licenses.txt
-          (cd flatpak-build/files && find . -type f) | .github/scripts/check-help.sh "${ARTIFACT}.flatpak"
-          # The compiler must not carry the libraries that the extension has.
-          ! (cd flatpak-build/files && find . -name 'libavcodec*' -o -name 'libjxl*' -o -name 'libopus*' | grep .)
-          # Install them like a user does, into a user installation of its own that has nothing that the build installed (no flathub remote,
-          # no SDK, no llvm21), with the commands of docs/wiki/Flatpak.md. The later steps use it too.
-          export FLATPAK_USER_DIR="$RUNNER_TEMP/flatpak-user"
-          echo "FLATPAK_USER_DIR=$FLATPAK_USER_DIR" >> "$GITHUB_ENV"
-          flatpak install --user --noninteractive --bundle "packages/${ARTIFACT}-runtime.flatpak"
-          flatpak install --user --noninteractive --bundle "packages/${ARTIFACT}.flatpak"
-          # clang comes with the compiler (copy-clang.sh): the SDK extension is not installed and not needed.
-          if flatpak list --user --columns=application | grep -q 'org.freedesktop.Sdk.Extension.llvm21'; then echo "llvm21 got installed"; exit 1; fi
-          flatpak run --command=sh com.xaymar.BlitzLLVM -c '! test -e /usr/lib/sdk/llvm21/bin/clang && /app/llvm/bin/clang --version && /app/llvm/bin/ld.lld --version'
-          mkdir -p "$HOME/flatpak-smoke"
-          echo 'Print "Hello from the Flatpak"' > "$HOME/flatpak-smoke/hello.bb"
-          flatpak run --env=BLITZLLVM_HEADLESS=1 com.xaymar.BlitzLLVM --verbose -o "$HOME/flatpak-smoke/hello" "$HOME/flatpak-smoke/hello.bb" 2>&1 | tee smoke-build.txt
-          # The whole build ran: the runtime was optimized together with the program (ThinLTO through ld.lld), with no fallback.
-          if grep -q 'building without it' smoke-build.txt; then exit 1; fi
-          # blitzcc copied no shared library next to the program: the extension has them.
-          ! ls "$HOME/flatpak-smoke" | grep -E '\.so'
-          "$HOME/flatpak-smoke/hello" | tee smoke.txt
-          grep -q "Hello from the Flatpak" smoke.txt
-          # The loader finds the libraries of the extension.
-          flatpak run --command=sh com.xaymar.BlitzLLVM -c 'ls /app/lib/blitzllvm-shared/lib*avcodec*'
-          ls -l packages
-      - name: Check that the runtimes of both architectures are in the compiler
-        run: |
-          # The clang of the SDK extension only has the target of its own CPU, so this Flatpak outputs programs for its own architecture
-          # unless BLITZLLVM_CC points at a clang with both. The runtime of the other architecture is shipped for that (see docs/wiki/Flatpak.md).
-          for arch in x86_64 arm64; do
-            flatpak run --command=sh com.xaymar.BlitzLLVM -c "ls /app/lib/blitzllvm/runtime/$arch/system-libraries.txt && grep -q '#system ffmpeg' /app/lib/blitzllvm/runtime/$arch/system-libraries.txt"
-          done
-          # Only the libraries of this architecture are in the extension.
-          ! flatpak run --command=sh com.xaymar.BlitzLLVM -c 'ls /app/lib/blitzllvm/runtime/${{ matrix.other }}/*.so* | grep -v blitzphysics'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: '!inputs.loose'
-        with:
-          name: ${{ env.ARTIFACT }}-packages
-          path: packages
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
-        with:
-          path: packages/${{ env.ARTIFACT }}.flatpak
-          archive: false
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.loose
-        with:
-          path: packages/${{ env.ARTIFACT }}-runtime.flatpak
-          archive: false
-
 
   vscode:
     name: VS Code extension
