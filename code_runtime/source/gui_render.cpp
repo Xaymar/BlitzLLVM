@@ -43,6 +43,7 @@ int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
 }
 
 using blitzllvm::int32_rect_t;
+using blitzllvm::int32_vector2_t;
 
 namespace bb::gui {
 	thread_local void (*overlay_draw)(int window, int w, int h) = nullptr;
@@ -54,7 +55,9 @@ namespace bb::gui {
 		struct drawing_guard {
 			int                    target;
 			std::array<uint8_t, 3> color, clscolor;
-			int                    origin_x, origin_y, view_x, view_y, view_w, view_h, cursor_x, cursor_y;
+			int32_vector2_t        origin;
+			int32_rect_t           view;
+			int32_vector2_t        cursor;
 
 			drawing_guard()
 			{
@@ -62,14 +65,9 @@ namespace bb::gui {
 				target            = s.target;
 				color             = s.color;
 				clscolor          = s.clscolor;
-				origin_x = s.origin_x;
-				origin_y = s.origin_y;
-				view_x   = s.view_x;
-				view_y   = s.view_y;
-				view_w   = s.view_w;
-				view_h   = s.view_h;
-				cursor_x = s.cursor_x;
-				cursor_y = s.cursor_y;
+				origin            = s.origin;
+				view              = s.view;
+				cursor            = s.cursor;
 			}
 
 			~drawing_guard()
@@ -78,14 +76,9 @@ namespace bb::gui {
 				bb_set_buffer(target);
 				s.color    = color;
 				s.clscolor = clscolor;
-				s.origin_x = origin_x;
-				s.origin_y = origin_y;
-				s.view_x   = view_x;
-				s.view_y   = view_y;
-				s.view_w   = view_w;
-				s.view_h   = view_h;
-				s.cursor_x = cursor_x;
-				s.cursor_y = cursor_y;
+				s.origin   = origin;
+				s.view     = view;
+				s.cursor   = cursor;
 			}
 		};
 
