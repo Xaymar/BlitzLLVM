@@ -63,6 +63,7 @@ namespace {
 	};
 
 	int      setting       = 0;
+	int      camera_most   = 0; // The most that CameraAntiAlias gave a camera.
 	uint32_t frame_serial  = 0;
 	uint32_t use_counter   = 0;
 	slot     slots[max_slots];
@@ -354,15 +355,32 @@ namespace bb::gfx {
 		return setting;
 	}
 
+	int antialias_mode(int camera_mode)
+	{
+		return (camera_mode < 0) ? setting : camera_mode;
+	}
+
+	int antialias_most()
+	{
+		return (camera_most > setting) ? camera_most : setting;
+	}
+
+	void camera_antialias_on(int mode)
+	{
+		if (mode > camera_most) {
+			camera_most = mode;
+		}
+	}
+
 	void antialias_new_frame()
 	{
 		frame_serial++;
 	}
 
-	antialias_plan antialias_begin(int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh)
+	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh)
 	{
 		antialias_plan plan;
-		if ((setting == 0) || palette_mode() || (vw < 4) || (vh < 4) || !target.image || (target.image->block != block_format::none)) {
+		if ((mode == 0) || palette_mode() || (vw < 4) || (vh < 4) || !target.image || (target.image->block != block_format::none)) {
 			return plan;
 		}
 		plan.mode = 1;
@@ -375,7 +393,7 @@ namespace bb::gfx {
 		}
 		slot_used[index] = ++use_counter;
 		plan.slot        = index;
-		if ((setting == 2) && (target_handle == back_buffer)) {
+		if ((mode == 2) && (target_handle == back_buffer)) {
 			plan.mode = 2;
 			// Every picture takes the other of the two places a quarter pixel from the middle (the table of the SMAA
 			// documentation, with the rows of the picture going down): the sample moves right and down for the first,
@@ -588,7 +606,7 @@ extern "C" {
 void bb_anti_alias(int32_t enable)
 {
 	int mode = enable <= 0 ? 0 : (enable >= 2 ? 2 : 1);
-	if ((mode == 0) && (setting != 0) && ready) {
+	if ((mode == 0) && (setting != 0) && (camera_most == 0) && ready) {
 		// What it held is no longer needed. What waits to be drawn has to be drawn with it first.
 		flush();
 		destroy_antialias();

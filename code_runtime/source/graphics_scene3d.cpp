@@ -3664,7 +3664,7 @@ namespace bb::gfx {
 		matrix4x4 world, view;
 		camera_view(handle, cam, world, view);
 		culling_choice culling = choose_culling(handle, cam, target.w, target.h);
-		aa_plan = antialias_begin(handle, int(g.target), target, vx, vy, vw, vh);
+		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, int(g.target), target, vx, vy, vw, vh);
 
 		// The camera is cleared once, before anything is drawn.
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
@@ -4233,6 +4233,17 @@ void bb_camera_dither(int32_t camera, int32_t mode)
 	if (set == 1) {
 		camera_dither_on();
 	}
+}
+
+// CameraAntiAlias camera, mode: what AntiAlias does for the camera. 0 is off, 1 SMAA, 2 SMAA T2x (the BackBuffer only, else 1), and -1
+// (what a camera starts with) does what AntiAlias says. So the costly smoothing can be left out for cameras that do not need it, or
+// given only to the one that does. Takes effect with the next RenderWorld.
+void bb_camera_anti_alias(int32_t camera, int32_t mode)
+{
+	bb::entity* cam = need_camera(camera, "CameraAntiAlias");
+	int         set = (mode < 0) ? -1 : ((mode >= 2) ? 2 : mode);
+	cam->cam->cam_antialias = int8_t(set);
+	camera_antialias_on(set);
 }
 
 // RenderWorld: draws everything the cameras see into the current buffer.
