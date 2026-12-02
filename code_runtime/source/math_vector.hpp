@@ -25,11 +25,11 @@ namespace blitzllvm {
 	// four at once and give the same bits as four single operations, because each lane is the same IEEE operation (the
 	// runtime is built with -ffp-contract=off, so no lane turns into a fused multiply-add either).
 	//
-	// The vector and matrix types keep their storage of plain floats, aligned like a float, so their layout does not
-	// change; their functions load the floats into a float4, work on it and store the result. Loads and stores go through
-	// memcpy, which becomes one unaligned load or store (as fast as an aligned one on Haswell and Zen 1 when the 16 bytes
-	// stay within a cache line). Lanes that are not part of the value hold 0 or whatever came along: they are computed
-	// but never stored.
+	// vector4 and matrix4x4 are stored as float4 (16 bytes, aligned to 16), so a value is one aligned load and can stay in
+	// a register; a 64-byte matrix also never straddles two cache lines more than it has to. The narrower types and
+	// matrix3x3 keep plain floats, aligned like a float, so they can stand in for float[N] arrays: their functions load
+	// the floats into a float4 with memcpy (one unaligned load), work on it and store the lanes that belong to them.
+	// Lanes that are not part of the value hold 0 or whatever came along: they are computed but never stored.
 	typedef float float4 __attribute__((vector_size(16)));
 
 	namespace simd {
@@ -125,15 +125,22 @@ namespace blitzllvm {
 		}
 	};
 
-	struct vector4 {
-		float x;
-		float y;
-		float z;
-		float w;
+	// The floats share their storage with a float4 (a union, which GCC and clang define for reading one member after
+	// writing the other), so the operators work on `v` directly. `vector4 v = { 1, 2, 3, 4 };` still sets x, y, z and w.
+	struct alignas(16) vector4 {
+		union {
+			struct {
+				float x;
+				float y;
+				float z;
+				float w;
+			};
+			float4 v;
+		};
 
-		[[gnu::always_inline]] static vector4 from(const float* v)
+		[[gnu::always_inline]] static vector4 from(const float* p)
 		{
-			return { v[0], v[1], v[2], v[3] };
+			return { p[0], p[1], p[2], p[3] };
 		}
 
 		[[gnu::always_inline]] float* data()
@@ -156,7 +163,8 @@ namespace blitzllvm {
 
 	static_assert(sizeof(vector2) == 2 * sizeof(float) && alignof(vector2) == alignof(float));
 	static_assert(sizeof(vector3) == 3 * sizeof(float) && alignof(vector3) == alignof(float));
-	static_assert(sizeof(vector4) == 4 * sizeof(float) && alignof(vector4) == alignof(float));
+	static_assert(sizeof(vector4) == 4 * sizeof(float) && alignof(vector4) == 16);
+	static_assert(std::is_standard_layout_v<vector4> && std::is_trivial_v<vector4>);
 	static_assert(std::is_standard_layout_v<vector3> && std::is_trivial_v<vector3>);
 	static_assert(offsetof(vector3, y) == sizeof(float) && offsetof(vector3, z) == 2 * sizeof(float));
 	static_assert(offsetof(vector4, w) == 3 * sizeof(float));
@@ -247,12 +255,12 @@ namespace blitzllvm {
 	// vector4, in one register. Each lane is the same operation as before, so the results stay the same to the bit.
 	[[gnu::always_inline]] inline float4 to_simd(vector4 a)
 	{
-		return simd::load4(a.data());
+		return a.v;
 	}
 	[[gnu::always_inline]] inline vector4 from_simd(float4 v)
 	{
 		vector4 r;
-		simd::store4(r.data(), v);
+		r.v = v;
 		return r;
 	}
 	[[gnu::always_inline]] inline vector4 operator+(vector4 a, vector4 b)
@@ -287,10 +295,12 @@ namespace blitzllvm {
 	{
 		return from_simd(-to_simd(a));
 	}
-	// One number at a time: adding up the lanes of a register takes more shuffles than this saves (+15% measured).
+	// The four products at once, then added up in the same order as one number at a time: ((x + y) + z) + w. Since the
+	// floats share their storage with the float4, the scalar form reads it lane by lane and measured 40% slower than this.
 	[[gnu::always_inline]] inline float dot(vector4 a, vector4 b)
 	{
-		return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+		float4 p = a.v * b.v;
+		return p[0] + p[1] + p[2] + p[3];
 	}
 
 	// The assignments, for every vector the same.

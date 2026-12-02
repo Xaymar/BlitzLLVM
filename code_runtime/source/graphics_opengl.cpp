@@ -37,6 +37,7 @@
 #include <bit>
 #include <condition_variable>
 #include <mutex>
+#include <new>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -269,8 +270,18 @@ namespace bb::gfx {
 		void record(F&& call)
 		{
 			using T = std::decay_t<F>;
-			static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T> && (alignof(T) <= alignof(uint64_t)), "a recorded call holds plain values only");
-			void (*run)(const void*) = [](const void* what) { (*static_cast<const T*>(what))(); };
+			static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>, "a recorded call holds plain values only");
+			void (*run)(const void*);
+			if constexpr (alignof(T) <= alignof(uint64_t)) {
+				run = [](const void* what) { (*static_cast<const T*>(what))(); };
+			} else {
+				// A call that holds a vector4 or matrix4x4 (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
+				run = [](const void* what) {
+					alignas(T) unsigned char copy[sizeof(T)];
+					memcpy(copy, what, sizeof(T));
+					(*std::launder(reinterpret_cast<const T*>(copy)))();
+				};
+			}
 			size_t words = 2 + (sizeof(T) + 7) / 8;
 			size_t at    = tape.size();
 			tape.resize(at + words);

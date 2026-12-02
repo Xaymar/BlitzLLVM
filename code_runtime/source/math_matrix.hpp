@@ -67,8 +67,13 @@ namespace blitzllvm {
 		}
 	};
 
-	struct matrix4x4 {
-		float values[16];
+	// Its four columns are float4s, aligned to 16, which the products and transforms load whole. `values` is the same
+	// memory as 16 floats, the first member so that `matrix4x4 m = { 16 floats };` sets them.
+	struct alignas(16) matrix4x4 {
+		union {
+			float  values[16];
+			float4 columns[4];
+		};
 
 		[[gnu::always_inline]] static matrix4x4 from(const float* m)
 		{
@@ -109,7 +114,7 @@ namespace blitzllvm {
 	};
 
 	static_assert(sizeof(matrix3x3) == 9 * sizeof(float) && alignof(matrix3x3) == alignof(float));
-	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == alignof(float));
+	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == 16);
 	static_assert(std::is_standard_layout_v<matrix4x4> && std::is_trivial_v<matrix4x4>);
 
 	// The functions below work on whole columns in a float4 (math_vector.hpp): a column of the result is the columns of a
@@ -154,7 +159,7 @@ namespace blitzllvm {
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
 	[[gnu::always_inline]] inline matrix4x4 operator*(matrix4x4 const& a, matrix4x4 const& b)
 	{
-		float4    c0 = simd::load4(a.values), c1 = simd::load4(a.values + 4), c2 = simd::load4(a.values + 8), c3 = simd::load4(a.values + 12);
+		float4    c0 = a.columns[0], c1 = a.columns[1], c2 = a.columns[2], c3 = a.columns[3];
 		matrix4x4 r;
 		for (int c = 0; c < 4; c++) {
 			float4 sum = {};
@@ -162,7 +167,7 @@ namespace blitzllvm {
 			sum += c1 * simd::splat(b[c * 4 + 1]);
 			sum += c2 * simd::splat(b[c * 4 + 2]);
 			sum += c3 * simd::splat(b[c * 4 + 3]);
-			simd::store4(r.values + c * 4, sum);
+			r.columns[c] = sum;
 		}
 		return r;
 	}
@@ -170,7 +175,7 @@ namespace blitzllvm {
 	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
 	[[gnu::always_inline]] inline vector3 transform_point(matrix4x4 const& m, vector3 p)
 	{
-		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z) + simd::load4(m.values + 12);
+		float4  r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z) + m.columns[3];
 		vector3 out;
 		simd::store3(out.data(), r);
 		return out;
@@ -179,7 +184,7 @@ namespace blitzllvm {
 	// A direction through the matrix: turned and scaled, not moved.
 	[[gnu::always_inline]] inline vector3 transform_direction(matrix4x4 const& m, vector3 p)
 	{
-		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z);
+		float4  r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z);
 		vector3 out;
 		simd::store3(out.data(), r);
 		return out;
