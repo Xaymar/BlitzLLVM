@@ -17,6 +17,7 @@
 #include <deque>
 #include <condition_variable>
 #include <mutex>
+#include <string>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -32,8 +33,9 @@ namespace bb::wnd {
 	namespace {
 		struct job {
 			void (*function)(void*);
-			void* data;
-			bool  done = false;
+			void*       data;
+			bool        done = false;
+			std::string error; // What SDL_GetError said after the job: errors of SDL belong to the thread that sets them.
 		};
 
 		std::mutex              lock;
@@ -55,8 +57,13 @@ namespace bb::wnd {
 					job* next = jobs.front();
 					jobs.pop_front();
 					guard.unlock();
+					SDL_ClearError();
 					next->function(next->data);
+					const char* error = SDL_GetError();
 					guard.lock();
+					if (error && *error) {
+						next->error = error;
+					}
 					next->done = true;
 					finished.notify_all();
 				}
@@ -127,6 +134,10 @@ namespace bb::wnd {
 		waiting++;
 		finished.wait(guard, [&] { return todo.done; });
 		waiting--;
+		if (!todo.error.empty()) {
+			// The error goes to the caller's thread too, where SDL_GetError is asked when the job failed. Else that says nothing.
+			SDL_SetError("%s", todo.error.c_str());
+		}
 	}
 
 	bool init(SDL_InitFlags flags)

@@ -90,6 +90,9 @@ namespace bb::gfx {
 
 	[[noreturn]] void fail(const char* what)
 	{
+		if (!what || !*what) {
+			what = "the window system or the graphics driver failed without saying why."; // An empty SDL_GetError, never an empty message.
+		}
 		char buffer[256];
 		if (restoring_graphics()) {
 			snprintf(buffer, sizeof(buffer), "Graphics: the graphics device was lost and could not be made again: %s", what);
