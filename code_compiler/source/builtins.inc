@@ -220,6 +220,7 @@
 		{ "Confirm", "bb_confirm", 'i', "si", 1, { 0, 0 }, false, "text,serious" },
 		{ "Proceed", "bb_proceed", 'i', "si", 1, { 0, 0 }, false, "text,serious" },
 		{ "CreateProcess", "bb_create_process", 'i', "s", 1, {}, false, "command" },
+		{ "ProcessRunning", "bb_process_running", 'i', "i", 1, {}, false, "process" },
 		{ "MoreFiles", "bb_more_files", 'i', "i", 1, {}, false, "dir" },
 		{ "ActiveObjects", "bb_active_objects", 'i', "", 0, {}, false, "" },
 		{ "DebugObjects", "bb_debug_objects", 'v', "", 0, {}, false, "" },

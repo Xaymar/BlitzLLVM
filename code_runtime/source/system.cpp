@@ -56,6 +56,7 @@ int32_t bb_live_timers(void);
 int32_t bb_live_objects(void);
 int32_t bb_gui_query(int32_t handle, int32_t query);
 void*   bb_gui_dialog_window(void);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
 namespace {
@@ -525,6 +526,38 @@ int32_t bb_create_process(const char* command)
 	stream.at_end    = process_at_end;
 	stream.close     = process_close;
 	return bb_stream_add(stream);
+}
+
+namespace {
+	// The program behind a stream from CreateProcess. Any other stream is an error, as it has no program.
+	process_pipes* process_of(int32_t process, const char* what)
+	{
+		bb_stream* stream = bb_stream_get(process, what);
+		if (stream->close != process_close) {
+			char message[128];
+			snprintf(message, sizeof(message), "%s: the stream is not a program started with CreateProcess.", what);
+			bb_runtime_error(message);
+		}
+		return static_cast<process_pipes*>(stream->user);
+	}
+
+#if defined(_WIN32)
+	bool process_ended(process_pipes* p)
+	{
+		return WaitForSingleObject(p->process, 0) == WAIT_OBJECT_0;
+	}
+#endif
+} // namespace
+
+// 1 while the program runs, 0 once it has ended. Never waits.
+int32_t bb_process_running(int32_t process)
+{
+	process_pipes* p = process_of(process, "ProcessRunning");
+#if defined(_WIN32)
+	return process_ended(p) ? 0 : 1;
+#else
+	return process_reap(p, false) ? 0 : 1;
+#endif
 }
 
 
