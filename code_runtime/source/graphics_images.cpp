@@ -807,8 +807,8 @@ static void tile(int32_t handle, int32_t x, int32_t y, int32_t frame, bool maske
 	if (start_y > 0) {
 		start_y -= e->frame_h;
 	}
-	for (int ty = start_y; ty < target.h; ty += e->frame_h) {
-		for (int tx = start_x; tx < target.w; tx += e->frame_w) {
+	for (int ty = start_y; ty < target.area.h; ty += e->frame_h) {
+		for (int tx = start_x; tx < target.area.w; tx += e->frame_w) {
 			draw_part(e, handle, tx, ty, 0, 0, e->frame_w, e->frame_h, frame, masked);
 		}
 	}
@@ -879,8 +879,8 @@ void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame)
 	int64_t sx = x, sy = y, dx = 0, dy = 0, w = e->frame_w, h = e->frame_h;
 	if (sx < 0) { dx -= sx; w += sx; sx = 0; }
 	if (sy < 0) { dy -= sy; h += sy; sy = 0; }
-	if (sx + w > source.w) { w = source.w - sx; }
-	if (sy + h > source.h) { h = source.h - sy; }
+	if (sx + w > source.area.w) { w = source.area.w - sx; }
+	if (sy + h > source.area.h) { h = source.area.h - sy; }
 	if ((w <= 0) || (h <= 0)) {
 		return;
 	}
@@ -895,7 +895,7 @@ void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame)
 	bb::rhi::image_state previous_source = source.image->layout;
 	transition(*source.image, bb::rhi::image_state::copy_src);
 	transition(e->image, bb::rhi::image_state::copy_dst);
-	copy_region(*source.image, source.x + int32_t(sx), source.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int(w), int(h), source.layer);
+	copy_region(*source.image, source.area.x + int32_t(sx), source.area.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int(w), int(h), source.layer);
 	transition(*source.image, previous_source);
 	transition(e->image, bb::rhi::image_state::sampled);
 	submit_commands();
@@ -951,8 +951,8 @@ int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings)
 	if (!target.image) {
 		return 0;
 	}
-	uint8_t* pixels = read_pixels(*target.image, target.x, target.y, target.w, target.h, false, target.layer);
-	return save_submit(pixels, target.w, target.h, file, settings);
+	uint8_t* pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, false, target.layer);
+	return save_submit(pixels, target.area.w, target.area.h, file, settings);
 }
 
 // SAVE_TEXTURE: one frame of a texture, which is its buffer saved.
@@ -1276,13 +1276,13 @@ int32_t bb_load_buffer(int32_t buffer, const char* file)
 	}
 
 	// Looks every pixel of the buffer up in the picture, blending the four around it.
-	uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(size_t(target.w) * size_t(target.h) * 4));
-	for (int y = 0; y < target.h; y++) {
-		float sy = (float(y) + 0.5f) * float(height) / float(target.h) - 0.5f;
+	uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(size_t(target.area.w) * size_t(target.area.h) * 4));
+	for (int y = 0; y < target.area.h; y++) {
+		float sy = (float(y) + 0.5f) * float(height) / float(target.area.h) - 0.5f;
 		int   y0 = int(floorf(sy));
 		float fy = sy - float(y0);
-		for (int x = 0; x < target.w; x++) {
-			float sx = (float(x) + 0.5f) * float(width) / float(target.w) - 0.5f;
+		for (int x = 0; x < target.area.w; x++) {
+			float sx = (float(x) + 0.5f) * float(width) / float(target.area.w) - 0.5f;
 			int   x0 = int(floorf(sx));
 			float fx = sx - float(x0);
 			for (int ch = 0; ch < 4; ch++) {
@@ -1292,14 +1292,14 @@ int32_t bb_load_buffer(int32_t buffer, const char* file)
 					return pixels[(size_t(py) * size_t(width) + size_t(px)) * 4 + size_t(ch)];
 				};
 				float v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
-				scaled[(size_t(y) * size_t(target.w) + size_t(x)) * 4 + size_t(ch)] = uint8_t(int(v + 0.5f));
+				scaled[(size_t(y) * size_t(target.area.w) + size_t(x)) * 4 + size_t(ch)] = uint8_t(int(v + 0.5f));
 			}
 		}
 	}
 	bb_free(pixels);
 
 	flush();
-	write_pixels(*target.image, target.x, target.y, target.w, target.h, scaled, false, true, target.layer);
+	write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, scaled, false, true, target.layer);
 	bb_free(scaled);
 	return 1;
 }

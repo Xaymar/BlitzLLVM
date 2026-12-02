@@ -1418,8 +1418,8 @@ namespace bb::gfx {
 			// The parts may overlap, so the pixels take a detour through a buffer.
 			bb::rhi::buffer_image_copy part;
 			part.image.layer = from.layer;
-			part.image.x     = from.x + c.sx;
-			part.image.y     = from.y + c.sy;
+			part.image.x     = from.area.x + c.sx;
+			part.image.y     = from.area.y + c.sy;
 			part.w           = uint32_t(c.w);
 			part.h           = uint32_t(c.h);
 			transition(*from.image, bb::rhi::image_state::copy_src);
@@ -1427,15 +1427,15 @@ namespace bb::gfx {
 			transition(*to.image, bb::rhi::image_state::copy_dst);
 			bb::rhi::sync_copy_writes();
 			part.image.layer = to.layer;
-			part.image.x     = to.x + c.dx;
-			part.image.y     = to.y + c.dy;
+			part.image.x     = to.area.x + c.dx;
+			part.image.y     = to.area.y + c.dy;
 			bb::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;
 		}
 		transition(*from.image, bb::rhi::image_state::copy_src);
 		transition(*to.image, bb::rhi::image_state::copy_dst);
-		copy_region(*from.image, from.x + c.sx, from.y + c.sy, *to.image, to.x + c.dx, to.y + c.dy, c.w, c.h, from.layer, to.layer);
+		copy_region(*from.image, from.area.x + c.sx, from.area.y + c.sy, *to.image, to.area.x + c.dx, to.area.y + c.dy, c.w, c.h, from.layer, to.layer);
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);
 	}
@@ -3595,8 +3595,8 @@ namespace bb::gfx {
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
 		scene.color = cam.cam->cam_color;
-		scene.x = target.x + viewport.x;
-		scene.y = target.y + viewport.y;
+		scene.x = target.area.x + viewport.x;
+		scene.y = target.area.y + viewport.y;
 		scene.w = viewport.w;
 		scene.h = viewport.h;
 		scenes.push(scene);
@@ -3652,13 +3652,13 @@ namespace bb::gfx {
 		}
 
 		int32_rect_t viewport;
-		if (!camera_viewport(cam, target.w, target.h, viewport)) {
+		if (!camera_viewport(cam, target.area.w, target.area.h, viewport)) {
 			return;
 		}
 
 		matrix4x4 world, view;
 		camera_view(handle, cam, world, view);
-		culling_choice culling = choose_culling(handle, cam, target.w, target.h);
+		culling_choice culling = choose_culling(handle, cam, target.area.w, target.area.h);
 		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, int(g.target), target, viewport);
 
 		// The camera is cleared once, before anything is drawn.
@@ -3773,8 +3773,8 @@ namespace bb::gfx {
 	static void camera_target_size(bb::entity& cam, int& w, int& h)
 	{
 		target_ref target = resolve_target(camera_target(cam));
-		w = target.image ? target.w : int(g.width);
-		h = target.image ? target.h : int(g.height);
+		w = target.image ? target.area.w : int(g.width);
+		h = target.image ? target.area.h : int(g.height);
 	}
 
 	void camera_buffers_forget(int texture)

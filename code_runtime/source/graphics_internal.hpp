@@ -409,7 +409,7 @@ namespace bb::gfx {
 	// Part of an image that can be drawn to.
 	struct target_ref {
 		gpu_image* image = nullptr;
-		int        x = 0, y = 0, w = 0, h = 0;
+		int32_rect_t area = {};
 		uint32_t   layer = 0; // The layer of the image that is drawn to, for the frames of an animated texture.
 	};
 

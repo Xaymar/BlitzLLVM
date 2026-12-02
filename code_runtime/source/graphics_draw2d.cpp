@@ -135,7 +135,7 @@ void bb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 	if (!target.image) {
 		return;
 	}
-	int cx1 = target.w - 1, cy1 = target.h - 1;
+	int cx1 = target.area.w - 1, cy1 = target.area.h - 1;
 	for (;;) {
 		int clip0 = 0, clip1 = 0;
 		if (y1 > cy1) clip0 |= 1; else if (y1 < 0) clip0 |= 2;
@@ -504,8 +504,8 @@ void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h)
 	int        x1     = x + w, y1 = y + h;
 	x                 = x < 0 ? 0 : x;
 	y                 = y < 0 ? 0 : y;
-	x1                = x1 > target.w ? target.w : x1;
-	y1                = y1 > target.h ? target.h : y1;
+	x1                = x1 > target.area.w ? target.area.w : x1;
+	y1                = y1 > target.area.h ? target.area.h : y1;
 	g.view            = { x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0 };
 }
 

@@ -61,11 +61,11 @@ namespace bb::gfx {
 		target_ref t;
 		if ((handle == front_buffer) || (handle == back_buffer)) {
 			t.image = &g.buffers[handle == front_buffer ? 0 : 1];
-			t.w     = int(t.image->width);
-			t.h     = int(t.image->height);
+			t.area.w     = int(t.image->width);
+			t.area.h     = int(t.image->height);
 		} else if (handle >= texture_buffer_base) {
 			texture_entry* tex = texture_of((handle - texture_buffer_base) >> 10);
-			if (tex && tex->set && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.x, t.y, t.w, t.h, &t.layer)) {
+			if (tex && tex->set && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 				ensure_color_image(tex->image, tex->set);
 				if (tex->image.recipe) {
 					tex->image.recipe->gpu_written = true; // What it holds may be more than the recipe does, so streaming leaves it alone from now on.
@@ -80,9 +80,9 @@ namespace bb::gfx {
 			if (e && e->set && (frame < e->frames)) {
 				ensure_color_image(e->image, e->set);
 				t.image = &e->image;
-				frame_position(*e, frame, t.x, t.y);
-				t.w = e->frame_w;
-				t.h = e->frame_h;
+				frame_position(*e, frame, t.area.x, t.area.y);
+				t.area.w = e->frame_w;
+				t.area.h = e->frame_h;
 			}
 		}
 		return t;

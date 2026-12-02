@@ -410,8 +410,8 @@ namespace bb::gfx {
 		antialias_record record = {};
 		record.camera           = camera;
 		record.slot             = plan.slot;
-		record.x                = target.x + viewport.x;
-		record.y                = target.y + viewport.y;
+		record.x                = target.area.x + viewport.x;
+		record.y                = target.area.y + viewport.y;
 		record.w                = viewport.w;
 		record.h                = viewport.h;
 		record.layer            = target.layer;

@@ -565,20 +565,20 @@ namespace bb::gfx {
 		target.image->mips_stale = target.image->mips > 1;
 
 		// Drawing is limited to the part of the image that this buffer is.
-		int32_rect_t       scissor = { target.x, target.y, target.w, target.h };
+		int32_rect_t       scissor = target.area;
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer));
 		pass.color_count    = 1;
 		pass.width          = target.image->width;
 		pass.height         = target.image->height;
-		pass.viewport[0]    = float(target.x);
-		pass.viewport[1]    = float(target.y);
-		pass.viewport[2]    = float(target.w);
-		pass.viewport[3]    = float(target.h);
+		pass.viewport[0]    = float(target.area.x);
+		pass.viewport[1]    = float(target.area.y);
+		pass.viewport[2]    = float(target.area.w);
+		pass.viewport[3]    = float(target.area.h);
 		pass.scissor        = scissor;
 		bb::rhi::begin_pass(pass);
 
-		vector2 scale = { 1.0f / float(target.w), 1.0f / float(target.h) };
+		vector2 scale = { 1.0f / float(target.area.w), 1.0f / float(target.area.h) };
 		bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(scale), scale.data());
 		bb::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
 
@@ -591,9 +591,9 @@ namespace bb::gfx {
 			if (op.clip.w >= 0) {
 				int x0 = op.clip.x < 0 ? 0 : op.clip.x, y0 = op.clip.y < 0 ? 0 : op.clip.y;
 				int x1 = op.clip.x + op.clip.w, y1 = op.clip.y + op.clip.h;
-				x1     = x1 > target.w ? target.w : x1;
-				y1     = y1 > target.h ? target.h : y1;
-				wanted = { target.x + x0, target.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0 };
+				x1     = x1 > target.area.w ? target.area.w : x1;
+				y1     = y1 > target.area.h ? target.area.h : y1;
+				wanted = { target.area.x + x0, target.area.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0 };
 			}
 			if (memcmp(&wanted, &current, sizeof(wanted)) != 0) {
 				bb::rhi::set_scissor(wanted.x, wanted.y, wanted.w, wanted.h);

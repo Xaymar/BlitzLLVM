@@ -173,7 +173,7 @@ void bb_lock_buffer(int32_t buffer)
 	slot->buffer  = buffer;
 	slot->region  = target;
 	slot->format  = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	slot->pixels  = read_pixels(*target.image, target.x, target.y, target.w, target.h, is_deep(slot->format), target.layer);
+	slot->pixels  = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer);
 	slot->changed = false;
 }
 
@@ -188,7 +188,7 @@ void bb_unlock_buffer(int32_t buffer)
 		// What the program did to the bank is what the buffer gets.
 		int32_t  size;
 		uint8_t* data   = bb_bank_data(l->bank, &size);
-		size_t   count  = size_t(l->region.w) * size_t(l->region.h);
+		size_t   count  = size_t(l->region.area.w) * size_t(l->region.area.h);
 		size_t   bytes  = pixel_bytes(l->format);
 		if (!is_deep(l->format)) {
 			// The channels of the bank are B, G, R, A and of the buffer R, G, B, A.
@@ -222,14 +222,14 @@ void bb_unlock_buffer(int32_t buffer)
 		flush();
 		target_ref target = resolve_target(buffer);
 		if (target.image) {
-			write_pixels(*target.image, target.x, target.y, target.w, target.h, l->pixels, is_deep(l->format), true, target.layer);
+			write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), true, target.layer);
 		}
 	}
 	if (buffer >= texture_buffer_base) {
 		// The program knows what is in the whole texture now, which is what sprites need to be cut to size.
 		texture_entry* t = texture_of((buffer - texture_buffer_base) >> 10);
-		if (t && t->frames == 1 && t->frame_w == 0 && !t->cube && l->region.x == 0 && l->region.y == 0 && l->region.w == t->width && l->region.h == t->height) {
-			sprite_hull_compute(t->hull, l->pixels, l->region.w, l->region.h, size_t(l->region.w), t->flags);
+		if (t && t->frames == 1 && t->frame_w == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
+			sprite_hull_compute(t->hull, l->pixels, l->region.area.w, l->region.area.h, size_t(l->region.area.w), t->flags);
 		}
 	}
 	bb_free(l->pixels);
@@ -256,10 +256,10 @@ static bool fetch_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t& out,
 	buffer = buffer_or_current(buffer);
 	if (locked_buffer* l = find_lock(buffer)) {
 		format = l->format;
-		if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 			return false;
 		}
-		out = raw_to_canonical(format, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * pixel_bytes(format));
+		out = raw_to_canonical(format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format));
 		return true;
 	}
 	target_ref target = resolve_target(buffer);
@@ -267,11 +267,11 @@ static bool fetch_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t& out,
 		return false;
 	}
 	format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if ((x < 0) || (y < 0) || (x >= target.w) || (y >= target.h)) {
+	if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 		return false;
 	}
 	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.x + x, target.y + y, 1, 1, is_deep(format), target.layer);
+	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer);
 	out            = raw_to_canonical(format, pixel);
 	bb_free(pixel);
 	return true;
@@ -284,22 +284,22 @@ static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canon
 		canonical |= canonical_opaque;
 	}
 	if (locked_buffer* l = find_lock(buffer)) {
-		if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 			return;
 		}
-		canonical_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * pixel_bytes(l->format), canonical);
+		canonical_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), canonical);
 		l->changed = true;
 		return;
 	}
 	target_ref target = resolve_target(buffer);
-	if (!target.image || (x < 0) || (y < 0) || (x >= target.w) || (y >= target.h)) {
+	if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 		return;
 	}
 	flush();
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
 	uint8_t  pixel[8];
 	canonical_to_raw(format, pixel, canonical);
-	write_pixels(*target.image, target.x + x, target.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
+	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
 }
 
 // The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
@@ -312,18 +312,18 @@ int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer)
 	if (!l) {
 		return fast_without_lock("ReadPixelFast");
 	}
-	if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 		return 0;
 	}
 	if (l->format == bb::rhi::format::a2bgr10) {
 		uint32_t word;
-		memcpy(&word, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * 4, 4);
+		memcpy(&word, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, 4);
 		return int32_t(swap_red_blue10(word));
 	}
 	if (is_deep(l->format)) {
-		return canonical_to_int(l->format, raw_to_canonical(l->format, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * pixel_bytes(l->format)));
+		return canonical_to_int(l->format, raw_to_canonical(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format)));
 	}
-	return pack_pixel(l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * 4);
+	return pack_pixel(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4);
 }
 
 void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
@@ -336,7 +336,7 @@ void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 		fast_without_lock("WritePixelFast");
 		return;
 	}
-	if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 		return;
 	}
 	if (l->format == bb::rhi::format::a2bgr10) {
@@ -344,7 +344,7 @@ void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 		if (!buffer_has_alpha(l->buffer)) {
 			word |= 3u << 30;
 		}
-		memcpy(l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * 4, &word, 4);
+		memcpy(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, &word, 4);
 		l->changed = true;
 		return;
 	}
@@ -352,7 +352,7 @@ void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 		store_canonical(x, y, buffer, int_to_canonical(l->format, argb));
 		return;
 	}
-	uint8_t* pixel = l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * 4;
+	uint8_t* pixel = l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4;
 	unpack_pixel(argb, pixel);
 	if (!buffer_has_alpha(l->buffer)) {
 		pixel[3] = 255;
@@ -383,7 +383,7 @@ void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 	if (!find_lock(buffer)) {
 		target_ref target = resolve_target(buffer);
 		if (target.image && !is_deep(target.image->format)) {
-			if ((x < 0) || (y < 0) || (x >= target.w) || (y >= target.h)) {
+			if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 				return;
 			}
 			flush();
@@ -392,7 +392,7 @@ void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 			if (!buffer_has_alpha(buffer)) {
 				pixel[3] = 255;
 			}
-			write_pixels(*target.image, target.x + x, target.y + y, 1, 1, pixel, false, true, target.layer);
+			write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer);
 			return;
 		}
 		if (!target.image) {
@@ -414,10 +414,10 @@ static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[8], b
 	buffer = buffer_or_current(buffer);
 	if (locked_buffer* l = find_lock(buffer)) {
 		format = l->format;
-		if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 			return false;
 		}
-		memcpy(raw, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * pixel_bytes(format), pixel_bytes(format));
+		memcpy(raw, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format), pixel_bytes(format));
 		return true;
 	}
 	target_ref target = resolve_target(buffer);
@@ -425,11 +425,11 @@ static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[8], b
 		return false;
 	}
 	format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if ((x < 0) || (y < 0) || (x >= target.w) || (y >= target.h)) {
+	if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 		return false;
 	}
 	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.x + x, target.y + y, 1, 1, is_deep(format), target.layer);
+	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer);
 	memcpy(raw, pixel, pixel_bytes(format));
 	bb_free(pixel);
 	return true;
@@ -465,22 +465,22 @@ static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves
 		halves[3] = bb::half_one;
 	}
 	if (locked_buffer* l = find_lock(buffer)) {
-		if ((x < 0) || (y < 0) || (x >= l->region.w) || (y >= l->region.h)) {
+		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 			return;
 		}
-		halves_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.w) + size_t(x)) * pixel_bytes(l->format), halves);
+		halves_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), halves);
 		l->changed = true;
 		return;
 	}
 	target_ref target = resolve_target(buffer);
-	if (!target.image || (x < 0) || (y < 0) || (x >= target.w) || (y >= target.h)) {
+	if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 		return;
 	}
 	flush();
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
 	uint8_t  pixel[8];
 	halves_to_raw(format, pixel, halves);
-	write_pixels(*target.image, target.x + x, target.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
+	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
 }
 
 static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
@@ -599,10 +599,10 @@ void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int3
 	if (y0 < 0) { y1 -= y0; ch += y0; y0 = 0; }
 	if (x1 < 0) { x0 -= x1; cw += x1; x1 = 0; }
 	if (y1 < 0) { y0 -= y1; ch += y1; y1 = 0; }
-	if (x0 + cw > from.w) { cw = from.w - x0; }
-	if (y0 + ch > from.h) { ch = from.h - y0; }
-	if (x1 + cw > to.w) { cw = to.w - x1; }
-	if (y1 + ch > to.h) { ch = to.h - y1; }
+	if (x0 + cw > from.area.w) { cw = from.area.w - x0; }
+	if (y0 + ch > from.area.h) { ch = from.area.h - y0; }
+	if (x1 + cw > to.area.w) { cw = to.area.w - x1; }
+	if (y1 + ch > to.area.h) { ch = to.area.h - y1; }
 	if ((cw <= 0) || (ch <= 0)) {
 		return;
 	}
@@ -669,7 +669,7 @@ int32_t bb_locked_pixels(int32_t buffer)
 		bb_runtime_error("Buffer is not locked");
 	}
 	if (!l->bank) {
-		size_t  count = size_t(l->region.w) * size_t(l->region.h);
+		size_t  count = size_t(l->region.area.w) * size_t(l->region.area.h);
 		size_t  bytes = pixel_bytes(l->format);
 		int32_t bank  = bb_create_bank(int32_t(count * bytes));
 		int32_t size;
@@ -701,7 +701,7 @@ int32_t bb_locked_pitch(int32_t buffer)
 	if (!l) {
 		bb_runtime_error("Buffer is not locked");
 	}
-	return l->region.w * int32_t(pixel_bytes(l->format));
+	return l->region.area.w * int32_t(pixel_bytes(l->format));
 }
 
 // 4 is what BlitzPlus calls 32 bits with nothing in the last byte. 5 (A2R10G10B10) and 6 (R16G16B16A16 as half precision floats, the memory of the buffer) are for the buffers that
