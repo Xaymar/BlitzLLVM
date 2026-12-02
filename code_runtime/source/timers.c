@@ -18,13 +18,12 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-#else
-#include <unistd.h>
-#endif
+#include <SDL3/SDL_atomic.h>
+#include <SDL3/SDL_mutex.h>
+#include <SDL3/SDL_timer.h>
 
 #include "runtime_internal.h"
 
@@ -36,7 +35,40 @@ uint64_t bb_microseconds(void);
 //
 // A timer counts ticks at the frequency it was made with. WaitTimer waits for the next tick, and says how many there
 // were since it was last asked.
+//
+// The ticks are counted from the clock of Microseconds, so that none get lost or doubled. What wakes WaitTimer up is a
+// timer of SDL, like the timeSetEvent of the original: it runs on a thread of its own and signals a semaphore at each
+// tick. The last bit of the wait, when the timer of SDL came a little early, goes to SDL_DelayNS, which uses a
+// high-resolution waitable timer on Windows.
 ////////////////////////////////////////////////////////////////////////////////
+// What the thread of the timers of SDL knows about a timer. It doesn't change while the timer of SDL runs, and only the
+// callback frees it: once it is told to stop, it frees it at the next tick and stops (SDL_RemoveTimer can't say when
+// a callback that is already running is done with it).
+typedef struct bb_timer_wake {
+	SDL_AtomicInt stop;
+	Uint64        origin; // The time of tick 0 on the clock of SDL, in nanoseconds.
+	double        period; // Nanoseconds between ticks.
+} bb_timer_wake;
+
+static SDL_Semaphore* bb_timer_signal = NULL;
+
+static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 interval)
+{
+	(void)id;
+	(void)interval;
+	bb_timer_wake* wake = (bb_timer_wake*)userdata;
+	if (SDL_GetAtomicInt(&wake->stop)) {
+		free(wake);
+		return 0;
+	}
+	SDL_SignalSemaphore(bb_timer_signal);
+	// The next tick, from tick 0, so that the wakeups don't drift away from the ticks when SDL calls late.
+	Uint64 now  = SDL_GetTicksNS();
+	double next = floor((double)(now - wake->origin) / wake->period + 1.0) * wake->period;
+	Uint64 at   = wake->origin + (Uint64)ceil(next);
+	return (at > now) ? (at - now) : 1;
+}
+
 typedef struct bb_timer {
 	int            used;
 	double         frequency;
@@ -45,6 +77,7 @@ typedef struct bb_timer {
 	int            paused;
 	int64_t        delivered; // Ticks that WaitTimer has given out.
 	int64_t        announced; // Ticks that an event was made for.
+	bb_timer_wake* wake;      // While it runs and SDL could make a timer for it, NULL otherwise.
 } bb_timer;
 
 static bb_timer* bb_timers      = NULL;
@@ -58,6 +91,45 @@ static bb_timer* bb_timer_get(int32_t handle, const char* what)
 		bb_runtime_error(message);
 	}
 	return &bb_timers[handle];
+}
+
+// When tick 0 was, on the clock of Microseconds. As if it had never been paused.
+static int64_t bb_timer_origin(bb_timer* timer)
+{
+	return (int64_t)timer->resumed - (int64_t)timer->elapsed;
+}
+
+// Starts the timer of SDL that wakes WaitTimer, at the ticks of the timer from where they are now.
+static void bb_timer_wake_start(bb_timer* timer)
+{
+	if (!bb_timer_signal) {
+		bb_timer_signal = SDL_CreateSemaphore(0);
+		if (!bb_timer_signal) {
+			return; // WaitTimer still waits for the time of the next tick, only without being woken up.
+		}
+	}
+	bb_timer_wake* wake = (bb_timer_wake*)malloc(sizeof(*wake)); // From the C library, as the thread of SDL frees it.
+	if (!wake) {
+		return;
+	}
+	SDL_SetAtomicInt(&wake->stop, 0);
+	int64_t since = (int64_t)bb_microseconds() - bb_timer_origin(timer);
+	wake->origin  = SDL_GetTicksNS() - (Uint64)since * 1000u;
+	wake->period  = 1e9 / timer->frequency;
+	double next   = floor((double)since * 1000.0 / wake->period + 1.0) * wake->period - (double)since * 1000.0;
+	if (!SDL_AddTimerNS((Uint64)ceil(next) + 1, bb_timer_wake_tick, wake)) {
+		free(wake);
+		return;
+	}
+	timer->wake = wake;
+}
+
+static void bb_timer_wake_stop(bb_timer* timer)
+{
+	if (timer->wake) {
+		SDL_SetAtomicInt(&timer->wake->stop, 1); // The callback frees it.
+		timer->wake = NULL;
+	}
 }
 
 static int64_t bb_timer_ticks(bb_timer* timer)
@@ -88,6 +160,7 @@ int32_t bb_create_timer(float hertz)
 	timer->used      = 1;
 	timer->frequency = hertz;
 	timer->resumed   = bb_microseconds();
+	bb_timer_wake_start(timer);
 	return handle;
 }
 
@@ -97,7 +170,9 @@ void bb_free_timer(int32_t handle)
 		BB_DEBUG_HANDLE_MISSING("FreeTimer", "timer", handle); // Any other build leaves the 0 of a timer alone.
 		return;
 	}
-	bb_timer_get(handle, "FreeTimer")->used = 0;
+	bb_timer* timer = bb_timer_get(handle, "FreeTimer");
+	bb_timer_wake_stop(timer);
+	timer->used = 0;
 }
 
 int32_t bb_wait_timer(int32_t handle)
@@ -114,12 +189,25 @@ int32_t bb_wait_timer(int32_t handle)
 			return n;
 		}
 		bb_graphics_idle();
-#if defined(_WIN32)
-		Sleep(1);
-#else
-		usleep(1000);
-#endif
 		timer = bb_timer_get(handle, "WaitTimer"); // The program can't free it meanwhile, but the table can move.
+		// When the next tick comes: the first microsecond where the ticks are one more than were given out.
+		int64_t next = bb_timer_origin(timer) + (int64_t)ceil((double)(timer->delivered + 1) * 1e6 / timer->frequency);
+		int64_t left = next - (int64_t)bb_microseconds();
+		if (left <= 0) {
+			continue;
+		}
+		if ((left <= 2000) || !bb_timer_signal) {
+			// Close to it, or without a semaphore: wait for exactly that long. Without a semaphore, in steps, so that
+			// the window stays alive.
+			SDL_DelayNS((Uint64)((left < 10000) ? left : 10000) * 1000u);
+			continue;
+		}
+		// Wait for a timer of SDL to say that a tick came (of this timer or another), at most for the whole milliseconds
+		// until the tick should be here (SDL_DelayNS does the rest), and for 10 ms at most, so that the window stays
+		// alive. What was signalled before is old news.
+		while (SDL_TryWaitSemaphore(bb_timer_signal)) {
+		}
+		SDL_WaitSemaphoreTimeout(bb_timer_signal, (Sint32)((left < 10000) ? left : 10000) / 1000);
 	}
 }
 
@@ -135,6 +223,10 @@ void bb_reset_timer(int32_t handle)
 	timer->resumed   = bb_microseconds();
 	timer->delivered = 0;
 	timer->announced = 0;
+	if (!timer->paused) {
+		bb_timer_wake_stop(timer);
+		bb_timer_wake_start(timer);
+	}
 }
 
 // Tells the events about the timers that ticked since they were looked at last.
@@ -168,6 +260,7 @@ void bb_pause_timer(int32_t handle)
 	if (!timer->paused) {
 		timer->elapsed += bb_microseconds() - timer->resumed;
 		timer->paused = 1;
+		bb_timer_wake_stop(timer);
 	}
 }
 
@@ -177,5 +270,6 @@ void bb_resume_timer(int32_t handle)
 	if (timer->paused) {
 		timer->resumed = bb_microseconds();
 		timer->paused  = 0;
+		bb_timer_wake_start(timer);
 	}
 }
