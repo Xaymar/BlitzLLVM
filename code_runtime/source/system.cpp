@@ -560,6 +560,22 @@ int32_t bb_process_running(int32_t process)
 #endif
 }
 
+// The exit code of the program once it has ended, and -1 while it runs. A program ended by a signal gives 128 and the
+// signal, as shells do.
+int32_t bb_process_exit_code(int32_t process)
+{
+	process_pipes* p = process_of(process, "ProcessExitCode");
+#if defined(_WIN32)
+	DWORD code = 0;
+	if (!process_ended(p) || !GetExitCodeProcess(p->process, &code)) {
+		return -1;
+	}
+	return int32_t(code);
+#else
+	return process_reap(p, false) ? p->status : -1;
+#endif
+}
+
 
 // How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
 // timers and objects of its own types.
