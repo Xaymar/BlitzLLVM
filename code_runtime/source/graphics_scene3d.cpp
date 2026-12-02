@@ -983,8 +983,8 @@ namespace bb::gfx {
 		}
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
-		bb::rhi::viewport viewport = { float(scene.x) + 0.5f, float(scene.y) + 0.5f, float(scene.w), float(scene.h) };
-		int32_rect_t      scissor  = { scene.x, scene.y, scene.w, scene.h };
+		bb::rhi::viewport viewport = { float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h) };
+		int32_rect_t      scissor  = scene.area;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
@@ -1029,13 +1029,13 @@ namespace bb::gfx {
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
-			bb::rhi::clear_color(rgba_clear, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_color(rgba_clear, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.clear_depth) {
-			bb::rhi::clear_depth(0.0f, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_depth(0.0f, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.stencil && scene.clear_stencil) {
-			bb::rhi::clear_stencil(scene.stencil_value, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 
 		uint32_t scene_offset = scene.slot * scene_stride;
@@ -1119,7 +1119,7 @@ namespace bb::gfx {
 			oit_mode   = false;
 			oit_phase  = 0;
 			begin_shared(info);
-			bb::rhi::viewport whole = { float(scene.x), float(scene.y), float(scene.w), float(scene.h) };
+			bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
 			bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
 			bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 			oit_composite(target.image->format, oit_w, oit_h, oit_modes);
@@ -1136,7 +1136,7 @@ namespace bb::gfx {
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
 				// This layer is drawn: it goes into the accumulated layers, and the next one is peeled off, or the accumulated layers go on the picture.
-				bb::rhi::viewport whole = { float(scene.x), float(scene.y), float(scene.w), float(scene.h) };
+				bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
 				bb::rhi::end_pass();
 				oit_peel_to_sampled(oit_w, oit_h, peel_layer);
 				accumulate_info             = info;
@@ -3595,10 +3595,7 @@ namespace bb::gfx {
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
 		scene.color = cam.cam->cam_color;
-		scene.x = target.area.x + viewport.x;
-		scene.y = target.area.y + viewport.y;
-		scene.w = viewport.w;
-		scene.h = viewport.h;
+		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
 		scenes.push(scene);
 
 		operation& op = add_operation(OP_SCENE, 0, 0);

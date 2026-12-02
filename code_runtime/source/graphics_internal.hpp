@@ -596,7 +596,7 @@ namespace bb::gfx {
 		uint8_t  stencil_value;
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
 		vector3    color;
-		int      x, y, w, h; // Area of the target image that it draws to.
+		int32_rect_t area; // Area of the target image that it draws to.
 	};
 
 
