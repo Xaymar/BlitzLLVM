@@ -29,7 +29,7 @@ CATEGORY_TEXT = {
     (LANG, "Keywords"): "Declaring variables and constants, including other files, and ending the program.",
     (LANG, "Math"): "Trigonometry, rounding, bit functions and other numeric helpers.",
     (LANG, "Strings"): "Searching, slicing, converting and formatting text.",
-    (LANG, "Randomization"): "Random numbers and their seed.",
+    (LANG, "Randomization"): "Random numbers, their seed, and generators of their own.",
     (LANG, "Time and Date"): "Clocks, the date, delays and timers.",
     (LANG, "Other"): "Program information, the environment, debugging and calling libraries.",
     (BASIC, "Banks"): "Raw memory blocks you can peek, poke and pass to libraries.",
@@ -81,7 +81,7 @@ CATEGORY_TEXT = {
 # Commands that go to another category than their module says, by lowercase name. Tried first.
 _OVERRIDES = {}
 for _names, _category in (
-        ("rnd rndseed seedrnd rand", "Randomization"),
+        ("rnd rndseed seedrnd rand createrandom freerandom seedrandom randomint randomfloat randomdouble randomstate setrandomstate", "Randomization"),
         ("millisecs microseconds currentdate currenttime delay createtimer waittimer freetimer", "Time and Date"),
         ("byte ubyte short ushort uint long ulong half double single", "Types"),
         ("end stop", "Keywords"),
