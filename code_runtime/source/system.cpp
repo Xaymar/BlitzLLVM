@@ -32,6 +32,7 @@
 #include <sys/ioctl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <vector>
@@ -573,6 +574,34 @@ int32_t bb_process_exit_code(int32_t process)
 	return int32_t(code);
 #else
 	return process_reap(p, false) ? p->status : -1;
+#endif
+}
+
+// Waits until the program has ended, for at most the timeout in milliseconds (-1 waits as long as it takes). Gives 1
+// when it has ended, and 0 when it still runs.
+int32_t bb_wait_process(int32_t process, int32_t timeout)
+{
+	process_pipes* p = process_of(process, "WaitProcess");
+#if defined(_WIN32)
+	return WaitForSingleObject(p->process, timeout < 0 ? INFINITE : DWORD(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
+#else
+	if (timeout < 0) {
+		return process_reap(p, true) ? 1 : 0;
+	}
+	// There is no waitpid with a timeout, so it is asked every millisecond until the time is up.
+	timespec start;
+	clock_gettime(CLOCK_MONOTONIC, &start);
+	while (!process_reap(p, false)) {
+		timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		int64_t elapsed = int64_t(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
+		if (elapsed >= timeout) {
+			return 0;
+		}
+		timespec pause = { 0, 1000000 };
+		nanosleep(&pause, nullptr);
+	}
+	return 1;
 #endif
 }
 
