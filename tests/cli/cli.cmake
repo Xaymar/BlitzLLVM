@@ -1776,6 +1776,62 @@ elseif(CASE STREQUAL "run_exit_code")
 	endif()
 	expect_missing("Executing")
 
+elseif(CASE STREQUAL "graphics_without_video")
+	# A Graphics that finds no video device stops the program with its runtime error and exit code 1, and the exit hooks that run
+	# after it (the graphics, the window system, the audio) do not crash on what was never made (#780). SDL_VIDEO_DRIVER names a
+	# driver that does not exist, which fails the same way on every system. On Linux the program also runs without DISPLAY and
+	# WAYLAND_DISPLAY, which is how the crash was reported.
+	unset(ENV{BLITZLLVM_HEADLESS})
+	file(WRITE "${WORK}/graphics.bb" "Graphics 640,480,0,2\nPrint \"after\"\n")
+	file(WRITE "${WORK}/graphics3d.bb" "Graphics3D 640,480,0,2\nCreateCamera()\nPrint \"after\"\n")
+	set(_RUNS "driver")
+	if(CMAKE_HOST_UNIX AND NOT CMAKE_HOST_APPLE)
+		list(APPEND _RUNS "no_display")
+	endif()
+	foreach(_SOURCE IN ITEMS graphics graphics3d)
+		foreach(_MODE IN ITEMS release debug)
+			set(_FLAGS)
+			if(_MODE STREQUAL "debug")
+				set(_FLAGS -d)
+			endif()
+			set(_EXE "${WORK}/${_SOURCE}_${_MODE}${CMAKE_EXECUTABLE_SUFFIX}")
+			blitzcc(-q ${_FLAGS} "${WORK}/${_SOURCE}.bb" -o "${_EXE}")
+			expect_ok()
+			foreach(_RUN IN LISTS _RUNS)
+				foreach(_THREAD IN ITEMS 0 1)
+					# Set here rather than through 'cmake -E env', which turns a crash of the program into the exit code 1.
+					set(ENV{BLITZLLVM_WINDOW_THREAD} "${_THREAD}")
+					if(_RUN STREQUAL "driver")
+						set(ENV{SDL_VIDEO_DRIVER} "blitzllvm_no_such_driver")
+					else()
+						unset(ENV{SDL_VIDEO_DRIVER})
+						unset(ENV{DISPLAY})
+						unset(ENV{WAYLAND_DISPLAY})
+					endif()
+					execute_process(
+						COMMAND "${_EXE}"
+						WORKING_DIRECTORY "${WORK}"
+						RESULT_VARIABLE _CODE
+						OUTPUT_VARIABLE _PRINTED
+						ERROR_VARIABLE _ERRORS
+						TIMEOUT 60
+					)
+					set(_WHAT "${_SOURCE} (${_MODE}, ${_RUN}, window thread ${_THREAD})")
+					string(FIND "${_ERRORS}" "Runtime Error: Graphics" _AT)
+					string(FIND "${_PRINTED}${_ERRORS}" "after" _AFTER)
+					if(NOT _CODE STREQUAL "1")
+						message(FATAL_ERROR "${_WHAT} without a video device ended with '${_CODE}', not with the exit code 1 of a runtime error.\nstdout: ${_PRINTED}\nstderr: ${_ERRORS}")
+					endif()
+					if(_AT EQUAL -1 OR NOT _AFTER EQUAL -1)
+						message(FATAL_ERROR "${_WHAT} without a video device did not stop at Graphics with a runtime error.\nstdout: ${_PRINTED}\nstderr: ${_ERRORS}")
+					endif()
+				endforeach()
+			endforeach()
+		endforeach()
+	endforeach()
+	unset(ENV{BLITZLLVM_WINDOW_THREAD})
+	unset(ENV{SDL_VIDEO_DRIVER})
+
 elseif(CASE STREQUAL "diagnostics")
 	# Errors and warnings show the line and point at the column, also with -q (which only drops warnings).
 	macro(expect_err TEXT)
