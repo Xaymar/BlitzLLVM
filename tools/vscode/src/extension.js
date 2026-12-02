@@ -5,7 +5,7 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
-const { execFile, execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 
 let client;
@@ -19,24 +19,9 @@ let output;
 const exeName = (name) => (process.platform === 'win32' ? name + '.exe' : name);
 const settings = () => vscode.workspace.getConfiguration('blitz');
 
-const FLATPAK_ID = 'com.xaymar.BlitzLLVM';
-let flatpakInstalled; // Cached: is the Flatpak of BlitzLLVM installed?
-
-function hasFlatpak() {
-  if (flatpakInstalled === undefined) {
-    try { execFileSync('flatpak', ['info', FLATPAK_ID], { stdio: 'ignore', timeout: 10000 }); flatpakInstalled = true; } catch (e) { flatpakInstalled = false; }
-  }
-  return flatpakInstalled;
-}
-
-function onPath(name) {
-  const dirs = (process.env.PATH || '').split(path.delimiter);
-  return dirs.some((dir) => dir && fs.existsSync(path.join(dir, exeName(name))));
-}
-
 /**
  * A program of the installation as { command, args }: the setting for the program, then bin/ of the installation folder, then the extension's own bin,
- * then PATH. On Linux, the Flatpak (blitz.flatpak: auto uses it when nothing else was found) is run with `flatpak run --command=<name>`.
+ * then PATH.
  */
 function findProgram(setting, name) {
   const configured = settings().get(setting, '');
@@ -48,10 +33,6 @@ function findProgram(setting, name) {
   }
   const bundled = path.join(__dirname, '..', 'bin', exeName(name));
   if (fs.existsSync(bundled)) return { command: bundled, args: [] };
-  const mode = settings().get('flatpak', 'auto');
-  if (process.platform === 'linux' && mode !== 'never' && (mode === 'always' || (!onPath(name) && hasFlatpak()))) {
-    return { command: 'flatpak', args: ['run', `--command=${name}`, FLATPAK_ID], flatpak: true };
-  }
   return { command: name, args: [] }; // PATH
 }
 
@@ -226,7 +207,6 @@ function build(file, mode) {
     const exe = outputPath(file, mode);
     fs.mkdirSync(path.dirname(exe), { recursive: true });
     const compiler = findProgram('compiler.path', 'blitzcc');
-    if (compiler.flatpak) { reject(new Error('Debugging needs a BlitzLLVM that is not the Flatpak: the program uses libraries of the Flatpak that the debugger cannot find outside of it. Set "blitz.installPath", or use Run.')); return; }
     const args = compilerArguments('build', mode, file);
     output.appendLine(`> ${compiler.command} ${args.join(' ')}`);
     execFile(compiler.command, args, { cwd: path.dirname(file), maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {

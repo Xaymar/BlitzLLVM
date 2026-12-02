@@ -223,8 +223,8 @@ install(CODE "
 ################################################################################
 # Packaging
 #
-# cpack -G productbuild -D CPACK_COMPONENTS_ALL=system   packages macOS with the system layout. Linux is packaged as Flatpaks (packaging/flatpak),
-# which take the same install with --component system --prefix /app.
+# cpack -G productbuild -D CPACK_COMPONENTS_ALL=system   packages macOS with the system layout. Linux is packaged as a .tar.gz
+# and a self-installing script (packaging/linux) from the portable install.
 ################################################################################
 set(CPACK_PACKAGE_NAME "blitzllvm")
 set(CPACK_PACKAGE_VENDOR "Xaymar")

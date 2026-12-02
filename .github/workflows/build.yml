@@ -143,10 +143,10 @@ jobs:
   # Windows too. Each chain calls build-platforms.yml for its platform (packaged too when the pull request changes the binaries), which uploads the
   # build tree as test-build-<platform>, and test-platforms.yml, which unpacks it (.github/actions/prepare-tests) and runs the tests.
   # The jobs of a platform are named after it, and the jobs they call after the task, so the checks read "Linux / Build (x64)",
-  # "Linux / Flatpak (x64)", "Linux / Test", and every check has a name of its own (GitHub's rules match a required check by the name it
+  # "Linux / Build .tar.gz (x64)", "Linux / Test", and every check has a name of its own (GitHub's rules match a required check by the name it
   # shows). The checks to require are the result jobs further below.
   # Windows and macOS are only built when all of the tests run or the binaries are packaged; a change to one part is tested on Linux alone.
-  # The packages of Linux and Windows that need more than the build of the test platform (the second architecture, the Flatpaks, the VS Code
+  # The packages of Linux and Windows that need more than the build of the test platform (the second architecture, the VS Code
   # extension) are made by package-linux and package-windows, next to the tests instead of before them. macOS makes its package in its build.
   build-linux:
     name: Linux

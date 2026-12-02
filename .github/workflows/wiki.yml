@@ -90,15 +90,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Linux is released as Flatpaks only: the compiler and its runtime extension.
-          gh release download nightly --repo "$GITHUB_REPOSITORY" --pattern '*linux-x64*.flatpak' --dir nightly
-          sudo apt-get install -y --no-install-recommends flatpak
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive flathub org.freedesktop.Sdk//25.08 org.freedesktop.Sdk.Extension.llvm21//25.08
-          flatpak install --user --noninteractive --bundle nightly/*-runtime.flatpak
-          flatpak install --user --noninteractive --bundle $(ls nightly/*.flatpak | grep -v -- -runtime)
+          # The self-installing script of Linux, installed like a user does, with clang and lld from the package manager.
+          gh release download nightly --repo "$GITHUB_REPOSITORY" --pattern '*-linux-installer.sh' --dir nightly
+          sh nightly/*-linux-installer.sh --prefix "$PWD/nightly/prefix" --arch x86_64 --install-clang < /dev/null
           mkdir -p nightly/x/usr/bin
-          printf '#!/bin/sh\nexec flatpak run --env=BLITZLLVM_HEADLESS=1 com.xaymar.BlitzLLVM "$@"\n' > nightly/x/usr/bin/blitzcc
+          printf '#!/bin/sh\nexport BLITZLLVM_HEADLESS=1\nexec "%s/nightly/prefix/bin/blitzcc" "$@"\n' "$PWD" > nightly/x/usr/bin/blitzcc
           chmod +x nightly/x/usr/bin/blitzcc
           nightly/x/usr/bin/blitzcc --help | head -n 3 || true
       - name: Compile and run the examples

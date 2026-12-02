@@ -66,7 +66,7 @@ A shipped include is searched, in this order, and the first file found wins:
 3. The directory of the installation, found like `userlibs` today:
    * `<prefix>/include` (Windows installer and zips, compiler in `<prefix>/bin` or `<prefix>/bin/<architecture>`),
    * `include` next to the compiler (build tree),
-   * `<prefix>/share/blitzllvm/include` (Linux packages, Flatpak `/app/share/blitzllvm/include`).
+   * `<prefix>/share/blitzllvm/include` (the system layout of the macOS package).
 
 Names inside `<...>` may have sub-directories (`<compat/blitzpointer.bb>`), use `/` or `\`, and are matched without
 regard to case, like normal includes. `..` is refused so a name can't leave the include directory. A shipped include
@@ -80,7 +80,8 @@ Errors: *Shipped include '<keyz.bb>' does not exist (looked in: ...)*, listing t
 | --- | --- |
 | Repository | `code_compiler/include/` (next to `code_compiler/userlibs/`) |
 | Windows installer (per-user) and zips | `{app}\include\`, shared by the x64 and arm64 compilers |
-| Linux packages / Flatpak | `share/blitzllvm/include/` |
+| Linux .tar.gz and installer | `include/` |
+| macOS package (system layout) | `share/blitzllvm/include/` |
 
 CMake installs the directory with the compiler (`install(DIRECTORY ... DESTINATION include)` for the portable layout,
 `share/blitzllvm/include` for the `system` component). The files are plain text and architecture independent. The
@@ -133,8 +134,7 @@ exist. Nothing in `compat/` is part of the first change.
 * **Language server** (`code_lsp`): `document::includes()` and the include graph resolve `<...>` through the same
   search list (`find_data("BLITZLLVM_INCLUDE", "include", true)`, already used for `userlibs`), so hover and
   go-to-definition open the shipped file. Completion inside `Include "<` lists the shipped files.
-* **VS Code**: a `blitz.includeDirectories` setting passed as `-I` to `blitzcc` and to the language server. The
-  Flatpak case needs nothing extra: compiler and server run inside it and see `/app/share/blitzllvm/include`.
+* **VS Code**: a `blitz.includeDirectories` setting passed as `-I` to `blitzcc` and to the language server.
 * **blitz-format**: nothing, it only sees a string.
 
 ## Documentation

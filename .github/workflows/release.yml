@@ -101,8 +101,6 @@ jobs:
             case "$d" in
               # Packages are already named after their version and platform.
               *-packages) mv "$d"/* release/ ;;
-              # The installs that the flatpak job of build-platforms.yml packs, only passed between its jobs.
-              */flatpak-stage-*) ;;
               # The installs that the Windows and Linux packages of both architectures are made from.
               *-install) ;;
               *) (cd "$d" && zip -qr "../../release/$(basename "$d").zip" .) ;;
