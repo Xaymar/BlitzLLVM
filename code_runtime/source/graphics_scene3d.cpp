@@ -983,8 +983,8 @@ namespace bb::gfx {
 		}
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
-		bb::rhi::viewport viewport = { float(scene.x) + 0.5f, float(scene.y) + 0.5f, float(scene.w), float(scene.h) };
-		int32_rect_t      scissor  = { scene.x, scene.y, scene.w, scene.h };
+		bb::rhi::viewport viewport = { float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h) };
+		int32_rect_t      scissor  = scene.area;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
@@ -1029,13 +1029,13 @@ namespace bb::gfx {
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
-			bb::rhi::clear_color(rgba_clear, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_color(rgba_clear, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.clear_depth) {
-			bb::rhi::clear_depth(0.0f, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_depth(0.0f, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.stencil && scene.clear_stencil) {
-			bb::rhi::clear_stencil(scene.stencil_value, scene.x, scene.y, scene.w, scene.h);
+			bb::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 
 		uint32_t scene_offset = scene.slot * scene_stride;
@@ -1119,7 +1119,7 @@ namespace bb::gfx {
 			oit_mode   = false;
 			oit_phase  = 0;
 			begin_shared(info);
-			bb::rhi::viewport whole = { float(scene.x), float(scene.y), float(scene.w), float(scene.h) };
+			bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
 			bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
 			bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 			oit_composite(target.image->format, oit_w, oit_h, oit_modes);
@@ -1136,7 +1136,7 @@ namespace bb::gfx {
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
 				// This layer is drawn: it goes into the accumulated layers, and the next one is peeled off, or the accumulated layers go on the picture.
-				bb::rhi::viewport whole = { float(scene.x), float(scene.y), float(scene.w), float(scene.h) };
+				bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
 				bb::rhi::end_pass();
 				oit_peel_to_sampled(oit_w, oit_h, peel_layer);
 				accumulate_info             = info;
@@ -1418,8 +1418,8 @@ namespace bb::gfx {
 			// The parts may overlap, so the pixels take a detour through a buffer.
 			bb::rhi::buffer_image_copy part;
 			part.image.layer = from.layer;
-			part.image.x     = from.x + c.sx;
-			part.image.y     = from.y + c.sy;
+			part.image.x     = from.area.x + c.sx;
+			part.image.y     = from.area.y + c.sy;
 			part.w           = uint32_t(c.w);
 			part.h           = uint32_t(c.h);
 			transition(*from.image, bb::rhi::image_state::copy_src);
@@ -1427,15 +1427,15 @@ namespace bb::gfx {
 			transition(*to.image, bb::rhi::image_state::copy_dst);
 			bb::rhi::sync_copy_writes();
 			part.image.layer = to.layer;
-			part.image.x     = to.x + c.dx;
-			part.image.y     = to.y + c.dy;
+			part.image.x     = to.area.x + c.dx;
+			part.image.y     = to.area.y + c.dy;
 			bb::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;
 		}
 		transition(*from.image, bb::rhi::image_state::copy_src);
 		transition(*to.image, bb::rhi::image_state::copy_dst);
-		copy_region(*from.image, from.x + c.sx, from.y + c.sy, *to.image, to.x + c.dx, to.y + c.dy, c.w, c.h, from.layer, to.layer);
+		copy_region(*from.image, from.area.x + c.sx, from.area.y + c.sy, *to.image, to.area.x + c.dx, to.area.y + c.dy, c.w, c.h, from.layer, to.layer);
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);
 	}
@@ -3303,17 +3303,16 @@ namespace bb::gfx {
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
-	static bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int& vx, int& vy, int& vw, int& vh)
+	static bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int32_rect_t& viewport)
 	{
-		vx = cam.cam->cam_viewport[0];
-		vy = cam.cam->cam_viewport[1];
-		vw = cam.cam->cam_viewport[2] < 0 ? buffer_w : cam.cam->cam_viewport[2];
-		vh = cam.cam->cam_viewport[3] < 0 ? buffer_h : cam.cam->cam_viewport[3];
-		if (vx < 0) { vw += vx; vx = 0; }
-		if (vy < 0) { vh += vy; vy = 0; }
-		if (vx + vw > buffer_w) { vw = buffer_w - vx; }
-		if (vy + vh > buffer_h) { vh = buffer_h - vy; }
-		return (vw > 0) && (vh > 0) && ((cam.cam->cam_projection != 0) || cam.cam->cam_custom_projection);
+		viewport = cam.cam->cam_viewport;
+		if (viewport.w < 0) { viewport.w = buffer_w; }
+		if (viewport.h < 0) { viewport.h = buffer_h; }
+		if (viewport.x < 0) { viewport.w += viewport.x; viewport.x = 0; }
+		if (viewport.y < 0) { viewport.h += viewport.y; viewport.y = 0; }
+		if (viewport.x + viewport.w > buffer_w) { viewport.w = buffer_w - viewport.x; }
+		if (viewport.y + viewport.h > buffer_h) { viewport.h = buffer_h - viewport.y; }
+		return (viewport.w > 0) && (viewport.h > 0) && ((cam.cam->cam_projection != 0) || cam.cam->cam_custom_projection);
 	}
 
 	// Mirrors are pivots of the class Mirror, and show the world as it would be seen from the other side of their ground.
@@ -3360,15 +3359,15 @@ namespace bb::gfx {
 
 	static void culling_planes_of(bb::entity const& cam, int handle, int target_w, int target_h, vector4* planes, vector3& origin)
 	{
-		int vx, vy, vw, vh;
-		if (!camera_viewport(cam, target_w, target_h, vx, vy, vw, vh)) {
-			vw = target_w;
-			vh = target_h;
+		int32_rect_t viewport;
+		if (!camera_viewport(cam, target_w, target_h, viewport)) {
+			viewport.w = target_w;
+			viewport.h = target_h;
 		}
 		matrix4x4 world, view, proj, vp;
 		camera_view(handle, cam, world, view);
 		view[12] = view[13] = view[14] = 0;
-		projection(proj, cam, float(vw), float(vh));
+		projection(proj, cam, float(viewport.w), float(viewport.h));
 		vp = proj * view;
 		view_planes(vp, planes);
 		origin = { world[12], world[13], world[14] };
@@ -3411,7 +3410,7 @@ namespace bb::gfx {
 	static matrix4x4 aa_vp;   // The view and projection of the camera without the jitter, and where it is.
 	static double         aa_origin[3];
 
-	static void render_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int vx, int vy, int vw, int vh, target_ref const& target)
+	static void render_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const& target)
 	{
 		if (scenes.size >= max_scenes) {
 			flush();
@@ -3423,15 +3422,15 @@ namespace bb::gfx {
 		current_camera    = cam_world;
 		current_reflected = reflected;
 		current_stencil   = cam.cam->cam_stencil;
-		camera_lens lens = lens_of(cam, float(vw), float(vh));
+		camera_lens lens = lens_of(cam, float(viewport.w), float(viewport.h));
 		current_view[0] = lens.zoom;
 		current_view[1] = lens.far_plane;
-		current_view[2] = float(vh) / float(vw);
-		projection(proj, cam, float(vw), float(vh));
+		current_view[2] = float(viewport.h) / float(viewport.w);
+		projection(proj, cam, float(viewport.w), float(viewport.h));
 		current_near     = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
 		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0) && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
-		current_pixels[0] = lens.pixels * float(vw) * 0.5f;
+		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 
 		// Positions are relative to the camera on the GPU, so that the cancellation of a position and the camera
@@ -3507,7 +3506,7 @@ namespace bb::gfx {
 			const float* color = data.light_color[i];
 			light_weight[i]    = fabsf(color[0]) * 0.3f + fabsf(color[1]) * 0.59f + fabsf(color[2]) * 0.11f;
 		}
-		prepare_light_grid(cam, data, float(vw), float(vh));
+		prepare_light_grid(cam, data, float(viewport.w), float(viewport.h));
 
 		draw_list list;
 		// The planes of the view with the normals of length 1, or the ones of the camera that this one takes its culling from. The
@@ -3596,10 +3595,7 @@ namespace bb::gfx {
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
 		scene.color = cam.cam->cam_color;
-		scene.x = target.x + vx;
-		scene.y = target.y + vy;
-		scene.w = vw;
-		scene.h = vh;
+		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
 		scenes.push(scene);
 
 		operation& op = add_operation(OP_SCENE, 0, 0);
@@ -3652,15 +3648,15 @@ namespace bb::gfx {
 			want_stencil_depth(target.image->width, target.image->height);
 		}
 
-		int vx, vy, vw, vh;
-		if (!camera_viewport(cam, target.w, target.h, vx, vy, vw, vh)) {
+		int32_rect_t viewport;
+		if (!camera_viewport(cam, target.area.w, target.area.h, viewport)) {
 			return;
 		}
 
 		matrix4x4 world, view;
 		camera_view(handle, cam, world, view);
-		culling_choice culling = choose_culling(handle, cam, target.w, target.h);
-		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, int(g.target), target, vx, vy, vw, vh);
+		culling_choice culling = choose_culling(handle, cam, target.area.w, target.area.h);
+		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, int(g.target), target, viewport);
 
 		// The camera is cleared once, before anything is drawn.
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
@@ -3671,12 +3667,12 @@ namespace bb::gfx {
 			flip[5]                 = -1;
 			matrix4x4 mirrored      = t * flip * affine_inverse(t) * world;
 			matrix4x4 mirrored_view = affine_inverse(mirrored);
-			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, vx, vy, vw, vh, target);
+			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target);
 			clear_color = clear_depth = clear_stencil = false;
 		}
-		render_pass(cam, culling, data, world, view, false, clear_color, clear_depth, clear_stencil, vx, vy, vw, vh, target);
+		render_pass(cam, culling, data, world, view, false, clear_color, clear_depth, clear_stencil, viewport, target);
 		if (aa_plan.mode) {
-			antialias_end(aa_plan, handle, int(g.target), target, vx, vy, vw, vh, aa_vp, aa_origin, !cam.cam->cam_clear_color);
+			antialias_end(aa_plan, handle, int(g.target), target, viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
 			aa_plan = antialias_plan();
 		}
 	}
@@ -3694,13 +3690,13 @@ namespace bb::gfx {
 	// Where a point in the world ends up on the screen of the camera. Z is the distance in front of the camera.
 	static bool project_point(bb::entity const& cam, int cam_handle, float x, float y, float z, vector3& out)
 	{
-		int vx, vy, vw, vh;
-		if (!camera_viewport(cam, int(g.width), int(g.height), vx, vy, vw, vh)) {
+		int32_rect_t viewport;
+		if (!camera_viewport(cam, int(g.width), int(g.height), viewport)) {
 			return false;
 		}
 		matrix4x4 world, view, proj, vp;
 		camera_view(cam_handle, cam, world, view);
-		projection(proj, cam, float(vw), float(vh));
+		projection(proj, cam, float(viewport.w), float(viewport.h));
 		vp = proj * view;
 
 		vector4 clip;
@@ -3712,8 +3708,8 @@ namespace bb::gfx {
 			out[0] = out[1] = -1.0e6f; // Behind the camera.
 			return false;
 		}
-		out[0] = float(vx) + (clip[0] / clip[3] * 0.5f + 0.5f) * float(vw);
-		out[1] = float(vy) + (clip[1] / clip[3] * 0.5f + 0.5f) * float(vh);
+		out[0] = float(viewport.x) + (clip[0] / clip[3] * 0.5f + 0.5f) * float(viewport.w);
+		out[1] = float(viewport.y) + (clip[1] / clip[3] * 0.5f + 0.5f) * float(viewport.h);
 		return true;
 	}
 
@@ -3774,8 +3770,8 @@ namespace bb::gfx {
 	static void camera_target_size(bb::entity& cam, int& w, int& h)
 	{
 		target_ref target = resolve_target(camera_target(cam));
-		w = target.image ? target.w : int(g.width);
-		h = target.image ? target.h : int(g.height);
+		w = target.image ? target.area.w : int(g.width);
+		h = target.image ? target.area.h : int(g.height);
 	}
 
 	void camera_buffers_forget(int texture)
@@ -3809,8 +3805,8 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		bb_runtime_error("EntityInView: the entity does not exist.");
 	}
 	bb::entity* cam = need_camera(camera, "EntityInView");
-	int vx, vy, vw, vh;
-	if (!camera_viewport(*cam, int(g.width), int(g.height), vx, vy, vw, vh)) {
+	int32_rect_t viewport;
+	if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
 		return 0;
 	}
 
@@ -3845,7 +3841,7 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 
 	matrix4x4 world, view, proj, vp;
 	camera_view(camera, *cam, world, view);
-	projection(proj, *cam, float(vw), float(vh));
+	projection(proj, *cam, float(viewport.w), float(viewport.h));
 	vp = proj * view;
 
 	// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
@@ -3912,12 +3908,12 @@ void bb_wire_frame(int32_t on)
 int32_t bb_camera_pick(int32_t camera, float x, float y)
 {
 	bb::entity* cam = need_camera(camera, "CameraPick");
-	int         vx, vy, vw, vh;
-	if (!camera_viewport(*cam, int(g.width), int(g.height), vx, vy, vw, vh)) {
+	int32_rect_t viewport;
+	if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
 		return 0;
 	}
-	float sx = cam->cam->cam_zoom, sy = cam->cam->cam_zoom * (float(vw) / float(vh));
-	float ndc_x = (x - float(vx)) / float(vw) * 2 - 1, ndc_y = (y - float(vy)) / float(vh) * 2 - 1;
+	float sx = cam->cam->cam_zoom, sy = cam->cam->cam_zoom * (float(viewport.w) / float(viewport.h));
+	float ndc_x = (x - float(viewport.x)) / float(viewport.w) * 2 - 1, ndc_y = (y - float(viewport.y)) / float(viewport.h) * 2 - 1;
 	vector3 local = { ndc_x / sx, -ndc_y / sy, 1 };
 	matrix4x4 m, view;
 	camera_view(camera, *cam, m, view);
@@ -4093,14 +4089,15 @@ void bb_get_camera_projection_matrix(float* out, int32_t camera)
 		memcpy(out, cam->cam->cam_projection_matrix.data(), sizeof(cam->cam->cam_projection_matrix));
 		return;
 	}
-	int w, h, vx, vy, vw, vh;
+	int          w, h;
+	int32_rect_t viewport;
 	camera_target_size(*cam, w, h);
-	if (!camera_viewport(*cam, w, h, vx, vy, vw, vh)) {
-		vw = (w > 0) ? w : 1;
-		vh = (h > 0) ? h : 1;
+	if (!camera_viewport(*cam, w, h, viewport)) {
+		viewport.w = (w > 0) ? w : 1;
+		viewport.h = (h > 0) ? h : 1;
 	}
 	matrix4x4 p;
-	projection(p, *cam, float(vw), float(vh)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
+	projection(p, *cam, float(viewport.w), float(viewport.h)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
 
 	// The renderer's matrix has Y down and the depth reversed, which is undone the same way it was done.
 	for (int c = 0; c < 4; c++) {

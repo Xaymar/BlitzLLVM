@@ -50,10 +50,7 @@ void bb_camera_range(int32_t handle, float near_plane, float far_plane)
 void bb_camera_viewport(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h)
 {
 	entity* e = need_kind(handle, CAMERA, "CameraViewport");
-	e->cam->cam_viewport[0] = x;
-	e->cam->cam_viewport[1] = y;
-	e->cam->cam_viewport[2] = w;
-	e->cam->cam_viewport[3] = h;
+	e->cam->cam_viewport = { x, y, w, h };
 }
 
 void bb_camera_zoom(int32_t handle, float zoom)

@@ -375,10 +375,10 @@ namespace bb::gfx {
 		frame_serial++;
 	}
 
-	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh)
+	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int32_rect_t viewport)
 	{
 		antialias_plan plan;
-		if ((mode == 0) || palette_mode() || (vw < 4) || (vh < 4) || !target.image || (target.image->block != block_format::none)) {
+		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none)) {
 			return plan;
 		}
 		plan.mode = 1;
@@ -396,33 +396,28 @@ namespace bb::gfx {
 			// Every picture takes the other of the two places a quarter pixel from the middle (the table of the SMAA
 			// documentation, with the rows of the picture going down): the sample moves right and down for the first,
 			// so the picture moves left and up. Unless the one before is not there to blend with.
-			plan.phase     = continues(s, vw, vh) ? (s.phase ^ 1) : 0;
+			plan.phase     = continues(s, viewport.w, viewport.h) ? (s.phase ^ 1) : 0;
 			float shift    = plan.phase ? 0.25f : -0.25f;
-			plan.jitter[0] = shift * 2.0f / float(vw);
-			plan.jitter[1] = shift * 2.0f / float(vh);
+			plan.jitter[0] = shift * 2.0f / float(viewport.w);
+			plan.jitter[1] = shift * 2.0f / float(viewport.h);
 		}
-		(void)vx;
-		(void)vy;
 		return plan;
 	}
 
-	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh, matrix4x4 const& vp, const double* origin, bool masked)
+	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int32_rect_t viewport, matrix4x4 const& vp, const double* origin, bool masked)
 	{
 		(void)target_handle;
 		antialias_record record = {};
 		record.camera           = camera;
 		record.slot             = plan.slot;
-		record.x                = target.x + vx;
-		record.y                = target.y + vy;
-		record.w                = vw;
-		record.h                = vh;
+		record.area             = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
 		record.layer            = target.layer;
 		record.temporal         = plan.mode == 2;
 		record.masked           = masked;
 		record.phase            = plan.phase;
 		if (record.temporal) {
 			slot& s = slots[plan.slot];
-			if (continues(s, vw, vh) && reprojection(s, vp, origin, record.reproject)) {
+			if (continues(s, viewport.w, viewport.h) && reprojection(s, vp, origin, record.reproject)) {
 				record.history_weight = 0.5f;
 			}
 			s.vp = vp;
@@ -430,8 +425,8 @@ namespace bb::gfx {
 			s.phase     = plan.phase;
 			s.serial    = frame_serial;
 			s.has_last  = true;
-			s.last_width  = uint32_t(vw);
-			s.last_height = uint32_t(vh);
+			s.last_width  = uint32_t(viewport.w);
+			s.last_height = uint32_t(viewport.h);
 		}
 		antialiases.push(record);
 		operation& op = add_operation(OP_ANTIALIAS, 0, 0);
@@ -450,7 +445,7 @@ namespace bb::gfx {
 		}
 		gpu_image& depth = depth_for(target.image->width, target.image->height);
 		slot& s          = slots[r.slot];
-		prepare_slot(s, r.camera, uint32_t(r.w), uint32_t(r.h), target.image->format, r.temporal, depth);
+		prepare_slot(s, r.camera, uint32_t(r.area.w), uint32_t(r.area.h), target.image->format, r.temporal, depth);
 		float weight = (r.temporal && s.history) ? r.history_weight : 0.0f;
 
 		// The part of the target that the camera drew.
@@ -458,29 +453,29 @@ namespace bb::gfx {
 		transition(s.src, bb::rhi::image_state::copy_dst);
 		bb::rhi::image_copy copy;
 		copy.src.layer = r.layer;
-		copy.src.x     = r.x;
-		copy.src.y     = r.y;
-		copy.w         = uint32_t(r.w);
-		copy.h         = uint32_t(r.h);
+		copy.src.x     = r.area.x;
+		copy.src.y     = r.area.y;
+		copy.w         = uint32_t(r.area.w);
+		copy.h         = uint32_t(r.area.h);
 		bb::rhi::copy_image(uint64_t(target.image->image), uint64_t(s.src.image), &copy, 1);
 		transition(s.src, bb::rhi::image_state::sampled);
 
 		constants c = {};
-		c.metrics[0] = 1.0f / float(r.w);
-		c.metrics[1] = 1.0f / float(r.h);
-		c.metrics[2] = float(r.w);
-		c.metrics[3] = float(r.h);
+		c.metrics[0] = 1.0f / float(r.area.w);
+		c.metrics[1] = 1.0f / float(r.area.h);
+		c.metrics[2] = float(r.area.w);
+		c.metrics[3] = float(r.area.h);
 		c.resolve[0] = weight;
 		c.resolve[1] = r.masked ? 1.0f : 0.0f;
-		c.depthmap[0] = float(r.x) / float(depth.width);
-		c.depthmap[1] = float(r.y) / float(depth.height);
-		c.depthmap[2] = float(r.w) / float(depth.width);
-		c.depthmap[3] = float(r.h) / float(depth.height);
+		c.depthmap[0] = float(r.area.x) / float(depth.width);
+		c.depthmap[1] = float(r.area.y) / float(depth.height);
+		c.depthmap[2] = float(r.area.w) / float(depth.width);
+		c.depthmap[3] = float(r.area.h) / float(depth.height);
 		if (r.temporal) {
 			c.subsample[0] = c.subsample[1] = c.subsample[2] = r.phase ? 2.0f : 1.0f;
 			memcpy(c.reproject.data(), r.reproject.data(), sizeof(c.reproject));
 		}
-		int32_rect_t whole = { 0, 0, r.w, r.h };
+		int32_rect_t whole = { 0, 0, r.area.w, r.area.h };
 
 		// Edges, then the weights of the blend along them.
 		transition(s.edges, bb::rhi::image_state::color_target);
@@ -510,7 +505,7 @@ namespace bb::gfx {
 			barrier(depth.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
 		}
 		format_pipelines& p = pipelines_for(target.image->format);
-		int32_rect_t      area = { r.x, r.y, r.w, r.h };
+		int32_rect_t      area = r.area;
 		if (!r.temporal) {
 			transition(*target.image, bb::rhi::image_state::color_target);
 			bb::rhi::pass_desc pass;
@@ -518,11 +513,11 @@ namespace bb::gfx {
 			pass.color_count    = 1;
 			pass.width          = target.image->width;
 			pass.height         = target.image->height;
-			pass.viewport[0]    = float(r.x);
-			pass.viewport[1]    = float(r.y);
-			pass.viewport[2]    = float(r.w);
-			pass.viewport[3]    = float(r.h);
-			pass.scissor        = { r.x, r.y, r.w, r.h };
+			pass.viewport[0]    = float(r.area.x);
+			pass.viewport[1]    = float(r.area.y);
+			pass.viewport[2]    = float(r.area.w);
+			pass.viewport[3]    = float(r.area.h);
+			pass.scissor        = r.area;
 			bb::rhi::begin_pass(pass);
 			draw_pass(p.blend, s.blend_set, c);
 		} else {
@@ -540,11 +535,11 @@ namespace bb::gfx {
 			pass.color_count    = 1;
 			pass.width          = target.image->width;
 			pass.height         = target.image->height;
-			pass.viewport[0]    = float(r.x);
-			pass.viewport[1]    = float(r.y);
-			pass.viewport[2]    = float(r.w);
-			pass.viewport[3]    = float(r.h);
-			pass.scissor        = { r.x, r.y, r.w, r.h };
+			pass.viewport[0]    = float(r.area.x);
+			pass.viewport[1]    = float(r.area.y);
+			pass.viewport[2]    = float(r.area.w);
+			pass.viewport[3]    = float(r.area.h);
+			pass.scissor        = r.area;
 			bb::rhi::begin_pass(pass);
 			c.resolve[2] = dither_for_pass;
 			draw_pass(p.resolve, s.resolve_set[s.current], c);
