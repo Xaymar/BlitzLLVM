@@ -24,6 +24,7 @@ CreateProcess:Int32 command:String
 ## Description
 
 Starts another program and gives you a stream to its input and output: what the program writes can be read from the stream, and what is written to the stream is what the program reads.
+* The program is not waited for, and closing the stream only closes the pipes to it: the program goes on running. To ask whether it still runs, wait for it or end it, use [ProcessRunning](ProcessRunning), [ProcessExitCode](ProcessExitCode), [WaitProcess](WaitProcess), [KillProcess](KillProcess) and [ProcessID](ProcessID), which are BlitzLLVM extensions.
 
 ## Examples
 
@@ -34,7 +35,7 @@ If CreateProcess("notepad.exe") = 0 Then Notify "Could not start it."
 
 ## Related Commands
 
-[AutoSuspend](AutoSuspend) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">, [Confirm](Confirm) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">, [DebugObjects](DebugObjects) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">, [FlushEvents](FlushEvents) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">
+[KillProcess](KillProcess) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ProcessExitCode](ProcessExitCode) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ProcessID](ProcessID) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ProcessRunning](ProcessRunning) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [WaitProcess](WaitProcess) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 
