@@ -496,11 +496,13 @@ int bb_test_events_dirty = 1;
 
 void bb_set_env(const char* name, const char* value)
 {
-	if (!strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS") || !strcmp(bb_s(name), "BLITZ_TEST_EVENTS")) {
+	int events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS") || !strcmp(bb_s(name), "BLITZ_TEST_EVENTS");
+	if (events) {
 		bb_test_events_dirty = 1;
 	}
+	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also characters that Windows-1252 does not have.
 	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
-	char* text = bb_program_to_system(bb_s(value), strlen(bb_s(value)));
+	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));
 #if defined(_WIN32)
 	_putenv_s(key, text);
 #else
