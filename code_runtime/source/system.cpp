@@ -33,6 +33,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#include <vector>
 #endif
 
 extern "C" {
@@ -145,9 +147,12 @@ namespace {
 	struct process_pipes {
 #if defined(_WIN32)
 		HANDLE in = nullptr, out = nullptr;
-		HANDLE process = nullptr;
+		HANDLE process = nullptr; // Kept until the stream is closed, so that the program can be asked about and ended.
 #else
-		int in = -1, out = -1;
+		int   in = -1, out = -1;
+		pid_t pid    = -1;    // The program itself: the shell runs it with exec where it can (see shell_line).
+		bool  ended  = false; // Waited for, so the exit code is known and the pid is free again.
+		int   status = -1;    // The exit code, or 128 and the signal that ended it, once ended.
 #endif
 		bool done = false;
 	};
@@ -272,12 +277,95 @@ namespace {
 		return p->done ? 1 : 0;
 	}
 
+	// Programs whose stream was closed while they still ran. They are waited for later, without waiting, so that none of
+	// them stays behind as a zombie until this program ends.
+	std::vector<pid_t> process_orphans;
+
+	void process_reap_orphans()
+	{
+		for (size_t i = 0; i < process_orphans.size();) {
+			int   status = 0;
+			pid_t result = waitpid(process_orphans[i], &status, WNOHANG);
+			if ((result == process_orphans[i]) || ((result < 0) && (errno != EINTR))) {
+				process_orphans[i] = process_orphans.back();
+				process_orphans.pop_back();
+			} else {
+				i++;
+			}
+		}
+	}
+
+	// Whether the program has ended, waiting for it if asked to. Only this pid is waited for, never any child, so
+	// ExecFile and others that wait for their own programs are not disturbed.
+	bool process_reap(process_pipes* p, bool wait)
+	{
+		while (!p->ended) {
+			int   status = 0;
+			pid_t result = waitpid(p->pid, &status, wait ? 0 : WNOHANG);
+			if (result == 0) {
+				return false;
+			}
+			if (result < 0) {
+				if (errno == EINTR) {
+					continue;
+				}
+				p->ended = true; // Already waited for by someone else: ended, with no exit code to tell.
+				break;
+			}
+			p->ended  = true;
+			p->status = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);
+		}
+		return true;
+	}
+
 	void process_close(bb_stream* stream)
 	{
 		process_pipes* p = static_cast<process_pipes*>(stream->user);
 		close(p->in);
 		close(p->out);
+		// Closing the stream does not end the program, as it never did.
+		if (!process_reap(p, false)) {
+			process_orphans.push_back(p->pid);
+		}
 		delete p;
+		process_reap_orphans();
+	}
+
+	bool is_word_end(char c)
+	{
+		return (c == 0) || (c == ' ') || (c == '\t');
+	}
+
+	// The command line for /bin/sh: with "exec" in front when it is one plain command, so that the shell becomes the
+	// program and its pid is the program's (signals then reach the program and not the shell). Lists, pipes, groups,
+	// substitutions, shell keywords, built-in commands and variable assignments in front are left as they are, as exec
+	// would change what they do; their pid is the shell's.
+	char* shell_line(const char* command)
+	{
+		static const char* const keep[] = { "if", "for", "while", "until", "case", "!", "{", "exec", "cd", "export", "set", "unset",
+			                                "alias", "read", "eval", "source", ".", "ulimit", "umask", "trap", "shift", "exit",
+			                                "wait", "readonly", "command", "builtin", "local", "return" };
+		bool plain = (strpbrk(command, ";&|\n`(){}") == nullptr);
+		const char* first = command;
+		while ((*first == ' ') || (*first == '\t')) {
+			first++;
+		}
+		size_t length = 0;
+		while (!is_word_end(first[length])) {
+			length++;
+		}
+		if (memchr(first, '=', length)) {
+			plain = false;
+		}
+		for (const char* word : keep) {
+			if ((strlen(word) == length) && (memcmp(word, first, length) == 0)) {
+				plain = false;
+			}
+		}
+		char* line = static_cast<char*>(bb_malloc(strlen(command) + 6));
+		strcpy(line, plain ? "exec " : "");
+		strcat(line, command);
+		return line;
 	}
 
 	// Whether a program can be found for the command, as Windows does not start one that it can't find (a shell would
@@ -396,8 +484,13 @@ int32_t bb_create_process(const char* command)
 	signal(SIGPIPE, SIG_IGN);
 	fcntl(to_program[1], F_SETFD, FD_CLOEXEC);
 	fcntl(from_program[0], F_SETFD, FD_CLOEXEC);
+	process_reap_orphans();
+	// One fork, so that the program is a child of this one: it can be asked whether it still runs, waited for and ended.
+	// The line is made before the fork, as the child may only call what is safe after one.
+	char* line  = shell_line(command);
 	pid_t child = fork();
 	if (child < 0) {
+		bb_free(line);
 		close(to_program[0]);
 		close(to_program[1]);
 		close(from_program[0]);
@@ -406,24 +499,21 @@ int32_t bb_create_process(const char* command)
 		return 0;
 	}
 	if (child == 0) {
-		// Twice, so that nobody has to wait for the program to be done with.
-		if (fork() == 0) {
-			dup2(to_program[0], 0);
-			dup2(from_program[1], 1);
-			dup2(from_program[1], 2);
-			close(to_program[0]);
-			close(from_program[1]);
-			execl("/bin/sh", "sh", "-c", command, static_cast<char*>(nullptr));
-			_exit(127);
-		}
-		_exit(0);
+		dup2(to_program[0], 0);
+		dup2(from_program[1], 1);
+		dup2(from_program[1], 2);
+		close(to_program[0]);
+		close(from_program[1]);
+		signal(SIGPIPE, SIG_DFL); // As programs expect it, and not as this one has it.
+		execl("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr));
+		_exit(127);
 	}
-	int status;
-	waitpid(child, &status, 0);
+	bb_free(line);
 	close(to_program[0]);
 	close(from_program[1]);
 	pipes->in  = from_program[0];
 	pipes->out = to_program[1];
+	pipes->pid = child;
 #endif
 	bb_stream stream;
 	memset(&stream, 0, sizeof(stream));
@@ -436,6 +526,7 @@ int32_t bb_create_process(const char* command)
 	stream.close     = process_close;
 	return bb_stream_add(stream);
 }
+
 
 // How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
 // timers and objects of its own types.
