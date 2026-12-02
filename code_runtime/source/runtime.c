@@ -283,10 +283,13 @@ int32_t bb_is_debug(void)
 	return bb_debug_build;
 }
 
+void bb_process_watch_parent(void);
+
 void bb_init(int32_t argc, char** argv)
 {
 	bb_time_start(); // The count of Microseconds starts here.
 	bb_env_snapshot();
+	bb_process_watch_parent();
 	bb_affinity_main();
 	bb_set_arguments(argc, argv);
 #if defined(_WIN32)

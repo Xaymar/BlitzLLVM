@@ -22,6 +22,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <vector>
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -35,7 +37,13 @@
 #include <time.h>
 #include <unistd.h>
 
-#include <vector>
+#if defined(__linux__)
+#include <sys/prctl.h>
+#endif
+#if defined(__APPLE__)
+#include <pthread.h>
+#include <sys/event.h>
+#endif
 #endif
 
 extern "C" {
@@ -419,10 +427,62 @@ namespace {
 #endif
 } // namespace
 
+// With this flag the program is ended when this one ends, however it ends (End, a runtime error, a crash, or being
+// killed): BB_PROCESS_TIED in process.bb.
+enum : int32_t { process_tied = 1 };
+
+#if defined(_WIN32)
+namespace {
+	// The jobs of tied programs. A job ends its programs when its last handle is closed, which the system does when this
+	// program ends, so the handles are never closed here (closing the stream must not end the program).
+	std::vector<HANDLE> process_jobs;
+} // namespace
+#elif defined(__APPLE__)
+namespace {
+	// macOS has no signal for the death of the parent. A BlitzLLVM program started tied finds the id of its parent in
+	// BLITZLLVM_PARENT_PID and watches it with kqueue, ending itself with SIGTERM when the parent is gone.
+	void* process_watch_parent(void* data)
+	{
+		pid_t         parent = pid_t(intptr_t(data));
+		int           queue  = kqueue();
+		struct kevent change;
+		EV_SET(&change, parent, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, nullptr);
+		if ((queue < 0) || (kevent(queue, &change, 1, nullptr, 0, nullptr) < 0)) {
+			if (errno == ESRCH) {
+				kill(getpid(), SIGTERM); // Already gone.
+			}
+			return nullptr;
+		}
+		struct kevent event;
+		while ((kevent(queue, nullptr, 0, &event, 1, nullptr) < 0) && (errno == EINTR)) {
+		}
+		kill(getpid(), SIGTERM);
+		return nullptr;
+	}
+} // namespace
+#endif
+
+// Called once at the start, after the snapshot of the environment: on macOS a program started tied by a BlitzLLVM program ends
+// with its parent. The variable is removed, so that the programs this one starts don't watch the wrong parent.
+void bb_process_watch_parent(void)
+{
+#if defined(__APPLE__)
+	pid_t parent = pid_t(bb_env_int("BLITZLLVM_PARENT_PID", 0));
+	unsetenv("BLITZLLVM_PARENT_PID");
+	if (parent <= 1) {
+		return;
+	}
+	pthread_t thread;
+	if (pthread_create(&thread, nullptr, process_watch_parent, reinterpret_cast<void*>(intptr_t(parent))) == 0) {
+		pthread_detach(thread);
+	}
+#endif
+}
+
 // Starts another program with the command, without waiting for it. Gives a stream to its input and output (what it
 // writes is read with ReadLine and the others, what is written to the stream is what it reads), or 0 if it could not
-// start.
-int32_t bb_create_process(const char* command)
+// start. With BB_PROCESS_TIED in the flags the program ends when this one ends.
+int32_t bb_create_process(const char* command, int32_t flags)
 {
 	if (!command || !*command) {
 		return 0;
@@ -452,10 +512,33 @@ int32_t bb_create_process(const char* command)
 	startup.hStdOutput   = program_out;
 	startup.hStdError    = program_out;
 	PROCESS_INFORMATION process = {};
-	BOOL started = CreateProcessA(nullptr, line, nullptr, nullptr, TRUE, DETACHED_PROCESS, nullptr, nullptr, &startup, &process);
+	// A tied program starts suspended and is put into a job of its own before it runs, so that the programs it starts are
+	// in the job too.
+	bool  tied    = (flags & process_tied) != 0;
+	DWORD how     = DETACHED_PROCESS | (tied ? CREATE_SUSPENDED : 0);
+	BOOL  started = CreateProcessA(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &process);
 	bb_free(line);
 	CloseHandle(program_in);
 	CloseHandle(program_out);
+	if (started && tied) {
+		HANDLE                               job  = CreateJobObjectA(nullptr, nullptr);
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+		info.BasicLimitInformation.LimitFlags     = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		if (job && SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info))
+		    && AssignProcessToJobObject(job, process.hProcess)) {
+			process_jobs.push_back(job);
+			ResumeThread(process.hThread);
+		} else {
+			// A program that can't be tied is not started at all, as it would outlive this one.
+			if (job) {
+				CloseHandle(job);
+			}
+			TerminateProcess(process.hProcess, 1);
+			CloseHandle(process.hThread);
+			CloseHandle(process.hProcess);
+			started = FALSE;
+		}
+	}
 	if (!started) {
 		CloseHandle(our_in);
 		CloseHandle(our_out);
@@ -489,7 +572,25 @@ int32_t bb_create_process(const char* command)
 	process_reap_orphans();
 	// One fork, so that the program is a child of this one: it can be asked whether it still runs, waited for and ended.
 	// The line is made before the fork, as the child may only call what is safe after one.
-	char* line  = shell_line(command);
+	char* line   = shell_line(command);
+	bool  tied   = (flags & process_tied) != 0;
+	pid_t parent = getpid();
+#if defined(__APPLE__)
+	// The environment of a tied program says who its parent is, made here as the child may not allocate.
+	extern char** environ;
+	std::vector<char*> environment;
+	char               parent_variable[48];
+	if (tied) {
+		snprintf(parent_variable, sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int(parent));
+		for (char** variable = environ; *variable; variable++) {
+			if (strncmp(*variable, "BLITZLLVM_PARENT_PID=", 21) != 0) {
+				environment.push_back(*variable);
+			}
+		}
+		environment.push_back(parent_variable);
+		environment.push_back(nullptr);
+	}
+#endif
 	pid_t child = fork();
 	if (child < 0) {
 		bb_free(line);
@@ -507,6 +608,23 @@ int32_t bb_create_process(const char* command)
 		close(to_program[0]);
 		close(from_program[1]);
 		signal(SIGPIPE, SIG_DFL); // As programs expect it, and not as this one has it.
+#if defined(__linux__)
+		if (tied) {
+			// SIGTERM when this program (the thread that started it, which is the one of the program) ends. If it already
+			// ended between the fork and here, the signal will never come.
+			prctl(PR_SET_PDEATHSIG, SIGTERM);
+			if (getppid() != parent) {
+				_exit(127);
+			}
+		}
+#elif defined(__APPLE__)
+		if (tied) {
+			execle("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr), environment.data());
+			_exit(127);
+		}
+#endif
+		(void)tied;
+		(void)parent;
 		execl("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr));
 		_exit(127);
 	}
