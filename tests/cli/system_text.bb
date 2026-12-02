@@ -5,3 +5,6 @@
 Print "env:" + GetEnv("BLITZLLVM_TEST_TEXT")
 SetEnv "BLITZLLVM_TEST_SET", "Gr" + Chr(252) + Chr(223) + "e " + Chr(128)
 If GetEnv("BLITZLLVM_TEST_SET") = "Gr" + Chr(252) + Chr(223) + "e " + Chr(128) Then Print "set:ok"
+
+; The arguments come as UTF-8 too.
+Print "args:" + CommandLine$()

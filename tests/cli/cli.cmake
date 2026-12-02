@@ -1696,15 +1696,17 @@ elseif(CASE STREQUAL "console_text")
 		message(FATAL_ERROR "Expected DebugLog's 'log é–' in UTF-8 on stderr, got:\n${ERR}")
 	endif()
 elseif(CASE STREQUAL "system_text")
-	# The environment of the system is UTF-8, strings are Windows-1252: GetEnv$ gives ü as Chr(252), which Print shows as ü again.
+	# The environment and the arguments of the system are UTF-8, strings are Windows-1252: GetEnv$ gives ü as Chr(252), which
+	# Print shows as ü again, and CommandLine$ é as Chr(233).
 	execute_process(
-		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=Grüße €" "${BLITZCC}" +q "${TESTS}/cli/system_text.bb"
+		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=Grüße €" "${BLITZCC}" +q "${TESTS}/cli/system_text.bb" café €
 		WORKING_DIRECTORY "${WORK}"
 		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
 	)
 	expect_ok()
 	expect_contains("env:Grüße €\n")
 	expect_contains("set:ok\n")
+	expect_contains("args:café €\n")
 elseif(CASE STREQUAL "run")
 	# Without -o the program is built and run, and nothing is left behind.
 	blitzcc("${TESTS}/cli/run.bb" --args one two)

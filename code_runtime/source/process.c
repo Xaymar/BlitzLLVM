@@ -39,7 +39,7 @@ void bb_set_arguments(int32_t argc, char** argv)
 	bb_argv = argv;
 }
 
-// Everything after the program name.
+// Everything after the program name, in Windows-1252: the arguments come from the system as UTF-8 (see bb_1252_to_system).
 const char* bb_command_line(void)
 {
 	size_t length = 0;
@@ -54,7 +54,9 @@ const char* bb_command_line(void)
 		}
 		strcat(line, bb_argv[i]);
 	}
-	char* out = bb_copy(line, strlen(line));
+	char*       text = bb_system_to_1252(line, strlen(line)); // Never longer.
+	const char* out  = bb_copy(text, strlen(text));
+	bb_free(text);
 	bb_free(line);
 	return out;
 }
