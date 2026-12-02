@@ -379,8 +379,9 @@ namespace bb::gfx {
 	struct image_entry {
 		bool            used = false;
 		load_job*       pending = nullptr;      // Still being decoded: the picture is not here yet, see resolve_image.
-		int             frames = 1, frame_w = 0, frame_h = 0;
-		int             sheet_w = 0, sheet_h = 0;
+		int             frames = 1;
+		int32_vector2_t frame_size = {};
+		int32_vector2_t sheet_size = {};
 		int             first = 0; // Index of the first frame in the sheet.
 		int*            delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
 		int32_vector2_t        handle  = { 0, 0 }; // MidHandle and HandleImage: the pixel of a frame that is put at x, y.

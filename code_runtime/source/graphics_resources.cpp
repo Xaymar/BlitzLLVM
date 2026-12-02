@@ -49,11 +49,11 @@ namespace bb::gfx {
 	// Where the pixels of a frame are in the sheet of its image.
 	void frame_position(image_entry const& e, int frame, int& x, int& y)
 	{
-		int cells = e.sheet_w / (e.frame_w > 0 ? e.frame_w : 1);
+		int cells = e.sheet_size.x / (e.frame_size.x > 0 ? e.frame_size.x : 1);
 		cells     = cells > 0 ? cells : 1;
 		int index = e.first + frame;
-		x         = (index % cells) * e.frame_w;
-		y         = (index / cells) * e.frame_h;
+		x         = (index % cells) * e.frame_size.x;
+		y         = (index / cells) * e.frame_size.y;
 	}
 
 	target_ref resolve_target(int handle)
@@ -81,8 +81,8 @@ namespace bb::gfx {
 				ensure_color_image(e->image, e->set);
 				t.image = &e->image;
 				frame_position(*e, frame, t.area.x, t.area.y);
-				t.area.w = e->frame_w;
-				t.area.h = e->frame_h;
+				t.area.w = e->frame_size.x;
+				t.area.h = e->frame_size.y;
 			}
 		}
 		return t;
