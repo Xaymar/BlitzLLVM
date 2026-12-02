@@ -476,11 +476,15 @@ const char* bb_system_property(const char* name)
 	return bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
 }
 
-// GetEnv$(name): the value of an environment variable, empty if there is none.
+// GetEnv$(name): the value of an environment variable, empty if there is none. The environment of the system is UTF-8 (see
+// bb_1252_to_system), the names and values of the program are Windows-1252.
 const char* bb_get_env(const char* name)
 {
-	const char* value = getenv(bb_s(name));
-	return bb_copy(value ? value : "", value ? strlen(value) : 0);
+	const char* wanted = bb_s(name);
+	char*       key    = bb_1252_to_system(wanted, strlen(wanted));
+	const char* value  = getenv(key);
+	bb_free(key);
+	return bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
 }
 
 // SetEnv name, value: sets an environment variable for this program and what it starts.
@@ -492,11 +496,15 @@ void bb_set_env(const char* name, const char* value)
 	if (!strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS") || !strcmp(bb_s(name), "BLITZ_TEST_EVENTS")) {
 		bb_test_events_dirty = 1;
 	}
+	char* key  = bb_1252_to_system(bb_s(name), strlen(bb_s(name)));
+	char* text = bb_1252_to_system(bb_s(value), strlen(bb_s(value)));
 #if defined(_WIN32)
-	_putenv_s(bb_s(name), bb_s(value));
+	_putenv_s(key, text);
 #else
-	setenv(bb_s(name), bb_s(value), 1);
+	setenv(key, text, 1);
 #endif
+	bb_free(key);
+	bb_free(text);
 }
 
 #if defined(_WIN32)
