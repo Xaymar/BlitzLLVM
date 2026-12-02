@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "math_int_vector.hpp"
 #include "scene.hpp"
 
 extern "C" {
@@ -58,6 +59,8 @@ void    bb_free_internal_image(int32_t handle);
 
 namespace bb::gui {
 	using bb::buffer;
+	using blitzllvm::int32_rect_t;
+	using blitzllvm::int32_vector2_t;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Event kinds, the numbers that BlitzPlus uses
@@ -123,7 +126,7 @@ namespace bb::gui {
 		bool used = false;
 		int  kind = K_PANEL, style = 0;
 		int  parent = 0; // The group that it is in.
-		int  x = 0, y = 0, w = 0, h = 0; // In the client area of the group, for windows on the desktop.
+		int32_rect_t shape   = {}; // In the client area of the group, for windows on the desktop.
 		bool visible = false, enabled = true;
 		int  font = 0;
 		char* text = nullptr;
@@ -132,10 +135,11 @@ namespace bb::gui {
 
 		// The layout, which says how the gadget follows its group when that changes size.
 		int left = 0, right = 0, top = 0, bottom = 0;
-		int ox = 0, oy = 0, ow = 0, oh = 0, gw = 1, gh = 1;
+		int32_rect_t    layout_shape = {};       // The shape when the layout was set,
+		int32_vector2_t layout_group = { 1, 1 }; // and the size of the client area of the group then.
 
 		// The size of the client area, for gadgets that have children.
-		int cw = 0, ch = 0;
+		int32_vector2_t client_size = {};
 
 		// Buttons, sliders and progress bars
 		int   state = 0; // Button state, slider value
@@ -174,18 +178,19 @@ namespace bb::gui {
 		// Windows: the window of the computer that the window is (0 for a window in another window, or without a window system), and the picture
 		// that the window is drawn into (an image as big as the window), which the desktop shows for one without a window of its own.
 		int  surface = 0;
-		int  picture = 0, picture_w = 0, picture_h = 0;
+		int  picture = 0;
+		int32_vector2_t picture_size = {};
 		int  menu = 0;
 		char* status = nullptr;
-		int  min_w = 0, min_h = 0;
-		int  max_w = 0, max_h = 0; // SetWindowSizeLimit; 0 is no limit.
+		int32_vector2_t min_size = {};
+		int32_vector2_t max_size = {}; // SetWindowSizeLimit; 0 is no limit.
 		bool minimized = false, maximized = false;
-		int  restore_x = 0, restore_y = 0, restore_w = 0, restore_h = 0;
+		int32_rect_t restore = {};
 
 		// Canvases: the picture that is drawn to (CanvasBuffer), which FlipCanvas copies into image, the one the window shows. Both
-		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_w, canvas_h).
+		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_size).
 		int canvas_image = 0;
-		int canvas_w = 0, canvas_h = 0;
+		int32_vector2_t canvas_size = {};
 	};
 
 	struct menu {
