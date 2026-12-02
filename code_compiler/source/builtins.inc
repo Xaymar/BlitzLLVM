@@ -47,6 +47,12 @@
 		{ "Rnd", "bb_rnd", 'f', "ff", 1, { 0 }, true, "from,to" },
 		{ "SeedRnd", "bb_seed_rnd", 'v', "i", 1, {}, false, "seed" },
 		{ "RndSeed", "bb_rnd_seed", 'i', "", 0, {}, false, "" },
+		// Random generators of their own (random_generators.c). SampleRandom, which draws from them, is made by the compiler.
+		{ "CreateRandom", "bb_create_random", 'i', "ii", 0, { 0, 0 }, false, "engine,seed" },
+		{ "FreeRandom", "bb_free_random", 'v', "i", 1, {}, false, "random" },
+		{ "SeedRandom", "bb_seed_random", 'v', "ii", 2, {}, false, "random,seed" },
+		{ "RandomState", "bb_random_state", 's', "i", 1, {}, false, "random" },
+		{ "SetRandomState", "bb_set_random_state", 'v', "is", 2, {}, false, "random,state" },
 		// Time
 		{ "MilliSecs", "bb_millisecs", 'i', "", 0, {}, false, "" },
 		{ "Microseconds", "bb_microseconds", 'u', "", 0, {}, false, "" },

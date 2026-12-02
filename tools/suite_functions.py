@@ -44,6 +44,8 @@ BY_COMPILER = {
     "byte", "ubyte", "short", "ushort", "uint", "long", "ulong", "half", "double", "single",
     "satbyte", "satubyte", "satshort", "satushort", "satint", "satuint", "satlong", "satulong",
     "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap",
+    # Random numbers of the type the call asks for (compiler_expressions.cpp)
+    "samplerandom",
 }
 
 # Functions the released BlitzPlus has (its help documents them, and versions.txt lists their changes), but whose
@@ -108,6 +110,11 @@ EXTENSIONS = {
     "countrefreshrates": ("graphics", "CountRefreshRates:Int32(display:Int32, width:Int32, height:Int32)"),
     "refreshrateat": ("graphics", "RefreshRateAt:Int32(display:Int32, width:Int32, height:Int32, index:Int32)"),
     "microseconds": ("runtime", "Microseconds:UInt64()"),
+    "createrandom": ("math", "CreateRandom:Int32(engine:Int32 = 0, seed:Int32 = 0)"),
+    "freerandom": ("math", "FreeRandom(random:Int32)"),
+    "seedrandom": ("math", "SeedRandom(random:Int32, seed:Int32)"),
+    "randomstate": ("math", "RandomState:String(random:Int32)"),
+    "setrandomstate": ("math", "SetRandomState(random:Int32, state:String)"),
     "getclipboarddata": ("input", "GetClipboardData:String()"),
     "setclipboarddata": ("input", "SetClipboardData:Int32(text:String)"),
     "readpixel64": ("graphics", "ReadPixel64:Int64(x:Int32, y:Int32, buffer:Int32 = 0, Out red:Float16 = 0, Out green:Float16 = 0, Out blue:Float16 = 0, Out alpha:Float16 = 0)"),
@@ -185,6 +192,7 @@ EXTENSIONS = {
     "rotl": ("math", "RotL:Int32(value:Int32, count:Int32)"),
     "rotr": ("math", "RotR:Int32(value:Int32, count:Int32)"),
     "byteswap": ("math", "ByteSwap:Int32(value:Int32)"),
+    "samplerandom": ("math", "SampleRandom:Float32(random:Int32, from:Float32 = 0, to:Float32 = 1)"),
     "createphysicsworld": ("blitz3d", "CreatePhysicsWorld:Int32(max_bodies:Int32 = 0)"),
     "freephysicsworld": ("blitz3d", "FreePhysicsWorld(world:Int32)"),
     "physicsupdate": ("blitz3d", "PhysicsUpdate(delta_time:Float32 = 0, world:Int32 = 0)"),
