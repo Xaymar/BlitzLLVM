@@ -13,7 +13,13 @@
 // Windows-1252 to and from UTF-8 (see text_1252.h).
 
 #include "text_1252.h"
+#include "memory.h"
 #include "runtime_internal.h"
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 // The code points of 80 to 9F; the rest of the bytes are the code point of the same number (Latin-1).
 static const uint16_t bb_1252_high[32] = {
@@ -155,4 +161,59 @@ uint32_t bb_utf8_next(const char** text)
 	}
 	*text = (const char*)(in + 1 + extra);
 	return c;
+}
+
+#if defined(_WIN32)
+// Whether the narrow functions of Windows take UTF-8 in this process, which the manifest of the program asks for.
+static int bb_system_is_utf8(void)
+{
+	return GetACP() == CP_UTF8;
+}
+#endif
+
+char* bb_1252_to_system(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (!bb_system_is_utf8()) {
+		// Through UTF-16 into the code page of the process; what it has no byte for becomes '?', as before.
+		uint16_t* wide = bb_1252_to_utf16(text ? text : "", length);
+		int       size = WideCharToMultiByte(CP_ACP, 0, (const wchar_t*)wide, (int)length, NULL, 0, NULL, NULL);
+		char*     out  = (char*)bb_malloc_or_fail((size_t)(size > 0 ? size : 0) + 1);
+		if (size > 0) {
+			WideCharToMultiByte(CP_ACP, 0, (const wchar_t*)wide, (int)length, out, size, NULL, NULL);
+		}
+		out[size > 0 ? size : 0] = 0;
+		bb_free(wide);
+		return out;
+	}
+#endif
+	return bb_1252_to_utf8(text, length);
+}
+
+char* bb_system_to_1252(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (!bb_system_is_utf8()) {
+		int       size = MultiByteToWideChar(CP_ACP, 0, text ? text : "", (int)length, NULL, 0);
+		wchar_t*  wide = (wchar_t*)bb_malloc_or_fail((size_t)(size > 0 ? size : 0) * sizeof(wchar_t) + sizeof(wchar_t));
+		if (size > 0) {
+			MultiByteToWideChar(CP_ACP, 0, text, (int)length, wide, size);
+		}
+		char*  out = (char*)bb_malloc_or_fail((size_t)(size > 0 ? size : 0) + 1);
+		size_t n   = 0;
+		for (int i = 0; i < size; i++) {
+			uint32_t c = (uint16_t)wide[i];
+			if ((c >= 0xD800) && (c < 0xDC00) && (i + 1 < size)) {
+				i++; // A pair of surrogates is one character outside Windows-1252.
+				c = 0x10000;
+			}
+			int byte = bb_1252_from_codepoint(c);
+			out[n++] = (byte < 0) ? '?' : (char)byte;
+		}
+		out[n] = 0;
+		bb_free(wide);
+		return out;
+	}
+#endif
+	return bb_utf8_to_1252(text, length);
 }
