@@ -1089,9 +1089,9 @@ namespace bb::gfx {
 	/** Makes the depth buffer of that size one with stencil (SetCameraStencil), for every camera that draws to a target of the size from now on. */
 	void want_stencil_depth(uint32_t width, uint32_t height);
 	/** Decides what AntiAlias does for the camera about to be drawn to the target, which is the shift its projection gets. */
-	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh);
+	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int32_rect_t viewport);
 	/** Queues the smoothing of what the camera drew: vp is its view and projection without the shift, origin where it is. */
-	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh, matrix4x4 const& vp, const double* origin, bool masked);
+	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int32_rect_t viewport, matrix4x4 const& vp, const double* origin, bool masked);
 	/** What AntiAlias was set to: 0 off, 1 SMAA, 2 SMAA T2x. Dither 2 is 1 while it is not 0. */
 	int antialias_mode();
 	/** What AntiAlias does for a camera: its CameraAntiAlias (0 to 2), or AntiAlias for -1. */

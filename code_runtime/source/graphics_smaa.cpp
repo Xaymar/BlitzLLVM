@@ -375,10 +375,10 @@ namespace bb::gfx {
 		frame_serial++;
 	}
 
-	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh)
+	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int32_rect_t viewport)
 	{
 		antialias_plan plan;
-		if ((mode == 0) || palette_mode() || (vw < 4) || (vh < 4) || !target.image || (target.image->block != block_format::none)) {
+		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none)) {
 			return plan;
 		}
 		plan.mode = 1;
@@ -396,33 +396,31 @@ namespace bb::gfx {
 			// Every picture takes the other of the two places a quarter pixel from the middle (the table of the SMAA
 			// documentation, with the rows of the picture going down): the sample moves right and down for the first,
 			// so the picture moves left and up. Unless the one before is not there to blend with.
-			plan.phase     = continues(s, vw, vh) ? (s.phase ^ 1) : 0;
+			plan.phase     = continues(s, viewport.w, viewport.h) ? (s.phase ^ 1) : 0;
 			float shift    = plan.phase ? 0.25f : -0.25f;
-			plan.jitter[0] = shift * 2.0f / float(vw);
-			plan.jitter[1] = shift * 2.0f / float(vh);
+			plan.jitter[0] = shift * 2.0f / float(viewport.w);
+			plan.jitter[1] = shift * 2.0f / float(viewport.h);
 		}
-		(void)vx;
-		(void)vy;
 		return plan;
 	}
 
-	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int vx, int vy, int vw, int vh, matrix4x4 const& vp, const double* origin, bool masked)
+	void antialias_end(antialias_plan const& plan, int camera, int target_handle, target_ref const& target, int32_rect_t viewport, matrix4x4 const& vp, const double* origin, bool masked)
 	{
 		(void)target_handle;
 		antialias_record record = {};
 		record.camera           = camera;
 		record.slot             = plan.slot;
-		record.x                = target.x + vx;
-		record.y                = target.y + vy;
-		record.w                = vw;
-		record.h                = vh;
+		record.x                = target.x + viewport.x;
+		record.y                = target.y + viewport.y;
+		record.w                = viewport.w;
+		record.h                = viewport.h;
 		record.layer            = target.layer;
 		record.temporal         = plan.mode == 2;
 		record.masked           = masked;
 		record.phase            = plan.phase;
 		if (record.temporal) {
 			slot& s = slots[plan.slot];
-			if (continues(s, vw, vh) && reprojection(s, vp, origin, record.reproject)) {
+			if (continues(s, viewport.w, viewport.h) && reprojection(s, vp, origin, record.reproject)) {
 				record.history_weight = 0.5f;
 			}
 			s.vp = vp;
@@ -430,8 +428,8 @@ namespace bb::gfx {
 			s.phase     = plan.phase;
 			s.serial    = frame_serial;
 			s.has_last  = true;
-			s.last_width  = uint32_t(vw);
-			s.last_height = uint32_t(vh);
+			s.last_width  = uint32_t(viewport.w);
+			s.last_height = uint32_t(viewport.h);
 		}
 		antialiases.push(record);
 		operation& op = add_operation(OP_ANTIALIAS, 0, 0);
