@@ -170,13 +170,19 @@ namespace blitzllvm {
 	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
 	[[gnu::always_inline]] inline vector3 transform_point(matrix4x4 const& m, vector3 p)
 	{
-		return { m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14] };
+		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z) + simd::load4(m.values + 12);
+		vector3 out;
+		simd::store3(out.data(), r);
+		return out;
 	}
 
 	// A direction through the matrix: turned and scaled, not moved.
 	[[gnu::always_inline]] inline vector3 transform_direction(matrix4x4 const& m, vector3 p)
 	{
-		return { m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z };
+		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z);
+		vector3 out;
+		simd::store3(out.data(), r);
+		return out;
 	}
 
 	// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
