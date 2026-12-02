@@ -619,7 +619,7 @@ namespace bb::gfx {
 	struct antialias_record {
 		int      camera;
 		int      slot;
-		int      x, y, w, h; // Where in the image of the target.
+		int32_rect_t area; // Where in the image of the target.
 		uint32_t layer;
 		bool     temporal;
 		bool     masked;     // The camera did not clear the picture, so what 3D did not draw (no depth) is left as it is.
