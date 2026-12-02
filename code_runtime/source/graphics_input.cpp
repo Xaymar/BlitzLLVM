@@ -163,8 +163,8 @@ namespace bb::gfx {
 				event.button.button   = (n == 1) ? SDL_BUTTON_LEFT : ((n == 2) ? SDL_BUTTON_RIGHT : ((n == 4) ? SDL_BUTTON_X1 : ((n == 5) ? SDL_BUTTON_X2 : SDL_BUTTON_MIDDLE)));
 				event.button.windowID = window;
 				event.button.which   = which;
-				event.button.x        = float(g.mouse_x);
-				event.button.y        = float(g.mouse_y);
+				event.button.x        = float(g.mouse_position.x);
+				event.button.y        = float(g.mouse_position.y);
 				if ((window != graphics_window) && (placed_window == window)) {
 					event.button.x = placed_x; // In another window the mouse is where p put it last, in that window.
 					event.button.y = placed_y;
@@ -239,8 +239,8 @@ namespace bb::gfx {
 				if (const char* colon = strchr(item, ':')) {
 					event.motion.yrel = float(atoi(colon + 1));
 				}
-				event.motion.x = float(g.mouse_x);
-				event.motion.y = float(g.mouse_y);
+				event.motion.x = float(g.mouse_position.x);
+				event.motion.y = float(g.mouse_position.y);
 				SDL_PushEvent(&event);
 				break;
 			case 'f': // fN, the wheel turns by N tenths.
@@ -444,7 +444,7 @@ namespace bb::gfx {
 				surface().suspended = !(SDL_GetWindowFlags(surface().window) & SDL_WINDOW_INPUT_FOCUS);
 				break;
 			case SDL_EVENT_WINDOW_MOUSE_ENTER:
-				bb_event_post(0x205, 0, g.mouse_x, g.mouse_y, 0, 0);
+				bb_event_post(0x205, 0, g.mouse_position.x, g.mouse_position.y, 0, 0);
 				break;
 			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 				bb_event_post(0x206, 0, 0, 0, 0, 0);
@@ -567,12 +567,12 @@ namespace bb::gfx {
 					g.mouse_z_frac -= float(whole);
 					g.mouse_z += whole;
 					if (whole) {
-						bb_event_post(0x204, whole, g.mouse_x, g.mouse_y, 0, 0);
+						bb_event_post(0x204, whole, g.mouse_position.x, g.mouse_position.y, 0, 0);
 					}
 					break;
 				}
 				g.mouse_z += int(event.wheel.y);
-				bb_event_post(0x204, int(event.wheel.y), g.mouse_x, g.mouse_y, 0, 0);
+				bb_event_post(0x204, int(event.wheel.y), g.mouse_position.x, g.mouse_position.y, 0, 0);
 				break;
 			case SDL_EVENT_KEY_UP: {
 				device_used(false, event.key.which);
@@ -608,21 +608,20 @@ namespace bb::gfx {
 				if (g.mouse_relative && !gui_window) {
 					g.mouse_px = fminf(fmaxf(g.mouse_px + dx, 0.0f), float(g.width - 1));
 					g.mouse_py = fminf(fmaxf(g.mouse_py + dy, 0.0f), float(g.height - 1));
-					g.mouse_x  = int(g.mouse_px);
-					g.mouse_y  = int(g.mouse_py);
+					g.mouse_position = { int(g.mouse_px), int(g.mouse_py) };
 				} else {
-					at(event.motion.x, event.motion.y, &g.mouse_x, &g.mouse_y);
+					at(event.motion.x, event.motion.y, &g.mouse_position.x, &g.mouse_position.y);
 				}
 				g.mouse_dx += dx;
 				g.mouse_dy += dy;
-				bb_event_post(0x203, 0, g.mouse_x, g.mouse_y, 0, 0);
+				bb_event_post(0x203, 0, g.mouse_position.x, g.mouse_position.y, 0, 0);
 				break;
 			}
 			case SDL_EVENT_MOUSE_BUTTON_DOWN: {
 				int b = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
-					at(event.button.x, event.button.y, &g.mouse_x, &g.mouse_y); // The button says where it was pressed.
+					at(event.button.x, event.button.y, &g.mouse_position.x, &g.mouse_position.y); // The button says where it was pressed.
 				}
 				if (b) {
 					if (device_input* d = mouse_device_input(event.button.which)) {
@@ -631,7 +630,7 @@ namespace bb::gfx {
 					}
 					g.mouse[b]      = true;
 					g.mouse_hits[b]++;
-					bb_event_post(0x201, b, g.mouse_x, g.mouse_y, event_modifiers(), 0);
+					bb_event_post(0x201, b, g.mouse_position.x, g.mouse_position.y, event_modifiers(), 0);
 					g.mouse_queue[g.mouse_tail] = b;
 					g.mouse_tail = (g.mouse_tail + 1) % 16;
 					if (g.mouse_tail == g.mouse_head) {
@@ -644,14 +643,14 @@ namespace bb::gfx {
 				int b = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
-					at(event.button.x, event.button.y, &g.mouse_x, &g.mouse_y);
+					at(event.button.x, event.button.y, &g.mouse_position.x, &g.mouse_position.y);
 				}
 				if (b) {
 					if (device_input* d = mouse_device_input(event.button.which)) {
 						d->mouse[b] = false;
 					}
 					g.mouse[b] = false;
-					bb_event_post(0x202, b, g.mouse_x, g.mouse_y, event_modifiers(), 0);
+					bb_event_post(0x202, b, g.mouse_position.x, g.mouse_position.y, event_modifiers(), 0);
 				}
 				break;
 			}
@@ -664,7 +663,7 @@ namespace bb::gfx {
 			g.mouse_relative = false;
 			bb::wnd::set_relative_mouse_mode(surface().window, false);
 			float wx = 0, wy = 0;
-			buffer_to_window(float(g.mouse_x), float(g.mouse_y), &wx, &wy);
+			buffer_to_window(float(g.mouse_position.x), float(g.mouse_position.y), &wx, &wy);
 			SDL_WarpMouseInWindow(surface().window, wx, wy);
 			g.mouse_dx = g.mouse_dy = 0;
 		}
@@ -761,7 +760,7 @@ namespace bb::gfx {
 		}
 	}
 
-	static int32_t mouse_ref_x = 0, mouse_ref_y = 0; // Where the mouse was when its speed was asked for last.
+	static int32_vector2_t mouse_ref = { 0, 0 }; // Where the mouse was when its speed was asked for last.
 } // namespace bb::gfx
 
 extern "C" {
@@ -857,8 +856,8 @@ static void capture_for_speed()
 	if (!g.mouse_relative) {
 		g.mouse_relative = true;
 		g.mouse_dx = g.mouse_dy = 0;
-		g.mouse_px              = float(g.mouse_x);
-		g.mouse_py              = float(g.mouse_y);
+		g.mouse_px              = float(g.mouse_position.x);
+		g.mouse_py              = float(g.mouse_position.y);
 		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
 		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
 		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "1"); // Asking for the speed does not hide the pointer.
@@ -882,8 +881,8 @@ int32_t bb_mouse_x_speed(int32_t canvas, int32_t device)
 		g.mouse_dx -= float(v);
 		return v;
 	}
-	int32_t v    = g.mouse_x - mouse_ref_x; // Moving the mouse with MoveMouse is not speed.
-	mouse_ref_x = g.mouse_x;
+	int32_t v   = g.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.x = g.mouse_position.x;
 	return v;
 }
 
@@ -902,8 +901,8 @@ int32_t bb_mouse_y_speed(int32_t canvas, int32_t device)
 		g.mouse_dy -= float(v);
 		return v;
 	}
-	int32_t v    = g.mouse_y - mouse_ref_y; // Moving the mouse with MoveMouse is not speed.
-	mouse_ref_y = g.mouse_y;
+	int32_t v   = g.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.y = g.mouse_position.y;
 	return v;
 }
 
@@ -982,10 +981,8 @@ void bb_move_mouse(int32_t x, int32_t y, int32_t canvas)
 	}
 	g.mouse_px = float(x);
 	g.mouse_py = float(y);
-	g.mouse_x  = x;
-	g.mouse_y  = y;
-	mouse_ref_x = x;
-	mouse_ref_y = y;
+	g.mouse_position = { x, y };
+	mouse_ref        = { x, y };
 }
 
 // A BlitzLLVM extension: keeps the pointer in the window of Graphics (window 0) or in the window or gadget given, until
@@ -1124,7 +1121,7 @@ int32_t bb_mouse_x(int32_t canvas, int32_t device)
 	if (active()) {
 		pump();
 	}
-	int32_t x = g.mouse_x, y = g.mouse_y;
+	int32_t x = g.mouse_position.x, y = g.mouse_position.y;
 	if (device >= 0) {
 		x = device_mouse_pos(device, false);
 		y = device_mouse_pos(device, true);
@@ -1140,7 +1137,7 @@ int32_t bb_mouse_y(int32_t canvas, int32_t device)
 	if (active()) {
 		pump();
 	}
-	int32_t x = g.mouse_x, y = g.mouse_y;
+	int32_t x = g.mouse_position.x, y = g.mouse_position.y;
 	if (device >= 0) {
 		x = device_mouse_pos(device, false);
 		y = device_mouse_pos(device, true);
