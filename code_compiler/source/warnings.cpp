@@ -18,7 +18,7 @@ std::vector<blitz::warning_info> const& blitz::all_warnings()
 {
 	static const std::vector<warning_info> list{
 		{ "compatibility-blitz-array-suffix", 0, false, "A Blitz array is used with a type behind its name (a#[1] after Local a#[5]), which the original rejects with \"Variable type mismatch\"." },
-		{ "compatibility-one-line-if-else", 0, false, "A command or function called with its arguments in parentheses right before Else (If a Then Foo(1, 2) Else ...), which the original rejects with \"')' expected\"." },
+		{ "compatibility-one-line-if-else", 0, false, "A command or function called with its arguments in parentheses right before Else or ElseIf (If a Then Foo(1, 2) Else ...), which the original rejects with \"')' expected\"." },
 		{ "pragma-unknown", 1, false, "A ;#pragma line names something that this BlitzLLVM doesn't know, which does nothing." },
 		{ "pragma-misplaced", 1, false, "A ;#pragma that changes how the program is compiled comes after the first statement of its file, where it does nothing." },
 		{ "pragma-pop-unmatched", 1, false, "A ;#pragma warning(pop) has no warning(push) before it, so there are no warning settings to go back to." },
