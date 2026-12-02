@@ -16,6 +16,7 @@ on:
       - '.gitmodules'
       - 'LICENSE.adoc'
       - '.github/scripts/check-licenses.sh'
+      - '.github/scripts/nightly-notes.sh'
       - '.github/workflows/nightly.yml'
       - '.github/workflows/build-platforms.yml'
   # By hand, for a commit that no push built (one that only changed documentation), so that it can be released. Only a run on
@@ -69,7 +70,9 @@ jobs:
           done
           ls -l release
           TITLE="Nightly ${VERSION} (${GITHUB_SHA::7})"
-          NOTES="Automated build of ${GITHUB_SHA}, version ${VERSION}."
+          # The download table, with links to the files of this build.
+          NOTES="$(mktemp)"
+          .github/scripts/nightly-notes.sh release "$GH_REPO" "$GITHUB_SHA" "$VERSION" > "$NOTES"
           REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
           # The tag stays on a single blank commit that has no files, so it can never collide with real history. It is only
           # created once; later builds just update the release and its assets.
@@ -115,10 +118,10 @@ jobs:
                 exit 1
               fi
             done
-            gh release edit nightly --prerelease --title "$TITLE" --notes "$NOTES"
+            gh release edit nightly --prerelease --title "$TITLE" --notes-file "$NOTES"
             gh release view nightly --json assets --jq '.assets[].name' | while read -r name; do
               [ -e "release/$name" ] || gh release delete-asset nightly "$name" --yes
             done
           else
-            gh release create nightly release/* --prerelease --verify-tag --title "$TITLE" --notes "$NOTES"
+            gh release create nightly release/* --prerelease --verify-tag --title "$TITLE" --notes-file "$NOTES"
           fi
