@@ -183,7 +183,7 @@ namespace bb::gui {
 		int  min_w = 0, min_h = 0;
 		int  max_w = 0, max_h = 0; // SetWindowSizeLimit; 0 is no limit.
 		bool minimized = false, maximized = false;
-		int  restore_x = 0, restore_y = 0, restore_w = 0, restore_h = 0;
+		int32_rect_t restore = {};
 
 		// Canvases: the picture that is drawn to (CanvasBuffer), which FlipCanvas copies into image, the one the window shows. Both
 		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_w, canvas_h).

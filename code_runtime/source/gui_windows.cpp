@@ -157,10 +157,7 @@ namespace bb::gui {
 			return;
 		}
 		if (!g.maximized && !g.minimized) {
-			g.restore_x = g.shape.x;
-			g.restore_y = g.shape.y;
-			g.restore_w = g.shape.w;
-			g.restore_h = g.shape.h;
+			g.restore = g.shape;
 		}
 		g.minimized = false;
 		g.maximized = true;
@@ -307,10 +304,7 @@ void bb_minimize_window(int32_t handle)
 		return;
 	}
 	if (!g->minimized && !g->maximized) {
-		g->restore_x = g->shape.x;
-		g->restore_y = g->shape.y;
-		g->restore_w = g->shape.w;
-		g->restore_h = g->shape.h;
+		g->restore = g->shape;
 	}
 	g->minimized = true;
 	g->maximized = false;
@@ -339,7 +333,7 @@ void bb_restore_window(int32_t handle)
 	}
 	if (g->minimized || g->maximized) {
 		g->minimized = g->maximized = false;
-		set_shape(handle, g->restore_x, g->restore_y, g->restore_w, g->restore_h);
+		set_shape(handle, g->restore.x, g->restore.y, g->restore.w, g->restore.h);
 	}
 	dirty();
 }
@@ -422,10 +416,7 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 		break;
 	case 6:
 		if (!g->minimized && !g->maximized) {
-			g->restore_x = g->shape.x;
-			g->restore_y = g->shape.y;
-			g->restore_w = g->shape.w;
-			g->restore_h = g->shape.h;
+			g->restore = g->shape;
 		}
 		g->minimized = true;
 		g->maximized = false;
@@ -433,10 +424,7 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 		break;
 	case 7:
 		if (!g->minimized && !g->maximized) {
-			g->restore_x = g->shape.x;
-			g->restore_y = g->shape.y;
-			g->restore_w = g->shape.w;
-			g->restore_h = g->shape.h;
+			g->restore = g->shape;
 		}
 		g->minimized = false;
 		g->maximized = true;
