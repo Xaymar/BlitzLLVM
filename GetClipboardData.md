@@ -23,6 +23,7 @@ GetClipboardData:String
 
 The text on the clipboard of the system, which the program or another program put there. This is a BlitzLLVM extension: the originals have no clipboard commands, so programs for them declared the ones of user32.dll in a `.decls` file, which only worked on Windows.
 * The clipboard only holds text. When it holds something else, such as a picture, the result is an empty text.
+* Strings hold one byte per character, in the Windows-1252 character set of the originals' font, so umlauts, `€` and the other characters of Western languages come back as the program draws them. A character that Windows-1252 does not have, such as one of Chinese or an emoji, becomes `?`.
 * Line ends come back as the other program wrote them: usually `Chr(13) + Chr(10)` on Windows and `Chr(10)` elsewhere.
 * The clipboard belongs to the window system, so it is shared with other programs once the program has a window (the one of [Graphics](Graphics), or a BlitzPlus window). Before that, and with `BLITZLLVM_HEADLESS=1`, it only holds what the program put there with [SetClipboardData](SetClipboardData).
 * Programs written for the originals that declare `GetClipboardData$(format%)` of user32.dll themselves keep working on every system: the command takes the place of the library, and the format number is ignored.

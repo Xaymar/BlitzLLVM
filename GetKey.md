@@ -23,6 +23,8 @@ Takes the next typed character out of the keyboard queue and returns its charact
 
 The character code is not the scancode that KeyDown and KeyHit use.
 
+Characters beyond ASCII give their code in Windows-1252, the character set of strings and of the font, like the original: `ä` gives 228 and `€` gives 128, so `Chr(GetKey())` draws what was typed. A character that Windows-1252 does not have, such as one of Chinese or an emoji, gives nothing.
+
 ## Differences
 
 * The queue holds 64 characters, and the oldest ones are dropped when it is full.
