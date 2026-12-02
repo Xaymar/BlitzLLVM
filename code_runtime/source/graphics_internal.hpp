@@ -65,6 +65,9 @@ void bb_gui_idle(void);
 }
 
 namespace bb::gfx {
+	using blitzllvm::int32_rect_t;
+	using blitzllvm::int32_vector2_t;
+
 	// Keys without a DirectInput code have the code key_extended plus their SDL scancode, up to key_count.
 	constexpr int key_extended = 256;
 	constexpr int key_count    = key_extended + SDL_SCANCODE_COUNT;
@@ -145,7 +148,7 @@ namespace bb::gfx {
 	struct operation {
 		vector4  color;    // OP_CLEAR only
 		vector4  mask;     // The mask color of the image, and whether it is on.
-		int      clip[4];  // The viewport when it was drawn: x, y, width and height, with a width below 0 for none.
+		int32_rect_t clip;     // The viewport when it was drawn, with a width below 0 for none.
 		op_kind  kind;
 		int      target;   // Buffer that this is for.
 		int      texture;
@@ -277,9 +280,9 @@ namespace bb::gfx {
 		std::array<uint8_t, 3> clscolor = { 0, 0, 0 };
 
 		// Where 2D drawing goes, which SetBuffer puts back.
-		int origin_x = 0, origin_y = 0;
-		int view_x = 0, view_y = 0, view_w = -1, view_h = -1; // The viewport, with a width below 0 for the whole buffer.
-		int cursor_x = 0, cursor_y = 0;                       // Where Print and Write go on.
+		int32_vector2_t origin = { 0, 0 };
+		int32_rect_t    view   = { 0, 0, -1, -1 };                           // The viewport, with a width below 0 for the whole buffer.
+		int32_vector2_t cursor = { 0, 0 };                                   // Where Print and Write go on.
 		int font = 0;                                          // What text is drawn with, 0 is the built-in font.
 
 		// Input

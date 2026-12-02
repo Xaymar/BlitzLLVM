@@ -588,9 +588,9 @@ namespace bb::gfx {
 
 			// Only the viewport of the buffer is drawn to.
 			int32_rect_t wanted = scissor;
-			if (op.clip[2] >= 0) {
-				int x0 = op.clip[0] < 0 ? 0 : op.clip[0], y0 = op.clip[1] < 0 ? 0 : op.clip[1];
-				int x1 = op.clip[0] + op.clip[2], y1 = op.clip[1] + op.clip[3];
+			if (op.clip.w >= 0) {
+				int x0 = op.clip.x < 0 ? 0 : op.clip.x, y0 = op.clip.y < 0 ? 0 : op.clip.y;
+				int x1 = op.clip.x + op.clip.w, y1 = op.clip.y + op.clip.h;
 				x1     = x1 > target.w ? target.w : x1;
 				y1     = y1 > target.h ? target.h : y1;
 				wanted = { target.x + x0, target.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0 };
@@ -826,8 +826,7 @@ namespace bb::gfx {
 		// Merge with the previous operation if possible.
 		if (g.op_count > 0) {
 			operation& last = g.ops[g.op_count - 1];
-			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask.data(), mask, sizeof(last.mask)) == 0)
-			    && (last.clip[0] == g.view_x) && (last.clip[1] == g.view_y) && (last.clip[2] == g.view_w) && (last.clip[3] == g.view_h)) {
+			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask.data(), mask, sizeof(last.mask)) == 0) && (last.clip.x == g.view.x) && (last.clip.y == g.view.y) && (last.clip.w == g.view.w) && (last.clip.h == g.view.h)) {
 				last.count += vertices;
 				g.vertex_count += vertices;
 				return last;
@@ -846,10 +845,7 @@ namespace bb::gfx {
 		op.texture    = texture;
 		op.image      = image;
 		memcpy(op.mask.data(), mask, sizeof(op.mask));
-		op.clip[0]    = g.view_x;
-		op.clip[1]    = g.view_y;
-		op.clip[2]    = g.view_w;
-		op.clip[3]    = g.view_h;
+		op.clip       = g.view;
 		op.first      = g.vertex_count;
 		op.count      = vertices;
 		g.vertex_count += vertices;
@@ -864,7 +860,7 @@ namespace bb::gfx {
 
 	void set_vertex(vertex& v, float x, float y, float u, float vv)
 	{
-		v = { x + float(g.origin_x), y + float(g.origin_y), u, vv, g.color[0], g.color[1], g.color[2], 255 };
+		v = { x + float(g.origin.x), y + float(g.origin.y), u, vv, g.color[0], g.color[1], g.color[2], 255 };
 	}
 
 	void add_rect(float x, float y, float w, float h)

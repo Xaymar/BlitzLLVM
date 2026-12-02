@@ -491,8 +491,7 @@ int32_t bb_font_descent(int32_t handle)
 // Origin x, y: where 0, 0 is for what is drawn after.
 void bb_origin(int32_t x, int32_t y)
 {
-	g.origin_x = x;
-	g.origin_y = y;
+	g.origin = { x, y };
 }
 
 // Viewport x, y, width, height: drawing is limited to this part of the buffer.
@@ -507,10 +506,7 @@ void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h)
 	y                 = y < 0 ? 0 : y;
 	x1                = x1 > target.w ? target.w : x1;
 	y1                = y1 > target.h ? target.h : y1;
-	g.view_x          = x;
-	g.view_y          = y;
-	g.view_w          = x1 > x ? x1 - x : 0;
-	g.view_h          = y1 > y ? y1 - y : 0;
+	g.view            = { x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0 };
 }
 
 // Locate x, y: where Print and Write continue, in the window.
@@ -521,8 +517,7 @@ void bb_locate(int32_t x, int32_t y)
 	}
 	gpu_image& front = g.buffers[0];
 	int        w = front.width ? int(front.width) : int(g.width), h = front.height ? int(front.height) : int(g.height);
-	g.cursor_x = x < 0 ? 0 : (x > w ? w : x);
-	g.cursor_y = y < 0 ? 0 : (y > h ? h : y);
+	g.cursor = { x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y) };
 }
 
 
@@ -530,25 +525,24 @@ namespace {
 	// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
 	// it back when they are done.
 	struct front_drawing {
-		int                    target, ox, oy, vx, vy, vw, vh;
+		int                    target;
+		int32_vector2_t        origin;
+		int32_rect_t           view;
 		std::array<uint8_t, 3> color;
 
-		front_drawing() : target(g.target), ox(g.origin_x), oy(g.origin_y), vx(g.view_x), vy(g.view_y), vw(g.view_w), vh(g.view_h), color(g.color)
+		front_drawing()
+			: target(g.target), origin(g.origin), view(g.view), color(g.color)
 		{
 			g.target   = front_buffer;
-			g.origin_x = g.origin_y = g.view_x = g.view_y = 0;
-			g.view_w = g.view_h = -1;
+			g.origin   = { 0, 0 };
+			g.view     = { 0, 0, -1, -1 };
 		}
 
 		~front_drawing()
 		{
 			g.target   = target;
-			g.origin_x = ox;
-			g.origin_y = oy;
-			g.view_x   = vx;
-			g.view_y   = vy;
-			g.view_w   = vw;
-			g.view_h   = vh;
+			g.origin   = origin;
+			g.view     = view;
 			g.color    = color;
 		}
 	};
@@ -566,22 +560,21 @@ int32_t bb_screen_print(const char* s, int32_t newline)
 	int        width = int(front.width), screen = int(front.height);
 
 	front_drawing drawing;
-	int           scroll = g.cursor_y + height - screen;
+	int           scroll = g.cursor.y + height - screen;
 	if (scroll > 0) {
-		g.cursor_y = screen - height;
+		g.cursor.y = screen - height;
 		bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
 		g.color = g.clscolor;
 		add_rect(0, float(screen - scroll), float(width), float(scroll));
 		g.color = drawing.color;
 	}
 	if (s && *s) {
-		bb_text(g.cursor_x, g.cursor_y, s, 0, 0);
+		bb_text(g.cursor.x, g.cursor.y, s, 0, 0);
 	}
 	if (newline) {
-		g.cursor_x = 0;
-		g.cursor_y += height;
+		g.cursor = { 0, g.cursor.y + height };
 	} else {
-		g.cursor_x += bb_string_width(s);
+		g.cursor.x += bb_string_width(s);
 	}
 	return 1;
 }
@@ -599,7 +592,7 @@ const char* bb_screen_input(const char* prompt)
 	constexpr int capacity = 1024;
 	int           height   = current_height();
 	int           width    = int(g.buffers[0].width);
-	int           x        = g.cursor_x, y = g.cursor_y;
+	int           x = g.cursor.x, y = g.cursor.y;
 
 	// What is behind the line is kept, so that it can be put back whenever the line changes.
 	int behind = bb_create_image(width, height, 1);
@@ -678,8 +671,7 @@ const char* bb_screen_input(const char* prompt)
 	}
 
 	bb_free_image(behind);
-	g.cursor_x = 0;
-	g.cursor_y = y + height;
+	g.cursor = { 0, y + height };
 	return bb_copy(line, size_t(length));
 }
 

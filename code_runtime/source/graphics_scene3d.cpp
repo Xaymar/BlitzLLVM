@@ -3618,15 +3618,16 @@ namespace bb::gfx {
 
 	// While a camera draws to a buffer of its own, that is the buffer that what is recorded goes to, without the 2D viewport of SetBuffer's.
 	struct camera_target_scope {
-		int saved_target, saved_view[4];
+		int          saved_target;
+		int32_rect_t saved_view;
 		bool changed;
 
-		explicit camera_target_scope(int buffer) : saved_target(g.target), saved_view{ g.view_x, g.view_y, g.view_w, g.view_h }, changed(buffer != g.target)
+		explicit camera_target_scope(int buffer)
+			: saved_target(g.target), saved_view(g.view), changed(buffer != g.target)
 		{
 			if (changed) {
 				g.target = buffer;
-				g.view_x = g.view_y = 0;
-				g.view_w = g.view_h = -1;
+				g.view   = { 0, 0, -1, -1 };
 			}
 		}
 
@@ -3634,10 +3635,7 @@ namespace bb::gfx {
 		{
 			if (changed) {
 				g.target = saved_target;
-				g.view_x = saved_view[0];
-				g.view_y = saved_view[1];
-				g.view_w = saved_view[2];
-				g.view_h = saved_view[3];
+				g.view   = saved_view;
 			}
 		}
 	};
