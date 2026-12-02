@@ -264,7 +264,7 @@ void bb_set_panel_color(int32_t handle, int32_t r, int32_t green, int32_t b)
 static void canvas_pictures(gadget* g)
 {
 	int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
-	if (g->canvas_image && (g->canvas_w == w) && (g->canvas_h == h)) {
+	if (g->canvas_image && (g->canvas_size == int32_vector2_t{ w, h })) {
 		return;
 	}
 	offscreen_hold hold;
@@ -272,8 +272,7 @@ static void canvas_pictures(gadget* g)
 	bb_free_internal_image(g->image);
 	g->canvas_image = bb_internal_target(w, h);
 	g->image        = bb_internal_target(w, h);
-	g->canvas_w     = w;
-	g->canvas_h     = h;
+	g->canvas_size  = { w, h };
 }
 
 int32_t bb_canvas_buffer(int32_t handle)
@@ -293,7 +292,7 @@ void bb_flip_canvas(int32_t handle, int32_t vwait)
 	if (!g->canvas_image) {
 		return;
 	}
-	bb_copy_rect(0, 0, g->canvas_w, g->canvas_h, 0, 0, bb_image_buffer(g->canvas_image, 0), bb_image_buffer(g->image, 0));
+	bb_copy_rect(0, 0, g->canvas_size.x, g->canvas_size.y, 0, 0, bb_image_buffer(g->canvas_image, 0), bb_image_buffer(g->image, 0));
 	show_window(window_of(handle), vwait != 0);
 }
 

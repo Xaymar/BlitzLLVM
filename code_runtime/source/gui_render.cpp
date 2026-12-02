@@ -748,7 +748,7 @@ namespace bb::gui {
 		{
 			fill(x, y, g.shape.w, g.shape.h, black);
 			if (g.image) {
-				image_at(g.image, x, y, g.canvas_w, g.canvas_h, 0, 0, g.canvas_w, g.canvas_h); // The picture is in the units of the program.
+				image_at(g.image, x, y, g.canvas_size.x, g.canvas_size.y, 0, 0, g.canvas_size.x, g.canvas_size.y); // The picture is in the units of the program.
 			}
 		}
 
@@ -971,15 +971,14 @@ namespace bb::gui {
 			// The window is drawn into a picture of its own, at its own origin, which is then put on the desktop where the window is.
 			// A native window (BlitzPlus) shows that picture by itself instead.
 			int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
-			if (g->picture && ((g->picture_w != w) || (g->picture_h != h))) {
+			if (g->picture && (g->picture_size != int32_vector2_t{ w, h })) {
 				bb_free_image(g->picture);
 				g->picture = 0;
 			}
 			if (!g->picture) {
 				offscreen_hold hold;
 				g->picture   = bb_create_image(w, h, 1);
-				g->picture_w = w;
-				g->picture_h = h;
+				g->picture_size = { w, h };
 			}
 			int saved = bb_graphics_buffer();
 			bb_set_buffer(bb_image_buffer(g->picture, 0));

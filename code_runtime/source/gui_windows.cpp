@@ -162,7 +162,7 @@ namespace bb::gui {
 		g.minimized = false;
 		g.maximized = true;
 		gadget* parent = gadget_of(g.parent);
-		int     pw = parent ? parent->cw : g.shape.w, ph = parent ? parent->ch : g.shape.h;
+		int     pw = parent ? parent->client_size.x : g.shape.w, ph = parent ? parent->client_size.y : g.shape.h;
 		set_shape(handle, 0, 0, pw, ph);
 	}
 

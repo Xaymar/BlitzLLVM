@@ -139,7 +139,7 @@ namespace bb::gui {
 		int32_vector2_t layout_group = { 1, 1 }; // and the size of the client area of the group then.
 
 		// The size of the client area, for gadgets that have children.
-		int cw = 0, ch = 0;
+		int32_vector2_t client_size = {};
 
 		// Buttons, sliders and progress bars
 		int   state = 0; // Button state, slider value
@@ -178,7 +178,8 @@ namespace bb::gui {
 		// Windows: the window of the computer that the window is (0 for a window in another window, or without a window system), and the picture
 		// that the window is drawn into (an image as big as the window), which the desktop shows for one without a window of its own.
 		int  surface = 0;
-		int  picture = 0, picture_w = 0, picture_h = 0;
+		int  picture = 0;
+		int32_vector2_t picture_size = {};
 		int  menu = 0;
 		char* status = nullptr;
 		int32_vector2_t min_size = {};
@@ -187,9 +188,9 @@ namespace bb::gui {
 		int32_rect_t restore = {};
 
 		// Canvases: the picture that is drawn to (CanvasBuffer), which FlipCanvas copies into image, the one the window shows. Both
-		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_w, canvas_h).
+		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_size).
 		int canvas_image = 0;
-		int canvas_w = 0, canvas_h = 0;
+		int32_vector2_t canvas_size = {};
 	};
 
 	struct menu {

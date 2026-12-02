@@ -171,8 +171,8 @@ namespace bb::gui {
 			g->visible = true;
 			int width = 0, height = 0;
 			screen_size(&width, &height);
-			g->shape.w = g->cw = width > 0 ? width : 1024;
-			g->shape.h = g->ch = height > 0 ? height : 768;
+			g->shape.w = g->client_size.x = width > 0 ? width : 1024;
+			g->shape.h = g->client_size.y = height > 0 ? height : 768;
 			desktop = new_handle(g);
 		}
 		return desktop;
@@ -336,11 +336,10 @@ namespace bb::gui {
 		}
 		int cx, cy, cw, ch;
 		client_rect(handle, &cx, &cy, &cw, &ch);
-		if ((cw == g->cw) && (ch == g->ch)) {
+		if (g->client_size == int32_vector2_t{ cw, ch }) {
 			return;
 		}
-		g->cw = cw;
-		g->ch = ch;
+		g->client_size = { cw, ch };
 		for (uint32_t k = 0; k < g->kids.size; k++) {
 			gadget* kid = gadget_of(g->kids[k]);
 			if (kid) {
@@ -486,7 +485,7 @@ namespace bb::gui {
 		int handle = new_handle(g);
 		parent->kids.push(handle);
 		int cx, cy;
-		client_rect(handle, &cx, &cy, &g->cw, &g->ch);
+		client_rect(handle, &cx, &cy, &g->client_size.x, &g->client_size.y);
 		lock_layout(*g);
 		dirty();
 		return handle;

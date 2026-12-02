@@ -534,6 +534,6 @@ namespace bb::gui {
 		*w = 160;
 		*h = title_height;
 		*x = slot * 164 + 2;
-		*y = (desk ? desk->ch : 0) - title_height - 2;
+		*y = (desk ? desk->client_size.y : 0) - title_height - 2;
 	}
 } // namespace bb::gui
