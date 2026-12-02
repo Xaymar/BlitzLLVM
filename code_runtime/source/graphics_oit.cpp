@@ -415,8 +415,15 @@ void bb_graphics_order_independent_transparency(int32_t enable)
 {
 	int now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
 	if (now != asked) {
+		bool live = g.created && !g.headless;
+		if (live) {
+			// What was drawn since the last flush (a RenderWorld before Flip) was set up for the kind in use: it is recorded with that
+			// kind and its pipelines before they change, as the recording looks at the kind to pick them (else a pipeline of the new
+			// kind that was never made is bound).
+			flush();
+		}
 		asked = now;
-		if (g.created && !g.headless) {
+		if (live) {
 			rebuild_pipelines_3d(); // Dither 2 and this do not blend the same way.
 			oit_destroy(); // The images and the passes over the picture depend on the kind (the device is idle after the rebuild).
 		}
