@@ -5,12 +5,11 @@
 
 ## Nightly builds
 
-Every push to the `root` branch builds BlitzLLVM for Windows (x64 and arm64), Linux (x64) and macOS (arm64) and publishes the result as the `nightly` release: https://github.com/Xaymar/BlitzLLVM/releases/tag/nightly
+Every push to the `root` branch builds BlitzLLVM for Windows (x64 and arm64), Linux (x64 and arm64) and macOS (arm64) and publishes the result as the `nightly` release: https://github.com/Xaymar/BlitzLLVM/releases/tag/nightly
 
-* Linux, two ways:
+* Linux:
   * The self-installing script `blitzllvm-<version>-<commit>-linux-installer.sh`, one for x86_64 and ARM alike: `sh blitzllvm-...-installer.sh --install-clang` puts BlitzLLVM into `~/.local/opt/blitzllvm` with the commands in `~/.local/bin` (those of your computer), and installs clang 21 or newer and lld with the distribution's package manager (apt, with apt.llvm.org on older Ubuntu; dnf; pacman; zypper). Leave out `--install-clang` if you have clang already; `--arch x86_64`, `--arch arm64` or `--arch all` picks which runtimes (the architectures that blitzcc builds programs for) get installed, which the script asks when run in a terminal (all of them when you just press Enter; building for the other architecture also needs its sysroot), `--prefix <dir>` installs elsewhere, `--uninstall` removes it, `--help` lists the options. The same files come per architecture as `blitzllvm-...-linux-x64.tar.gz` and `...-linux-arm64.tar.gz` to unpack anywhere. Both need glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
-  * The two Flatpaks, `blitzllvm-<version>-<commit>-linux-x64-runtime.flatpak` first and then `blitzllvm-<version>-<commit>-linux-x64.flatpak`, with `flatpak install --user --bundle <file>`. The first holds the shared libraries that every program made by BlitzLLVM uses, the second the compiler and tools; see [[Flatpak]].
-  * There are no deb, rpm, Arch or snap packages.
+  * There are no Flatpak, deb, rpm, Arch or snap packages.
 * macOS: install `blitzllvm-<version>-<commit>-macos-universal.pkg`. It installs for your user alone, into `~/.local/opt/blitzllvm`, and needs no administrator password. Add `~/.local/opt/blitzllvm/bin` to your `PATH` (`echo 'export PATH="$HOME/.local/opt/blitzllvm/bin:$PATH"' >> ~/.zprofile`, then open a new Terminal window) to run `blitzcc` by its name. To uninstall, delete `~/.local/opt/blitzllvm`.
 * Windows: run `blitzllvm-<version>-<commit>-windows-setup.exe`. It works on x64 and on arm64 Windows, installs the tools of your computer and can build programs for both. It looks for LLVM (clang and lld) on `PATH` and in `C:\Program Files\LLVM\bin`, offers to install it with `winget install -e --id LLVM.LLVM` when it is missing, can add BlitzLLVM to `PATH`, and comes with an uninstaller. Silent installs (`/VERYSILENT`) install only BlitzLLVM, add `/INSTALLLLVM=yes` to install LLVM too. Or download `blitzllvm-<version>-<commit>-windows.zip` and extract it yourself: `bin/x86_64` has the x64 tools and `bin/arm64` the arm64 tools.
 
@@ -24,8 +23,8 @@ For the zip:
    bin/blitz-recompiler turns executables of the original Blitz compilers into BlitzLLVM programs, see [[Blitz-Recompiler]]
    lib/blitzllvm/runtime/  the runtime sources (inline/) and the libraries per architecture (x86_64/, arm64/), keep lib next to bin
    userlibs/            user libraries
-   help/                the HTML help in the layout of the Blitz3D help: open help/index.html (the Flatpak has it in /app/share/doc/blitzllvm/help)
-   samples/             the samples of BlitzLLVM: tutorials/, games/ and v1.0/ (feature showcases); the samples and games of the original Blitz3D (original-blitz3d/, with its tutorials) and BlitzPlus (original-blitzplus/) with their media; share/blitzllvm/samples in the deb, rpm and pkg packages
+   help/                the HTML help in the layout of the Blitz3D help: open help/index.html
+   samples/             the samples of BlitzLLVM: tutorials/, games/ and v1.0/ (feature showcases); the samples and games of the original Blitz3D (original-blitz3d/, with its tutorials) and BlitzPlus (original-blitzplus/) with their media; share/blitzllvm/samples in the macOS package
    ```
 
 2. Optionally add the `bin` directory to your `PATH`.

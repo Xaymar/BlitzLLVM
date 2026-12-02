@@ -1988,5 +1988,4 @@
 <li><a href="Audio-Buses">Audio buses</a></li>
 <li><a href="Audio-Effects">Audio effects</a></li>
 <li><a href="Audio-Scenes">Audio scenes</a></li>
-<li><a href="Flatpak">Flatpak</a></li>
 </ul>
