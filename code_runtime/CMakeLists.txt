@@ -51,6 +51,7 @@ target_sources(blitzrt PRIVATE
 	"source/files.c"
 	"source/filesystem.c"
 	"source/banks.c"
+	"source/banks_compress.cpp"
 	"source/cpu.c"
 	"source/cpu.h"
 	"source/kernels.c"
