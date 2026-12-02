@@ -577,6 +577,24 @@ int32_t bb_process_exit_code(int32_t process)
 #endif
 }
 
+// Ends the program: SIGTERM, or SIGKILL with force, on Linux and macOS, where the program may take a moment to end.
+// Windows has no polite way for a program without a console, so it is ended at once, with the exit code that the
+// signal would give elsewhere (143, or 137 with force). Nothing happens when it has already ended.
+void bb_kill_process(int32_t process, int32_t force)
+{
+	process_pipes* p = process_of(process, "KillProcess");
+#if defined(_WIN32)
+	if (!process_ended(p)) {
+		TerminateProcess(p->process, force ? 137 : 143);
+	}
+#else
+	// Until it is waited for, the pid stays the program's even when it has ended, so the signal can't hit another.
+	if (!process_reap(p, false)) {
+		kill(p->pid, force ? SIGKILL : SIGTERM);
+	}
+#endif
+}
+
 // Waits until the program has ended, for at most the timeout in milliseconds (-1 waits as long as it takes). Gives 1
 // when it has ended, and 0 when it still runs.
 int32_t bb_wait_process(int32_t process, int32_t timeout)

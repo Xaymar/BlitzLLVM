@@ -222,6 +222,7 @@
 		{ "CreateProcess", "bb_create_process", 'i', "s", 1, {}, false, "command" },
 		{ "ProcessRunning", "bb_process_running", 'i', "i", 1, {}, false, "process" },
 		{ "ProcessExitCode", "bb_process_exit_code", 'i', "i", 1, {}, false, "process" },
+		{ "KillProcess", "bb_kill_process", 'v', "ii", 1, { 0, 0 }, false, "process,force" },
 		{ "WaitProcess", "bb_wait_process", 'i', "ii", 1, { 0, -1 }, false, "process,timeout" },
 		{ "MoreFiles", "bb_more_files", 'i', "i", 1, {}, false, "dir" },
 		{ "ActiveObjects", "bb_active_objects", 'i', "", 0, {}, false, "" },
