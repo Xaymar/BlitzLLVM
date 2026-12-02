@@ -62,10 +62,10 @@ namespace bb::gui {
 			int vertical = 1;
 		};
 
-		drag_state drag;
-		int        mouse_x = 0, mouse_y = 0;
-		bool       swallow = false; // The press was used up by closing something, so the release is too.
-		int        last_char = 0;
+		drag_state      drag;
+		int32_vector2_t mouse     = {};
+		bool            swallow   = false; // The press was used up by closing something, so the release is too.
+		int             last_char = 0;
 
 		enum bar_part { BP_NONE, BP_DEC, BP_INC, BP_PAGE_DEC, BP_PAGE_INC, BP_THUMB };
 
@@ -883,7 +883,7 @@ namespace bb::gui {
 			if (entering && !ui.pressed) {
 				int ax, ay;
 				absolute_position(hover, &ax, &ay);
-				post_to(event_mouse_enter, hover, 0, mouse_x - ax, mouse_y - ay, 0);
+				post_to(event_mouse_enter, hover, 0, mouse.x - ax, mouse.y - ay, 0);
 			}
 			dirty();
 		}
@@ -917,8 +917,7 @@ namespace bb::gui {
 
 		void on_motion(int x, int y)
 		{
-			mouse_x = x;
-			mouse_y = y;
+			mouse = { x, y };
 			switch (drag.kind) {
 			case D_WINDOW: {
 				gadget* w = gadget_of(drag.handle);
@@ -1287,8 +1286,7 @@ namespace bb::gui {
 
 		void on_down(int x, int y, int button)
 		{
-			mouse_x = x;
-			mouse_y = y;
+			mouse = { x, y };
 			swallow = false;
 			if (button != 1) {
 				if (ui.hover) {
@@ -1405,8 +1403,7 @@ namespace bb::gui {
 
 		void on_up(int x, int y, int button)
 		{
-			mouse_x = x;
-			mouse_y = y;
+			mouse = { x, y };
 			if (swallow) {
 				swallow = false;
 				return;
