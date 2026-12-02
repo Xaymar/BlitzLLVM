@@ -228,7 +228,7 @@ void bb_unlock_buffer(int32_t buffer)
 	if (buffer >= texture_buffer_base) {
 		// The program knows what is in the whole texture now, which is what sprites need to be cut to size.
 		texture_entry* t = texture_of((buffer - texture_buffer_base) >> 10);
-		if (t && t->frames == 1 && t->frame_w == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
+		if (t && t->frames == 1 && t->frame_size.x == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
 			sprite_hull_compute(t->hull, l->pixels, l->region.area.w, l->region.area.h, size_t(l->region.area.w), t->flags);
 		}
 	}

@@ -347,7 +347,7 @@ namespace bb::gfx {
 		vector4           uv = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		int             blend = 2;              // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
 		int             frames = 1;             // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
-		int             frame_w = 0, frame_h = 0; // The size of a frame, if there are frames.
+		int32_vector2_t frame_size = {};        // The size of a frame, if there are frames.
 		int             first_frame = 0;        // The cell of the sheet that is the first frame.
 		int*            delays = nullptr;       // For an animated picture: how long each frame lasts in milliseconds.
 		char*           file = nullptr;         // Where it was loaded from (the full path), for TextureName.
