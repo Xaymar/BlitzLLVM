@@ -209,6 +209,28 @@ ChannelRadius 0, 1
 Check "GetChannelDoppler without a channel", GetChannelDoppler(0), 1
 Check "GetChannelRadius without a channel", GetChannelRadius(0), 0
 
+; SoundRange is what the channels of a sound start with, ChannelRange changes one channel. 0 and 0 (the default) is no range.
+Check "SoundRange starts near", GetSoundRangeNear(sound), 0
+Check "SoundRange starts far", GetSoundRangeFar(sound), 0
+SoundRange sound, 10, 50
+Check "SoundRange near", GetSoundRangeNear(sound), 10
+Check "SoundRange far", GetSoundRangeFar(sound), 50
+channel = PlaySound(sound)
+If channel <> 0
+	Check "ChannelRange starts with SoundRange near", GetChannelRangeNear(channel), 10
+	Check "ChannelRange starts with SoundRange far", GetChannelRangeFar(channel), 50
+	ChannelRange channel, 2, 0
+	Check "ChannelRange near", GetChannelRangeNear(channel), 2
+	Check "ChannelRange far", GetChannelRangeFar(channel), 0
+	StopChannel channel
+Else
+	suite_checks = suite_checks + 4
+EndIf
+SoundRange sound, 0, 0
+ChannelRange 0, 1, 2
+Check "GetChannelRangeNear without a channel", GetChannelRangeNear(0), 0
+Check "GetChannelRangeFar without a channel", GetChannelRangeFar(0), 0
+
 ; Buses (BlitzLLVM). Bus 0 is the master bus, which everything plays on until it is moved. Buses feed other buses, and work without a
 ; sound device too: only what plays on them is silent then.
 Check "GetAudioBusVolume of master", GetAudioBusVolume(0), 1
