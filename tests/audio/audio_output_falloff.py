@@ -18,11 +18,11 @@ tone("tone.wav", 22050, 1, 16)
 # Volume falloff: the peak of a sound that is `units` away from the listener, relative to the same sound next to it. The runtime's own
 # curve ("new") is 1 / (1 + rolloff * meters * 0.05); BLITZLLVM_VOLUME_FALLOFF=soloud gives 1 / (1 + rolloff * (meters - 1)) as SoLoud does and
 # =legacy the one of the original (FMOD 3), meters ^ -rolloff, both from a meter on.
-def play_distance(units, rolloff, distance, model):
+def play_distance(units, rolloff, distance, model, before="", after=""):
 	body = (
 		's = Load3DSound("tone.wav")\nLoopSound s\nlistener = CreatePivot()\nsource = CreatePivot()\nPositionEntity source, 0, 0, %f\n'
-		"CreateListener listener, %f, 1, %f\nc = EmitSound(s, source)\nFor i = 1 To 20\n\tDelay 50\nNext\n"
-	) % (units, rolloff, distance)
+		"CreateListener listener, %f, 1, %f\n%sc = EmitSound(s, source)\n%sFor i = 1 To 20\n\tDelay 50\nNext\n"
+	) % (units, rolloff, distance, before, after)
 	with open("play.bb", "w") as source:
 		source.write(body)
 	if procutil.run([blitzcc] + OPTIONS + ["play.bb", "-o", "play"], capture_output=True).returncode != 0:
@@ -55,6 +55,42 @@ for model in ("new", "soloud", "legacy"):
 			wanted = meters**-rolloff
 		gain = play_distance(units, rolloff, distance, model) / reference
 		check("%s falloff at %g units, rolloff %g, distance scale %g: gain %.3f is %.3f" % (model, units, rolloff, distance, gain, wanted), abs(gain - wanted) < 0.03)
+
+# SoundRange and ChannelRange: full volume up to the near distance, silent from the far one on, and the curve in between, started at
+# the near distance and scaled so that it reaches 0 at the far one. With rolloff 0 the curve is flat, and the volume fades linearly.
+def curve(meters, rolloff):
+	return 1.0 / (1.0 + rolloff * meters * 0.05)
+
+
+def ranged(units, rolloff, near, far):
+	if units <= near:
+		return 1.0
+	if far == 0:
+		return curve(units - near, rolloff)
+	if units >= far:
+		return 0.0
+	rest = curve(far - near, rolloff)
+	if rest > 0.9999:
+		return 1.0 - (units - near) / (far - near)
+	return (curve(units - near, rolloff) - rest) / (1.0 - rest)
+
+
+reference = play_distance(0, 1.0, 1.0, "new")
+for units, rolloff, near, far, how in (
+	(5, 1.0, 10, 50, "channel"),
+	(20, 1.0, 10, 50, "channel"),
+	(40, 1.0, 10, 50, "sound"),
+	(60, 1.0, 10, 50, "channel"),
+	(30, 0.0, 10, 50, "sound"),
+	(30, 1.0, 10, 0, "channel"),
+):
+	if how == "sound":
+		gain = play_distance(units, rolloff, 1.0, "new", before="SoundRange s, %f, %f\n" % (near, far))
+	else:
+		gain = play_distance(units, rolloff, 1.0, "new", after="ChannelRange c, %f, %f\n" % (near, far))
+	gain /= reference
+	wanted = ranged(units, rolloff, near, far)
+	check("%sRange %g to %g at %g units, rolloff %g: gain %.3f is %.3f" % (how.capitalize(), near, far, units, rolloff, gain, wanted), abs(gain - wanted) < 0.03)
 
 # The volume is right from the first sample and without Delay, RenderWorld or Flip ever being called (a program that only waits in a loop), and
 # also without a listener: it is then at the origin with the options that FMOD starts with (rolloff 1, doppler 1, distance 1), like the original.

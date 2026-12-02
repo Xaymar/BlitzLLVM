@@ -47,6 +47,8 @@ typedef struct bb_sound {
 	int        pitch; // In Hz, 0 for what the file has.
 	int        is_3d;
 	int32_t    bus; // SoundBus: the bus that its channels start on (0 for the master bus).
+	float      range_near; // SoundRange: what its channels start with, in units of the world (0 and 0 for no range).
+	float      range_far;
 } bb_sound;
 
 // Where something was the last time it moved, which its speed is worked out from.
@@ -74,6 +76,8 @@ typedef struct bb_channel {
 	Uint64     shift_time; // When it was last moved toward it, 0 while it has not started.
 	float      doppler;    // ChannelDoppler: how much of the listener's doppler scale this channel gets (1 for all of it).
 	float      radius;     // ChannelRadius: how big the source is, in units of the world (0 for a point).
+	float      range_near; // ChannelRange: full volume up to here, in units of the world.
+	float      range_far;  // ChannelRange: silent from here on, in units of the world (0 for no end).
 	int32_t    bus;        // ChannelBus: the bus it plays on (0 for the master bus).
 	int        paused;     // PauseChannel: paused on its own, so that it stays paused when its bus resumes.
 	int        movie;      // The sound of a movie, which the movie plays, pauses and stops (MovieChannel).
@@ -576,6 +580,8 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 	channel->gain3d    = 1.0f;
 	channel->falloff   = bb_falloff_default();
 	channel->doppler   = 1.0f;
+	channel->range_near = sound->range_near;
+	channel->range_far  = sound->range_far;
 	channel->bus       = bb_bus_valid(sound->bus) ? sound->bus : 0;
 	bb_bus_hook_master();
 	if (channel->bus) {
@@ -825,6 +831,29 @@ static float bb_distance_gain(float meters, float rolloff, int model)
 	return 1.0f / (1.0f + rolloff * meters * 0.05f);
 }
 
+// The distance gain with the range of a channel (SoundRange, ChannelRange), from the distance in units of the world: full volume up to
+// `inner`, silent from `outer` on, and the curve in between. The curve starts at `inner`, and is scaled so that it reaches 0 at `outer` instead
+// of jumping there. A curve that is flat over the range (rolloff 0) fades linearly. Without a range it is the curve itself.
+static float bb_range_gain(float world, float meters_per_unit, float rolloff, int model, float inner, float outer)
+{
+	if (world <= inner) {
+		return 1.0f;
+	}
+	float gain = bb_distance_gain((world - inner) * meters_per_unit, rolloff, model);
+	if (outer <= inner) { // No end.
+		return gain;
+	}
+	if (world >= outer) {
+		return 0.0f;
+	}
+	// What the curve still has at the far end, which is scaled away.
+	float rest = bb_distance_gain((outer - inner) * meters_per_unit, rolloff, model);
+	if (rest > 0.9999f) {
+		return 1.0f - (world - inner) / (outer - inner);
+	}
+	return bb_clamp((gain - rest) / (1.0f - rest), 0.0f, 1.0f);
+}
+
 // What a setting of the listener is at the time `now`.
 static float bb_fade_value(const bb_fade* fade, Uint64 now)
 {
@@ -987,6 +1016,61 @@ float bb_get_channel_radius(int32_t handle)
 	return channel ? channel->radius : 0.0f;
 }
 
+// Checks a range: both at least 0, and the far end past the near one unless it is 0 (no end).
+static void bb_range_check(float inner, float outer, const char* negative, const char* order)
+{
+	if ((inner < 0.0f) || (outer < 0.0f)) {
+		bb_runtime_error(negative);
+	}
+	if ((outer != 0.0f) && (outer <= inner)) {
+		bb_runtime_error(order);
+	}
+}
+
+// The range of the channels that a sound starts later: full volume up to `inner`, silent from `outer` on (units of the world).
+void bb_sound_range(int32_t handle, float inner, float outer)
+{
+	bb_range_check(inner, outer, "SoundRange: the distances can't be below 0",
+	               "SoundRange: the far distance has to be past the near one, or 0 for no end");
+	bb_sound* sound   = bb_sound_get(handle, "SoundRange");
+	sound->range_near = inner;
+	sound->range_far  = outer;
+}
+
+float bb_get_sound_range_near(int32_t handle)
+{
+	return bb_sound_get(handle, "GetSoundRangeNear")->range_near;
+}
+
+float bb_get_sound_range_far(int32_t handle)
+{
+	return bb_sound_get(handle, "GetSoundRangeFar")->range_far;
+}
+
+// The range of one channel, heard from the next update of the sounds.
+void bb_channel_range(int32_t handle, float inner, float outer)
+{
+	bb_range_check(inner, outer, "ChannelRange: the distances can't be below 0",
+	               "ChannelRange: the far distance has to be past the near one, or 0 for no end");
+	bb_channel* channel = bb_channel_get(handle, "ChannelRange");
+	if (channel) {
+		channel->range_near = inner;
+		channel->range_far  = outer;
+	}
+}
+
+float bb_get_channel_range_near(int32_t handle)
+{
+	bb_channel* channel = bb_channel_get(handle, "GetChannelRangeNear");
+	return channel ? channel->range_near : 0.0f;
+}
+
+float bb_get_channel_range_far(int32_t handle)
+{
+	bb_channel* channel = bb_channel_get(handle, "GetChannelRangeFar");
+	return channel ? channel->range_far : 0.0f;
+}
+
 // Where the listener is. Without one (never created, or its entity was freed) it is at the origin, looking down Z, with the options
 // that FMOD starts with (rolloff 1, doppler 1, distance 1), as in the original: sounds of entities still get quieter with distance.
 static void bb_listener_matrix(float* matrix)
@@ -1014,7 +1098,7 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 	float dx = source[12] - listener[12], dy = source[13] - listener[13], dz = source[14] - listener[14];
 	float world    = sqrtf(dx * dx + dy * dy + dz * dz); // In units of the world.
 	float distance = world * meters_per_unit;            // In meters.
-	float gain     = bb_distance_gain(distance, rolloff, channel->falloff);
+	float gain     = bb_range_gain(world, meters_per_unit, rolloff, channel->falloff, channel->range_near, channel->range_far);
 	// Listeners and sources are not points: with a radius, the direction to the source is divided by more than the distance, so that
 	// close by it shrinks toward nothing and turns around smoothly as the source passes, instead of flipping within a step.
 	// With no radius this is the distance itself, as before.
