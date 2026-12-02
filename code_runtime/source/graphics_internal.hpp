@@ -383,7 +383,7 @@ namespace bb::gfx {
 		int             sheet_w = 0, sheet_h = 0;
 		int             first = 0; // Index of the first frame in the sheet.
 		int*            delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
-		int             handle_x = 0, handle_y = 0;
+		int32_vector2_t        handle  = { 0, 0 }; // MidHandle and HandleImage: the pixel of a frame that is put at x, y.
 		std::array<uint8_t, 3> mask = { 0, 0, 0 };
 		bool            masked  = true;
 		gpu_image       image;
