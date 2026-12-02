@@ -562,7 +562,10 @@ const char* bb_current_time(void)
 int32_t bb_exec_file(const char* command)
 {
 	fflush(stdout);
-	return system(bb_s(command)) == 0 ? 1 : 0;
+	char* line   = bb_1252_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_1252_to_system).
+	int   result = system(line);
+	bb_free(line);
+	return result == 0 ? 1 : 0;
 }
 
 // LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this wide.
