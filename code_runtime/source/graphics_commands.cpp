@@ -21,6 +21,7 @@
 #include "environment.h"
 
 using namespace bb::gfx;
+using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
@@ -564,7 +565,7 @@ namespace bb::gfx {
 		target.image->mips_stale = target.image->mips > 1;
 
 		// Drawing is limited to the part of the image that this buffer is.
-		bb::rhi::rect scissor = { target.x, target.y, target.w, target.h };
+		int32_rect_t       scissor = { target.x, target.y, target.w, target.h };
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer));
 		pass.color_count    = 1;
@@ -574,22 +575,19 @@ namespace bb::gfx {
 		pass.viewport[1]    = float(target.y);
 		pass.viewport[2]    = float(target.w);
 		pass.viewport[3]    = float(target.h);
-		pass.scissor[0]     = target.x;
-		pass.scissor[1]     = target.y;
-		pass.scissor[2]     = target.w;
-		pass.scissor[3]     = target.h;
+		pass.scissor        = scissor;
 		bb::rhi::begin_pass(pass);
 
 		vector2 scale = { 1.0f / float(target.w), 1.0f / float(target.h) };
 		bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(scale), scale.data());
 		bb::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
 
-		bb::rhi::rect  current  = scissor;
+		int32_rect_t current = scissor;
 		for (uint32_t i = first; i < end; i++) {
 			operation& op = g.ops[i];
 
 			// Only the viewport of the buffer is drawn to.
-			bb::rhi::rect wanted = scissor;
+			int32_rect_t wanted = scissor;
 			if (op.clip[2] >= 0) {
 				int x0 = op.clip[0] < 0 ? 0 : op.clip[0], y0 = op.clip[1] < 0 ? 0 : op.clip[1];
 				int x1 = op.clip[0] + op.clip[2], y1 = op.clip[1] + op.clip[3];

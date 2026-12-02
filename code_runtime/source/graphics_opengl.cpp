@@ -100,6 +100,7 @@ namespace gl {
 #define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT 0x8C4F
 #endif
 
+using blitzllvm::int32_rect_t;
 using namespace bb::gfx;
 
 namespace bb::gfx {
@@ -229,7 +230,7 @@ namespace bb::gfx {
 			GLuint             vertex_buffer = 0, index_buffer = 0;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
 			bool               depth_test = true, depth_write = true;
-			int32_t            scissor[4] = {};
+			int32_rect_t           scissor      = {};
 			bool               pass_depth = false;
 			bool               pass_stencil = false; // The depth attachment of the pass has stencil.
 			bb::rhi::stencil_state stencil;
@@ -485,7 +486,7 @@ namespace bb::gfx {
 		void apply_state()
 		{
 			gl::Enable(GL_SCISSOR_TEST);
-			gl::Scissor(glc.scissor[0], glc.scissor[1], glc.scissor[2], glc.scissor[3]);
+			gl::Scissor(glc.scissor.x, glc.scissor.y, glc.scissor.w, glc.scissor.h);
 			const gl_pipeline* pipeline = glc.pipeline;
 			if (!pipeline) {
 				return;
@@ -527,10 +528,10 @@ namespace bb::gfx {
 		}
 
 		// Clears an attachment of the framebuffer that is bound, whatever the state of the pipeline is. rect: x, y, w, h, or null for all of it.
-		void clear_attachment(GLenum buffer, GLint index, const float* value, const int32_t* rect)
+		void clear_attachment(GLenum buffer, GLint index, const float* value, const int32_rect_t* rect)
 		{
 			if (rect) {
-				gl::Scissor(rect[0], rect[1], rect[2], rect[3]);
+				gl::Scissor(rect->x, rect->y, rect->w, rect->h);
 			} else {
 				gl::Disable(GL_SCISSOR_TEST);
 			}
@@ -543,10 +544,10 @@ namespace bb::gfx {
 			apply_state();
 		}
 
-		void clear_stencil_attachment(uint8_t value, const int32_t* rect)
+		void clear_stencil_attachment(uint8_t value, const int32_rect_t* rect)
 		{
 			if (rect) {
-				gl::Scissor(rect[0], rect[1], rect[2], rect[3]);
+				gl::Scissor(rect->x, rect->y, rect->w, rect->h);
 			} else {
 				gl::Disable(GL_SCISSOR_TEST);
 			}
@@ -1302,10 +1303,7 @@ namespace bb::rhi::opengl {
 
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		glc.scissor[0] = x;
-		glc.scissor[1] = y;
-		glc.scissor[2] = w;
-		glc.scissor[3] = h;
+		glc.scissor = { x, y, w, h };
 		gl::Scissor(x, y, w, h);
 	}
 
@@ -1348,7 +1346,7 @@ namespace bb::rhi::opengl {
 		glc.pass_stencil = views[4] && bb::rhi::has_stencil(views[4]->image->format);
 		glc.stencil      = bb::rhi::stencil_state();
 		set_viewport(desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3]);
-		set_scissor(desc.scissor[0], desc.scissor[1], desc.scissor[2], desc.scissor[3]);
+		set_scissor(desc.scissor.x, desc.scissor.y, desc.scissor.w, desc.scissor.h);
 		for (uint32_t i = 0; i < desc.color_count; i++) {
 			if (views[i] && (desc.colors[i].load == load_op::clear)) {
 				clear_attachment(GL_COLOR, GLint(i), desc.colors[i].clear.data(), nullptr);
@@ -1420,21 +1418,21 @@ namespace bb::rhi::opengl {
 	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		if (glc.pass_stencil) {
-			const int32_t rect[4] = { x, y, w, h };
-			clear_stencil_attachment(value, rect);
+			const int32_rect_t rect = { x, y, w, h };
+			clear_stencil_attachment(value, &rect);
 		}
 	}
 
 	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		const int32_t rect[4] = { x, y, w, h };
-		clear_attachment(GL_COLOR, 0, rgba.data(), rect);
+		const int32_rect_t rect = { x, y, w, h };
+		clear_attachment(GL_COLOR, 0, rgba.data(), &rect);
 	}
 
 	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		const int32_t rect[4] = { x, y, w, h };
-		clear_attachment(GL_DEPTH, 0, &depth, rect);
+		const int32_rect_t rect = { x, y, w, h };
+		clear_attachment(GL_DEPTH, 0, &depth, &rect);
 	}
 
 	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance)

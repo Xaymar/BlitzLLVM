@@ -440,8 +440,8 @@ namespace bb::gfx {
 		pass.height         = shown.height;
 		pass.viewport[2]    = float(shown.width);
 		pass.viewport[3]    = float(shown.height);
-		pass.scissor[2]     = int32_t(shown.width);
-		pass.scissor[3]     = int32_t(shown.height);
+		pass.scissor.w      = int32_t(shown.width);
+		pass.scissor.h      = int32_t(shown.height);
 		bb::rhi::begin_pass(pass);
 		bb::rhi::pipeline_layout used = palettized ? palette_layout : layout;
 		bb::rhi::bind_pipeline(palettized ? palette_pipeline : (floating ? pipeline_float : pipeline), bb::rhi::format::undefined);

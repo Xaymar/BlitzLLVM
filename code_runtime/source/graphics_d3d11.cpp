@@ -1700,7 +1700,7 @@ namespace bb::rhi::d3d11 {
 			dx.pass_w          = desc.width;
 			dx.pass_h          = desc.height;
 			dx.viewport        = { desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3], 0.0f, 1.0f };
-			dx.scissor         = { LONG(desc.scissor[0]), LONG(desc.scissor[1]), LONG(desc.scissor[0] + desc.scissor[2]), LONG(desc.scissor[1] + desc.scissor[3]) };
+			dx.scissor         = { LONG(desc.scissor.x), LONG(desc.scissor.y), LONG(desc.scissor.x + desc.scissor.w), LONG(desc.scissor.y + desc.scissor.h) };
 			apply_pass_state();
 			for (uint32_t i = 0; i < desc.color_count; i++) {
 				if (dx.colors[i] && dx.colors[i]->rtv && (desc.colors[i].load == load_op::clear)) {
