@@ -47,6 +47,7 @@ endif()
 #   BLITZ_SYSTEM_IMAGE_CODECS  libavif (with dav1d), libjxl, libtiff and libwebp, which a bundled SDL3_image loads when the program opens such a file
 #   BLITZ_SYSTEM_AUDIO_CODECS  opusfile (with libopus and libogg), which a bundled SDL3_mixer loads when the program plays such a file
 #   BLITZ_SYSTEM_FFMPEG        FFmpeg, which the runtime loads when the program opens a movie. Only when it is LGPL and has the decoders.
+#   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), linked to programs as a shared library
 #
 # The libraries that programs link to are named in runtime/system-libraries.txt, which blitzcc passes to the linker. The packages that
 # provide them are registered for the dependencies of the packages (BLITZ_DEB_DEPENDS and BLITZ_DEB_RECOMMENDS, see the end of CMakeLists.txt).
@@ -55,7 +56,8 @@ find_package(PkgConfig QUIET)
 set(BLITZ_SDL3_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3 that the runtime builds with and works on")
 set(BLITZ_SDL3_IMAGE_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3_image that the runtime builds with and works on")
 set(BLITZ_SDL3_MIXER_MINIMUM_VERSION 3.2.0 CACHE STRING "The oldest SDL3_mixer that the runtime builds with and works on")
-foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG)
+set(BLITZ_ZLIB_NG_MINIMUM_VERSION 2.1.0 CACHE STRING "The oldest zlib-ng that the runtime builds with and works on")
+foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG)
 	set(BLITZ_SYSTEM_${_OPTION} AUTO CACHE STRING "Use the system's ${_OPTION} instead of building it (AUTO, ON or OFF)")
 	set_property(CACHE BLITZ_SYSTEM_${_OPTION} PROPERTY STRINGS AUTO ON OFF)
 endforeach()
@@ -353,7 +355,7 @@ endif()
 # How many compiler processes the dependencies may use at once in total: the build of FFmpeg and the build of the other dependencies run at the
 # same time (see blitz_start_ffmpeg), and share them. Every build tool is limited to its share, so the machine is not given more than it has.
 cmake_host_system_information(RESULT _CORES QUERY NUMBER_OF_LOGICAL_CORES)
-set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, FFmpeg) uses at once, in total")
+set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, FFmpeg) uses at once, in total")
 if(NOT BLITZLLVM_DEPENDENCY_JOBS MATCHES "^[1-9][0-9]*$")
 	message(FATAL_ERROR "BLITZLLVM_DEPENDENCY_JOBS has to be a number of at least 1, not '${BLITZLLVM_DEPENDENCY_JOBS}'.")
 endif()
@@ -900,6 +902,36 @@ elseif(NOT EXISTS "${_OPUS_HEADERS}/opus_multistream.h")
 	file(COPY ${_OPUS_HEADER_FILES} DESTINATION "${_OPUS_HEADERS}")
 endif()
 
+# zlib-ng compresses and decompresses the zlib streams of CompressBank and DecompressBank. Its own API (zng_ names) is used and not
+# the zlib compatible one, so that it can never be mixed up with a zlib that another library brings along. It is a static library
+# that picks its SIMD code when the program starts, so programs run on every x86-64 and ARM64 CPU and use what the CPU has.
+blitz_system_library(_SYSTEM_ZLIB_NG ZLIB_NG "zlib-ng >= ${BLITZ_ZLIB_NG_MINIMUM_VERSION}")
+if(_SYSTEM_ZLIB_NG)
+	message(STATUS "Using the system's zlib-ng")
+	blitz_register_system_library(LINKED zlib-ng z-ng _SONAME)
+	list(APPEND _SYSTEM_LIBRARIES "-l:${_SONAME}")
+	set(_ZLIB_NG_LIBRARY "")
+else()
+	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/CMakeLists.txt")
+		message(FATAL_ERROR "The submodule 'third_party/zlib-ng' is missing, run 'git submodule update --init' first.")
+	endif()
+	blitz_dependency(ZLIB_NG zlib-ng
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=OFF -DZLIB_COMPAT=OFF -DZLIB_ENABLE_TESTS=OFF -DBUILD_TESTING=OFF
+			-DWITH_GTEST=OFF -DWITH_GZFILEOP=OFF -DWITH_NATIVE_INSTRUCTIONS=OFF -DWITH_RUNTIME_CPU_DETECTION=ON
+		BUILD_ARGS --config Release
+		INSTALL_ARGS --config Release
+	)
+	# MSVC names the static library zlibstatic-ng.lib, everything else (MinGW too) libz-ng.a.
+	file(GLOB _ZLIB_NG_LIBRARY "${ZLIB_NG_INSTALL_PATH}/lib/libz-ng.a" "${ZLIB_NG_INSTALL_PATH}/lib/zlibstatic-ng.lib" "${ZLIB_NG_INSTALL_PATH}/lib/z-ng.lib")
+	if(NOT _ZLIB_NG_LIBRARY)
+		message(FATAL_ERROR "zlib-ng did not install its static library in '${ZLIB_NG_INSTALL_PATH}/lib'.")
+	endif()
+	list(GET _ZLIB_NG_LIBRARY 0 _ZLIB_NG_LIBRARY)
+	# zlib-ng does not install its license, which has to be shipped with programs that include it.
+	file(MAKE_DIRECTORY "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
+	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/LICENSE.md" DESTINATION "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
+endif()
+
 # The dependencies that CMake builds are done, the environment is the one of the rest of the configuration again.
 set(ENV{CMAKE_BUILD_PARALLEL_LEVEL} "${_ENV_BUILD_PARALLEL_LEVEL}")
 if(NOT _ENV_BUILD_PARALLEL_LEVEL)
@@ -1061,6 +1093,12 @@ if(NOT _SYSTEM_FFMPEG)
 	list(APPEND BLITZRT_LIBRARIES ${_FFMPEG_LIBRARIES})
 	list(APPEND BLITZRT_LICENSES "${FFMPEG_INSTALL_PATH}/share/licenses")
 	list(APPEND BLITZRT_REQUIRED_LICENSES FFmpeg/COPYING.LGPLv2.1)
+endif()
+if(NOT _SYSTEM_ZLIB_NG)
+	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZLIB_NG_INSTALL_PATH}/include")
+	list(APPEND BLITZRT_LIBRARIES "${_ZLIB_NG_LIBRARY}")
+	list(APPEND BLITZRT_LICENSES "${ZLIB_NG_INSTALL_PATH}/share/licenses")
+	list(APPEND BLITZRT_REQUIRED_LICENSES zlib-ng/LICENSE.md)
 endif()
 foreach(_LIBRARY IN LISTS BLITZRT_LIBRARIES)
 	if(NOT EXISTS "${_LIBRARY}")

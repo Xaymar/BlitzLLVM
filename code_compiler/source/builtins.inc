@@ -689,6 +689,8 @@
 		{ "BankSize", "bb_bank_size", 'i', "i", 1, {}, false, "bank" },
 		{ "ResizeBank", "bb_resize_bank", 'v', "ii", 2, {}, false, "bank,size" },
 		{ "CopyBank", "bb_copy_bank", 'v', "iiiii", 5, {}, false, "src_bank,src_offset,dest_bank,dest_offset,count" },
+		{ "CompressBank", "bb_compress_bank", 'i', "iiiii", 1, { 0, 0, -1, 6, 0 }, false, "bank,offset,count,level,format" },
+		{ "DecompressBank", "bb_decompress_bank", 'i', "iiii", 1, { 0, 0, -1, 0 }, false, "bank,offset,count,format" },
 		{ "PeekByte", "bb_peek_byte", 'i', "ii", 2, {}, false, "bank,offset" },
 		{ "PeekShort", "bb_peek_short", 'i', "ii", 2, {}, false, "bank,offset" },
 		{ "PeekInt", "bb_peek_int", 'i', "ii", 2, {}, false, "bank,offset" },
