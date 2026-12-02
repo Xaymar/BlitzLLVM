@@ -453,15 +453,16 @@ namespace bb::rhi {
 	};
 
 	/** A pass: the attachments it draws to, the area it covers, and the first viewport and scissor (the viewport is in pixels as floats, the scissor in whole pixels). */
+	// The attachments and the viewport, which are aligned to 16 (they hold vector4s), come first, the small members after them.
 	struct pass_desc {
 		pass_attachment colors[4];
-		uint32_t        color_count = 0;
 		pass_attachment depth;
+		vector4         viewport = { 0, 0, 0, 0 }; // x, y, width, height.
+		int32_t         scissor[4]  = { 0, 0, 0, 0 }; // x, y, width, height.
+		uint32_t        color_count = 0;
+		uint32_t        width = 0, height = 0;      // The area of the images.
 		bool            has_depth = false;
 		uint8_t         stencil_clear = 0; // When the depth attachment has stencil and is cleared (depth.load), what the stencil is cleared to; loaded and stored like the depth otherwise.
-		uint32_t        width = 0, height = 0;      // The area of the images.
-		vector4 viewport = { 0, 0, 0, 0 }; // x, y, width, height.
-		int32_t         scissor[4]  = { 0, 0, 0, 0 }; // x, y, width, height.
 	};
 
 	/** Starts a pass with the viewport and scissor of the description. The images must already be in the right state. Draws go between this and end_pass. */

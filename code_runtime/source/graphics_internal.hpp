@@ -141,15 +141,16 @@ namespace bb::gfx {
 
 	// What was asked for, in order. 2D drawing, 3D scenes and copies all end up here and are only recorded and sent to
 	// the GPU when something needs the result: showing the frame, reading pixels or freeing what is used.
+	// The vector4s come first: they are aligned to 16, and after them the rest packs into 80 bytes without holes.
 	struct operation {
+		vector4  color;    // OP_CLEAR only
+		vector4  mask;     // The mask color of the image, and whether it is on.
+		int      clip[4];  // The viewport when it was drawn: x, y, width and height, with a width below 0 for none.
 		op_kind  kind;
 		int      target;   // Buffer that this is for.
 		int      texture;
 		uint32_t first, count;
-		vector4    color; // OP_CLEAR only
 		int      image;    // If not 0, the image to draw instead of an internal texture.
-		vector4    mask;  // The mask color of the image, and whether it is on.
-		int      clip[4];  // The viewport when it was drawn: x, y, width and height, with a width below 0 for none.
 	};
 
 
@@ -333,11 +334,14 @@ namespace bb::gfx {
 	struct texture_entry {
 		sprite_hull     hull;
 		bool            used = false;
+		// These two flags after used, and rotation before uv, fill what would be holes: uv is a vector4, aligned to 16.
+		bool            is_atlas = false;       // Loaded with LoadAtlas, which AtlasTexture makes views of.
+		bool            freed = false;          // FreeTexture was called while something still uses it, so it only goes once nothing does.
 		load_job*       pending = nullptr;      // Still being decoded: the picture is not here yet, see resolve_texture.
 		int             flags = 0;
 		int             width = 0, height = 0;
-		vector4           uv = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		float           rotation = 0;           // RotateTexture, in radians.
+		vector4           uv = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		int             blend = 2;              // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
 		int             frames = 1;             // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
 		int             frame_w = 0, frame_h = 0; // The size of a frame, if there are frames.
@@ -345,11 +349,9 @@ namespace bb::gfx {
 		int*            delays = nullptr;       // For an animated picture: how long each frame lasts in milliseconds.
 		char*           file = nullptr;         // Where it was loaded from (the full path), for TextureName.
 		int             alias = 0;              // Another handle to the texture of this one (GetBrushTexture), which has all of its state.
-		bool            is_atlas = false;       // Loaded with LoadAtlas, which AtlasTexture makes views of.
 		int             atlas = 0;              // For a view made by AtlasTexture: the handle of the atlas, whose image this one samples in the rectangle below.
 		int             gutter = 0;             // Atlas: how many pixels of repeated edge colour every tile has around it in the picture. For a view: the same, copied.
 		int             rect[4] = {};           // Where the view is in the atlas, in pixels: x, y, width, height.
-		bool            freed = false;          // FreeTexture was called while something still uses it, so it only goes once nothing does.
 		int             sampler = 0;            // The sampler of SetTextureSampler, or 0 for the one that the flags pick.
 		cube_data*      cube = nullptr;         // For a cube map: image is the face that is chosen, and set samples the sheet.
 		int             cube_mode = 1;          // SetCubeMode, which is also kept for a texture that is no cube map.
