@@ -100,7 +100,12 @@ const char* bb_input(const char* prompt)
 	while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
 		len--;
 	}
-	return bb_copy(buf, len);
+	// The console gives UTF-8 (the one of Windows is set to code page 65001 for input too), strings are Windows-1252.
+	size_t bytes_length = 0;
+	char*  bytes        = bb_utf8_to_1252_n(buf, len, &bytes_length);
+	const char* typed_line = bb_copy(bytes, bytes_length);
+	bb_free(bytes);
+	return typed_line;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -1564,18 +1564,15 @@ namespace bb::gui {
 			// UTF-8 for what was typed. Blitz only knows about 8 bit characters.
 			char  out[256];
 			int   n = 0;
-			const unsigned char* p = reinterpret_cast<const unsigned char*>(text);
-			while (*p && (n < 250)) {
-				int code = *p++;
-				if (code >= 0xC0 && *p) {
-					code = ((code & 0x1F) << 6) | (*p++ & 0x3F);
-				} else if (code >= 0x80) {
-					code = 0;
-					while ((*p & 0xC0) == 0x80) {
-						p++;
-					}
+			const char* p = text;
+			while (n < 250) {
+				uint32_t c = bb_utf8_next(&p);
+				if (!c) {
+					break;
 				}
-				if ((code >= 32 && code < 256) || (code == 9)) {
+				// Gadgets hold Windows-1252, like strings: what it has no byte for (and C1 controls) is left out.
+				int code = ((c >= 0x80) && (c < 0xA0)) ? -1 : bb_1252_from_codepoint(c);
+				if ((code >= 32) || (code == 9)) {
 					out[n++]  = char(code);
 					last_char = code;
 				}

@@ -42,6 +42,10 @@ char* bb_1252_to_utf8_n(const char* text, size_t length, size_t* result_length);
 char* bb_utf8_to_1252(const char* text, size_t length);
 char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 
+// The code point of the UTF-8 character at *text in NUL-terminated text, and moves *text past it: 0 at the end, and 0xFFFD
+// (the replacement character) for a byte that is not valid UTF-8, of which only that byte is used up.
+uint32_t bb_utf8_next(const char** text);
+
 #ifdef __cplusplus
 }
 #endif
