@@ -15,6 +15,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 // A string is a pointer to its first character. The 4 bytes in front of it hold the length, so strings can contain NUL (Chr(0)),
 // and a NUL follows the last character, so C code can read it as a C string (up to the first NUL). The empty string is NULL.
@@ -35,6 +36,12 @@ void*       bb_malloc_or_fail(size_t size);
 void*       bb_calloc_or_fail(size_t count, size_t size);
 void*       bb_realloc_or_fail(void* ptr, size_t size);
 void        bb_debug_log(const char* text);
+// Writes length bytes of Windows-1252 text (a string of the program) to the console as UTF-8, which is what terminals and the
+// Windows console (set to code page 65001) show.
+void        bb_console_write(FILE* stream, const char* text, size_t length);
+// Windows-1252 text as NUL-terminated UTF-16 from bb_malloc, for the W functions of Windows (every character of Windows-1252
+// is one UTF-16 unit), so that what is shown does not depend on the code page the system is set to.
+uint16_t*   bb_1252_to_utf16(const char* text, size_t length);
 void        bb_log_text(const char* text);
 void        bb_str_free(const char* s);
 // Starts the count of Microseconds (bb_init does, at the start of the program); without it the count starts at the first call.

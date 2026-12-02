@@ -19,6 +19,7 @@
 #include "graphics_save.hpp"
 #include "environment.h"
 #include "runtime_internal.h"
+#include "text_1252.h"
 #include <atomic>
 
 using namespace bb::gfx;
@@ -553,7 +554,9 @@ void bb_app_title(const char* title, const char* close_prompt)
 	snprintf(g.close_prompt, sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
 	save_set_title(title); // Saved pictures say which program made them.
 	if (active()) {
-		SDL_SetWindowTitle(surface().window, title ? title : "");
+		char* utf8 = bb_1252_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8, the program has Windows-1252.
+		SDL_SetWindowTitle(surface().window, utf8);
+		bb_free(utf8);
 	}
 }
 

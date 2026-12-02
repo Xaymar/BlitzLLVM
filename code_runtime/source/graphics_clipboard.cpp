@@ -16,6 +16,7 @@
 #include "graphics_internal.hpp"
 #include "memory.h"
 #include "runtime_internal.h"
+#include "text_1252.h"
 
 using namespace bb::gfx;
 
@@ -27,7 +28,8 @@ namespace bb::gfx {
 	// GetClipboardData() and SetClipboardData(text) read and write the text of the system clipboard. The format numbers and
 	// the open, close, empty and examine functions are those of the user32 library that programs such as Stranded II
 	// declare, which the commands take the place of on every system. Only text is supported, and without a window (or
-	// with BLITZLLVM_HEADLESS) the clipboard is only shared within the program.
+	// with BLITZLLVM_HEADLESS) the clipboard is only shared within the program. The system clipboard has UTF-8, which is
+	// converted to and from the Windows-1252 of the program's strings, so that "Größe" is the same text in other programs.
 	////////////////////////////////////////////////////////////////////////////////
 	static char* clipboard_fallback = nullptr;
 } // namespace bb::gfx
@@ -66,8 +68,11 @@ const char* bb_get_clipboard_data(int32_t format)
 	if (active()) {
 		char* text = SDL_GetClipboardText();
 		if (text) {
-			char* copy = bb_copy(text, strlen(text));
+			size_t length = 0;
+			char*  bytes  = bb_utf8_to_1252_n(text, strlen(text), &length);
 			SDL_free(text);
+			char* copy = bb_copy(bytes, length);
+			bb_free(bytes);
 			return copy;
 		}
 	}
@@ -83,7 +88,10 @@ int32_t bb_set_clipboard_data(int32_t format, const char* text)
 	clipboard_fallback = static_cast<char*>(bb_malloc(length + 1));
 	memcpy(clipboard_fallback, text ? text : "", length + 1);
 	if (active()) {
-		return SDL_SetClipboardText(clipboard_fallback) ? 1 : 0;
+		char* utf8 = bb_1252_to_utf8(clipboard_fallback, length);
+		bool  done = SDL_SetClipboardText(utf8);
+		bb_free(utf8);
+		return done ? 1 : 0;
 	}
 	return 1;
 }

@@ -389,12 +389,14 @@ void bb_log_text(const char* text)
 // DebugLog: a string of the program, which can contain NUL.
 void bb_debug_log(const char* text)
 {
-	fwrite(bb_s(text), 1, bb_slen(text), stderr);
+	bb_console_write(stderr, bb_s(text), bb_slen(text));
 	fputc('\n', stderr);
 	fflush(stderr);
 #if defined(_WIN32)
-	OutputDebugStringA(bb_s(text)); // The system takes C strings.
+	uint16_t* wide = bb_1252_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
+	OutputDebugStringW((const wchar_t*)wide);
 	OutputDebugStringA("\n");
+	bb_free(wide);
 #endif
 }
 

@@ -77,3 +77,4 @@ def check(mode, expected):
 
 check("before", "Title before Graphics")
 check("after", "Title after Graphics")
+check("special", "Gr\u00f6\u00dfe \u20ac")

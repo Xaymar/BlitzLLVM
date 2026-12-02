@@ -35,7 +35,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long);
 __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long);
 __declspec(dllimport) int __stdcall AttachConsole(unsigned long);
-__declspec(dllimport) int __stdcall MessageBoxA(void*, const char*, const char*, unsigned int);
+__declspec(dllimport) int __stdcall MessageBoxW(void*, const uint16_t*, const uint16_t*, unsigned int);
 __declspec(dllimport) int __stdcall IsDebuggerPresent(void);
 __declspec(dllimport) void __stdcall DebugBreak(void);
 #else
@@ -409,7 +409,9 @@ const char* bb_source_location = NULL;
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
 {
 	fflush(stdout);
-	fprintf(stderr, "Runtime Error: %s\n", bb_s(message));
+	fputs("Runtime Error: ", stderr);
+	bb_console_write(stderr, bb_s(message), strlen(bb_s(message)));
+	fputc('\n', stderr);
 	if (bb_source_location) {
 		fprintf(stderr, "    at %s\n", bb_s(bb_source_location));
 	}
@@ -418,7 +420,10 @@ __attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
 	if (!bb_has_stderr()) { // No console to read it from, so show it like the originals do.
 		char text[1024];
 		snprintf(text, sizeof(text), "%s%s%s", bb_s(message), bb_source_location ? "\n\nat " : "", bb_source_location ? bb_s(bb_source_location) : "");
-		MessageBoxA(NULL, text, "Runtime Error", 0x10); // MB_ICONERROR
+		uint16_t*             wide    = bb_1252_to_utf16(text, strlen(text));
+		static const uint16_t title[] = { 'R', 'u', 'n', 't', 'i', 'm', 'e', ' ', 'E', 'r', 'r', 'o', 'r', 0 };
+		MessageBoxW(NULL, wide, title, 0x10); // MB_ICONERROR
+		bb_free(wide);
 	}
 #endif
 	bb_shutdown();

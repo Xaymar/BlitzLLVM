@@ -1687,6 +1687,15 @@ elseif(CASE STREQUAL "run_directory")
 	endif()
 	expect_contains("data:next to the source")
 
+elseif(CASE STREQUAL "console_text")
+	# Strings are Windows-1252 (the font of the originals), and what reaches the console is UTF-8.
+	blitzcc(+q "${TESTS}/cli/console_text.bb")
+	expect_ok()
+	expect_contains("Größe €™\nwü\n")
+	string(FIND "${ERR}" "log é–" _AT)
+	if(_AT EQUAL -1)
+		message(FATAL_ERROR "Expected DebugLog's 'log é–' in UTF-8 on stderr, got:\n${ERR}")
+	endif()
 elseif(CASE STREQUAL "run")
 	# Without -o the program is built and run, and nothing is left behind.
 	blitzcc("${TESTS}/cli/run.bb" --args one two)
