@@ -219,13 +219,13 @@ namespace {
 		delete p;
 	}
 #else
-	// Reads until the size is there or the program is done: like a file, and not like a pipe that gives what it has.
+	// Gives what the program has written, up to the size, and only waits while nothing has come yet: like ReadFile of a
+	// pipe on Windows and the originals, so a game loop that reads what ReadAvail says is there never waits.
 	size_t process_read(bb_stream* stream, void* data, size_t size)
 	{
-		process_pipes* p   = static_cast<process_pipes*>(stream->user);
-		size_t         got = 0;
-		while (!p->done && (got < size)) {
-			ssize_t n = read(p->in, static_cast<char*>(data) + got, size - got);
+		process_pipes* p = static_cast<process_pipes*>(stream->user);
+		while (!p->done && (size > 0)) {
+			ssize_t n = read(p->in, data, size);
 			if (n < 0 && errno == EINTR) {
 				continue;
 			}
@@ -233,9 +233,9 @@ namespace {
 				p->done = true;
 				break;
 			}
-			got += size_t(n);
+			return size_t(n);
 		}
-		return got;
+		return 0;
 	}
 
 	size_t process_write(bb_stream* stream, const void* data, size_t size)

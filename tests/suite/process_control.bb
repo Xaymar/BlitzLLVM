@@ -118,6 +118,25 @@ If Not windows
 	CloseFile process
 EndIf
 
+; Reading gives what the program has written so far, and does not wait for the rest of the size.
+If windows
+	process = CreateProcess("cmd /c echo ab& ping -n 4 127.0.0.1 > nul")
+Else
+	process = CreateProcess("sh -c 'printf ab; sleep 3'")
+EndIf
+For i = 1 To 800
+	If ReadAvail(process) >= 2 Then Exit
+	Delay 25
+Next
+bank = CreateBank(100)
+start = MilliSecs()
+got = ReadBytes(bank, process, 0, 100)
+CheckTrue "ReadBytes gives what is there (" + got + " bytes)", got >= 2 And got < 100
+CheckTrue "ReadBytes does not wait for the rest (" + (MilliSecs() - start) + " ms)", MilliSecs() - start < 1500
+FreeBank bank
+KillProcess process, True
+CloseFile process
+
 ; What the heartbeat of the name wrote last, or "" while it can't be read.
 Function Beat$(name$)
 	If FileType(name) <> 1 Then Return ""
