@@ -10,6 +10,7 @@
 #include "graphics_internal.hpp"
 #include "gui_internal.hpp"
 #include "offscreen_hold.hpp"
+#include "math_int_vector.hpp"
 #include "memory.h"
 
 extern "C" {
@@ -41,14 +42,12 @@ int32_t bb_gui_live(void);
 int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
 }
 
+using blitzllvm::int32_rect_t;
+
 namespace bb::gui {
 	thread_local void (*overlay_draw)(int window, int w, int h) = nullptr;
 
 	namespace {
-		struct rect {
-			int x = 0, y = 0, w = 0, h = 0;
-		};
-
 		// The gadgets are drawn with the functions that programs draw with, so what the program had set is put back afterwards: its
 		// buffer, with the origin and viewport it had in it, its colors and where Print goes on. Without this a program that draws
 		// into a canvas and waits in between would find its color changed.
@@ -105,7 +104,7 @@ namespace bb::gui {
 		constexpr rgb grey_text  = { 128, 128, 128 };
 
 		bool needs_draw = true;
-		rect clip;
+		int32_rect_t clip;
 		int  overlay_combo = 0;
 
 		// The gadgets are placed and sized in the units of the program; a window of the computer on a display that scales them has
@@ -157,19 +156,7 @@ namespace bb::gui {
 			~scale_guard() { draw_scale = saved; }
 		};
 
-		rect intersect(rect a, rect b)
-		{
-			int x1 = a.x > b.x ? a.x : b.x, y1 = a.y > b.y ? a.y : b.y;
-			int x2 = (a.x + a.w < b.x + b.w) ? a.x + a.w : b.x + b.w, y2 = (a.y + a.h < b.y + b.h) ? a.y + a.h : b.y + b.h;
-			rect r;
-			r.x = x1;
-			r.y = y1;
-			r.w = x2 > x1 ? x2 - x1 : 0;
-			r.h = y2 > y1 ? y2 - y1 : 0;
-			return r;
-		}
-
-		void clip_to(rect r)
+		void clip_to(int32_rect_t r)
 		{
 			clip = r;
 			bb_viewport(sx(r.x), sx(r.y), sx(r.x + r.w) - sx(r.x), sx(r.y + r.h) - sx(r.y));
@@ -320,7 +307,7 @@ namespace bb::gui {
 			}
 		}
 
-		void draw_children(int handle, int ox, int oy, rect parent_clip);
+		void draw_children(int handle, int ox, int oy, int32_rect_t parent_clip);
 
 		////////////////////////////////////////////////////////////////////
 		// The gadgets
@@ -345,7 +332,7 @@ namespace bb::gui {
 			shown_text(g.text, text, sizeof(text));
 			// Lines are broken where the text is longer than the label is wide.
 			int size = font_size(g), room = g.w - 6, row = 0;
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x, y, g.w, g.h }));
 			for (const char* p = text; *p;) {
 				int line = 0;
@@ -423,7 +410,7 @@ namespace bb::gui {
 				edge(x, y, g.w, g.h, pressed);
 			}
 			int shift = pressed ? 1 : 0;
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x + 3, y + 3, g.w - 6, g.h - 6 }));
 			text_at(g, x + (g.w - text_width(g, text, len)) / 2 + shift, y + (g.h - size) / 2 + shift, text, text_color_of(g));
 			clip_to(saved);
@@ -443,7 +430,7 @@ namespace bb::gui {
 			fill(x, y, g.w, g.h, g.enabled ? white : face);
 			edge(x, y, g.w, g.h, true);
 			int size = font_size(g), tx = x + 3 - g.scroll_x, ty = y + (g.h - size) / 2;
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x + 2, y + 2, g.w - 4, g.h - 4 }));
 			int         length = g.text ? int(strlen(g.text)) : 0;
 			char*       shown  = static_cast<char*>(bb_malloc(size_t(length) + 1));
@@ -493,7 +480,7 @@ namespace bb::gui {
 			edge(x, y, g.w, g.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x + cx, y + cy, cw, ch }));
 			int                 size = font_size(g), rh = row_height(g);
 			buffer<visual_line> lines;
@@ -579,7 +566,7 @@ namespace bb::gui {
 			edge(x, y, g.w, g.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x + cx, y + cy, cw, ch }));
 			int rh = row_height(g), size = font_size(g);
 			icon_strip* strip = strip_of(g.strip);
@@ -609,7 +596,7 @@ namespace bb::gui {
 			if ((g.selected >= 0) && (g.selected < int(g.items.size))) {
 				icon_strip* strip = strip_of(g.strip);
 				int         indent = strip ? strip->size + 4 : 0;
-				rect        saved  = clip;
+				int32_rect_t saved  = clip;
 				clip_to(intersect(saved, { x + 2, y + 2, g.w - 4 - bar_width, g.h - 4 }));
 				draw_list_row_icon(g, g.items[uint32_t(g.selected)].icon, x + 4, y, g.h);
 				text_at(g, x + 4 + indent, y + (g.h - size) / 2, g.items[uint32_t(g.selected)].text, text_color_of(g));
@@ -687,7 +674,7 @@ namespace bb::gui {
 			edge(x, y, g.w, g.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
-			rect saved = clip;
+			int32_rect_t saved = clip;
 			clip_to(intersect(saved, { x + cx, y + cy, cw, ch }));
 			buffer<tree_row> rows;
 			build_tree_rows(g, rows);
@@ -844,7 +831,7 @@ namespace bb::gui {
 				char text[1024];
 				shown_text(g.text, text, sizeof(text));
 				int size = 12;
-				rect saved = clip;
+				int32_rect_t saved = clip;
 				int  close_x, max_x, min_x, by;
 				int  buttons = window_buttons(g, &close_x, &max_x, &min_x, &by);
 				clip_to(intersect(saved, { x + frame, y + frame, g.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g) }));
@@ -894,13 +881,13 @@ namespace bb::gui {
 			}
 		}
 
-		void draw_gadget(int handle, int x, int y, rect parent_clip)
+		void draw_gadget(int handle, int x, int y, int32_rect_t parent_clip)
 		{
 			gadget* g = gadget_of(handle);
 			if (!g || !g->visible) {
 				return;
 			}
-			rect self = intersect(parent_clip, { x, y, g->w, g->h });
+			int32_rect_t self = intersect(parent_clip, { x, y, g->w, g->h });
 			if (!self.w || !self.h) {
 				return;
 			}
@@ -955,7 +942,7 @@ namespace bb::gui {
 			}
 		}
 
-		void draw_children(int handle, int ox, int oy, rect parent_clip)
+		void draw_children(int handle, int ox, int oy, int32_rect_t parent_clip)
 		{
 			gadget* g = gadget_of(handle);
 			if (!g) {
@@ -969,7 +956,7 @@ namespace bb::gui {
 			}
 		}
 
-		void draw_window(int handle, rect screen)
+		void draw_window(int handle, int32_rect_t screen)
 		{
 			gadget* g = gadget_of(handle);
 			if (!g || !g->visible) {
@@ -1003,7 +990,7 @@ namespace bb::gui {
 			}
 			int saved = bb_graphics_buffer();
 			bb_set_buffer(bb_image_buffer(g->picture, 0));
-			rect whole = { 0, 0, w, h };
+			int32_rect_t whole = { 0, 0, w, h };
 			clip_to(whole);
 			draw_window_frame(*g, 0, 0, handle == active_window());
 			int cx, cy, cw, ch;
@@ -1014,7 +1001,7 @@ namespace bb::gui {
 			bb_draw_block(g->picture, x, y, 0);
 		}
 
-		void draw_menu_popups(rect screen, int dx, int dy)
+		void draw_menu_popups(int32_rect_t screen, int dx, int dy)
 		{
 			clip_to(screen);
 			int window = ui.menu_window;
@@ -1173,7 +1160,7 @@ namespace bb::gui {
 	namespace {
 		// Whatever is open on top of the gadgets of a window: the list of its combo box, its menus and the tip of its tool bar. dx
 		// and dy are where the buffer that is drawn into is on the desktop; the clip is the whole of it.
-		void draw_overlays(int window, int dx, int dy, rect whole)
+		void draw_overlays(int window, int dx, int dy, int32_rect_t whole)
 		{
 			clip_to(whole);
 			if (overlay_combo && (window_of(overlay_combo) == window)) {
@@ -1221,7 +1208,7 @@ namespace bb::gui {
 			bb_gui_window_pixel_size(g->surface, &pw, &ph);
 			scale_guard   scale(bb_gui_window_scale(g->surface));
 			int           lw = int(lroundf(float(pw) / draw_scale)), lh = int(lroundf(float(ph) / draw_scale));
-			rect          whole = { 0, 0, lw > 0 ? lw : 1, lh > 0 ? lh : 1 };
+			int32_rect_t  whole = { 0, 0, lw > 0 ? lw : 1, lh > 0 ? lh : 1 };
 			drawing_guard guard;
 			overlay_combo = 0;
 			bb_set_buffer(buffer);
