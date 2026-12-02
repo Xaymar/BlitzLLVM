@@ -354,7 +354,7 @@ namespace bb::gfx {
 		int             alias = 0;              // Another handle to the texture of this one (GetBrushTexture), which has all of its state.
 		int             atlas = 0;              // For a view made by AtlasTexture: the handle of the atlas, whose image this one samples in the rectangle below.
 		int             gutter = 0;             // Atlas: how many pixels of repeated edge colour every tile has around it in the picture. For a view: the same, copied.
-		int             rect[4] = {};           // Where the view is in the atlas, in pixels: x, y, width, height.
+		int32_rect_t    atlas_rect = {};        // Where the view is in the atlas, in pixels.
 		int             sampler = 0;            // The sampler of SetTextureSampler, or 0 for the one that the flags pick.
 		cube_data*      cube = nullptr;         // For a cube map: image is the face that is chosen, and set samples the sheet.
 		int             cube_mode = 1;          // SetCubeMode, which is also kept for a texture that is no cube map.

@@ -109,13 +109,13 @@ namespace bb::gfx {
 			// is half a texel in, which keeps the neighbouring tiles out; the nearest texel (flag 1024) has nothing to bleed.
 			float inset = ((t->flags & TEXTURE_POINT) || t->gutter > 0) ? 0.0f : 0.5f;
 			float aw = float(t->width), ah = float(t->height);
-			float w = float(t->rect[2]) - 2.0f * inset, h = float(t->rect[3]) - 2.0f * inset;
+			float w = float(t->atlas_rect.w) - 2.0f * inset, h = float(t->atlas_rect.h) - 2.0f * inset;
 			w       = w < 0.0f ? 0.0f : w;
 			h       = h < 0.0f ? 0.0f : h;
 			uv[0] *= w / aw;
 			uv[1] *= h / ah;
-			uv[2] = uv[2] * w / aw + (float(t->rect[0]) + inset) / aw;
-			uv[3] = uv[3] * h / ah + (float(t->rect[1]) + inset) / ah;
+			uv[2] = uv[2] * w / aw + (float(t->atlas_rect.x) + inset) / aw;
+			uv[3] = uv[3] * h / ah + (float(t->atlas_rect.y) + inset) / ah;
 		}
 	}
 
@@ -983,7 +983,7 @@ int32_t bb_texture_width(int32_t handle)
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureWidth", "texture", handle);
 	}
-	return t ? (t->atlas ? t->rect[2] : (t->frame_w > 0 ? t->frame_w : t->width)) : 0;
+	return t ? (t->atlas ? t->atlas_rect.w : (t->frame_w > 0 ? t->frame_w : t->width)) : 0;
 }
 
 int32_t bb_texture_height(int32_t handle)
@@ -992,7 +992,7 @@ int32_t bb_texture_height(int32_t handle)
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureHeight", "texture", handle);
 	}
-	return t ? (t->atlas ? t->rect[3] : (t->frame_h > 0 ? t->frame_h : t->height)) : 0;
+	return t ? (t->atlas ? t->atlas_rect.h : (t->frame_h > 0 ? t->frame_h : t->height)) : 0;
 }
 
 // LoadAnimTexture(file, flags, width, height, first, count): a picture that is a sheet of frames of this size, with
@@ -1084,10 +1084,7 @@ int32_t bb_atlas_texture(int32_t atlas, int32_t x, int32_t y, int32_t w, int32_t
 	entry.width  = a->width;
 	entry.height = a->height;
 	entry.image  = a->image;
-	entry.rect[0] = x;
-	entry.rect[1] = y;
-	entry.rect[2] = w;
-	entry.rect[3] = h;
+	entry.atlas_rect = { x, y, w, h };
 	if (active() && a->image.view) {
 		allocate_descriptor(entry.set);
 		bb::rhi::sampler sampler = view_sampler(entry);
