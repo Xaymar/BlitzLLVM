@@ -1522,11 +1522,16 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
             # fog and blending, with the noise of Dither (a step of the palette, from the gaps in the last row of the lookup).
             #   if (palette) rgb = nearest(rgb + (dither ? noise - 0.5 : 0) * gaps);
             raw = plain if raw is None else raw
-            amount = b.fmul(f, b.fmul(f, noise_offset(0), b.const_float(255.0)), b.emit("Select", f, dither_on, c1, zero_f))
+            amount = b.fmul(f, b.fmul(f, noise_offset(0), b.const_float(255.0)), b.emit("Select", f, dither_live, c1, zero_f))
             return if_flag(palette, lambda: palette_pick(raw, amount), plain, v3)
 
+        # CameraDither: the pipelines have the code when Dither or any camera dithers, and the camera that is drawn says whether it
+        # does with the fourth value of the projection (0 for no dither, see dither_code). The branch is the same for every pixel of
+        # a draw, so it costs next to nothing.
+        #   bool dither_live = dither && (scene.projection.w > 0.0);
+        dither_live = b.emit("LogicalAnd", boolean, dither_on, b.emit("FOrdGreaterThan", boolean, b.extract(b.load(v4, b.access("Uniform", v4, scene, b.const_int(11))), 3), zero_f))
         not_palette = b.emit("LogicalNot", boolean, palette)
-        dither_plain = b.emit("LogicalAnd", boolean, dither_on, not_palette)
+        dither_plain = b.emit("LogicalAnd", boolean, dither_live, not_palette)
         before_dither, dither_label, dither_merge = b.m.id(), b.m.id(), b.m.id()
         b.m.code += [
             Module.inst("Branch", before_dither),
