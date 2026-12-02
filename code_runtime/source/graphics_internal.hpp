@@ -602,8 +602,9 @@ namespace bb::gfx {
 
 	// Two parts of buffers that wait to be copied.
 	struct copy_record {
-		int source, destination;
-		int sx, sy, w, h, dx, dy;
+		int             source, destination;
+		int32_rect_t    area; // The part of the source that is copied.
+		int32_vector2_t at;   // Where it goes in the destination.
 	};
 
 

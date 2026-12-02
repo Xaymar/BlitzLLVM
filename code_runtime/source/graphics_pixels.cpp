@@ -624,7 +624,7 @@ void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int3
 			bb::rhi::create_buffer(scratch, scratch_size, bb::rhi::transfer_source | bb::rhi::transfer_destination, bb::rhi::memory::device);
 		}
 	}
-	copies.push({ buffer_or_current(source), buffer_or_current(destination), sx, sy, w, h, dx, dy });
+	copies.push({ buffer_or_current(source), buffer_or_current(destination), { sx, sy, w, h }, { dx, dy } });
 	operation& op = add_operation(OP_COPY, 0, 0);
 	op.first      = copies.size - 1;
 }
