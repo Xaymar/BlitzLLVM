@@ -236,6 +236,9 @@ namespace blitzllvm {
 	{
 		return a.x * b.x + a.y * b.y + a.z * b.z;
 	}
+	// The vector3 operators stay one number at a time: loading 12 bytes into a register and storing 3 lanes back costs
+	// more than clang's own vectorization of them (+12 to +19% measured), and the shuffles of a SIMD cross product made it
+	// 16% slower on a Ryzen 7940HS.
 	[[gnu::always_inline]] inline vector3 cross(vector3 a, vector3 b)
 	{
 		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
