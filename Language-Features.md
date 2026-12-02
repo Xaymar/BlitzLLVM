@@ -14,7 +14,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Loops](Language-Features-Loops) (10): Repeating code with For, While and Repeat.
 * [Math](Language-Features-Math) (31): Trigonometry, rounding, bit functions and other numeric helpers.
 * [Other](Language-Features-Other) (21): Program information, the environment, debugging and calling libraries.
-* [Randomization](Language-Features-Randomization) (4): Random numbers and their seed.
+* [Randomization](Language-Features-Randomization) (10): Random numbers, their seed, and generators of their own.
 * [Strings](Language-Features-Strings) (16): Searching, slicing, converting and formatting text.
 * [Time & Date](Language-Features-Time-and-Date) (8): Clocks, the date, delays and timers.
 * [Types](Language-Features-Types) (18): Integers, floats and strings, the short and long notation, and converting between them.
