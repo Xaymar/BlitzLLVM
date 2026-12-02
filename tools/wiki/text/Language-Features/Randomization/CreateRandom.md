@@ -4,15 +4,24 @@
 Makes a random generator of its own, which gives numbers with [RandomInt](RandomInt), [RandomFloat](RandomFloat) and [RandomDouble](RandomDouble). This is a BlitzLLVM extension: the originals have only the one generator of [Rnd](Rnd) and [Rand](Rand), so a particle effect that calls `Rnd` changes what the next loot roll gets, and a world can't be made again from its seed.
 
 * Every generator has its own state. Drawing from one never moves another one, or the generator of `Rnd` and `Rand`.
-* The same seed gives the same numbers on every system and with every build, so a seed makes the same map on Windows, Linux and macOS. The generator is PCG32, which has 64 bits of state, so it repeats only after 2^64 numbers.
+* The same seed gives the same numbers on every system and with every build, so a seed makes the same map on Windows, Linux and macOS.
+* The engine says how the numbers are made. The constants are in `Include "<random.bb>"`, see [[Include-Files]]:
+
+| Engine | Constant | State | What it is for |
+|---|---|---|---|
+| 0 | `BB_RANDOM_DEFAULT` | | The same as 1. |
+| 1 | `BB_RANDOM_PCG32` | 64 bits | PCG32: fast and good for games. Repeats after 2^64 numbers. |
+| 2 | `BB_RANDOM_XOSHIRO` | 128 bits | xoshiro128\*\*: repeats after 2^128 - 1 numbers. |
+| 3 | `BB_RANDOM_BLITZ` | 31 bits | The generator of `Rnd` and `Rand`: for the same seed, [RandomInt](RandomInt) gives what `Rand` gives and [RandomFloat](RandomFloat) what `Rnd` gives, with their 16 bits. For old programs that need their numbers to stay as they were, but in a stream of their own. |
+| 4 | `BB_RANDOM_MT19937` | 19937 bits | Mersenne Twister: equidistributed in up to 623 dimensions, for simulations and statistics. Gives the numbers of `std::mt19937` of C++ for the same seed. A bit slower, and its state is 5000 digits long. |
 * A seed of 0, or none, takes a seed from the clock, so the numbers differ on every run. Two generators made at once still get different seeds.
 * [RandomState](RandomState) and [SetRandomState](SetRandomState) save and restore where a generator is, for save games and network snapshots.
 * [FreeRandom](FreeRandom) frees it when it is no longer needed.
 
 ```blitzbasic
 ;run
-world = CreateRandom(1234)   ; the map, the same for every player who has the seed
-effects = CreateRandom()     ; particles and sounds, different every run
+world = CreateRandom(0, 1234) ; the map, the same for every player who has the seed
+effects = CreateRandom()      ; particles and sounds, different every run
 For i = 1 To 3
 	Print RandomInt(world, 1, 100)
 	spark# = RandomFloat(effects)   ; doesn't change the next number of world
@@ -26,6 +35,7 @@ FreeRandom effects
 5
 28
 ```
-@param seed  Where its numbers start. 0 or left out takes one from the clock.
+@param engine  How the numbers are made, see the table. Defaults to 0 (PCG32).
+@param seed    Where its numbers start. 0 or left out takes one from the clock.
 @returns The handle of the new generator.
 @gap Not in the originals, which have one generator for the whole program.

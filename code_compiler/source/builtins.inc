@@ -48,7 +48,7 @@
 		{ "SeedRnd", "bb_seed_rnd", 'v', "i", 1, {}, false, "seed" },
 		{ "RndSeed", "bb_rnd_seed", 'i', "", 0, {}, false, "" },
 		// Random generators of their own (random_generators.c)
-		{ "CreateRandom", "bb_create_random", 'i', "i", 0, { 0 }, false, "seed" },
+		{ "CreateRandom", "bb_create_random", 'i', "ii", 0, { 0, 0 }, false, "engine,seed" },
 		{ "FreeRandom", "bb_free_random", 'v', "i", 1, {}, false, "random" },
 		{ "SeedRandom", "bb_seed_random", 'v', "ii", 2, {}, false, "random,seed" },
 		{ "RandomInt", "bb_random_int", 'i', "iii", 3, {}, false, "random,from,to" },

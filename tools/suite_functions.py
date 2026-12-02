@@ -108,7 +108,7 @@ EXTENSIONS = {
     "countrefreshrates": ("graphics", "CountRefreshRates:Int32(display:Int32, width:Int32, height:Int32)"),
     "refreshrateat": ("graphics", "RefreshRateAt:Int32(display:Int32, width:Int32, height:Int32, index:Int32)"),
     "microseconds": ("runtime", "Microseconds:UInt64()"),
-    "createrandom": ("math", "CreateRandom:Int32(seed:Int32 = 0)"),
+    "createrandom": ("math", "CreateRandom:Int32(engine:Int32 = 0, seed:Int32 = 0)"),
     "freerandom": ("math", "FreeRandom(random:Int32)"),
     "seedrandom": ("math", "SeedRandom(random:Int32, seed:Int32)"),
     "randomint": ("math", "RandomInt:Int32(random:Int32, from:Int32, to:Int32)"),

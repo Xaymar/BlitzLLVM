@@ -4,7 +4,7 @@
 Frees a generator that [CreateRandom](CreateRandom) made. Its handle can be given to the next generator that is made, so don't use it after this. `FreeRandom 0` does nothing, except in a debug build, which stops with an error.
 
 ```blitzbasic
-rng = CreateRandom(42)
+rng = CreateRandom(0, 42)
 Print RandomInt(rng, 1, 6)
 FreeRandom rng
 ```
