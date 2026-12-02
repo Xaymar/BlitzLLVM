@@ -16,7 +16,7 @@
 // A generator runs one of these engines, which CreateRandom picks:
 //   1 PCG32       XSH RR, 64 bits of state, the default stream of the reference implementation by M. E. O'Neill. Also engine 0.
 //   2 xoshiro128** 128 bits of state, by D. Blackman and S. Vigna, seeded through SplitMix64 as its authors recommend.
-//   3 Blitz       The Park-Miller generator of Rnd and Rand, 31 bits of state: RandomInt, RandomFloat and RandomDouble give what
+//   3 Blitz       The Park-Miller generator of Rnd and Rand, 31 bits of state: SampleRandom gives what
 //                 Rand and Rnd give for the same seed, 16 bits and all.
 //   4 MT19937     The 32-bit Mersenne Twister of M. Matsumoto and T. Nishimura, 19937 bits of state, equidistributed in 623
 //                 dimensions. Seeded like std::mt19937 (init_genrand), so a seed gives the numbers it gives in C++.
@@ -256,7 +256,7 @@ void bb_seed_random(int32_t handle, int32_t seed)
 // some results more likely than others is drawn again, so there is no modulo bias. The Blitz engine does what Rand does.
 int32_t bb_random_int(int32_t handle, int32_t from, int32_t to)
 {
-	bb_random* rng = bb_random_get(handle, "RandomInt");
+	bb_random* rng = bb_random_get(handle, "SampleRandom");
 	if (to < from) {
 		int32_t t = from;
 		from      = to;
@@ -285,7 +285,7 @@ int32_t bb_random_int(int32_t handle, int32_t from, int32_t to)
 // does what Rnd does.
 float bb_random_float(int32_t handle, float from, float to)
 {
-	bb_random* rng = bb_random_get(handle, "RandomFloat");
+	bb_random* rng = bb_random_get(handle, "SampleRandom");
 	if (rng->engine == BB_RANDOM_BLITZ) {
 		return bb_blitz_unit(&rng->state.blitz) * (to - from) + from;
 	}
@@ -302,7 +302,7 @@ float bb_random_float(int32_t handle, float from, float to)
 // 16 bits of one step of Rnd.
 double bb_random_double(int32_t handle, double from, double to)
 {
-	bb_random* rng = bb_random_get(handle, "RandomDouble");
+	bb_random* rng = bb_random_get(handle, "SampleRandom");
 	double     unit;
 	if (rng->engine == BB_RANDOM_BLITZ) {
 		unit = (double)bb_blitz_unit(&rng->state.blitz);

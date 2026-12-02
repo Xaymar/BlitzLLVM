@@ -44,6 +44,8 @@ BY_COMPILER = {
     "byte", "ubyte", "short", "ushort", "uint", "long", "ulong", "half", "double", "single",
     "satbyte", "satubyte", "satshort", "satushort", "satint", "satuint", "satlong", "satulong",
     "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap",
+    # Random numbers of the type the call asks for (compiler_expressions.cpp)
+    "samplerandom",
 }
 
 # Functions the released BlitzPlus has (its help documents them, and versions.txt lists their changes), but whose
@@ -111,9 +113,6 @@ EXTENSIONS = {
     "createrandom": ("math", "CreateRandom:Int32(engine:Int32 = 0, seed:Int32 = 0)"),
     "freerandom": ("math", "FreeRandom(random:Int32)"),
     "seedrandom": ("math", "SeedRandom(random:Int32, seed:Int32)"),
-    "randomint": ("math", "RandomInt:Int32(random:Int32, from:Int32, to:Int32)"),
-    "randomfloat": ("math", "RandomFloat:Float32(random:Int32, from:Float32 = 0, to:Float32 = 1)"),
-    "randomdouble": ("math", "RandomDouble:Float64(random:Int32, from:Float64 = 0, to:Float64 = 1)"),
     "randomstate": ("math", "RandomState:String(random:Int32)"),
     "setrandomstate": ("math", "SetRandomState(random:Int32, state:String)"),
     "getclipboarddata": ("input", "GetClipboardData:String()"),
@@ -193,6 +192,7 @@ EXTENSIONS = {
     "rotl": ("math", "RotL:Int32(value:Int32, count:Int32)"),
     "rotr": ("math", "RotR:Int32(value:Int32, count:Int32)"),
     "byteswap": ("math", "ByteSwap:Int32(value:Int32)"),
+    "samplerandom": ("math", "SampleRandom:Float32(random:Int32, from:Float32 = 0, to:Float32 = 1)"),
     "createphysicsworld": ("blitz3d", "CreatePhysicsWorld:Int32(max_bodies:Int32 = 0)"),
     "freephysicsworld": ("blitz3d", "FreePhysicsWorld(world:Int32)"),
     "physicsupdate": ("blitz3d", "PhysicsUpdate(delta_time:Float32 = 0, world:Int32 = 0)"),

@@ -81,7 +81,7 @@ CATEGORY_TEXT = {
 # Commands that go to another category than their module says, by lowercase name. Tried first.
 _OVERRIDES = {}
 for _names, _category in (
-        ("rnd rndseed seedrnd rand createrandom freerandom seedrandom randomint randomfloat randomdouble randomstate setrandomstate", "Randomization"),
+        ("rnd rndseed seedrnd rand createrandom freerandom seedrandom samplerandom randomstate setrandomstate", "Randomization"),
         ("millisecs microseconds currentdate currenttime delay createtimer waittimer freetimer", "Time and Date"),
         ("byte ubyte short ushort uint long ulong half double single", "Types"),
         ("end stop", "Keywords"),

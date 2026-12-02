@@ -255,6 +255,63 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			acc = { r, t };
 		}
 		return acc;
+	} else if (key == "samplerandom") {
+		// SampleRandom(random, from, to): a number from a generator of CreateRandom, of the type that the suffix of the call names
+		// (% Int, # Float, :Double), or without one of the type of the bounds, as for an operator. Without bounds it is a Float or
+		// Double from 0 up to 1. It calls bb_random_int, bb_random_float or bb_random_double (random_generators.c).
+		if (args == 2) {
+			throw err(node->where, "SampleRandom needs both bounds, from and to, or neither.");
+		}
+		need(1, 3);
+		std::vector<operand> operands;
+		for (size_t idx = 0; idx < args; idx++) {
+			operands.push_back(capture(node->arguments[idx].get()));
+		}
+		type want = node->type;
+		if (want == type::UNKNOWN) {
+			if (args == 1) {
+				want = type::FLOAT32;
+			} else {
+				auto from = operands[1].v.type, to = operands[2].v.type;
+				if ((from == type::FLOAT64) || (to == type::FLOAT64)) {
+					want = type::FLOAT64;
+				} else if (blitz::types::is_real(from) || blitz::types::is_real(to)) {
+					want = type::FLOAT32;
+				} else {
+					want = type::INT32;
+				}
+			}
+		}
+		char const* symbol = nullptr;
+		switch (want) {
+		case type::INT32:
+			symbol = "bb_random_int";
+			break;
+		case type::FLOAT32:
+			symbol = "bb_random_float";
+			break;
+		case type::FLOAT64:
+			symbol = "bb_random_double";
+			break;
+		default:
+			throw err(node->where, "SampleRandom gives an Int (%), a Float (#) or a Double (:Double), not a " + blitz::types::display(want) + ".");
+		}
+		if ((want == type::INT32) && (args == 1)) {
+			throw err(node->where, "SampleRandom of an Int needs the bounds, such as SampleRandom(random, 1, 6).");
+		}
+		int                chain = place_sequence(operands);
+		std::vector<value> values;
+		values.push_back(convert(operands[0].v, type::INT32, node->arguments[0]->where, true, std::string(), &node->arguments[0]->covers));
+		for (size_t idx = 1; idx < 3; idx++) {
+			if (idx < args) {
+				values.push_back(convert(operands[idx].v, want, node->arguments[idx]->where, true, std::string(), &node->arguments[idx]->covers));
+			} else {
+				values.push_back(constant(want, (idx == 1) ? 0.0 : 1.0));
+			}
+		}
+		auto called = call_runtime(symbol, want, values);
+		called.need = chain;
+		return called;
 	}
 
 	auto numeric = gen_numeric(node, handled);

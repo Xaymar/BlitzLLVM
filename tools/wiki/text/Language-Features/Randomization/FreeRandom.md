@@ -5,7 +5,7 @@ Frees a generator that [CreateRandom](CreateRandom) made. Its handle can be give
 
 ```blitzbasic
 rng = CreateRandom(0, 42)
-Print RandomInt(rng, 1, 6)
+Print SampleRandom(rng, 1, 6)
 FreeRandom rng
 ```
 @param random  The generator.

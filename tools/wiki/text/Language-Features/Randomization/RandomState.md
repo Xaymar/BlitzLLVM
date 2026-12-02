@@ -8,9 +8,9 @@ The whole state of a generator of [CreateRandom](CreateRandom), as hexadecimal d
 rng = CreateRandom(0, 2024)
 Print RandomState(rng)
 saved$ = RandomState(rng)
-a = RandomInt(rng, 1, 1000000)
+a = SampleRandom(rng, 1, 1000000)
 SetRandomState rng, saved
-Print a = RandomInt(rng, 1, 1000000)
+Print a = SampleRandom(rng, 1, 1000000)
 ```
 
 ```text

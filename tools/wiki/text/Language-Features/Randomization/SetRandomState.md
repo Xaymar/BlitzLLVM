@@ -8,7 +8,7 @@ Puts a state that [RandomState](RandomState) gave back into a generator of [Crea
 a = CreateRandom(0, 1)
 b = CreateRandom(0, 2)
 SetRandomState b, RandomState(a)
-Print RandomInt(a, 1, 1000000) = RandomInt(b, 1, 1000000)
+Print SampleRandom(a, 1, 1000000) = SampleRandom(b, 1, 1000000)
 ```
 
 ```text

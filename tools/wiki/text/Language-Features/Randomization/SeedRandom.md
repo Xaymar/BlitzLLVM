@@ -7,9 +7,9 @@ Starts a generator of [CreateRandom](CreateRandom) again from a seed. Afterwards
 ;run
 rng = CreateRandom()
 SeedRandom rng, 42
-a = RandomInt(rng, 1, 1000)
+a = SampleRandom(rng, 1, 1000)
 SeedRandom rng, 42
-Print a = RandomInt(rng, 1, 1000)
+Print a = SampleRandom(rng, 1, 1000)
 ```
 
 ```text
