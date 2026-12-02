@@ -1429,10 +1429,14 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
             # so that entities that pass through one another weigh per pixel. The depth alone would tell layers that are some units apart in a large view
             # apart badly, and the order of the entities is what the original goes by.
             # A steeper weight makes the color of a nearly see-through layer in front count as much as the layers behind it, which makes edges hard.
-            #   float w = exp2(11.0 * (soft.z - 1.0));   accum = vec4(rgb * a * w, a * w); reveal = vec4(a); multiply = vec4(rgb * scale, 1); add = vec4(rgb * a, a);
+            # A fragment can also be far behind its entity's origin (a large sea under the camera): its place does not fall below that of the farthest
+            # entity (weight 2^-11). Below 0 the weight soon is 0 in the half floats of the sums, which loses the color while the alpha still covers
+            # what is behind it, and draws the layer black.
+            #   float rank = clamp(soft.z - soft.w * depth, 0.0, 1.1); float w = exp2(11.0 * (rank - 1.0));
+            #   accum = vec4(rgb * a * w, a * w); reveal = vec4(a); multiply = vec4(rgb * scale, 1); add = vec4(rgb * a, a);
             soft_r = b.load(v4, in_soft)
             rank = b.fsub(f, b.extract(soft_r, 2), b.fmul(f, b.extract(soft_r, 3), b.extract(b.load(v4, in_depth), 0)))
-            rank = b.ext(f, GLSL_FMIN, rank, b.const_float(1.1))  # A fragment can be nearer than the nearest entity's origin.
+            rank = b.ext(f, GLSL_FCLAMP, rank, b.const_float(0.0), b.const_float(1.1))  # A fragment can be nearer than the nearest entity's origin.
             weight_oit = b.ext(f, GLSL_EXP2, b.fmul(f, b.fsub(f, rank, c1), b.const_float(11.0)))
             # Blending by the fixed function limits the color and alpha that are drawn to 0 .. 1, which a float target does not, and an alpha above 1
             # would turn 1 - alpha negative in the product.

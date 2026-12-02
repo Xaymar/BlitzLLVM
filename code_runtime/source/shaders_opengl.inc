@@ -2380,7 +2380,7 @@ void main()
 }
 
 )glsl")
-BB_OPENGL_SHADER(bb_shader_fragment_3d_oit, 15963, 0xF4CA2CC8E3545C22ull, 'f', R"glsl(#version 430
+BB_OPENGL_SHADER(bb_shader_fragment_3d_oit, 15964, 0x5E24C2D3867ECE3Dull, 'f', R"glsl(#version 430
 
 struct _14
 {
@@ -3050,7 +3050,7 @@ void main()
     vec4 _2847 = vec4(_2839 + ((_31._m5.xyz - _2839) * ((clamp(((_33.x + ((length(_33.yzw) - _33.x) * _31._m4.w)) - _31._m4.x) / max(_31._m4.y - _31._m4.x, 9.9999997473787516355514526367188e-05), 0.0, 1.0) * _31._m4.z) * (1.0 - _38.y))), _2812.w);
     vec3 _2862 = clamp(_2847.xyz, vec3(0.0), vec3(1.0));
     float _2864 = clamp(_2847.w, 0.0, 1.0);
-    float _2865 = _2864 * exp2((min(_40.z - (_40.w * _33.x), 1.10000002384185791015625) - 1.0) * 11.0);
+    float _2865 = _2864 * exp2((clamp(_40.z - (_40.w * _33.x), 0.0, 1.10000002384185791015625) - 1.0) * 11.0);
     _21 = vec4((_2862 * _2865).x, (_2862 * _2865).y, (_2862 * _2865).z, _2865);
     _23 = vec4(_2864);
     _24 = vec4(_2862 * _2866, 1.0);
