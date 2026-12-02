@@ -400,6 +400,11 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			# No Vulkan driver is found, so that "auto" has to take the next renderer (OpenGL, which only Linux has).
 			set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY ENVIRONMENT "VK_DRIVER_FILES=/nonexistent" "VK_ICD_FILENAMES=/nonexistent")
 		endif()
+		if(_NAME STREQUAL "fail-graphics_window_thread_error")
+			# A window system that can not start, with the windows on their own thread: the error has to say why (#855). Later entries of
+			# ENVIRONMENT win, so this one is not headless.
+			set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY ENVIRONMENT "BLITZLLVM_HEADLESS=0" "BLITZLLVM_WINDOW_THREAD=1" "SDL_VIDEO_DRIVER=blitzllvm_no_such_driver")
+		endif()
 		# The Release and the Debug run of a program use the same files in tests/suite (suite_tmp_*) and ports, so they take turns.
 		set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY RESOURCE_LOCK "suite-${_NAME}")
 		if(_NAME STREQUAL "blitz3d_pick_large_meshes" OR _NAME STREQUAL "blitz3d_collision_large_meshes")
