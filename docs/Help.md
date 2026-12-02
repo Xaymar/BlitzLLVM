@@ -5,7 +5,7 @@
 
 Status: design for 2.1, implemented by the same pull request. The text of the wiki does not change.
 
-The help is the folder `help/` of every package (`<prefix>/share/doc/blitzllvm/help` in the Flatpak). `python3
+The help is the folder `help/` of every package (`<prefix>/share/doc/blitzllvm/help` in the macOS package). `python3
 tools/wiki/wiki.py help --out DIR` writes it from the same text as the wiki (`tools/wiki/text`, `tools/wiki/pages`,
 `tests/suite/functions.txt`), so it is built while packaging and never committed.
 

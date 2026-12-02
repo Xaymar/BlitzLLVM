@@ -160,14 +160,10 @@ the oldest and the newest clang we support (CI on Windows plus Irkela).
 The MSVC target (`--target=x86_64-pc-windows-msvc`) keeps the `inline` mode: its STL and the Windows SDK are not
 ours to ship, and the default Windows target is MinGW since #464.
 
-### Linux and Flatpak
+### Linux
 
-A developer build uses the system clang with the system's libstdc++ headers and glibc headers, which every clang
-install already has. The Flatpak ships the clang of `org.freedesktop.Sdk.Extension.llvm21`, whose version is fixed for a given SDK.
-So the Flatpak can later ship a *seed* entry: the runtime prepared by CI with exactly that clang, which blitzcc uses
-(read-only) when its key matches, so Flatpak users never wait for the one-time step. If the extension updates, the key
-no longer matches and the user's cache is used as everywhere else. The Flatpak's cache is
-`~/.var/app/com.xaymar.BlitzLLVM/cache`, which Flatpak sets as `XDG_CACHE_HOME` by itself.
+A developer build, the .tar.gz and the self-installing script all use the system clang with the system's libstdc++
+headers and glibc headers, which every clang install already has.
 
 ### macOS
 
@@ -375,7 +371,6 @@ One change per PR, in this order:
    falls back to `inline` (it checks for `include/c++/v1` in the sysroot).
 6. **CI**: the whole suite in `cached` mode; the cache folder kept between runs of a job.
 7. **Benchmarks** on the machines above, numbers into this document.
-8. Later: the Flatpak seed entry.
 
 ## Decisions
 

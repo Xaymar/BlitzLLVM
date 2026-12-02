@@ -26,7 +26,7 @@
 #   --relaxed             Build without what is optional (NASM, the HTML help, the Direct3D 11 shaders) when it is missing, instead of
 #                         failing as the nightly builds do.
 #   --system-libraries    Linux: let the dependencies come from the distribution where pkg-config finds them (BLITZ_SYSTEM_*=AUTO).
-#                         The default builds all of them from the submodules, like the Flatpaks.
+#                         The default builds all of them from the submodules, like the .tar.gz.
 #   --gpu-tests           Also register the tests that need a window and a GPU (-DBLITZ_TEST_GPU=ON).
 #   --version <A.B.C.D>   The version to build (default: from the commit date, see cmake/project_version.cmake).
 #   --fresh               Configure from scratch (cmake --fresh), forgetting the cached settings of the build directory.
