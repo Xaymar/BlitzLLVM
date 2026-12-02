@@ -284,8 +284,7 @@ namespace bb::gfx {
 		entry.sheet_h = sheet_h;
 		entry.first   = first;
 		if (auto_mid_handle) {
-			entry.handle_x = frame_w / 2;
-			entry.handle_y = frame_h / 2;
+			entry.handle = { frame_w / 2, frame_h / 2 };
 		}
 		if (active()) {
 			if (compressed) {
@@ -389,8 +388,7 @@ namespace bb::gfx {
 		e.frame_w = e.sheet_w = job->w;
 		e.frame_h = e.sheet_h = job->h;
 		if (job->mid) {
-			e.handle_x = job->w / 2;
-			e.handle_y = job->h / 2;
+			e.handle = { job->w / 2, job->h / 2 };
 		}
 		if (job->blocks.blocks) {
 			upload_compressed(e.image, e.set, job->blocks, g.sampler, false, false);
@@ -735,15 +733,13 @@ int32_t bb_image_height(int32_t handle)
 void bb_handle_image(int32_t handle, int32_t x, int32_t y)
 {
 	image_entry* e = need_image(handle, "HandleImage");
-	e->handle_x    = x;
-	e->handle_y    = y;
+	e->handle      = { x, y };
 }
 
 void bb_mid_handle(int32_t handle)
 {
 	image_entry* e = need_image(handle, "MidHandle");
-	e->handle_x    = e->frame_w / 2;
-	e->handle_y    = e->frame_h / 2;
+	e->handle      = { e->frame_w / 2, e->frame_h / 2 };
 }
 
 void bb_auto_mid_handle(int32_t on)
@@ -764,13 +760,13 @@ void bb_mask_image(int32_t handle, int32_t r, int32_t green, int32_t b)
 void bb_draw_image(int32_t handle, int32_t x, int32_t y, int32_t frame)
 {
 	image_entry* e = need_image(handle, "DrawImage");
-	draw_part(e, handle, x - e->handle_x, y - e->handle_y, 0, 0, e->frame_w, e->frame_h, frame, true);
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_w, e->frame_h, frame, true);
 }
 
 void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame)
 {
 	image_entry* e = need_image(handle, "DrawBlock");
-	draw_part(e, handle, x - e->handle_x, y - e->handle_y, 0, 0, e->frame_w, e->frame_h, frame, false);
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_w, e->frame_h, frame, false);
 }
 
 void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame)
@@ -860,8 +856,7 @@ void bb_resize_image(int32_t handle, float new_width, float new_height)
 		e->image = target;
 		bb::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
 	}
-	e->handle_x = e->handle_x * width / e->frame_w;
-	e->handle_y = e->handle_y * height / e->frame_h;
+	e->handle   = { e->handle.x * width / e->frame_w, e->handle.y * height / e->frame_h };
 	e->sheet_w  = sheet_w;
 	e->sheet_h  = sheet_h;
 	e->frame_w  = width;
@@ -985,12 +980,12 @@ int32_t bb_saves_failed(void)
 
 int32_t bb_image_x_handle(int32_t handle)
 {
-	return need_image(handle, "ImageXHandle")->handle_x;
+	return need_image(handle, "ImageXHandle")->handle.x;
 }
 
 int32_t bb_image_y_handle(int32_t handle)
 {
-	return need_image(handle, "ImageYHandle")->handle_y;
+	return need_image(handle, "ImageYHandle")->handle.y;
 }
 
 int32_t bb_rects_overlap(int32_t x1, int32_t y1, int32_t w1, int32_t h1, int32_t x2, int32_t y2, int32_t w2, int32_t h2)
@@ -1037,10 +1032,10 @@ static int32_t images_touch(int32_t first, int x1, int y1, int f1, int32_t secon
 	if ((f1 < 0) || (f1 >= a->frames) || (f2 < 0) || (f2 >= b->frames)) {
 		bb_runtime_error("The frame of the image does not exist.");
 	}
-	x1 -= a->handle_x;
-	y1 -= a->handle_y;
-	x2 -= b->handle_x;
-	y2 -= b->handle_y;
+	x1 -= a->handle.x;
+	y1 -= a->handle.y;
+	x2 -= b->handle.x;
+	y2 -= b->handle.y;
 	if ((x1 + a->frame_w <= x2) || (x1 >= x2 + b->frame_w) || (y1 + a->frame_h <= y2) || (y1 >= y2 + b->frame_h)) {
 		return 0;
 	}
@@ -1075,8 +1070,8 @@ static int32_t image_touches_rect(int32_t handle, int x, int y, int frame, int r
 	if ((frame < 0) || (frame >= e->frames)) {
 		bb_runtime_error("The frame of the image does not exist.");
 	}
-	x -= e->handle_x;
-	y -= e->handle_y;
+	x -= e->handle.x;
+	y -= e->handle.y;
 	if ((x + e->frame_w <= rx) || (x >= rx + rw) || (y + e->frame_h <= ry) || (y >= ry + rh)) {
 		return 0;
 	}
@@ -1123,8 +1118,7 @@ int32_t bb_copy_image(int32_t handle)
 	copy.sheet_w  = e->sheet_w;
 	copy.sheet_h  = e->sheet_h;
 	copy.first    = e->first;
-	copy.handle_x = e->handle_x;
-	copy.handle_y = e->handle_y;
+	copy.handle   = e->handle;
 	copy.mask     = e->mask;
 	copy.masked = e->masked;
 	if (pixels) {
@@ -1156,7 +1150,7 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 	inverse[1][1] = dt * m[0][0];
 
 	// Where the corners of a frame go.
-	float ox = float(e->handle_x), oy = float(e->handle_y);
+	float   ox = float(e->handle.x), oy = float(e->handle.y);
 	vector4 cx = { -ox, float(e->frame_w) - ox, float(e->frame_w) - ox, -ox };
 	vector4 cy = { -oy, -oy, float(e->frame_h) - oy, float(e->frame_h) - oy };
 	float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
@@ -1236,8 +1230,7 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 	e->frame_w  = iw;
 	e->frame_h  = ih;
 	e->first    = 0;
-	e->handle_x = int(-minx);
-	e->handle_y = int(-miny);
+	e->handle   = { int(-minx), int(-miny) };
 	image_generation++;
 }
 
