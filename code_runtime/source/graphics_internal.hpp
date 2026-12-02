@@ -288,7 +288,7 @@ namespace bb::gfx {
 		// Input
 		bool    keys[key_count]     = {};
 		int     key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
-		int     mouse_x = 0, mouse_y = 0;
+		int32_vector2_t mouse_position      = { 0, 0 }; // In the coordinates of the program (MouseX, MouseY).
 		bool    mouse[6]      = {};
 		int     mouse_hits[6] = {}; // The same for the mouse buttons.
 		int     last_char     = 0;
