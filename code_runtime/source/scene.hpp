@@ -273,13 +273,14 @@ namespace bb {
 		// a loop of VertexCoords or VertexNormal stores them on every call, and on Zen 3 a byte store costs much more than a dword store there.
 		uint32_t bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
 		vector3  bound_min = { 0, 0, 0 }, bound_max = { 0, 0, 0 };
-		bool     painted = false;
-		material paint;
+		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a vector4).
 		int      lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
+		bool     painted = false;
+		bool     has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
+		material paint;
 
 		vertex_array     vertices;
 		second_array     second;             // One for each vertex while has_second: see vertex3d_second.
-		bool             has_second = false; // The surface keeps a second set of texture coordinates of its own.
 		buffer<uint32_t> indices;
 
 		int refs = 1; // Copies of an entity share its surfaces.
@@ -389,6 +390,9 @@ namespace bb {
 		float cam_near = 1, cam_far = 1000, cam_zoom = 1;
 		vector3 cam_color = { 0, 0, 0 };
 		bool  cam_clear_color = true, cam_clear_depth = true;
+		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
+		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
+		int8_t  cam_antialias       = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
 		int   cam_viewport[4] = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
 		int   cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
 		int   cam_cull_flags = 1; // CameraCulling: 1 = frustum culling, 0 = none. Default 1. The other bits are ignored.
@@ -396,15 +400,13 @@ namespace bb {
 		int   cam_buffer = 0;      // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
 		bool  cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
 		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
+		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
+		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
 		matrix4x4 cam_view_matrix       = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
 		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
 		int   cam_clip_enabled      = 0;    // SetCameraClipPlaneEnabled: one bit for each plane.
-		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
-		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
 		uint8_t cam_stencil_value   = 0;
-		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
-		int8_t  cam_antialias       = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
 		int   fog_mode = 0;       // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1, fog_far = 1000;
 		vector3 fog_color = { 0, 0, 0 };
@@ -456,9 +458,10 @@ namespace bb {
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
 		quaternion capt_rot = quaternion::identity();
-		vector4 capt_color = { 1, 1, 1, 1 };
+		// Before capt_color, which is aligned to 16: these two fill the 8 bytes after capt_rot.
 		float sprite_angle    = 0;
 		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
+		vector4 capt_color = { 1, 1, 1, 1 };
 		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		// SetEntityStencil, SetEntityStencilBack: the stencil test and operations of the front ([0]) and back ([1]) faces, in the numbers of the commands
 		// (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere is no stencil at all.
@@ -467,6 +470,9 @@ namespace bb {
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
 		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess (PaintEntity all four), see entity_overrides.
+		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
+		// Here in the 2 bytes after overrides, so the entity ends at 576 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
+		int8_t lighting = -1;
 		float shininess = 0;
 		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
 		buffer<surface*> surfaces;
@@ -491,8 +497,6 @@ namespace bb {
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
 		uint64_t light_channel = ~uint64_t(0);
 
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
-		int8_t lighting = -1;
 	};
 
 	/** Highest entity handle in use. Handles start at 1. */
