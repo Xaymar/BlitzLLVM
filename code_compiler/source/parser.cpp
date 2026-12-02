@@ -195,7 +195,8 @@ bool blitz::parser::is_symbol(blitz::token const& token, const char* symbol) con
 
 bool blitz::parser::is_terminator(blitz::token const& token) const
 {
-	return (token.type == blitz::token::variant::NEWLINE) || (token.type == blitz::token::variant::SEPARATOR) || (token.type == blitz::token::variant::ENDOFFILE) || is_keyword(token, "else");
+	return (token.type == blitz::token::variant::NEWLINE) || (token.type == blitz::token::variant::SEPARATOR) || (token.type == blitz::token::variant::ENDOFFILE) || is_keyword(token, "else")
+	       || is_keyword(token, "elseif");
 }
 
 bool blitz::parser::adjacent(blitz::token const& lhs, blitz::token const& rhs) const
