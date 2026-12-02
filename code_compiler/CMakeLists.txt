@@ -524,6 +524,19 @@ if(Python3_FOUND)
 	set_tests_properties(procutil PROPERTIES TIMEOUT 300)
 endif()
 
+# Timers keep ticking when the time of the system jumps back (tests/timer): a library loaded with LD_PRELOAD sets the
+# clock back an hour while the program waits for its ticks. Only where LD_PRELOAD works like that, on Linux.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	add_library(timer_clock_jump MODULE "${TEST_DIRECTORY}/timer/clock_jump.c")
+	target_link_libraries(timer_clock_jump PRIVATE ${CMAKE_DL_LIBS})
+	set_target_properties(timer_clock_jump PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/timer")
+	add_test(NAME timer-clock-jump-compile COMMAND ${PROJECT_NAME} -q "${TEST_DIRECTORY}/timer/clock_jump.bb" -o "${PROJECT_BINARY_DIR}/timer/clock_jump")
+	set_tests_properties(timer-clock-jump-compile PROPERTIES FIXTURES_SETUP timer-clock-jump)
+	add_test(NAME timer-clock-jump COMMAND "${PROJECT_BINARY_DIR}/timer/clock_jump")
+	set_tests_properties(timer-clock-jump PROPERTIES FIXTURES_REQUIRED timer-clock-jump TIMEOUT 30
+		ENVIRONMENT "LD_PRELOAD=$<TARGET_FILE:timer_clock_jump>")
+endif()
+
 # The microbenchmarks (benchmarks/micro_*.bb) have to compile, so that none of them breaks without anyone noticing when a builtin changes.
 # With the GPU tests they also run once, with short passes, so that none of them stops with an error.
 if(Python3_FOUND)

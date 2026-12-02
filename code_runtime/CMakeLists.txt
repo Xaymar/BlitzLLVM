@@ -44,6 +44,7 @@ target_sources(blitzrt PRIVATE
 	"source/blitz32.h"
 	"source/runtime_strings.c"
 	"source/runtime_system.c"
+	"source/timers.c"
 	"source/text_1252.h"
 	"source/text_1252.c"
 	"source/runtime_internal.h"
