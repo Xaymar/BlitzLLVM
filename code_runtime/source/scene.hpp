@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "math_int_vector.hpp"
 #include "math_matrix.hpp"
 #include "math_quaternion.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
@@ -35,6 +36,7 @@
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace bb {
+	using blitzllvm::int32_rect_t;
 	using blitzllvm::matrix3x3;
 	using blitzllvm::matrix4x4;
 	using blitzllvm::quaternion;
@@ -393,7 +395,7 @@ namespace bb {
 		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
 		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
 		int8_t  cam_antialias       = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
-		int   cam_viewport[4] = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
+		int32_rect_t cam_viewport = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
 		int   cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
 		int   cam_cull_flags = 1; // CameraCulling: 1 = frustum culling, 0 = none. Default 1. The other bits are ignored.
 		int   cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.

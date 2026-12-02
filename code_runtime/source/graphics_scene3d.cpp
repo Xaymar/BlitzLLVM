@@ -3305,10 +3305,9 @@ namespace bb::gfx {
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
 	static bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int32_rect_t& viewport)
 	{
-		viewport.x = cam.cam->cam_viewport[0];
-		viewport.y = cam.cam->cam_viewport[1];
-		viewport.w = cam.cam->cam_viewport[2] < 0 ? buffer_w : cam.cam->cam_viewport[2];
-		viewport.h = cam.cam->cam_viewport[3] < 0 ? buffer_h : cam.cam->cam_viewport[3];
+		viewport = cam.cam->cam_viewport;
+		if (viewport.w < 0) { viewport.w = buffer_w; }
+		if (viewport.h < 0) { viewport.h = buffer_h; }
 		if (viewport.x < 0) { viewport.w += viewport.x; viewport.x = 0; }
 		if (viewport.y < 0) { viewport.h += viewport.y; viewport.y = 0; }
 		if (viewport.x + viewport.w > buffer_w) { viewport.w = buffer_w - viewport.x; }
