@@ -154,15 +154,15 @@ namespace blitzllvm {
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
 	[[gnu::always_inline]] inline matrix4x4 operator*(matrix4x4 const& a, matrix4x4 const& b)
 	{
+		float4    c0 = simd::load4(a.values), c1 = simd::load4(a.values + 4), c2 = simd::load4(a.values + 8), c3 = simd::load4(a.values + 12);
 		matrix4x4 r;
 		for (int c = 0; c < 4; c++) {
-			for (int row = 0; row < 4; row++) {
-				float sum = 0;
-				for (int k = 0; k < 4; k++) {
-					sum += a[k * 4 + row] * b[c * 4 + k];
-				}
-				r[c * 4 + row] = sum;
-			}
+			float4 sum = {};
+			sum += c0 * simd::splat(b[c * 4]);
+			sum += c1 * simd::splat(b[c * 4 + 1]);
+			sum += c2 * simd::splat(b[c * 4 + 2]);
+			sum += c3 * simd::splat(b[c * 4 + 3]);
+			simd::store4(r.values + c * 4, sum);
 		}
 		return r;
 	}
