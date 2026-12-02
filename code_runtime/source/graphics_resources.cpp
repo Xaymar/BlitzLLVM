@@ -924,7 +924,7 @@ namespace bb::gfx {
 		}
 		uint64_t pixels = uint64_t(g.width) * g.height;
 		int      oit    = oit_mode();
-		int      aa     = antialias_mode();
+		int      aa     = antialias_most();
 		if ((pixels == last_size) && (oit == last_oit) && (aa == last_aa)) {
 			return;
 		}
