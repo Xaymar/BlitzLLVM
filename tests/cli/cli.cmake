@@ -2830,6 +2830,20 @@ elseif(CASE STREQUAL "utf8_source")
 	expect_ok()
 	expect_ir("${WORK}/include.ll" "c\"\\80\\00\"")
 
+	# The same name from a file saved as Windows-1252 (DF is ß) is that file too, with a backslash like on Windows. Before, the
+	# bytes were taken in the code page of the system, which threw (and stopped blitzcc) where Windows uses UTF-8 for it.
+	file(MAKE_DIRECTORY "${WORK}/Partikel")
+	file(WRITE "${WORK}/Partikel/Ruß.bb" "Global russ$ = \"ok\"\n")
+	string(ASCII 223 _SZ)
+	file(WRITE "${WORK}/include_1252.bb" "Include \"Partikel\\Ru${_SZ}.bb\"\nPrint russ\n")
+	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include_1252.bb" -o "${WORK}/include_1252.ll")
+	expect_ok()
+	expect_ir("${WORK}/include_1252.ll" "c\"ok\\00\"")
+	file(WRITE "${WORK}/include_utf8.bb" "Include \"Partikel\\Ruß.bb\"\nPrint russ\n")
+	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include_utf8.bb" -o "${WORK}/include_utf8.ll")
+	expect_ok()
+	expect_ir("${WORK}/include_utf8.ll" "c\"ok\\00\"")
+
 elseif(CASE STREQUAL "help")
 	blitzcc(--help)
 	expect_ok()
