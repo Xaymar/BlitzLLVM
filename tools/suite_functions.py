@@ -76,6 +76,7 @@ EXTENDED = {
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).
 EXTENSIONS = {
+    "cameradither": ("blitz3d", "CameraDither(camera:Int32, mode:Int32)"),
     "setgraphicsrefreshrate": ("graphics", "SetGraphicsRefreshRate(rate:Float32)"),
     "getgraphicsrefreshrate": ("graphics", "GetGraphicsRefreshRate:Float32()"),
     "entitylightchannel": ("blitz3d", "EntityLightChannel(entity:Int32, channel:Int32)"),

@@ -443,7 +443,7 @@ namespace bb::gfx {
 		const vector2 limits = { wide ? -65504.0f : 0.0f, wide ? 65504.0f : 1.0f };
 		// Only a target of 8 bits per color or less is dithered here (the packed buffers of 16, 15 and 12 bits by a step of their own, see below):
 		// deeper buffers keep what the shader makes, and the picture that is shown dithers when it turns them into 8 bits (see apply_gamma).
-		k.dither = (dither_code() > 0.0f) && ((color_format == bb::rhi::format::rgba8) || packed_layout_of(color_format));
+		k.dither = dither_pipelines() && ((color_format == bb::rhi::format::rgba8) || packed_layout_of(color_format));
 		// With a Graphics of depth 8 the shader makes the color into the nearest of the palette once it has lit, fogged, dithered (and blended, if it does).
 		k.palette      = (g.buffer_depth == 8);
 		k.bayer_levels = float(bayer_levels());
@@ -3472,7 +3472,7 @@ namespace bb::gfx {
 		data.projection[0] = lens.near_plane;
 		data.projection[1] = lens.far_plane;
 		data.projection[2] = lens.ortho ? 1.0f : 0.0f;
-		data.projection[3] = dither_code();
+		data.projection[3] = dither_code(cam.cam->cam_dither);
 		data.dither = {};
 		dither_steps(data.dither.data());
 		memset(data.eye.data(), 0, sizeof(float) * 3);
@@ -4220,6 +4220,19 @@ void bb_set_camera_stencil_clear(int32_t camera, int32_t clear, int32_t value)
 	}
 	cam->cam->cam_stencil_clear = clear != 0;
 	cam->cam->cam_stencil_value = uint8_t(value);
+}
+
+// CameraDither camera, mode: whether the 3D drawing of the camera gets the noise of Dither. 0 is off, 1 on, and -1 (what a camera starts
+// with) does what Dither says. So a camera that draws something where noise is not seen (a HUD, a minimap) can leave it out while
+// the others keep it, or the other way around. The shown picture keeps its noise from Dither. Takes effect with the next RenderWorld.
+void bb_camera_dither(int32_t camera, int32_t mode)
+{
+	bb::entity* cam = need_camera(camera, "CameraDither");
+	int         set = (mode < 0) ? -1 : ((mode == 0) ? 0 : 1); // Any other value is on, as for Dither.
+	cam->cam->cam_dither = int8_t(set);
+	if (set == 1) {
+		camera_dither_on();
+	}
 }
 
 // RenderWorld: draws everything the cameras see into the current buffer.

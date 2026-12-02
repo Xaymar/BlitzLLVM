@@ -612,6 +612,7 @@
 		{ "SetCameraClipPlaneEnabled", "bb_set_camera_clip_plane_enabled", 'v', "iii", 3, {}, false, "camera,index,enabled" },
 		{ "GetCameraClipPlaneEnabled", "bb_get_camera_clip_plane_enabled", 'i', "ii", 2, {}, false, "camera,index" },
 		{ "SetCameraStencil", "bb_set_camera_stencil", 'v', "ii", 2, {}, false, "camera,enabled" },
+		{ "CameraDither", "bb_camera_dither", 'v', "ii", 2, {}, false, "camera,mode" },
 		{ "GetCameraStencil", "bb_get_camera_stencil", 'i', "i", 1, {}, false, "camera" },
 		{ "SetCameraStencilClear", "bb_set_camera_stencil_clear", 'v', "iii", 2, { 0, 0, 0 }, false, "camera,clear,value" },
 		// 3D: Lights

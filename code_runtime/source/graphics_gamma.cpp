@@ -36,6 +36,7 @@ namespace {
 	int   dither_moves = -1; // Whether the noise moves from frame to frame (DitherTemporal): -1 until BLITZLLVM_DITHER_TEMPORAL was read.
 	int   bayer   = 0;     // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
 	int   dither  = 0;     // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
+	bool  camera_dither = false; // CameraDither turned a camera on: the 3D pipelines keep the code of the noise from then on, whatever Dither is.
 
 	// The palette of a Graphics with a depth of 8: the colors that can be shown, and the nearest of them for every color of 6 bits per channel (the lookup texture).
 	uint8_t         palette[256][3];
@@ -265,6 +266,29 @@ namespace bb::gfx {
 	float dither_code()
 	{
 		return (dither > 0) ? 1.0f + dither_shift() : 0.0f;
+	}
+
+	float dither_code(int camera_mode)
+	{
+		int level = (camera_mode < 0) ? dither : camera_mode;
+		return (level > 0) ? 1.0f + dither_shift() : 0.0f;
+	}
+
+	bool dither_pipelines()
+	{
+		return (dither > 0) || camera_dither;
+	}
+
+	void camera_dither_on()
+	{
+		if (camera_dither) {
+			return;
+		}
+		bool was      = dither_pipelines();
+		camera_dither = true;
+		if (!was && g.created && !g.headless) {
+			rebuild_pipelines_3d(); // The pipelines did not have the code of the noise.
+		}
 	}
 
 	int bayer_levels()
@@ -530,10 +554,11 @@ void bb_dither(int32_t enable)
 {
 	int level = (enable == 0) ? 0 : 1; // Every other value is on, as it was.
 	if (level != dither) {
-		dither  = level;
-		changed = true;
-		if (g.created && !g.headless) {
-			rebuild_pipelines_3d(); // Whether the shader dithers is a constant of the pipelines.
+		bool was = dither_pipelines();
+		dither   = level;
+		changed  = true;
+		if ((was != dither_pipelines()) && g.created && !g.headless) {
+			rebuild_pipelines_3d(); // Whether the shader has the code of the noise is a constant of the pipelines.
 		}
 	}
 }

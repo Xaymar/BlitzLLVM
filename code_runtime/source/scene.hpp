@@ -403,6 +403,7 @@ namespace bb {
 		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
 		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
 		uint8_t cam_stencil_value   = 0;
+		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
 		int   fog_mode = 0;       // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1, fog_far = 1000;
 		vector3 fog_color = { 0, 0, 0 };

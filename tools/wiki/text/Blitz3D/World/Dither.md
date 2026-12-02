@@ -6,4 +6,6 @@ Switches dithering on or off, which hides banding in gradients. With Dither on, 
 
 Dither 2 was a BlitzLLVM extension that blended in the fragment shader; it was removed, and 2 is the same as 1 now. A 10 or 16 bit buffer ([Graphics3D](Graphics3D) depths 30 and 64) is the way to get less banding out of blending. With the depths 16, 15 and 12 of [Graphics3D](Graphics3D) the noise of 3D drawing is one step of the 5, 6 or 4 bits that the buffer has, and with the depth 8 the shader adds noise of one step of the palette ([GraphicsPalette](GraphicsPalette)) after lighting and fog, before the nearest color is picked.
 
+[CameraDither](CameraDither) sets the noise of 3D drawing for one camera instead, so that a camera that does not need it can skip it, or only one camera gets it; the noise of the shown picture stays with Dither.
+
 @param enable  0 (False) not to dither, 1 or more (True) to dither. It is off by default, and unlike in the original it does not matter which color depth was asked for.
