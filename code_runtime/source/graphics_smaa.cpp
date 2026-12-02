@@ -25,6 +25,7 @@
 #include <cmath>
 
 using namespace bb::gfx;
+using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
@@ -320,7 +321,7 @@ namespace {
 		}
 	}
 
-	void begin_pass(gpu_image& image, bb::rhi::rect area, bool clear, bool load = false)
+	void begin_pass(gpu_image& image, int32_rect_t area, bool clear, bool load = false)
 	{
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(image.view);
@@ -332,10 +333,7 @@ namespace {
 		pass.viewport[1]    = float(area.y);
 		pass.viewport[2]    = float(area.w);
 		pass.viewport[3]    = float(area.h);
-		pass.scissor[0]     = area.x;
-		pass.scissor[1]     = area.y;
-		pass.scissor[2]     = area.w;
-		pass.scissor[3]     = area.h;
+		pass.scissor        = area;
 		bb::rhi::begin_pass(pass);
 	}
 
@@ -482,7 +480,7 @@ namespace bb::gfx {
 			c.subsample[0] = c.subsample[1] = c.subsample[2] = r.phase ? 2.0f : 1.0f;
 			memcpy(c.reproject.data(), r.reproject.data(), sizeof(c.reproject));
 		}
-		bb::rhi::rect whole = { 0, 0, r.w, r.h };
+		int32_rect_t whole = { 0, 0, r.w, r.h };
 
 		// Edges, then the weights of the blend along them.
 		transition(s.edges, bb::rhi::image_state::color_target);
@@ -512,7 +510,7 @@ namespace bb::gfx {
 			barrier(depth.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
 		}
 		format_pipelines& p = pipelines_for(target.image->format);
-		bb::rhi::rect          area = { r.x, r.y, r.w, r.h };
+		int32_rect_t      area = { r.x, r.y, r.w, r.h };
 		if (!r.temporal) {
 			transition(*target.image, bb::rhi::image_state::color_target);
 			bb::rhi::pass_desc pass;
@@ -524,10 +522,7 @@ namespace bb::gfx {
 			pass.viewport[1]    = float(r.y);
 			pass.viewport[2]    = float(r.w);
 			pass.viewport[3]    = float(r.h);
-			pass.scissor[0]     = r.x;
-			pass.scissor[1]     = r.y;
-			pass.scissor[2]     = r.w;
-			pass.scissor[3]     = r.h;
+			pass.scissor        = { r.x, r.y, r.w, r.h };
 			bb::rhi::begin_pass(pass);
 			draw_pass(p.blend, s.blend_set, c);
 		} else {
@@ -549,10 +544,7 @@ namespace bb::gfx {
 			pass.viewport[1]    = float(r.y);
 			pass.viewport[2]    = float(r.w);
 			pass.viewport[3]    = float(r.h);
-			pass.scissor[0]     = r.x;
-			pass.scissor[1]     = r.y;
-			pass.scissor[2]     = r.w;
-			pass.scissor[3]     = r.h;
+			pass.scissor        = { r.x, r.y, r.w, r.h };
 			bb::rhi::begin_pass(pass);
 			c.resolve[2] = dither_for_pass;
 			draw_pass(p.resolve, s.resolve_set[s.current], c);

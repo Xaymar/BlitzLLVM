@@ -413,8 +413,8 @@ namespace bb::gfx {
 		pass.height         = scrgb.height;
 		pass.viewport[2]    = float(scrgb.width);
 		pass.viewport[3]    = float(scrgb.height);
-		pass.scissor[2]     = int32_t(scrgb.width);
-		pass.scissor[3]     = int32_t(scrgb.height);
+		pass.scissor.w      = int32_t(scrgb.width);
+		pass.scissor.h      = int32_t(scrgb.height);
 		bb::rhi::begin_pass(pass);
 		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
 		bb::rhi::bind_group(layout, 0, set);

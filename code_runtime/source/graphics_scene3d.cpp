@@ -33,6 +33,7 @@
 extern "C" int32_t bb_is_debug(void);
 
 using namespace bb::gfx;
+using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
@@ -983,7 +984,7 @@ namespace bb::gfx {
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
 		bb::rhi::viewport viewport = { float(scene.x) + 0.5f, float(scene.y) + 0.5f, float(scene.w), float(scene.h) };
-		bb::rhi::rect   scissor  = { scene.x, scene.y, scene.w, scene.h };
+		int32_rect_t      scissor  = { scene.x, scene.y, scene.w, scene.h };
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
@@ -1002,10 +1003,7 @@ namespace bb::gfx {
 		info.viewport[1]    = viewport.y;
 		info.viewport[2]    = viewport.w;
 		info.viewport[3]    = viewport.h;
-		info.scissor[0]     = scene.x;
-		info.scissor[1]     = scene.y;
-		info.scissor[2]     = scene.w;
-		info.scissor[3]     = scene.h;
+		info.scissor        = scissor;
 		// The stencil state that the backend has: every pass starts without one.
 		bb::rhi::stencil_state bound_stencil;
 		auto use_stencil = [&](bb::rhi::stencil_state const& wanted) {

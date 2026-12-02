@@ -1722,7 +1722,7 @@ namespace bb::rhi::vulkan {
 		}
 		vkCmdBeginRendering(gfx::vkd.cmd, &info);
 		set_viewport(desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3]);
-		set_scissor(desc.scissor[0], desc.scissor[1], desc.scissor[2], desc.scissor[3]);
+		set_scissor(desc.scissor.x, desc.scissor.y, desc.scissor.w, desc.scissor.h);
 	}
 
 	void end_pass()

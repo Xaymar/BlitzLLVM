@@ -21,9 +21,11 @@
 #include <functional>
 #include <vector>
 
+#include "math_int_vector.hpp"
 #include "math_vector.hpp"
 
 namespace bb::rhi {
+	using blitzllvm::int32_rect_t;
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
 	using blitzllvm::vector4;
@@ -458,7 +460,7 @@ namespace bb::rhi {
 		pass_attachment colors[4];
 		pass_attachment depth;
 		vector4         viewport = { 0, 0, 0, 0 }; // x, y, width, height.
-		int32_t         scissor[4]  = { 0, 0, 0, 0 }; // x, y, width, height.
+		int32_rect_t    scissor     = {};
 		uint32_t        color_count = 0;
 		uint32_t        width = 0, height = 0;      // The area of the images.
 		bool            has_depth = false;
@@ -469,10 +471,7 @@ namespace bb::rhi {
 	void begin_pass(const pass_desc& desc);
 	void end_pass();
 
-	/** A rectangle of pixels, and one of a viewport. */
-	struct rect {
-		int32_t x = 0, y = 0, w = 0, h = 0;
-	};
+	/** A rectangle of a viewport (in pixels, as floats); one of whole pixels is an int32_rect_t. */
 	struct viewport {
 		float x = 0, y = 0, w = 0, h = 0;
 	};
