@@ -138,11 +138,11 @@ namespace bb::gui {
 		if (!g->surface) {
 			return;
 		}
-		if (g->min_w || g->min_h) {
-			bb_gui_window_min_size(g->surface, g->min_w, g->min_h);
+		if (g->min_size.x || g->min_size.y) {
+			bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
 		}
-		if (g->max_w || g->max_h) {
-			bb_gui_window_max_size(g->surface, g->max_w, g->max_h);
+		if (g->max_size.x || g->max_size.y) {
+			bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
 		}
 		if (g->maximized) {
 			bb_gui_window_state(g->surface, 2);
@@ -268,17 +268,17 @@ void bb_set_status_text(int32_t handle, const char* text)
 void bb_set_window_size_limit(int32_t handle, int32_t min_w, int32_t min_h, int32_t max_w, int32_t max_h)
 {
 	gadget* g = need_kind(handle, K_WINDOW, "SetWindowSizeLimit");
-	g->min_w  = min_w > 0 ? min_w : 0;
-	g->min_h  = min_h > 0 ? min_h : 0;
-	g->max_w  = max_w > 0 ? max_w : 0;
-	g->max_h  = max_h > 0 ? max_h : 0;
+	g->min_size.x  = min_w > 0 ? min_w : 0;
+	g->min_size.y  = min_h > 0 ? min_h : 0;
+	g->max_size.x  = max_w > 0 ? max_w : 0;
+	g->max_size.y  = max_h > 0 ? max_h : 0;
 	if (g->surface) {
-		bb_gui_window_min_size(g->surface, g->min_w, g->min_h);
-		bb_gui_window_max_size(g->surface, g->max_w, g->max_h);
+		bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
+		bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
 	}
-	int w = g->shape.w < g->min_w ? g->min_w : g->shape.w, h = g->shape.h < g->min_h ? g->min_h : g->shape.h;
-	w     = (g->max_w && (w > g->max_w)) ? g->max_w : w;
-	h     = (g->max_h && (h > g->max_h)) ? g->max_h : h;
+	int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
+	w     = (g->max_size.x && (w > g->max_size.x)) ? g->max_size.x : w;
+	h     = (g->max_size.y && (h > g->max_size.y)) ? g->max_size.y : h;
 	if ((w != g->shape.w) || (h != g->shape.h)) {
 		set_shape(handle, g->shape.x, g->shape.y, w, h);
 	}
@@ -287,13 +287,13 @@ void bb_set_window_size_limit(int32_t handle, int32_t min_w, int32_t min_h, int3
 void bb_set_min_window_size(int32_t handle, int32_t w, int32_t h)
 {
 	gadget* g = need_kind(handle, K_WINDOW, "SetMinWindowSize");
-	g->min_w  = w >= 0 ? w : g->shape.w;
-	g->min_h  = h >= 0 ? h : g->shape.h;
+	g->min_size.x  = w >= 0 ? w : g->shape.w;
+	g->min_size.y  = h >= 0 ? h : g->shape.h;
 	if (g->surface) {
-		bb_gui_window_min_size(g->surface, g->min_w, g->min_h);
+		bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
 	}
-	if ((g->shape.w < g->min_w) || (g->shape.h < g->min_h)) {
-		set_shape(handle, g->shape.x, g->shape.y, g->shape.w < g->min_w ? g->min_w : g->shape.w, g->shape.h < g->min_h ? g->min_h : g->shape.h);
+	if ((g->shape.w < g->min_size.x) || (g->shape.h < g->min_size.y)) {
+		set_shape(handle, g->shape.x, g->shape.y, g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h);
 	}
 }
 

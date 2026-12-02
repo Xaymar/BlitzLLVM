@@ -892,7 +892,7 @@ namespace bb::gui {
 		{
 			int dx = x - drag.ox, dy = y - drag.oy;
 			int nx = drag.x, ny = drag.y, nw = drag.w, nh = drag.h;
-			int min_w = w.min_w > 100 ? w.min_w : 100, min_h = w.min_h > 40 ? w.min_h : 40;
+			int min_w = w.min_size.x > 100 ? w.min_size.x : 100, min_h = w.min_size.y > 40 ? w.min_size.y : 40;
 			if (drag.edges & 1) {
 				nw = drag.w - dx;
 				if (nw < min_w) nw = min_w;

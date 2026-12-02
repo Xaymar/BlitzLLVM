@@ -624,18 +624,18 @@ void bb_set_gadget_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_
 			g->maximized = g->minimized = false;
 		}
 		// A window can't be made smaller than SetMinWindowSize says, which is the size with the frame.
-		if (w < g->min_w) {
-			w = g->min_w;
+		if (w < g->min_size.x) {
+			w = g->min_size.x;
 		}
-		if (h < g->min_h) {
-			h = g->min_h;
+		if (h < g->min_size.y) {
+			h = g->min_size.y;
 		}
 		// Nor bigger than SetWindowSizeLimit says.
-		if (g->max_w && (w > g->max_w)) {
-			w = g->max_w;
+		if (g->max_size.x && (w > g->max_size.x)) {
+			w = g->max_size.x;
 		}
-		if (g->max_h && (h > g->max_h)) {
-			h = g->max_h;
+		if (g->max_size.y && (h > g->max_size.y)) {
+			h = g->max_size.y;
 		}
 	}
 	set_shape(handle, x, y, w, h);

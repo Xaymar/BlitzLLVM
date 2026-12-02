@@ -180,8 +180,8 @@ namespace bb::gui {
 		int  picture = 0, picture_w = 0, picture_h = 0;
 		int  menu = 0;
 		char* status = nullptr;
-		int  min_w = 0, min_h = 0;
-		int  max_w = 0, max_h = 0; // SetWindowSizeLimit; 0 is no limit.
+		int32_vector2_t min_size = {};
+		int32_vector2_t max_size = {}; // SetWindowSizeLimit; 0 is no limit.
 		bool minimized = false, maximized = false;
 		int32_rect_t restore = {};
 
