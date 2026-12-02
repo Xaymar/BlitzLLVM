@@ -15,7 +15,7 @@ FILES="$(gh api --paginate "repos/${GH_REPO}/pulls/${NUMBER}/files" --jq '.[] | 
 [ -n "$FILES" ] || { echo true; exit 0; }
 
 # Only what changes the binaries or the packages (the Linux installer and the macOS package are made from packaging/, the icon of the Windows files from media/windows/). Documentation, the wiki, the tests, the tools and the game in third_party/Stranded2 (used by the benchmarks and the tests) do not.
-if printf '%s\n' "$FILES" | grep -v -E '^third_party/Stranded2/' | grep -q -E '^(code_compiler/|code_runtime/|cmake/|third_party/|CMakeLists\.txt$|CMakePresets\.json$|\.gitmodules$|LICENSE\.adoc$|packaging/|media/windows/|media/icon-128\.png$|\.github/scripts/check-licenses\.sh$|\.github/workflows/(build|build-platforms)\.yml$)'; then
+if printf '%s\n' "$FILES" | grep -v -E '^third_party/Stranded2/' | grep -q -E '^(code_compiler/|code_runtime/|cmake/|third_party/|CMakeLists\.txt$|CMakePresets\.json$|\.gitmodules$|LICENSE\.adoc$|packaging/|media/windows/|\.github/scripts/check-licenses\.sh$|\.github/workflows/(build|build-platforms)\.yml$)'; then
   echo true
 else
   echo false
