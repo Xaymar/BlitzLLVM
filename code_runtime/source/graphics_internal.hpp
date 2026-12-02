@@ -1198,9 +1198,10 @@ namespace bb::gfx {
 	void free_picture(picture& p);
 	/** An animated picture (GIF, animated WebP or AVIF) with its frames packed into a grid sheet. */
 	struct animation_sheet {
-		picture sheet;
-		int     frames = 0, frame_w = 0, frame_h = 0;
-		int*    delays = nullptr; // malloc'ed, one in milliseconds for each frame.
+		picture         sheet;
+		int             frames     = 0;
+		int32_vector2_t frame_size = {};
+		int*            delays     = nullptr; // malloc'ed, one in milliseconds for each frame.
 	};
 	/** Whether the file starts like a picture that can hold several frames. */
 	bool animation_possible(const uint8_t* data, size_t size);

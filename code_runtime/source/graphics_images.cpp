@@ -585,7 +585,7 @@ int32_t bb_load_anim_image(const char* file, int32_t frame_w, int32_t frame_h, i
 				bb_free(animation.delays);
 				return 0;
 			}
-			int32_t handle = make_image(w, h, animation.frame_w, animation.frame_h, animation.frames, 0, pixels);
+			int32_t handle = make_image(w, h, animation.frame_size.x, animation.frame_size.y, animation.frames, 0, pixels);
 			bb_free(pixels);
 			if (image_entry* e = image_of(handle)) {
 				e->delays = animation.delays;

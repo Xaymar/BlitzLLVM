@@ -1011,7 +1011,7 @@ int32_t bb_load_anim_texture(const char* file, int32_t flags, int32_t width, int
 			int32_t handle = texture_from_picture(file, bb_filter_texture_flags(file, flags), animation.sheet);
 			if (texture_entry* t = handle ? texture_of(handle) : nullptr) {
 				t->frames  = animation.frames;
-				t->frame_size = { animation.frame_w, animation.frame_h };
+				t->frame_size = animation.frame_size;
 				t->delays  = animation.delays;
 				texture_into_layers(*t);
 			} else {

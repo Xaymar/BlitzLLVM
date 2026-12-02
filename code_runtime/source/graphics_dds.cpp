@@ -1035,8 +1035,7 @@ namespace bb::gfx {
 						out.sheet.height    = sheet->h;
 						out.sheet.has_alpha = alpha;
 						out.frames          = n;
-						out.frame_w         = w;
-						out.frame_h         = h;
+						out.frame_size      = { w, h };
 						done                = 1;
 					} else {
 						bb_free(out.delays);
