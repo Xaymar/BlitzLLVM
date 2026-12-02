@@ -623,6 +623,16 @@ int32_t bb_wait_process(int32_t process, int32_t timeout)
 #endif
 }
 
+// The id the system gave the program, for logs and other tools.
+int32_t bb_process_id(int32_t process)
+{
+	process_pipes* p = process_of(process, "ProcessID");
+#if defined(_WIN32)
+	return int32_t(GetProcessId(p->process));
+#else
+	return int32_t(p->pid);
+#endif
+}
 
 // How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
 // timers and objects of its own types.
