@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "math_int_vector.hpp"
 #include "scene.hpp"
 
 extern "C" {
@@ -58,6 +59,8 @@ void    bb_free_internal_image(int32_t handle);
 
 namespace bb::gui {
 	using bb::buffer;
+	using blitzllvm::int32_rect_t;
+	using blitzllvm::int32_vector2_t;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Event kinds, the numbers that BlitzPlus uses
@@ -123,7 +126,7 @@ namespace bb::gui {
 		bool used = false;
 		int  kind = K_PANEL, style = 0;
 		int  parent = 0; // The group that it is in.
-		int  x = 0, y = 0, w = 0, h = 0; // In the client area of the group, for windows on the desktop.
+		int32_rect_t shape   = {}; // In the client area of the group, for windows on the desktop.
 		bool visible = false, enabled = true;
 		int  font = 0;
 		char* text = nullptr;

@@ -171,8 +171,8 @@ namespace bb::gui {
 			g->visible = true;
 			int width = 0, height = 0;
 			screen_size(&width, &height);
-			g->w = g->cw = width > 0 ? width : 1024;
-			g->h = g->ch = height > 0 ? height : 768;
+			g->shape.w = g->cw = width > 0 ? width : 1024;
+			g->shape.h = g->ch = height > 0 ? height : 768;
 			desktop = new_handle(g);
 		}
 		return desktop;
@@ -247,16 +247,16 @@ namespace bb::gui {
 			window_decoration(*g, &l, &t, &r, &b);
 			*x = l;
 			*y = t;
-			*w = g->w - l - r;
-			*h = g->h - t - b;
+			*w = g->shape.w - l - r;
+			*h = g->shape.h - t - b;
 			break;
 		}
 		case K_TABBER:
 			tab_client_rect(*g, x, y, w, h);
 			break;
 		default:
-			*w = g->w;
-			*h = g->h;
+			*w = g->shape.w;
+			*h = g->shape.h;
 			break;
 		}
 		if (*w < 0) {
@@ -275,8 +275,8 @@ namespace bb::gui {
 			if (!g) {
 				break;
 			}
-			ax += g->x;
-			ay += g->y;
+			ax += g->shape.x;
+			ay += g->shape.y;
 			if (g->parent) {
 				int cx, cy, cw, ch;
 				client_rect(g->parent, &cx, &cy, &cw, &ch);
@@ -351,10 +351,10 @@ namespace bb::gui {
 
 	void lock_layout(gadget& g)
 	{
-		g.ox = g.x;
-		g.oy = g.y;
-		g.ow = g.w;
-		g.oh = g.h;
+		g.ox           = g.shape.x;
+		g.oy           = g.shape.y;
+		g.ow           = g.shape.w;
+		g.oh           = g.shape.h;
 		gadget* parent = gadget_of(g.parent);
 		if (parent) {
 			int cx, cy;
@@ -383,7 +383,7 @@ namespace bb::gui {
 		if (gh < 1) {
 			gh = 1;
 		}
-		int x = g.x, x2 = g.x + g.w;
+		int x = g.shape.x, x2 = g.shape.x + g.shape.w;
 		if (g.left || g.right) {
 			if (g.left == 1) {
 				x = g.ox;
@@ -404,7 +404,7 @@ namespace bb::gui {
 			x  = gw * (g.ox + g.ow / 2) / g.gw - g.ow / 2;
 			x2 = x + g.ow;
 		}
-		int y = g.y, y2 = g.y + g.h;
+		int y = g.shape.y, y2 = g.shape.y + g.shape.h;
 		if (g.top || g.bottom) {
 			if (g.top == 1) {
 				y = g.oy;
@@ -435,11 +435,8 @@ namespace bb::gui {
 		if (!g) {
 			return;
 		}
-		bool moved = (g->x != x) || (g->y != y), sized = (g->w != w) || (g->h != h);
-		g->x = x;
-		g->y = y;
-		g->w = w;
-		g->h = h;
+		bool moved = g->shape.position() != int32_vector2_t{ x, y }, sized = g->shape.size() != int32_vector2_t{ w, h };
+		g->shape = { x, y, w, h };
 		if (sized) {
 			update_client(handle);
 		}
@@ -705,12 +702,12 @@ const char* bb_gadget_text(int32_t handle)
 
 int32_t bb_gadget_x(int32_t handle)
 {
-	return need_gadget(handle, "GadgetX")->x;
+	return need_gadget(handle, "GadgetX")->shape.x;
 }
 
 int32_t bb_gadget_y(int32_t handle)
 {
-	return need_gadget(handle, "GadgetY")->y;
+	return need_gadget(handle, "GadgetY")->shape.y;
 }
 
 int32_t bb_gadget_width(int32_t handle)
@@ -721,7 +718,7 @@ int32_t bb_gadget_width(int32_t handle)
 		screen_size(&w, &h);
 		return w;
 	}
-	return g->w;
+	return g->shape.w;
 }
 
 int32_t bb_gadget_height(int32_t handle)
@@ -732,7 +729,7 @@ int32_t bb_gadget_height(int32_t handle)
 		screen_size(&w, &h);
 		return h;
 	}
-	return g->h;
+	return g->shape.h;
 }
 
 int32_t bb_gadget_group(int32_t handle)
@@ -813,8 +810,8 @@ int32_t bb_gui_window_origin(int32_t window, int32_t* x, int32_t* y)
 	if (!g || !g->visible) {
 		return 0;
 	}
-	*x = g->x;
-	*y = g->y;
+	*x = g->shape.x;
+	*y = g->shape.y;
 	return 1;
 }
 

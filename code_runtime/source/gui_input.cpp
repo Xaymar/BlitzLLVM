@@ -117,14 +117,14 @@ namespace bb::gui {
 			for (int k = int(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
 				int     handle = parent->kids[uint32_t(k)];
 				gadget* kid    = gadget_of(handle);
-				if (!kid || !kid->visible || !inside(px, py, kid->x, kid->y, kid->w, kid->h)) {
+				if (!kid || !kid->visible || !inside(px, py, kid->shape.x, kid->shape.y, kid->shape.w, kid->shape.h)) {
 					continue;
 				}
 				if ((kid->kind == K_PANEL) || (kid->kind == K_TABBER) || (kid->kind == K_CANVAS)) {
 					int cx, cy, cw, ch;
 					client_rect(handle, &cx, &cy, &cw, &ch);
-					if (inside(px - kid->x, py - kid->y, cx, cy, cw, ch)) {
-						if (int deeper = pick_gadget(handle, px - kid->x - cx, py - kid->y - cy)) {
+					if (inside(px - kid->shape.x, py - kid->shape.y, cx, cy, cw, ch)) {
+						if (int deeper = pick_gadget(handle, px - kid->shape.x - cx, py - kid->shape.y - cy)) {
 							return deeper;
 						}
 					}
@@ -161,11 +161,11 @@ namespace bb::gui {
 					}
 					continue;
 				}
-				if (!inside(x, y, w->x, w->y, w->w, w->h)) {
+				if (!inside(x, y, w->shape.x, w->shape.y, w->shape.w, w->shape.h)) {
 					continue;
 				}
 				t.window  = handle;
-				int rx    = x - w->x, ry = y - w->y;
+				int rx    = x - w->shape.x, ry = y - w->shape.y;
 				int cx, cy, cw, ch;
 				client_rect(handle, &cx, &cy, &cw, &ch);
 				if (inside(rx, ry, cx, cy, cw, ch)) {
@@ -184,9 +184,9 @@ namespace bb::gui {
 					int e = 0;
 					int corner = 16;
 					if (rx < frame) e |= 1;
-					if (rx >= w->w - frame) e |= 2;
+					if (rx >= w->shape.w - frame) e |= 2;
 					if (ry < frame) e |= 4;
-					if (ry >= w->h - frame) e |= 8;
+					if (ry >= w->shape.h - frame) e |= 8;
 					if (!e) {
 						if ((ry < corner) && (rx < frame + 2)) e |= 1 | 4;
 					}
@@ -195,13 +195,13 @@ namespace bb::gui {
 						t.edges = e;
 						// Near the corner of a side, it is the corner.
 						if ((e & 1) && (ry < corner)) t.edges |= 4;
-						if ((e & 1) && (ry >= w->h - corner)) t.edges |= 8;
+						if ((e & 1) && (ry >= w->shape.h - corner)) t.edges |= 8;
 						if ((e & 2) && (ry < corner)) t.edges |= 4;
-						if ((e & 2) && (ry >= w->h - corner)) t.edges |= 8;
+						if ((e & 2) && (ry >= w->shape.h - corner)) t.edges |= 8;
 						if ((e & 4) && (rx < corner)) t.edges |= 1;
-						if ((e & 4) && (rx >= w->w - corner)) t.edges |= 2;
+						if ((e & 4) && (rx >= w->shape.w - corner)) t.edges |= 2;
 						if ((e & 8) && (rx < corner)) t.edges |= 1;
-						if ((e & 8) && (rx >= w->w - corner)) t.edges |= 2;
+						if ((e & 8) && (rx >= w->shape.w - corner)) t.edges |= 2;
 						return t;
 					}
 				}
@@ -221,7 +221,7 @@ namespace bb::gui {
 						t.part = PART_MIN;
 						return t;
 					}
-					if (inside(rx, ry, frame, frame, w->w - 2 * frame, title_bar_height(*w))) {
+					if (inside(rx, ry, frame, frame, w->shape.w - 2 * frame, title_bar_height(*w))) {
 						t.part = PART_TITLE;
 						return t;
 					}
@@ -273,10 +273,10 @@ namespace bb::gui {
 			menu*   m = menu_of(ui.menu_path[uint32_t(level)]);
 			int     px, py, pw, ph;
 			menu_popup_rect(window, level, &px, &py, &pw, &ph);
-			if (!g || !m || !inside(x - g->x, y - g->y, px, py, pw, ph)) {
+			if (!g || !m || !inside(x - g->shape.x, y - g->shape.y, px, py, pw, ph)) {
 				return -1;
 			}
-			int row = (y - g->y - py - 2) / menu_row_height();
+			int row = (y - g->shape.y - py - 2) / menu_row_height();
 			return (row >= 0) && (row < int(m->kids.size)) ? row : -1;
 		}
 
@@ -924,7 +924,7 @@ namespace bb::gui {
 				gadget* w = gadget_of(drag.handle);
 				if (w) {
 					int ny = y - drag.oy;
-					set_shape(drag.handle, x - drag.ox, ny < 0 ? 0 : ny, w->w, w->h);
+					set_shape(drag.handle, x - drag.ox, ny < 0 ? 0 : ny, w->shape.w, w->shape.h);
 				}
 				return;
 			}
@@ -980,7 +980,7 @@ namespace bb::gui {
 					int  ax, ay;
 					absolute_position(drag.handle, &ax, &ay);
 					bool horizontal = slider_horizontal(*g);
-					int  length = horizontal ? g->w : g->h;
+					int  length = horizontal ? g->shape.w : g->shape.h;
 					int  along  = (horizontal ? x - ax : y - ay) - drag.grab;
 					int  visible = g->range_visible > 0 ? g->range_visible : 1, limit = slider_limit(*g);
 					int  start, size;
@@ -1032,7 +1032,7 @@ namespace bb::gui {
 				int     ax, ay;
 				absolute_position(ui.pressed, &ax, &ay);
 				if (p && (p->kind != K_CANVAS)) {
-					int now = inside(x, y, ax, ay, p->w, p->h) && shown(ui.pressed) ? ui.pressed : 0;
+					int now = inside(x, y, ax, ay, p->shape.w, p->shape.h) && shown(ui.pressed) ? ui.pressed : 0;
 					if (now != ui.hover) {
 						ui.hover = now;
 						dirty();
@@ -1046,7 +1046,7 @@ namespace bb::gui {
 					int     ax, ay;
 					absolute_position(ui.combo, &ax, &ay);
 					int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
-					if (c && inside(x, y, ax, ay + c->h, c->w, rows * row_height(*c) + 4)) {
+					if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
 						hover = ui.combo;
 					}
 				}
@@ -1243,7 +1243,7 @@ namespace bb::gui {
 			case K_SLIDER: {
 				ui.focus        = handle;
 				bool horizontal = slider_horizontal(g);
-				int  length     = horizontal ? g.w : g.h;
+				int  length     = horizontal ? g.shape.w : g.shape.h;
 				int  along      = horizontal ? lx : ly;
 				int  visible    = g.range_visible > 0 ? g.range_visible : 1, limit = slider_limit(g);
 				int  grab       = 0;
@@ -1305,8 +1305,8 @@ namespace bb::gui {
 				int     ax, ay;
 				absolute_position(ui.combo, &ax, &ay);
 				int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
-				if (c && inside(x, y, ax, ay + c->h, c->w, rows * row_height(*c) + 4)) {
-					int row = c->scroll + (y - ay - c->h - 2) / row_height(*c);
+				if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
+					int row = c->scroll + (y - ay - c->shape.h - 2) / row_height(*c);
 					int handle = ui.combo;
 					ui.combo   = 0;
 					if ((row >= 0) && (row < int(c->items.size))) {
@@ -1316,7 +1316,7 @@ namespace bb::gui {
 					dirty();
 					return;
 				}
-				bool on_combo = c && inside(x, y, ax, ay, c->w, c->h);
+				bool on_combo = c && inside(x, y, ax, ay, c->shape.w, c->shape.h);
 				ui.combo      = 0;
 				dirty();
 				if (on_combo) {
@@ -1374,8 +1374,8 @@ namespace bb::gui {
 				if (!w->maximized) {
 					drag.kind   = D_WINDOW;
 					drag.handle = t.window;
-					drag.ox     = x - w->x;
-					drag.oy     = y - w->y;
+					drag.ox     = x - w->shape.x;
+					drag.oy     = y - w->shape.y;
 				}
 				break;
 			case PART_EDGE:
@@ -1384,10 +1384,10 @@ namespace bb::gui {
 				drag.edges  = t.edges;
 				drag.ox     = x;
 				drag.oy     = y;
-				drag.x = w->x;
-				drag.y = w->y;
-				drag.w = w->w;
-				drag.h = w->h;
+				drag.x = w->shape.x;
+				drag.y = w->shape.y;
+				drag.w = w->shape.w;
+				drag.h = w->shape.h;
 				break;
 			case PART_MENUBAR:
 				open_menu_bar(t.window, t.index);
@@ -1607,7 +1607,7 @@ namespace bb::gui {
 		if (!w) {
 			return false;
 		}
-		int  ox = w->x, oy = w->y;
+		int  ox = w->shape.x, oy = w->shape.y;
 		auto at = [&](float ex, float ey, int* x, int* y) {
 			*x = ox + int(floorf(ex));
 			*y = oy + int(floorf(ey));
@@ -1740,8 +1740,8 @@ int32_t bb_gui_area(int32_t handle, int32_t* surface, int32_t* x, int32_t* y, in
 		bb::gui::client_rect(handle, &cx, &cy, &iw, &ih);
 	} else {
 		bb::gui::absolute_position(handle, &ix, &iy);
-		iw = g->w;
-		ih = g->h;
+		iw = g->shape.w;
+		ih = g->shape.h;
 	}
 	*surface = bb_gui_window_surface(handle);
 	if (*surface) { // The position is on the desktop, the window of the computer starts at the window gadget.

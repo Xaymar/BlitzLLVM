@@ -307,16 +307,16 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		void draw_label(gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, face);
+			fill(x, y, g.shape.w, g.shape.h, face);
 			switch (g.style & 3) {
 			case 1:
-				frame_box(x, y, g.w, g.h, dark);
+				frame_box(x, y, g.shape.w, g.shape.h, dark);
 				break;
 			case 2:
-				edge(x, y, g.w, g.h, false);
+				edge(x, y, g.shape.w, g.shape.h, false);
 				break;
 			case 3:
-				edge(x, y, g.w, g.h, true);
+				edge(x, y, g.shape.w, g.shape.h, true);
 				break;
 			default:
 				break;
@@ -324,9 +324,9 @@ namespace bb::gui {
 			char text[1024];
 			shown_text(g.text, text, sizeof(text));
 			// Lines are broken where the text is longer than the label is wide.
-			int size = font_size(g), room = g.w - 6, row = 0;
+			int size = font_size(g), room = g.shape.w - 6, row = 0;
 			int32_rect_t saved = clip;
-			clip_to(intersect(saved, { x, y, g.w, g.h }));
+			clip_to(intersect(saved, { x, y, g.shape.w, g.shape.h }));
 			for (const char* p = text; *p;) {
 				int line = 0;
 				while (p[line] && (p[line] != '\r') && (p[line] != '\n')) {
@@ -367,8 +367,8 @@ namespace bb::gui {
 			bool pressed = (ui.pressed == handle) && (ui.hover == handle);
 			if ((g.style == 2) || (g.style == 3)) {
 				// Check boxes and radio buttons: the box, then the text next to it.
-				fill(x, y, g.w, g.h, face);
-				int bx = x, by = y + (g.h - 13) / 2;
+				fill(x, y, g.shape.w, g.shape.h, face);
+				int bx = x, by = y + (g.shape.h - 13) / 2;
 				if (g.style == 2) {
 					fill(bx, by, 13, 13, g.enabled ? white : face);
 					edge(bx, by, 13, 13, true);
@@ -389,26 +389,26 @@ namespace bb::gui {
 						oval_at(bx + 4, by + 4, 5, 5, 1);
 					}
 				}
-				text_at(g, x + 19, y + (g.h - size) / 2, text, text_color_of(g));
+				text_at(g, x + 19, y + (g.shape.h - size) / 2, text, text_color_of(g));
 				if (ui.focus == handle) {
-					frame_box(x + 17, y + (g.h - size) / 2 - 2, text_width(g, text, len) + 4, size + 4, shadow);
+					frame_box(x + 17, y + (g.shape.h - size) / 2 - 2, text_width(g, text, len) + 4, size + 4, shadow);
 				}
 				return;
 			}
-			fill(x, y, g.w, g.h, face);
+			fill(x, y, g.shape.w, g.shape.h, face);
 			if (g.style == 4) {
-				frame_box(x, y, g.w, g.h, black);
-				edge(x + 1, y + 1, g.w - 2, g.h - 2, pressed);
+				frame_box(x, y, g.shape.w, g.shape.h, black);
+				edge(x + 1, y + 1, g.shape.w - 2, g.shape.h - 2, pressed);
 			} else {
-				edge(x, y, g.w, g.h, pressed);
+				edge(x, y, g.shape.w, g.shape.h, pressed);
 			}
 			int shift = pressed ? 1 : 0;
 			int32_rect_t saved = clip;
-			clip_to(intersect(saved, { x + 3, y + 3, g.w - 6, g.h - 6 }));
-			text_at(g, x + (g.w - text_width(g, text, len)) / 2 + shift, y + (g.h - size) / 2 + shift, text, text_color_of(g));
+			clip_to(intersect(saved, { x + 3, y + 3, g.shape.w - 6, g.shape.h - 6 }));
+			text_at(g, x + (g.shape.w - text_width(g, text, len)) / 2 + shift, y + (g.shape.h - size) / 2 + shift, text, text_color_of(g));
 			clip_to(saved);
 			if (ui.focus == handle) {
-				frame_box(x + 4, y + 4, g.w - 8, g.h - 8, shadow);
+				frame_box(x + 4, y + 4, g.shape.w - 8, g.shape.h - 8, shadow);
 			}
 		}
 
@@ -420,11 +420,11 @@ namespace bb::gui {
 
 		void draw_text_field(int handle, gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, g.enabled ? white : face);
-			edge(x, y, g.w, g.h, true);
-			int size = font_size(g), tx = x + 3 - g.scroll_x, ty = y + (g.h - size) / 2;
+			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
+			edge(x, y, g.shape.w, g.shape.h, true);
+			int size = font_size(g), tx = x + 3 - g.scroll_x, ty = y + (g.shape.h - size) / 2;
 			int32_rect_t saved = clip;
-			clip_to(intersect(saved, { x + 2, y + 2, g.w - 4, g.h - 4 }));
+			clip_to(intersect(saved, { x + 2, y + 2, g.shape.w - 4, g.shape.h - 4 }));
 			int         length = g.text ? int(strlen(g.text)) : 0;
 			char*       shown  = static_cast<char*>(bb_malloc(size_t(length) + 1));
 			for (int i = 0; i < length; i++) {
@@ -469,8 +469,8 @@ namespace bb::gui {
 			if (!g.enabled) {
 				back = face;
 			}
-			fill(x, y, g.w, g.h, back);
-			edge(x, y, g.w, g.h, true);
+			fill(x, y, g.shape.w, g.shape.h, back);
+			edge(x, y, g.shape.w, g.shape.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
@@ -555,8 +555,8 @@ namespace bb::gui {
 		void draw_list_box(int handle, gadget const& g, int x, int y)
 		{
 			(void)handle;
-			fill(x, y, g.w, g.h, g.enabled ? white : face);
-			edge(x, y, g.w, g.h, true);
+			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
+			edge(x, y, g.shape.w, g.shape.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
@@ -583,19 +583,19 @@ namespace bb::gui {
 
 		void draw_combo_box(int handle, gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, g.enabled ? white : face);
-			edge(x, y, g.w, g.h, true);
+			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
+			edge(x, y, g.shape.w, g.shape.h, true);
 			int size = font_size(g);
 			if ((g.selected >= 0) && (g.selected < int(g.items.size))) {
 				icon_strip* strip = strip_of(g.strip);
 				int         indent = strip ? strip->size + 4 : 0;
 				int32_rect_t saved  = clip;
-				clip_to(intersect(saved, { x + 2, y + 2, g.w - 4 - bar_width, g.h - 4 }));
-				draw_list_row_icon(g, g.items[uint32_t(g.selected)].icon, x + 4, y, g.h);
-				text_at(g, x + 4 + indent, y + (g.h - size) / 2, g.items[uint32_t(g.selected)].text, text_color_of(g));
+				clip_to(intersect(saved, { x + 2, y + 2, g.shape.w - 4 - bar_width, g.shape.h - 4 }));
+				draw_list_row_icon(g, g.items[uint32_t(g.selected)].icon, x + 4, y, g.shape.h);
+				text_at(g, x + 4 + indent, y + (g.shape.h - size) / 2, g.items[uint32_t(g.selected)].text, text_color_of(g));
 				clip_to(saved);
 			}
-			int bx = x + g.w - 2 - bar_width, by = y + 2, bh = g.h - 4;
+			int bx = x + g.shape.w - 2 - bar_width, by = y + 2, bh = g.shape.h - 4;
 			fill(bx, by, bar_width, bh, face);
 			edge(bx, by, bar_width, bh, ui.combo == handle);
 			arrow(bx + bar_width / 2, by + bh / 2, 1, g.enabled ? black : grey_text);
@@ -615,7 +615,7 @@ namespace bb::gui {
 			int ax, ay;
 			absolute_position(handle, &ax, &ay);
 			int rh = row_height(*g), rows = int(g->items.size) < 8 ? int(g->items.size) : 8;
-			int lx = ax - dx, ly = ay + g->h - dy, lw = g->w, lh = rows * rh + 4;
+			int lx = ax - dx, ly = ay + g->shape.h - dy, lw = g->shape.w, lh = rows * rh + 4;
 			fill(lx, ly, lw, lh, white);
 			frame_box(lx, ly, lw, lh, black);
 			icon_strip* strip  = strip_of(g->strip);
@@ -634,8 +634,8 @@ namespace bb::gui {
 		{
 			int tx, ty, tw, th;
 			tab_client_rect(g, &tx, &ty, &tw, &th);
-			fill(x, y + tab_height - 2, g.w, g.h - tab_height + 2, face);
-			edge(x, y + tab_height - 2, g.w, g.h - tab_height + 2, false);
+			fill(x, y + tab_height - 2, g.shape.w, g.shape.h - tab_height + 2, face);
+			edge(x, y + tab_height - 2, g.shape.w, g.shape.h - tab_height + 2, false);
 			int size = font_size(g);
 			icon_strip* strip = strip_of(g.strip);
 			for (int i = 0; i < int(g.items.size); i++) {
@@ -663,8 +663,8 @@ namespace bb::gui {
 		void draw_tree_view(int handle, gadget const& g, int x, int y)
 		{
 			(void)handle;
-			fill(x, y, g.w, g.h, g.enabled ? white : face);
-			edge(x, y, g.w, g.h, true);
+			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
+			edge(x, y, g.shape.w, g.shape.h, true);
 			int cx, cy, cw, ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
@@ -714,39 +714,39 @@ namespace bb::gui {
 		{
 			bool horizontal = slider_horizontal(g);
 			int  visible = g.range_visible > 0 ? g.range_visible : 1, limit = slider_limit(g);
-			scroll_bar(x, y, g.w, g.h, !horizontal, g.state, visible, limit + visible, g.enabled && (g.range_total > 1));
+			scroll_bar(x, y, g.shape.w, g.shape.h, !horizontal, g.state, visible, limit + visible, g.enabled && (g.range_total > 1));
 		}
 
 		void draw_prog_bar(gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, face);
-			edge(x, y, g.w, g.h, true);
-			int w = int(float(g.w - 4) * g.progress);
-			fill(x + 2, y + 2, w, g.h - 4, highlight);
+			fill(x, y, g.shape.w, g.shape.h, face);
+			edge(x, y, g.shape.w, g.shape.h, true);
+			int w = int(float(g.shape.w - 4) * g.progress);
+			fill(x + 2, y + 2, w, g.shape.h - 4, highlight);
 		}
 
 		void draw_panel(gadget const& g, int x, int y)
 		{
 			rgb c = g.has_color ? rgb { g.color[0], g.color[1], g.color[2] } : face;
-			fill(x, y, g.w, g.h, c);
+			fill(x, y, g.shape.w, g.shape.h, c);
 			if (g.image) {
 				// Tiled over the panel, in the units of the program, from its top left.
 				int iw = bb_image_width(g.image), ih = bb_image_height(g.image);
-				for (int ty = 0; (iw > 0) && (ih > 0) && (ty < g.h); ty += ih) {
-					for (int tx = 0; tx < g.w; tx += iw) {
-						int w = tx + iw > g.w ? g.w - tx : iw, h = ty + ih > g.h ? g.h - ty : ih;
+				for (int ty = 0; (iw > 0) && (ih > 0) && (ty < g.shape.h); ty += ih) {
+					for (int tx = 0; tx < g.shape.w; tx += iw) {
+						int w = tx + iw > g.shape.w ? g.shape.w - tx : iw, h = ty + ih > g.shape.h ? g.shape.h - ty : ih;
 						image_at(g.image, x + tx, y + ty, w, h, 0, 0, w, h);
 					}
 				}
 			}
 			if (g.style & 1) {
-				edge(x, y, g.w, g.h, true);
+				edge(x, y, g.shape.w, g.shape.h, true);
 			}
 		}
 
 		void draw_canvas(gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, black);
+			fill(x, y, g.shape.w, g.shape.h, black);
 			if (g.image) {
 				image_at(g.image, x, y, g.canvas_w, g.canvas_h, 0, 0, g.canvas_w, g.canvas_h); // The picture is in the units of the program.
 			}
@@ -754,8 +754,8 @@ namespace bb::gui {
 
 		void draw_tool_bar(int handle, gadget const& g, int x, int y)
 		{
-			fill(x, y, g.w, g.h, face);
-			hline(x, y + g.h - 1, g.w, shadow);
+			fill(x, y, g.shape.w, g.shape.h, face);
+			hline(x, y + g.shape.h - 1, g.shape.w, shadow);
 			icon_strip* strip = strip_of(g.strip);
 			if (!strip) {
 				return;
@@ -814,20 +814,20 @@ namespace bb::gui {
 
 		void draw_window_frame(gadget const& g, int x, int y, bool active)
 		{
-			fill(x, y, g.w, g.h, face);
+			fill(x, y, g.shape.w, g.shape.h, face);
 			if (g.surface) {
 				// The frame and the title are the computer's.
 			} else if (g.style & 1) {
-				edge(x, y, g.w, g.h, false);
+				edge(x, y, g.shape.w, g.shape.h, false);
 				int frame = (g.style & 2) ? frame_width : 3;
-				fill(x + frame, y + frame, g.w - 2 * frame, title_bar_height(g), active ? highlight : shadow);
+				fill(x + frame, y + frame, g.shape.w - 2 * frame, title_bar_height(g), active ? highlight : shadow);
 				char text[1024];
 				shown_text(g.text, text, sizeof(text));
 				int size = 12;
 				int32_rect_t saved = clip;
 				int  close_x, max_x, min_x, by;
 				int  buttons = window_buttons(g, &close_x, &max_x, &min_x, &by);
-				clip_to(intersect(saved, { x + frame, y + frame, g.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g) }));
+				clip_to(intersect(saved, { x + frame, y + frame, g.shape.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g) }));
 				text_run(x + frame + 4, y + frame + (title_bar_height(g) - size) / 2, text, int(strlen(text)), 0, size, white);
 				clip_to(saved);
 				if (buttons) {
@@ -839,7 +839,7 @@ namespace bb::gui {
 					}
 				}
 			} else {
-				frame_box(x, y, g.w, g.h, dark);
+				frame_box(x, y, g.shape.w, g.shape.h, dark);
 			}
 			// The menu bar.
 			menu* root = menu_of(g.menu);
@@ -848,9 +848,9 @@ namespace bb::gui {
 				int handle = handle_of(&g);
 				int bx, by, bw, bh;
 				menu_bar_rect(handle, 0, &bx, &by, &bw, &bh);
-				fill(x + bx, y + by, g.w - 2 * bx, bh, face);
-				hline(x + bx, y + by + bh - 2, g.w - 2 * bx, shadow);
-				hline(x + bx, y + by + bh - 1, g.w - 2 * bx, light);
+				fill(x + bx, y + by, g.shape.w - 2 * bx, bh, face);
+				hline(x + bx, y + by + bh - 2, g.shape.w - 2 * bx, shadow);
+				hline(x + bx, y + by + bh - 1, g.shape.w - 2 * bx, light);
 				for (uint32_t i = 0; root && (i < root->kids.size); i++) {
 					menu* m = menu_of(root->kids[i]);
 					menu_bar_rect(handle, int(i), &bx, &by, &bw, &bh);
@@ -867,9 +867,9 @@ namespace bb::gui {
 			// The status bar.
 			if (g.style & 8) {
 				int frame = window_frame(g);
-				int sy = y + g.h - frame - status_height;
-				fill(x + frame, sy, g.w - 2 * frame, status_height, face);
-				edge(x + frame, sy + 1, g.w - 2 * frame, status_height - 1, true);
+				int sy = y + g.shape.h - frame - status_height;
+				fill(x + frame, sy, g.shape.w - 2 * frame, status_height, face);
+				edge(x + frame, sy + 1, g.shape.w - 2 * frame, status_height - 1, true);
 				text_run(x + frame + 6, sy + (status_height - 12) / 2 + 1, g.status ? g.status : "", g.status ? int(strlen(g.status)) : 0, 0, 12, black);
 			}
 		}
@@ -880,7 +880,7 @@ namespace bb::gui {
 			if (!g || !g->visible) {
 				return;
 			}
-			int32_rect_t self = intersect(parent_clip, { x, y, g->w, g->h });
+			int32_rect_t self = intersect(parent_clip, { x, y, g->shape.w, g->shape.h });
 			if (!self.w || !self.h) {
 				return;
 			}
@@ -944,7 +944,7 @@ namespace bb::gui {
 			for (uint32_t i = 0; i < g->kids.size; i++) {
 				gadget* kid = gadget_of(g->kids[i]);
 				if (kid) {
-					draw_gadget(g->kids[i], ox + kid->x, oy + kid->y, parent_clip);
+					draw_gadget(g->kids[i], ox + kid->shape.x, oy + kid->shape.y, parent_clip);
 				}
 			}
 		}
@@ -955,7 +955,7 @@ namespace bb::gui {
 			if (!g || !g->visible) {
 				return;
 			}
-			int x = g->x, y = g->y;
+			int x = g->shape.x, y = g->shape.y;
 			if (g->minimized) {
 				int mw, mh;
 				minimized_rect(handle, &x, &y, &mw, &mh);
@@ -970,7 +970,7 @@ namespace bb::gui {
 			}
 			// The window is drawn into a picture of its own, at its own origin, which is then put on the desktop where the window is.
 			// A native window (BlitzPlus) shows that picture by itself instead.
-			int w = g->w > 0 ? g->w : 1, h = g->h > 0 ? g->h : 1;
+			int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
 			if (g->picture && ((g->picture_w != w) || (g->picture_h != h))) {
 				bb_free_image(g->picture);
 				g->picture = 0;
@@ -1006,8 +1006,8 @@ namespace bb::gui {
 				if (!g || !m) {
 					break;
 				}
-				px += g->x - dx;
-				py += g->y - dy;
+				px += g->shape.x - dx;
+				py += g->shape.y - dy;
 				fill(px, py, pw, ph, face);
 				edge(px, py, pw, ph, false);
 				int rh = menu_row_height();
@@ -1211,7 +1211,7 @@ namespace bb::gui {
 			int cx, cy, cw, ch;
 			client_rect(handle, &cx, &cy, &cw, &ch);
 			draw_children(handle, cx, cy, intersect(whole, { cx, cy, cw, ch }));
-			draw_overlays(handle, g->x, g->y, whole);
+			draw_overlays(handle, g->shape.x, g->shape.y, whole);
 			if (overlay_draw) {
 				overlay_draw(handle, whole.w, whole.h); // A requester draws itself here when this is its window.
 			}

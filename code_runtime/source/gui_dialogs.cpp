@@ -233,8 +233,8 @@ namespace bb::gui {
 				int dw = dialog.kind ? 260 : 340, dh = dialog.kind ? 60 + font_count * 20 + 40 : 190;
 				int x = 0, y = 0;
 				if (gadget* desk = gadget_of(desktop_handle())) {
-					x = (desk->w - dw) / 2;
-					y = (desk->h - dh) / 2;
+					x = (desk->shape.w - dw) / 2;
+					y = (desk->shape.h - dh) / 2;
 				}
 				own           = make_window(dialog.kind ? "Font" : "Color", x, y, dw, dh, 0, 1 | 32);
 				dialog.window = own;
@@ -246,8 +246,8 @@ namespace bb::gui {
 				return false;
 			}
 			dialog.surface = g->surface;
-			dialog.w       = g->w; // In the units of the program, which the window is drawn in, whatever the display scales them by.
-			dialog.h       = g->h;
+			dialog.w       = g->shape.w; // In the units of the program, which the window is drawn in, whatever the display scales them by.
+			dialog.h       = g->shape.h;
 			overlay_draw   = draw_dialog;
 			dirty();
 			post_to(event_begin_modal, 0, 0);
