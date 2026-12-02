@@ -127,11 +127,11 @@ static char* bb_match_case(char* path)
 #endif
 
 // Turns a path from a Blitz program into one for this system. Where names are not found as written, the ones that differ only in case
-// are used, as Windows would. The program knows names as Windows-1252, the system as UTF-8 (on Windows too, see bb_1252_to_system).
+// are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, see bb_program_to_system).
 char* bb_path(const char* path)
 {
 	const char* text = bb_s(path);
-	char*       out  = bb_1252_to_system(text, strlen(text));
+	char*       out  = bb_program_to_system(text, strlen(text));
 #if !defined(_WIN32)
 	for (char* c = out; *c; c++) {
 		if (*c == '\\') {
@@ -150,7 +150,7 @@ char* bb_path_utf8(const char* path)
 {
 #if defined(_WIN32)
 	const char* text = bb_s(path);
-	return bb_1252_to_utf8(text, strlen(text));
+	return bb_program_to_utf8(text, strlen(text));
 #else
 	return bb_path(path);
 #endif

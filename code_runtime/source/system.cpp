@@ -486,14 +486,14 @@ int32_t bb_create_process(const char* text, int32_t flags)
 	if (!text || !*text) {
 		return 0;
 	}
-	// The system takes the command as UTF-8 (see bb_1252_to_system), the program has Windows-1252.
+	// The system takes the command as UTF-8, the program has it in its code page (see bb_program_to_system).
 	struct system_command {
 		char* value;
 		~system_command()
 		{
 			bb_free(value);
 		}
-	} converted{ bb_1252_to_system(text, strlen(text)) };
+	} converted{ bb_program_to_system(text, strlen(text)) };
 	const char* command = converted.value;
 	process_pipes* pipes = new process_pipes();
 #if defined(_WIN32)

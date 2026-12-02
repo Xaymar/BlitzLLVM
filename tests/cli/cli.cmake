@@ -1707,6 +1707,27 @@ elseif(CASE STREQUAL "system_text")
 	expect_contains("env:Grüße €\n")
 	expect_contains("set:ok\n")
 	expect_contains("args:café €\n")
+elseif(CASE STREQUAL "name_code_page")
+	# On Windows names are in the code page of the system for programs that are not Unicode, like in the original: a program
+	# for a Russian Windows (1251) makes the file "Привет.txt" from the bytes CF F0 E8 E2 E5 F2, on any Windows.
+	if(NOT CMAKE_HOST_WIN32)
+		return()
+	endif()
+	# A program runs in the folder of its source, so the source is copied to WORK, where the file is made.
+	file(COPY "${TESTS}/cli/name_code_page.bb" DESTINATION "${WORK}")
+	execute_process(
+		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_NAME_CODE_PAGE=1251" "BLITZLLVM_TEST_TEXT=Мир" "${BLITZCC}" +q "${WORK}/name_code_page.bb"
+		WORKING_DIRECTORY "${WORK}"
+		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
+	)
+	expect_ok()
+	expect_contains("written\n")
+	expect_contains("found\n")
+	expect_contains("env:ok\n")
+	if(NOT EXISTS "${WORK}/Привет.txt")
+		file(GLOB _MADE "${WORK}/*.txt")
+		message(FATAL_ERROR "Expected Привет.txt, found: ${_MADE}")
+	endif()
 elseif(CASE STREQUAL "run")
 	# Without -o the program is built and run, and nothing is left behind.
 	blitzcc("${TESTS}/cli/run.bb" --args one two)

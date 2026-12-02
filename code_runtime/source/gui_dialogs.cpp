@@ -301,7 +301,7 @@ namespace bb::gui {
 			file_result result;
 			SDL_PropertiesID props = SDL_CreateProperties();
 			SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, bb_gui_dialog_window());
-			// SDL takes and gives UTF-8, the program has Windows-1252.
+			// SDL takes and gives UTF-8. The program has text in Windows-1252 and names in its code page (see text_1252.h).
 			if (title && *title) {
 				char* text = bb_1252_to_utf8(title, strlen(title));
 				SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_TITLE_STRING, text);
@@ -323,7 +323,7 @@ namespace bb::gui {
 				SDL_Delay(10);
 			}
 			SDL_DestroyProperties(props);
-			char*       name = result.path ? bb_utf8_to_1252(result.path, strlen(result.path)) : nullptr;
+			char*       name = result.path ? bb_utf8_to_program(result.path, strlen(result.path)) : nullptr;
 			const char* out  = string_result(name ? name : "");
 			bb_free(name);
 			bb_free(result.path);

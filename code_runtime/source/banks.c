@@ -128,7 +128,7 @@ int32_t bb_call_dll(const char* library, const char* function, int32_t in_bank, 
 {
 	typedef int32_t (*bb_dll_function)(const void*, int32_t, void*, int32_t);
 	bb_dll_function call = NULL;
-	char* name = bb_1252_to_system(bb_s(library), strlen(bb_s(library))); // The system takes UTF-8 (see bb_1252_to_system).
+	char* name = bb_program_to_system(bb_s(library), strlen(bb_s(library))); // The system takes UTF-8 (see bb_program_to_system).
 #if defined(_WIN32)
 	HMODULE module = GetModuleHandleA(name);
 	if (!module) {

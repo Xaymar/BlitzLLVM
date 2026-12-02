@@ -159,11 +159,11 @@ namespace {
 std::filesystem::path blitz::parser::find_include(std::string const& name, std::filesystem::path const& from_dir, std::filesystem::path const& root_dir,
                                                   std::vector<std::filesystem::path> const& include_dirs, std::string& why, bool utf8)
 {
-	// The name is in the encoding of the file that includes: UTF-8, or else Windows-1252 like a String. Both are made into a path
-	// from UTF-8: a std::string path is read in the code page of the system on Windows, which throws for a byte that isn't valid
-	// there (ß in a file saved as Windows-1252, where the system uses UTF-8), and is taken as UTF-8 on Linux and macOS.
+	// The name is in the encoding of the file that includes: UTF-8, or else the code page of names (program_name_to_utf8). Both
+	// are made into a path from UTF-8: a std::string path is read in the code page of the process on Windows, which throws for a
+	// byte that isn't valid there (ß in a file saved as Windows-1252, where Windows is set to UTF-8), and as UTF-8 elsewhere.
 	auto make_path = [utf8](std::string const& text) {
-		std::string name = utf8 ? text : blitz::utility::windows1252_to_utf8(text);
+		std::string name = utf8 ? text : blitz::utility::program_name_to_utf8(text);
 		return std::filesystem::path(std::u8string(name.begin(), name.end()));
 	};
 	// Includes are relative to the file that includes them.

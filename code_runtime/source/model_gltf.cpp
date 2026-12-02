@@ -95,13 +95,13 @@ namespace {
 		return options;
 	}
 
-	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in Windows-1252 like all its strings.
+	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text_1252.h).
 	// The name a glTF file gives, as the program would write it, so that it joins the path of the program to it.
 	std::string program_name_of_uri(const char* uri)
 	{
 		std::string decoded = uri;
 		decoded.resize(cgltf_decode_uri(&decoded[0]));
-		char*       name = bb_utf8_to_1252(decoded.data(), decoded.size());
+		char*       name = bb_utf8_to_program(decoded.data(), decoded.size());
 		std::string out  = name;
 		bb_free(name);
 		return out;

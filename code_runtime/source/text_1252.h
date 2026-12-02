@@ -41,12 +41,20 @@ char* bb_1252_to_utf8_n(const char* text, size_t length, size_t* result_length);
 char* bb_utf8_to_1252(const char* text, size_t length);
 char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 
-// The text that the narrow (char) functions of the system take and give: file names for fopen and stat, the environment, the
-// command line and commands for the shell. That is UTF-8 everywhere: on Windows the manifest that blitzcc writes into each
-// program sets the code page of the process to UTF-8 (Windows 10 1903 and later). Where the code page of the process is
-// another one anyway (a program without that manifest, or an older Windows), the text is converted to and from that one.
-char* bb_1252_to_system(const char* text, size_t length);
-char* bb_system_to_1252(const char* text, size_t length);
+// Names: the names of files, folders, libraries and environment variables, the command line and commands for the shell.
+// The program has them in its own code page: Windows-1252 off Windows, and on Windows the code page of the system for
+// programs that are not Unicode (1251 in Russia, 932 in Japan), as the original passed them to the ANSI functions of Windows.
+// Where the system is set to UTF-8 for those, Windows-1252.
+//
+// The system takes them as UTF-8 everywhere: on Windows the manifest that blitzcc writes into each program sets the code page
+// of the process to UTF-8 (Windows 10 1903 and later). Where the code page of the process is another one anyway (a program
+// without that manifest, or an older Windows), the names are converted to and from that one. A character that the other side
+// can't spell becomes '?'.
+char* bb_program_to_system(const char* text, size_t length);
+char* bb_system_to_program(const char* text, size_t length);
+// The same for libraries that take UTF-8 on every system (SDL, SDL_mixer, FFmpeg), whatever the code page of the process.
+char* bb_program_to_utf8(const char* text, size_t length);
+char* bb_utf8_to_program(const char* text, size_t length);
 
 // The code point of the UTF-8 character at *text in NUL-terminated text, and moves *text past it: 0 at the end, and 0xFFFD
 // (the replacement character) for a byte that is not valid UTF-8, of which only that byte is used up.

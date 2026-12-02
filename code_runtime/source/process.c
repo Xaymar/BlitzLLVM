@@ -39,7 +39,8 @@ void bb_set_arguments(int32_t argc, char** argv)
 	bb_argv = argv;
 }
 
-// Everything after the program name, in Windows-1252: the arguments come from the system as UTF-8 (see bb_1252_to_system).
+// Everything after the program name, in the code page of the program: the arguments come from the system as UTF-8 (see
+// bb_program_to_system).
 const char* bb_command_line(void)
 {
 	size_t length = 0;
@@ -54,17 +55,17 @@ const char* bb_command_line(void)
 		}
 		strcat(line, bb_argv[i]);
 	}
-	char*       text = bb_system_to_1252(line, strlen(line)); // Never longer.
+	char*       text = bb_system_to_program(line, strlen(line)); // Never longer.
 	const char* out  = bb_copy(text, strlen(text));
 	bb_free(text);
 	bb_free(line);
 	return out;
 }
 
-// A path of the system as the program knows it, in Windows-1252.
+// A path of the system as the program knows it, in its code page.
 static const char* bb_copy_system_path(const char* path, size_t length)
 {
-	char*       name   = bb_system_to_1252(path, length);
+	char*       name   = bb_system_to_program(path, length);
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	return result;
@@ -113,7 +114,7 @@ enum bb_user_folder {
 };
 
 #if defined(_WIN32)
-// The known folder of Windows, converted to Windows-1252 as the program knows names.
+// The known folder of Windows, converted to the code page that the program has names in.
 static const char* bb_user_folder(enum bb_user_folder folder)
 {
 	const KNOWNFOLDERID* id = &FOLDERID_Profile;
@@ -145,7 +146,7 @@ static const char* bb_user_folder(enum bb_user_folder folder)
 	if ((buffer[length - 1] != '\\') && (buffer[length - 1] != '/')) {
 		buffer[length++] = '\\';
 	}
-	char*       name   = bb_utf8_to_1252(buffer, (size_t)length);
+	char*       name   = bb_utf8_to_program(buffer, (size_t)length);
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	return result;
@@ -479,11 +480,11 @@ const char* bb_system_property(const char* name)
 }
 
 // GetEnv$(name): the value of an environment variable, empty if there is none. The environment of the system is UTF-8 (see
-// bb_1252_to_system), the names and values of the program are Windows-1252.
+// bb_program_to_system), the names and values of the program are in its code page.
 const char* bb_get_env(const char* name)
 {
 	const char* wanted = bb_s(name);
-	char*       key    = bb_1252_to_system(wanted, strlen(wanted));
+	char*       key    = bb_program_to_system(wanted, strlen(wanted));
 	const char* value  = getenv(key);
 	bb_free(key);
 	return bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
@@ -498,8 +499,8 @@ void bb_set_env(const char* name, const char* value)
 	if (!strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS") || !strcmp(bb_s(name), "BLITZ_TEST_EVENTS")) {
 		bb_test_events_dirty = 1;
 	}
-	char* key  = bb_1252_to_system(bb_s(name), strlen(bb_s(name)));
-	char* text = bb_1252_to_system(bb_s(value), strlen(bb_s(value)));
+	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
+	char* text = bb_program_to_system(bb_s(value), strlen(bb_s(value)));
 #if defined(_WIN32)
 	_putenv_s(key, text);
 #else
@@ -562,7 +563,7 @@ const char* bb_current_time(void)
 int32_t bb_exec_file(const char* command)
 {
 	fflush(stdout);
-	char* line   = bb_1252_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_1252_to_system).
+	char* line   = bb_program_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_program_to_system).
 	int   result = system(line);
 	bb_free(line);
 	return result == 0 ? 1 : 0;

@@ -329,7 +329,7 @@ namespace bb::gfx {
 #endif
 		bool        absolute = (file[0] == '/') || (file[0] == '\\') || (file[0] && (file[1] == ':'));
 		const char* current  = absolute ? nullptr : SDL_GetCurrentDirectory();
-		char*       cwd      = current ? bb_utf8_to_1252(current, strlen(current)) : nullptr; // SDL gives UTF-8, the name of the program is Windows-1252.
+		char*       cwd      = current ? bb_utf8_to_program(current, strlen(current)) : nullptr; // SDL gives UTF-8, the program has its code page.
 		SDL_free(const_cast<char*>(current));
 		size_t      length   = strlen(file) + (cwd ? strlen(cwd) : 0) + 2;
 		char*       joined   = static_cast<char*>(bb_malloc(length));

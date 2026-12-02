@@ -114,7 +114,7 @@ const char* bb_current_dir(void)
 		buffer[len++] = separator;
 		buffer[len]   = 0;
 	}
-	char*       name   = bb_system_to_1252(buffer, len); // The program knows names as Windows-1252.
+	char*       name   = bb_system_to_program(buffer, len); // As the program knows names.
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	return result;
@@ -189,15 +189,15 @@ static char* bb_dir_advance(bb_stream* stream)
 	bb_find_data* data = (bb_find_data*)stream->dir_data;
 	if (stream->dir_first) {
 		stream->dir_first = 0;
-		return bb_system_to_1252(data->cFileName, strlen(data->cFileName)); // As the program knows names.
+		return bb_system_to_program(data->cFileName, strlen(data->cFileName)); // As the program knows names.
 	}
 	if (FindNextFileA(stream->dir_handle, data)) {
-		return bb_system_to_1252(data->cFileName, strlen(data->cFileName));
+		return bb_system_to_program(data->cFileName, strlen(data->cFileName));
 	}
 	return NULL;
 #else
 	struct dirent* entry = readdir((DIR*)stream->dir_handle);
-	return entry ? bb_system_to_1252(entry->d_name, strlen(entry->d_name)) : NULL; // As the program knows names.
+	return entry ? bb_system_to_program(entry->d_name, strlen(entry->d_name)) : NULL; // As the program knows names.
 #endif
 }
 

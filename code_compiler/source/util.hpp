@@ -39,6 +39,11 @@ namespace blitz::utility {
 	/** Turns Windows-1252, the text of a String (`$`), into UTF-8. Every byte has a character, so nothing is lost. */
 	std::string windows1252_to_utf8(std::string_view text);
 
+	/** Turns the name in a file that is not saved as UTF-8 (an Include) into UTF-8. On Windows the name is in the code page of the
+	 * system for programs that are not Unicode, as the original read it, or BLITZLLVM_NAME_CODE_PAGE; Windows-1252 where that is
+	 * UTF-8, and on every other system. The runtime reads the names of a program the same way. */
+	std::string program_name_to_utf8(std::string_view text);
+
 	/** The character as UTF-8. */
 	std::string utf8_encode(char32_t code);
 } // namespace blitz::utility
