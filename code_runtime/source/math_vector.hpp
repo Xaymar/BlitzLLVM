@@ -17,9 +17,49 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <type_traits>
 
 namespace blitzllvm {
+	// Four floats in one register (SSE on x86, NEON on ARM), by the vector extension of GCC and clang: + - * / work on all
+	// four at once and give the same bits as four single operations, because each lane is the same IEEE operation (the
+	// runtime is built with -ffp-contract=off, so no lane turns into a fused multiply-add either).
+	//
+	// The vector and matrix types keep their storage of plain floats, aligned like a float, so their layout does not
+	// change; their functions load the floats into a float4, work on it and store the result. Loads and stores go through
+	// memcpy, which becomes one unaligned load or store (as fast as an aligned one on Haswell and Zen 1 when the 16 bytes
+	// stay within a cache line). Lanes that are not part of the value hold 0 or whatever came along: they are computed
+	// but never stored.
+	typedef float float4 __attribute__((vector_size(16)));
+
+	namespace simd {
+		[[gnu::always_inline]] inline float4 load4(const float* p)
+		{
+			float4 r;
+			memcpy(&r, p, sizeof(r));
+			return r;
+		}
+		[[gnu::always_inline]] inline void store4(float* p, float4 v)
+		{
+			memcpy(p, &v, sizeof(v));
+		}
+		// Three floats, without reading past them (the fourth would be the next value or the end of the memory).
+		[[gnu::always_inline]] inline float4 load3(const float* p)
+		{
+			return float4{ p[0], p[1], p[2], 0.0f };
+		}
+		[[gnu::always_inline]] inline void store3(float* p, float4 v)
+		{
+			p[0] = v[0];
+			p[1] = v[1];
+			p[2] = v[2];
+		}
+		[[gnu::always_inline]] inline float4 splat(float s)
+		{
+			return float4{ s, s, s, s };
+		}
+	} // namespace simd
+
 	// The storage is exactly two, three or four floats in a row, aligned like a float, so a vector can take the place of a
 	// float[N] member without moving anything around it (the layout of hot structures is decided by measuring, rule 21).
 	// Like a float[N], a vector that is declared without a value is not set to anything: `vector3 v = {};` and `vector3()`
@@ -196,44 +236,58 @@ namespace blitzllvm {
 	{
 		return a.x * b.x + a.y * b.y + a.z * b.z;
 	}
+	// The vector3 operators stay one number at a time: loading 12 bytes into a register and storing 3 lanes back costs
+	// more than clang's own vectorization of them (+12 to +19% measured), and the shuffles of a SIMD cross product made it
+	// 16% slower on a Ryzen 7940HS.
 	[[gnu::always_inline]] inline vector3 cross(vector3 a, vector3 b)
 	{
 		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
 	}
 
-	// vector4
+	// vector4, in one register. Each lane is the same operation as before, so the results stay the same to the bit.
+	[[gnu::always_inline]] inline float4 to_simd(vector4 a)
+	{
+		return simd::load4(a.data());
+	}
+	[[gnu::always_inline]] inline vector4 from_simd(float4 v)
+	{
+		vector4 r;
+		simd::store4(r.data(), v);
+		return r;
+	}
 	[[gnu::always_inline]] inline vector4 operator+(vector4 a, vector4 b)
 	{
-		return { a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
+		return from_simd(to_simd(a) + to_simd(b));
 	}
 	[[gnu::always_inline]] inline vector4 operator-(vector4 a, vector4 b)
 	{
-		return { a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
+		return from_simd(to_simd(a) - to_simd(b));
 	}
 	[[gnu::always_inline]] inline vector4 operator*(vector4 a, vector4 b)
 	{
-		return { a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w };
+		return from_simd(to_simd(a) * to_simd(b));
 	}
 	[[gnu::always_inline]] inline vector4 operator/(vector4 a, vector4 b)
 	{
-		return { a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w };
+		return from_simd(to_simd(a) / to_simd(b));
 	}
 	[[gnu::always_inline]] inline vector4 operator*(vector4 a, float s)
 	{
-		return { a.x * s, a.y * s, a.z * s, a.w * s };
+		return from_simd(to_simd(a) * simd::splat(s));
 	}
 	[[gnu::always_inline]] inline vector4 operator*(float s, vector4 a)
 	{
-		return { s * a.x, s * a.y, s * a.z, s * a.w };
+		return from_simd(simd::splat(s) * to_simd(a));
 	}
 	[[gnu::always_inline]] inline vector4 operator/(vector4 a, float s)
 	{
-		return { a.x / s, a.y / s, a.z / s, a.w / s };
+		return from_simd(to_simd(a) / simd::splat(s));
 	}
 	[[gnu::always_inline]] inline vector4 operator-(vector4 a)
 	{
-		return { -a.x, -a.y, -a.z, -a.w };
+		return from_simd(-to_simd(a));
 	}
+	// One number at a time: adding up the lanes of a register takes more shuffles than this saves (+15% measured).
 	[[gnu::always_inline]] inline float dot(vector4 a, vector4 b)
 	{
 		return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;

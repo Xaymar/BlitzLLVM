@@ -112,35 +112,57 @@ namespace blitzllvm {
 	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == alignof(float));
 	static_assert(std::is_standard_layout_v<matrix4x4> && std::is_trivial_v<matrix4x4>);
 
+	// The functions below work on whole columns in a float4 (math_vector.hpp): a column of the result is the columns of a
+	// scaled by the numbers of a column of b (or of a vector) and added up in the same order as one number at a time,
+	// so each lane gets the same bits as before.
+
+	// The three columns of a 3x3. The first two are read 4 floats wide (their fourth is the first of the next column,
+	// which is never stored), the last only 3 so nothing past the matrix is read.
+	[[gnu::always_inline]] inline void columns_of(matrix3x3 const& a, float4& c0, float4& c1, float4& c2)
+	{
+		c0 = simd::load4(a.values);
+		c1 = simd::load4(a.values + 3);
+		c2 = simd::load3(a.values + 6);
+	}
+
 	// a * b: b first, then a.
 	[[gnu::always_inline]] inline matrix3x3 operator*(matrix3x3 const& a, matrix3x3 const& b)
 	{
-		matrix3x3 r;
+		float4 c0, c1, c2;
+		columns_of(a, c0, c1, c2);
+		float4 r[3];
 		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
-				r[col * 3 + row] = a[row] * b[col * 3] + a[3 + row] * b[col * 3 + 1] + a[6 + row] * b[col * 3 + 2];
-			}
+			r[col] = c0 * simd::splat(b[col * 3]) + c1 * simd::splat(b[col * 3 + 1]) + c2 * simd::splat(b[col * 3 + 2]);
 		}
-		return r;
+		matrix3x3 out;
+		for (int col = 0; col < 3; col++) {
+			simd::store3(out.values + col * 3, r[col]);
+		}
+		return out;
 	}
 
 	[[gnu::always_inline]] inline vector3 operator*(matrix3x3 const& a, vector3 v)
 	{
-		return { a[0] * v.x + a[3] * v.y + a[6] * v.z, a[1] * v.x + a[4] * v.y + a[7] * v.z, a[2] * v.x + a[5] * v.y + a[8] * v.z };
+		float4 c0, c1, c2;
+		columns_of(a, c0, c1, c2);
+		float4  r = c0 * simd::splat(v.x) + c1 * simd::splat(v.y) + c2 * simd::splat(v.z);
+		vector3 out;
+		simd::store3(out.data(), r);
+		return out;
 	}
 
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
 	[[gnu::always_inline]] inline matrix4x4 operator*(matrix4x4 const& a, matrix4x4 const& b)
 	{
+		float4    c0 = simd::load4(a.values), c1 = simd::load4(a.values + 4), c2 = simd::load4(a.values + 8), c3 = simd::load4(a.values + 12);
 		matrix4x4 r;
 		for (int c = 0; c < 4; c++) {
-			for (int row = 0; row < 4; row++) {
-				float sum = 0;
-				for (int k = 0; k < 4; k++) {
-					sum += a[k * 4 + row] * b[c * 4 + k];
-				}
-				r[c * 4 + row] = sum;
-			}
+			float4 sum = {};
+			sum += c0 * simd::splat(b[c * 4]);
+			sum += c1 * simd::splat(b[c * 4 + 1]);
+			sum += c2 * simd::splat(b[c * 4 + 2]);
+			sum += c3 * simd::splat(b[c * 4 + 3]);
+			simd::store4(r.values + c * 4, sum);
 		}
 		return r;
 	}
@@ -148,13 +170,19 @@ namespace blitzllvm {
 	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
 	[[gnu::always_inline]] inline vector3 transform_point(matrix4x4 const& m, vector3 p)
 	{
-		return { m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14] };
+		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z) + simd::load4(m.values + 12);
+		vector3 out;
+		simd::store3(out.data(), r);
+		return out;
 	}
 
 	// A direction through the matrix: turned and scaled, not moved.
 	[[gnu::always_inline]] inline vector3 transform_direction(matrix4x4 const& m, vector3 p)
 	{
-		return { m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z };
+		float4  r = simd::load4(m.values) * simd::splat(p.x) + simd::load4(m.values + 4) * simd::splat(p.y) + simd::load4(m.values + 8) * simd::splat(p.z);
+		vector3 out;
+		simd::store3(out.data(), r);
+		return out;
 	}
 
 	// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
