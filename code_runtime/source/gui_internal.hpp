@@ -135,7 +135,8 @@ namespace bb::gui {
 
 		// The layout, which says how the gadget follows its group when that changes size.
 		int left = 0, right = 0, top = 0, bottom = 0;
-		int ox = 0, oy = 0, ow = 0, oh = 0, gw = 1, gh = 1;
+		int32_rect_t    layout_shape = {};       // The shape when the layout was set,
+		int32_vector2_t layout_group = { 1, 1 }; // and the size of the client area of the group then.
 
 		// The size of the client area, for gadgets that have children.
 		int cw = 0, ch = 0;

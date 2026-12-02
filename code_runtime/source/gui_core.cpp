@@ -351,19 +351,16 @@ namespace bb::gui {
 
 	void lock_layout(gadget& g)
 	{
-		g.ox           = g.shape.x;
-		g.oy           = g.shape.y;
-		g.ow           = g.shape.w;
-		g.oh           = g.shape.h;
+		g.layout_shape = g.shape;
 		gadget* parent = gadget_of(g.parent);
 		if (parent) {
 			int cx, cy;
-			client_rect(g.parent, &cx, &cy, &g.gw, &g.gh);
-			if (g.gw < 1) {
-				g.gw = 1;
+			client_rect(g.parent, &cx, &cy, &g.layout_group.x, &g.layout_group.y);
+			if (g.layout_group.x < 1) {
+				g.layout_group.x = 1;
 			}
-			if (g.gh < 1) {
-				g.gh = 1;
+			if (g.layout_group.y < 1) {
+				g.layout_group.y = 1;
 			}
 		}
 	}
@@ -386,44 +383,44 @@ namespace bb::gui {
 		int x = g.shape.x, x2 = g.shape.x + g.shape.w;
 		if (g.left || g.right) {
 			if (g.left == 1) {
-				x = g.ox;
+				x = g.layout_shape.x;
 			} else if (g.left == 2) {
-				x = gw * g.ox / g.gw;
+				x = gw * g.layout_shape.x / g.layout_group.x;
 			}
 			if (g.right == 1) {
-				x2 = g.ox + g.ow - g.gw + gw;
+				x2 = g.layout_shape.x + g.layout_shape.w - g.layout_group.x + gw;
 			} else if (g.right == 2) {
-				x2 = gw * (g.ox + g.ow) / g.gw;
+				x2 = gw * (g.layout_shape.x + g.layout_shape.w) / g.layout_group.x;
 			}
 			if (!g.left) {
-				x = x2 - g.ow;
+				x = x2 - g.layout_shape.w;
 			} else if (!g.right) {
-				x2 = x + g.ow;
+				x2 = x + g.layout_shape.w;
 			}
 		} else {
-			x  = gw * (g.ox + g.ow / 2) / g.gw - g.ow / 2;
-			x2 = x + g.ow;
+			x  = gw * (g.layout_shape.x + g.layout_shape.w / 2) / g.layout_group.x - g.layout_shape.w / 2;
+			x2 = x + g.layout_shape.w;
 		}
 		int y = g.shape.y, y2 = g.shape.y + g.shape.h;
 		if (g.top || g.bottom) {
 			if (g.top == 1) {
-				y = g.oy;
+				y = g.layout_shape.y;
 			} else if (g.top == 2) {
-				y = gh * g.oy / g.gh;
+				y = gh * g.layout_shape.y / g.layout_group.y;
 			}
 			if (g.bottom == 1) {
-				y2 = g.oy + g.oh - g.gh + gh;
+				y2 = g.layout_shape.y + g.layout_shape.h - g.layout_group.y + gh;
 			} else if (g.bottom == 2) {
-				y2 = gh * (g.oy + g.oh) / g.gh;
+				y2 = gh * (g.layout_shape.y + g.layout_shape.h) / g.layout_group.y;
 			}
 			if (!g.top) {
-				y = y2 - g.oh;
+				y = y2 - g.layout_shape.h;
 			} else if (!g.bottom) {
-				y2 = y + g.oh;
+				y2 = y + g.layout_shape.h;
 			}
 		} else {
-			y  = gh * (g.oy + g.oh / 2) / g.gh - g.oh / 2;
-			y2 = y + g.oh;
+			y  = gh * (g.layout_shape.y + g.layout_shape.h / 2) / g.layout_group.y - g.layout_shape.h / 2;
+			y2 = y + g.layout_shape.h;
 		}
 		set_shape(handle_of(&g), x, y, x2 - x, y2 - y);
 	}
