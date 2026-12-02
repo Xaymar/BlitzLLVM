@@ -254,8 +254,6 @@ jobs:
         # job 'package' (the steps after this one), so here it only installs and checks the install tree of its own architecture.
         if: (runner.os != 'Linux' || matrix.kind == 'tarball') && inputs.packages
         shell: bash
-        env:
-          LOOSE: ${{ inputs.loose }}
         run: |
           # tools/build.cmake installed into dist already (with LICENSE.adoc, README.adoc and CHANGELOG.md).
           .github/scripts/check-samples.sh dist/samples
@@ -317,12 +315,8 @@ jobs:
             test ! -e "$RUNNER_TEMP/prefix/opt/blitzllvm"
             rm "packages/$NAME-installer.sh"
             list() { tar tzf "packages/$NAME.tar.gz" | sed "s|^$NAME/||"; }
-          elif [ "$LOOSE" = true ] && [ "$RUNNER_OS" != Windows ]; then
-            # Zipped here, so the artifact is the .zip file itself and its name carries the extension.
-            (cd dist && cmake -E tar cf "../${ARTIFACT}.zip" --format=zip .)
-            NAME="${ARTIFACT}.zip"
-            list() { cmake -E tar tf "$NAME"; }
           else
+            # The install tree: Windows is zipped by the job 'package', macOS is only released as the .pkg (see "Build packages (macOS)").
             NAME="$ARTIFACT"
             list() { (cd dist && find . -type f); }
           fi
@@ -349,18 +343,6 @@ jobs:
           path: packages/${{ env.PACKAGE }}.tar.gz
           retention-days: 1
           compression-level: 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'macOS' && inputs.packages && !inputs.loose
-        with:
-          name: ${{ env.ARTIFACT }}
-          path: dist
-      # With 'loose' every file is uploaded on its own with 'archive: false', so it is a separate entry that is not zipped. The
-      # artifact is named after the file.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: runner.os == 'macOS' && inputs.packages && inputs.loose
-        with:
-          path: ${{ env.ARTIFACT }}.zip
-          archive: false
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: runner.os == 'Windows' && inputs.packages && !matrix.package
         with:
