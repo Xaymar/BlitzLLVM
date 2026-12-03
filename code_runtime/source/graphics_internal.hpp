@@ -132,7 +132,7 @@ namespace bb::gfx {
 		bool           array_sets = false;          // Its descriptor sets sample array_view instead of view: it is a texture, not an image of 2D drawing.
 		uint64_t*      layer_targets = nullptr;      // With more than one layer: a view of each layer to draw to (layers of them). Owned like the recipe.
 		bool           mips_stale = false;        // Something was drawn to the first level, so the others are out of date.
-		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. Levels made again after drawing to it come from the GPU, as for other textures.
+		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, refresh_coverage_mips makes them again the same way before the next scene.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
 		// Without a device (BLITZLLVM_HEADLESS): the pixels of an image or texture, RGBA8, layer after layer, which read_pixels and
@@ -1244,6 +1244,8 @@ namespace bb::gfx {
 	bb::rhi::sampler atlas_sampler(bool point, int max_lod);
 	/** Makes the levels below the first of a texture again, if something was drawn to it since. Expects an open command buffer. */
 	void refresh_mips(gpu_image& image);
+	// Before a scene: masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
+	void refresh_coverage_mips();
 	/** Backend: fills every level below the first from the one above it. All levels are in the state from, and can be sampled afterwards. Expects open commands. */
 	void generate_mips(gpu_image& image, bb::rhi::image_state from);
 	/** Backend: an image as its recipe describes it, with nothing in it (for images that are made again after a lost device). */

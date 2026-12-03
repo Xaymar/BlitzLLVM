@@ -418,6 +418,100 @@ namespace bb::gfx {
 		return chain;
 	}
 
+	// The smaller levels of a masked texture with mip maps, made again on the CPU from its first level as loading made them (coverage_chain),
+	// instead of by the blits of generate_mips, whose plain averages thin leaves and fences out in the distance. The first level is read back,
+	// which waits for the GPU, so this is only done for an image whose first level was written to.
+	static bool coverage_refresh(gpu_image& image)
+	{
+		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
+		if (image.cpu || !image.image || image.ten || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
+			return false;
+		}
+		const size_t         layer_bytes = size_t(w) * h * 4;
+		std::vector<uint8_t> first(layer_bytes * layers);
+		for (uint32_t layer = 0; layer < layers; layer++) {
+			uint8_t* pixels = read_pixels(image, 0, 0, int(w), int(h), false, layer);
+			if (!pixels) {
+				return false;
+			}
+			memcpy(first.data() + layer_bytes * layer, pixels, layer_bytes);
+			bb_free(pixels);
+		}
+		std::vector<uint8_t> chain = coverage_chain(first.data(), w, h, layers, 1, image.srgb);
+
+		rhi::gpu_buffer staging;
+		rhi::create_buffer(staging, chain.size(), rhi::transfer_source, rhi::memory::mapped);
+		if (!staging.mapped) {
+			rhi::destroy_buffer(staging);
+			return false;
+		}
+		memcpy(staging.mapped, chain.data(), chain.size());
+		std::vector<bb::rhi::buffer_image_copy> copies(image.mips - 1);
+		uint64_t                                offset = 0;
+		for (uint32_t level = 1; level < image.mips; level++) {
+			uint32_t lw = (w >> level) ? (w >> level) : 1, lh = (h >> level) ? (h >> level) : 1;
+			copies[level - 1].buffer_offset = offset;
+			copies[level - 1].image.mip     = level;
+			copies[level - 1].image.layers  = layers;
+			copies[level - 1].w             = lw;
+			copies[level - 1].h             = lh;
+			offset += uint64_t(lw) * lh * 4 * layers;
+		}
+		begin_commands();
+		transition(image, bb::rhi::image_state::copy_dst);
+		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));
+		transition(image, bb::rhi::image_state::sampled);
+		submit_commands();
+		rhi::destroy_buffer(staging);
+		image.mips_stale = false;
+		return true;
+	}
+
+	void refresh_coverage_mips()
+	{
+		if (g.headless || !g.created) {
+			return;
+		}
+		// The textures that are masked with mip maps: what is to be drawn to them waits in the recorded operations, or was already drawn.
+		auto written = [](uint32_t index) {
+			for (uint32_t i = 0; i < g.op_count; i++) {
+				const operation& op     = g.ops[i];
+				int              target = (op.kind == OP_COPY) ? copies[op.first].destination : op.target;
+				if ((target >= texture_buffer_base) && (uint32_t((target - texture_buffer_base) >> 10) == index + 1)) {
+					return true;
+				}
+			}
+			return false;
+		};
+		// The ones with something waiting to be drawn to them are made again even if a draw that samples them made their levels in
+		// between (refresh_mips while the waiting operations are recorded), the others if their levels are out of date.
+		bool                  any = false, pending = false;
+		std::vector<uint32_t> redo;
+		for (uint32_t i = 0; i < texture_table.size; i++) {
+			texture_entry& t = texture_table[i];
+			if (t.used && !t.alias && !t.pending && t.image.coverage && (t.image.mips > 1)) {
+				any        = true;
+				bool waits = written(i);
+				pending    = pending || waits;
+				if (waits || t.image.mips_stale) {
+					redo.push_back(i);
+				}
+			}
+		}
+		if (!any || redo.empty()) {
+			return;
+		}
+		if (pending) {
+			flush(); // What is drawn to them has to be in their first level before it is read back.
+		}
+		for (uint32_t i : redo) {
+			texture_entry& t = texture_table[i];
+			if (t.used && t.image.coverage) {
+				coverage_refresh(t.image);
+			}
+		}
+	}
+
 	// Uploads RGBA pixels into a new image that can be sampled and drawn to, with all of its mip levels if asked for.
 	// With remember the recipe of the image keeps the pixels, so that the image can be made again (rebuild_image does not want that: it has the pixels).
 	// With coverage (masked textures with mip maps), every level is made on the CPU so that its alpha keeps the coverage of the picture (keep_coverage).
