@@ -186,7 +186,7 @@ void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph);
 float bb_terrain_x(int32_t handle, float x, float y, float z);
 float bb_terrain_y(int32_t handle, float x, float y, float z);
 float bb_terrain_z(int32_t handle, float x, float y, float z);
-void bb_camera_cls_color(int32_t handle, float r, float g, float b);
+void bb_camera_cls_color(int32_t handle, float r, float g, float b, float a);
 void bb_camera_cls_mode(int32_t handle, int32_t color, int32_t depth);
 void bb_camera_range(int32_t handle, float near_plane, float far_plane);
 void bb_camera_viewport(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);

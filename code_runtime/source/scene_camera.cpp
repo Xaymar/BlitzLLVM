@@ -21,12 +21,15 @@ using namespace bb::scene;
 extern "C" {
 
 // Cameras
-void bb_camera_cls_color(int32_t handle, float r, float g, float b)
+// The alpha (255 when it is left out, as in the originals) only shows in a target that keeps it, such as a texture with flags 2 + 4096 for
+// SetCameraBuffer: 0 clears it to see-through, and what is drawn over it writes its own alpha (opaque meshes 255).
+void bb_camera_cls_color(int32_t handle, float r, float g, float b, float a)
 {
 	entity* e = need_kind(handle, CAMERA, "CameraClsColor");
 	e->cam->cam_color[0] = clamp255(r);
 	e->cam->cam_color[1] = clamp255(g);
 	e->cam->cam_color[2] = clamp255(b);
+	e->cam->cam_color[3] = clamp255(a);
 }
 
 void bb_camera_cls_mode(int32_t handle, int32_t color, int32_t depth)

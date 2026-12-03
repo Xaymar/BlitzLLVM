@@ -1033,7 +1033,7 @@ namespace bb::gfx {
 		begin_shared(info);
 
 		if (scene.clear_color) {
-			vector4 rgba_clear = { scene.color[0], scene.color[1], scene.color[2], 1.0f };
+			vector4 rgba_clear = scene.color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
 				uint8_t rgba[4] = { uint8_t(fminf(fmaxf(scene.color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(scene.color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(scene.color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255 };

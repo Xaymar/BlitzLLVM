@@ -606,7 +606,7 @@
 		{ "PickedTriangle", "bb_picked_triangle", 'i', "", 0, {}, false, "" },
 		{ "MeshesIntersect", "bb_meshes_intersect", 'i', "ii", 2, {}, false, "mesh_a,mesh_b" },
 		// 3D: Cameras
-		{ "CameraClsColor", "bb_camera_cls_color", 'v', "ifff", 4, {}, false, "camera,red,green,blue" },
+		{ "CameraClsColor", "bb_camera_cls_color", 'v', "iffff", 4, { 0, 0, 0, 0, 255 }, false, "camera,red,green,blue,alpha" },
 		{ "CameraClsMode", "bb_camera_cls_mode", 'v', "iii", 3, {}, false, "camera,cls_color,cls_zbuffer" },
 		{ "CameraRange", "bb_camera_range", 'v', "iff", 3, {}, false, "camera,near,far" },
 		{ "CameraViewport", "bb_camera_viewport", 'v', "iiiii", 5, {}, false, "camera,x,y,width,height" },
