@@ -42,6 +42,7 @@ Print "Runtime " + SystemProperty$("runtime") + ", program compiled " + SystemPr
 | Property | Windows | Elsewhere |
 | --- | --- | --- |
 | `appdir` | The folder of the program. | The folder of the program. |
+| `appfile` | The executable of the program with its full path, such as `C:\Games\My Game\Game.exe`. | The same, such as `/home/name/games/mygame/Game`. |
 | `tempdir` | `%TEMP%` | `$TEMP`, `$TMPDIR` or `/tmp`. |
 | `homedir` | The folder of the user (`FOLDERID_Profile`), such as `C:\Users\Name\`. | `$HOME/`, or the folder of the user in the user database if `HOME` is not set. |
 | `configdir` | Settings of this machine (`FOLDERID_LocalAppData`), such as `C:\Users\Name\AppData\Local\`. | `$XDG_CONFIG_HOME/` or `~/.config/`; `~/Library/Application Support/` on macOS. |
@@ -61,6 +62,8 @@ Folders end with a separator, except for `windowsdir` and `systemdir` on Windows
 `homedir`, `configdir`, `datadir` and `cachedir` are the folders of the user, which every program shares. A program adds a folder of its own below them, such as `SystemProperty$("configdir") + "My Game/"`, and creates it with `CreateDir` before it writes there. Settings go below `configdir`, saves, screenshots and other things the user made below `datadir`, and files that can be made again (such as converted textures), logs and downloaded updates below `cachedir`. On Windows `datadir` roams with the user to other machines, `configdir` and `cachedir` stay on this one. This keeps them out of the folder of the program, which may not be writable. Documents, Pictures and Saved Games are left out on purpose: they exist only on Windows, and Windows no longer recommends them for program data.
 
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` are only followed if they hold an absolute path; a relative one is ignored, as the XDG specification says. Like every name a program gets, the paths are in the code page of names (on Windows the one the system uses for programs that are not Unicode, see [[Environment-Variables]] `BLITZLLVM_NAME_CODE_PAGE`; elsewhere Windows-1252), so letters of a folder name that it cannot spell show as `?` and such a folder can not be used.
+
+`appfile` is the program as it runs now, whatever it was renamed to, so a program can start itself again with [CreateProcess](CreateProcess), for example as a server. A program that `blitzcc` runs from a temporary folder gets that file. It is empty if the system can't tell (macOS and BSD without a path in the command that started the program).
 
 `ram` is a string of digits, because the amount does not fit into an `Int`. It is the physical memory of the machine, not what is free, and `0` if the system does not say. `runtime` has no commit (`2026.11.4.27883`) if the runtime was not built from a git checkout. `timestamp` is the time `blitzcc` compiled the program, not the time of the runtime build, and follows `SOURCE_DATE_EPOCH` if that is set, so builds can be reproduced. `cpu` and `os` are empty or only a short name if the system does not say more.
 
