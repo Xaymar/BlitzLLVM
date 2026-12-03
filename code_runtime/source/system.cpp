@@ -307,23 +307,42 @@ namespace {
 	}
 #endif
 
+	// A debug build of a program in modern mode says once that the stream of CreateProcess is used itself (see
+	// bb_deprecate_direct_process_streams). Never in a release build.
+	bool process_direct_deprecated = false;
+
+	void process_direct_use()
+	{
+		if (process_direct_deprecated) {
+			process_direct_deprecated = false;
+			fprintf(stderr, "warning: Reading or writing the stream of CreateProcess itself is deprecated in modern mode "
+			                "(forbid-direct-process-streams): use ReadProcessStream(process, \"std:out\") and "
+			                "WriteProcessStream(process, \"std:in\").\n");
+			fflush(stderr);
+		}
+	}
+
 	size_t process_read(bb_stream* stream, void* data, size_t size)
 	{
+		process_direct_use();
 		return pipe_end_read(static_cast<process_pipes*>(stream->user)->in, data, size);
 	}
 
 	size_t process_write(bb_stream* stream, const void* data, size_t size)
 	{
+		process_direct_use();
 		return pipe_end_write(static_cast<process_pipes*>(stream->user)->out, data, size);
 	}
 
 	int32_t process_available(bb_stream* stream)
 	{
+		process_direct_use();
 		return pipe_end_available(static_cast<process_pipes*>(stream->user)->in);
 	}
 
 	int32_t process_at_end(bb_stream* stream)
 	{
+		process_direct_use();
 		return pipe_end_at_end(static_cast<process_pipes*>(stream->user)->in);
 	}
 
@@ -504,6 +523,13 @@ namespace {
 	}
 #endif
 } // namespace
+
+// Called by a debug build of a program with forbid-direct-process-streams (part of modern), before the program starts:
+// the first read, write, ReadAvail or Eof of the stream of CreateProcess itself warns on the error output.
+void bb_deprecate_direct_process_streams(void)
+{
+	process_direct_deprecated = true;
+}
 
 // With this flag the program is ended when this one ends, however it ends (End, a runtime error, a crash, or being
 // killed): BB_PROCESS_TIED in process.bb.

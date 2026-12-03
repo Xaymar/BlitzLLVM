@@ -291,6 +291,11 @@ namespace blitz {
 		 * BlitzLLVM 2.2. Functions get their data from parameters (In, Out, InOut) and objects of Types instead. Consts are fine. */
 		bool forbid_function_globals = false;
 
+		/** Reading or writing the stream of CreateProcess itself is deprecated: a debug build warns the first time it happens, at run time, as only
+		 * then it is known which Int is that stream. ReadProcessStream and WriteProcessStream give the streams of the program's pipes instead.
+		 * Release builds never warn. */
+		bool forbid_direct_process_streams = false;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 

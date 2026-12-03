@@ -857,6 +857,7 @@ namespace {
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
 		{ "forbid-lossy-strings", &blitz::compiler::forbid_lossy_strings, "forbids strings with characters that a String can't hold", "turns those characters into '?' with a warning" },
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
+		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 
 	feature const* find_feature(std::string const& name)

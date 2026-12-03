@@ -91,6 +91,7 @@ keeps the two in step and means the help only has to explain each feature once.
 | `forbid-loop-goto` | `--forbid-loop-goto` | A `Goto` into or out of a `For`, `While` or `Repeat` loop is an error; `Exit` leaves a loop (Xaymar, 29 Nov 2026). |
 | `forbid-lossy-strings` | `--forbid-lossy-strings` | A string in a file saved as UTF-8 with characters that a `String` (Windows-1252) can't hold is an error instead of the warning `lossy-string-literal` (Xaymar, 1 Dec 2026). |
 | `forbid-function-globals` | `--forbid-function-globals` | A Function that uses or declares a `Global` variable warns `deprecated-function-global` in 2.1, and becomes an error in 2.2; Functions use `In`/`Out`/`InOut` parameters and Types instead (Xaymar, 3 Dec 2026). `Dim` arrays inside a Function warn too, their replacement is a Bank that is passed (Xaymar, 3 Dec 2026). Consts are fine. |
+| `forbid-direct-process-streams` | `--forbid-direct-process-streams` | Reading or writing the stream of `CreateProcess` itself is deprecated: a debug build warns once at run time (the compiler can't tell which Int is that stream), a release build never does, so it tells nothing about how the program was written (Xaymar, 3 Dec 2026). `ReadProcessStream` and `WriteProcessStream` give the streams of the pipes instead. |
 | `modern` | `--modern` (new) | All of the above. |
 
 `modern` is the umbrella and always means the newest set (Xaymar, 26 Nov 2026): it turns on every feature that is in
