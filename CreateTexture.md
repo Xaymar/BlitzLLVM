@@ -34,7 +34,7 @@ The flags are added together, so `1 + 2` is a color texture that also has an alp
 |---|---|
 | 1 | Color, the default. |
 | 2 | Alpha. Dark texels are see-through, bright texels are solid. |
-| 4 | Masked. Texels that are exactly black are not drawn. |
+| 4 | Masked. Texels that are see-through are not drawn: the black of a loaded picture, or alpha written with WritePixel. |
 | 8 | Mipmapped. Distant surfaces use smaller, blurrier copies, which are made again from the picture after you draw on the texture. The flag picks the default way the copies are blended; [SetTextureSampler](SetTextureSampler) with a sampler from [CreateSampler](CreateSampler) can change that, for example the mip mode, the level bias or anisotropic filtering. |
 | 16 | Clamp U. Coordinates outside 0 to 1 repeat the edge texel instead of tiling. A sampler set with [SetTextureSampler](SetTextureSampler) overrides this. |
 | 32 | Clamp V. The same for the vertical direction. A sampler set with [SetTextureSampler](SetTextureSampler) overrides this. |
@@ -47,13 +47,14 @@ The flags are added together, so `1 + 2` is a color texture that also has an alp
 | 4096 | Render target. The texture can be drawn to with `SetBuffer TextureBuffer(texture)`. Without the flag a texture can still be drawn on with the 2D commands and the pixel commands (`Rect`, `Text`, `ReadPixel`, `WritePixel`, `LockBuffer`, `CopyRect` and the like) on its [TextureBuffer](TextureBuffer). Only [RenderWorld](RenderWorld) into the texture needs the flag; a debug build (`-d`) stops with an error otherwise. |
 | 65536 | Use the second set of texture coordinates of the mesh, see [TextureCoords](TextureCoords). |
 
+The masked flag (4) works as in the original: it makes the texture see-through where its alpha is low, which a picture read from a file gets for its black pixels. Black that you draw on a masked CreateTexture texture (Color, Cls, Rect, Text) is solid, as 2D drawing makes every pixel it draws opaque. To cut parts out of a texture you drew on, write alpha 0 there with WritePixel or WritePixelFast. The alpha flag (2) works as in the original: the alpha you write with WritePixel or WritePixelFast is used as it is, and 2D drawing leaves the texture opaque.
+
 The texture is created at the size you ask for, so [TextureWidth](TextureWidth) and [TextureHeight](TextureHeight) return exactly what you passed. Power-of-two sizes are the safest choice for other Blitz3D implementations.
 
 ## Differences
 
 * Flag 4096 (render target) is new. It is only needed to render the world into the texture; a program that is compiled with `-d` stops with an error when `RenderWorld` draws into a texture without it. 2D drawing needs no flag, like in the original.
 * Only flags 2, 4, 8, 16, 32, 1024 and 65536 change how the texture looks. High color (512) is always in effect, so the flag changes nothing; video memory (256) only matters when video memory is full, see the table. A sphere map (64) takes its coordinates from the normal of the surface in the view, and ScaleTexture, PositionTexture and RotateTexture do not change them. A cube map (128) has six faces of the size you give, chosen with SetCubeFace and shown as SetCubeMode says; it does not have mip maps. A texture with both flags is drawn as a plain one. Without flag 8 it has no mip maps.
-* The masked flag (4) also cuts out black in a texture you drew on, as it does for a picture read from a file. The original masks only pictures that it loads, so black drawn on a masked CreateTexture texture stays visible there; this is deliberate, because that behavior is considered a bug. The alpha flag (2) works as in the original: the alpha you write with WritePixel or WritePixelFast is used as it is, and 2D drawing leaves the texture opaque.
 
 ## Examples
 
