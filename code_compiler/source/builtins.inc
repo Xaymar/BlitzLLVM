@@ -296,6 +296,8 @@
 		{ "EntityAlpha", "bb_entity_alpha", 'v', "if", 2, {}, false, "entity,alpha" },
 		{ "EntityFX", "bb_entity_fx", 'v', "ii", 2, {}, false, "entity,fx" },
 		{ "EntityLighting", "bb_entity_lighting", 'v', "ii", 2, {}, false, "entity,mode" },
+		{ "DefaultEntityLighting", "bb_default_entity_lighting", 'v', "i", 1, {}, false, "mode" },
+		{ "GetDefaultEntityLighting", "bb_get_default_entity_lighting", 'i', "", 0, {}, false, "" },
 		{ "EntityLightChannel", "bb_entity_light_channel", 'v', "iu", 2, {}, false, "entity,channel" },
 		{ "EntityTexture", "bb_entity_texture", 'v', "iiii", 2, { 0, 0, 0, 0 }, false, "entity,texture,frame,index" },
 		{ "LoadTexture", "bb_load_texture", 'i', "si", 1, { 0, 9 }, false, "file,flags" },

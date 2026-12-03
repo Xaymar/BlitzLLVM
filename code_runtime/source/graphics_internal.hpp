@@ -880,8 +880,10 @@ namespace bb::gfx {
 	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue);
 	/** Makes the colors of RGBA pixels into the nearest ones of the palette, and leaves the alpha. */
 	void palette_snap(uint8_t* rgba, size_t count);
-	/** The EntityLighting of entities that were not given one (1 if BLITZLLVM_ENTITY_LIGHTING is set). */
+	/** The EntityLighting of entities that were not given one: DefaultEntityLighting, which starts as 1 if BLITZLLVM_ENTITY_LIGHTING is set. */
 	int entity_lighting_default();
+	/** DefaultEntityLighting: 0 lights the vertices, anything else the pixels. */
+	void set_entity_lighting_default(int mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
 	void destroy_pipelines_3d();

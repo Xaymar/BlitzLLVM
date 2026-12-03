@@ -411,14 +411,21 @@ namespace bb::gfx {
 	}
 
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
-	// and the original do. This is the mode of entities that were not given one: 0 unless BLITZLLVM_ENTITY_LIGHTING is 1 (read once).
+	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0, or as 1 if
+	// BLITZLLVM_ENTITY_LIGHTING is 1 (read once). It is read when an entity is drawn, so a change reaches every such entity at the next render.
+	static int entity_lighting_default_value = -1;
+
 	int entity_lighting_default()
 	{
-		static int value = -1;
-		if (value < 0) {
-			value = bb_env_bool("BLITZLLVM_ENTITY_LIGHTING", false) ? 1 : 0;
+		if (entity_lighting_default_value < 0) {
+			entity_lighting_default_value = bb_env_bool("BLITZLLVM_ENTITY_LIGHTING", false) ? 1 : 0;
 		}
-		return value;
+		return entity_lighting_default_value;
+	}
+
+	void set_entity_lighting_default(int mode)
+	{
+		entity_lighting_default_value = (mode != 0) ? 1 : 0;
 	}
 
 	/** What a 3D pipeline is, for a target of that format. */
@@ -3792,6 +3799,17 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 extern "C" {
+
+// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
+void bb_default_entity_lighting(int32_t mode)
+{
+	bb::gfx::set_entity_lighting_default(mode);
+}
+
+int32_t bb_get_default_entity_lighting(void)
+{
+	return bb::gfx::entity_lighting_default();
+}
 
 void bb_camera_project(int32_t camera, float x, float y, float z)
 {
