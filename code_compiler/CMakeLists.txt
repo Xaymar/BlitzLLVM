@@ -32,6 +32,8 @@ target_sources(blitzfront PRIVATE
 	"source/parser_internal.hpp"
 	"source/util.hpp"
 	"source/util.cpp"
+	"source/user_folders.hpp"
+	"source/user_folders.cpp"
 	"source/stack.hpp"
 	"source/stack.cpp"
 	"source/types.hpp"
