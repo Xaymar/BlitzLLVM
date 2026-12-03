@@ -1418,24 +1418,24 @@ namespace bb::gfx {
 			// The parts may overlap, so the pixels take a detour through a buffer.
 			bb::rhi::buffer_image_copy part;
 			part.image.layer = from.layer;
-			part.image.x     = from.area.x + c.sx;
-			part.image.y     = from.area.y + c.sy;
-			part.w           = uint32_t(c.w);
-			part.h           = uint32_t(c.h);
+			part.image.x     = from.area.x + c.area.x;
+			part.image.y     = from.area.y + c.area.y;
+			part.w           = uint32_t(c.area.w);
+			part.h           = uint32_t(c.area.h);
 			transition(*from.image, bb::rhi::image_state::copy_src);
 			bb::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
 			transition(*to.image, bb::rhi::image_state::copy_dst);
 			bb::rhi::sync_copy_writes();
 			part.image.layer = to.layer;
-			part.image.x     = to.area.x + c.dx;
-			part.image.y     = to.area.y + c.dy;
+			part.image.x     = to.area.x + c.at.x;
+			part.image.y     = to.area.y + c.at.y;
 			bb::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;
 		}
 		transition(*from.image, bb::rhi::image_state::copy_src);
 		transition(*to.image, bb::rhi::image_state::copy_dst);
-		copy_region(*from.image, from.area.x + c.sx, from.area.y + c.sy, *to.image, to.area.x + c.dx, to.area.y + c.dy, c.w, c.h, from.layer, to.layer);
+		copy_region(*from.image, from.area.x + c.area.x, from.area.y + c.area.y, *to.image, to.area.x + c.at.x, to.area.y + c.at.y, c.area.w, c.area.h, from.layer, to.layer);
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);
 	}
