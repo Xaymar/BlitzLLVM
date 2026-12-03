@@ -17,7 +17,11 @@ End:Void
 
 ## Description
 
-Stops the program right away. Everything that is output so far is written out first, and the exit code is 0.
+Stops the program right away. Everything that is output so far is written out first, and the exit code is 0, or the number after `End`.
+
+## Differences
+
+* Not in the original, which only has `End` and always exits with 0. For an error a person should read, [RuntimeError](RuntimeError) is still the way.
 
 ## Examples
 
@@ -29,6 +33,14 @@ Print "never printed"
 
 ```text
 before
+```
+
+A number after `End` is the exit code, which tools and scripts that run the program see: 0 usually means it worked, anything else that it failed. Linux and macOS keep only 0 to 255 of it.
+
+```blitzbasic
+passed = 0
+If passed = 0 Then End 1
+End
 ```
 
 ## Related Commands
