@@ -511,7 +511,7 @@ namespace bb::gfx {
 				at[i]                  = attachment_desc();
 				at[i].blend.write_mask = 0;
 			}
-			at[0].fmt = oit_slots() ? format::rgba32f : format::rgba16f;
+			at[0].fmt = (oit == 1) ? format::rgba32f : format::rgba16f; // The weighted sums (also the tail of the slots): see images_for.
 			at[1].fmt = format::r32f;
 			at[2].fmt = format::rgba16f;
 			at[3].fmt = format::rgba16f;

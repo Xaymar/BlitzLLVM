@@ -68,8 +68,12 @@ namespace {
 			create_set_layout();
 			entry.set = bb::rhi::create_group(bb::rhi::group_kind::images8);
 			for (uint32_t i = 0; i < 5; i++) {
-				// The slots take their share out of the sums, which half floats are too coarse for.
-				entry.images[i] = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, ((i == 0) && (oit_slots() || (asked == 5))) ? bb::rhi::format::rgba32f : (formats[i]));
+				// The slots take their share out of the sums, which half floats are too coarse for. The sums of weighted blended OIT are
+				// floats too: a faint fragment far back adds alpha * weight of about 2^-11 * 0.05, below the smallest normal half float
+				// (2^-14). Blending may flush such values to 0, which loses the color while the product of 1 - alpha still covers what is
+				// behind, and the layers drift toward black.
+				const bool wide = (i == 0) && (oit_slots() || (asked == 5) || (asked == 1));
+				entry.images[i] = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, wide ? bb::rhi::format::rgba32f : (formats[i]));
 				bb::rhi::set_group_image(entry.set, i, uint64_t(entry.images[i].view), g.sampler_point_clamp);
 			}
 			if (uint32_t slots = oit_slots()) {
