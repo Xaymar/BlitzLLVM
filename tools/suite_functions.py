@@ -75,6 +75,7 @@ EXTENDED = {
     "mousedown": ("input", "MouseDown:Int32(button:Int32, device:Int32 = -1)"),
     "mousehit": ("input", "MouseHit:Int32(button:Int32, device:Int32 = -1)"),
     "createprocess": ("plussystem", "CreateProcess:Int32(command:String, flags:Int32 = 0)"),
+    "createdir": ("files", "CreateDir(dir:String, recursive:Int32 = 0)"),
 }
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).

@@ -691,7 +691,7 @@
 		{ "WriteString", "bb_write_string", 'v', "is", 2, {}, false, "stream,string" },
 		{ "CopyFile", "bb_copy_file", 'v', "ss", 2, {}, false, "file,to" },
 		{ "DeleteFile", "bb_delete_file", 'v', "s", 1, {}, false, "file" },
-		{ "CreateDir", "bb_create_dir", 'v', "s", 1, {}, false, "dir" },
+		{ "CreateDir", "bb_create_dir", 'v', "si", 1, { 0, 0 }, false, "dir,recursive" },
 		{ "CurrentDir", "bb_current_dir", 's', "", 0, {}, false, "" },
 		{ "ChangeDir", "bb_change_dir", 'v', "s", 1, {}, false, "dir" },
 		{ "ReadDir", "bb_read_dir", 'i', "s", 1, {}, false, "dirname" },
