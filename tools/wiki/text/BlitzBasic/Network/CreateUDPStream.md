@@ -24,5 +24,5 @@ CloseUDPStream b
 40752
 ```
 @param port  The port to receive on. Defaults to 0, which lets the system pick one.
-@gap The stream receives IPv4 and IPv6 messages (where the system has IPv6), see [IPv6](IPv6). It can send to broadcast addresses, `255.255.255.255` or a network's own one such as `192.168.1.255`, to find other programs on the LAN; the original's streams could not (the system dropped those messages).
+@gap The stream receives IPv4 and IPv6 messages (where the system has IPv6), see [IPv6](IPv6). It can send to broadcast addresses, `255.255.255.255` or a network's own one such as `192.168.1.255`, to find other programs on the LAN; the original's streams could not (the system dropped those messages). On macOS this does not work yet.
 @returns A UDP stream, or 0 when the port cannot be used.

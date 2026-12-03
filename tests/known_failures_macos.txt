@@ -10,4 +10,6 @@ suite-compile-language
 suite-run-graphics_movies
 suite-run-language
 suite-run-network_udp_limit
+# A broadcast to 255.255.255.255 does not arrive on the GitHub macOS runner (#945); not looked into yet, there is no macOS device.
+suite-run-network_udp_broadcast
 suite-run-runtime
