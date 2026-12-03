@@ -347,14 +347,14 @@ namespace bb::gfx {
 		vector4           uv = { 1, 1, 0, 0 }; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		int             blend = 2;              // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
 		int             frames = 1;             // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
-		int             frame_w = 0, frame_h = 0; // The size of a frame, if there are frames.
+		int32_vector2_t frame_size = {};        // The size of a frame, if there are frames.
 		int             first_frame = 0;        // The cell of the sheet that is the first frame.
 		int*            delays = nullptr;       // For an animated picture: how long each frame lasts in milliseconds.
 		char*           file = nullptr;         // Where it was loaded from (the full path), for TextureName.
 		int             alias = 0;              // Another handle to the texture of this one (GetBrushTexture), which has all of its state.
 		int             atlas = 0;              // For a view made by AtlasTexture: the handle of the atlas, whose image this one samples in the rectangle below.
 		int             gutter = 0;             // Atlas: how many pixels of repeated edge colour every tile has around it in the picture. For a view: the same, copied.
-		int             rect[4] = {};           // Where the view is in the atlas, in pixels: x, y, width, height.
+		int32_rect_t    atlas_rect = {};        // Where the view is in the atlas, in pixels.
 		int             sampler = 0;            // The sampler of SetTextureSampler, or 0 for the one that the flags pick.
 		cube_data*      cube = nullptr;         // For a cube map: image is the face that is chosen, and set samples the sheet.
 		int             cube_mode = 1;          // SetCubeMode, which is also kept for a texture that is no cube map.
@@ -379,8 +379,9 @@ namespace bb::gfx {
 	struct image_entry {
 		bool            used = false;
 		load_job*       pending = nullptr;      // Still being decoded: the picture is not here yet, see resolve_image.
-		int             frames = 1, frame_w = 0, frame_h = 0;
-		int             sheet_w = 0, sheet_h = 0;
+		int             frames = 1;
+		int32_vector2_t frame_size = {};
+		int32_vector2_t sheet_size = {};
 		int             first = 0; // Index of the first frame in the sheet.
 		int*            delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
 		int32_vector2_t        handle  = { 0, 0 }; // MidHandle and HandleImage: the pixel of a frame that is put at x, y.
@@ -1197,9 +1198,10 @@ namespace bb::gfx {
 	void free_picture(picture& p);
 	/** An animated picture (GIF, animated WebP or AVIF) with its frames packed into a grid sheet. */
 	struct animation_sheet {
-		picture sheet;
-		int     frames = 0, frame_w = 0, frame_h = 0;
-		int*    delays = nullptr; // malloc'ed, one in milliseconds for each frame.
+		picture         sheet;
+		int             frames     = 0;
+		int32_vector2_t frame_size = {};
+		int*            delays     = nullptr; // malloc'ed, one in milliseconds for each frame.
 	};
 	/** Whether the file starts like a picture that can hold several frames. */
 	bool animation_possible(const uint8_t* data, size_t size);

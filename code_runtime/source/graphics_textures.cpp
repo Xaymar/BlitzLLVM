@@ -92,13 +92,13 @@ namespace bb::gfx {
 		uv[1] = t ? t->uv[1] : 1.0f;
 		uv[2] = t ? t->uv[2] : 0.0f;
 		uv[3] = t ? t->uv[3] : 0.0f;
-		if (t && (t->frame_w > 0) && (t->frame_h > 0)) {
+		if (t && (t->frame_size.x > 0) && (t->frame_size.y > 0)) {
 			int frame = reference >> bb::texture_frame_shift;
 			frame     = frame >= t->frames ? t->frames - 1 : frame;
-			int cols  = t->width / t->frame_w;
+			int cols  = t->width / t->frame_size.x;
 			cols      = cols > 0 ? cols : 1;
 			int cell  = t->first_frame + frame;
-			float fx  = float(t->frame_w) / float(t->width), fy = float(t->frame_h) / float(t->height);
+			float fx  = float(t->frame_size.x) / float(t->width), fy = float(t->frame_size.y) / float(t->height);
 			uv[0] *= fx;
 			uv[1] *= fy;
 			uv[2] = uv[2] * fx + float(cell % cols) * fx;
@@ -109,13 +109,13 @@ namespace bb::gfx {
 			// is half a texel in, which keeps the neighbouring tiles out; the nearest texel (flag 1024) has nothing to bleed.
 			float inset = ((t->flags & TEXTURE_POINT) || t->gutter > 0) ? 0.0f : 0.5f;
 			float aw = float(t->width), ah = float(t->height);
-			float w = float(t->rect[2]) - 2.0f * inset, h = float(t->rect[3]) - 2.0f * inset;
+			float w = float(t->atlas_rect.w) - 2.0f * inset, h = float(t->atlas_rect.h) - 2.0f * inset;
 			w       = w < 0.0f ? 0.0f : w;
 			h       = h < 0.0f ? 0.0f : h;
 			uv[0] *= w / aw;
 			uv[1] *= h / ah;
-			uv[2] = uv[2] * w / aw + (float(t->rect[0]) + inset) / aw;
-			uv[3] = uv[3] * h / ah + (float(t->rect[1]) + inset) / ah;
+			uv[2] = uv[2] * w / aw + (float(t->atlas_rect.x) + inset) / aw;
+			uv[3] = uv[3] * h / ah + (float(t->atlas_rect.y) + inset) / ah;
 		}
 	}
 
@@ -258,7 +258,7 @@ namespace bb::gfx {
 	// compressed pictures and the ones with more than 8 bits.
 	void texture_into_layers(texture_entry& t)
 	{
-		if (!bb::rhi::has_device() || !t.set || t.pending || t.cube || t.atlas || (t.frames < 2) || (t.frame_w <= 0) || (t.frame_h <= 0) || !t.image.image) {
+		if (!bb::rhi::has_device() || !t.set || t.pending || t.cube || t.atlas || (t.frames < 2) || (t.frame_size.x <= 0) || (t.frame_size.y <= 0) || !t.image.image) {
 			return;
 		}
 		if ((t.image.block != block_format::none) || t.image.ten || (t.image.format != bb::rhi::format::rgba8 && t.image.format != bb::rhi::format::rgba8_srgb)) {
@@ -267,13 +267,13 @@ namespace bb::gfx {
 		flush();
 		ensure_color_image(t.image, t.set);
 		uint8_t*             sheet = read_pixels(t.image, 0, 0, t.width, t.height);
-		size_t               row = size_t(t.frame_w) * 4, layer_bytes = row * size_t(t.frame_h);
-		int                  cols = t.width / t.frame_w;
+		size_t               row = size_t(t.frame_size.x) * 4, layer_bytes = row * size_t(t.frame_size.y);
+		int                  cols = t.width / t.frame_size.x;
 		std::vector<uint8_t> stack(layer_bytes * size_t(t.frames));
 		for (int frame = 0; frame < t.frames; frame++) {
 			int cell = t.first_frame + frame;
-			for (int y = 0; y < t.frame_h; y++) {
-				memcpy(stack.data() + layer_bytes * size_t(frame) + row * size_t(y), sheet + (size_t(cell / cols) * size_t(t.frame_h) + size_t(y)) * size_t(t.width) * 4 + size_t(cell % cols) * row, row);
+			for (int y = 0; y < t.frame_size.y; y++) {
+				memcpy(stack.data() + layer_bytes * size_t(frame) + row * size_t(y), sheet + (size_t(cell / cols) * size_t(t.frame_size.y) + size_t(y)) * size_t(t.width) * 4 + size_t(cell % cols) * row, row);
 			}
 		}
 		bb_free(sheet);
@@ -282,15 +282,15 @@ namespace bb::gfx {
 		bb::rhi::binding_group set;
 		bb::rhi::sampler       sampler = t.image.sampler;
 		fresh.array_sets        = true;
-		upload_texture(fresh, set, uint32_t(t.frame_w), uint32_t(t.frame_h), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames));
+		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames));
 		gpu_idle();
 		free_group(t.set);
 		destroy_image(t.image);
 		t.image       = fresh;
 		t.set         = set;
-		t.width       = t.frame_w;
-		t.height      = t.frame_h;
-		t.frame_w     = t.frame_h = 0;
+		t.width       = t.frame_size.x;
+		t.height      = t.frame_size.y;
+		t.frame_size  = { 0, 0 };
 		t.first_frame = 0;
 		sprite_hull_drop(t.hull);
 	}
@@ -307,14 +307,14 @@ namespace bb::gfx {
 		if (layer) {
 			*layer = t.image.layers > 1 ? uint32_t(frame) : 0;
 		}
-		if ((t.frame_w > 0) && (t.frame_h > 0)) {
-			int cols = t.width / t.frame_w;
+		if ((t.frame_size.x > 0) && (t.frame_size.y > 0)) {
+			int cols = t.width / t.frame_size.x;
 			cols     = cols > 0 ? cols : 1;
 			int cell = t.first_frame + frame;
-			x        = (cell % cols) * t.frame_w;
-			y        = (cell / cols) * t.frame_h;
-			w        = t.frame_w;
-			h        = t.frame_h;
+			x        = (cell % cols) * t.frame_size.x;
+			y        = (cell / cols) * t.frame_size.y;
+			w        = t.frame_size.x;
+			h        = t.frame_size.y;
 		}
 		return true;
 	}
@@ -983,7 +983,7 @@ int32_t bb_texture_width(int32_t handle)
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureWidth", "texture", handle);
 	}
-	return t ? (t->atlas ? t->rect[2] : (t->frame_w > 0 ? t->frame_w : t->width)) : 0;
+	return t ? (t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width)) : 0;
 }
 
 int32_t bb_texture_height(int32_t handle)
@@ -992,7 +992,7 @@ int32_t bb_texture_height(int32_t handle)
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureHeight", "texture", handle);
 	}
-	return t ? (t->atlas ? t->rect[3] : (t->frame_h > 0 ? t->frame_h : t->height)) : 0;
+	return t ? (t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height)) : 0;
 }
 
 // LoadAnimTexture(file, flags, width, height, first, count): a picture that is a sheet of frames of this size, with
@@ -1011,8 +1011,7 @@ int32_t bb_load_anim_texture(const char* file, int32_t flags, int32_t width, int
 			int32_t handle = texture_from_picture(file, bb_filter_texture_flags(file, flags), animation.sheet);
 			if (texture_entry* t = handle ? texture_of(handle) : nullptr) {
 				t->frames  = animation.frames;
-				t->frame_w = animation.frame_w;
-				t->frame_h = animation.frame_h;
+				t->frame_size = animation.frame_size;
 				t->delays  = animation.delays;
 				texture_into_layers(*t);
 			} else {
@@ -1035,8 +1034,7 @@ int32_t bb_load_anim_texture(const char* file, int32_t flags, int32_t width, int
 		return 0; // The frames don't fit in the picture.
 	}
 	t->frames      = count;
-	t->frame_w     = width;
-	t->frame_h     = height;
+	t->frame_size = { width, height };
 	t->first_frame = first;
 	texture_into_layers(*t);
 	return handle;
@@ -1084,10 +1082,7 @@ int32_t bb_atlas_texture(int32_t atlas, int32_t x, int32_t y, int32_t w, int32_t
 	entry.width  = a->width;
 	entry.height = a->height;
 	entry.image  = a->image;
-	entry.rect[0] = x;
-	entry.rect[1] = y;
-	entry.rect[2] = w;
-	entry.rect[3] = h;
+	entry.atlas_rect = { x, y, w, h };
 	if (active() && a->image.view) {
 		allocate_descriptor(entry.set);
 		bb::rhi::sampler sampler = view_sampler(entry);

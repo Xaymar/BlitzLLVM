@@ -248,8 +248,8 @@ namespace bb::gfx {
 		image_entry entry;
 		entry.used     = true;
 		entry.internal = true;
-		entry.frame_w = entry.sheet_w = width;
-		entry.frame_h = entry.sheet_h = height;
+		entry.frame_size = { width, height };
+		entry.sheet_size = entry.frame_size;
 		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), rgba, g.sampler);
 		return add_image(entry);
 	}
@@ -278,10 +278,8 @@ namespace bb::gfx {
 		image_entry entry;
 		entry.used    = true;
 		entry.frames  = frames;
-		entry.frame_w = frame_w;
-		entry.frame_h = frame_h;
-		entry.sheet_w = sheet_w;
-		entry.sheet_h = sheet_h;
+		entry.frame_size = { frame_w, frame_h };
+		entry.sheet_size = { sheet_w, sheet_h };
 		entry.first   = first;
 		if (auto_mid_handle) {
 			entry.handle = { frame_w / 2, frame_h / 2 };
@@ -385,8 +383,8 @@ namespace bb::gfx {
 			return;
 		}
 		e.frames  = 1;
-		e.frame_w = e.sheet_w = job->w;
-		e.frame_h = e.sheet_h = job->h;
+		e.frame_size = { job->w, job->h };
+		e.sheet_size = e.frame_size;
 		if (job->mid) {
 			e.handle = { job->w / 2, job->h / 2 };
 		}
@@ -436,16 +434,16 @@ namespace bb::gfx {
 			rh += ry;
 			ry = 0;
 		}
-		rw = (rx + rw > e->frame_w) ? e->frame_w - rx : rw;
-		rh = (ry + rh > e->frame_h) ? e->frame_h - ry : rh;
+		rw = (rx + rw > e->frame_size.x) ? e->frame_size.x - rx : rw;
+		rh = (ry + rh > e->frame_size.y) ? e->frame_size.y - ry : rh;
 		if ((rw <= 0) || (rh <= 0)) {
 			return;
 		}
 
 		int cx, cy;
 		frame_position(*e, frame, cx, cy);
-		float u0 = float(cx + rx) / float(e->sheet_w), v0 = float(cy + ry) / float(e->sheet_h);
-		float u1 = float(cx + rx + rw) / float(e->sheet_w), v1 = float(cy + ry + rh) / float(e->sheet_h);
+		float u0 = float(cx + rx) / float(e->sheet_size.x), v0 = float(cy + ry) / float(e->sheet_size.y);
+		float u1 = float(cx + rx + rw) / float(e->sheet_size.x), v1 = float(cy + ry + rh) / float(e->sheet_size.y);
 		float x0 = float(dx + g.origin.x), y0 = float(dy + g.origin.y);
 		float x1 = x0 + float(rw) * stretch_x, y1 = y0 + float(rh) * stretch_y;
 
@@ -473,7 +471,7 @@ namespace bb::gfx {
 			return;
 		}
 		float x0 = float(x), y0 = float(y), x1 = float(x + w), y1 = float(y + h);
-		float u1 = float(e->frame_w) / float(e->sheet_w), v1 = float(e->frame_h) / float(e->sheet_h);
+		float u1 = float(e->frame_size.x) / float(e->sheet_size.x), v1 = float(e->frame_size.y) / float(e->sheet_size.y);
 		vector4 mask = { 0, 0, 0, 0 };
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0]      = { x0, y0, 0, 0, 255, 255, 255, 255 };
@@ -489,7 +487,7 @@ namespace bb::gfx {
 	{
 		image_entry* e = image_of(handle);
 		if (e && active()) {
-			write_pixels(e->image, 0, 0, e->frame_w, e->frame_h, rgba, false, false);
+			write_pixels(e->image, 0, 0, e->frame_size.x, e->frame_size.y, rgba, false, false);
 		}
 	}
 } // namespace bb::gfx
@@ -587,7 +585,7 @@ int32_t bb_load_anim_image(const char* file, int32_t frame_w, int32_t frame_h, i
 				bb_free(animation.delays);
 				return 0;
 			}
-			int32_t handle = make_image(w, h, animation.frame_w, animation.frame_h, animation.frames, 0, pixels);
+			int32_t handle = make_image(w, h, animation.frame_size.x, animation.frame_size.y, animation.frames, 0, pixels);
 			bb_free(pixels);
 			if (image_entry* e = image_of(handle)) {
 				e->delays = animation.delays;
@@ -709,7 +707,7 @@ void bb_free_images(void)
 
 int32_t bb_image_width(int32_t handle)
 {
-	return need_image(handle, "ImageWidth")->frame_w;
+	return need_image(handle, "ImageWidth")->frame_size.x;
 }
 
 // ImageFrames(image): how many frames the image has, which is 1 for one without.
@@ -727,7 +725,7 @@ int32_t bb_image_frame_delay(int32_t handle, int32_t frame)
 
 int32_t bb_image_height(int32_t handle)
 {
-	return need_image(handle, "ImageHeight")->frame_h;
+	return need_image(handle, "ImageHeight")->frame_size.y;
 }
 
 void bb_handle_image(int32_t handle, int32_t x, int32_t y)
@@ -739,7 +737,7 @@ void bb_handle_image(int32_t handle, int32_t x, int32_t y)
 void bb_mid_handle(int32_t handle)
 {
 	image_entry* e = need_image(handle, "MidHandle");
-	e->handle      = { e->frame_w / 2, e->frame_h / 2 };
+	e->handle      = { e->frame_size.x / 2, e->frame_size.y / 2 };
 }
 
 void bb_auto_mid_handle(int32_t on)
@@ -760,13 +758,13 @@ void bb_mask_image(int32_t handle, int32_t r, int32_t green, int32_t b)
 void bb_draw_image(int32_t handle, int32_t x, int32_t y, int32_t frame)
 {
 	image_entry* e = need_image(handle, "DrawImage");
-	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_w, e->frame_h, frame, true);
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, true);
 }
 
 void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame)
 {
 	image_entry* e = need_image(handle, "DrawBlock");
-	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_w, e->frame_h, frame, false);
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, false);
 }
 
 void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame)
@@ -797,19 +795,19 @@ static void tile(int32_t handle, int32_t x, int32_t y, int32_t frame, bool maske
 		return;
 	}
 	target_ref target = resolve_target(g.target);
-	if (!target.image || (e->frame_w <= 0) || (e->frame_h <= 0)) {
+	if (!target.image || (e->frame_size.x <= 0) || (e->frame_size.y <= 0)) {
 		return;
 	}
-	int start_x = x % e->frame_w, start_y = y % e->frame_h;
+	int start_x = x % e->frame_size.x, start_y = y % e->frame_size.y;
 	if (start_x > 0) {
-		start_x -= e->frame_w;
+		start_x -= e->frame_size.x;
 	}
 	if (start_y > 0) {
-		start_y -= e->frame_h;
+		start_y -= e->frame_size.y;
 	}
-	for (int ty = start_y; ty < target.area.h; ty += e->frame_h) {
-		for (int tx = start_x; tx < target.area.w; tx += e->frame_w) {
-			draw_part(e, handle, tx, ty, 0, 0, e->frame_w, e->frame_h, frame, masked);
+	for (int ty = start_y; ty < target.area.h; ty += e->frame_size.y) {
+		for (int tx = start_x; tx < target.area.w; tx += e->frame_size.x) {
+			draw_part(e, handle, tx, ty, 0, 0, e->frame_size.x, e->frame_size.y, frame, masked);
 		}
 	}
 }
@@ -831,7 +829,7 @@ void bb_resize_image(int32_t handle, float new_width, float new_height)
 	if ((width <= 0) || (height <= 0)) {
 		bb_runtime_error("ResizeImage: needs a size.");
 	}
-	int sheet_w = int(int64_t(e->sheet_w) * width / e->frame_w), sheet_h = int(int64_t(e->sheet_h) * height / e->frame_h);
+	int sheet_w = int(int64_t(e->sheet_size.x) * width / e->frame_size.x), sheet_h = int(int64_t(e->sheet_size.y) * height / e->frame_size.y);
 	if (active() && e->set) {
 		flush();
 		ensure_color_image(e->image, e->set);
@@ -841,8 +839,8 @@ void bb_resize_image(int32_t handle, float new_width, float new_height)
 		transition(e->image, bb::rhi::image_state::copy_src);
 		barrier(target.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
 		bb::rhi::image_blit blit;
-		blit.src[2] = e->sheet_w;
-		blit.src[3] = e->sheet_h;
+		blit.src[2] = e->sheet_size.x;
+		blit.src[3] = e->sheet_size.y;
 		blit.dst[2] = sheet_w;
 		blit.dst[3] = sheet_h;
 		bb::rhi::blit_image(uint64_t(e->image.image), uint64_t(target.image), &blit, 1, bb::rhi::filter::linear);
@@ -856,11 +854,9 @@ void bb_resize_image(int32_t handle, float new_width, float new_height)
 		e->image = target;
 		bb::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
 	}
-	e->handle   = { e->handle.x * width / e->frame_w, e->handle.y * height / e->frame_h };
-	e->sheet_w  = sheet_w;
-	e->sheet_h  = sheet_h;
-	e->frame_w  = width;
-	e->frame_h  = height;
+	e->handle     = { e->handle.x * width / e->frame_size.x, e->handle.y * height / e->frame_size.y };
+	e->sheet_size = { sheet_w, sheet_h };
+	e->frame_size = { width, height };
 }
 
 // Copies what is in the current buffer, starting at x and y, into the first frame of the image.
@@ -876,7 +872,7 @@ void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame)
 		return;
 	}
 	// In 64 bits, as x and y are the numbers of the program, and the sum of them and the size can be more than 32 bits hold.
-	int64_t sx = x, sy = y, dx = 0, dy = 0, w = e->frame_w, h = e->frame_h;
+	int64_t sx = x, sy = y, dx = 0, dy = 0, w = e->frame_size.x, h = e->frame_size.y;
 	if (sx < 0) { dx -= sx; w += sx; sx = 0; }
 	if (sy < 0) { dy -= sy; h += sy; sy = 0; }
 	if (sx + w > source.area.w) { w = source.area.w - sx; }
@@ -937,8 +933,8 @@ int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const cha
 	int fx, fy;
 	frame_position(*e, frame, fx, fy);
 	ensure_color_image(e->image, e->set);
-	uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_w, e->frame_h);
-	return save_submit(pixels, e->frame_w, e->frame_h, file, settings);
+	uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_size.x, e->frame_size.y);
+	return save_submit(pixels, e->frame_size.x, e->frame_size.y, file, settings);
 }
 
 int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings)
@@ -1001,13 +997,13 @@ static const uint8_t* solid_pixels(image_entry* e)
 		return e->solid;
 	}
 	bb_free(e->solid);
-	size_t count = size_t(e->sheet_w) * size_t(e->sheet_h);
+	size_t count = size_t(e->sheet_size.x) * size_t(e->sheet_size.y);
 	e->solid     = static_cast<uint8_t*>(bb_malloc(count ? count : 1));
 	memset(e->solid, 1, count);
 	if (active() && e->set && e->masked) {
 		flush();
 		ensure_color_image(e->image, e->set);
-		uint8_t* rgba = read_pixels(e->image, 0, 0, e->sheet_w, e->sheet_h);
+		uint8_t* rgba = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 		for (size_t i = 0; i < count; i++) {
 			e->solid[i] = (rgba[i * 4] == e->mask[0] && rgba[i * 4 + 1] == e->mask[1] && rgba[i * 4 + 2] == e->mask[2]) ? 0 : 1;
 		}
@@ -1021,7 +1017,7 @@ static bool frame_solid(image_entry* e, int frame, int x, int y)
 {
 	int fx, fy;
 	frame_position(*e, frame, fx, fy);
-	return solid_pixels(e)[size_t(fy + y) * size_t(e->sheet_w) + size_t(fx + x)] != 0;
+	return solid_pixels(e)[size_t(fy + y) * size_t(e->sheet_size.x) + size_t(fx + x)] != 0;
 }
 
 // Whether the rectangles of two images touch, and with pixels also whether pixels that are not masked do.
@@ -1036,14 +1032,14 @@ static int32_t images_touch(int32_t first, int x1, int y1, int f1, int32_t secon
 	y1 -= a->handle.y;
 	x2 -= b->handle.x;
 	y2 -= b->handle.y;
-	if ((x1 + a->frame_w <= x2) || (x1 >= x2 + b->frame_w) || (y1 + a->frame_h <= y2) || (y1 >= y2 + b->frame_h)) {
+	if ((x1 + a->frame_size.x <= x2) || (x1 >= x2 + b->frame_size.x) || (y1 + a->frame_size.y <= y2) || (y1 >= y2 + b->frame_size.y)) {
 		return 0;
 	}
 	if (!pixels) {
 		return 1;
 	}
-	int left = x1 > x2 ? x1 : x2, right = (x1 + a->frame_w < x2 + b->frame_w) ? x1 + a->frame_w : x2 + b->frame_w;
-	int top = y1 > y2 ? y1 : y2, bottom = (y1 + a->frame_h < y2 + b->frame_h) ? y1 + a->frame_h : y2 + b->frame_h;
+	int left = x1 > x2 ? x1 : x2, right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
+	int top = y1 > y2 ? y1 : y2, bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
 	for (int y = top; y < bottom; y++) {
 		for (int x = left; x < right; x++) {
 			if (frame_solid(a, f1, x - x1, y - y1) && frame_solid(b, f2, x - x2, y - y2)) {
@@ -1072,14 +1068,14 @@ static int32_t image_touches_rect(int32_t handle, int x, int y, int frame, int r
 	}
 	x -= e->handle.x;
 	y -= e->handle.y;
-	if ((x + e->frame_w <= rx) || (x >= rx + rw) || (y + e->frame_h <= ry) || (y >= ry + rh)) {
+	if ((x + e->frame_size.x <= rx) || (x >= rx + rw) || (y + e->frame_size.y <= ry) || (y >= ry + rh)) {
 		return 0;
 	}
 	if (!pixels) {
 		return 1;
 	}
-	int left = x > rx ? x : rx, right = (x + e->frame_w < rx + rw) ? x + e->frame_w : rx + rw;
-	int top = y > ry ? y : ry, bottom = (y + e->frame_h < ry + rh) ? y + e->frame_h : ry + rh;
+	int left = x > rx ? x : rx, right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
+	int top = y > ry ? y : ry, bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
 	for (int yy = top; yy < bottom; yy++) {
 		for (int xx = left; xx < right; xx++) {
 			if (frame_solid(e, frame, xx - x, yy - y)) {
@@ -1108,21 +1104,19 @@ int32_t bb_copy_image(int32_t handle)
 	if (active() && e->set) {
 		flush();
 		ensure_color_image(e->image, e->set);
-		pixels = read_pixels(e->image, 0, 0, e->sheet_w, e->sheet_h);
+		pixels = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 	}
 	image_entry copy;
 	copy.used     = true;
 	copy.frames   = e->frames;
-	copy.frame_w  = e->frame_w;
-	copy.frame_h  = e->frame_h;
-	copy.sheet_w  = e->sheet_w;
-	copy.sheet_h  = e->sheet_h;
-	copy.first    = e->first;
-	copy.handle   = e->handle;
-	copy.mask     = e->mask;
+	copy.frame_size = e->frame_size;
+	copy.sheet_size = e->sheet_size;
+	copy.first      = e->first;
+	copy.handle     = e->handle;
+	copy.mask       = e->mask;
 	copy.masked = e->masked;
 	if (pixels) {
-		upload_texture(copy.image, copy.set, uint32_t(copy.sheet_w), uint32_t(copy.sheet_h), pixels, g.sampler);
+		upload_texture(copy.image, copy.set, uint32_t(copy.sheet_size.x), uint32_t(copy.sheet_size.y), pixels, g.sampler);
 		bb_free(pixels);
 	}
 	return add_image(copy);
@@ -1151,8 +1145,8 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 
 	// Where the corners of a frame go.
 	float   ox = float(e->handle.x), oy = float(e->handle.y);
-	vector4 cx = { -ox, float(e->frame_w) - ox, float(e->frame_w) - ox, -ox };
-	vector4 cy = { -oy, -oy, float(e->frame_h) - oy, float(e->frame_h) - oy };
+	vector4 cx = { -ox, float(e->frame_size.x) - ox, float(e->frame_size.x) - ox, -ox };
+	vector4 cy = { -oy, -oy, float(e->frame_size.y) - oy, float(e->frame_size.y) - oy };
 	float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
 	for (int i = 0; i < 4; i++) {
 		float x = m[0][0] * cx[i] + m[0][1] * cy[i], y = m[1][0] * cx[i] + m[1][1] * cy[i];
@@ -1177,7 +1171,7 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 	if (active() && e->set) {
 		flush();
 		ensure_color_image(e->image, e->set);
-		old = read_pixels(e->image, 0, 0, e->sheet_w, e->sheet_h);
+		old = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 	}
 	uint8_t outside[3] = { e->masked ? e->mask[0] : uint8_t(0), e->masked ? e->mask[1] : uint8_t(0), e->masked ? e->mask[2] : uint8_t(0) };
 
@@ -1186,10 +1180,10 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 		frame_position(*e, frame, fx, fy);
 		// A pixel of this frame, outside of it there is nothing.
 		auto fetch = [&](int px, int py, int channel) -> float {
-			if (!old || (px < 0) || (py < 0) || (px >= e->frame_w) || (py >= e->frame_h)) {
+			if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
 				return outside[channel];
 			}
-			return old[(size_t(fy + py) * size_t(e->sheet_w) + size_t(fx + px)) * 4 + size_t(channel)];
+			return old[(size_t(fy + py) * size_t(e->sheet_size.x) + size_t(fx + px)) * 4 + size_t(channel)];
 		};
 		for (int y = 0; y < ih; y++) {
 			for (int x = 0; x < iw; x++) {
@@ -1225,10 +1219,8 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 		upload_texture(e->image, e->set, uint32_t(sheet_w), uint32_t(ih), out, g.sampler);
 	}
 	bb_free(out);
-	e->sheet_w  = int(sheet_w);
-	e->sheet_h  = ih;
-	e->frame_w  = iw;
-	e->frame_h  = ih;
+	e->sheet_size = { int(sheet_w), ih };
+	e->frame_size = { iw, ih };
 	e->first    = 0;
 	e->handle   = { int(-minx), int(-miny) };
 	image_generation++;
