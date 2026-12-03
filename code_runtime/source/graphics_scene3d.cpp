@@ -480,6 +480,12 @@ namespace bb::gfx {
 			main.blend.src_color = blend_factor::dst_color; // What is there times what is drawn, twice.
 			main.blend.dst_color = blend_factor::src_color;
 		}
+		if (mode == 2 || mode == 4 || mode == 5) {
+			// Multiplying only darkens what is there, so the alpha stays as it was: over a see-through clear (CameraClsColor with an
+			// alpha of 0) it stays see-through instead of turning into opaque black.
+			main.blend.src_alpha = blend_factor::zero;
+			main.blend.dst_alpha = blend_factor::one;
+		}
 
 		// Order-independent transparency draws to four images (see graphics_oit.cpp), of which the blend mode writes the ones it has sums in:
 		// alpha writes 0 (color * alpha * weight and alpha * weight, added) and 1 (the product of 1 - alpha), multiply writes 2 (the product
