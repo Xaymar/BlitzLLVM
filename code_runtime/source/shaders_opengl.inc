@@ -2380,7 +2380,7 @@ void main()
 }
 
 )glsl")
-BB_OPENGL_SHADER(bb_shader_fragment_3d_oit, 15964, 0x5E24C2D3867ECE3Dull, 'f', R"glsl(#version 430
+BB_OPENGL_SHADER(bb_shader_fragment_3d_oit, 15991, 0xBD443553B12C566Cull, 'f', R"glsl(#version 430
 
 struct _14
 {
@@ -2418,7 +2418,7 @@ const float _174 = SPIRV_CROSS_CONSTANT_ID_7;
 #ifndef SPIRV_CROSS_CONSTANT_ID_20
 #define SPIRV_CROSS_CONSTANT_ID_20 1.0
 #endif
-const float _2866 = SPIRV_CROSS_CONSTANT_ID_20;
+const float _2871 = SPIRV_CROSS_CONSTANT_ID_20;
 
 layout(std140) uniform bb_u1_0_f
 {
@@ -3048,13 +3048,14 @@ void main()
     vec4 _2812 = vec4(_2755.xyz, _2755.w * _2806);
     vec3 _2839 = _2812.xyz;
     vec4 _2847 = vec4(_2839 + ((_31._m5.xyz - _2839) * ((clamp(((_33.x + ((length(_33.yzw) - _33.x) * _31._m4.w)) - _31._m4.x) / max(_31._m4.y - _31._m4.x, 9.9999997473787516355514526367188e-05), 0.0, 1.0) * _31._m4.z) * (1.0 - _38.y))), _2812.w);
-    vec3 _2862 = clamp(_2847.xyz, vec3(0.0), vec3(1.0));
-    float _2864 = clamp(_2847.w, 0.0, 1.0);
-    float _2865 = _2864 * exp2((clamp(_40.z - (_40.w * _33.x), 0.0, 1.10000002384185791015625) - 1.0) * 11.0);
-    _21 = vec4((_2862 * _2865).x, (_2862 * _2865).y, (_2862 * _2865).z, _2865);
-    _23 = vec4(_2864);
-    _24 = vec4(_2862 * _2866, 1.0);
-    _25 = vec4(_2862 * _2864, _2864);
+    vec3 _2849 = clamp(_2847.xyz, vec3(0.0), vec3(1.0));
+    float _2851 = clamp(_2847.w, 0.0, 1.0);
+    float _2862 = min(_2851 * 4.0, 1.0);
+    float _2870 = _2851 * exp2(((clamp(_40.z - (_40.w * _33.x), 0.0, 1.10000002384185791015625) * (_2862 * (_2862 * _2862))) - 1.0) * 11.0);
+    _21 = vec4((_2849 * _2870).x, (_2849 * _2870).y, (_2849 * _2870).z, _2870);
+    _23 = vec4(_2851);
+    _24 = vec4(_2849 * _2871, 1.0);
+    _25 = vec4(_2849 * _2851, _2851);
 }
 
 )glsl")

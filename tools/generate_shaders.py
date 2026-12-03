@@ -1432,17 +1432,23 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
             # A fragment can also be far behind its entity's origin (a large sea under the camera): its place does not fall below that of the farthest
             # entity (weight 2^-11). Below 0 the weight soon is 0 in the half floats of the sums, which loses the color while the alpha still covers
             # what is behind it, and draws the layer black.
-            #   float rank = clamp(soft.z - soft.w * depth, 0.0, 1.1); float w = exp2(11.0 * (rank - 1.0));
-            #   accum = vec4(rgb * a * w, a * w); reveal = vec4(a); multiply = vec4(rgb * scale, 1); add = vec4(rgb * a, a);
-            soft_r = b.load(v4, in_soft)
-            rank = b.fsub(f, b.extract(soft_r, 2), b.fmul(f, b.extract(soft_r, 3), b.extract(b.load(v4, in_depth), 0)))
-            rank = b.ext(f, GLSL_FCLAMP, rank, b.const_float(0.0), b.const_float(1.1))  # A fragment can be nearer than the nearest entity's origin.
-            weight_oit = b.ext(f, GLSL_EXP2, b.fmul(f, b.fsub(f, rank, c1), b.const_float(11.0)))
+            # A nearly see-through fragment barely hides what is behind it, so it must not take the front either: with the full weight, a texel of
+            # alpha 5 / 255 in front of a sea of alpha 0.4 weighs 2048 times more and its color replaces the sea's (#947). Its place is scaled by
+            # min(1, 4 * alpha)^3, which leaves every fragment of alpha 0.25 and more as it was and moves the ones below toward the farthest place.
+            # Rendering of 20 to 30 layers stays as close to the exact order as before (within a few steps of 255).
             # Blending by the fixed function limits the color and alpha that are drawn to 0 .. 1, which a float target does not, and an alpha above 1
             # would turn 1 - alpha negative in the product.
             #   rgb = clamp(rgb, 0, 1); a = clamp(a, 0, 1);
+            #   float rank = clamp(soft.z - soft.w * depth, 0.0, 1.1); float s = min(4.0 * a, 1.0); float w = exp2(11.0 * (rank * s * s * s - 1.0));
+            #   accum = vec4(rgb * a * w, a * w); reveal = vec4(a); multiply = vec4(rgb * scale, 1); add = vec4(rgb * a, a);
             rgb_oit = b.ext(v3, GLSL_FCLAMP, b.swizzle(result, 3), b.const_vec(3, 0.0), b.const_vec(3, 1.0))
             a_oit = b.ext(f, GLSL_FCLAMP, b.extract(result, 3), b.const_float(0.0), c1)
+            soft_r = b.load(v4, in_soft)
+            rank = b.fsub(f, b.extract(soft_r, 2), b.fmul(f, b.extract(soft_r, 3), b.extract(b.load(v4, in_depth), 0)))
+            rank = b.ext(f, GLSL_FCLAMP, rank, b.const_float(0.0), b.const_float(1.1))  # A fragment can be nearer than the nearest entity's origin.
+            steep = b.ext(f, GLSL_FMIN, b.fmul(f, a_oit, b.const_float(4.0)), c1)
+            rank = b.fmul(f, rank, b.fmul(f, steep, b.fmul(f, steep, steep)))
+            weight_oit = b.ext(f, GLSL_EXP2, b.fmul(f, b.fsub(f, rank, c1), b.const_float(11.0)))
             weighted = b.fmul(f, a_oit, weight_oit)
             scale_multiply = b.m.id()
             b.m.types.append(Module.inst("SpecConstant", f, scale_multiply, float_bits(1.0)))
