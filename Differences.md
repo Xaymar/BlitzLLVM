@@ -20,6 +20,7 @@ Differences that are not caused by one command.
 * [Debug handle checks: Runtime errors as breakpoints](Debug-Handle-Checks#runtime-errors-as-breakpoints): Extension: in a program compiled with `-d`, a runtime error stops in an attached debugger like a breakpoint.
 * [GPU optimizations](GPU-Optimizations): Extension: `CameraCulling` chooses what is left out of the picture before it is drawn, and `CameraCullingSource` shows what a camera leaves out. The picture is the same.
 * [GPU optimizations: Sprite shapes](GPU-Optimizations#sprite-shapes): Sprites with a round or cut-out texture are drawn as the smallest octagon that the texture can be seen in, not as a square; the picture is the same within one level of a color.
+* [Headless mode](Headless-Mode): Extension: with `BLITZLLVM_HEADLESS=1` a program runs without a window, a GPU or sound, for game servers, tools and automated tests.
 * [Image formats](Image-Formats): Picture files: JPEG 2000 is not read, TIFF only without Deflate or JPEG compression, but WebP, AVIF, JPEG XL, DDS and several other formats are.
 * [Include Files](Include-Files): Extension: `Include "<keys.bb>"` includes a file shipped with BlitzLLVM, such as the constants of the key codes.
 * [IPv6](IPv6): The network commands also work over IPv6, and have text versions of the commands that use an address as a whole number.

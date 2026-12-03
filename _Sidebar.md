@@ -1453,7 +1453,7 @@
 <details><summary><b>Differences</b></summary>
 <ul>
 <li><a href="Differences">Overview</a></li>
-<li><details><summary>Features (37)</summary>
+<li><details><summary>Features (38)</summary>
 <ul>
 <li><a href="Asynchronous-Loading">Asynchronous loading</a></li>
 <li><a href="Blitz-Recompiler">blitz-recompiler</a></li>
@@ -1463,6 +1463,7 @@
 <li><a href="Debug-Handle-Checks#runtime-errors-as-breakpoints">Debug handle checks: Runtime errors as breakpoints</a></li>
 <li><a href="GPU-Optimizations">GPU optimizations</a></li>
 <li><a href="GPU-Optimizations#sprite-shapes">GPU optimizations: Sprite shapes</a></li>
+<li><a href="Headless-Mode">Headless mode</a></li>
 <li><a href="Image-Formats">Image formats</a></li>
 <li><a href="Include-Files">Include Files</a></li>
 <li><a href="IPv6">IPv6</a></li>
