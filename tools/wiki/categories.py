@@ -149,7 +149,7 @@ _RULES = {
          r"entitybox|resetentity|getentitytype)", B3D, "Collisions"),
         (r"^(entitypick|linepick|camerapick|picked|entitypickmode|entityvisible)", B3D, "Picking"),
         (r"^(createphysics|freephysics|getphysics|physics)", B3D, "Physics"),
-        (r"^entity", B3D, "Entities"),
+        (r"^entity|^(get)?defaultentity", B3D, "Entities"),
         (r"^(tform|projected|vectoryaw|vectorpitch|deltayaw|deltapitch)", B3D, "Transforms"),
         (r"^(createlistener|emitsound|setfalloff|getfalloff|setchannelfalloff|getchannelfalloff|(get)?listener|(get)?speedofsound|"
          r"(get)?channeldoppler|(get)?channelradius|(get)?channelrange(near|far)?|(get)?soundrange(near|far)?|emitmovie)", B3D, "3D Sound"),
