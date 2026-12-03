@@ -529,7 +529,7 @@ namespace bb::gfx {
 		vector4 texgen; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
 		vector4 lights; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
 		vector4 soft;   // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
-		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are.
+		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none.
 	};
 
 	// What a texture layer after the first needs of its own, read by the fragment shader (see declare_layers in generate_shaders.py): the draws that have layers point into a buffer of these.

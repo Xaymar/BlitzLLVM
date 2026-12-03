@@ -14,6 +14,7 @@
 // Entities: making them, the tree they are in, where they are, and their names, copies and appearance.
 
 #include <initializer_list>
+#include <unordered_map>
 #include <stddef.h>
 #include "memory.h"
 #include "scene_internal.hpp"
@@ -211,8 +212,31 @@ namespace bb::scene {
 		return int(surface_table.size);
 	}
 
+	// EntityCrossFade: the pairs that are linked, by both of their handles. side is 1 for the first entity (the one that goes), 2 for the second.
+	struct crossfade_link {
+		int   partner = 0;
+		int   side    = 0;
+		float t       = 0;
+	};
+	static std::unordered_map<int, crossfade_link> crossfades;
+
+	static void crossfade_unlink(int handle)
+	{
+		auto found = crossfades.find(handle);
+		if (found == crossfades.end()) {
+			return;
+		}
+		int partner = found->second.partner;
+		crossfades.erase(found);
+		crossfades.erase(partner);
+		crossfade_links = int(crossfades.size());
+	}
+
 	static void destroy_entity(int handle)
 	{
+		if (!crossfades.empty()) {
+			crossfade_unlink(handle);
+		}
 		entity* e = get_entity_raw(handle); // A model that is still being parsed is dropped, not waited for.
 		if (!e) {
 			return;
@@ -588,6 +612,28 @@ void bb::reset_movement(int handle)
 	e->old_valid  = true;
 }
 
+int bb::crossfade_links = 0;
+
+bool bb::crossfade_of(int handle, float& value)
+{
+	value = 0;
+	for (int h = handle; h;) {
+		auto found = crossfades.find(h);
+		if (found != crossfades.end()) {
+			float t = found->second.t;
+			if (found->second.side == 1) {
+				value = t;
+				return t < 1.0f;
+			}
+			value = -t;
+			return t > 0.0f;
+		}
+		entity* e = get_entity_raw(h);
+		h         = e ? e->parent : 0;
+	}
+	return true;
+}
+
 extern "C" {
 
 // Called at the start of a program that was built with entity-overrides, see bb::entity_overrides.
@@ -641,6 +687,32 @@ int32_t bb_create_light(int32_t type, int32_t parent)
 	entity* e      = get_entity(handle);
 	e->light_type  = (type < 1 || type > 3) ? 1 : type;
 	return handle;
+}
+
+// EntityCrossFade first, second, t: a dithered crossfade between two entities (a model and its impostor, a high and a low detail mesh) that
+// keeps both solid. They share one pattern on the screen: the first keeps the pixels whose threshold is t or more, the second the others,
+// so every pixel is drawn by exactly one of them. At t 0 or less only the first is drawn, at 1 or more only the second. Children of a linked
+// entity go with it. A second of 0 ends the link of the first, and both are drawn as usual again. An entity is in one link at a time.
+void bb_entity_cross_fade(int32_t first, int32_t second, float t)
+{
+	need(first, "EntityCrossFade");
+	crossfade_unlink(first);
+	if (!second) {
+		return;
+	}
+	need(second, "EntityCrossFade");
+	if (second == first) {
+		bb_runtime_error("EntityCrossFade: an entity can't cross fade with itself.");
+		exit(1);
+	}
+	crossfade_unlink(second);
+	t = (t < 0.0f) ? 0.0f : ((t > 1.0f) ? 1.0f : t);
+	if (t != t) {
+		t = 0.0f; // NaN
+	}
+	crossfades[first]  = { second, 1, t };
+	crossfades[second] = { first, 2, t };
+	crossfade_links = int(crossfades.size());
 }
 
 void bb_free_entity(int32_t handle)
