@@ -146,6 +146,12 @@ namespace bb::wnd {
 		// that is not in front gets its $201 (and MouseHit counts it), so a program can start dragging or pressing at once. SDL drops that
 		// click unless this is set. A value in the environment still wins, since a hint set here does not override it.
 		SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+		// SDL turns SIGINT and SIGTERM into a quit event, which the events of a window bring to the program (closing it, or AppTitle's
+		// close prompt). A headless program has no window and takes no events, so the signal would be lost and the program would keep
+		// running: there it keeps what the system does with it, which ends the program. Asking for the displays is enough to start SDL.
+		if (bb_env_bool("BLITZLLVM_HEADLESS", 0)) {
+			SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+		}
 		bool ok = false;
 		run([&] { ok = SDL_InitSubSystem(flags); });
 		return ok;
