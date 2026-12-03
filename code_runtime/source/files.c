@@ -233,6 +233,10 @@ void bb_stream_remove(int32_t handle)
 ////////////////////////////////////////////////////////////////////////////////
 int32_t bb_open(const char* path, const char* mode)
 {
+	int32_t std = bb_std_open(path);
+	if (std >= 0) {
+		return std;
+	}
 	char* real = bb_path(path);
 	FILE* file = fopen(real, mode);
 	bb_free(real);
