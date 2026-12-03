@@ -113,9 +113,14 @@ namespace bb::collision {
 					vector3 p10 = transform_point(m, { float(x + 1), h[z * (n + 1) + x + 1], float(z) });
 					vector3 p01 = transform_point(m, { float(x), h[(z + 1) * (n + 1) + x], float(z + 1) });
 					vector3 p11 = transform_point(m, { float(x + 1), h[(z + 1) * (n + 1) + x + 1], float(z + 1) });
-					// Same winding as the mesh: clockwise seen from above.
-					visit(triangle{ p00, p01, p10, 0, (z * n + x) * 2 });
-					visit(triangle{ p10, p01, p11, 0, (z * n + x) * 2 + 1 });
+					// The same triangles as the mesh (update_terrain), in the same order, wound clockwise seen from above.
+					if (terrain_cell_splits_main(x, z)) {
+						visit(triangle{ p00, p11, p10, 0, (z * n + x) * 2 });
+						visit(triangle{ p00, p01, p11, 0, (z * n + x) * 2 + 1 });
+					} else {
+						visit(triangle{ p00, p01, p10, 0, (z * n + x) * 2 });
+						visit(triangle{ p10, p01, p11, 0, (z * n + x) * 2 + 1 });
+					}
 				}
 			}
 			return;
