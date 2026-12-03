@@ -27,7 +27,7 @@ Creates a UDP stream that can send and receive messages. Use a fixed port when o
 
 ## Differences
 
-* The stream receives IPv4 and IPv6 messages (where the system has IPv6), see [IPv6](IPv6).
+* The stream receives IPv4 and IPv6 messages (where the system has IPv6), see [IPv6](IPv6). It can send to broadcast addresses, `255.255.255.255` or a network's own one such as `192.168.1.255`, to find other programs on the LAN; the original's streams could not (the system dropped those messages). On macOS this does not work yet.
 
 ## Examples
 
