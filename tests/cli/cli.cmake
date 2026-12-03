@@ -90,6 +90,8 @@ macro(expect_userlib_output)
 	# The short and the long form of the types, and every size of number.
 	expect_contains("5\n9\n3.0\n3.0\nhello, a\nhello, b\n78\n")
 	expect_contains("-100\n44\n-30000\n4464\n1705032704\n-10000000000\n-10000000000\n18446744073709551615\n0.5\n1.0\n")
+	# Objects are passed as the address of their first field, and Null as a null pointer.
+	expect_contains("1.0\n4321\n2.5\n-1\n-1\n")
 endmacro()
 
 
