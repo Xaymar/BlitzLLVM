@@ -123,6 +123,8 @@ EXTENSIONS = {
     "killprocess": ("plussystem", "KillProcess(process:Int32, force:Int32 = 0)"),
     "waitprocess": ("plussystem", "WaitProcess:Int32(process:Int32, timeout:Int32 = -1)"),
     "processid": ("plussystem", "ProcessID:Int32(process:Int32)"),
+    "readprocessstream": ("plussystem", "ReadProcessStream:Int32(process:Int32, name:String)"),
+    "writeprocessstream": ("plussystem", "WriteProcessStream:Int32(process:Int32, name:String)"),
     "readpixel64": ("graphics", "ReadPixel64:Int64(x:Int32, y:Int32, buffer:Int32 = 0, Out red:Float16 = 0, Out green:Float16 = 0, Out blue:Float16 = 0, Out alpha:Float16 = 0)"),
     "writepixel64": ("graphics", "WritePixel64(x:Int32, y:Int32, buffer:Int32 = 0, red:Float16, green:Float16, blue:Float16, alpha:Float16)"),
     "readpixelfast64": ("graphics", "ReadPixelFast64:Int64(x:Int32, y:Int32, buffer:Int32 = 0, Out red:Float16 = 0, Out green:Float16 = 0, Out blue:Float16 = 0, Out alpha:Float16 = 0)"),

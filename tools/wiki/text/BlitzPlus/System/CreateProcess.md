@@ -5,7 +5,8 @@
 Starts another program and gives you a stream to its input and output: what the program writes can be read from the stream, and what is written to the stream is what the program reads.
 * The program is not waited for, and closing the stream only closes the pipes to it: the program goes on running. To ask whether it still runs, wait for it or end it, use [ProcessRunning](ProcessRunning), [ProcessExitCode](ProcessExitCode), [WaitProcess](WaitProcess), [KillProcess](KillProcess) and [ProcessID](ProcessID), which are BlitzLLVM extensions.
 * Reading the stream gives what the program has written so far, up to the size asked for, and only waits while nothing has come yet. [ReadAvail](ReadAvail) never waits, so reading what it says is there never stops a game loop.
-* A BlitzLLVM program started this way reads and writes its side with `ReadFile("std:in")`, `WriteFile("std:out")` and `WriteFile("std:err")`. What it writes to both outputs comes out of this one stream.
+* A BlitzLLVM program started this way reads and writes its side with `ReadFile("std:in")`, `WriteFile("std:out")` and `WriteFile("std:err")`. What it writes to both outputs comes out of this one stream, unless it was started with `BB_PROCESS_ERRORS`.
+* [ReadProcessStream](ReadProcessStream) and [WriteProcessStream](WriteProcessStream) give streams of their own for the program's `std:out`, `std:err` and `std:in`. With `BB_PROCESS_ERRORS` the program's standard error is kept out of this stream, and is read with `ReadProcessStream(process, "std:err")`, so errors and output don't get mixed.
 * With `BB_PROCESS_TIED` the program ends when this program ends, however it ends: at [End](End), after a [RuntimeError](RuntimeError), in a crash, or when it is killed from the task manager. A background server started this way can't stay behind holding its port and files when the game crashes. On Windows the program and all programs it starts are put into a job that the system ends with this program. On Linux the program gets SIGTERM, which it can handle to save first; a command of more than one program (with `;`, `&&` or `|`) only ties the shell that runs them. On macOS only BlitzLLVM programs can be tied: they watch this program and end themselves with SIGTERM when it is gone. Other programs on macOS keep running, but see the end of their input once this program's end of the stream is closed by the system.
 
 ```blitzbasic
@@ -13,5 +14,5 @@ Graphics 320, 240, 32, 2
 If CreateProcess("notepad.exe") = 0 Then Notify "Could not start it."
 ```
 @param command The program to run, with arguments if needed.
-@param flags   `BB_PROCESS_TIED` (1, from `Include "<process.bb>"`) to end the program when this one ends. Defaults to 0, where the program goes on running after this one ended. This is a BlitzLLVM extension.
+@param flags   `BB_PROCESS_TIED` (1, from `Include "<process.bb>"`) to end the program when this one ends, `BB_PROCESS_ERRORS` (2) to keep its standard error apart for [ReadProcessStream](ReadProcessStream); add them to use both. Defaults to 0, where the program goes on running after this one ended. This is a BlitzLLVM extension.
 @returns A stream for [ReadLine](ReadLine), [WriteLine](WriteLine), [ReadAvail](ReadAvail), [Eof](Eof) and [CloseFile](CloseFile), or 0 if the program could not be started. The program is not waited for.
