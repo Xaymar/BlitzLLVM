@@ -36,7 +36,7 @@ namespace blitz::runtime_cache {
 		std::string              key;
 	};
 
-	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %LOCALAPPDATA%\BlitzLLVM\Cache, ~/Library/Caches/BlitzLLVM, $XDG_CACHE_HOME/blitzllvm. */
+	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %LOCALAPPDATA%\Xaymar\BlitzLLVM\Cache, ~/Library/Caches/Xaymar/BlitzLLVM, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (see user_folders::cache). */
 	std::filesystem::path default_cache_dir();
 
 	/** The arguments of a command line for clang that change the code it makes for the runtime as well: the target, the sysroot, -march and the like, hardening. */
