@@ -287,7 +287,7 @@ namespace bb::gfx {
 		bb::rhi::binding_group set;
 		bb::rhi::sampler       sampler = t.image.sampler;
 		fresh.array_sets        = true;
-		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames));
+		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames), false, t.image.coverage);
 		gpu_idle();
 		free_group(t.set);
 		destroy_image(t.image);
@@ -685,7 +685,7 @@ namespace bb::gfx {
 				bool ten = p.ten != nullptr;
 				entry.image.array_sets = true;
 				image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), ten ? reinterpret_cast<const uint8_t*>(p.ten) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, ten, 1, true);
+				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), ten ? reinterpret_cast<const uint8_t*>(p.ten) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, ten, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS));
 				SDL_DestroySurface(p.rgba);
 				p.rgba = nullptr;
 				bb_free(p.ten);

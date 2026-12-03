@@ -17,6 +17,7 @@
 #include "memory.h"
 #include "environment.h"
 
+#include <math.h>
 #include <vector>
 
 #include "shaders.inc"
@@ -248,25 +249,136 @@ namespace bb::gfx {
 		}
 	}
 
+	// The alpha that a masked texture (flag 4) cuts at: a texel is drawn when its alpha is greater (see the mask of the 3D draws).
+	static constexpr uint32_t coverage_cut = 128;
+
+	// Scales the alpha of one layer of a mip level so that as many of its texels pass the cut of masked textures as the share 'coverage' of
+	// them (alpha-coverage preserving mip maps, as in Castaño's "Computing Alpha Mipmaps"). Averaging alone makes alpha smaller wherever
+	// solid texels meet see-through ones, so with each level fewer texels pass, and leaves, grass and fences thin out and vanish in the
+	// distance. The scale is picked from the histogram of the alpha: the texels of the 'wanted' largest alpha values pass, the others don't.
+	static void keep_coverage(uint8_t* rgba, size_t count, double coverage)
+	{
+		uint32_t histogram[256] = {};
+		for (size_t i = 0; i < count; i++) {
+			histogram[rgba[i * 4 + 3]]++;
+		}
+		// The smallest alpha that is to pass: from the top down, take in the texels of each alpha as long as that gets closer to what is wanted.
+		const double wanted   = coverage * double(count);
+		uint32_t     smallest = 256, passing = 0;
+		for (uint32_t value = 255; value >= 1; value--) {
+			if (histogram[value] == 0) {
+				continue;
+			}
+			if (fabs(double(passing + histogram[value]) - wanted) > fabs(double(passing) - wanted)) {
+				break;
+			}
+			passing += histogram[value];
+			smallest = value;
+		}
+		// The largest alpha below it that is there, which must not pass (0 stays 0 at any scale).
+		uint32_t below = 0;
+		for (uint32_t value = smallest - 1; value >= 1; value--) {
+			if (histogram[value]) {
+				below = value;
+				break;
+			}
+		}
+		// Any scale between these splits the texels there: smallest lands above the cut and below at or under it. If 1 is one, nothing changes.
+		const double edge = double(coverage_cut) + 0.5;
+		const double low = edge / double(smallest), high = below ? edge / double(below) : 1e9;
+		if ((low < 1.0) && (1.0 < high)) {
+			return;
+		}
+		const double scale = edge / ((double(smallest) + double(below)) * 0.5);
+		for (size_t i = 0; i < count; i++) {
+			double a        = double(rgba[i * 4 + 3]) * scale + 0.5;
+			rgba[i * 4 + 3] = uint8_t(a >= 255.0 ? 255.0 : a);
+		}
+	}
+
+	// The share of the texels of one layer that pass the cut of masked textures.
+	static double coverage_of(const uint8_t* rgba, size_t count)
+	{
+		size_t passing = 0;
+		for (size_t i = 0; i < count; i++) {
+			passing += (rgba[i * 4 + 3] > coverage_cut) ? 1 : 0;
+		}
+		return count ? double(passing) / double(count) : 0.0;
+	}
+
+	// sRGB bytes as linear values, and back, for averaging the colors of sRGB textures the way the GPU does.
+	static float srgb_to_linear(uint8_t value)
+	{
+		static float table[256];
+		static bool  made = false;
+		if (!made) {
+			for (int i = 0; i < 256; i++) {
+				float c  = float(i) / 255.0f;
+				table[i] = (c <= 0.04045f) ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+			}
+			made = true;
+		}
+		return table[value];
+	}
+
+	static uint8_t linear_to_srgb(float c)
+	{
+		c       = (c < 0.0f) ? 0.0f : ((c > 1.0f) ? 1.0f : c);
+		float s = (c <= 0.0031308f) ? c * 12.92f : 1.055f * powf(c, 1.0f / 2.4f) - 0.055f;
+		return uint8_t(s * 255.0f + 0.5f);
+	}
+
+	// Halves one layer of an RGBA8 picture by averaging 2 by 2 pixels (what a linear blit does). Weighted, the colors are averaged by their
+	// alpha, so that texels that are not there (the black of a masked texture) don't make the colors of the ones that are darker, and the
+	// colors of sRGB pictures are averaged as linear values, as the GPU does.
+	static void halve_layer(const uint8_t* in, uint32_t width, uint32_t height, uint8_t* out, bool weighted, bool srgb)
+	{
+		uint32_t nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
+		for (uint32_t y = 0; y < nh; y++) {
+			uint32_t y0 = (y * 2 < height) ? y * 2 : height - 1, y1 = (y * 2 + 1 < height) ? y * 2 + 1 : y0;
+			for (uint32_t x = 0; x < nw; x++) {
+				uint32_t       x0 = (x * 2 < width) ? x * 2 : width - 1, x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
+				const uint8_t* p[4] = { in + (size_t(y0) * width + x0) * 4, in + (size_t(y0) * width + x1) * 4, in + (size_t(y1) * width + x0) * 4, in + (size_t(y1) * width + x1) * 4 };
+				uint8_t*       o     = out + (size_t(y) * nw + x) * 4;
+				uint32_t       alpha = p[0][3] + p[1][3] + p[2][3] + p[3][3];
+				for (uint32_t c = 0; c < 3; c++) {
+					if (weighted && srgb) {
+						float sum = 0.0f, weights = 0.0f;
+						for (int k = 0; k < 4; k++) {
+							float w = alpha ? float(p[k][3]) : 1.0f;
+							sum += srgb_to_linear(p[k][c]) * w;
+							weights += w;
+						}
+						o[c] = linear_to_srgb(sum / weights);
+					} else if (weighted && alpha) {
+						uint32_t sum = p[0][c] * p[0][3] + p[1][c] * p[1][3] + p[2][c] * p[2][3] + p[3][c] * p[3][3];
+						o[c]         = uint8_t((sum + alpha / 2) / alpha);
+					} else {
+						o[c] = uint8_t((p[0][c] + p[1][c] + p[2][c] + p[3][c] + 2) / 4);
+					}
+				}
+				o[3] = uint8_t((alpha + 2) / 4);
+			}
+		}
+	}
+
 	// Halves RGBA8 pictures 'times' times by averaging 2 by 2 pixels (what a linear blit does), for the levels that texture streaming leaves out.
-	std::vector<uint8_t> shrink_pixels(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t times)
+	// With coverage, the levels are those of coverage_chain (masked textures): colors weighted by alpha, and alpha scaled by keep_coverage.
+	std::vector<uint8_t> shrink_pixels(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t times, bool coverage, bool srgb)
 	{
 		std::vector<uint8_t> current(source, source + size_t(width) * height * 4 * layers);
+		std::vector<double>  shares(layers, 0.0);
+		for (uint32_t layer = 0; coverage && (layer < layers); layer++) {
+			shares[layer] = coverage_of(current.data() + size_t(width) * height * 4 * layer, size_t(width) * height);
+		}
 		for (uint32_t step = 0; step < times; step++) {
 			uint32_t             nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
 			std::vector<uint8_t> next(size_t(nw) * nh * 4 * layers);
 			for (uint32_t layer = 0; layer < layers; layer++) {
-				const uint8_t* in  = current.data() + size_t(width) * height * 4 * layer;
-				uint8_t*       out = next.data() + size_t(nw) * nh * 4 * layer;
-				for (uint32_t y = 0; y < nh; y++) {
-					uint32_t y0 = (y * 2 < height) ? y * 2 : height - 1, y1 = (y * 2 + 1 < height) ? y * 2 + 1 : y0;
-					for (uint32_t x = 0; x < nw; x++) {
-						uint32_t x0 = (x * 2 < width) ? x * 2 : width - 1, x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
-						for (uint32_t c = 0; c < 4; c++) {
-							uint32_t sum = in[(size_t(y0) * width + x0) * 4 + c] + in[(size_t(y0) * width + x1) * 4 + c] + in[(size_t(y1) * width + x0) * 4 + c] + in[(size_t(y1) * width + x1) * 4 + c];
-							out[(size_t(y) * nw + x) * 4 + c] = uint8_t((sum + 2) / 4);
-						}
-					}
+				uint8_t* out = next.data() + size_t(nw) * nh * 4 * layer;
+				halve_layer(current.data() + size_t(width) * height * 4 * layer, width, height, out, coverage, srgb);
+				if (coverage) {
+					keep_coverage(out, size_t(nw) * nh, shares[layer]);
 				}
 			}
 			current = std::move(next);
@@ -276,22 +388,60 @@ namespace bb::gfx {
 		return current;
 	}
 
+	// Every mip level of RGBA8 pictures after the first 'skip' ones, one level after the other (all layers of a level together), for masked
+	// textures: each level is made from the one before it as shrink_pixels does with coverage, so streaming makes the same levels.
+	static std::vector<uint8_t> coverage_chain(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t skip, bool srgb)
+	{
+		uint32_t             levels = mip_count(width, height);
+		std::vector<uint8_t> chain, current(source, source + size_t(width) * height * 4 * layers);
+		std::vector<double>  shares(layers, 0.0);
+		for (uint32_t layer = 0; layer < layers; layer++) {
+			shares[layer] = coverage_of(source + size_t(width) * height * 4 * layer, size_t(width) * height);
+		}
+		for (uint32_t level = 0; level < levels; level++) {
+			if (level >= skip) {
+				chain.insert(chain.end(), current.begin(), current.end());
+			}
+			if (level + 1 < levels) {
+				uint32_t             nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
+				std::vector<uint8_t> next(size_t(nw) * nh * 4 * layers);
+				for (uint32_t layer = 0; layer < layers; layer++) {
+					uint8_t* out = next.data() + size_t(nw) * nh * 4 * layer;
+					halve_layer(current.data() + size_t(width) * height * 4 * layer, width, height, out, true, srgb);
+					keep_coverage(out, size_t(nw) * nh, shares[layer]);
+				}
+				current = std::move(next);
+				width   = nw;
+				height  = nh;
+			}
+		}
+		return chain;
+	}
+
 	// Uploads RGBA pixels into a new image that can be sampled and drawn to, with all of its mip levels if asked for.
 	// With remember the recipe of the image keeps the pixels, so that the image can be made again (rebuild_image does not want that: it has the pixels).
-	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool ten = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0)
+	// With coverage (masked textures with mip maps), every level is made on the CPU so that its alpha keeps the coverage of the picture (keep_coverage).
+	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool ten = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0, bool coverage = false)
 	{
+		coverage = coverage && mipmaps && !ten;
 		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics_streaming.cpp).
 		const uint32_t whole_width = width, whole_height = height;
 		const uint8_t* whole_pixels = pixels;
 		std::vector<uint8_t> reduced;
-		if (drop > 0) {
+		if (coverage) {
+			// All levels one after the other, from the first one that is not left out.
+			reduced = coverage_chain(pixels, width, height, layers, drop, srgb);
+			width   = (width >> drop) ? (width >> drop) : 1;
+			height  = (height >> drop) ? (height >> drop) : 1;
+			pixels  = reduced.data();
+		} else if (drop > 0) {
 			reduced = shrink_pixels(pixels, width, height, layers, drop);
 			width   = (width >> drop) ? (width >> drop) : 1;
 			height  = (height >> drop) ? (height >> drop) : 1;
 			pixels  = reduced.data();
 		}
 		// Pixels of 10 bits hold every mip level one after the other, as the picture was made on the CPU (see mip_chain_ten).
-		uint32_t     levels = (ten && mipmaps) ? mip_count(width, height) : 1;
+		uint32_t     levels = ((ten || coverage) && mipmaps) ? mip_count(width, height) : 1;
 		uint64_t size   = 0;
 		for (uint32_t level = 0; level < levels; level++) {
 			size += uint64_t((width >> level) ? (width >> level) : 1) * ((height >> level) ? (height >> level) : 1) * 4;
@@ -310,13 +460,15 @@ namespace bb::gfx {
 		image.array_sets        = arrays;
 		image.ten               = ten;
 		image.srgb              = srgb;
+		image.coverage          = coverage;
 		if (remember && recovery_enabled()) {
 			image_recipe& recipe = *image.recipe;
 			recipe.kind          = image_recipe::content::pixels;
 			recipe.mipmaps       = mipmaps;
 			recipe.srgb          = srgb;
 			recipe.ten           = ten;
-			recipe.data.assign(whole_pixels, whole_pixels + (drop ? size_t(whole_width) * whole_height * 4 * layers : size_t(size)));
+			recipe.coverage      = coverage;
+			recipe.data.assign(whole_pixels, whole_pixels + ((drop || coverage) ? size_t(whole_width) * whole_height * 4 * layers : size_t(size)));
 			recipe.width         = whole_width;
 			recipe.height        = whole_height;
 			recipe.drop          = drop;
@@ -350,6 +502,22 @@ namespace bb::gfx {
 			bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
 			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
 			image.layout = bb::rhi::image_state::sampled;
+		} else if (coverage && (image.mips > 1)) {
+			// The levels that coverage_chain made, each with all of its layers.
+			std::vector<bb::rhi::buffer_image_copy> copies(levels);
+			uint64_t                                offset = 0;
+			for (uint32_t level = 0; level < levels; level++) {
+				uint32_t w = (width >> level) ? (width >> level) : 1, h = (height >> level) ? (height >> level) : 1;
+				copies[level].buffer_offset = offset;
+				copies[level].image.mip     = level;
+				copies[level].image.layers  = layers;
+				copies[level].w             = w;
+				copies[level].h             = h;
+				offset += uint64_t(w) * h * 4 * layers;
+			}
+			bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
+			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
+			image.layout = bb::rhi::image_state::sampled;
 		} else if (image.mips > 1) {
 			generate_mips(image, bb::rhi::image_state::copy_dst);
 		} else {
@@ -369,11 +537,11 @@ namespace bb::gfx {
 	}
 
 	// Uploads RGBA pixels into a new image, and creates a descriptor set that samples it.
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps, bool srgb, bool ten, uint32_t layers, bool streamable)
+	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps, bool srgb, bool ten, uint32_t layers, bool streamable, bool coverage)
 	{
 		// Streaming: where video memory is short, or one frame can not take the whole picture, the biggest levels wait (textures_stream_frame).
 		uint32_t drop = streamable ? streaming_initial_drop(width, height, layers, ten, mipmaps, uint64_t(width) * height * 4 * layers) : 0;
-		upload_pixels(image, width, height, pixels, mipmaps, srgb, ten, true, layers, drop);
+		upload_pixels(image, width, height, pixels, mipmaps, srgb, ten, true, layers, drop, coverage);
 		image.sampler = sampler;
 		allocate_descriptor(set);
 		describe_image(set, image, sampler);
@@ -535,7 +703,7 @@ namespace bb::gfx {
 		}
 		switch (recipe->kind) {
 		case image_recipe::content::pixels:
-			upload_pixels(fresh, recipe->width, recipe->height, recipe->data.data(), recipe->mipmaps, recipe->srgb, recipe->ten, false, recipe->layers, recipe->drop);
+			upload_pixels(fresh, recipe->width, recipe->height, recipe->data.data(), recipe->mipmaps, recipe->srgb, recipe->ten, false, recipe->layers, recipe->drop, recipe->coverage);
 			break;
 		case image_recipe::content::blocks: {
 			picture p;
