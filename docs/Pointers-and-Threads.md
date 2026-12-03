@@ -5,6 +5,8 @@
 
 Status: design, not implemented. Nothing in the compiler or the runtime changes with this document.
 
+Everything here exists only in [modern mode](Modern-Mode.md) (decided by Xaymar, 3 Dec 2026). See "Only in modern mode" below.
+
 ## Why
 
 Blitz3D and BlitzPlus have no pointers and no threads. Expert users got both from userlibs that reached into the runtime:
@@ -51,6 +53,31 @@ Non-goals:
 - Exposing the stack, return addresses or generated code bytes. BlitzPointer needed them; a compiler that knows what a function is
   does not.
 - Threads that may call graphics, sound, input, GUI or file commands. See "What threads may call" below.
+
+## Only in modern mode
+
+Function references, pointers, threads and the synchronization commands are only available when the program is built in modern mode
+(`;#pragma modern` at the top of the main file, or `--modern`). In a program without it, every one of them is a compile error that
+says which pragma turns it on, for example:
+
+```text
+game.bb:12:5: error: 'StartThread' needs modern mode. Put ';#pragma modern' at the top of the main file.
+```
+
+Modern mode exists to take away the ways a program can shoot itself in the foot (Xaymar), and more rules will join it over
+time. This design follows that: what stays unsafe needs `Unsafe` on top of modern mode, and nothing here may loosen a modern rule.
+
+The reason is also the same one that has 2.1 deprecate `Global` and `Dim` in modern mode and 2.2 ban them there: state that every part of
+the program can reach is what makes threads go wrong. Without globals, the only state two threads can share is what the program hands
+over explicitly (arguments, objects, banks, channels), which is what the rules of Part 3 are built on. The original's syntax keeps its
+globals and gets none of this, so a program that wants threads also moves to the modern rules.
+
+Because modern mode decides for the whole program from its main file, an included file that uses these features in a program without
+modern mode fails with the same error, at the line in the included file. As with the other modern features, each part could also get
+its own pragma name (`function-references`, `pointers`, `threads`), which `modern` includes. Open question 9.
+
+The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Lock`) are only reserved in modern mode, so a program in the original's
+syntax can keep using them as names.
 
 ## Prior art: BlitzMax
 
@@ -201,7 +228,7 @@ same memory without a lock. The design therefore has two levels:
 1. **Isolated threads (safe).** A thread function can only see its own parameters and locals, constants, and data it is explicitly
    given. The compiler enforces this. Threads talk through channels and shared banks with atomic commands. This is enough for the usual
    uses: path finding, procedural generation, decompressing, physics of a custom system, AI evaluation, sorting.
-2. **Shared threads (unsafe).** A thread function marked `Unsafe` may read and write globals and objects. Locks and atomics are the
+2. **Shared threads (unsafe).** A thread function marked `Unsafe` may create, delete and walk objects of types and use pointers. Locks and atomics are the
    program's job, and the runtime makes its own state safe enough that the program, not the runtime, is what breaks.
 
 ### Thread functions
@@ -228,8 +255,10 @@ Print WaitThread(a) + WaitThread(b)
   it calls must carry the same mark. The compiler checks what such a function does:
   - **allowed:** parameters, locals, `Const`, `Dim` arrays and fields it was passed (see "Objects" below), strings, math, the number and
     string built-ins, banks it was given, channels, atomics, `Millisecs`, `Delay`, and other `Thread` functions;
-  - **refused at compile time:** reading or writing a `Global` (constants are fine), `New`, `Delete`, `First`/`Last`/`For Each` of a
-    type, global `Dim` arrays, `Gosub`/`Goto` out of the function, and every built-in that is not marked thread-safe.
+  - **refused at compile time:** `New`, `Delete`, `First`/`Last`/`For Each` of a type (the list of a type is shared by the whole
+    program), `Read`/`Restore` (one data pointer for the program), and every built-in that is not marked thread-safe. `Global` and `Dim`
+    need no rule of their own: modern mode deprecates them in 2.1 (a thread function that uses one is already an error) and bans them in
+    2.2. `Gosub` and leaving a function with `Goto` are already modern-mode errors.
 - `StartThread(f, args...)` checks the arguments against `f` like a call, copies them, and gives a thread handle. Strings are copied,
   numbers and vectors are copied, banks pass their handle.
 - `WaitThread(t)` waits and gives the return value (0, `""` or `Null` for void functions), `ThreadDone(t)` asks without waiting,
@@ -309,7 +338,7 @@ The compiler warns about `LockMutex` without a matching `UnlockMutex` in the sam
 
 ### Shared (unsafe) thread functions
 
-`Thread Function Name() Unsafe` lifts the compile-time checks: globals, objects of types, `New` and `Delete` are allowed. The runtime
+`Thread Function Name() Unsafe` lifts the compile-time checks: objects of types, `New`, `Delete`, `For Each` and pointers are allowed. The runtime
 then needs to survive programs that use locks correctly, and must not corrupt itself when they do not. What that requires is below.
 
 ## What the runtime has to change
@@ -319,8 +348,8 @@ code.
 
 - **Temporary strings.** The pool of temporary strings (`bb_pool` in `runtime.c`) is one array for the program. It becomes one per
   thread (`_Thread_local`), which costs nothing extra. The `bb_runtime` struct that is already thread-local is the home for it.
-- **Strings in shared variables.** Strings are owned copies: an assignment frees the old copy. Two threads assigning the same `Global$`
-  without a lock free the same memory twice. In isolated threads this cannot happen. In unsafe threads it is the program's job; `-d` can
+- **Strings in shared variables.** Strings are owned copies: an assignment frees the old copy. Two threads assigning the same string field of a
+  shared object without a lock free the same memory twice. In isolated threads this cannot happen. In unsafe threads it is the program's job; `-d` can
   catch the double free in the allocator (it already knows its blocks) and turn it into a runtime error that names the variable's line.
 - **Objects.** The holder count lives in `flags` and is changed with plain adds (`bb_object_hold`, `bb_object_drop` and the inline code
   in `compiler_functions.cpp`). With threads it becomes an atomic add. The type lists (`first`, `last`, `next`, `prev`) and the handle
@@ -346,15 +375,15 @@ code.
 
 Programs written for BlitzPointer or FastPointer call names such as `BP_GetFunctionPointer` or `CallFunctionVarInt`. Their meaning
 depended on reading the call that surrounds them (`BP_GetVariablePointerInt(x)` read the address of `x` out of the generated code), so a
-library function cannot reproduce them. Two things can:
+library function cannot reproduce them. Those programs are written in the original's syntax, where pointers are an error, so they have to
+be ported to modern mode (and away from their globals) anyway. What helps with that:
 
-1. A shipped include, `userlibs/compat/blitzpointer.bb`, that defines the memory functions (`PeekMemoryInt`, `PokeMemoryFloat`, ...) as
-   small unsafe Blitz functions.
-2. A compiler table that recognises the pointer-taking names (`BP_GetVariablePointerInt(x)`, `BP_GetFunctionPointer()` after a call)
-   and rewrites them to `VarPtr x` and `FunctionPtr`, with a warning that names the replacement.
+1. A wiki page with a translation table from each old name to its modern form.
+2. A shipped include, `userlibs/compat/blitzpointer.bb`, written in modern syntax, that defines the memory functions (`PeekMemoryInt`,
+   `PokeMemoryFloat`, ...) as small unsafe functions, so ported code can keep those calls.
 
-I recommend only 1, plus a wiki page with a translation table. The second needs every old trick to be recognised exactly, and the
-programs that used these libraries are few and maintained by people who can change a line. Open question 7.
+Rewriting the old pointer tricks in the compiler is dropped: it would only work in modern mode, where the old programs do not build
+without changes anyway.
 
 ## Performance
 
@@ -368,7 +397,8 @@ gives.
 
 ## Implementation order
 
-Each step is its own PR, after the current feature set is merged.
+Each step is its own PR, after the current feature set is merged. Every step checks for modern mode, and step 6 waits for the 2.2 ban of
+`Global` and `Dim` in modern mode, or at least the 2.1 deprecation.
 
 1. Function reference types, calls through them, `Null` check, fields and arrays of them (Part 1, no runtime change).
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
@@ -378,7 +408,7 @@ Each step is its own PR, after the current feature set is merged.
 6. Isolated `Thread` functions, `StartThread`/`WaitThread`, compile-time checks, per-thread random numbers.
 7. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 8. Unsafe shared threads: atomic holder counts and type list locks behind the "program has threads" switch.
-9. Compatibility include and wiki translation table for BlitzPointer/FastPointer names.
+9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
 
 Steps 1 to 4 and 5 to 8 are independent of each other.
 
@@ -393,6 +423,10 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 5. **Spelling** of thread functions: `Thread Function Name()` in front, or `Function Name() Thread` behind like `Unsafe`.
 6. **Objects in isolated threads:** allow reading and writing fields of objects passed as arguments, or start with numbers, strings,
    vectors and banks only?
-7. **Old library names:** a compatibility include for the memory functions only, or also compiler rewrites of the pointer tricks?
+7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
+   compatibility include remain.
 8. **BlitzMax syntax** (`Int Ptr`, `Varptr`, `CreateThread`, `LockMutex`) as the default: yes, or prefer names closer to Blitz3D's own
    style (`StartThread`, `VarPtr`)? The tables above mix both where Blitz3D already uses a word (`WaitEvent`, `CreateTimer`).
+9. **Pragma names:** only `modern`, or also one pragma per part (`function-references`, `pointers`, `threads`) as for the other modern
+   features? The second lets a program take threads without, say, `entity-overrides`, but every part still needs the globals gone,
+   which only `modern` (2.2) guarantees.
