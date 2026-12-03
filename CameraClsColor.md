@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-CameraClsColor:Void camera:Int32, red:Float32, green:Float32, blue:Float32
+CameraClsColor:Void camera:Int32, red:Float32, green:Float32, blue:Float32, alpha:Float32=255
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -21,12 +21,35 @@ CameraClsColor:Void camera:Int32, red:Float32, green:Float32, blue:Float32
 | `red` | In | Float32 | required | Red part, 0 to 255. |
 | `green` | In | Float32 | required | Green part, 0 to 255. |
 | `blue` | In | Float32 | required | Blue part, 0 to 255. |
+| `alpha` | In | Float32 | `255` | Optional. Alpha part, 0 (see-through) to 255 (opaque), default 255. |
 
 ## Description
 
 Sets the color this camera clears the buffer to before it draws. The default is black. Each part is clamped to 0 through 255. It only matters while [CameraClsMode](CameraClsMode) leaves color clearing on, which it does by default.
 
+The alpha is optional and 255 (opaque) when you leave it out, which is what the original Blitz3D always cleared to. It only shows in a buffer that keeps an alpha channel: a texture created with flags 2 + 4096 and given to the camera with [SetCameraBuffer](SetCameraBuffer). Clear it with an alpha of 0 and the background stays see-through, so the texture can be drawn over something else, for example as an impostor. What the camera draws writes its own alpha over the clear: opaque meshes 255, alpha blended meshes their alpha, and multiplied meshes ([EntityBlend](EntityBlend) 2) keep the alpha that is already there.
+
 ## Examples
+
+```blitzbasic
+Graphics3D 320, 240, 0, 2
+SetBuffer BackBuffer()
+; A texture with an alpha channel (2) that a camera can draw into (4096).
+picture = CreateTexture(128, 128, 1 + 2 + 4096)
+camera = CreateCamera()
+PositionEntity camera, 0, 0, -3
+SetCameraBuffer camera, TextureBuffer(picture)
+CameraClsColor camera, 0, 0, 0, 0 ; see-through around the ball
+ball = CreateSphere(16)
+EntityColor ball, 250, 200, 60
+light = CreateLight()
+RenderWorld
+; The ball is opaque (alpha 255), the corner is see-through (alpha 0).
+Print "Corner alpha: " + ((ReadPixel(0, 0, TextureBuffer(picture)) Shr 24) And 255)
+Print "Middle alpha: " + ((ReadPixel(64, 64, TextureBuffer(picture)) Shr 24) And 255)
+WaitKey
+```
+
 
 ```blitzbasic
 Graphics3D 320, 240, 0, 2
