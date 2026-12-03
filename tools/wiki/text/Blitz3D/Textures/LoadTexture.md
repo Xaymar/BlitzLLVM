@@ -12,6 +12,12 @@ Mip maps (flag 8, which [TextureFilter](TextureFilter) adds to every texture at 
 
 How transparency is taken from the file depends on the flags. Without flag 2 the picture is opaque even if the file has an alpha channel. With flag 2 an existing alpha channel is used, and a picture without one gets its alpha from how bright each texel is. Flag 4 makes every pure black texel transparent and everything else opaque.
 
+Flags 2 and 4 together cut by the alpha channel of the file instead, if it has one: a texel is drawn where its alpha is more than half, and black is a color like any other. This is how foliage, grass and fences are usually made, as PNGs whose see-through part has some color and an alpha of 0, and it lets them be drawn solid and depth tested instead of blended. The texels that the cut leaves out get the color of the drawn texels next to them, so filtering does not blend the color they had in the file (often white) into the edge, and their mip maps keep their coverage as with flag 4. A file without an alpha channel (BMP, JPG), or one whose alpha is the same everywhere, is masked by black as with flag 4 alone. This is a BlitzLLVM extension: the original adds flag 2 to flag 4 by itself, so it masks by black with both. Use flag 4 without flag 2 for the original behavior with files that have an alpha channel.
+
+```blitzbasic
+leaves = LoadTexture("leaf.png", 1 + 2 + 4 + 8) ; Cut where the alpha of the PNG is less than half, solid elsewhere.
+```
+
 Flag 256 keeps the texture in video memory only: when video memory is full, a texture without the flag is placed in system memory (slower, with a one-time note on the console), and a texture with it stops the program with an "out of video memory" error. See [CreateTexture](CreateTexture).
 
 Flag 2048 says that the file is sRGB, which almost every picture is, and makes the texture hold linear values. The graphics card converts each texel from sRGB to linear when it samples the texture. With flag 8, the mip maps are averaged in linear values.
