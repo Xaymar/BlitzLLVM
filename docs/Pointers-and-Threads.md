@@ -361,6 +361,10 @@ code.
   and string fields, but not `Delete` it, not walk its type, and not store it anywhere but locals. The main thread holds it for the
   thread's lifetime, so it is not freed under the thread; deleting it in the main thread while the thread runs is a runtime error in
   `-d` and a data race otherwise. Open question 6 is whether to allow this at all or to start with numbers, strings and banks only.
+- **Handles of built-in objects (#936, 2.2).** In modern mode, entities, images, streams, banks and the other handles become
+  references to the object with a holder count and an alive flag, like Type objects, instead of numbers in a table. With that, a thread
+  can be given a handle like an object, and its holder count follows the same "program has threads" switch. Until then, isolated
+  threads take banks and streams as numbers, and the table locks below apply.
 - **Banks.** `bb_banks` is a growing array; `CreateBank` in one thread can move it under another. It becomes a table of fixed chunks
   (addresses never move) with a lock for creation and freeing, so handles look up without a lock.
 - **Runtime errors.** `bb_runtime_error` on another thread stops the whole program with the message and the thread's name (and the
