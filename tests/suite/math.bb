@@ -125,4 +125,51 @@ Check "Rand swapped bounds", Rand(6, 1), 3
 Check "Rand 3", Rand(1, 6), 1
 Check "Rand 4", Rand(1, 6), 2
 
+; The same rounding on variables, which the compiler can't work out ahead: x86 without SSE4.1 rounds with additions of 2^23
+; (sse2_rounding), which has to give the bits that the rounding instructions give. Negative zero stays negative, numbers past 2^23 are
+; whole already, NaN stays NaN.
+Global bits_bank = CreateBank(4)
+Function Bits%(f#)
+	PokeFloat bits_bank, 0, f
+	Return PeekInt(bits_bank, 0)
+End Function
+Function Same#(f#)
+	Return f
+End Function
+zero# = Same(0)
+Check "Int var 2.5", Int(Same(2.5)), 2
+Check "Int var 3.5", Int(Same(3.5)), 4
+Check "Int var -2.5", Int(Same(-2.5)), -2
+Check "Int var -0.5", Int(Same(-0.5)), 0
+Check "Int var 8388607.5", Int(Same(8388607.5)), 8388608
+Check "Int var -8388607.5", Int(Same(-8388607.5)), -8388608
+Check "Int var 16777216", Int(Same(16777216.0)), 16777216
+i = Same(3000000000.0)
+Check "Int var too large", i, -2147483648
+i = zero / zero
+Check "Int var NaN", i, -2147483648
+CheckTrue "Floor var -0.5", Bits(Floor(Same(-0.5))) = Bits(-1.0)
+CheckTrue "Floor var -0", Bits(Floor(-zero)) = $80000000
+CheckTrue "Floor var 0.3", Bits(Floor(Same(0.3))) = 0
+Check "Floor var 8388607.5", Floor(Same(8388607.5)), 8388607
+Check "Floor var -8388607.5", Floor(Same(-8388607.5)), -8388608
+CheckTrue "Floor var 3e9", Bits(Floor(Same(3000000000.0))) = Bits(3000000000.0)
+CheckTrue "Ceil var -0.5", Bits(Ceil(Same(-0.5))) = $80000000
+CheckTrue "Ceil var -0.7", Bits(Ceil(Same(-0.7))) = $80000000
+Check "Ceil var 0.3", Ceil(Same(0.3)), 1
+Check "Ceil var 8388607.5", Ceil(Same(8388607.5)), 8388608
+Check "Ceil var -8388607.5", Ceil(Same(-8388607.5)), -8388607
+CheckTrue "Ceil var -3e9", Bits(Ceil(Same(-3000000000.0))) = Bits(-3000000000.0)
+CheckTrue "Floor var NaN", (Bits(Floor(zero / zero)) And $7FC00000) = $7FC00000
+CheckTrue "Ceil var infinity", Bits(Ceil(1.0 / zero)) = $7F800000
+
+Function SameD:Double(d:Double)
+	Return d
+End Function
+CheckTrue "Floor Double -4503599627370495.5", Floor(SameD(-4503599627370495.5)) = -4503599627370496.0
+CheckTrue "Ceil Double 4503599627370495.5", Ceil(SameD(4503599627370495.5)) = 4503599627370496.0
+CheckTrue "Floor Double 2.000001", Floor(SameD(2.000001)) = 2.0
+CheckS "Ceil Double -0.5", Str(Ceil(SameD(-0.5))), "-0.0"
+CheckS "Floor Double 1e21", Str(Floor(SameD(1000000000000000000000.0))), "1e+21"
+
 Done "math"
