@@ -23,7 +23,7 @@
 // - A shader is GLSL made from the SPIR-V by tools/translate_shaders.py (shaders_opengl.inc), found by the hash of the SPIR-V words.
 //   Its specialization constants are #defines, so a program is compiled for each set of constants. What a program reads has a name
 //   that says the set and the binding (see opengl_glsl in the tool), from which the texture units and buffer bindings are given out.
-// - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects.
+// - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
 #include "window_thread.hpp"
 #include "rhi_backend.hpp"
 #include "scene.hpp"
@@ -2298,8 +2298,11 @@ namespace bb::rhi::opengl {
 		if (where == memory::device) {
 			gl::BufferStorage(GL_COPY_WRITE_BUFFER, GLsizeiptr(size), nullptr, GL_DYNAMIC_STORAGE_BIT);
 		} else {
-			// Mapped for as long as the buffer lives, and what the CPU writes is there for the GPU without a flush.
-			GLbitfield access = GL_MAP_READ_BIT | GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+			// Mapped for as long as the buffer lives, and what the CPU writes is there for the GPU without a flush. The vertex and index buffers of
+			// meshes are only written by the CPU (see BLITZLLVM_MESH_WRITE_ONLY), so they are not mapped for reading: with the read bit the driver
+			// keeps them where the CPU reads fast, and a program that changes its meshes every frame ran about 3.5 times slower (#910).
+			bool       write_only = (where == memory::mesh) && gfx::mesh_buffers_write_only();
+			GLbitfield access     = (write_only ? 0 : GL_MAP_READ_BIT) | GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
 			gl::BufferStorage(GL_COPY_WRITE_BUFFER, GLsizeiptr(size), nullptr, access);
 			buffer.mapped = gl::MapBufferRange(GL_COPY_WRITE_BUFFER, 0, GLsizeiptr(size), access);
 			if (!buffer.mapped) {
