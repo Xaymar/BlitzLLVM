@@ -24,7 +24,7 @@ void frag_main()
 {
     int2 _27 = int2(int(gl_FragCoord.x), int(gl_FragCoord.y));
     float4 _31 = _9.Load(int3(_27, 0));
-    _14 = float4(_31.xyz * (1.0f / max(_31.w, 9.9999997473787516355514526367188e-06f)), 1.0f - _11.Load(int3(_27, 0)).x);
+    _14 = float4(_31.xyz * (1.0f / max(_31.w, 9.9999999600419720025001879548654e-13f)), 1.0f - _11.Load(int3(_27, 0)).x);
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)

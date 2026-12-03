@@ -5852,7 +5852,7 @@ void main()
 }
 
 )glsl")
-BB_OPENGL_SHADER(bb_shader_fragment_oit_composite0, 289, 0x4BBC13B04352BE9Dull, 'f', R"glsl(#version 430
+BB_OPENGL_SHADER(bb_shader_fragment_oit_composite0, 289, 0x13CA2F2175DDBD71ull, 'f', R"glsl(#version 430
 
 uniform sampler2D bb_t0_0_f;
 uniform sampler2D bb_t0_1_f;
@@ -5865,7 +5865,7 @@ void main()
 {
     ivec2 _27 = ivec2(int(gl_FragCoord.x), int(gl_FragCoord.y));
     vec4 _31 = texelFetch(bb_t0_0_f, _27, 0);
-    _14 = vec4(_31.xyz * (1.0 / max(_31.w, 9.9999997473787516355514526367188e-06)), 1.0 - texelFetch(bb_t0_1_f, _27, 0).x);
+    _14 = vec4(_31.xyz * (1.0 / max(_31.w, 9.9999999600419720025001879548654e-13)), 1.0 - texelFetch(bb_t0_1_f, _27, 0).x);
 }
 
 )glsl")

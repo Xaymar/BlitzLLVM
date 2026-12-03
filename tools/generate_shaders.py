@@ -1906,7 +1906,7 @@ def fragment_shader_oit_composite(mode):
     void main() {
         ivec2 p = ivec2(gl_FragCoord.xy);
         vec4 a = texelFetch(accum, p, 0); float r = texelFetch(reveal, p, 0).x;
-        // mode 0: outColor = vec4(a.rgb / max(a.a, 1e-5), 1.0 - r);  mode 1: vec4(multiplied.rgb, 1);  mode 2: vec4(added.rgb, 0);
+        // mode 0: outColor = vec4(a.rgb / max(a.a, 1e-12), 1.0 - r);  mode 1: vec4(multiplied.rgb, 1);  mode 2: vec4(added.rgb, 0);
     }
     """
     b = Builder()
@@ -1931,7 +1931,9 @@ def fragment_shader_oit_composite(mode):
 
     if mode == 0:
         sums, reveal = fetch(0), b.extract(fetch(1), 0)
-        average = b.scale(3, b.swizzle(sums, 3), b.fdiv(b.float(), b.const_float(1.0), b.ext(f, GLSL_FMAX, b.extract(sums, 3), b.const_float(1e-5))))
+        # The sums are 32-bit floats: a single faint layer far back (alpha 3 / 255 at weight 2^-11) sums to about 6e-6, which a floor of
+        # 1e-5 would darken. The floor only keeps an empty pixel (sums of 0, nothing covered) from dividing by 0.
+        average = b.scale(3, b.swizzle(sums, 3), b.fdiv(b.float(), b.const_float(1.0), b.ext(f, GLSL_FMAX, b.extract(sums, 3), b.const_float(1e-12))))
         result = b.construct(4, b.extract(average, 0), b.extract(average, 1), b.extract(average, 2), b.fsub(f, b.const_float(1.0), reveal))
     elif mode == 3:
         # Moment based: the average color of the layers (weighted by what gets through what is in front of them) with what remains of the light, exp(-optical depth), as 1 - alpha.
