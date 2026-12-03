@@ -57,6 +57,10 @@ target_include_directories(blitzfront PUBLIC
 )
 find_package(Threads REQUIRED)
 target_link_libraries(blitzfront PUBLIC Threads::Threads)
+if(WIN32)
+	# SHGetKnownFolderPath and CoTaskMemFree, for the cache folder of the user (user_folders.cpp).
+	target_link_libraries(blitzfront PUBLIC shell32 ole32)
+endif()
 
 add_executable(${PROJECT_NAME})
 init_project(${PROJECT_NAME})

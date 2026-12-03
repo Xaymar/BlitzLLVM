@@ -13,6 +13,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <system_error>
+#if defined(_WIN32)
+#include <windows.h>
+// After windows.h, which they need.
+#include <knownfolders.h>
+#include <shlobj.h>
+#else
+#include <pwd.h>
+#include <unistd.h>
+#endif
 
 namespace blitz::user_folders {
 	namespace {
@@ -33,21 +42,43 @@ namespace blitz::user_folders {
 			return {};
 		}
 
+#if !defined(_WIN32)
+		// The home folder from $HOME, or from the user database if that is not set.
+		std::filesystem::path home()
+		{
+			if (auto path = env_path("HOME"); !path.empty()) {
+				return path;
+			}
+			struct passwd* user = ::getpwuid(::getuid());
+			return (user && user->pw_dir && *user->pw_dir) ? std::filesystem::path(user->pw_dir) : std::filesystem::path();
+		}
+#endif
+
 		// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
 		std::filesystem::path system_cache()
 		{
 #if defined(_WIN32)
-			return env_path("LOCALAPPDATA");
+			// The known folder when the variable is not set, as in a service or a cleared environment.
+			if (auto path = env_path("LOCALAPPDATA"); !path.empty()) {
+				return path;
+			}
+			std::filesystem::path path;
+			PWSTR                 wide = nullptr;
+			if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &wide)) && wide) {
+				path = wide;
+			}
+			CoTaskMemFree(wide);
+			return path;
 #elif defined(__APPLE__)
-			auto home = env_path("HOME");
-			return home.empty() ? home : home / "Library" / "Caches";
+			auto base = home();
+			return base.empty() ? base : base / "Library" / "Caches";
 #else
 			// The XDG specification says to ignore a relative value.
 			if (auto xdg = env_path("XDG_CACHE_HOME"); xdg.is_absolute()) {
 				return xdg;
 			}
-			auto home = env_path("HOME");
-			return home.empty() ? home : home / ".cache";
+			auto base = home();
+			return base.empty() ? base : base / ".cache";
 #endif
 		}
 	} // namespace
