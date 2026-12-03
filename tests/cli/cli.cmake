@@ -1467,7 +1467,7 @@ elseif(CASE STREQUAL "console_subsystem")
 	expect_missing("-mconsole")
 
 elseif(CASE STREQUAL "windows_manifest")
-	# Programs for Windows carry a manifest that makes them DPI aware (per monitor, version 2) and the icon of BlitzLLVM, as a resource file for the linker.
+	# Programs for Windows carry a manifest that makes them DPI aware (per monitor, version 2) and use the UTF-8 code page, and the icon of BlitzLLVM, as a resource file for the linker.
 	# Cross-compiling shows the link line and keeps the file even though the link itself may fail here, so the result is not checked.
 	set(_TEMP "${WORK}/temp")
 	file(MAKE_DIRECTORY "${_TEMP}")
@@ -1492,7 +1492,7 @@ elseif(CASE STREQUAL "windows_manifest")
 	if(NOT _ENTRY STREQUAL "ffff1800ffff0100")
 		message(FATAL_ERROR "The second entry is not the manifest with ID 1: ${_ENTRY}")
 	endif()
-	foreach(_NEEDED IN ITEMS "PerMonitorV2" "true/pm" "longPathAware" "{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" "{35138b9a-5d96-4fbd-8e2d-a2440225f93a}")
+	foreach(_NEEDED IN ITEMS "PerMonitorV2" "true/pm" "longPathAware" "<activeCodePage xmlns=\"http://schemas.microsoft.com/SMI/2019/WindowsSettings\">UTF-8</activeCodePage>" "{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" "{35138b9a-5d96-4fbd-8e2d-a2440225f93a}")
 		string(HEX "${_NEEDED}" _NEEDED_HEX)
 		string(FIND "${_HEX}" "${_NEEDED_HEX}" _AT)
 		if(_AT EQUAL -1)
@@ -1726,6 +1726,39 @@ elseif(CASE STREQUAL "console_text")
 	string(FIND "${ERR}" "log é–" _AT)
 	if(_AT EQUAL -1)
 		message(FATAL_ERROR "Expected DebugLog's 'log é–' in UTF-8 on stderr, got:\n${ERR}")
+	endif()
+elseif(CASE STREQUAL "system_text")
+	# The environment and the arguments of the system are UTF-8, strings are Windows-1252: GetEnv$ gives ü as Chr(252), which
+	# Print shows as ü again, and CommandLine$ é as Chr(233).
+	execute_process(
+		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=Grüße €" "${BLITZCC}" +q "${TESTS}/cli/system_text.bb" café €
+		WORKING_DIRECTORY "${WORK}"
+		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
+	)
+	expect_ok()
+	expect_contains("env:Grüße €\n")
+	expect_contains("set:ok\n")
+	expect_contains("args:café €\n")
+elseif(CASE STREQUAL "name_code_page")
+	# On Windows names are in the code page of the system for programs that are not Unicode, like in the original: a program
+	# for a Russian Windows (1251) makes the file "Привет.txt" from the bytes CF F0 E8 E2 E5 F2, on any Windows.
+	if(NOT CMAKE_HOST_WIN32)
+		return()
+	endif()
+	# A program runs in the folder of its source, so the source is copied to WORK, where the file is made.
+	file(COPY "${TESTS}/cli/name_code_page.bb" DESTINATION "${WORK}")
+	execute_process(
+		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_NAME_CODE_PAGE=1251" "BLITZLLVM_TEST_TEXT=Мир" "${BLITZCC}" +q "${WORK}/name_code_page.bb"
+		WORKING_DIRECTORY "${WORK}"
+		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
+	)
+	expect_ok()
+	expect_contains("written\n")
+	expect_contains("found\n")
+	expect_contains("env:ok\n")
+	if(NOT EXISTS "${WORK}/Привет.txt")
+		file(GLOB _MADE "${WORK}/*.txt")
+		message(FATAL_ERROR "Expected Привет.txt, found: ${_MADE}")
 	endif()
 elseif(CASE STREQUAL "run")
 	# Without -o the program is built and run, and nothing is left behind.
@@ -2861,6 +2894,20 @@ elseif(CASE STREQUAL "utf8_source")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include.bb" -o "${WORK}/include.ll")
 	expect_ok()
 	expect_ir("${WORK}/include.ll" "c\"\\80\\00\"")
+
+	# The same name from a file saved as Windows-1252 (DF is ß) is that file too, with a backslash like on Windows. Before, the
+	# bytes were taken in the code page of the system, which threw (and stopped blitzcc) where Windows uses UTF-8 for it.
+	file(MAKE_DIRECTORY "${WORK}/Partikel")
+	file(WRITE "${WORK}/Partikel/Ruß.bb" "Global russ$ = \"ok\"\n")
+	string(ASCII 223 _SZ)
+	file(WRITE "${WORK}/include_1252.bb" "Include \"Partikel\\Ru${_SZ}.bb\"\nPrint russ\n")
+	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include_1252.bb" -o "${WORK}/include_1252.ll")
+	expect_ok()
+	expect_ir("${WORK}/include_1252.ll" "c\"ok\\00\"")
+	file(WRITE "${WORK}/include_utf8.bb" "Include \"Partikel\\Ruß.bb\"\nPrint russ\n")
+	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include_utf8.bb" -o "${WORK}/include_utf8.ll")
+	expect_ok()
+	expect_ir("${WORK}/include_utf8.ll" "c\"ok\\00\"")
 
 elseif(CASE STREQUAL "help")
 	blitzcc(--help)

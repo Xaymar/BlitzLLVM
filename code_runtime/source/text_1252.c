@@ -13,7 +13,16 @@
 // Windows-1252 to and from UTF-8 (see text_1252.h).
 
 #include "text_1252.h"
+#include "environment.h"
+#include "memory.h"
 #include "runtime_internal.h"
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 // The code points of 80 to 9F; the rest of the bytes are the code point of the same number (Latin-1).
 static const uint16_t bb_1252_high[32] = {
@@ -155,4 +164,94 @@ uint32_t bb_utf8_next(const char** text)
 	}
 	*text = (const char*)(in + 1 + extra);
 	return c;
+}
+
+#if defined(_WIN32)
+// The code page of the system for programs that are not Unicode ("Language for non-Unicode programs" in the region
+// settings), which the original used for every name: 1251 in Russia, 1250 in Poland, 932 in Japan. Where that is UTF-8,
+// Windows-1252, like the strings themselves. BLITZLLVM_NAME_CODE_PAGE=<number> picks another one, to try a program as it
+// runs on a machine of another region.
+static unsigned bb_program_code_page(void)
+{
+	static volatile unsigned code_page = 0;
+	if (!code_page) {
+		DWORD   found  = 0;
+		int32_t chosen = bb_env_int("BLITZLLVM_NAME_CODE_PAGE", 0);
+		if ((chosen > 0) && IsValidCodePage((UINT)chosen)) {
+			found = (DWORD)chosen;
+		} else if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (LPWSTR)&found, sizeof(found) / sizeof(WCHAR)) ||
+				   (found == 0) || (found == CP_UTF8) || (found == CP_UTF7)) {
+			found = 1252;
+		}
+		code_page = found;
+	}
+	return code_page;
+}
+
+// Text from one code page in another, through UTF-16. What the second has no byte for becomes '?', never a look-alike
+// (no "best fit", which would turn a name into another one).
+static char* bb_convert_code_page(const char* text, size_t length, unsigned from, unsigned to)
+{
+	from              = (from == CP_ACP) ? GetACP() : from; // The flags below depend on what it really is.
+	to                = (to == CP_ACP) ? GetACP() : to;
+	const char* in    = text ? text : "";
+	int         count = length ? MultiByteToWideChar(from, 0, in, (int)length, NULL, 0) : 0;
+	wchar_t*    wide  = (wchar_t*)bb_malloc_or_fail(((size_t)(count > 0 ? count : 0) + 1) * sizeof(wchar_t));
+	if (count > 0) {
+		MultiByteToWideChar(from, 0, in, (int)length, wide, count);
+	} else {
+		count = 0;
+	}
+	DWORD flags   = ((to == CP_UTF8) || (to == CP_UTF7)) ? 0 : WC_NO_BEST_FIT_CHARS; // UTF-8 takes no flags.
+	int   size    = count ? WideCharToMultiByte(to, flags, wide, count, NULL, 0, NULL, NULL) : 0;
+	char* out     = (char*)bb_malloc_or_fail((size_t)(size > 0 ? size : 0) + 1);
+	if (size > 0) {
+		WideCharToMultiByte(to, flags, wide, count, out, size, flags ? "?" : NULL, NULL);
+	} else {
+		size = 0;
+	}
+	out[size] = 0;
+	bb_free(wide);
+	return out;
+}
+#endif
+
+char* bb_program_to_system(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
+		return bb_convert_code_page(text, length, bb_program_code_page(), CP_ACP);
+	}
+#endif
+	return bb_1252_to_utf8(text, length);
+}
+
+char* bb_system_to_program(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
+		return bb_convert_code_page(text, length, CP_ACP, bb_program_code_page());
+	}
+#endif
+	return bb_utf8_to_1252(text, length);
+}
+
+char* bb_program_to_utf8(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (bb_program_code_page() != 1252) {
+		return bb_convert_code_page(text, length, bb_program_code_page(), CP_UTF8);
+	}
+#endif
+	return bb_1252_to_utf8(text, length);
+}
+
+char* bb_utf8_to_program(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (bb_program_code_page() != 1252) {
+		return bb_convert_code_page(text, length, CP_UTF8, bb_program_code_page());
+	}
+#endif
+	return bb_utf8_to_1252(text, length);
 }

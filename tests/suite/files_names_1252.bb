@@ -46,6 +46,35 @@ Check "ChangeDir", FileType(name), 1
 ChangeDir start
 CheckS "CurrentDir$ back", CurrentDir$(), start
 
+; German and French letters in a folder inside the folder and in the name of a file in it: äöüÄÖÜß and âêîôû. On Windows these
+; broke where the code page of the system is UTF-8 (the option in the region settings), as the bytes of the string went to it as they were.
+letters$ = Chr(228) + Chr(246) + Chr(252) + Chr(196) + Chr(214) + Chr(220) + Chr(223)
+accents$ = Chr(226) + Chr(234) + Chr(238) + Chr(244) + Chr(251)
+inner$ = folder + "/" + letters
+CreateDir inner
+Check "CreateDir letters", FileType(inner), 2
+file = WriteFile(inner + "/" + accents + ".txt")
+CheckTrue "WriteFile accents", file <> 0
+WriteLine file, letters + accents
+CloseFile file
+file = ReadFile(inner + "/" + accents + ".txt")
+CheckTrue "ReadFile accents", file <> 0
+CheckS "ReadLine accents", ReadLine(file), letters + accents
+CloseFile file
+found = 0
+directory = ReadDir(inner)
+While MoreFiles(directory)
+	If NextFile$(directory) = accents + ".txt" Then found = found + 1
+Wend
+CloseDir directory
+Check "NextFile$ accents", found, 1
+ChangeDir inner
+CheckS "CurrentDir$ letters", Left(Right(CurrentDir$(), Len(letters) + 1), Len(letters)), letters
+ChangeDir start
+DeleteFile inner + "/" + accents + ".txt"
+DeleteDir inner
+Check "DeleteDir letters", FileType(inner), 0
+
 DeleteFile folder + "/" + name
 DeleteFile folder + "/" + Chr(128) + ".bin"
 Check "DeleteFile", FileType(folder + "/" + name), 0
