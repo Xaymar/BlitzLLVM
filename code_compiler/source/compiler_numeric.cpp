@@ -65,6 +65,51 @@ namespace {
 	}
 } // namespace
 
+// x (a Float or Float64) rounded the way `how` says: nearbyint (to the nearest whole number, halves to the even one), floor or ceil.
+// With sse2_rounding that is done with additions: adding and taking away 2^23 (2^52 for a Float64) leaves the nearest whole number,
+// rounded by the processor like any other addition, as long as x is smaller than that (larger ones are whole already, as is NaN).
+// Floor and Ceil then go one down or up where that went the other way, and take the sign of x, so that Floor(-0.0) and Ceil(-0.5)
+// are -0.0 like the intrinsics give. The additions have no fast-math flags, which would let LLVM take them out again.
+std::string blitz::compiler::round_real(std::string const& x, type t, const char* how)
+{
+	auto llvm   = t::to_llvm(t);
+	auto suffix = std::string(t == type::FLOAT32 ? "f32" : "f64");
+	auto call   = [&](std::string const& name, std::vector<std::string> const& args) {
+		auto full = "llvm." + name + "." + suffix;
+		std::string params, list;
+		for (size_t i = 0; i < args.size(); i++) {
+			params += (i ? ", " : "") + llvm;
+			list += (i ? ", " : "") + llvm + " " + args[i];
+		}
+		declare(full, "declare " + llvm + " @" + full + "(" + params + ")");
+		auto r = tmp();
+		emit(r + " = call " + llvm + " @" + full + "(" + list + ")");
+		return r;
+	};
+	if (!sse2_rounding) {
+		return call(how, { x });
+	}
+	// 2^23 and 2^52 as hexadecimal doubles, which is how LLVM wants a constant that is not a short decimal.
+	auto limit   = std::string(t == type::FLOAT32 ? "0x4160000000000000" : "0x4330000000000000");
+	auto shifter = call("copysign", { limit, x });
+	auto up = tmp(), even = tmp();
+	emit(up + " = fadd " + llvm + " " + x + ", " + shifter);
+	emit(even + " = fsub " + llvm + " " + up + ", " + shifter);
+	auto whole = even;
+	if (std::string(how) != "nearbyint") {
+		bool floor = std::string(how) == "floor";
+		auto past = tmp(), step = tmp(), moved = tmp();
+		emit(past + " = fcmp " + (floor ? "ogt " : "olt ") + llvm + " " + even + ", " + x);
+		emit(step + " = select i1 " + past + ", " + llvm + " " + (floor ? "1.0" : "-1.0") + ", " + llvm + " 0.0");
+		emit(moved + " = fsub " + llvm + " " + even + ", " + step);
+		whole = call("copysign", { moved, x });
+	}
+	auto size = call("fabs", { x }), small = tmp(), r = tmp();
+	emit(small + " = fcmp olt " + llvm + " " + size + ", " + limit);
+	emit(r + " = select i1 " + small + ", " + llvm + " " + whole + ", " + llvm + " " + x);
+	return r;
+}
+
 // A real becomes the nearest whole number (halves go to the even one), and what does not fit stops at the smallest or largest number.
 blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::location const& where, bool indefinite)
 {
@@ -72,10 +117,7 @@ blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::loc
 		v = convert(v, type::FLOAT32, where, false);
 	}
 	auto from_llvm = t::to_llvm(v.type), to_llvm = t::to_llvm(to);
-	auto rounder   = std::string("llvm.nearbyint.") + (v.type == type::FLOAT32 ? "f32" : "f64");
-	declare(rounder, "declare " + from_llvm + " @" + rounder + "(" + from_llvm + ")");
-	auto rounded = tmp();
-	emit(rounded + " = call " + from_llvm + " @" + rounder + "(" + from_llvm + " " + v.repr + ")");
+	auto rounded   = round_real(v.repr, v.type, "nearbyint");
 	auto name = std::string("llvm.") + (t::is_signed(to) ? "fptosi" : "fptoui") + ".sat." + to_llvm + (v.type == type::FLOAT32 ? ".f32" : ".f64");
 	declare(name, "declare " + to_llvm + " @" + name + "(" + from_llvm + ")");
 	auto r = tmp();
@@ -172,6 +214,10 @@ blitz::compiler::value blitz::compiler::gen_numeric(ast::call const* node, bool&
 		}
 		for (auto& v : values) {
 			v = convert(v, wide ? type::FLOAT64 : type::FLOAT32, node->where, true);
+		}
+		if ((key == "floor") || (key == "ceil")) {
+			auto t = wide ? type::FLOAT64 : type::FLOAT32;
+			return { round_real(values[0].repr, t, key.c_str()), t };
 		}
 		auto entry = find_builtin(key);
 		if (wide) {
