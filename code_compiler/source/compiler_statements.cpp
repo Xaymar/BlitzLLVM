@@ -267,6 +267,11 @@ void blitz::compiler::gen_declare(ast::declare const* node)
 		variable var;
 		if (node->global || node->constant) {
 			var = _global_variables.at(lower(decl.name));
+			if (node->global && forbid_function_globals && !_in_main) {
+				warn(decl.where, "deprecated-function-global",
+				     "The Function declares the Global variable '" + decl.name + "', which is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
+				     "Declare it as a Local, or as a Global outside of all Functions and pass it as a parameter (In, Out or InOut). Turn this off with ;#pragma no-forbid-function-globals.");
+			}
 		} else {
 			if (decl.type == type::UNKNOWN) {
 				warn_typeless(decl.where, decl.name);

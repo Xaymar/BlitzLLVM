@@ -30,6 +30,7 @@ The original Blitz3D and BlitzPlus see a comment and build the program as always
 | `forbid-main-return` | `--forbid-main-return` | [Return](Return) outside of a [Function](Function) is an error, instead of ending the main program (or going back from a [Gosub](Gosub)). The main program ends with [End](End) or at its last line. |
 | `forbid-loop-goto` | `--forbid-loop-goto` | A [Goto](Goto) that jumps into or out of a `For`, `For Each`, `While` or `Repeat` loop is an error; [Exit](Exit) leaves a loop. A Goto to a label inside of the same loops still works. (Labels always belong to one Function or the main program, so a Goto can never leave or enter a Function.) |
 | `forbid-lossy-strings` | `--forbid-lossy-strings` | A string in a file saved as UTF-8 that has characters a `String` can't hold (`Print "日本"`) is an error. Without it they become `?` with the warning `lossy-string-literal`, see [Warnings](Warnings). A `String` holds Windows-1252: the letters of Western European languages, but no others and no emoji. |
+| `forbid-function-globals` | `--forbid-function-globals` | A [Function](Function) that uses or declares a `Global` variable warns `deprecated-function-global`: this is deprecated, and BlitzLLVM 2.2 makes it an error. A Function gets its data from its parameters instead, which can give values back with `Out` and `InOut` (see [Parameter Modes](Parameter-Modes)), and state that belongs together goes into an object of a [Type](Types) that is passed. A `Dim` array is global too and warns the same way: keep the data in a [Bank](CreateBank) and pass the Bank, or use an array `Field` of a Type. A `Const`, a parameter or `Local` named like a Global, and the main program are fine. See the example below. |
 
 `modern` always means every feature of the BlitzLLVM that builds the program, so a newer BlitzLLVM can add more. A program that has to stay the same lists the features it wants instead of `modern`. `no-` in front of a name turns a feature off again, and the last pragma for a feature wins:
 
@@ -38,6 +39,34 @@ The original Blitz3D and BlitzPlus see a comment and build the program as always
 ```
 
 Several names can be on one line, separated by spaces or commas, or on several `;#pragma` lines. Names don't care about upper or lower case.
+
+### Globals inside of Functions
+
+In 2.1 this is a warning, so a modern program still builds. Moving the Globals into parameters now keeps it building once it is an error:
+
+```blitzbasic
+;#pragma modern
+; Before: Add uses the Global score, which warns deprecated-function-global.
+Global score% = 0
+Function Add(points%)
+	score = score + points
+End Function
+Add(5)
+Print score
+```
+
+```blitzbasic
+;#pragma modern
+; After: the Function gets the score as an InOut parameter, which it can change.
+Function Add(InOut score%, points%)
+	score = score + points
+End Function
+Local score% = 0
+Add(score, 5)
+Print score
+```
+
+Until then `;#pragma no-forbid-function-globals` after `modern` turns the warning off for the whole program, and `;#pragma Wno-deprecated-function-global` only from where it is, see [Warnings](Warnings#in-the-program).
 
 ## Where it goes
 
