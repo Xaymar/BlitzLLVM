@@ -2970,9 +2970,13 @@ namespace bb::gfx {
 			texture_entry* texture = texture_of(texture_handle);
 			texture_uv(texture, texture_handle, push.uv.data());
 			push.soft[1] = texture_layer(texture, texture_handle);
-			// Masked textures are cut out where they are nearly not there, which is what makes leaves and fences solid.
+			// Masked textures are cut out where they are nearly not there, which is what makes leaves and fences solid. The original
+			// keeps a pixel whose alpha (in 8 bits) is greater than int(128 * the alpha of the entity), or greater than 0 with EntityFX 32:
+			// the mip levels of a masked texture are half there (alpha 128) where solid texels meet black ones, and those are left out, or
+			// they would be drawn half black. The shader cuts what is less than the value, so it is halfway to the next 8 bit step.
 			bool cutout = texture && (texture->flags & TEXTURE_MASKED);
-			push.mask[0] = cutout ? 0.5f * item.alpha * paint.color.w : 0.0f;
+			float ref    = (fx & 32) ? 0.0f : floorf(128.0f * item.alpha * paint.color.w);
+			push.mask[0] = cutout ? (ref + 0.5f) / 255.0f : 0.0f;
 			push.mask[1] = (fx & 8) ? 1.0f : 0.0f; // No fog.
 			push.mask[2] = (fx & 4) ? 1.0f : 0.0f; // Flat shading.
 			push.extra[0] = (texture && (texture->flags & 0x10000)) ? 1.0f : 0.0f;
