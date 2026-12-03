@@ -73,8 +73,8 @@ over explicitly (arguments, objects, banks, channels), which is what the rules o
 globals and gets none of this, so a program that wants threads also moves to the modern rules.
 
 Because modern mode decides for the whole program from its main file, an included file that uses these features in a program without
-modern mode fails with the same error, at the line in the included file. As with the other modern features, each part could also get
-its own pragma name (`function-references`, `pointers`, `threads`), which `modern` includes. Open question 9.
+modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
+Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone, which only `modern` guarantees.
 
 The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Lock`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
@@ -427,6 +427,5 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
    compatibility include remain.
 8. **BlitzMax syntax** (`Int Ptr`, `Varptr`, `CreateThread`, `LockMutex`) as the default: yes, or prefer names closer to Blitz3D's own
    style (`StartThread`, `VarPtr`)? The tables above mix both where Blitz3D already uses a word (`WaitEvent`, `CreateTimer`).
-9. **Pragma names:** only `modern`, or also one pragma per part (`function-references`, `pointers`, `threads`) as for the other modern
-   features? The second lets a program take threads without, say, `entity-overrides`, but every part still needs the globals gone,
-   which only `modern` (2.2) guarantees.
+9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
+   `Dim` being gone.
