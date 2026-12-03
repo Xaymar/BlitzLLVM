@@ -1,0 +1,49 @@
+name: Issue Type
+
+# Sets the GitHub issue type from the type label of an issue: type:bug is a Bug, type:enhancement a Feature and
+# type:maintenance a Task. The issue forms in .github/ISSUE_TEMPLATE apply the label, but can not set the issue type
+# themselves, because GitHub rejects their 'type' key in this repository (most likely it only works for organizations).
+#
+# An issue that already has a type keeps it, so a type that was picked by hand is never overwritten. Nothing is checked out
+# or executed; the labels are read from the event through an environment variable.
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: issue-type-${{ github.event.issue.number }}
+
+jobs:
+  type:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set the issue type from the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GH_REPO/issues/$NUMBER" --jq '.type.name // ""')"
+          if [ -n "$current" ]; then
+            echo "Issue #$NUMBER already is a $current."
+            exit 0
+          fi
+          wanted=""
+          for pair in "type:bug=Bug" "type:enhancement=Feature" "type:maintenance=Task"; do
+            label="${pair%%=*}"
+            if jq -e --arg label "$label" 'index($label) != null' <<<"$LABELS" >/dev/null; then
+              wanted="${pair#*=}"
+              break
+            fi
+          done
+          if [ -z "$wanted" ]; then
+            echo "Issue #$NUMBER has no label that maps to an issue type."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$GH_REPO/issues/$NUMBER" -f type="$wanted" --jq '"Issue #\(.number) is now a \(.type.name)."'
