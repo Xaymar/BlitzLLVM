@@ -669,31 +669,45 @@ void frag_main()
     {
         discard;
     }
-    float _2807;
+    if (_49.z != 0.0f)
+    {
+        float _2769 = floor(gl_FragCoord.x);
+        float _2771 = floor(gl_FragCoord.y);
+        float _2779 = _2771 - (2.0f * floor(_2771 * 0.5f));
+        float _2781 = floor(_2769 * 0.5f);
+        float _2787 = floor(_2771 * 0.5f);
+        float _2791 = _2787 - (2.0f * floor(_2787 * 0.5f));
+        bool _2806 = ((((4.0f * ((2.0f * abs((_2769 - (2.0f * floor(_2769 * 0.5f))) - _2779)) + _2779)) + ((2.0f * abs((_2781 - (2.0f * floor(_2781 * 0.5f))) - _2791)) + _2791)) + 0.5f) * 0.0625f) < abs(_49.z);
+        if (((_49.z > 0.0f) && _2806) || ((_49.z < 0.0f) && (!_2806)))
+        {
+            discard;
+        }
+    }
+    float _2860;
     if (_42.x > 9.9999997473787516355514526367188e-05f)
     {
-        float4 _2776 = _63.Load(int3(int2(int(gl_FragCoord.x), int(gl_FragCoord.y)), 0));
-        float _2777 = _2776.x;
-        float _2784 = _33_m11.y - _33_m11.x;
-        float _2788 = (_33_m11.y * _33_m11.x) / ((_2784 * _2777) + _33_m11.x);
-        float _2798 = (_33_m11.y * _33_m11.x) / ((_2784 * gl_FragCoord.z) + _33_m11.x);
-        _2807 = clamp(((_2788 + (((_33_m11.y - (_2777 * _2784)) - _2788) * _33_m11.z)) - (_2798 + (((_33_m11.y - (gl_FragCoord.z * _2784)) - _2798) * _33_m11.z))) / _42.x, 0.0f, 1.0f);
+        float4 _2829 = _63.Load(int3(int2(int(gl_FragCoord.x), int(gl_FragCoord.y)), 0));
+        float _2830 = _2829.x;
+        float _2837 = _33_m11.y - _33_m11.x;
+        float _2841 = (_33_m11.y * _33_m11.x) / ((_2837 * _2830) + _33_m11.x);
+        float _2851 = (_33_m11.y * _33_m11.x) / ((_2837 * gl_FragCoord.z) + _33_m11.x);
+        _2860 = clamp(((_2841 + (((_33_m11.y - (_2830 * _2837)) - _2841) * _33_m11.z)) - (_2851 + (((_33_m11.y - (gl_FragCoord.z * _2837)) - _2851) * _33_m11.z))) / _42.x, 0.0f, 1.0f);
     }
     else
     {
-        _2807 = 1.0f;
+        _2860 = 1.0f;
     }
-    float4 _2813 = float4(_2756.xyz, _2756.w * _2807);
-    float3 _2840 = _2813.xyz;
-    float4 _2848 = float4(_2840 + ((_33_m5.xyz - _2840) * ((clamp(((_35.x + ((length(_35.yzw) - _35.x) * _33_m4.w)) - _33_m4.x) / max(_33_m4.y - _33_m4.x, 9.9999997473787516355514526367188e-05f), 0.0f, 1.0f) * _33_m4.z) * (1.0f - _40.y))), _2813.w);
+    float4 _2866 = float4(_2756.xyz, _2756.w * _2860);
+    float3 _2893 = _2866.xyz;
+    float4 _2901 = float4(_2893 + ((_33_m5.xyz - _2893) * ((clamp(((_35.x + ((length(_35.yzw) - _35.x) * _33_m4.w)) - _33_m4.x) / max(_33_m4.y - _33_m4.x, 9.9999997473787516355514526367188e-05f), 0.0f, 1.0f) * _33_m4.z) * (1.0f - _40.y))), _2866.w);
     if (gl_FragCoord.z < _63.Load(int3(int2(int(gl_FragCoord.x), int(gl_FragCoord.y)), 0)).x)
     {
         discard;
     }
-    float _2880 = _42.z - (_42.w * _35.x);
-    gl_SampleMask = 1 << int(floor(frac(frac(52.98291778564453125f * frac((gl_FragCoord.x * 0.067110560834407806396484375f) + (gl_FragCoord.y * 0.005837149918079376220703125f))) + (_2880 * 271.29998779296875f)) * 8.0f));
-    _21 = float4(clamp(_2848.xyz, 0.0f.xxx, 1.0f.xxx), clamp(_2848.w, 0.0f, 1.0f));
-    _28 = exp2((min(_2880, 1.10000002384185791015625f) - 1.0f) * 11.0f).xxxx;
+    float _2933 = _42.z - (_42.w * _35.x);
+    gl_SampleMask = 1 << int(floor(frac(frac(52.98291778564453125f * frac((gl_FragCoord.x * 0.067110560834407806396484375f) + (gl_FragCoord.y * 0.005837149918079376220703125f))) + (_2933 * 271.29998779296875f)) * 8.0f));
+    _21 = float4(clamp(_2901.xyz, 0.0f.xxx, 1.0f.xxx), clamp(_2901.w, 0.0f, 1.0f));
+    _28 = exp2((min(_2933, 1.10000002384185791015625f) - 1.0f) * 11.0f).xxxx;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)

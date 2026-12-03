@@ -24,7 +24,7 @@ OP = dict(
     VectorTimesScalar=142, MatrixTimesVector=145, Dot=148, ConvertSToF=111, ConvertFToS=110,
     Image=100, ImageFetch=95, ImageRead=98, Phi=245, Branch=249, FOrdGreaterThan=186, SpecConstantTrue=48, SpecConstantFalse=49, SpecConstant=50, SpecConstantComposite=51,
     Extension=10, DPdx=207, DPdy=208,
-    IAdd=128, IMul=132, ShiftLeftLogical=196, SGreaterThan=173, Select=169, SLessThan=177, FOrdGreaterThanEqual=190, IEqual=170,
+    FOrdNotEqual=182, IAdd=128, IMul=132, ShiftLeftLogical=196, SGreaterThan=173, Select=169, SLessThan=177, FOrdGreaterThanEqual=190, IEqual=170,
 )
 STORAGE = dict(UniformConstant=0, Input=1, Uniform=2, Output=3, PushConstant=9)
 DECORATION = dict(Block=2, BufferBlock=3, ColMajor=5, ArrayStride=6, MatrixStride=7, BuiltIn=11, Flat=14, NonWritable=24, Location=30, Binding=33, DescriptorSet=34, Offset=35, SpecId=1)
@@ -1243,6 +1243,46 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
             Module.inst("Kill"),
             Module.inst("Label", merge_label),
         ]
+        # EntityCrossFade: two linked entities share a 4 x 4 Bayer pattern on the screen. The first keeps the pixels whose threshold is at
+        # least t (layers.z = t), the second the others (layers.z = -t), so every pixel is drawn by exactly one of them; 0 is no crossfade.
+        #   vec2 p = floor(gl_FragCoord.xy);  vec2 lo = mod(p, 2.), hi = mod(floor(p * .5), 2.);
+        #   float m = 4. * (2. * abs(lo.x - lo.y) + lo.y) + 2. * abs(hi.x - hi.y) + hi.y;  float th = (m + .5) / 16.;
+        #   float c = layers.z;  bool lt = th < abs(c);  if ((c > 0. && lt) || (c < 0. && !lt)) discard;
+        # All of it is in a branch on c != 0, the same for every pixel of a draw, so draws without a crossfade skip the pattern.
+        fade_x = b.extract(b.load(v4, in_layers), 2)
+        active_x, work_x, done_x = b.emit("FOrdNotEqual", boolean, fade_x, b.const_float(0.0)), b.m.id(), b.m.id()
+        b.m.code += [Module.inst("SelectionMerge", done_x, 0), Module.inst("BranchConditional", active_x, work_x, done_x), Module.inst("Label", work_x)]
+        frag_x = b.load(v4, in_frag)
+        half_c, two_c = b.const_float(0.5), b.const_float(2.0)
+
+        def mod2_x(value):
+            return b.fsub(f, value, b.fmul(f, two_c, b.ext(f, GLSL_FLOOR, b.fmul(f, value, half_c))))
+
+        px = b.ext(f, GLSL_FLOOR, b.extract(frag_x, 0))
+        py = b.ext(f, GLSL_FLOOR, b.extract(frag_x, 1))
+        lo_x, lo_y = mod2_x(px), mod2_x(py)
+        hi_x, hi_y = mod2_x(b.ext(f, GLSL_FLOOR, b.fmul(f, px, half_c))), mod2_x(b.ext(f, GLSL_FLOOR, b.fmul(f, py, half_c)))
+
+        def bayer2(bx, by):
+            return b.fadd(f, b.fmul(f, two_c, b.ext(f, GLSL_FABS, b.fsub(f, bx, by))), by)
+
+        rank_x = b.fadd(f, b.fmul(f, b.const_float(4.0), bayer2(lo_x, lo_y)), bayer2(hi_x, hi_y))
+        threshold_x = b.fmul(f, b.fadd(f, rank_x, half_c), b.const_float(1.0 / 16.0))
+        below_x = b.emit("FOrdLessThan", boolean, threshold_x, b.ext(f, GLSL_FABS, fade_x))
+        first_x = b.emit("LogicalAnd", boolean, b.emit("FOrdGreaterThan", boolean, fade_x, b.const_float(0.0)), below_x)
+        second_x = b.emit("LogicalAnd", boolean, b.emit("FOrdLessThan", boolean, fade_x, b.const_float(0.0)), b.emit("LogicalNot", boolean, below_x))
+        gone_x = b.emit("LogicalOr", boolean, first_x, second_x)
+        kill_x, keep_x = b.m.id(), b.m.id()
+        b.m.code += [
+            Module.inst("SelectionMerge", keep_x, 0),
+            Module.inst("BranchConditional", gone_x, kill_x, keep_x),
+            Module.inst("Label", kill_x),
+            Module.inst("Kill"),
+            Module.inst("Label", keep_x),
+            Module.inst("Branch", done_x),
+            Module.inst("Label", done_x),
+        ]
+        merge_label = done_x  # The block that the code after this goes on in (the depth fade below branches from it).
     if fog and cutout:
         # Sprites with a depth fade (blended, so never in the solid variant) fade out where they get close to what is behind them: the distance between the depth
         # buffer, which holds what was drawn before the sprites, and the sprite itself, as a part of the distance asked for.

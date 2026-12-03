@@ -429,6 +429,7 @@ EXTENSIONS = {
     "entitylighting": ("blitz3d", "EntityLighting(entity:Int32, mode:Int32)"),
     "defaultentitylighting": ("blitz3d", "DefaultEntityLighting(mode:Int32)"),
     "getdefaultentitylighting": ("blitz3d", "GetDefaultEntityLighting:Int32()"),
+    "entitycrossfade": ("blitz3d", "EntityCrossFade(first:Int32, second:Int32, t:Float32)"),
     "setentitystencil": ("blitz3d", "SetEntityStencil(entity:Int32, compare:Int32, reference:Int32 = 0, read_mask:Int32 = 255, write_mask:Int32 = 255, fail:Int32 = 0, depth_fail:Int32 = 0, pass:Int32 = 0)"),
     "setentitystencilback": ("blitz3d", "SetEntityStencilBack(entity:Int32, compare:Int32, fail:Int32 = 0, depth_fail:Int32 = 0, pass:Int32 = 0)"),
     "hwdither": ("blitz3d", "HWDither:Int32()"),

@@ -1706,6 +1706,11 @@ namespace bb::gfx {
 		if (alpha <= 0.001f) {
 			return;
 		}
+		// EntityCrossFade: the side of a pair that is all gone is skipped like a hidden entity.
+		float crossfade = 0;
+		if (bb::crossfade_any() && !bb::crossfade_of(handle, crossfade)) {
+			return;
+		}
 
 		// Each surface is either solid or see-through, and a model can have both: the trunk of a tree and its leaves.
 		bb::update_terrain(mesh);
@@ -2864,6 +2869,11 @@ namespace bb::gfx {
 		}
 
 		entity_push push = {};
+		// EntityCrossFade: the part of a shared pattern of thresholds on the screen that this entity keeps (see crossfade_of), 0 for all of it.
+		float crossfade = 0;
+		if (bb::crossfade_any()) {
+			bb::crossfade_of(item.handle, crossfade);
+		}
 		// The rows of the 4x3 matrix: row r is (m[0 + r], m[4 + r], m[8 + r], m[12 + r]) in column-major order. The
 		// matrix moves vertices to where they are relative to the camera, which is subtracted in double precision
 		// here and not for every vertex on the GPU: far from the origin that would leave vertices on a grid.
@@ -2987,9 +2997,11 @@ namespace bb::gfx {
 			// keeps a pixel whose alpha (in 8 bits) is greater than int(128 * the alpha of the entity), or greater than 0 with EntityFX 32:
 			// the mip levels of a masked texture are half there (alpha 128) where solid texels meet black ones, and those are left out, or
 			// they would be drawn half black. The shader cuts what is less than the value, so it is halfway to the next 8 bit step.
-			bool cutout = texture && (texture->flags & TEXTURE_MASKED);
+			bool masked  = texture && (texture->flags & TEXTURE_MASKED);
 			float ref    = (fx & 32) ? 0.0f : floorf(128.0f * item.alpha * paint.color.w);
-			push.mask[0] = cutout ? (ref + 0.5f) / 255.0f : 0.0f;
+			push.mask[0] = masked ? (ref + 0.5f) / 255.0f : 0.0f;
+			// A crossfade leaves pixels out in the fragment shader too, so it needs the pipeline that can (the one of masked textures).
+			bool cutout = masked || (crossfade != 0.0f);
 			push.mask[1] = (fx & 8) ? 1.0f : 0.0f; // No fog.
 			push.mask[2] = (fx & 4) ? 1.0f : 0.0f; // Flat shading.
 			push.extra[0] = (texture && (texture->flags & 0x10000)) ? 1.0f : 0.0f;
@@ -3074,6 +3086,7 @@ namespace bb::gfx {
 			}
 			push.layers[0] = float(layer_first);
 			push.layers[1] = float(layer_count);
+			push.layers[2] = crossfade;
 
 			int mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
 			draw_record record;

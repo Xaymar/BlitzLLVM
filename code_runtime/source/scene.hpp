@@ -501,6 +501,16 @@ namespace bb {
 
 	};
 
+	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
+	extern int   crossfade_links;
+	/** EntityCrossFade: whether the links of crossfades are there at all, so that draws without them don't look. Inline, as every drawn
+	    entity asks. */
+	inline bool  crossfade_any() { return crossfade_links != 0; }
+	/** The crossfade of an entity, from itself or the nearest of its parents that is linked: 0 if none, t (0 < t < 1) for the first of a
+	    pair, which keeps the pixels whose threshold is t or more, and -t for the second, which keeps the others. Returns false if the entity
+	    is not drawn at all (the first at t 1 or more, the second at t 0 or less). */
+	bool         crossfade_of(int handle, float& value);
+
 	/** Highest entity handle in use. Handles start at 1. */
 	int          entity_count();
 	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
