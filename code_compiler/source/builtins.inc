@@ -219,7 +219,7 @@
 		{ "Notify", "bb_notify", 'v', "si", 1, { 0, 0 }, false, "text,serious" },
 		{ "Confirm", "bb_confirm", 'i', "si", 1, { 0, 0 }, false, "text,serious" },
 		{ "Proceed", "bb_proceed", 'i', "si", 1, { 0, 0 }, false, "text,serious" },
-		{ "CreateProcess", "bb_create_process", 'i', "s", 1, {}, false, "command" },
+		{ "CreateProcess", "bb_create_process", 'i', "si", 1, { 0, 0 }, false, "command,flags" },
 		{ "ProcessRunning", "bb_process_running", 'i', "i", 1, {}, false, "process" },
 		{ "ProcessExitCode", "bb_process_exit_code", 'i', "i", 1, {}, false, "process" },
 		{ "KillProcess", "bb_kill_process", 'v', "ii", 1, { 0, 0 }, false, "process,force" },

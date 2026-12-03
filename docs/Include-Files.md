@@ -105,6 +105,7 @@ the file is generated from it so the two can't drift apart.
 | `physics.bb` | Body kinds, shape kinds and flags of the physics commands |
 | `audio.bb` | Flags of the sound and channel commands where there are any |
 | `files.bb` | `FileType` results |
+| `process.bb` | `BB_PROCESS_TIED` for the flags of `CreateProcess` |
 | `gui.bb` (BlitzPlus) | `EVENT_*` ids, gadget styles, `SetGadgetLayout` edges, `Notify`/`Proceed` results |
 | `all.bb` | Includes all of the above |
 
