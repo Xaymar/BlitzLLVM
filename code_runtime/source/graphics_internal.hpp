@@ -133,6 +133,9 @@ namespace bb::gfx {
 		bool           mips_stale = false;        // Something was drawn to the first level, so the others are out of date.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
+		// Without a device (BLITZLLVM_HEADLESS): the pixels of an image or texture, RGBA8, layer after layer, which read_pixels and
+		// write_pixels use instead of the GPU, so that the pixel commands work. Owned by the image_entry or texture_entry; null otherwise.
+		uint8_t*       cpu = nullptr;
 	};
 
 
@@ -408,6 +411,12 @@ namespace bb::gfx {
 
 
 	// Part of an image that can be drawn to.
+	/** Without a device (headless), images and textures keep their pixels in memory (gpu_image::cpu), for the pixel commands. These make them
+	 *  where they are missing: an image is blank, a texture is made like CreateTexture does or read from its file again. False where there
+	 *  can be none (a cube map, a view of an atlas). */
+	bool cpu_image_pixels(image_entry& e);
+	bool cpu_texture_pixels(texture_entry& t);
+
 	struct target_ref {
 		gpu_image* image = nullptr;
 		int32_rect_t area = {};
