@@ -665,6 +665,7 @@
 		{ "WriteFile", "bb_write_file", 'i', "s", 1, {}, false, "filename" },
 		{ "OpenFile", "bb_open_file", 'i', "s", 1, {}, false, "filename" },
 		{ "CloseFile", "bb_close_file", 'v', "i", 1, {}, false, "file_stream" },
+		{ "FlushFile", "bb_flush_file", 'v', "i", 1, {}, false, "stream" },
 		{ "Eof", "bb_eof", 'i', "i", 1, {}, false, "stream" },
 		{ "FilePos", "bb_file_pos", 'i', "i", 1, {}, false, "file_stream" },
 		{ "SeekFile", "bb_seek_file", 'i', "ii", 2, {}, false, "file_stream,pos" },

@@ -118,6 +118,7 @@ EXTENSIONS = {
     "setrandomstate": ("math", "SetRandomState(random:Int32, state:String)"),
     "getclipboarddata": ("input", "GetClipboardData:String()"),
     "setclipboarddata": ("input", "SetClipboardData:Int32(text:String)"),
+    "flushfile": ("files", "FlushFile(stream:Int32)"),
     "processrunning": ("plussystem", "ProcessRunning:Int32(process:Int32)"),
     "processexitcode": ("plussystem", "ProcessExitCode:Int32(process:Int32)"),
     "killprocess": ("plussystem", "KillProcess(process:Int32, force:Int32 = 0)"),
