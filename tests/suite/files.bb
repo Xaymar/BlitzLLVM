@@ -154,4 +154,24 @@ Check "DeleteDir", FileType(inner), 0
 DeleteDir "suite_does_not_exist"
 Check "DeleteDir missing", FileType("suite_does_not_exist"), 0
 
+; FlushFile puts what was written into the file while it stays open, so another stream (or another program) reads it (#916).
+log$ = "suite_tmp_files_flush.txt"
+out = WriteFile(log)
+WriteLine out, "first line"
+FlushFile out
+Check "FlushFile: the file has the line", FileSize(log), 12
+in = ReadFile(log)
+CheckS "FlushFile: another stream reads it", ReadLine(in), "first line"
+CloseFile in
+WriteLine out, "second"
+FlushFile out
+Check "FlushFile again", FileSize(log), 20
+CloseFile out
+DeleteFile log
+; Streams without a buffer of their own have nothing to flush.
+std = WriteFile("std:err")
+FlushFile std
+CloseFile std
+CheckTrue "FlushFile on std:err", True
+
 Done "files"
