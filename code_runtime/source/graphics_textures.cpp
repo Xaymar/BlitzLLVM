@@ -503,6 +503,121 @@ namespace bb::gfx {
 			uint32_t*    ten        = nullptr; // malloc'ed: A2B10G10R10 pixels of rgba, for a picture of more than 8 bits per channel that needs no partial alpha.
 		};
 
+		// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
+		bool uniform_alpha(SDL_Surface* rgba)
+		{
+			const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
+			for (int y = 0; y < rgba->h; y++) {
+				const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+				for (int x = 0; x < rgba->w; x++) {
+					if (row[x * 4 + 3] != first) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
+		// For a texture that is cut by the alpha of its file: the texels that the cut leaves out often have a color that is not the one
+		// of the picture (white or green where the alpha is 0), which filtering would blend into the edge of what is drawn. They get the
+		// colors of the drawn texels next to them instead, spread out a few texels (enough for the edges of the first mip levels, whose
+		// colors are averaged by alpha), and whatever is further away the average color of the drawn ones. The alpha stays as it is.
+		void spread_colors(SDL_Surface* rgba)
+		{
+			constexpr uint32_t cut   = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
+			constexpr int      steps = 8;
+			const int          w = rgba->w, h = rgba->h;
+			const size_t       count = size_t(w) * size_t(h);
+			auto texel = [&](size_t i) { return static_cast<uint8_t*>(rgba->pixels) + (i / size_t(w)) * size_t(rgba->pitch) + (i % size_t(w)) * 4; };
+
+			// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
+			std::vector<uint8_t> known(count, 0);
+			uint64_t             sum[3] = {}, drawn = 0;
+			for (size_t i = 0; i < count; i++) {
+				const uint8_t* px = texel(i);
+				if (px[3] > cut) {
+					known[i] = 1;
+					sum[0] += px[0];
+					sum[1] += px[1];
+					sum[2] += px[2];
+					drawn++;
+				}
+			}
+			if (!drawn || (drawn == count)) {
+				return;
+			}
+
+			// The texels next to known ones, which the next step colors.
+			std::vector<size_t> front, next;
+			auto                queue = [&](size_t i, std::vector<size_t>& into) {
+                int x = int(i % size_t(w)), y = int(i / size_t(w));
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = x + dx, ny = y + dy;
+                        if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
+                            continue;
+                        }
+                        size_t n = size_t(ny) * size_t(w) + size_t(nx);
+                        if (!known[n]) {
+                            known[n] = 2;
+                            into.push_back(n);
+                        }
+                    }
+                }
+			};
+			for (size_t i = 0; i < count; i++) {
+				if (known[i] == 1) {
+					queue(i, front);
+				}
+			}
+			std::vector<uint8_t> colors;
+			for (int step = 0; (step < steps) && !front.empty(); step++) {
+				// Each texel of the front takes the average of its neighbours that were known before this step.
+				colors.assign(front.size() * 3, 0);
+				for (size_t f = 0; f < front.size(); f++) {
+					int      x = int(front[f] % size_t(w)), y = int(front[f] / size_t(w));
+					uint32_t c[3] = {}, n = 0;
+					for (int dy = -1; dy <= 1; dy++) {
+						for (int dx = -1; dx <= 1; dx++) {
+							int nx = x + dx, ny = y + dy;
+							if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[size_t(ny) * size_t(w) + size_t(nx)] != 1)) {
+								continue;
+							}
+							const uint8_t* px = texel(size_t(ny) * size_t(w) + size_t(nx));
+							c[0] += px[0];
+							c[1] += px[1];
+							c[2] += px[2];
+							n++;
+						}
+					}
+					for (int k = 0; k < 3; k++) {
+						colors[f * 3 + size_t(k)] = uint8_t((c[k] + n / 2) / n);
+					}
+				}
+				for (size_t f = 0; f < front.size(); f++) {
+					uint8_t* px = texel(front[f]);
+					px[0]       = colors[f * 3];
+					px[1]       = colors[f * 3 + 1];
+					px[2]       = colors[f * 3 + 2];
+					known[front[f]] = 1;
+				}
+				next.clear();
+				for (size_t i : front) {
+					queue(i, next);
+				}
+				front.swap(next);
+			}
+			const uint8_t average[3] = { uint8_t((sum[0] + drawn / 2) / drawn), uint8_t((sum[1] + drawn / 2) / drawn), uint8_t((sum[2] + drawn / 2) / drawn) };
+			for (size_t i = 0; i < count; i++) {
+				if (known[i] != 1) {
+					uint8_t* px = texel(i);
+					px[0]       = average[0];
+					px[1]       = average[1];
+					px[2]       = average[2];
+				}
+			}
+		}
+
 		// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
 		// are depends on the device, so the caller says (block_ok) instead of this asking the device.
 		bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool ten_ok, prepared_texture& out)
@@ -554,8 +669,18 @@ namespace bb::gfx {
 					}
 				}
 			}
+			// With 2 + 4 the mask cuts by the alpha of the file, if it has alpha that says where the picture is: alpha that is the same
+			// everywhere (all solid, or all 0 as some programs write it) does not, and black is not there, as in the original.
+			bool file_cut = has_alpha && (flags & TEXTURE_MASKED) && (flags & TEXTURE_FILE_ALPHA_CUT) && !uniform_alpha(rgba);
+			if (file_cut) {
+				spread_colors(rgba);
+				if (wide) {
+					SDL_DestroySurface(wide); // The 2 bits of alpha could cut, but the colors next to the cut would not be the spread ones.
+					wide = nullptr;
+				}
+			}
 			bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
-			for (int y = 0; y < rgba->h; y++) {
+			for (int y = 0; y < rgba->h && !file_cut; y++) {
 				uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
 				for (int x = 0; x < rgba->w; x++) {
 					uint8_t* px = row + x * 4;
@@ -573,7 +698,7 @@ namespace bb::gfx {
 			}
 			out.rgba = rgba;
 			if (!(flags & (64 | 128))) {
-				sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, size_t(rgba->pitch) / 4, flags);
+				sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, size_t(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
 			}
 			if (wide) {
 				// Every mip level is made here from the 16 bits, not by the GPU, whose blits are not exact for 10 bits on all drivers.
@@ -863,6 +988,12 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
 	if (!file) {
 		return 0;
+	}
+	// The original makes flag 4 add 1 and 2, so 4 and 2 + 4 were the same there and both made black see-through. Here 2 + 4 cuts by
+	// the alpha channel of a file that has one (foliage PNGs), which is remembered before 4 adds the 2.
+	flags &= ~TEXTURE_FILE_ALPHA_CUT;
+	if ((flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) == (TEXTURE_ALPHA | TEXTURE_MASKED)) {
+		flags |= TEXTURE_FILE_ALPHA_CUT;
 	}
 	if (flags & TEXTURE_MASKED) {
 		flags |= 1 | TEXTURE_ALPHA;
