@@ -36,7 +36,7 @@ If you built it yourself, `cmake --install` produces the same layout, see [[Buil
 
 ## The runtime cache
 
-`blitzcc` compiles the runtime with your clang once and keeps it, together with the cache of the linker, in a folder named `Xaymar/BlitzLLVM` (publisher, then application): `%LOCALAPPDATA%\Xaymar\BlitzLLVM\Cache` on Windows, `~/.cache/Xaymar/BlitzLLVM` on Linux (`$XDG_CACHE_HOME`), `~/Library/Caches/Xaymar/BlitzLLVM` on macOS. You can delete it at any time, or move it with `--cache-dir` or `BLITZLLVM_CACHE_DIR`. Versions before 2.1 used `%LOCALAPPDATA%\BlitzLLVM\Cache`, `~/.cache/blitzllvm` and `~/Library/Caches/BlitzLLVM`; `blitzcc` deletes that old cache the first time it runs.
+`blitzcc` compiles the runtime with your clang once and keeps it, together with the cache of the linker, in a folder named `Xaymar/BlitzLLVM` (publisher, then application): `%USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM` on Windows, `~/.cache/Xaymar/BlitzLLVM` on Linux (`$XDG_CACHE_HOME`), `~/Library/Caches/Xaymar/BlitzLLVM` on macOS. You can delete it at any time, or move it with `--cache-dir` or `BLITZLLVM_CACHE_DIR`. Versions before 2.1 used `%LOCALAPPDATA%\BlitzLLVM\Cache`, `~/.cache/blitzllvm` and `~/Library/Caches/BlitzLLVM`; `blitzcc` deletes that old cache the first time it runs.
 
 ## Clang
 

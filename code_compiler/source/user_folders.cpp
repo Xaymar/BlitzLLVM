@@ -54,21 +54,26 @@ namespace blitz::user_folders {
 		}
 #endif
 
-		// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
-		std::filesystem::path system_cache()
-		{
 #if defined(_WIN32)
-			// The known folder when the variable is not set, as in a service or a cleared environment.
-			if (auto path = env_path("LOCALAPPDATA"); !path.empty()) {
-				return path;
-			}
+		// A known folder of the user, empty if Windows has none.
+		std::filesystem::path known_folder(KNOWNFOLDERID const& id)
+		{
 			std::filesystem::path path;
 			PWSTR                 wide = nullptr;
-			if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &wide)) && wide) {
+			if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &wide)) && wide) {
 				path = wide;
 			}
 			CoTaskMemFree(wide);
 			return path;
+		}
+#endif
+
+		// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
+		std::filesystem::path system_cache()
+		{
+#if defined(_WIN32)
+			// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches; it has no variable of the environment.
+			return known_folder(FOLDERID_LocalAppDataLow);
 #elif defined(__APPLE__)
 			auto base = home();
 			return base.empty() ? base : base / "Library" / "Caches";
@@ -90,26 +95,28 @@ namespace blitz::user_folders {
 			std::error_code ec;
 			return std::filesystem::temp_directory_path(ec) / publisher / application / "Cache";
 		}
-#if defined(_WIN32)
-		// Local AppData also holds the settings and data of the applications, so the cache gets a folder of its own.
-		return base / publisher / application / "Cache";
-#else
 		return base / publisher / application;
-#endif
 	}
 
 	std::filesystem::path old_cache()
 	{
+#if defined(_WIN32)
+		// Local AppData, from its variable as before 2.1, else from Windows.
+		auto base = env_path("LOCALAPPDATA");
+		if (base.empty()) {
+			base = known_folder(FOLDERID_LocalAppData);
+		}
+		return base.empty() ? base : base / "BlitzLLVM" / "Cache";
+#else
 		auto base = system_cache();
 		if (base.empty()) {
 			return base;
 		}
-#if defined(_WIN32)
-		return base / "BlitzLLVM" / "Cache";
-#elif defined(__APPLE__)
+#if defined(__APPLE__)
 		return base / "BlitzLLVM";
 #else
 		return base / "blitzllvm";
+#endif
 #endif
 	}
 } // namespace blitz::user_folders

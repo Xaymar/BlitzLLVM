@@ -36,7 +36,7 @@ namespace blitz::runtime_cache {
 		std::string              key;
 	};
 
-	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %LOCALAPPDATA%\Xaymar\BlitzLLVM\Cache, ~/Library/Caches/Xaymar/BlitzLLVM, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (see user_folders::cache). */
+	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM, ~/Library/Caches/Xaymar/BlitzLLVM, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (see user_folders::cache). */
 	std::filesystem::path default_cache_dir();
 
 	/** Deletes the cache that blitzcc kept before 2.1 in the cache folder of the user itself (user_folders::old_cache), unless that is

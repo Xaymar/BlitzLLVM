@@ -19,9 +19,9 @@ namespace blitz::user_folders {
 	inline constexpr const char* publisher   = "Xaymar";
 	inline constexpr const char* application = "BlitzLLVM";
 
-	/** The cache of the user, below Xaymar/BlitzLLVM: %LOCALAPPDATA%\Xaymar\BlitzLLVM\Cache on Windows, ~/Library/Caches/Xaymar/BlitzLLVM on
-	 *  macOS, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (~/.cache/Xaymar/BlitzLLVM) elsewhere. The folder of the system is asked for when its variable is not set
-	 *  (SHGetKnownFolderPath, the user database); <temp>/Xaymar/BlitzLLVM/Cache only if there is still none.
+	/** The cache of the user, below Xaymar/BlitzLLVM: LocalLow\Xaymar\BlitzLLVM (FOLDERID_LocalAppDataLow) on Windows,
+	 *  ~/Library/Caches/Xaymar/BlitzLLVM on macOS, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (~/.cache/Xaymar/BlitzLLVM) elsewhere. Without $HOME
+	 *  the home folder comes from the user database; <temp>/Xaymar/BlitzLLVM/Cache only if the system has no cache folder at all.
 	 *  It is not made here. */
 	std::filesystem::path cache();
 

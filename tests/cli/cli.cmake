@@ -2790,9 +2790,11 @@ elseif(CASE STREQUAL "user_folders")
 	# versions, directly in the cache folder, is deleted on the way, but nothing else that is in that folder.
 	set(_BASE "${WORK}/user")
 	if(CMAKE_HOST_WIN32)
-		set(_VARIABLE "LOCALAPPDATA=${_BASE}")
+		# The new cache is in LocalLow, which only Windows knows (no variable can move it), and clearing the real one would break the
+		# tests that run next to this one; BLITZLLVM_CACHE_DIR moves it, and the old cache is still found through LOCALAPPDATA.
+		set(_VARIABLE "LOCALAPPDATA=${_BASE}" "BLITZLLVM_CACHE_DIR=${WORK}/cache")
 		set(_OLD "${_BASE}/BlitzLLVM/Cache")
-		set(_NEW "${_BASE}/Xaymar/BlitzLLVM/Cache")
+		set(_NEW "${WORK}/cache")
 	elseif(CMAKE_HOST_APPLE)
 		set(_VARIABLE "HOME=${_BASE}")
 		set(_OLD "${_BASE}/Library/Caches/BlitzLLVM")
@@ -2807,7 +2809,7 @@ elseif(CASE STREQUAL "user_folders")
 	file(WRITE "${_OLD}/runtime/key/complete" "")
 	foreach(_RUN IN ITEMS 1 2)
 		execute_process(
-			COMMAND "${CMAKE_COMMAND}" -E env --unset=BLITZLLVM_CACHE_DIR "${_VARIABLE}" "${BLITZCC}" --clear-cache
+			COMMAND "${CMAKE_COMMAND}" -E env --unset=BLITZLLVM_CACHE_DIR ${_VARIABLE} "${BLITZCC}" --clear-cache
 			WORKING_DIRECTORY "${WORK}"
 			RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
 		)
