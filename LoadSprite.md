@@ -25,7 +25,7 @@ LoadSprite:Int32 file:String, texture_flags:Int32=1, parent:Int32=0
 
 ## Description
 
-Creates a sprite and gives it a texture loaded from a picture file in one step. The sprite is drawn without lighting. How it blends depends on the flags: with the masked flag (4) it is drawn without blending and the black cut away, with the alpha flag (2) it is blended by its alpha, otherwise it is added to what is behind it, which suits glows and flares.
+Creates a sprite and gives it a texture loaded from a picture file in one step. The sprite is drawn without lighting. How it blends depends on the flags: with the masked flag (4) it is drawn without blending and the black cut away (with flags 2 and 4 and a file that has an alpha channel, what its alpha says is see-through is cut away instead, see [LoadTexture](LoadTexture)), with the alpha flag (2) it is blended by its alpha, otherwise it is added to what is behind it, which suits glows and flares.
 
 ## Examples
 
