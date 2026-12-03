@@ -43,6 +43,15 @@ If Len(program) > 0
 	CheckS "appdir is the folder of the program", Lower$(appdir), Lower$(Left$(program, slash))
 EndIf
 
+; appfile is the executable of the program, in appdir (#915).
+appfile$ = SystemProperty$("appfile")
+CheckS "appfile is in appdir", Left$(appfile, Len(appdir)), appdir
+CheckTrue "appfile has a name after appdir", Len(appfile) > Len(appdir)
+CheckS "APPFILE is the same", SystemProperty$("APPFILE"), appfile
+If Len(program) > 0
+	CheckS "appfile is the program", Lower$(appfile), Lower$(program)
+EndIf
+
 ; cpu, os and ram describe the machine. ram is the total physical memory in bytes, as digits.
 CheckTrue "SystemProperty$ cpu", Len(SystemProperty$("cpu")) > 0
 CheckTrue "SystemProperty$ os", Len(SystemProperty$("os")) > 0
