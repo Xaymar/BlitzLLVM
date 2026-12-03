@@ -65,7 +65,12 @@ namespace bb::gfx {
 			t.area.h     = int(t.image->height);
 		} else if (handle >= texture_buffer_base) {
 			texture_entry* tex = texture_of((handle - texture_buffer_base) >> 10);
-			if (tex && tex->set && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
+			if (tex && !tex->set && !bb::rhi::has_device()) {
+				// Headless: the pixels are in memory, and the frames that are no cells of a sheet are its layers.
+				if (cpu_texture_pixels(*tex) && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
+					t.image = &tex->image;
+				}
+			} else if (tex && tex->set && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 				ensure_color_image(tex->image, tex->set);
 				if (tex->image.recipe) {
 					tex->image.recipe->gpu_written = true; // What it holds may be more than the recipe does, so streaming leaves it alone from now on.
@@ -77,7 +82,12 @@ namespace bb::gfx {
 			int          id    = (handle - image_buffer_base) >> 10;
 			int          frame = (handle - image_buffer_base) & 1023;
 			image_entry* e     = image_of(id);
-			if (e && e->set && (frame < e->frames)) {
+			if (e && !e->set && !bb::rhi::has_device() && (frame >= 0) && (frame < e->frames) && cpu_image_pixels(*e)) {
+				t.image = &e->image; // Headless: the pixels are in memory.
+				frame_position(*e, frame, t.area.x, t.area.y);
+				t.area.w = e->frame_size.x;
+				t.area.h = e->frame_size.y;
+			} else if (e && e->set && (frame < e->frames)) {
 				ensure_color_image(e->image, e->set);
 				t.image = &e->image;
 				frame_position(*e, frame, t.area.x, t.area.y);

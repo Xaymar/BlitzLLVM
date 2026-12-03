@@ -77,8 +77,28 @@ namespace bb::gfx {
 	}
 
 	// Copies the pixels of a rectangle of an image into new memory, as RGBA.
+	// Headless: the rectangle of the pixels in memory, row by row. They are RGBA8, which is what both native and not native are then.
+	static void cpu_rect(gpu_image& img, int x, int y, int w, int h, uint32_t layer, uint8_t* pixels, bool store)
+	{
+		size_t   row   = size_t(w) * 4;
+		uint8_t* first = img.cpu + ((size_t(layer) * img.height + size_t(y)) * img.width + size_t(x)) * 4;
+		for (int r = 0; r < h; r++) {
+			uint8_t* at = first + size_t(r) * img.width * 4;
+			if (store) {
+				memcpy(at, pixels + size_t(r) * row, row);
+			} else {
+				memcpy(pixels + size_t(r) * row, at, row);
+			}
+		}
+	}
+
 	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native, uint32_t layer)
 	{
+		if (img.cpu) {
+			uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(w) * size_t(h) * 4));
+			cpu_rect(img, x, y, w, h, layer, out, false);
+			return out;
+		}
 		uint64_t   size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
 		rhi::gpu_buffer staging;
 		void* mapped;
@@ -179,6 +199,10 @@ namespace bb::gfx {
 	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer)
 	{
 		image_generation++;
+		if (img.cpu) {
+			cpu_rect(img, x, y, w, h, layer, const_cast<uint8_t*>(rgba), true);
+			return;
+		}
 		img.mips_stale = img.mips > 1;
 		if (remember && recovery_enabled()) {
 			remember_pixels(img, x, y, w, h, rgba, native, layer);
@@ -290,6 +314,13 @@ namespace bb::gfx {
 			} else {
 				upload_texture(entry.image, entry.set, uint32_t(sheet_w), uint32_t(sheet_h), pixels, g.sampler);
 			}
+		} else if (pixels && !bb::rhi::has_device()) {
+			// Headless: what was loaded or made is kept, so that the pixel commands read it (cpu_image_pixels).
+			size_t bytes        = size_t(sheet_w) * size_t(sheet_h) * 4;
+			entry.image.cpu     = static_cast<uint8_t*>(bb_malloc(bytes));
+			entry.image.width   = uint32_t(sheet_w);
+			entry.image.height  = uint32_t(sheet_h);
+			memcpy(entry.image.cpu, pixels, bytes);
 		}
 		return add_image(entry);
 	}
@@ -480,6 +511,21 @@ namespace bb::gfx {
 		v[3]      = { x1, y0, u1, 0, 255, 255, 255, 255 };
 		v[4]      = { x1, y1, u1, v1, 255, 255, 255, 255 };
 		v[5]      = { x0, y1, 0, v1, 255, 255, 255, 255 };
+	}
+
+	bool cpu_image_pixels(image_entry& e)
+	{
+		if (!e.image.cpu && (e.sheet_size.x > 0) && (e.sheet_size.y > 0)) {
+			// Every image keeps what it was made with (make_image), so this is one that never had pixels: blank, like CreateImage.
+			size_t count   = size_t(e.sheet_size.x) * size_t(e.sheet_size.y);
+			e.image.cpu    = static_cast<uint8_t*>(bb_calloc(count, 4));
+			e.image.width  = uint32_t(e.sheet_size.x);
+			e.image.height = uint32_t(e.sheet_size.y);
+			for (size_t i = 0; i < count; i++) {
+				e.image.cpu[i * 4 + 3] = 255;
+			}
+		}
+		return e.image.cpu != nullptr;
 	}
 
 	// Puts the RGBA pixels of a picture that is as big as the image into it.
@@ -853,6 +899,20 @@ void bb_resize_image(int32_t handle, float new_width, float new_height)
 		destroy_image(e->image);
 		e->image = target;
 		bb::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
+	} else if (e->image.cpu) {
+		// Headless: the nearest pixel of the old sheet.
+		uint8_t* resized = static_cast<uint8_t*>(bb_malloc(size_t(sheet_w) * size_t(sheet_h) * 4));
+		for (int y = 0; y < sheet_h; y++) {
+			uint32_t sy = uint32_t(uint64_t(y) * e->image.height / uint32_t(sheet_h));
+			for (int x = 0; x < sheet_w; x++) {
+				uint32_t sx = uint32_t(uint64_t(x) * e->image.width / uint32_t(sheet_w));
+				memcpy(resized + (size_t(y) * size_t(sheet_w) + size_t(x)) * 4, e->image.cpu + (size_t(sy) * e->image.width + sx) * 4, 4);
+			}
+		}
+		bb_free(e->image.cpu);
+		e->image.cpu    = resized;
+		e->image.width  = uint32_t(sheet_w);
+		e->image.height = uint32_t(sheet_h);
 	}
 	e->handle     = { e->handle.x * width / e->frame_size.x, e->handle.y * height / e->frame_size.y };
 	e->sheet_size = { sheet_w, sheet_h };
@@ -1107,6 +1167,13 @@ int32_t bb_copy_image(int32_t handle)
 		pixels = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 	}
 	image_entry copy;
+	if (e->image.cpu) {
+		size_t bytes      = size_t(e->image.width) * e->image.height * 4;
+		copy.image.cpu    = static_cast<uint8_t*>(bb_malloc(bytes));
+		copy.image.width  = e->image.width;
+		copy.image.height = e->image.height;
+		memcpy(copy.image.cpu, e->image.cpu, bytes);
+	}
 	copy.used     = true;
 	copy.frames   = e->frames;
 	copy.frame_size = e->frame_size;
