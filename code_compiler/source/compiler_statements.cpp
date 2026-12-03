@@ -159,8 +159,14 @@ void blitz::compiler::gen_statement_inner(ast::statement const* node)
 			declare("llvm.debugtrap", "declare void @llvm.debugtrap()");
 			emit("call void @llvm.debugtrap()");
 		}
-	} else if (dynamic_cast<ast::end_statement const*>(node)) {
-		call_runtime("bb_end", type::UNKNOWN, {});
+	} else if (auto n = dynamic_cast<ast::end_statement const*>(node)) {
+		if (n->value) {
+			// `End code`: the program exits with that code, after the same teardown as End.
+			auto code = convert(gen(n->value.get()), type::INT32, n->value->where, true, std::string(), &n->value->covers);
+			call_runtime("bb_end_code", type::UNKNOWN, { code });
+		} else {
+			call_runtime("bb_end", type::UNKNOWN, {});
+		}
 		emit_terminator("unreachable");
 	} else {
 		throw err(node->where, "Unsupported statement.");
