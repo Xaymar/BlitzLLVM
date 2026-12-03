@@ -533,6 +533,22 @@ namespace blitz::runtime_cache {
 		return blitz::user_folders::cache();
 	}
 
+	void remove_old_cache(std::filesystem::path const& current)
+	{
+		auto old = blitz::user_folders::old_cache();
+		std::error_code ec;
+		if (old.empty() || !std::filesystem::is_directory(old, ec) || std::filesystem::equivalent(old, current, ec)) {
+			return;
+		}
+		// Only what blitzcc put there, and the folder once it is empty: anything else in it is not ours to delete.
+		std::string error;
+		clear(old, error);
+		std::filesystem::remove(old, ec);
+#if defined(_WIN32)
+		std::filesystem::remove(old.parent_path(), ec); // %LOCALAPPDATA%\BlitzLLVM, which held nothing but the cache.
+#endif
+	}
+
 	std::vector<std::string> codegen_flags(std::vector<std::string> const& command)
 	{
 		static const char* prefixes[] = { "--target=", "--sysroot=", "-resource-dir=", "-march=", "-mcpu=", "-mtune=", "-mavx", "-msse", "-mfma", "-mbmi", "-mno-", "-fstack-protector", "-fcf-protection", "-D_FORTIFY_SOURCE", "-U_FORTIFY_SOURCE", "-fno-stack-protector" };

@@ -800,6 +800,7 @@ static int compiler_main(int argc, char** argv)
 		}
 		if (opt.cache_dir.empty()) {
 			opt.cache_dir = blitz::runtime_cache::default_cache_dir();
+			blitz::runtime_cache::remove_old_cache(opt.cache_dir);
 		}
 		if (opt.clear_cache) {
 			std::string error;
