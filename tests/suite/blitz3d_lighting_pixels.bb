@@ -223,7 +223,8 @@ For segments = -3 To 200 Step 101
 	FreeEntity plane
 Next
 
-; A masked texture (flag 4) has no black, also when the picture is drawn by the program.
+; A masked texture (flag 4) loses its black when it is loaded, not when the program draws it: drawn pixels are solid, as in the
+; original (its Color makes every drawn pixel solid, and only loading a file turns black see-through). Black that is drawn stays black.
 PositionEntity camera, 0, 0, -5
 RotateEntity camera, 0, 0, 0
 masked = CreateTexture(4, 4, 1 + 4 + 4096)
@@ -237,8 +238,8 @@ cube = CreateCube()
 EntityFX cube, 1
 EntityTexture cube, masked
 RenderWorld
-Check "The black part of a masked texture is not there", R(70, 60), 10, 3
-Check "The black part of a masked texture shows what is behind", B(70, 60), 30, 3
+Check "Drawn black of a masked texture is solid", R(70, 60), 0, 3
+Check "Drawn black of a masked texture hides what is behind", B(70, 60), 0, 3
 Check "The rest of a masked texture", G(90, 60), 255, 3
 FreeEntity cube
 FreeTexture masked

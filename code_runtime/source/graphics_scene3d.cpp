@@ -2979,7 +2979,9 @@ namespace bb::gfx {
 			texture_rotation(texture, push.extra.data());
 			push.extra[3] = (e->lighting < 0 ? entity_lighting_default() : e->lighting) ? 1.0f : 0.0f; // EntityLighting.
 			texture_texgen(texture, push.texgen.data());
-			push.mask[3] = cutout ? 1.0f : 0.0f;   // Black is not there in a masked texture, also where the picture was drawn by the program.
+			// Masking is the alpha of the texture alone, as in the original: a file that is loaded loses its black then, while black that the
+			// program draws (Color, Cls, Rect, ...) is solid, as drawing makes pixels solid.
+			push.mask[3] = 0.0f;
 			if (texture && texture->set) {
 				// What TextureBlend asks of the first texture, written twice into the same value: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none,
 				// 6 and 7 a normal map (green up and down), which is no color: it bends the normal of the lights, so those are worked out per pixel.
@@ -3048,7 +3050,7 @@ namespace bb::gfx {
 				texture_texgen(extra, data.texgen.data());
 				data.blend[0] = float(texture_blend_code(extra->blend));
 				data.blend[1] = texture_layer(extra, extra_handle);
-				data.blend[2] = (extra->flags & TEXTURE_MASKED) ? 1.0f : 0.0f;
+				data.blend[2] = 0.0f; // Masked by its alpha alone, like the first texture.
 				data.blend[3] = (extra->flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) ? 1.0f : 0.0f;
 				layer_pushes.push(data);
 				layer_handles[layer_count++] = extra_handle;
