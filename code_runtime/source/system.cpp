@@ -752,6 +752,252 @@ int32_t bb_process_id(int32_t process)
 #endif
 }
 
+// The program's own standard input, output and error as streams, for a program that was started by another one with
+// pipes (CreateProcess, a shell) and talks to it. They work without a window, with BLITZLLVM_HEADLESS=1 and after
+// Graphics, as they never go through the window. Bytes are passed as they are, like in a file.
+namespace {
+	struct std_stream {
+#if defined(_WIN32)
+		HANDLE system = nullptr; // nullptr where there is none (a GUI program started without them): reads end, writes vanish.
+#else
+		int system = -1;
+#endif
+		bool done = false;
+	};
+	std_stream std_streams[3];
+
+#if defined(_WIN32)
+	// What a console has ready: only a whole line, as reading it waits for Enter.
+	int32_t std_console_available(HANDLE console)
+	{
+		DWORD count = 0;
+		if (!GetNumberOfConsoleInputEvents(console, &count) || (count == 0)) {
+			return 0;
+		}
+		std::vector<INPUT_RECORD> records(count);
+		DWORD                     got = 0;
+		if (!PeekConsoleInputA(console, records.data(), count, &got)) {
+			return 0;
+		}
+		int32_t characters = 0;
+		for (DWORD i = 0; i < got; i++) {
+			const KEY_EVENT_RECORD& key = records[i].Event.KeyEvent;
+			if ((records[i].EventType == KEY_EVENT) && key.bKeyDown && key.uChar.AsciiChar) {
+				characters += key.wRepeatCount;
+				if (key.uChar.AsciiChar == '\r') {
+					return characters + 1; // Enter gives \r\n.
+				}
+			}
+		}
+		return 0;
+	}
+
+	int32_t std_available(bb_stream* stream)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		if (s->done || !s->system) {
+			return 0;
+		}
+		switch (GetFileType(s->system)) {
+		case FILE_TYPE_PIPE: {
+			DWORD waiting = 0;
+			if (!PeekNamedPipe(s->system, nullptr, 0, nullptr, &waiting, nullptr)) {
+				s->done = true;
+				return 0;
+			}
+			return int32_t(waiting);
+		}
+		case FILE_TYPE_CHAR:
+			return std_console_available(s->system);
+		case FILE_TYPE_DISK: {
+			LARGE_INTEGER size = {}, here = {}, zero = {};
+			if (GetFileSizeEx(s->system, &size) && SetFilePointerEx(s->system, zero, &here, FILE_CURRENT)) {
+				int64_t left = size.QuadPart - here.QuadPart;
+				return int32_t(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
+			}
+			return 0;
+		}
+		default:
+			return 0;
+		}
+	}
+
+	int32_t std_at_end(bb_stream* stream)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		if (!s->system) {
+			return 1;
+		}
+		DWORD type    = GetFileType(s->system);
+		int32_t ready = std_available(stream);
+		if (type == FILE_TYPE_DISK) {
+			return ready == 0 ? 1 : 0;
+		}
+		return (s->done && (ready == 0)) ? 1 : 0; // A console never ends.
+	}
+
+	size_t std_read(bb_stream* stream, void* data, size_t size)
+	{
+		std_stream* s   = static_cast<std_stream*>(stream->user);
+		DWORD       got = 0;
+		if (s->done || !s->system || !size) {
+			return 0;
+		}
+		if (!ReadFile(s->system, data, DWORD(size), &got, nullptr) || ((got == 0) && (GetFileType(s->system) != FILE_TYPE_CHAR))) {
+			s->done = true;
+		}
+		return got;
+	}
+
+	size_t std_write(bb_stream* stream, const void* data, size_t size)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		if (!s->system) {
+			return size; // Nobody to read it.
+		}
+		fflush(s == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		DWORD sent = 0;
+		if (!WriteFile(s->system, data, DWORD(size), &sent, nullptr)) {
+			s->done = true;
+		}
+		return sent;
+	}
+
+	void std_open(std_stream* s, int which)
+	{
+		static const DWORD ids[] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+		HANDLE             h     = GetStdHandle(ids[which]);
+		s->system                = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
+	}
+#else
+	int32_t std_available(bb_stream* stream)
+	{
+		std_stream* s       = static_cast<std_stream*>(stream->user);
+		int         waiting = 0;
+		if (s->done || (s->system < 0) || (ioctl(s->system, FIONREAD, &waiting) < 0)) {
+			return 0;
+		}
+		return waiting;
+	}
+
+	// The end is there when reading would not wait and gives nothing: the writer closed its end, or the file is read.
+	int32_t std_at_end(bb_stream* stream)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		if (s->done || (s->system < 0)) {
+			return 1;
+		}
+		if (std_available(stream) > 0) {
+			return 0;
+		}
+		pollfd fd = { s->system, POLLIN, 0 };
+		if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL))) {
+			int waiting = 0;
+			if ((fd.revents & POLLNVAL) || (ioctl(s->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
+				s->done = true;
+			}
+		}
+		return s->done ? 1 : 0;
+	}
+
+	size_t std_read(bb_stream* stream, void* data, size_t size)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		while (!s->done && (s->system >= 0) && (size > 0)) {
+			ssize_t n = read(s->system, data, size);
+			if (n < 0 && errno == EINTR) {
+				continue;
+			}
+			if (n <= 0) {
+				s->done = true;
+				break;
+			}
+			return size_t(n);
+		}
+		return 0;
+	}
+
+	size_t std_write(bb_stream* stream, const void* data, size_t size)
+	{
+		std_stream* s = static_cast<std_stream*>(stream->user);
+		if (s->system < 0) {
+			return size;
+		}
+		fflush(s == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		size_t sent = 0;
+		while (sent < size) {
+			ssize_t n = write(s->system, static_cast<const char*>(data) + sent, size - sent);
+			if (n < 0 && errno == EINTR) {
+				continue;
+			}
+			if (n <= 0) {
+				break; // Nobody reads any more.
+			}
+			sent += size_t(n);
+		}
+		return sent;
+	}
+
+	void std_open(std_stream* s, int which)
+	{
+		s->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
+		if (which != 0) {
+			// Writing when nobody reads any more is a short write, and not the end of the program.
+			signal(SIGPIPE, SIG_IGN);
+		}
+	}
+#endif
+
+	// Every open gives a new stream; closing it leaves the system's handle open, so that Print, Input, DebugLog and
+	// the other streams on it still work.
+	int32_t std_get(int which)
+	{
+		std_stream* s = &std_streams[which];
+		std_open(s, which);
+		s->done = false;
+		bb_stream stream;
+		memset(&stream, 0, sizeof(stream));
+		stream.kind      = BB_STREAM_NET;
+		stream.user      = s;
+		stream.read      = which == 0 ? std_read : nullptr;
+		stream.write     = which == 0 ? nullptr : std_write;
+		stream.available = which == 0 ? std_available : nullptr;
+		stream.at_end    = which == 0 ? std_at_end : nullptr;
+		return bb_stream_add(stream);
+	}
+
+	bool std_name_is(const char* path, const char* name)
+	{
+		for (; *name; path++, name++) {
+			char c = *path;
+			if ((c >= 'A') && (c <= 'Z')) {
+				c = char(c - 'A' + 'a');
+			}
+			if (c != *name) {
+				return false;
+			}
+		}
+		return *path == 0;
+	}
+} // namespace
+
+// The names ReadFile, WriteFile and OpenFile take for the program's own standard input, output and error: std:in,
+// std:out and std:err, in any case. On Windows these are not plain files (after a colon comes a data stream of the
+// file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
+// Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
+// while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
+// written, and every write goes out at once.
+int32_t bb_std_open(const char* path)
+{
+	static const char* const names[] = { "std:in", "std:out", "std:err" };
+	for (int which = 0; which < 3; which++) {
+		if (path && std_name_is(path, names[which])) {
+			return std_get(which);
+		}
+	}
+	return -1;
+}
+
 // How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
 // timers and objects of its own types.
 int32_t bb_active_objects(void)
