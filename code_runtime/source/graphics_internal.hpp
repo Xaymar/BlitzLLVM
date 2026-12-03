@@ -607,7 +607,7 @@ namespace bb::gfx {
 		bool     stencil, clear_stencil; // SetCameraStencil: the depth buffer has stencil; SetCameraStencilClear: it is cleared to stencil_value first.
 		uint8_t  stencil_value;
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
-		vector3    color;
+		vector4    color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
 	};
 

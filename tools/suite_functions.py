@@ -76,6 +76,7 @@ EXTENDED = {
     "mousehit": ("input", "MouseHit:Int32(button:Int32, device:Int32 = -1)"),
     "createprocess": ("plussystem", "CreateProcess:Int32(command:String, flags:Int32 = 0)"),
     "createdir": ("files", "CreateDir(dir:String, recursive:Int32 = 0)"),
+    "cameraclscolor": ("blitz3d", "CameraClsColor(camera:Int32, red:Float32, green:Float32, blue:Float32, alpha:Float32 = 255)"),
 }
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).

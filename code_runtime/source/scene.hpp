@@ -390,7 +390,7 @@ namespace bb {
 	// (a scene has one or two cameras, and thousands of other entities).
 	struct camera_data {
 		float cam_near = 1, cam_far = 1000, cam_zoom = 1;
-		vector3 cam_color = { 0, 0, 0 };
+		vector4 cam_color = { 0, 0, 0, 1 }; // CameraClsColor: red, green, blue and alpha between 0 and 1.
 		bool  cam_clear_color = true, cam_clear_depth = true;
 		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
 		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
