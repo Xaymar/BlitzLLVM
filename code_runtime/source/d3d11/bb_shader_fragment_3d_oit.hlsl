@@ -24,7 +24,7 @@ cbuffer bb_constants : register(b1)
 #define _173 bb_constant_6
 #define _174 bb_constant_7
 #define _64 (bb_constant_11 != 0u)
-#define _2866 bb_constant_20
+#define _2871 bb_constant_20
 #define _67 (bb_constant_21 != 0u)
 
 cbuffer _30_31 : register(b0)
@@ -690,13 +690,14 @@ void frag_main()
     float4 _2812 = float4(_2755.xyz, _2755.w * _2806);
     float3 _2839 = _2812.xyz;
     float4 _2847 = float4(_2839 + ((_31_m5.xyz - _2839) * ((clamp(((_33.x + ((length(_33.yzw) - _33.x) * _31_m4.w)) - _31_m4.x) / max(_31_m4.y - _31_m4.x, 9.9999997473787516355514526367188e-05f), 0.0f, 1.0f) * _31_m4.z) * (1.0f - _38.y))), _2812.w);
-    float3 _2862 = clamp(_2847.xyz, 0.0f.xxx, 1.0f.xxx);
-    float _2864 = clamp(_2847.w, 0.0f, 1.0f);
-    float _2865 = _2864 * exp2((clamp(_40.z - (_40.w * _33.x), 0.0f, 1.10000002384185791015625f) - 1.0f) * 11.0f);
-    _21 = float4((_2862 * _2865).x, (_2862 * _2865).y, (_2862 * _2865).z, _2865);
-    _23 = _2864.xxxx;
-    _24 = float4(_2862 * _2866, 1.0f);
-    _25 = float4(_2862 * _2864, _2864);
+    float3 _2849 = clamp(_2847.xyz, 0.0f.xxx, 1.0f.xxx);
+    float _2851 = clamp(_2847.w, 0.0f, 1.0f);
+    float _2862 = min(_2851 * 4.0f, 1.0f);
+    float _2870 = _2851 * exp2(((clamp(_40.z - (_40.w * _33.x), 0.0f, 1.10000002384185791015625f) * (_2862 * (_2862 * _2862))) - 1.0f) * 11.0f);
+    _21 = float4((_2849 * _2870).x, (_2849 * _2870).y, (_2849 * _2870).z, _2870);
+    _23 = _2851.xxxx;
+    _24 = float4(_2849 * _2871, 1.0f);
+    _25 = float4(_2849 * _2851, _2851);
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)

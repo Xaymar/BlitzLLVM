@@ -118,6 +118,17 @@ If HWOrderIndependentTransparency() Then
 	Check "red of a far layer behind its origin", Red(Center()), 100, 3
 	Check "blue under a far layer behind its origin", Blue(Center()), 100, 3
 	FreeEntity a : FreeEntity b : FreeEntity back
+
+	; Weighted blended: a nearly see-through layer (alpha 5/255, light grey) in front of a red one of alpha 0.4 barely changes it, as in
+	; the exact order: red 83, green 4. Its color used to weigh 2048 times more than the red one's as the nearest, and turned the
+	; red layer grey (#947). The entities are at their layers, so that the places of the two differ.
+	a = Layer(0, 200, 0, 0, 0.4, 1) : PositionEntity a, 0, 0, 8
+	b = Layer(0, 217, 217, 217, 5.0 / 255.0, 1) : PositionEntity b, 0, 0, 5
+	RenderWorld
+	Check "red of a layer behind a nearly see-through one", Red(Center()), 83, 4
+	Check "green of a layer behind a nearly see-through one", Green(Center()), 4, 4
+	Check "blue under a layer behind a nearly see-through one", Blue(Center()), 122, 4
+	FreeEntity a : FreeEntity b
 	CameraClsColor camera, 0, 0, 0
 	GraphicsOrderIndependentTransparency 0
 	d1 = TwoLayers(True)
