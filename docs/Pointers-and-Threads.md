@@ -67,14 +67,15 @@ game.bb:12:5: error: 'StartThread' needs modern mode. Put ';#pragma modern' at t
 Modern mode exists to take away the ways a program can shoot itself in the foot (Xaymar), and more rules will join it over
 time. This design follows that: what stays unsafe needs `Unsafe` on top of modern mode, and nothing here may loosen a modern rule.
 
-The reason is also the same one that has 2.1 deprecate `Global` and `Dim` in modern mode and 2.2 ban them there: state that every part of
-the program can reach is what makes threads go wrong. Without globals, the only state two threads can share is what the program hands
+The reason is also the same one that has 2.1 deprecate `Global` and `Dim` inside of functions in modern mode
+(`forbid-function-globals`, #909) and 2.2 ban them there: state that every part of
+the program can reach is what makes threads go wrong. Since every thread runs a function, without globals in functions the only state two threads can share is what the program hands
 over explicitly (arguments, objects, banks, channels), which is what the rules of Part 3 are built on. The original's syntax keeps its
 globals and gets none of this, so a program that wants threads also moves to the modern rules.
 
 Because modern mode decides for the whole program from its main file, an included file that uses these features in a program without
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
-Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone, which only `modern` guarantees.
+Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
 The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Lock`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
@@ -114,7 +115,7 @@ End Function
 - **A name for a type**, so that long signatures are written once, could use the existing `Type` word or a new word. Open question 1.
 - **Null** is the empty reference. Calling it is the runtime error `Function reference is Null.` (always checked: it is one compare).
 - **Comparing** two references with `=` and `<>` works, nothing else (no arithmetic).
-- **Where they can live:** locals, globals, parameters (all modes), return values, fields of types, `Dim` arrays. Not `Data`, not
+- **Where they can live:** locals, globals of the main program, parameters (all modes), return values, fields of types, `Dim` arrays. Not `Data`, not
   `Const`.
 - **What can be referenced:** functions of the program. Built-in commands and userlib functions cannot be referenced directly, a
   one-line wrapper function does it (keeps the built-in calling conventions private and lets them change).
@@ -253,11 +254,11 @@ Print WaitThread(a) + WaitThread(b)
 
 - `Thread Function` (or `Thread` behind the header, open question 5) marks a function that runs on another thread, and every function
   it calls must carry the same mark. The compiler checks what such a function does:
-  - **allowed:** parameters, locals, `Const`, `Dim` arrays and fields it was passed (see "Objects" below), strings, math, the number and
+  - **allowed:** parameters, locals, `Const`, fields of objects it was passed (see "Objects" below), strings, math, the number and
     string built-ins, banks it was given, channels, atomics, `Millisecs`, `Delay`, and other `Thread` functions;
   - **refused at compile time:** `New`, `Delete`, `First`/`Last`/`For Each` of a type (the list of a type is shared by the whole
     program), `Read`/`Restore` (one data pointer for the program), and every built-in that is not marked thread-safe. `Global` and `Dim`
-    need no rule of their own: modern mode deprecates them in 2.1 (a thread function that uses one is already an error) and bans them in
+    need no rule of their own: modern mode deprecates them inside of functions in 2.1 (a thread function that uses one is already an error) and bans them in
     2.2. `Gosub` and leaving a function with `Goto` are already modern-mode errors.
 - `StartThread(f, args...)` checks the arguments against `f` like a call, copies them, and gives a thread handle. Strings are copied,
   numbers and vectors are copied, banks pass their handle.
@@ -398,7 +399,7 @@ gives.
 ## Implementation order
 
 Each step is its own PR, after the current feature set is merged. Every step checks for modern mode, and step 6 waits for the 2.2 ban of
-`Global` and `Dim` in modern mode, or at least the 2.1 deprecation.
+`Global` and `Dim` in functions in modern mode, or at least the 2.1 deprecation.
 
 1. Function reference types, calls through them, `Null` check, fields and arrays of them (Part 1, no runtime change).
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
@@ -428,4 +429,4 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 8. **BlitzMax syntax** (`Int Ptr`, `Varptr`, `CreateThread`, `LockMutex`) as the default: yes, or prefer names closer to Blitz3D's own
    style (`StartThread`, `VarPtr`)? The tables above mix both where Blitz3D already uses a word (`WaitEvent`, `CreateTimer`).
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
-   `Dim` being gone.
+   `Dim` being gone from functions.
