@@ -5,3 +5,4 @@
 
 ; The flags of CreateProcess.
 Const BB_PROCESS_TIED = 1 ; The program ends when this one ends, however it ends.
+Const BB_PROCESS_ERRORS = 2 ; Its standard error does not come out of its stream: read it with ReadProcessStream(process, "std:err").

@@ -28,7 +28,7 @@ Wend
 | `gui.bb` | BlitzPlus: `BB_EVENT_*` ids, `BB_WINDOW_*`, `BB_BUTTON_*` and `BB_LABEL_*` styles, `BB_GADGET_NO_FOLLOW` and `BB_EDGE_*` for `SetGadgetLayout`. |
 | `audio.bb` | `BB_FALLOFF_*` for `SetFalloff`, `SetChannelFalloff` and `ListenerFalloff`, `BB_MASTER_BUS`, and `BB_LISTENER_*` for `AudioSceneListener`. |
 | `random.bb` | `BB_RANDOM_*`, the engines of `CreateRandom` (PCG32, xoshiro128\*\*, Blitz, MT19937). |
-| `process.bb` | `BB_PROCESS_TIED` for the flags of `CreateProcess`. |
+| `process.bb` | `BB_PROCESS_TIED` and `BB_PROCESS_ERRORS` for the flags of `CreateProcess`. |
 | `all.bb` | All of the above. |
 
 The files are in the `include` folder of the installation (`share/blitzllvm/include` for the Linux packages). The compiler looks in the folders given with `-I <folder>` first, so a project can keep its own shared files there and include them the same way. `BLITZLLVM_INCLUDE` replaces the folder of the installation. A file is included once, however often and from wherever it is named.
