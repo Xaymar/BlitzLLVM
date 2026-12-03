@@ -17,7 +17,7 @@ Global name[type] [= value][, name2[type] ...]
 
 ## Description
 
-Declares a variable that the main program and every function see. Variables made without a declaration inside a function are local to it. A global can only be declared in the main program, and it is 0 or an empty text until you assign it.
+Declares a variable that the main program and every function see. Variables made without a declaration inside a function are local to it. A global can only be declared in the main program, and it is 0 or an empty text until you assign it. In [Modern Mode](Modern-Mode) (`forbid-function-globals`) a function that uses a global warns that this is deprecated and will be an error in 2.2; give the function what it needs as parameters instead, see [Parameter Modes](Parameter-Modes).
 
 ## Examples
 
