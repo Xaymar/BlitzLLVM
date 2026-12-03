@@ -12,16 +12,19 @@
 
 
 ```blitzbasic
-CreateDir:Void dir:String
+CreateDir:Void dir:String, recursive:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `dir` | In | String | required | The folder to create. |
+| `recursive` | In | Int32 | `0` | True also creates the folders above it that are missing. False (the default) creates only the last one, like the original. A BlitzLLVM extension. |
 
 ## Description
 
 Creates a folder. Nothing happens when it already exists.
+
+Like the original, only the last folder of the path is created: when a folder above it is missing, nothing happens. Pass `True` for `recursive` to create the missing folders above it as well, such as the folder of a game below `SystemProperty$("datadir")`.
 
 ## Examples
 
@@ -32,6 +35,21 @@ DeleteDir "files_create_example"
 ```
 
 ```text
+2
+```
+
+```blitzbasic
+CreateDir "files_create_example/saves/slot1"
+Print FileType("files_create_example/saves/slot1")
+CreateDir "files_create_example/saves/slot1", True
+Print FileType("files_create_example/saves/slot1")
+DeleteDir "files_create_example/saves/slot1"
+DeleteDir "files_create_example/saves"
+DeleteDir "files_create_example"
+```
+
+```text
+0
 2
 ```
 
