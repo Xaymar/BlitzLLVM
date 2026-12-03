@@ -421,7 +421,7 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 		}
 		entry.image.array_sets = true;
 		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, false, false, uint32_t(frames));
+		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, false, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS)); // Masked with mip maps: the levels keep the coverage, also after drawing.
 		bb_free(pixels);
 	}
 	for (uint32_t i = 0; i < texture_table.size; i++) {

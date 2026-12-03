@@ -4287,6 +4287,7 @@ void bb_render_world(float tween)
 {
 	bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
 	check_world_target(g.target, "RenderWorld");
+	refresh_coverage_mips();
 	scene_data       data;
 	camera_collector mirrors;
 	if (!world_begin(tween, true, data, mirrors)) {
@@ -4323,6 +4324,7 @@ void bb_render_camera(int32_t camera, float tween)
 	if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
 		return;
 	}
+	refresh_coverage_mips();
 	scene_data       data;
 	camera_collector mirrors;
 	if (!world_begin(tween, false, data, mirrors)) {
