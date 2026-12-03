@@ -26,3 +26,7 @@ UlShortLong%%(value%%):"UlLong"
 UlULong:ULong(value:ULong)
 UlDouble:Double(value:Double)
 UlShortDouble##(value##):"UlDouble"
+
+; Objects are passed as the address of their first field.
+UlFirstInt%(fields*)
+UlSecondFloat#(fields*)

@@ -471,7 +471,20 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const* node, bool&
 		auto const& param = entry->params[idx];
 		if (param.pointer) {
 			if (v.type == type::STRUCT) {
-				values.push_back(v);
+				// Like the original, the library gets the address of the first field, not the header of the runtime in front of it.
+				// Null stays a null pointer.
+				if (v.repr == "null") {
+					values.push_back(v);
+					continue;
+				}
+				auto        found  = _types.find(v.sname);
+				bool        fields = (found != _types.end()) && !found->second.fields.empty();
+				auto        p = tmp(), missing = tmp(), r = tmp();
+				std::string gep    = fields ? (found->second.llvm + ", ptr " + v.repr + ", i32 0, i32 4") : ("{ ptr, ptr, i32, i32 }, ptr " + v.repr + ", i32 1");
+				emit(p + " = getelementptr inbounds " + gep);
+				emit(missing + " = icmp eq ptr " + v.repr + ", null");
+				emit(r + " = select i1 " + missing + ", ptr null, ptr " + p);
+				values.push_back({ r, type::STRUCT });
 			} else {
 				v = convert(v, type::INT32, expr->where, true, std::string(), &expr->covers);
 				values.push_back(call_runtime("bb_bank_pointer", type::STRUCT, { v }));

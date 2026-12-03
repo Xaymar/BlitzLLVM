@@ -28,3 +28,15 @@ Print UlShortLong(-5000000000i64)
 Print UlULong(18446744073709551614u)
 Print UlDouble(0.25)
 Print UlShortDouble(0.5)
+Type UlPair
+	Field first%
+	Field second#
+End Type
+pair.UlPair = New UlPair
+pair\first = 4321
+pair\second = 2.5
+Print UlFirstInt(pair)
+Print UlSecondFloat(pair)
+pair = Null
+Print UlFirstInt(pair)
+Print UlFirstInt(Null)
