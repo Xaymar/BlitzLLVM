@@ -607,7 +607,7 @@ void blitz::compiler::warn_function_global(std::string const& name, variable con
 		return;
 	}
 	warn(where, "deprecated-function-global",
-	     "The Function uses the Global variable '" + name + "', which is deprecated in modern mode (forbid-function-globals) and will be an error in a later release of BlitzLLVM.",
+	     "The Function uses the Global variable '" + name + "', which is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
 	     "Pass it to the Function as a parameter (In, Out or InOut), or keep it in an object of a Type that is passed. Turn this off with ;#pragma no-forbid-function-globals.");
 }
 
@@ -623,7 +623,7 @@ void blitz::compiler::warn_function_dim(std::string const& name, ast::location c
 	}
 	warn(where, "deprecated-function-global",
 	     "The Function " + std::string(declares ? "dimensions" : "uses") + " the Dim array '" + name +
-	         "', which is global; this is deprecated in modern mode (forbid-function-globals) and will be an error in a later release of BlitzLLVM.",
+	         "', which is global; this is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
 	     "Keep the data in a Bank (CreateBank, PeekInt, PokeInt, ...) and pass the Bank to the Function as a parameter, or use an array Field of a Type. Turn this off "
 	     "with ;#pragma no-forbid-function-globals.");
 }
