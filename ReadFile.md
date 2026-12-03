@@ -24,6 +24,12 @@ ReadFile:Int32 filename:String
 ## Description
 
 Opens an existing file for reading, starting at its beginning.
+* BlitzLLVM: the name `std:in` (in any case) opens the program's own standard input instead of a file. It is meant for a program that another program started with pipes, for example with [CreateProcess](CreateProcess) or from a shell (`game -server < commands.txt`): what the other program writes to its stream comes out here. The names `std:out` and `std:err` of [WriteFile](WriteFile) are its standard output and error. On Windows these names are not plain files (a colon after a name means a hidden data stream of the file `std`), so no program had a reason to use them before.
+* The standard input works with [ReadLine](ReadLine), [ReadBytes](ReadBytes), [ReadAvail](ReadAvail), [Eof](Eof) and the other stream commands, without a window, with `BLITZLLVM_HEADLESS=1` and after [Graphics](Graphics). It can only be read.
+* [ReadAvail](ReadAvail) never waits. Reading gives what is there, up to the size asked for, and only waits while nothing has come yet, so read what [ReadAvail](ReadAvail) says is there to never stop a game loop.
+* [Eof](Eof) turns 1 once the other program closed its end, or ended. A server can take this as "the parent is gone". A console only gives whole lines: [ReadAvail](ReadAvail) stays 0 until Enter is pressed.
+* A program without standard input (on Windows a program started from the desktop) gets a stream that is at its end at once, never 0. Every open gives a new stream; [CloseFile](CloseFile) leaves the standard input of the system open.
+* Bytes come as they are, as from a file. Text from other programs is often UTF-8, which the strings of Blitz don't convert.
 
 ## Examples
 
@@ -33,6 +39,18 @@ Print ReadFile("files_read_nothing_here")
 
 ```text
 0
+```
+
+```blitzbasic
+in = ReadFile("std:in")
+While Not Eof(in)
+	If ReadAvail(in) > 0
+		command$ = ReadLine$(in)
+		If command = "quit" Then Exit
+	EndIf
+	; ... the server's work ...
+	Delay 10
+Wend
 ```
 
 ## Related Commands

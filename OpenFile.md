@@ -24,6 +24,7 @@ OpenFile:Int32 filename:String
 ## Description
 
 Opens an existing file for reading and writing at once, keeping what is in it. Use [SeekFile](SeekFile) to move around before you read or write.
+* BlitzLLVM: `std:in`, `std:out` and `std:err` open the program's standard input, output and error, as with [ReadFile](ReadFile) and [WriteFile](WriteFile). Standard input can still only be read, and the other two only written.
 
 ## Examples
 
