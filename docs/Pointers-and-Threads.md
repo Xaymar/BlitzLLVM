@@ -61,7 +61,7 @@ Function references, pointers, threads and the synchronization commands are only
 says which pragma turns it on, for example:
 
 ```text
-game.bb:12:5: error: 'StartThread' needs modern mode. Put ';#pragma modern' at the top of the main file.
+game.bb:12:5: error: 'CreateThread' needs modern mode. Put ';#pragma modern' at the top of the main file.
 ```
 
 Modern mode exists to take away the ways a program can shoot itself in the foot (Xaymar), and more rules will join it over
@@ -164,7 +164,7 @@ a program has to say, in its source, where it gives up the guarantees.
 
 ```blitzbasic
 Function FastSum:Long(bank:Int, count:Int) Unsafe
-	Local p:Int Ptr = BankPtr(bank)
+	Local p:IntPtr = BankPtr(bank)
 	Local total:Long
 	For i = 0 To count - 1
 		total = total + p[i]
@@ -187,22 +187,25 @@ End Function
 
 | Form | What it is |
 |---|---|
-| `Byte Ptr`, `Int Ptr`, `Float Ptr`, `Double Ptr`, ... | address of a number of that type (every number type) |
-| `FloatVector4 Ptr` | address of a vector or matrix (#587 types) |
+| `BytePtr`, `IntPtr`, `FloatPtr`, `DoublePtr`, ... | address of a number of that type (every number type) |
+| `FloatVector4Ptr`, `FloatMatrix4x4Ptr`, ... | address of a vector or matrix (#587 types) |
 | `Ptr` | address without a type (`void*`), only copied, compared and converted |
-| `Item Ptr` | address of the fields of an object of type `Item` |
+| pointer to an object of type `Item` | address of its fields; the spelling is open question 10 |
 
-There is no `String Ptr`: strings are owned copies (see "Strings" below), and a pointer into one would dangle after the next
+Pointer types are written as one word with `Ptr` at the end, or `Pointer` as the long form (`IntPtr` is `IntPointer`), the way the
+vector and matrix types of #587 are named (decided, Xaymar 3 Dec).
+
+There is no `StringPtr`: strings are owned copies (see "Strings" below), and a pointer into one would dangle after the next
 assignment. Strings are read and written through memory with `PeekString`/`PokeString`-style commands that copy.
 
 Operations:
 
 - `p[i]` reads and writes element `i`, `p + n` and `p - n` move by whole elements, `p1 - p2` gives elements between them, `=`, `<>`,
   `<`, `>` compare.
-- `Long(p)` gives the address as a number, `Int Ptr(address)` turns a number back into a pointer. On 64-bit targets addresses do not
+- `Long(p)` gives the address as a number, `IntPtr(address)` turns a number back into a pointer. On 64-bit targets addresses do not
   fit an `Int`; `Int(p)` is a compile error, which also catches code ported from 32-bit userlibs that stored addresses in `%`.
-- `p\Field` for `Item Ptr` reads a field without checking that the object exists.
-- No pointer arithmetic outside `Unsafe`, no pointer to pointer arithmetic beyond that (a `Int Ptr Ptr` type is allowed, but rare).
+- `p\Field` for a pointer to an object reads a field without checking that the object exists.
+- No pointer arithmetic outside `Unsafe`, no pointer to pointer arithmetic beyond that (an `IntPtrPtr` type is allowed, but rare).
 
 ### Getting a pointer
 
@@ -210,11 +213,11 @@ Operations:
 |---|---|---|
 | `VarPtr x` | address of a variable, a field (`VarPtr o\x`), an array element (`VarPtr a(3)`) | locals stay valid until the function returns; `-d` cannot catch a pointer kept longer |
 | `BankPtr(bank)` | address of the first byte of a bank | valid until `ResizeBank` or `FreeBank` |
-| `ObjectPtr(obj)` | `Item Ptr` to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
+| `ObjectPtr(obj)` | pointer to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
 | `PtrObject(p)` | the object back, as `Item` | `-d` checks that it points at a live object of that type |
 | `FunctionPtr(f)` | `Ptr` with the address of an `Extern` function | other functions have no C ABI, typed references are the way to keep them |
-| `MemAlloc(size)`, `MemFree(p)`, `MemRealloc(p, size)` | memory outside banks | the runtime's allocator |
-| `MemCopy(dst, src, n)`, `MemMove`, `MemSet(dst, value, n)`, `MemCompare(a, b, n)` | bulk operations | `memcpy` and friends |
+| `CreateMemory(size)`, `FreeMemory(p)`, `ResizeMemory(p, size)` | memory outside banks | the runtime's allocator, named like `CreateBank` |
+| `CopyMemory(dst, src, n)` (overlap allowed), `FillMemory(dst, value, n)`, `CompareMemory(a, b, n)` | bulk operations | `memcpy` and friends |
 
 Peek and poke by address is just `p[0]`, so the `PeekMemoryInt(address)` style commands of BlitzPointer are not needed as built-ins.
 For source compatibility they can come back as a shipped `.bb` include (see "Old userlib names" below). The generic `PokeValue`/
@@ -260,8 +263,8 @@ Thread Function IsPrime:Int(n:Int)     ; may also be called from other thread fu
 	...
 End Function
 
-Local a = StartThread(CountPrimes, 1, 500000)
-Local b = StartThread(CountPrimes, 500001, 1000000)
+Local a = CreateThread(CountPrimes, 1, 500000)
+Local b = CreateThread(CountPrimes, 500001, 1000000)
 Print WaitThread(a) + WaitThread(b)
 ```
 
@@ -273,10 +276,11 @@ Print WaitThread(a) + WaitThread(b)
     program), `Read`/`Restore` (one data pointer for the program), and every built-in that is not marked thread-safe. `Global` and `Dim`
     need no rule of their own: modern mode deprecates them inside of functions in 2.1 (a thread function that uses one is already an error) and bans them in
     2.2. `Gosub` and leaving a function with `Goto` are already modern-mode errors.
-- `StartThread(f, args...)` checks the arguments against `f` like a call, copies them, and gives a thread handle. Strings are copied,
+- `CreateThread(f, args...)` checks the arguments against `f` like a call, copies them, and gives a thread handle. Strings are copied,
   numbers and vectors are copied, banks pass their handle.
 - `WaitThread(t)` waits and gives the return value (0, `""` or `Null` for void functions), `ThreadDone(t)` asks without waiting,
-  `DetachThread(t)` lets it go. Every thread is a handle that `WaitThread` or `DetachThread` frees.
+  `FreeThread(t)` lets go of the handle; a thread that still runs finishes on its own. Names follow `Create...`/`Free...` (decided,
+  Xaymar 3 Dec).
 - `Rnd`/`Rand` in a thread use a generator of that thread, seeded from the main one, so `SeedRnd` in the main thread still gives
   reproducible runs for a fixed number of threads.
 - The number of threads is capped (`BLITZLLVM_MAX_THREADS`, default 64): a program that starts one per frame and never waits ends with
@@ -306,15 +310,15 @@ calls back into Blitz, or an unsafe thread function).
 
 ```blitzbasic
 Local results = CreateChannel()             ; a queue of values, safe between threads
-StartThread(Worker, results)
+CreateThread(Worker, results)
 Repeat
 	Local msg$ = ChannelReceive$(results, 0) ; 0 = do not wait, "" when empty
 	...
 Until Done
 ```
 
-Typed sends and receives for numbers and strings (`ChannelSend`, `ChannelReceive`, `ChannelCount`, `CloseChannel`) copy the value. A
-closed channel wakes the waiting threads. This is the intended way to get results back to the main thread without sharing memory.
+Typed sends and receives for numbers and strings (`ChannelSend`, `ChannelReceive`, `ChannelCount`, `FreeChannel`) copy the value.
+Freeing a channel wakes the threads that wait on it. This is the intended way to get results back to the main thread without sharing memory.
 
 ### Shared banks and atomics
 
@@ -335,10 +339,10 @@ numbers but cannot corrupt the runtime. `-d` cannot detect it. The documentation
 |---|---|
 | `CreateMutex()`, `LockMutex(m)`, `TryLockMutex(m)`, `UnlockMutex(m)`, `FreeMutex(m)` | mutual exclusion, not recursive |
 | `CreateSemaphore(count)`, `WaitSemaphore(s, timeout)`, `PostSemaphore(s)`, `FreeSemaphore(s)` | counting |
-| `CreateEvent()`, `WaitEvent`-style `WaitSignal(e, timeout)`, `Signal(e)`, `ResetSignal(e)` | one thread waits for another |
-| `Barrier(count)`, `WaitBarrier(b)` | all threads meet at one point (per-frame work) |
+| `CreateSignal()`, `WaitSignal(s, timeout)`, `SetSignal(s)`, `ResetSignal(s)`, `FreeSignal(s)` | one thread waits for another |
+| `CreateBarrier(count)`, `WaitBarrier(b)`, `FreeBarrier(b)` | all threads meet at one point (per-frame work) |
 
-`WaitEvent` is already a BlitzPlus command, so the event primitive needs another name (`Signal` is a placeholder).
+`WaitEvent` is already a BlitzPlus command, so the one-shot wake-up is a `Signal`.
 
 A **`Lock m ... End Lock`** block unlocks on every way out (`Return`, `Exit`, a runtime error), which removes the most common lock mistake.
 The compiler warns about `LockMutex` without a matching `UnlockMutex` in the same function.
@@ -362,18 +366,22 @@ code.
 
 - **Temporary strings.** The pool of temporary strings (`bb_pool` in `runtime.c`) is one array for the program. It becomes one per
   thread (`_Thread_local`), which costs nothing extra. The `bb_runtime` struct that is already thread-local is the home for it.
-- **Strings in shared variables.** Strings are owned copies: an assignment frees the old copy. Two threads assigning the same string field of a
-  shared object without a lock free the same memory twice. In isolated threads this cannot happen. In unsafe threads it is the program's job; `-d` can
-  catch the double free in the allocator (it already knows its blocks) and turn it into a runtime error that names the variable's line.
+- **Strings in shared fields.** Strings are owned copies: an assignment frees the old copy. Two threads assigning the same string field
+  without a lock would free the same memory twice, which crashes inside the runtime. Unsynchronized reads and writes are an accepted
+  hazard, but our own code must not crash (Xaymar, 3 Dec), so with threads a string store swaps the pointer with an atomic exchange and
+  frees what it took out: racing stores lose one of the values, as racing number stores do, and nothing is freed twice. A read copies
+  the string under the same rule (it takes a reference count on the copy, or reads under a short per-object lock; to be measured).
 - **Objects.** The holder count lives in `flags` and is changed with plain adds (`bb_object_hold`, `bb_object_drop` and the inline code
   in `compiler_functions.cpp`). With threads it becomes an atomic add. The type lists (`first`, `last`, `next`, `prev`) and the handle
   table get one lock per type; `New`, `Delete`, `Insert`, `Handle` and `Object` take it. `For Each` in an unsafe thread is only safe if
   no other thread changes that type at the same time, which the program has to ensure; `-d` keeps a per-type "changes" counter and
   stops the loop with a runtime error when another thread changed the list under it.
-- **Objects passed to isolated threads.** An isolated thread can be given an object as an argument. It may read and write its number
-  and string fields, but not `Delete` it, not walk its type, and not store it anywhere but locals. The main thread holds it for the
-  thread's lifetime, so it is not freed under the thread; deleting it in the main thread while the thread runs is a runtime error in
-  `-d` and a data race otherwise. Open question 6 is whether to allow this at all or to start with numbers, strings and banks only.
+- **Objects passed to isolated threads (decided, Xaymar 3 Dec).** The planned `Struct` and `Class` types carry no type list (no
+  `For Each`, `First`, `After`, `Before`), so they are what threads share: an isolated thread can be given instances of them, read and
+  write their fields, and keep them in locals. The reference counting planned for modern mode keeps an instance alive while any thread
+  holds it, and becomes atomic when the program has threads. Objects of the original's `Type` stay with the thread that made them,
+  because their list is shared by the whole program. Reads and writes of fields without a lock are a data race the program accepts; the
+  runtime only promises that its own commands do not crash on them (see strings above).
 - **Handles of built-in objects (#936, 2.2).** In modern mode, entities, images, streams, banks and the other handles become
   references to the object with a holder count and an alive flag, like Type objects, instead of numbers in a table. With that, a thread
   can be given a handle like an object, and its holder count follows the same "program has threads" switch. Until then, isolated
@@ -420,10 +428,10 @@ Each step is its own PR, after the current feature set is merged. Every step che
 
 1. Function reference types, calls through them, `Null` check, fields and arrays of them (Part 1, no runtime change).
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
-3. Pointer types, `VarPtr`, `BankPtr`, `ObjectPtr`/`PtrObject`, `Mem*` commands; `ObjectPtr` at the fields.
+3. Pointer types, `VarPtr`, `BankPtr`, `ObjectPtr`/`PtrObject`, `CreateMemory` and the other memory commands; `ObjectPtr` at the fields.
 4. `Extern` functions and `Callback` parameters in `.decls` files.
 5. Runtime: thread-local temporaries, chunked bank table, error path from other threads, thread-safe column in `functions.txt`.
-6. Isolated `Thread` functions, `StartThread`/`WaitThread`, compile-time checks, per-thread random numbers.
+6. Isolated `Thread` functions, `CreateThread`/`WaitThread`, compile-time checks, per-thread random numbers.
 7. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 8. Unsafe shared threads: atomic holder counts and type list locks behind the "program has threads" switch.
 9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
@@ -439,11 +447,14 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 4. ~~Callbacks into Blitz from C~~: only `Extern` functions, which follow the C ABI (Xaymar, 3 Dec). That they get the `Thread` rules
    unless also `Unsafe` is my proposal.
 5. ~~Spelling of thread functions~~: `Thread Function Name()` (Xaymar, 3 Dec).
-6. **Objects in isolated threads:** allow reading and writing fields of objects passed as arguments, or start with numbers, strings,
-   vectors and banks only?
+6. ~~Objects in isolated threads~~: through the planned `Struct` and `Class` types, which have no type list; unsynchronized access
+   is an accepted hazard as long as our own commands do not crash (Xaymar, 3 Dec).
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
    compatibility include remain.
-8. **BlitzMax syntax** (`Int Ptr`, `Varptr`, `CreateThread`, `LockMutex`) as the default: yes, or prefer names closer to Blitz3D's own
-   style (`StartThread`, `VarPtr`)? The tables above mix both where Blitz3D already uses a word (`WaitEvent`, `CreateTimer`).
+8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types end in `Ptr` or `Pointer`, objects are made with `Create...` and
+   released with `Free...`. `VarPtr` and `LockMutex` stay as in BlitzMax.
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
    `Dim` being gone from functions.
+10. **Pointers to objects:** how to write the type of a pointer to the fields of a `Struct` or `Class` named `Item`. `ItemPtr` would
+    clash with a type that is itself called `ItemPtr`; `Ptr(Item)` or `Item Ptr` avoid that. These pointers may also turn out unneeded
+    once `Struct` and `Class` exist, since references to them can already be shared.
