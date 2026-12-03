@@ -611,6 +611,23 @@ void blitz::compiler::warn_function_global(std::string const& name, variable con
 	     "Pass it to the Function as a parameter (In, Out or InOut), or keep it in an object of a Type that is passed. Turn this off with ;#pragma no-forbid-function-globals.");
 }
 
+// Dim arrays are global too. A Function gets a Bank instead, which is passed like any other value.
+void blitz::compiler::warn_function_dim(std::string const& name, ast::location const& where, bool declares)
+{
+	if (!forbid_function_globals || _in_main || _in_field_default) {
+		return;
+	}
+	std::string at = (where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column);
+	if (!_function_globals.insert(at).second) {
+		return;
+	}
+	warn(where, "deprecated-function-global",
+	     "The Function " + std::string(declares ? "dimensions" : "uses") + " the Dim array '" + name +
+	         "', which is global; this is deprecated in modern mode (forbid-function-globals) and will be an error in a later release of BlitzLLVM.",
+	     "Keep the data in a Bank (CreateBank, PeekInt, PokeInt, ...) and pass the Bank to the Function as a parameter, or use an array Field of a Type. Turn this off "
+	     "with ;#pragma no-forbid-function-globals.");
+}
+
 // A name that belongs to an array is not a new variable, and neither is one in the default value of a field.
 void blitz::compiler::refuse_array(std::string const& name, ast::location const& where)
 {
