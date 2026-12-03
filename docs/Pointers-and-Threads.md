@@ -77,7 +77,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Lock`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -112,7 +112,9 @@ End Function
 
 - **The type** is written like a function header without a name: `ReturnType(parameters)`, the same rule as BlitzMax. A void function
   is `Void(a:Int)`, or `(a:Int)` with no return type. Short forms work: `#(x#)`.
-- **A name for a type**, so that long signatures are written once, could use the existing `Type` word or a new word. Open question 1.
+- **A name for a type**, so that long signatures are written once, gets a new word (decided, Xaymar 3 Dec): `Type` means a record
+  without member functions, and `Struct` and `Class` are planned for later, so none of them fits. I propose `Signature`:
+  `Signature Comparer:Int(a.Item, b.Item)`, then `Local cmp:Comparer = ByName`. The exact word is still open (open question 1).
 - **Null** is the empty reference. Calling it is the runtime error `Function reference is Null.` (always checked: it is one compare).
 - **Comparing** two references with `=` and `<>` works, nothing else (no arithmetic).
 - **Where they can live:** locals, globals of the main program, parameters (all modes), return values, fields of types, `Dim` arrays. Not `Data`, not
@@ -128,19 +130,30 @@ This covers what `BP_CallFunction*`, `CallFunctionVarInt` and `FunctionPointer` 
 
 ### Passing a function to C (callbacks)
 
-A userlib parameter can take a function reference when the `.decls` file says so:
+Only functions marked `Extern` can be given to C (decided, Xaymar 3 Dec). The word says that the function has to follow the C ABI,
+and the compiler checks that it can:
+
+```blitzbasic
+Extern Function OnWindow:Int(hwnd:Ptr, lparam:Long)
+	...
+	Return 1
+End Function
+```
 
 ```
 .lib "user32.dll"
 EnumWindows%( callback:Callback, lparam:Long ):"EnumWindows"
 ```
 
-The compiler then gives the C library a function with the C calling convention of the platform (stdcall on 32-bit Windows, which
-BlitzLLVM does not ship today). Only functions whose parameters and return value are numbers, `Pointer` or `String` can be passed, as
-C has no Blitz objects. Strings arrive in the Blitz function as copies of a C string, as userlib return values already do.
-
-A callback may run on another thread (audio libraries do this). The compiler cannot know, so this is part of the unsafe set:
-`Callback` parameters are only accepted for functions that are marked `Unsafe` or are thread functions (Part 3). Open question 4.
+- An `Extern` function is compiled with the C calling convention of the platform (stdcall on 32-bit Windows, which BlitzLLVM does not
+  ship today) and exported under its own name, so a C library can also find it.
+- Its parameters and return value may only be numbers, `Ptr` types and `String`. Strings arrive as copies of a C string, as userlib
+  return values already do, and a returned string is kept alive until the next call, as the original's userlibs required of C code.
+  Objects, vectors passed by value, arrays, defaults and `Out`/`InOut` are compile errors.
+- Only an `Extern` function can be given to a `Callback` parameter or turned into an address with `FunctionPtr`.
+- A C library may call it on another thread (audio libraries do), and the compiler cannot know when. So an `Extern` function gets the
+  same compile-time checks as a `Thread` function: it may only call `Thread` functions and thread-safe built-ins. `Extern Function ...
+  Unsafe` lifts the checks like for thread functions, for callbacks that are known to run on the main thread (Windows message hooks).
 
 ## Part 2: pointers and raw memory (unsafe)
 
@@ -161,8 +174,8 @@ End Function
 ```
 
 - `Unsafe` behind a function header allows pointer types and pointer commands in that function.
-- `Unsafe ... End Unsafe` around statements does the same for a block, for code outside functions. Open question 2 is whether one of the
-  two is enough.
+- `Unsafe ... End Unsafe` around statements does the same for a block, for code outside functions. Both forms exist (decided, Xaymar
+  3 Dec).
 - Calling an unsafe function needs no marker: the unsafe part is the body, which is where the mistakes are. This is how C# and Rust
   draw the line too.
 - `blitz-tidy` and the warnings system get a warning (level 2) that lists unsafe functions, so a reviewer finds them. `--no-unsafe` makes
@@ -199,7 +212,7 @@ Operations:
 | `BankPtr(bank)` | address of the first byte of a bank | valid until `ResizeBank` or `FreeBank` |
 | `ObjectPtr(obj)` | `Item Ptr` to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
 | `PtrObject(p)` | the object back, as `Item` | `-d` checks that it points at a live object of that type |
-| `FunctionPtr(f)` | `Ptr` with the address of a function | for C, the typed references of Part 1 are the safe way |
+| `FunctionPtr(f)` | `Ptr` with the address of an `Extern` function | other functions have no C ABI, typed references are the way to keep them |
 | `MemAlloc(size)`, `MemFree(p)`, `MemRealloc(p, size)` | memory outside banks | the runtime's allocator |
 | `MemCopy(dst, src, n)`, `MemMove`, `MemSet(dst, value, n)`, `MemCompare(a, b, n)` | bulk operations | `memcpy` and friends |
 
@@ -211,9 +224,9 @@ For source compatibility they can come back as a shipped `.bb` include (see "Old
 
 Today a `*` (`Pointer`) parameter is given the object pointer the runtime uses internally, which starts with the runtime's own header
 (`next`, `prev`, `handle`, `flags`, 24 bytes) and not with the first field. The original's docs say "the address of the first byte of
-storage", which is the fields. This design makes `ObjectPtr` point at the fields, and proposes the same for `*` parameters so that C
-code reading a struct sees the fields at offset 0. That is a behaviour change for existing userlibs, which is open question 3. Banks
-already pass their data pointer (`bb_bank_pointer`).
+storage", which is the fields. Xaymar called this a parity bug (3 Dec): no BlitzLLVM userlibs
+exist yet, so nothing depends on it. It is fixed on its own (#938), and `ObjectPtr` points at the fields in the same way. Banks already
+pass their data pointer (`bb_bank_pointer`).
 
 ### Walking type lists
 
@@ -243,7 +256,7 @@ Thread Function CountPrimes:Int(first:Int, last:Int)
 	Return count
 End Function
 
-Function IsPrime:Int(n:Int) Thread    ; may be called from thread functions
+Thread Function IsPrime:Int(n:Int)     ; may also be called from other thread functions
 	...
 End Function
 
@@ -252,7 +265,7 @@ Local b = StartThread(CountPrimes, 500001, 1000000)
 Print WaitThread(a) + WaitThread(b)
 ```
 
-- `Thread Function` (or `Thread` behind the header, open question 5) marks a function that runs on another thread, and every function
+- `Thread Function` (written in front, decided by Xaymar 3 Dec) marks a function that runs on another thread, and every function
   it calls must carry the same mark. The compiler checks what such a function does:
   - **allowed:** parameters, locals, `Const`, fields of objects it was passed (see "Objects" below), strings, math, the number and
     string built-ins, banks it was given, channels, atomics, `Millisecs`, `Delay`, and other `Thread` functions;
@@ -408,7 +421,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
 1. Function reference types, calls through them, `Null` check, fields and arrays of them (Part 1, no runtime change).
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
 3. Pointer types, `VarPtr`, `BankPtr`, `ObjectPtr`/`PtrObject`, `Mem*` commands; `ObjectPtr` at the fields.
-4. `Callback` parameters in `.decls` files.
+4. `Extern` functions and `Callback` parameters in `.decls` files.
 5. Runtime: thread-local temporaries, chunked bank table, error path from other threads, thread-safe column in `functions.txt`.
 6. Isolated `Thread` functions, `StartThread`/`WaitThread`, compile-time checks, per-thread random numbers.
 7. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
@@ -419,13 +432,13 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 
 ## Open questions for Xaymar
 
-1. **Naming a function type.** `Type Comparer:Int(a.Item, b.Item)` reuses `Type` (short, but `Type` means records today), a new word
-   such as `Signature Comparer:Int(...)`, or no names at all. I lean towards a new word.
-2. **The fence.** `Unsafe` behind function headers only, or also `Unsafe ... End Unsafe` blocks for top-level code? I lean towards both.
-3. **`*` userlib parameters with objects** point at the runtime header today, not at the fields as in the original docs. Move them to
-   the fields (fixes parity, may break a userlib written for BlitzLLVM in the meantime)?
-4. **Callbacks into Blitz from C** only for `Unsafe` or `Thread` functions, or for every function and document the thread risk?
-5. **Spelling** of thread functions: `Thread Function Name()` in front, or `Function Name() Thread` behind like `Unsafe`.
+1. **The word for a named function type.** A new word is decided (Xaymar, 3 Dec); `Signature` is my proposal. Other candidates:
+   `Delegate` (C#), `FunctionType`.
+2. ~~The fence~~: both `Unsafe` behind function headers and `Unsafe ... End Unsafe` blocks (Xaymar, 3 Dec).
+3. ~~`*` userlib parameters~~: a parity bug, fixed on its own in #938 (Xaymar, 3 Dec).
+4. ~~Callbacks into Blitz from C~~: only `Extern` functions, which follow the C ABI (Xaymar, 3 Dec). That they get the `Thread` rules
+   unless also `Unsafe` is my proposal.
+5. ~~Spelling of thread functions~~: `Thread Function Name()` (Xaymar, 3 Dec).
 6. **Objects in isolated threads:** allow reading and writing fields of objects passed as arguments, or start with numbers, strings,
    vectors and banks only?
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
