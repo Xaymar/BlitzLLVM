@@ -651,6 +651,14 @@ namespace bb {
 	// A copy of the animation for a copy of the model: pairs of what an entity was and is now.
 	animation* clone_animation(animation const& a, buffer<int> const& was, buffer<int> const& now);
 
+	/** Whether the cell of a terrain at x, z is split into its two triangles from its corner at x, z to the one at x + 1, z + 1 (else from
+	 *  x + 1, z to x, z + 1). Like the original, whose terrains are a binary tree of triangles that halve at the middle of their long edge:
+	 *  at full detail that splits the cells in a checkerboard. Drawing, collisions and picks all use these triangles. */
+	inline bool terrain_cell_splits_main(int x, int z)
+	{
+		return ((x + z) & 1) == 0;
+	}
+
 	/** Makes the mesh of a terrain match its heights, if they changed. */
 	void update_terrain(entity& e);
 

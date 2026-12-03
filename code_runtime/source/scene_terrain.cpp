@@ -36,7 +36,9 @@ namespace bb::scene {
 		return e;
 	}
 
-	// The height of the terrain (between the cells it is linear) at a point of the local x/z plane.
+	// The height of the terrain at a point of the local x/z plane: the four corners of the cell blended along x and then along z, which is
+	// TerrainY of the original. It is not the triangles that are drawn and collided with (terrain_cell_splits_main), which the original's
+	// collisions did not match either; the wiki page of TerrainY says by how much.
 	static float terrain_local_height(entity const& e, float x, float z)
 	{
 		int n = e.terrain->size;
@@ -86,8 +88,13 @@ void bb::update_terrain(entity& e)
 		for (int z = 0; z < n; z++) {
 			for (int x = 0; x < n; x++) {
 				uint32_t a = uint32_t(z * (n + 1) + x), b = a + 1, c = a + uint32_t(n + 1), d = c + 1;
-				add_oriented_triangle(s, a, b, c);
-				add_oriented_triangle(s, b, d, c);
+				if (terrain_cell_splits_main(x, z)) {
+					add_oriented_triangle(s, a, b, d);
+					add_oriented_triangle(s, a, d, c);
+				} else {
+					add_oriented_triangle(s, a, b, c);
+					add_oriented_triangle(s, b, d, c);
+				}
 			}
 		}
 	}
