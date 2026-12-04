@@ -326,6 +326,10 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		handled = false;
 		return {};
 	}
+	// A command that the program declares in a .decls (OpenClipboard in user32.decls) is a call of that library for the original.
+	if (compatibility && !find_userlib(key)) {
+		check_original_command(node->where, entry->name, args);
+	}
 
 	size_t total = strlen(entry->params);
 	need(size_t(entry->required), total);

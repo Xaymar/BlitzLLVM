@@ -1092,6 +1092,26 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 	return true;
 }
 
+// In compatibility mode a program may only call the commands that the original it is checked against has (Blitz3D, or BlitzPlus with
+// --blitzplus), with no more arguments than that original takes.
+void blitz::compiler::check_original_command(ast::location const& where, std::string const& name, size_t args) const
+{
+	auto const* origin = find_builtin_origin(name);
+	char const* target = blitzplus ? "BlitzPlus" : "Blitz3D";
+	int         count  = origin ? (blitzplus ? origin->blitzplus : origin->blitz3d) : -1;
+	if (!origin) {
+		throw err(where, "'" + name + "' is a BlitzLLVM extension, the original " + target + " doesn't have it (compatibility mode).");
+	}
+	if (count < 0) {
+		throw err(where, "'" + name + "' is a command of " + (blitzplus ? "Blitz3D" : "BlitzPlus") + ", the original " + target + " doesn't have it (compatibility mode checks against " + target +
+		                     (blitzplus ? ")." : ", --blitzplus checks against BlitzPlus)."));
+	}
+	if (args > size_t(count)) {
+		throw err(where, "'" + name + "' takes " + std::to_string(count) + (count == 1 ? " argument" : " arguments") + " in the original " + target +
+		                     ", the others are a BlitzLLVM extension (compatibility mode).");
+	}
+}
+
 std::string blitz::compiler::generate(ast::program const& program)
 {
 	di_begin_module();
