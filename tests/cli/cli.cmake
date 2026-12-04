@@ -860,6 +860,18 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c --compatibility "${WORK}/own_function.bb")
 	expect_ok()
 
+	# What -Wcompatibility points at, the original rejects, so compatibility mode does too.
+	file(WRITE "${WORK}/else_call.bb" "If 1 Then Locate(1, 2) Else Print 1\n")
+	blitzcc(-c --compatibility "${WORK}/else_call.bb")
+	expect_fail("else_call.bb:1:11: error: The original rejects the parentheses around the arguments of 'Locate' before Else or ElseIf")
+	blitzcc(-c "${WORK}/else_call.bb")
+	expect_ok()
+	file(WRITE "${WORK}/array_suffix.bb" "Global weights#[5]\nPrint weights#[0]\n")
+	blitzcc(-c --compatibility "${WORK}/array_suffix.bb")
+	expect_fail("array_suffix.bb:2:7: error: The original rejects a type behind the name of the Blitz array 'weights' where it is used")
+	blitzcc(-c "${WORK}/array_suffix.bb")
+	expect_ok()
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a
