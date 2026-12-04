@@ -184,8 +184,8 @@ Not part of this design, only listed to check that the scheme has room for them.
 
 * `short-circuit`: `And` and `Or` stop as soon as the result is known, like `AndAlso`/`OrElse` elsewhere. The original
   always evaluates both sides, and they are bitwise.
-* `strict`: a variable must be declared (`Local`, `Global`, `Dim`) before it is used, like `Strict` in BlitzMax. A typo
-  in a variable name is then an error instead of a new variable that is 0.
+* `strict`: a variable must be declared (`Local`, `Global`, `Dim`) before it is used. A typo in a variable name
+  is then an error instead of a new variable that is 0.
 * Anything else where the original does something surprising that a program can't rely on in a useful way.
 
 Features that only add something (new commands, `In`/`Out` parameters, `Int32` types) don't need a pragma: a program
