@@ -20,15 +20,15 @@ name: Build
 # runs everything. A push to root runs everything, so a rule that skips too much is found there.
 #
 # The builds: this workflow is the build of a pull request (it replaces the Pull Request workflow). Each test platform has a chain of its own:
-# a build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries, which
-# pull-request-comment.yml lists), and a tests job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
+# a build job that calls build-platforms.yml for that platform (with its packages when the pull request changes the binaries; they are
+# on the run's page), and a tests job that runs ctest on that build tree (.github/actions/prepare-tests) as soon as it is
 # uploaded. A platform that waits for a runner (macOS) only holds back its own tests.
 #
 # The test comment: for pull requests of this repository, a single comment (found by the hidden marker on its first line) lists
 # every test with its result in the Debug and in the Release version, a column for each platform (.github/scripts/test-report.py
 # renders it, .github/scripts/test-comment.sh posts it). It is reset to pending as soon as the run starts, and written by the job
-# 'Test comment' once the build and the tests of the three platforms are done, also when the tests failed or the run was cancelled. It is separate from the
-# comment about the build of pull-request-comment.yml.
+# 'Test comment' once the build and the tests of the three platforms are done, also when the tests failed or the run was cancelled. The built
+# binaries are not listed in a comment: they are the artifacts of the run.
 
 on:
   # Every pull request, whatever branch it targets, so that stacked pull requests (a pull request onto the branch of another one) are built and tested too.
@@ -210,7 +210,9 @@ jobs:
   build-macos:
     name: macOS
     needs: changes
-    if: needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true')
+    # Not on pushes to root: Nightly builds macOS for the same commit, and macOS runners are scarce (GitHub often has none for them),
+    # so a merge does not ask for two of them. The pull request already built and tested macOS.
+    if: github.event_name != 'push' && (needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true'))
     permissions:
       contents: read
       actions: write
@@ -255,7 +257,8 @@ jobs:
       platform: macOS
       mode: ${{ needs.changes.outputs.mode }}
       selection: ${{ needs.changes.outputs.selection }}
-      run: ${{ needs.changes.outputs.mode == 'all' }}
+      # Not on pushes to root, which do not build macOS (see build-macos).
+      run: ${{ github.event_name != 'push' && needs.changes.outputs.mode == 'all' }}
       build: ${{ needs.build-macos.result }}
 
   # The checks to require, one per platform: "Linux / Result", "Windows / Result" and "macOS / Result". A job that a skipped job needs, or one in a
