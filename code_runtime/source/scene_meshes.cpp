@@ -15,6 +15,7 @@
 
 #include "scene_internal.hpp"
 #include "animation_internal.hpp"
+#include "kernels_geometry.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -599,16 +600,7 @@ void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vertex3d& vert = s->vertices[v];
-			vector3 p = { vert.x, vert.y, vert.z }, n, turned;
-			vert.get_normal(n.data());
-			for (int row = 0; row < 3; row++) {
-				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
-				turned[row]    = r[0 + row] * n[0] + r[3 + row] * n[1] + r[6 + row] * n[2];
-			}
-			vert.set_normal(turned);
-		}
+		kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
 		s->dirty = true;
 		bb::surface_changed(*s);
 	}
