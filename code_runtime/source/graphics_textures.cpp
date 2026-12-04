@@ -403,6 +403,7 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 	if (frames <= 0) {
 		bb_runtime_error("CreateTexture: Illegal number of texture frames.");
 	}
+	flags = texture_implied_flags(flags); // 8192 only marks the texture: the program draws premultiplied pixels into it itself.
 	// Every frame is a layer of the one image, which has its own mip levels and is filtered and wrapped by itself.
 	texture_entry entry;
 	entry.used   = true;
@@ -421,7 +422,7 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 		}
 		entry.image.array_sets = true;
 		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, false, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS)); // Masked with mip maps: the levels keep the coverage, also after drawing.
+		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, false, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
 		bb_free(pixels);
 	}
 	for (uint32_t i = 0; i < texture_table.size; i++) {
@@ -618,15 +619,48 @@ namespace bb::gfx {
 			}
 		}
 
+		// Texture flag 8192: the color of every pixel times its alpha, so that a texel that is not there has no color, and filtering and the mip
+		// levels (which average texels) don't pull the color of see-through texels into the ones next to them. With sRGB (2048) the GPU turns the
+		// bytes into linear values before it filters them, so the color is multiplied as a linear value and encoded again.
+		static void premultiply_pixels(SDL_Surface* rgba, bool srgb)
+		{
+			float to_linear[256];
+			for (int i = 0; srgb && (i < 256); i++) {
+				float c      = float(i) / 255.0f;
+				to_linear[i] = (c <= 0.04045f) ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+			}
+			for (int y = 0; y < rgba->h; y++) {
+				uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+				for (int x = 0; x < rgba->w; x++) {
+					uint8_t* px = row + x * 4;
+					uint32_t a  = px[3];
+					if (a == 255) {
+						continue;
+					}
+					for (int c = 0; c < 3; c++) {
+						if (!srgb) {
+							px[c] = uint8_t((uint32_t(px[c]) * a + 127) / 255);
+						} else {
+							float l = to_linear[px[c]] * (float(a) / 255.0f);
+							float e = (l <= 0.0031308f) ? l * 12.92f : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
+							px[c]   = uint8_t(e * 255.0f + 0.5f);
+						}
+					}
+				}
+			}
+		}
+
 		// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
 		// are depends on the device, so the caller says (block_ok) instead of this asking the device.
 		bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool ten_ok, prepared_texture& out)
 		{
+			flags = texture_implied_flags(flags);
 			// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
 			// made 1 by the image view, and with it the file needs alpha of its own. Masks, brightness as alpha and BC5, whose third
 			// channel is rebuilt, need the pixels, which are decoded then. So do mip maps (flag 8) that the file does not have, as
-			// they are made from pixels: the ones that are stored in the file are used where there are some.
-			if (gpu && !(flags & 128) && source.blocks && !(flags & TEXTURE_MASKED) && (source.block != block_format::bc5) && (!(flags & TEXTURE_ALPHA) || source.has_alpha) && (!(flags & TEXTURE_MIPMAPS) || (source.mips > 1)) && block_ok) {
+			// they are made from pixels: the ones that are stored in the file are used where there are some. Premultiplied alpha (8192) multiplies
+			// the pixels, so it decodes the blocks too.
+			if (gpu && !(flags & 128) && source.blocks && !(flags & (TEXTURE_MASKED | TEXTURE_PREMULTIPLIED)) && (source.block != block_format::bc5) && (!(flags & TEXTURE_ALPHA) || source.has_alpha) && (!(flags & TEXTURE_MIPMAPS) || (source.mips > 1)) && block_ok) {
 				if ((flags & TEXTURE_ALPHA) && !(flags & (64 | 128)) && source.has_alpha) {
 					picture_sprite_hull(source, flags, out.hull);
 				}
@@ -645,7 +679,7 @@ namespace bb::gfx {
 			// 2 bits of alpha are enough for none and for a mask. Pictures of 8 bits get nothing from it, so they stay RGBA8.
 			SDL_Surface*                  wide    = nullptr;
 			SDL_PixelFormatDetails const* details = SDL_GetPixelFormatDetails(loaded->format);
-			if (gpu && ten_ok && !(flags & (128 | TEXTURE_SRGB | TEXTURE_TARGET)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && (!(flags & TEXTURE_ALPHA) || ((flags & TEXTURE_MASKED) && !(flags & TEXTURE_MIPMAPS)))) {
+			if (gpu && ten_ok && !(flags & (128 | TEXTURE_SRGB | TEXTURE_TARGET | TEXTURE_PREMULTIPLIED)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && (!(flags & TEXTURE_ALPHA) || ((flags & TEXTURE_MASKED) && !(flags & TEXTURE_MIPMAPS)))) {
 				wide = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA64);
 			}
 			SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
@@ -695,6 +729,9 @@ namespace bb::gfx {
 						}
 					}
 				}
+			}
+			if (flags & TEXTURE_PREMULTIPLIED) {
+				premultiply_pixels(rgba, (flags & TEXTURE_SRGB) != 0);
 			}
 			out.rgba = rgba;
 			if (!(flags & (64 | 128))) {
@@ -810,7 +847,7 @@ namespace bb::gfx {
 				bool ten = p.ten != nullptr;
 				entry.image.array_sets = true;
 				image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), ten ? reinterpret_cast<const uint8_t*>(p.ten) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, ten, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS));
+				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), ten ? reinterpret_cast<const uint8_t*>(p.ten) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, ten, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
 				SDL_DestroySurface(p.rgba);
 				p.rgba = nullptr;
 				bb_free(p.ten);
@@ -998,6 +1035,7 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 	if (flags & TEXTURE_MASKED) {
 		flags |= 1 | TEXTURE_ALPHA;
 	}
+	flags = texture_implied_flags(flags); // After the cut by file alpha, which only 2 + 4 that the program gave asks for.
 
 	if (async_loading() && active() && !(flags & 128)) {
 		// The file is read now, so it can be deleted or replaced right after, and so a missing file or one that is no picture
@@ -1036,6 +1074,7 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 // Makes the texture of a picture, which it takes over.
 static int32_t texture_from_picture(const char* file, int32_t flags, picture& source)
 {
+	flags = texture_implied_flags(flags);
 	prepared_texture prepared;
 	if (!prepare_texture(source, flags, active(), active() && compressed_supported(source.block), active() && ten_bit_supported(), prepared)) {
 		free_picture(source);

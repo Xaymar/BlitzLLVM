@@ -32,6 +32,12 @@ The picture shows a gradient file loaded without the flag (top) and with it (bot
 
 ![sRGB conversion](media/textures/loadtexture_srgb.webp)
 
+Flag 8192 stores the texture with premultiplied alpha: when it is loaded, the color of every texel is multiplied by its alpha, so a texel that is see-through has no color at all. Filtering and mip maps average neighbouring texels, and with ordinary (straight) alpha the color of see-through texels is part of that average: a texture whose see-through part is black or white gets dark or bright fringes along its edges, worst in the smaller mip maps. Premultiplied, a see-through texel adds nothing, so the edges keep the color of what is drawn. The flag adds flag 2. The texture is drawn, lit, blended and faded with [EntityAlpha](EntityAlpha) exactly like the same texture without the flag, apart from the fringes; masked textures (flag 4) still cut where the alpha is low. With flag 2048 the color is multiplied as a linear value, which is how the graphics card filters it. A block compressed DDS file is decoded to an ordinary 32 bit texture for this flag. `ReadPixel`, `WritePixel`, `LockBuffer` and [SaveTexture](SaveTexture) see the premultiplied bytes as they are stored, and pixels that are written to the texture have to be premultiplied too.
+
+```blitzbasic
+grass = LoadTexture("grass.png", 1 + 2 + 8 + 8192) ; No dark edges in the distance.
+```
+
 2D drawing and reading and writing pixels need no flag. Rendering the world into the texture needs flag 4096 (render target), see [CreateTexture](CreateTexture).
 
 Textures that [TextureFilter](TextureFilter) matches by file name get extra flags added.
@@ -70,7 +76,7 @@ WaitKey
 @param file   Picture file to load.
 @param flags  Sum of the texture flags, see CreateTexture. Defaults to 1.
 @returns A texture handle, or 0 if the file could not be loaded.
-@gap Flag 2048 (sRGB conversion) and flag 4096 (render target) are new, see above. A program that is compiled with `-d` stops with an error when `RenderWorld` draws into a texture without 4096.
+@gap Flag 2048 (sRGB conversion), flag 4096 (render target) and flag 8192 (premultiplied alpha) are new, see above. A program that is compiled with `-d` stops with an error when `RenderWorld` draws into a texture without 4096.
 @gap A glTF file (`.glb` or `.gltf`) gives the pictures inside it: `"model.glb"` is the first and `"model.glb#2"` the third, see [Model formats](Model-Formats#gltf-gltf-glb).
 @gap JPEG 2000 files do not load, and TIFF files with Deflate or JPEG compression do not, which the original read. WebP, AVIF, JPEG XL and DDS load instead, see [Image formats](Image-Formats).
 @gap The video memory and high color flags are always in effect, see CreateTexture. A sphere map (64) uses the whole picture. A cube map (128) needs a picture of six faces next to each other, in the order of SetCubeFace, and gives 0 if its width cannot be divided by 6.

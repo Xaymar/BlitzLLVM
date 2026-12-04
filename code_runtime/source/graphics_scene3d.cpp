@@ -3018,8 +3018,11 @@ namespace bb::gfx {
 				if (texture->blend == 6 || texture->blend == 7) {
 					push.extra[3] = 1.0f;
 				}
-				if (!(texture->flags & (TEXTURE_ALPHA | TEXTURE_MASKED))) {
+				if (!(texture->flags & (TEXTURE_ALPHA | TEXTURE_MASKED | TEXTURE_PREMULTIPLIED))) {
 					push.mask[3] += 16.0f; // No alpha channel: the alpha is 1.
+				}
+				if (texture->flags & TEXTURE_PREMULTIPLIED) {
+					push.mask[3] += 32.0f; // The color is times the alpha (flag 8192): the shader divides it again after filtering.
 				}
 			}
 
@@ -3080,7 +3083,7 @@ namespace bb::gfx {
 				data.blend[0] = float(texture_blend_code(extra->blend));
 				data.blend[1] = texture_layer(extra, extra_handle);
 				data.blend[2] = 0.0f; // Masked by its alpha alone, like the first texture.
-				data.blend[3] = (extra->flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) ? 1.0f : 0.0f;
+				data.blend[3] = (extra->flags & TEXTURE_PREMULTIPLIED) ? 2.0f : ((extra->flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) ? 1.0f : 0.0f); // 2: premultiplied alpha.
 				layer_pushes.push(data);
 				layer_handles[layer_count++] = extra_handle;
 			}

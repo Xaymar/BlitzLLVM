@@ -474,7 +474,9 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// Textures
 	////////////////////////////////////////////////////////////////////////////
-	enum texture_flags { TEXTURE_ALPHA = 2, TEXTURE_MASKED = 4, TEXTURE_MIPMAPS = 8, TEXTURE_CLAMP_U = 16, TEXTURE_CLAMP_V = 32, TEXTURE_VRAM = 256, TEXTURE_POINT = 1024, TEXTURE_SRGB = 2048, TEXTURE_TARGET = 4096 };
+	enum texture_flags { TEXTURE_ALPHA = 2, TEXTURE_MASKED = 4, TEXTURE_MIPMAPS = 8, TEXTURE_CLAMP_U = 16, TEXTURE_CLAMP_V = 32, TEXTURE_VRAM = 256, TEXTURE_POINT = 1024, TEXTURE_SRGB = 2048, TEXTURE_TARGET = 4096, TEXTURE_PREMULTIPLIED = 8192 };
+	// Flag 8192: the color of the texture is times its alpha. It has an alpha channel, so it adds flag 2 as flag 4 does.
+	constexpr int texture_implied_flags(int flags) { return (flags & TEXTURE_PREMULTIPLIED) ? (flags | TEXTURE_ALPHA) : flags; }
 	// Not a flag of programs: set by LoadTexture when they gave both 2 and 4, before 4 adds 2 of its own. The mask then cuts by the
 	// alpha channel of the file where it has one, instead of black is not there.
 	constexpr int TEXTURE_FILE_ALPHA_CUT = 1 << 30;
