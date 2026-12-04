@@ -17,3 +17,10 @@
 		{ "Instr", "bb_instr_unicode", 'i', "SSi", 2, { 0, 0, 1 }, false, "string,find,from" },
 		{ "Replace", "bb_replace", 'S', "SSS", 3, {}, false, "string,from,to" },
 		{ "String", "bb_string_repeat", 'S', "Si", 2, {}, false, "string,repeat" },
+		// Bytes: the same commands as for a String, which keep the text a UnicodeString.
+		{ "ByteLen", "bb_len", 'i', "S", 1, {}, false, "string" },
+		{ "ByteLeft", "bb_left", 'S', "Si", 2, {}, false, "string,count" },
+		{ "ByteRight", "bb_right", 'S', "Si", 2, {}, false, "string,count" },
+		{ "ByteMid", "bb_mid", 'S', "Sii", 2, { 0, 0, -1 }, false, "string,start,count" },
+		{ "ByteAsc", "bb_byte_asc", 'i', "Si", 1, { 0, 1 }, false, "string,position" },
+		{ "ByteInstr", "bb_instr", 'i', "SSi", 2, { 0, 0, 1 }, false, "string,find,from" },

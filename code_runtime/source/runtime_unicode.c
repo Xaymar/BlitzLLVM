@@ -257,3 +257,12 @@ int32_t bb_asc_unicode(const char* s)
 	size_t used = 0;
 	return (int32_t)bb_unicode_decode(bb_s(s), length, &used);
 }
+
+// ByteAsc(s, position): the byte at the 1-based position, 0 to 255, or -1 if there is none.
+int32_t bb_byte_asc(const char* s, int32_t position)
+{
+	if ((position < 1) || ((size_t)position > bb_slen(s))) {
+		return -1;
+	}
+	return (int32_t)(unsigned char)bb_s(s)[position - 1];
+}
