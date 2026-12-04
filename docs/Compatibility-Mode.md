@@ -162,7 +162,9 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 Some advancements make sense even here and stay on by default (Xaymar, 4 Dec 2026):
 
 * **Depth**: the reversed 32-bit float depth buffer, as if `WBuffer` were on. The 24-bit integer depth buffer of the
-  original and its z-fighting are not copied.
+  original and its z-fighting are not copied (Xaymar, 4 Dec 2026): under DirectX 7, 24 bits were something a hardware
+  vendor could opt in to, most hardware gave 16 bits, and most drivers today still only offer a 16-bit integer depth
+  buffer for it, so there is no single original depth to copy.
 * **Dither** and **AntiAlias** keep the defaults of BlitzLLVM.
 * Performance features that don't change the result: threads, SIMD, our allocator, culling, batching, LTO.
 * Debug builds keep their handle checks and loading or saving on the spot, as they don't change a correct program.
