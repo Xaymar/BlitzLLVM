@@ -121,6 +121,11 @@ blitz::compiler::value blitz::compiler::gen_literal(ast::literal const* node)
 	}
 	switch (node->kind) {
 	case ast::literal::variant::STRING:
+		if (node->unicode) {
+			value v{ string_constant(node->text), type::USTRING };
+			v.source = node;
+			return v;
+		}
 		warn_lossy_string(node);
 		return { string_constant(node->text), type::STRING };
 	case ast::literal::variant::NULLPTR:
@@ -208,7 +213,14 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		return convert(gen(node->arguments[0].get()), type::FLOAT32, node->where, false);
 	} else if (key == "str") {
 		need(1, 1);
-		return convert(gen(node->arguments[0].get()), type::STRING, node->where, false);
+		// Str$$(value) makes a UnicodeString. Str(value) of a UnicodeString is the way to turn it into a String on purpose, without a warning.
+		auto to       = (node->type == type::USTRING) ? type::USTRING : type::STRING;
+		auto v           = gen(node->arguments[0].get());
+		auto previous    = _explicit_string;
+		_explicit_string = true;
+		v                = convert(v, to, node->where, false);
+		_explicit_string = previous;
+		return v;
 	} else if ((key == "abs") || (key == "sgn")) {
 		need(1, 1);
 		auto v = gen(node->arguments[0].get());
@@ -326,7 +338,6 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		handled = false;
 		return {};
 	}
-
 	size_t total = strlen(entry->params);
 	need(size_t(entry->required), total);
 
@@ -373,7 +384,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{ "null", type::STRUCT };
 			} else {
-				operands[idx].v = (want == type::STRING) ? zero(want) : constant(want, entry->defaults[idx]);
+				operands[idx].v = blitz::types::is_string(want) ? zero(want) : constant(want, entry->defaults[idx]);
 			}
 			operands[idx].v.need = 1;
 		}
@@ -395,7 +406,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			continue;
 		}
 		// Anything can be turned into a string without it being surprising, so only warn for the other direction.
-		values[idx + offset] = convert(operands[idx + offset].v, want, node->arguments[idx]->where, want != type::STRING, std::string(), &node->arguments[idx]->covers);
+		values[idx + offset] = convert(operands[idx + offset].v, want, node->arguments[idx]->where, !blitz::types::is_string(want), std::string(), &node->arguments[idx]->covers);
 		if (entry->params[idx + offset] == 'x') {
 			// A Float16 goes to the runtime as its 16 bits, in a 32 bit number, which every calling convention agrees on.
 			auto bits = tmp(), wide = tmp();
@@ -695,7 +706,7 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const* node)
 	}
 	auto r   = tmp();
 	emit(r + " = call " + blitz::types::to_llvm(ret) + " " + it->second.symbol + "(" + list + ")");
-	if (ret == type::STRING) {
+	if (blitz::types::is_string(ret)) {
 		_string_temps++; // The function returns it as a temporary of this statement.
 		_uses_strings = true;
 	}
@@ -710,7 +721,7 @@ blitz::compiler::value blitz::compiler::gen_unary(ast::unary const* node)
 	auto v      = gen(node->operand.get());
 
 	if ((node->kind == ast::unary::op::NOT) && v.shape.empty()) {
-		if (v.type == type::STRING) {
+		if (blitz::types::is_string(v.type)) {
 			// Not x is x = 0 in Blitz, which compares a string with "0" as text.
 			return from_bool(compare(ast::binary::op::EQUAL, v, { "0", type::INT32 }, node->where));
 		}
@@ -808,10 +819,12 @@ std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs,
 		emit(r + " = icmp " + pred_s + " ptr " + lhs.repr + ", " + rhs.repr);
 		return r;
 	}
-	if ((lhs.type == type::STRING) || (rhs.type == type::STRING)) {
-		auto a   = convert(lhs, type::STRING, where, false);
-		auto b   = convert(rhs, type::STRING, where, false);
-		auto cmp = call_runtime("bb_str_cmp", type::INT32, { a, b });
+	if (blitz::types::is_string(lhs.type) || blitz::types::is_string(rhs.type)) {
+		// A String and a UnicodeString compare as UnicodeStrings, whose bytes are in the order of the code points.
+		auto st  = ((lhs.type == type::USTRING) || (rhs.type == type::USTRING)) ? type::USTRING : type::STRING;
+		auto a   = convert(lhs, st, where, false);
+		auto b   = convert(rhs, st, where, false);
+		auto cmp = call_runtime("bb_str_cmp", type::INT32, { { a.repr, type::STRING }, { b.repr, type::STRING } });
 		emit(r + " = icmp " + pred_s + " i32 " + cmp.repr + ", 0");
 		return r;
 	}
@@ -863,15 +876,17 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const* nod
 
 	// Strings can be added to each other, and to numbers. The bitwise operators below take them as integers.
 	bool bitwise = (node->kind == op::AND) || (node->kind == op::OR) || (node->kind == op::XOR) || (node->kind == op::SHL) || (node->kind == op::SHR) || (node->kind == op::SAR);
-	if (!bitwise && ((lhs.type == type::STRING) || (rhs.type == type::STRING))) {
+	if (!bitwise && (t::is_string(lhs.type) || t::is_string(rhs.type))) {
 		if (node->kind != op::ADD) {
 			throw err(node->where, "Strings only support adding and comparing.");
 		}
-		auto a = convert(lhs, type::STRING, node->where, false);
-		auto b = convert(rhs, type::STRING, node->where, false);
+		// A String added to a UnicodeString becomes one, which loses nothing. The bytes are joined the same way for both.
+		auto st = ((lhs.type == type::USTRING) || (rhs.type == type::USTRING)) ? type::USTRING : type::STRING;
+		auto a  = convert(lhs, st, node->where, false);
+		auto b  = convert(rhs, st, node->where, false);
 		// A concatenation that a variable is given is made on the heap, so that the variable takes it over instead of copying it.
 		if (node == _stored_string) {
-			return call_runtime("bb_str_concat", type::STRING, { a, b });
+			return call_runtime("bb_str_concat", st, { a, b });
 		}
 		// The others are made on the stack (see stack_string) while they fit. In a chain (a + b + c) the left side is the
 		// concatenation before, which nothing else uses, so the next part is added to the end of its buffer instead of copying it.
@@ -885,7 +900,7 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const* nod
 			buffer = stack_string(size);
 		}
 		if (buffer.empty()) {
-			return call_runtime("bb_str_concat", type::STRING, { a, b });
+			return call_runtime("bb_str_concat", st, { a, b });
 		}
 		// What doesn't fit is made on the heap by the runtime, as a temporary of the pool that the statement frees.
 		declare("bb_str_concat_into", "declare ptr @bb_str_concat_into(ptr, ptr, ptr, i32)");
@@ -894,7 +909,7 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const* nod
 		_strbuf_concats[r] = { buffer, size };
 		_string_temps++;
 		_uses_strings = true;
-		return { r, type::STRING };
+		return { r, st };
 	}
 
 	if (node->kind == op::POWER) {
@@ -909,10 +924,10 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const* nod
 
 	// Bitwise and logical operators work on integers only. Reals are truncated.
 	if ((node->kind == op::AND) || (node->kind == op::OR) || (node->kind == op::XOR) || (node->kind == op::SHL) || (node->kind == op::SHR) || (node->kind == op::SAR)) {
-		if (t::is_real(lhs.type) || (lhs.type == type::STRING)) {
+		if (t::is_real(lhs.type) || t::is_string(lhs.type)) {
 			lhs = convert(lhs, type::INT32, node->where, false);
 		}
-		if (t::is_real(rhs.type) || (rhs.type == type::STRING)) {
+		if (t::is_real(rhs.type) || t::is_string(rhs.type)) {
 			rhs = convert(rhs, type::INT32, node->where, false);
 		}
 		auto result = common_type(lhs.type, rhs.type, node->where);

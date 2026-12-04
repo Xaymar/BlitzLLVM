@@ -234,10 +234,10 @@ blitz::compiler::value blitz::compiler::gen_numeric(ast::call const* node, bool&
 // What Byte(x), Short(x), Sat... and the other conversion functions do.
 blitz::compiler::value blitz::compiler::convert_explicit(value v, type to, bool saturate, ast::location const& where)
 {
-	if (!is_number(v.type) && (v.type != type::STRING)) {
+	if (!is_number(v.type) && !t::is_string(v.type)) {
 		throw err(where, "Conversion requires a number or a string.");
 	}
-	if ((v.type == type::STRING) && t::is_integer(to)) {
+	if (t::is_string(v.type) && t::is_integer(to)) {
 		// What does not fit stops at the largest number, as it does when a string is assigned to an integer.
 		return saturate ? saturate_integer(convert(v, type::INT64, where, false), to, where) : convert(v, to, where, false);
 	}

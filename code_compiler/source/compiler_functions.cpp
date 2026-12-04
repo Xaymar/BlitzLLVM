@@ -151,7 +151,7 @@ void blitz::compiler::store_value(address const& target, value const& v)
 		begin_label(done_l);
 		return;
 	}
-	if (target.type != type::STRING) {
+	if (!blitz::types::is_string(target.type)) {
 		emit("store " + blitz::types::to_llvm(target.type) + " " + v.repr + ", ptr " + target.pointer + (target.element ? ", !tbaa !900004" : ""));
 		return;
 	}
@@ -652,7 +652,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 			emit("call void @llvm.memcpy.p0.p0.i64(ptr " + var.pointer + ", ptr %a" + std::to_string(idx) + ", i64 " + std::to_string(shape_total(param.shape) * array_element_size(param.type)) + ", i1 false)");
 		} else if (param.mode != ast::direction::IN) {
 			gen_reference_parameter(param, var, idx);
-		} else if (param.type == type::STRING) {
+		} else if (blitz::types::is_string(param.type)) {
 			// What was passed belongs to the caller, so the function works on a copy.
 			declare("bb_str_dup", "declare ptr @bb_str_dup(ptr)");
 			auto copy = tmp();
@@ -720,7 +720,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 				emit("call void @bb_str_free(ptr " + held + ")");
 			}
 		}
-		if (fn.type != type::STRING) {
+		if (!blitz::types::is_string(fn.type)) {
 			declare("bb_str_release", "declare void @bb_str_release(i32)");
 			emit("call void @bb_str_release(i32 %entry.mark)");
 		}
@@ -754,11 +754,11 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const& param, varia
 
 	auto set_default = [&] {
 		auto v = convert(gen(param.initial.get()), param.type, param.where, true, param.struct_name);
-		if (param.type == type::STRING) {
+		if (blitz::types::is_string(param.type)) {
 			declare("bb_str_dup", "declare ptr @bb_str_dup(ptr)");
 			auto copy = tmp();
 			emit(copy + " = call ptr @bb_str_dup(ptr " + v.repr + ")");
-			v = { copy, type::STRING };
+			v = { copy, param.type };
 			_uses_strings = true;
 		}
 		if ((param.type == type::STRUCT) && !param.struct_name.empty()) {
@@ -776,7 +776,7 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const& param, varia
 		auto copy_in = [&] {
 			auto held = tmp();
 			emit(held + " = load " + llvm + ", ptr " + arg);
-			if (param.type == type::STRING) {
+			if (blitz::types::is_string(param.type)) {
 				declare("bb_str_dup", "declare ptr @bb_str_dup(ptr)");
 				auto copy = tmp();
 				emit(copy + " = call ptr @bb_str_dup(ptr " + held + ")");
