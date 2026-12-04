@@ -207,6 +207,7 @@ namespace bb::rhi {
 		entities, // The per-entity buffers.
 		images3,  // Three sampled images (SMAA).
 		images8,  // Eight sampled images (order independent transparency).
+		pose,     // Two storage buffers for compute shaders: one they read and write, one they only read (posing animated meshes).
 	};
 	constexpr uint8_t stage_vertex = 1, stage_fragment = 2, stage_compute = 4;
 
