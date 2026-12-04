@@ -296,6 +296,9 @@ namespace blitz {
 		 * Release builds never warn. */
 		bool forbid_direct_process_streams = false;
 
+		/** The UnicodeString type ($$, :UnicodeString) and its literals U"Text" may be used. Without it they are errors, as in the original. */
+		bool unicode_strings = false;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 
@@ -368,6 +371,8 @@ namespace blitz {
 		void         warn_typeless(ast::location const& where, std::string const& name, std::string const& kind = "");
 		void         report_unused(std::map<std::string, variable>& variables);
 		bool         is_lossy(blitz::types::type from, blitz::types::type to, std::string const& literal, ast::expression const* source = nullptr);
+		value        convert_text(value from, blitz::types::type to, ast::location const& where);
+		bool         _explicit_string = false; // Str(value) is converting, which turns a UnicodeString into a String on purpose.
 		/** The value of an integer that is known while compiling: a number written in the program, a Const, or what is made of them. */
 		bool         known_integer(blitz::types::type from, std::string const& literal, ast::expression const* source, int64_t& known);
 
@@ -377,7 +382,7 @@ namespace blitz {
 		std::string di_file(std::filesystem::path const& path);
 		std::string di_location(ast::location const& where);
 		std::string di_type(blitz::types::type t, std::string const& sname, uint32_t count);
-		std::string di_string_type();
+		std::string di_string_type(bool unicode = false);
 		std::string di_object_type(std::string const& sname);
 		std::string di_dim_type(blitz::types::type t, std::string const& sname, uint32_t dims);
 		void        di_finish_objects();
@@ -442,6 +447,7 @@ namespace blitz {
 			int64_t     i = 0;
 			double      f = 0.0;
 			std::string s;
+			bool        unicode = false; // A STRING that is a UnicodeString (UTF-8).
 		};
 		bool        fold_data(ast::expression const* expr, data_value& out);
 		type_info&  need_type(std::string const& name, ast::location const& where);

@@ -43,6 +43,7 @@ target_sources(blitzrt PRIVATE
 	"source/blitz32.c"
 	"source/blitz32.h"
 	"source/runtime_strings.c"
+	"source/runtime_unicode.c"
 	"source/runtime_system.c"
 	"source/timers.c"
 	"source/random_generators.c"

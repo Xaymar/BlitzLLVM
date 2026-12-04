@@ -157,7 +157,7 @@ std::string blitz::compiler::string_constant(std::string const& text)
 ////////////////////////////////////////////////////////////////////////////////
 blitz::compiler::value blitz::compiler::zero(type t)
 {
-	if ((t == type::STRING) || (t == type::STRUCT)) {
+	if (blitz::types::is_string(t) || (t == type::STRUCT)) {
 		return { "null", t };
 	} else if (blitz::types::is_real(t)) {
 		return { "0.0", t };
@@ -197,7 +197,7 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 	}
 	auto r = tmp();
 	emit(r + " = call " + blitz::types::to_llvm(ret) + " @" + symbol + "(" + list + ")");
-	if ((ret == type::STRING) && (std::string(symbol) != "bb_data_string")) {
+	if (blitz::types::is_string(ret) && (std::string(symbol) != "bb_data_string")) {
 		// A string that a function made is a temporary, which the statement frees when it has been used.
 		declare("bb_str_temp", "declare ptr @bb_str_temp(ptr)");
 		auto t = tmp();
@@ -331,7 +331,7 @@ namespace {
 blitz::compiler::value blitz::compiler::convert(value from, type to, ast::location const& where, bool warn_lossy, std::string const& to_sname, ast::range const* covers)
 {
 	if (!from.shape.empty()) {
-		throw err(where, "A " + shape_name(from.type, from.shape) + " can't be used where " + ((to == type::STRING) ? "a String" : (is_number(to) ? "a single " + blitz::types::display(to) : "this")) + " is needed.");
+		throw err(where, "A " + shape_name(from.type, from.shape) + " can't be used where " + ((to == type::STRING) ? "a String" : (to == type::USTRING) ? "a UnicodeString" : (is_number(to) ? "a single " + blitz::types::display(to) : "this")) + " is needed.");
 	}
 	if (from.type == type::UNKNOWN) {
 		throw err(where, "Expression does not return a value.");
@@ -352,15 +352,19 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 			return { "0", to };
 		} else if (blitz::types::is_real(to)) {
 			return { "0.0", to };
-		} else if (to == type::STRING) {
+		} else if (blitz::types::is_string(to)) {
 			return { "null", to };
 		}
 	}
 
 	namespace t    = blitz::types;
-	bool from_int  = t::is_integer(from.type), from_real = t::is_real(from.type), from_str = (from.type == type::STRING);
-	bool to_int    = t::is_integer(to), to_real = t::is_real(to), to_str = (to == type::STRING);
+	bool from_int  = t::is_integer(from.type), from_real = t::is_real(from.type), from_str = t::is_string(from.type);
+	bool to_int    = t::is_integer(to), to_real = t::is_real(to), to_str = t::is_string(to);
 	auto from_llvm = t::to_llvm(from.type), to_llvm = t::to_llvm(to);
+
+	if (from_str && to_str) {
+		return convert_text(from, to, where);
+	}
 
 	if (warn_lossy && ((from_int && to_int) || (from_int && to_real) || (from_real && to_real)) && is_lossy(from.type, to, from.repr, from.source)) {
 		const char* name = (from_int && to_int) ? "implicit-lossy-int-to-int" : (from_int ? "implicit-lossy-int-to-real" : "implicit-lossy-real-to-real");
@@ -400,7 +404,13 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		return { r, to };
 	} else if (to_str && (from_int || from_real)) {
 		if (warn_lossy) {
-			warn(where, "implicit-number-to-string", "Implicit conversion from " + t::long_name(from.type) + " to String.", "Use Str(value) to convert on purpose.", wrap_in(where, covers, "Str"));
+			warn(where, "implicit-number-to-string", "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + ".", "Use " + t::converter(to) + "(value) to convert on purpose.", wrap_in(where, covers, t::converter(to)));
+		}
+		if (to == type::USTRING) {
+			// The digits of a number are the same in both: only the type changes.
+			auto text = convert(from, type::STRING, where, false);
+			text.type = type::USTRING;
+			return text;
 		}
 		// A number never needs more than 32 bytes (the length, "-9223372036854775808" or "-1.23457e+308", and the NUL), so it is
 		// made on the stack when there is room. The stack string is no temporary of the pool, a variable that is given it copies it.
@@ -419,7 +429,7 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		return { r, type::STRING };
 	} else if (from_str && (to_int || to_real)) {
 		if (warn_lossy) {
-			warn(where, "implicit-string-to-number", "Implicit conversion from String to " + t::long_name(to) + ".", "Use " + t::converter(to) + "(value) to convert on purpose.", wrap_in(where, covers, t::converter(to)));
+			warn(where, "implicit-string-to-number", "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + ".", "Use " + t::converter(to) + "(value) to convert on purpose.", wrap_in(where, covers, t::converter(to)));
 		}
 		if (to_int) {
 			// Like atoi: what does not fit stops at the largest number, and 64 bit targets get more room. Unsigned targets
@@ -438,6 +448,46 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	}
 
 	throw err(where, "Can't convert from " + t::to_string(from.type) + " to " + t::to_string(to) + ".");
+}
+
+// Between String ($, Windows-1252) and UnicodeString ($$, UTF-8). To a UnicodeString nothing is lost. To a String every character that
+// Windows-1252 doesn't have becomes '?', which warns (implicit-lossy-unicode-string), and is an error with forbid-lossy-strings, unless
+// it is done on purpose with Str(value). A literal is converted while compiling, so a U"..." that only has characters of Windows-1252 is fine.
+blitz::compiler::value blitz::compiler::convert_text(value from, type to, ast::location const& where)
+{
+	namespace t   = blitz::types;
+	auto literal  = dynamic_cast<ast::literal const*>(from.source);
+	bool constant = literal && (literal->kind == ast::literal::variant::STRING);
+	if (to == type::USTRING) {
+		if (constant) {
+			value v{ string_constant(literal->unicode ? literal->text : blitz::utility::windows1252_to_utf8(literal->text)), type::USTRING };
+			return v;
+		}
+		return call_runtime("bb_str_to_unicode", type::USTRING, { { from.repr, type::STRING } });
+	}
+	std::vector<char32_t> lost;
+	std::string           text;
+	if (constant) {
+		text = blitz::utility::utf8_to_windows1252(literal->text, lost);
+	}
+	if (!_explicit_string && (!constant || !lost.empty())) {
+		std::string names;
+		for (char32_t code : lost) {
+			if (names.find(blitz::format("U+%04X", unsigned(code))) == std::string::npos) {
+				names += (names.empty() ? "" : ", ") + std::string("'") + blitz::utility::utf8_encode(code) + "' (" + blitz::format("U+%04X", unsigned(code)) + ")";
+			}
+		}
+		std::string risk = constant ? ("These characters become '?': " + names + ".") : std::string("Every character that Windows-1252 doesn't have becomes '?'.");
+		if (forbid_lossy_strings) {
+			throw err(where, "A UnicodeString ($$) is turned into a String ($), which holds Windows-1252. " + risk +
+			                     " This is not allowed in modern mode (forbid-lossy-strings): keep the text a UnicodeString, or use Str(value) to convert on purpose.");
+		}
+		warn(where, "implicit-lossy-unicode-string", "Implicit conversion from UnicodeString to String. " + risk, "Keep the text a UnicodeString, or use Str(value) to convert on purpose.");
+	}
+	if (constant) {
+		return { string_constant(text), type::STRING };
+	}
+	return call_runtime("bb_str_from_unicode", type::STRING, { { from.repr, type::STRING } });
 }
 
 type blitz::compiler::common_type(type lhs, type rhs, ast::location const& where)
@@ -474,7 +524,7 @@ std::string blitz::compiler::truthy(value v, ast::location const& where)
 		// A condition is an integer in Blitz, so a real is rounded first and 0.4 is false.
 		auto num = convert(v, type::INT32, where, false);
 		emit(r + " = icmp ne i32 " + num.repr + ", 0");
-	} else if (v.type == type::STRING) {
+	} else if (blitz::types::is_string(v.type)) {
 		// Conditions are integers in Blitz, so a string is true when it starts with a number that is not 0.
 		auto num = convert(v, type::INT32, where, false);
 		emit(r + " = icmp ne i32 " + num.repr + ", 0");
@@ -566,7 +616,7 @@ blitz::compiler::variable blitz::compiler::create_local(std::string const& name,
 	var.shape    = shape;
 	_locals[key] = var;
 	di_declare_local(name, ptr, t, lower(sname), count, where, _arg);
-	if ((t == type::STRING) && !_in_main) {
+	if (blitz::types::is_string(t) && !_in_main) {
 		_string_locals.push_back({ ptr, count });
 		_uses_strings = true;
 	}
@@ -857,6 +907,7 @@ namespace {
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
 		{ "forbid-lossy-strings", &blitz::compiler::forbid_lossy_strings, "forbids strings with characters that a String can't hold", "turns those characters into '?' with a warning" },
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
+		{ "unicode-strings", &blitz::compiler::unicode_strings, "has UnicodeString ($$) and U\"Text\" for text in UTF-8", "only has the Windows-1252 String ($), like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 
@@ -1044,6 +1095,11 @@ std::string blitz::compiler::generate(ast::program const& program)
 	di_begin_module();
 
 	apply_pragmas(program);
+
+	if (!unicode_strings && !program.unicode_uses.empty()) {
+		// The original has no such type, and rejects `$$` and `U"` as syntax errors.
+		throw err(program.unicode_uses.front(), "UnicodeString ($$, :UnicodeString and U\"Text\") needs the unicode-strings feature: write ;#pragma modern (or ;#pragma unicode-strings) at the top of the main file.");
+	}
 
 	warn_short_notations(program.short_notations);
 	warn_call_parentheses(program.call_parentheses_before_else);

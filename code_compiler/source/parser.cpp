@@ -149,7 +149,7 @@ void blitz::parser::advance()
 
 blitz::ast::location blitz::parser::here(blitz::token const& token) const
 {
-	return ast::location{ _file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitz::token::variant::STRING) ? 2 : 0) };
+	return ast::location{ _file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitz::token::variant::STRING) ? (token.unicode ? 3 : 2) : 0) };
 }
 
 // From the start of the first token to the end of the last one that was read, which is not a line break.
@@ -169,7 +169,7 @@ blitz::ast::range blitz::parser::covering(blitz::token const& first) const
 	}
 	auto const& end  = _tokens[last - 1];
 	range.end_line   = end.location.first;
-	range.end_column = end.location.second + end.text.size() + ((end.type == blitz::token::variant::STRING) ? 2 : 0);
+	range.end_column = end.location.second + end.text.size() + ((end.type == blitz::token::variant::STRING) ? (end.unicode ? 3 : 2) : 0);
 	return range;
 }
 

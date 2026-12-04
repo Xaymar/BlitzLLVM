@@ -542,6 +542,8 @@ static const bb_data_item* bb_data_take(const bb_data_item* table, int32_t count
 
 const char* bb_str_from_i64(int64_t v);
 const char* bb_str_from_f64(double v);
+const char* bb_str_to_unicode(const char* s);
+const char* bb_str_from_unicode(const char* s);
 int32_t     bb_str_to_i32(const char* s);
 double      bb_str_to_f64(const char* s);
 
@@ -559,6 +561,7 @@ int32_t bb_data_int(const bb_data_item* table, int32_t count, int32_t* position)
 	case 1:
 		return (int32_t)bb_data_double(item);
 	case 2:
+	case 3:
 		return bb_str_to_i32((const char*)(intptr_t)item->value);
 	default:
 		return (int32_t)item->value;
@@ -572,6 +575,7 @@ float bb_data_float(const bb_data_item* table, int32_t count, int32_t* position)
 	case 1:
 		return (float)bb_data_double(item);
 	case 2:
+	case 3:
 		return (float)bb_str_to_f64((const char*)(intptr_t)item->value);
 	default:
 		return (float)item->value;
@@ -586,6 +590,30 @@ const char* bb_data_string(const bb_data_item* table, int32_t count, int32_t* po
 		return bb_str_from_f64(bb_data_double(item));
 	case 2:
 		return (const char*)(intptr_t)item->value;
+	case 3: {
+		// Made here, unlike the String of 2: a temporary of the statement, which the variable takes over.
+		char* text = (char*)bb_str_from_unicode((const char*)(intptr_t)item->value);
+		if (text) {
+			bb_pool_push(text);
+		}
+		return text;
+	}
+	default:
+		return bb_str_from_i64(item->value);
+	}
+}
+
+// Read into a UnicodeString: 3 is a U"..." of Data, which is UTF-8 already, and 2 a String, which is converted. Numbers are the same in both.
+const char* bb_data_ustring(const bb_data_item* table, int32_t count, int32_t* position)
+{
+	const bb_data_item* item = bb_data_take(table, count, position);
+	switch (item->tag) {
+	case 1:
+		return bb_str_from_f64(bb_data_double(item));
+	case 2:
+		return bb_str_to_unicode((const char*)(intptr_t)item->value);
+	case 3:
+		return bb_copy((const char*)(intptr_t)item->value, bb_slen((const char*)(intptr_t)item->value));
 	default:
 		return bb_str_from_i64(item->value);
 	}
