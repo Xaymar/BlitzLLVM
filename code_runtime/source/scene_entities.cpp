@@ -32,6 +32,9 @@ namespace bb {
 	bool            pick_touch_tracking = false;
 	buffer<int>     pick_touched_list;
 	buffer<uint8_t> pick_touched_flags;
+	bool            body_touch_tracking = false;
+	buffer<int>     body_touched_list;
+	buffer<uint8_t> body_touched_flags;
 	vector3 ambient_light = { 0.5f, 0.5f, 0.5f };
 	float render_tween = 1.0f;
 	bool            entity_overrides = false;

@@ -413,9 +413,9 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 		endif()
 		# The Release and the Debug run of a program use the same files in tests/suite (suite_tmp_*) and ports, so they take turns.
 		set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY RESOURCE_LOCK "suite-${_NAME}")
-		if(_NAME STREQUAL "blitz3d_pick_large_meshes" OR _NAME STREQUAL "blitz3d_collision_large_meshes")
+		if(_NAME STREQUAL "blitz3d_pick_large_meshes" OR _NAME STREQUAL "blitz3d_pick_bodies_touched" OR _NAME STREQUAL "blitz3d_collision_large_meshes")
 			# Again with the runtime finding what is hit itself (the physics library is the default), which has to give the same answers.
-			if(_NAME STREQUAL "blitz3d_pick_large_meshes")
+			if(NOT _NAME STREQUAL "blitz3d_collision_large_meshes")
 				set(_BACKEND "BLITZLLVM_PICK_BACKEND=legacy")
 			else()
 				set(_BACKEND "BLITZLLVM_COLLISION_BACKEND=legacy")

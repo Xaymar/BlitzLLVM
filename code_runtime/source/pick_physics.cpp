@@ -41,8 +41,9 @@ namespace {
 	bp_world*           world = nullptr;
 	buffer<record*>     records; // By entity number - 1.
 	bool                tried = false, enabled = false;
-	uint32_t            seen_entities = 0, seen_epoch = 0, seen_surfaces = 0; // What the bodies were last made from: nothing changed if all are the same.
-	uint64_t            stat_syncs = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
+	uint32_t            seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
+	buffer<int>         walk; // The touched entities and their children still to be looked at.
+	uint64_t            stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
 	constexpr uint32_t  min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
 
 	void drop_body(record& r)
@@ -182,6 +183,20 @@ namespace {
 		r.obscure = obscure;
 		r.mode    = state::body;
 	}
+
+	// Makes the record of an entity match it, starting one for an entity that the library may take.
+	void look_at(int handle, entity* e)
+	{
+		record* r = records[uint32_t(handle) - 1];
+		if (!r) {
+			if (!e || (e->pick_mode != 2) || !can_take(*e)) {
+				return;
+			}
+			r = records[uint32_t(handle) - 1] = new record();
+		}
+		stat_looks++;
+		update_entity(handle, e, *r);
+	}
 } // namespace
 
 bool pick_physics_begin()
@@ -201,37 +216,64 @@ bool pick_physics_begin()
 	if (!enabled) {
 		return false;
 	}
-	uint32_t count = uint32_t(entity_count());
-	// Whatever changes an entity says so (entity_moved), and whatever changes a mesh (surface_changed), so nothing is looked at while neither did.
-	if ((count == seen_entities) && (entity_epoch == seen_epoch) && (bb::surface_epoch_now() == seen_surfaces)) {
+	uint32_t count    = uint32_t(entity_count());
+	uint32_t surfaces = bb::surface_epoch_now();
+	// Whatever changes an entity says so (entity_moved, which puts it on body_touched_list, as making and freeing it do), so only
+	// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface_changed) is not on the
+	// list, as a surface can be in many entities: then every entity is.
+	bool everything = !body_touch_tracking || (surfaces != seen_surfaces) || (count < seen_entities);
+	if (!everything && !body_touched_list.size) {
 		return true;
 	}
 	while (records.size < count) {
 		records.push(nullptr);
 	}
-	for (uint32_t n = 0; n < count; n++) {
-		int     handle = int(n) + 1;
-		entity* e      = get_entity_raw(handle);
-		record* r      = records[n];
-		if (!r) {
-			if (!e || (e->pick_mode != 2) || !can_take(*e)) {
-				continue;
+	if (!everything) {
+		stat_touched_syncs++;
+		// More looks than there are entities (a parent of most of them was touched): every entity once is cheaper.
+		uint32_t looks = 0;
+		for (uint32_t i = 0; (i < body_touched_list.size) && !everything; i++) {
+			walk.clear();
+			walk.push(body_touched_list[i]);
+			while (walk.size) {
+				int handle = walk[--walk.size];
+				if (uint32_t(handle) - 1 >= count) {
+					continue;
+				}
+				if (++looks > count) {
+					everything = true;
+					break;
+				}
+				entity* e = get_entity_raw(handle);
+				look_at(handle, e);
+				for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
+					walk.push(c);
+				}
 			}
-			r = records[n] = new record();
 		}
-		update_entity(handle, e, *r);
 	}
-	stat_syncs++;
-	seen_entities = count;
-	seen_epoch    = entity_epoch;
-	seen_surfaces = bb::surface_epoch_now();
+	if (everything) {
+		stat_syncs++;
+		for (uint32_t n = 0; n < count; n++) {
+			int handle = int(n) + 1;
+			look_at(handle, get_entity_raw(handle));
+		}
+	}
+	for (uint32_t i = 0; i < body_touched_list.size; i++) {
+		body_touched_flags[uint32_t(body_touched_list[i]) - 1] = 0;
+	}
+	body_touched_list.clear();
+	body_touch_tracking = true;
+	seen_entities       = count;
+	seen_surfaces       = surfaces;
 	return true;
 }
 
 void pick_physics_stats(FILE* f)
 {
-	fprintf(f, "physics enabled %d syncs %llu meshes %llu body adds %llu moves %llu casts %llu\n", enabled ? 1 : 0, (unsigned long long)stat_syncs, (unsigned long long)stat_meshes, (unsigned long long)stat_adds,
-	        (unsigned long long)stat_moves, (unsigned long long)stat_casts);
+	fprintf(f, "physics enabled %d syncs %llu touched syncs %llu looks %llu meshes %llu body adds %llu moves %llu casts %llu\n", enabled ? 1 : 0, (unsigned long long)stat_syncs,
+	        (unsigned long long)stat_touched_syncs, (unsigned long long)stat_looks, (unsigned long long)stat_meshes, (unsigned long long)stat_adds, (unsigned long long)stat_moves,
+	        (unsigned long long)stat_casts);
 }
 
 void pick_physics_forget(int handle)
