@@ -474,6 +474,12 @@ EXTENSIONS = {
     "profilevalue": ("runtime", "ProfileValue:Float32(key:String)"),
     "compressbank": ("banks", "CompressBank:Int32(bank:Int32, offset:Int32 = 0, count:Int32 = -1, level:Int32 = 6, format:Int32 = 0)"),
     "decompressbank": ("banks", "DecompressBank:Int32(bank:Int32, offset:Int32 = 0, count:Int32 = -1, format:Int32 = 0)"),
+    "bytelen": ("strings", "ByteLen:Int32(string:String)"),
+    "byteleft": ("strings", "ByteLeft:String(string:String, count:Int32)"),
+    "byteright": ("strings", "ByteRight:String(string:String, count:Int32)"),
+    "bytemid": ("strings", "ByteMid:String(string:String, start:Int32, count:Int32 = -1)"),
+    "byteasc": ("strings", "ByteAsc:Int32(string:String, position:Int32 = 1)"),
+    "byteinstr": ("strings", "ByteInstr:Int32(string:String, find:String, from:Int32 = 1)"),
 }
 
 # The type characters the originals register their functions with.
