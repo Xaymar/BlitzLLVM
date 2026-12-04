@@ -100,6 +100,7 @@ namespace bb::gfx {
 		content            kind = content::blank;
 		bool               mipmaps = false, srgb = false, ten = false, opaque = false;
 		bool               coverage = false;           // pixels: the mip levels are made on the CPU with the alpha coverage of the first (masked textures, see keep_coverage).
+		bool               premultiplied = false;      // pixels: the color is times the alpha (texture flag 8192), which the levels that are made on the CPU keep.
 		block_format       block = block_format::none;
 		int                block_mips = 1;             // blocks: how many levels the data has.
 		std::vector<uint8_t> data;                     // pixels: RGBA8 rows (or all levels of 10 bit pixels); blocks: all levels of blocks.
@@ -135,6 +136,7 @@ namespace bb::gfx {
 		uint32_t       written_mips = 0;          // Bit n: the program wrote or drew to level n (n > 0) itself, so making the levels again leaves it as it is and the ones below are made from it.
 		uint64_t*      level_targets = nullptr;   // Views to draw to each level of each layer (layer * mips + level), made when first drawn to (target_view_of). Owned like the recipe.
 		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, refresh_coverage_mips makes them again the same way before the next scene.
+		bool           premultiplied = false;     // The color of the pixels is times their alpha (texture flag 8192): levels made on the CPU average them as they are, and keep_coverage scales the color with the alpha.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
 		// Without a device (BLITZLLVM_HEADLESS): the pixels of an image or texture, RGBA8, layer after layer, which read_pixels and
@@ -812,7 +814,7 @@ namespace bb::gfx {
 	/** Lets go of what streaming holds on the GPU (the level that is being sent): before the textures are released. */
 	void streaming_release();
 	/** Halves RGBA8 pictures 'times' times by averaging 2 by 2 pixels (what a linear blit does). */
-	std::vector<uint8_t> shrink_pixels(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t times, bool coverage = false, bool srgb = false);
+	std::vector<uint8_t> shrink_pixels(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t times, bool coverage = false, bool srgb = false, bool premultiplied = false);
 	bool image_spill_allowed();
 	bool image_evict_allowed();
 	bool image_system_forced();
@@ -955,7 +957,7 @@ namespace bb::gfx {
 	void textures_rebuild();
 	void images_release();
 	void images_rebuild();
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool ten = false, uint32_t layers = 1, bool streamable = false, bool coverage = false);
+	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool ten = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
 	void destroy_swapchain();
