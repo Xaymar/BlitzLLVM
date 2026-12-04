@@ -42,4 +42,10 @@ namespace bb {
 	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const& r);
 	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const& r);
 
+	/** ScaleMesh: multiplies the positions by scale. PositionMesh: adds move. Normals are left as they are, as in the original. */
+	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale);
+	void kernel_scale_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 scale);
+	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move);
+	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move);
+
 }
