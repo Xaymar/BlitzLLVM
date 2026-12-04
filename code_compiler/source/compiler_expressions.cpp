@@ -540,7 +540,7 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const* node, bool&
 			}
 		} else {
 			// Strings are the only type that is not a number, and nothing is turned into a string with a warning.
-			values.push_back(convert(v, param.type, expr->where, param.type != type::STRING, std::string(), &expr->covers));
+			values.push_back(convert(v, param.type, expr->where, !blitz::types::is_string(param.type), std::string(), &expr->covers));
 		}
 	}
 
@@ -577,8 +577,8 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const* node, bool&
 	}
 	auto r = tmp();
 	emit(r + " = call" + extension(ret) + " " + llvm_ret + " (" + params + ") " + symbol.repr + "(" + list + ")");
-	if (ret == type::STRING) {
-		auto dup = call_runtime("bb_str_from_c", type::STRING, { { r, type::STRING } }); // A C string from a userlib.
+	if (blitz::types::is_string(ret)) {
+		auto dup = call_runtime("bb_str_from_c", ret, { { r, type::STRING } }); // A C string from a userlib, in UTF-8 for a UnicodeString.
 		dup.need = chain;
 		return dup;
 	}
