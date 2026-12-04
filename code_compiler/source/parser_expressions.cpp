@@ -78,6 +78,7 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 			{ "#", blitz::types::type::FLOAT32 },
 			{ "##", blitz::types::type::FLOAT64 },
 			{ "$", blitz::types::type::STRING },
+			{ "$$", blitz::types::type::USTRING },
 		};
 		auto short_form = short_forms.find(next.text);
 		if (short_form != short_forms.end()) {
@@ -85,6 +86,9 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 				_program->language_extensions.push_back({ here(next), "The type character '" + next.text + "'" });
 			}
 			_program->short_notations.push_back(ast::short_notation{ here(next), ":" + blitz::types::long_name(short_form->second) });
+			if (short_form->second == blitz::types::type::USTRING) {
+				_program->unicode_uses.push_back(here(next));
+			}
 			advance();
 			return short_form->second;
 		} else if (next.text == ".") {
@@ -105,6 +109,9 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 			auto type = blitz::types::from_string(type_tk.text);
 			if (type != blitz::types::type::UNKNOWN) {
 				_program->language_extensions.push_back({ here(next), "The type name ':" + type_tk.text + "'" });
+				if (type == blitz::types::type::USTRING) {
+					_program->unicode_uses.push_back(here(type_tk));
+				}
 				advance();
 				advance();
 				return type;
@@ -332,18 +339,25 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner()
 			return "#";
 		} else if (is_keyword(word, "str") && (next.text == "$")) {
 			return "$";
+		} else if (is_keyword(word, "str") && (next.text == "$$")) {
+			return "$$"; // Str$$(value) makes a UnicodeString.
 		}
 		return nullptr;
 	};
 	if (is_keyword(op, "int") || is_keyword(op, "float") || is_keyword(op, "str")) {
-		bool suffixed = cast_suffix(op) != nullptr;
+		auto suffix   = cast_suffix(op);
+		bool suffixed = suffix != nullptr;
 		if (suffixed || !is_symbol(tk(1), "(")) {
 			// `Float x` converts without needing parenthesis, and binds tighter than any operator.
 			advance();
+			auto node   = std::make_unique<ast::call>();
 			if (suffixed) {
+				if (std::string(suffix) == "$$") {
+					node->type = blitz::types::type::USTRING;
+					_program->unicode_uses.push_back(here(tk()));
+				}
 				advance();
 			}
-			auto node   = std::make_unique<ast::call>();
 			node->where = here(op);
 			node->name  = op.text;
 			node->arguments.push_back(parse_unary());
@@ -627,7 +641,12 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner()
 		auto node   = std::make_unique<ast::literal>();
 		node->where = here(token);
 		node->kind  = ast::literal::variant::STRING;
-		if (token.utf8) {
+		if (token.unicode) {
+			// A UnicodeString holds UTF-8, so only the text of a file saved as Windows-1252 has to be turned into it.
+			node->unicode = true;
+			node->text    = token.utf8 ? token.text : blitz::utility::windows1252_to_utf8(token.text);
+			_program->unicode_uses.push_back(node->where);
+		} else if (token.utf8) {
 			// A String holds Windows-1252 like in the original, so text saved as UTF-8 is turned into it. The compiler warns
 			// about characters that Windows-1252 doesn't have (lossy-string-literal).
 			node->text = blitz::utility::utf8_to_windows1252(token.text, node->lost);

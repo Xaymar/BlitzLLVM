@@ -90,6 +90,7 @@ namespace blitz {
 			bool               clamped = false; // A whole number without a suffix that did not fit an Int and was clamped to it, the number as written is in `text`.
 			std::vector<char32_t> lost; // A string from a UTF-8 file with characters that Windows-1252 has no byte for, which became '?' in `text`.
 			std::string           written; // That string as it was written (UTF-8), for the warning about the lost characters.
+			bool                  unicode = false; // U"Text": a UnicodeString, whose `text` is UTF-8.
 		};
 
 		/** A name, with optional type information: `Name`, `Name%`, `Name:Float`. Might also be a function called without parenthesis. */
@@ -415,6 +416,7 @@ namespace blitz {
 			std::vector<include>                   includes; // In the order they were read.
 			std::vector<short_notation>            short_notations;
 			std::vector<language_extension>        language_extensions; // In the order they were read.
+			std::vector<location>                  unicode_uses; // Where $$, :UnicodeString or U"..." is written, which need the unicode-strings feature.
 			std::vector<call_parentheses>          call_parentheses_before_else;
 			std::vector<std::unique_ptr<type_decl>> types;
 			block                                  main;

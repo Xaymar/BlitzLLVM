@@ -34,6 +34,7 @@ namespace blitz {
 			REAL, // 1.0, 1# (without the #)
 		} type;
 		bool utf8 = false; // A STRING from a file saved as UTF-8: `text` holds UTF-8 instead of Windows-1252 bytes.
+		bool unicode = false; // A STRING written as U"Text", a UnicodeString.
 
 		std::string to_string() const;
 

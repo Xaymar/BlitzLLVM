@@ -129,6 +129,7 @@ namespace {
 		bool                               forbid_function_globals = false; // --forbid-function-globals
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
 		bool                               compatibility = false; // --compatibility
+		bool                               unicode_strings = false; // --unicode-strings
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
 		bool                     dump_native  = false; // --dump-keywords
@@ -202,6 +203,7 @@ namespace {
 				  << "  --forbid-direct-process-streams\n"
 				  << "                        In a debug build, warn the first time the program reads or writes the stream of CreateProcess\n"
 				  << "                        itself (deprecated): ReadProcessStream and WriteProcessStream give the streams of its pipes.\n"
+				  << "  --unicode-strings     Allow the UnicodeString type ($$, :UnicodeString) and its literals U\"Text\", which hold UTF-8.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -692,6 +694,8 @@ namespace {
 				opt.forbid_function_globals = (arg[2] != 'n');
 			} else if ((arg == "--forbid-direct-process-streams") || (arg == "--no-forbid-direct-process-streams")) {
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+			} else if ((arg == "--unicode-strings") || (arg == "--no-unicode-strings")) {
+				opt.unicode_strings = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -703,6 +707,7 @@ namespace {
 				opt.forbid_lossy_strings = (arg[2] != 'n');
 				opt.forbid_function_globals = (arg[2] != 'n');
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+				opt.unicode_strings = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--profile") {
@@ -854,7 +859,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.entity_overrides, "--entity-overrides" },      { opt.forbid_gosub, "--forbid-gosub" },
 				{ opt.forbid_main_return, "--forbid-main-return" },  { opt.forbid_loop_goto, "--forbid-loop-goto" },
 				{ opt.forbid_lossy_strings, "--forbid-lossy-strings" }, { opt.forbid_function_globals, "--forbid-function-globals" },
-				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
+				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" }, { opt.unicode_strings, "--unicode-strings" },
 			};
 			for (auto const& [on, name] : modern) {
 				if (on) {
@@ -939,6 +944,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_function_globals = opt.forbid_function_globals;
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
 			compiler.compatibility         = opt.compatibility;
+			compiler.unicode_strings = opt.unicode_strings;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
 			// x86 rounds with SSE4.1, which the generic target does not have. A program built for a newer processor (-march, -mcpu,

@@ -250,6 +250,20 @@ blitz::token blitz::lexer::scan()
 			}
 		}
 		token.text = _data.substr(start, _offset - start); // A name can follow right away, like in `Case 1Foo()`.
+	} else if (((chr == 'U') || (chr == 'u')) && (at(1) == '"')) {
+		// `U"Text"` is a UnicodeString, which the original rejects. The parser only takes it with the unicode-strings feature.
+		token.type    = blitz::token::variant::STRING;
+		token.utf8    = _utf8;
+		token.unicode = true;
+		advance(2);
+		size_t start = _offset;
+		while ((at() != '"') && (at() != EOF) && (at() != '\r') && (at() != '\n')) {
+			advance();
+		}
+		token.text = _data.substr(start, _offset - start);
+		if (at() == '"') {
+			advance();
+		}
 	} else if (is_ident_start(chr)) {
 		token.type   = blitz::token::variant::TEXT;
 		size_t start = _offset;
@@ -295,7 +309,7 @@ blitz::token blitz::lexer::scan()
 			// `=>`, `=<` and `><` are other ways to write `>=`, `<=` and `<>`.
 			token.text = (chr == '>') ? "<>" : ((nxt == '>') ? ">=" : "<=");
 			advance(2);
-		} else if (((chr == '<') && ((nxt == '>') || (nxt == '='))) || ((chr == '>') && (nxt == '=')) || ((chr == '=') && (nxt == '=')) || ((chr == '%') && (nxt == '%')) || ((chr == '#') && (nxt == '#'))) {
+		} else if (((chr == '<') && ((nxt == '>') || (nxt == '='))) || ((chr == '>') && (nxt == '=')) || ((chr == '=') && (nxt == '=')) || ((chr == '%') && (nxt == '%')) || ((chr == '#') && (nxt == '#')) || ((chr == '$') && (nxt == '$'))) {
 			token.text = { char(chr), char(nxt) };
 			advance(2);
 		} else {
