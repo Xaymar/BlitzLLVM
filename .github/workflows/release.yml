@@ -64,24 +64,15 @@ jobs:
             exit 1
           fi
 
-  build:
-    name: Build
+  # The release itself, as a draft with its notes and no files, before anything is built. Each platform publishes it with its own files as
+  # soon as that platform is built (the jobs publish-*), so a platform that failed or waits for a runner (macOS) holds back nothing
+  # but its own files. Re-running the failed jobs of the run builds that platform again and adds its files to the release.
+  notes:
+    name: Release notes
     needs: tag
-    # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
-    permissions:
-      contents: read
-      actions: write
-    # The platforms, packages and their checks are in build-platforms.yml, which the Nightly and Build workflows use as well.
-    uses: ./.github/workflows/build-platforms.yml
-    with:
-      clean: true
-      ref: refs/tags/${{ needs.tag.outputs.tag }}
-
-  release:
-    needs: [tag, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # contents: write creates the release and uploads the assets.
+    timeout-minutes: 15
+    # contents: write creates the release.
     permissions:
       contents: write
     steps:
@@ -91,8 +82,93 @@ jobs:
           # The release notes list the commits since the previous release tag.
           fetch-depth: 0
           fetch-tags: true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The scripts of this workflow's commit, not of the tag: a manual run from root releases an older tag with the current release.py.
+          ref: ${{ github.sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+      - name: Create the release as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: python3 workflow/.github/scripts/release.py "$TAG" --repo "$GITHUB_REPOSITORY" --prepare
+
+  # One chain per platform, like in the Build workflow: build-platforms.yml for that platform (its packages, the second architecture and,
+  # with Linux, the VS Code extension), then the job that publishes its files. The checks read "Linux / Build .tar.gz (x64)",
+  # "Windows / Build (arm64)", "macOS / Build (universal)" and so on.
+  build-linux:
+    name: Linux
+    needs: tag
+    # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: linux
+      clean: true
+      ref: refs/tags/${{ needs.tag.outputs.tag }}
+
+  build-windows:
+    name: Windows
+    needs: tag
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: windows
+      clean: true
+      ref: refs/tags/${{ needs.tag.outputs.tag }}
+
+  build-macos:
+    name: macOS
+    needs: tag
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      platform: macos
+      clean: true
+      ref: refs/tags/${{ needs.tag.outputs.tag }}
+
+  # The artifacts of a platform: blitzllvm-<version>-<commit>-<platform>... (the folders of the Windows zip and the -packages of
+  # each package). The installs that the packages of both architectures are made from (*-install) are not named blitzllvm-.
+  publish-linux:
+    name: Linux / Publish
+    needs: [tag, notes, build-linux]
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.build-linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # contents: write uploads the assets and publishes the release.
+    permissions:
+      contents: write
+    env:
+      PATTERN: blitzllvm-*-linux-*
+      # The VS Code extension is built with Linux (blitzllvm-<version>-vscode-packages, without the commit).
+      EXTRA_PATTERN: blitzllvm-*-vscode-*
+    steps: &publish-steps
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ needs.tag.outputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          pattern: ${{ env.PATTERN }}
+          path: artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: env.EXTRA_PATTERN != ''
+        with:
+          pattern: ${{ env.EXTRA_PATTERN }}
           path: artifacts
       - name: Collect the files
         run: |
@@ -101,15 +177,40 @@ jobs:
             case "$d" in
               # Packages are already named after their version and platform.
               *-packages) mv "$d"/* release/ ;;
-              # The installs that the Windows and Linux packages of both architectures are made from.
-              *-install) ;;
               *) (cd "$d" && zip -qr "../../release/$(basename "$d").zip" .) ;;
             esac
           done
           ls -l release
-      - name: Publish the release
+          [ -n "$(ls release)" ] || { echo "::error::No files to release."; exit 1; }
+      - name: Publish the files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.tag.outputs.tag }}
-        run: python3 .github/scripts/release.py "$TAG" --repo "$GITHUB_REPOSITORY" --files release
+        run: python3 workflow/.github/scripts/release.py "$TAG" --repo "$GITHUB_REPOSITORY" --files release
+
+  publish-windows:
+    name: Windows / Publish
+    needs: [tag, notes, build-windows]
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.build-windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      PATTERN: blitzllvm-*-windows*
+      EXTRA_PATTERN: ''
+    steps: *publish-steps
+
+  publish-macos:
+    name: macOS / Publish
+    needs: [tag, notes, build-macos]
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.build-macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      PATTERN: blitzllvm-*-macos-*
+      EXTRA_PATTERN: ''
+    steps: *publish-steps
