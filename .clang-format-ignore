@@ -1,0 +1,12 @@
+.claude/*
+.git/*
+.github/*
+.vscode/*
+changelog.d/*
+docs/*
+installer/*
+media/*
+packaging/*
+samples/*
+third_party/*
+tools/*
