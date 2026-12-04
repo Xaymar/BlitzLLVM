@@ -26,6 +26,11 @@ The result:
 Ten rounds (twenty runs of each build) find differences of about a third of the spread between runs. A difference smaller than that
 needs more rounds, or a benchmark that times only the part that changed: micro.py, whose cases each time one builtin.
 
+--env-a NAME=VALUE and --env-b NAME=VALUE (each can be given more than once) set environment variables for the runs of one build only.
+With the same compiler for A and B this compares two settings of one build, such as the SIMD tiers of the kernels (issue #927):
+    python3 benchmarks/ab.py --a X/blitzcc --b X/blitzcc --env-a BLITZLLVM_CPU=baseline --env-b BLITZLLVM_CPU=v3 --metric 'ns:*' micro --filter mesh/
+The program reads them when it runs; blitzcc and the runner see them too.
+
 A --metric with * ? or [ in it (fnmatch) compares every value of the RESULT that matches it, such as 'ns:*' for all cases of micro.py
 or 'ns:banks/*' for some, with one line each. With many metrics some fall below --alpha by chance alone (one in twenty), so their p
 values are adjusted with the Holm-Bonferroni method, and only those count.
@@ -203,13 +208,14 @@ def is_pattern(metric):
     return any(c in metric for c in "*?[")
 
 
-def run_once(runner, compiler, program, extra, metric, directory):
+def run_once(runner, compiler, program, extra, metric, directory, variables=None):
     """Runs the runner once with compiler, building to program, and returns its metric, or with a pattern for metric (ns:*) a dict of
-    every metric that matches it."""
+    every metric that matches it. variables are environment variables for this run only."""
     out = os.path.join(directory, "result.json")
     if os.path.isfile(out):
         os.remove(out)
     env = dict(os.environ, BENCH_PROGRAM=program)
+    env.update(variables or {})
     result = procutil.run([sys.executable, os.path.join(HERE, runner + ".py"), "--blitzcc", compiler, "--no-save", "--json", out] + extra,
                           env=env, capture_output=True, text=True)
     if result.returncode != 0 or not os.path.isfile(out):
@@ -262,6 +268,8 @@ def main():
     p.add_argument("--load", help="arguments of memload, which runs through all runs (see above)")
     p.add_argument("--stress", metavar="N", help="memload --mode stress with N threads or N%% of the logical processors, such as 50%% (0 for all)")
     p.add_argument("--stress-nice", type=int, default=0, metavar="M", help="nice value of the --stress load (default %(default)s)")
+    p.add_argument("--env-a", action="append", default=[], metavar="NAME=VALUE", help="an environment variable for the runs of A only (repeatable)")
+    p.add_argument("--env-b", action="append", default=[], metavar="NAME=VALUE", help="an environment variable for the runs of B only (repeatable)")
     p.add_argument("--values-a", help="values of A, separated by commas, instead of running anything")
     p.add_argument("--values-b", help="values of B")
     p.add_argument("runner", nargs="?", help="the benchmark runner, such as flythrough")
@@ -290,6 +298,13 @@ def main():
         sys.exit("--stress-nice needs --stress.")
     if args.metric.startswith("fps"):
         lower = False
+    variables = {"A": {}, "B": {}}
+    for side, given in (("A", args.env_a), ("B", args.env_b)):
+        for item in given:
+            name, equals, value = item.partition("=")
+            if not equals or not name:
+                sys.exit("--env-%s takes NAME=VALUE, not %s" % (side.lower(), item))
+            variables[side][name] = value
     with tempfile.TemporaryDirectory() as directory:
         exe = ".exe" if os.name == "nt" else ""
         programs = {"A": os.path.join(directory, "a", benchutil.program_name() + exe), "B": os.path.join(directory, "b", benchutil.program_name() + exe)}
@@ -298,12 +313,12 @@ def main():
         try:
             for side in ("A", "B"):
                 print("Warm-up run of %s (not counted)" % side, flush=True)
-                run_once(args.runner, compilers[side], programs[side], args.options, args.metric, directory)
+                run_once(args.runner, compilers[side], programs[side], args.options, args.metric, directory, variables[side])
             many = is_pattern(args.metric)
             values = {"A": {}, "B": {}} if many else {"A": [], "B": []}
             for r in range(args.rounds):
                 for side in ("A", "B", "B", "A"):
-                    v = run_once(args.runner, compilers[side], programs[side], args.options, args.metric, directory)
+                    v = run_once(args.runner, compilers[side], programs[side], args.options, args.metric, directory, variables[side])
                     if many:
                         for k, x in v.items():
                             values[side].setdefault(k, []).append(x)
