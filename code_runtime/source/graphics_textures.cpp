@@ -1162,22 +1162,34 @@ void bb_free_texture(int32_t handle)
 }
 
 // A texture with frames is as big as one of them.
-int32_t bb_texture_width(int32_t handle)
+// The size of a mip level of a texture's frames: halved for each level, and at least 1. 0 for a level that has no buffer (see TextureBuffer).
+static int32_t level_size(texture_entry const& t, int32_t size, int32_t level)
+{
+	if (level == 0) {
+		return size;
+	}
+	if ((level < 0) || (uint32_t(level) >= texture_level_count(t)) || t.atlas || (t.frame_size.x > 0)) {
+		return 0;
+	}
+	return (size >> level) > 0 ? (size >> level) : 1;
+}
+
+int32_t bb_texture_width(int32_t handle, int32_t level)
 {
 	texture_entry* t = live_texture_of(handle);
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureWidth", "texture", handle);
 	}
-	return t ? (t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width)) : 0;
+	return t ? level_size(*t, t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width), level) : 0;
 }
 
-int32_t bb_texture_height(int32_t handle)
+int32_t bb_texture_height(int32_t handle, int32_t level)
 {
 	texture_entry* t = live_texture_of(handle);
 	if (!t) {
 		BB_DEBUG_HANDLE_MISSING("TextureHeight", "texture", handle);
 	}
-	return t ? (t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height)) : 0;
+	return t ? level_size(*t, t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height), level) : 0;
 }
 
 // LoadAnimTexture(file, flags, width, height, first, count): a picture that is a sheet of frames of this size, with

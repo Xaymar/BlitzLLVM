@@ -954,7 +954,7 @@ namespace bb::gfx {
 		if (!target.image) {
 			return;
 		}
-		gpu_image& depth_image = depth_for(target.image->width, target.image->height);
+		gpu_image& depth_image = depth_for(target_width(target), target_height(target));
 
 		// What is sampled has to be readable. What it is drawn to can not be.
 		static uint32_t scene_stamp = 0;
@@ -987,8 +987,9 @@ namespace bb::gfx {
 				}
 			}
 		}
+		refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
 		transition(*target.image, bb::rhi::image_state::color_target);
-		target.image->mips_stale = target.image->mips > 1;
+		mark_level_written(*target.image, target.level);
 		bool fresh_depth = depth_image.layout == bb::rhi::image_state::undefined;
 		if (fresh_depth) {
 			barrier(depth_image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::depth_target, true);
@@ -1006,12 +1007,12 @@ namespace bb::gfx {
 		depth.clear[0] = 0.0f;
 
 		bb::rhi::pass_desc info;
-		info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer));
+		info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
 		info.color_count    = 1;
 		info.has_depth      = true;
 		info.stencil_clear  = scene.stencil_value;
-		info.width          = target.image->width;
-		info.height         = target.image->height;
+		info.width          = target_width(target);
+		info.height         = target_height(target);
 		info.viewport[0]    = viewport.x;
 		info.viewport[1]    = viewport.y;
 		info.viewport[2]    = viewport.w;
@@ -1122,7 +1123,7 @@ namespace bb::gfx {
 		// The depth peeling (the exact reference) draws the alpha-blended things once per layer, from the farthest, and blends each layer into a float image.
 		bb::rhi::pass_desc        peel_info = info, accumulate_info = info;
 		uint32_t                  peel_layer = 0;
-		const uint32_t            oit_w = target.image->width, oit_h = target.image->height;
+		const uint32_t            oit_w = target_width(target), oit_h = target_height(target);
 		auto oit_bit = [&](bb::rhi::pipeline pipeline) -> uint32_t { return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u); };
 		auto oit_index = [&](bb::rhi::pipeline pipeline) -> int { return (pipeline == g.blend3d) ? 0 : ((pipeline == g.mul3d) ? 1 : ((pipeline == g.add3d) ? 2 : 3)); };
 		auto leave_oit = [&]() {
@@ -1425,11 +1426,14 @@ namespace bb::gfx {
 		if (!from.image || !to.image) {
 			return;
 		}
+		refresh_for_level_recorded(*from.image, from.level);
+		refresh_for_level_recorded(*to.image, to.level);
 		bb::rhi::image_state previous_from = from.image->layout, previous_to = to.image->layout;
-		to.image->mips_stale = to.image->mips > 1;
+		mark_level_written(*to.image, to.level);
 		if (from.image->image == to.image->image) {
 			// The parts may overlap, so the pixels take a detour through a buffer.
 			bb::rhi::buffer_image_copy part;
+			part.image.mip   = from.level;
 			part.image.layer = from.layer;
 			part.image.x     = from.area.x + c.area.x;
 			part.image.y     = from.area.y + c.area.y;
@@ -1439,6 +1443,7 @@ namespace bb::gfx {
 			bb::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
 			transition(*to.image, bb::rhi::image_state::copy_dst);
 			bb::rhi::sync_copy_writes();
+			part.image.mip   = to.level;
 			part.image.layer = to.layer;
 			part.image.x     = to.area.x + c.at.x;
 			part.image.y     = to.area.y + c.at.y;
@@ -1448,7 +1453,7 @@ namespace bb::gfx {
 		}
 		transition(*from.image, bb::rhi::image_state::copy_src);
 		transition(*to.image, bb::rhi::image_state::copy_dst);
-		copy_region(*from.image, from.area.x + c.area.x, from.area.y + c.area.y, *to.image, to.area.x + c.at.x, to.area.y + c.at.y, c.area.w, c.area.h, from.layer, to.layer);
+		copy_region(*from.image, from.area.x + c.area.x, from.area.y + c.area.y, *to.image, to.area.x + c.at.x, to.area.y + c.at.y, c.area.w, c.area.h, from.layer, to.layer, from.level, to.level);
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);
 	}
@@ -3638,7 +3643,7 @@ namespace bb::gfx {
 	// the camera goes back to the buffer of SetBuffer.
 	static int camera_target(bb::entity& cam)
 	{
-		if ((cam.cam->cam_buffer >= texture_buffer_base) && !live_texture_of((cam.cam->cam_buffer - texture_buffer_base) >> 10)) {
+		if ((cam.cam->cam_buffer >= texture_buffer_base) && !live_texture_of(texture_of_buffer(cam.cam->cam_buffer))) {
 			cam.cam->cam_buffer = 0;
 		}
 		return cam.cam->cam_buffer ? cam.cam->cam_buffer : g.target;
@@ -3677,7 +3682,7 @@ namespace bb::gfx {
 		}
 		// A camera with stencil draws with a depth buffer that has it (made again with it the first time, before anything of this camera is recorded).
 		if (cam.cam->cam_stencil) {
-			want_stencil_depth(target.image->width, target.image->height);
+			want_stencil_depth(target_width(target), target_height(target));
 		}
 
 		int32_rect_t viewport;
@@ -3810,7 +3815,7 @@ namespace bb::gfx {
 	{
 		for (int h = 1; h <= bb::entity_count(); h++) {
 			bb::entity* e = bb::get_entity(h);
-			if (e && (e->kind == bb::CAMERA) && (e->cam->cam_buffer >= texture_buffer_base) && (((e->cam->cam_buffer - texture_buffer_base) >> 10) == texture)) {
+			if (e && (e->kind == bb::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
 				e->cam->cam_buffer = 0;
 			}
 		}
@@ -4009,7 +4014,7 @@ void bb_set_camera_buffer(int32_t camera, int32_t buffer)
 			bb_runtime_error("SetCameraBuffer: a camera can not draw to an image, use a texture.");
 			return;
 		}
-		texture_entry* tex = live_texture_of((buffer - texture_buffer_base) >> 10);
+		texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
 		if (!tex) {
 			bb_runtime_error("SetCameraBuffer: the texture of the buffer does not exist.");
 			return;
@@ -4035,7 +4040,7 @@ static void check_world_target(int32_t buffer, const char* what)
 	char message[160];
 	// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
 	if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
-		texture_entry* tex = live_texture_of(int32_t((buffer - texture_buffer_base) >> 10));
+		texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
 		if (tex && !(tex->flags & TEXTURE_TARGET)) {
 			snprintf(message, sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
 			bb_runtime_error(message);

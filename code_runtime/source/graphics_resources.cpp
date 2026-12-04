@@ -64,17 +64,27 @@ namespace bb::gfx {
 			t.image = &g.buffers[handle == front_buffer ? 0 : 1];
 			t.area.w     = int(t.image->width);
 			t.area.h     = int(t.image->height);
-		} else if (handle >= texture_buffer_base) {
-			texture_entry* tex = texture_of((handle - texture_buffer_base) >> 10);
+		} else if (texture_buffer_parts parts; texture_buffer_of(handle, parts)) {
+			texture_entry* tex = texture_of(parts.texture);
 			if (tex && !tex->set && !bb::rhi::has_device()) {
-				// Headless: the pixels are in memory, and the frames that are no cells of a sheet are its layers.
-				if (cpu_texture_pixels(*tex) && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
+				// Headless: the pixels are in memory, and the frames that are no cells of a sheet are its layers. Only the first level is kept.
+				if ((parts.level == 0) && cpu_texture_pixels(*tex) && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 					t.image = &tex->image;
 				}
-			} else if (tex && tex->set && texture_frame_rect(*tex, (handle - texture_buffer_base) & 1023, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
+			} else if (tex && tex->set && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 				ensure_color_image(tex->image, tex->set);
 				if (tex->image.recipe) {
 					tex->image.recipe->gpu_written = true; // What it holds may be more than the recipe does, so streaming leaves it alone from now on.
+				}
+				if (parts.level > 0) {
+					// A level below the first: the whole layer, at the size of the level. Cells of a sheet have no such buffer (bb_texture_buffer).
+					if ((parts.level >= tex->image.mips) || (tex->frame_size.x > 0) || (tex->image.block != block_format::none)) {
+						return t;
+					}
+					t.level  = parts.level;
+					t.area.x = t.area.y = 0;
+					t.area.w = int((tex->image.width >> parts.level) ? (tex->image.width >> parts.level) : 1);
+					t.area.h = int((tex->image.height >> parts.level) ? (tex->image.height >> parts.level) : 1);
 				}
 				sprite_hull_drop(tex->hull); // Whatever is drawn to it can show outside of the hull; LockBuffer and UnlockBuffer make one again.
 				t.image = &tex->image;
@@ -184,10 +194,12 @@ namespace bb::gfx {
 		return (format == bb::rhi::format::rgba8_srgb) ? bb::rhi::format::rgba8 : format;
 	}
 
-	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer, uint32_t to_layer)
+	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer, uint32_t to_layer, uint32_t from_level, uint32_t to_level)
 	{
 		if (copy_class(from.format) == copy_class(to.format)) {
 			bb::rhi::image_copy copy;
+			copy.src.mip   = from_level;
+			copy.dst.mip   = to_level;
 			copy.src.layer = from_layer;
 			copy.src.x     = sx;
 			copy.src.y     = sy;
@@ -200,6 +212,8 @@ namespace bb::gfx {
 			return;
 		}
 		bb::rhi::image_blit blit;
+		blit.mip_src   = from_level;
+		blit.mip_dst   = to_level;
 		blit.layer_src = from_layer;
 		blit.layer_dst = to_layer;
 		blit.src[0]    = sx;
@@ -431,51 +445,107 @@ namespace bb::gfx {
 
 	// The smaller levels of a masked texture with mip maps, made again on the CPU from its first level as loading made them (coverage_chain),
 	// instead of by the blits of generate_mips, whose plain averages thin leaves and fences out in the distance. The first level is read back,
-	// which waits for the GPU, so this is only done for an image whose first level was written to.
-	static bool coverage_refresh(gpu_image& image)
+	// which waits for the GPU, so this is only done for an image whose first level was written to. A level that the program wrote itself
+	// (written_mips) is kept, and the ones below it are made from it.
+	bool refresh_coverage_image(gpu_image& image)
 	{
 		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
 		if (image.cpu || !image.image || image.ten || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
 			return false;
 		}
-		const size_t         layer_bytes = size_t(w) * h * 4;
-		std::vector<uint8_t> first(layer_bytes * layers);
-		for (uint32_t layer = 0; layer < layers; layer++) {
-			uint8_t* pixels = read_pixels(image, 0, 0, int(w), int(h), false, layer);
-			if (!pixels) {
-				return false;
+		const bool was_stale = image.mips_stale;
+		image.mips_stale     = false; // Reading the levels back below must not make them again.
+		auto read_level = [&](uint32_t level, uint32_t lw, uint32_t lh, std::vector<uint8_t>& into) {
+			const size_t layer_bytes = size_t(lw) * lh * 4;
+			into.resize(layer_bytes * layers);
+			for (uint32_t layer = 0; layer < layers; layer++) {
+				uint8_t* pixels = read_pixels(image, 0, 0, int(lw), int(lh), false, layer, level);
+				if (!pixels) {
+					return false;
+				}
+				memcpy(into.data() + layer_bytes * layer, pixels, layer_bytes);
+				bb_free(pixels);
 			}
-			memcpy(first.data() + layer_bytes * layer, pixels, layer_bytes);
-			bb_free(pixels);
+			return true;
+		};
+		std::vector<uint8_t> current;
+		if (!read_level(0, w, h, current)) {
+			image.mips_stale = was_stale;
+			return false;
 		}
-		std::vector<uint8_t> chain = coverage_chain(first.data(), w, h, layers, 1, image.srgb);
+		std::vector<double> shares(layers, 0.0);
+		for (uint32_t layer = 0; layer < layers; layer++) {
+			shares[layer] = coverage_of(current.data() + size_t(w) * h * 4 * layer, size_t(w) * h);
+		}
+		std::vector<uint8_t>                    chain;
+		std::vector<bb::rhi::buffer_image_copy> copies;
+		uint32_t                                cw = w, ch = h;
+		for (uint32_t level = 1; level < image.mips; level++) {
+			uint32_t nw = cw > 1 ? cw / 2 : 1, nh = ch > 1 ? ch / 2 : 1;
+			if ((level < 32) && (image.written_mips & (1u << level))) {
+				if (!read_level(level, nw, nh, current)) { // The program's own: the levels below are made from it.
+					image.mips_stale = was_stale;
+					return false;
+				}
+			} else {
+				std::vector<uint8_t> next(size_t(nw) * nh * 4 * layers);
+				for (uint32_t layer = 0; layer < layers; layer++) {
+					uint8_t* out = next.data() + size_t(nw) * nh * 4 * layer;
+					halve_layer(current.data() + size_t(cw) * ch * 4 * layer, cw, ch, out, true, image.srgb);
+					keep_coverage(out, size_t(nw) * nh, shares[layer]);
+				}
+				bb::rhi::buffer_image_copy copy;
+				copy.buffer_offset = chain.size();
+				copy.image.mip     = level;
+				copy.image.layers  = layers;
+				copy.w             = nw;
+				copy.h             = nh;
+				copies.push_back(copy);
+				chain.insert(chain.end(), next.begin(), next.end());
+				current = std::move(next);
+			}
+			cw = nw;
+			ch = nh;
+		}
+		if (copies.empty()) {
+			return true;
+		}
 
 		rhi::gpu_buffer staging;
 		rhi::create_buffer(staging, chain.size(), rhi::transfer_source, rhi::memory::mapped);
 		if (!staging.mapped) {
 			rhi::destroy_buffer(staging);
+			image.mips_stale = was_stale;
 			return false;
 		}
 		memcpy(staging.mapped, chain.data(), chain.size());
-		std::vector<bb::rhi::buffer_image_copy> copies(image.mips - 1);
-		uint64_t                                offset = 0;
-		for (uint32_t level = 1; level < image.mips; level++) {
-			uint32_t lw = (w >> level) ? (w >> level) : 1, lh = (h >> level) ? (h >> level) : 1;
-			copies[level - 1].buffer_offset = offset;
-			copies[level - 1].image.mip     = level;
-			copies[level - 1].image.layers  = layers;
-			copies[level - 1].w             = lw;
-			copies[level - 1].h             = lh;
-			offset += uint64_t(lw) * lh * 4 * layers;
-		}
 		begin_commands();
 		transition(image, bb::rhi::image_state::copy_dst);
 		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));
 		transition(image, bb::rhi::image_state::sampled);
 		submit_commands();
 		rhi::destroy_buffer(staging);
-		image.mips_stale = false;
 		return true;
+	}
+
+	void refresh_for_level_recorded(gpu_image& image, uint32_t level)
+	{
+		if ((level > 0) && image.mips_stale && (image.mips > 1) && image.image && !image.cpu) {
+			generate_mips(image, image.layout);
+		}
+	}
+
+	void refresh_for_level(gpu_image& image, uint32_t level)
+	{
+		if ((level == 0) || !image.mips_stale || (image.mips < 2) || !image.image || image.cpu) {
+			return;
+		}
+		if (image.coverage && refresh_coverage_image(image)) {
+			return;
+		}
+		begin_commands();
+		generate_mips(image, image.layout); // What was drawn to the levels above is in this one before it is read or drawn to.
+		submit_commands();
 	}
 
 	void refresh_coverage_mips()
@@ -488,7 +558,7 @@ namespace bb::gfx {
 			for (uint32_t i = 0; i < g.op_count; i++) {
 				const operation& op     = g.ops[i];
 				int              target = (op.kind == OP_COPY) ? copies[op.first].destination : op.target;
-				if ((target >= texture_buffer_base) && (uint32_t((target - texture_buffer_base) >> 10) == index + 1)) {
+				if (texture_of_buffer(target) == int(index + 1)) {
 					return true;
 				}
 			}
@@ -518,7 +588,7 @@ namespace bb::gfx {
 		for (uint32_t i : redo) {
 			texture_entry& t = texture_table[i];
 			if (t.used && t.image.coverage) {
-				coverage_refresh(t.image);
+				refresh_coverage_image(t.image);
 			}
 		}
 	}

@@ -77,6 +77,9 @@ EXTENDED = {
     "createprocess": ("plussystem", "CreateProcess:Int32(command:String, flags:Int32 = 0)"),
     "createdir": ("files", "CreateDir(dir:String, recursive:Int32 = 0)"),
     "cameraclscolor": ("blitz3d", "CameraClsColor(camera:Int32, red:Float32, green:Float32, blue:Float32, alpha:Float32 = 255)"),
+    "texturebuffer": ("blitz3d", "TextureBuffer:Int32(texture:Int32, frame:Int32 = 0, level:Int32 = 0)"),
+    "texturewidth": ("blitz3d", "TextureWidth:Int32(texture:Int32, level:Int32 = 0)"),
+    "textureheight": ("blitz3d", "TextureHeight:Int32(texture:Int32, level:Int32 = 0)"),
 }
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).
@@ -440,6 +443,7 @@ EXTENSIONS = {
     "loadatlas": ("blitz3d", "LoadAtlas:Int32(file:String, flags:Int32 = 1, gutter:Int32 = 0)"),
     "rendercamera": ("blitz3d", "RenderCamera(camera:Int32, tween:Float32 = 1)"),
     "textureframes": ("blitz3d", "TextureFrames:Int32(texture:Int32)"),
+    "texturelevels": ("blitz3d", "TextureLevels:Int32(texture:Int32)"),
     "textureframedelay": ("blitz3d", "TextureFrameDelay:Int32(texture:Int32, frame:Int32)"),
     "transparencydistancesortmode": ("blitz3d", "TransparencyDistanceSortMode(mode:Int32)"),
     "availvidmem64": ("graphics", "AvailVidMem64:UInt64()"),

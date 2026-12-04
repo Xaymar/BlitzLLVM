@@ -92,7 +92,7 @@ namespace bb::gfx {
 		}
 	}
 
-	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native, uint32_t layer)
+	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native, uint32_t layer, uint32_t level)
 	{
 		if (img.cpu) {
 			uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(w) * size_t(h) * 4));
@@ -105,10 +105,12 @@ namespace bb::gfx {
 		rhi::create_buffer(staging, size, rhi::transfer_destination, rhi::memory::mapped);
 		mapped = staging.mapped;
 
+		refresh_for_level(img, level);
 		begin_commands();
 		bb::rhi::image_state previous = img.layout;
 		transition(img, bb::rhi::image_state::copy_src);
 		bb::rhi::buffer_image_copy copy;
+		copy.image.mip   = level;
 		copy.image.layer = layer;
 		copy.image.x     = x;
 		copy.image.y     = y;
@@ -195,16 +197,26 @@ namespace bb::gfx {
 		}
 	}
 
+	void mark_level_written(gpu_image& img, uint32_t level)
+	{
+		if ((level > 0) && (level < img.mips) && (level < 32)) {
+			img.written_mips |= 1u << level; // The program's own from now on: making the levels again keeps it.
+		}
+		img.mips_stale = img.mips_stale || (img.mips > level + 1);
+	}
+
+
 	// The other way around.
-	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer)
+	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer, uint32_t level)
 	{
 		image_generation++;
 		if (img.cpu) {
 			cpu_rect(img, x, y, w, h, layer, const_cast<uint8_t*>(rgba), true);
 			return;
 		}
-		img.mips_stale = img.mips > 1;
-		if (remember && recovery_enabled()) {
+		refresh_for_level(img, level); // A write to part of the level keeps the rest of it up to date.
+		mark_level_written(img, level);
+		if (remember && (level == 0) && recovery_enabled()) { // Only the first level is kept: after a lost device the others are made from it again.
 			remember_pixels(img, x, y, w, h, rgba, native, layer);
 		}
 		uint64_t   size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
@@ -243,6 +255,7 @@ namespace bb::gfx {
 		bb::rhi::image_state previous = img.layout;
 		transition(img, bb::rhi::image_state::copy_dst);
 		bb::rhi::buffer_image_copy copy;
+		copy.image.mip   = level;
 		copy.image.layer = layer;
 		copy.image.x     = x;
 		copy.image.y     = y;
@@ -558,6 +571,69 @@ namespace bb::gfx {
 	int make_internal_target(int width, int height)
 	{
 		return blank_image(width > 0 ? width : 1, height > 0 ? height : 1, 1, true);
+	}
+
+	// The buffers of mip levels below the first: what each number from texture_level_buffer_base stands for. A buffer is only ever
+	// added (the same texture, frame and level gets the same one again), like the numbers of the first levels, which also outlive
+	// their texture.
+	struct level_buffer {
+		int      texture;
+		int      frame;
+		uint32_t level;
+	};
+	static std::vector<level_buffer> level_buffers;
+	static constexpr size_t          max_level_buffers = size_t(0x7FFFFFFF - texture_level_buffer_base);
+
+	bool texture_buffer_of(int buffer, texture_buffer_parts& parts)
+	{
+		if (buffer >= texture_level_buffer_base) {
+			size_t index = size_t(buffer - texture_level_buffer_base);
+			if (index >= level_buffers.size()) {
+				return false;
+			}
+			parts.texture = level_buffers[index].texture;
+			parts.frame   = level_buffers[index].frame;
+			parts.level   = level_buffers[index].level;
+			return true;
+		}
+		if (buffer >= texture_buffer_base) {
+			parts.texture = (buffer - texture_buffer_base) >> 10;
+			parts.frame   = (buffer - texture_buffer_base) & 1023;
+			parts.level   = 0;
+			return true;
+		}
+		return false;
+	}
+
+	int texture_of_buffer(int buffer)
+	{
+		texture_buffer_parts parts;
+		return texture_buffer_of(buffer, parts) ? parts.texture : 0;
+	}
+
+	static int32_t level_buffer_of(int texture, int frame, uint32_t level)
+	{
+		for (size_t i = 0; i < level_buffers.size(); i++) {
+			if ((level_buffers[i].texture == texture) && (level_buffers[i].frame == frame) && (level_buffers[i].level == level)) {
+				return texture_level_buffer_base + int32_t(i);
+			}
+		}
+		if (level_buffers.size() >= max_level_buffers) {
+			return 0;
+		}
+		level_buffers.push_back({ texture, frame, level });
+		return texture_level_buffer_base + int32_t(level_buffers.size() - 1);
+	}
+
+	uint32_t texture_level_count(texture_entry const& t)
+	{
+		if (t.atlas) {
+			return 1;
+		}
+		if (t.image.image) {
+			return t.image.mips + (t.image.recipe ? t.image.recipe->drop : 0); // Streaming may have left the biggest levels out for now.
+		}
+		return (t.flags & TEXTURE_MIPMAPS) ? mip_count(uint32_t(t.width > 0 ? t.width : 1), uint32_t(t.height > 0 ? t.height : 1)) : 1;
 	}
 } // namespace bb::gfx
 
@@ -967,7 +1043,7 @@ int32_t bb_image_buffer(int32_t handle, int32_t frame)
 	return image_buffer_base + handle * 1024 + frame;
 }
 
-int32_t bb_texture_buffer(int32_t handle, int32_t frame)
+int32_t bb_texture_buffer(int32_t handle, int32_t frame, int32_t level)
 {
 	texture_entry* t = live_texture_of(handle);
 	if (!t) {
@@ -980,7 +1056,40 @@ int32_t bb_texture_buffer(int32_t handle, int32_t frame)
 	if ((frame < 0) || (frame > 1023) || !texture_frame_rect(*t, frame, x, y, w, h)) {
 		return 0; // There is no buffer for a frame that the texture doesn't have.
 	}
-	return texture_buffer_base + (handle & bb::texture_handle_mask) * 1024 + frame;
+	if (level == 0) {
+		return texture_buffer_base + (handle & bb::texture_handle_mask) * 1024 + frame;
+	}
+	// The smaller mip levels (flag 8). A level the texture can't give a buffer of is 0, like a frame it doesn't have, and an error in a debug build.
+	const char* missing = nullptr;
+	if ((level < 0) || (uint32_t(level) >= texture_level_count(*t))) {
+		missing = "TextureBuffer: the texture does not have this mip level (TextureLevels tells how many it has).";
+	} else if ((t->frame_size.x > 0) && (t->frame_size.y > 0)) {
+		missing = "TextureBuffer: the frames of this texture are cells of one picture, which only have the first mip level as a buffer.";
+	} else if (t->cube) {
+		missing = "TextureBuffer: the faces of a cube map only have the first mip level as a buffer.";
+	} else if (t->image.block != block_format::none) {
+		missing = "TextureBuffer: the levels below the first that a compressed DDS file stores have no buffer.";
+	} else if (!bb::rhi::has_device()) {
+		missing = "TextureBuffer: without a graphics device only the first mip level has a buffer.";
+	}
+	if (missing) {
+		if (__builtin_expect(bb_is_debug() != 0, 0)) {
+			bb_runtime_error(missing);
+		}
+		return 0;
+	}
+	return level_buffer_of(handle & bb::texture_handle_mask, frame, uint32_t(level));
+}
+
+// TextureLevels(texture): how many mip levels the texture has, 1 without flag 8. Each one has a buffer, TextureBuffer(texture, frame, level).
+int32_t bb_texture_levels(int32_t handle)
+{
+	texture_entry* t = live_texture_of(handle);
+	if (!t) {
+		BB_DEBUG_HANDLE_MISSING("TextureLevels", "texture", handle);
+		return 0;
+	}
+	return int32_t(texture_level_count(*t));
 }
 
 int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const char* settings)
@@ -1007,14 +1116,14 @@ int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings)
 	if (!target.image) {
 		return 0;
 	}
-	uint8_t* pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, false, target.layer);
+	uint8_t* pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, false, target.layer, target.level);
 	return save_submit(pixels, target.area.w, target.area.h, file, settings);
 }
 
 // SAVE_TEXTURE: one frame of a texture, which is its buffer saved.
 int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const char* settings)
 {
-	int32_t buffer = bb_texture_buffer(handle, frame);
+	int32_t buffer = bb_texture_buffer(handle, frame, 0);
 	return buffer ? bb_save_buffer(buffer, file, settings) : 0;
 }
 
@@ -1358,7 +1467,7 @@ int32_t bb_load_buffer(int32_t buffer, const char* file)
 	bb_free(pixels);
 
 	flush();
-	write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, scaled, false, true, target.layer);
+	write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, scaled, false, true, target.layer, target.level);
 	bb_free(scaled);
 	return 1;
 }
