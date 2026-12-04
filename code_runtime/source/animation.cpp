@@ -30,6 +30,7 @@ namespace bb {
 		s->weight.release();
 		s->posed_position.release();
 		s->posed_normal.release();
+		s->palette.release();
 		delete s;
 	}
 
@@ -440,7 +441,12 @@ namespace bb::anim {
 						vert.set_normal(local_normal);
 					}
 					surf->dirty = true;
-					bb::surface_vertices_changed(*surf);
+					// What the GPU needs to pose the surface the same way (graphics_pose.cpp): the matrices, the vertex without a bone first.
+					sk->palette.reserve(count + 1);
+					sk->palette.size = count + 1;
+					sk->palette[0]   = pose_inverse;
+					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
+					track_pose(*surf, sk->pose_version);
 					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
 					surf->bound_min = box_lo;
 					surf->bound_max = box_hi;

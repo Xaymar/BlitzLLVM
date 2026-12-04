@@ -113,6 +113,11 @@ namespace bb {
 		bool              posed = false;
 		vertex_vectors    posed_position;
 		vertex_vectors    posed_normal;
+		// For posing on the GPU (graphics_pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
+		// more than there are nodes (the first is the one of the vertices that no bone moves, node n is n + 1), and the vertex_version of
+		// the surface up to which every change of its vertices was a pose (see track_pose in scene.hpp).
+		buffer<matrix4x4> palette;
+		uint32_t          pose_version = UINT32_MAX;
 	};
 
 	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
