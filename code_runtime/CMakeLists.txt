@@ -60,6 +60,8 @@ target_sources(blitzrt PRIVATE
 	"source/kernels.c"
 	"source/kernels.h"
 	"source/kernels.hpp"
+	"source/kernels_geometry.cpp"
+	"source/kernels_geometry.hpp"
 	"source/half.h"
 	"source/half.c"
 	"source/userlib.c"
