@@ -625,3 +625,9 @@ one core. As the program only waits, its CPU time is what mixing cost. It is Bli
 python3 benchmarks/audio_effects.py --rounds 7
 SDL_AUDIODRIVER=dummy python3 benchmarks/audio_effects.py --setups bus-reverb,channel-chain
 ----
+
+== codecs: compression libraries in memory
+
+`codecs/` holds `codecbench`, a C++ program of its own (not a Blitz program) that measures how fast compression libraries
+compress and decompress data in memory and how small they make it, to pick the formats of `CompressBank` / `DecompressBank`. See
+`codecs/README.adoc`.
