@@ -2,7 +2,7 @@
 <style>.t{fill:#191919}.m{fill:#666666}.g{stroke:#d4d4d4}.a{stroke:#9c9c9c}.so{stop-color:#8a8a8a}.sl{stop-color:#257de0}.do{stroke:#8a8a8a}.dl{stroke:#257de0}.oh{stop-color:#a6a6a6}.ol{stop-color:#6e6e6e}.lh{stop-color:#549df0}.ll{stop-color:#1a62b6}.o{fill:#8a8a8a}.l{fill:#257de0}.w{fill:#ffffff}@media (prefers-color-scheme: dark){.t{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#3a3a3a}.a{stroke:#666666}.so{stop-color:#7a7a7a}.sl{stop-color:#338ced}.do{stroke:#7a7a7a}.dl{stroke:#338ced}.oh{stop-color:#9a9a9a}.ol{stop-color:#5e5e5e}.lh{stop-color:#66abf6}.ll{stop-color:#226fc6}.o{fill:#7a7a7a}.l{fill:#338ced}.w{fill:#ffffff}}</style>
 <defs><linearGradient id="bar_o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="oh"/><stop offset="1" class="ol"/></linearGradient><linearGradient id="bar_l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lh"/><stop offset="1" class="ll"/></linearGradient></defs>
 <title>Space battle, 640x360, milliseconds per frame on Shibela, Vega 8 iGPU</title>
-<desc>Blitz3D 57.0 ms; Blitz3D (DxWrapper) 46.3 ms; 2026.10.27.31154 13.7 ms; 2026.10.28.19245 13.4 ms; 2026.10.28.34905 14.1 ms; 2026.10.29.33585 13.9 ms; 2026.10.30.13322 14.2 ms; 2026.10.31.19833 9.0 ms; 2026.10.31.27086 9.0 ms; 2026.11.1.3943 9.3 ms; 2026.11.1.22077 8.9 ms; 2026.11.5.19372 8.8 ms; 2026.11.5.21454 9.0 ms; 2026.11.5.22519 9.2 ms; 2026.11.5.23019 9.6 ms; 2026.11.27.28792 5.0 ms</desc>
+<desc>Blitz3D 57.0 ms; Blitz3D (DxWrapper) 46.3 ms; 2026.10.27.31154 13.7 ms; 2026.10.28.19245 13.4 ms; 2026.10.28.34905 14.1 ms; 2026.10.29.33585 13.9 ms; 2026.10.30.13322 14.2 ms; 2026.10.31.19833 9.0 ms; 2026.10.31.27086 9.0 ms; 2026.11.1.3943 9.3 ms; 2026.11.1.22077 8.9 ms; 2026.11.5.19372 8.8 ms; 2026.11.5.21454 9.0 ms; 2026.11.5.22519 9.2 ms; 2026.11.5.23019 9.6 ms; 2026.11.27.28792 5.0 ms; 2026.12.4.25447 3.6 ms</desc>
 <line class="g" x1="30" x2="546" y1="167.3" y2="167.3" stroke-width="1" stroke-dasharray="2 3"/>
 <line class="g" x1="30" x2="546" y1="138.7" y2="138.7" stroke-width="1" stroke-dasharray="2 3"/>
 <line class="g" x1="30" x2="546" y1="110.0" y2="110.0" stroke-width="1" stroke-dasharray="2 3"/>
@@ -18,53 +18,56 @@
 <text class="m" x="26" y="24.0" font-size="9" text-anchor="end" dominant-baseline="central">60</text>
 <text class="m" x="26" y="12" font-size="9" text-anchor="end">ms</text>
 <text class="t" x="546" y="11" font-size="11" text-anchor="end" font-weight="600">Space battle, 640x360<tspan class="m" font-weight="400"> · ms per frame, lower is better · Shibela, Vega 8 iGPU</tspan></text>
-<path fill="url(#bar_o)" d="M31.5,196 V35.7 Q31.5,32.7 34.5,32.7 H57.8 Q60.8,32.7 60.8,35.7 V196 Z"><title>Blitz3D: 57.0 ms</title></path>
-<text class="t" x="46.1" y="29.7" font-size="8.5" text-anchor="middle">57.0</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(46.1,192) rotate(-90)">Blitz3D</text>
-<path fill="url(#bar_o)" d="M63.8,196 V66.3 Q63.8,63.3 66.8,63.3 H90.0 Q93.0,63.3 93.0,66.3 V196 Z"><title>Blitz3D (DxWrapper): 46.3 ms</title></path>
-<text class="t" x="78.4" y="60.3" font-size="8.5" text-anchor="middle">46.3</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(78.4,192) rotate(-90)">Blitz3D (DxWrapper)</text>
-<path fill="url(#bar_l)" d="M96.0,196 V159.7 Q96.0,156.7 99.0,156.7 H122.2 Q125.2,156.7 125.2,159.7 V196 Z"><title>2026.10.27.31154: 13.7 ms</title></path>
-<text class="t" x="110.6" y="153.7" font-size="8.5" text-anchor="middle">13.7</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(110.6,142.7) rotate(-90)">2026.10.27.31154</text>
-<path fill="url(#bar_l)" d="M128.2,196 V160.6 Q128.2,157.6 131.2,157.6 H154.5 Q157.5,157.6 157.5,160.6 V196 Z"><title>2026.10.28.19245: 13.4 ms</title></path>
-<text class="t" x="142.9" y="154.6" font-size="8.5" text-anchor="middle">13.4</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(142.9,143.6) rotate(-90)">2026.10.28.19245</text>
-<path fill="url(#bar_l)" d="M160.5,196 V158.5 Q160.5,155.5 163.5,155.5 H186.8 Q189.8,155.5 189.8,158.5 V196 Z"><title>2026.10.28.34905: 14.1 ms</title></path>
-<text class="t" x="175.1" y="152.5" font-size="8.5" text-anchor="middle">14.1</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(175.1,141.5) rotate(-90)">2026.10.28.34905</text>
-<path fill="url(#bar_l)" d="M192.8,196 V159.2 Q192.8,156.2 195.8,156.2 H219.0 Q222.0,156.2 222.0,159.2 V196 Z"><title>2026.10.29.33585: 13.9 ms</title></path>
-<text class="t" x="207.4" y="153.2" font-size="8.5" text-anchor="middle">13.9</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(207.4,142.2) rotate(-90)">2026.10.29.33585</text>
-<path fill="url(#bar_l)" d="M225.0,196 V158.4 Q225.0,155.4 228.0,155.4 H251.2 Q254.2,155.4 254.2,158.4 V196 Z"><title>2026.10.30.13322: 14.2 ms</title></path>
-<text class="t" x="239.6" y="152.4" font-size="8.5" text-anchor="middle">14.2</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(239.6,141.4) rotate(-90)">2026.10.30.13322</text>
-<path fill="url(#bar_l)" d="M257.2,196 V173.1 Q257.2,170.1 260.2,170.1 H283.5 Q286.5,170.1 286.5,173.1 V196 Z"><title>2026.10.31.19833: 9.0 ms</title></path>
-<text class="t" x="271.9" y="167.1" font-size="8.5" text-anchor="middle">9.0</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(271.9,156.1) rotate(-90)">2026.10.31.19833</text>
-<path fill="url(#bar_l)" d="M289.5,196 V173.1 Q289.5,170.1 292.5,170.1 H315.8 Q318.8,170.1 318.8,173.1 V196 Z"><title>2026.10.31.27086: 9.0 ms</title></path>
-<text class="t" x="304.1" y="167.1" font-size="8.5" text-anchor="middle">9.0</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(304.1,156.1) rotate(-90)">2026.10.31.27086</text>
-<path fill="url(#bar_l)" d="M321.8,196 V172.3 Q321.8,169.3 324.8,169.3 H348.0 Q351.0,169.3 351.0,172.3 V196 Z"><title>2026.11.1.3943: 9.3 ms</title></path>
-<text class="t" x="336.4" y="166.3" font-size="8.5" text-anchor="middle">9.3</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(336.4,155.3) rotate(-90)">2026.11.1.3943</text>
-<path fill="url(#bar_l)" d="M354.0,196 V173.5 Q354.0,170.5 357.0,170.5 H380.2 Q383.2,170.5 383.2,173.5 V196 Z"><title>2026.11.1.22077: 8.9 ms</title></path>
-<text class="t" x="368.6" y="167.5" font-size="8.5" text-anchor="middle">8.9</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(368.6,156.5) rotate(-90)">2026.11.1.22077</text>
-<path fill="url(#bar_l)" d="M386.2,196 V173.8 Q386.2,170.8 389.2,170.8 H412.5 Q415.5,170.8 415.5,173.8 V196 Z"><title>2026.11.5.19372: 8.8 ms</title></path>
-<text class="t" x="400.9" y="167.8" font-size="8.5" text-anchor="middle">8.8</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(400.9,156.8) rotate(-90)">2026.11.5.19372</text>
-<path fill="url(#bar_l)" d="M418.5,196 V173.3 Q418.5,170.3 421.5,170.3 H444.8 Q447.8,170.3 447.8,173.3 V196 Z"><title>2026.11.5.21454: 9.0 ms</title></path>
-<text class="t" x="433.1" y="167.3" font-size="8.5" text-anchor="middle">9.0</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(433.1,156.3) rotate(-90)">2026.11.5.21454</text>
-<path fill="url(#bar_l)" d="M450.8,196 V172.8 Q450.8,169.8 453.8,169.8 H477.0 Q480.0,169.8 480.0,172.8 V196 Z"><title>2026.11.5.22519: 9.2 ms</title></path>
-<text class="t" x="465.4" y="166.8" font-size="8.5" text-anchor="middle">9.2</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(465.4,155.8) rotate(-90)">2026.11.5.22519</text>
-<path fill="url(#bar_l)" d="M483.0,196 V171.4 Q483.0,168.4 486.0,168.4 H509.2 Q512.2,168.4 512.2,171.4 V196 Z"><title>2026.11.5.23019: 9.6 ms</title></path>
-<text class="t" x="497.6" y="165.4" font-size="8.5" text-anchor="middle">9.6</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(497.6,154.4) rotate(-90)">2026.11.5.23019</text>
-<path fill="url(#bar_l)" d="M515.2,196 V184.5 Q515.2,181.5 518.2,181.5 H541.5 Q544.5,181.5 544.5,184.5 V196 Z"><title>2026.11.27.28792: 5.0 ms</title></path>
-<text class="t" x="529.9" y="178.5" font-size="8.5" text-anchor="middle">5.0</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(529.9,167.5) rotate(-90)">2026.11.27.28792</text>
+<path fill="url(#bar_o)" d="M31.5,196 V35.7 Q31.5,32.7 34.5,32.7 H55.9 Q58.9,32.7 58.9,35.7 V196 Z"><title>Blitz3D: 57.0 ms</title></path>
+<text class="t" x="45.2" y="29.7" font-size="8.5" text-anchor="middle">57.0</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(45.2,192) rotate(-90)">Blitz3D</text>
+<path fill="url(#bar_o)" d="M61.9,196 V66.3 Q61.9,63.3 64.9,63.3 H86.2 Q89.2,63.3 89.2,66.3 V196 Z"><title>Blitz3D (DxWrapper): 46.3 ms</title></path>
+<text class="t" x="75.5" y="60.3" font-size="8.5" text-anchor="middle">46.3</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(75.5,192) rotate(-90)">Blitz3D (DxWrapper)</text>
+<path fill="url(#bar_l)" d="M92.2,196 V159.7 Q92.2,156.7 95.2,156.7 H116.6 Q119.6,156.7 119.6,159.7 V196 Z"><title>2026.10.27.31154: 13.7 ms</title></path>
+<text class="t" x="105.9" y="153.7" font-size="8.5" text-anchor="middle">13.7</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(105.9,142.7) rotate(-90)">2026.10.27.31154</text>
+<path fill="url(#bar_l)" d="M122.6,196 V160.6 Q122.6,157.6 125.6,157.6 H146.9 Q149.9,157.6 149.9,160.6 V196 Z"><title>2026.10.28.19245: 13.4 ms</title></path>
+<text class="t" x="136.2" y="154.6" font-size="8.5" text-anchor="middle">13.4</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(136.2,143.6) rotate(-90)">2026.10.28.19245</text>
+<path fill="url(#bar_l)" d="M152.9,196 V158.5 Q152.9,155.5 155.9,155.5 H177.3 Q180.3,155.5 180.3,158.5 V196 Z"><title>2026.10.28.34905: 14.1 ms</title></path>
+<text class="t" x="166.6" y="152.5" font-size="8.5" text-anchor="middle">14.1</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(166.6,141.5) rotate(-90)">2026.10.28.34905</text>
+<path fill="url(#bar_l)" d="M183.3,196 V159.2 Q183.3,156.2 186.3,156.2 H207.6 Q210.6,156.2 210.6,159.2 V196 Z"><title>2026.10.29.33585: 13.9 ms</title></path>
+<text class="t" x="196.9" y="153.2" font-size="8.5" text-anchor="middle">13.9</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(196.9,142.2) rotate(-90)">2026.10.29.33585</text>
+<path fill="url(#bar_l)" d="M213.6,196 V158.4 Q213.6,155.4 216.6,155.4 H238.0 Q241.0,155.4 241.0,158.4 V196 Z"><title>2026.10.30.13322: 14.2 ms</title></path>
+<text class="t" x="227.3" y="152.4" font-size="8.5" text-anchor="middle">14.2</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(227.3,141.4) rotate(-90)">2026.10.30.13322</text>
+<path fill="url(#bar_l)" d="M244.0,196 V173.1 Q244.0,170.1 247.0,170.1 H268.3 Q271.3,170.1 271.3,173.1 V196 Z"><title>2026.10.31.19833: 9.0 ms</title></path>
+<text class="t" x="257.6" y="167.1" font-size="8.5" text-anchor="middle">9.0</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(257.6,156.1) rotate(-90)">2026.10.31.19833</text>
+<path fill="url(#bar_l)" d="M274.3,196 V173.1 Q274.3,170.1 277.3,170.1 H298.7 Q301.7,170.1 301.7,173.1 V196 Z"><title>2026.10.31.27086: 9.0 ms</title></path>
+<text class="t" x="288.0" y="167.1" font-size="8.5" text-anchor="middle">9.0</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(288.0,156.1) rotate(-90)">2026.10.31.27086</text>
+<path fill="url(#bar_l)" d="M304.7,196 V172.3 Q304.7,169.3 307.7,169.3 H329.0 Q332.0,169.3 332.0,172.3 V196 Z"><title>2026.11.1.3943: 9.3 ms</title></path>
+<text class="t" x="318.4" y="166.3" font-size="8.5" text-anchor="middle">9.3</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(318.4,155.3) rotate(-90)">2026.11.1.3943</text>
+<path fill="url(#bar_l)" d="M335.0,196 V173.5 Q335.0,170.5 338.0,170.5 H359.4 Q362.4,170.5 362.4,173.5 V196 Z"><title>2026.11.1.22077: 8.9 ms</title></path>
+<text class="t" x="348.7" y="167.5" font-size="8.5" text-anchor="middle">8.9</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(348.7,156.5) rotate(-90)">2026.11.1.22077</text>
+<path fill="url(#bar_l)" d="M365.4,196 V173.8 Q365.4,170.8 368.4,170.8 H389.7 Q392.7,170.8 392.7,173.8 V196 Z"><title>2026.11.5.19372: 8.8 ms</title></path>
+<text class="t" x="379.1" y="167.8" font-size="8.5" text-anchor="middle">8.8</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(379.1,156.8) rotate(-90)">2026.11.5.19372</text>
+<path fill="url(#bar_l)" d="M395.7,196 V173.3 Q395.7,170.3 398.7,170.3 H420.1 Q423.1,170.3 423.1,173.3 V196 Z"><title>2026.11.5.21454: 9.0 ms</title></path>
+<text class="t" x="409.4" y="167.3" font-size="8.5" text-anchor="middle">9.0</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(409.4,156.3) rotate(-90)">2026.11.5.21454</text>
+<path fill="url(#bar_l)" d="M426.1,196 V172.8 Q426.1,169.8 429.1,169.8 H450.4 Q453.4,169.8 453.4,172.8 V196 Z"><title>2026.11.5.22519: 9.2 ms</title></path>
+<text class="t" x="439.8" y="166.8" font-size="8.5" text-anchor="middle">9.2</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(439.8,155.8) rotate(-90)">2026.11.5.22519</text>
+<path fill="url(#bar_l)" d="M456.4,196 V171.4 Q456.4,168.4 459.4,168.4 H480.8 Q483.8,168.4 483.8,171.4 V196 Z"><title>2026.11.5.23019: 9.6 ms</title></path>
+<text class="t" x="470.1" y="165.4" font-size="8.5" text-anchor="middle">9.6</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(470.1,154.4) rotate(-90)">2026.11.5.23019</text>
+<path fill="url(#bar_l)" d="M486.8,196 V184.5 Q486.8,181.5 489.8,181.5 H511.1 Q514.1,181.5 514.1,184.5 V196 Z"><title>2026.11.27.28792: 5.0 ms</title></path>
+<text class="t" x="500.5" y="178.5" font-size="8.5" text-anchor="middle">5.0</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(500.5,167.5) rotate(-90)">2026.11.27.28792</text>
+<path fill="url(#bar_l)" d="M517.1,196 V188.7 Q517.1,185.7 520.1,185.7 H541.5 Q544.5,185.7 544.5,188.7 V196 Z"><title>2026.12.4.25447: 3.6 ms</title></path>
+<text class="t" x="530.8" y="182.7" font-size="8.5" text-anchor="middle">3.6</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(530.8,171.7) rotate(-90)">2026.12.4.25447</text>
 <line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
 </svg>
