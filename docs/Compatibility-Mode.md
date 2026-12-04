@@ -52,10 +52,10 @@ blitzcc --compatibility game.bb
 
 ### Other pragmas
 
-Compatibility mode ignores every other feature pragma, in the main file and in included files (Xaymar, 4 Dec 2026).
-The original reads them as comments, so this mode does too. Each ignored one is the new warning `pragma-ignored`
-(level 1), once per file, so a library that asks for modern behaviour is pointed out. There is no `pragma-mismatch` in
-this mode.
+Compatibility mode doesn't switch anything on another feature pragma, in the main file or in included files,
+and each one is an error (Xaymar, 4 Dec 2026): a file that asks for modern behaviour was not
+written for the original, so a program that includes it can't build in this mode. The error names the pragma and that
+the program is in compatibility mode. There is no `pragma-mismatch` in this mode.
 
 Warning and error pragmas (`Wno-...`, `warning(push)`, `Werror=...`) keep working, as they don't change what the
 program does.
@@ -64,8 +64,8 @@ program does.
 
 `compatibility` and `modern` ask for opposite things, so they can't be combined (Xaymar, 4 Dec 2026):
 `--compatibility` together with `--modern` or any single modern feature option (`--field-defaults`, ...) is an error
-that names both. A `.blv` file (the BlitzLLVM dialect) can't be built in compatibility mode either. Inside the source
-the question doesn't come up: compatibility is the first pragma, and every later feature pragma is ignored.
+that names both. A `.blv` file (the BlitzLLVM dialect) can't be built in compatibility mode either. Inside the source,
+compatibility is the first pragma, and every later feature pragma is an error.
 
 ## Which original
 
@@ -184,12 +184,12 @@ way out. The improvements under *Improvements that stay* stay for it too.
 ## What else needs to know
 
 * **blitz-lsp**: completion offers `compatibility` after `;#pragma`; in this mode the extension errors and
-  `pragma-ignored` show up as diagnostics.
+  the errors of other feature pragmas show up as diagnostics.
 * **Wiki**: a new page `Compatibility-Mode`, linked from Modern Mode, Language Quirks and Installation. Every
   `@difference Extension:` line is covered by the extension check; every other `@difference` line says whether this
   mode restores it, or that it can't be restored.
-* **Tests**: CLI tests for the switch (command line, first pragma, misplaced pragma, pragma in an include, ignored
-  feature pragmas, warning pragmas still working, the modern conflict), an error test per extension group generated from
+* **Tests**: CLI tests for the switch (command line, first pragma, misplaced pragma, pragma in an include, other
+  feature pragmas as errors, warning pragmas still working, the modern conflict), an error test per extension group generated from
   the table, the Blitz3D and BlitzPlus targets, the flag masking, and a pixel test per behaviour that changes the
   picture.
 
@@ -197,7 +197,7 @@ way out. The improvements under *Improvements that stay* stay for it too.
 
 In this order, one PR each:
 
-1. The switch: `--compatibility`, the first pragma, `pragma-ignored`, the conflict with modern, `bb_set_compatibility`.
+1. The switch: `--compatibility`, the first pragma, other feature pragmas as errors, the conflict with modern, `bb_set_compatibility`.
 2. The command check: the generated `builtin_origins.inc`, the Blitz3D or BlitzPlus target, extended commands with too
    many arguments.
 3. The language extensions and the `-Wcompatibility` warnings as errors.
@@ -219,6 +219,6 @@ All by Xaymar, 4 Dec 2026:
 5. **blitz-recompiler**: compatibility mode by default, keeping the improvements that make sense (Dither, AntiAlias,
    W-buffer-like depth).
 6. **Performance features**: stay on.
-7. **Pragmas**: compatibility mode ignores the other pragmas, except warnings and errors. It must be the first pragma,
-   or set on the command line.
+7. **Pragmas**: compatibility mode doesn't take other feature pragmas; each one is an error. Warning and error
+   pragmas keep working. It must be the first pragma, or set on the command line; a misplaced one is an error.
 8. **Debug builds**: handle checks and loading or saving on the spot stay.
