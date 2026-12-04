@@ -139,4 +139,14 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 	}
 	return true;
 }
+void collision_physics_forget(int handle)
+{
+	if ((handle <= 0) || (uint32_t(handle) > caches.size) || !caches[uint32_t(handle) - 1]) {
+		return;
+	}
+	cache*& c = caches[uint32_t(handle) - 1];
+	drop(*c);
+	delete c;
+	c = nullptr;
+}
 } // namespace bb::collision
