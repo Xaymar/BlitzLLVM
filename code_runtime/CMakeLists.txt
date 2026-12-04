@@ -59,6 +59,7 @@ target_sources(blitzrt PRIVATE
 	"source/cpu.h"
 	"source/kernels.c"
 	"source/kernels.h"
+	"source/kernels.hpp"
 	"source/half.h"
 	"source/half.c"
 	"source/userlib.c"
