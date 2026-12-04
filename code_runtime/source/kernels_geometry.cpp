@@ -130,6 +130,44 @@ namespace bb {
 	}
 	BB_KERNEL_VERSIONS(fit_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* from, const float* scale, const float* to), (vertices, count, from, scale, to));
 
+	BB_KERNEL_BODY void smooth_normals_body(smooth_normals_job const* job)
+	{
+		vertex3d*       vertices = job->vertices;
+		const uint32_t* indices  = job->indices;
+		const uint32_t* group    = job->group;
+		float*          sums     = job->sums;
+		char*           hit      = job->hit;
+		for (uint32_t i = 0; i + 2 < job->index_count; i += 3) {
+			vertex3d &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
+			vector3   e1 = { b.x - a.x, b.y - a.y, b.z - a.z }, e2 = { c.x - a.x, c.y - a.y, c.z - a.z };
+			vector3   n  = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+			float     length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+			if (length <= 0.000001f) {
+				continue;
+			}
+			for (uint32_t corner : { indices[i], indices[i + 1], indices[i + 2] }) {
+				float* sum = sums + size_t(group[corner]) * 3;
+				sum[0] += n[0] / length;
+				sum[1] += n[1] / length;
+				sum[2] += n[2] / length;
+				hit[group[corner]] = 1;
+			}
+		}
+		for (uint32_t i = 0; i < job->count; i++) {
+			vertex3d& v = vertices[i];
+			vector3   n = { 0, 0, 0 };
+			if (hit[group[i]]) {
+				const float* sum = sums + size_t(group[i]) * 3;
+				n[0]             = sum[0];
+				n[1]             = sum[1];
+				n[2]             = sum[2];
+			}
+			normalize_inline(n);
+			v.set_normal(n);
+		}
+	}
+	BB_KERNEL_VERSIONS(smooth_normals, BB_KERNEL_USE_ALL, (smooth_normals_job const* job), (job));
+
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
 
@@ -169,4 +207,6 @@ namespace bb {
 		fit_vertices_kernel.with(tier)(vertices, count, from.data(), scale.data(), to.data());
 	}
 
+	void kernel_smooth_normals(smooth_normals_job const& job) { smooth_normals_kernel.best()(&job); }
+	void kernel_smooth_normals_with(int tier, smooth_normals_job const& job) { smooth_normals_kernel.with(tier)(&job); }
 }

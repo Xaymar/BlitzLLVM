@@ -257,35 +257,17 @@ namespace bb::scene {
 			}
 			group[keys[i].index] = groups;
 		}
-		std::vector<std::array<float, 3>> sums(count ? groups + 1 : 0, std::array<float, 3>{ 0, 0, 0 });
-		std::vector<char>                 hit(sums.size(), 0);
-		for (uint32_t i = 0; i + 2 < indices.size; i += 3) {
-			vertex3d &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
-			vector3 e1 = { b.x - a.x, b.y - a.y, b.z - a.z }, e2 = { c.x - a.x, c.y - a.y, c.z - a.z };
-			vector3 n = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
-			float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-			if (length <= 0.000001f) {
-				continue;
-			}
-			for (uint32_t corner : { indices[i], indices[i + 1], indices[i + 2] }) {
-				auto& sum = sums[group[corner]];
-				sum[0] += n[0] / length;
-				sum[1] += n[1] / length;
-				sum[2] += n[2] / length;
-				hit[group[corner]] = 1;
-			}
-		}
-		for (uint32_t i = 0; i < count; i++) {
-			vertex3d& v = vertices[i];
-			vector3 n = { 0, 0, 0 };
-			if (hit[group[i]]) {
-				n[0] = sums[group[i]][0];
-				n[1] = sums[group[i]][1];
-				n[2] = sums[group[i]][2];
-			}
-			length_normalize(n);
-			v.set_normal(n);
-		}
+		std::vector<float> sums(count ? size_t(groups + 1) * 3 : 0, 0.0f);
+		std::vector<char>  hit(count ? groups + 1 : 0, 0);
+		smooth_normals_job job = {};
+		job.vertices    = vertices.data;
+		job.count       = count;
+		job.indices     = indices.data;
+		job.index_count = indices.size;
+		job.group       = group.data();
+		job.sums        = sums.data();
+		job.hit         = hit.data();
+		kernel_smooth_normals(job);
 	}
 
 	int new_mesh(int parent)

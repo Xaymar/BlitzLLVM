@@ -52,4 +52,20 @@ namespace bb {
 	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
 	void kernel_fit_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
 
+	/**
+	 * UpdateNormals after the vertices are grouped by position (group[v], groups of them): adds the unit normal of every triangle to the
+	 * group of each of its corners, then gives every vertex the normalized sum of its group. sums (3 floats per group, zero) and hit
+	 * (one per group, zero) are scratch space.
+	 */
+	struct smooth_normals_job {
+		vertex3d*       vertices;
+		uint32_t        count;
+		const uint32_t* indices;
+		uint32_t        index_count;
+		const uint32_t* group;
+		float*          sums;
+		char*           hit;
+	};
+	void kernel_smooth_normals(smooth_normals_job const& job);
+	void kernel_smooth_normals_with(int tier, smooth_normals_job const& job);
 }

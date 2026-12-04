@@ -116,6 +116,44 @@ static void test_vertices(int tier, uint32_t count)
 	check(same_vertices(expected, actual), "fit_vertices", tier, count);
 }
 
+static void test_smooth_normals(int tier, uint32_t count)
+{
+	const std::vector<vertex3d> source = make_vertices(count);
+	// Groups as UpdateNormals makes them: the same number for the same position bits.
+	std::vector<uint32_t> group(count);
+	uint32_t              groups = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		group[i] = groups;
+		for (uint32_t j = 0; j < i; j++) {
+			if (source[j].x == source[i].x && source[j].y == source[i].y && source[j].z == source[i].z) {
+				group[i] = group[j];
+				break;
+			}
+		}
+		groups += (group[i] == groups) ? 1 : 0;
+	}
+	std::vector<uint32_t> indices(count ? (count * 2 / 3) * 3 : 0);
+	for (uint32_t& index : indices) {
+		index = next() % count;
+	}
+	std::vector<vertex3d> expected = source, actual = source;
+	for (int run = 0; run < 2; run++) {
+		std::vector<vertex3d>& vertices = run ? actual : expected;
+		std::vector<float>     sums(size_t(groups + 1) * 3, 0.0f);
+		std::vector<char>      hit(groups + 1, 0);
+		smooth_normals_job     job = {};
+		job.vertices               = vertices.data();
+		job.count                  = count;
+		job.indices                = indices.data();
+		job.index_count            = uint32_t(indices.size());
+		job.group                  = group.data();
+		job.sums                   = sums.data();
+		job.hit                    = hit.data();
+		kernel_smooth_normals_with(run ? tier : BB_KERNEL_SCALAR, job);
+	}
+	check(same_vertices(expected, actual), "smooth_normals", tier, count);
+}
+
 static void test_skin(int tier, uint32_t count)
 {
 	const uint32_t         bone_count = 1 + next() % 40;
@@ -182,6 +220,7 @@ int main()
 		std::printf("tier %s\n", bb_kernel_tier_name(tier));
 		for (uint32_t count = 0; count <= 70; count++) {
 			test_vertices(tier, count);
+			test_smooth_normals(tier, count);
 			test_skin(tier, count);
 			test_matrices(tier, count);
 		}
