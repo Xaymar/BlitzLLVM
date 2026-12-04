@@ -48,4 +48,8 @@ namespace bb {
 	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move);
 	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move);
 
+	/** FitMesh: position = (position - from) * scale + to, and the normal divided by scale and normalized again. */
+	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
+	void kernel_fit_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
+
 }

@@ -764,21 +764,7 @@ void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, floa
 	}
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vertex3d& vert = s->vertices[v];
-			float*    p    = &vert.x;
-			for (int k = 0; k < 3; k++) {
-				p[k] = (p[k] - from[k]) * scale[k] + to[k];
-			}
-			// A normal turns by the inverse of how the mesh is stretched.
-			vector3 n;
-			vert.get_normal(n.data());
-			n[0] /= scale[0];
-			n[1] /= scale[1];
-			n[2] /= scale[2];
-			length_normalize(n);
-			vert.set_normal(n);
-		}
+		kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
 		s->dirty       = true;
 		bb::surface_vertices_changed(*s);
 		s->bound_valid = false;
