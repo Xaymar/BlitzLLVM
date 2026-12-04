@@ -4,7 +4,8 @@
 # Unicode strings: the `$$` type
 
 Status: design for 2.2, all open questions decided by Xaymar (1 to 3 Dec 2026). Stage 1 (the compiler) is implemented, with
-the `$$` versions of `Print`, `Write` and `Chr`; the rest is tracked in [#929](https://github.com/Xaymar/BlitzLLVM/issues/929).
+the `$$` versions of `Print`, `Write` and `Chr`, and so are the `$$` versions of `Len`, `Left`, `Right`, `Mid`, `Instr`, `Asc`,
+`Replace`, `String` and `Trim` with the Byte* commands; the rest is tracked in [#929](https://github.com/Xaymar/BlitzLLVM/issues/929).
 `unicode-strings` stays part of `modern`, also after the other modern features were frozen for 2.2 (Xaymar, 4 Dec 2026).
 
 ## Why
@@ -110,8 +111,8 @@ The Byte* commands take `$` and `$$`; on a `$` they behave exactly like the clas
 ## Invalid UTF-8
 
 Text read from a binary file into a `$$` may not be valid UTF-8. It is kept lossless: each invalid byte counts as one
-character, `Asc` returns it as U+DC80 + byte (Python's "surrogateescape"), and `Chr$$(&HDC80 + byte)` writes the raw
-byte back.
+character, `Asc` returns it as U+DC00 + byte, so U+DC80 to U+DCFF (Python's "surrogateescape"), and `Chr$$($DC00 + byte)`
+writes the raw byte back.
 
 ## Storage and performance
 
