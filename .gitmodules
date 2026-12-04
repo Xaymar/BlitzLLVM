@@ -72,3 +72,7 @@
 	path = third_party/zlib-ng
 	url = https://github.com/zlib-ng/zlib-ng
 	shallow = true
+[submodule "third_party/zstd"]
+	path = third_party/zstd
+	url = https://github.com/facebook/zstd
+	shallow = true

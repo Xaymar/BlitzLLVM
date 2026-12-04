@@ -48,6 +48,7 @@ endif()
 #   BLITZ_SYSTEM_AUDIO_CODECS  opusfile (with libopus and libogg), which a bundled SDL3_mixer loads when the program plays such a file
 #   BLITZ_SYSTEM_FFMPEG        FFmpeg, which the runtime loads when the program opens a movie. Only when it is LGPL and has the decoders.
 #   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), linked to programs as a shared library
+#   BLITZ_SYSTEM_ZSTD          zstd, linked to programs as a shared library
 #
 # The libraries that programs link to are named in runtime/system-libraries.txt, which blitzcc passes to the linker. The packages that
 # provide them are registered for the dependencies of the packages (BLITZ_DEB_DEPENDS and BLITZ_DEB_RECOMMENDS, see the end of CMakeLists.txt).
@@ -57,7 +58,8 @@ set(BLITZ_SDL3_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3 that the runt
 set(BLITZ_SDL3_IMAGE_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3_image that the runtime builds with and works on")
 set(BLITZ_SDL3_MIXER_MINIMUM_VERSION 3.2.0 CACHE STRING "The oldest SDL3_mixer that the runtime builds with and works on")
 set(BLITZ_ZLIB_NG_MINIMUM_VERSION 2.1.0 CACHE STRING "The oldest zlib-ng that the runtime builds with and works on")
-foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG)
+set(BLITZ_ZSTD_MINIMUM_VERSION 1.5.0 CACHE STRING "The oldest zstd that the runtime builds with and works on")
+foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG ZSTD)
 	set(BLITZ_SYSTEM_${_OPTION} AUTO CACHE STRING "Use the system's ${_OPTION} instead of building it (AUTO, ON or OFF)")
 	set_property(CACHE BLITZ_SYSTEM_${_OPTION} PROPERTY STRINGS AUTO ON OFF)
 endforeach()
@@ -355,7 +357,7 @@ endif()
 # How many compiler processes the dependencies may use at once in total: the build of FFmpeg and the build of the other dependencies run at the
 # same time (see blitz_start_ffmpeg), and share them. Every build tool is limited to its share, so the machine is not given more than it has.
 cmake_host_system_information(RESULT _CORES QUERY NUMBER_OF_LOGICAL_CORES)
-set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, FFmpeg) uses at once, in total")
+set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, zstd, FFmpeg) uses at once, in total")
 if(NOT BLITZLLVM_DEPENDENCY_JOBS MATCHES "^[1-9][0-9]*$")
 	message(FATAL_ERROR "BLITZLLVM_DEPENDENCY_JOBS has to be a number of at least 1, not '${BLITZLLVM_DEPENDENCY_JOBS}'.")
 endif()
@@ -932,6 +934,44 @@ else()
 	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/LICENSE.md" DESTINATION "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
 endif()
 
+# zstd compresses and decompresses format 2 of CompressBank and DecompressBank. A static library without its programs, the legacy formats
+# and threads; its decoder picks BMI2 code when the program starts.
+blitz_system_library(_SYSTEM_ZSTD ZSTD "libzstd >= ${BLITZ_ZSTD_MINIMUM_VERSION}")
+if(_SYSTEM_ZSTD AND BLITZ_SYSTEM_ZSTD STREQUAL "AUTO")
+	# A zstd that was built from source may install its pkg-config file with only the static library (the GitHub Linux runners have one in
+	# /usr/lib): programs need the shared one, so AUTO takes the bundled copy then.
+	execute_process(COMMAND "${PKG_CONFIG_EXECUTABLE}" --variable=libdir libzstd OUTPUT_VARIABLE _ZSTD_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+	if(NOT EXISTS "${_ZSTD_LIBDIR}/libzstd.so")
+		message(STATUS "No shared system ZSTD ('${_ZSTD_LIBDIR}/libzstd.so' is missing), building the bundled copy")
+		set(_SYSTEM_ZSTD OFF)
+	endif()
+endif()
+if(_SYSTEM_ZSTD)
+	message(STATUS "Using the system's zstd")
+	blitz_register_system_library(LINKED libzstd zstd _SONAME)
+	list(APPEND _SYSTEM_LIBRARIES "-l:${_SONAME}")
+	set(_ZSTD_LIBRARY "")
+else()
+	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/zstd/build/cmake/CMakeLists.txt")
+		message(FATAL_ERROR "The submodule 'third_party/zstd' is missing, run 'git submodule update --init' first.")
+	endif()
+	blitz_dependency(ZSTD zstd/build/cmake
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=OFF -DZSTD_BUILD_SHARED=OFF -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_PROGRAMS=OFF
+			-DZSTD_BUILD_TESTS=OFF -DZSTD_BUILD_CONTRIB=OFF -DZSTD_LEGACY_SUPPORT=OFF -DZSTD_MULTITHREAD_SUPPORT=OFF -DBUILD_TESTING=OFF
+		BUILD_ARGS --config Release
+		INSTALL_ARGS --config Release
+	)
+	# MSVC names the static library zstd_static.lib, everything else (MinGW too) libzstd.a.
+	file(GLOB _ZSTD_LIBRARY "${ZSTD_INSTALL_PATH}/lib/libzstd.a" "${ZSTD_INSTALL_PATH}/lib/zstd_static.lib")
+	if(NOT _ZSTD_LIBRARY)
+		message(FATAL_ERROR "zstd did not install its static library in '${ZSTD_INSTALL_PATH}/lib'.")
+	endif()
+	list(GET _ZSTD_LIBRARY 0 _ZSTD_LIBRARY)
+	# zstd does not install its license (BSD; it is also offered under GPLv2, which is not the one used), which has to be shipped with programs.
+	file(MAKE_DIRECTORY "${ZSTD_INSTALL_PATH}/share/licenses/zstd")
+	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zstd/LICENSE" DESTINATION "${ZSTD_INSTALL_PATH}/share/licenses/zstd")
+endif()
+
 # The dependencies that CMake builds are done, the environment is the one of the rest of the configuration again.
 set(ENV{CMAKE_BUILD_PARALLEL_LEVEL} "${_ENV_BUILD_PARALLEL_LEVEL}")
 if(NOT _ENV_BUILD_PARALLEL_LEVEL)
@@ -1099,6 +1139,12 @@ if(NOT _SYSTEM_ZLIB_NG)
 	list(APPEND BLITZRT_LIBRARIES "${_ZLIB_NG_LIBRARY}")
 	list(APPEND BLITZRT_LICENSES "${ZLIB_NG_INSTALL_PATH}/share/licenses")
 	list(APPEND BLITZRT_REQUIRED_LICENSES zlib-ng/LICENSE.md)
+endif()
+if(NOT _SYSTEM_ZSTD)
+	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZSTD_INSTALL_PATH}/include")
+	list(APPEND BLITZRT_LIBRARIES "${_ZSTD_LIBRARY}")
+	list(APPEND BLITZRT_LICENSES "${ZSTD_INSTALL_PATH}/share/licenses")
+	list(APPEND BLITZRT_REQUIRED_LICENSES zstd/LICENSE)
 endif()
 foreach(_LIBRARY IN LISTS BLITZRT_LIBRARIES)
 	if(NOT EXISTS "${_LIBRARY}")
