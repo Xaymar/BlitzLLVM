@@ -799,6 +799,32 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c --forbid-gosub "${WORK}/compat_only.bb")
 	expect_fail("compat_only.bb:1:10: error: The main file asks for compatibility mode, which can't be combined with the modern feature 'forbid-gosub'")
 
+	# Only the commands of the original are allowed, with no more arguments than it takes: Blitz3D, or BlitzPlus with --blitzplus.
+	file(WRITE "${WORK}/b3d.bb" "Graphics3D 320, 240, 0, 2\nIf KeyDown(1) Then Print Len(\"a\")\nEnd\n")
+	blitzcc(-c --compatibility "${WORK}/b3d.bb")
+	expect_ok()
+	file(WRITE "${WORK}/extension.bb" "Graphics3D 320, 240, 0, 2\nworld = CreatePhysicsWorld()\n")
+	blitzcc(-c --compatibility "${WORK}/extension.bb")
+	expect_fail("extension.bb:2:9: error: 'CreatePhysicsWorld' is a BlitzLLVM extension, the original Blitz3D doesn't have it (compatibility mode).")
+	blitzcc(-c "${WORK}/extension.bb")
+	expect_ok()
+	file(WRITE "${WORK}/extra_argument.bb" "Graphics 320, 240, 0, 2, 1\n")
+	blitzcc(-c --compatibility "${WORK}/extra_argument.bb")
+	expect_fail("extra_argument.bb:1:1: error: 'Graphics' takes 4 arguments in the original Blitz3D, the others are a BlitzLLVM extension (compatibility mode).")
+	file(WRITE "${WORK}/plus_command.bb" "w = CreateWindow(\"x\", 0, 0, 100, 100)\n")
+	blitzcc(-c --compatibility "${WORK}/plus_command.bb")
+	expect_fail("plus_command.bb:1:5: error: 'CreateWindow' is a command of BlitzPlus, the original Blitz3D doesn't have it (compatibility mode checks against Blitz3D, --blitzplus checks against BlitzPlus).")
+	blitzcc(-c --compatibility --blitzplus "${WORK}/plus_command.bb")
+	expect_ok()
+	blitzcc(-c --compatibility --blitzplus "${WORK}/b3d.bb")
+	expect_fail("b3d.bb:1:1: error: 'Graphics3D' is a command of Blitz3D, the original BlitzPlus doesn't have it (compatibility mode checks against BlitzPlus).")
+	# A command that the program declares in a .decls is a call of that library for the original, also where BlitzLLVM has one of that name.
+	file(WRITE "${WORK}/decls.bb" "If OpenClipboard(0) Then CloseClipboard()\n")
+	blitzcc(-c --compatibility --userlibs-dir "${TESTS}/clipboard/userlibs" "${WORK}/decls.bb")
+	expect_ok()
+	blitzcc(-c --compatibility "${WORK}/decls.bb")
+	expect_fail("'OpenClipboard' is a BlitzLLVM extension")
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a
