@@ -17,6 +17,7 @@
 #include <ctype.h>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "types.hpp"
 #include "util.hpp"
@@ -48,6 +49,31 @@ namespace blitz::compiler_detail {
 #include "builtins.inc"
 	};
 
+	// The UnicodeString ($$) versions of builtins, with the same name as the one in `builtins` and the same number of parameters.
+	// Only programs with the unicode-strings feature get them. A call takes one when it ends in $$ (Chr$$(8364)), or when an argument
+	// that the builtin takes as a String is a UnicodeString (Print name$$).
+	inline const builtin unicode_builtins[] = {
+#include "builtins_unicode.inc"
+	};
+
+	// The UnicodeString versions of a builtin, by its name in any case.
+	inline std::vector<builtin const*> find_unicode_builtins(std::string const& name)
+	{
+		static const std::unordered_multimap<std::string, builtin const*> by_name = [] {
+			std::unordered_multimap<std::string, builtin const*> map;
+			for (auto const& entry : unicode_builtins) {
+				map.emplace(lower(entry.name), &entry);
+			}
+			return map;
+		}();
+		std::vector<builtin const*> found;
+		auto                        range = by_name.equal_range(lower(name));
+		for (auto it = range.first; it != range.second; ++it) {
+			found.push_back(it->second);
+		}
+		return found;
+	}
+
 	// Finds a builtin by its name in any case, such as loadtexture or LoadTexture.
 	inline builtin const* find_builtin(std::string const& name)
 	{
@@ -63,7 +89,7 @@ namespace blitz::compiler_detail {
 	}
 
 	// The codes of the tables of built-in functions: v nothing, b Int8, B UInt8, h Int16, H UInt16, i Int32, I UInt32, l Int64,
-	// u UInt64, x Float16, f Float32, d Float64, s String. The table of user libraries also uses p for a pointer.
+	// u UInt64, x Float16, f Float32, d Float64, s String, S UnicodeString. The table of user libraries also uses p for a pointer.
 	// The table of built-in functions has X, O and F for an Out parameter of type Float16, Int32 and Float32: it is the address of a variable
 	// that the function writes to (a uint16_t* with the 16 bits, an int32_t*, a float*), or null if the argument was left out. An In
 	// Float16 (x) is passed as its 16 bits in a uint32_t.
@@ -105,6 +131,8 @@ namespace blitz::compiler_detail {
 			return type::FLOAT64;
 		case 's':
 			return type::STRING;
+		case 'S':
+			return type::USTRING;
 		default:
 			return type::UNKNOWN;
 		}
@@ -128,7 +156,7 @@ namespace blitz::compiler_detail {
 
 	inline char type_code(type t)
 	{
-		for (char c : { 'b', 'B', 'h', 'H', 'i', 'I', 'l', 'u', 'x', 'f', 'd', 's' }) {
+		for (char c : { 'b', 'B', 'h', 'H', 'i', 'I', 'l', 'u', 'x', 'f', 'd', 's', 'S' }) {
 			if (builtin_type(c) == t) {
 				return c;
 			}
