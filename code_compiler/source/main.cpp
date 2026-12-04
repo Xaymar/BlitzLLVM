@@ -216,7 +216,7 @@ namespace {
 				  << "                        -O0 and -d always use off.\n"
 				  << "  --no-runtime-inline   The same as --runtime-lto off.\n"
 				  << "  --cache-dir <dir>     Where the compiled runtime and the cache of the linker are kept. Defaults to $BLITZLLVM_CACHE_DIR, then\n"
-				  << "                        the cache folder of the user (%LOCALAPPDATA%\\BlitzLLVM\\Cache, ~/.cache/blitzllvm).\n"
+				  << "                        the cache folder of the user (AppData\\LocalLow\\Xaymar\\BlitzLLVM, ~/.cache/Xaymar/BlitzLLVM).\n"
 				  << "  --prepare-runtime     Compile the runtime into the cache for this clang and target (what the first build does by itself).\n"
 				  << "                        Without a source file, nothing else is done.\n"
 				  << "  --clear-cache         Delete the compiled runtimes and the cache of the linker.\n"
@@ -800,6 +800,7 @@ static int compiler_main(int argc, char** argv)
 		}
 		if (opt.cache_dir.empty()) {
 			opt.cache_dir = blitz::runtime_cache::default_cache_dir();
+			blitz::runtime_cache::remove_old_cache(opt.cache_dir);
 		}
 		if (opt.clear_cache) {
 			std::string error;

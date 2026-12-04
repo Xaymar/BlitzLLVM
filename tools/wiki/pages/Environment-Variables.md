@@ -120,7 +120,7 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | What it does |
 |---|---|
-| `BLITZLLVM_CACHE_DIR` | Where `blitzcc` keeps the runtime it compiled with your clang and the code the linker made, instead of the cache folder of the user (`%LOCALAPPDATA%\BlitzLLVM\Cache` on Windows, `~/.cache/blitzllvm` on Linux). The same as `--cache-dir`. |
+| `BLITZLLVM_CACHE_DIR` | Where `blitzcc` keeps the runtime it compiled with your clang and the code the linker made, instead of the cache folder of the user (`%USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM` on Windows, `~/.cache/Xaymar/BlitzLLVM` on Linux, `~/Library/Caches/Xaymar/BlitzLLVM` on macOS). The same as `--cache-dir`. |
 | `BLITZLLVM_CC` | The C compiler `blitzcc` hands the program to. |
 | `BLITZLLVM_HARDENING=0` | Leaves out the hardening flags that `blitzcc` gives the C compiler for Linux and macOS programs (stack protector, `_FORTIFY_SOURCE`, read-only relocations, control flow protection). |
 | `BLITZLLVM_RUNTIME_LTO` | How much of the runtime is optimized together with the program when `--runtime-lto` is not given: `cached` (the default: all of it, compiled once by your clang into the cache, so that the program can inline the commands it calls), `inline` (only the hot parts of strings, banks and types) or `off` (`0` is the same), the fastest build. |

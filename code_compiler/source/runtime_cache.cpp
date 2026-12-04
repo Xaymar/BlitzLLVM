@@ -10,6 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 #include "runtime_cache.hpp"
+#include "user_folders.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -529,24 +530,23 @@ namespace blitz::runtime_cache {
 		if (const char* env = std::getenv("BLITZLLVM_CACHE_DIR"); env && *env) {
 			return env;
 		}
-#if defined(_WIN32)
-		if (const char* env = std::getenv("LOCALAPPDATA"); env && *env) {
-			return std::filesystem::path(env) / "BlitzLLVM" / "Cache";
-		}
-#elif defined(__APPLE__)
-		if (const char* env = std::getenv("HOME"); env && *env) {
-			return std::filesystem::path(env) / "Library" / "Caches" / "BlitzLLVM";
-		}
-#else
-		if (const char* env = std::getenv("XDG_CACHE_HOME"); env && *env) {
-			return std::filesystem::path(env) / "blitzllvm";
-		}
-		if (const char* env = std::getenv("HOME"); env && *env) {
-			return std::filesystem::path(env) / ".cache" / "blitzllvm";
-		}
-#endif
+		return blitz::user_folders::cache();
+	}
+
+	void remove_old_cache(std::filesystem::path const& current)
+	{
+		auto old = blitz::user_folders::old_cache();
 		std::error_code ec;
-		return std::filesystem::temp_directory_path(ec) / "blitzllvm-cache";
+		if (old.empty() || !std::filesystem::is_directory(old, ec) || std::filesystem::equivalent(old, current, ec)) {
+			return;
+		}
+		// Only what blitzcc put there, and the folder once it is empty: anything else in it is not ours to delete.
+		std::string error;
+		clear(old, error);
+		std::filesystem::remove(old, ec);
+#if defined(_WIN32)
+		std::filesystem::remove(old.parent_path(), ec); // %LOCALAPPDATA%\BlitzLLVM, which held nothing but the cache.
+#endif
 	}
 
 	std::vector<std::string> codegen_flags(std::vector<std::string> const& command)

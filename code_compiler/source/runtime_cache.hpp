@@ -36,8 +36,12 @@ namespace blitz::runtime_cache {
 		std::string              key;
 	};
 
-	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %LOCALAPPDATA%\BlitzLLVM\Cache, ~/Library/Caches/BlitzLLVM, $XDG_CACHE_HOME/blitzllvm. */
+	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM, ~/Library/Caches/Xaymar/BlitzLLVM, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (see user_folders::cache). */
 	std::filesystem::path default_cache_dir();
+
+	/** Deletes the cache that blitzcc kept before 2.1 in the cache folder of the user itself (user_folders::old_cache), unless that is
+	 *  current: its runtime and thinlto folders, then the folder if nothing else is in it. Errors are ignored. */
+	void remove_old_cache(std::filesystem::path const& current);
 
 	/** The arguments of a command line for clang that change the code it makes for the runtime as well: the target, the sysroot, -march and the like, hardening. */
 	std::vector<std::string> codegen_flags(std::vector<std::string> const& command);
