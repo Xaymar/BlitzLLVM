@@ -128,6 +128,7 @@ namespace {
 		bool                               forbid_lossy_strings = false; // --forbid-lossy-strings
 		bool                               forbid_function_globals = false; // --forbid-function-globals
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
+		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
 		bool                     dump_native  = false; // --dump-keywords
@@ -204,6 +205,10 @@ namespace {
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
+				  << "  --compatibility       Build the program like the original would (compatibility mode), like ;#pragma compatibility as the\n"
+				  << "                        first pragma of the main file. Can't be combined with --modern or a modern feature, and every\n"
+				  << "                        other feature pragma is an error in it. --no-compatibility turns it off again. See\n"
+				  << "                        docs/Compatibility-Mode.md.\n"
 				  << "  --blitzplus           Run the program like BlitzPlus did: Graphics and EndGraphics keep the images and fonts, which the\n"
 				  << "                        original Blitz3D frees. Programs written for BlitzPlus need it when they draw images made before Graphics.\n"
 				  << "  --profile             Let the program time the parts of the runtime (UpdateWorld, RenderWorld, CopyRect, Flip, ...), which BLITZLLVM_PROFILE_FPS=1 reports\n"
@@ -698,6 +703,8 @@ namespace {
 				opt.forbid_lossy_strings = (arg[2] != 'n');
 				opt.forbid_function_globals = (arg[2] != 'n');
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
+				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
@@ -840,6 +847,22 @@ static int compiler_main(int argc, char** argv)
 			return 0;
 		}
 
+		// Compatibility mode builds like the original, and the modern features ask for the opposite.
+		if (opt.compatibility) {
+			std::pair<bool, char const*> const modern[] = {
+				{ opt.sane_order, "--sane-evaluation-order" },       { opt.field_defaults, "--field-defaults" },
+				{ opt.entity_overrides, "--entity-overrides" },      { opt.forbid_gosub, "--forbid-gosub" },
+				{ opt.forbid_main_return, "--forbid-main-return" },  { opt.forbid_loop_goto, "--forbid-loop-goto" },
+				{ opt.forbid_lossy_strings, "--forbid-lossy-strings" }, { opt.forbid_function_globals, "--forbid-function-globals" },
+				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
+			};
+			for (auto const& [on, name] : modern) {
+				if (on) {
+					throw std::runtime_error(std::string("--compatibility can't be combined with ") + name + " (or --modern): compatibility mode builds the program like the original.");
+				}
+			}
+		}
+
 		// A debug build isn't optimized, so that it can be followed in a debugger.
 		if (opt.debug) {
 			opt.optimization = "-O0";
@@ -915,6 +938,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_lossy_strings  = opt.forbid_lossy_strings;
 			compiler.forbid_function_globals = opt.forbid_function_globals;
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
+			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
 			// x86 rounds with SSE4.1, which the generic target does not have. A program built for a newer processor (-march, -mcpu,
