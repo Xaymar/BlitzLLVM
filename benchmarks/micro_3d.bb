@@ -35,6 +35,7 @@ Dim MicroGrid(99)
 Dim MicroBalls(99)
 Dim MicroCubes(10000)
 Dim MicroTextures(10000)
+Dim MicroBones(63)
 Global MicroMesh = 0
 Global MicroSurface = 0
 For i = 0 To 4095
@@ -50,6 +51,8 @@ Entity_Position()
 Entity_Move()
 Entity_Turn()
 Entity_Rotate()
+Entity_TurnAllAxes()
+Entity_TurnThenMove()
 Entity_Translate()
 Entity_Scale()
 Entity_XLocal()
@@ -57,6 +60,7 @@ Entity_XGlobal()
 Entity_MoveThenXGlobal()
 Entity_MoveParentThenChildX()
 Entity_Pitch()
+Entity_YawLocal()
 Entity_Distance()
 Entity_DeltaYaw()
 Entity_Point()
@@ -131,6 +135,9 @@ Pick_Entity()
 Pick_Moving()
 Collide_UpdateWorld()
 
+; Animation
+Anim_SetAnimTime()
+
 ; RenderWorld and Flip
 Render_Frame(0, 0)
 Render_Frame(100, 0)
@@ -141,6 +148,8 @@ Render_Frame(1000, 1)
 Render_World(1000, 1)
 Render_World(10000, 0)
 Render_World(10000, 1)
+; Every cube turned before each RenderWorld, so that every matrix is made again.
+Render_TurnWorld(1000)
 
 MicroEnd()
 
@@ -225,6 +234,30 @@ Function Entity_Rotate()
 	RotateEntity MicroPivot, 0, 0, 0
 End Function
 
+; A turn about more than one axis.
+Function Entity_TurnAllAxes()
+	If Not MicroCase("entity/turnentity-all-axes") Then Return
+	While MicroRun()
+		For i = 1 To MicroN
+			TurnEntity MicroPivot, MicroHalf#, MicroHalf#, MicroHalf#
+		Next
+	Wend
+	RotateEntity MicroPivot, 0, 0, 0
+End Function
+
+; A turn and a step forward, which needs the rotation matrix of the new turn each time.
+Function Entity_TurnThenMove()
+	If Not MicroCase("entity/turn-then-moveentity") Then Return
+	While MicroRun()
+		For i = 1 To MicroN
+			TurnEntity MicroPivot, 0, MicroHalf#, 0
+			MoveEntity MicroPivot, 0, 0, MicroHalf#
+		Next
+	Wend
+	RotateEntity MicroPivot, 0, 0, 0
+	PositionEntity MicroPivot, 0, 0, 0
+End Function
+
 Function Entity_Translate()
 	If Not MicroCase("entity/translateentity") Then Return
 	While MicroRun()
@@ -304,6 +337,19 @@ Function Entity_Pitch()
 		Next
 	Wend
 	RotateEntity MicroChild, 0, 0, 0
+	MicroSinkF = MicroSinkF + s
+End Function
+
+Function Entity_YawLocal()
+	If Not MicroCase("entity/entityyaw-local") Then Return
+	TurnEntity MicroPivot, 10, 20, 30
+	s# = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			s = s + EntityYaw(MicroPivot)
+		Next
+	Wend
+	RotateEntity MicroPivot, 0, 0, 0
 	MicroSinkF = MicroSinkF + s
 End Function
 
@@ -1033,10 +1079,53 @@ Function MicroFreeCubes(count, textured)
 	Next
 End Function
 
+; Per RenderWorld, without Flip, with every cube turned before it.
+Function Render_TurnWorld(count)
+	If Not MicroCase("render/turn-renderworld-" + count + "-cubes") Then Return
+	MicroMakeCubes count, 0
+	MicroFlip = 1
+	While MicroRun()
+		For i = 1 To MicroN
+			For j = 0 To count - 1
+				TurnEntity MicroCubes(j), 0, 1, 0
+			Next
+			RenderWorld
+		Next
+	Wend
+	MicroFreeCubes count, 0
+End Function
+
 Function MicroCubesName$(what$, count, textured)
 	name$ = "render/" + what$ + "-" + count + "-cubes"
 	If textured Then name$ = name$ + "-textured"
 	Return name$
+End Function
+
+; Animation keys of turns on a chain of 64 pivots, set to a new time each pass: every node gets a new rotation.
+Function Anim_SetAnimTime()
+	If Not MicroCase("anim/setanimtime-64-nodes") Then Return
+	root = CreatePivot()
+	parent = root
+	For i = 0 To 63
+		MicroBones(i) = CreatePivot(parent)
+		parent = MicroBones(i)
+	Next
+	SetAnimKey root, 0
+	For i = 0 To 63
+		SetAnimKey MicroBones(i), 0
+	Next
+	For i = 0 To 63
+		RotateEntity MicroBones(i), i, 2 * i, 3 * i
+		SetAnimKey MicroBones(i), 100
+	Next
+	SetAnimKey root, 100
+	seq = AddAnimSeq(root, 100)
+	While MicroRun()
+		For i = 1 To MicroN
+			SetAnimTime root, (i And 63) + MicroHalf#, seq
+		Next
+	Wend
+	FreeEntity root
 End Function
 
 ; Per frame: RenderWorld and Flip 0.
