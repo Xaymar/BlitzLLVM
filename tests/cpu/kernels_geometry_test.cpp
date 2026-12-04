@@ -109,6 +109,11 @@ static void test_vertices(int tier, uint32_t count)
 	kernel_move_vertices_with(tier, actual.data(), count, a);
 	check(same_vertices(expected, actual), "move_vertices", tier, count);
 
+	const vector3 from = { number(), number(), number() }, scale = { number() + 2.0f, number() - 3.0f, 0.25f }, to = { number(), number(), number() };
+	expected = actual = source;
+	kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, from, scale, to);
+	kernel_fit_vertices_with(tier, actual.data(), count, from, scale, to);
+	check(same_vertices(expected, actual), "fit_vertices", tier, count);
 }
 
 static void test_skin(int tier, uint32_t count)
