@@ -15,15 +15,18 @@
 //
 //   0  a zlib stream (RFC 1950), made and read by zlib-ng. Skipping the 4 bytes gives a stream that every zlib reads.
 //   1  an LZ4 block (the block format of LZ4, without the frame around it), for data that is compressed many times a second.
+//   2  a zstd frame (RFC 8878) with a checksum, made and read by zstd, at zstd's own levels. Faster than format 0 at the same or a better size, and the format
+//      to pick when the data does not have to be read by a zlib. Skipping the 4 bytes gives a frame that every zstd reads.
 //
 // Decompressing never trusts the data: the size has to be possible for the length of the stream (deflate gives at most 1032 bytes for
-// each byte, LZ4 at most 255) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
+// each byte, LZ4 at most 255, zstd at most 32768) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
 // anything, so a broken or hostile stream gives 0 instead of a bank, and never writes outside the bank it fills.
 
 #include "runtime_internal.h"
 #include "memory.h"
 
 #include <zlib-ng.h>
+#include <zstd.h>
 
 #include <bit>
 #include <cstdint>
@@ -41,7 +44,8 @@ namespace {
 	constexpr uint32_t max_size     = 256u * 1024 * 1024; // Like the .x loader: far more than a program sends, far less than all memory.
 	constexpr int      format_zlib  = 0;
 	constexpr int      format_lz4   = 1;
-	constexpr int      format_count = 2;
+	constexpr int      format_zstd  = 2;
+	constexpr int      format_count = 3;
 
 	[[noreturn]] void fail(const char* command, const char* what)
 	{
@@ -309,22 +313,62 @@ namespace {
 		zng_inflateEnd(&stream);
 		return ok;
 	}
+
+	////////////////////////////////////////////////////////////////////////////
+	// zstd
+	////////////////////////////////////////////////////////////////////////////
+	// A frame with the size of the data and a checksum (XXH64, 4 bytes), so that a changed byte is found like with zlib. 0 on failure.
+	size_t zstd_compress(const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
+	{
+		ZSTD_CCtx* context = ZSTD_createCCtx();
+		if (!context) {
+			return 0;
+		}
+		size_t length = ZSTD_CCtx_setParameter(context, ZSTD_c_compressionLevel, level);
+		if (!ZSTD_isError(length)) {
+			length = ZSTD_CCtx_setParameter(context, ZSTD_c_checksumFlag, 1);
+		}
+		if (!ZSTD_isError(length)) {
+			length = ZSTD_compress2(context, out, capacity, src, size);
+		}
+		ZSTD_freeCCtx(context);
+		return ZSTD_isError(length) ? 0 : length;
+	}
+
+	bool zstd_decompress(const uint8_t* src, size_t length, uint8_t* out, size_t size)
+	{
+		// The frame says its size too: it has to be the same, which also turns away anything that is not a single zstd frame.
+		if (ZSTD_getFrameContentSize(src, length) != size) {
+			return false;
+		}
+		// ZSTD_decompress reads every frame up to the end of the data, so data after the frame is an error as well; it checks the checksum.
+		return ZSTD_decompress(out, size, src, length) == size;
+	}
 } // namespace
 
 extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format)
 {
 	const char* command = "CompressBank";
 	if ((format < 0) || (format >= format_count)) {
-		fail(command, "the format has to be 0 (zlib) or 1 (LZ4).");
+		fail(command, "the format has to be 0 (zlib), 1 (LZ4) or 2 (zstd).");
 	}
-	if ((level < 0) || (level > 9)) {
+	// zstd takes its own levels as they are: 1 to 22, 0 for its default (3), and negative levels that trade size for even more speed.
+	if (format == format_zstd) {
+		if ((level < ZSTD_minCLevel()) || (level > ZSTD_maxCLevel())) {
+			char what[64];
+			snprintf(what, sizeof(what), "the level of zstd has to be from %d to %d.", ZSTD_minCLevel(), ZSTD_maxCLevel());
+			fail(command, what);
+		}
+	} else if ((level < 0) || (level > 9)) {
 		fail(command, "the level has to be from 0 to 9.");
 	}
 	const uint8_t* src = bank_range(command, bank, offset, count);
 	if (uint32_t(count) > max_size) {
 		fail(command, "the data is bigger than 256 MiB, which DecompressBank refuses.");
 	}
-	size_t bound = (format == format_zlib) ? zng_compressBound(size_t(count)) : lz4_bound(size_t(count));
+	size_t bound = (format == format_zlib)  ? zng_compressBound(size_t(count))
+	               : (format == format_zstd) ? ZSTD_compressBound(size_t(count))
+	                                         : lz4_bound(size_t(count));
 	auto*  work  = static_cast<uint8_t*>(bb_malloc(header_size + bound));
 	if (!work) {
 		bb_runtime_error("Out of memory.");
@@ -332,6 +376,12 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	size_t length = bound;
 	if (format == format_zlib) {
 		if (zng_compress2(work + header_size, &length, src, size_t(count), level) != Z_OK) {
+			bb_free(work);
+			bb_runtime_error("Out of memory.");
+		}
+	} else if (format == format_zstd) {
+		length = zstd_compress(src, size_t(count), work + header_size, bound, level);
+		if (length == 0) { // With room for the bound, only a failed allocation is left.
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
 		}
@@ -355,7 +405,7 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 {
 	const char* command = "DecompressBank";
 	if ((format < 0) || (format >= format_count)) {
-		fail(command, "the format has to be 0 (zlib) or 1 (LZ4).");
+		fail(command, "the format has to be 0 (zlib), 1 (LZ4) or 2 (zstd).");
 	}
 	const uint8_t* src = bank_range(command, bank, offset, count);
 	if (uint32_t(count) < header_size + 1) {
@@ -363,8 +413,11 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	}
 	uint32_t size   = get32(src);
 	size_t   length = size_t(count) - header_size;
-	// The most that the stream can give: deflate repeats at most 258 bytes for every 2 bits, LZ4 at most 255 bytes for every byte.
-	uint64_t most = (format == format_zlib) ? uint64_t(length) * 1032 : uint64_t(length) * 255 + 16;
+	// The most that the stream can give: deflate repeats at most 258 bytes for every 2 bits, LZ4 at most 255 bytes for every byte, and zstd
+	// at most a block of 128 KiB for every 4 bytes (an RLE block: 3 bytes of header and the byte to repeat).
+	uint64_t most = (format == format_zlib)  ? uint64_t(length) * 1032
+	                : (format == format_zstd) ? uint64_t(length) * 32768
+	                                          : uint64_t(length) * 255 + 16;
 	if ((size > max_size) || (size > most)) {
 		return 0;
 	}
@@ -372,8 +425,9 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	int32_t  result = bb_create_bank(int32_t(size));
 	int32_t  ignore = 0;
 	uint8_t* out    = bb_bank_data(result, &ignore);
-	bool     ok     = (format == format_zlib) ? zlib_decompress(src + header_size, length, out, size)
-											  : lz4_decompress(src + header_size, length, out, size);
+	bool     ok     = (format == format_zlib)  ? zlib_decompress(src + header_size, length, out, size)
+	                  : (format == format_zstd) ? zstd_decompress(src + header_size, length, out, size)
+	                                            : lz4_decompress(src + header_size, length, out, size);
 	if (!ok) {
 		bb_free_bank(result);
 		return 0;
