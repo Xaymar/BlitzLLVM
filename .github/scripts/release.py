@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Publishes a GitHub release for a version tag.
 
-    release.py <tag> [--files DIR] [--repo OWNER/NAME] [--dry-run] [--notes-file FILE] [--timeout MINUTES]
+    release.py <tag> [--prepare | --files DIR] [--repo OWNER/NAME] [--dry-run] [--notes-file FILE] [--timeout MINUTES]
 
-With --files, every file in DIR (the clean build of the tag, made by the Release workflow) is attached. Without it, the
-binaries that the Nightly workflow built for the tagged commit are used.
+With --files, every file in DIR (the clean build of the tag, made by the Release workflow) is attached, and the release is
+published. Without it, the binaries that the Nightly workflow built for the tagged commit are used.
+
+The Release workflow publishes each platform on its own: --prepare first creates the release as a draft with its notes
+and no files, then every platform that built calls --files with its own files. The first one publishes the draft, the
+others add their files to it, so a platform that failed holds back nothing but its own files (re-run it to add them).
 
 Needs git (with the full history and all tags) and, unless --dry-run is given, the GitHub CLI with GH_TOKEN set.
 --dry-run only prints the release notes and what would be done, and touches neither the network nor GitHub, so it can be
@@ -174,13 +178,55 @@ def collect_assets(repo, run_id, directory):
     return [os.path.join(release, f) for f in files]
 
 
+def release_exists(repo, tag):
+    """Whether the release of the tag exists, also as a draft (gh finds drafts by their tag too)."""
+    return gh("release", "view", tag, "--repo", repo, check=False).returncode == 0
+
+
+def asset_size(repo, tag, name):
+    result = gh("release", "view", tag, "--repo", repo, "--json", "assets", check=False)
+    if result.returncode != 0:
+        return None
+    return next((a["size"] for a in json.loads(result.stdout)["assets"] if a["name"] == name), None)
+
+
+def upload(repo, tag, path, attempts=4):
+    """Uploads one file, replacing an asset of the same name. gh retries an upload that timed out on its side, even when GitHub
+    already has the file, and the retry then fails with "ReleaseAsset.name already exists" (see the Nightly workflow): an asset
+    that is there with the right size counts as uploaded."""
+    name, size = os.path.basename(path), os.path.getsize(path)
+    for attempt in range(1, attempts + 1):
+        result = gh("release", "upload", tag, "--repo", repo, "--clobber", path, check=False)
+        if result.returncode == 0 or asset_size(repo, tag, name) == size:
+            return
+        print(f"Upload of {name} failed (attempt {attempt}): {result.stderr.strip() or result.stdout.strip()}")
+        if attempt < attempts:
+            time.sleep(attempt * 15)
+    raise ReleaseError(f"Could not upload {name} to release {tag}.")
+
+
+def prepare(repo, tag, prerelease, notes_file):
+    """Creates the release as a draft with its notes and no files, for the platforms to publish (see publish). A release that
+    exists already (a re-run) only gets its notes and title replaced, and stays published if it was."""
+    if release_exists(repo, tag):
+        print(f"Release {tag} exists, updating its notes.")
+        gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file)
+    else:
+        flags = ["--prerelease"] if prerelease else []
+        gh("release", "create", tag, "--repo", repo, "--draft", "--verify-tag", "--title", tag, "--notes-file", notes_file, *flags)
+
+
 def publish(repo, tag, prerelease, notes_file, files):
+    """Attaches the files (replacing assets of the same name) and publishes the release, also a draft made by prepare."""
     flags = ["--prerelease"] if prerelease else ["--latest"]
-    if gh("release", "view", tag, "--repo", repo, check=False).returncode == 0:
-        # A re-run: replace the assets and the notes.
-        print(f"Release {tag} exists, updating it.")
-        gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file, *flags)
-        gh("release", "upload", tag, "--repo", repo, "--clobber", *files)
+    if release_exists(repo, tag):
+        # A draft from prepare, another platform's release, or a re-run: replace the notes and these assets, keep the others.
+        print(f"Release {tag} exists, adding the files to it.")
+        gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file)
+        for file in files:
+            upload(repo, tag, file)
+        # Only once every file of this platform is there, so a published release never has half of a platform.
+        gh("release", "edit", tag, "--repo", repo, "--draft=false", *flags)
     else:
         gh("release", "create", tag, "--repo", repo, "--verify-tag", "--title", tag, "--notes-file", notes_file, *flags, *files)
 
@@ -188,7 +234,9 @@ def publish(repo, tag, prerelease, notes_file, files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("tag")
-    parser.add_argument("--files", help="directory with the files to attach, instead of the artifacts of the Nightly run")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--files", help="directory with the files to attach, instead of the artifacts of the Nightly run")
+    group.add_argument("--prepare", action="store_true", help="only create the release as a draft with its notes, for --files to publish")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "Xaymar/BlitzLLVM"))
     parser.add_argument("--dry-run", action="store_true", help="print the notes and the plan, change nothing")
     parser.add_argument("--notes-file", help="where to write the release notes (default: a temporary file)")
@@ -217,6 +265,9 @@ def main():
     print(text)
 
     if args.dry_run:
+        if args.prepare:
+            print(f"Dry run: would create release {tag} as a draft with these notes, or update the notes of the existing release.")
+            return
         if args.files:
             print(f"Dry run: would publish release {tag} with the files in {args.files}.")
             return
@@ -227,6 +278,10 @@ def main():
         notes_file = args.notes_file or os.path.join(directory, "notes.md")
         with open(notes_file, "w", encoding="utf-8") as f:
             f.write(text)
+        if args.prepare:
+            prepare(args.repo, tag, prerelease, notes_file)
+            print(f"Prepared https://github.com/{args.repo}/releases/tag/{tag}")
+            return
         if args.files:
             files = sorted(os.path.join(args.files, f) for f in os.listdir(args.files))
             if not files:
