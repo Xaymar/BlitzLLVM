@@ -64,7 +64,7 @@ namespace {
 		}
 	};
 
-	// The type that ends a name, in the short form (% %% # ## $ *) or the long form (:Type, with Pointer for '*'). Leaves the
+	// The type that ends a name, in the short form (% %% # ## $ $$ *) or the long form (:Type, with Pointer for '*'). Leaves the
 	// reader on the token after it. Returns false if there is no type.
 	bool read_type(decls_reader& r, blitz::types::type& type, bool& pointer, bool allow_void)
 	{
@@ -77,8 +77,8 @@ namespace {
 			type = (r.next() == '#') ? (r.next(), blitz::types::type::FLOAT64) : blitz::types::type::FLOAT32;
 			return true;
 		case '$':
-			r.next();
-			type = blitz::types::type::STRING;
+			// $$ is a UnicodeString, which goes to the library as a C string in UTF-8.
+			type = (r.next() == '$') ? (r.next(), blitz::types::type::USTRING) : blitz::types::type::STRING;
 			return true;
 		case '*':
 			r.next();
@@ -202,6 +202,8 @@ namespace {
 			return "#";
 		} else if (type == blitz::types::type::STRING) {
 			return "$";
+		} else if (type == blitz::types::type::USTRING) {
+			return "$$";
 		}
 		return "";
 	}
