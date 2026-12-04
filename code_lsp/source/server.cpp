@@ -1023,6 +1023,10 @@ namespace blitz::lsp {
 		} else {
 			add("modern", 14, "Turns on every feature below, the newest set of this BlitzLLVM.");
 			add("no-modern", 14, "Turns off every feature below.");
+			add("encoding auto", 14, "The strings of this file are UTF-8 if it is valid UTF-8, else Windows-1252 (the default).");
+			add("encoding utf-8", 14, "The strings of this file are UTF-8.");
+			add("encoding windows-1252", 14, "The strings of this file are Windows-1252, the bytes stay as they are.");
+			add("encoding amiga", 14, "The strings of this file are in the Amiga character set.");
 			for (auto const& f : blitz::compiler::pragma_features()) {
 				add(f.name, 14, std::string("The program ") + f.description + ".");
 				add(std::string("no-") + f.name, 14, std::string("The program doesn't, like the original."));

@@ -21,6 +21,7 @@
 #include <set>
 #include <variant>
 #include "compiler_internal.hpp"
+#include "lexer.hpp"
 #include "util.hpp"
 
 using blitz::types::type;
@@ -998,9 +999,24 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 		return true;
 	};
 
+	// `encoding` belongs to its own file, which the parser already read in it. Only what it can't do is left to tell.
+	for (auto const& p : pragmas) {
+		if (p.name != "encoding") {
+			continue;
+		}
+		blitz::source_encoding encoding;
+		if (!p.on || !blitz::parse_source_encoding(p.value, encoding)) {
+			warn(p.where, "pragma-unknown", "'" + p.text + "' is not an encoding that this BlitzLLVM knows, it does nothing.",
+			     "Write ;#pragma encoding with auto, utf-8, windows-1252 or amiga.");
+		} else if (!p.before_code) {
+			warn(p.where, "pragma-misplaced", "The pragma '" + p.text + "' comes after the first statement of the file, so it does nothing.",
+			     "Move it into the comments at the top of the file.");
+		}
+	}
+
 	// The main file decides, the last name for a feature wins.
 	for (auto const& p : pragmas) {
-		if (is_warning_pragma(p)) {
+		if (is_warning_pragma(p) || (p.name == "encoding")) {
 			continue;
 		}
 		if (p.main_file && !too_late(p)) {
@@ -1015,7 +1031,7 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 	};
 	std::vector<std::pair<std::shared_ptr<const std::filesystem::path>, std::map<std::string, expectation>>> files;
 	for (auto const& p : pragmas) {
-		if (p.main_file || is_warning_pragma(p) || too_late(p)) {
+		if (p.main_file || is_warning_pragma(p) || (p.name == "encoding") || too_late(p)) {
 			continue;
 		}
 		auto found = std::find_if(files.begin(), files.end(), [&](auto const& entry) { return entry.first == p.where.file; });
