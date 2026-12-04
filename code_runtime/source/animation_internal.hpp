@@ -115,6 +115,15 @@ namespace bb {
 		vertex_vectors    posed_normal;
 	};
 
+	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
+	constexpr uint32_t max_vertex_bones = 8;
+
+	/**
+	 * Keeps the max_vertex_bones heaviest bones of each vertex that has more (.b3d files allow any number), and scales their weights so
+	 * that they add up to what all of them did, so the vertex keeps its size. Bones of equal weight keep the order they had.
+	 */
+	void limit_skin_bones(skin_data& s);
+
 	template<typename T, size_t Align>
 	inline void copy_buffer(buffer<T, Align>& to, buffer<T, Align> const& from)
 	{

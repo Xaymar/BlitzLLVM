@@ -45,6 +45,63 @@ namespace bb {
 		return copy;
 	}
 
+	void limit_skin_bones(skin_data& s)
+	{
+		uint32_t vertices = s.start.size ? s.start.size - 1 : 0;
+		bool     over     = false;
+		for (uint32_t v = 0; v < vertices; v++) {
+			over = over || (s.start[v + 1] - s.start[v] > max_vertex_bones);
+		}
+		if (!over) {
+			return;
+		}
+		buffer<uint32_t> start;
+		buffer<int>      bone;
+		buffer<float>    weight;
+		buffer<uint32_t> order;
+		for (uint32_t v = 0; v < vertices; v++) {
+			start.push(bone.size);
+			uint32_t first = s.start[v], count = s.start[v + 1] - first;
+			if (count <= max_vertex_bones) {
+				for (uint32_t w = first; w < first + count; w++) {
+					bone.push(s.bone[w]);
+					weight.push(s.weight[w]);
+				}
+				continue;
+			}
+			// The heaviest first: an insertion sort that moves a weight only past lighter ones, so equal weights keep their order.
+			order.clear();
+			float total = 0, kept_total = 0;
+			for (uint32_t w = 0; w < count; w++) {
+				total += s.weight[first + w];
+				order.push(w);
+				for (uint32_t at = order.size - 1; (at > 0) && (s.weight[first + order[at]] > s.weight[first + order[at - 1]]); at--) {
+					uint32_t swap  = order[at];
+					order[at]      = order[at - 1];
+					order[at - 1]  = swap;
+				}
+			}
+			uint32_t kept[max_vertex_bones];
+			for (uint32_t k = 0; k < max_vertex_bones; k++) {
+				kept[k] = order[k];
+				kept_total += s.weight[first + kept[k]];
+			}
+			float scale = (kept_total != 0) ? total / kept_total : 1.0f;
+			for (uint32_t k = 0; k < max_vertex_bones; k++) {
+				bone.push(s.bone[first + kept[k]]);
+				weight.push(s.weight[first + kept[k]] * scale);
+			}
+		}
+		start.push(bone.size);
+		order.release();
+		s.start.release();
+		s.bone.release();
+		s.weight.release();
+		s.start  = start;
+		s.bone   = bone;
+		s.weight = weight;
+	}
+
 	static void destroy_node(anim_node* n)
 	{
 		n->pos_keys.release();
