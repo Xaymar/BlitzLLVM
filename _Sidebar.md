@@ -1128,7 +1128,7 @@
 <li><a href="TerrainZ">TerrainZ</a> <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14"></li>
 </ul>
 </details></li>
-<li><details><summary>Textures (51)</summary>
+<li><details><summary>Textures (52)</summary>
 <ul>
 <li><a href="Blitz3D-Textures">Overview</a></li>
 <li><a href="AtlasTexture">AtlasTexture</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
@@ -1179,6 +1179,7 @@
 <li><a href="TextureFrameDelay">TextureFrameDelay</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="TextureFrames">TextureFrames</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="TextureHeight">TextureHeight</a> <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14"></li>
+<li><a href="TextureLevels">TextureLevels</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="TextureName">TextureName</a> <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14"></li>
 <li><a href="TextureReady">TextureReady</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="TextureWidth">TextureWidth</a> <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14"></li>

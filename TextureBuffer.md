@@ -12,19 +12,26 @@
 
 
 ```blitzbasic
-TextureBuffer:Int32 texture:Int32, frame:Int32=0
+TextureBuffer:Int32 texture:Int32, frame:Int32=0, level:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `texture` | In | Int32 | required | The texture. |
 | `frame` | In | Int32 | `0` | Frame of an animated texture. Defaults to 0. |
+| `level` | In | Int32 | `0` | Mip level, 0 (the default) for the full size. A BlitzLLVM extension. |
 
-**Returns:** A buffer handle for SetBuffer, SaveBuffer, CopyRect and the pixel commands. Every frame has its own buffer; a frame that the texture does not have gives 0.
+**Returns:** A buffer handle for SetBuffer, SaveBuffer, CopyRect and the pixel commands. Every frame has its own buffer; a frame that the texture does not have gives 0. So does a level that has no buffer, which a debug build (`-d`) stops at instead.
 
 ## Description
 
-Returns a buffer handle for the texture so that the normal 2D drawing commands can paint into it: pass it to [SetBuffer](SetBuffer). To get 3D into a texture, render to the back buffer and copy it across with [CopyRect](CopyRect); 3D cannot be rendered straight into a texture buffer. Drawing on an image first and copying it over is usually faster than many small drawing calls.
+Returns a buffer handle for the texture so that the normal 2D drawing commands can paint into it: pass it to [SetBuffer](SetBuffer). To get 3D into a texture, give the buffer to [SetCameraBuffer](SetCameraBuffer) or SetBuffer before [RenderWorld](RenderWorld). Drawing on an image first and copying it over is usually faster than many small drawing calls.
+
+Each mip level of a texture with flag 8 has a buffer of its own: give the level as the third argument, from 0 (the full size) to [TextureLevels](TextureLevels) - 1. A level is half as wide and high as the one above it, [TextureWidth](TextureWidth) and [TextureHeight](TextureHeight) tell its size. The pixel commands, 2D drawing, [CopyRect](CopyRect), [SaveBuffer](SaveBuffer) and a camera all work on a level. Use it for mip maps made by hand, for fading something out with the distance, or to look at the levels that were made.
+
+Every level the program has not written itself is made again from the one above it after the texture changes. A level that the program wrote or drew to is its own from then on: it is kept as it is, and the levels below it are made from it. Only the full size level is kept for after a [lost graphics device](Lost-Graphics-Device); the other levels are made from it again then.
+
+The levels of the frames of a texture made by [LoadAnimTexture](LoadAnimTexture) or from a sheet are parts of one picture and have no buffer, and neither do the levels that a compressed DDS file stores, the faces of a cube map below the full size, or any level below the full size without a graphics device (`BLITZLLVM_HEADLESS`). A camera can not draw into one level of a texture while it shows another level of the same texture.
 
 The buffer of any texture can be used with the pixel commands. `SetBuffer` and the normal 2D commands work on every texture. Only [RenderWorld](RenderWorld) into the buffer needs the texture to be made with flag 4096 (render target) in [CreateTexture](CreateTexture) or [LoadTexture](LoadTexture); a program compiled with `-d` stops with an error otherwise.
 
@@ -36,7 +43,7 @@ Remember to set the buffer back to [BackBuffer](BackBuffer) before you render th
 
 ## Related Commands
 
-[TextureBlend](TextureBlend) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureCoords](TextureCoords) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureFilter](TextureFilter) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureFrameDelay](TextureFrameDelay) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [TextureFrames](TextureFrames) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [TextureHeight](TextureHeight) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureName](TextureName) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureReady](TextureReady) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
+[TextureBlend](TextureBlend) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureCoords](TextureCoords) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureFilter](TextureFilter) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureFrameDelay](TextureFrameDelay) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [TextureFrames](TextureFrames) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [TextureHeight](TextureHeight) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TextureLevels](TextureLevels) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [TextureName](TextureName) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
 
 <div align="center">
 
