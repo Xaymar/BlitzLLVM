@@ -242,7 +242,17 @@ void blitz::parser::load(std::filesystem::path file)
 	while (true) {
 		auto token = lex.next();
 		if (token.type == blitz::token::variant::COMMENT) {
+			size_t known = _program->pragmas.size();
 			read_pragma(token, !code_seen);
+			// `encoding` changes how the strings after it are read, so the lexer has to know it right away. Too late or an unknown name
+			// does nothing here, the compiler warns about it.
+			for (size_t idx = known; idx < _program->pragmas.size(); idx++) {
+				auto const&           p = _program->pragmas[idx];
+				blitz::source_encoding encoding;
+				if ((p.name == "encoding") && p.on && p.before_code && blitz::parse_source_encoding(p.value, encoding)) {
+					lex.set_encoding(encoding);
+				}
+			}
 			continue;
 		}
 		if ((token.type != blitz::token::variant::NEWLINE) && (token.type != blitz::token::variant::ENDOFFILE)) {
@@ -352,7 +362,22 @@ void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
 		if (pos == start) {
 			break;
 		}
-		add(start, pos - start, lower(text.substr(start, pos - start)));
+		std::string name = lower(text.substr(start, pos - start));
+		if ((name == "encoding") || (name == "no-encoding")) {
+			// `encoding <name>` takes the next word as its value.
+			while ((pos < end) && is_space(text[pos])) {
+				pos++;
+			}
+			size_t from = pos;
+			while ((pos < end) && !is_space(text[pos])) {
+				pos++;
+			}
+			std::string value = text.substr(from, pos - from);
+			add(start, (pos > from ? pos : start + name.size()) - start, name);
+			_program->pragmas.back().value = std::move(value);
+			continue;
+		}
+		add(start, pos - start, name);
 	}
 }
 
