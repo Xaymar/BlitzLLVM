@@ -591,6 +591,17 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const* node)
 	if (it == _functions.end()) {
 		type    made;
 		shape_t made_shape;
+		if (compatibility) {
+			// Functions that the compiler makes itself, and that the originals don't have: the conversions to the sized types, the bit and
+			// saturating math, random numbers of a type, and the constructors of the math types.
+			static const std::set<std::string> compiler_extensions = {
+				"byte", "ubyte", "short", "ushort", "uint", "long", "ulong", "half", "double", "single", "satbyte", "satubyte", "satshort",
+				"satushort", "satint", "satuint", "satlong", "satulong", "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap", "samplerandom",
+			};
+			if (compiler_extensions.count(key) || blitz::types::from_shape_name(node->name, made, made_shape)) {
+				throw err(node->where, "'" + node->name + "' is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");
+			}
+		}
 		if (blitz::types::from_shape_name(node->name, made, made_shape)) {
 			return gen_construct(node, made, made_shape);
 		}

@@ -847,6 +847,19 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c --compatibility "${WORK}/original_language.bb")
 	expect_ok()
 
+	# The functions that the compiler makes itself and the constructors of the math types are extensions too, unless the program has its own.
+	foreach(_CASE IN ITEMS "x = PopCount(5)|PopCount" "x = Byte(5)|Byte" "x# = Double(1)|Double" "v# = FloatVector3(1, 2, 3)|FloatVector3")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _SOURCE)
+		list(GET _PARTS 1 _NAME)
+		file(WRITE "${WORK}/compiler_function.bb" "${_SOURCE}\n")
+		blitzcc(-c --compatibility "${WORK}/compiler_function.bb")
+		expect_fail("error: '${_NAME}' is a BlitzLLVM extension, the original Blitz3D doesn't have it (compatibility mode).")
+	endforeach()
+	file(WRITE "${WORK}/own_function.bb" "Function PopCount(a)\n\tReturn 1\nEnd Function\nx = PopCount(5)\n")
+	blitzcc(-c --compatibility "${WORK}/own_function.bb")
+	expect_ok()
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a
