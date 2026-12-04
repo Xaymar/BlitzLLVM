@@ -113,6 +113,18 @@ static void test_skin(int tier, uint32_t count)
 	      "skin", tier, count);
 }
 
+static void test_matrices(int tier, uint32_t count)
+{
+	const matrix4x4        left = make_matrix();
+	std::vector<matrix4x4> right(count), expected(count), actual(count);
+	for (matrix4x4& m : right) {
+		m = make_matrix();
+	}
+	kernel_multiply_matrices_with(BB_KERNEL_SCALAR, expected.data(), left, right.data(), count);
+	kernel_multiply_matrices_with(tier, actual.data(), left, right.data(), count);
+	check(count == 0 || std::memcmp(expected.data(), actual.data(), count * sizeof(matrix4x4)) == 0, "multiply_matrices", tier, count);
+}
+
 int main()
 {
 	const uint32_t tiers = bb_kernel_tiers();
@@ -123,9 +135,11 @@ int main()
 		std::printf("tier %s\n", bb_kernel_tier_name(tier));
 		for (uint32_t count = 0; count <= 70; count++) {
 			test_skin(tier, count);
+			test_matrices(tier, count);
 		}
 		for (uint32_t count : { 1000u, 4099u }) {
 			test_skin(tier, count);
+			test_matrices(tier, count);
 		}
 	}
 	return failures ? 1 : 0;

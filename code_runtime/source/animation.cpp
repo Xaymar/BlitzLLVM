@@ -528,9 +528,7 @@ namespace bb::anim {
 				if (!local_skin) {
 					local_skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 				}
-				for (uint32_t b = 0; b < count; b++) {
-					local_skin[b] = pose_inverse * skin[b];
-				}
+				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
 					surface*   surf = e->surfaces[s];
 					skin_data* sk   = surf->skin;
