@@ -83,13 +83,13 @@ void blitz::compiler::warn_lossy_string(ast::literal const* node)
 	}
 	if (forbid_lossy_strings) {
 		throw err(node->where, "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold: " + names +
-		                           ". A String ($) holds Windows-1252, so this is not allowed in modern mode (forbid-lossy-strings). Write the text without them, or turn it off "
-		                           "with ;#pragma no-forbid-lossy-strings to get '?' instead.");
+		                           ". A String ($) holds Windows-1252, so this is not allowed in modern mode (forbid-lossy-strings). Write the text without them, make it a "
+		                           "UnicodeString (U\"...\"), or turn it off with ;#pragma no-forbid-lossy-strings to get '?' instead.");
 	}
 	warn(node->where, "lossy-string-literal",
 		 "The string \"" + node->written + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
 		 "A String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write the text without "
-		 "them. A Unicode string type (U\"...\" and $$) is planned for BlitzLLVM 2.2, for programs with ;#pragma modern (or unicode-strings).");
+		 "them, or make it a UnicodeString: U\"...\" and $$, in programs with ;#pragma modern (or unicode-strings).");
 }
 
 blitz::compiler::value blitz::compiler::gen_literal(ast::literal const* node)
