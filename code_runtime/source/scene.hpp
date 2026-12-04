@@ -22,6 +22,7 @@
 #include "math_int_vector.hpp"
 #include "math_matrix.hpp"
 #include "math_quaternion.hpp"
+#include "scene_turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <xmmintrin.h>
 #endif
@@ -420,7 +421,10 @@ namespace bb {
 		int         kind   = PIVOT;
 		int         parent = 0; // Handle, 0 for none.
 		vector3     position = { 0, 0, 0 };
-		vector3     rotation = { 0, 0, 0 }; // Pitch, Yaw, Roll
+		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
+		// turn_matrix in scene_math.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
+		// EntityRoll read the angles back from it, like the original.
+		quaternion  rotation = quaternion::identity();
 		vector3     scale    = { 1, 1, 1 };
 		bool        hidden = false;
 		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
@@ -500,6 +504,13 @@ namespace bb {
 		uint64_t light_channel = ~uint64_t(0);
 
 	};
+
+	/** How many floats the position, rotation and scale of an entity are: they follow each other, so that what was made of them
+	    (matrices, cull records, the snapshots of collisions and picks) can be told to be still right by comparing them at once. */
+	constexpr size_t entity_state_floats = 3 + 4 + 3;
+	static_assert(offsetof(entity, rotation) == offsetof(entity, position) + 3 * sizeof(float), "position, rotation and scale follow each other");
+	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
+	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
 
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
 	extern int   crossfade_links;
@@ -607,7 +618,7 @@ namespace bb {
 	 * An epoch of 0 is a record that was not made, or has to be made again.
 	 */
 	struct cull_record {
-		float    state[9]; // position, rotation and scale of the entity, as they are in it.
+		float    state[entity_state_floats]; // position, rotation and scale of the entity, as they are in it.
 		uint32_t epoch;
 		vector3  center;
 		float    radius;

@@ -112,14 +112,13 @@ namespace bb::scene {
 		const float between = (e.tween_alpha >= 0.0f && rendering_world) ? e.tween_alpha : render_tween;
 		if (local_tweened(e)) {
 			// Between where it was at CaptureWorld (or at the step of the physics simulation before) and where it is.
-			quaternion turn = quaternion_slerp(e.capt_rot, quaternion_from_rotation(rotation_matrix(e.rotation)), between);
-			r               = rotation_from_quaternion(turn);
+			r = turn::matrix(quaternion_slerp(e.capt_rot, e.rotation, between));
 			for (int i = 0; i < 3; i++) {
 				position[i] = (e.position[i] - e.capt_pos[i]) * between + e.capt_pos[i];
 				scale[i]    = (e.scale[i] - e.capt_scl[i]) * between + e.capt_scl[i];
 			}
 		} else {
-			r = rotation_matrix(e.rotation);
+			r = turn::matrix(e.rotation);
 		}
 		return compose_local(r, position, scale);
 	}
@@ -359,7 +358,7 @@ void bb_capture_world(void)
 		if (!e) {
 			continue;
 		}
-		e->capt_rot   = quaternion_from_rotation(rotation_matrix(e->rotation));
+		e->capt_rot   = e->rotation;
 		e->capt_pos   = e->position;
 		e->capt_scl   = e->scale;
 		e->capt_color = e->color;
