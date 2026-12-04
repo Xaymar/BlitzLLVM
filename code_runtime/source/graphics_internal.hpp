@@ -132,6 +132,7 @@ namespace bb::gfx {
 		bool           array_sets = false;          // Its descriptor sets sample array_view instead of view: it is a texture, not an image of 2D drawing.
 		uint64_t*      layer_targets = nullptr;      // With more than one layer: a view of each layer to draw to (layers of them). Owned like the recipe.
 		bool           mips_stale = false;        // Something was drawn to the first level, so the others are out of date.
+		uint64_t*      level_targets = nullptr;   // Views to draw to each level of each layer (layer * mips + level), made when first drawn to (target_view_of). Owned like the recipe.
 		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, refresh_coverage_mips makes them again the same way before the next scene.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
@@ -804,6 +805,8 @@ namespace bb::gfx {
 	void destroy_image(gpu_image& img);
 	/** Destroys what the GPU has of an image and keeps what it takes to make it again: the recipe, the size, the layout. */
 	void release_image(gpu_image& img);
+	/** Backend: a view to draw to one mip level (below the first) of one layer of a colour image. release_image frees it with the image's level_targets. */
+	uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level);
 	/** Moves an image to the memory the allocator found for it (defragmentation): copies it over on the GPU and makes its views again. */
 	bool move_image(gpu_image& img, uint64_t destination);
 	/** Whether the image is one that move_image can make again elsewhere: a color image with one sample, made from a recipe. */
@@ -821,8 +824,8 @@ namespace bb::gfx {
 	bool make_room(uint64_t needed);
 	/** The internal buffers (depth, OIT, SMAA) come before the textures of the program that have no flag 256: when what they need changes (size, OIT, AntiAlias), room is made for them before the frame is recorded. */
 	void reserve_internal_buffers();
-	/** The view that is drawn to for a layer of an image; layer 0, and any layer of an image with just one, is the first. */
-	uint64_t target_view_of(gpu_image const& img, uint32_t layer);
+	/** The view that is drawn to for a layer and mip level of an image; layer 0, and any layer of an image with just one, is the first. The view of a level below the first is made when first asked for. */
+	uint64_t target_view_of(gpu_image& img, uint32_t layer, uint32_t level = 0);
 	/** Points a descriptor set at the view that the image is sampled through, with the sampler. */
 	void describe_image(bb::rhi::binding_group set, gpu_image const& img, bb::rhi::sampler sampler);
 	/** Makes an image that release_image let go of again, with what it held. The layout is the one it had; an image that was only created is cleared. */

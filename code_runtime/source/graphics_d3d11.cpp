@@ -1085,6 +1085,18 @@ namespace bb::gfx {
 			}
 		} // namespace
 
+		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level)
+		{
+			d3d_image* image = image_of(img.image);
+			if (!image) {
+				return 0;
+			}
+			d3d_view* view = new d3d_view();
+			view->image    = image;
+			view->rtv      = make_rtv(image, info_of(image->format), level, layer); // sRGB images are drawn to as UNORM, as their first level is.
+			return uint64_t(uintptr_t(view));
+		}
+
 		void release_image(gpu_image& img)
 		{
 			for (uint32_t layer = 1; img.layer_targets && (layer < img.layers); layer++) {
@@ -1092,6 +1104,11 @@ namespace bb::gfx {
 			}
 			bb_free(img.layer_targets);
 			img.layer_targets = nullptr;
+			for (uint32_t i = 0; img.level_targets && (i < img.layers * img.mips); i++) {
+				delete_view(img.level_targets[i]);
+			}
+			bb_free(img.level_targets);
+			img.level_targets = nullptr;
 			for (uint64_t* handle : { &img.array_view, &img.view, &img.target_view }) {
 				delete_view(*handle);
 				*handle = 0;

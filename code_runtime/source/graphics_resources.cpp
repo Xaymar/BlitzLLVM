@@ -119,8 +119,19 @@ namespace bb::gfx {
 		write_descriptor(set, img.array_sets && img.array_view ? img.array_view : img.view, sampler);
 	}
 
-	uint64_t target_view_of(gpu_image const& img, uint32_t layer)
+	uint64_t target_view_of(gpu_image& img, uint32_t layer, uint32_t level)
 	{
+		if ((level > 0) && (level < img.mips) && img.image) {
+			layer = (layer < img.layers) ? layer : 0;
+			if (!img.level_targets) {
+				img.level_targets = static_cast<uint64_t*>(bb_calloc(size_t(img.layers) * img.mips, sizeof(uint64_t)));
+			}
+			uint64_t& view = img.level_targets[size_t(layer) * img.mips + level];
+			if (!view) {
+				view = create_level_view(img, layer, level);
+			}
+			return view;
+		}
 		if ((layer > 0) && (layer < img.layers) && img.layer_targets) {
 			return img.layer_targets[layer];
 		}

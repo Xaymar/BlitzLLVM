@@ -1607,6 +1607,7 @@ namespace bb::gfx {
 		image.target_view = 0;
 		image.array_view  = 0;
 		image.layer_targets = nullptr; // Owned by the image that these were copied from.
+		image.level_targets = nullptr;
 		image.allocation = 0;
 	}
 

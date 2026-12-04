@@ -122,6 +122,7 @@ namespace bb::gfx {
 			GLenum    target  = 0;
 			uint32_t  layer   = 0;
 			bool      owned   = false; // The texture is a view of the image's texture that goes with this.
+			uint32_t  level   = 0;     // The mip level that is drawn to.
 		};
 
 		struct gl_slot {
@@ -190,7 +191,7 @@ namespace bb::gfx {
 		struct framebuffer_entry {
 			GLuint   id = 0;
 			GLuint   textures[5] = {}; // Four colours and the depth.
-			uint32_t layers[5]   = {};
+			uint32_t layers[5]   = {}; // The layer, with the mip level from bit 24 up.
 		};
 
 		struct unit_state {
@@ -950,6 +951,12 @@ namespace bb::gfx {
 			return img;
 		}
 
+		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level)
+		{
+			gl_image* image = image_of(img.image);
+			return image ? uint64_t(uintptr_t(new gl_view{ image, image->texture, image->target, layer, false, level })) : 0;
+		}
+
 		void release_image(gpu_image& img)
 		{
 			for (uint32_t layer = 1; img.layer_targets && (layer < img.layers); layer++) {
@@ -957,6 +964,11 @@ namespace bb::gfx {
 			}
 			bb_free(img.layer_targets);
 			img.layer_targets = nullptr;
+			for (uint32_t i = 0; img.level_targets && (i < img.layers * img.mips); i++) {
+				delete view_of(img.level_targets[i]);
+			}
+			bb_free(img.level_targets);
+			img.level_targets = nullptr;
 			for (uint64_t* handle : { &img.array_view, &img.view, &img.target_view }) {
 				if (gl_view* view = view_of(*handle)) {
 					if (view->owned) {
@@ -1317,7 +1329,7 @@ namespace bb::rhi::opengl {
 		views[4] = desc.has_depth ? view_of(desc.depth.view) : nullptr;
 		for (uint32_t i = 0; i < 5; i++) {
 			wanted.textures[i] = views[i] ? views[i]->image->texture : 0;
-			wanted.layers[i]   = views[i] ? views[i]->layer : 0;
+			wanted.layers[i]   = views[i] ? (views[i]->layer | (views[i]->level << 24)) : 0;
 		}
 		GLuint framebuffer = 0;
 		for (const framebuffer_entry& entry : glc.framebuffers) {
@@ -1333,7 +1345,7 @@ namespace bb::rhi::opengl {
 			gl::BindFramebuffer(GL_DRAW_FRAMEBUFFER, wanted.id);
 			GLenum buffers[4] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3 };
 			for (uint32_t i = 0; i < desc.color_count; i++) {
-				attach(GL_DRAW_FRAMEBUFFER, buffers[i], views[i] ? views[i]->image : nullptr, 0, views[i] ? views[i]->layer : 0);
+				attach(GL_DRAW_FRAMEBUFFER, buffers[i], views[i] ? views[i]->image : nullptr, views[i] ? views[i]->level : 0, views[i] ? views[i]->layer : 0);
 				buffers[i] = views[i] ? buffers[i] : GL_NONE;
 			}
 			if (views[4]) {
