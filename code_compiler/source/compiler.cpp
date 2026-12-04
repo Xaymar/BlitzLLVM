@@ -21,6 +21,7 @@
 #include <set>
 #include <variant>
 #include "compiler_internal.hpp"
+#include "lexer.hpp"
 #include "util.hpp"
 
 using blitz::types::type;
@@ -889,6 +890,13 @@ namespace {
 	{
 		return !p.name.empty() && ((p.name[0] == '#') || ((p.name[0] == 'w') && !find_feature(p.name)));
 	}
+
+	// `encoding` says what the strings of its own file are written in, which the parser already used. It switches no feature, so it
+	// works in compatibility mode too, and doesn't count as the first pragma there.
+	bool is_encoding_pragma(blitz::ast::pragma const& p)
+	{
+		return p.name == "encoding";
+	}
 } // namespace
 
 blitz::warning_settings const& blitz::compiler::warnings_at(ast::location const& where) const
@@ -976,6 +984,21 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 {
 	auto const& pragmas = program.pragmas;
 	apply_warning_pragmas(program);
+	// `encoding` belongs to its own file, which the parser already read in it. Only what it can't do is left to tell.
+	for (auto const& p : pragmas) {
+		if (!is_encoding_pragma(p)) {
+			continue;
+		}
+		blitz::source_encoding encoding;
+		if (!p.on || !blitz::parse_source_encoding(p.value, encoding)) {
+			warn(p.where, "pragma-unknown", "'" + p.text + "' is not an encoding that this BlitzLLVM knows, it does nothing.",
+			     "Write ;#pragma encoding with auto, utf-8, windows-1252 or amiga.");
+		} else if (!p.before_code) {
+			warn(p.where, "pragma-misplaced", "The pragma '" + p.text + "' comes after the first statement of the file, so it does nothing.",
+			     "Move it into the comments at the top of the file.");
+		}
+	}
+
 	if (apply_compatibility_pragma(program)) {
 		return;
 	}
@@ -1005,7 +1028,7 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 
 	// The main file decides, the last name for a feature wins.
 	for (auto const& p : pragmas) {
-		if (is_warning_pragma(p)) {
+		if (is_warning_pragma(p) || is_encoding_pragma(p)) {
 			continue;
 		}
 		if (p.main_file && !too_late(p)) {
@@ -1020,7 +1043,7 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 	};
 	std::vector<std::pair<std::shared_ptr<const std::filesystem::path>, std::map<std::string, expectation>>> files;
 	for (auto const& p : pragmas) {
-		if (p.main_file || is_warning_pragma(p) || too_late(p)) {
+		if (p.main_file || is_warning_pragma(p) || is_encoding_pragma(p) || too_late(p)) {
 			continue;
 		}
 		auto found = std::find_if(files.begin(), files.end(), [&](auto const& entry) { return entry.first == p.where.file; });
@@ -1049,7 +1072,7 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 {
 	auto const& pragmas = program.pragmas;
-	auto        first   = std::find_if(pragmas.begin(), pragmas.end(), [](ast::pragma const& p) { return p.main_file; });
+	auto        first   = std::find_if(pragmas.begin(), pragmas.end(), [](ast::pragma const& p) { return p.main_file && !is_encoding_pragma(p); });
 	ast::pragma const* asked = nullptr;
 	for (auto const& p : pragmas) {
 		if (p.name != "compatibility") {
@@ -1077,7 +1100,7 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 	// The original reads every other pragma as a comment, so a file that asks for another behaviour was not written for it. Warning
 	// and error pragmas don't change what the program does, and stay.
 	for (auto const& p : pragmas) {
-		if (is_warning_pragma(p) || (&p == asked)) {
+		if (is_warning_pragma(p) || is_encoding_pragma(p) || (&p == asked)) {
 			continue;
 		}
 		throw err(p.where, "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' can't be used in compatibility mode (" +
