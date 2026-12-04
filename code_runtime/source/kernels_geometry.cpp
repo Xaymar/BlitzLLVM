@@ -61,6 +61,22 @@ namespace bb {
 	}
 	BB_KERNEL_VERSIONS(multiply_matrices, BB_KERNEL_USE_ALL, (matrix4x4 * out, matrix4x4 const* left, const matrix4x4* right, uint32_t count), (out, left, right, count));
 
+	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
+	{
+		const matrix3x3 r = *matrix;
+		for (uint32_t v = 0; v < count; v++) {
+			vertex3d& vert = vertices[v];
+			vector3   p    = { vert.x, vert.y, vert.z }, n, turned;
+			vert.get_normal(n.data());
+			for (int row = 0; row < 3; row++) {
+				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
+				turned[row]    = r[0 + row] * n[0] + r[3 + row] * n[1] + r[6 + row] * n[2];
+			}
+			vert.set_normal(turned);
+		}
+	}
+	BB_KERNEL_VERSIONS(rotate_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, matrix3x3 const* matrix), (vertices, count, matrix));
+
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
 
@@ -71,6 +87,12 @@ namespace bb {
 	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count)
 	{
 		multiply_matrices_kernel.with(tier)(out, &left, right, count);
+	}
+
+	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const& r) { rotate_vertices_kernel.best()(vertices, count, &r); }
+	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const& r)
+	{
+		rotate_vertices_kernel.with(tier)(vertices, count, &r);
 	}
 
 }

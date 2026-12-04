@@ -38,4 +38,8 @@ namespace bb {
 	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count);
 	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count);
 
+	/** RotateMesh: turns the positions and the normals of count vertices by r. */
+	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const& r);
+	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const& r);
+
 }
