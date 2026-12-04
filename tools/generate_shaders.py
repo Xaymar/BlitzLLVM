@@ -933,6 +933,20 @@ def palette_nearest_code(b, lookup, color):
     return b.emit("Phi", v3, exact, then, approximate, other)
 
 
+def unpremultiply(b, texel, premultiplied):
+    """The color of a texel with premultiplied alpha divided by its alpha again where premultiplied is 1, and the texel as it is where it is 0.
+    A texel with no alpha has no color either, which stays 0; the result is limited to 1, which rounding could go past where alpha is small.
+
+        vec4 unpremultiply(vec4 t, float pm) { return vec4(min(t.rgb * mix(1., 1. / max(t.a, 1. / 4096.), pm), 1.), t.a); }
+    """
+    f = b.float()
+    c1 = b.const_float(1.0)
+    inverse = b.fdiv(f, c1, b.ext(f, GLSL_FMAX, b.extract(texel, 3), b.const_float(1.0 / 4096.0)))
+    factor = b.fadd(f, c1, b.fmul(f, b.fsub(f, inverse, c1), premultiplied))
+    rgb = b.ext(b.vec(3), GLSL_FMIN, b.scale(3, b.swizzle(texel, 3), factor), b.const_vec(3, 1.0))
+    return b.construct(4, b.extract(rgb, 0), b.extract(rgb, 1), b.extract(rgb, 2), b.extract(texel, 3))
+
+
 def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
     """
     The fragment shader of everything: the color of the vertex times the texture, where pixels that have the mask color
@@ -1084,6 +1098,14 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
     t = b.emit("ImageSampleImplicitLod", v4, b.load(sampled, tex), uv)
     if fog:
         mask = b.load(v4, in_mask)
+        # A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
+        # color is divided by the alpha again right after it was filtered, so everything after this (the lights, TextureBlend, the alpha of the
+        # entity, the blending and order-independent transparency) sees the color as it is in any other texture. Filtering and the mip levels
+        # averaged premultiplied texels, in which a texel that is not there adds no color, so no dark (or other) fringes come from it.
+        #   float pm = step(31.5, mask.w);  mask.w -= 32. * pm;  t.rgb = min(t.rgb * mix(1., 1. / max(t.a, 1. / 4096.), pm), 1.);
+        premultiplied = b.ext(f, GLSL_STEP, b.const_float(31.5), b.extract(mask, 3))
+        mask = b.construct(4, b.extract(mask, 0), b.extract(mask, 1), b.extract(mask, 2), b.fsub(f, b.extract(mask, 3), b.fmul(f, premultiplied, b.const_float(32.0))))
+        t = unpremultiply(b, t, premultiplied)
     else:
         mask = b.load(v4, b.access("PushConstant", v4, push, b.const_int(0)))
     if fog:
@@ -1203,6 +1225,8 @@ def fragment_shader_masked(mask_offset, fog=False, cutout=True, oit=0, slots=4):
                 uv_k, look_k = texture_coordinates(b, scene, b.construct(2, b.extract(uvs_layers, 0), b.extract(uvs_layers, 1)), b.construct(2, b.extract(uvs_layers, 2), b.extract(uvs_layers, 3)), scale_offset, second, texgen_k, unit_layers, world_layers, eye_layers)
                 uv_k = cube_sheet_uv(b, uv_k, look_k)
                 texel_k = b.emit("ImageSampleImplicitLod", v4, b.load(sampled, layer_textures[k - 1]), b.construct(3, b.extract(uv_k, 0), b.extract(uv_k, 1), b.extract(kind, 1)))
+                # The fourth value of what the layer is: 0 without an alpha channel, 1 with one, 2 with premultiplied alpha (see the first texture).
+                texel_k = unpremultiply(b, texel_k, b.ext(f, GLSL_STEP, b.const_float(1.5), b.extract(kind, 3)))
                 color_k = b.swizzle(texel_k, 3)
                 # A texture without an alpha channel has an alpha of 1, and black is not there where the texture is masked.
                 alpha_k = b.ext(f, GLSL_FMAX, b.extract(texel_k, 3), b.fsub(f, c1, b.extract(kind, 3)))
