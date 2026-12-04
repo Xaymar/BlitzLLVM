@@ -306,7 +306,15 @@ namespace bb::scene {
 	{
 		entity* e = need(handle, what);
 		if (!global) {
-			return e->rotation[axis];
+			// Like the original, the angle is read back from the rotation, not the numbers it was made from: pitch in
+			// [-90, 90], yaw and roll in (-180, 180]. RotateEntity e, 0, 270, 0 gives a yaw of -90, a pitch of 100 a pitch of 80
+			// with yaw and roll turned half way round. Angles that are already that way come back as they are.
+			vector3 const& r = e->rotation;
+			if (r[0] > -90.0f && r[0] < 90.0f && r[1] > -180.0f && r[1] <= 180.0f && r[2] > -180.0f && r[2] <= 180.0f) {
+				return r[axis];
+			}
+			matrix3x3 const& m = entity_rotation(handle, *e);
+			return euler_from_matrix(matrix4x4::from_axes(m.column(0), m.column(1), m.column(2), { 0, 0, 0 }))[axis];
 		}
 		return euler_from_matrix(world_matrix(handle))[axis];
 	}
