@@ -61,7 +61,8 @@ namespace bb {
 		job->box_lo = box_lo;
 		job->box_hi = box_hi;
 	}
-	BB_KERNEL_VERSIONS(skin, BB_KERNEL_USE_ALL, (skin_job * job), (job));
+	// Areldir (Zen 5), anim/skin-grid64: SSE4.1 -6.6%, AVX -6.5% more, AVX2 -13% in all; AVX-512 only -0.9% more, left out.
+	BB_KERNEL_VERSIONS(skin, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (skin_job * job), (job));
 
 	BB_KERNEL_BODY void multiply_matrices_body(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
 	{
@@ -70,7 +71,8 @@ namespace bb {
 			out[i] = l * right[i];
 		}
 	}
-	BB_KERNEL_VERSIONS(multiply_matrices, BB_KERNEL_USE_ALL, (matrix4x4 * out, matrix4x4 const* left, const matrix4x4* right, uint32_t count), (out, left, right, count));
+	// Areldir, anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%, left out.
+	BB_KERNEL_VERSIONS(multiply_matrices, BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (matrix4x4 * out, matrix4x4 const* left, const matrix4x4* right, uint32_t count), (out, left, right, count));
 
 	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
 	{
@@ -86,7 +88,8 @@ namespace bb {
 			vert.set_normal(turned);
 		}
 	}
-	BB_KERNEL_VERSIONS(rotate_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, matrix3x3 const* matrix), (vertices, count, matrix));
+	// Areldir, mesh/rotatemesh-grid64: SSE4.1 -6.1%, AVX2 -8.8%; AVX-512 +4.6% slower, left out.
+	BB_KERNEL_VERSIONS(rotate_vertices, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (vertex3d * vertices, uint32_t count, matrix3x3 const* matrix), (vertices, count, matrix));
 
 	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale)
 	{
@@ -97,7 +100,9 @@ namespace bb {
 			vertices[v].z *= sz;
 		}
 	}
-	BB_KERNEL_VERSIONS(scale_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* scale), (vertices, count, scale));
+	// Areldir, mesh/scalemesh-grid64: SSE4.1 +53%, AVX2 +52%, AVX-512 +375% slower (the compiler gathers and scatters the
+	// 32-byte vertices), AVX the same as scalar. Only the scalar version is used.
+	BB_KERNEL_VERSIONS(scale_vertices, 0, (vertex3d * vertices, uint32_t count, const float* scale), (vertices, count, scale));
 
 	BB_KERNEL_BODY void move_vertices_body(vertex3d* vertices, uint32_t count, const float* move)
 	{
@@ -108,7 +113,8 @@ namespace bb {
 			vertices[v].z += mz;
 		}
 	}
-	BB_KERNEL_VERSIONS(move_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* move), (vertices, count, move));
+	// Areldir, mesh/positionmesh-grid64: SSE4.1 +4.6% slower, AVX -8.5%, AVX2 the same as AVX, AVX-512 +359% slower.
+	BB_KERNEL_VERSIONS(move_vertices, BB_KERNEL_USE(AVX), (vertex3d * vertices, uint32_t count, const float* move), (vertices, count, move));
 
 	BB_KERNEL_BODY void fit_vertices_body(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
 	{
@@ -128,7 +134,8 @@ namespace bb {
 			vert.set_normal(n);
 		}
 	}
-	BB_KERNEL_VERSIONS(fit_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* from, const float* scale, const float* to), (vertices, count, from, scale, to));
+	// Areldir, mesh/fitmesh-grid64: SSE4.1 -8.2%, AVX2 -11.7%; AVX-512 +5.7% slower, left out.
+	BB_KERNEL_VERSIONS(fit_vertices, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (vertex3d * vertices, uint32_t count, const float* from, const float* scale, const float* to), (vertices, count, from, scale, to));
 
 	BB_KERNEL_BODY void smooth_normals_body(smooth_normals_job const* job)
 	{
@@ -166,7 +173,8 @@ namespace bb {
 			v.set_normal(n);
 		}
 	}
-	BB_KERNEL_VERSIONS(smooth_normals, BB_KERNEL_USE_ALL, (smooth_normals_job const* job), (job));
+	// Areldir, mesh/updatenormals-grid64 (the sort is most of it): SSE4.1 n.s., AVX -2.1%, AVX2 -4.8%; AVX-512 +4.3% slower.
+	BB_KERNEL_VERSIONS(smooth_normals, BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (smooth_normals_job const* job), (job));
 
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
