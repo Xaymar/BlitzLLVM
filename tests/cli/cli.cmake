@@ -3229,12 +3229,12 @@ elseif(CASE STREQUAL "unicode_strings")
 	expect_err("narrow.bb:3:12: error: A UnicodeString ($$) is turned into a String ($)")
 
 	# The $$ version of a builtin is picked by the call ($$ behind the name), and a builtin without one says so.
-	file(WRITE "${WORK}/missing.bb" ";#pragma modern\nPrint Left$$(\"ab\", 1)\n")
+	file(WRITE "${WORK}/missing.bb" ";#pragma modern\nPrint Hex$$(255)\n")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/missing.bb" -o "${WORK}/missing.ll")
 	if(RC EQUAL 0)
-		message(FATAL_ERROR "Left$$ compiled without a UnicodeString version.")
+		message(FATAL_ERROR "Hex$$ compiled without a UnicodeString version.")
 	endif()
-	expect_err("error: 'Left' has no UnicodeString ($$) version.")
+	expect_err("error: 'Hex' has no UnicodeString ($$) version.")
 
 	# A userlib takes and gives $$ as a C string in UTF-8.
 	file(MAKE_DIRECTORY "${WORK}/userlibs")
