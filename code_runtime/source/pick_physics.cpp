@@ -234,6 +234,17 @@ void pick_physics_stats(FILE* f)
 	        (unsigned long long)stat_moves, (unsigned long long)stat_casts);
 }
 
+void pick_physics_forget(int handle)
+{
+	if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
+		return;
+	}
+	record*& r = records[uint32_t(handle) - 1];
+	drop_mesh(*r);
+	delete r;
+	r = nullptr;
+}
+
 bool pick_physics_serves(int handle)
 {
 	return enabled && (uint32_t(handle) - 1 < records.size) && records[uint32_t(handle) - 1] && (records[uint32_t(handle) - 1]->mode == state::body);
