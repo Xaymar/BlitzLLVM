@@ -287,7 +287,7 @@ namespace bb::gfx {
 		bb::rhi::binding_group set;
 		bb::rhi::sampler       sampler = t.image.sampler;
 		fresh.array_sets        = true;
-		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames), false, t.image.coverage);
+		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames), false, t.image.coverage, t.image.premultiplied);
 		gpu_idle();
 		free_group(t.set);
 		destroy_image(t.image);
