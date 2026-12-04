@@ -76,6 +76,7 @@ namespace bb::gfx {
 				graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
 			}
 		}
+		pose_release(gpu->pose);
 		delete gpu;
 	}
 
@@ -125,6 +126,9 @@ namespace bb::gfx {
 				rhi::destroy_buffer(spare.buffer);
 				spare = surface_gpu::spare_vertices();
 			}
+			// The blocks of the poses go with the device (destroy_poses): what was in them is sent again.
+			delete gpu->pose;
+			gpu->pose = nullptr;
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
@@ -333,7 +337,7 @@ namespace bb::gfx {
 		return gpu;
 	}
 
-	static surface_gpu* upload_surface(bb::surface& s)
+	surface_gpu* upload_surface(bb::surface& s)
 	{
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
 			return static_cast<surface_gpu*>(s.gpu);
@@ -878,6 +882,7 @@ namespace bb::gfx {
 		}
 		draws.clear();
 		pushes.clear();
+		pose_forget_recorded();
 		layer_pushes.clear();
 		layer_groups.clear();
 		layer_group_ids.clear();
@@ -921,7 +926,7 @@ namespace bb::gfx {
 	// Whether two draws only differ in their data, which makes them instances of the same call.
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
-		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
+		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
 			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil);
 	}
 
@@ -1093,7 +1098,7 @@ namespace bb::gfx {
 
 		bb::rhi::pipeline bound_pipeline;
 		bb::rhi::binding_group bound_set;
-		uint64_t        bound_vertices = 0, bound_indices = 0;
+		uint64_t        bound_vertices = 0, bound_second = 0, bound_indices = 0;
 		int             bound_cull = -1, bound_test = -1, bound_write = -1;
 
 		// Sprites with a depth fade read the depth of what is behind them. Everything that writes depth comes before the first of
@@ -1397,14 +1402,15 @@ namespace bb::gfx {
 				bound_set = set;
 				stats3d.textures++;
 			}
-			if ((d.vertex_buffer != bound_vertices) || (d.index_buffer != bound_indices)) {
+			if ((d.vertex_buffer != bound_vertices) || (d.vertex_second != bound_second) || (d.index_buffer != bound_indices)) {
 				bb::rhi::bind_vertex_buffer(uint64_t(d.vertex_buffer), d.vertex_second);
 				bb::rhi::bind_index_buffer(uint64_t(d.index_buffer));
 				bound_vertices = d.vertex_buffer;
+				bound_second   = d.vertex_second;
 				bound_indices  = d.index_buffer;
 				stats3d.buffers++;
 			}
-			bb::rhi::draw_indexed(d.index_count, instances, 0, 0, scene.first_draw + i);
+			bb::rhi::draw_indexed(d.index_count, instances, 0, d.base_vertex, scene.first_draw + i);
 			stats3d.draws++;
 			i += instances;
 		}
@@ -2948,7 +2954,15 @@ namespace bb::gfx {
 		// Blitz3D takes the surfaces of an entity from the back of its queue, so the last surface is drawn first.
 		for (uint32_t n = 0; n < count; n++) {
 			bb::surface& surface = *surfaces[count - 1 - n];
-			surface_gpu* gpu     = upload_surface(surface);
+			// Skinned meshes and .md2 models are posed by the GPU (graphics_pose.cpp), apart from .md2 models whose long triangles are cut
+			// to the view on the CPU (see clip_surface below).
+			posed_draw   posed;
+			surface_gpu* gpu      = nullptr;
+			const bool   may_pose = !e->sprite_mode && !e->plane_divs && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && surface_has_long_edges(surface))));
+			const bool   on_gpu   = may_pose && pose_surface(*e, surface, gpu, posed);
+			if (!on_gpu) {
+				gpu = upload_surface(surface);
+			}
 			if (!gpu) {
 				continue;
 			}
@@ -3049,7 +3063,7 @@ namespace bb::gfx {
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && !e->sprite_mode && !e->plane_divs && (e->kind == bb::MESH) && !surface.skin && (shape == gpu) && surface_has_long_edges(surface)) {
+			if (current_clip_ok && !e->sprite_mode && !e->plane_divs && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
 				if (bb::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;
@@ -3093,8 +3107,10 @@ namespace bb::gfx {
 			record.push_index   = pushes.size;
 			pushes.push(push);
 			record.layer_group  = layer_count ? layer_group_of(layer_handles, layer_count) : 0;
-			record.vertex_buffer = shape->vertex_buffer.vk;
-			record.vertex_second = shape->second_offset;
+			const bool from_block = on_gpu && (shape == gpu);
+			record.vertex_buffer = from_block ? posed.buffer : shape->vertex_buffer.vk;
+			record.vertex_second = from_block ? posed.second : shape->second_offset;
+			record.base_vertex   = from_block ? posed.base_vertex : 0;
 			record.index_buffer = shape->index_buffer.vk;
 			record.index_count  = shape->index_count;
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
