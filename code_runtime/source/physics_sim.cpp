@@ -163,56 +163,28 @@ struct pose {
 	return out;
 }
 
-// The turn of the parent of an entity as a matrix without scale, the identity for none.
-matrix3x3 parent_rotation(entity const& e)
+// The turn of an entity in the space of its parent (the entity's own rotation, in the original's convention, see scene_turn.hpp) from a
+// turn in the world of the usual convention, as the physics library has it.
+quaternion local_turn_of(entity const& e, quaternion world)
 {
-	matrix3x3 p = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-	if (e.parent) {
-		matrix4x4 m = world_matrix(e.parent);
-		for (int c = 0; c < 3; c++) {
-			float length  = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
-			float inverse = (length > 1e-12f) ? 1.0f / length : 0.0f;
-			for (int row = 0; row < 3; row++) {
-				p[c * 3 + row] = m[c * 4 + row] * inverse;
-			}
-		}
-	}
-	return p;
-}
-
-// The turn in the space of the parent of an entity, from one in the world, as a matrix of 4x4 for euler_from_matrix.
-matrix4x4 local_rotation(entity const& e, quaternion world)
-{
-	matrix3x3 rw = rotation_from_quaternion(world), pr = parent_rotation(e);
-	matrix4x4 local4 = {};
-	for (int col = 0; col < 3; col++) {
-		for (int row = 0; row < 3; row++) {
-			float sum = 0;
-			for (int k = 0; k < 3; k++) {
-				sum += pr[row * 3 + k] * rw[col * 3 + k];
-			}
-			local4[col * 4 + row] = sum;
-		}
-	}
-	local4[15] = 1;
-	return local4;
+	quaternion q = turn::from_usual(world);
+	return turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
 // Puts the entity at a place in the world.
 void place(int handle, entity& e, vector3 position, quaternion rotation)
 {
-	e.rotation = euler_from_matrix(local_rotation(e, rotation));
+	e.rotation = local_turn_of(e, rotation);
 	e.position = world_to_local_point(e, position);
 	entity_moved(handle);
 }
 
-// What the entity has to be drawn at: the same, in the space of its parent, as position and a turn.
+// What the entity has to be drawn at: the same, in the space of its parent, as position and a turn (like capt_rot, in the original's
+// convention).
 void local_pose(entity const& e, vector3 position, quaternion rotation, vector3& local_position, quaternion& local_turn)
 {
-	matrix4x4 local4 = local_rotation(e, rotation);
-	matrix3x3 r      = { local4[0], local4[1], local4[2], local4[4], local4[5], local4[6], local4[8], local4[9], local4[10] };
-	local_turn       = quaternion_from_rotation(r);
-	local_position   = world_to_local_point(e, position);
+	local_turn     = local_turn_of(e, rotation);
+	local_position = world_to_local_point(e, position);
 }
 
 // A vector of the entity as one of the world: the turn of the entity applied to it (or nothing, for one that already is).
