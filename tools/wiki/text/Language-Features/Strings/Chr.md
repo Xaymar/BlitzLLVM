@@ -12,5 +12,7 @@ Print Chr$(72) + Chr$(105)
 ```text
 Hi
 ```
+Called as `Chr$$` ([Modern Mode](Modern-Mode)) it makes a `UnicodeString` of any code point: `Chr$$(8364)` is `€`, `Chr$$($1F600)` an emoji. 56448 to 56575 (U+DC80 to U+DCFF) are single bytes that are not UTF-8; other surrogates and numbers past U+10FFFF become U+FFFD.
+
 @param ascii  The character code, 0 to 255.
 @returns A string with a single character.

@@ -29,6 +29,14 @@
 		{ "String", "bb_string_repeat", 's', "si", 2, {}, false, "string,repeat" },
 		{ "Hex", "bb_hex", 's', "i", 1, {}, false, "value" },
 		{ "Bin", "bb_bin", 's', "i", 1, {}, false, "value" },
+		// Bytes of a string: the same as Len, Left, Right, Mid, Asc and Instr for a String, and by bytes instead of characters for a
+		// UnicodeString (builtins_unicode.inc).
+		{ "ByteLen", "bb_len", 'i', "s", 1, {}, false, "string" },
+		{ "ByteLeft", "bb_left", 's', "si", 2, {}, false, "string,count" },
+		{ "ByteRight", "bb_right", 's', "si", 2, {}, false, "string,count" },
+		{ "ByteMid", "bb_mid", 's', "sii", 2, { 0, 0, -1 }, false, "string,start,count" },
+		{ "ByteAsc", "bb_byte_asc", 'i', "si", 1, { 0, 1 }, false, "string,position" },
+		{ "ByteInstr", "bb_instr", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
 		// Math
 		{ "Sin", "bb_sin", 'f', "f", 1, {}, false, "degrees" },
 		{ "Cos", "bb_cos", 'f', "f", 1, {}, false, "degrees" },

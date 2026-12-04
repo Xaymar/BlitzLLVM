@@ -168,3 +168,101 @@ void bb_write_unicode(const char* s)
 	}
 	fwrite(bb_s(s), 1, bb_slen(s), stdout);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// String commands on UnicodeStrings, which count and cut in code points
+////////////////////////////////////////////////////////////////////////////////
+
+// The byte offset after `count` code points of the text (or its end), and how many code points were passed in `passed`.
+static size_t bb_unicode_skip(const char* text, size_t length, size_t count, size_t* passed)
+{
+	size_t at = 0, n = 0;
+	while ((at < length) && (n < count)) {
+		size_t used = 0;
+		bb_unicode_decode(text + at, length - at, &used);
+		at += used;
+		n++;
+	}
+	if (passed) {
+		*passed = n;
+	}
+	return at;
+}
+
+// How many code points the text has.
+static size_t bb_unicode_count(const char* text, size_t length)
+{
+	size_t n = 0;
+	bb_unicode_skip(text, length, (size_t)-1, &n);
+	return n;
+}
+
+int32_t bb_len_unicode(const char* s)
+{
+	return (int32_t)bb_unicode_count(bb_s(s), bb_slen(s));
+}
+
+const char* bb_left_unicode(const char* s, int32_t n)
+{
+	const char* text = bb_s(s);
+	size_t      end  = bb_unicode_skip(text, bb_slen(s), (n < 0) ? 0 : (size_t)n, NULL);
+	return bb_copy(text, end);
+}
+
+const char* bb_right_unicode(const char* s, int32_t n)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      total  = bb_unicode_count(text, length);
+	size_t      take   = (n < 0) ? 0 : (((size_t)n < total) ? (size_t)n : total);
+	size_t      start  = bb_unicode_skip(text, length, total - take, NULL);
+	return bb_copy(text + start, length - start);
+}
+
+// Mid$$(s, start[, count]), start is the 1-based code point. A count below zero means "until the end", like Mid$.
+const char* bb_mid_unicode(const char* s, int32_t start, int32_t count)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      from   = bb_unicode_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), NULL);
+	size_t      end    = (count < 0) ? length : from + bb_unicode_skip(text + from, length - from, (size_t)count, NULL);
+	return bb_copy(text + from, end - from);
+}
+
+// Instr(s$$, find$$[, start]): positions in code points, 1-based, 0 if not found. UTF-8 is never found in the middle of a character.
+int32_t bb_instr(const char* s, const char* find, int32_t start);
+int32_t bb_instr_unicode(const char* s, const char* find, int32_t start)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      passed = 0;
+	size_t      from   = bb_unicode_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), &passed);
+	if ((start > 1) && (passed < (size_t)(start - 1))) {
+		return 0; // Starts after the end.
+	}
+	int32_t at = bb_instr(s, find, (int32_t)from + 1);
+	if (!at) {
+		return 0;
+	}
+	return (int32_t)bb_unicode_count(text, (size_t)(at - 1)) + 1;
+}
+
+// Asc(s$$): the first code point, -1 for the empty string like Asc.
+int32_t bb_asc_unicode(const char* s)
+{
+	size_t length = bb_slen(s);
+	if (!length) {
+		return -1;
+	}
+	size_t used = 0;
+	return (int32_t)bb_unicode_decode(bb_s(s), length, &used);
+}
+
+// ByteAsc(s, position): the byte at the 1-based position, 0 to 255, or -1 if there is none.
+int32_t bb_byte_asc(const char* s, int32_t position)
+{
+	if ((position < 1) || ((size_t)position > bb_slen(s))) {
+		return -1;
+	}
+	return (int32_t)(unsigned char)bb_s(s)[position - 1];
+}
