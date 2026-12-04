@@ -52,7 +52,25 @@ namespace bb {
 	}
 	BB_KERNEL_VERSIONS(skin, BB_KERNEL_USE_ALL, (skin_job * job), (job));
 
+	BB_KERNEL_BODY void multiply_matrices_body(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
+	{
+		const matrix4x4 l = *left;
+		for (uint32_t i = 0; i < count; i++) {
+			out[i] = l * right[i];
+		}
+	}
+	BB_KERNEL_VERSIONS(multiply_matrices, BB_KERNEL_USE_ALL, (matrix4x4 * out, matrix4x4 const* left, const matrix4x4* right, uint32_t count), (out, left, right, count));
+
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
+
+	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count)
+	{
+		multiply_matrices_kernel.best()(out, &left, right, count);
+	}
+	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count)
+	{
+		multiply_matrices_kernel.with(tier)(out, &left, right, count);
+	}
 
 }
