@@ -131,7 +131,9 @@ namespace bb::gfx {
 		uint64_t       array_view = 0; // All layers and levels as an array, which is what the descriptor sets of textures sample (the shaders of 3D take the frame as the layer).
 		bool           array_sets = false;          // Its descriptor sets sample array_view instead of view: it is a texture, not an image of 2D drawing.
 		uint64_t*      layer_targets = nullptr;      // With more than one layer: a view of each layer to draw to (layers of them). Owned like the recipe.
-		bool           mips_stale = false;        // Something was drawn to the first level, so the others are out of date.
+		bool           mips_stale = false;        // Something was drawn to a level, so the ones below it are out of date.
+		uint32_t       written_mips = 0;          // Bit n: the program wrote or drew to level n (n > 0) itself, so making the levels again leaves it as it is and the ones below are made from it.
+		uint64_t*      level_targets = nullptr;   // Views to draw to each level of each layer (layer * mips + level), made when first drawn to (target_view_of). Owned like the recipe.
 		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, refresh_coverage_mips makes them again the same way before the next scene.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
@@ -411,6 +413,21 @@ namespace bb::gfx {
 
 	constexpr int texture_buffer_base = 0x20000000;
 
+	// The buffers of the smaller mip levels of a texture (TextureBuffer with a level): a place in a table that says the texture, frame and level, as these don't fit next to each other in a number.
+	constexpr int texture_level_buffer_base = 0x60000000;
+
+	/** What a texture buffer is the buffer of: the texture (the handle without its generation), the frame and the mip level. False for every other buffer. */
+	struct texture_buffer_parts {
+		int      texture = 0;
+		int      frame   = 0;
+		uint32_t level   = 0;
+	};
+	bool texture_buffer_of(int buffer, texture_buffer_parts& parts);
+	/** How many mip levels a texture has, counting the ones that streaming left out for now: 1 without flag 8. */
+	uint32_t texture_level_count(texture_entry const& t);
+	/** The texture of a texture buffer (as in texture_buffer_parts), 0 for every other buffer. */
+	int texture_of_buffer(int buffer);
+
 
 	// Part of an image that can be drawn to.
 	/** Without a device (headless), images and textures keep their pixels in memory (gpu_image::cpu), for the pixel commands. These make them
@@ -423,7 +440,11 @@ namespace bb::gfx {
 		gpu_image* image = nullptr;
 		int32_rect_t area = {};
 		uint32_t   layer = 0; // The layer of the image that is drawn to, for the frames of an animated texture.
+		uint32_t   level = 0; // The mip level that is drawn to (TextureBuffer with a level); area is in its pixels.
 	};
+	/** The size of what a target draws to: the image, or the mip level of it (which is the whole layer at its size). */
+	inline uint32_t target_width(target_ref const& t) { return t.level ? uint32_t(t.area.w) : t.image->width; }
+	inline uint32_t target_height(target_ref const& t) { return t.level ? uint32_t(t.area.h) : t.image->height; }
 
 
 	// Buffers of geometry that was replaced or freed, which can only be destroyed once what was recorded has run.
@@ -637,6 +658,7 @@ namespace bb::gfx {
 		int      slot;
 		int32_rect_t area; // Where in the image of the target.
 		uint32_t layer;
+		uint32_t level;      // The mip level of the target.
 		bool     temporal;
 		bool     masked;     // The camera did not clear the picture, so what 3D did not draw (no depth) is left as it is.
 		int      phase;
@@ -804,6 +826,8 @@ namespace bb::gfx {
 	void destroy_image(gpu_image& img);
 	/** Destroys what the GPU has of an image and keeps what it takes to make it again: the recipe, the size, the layout. */
 	void release_image(gpu_image& img);
+	/** Backend: a view to draw to one mip level (below the first) of one layer of a colour image. release_image frees it with the image's level_targets. */
+	uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level);
 	/** Moves an image to the memory the allocator found for it (defragmentation): copies it over on the GPU and makes its views again. */
 	bool move_image(gpu_image& img, uint64_t destination);
 	/** Whether the image is one that move_image can make again elsewhere: a color image with one sample, made from a recipe. */
@@ -821,8 +845,8 @@ namespace bb::gfx {
 	bool make_room(uint64_t needed);
 	/** The internal buffers (depth, OIT, SMAA) come before the textures of the program that have no flag 256: when what they need changes (size, OIT, AntiAlias), room is made for them before the frame is recorded. */
 	void reserve_internal_buffers();
-	/** The view that is drawn to for a layer of an image; layer 0, and any layer of an image with just one, is the first. */
-	uint64_t target_view_of(gpu_image const& img, uint32_t layer);
+	/** The view that is drawn to for a layer and mip level of an image; layer 0, and any layer of an image with just one, is the first. The view of a level below the first is made when first asked for. */
+	uint64_t target_view_of(gpu_image& img, uint32_t layer, uint32_t level = 0);
 	/** Points a descriptor set at the view that the image is sampled through, with the sampler. */
 	void describe_image(bb::rhi::binding_group set, gpu_image const& img, bb::rhi::sampler sampler);
 	/** Makes an image that release_image let go of again, with what it held. The layout is the one it had; an image that was only created is cleared. */
@@ -837,7 +861,7 @@ namespace bb::gfx {
 	bb::rhi::pipeline create_flat_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::topology topology, bb::rhi::pipeline_layout layout);
 	bb::rhi::pipeline create_fullscreen_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::pipeline_layout layout, bb::rhi::format format);
 	/** Records the copy of a rectangle between two images that are in the transfer layouts. Images of different depths are converted on the way. */
-	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer = 0, uint32_t to_layer = 0);
+	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer = 0, uint32_t to_layer = 0, uint32_t from_level = 0, uint32_t to_level = 0);
 	void write_descriptor(bb::rhi::binding_group set, uint64_t view, bb::rhi::sampler sampler);
 	void allocate_descriptor(bb::rhi::binding_group& set);
 	/** Shows the front buffer through the gamma tables if they are not the identity. Expects an open command buffer and the front buffer to be copied from, returns the image to present. */
@@ -1149,9 +1173,17 @@ namespace bb::gfx {
 	};
 	const packed_layout* packed_layout_of(bb::rhi::format format);
 	/** Reads pixels as RGBA8, or with native set as the image has them (R, G, B, A in the order of its format). */
-	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0);
+	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0, uint32_t level = 0);
 	/** With remember the pixels also go into the recipe of the image, to be there after a lost device; what is rewritten every frame (a movie) does not need that. */
-	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native = false, bool remember = true, uint32_t layer = 0);
+	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native = false, bool remember = true, uint32_t layer = 0, uint32_t level = 0);
+	/** Notes that a mip level of an image was written or drawn to: the levels below it are out of date, and a level below the first is the program's own from now on (written_mips). */
+	void mark_level_written(gpu_image& img, uint32_t level);
+	/** Before a level below the first is read or drawn to: makes the levels again if what was drawn to the ones above is not in them yet (records and sends its own commands, which waits for the GPU). */
+	void refresh_for_level(gpu_image& img, uint32_t level);
+	/** The same while commands are recorded (outside of a pass): the levels are made with the blits of generate_mips. */
+	void refresh_for_level_recorded(gpu_image& img, uint32_t level);
+	/** Makes the levels of a masked texture with mip maps again on the CPU with the alpha coverage of the first one, keeping the levels that the program wrote. False if it can't (and nothing changed). */
+	bool refresh_coverage_image(gpu_image& image);
 	/** Loads a picture file with SDL_image, and DDS files with our own decoder. The surface is for the caller to destroy. */
 	SDL_Surface* load_surface(const char* file);
 
@@ -1364,8 +1396,8 @@ int32_t bb_texture_ready(int32_t handle);
 int32_t bb_texture_loading(int32_t handle);
 void bb_async_loading(int32_t enabled);
 void bb_free_texture(int32_t handle);
-int32_t bb_texture_width(int32_t handle);
-int32_t bb_texture_height(int32_t handle);
+int32_t bb_texture_width(int32_t handle, int32_t level);
+int32_t bb_texture_height(int32_t handle, int32_t level);
 void bb_scale_texture(int32_t handle, float u, float v);
 void bb_position_texture(int32_t handle, float u, float v);
 void bb_rotate_texture(int32_t handle, float angle);
@@ -1464,7 +1496,8 @@ void bb_tile_block(int32_t handle, int32_t x, int32_t y, int32_t frame);
 void bb_resize_image(int32_t handle, float new_width, float new_height);
 void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame);
 int32_t bb_image_buffer(int32_t handle, int32_t frame);
-int32_t bb_texture_buffer(int32_t handle, int32_t frame);
+int32_t bb_texture_buffer(int32_t handle, int32_t frame, int32_t level);
+int32_t bb_texture_levels(int32_t handle);
 int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const char* settings);
 int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
 int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const char* settings);

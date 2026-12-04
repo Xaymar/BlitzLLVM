@@ -1085,6 +1085,18 @@ namespace bb::gfx {
 			}
 		} // namespace
 
+		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level)
+		{
+			d3d_image* image = image_of(img.image);
+			if (!image) {
+				return 0;
+			}
+			d3d_view* view = new d3d_view();
+			view->image    = image;
+			view->rtv      = make_rtv(image, info_of(image->format), level, layer); // sRGB images are drawn to as UNORM, as their first level is.
+			return uint64_t(uintptr_t(view));
+		}
+
 		void release_image(gpu_image& img)
 		{
 			for (uint32_t layer = 1; img.layer_targets && (layer < img.layers); layer++) {
@@ -1092,6 +1104,11 @@ namespace bb::gfx {
 			}
 			bb_free(img.layer_targets);
 			img.layer_targets = nullptr;
+			for (uint32_t i = 0; img.level_targets && (i < img.layers * img.mips); i++) {
+				delete_view(img.level_targets[i]);
+			}
+			bb_free(img.level_targets);
+			img.level_targets = nullptr;
 			for (uint64_t* handle : { &img.array_view, &img.view, &img.target_view }) {
 				delete_view(*handle);
 				*handle = 0;
@@ -1157,7 +1174,9 @@ namespace bb::gfx {
 				blit.src[3]  = h;
 				blit.dst[2]  = next_w;
 				blit.dst[3]  = next_h;
-				bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
+					bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+				}
 				w = next_w;
 				h = next_h;
 			}

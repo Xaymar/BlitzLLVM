@@ -412,6 +412,7 @@ namespace bb::gfx {
 		record.slot             = plan.slot;
 		record.area             = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
 		record.layer            = target.layer;
+		record.level            = target.level;
 		record.temporal         = plan.mode == 2;
 		record.masked           = masked;
 		record.phase            = plan.phase;
@@ -443,7 +444,7 @@ namespace bb::gfx {
 		if (!ready) {
 			create_resources();
 		}
-		gpu_image& depth = depth_for(target.image->width, target.image->height);
+		gpu_image& depth = depth_for(target_width(target), target_height(target));
 		slot& s          = slots[r.slot];
 		prepare_slot(s, r.camera, uint32_t(r.area.w), uint32_t(r.area.h), target.image->format, r.temporal, depth);
 		float weight = (r.temporal && s.history) ? r.history_weight : 0.0f;
@@ -452,6 +453,7 @@ namespace bb::gfx {
 		transition(*target.image, bb::rhi::image_state::copy_src);
 		transition(s.src, bb::rhi::image_state::copy_dst);
 		bb::rhi::image_copy copy;
+		copy.src.mip   = r.level;
 		copy.src.layer = r.layer;
 		copy.src.x     = r.area.x;
 		copy.src.y     = r.area.y;
@@ -509,10 +511,10 @@ namespace bb::gfx {
 		if (!r.temporal) {
 			transition(*target.image, bb::rhi::image_state::color_target);
 			bb::rhi::pass_desc pass;
-			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer));
+			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
 			pass.color_count    = 1;
-			pass.width          = target.image->width;
-			pass.height         = target.image->height;
+			pass.width          = target_width(target);
+			pass.height         = target_height(target);
 			pass.viewport[0]    = float(r.area.x);
 			pass.viewport[1]    = float(r.area.y);
 			pass.viewport[2]    = float(r.area.w);
@@ -531,10 +533,10 @@ namespace bb::gfx {
 			transition(now, bb::rhi::image_state::sampled);
 			transition(*target.image, bb::rhi::image_state::color_target);
 			bb::rhi::pass_desc pass;
-			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer));
+			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
 			pass.color_count    = 1;
-			pass.width          = target.image->width;
-			pass.height         = target.image->height;
+			pass.width          = target_width(target);
+			pass.height         = target_height(target);
 			pass.viewport[0]    = float(r.area.x);
 			pass.viewport[1]    = float(r.area.y);
 			pass.viewport[2]    = float(r.area.w);
@@ -549,7 +551,7 @@ namespace bb::gfx {
 		if (reads_depth) {
 			barrier(depth.image, bb::rhi::image_state::depth_read, bb::rhi::image_state::depth_target, true);
 		}
-		target.image->mips_stale = target.image->mips > 1;
+		mark_level_written(*target.image, r.level);
 	}
 
 	void destroy_antialias()

@@ -109,6 +109,8 @@ BB_RHI_CALL(void, memory_budget, (uint64_t& used, uint64_t& total), (used, total
 BB_GFX_CALL(void, free_group, (bb::rhi::binding_group group), (group))
 BB_GFX_CALL(bb::gfx::gpu_image, create_image, (uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples), (width, height, usage, format, components, mips, layers, samples))
 BB_GFX_CALL(void, release_image, (bb::gfx::gpu_image& img), (img))
+// A view to draw to one mip level (below the first) of one layer of a colour image, which release_image frees with the image (gpu_image::level_targets).
+BB_GFX_CALL(uint64_t, create_level_view, (const bb::gfx::gpu_image& img, uint32_t layer, uint32_t level), (img, layer, level))
 BB_GFX_CALL(bb::gfx::gpu_image, create_image_again, (const bb::gfx::image_recipe& recipe), (recipe))
 BB_GFX_CALL(bool, image_can_move, (const bb::gfx::gpu_image& img), (img))
 BB_GFX_CALL(bool, move_image, (bb::gfx::gpu_image& img, uint64_t destination_handle), (img, destination_handle))

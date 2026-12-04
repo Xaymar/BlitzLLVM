@@ -388,6 +388,13 @@ namespace bb::gfx {
 		}
 		bb_free(img.layer_targets);
 		img.layer_targets = nullptr;
+		for (uint32_t i = 0; img.level_targets && (i < img.layers * img.mips); i++) {
+			if (img.level_targets[i]) {
+				vkDestroyImageView(vkd.device, VkImageView(img.level_targets[i]), nullptr);
+			}
+		}
+		bb_free(img.level_targets);
+		img.level_targets = nullptr;
 		if (img.array_view) {
 			vkDestroyImageView(vkd.device, VkImageView(img.array_view), nullptr);
 			img.array_view = 0;
@@ -403,6 +410,22 @@ namespace bb::gfx {
 	}
 
 	namespace vulkan {
+	uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level)
+	{
+		VkImageViewCreateInfo view           = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+		view.image                           = VkImage(img.image);
+		view.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
+		view.format                          = vk_format(img.format == bb::rhi::format::rgba8_srgb ? bb::rhi::format::rgba8 : img.format); // Drawn to as the bytes it stores, like the first level.
+		view.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
+		view.subresourceRange.baseMipLevel   = level;
+		view.subresourceRange.levelCount     = 1;
+		view.subresourceRange.baseArrayLayer = layer;
+		view.subresourceRange.layerCount     = 1;
+		uint64_t handle                      = 0;
+		check(vkCreateImageView(vkd.device, &view, nullptr, vk_out<VkImageView>{ handle }), "vkCreateImageView");
+		return handle;
+	}
+
 	void release_image(gpu_image& img)
 	{
 		destroy_views(img);
@@ -827,7 +850,9 @@ namespace bb::gfx {
 			blit.src[3]  = h;
 			blit.dst[2]  = next_w;
 			blit.dst[3]  = next_h;
-			bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+			if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
+				bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+			}
 			level_barrier(VkImage(image.image), level, 1, bb::rhi::image_state::copy_dst, bb::rhi::image_state::copy_src);
 			w = next_w;
 			h = next_h;

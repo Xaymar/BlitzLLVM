@@ -561,16 +561,17 @@ namespace bb::gfx {
 				}
 			}
 		}
+		refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
 		transition(*target.image, bb::rhi::image_state::color_target);
-		target.image->mips_stale = target.image->mips > 1;
+		mark_level_written(*target.image, target.level);
 
 		// Drawing is limited to the part of the image that this buffer is.
 		int32_rect_t       scissor = target.area;
 		bb::rhi::pass_desc pass;
-		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer));
+		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
 		pass.color_count    = 1;
-		pass.width          = target.image->width;
-		pass.height         = target.image->height;
+		pass.width          = target.level ? uint32_t(target.area.w) : target.image->width; // A level is the whole layer at its size.
+		pass.height         = target.level ? uint32_t(target.area.h) : target.image->height;
 		pass.viewport[0]    = float(target.area.x);
 		pass.viewport[1]    = float(target.area.y);
 		pass.viewport[2]    = float(target.area.w);

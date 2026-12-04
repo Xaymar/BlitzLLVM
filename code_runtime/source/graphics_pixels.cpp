@@ -180,7 +180,7 @@ void bb_lock_buffer(int32_t buffer)
 	slot->buffer  = buffer;
 	slot->region  = target;
 	slot->format  = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	slot->pixels  = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer);
+	slot->pixels  = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer, target.level);
 	slot->changed = false;
 }
 
@@ -229,12 +229,12 @@ void bb_unlock_buffer(int32_t buffer)
 		flush();
 		target_ref target = resolve_target(buffer);
 		if (target.image) {
-			write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), true, target.layer);
+			write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), true, target.layer, target.level);
 		}
 	}
-	if (buffer >= texture_buffer_base) {
+	if (texture_buffer_parts parts; texture_buffer_of(buffer, parts) && (parts.level == 0)) {
 		// The program knows what is in the whole texture now, which is what sprites need to be cut to size.
-		texture_entry* t = texture_of((buffer - texture_buffer_base) >> 10);
+		texture_entry* t = texture_of(parts.texture);
 		if (t && t->frames == 1 && t->frame_size.x == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
 			sprite_hull_compute(t->hull, l->pixels, l->region.area.w, l->region.area.h, size_t(l->region.area.w), t->flags);
 		}
@@ -278,7 +278,7 @@ static bool fetch_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t& out,
 		return false;
 	}
 	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer);
+	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
 	out            = raw_to_canonical(format, pixel);
 	bb_free(pixel);
 	return true;
@@ -306,7 +306,7 @@ static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canon
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
 	uint8_t  pixel[8];
 	canonical_to_raw(format, pixel, canonical);
-	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
+	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 }
 
 // The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
@@ -399,7 +399,7 @@ void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 			if (!buffer_has_alpha(buffer)) {
 				pixel[3] = 255;
 			}
-			write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer);
+			write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer, target.level);
 			return;
 		}
 		if (!target.image) {
@@ -436,7 +436,7 @@ static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[8], b
 		return false;
 	}
 	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer);
+	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
 	memcpy(raw, pixel, pixel_bytes(format));
 	bb_free(pixel);
 	return true;
@@ -487,7 +487,7 @@ static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
 	uint8_t  pixel[8];
 	halves_to_raw(format, pixel, halves);
-	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer);
+	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 }
 
 static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
@@ -612,13 +612,13 @@ static void copy_rect_in_memory(int32_t sx, int32_t sy, int32_t w, int32_t h, in
 	if ((cw <= 0) || (ch <= 0)) {
 		return;
 	}
-	uint8_t* pixels = read_pixels(*from.image, from.area.x + int(x0), from.area.y + int(y0), int(cw), int(ch), false, from.layer);
+	uint8_t* pixels = read_pixels(*from.image, from.area.x + int(x0), from.area.y + int(y0), int(cw), int(ch), false, from.layer, from.level);
 	if (!buffer_has_alpha(buffer_or_current(destination))) {
 		for (int64_t i = 0; i < cw * ch; i++) {
 			pixels[i * 4 + 3] = 255;
 		}
 	}
-	write_pixels(*to.image, to.area.x + int(x1), to.area.y + int(y1), int(cw), int(ch), pixels, false, true, to.layer);
+	write_pixels(*to.image, to.area.x + int(x1), to.area.y + int(y1), int(cw), int(ch), pixels, false, true, to.layer, to.level);
 	bb_free(pixels);
 }
 
