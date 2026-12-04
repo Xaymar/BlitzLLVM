@@ -312,14 +312,12 @@ namespace bb::scene {
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
-	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(float*, const float*), const float* arg)
+	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg)
 	{
 		entity* e = need_kind(mesh, MESH, what);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
-			for (uint32_t v = 0; v < s->vertices.size; v++) {
-				apply(&s->vertices[v].x, arg);
-			}
+			apply(s->vertices.data, s->vertices.size, arg);
 			s->dirty = true;
 			bb::surface_vertices_changed(*s);
 		}
@@ -558,14 +556,12 @@ void bb_flip_mesh(int32_t mesh)
 
 void bb_scale_mesh(int32_t mesh, float x, float y, float z)
 {
-	vector3 arg = { x, y, z };
-	transform_mesh(mesh, "ScaleMesh", [](float* p, const float* a) { p[0] *= a[0]; p[1] *= a[1]; p[2] *= a[2]; }, arg.data());
+	transform_mesh(mesh, "ScaleMesh", kernel_scale_vertices, { x, y, z });
 }
 
 void bb_position_mesh(int32_t mesh, float x, float y, float z)
 {
-	vector3 arg = { x, y, z };
-	transform_mesh(mesh, "PositionMesh", [](float* p, const float* a) { p[0] += a[0]; p[1] += a[1]; p[2] += a[2]; }, arg.data());
+	transform_mesh(mesh, "PositionMesh", kernel_move_vertices, { x, y, z });
 }
 
 void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
