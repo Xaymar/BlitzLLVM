@@ -3005,7 +3005,7 @@ elseif(CASE STREQUAL "utf8_source")
 	expect_ir("${WORK}/include_utf8.ll" "c\"ok\\00\"")
 
 elseif(CASE STREQUAL "source_encoding")
-	# ;#pragma encoding says what the bytes of the strings mean, where the bytes alone can't tell (#869).
+	# ;#pragma encoding and --source-encoding say what the bytes of the strings mean, where the bytes alone can't tell (#869).
 	macro(expect_err TEXT)
 		string(FIND "${ERR}" "${TEXT}" _AT)
 		if(_AT EQUAL -1)
@@ -3044,6 +3044,17 @@ elseif(CASE STREQUAL "source_encoding")
 	expect_ok()
 	expect_no_err("pragma")
 	expect_ir("${WORK}/cp1252.ll" "c\"\\C3\\B6\\00\"")
+	# The option does the same for every file, upper case too, and a pragma of the file wins over it.
+	compile(auto --source-encoding Windows-1252)
+	expect_ok()
+	expect_ir("${WORK}/auto.ll" "c\"\\C3\\B6\\00\"")
+	file(WRITE "${WORK}/utf8.bb" ";#pragma encoding utf-8\nPrint \"${_AO}\"\n")
+	compile(utf8 --source-encoding windows-1252)
+	expect_ok()
+	expect_ir("${WORK}/utf8.ll" "c\"\\F6\\00\"")
+	compile(cp1252 --source-encoding utf-8)
+	expect_ok()
+	expect_ir("${WORK}/cp1252.ll" "c\"\\C3\\B6\\00\"")
 
 	# Amiga: Latin-1, but AD is an em dash (97 in Windows-1252), and 7F a hatched block that Windows-1252 lacks.
 	string(ASCII 246 173 127 _AMIGA)
@@ -3054,7 +3065,10 @@ elseif(CASE STREQUAL "source_encoding")
 	expect_err("(U+2592)")
 	expect_err("[-Wlossy-string-literal]")
 	file(WRITE "${WORK}/amiga_cli.bb" "Print \"${_AMIGA}\"\n")
-	# Without the pragma the bytes stay.
+	compile(amiga_cli --source-encoding amiga)
+	expect_ok()
+	expect_ir("${WORK}/amiga_cli.ll" "c\"\\F6\\97\\3F\\00\"")
+	# ... and the original reads it as a comment, so without the pragma the bytes stay.
 	compile(amiga_cli)
 	expect_ok()
 	expect_ir("${WORK}/amiga_cli.ll" "c\"\\F6\\AD\\7F\\00\"")
@@ -3088,6 +3102,13 @@ elseif(CASE STREQUAL "source_encoding")
 	expect_ok()
 	expect_no_err("pragma")
 	expect_ir("${WORK}/mixed.ll" "c\"\\C3\\B6\\00\"")
+
+	# An unknown name for the option is an error.
+	compile(auto --source-encoding klingon)
+	if(RC EQUAL 0)
+		message(FATAL_ERROR "--source-encoding klingon was accepted.")
+	endif()
+	expect_err("--source-encoding takes auto, utf-8, windows-1252 or amiga, not 'klingon'.")
 
 elseif(CASE STREQUAL "help")
 	blitzcc(--help)

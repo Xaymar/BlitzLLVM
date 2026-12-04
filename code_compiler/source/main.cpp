@@ -204,6 +204,15 @@ namespace {
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
+				  << "  --source-encoding <name>\n"
+				  << "                        What the bytes of the strings in the source files mean, for files without ;#pragma encoding:\n"
+				  << "                          auto          UTF-8 if the file is valid UTF-8 (or starts with a byte order mark), else\n"
+				  << "                                        Windows-1252 (the default).\n"
+				  << "                          utf-8         Always UTF-8.\n"
+				  << "                          windows-1252  Always Windows-1252, the bytes stay as they are.\n"
+				  << "                          amiga         The Amiga character set: Latin-1, apart from 0x7F (a hatched block) and 0xAD\n"
+				  << "                                        (an em dash).\n"
+				  << "                        A String holds Windows-1252, so the strings are turned into it (see -Wlossy-string-literal).\n"
 				  << "  --blitzplus           Run the program like BlitzPlus did: Graphics and EndGraphics keep the images and fonts, which the\n"
 				  << "                        original Blitz3D frees. Programs written for BlitzPlus need it when they draw images made before Graphics.\n"
 				  << "  --profile             Let the program time the parts of the runtime (UpdateWorld, RenderWorld, CopyRect, Flip, ...), which BLITZLLVM_PROFILE_FPS=1 reports\n"
@@ -698,6 +707,13 @@ namespace {
 				opt.forbid_lossy_strings = (arg[2] != 'n');
 				opt.forbid_function_globals = (arg[2] != 'n');
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+			} else if (arg == "--source-encoding") {
+				std::string            name = value();
+				blitz::source_encoding encoding;
+				if (!blitz::parse_source_encoding(name, encoding)) {
+					throw std::runtime_error("--source-encoding takes auto, utf-8, windows-1252 or amiga, not '" + name + "'.");
+				}
+				blitz::lexer::set_default_encoding(encoding);
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
