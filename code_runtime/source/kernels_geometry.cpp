@@ -14,6 +14,17 @@
 #include "kernels.hpp"
 
 namespace bb {
+	// The same as length_normalize (scene_math.cpp), here so that it is inlined into every tier.
+	[[gnu::always_inline]] static inline void normalize_inline(vector3& v)
+	{
+		float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+		if (len > 1e-12f) {
+			v[0] /= len;
+			v[1] /= len;
+			v[2] /= len;
+		}
+	}
+
 	BB_KERNEL_BODY void skin_body(skin_job* job)
 	{
 		vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
@@ -99,6 +110,26 @@ namespace bb {
 	}
 	BB_KERNEL_VERSIONS(move_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* move), (vertices, count, move));
 
+	BB_KERNEL_BODY void fit_vertices_body(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		for (uint32_t v = 0; v < count; v++) {
+			vertex3d& vert = vertices[v];
+			float*    p    = &vert.x;
+			for (int k = 0; k < 3; k++) {
+				p[k] = (p[k] - from[k]) * scale[k] + to[k];
+			}
+			// A normal turns by the inverse of how the mesh is stretched.
+			vector3 n;
+			vert.get_normal(n.data());
+			n[0] /= scale[0];
+			n[1] /= scale[1];
+			n[2] /= scale[2];
+			normalize_inline(n);
+			vert.set_normal(n);
+		}
+	}
+	BB_KERNEL_VERSIONS(fit_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* from, const float* scale, const float* to), (vertices, count, from, scale, to));
+
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
 
@@ -127,6 +158,15 @@ namespace bb {
 	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move)
 	{
 		move_vertices_kernel.with(tier)(vertices, count, move.data());
+	}
+
+	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to)
+	{
+		fit_vertices_kernel.best()(vertices, count, from.data(), scale.data(), to.data());
+	}
+	void kernel_fit_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to)
+	{
+		fit_vertices_kernel.with(tier)(vertices, count, from.data(), scale.data(), to.data());
 	}
 
 }
