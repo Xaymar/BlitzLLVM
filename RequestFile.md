@@ -28,7 +28,7 @@ RequestFile:String prompt:String="", exts:String="", save:Int32=0, defname:Strin
 
 Opens the file picker of the system and gives the file that was chosen, or an empty string if the user cancelled. Pass a list of extensions to show only those files. With the save flag the dialog is for naming a file that may not exist yet.
 
-The extension list is separated by commas, and a `;` splits it into groups: `"bb,bmx;*.txt"` offers the types bb and bmx together, and txt next to them.
+The extension list is separated by commas, and a `;` splits it into groups: `"bb,decls;*.txt"` offers the types bb and decls together, and txt next to them.
 
 ## Differences
 
