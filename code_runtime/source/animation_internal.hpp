@@ -113,7 +113,21 @@ namespace bb {
 		bool              posed = false;
 		vertex_vectors    posed_position;
 		vertex_vectors    posed_normal;
+		// For posing on the GPU (graphics_pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
+		// more than there are nodes (the first is the one of the vertices that no bone moves, node n is n + 1), and the vertex_version of
+		// the surface up to which every change of its vertices was a pose (see track_pose in scene.hpp).
+		buffer<matrix4x4> palette;
+		uint32_t          pose_version = UINT32_MAX;
 	};
+
+	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
+	constexpr uint32_t max_vertex_bones = 8;
+
+	/**
+	 * Keeps the max_vertex_bones heaviest bones of each vertex that has more (.b3d files allow any number), and scales their weights so
+	 * that they add up to what all of them did, so the vertex keeps its size. Bones of equal weight keep the order they had.
+	 */
+	void limit_skin_bones(skin_data& s);
 
 	template<typename T, size_t Align>
 	inline void copy_buffer(buffer<T, Align>& to, buffer<T, Align> const& from)

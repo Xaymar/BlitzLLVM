@@ -594,6 +594,22 @@ namespace bb {
 		}
 	}
 
+	/**
+	 * To be called instead of surface_vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
+	 * pose_version is the vertex_version up to which every change of the vertices was a pose: the renderer sets it when it sent the vertices
+	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics_pose.cpp, #959). Any
+	 * other change of the vertices breaks the chain.
+	 */
+	inline void track_pose(surface& s, uint32_t& pose_version)
+	{
+		const uint32_t before = vertex_version(s);
+		surface_vertices_changed(s);
+		const uint32_t after = vertex_version(s);
+		if (pose_version == before) {
+			pose_version = after;
+		}
+	}
+
 	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
 	inline void surface_changed(surface& s)
 	{
@@ -654,6 +670,19 @@ namespace bb {
 	matrix3x3  euler_to_rotation(vector3 euler);
 	quaternion rotation_to_quaternion(matrix3x3 const& rotation);
 	md2_state* clone_md2(md2_state const& s);
+	/** What the surface of an .md2 model shows (what md2.cpp wrote into it last), for posing it on the GPU (graphics_pose.cpp). */
+	struct md2_pose {
+		const void*  data = nullptr; // The frames of the file, which the copies of the model share.
+		const float* positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.
+		uint32_t     frames = 0, vertices = 0;
+		bool         from = false; // The first pose is the one a change of animation started from (from_positions), not frame_a.
+		const float* from_positions = nullptr, *from_normals = nullptr;
+		uint32_t     from_serial = 0;
+		uint32_t     frame_a = 0, frame_b = 0;
+		float        blend = 0;
+		uint32_t*    pose_version = nullptr; // See track_pose.
+	};
+	bool      md2_shown_pose(entity const& e, md2_pose& out);
 	/** Moves the animation of an .md2 model on by some frames. */
 	void      md2_animate(int handle, float elapsed);
 	void      destroy_skin(skin_data* s);

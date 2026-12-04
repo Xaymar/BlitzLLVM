@@ -1,0 +1,121 @@
+// The compute shaders that pose animated meshes on the GPU (#959), built by tools/generate_pose_shaders.py into
+// code_runtime/source/pose.inc: SKIN for meshes with bones, MD2 for models of Quake 2. graphics_pose.cpp says how the data is laid out.
+//
+// They work like the CPU does in animation.cpp (apply_pose) and md2.cpp (show), in the same order of operations and without fused
+// multiply-adds (precise), so that the GPU gives the vertices that VertexX and the others read, and normal_encode of scene.hpp packs the
+// normal the same way.
+#version 450
+layout(local_size_x = 64) in;
+
+// A block of rest poses and posed vertices, in 32-bit words. A posed vertex is a bb::vertex3d (8 words): the position and the packed normal
+// are written, the color and the texture coordinates are what the CPU sent.
+layout(set = 0, binding = 0, std430) buffer Block
+{
+	uint words[];
+} block;
+
+// The octahedral normal of normal_encode: two 16-bit numbers, rounded to the nearest even, and -32768 for a normal of 0 (or not a number).
+uint encode_normal(vec3 n)
+{
+	precise float l1 = abs(n.x) + abs(n.y) + abs(n.z);
+	if (!(l1 > 1e-30) || !(l1 < 3.4e38)) {
+		return 0x8000u;
+	}
+	precise float px = n.x / l1, py = n.y / l1;
+	if (n.z < 0.0) {
+		precise float fx = (1.0 - abs(py)) * (px >= 0.0 ? 1.0 : -1.0);
+		precise float fy = (1.0 - abs(px)) * (py >= 0.0 ? 1.0 : -1.0);
+		px = fx;
+		py = fy;
+	}
+	int cx = int(roundEven(clamp(px, -1.0, 1.0) * 32767.0));
+	int cy = int(roundEven(clamp(py, -1.0, 1.0) * 32767.0));
+	return (uint(cx) & 0xFFFFu) | (uint(cy) << 16);
+}
+
+vec3 read3(uint at)
+{
+	return uintBitsToFloat(uvec3(block.words[at], block.words[at + 1u], block.words[at + 2u]));
+}
+
+void write_vertex(uint at, vec3 position, vec3 normal)
+{
+	block.words[at]      = floatBitsToUint(position.x);
+	block.words[at + 1u] = floatBitsToUint(position.y);
+	block.words[at + 2u] = floatBitsToUint(position.z);
+	block.words[at + 3u] = encode_normal(normal);
+}
+
+#ifdef SKIN
+// The bone matrices of the frame, each as its four columns (the last row is 0 0 0 1), like matrix4x4 keeps them.
+layout(set = 0, binding = 1, std430) readonly buffer Frame
+{
+	vec4 data[];
+} frame;
+
+// rest: the first word of the rest poses of the surface (20 words each: position, normal, how many bones, 8 bones as 16-bit numbers,
+// 8 weights). target: the first word of its posed vertices. palette: the first column of its bone matrices, of which the first is the
+// one of the vertices that no bone moves.
+layout(push_constant) uniform Push
+{
+	uint rest;
+	uint target;
+	uint count;
+	uint palette;
+} push;
+
+void main()
+{
+	uint v = gl_GlobalInvocationID.x;
+	if (v >= push.count) {
+		return;
+	}
+	uint at    = push.rest + v * 20u;
+	vec3 p     = read3(at);
+	vec3 n     = read3(at + 3u);
+	uint bones = block.words[at + 6u];
+	precise vec3 moved = vec3(0.0), moved_normal = vec3(0.0);
+	for (uint k = 0u; k < bones; k++) {
+		uint  pair   = block.words[at + 7u + k / 2u];
+		uint  bone   = ((k & 1u) != 0u) ? (pair >> 16) : (pair & 0xFFFFu);
+		float weight = uintBitsToFloat(block.words[at + 11u + k]);
+		uint  m      = push.palette + bone * 4u;
+		vec3  c0 = frame.data[m].xyz, c1 = frame.data[m + 1u].xyz, c2 = frame.data[m + 2u].xyz, c3 = frame.data[m + 3u].xyz;
+		precise vec3 point     = c0 * p.x + c1 * p.y + c2 * p.z + c3;
+		precise vec3 direction = c0 * n.x + c1 * n.y + c2 * n.z;
+		moved        = moved + point * weight;
+		moved_normal = moved_normal + direction * weight;
+	}
+	write_vertex(push.target + v * 8u, moved, moved_normal);
+}
+#endif
+
+#ifdef MD2
+// a and b: the first words of the two poses that are blended (6 words a vertex: position and normal), a frame of the model or the pose
+// that a change of animation started from. target: the first word of the posed vertices.
+layout(push_constant) uniform Push
+{
+	uint  a;
+	uint  b;
+	uint  target;
+	uint  count;
+	float blend;
+} push;
+
+void main()
+{
+	uint v = gl_GlobalInvocationID.x;
+	if (v >= push.count) {
+		return;
+	}
+	vec3 pa = read3(push.a + v * 6u), na = read3(push.a + v * 6u + 3u);
+	vec3 pb = read3(push.b + v * 6u), nb = read3(push.b + v * 6u + 3u);
+	precise vec3 position = (pb - pa) * push.blend + pa;
+	precise vec3 normal   = (nb - na) * push.blend + na;
+	precise float size    = sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
+	if (size > 1e-12) {
+		normal = normal / size;
+	}
+	write_vertex(push.target + v * 8u, position, normal);
+}
+#endif

@@ -421,6 +421,11 @@ namespace bb::gfx {
 		g.scene_set = s.scene_set;
 	}
 
+	uint32_t frame_slot_index()
+	{
+		return current_slot;
+	}
+
 	void select_frame_slot(uint32_t index)
 	{
 		store_slot(frames[current_slot]);
@@ -632,6 +637,7 @@ namespace bb::gfx {
 			forget_recorded();
 			return;
 		}
+		record_poses(); // Before the scenes that draw what is posed.
 		uint32_t i = 0;
 		while (i < g.op_count) {
 			operation& op = g.ops[i];

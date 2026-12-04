@@ -121,6 +121,7 @@ namespace bb::gfx {
 			bool                       constant = false;
 			uint64_t                   synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView*  srv = nullptr;
+			ID3D11UnorderedAccessView* uav = nullptr;
 		};
 
 		struct d3d_slot {
@@ -135,10 +136,13 @@ namespace bb::gfx {
 
 		struct d3d_pipeline {
 			bb::rhi::pipeline_desc     desc;
+			bool                       compute  = false;
 			const bb_d3d11_shader*     vsi = nullptr;
 			const bb_d3d11_shader*     psi = nullptr;
+			const bb_d3d11_shader*     csi = nullptr;
 			ID3D11VertexShader*        vs = nullptr;
 			ID3D11PixelShader*         ps = nullptr;
+			ID3D11ComputeShader*       cs = nullptr;
 			ID3D11InputLayout*         layout = nullptr;
 			ID3D11Buffer*              vs_constants = nullptr;
 			ID3D11Buffer*              ps_constants = nullptr;
@@ -206,8 +210,10 @@ namespace bb::gfx {
 
 			// What is bound (the tape sets these, apply_state sends them).
 			const d3d_pipeline*      pipeline = nullptr;
+			const d3d_pipeline*      compute  = nullptr;
 			d3d_group*               groups[5] = {};
 			uint32_t                 offsets[5] = {};
+			d3d_group*               compute_groups[5] = {};
 			d3d_buffer*              vertex_buffer = nullptr;
 			uint64_t                 vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
 			d3d_buffer*              index_buffer  = nullptr;
@@ -487,7 +493,21 @@ namespace bb::gfx {
 			return b->srv;
 		}
 
-		enum class stage_kind { vertex, pixel };
+		ID3D11UnorderedAccessView* buffer_uav(d3d_buffer* b)
+		{
+			if (!b->uav && b->gpu) {
+				D3D11_UNORDERED_ACCESS_VIEW_DESC desc = {};
+				desc.Format                           = DXGI_FORMAT_R32_TYPELESS;
+				desc.ViewDimension                    = D3D11_UAV_DIMENSION_BUFFER;
+				desc.Buffer.FirstElement              = 0;
+				desc.Buffer.NumElements               = UINT(b->size / 4);
+				desc.Buffer.Flags                     = D3D11_BUFFER_UAV_FLAG_RAW;
+				check(dx.device->CreateUnorderedAccessView(b->gpu, &desc, &b->uav), "CreateUnorderedAccessView (buffer)");
+			}
+			return b->uav;
+		}
+
+		enum class stage_kind { vertex, pixel, compute };
 
 		void set_cbuffer(stage_kind stage, UINT reg, ID3D11Buffer* buffer, UINT first, UINT count)
 		{
@@ -499,6 +519,9 @@ namespace bb::gfx {
 			case stage_kind::pixel:
 				if (c1 && count) { c1->PSSetConstantBuffers1(reg, 1, &buffer, &first, &count); } else { dx.context->PSSetConstantBuffers(reg, 1, &buffer); }
 				break;
+			case stage_kind::compute:
+				if (c1 && count) { c1->CSSetConstantBuffers1(reg, 1, &buffer, &first, &count); } else { dx.context->CSSetConstantBuffers(reg, 1, &buffer); }
+				break;
 			}
 		}
 
@@ -507,6 +530,7 @@ namespace bb::gfx {
 			switch (stage) {
 			case stage_kind::vertex: dx.context->VSSetShaderResources(reg, 1, &srv); break;
 			case stage_kind::pixel: dx.context->PSSetShaderResources(reg, 1, &srv); break;
+			case stage_kind::compute: dx.context->CSSetShaderResources(reg, 1, &srv); break;
 			}
 		}
 
@@ -515,10 +539,11 @@ namespace bb::gfx {
 			switch (stage) {
 			case stage_kind::vertex: dx.context->VSSetSamplers(reg, 1, &sampler); break;
 			case stage_kind::pixel: dx.context->PSSetSamplers(reg, 1, &sampler); break;
+			case stage_kind::compute: dx.context->CSSetSamplers(reg, 1, &sampler); break;
 			}
 		}
 
-		// Binds what a shader reads from the groups, through the registers of its table: textures and buffers as SRVs, samplers, constant buffers (a scene's uniform block from its offset).
+		// Binds what a shader reads from the groups, through the registers of its table: textures and buffers as SRVs, samplers, constant buffers (a scene's uniform block from its offset), UAVs.
 		void apply_bindings(stage_kind stage, const bb_d3d11_shader* info, ID3D11Buffer* own_constants, d3d_group** groups, const uint32_t* offsets)
 		{
 			static const d3d_slot nothing;
@@ -545,6 +570,13 @@ namespace bb::gfx {
 						set_cbuffer(stage, UINT(r.reg), slot.buffer->gpu, UINT(offset / 16), UINT(bytes / 16));
 					} else {
 						set_cbuffer(stage, UINT(r.reg), nullptr, 0, 0);
+					}
+					break;
+				case 'u':
+					if (slot.buffer && (stage == stage_kind::compute)) {
+						sync_buffer(slot.buffer);
+						ID3D11UnorderedAccessView* uav = buffer_uav(slot.buffer);
+						dx.context->CSSetUnorderedAccessViews(UINT(r.reg), 1, &uav, nullptr);
 					}
 					break;
 				}
@@ -679,6 +711,7 @@ namespace bb::gfx {
 			ID3D11ShaderResourceView* none[16] = {};
 			dx.context->VSSetShaderResources(0, 16, none);
 			dx.context->PSSetShaderResources(0, 16, none);
+			dx.context->CSSetShaderResources(0, 16, none);
 		}
 
 		D3D11_BLEND d3d_blend(bb::rhi::blend_factor f);
@@ -720,6 +753,7 @@ namespace bb::gfx {
 			switch (kind) {
 			case stage_kind::vertex: check(dx.device->CreateVertexShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11VertexShader**>(&object)), "CreateVertexShader"); break;
 			case stage_kind::pixel: check(dx.device->CreatePixelShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11PixelShader**>(&object)), "CreatePixelShader"); break;
+			case stage_kind::compute: check(dx.device->CreateComputeShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11ComputeShader**>(&object)), "CreateComputeShader"); break;
 			}
 			shader_objects[key] = object;
 			return object;
@@ -1388,6 +1422,18 @@ namespace bb::rhi::d3d11 {
 		return new_pipeline(std::move(object));
 	}
 
+	pipeline create_compute_pipeline(shader compute, pipeline_layout)
+	{
+		pipeline_object object;
+		object.fixed = true;
+		d3d_pipeline built;
+		built.compute = true;
+		built.csi     = shader_info(compute);
+		built.cs      = static_cast<ID3D11ComputeShader*>(shader_object(compute, stage_kind::compute));
+		object.built[format::undefined] = built;
+		return new_pipeline(std::move(object));
+	}
+
 	void destroy_pipeline(pipeline p)
 	{
 		if (!p) {
@@ -1397,6 +1443,9 @@ namespace bb::rhi::d3d11 {
 		for (auto& built : object.built) {
 			if (dx.pipeline == &built.second) {
 				dx.pipeline = nullptr;
+			}
+			if (dx.compute == &built.second) {
+				dx.compute = nullptr;
 			}
 			drop_pipeline(built.second);
 		}
@@ -1424,7 +1473,7 @@ namespace bb::rhi::d3d11 {
 		}
 		blit_pipeline      = d3d_pipeline();
 		blit_pipeline_made = false;
-		dx.pipeline = nullptr;
+		dx.pipeline = dx.compute = nullptr;
 	}
 
 	void destroy_pipelines()
@@ -1472,6 +1521,9 @@ namespace bb::rhi::d3d11 {
 	{
 		if (group) {
 			for (d3d_group*& bound : dx.groups) {
+				bound = (bound == group_of(group)) ? nullptr : bound;
+			}
+			for (d3d_group*& bound : dx.compute_groups) {
 				bound = (bound == group_of(group)) ? nullptr : bound;
 			}
 			gfx::free_group(group);
@@ -1717,6 +1769,16 @@ namespace bb::rhi::d3d11 {
 			dx.pipeline = built;
 		}
 
+		void bind_compute_pipeline(const d3d_pipeline* built)
+		{
+			dx.compute = built;
+		}
+
+		void bind_compute_group(uint32_t index, d3d_group* group)
+		{
+			dx.compute_groups[index] = group;
+		}
+
 		void bind_group_at(uint32_t index, d3d_group* group, uint32_t offset)
 		{
 			dx.groups[index]  = group;
@@ -1866,6 +1928,17 @@ namespace bb::rhi::d3d11 {
 			dx.context->DrawIndexedInstanced(indices, instances, first_index, base_vertex, first_instance);
 		}
 
+		void dispatch(uint32_t x, uint32_t y, uint32_t z)
+		{
+			upload_push_constants();
+			dx.context->CSSetShader(dx.compute->cs, nullptr, 0);
+			apply_bindings(stage_kind::compute, dx.compute->csi, nullptr, dx.compute_groups, nullptr);
+			dx.context->Dispatch(x, y, z);
+			ID3D11UnorderedAccessView* none[8] = {};
+			dx.context->CSSetUnorderedAccessViews(0, 8, none, nullptr);
+			ID3D11ShaderResourceView* no_srv[16] = {};
+			dx.context->CSSetShaderResources(0, 16, no_srv);
+		}
 
 		void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
 		{
@@ -1909,6 +1982,27 @@ namespace bb::rhi::d3d11 {
 					ID3D11RenderTargetView* rtv = make_rtv(target, info, mip, layer);
 					dx.context->ClearRenderTargetView(rtv, rgba.data());
 					release(rtv);
+				}
+			}
+		}
+
+		// A buffer that the GPU has gets what the CPU wrote to it first, and is copied by the GPU. One that only the CPU has (staging) is sent from its memory.
+		void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+		{
+			d3d_buffer* from = buffer_of(src);
+			d3d_buffer* to   = buffer_of(dst);
+			if (!from || !to || !to->gpu) {
+				return;
+			}
+			sync_buffer(from);
+			for (uint32_t i = 0; i < count; i++) {
+				const buffer_copy& r   = regions[i];
+				D3D11_BOX          box = { UINT(r.src_offset), 0, 0, UINT(r.src_offset + r.size), 1, 1 };
+				if (from->gpu) {
+					dx.context->CopySubresourceRegion(to->gpu, 0, UINT(r.dst_offset), 0, 0, from->gpu, 0, &box);
+				} else if (from->shadow) {
+					D3D11_BOX part = { UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1 };
+					dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
 				}
 			}
 		}
@@ -2094,6 +2188,18 @@ namespace bb::rhi::d3d11 {
 		record([=] { direct::bind_pipeline(built); });
 	}
 
+	void bind_compute_pipeline(pipeline p)
+	{
+		const d3d_pipeline* built = &pipeline_objects[p.id - 1].built[format::undefined];
+		record([=] { direct::bind_compute_pipeline(built); });
+	}
+
+	void bind_compute_group(pipeline_layout, uint32_t index, binding_group group)
+	{
+		d3d_group* bound = group_of(group);
+		record([=] { direct::bind_compute_group(index, bound); });
+	}
+
 	void bind_group(pipeline_layout, uint32_t index, binding_group group)
 	{
 		d3d_group* bound = group_of(group);
@@ -2132,6 +2238,8 @@ namespace bb::rhi::d3d11 {
 	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::clear_stencil(value, x, y, w, h); }); }
 	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) { record([=] { direct::draw(vertices, instances, first_vertex, first_instance); }); }
 	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) { record([=] { direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance); }); }
+	void dispatch(uint32_t x, uint32_t y, uint32_t z) { record([=] { direct::dispatch(x, y, z); }); }
+	void sync_compute_writes() {} // Direct3D 11 makes what a dispatch wrote visible to what follows by itself.
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
 	{
@@ -2149,6 +2257,12 @@ namespace bb::rhi::d3d11 {
 	{
 		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		const buffer_copy* copies = keep(regions, count);
+		record([=] { direct::copy_buffer(src, dst, copies, count); });
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
@@ -2888,6 +3002,10 @@ namespace bb::rhi::d3d11 {
 				if (usage & storage_data) {
 					bd.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
 					bd.MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+					// Storage in video memory is what compute shaders write (the posed vertices of animated meshes), through an unordered access view.
+					if (where == memory::device) {
+						bd.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+					}
 				}
 			}
 			HRESULT created = dx.device->CreateBuffer(&bd, nullptr, &b->gpu);
@@ -2929,6 +3047,7 @@ namespace bb::rhi::d3d11 {
 			dx.index_buffer = nullptr;
 		}
 		release(b->srv);
+		release(b->uav);
 		release(b->gpu);
 		bb_aligned_free(b->shadow);
 		bb_aligned_free(b->sent);
