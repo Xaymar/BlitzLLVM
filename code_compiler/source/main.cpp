@@ -1134,6 +1134,9 @@ static int compiler_main(int argc, char** argv)
 				// come from compiler-rt (in the resource directory below) and the unwinder is linked with libc++ further down.
 				command.push_back("-rtlib=compiler-rt");
 				command.push_back("-unwindlib=none");
+				// It also looks for the C++ headers of libstdc++ (<sysroot>/include/c++) instead of those of libc++ (<sysroot>/include/c++/v1),
+				// so compiling the C++ runtime into the cache failed with "'bit' file not found". libc++ is what the package ships and links.
+				command.push_back("-stdlib=libc++");
 				for (auto const& entry : std::filesystem::directory_iterator(sysroot / "lib" / "clang", ec)) {
 					if (entry.is_directory()) {
 						command.push_back("-resource-dir=" + entry.path().generic_string());

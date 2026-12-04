@@ -277,6 +277,12 @@ jobs:
             # (A leading ! does not stop a script with -e, so this is an if.)
             if grep -qiE "error|failed, building without it" "$RUNNER_TEMP/packaged.log"; then echo "blitzcc reported a problem"; exit 1; fi
             "$RUNNER_TEMP/packaged.exe" | grep -q "packaged ok"
+            # A plain clang 23 (the one of the LLVM installer) has none of llvm-mingw's defaults (libc++, compiler-rt, lld): llvm-mingw's
+            # clang without its configuration files is one. The runtime must compile into the cache with the headers of the package alone, so
+            # the cache is a new one (the one above was made with llvm-mingw's defaults).
+            CLANG_NO_DEFAULT_CONFIG=1 dist/bin/blitzcc --cc "$(cygpath -m "$(command -v clang)")" --cache-dir "$RUNNER_TEMP/plain-cache" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged_noconfig.exe" 2>&1 | tee "$RUNNER_TEMP/packaged_noconfig.log"
+            if grep -qiE "error|failed|could not be compiled" "$RUNNER_TEMP/packaged_noconfig.log"; then echo "blitzcc reported a problem"; exit 1; fi
+            "$RUNNER_TEMP/packaged_noconfig.exe" | grep -q "packaged ok"
             # And with the clang that comes with the runner's LLVM install, which does not default to compiler-rt and libc++ for the MinGW target
             # the way llvm-mingw's does (it asked for libgcc and libgcc_eh, which the package does not ship).
             dist/bin/blitzcc --cc "C:/Program Files/LLVM/bin/clang.exe" "$RUNNER_TEMP/packaged.bb" -o "$RUNNER_TEMP/packaged_plain.exe" 2>&1 | tee "$RUNNER_TEMP/packaged_plain.log"

@@ -551,7 +551,7 @@ namespace blitz::runtime_cache {
 
 	std::vector<std::string> codegen_flags(std::vector<std::string> const& command)
 	{
-		static const char* prefixes[] = { "--target=", "--sysroot=", "-resource-dir=", "-march=", "-mcpu=", "-mtune=", "-mavx", "-msse", "-mfma", "-mbmi", "-mno-", "-fstack-protector", "-fcf-protection", "-D_FORTIFY_SOURCE", "-U_FORTIFY_SOURCE", "-fno-stack-protector" };
+		static const char* prefixes[] = { "--target=", "--sysroot=", "-resource-dir=", "-stdlib=", "-march=", "-mcpu=", "-mtune=", "-mavx", "-msse", "-mfma", "-mbmi", "-mno-", "-fstack-protector", "-fcf-protection", "-D_FORTIFY_SOURCE", "-U_FORTIFY_SOURCE", "-fno-stack-protector" };
 		std::vector<std::string> out;
 		for (size_t i = 1; i < command.size(); i++) {
 			for (auto prefix : prefixes) {
