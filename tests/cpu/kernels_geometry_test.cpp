@@ -47,6 +47,23 @@ static float number()
 	return (float(r & 0xFFFF) / 65536.0f - 0.5f) * float(1 << ((r >> 16) & 7));
 }
 
+static std::vector<vertex3d> make_vertices(uint32_t count)
+{
+	std::vector<vertex3d> out(count);
+	for (vertex3d& v : out) {
+		v = vertex3d::make(number(), number(), number(), number(), number(), number(), number(), number());
+		if ((next() & 7) == 0) {
+			v.set_normal(0, 0, 0);
+		}
+		// Copies of earlier positions, so that UpdateNormals has vertices to group.
+		if ((next() & 3) == 0 && &v != out.data()) {
+			const vertex3d& earlier = out[next() % uint32_t(&v - out.data())];
+			v.x = earlier.x, v.y = earlier.y, v.z = earlier.z;
+		}
+	}
+	return out;
+}
+
 static matrix4x4 make_matrix()
 {
 	matrix4x4 m = {};
@@ -56,17 +73,31 @@ static matrix4x4 make_matrix()
 	return m;
 }
 
-static bool same_vertices(std::vector<vertex3d> const& a, std::vector<vertex3d> const& b)
-{
-	return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(vertex3d)) == 0);
-}
-
 static void check(bool same, const char* kernel, int tier, uint32_t count)
 {
 	if (!same) {
 		std::fprintf(stderr, "%s: tier %s with %u items differs from the scalar version\n", kernel, bb_kernel_tier_name(tier), count);
 		failures++;
 	}
+}
+
+static bool same_vertices(std::vector<vertex3d> const& a, std::vector<vertex3d> const& b)
+{
+	return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(vertex3d)) == 0);
+}
+
+static void test_vertices(int tier, uint32_t count)
+{
+	const std::vector<vertex3d> source = make_vertices(count);
+	matrix3x3                   r      = {};
+	for (int k = 0; k < 9; k++) {
+		r[k] = number();
+	}
+	std::vector<vertex3d> expected = source, actual = source;
+	kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
+	kernel_rotate_vertices_with(tier, actual.data(), count, r);
+	check(same_vertices(expected, actual), "rotate_vertices", tier, count);
+
 }
 
 static void test_skin(int tier, uint32_t count)
@@ -134,10 +165,12 @@ int main()
 		}
 		std::printf("tier %s\n", bb_kernel_tier_name(tier));
 		for (uint32_t count = 0; count <= 70; count++) {
+			test_vertices(tier, count);
 			test_skin(tier, count);
 			test_matrices(tier, count);
 		}
 		for (uint32_t count : { 1000u, 4099u }) {
+			test_vertices(tier, count);
 			test_skin(tier, count);
 			test_matrices(tier, count);
 		}
