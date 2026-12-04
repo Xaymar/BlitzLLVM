@@ -619,8 +619,9 @@ jobs:
       - name: Delete the install of the other architecture
         # It only carried the build of the first job to this one. Left behind it is listed with the build results, under a name that is not a
         # package's (the packages are made from it above). Not being able to delete it (a pull request from a fork has a read-only token) leaves
-        # it to expire after its day.
-        if: always() && matrix.package
+        # it to expire after its day. Only once the packages are made: a job that failed or was cancelled keeps it, so that "Re-run failed jobs"
+        # can make them again without building the first architecture again (the 2.1 release run lost it this way and could not recover).
+        if: success() && matrix.package
         continue-on-error: true
         shell: bash
         env:
