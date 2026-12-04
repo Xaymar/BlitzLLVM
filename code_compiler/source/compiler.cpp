@@ -696,6 +696,9 @@ void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> c
 			edits.push_back(edit{ *call.close.file, ast::range{ call.close.line, call.close.column, call.close.line, call.close.column + 1 }, "" });
 		}
 		std::string fixed = (call.arguments == 0) ? call.name + " Else" : call.name + " a, b Else";
+		if (compatibility) {
+			throw err(call.where, "The original rejects the parentheses around the arguments of '" + call.name + "' before Else or ElseIf (\"" + expected + "\"), so compatibility mode does too. Leave out the parentheses ('" + fixed + "'), or write the If on several lines.");
+		}
 		warn(call.where, "compatibility-one-line-if-else", "The original rejects the parentheses around the arguments of '" + call.name + "' before Else or ElseIf (\"" + expected + "\").", "Leave out the parentheses ('" + fixed + "'), or write the If on several lines.", std::move(edits));
 	}
 }
