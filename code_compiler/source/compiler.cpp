@@ -974,6 +974,9 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 {
 	auto const& pragmas = program.pragmas;
 	apply_warning_pragmas(program);
+	if (apply_compatibility_pragma(program)) {
+		return;
+	}
 
 	// Checks a name, and calls `set` for every feature it stands for.
 	auto each = [&](ast::pragma const& p, auto const& set) {
@@ -1037,6 +1040,56 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 			     std::string("The main file decides for the whole program: ;#pragma ") + (it->second.on ? "" : "no-") + f.name + " in it, or --" + (it->second.on ? "" : "no-") + f.name + ".");
 		}
 	}
+}
+
+// Compatibility mode builds the program like the original: it is either the first pragma of the main file or --compatibility, and then
+// no other feature pragma may switch anything. Returns whether the program is in compatibility mode, which leaves no features to apply.
+bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
+{
+	auto const& pragmas = program.pragmas;
+	auto        first   = std::find_if(pragmas.begin(), pragmas.end(), [](ast::pragma const& p) { return p.main_file; });
+	ast::pragma const* asked = nullptr;
+	for (auto const& p : pragmas) {
+		if (p.name != "compatibility") {
+			continue;
+		}
+		if (!p.on) {
+			throw err(p.where, "'no-compatibility' is not a pragma: a program is not in compatibility mode unless its main file starts with ;#pragma compatibility, "
+			                   "or it is built with --compatibility.");
+		}
+		if (!p.main_file) {
+			throw err(p.where, "';#pragma compatibility' can only be in the main file, as the first pragma: an Include'd file can't put the program into compatibility mode.");
+		}
+		if ((&p != &*first) || !p.before_code) {
+			throw err(p.where, "';#pragma compatibility' must be the first pragma of the main file, before its first statement.");
+		}
+		asked = &p;
+	}
+	if (asked) {
+		compatibility = true;
+	}
+	if (!compatibility) {
+		return false;
+	}
+
+	// The original reads every other pragma as a comment, so a file that asks for another behaviour was not written for it. Warning
+	// and error pragmas don't change what the program does, and stay.
+	for (auto const& p : pragmas) {
+		if (is_warning_pragma(p) || (&p == asked)) {
+			continue;
+		}
+		throw err(p.where, "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' can't be used in compatibility mode (" +
+		                       (asked ? std::string(";#pragma compatibility in the main file") : std::string("--compatibility")) +
+		                       "), which builds the program like the original.");
+	}
+	// Options of the build that turn on a modern feature ask for the opposite of what the main file asks for.
+	for (auto const& f : features) {
+		if ((this->*f.flag) && asked) { // Both on the command line is an error of main.cpp already.
+			throw err(asked->where, "The main file asks for compatibility mode, which can't be combined with the modern feature '" + std::string(f.name) +
+			                            "' that the build turns on (--" + f.name + " or --modern).");
+		}
+	}
+	return true;
 }
 
 std::string blitz::compiler::generate(ast::program const& program)

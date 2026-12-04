@@ -732,6 +732,73 @@ elseif(CASE STREQUAL "pragmas")
 		message(FATAL_ERROR "-Werror=deprecated-function-global did not fail.")
 	endif()
 
+elseif(CASE STREQUAL "compatibility")
+	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
+	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.
+	macro(expect_err TEXT)
+		string(FIND "${ERR}" "${TEXT}" _AT)
+		if(_AT EQUAL -1)
+			message(FATAL_ERROR "Expected '${TEXT}' in the messages, got:\n${ERR}")
+		endif()
+	endmacro()
+	macro(expect_fail TEXT)
+		if(RC EQUAL 0)
+			message(FATAL_ERROR "Expected a failure with '${TEXT}', but the build succeeded:\n${OUT}\n${ERR}")
+		endif()
+		expect_err("${TEXT}")
+	endmacro()
+	file(READ "${TESTS}/cli/sane_evaluation_order.bb" _ORDER)
+
+	# The pragma after other comments, with warning pragmas behind it, and the option: the original's order of evaluation.
+	file(WRITE "${WORK}/compat.bb" "; A program.\n\n;#PRAGMA Compatibility Wno-implicit-variable ; for the original\n;#pragma warning(push)\n${_ORDER}")
+	blitzcc(+q "${WORK}/compat.bb")
+	expect_ok()
+	if(NOT OUT STREQUAL "231564879\n")
+		message(FATAL_ERROR "Expected the order of the original in compatibility mode, got:\n${OUT}\n${ERR}")
+	endif()
+	file(WRITE "${WORK}/plain.bb" "${_ORDER}")
+	blitzcc(-c --compatibility "${WORK}/plain.bb")
+	expect_ok()
+	blitzcc(-c --compatibility --modern --no-modern "${WORK}/plain.bb")
+	expect_ok()
+	blitzcc(-c --compatibility --no-compatibility --modern "${WORK}/plain.bb")
+	expect_ok()
+
+	# It must be the first pragma of the main file, before its first statement, and it can't be turned off by a pragma.
+	file(WRITE "${WORK}/second.bb" ";#pragma Wno-implicit-variable\n;#pragma compatibility\nPrint 1\n")
+	blitzcc(-c "${WORK}/second.bb")
+	expect_fail("second.bb:2:10: error: ';#pragma compatibility' must be the first pragma of the main file, before its first statement.")
+	file(WRITE "${WORK}/late.bb" "Print 1\n;#pragma compatibility\n")
+	blitzcc(-c "${WORK}/late.bb")
+	expect_fail("late.bb:2:10: error: ';#pragma compatibility' must be the first pragma")
+	file(WRITE "${WORK}/compat_lib.bb" ";#pragma compatibility\nFunction CompatLib()\nEnd Function\n")
+	file(WRITE "${WORK}/uses_compat_lib.bb" "Include \"compat_lib.bb\"\nCompatLib()\n")
+	blitzcc(-c "${WORK}/uses_compat_lib.bb")
+	expect_fail("compat_lib.bb:1:10: error: ';#pragma compatibility' can only be in the main file")
+	file(WRITE "${WORK}/off.bb" ";#pragma no-compatibility\nPrint 1\n")
+	blitzcc(-c "${WORK}/off.bb")
+	expect_fail("off.bb:1:10: error: 'no-compatibility' is not a pragma")
+
+	# Every other feature pragma is an error, in the main file and in an Include'd one.
+	file(WRITE "${WORK}/with_modern.bb" ";#pragma compatibility modern\nPrint 1\n")
+	blitzcc(-c "${WORK}/with_modern.bb")
+	expect_fail("with_modern.bb:1:24: error: The pragma 'modern' can't be used in compatibility mode (;#pragma compatibility in the main file)")
+	file(WRITE "${WORK}/fields_lib.bb" ";#pragma no-field-defaults\nFunction FieldsLib()\nEnd Function\n")
+	file(WRITE "${WORK}/uses_fields_lib.bb" "Include \"fields_lib.bb\"\nFieldsLib()\n")
+	blitzcc(-c --compatibility "${WORK}/uses_fields_lib.bb")
+	expect_fail("fields_lib.bb:1:10: error: The pragma 'no-field-defaults' can't be used in compatibility mode (--compatibility)")
+	blitzcc(-c "${WORK}/uses_fields_lib.bb")
+	expect_ok()
+
+	# The modern features of the build can't be combined with it, from the command line or against the pragma.
+	blitzcc(-c --compatibility --modern "${WORK}/plain.bb")
+	expect_fail("--compatibility can't be combined with --sane-evaluation-order (or --modern)")
+	blitzcc(-c --field-defaults --compatibility "${WORK}/plain.bb")
+	expect_fail("--compatibility can't be combined with --field-defaults")
+	file(WRITE "${WORK}/compat_only.bb" ";#pragma compatibility\nPrint 1\n")
+	blitzcc(-c --forbid-gosub "${WORK}/compat_only.bb")
+	expect_fail("compat_only.bb:1:10: error: The main file asks for compatibility mode, which can't be combined with the modern feature 'forbid-gosub'")
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a

@@ -296,6 +296,11 @@ namespace blitz {
 		 * Release builds never warn. */
 		bool forbid_direct_process_streams = false;
 
+		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
+		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
+		 * See docs/Compatibility-Mode.md. */
+		bool compatibility = false;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 
@@ -361,6 +366,7 @@ namespace blitz {
 		std::set<std::string> _array_suffixes; // Where compatibility-blitz-array-suffix was reported, as file:line:column.
 		void         apply_pragmas(ast::program const& program);
 		void         apply_warning_pragmas(ast::program const& program);
+		bool         apply_compatibility_pragma(ast::program const& program);
 		/** The warning settings at a place in the program: warning_options, with the warning pragmas before it on top. */
 		blitz::warning_settings const& warnings_at(ast::location const& where) const;
 		// Where the warning pragmas change the settings, per file: from (line, column) on, until the next entry. Empty without them.
