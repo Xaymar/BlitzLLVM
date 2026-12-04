@@ -1092,6 +1092,15 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 	return true;
 }
 
+// In compatibility mode the language is the original's: the parser collected what only BlitzLLVM has, and the first one is the error.
+void blitz::compiler::check_original_language(ast::program const& program) const
+{
+	if (!program.language_extensions.empty()) {
+		auto const& first = program.language_extensions.front();
+		throw err(first.where, first.what + " is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");
+	}
+}
+
 // In compatibility mode a program may only call the commands that the original it is checked against has (Blitz3D, or BlitzPlus with
 // --blitzplus), with no more arguments than that original takes.
 void blitz::compiler::check_original_command(ast::location const& where, std::string const& name, size_t args) const
@@ -1117,6 +1126,9 @@ std::string blitz::compiler::generate(ast::program const& program)
 	di_begin_module();
 
 	apply_pragmas(program);
+	if (compatibility) {
+		check_original_language(program);
+	}
 
 	warn_short_notations(program.short_notations);
 	warn_call_parentheses(program.call_parentheses_before_else);
