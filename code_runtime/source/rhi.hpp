@@ -395,7 +395,14 @@ namespace bb::rhi {
 		uint32_t     w = 0, h = 0;
 	};
 
+	/** Bytes of one buffer to another. */
+	struct buffer_copy {
+		uint64_t src_offset = 0, dst_offset = 0, size = 0;
+	};
+
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count);
+	/** Copies parts of a buffer to another (outside a pass); sync_copy_writes makes them visible to what follows. */
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count);
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode);
 	/** Clears the levels and layers of a colour image (in the copy_dst state) to a colour. */
 	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers);

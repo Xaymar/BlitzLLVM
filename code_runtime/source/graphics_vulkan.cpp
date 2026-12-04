@@ -2033,6 +2033,15 @@ namespace bb::rhi::vulkan {
 		return copies;
 	}
 
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		std::vector<VkBufferCopy> copies(count);
+		for (uint32_t i = 0; i < count; i++) {
+			copies[i] = { regions[i].src_offset, regions[i].dst_offset, regions[i].size };
+		}
+		vkCmdCopyBuffer(gfx::vkd.cmd, VkBuffer(src), VkBuffer(dst), count, copies.data());
+	}
+
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
 	{
 		std::vector<VkBufferImageCopy> copies = vk_buffer_copies(regions, count);

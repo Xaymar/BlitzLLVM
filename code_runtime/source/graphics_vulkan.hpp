@@ -115,6 +115,7 @@
 	X(vkCmdClearColorImage) \
 	X(vkCmdBlitImage) \
 	X(vkCmdCopyBufferToImage) \
+	X(vkCmdCopyBuffer) \
 	X(vkCmdDrawIndexed) \
 	X(vkCmdBindIndexBuffer) \
 	X(vkCmdSetCullMode) \

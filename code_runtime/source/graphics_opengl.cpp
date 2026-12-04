@@ -53,7 +53,7 @@
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
 	X(TextureView) X(CopyImageSubData) X(GenSamplers) X(DeleteSamplers) X(SamplerParameteri) X(SamplerParameterf) X(SamplerParameterfv) X(BindSampler) \
-	X(GenBuffers) X(DeleteBuffers) X(BindBuffer) X(BufferStorage) X(BufferData) X(BufferSubData) X(MapBufferRange) X(BindBufferBase) X(BindBufferRange) \
+	X(GenBuffers) X(DeleteBuffers) X(BindBuffer) X(BufferStorage) X(BufferData) X(BufferSubData) X(MapBufferRange) X(BindBufferBase) X(BindBufferRange) X(CopyBufferSubData) \
 	X(GenFramebuffers) X(DeleteFramebuffers) X(BindFramebuffer) X(FramebufferTexture2D) X(FramebufferTextureLayer) X(BlitFramebuffer) X(CreateShader) \
 	X(ShaderSource) X(CompileShader) X(GetShaderiv) X(GetShaderInfoLog) X(DeleteShader) X(CreateProgram) X(AttachShader) X(LinkProgram) X(GetProgramiv) \
 	X(GetProgramInfoLog) X(DeleteProgram) X(UseProgram) X(GetUniformLocation) X(Uniform1i) X(GetActiveUniform) X(GetProgramInterfaceiv) \
@@ -1546,6 +1546,17 @@ namespace bb::rhi::opengl {
 		}
 	}
 
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		gl::BindBuffer(GL_COPY_READ_BUFFER, GLuint(src));
+		gl::BindBuffer(GL_COPY_WRITE_BUFFER, GLuint(dst));
+		for (uint32_t i = 0; i < count; i++) {
+			gl::CopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, GLintptr(regions[i].src_offset), GLintptr(regions[i].dst_offset), GLsizeiptr(regions[i].size));
+		}
+		gl::BindBuffer(GL_COPY_READ_BUFFER, 0);
+		gl::BindBuffer(GL_COPY_WRITE_BUFFER, 0);
+	}
+
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
 	{
 		const gl_image*    target = image_of(image);
@@ -1777,6 +1788,12 @@ namespace bb::rhi::opengl {
 	{
 		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		const buffer_copy* copies = keep(regions, count);
+		record([=] { direct::copy_buffer(src, dst, copies, count); });
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)

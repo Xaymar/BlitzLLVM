@@ -1986,6 +1986,27 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
+		// A buffer that the GPU has gets what the CPU wrote to it first, and is copied by the GPU. One that only the CPU has (staging) is sent from its memory.
+		void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+		{
+			d3d_buffer* from = buffer_of(src);
+			d3d_buffer* to   = buffer_of(dst);
+			if (!from || !to || !to->gpu) {
+				return;
+			}
+			sync_buffer(from);
+			for (uint32_t i = 0; i < count; i++) {
+				const buffer_copy& r   = regions[i];
+				D3D11_BOX          box = { UINT(r.src_offset), 0, 0, UINT(r.src_offset + r.size), 1, 1 };
+				if (from->gpu) {
+					dx.context->CopySubresourceRegion(to->gpu, 0, UINT(r.dst_offset), 0, 0, from->gpu, 0, &box);
+				} else if (from->shadow) {
+					D3D11_BOX part = { UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1 };
+					dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
+				}
+			}
+		}
+
 		// The bytes of a staging buffer are in system memory here, so a copy to an image is an update of the texture from that memory.
 		void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
 		{
@@ -2236,6 +2257,12 @@ namespace bb::rhi::d3d11 {
 	{
 		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		const buffer_copy* copies = keep(regions, count);
+		record([=] { direct::copy_buffer(src, dst, copies, count); });
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
