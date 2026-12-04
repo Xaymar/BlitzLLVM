@@ -130,3 +130,41 @@ const char* bb_str_from_unicode(const char* s)
 	bb_free(out);
 	return r;
 }
+
+// Chr$$(codepoint): the character as UTF-8.
+const char* bb_chr_unicode(int32_t c)
+{
+	char   buf[4];
+	size_t n = bb_unicode_encode((uint32_t)c, buf);
+	return bb_copy(buf, n);
+}
+
+// Print and Write of a UnicodeString. The console takes UTF-8 as it is. The window of Graphics draws the Windows-1252 glyphs
+// of its font for now, so there the text is converted.
+static int32_t bb_unicode_screen(const char* s, int32_t newline)
+{
+	if (!bb_screen_print_hook) {
+		return 0;
+	}
+	const char* text = bb_str_from_unicode(s);
+	int32_t     done = bb_screen_print_hook(text, newline);
+	bb_str_free(text);
+	return done;
+}
+
+void bb_print_unicode(const char* s)
+{
+	if (bb_unicode_screen(s, 1)) {
+		return;
+	}
+	fwrite(bb_s(s), 1, bb_slen(s), stdout);
+	fputc('\n', stdout);
+}
+
+void bb_write_unicode(const char* s)
+{
+	if (bb_unicode_screen(s, 0)) {
+		return;
+	}
+	fwrite(bb_s(s), 1, bb_slen(s), stdout);
+}

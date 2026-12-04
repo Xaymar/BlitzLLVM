@@ -343,6 +343,23 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		check_original_command(node->where, entry->name, args);
 	}
 
+	// The UnicodeString versions of the builtin, which a $$ behind the name picks, and else an argument that is a UnicodeString.
+	std::vector<builtin const*> unicode_versions;
+	if (unicode_strings) {
+		for (auto const* version : find_unicode_builtins(key)) {
+			if ((strlen(version->params) == strlen(entry->params)) && (version->required == entry->required) && (version->lead == entry->lead)) {
+				unicode_versions.push_back(version);
+			}
+		}
+	}
+	if (node->type == type::USTRING) {
+		auto found = std::find_if(unicode_versions.begin(), unicode_versions.end(), [](builtin const* v) { return v->ret == 'S'; });
+		if (found == unicode_versions.end()) {
+			throw err(node->where, "'" + std::string(entry->name) + "' has no UnicodeString ($$) version.");
+		}
+		entry = *found;
+	}
+
 	size_t total = strlen(entry->params);
 	need(size_t(entry->required), total);
 
@@ -395,6 +412,22 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 	}
 	int chain = place_sequence(operands);
+	if ((node->type != type::USTRING) && !unicode_versions.empty()) {
+		// The version whose parameters take the most UnicodeString arguments as they are, so that none of them loses text.
+		size_t best_count = 0;
+		for (auto const* version : unicode_versions) {
+			size_t count = 0;
+			for (size_t idx = 0; idx < args; idx++) {
+				if ((version->params[idx + offset] == 'S') && (operands[idx + offset].v.type == type::USTRING)) {
+					count++;
+				}
+			}
+			if (count > best_count) {
+				best_count = count;
+				entry      = version;
+			}
+		}
+	}
 	for (size_t idx = 0; idx < args; idx++) {
 		if (is_out(entry->params[idx + offset])) {
 			values[idx + offset] = operands[idx + offset].v;
