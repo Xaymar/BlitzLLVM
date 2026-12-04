@@ -92,6 +92,9 @@ namespace bb {
 #define BB_KERNEL_USE(tier) (1u << BB_KERNEL_##tier)
 #define BB_KERNEL_USE_ALL   0xFFFFFFFFu
 
+// The version of a tier that use lists, or nullptr. A version that no table holds is never referenced, so the optimizer drops it.
+#define BB_KERNEL_PICK(use, tier, fn) (((use) & BB_KERNEL_USE(tier)) ? &fn : nullptr)
+
 // Defines name##_kernel, a bb::kernel with one version per x86-64 tier, from the always-inline (BB_KERNEL_BODY) function name##_body.
 // use says which tiers get a version of their own: only those that were measured faster than the tier below them on real hardware
 // (issue #927), such as BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX512). params is the parameter list in parentheses and args the same
@@ -104,7 +107,9 @@ namespace bb {
 	BB_KERNEL_TARGET_AVX static void    name##_avx params { name##_body args; }                                                              \
 	BB_KERNEL_TARGET_AVX2 static void   name##_avx2 params { name##_body args; }                                                             \
 	BB_KERNEL_TARGET_AVX512 static void name##_avx512 params { name##_body args; }                                                           \
-	static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, &name##_sse41, &name##_avx, &name##_avx2, &name##_avx512, nullptr)
+	static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, BB_KERNEL_PICK(use, SSE41, name##_sse41),                 \
+	                                                  BB_KERNEL_PICK(use, AVX, name##_avx), BB_KERNEL_PICK(use, AVX2, name##_avx2),             \
+	                                                  BB_KERNEL_PICK(use, AVX512, name##_avx512), nullptr)
 #else
 #define BB_KERNEL_VERSIONS(name, use, params, args)                                                                                              \
 	static void                          name##_scalar params { name##_body args; }                                                          \
