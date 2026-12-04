@@ -81,6 +81,9 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 		};
 		auto short_form = short_forms.find(next.text);
 		if (short_form != short_forms.end()) {
+			if ((next.text == "%%") || (next.text == "##")) {
+				_program->language_extensions.push_back({ here(next), "The type character '" + next.text + "'" });
+			}
 			_program->short_notations.push_back(ast::short_notation{ here(next), ":" + blitz::types::long_name(short_form->second) });
 			advance();
 			return short_form->second;
@@ -101,6 +104,7 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 		if ((type_tk.type == blitz::token::variant::TEXT) && adjacent(next, type_tk)) {
 			auto type = blitz::types::from_string(type_tk.text);
 			if (type != blitz::types::type::UNKNOWN) {
+				_program->language_extensions.push_back({ here(next), "The type name ':" + type_tk.text + "'" });
 				advance();
 				advance();
 				return type;
@@ -112,6 +116,7 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 						throw error(type_tk, blitz::format("The size %u of '%s' has to be between 1 and %u.", size, type_tk.text.c_str(), blitz::types::max_axis));
 					}
 				}
+				_program->language_extensions.push_back({ here(next), "The math type ':" + type_tk.text + "'" });
 				advance();
 				advance();
 				_shape = dims;
@@ -429,6 +434,11 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const& token
 
 	std::string text, suffix;
 	split_number(token.text, text, suffix);
+	if (!suffix.empty()) {
+		_program->language_extensions.push_back({ here(token), "The number suffix '" + suffix + "' of '" + token.text + "'" });
+	} else if ((text.size() >= 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X') || (text[1] == 'b') || (text[1] == 'B'))) {
+		_program->language_extensions.push_back({ here(token), "The number prefix '" + text.substr(0, 2) + "' of '" + token.text + "'" });
+	}
 
 	// Suffixes that name the exact type, see the Literals page.
 	static const std::map<std::string, std::pair<type, unsigned>> typed = {
