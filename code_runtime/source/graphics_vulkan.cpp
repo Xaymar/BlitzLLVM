@@ -1435,6 +1435,9 @@ namespace bb::rhi::vulkan {
 		if (desc.push_stages & stage_fragment) {
 			range.stageFlags |= VK_SHADER_STAGE_FRAGMENT_BIT;
 		}
+		if (desc.push_stages & stage_compute) {
+			range.stageFlags |= VK_SHADER_STAGE_COMPUTE_BIT;
+		}
 		VkPipelineLayoutCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
 		info.setLayoutCount             = desc.set_count;
 		info.pSetLayouts                = sets;
@@ -1494,6 +1497,22 @@ namespace bb::rhi::vulkan {
 		if (desc.depth || desc.depth_unused) {
 			gfx::vk_built_pipeline(made, format::undefined, true); // The one for passes with stencil as well, as the shaders are often destroyed right after this.
 		}
+		return made;
+	}
+
+	pipeline create_compute_pipeline(shader compute, pipeline_layout layout)
+	{
+		pipeline made = create_pipeline(nullptr);
+		gfx::pipeline_objects[made.id - 1].fixed = true;
+		VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+		info.stage.sType                 = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+		info.stage.stage                 = VK_SHADER_STAGE_COMPUTE_BIT;
+		info.stage.module                = gfx::vk_shader(compute);
+		info.stage.pName                 = "main";
+		info.layout                      = gfx::vk_layout(layout);
+		VkPipeline built                 = VK_NULL_HANDLE;
+		gfx::check(vkCreateComputePipelines(gfx::vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &built), "vkCreateComputePipelines");
+		gfx::pipeline_objects[made.id - 1].built[uint32_t(format::undefined)] = { built, false };
 		return made;
 	}
 
@@ -1795,6 +1814,17 @@ namespace bb::rhi::vulkan {
 		return props.limits.framebufferColorSampleCounts & props.limits.framebufferDepthSampleCounts & props.limits.sampledImageColorSampleCounts & props.limits.sampledImageDepthSampleCounts;
 	}
 
+	void bind_compute_pipeline(pipeline p)
+	{
+		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::pipeline_objects[p.id - 1].built[uint32_t(format::undefined)].pipeline);
+	}
+
+	void bind_compute_group(pipeline_layout layout, uint32_t index, binding_group group)
+	{
+		VkDescriptorSet set = gfx::vk_set(group);
+		vkCmdBindDescriptorSets(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::vk_layout(layout), index, 1, &set, 0, nullptr);
+	}
+
 	void bind_group(pipeline_layout layout, uint32_t index, binding_group group)
 	{
 		VkDescriptorSet set = gfx::vk_set(group);
@@ -1812,6 +1842,7 @@ namespace bb::rhi::vulkan {
 		VkShaderStageFlags flags = 0;
 		flags |= (stages & stage_vertex) ? VK_SHADER_STAGE_VERTEX_BIT : 0;
 		flags |= (stages & stage_fragment) ? VK_SHADER_STAGE_FRAGMENT_BIT : 0;
+		flags |= (stages & stage_compute) ? VK_SHADER_STAGE_COMPUTE_BIT : 0;
 		vkCmdPushConstants(gfx::vkd.cmd, gfx::vk_layout(layout), flags, offset, size, data);
 	}
 
@@ -1882,6 +1913,24 @@ namespace bb::rhi::vulkan {
 	{
 		flush_vertices();
 		vkCmdDrawIndexed(gfx::vkd.cmd, indices, instances, first_index, base_vertex, first_instance);
+	}
+
+	void dispatch(uint32_t x, uint32_t y, uint32_t z)
+	{
+		vkCmdDispatch(gfx::vkd.cmd, x, y, z);
+	}
+
+	void sync_compute_writes()
+	{
+		VkMemoryBarrier2 written = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+		written.srcStageMask     = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+		written.srcAccessMask    = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+		written.dstStageMask     = VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+		written.dstAccessMask    = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+		VkDependencyInfo dependency   = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+		dependency.memoryBarrierCount = 1;
+		dependency.pMemoryBarriers    = &written;
+		vkCmdPipelineBarrier2(gfx::vkd.cmd, &dependency);
 	}
 
 	void sync_copy_writes()

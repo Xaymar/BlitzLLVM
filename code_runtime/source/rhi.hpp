@@ -208,7 +208,7 @@ namespace bb::rhi {
 		images3,  // Three sampled images (SMAA).
 		images8,  // Eight sampled images (order independent transparency).
 	};
-	constexpr uint8_t stage_vertex = 1, stage_fragment = 2;
+	constexpr uint8_t stage_vertex = 1, stage_fragment = 2, stage_compute = 4;
 
 	/** What a pipeline reads: up to five groups in order, and the push constants (a size, and the stages that read them). */
 	struct layout_desc {
@@ -281,6 +281,8 @@ namespace bb::rhi {
 	/** Whether images of the format can be the buffers of Graphics: drawn to with blending, sampled with a linear filter, copied and scaled from and to. */
 	bool format_fits_buffers(format f);
 
+	/** A pipeline of one compute shader, for dispatch. Built at once. Bound with bind_compute_pipeline, not bind_pipeline. */
+	pipeline create_compute_pipeline(shader compute, pipeline_layout layout);
 	/** Frees a pipeline and what was built for it. The GPU must be done with it. */
 	void     destroy_pipeline(pipeline p);
 	void     destroy_pipelines();
@@ -480,11 +482,14 @@ namespace bb::rhi {
 	void set_viewport(float x, float y, float w, float h);
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h);
 
-	/** Draw state, recorded inside a pass. Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
+	/** Draw state, recorded inside a pass (or, for dispatch, outside one). Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
 	enum class cull_mode : uint8_t { none = 0, front = 1, back = 2 };
 
 	/** Binds the pipeline built for the format of the target that the pass draws to. */
 	void bind_pipeline(pipeline p, format target);
+	/** Binds a pipeline of create_compute_pipeline for the dispatches that follow, and a group for them (outside a pass). */
+	void bind_compute_pipeline(pipeline p);
+	void bind_compute_group(pipeline_layout layout, uint32_t index, binding_group group);
 	/** Makes the draws that follow read the group as number index of the layout. bind_group_at: a group whose uniform block is read from that offset of its buffer (the kind scene). */
 	void bind_group(pipeline_layout layout, uint32_t index, binding_group group);
 	void bind_group_at(pipeline_layout layout, uint32_t index, binding_group group, uint32_t offset);
@@ -509,6 +514,10 @@ namespace bb::rhi {
 
 	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance);
 	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance);
+	/** Runs the bound compute pipeline for x by y by z groups (outside a pass). */
+	void dispatch(uint32_t x, uint32_t y, uint32_t z);
+	/** After dispatches: what they wrote to buffers is there for the draws that follow, as vertices and for their shaders. */
+	void sync_compute_writes();
 	/** Between copies: what a copy wrote to a buffer is there for the copies that follow. */
 	void sync_copy_writes();
 
