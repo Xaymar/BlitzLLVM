@@ -661,6 +661,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The same commit as the platforms: a manual run of the Release workflow builds a tag, not the branch it was started from.
+          ref: ${{ inputs.ref }}
       - name: Check out the submodule for the version
         run: git submodule update --init --depth 1 cmake/version
       - name: Determine the version
