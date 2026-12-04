@@ -197,13 +197,14 @@ way out. The improvements under *Improvements that stay* stay for it too.
 
 In this order, one PR each:
 
-1. The switch: `--compatibility`, the first pragma, other feature pragmas as errors, the conflict with modern, `bb_set_compatibility`.
+1. The switch: `--compatibility`, the first pragma, other feature pragmas as errors, the conflict with modern
+   ([#980](https://github.com/Xaymar/BlitzLLVM/pull/980)).
 2. The command check: the generated `builtin_origins.inc`, the Blitz3D or BlitzPlus target, extended commands with too
    many arguments.
 3. The language extensions and the `-Wcompatibility` warnings as errors.
 4. The shared flag table, used by the compiler.
 5. `-DBLITZLLVM_COMPATIBILITY` for the file names and loading formats.
-6. One PR per behaviour that goes back to the original.
+6. One PR per behaviour that goes back to the original; the first adds `bb_set_compatibility`.
 7. blitz-recompiler default.
 8. blitz-lsp and the wiki page.
 
