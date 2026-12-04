@@ -109,6 +109,14 @@ Mesh_CountVertices()
 Mesh_GetSurface()
 Mesh_UpdateNormals()
 Mesh_Width()
+; Loops over all vertices of a mesh (SIMD kernels per CPU tier, #927).
+Mesh_UpdateNormalsGrid()
+Mesh_RotateMesh()
+Mesh_ScaleMesh()
+Mesh_PositionMesh()
+Mesh_FitMesh()
+Mesh_Skin()
+Mesh_SkinBones()
 
 ; Textures and brushes
 Texture_CreateFree()
@@ -778,6 +786,176 @@ Function Mesh_Width()
 		Next
 	Wend
 	MicroSinkF = MicroSinkF + s
+End Function
+
+; A flat grid of size x size vertices (size - 1 squared quads, two triangles each), in one surface.
+Function MicroMakeVertexGrid(size)
+	mesh = CreateMesh()
+	surf = CreateSurface(mesh)
+	For z = 0 To size - 1
+		For x = 0 To size - 1
+			AddVertex surf, x, Sin(x * 10) * Cos(z * 10), z, Float(x) / size, Float(z) / size
+		Next
+	Next
+	For z = 0 To size - 2
+		For x = 0 To size - 2
+			v = z * size + x
+			AddTriangle surf, v, v + size, v + 1
+			AddTriangle surf, v + 1, v + size, v + size + 1
+		Next
+	Next
+	HideEntity mesh
+	Return mesh
+End Function
+
+; Per UpdateNormals of a 64 x 64 grid (4096 vertices, 7938 triangles).
+Function Mesh_UpdateNormalsGrid()
+	If Not MicroCase("mesh/updatenormals-grid64") Then Return
+	mesh = MicroMakeVertexGrid(64)
+	While MicroRun()
+		For i = 1 To MicroN
+			UpdateNormals mesh
+		Next
+	Wend
+	FreeEntity mesh
+End Function
+
+; Per RotateMesh of a 64 x 64 grid: positions and normals of 4096 vertices.
+Function Mesh_RotateMesh()
+	If Not MicroCase("mesh/rotatemesh-grid64") Then Return
+	mesh = MicroMakeVertexGrid(64)
+	UpdateNormals mesh
+	While MicroRun()
+		For i = 1 To MicroN
+			RotateMesh mesh, 10, 20, 30
+		Next
+	Wend
+	FreeEntity mesh
+End Function
+
+; Per ScaleMesh of a 64 x 64 grid, growing and shrinking by turns.
+Function Mesh_ScaleMesh()
+	If Not MicroCase("mesh/scalemesh-grid64") Then Return
+	mesh = MicroMakeVertexGrid(64)
+	While MicroRun()
+		For i = 1 To MicroN
+			If i And 1 Then ScaleMesh mesh, 2, 2, 2 Else ScaleMesh mesh, 0.5, 0.5, 0.5
+		Next
+	Wend
+	FreeEntity mesh
+End Function
+
+; Per PositionMesh of a 64 x 64 grid, there and back by turns.
+Function Mesh_PositionMesh()
+	If Not MicroCase("mesh/positionmesh-grid64") Then Return
+	mesh = MicroMakeVertexGrid(64)
+	While MicroRun()
+		For i = 1 To MicroN
+			If i And 1 Then PositionMesh mesh, 1, 2, 3 Else PositionMesh mesh, -1, -2, -3
+		Next
+	Wend
+	FreeEntity mesh
+End Function
+
+; Per FitMesh of a 64 x 64 grid into a box of another shape: positions and normals of 4096 vertices.
+Function Mesh_FitMesh()
+	If Not MicroCase("mesh/fitmesh-grid64") Then Return
+	mesh = MicroMakeVertexGrid(64)
+	UpdateNormals mesh
+	While MicroRun()
+		For i = 1 To MicroN
+			If i And 1 Then FitMesh mesh, -1, -2, -3, 2, 4, 6 Else FitMesh mesh, 0, 0, 0, 64, 1, 64
+		Next
+	Wend
+	FreeEntity mesh
+End Function
+
+Function MicroWriteTag(file, tag$, size)
+	For i = 1 To 4
+		WriteByte file, Asc(Mid$(tag, i, 1))
+	Next
+	WriteInt file, size
+End Function
+
+; The head of a node: a name of one letter, at the origin, a scale of 1 and no turn. size is what follows the head (its chunks).
+Function MicroWriteNode(file, size, name$)
+	MicroWriteTag file, "NODE", 42 + size
+	WriteByte file, Asc(name) : WriteByte file, 0
+	WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0
+	WriteFloat file, 1 : WriteFloat file, 1 : WriteFloat file, 1
+	WriteFloat file, 1 : WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0
+End Function
+
+; Writes a skinned grid of size x size vertices with bones side by side to name$ (.b3d) and loads it. Vertex v is pulled by bone
+; v Mod bones and the bone after it, half each, so every vertex goes through two bone matrices. size * size has to be a multiple of bones.
+Function MicroLoadSkinned(name$, size, bones)
+	vertices = size * size : triangles = (size - 1) * (size - 1) * 2
+	vrts = 12 + vertices * 12 : tris = 4 + triangles * 12
+	meshchunk = 4 + 8 + vrts + 8 + tris
+	bonechunk = 2 * (vertices / bones) * 8
+	bonenode = 8 + 42 + 8 + bonechunk
+	meshnode = 42 + 8 + meshchunk + bones * bonenode
+	file = WriteFile(name)
+	MicroWriteTag file, "BB3D", 4 + 8 + meshnode
+	WriteInt file, 1
+	MicroWriteNode file, meshnode - 42, "m"
+	MicroWriteTag file, "MESH", meshchunk
+	WriteInt file, -1
+	MicroWriteTag file, "VRTS", vrts
+	WriteInt file, 0 : WriteInt file, 0 : WriteInt file, 0
+	For z = 0 To size - 1
+		For x = 0 To size - 1
+			WriteFloat file, x : WriteFloat file, Sin(x * 10) * Cos(z * 10) : WriteFloat file, z
+		Next
+	Next
+	MicroWriteTag file, "TRIS", tris
+	WriteInt file, -1
+	For z = 0 To size - 2
+		For x = 0 To size - 2
+			v = z * size + x
+			WriteInt file, v : WriteInt file, v + size : WriteInt file, v + 1
+			WriteInt file, v + 1 : WriteInt file, v + size : WriteInt file, v + size + 1
+		Next
+	Next
+	For b = 0 To bones - 1
+		MicroWriteNode file, 8 + bonechunk, Chr(65 + (b Mod 26))
+		MicroWriteTag file, "BONE", bonechunk
+		For c = 0 To 1
+			For v = (b - c + bones) Mod bones To vertices - 1 Step bones
+				WriteInt file, v : WriteFloat file, 0.5
+			Next
+		Next
+	Next
+	CloseFile file
+	model = LoadAnimMesh(name)
+	DeleteFile name
+	If model = 0 Then RuntimeError "LoadAnimMesh of the skinned grid failed"
+	HideEntity model
+	Return model
+End Function
+
+; Per SetAnimTime of a skinned 64 x 64 grid with 8 bones: 4096 vertices, each through two bone matrices.
+Function Mesh_Skin()
+	If Not MicroCase("anim/skin-grid64") Then Return
+	model = MicroLoadSkinned("micro_skin.b3d", 64, 8)
+	While MicroRun()
+		For i = 1 To MicroN
+			SetAnimTime model, 0
+		Next
+	Wend
+	FreeEntity model
+End Function
+
+; Per SetAnimTime of a skinned 16 x 16 grid with 256 bones: the bone matrices outweigh the 256 vertices.
+Function Mesh_SkinBones()
+	If Not MicroCase("anim/skin-bones256") Then Return
+	model = MicroLoadSkinned("micro_skin.b3d", 16, 256)
+	While MicroRun()
+		For i = 1 To MicroN
+			SetAnimTime model, 0
+		Next
+	Wend
+	FreeEntity model
 End Function
 
 ; Textures and brushes -----------------------------------------------------------------------------------------------------------
