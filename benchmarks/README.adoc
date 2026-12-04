@@ -485,6 +485,22 @@ surfaces when an area is bigger), there are a few hundred sprites, and the windo
 declared in the main program and every texture to be a power of two, which the scene does as well. Under Wine (llvmpipe) the original draws the same scene,
 which was used to check that it compiles and renders correctly; its timing there means nothing.
 
+== animated: many skinned and MD2 models
+
+`animated.bb` writes a skinned tube (`.b3d`, 65 rings of 33 vertices, a chain of 16 bones, 2 bones a vertex) and a waving flag (`.md2`,
+25 by 25 vertices, 40 frames), and shows 200 copies of each, every one playing from another point. `UpdateWorld` (posing on the CPU) and
+drawing are timed. It is for comparing posing for drawing on the GPU (#959) with drawing the vertices the CPU posed.
+
+[source,sh]
+----
+python3 benchmarks/animated.py                  # posed on the GPU, the default
+python3 benchmarks/animated.py --gpu-posing 0   # the vertices the CPU posed are sent every frame
+python3 benchmarks/animated.py --kind skin --count 500 --profile
+----
+
+Without a display it runs under llvmpipe, where the compute shader runs on the CPU too, so posing on the GPU is slower there; only a real
+GPU says something. The original Blitz3D works too (`--blitzcc`).
+
 == bigmesh: a camera over one terrain of over a million triangles
 
 `bigmesh.bb` builds one mesh of 6 by 6 surfaces (each 128 by 128 squares, 16641 vertices, 32768 triangles) with hills and vertex colors made
