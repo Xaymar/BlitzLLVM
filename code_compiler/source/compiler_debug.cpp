@@ -94,12 +94,12 @@ namespace {
 } // namespace
 
 // A String is a pointer to its characters (which end in a NUL, its length is in front of them), so a debugger shows the text.
-// An empty string is a null pointer.
-std::string blitz::compiler::di_string_type()
+// An empty string is a null pointer. A UnicodeString is the same, with UTF-8 characters (char8_t), which a debugger shows as such.
+std::string blitz::compiler::di_string_type(bool unicode)
 {
-	auto chars = md("!DIBasicType(name: \"char\", size: 8, encoding: DW_ATE_signed_char)");
+	auto chars = unicode ? md("!DIBasicType(name: \"char8_t\", size: 8, encoding: DW_ATE_UTF)") : md("!DIBasicType(name: \"char\", size: 8, encoding: DW_ATE_signed_char)");
 	auto ptr   = md("!DIDerivedType(tag: DW_TAG_pointer_type, baseType: " + chars + ", size: 64)");
-	return md("!DIDerivedType(tag: DW_TAG_typedef, name: \"String\", baseType: " + ptr + ")");
+	return md(std::string("!DIDerivedType(tag: DW_TAG_typedef, name: \"") + (unicode ? "UnicodeString" : "String") + "\", baseType: " + ptr + ")");
 }
 
 // An object is a pointer to the fields of its Type. The fields are described at the end of the module, as Types are known by then
@@ -192,7 +192,7 @@ std::string blitz::compiler::di_type(type t, std::string const& sname, uint32_t 
 		return "null";
 	case type::STRING:
 	case type::USTRING:
-		base = di_string_type();
+		base = di_string_type(t == type::USTRING);
 		break;
 	case type::STRUCT:
 		base = sname.empty() ? md("!DIDerivedType(tag: DW_TAG_pointer_type, name: \"Object\", baseType: null, size: 64)") : di_object_type(sname);

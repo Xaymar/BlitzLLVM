@@ -390,7 +390,7 @@ namespace blitz {
 		std::string di_file(std::filesystem::path const& path);
 		std::string di_location(ast::location const& where);
 		std::string di_type(blitz::types::type t, std::string const& sname, uint32_t count);
-		std::string di_string_type();
+		std::string di_string_type(bool unicode = false);
 		std::string di_object_type(std::string const& sname);
 		std::string di_dim_type(blitz::types::type t, std::string const& sname, uint32_t dims);
 		void        di_finish_objects();
