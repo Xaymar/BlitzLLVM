@@ -98,6 +98,17 @@ static void test_vertices(int tier, uint32_t count)
 	kernel_rotate_vertices_with(tier, actual.data(), count, r);
 	check(same_vertices(expected, actual), "rotate_vertices", tier, count);
 
+	const vector3 a = { number(), number(), number() };
+	expected = actual = source;
+	kernel_scale_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, a);
+	kernel_scale_vertices_with(tier, actual.data(), count, a);
+	check(same_vertices(expected, actual), "scale_vertices", tier, count);
+
+	expected = actual = source;
+	kernel_move_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, a);
+	kernel_move_vertices_with(tier, actual.data(), count, a);
+	check(same_vertices(expected, actual), "move_vertices", tier, count);
+
 }
 
 static void test_skin(int tier, uint32_t count)

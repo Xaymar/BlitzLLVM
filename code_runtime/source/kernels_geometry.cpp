@@ -77,6 +77,28 @@ namespace bb {
 	}
 	BB_KERNEL_VERSIONS(rotate_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, matrix3x3 const* matrix), (vertices, count, matrix));
 
+	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale)
+	{
+		const float sx = scale[0], sy = scale[1], sz = scale[2];
+		for (uint32_t v = 0; v < count; v++) {
+			vertices[v].x *= sx;
+			vertices[v].y *= sy;
+			vertices[v].z *= sz;
+		}
+	}
+	BB_KERNEL_VERSIONS(scale_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* scale), (vertices, count, scale));
+
+	BB_KERNEL_BODY void move_vertices_body(vertex3d* vertices, uint32_t count, const float* move)
+	{
+		const float mx = move[0], my = move[1], mz = move[2];
+		for (uint32_t v = 0; v < count; v++) {
+			vertices[v].x += mx;
+			vertices[v].y += my;
+			vertices[v].z += mz;
+		}
+	}
+	BB_KERNEL_VERSIONS(move_vertices, BB_KERNEL_USE_ALL, (vertex3d * vertices, uint32_t count, const float* move), (vertices, count, move));
+
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
 
@@ -93,6 +115,18 @@ namespace bb {
 	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const& r)
 	{
 		rotate_vertices_kernel.with(tier)(vertices, count, &r);
+	}
+
+	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale) { scale_vertices_kernel.best()(vertices, count, scale.data()); }
+	void kernel_scale_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 scale)
+	{
+		scale_vertices_kernel.with(tier)(vertices, count, scale.data());
+	}
+
+	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move) { move_vertices_kernel.best()(vertices, count, move.data()); }
+	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move)
+	{
+		move_vertices_kernel.with(tier)(vertices, count, move.data());
 	}
 
 }
