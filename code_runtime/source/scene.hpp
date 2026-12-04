@@ -555,8 +555,6 @@ namespace bb {
 		}
 		return surface_epoch_count;
 	}
-	// Counts every call of entity_moved, for what keeps something made from where entities are (the bodies of the physics library) and has to look again after any.
-	extern uint32_t entity_epoch;
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
 	inline void surface_settle(surface const& s)
@@ -717,7 +715,6 @@ namespace bb {
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
 	inline void entity_moved(int handle)
 	{
-		entity_epoch++;
 		pick_touched(handle);
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];

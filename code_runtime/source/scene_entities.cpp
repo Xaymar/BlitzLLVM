@@ -28,7 +28,6 @@ namespace bb {
 	uint32_t mesh_epoch = 1;
 	uint32_t surface_epoch_count   = 1;
 	uint32_t surface_epoch_pending = false;
-	uint32_t entity_epoch  = 1;
 	bool            pick_touch_tracking = false;
 	buffer<int>     pick_touched_list;
 	buffer<uint8_t> pick_touched_flags;
