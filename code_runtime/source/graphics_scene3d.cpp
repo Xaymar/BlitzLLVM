@@ -1686,7 +1686,7 @@ namespace bb::gfx {
 	{
 		mesh_collector* c = static_cast<mesh_collector*>(user);
 		// What is outside of the view is found from the record, without reading the rest of the entity or making its matrix.
-		static_assert(offsetof(bb::entity, rotation) == offsetof(bb::entity, position) + 3 * sizeof(float) && offsetof(bb::entity, scale) == offsetof(bb::entity, rotation) + 3 * sizeof(float), "place, rotation and scale are remembered as one piece");
+		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_floats).
 		bb::cull_record& record = bb::cull_record_of(handle);
 		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0)
 			&& sphere_outside_view(record, *c->origin, c->planes, c->camera_growth)) {

@@ -242,14 +242,14 @@ namespace bb::collision {
 	// Everything that the place and the shape of a pickable entity are made from, to tell that it changed without making its matrix.
 	struct pick_signature {
 		int     parent;
-		float   state[9]; // Position, rotation and scale.
+		float   state[entity_state_floats]; // Position, rotation and scale.
 		vector2 radius;
 		vector3 box[2];  // The corner and the size, as in the entity.
 		vector3 mesh[2]; // The lowest and the highest corner of the box around the mesh.
 		uint8_t mode, hidden, has_box, has_mesh, terrain, deep;
 		struct ancestor {
 			int     handle;
-			float   state[9];
+			float   state[entity_state_floats];
 			uint8_t hidden;
 		} above[3];
 	};

@@ -307,7 +307,7 @@ namespace bb::anim {
 					e->scale = p.scale;
 				}
 				if (n.rot_keys.size) {
-					e->rotation = euler_from_matrix(compose(p.pos, { 1, 1, 1 }, p.rot));
+					e->rotation = turn::normalized(p.rot);
 				}
 			}
 		}
@@ -671,7 +671,7 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 		set_key3(keys.scale_keys, frame, e->scale);
 	}
 	if (rotation) {
-		set_key4(keys.rot_keys, frame, rotation_to_quaternion(euler_to_rotation(e->rotation)));
+		set_key4(keys.rot_keys, frame, e->rotation);
 	}
 }
 
@@ -686,7 +686,7 @@ namespace {
 		n->has_mesh  = e->kind == MESH;
 		n->pos = e->position;
 		n->scale = e->scale;
-		n->rot          = rotation_to_quaternion(euler_to_rotation(e->rotation));
+		n->rot          = e->rotation;
 		n->user_keys = true;
 		matrix4x4 local = compose(n->pos, n->scale, n->rot);
 		n->bind_model   = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
