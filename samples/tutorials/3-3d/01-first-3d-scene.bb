@@ -44,7 +44,9 @@ PositionEntity cylinder, 3, 0, 7
 EntityColor cylinder, 120, 255, 120
 
 While Not KeyHit(BB_KEY_ESCAPE)
-	; TurnEntity adds to the current rotation: pitch (around x), yaw (around y) and roll (around z), in degrees.
+	; TurnEntity turns an entity on its own axes: pitch (around x), yaw (around y) and roll (around z), in degrees.
+	; Turning on two axes at once makes the cube tumble, and its roll changes too. To look around without tilting
+	; sideways, keep the angles in variables and use RotateEntity, or turn around the world's axes (Tutorial 3.02).
 	TurnEntity cube, 0.5, 1, 0
 	TurnEntity cylinder, 1, 0, 0
 
