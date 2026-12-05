@@ -596,7 +596,7 @@ namespace {
 	{
 		e.position = n.pos;
 		e.scale = n.scale;
-		e.rotation = euler_from_matrix(compose(n.pos, { 1, 1, 1 }, n.rot));
+		e.rotation = turn::normalized(n.rot);
 	}
 
 	// The whole model as entities, with its animation.

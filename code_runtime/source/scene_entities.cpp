@@ -77,17 +77,14 @@ namespace bb::scene {
 		uint64_t stamp        = 0; // Different for every world matrix worked out, 0 if world holds nothing.
 		uint64_t parent_stamp = 0;
 		int      parent       = 0;
-		float    made_of[9]   = {};
+		float    made_of[entity_state_floats] = {};
 		alignas(64) matrix4x4 world = {};
-		// rotation_matrix of rotation_of, for MoveEntity as well as for world.
-		alignas(64) vector3 rotation_of = {};
+		// The matrix of the turn rotation_of, for MoveEntity as well as for world.
+		alignas(64) quaternion rotation_of = {};
 		matrix3x3 rotation       = {};
 		bool     rotation_valid = false;
 	};
 	static_assert(sizeof(transform_cache) == 192, "three cache lines");
-	// made_of is compared with the entity's position, rotation and scale at once.
-	static_assert(offsetof(entity, rotation) == offsetof(entity, position) + 3 * sizeof(float), "position, rotation and scale follow each other");
-	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 3 * sizeof(float), "position, rotation and scale follow each other");
 	static buffer<transform_cache, 64> transforms; // Starts on a cache line, so every entry has its lines to itself.
 	static uint64_t                transform_stamps = 0;
 	buffer<surface*> surface_table;
@@ -305,10 +302,9 @@ namespace bb::scene {
 	static float entity_angle(int32_t handle, int axis, int32_t global, const char* what)
 	{
 		entity* e = need(handle, what);
-		if (!global) {
-			return e->rotation[axis];
-		}
-		return euler_from_matrix(world_matrix(handle))[axis];
+		// Like the original, from the quaternion (quatPitch, quatYaw and quatRoll), of the entity or of it in the world.
+		quaternion q = global ? world_turn(handle) : e->rotation;
+		return axis == 0 ? turn::pitch_of(q) : (axis == 1 ? turn::yaw_of(q) : turn::roll_of(q));
 	}
 
 	static bool same_name(const char* a, const char* b)
@@ -503,11 +499,25 @@ matrix3x3 const& bb::scene::entity_rotation(int handle, entity const& e)
 {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (!c.rotation_valid || memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
-		c.rotation       = rotation_matrix(e.rotation);
+		c.rotation       = turn::matrix(e.rotation);
 		c.rotation_of    = e.rotation;
 		c.rotation_valid = true;
 	}
 	return c.rotation;
+}
+
+quaternion bb::scene::world_turn(int handle)
+{
+	entity* e = get_entity(handle);
+	if (!e) {
+		return quaternion::identity();
+	}
+	return e->parent ? turn::product(world_turn(e->parent), e->rotation) : e->rotation;
+}
+
+void bb::scene::set_world_turn(entity& e, quaternion q)
+{
+	e.rotation = turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
 namespace {
@@ -735,7 +745,8 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 		}
 	}
 	matrix4x4 world        = world_matrix(handle);
-	vector3   world_angles = euler_from_matrix(world), world_scale = e->scale;
+	quaternion world_rotation = world_turn(handle);
+	vector3    world_scale    = e->scale;
 	for (int p = e->parent; p;) {
 		entity* old_parent = get_entity(p);
 		if (!old_parent) {
@@ -758,7 +769,7 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 	if (global) {
 		// Keep the position, rotation and scale in the world, like the original.
 		e->position = world_to_local_point(*e, { world[12], world[13], world[14] });
-		bb_rotate_entity(handle, world_angles[0], world_angles[1], world_angles[2], 1);
+		set_world_turn(*e, world_rotation);
 		bb_scale_entity(handle, world_scale[0], world_scale[1], world_scale[2], 1);
 	}
 }
@@ -797,133 +808,45 @@ void bb_move_entity(int32_t handle, float x, float y, float z)
 	}
 }
 
+namespace {
+	// turn::from_angles, remembering the last angles: games turn many entities by the same angles each frame (TurnEntity e, 0, speed,
+	// 0), which then cost no sine or cosine. The angles are compared by their bits, so the result is always the same as making it.
+	quaternion turn_of_angles(float pitch, float yaw, float roll)
+	{
+		static float      last_angles[3] = { 0, 0, 0 };
+		static quaternion last_turn      = turn::from_angles(0, 0, 0);
+		const float       angles[3]      = { pitch, yaw, roll };
+		if (memcmp(angles, last_angles, sizeof(angles)) != 0) {
+			last_turn = turn::from_angles(pitch, yaw, roll);
+			memcpy(last_angles, angles, sizeof(angles));
+		}
+		return last_turn;
+	}
+} // namespace
+
+// Like the original: the angles become a quaternion (rotationQuat), which is the entity's rotation, or its rotation in the world.
 void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
-	entity* e = need(handle, "RotateEntity");
-	if (global && e->parent) {
-		// Rotation of the entity in the world: remove the parent's rotation.
-		matrix3x3 r   = rotation_matrix({ pitch, yaw, roll });
-		matrix4x4 rot = matrix4x4::from_axes(r.column(0), r.column(1), r.column(2), { 0, 0, 0 });
-		e->rotation   = euler_from_matrix(affine_inverse(parent_matrix(*e)) * rot);
-		return;
-	}
-	e->rotation[0] = pitch;
-	e->rotation[1] = yaw;
-	e->rotation[2] = roll;
-}
-
-namespace {
-	// An angle of an Euler rotation as euler_from_matrix gives it: yaw and roll in (-180, 180].
-	float wrap_half_turn(float angle)
-	{
-		if (angle > 180.0f || angle <= -180.0f) {
-			angle -= 360.0f * floorf((angle + 180.0f) / 360.0f);
-			if (angle <= -180.0f) {
-				angle += 360.0f;
-			}
-		}
-		return angle;
-	}
-
-	// Sine and cosine of an angle in degrees; 0 is common in a turn (TurnEntity e, 0, 1, 0) and costs no call.
-	inline void sin_cos(float degrees, float& s, float& c)
-	{
-		if (degrees == 0.0f) {
-			s = 0.0f;
-			c = 1.0f;
-		} else {
-			float r = rad(degrees);
-			s       = sinf(r);
-			c       = cosf(r);
-		}
-	}
-
-	// rotation_matrix, with sin_cos: Ry * Rx * Rz, 3x3, column-major.
-	matrix3x3 turn_matrix(vector3 rotation)
-	{
-		matrix3x3 r;
-		float     sp, cp, sy, cy, sr, cr;
-		sin_cos(rotation[0], sp, cp);
-		sin_cos(rotation[1], sy, cy);
-		sin_cos(rotation[2], sr, cr);
-		float x1 = cr, y1 = sr * cp, z1 = sr * sp; // +X after Rz and Rx
-		r[0] = x1 * cy - z1 * sy;
-		r[1] = y1;
-		r[2] = x1 * sy + z1 * cy;
-		x1 = -sr, y1 = cr * cp, z1 = cr * sp; // +Y
-		r[3] = x1 * cy - z1 * sy;
-		r[4] = y1;
-		r[5] = x1 * sy + z1 * cy;
-		r[6] = -cp * sy; // +Z
-		r[7] = -sp;
-		r[8] = cp * cy;
-		return r;
-	}
-
-	// Whether the angles are the ones euler_from_matrix would give for their own rotation, so that a turn about a single
-	// axis may change one of them without going through a matrix. A pitch of +-90 is left to the matrix, where yaw and roll are one.
-	inline bool canonical_angles(vector3 a)
-	{
-		return a[0] > -90.0f && a[0] < 90.0f && a[1] > -180.0f && a[1] <= 180.0f && a[2] > -180.0f && a[2] <= 180.0f;
+	entity*    e = need(handle, "RotateEntity");
+	quaternion q = turn_of_angles(pitch, yaw, roll);
+	if (global) {
+		set_world_turn(*e, q);
+	} else {
+		e->rotation = turn::normalized(q);
 	}
 }
 
-// Like the original, a turn is a rotation of its own that is put on top of the one the entity has: in the space of the
-// entity (turned with it, so a pitch turns about the entity's own x axis whatever its roll is) or in the world. Adding the
-// angles would turn about the wrong axes as soon as the entity has more than one of them.
-//
-// Games turn thousands of entities each frame, so the common turns about one axis that give the same rotation as adding the
-// angle skip the matrices: with R = Ry(yaw) * Rx(pitch) * Rz(roll), a roll in the entity's space is Rz(roll) on the right, a
-// yaw in the world (without a parent) Ry(yaw) on the left, and a yaw or pitch in the entity's space where the angles after it
-// in R are 0. Otherwise only the parts of the turned matrix that the Euler angles are read from are made.
+// Like the original, a turn is a rotation of its own that is put on top of the one the entity has: in the space of the entity
+// (turned with it, so a pitch turns about the entity's own x axis whatever its roll is) or in the world.
 void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
-	entity*  e   = need(handle, "TurnEntity");
-	vector3& rot = e->rotation;
-	if ((!global || !e->parent) && canonical_angles(rot)) {
-		if (pitch == 0.0f && yaw == 0.0f && !global) {
-			rot[2] = wrap_half_turn(rot[2] + roll);
-			return;
-		}
-		if (pitch == 0.0f && roll == 0.0f && (global || (rot[0] == 0.0f && rot[2] == 0.0f))) {
-			rot[1] = wrap_half_turn(rot[1] + yaw);
-			return;
-		}
-		if (yaw == 0.0f && roll == 0.0f && !global && rot[2] == 0.0f) {
-			float turned = rot[0] + pitch;
-			if (turned > -90.0f && turned < 90.0f) {
-				rot[0] = turned;
-				return;
-			}
-		}
-	}
-	matrix3x3 by = turn_matrix({ pitch, yaw, roll }), current;
+	entity*    e  = need(handle, "TurnEntity");
+	quaternion by = turn_of_angles(pitch, yaw, roll);
 	if (global) {
-		matrix4x4 world = world_matrix(handle);
-		for (int col = 0; col < 3; col++) {
-			vector3 axis = { world[col * 4], world[col * 4 + 1], world[col * 4 + 2] };
-			length_normalize(axis);
-			for (int row = 0; row < 3; row++) {
-				current[col * 3 + row] = axis[row];
-			}
-		}
+		set_world_turn(*e, turn::product(by, world_turn(handle)));
 	} else {
-		current = turn_matrix(rot);
+		e->rotation = turn::normalized(turn::product(e->rotation, by));
 	}
-	// Local: current * by. World: by * current. Only the +Z axis and the y of +X and +Y of the result are needed (see
-	// euler_from_matrix); a product of rotations keeps its axes 1 long, so they are not normalized again.
-	matrix3x3 const& a = global ? by : current;
-	matrix3x3 const& b = global ? current : by;
-	vector3          z;
-	for (int row = 0; row < 3; row++) {
-		z[row] = a[0 * 3 + row] * b[6] + a[1 * 3 + row] * b[7] + a[2 * 3 + row] * b[8];
-	}
-	float x1 = a[1] * b[0] + a[4] * b[1] + a[7] * b[2];
-	float y1 = a[1] * b[3] + a[4] * b[4] + a[7] * b[5];
-	float s  = -z[1];
-	s        = s > 1 ? 1 : (s < -1 ? -1 : s);
-	vector3 angles = { deg(asinf(s)), deg(atan2f(-z[0], z[2])), deg(atan2f(x1, y1)) };
-	bb_rotate_entity(handle, angles[0], angles[1], angles[2], global);
 }
 
 void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global)

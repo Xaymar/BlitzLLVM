@@ -59,7 +59,11 @@ namespace bb::scene {
 	bool local_tweened(entity const& e);
 	/** The local matrix of a rotation matrix (columns), a position and a scale, the way local_matrix makes it. */
 	matrix4x4 compose_local(matrix3x3 const& r, vector3 position, vector3 scale);
-	/** rotation_matrix of the entity's rotation, kept until the rotation changes. */
+	/** The turn of the entity in the world, like the original's getWorldRotation: the turns of its parents and its own. */
+	quaternion world_turn(int handle);
+	/** Turns the entity so that its turn in the world is q, like the original's setWorldRotation. */
+	void set_world_turn(entity& e, quaternion q);
+	/** The matrix of the entity's rotation (turn::matrix), kept until the rotation changes. */
 	matrix3x3 const& entity_rotation(int handle, entity const& e);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
