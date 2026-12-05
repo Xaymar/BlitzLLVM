@@ -25,7 +25,7 @@ than it does with the original. A mode that mirrors the original is useful to:
 * run programs that `blitz-recompiler` made from executables of the original compiler: they were written for the
   original behaviour by definition.
 
-It is the classic side of the dialect split of [#963](https://github.com/Xaymar/BlitzLLVM/issues/963): the Blitz3D
+It goes with the dialects of [#990](https://github.com/Xaymar/BlitzLLVM/issues/990): the Blitz3D
 and BlitzPlus dialects take the original's syntax and behaviour plus our extras, and compatibility mode narrows them to
 the original.
 
@@ -64,8 +64,7 @@ program does.
 
 `compatibility` and `modern` ask for opposite things, so they can't be combined (Xaymar, 4 Dec 2026):
 `--compatibility` together with `--modern` or any single modern feature option (`--field-defaults`, ...) is an error
-that names both. A `.blv` file (the BlitzLLVM dialect) can't be built in compatibility mode either. Inside the source,
-compatibility is the first pragma, and every later feature pragma is an error.
+that names both. Inside the source, compatibility is the first pragma, and every later feature pragma is an error.
 
 ## Which original
 
@@ -221,7 +220,8 @@ In this order, one PR each:
 
 All by Xaymar, 4 Dec 2026:
 
-1. **Modern**: can't be combined with `modern`, a single modern feature or a `.blv` file.
+1. **Modern**: can't be combined with `modern` or a single modern feature. (A `.blv` file of the BlitzLLVM dialect was
+   named here too; Xaymar dropped that dialect on 5 Dec 2026.)
 2. **One switch**: no umbrella of parts; they would allow combinations that are impossible to test.
 3. **Which original**: `--dialect` picks it, the default is Blitz3D.
 4. **Run time only extensions**: flags are checked like the recompiler does; the special file names are turned off with
