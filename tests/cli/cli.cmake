@@ -3139,9 +3139,9 @@ elseif(CASE STREQUAL "utf8_source")
 	expect_ok()
 	expect_ir("${WORK}/cp1252.ll" "c\"Gr\\F6\\00\"")
 
-	# Every character fits into a String, so nothing is lost, also with forbid-lossy-strings (modern).
+	# Every character fits into a String, so nothing is lost, also in modern mode.
 	file(WRITE "${WORK}/lossy.bb" "Print \"日本 ok 😀 日\"\n")
-	foreach(_ARGS IN ITEMS "--target;x86_64-unknown-linux-gnu" "--modern" "--forbid-lossy-strings")
+	foreach(_ARGS IN ITEMS "--target;x86_64-unknown-linux-gnu" "--modern")
 		blitzcc(-S ${_ARGS} "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
 		expect_ok()
 		expect_no_err("[-Wlossy-string-literal]")

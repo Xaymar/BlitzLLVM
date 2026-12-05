@@ -284,9 +284,6 @@ namespace blitz {
 		/** Goto into or out of a For, For Each, While or Repeat loop is an error. */
 		bool forbid_loop_goto = false;
 
-		/** A string in a file saved as UTF-8 with characters that a String (Windows-1252) can't hold is an error, instead of the warning lossy-string-literal. */
-		bool forbid_lossy_strings = false;
-
 		/** A Function that uses a Global variable or Dim array (or declares one) is deprecated: for now a warning (deprecated-function-global), an error in
 		 * BlitzLLVM 2.2. Functions get their data from parameters (In, Out, InOut) and objects of Types instead. Consts are fine. */
 		bool forbid_function_globals = false;

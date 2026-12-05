@@ -87,8 +87,8 @@ refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for a
 ## Warnings and modern mode
 
 `lossy-string-literal` only fires with `--compatibility`, where a literal can hold a character Windows-1252 doesn't have.
-`forbid-lossy-strings` has nothing to forbid any more; it stays accepted so programs that name it still compile
-(open question for Xaymar: keep it, or remove it).
+`forbid-lossy-strings` (added in 2.1 by #867) is removed, as it has nothing to forbid any more (Xaymar, 5 Dec 2026):
+`--forbid-lossy-strings` is an unknown option and `;#pragma forbid-lossy-strings` warns `pragma-unknown`.
 
 ## Stages
 
