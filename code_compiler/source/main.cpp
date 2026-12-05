@@ -1103,7 +1103,8 @@ static int compiler_main(int argc, char** argv)
 		}
 		// Libraries of the system that the runtime was built to use instead of its own copies (packages of Linux), one linker flag per line.
 		// A line "#system <name>" says that the system provides what is loaded at run time instead of shipped next to the programs:
-		// "ffmpeg" for the libraries of FFmpeg, "image-codecs" for the codecs of SDL_image and "audio-codecs" for Opus (opusfile, libopus and libogg).
+		// "ffmpeg" for the libraries of FFmpeg, "image-codecs" for the codecs of SDL_image, "audio-codecs" for Opus (opusfile, libopus and libogg) and
+		// "compression" for zlib-ng and zstd.
 		std::vector<std::string> system_libraries;
 		std::set<std::string>    system_loaded;
 		if (!windows_target) {
@@ -1501,11 +1502,13 @@ static int compiler_main(int argc, char** argv)
 		// Shared libraries are not linked into the program but loaded by it when it needs them, from the directory of the program. So the
 		// ones that a program may need are copied from the runtime directory next to it: the libraries of FFmpeg when it opens movies (see
 		// movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
-		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies.
+		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies, and zlib-ng and zstd (loaded by
+		// banks_compress.cpp) when it compresses or decompresses banks.
 		if (std::filesystem::is_directory(lib_dir)) {
-			enum class family { ffmpeg, image, audio, physics, vulkan, shaders };
+			enum class family { ffmpeg, image, audio, physics, vulkan, shaders, compression };
 			auto copy_shared = [&](family wanted, const char* what) {
-				if (wanted != family::physics && wanted != family::vulkan && wanted != family::shaders && system_loaded.count(wanted == family::ffmpeg ? "ffmpeg" : (wanted == family::image ? "image-codecs" : "audio-codecs"))) {
+				const char* system = (wanted == family::ffmpeg) ? "ffmpeg" : (wanted == family::image) ? "image-codecs" : (wanted == family::audio) ? "audio-codecs" : (wanted == family::compression) ? "compression" : nullptr;
+				if (system && system_loaded.count(system)) {
 					return;
 				}
 				std::error_code ec;
@@ -1524,6 +1527,9 @@ static int compiler_main(int argc, char** argv)
 					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
 					has = (name.find("blitzshaders") != std::string::npos) ? family::shaders : has;
 					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
+					for (auto library : { "z-ng", "zlib-ng", "zstd" }) {
+						has = (name.find(library) != std::string::npos) ? family::compression : has;
+					}
 					if (shared && (has == wanted)) {
 						// Programs that are running from that directory have these libraries mapped, and writing into the file they are mapped from
 						// crashes them. So a copy that is there already is kept, and a new one is made beside it and moved over it.
@@ -1569,6 +1575,9 @@ static int compiler_main(int argc, char** argv)
 			}
 			if (ir.find("@bb_graphics") != std::string::npos) {
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");
+			}
+			if ((ir.find("@bb_compress_bank") != std::string::npos) || (ir.find("@bb_decompress_bank") != std::string::npos)) {
+				copy_shared(family::compression, "compresses or decompresses banks (needs zlib-ng for format 0 and zstd for format 2)");
 			}
 			for (auto sound : { "@bb_load_sound", "@bb_load_3d_sound", "@bb_play_music" }) {
 				if (ir.find(sound) != std::string::npos) {
