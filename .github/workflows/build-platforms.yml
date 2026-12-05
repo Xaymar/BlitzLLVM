@@ -371,8 +371,9 @@ jobs:
           rm -rf pkg-expanded
           pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-licenses.sh "${ARTIFACT}.pkg" build/required-licenses.txt
           pkgutil --payload-files "packages/${ARTIFACT}.pkg" | .github/scripts/check-help.sh "${ARTIFACT}.pkg"
-          # Installed like a user does, without sudo: the package installs into the home folder only and must not need an admin.
-          installer -pkg "packages/${ARTIFACT}.pkg" -target CurrentUserHomeDirectory
+          # Installed like a user does, without sudo: the package installs into the home folder only and must not need an admin. Through
+          # packaging/macos/install.sh, the Terminal install that gets past Gatekeeper (the .pkg is not notarized), so the script is tested too.
+          sh packaging/macos/install.sh --pkg "packages/${ARTIFACT}.pkg"
           prefix="$HOME/.local/opt/blitzllvm"
           test -x "$prefix/bin/blitzcc"
           test -d "$prefix/share/blitzllvm/samples"
