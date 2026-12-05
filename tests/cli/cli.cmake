@@ -872,6 +872,24 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c "${WORK}/array_suffix.bb")
 	expect_ok()
 
+	# Flags and modes the original didn't know are left out, like blitz-recompiler does (original_limits.hpp): sRGB (2048) of the texture
+	# flags, TextureBlend 7, exponential fog and the EntityFX bits above 32.
+	file(WRITE "${WORK}/limits.bb" "f = 2049 + MilliSecs() * 0\nt = CreateTexture(8, 8, f)\nTextureBlend t, 7\nCameraFogMode 0, 2\nEntityFX 0, 255\n")
+	blitzcc(-q -S --compatibility -o "${WORK}/limits.ll" "${WORK}/limits.bb")
+	expect_ok()
+	file(READ "${WORK}/limits.ll" _IR)
+	foreach(_LIMIT "and i32 %[a-z0-9]+, 1023" "icmp ult i32 7, 6" "icmp eq i32 2, 1" "and i32 255, 63")
+		if(NOT _IR MATCHES "${_LIMIT}")
+			message(FATAL_ERROR "Expected '${_LIMIT}' in the IR of compatibility mode, got:\n${_IR}")
+		endif()
+	endforeach()
+	blitzcc(-q -S -o "${WORK}/limits.ll" "${WORK}/limits.bb")
+	expect_ok()
+	file(READ "${WORK}/limits.ll" _IR)
+	if(_IR MATCHES ", 1023\n")
+		message(FATAL_ERROR "Expected the texture flags as they are without compatibility mode, got:\n${_IR}")
+	endif()
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a

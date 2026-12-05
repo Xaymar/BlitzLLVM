@@ -502,6 +502,7 @@ namespace blitz {
 		value gen_reference(ast::reference const* node);
 		value gen_call(ast::call const* node);
 		value gen_builtin(ast::call const* node, bool& handled);
+		value limit_to_original(std::string const& command, size_t index, value v);
 		value gen_userlib(ast::call const* node, bool& handled);
 		value gen_numeric(ast::call const* node, bool& handled);
 		value convert_aggregate(value const& v, blitz::types::type to, ast::location const& where, ast::range const* covers);
