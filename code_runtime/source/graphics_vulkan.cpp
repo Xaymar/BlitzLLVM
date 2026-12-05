@@ -978,6 +978,11 @@ namespace bb::gfx {
 		// macOS has no Vulkan driver of its own: MoltenVK (Vulkan on Metal) is shipped with the runtime, and blitzcc copies it next to the
 		// program. SDL only looks in the default places of dlopen, which on Apple silicon do not include Homebrew's /opt/homebrew/lib, so
 		// the copy next to the program is loaded first, then what SDL finds, then Homebrew's. SDL_VULKAN_LIBRARY still picks another one.
+		// MoltenVK logs every instance and device it makes to stdout at its default level (info), which mixes into the output of console
+		// programs. Only its warnings and errors are kept, unless MVK_CONFIG_LOG_LEVEL asks for more.
+		if (!SDL_getenv("MVK_CONFIG_LOG_LEVEL")) {
+			SDL_setenv_unsafe("MVK_CONFIG_LOG_LEVEL", "2", 0);
+		}
 		if (!SDL_getenv("SDL_VULKAN_LIBRARY")) {
 			const char* base = SDL_GetBasePath();
 			std::string next_to_program = std::string(base ? base : "") + "libMoltenVK.dylib";
