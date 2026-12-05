@@ -566,8 +566,6 @@ namespace bb {
 		}
 		return surface_epoch_count;
 	}
-	// Counts every call of entity_moved, for what keeps something made from where entities are (the bodies of the physics library) and has to look again after any.
-	extern uint32_t entity_epoch;
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
 	inline void surface_settle(surface const& s)
@@ -699,25 +697,35 @@ namespace bb {
 	extern bool            pick_touch_tracking;
 	extern buffer<int>     pick_touched_list;
 	extern buffer<uint8_t> pick_touched_flags;
+	// The same for the bodies of the physics library that picks polygons (pick_physics.cpp), which look at other times than the tree and
+	// so keep a list of their own. Only kept once the bodies were made (body_touch_tracking).
+	extern bool            body_touch_tracking;
+	extern buffer<int>     body_touched_list;
+	extern buffer<uint8_t> body_touched_flags;
+	inline void touched_into(buffer<int>& list, buffer<uint8_t>& flags, int handle)
+	{
+		uint32_t index = uint32_t(handle) - 1;
+		while (flags.size <= index) {
+			flags.push(0);
+		}
+		if (!flags[index]) {
+			flags[index] = 1;
+			list.push(handle);
+		}
+	}
 	inline void pick_touched(int handle)
 	{
-		if (!pick_touch_tracking) {
-			return;
+		if (pick_touch_tracking) {
+			touched_into(pick_touched_list, pick_touched_flags, handle);
 		}
-		uint32_t index = uint32_t(handle) - 1;
-		while (pick_touched_flags.size <= index) {
-			pick_touched_flags.push(0);
-		}
-		if (!pick_touched_flags[index]) {
-			pick_touched_flags[index] = 1;
-			pick_touched_list.push(handle);
+		if (body_touch_tracking) {
+			touched_into(body_touched_list, body_touched_flags, handle);
 		}
 	}
 
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
 	inline void entity_moved(int handle)
 	{
-		entity_epoch++;
 		pick_touched(handle);
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
