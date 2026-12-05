@@ -517,6 +517,7 @@ namespace bb::gfx {
 	constexpr uint32_t max_lights   = 128;
 	constexpr uint32_t draw_lights  = 8;     // What one draw is lit by.
 	constexpr uint32_t no_light     = max_lights - 1;
+	constexpr uint32_t original_lights = 8; // The hardware lights of the original, all the lights that compatibility mode keeps.
 
 
 	constexpr uint32_t max_scenes   = 64;  // Cameras that can be waiting to be drawn.

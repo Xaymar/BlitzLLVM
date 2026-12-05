@@ -683,6 +683,10 @@ namespace bb {
 
 	/** Calls the function for every visible entity of the given kind. */
 	void         for_each_visible(int kind, void (*visit)(int handle, entity& e, void* user), void* user);
+	/** The same in the order of the tree, like the original walks it: an entity, then its children in the order they became
+	    children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
+	    original takes them in the order they were made or lost their parent. */
+	void         for_each_visible_in_tree(int kind, void (*visit)(int handle, entity& e, void* user), void* user);
 
 	// The spatial grid (scene_grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
 	// It has to be told about everything that can change where a mesh is or what the renderer remembers about it.

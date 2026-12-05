@@ -1463,7 +1463,7 @@ namespace bb::gfx {
 	static void collect_light(int handle, bb::entity& light, void* user)
 	{
 		light_collector* c = static_cast<light_collector*>(user);
-		if (c->count >= no_light) {
+		if (c->count >= (bb_compatibility() ? original_lights : no_light)) {
 			return;
 		}
 		light_channels[c->count] = light.light_channel;
@@ -4086,7 +4086,13 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 	light_collector lights = { &data, 0 };
 	{
 		bb::profile_scope scan(bb::PROFILE_SCAN);
-		bb::for_each_visible(bb::LIGHT, collect_light, &lights);
+		// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
+		// original (gxScene::begin); the others light nothing.
+		if (bb_compatibility()) {
+			bb::for_each_visible_in_tree(bb::LIGHT, collect_light, &lights);
+		} else {
+			bb::for_each_visible(bb::LIGHT, collect_light, &lights);
+		}
 		current_light_count = lights.count;
 		channel_answer_count = 0;
 	{
