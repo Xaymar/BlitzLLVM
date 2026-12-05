@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <mutex>
+#include <string>
 #include <iterator>
 #include <vector>
 
@@ -972,7 +973,23 @@ namespace bb::gfx {
 	// Loads the Vulkan library and the functions that need no instance. Null without a Vulkan driver.
 	PFN_vkGetInstanceProcAddr load_vulkan()
 	{
-		if (!SDL_Vulkan_LoadLibrary(nullptr)) {
+		bool loaded = false;
+#ifdef __APPLE__
+		// macOS has no Vulkan driver of its own: MoltenVK (Vulkan on Metal) is shipped with the runtime, and blitzcc copies it next to the
+		// program. SDL only looks in the default places of dlopen, which on Apple silicon do not include Homebrew's /opt/homebrew/lib, so
+		// the copy next to the program is loaded first, then what SDL finds, then Homebrew's. SDL_VULKAN_LIBRARY still picks another one.
+		// MoltenVK logs every instance and device it makes to stdout at its default level (info), which mixes into the output of console
+		// programs. Only its warnings and errors are kept, unless MVK_CONFIG_LOG_LEVEL asks for more.
+		if (!SDL_getenv("MVK_CONFIG_LOG_LEVEL")) {
+			SDL_setenv_unsafe("MVK_CONFIG_LOG_LEVEL", "2", 0);
+		}
+		if (!SDL_getenv("SDL_VULKAN_LIBRARY")) {
+			const char* base = SDL_GetBasePath();
+			std::string next_to_program = std::string(base ? base : "") + "libMoltenVK.dylib";
+			loaded = (base && SDL_Vulkan_LoadLibrary(next_to_program.c_str())) || SDL_Vulkan_LoadLibrary(nullptr) || SDL_Vulkan_LoadLibrary("/opt/homebrew/lib/libMoltenVK.dylib");
+		}
+#endif
+		if (!loaded && !SDL_Vulkan_LoadLibrary(nullptr)) {
 			return nullptr;
 		}
 		auto get_instance_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
@@ -1019,11 +1036,30 @@ namespace bb::gfx {
 			}
 		}
 
+		// MoltenVK is a portability driver: the Vulkan loader (of the Vulkan SDK, on macOS) only lists it to instances that ask for those.
+		// Only on macOS, so that other systems do not start to list their layered drivers (Dozen on Windows) as GPUs.
+		bool portability = false;
+#ifdef __APPLE__
+		if (vkEnumerateInstanceExtensionProperties) {
+			uint32_t portability_count = 0;
+			vkEnumerateInstanceExtensionProperties(nullptr, &portability_count, nullptr);
+			std::vector<VkExtensionProperties> portability_available(portability_count);
+			vkEnumerateInstanceExtensionProperties(nullptr, &portability_count, portability_available.data());
+			for (const VkExtensionProperties& e : portability_available) {
+				portability |= strcmp(e.extensionName, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0;
+			}
+			if (portability) {
+				extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+			}
+		}
+#endif
+
 		VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
 		app.pApplicationName  = "BlitzLLVM";
 		app.apiVersion        = VK_API_VERSION_1_3;
 		VkInstanceCreateInfo instance_info    = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
 		instance_info.pApplicationInfo        = &app;
+		instance_info.flags                   = portability ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0;
 		instance_info.enabledExtensionCount   = uint32_t(extensions.size());
 		instance_info.ppEnabledExtensionNames = extensions.data();
 		return vkCreateInstance(&instance_info, nullptr, &instance);
@@ -1280,7 +1316,7 @@ namespace bb::gfx {
 		std::vector<VkExtensionProperties> available(device_extension_count);
 		vkEnumerateDeviceExtensionProperties(vkd.physical, nullptr, &device_extension_count, available.data());
 		VkPhysicalDeviceCustomBorderColorFeaturesEXT border_features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT };
-		bool has_present_id = false, has_present_wait = false, has_hdr_metadata = false, has_timing = false, has_id2 = false, has_calibrated = false;
+		bool has_present_id = false, has_present_wait = false, has_hdr_metadata = false, has_timing = false, has_id2 = false, has_calibrated = false, has_portability_subset = false;
 		g.can_memory_budget = false;
 		for (VkExtensionProperties const& e : available) {
 			has_hdr_metadata |= strcmp(e.extensionName, VK_EXT_HDR_METADATA_EXTENSION_NAME) == 0;
@@ -1290,6 +1326,8 @@ namespace bb::gfx {
 			has_timing |= strcmp(e.extensionName, VK_EXT_PRESENT_TIMING_EXTENSION_NAME) == 0;
 			has_id2 |= strcmp(e.extensionName, VK_KHR_PRESENT_ID_2_EXTENSION_NAME) == 0;
 			has_calibrated |= strcmp(e.extensionName, VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME) == 0;
+			// A device that lists it (MoltenVK) must have it enabled. Its name is in the beta header, which the runtime does not include.
+			has_portability_subset |= strcmp(e.extensionName, "VK_KHR_portability_subset") == 0;
 			if (strcmp(e.extensionName, VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME) == 0) {
 				VkPhysicalDeviceCustomBorderColorFeaturesEXT query = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT };
 				VkPhysicalDeviceFeatures2 query2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
@@ -1369,6 +1407,9 @@ namespace bb::gfx {
 
 		const char* device_extensions[12] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 		uint32_t    device_extension_total = 1;
+		if (has_portability_subset) {
+			device_extensions[device_extension_total++] = "VK_KHR_portability_subset";
+		}
 		if (g.can_custom_border) {
 			device_extensions[device_extension_total++] = VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME;
 		}

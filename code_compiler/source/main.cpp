@@ -1509,9 +1509,9 @@ static int compiler_main(int argc, char** argv)
 		// movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
 		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies.
 		if (std::filesystem::is_directory(lib_dir)) {
-			enum class family { ffmpeg, image, audio, physics };
+			enum class family { ffmpeg, image, audio, physics, vulkan };
 			auto copy_shared = [&](family wanted, const char* what) {
-				if (wanted != family::physics && system_loaded.count(wanted == family::ffmpeg ? "ffmpeg" : (wanted == family::image ? "image-codecs" : "audio-codecs"))) {
+				if (wanted != family::physics && wanted != family::vulkan && system_loaded.count(wanted == family::ffmpeg ? "ffmpeg" : (wanted == family::image ? "image-codecs" : "audio-codecs"))) {
 					return;
 				}
 				std::error_code ec;
@@ -1528,6 +1528,7 @@ static int compiler_main(int argc, char** argv)
 						has = (name.find(library) != std::string::npos) ? family::audio : has;
 					}
 					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
+					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
 					if (shared && (has == wanted)) {
 						// Programs that are running from that directory have these libraries mapped, and writing into the file they are mapped from
 						// crashes them. So a copy that is there already is kept, and a new one is made beside it and moved over it.
@@ -1562,6 +1563,10 @@ static int compiler_main(int argc, char** argv)
 					copy_shared(family::physics, "picks or collides (the physics library finds what is near unless BLITZLLVM_PICK_BACKEND and BLITZLLVM_COLLISION_BACKEND are legacy)");
 					break;
 				}
+			}
+			// macOS has no Vulkan driver: the runtime ships MoltenVK, which programs that open a window load from their directory.
+			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {
+				copy_shared(family::vulkan, "opens a window (needs MoltenVK, the Vulkan driver of macOS, which a build with BLITZLLVM_BUNDLE_MOLTENVK=OFF lacks)");
 			}
 			if (ir.find("@bb_graphics") != std::string::npos) {
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");

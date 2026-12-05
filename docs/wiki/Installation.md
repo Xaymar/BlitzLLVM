@@ -50,6 +50,8 @@ BlitzLLVM writes LLVM IR and hands it to `clang`, which has to be installed and 
 
 Programs draw through Vulkan 1.3 into an SDL3 window, so a Vulkan 1.3 capable driver has to be installed. The Vulkan loader is loaded when the program starts, and the result is a single executable. AVIF, JPEG XL, TIFF and WebP images are decoded by shared libraries (`avif`, `dav1d`, `jxl`, `tiff`, `webp` and the libraries they use), which `blitzcc` copies next to programs that open a window; keep them next to the program when you ship it, or those four formats don't load (the program says so on the console). Set `BLITZLLVM_HEADLESS=1` to run a program without a window or GPU.
 
+macOS has no Vulkan driver of its own, so BlitzLLVM ships MoltenVK (Vulkan on Metal, by the Khronos Group) and `blitzcc` copies `libMoltenVK.dylib` next to programs that open a window. Keep it next to the program when you ship it. Programs load that copy first, then the one the system finds, then Homebrew's (`/opt/homebrew/lib`); `SDL_VULKAN_LIBRARY` picks another one, such as the Vulkan loader of the Vulkan SDK.
+
 On Windows computers with more than one graphics card (a laptop with an integrated and a dedicated one), programs ask the driver for the high performance card, as `blitzcc` exports `NvOptimusEnablement`, `NvOptimusEnablementCuda` and `AmdPowerXpressRequestHighPerformance` for them. The setting of Windows for the program (Settings, Display, Graphics) still wins over this.
 
 ## Your first program
