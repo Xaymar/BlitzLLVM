@@ -710,6 +710,21 @@ endif()
 add_test(NAME mpmc-queue COMMAND mpmc_test)
 set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
 
+# The nearest color search of GraphicsPalette, against trying all 256 colors: with SSE2 and the plain version of ARM.
+foreach(variant IN ITEMS sse2 plain)
+	add_executable(palette_test_${variant} "${TEST_DIRECTORY}/palette/palette_test.cpp")
+	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+	set_target_properties(palette_test_${variant} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+	if(variant STREQUAL "plain")
+		target_compile_definitions(palette_test_${variant} PRIVATE BB_PALETTE_NO_SSE2)
+	endif()
+	if(MINGW)
+		target_link_options(palette_test_${variant} PRIVATE -nostdlib++ -Wl,-Bstatic -lc++ -lunwind -Wl,-Bdynamic)
+	endif()
+	add_test(NAME palette-search-${variant} COMMAND palette_test_${variant})
+	set_tests_properties(palette-search-${variant} PROPERTIES TIMEOUT 120)
+endforeach()
+
 # The physics library (code_physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
 add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
