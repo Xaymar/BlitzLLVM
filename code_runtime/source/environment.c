@@ -206,3 +206,15 @@ int32_t bb_env_int(const char* name, int32_t fallback)
 	long  number = strtol(value, &end, 0);
 	return (end != value) ? (int32_t)number : fallback;
 }
+
+static int32_t compatibility_mode = 0;
+
+void bb_set_compatibility(int32_t on)
+{
+	compatibility_mode = on;
+}
+
+int32_t bb_compatibility(void)
+{
+	return compatibility_mode;
+}
