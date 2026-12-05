@@ -96,6 +96,8 @@ add_executable(codecbench codecbench.cpp)
 # liblzma keeps its headers private; LZMA_API_STATIC because it is linked statically.
 target_include_directories(codecbench PRIVATE stub "${CMAKE_CURRENT_BINARY_DIR}/banks" "${zstd_SOURCE_DIR}/lib" "${xz_SOURCE_DIR}/src/liblzma/api")
 target_compile_definitions(codecbench PRIVATE LZMA_API_STATIC)
+# banks_compress.cpp calls zlib-ng and zstd directly instead of loading their shared libraries like the runtime does.
+target_compile_definitions(codecbench PRIVATE BB_COMPRESS_LINKED)
 target_link_libraries(codecbench PRIVATE zlib-ng libzstd_static brotlienc brotlidec codecbench_lz4 libdeflate_static liblzma snappy)
 if(CODECBENCH_ISAL)
 	target_include_directories(codecbench PRIVATE "${isal_SOURCE_DIR}/include")
