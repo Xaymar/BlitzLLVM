@@ -180,7 +180,7 @@ static const char* bb_home_path(void)
 	return (user && user->pw_dir && *user->pw_dir) ? user->pw_dir : NULL;
 }
 
-// base (an absolute path) and then rest, with a separator at the end, as Windows-1252. Empty if base is not absolute.
+// base (an absolute path) and then rest, with a separator at the end, as a name of the program. Empty if base is not absolute.
 static const char* bb_user_path(const char* base, const char* rest)
 {
 	if (!base || (base[0] != '/')) {
@@ -519,7 +519,7 @@ void bb_set_env(const char* name, const char* value)
 	if (events) {
 		bb_test_events_dirty = 1;
 	}
-	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also characters that Windows-1252 does not have.
+	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
 	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
 	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));
 #if defined(_WIN32)
@@ -555,7 +555,7 @@ void bb_debug_log(const char* text)
 	fputc('\n', stderr);
 	fflush(stderr);
 #if defined(_WIN32)
-	uint16_t* wide = bb_1252_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
+	uint16_t* wide = bb_text_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
 	OutputDebugStringW((const wchar_t*)wide);
 	OutputDebugStringA("\n");
 	bb_free(wide);

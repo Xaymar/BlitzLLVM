@@ -417,6 +417,7 @@ namespace bb::gui {
 		void move_caret(int handle, gadget& g, int to, bool extend)
 		{
 			to = clampi(to, 0, text_len(g));
+			to = int(bb_text_start(g.text, size_t(text_len(g)), size_t(to))); // Never into the middle of a character.
 			bool moved = (g.caret != to) || (!extend && (g.anchor != to));
 			g.caret    = to;
 			if (!extend) {
@@ -454,7 +455,7 @@ namespace bb::gui {
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, lo, false);
 				} else {
-					int to = g.caret - 1;
+					int to = int(bb_text_prev(g.text, size_t(g.caret)));
 					if (ctrl) {
 						while ((to > 0) && (g.text[to - 1] != ' ') && (g.text[to - 1] != '\r')) {
 							to--;
@@ -467,7 +468,7 @@ namespace bb::gui {
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, hi, false);
 				} else {
-					int to = g.caret + 1;
+					int to = int(bb_text_next(g.text, size_t(n), size_t(g.caret)));
 					if (ctrl) {
 						while ((to < n) && (g.text[to] != ' ') && (g.text[to] != '\r')) {
 							to++;
@@ -513,7 +514,7 @@ namespace bb::gui {
 					if (lo == 0) {
 						return true;
 					}
-					g.anchor = lo - 1;
+					g.anchor = int(bb_text_prev(g.text, size_t(lo)));
 					g.caret  = lo;
 				}
 				last_char = 8;
@@ -525,7 +526,7 @@ namespace bb::gui {
 						return true;
 					}
 					g.anchor = lo;
-					g.caret  = lo + 1;
+					g.caret  = int(bb_text_next(g.text, size_t(n), size_t(lo)));
 				}
 				replace_selection(handle, g, "", last_char);
 				return true;
@@ -565,7 +566,7 @@ namespace bb::gui {
 								*p = '\n';
 							}
 						}
-						char* utf8 = bb_1252_to_utf8(part, size_t(hi - lo)); // The clipboard of the system has UTF-8.
+						char* utf8 = bb_text_to_utf8(part, size_t(hi - lo)); // The clipboard of the system has UTF-8.
 						SDL_SetClipboardText(utf8);
 						bb_free(utf8);
 						bb_free(part);
@@ -580,7 +581,7 @@ namespace bb::gui {
 				if (ctrl) {
 					char* clip = SDL_GetClipboardText();
 					if (clip && *clip) {
-						char* bytes = bb_utf8_to_1252(clip, strlen(clip)); // Gadgets have Windows-1252, like strings.
+						char* bytes = bb_utf8_to_text(clip, strlen(clip)); // Gadgets have the text of the program, like strings.
 						replace_selection(handle, g, bytes, last_char);
 						bb_free(bytes);
 					}
@@ -1553,7 +1554,8 @@ namespace bb::gui {
 			if (!f || !f->enabled || ((f->kind != K_TEXTFIELD) && (f->kind != K_TEXTAREA)) || ui.menu_window) {
 				return false;
 			}
-			// UTF-8 for what was typed. Blitz only knows about 8 bit characters.
+			// UTF-8 for what was typed. Gadgets hold the text of the program, like strings: in compatibility mode Windows-1252,
+			// which leaves out what it has no byte for. C1 controls are always left out.
 			char  out[256];
 			int   n = 0;
 			const char* p = text;
@@ -1562,12 +1564,18 @@ namespace bb::gui {
 				if (!c) {
 					break;
 				}
-				// Gadgets hold Windows-1252, like strings: what it has no byte for (and C1 controls) is left out.
-				int code = ((c >= 0x80) && (c < 0xA0)) ? -1 : bb_1252_from_codepoint(c);
-				if ((code >= 32) || (code == 9)) {
-					out[n++]  = char(code);
-					last_char = code;
+				if (((c < 32) && (c != 9)) || ((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
+					continue;
 				}
+				int code = int(c); // What the gadget's event tells: the character as the program has it.
+#if defined(BLITZLLVM_COMPATIBILITY)
+				code = bb_1252_from_codepoint(c);
+				if (code < 0) {
+					continue;
+				}
+#endif
+				n += int(bb_text_encode(c, out + n));
+				last_char = code;
 			}
 			out[n] = 0;
 			if (n) {

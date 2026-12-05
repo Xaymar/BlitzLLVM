@@ -553,7 +553,7 @@ void bb_app_title(const char* title, const char* close_prompt)
 	snprintf(g.close_prompt, sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
 	save_set_title(title); // Saved pictures say which program made them.
 	if (active()) {
-		char* utf8 = bb_1252_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8, the program has Windows-1252.
+		char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
 		SDL_SetWindowTitle(surface().window, utf8);
 		bb_free(utf8);
 	}

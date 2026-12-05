@@ -535,11 +535,19 @@ namespace bb::gfx {
 				break;
 			}
 			case SDL_EVENT_TEXT_INPUT: {
-				// UTF-8 for what was typed. Strings are Windows-1252, so GetKey gives the byte of that character set, as ToAscii
-				// did for the originals (128 for the euro sign); a character that it does not have gives nothing.
+				// UTF-8 for what was typed. GetKey gives the character as Chr takes it: its code point (8364 for the euro sign).
+				// In compatibility mode strings are Windows-1252, so it gives the byte of that character set, as ToAscii did for
+				// the originals (128 for the euro sign), and a character that it does not have gives nothing.
 				const char* text = event.text.text;
 				while (uint32_t c = bb_utf8_next(&text)) {
-					int code = ((c >= 0x80) && (c < 0xA0)) ? -1 : bb_1252_from_codepoint(c); // Not the C1 controls.
+					if (((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
+						continue; // Not the C1 controls, nor what was not UTF-8.
+					}
+#if defined(BLITZLLVM_COMPATIBILITY)
+					int code = bb_1252_from_codepoint(c);
+#else
+					int code = int(c);
+#endif
 					if (code > 0) {
 						push_key(code);
 					}

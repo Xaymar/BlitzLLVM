@@ -17,6 +17,8 @@
 #include "memory.h"
 #include "runtime_internal.h"
 
+#include <string.h>
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -166,11 +168,203 @@ uint32_t bb_utf8_next(const char** text)
 	return c;
 }
 
+uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
+{
+	const unsigned char* in   = (const unsigned char*)text;
+	unsigned char        lead = in[0];
+	*used                     = 1;
+	if (lead < 0x80) {
+		return lead;
+	}
+	size_t   extra = 0;
+	uint32_t c = 0, least = 0;
+	if ((lead & 0xE0) == 0xC0) {
+		extra = 1, c = lead & 0x1F, least = 0x80;
+	} else if ((lead & 0xF0) == 0xE0) {
+		extra = 2, c = lead & 0x0F, least = 0x800;
+	} else if ((lead & 0xF8) == 0xF0) {
+		extra = 3, c = lead & 0x07, least = 0x10000;
+	} else {
+		return 0xDC00 + lead; // A byte that can't start a sequence.
+	}
+	if (extra >= length) {
+		return 0xDC00 + lead; // Cut off by the end of the text.
+	}
+	for (size_t k = 1; k <= extra; k++) {
+		if ((in[k] & 0xC0) != 0x80) {
+			return 0xDC00 + lead;
+		}
+		c = (c << 6) | (in[k] & 0x3F);
+	}
+	if ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+		return 0xDC00 + lead; // Too long a form, past the end of Unicode, or a surrogate.
+	}
+	*used = 1 + extra;
+	return c;
+}
+
+size_t bb_utf8_encode(uint32_t c, char* out)
+{
+	unsigned char* o = (unsigned char*)out;
+	if ((c >= 0xDC80) && (c <= 0xDCFF)) {
+		o[0] = (unsigned char)(c - 0xDC00);
+		return 1;
+	}
+	if ((c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+		c = 0xFFFD;
+	}
+	if (c < 0x80) {
+		o[0] = (unsigned char)c;
+		return 1;
+	} else if (c < 0x800) {
+		o[0] = (unsigned char)(0xC0 | (c >> 6));
+		o[1] = (unsigned char)(0x80 | (c & 0x3F));
+		return 2;
+	} else if (c < 0x10000) {
+		o[0] = (unsigned char)(0xE0 | (c >> 12));
+		o[1] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
+		o[2] = (unsigned char)(0x80 | (c & 0x3F));
+		return 3;
+	}
+	o[0] = (unsigned char)(0xF0 | (c >> 18));
+	o[1] = (unsigned char)(0x80 | ((c >> 12) & 0x3F));
+	o[2] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
+	o[3] = (unsigned char)(0x80 | (c & 0x3F));
+	return 4;
+}
+
+#if !defined(BLITZLLVM_COMPATIBILITY)
+// A copy, for text that is UTF-8 on both sides.
+static char* bb_text_copy(const char* text, size_t length, size_t* result_length)
+{
+	char* out = (char*)bb_malloc_or_fail(length + 1);
+	if (length) {
+		memcpy(out, text, length);
+	}
+	out[length] = 0;
+	if (result_length) {
+		*result_length = length;
+	}
+	return out;
+}
+#endif
+
+char* bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length)
+{
+#if defined(BLITZLLVM_COMPATIBILITY)
+	return bb_1252_to_utf8_n(text, length, result_length);
+#else
+	return bb_text_copy(text, length, result_length);
+#endif
+}
+
+char* bb_text_to_utf8(const char* text, size_t length)
+{
+	return bb_text_to_utf8_n(text, length, NULL);
+}
+
+char* bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length)
+{
+#if defined(BLITZLLVM_COMPATIBILITY)
+	return bb_utf8_to_1252_n(text, length, result_length);
+#else
+	return bb_text_copy(text, length, result_length);
+#endif
+}
+
+char* bb_utf8_to_text(const char* text, size_t length)
+{
+	return bb_utf8_to_text_n(text, length, NULL);
+}
+
+uint32_t bb_text_decode(const char* text, size_t length, size_t* used)
+{
+#if defined(BLITZLLVM_COMPATIBILITY)
+	(void)length;
+	*used = 1;
+	return bb_1252_to_codepoint((unsigned char)text[0]);
+#else
+	return bb_utf8_decode(text, length, used);
+#endif
+}
+
+size_t bb_text_encode(uint32_t codepoint, char* out)
+{
+#if defined(BLITZLLVM_COMPATIBILITY)
+	int byte = bb_1252_from_codepoint(codepoint);
+	out[0]   = (char)((byte < 0) ? '?' : byte);
+	return 1;
+#else
+	return bb_utf8_encode(codepoint, out);
+#endif
+}
+
+size_t bb_text_next(const char* text, size_t length, size_t pos)
+{
+	if (pos >= length) {
+		return length;
+	}
+	size_t used = 1;
+	bb_text_decode(text + pos, length - pos, &used);
+	return pos + used;
+}
+
+size_t bb_text_prev(const char* text, size_t pos)
+{
+	if (pos == 0) {
+		return 0;
+	}
+#if !defined(BLITZLLVM_COMPATIBILITY)
+	if (((unsigned char)text[pos - 1] & 0xC0) != 0x80) {
+		return pos - 1; // ASCII, or a byte that can't end a sequence.
+	}
+	for (size_t back = 2; (back <= 4) && (back <= pos); back++) {
+		size_t start = pos - back;
+		if (((unsigned char)text[start] & 0xC0) != 0x80) {
+			size_t used = 1;
+			bb_utf8_decode(text + start, back, &used);
+			if (used == back) {
+				return start;
+			}
+			break;
+		}
+	}
+#else
+	(void)text;
+#endif
+	return pos - 1;
+}
+
+size_t bb_text_start(const char* text, size_t length, size_t pos)
+{
+	if (pos >= length) {
+		return length;
+	}
+	size_t at = 0;
+	for (;;) {
+		size_t next = bb_text_next(text, length, at);
+		if (next > pos) {
+			return at;
+		}
+		at = next;
+	}
+}
+
+int bb_text_glyph(uint32_t codepoint)
+{
+	if ((codepoint >= 0xDC80) && (codepoint <= 0xDCFF)) {
+		return '?'; // A byte that was not valid UTF-8.
+	}
+	int byte = bb_1252_from_codepoint(codepoint);
+	return (byte < 0) ? '?' : byte;
+}
+
 #if defined(_WIN32)
 // The code page of the system for programs that are not Unicode ("Language for non-Unicode programs" in the region
 // settings), which the original used for every name: 1251 in Russia, 1250 in Poland, 932 in Japan. Where that is UTF-8,
 // Windows-1252, like the strings themselves. BLITZLLVM_NAME_CODE_PAGE=<number> picks another one, to try a program as it
-// runs on a machine of another region.
+// runs on a machine of another region. Only compatibility mode has them in that code page.
+#if defined(BLITZLLVM_COMPATIBILITY)
 static unsigned bb_program_code_page(void)
 {
 	static volatile unsigned code_page = 0;
@@ -187,6 +381,7 @@ static unsigned bb_program_code_page(void)
 	}
 	return code_page;
 }
+#endif
 
 // Text from one code page in another, through UTF-16. What the second has no byte for becomes '?', never a look-alike
 // (no "best fit", which would turn a name into another one).
@@ -216,6 +411,7 @@ static char* bb_convert_code_page(const char* text, size_t length, unsigned from
 }
 #endif
 
+#if defined(BLITZLLVM_COMPATIBILITY)
 char* bb_program_to_system(const char* text, size_t length)
 {
 #if defined(_WIN32)
@@ -255,3 +451,36 @@ char* bb_utf8_to_program(const char* text, size_t length)
 #endif
 	return bb_utf8_to_1252(text, length);
 }
+#else
+// Names are UTF-8 like the rest of the text of the program. Only a process whose code page is not UTF-8 (a program without
+// the manifest of blitzcc, or a Windows older than 10 1903) needs them in another one.
+char* bb_program_to_system(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (GetACP() != CP_UTF8) {
+		return bb_convert_code_page(text, length, CP_UTF8, CP_ACP);
+	}
+#endif
+	return bb_text_copy(text, length, NULL);
+}
+
+char* bb_system_to_program(const char* text, size_t length)
+{
+#if defined(_WIN32)
+	if (GetACP() != CP_UTF8) {
+		return bb_convert_code_page(text, length, CP_ACP, CP_UTF8);
+	}
+#endif
+	return bb_text_copy(text, length, NULL);
+}
+
+char* bb_program_to_utf8(const char* text, size_t length)
+{
+	return bb_text_copy(text, length, NULL);
+}
+
+char* bb_utf8_to_program(const char* text, size_t length)
+{
+	return bb_text_copy(text, length, NULL);
+}
+#endif
