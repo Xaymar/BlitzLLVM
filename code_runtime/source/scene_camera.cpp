@@ -26,9 +26,9 @@ extern "C" {
 void bb_camera_cls_color(int32_t handle, float r, float g, float b, float a)
 {
 	entity* e = need_kind(handle, CAMERA, "CameraClsColor");
-	e->cam->cam_color[0] = clamp255(r);
-	e->cam->cam_color[1] = clamp255(g);
-	e->cam->cam_color[2] = clamp255(b);
+	e->cam->cam_color[0] = clamp255_8bit(r);
+	e->cam->cam_color[1] = clamp255_8bit(g);
+	e->cam->cam_color[2] = clamp255_8bit(b);
 	e->cam->cam_color[3] = clamp255(a);
 }
 
@@ -112,9 +112,9 @@ void bb_camera_fog_range(int32_t handle, float near_distance, float far_distance
 void bb_camera_fog_color(int32_t handle, float r, float g, float b)
 {
 	entity* e = need_kind(handle, CAMERA, "CameraFogColor");
-	e->cam->fog_color[0] = clamp255(r);
-	e->cam->fog_color[1] = clamp255(g);
-	e->cam->fog_color[2] = clamp255(b);
+	e->cam->fog_color[0] = clamp255_8bit(r);
+	e->cam->fog_color[1] = clamp255_8bit(g);
+	e->cam->fog_color[2] = clamp255_8bit(b);
 }
 
 // The cone of a spot light, which is stored: lights are drawn in all directions.
