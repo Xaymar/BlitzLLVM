@@ -543,11 +543,7 @@ namespace bb::gfx {
 					if (((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
 						continue; // Not the C1 controls, nor what was not UTF-8.
 					}
-#if defined(BLITZLLVM_COMPATIBILITY)
-					int code = bb_1252_from_codepoint(c);
-#else
-					int code = int(c);
-#endif
+					int code = bb_text_compatibility() ? bb_1252_from_codepoint(c) : int(c);
 					if (code > 0) {
 						push_key(code);
 					}

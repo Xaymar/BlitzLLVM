@@ -34,8 +34,11 @@ Print Chr(8364)               ; €
 
 ## How the two modes are built
 
-The runtime is compiled twice. Its text code checks `BLITZLLVM_COMPATIBILITY`, the define that blitzcc passes to the
-runtime build in compatibility mode (#1001, a second runtime cache). The compiler picks the literal bytes itself: it keeps
+blitzcc passes `BLITZLLVM_COMPATIBILITY` to the runtime it builds with a program in compatibility mode (#1001: a second
+runtime cache, or the inline sources). Only those sources see it, and with `--runtime-lto inline` most of the runtime still
+comes from its library. So the inline string commands check the define, and `runtime_system.c` (always built with the
+program) turns it into `bb_text_compatibility()`, which the library parts (names, keyboard, text fields, drawing) ask at run
+time. The compiler picks the literal bytes itself: it keeps
 both the UTF-8 and the Windows-1252 form of every literal and writes the one the mode needs.
 
 ## Commands

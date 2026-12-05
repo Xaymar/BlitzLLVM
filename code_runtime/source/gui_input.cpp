@@ -1568,12 +1568,12 @@ namespace bb::gui {
 					continue;
 				}
 				int code = int(c); // What the gadget's event tells: the character as the program has it.
-#if defined(BLITZLLVM_COMPATIBILITY)
-				code = bb_1252_from_codepoint(c);
-				if (code < 0) {
-					continue;
+				if (bb_text_compatibility()) {
+					code = bb_1252_from_codepoint(c);
+					if (code < 0) {
+						continue;
+					}
 				}
-#endif
 				n += int(bb_text_encode(c, out + n));
 				last_char = code;
 			}

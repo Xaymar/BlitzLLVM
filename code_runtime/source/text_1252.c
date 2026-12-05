@@ -233,7 +233,6 @@ size_t bb_utf8_encode(uint32_t c, char* out)
 	return 4;
 }
 
-#if !defined(BLITZLLVM_COMPATIBILITY)
 // A copy, for text that is UTF-8 on both sides.
 static char* bb_text_copy(const char* text, size_t length, size_t* result_length)
 {
@@ -247,15 +246,13 @@ static char* bb_text_copy(const char* text, size_t length, size_t* result_length
 	}
 	return out;
 }
-#endif
 
 char* bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length)
 {
-#if defined(BLITZLLVM_COMPATIBILITY)
-	return bb_1252_to_utf8_n(text, length, result_length);
-#else
+	if (bb_text_compatibility()) {
+		return bb_1252_to_utf8_n(text, length, result_length);
+	}
 	return bb_text_copy(text, length, result_length);
-#endif
 }
 
 char* bb_text_to_utf8(const char* text, size_t length)
@@ -265,11 +262,10 @@ char* bb_text_to_utf8(const char* text, size_t length)
 
 char* bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length)
 {
-#if defined(BLITZLLVM_COMPATIBILITY)
-	return bb_utf8_to_1252_n(text, length, result_length);
-#else
+	if (bb_text_compatibility()) {
+		return bb_utf8_to_1252_n(text, length, result_length);
+	}
 	return bb_text_copy(text, length, result_length);
-#endif
 }
 
 char* bb_utf8_to_text(const char* text, size_t length)
@@ -279,24 +275,21 @@ char* bb_utf8_to_text(const char* text, size_t length)
 
 uint32_t bb_text_decode(const char* text, size_t length, size_t* used)
 {
-#if defined(BLITZLLVM_COMPATIBILITY)
-	(void)length;
-	*used = 1;
-	return bb_1252_to_codepoint((unsigned char)text[0]);
-#else
+	if (bb_text_compatibility()) {
+		*used = 1;
+		return bb_1252_to_codepoint((unsigned char)text[0]);
+	}
 	return bb_utf8_decode(text, length, used);
-#endif
 }
 
 size_t bb_text_encode(uint32_t codepoint, char* out)
 {
-#if defined(BLITZLLVM_COMPATIBILITY)
-	int byte = bb_1252_from_codepoint(codepoint);
-	out[0]   = (char)((byte < 0) ? '?' : byte);
-	return 1;
-#else
+	if (bb_text_compatibility()) {
+		int byte = bb_1252_from_codepoint(codepoint);
+		out[0]   = (char)((byte < 0) ? '?' : byte);
+		return 1;
+	}
 	return bb_utf8_encode(codepoint, out);
-#endif
 }
 
 size_t bb_text_next(const char* text, size_t length, size_t pos)
@@ -314,8 +307,7 @@ size_t bb_text_prev(const char* text, size_t pos)
 	if (pos == 0) {
 		return 0;
 	}
-#if !defined(BLITZLLVM_COMPATIBILITY)
-	if (((unsigned char)text[pos - 1] & 0xC0) != 0x80) {
+	if (bb_text_compatibility() || (((unsigned char)text[pos - 1] & 0xC0) != 0x80)) {
 		return pos - 1; // ASCII, or a byte that can't end a sequence.
 	}
 	for (size_t back = 2; (back <= 4) && (back <= pos); back++) {
@@ -329,9 +321,6 @@ size_t bb_text_prev(const char* text, size_t pos)
 			break;
 		}
 	}
-#else
-	(void)text;
-#endif
 	return pos - 1;
 }
 
@@ -364,7 +353,6 @@ int bb_text_glyph(uint32_t codepoint)
 // settings), which the original used for every name: 1251 in Russia, 1250 in Poland, 932 in Japan. Where that is UTF-8,
 // Windows-1252, like the strings themselves. BLITZLLVM_NAME_CODE_PAGE=<number> picks another one, to try a program as it
 // runs on a machine of another region. Only compatibility mode has them in that code page.
-#if defined(BLITZLLVM_COMPATIBILITY)
 static unsigned bb_program_code_page(void)
 {
 	static volatile unsigned code_page = 0;
@@ -381,7 +369,6 @@ static unsigned bb_program_code_page(void)
 	}
 	return code_page;
 }
-#endif
 
 // Text from one code page in another, through UTF-16. What the second has no byte for becomes '?', never a look-alike
 // (no "best fit", which would turn a name into another one).
@@ -411,8 +398,8 @@ static char* bb_convert_code_page(const char* text, size_t length, unsigned from
 }
 #endif
 
-#if defined(BLITZLLVM_COMPATIBILITY)
-char* bb_program_to_system(const char* text, size_t length)
+// Compatibility mode: names in the code page of names, Windows-1252 elsewhere.
+static char* bb_program_to_system_compat(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
@@ -422,7 +409,7 @@ char* bb_program_to_system(const char* text, size_t length)
 	return bb_1252_to_utf8(text, length);
 }
 
-char* bb_system_to_program(const char* text, size_t length)
+static char* bb_system_to_program_compat(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
@@ -432,7 +419,7 @@ char* bb_system_to_program(const char* text, size_t length)
 	return bb_utf8_to_1252(text, length);
 }
 
-char* bb_program_to_utf8(const char* text, size_t length)
+static char* bb_program_to_utf8_compat(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if (bb_program_code_page() != 1252) {
@@ -442,7 +429,7 @@ char* bb_program_to_utf8(const char* text, size_t length)
 	return bb_1252_to_utf8(text, length);
 }
 
-char* bb_utf8_to_program(const char* text, size_t length)
+static char* bb_utf8_to_program_compat(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if (bb_program_code_page() != 1252) {
@@ -451,10 +438,10 @@ char* bb_utf8_to_program(const char* text, size_t length)
 #endif
 	return bb_utf8_to_1252(text, length);
 }
-#else
+
 // Names are UTF-8 like the rest of the text of the program. Only a process whose code page is not UTF-8 (a program without
 // the manifest of blitzcc, or a Windows older than 10 1903) needs them in another one.
-char* bb_program_to_system(const char* text, size_t length)
+static char* bb_program_to_system_default(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if (GetACP() != CP_UTF8) {
@@ -464,7 +451,7 @@ char* bb_program_to_system(const char* text, size_t length)
 	return bb_text_copy(text, length, NULL);
 }
 
-char* bb_system_to_program(const char* text, size_t length)
+static char* bb_system_to_program_default(const char* text, size_t length)
 {
 #if defined(_WIN32)
 	if (GetACP() != CP_UTF8) {
@@ -474,13 +461,32 @@ char* bb_system_to_program(const char* text, size_t length)
 	return bb_text_copy(text, length, NULL);
 }
 
-char* bb_program_to_utf8(const char* text, size_t length)
+static char* bb_program_to_utf8_default(const char* text, size_t length)
 {
 	return bb_text_copy(text, length, NULL);
 }
 
-char* bb_utf8_to_program(const char* text, size_t length)
+static char* bb_utf8_to_program_default(const char* text, size_t length)
 {
 	return bb_text_copy(text, length, NULL);
 }
-#endif
+
+char* bb_program_to_system(const char* text, size_t length)
+{
+	return bb_text_compatibility() ? bb_program_to_system_compat(text, length) : bb_program_to_system_default(text, length);
+}
+
+char* bb_system_to_program(const char* text, size_t length)
+{
+	return bb_text_compatibility() ? bb_system_to_program_compat(text, length) : bb_system_to_program_default(text, length);
+}
+
+char* bb_program_to_utf8(const char* text, size_t length)
+{
+	return bb_text_compatibility() ? bb_program_to_utf8_compat(text, length) : bb_program_to_utf8_default(text, length);
+}
+
+char* bb_utf8_to_program(const char* text, size_t length)
+{
+	return bb_text_compatibility() ? bb_utf8_to_program_compat(text, length) : bb_utf8_to_program_default(text, length);
+}

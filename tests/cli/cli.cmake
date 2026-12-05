@@ -1952,6 +1952,25 @@ elseif(CASE STREQUAL "system_text")
 	expect_contains("env:Grüße €\n")
 	expect_contains("set:ok\n")
 	expect_contains("args:café €\n")
+	# In compatibility mode text is Windows-1252 in every part of the runtime, also in those that come from its library and not
+	# from the sources built with the program: GetEnv$ (the library) gives € as the byte 128, which Asc (built with the program)
+	# reads as 128, in each mode of building the runtime.
+	file(WRITE "${WORK}/compat_text.bb" "e$ = GetEnv(\"BLITZLLVM_TEST_TEXT\")\nPrint \"compat:\" + Len(e) + \",\" + Asc(e)\n")
+	foreach(_MODE IN ITEMS cached inline off)
+		foreach(_COMPAT IN ITEMS "" "--compatibility")
+			execute_process(
+				COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=€" "${BLITZCC}" +q ${_COMPAT} --runtime-lto ${_MODE} "${WORK}/compat_text.bb"
+				WORKING_DIRECTORY "${WORK}"
+				RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
+			)
+			expect_ok()
+			if(_COMPAT)
+				expect_contains("compat:1,128\n")
+			else()
+				expect_contains("compat:1,8364\n")
+			endif()
+		endforeach()
+	endforeach()
 elseif(CASE STREQUAL "name_code_page")
 	# On Windows names are in the code page of the system for programs that are not Unicode in compatibility mode, like in the
 	# original: a program for a Russian Windows (1251) makes the file "Привет.txt" from the bytes CF F0 E8 E2 E5 F2, on any Windows.

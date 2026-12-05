@@ -62,6 +62,15 @@ void bb_console_write(FILE* stream, const char* text, size_t length)
 #endif
 }
 
+int bb_text_compatibility(void)
+{
+#if defined(BLITZLLVM_COMPATIBILITY)
+	return 1;
+#else
+	return 0;
+#endif
+}
+
 uint16_t* bb_text_to_utf16(const char* text, size_t length)
 {
 	uint16_t* wide = (uint16_t*)bb_malloc_or_fail((length * 2 + 1) * sizeof(uint16_t)); // Up to two for each byte.

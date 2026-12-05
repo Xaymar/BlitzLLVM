@@ -76,6 +76,10 @@ size_t bb_utf8_encode(uint32_t codepoint, char* out);
 // BLITZLLVM_COMPATIBILITY) it is Windows-1252, one byte for each character, like in the original. These convert it to and
 // from UTF-8 for the system (window titles, the clipboard, the console, message boxes), give its characters as code points
 // (and back), and find the glyph of a character in the fonts, which have the 256 characters of Windows-1252.
+// bb_text_compatibility says which: 1 in compatibility mode. It is defined in runtime_system.c, which blitzcc builds with the
+// program (BLITZLLVM_COMPATIBILITY reaches it in every runtime mode), so the parts of the runtime that come from its library
+// ask it at run time instead of checking the define themselves.
+int      bb_text_compatibility(void);
 char*    bb_text_to_utf8(const char* text, size_t length);
 char*    bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length);
 char*    bb_utf8_to_text(const char* text, size_t length);
