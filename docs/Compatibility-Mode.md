@@ -155,7 +155,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 
 | What | BlitzLLVM | Compatibility mode |
 | --- | --- | --- |
-| Lights | Up to 127 per camera, every draw lit by its best eight. | 8 lights in total, like the hardware lights of the original. |
+| Lights | Up to 127 per camera, every draw lit by its best eight. | 8 lights in total, like the hardware lights of the original: the first eight in the order of the entity tree ([#1018](https://github.com/Xaymar/BlitzLLVM/pull/1018)). |
 | Vertices | More than 65535 per surface. | A surface stops at 65535, like the original. |
 | 3D colors | Floats from 0 to 255, 16-bit float vertex colors. | Rounded to 8-bit integers. |
 | Masked textures | Masked by color in the shader, mip maps get darker in the distance. | Alpha tested like the original, `alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`. |
