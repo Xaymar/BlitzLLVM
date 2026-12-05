@@ -68,4 +68,9 @@ check("classic: looped for %.2f s" % length, length > 1.0)
 clean, classic = image_energy(clean_samples), image_energy(classic_samples)
 check("classic adds images above the file's bandwidth (%.5f vs %.5f)" % (classic, clean), classic > clean * 10)
 
+# Compatibility mode resamples like the original without the variable.
+compatible_samples, log = play("tone.wav", options=["--compatibility"])
+compatible = image_energy(compatible_samples)
+check("compatibility mode resamples like the original (%.5f vs %.5f)" % (compatible, clean), compatible > clean * 10)
+
 sys.exit(1 if failures else 0)
