@@ -5,6 +5,7 @@
   original_programs.py compile-one BLITZCC PROGRAM OUT   Compile one program, print the output of the compiler when it fails
   original_programs.py run-one OUT PROGRAM     Run a compiled program without a window (BLITZLLVM_HEADLESS=1) for a few seconds: still running or exit code 0 is a pass
   original_programs.py compile BLITZCC [OUT]   Compile every program with BLITZCC, print a pass/fail list and the first error of each failure
+  original_programs.py compatibility BLITZCC   Check every program in compatibility mode (-c --compatibility): it must only use what its original has
 
 A program is a .bb file that no other .bb file of the same tree includes; the files that it includes are part of it.
 """
@@ -25,6 +26,12 @@ TREES = [
     "blitzplus_msvc2017/_release/samples",
     "blitzplus_msvc2017/_release/games",
 ]
+# Programs that use something their original doesn't have, so compatibility mode rejects them, and why. One that passes fails the check, so
+# that the list stays true.
+COMPATIBILITY_FAILURES = {
+    # AnimateEntity is not a command of the original Blitz3D (it has Animate), so the sample doesn't build there either.
+    "blitz3d/_release/samples/mak/anim/makbot/MAK-sfx.bb",
+}
 INCLUDE = re.compile(r'^\s*include\s+"([^"]+)"', re.IGNORECASE | re.MULTILINE)
 
 
@@ -123,6 +130,16 @@ def compile_one(blitzcc, program, out):
         return program, False, "timeout"
 
 
+def check_compatibility(blitzcc, program):
+    source = os.path.join(ROOT, program)
+    mode = ["--blitzplus"] if program.replace("\\", "/").startswith("blitzplus_msvc2017/") else []
+    try:
+        run = procutil.run([blitzcc, "-c", "-q", "--compatibility", source] + mode, cwd=os.path.dirname(source), capture_output=True, text=True, timeout=300)
+        return program, run.returncode == 0, (run.stdout + run.stderr).strip()
+    except subprocess.TimeoutExpired:
+        return program, False, "timeout"
+
+
 def main(argv):
     if len(argv) >= 2 and argv[1] == "list":
         print("\n".join(programs()))
@@ -151,6 +168,19 @@ def main(argv):
                 print("     " + (lines[-1] if lines else "(no output)"))
         print(f"{len(results) - len(failed)}/{len(results)} compile")
         return 1 if failed else 0
+    if len(argv) == 3 and argv[1] == "compatibility":
+        with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+            results = list(pool.map(lambda p: check_compatibility(os.path.abspath(argv[2]), p), programs()))
+        problems = 0
+        for program, ok, text in results:
+            expected = program not in COMPATIBILITY_FAILURES
+            if ok != expected:
+                problems += 1
+                lines = [l for l in text.splitlines() if "error" in l]
+                print(("FAIL " + program + "\n     " + (lines[0] if lines else text[-300:])) if not ok else
+                      ("PASS " + program + " is in COMPATIBILITY_FAILURES but builds in compatibility mode now, take it out"))
+        print(f"{len(results) - problems}/{len(results)} as expected in compatibility mode")
+        return 1 if problems else 0
     print(__doc__)
     return 2
 

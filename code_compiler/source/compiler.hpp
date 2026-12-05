@@ -367,6 +367,7 @@ namespace blitz {
 		void         apply_pragmas(ast::program const& program);
 		void         apply_warning_pragmas(ast::program const& program);
 		bool         apply_compatibility_pragma(ast::program const& program);
+		void         check_original_command(ast::location const& where, std::string const& name, size_t args) const;
 		/** The warning settings at a place in the program: warning_options, with the warning pragmas before it on top. */
 		blitz::warning_settings const& warnings_at(ast::location const& where) const;
 		// Where the warning pragmas change the settings, per file: from (line, column) on, until the next entry. Empty without them.

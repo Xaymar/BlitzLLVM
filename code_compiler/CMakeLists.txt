@@ -470,6 +470,9 @@ if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitz3d/_relea
 	file(STRINGS "${TEST_DIRECTORY}/original_run_known_failures.txt" _ORIGINAL_RUN_KNOWN REGEX "^[^#]")
 	string(REPLACE "\n" ";" _ORIGINAL_PROGRAMS "${_ORIGINAL_PROGRAMS}")
 	file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/original")
+	# They only use what their original has, so they build in compatibility mode (docs/Compatibility-Mode.md).
+	add_test(NAME original-compatibility COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" compatibility $<TARGET_FILE:${PROJECT_NAME}>)
+	set_tests_properties(original-compatibility PROPERTIES LABELS "original" TIMEOUT 600)
 	foreach(_PROGRAM IN LISTS _ORIGINAL_PROGRAMS)
 		string(REGEX REPLACE "\\.[bB][bB]$" "" _NAME "${_PROGRAM}")
 		string(REGEX REPLACE "^blitzplus_msvc2017/_release/" "blitzplus/" _NAME "${_NAME}")
