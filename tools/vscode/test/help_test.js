@@ -51,7 +51,7 @@ async function main() {
   // Finding the folder
   assert.strictEqual(help.firstHelpFolder([path.join(root, 'missing'), root]), root);
   assert.strictEqual(help.firstHelpFolder([path.join(root, 'missing')]), undefined);
-  const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'blitz-prefix-'));
+  const prefix = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'blitz-prefix-'))); // macOS: /var is a link to /private/var
   fs.mkdirSync(path.join(prefix, 'share', 'doc', 'blitzllvm', 'help'), { recursive: true });
   fs.writeFileSync(path.join(prefix, 'share', 'doc', 'blitzllvm', 'help', 'index.html'), '');
   assert.strictEqual(help.firstHelpFolder(help.helpFoldersOf(prefix)), path.join(prefix, 'share', 'doc', 'blitzllvm', 'help'));
