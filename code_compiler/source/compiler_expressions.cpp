@@ -16,6 +16,7 @@
 #include <cstring>
 #include <iostream>
 #include "compiler_internal.hpp"
+#include "original_limits.hpp"
 #include "util.hpp"
 
 using blitz::types::type;
@@ -400,6 +401,10 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 		// Anything can be turned into a string without it being surprising, so only warn for the other direction.
 		values[idx + offset] = convert(operands[idx + offset].v, want, node->arguments[idx]->where, want != type::STRING, std::string(), &node->arguments[idx]->covers);
+		if (compatibility && (entry->params[idx + offset] == 'i') && !find_userlib(key)) {
+			// Compatibility mode passes on only the flags and modes that the original knew, like blitz-recompiler.
+			values[idx + offset] = limit_to_original(key, idx + offset, values[idx + offset]);
+		}
 		if (entry->params[idx + offset] == 'x') {
 			// A Float16 goes to the runtime as its 16 bits, in a 32 bit number, which every calling convention agrees on.
 			auto bits = tmp(), wide = tmp();
@@ -433,6 +438,37 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 	auto called = call_runtime(entry->symbol, builtin_type(entry->ret), values);
 	called.need = chain;
 	return called;
+}
+
+// The value of a flag or mode parameter limited to what the original knew (original_limits.hpp); other values are given back as they are.
+blitz::compiler::value blitz::compiler::limit_to_original(std::string const& command, size_t index, value v)
+{
+	auto const* l = find_original_limit(command, index);
+	if (!l) {
+		return v;
+	}
+	auto r = tmp();
+	switch (l->kind) {
+	case original_limit::op::mask:
+		emit(r + " = and i32 " + v.repr + ", " + std::to_string(l->value));
+		break;
+	case original_limit::op::flag:
+	case original_limit::op::equals: {
+		auto b = tmp();
+		emit(b + " = icmp " + (l->kind == original_limit::op::flag ? "ne" : "eq") + " i32 " + v.repr + ", " + std::to_string(l->kind == original_limit::op::flag ? 0 : l->value));
+		emit(r + " = zext i1 " + b + " to i32");
+		break;
+	}
+	case original_limit::op::below: {
+		auto b = tmp();
+		emit(b + " = icmp ult i32 " + v.repr + ", " + std::to_string(l->value));
+		emit(r + " = select i1 " + b + ", i32 " + v.repr + ", i32 0");
+		break;
+	}
+	}
+	v.repr   = r;
+	v.source = nullptr; // Not the number in the program any more.
+	return v;
 }
 
 blitz::keywords::user_function const* blitz::compiler::find_userlib(std::string const& key) const
