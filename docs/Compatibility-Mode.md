@@ -158,8 +158,8 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | Lights | Up to 127 per camera, every draw lit by its best eight. | 8 lights in total, like the hardware lights of the original. |
 | Vertices | More than 65535 per surface. | A surface stops at 65535, like the original. |
 | 3D colors | The ambient light (also of a BSP) and the clear and fog colors of a camera are floats from 0 to 255. | Cut to 8-bit integers like the original (`int(r / 255 * 255)`), [#1014](https://github.com/Xaymar/BlitzLLVM/pull/1014). Vertex colors are whole steps already (RGBA8, docs/Vertex-Format.md); brush, entity and light colors were floats in the original too. |
-| Masked textures | Masked by color in the shader, mip maps get darker in the distance. | Alpha tested like the original, `alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`. |
-| Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original (to be measured). |
+| Masked textures | Alpha tested like the original in every mode since #926 (`alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`); the mip levels keep the alpha coverage (#940), so far texels stay. | Mip levels averaged like the original (`ddUtil::buildMipMaps`), so sparse texels fade in the distance ([#1016](https://github.com/Xaymar/BlitzLLVM/pull/1016)). |
+| Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original between the levels (to be measured on a physical machine). |
 | Sound | Clean resampling. | The FMOD-like sound of `BLITZLLVM_LEGACY_AUDIO_RESAMPLING=1`. |
 | Cut-out sprites | Drawn as octagons. | Drawn as quads (same picture, different overdraw and timing). |
 | Env vars | `BLITZLLVM_OIT`, `BLITZLLVM_AUTOHDR`, ... change the picture or the sound. | Ignored. Env vars for debugging and the choice of renderer and GPU still count. |
