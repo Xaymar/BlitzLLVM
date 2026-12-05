@@ -161,7 +161,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | Masked textures | Masked by color in the shader, mip maps get darker in the distance. | Alpha tested like the original, `alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`. |
 | Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original (to be measured). |
 | Sound | Clean resampling. | The FMOD-like sound of `BLITZLLVM_LEGACY_AUDIO_RESAMPLING=1`. |
-| Cut-out sprites | Drawn as octagons. | Drawn as quads (same picture, different overdraw and timing). |
+| Cut-out sprites | Drawn as octagons. | Drawn as quads (same picture, different overdraw and timing; [#1017](https://github.com/Xaymar/BlitzLLVM/pull/1017)). |
 | Env vars | `BLITZLLVM_OIT`, `BLITZLLVM_AUTOHDR`, ... change the picture or the sound. | Ignored. Env vars for debugging and the choice of renderer and GPU still count. |
 | Brushes, evaluation order, field defaults | Already the original's by default. | Stay so: the modern features can't be turned on. |
 
