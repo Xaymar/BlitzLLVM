@@ -590,30 +590,36 @@ int32_t bb_exec_file(const char* command)
 	return result == 0 ? 1 : 0;
 }
 
-// LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this wide.
+// LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this many characters wide. RSet
+// pads on the left and keeps the end. Characters are 1 to 4 bytes of UTF-8 (see text_1252.h), one byte in compatibility mode.
 const char* bb_lset(const char* text, int32_t width)
 {
-	size_t len = bb_slen(text);
-	if (width < 0) {
-		width = 0;
+	const char* s     = bb_s(text);
+	size_t      len   = bb_slen(text);
+	size_t      want  = (width < 0) ? 0 : (size_t)width;
+	size_t      keep  = 0, count = 0;
+	while ((keep < len) && (count < want)) {
+		keep = bb_text_next(s, len, keep);
+		count++;
 	}
-	char* out = bb_alloc((size_t)width);
-	for (int32_t i = 0; i < width; i++) {
-		out[i] = ((size_t)i < len) ? text[i] : ' ';
-	}
+	char* out = bb_alloc(keep + (want - count));
+	memcpy(out, s, keep);
+	memset(out + keep, ' ', want - count);
 	return out;
 }
 
 const char* bb_rset(const char* text, int32_t width)
 {
-	size_t len = bb_slen(text);
-	if (width < 0) {
-		width = 0;
+	const char* s     = bb_s(text);
+	size_t      len   = bb_slen(text);
+	size_t      want  = (width < 0) ? 0 : (size_t)width;
+	size_t      start = len, count = 0;
+	while ((start > 0) && (count < want)) {
+		start = bb_text_prev(s, start);
+		count++;
 	}
-	char* out = bb_alloc((size_t)width);
-	for (int32_t i = 0; i < width; i++) {
-		int64_t source = (int64_t)i - ((int64_t)width - (int64_t)len);
-		out[i]         = ((source >= 0) && ((size_t)source < len)) ? text[source] : ' ';
-	}
+	char* out = bb_alloc((want - count) + (len - start));
+	memset(out, ' ', want - count);
+	memcpy(out + (want - count), s + start, len - start);
 	return out;
 }

@@ -30,11 +30,15 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #endif
 
 #include "runtime_internal.h"
+#include "text_1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Strings and conversion
 ////////////////////////////////////////////////////////////////////////////////
-int32_t bb_len(const char* s)
+// The string commands count characters. A String holds UTF-8 (see text_1252.h), so a character is 1 to 4 bytes, and a byte
+// that is not valid UTF-8 is a character of its own. In compatibility mode it holds Windows-1252, one byte per character,
+// and they count bytes like the originals. The Byte commands (ByteLen, ByteMid, ...) always count bytes.
+int32_t bb_byte_len(const char* s)
 {
 	return (int32_t)bb_slen(s);
 }
@@ -272,7 +276,7 @@ double bb_str_to_f64(const char* s)
 	return strtod(bb_s(s), NULL);
 }
 
-const char* bb_left(const char* s, int32_t n)
+const char* bb_byte_left(const char* s, int32_t n)
 {
 	size_t len = bb_slen(s);
 	if (n < 0) {
@@ -281,7 +285,7 @@ const char* bb_left(const char* s, int32_t n)
 	return bb_copy(bb_s(s), ((size_t)n < len) ? (size_t)n : len);
 }
 
-const char* bb_right(const char* s, int32_t n)
+const char* bb_byte_right(const char* s, int32_t n)
 {
 	size_t len = bb_slen(s);
 	if (n < 0) {
@@ -292,7 +296,7 @@ const char* bb_right(const char* s, int32_t n)
 }
 
 // Mid$(s, start[, count]), start is 1-based. A count below zero means "until the end".
-const char* bb_mid(const char* s, int32_t start, int32_t count)
+const char* bb_byte_mid(const char* s, int32_t start, int32_t count)
 {
 	size_t len = bb_slen(s);
 	if (start < 1) {
@@ -340,18 +344,13 @@ const char* bb_trim(const char* s)
 	return bb_copy(b, len);
 }
 
-const char* bb_chr(int32_t c)
+// ByteAsc(s[, position]): the byte at the 1-based position, 0 to 255, or -1 where there is none.
+int32_t bb_byte_asc(const char* s, int32_t position)
 {
-	char buf[1] = { (char)c };
-	return bb_copy(buf, 1);
-}
-
-int32_t bb_asc(const char* s)
-{
-	if (bb_slen(s) == 0) {
-		return -1; // The original returns -1 for an empty string.
+	if ((position < 1) || ((size_t)position > bb_slen(s))) {
+		return -1;
 	}
-	return (int32_t)(unsigned char)bb_s(s)[0]; // The first character, which can be NUL.
+	return (int32_t)(unsigned char)bb_s(s)[position - 1];
 }
 
 // Instr(s, find[, start]), 1-based, 0 if not found.
@@ -368,7 +367,7 @@ static const char* bb_memmem(const char* s, size_t len, const char* find, size_t
 	return NULL;
 }
 
-int32_t bb_instr(const char* s, const char* find, int32_t start)
+int32_t bb_byte_instr(const char* s, const char* find, int32_t start)
 {
 	size_t len = bb_slen(s);
 	if (start < 1) {
@@ -433,6 +432,136 @@ const char* bb_string_repeat(const char* s, int32_t n)
 	}
 	return r;
 }
+
+#if defined(BLITZLLVM_COMPATIBILITY)
+int32_t bb_len(const char* s)
+{
+	return bb_byte_len(s);
+}
+
+const char* bb_left(const char* s, int32_t n)
+{
+	return bb_byte_left(s, n);
+}
+
+const char* bb_right(const char* s, int32_t n)
+{
+	return bb_byte_right(s, n);
+}
+
+const char* bb_mid(const char* s, int32_t start, int32_t count)
+{
+	return bb_byte_mid(s, start, count);
+}
+
+int32_t bb_instr(const char* s, const char* find, int32_t start)
+{
+	return bb_byte_instr(s, find, start);
+}
+
+const char* bb_chr(int32_t c)
+{
+	char buf[1] = { (char)c };
+	return bb_copy(buf, 1);
+}
+
+int32_t bb_asc(const char* s)
+{
+	return bb_byte_asc(s, 1); // The original returns -1 for an empty string. The first character can be NUL.
+}
+#else
+// The byte offset after count characters of the text (or its end), and how many characters were passed.
+static size_t bb_utf8_skip(const char* text, size_t length, size_t count, size_t* passed)
+{
+	size_t at = 0, n = 0;
+	while ((at < length) && (n < count)) {
+		unsigned char c = (unsigned char)text[at];
+		if (c < 0x80) {
+			at++; // Nearly all text is ASCII.
+		} else {
+			size_t used = 1;
+			bb_utf8_decode(text + at, length - at, &used);
+			at += used;
+		}
+		n++;
+	}
+	if (passed) {
+		*passed = n;
+	}
+	return at;
+}
+
+static size_t bb_utf8_count(const char* text, size_t length)
+{
+	size_t n = 0;
+	bb_utf8_skip(text, length, (size_t)-1, &n);
+	return n;
+}
+
+int32_t bb_len(const char* s)
+{
+	return (int32_t)bb_utf8_count(bb_s(s), bb_slen(s));
+}
+
+const char* bb_left(const char* s, int32_t n)
+{
+	const char* text = bb_s(s);
+	return bb_copy(text, bb_utf8_skip(text, bb_slen(s), (n < 0) ? 0 : (size_t)n, NULL));
+}
+
+const char* bb_right(const char* s, int32_t n)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      total  = bb_utf8_count(text, length);
+	size_t      take   = (n < 0) ? 0 : (((size_t)n < total) ? (size_t)n : total);
+	size_t      start  = bb_utf8_skip(text, length, total - take, NULL);
+	return bb_copy(text + start, length - start);
+}
+
+const char* bb_mid(const char* s, int32_t start, int32_t count)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      from   = bb_utf8_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), NULL);
+	size_t      end    = (count < 0) ? length : from + bb_utf8_skip(text + from, length - from, (size_t)count, NULL);
+	return bb_copy(text + from, end - from);
+}
+
+// UTF-8 is never found in the middle of a character, so the search is the one for bytes, from the byte where the start
+// character is, and the position it finds is counted in characters.
+int32_t bb_instr(const char* s, const char* find, int32_t start)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      passed = 0;
+	size_t      from   = bb_utf8_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), &passed);
+	if ((start > 1) && (passed < (size_t)(start - 1))) {
+		return 0; // Starts after the end.
+	}
+	int32_t at = bb_byte_instr(s, find, (int32_t)from + 1);
+	return at ? (int32_t)bb_utf8_count(text, (size_t)(at - 1)) + 1 : 0;
+}
+
+// Chr(code point): the character in UTF-8, 1 to 4 bytes. U+DC80 to U+DCFF are single bytes that are not UTF-8, so Chr($DC00 +
+// byte) gives any byte. A surrogate otherwise, a negative number or one past U+10FFFF gives U+FFFD.
+const char* bb_chr(int32_t c)
+{
+	char buf[4];
+	return bb_copy(buf, bb_utf8_encode((uint32_t)c, buf));
+}
+
+// Asc: the code point of the first character, -1 for an empty string like the original.
+int32_t bb_asc(const char* s)
+{
+	size_t length = bb_slen(s);
+	if (!length) {
+		return -1;
+	}
+	size_t used = 1;
+	return (int32_t)bb_utf8_decode(bb_s(s), length, &used);
+}
+#endif
 
 const char* bb_hex(int32_t v)
 {
