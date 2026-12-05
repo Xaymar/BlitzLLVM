@@ -4,7 +4,7 @@
 Puts a text on the clipboard of the system, where other programs can paste it, and replaces what was there. This is a BlitzLLVM extension: the originals have no clipboard commands, so programs for them declared the ones of user32.dll in a `.decls` file, which only worked on Windows.
 * The clipboard only holds text. A number is turned into its text first, like [Print](Print) does.
 * An empty text empties the clipboard.
-* Strings hold one byte per character, in the Windows-1252 character set of the originals' font. The clipboard of the system gets the same characters as Unicode, so `"Gr" + Chr(246) + Chr(223) + "e"` pastes as `Größe` in other programs.
+* Every character goes on the clipboard as it is, as strings hold UTF-8, so `"Gr" + Chr(246) + Chr(223) + "e"` pastes as `Größe` in other programs. With `--compatibility` strings are Windows-1252 like in the original and are turned into the same characters.
 * Line ends are kept as they are. Other programs usually expect `Chr(13) + Chr(10)` on Windows and `Chr(10)` elsewhere.
 * The clipboard belongs to the window system, so it is shared with other programs once the program has a window (the one of [Graphics](Graphics), or a BlitzPlus window). Before that, and with `BLITZLLVM_HEADLESS=1`, the text is only kept inside the program, where [GetClipboardData](GetClipboardData) still finds it.
 * Programs written for the originals that declare `SetClipboardData%(format%, txt$)` of user32.dll themselves keep working on every system: the command takes the place of the library, and the format number in front of the text is ignored. The same goes for `OpenClipboard`, `CloseClipboard`, `EmptyClipboard` and `ExamineClipboard`, which are only there for such programs and are not needed with this command.
