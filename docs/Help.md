@@ -69,6 +69,16 @@ help/
 Command and category pages share one folder, which cannot clash: category pages are named `Dialect-Category` and
 command names never have a dash.
 
+## Editors
+
+F1 in an editor opens the page of a command. Every command is `commands/<Name>.html` with the name as the wiki spells
+it, so an editor finds the page by the name without asking the help; the language is not case sensitive, so it should
+compare the names without case. A word that is not a command can open `index.html?q=<word>`, which starts the search
+with that word. The VS Code extension (`tools/vscode/src/help.js`) does both: F1 in a `.bb` file opens the help of the
+installation next to `blitzcc` in VS Code's built-in browser, which shows web pages and not files, so the extension
+serves the folder on `127.0.0.1` while VS Code runs. `blitz.help.openIn` set to `browser` opens the file in the
+browser of the system instead.
+
 ## Every page
 
 * **Top bar** (sticky): logo and name (home), the search field, the theme button. On small screens also the menu

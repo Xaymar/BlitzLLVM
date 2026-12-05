@@ -17,6 +17,7 @@ so what the editor reports is what the compiler reports.
 - **Formatting and tidying.** Format Document uses `blitz-format` and your `.blitz-format` file. *Blitz: Tidy the File* uses `blitz-tidy` to fix what the warnings point out.
 - **Run, Build and Check.** Commands, tasks and the Run button of the editor, in Debug or Release. Errors land in the Problems view.
 - **Debugging.** F5 builds the program with debug information and starts a native debugger on it.
+- **Help on F1.** F1 in a `.bb` file opens the page of the command under the cursor in the HTML help of your installation, in a tab beside the code. Everywhere else F1 is still the Command Palette, which `Ctrl+Shift+P` also opens in `.bb` files.
 - **Projects.** List the main files of your workspace in `blitz.projects` and pick one in the status bar. Every file is then checked, run and built as part of that program.
 
 ## Usage
@@ -25,6 +26,8 @@ so what the editor reports is what the compiler reports.
 2. Open a `.bb` file. Highlighting, errors and completion start right away.
 3. Use the Run button in the editor title, or the commands *Blitz: Run the Program (Release)* and *Blitz: Run the Program (Debug)* from the Command Palette.
 4. Press F5 to debug the open program. A `launch.json` is optional; the configuration type is `blitz`.
+
+Press F1 on a command, such as `CreateCube` or `Str$`, to read its help. A word that is not a command opens the help's search with that word, and *Blitz: Open the Help* opens its home page. The help is the `help` folder of your BlitzLLVM installation (`share/doc/blitzllvm/help` in the packages), found next to `blitzcc`; set `blitz.help.path` if it is somewhere else. It opens in the browser that is built into VS Code; set `blitz.help.openIn` to `browser` to use the browser of your system instead.
 
 To tidy the file every time you save it, add this to your settings:
 
