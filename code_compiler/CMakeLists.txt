@@ -31,6 +31,7 @@ target_sources(blitzfront PRIVATE
 	"source/parser_expressions.cpp"
 	"source/parser_internal.hpp"
 	"source/util.hpp"
+	"source/original_limits.hpp"
 	"source/util.cpp"
 	"source/user_folders.hpp"
 	"source/user_folders.cpp"
