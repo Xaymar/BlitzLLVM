@@ -39,7 +39,7 @@ cat <<NOTES
 
 <tr>
 <td>macOS</td>
-<td>$(link 'blitzllvm-*-macos-universal.pkg' 'Installer (.pkg)')</td>
+<td>$(link 'blitzllvm-*-macos-universal.pkg' 'Installer (.pkg)')<br>Not notarized: macOS blocks it when downloaded with a browser, <a href="https://github.com/Xaymar/BlitzLLVM/wiki/Installation">install it from Terminal</a> instead.</td>
 </tr>
 
 <tr>
