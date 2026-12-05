@@ -25,6 +25,8 @@ import sys
 import tempfile
 import time
 
+from download_table import table
+
 NIGHTLY_WORKFLOW = "nightly.yml"
 # Tags of releases: the version of the commit (2026.11.5.19421, see release_version.py), optionally with -rc1. Older ones were 0.12.0. The moving tags (nightly) do not match.
 VERSION_TAG = re.compile(r"^(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z][0-9A-Za-z.-]*))?$")
@@ -108,9 +110,10 @@ def no_mentions(subject):
     return subject.replace("@", "@\u200b")
 
 
-def notes(repo, tag, previous, target):
+def notes(repo, tag, previous, target, assets=()):
+    """The download table of the assets (file names), then the changelog, folded away under it."""
     grouped = changes(previous, target)
-    lines = []
+    lines = [table(repo, tag, assets), "<details><summary>Changelog</summary>", ""]
     for name, subjects in grouped.items():
         if subjects:
             lines += [f"## {name}", ""] + [f"- {no_mentions(s)}" for s in subjects] + [""]
@@ -120,6 +123,7 @@ def notes(repo, tag, previous, target):
         lines.append(f"**Full changelog**: https://github.com/{repo}/compare/{previous}...{tag}")
     else:
         lines.append(f"**Full changelog**: https://github.com/{repo}/commits/{tag}")
+    lines += ["", "</details>"]
     return "\n".join(lines) + "\n"
 
 
@@ -183,6 +187,14 @@ def release_exists(repo, tag):
     return gh("release", "view", tag, "--repo", repo, check=False).returncode == 0
 
 
+def asset_names(repo, tag):
+    """The names of the files that the release has, none if it does not exist."""
+    result = gh("release", "view", tag, "--repo", repo, "--json", "assets", check=False)
+    if result.returncode != 0:
+        return []
+    return sorted(a["name"] for a in json.loads(result.stdout)["assets"])
+
+
 def asset_size(repo, tag, name):
     result = gh("release", "view", tag, "--repo", repo, "--json", "assets", check=False)
     if result.returncode != 0:
@@ -205,29 +217,45 @@ def upload(repo, tag, path, attempts=4):
     raise ReleaseError(f"Could not upload {name} to release {tag}.")
 
 
-def prepare(repo, tag, prerelease, notes_file):
+def write_notes(notes_file, text):
+    with open(notes_file, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def prepare(repo, tag, prerelease, notes_file, make_notes):
     """Creates the release as a draft with its notes and no files, for the platforms to publish (see publish). A release that
-    exists already (a re-run) only gets its notes and title replaced, and stays published if it was."""
+    exists already (a re-run) only gets its notes and title replaced, and stays published if it was. make_notes(assets) gives the
+    notes with the download table of these file names."""
     if release_exists(repo, tag):
+        write_notes(notes_file, make_notes(asset_names(repo, tag)))
         print(f"Release {tag} exists, updating its notes.")
         gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file)
     else:
+        write_notes(notes_file, make_notes([]))
         flags = ["--prerelease"] if prerelease else []
         gh("release", "create", tag, "--repo", repo, "--draft", "--verify-tag", "--title", tag, "--notes-file", notes_file, *flags)
 
 
-def publish(repo, tag, prerelease, notes_file, files):
-    """Attaches the files (replacing assets of the same name) and publishes the release, also a draft made by prepare."""
+def publish(repo, tag, prerelease, notes_file, files, make_notes):
+    """Attaches the files (replacing assets of the same name) and publishes the release, also a draft made by prepare. The notes
+    get the download table of every file that the release has then, so the platform that publishes last links all of them."""
     flags = ["--prerelease"] if prerelease else ["--latest"]
     if release_exists(repo, tag):
-        # A draft from prepare, another platform's release, or a re-run: replace the notes and these assets, keep the others.
+        # A draft from prepare, another platform's release, or a re-run: replace these assets, keep the others.
         print(f"Release {tag} exists, adding the files to it.")
-        gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file)
         for file in files:
             upload(repo, tag, file)
         # Only once every file of this platform is there, so a published release never has half of a platform.
-        gh("release", "edit", tag, "--repo", repo, "--draft=false", *flags)
+        assets = asset_names(repo, tag)
+        write_notes(notes_file, make_notes(assets))
+        gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file, "--draft=false", *flags)
+        # Platforms publish at the same time: one that uploaded while this one wrote its notes is in the table when it publishes,
+        # unless its notes were written first. Check once more, so the last notes link every file.
+        if asset_names(repo, tag) != assets:
+            write_notes(notes_file, make_notes(asset_names(repo, tag)))
+            gh("release", "edit", tag, "--repo", repo, "--notes-file", notes_file)
     else:
+        write_notes(notes_file, make_notes([os.path.basename(f) for f in files]))
         gh("release", "create", tag, "--repo", repo, "--verify-tag", "--title", tag, "--notes-file", notes_file, *flags, *files)
 
 
@@ -259,7 +287,13 @@ def main():
         raise ReleaseError("The clone is shallow, the changelog needs the full history (fetch-depth: 0).")
 
     previous = previous_tag(tag)
-    text = notes(args.repo, tag, previous, target)
+
+    def make_notes(assets):
+        return notes(args.repo, tag, previous, target, assets)
+
+    # The files that a dry run with --files would attach, to show their table; the real runs read the assets of the release.
+    shown = sorted(os.listdir(args.files)) if args.dry_run and args.files else []
+    text = make_notes(shown)
     print(f"Release {tag}{' (pre-release)' if prerelease else ''} of {sha}")
     print(f"Previous release tag: {previous or 'none, listing the whole history'}\n")
     print(text)
@@ -276,10 +310,8 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         notes_file = args.notes_file or os.path.join(directory, "notes.md")
-        with open(notes_file, "w", encoding="utf-8") as f:
-            f.write(text)
         if args.prepare:
-            prepare(args.repo, tag, prerelease, notes_file)
+            prepare(args.repo, tag, prerelease, notes_file, make_notes)
             print(f"Prepared https://github.com/{args.repo}/releases/tag/{tag}")
             return
         if args.files:
@@ -291,7 +323,7 @@ def main():
             run_id = find_nightly_run(args.repo, sha, args.timeout)
             print(f"Using Nightly run {run_id}")
             files = collect_assets(args.repo, run_id, directory)
-        publish(args.repo, tag, prerelease, notes_file, files)
+        publish(args.repo, tag, prerelease, notes_file, files, make_notes)
     print(f"Published https://github.com/{args.repo}/releases/tag/{tag}")
 
 

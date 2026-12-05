@@ -17,6 +17,7 @@ on:
       - 'LICENSE.adoc'
       - '.github/scripts/check-licenses.sh'
       - '.github/scripts/nightly-notes.sh'
+      - '.github/scripts/download_table.py'
       - '.github/workflows/nightly.yml'
       - '.github/workflows/build-platforms.yml'
   # By hand, for a commit that no push built (one that only changed documentation), so that it can be released. Only a run on
