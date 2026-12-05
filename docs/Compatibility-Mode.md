@@ -157,7 +157,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | --- | --- | --- |
 | Lights | Up to 127 per camera, every draw lit by its best eight. | 8 lights in total, like the hardware lights of the original. |
 | Vertices | More than 65535 per surface. | A surface stops at 65535, like the original. |
-| 3D colors | Floats from 0 to 255, 16-bit float vertex colors. | Rounded to 8-bit integers. |
+| 3D colors | The ambient light (also of a BSP) and the clear and fog colors of a camera are floats from 0 to 255. | Cut to 8-bit integers like the original (`int(r / 255 * 255)`), [#1014](https://github.com/Xaymar/BlitzLLVM/pull/1014). Vertex colors are whole steps already (RGBA8, docs/Vertex-Format.md); brush, entity and light colors were floats in the original too. |
 | Masked textures | Masked by color in the shader, mip maps get darker in the distance. | Alpha tested like the original, `alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`. |
 | Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original (to be measured). |
 | Sound | Clean resampling. | The FMOD-like sound of `BLITZLLVM_LEGACY_AUDIO_RESAMPLING=1`. |
