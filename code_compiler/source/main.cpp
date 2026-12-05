@@ -195,7 +195,7 @@ namespace {
 				  << "  --forbid-gosub        Make Gosub an error, so that subroutines are written as Functions.\n"
 				  << "  --forbid-main-return  Make Return outside of a Function an error, so that the main program ends with End.\n"
 				  << "  --forbid-loop-goto    Make a Goto that jumps into or out of a For, While or Repeat loop an error (Exit leaves a loop).\n"
-				  << "  --forbid-lossy-strings  Make a string of a UTF-8 file with characters that a String (Windows-1252) can't hold an error.\n"
+				  << "  --forbid-lossy-strings  Nothing to forbid any more: a String holds UTF-8, which has every character (kept for old programs).\n"
 				  << "  --forbid-function-globals\n"
 				  << "                        Warn when a Function uses or declares a Global variable or Dim array (deprecated, an error in\n"
 				  << "                        BlitzLLVM 2.2): Functions get their data from parameters (In, Out, InOut), objects and Banks.\n"
