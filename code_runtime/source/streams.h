@@ -50,6 +50,11 @@ void       bb_stream_remove(int32_t handle);
 // The program's standard input, output or error for the names std:in, std:out and std:err; -1 for any other name.
 int32_t bb_std_open(const char* path);
 
+// Which of the names std:in, std:out and std:err (any case) a path is: 0, 1 or 2, else -1. Always -1 in compatibility mode
+// (BLITZLLVM_COMPATIBILITY, which blitzcc defines when it builds the runtime with such a program), as the original has no such
+// names: there they are files (on Windows a data stream of the file std).
+int32_t bb_std_name(const char* path);
+
 static inline size_t bb_stream_read(bb_stream* stream, void* data, size_t size)
 {
 	return stream->read ? stream->read(stream, data, size) : 0;

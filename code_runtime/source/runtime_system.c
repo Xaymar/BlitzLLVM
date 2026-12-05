@@ -33,6 +33,7 @@ __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 #endif
 
 #include "runtime_internal.h"
+#include "streams.h"
 #include "text_1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -251,4 +252,34 @@ void bb_delay(int32_t ms)
 		}
 		ms -= step;
 	} while (ms > 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Names of the standard streams
+////////////////////////////////////////////////////////////////////////////////
+
+// Here and not in system.cpp, as this file is built with the program: blitzcc defines BLITZLLVM_COMPATIBILITY for a program in
+// compatibility mode, which has no such names, like the original.
+int32_t bb_std_name(const char* path)
+{
+#ifdef BLITZLLVM_COMPATIBILITY
+	(void)path;
+	return -1;
+#else
+	static const char* const names[] = { "std:in", "std:out", "std:err" };
+	for (int32_t which = 0; path && (which < 3); which++) {
+		const char* p    = path;
+		const char* name = names[which];
+		for (; *name; p++, name++) {
+			char c = ((*p >= 'A') && (*p <= 'Z')) ? (char)(*p - 'A' + 'a') : *p; // ASCII only, whatever the locale.
+			if (c != *name) {
+				break;
+			}
+		}
+		if (!*name && !*p) {
+			return which;
+		}
+	}
+	return -1;
+#endif
 }

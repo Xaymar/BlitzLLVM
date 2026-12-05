@@ -1187,20 +1187,6 @@ namespace {
 		stream.at_end    = which == 0 ? std_at_end : nullptr;
 		return bb_stream_add(stream);
 	}
-
-	bool std_name_is(const char* path, const char* name)
-	{
-		for (; *name; path++, name++) {
-			char c = *path;
-			if ((c >= 'A') && (c <= 'Z')) {
-				c = char(c - 'A' + 'a');
-			}
-			if (c != *name) {
-				return false;
-			}
-		}
-		return *path == 0;
-	}
 } // namespace
 
 // The names ReadFile, WriteFile and OpenFile take for the program's own standard input, output and error: std:in,
@@ -1208,16 +1194,12 @@ namespace {
 // file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
 // Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
 // while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
-// written, and every write goes out at once.
+// written, and every write goes out at once. Which name it is, bb_std_name decides (runtime_system.c, built with the
+// program, where compatibility mode turns the names off).
 int32_t bb_std_open(const char* path)
 {
-	static const char* const names[] = { "std:in", "std:out", "std:err" };
-	for (int which = 0; which < 3; which++) {
-		if (path && std_name_is(path, names[which])) {
-			return std_get(which);
-		}
-	}
-	return -1;
+	int32_t which = bb_std_name(path);
+	return (which < 0) ? -1 : std_get(which);
 }
 
 // How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,

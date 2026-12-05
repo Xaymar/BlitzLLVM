@@ -900,6 +900,7 @@ static int compiler_main(int argc, char** argv)
 								: ((opt.target.find("windows") != std::string::npos || opt.target.find("msvc") != std::string::npos) && (opt.target.find("gnu") == std::string::npos) && (opt.target.find("mingw") == std::string::npos));
 		// A .ll file is LLVM IR that something else made (blitz-recompiler), which only needs the back-end.
 		std::string ir;
+		bool        compatible = opt.compatibility; // Compatibility mode, from the option or the first pragma of the main file.
 		if (opt.input.extension() == ".ll") {
 			std::ifstream in(opt.input, std::ios::binary);
 			if (!in) {
@@ -957,7 +958,8 @@ static int compiler_main(int argc, char** argv)
 			// Where the program looks for the libraries when it runs: here, next to itself, next to the source, and then the system.
 			compiler.userlibs_dir = userlibs_dir.empty() ? std::string() : std::filesystem::absolute(userlibs_dir).generic_string();
 			compiler.source_dir   = std::filesystem::absolute(opt.input).parent_path().generic_string();
-			ir = compiler.generate(*program);
+			ir         = compiler.generate(*program);
+			compatible = compiler.compatibility;
 			if (compiler.warning_errors() > 0) {
 				// The warnings were printed as errors already.
 				if (!opt.very_quiet) {
@@ -1341,6 +1343,11 @@ static int compiler_main(int argc, char** argv)
 		if ((opt.optimization == "-O0") || opt.debug) {
 			mode = "off";
 		}
+		// Compatibility mode needs the runtime built with BLITZLLVM_COMPATIBILITY (no std:in, std:out and std:err), which the library
+		// isn't: the inline parts are built with the program even for debugging, and the cached runtime has a cache of its own.
+		if (compatible && (mode == "off")) {
+			mode = "inline";
+		}
 		// clang only does LTO with lld on most platforms (Windows reports "LTO requires -fuse-ld=lld"), and lld ships with clang.
 		// The linker of Apple does LTO by itself, and is not tried with the cached runtime yet.
 		bool apple_target = opt.target.empty() ?
@@ -1372,6 +1379,9 @@ static int compiler_main(int argc, char** argv)
 			settings.cache_dir = opt.cache_dir;
 			settings.cc        = cc;
 			settings.flags     = blitz::runtime_cache::codegen_flags(command);
+			if (compatible) {
+				settings.flags.push_back("-DBLITZLLVM_COMPATIBILITY"); // Part of the key: a second cache.
+			}
 			settings.version   = BLITZLLVM_VERSION;
 			settings.verbose   = opt.verbose;
 			settings.quiet     = opt.quiet;
@@ -1436,10 +1446,24 @@ static int compiler_main(int argc, char** argv)
 				with.insert(with.begin() + 2, "-fuse-ld=lld");
 			}
 			with.insert(with.begin() + 2, { "-flto=thin", "-D__STDC_WANT_LIB_EXT1__=1", "-I" + (runtime_dir / "inline").generic_string(), "-ffunction-sections", "-fdata-sections" });
+			if (compatible) {
+				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
+			}
 			result = run(with, opt.verbose);
-			if ((result.code != 0) && !opt.quiet) {
+			if ((result.code != 0) && !opt.quiet && !compatible) {
 				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
 			}
+		}
+		if ((result.code != 0) && compatible) {
+			// Without the runtime built for it, the program would keep what the original doesn't have.
+			if (!opt.very_quiet) {
+				std::cerr << "error: Compatibility mode needs the runtime built together with the program, which failed (" << (inline_sources.empty() ? std::string("no runtime/inline sources") : cc + " " + describe(result)) << ")." << std::endl;
+			}
+			if (!keep) {
+				std::error_code ec;
+				std::filesystem::remove_all(temp_dir, ec);
+			}
+			return 1;
 		}
 		if (result.code != 0) {
 			result = run(command, opt.verbose);
