@@ -860,6 +860,26 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c --compatibility "${WORK}/own_function.bb")
 	expect_ok()
 
+	# std:in, std:out and std:err are files in compatibility mode, like in the original (on Windows a data stream of the file std). blitzcc
+	# builds the runtime with BLITZLLVM_COMPATIBILITY for it in every way it builds programs, debug builds too.
+	file(REMOVE "${WORK}/std:out")
+	file(WRITE "${WORK}/std_names.bb" "f = WriteFile(\"std:out\")\nWriteLine f, \"to the stream\"\nCloseFile f\nPrint \"done\"\n")
+	blitzcc(+q "${WORK}/std_names.bb")
+	expect_ok()
+	if(NOT OUT STREQUAL "to the stream\ndone\n")
+		message(FATAL_ERROR "Expected std:out to be the standard output, got:\n${OUT}\n${ERR}")
+	endif()
+	if(NOT WIN32)
+		foreach(_HOW "" "-d" "--runtime-lto;inline" "--runtime-lto;off")
+			blitzcc(+q --compatibility ${_HOW} "${WORK}/std_names.bb")
+			expect_ok()
+			if(NOT OUT STREQUAL "done\n" OR NOT EXISTS "${WORK}/std:out")
+				message(FATAL_ERROR "Expected std:out to be a file in compatibility mode (${_HOW}), got:\n${OUT}\n${ERR}")
+			endif()
+			file(REMOVE "${WORK}/std:out")
+		endforeach()
+	endif()
+
 	# What -Wcompatibility points at, the original rejects, so compatibility mode does too.
 	file(WRITE "${WORK}/else_call.bb" "If 1 Then Locate(1, 2) Else Print 1\n")
 	blitzcc(-c --compatibility "${WORK}/else_call.bb")
