@@ -825,6 +825,53 @@ elseif(CASE STREQUAL "compatibility")
 	blitzcc(-c --compatibility "${WORK}/decls.bb")
 	expect_fail("'OpenClipboard' is a BlitzLLVM extension")
 
+	# The language of the original: what only BlitzLLVM has is an error where it is written, and the original's forms still build.
+	foreach(_CASE IN ITEMS
+			"Local x:Int = 1|1:8|The type name ':Int'"
+			"Local x%% = 1|1:8|The type character '%%'"
+			"Local v:FloatVector3|1:8|The math type ':FloatVector3'"
+			"Function F:Void()\nEnd Function|1:11|The return type ':Void'"
+			"Function F(Out a%)\nEnd Function|1:12|The parameter mode 'Out'"
+			"x = 255ui8|1:5|The number suffix 'ui8' of '255ui8'"
+			"x = 0xFF|1:5|The number prefix '0x' of '0xFF'"
+			"Include \"<keys.bb>\"|1:9|The shipped include '<keys.bb>'")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _SOURCE)
+		list(GET _PARTS 1 _AT)
+		list(GET _PARTS 2 _WHAT)
+		file(WRITE "${WORK}/language.bb" "${_SOURCE}\n")
+		blitzcc(-c --compatibility "${WORK}/language.bb")
+		expect_fail("language.bb:${_AT}: error: ${_WHAT} is a BlitzLLVM extension, the original Blitz3D doesn't have it (compatibility mode).")
+	endforeach()
+	file(WRITE "${WORK}/original_language.bb" "Local x% = $FF + %101\nLocal y# = 1.5\nLocal s$ = \"a\"\nType T\n\tField next.T\nEnd Type\nDim d(3)\nx = -2147483648\nFunction F#(a%, b$ = \"\")\n\tReturn a\nEnd Function\nPrint F(x)\n")
+	blitzcc(-c --compatibility "${WORK}/original_language.bb")
+	expect_ok()
+
+	# The functions that the compiler makes itself and the constructors of the math types are extensions too, unless the program has its own.
+	foreach(_CASE IN ITEMS "x = PopCount(5)|PopCount" "x = Byte(5)|Byte" "x# = Double(1)|Double" "v# = FloatVector3(1, 2, 3)|FloatVector3")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _SOURCE)
+		list(GET _PARTS 1 _NAME)
+		file(WRITE "${WORK}/compiler_function.bb" "${_SOURCE}\n")
+		blitzcc(-c --compatibility "${WORK}/compiler_function.bb")
+		expect_fail("error: '${_NAME}' is a BlitzLLVM extension, the original Blitz3D doesn't have it (compatibility mode).")
+	endforeach()
+	file(WRITE "${WORK}/own_function.bb" "Function PopCount(a)\n\tReturn 1\nEnd Function\nx = PopCount(5)\n")
+	blitzcc(-c --compatibility "${WORK}/own_function.bb")
+	expect_ok()
+
+	# What -Wcompatibility points at, the original rejects, so compatibility mode does too.
+	file(WRITE "${WORK}/else_call.bb" "If 1 Then Locate(1, 2) Else Print 1\n")
+	blitzcc(-c --compatibility "${WORK}/else_call.bb")
+	expect_fail("else_call.bb:1:11: error: The original rejects the parentheses around the arguments of 'Locate' before Else or ElseIf")
+	blitzcc(-c "${WORK}/else_call.bb")
+	expect_ok()
+	file(WRITE "${WORK}/array_suffix.bb" "Global weights#[5]\nPrint weights#[0]\n")
+	blitzcc(-c --compatibility "${WORK}/array_suffix.bb")
+	expect_fail("array_suffix.bb:2:7: error: The original rejects a type behind the name of the Blitz array 'weights' where it is used")
+	blitzcc(-c "${WORK}/array_suffix.bb")
+	expect_ok()
+
 elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a
