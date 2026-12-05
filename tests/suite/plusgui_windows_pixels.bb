@@ -75,11 +75,10 @@ CheckS "Keys in a window go to its text field", TextFieldText(tf), "abc"
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + ba + ",p150:22,m1,txyz"
 Actions(0)
 CheckS "Keys in another window do not", TextFieldText(tf), "abc"
-; What is typed arrives as UTF-8, and text fields hold Windows-1252 like strings: the euro sign is Chr(128), and a character
-; that Windows-1252 does not have is left out.
-SetEnv "BLITZLLVM_TEST_EVENTS", "@" + tf + ",p150:22,m1,t" + Chr($E2) + Chr($82) + Chr($AC) + Chr($C3) + Chr($A4) + Chr($E4) + Chr($B8) + Chr($AD)
+; What is typed arrives as UTF-8, and text fields hold UTF-8 like strings: every character is kept.
+SetEnv "BLITZLLVM_TEST_EVENTS", "@" + tf + ",p150:22,m1,t€ä中"
 Actions(0)
-CheckS "Typing Windows-1252 characters into a text field", TextFieldText(tf), "abc" + Chr(128) + Chr(228)
+CheckS "Typing characters outside of ASCII into a text field", TextFieldText(tf), "abc€ä中"
 
 ; The window of Graphics has none of the gadgets: a press there is the program's alone.
 hit_source = 0

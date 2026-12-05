@@ -69,13 +69,14 @@ Check "GetKey Backspace", GetKey(), 8
 Check "GetKey Escape", GetKey(), 27
 Check "GetKey is empty again", GetKey(), 0
 
-; What is typed arrives as UTF-8 and GetKey gives its byte in Windows-1252, the character set of strings, as the originals did
-; with ToAscii: the euro sign is 128 and a with umlaut 228, and a character that Windows-1252 does not have gives nothing.
+; What is typed arrives as UTF-8 and GetKey gives the code point of each character, as Chr takes it: the euro sign is 8364,
+; a with umlaut 228, and 中 20013.
 FlushKeys
-SetEnv "BLITZLLVM_TEST_EVENTS", "t" + Chr($E2) + Chr($82) + Chr($AC) + Chr($C3) + Chr($A4) + Chr($E4) + Chr($B8) + Chr($AD) + "z"
-Check "GetKey euro sign", GetKey(), 128
+SetEnv "BLITZLLVM_TEST_EVENTS", "t€ä中z"
+Check "GetKey euro sign", GetKey(), 8364
 Check "GetKey a with umlaut", GetKey(), 228
-Check "GetKey skips what Windows-1252 does not have", GetKey(), Asc("z")
+Check "GetKey a letter that Windows-1252 does not have", GetKey(), 20013
+Check "GetKey after it", GetKey(), Asc("z")
 Check "GetKey is empty after typing", GetKey(), 0
 
 ; Input shows the prompt and what is typed in the window, and the line goes on below.

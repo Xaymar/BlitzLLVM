@@ -4,9 +4,9 @@
 ; Opens the window the test names with the first argument (before: AppTitle runs before Graphics, after: it runs after Graphics) and stays for three seconds. tests/cli/app_title.py reads the title of the window.
 Local mode$ = CommandLine$()
 If Instr(mode$, "special") > 0
-	; Strings are Windows-1252 and window titles UTF-8: the title reads "Größe €".
+	; Strings are UTF-8 like window titles, and Chr takes code points: the title reads "Größe €".
 	Graphics3D 64, 64, 0, 2
-	AppTitle "Gr" + Chr(246) + Chr(223) + "e " + Chr(128)
+	AppTitle "Gr" + Chr(246) + Chr(223) + "e " + Chr(8364)
 ElseIf Instr(mode$, "before") > 0
 	AppTitle "Title before Graphics"
 	Graphics3D 64, 64, 0, 2
