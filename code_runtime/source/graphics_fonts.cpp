@@ -9,6 +9,7 @@
 
 #include "graphics_internal.hpp"
 #include "memory.h"
+#include "text_1252.h"
 
 #define STBTT_assert(x) ((void)0)
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -497,12 +498,27 @@ namespace bb::gfx {
 		return &font->glyphs[c - first_char];
 	}
 
-	// The width of the first characters of a text, or of all of it if the length is negative.
+	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. The fonts have the 256
+	// characters of Windows-1252; the others are drawn as '?' (see text_1252.h).
+	static const glyph* next_glyph(ttf_font const* font, const char* text, size_t length, size_t* at)
+	{
+		size_t   used = 1;
+		uint32_t c    = bb_text_decode(text + *at, length - *at, &used);
+		*at += used;
+		return glyph_of(font, bb_text_glyph(c));
+	}
+
+	// The width of the first bytes of a text, or of all of it if the length is negative.
 	int ttf_string_width_n(ttf_font const* font, const char* text, int length)
 	{
-		int width = 0;
-		for (const unsigned char* p = reinterpret_cast<const unsigned char*>(text); p && *p && (length != 0); p++, length--) {
-			const glyph* g_ = glyph_of(font, *p);
+		if (!text) {
+			return 0;
+		}
+		size_t end   = strlen(text);
+		end          = ((length >= 0) && (size_t(length) < end)) ? size_t(length) : end;
+		int    width = 0;
+		for (size_t at = 0; at < end;) {
+			const glyph* g_ = next_glyph(font, text, end, &at);
 			width += g_ ? g_->advance : 0;
 		}
 		return width;
@@ -531,8 +547,8 @@ namespace bb::gfx {
 		uint32_t used  = 0;
 		float   pen    = x;
 		float   aw = float(font->atlas_w), ah = float(font->atlas_h);
-		for (size_t i = 0; i < length; i++) {
-			const glyph* g_ = glyph_of(font, static_cast<unsigned char>(text[i]));
+		for (size_t at = 0; at < length;) {
+			const glyph* g_ = next_glyph(font, text, length, &at);
 			if (!g_) {
 				continue;
 			}

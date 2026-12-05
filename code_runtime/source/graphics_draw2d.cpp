@@ -17,6 +17,7 @@
 #include "graphics_internal.hpp"
 #include "memory.h"
 #include "runtime_internal.h"
+#include "text_1252.h"
 
 using namespace bb::gfx;
 
@@ -226,12 +227,31 @@ void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid)
 	}
 }
 
+// How many characters the first length bytes of a text have, and the glyph of the built-in font for the character at
+// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text_1252.h).
+static uint32_t char_count(const char* s, size_t length)
+{
+	uint32_t n = 0;
+	for (size_t at = 0; at < length; n++) {
+		at = bb_text_next(s, length, at);
+	}
+	return n;
+}
+
+static int next_glyph(const char* s, size_t length, size_t* at)
+{
+	size_t   used = 1;
+	uint32_t c    = bb_text_decode(s + *at, length - *at, &used);
+	*at += used;
+	return bb_text_glyph(c);
+}
+
 int32_t bb_string_width(const char* s)
 {
 	if (font_entry* f = font_of(g.font); f && f->ttf) {
 		return ttf_string_width(f->ttf, s);
 	}
-	return s ? int32_t(float(strlen(s)) * 8 * font_scale() + 0.5f) : 0;
+	return s ? int32_t(float(char_count(s, strlen(s))) * 8 * font_scale() + 0.5f) : 0;
 }
 
 int32_t bb_string_height(const char* s)
@@ -259,8 +279,9 @@ void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t cent
 		ttf_draw(f->ttf, floorf(px), floorf(py), s);
 		return;
 	}
+	uint32_t count = char_count(s, length);
 	if (center_x) {
-		px -= float(length) * 8 * scale / 2;
+		px -= float(count) * 8 * scale / 2;
 	}
 	if (center_y) {
 		py -= 4 * scale;
@@ -268,9 +289,10 @@ void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t cent
 	px = floorf(px);
 	py = floorf(py);
 
-	vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, uint32_t(length) * 6);
-	for (size_t i = 0; i < length; i++) {
-		glyph_vertices(v + i * 6, px + float(i) * 8 * scale, py, int(static_cast<unsigned char>(s[i])), scale);
+	vertex* v  = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t  at = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, px + float(i) * 8 * scale, py, next_glyph(s, length, &at), scale);
 	}
 }
 
@@ -300,11 +322,13 @@ void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size
 		ttf_draw(t, float(x), float(y), s);
 		return;
 	}
-	size_t length = strlen(s);
-	float  scale  = float(size) / 8.0f;
-	vertex* v     = add_vertices(OP_TRIANGLES, TEXTURE_FONT, uint32_t(length) * 6);
-	for (size_t i = 0; i < length; i++) {
-		glyph_vertices(v + i * 6, float(x) + float(i) * float(size), float(y), int(static_cast<unsigned char>(s[i])), scale);
+	size_t   length = strlen(s);
+	uint32_t count  = char_count(s, length);
+	float    scale  = float(size) / 8.0f;
+	vertex*  v      = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t   at     = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, float(x) + float(i) * float(size), float(y), next_glyph(s, length, &at), scale);
 	}
 }
 
@@ -362,15 +386,17 @@ void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32
 		ttf_draw(t, px, py, s);
 		return;
 	}
-	size_t length  = strlen(s);
-	float  advance = float(size) * scale;
-	vertex* v      = add_vertices(OP_TRIANGLES, TEXTURE_FONT, uint32_t(length) * 6);
-	for (size_t i = 0; i < length; i++) {
-		glyph_vertices(v + i * 6, px + float(i) * advance, py, int(static_cast<unsigned char>(s[i])), advance / 8.0f);
+	size_t   length  = strlen(s);
+	uint32_t count   = char_count(s, length);
+	float    advance = float(size) * scale;
+	vertex*  v       = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t   at      = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), advance / 8.0f);
 	}
 }
 
-// How wide the first characters of a text are in the font of a gadget.
+// How wide the first length bytes of a text are in the font of a gadget.
 int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size)
 {
 	if (!s || (length <= 0)) {
@@ -379,7 +405,8 @@ int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t s
 	if (ttf_font* t = gui_ttf(font)) {
 		return ttf_string_width_n(t, s, length);
 	}
-	return length * size;
+	size_t end = strlen(s);
+	return int32_t(char_count(s, (size_t(length) < end) ? size_t(length) : end)) * size;
 }
 
 // What size a font was loaded in, 0 for the one that is built in.
