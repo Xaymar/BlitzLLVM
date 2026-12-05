@@ -125,9 +125,33 @@ static const char* snapshot_get(const char* name)
 	return NULL;
 }
 
+static int32_t compatibility_mode = 0;
+
+// Variables that change the picture or the sound, which compatibility mode ignores: such a program looks and sounds like it does in the
+// original. Those for debugging, testing, profiling, performance and the choice of renderer and GPU still count.
+static const char* const compatibility_ignored[] = {
+	"BLITZLLVM_AUTOHDR",
+	"BLITZLLVM_AUTOHDR_BITS",
+	"BLITZLLVM_AUTOHDR_WHITE",
+	"BLITZLLVM_DITHER_TEMPORAL",
+	"BLITZLLVM_ENTITY_LIGHTING",
+	"BLITZLLVM_LEGACY_AUDIO_RESAMPLING",
+	"BLITZLLVM_OIT",
+	"BLITZLLVM_OIT_LAYERS",
+	"BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE",
+	"BLITZLLVM_VOLUME_FALLOFF",
+};
+
 static const char* lookup(const char* name, int* inverted)
 {
 	*inverted = 0;
+	if (compatibility_mode) {
+		for (size_t index = 0; index < sizeof(compatibility_ignored) / sizeof(compatibility_ignored[0]); index++) {
+			if (strcmp(compatibility_ignored[index], name) == 0) {
+				return NULL;
+			}
+		}
+	}
 	const char* value = snapshot_get(name);
 	if (value && *value) {
 		return value;
@@ -206,8 +230,6 @@ int32_t bb_env_int(const char* name, int32_t fallback)
 	long  number = strtol(value, &end, 0);
 	return (end != value) ? (int32_t)number : fallback;
 }
-
-static int32_t compatibility_mode = 0;
 
 void bb_set_compatibility(int32_t on)
 {
