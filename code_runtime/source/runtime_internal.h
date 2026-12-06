@@ -20,12 +20,18 @@
 // A string is a pointer to its first character. The 4 bytes in front of it hold the length, so strings can contain NUL (Chr(0)),
 // and a NUL follows the last character, so C code can read it as a C string (up to the first NUL). The empty string is NULL.
 #define BB_STRING_HEADER 4
+// Bit 31 of the length (which is never above INT32_MAX) says that every byte is ASCII, so that the string commands can count
+// characters as bytes. A string without it may still be ASCII: it is only set where that is known for free, such as for
+// literals, numbers and what is made of ASCII strings, and never cleared.
+#define BB_STRING_ASCII 0x80000000u
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 const char* bb_s(const char* s);
 size_t      bb_slen(const char* s);
+int         bb_sascii(const char* s);  // 1 if the string is known to be ASCII (the empty string is).
+char*       bb_set_ascii(char* s);     // Marks a string that was just made as ASCII, and returns it.
 char*       bb_alloc(size_t length);
 char*       bb_copy(const char* data, size_t length);
 char*       bb_own(const char* s);

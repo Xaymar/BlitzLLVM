@@ -58,4 +58,16 @@ CheckTrue "ByteInstr", ByteInstr(s, "山") = 20
 CheckTrue "ByteInstr from", ByteInstr(s, "e", 6) = 6
 CheckTrue "ByteInstr from after it", ByteInstr(s, "e", 7) = 0
 
+; ASCII strings take a faster way (the length knows that every byte is a character); what is made of them with other text has
+; to count characters again.
+a$ = "abc" : a = a + "d"
+CheckTrue "ASCII Len", Len(a) = 4
+m$ = a + "é" + Str(12)
+CheckTrue "ASCII and not ASCII Len", Len(m) = 7
+CheckS "ASCII and not ASCII Mid", Mid(m, 5, 2), "é1"
+CheckTrue "ASCII Instr of what is not ASCII", Instr(a, "é") = 0
+CheckTrue "Instr after the ASCII part", Instr(m, "1") = 6
+CheckS "Left of a number", Left(Str(-12345), 3), "-12"
+CheckS "Mid of Replace", Mid(Replace("x-y", "-", "ü"), 2, 1), "ü"
+CheckTrue "Len of String", Len(String("ab", 3) + "ж") = 7
 Done "strings_utf8"

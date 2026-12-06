@@ -50,6 +50,7 @@ String_Len()
 String_Left()
 String_Right()
 String_Mid()
+String_MidWalk()
 String_Upper()
 String_Lower()
 String_Trim()
@@ -202,6 +203,20 @@ Function String_Mid()
 	While MicroRun()
 		For i = 1 To MicroN
 			s = s + Len(Mid$(MicroText$, 5, 10))
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+End Function
+
+; One character at a time from all over a text of about 1100 characters, as a loop that takes a line apart does. Len and Mid
+; count characters (UTF-8), which is a scan of the text unless it is known to be ASCII.
+Function String_MidWalk()
+	If Not MicroCase("string/mid-walk") Then Return
+	text$ = String$(MicroText$, 25)
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			s = s + Asc(Mid$(text$, 1 + (i Mod Len(text$)), 1))
 		Next
 	Wend
 	MicroSinkI = MicroSinkI + s
