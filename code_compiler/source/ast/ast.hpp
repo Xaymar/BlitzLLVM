@@ -403,6 +403,7 @@ namespace blitz {
 			bool        main_file   = false; // In the file the program was started from, not in an Include.
 			bool        before_code = true; // Before the first statement of its file.
 			std::string text;               // As written, such as `warning(disable: x)` for each of the names it has.
+			std::string value;              // What follows a name that takes one, such as `utf-8` in `encoding utf-8`, as written.
 		};
 
 		/** Where an `Include` read a file, for the pragmas that go on into it. Only for files that were read, not for a second Include of one. */

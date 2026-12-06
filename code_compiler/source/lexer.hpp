@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "error.hpp"
@@ -16,6 +17,18 @@
 // - Figure out a way to let the lexer output line and character information?
 
 namespace blitz {
+	/** What the bytes of the strings in a source file mean. A String holds Windows-1252, so the compiler turns them into that. */
+	enum class source_encoding {
+		automatic, // UTF-8 if the file starts with a byte order mark or everything beyond ASCII in it is valid UTF-8, else Windows-1252.
+		utf8,
+		windows1252,
+		amiga, // The Amiga (Commodore) character set: Latin-1, apart from 0x7F (a hatched block) and 0xAD (an em dash).
+	};
+
+	/** Reads the name of an encoding as `;#pragma encoding` and --source-encoding take it: auto, utf-8, windows-1252 or amiga, in
+	 * upper or lower case. Returns false for any other name. */
+	bool parse_source_encoding(std::string_view name, source_encoding& out);
+
 	struct token {
 		std::pair<uint64_t, uint64_t> location;
 		std::string                   text;
@@ -33,7 +46,7 @@ namespace blitz {
 			INTEGER, // 1, 1% (without the %)
 			REAL, // 1.0, 1# (without the #)
 		} type;
-		bool utf8 = false; // A STRING from a file saved as UTF-8: `text` holds UTF-8 instead of Windows-1252 bytes.
+		bool utf8 = false; // A STRING from a file saved as UTF-8 (or in another encoding than Windows-1252): `text` holds UTF-8 instead of Windows-1252 bytes.
 
 		std::string to_string() const;
 
@@ -47,6 +60,7 @@ namespace blitz {
 		size_t                _offset;
 		size_t                _text_end; // Where the last name ended, to tell `Name$` apart from `$Hex`.
 		bool                  _utf8; // The file is saved as UTF-8 (it has a byte order mark, or other characters than ASCII that are all valid UTF-8).
+		source_encoding       _encoding; // What the strings of the file are in, `automatic` to let `_utf8` decide.
 
 		// Current location in the file.
 		std::pair<uint64_t, uint64_t> _location;
@@ -62,6 +76,12 @@ namespace blitz {
 		 * the unsaved text of the files they have open here. Gets the path as it is about to be read and fills in the text,
 		 * returns false to read the file from disk. Empty (the default) always reads from disk. */
 		static void set_source_override(std::function<bool(std::filesystem::path const&, std::string&)> provider);
+
+		/** The encoding of every file that doesn't name its own (--source-encoding). `automatic` by default. */
+		static void set_default_encoding(source_encoding encoding);
+
+		/** The encoding of the strings from here on in this file (`;#pragma encoding`). */
+		void set_encoding(source_encoding encoding);
 
 		struct state {
 			size_t                        offset;
@@ -97,7 +117,8 @@ namespace blitz {
 		public:
 		std::filesystem::path file();
 
-		/** The file is saved as UTF-8 instead of Windows-1252: It starts with a byte order mark, or has characters beyond ASCII that are all valid UTF-8. */
+		/** The strings of the file are read as UTF-8 instead of Windows-1252: It starts with a byte order mark, or has characters beyond
+		 * ASCII that are all valid UTF-8, or its encoding says so. */
 		bool utf8() const;
 
 		private:
