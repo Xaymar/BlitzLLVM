@@ -49,8 +49,9 @@ both the UTF-8 and the Windows-1252 form of every literal and writes the one the
 `Asc` returns the first code point and `Chr` takes one: `Chr(128)` is U+0080, not `€` as in the original. ASCII text
 takes a fast path.
 
-`Upper` and `Lower` stay ASCII-only for now and move to the case mappings of utf8proc later. They are the same in every
-language; language-specific rules (Turkish dotted and dotless i) are not part of this design.
+`Upper` and `Lower` use the simple case mappings of utf8proc (third_party/utf8proc, compiled into the runtime from
+`unicode.c`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
+(Turkish dotted and dotless i) are not part of this design. In compatibility mode they change ASCII only, like the original.
 
 ### Byte commands
 
@@ -96,7 +97,7 @@ refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for a
 ## Stages
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, Byte* commands, boundaries (this PR).
-2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
+2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)`, the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 

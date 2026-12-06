@@ -27,6 +27,13 @@ CheckS "LSet pads", LSet("äö", 4), "äö  "
 CheckS "LSet cuts", LSet("Жуков", 2), "Жу"
 CheckS "RSet pads", RSet("äö", 4), "  äö"
 CheckS "RSet cuts", RSet("Жуков", 2), "ов"
+CheckS "Upper", Upper("Jürgen Жуков ελληνικά 山田"), "JÜRGEN ЖУКОВ ΕΛΛΗΝΙΚΆ 山田"
+CheckS "Lower", Lower("JÜRGEN ЖУКОВ ΕΛΛΗΝΙΚΆ 山田"), "jürgen жуков ελληνικά 山田"
+CheckS "Upper of a character that gets longer", Upper("ɐ"), "Ɐ"
+CheckTrue "Upper of a character that gets longer has its bytes", ByteLen(Upper("ɐ")) = 3
+CheckS "Lower of a character that gets shorter", Lower("Ɐ"), "ɐ"
+CheckS "Upper keeps a byte that is not UTF-8", Upper("a" + Chr($DCE9) + "b"), "A" + Chr($DCE9) + "B"
+CheckS "Upper of ASCII", Upper("abc 1!"), "ABC 1!"
 
 ; Chr and Asc take and give code points.
 CheckTrue "Asc", Asc(Right(s, 1)) = $7530
