@@ -320,7 +320,7 @@ End Function
 ; Sounds: loaded per scene (JourneyFreeCommon frees them) and only with BENCH_AUDIO=1, otherwise 0, which JourneyEmit ignores.
 
 Type JourneySound
-	Field handle
+	Field ref
 End Type
 
 Global JourneySoundsPlayed = 0
@@ -331,17 +331,17 @@ Function JourneyLoadSound(name$, looped)
 	If snd = 0 Then Return 0
 	If looped Then LoopSound snd
 	t.JourneySound = New JourneySound
-	t\handle = snd
+	t\ref = snd
 	Return snd
 End Function
 
 Type JourneyChannel
-	Field handle
+	Field ref
 End Type
 
 Function JourneyDropChannels()
 	For c.JourneyChannel = Each JourneyChannel
-		If ChannelPlaying(c\handle) = 0 Then Delete c
+		If ChannelPlaying(c\ref) = 0 Then Delete c
 	Next
 End Function
 
@@ -353,7 +353,7 @@ Function JourneyEmit(snd, entity)
 	channel = EmitSound(snd, entity)
 	If channel <> 0 Then
 		c.JourneyChannel = New JourneyChannel
-		c\handle = channel
+		c\ref = channel
 	EndIf
 	Return channel
 End Function
@@ -379,7 +379,7 @@ Function JourneyStep(snd, entity, player)
 	channel = EmitSound(snd, entity)
 	If channel = 0 Then Return 0
 	c.JourneyChannel = New JourneyChannel
-	c\handle = channel
+	c\ref = channel
 	k = (JourneySteps * 37) Mod 29
 	ChannelPitch channel, 22050 * (0.85 + k * 0.01)
 	ChannelVolume channel, 0.45 + (k Mod 7) * 0.05
@@ -398,12 +398,12 @@ End Function
 
 Function JourneyFreeCommon()
 	For c.JourneyChannel = Each JourneyChannel
-		If ChannelPlaying(c\handle) Then StopChannel c\handle
+		If ChannelPlaying(c\ref) Then StopChannel c\ref
 		Delete c
 	Next
 	JourneyFreeAudio()
 	For t.JourneySound = Each JourneySound
-		FreeSound t\handle
+		FreeSound t\ref
 		Delete t
 	Next
 	For p.JourneyPs = Each JourneyPs
@@ -425,7 +425,7 @@ Global JourneyPsUsed = 0
 
 Type JourneyPs
 	Field mesh, surf
-	Field first, cap, nextfree
+	Field base, cap, nextfree
 	Field life, size#, grow#, gravity#
 	Field r, g, b
 	Field alive
@@ -436,7 +436,7 @@ End Type
 Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#, r, g, b)
 	If JourneyPsUsed + cap > JOURNEY_PS_MAX Then cap = JOURNEY_PS_MAX - JourneyPsUsed
 	ps.JourneyPs = New JourneyPs
-	ps\first = JourneyPsUsed : ps\cap = cap : JourneyPsUsed = JourneyPsUsed + cap
+	ps\base = JourneyPsUsed : ps\cap = cap : JourneyPsUsed = JourneyPsUsed + cap
 	ps\life = life : ps\size = size : ps\grow = grow : ps\gravity = gravity
 	ps\r = r : ps\g = g : ps\b = b
 	ps\mesh = CreateMesh()
@@ -448,7 +448,7 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 		AddVertex ps\surf, 0, 0, 0, 0, 1
 		AddTriangle ps\surf, v, v + 1, v + 2
 		AddTriangle ps\surf, v, v + 2, v + 3
-		JourneyPlife(ps\first + i) = 0
+		JourneyPlife(ps\base + i) = 0
 	Next
 	EntityTexture ps\mesh, tex
 	EntityFX ps\mesh, 1 + 2 + 16 + 32
@@ -461,7 +461,7 @@ End Function
 ; Starts count particles at x, y, z, going up at speed with spread to the sides.
 Function JourneyPsEmit(ps.JourneyPs, count, x#, y#, z#, spread#, speed#)
 	For n = 1 To count
-		i = ps\first + ps\nextfree
+		i = ps\base + ps\nextfree
 		ps\nextfree = (ps\nextfree + 1) Mod ps\cap
 		JourneyPx(i) = x : JourneyPy(i) = y : JourneyPz(i) = z
 		JourneyPvx(i) = BenchRnd(-spread, spread) : JourneyPvy(i) = speed * BenchRnd(0.6, 1.0) : JourneyPvz(i) = BenchRnd(-spread, spread)
@@ -478,7 +478,7 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 	surf = ps\surf
 	alive = 0
 	For n = 0 To ps\cap - 1
-		i = ps\first + n
+		i = ps\base + n
 		v = n * 4
 		If JourneyPlife(i) > 0 Then
 			alive = alive + 1
@@ -562,7 +562,7 @@ End Function
 ; freed with the segment; sounds that travel through air get a low-pass filter whose frequency falls with their distance.
 
 Type JourneyFx
-	Field handle
+	Field ref
 End Type
 
 Type JourneyVoice
@@ -574,7 +574,7 @@ Global JourneyVoices
 Function JourneyKeepFx(fx)
 	If fx = 0 Then Return 0
 	e.JourneyFx = New JourneyFx
-	e\handle = fx
+	e\ref = fx
 	Return fx
 End Function
 
@@ -606,7 +606,7 @@ End Function
 
 Function JourneyFreeAudio()
 	For e.JourneyFx = Each JourneyFx
-		JourneyFreeEffect e\handle
+		JourneyFreeEffect e\ref
 		Delete e
 	Next
 	Delete Each JourneyVoice
