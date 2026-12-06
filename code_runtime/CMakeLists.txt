@@ -80,6 +80,8 @@ target_sources(blitzrt PRIVATE
 	"source/graphics_vulkan_memory.cpp"
 	"source/shader_cache.hpp"
 	"source/shader_cache.cpp"
+	"source/shader_spirv.hpp"
+	"source/shader_spirv.cpp"
 	"source/graphics_commands.cpp"
 	"source/graphics_draw2d.cpp"
 	"source/graphics_dds.cpp"
@@ -254,6 +256,7 @@ endif()
 target_include_directories(blitzrt PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
 	"${PROJECT_SOURCE_DIR}/code_physics/include"
+	"${PROJECT_SOURCE_DIR}/code_shaders/include"
 )
 target_include_directories(blitzrt SYSTEM PRIVATE
 	${BLITZRT_INCLUDE_DIRECTORIES}
