@@ -232,6 +232,7 @@ function(blitz_install_licenses DESTINATION)
 	install(DIRECTORY "${_ROOT}/third_party/Vulkan-Headers/LICENSES" DESTINATION "${DESTINATION}/Vulkan-Headers" ${ARGN})
 	install(FILES "${_ROOT}/third_party/Vulkan-Headers/LICENSE.md" DESTINATION "${DESTINATION}/Vulkan-Headers" ${ARGN})
 	install(FILES "${_ROOT}/third_party/stb/LICENSE" DESTINATION "${DESTINATION}/stb" ${ARGN})
+	install(FILES "${_ROOT}/third_party/utf8proc/LICENSE.md" DESTINATION "${DESTINATION}/utf8proc" ${ARGN})
 	install(FILES "${_ROOT}/third_party/cgltf/LICENSE" DESTINATION "${DESTINATION}/cgltf" ${ARGN})
 	install(FILES "${_ROOT}/third_party/JoltPhysics/LICENSE" DESTINATION "${DESTINATION}/JoltPhysics" ${ARGN})
 	# glslang, inside the shader compiler blitzshaders: its notice and the texts of the licenses it names (BSD, MIT, Apache 2.0, the GPL with the Bison exception).
