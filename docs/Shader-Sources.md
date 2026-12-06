@@ -53,7 +53,8 @@ the runtime uses the copy that is part of Windows 10 and 11.
 - **Disk cache.** Because of that cost, the D3D11 backend keeps compiled bytecode on disk, keyed by a hash of the preprocessed source, the
   compile flags and the size and time of `d3dcompiler_47.dll`. It lives in `Xaymar\BlitzLLVM\shader-cache\` of the cache folder of the
   user, next to the runtime cache of the compiler (`%USERPROFILE%\AppData\LocalLow`, where Windows keeps caches, as decided for #961;
-  `~/.cache` on Linux, `~/Library/Caches` on macOS). `BLITZLLVM_SHADER_CACHE=0` turns it off, an absolute path moves it. A bad or stale
+  `~/.cache` on Linux, `~/Library/Caches` on macOS). `BLITZLLVM_SHADER_CACHE=0` turns it off, an absolute path moves it. A program decides itself with `ShaderCacheFolder path$`, which
+  wins over the variable. A bad or stale
   entry is ignored and rebuilt, and deleting the folder is always safe. Vulkan uses the same cache for its SPIR-V (see below).
 - **Flags.** `D3DCOMPILE_OPTIMIZATION_LEVEL3` for release builds; debug builds (`-d`) may use a lower level to start faster.
 - **Wine.** Wine and Proton provide their own `d3dcompiler_47`, so the D3D11 tests on merenka keep working, with whatever differences that
