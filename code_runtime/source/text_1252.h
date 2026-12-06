@@ -92,6 +92,9 @@ int      bb_text_glyph(uint32_t codepoint);              // The Windows-1252 byt
 size_t bb_text_next(const char* text, size_t length, size_t pos);
 size_t bb_text_prev(const char* text, size_t pos);
 size_t bb_text_start(const char* text, size_t length, size_t pos);
+// ConvertString(text, from, to): the bytes of text in the encoding from, in the encoding to. Names: utf-8, windows-1252 (cp1252),
+// iso-8859-1 (latin-1), utf-16le, utf-16be, system (the code page of Windows for programs that are not Unicode, UTF-8 elsewhere).
+const char* bb_convert_string(const char* text, const char* from, const char* to);
 
 #ifdef __cplusplus
 }

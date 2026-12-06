@@ -17,6 +17,7 @@
 #include "memory.h"
 #include "runtime_internal.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -489,4 +490,193 @@ char* bb_program_to_utf8(const char* text, size_t length)
 char* bb_utf8_to_program(const char* text, size_t length)
 {
 	return bb_text_compatibility() ? bb_utf8_to_program_compat(text, length) : bb_utf8_to_program_default(text, length);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// ConvertString
+////////////////////////////////////////////////////////////////////////////////
+enum {
+	bb_encoding_unknown,
+	bb_encoding_utf8,
+	bb_encoding_1252,
+	bb_encoding_latin1,
+	bb_encoding_utf16le,
+	bb_encoding_utf16be,
+	bb_encoding_system,
+};
+
+// The name of an encoding, in any case, with or without '-' and '_'.
+static int bb_encoding_of(const char* name)
+{
+	char   key[24];
+	size_t n = 0;
+	for (; *name && (n + 1 < sizeof(key)); name++) {
+		char c = *name;
+		if ((c == '-') || (c == '_') || (c == ' ')) {
+			continue;
+		}
+		key[n++] = ((c >= 'A') && (c <= 'Z')) ? (char)(c - 'A' + 'a') : c;
+	}
+	if (*name) {
+		return bb_encoding_unknown;
+	}
+	key[n] = 0;
+	static const struct {
+		const char* name;
+		int         encoding;
+	} names[] = {
+		{ "utf8", bb_encoding_utf8 },         { "windows1252", bb_encoding_1252 }, { "cp1252", bb_encoding_1252 },
+		{ "iso88591", bb_encoding_latin1 },   { "latin1", bb_encoding_latin1 },    { "utf16le", bb_encoding_utf16le },
+		{ "utf16be", bb_encoding_utf16be },   { "system", bb_encoding_system },
+	};
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		if (strcmp(key, names[i].name) == 0) {
+			return names[i].encoding;
+		}
+	}
+	return bb_encoding_unknown;
+}
+
+// One character of text in an encoding, and how many bytes it took. What is not valid is U+FFFD, or for UTF-8 the byte as
+// U+DC00 + byte (see text_1252.h), so that converting back gives it again.
+static uint32_t bb_decode_in(int encoding, const unsigned char* s, size_t length, size_t* used)
+{
+	switch (encoding) {
+	case bb_encoding_1252:
+		*used = 1;
+		return bb_1252_to_codepoint(s[0]);
+	case bb_encoding_latin1:
+		*used = 1;
+		return s[0];
+	case bb_encoding_utf16le:
+	case bb_encoding_utf16be: {
+		int le = (encoding == bb_encoding_utf16le);
+		if (length < 2) {
+			*used = length;
+			return 0xFFFD;
+		}
+		uint32_t u = le ? (uint32_t)(s[0] | (s[1] << 8)) : (uint32_t)((s[0] << 8) | s[1]);
+		*used      = 2;
+		if ((u >= 0xD800) && (u < 0xDC00) && (length >= 4)) {
+			uint32_t v = le ? (uint32_t)(s[2] | (s[3] << 8)) : (uint32_t)((s[2] << 8) | s[3]);
+			if ((v >= 0xDC00) && (v < 0xE000)) {
+				*used = 4;
+				return 0x10000 + ((u - 0xD800) << 10) + (v - 0xDC00);
+			}
+		}
+		return ((u >= 0xD800) && (u < 0xE000)) ? 0xFFFD : u;
+	}
+	default:
+		return bb_utf8_decode((const char*)s, length, used);
+	}
+}
+
+// One character in an encoding, into out (room for 4 bytes). What the encoding does not have becomes '?' (U+FFFD in UTF-16),
+// and a byte that was not UTF-8 becomes that byte again in the encodings of bytes.
+static size_t bb_encode_in(int encoding, uint32_t c, char* out)
+{
+	int raw = (c >= 0xDC80) && (c <= 0xDCFF);
+	switch (encoding) {
+	case bb_encoding_1252: {
+		int byte = raw ? (int)(c - 0xDC00) : bb_1252_from_codepoint(c);
+		out[0]   = (char)((byte < 0) ? '?' : byte);
+		return 1;
+	}
+	case bb_encoding_latin1:
+		out[0] = (char)(raw ? (c - 0xDC00) : ((c < 0x100) ? c : '?'));
+		return 1;
+	case bb_encoding_utf16le:
+	case bb_encoding_utf16be: {
+		int      le = (encoding == bb_encoding_utf16le);
+		uint32_t units[2];
+		size_t   count = 1;
+		if (raw || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+			c = 0xFFFD;
+		}
+		if (c >= 0x10000) {
+			units[0] = 0xD800 + ((c - 0x10000) >> 10);
+			units[1] = 0xDC00 + ((c - 0x10000) & 0x3FF);
+			count    = 2;
+		} else {
+			units[0] = c;
+		}
+		for (size_t i = 0; i < count; i++) {
+			out[i * 2 + (le ? 0 : 1)] = (char)(units[i] & 0xFF);
+			out[i * 2 + (le ? 1 : 0)] = (char)(units[i] >> 8);
+		}
+		return count * 2;
+	}
+	default:
+		return bb_utf8_encode(c, out);
+	}
+}
+
+// Text in one encoding in another, length bytes long, as memory of bb_malloc_or_fail. *result_length gets its length, which
+// counts the NUL bytes of UTF-16.
+static char* bb_convert_encoding(const char* text, size_t length, int from, int to, size_t* result_length)
+{
+	char*  out = (char*)bb_malloc_or_fail(length * 4 + 4); // A byte becomes at most 3 (€ of Windows-1252 in UTF-8).
+	size_t n   = 0;
+	for (size_t at = 0; at < length;) {
+		size_t   used = 1;
+		uint32_t c    = bb_decode_in(from, (const unsigned char*)text + at, length - at, &used);
+		at += used ? used : 1;
+		n += bb_encode_in(to, c, out + n);
+	}
+	*result_length = n;
+	return out;
+}
+
+const char* bb_convert_string(const char* text, const char* from_name, const char* to_name)
+{
+	int from = bb_encoding_of(bb_s(from_name)), to = bb_encoding_of(bb_s(to_name));
+	if (!from || !to) {
+		char message[160];
+		snprintf(message, sizeof(message), "ConvertString: '%.40s' is not an encoding (utf-8, windows-1252, iso-8859-1, utf-16le, utf-16be or system).",
+				 bb_s(from ? to_name : from_name));
+		bb_runtime_error(message);
+	}
+	const char* in     = bb_s(text);
+	size_t      length = bb_slen(text);
+	char*       owned  = NULL;
+#if defined(_WIN32)
+	// The code page of Windows for programs that are not Unicode goes through UTF-16 with the functions of Windows.
+	if (GetACP() != CP_UTF8) {
+		if (from == bb_encoding_system) {
+			int count = length ? MultiByteToWideChar(CP_ACP, 0, in, (int)length, NULL, 0) : 0;
+			owned     = (char*)bb_malloc_or_fail((size_t)(count > 0 ? count : 0) * 2 + 2);
+			if (count > 0) {
+				MultiByteToWideChar(CP_ACP, 0, in, (int)length, (wchar_t*)owned, count);
+			}
+			in     = owned;
+			length = (size_t)(count > 0 ? count : 0) * 2;
+			from   = bb_encoding_utf16le;
+		}
+		if (to == bb_encoding_system) {
+			size_t wide_length = 0;
+			char*  wide        = bb_convert_encoding(in, length, from, bb_encoding_utf16le, &wide_length);
+			int    units       = (int)(wide_length / 2);
+			int    size        = units ? WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, (const wchar_t*)wide, units, NULL, 0, NULL, NULL) : 0;
+			char*  out         = (char*)bb_malloc_or_fail((size_t)(size > 0 ? size : 0) + 1);
+			if (size > 0) {
+				WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, (const wchar_t*)wide, units, out, size, "?", NULL);
+			} else {
+				size = 0;
+			}
+			const char* result = bb_copy(out, (size_t)size);
+			bb_free(out);
+			bb_free(wide);
+			bb_free(owned);
+			return result;
+		}
+	}
+#endif
+	from = (from == bb_encoding_system) ? bb_encoding_utf8 : from; // UTF-8 everywhere else.
+	to   = (to == bb_encoding_system) ? bb_encoding_utf8 : to;
+	size_t      out_length = 0;
+	char*       out        = bb_convert_encoding(in, length, from, to, &out_length);
+	const char* result     = bb_copy(out, out_length);
+	bb_free(out);
+	bb_free(owned);
+	return result;
 }
