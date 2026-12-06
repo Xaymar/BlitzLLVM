@@ -28,6 +28,13 @@ CheckS "LSet pads", LSet("äö", 6), "äö  "
 CheckS "LSet cuts", LSet("Жуков", 4), "Жу"
 CheckS "RSet pads", RSet("äö", 6), "  äö"
 CheckS "RSet cuts", RSet("Жуков", 4), "ов"
+CheckS "Upper", Upper("Jürgen Жуков ελληνικά 山田"), "JÜRGEN ЖУКОВ ΕΛΛΗΝΙΚΆ 山田"
+CheckS "Lower", Lower("JÜRGEN ЖУКОВ ΕΛΛΗΝΙΚΆ 山田"), "jürgen жуков ελληνικά 山田"
+CheckS "Upper of a character that gets longer", Upper("ɐ"), "Ɐ"
+CheckTrue "Upper of a character that gets longer has its bytes", Len(Upper("ɐ")) = 3
+CheckS "Lower of a character that gets shorter", Lower("Ɐ"), "ɐ"
+CheckS "Upper keeps a byte that is not UTF-8", Upper("a" + Chr($E9) + "b"), "A" + Chr($E9) + "B"
+CheckS "Upper of ASCII", Upper("abc 1!"), "ABC 1!"
 
 ; Chr and Asc go both ways for every byte, like in the original: a table of 256 or PokeByte Asc(Mid(...)) keeps working, and
 ; taking a string apart into bytes and putting it together again gives the same string.

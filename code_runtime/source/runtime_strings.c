@@ -29,6 +29,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
+#include "memory.h"
 #include "runtime_internal.h"
 #include "text_1252.h"
 
@@ -315,6 +316,8 @@ const char* bb_mid(const char* s, int32_t start, int32_t count)
 	return bb_copy(bb_s(s) + (start - 1), take);
 }
 
+#if defined(BLITZLLVM_COMPATIBILITY)
+// Only the letters of ASCII, like the original (toupper of the C locale).
 const char* bb_upper(const char* s)
 {
 	size_t len = bb_slen(s);
@@ -334,6 +337,52 @@ const char* bb_lower(const char* s)
 	}
 	return r;
 }
+#else
+// Upper and Lower with the simple case mappings of Unicode: one character for one, so the German sharp s stays as it is.
+// ASCII text takes the bytes as they are. A character can take more or fewer bytes in the other case (U+0250 is 2 bytes, its
+// upper case U+2C6F 3), at most half as many again. A byte that is not part of valid UTF-8 stays that byte.
+static const char* bb_case_map(const char* s, int upper)
+{
+	const char* text = bb_s(s);
+	size_t      len  = bb_slen(s);
+	size_t      i    = 0;
+	while ((i < len) && !((unsigned char)text[i] & 0x80)) {
+		i++;
+	}
+	if (i == len) {
+		char* r = bb_copy(text, len);
+		for (i = 0; i < len; i++) {
+			r[i] = (char)(upper ? toupper((unsigned char)r[i]) : tolower((unsigned char)r[i]));
+		}
+		return bb_set_ascii(r);
+	}
+	char*  buffer = (char*)bb_malloc_or_fail(len + len / 2 + 4);
+	size_t n      = 0;
+	for (size_t at = 0; at < len;) {
+		size_t   used = 1;
+		uint32_t c    = bb_utf8_decode(text + at, len - at, &used);
+		if ((used == 1) && ((unsigned char)text[at] & 0x80)) {
+			buffer[n++] = text[at];
+		} else {
+			n += bb_utf8_encode(upper ? bb_unicode_upper(c) : bb_unicode_lower(c), buffer + n);
+		}
+		at += used;
+	}
+	const char* r = bb_copy(buffer, n);
+	bb_free(buffer);
+	return r;
+}
+
+const char* bb_upper(const char* s)
+{
+	return bb_case_map(s, 1);
+}
+
+const char* bb_lower(const char* s)
+{
+	return bb_case_map(s, 0);
+}
+#endif
 
 const char* bb_trim(const char* s)
 {
