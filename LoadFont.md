@@ -32,6 +32,7 @@ Chooses a font by its name and size and returns a handle to use with [SetFont](S
 ## Differences
 
 * Fonts are found in the font folders of the system by name, so a name such as "Arial" or "Courier New" needs that font installed, and common names fall back to a similar font (Helvetica to Arial, for one). A name that has a dot in it is a font file, such as "fonts/my.ttf". Bold and italic use the bold and italic files of a family when there are any, and are made from the regular font when there are none. A font that is not found is drawn with the built-in 8x8 bitmap font, scaled to the height.
+* Text in any language and emoji are drawn with every character the font file has: the characters beyond Windows-1252 are added to the font the first time a text has them. A character the font does not have is drawn as `?`. The built-in bitmap font only has the characters of Windows-1252. The original only drew Windows-1252.
 
 ## Examples
 
