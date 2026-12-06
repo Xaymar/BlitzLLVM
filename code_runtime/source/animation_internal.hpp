@@ -118,6 +118,17 @@ namespace bb {
 		// the surface up to which every change of its vertices was a pose (see track_pose in scene.hpp).
 		buffer<matrix4x4> palette;
 		uint32_t          pose_version = UINT32_MAX;
+		// For culling a pose whose vertices were not worked out on the CPU (see realize_pose in scene.hpp): for each matrix of the palette,
+		// the box of the bind pose (posed_position) of the vertices that it moves (lo above hi for none), and the smallest and largest sum
+		// of the weights of a vertex that bones move. A vertex is a weighted sum of its point through the matrices of its bones, so it lies
+		// within the boxes of its bones through their matrices, scaled by its sum. draw_lo and draw_hi are that box for the last pose.
+		// Skins with a negative weight have no such box (bone_boxes is empty) and are posed on the CPU right away.
+		struct bone_box {
+			vector3 lo, hi;
+		};
+		buffer<bone_box>  bone_boxes;
+		float             weight_lo = 1, weight_hi = 1;
+		vector3           draw_lo = { 0, 0, 0 }, draw_hi = { 0, 0, 0 };
 	};
 
 	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */

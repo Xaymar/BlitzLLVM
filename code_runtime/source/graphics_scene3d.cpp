@@ -339,6 +339,7 @@ namespace bb::gfx {
 
 	surface_gpu* upload_surface(bb::surface& s)
 	{
+		bb::realize_pose(s); // What is sent are the vertices of the last pose.
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
 			return static_cast<surface_gpu*>(s.gpu);
 		}
@@ -1586,7 +1587,7 @@ namespace bb::gfx {
 	static bool mesh_outside_view(bb::entity& mesh, matrix4x4 const& m, vector3 const& origin, const vector4* planes)
 	{
 		vector3 lo, hi;
-		if (!planes || mesh.plane_divs || !bb::mesh_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (!planes || mesh.plane_divs || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
 		vector3 corners[8];
@@ -1622,7 +1623,7 @@ namespace bb::gfx {
 	{
 		bb::cull_record& r = bb::cull_record_of(handle);
 		vector3 lo, hi;
-		if (mesh.parent || mesh.plane_divs || mesh.terrain || !bb::mesh_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (mesh.parent || mesh.plane_divs || mesh.terrain || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			r.epoch = 0;
 			return;
 		}
@@ -2321,7 +2322,7 @@ namespace bb::gfx {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
 		vector3 lo, hi;
-		if (e.plane_divs || !bb::mesh_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (e.plane_divs || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
 		vector3 c[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
@@ -2898,8 +2899,10 @@ namespace bb::gfx {
 		// The eight lights that reach this entity: from the sphere around its box (planes and terrain have none).
 		{
 			vector3 lo, hi, center = {}; float radius = 0;
-			bool  have_sphere = !fullbright && !e->plane_divs && !e->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
-			if (have_sphere && current_light_count > draw_lights) {
+			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
+			// there are more lights than reach an entity.
+			bool  have_sphere = (current_light_count > draw_lights) && !fullbright && !e->plane_divs && !e->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				vector3 world;
 				for (int row = 0; row < 3; row++) {

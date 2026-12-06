@@ -14,6 +14,7 @@
 // Meshes and surfaces: making them, changing them and looking at them.
 
 #include "scene_internal.hpp"
+#include "animation_internal.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -314,6 +315,7 @@ namespace bb::scene {
 	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(float*, const float*), const float* arg)
 	{
 		entity* e = need_kind(mesh, MESH, what);
+		realize_poses(*e);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			for (uint32_t v = 0; v < s->vertices.size; v++) {
@@ -402,7 +404,8 @@ namespace {
 	}
 } // namespace
 
-bool bb::mesh_bounds(entity& e, float* lo, float* hi)
+// The box of the vertices of the surfaces of a mesh; while drawing, see mesh_draw_bounds.
+static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 {
 	lo[0] = lo[1] = lo[2] = 1e30f;
 	hi[0] = hi[1] = hi[2] = -1e30f;
@@ -412,6 +415,16 @@ bool bb::mesh_bounds(entity& e, float* lo, float* hi)
 		if (s.vertices.size == 0) {
 			continue;
 		}
+		// A pose that the CPU did not work out yet: the renderer takes the box from the bones, anything else has the vertices posed.
+		if (s.pose_pending && drawing) {
+			for (int k = 0; k < 3; k++) {
+				lo[k] = s.skin->draw_lo[k] < lo[k] ? s.skin->draw_lo[k] : lo[k];
+				hi[k] = s.skin->draw_hi[k] > hi[k] ? s.skin->draw_hi[k] : hi[k];
+			}
+			any = true;
+			continue;
+		}
+		realize_pose(s);
 		// The box of a surface is kept until it changes, which is when surface_changed makes it invalid.
 		if (!s.bound_valid) {
 			vector3 slo, shi;
@@ -427,6 +440,16 @@ bool bb::mesh_bounds(entity& e, float* lo, float* hi)
 		any = true;
 	}
 	return any;
+}
+
+bool bb::mesh_bounds(entity& e, float* lo, float* hi)
+{
+	return surfaces_bounds(e, lo, hi, false);
+}
+
+bool bb::mesh_draw_bounds(entity& e, float* lo, float* hi)
+{
+	return surfaces_bounds(e, lo, hi, true);
 }
 
 extern "C" {
@@ -530,6 +553,7 @@ void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float
 void bb_update_normals(int32_t mesh)
 {
 	entity* e = need_kind(mesh, MESH, "UpdateNormals");
+	realize_poses(*e);
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		update_normals(e->surfaces[i]);
 	}
@@ -538,6 +562,7 @@ void bb_update_normals(int32_t mesh)
 void bb_flip_mesh(int32_t mesh)
 {
 	entity* e = need_kind(mesh, MESH, "FlipMesh");
+	realize_poses(*e);
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
 		for (uint32_t t = 0; t + 2 < s->indices.size; t += 3) {
@@ -570,6 +595,7 @@ void bb_position_mesh(int32_t mesh, float x, float y, float z)
 void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 {
 	entity*   e = need_kind(mesh, MESH, "RotateMesh");
+	realize_poses(*e);
 	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
@@ -673,6 +699,8 @@ static bool same_paint(surface const& a, surface const& b)
 static void add_surfaces(int32_t destination, entity const& source)
 {
 	entity* to = get_entity(destination);
+	realize_poses(source);
+	realize_poses(*to);
 	for (uint32_t i = 0; i < source.surfaces.size; i++) {
 		surface const& from = *source.surfaces[i];
 		surface*       into = nullptr;
@@ -724,6 +752,7 @@ int32_t bb_copy_mesh(int32_t mesh, int32_t parent)
 void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, float d, int32_t uniform)
 {
 	entity* e = need_kind(mesh, MESH, "FitMesh");
+	realize_poses(*e);
 	vector3 lo, hi;
 	if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 		return;
@@ -818,6 +847,7 @@ float bb_vertex_w(int32_t handle, int32_t index, int32_t set)
 void bb_light_mesh(int32_t mesh, float r, float g, float b, float range, float x, float y, float z)
 {
 	entity* e = need_kind(mesh, MESH, "LightMesh");
+	realize_poses(*e);
 	vector3 light = { r / 255.0f, g / 255.0f, b / 255.0f };
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];

@@ -29,6 +29,7 @@ namespace bb::collision {
 			box.add(e.box[0] + e.box[1]);
 			return box;
 		}
+		realize_poses(e);
 		for (uint32_t i = 0; i < e.surfaces.size; i++) {
 			for (uint32_t v = 0; v < e.surfaces[i]->vertices.size; v++) {
 				vertex3d const& vert = e.surfaces[i]->vertices[v];
