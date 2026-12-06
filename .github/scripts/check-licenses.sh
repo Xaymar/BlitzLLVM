@@ -18,6 +18,7 @@ required=(
 	SDL3_image/optional/LICENSE.avif.txt
 	SDL3_image/optional/LICENSE.jxl.txt
 	SDL3_image/optional/LICENSE.webp.txt
+	SDL3_image/optional/LICENSE.brotli.txt
 	SDL3_mixer/LICENSE.txt
 	SDL3_mixer/optional/LICENSE.opus.txt
 	SDL3_mixer/optional/LICENSE.opusfile.txt

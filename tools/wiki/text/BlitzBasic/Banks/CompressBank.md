@@ -6,8 +6,9 @@ Packs bytes of a bank into a new, smaller bank, which [DecompressBank](Decompres
 * Format 0 is zlib, compressed with zlib-ng. It checks the data when unpacking. After the 4 bytes of the size it is a standard zlib stream (RFC 1950), so other programs and languages can read it with any zlib.
 * Format 1 is LZ4. It packs and unpacks several times as fast as zlib but makes data a bit bigger, which suits data sent many times a second, like the positions of everything in a multiplayer game. After the 4 bytes it is a standard LZ4 block (not an LZ4 frame). It has no checksum, so send it over a connection that checks the data itself (TCP does), or add a checksum of your own.
 * Format 2 is zstd. At the same level it unpacks about 1.5 times as fast as zlib, and data comes out about as big (smaller for most data, up to a tenth bigger for some, like Stranded II maps); zstd level 1 packs over 5 times as fast as zlib level 6. It is the best choice unless another program has to read the data with a zlib. It checks the data when unpacking. After the 4 bytes it is a standard zstd frame (RFC 8878) with a checksum.
-* The level says how hard it tries. With zlib it goes from 0 to 9: 0 stores the data without compressing it, 1 is the fastest, 9 the smallest, and 6 is a good balance. zstd takes its own levels: 1 to 22, where 3 is its default and 19 to 22 are much slower and best for data that is packed once and unpacked often, like maps; 0 means its default (3), and negative levels down to -131072 trade size for even more speed (-1 to -5 come close to LZ4). LZ4 has one speed and ignores the level.
-* zlib and zstd are libraries next to the program (`libzlib-ng2.dll` and `libzstd.dll` on Windows, `libz-ng.so.2` and `libzstd.so.1` on Linux), which blitzcc copies there when the program uses CompressBank or DecompressBank. Ship them with the program. Without the one a format needs, using that format ends the program with an error that names the file; LZ4 needs nothing.
+* Format 3 is brotli. At level 11 it makes data about a fifth smaller than zlib level 6, but packs about 100 times slower and unpacks at half to two thirds of the speed of zlib. It suits data that is packed once and sent or stored often, like maps that a server sends to every player. It has no checksum, so like LZ4 it relies on the connection or a checksum of your own to find changed bytes. After the 4 bytes it is a standard brotli stream (RFC 7932).
+* The level says how hard it tries. With zlib it goes from 0 to 9: 0 stores the data without compressing it, 1 is the fastest, 9 the smallest, and 6 is a good balance. zstd takes its own levels: 1 to 22, where 3 is its default and 19 to 22 are much slower and best for data that is packed once and unpacked often, like maps; 0 means its default (3), and negative levels down to -131072 trade size for even more speed (-1 to -5 come close to LZ4). brotli takes its own levels as well: 0 (fastest) to 11 (smallest, its default). LZ4 has one speed and ignores the level.
+* zlib, zstd and brotli are libraries next to the program (`libzlib-ng2.dll`, `libzstd.dll`, `libbrotlienc.dll`, `libbrotlidec.dll` and `libbrotlicommon.dll` on Windows, `libz-ng.so.2`, `libzstd.so.1` and `libbrotli*.so.1` on Linux), which blitzcc copies there when the program uses CompressBank or DecompressBank. Ship them with the program. Without the one a format needs, using that format ends the program with an error that names the file; LZ4 needs nothing.
 * Data that does not compress, such as data that is already compressed, gets a few bytes bigger.
 * At most 256 MiB can be compressed, as [DecompressBank](DecompressBank) refuses anything bigger.
 * Free the new bank with [FreeBank](FreeBank) when it is not needed any more.
@@ -15,8 +16,8 @@ Packs bytes of a bank into a new, smaller bank, which [DecompressBank](Decompres
 @param bank    The bank with the data.
 @param offset  Where in the bank the data starts.
 @param count   How many bytes to compress, or -1 for everything from the offset to the end of the bank.
-@param level   How hard it tries: 0 to 9 for zlib, the levels of zstd for zstd (1 to 22, 0 for its default, negative for more speed). Ignored by LZ4.
-@param format  0 for zlib, 1 for LZ4, 2 for zstd.
+@param level   How hard it tries: 0 to 9 for zlib, the levels of zstd for zstd (1 to 22, 0 for its default, negative for more speed), 0 to 11 for brotli. Ignored by LZ4.
+@param format  0 for zlib, 1 for LZ4, 2 for zstd, 3 for brotli.
 @returns A new bank with the size and the compressed data.
 
 ```blitzbasic
