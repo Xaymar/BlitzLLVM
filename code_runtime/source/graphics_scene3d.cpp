@@ -2545,6 +2545,17 @@ namespace bb::gfx {
 		return s.long_edges;
 	}
 
+	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
+	// the frames of the pose tell that it has no long edges.
+	static bool md2_has_long_edges(bb::surface& s)
+	{
+		if (s.pose_pending && s.pose_md2 && !bb::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
+			return false;
+		}
+		bb::realize_pose(s);
+		return surface_has_long_edges(s);
+	}
+
 	struct clip_point {
 		double          c[3]; // Where it is for the camera.
 		double          v[10]; // x, y, z, nx, ny, nz, u, v, u2, v2
@@ -2966,7 +2977,7 @@ namespace bb::gfx {
 			// to the view on the CPU (see clip_surface below).
 			posed_draw   posed;
 			surface_gpu* gpu      = nullptr;
-			const bool   may_pose = !e->sprite_mode && !e->plane_divs && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && surface_has_long_edges(surface))));
+			const bool   may_pose = !e->sprite_mode && !e->plane_divs && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
 			const bool   on_gpu   = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);

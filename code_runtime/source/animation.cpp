@@ -216,6 +216,8 @@ namespace bb {
 		surf.pose_pending = false;
 		if (surf.skin) {
 			pose_skin_vertices(surf);
+		} else if (surf.pose_md2) {
+			md2_pose_vertices(surf, *surf.pose_md2);
 		}
 	}
 } // namespace bb
