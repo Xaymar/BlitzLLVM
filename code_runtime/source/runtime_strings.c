@@ -29,6 +29,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
+#include "memory.h"
 #include "runtime_internal.h"
 #include "text_1252.h"
 
@@ -311,26 +312,6 @@ const char* bb_byte_mid(const char* s, int32_t start, int32_t count)
 	return bb_copy(bb_s(s) + (start - 1), take);
 }
 
-const char* bb_upper(const char* s)
-{
-	size_t len = bb_slen(s);
-	char*  r   = bb_copy(bb_s(s), len);
-	for (size_t i = 0; i < len; i++) {
-		r[i] = (char)toupper((unsigned char)r[i]);
-	}
-	return r;
-}
-
-const char* bb_lower(const char* s)
-{
-	size_t len = bb_slen(s);
-	char*  r   = bb_copy(bb_s(s), len);
-	for (size_t i = 0; i < len; i++) {
-		r[i] = (char)tolower((unsigned char)r[i]);
-	}
-	return r;
-}
-
 const char* bb_trim(const char* s)
 {
 	const char* b   = bb_s(s);
@@ -471,7 +452,73 @@ int32_t bb_asc(const char* s)
 {
 	return bb_byte_asc(s, 1); // The original returns -1 for an empty string. The first character can be NUL.
 }
+
+// Only the letters of ASCII, like the original (toupper of the C locale).
+const char* bb_upper(const char* s)
+{
+	size_t len = bb_slen(s);
+	char*  r   = bb_copy(bb_s(s), len);
+	for (size_t i = 0; i < len; i++) {
+		r[i] = (char)toupper((unsigned char)r[i]);
+	}
+	return r;
+}
+
+const char* bb_lower(const char* s)
+{
+	size_t len = bb_slen(s);
+	char*  r   = bb_copy(bb_s(s), len);
+	for (size_t i = 0; i < len; i++) {
+		r[i] = (char)tolower((unsigned char)r[i]);
+	}
+	return r;
+}
 #else
+// Upper and Lower with the simple case mappings of Unicode: one character for one, so the German sharp s stays as it is.
+// ASCII text takes the bytes as they are. A character can take more or fewer bytes in the other case (U+0250 is 2 bytes, its
+// upper case U+2C6F 3), at most half as many again.
+static const char* bb_case_map(const char* s, int upper)
+{
+	const char* text = bb_s(s);
+	size_t      len  = bb_slen(s);
+	size_t      i    = 0;
+	while ((i < len) && !((unsigned char)text[i] & 0x80)) {
+		i++;
+	}
+	if (i == len) {
+		char* r = bb_copy(text, len);
+		for (i = 0; i < len; i++) {
+			r[i] = (char)(upper ? toupper((unsigned char)r[i]) : tolower((unsigned char)r[i]));
+		}
+		return r;
+	}
+	char*  buffer = (char*)bb_malloc_or_fail(len + len / 2 + 4);
+	size_t n      = 0;
+	for (size_t at = 0; at < len;) {
+		size_t   used = 1;
+		uint32_t c    = bb_utf8_decode(text + at, len - at, &used);
+		if ((c >= 0xDC80) && (c <= 0xDCFF)) {
+			buffer[n++] = text[at]; // A byte that was not UTF-8 stays that byte.
+		} else {
+			n += bb_utf8_encode(upper ? bb_unicode_upper(c) : bb_unicode_lower(c), buffer + n);
+		}
+		at += used;
+	}
+	const char* r = bb_copy(buffer, n);
+	bb_free(buffer);
+	return r;
+}
+
+const char* bb_upper(const char* s)
+{
+	return bb_case_map(s, 1);
+}
+
+const char* bb_lower(const char* s)
+{
+	return bb_case_map(s, 0);
+}
+
 // The byte offset after count characters of the text (or its end), and how many characters were passed.
 static size_t bb_utf8_skip(const char* text, size_t length, size_t count, size_t* passed)
 {
