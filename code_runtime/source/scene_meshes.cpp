@@ -13,6 +13,7 @@
 
 // Meshes and surfaces: making them, changing them and looking at them.
 
+#include "environment.h"
 #include "scene_internal.hpp"
 #include <algorithm>
 #include <array>
@@ -474,10 +475,24 @@ int32_t bb_create_surface(int32_t mesh, int32_t brush)
 	return handle;
 }
 
+// The original keeps the corners of triangles as 16-bit numbers and Direct3D 7 draws at most 65535 vertices at once, so a surface
+// with more draws the wrong triangles or crashes there. Compatibility mode stops the program with an error where the vertices are
+// added instead (copying that undefined behaviour is not the aim).
+constexpr uint32_t original_max_vertices = 65535;
+
+static void need_original_room(surface const& s, uint32_t more, const char* message)
+{
+	if (bb_compatibility() && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
+		bb_runtime_error(message);
+	}
+}
+
 int32_t bb_add_vertex(int32_t handle, float x, float y, float z, float u, float v, float w)
 {
 	(void)w;
-	return int32_t(add_vertex(need_surface(handle, "AddVertex"), x, y, z, 0, 0, 0, u, v));
+	surface* s = need_surface(handle, "AddVertex");
+	need_original_room(*s, 1, "AddVertex: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
+	return int32_t(add_vertex(s, x, y, z, 0, 0, 0, u, v));
 }
 
 int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c)
@@ -670,7 +685,7 @@ static bool same_paint(surface const& a, surface const& b)
 }
 
 // Puts the surfaces of a mesh into another, where surfaces that look the same become one.
-static void add_surfaces(int32_t destination, entity const& source)
+static void add_surfaces(int32_t destination, entity const& source, const char* limit_message = nullptr)
 {
 	entity* to = get_entity(destination);
 	for (uint32_t i = 0; i < source.surfaces.size; i++) {
@@ -686,6 +701,9 @@ static void add_surfaces(int32_t destination, entity const& source)
 			into->paint   = from.paint;
 			into->painted = from.painted;
 			bb::surface_epoch_changed();
+		}
+		if (limit_message) {
+			need_original_room(*into, from.vertices.size, limit_message);
 		}
 		uint32_t base = into->vertices.size;
 		for (uint32_t v = 0; v < from.vertices.size; v++) {
@@ -708,7 +726,7 @@ void bb_add_mesh(int32_t source, int32_t destination)
 	if (source == destination) {
 		bb_runtime_error("A mesh cannot be added to itself");
 	}
-	add_surfaces(destination, *from);
+	add_surfaces(destination, *from, "AddMesh: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
 }
 
 // A mesh of its own that looks the same, without anything else the entity has.
