@@ -69,6 +69,9 @@ jobs:
         # 'tests' (the Release workflow) builds only the .tar.gz, like the full list: the Ubuntu 24.04 build is only there for the tests.
         include: ${{ fromJSON((inputs.platform == 'linux' && ((inputs.packages && !inputs.tests && '[{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || (inputs.packages && '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"}]')) || (inputs.platform == 'windows' && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"}]') || (inputs.platform == 'macos' && '[{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') || (inputs.packages && '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"},{"name":"linux-x64-tarball","title":"Linux .tar.gz (x64)","task":"Build .tar.gz (x64)","os":"ubuntu-22.04","kind":"tarball"}]') || '[{"name":"windows-x64","title":"Windows (x64)","task":"Build (x64)","os":"windows-latest","platform":"x64","msystem":"CLANG64","test":"Windows"},{"name":"linux-x64","title":"Linux (x64)","task":"Build (x64)","os":"ubuntu-24.04","test":"Linux"},{"name":"macos-universal","title":"macOS (universal)","task":"Build (universal)","os":"macos-latest","architectures":"arm64;x86_64","test":"macOS"}]') }}
     runs-on: ${{ matrix.os }}
+    # A build takes 5 to 15 minutes with the caches; this only stops a job that hangs from holding a runner (above all a scarce macOS one)
+    # for GitHub's default of 6 hours. 90 minutes leaves room for a build without caches, like the limit of the tests.
+    timeout-minutes: 90
     # The same steps make the second architecture of Windows and Linux, and their packages, in the job 'package' below.
     steps: &platform-steps
       # Containers have no git yet when checkout runs, so it is installed first.
@@ -649,6 +652,8 @@ jobs:
         # this matrix lacks are known to be empty; without the packages the job does not run.)
         include: ${{ fromJSON((inputs.platform == 'windows' && '[{"name":"windows-arm64","title":"Windows (arm64)","task":"Build (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"}]') || (inputs.platform == 'linux' && '[{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","task":"Build .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]') || (inputs.packages && '[{"name":"windows-arm64","title":"Windows (arm64)","task":"Build (arm64)","os":"windows-11-arm","platform":"ARM64","msystem":"CLANGARM64","package":"windows"},{"name":"linux-arm64-tarball","title":"Linux .tar.gz (arm64)","task":"Build .tar.gz (arm64)","os":"ubuntu-22.04-arm","kind":"tarball","package":"linux"}]' || '[]')) }}
     runs-on: ${{ matrix.os }}
+    # See the job 'build'.
+    timeout-minutes: 90
     # It deletes the install of the other architecture once it is merged (actions: write), so that it is not listed with the results.
     permissions:
       contents: read
