@@ -304,8 +304,8 @@ namespace bb {
 		uint32_t dirty = true;
 		void*    gpu   = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
-		// The bones moved since the vertices were last posed on the CPU: they are posed from the bone matrices of the skin when something reads
-		// them (realize_pose), as the GPU draws its own pose. See pose_skin_vertices in animation.cpp.
+		// The surface was posed (by the bones of a skin) since its vertices were last worked out on the CPU: they are when something reads them
+		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
 		bool pose_pending = false;
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
@@ -318,6 +318,9 @@ namespace bb {
 		bool     clip_key_valid    = false;
 		uint32_t clip_key_version  = 0;
 		float    clip_key[40]      = {};
+
+		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger).
+		vector3 pose_box[2] = {};
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
@@ -622,8 +625,8 @@ namespace bb {
 		}
 	}
 
-	/** Poses the vertices of a skinned surface on the CPU from the bone matrices of its last pose (animation.cpp). Use realize_pose. */
-	void pose_skin_vertices(surface& s);
+	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (animation.cpp). Use realize_pose. */
+	void pose_pending_vertices(surface& s);
 
 	/**
 	 * Makes the vertices of a surface the ones of its last pose, before anything reads or changes them on the CPU. Posing a skinned mesh
@@ -634,7 +637,7 @@ namespace bb {
 	inline void realize_pose(surface const& s)
 	{
 		if (s.pose_pending) [[unlikely]] {
-			pose_skin_vertices(const_cast<surface&>(s));
+			pose_pending_vertices(const_cast<surface&>(s));
 		}
 	}
 	inline void realize_poses(entity const& e)
