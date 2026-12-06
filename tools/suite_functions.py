@@ -487,6 +487,7 @@ EXTENSIONS = {
     "bytemid": ("strings", "ByteMid:String(string:String, start:Int32, count:Int32 = -1)"),
     "byteasc": ("strings", "ByteAsc:Int32(string:String, position:Int32 = 1)"),
     "byteinstr": ("strings", "ByteInstr:Int32(string:String, find:String, from:Int32 = 1)"),
+    "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
 }
 
 # The type characters the originals register their functions with.

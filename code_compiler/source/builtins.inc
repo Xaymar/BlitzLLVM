@@ -36,6 +36,7 @@
 		{ "ByteMid", "bb_byte_mid", 's', "sii", 2, { 0, 0, -1 }, false, "string,start,count" },
 		{ "ByteAsc", "bb_byte_asc", 'i', "si", 1, { 0, 1 }, false, "string,position" },
 		{ "ByteInstr", "bb_byte_instr", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
+		{ "ConvertString", "bb_convert_string", 's', "sss", 3, {}, false, "string,from,to" },
 		// Math
 		{ "Sin", "bb_sin", 'f', "f", 1, {}, false, "degrees" },
 		{ "Cos", "bb_cos", 'f', "f", 1, {}, false, "degrees" },

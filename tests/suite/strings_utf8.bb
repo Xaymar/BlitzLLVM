@@ -70,4 +70,19 @@ CheckTrue "Instr after the ASCII part", Instr(m, "1") = 6
 CheckS "Left of a number", Left(Str(-12345), 3), "-12"
 CheckS "Mid of Replace", Mid(Replace("x-y", "-", "ü"), 2, 1), "ü"
 CheckTrue "Len of String", Len(String("ab", 3) + "ж") = 7
+
+; ConvertString changes the bytes of a text from one encoding into another.
+w$ = ConvertString("Grüße €", "utf-8", "windows-1252")
+CheckTrue "ConvertString to Windows-1252", ByteLen(w) = 7 And ByteAsc(w, 3) = $FC And ByteAsc(w, 7) = $80
+CheckS "ConvertString from Windows-1252", ConvertString(w, "Windows-1252", "UTF-8"), "Grüße €"
+CheckS "ConvertString cp1252 and utf8", ConvertString(ConvertString("ä", "utf8", "cp1252"), "cp1252", "utf8"), "ä"
+u$ = ConvertString("A€" + Chr($1F600), "utf-8", "utf-16le")
+CheckTrue "ConvertString to UTF-16LE", ByteLen(u) = 8 And ByteAsc(u, 1) = $41 And ByteAsc(u, 2) = 0 And ByteAsc(u, 3) = $AC And ByteAsc(u, 4) = $20 And ByteAsc(u, 5) = $3D And ByteAsc(u, 6) = $D8
+CheckS "ConvertString from UTF-16LE", ConvertString(u, "utf-16le", "utf-8"), "A€" + Chr($1F600)
+b$ = ConvertString("A€", "utf-8", "utf-16be")
+CheckTrue "ConvertString to UTF-16BE", ByteLen(b) = 4 And ByteAsc(b, 1) = 0 And ByteAsc(b, 2) = $41 And ByteAsc(b, 3) = $20
+CheckS "ConvertString from UTF-16BE", ConvertString(b, "utf-16be", "utf-8"), "A€"
+CheckS "ConvertString to Latin-1 loses what it lacks", ConvertString("Жä", "utf-8", "iso-8859-1"), "?" + Chr($DCE4)
+CheckTrue "ConvertString keeps a byte that was not UTF-8", ByteAsc(ConvertString(Chr($DCE9), "utf-8", "windows-1252"), 1) = $E9
+CheckS "ConvertString of nothing", ConvertString("", "utf-8", "utf-16le"), ""
 Done "strings_utf8"

@@ -63,6 +63,10 @@ language; language-specific rules (Turkish dotted and dotless i) are not part of
 
 In compatibility mode they behave exactly like the classic commands.
 
+`ConvertString(s, from$, to$)` changes the bytes of a text between encodings: "utf-8", "windows-1252", "iso-8859-1",
+"utf-16le", "utf-16be" and "system" (the ANSI code page of Windows, UTF-8 elsewhere). What the target lacks becomes `?`
+(U+FFFD in UTF-16); a surrogate-escaped byte becomes that byte again in the byte encodings.
+
 ### Boundaries
 
 | Area | Behaviour |
@@ -96,7 +100,7 @@ refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for a
 ## Stages
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, Byte* commands, boundaries (this PR).
-2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
+2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)` (done), the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 
