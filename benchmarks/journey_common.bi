@@ -1,6 +1,5 @@
-; What the scenes of the journeys (rpg.bb, space.bb) share: whole random numbers, value noise, textures made in code, the walker model (a skinned .b3d
-; file written at the start), sounds (.wav files written at the start), cameras, and particle systems that are one mesh each.
-; Nothing is loaded from files that are not made here, so a journey needs only its sources.
+; What the scenes of the journeys (rpg.bb, space.bb) share: whole random numbers, value noise, textures made in code, the glTF models of
+; benchmarks/assets/journey, sounds (.wav files written at the start), cameras, and particle systems that are one mesh each.
 
 ; A whole number from low to high, from BenchRnd.
 Function JourneyRndInt(low, high)
@@ -142,126 +141,47 @@ Function JourneySun(pitch#, yaw#)
 End Function
 
 ; ---------------------------------------------------------------------------------------------------------------------------------
+; Models: glTF files in benchmarks/assets/journey (made by journey_assets.py, see CREDITS.md there); the runner passes the folder as
+; BENCH_ASSETS. A model is loaded once and hidden, and copied with CopyEntity where it is used.
+
+Global JourneyAssets$ = Env$("BENCH_ASSETS", "assets/journey/")
+Global JourneyWalkFrames# = 32
+
+Function JourneyModel(name$, animated)
+	If animated Then m = LoadAnimMesh(JourneyAssets$ + name$) Else m = LoadMesh(JourneyAssets$ + name$)
+	If m = 0 Then RuntimeError "Could not load " + JourneyAssets$ + name$
+	HideEntity m
+	Return m
+End Function
+
+; Colours ent and every mesh under it (a loaded model is a tree of entities, EntityColor only colours the one it is given).
+Function JourneyTint(ent, r, g, b)
+	If EntityClass$(ent) = "Mesh" Then EntityColor ent, r, g, b
+	For c = 1 To CountChildren(ent)
+		JourneyTint GetChild(ent, c), r, g, b
+	Next
+End Function
+
+; The person who walks everywhere (CesiumMan, a walk of 2 seconds); JourneyWalkSpeed turns a speed on the ground into the speed of its
+; animation, so that its feet keep up.
+Function JourneyWalker()
+	m = JourneyModel("cesiumman.glb", True)
+	JourneyWalkFrames = AnimLength(m)
+	If JourneyWalkFrames < 1 Then JourneyWalkFrames = 32
+	Return m
+End Function
+
+Function JourneyWalkSpeed#(speed#)
+	Return speed * JourneyWalkFrames / 4.0
+End Function
+
+; ---------------------------------------------------------------------------------------------------------------------------------
 ; Files a journey writes at the start, next to the program, and removes at the end.
 
-Const JOURNEY_WALKER$ = "journey_walker.b3d"
 Const JOURNEY_STEP$ = "journey_step.wav"
 Const JOURNEY_DRIP$ = "journey_drip.wav"
 Const JOURNEY_STREAM$ = "journey_stream.wav"
 Const JOURNEY_HUM$ = "journey_hum.wav"
-
-; The chunks of a .b3d file: JourneyChunkBegin writes the tag and a size that JourneyChunkEnd fills in.
-Dim JourneyChunkStack(16)
-Global JourneyChunkDepth = 0
-
-Function JourneyChunkBegin(file, tag$)
-	For i = 1 To 4
-		WriteByte file, Asc(Mid$(tag$, i, 1))
-	Next
-	JourneyChunkStack(JourneyChunkDepth) = FilePos(file)
-	JourneyChunkDepth = JourneyChunkDepth + 1
-	WriteInt file, 0
-End Function
-
-Function JourneyChunkEnd(file)
-	JourneyChunkDepth = JourneyChunkDepth - 1
-	at = JourneyChunkStack(JourneyChunkDepth)
-	here = FilePos(file)
-	SeekFile file, at
-	WriteInt file, here - at - 4
-	SeekFile file, here
-End Function
-
-Function JourneyNodeHead(file, name$, x#, y#, z#)
-	For i = 1 To Len(name$)
-		WriteByte file, Asc(Mid$(name$, i, 1))
-	Next
-	WriteByte file, 0
-	WriteFloat file, x : WriteFloat file, y : WriteFloat file, z
-	WriteFloat file, 1 : WriteFloat file, 1 : WriteFloat file, 1
-	WriteFloat file, 1 : WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0
-End Function
-
-; The parts of the walker: a tube each (JOURNEY_SEGS around, JOURNEY_RINGS along), pulled by a bone of its own.
-Const JOURNEY_PARTS = 6, JOURNEY_SEGS = 12, JOURNEY_RINGS = 7
-Dim JourneyPartX#(JOURNEY_PARTS - 1), JourneyPartY0#(JOURNEY_PARTS - 1), JourneyPartY1#(JOURNEY_PARTS - 1), JourneyPartR#(JOURNEY_PARTS - 1)
-Dim JourneyPartSwing#(JOURNEY_PARTS - 1), JourneyPartPivot#(JOURNEY_PARTS - 1)
-
-Function JourneyWalkerPart(i, x#, y0#, y1#, r#, swing#, pivot#)
-	JourneyPartX(i) = x : JourneyPartY0(i) = y0 : JourneyPartY1(i) = y1 : JourneyPartR(i) = r : JourneyPartSwing(i) = swing : JourneyPartPivot(i) = pivot
-End Function
-
-; Writes the walker: one mesh of six tubes (body, head, legs, arms; 504 vertices, 864 triangles) and six bones that swing the legs and
-; arms over a walk of 32 frames.
-Function JourneyWriteWalker()
-	JourneyWalkerPart 0, 0, 0.9, 1.5, 0.28, 4, 0.9      ; body
-	JourneyWalkerPart 1, 0, 1.52, 1.85, 0.15, 6, 1.5    ; head
-	JourneyWalkerPart 2, -0.14, 0.0, 0.88, 0.1, 30, 0.9 ; legs
-	JourneyWalkerPart 3, 0.14, 0.0, 0.88, 0.1, -30, 0.9
-	JourneyWalkerPart 4, -0.38, 0.8, 1.45, 0.08, -25, 1.45 ; arms
-	JourneyWalkerPart 5, 0.38, 0.8, 1.45, 0.08, 25, 1.45
-	per = JOURNEY_SEGS * JOURNEY_RINGS
-	file = WriteFile(JOURNEY_WALKER$)
-	JourneyChunkBegin file, "BB3D"
-	WriteInt file, 1
-	JourneyChunkBegin file, "NODE"
-	JourneyNodeHead file, "walker", 0, 0, 0
-	JourneyChunkBegin file, "MESH"
-	WriteInt file, -1
-	JourneyChunkBegin file, "VRTS"
-	WriteInt file, 0 : WriteInt file, 0 : WriteInt file, 0
-	For p = 0 To JOURNEY_PARTS - 1
-		For ring = 0 To JOURNEY_RINGS - 1
-			y# = JourneyPartY0(p) + (JourneyPartY1(p) - JourneyPartY0(p)) * ring / (JOURNEY_RINGS - 1)
-			; Rounded ends: the first and last rings are narrower.
-			r# = JourneyPartR(p)
-			If ring = 0 Or ring = JOURNEY_RINGS - 1 Then r = r * 0.6
-			For s = 0 To JOURNEY_SEGS - 1
-				a# = s * 360.0 / JOURNEY_SEGS
-				WriteFloat file, JourneyPartX(p) + Cos(a) * r : WriteFloat file, y : WriteFloat file, Sin(a) * r
-			Next
-		Next
-	Next
-	JourneyChunkEnd file
-	JourneyChunkBegin file, "TRIS"
-	WriteInt file, -1
-	For p = 0 To JOURNEY_PARTS - 1
-		For ring = 0 To JOURNEY_RINGS - 2
-			For s = 0 To JOURNEY_SEGS - 1
-				v0 = p * per + ring * JOURNEY_SEGS + s
-				v1 = p * per + ring * JOURNEY_SEGS + (s + 1) Mod JOURNEY_SEGS
-				WriteInt file, v0 : WriteInt file, v0 + JOURNEY_SEGS : WriteInt file, v1
-				WriteInt file, v1 : WriteInt file, v0 + JOURNEY_SEGS : WriteInt file, v1 + JOURNEY_SEGS
-			Next
-		Next
-	Next
-	JourneyChunkEnd file
-	JourneyChunkEnd file ; MESH
-	JourneyChunkBegin file, "ANIM"
-	WriteInt file, 0 : WriteInt file, 32 : WriteFloat file, 30
-	JourneyChunkEnd file
-	For p = 0 To JOURNEY_PARTS - 1
-		JourneyChunkBegin file, "NODE"
-		JourneyNodeHead file, "bone" + p, JourneyPartX(p), JourneyPartPivot(p), 0
-		JourneyChunkBegin file, "BONE"
-		For v = 0 To per - 1
-			WriteInt file, p * per + v : WriteFloat file, 1
-		Next
-		JourneyChunkEnd file
-		JourneyChunkBegin file, "KEYS"
-		WriteInt file, 4
-		For f = 0 To 32 Step 4
-			a# = Sin(f * 360.0 / 32) * JourneyPartSwing(p) / 2
-			WriteInt file, f
-			WriteFloat file, Cos(a) : WriteFloat file, Sin(a) : WriteFloat file, 0 : WriteFloat file, 0
-		Next
-		JourneyChunkEnd file
-		JourneyChunkEnd file ; NODE
-	Next
-	JourneyChunkEnd file ; NODE
-	JourneyChunkEnd file ; BB3D
-	CloseFile file
-End Function
 
 ; A .wav file of samples 16-bit mono samples at 22050 Hz: kind 1 a step (a soft heel and toe: muffled noise over a low thud), 2 a drip (a falling tone), 3 running water (a
 ; loop of soft noise), 4 a hum (a loop of a low tone).
@@ -300,7 +220,6 @@ Function JourneyMakeAssets()
 	JourneyMakeLattice()
 	saved = BenchState
 	BenchSeedRnd 2
-	JourneyWriteWalker()
 	JourneyWriteWav JOURNEY_STEP$, 1, 3300
 	JourneyWriteWav JOURNEY_DRIP$, 2, 3300
 	JourneyWriteWav JOURNEY_STREAM$, 3, 22050
@@ -309,7 +228,6 @@ Function JourneyMakeAssets()
 End Function
 
 Function JourneyCleanupFiles()
-	DeleteFile JOURNEY_WALKER$
 	DeleteFile JOURNEY_STEP$
 	DeleteFile JOURNEY_DRIP$
 	DeleteFile JOURNEY_STREAM$

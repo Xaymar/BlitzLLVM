@@ -1,5 +1,5 @@
-; The BlitzLLVM side of the journeys (rpg.bb, space.bb): render targets and audio effects, which the original Blitz3D does not have.
-; The runners copy it next to the journey as journey_compiler.bi (journey_original.bi for the original), so that both draw the same.
+; The BlitzLLVM side of the journeys (rpg.bb, space.bb): render targets and audio effects. The runner copies it next to the journey as
+; journey_compiler.bi.
 
 ; Texture flags of a texture that a camera renders into: a render target (4096) in video memory (256).
 Function JourneyTargetFlags()

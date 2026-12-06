@@ -159,19 +159,18 @@ Function SewerCreate()
 	MeshCullBox se_water, -3, -2, 0, 6, 4, SE_LENGTH
 
 	; Walkers in the water, going both ways.
-	walker = LoadAnimMesh(JOURNEY_WALKER$)
-	HideEntity walker
+	walker = JourneyWalker()
 	se_walkers = Int(160 * JourneyScale) + 4
 	For i = 1 To se_walkers
 		w.SewerWalker = New SewerWalker
 		w\ent = CopyEntity(walker)
 		ShowEntity w\ent
-		EntityColor w\ent, JourneyRndInt(70, 140), JourneyRndInt(70, 120), JourneyRndInt(60, 100)
+		JourneyTint w\ent, JourneyRndInt(70, 140), JourneyRndInt(70, 120), JourneyRndInt(60, 100)
 		w\z = BenchRnd(10, SE_LENGTH - 10)
 		w\x = BenchRnd(-2, 2)
 		w\speed = BenchRnd(0.03, 0.06) * (JourneyRndInt(0, 1) * 2 - 1)
-		Animate w\ent, 1, Abs(w\speed) * 8
-		SetAnimTime w\ent, BenchRnd(0, 32)
+		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed))
+		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
 		JourneyFace w\ent, 0, w\speed, 0
 	Next
 	se_splash = JourneyPsCreate(Int(16000 * JourneyScale) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
@@ -210,7 +209,7 @@ Function SewerUpdate(frame, u#)
 			JourneyFace w\ent, 0, w\speed, 0
 		EndIf
 		PositionEntity w\ent, w\x, -1.2, w\z
-		phase = Int(AnimTime(w\ent)) / 16
+		phase = Int(AnimTime(w\ent) * 2 / JourneyWalkFrames)
 		If phase <> w\stepped Then
 			w\stepped = phase
 			side# = (phase * 2 - 1) * 0.15

@@ -408,8 +408,7 @@ Function DungeonCreate()
 	dg_searches = 0 : dg_expanded = 0
 
 	; The guards, anywhere away from the start, each on its way somewhere.
-	walker = LoadAnimMesh(JOURNEY_WALKER$)
-	HideEntity walker
+	walker = JourneyWalker()
 	dg_guards = Int(160 * JourneyScale) + 4
 	If dg_guards > DG_GUARDMAX Then dg_guards = DG_GUARDMAX
 	For i = 0 To dg_guards - 1
@@ -417,7 +416,7 @@ Function DungeonCreate()
 		g\id = i
 		g\ent = CopyEntity(walker)
 		ShowEntity g\ent
-		EntityColor g\ent, JourneyRndInt(90, 120), JourneyRndInt(90, 110), JourneyRndInt(110, 140)
+		JourneyTint g\ent, JourneyRndInt(90, 120), JourneyRndInt(90, 110), JourneyRndInt(110, 140)
 		Repeat
 			n = DgFloor(JourneyRndInt(0, dg_floors - 1))
 			gx# = DungeonCellX(n) : gz# = DungeonCellZ(n)
@@ -426,12 +425,12 @@ Function DungeonCreate()
 		g\speed = BenchRnd(0.05, 0.08)
 		g\wait = JourneyRndInt(0, 60)
 		PositionEntity g\ent, g\x, 0, g\z
-		SetAnimTime g\ent, BenchRnd(0, 32)
+		SetAnimTime g\ent, BenchRnd(0, JourneyWalkFrames)
 	Next
 
 	; The guard who catches the player, waiting out of sight.
 	dg_captor = CopyEntity(walker)
-	EntityColor dg_captor, 150, 60, 50
+	JourneyTint dg_captor, 150, 60, 50
 	HideEntity dg_captor
 	dg_lit = 0 : dg_checks = 0 : dg_seen = 0
 	GameQuestAdd "The Dungeon", "Sneak past the guards"
@@ -531,7 +530,7 @@ Function DungeonUpdate(frame, u#)
 		moving = (g\wait = 0 And g\at < g\length)
 		If moving <> g\moving Then
 			g\moving = moving
-			If moving Then Animate g\ent, 1, g\speed * 8 Else Animate g\ent, 0
+			If moving Then Animate g\ent, 1, JourneyWalkSpeed(g\speed) Else Animate g\ent, 0
 		EndIf
 
 		; In view: near enough, inside the cone of its eyes, nothing in between, and in the light (or very close).
@@ -575,7 +574,7 @@ Function DungeonUpdate(frame, u#)
 	; Caught: the captor steps out in front of the player, all goes black, and the player wakes up in the cell.
 	If Event(0.78) Then
 		ShowEntity dg_captor
-		Animate dg_captor, 1, 0.5
+		Animate dg_captor, 1, JourneyWalkSpeed(0.06)
 		GameNotify "A guard blocks the way!", 255, 120, 80
 	EndIf
 	If Between(0.78, 0.87) Then
@@ -602,7 +601,7 @@ Function DungeonUpdate(frame, u#)
 		RotateEntity dg_door, 0, -100 * (1 - Blend(0.89, 0.92)), 0
 		If Event(0.92) Then JourneyEmit dg_clank, dg_door
 		If Event(0.93) Then
-			Animate dg_captor, 1, 0.5
+			Animate dg_captor, 1, JourneyWalkSpeed(0.06)
 			JourneyFace dg_captor, 1, 0, 0
 		EndIf
 		If EventTo > 0.93 Then PositionEntity dg_captor, DG_CELLX + 1.5 + Blend(0.93, 1.0) * 9, 0, 6

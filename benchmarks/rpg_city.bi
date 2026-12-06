@@ -166,8 +166,7 @@ Function CityCreate()
 
 	; People.
 	JourneyLoading "Waking the townsfolk...", 0.8
-	walker = LoadAnimMesh(JOURNEY_WALKER$)
-	HideEntity walker
+	walker = JourneyWalker()
 	ci_walkers = Int(1200 * JourneyScale) + 12
 	ci_guards = 0
 	For i = 1 To ci_walkers
@@ -177,7 +176,7 @@ Function CityCreate()
 		k = i Mod 10
 		If k = 0 Then
 			p\role = CI_GUARD : ci_guards = ci_guards + 1
-			EntityColor p\ent, 80, 80, 110
+			JourneyTint p\ent, 80, 80, 110
 			spear = CreateCylinder(4, True, p\ent) : ScaleEntity spear, 0.03, 1.2, 0.03 : PositionEntity spear, 0.45, 1.3, 0.2
 			p\waypoint = JourneyRndInt(0, 3)
 			CityGuardPoint p
@@ -185,20 +184,20 @@ Function CityCreate()
 			p\speed = 0.07
 		ElseIf k <= 6 Then
 			p\role = CI_BUYER
-			EntityColor p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
+			JourneyTint p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
 			p\stall = JourneyRndInt(0, ci_stalls - 1)
 			p\x = BenchRnd(-28, 28) : p\z = BenchRnd(-28, 28)
 			p\tx = CityStallX(p\stall) : p\tz = CityStallZ(p\stall)
 			p\speed = BenchRnd(0.04, 0.07)
 		Else
 			p\role = CI_WANDER
-			EntityColor p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
+			JourneyTint p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
 			p\x = CityLine(BenchRnd(-CI_HALF + CI_STREET, CI_HALF - CI_STREET)) : p\z = BenchRnd(-CI_HALF + CI_STREET, CI_HALF - CI_STREET)
 			CityNextCrossing p
 			p\speed = BenchRnd(0.05, 0.08)
 		EndIf
 		p\moving = -1
-		SetAnimTime p\ent, BenchRnd(0, 32)
+		SetAnimTime p\ent, BenchRnd(0, JourneyWalkFrames)
 	Next
 	; Merchants behind the stalls.
 	For i = 0 To ci_stalls - 1
@@ -206,7 +205,7 @@ Function CityCreate()
 		p\ent = CopyEntity(walker)
 		ShowEntity p\ent
 		p\role = CI_MERCHANT
-		EntityColor p\ent, 200, 170, 120
+		JourneyTint p\ent, 200, 170, 120
 		p\x = CityStallX(i) * 1.25 : p\z = CityStallZ(i) * 1.25
 		PositionEntity p\ent, p\x, 0, p\z
 		JourneyFace p\ent, -p\x, -p\z, 0
@@ -267,7 +266,7 @@ Function CityUpdate(frame, u#)
 			EndIf
 			; Walking or standing: the animation is started or stopped only when that changes.
 			If moving <> p\moving Then
-				If moving Then Animate p\ent, 1, p\speed * 8 Else Animate p\ent, 1, 0.05
+				If moving Then Animate p\ent, 1, JourneyWalkSpeed(p\speed) Else Animate p\ent, 1, 0.05
 				p\moving = moving
 			EndIf
 			PositionEntity p\ent, p\x, 0, p\z

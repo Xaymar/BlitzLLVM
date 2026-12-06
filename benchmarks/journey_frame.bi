@@ -18,7 +18,7 @@
 ; Environment variables:
 ;   BENCH_SEGMENTS  the segments to run, by name, separated by commas (default: all, in order)
 ;   BENCH_SCALE     multiplies the number of objects of every segment (default 1.0; the runners' --quick uses 0.1)
-;   BENCH_AUDIO     1 (the default) plays the sounds, 0 leaves them out (for the original Blitz3D under Wine)
+;   BENCH_AUDIO     1 (the default) plays the sounds, 0 leaves them out
 ;   BENCH_SHOTS     when set, a picture of every segment is saved as <this><segment>.bmp after its timed frames
 ;   BENCH_SHOT_EVERY  with BENCH_SHOTS, also a picture every this many frames (<this><segment>_<frame>.bmp), to look at a script;
 ;                     the saving is part of the frame times, so it is not for measuring

@@ -18,7 +18,7 @@ Type ForestTree
 End Type
 
 Type ForestAnimal
-	Field ent, deer
+	Field ent, deer, anim
 	Field x#, z#, tx#, tz#, speed#, hop#
 	Field state, timer
 End Type
@@ -161,27 +161,24 @@ Function ForestCreate()
 		Next
 	Next
 
-	; Animals: deer (the walker, brown and low) and rabbits (a ball that hops).
-	walker = LoadAnimMesh(JOURNEY_WALKER$)
-	HideEntity walker
+	; Animals: foxes (a model with three animations: looking around, walking, running), big ones and small ones.
+	fox = JourneyModel("fox.glb", True)
 	fo_animals = Int(1200 * JourneyScale) + 4
 	For i = 1 To fo_animals
 		a.ForestAnimal = New ForestAnimal
 		a\deer = (i Mod 3) = 0
 		a\x = BenchRnd(-60, FO_LENGTH + 40) : a\z = BenchRnd(-180, 180)
 		a\tx = a\x : a\tz = a\z
+		a\ent = CopyEntity(fox)
+		ShowEntity a\ent
 		If a\deer Then
-			a\ent = CopyEntity(walker)
-			ScaleEntity a\ent, 0.8, 0.6, 1.4
-			EntityColor a\ent, 140, 90, 50
-			Animate a\ent, 1, 0.5
+			ScaleEntity a\ent, 0.016, 0.016, 0.016
 			a\speed = 0.08
 		Else
-			a\ent = CreateSphere(6)
-			ScaleEntity a\ent, 0.25, 0.2, 0.35
-			EntityColor a\ent, 150, 130, 110
+			ScaleEntity a\ent, 0.009, 0.009, 0.009
 			a\speed = 0.06
 		EndIf
+		a\anim = -1
 		a\timer = JourneyRndInt(0, 200)
 	Next
 
@@ -324,9 +321,17 @@ Function ForestAnimalStep(a.ForestAnimal, px#, pz#)
 		EndIf
 	EndIf
 	y# = ForestGroundY(a\x, a\z)
-	If a\deer = False Then
-		If sp > 0 Then a\hop = a\hop + 18 Else a\hop = 0
-		y = y + 0.2 + Abs(Sin(a\hop)) * 0.3
+	; The animation follows what it does: look around (1), walk (2) or run (3).
+	If a\state = 2 Then
+		anim = 3
+	ElseIf sp > 0 Then
+		anim = 2
+	Else
+		anim = 1
+	EndIf
+	If anim <> a\anim Then
+		a\anim = anim
+		Animate a\ent, 1, 0.5 + (anim - 1) * 0.4, anim, 8
 	EndIf
 	PositionEntity a\ent, a\x, y, a\z
 	GameMapDot a\x, a\z, $C08040

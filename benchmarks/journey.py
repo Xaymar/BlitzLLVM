@@ -27,9 +27,12 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     unknown = [s for s in wanted if s not in segments]
     if unknown:
         parser.error("unknown segment %s, the segments are %s" % (", ".join(unknown), ", ".join(segments)))
-    # Wine has no dependable sound device for the original, and its DirectSound would time something else.
-    audio = not args.no_audio and (runner.llvm or platform.system() == "Windows")
-    env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_AUDIO": int(audio)}
+    # The journeys load glTF models, which only BlitzLLVM reads: they are for finding the weak spots of BlitzLLVM.
+    if not runner.llvm:
+        parser.error("the journeys need BlitzLLVM (they load glTF models); the original Blitz3D cannot run them")
+    audio = not args.no_audio
+    env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_AUDIO": int(audio),
+           "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
     if args.shots and args.shot_every:
