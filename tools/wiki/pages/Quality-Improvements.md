@@ -30,6 +30,8 @@ BlitzLLVM keeps up to 127 visible lights per camera. Every draw gets its own set
 * With [EntityLightChannel](EntityLightChannel) only the lights that share a channel with an entity are rated for it, so lights of other channels never use up one of its eight.
 * Planes, terrains and fullbright entities have no box and are not rated. They take the first eight lights that share a channel with them.
 
+In compatibility mode (`;#pragma compatibility`) only the first eight visible lights light anything, like in the original: the lights are taken in the order of the tree of entities, a light and then its children in the order they became children. Lights without a parent are taken by their handle, where the original takes them in the order they were made.
+
 A scene with eight lights or fewer is lit exactly as before. Batching does not suffer: draws that are the same in everything else still merge into one call, because each instance carries its own set of lights. Order and blending of see-through things are not changed.
 
 ## Large meshes

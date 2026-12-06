@@ -622,6 +622,34 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 	}
 }
 
+void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), void* user)
+{
+	for (uint32_t i = 0; i < entities.size; i++) {
+		if (!entities[i] || entities[i]->parent) {
+			continue;
+		}
+		// Depth first through the lists of children, without recursion: down to the first child, else on to the next sibling of the
+		// entity or of the nearest of its parents that has one, and done when that would leave the tree of this root.
+		const int root   = int(i) + 1;
+		int       handle = root;
+		while (handle) {
+			entity* e    = entities[uint32_t(handle) - 1];
+			bool    open = !e->hidden;
+			if (open && (e->kind == kind)) {
+				visit(handle, *e, user);
+			}
+			if (open && e->first_child) {
+				handle = e->first_child;
+				continue;
+			}
+			while ((handle != root) && !entities[uint32_t(handle) - 1]->next_sibling) {
+				handle = entities[uint32_t(handle) - 1]->parent;
+			}
+			handle = (handle == root) ? 0 : entities[uint32_t(handle) - 1]->next_sibling;
+		}
+	}
+}
+
 void bb::reset_movement(int handle)
 {
 	entity* e = get_entity(handle);
