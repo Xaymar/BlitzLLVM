@@ -78,6 +78,8 @@ target_sources(blitzrt PRIVATE
 	"source/graphics_vulkan.cpp"
 	"source/graphics_streaming.cpp"
 	"source/graphics_vulkan_memory.cpp"
+	"source/shader_cache.hpp"
+	"source/shader_cache.cpp"
 	"source/graphics_commands.cpp"
 	"source/graphics_draw2d.cpp"
 	"source/graphics_dds.cpp"
