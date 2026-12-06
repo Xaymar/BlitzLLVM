@@ -7,8 +7,9 @@ Const CI_STREET# = 30.0           ; streets every 30 units, from -CI_HALF to CI_
 Const CI_HALF# = 150.0
 Const CI_LINES = 11
 Global ci_camera, ci_step, ci_crowd, ci_echo, ci_grate
-Global ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls
+Global ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls
 Dim CityStallX#(63), CityStallZ#(63)
+Dim CityBooth(2), CityProp(5)
 
 Const CI_GUARD = 0, CI_BUYER = 1, CI_WANDER = 2, CI_MERCHANT = 3
 
@@ -58,6 +59,15 @@ Function CityGuardPoint(p.CityPerson)
 End Function
 
 Function CityHouse(x#, z#, w#, d#, plaster, roofs)
+	; Every third house is the tavern (a model, about 5 x 5 x 10 units at this scale).
+	If JourneyRndInt(0, 2) = 0 Then
+		t = CopyEntity(ci_tavern)
+		PositionEntity t, x, 0, z
+		TurnEntity t, 0, JourneyRndInt(0, 3) * 90, 0
+		ShowEntity t
+		ci_entities = ci_entities + 1
+		Return
+	EndIf
 	h# = BenchRnd(5, 9)
 	base = JourneyBox(0, x, 0, z, w, h, d, 230, 220, 200)
 	EntityTexture base, plaster
@@ -87,6 +97,8 @@ Function CityCreate()
 	EntityTexture ground, cobble
 	plaster = JourneyTexture(TEX_BRICK, 128)
 	wood = JourneyTexture(TEX_BARK, 64)
+	ci_tavern = JourneyModel("tavern.glb", False)
+	ScaleEntity ci_tavern, 0.55, 0.55, 0.55
 	roofs = CreateCone(4)
 	RotateMesh roofs, 0, 45, 0
 	EntityColor roofs, 150, 60, 45
@@ -108,7 +120,11 @@ Function CityCreate()
 		Next
 	Next
 
-	; The market: stalls in two rings, with a table, a canopy in a colour of its own and goods on the table.
+	; The market: stalls (three models) in two rings, facing the middle.
+
+	CityBooth(0) = JourneyModel("booth_food2.glb", False)
+	CityBooth(1) = JourneyModel("booth_wear.glb", False)
+	CityBooth(2) = JourneyModel("booth_game.glb", False)
 	ci_stalls = 0
 	For ring = 0 To 1
 		n = 8 + ring * 8
@@ -116,22 +132,11 @@ Function CityCreate()
 			a# = i * 360.0 / n + ring * 11
 			r# = 12 + ring * 12
 			x# = Sin(a) * r : z# = Cos(a) * r
-			stall = CreatePivot()
+			stall = CopyEntity(CityBooth(JourneyRndInt(0, 2)))
 			PositionEntity stall, x, 0, z
-			RotateEntity stall, 0, -a, 0
-			table = JourneyBox(stall, 0, 0, 0, 3, 1, 1.4, 140, 100, 60) : EntityTexture table, wood
-			For leg = 0 To 3
-				JourneyBox stall, ((leg And 1) * 2 - 1) * 1.4, 0, ((leg / 2) * 2 - 1) * 0.65, 0.12, 2.6, 0.12, 110, 80, 50
-			Next
-			canopy = JourneyBox(stall, 0, 2.6, 0, 3.4, 0.08, 1.8, JourneyRndInt(120, 255), JourneyRndInt(60, 200), JourneyRndInt(40, 160))
-			TurnEntity canopy, 8, 0, 0
-			For g = 1 To 10
-				good = CreateSphere(5, stall)
-				ScaleEntity good, 0.12, 0.12, 0.12
-				PositionEntity good, BenchRnd(-1.3, 1.3), 1.1, BenchRnd(-0.5, 0.5)
-				EntityColor good, JourneyRndInt(80, 255), JourneyRndInt(60, 220), JourneyRndInt(30, 120)
-			Next
-			ci_entities = ci_entities + 17
+			RotateEntity stall, 0, 180 - a, 0
+			ShowEntity stall
+			ci_entities = ci_entities + 1
 			; Where buyers stand: in front of the stall, towards the middle.
 			CityStallX(ci_stalls) = Sin(a) * (r - 2) : CityStallZ(ci_stalls) = Cos(a) * (r - 2)
 			ci_stalls = ci_stalls + 1
@@ -140,19 +145,27 @@ Function CityCreate()
 	crowd = CreatePivot()
 	JourneyEmit ci_crowd, crowd
 
-	; Props along the streets: barrels, crates, carts.
+	; Props along the streets (models): barrels, tables, carts, lamps, sign posts, flags.
 	JourneyLoading "Filling the streets...", 0.6
+
+	CityProp(0) = JourneyModel("barrel.glb", False)
+	CityProp(1) = JourneyModel("smallbarrel.glb", False)
+	CityProp(2) = JourneyModel("table.glb", False)
+	CityProp(3) = JourneyModel("cart.glb", False)
+	CityProp(4) = JourneyModel("lamp.glb", False)
+	CityProp(5) = JourneyModel("signpost.glb", False)
 	props = Int(8000 * JourneyScale) + 20
 	For i = 1 To props
 		line# = -CI_HALF + JourneyRndInt(1, CI_LINES - 2) * CI_STREET + BenchRnd(-3.6, 3.6) * (JourneyRndInt(0, 1) * 2 - 1)
 		along# = BenchRnd(-CI_HALF + 5, CI_HALF - 5)
 		If JourneyRndInt(0, 1) Then x# = line : z# = along Else x# = along : z# = line
 		If CityInMarket(x, z) = False Then
-			Select JourneyRndInt(0, 2)
-				Case 0 : e = CreateCylinder(8) : ScaleEntity e, 0.4, 0.55, 0.4 : PositionEntity e, x, 0.55, z : EntityTexture e, wood
-				Case 1 : e = JourneyBox(0, x, 0, z, 0.8, 0.8, 0.8, 160, 120, 80) : EntityTexture e, wood
-				Default : e = JourneyBox(0, x, 0.4, z, 1.4, 0.6, 2.4, 130, 90, 60) : EntityTexture e, wood
-			End Select
+			k = JourneyRndInt(0, 11)
+			If k > 5 Then k = k Mod 3
+			e = CopyEntity(CityProp(k))
+			PositionEntity e, x, 0, z
+			TurnEntity e, 0, BenchRnd(0, 360), 0
+			ShowEntity e
 			ci_entities = ci_entities + 1
 		EndIf
 	Next
