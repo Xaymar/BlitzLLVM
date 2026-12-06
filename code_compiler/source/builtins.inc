@@ -76,6 +76,7 @@
 		{ "FrontBuffer", "bb_front_buffer", 'i', "", 0, {}, false, "" },
 		{ "Flip", "bb_flip", 'v', "i", 0, { 1 }, false, "vwait" },
 		{ "SetGraphicsRefreshRate", "bb_set_graphics_refresh_rate", 'v', "f", 1, {}, false, "rate" },
+		{ "ShaderCacheFolder", "bb_shader_cache_folder", 'v', "s", 1, {}, false, "path" },
 		{ "GetGraphicsRefreshRate", "bb_get_graphics_refresh_rate", 'f', "", 0, {}, false, "" },
 		{ "Cls", "bb_cls", 'v', "", 0, {}, false, "" },
 		{ "Color", "bb_color", 'v', "iii", 3, {}, false, "red,green,blue" },
