@@ -39,4 +39,15 @@ namespace bb::d3dcompile {
 
 	// Compiles the source, or finds the bytecode in the cache. Thread safe.
 	result compile(request const& what);
+
+	// What a compiled shader reads (from its reflection): the name, the kind of register ('b' constant buffers, 't' textures and buffers,
+	// 's' samplers, 'u' unordered access views) and the register.
+	struct binding {
+		std::string name;
+		char        kind = 't';
+		int         reg  = 0;
+	};
+
+	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not.
+	bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error = nullptr);
 } // namespace bb::d3dcompile

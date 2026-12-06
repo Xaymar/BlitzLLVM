@@ -19,7 +19,6 @@
 #include <string>
 #include <vector>
 #include "graphics_internal.hpp"
-#include "shaders.inc"
 #include "environment.h"
 
 #ifdef _WIN32
@@ -272,8 +271,8 @@ namespace {
 		desc.push_stages = bb::rhi::stage_fragment;
 		layout           = bb::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader(bb_shader_vertex_fullscreen, sizeof(bb_shader_vertex_fullscreen));
-		bb::rhi::shader fs = create_shader(bb_shader_fragment_hdr, sizeof(bb_shader_fragment_hdr));
+		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		bb::rhi::shader fs = create_shader_source("hdr.bbs", 'f');
 		pipeline           = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
 		destroy_shader(vs);
 		destroy_shader(fs);

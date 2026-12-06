@@ -13,12 +13,15 @@
 #include <windows.h>
 // After windows.h, which it needs.
 #include <d3dcompiler.h>
+#include <d3d11shader.h>
 
 namespace bb::d3dcompile {
 namespace {
 	std::mutex  lock;
 	bool        tried    = false;
 	pD3DCompile function = nullptr;
+	using reflect_function = HRESULT(WINAPI*)(LPCVOID data, SIZE_T size, REFIID iid, void** reflector);
+	reflect_function reflect = nullptr;
 	std::string failure;
 	std::string identity; // Size and time of the DLL, for the keys of the cache.
 
@@ -39,6 +42,7 @@ namespace {
 			failure = "d3dcompiler_47.dll has no D3DCompile.";
 			return false;
 		}
+		reflect = reinterpret_cast<reflect_function>(reinterpret_cast<void*>(GetProcAddress(module, "D3DReflect")));
 		wchar_t path[MAX_PATH * 2];
 		DWORD   length = GetModuleFileNameW(module, path, DWORD(std::size(path)));
 		WIN32_FILE_ATTRIBUTE_DATA data;
@@ -151,5 +155,55 @@ result compile(request const& what)
 		shader_cache::store(key, out.bytecode.data(), out.bytecode.size());
 	}
 	return out;
+}
+bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error)
+{
+	out.clear();
+	{
+		std::lock_guard guard(lock);
+		if (!load() || !reflect) {
+			if (error) {
+				*error = reflect ? failure : "d3dcompiler_47.dll has no D3DReflect.";
+			}
+			return false;
+		}
+	}
+	// IID_ID3D11ShaderReflection of d3dcompiler_47 (the older DLLs have other ones).
+	static const GUID      iid       = { 0x8d536ca1, 0x0cca, 0x4956, { 0xa8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84 } };
+	ID3D11ShaderReflection* reflector = nullptr;
+	HRESULT                 hr        = reflect(bytecode.data(), bytecode.size(), iid, reinterpret_cast<void**>(&reflector));
+	if (FAILED(hr) || !reflector) {
+		if (error) {
+			char text[64];
+			std::snprintf(text, sizeof(text), "D3DReflect failed (0x%08lX).", static_cast<unsigned long>(hr));
+			*error = text;
+		}
+		return false;
+	}
+	D3D11_SHADER_DESC desc = {};
+	reflector->GetDesc(&desc);
+	for (UINT i = 0; i < desc.BoundResources; i++) {
+		D3D11_SHADER_INPUT_BIND_DESC bound = {};
+		if (FAILED(reflector->GetResourceBindingDesc(i, &bound))) {
+			continue;
+		}
+		binding entry;
+		entry.name = bound.Name ? bound.Name : "";
+		entry.reg  = int(bound.BindPoint);
+		switch (bound.Type) {
+		case D3D_SIT_CBUFFER: entry.kind = 'b'; break;
+		case D3D_SIT_SAMPLER: entry.kind = 's'; break;
+		case D3D_SIT_UAV_RWTYPED:
+		case D3D_SIT_UAV_RWSTRUCTURED:
+		case D3D_SIT_UAV_RWBYTEADDRESS:
+		case D3D_SIT_UAV_APPEND_STRUCTURED:
+		case D3D_SIT_UAV_CONSUME_STRUCTURED:
+		case D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER: entry.kind = 'u'; break;
+		default: entry.kind = 't'; break;
+		}
+		out.push_back(entry);
+	}
+	reflector->Release();
+	return true;
 }
 } // namespace bb::d3dcompile

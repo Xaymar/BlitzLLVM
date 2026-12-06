@@ -29,6 +29,7 @@
 #include "scene.hpp"
 #include "memory.h"
 #include "environment.h"
+#include "shader_text.hpp"
 
 #define GL_GLEXT_PROTOTYPES 1
 #include <SDL3/SDL_opengl.h>
@@ -41,6 +42,7 @@
 #include <bit>
 #include <condition_variable>
 #include <mutex>
+#include <deque>
 #include <new>
 #include <string>
 #include <unordered_map>
@@ -56,7 +58,7 @@
 	X(GenBuffers) X(DeleteBuffers) X(BindBuffer) X(BufferStorage) X(BufferData) X(BufferSubData) X(MapBufferRange) X(BindBufferBase) X(BindBufferRange) X(CopyBufferSubData) \
 	X(GenFramebuffers) X(DeleteFramebuffers) X(BindFramebuffer) X(FramebufferTexture2D) X(FramebufferTextureLayer) X(BlitFramebuffer) X(CreateShader) \
 	X(ShaderSource) X(CompileShader) X(GetShaderiv) X(GetShaderInfoLog) X(DeleteShader) X(CreateProgram) X(AttachShader) X(LinkProgram) X(GetProgramiv) \
-	X(GetProgramInfoLog) X(DeleteProgram) X(UseProgram) X(GetUniformLocation) X(Uniform1i) X(GetActiveUniform) X(GetProgramInterfaceiv) \
+	X(GetProgramInfoLog) X(DeleteProgram) X(UseProgram) X(GetUniformLocation) X(GetUniformiv) X(Uniform1i) X(GetActiveUniform) X(GetProgramInterfaceiv) \
 	X(GetProgramResourceName) X(UniformBlockBinding) X(ShaderStorageBlockBinding) X(GetActiveUniformBlockName) X(GenVertexArrays) X(DeleteVertexArrays) \
 	X(BindVertexArray) X(EnableVertexAttribArray) X(VertexAttribFormat) X(VertexAttribIFormat) X(VertexAttribBinding) X(BindVertexBuffer) X(DrawArraysInstancedBaseInstance) \
 	X(DrawElementsInstancedBaseVertexBaseInstance) X(DispatchCompute) X(MemoryBarrier) X(GenQueries) X(DeleteQueries) \
@@ -269,6 +271,15 @@ namespace bb::gfx {
 #include "shaders_opengl.inc"
 #undef BB_OPENGL_SHADER
 		};
+		// The shaders made from the sources of code_runtime/shaders (create_shader_source), after shader_sources: their texts and entries.
+		std::deque<std::string>   made_texts;
+		std::deque<shader_source> made_sources;
+
+		const shader_source& source_of(bb::rhi::shader shader)
+		{
+			size_t index = size_t(shader.id - 1);
+			return (index < std::size(shader_sources)) ? shader_sources[index] : made_sources[index - std::size(shader_sources)];
+		}
 
 		// The calls that wait for the end of the recording: each is a function and what it was called with, one after the other in tape.
 		// kept holds copies of the arrays that calls were given, until the calls are done.
@@ -599,7 +610,15 @@ namespace bb::gfx {
 				GLint  size = 0;
 				GLenum type = 0;
 				gl::GetActiveUniform(program.id, GLuint(i), sizeof(name), nullptr, &size, &type, name);
-				if (sscanf(name, "bb_t%u_%u_", &set, &place) == 2) {
+				bool sampler = (type == GL_SAMPLER_2D) || (type == GL_SAMPLER_2D_ARRAY) || (type == GL_SAMPLER_2D_MULTISAMPLE);
+				bool named   = sscanf(name, "bb_t%u_%u_", &set, &place) == 2;
+				if (!named && sampler) {
+					// A sampler of a shader of code_runtime/shaders has the unit of its set and binding (bb_opengl.h), which says where it is.
+					GLint unit = -1;
+					gl::GetUniformiv(program.id, gl::GetUniformLocation(program.id, name), &unit);
+					named = bb::shader_text::place_of('t', unit, set, place);
+				}
+				if (named) {
 					GLenum target = (type == GL_SAMPLER_2D_ARRAY) ? GL_TEXTURE_2D_ARRAY : ((type == GL_SAMPLER_2D_MULTISAMPLE) ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D);
 					uint32_t unit = uint32_t(program.textures.size());
 					if (unit >= unit_count) {
@@ -684,10 +703,10 @@ namespace bb::gfx {
 			gl_program* program = new gl_program();
 			program->id         = gl::CreateProgram();
 			GLuint shaders[2]   = {};
-			shaders[0]          = compile(shader_sources[first.id - 1], defines[0]);
+			shaders[0]          = compile(source_of(first), defines[0]);
 			gl::AttachShader(program->id, shaders[0]);
 			if (second) {
-				shaders[1] = compile(shader_sources[second.id - 1], defines[1]);
+				shaders[1] = compile(source_of(second), defines[1]);
 				gl::AttachShader(program->id, shaders[1]);
 			}
 			gl::LinkProgram(program->id);
@@ -696,7 +715,7 @@ namespace bb::gfx {
 			if (!ok) {
 				char log[1024] = "";
 				gl::GetProgramInfoLog(program->id, sizeof(log), nullptr, log);
-				fprintf(stderr, "OpenGL: the shaders %s and %s do not link:\n%s\n", shader_sources[first.id - 1].name, second ? shader_sources[second.id - 1].name : "(none)", log);
+				fprintf(stderr, "OpenGL: the shaders %s and %s do not link:\n%s\n", source_of(first).name, second ? source_of(second).name : "(none)", log);
 				fail("internal error: a pipeline was not accepted by the OpenGL driver.");
 			}
 			for (GLuint shader : shaders) {
@@ -705,7 +724,7 @@ namespace bb::gfx {
 				}
 			}
 			// The 3D vertex shader writes the distances to the clip planes of the camera (gl_ClipDistance[6]); the others write none.
-			if (strstr(shader_sources[first.id - 1].source, "gl_ClipDistance")) {
+			if (strstr(source_of(first).source, "gl_ClipDistance")) {
 				program->clip_distances = 6;
 			}
 			assign_bindings(*program);
@@ -1029,6 +1048,20 @@ namespace bb::gfx {
 				}
 			}
 			fail("internal error: a shader has no GLSL (tools/translate_shaders.py --opengl was not run after the shaders changed).");
+		}
+
+		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+		{
+			// The same source and defines give the same shader, so that programs made from it are shared (they are keyed by shader).
+			std::string text = bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines);
+			for (size_t i = 0; i < made_texts.size(); i++) {
+				if (made_texts[i] == text) {
+					return bb::rhi::shader{ uint64_t(std::size(shader_sources) + i + 1) };
+				}
+			}
+			made_texts.push_back(std::move(text));
+			made_sources.push_back({ name, 0, 0, stage, made_texts.back().c_str() });
+			return bb::rhi::shader{ uint64_t(std::size(shader_sources) + made_sources.size()) };
 		}
 
 		void destroy_shader(bb::rhi::shader)

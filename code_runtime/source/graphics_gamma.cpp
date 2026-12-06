@@ -18,7 +18,6 @@
 #include <algorithm>
 #include "graphics_internal.hpp"
 #include "palette_search.hpp"
-#include "shaders.inc"
 #include "environment.h"
 #include <vector>
 
@@ -220,8 +219,8 @@ namespace {
 		desc.push_stages = bb::rhi::stage_fragment;
 		palette_layout   = bb::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader(bb_shader_vertex_fullscreen, sizeof(bb_shader_vertex_fullscreen));
-		bb::rhi::shader fs = create_shader(bb_shader_fragment_palette, sizeof(bb_shader_fragment_palette));
+		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f', "#define BB_PALETTE 1\n");
 		palette_pipeline  = create_fullscreen_pipeline(vs, fs, palette_layout, bb::rhi::format::rgba8);
 		destroy_shader(vs);
 		destroy_shader(fs);
@@ -237,8 +236,8 @@ namespace {
 		desc.push_stages = bb::rhi::stage_fragment;
 		layout           = bb::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader(bb_shader_vertex_fullscreen, sizeof(bb_shader_vertex_fullscreen));
-		bb::rhi::shader fs = create_shader(bb_shader_fragment_gamma, sizeof(bb_shader_fragment_gamma));
+		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f');
 		pipeline          = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba8);
 		pipeline_float    = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
 		destroy_shader(vs);
