@@ -144,8 +144,11 @@ std::string blitz::compiler::string_constant(std::string const& text)
 		}
 	}
 	// The length is in front of the characters, like in the strings the runtime makes, and the value is where the characters begin.
+	// Bit 31 of the length marks a string that is all ASCII (BB_STRING_ASCII of the runtime), whose characters are bytes.
+	bool ascii = std::all_of(text.begin(), text.end(), [](char c) { return !(static_cast<unsigned char>(c) & 0x80); });
+	uint32_t    stored = uint32_t(text.size()) | (ascii ? 0x80000000u : 0u);
 	std::string layout = "<{ i32, [" + std::to_string(text.size() + 1) + " x i8] }>";
-	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << text.size() << ", [" << (text.size() + 1) << " x i8] c\"" << escaped
+	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << int32_t(stored) << ", [" << (text.size() + 1) << " x i8] c\"" << escaped
 			   << "\\00\" }>\n";
 	std::string value = "getelementptr inbounds (" + layout + ", ptr " + name + ", i32 0, i32 1)";
 	_strings[text]    = value;
