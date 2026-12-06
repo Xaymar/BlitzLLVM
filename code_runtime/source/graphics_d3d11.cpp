@@ -1620,8 +1620,8 @@ namespace bb::rhi::d3d11 {
 		{
 			if (!blit_pipeline_made) {
 				pipeline_desc desc;
-				desc.vs               = shader_named("bb_shader_vertex");
-				desc.fs               = shader_named("bb_shader_fragment");
+				desc.vs               = made_from_source("draw2d.bbs", 'v', nullptr);
+				desc.fs               = made_from_source("draw2d.bbs", 'f', nullptr);
 				desc.vertices         = vertex_layout::flat;
 				desc.attachment_count = 1;
 				desc.attachments[0].fmt = format::rgba8;
