@@ -4,7 +4,8 @@
 # Hand-written shader sources with a runtime glslang
 
 Status: being implemented for 2.2 ([#1021](https://github.com/Xaymar/BlitzLLVM/issues/1021)). Step 2 (the runtime compilers, the library and
-the cache) is in; no shader is compiled at runtime yet.
+the cache) is in. Step 3 compiles the 2D shaders and the full-screen passes at runtime; SMAA and the 3D shaders still come from
+`generate_shaders.py`.
 
 ## Why
 
@@ -189,6 +190,30 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - So the cache matters most for Direct3D 11: without it, a cold start compiles for seconds. Steps 3 to 6 compile on first use and the 3D
   variants on worker threads (several at once), and may use a lower optimisation level for the first start if the numbers then still ask
   for it.
+
+## As built in step 3
+
+- `code_runtime/shaders/` holds the preludes (`bb_glsl.h` for both GLSL targets, then `bb_vulkan.h` or `bb_opengl.h`, and `bb_d3d11.h`)
+  and the shaders: `draw2d.bbs` (the 2D vertex and fragment shader), `fullscreen.bbs`, `gamma.bbs` (gamma, and the palette with
+  `BB_PALETTE`), `dither.bbs` (Bayer and noise offsets, included by gamma), `hdr.bbs`, `oit_composite.bbs` (`BB_MODE` 0 to 3),
+  `oit_layer.bbs` (`BB_BINDING` 5 or 0) and `oit_resolve.bbs` (`BB_SLOTS` 4 or 8). One file holds both stages where a pass has both,
+  under `#ifdef BB_VERTEX` and `BB_FRAGMENT`.
+- `code_runtime/embed_shaders.cmake` puts them into the runtime as strings, with `#include "file"` replaced by the file.
+  `shader_text.cpp` joins version line, stage, defines, prelude and shader, and `bb::gfx::create_shader_source(file, stage, defines)`
+  is the RHI call that makes a shader from that; the old `create_shader(words)` stays for the shaders that are not ported yet.
+- Stage inputs and outputs are X-macro lists (`BB_VERTEX_INPUTS`, `BB_VARYINGS`, `BB_TARGETS`) followed by `BB_STAGE_IO`, and the body
+  is `BB_MAIN`. On Direct3D 11 the prelude makes the input and output structs from the lists (TEXCOORD semantics), copies them into
+  variables of the same names, and turns Y around in the vertex shader.
+- Push constants are `BB_PUSH_CONSTANTS ... BB_END_BLOCK` with plain members; a stage whose part does not start at 0 fills the start
+  with members it does not read, so the offsets are the same on all three backends (std430 push constants, std140 blocks on OpenGL,
+  constant buffer packing on Direct3D 11) as long as members are scalars and vectors.
+- Registers: every (set, binding) has fixed registers on Direct3D 11 (a table in `bb_d3d11.h` and the same one in `shader_text.cpp`),
+  the push constants are `b13` and the specialization constants will be `b12`. The backend asks `D3DReflect` which registers a
+  compiled shader reads and maps them back through the table, so there is no description file any more. OpenGL gives each texture
+  the unit of its `t` register with `layout(binding)`, which the backend reads back after linking; uniform blocks are named after their
+  set and binding as before.
+- Vulkan needs `blitzshaders` now: without it the backend reports itself as unable to start (renderer `auto` takes another one), and a
+  shader that does not compile ends the program with the messages of glslang.
 
 ## How the RHI changes
 
