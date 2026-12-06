@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
+const help = require('./help');
 
 let client;
 let projectItem; // Status bar item that shows the selected project
@@ -263,6 +264,73 @@ class BlitzDebugConfigurationProvider {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Help: F1 in a .bb file opens the page of the command under the cursor in the HTML help of the installation (docs/Help.md).
+////////////////////////////////////////////////////////////////////////////////
+let helpServer; // { root, url, close() } of the local server for the browser inside VS Code
+
+/** The help folder: blitz.help.path, then the installation folder, then the folder of blitzcc, then the extension's own. */
+function helpFolder() {
+  const configured = settings().get('help.path', '');
+  if (configured) return help.firstHelpFolder([settingPath(configured, undefined)]);
+  const candidates = [];
+  const installed = settings().get('installPath', '');
+  if (installed) candidates.push(...help.helpFoldersOf(installed));
+  const compilerPrefix = help.prefixOfProgram(findProgram('compiler.path', 'blitzcc').command);
+  if (compilerPrefix) candidates.push(...help.helpFoldersOf(compilerPrefix));
+  candidates.push(path.join(__dirname, '..', 'help'));
+  return help.firstHelpFolder(candidates);
+}
+
+/** The word under the cursor, or the selected text, of the active BlitzBasic editor. */
+function wordAtCursor() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== 'blitzbasic') return '';
+  if (!editor.selection.isEmpty) return editor.document.getText(editor.selection).trim();
+  const range = editor.document.getWordRangeAtPosition(editor.selection.active, /[A-Za-z_][A-Za-z0-9_]*[$%#]?/);
+  return range ? editor.document.getText(range) : '';
+}
+
+async function showHelp(word) {
+  const folder = helpFolder();
+  if (!folder) {
+    const choice = await vscode.window.showErrorMessage('The help of BlitzLLVM was not found. Set "blitz.installPath" or "blitz.help.path" to where BlitzLLVM is installed, or open the help online.', 'Open Online', 'Open Settings');
+    if (choice === 'Open Online') vscode.env.openExternal(vscode.Uri.parse('https://github.com/Xaymar/BlitzLLVM/wiki/Command-Index'));
+    else if (choice === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', 'blitz.help');
+    return;
+  }
+  const page = help.pageFor(folder, typeof word === 'string' ? word : wordAtCursor());
+  // The system browser opens the file itself, so the page keeps working after VS Code is closed. Not when VS Code runs remotely: the files are not on
+  // this computer then, so the browser gets the local server through VS Code's port forwarding instead.
+  if (settings().get('help.openIn', 'editor') === 'browser' && !vscode.env.remoteName) {
+    const [file, query] = page.split('?');
+    vscode.env.openExternal(vscode.Uri.file(path.join(folder, file)).with({ query: query || '' }));
+    return;
+  }
+  if (!helpServer || helpServer.root !== folder) {
+    if (helpServer) helpServer.close();
+    helpServer = undefined;
+    help.clearPageCache();
+    try {
+      helpServer = await help.serveHelp(folder);
+    } catch (error) {
+      vscode.window.showErrorMessage(`The help could not be served: ${error.message}`);
+      return;
+    }
+  }
+  const external = await vscode.env.asExternalUri(vscode.Uri.parse(helpServer.url + page));
+  if (settings().get('help.openIn', 'editor') === 'browser') {
+    vscode.env.openExternal(external);
+    return;
+  }
+  try {
+    // The built-in browser of VS Code (the integrated browser, or the older Simple Browser), in a tab beside the code.
+    await vscode.commands.executeCommand('simpleBrowser.show', external.toString(true), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false });
+  } catch (error) {
+    vscode.env.openExternal(external); // No built-in browser (disabled, or an editor based on VS Code without it)
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 function activate(context) {
   extensionContext = context;
   output = vscode.window.createOutputChannel('BlitzLLVM');
@@ -282,6 +350,9 @@ function activate(context) {
     vscode.commands.registerCommand('blitz.tidy', () => vscode.commands.executeCommand('editor.action.codeAction', { kind: 'source.fixAll.blitz', apply: 'first' })),
     vscode.commands.registerCommand('blitz.restartServer', () => restartServer(context)),
     vscode.commands.registerCommand('blitz.selectProject', selectProject),
+    vscode.commands.registerCommand('blitz.help', showHelp),
+    vscode.commands.registerCommand('blitz.help.index', () => showHelp('')),
+    { dispose: () => helpServer && helpServer.close() },
     vscode.tasks.registerTaskProvider('blitz', new BlitzTaskProvider()),
     vscode.debug.registerDebugConfigurationProvider('blitz', new BlitzDebugConfigurationProvider()),
     vscode.workspace.onDidChangeConfiguration((event) => {

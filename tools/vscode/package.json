@@ -33,7 +33,7 @@
 	],
 	"scripts": {
 		"package": "vsce package",
-		"test": "node test/lsp_smoke.js"
+		"test": "node test/help_test.js && node test/help_command_test.js && node test/lsp_smoke.js"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^9.0.1"
@@ -156,8 +156,28 @@
 					"default": "build/blitz",
 					"markdownDescription": "Where `Build` puts the programs, relative to the workspace folder, with a folder `debug` or `release` in it."
 				},
-				"blitz.trace.server": {
+				"blitz.help.openIn": {
 					"order": 9,
+					"type": "string",
+					"enum": [
+						"editor",
+						"browser"
+					],
+					"enumDescriptions": [
+						"A tab of the browser built into VS Code, beside the code.",
+						"The browser of the system."
+					],
+					"default": "editor",
+					"markdownDescription": "Where F1 (*Blitz: Open the Help for the Word at the Cursor*) opens the HTML help of the installation."
+				},
+				"blitz.help.path": {
+					"order": 10,
+					"type": "string",
+					"default": "",
+					"markdownDescription": "The folder of the HTML help (the one with `index.html` and `commands/`). Empty: `help` or `share/doc/blitzllvm/help` of `blitz.installPath`, else of the installation that `blitzcc` is in."
+				},
+				"blitz.trace.server": {
+					"order": 11,
 					"type": "string",
 					"enum": [
 						"off",
@@ -209,6 +229,23 @@
 				"command": "blitz.restartServer",
 				"title": "Restart the Language Server",
 				"category": "Blitz"
+			},
+			{
+				"command": "blitz.help",
+				"title": "Open the Help for the Word at the Cursor",
+				"category": "Blitz"
+			},
+			{
+				"command": "blitz.help.index",
+				"title": "Open the Help",
+				"category": "Blitz"
+			}
+		],
+		"keybindings": [
+			{
+				"command": "blitz.help",
+				"key": "f1",
+				"when": "editorTextFocus && editorLangId == blitzbasic"
 			}
 		],
 		"menus": {
