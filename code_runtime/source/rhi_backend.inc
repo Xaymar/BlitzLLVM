@@ -115,6 +115,8 @@ BB_GFX_CALL(bb::gfx::gpu_image, create_image_again, (const bb::gfx::image_recipe
 BB_GFX_CALL(bool, image_can_move, (const bb::gfx::gpu_image& img), (img))
 BB_GFX_CALL(bool, move_image, (bb::gfx::gpu_image& img, uint64_t destination_handle), (img, destination_handle))
 BB_GFX_CALL(bb::rhi::shader, create_shader, (const unsigned int* words, size_t size), (words, size))
+// A shader of code_runtime/shaders (shader_text.hpp): the file, the stage ('v', 'f' or 'c') and "#define NAME VALUE" lines (or null).
+BB_GFX_CALL(bb::rhi::shader, create_shader_source, (const char* name, char stage, const char* defines), (name, stage, defines))
 BB_GFX_CALL(void, destroy_shader, (bb::rhi::shader shader), (shader))
 BB_GFX_CALL(void, generate_mips, (bb::gfx::gpu_image& image, bb::rhi::image_state from), (image, from))
 BB_GFX_CALL(bool, compressed_supported, (bb::gfx::block_format format), (format))

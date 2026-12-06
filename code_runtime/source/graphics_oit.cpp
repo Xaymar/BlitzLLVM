@@ -17,7 +17,6 @@
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
 #include "graphics_internal.hpp"
-#include "shaders.inc"
 #include "environment.h"
 #include <map>
 
@@ -105,15 +104,16 @@ namespace {
 		}
 		create_set_layout();
 		bb::rhi::pipeline* made = composites[format];
-		bb::rhi::shader vs = create_shader(bb_shader_vertex_fullscreen, sizeof(bb_shader_vertex_fullscreen));
+		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		const bool          eight    = (oit_slots() == 8);
-		const unsigned int* codes[7] = { bb_shader_fragment_oit_composite0, bb_shader_fragment_oit_composite1, bb_shader_fragment_oit_composite2, bb_shader_fragment_oit_composite3, eight ? bb_shader_fragment_oit_resolve8 : bb_shader_fragment_oit_resolve4, bb_shader_fragment_oit_layer, bb_shader_fragment_oit_accumulated };
-		const size_t        sizes[7] = { sizeof(bb_shader_fragment_oit_composite0), sizeof(bb_shader_fragment_oit_composite1), sizeof(bb_shader_fragment_oit_composite2), sizeof(bb_shader_fragment_oit_composite3), eight ? sizeof(bb_shader_fragment_oit_resolve8) : sizeof(bb_shader_fragment_oit_resolve4), sizeof(bb_shader_fragment_oit_layer), sizeof(bb_shader_fragment_oit_accumulated) };
+		// The shader of each mode: the four composites, the resolve of the slots, a layer of depth peeling and the accumulated layers.
+		const char* files[7]   = { "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs" };
+		const char* defines[7] = { "#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n" };
 		for (int mode = 0; mode < 7; mode++) {
 			if (((mode == 4) && !oit_slots()) || ((mode >= 5) && !oit_peel())) {
 				continue;
 			}
-			bb::rhi::shader        fs = create_shader(codes[mode], sizes[mode]);
+			bb::rhi::shader        fs = create_shader_source(files[mode], 'f', defines[mode]);
 			bb::rhi::pipeline_desc desc;
 			desc.vs                  = vs;
 			desc.fs                  = fs;

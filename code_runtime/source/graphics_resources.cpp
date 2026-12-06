@@ -20,8 +20,6 @@
 #include <math.h>
 #include <vector>
 
-#include "shaders.inc"
-
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
@@ -1355,8 +1353,8 @@ namespace bb::gfx {
 
 		g.buffer_format = pick_buffer_format(g.requested_depth, g.buffer_depth);
 
-		bb::rhi::shader vs = create_shader(bb_shader_vertex, sizeof(bb_shader_vertex));
-		bb::rhi::shader fs = create_shader(bb_shader_fragment, sizeof(bb_shader_fragment));
+		bb::rhi::shader vs = create_shader_source("draw2d.bbs", 'v');
+		bb::rhi::shader fs = create_shader_source("draw2d.bbs", 'f');
 		g.triangles       = create_flat_pipeline(vs, fs, bb::rhi::topology::triangles, g.layout);
 		g.lines           = create_flat_pipeline(vs, fs, bb::rhi::topology::lines, g.layout);
 		destroy_shader(vs);
