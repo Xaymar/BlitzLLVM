@@ -97,7 +97,7 @@ namespace {
 		}
 		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
 		{
-			return zlib_decompress(src, length, dst, size); // The function that DecompressBank uses.
+			return zlib_decompress(zlib_ng(""), src, length, dst, size); // The function that DecompressBank uses.
 		}
 	};
 
