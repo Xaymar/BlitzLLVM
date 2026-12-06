@@ -298,6 +298,14 @@ namespace bb::gfx {
 		}
 	}
 
+	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba)
+	{
+		image_entry* e = image_of(handle);
+		if (e && active()) {
+			write_pixels(e->image, x, y, w, h, rgba);
+		}
+	}
+
 	static image_entry* need_image(int32_t handle, const char* what)
 	{
 		image_entry* e = image_of(handle);
