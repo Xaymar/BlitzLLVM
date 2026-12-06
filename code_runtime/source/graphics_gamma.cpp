@@ -42,6 +42,7 @@ namespace {
 	uint8_t         palette[256][3];
 	bool            palette_ready   = false;
 	bool            palette_changed = true; // The lookup texture does not have the palette yet.
+	bool            palette_dirty = true;   // The palette changed since palette_prepare looked at it.
 	vector3 palette_steps;       // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
 	bb::rhi::pipeline_layout palette_layout;
 	bb::rhi::pipeline palette_pipeline;
@@ -89,6 +90,7 @@ namespace {
 			palette[i][1] = uint8_t((((i >> 2) & 7) * 255 + 3) / 7);
 			palette[i][2] = uint8_t(((i & 3) * 255 + 1) / 3);
 		}
+		palette_dirty = true;
 	}
 
 	void palette_prepare()
@@ -97,6 +99,10 @@ namespace {
 			palette_ready = true;
 			default_palette();
 		}
+		if (!palette_dirty) {
+			return;
+		}
+		palette_dirty = false;
 		// The noise of a channel is the average gap between the values it has: a palette with 8 values of red has gaps of 36.4.
 		for (int c = 0; c < 3; c++) {
 			bool seen[256] = {};
@@ -623,6 +629,7 @@ void bb_graphics_palette(const char* file)
 				memcpy(palette[y * 16 + x], row + x * 4, 3);
 			}
 		}
+		palette_dirty = true;
 		SDL_DestroySurface(rgba);
 	}
 	palette_prepare();
