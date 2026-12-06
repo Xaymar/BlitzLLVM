@@ -1,15 +1,28 @@
-; RPG segment 3, the city: a crowded medieval town. Houses in blocks between the streets, a market square full of stalls, and hundreds
+; RPG segment 3, the city: a crowded medieval town. Houses between maze-like streets, a market square full of stalls, and hundreds
 ; of walkers with skinned meshes: guards on patrol, buyers who walk from stall to stall and stop to buy, people walking the streets, and
 ; merchants behind their stalls. The player comes in through the gate, crosses the market, buys a helmet at a stall (a trade window in
 ; the UI) and walks into an alley to a sewer grate. A reverb on everything and an echo in the alley (BlitzLLVM; the original plays dry).
 
-Const CI_STREET# = 30.0           ; streets every 30 units, from -CI_HALF to CI_HALF
-Const CI_HALF# = 150.0
-Const CI_LINES = 11
+; The town is a grid of 31 x 31 cells of 10 units. A maze (depth-first, with some extra openings so that streets form loops) decides
+; which cells are streets; the rest are buildings, one cell or merged into blocks of 2 cells or 2 x 2. A market square in the middle,
+; a ring road around it, an avenue from the west gate through the market to the east, and a dead-end alley with the sewer grate.
+; Props, carts and street stalls stand against the house walls, beside the streets, never in them.
+Const CI_N = 31, CI_MID = 15
+Const CI_CELL# = 10.0
+Const CI_HALF# = 155.0
+Const CI_MARKET = 3                ; the market: cells up to 3 from the middle; the ring road at 4
+Const CI_ALLEYX = 25, CI_ALLEYZ0 = 16, CI_ALLEYZ1 = 20
+Const CI_EDGEMAX = 4095
 Global ci_camera, ci_step, ci_crowd, ci_echo, ci_grate
-Global ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls
+Global ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls, ci_houses, ci_props, ci_streets
 Dim CityStallX#(63), CityStallZ#(63)
 Dim CityBooth(2), CityProp(5)
+Dim CiCell(CI_N - 1, CI_N - 1)     ; 0 street, 1 building, 2 building that has its house already
+Dim CiBig(CI_N - 1, CI_N - 1)      ; a cart or stall stands in this street cell already
+Dim CiStack(CI_N * CI_N)
+Dim CiStreetI(CI_N * CI_N), CiStreetJ(CI_N * CI_N)
+Dim CiEdgeI(CI_EDGEMAX), CiEdgeJ(CI_EDGEMAX), CiEdgeD(CI_EDGEMAX)
+Dim CiDirX(3), CiDirZ(3)
 
 Const CI_GUARD = 0, CI_BUYER = 1, CI_WANDER = 2, CI_MERCHANT = 3
 
@@ -17,39 +30,108 @@ Type CityPerson
 	Field ent, role
 	Field x#, z#, tx#, tz#, speed#
 	Field wait, stall, waypoint, moving
+	Field ci, cj, pi, pj, lane#
 End Type
 
-; The nearest street line to v.
-Function CityLine#(v#)
-	Return -CI_HALF + Floor((v + CI_HALF) / CI_STREET + 0.5) * CI_STREET
+; The middle of cell i (on either axis).
+Function CiPos#(i)
+	Return -CI_HALF + (i + 0.5) * CI_CELL
 End Function
 
-Function CityInMarket(x#, z#)
-	Return Abs(x) < CI_STREET And Abs(z) < CI_STREET
+Function CiStreet(i, j)
+	If i < 0 Or j < 0 Or i >= CI_N Or j >= CI_N Then Return False
+	Return CiCell(i, j) = 0
 End Function
 
-; The next crossing for someone walking the streets from x, z: one of the neighbouring crossings, inside the town.
-Function CityNextCrossing(p.CityPerson)
-	For tries = 1 To 4
-		dir = JourneyRndInt(0, 3)
-		tx# = CityLine(p\x) : tz# = CityLine(p\z)
-		Select dir
-			Case 0 : tx = tx + CI_STREET
-			Case 1 : tx = tx - CI_STREET
-			Case 2 : tz = tz + CI_STREET
-			Case 3 : tz = tz - CI_STREET
-		End Select
-		If Abs(tx) <= CI_HALF - CI_STREET And Abs(tz) <= CI_HALF - CI_STREET Then
-			p\tx = tx : p\tz = tz
-			Return
+Function CiInMarket(i, j)
+	Return Abs(i - CI_MID) <= CI_MARKET And Abs(j - CI_MID) <= CI_MARKET
+End Function
+
+; The maze: nodes on odd cells, walls between them on the cells in between.
+Function CityMaze()
+	CiDirX(0) = 1 : CiDirZ(0) = 0 : CiDirX(1) = -1 : CiDirZ(1) = 0
+	CiDirX(2) = 0 : CiDirZ(2) = 1 : CiDirX(3) = 0 : CiDirZ(3) = -1
+	For j = 0 To CI_N - 1
+		For i = 0 To CI_N - 1
+			CiCell(i, j) = 1 : CiBig(i, j) = False
+		Next
+	Next
+	CiCell(1, 1) = 0
+	sp = 1 : CiStack(0) = 1 * CI_N + 1
+	While sp > 0
+		top = CiStack(sp - 1)
+		ci = top Mod CI_N : cj = top / CI_N
+		; The unvisited neighbouring nodes, in a random order: try from a random direction onwards.
+		d0 = JourneyRndInt(0, 3)
+		moved = False
+		For t = 0 To 3
+			d = (d0 + t) Mod 4
+			ni = ci + CiDirX(d) * 2 : nj = cj + CiDirZ(d) * 2
+			If moved = False And ni >= 1 And nj >= 1 And ni <= CI_N - 2 And nj <= CI_N - 2 Then
+				If CiCell(ni, nj) = 1 Then
+					CiCell(ci + CiDirX(d), cj + CiDirZ(d)) = 0
+					CiCell(ni, nj) = 0
+					CiStack(sp) = nj * CI_N + ni : sp = sp + 1
+					moved = True
+				EndIf
+			EndIf
+		Next
+		If moved = False Then sp = sp - 1
+	Wend
+	; Extra openings, so that the streets form loops and the town is not one long corridor.
+	For j = 1 To CI_N - 2
+		For i = 1 To CI_N - 2
+			If ((i + j) And 1) = 1 And CiCell(i, j) = 1 Then
+				If JourneyRndInt(0, 99) < 18 Then CiCell(i, j) = 0
+			EndIf
+		Next
+	Next
+	; The market and the ring road around it.
+	For j = CI_MID - CI_MARKET - 1 To CI_MID + CI_MARKET + 1
+		For i = CI_MID - CI_MARKET - 1 To CI_MID + CI_MARKET + 1
+			CiCell(i, j) = 0
+		Next
+	Next
+	; The avenue from the west gate to the east, and the alley to the grate with houses on both sides and at its end.
+	For i = 0 To CI_ALLEYX
+		CiCell(i, CI_MID) = 0
+	Next
+	For j = CI_ALLEYZ0 To CI_ALLEYZ1 + 1
+		CiCell(CI_ALLEYX - 1, j) = 1 : CiCell(CI_ALLEYX + 1, j) = 1
+		If j <= CI_ALLEYZ1 Then CiCell(CI_ALLEYX, j) = 0 Else CiCell(CI_ALLEYX, j) = 1
+	Next
+	; The streets outside the market, where walkers start.
+	ci_streets = 0
+	For j = 0 To CI_N - 1
+		For i = 0 To CI_N - 1
+			If CiCell(i, j) = 0 And CiInMarket(i, j) = False Then
+				CiStreetI(ci_streets) = i : CiStreetJ(ci_streets) = j : ci_streets = ci_streets + 1
+			EndIf
+		Next
+	Next
+End Function
+
+; The next cell for someone walking the streets: a neighbouring street cell, not back where they came from unless it is a dead end.
+Function CityNextCell(p.CityPerson)
+	d0 = JourneyRndInt(0, 3)
+	ni = p\pi : nj = p\pj
+	For t = 0 To 3
+		d = (d0 + t) Mod 4
+		i = p\ci + CiDirX(d) : j = p\cj + CiDirZ(d)
+		If CiStreet(i, j) And (i <> p\pi Or j <> p\pj) Then
+			ni = i : nj = j
+			Exit
 		EndIf
 	Next
-	p\tx = 0 : p\tz = 0
+	dx = ni - p\ci : dz = nj - p\cj
+	p\pi = p\ci : p\pj = p\cj : p\ci = ni : p\cj = nj
+	; Keep to one side of the street: the lane is across the direction of walking.
+	p\tx = CiPos(ni) - dz * p\lane : p\tz = CiPos(nj) + dx * p\lane
 End Function
 
-; The guards walk the ring of streets around the market: waypoint 0 to 7.
+; The guards walk the ring road around the market.
 Function CityGuardPoint(p.CityPerson)
-	r# = CI_STREET * 2
+	r# = (CI_MARKET + 1) * CI_CELL
 	Select p\waypoint Mod 4
 		Case 0 : p\tx = -r : p\tz = -r
 		Case 1 : p\tx = r : p\tz = -r
@@ -58,9 +140,11 @@ Function CityGuardPoint(p.CityPerson)
 	End Select
 End Function
 
-Function CityHouse(x#, z#, w#, d#, plaster, roofs)
-	; Every third house is the tavern (a model, about 5 x 5 x 10 units at this scale).
-	If JourneyRndInt(0, 2) = 0 Then
+; A house on cells i, j to i + w - 1, j + d - 1. One-cell houses are the tavern one time in three.
+Function CityHouse(i, j, w, d, plaster, roofs)
+	x# = (CiPos(i) + CiPos(i + w - 1)) / 2 : z# = (CiPos(j) + CiPos(j + d - 1)) / 2
+	ci_houses = ci_houses + 1
+	If w = 1 And d = 1 And JourneyRndInt(0, 2) = 0 Then
 		t = CopyEntity(ci_tavern)
 		PositionEntity t, x, 0, z
 		TurnEntity t, 0, JourneyRndInt(0, 3) * 90, 0
@@ -68,15 +152,53 @@ Function CityHouse(x#, z#, w#, d#, plaster, roofs)
 		ci_entities = ci_entities + 1
 		Return
 	EndIf
-	h# = BenchRnd(5, 9)
-	base = JourneyBox(0, x, 0, z, w, h, d, 230, 220, 200)
+	sw# = w * CI_CELL - 0.6 : sd# = d * CI_CELL - 0.6
+	h# = BenchRnd(5, 8) + (w + d - 2) * 2
+	base = JourneyBox(0, x, 0, z, sw, h, sd, 230, 220, 200)
 	EntityTexture base, plaster
 	beam = JourneyBox(base, 0, 0.1, 0, 1.01, 0.08, 1.01, 90, 60, 40)
 	roof = CopyEntity(roofs)
 	PositionEntity roof, x, h + 2, z
-	ScaleEntity roof, w * 0.75, 2.5, d * 0.75
+	ScaleEntity roof, sw * 0.75, 2.5, sd * 0.75
 	ShowEntity roof
 	ci_entities = ci_entities + 3
+End Function
+
+; A copy of a prop model against a wall: c + n * depth + t * along, facing the street (turned by extra degrees).
+Function CityPlace(src, i, j, dir, along#, depth#, extra#)
+	nx# = CiDirX(dir) : nz# = CiDirZ(dir)
+	e = CopyEntity(src)
+	PositionEntity e, CiPos(i) + nx * depth - nz * along, 0, CiPos(j) + nz * depth + nx * along
+	RotateEntity e, 0, -ATan2(-nx, -nz) + extra, 0
+	ShowEntity e
+	ci_entities = ci_entities + 1 : ci_props = ci_props + 1
+	Return e
+End Function
+
+; What stands along one house wall of a street cell: a row of barrels, tables, a lamp and a sign post, a cart, a stall or nothing.
+Function CityDressWall(i, j, dir)
+	theme = JourneyRndInt(0, 9)
+	If (theme = 7 Or theme = 8) And CiBig(i, j) Then theme = JourneyRndInt(0, 6)
+	Select theme
+		Case 0, 1, 2, 3
+			For k = 0 To 4
+				CityPlace CityProp(k And 1), i, j, dir, -4 + k * 2, 4.2, BenchRnd(0, 360)
+				If JourneyRndInt(0, 2) > 0 Then CityPlace CityProp(1), i, j, dir, -4 + k * 2, 3.0, BenchRnd(0, 360)
+			Next
+		Case 4, 5
+			CityPlace CityProp(2), i, j, dir, -2.5, 3.8, 0
+			CityPlace CityProp(2), i, j, dir, 2.5, 3.8, 0
+			CityPlace CityProp(1), i, j, dir, 0, 4.4, BenchRnd(0, 360)
+		Case 6
+			CityPlace CityProp(4), i, j, dir, -3, 4.4, 0
+			CityPlace CityProp(5), i, j, dir, 3, 4.2, 0
+		Case 7
+			CityPlace CityProp(3), i, j, dir, 0, 3.2, 90
+			CiBig(i, j) = True
+		Case 8
+			CityPlace CityBooth(JourneyRndInt(0, 2)), i, j, dir, 0, 2.6, 0
+			CiBig(i, j) = True
+	End Select
 End Function
 
 Function CityCreate()
@@ -104,18 +226,32 @@ Function CityCreate()
 	EntityColor roofs, 150, 60, 45
 	HideEntity roofs
 
-	; Houses: blocks between the streets, four houses each, but none on the market square and an alley in the block at the far side.
-	ci_entities = 0
-	For bz = 0 To CI_LINES - 2
-		JourneyLoading "Building the town...", 0.1 + 0.4 * bz / (CI_LINES - 1)
-		For bx = 0 To CI_LINES - 2
-			cx# = -CI_HALF + (bx + 0.5) * CI_STREET : cz# = -CI_HALF + (bz + 0.5) * CI_STREET
-			If CityInMarket(cx, cz) = False Then
-				For q = 0 To 3
-					If (bx = CI_LINES - 3 And bz = 6 And (q And 1) = 0) = False Then
-						If JourneyScale >= 0.3 Or q < 2 Then CityHouse cx + ((q And 1) * 2 - 1) * 5.5, cz + ((q / 2) * 2 - 1) * 5.5, 9.5, 9.5, plaster, roofs
+	; The maze of streets, then houses on the other cells: some merged into blocks of 2 or 2 x 2 cells.
+	JourneyLoading "Laying out the streets...", 0.1
+	CityMaze()
+	ci_entities = 0 : ci_houses = 0
+	For j = 0 To CI_N - 1
+		JourneyLoading "Building the town...", 0.15 + 0.35 * j / CI_N
+		For i = 0 To CI_N - 1
+			If CiCell(i, j) = 1 Then
+				w = 1 : d = 1
+				If JourneyRndInt(0, 99) < 40 And i + 1 < CI_N And j + 1 < CI_N Then
+					If CiCell(i + 1, j) = 1 And CiCell(i, j + 1) = 1 And CiCell(i + 1, j + 1) = 1 Then w = 2 : d = 2
+				EndIf
+				If w = 1 And JourneyRndInt(0, 1) = 0 Then
+					If i + 1 < CI_N Then
+						If CiCell(i + 1, j) = 1 Then w = 2
 					EndIf
+					If w = 1 And j + 1 < CI_N Then
+						If CiCell(i, j + 1) = 1 Then d = 2
+					EndIf
+				EndIf
+				For dj = 0 To d - 1
+					For di = 0 To w - 1
+						CiCell(i + di, j + dj) = 2
+					Next
 				Next
+				CityHouse i, j, w, d, plaster, roofs
 			EndIf
 		Next
 	Next
@@ -132,48 +268,57 @@ Function CityCreate()
 			a# = i * 360.0 / n + ring * 11
 			r# = 12 + ring * 12
 			x# = Sin(a) * r : z# = Cos(a) * r
-			stall = CopyEntity(CityBooth(JourneyRndInt(0, 2)))
-			PositionEntity stall, x, 0, z
-			RotateEntity stall, 0, 180 - a, 0
-			ShowEntity stall
-			ci_entities = ci_entities + 1
-			; Where buyers stand: in front of the stall, towards the middle.
-			CityStallX(ci_stalls) = Sin(a) * (r - 2) : CityStallZ(ci_stalls) = Cos(a) * (r - 2)
-			ci_stalls = ci_stalls + 1
+			; The outer ring leaves gaps where the avenue comes in and goes out.
+			If ring = 0 Or Abs(z) >= 8 Then
+				stall = CopyEntity(CityBooth(JourneyRndInt(0, 2)))
+				PositionEntity stall, x, 0, z
+				RotateEntity stall, 0, 180 - a, 0
+				ShowEntity stall
+				ci_entities = ci_entities + 1
+				; Where buyers stand: in front of the stall, towards the middle.
+				CityStallX(ci_stalls) = Sin(a) * (r - 2) : CityStallZ(ci_stalls) = Cos(a) * (r - 2)
+				ci_stalls = ci_stalls + 1
+			EndIf
 		Next
 	Next
 	crowd = CreatePivot()
 	JourneyEmit ci_crowd, crowd
 
-	; Props along the streets (models): barrels, tables, carts, lamps, sign posts, flags.
+	; Props along the streets (models), against the house walls: barrels, tables, carts, lamps, sign posts and street stalls. Every wall
+	; of a street cell outside the market gets one theme, in a random order, until there are enough props for the scale.
 	JourneyLoading "Filling the streets...", 0.6
-
 	CityProp(0) = JourneyModel("barrel.glb", False)
 	CityProp(1) = JourneyModel("smallbarrel.glb", False)
 	CityProp(2) = JourneyModel("table.glb", False)
 	CityProp(3) = JourneyModel("cart.glb", False)
 	CityProp(4) = JourneyModel("lamp.glb", False)
 	CityProp(5) = JourneyModel("signpost.glb", False)
+	edges = 0
+	For s = 0 To ci_streets - 1
+		i = CiStreetI(s) : j = CiStreetJ(s)
+		For d = 0 To 3
+			; Not at the gate, where the walk starts.
+			If CiStreet(i + CiDirX(d), j + CiDirZ(d)) = False And edges <= CI_EDGEMAX And (i > 1 Or j <> CI_MID) Then
+				CiEdgeI(edges) = i : CiEdgeJ(edges) = j : CiEdgeD(edges) = d : edges = edges + 1
+			EndIf
+		Next
+	Next
+	For e = edges - 1 To 1 Step -1
+		k = JourneyRndInt(0, e)
+		t = CiEdgeI(e) : CiEdgeI(e) = CiEdgeI(k) : CiEdgeI(k) = t
+		t = CiEdgeJ(e) : CiEdgeJ(e) = CiEdgeJ(k) : CiEdgeJ(k) = t
+		t = CiEdgeD(e) : CiEdgeD(e) = CiEdgeD(k) : CiEdgeD(k) = t
+	Next
 	props = Int(8000 * JourneyScale) + 20
-	For i = 1 To props
-		line# = -CI_HALF + JourneyRndInt(1, CI_LINES - 2) * CI_STREET + BenchRnd(-3.6, 3.6) * (JourneyRndInt(0, 1) * 2 - 1)
-		along# = BenchRnd(-CI_HALF + 5, CI_HALF - 5)
-		If JourneyRndInt(0, 1) Then x# = line : z# = along Else x# = along : z# = line
-		If CityInMarket(x, z) = False Then
-			k = JourneyRndInt(0, 11)
-			If k > 5 Then k = k Mod 3
-			e = CopyEntity(CityProp(k))
-			PositionEntity e, x, 0, z
-			TurnEntity e, 0, BenchRnd(0, 360), 0
-			ShowEntity e
-			ci_entities = ci_entities + 1
-		EndIf
+	ci_props = 0
+	For e = 0 To edges - 1
+		If ci_props < props Then CityDressWall CiEdgeI(e), CiEdgeJ(e), CiEdgeD(e)
 	Next
 
 	; The grate in the alley.
 	metal = JourneyTexture(TEX_METAL, 32)
 	ci_grate = CreatePivot()
-	PositionEntity ci_grate, CI_HALF - 2 * CI_STREET + 3, 0.02, -CI_HALF + 6.5 * CI_STREET
+	PositionEntity ci_grate, CiPos(CI_ALLEYX), 0.02, CiPos(CI_ALLEYZ1)
 	g = JourneyBox(ci_grate, 0, 0, 0, 1.6, 0.06, 1.6, 90, 90, 100) : EntityTexture g, metal
 	JourneyBox 0, EntityX(ci_grate), -0.6, EntityZ(ci_grate), 1.5, 0.6, 1.5, 5, 5, 5
 
@@ -205,8 +350,11 @@ Function CityCreate()
 		Else
 			p\role = CI_WANDER
 			JourneyTint p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
-			p\x = CityLine(BenchRnd(-CI_HALF + CI_STREET, CI_HALF - CI_STREET)) : p\z = BenchRnd(-CI_HALF + CI_STREET, CI_HALF - CI_STREET)
-			CityNextCrossing p
+			s = JourneyRndInt(0, ci_streets - 1)
+			p\ci = CiStreetI(s) : p\cj = CiStreetJ(s) : p\pi = p\ci : p\pj = p\cj
+			p\lane = BenchRnd(-2.5, 2.5)
+			p\x = CiPos(p\ci) + BenchRnd(-2, 2) : p\z = CiPos(p\cj) + BenchRnd(-2, 2)
+			CityNextCell p
 			p\speed = BenchRnd(0.05, 0.08)
 		EndIf
 		p\moving = -1
@@ -233,11 +381,11 @@ Function CityCreate()
 	PathKey 0.36, -18, 1.7, -8, -150, 5
 	PathLook 0.40, CityStallX(1) * 0.8, 1.7, CityStallZ(1) * 0.8, CityStallX(1) * 1.2, 1.0, CityStallZ(1) * 1.2
 	PathLook 0.52, CityStallX(1) * 0.8, 1.7, CityStallZ(1) * 0.8, CityStallX(1) * 1.2, 1.0, CityStallZ(1) * 1.2
-	PathKey 0.60, 10, 1.7, CI_STREET, -90, 0
-	PathKey 0.74, CI_HALF - 2 * CI_STREET - 1, 1.7, CI_STREET, -90, 0
-	PathKey 0.80, CI_HALF - 2 * CI_STREET + 1, 1.7, CI_STREET + 6, 0, 0
-	PathLook 0.90, EntityX(ci_grate) - 0.3, 1.7, EntityZ(ci_grate) + 2.2, EntityX(ci_grate), 0, EntityZ(ci_grate)
-	PathLook 1.00, EntityX(ci_grate) - 0.3, 1.7, EntityZ(ci_grate) + 2.2, EntityX(ci_grate), 0, EntityZ(ci_grate)
+	PathKey 0.60, 20, 1.7, 5, -90, 0
+	PathKey 0.74, CiPos(CI_ALLEYX) - 1, 1.7, 0, -90, 0
+	PathKey 0.80, CiPos(CI_ALLEYX), 1.7, CiPos(CI_ALLEYZ0), 0, 0
+	PathLook 0.90, EntityX(ci_grate) - 0.3, 1.7, EntityZ(ci_grate) - 2.2, EntityX(ci_grate), 0, EntityZ(ci_grate)
+	PathLook 1.00, EntityX(ci_grate) - 0.3, 1.7, EntityZ(ci_grate) - 2.2, EntityX(ci_grate), 0, EntityZ(ci_grate)
 	ci_bought = 0 : ci_turns = 0
 	GameQuestAdd "Under the Town", "Find a way into the sewers"
 End Function
@@ -269,7 +417,7 @@ Function CityUpdate(frame, u#)
 					Select p\role
 						Case CI_GUARD : p\waypoint = p\waypoint + 1 : CityGuardPoint p
 						Case CI_BUYER : p\wait = JourneyRndInt(60, 240)
-						Case CI_WANDER : CityNextCrossing p
+						Case CI_WANDER : CityNextCell p
 					End Select
 					ci_turns = ci_turns + 1
 				Else
@@ -331,7 +479,7 @@ Function CityTradeWindow(k#, t#)
 End Function
 
 Function CityResult$()
-	Return " entities=" + ci_entities + " stalls=" + ci_stalls + " walkers=" + ci_walkers + " guards=" + ci_guards + " bought=" + ci_bought + " turns=" + ci_turns + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " entities=" + ci_entities + " houses=" + ci_houses + " props=" + ci_props + " stalls=" + ci_stalls + " walkers=" + ci_walkers + " guards=" + ci_guards + " bought=" + ci_bought + " turns=" + ci_turns + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function CityFree()
