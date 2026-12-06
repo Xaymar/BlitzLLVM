@@ -575,8 +575,8 @@ namespace bb::gfx {
 	} // namespace vulkan
 
 	namespace vulkan {
-	// Whether glslang (the blitzshaders library next to the program) can be loaded, which compiles the shaders. error says why not.
-	static bool shader_compiler_available(std::string* error)
+	// glslang is the blitzshaders library next to the program (not in the current folder, which the tests and many programs change).
+	static void find_shader_compiler()
 	{
 		static bool folder_set = false;
 		if (!folder_set) {
@@ -584,12 +584,19 @@ namespace bb::gfx {
 			const char* base = SDL_GetBasePath();
 			bb::spirv::set_library_folder(base ? base : "");
 		}
+	}
+
+	// Whether glslang can be loaded, which compiles the shaders. error says why not.
+	static bool shader_compiler_available(std::string* error)
+	{
+		find_shader_compiler();
 		return bb::spirv::available(error);
 	}
 
 	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude.
 	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
 	{
+		find_shader_compiler(); // Before the first compile: the shader cache answers without the library, but a new shader needs it.
 		bb::spirv::request request;
 		request.stage  = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 		request.client = BS_CLIENT_VULKAN;
