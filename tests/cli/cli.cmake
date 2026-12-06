@@ -1633,6 +1633,23 @@ elseif(CASE STREQUAL "image_codecs")
 		endif()
 	endforeach()
 
+elseif(CASE STREQUAL "shader_compiler")
+	# The shader compiler blitzshaders (glslang behind a C interface, docs/Shader-Sources.md) is a shared library that the Vulkan renderer loads
+	# to compile its shaders. A program that has a window gets it copied next to it from the runtime directory, one that has none does not.
+	file(MAKE_DIRECTORY "${WORK}/gfx" "${WORK}/text")
+	blitzcc("${TESTS}/cli/image_codecs.bb" -o "${WORK}/gfx/shader_compiler${CMAKE_EXECUTABLE_SUFFIX}")
+	expect_ok()
+	blitzcc("${PROGRAM}" -o "${WORK}/text/program${CMAKE_EXECUTABLE_SUFFIX}")
+	expect_ok()
+	file(GLOB _FOUND "${WORK}/gfx/*blitzshaders*")
+	if(NOT _FOUND)
+		message(FATAL_ERROR "The program with a window did not get the shader compiler blitzshaders copied next to it.")
+	endif()
+	file(GLOB _FOUND "${WORK}/text/*blitzshaders*")
+	if(_FOUND)
+		message(FATAL_ERROR "The program without a window got '${_FOUND}' copied next to it.")
+	endif()
+
 elseif(CASE STREQUAL "audio_codecs")
 	# Opus (libopus, opusfile and libogg) is a set of shared libraries that are loaded when a program plays an Opus file or a movie with Opus
 	# sound. A program that loads sounds gets them copied next to it from the runtime directory, one that does not load sounds or movies does not.
