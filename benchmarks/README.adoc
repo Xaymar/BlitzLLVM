@@ -577,12 +577,12 @@ loading screen, scripted frame by frame so that it plays the same every time. Ev
 |===
 | Segment | What it does
 
-| `hut` | A furnished room by firelight. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
+| `hut` | A furnished room by firelight, built of about 800 bevelled boards, with model furniture. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
 them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
 | `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated): trees with
-three levels of detail, grass and flowers, deer and rabbits that wander, graze and flee, insects (one particle mesh), birds heard through
+three levels of detail, grass and flowers, rocks, logs and bushes, foxes that look around, walk and run away (three animations), insects (one particle mesh), birds heard through
 air absorption (a low-pass filter per sound that follows its distance). It ends at the city gates.
-| `city` | A crowded medieval market: walkers with skinned meshes (guards on patrol, buyers going from stall to stall), many static props,
+| `city` | A crowded medieval market: walkers with skinned meshes (guards on patrol, buyers going from stall to stall), stalls, taverns and many props,
 reverb and an echo in the alley, a trade window. It ends at a sewer grate.
 | `sewer` | Light shafts through gratings: a second camera renders the sky into a texture every frame. The water is a 2D wave simulation on
 the CPU, written into its mesh every frame (`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
@@ -613,8 +613,11 @@ quads...). The headline `score_ms` is the geometric mean of the average frame ti
 for `ab.py` it is also `ms_avg`, and `--metric dungeon_ms_avg` compares one segment.
 
 The random numbers come from `BenchRnd` (seeded per segment) and every step is one frame, so two runs with the same compiler give the
-same counts. The original Blitz3D builds the same program (`journey_original.bi`): it renders the sewer sky into the back buffer and
-copies it with `CopyRect`, has no audio effects, and its sounds are left out under Wine.
+same counts. Footsteps are the exception: they are spaced in real time and not counted.
+
+The people, foxes, furniture, stalls and props are glTF models in `assets/journey/`, made by `journey_assets.py` from CC0 and CC-BY
+sources (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
+comparing it with the original Blitz3D.
 
 == collision_oracle: a fixed course for the collision code
 
