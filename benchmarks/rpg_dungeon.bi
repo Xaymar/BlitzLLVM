@@ -17,7 +17,7 @@ Global dg_props, dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expan
 Global dg_stamp, dg_heapn, dg_light#, dg_goal, dg_endx#, dg_endz#, dg_dirx#, dg_dirz#
 Dim DgMap(DG_N - 1), DgG(DG_N - 1), DgFrom(DG_N - 1), DgOpen(DG_N - 1), DgDone(DG_N - 1)
 Dim DgHeap(DG_N * 4), DgHeapF(DG_N * 4), DgPathTmp(DG_N), DgFloor(DG_N - 1)
-Dim DgNext(3)
+Dim DgNext(3), DungeonModel(3)
 Dim DgRoomX0(DG_ROOMS - 1), DgRoomZ0(DG_ROOMS - 1), DgRoomX1(DG_ROOMS - 1), DgRoomZ1(DG_ROOMS - 1)
 Dim DgRoute(DG_GUARDMAX - 1, DG_ROUTE - 1)
 Dim DgTorchX#(DG_TORCHMAX - 1), DgTorchZ#(DG_TORCHMAX - 1), DgTorchNX#(DG_TORCHMAX - 1), DgTorchNZ#(DG_TORCHMAX - 1)
@@ -259,8 +259,17 @@ Function DungeonMeshes(brick, stone)
 	Next
 End Function
 
-; Barrels, crates and pots along the walls of the rooms (not in front of a corridor), pickable as boxes so that they hide the player.
+; Barrels, crates and jars (models) along the walls of the rooms (not in front of a corridor), pickable as boxes so that they hide the
+; player, and columns in the rooms.
 Function DungeonProps(wood, metal)
+	DungeonModel(0) = JourneyModel("barrel.glb", False)
+	DungeonModel(1) = JourneyModel("smallbarrel.glb", False)
+	DungeonModel(2) = JourneyModel("jar1.glb", False)
+	DungeonModel(3) = JourneyModel("jar2.glb", False)
+	column = JourneyModel("column.glb", False)
+	ScaleEntity column, 0.8, 0.8, 0.8
+	ScaleEntity DungeonModel(2), 0.5, 0.5, 0.5
+	ScaleEntity DungeonModel(3), 0.45, 0.45, 0.45
 	dg_props = 0
 	n = Int(60 * JourneyScale) + 2
 	For r = 0 To DG_ROOMS - 1
@@ -280,22 +289,30 @@ Function DungeonProps(wood, metal)
 				If side = 3 Then x = (cx + 1) * DG_CELL - 0.45
 			EndIf
 			If DgMap(out) = 0 Then
-				Select JourneyRndInt(0, 2)
-					Case 0
-						e = CreateCylinder(16) : ScaleEntity e, 0.35, 0.5, 0.35 : PositionEntity e, x, 0.5, z
-						EntityTexture e, wood
-					Case 1
-						size# = BenchRnd(0.5, 0.8)
-						e = JourneyBox(0, x, 0, z, size, size, size, 150, 110, 70) : EntityTexture e, wood
-						TurnEntity e, 0, BenchRnd(-20, 20), 0
-					Default
-						e = CreateSphere(10) : ScaleEntity e, 0.3, 0.4, 0.3 : PositionEntity e, x, 0.4, z
-						EntityColor e, 150, 100, 70 : EntityTexture e, metal
-				End Select
+				kind = JourneyRndInt(0, 4)
+				If kind = 4 Then
+					size# = BenchRnd(0.5, 0.8)
+					e = JourneyBox(0, x, 0, z, size, size, size, 150, 110, 70) : EntityTexture e, wood
+				Else
+					e = CopyEntity(DungeonModel(kind)) : ShowEntity e
+					PositionEntity e, x, 0, z
+				EndIf
+				TurnEntity e, 0, BenchRnd(0, 360), 0
 				EntityPickMode e, 3
 				dg_props = dg_props + 1
 			EndIf
 		Next
+		; Four columns in rooms big enough for them.
+		If DgRoomX1(r) - DgRoomX0(r) >= 7 And DgRoomZ1(r) - DgRoomZ0(r) >= 7 Then
+			For c = 0 To 3
+				cx = DgRoomX0(r) + 2 + (c And 1) * (DgRoomX1(r) - DgRoomX0(r) - 4)
+				cz = DgRoomZ0(r) + 2 + (c / 2) * (DgRoomZ1(r) - DgRoomZ0(r) - 4)
+				e = CopyEntity(column) : ShowEntity e
+				PositionEntity e, cx * DG_CELL, 0, cz * DG_CELL
+				EntityPickMode e, 3
+				dg_props = dg_props + 1
+			Next
+		EndIf
 	Next
 End Function
 
