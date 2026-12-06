@@ -17,6 +17,7 @@ Const BB_TEXTURE_HIGH_COLOR = 512
 Const BB_TEXTURE_POINT = 1024         ; Nearest texel, no smoothing
 Const BB_TEXTURE_SRGB = 2048          ; LoadTexture only
 Const BB_TEXTURE_RENDER_TARGET = 4096 ; RenderWorld can draw into it
+Const BB_TEXTURE_PREMULTIPLIED = 8192 ; The file is premultiplied (color times alpha); adds 2
 Const BB_TEXTURE_SECOND_UV = 65536    ; Use the second set of texture coordinates
 
 ; The modes of TextureBlend.

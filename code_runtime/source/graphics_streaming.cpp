@@ -346,6 +346,7 @@ namespace bb::gfx {
 		fresh.sampler     = sampler;
 		fresh.ten         = false;
 		fresh.coverage    = t.image.coverage;
+		fresh.premultiplied = t.image.premultiplied;
 		fresh.srgb        = t.image.srgb;
 		fresh.array_sets  = t.image.array_sets;
 		fresh.width       = t.image.width; // The size of the picture, whatever the image holds of it.
@@ -408,7 +409,7 @@ namespace bb::gfx {
 			reload_recipe_file(r);
 		}
 		if (r.data.size() >= size_t(r.width) * r.height * 4) {
-			level = new_drop ? shrink_pixels(r.data.data(), r.width, r.height, 1, new_drop, r.coverage, r.srgb) : std::vector<uint8_t>(r.data.begin(), r.data.begin() + size_t(r.width) * r.height * 4);
+			level = new_drop ? shrink_pixels(r.data.data(), r.width, r.height, 1, new_drop, r.coverage, r.srgb, r.premultiplied) : std::vector<uint8_t>(r.data.begin(), r.data.begin() + size_t(r.width) * r.height * 4);
 		}
 		if (from_file && r.from_file) {
 			r.data.clear(); // The file has it.
