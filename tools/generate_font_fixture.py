@@ -5,8 +5,11 @@
 """Writes the TrueType font that tests/suite/graphics_fonts_pixels.bb loads into tests/suite/images.
 
 The font has 1000 units to the em, an ascent of 800 and a descent of 200. The letter A is a solid block from 100 to 600 units
-across and 0 to 800 units up and is 700 units wide, the space is 500 units wide and has nothing drawn. Every other character
-is missing from the font. Because the shapes are known, a test knows exactly which pixels are drawn at any size.
+across and 0 to 800 units up and is 700 units wide, the space is 500 units wide and has nothing drawn. Two characters that
+Windows-1252 does not have test the glyphs that are made when a text first needs them: Zhe (U+0416) is a block from 100 to 300
+across and 0 to 800 up, 400 units wide, and the emoji U+1F600 (beyond the 16 bits of the first cmap format) a block from 100 to
+600 across and 0 to 400 up, 700 units wide. Every other character is missing from the font. Because the shapes are known, a
+test knows exactly which pixels are drawn at any size.
 
 Usage: generate_font_fixture.py <output file>
 Needs fontTools.
@@ -17,8 +20,8 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 fb = FontBuilder(1000, isTTF=True)
-fb.setupGlyphOrder([".notdef", "space", "A"])
-fb.setupCharacterMap({32: "space", 65: "A"})
+fb.setupGlyphOrder([".notdef", "space", "A", "Zhe", "grin"])
+fb.setupCharacterMap({32: "space", 65: "A", 0x416: "Zhe", 0x1F600: "grin"})
 
 block = TTGlyphPen(None)
 block.moveTo((100, 0))
@@ -26,9 +29,21 @@ block.lineTo((100, 800))
 block.lineTo((600, 800))
 block.lineTo((600, 0))
 block.closePath()
+narrow = TTGlyphPen(None)
+narrow.moveTo((100, 0))
+narrow.lineTo((100, 800))
+narrow.lineTo((300, 800))
+narrow.lineTo((300, 0))
+narrow.closePath()
+low = TTGlyphPen(None)
+low.moveTo((100, 0))
+low.lineTo((100, 400))
+low.lineTo((600, 400))
+low.lineTo((600, 0))
+low.closePath()
 empty = TTGlyphPen(None).glyph()
-fb.setupGlyf({".notdef": empty, "space": empty, "A": block.glyph()})
-fb.setupHorizontalMetrics({".notdef": (500, 0), "space": (500, 0), "A": (700, 100)})
+fb.setupGlyf({".notdef": empty, "space": empty, "A": block.glyph(), "Zhe": narrow.glyph(), "grin": low.glyph()})
+fb.setupHorizontalMetrics({".notdef": (500, 0), "space": (500, 0), "A": (700, 100), "Zhe": (400, 100), "grin": (700, 100)})
 fb.setupHorizontalHeader(ascent=800, descent=-200)
 fb.setupNameTable({"familyName": "Fixture", "styleName": "Regular"})
 fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
