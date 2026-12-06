@@ -39,6 +39,14 @@ def main():
         print("vram: textures without flag 256 should make room for one with it.\n%s" % result.stderr)
         return 1
 
+    # A texture that was drawn to keeps the drawing: it is not made again from the pixels it was made with (#1022).
+    drawn = os.path.join(work, "vram_evict_drawn")
+    procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_evict_drawn.bb"), "-o", drawn], check=True, stdout=subprocess.DEVNULL)
+    result = procutil.run([drawn], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="176"), capture_output=True, text=True, timeout=120)
+    if result.returncode != 0 or "evicted drawn ok" not in result.stderr:
+        print("vram: a texture that was drawn to should keep the drawing when textures make room.\n%s" % result.stderr)
+        return 1
+
     # Many textures of different sizes make room at once.
     many = os.path.join(work, "vram_evict_many")
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_evict_many.bb"), "-o", many], check=True, stdout=subprocess.DEVNULL)
