@@ -57,7 +57,27 @@ size_t bb_slen(const char* s)
 	if (s) {
 		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
 	}
-	return length;
+	return length & ~BB_STRING_ASCII;
+}
+
+int bb_sascii(const char* s)
+{
+	uint32_t length = BB_STRING_ASCII;
+	if (s) {
+		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
+	}
+	return (length & BB_STRING_ASCII) != 0;
+}
+
+char* bb_set_ascii(char* s)
+{
+	if (s) {
+		uint32_t length;
+		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
+		length |= BB_STRING_ASCII;
+		memcpy(s - BB_STRING_HEADER, &length, sizeof(length));
+	}
+	return s;
 }
 
 // A string of the given length (the characters are the caller's to fill in), with the length in front and a NUL after it.
@@ -146,7 +166,8 @@ char* bb_own(const char* s)
 	if (!length) {
 		return NULL; // The empty string needs no memory.
 	}
-	return bb_copy(s, length);
+	char* own = bb_copy(s, length);
+	return bb_sascii(s) ? bb_set_ascii(own) : own;
 }
 
 void bb_pool_push(char* s)
