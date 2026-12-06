@@ -28,6 +28,7 @@ required=(
 	cgltf/LICENSE
 	VulkanMemoryAllocator/LICENSE.txt
 	zlib-ng/LICENSE.md
+	zstd/LICENSE
 	SMAA/LICENSE
 	glslang/LICENSE.txt
 	Blitz3D/LICENSE.TXT
