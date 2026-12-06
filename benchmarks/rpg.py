@@ -27,7 +27,7 @@ SEGMENTS = ("hut", "forest", "city", "sewer", "dungeon")
 # The segment's own counts, printed after its times.
 COUNTS = {
     "hut": ("props", "boards", "aims", "picks", "taken", "level", "xp", "ui_quads", "ui_glyphs"),
-    "forest": ("chunks", "active", "trees", "swaps", "animals", "fled", "insects", "sounds", "voices", "ui_quads"),
+    "forest": ("chunks", "props", "active", "trees", "swaps", "animals", "fled", "insects", "sounds", "voices", "ui_quads"),
     "city": ("entities", "walkers", "guards", "bought", "turns", "sounds", "ui_quads"),
     "sewer": ("cells", "walkers", "waves", "drips", "splashes", "passes", "sounds", "ui_quads"),
     "dungeon": ("cells", "props", "torches", "lit", "guards", "searches", "expanded", "checks", "seen", "ui_quads"),

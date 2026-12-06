@@ -8,8 +8,9 @@ Const FO_LENGTH# = 900.0
 Const FO_CX = 25, FO_CZ = 10          ; chunks along x (from -80) and z (from -200)
 Const FO_NEAR# = 200.0              ; chunks nearer than this are shown and updated
 Global fo_camera, fo_insects.JourneyPs, fo_bird, fo_step, fo_gate
-Global fo_chunks, fo_active, fo_activations, fo_trees, fo_swaps, fo_animals, fo_fled, fo_flowers
+Global fo_props, fo_chunks, fo_active, fo_activations, fo_trees, fo_swaps, fo_animals, fo_fled, fo_flowers
 Dim ForestRoot(FO_CX - 1, FO_CZ - 1), ForestShown(FO_CX - 1, FO_CZ - 1)
+Dim ForestProp(4)
 
 Type ForestTree
 	Field cx, cz
@@ -182,6 +183,32 @@ Function ForestCreate()
 		a\timer = JourneyRndInt(0, 200)
 	Next
 
+	; Rocks, logs, roots, bushes and mushrooms (models) in the chunks, shown and hidden with them.
+
+	ForestProp(0) = JourneyModel("rock.glb", False)
+	ForestProp(1) = JourneyModel("log.glb", False)
+	ForestProp(2) = JourneyModel("root.glb", False)
+	ForestProp(3) = JourneyModel("bush1.glb", False)
+	ForestProp(4) = JourneyModel("mushroom.glb", False)
+	props = Int(60 * JourneyScale) + 2
+	For cz = 0 To FO_CZ - 1
+		For cx = 0 To FO_CX - 1
+			x0# = -80 + cx * FO_CHUNK : z0# = -200 + cz * FO_CHUNK
+			For i = 1 To props
+				x# = x0 + BenchRnd(0, FO_CHUNK) : z# = z0 + BenchRnd(0, FO_CHUNK)
+				If Abs(z - ForestPathZ(x)) > 4 Then
+					e = CopyEntity(ForestProp(JourneyRndInt(0, 4)), ForestRoot(cx, cz))
+					PositionEntity e, x, ForestGroundY(x, z) - 0.1, z
+					TurnEntity e, 0, BenchRnd(0, 360), 0
+					size# = BenchRnd(0.7, 1.5)
+					ScaleEntity e, size, size, size
+					ShowEntity e
+					fo_props = fo_props + 1
+				EndIf
+			Next
+		Next
+	Next
+
 	; The city wall and its gates at the end of the path.
 	stone = JourneyTexture(TEX_ROCK, 64)
 	gx# = FO_LENGTH + 20 : gz# = ForestPathZ(FO_LENGTH)
@@ -338,7 +365,7 @@ Function ForestAnimalStep(a.ForestAnimal, px#, pz#)
 End Function
 
 Function ForestResult$()
-	Return " chunks=" + fo_chunks + " active=" + fo_active + " trees=" + fo_trees + " flowers=" + fo_flowers + " swaps=" + fo_swaps + " activations=" + fo_activations + " animals=" + fo_animals + " fled=" + fo_fled + " insects=" + fo_insects\alive + " sounds=" + JourneySoundsPlayed + " voices=" + JourneyVoices + GameResult$()
+	Return " chunks=" + fo_chunks + " props=" + fo_props + " active=" + fo_active + " trees=" + fo_trees + " flowers=" + fo_flowers + " swaps=" + fo_swaps + " activations=" + fo_activations + " animals=" + fo_animals + " fled=" + fo_fled + " insects=" + fo_insects\alive + " sounds=" + JourneySoundsPlayed + " voices=" + JourneyVoices + GameResult$()
 End Function
 
 Function ForestFree()
