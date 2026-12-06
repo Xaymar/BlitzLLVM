@@ -165,6 +165,20 @@ target_sources(blitzrt PRIVATE
 # with fxc, the compiler of the Windows SDK, into one header per shader (an array named after the shader). Without fxc the runtime is built
 # without them, and so without that backend.
 option(BLITZLLVM_REQUIRE_FXC "Fail instead of building without the Direct3D 11 shaders when fxc is missing on Windows" OFF)
+# The shader sources of code_runtime/shaders, which the backends compile at runtime (docs/Shader-Sources.md), as strings in the runtime.
+file(GLOB _SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/shaders/bb_*.h" "${CMAKE_CURRENT_LIST_DIR}/shaders/*.bbs")
+add_custom_command(
+	OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc"
+	COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_LIST_DIR}/shaders" "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc" -P "${CMAKE_CURRENT_LIST_DIR}/embed_shaders.cmake"
+	DEPENDS "${CMAKE_CURRENT_LIST_DIR}/embed_shaders.cmake" ${_SHADER_FILES}
+	COMMENT "Embedding the shader sources"
+	VERBATIM
+)
+add_custom_target(blitzrt_shader_files DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc")
+add_dependencies(blitzrt blitzrt_shader_files)
+target_sources(blitzrt PRIVATE "source/shader_text.hpp" "source/shader_text.cpp" ${_SHADER_FILES})
+target_include_directories(blitzrt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+
 # The OpenGL backend (BLITZLLVM_RENDERER=opengl), on Linux and Windows. macOS has no OpenGL 4.3. The backend gets every function of
 # OpenGL from SDL when it starts, so the runtime and the programs do not link to an OpenGL library.
 if(WIN32 OR (UNIX AND NOT APPLE))

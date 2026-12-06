@@ -11,8 +11,10 @@
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
 //   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
-// - Shaders are bytecode that fxc made from the HLSL of code_runtime/source/d3d11 (CMake), found by size and hash of the SPIR-V words (tools/generate_d3d11_table.py makes the table, with the
-//   registers of every (set, binding), the constants and the push constants). Nothing is compiled at run time. The specialization constants of Vulkan are a constant buffer
+// - Shaders come two ways while they move to hand-written sources (docs/Shader-Sources.md). The ones of code_runtime/shaders are compiled at run time by D3DCompile
+//   of the system with the D3D11 prelude (or found in the shader cache), and their registers are the fixed ones of shader_text.hpp, which reflection says they use
+//   (create_shader_source). The others are bytecode that fxc made from the HLSL of code_runtime/source/d3d11 (CMake), found by size and hash of the SPIR-V words
+//   (tools/generate_d3d11_table.py makes the table, with the registers of every (set, binding), the constants and the push constants). The specialization constants of Vulkan are a constant buffer
 //   (bb_constants) that every pipeline has its own immutable copy of, the push constants a small constant buffer that is updated before a draw.
 // - Clip space: Vulkan has Y pointing down in clip space, Direct3D up. The vertex shaders negate Y (tools/translate_shaders.py, d3d11_vertex_fixups), so the viewport,
 //   the winding of the pipelines and every picture stay what they are on Vulkan, and nothing here flips anything. Depth runs from 0 to 1 on both.
@@ -25,6 +27,8 @@
 #include "scene.hpp"
 #include "memory.h"
 #include "environment.h"
+#include "shader_d3dcompile.hpp"
+#include "shader_text.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -40,6 +44,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <new>
 #include <string>
@@ -405,9 +410,77 @@ namespace bb::gfx {
 
 namespace bb::gfx {
 	namespace {
+		// A shader made from the sources of code_runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
+		// has the registers that its reflection names (the fixed table of shader_text.hpp says what each stands for).
+		struct made_shader {
+			std::string                    text; // What it was compiled from, so that the same source and defines give the same shader.
+			std::string                    name;
+			std::vector<uint8_t>           dxbc;
+			std::vector<bb_d3d11_register> registers;
+			bb_d3d11_shader                info = {};
+		};
+		std::deque<made_shader> made_shaders;
+
 		const bb_d3d11_shader* shader_info(bb::rhi::shader s)
 		{
-			return &bb_d3d11_shaders[s.id - 1];
+			size_t index = size_t(s.id - 1);
+			return (index < std::size(bb_d3d11_shaders)) ? &bb_d3d11_shaders[index] : &made_shaders[index - std::size(bb_d3d11_shaders)].info;
+		}
+
+		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines)
+		{
+			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines);
+			for (size_t i = 0; i < made_shaders.size(); i++) {
+				if (made_shaders[i].text == text) {
+					return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + i + 1) };
+				}
+			}
+			bb::d3dcompile::request request;
+			request.name    = name;
+			request.profile = (stage == 'v') ? "vs_5_0" : ((stage == 'f') ? "ps_5_0" : "cs_5_0");
+			request.source  = text;
+			bb::d3dcompile::result compiled = bb::d3dcompile::compile(request);
+			if (!compiled.ok) {
+				fprintf(stderr, "Direct3D 11: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
+				fail("internal error: a shader of the runtime does not compile.");
+			}
+			std::vector<bb::d3dcompile::binding> bound;
+			std::string                          why;
+			if (!bb::d3dcompile::bindings(compiled.bytecode, bound, &why)) {
+				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
+				fail("internal error: what a shader reads is not known.");
+			}
+			made_shader& made = made_shaders.emplace_back();
+			made.text         = std::move(text);
+			made.name         = name;
+			made.dxbc         = std::move(compiled.bytecode);
+			int push = -1, constants = -1;
+			for (const bb::d3dcompile::binding& entry : bound) {
+				uint32_t set = 0, binding = 0;
+				if ((entry.kind == 'b') && (entry.reg == bb::shader_text::push_register)) {
+					push = entry.reg;
+				} else if ((entry.kind == 'b') && (entry.reg == bb::shader_text::constants_register)) {
+					constants = entry.reg;
+				} else if (bb::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
+					made.registers.push_back({ int(set), int(binding), entry.kind, entry.reg });
+				} else {
+					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shader_text.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
+					fail("internal error: a shader reads a register that the backend does not know.");
+				}
+			}
+			made.info                    = {};
+			made.info.name               = made.name.c_str();
+			made.info.stage              = stage;
+			made.info.dxbc               = made.dxbc.data();
+			made.info.dxbc_size          = made.dxbc.size();
+			made.info.registers          = made.registers.data();
+			made.info.register_count     = int(made.registers.size());
+			made.info.constants          = nullptr;
+			made.info.constant_count     = 0;
+			made.info.constants_register = constants;
+			made.info.push_register      = push;
+			made.info.uses_instance      = false;
+			return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
 		}
 
 		bb::rhi::shader shader_named(const char* name)
@@ -1155,6 +1228,12 @@ namespace bb::gfx {
 			fail("internal error: a shader has no Direct3D 11 bytecode (tools/translate_shaders.py --d3d11 was not run after the shaders changed).");
 		}
 
+		// A shader of code_runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.
+		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+		{
+			return made_from_source(name, stage, defines);
+		}
+
 		void destroy_shader(bb::rhi::shader)
 		{
 			// A shader is a place in the table. The objects made from it belong to the cache.
@@ -1281,6 +1360,13 @@ namespace bb::gfx {
 			}
 			HMODULE library = LoadLibraryA("d3d11.dll");
 			if (!library) {
+				return false;
+			}
+			// The shaders are compiled when they are first used, by D3DCompile of the system.
+			std::string why;
+			if (!bb::d3dcompile::available(&why)) {
+				FreeLibrary(library);
+				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				return false;
 			}
 			FreeLibrary(library);

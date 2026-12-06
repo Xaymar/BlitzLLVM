@@ -17,6 +17,8 @@
 #include "graphics_vulkan.hpp"
 #include "scene.hpp"
 #include "memory.h"
+#include "shader_spirv.hpp"
+#include "shader_text.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -569,6 +571,43 @@ namespace bb::gfx {
 		VkShaderModule module;
 		check(vkCreateShaderModule(vkd.device, &info, nullptr, &module), "vkCreateShaderModule");
 		return bb::rhi::shader{ uint64_t(module) };
+	}
+	} // namespace vulkan
+
+	namespace vulkan {
+	// Whether glslang (the blitzshaders library next to the program) can be loaded, which compiles the shaders. error says why not.
+	static bool shader_compiler_available(std::string* error)
+	{
+		static bool folder_set = false;
+		if (!folder_set) {
+			folder_set = true;
+			const char* base = SDL_GetBasePath();
+			bb::spirv::set_library_folder(base ? base : "");
+		}
+		return bb::spirv::available(error);
+	}
+
+	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude.
+	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+	{
+		bb::spirv::request request;
+		request.stage  = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
+		request.client = BS_CLIENT_VULKAN;
+		request.name   = name;
+		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines));
+		bb::spirv::result compiled = bb::spirv::compile(request);
+		if (!compiled.ok) {
+			std::string why;
+			if (!compiled.from_cache && !shader_compiler_available(&why)) {
+				fprintf(stderr, "Vulkan: %s\n", why.c_str());
+				static std::string message;
+				message = std::string("The shader compiler of the Vulkan renderer (") + bb::spirv::library_name + ") is missing next to the program or cannot be loaded.";
+				fail(message.c_str());
+			}
+			fprintf(stderr, "Vulkan: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
+			fail("internal error: a shader of the runtime does not compile.");
+		}
+		return create_shader(compiled.words.data(), compiled.words.size() * sizeof(uint32_t));
 	}
 	} // namespace vulkan
 
@@ -1182,6 +1221,12 @@ namespace bb::gfx {
 		list_gpus();
 		for (uint32_t i = 0; i < gpu_total; i++) {
 			if (!gpus[i].fallback && gpus[i].usable) {
+				// The shaders are compiled when they are first used, by the library next to the program: without it nothing can be drawn.
+				std::string why;
+				if (!shader_compiler_available(&why)) {
+					fprintf(stderr, "Vulkan: %s\n", why.c_str());
+					return false;
+				}
 				return true;
 			}
 		}
