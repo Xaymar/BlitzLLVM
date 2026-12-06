@@ -1114,6 +1114,7 @@ namespace bb::gfx {
 	int  make_internal_image(int width, int height, const uint8_t* rgba);
 	int  make_internal_target(int width, int height); // A black RGBA8 picture to draw to (SetBuffer ImageBuffer), not counted as one of the program's.
 	void free_internal_image(int handle);
+	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba); // Part of an image of make_internal_image.
 
 	// TrueType fonts, see graphics_fonts.cpp. Null if the system has no font of that name.
 	struct ttf_font;
@@ -1123,8 +1124,8 @@ namespace bb::gfx {
 	int       ttf_width(ttf_font const* font);
 	int       ttf_ascent(ttf_font const* font);
 	int       ttf_descent(ttf_font const* font);
-	int       ttf_string_width(ttf_font const* font, const char* text);
-	int       ttf_string_width_n(ttf_font const* font, const char* text, int length);
+	int       ttf_string_width(ttf_font* font, const char* text);
+	int       ttf_string_width_n(ttf_font* font, const char* text, int length);
 	void      ttf_draw(ttf_font* font, float x, float y, const char* text);
 	void free_texture(texture_entry& t);
 	void create_3d();

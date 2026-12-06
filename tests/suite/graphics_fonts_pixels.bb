@@ -43,6 +43,28 @@ Text 100, 0, "A A"
 Check "The second letter is further on", Px(100 + 120 + 30, 40), $FF0000
 Check "The space has nothing in it", Px(100 + 70 + 25, 40), 0
 
+; Characters that Windows-1252 does not have are drawn from the font file the first time a text has them: Zhe (U+0416) is a
+; block 20 pixels wide and 80 high, 40 wide with its space, the emoji U+1F600 a block 50 wide and 40 high, 70 wide. The emoji is
+; drawn after the picture that Zhe went into is on the GPU, which it is added to. A character the font lacks is a '?', which
+; the font lacks too: nothing, as wide as the empty glyph (50).
+Check "StringWidth of Zhe", StringWidth(Chr($416)), 40
+Check "StringWidth of an emoji", StringWidth(Chr($1F600)), 70
+Check "StringWidth of a missing character", StringWidth(Chr($4E2D)), 50
+Cls
+Text 0, 0, Chr($416)
+Check "Zhe is drawn", Px(20, 40), $FF0000
+Check "Zhe is not drawn right of it", Px(35, 40), 0
+Text 0, 100, Chr($1F600)
+Check "The emoji is drawn", Px(35, 100 + 60), $FF0000
+Check "The emoji is not drawn above its height", Px(35, 100 + 20), 0
+Cls
+Text 0, 0, Chr($416) + Chr($1F600) + Chr($4E2D) + "A"
+Check "Zhe in a text", Px(20, 40), $FF0000
+Check "The emoji after Zhe", Px(75, 60), $FF0000
+Check "The emoji is low", Px(75, 20), 0
+Check "The missing character draws nothing", Px(135, 40), 0
+Check "A after the missing character", Px(160 + 30, 40), $FF0000
+
 ; Text that is centered is centered on the width of the font.
 Cls
 Text 160, 120, "A", True, False

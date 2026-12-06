@@ -5,7 +5,8 @@
 
 // TrueType fonts for LoadFont. A font is looked up by its name among the font files of the system (or is a file, if the
 // name has an extension), its characters of the Windows ANSI set are drawn into one picture, and text is drawn from
-// that picture. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
+// that picture. Other characters are drawn into more pictures the first time a text needs them, as long as the font
+// file has them. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
 
 #include "graphics_internal.hpp"
 #include "memory.h"
@@ -15,6 +16,9 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 #include "path.h"
+
+#include <unordered_map>
+#include <vector>
 
 using namespace bb::gfx;
 
@@ -26,15 +30,31 @@ namespace bb::gfx {
 		int advance = 0;
 		int x = 0, y = 0, w = 0, h = 0;     // Where it is in the picture.
 		int left = 0, top = 0;              // Where the picture starts, from the origin on the baseline (y points down).
+		int page = 0;                       // Which picture.
 	};
 
+	// A picture of glyphs. The first holds the characters of Windows-1252, the others the characters that texts needed since.
+	struct atlas_page {
+		int      w = 0, h = 0;
+		int      x = 0, y = 0, row = 0;  // Where the next glyph goes, and the height of the row it goes in.
+		uint8_t* pixels = nullptr;       // The picture as RGBA until it is on the GPU.
+		int      image = 0;              // The image that holds it, once there is a window.
+	};
+
+	// The size of the pictures for more characters: room for about 400 characters of a font 32 pixels high.
+	constexpr int page_size = 1024;
+
 	struct ttf_font {
-		int      height = 0, ascent = 0, descent = 0, widest = 0;
-		int      style = 0;       // 1 bold, 2 italic, 4 underline
-		glyph    glyphs[char_count];
-		int      atlas_w = 0, atlas_h = 0;
-		uint8_t* pixels = nullptr; // The picture as RGBA until it is on the GPU.
-		int      image = 0;        // The image that holds it, once there is a window.
+		int                     height = 0, ascent = 0, descent = 0, widest = 0;
+		int                     style = 0; // 1 bold, 2 italic, 4 underline
+		glyph                   glyphs[char_count];
+		std::vector<atlas_page> pages;
+		// The font file, kept to draw characters beyond Windows-1252 when a text first has them.
+		unsigned char*                    data = nullptr;
+		stbtt_fontinfo                    info{};
+		float                             scale     = 0;
+		bool                              make_bold = false, make_italic = false;
+		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
 	};
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -342,6 +362,50 @@ namespace bb::gfx {
 		return true;
 	}
 
+	// The bitmap and metrics of a glyph of the font file, in the style that is made from the plain one.
+	static void rasterize(ttf_font const* font, int glyph_index, raster& r, glyph& g_)
+	{
+		int advance, bearing;
+		stbtt_GetGlyphHMetrics(&font->info, glyph_index, &advance, &bearing);
+		g_.advance = int(floorf(float(advance) * font->scale + 0.5f));
+		int x0, y0, x1, y1;
+		stbtt_GetGlyphBitmapBox(&font->info, glyph_index, font->scale, font->scale, &x0, &y0, &x1, &y1);
+		r.w = x1 - x0;
+		r.h = y1 - y0;
+		// The size of a glyph is whatever the font file says, scaled by the height of the font: a glyph that is far bigger than the
+		// text it is in is made of a broken font, and would be bigger than the picture it has to fit in.
+		if ((r.w > 4 * font->height) || (r.h > 4 * font->height)) {
+			r.w = r.h = 0;
+		}
+		if ((r.w > 0) && (r.h > 0)) {
+			r.bitmap = static_cast<uint8_t*>(bb_calloc(size_t(r.w) * size_t(r.h), 1));
+			stbtt_MakeGlyphBitmap(&font->info, r.bitmap, r.w, r.h, r.w, font->scale, font->scale, glyph_index);
+			r.left = x0;
+			r.top  = y0; // From the baseline, which is above for negative numbers.
+			if (font->make_bold) {
+				embolden(r);
+			}
+			if (font->make_italic) {
+				slant(r);
+			}
+		}
+		if (font->make_bold) {
+			g_.advance += 1;
+		}
+	}
+
+	// The coverage of a glyph as white RGBA pixels with that alpha.
+	static void put_glyph(raster const& r, uint8_t* pixels, size_t stride)
+	{
+		for (int yy = 0; yy < r.h; yy++) {
+			for (int xx = 0; xx < r.w; xx++) {
+				uint8_t* px = pixels + size_t(yy) * stride + size_t(xx) * 4;
+				px[0] = px[1] = px[2] = 255;
+				px[3] = r.bitmap[yy * r.w + xx];
+			}
+		}
+	}
+
 	ttf_font* ttf_open(const char* name, int height, int style)
 	{
 		if (!name || (height < 1) || (height > max_font_height)) {
@@ -365,19 +429,20 @@ namespace bb::gfx {
 		if (!data) {
 			return nullptr;
 		}
-		stbtt_fontinfo info;
-		int            offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
-		if ((offset < 0) || !tables_fit(data, size, size_t(offset)) || !stbtt_InitFont(&info, data, offset)) {
+		ttf_font* font = new ttf_font();
+		int       offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
+		if ((offset < 0) || !tables_fit(data, size, size_t(offset)) || !stbtt_InitFont(&font->info, data, offset)) {
 			SDL_free(data);
+			delete font;
 			return nullptr;
 		}
-
-		ttf_font* font = new ttf_font();
+		font->data     = data;
 		font->height   = height;
 		font->style    = style;
-		float scale    = stbtt_ScaleForPixelHeight(&info, float(height));
+		float scale    = stbtt_ScaleForPixelHeight(&font->info, float(height));
+		font->scale    = scale;
 		int   ascent, descent, gap;
-		stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
+		stbtt_GetFontVMetrics(&font->info, &ascent, &descent, &gap);
 		font->ascent  = int(floorf(float(ascent) * scale + 0.5f));
 		font->ascent  = font->ascent < 1 ? 1 : (font->ascent > height ? height : font->ascent);
 		font->descent = height - font->ascent;
@@ -387,47 +452,22 @@ namespace bb::gfx {
 		if (strchr(name, '.')) {
 			make_bold = make_italic = false;
 		}
+		font->make_bold   = make_bold;
+		font->make_italic = make_italic;
 
 		raster rasters[char_count];
 		int    area = 0;
 		for (int c = first_char; c <= last_char; c++) {
-			int  glyph_index = stbtt_FindGlyphIndex(&info, unicode_of(c));
+			int glyph_index = stbtt_FindGlyphIndex(&font->info, unicode_of(c));
 			if (!glyph_index) {
-				glyph_index = stbtt_FindGlyphIndex(&info, '?');
+				glyph_index = stbtt_FindGlyphIndex(&font->info, '?');
 			}
-			int advance, bearing;
-			stbtt_GetGlyphHMetrics(&info, glyph_index, &advance, &bearing);
-			glyph& g_ = font->glyphs[c - first_char];
-			g_.advance = int(floorf(float(advance) * scale + 0.5f));
-			raster& r = rasters[c - first_char];
-			int     x0, y0, x1, y1;
-			stbtt_GetGlyphBitmapBox(&info, glyph_index, scale, scale, &x0, &y0, &x1, &y1);
-			r.w = x1 - x0;
-			r.h = y1 - y0;
-			// The size of a glyph is whatever the font file says, scaled by the height of the font: a glyph that is far bigger than the
-			// text it is in is made of a broken font, and would be bigger than the picture it has to fit in.
-			if ((r.w > 4 * height) || (r.h > 4 * height)) {
-				r.w = r.h = 0;
-			}
-			if ((r.w > 0) && (r.h > 0)) {
-				r.bitmap = static_cast<uint8_t*>(bb_calloc(size_t(r.w) * size_t(r.h), 1));
-				stbtt_MakeGlyphBitmap(&info, r.bitmap, r.w, r.h, r.w, scale, scale, glyph_index);
-				r.left = x0;
-				r.top  = y0; // From the baseline, which is above for negative numbers.
-				if (make_bold) {
-					embolden(r);
-				}
-				if (make_italic) {
-					slant(r);
-				}
-			}
-			if (make_bold) {
-				g_.advance += 1;
-			}
+			glyph&  g_ = font->glyphs[c - first_char];
+			raster& r  = rasters[c - first_char];
+			rasterize(font, glyph_index, r, g_);
 			font->widest = g_.advance > font->widest ? g_.advance : font->widest;
 			area += (r.w + 1) * (r.h + 1);
 		}
-		SDL_free(data);
 
 		// Next to each other in rows, as wide as it takes for a roughly square picture.
 		int width = 128;
@@ -455,22 +495,79 @@ namespace bb::gfx {
 			x += r.w + 1;
 			row = r.h > row ? r.h : row;
 		}
-		font->atlas_w = width;
-		font->atlas_h = y + row + 1;
-		font->pixels  = static_cast<uint8_t*>(bb_calloc(size_t(font->atlas_w) * size_t(font->atlas_h), 4));
+		atlas_page first;
+		first.w      = width;
+		first.h      = y + row + 1;
+		first.pixels = static_cast<uint8_t*>(bb_calloc(size_t(first.w) * size_t(first.h), 4));
 		for (int i = 0; i < char_count; i++) {
 			raster&      r  = rasters[i];
 			const glyph& g_ = font->glyphs[i];
-			for (int yy = 0; yy < r.h && r.bitmap; yy++) {
-				for (int xx = 0; xx < r.w; xx++) {
-					uint8_t* px = font->pixels + (size_t(g_.y + yy) * size_t(font->atlas_w) + size_t(g_.x + xx)) * 4;
-					px[0] = px[1] = px[2] = 255;
-					px[3] = r.bitmap[yy * r.w + xx];
-				}
+			if (r.bitmap) {
+				put_glyph(r, first.pixels + (size_t(g_.y) * size_t(first.w) + size_t(g_.x)) * 4, size_t(first.w) * 4);
 			}
 			bb_free(r.bitmap);
 		}
+		font->pages.push_back(first);
 		return font;
+	}
+
+	// Finds room for a glyph of w by h pixels in the pictures for more characters, starting a new one where the last is full.
+	static atlas_page& room_for(ttf_font* font, int w, int h, int& x, int& y)
+	{
+		atlas_page* page = (font->pages.size() > 1) ? &font->pages.back() : nullptr;
+		if (page && (page->x + w + 1 > page->w)) {
+			page->x = 0;
+			page->y += page->row + 1;
+			page->row = 0;
+		}
+		if (!page || (page->y + h + 1 > page->h) || (w + 1 > page->w)) {
+			atlas_page more;
+			more.w = more.h = page_size;
+			while ((more.w < w + 1) || (more.h < h + 1)) {
+				more.w = more.h = more.w * 2;
+			}
+			more.pixels = static_cast<uint8_t*>(bb_calloc(size_t(more.w) * size_t(more.h), 4));
+			font->pages.push_back(more);
+			page = &font->pages.back();
+		}
+		x = page->x;
+		y = page->y;
+		page->x += w + 1;
+		page->row = h > page->row ? h : page->row;
+		return *page;
+	}
+
+	// The glyph of a character that Windows-1252 does not have, drawn into a picture the first time it is needed. One that the
+	// font file lacks is drawn as '?'.
+	static const glyph* more_glyph(ttf_font* font, uint32_t c)
+	{
+		auto found = font->more.find(c);
+		if (found != font->more.end()) {
+			return &found->second;
+		}
+		glyph g_         = font->glyphs['?' - first_char];
+		int   glyph_index = ((c < 0xDC80) || (c > 0xDCFF)) ? stbtt_FindGlyphIndex(&font->info, int(c)) : 0; // Not a byte that was not UTF-8.
+		if (glyph_index) {
+			raster r;
+			g_ = glyph();
+			rasterize(font, glyph_index, r, g_);
+			if (r.bitmap) {
+				int         x = 0, y = 0;
+				atlas_page& page = room_for(font, r.w, r.h, x, y);
+				g_.page          = int(&page - font->pages.data());
+				g_.x = x, g_.y = y, g_.w = r.w, g_.h = r.h, g_.left = r.left, g_.top = r.top;
+				if (page.image) {
+					uint8_t* rgba = static_cast<uint8_t*>(bb_malloc(size_t(r.w) * size_t(r.h) * 4));
+					put_glyph(r, rgba, size_t(r.w) * 4);
+					write_internal_image(page.image, x, y, r.w, r.h, rgba);
+					bb_free(rgba);
+				} else if (page.pixels) {
+					put_glyph(r, page.pixels + (size_t(y) * size_t(page.w) + size_t(x)) * 4, size_t(page.w) * 4);
+				}
+				bb_free(r.bitmap);
+			}
+		}
+		return &font->more.emplace(c, g_).first->second;
 	}
 
 	void ttf_free(ttf_font* font)
@@ -478,10 +575,13 @@ namespace bb::gfx {
 		if (!font) {
 			return;
 		}
-		if (font->image) {
-			free_internal_image(font->image);
+		for (atlas_page& page : font->pages) {
+			if (page.image) {
+				free_internal_image(page.image);
+			}
+			bb_free(page.pixels);
 		}
-		bb_free(font->pixels);
+		SDL_free(font->data);
 		delete font;
 	}
 
@@ -498,18 +598,21 @@ namespace bb::gfx {
 		return &font->glyphs[c - first_char];
 	}
 
-	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. The fonts have the 256
-	// characters of Windows-1252; the others are drawn as '?' (see text_1252.h).
-	static const glyph* next_glyph(ttf_font const* font, const char* text, size_t length, size_t* at)
+	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. Control characters have none.
+	static const glyph* next_glyph(ttf_font* font, const char* text, size_t length, size_t* at)
 	{
 		size_t   used = 1;
 		uint32_t c    = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
-		return glyph_of(font, bb_text_glyph(c));
+		int byte = bb_1252_from_codepoint(c);
+		if (byte >= 0) {
+			return glyph_of(font, byte);
+		}
+		return more_glyph(font, c);
 	}
 
 	// The width of the first bytes of a text, or of all of it if the length is negative.
-	int ttf_string_width_n(ttf_font const* font, const char* text, int length)
+	int ttf_string_width_n(ttf_font* font, const char* text, int length)
 	{
 		if (!text) {
 			return 0;
@@ -524,7 +627,7 @@ namespace bb::gfx {
 		return width;
 	}
 
-	int ttf_string_width(ttf_font const* font, const char* text)
+	int ttf_string_width(ttf_font* font, const char* text)
 	{
 		return ttf_string_width_n(font, text, -1);
 	}
@@ -534,43 +637,61 @@ namespace bb::gfx {
 		if (!text || !*text) {
 			return;
 		}
-		if (!font->image && font->pixels && active()) {
-			font->image = make_internal_image(font->atlas_w, font->atlas_h, font->pixels);
-			bb_free(font->pixels);
-			font->pixels = nullptr;
-		}
-		if (!font->image) {
-			return;
-		}
-		size_t length  = strlen(text);
-		vertex* v      = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, uint32_t(length) * 6, font->image);
-		uint32_t used  = 0;
-		float   pen    = x;
-		float   aw = float(font->atlas_w), ah = float(font->atlas_h);
+		// The glyphs first, as a character that is new to the font may add to a picture or start one.
+		static thread_local std::vector<const glyph*> glyphs;
+		glyphs.clear();
+		size_t length = strlen(text);
 		for (size_t at = 0; at < length;) {
-			const glyph* g_ = next_glyph(font, text, length, &at);
-			if (!g_) {
+			glyphs.push_back(next_glyph(font, text, length, &at));
+		}
+		if (active()) {
+			for (atlas_page& page : font->pages) {
+				if (!page.image && page.pixels) {
+					page.image = make_internal_image(page.w, page.h, page.pixels);
+					bb_free(page.pixels);
+					page.pixels = nullptr;
+				}
+			}
+		}
+		// One run of vertices for each picture that the text uses, nearly always only the first.
+		float pen = x;
+		for (size_t p = 0; p < font->pages.size(); p++) {
+			atlas_page const& page  = font->pages[p];
+			uint32_t          count = 0;
+			for (const glyph* g_ : glyphs) {
+				count += (g_ && (g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) ? 1 : 0;
+			}
+			if (!count || !page.image) {
 				continue;
 			}
-			if ((g_->w > 0) && (g_->h > 0)) {
-				float x0 = pen + float(g_->left), y0 = y + float(font->ascent + g_->top);
-				float x1 = x0 + float(g_->w), y1 = y0 + float(g_->h);
-				float u0 = float(g_->x) / aw, v0 = float(g_->y) / ah, u1 = float(g_->x + g_->w) / aw, v1 = float(g_->y + g_->h) / ah;
-				set_vertex(v[used + 0], x0, y0, u0, v0);
-				set_vertex(v[used + 1], x1, y0, u1, v0);
-				set_vertex(v[used + 2], x0, y1, u0, v1);
-				set_vertex(v[used + 3], x1, y0, u1, v0);
-				set_vertex(v[used + 4], x1, y1, u1, v1);
-				set_vertex(v[used + 5], x0, y1, u0, v1);
-				used += 6;
+			vertex*  v    = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, count * 6, page.image);
+			uint32_t used = 0;
+			float    aw = float(page.w), ah = float(page.h);
+			pen           = x;
+			for (const glyph* g_ : glyphs) {
+				if (!g_) {
+					continue;
+				}
+				if ((g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) {
+					float x0 = pen + float(g_->left), y0 = y + float(font->ascent + g_->top);
+					float x1 = x0 + float(g_->w), y1 = y0 + float(g_->h);
+					float u0 = float(g_->x) / aw, v0 = float(g_->y) / ah, u1 = float(g_->x + g_->w) / aw, v1 = float(g_->y + g_->h) / ah;
+					set_vertex(v[used + 0], x0, y0, u0, v0);
+					set_vertex(v[used + 1], x1, y0, u1, v0);
+					set_vertex(v[used + 2], x0, y1, u0, v1);
+					set_vertex(v[used + 3], x1, y0, u1, v0);
+					set_vertex(v[used + 4], x1, y1, u1, v1);
+					set_vertex(v[used + 5], x0, y1, u0, v1);
+					used += 6;
+				}
+				pen += float(g_->advance);
 			}
-			pen += float(g_->advance);
-		}
-		// Glyphs without a picture (spaces) leave the end of the vertices unused: they are made degenerate.
-		for (; used < length * 6; used++) {
-			set_vertex(v[used], x, y, 0, 0);
 		}
 		if (font->style & 4) {
+			pen = x;
+			for (const glyph* g_ : glyphs) {
+				pen += g_ ? float(g_->advance) : 0.0f;
+			}
 			add_rect(x, y + float(font->ascent + font->descent / 2), pen - x, font->height >= 24 ? 2.0f : 1.0f);
 		}
 	}
