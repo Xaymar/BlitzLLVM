@@ -27,6 +27,10 @@ Mid:String string:String, start:Int32, count:Int32=-1
 
 Returns a piece from the middle of a string. The first character is number 1. Without a count it takes everything to the end, and a count that is too long is cut off at the end.
 
+## Differences
+
+* Counts characters, not bytes: `ä` or `€` is one character. [ByteMid](ByteMid) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+
 ## Examples
 
 ```blitzbasic
@@ -41,7 +45,7 @@ llo
 
 ## Related Commands
 
-[Lower](Lower) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [LSet](LSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Right](Right) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[ByteMid](ByteMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Lower](Lower) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [LSet](LSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
 
 <div align="center">
 

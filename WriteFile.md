@@ -27,7 +27,7 @@ Creates a file for writing. A file that already exists is emptied first.
 * BlitzLLVM: the names `std:out` and `std:err` (in any case) open the program's own standard output and error instead of a file, for a program that another program started with pipes, for example with [CreateProcess](CreateProcess): what is written here is what the other program reads from its stream. Without pipes it is the console, or nothing. `std:in` of [ReadFile](ReadFile) is the standard input. On Windows these names are not plain files (a colon after a name means a hidden data stream of the file `std`), so no program had a reason to use them before.
 * They work with [WriteLine](WriteLine), [WriteBytes](WriteBytes) and the other stream commands, without a window, with `BLITZLLVM_HEADLESS=1` and after [Graphics](Graphics). They can only be written. Every write goes out at once, after what [Print](Print) wrote before. Use `std:err` for errors and warnings, which tools and shells keep apart from the normal output; [CreateProcess](CreateProcess) gives both to the same stream.
 * A program without them (on Windows a program started from the desktop) gets a stream that throws everything away, never 0. Writing when nobody reads any more writes nothing, and does not end the program. Every open gives a new stream; [CloseFile](CloseFile) leaves the system's output open.
-* Bytes go out as they are, as to a file: [WriteLine](WriteLine) ends lines with `Chr(13) + Chr(10)`, and characters above 127 stay Windows-1252, unlike [Print](Print), which writes UTF-8.
+* Bytes go out as they are, as to a file: [WriteLine](WriteLine) ends lines with `Chr(13) + Chr(10)`, and strings are UTF-8 like what [Print](Print) writes (Windows-1252 with `--compatibility`).
 
 ## Examples
 

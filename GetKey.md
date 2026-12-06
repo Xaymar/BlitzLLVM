@@ -23,10 +23,11 @@ Takes the next typed character out of the keyboard queue and returns its charact
 
 The character code is not the scancode that KeyDown and KeyHit use.
 
-Characters beyond ASCII give their code in Windows-1252, the character set of strings and of the font, like the original: `ä` gives 228 and `€` gives 128, so `Chr(GetKey())` draws what was typed. A character that Windows-1252 does not have, such as one of Chinese or an emoji, gives nothing.
+Characters beyond ASCII give their Unicode code point: `ä` gives 228, `€` gives 8364 and `中` gives 20013, so `Chr(GetKey())` is what was typed.
 
 ## Differences
 
+* The original gives the Windows-1252 code (`€` gives 128) and nothing for characters Windows-1252 does not have. With `--compatibility` BlitzLLVM does the same.
 * The queue holds 64 characters, and the oldest ones are dropped when it is full.
 * Only characters that fit into one byte (code 1 to 255) are delivered. Characters outside the Latin-1 range, such as many symbols typed through an IME, are skipped.
 

@@ -26,6 +26,10 @@ LSet:String string:String, size:Int32
 
 Makes a string exactly `size` characters long by cutting it off or padding it with spaces on the right, so the text stays on the left. Useful for columns.
 
+## Differences
+
+* Counts characters, not bytes: `ä` or `€` is one character. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+
 ## Examples
 
 ```blitzbasic

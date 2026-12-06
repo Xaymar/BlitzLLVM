@@ -19,11 +19,15 @@ Asc:Int32 string:String
 |---|---|---|---|---|
 | `string` | In | String | required | The text. Only its first character counts. |
 
-**Returns:** A code from 0 to 255, or -1 if the string is empty.
+**Returns:** The Unicode code point of the character, or -1 if the string is empty.
 
 ## Description
 
 Returns the character code of the first character of a string. It is the opposite of [Chr](Chr).
+
+## Differences
+
+* Gives the Unicode code point, so `Asc("€")` is 8364 instead of 128. [ByteAsc](ByteAsc) gives a byte. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
 
 ## Examples
 
@@ -39,7 +43,7 @@ Print Asc("BCD")
 
 ## Related Commands
 
-[Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Chr](Chr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [ByteAsc](ByteAsc) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

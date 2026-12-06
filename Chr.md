@@ -17,13 +17,17 @@ Chr:String ascii:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `ascii` | In | Int32 | required | The character code, 0 to 255. |
+| `ascii` | In | Int32 | required | The Unicode code point of the character. |
 
 **Returns:** A string with a single character.
 
 ## Description
 
-Returns the one-character string for a character code. [Asc](Asc) does the opposite.
+Returns the one-character string for a character code. [Asc](Asc) does the opposite. The code is a Unicode code point, so `Chr(8364)` is `€` and `Chr($1F600)` an emoji; codes 0 to 127 are ASCII as before.
+
+## Differences
+
+* Codes 128 to 255 are the Unicode characters with these numbers (`Chr(228)` is `ä`), not the ones of Windows-1252: `€` is `Chr(8364)` here and `Chr(128)` in the original. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
 
 ## Examples
 
@@ -37,7 +41,7 @@ Hi
 
 ## Related Commands
 
-[Asc](Asc) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Instr](Instr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[ByteMid](ByteMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Instr](Instr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
 
 <div align="center">
 

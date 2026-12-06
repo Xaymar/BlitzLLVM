@@ -27,6 +27,10 @@ Instr:Int32 string:String, find:String, from:Int32=1
 
 Finds the first position of a piece of text inside another string. Positions start at 1, and 0 means it was not found. The search tells upper and lower case apart.
 
+## Differences
+
+* Counts characters, not bytes: `ä` or `€` is one character. [ByteInstr](ByteInstr) gives byte positions. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+
 ## Examples
 
 ```blitzbasic
@@ -43,7 +47,7 @@ Print Instr("hello", "z")
 
 ## Related Commands
 
-[Chr](Chr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Left](Left) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Len](Len) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[ByteInstr](ByteInstr) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Chr](Chr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Left](Left) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
 
 <div align="center">
 
