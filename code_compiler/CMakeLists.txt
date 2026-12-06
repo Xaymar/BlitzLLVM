@@ -754,7 +754,9 @@ endif()
 # Built with the library, which it loads at run time and does not link.
 add_dependencies(shader_test blitzshaders)
 add_test(NAME shader-compilers COMMAND shader_test "$<TARGET_FILE_DIR:blitzshaders>" "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch")
-set_tests_properties(shader-compilers PROPERTIES LABELS "shaders" TIMEOUT 300)
+# The folder of the library as a relative path, which Windows only loads from once it is made absolute.
+add_test(NAME shader-compilers-relative COMMAND shader_test "." "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch_relative" WORKING_DIRECTORY "$<TARGET_FILE_DIR:blitzshaders>")
+set_tests_properties(shader-compilers shader-compilers-relative PROPERTIES LABELS "shaders" TIMEOUT 300)
 
 # The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.

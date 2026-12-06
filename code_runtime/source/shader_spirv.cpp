@@ -57,8 +57,14 @@ namespace {
 
 	void* open_library(std::string const& path, std::string& error)
 	{
-		// By its full path, without the current folder and PATH, like the codecs.
-		HMODULE module = LoadLibraryExW(wide(path).c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
+		// By its full path, without the current folder and PATH, like the codecs. LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR refuses a relative path
+		// (error 87), so a relative folder is made absolute first.
+		std::wstring relative = wide(path);
+		DWORD        length   = GetFullPathNameW(relative.c_str(), 0, nullptr, nullptr);
+		std::wstring full(length ? length : 1, L'\0');
+		length = length ? GetFullPathNameW(relative.c_str(), length, full.data(), nullptr) : 0;
+		full.resize(length);
+		HMODULE module = LoadLibraryExW(length ? full.c_str() : relative.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
 		if (!module) {
 			error = "error " + std::to_string(GetLastError());
 		}
