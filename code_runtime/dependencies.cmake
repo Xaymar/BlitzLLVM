@@ -1116,6 +1116,10 @@ if(NOT _SYSTEM_SDL3_IMAGE AND NOT _SYSTEM_IMAGE_CODECS)
 	if(NOT _SDL3_IMAGE_CODECS)
 		message(FATAL_ERROR "SDL_image did not install its codec libraries (avif, dav1d, jxl, webp and, except on macOS, tiff) in '${SDL3_image_INSTALL_PATH}'.")
 	endif()
+	# The brotli of libjxl is also format 3 of CompressBank (banks_compress.cpp loads it), so its license goes with the others.
+	file(COPY_FILE "${PROJECT_SOURCE_DIR}/third_party/SDL_image/external/libjxl/third_party/brotli/LICENSE"
+		"${SDL3_image_INSTALL_PATH}/share/licenses/SDL3_image/optional/LICENSE.brotli.txt" ONLY_IF_DIFFERENT)
+	list(APPEND _SDL3_IMAGE_LICENSES SDL3_image/optional/LICENSE.brotli.txt)
 endif()
 set(_SDL3_MIXER_CODECS "")
 if(NOT _SYSTEM_SDL3_MIXER AND NOT _SYSTEM_AUDIO_CODECS)
