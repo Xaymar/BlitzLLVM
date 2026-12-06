@@ -483,16 +483,6 @@ namespace bb::gfx {
 			return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
 		}
 
-		bb::rhi::shader shader_named(const char* name)
-		{
-			for (size_t i = 0; i < std::size(bb_d3d11_shaders); i++) {
-				if (!strcmp(bb_d3d11_shaders[i].name, name)) {
-					return bb::rhi::shader{ uint64_t(i + 1) };
-				}
-			}
-			fail("internal error: a shader that the Direct3D 11 backend itself draws with is missing.");
-		}
-
 		// The copy in system memory of a buffer (and of what was last sent of it), which starts at bb::vertex_alignment like the vertices copied into it.
 		uint8_t* zeroed_aligned(size_t size)
 		{
@@ -1919,7 +1909,8 @@ namespace bb::rhi::d3d11 {
 			D3D11_RECT rect         = { LONG(std::max<int32_t>(x, 0)), LONG(std::max<int32_t>(y, 0)), LONG(x + w), LONG(y + h) };
 			c->RSSetViewports(1, &viewport);
 			c->RSSetScissorRects(1, &rect);
-			c->VSSetShader(static_cast<ID3D11VertexShader*>(shader_object(shader_named("bb_shader_vertex_fullscreen"), stage_kind::vertex)), nullptr, 0);
+			static const bb::rhi::shader fullscreen = made_from_source("fullscreen.bbs", 'v', nullptr); // Made once: it outlives the device.
+			c->VSSetShader(static_cast<ID3D11VertexShader*>(shader_object(fullscreen, stage_kind::vertex)), nullptr, 0);
 			c->PSSetShader(nullptr, nullptr, 0);
 			c->IASetInputLayout(nullptr);
 			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
