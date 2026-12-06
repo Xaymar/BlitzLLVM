@@ -105,11 +105,11 @@ endif()
 set(_RUNTIME_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_runtime$<CONFIG>.stamp")
 add_custom_command(OUTPUT "${_RUNTIME_STAMP}"
 	COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime${BLITZRT_ARCH_DIR}"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime${BLITZRT_ARCH_DIR}/"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime${BLITZRT_ARCH_DIR}/"
 	COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/inline"
 	COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BLITZRT_INLINE_FILES} "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/inline/"
 	COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_STAMP}"
-	DEPENDS blitzrt blitzphysics ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	DEPENDS blitzrt blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
 	COMMENT "Copying the runtime next to blitzcc"
 	VERBATIM
 )
@@ -152,7 +152,7 @@ add_dependencies(${PROJECT_NAME}_include ${PROJECT_NAME})
 # Install layout, the same as the system layout of the packages below: <prefix>/bin/blitzcc, <prefix>/lib/blitzllvm/runtime (the libraries
 # and the sources of the hot parts of the runtime), <prefix>/userlibs and <prefix>/include. blitzcc finds the runtime from where it is.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
@@ -234,6 +234,9 @@ function(blitz_install_licenses DESTINATION)
 	install(FILES "${_ROOT}/third_party/stb/LICENSE" DESTINATION "${DESTINATION}/stb" ${ARGN})
 	install(FILES "${_ROOT}/third_party/cgltf/LICENSE" DESTINATION "${DESTINATION}/cgltf" ${ARGN})
 	install(FILES "${_ROOT}/third_party/JoltPhysics/LICENSE" DESTINATION "${DESTINATION}/JoltPhysics" ${ARGN})
+	# glslang, inside the shader compiler blitzshaders: its notice and the texts of the licenses it names (BSD, MIT, Apache 2.0, the GPL with the Bison exception).
+	install(FILES "${_ROOT}/third_party/glslang/LICENSE.txt" DESTINATION "${DESTINATION}/glslang" ${ARGN})
+	install(DIRECTORY "${_ROOT}/third_party/glslang/LICENSES/" DESTINATION "${DESTINATION}/glslang/LICENSES" ${ARGN})
 	install(FILES "${_ROOT}/third_party/VulkanMemoryAllocator/LICENSE.txt" DESTINATION "${DESTINATION}/VulkanMemoryAllocator" ${ARGN})
 	# The shaders and lookup textures of AntiAlias (tools/generate_smaa.py).
 	install(FILES "${_ROOT}/tools/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
@@ -246,7 +249,7 @@ blitz_install_licenses(licenses)
 # System layout for packages (deb, rpm, pkg), left out of a plain install: <prefix>/bin/blitzcc, <prefix>/lib/blitzllvm/runtime
 # <prefix>/share/blitzllvm/userlibs and <prefix>/share/blitzllvm/include. Only the packaging step installs this component, see the end of the top level CMakeLists.txt.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin COMPONENT system EXCLUDE_FROM_ALL)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)
@@ -648,7 +651,7 @@ if(Python3_FOUND AND NOT WIN32)
 endif()
 
 # The command line options of the compiler: -q, +q, -c, -d, -g, -k, +k, -v, and the diagnostics. Each case is in tests/cli/cli.cmake.
-foreach(_CASE IN ITEMS default quiet very_quiet options_not_case_sensitive compile_only debug profile debug_info error_line fast_math sane_evaluation_order field_defaults pragmas compatibility process_stream_deprecation parameter_modes vector_errors inline_checks for_step joined_block_ends runtime_inline runtime_cache runtime_layout missing_cc link_failure optimizer_failure cc_crash gosub_many runtime_architecture image_codecs audio_codecs stop gfx_driver gpu_preference keywords keywords_syntax keywords_native keywords_bad_userlib userlib_shared userlib_env userlib_evaluation_order userlib_missing_library userlib_missing_function userlib_system userlib_output_dir userlib_layout shipped_include shipped_include_layout shipped_include_files include_device_names temp_directory user_folders shell_quoting warnings version long_version verbose_long_only utf8_source console_subsystem windows_manifest windows_icon_option run run_directory run_exit_code graphics_without_video console_text system_text name_code_page diagnostics help)
+foreach(_CASE IN ITEMS default quiet very_quiet options_not_case_sensitive compile_only debug profile debug_info error_line fast_math sane_evaluation_order field_defaults pragmas compatibility process_stream_deprecation parameter_modes vector_errors inline_checks for_step joined_block_ends runtime_inline runtime_cache runtime_layout missing_cc link_failure optimizer_failure cc_crash gosub_many runtime_architecture image_codecs shader_compiler audio_codecs stop gfx_driver gpu_preference keywords keywords_syntax keywords_native keywords_bad_userlib userlib_shared userlib_env userlib_evaluation_order userlib_missing_library userlib_missing_function userlib_system userlib_output_dir userlib_layout shipped_include shipped_include_layout shipped_include_files include_device_names temp_directory user_folders shell_quoting warnings version long_version verbose_long_only utf8_source console_subsystem windows_manifest windows_icon_option run run_directory run_exit_code graphics_without_video console_text system_text name_code_page diagnostics help)
 	add_test(
 		NAME "cli-${_CASE}"
 		COMMAND ${CMAKE_COMMAND}
@@ -744,6 +747,31 @@ endif()
 add_test(NAME physics-simulation COMMAND physics_sim_test)
 add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code_physics/tests/compare_hash.cmake")
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
+
+# The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
+# disk, every shader of the OpenGL backend through glslang, and on Windows D3DCompile of the system. `shader_test <dir> <scratch> --bench <hlsl dir>`
+# prints how long compiling and the cache take.
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
+	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+if(WIN32)
+	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_d3dcompile.cpp")
+endif()
+add_executable(shader_test ${_SHADER_TEST_SOURCES})
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code_shaders/include")
+set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(shader_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+if(WIN32)
+	target_link_libraries(shader_test PRIVATE shell32 ole32 uuid)
+endif()
+if(MINGW)
+	target_link_options(shader_test PRIVATE -nostdlib++ -Wl,-Bstatic -lc++ -lunwind -Wl,-Bdynamic)
+endif()
+# Built with the library, which it loads at run time and does not link.
+add_dependencies(shader_test blitzshaders)
+add_test(NAME shader-compilers COMMAND shader_test "$<TARGET_FILE_DIR:blitzshaders>" "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch")
+# The folder of the library as a relative path, which Windows only loads from once it is made absolute.
+add_test(NAME shader-compilers-relative COMMAND shader_test "." "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch_relative" WORKING_DIRECTORY "$<TARGET_FILE_DIR:blitzshaders>")
+set_tests_properties(shader-compilers shader-compilers-relative PROPERTIES LABELS "shaders" TIMEOUT 300)
 
 # The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.

@@ -1503,9 +1503,9 @@ static int compiler_main(int argc, char** argv)
 		// movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
 		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies.
 		if (std::filesystem::is_directory(lib_dir)) {
-			enum class family { ffmpeg, image, audio, physics, vulkan };
+			enum class family { ffmpeg, image, audio, physics, vulkan, shaders };
 			auto copy_shared = [&](family wanted, const char* what) {
-				if (wanted != family::physics && wanted != family::vulkan && system_loaded.count(wanted == family::ffmpeg ? "ffmpeg" : (wanted == family::image ? "image-codecs" : "audio-codecs"))) {
+				if (wanted != family::physics && wanted != family::vulkan && wanted != family::shaders && system_loaded.count(wanted == family::ffmpeg ? "ffmpeg" : (wanted == family::image ? "image-codecs" : "audio-codecs"))) {
 					return;
 				}
 				std::error_code ec;
@@ -1513,7 +1513,7 @@ static int compiler_main(int argc, char** argv)
 				for (auto const& entry : std::filesystem::directory_iterator(lib_dir)) {
 					auto name      = entry.path().filename().string();
 					auto ext       = entry.path().extension().string();
-					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos) || (ext == ".so" && name.find("blitzphysics") != std::string::npos);
+					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos) || (ext == ".so" && (name.find("blitzphysics") != std::string::npos || name.find("blitzshaders") != std::string::npos));
 					family has = family::image;
 					for (auto library : { "avcodec", "avformat", "avutil", "swscale", "swresample" }) {
 						has = (name.find(library) != std::string::npos) ? family::ffmpeg : has;
@@ -1522,6 +1522,7 @@ static int compiler_main(int argc, char** argv)
 						has = (name.find(library) != std::string::npos) ? family::audio : has;
 					}
 					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
+					has = (name.find("blitzshaders") != std::string::npos) ? family::shaders : has;
 					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
 					if (shared && (has == wanted)) {
 						// Programs that are running from that directory have these libraries mapped, and writing into the file they are mapped from
@@ -1561,6 +1562,10 @@ static int compiler_main(int argc, char** argv)
 			// macOS has no Vulkan driver: the runtime ships MoltenVK, which programs that open a window load from their directory.
 			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {
 				copy_shared(family::vulkan, "opens a window (needs MoltenVK, the Vulkan driver of macOS, which a build with BLITZLLVM_BUNDLE_MOLTENVK=OFF lacks)");
+			}
+			// The shader compiler (glslang behind a C interface, code_shaders), which the Vulkan backend loads to compile its shaders (docs/Shader-Sources.md).
+			if (ir.find("@bb_graphics") != std::string::npos) {
+				copy_shared(family::shaders, "opens a window (needs the shader compiler blitzshaders for the Vulkan renderer)");
 			}
 			if (ir.find("@bb_graphics") != std::string::npos) {
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");

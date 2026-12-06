@@ -72,3 +72,7 @@
 	path = third_party/zlib-ng
 	url = https://github.com/zlib-ng/zlib-ng
 	shallow = true
+[submodule "third_party/glslang"]
+	path = third_party/glslang
+	url = https://github.com/KhronosGroup/glslang
+	shallow = true
