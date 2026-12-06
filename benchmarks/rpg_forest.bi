@@ -215,7 +215,7 @@ Function ForestUpdate(frame, u#)
 	ax# = x + 6 : az# = ForestPathZ(ax)
 	PositionEntity fo_camera, x, ForestGroundY(x, z) + 1.7, z
 	RotateEntity fo_camera, 4, -ATan2(ax - x, az - z) + Sin(frame * 0.7) * 25 * (Sin(frame * 0.13) > 0.6), 0
-	If (frame Mod 24) = 0 Then JourneyEmit fo_step, fo_camera
+	JourneyStep fo_step, fo_camera, True
 
 	; Chunks: shown when near, hidden when far.
 	fo_active = 0

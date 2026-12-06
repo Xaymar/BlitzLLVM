@@ -233,7 +233,7 @@ End Function
 Function CityUpdate(frame, u#)
 	EventStep u
 	PathApply ci_camera, u
-	If PathSpeed > 0.01 And (frame Mod 22) = 0 Then JourneyEmit ci_step, ci_camera
+	If PathSpeed > 0.01 Then JourneyStep ci_step, ci_camera, True
 	cx# = EntityX(ci_camera) : cz# = EntityZ(ci_camera)
 	GameMapBegin cx, cz, EntityYaw(ci_camera), 50
 
@@ -273,7 +273,7 @@ Function CityUpdate(frame, u#)
 			PositionEntity p\ent, p\x, 0, p\z
 			If ((frame + n) And 15) = 0 And moving Then
 				dx# = p\x - cx : dz# = p\z - cz
-				If dx * dx + dz * dz < 30 * 30 Then JourneyEmit ci_step, p\ent
+				If dx * dx + dz * dz < 30 * 30 Then JourneyStep ci_step, p\ent, False
 			EndIf
 			If p\role = CI_GUARD Then GameMapDot p\x, p\z, $6060FF Else GameMapDot p\x, p\z, $C0C0C0
 		EndIf

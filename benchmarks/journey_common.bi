@@ -263,7 +263,7 @@ Function JourneyWriteWalker()
 	CloseFile file
 End Function
 
-; A .wav file of samples 16-bit mono samples at 22050 Hz: kind 1 a step (a short thump), 2 a drip (a falling tone), 3 running water (a
+; A .wav file of samples 16-bit mono samples at 22050 Hz: kind 1 a step (a soft heel and toe: muffled noise over a low thud), 2 a drip (a falling tone), 3 running water (a
 ; loop of soft noise), 4 a hum (a loop of a low tone).
 Function JourneyWriteWav(name$, kind, samples)
 	file = WriteFile(name$)
@@ -279,7 +279,14 @@ Function JourneyWriteWav(name$, kind, samples)
 	For i = 0 To samples - 1
 		t# = Float(i) / samples
 		Select kind
-			Case 1 : v# = BenchRnd(-1, 1) * (1 - t) * (1 - t)
+			Case 1
+				sec# = Float(i) / 22050
+				prev = prev + (BenchRnd(-1, 1) - prev) * 0.08
+				env# = Exp(-sec * 45)
+				If sec > 0.05 Then env = env + Exp(-(sec - 0.05) * 60) * 0.6
+				attack# = sec * 300
+				If attack > 1 Then attack = 1
+				v# = (prev * 2.5 * env + Sin(sec * 85 * 360) * Exp(-sec * 35) * 0.5) * attack * 0.6
 			Case 2 : v# = Sin(i * (1200 - 800 * t) * 360.0 / 22050) * (1 - t)
 			Case 3 : prev = prev * 0.9 + BenchRnd(-1, 1) * 0.1 : v# = prev * 3
 			Case 4 : v# = Sin(i * 110 * 360.0 / 22050) * 0.5 + Sin(i * 220 * 360.0 / 22050) * 0.2
@@ -294,7 +301,7 @@ Function JourneyMakeAssets()
 	saved = BenchState
 	BenchSeedRnd 2
 	JourneyWriteWalker()
-	JourneyWriteWav JOURNEY_STEP$, 1, 2205
+	JourneyWriteWav JOURNEY_STEP$, 1, 3300
 	JourneyWriteWav JOURNEY_DRIP$, 2, 3300
 	JourneyWriteWav JOURNEY_STREAM$, 3, 22050
 	JourneyWriteWav JOURNEY_HUM$, 4, 22050
@@ -332,15 +339,50 @@ Type JourneyChannel
 	Field handle
 End Type
 
-; Plays snd from entity. The channel is kept, so that it is stopped with the segment.
+Function JourneyDropChannels()
+	For c.JourneyChannel = Each JourneyChannel
+		If ChannelPlaying(c\handle) = 0 Then Delete c
+	Next
+End Function
+
+; Plays snd from entity. The channel is kept, so that it is stopped with the segment; finished ones are dropped every 64 sounds.
 Function JourneyEmit(snd, entity)
 	If snd = 0 Then Return 0
 	JourneySoundsPlayed = JourneySoundsPlayed + 1
+	If (JourneySoundsPlayed Mod 64) = 0 Then JourneyDropChannels()
 	channel = EmitSound(snd, entity)
 	If channel <> 0 Then
 		c.JourneyChannel = New JourneyChannel
 		c\handle = channel
 	EndIf
+	Return channel
+End Function
+
+; A footstep of the player (player True) or of someone else from entity. The script is stepped by frames, not by time, so the steps
+; are spaced in real time instead: the player's 380 ms apart, the others' at most one every 90 ms. That makes them independent of the
+; frame rate, and they are not counted in JourneySoundsPlayed, which must not depend on time. Each step is a little higher or lower and
+; louder or softer than the one before.
+Global JourneyStepPlayer, JourneyStepOther, JourneySteps
+
+Function JourneyStep(snd, entity, player)
+	If snd = 0 Then Return 0
+	now = MilliSecs()
+	If player Then
+		If now - JourneyStepPlayer < 380 Then Return 0
+		JourneyStepPlayer = now
+	Else
+		If now - JourneyStepOther < 90 Then Return 0
+		JourneyStepOther = now
+	EndIf
+	JourneySteps = JourneySteps + 1
+	If (JourneySteps Mod 64) = 0 Then JourneyDropChannels()
+	channel = EmitSound(snd, entity)
+	If channel = 0 Then Return 0
+	c.JourneyChannel = New JourneyChannel
+	c\handle = channel
+	k = (JourneySteps * 37) Mod 29
+	ChannelPitch channel, 22050 * (0.85 + k * 0.01)
+	ChannelVolume channel, 0.45 + (k Mod 7) * 0.05
 	Return channel
 End Function
 

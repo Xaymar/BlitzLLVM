@@ -200,7 +200,7 @@ End Function
 Function SewerUpdate(frame, u#)
 	EventStep u
 	PathApply se_camera, u
-	If PathSpeed > 0.01 And (frame Mod 22) = 0 Then JourneyEmit se_step, se_camera
+	If PathSpeed > 0.01 Then JourneyStep se_step, se_camera, True
 
 	; Walkers wade, each step a push into the water and a little splash.
 	For w.SewerWalker = Each SewerWalker

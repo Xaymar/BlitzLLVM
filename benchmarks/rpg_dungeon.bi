@@ -496,7 +496,7 @@ End Function
 Function DungeonUpdate(frame, u#)
 	EventStep u
 	If u < 0.86 Then PathApply dg_camera, u
-	If PathSpeed > 0.01 And (frame Mod 24) = 0 Then JourneyEmit dg_step, dg_camera
+	If PathSpeed > 0.01 Then JourneyStep dg_step, dg_camera, True
 	px# = EntityX(dg_camera) : py# = EntityY(dg_camera) : pz# = EntityZ(dg_camera)
 	DungeonLights frame
 	dg_light = DungeonPlayerLight(px, py, pz)

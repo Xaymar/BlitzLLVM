@@ -186,7 +186,7 @@ Function HutUpdate(frame, u#)
 	PathApply hut_camera, u
 	; Walking: the sword sways and the steps sound.
 	If PathSpeed > 0.004 Then
-		If (frame Mod 22) = 0 Then JourneyEmit hut_step, hut_camera
+		JourneyStep hut_step, hut_camera, True
 		TurnEntity hut_sword, Sin(frame * 16) * 0.4, 0, 0
 	EndIf
 
