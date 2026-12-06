@@ -32,6 +32,10 @@
 
 #define GL_GLEXT_PROTOTYPES 1
 #include <SDL3/SDL_opengl.h>
+// windows.h, which the header above includes on Windows, has a macro of the name of an OpenGL function (glMemoryBarrier).
+#ifdef MemoryBarrier
+#undef MemoryBarrier
+#endif
 
 #include <atomic>
 #include <bit>
@@ -49,13 +53,13 @@
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
 	X(TextureView) X(CopyImageSubData) X(GenSamplers) X(DeleteSamplers) X(SamplerParameteri) X(SamplerParameterf) X(SamplerParameterfv) X(BindSampler) \
-	X(GenBuffers) X(DeleteBuffers) X(BindBuffer) X(BufferStorage) X(BufferData) X(BufferSubData) X(MapBufferRange) X(BindBufferBase) X(BindBufferRange) \
+	X(GenBuffers) X(DeleteBuffers) X(BindBuffer) X(BufferStorage) X(BufferData) X(BufferSubData) X(MapBufferRange) X(BindBufferBase) X(BindBufferRange) X(CopyBufferSubData) \
 	X(GenFramebuffers) X(DeleteFramebuffers) X(BindFramebuffer) X(FramebufferTexture2D) X(FramebufferTextureLayer) X(BlitFramebuffer) X(CreateShader) \
 	X(ShaderSource) X(CompileShader) X(GetShaderiv) X(GetShaderInfoLog) X(DeleteShader) X(CreateProgram) X(AttachShader) X(LinkProgram) X(GetProgramiv) \
 	X(GetProgramInfoLog) X(DeleteProgram) X(UseProgram) X(GetUniformLocation) X(Uniform1i) X(GetActiveUniform) X(GetProgramInterfaceiv) \
 	X(GetProgramResourceName) X(UniformBlockBinding) X(ShaderStorageBlockBinding) X(GetActiveUniformBlockName) X(GenVertexArrays) X(DeleteVertexArrays) \
 	X(BindVertexArray) X(EnableVertexAttribArray) X(VertexAttribFormat) X(VertexAttribIFormat) X(VertexAttribBinding) X(BindVertexBuffer) X(DrawArraysInstancedBaseInstance) \
-	X(DrawElementsInstancedBaseVertexBaseInstance) X(GenQueries) X(DeleteQueries) \
+	X(DrawElementsInstancedBaseVertexBaseInstance) X(DispatchCompute) X(MemoryBarrier) X(GenQueries) X(DeleteQueries) \
 	X(QueryCounter) X(GetQueryObjectui64v) X(GetQueryObjectiv) X(FenceSync) X(ClientWaitSync) X(DeleteSync) X(DebugMessageCallback) X(ProvokingVertex) \
 	X(StencilFuncSeparate) X(StencilOpSeparate) X(StencilMask)
 
@@ -152,6 +156,7 @@ namespace bb::gfx {
 		// A pipeline as it is bound: a program and the state that Vulkan keeps in the pipeline.
 		struct gl_pipeline {
 			gl_program*            program = nullptr;
+			bool                   compute = false;
 			bb::rhi::pipeline_desc desc;
 		};
 		struct pipeline_object {
@@ -225,9 +230,11 @@ namespace bb::gfx {
 
 			// What is bound.
 			const gl_pipeline* pipeline = nullptr;
+			const gl_pipeline* compute  = nullptr;
 			GLuint             program  = 0;
 			gl_group*          groups[5] = {};
 			uint32_t           offsets[5] = {};
+			gl_group*          compute_groups[5] = {};
 			GLuint             vertex_buffer = 0, index_buffer = 0;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
 			bool               depth_test = true, depth_write = true;
@@ -560,7 +567,7 @@ namespace bb::gfx {
 
 		GLuint compile(const shader_source& source, const std::string& defines)
 		{
-			GLenum kind   = (source.stage == 'v') ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER;
+			GLenum kind   = (source.stage == 'v') ? GL_VERTEX_SHADER : ((source.stage == 'f') ? GL_FRAGMENT_SHADER : GL_COMPUTE_SHADER);
 			GLuint shader = gl::CreateShader(kind);
 			// The constants go after the line of the version, before the shader sets the ones that nothing has set.
 			const char* rest = strchr(source.source, '\n');
@@ -1197,6 +1204,17 @@ namespace bb::rhi::opengl {
 		return new_pipeline(std::move(object));
 	}
 
+	pipeline create_compute_pipeline(shader compute, pipeline_layout)
+	{
+		pipeline_object object;
+		object.fixed = true;
+		gl_pipeline built;
+		built.compute = true;
+		built.program = program_of(compute, shader(), nullptr);
+		object.built[format::undefined] = built;
+		return new_pipeline(std::move(object));
+	}
+
 	// The programs stay: they are shared by pipelines and found again by the next pipeline of the same shaders.
 	void destroy_pipeline(pipeline p)
 	{
@@ -1207,6 +1225,9 @@ namespace bb::rhi::opengl {
 		for (auto& built : object.built) {
 			if (glc.pipeline == &built.second) {
 				glc.pipeline = nullptr;
+			}
+			if (glc.compute == &built.second) {
+				glc.compute = nullptr;
 			}
 		}
 		object = pipeline_object();
@@ -1222,7 +1243,7 @@ namespace bb::rhi::opengl {
 		}
 		programs.clear();
 		pipeline_objects.clear();
-		glc.pipeline = nullptr;
+		glc.pipeline = glc.compute = nullptr;
 		glc.program  = 0;
 	}
 
@@ -1271,6 +1292,9 @@ namespace bb::rhi::opengl {
 	{
 		if (group) {
 			for (gl_group*& bound : glc.groups) {
+				bound = (bound == group_of(group)) ? nullptr : bound;
+			}
+			for (gl_group*& bound : glc.compute_groups) {
 				bound = (bound == group_of(group)) ? nullptr : bound;
 			}
 			gfx::free_group(group);
@@ -1382,6 +1406,16 @@ namespace bb::rhi::opengl {
 		apply_state();
 	}
 
+	void bind_compute_pipeline(const gl_pipeline* built)
+	{
+		glc.compute = built;
+	}
+
+	void bind_compute_group(uint32_t index, gl_group* group)
+	{
+		glc.compute_groups[index] = group;
+	}
+
 	void bind_group_at(uint32_t index, gl_group* group, uint32_t offset)
 	{
 		glc.groups[index]  = group;
@@ -1461,6 +1495,19 @@ namespace bb::rhi::opengl {
 		gl::DrawElementsInstancedBaseVertexBaseInstance(mode, GLsizei(indices), GL_UNSIGNED_INT, reinterpret_cast<const void*>(uintptr_t(first_index) * sizeof(uint32_t)), GLsizei(instances), base_vertex, first_instance);
 	}
 
+	void dispatch(uint32_t x, uint32_t y, uint32_t z)
+	{
+		use_program(glc.compute->program);
+		apply_bindings(glc.compute->program, glc.compute_groups, nullptr);
+		gl::DispatchCompute(x, y, z);
+	}
+
+	// What the shaders wrote to storage buffers is read as vertices and by the shaders of the draws that follow.
+	void sync_compute_writes()
+	{
+		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
+	}
+
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
 	{
 		const gl_image* from = image_of(src);
@@ -1511,6 +1558,17 @@ namespace bb::rhi::opengl {
 				clear_attachment(GL_COLOR, 0, rgba.data(), nullptr);
 			}
 		}
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		gl::BindBuffer(GL_COPY_READ_BUFFER, GLuint(src));
+		gl::BindBuffer(GL_COPY_WRITE_BUFFER, GLuint(dst));
+		for (uint32_t i = 0; i < count; i++) {
+			gl::CopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, GLintptr(regions[i].src_offset), GLintptr(regions[i].dst_offset), GLsizeiptr(regions[i].size));
+		}
+		gl::BindBuffer(GL_COPY_READ_BUFFER, 0);
+		gl::BindBuffer(GL_COPY_WRITE_BUFFER, 0);
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
@@ -1625,6 +1683,18 @@ namespace bb::rhi::opengl {
 		record([=] { direct::bind_pipeline(built); });
 	}
 
+	void bind_compute_pipeline(pipeline p)
+	{
+		const gl_pipeline* built = &pipeline_objects[p.id - 1].built[format::undefined];
+		record([=] { direct::bind_compute_pipeline(built); });
+	}
+
+	void bind_compute_group(pipeline_layout, uint32_t index, binding_group group)
+	{
+		gl_group* bound = group_of(group);
+		record([=] { direct::bind_compute_group(index, bound); });
+	}
+
 	void bind_group(pipeline_layout, uint32_t index, binding_group group)
 	{
 		gl_group* bound = group_of(group);
@@ -1706,6 +1776,16 @@ namespace bb::rhi::opengl {
 		record([=] { direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance); });
 	}
 
+	void dispatch(uint32_t x, uint32_t y, uint32_t z)
+	{
+		record([=] { direct::dispatch(x, y, z); });
+	}
+
+	void sync_compute_writes()
+	{
+		record([=] { direct::sync_compute_writes(); });
+	}
+
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
 	{
 		const image_copy* copies = keep(regions, count);
@@ -1722,6 +1802,12 @@ namespace bb::rhi::opengl {
 	{
 		vector4 color = rgba;
 		record([=] { direct::clear_image(image, color, mips, layers); });
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		const buffer_copy* copies = keep(regions, count);
+		record([=] { direct::copy_buffer(src, dst, copies, count); });
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)

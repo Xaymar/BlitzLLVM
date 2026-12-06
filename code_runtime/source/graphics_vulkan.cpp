@@ -131,9 +131,60 @@ namespace bb::gfx {
 		return set;
 	}
 
-	// Frees the pools that were added for the groups of the textures (destroy is false when the device is gone and they are only forgotten).
+	// The groups of the kind pose: one for each block of posed vertices and frame slot (see graphics_pose.cpp), so there can be more than the
+	// pool of the device has room for. They come from pools of their own, added as needed.
+	static constexpr uint32_t                            pose_pool_sets = 30; // Not a power of two, see the cache line rules.
+	static std::vector<VkDescriptorPool>                 pose_pools;
+	static std::unordered_map<VkDescriptorSet, uint32_t> pose_pool_of;
+
+	static VkDescriptorSet allocate_in_pose_pools(VkDescriptorSetLayout layout)
+	{
+		VkDescriptorSetAllocateInfo alloc = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+		alloc.descriptorSetCount          = 1;
+		alloc.pSetLayouts                 = &layout;
+		VkDescriptorSet set               = VK_NULL_HANDLE;
+		for (uint32_t at = 0; at < uint32_t(pose_pools.size()); at++) {
+			alloc.descriptorPool = pose_pools[at];
+			VkResult result      = vkAllocateDescriptorSets(vkd.device, &alloc, &set);
+			if (result == VK_SUCCESS) {
+				pose_pool_of[set] = at;
+				return set;
+			}
+			if ((result != VK_ERROR_OUT_OF_POOL_MEMORY) && (result != VK_ERROR_FRAGMENTED_POOL)) {
+				check(result, "vkAllocateDescriptorSets (pose)");
+				return VK_NULL_HANDLE;
+			}
+		}
+		VkDescriptorPoolSize       size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, pose_pool_sets * 2 };
+		VkDescriptorPoolCreateInfo info = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+		info.flags                      = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+		info.maxSets                    = pose_pool_sets;
+		info.poolSizeCount              = 1;
+		info.pPoolSizes                 = &size;
+		VkDescriptorPool pool           = VK_NULL_HANDLE;
+		check(vkCreateDescriptorPool(vkd.device, &info, nullptr, &pool), "vkCreateDescriptorPool (pose)");
+		if (!pool) {
+			return VK_NULL_HANDLE;
+		}
+		pose_pools.push_back(pool);
+		alloc.descriptorPool = pool;
+		check(vkAllocateDescriptorSets(vkd.device, &alloc, &set), "vkAllocateDescriptorSets (pose)");
+		if (set) {
+			pose_pool_of[set] = uint32_t(pose_pools.size() - 1);
+		}
+		return set;
+	}
+
+	// Frees the pools that were added for the groups of the textures and of posing (destroy is false when the device is gone and they are only forgotten).
 	static void drop_texture_pools(bool destroy)
 	{
+		if (destroy) {
+			for (VkDescriptorPool pool : pose_pools) {
+				vkDestroyDescriptorPool(vkd.device, pool, nullptr);
+			}
+		}
+		pose_pools.clear();
+		pose_pool_of.clear();
 		if (destroy) {
 			for (const texture_pool& entry : texture_pools) {
 				vkDestroyDescriptorPool(vkd.device, entry.pool, nullptr);
@@ -149,6 +200,12 @@ namespace bb::gfx {
 	void free_group(bb::rhi::binding_group group)
 	{
 		VkDescriptorSet set = vk_set(group);
+		auto            pose = pose_pool_of.find(set);
+		if (pose != pose_pool_of.end()) {
+			vkFreeDescriptorSets(vkd.device, pose_pools[pose->second], 1, &set);
+			pose_pool_of.erase(pose);
+			return;
+		}
 		auto            at  = texture_pool_of.find(set);
 		if ((at != texture_pool_of.end()) && (at->second != in_device_pool)) {
 			texture_pool& entry = texture_pools[at->second];
@@ -505,7 +562,7 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// The layouts of the kinds of group, apart from the one of the textures. Null until first asked for.
 	static struct {
-		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE, pose = VK_NULL_HANDLE;
 	} kind_layouts;
 
 	// The layout of a kind of group, made when it is first asked for. (The one of the textures is made with the device.)
@@ -556,6 +613,14 @@ namespace bb::gfx {
 			return images_layout(kind_layouts.images3, 3);
 		case bb::rhi::group_kind::images8:
 			return images_layout(kind_layouts.images8, 8);
+		case bb::rhi::group_kind::pose: {
+			// A block of rest poses and posed vertices that the compute shader reads and writes, and the bone matrices and uploads of the frame.
+			const VkDescriptorSetLayoutBinding bindings[2] = {
+				{ 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr },
+				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr },
+			};
+			return made_set_layout(kind_layouts.pose, bindings, 2);
+		}
 		}
 		return VK_NULL_HANDLE;
 	}
@@ -1501,6 +1566,9 @@ namespace bb::rhi::vulkan {
 		if (desc.push_stages & stage_fragment) {
 			range.stageFlags |= VK_SHADER_STAGE_FRAGMENT_BIT;
 		}
+		if (desc.push_stages & stage_compute) {
+			range.stageFlags |= VK_SHADER_STAGE_COMPUTE_BIT;
+		}
 		VkPipelineLayoutCreateInfo info = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
 		info.setLayoutCount             = desc.set_count;
 		info.pSetLayouts                = sets;
@@ -1520,7 +1588,7 @@ namespace bb::rhi::vulkan {
 		}
 		made_layouts.clear();
 		// The layouts of the kinds of group, which vk_set_layout made when they were first asked for.
-		for (VkDescriptorSetLayout* layout : { &bb::gfx::kind_layouts.scene, &bb::gfx::kind_layouts.entity, &bb::gfx::kind_layouts.images3, &bb::gfx::kind_layouts.images8 }) {
+		for (VkDescriptorSetLayout* layout : { &bb::gfx::kind_layouts.scene, &bb::gfx::kind_layouts.entity, &bb::gfx::kind_layouts.images3, &bb::gfx::kind_layouts.images8, &bb::gfx::kind_layouts.pose }) {
 			if (*layout) {
 				vkDestroyDescriptorSetLayout(bb::gfx::vkd.device, *layout, nullptr);
 				*layout = VK_NULL_HANDLE;
@@ -1531,7 +1599,7 @@ namespace bb::rhi::vulkan {
 	void forget_layouts()
 	{
 		made_layouts.clear();
-		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = VK_NULL_HANDLE;
+		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = bb::gfx::kind_layouts.pose = VK_NULL_HANDLE;
 	}
 }
 
@@ -1560,6 +1628,22 @@ namespace bb::rhi::vulkan {
 		if (desc.depth || desc.depth_unused) {
 			gfx::vk_built_pipeline(made, format::undefined, true); // The one for passes with stencil as well, as the shaders are often destroyed right after this.
 		}
+		return made;
+	}
+
+	pipeline create_compute_pipeline(shader compute, pipeline_layout layout)
+	{
+		pipeline made = create_pipeline(nullptr);
+		gfx::pipeline_objects[made.id - 1].fixed = true;
+		VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+		info.stage.sType                 = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+		info.stage.stage                 = VK_SHADER_STAGE_COMPUTE_BIT;
+		info.stage.module                = gfx::vk_shader(compute);
+		info.stage.pName                 = "main";
+		info.layout                      = gfx::vk_layout(layout);
+		VkPipeline built                 = VK_NULL_HANDLE;
+		gfx::check(vkCreateComputePipelines(gfx::vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &built), "vkCreateComputePipelines");
+		gfx::pipeline_objects[made.id - 1].built[uint32_t(format::undefined)] = { built, false };
 		return made;
 	}
 
@@ -1602,6 +1686,9 @@ namespace bb::rhi::vulkan {
 		alloc.descriptorSetCount           = 1;
 		alloc.pSetLayouts                  = &layout;
 		VkDescriptorSet set = VK_NULL_HANDLE;
+		if (kind == group_kind::pose) {
+			return binding_group{ uint64_t(gfx::allocate_in_pose_pools(layout)) };
+		}
 		if (kind != group_kind::texture) {
 			gfx::check(vkAllocateDescriptorSets(gfx::vkd.device, &alloc, &set), "vkAllocateDescriptorSets");
 			return binding_group{ uint64_t(set) };
@@ -1861,6 +1948,17 @@ namespace bb::rhi::vulkan {
 		return props.limits.framebufferColorSampleCounts & props.limits.framebufferDepthSampleCounts & props.limits.sampledImageColorSampleCounts & props.limits.sampledImageDepthSampleCounts;
 	}
 
+	void bind_compute_pipeline(pipeline p)
+	{
+		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::pipeline_objects[p.id - 1].built[uint32_t(format::undefined)].pipeline);
+	}
+
+	void bind_compute_group(pipeline_layout layout, uint32_t index, binding_group group)
+	{
+		VkDescriptorSet set = gfx::vk_set(group);
+		vkCmdBindDescriptorSets(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::vk_layout(layout), index, 1, &set, 0, nullptr);
+	}
+
 	void bind_group(pipeline_layout layout, uint32_t index, binding_group group)
 	{
 		VkDescriptorSet set = gfx::vk_set(group);
@@ -1878,6 +1976,7 @@ namespace bb::rhi::vulkan {
 		VkShaderStageFlags flags = 0;
 		flags |= (stages & stage_vertex) ? VK_SHADER_STAGE_VERTEX_BIT : 0;
 		flags |= (stages & stage_fragment) ? VK_SHADER_STAGE_FRAGMENT_BIT : 0;
+		flags |= (stages & stage_compute) ? VK_SHADER_STAGE_COMPUTE_BIT : 0;
 		vkCmdPushConstants(gfx::vkd.cmd, gfx::vk_layout(layout), flags, offset, size, data);
 	}
 
@@ -1948,6 +2047,24 @@ namespace bb::rhi::vulkan {
 	{
 		flush_vertices();
 		vkCmdDrawIndexed(gfx::vkd.cmd, indices, instances, first_index, base_vertex, first_instance);
+	}
+
+	void dispatch(uint32_t x, uint32_t y, uint32_t z)
+	{
+		vkCmdDispatch(gfx::vkd.cmd, x, y, z);
+	}
+
+	void sync_compute_writes()
+	{
+		VkMemoryBarrier2 written = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+		written.srcStageMask     = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+		written.srcAccessMask    = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+		written.dstStageMask     = VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+		written.dstAccessMask    = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+		VkDependencyInfo dependency   = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+		dependency.memoryBarrierCount = 1;
+		dependency.pMemoryBarriers    = &written;
+		vkCmdPipelineBarrier2(gfx::vkd.cmd, &dependency);
 	}
 
 	void sync_copy_writes()
@@ -2048,6 +2165,15 @@ namespace bb::rhi::vulkan {
 			copies[i].imageExtent      = { regions[i].w, regions[i].h, 1 };
 		}
 		return copies;
+	}
+
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
+	{
+		std::vector<VkBufferCopy> copies(count);
+		for (uint32_t i = 0; i < count; i++) {
+			copies[i] = { regions[i].src_offset, regions[i].dst_offset, regions[i].size };
+		}
+		vkCmdCopyBuffer(gfx::vkd.cmd, VkBuffer(src), VkBuffer(dst), count, copies.data());
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
@@ -3006,7 +3132,7 @@ namespace bb::rhi::vulkan {
 		vkd.cmd      = VK_NULL_HANDLE;
 		vkd.timeline = nullptr;
 		vkd.set_layout = VK_NULL_HANDLE;
-		kind_layouts.images3 = kind_layouts.images8 = VK_NULL_HANDLE;
+		kind_layouts.images3 = kind_layouts.images8 = kind_layouts.pose = VK_NULL_HANDLE;
 		vkd.set_pool   = VK_NULL_HANDLE;
 		gfx::drop_texture_pools(false);
 		kind_layouts.scene  = VK_NULL_HANDLE;

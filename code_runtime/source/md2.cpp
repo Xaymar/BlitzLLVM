@@ -50,6 +50,13 @@ namespace bb {
 		float         blend = 0;
 		float         transition_time = 0, transition_speed = 0;
 		buffer<float> from_positions, from_normals; // How it looked when the animation was changed.
+		uint32_t      from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
+		// What show wrote into the surface last, for posing on the GPU (graphics_pose.cpp): the two poses (shown_from: the first is the
+		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
+		bool          shown_from  = false;
+		int           shown_a = 0, shown_b = 0;
+		float         shown_blend  = 0;
+		uint32_t      pose_version = UINT32_MAX;
 	};
 
 	static void release_data(md2_data* d)
@@ -72,12 +79,54 @@ namespace bb {
 		delete s;
 	}
 
+	bool md2_shown_pose(entity const& e, md2_pose& out)
+	{
+		if (!e.md2 || !e.md2->data || (e.surfaces.size == 0)) {
+			return false;
+		}
+		md2_state&       s = *e.md2;
+		md2_data const&  d = *s.data;
+		out.data           = &d;
+		out.positions      = d.positions.data;
+		out.normals        = d.normals.data;
+		out.frames         = uint32_t(d.frames);
+		out.vertices       = uint32_t(d.verts);
+		out.from           = s.shown_from;
+		out.from_positions = s.from_positions.data;
+		out.from_normals   = s.from_normals.data;
+		out.from_serial    = s.from_serial;
+		out.frame_a        = uint32_t(s.shown_a);
+		out.frame_b        = uint32_t(s.shown_b);
+		out.blend          = s.shown_blend;
+		out.pose_version   = &s.pose_version;
+		return !s.shown_from || (s.from_positions.size == out.vertices * 3);
+	}
+
+	static void copy_floats(buffer<float>& to, buffer<float> const& from)
+	{
+		to.reserve(from.size);
+		if (from.size) {
+			memcpy(to.data, from.data, size_t(from.size) * sizeof(float));
+		}
+		to.size = from.size;
+	}
+
 	md2_state* clone_md2(md2_state const& from)
 	{
 		md2_state* copy = new md2_state();
 		copy->data      = from.data;
 		copy->data->refs++;
-		return copy; // It stands still, whatever the original is doing.
+		// It stands still, whatever the original is doing, in the pose that the original showed (its vertices are copied), which the GPU
+		// has to be able to make again.
+		copy->shown_from  = from.shown_from;
+		copy->shown_a     = from.shown_a;
+		copy->shown_b     = from.shown_b;
+		copy->shown_blend = from.shown_blend;
+		if (from.shown_from) {
+			copy_floats(copy->from_positions, from.from_positions);
+			copy_floats(copy->from_normals, from.from_normals);
+		}
+		return copy;
 	}
 
 	static void normalize(vector3& v)
@@ -143,13 +192,20 @@ namespace bb {
 			pb        = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
 			nb        = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
 			blend     = s.transition_time;
+			s.shown_from = true;
+			s.shown_a    = 0;
+			s.shown_b    = frame;
 		} else {
 			pa    = d.positions.data + size_t(s.frame_a) * size_t(d.verts) * 3;
 			pb    = d.positions.data + size_t(s.frame_b) * size_t(d.verts) * 3;
 			na    = d.normals.data + size_t(s.frame_a) * size_t(d.verts) * 3;
 			nb    = d.normals.data + size_t(s.frame_b) * size_t(d.verts) * 3;
 			blend = s.blend;
+			s.shown_from = false;
+			s.shown_a    = s.frame_a;
+			s.shown_b    = s.frame_b;
 		}
+		s.shown_blend = blend;
 		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
 			vertex3d&    v = surf.vertices[uint32_t(i)];
 			const size_t k = size_t(i) * 3;
@@ -161,7 +217,7 @@ namespace bb {
 			v.set_normal(n);
 		}
 		surf.dirty       = true;
-		bb::surface_vertices_changed(surf);
+		track_pose(surf, s.pose_version);
 		surf.bound_valid = false;
 	}
 
@@ -475,6 +531,7 @@ void bb_animate_md2(int32_t handle, int32_t mode, float speed, int32_t first, in
 		s.from_positions = positions;
 		s.from_normals   = normals;
 		s.from_positions.size = s.from_normals.size = count;
+		s.from_serial++;
 		s.transition_speed = 1.0f / transition;
 		s.transition_time  = 0;
 		mode |= 0x8000;

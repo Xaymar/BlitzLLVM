@@ -576,7 +576,10 @@ namespace bb::gfx {
 	};
 	extern draw_stats stats3d;
 
+	struct surface_pose; // What a surface that the GPU poses has in the blocks of graphics_pose.cpp.
+
 	struct surface_gpu {
+		surface_pose*  pose = nullptr; // When the GPU poses it (#959).
 		// The buffers stay mapped, and are filled again when the surface changes and nothing waits to use them.
 		rhi::gpu_buffer vertex_buffer;
 		rhi::gpu_buffer index_buffer;
@@ -613,6 +616,7 @@ namespace bb::gfx {
 		uint32_t    push_index; // Where its data is, in the order the draws were made.
 		uint64_t    vertex_buffer; // Handles of the backend.
 		uint64_t    vertex_second; // Where the second set of texture coordinates is in it, 0 for none (surface_gpu::second_offset).
+		int32_t     base_vertex;   // Where the vertices start in it: 0, or where a block of posed vertices has them (see posed_draw).
 		uint64_t    index_buffer;
 		uint32_t    index_count;
 		int         texture; // Handle, 0 for none.
@@ -1130,6 +1134,28 @@ namespace bb::gfx {
 	void free_texture(texture_entry& t);
 	void create_3d();
 	void forget_recorded();
+
+	// Posing animated meshes on the GPU (graphics_pose.cpp, #959).
+	/** Where the draw of a surface that the GPU poses reads its vertices: a block, and the base vertex and second set in it. */
+	struct posed_draw {
+		uint64_t buffer      = 0;
+		uint64_t second      = 0;
+		int32_t  base_vertex = 0;
+	};
+	/** Makes sure the GPU has the surface (gpu is its buffers then, for the triangles) and poses it in this flush, and says where the draw reads it. False when the GPU does not pose it: it is drawn from its own buffers, as before. */
+	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out);
+	/** Gives back what a surface had in the blocks, once the GPU is done with it. */
+	void pose_release(surface_pose*& pose);
+	/** Records the copies and dispatches of the poses of the flush, before anything that draws them. */
+	void record_poses();
+	/** After a flush: forgets its poses, and frees the parts that no flush uses any more. */
+	void pose_forget_recorded();
+	/** Frees the blocks and everything else, with the device. */
+	void destroy_poses();
+	/** Fills the buffers of a surface with what it has now, if it changed (graphics_scene3d.cpp). */
+	surface_gpu* upload_surface(bb::surface& s);
+	/** The frame slot that is recorded into now. */
+	uint32_t frame_slot_index();
 	void record_scene(uint32_t index, int target_handle);
 	void record_copy(uint32_t index);
 	/** The depth of 3D drawing to a target of that size. */

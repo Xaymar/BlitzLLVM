@@ -30,6 +30,7 @@ namespace bb {
 		s->weight.release();
 		s->posed_position.release();
 		s->posed_normal.release();
+		s->palette.release();
 		delete s;
 	}
 
@@ -43,6 +44,63 @@ namespace bb {
 		copy_buffer(copy->bone, s.bone);
 		copy_buffer(copy->weight, s.weight);
 		return copy;
+	}
+
+	void limit_skin_bones(skin_data& s)
+	{
+		uint32_t vertices = s.start.size ? s.start.size - 1 : 0;
+		bool     over     = false;
+		for (uint32_t v = 0; v < vertices; v++) {
+			over = over || (s.start[v + 1] - s.start[v] > max_vertex_bones);
+		}
+		if (!over) {
+			return;
+		}
+		buffer<uint32_t> start;
+		buffer<int>      bone;
+		buffer<float>    weight;
+		buffer<uint32_t> order;
+		for (uint32_t v = 0; v < vertices; v++) {
+			start.push(bone.size);
+			uint32_t first = s.start[v], count = s.start[v + 1] - first;
+			if (count <= max_vertex_bones) {
+				for (uint32_t w = first; w < first + count; w++) {
+					bone.push(s.bone[w]);
+					weight.push(s.weight[w]);
+				}
+				continue;
+			}
+			// The heaviest first: an insertion sort that moves a weight only past lighter ones, so equal weights keep their order.
+			order.clear();
+			float total = 0, kept_total = 0;
+			for (uint32_t w = 0; w < count; w++) {
+				total += s.weight[first + w];
+				order.push(w);
+				for (uint32_t at = order.size - 1; (at > 0) && (s.weight[first + order[at]] > s.weight[first + order[at - 1]]); at--) {
+					uint32_t swap  = order[at];
+					order[at]      = order[at - 1];
+					order[at - 1]  = swap;
+				}
+			}
+			uint32_t kept[max_vertex_bones];
+			for (uint32_t k = 0; k < max_vertex_bones; k++) {
+				kept[k] = order[k];
+				kept_total += s.weight[first + kept[k]];
+			}
+			float scale = (kept_total != 0) ? total / kept_total : 1.0f;
+			for (uint32_t k = 0; k < max_vertex_bones; k++) {
+				bone.push(s.bone[first + kept[k]]);
+				weight.push(s.weight[first + kept[k]] * scale);
+			}
+		}
+		start.push(bone.size);
+		order.release();
+		s.start.release();
+		s.bone.release();
+		s.weight.release();
+		s.start  = start;
+		s.bone   = bone;
+		s.weight = weight;
 	}
 
 	static void destroy_node(anim_node* n)
@@ -383,7 +441,12 @@ namespace bb::anim {
 						vert.set_normal(local_normal);
 					}
 					surf->dirty = true;
-					bb::surface_vertices_changed(*surf);
+					// What the GPU needs to pose the surface the same way (graphics_pose.cpp): the matrices, the vertex without a bone first.
+					sk->palette.reserve(count + 1);
+					sk->palette.size = count + 1;
+					sk->palette[0]   = pose_inverse;
+					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
+					track_pose(*surf, sk->pose_version);
 					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
 					surf->bound_min = box_lo;
 					surf->bound_max = box_hi;

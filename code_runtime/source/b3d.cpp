@@ -755,6 +755,7 @@ namespace {
 					}
 				}
 				skin->start.push(skin->bone.size);
+				limit_skin_bones(*skin);
 				surf->skin = skin;
 				ids.release();
 			}
