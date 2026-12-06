@@ -161,9 +161,8 @@ namespace bb {
 
 	// Moves the vertices of a skinned surface by the bone matrices of its last pose (palette), as apply_pose did right away before the GPU
 	// posed what is drawn. The same arithmetic in the same order, so the vertices are the same as they were.
-	void pose_skin_vertices(surface& surf)
+	static void pose_skin_vertices(surface& surf)
 	{
-		surf.pose_pending = false;
 		skin_data* sk = surf.skin;
 		if (!sk || (sk->palette.size == 0) || !sk->posed) {
 			return;
@@ -209,6 +208,14 @@ namespace bb {
 			surf.bound_min   = box_lo;
 			surf.bound_max   = box_hi;
 			surf.bound_valid = true;
+		}
+	}
+
+	void pose_pending_vertices(surface& surf)
+	{
+		surf.pose_pending = false;
+		if (surf.skin) {
+			pose_skin_vertices(surf);
 		}
 	}
 } // namespace bb
@@ -439,7 +446,7 @@ namespace bb::anim {
 	}
 
 	// The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none.
-	bool draw_box(skin_data& sk)
+	bool draw_box(skin_data& sk, vector3* box)
 	{
 		if (sk.bone_boxes.size != sk.palette.size) {
 			return false;
@@ -480,14 +487,14 @@ namespace bb::anim {
 		// A little bigger, for the rounding of the vertices that are worked out one by one.
 		for (int k = 0; k < 3; k++) {
 			float pad   = (still_hi[k] - still_lo[k]) * 1e-4f + (fabsf(still_lo[k]) + fabsf(still_hi[k])) * 1e-5f + 1e-6f;
-			sk.draw_lo[k] = still_lo[k] - pad;
-			sk.draw_hi[k] = still_hi[k] + pad;
+			box[0][k] = still_lo[k] - pad;
+			box[1][k] = still_hi[k] + pad;
 		}
 		return true;
 	}
 
 	// Puts everything in a model where it belongs at a frame. The vertices of skinned meshes get the bone matrices of the pose, and are
-	// moved by them when something reads them (pose_skin_vertices).
+	// moved by them when something reads them (pose_pending_vertices).
 	void apply_pose(animation& a, float frame)
 	{
 		uint32_t count = a.nodes.size;
@@ -560,17 +567,17 @@ namespace bb::anim {
 						sk->posed = true;
 					}
 					// What the GPU needs to pose the surface (graphics_pose.cpp), and what the CPU poses the vertices from when they are
-					// read (pose_skin_vertices): the matrices, the vertex without a bone first.
+					// read (pose_pending_vertices): the matrices, the vertex without a bone first.
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;
 					sk->palette[0]   = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version);
-					if (draw_box(*sk)) {
+					if (draw_box(*sk, surf->pose_box)) {
 						surf->pose_pending = true;
 					} else {
-						pose_skin_vertices(*surf);
+						pose_pending_vertices(*surf);
 					}
 				}
 			}
