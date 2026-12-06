@@ -125,7 +125,6 @@ namespace {
 		bool                               forbid_gosub     = false; // --forbid-gosub
 		bool                               forbid_main_return = false; // --forbid-main-return
 		bool                               forbid_loop_goto   = false; // --forbid-loop-goto
-		bool                               forbid_lossy_strings = false; // --forbid-lossy-strings
 		bool                               forbid_function_globals = false; // --forbid-function-globals
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
 		bool                               compatibility = false; // --compatibility
@@ -195,7 +194,6 @@ namespace {
 				  << "  --forbid-gosub        Make Gosub an error, so that subroutines are written as Functions.\n"
 				  << "  --forbid-main-return  Make Return outside of a Function an error, so that the main program ends with End.\n"
 				  << "  --forbid-loop-goto    Make a Goto that jumps into or out of a For, While or Repeat loop an error (Exit leaves a loop).\n"
-				  << "  --forbid-lossy-strings  Make a string of a UTF-8 file with characters that a String (Windows-1252) can't hold an error.\n"
 				  << "  --forbid-function-globals\n"
 				  << "                        Warn when a Function uses or declares a Global variable or Dim array (deprecated, an error in\n"
 				  << "                        BlitzLLVM 2.2): Functions get their data from parameters (In, Out, InOut), objects and Banks.\n"
@@ -686,8 +684,6 @@ namespace {
 				opt.forbid_main_return = (arg[2] != 'n');
 			} else if ((arg == "--forbid-loop-goto") || (arg == "--no-forbid-loop-goto")) {
 				opt.forbid_loop_goto = (arg[2] != 'n');
-			} else if ((arg == "--forbid-lossy-strings") || (arg == "--no-forbid-lossy-strings")) {
-				opt.forbid_lossy_strings = (arg[2] != 'n');
 			} else if ((arg == "--forbid-function-globals") || (arg == "--no-forbid-function-globals")) {
 				opt.forbid_function_globals = (arg[2] != 'n');
 			} else if ((arg == "--forbid-direct-process-streams") || (arg == "--no-forbid-direct-process-streams")) {
@@ -700,7 +696,6 @@ namespace {
 				opt.forbid_gosub     = (arg[2] != 'n');
 				opt.forbid_main_return = (arg[2] != 'n');
 				opt.forbid_loop_goto   = (arg[2] != 'n');
-				opt.forbid_lossy_strings = (arg[2] != 'n');
 				opt.forbid_function_globals = (arg[2] != 'n');
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
@@ -853,7 +848,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.sane_order, "--sane-evaluation-order" },       { opt.field_defaults, "--field-defaults" },
 				{ opt.entity_overrides, "--entity-overrides" },      { opt.forbid_gosub, "--forbid-gosub" },
 				{ opt.forbid_main_return, "--forbid-main-return" },  { opt.forbid_loop_goto, "--forbid-loop-goto" },
-				{ opt.forbid_lossy_strings, "--forbid-lossy-strings" }, { opt.forbid_function_globals, "--forbid-function-globals" },
+				{ opt.forbid_function_globals, "--forbid-function-globals" },
 				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
 			};
 			for (auto const& [on, name] : modern) {
@@ -936,7 +931,6 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_gosub          = opt.forbid_gosub;
 			compiler.forbid_main_return    = opt.forbid_main_return;
 			compiler.forbid_loop_goto      = opt.forbid_loop_goto;
-			compiler.forbid_lossy_strings  = opt.forbid_lossy_strings;
 			compiler.forbid_function_globals = opt.forbid_function_globals;
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
 			compiler.compatibility         = opt.compatibility;

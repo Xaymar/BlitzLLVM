@@ -88,8 +88,10 @@ namespace blitz {
 			std::string text;
 			blitz::types::type suffix = blitz::types::type::UNKNOWN; // The type a suffix like `i8` or `h` asks for.
 			bool               clamped = false; // A whole number without a suffix that did not fit an Int and was clamped to it, the number as written is in `text`.
-			std::vector<char32_t> lost; // A string from a UTF-8 file with characters that Windows-1252 has no byte for, which became '?' in `text`.
-			std::string           written; // That string as it was written (UTF-8), for the warning about the lost characters.
+			// A string is in `text` as UTF-8, the text of a String. Compatibility mode has Windows-1252 instead, like the original:
+			// `windows1252`, where the characters that it has no byte for became '?' and are in `lost`.
+			std::string           windows1252;
+			std::vector<char32_t> lost;
 		};
 
 		/** A name, with optional type information: `Name`, `Name%`, `Name:Float`. Might also be a function called without parenthesis. */

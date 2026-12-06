@@ -627,15 +627,14 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner()
 		auto node   = std::make_unique<ast::literal>();
 		node->where = here(token);
 		node->kind  = ast::literal::variant::STRING;
+		// A String holds UTF-8, so text from a file in Windows-1252 is turned into it. Compatibility mode needs Windows-1252
+		// like the original; the compiler warns there about characters that it doesn't have (lossy-string-literal).
 		if (token.utf8) {
-			// A String holds Windows-1252 like in the original, so text saved as UTF-8 is turned into it. The compiler warns
-			// about characters that Windows-1252 doesn't have (lossy-string-literal).
-			node->text = blitz::utility::utf8_to_windows1252(token.text, node->lost);
-			if (!node->lost.empty()) {
-				node->written = token.text;
-			}
+			node->text        = token.text;
+			node->windows1252 = blitz::utility::utf8_to_windows1252(token.text, node->lost);
 		} else {
-			node->text = token.text;
+			node->text        = blitz::utility::windows1252_to_utf8(token.text);
+			node->windows1252 = token.text;
 		}
 		return node;
 	}

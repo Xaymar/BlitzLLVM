@@ -29,6 +29,13 @@
 		{ "String", "bb_string_repeat", 's', "si", 2, {}, false, "string,repeat" },
 		{ "Hex", "bb_hex", 's', "i", 1, {}, false, "value" },
 		{ "Bin", "bb_bin", 's', "i", 1, {}, false, "value" },
+		// Bytes: the string commands for the bytes of the UTF-8, not the characters.
+		{ "ByteLen", "bb_byte_len", 'i', "s", 1, {}, false, "string" },
+		{ "ByteLeft", "bb_byte_left", 's', "si", 2, {}, false, "string,count" },
+		{ "ByteRight", "bb_byte_right", 's', "si", 2, {}, false, "string,count" },
+		{ "ByteMid", "bb_byte_mid", 's', "sii", 2, { 0, 0, -1 }, false, "string,start,count" },
+		{ "ByteAsc", "bb_byte_asc", 'i', "si", 1, { 0, 1 }, false, "string,position" },
+		{ "ByteInstr", "bb_byte_instr", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
 		// Math
 		{ "Sin", "bb_sin", 'f', "f", 1, {}, false, "degrees" },
 		{ "Cos", "bb_cos", 'f', "f", 1, {}, false, "degrees" },

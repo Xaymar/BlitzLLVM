@@ -14,8 +14,8 @@
 // Files, and the streams that files and directories are.
 //
 // Blitz programs come from Windows, so paths in them use backslashes and don't care about the case of names. Paths
-// are converted to what the system wants where that is possible. Their names are Windows-1252, like all strings of a
-// program: Windows takes them as they are (the ANSI functions, like the original), elsewhere they become UTF-8.
+// are converted to what the system wants where that is possible. Their names are the text of the program like all of its
+// strings: UTF-8, or Windows-1252 in compatibility mode (see text_1252.h).
 
 #include "files_internal.h"
 #include "memory.h"
@@ -40,30 +40,33 @@ static unsigned char bb_lower_1252(unsigned char c)
 	return (c == 0x9F) ? 0xFF : c; // Ÿ.
 }
 
-// Finds the name in directory that only differs in case, as Windows would. Both are UTF-8 and compared as the
-// Windows-1252 names the program knows them by. Returns a copy, or NULL.
+// A character in lower case for comparing names: the letters of Windows-1252 as above, the others as they are.
+static uint32_t bb_lower_name(uint32_t c)
+{
+	int byte = bb_1252_from_codepoint(c);
+	return (byte < 0) ? c : bb_1252_to_codepoint(bb_lower_1252((unsigned char)byte));
+}
+
+// Finds the name in directory that only differs in case, as Windows would. Both are UTF-8. Returns a copy, or NULL.
 static char* bb_find_name(const char* directory, const char* name)
 {
 	DIR* handle = opendir(directory);
 	if (!handle) {
 		return NULL;
 	}
-	char* wanted = bb_utf8_to_1252(name, strlen(name));
-	char* found  = NULL;
+	char* found = NULL;
 	for (struct dirent* entry = readdir(handle); entry && !found; entry = readdir(handle)) {
-		char*                candidate = bb_utf8_to_1252(entry->d_name, strlen(entry->d_name));
-		const unsigned char* a         = (const unsigned char*)wanted;
-		const unsigned char* b         = (const unsigned char*)candidate;
-		while (*a && (bb_lower_1252(*a) == bb_lower_1252(*b))) {
-			a++;
-			b++;
-		}
-		if (!*a && !*b) {
+		const char* a = name;
+		const char* b = entry->d_name;
+		uint32_t    ca, cb;
+		do {
+			ca = bb_utf8_next(&a);
+			cb = bb_utf8_next(&b);
+		} while (ca && (ca != 0xFFFD) && (bb_lower_name(ca) == bb_lower_name(cb)));
+		if (!ca && !cb) {
 			found = bb_dup(entry->d_name, strlen(entry->d_name));
 		}
-		bb_free(candidate);
 	}
-	bb_free(wanted);
 	closedir(handle);
 	return found;
 }

@@ -52,19 +52,42 @@ void bb_console_write(FILE* stream, const char* text, size_t length)
 		fwrite(text, 1, length, stream);
 		return;
 	}
+#if defined(BLITZLLVM_COMPATIBILITY)
 	size_t utf8_length = 0;
 	char*  utf8        = bb_1252_to_utf8_n(text, length, &utf8_length);
 	fwrite(utf8, 1, utf8_length, stream);
 	bb_free(utf8);
+#else
+	fwrite(text, 1, length, stream); // The text of the program is UTF-8 like the console's.
+#endif
 }
 
-uint16_t* bb_1252_to_utf16(const char* text, size_t length)
+int bb_text_compatibility(void)
 {
-	uint16_t* wide = (uint16_t*)bb_malloc_or_fail((length + 1) * sizeof(uint16_t));
-	for (size_t i = 0; i < length; i++) {
-		wide[i] = (uint16_t)bb_1252_to_codepoint((unsigned char)text[i]);
+#if defined(BLITZLLVM_COMPATIBILITY)
+	return 1;
+#else
+	return 0;
+#endif
+}
+
+uint16_t* bb_text_to_utf16(const char* text, size_t length)
+{
+	uint16_t* wide = (uint16_t*)bb_malloc_or_fail((length * 2 + 1) * sizeof(uint16_t)); // Up to two for each byte.
+	size_t    n    = 0;
+	for (size_t i = 0; i < length;) {
+		size_t   used = 1;
+		uint32_t c    = bb_text_decode(text + i, length - i, &used);
+		i += used;
+		if (c >= 0x10000) {
+			c -= 0x10000;
+			wide[n++] = (uint16_t)(0xD800 + (c >> 10));
+			wide[n++] = (uint16_t)(0xDC00 + (c & 0x3FF));
+		} else {
+			wide[n++] = (uint16_t)c; // U+DC80 to U+DCFF, the bytes that are not UTF-8, stay lone surrogates.
+		}
 	}
-	wide[length] = 0;
+	wide[n] = 0;
 	return wide;
 }
 
@@ -101,9 +124,9 @@ const char* bb_input(const char* prompt)
 	while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
 		len--;
 	}
-	// The console gives UTF-8 (the one of Windows is set to code page 65001 for input too), strings are Windows-1252.
+	// The console gives UTF-8 (the one of Windows is set to code page 65001 for input too).
 	size_t bytes_length = 0;
-	char*  bytes        = bb_utf8_to_1252_n(buf, len, &bytes_length);
+	char*  bytes        = bb_utf8_to_text_n(buf, len, &bytes_length);
 	const char* typed_line = bb_copy(bytes, bytes_length);
 	bb_free(bytes);
 	return typed_line;

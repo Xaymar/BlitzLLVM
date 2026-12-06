@@ -41,7 +41,7 @@ void        bb_debug_log(const char* text);
 void        bb_console_write(FILE* stream, const char* text, size_t length);
 // Windows-1252 text as NUL-terminated UTF-16 from bb_malloc, for the W functions of Windows (every character of Windows-1252
 // is one UTF-16 unit), so that what is shown does not depend on the code page the system is set to.
-uint16_t*   bb_1252_to_utf16(const char* text, size_t length);
+uint16_t*   bb_text_to_utf16(const char* text, size_t length);
 void        bb_log_text(const char* text);
 void        bb_str_free(const char* s);
 // Starts the count of Microseconds (bb_init does, at the start of the program); without it the count starts at the first call.

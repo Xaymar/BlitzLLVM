@@ -7,8 +7,9 @@ name$ = Chr(207) + Chr(240) + Chr(232) + Chr(226) + Chr(229) + Chr(242) + ".txt"
 file = WriteFile(name)
 If file Then WriteByte file, 1 : CloseFile file : Print "written"
 directory = ReadDir(".")
-While MoreFiles(directory)
-	If NextFile$(directory) = name Then Print "found"
-Wend
+Repeat
+	entry$ = NextFile$(directory)
+	If entry = name Then Print "found"
+Until entry = ""
 CloseDir directory
 If GetEnv("BLITZLLVM_TEST_TEXT") = Chr(204) + Chr(232) + Chr(240) Then Print "env:ok"

@@ -381,7 +381,7 @@ void bb_gui_window_close(int32_t handle)
 void bb_gui_window_set_title(int32_t handle, const char* title)
 {
 	if (surface_state* s = extra_surface(handle)) {
-		char* utf8 = bb_1252_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8, the program has Windows-1252.
+		char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
 		SDL_SetWindowTitle(s->window, utf8);
 		bb_free(utf8);
 	}

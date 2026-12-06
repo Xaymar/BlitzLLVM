@@ -180,7 +180,7 @@ static const char* bb_home_path(void)
 	return (user && user->pw_dir && *user->pw_dir) ? user->pw_dir : NULL;
 }
 
-// base (an absolute path) and then rest, with a separator at the end, as Windows-1252. Empty if base is not absolute.
+// base (an absolute path) and then rest, with a separator at the end, as a name of the program. Empty if base is not absolute.
 static const char* bb_user_path(const char* base, const char* rest)
 {
 	if (!base || (base[0] != '/')) {
@@ -519,7 +519,7 @@ void bb_set_env(const char* name, const char* value)
 	if (events) {
 		bb_test_events_dirty = 1;
 	}
-	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also characters that Windows-1252 does not have.
+	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
 	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
 	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));
 #if defined(_WIN32)
@@ -555,7 +555,7 @@ void bb_debug_log(const char* text)
 	fputc('\n', stderr);
 	fflush(stderr);
 #if defined(_WIN32)
-	uint16_t* wide = bb_1252_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
+	uint16_t* wide = bb_text_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
 	OutputDebugStringW((const wchar_t*)wide);
 	OutputDebugStringA("\n");
 	bb_free(wide);
@@ -590,30 +590,36 @@ int32_t bb_exec_file(const char* command)
 	return result == 0 ? 1 : 0;
 }
 
-// LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this wide.
+// LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this many characters wide. RSet
+// pads on the left and keeps the end. Characters are 1 to 4 bytes of UTF-8 (see text_1252.h), one byte in compatibility mode.
 const char* bb_lset(const char* text, int32_t width)
 {
-	size_t len = bb_slen(text);
-	if (width < 0) {
-		width = 0;
+	const char* s     = bb_s(text);
+	size_t      len   = bb_slen(text);
+	size_t      want  = (width < 0) ? 0 : (size_t)width;
+	size_t      keep  = 0, count = 0;
+	while ((keep < len) && (count < want)) {
+		keep = bb_text_next(s, len, keep);
+		count++;
 	}
-	char* out = bb_alloc((size_t)width);
-	for (int32_t i = 0; i < width; i++) {
-		out[i] = ((size_t)i < len) ? text[i] : ' ';
-	}
+	char* out = bb_alloc(keep + (want - count));
+	memcpy(out, s, keep);
+	memset(out + keep, ' ', want - count);
 	return out;
 }
 
 const char* bb_rset(const char* text, int32_t width)
 {
-	size_t len = bb_slen(text);
-	if (width < 0) {
-		width = 0;
+	const char* s     = bb_s(text);
+	size_t      len   = bb_slen(text);
+	size_t      want  = (width < 0) ? 0 : (size_t)width;
+	size_t      start = len, count = 0;
+	while ((start > 0) && (count < want)) {
+		start = bb_text_prev(s, start);
+		count++;
 	}
-	char* out = bb_alloc((size_t)width);
-	for (int32_t i = 0; i < width; i++) {
-		int64_t source = (int64_t)i - ((int64_t)width - (int64_t)len);
-		out[i]         = ((source >= 0) && ((size_t)source < len)) ? text[source] : ' ';
-	}
+	char* out = bb_alloc((want - count) + (len - start));
+	memset(out, ' ', want - count);
+	memcpy(out + (want - count), s + start, len - start);
 	return out;
 }

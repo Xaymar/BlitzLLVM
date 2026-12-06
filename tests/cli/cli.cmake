@@ -1950,7 +1950,7 @@ elseif(CASE STREQUAL "run_directory")
 	expect_contains("data:next to the source")
 
 elseif(CASE STREQUAL "console_text")
-	# Strings are Windows-1252 (the font of the originals), and what reaches the console is UTF-8.
+	# Strings are UTF-8, like what reaches the console.
 	blitzcc(+q "${TESTS}/cli/console_text.bb")
 	expect_ok()
 	expect_contains("Größe €™\nwü\n")
@@ -1959,8 +1959,7 @@ elseif(CASE STREQUAL "console_text")
 		message(FATAL_ERROR "Expected DebugLog's 'log é–' in UTF-8 on stderr, got:\n${ERR}")
 	endif()
 elseif(CASE STREQUAL "system_text")
-	# The environment and the arguments of the system are UTF-8, strings are Windows-1252: GetEnv$ gives ü as Chr(252), which
-	# Print shows as ü again, and CommandLine$ é as Chr(233).
+	# The environment and the arguments of the system are UTF-8 like strings: GetEnv$ gives ü, which Print shows as ü again.
 	execute_process(
 		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=Grüße €" "${BLITZCC}" +q "${TESTS}/cli/system_text.bb" café €
 		WORKING_DIRECTORY "${WORK}"
@@ -1970,16 +1969,35 @@ elseif(CASE STREQUAL "system_text")
 	expect_contains("env:Grüße €\n")
 	expect_contains("set:ok\n")
 	expect_contains("args:café €\n")
+	# In compatibility mode text is Windows-1252 in every part of the runtime, also in those that come from its library and not
+	# from the sources built with the program: GetEnv$ (the library) gives € as the byte 128, which Asc (built with the program)
+	# reads as 128, in each mode of building the runtime.
+	file(WRITE "${WORK}/compat_text.bb" "e$ = GetEnv(\"BLITZLLVM_TEST_TEXT\")\nPrint \"compat:\" + Len(e) + \",\" + Asc(e)\n")
+	foreach(_MODE IN ITEMS cached inline off)
+		foreach(_COMPAT IN ITEMS "" "--compatibility")
+			execute_process(
+				COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=€" "${BLITZCC}" +q ${_COMPAT} --runtime-lto ${_MODE} "${WORK}/compat_text.bb"
+				WORKING_DIRECTORY "${WORK}"
+				RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
+			)
+			expect_ok()
+			if(_COMPAT)
+				expect_contains("compat:1,128\n")
+			else()
+				expect_contains("compat:1,8364\n")
+			endif()
+		endforeach()
+	endforeach()
 elseif(CASE STREQUAL "name_code_page")
-	# On Windows names are in the code page of the system for programs that are not Unicode, like in the original: a program
-	# for a Russian Windows (1251) makes the file "Привет.txt" from the bytes CF F0 E8 E2 E5 F2, on any Windows.
+	# On Windows names are in the code page of the system for programs that are not Unicode in compatibility mode, like in the
+	# original: a program for a Russian Windows (1251) makes the file "Привет.txt" from the bytes CF F0 E8 E2 E5 F2, on any Windows.
 	if(NOT CMAKE_HOST_WIN32)
 		return()
 	endif()
 	# A program runs in the folder of its source, so the source is copied to WORK, where the file is made.
 	file(COPY "${TESTS}/cli/name_code_page.bb" DESTINATION "${WORK}")
 	execute_process(
-		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_NAME_CODE_PAGE=1251" "BLITZLLVM_TEST_TEXT=Мир" "${BLITZCC}" +q "${WORK}/name_code_page.bb"
+		COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_NAME_CODE_PAGE=1251" "BLITZLLVM_TEST_TEXT=Мир" "${BLITZCC}" +q --compatibility "${WORK}/name_code_page.bb"
 		WORKING_DIRECTORY "${WORK}"
 		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
 	)
@@ -3100,7 +3118,8 @@ elseif(CASE STREQUAL "vector_errors")
 	accept(own_function "Function FloatVector3:Float(a)\n\tReturn a * 2\nEnd Function\nLocal r:Float = FloatVector3(2)")
 
 elseif(CASE STREQUAL "utf8_source")
-	# A String holds Windows-1252 like in the original, so the strings of a file saved as UTF-8 are turned into it.
+	# A String holds UTF-8, so the strings of a file saved as Windows-1252 are turned into it. Compatibility mode keeps
+	# Windows-1252 like in the original, so there the strings of a file saved as UTF-8 are turned into that.
 	macro(expect_err TEXT)
 		string(FIND "${ERR}" "${TEXT}" _AT)
 		if(_AT EQUAL -1)
@@ -3122,9 +3141,15 @@ elseif(CASE STREQUAL "utf8_source")
 		endif()
 	endfunction()
 
-	# UTF-8 without a byte order mark: The bytes tell. ö is F6, ß is DF and € is 80 in Windows-1252, also in Data.
+	# UTF-8 without a byte order mark: The bytes tell. The strings stay as they are, also in Data.
 	file(WRITE "${WORK}/utf8.bb" "Print \"Größe €\"\nRestore d\nRead s$\nPrint s\n.d\nData \"Ärger\"\n")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/utf8.bb" -o "${WORK}/utf8.ll")
+	expect_ok()
+	expect_no_err("[-Wlossy-string-literal]")
+	expect_ir("${WORK}/utf8.ll" "c\"Gr\\C3\\B6\\C3\\9Fe \\E2\\82\\AC\\00\"")
+	expect_ir("${WORK}/utf8.ll" "c\"\\C3\\84rger\\00\"")
+	# Compatibility mode: ö is F6, ß is DF and € is 80 in Windows-1252, also in Data.
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility "${WORK}/utf8.bb" -o "${WORK}/utf8.ll")
 	expect_ok()
 	expect_no_err("[-Wlossy-string-literal]")
 	expect_ir("${WORK}/utf8.ll" "c\"Gr\\F6\\DFe \\80\\00\"")
@@ -3135,55 +3160,54 @@ elseif(CASE STREQUAL "utf8_source")
 	file(WRITE "${WORK}/bom.bb" "${_BOM}Print \"Größe\"\n")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/bom.bb" -o "${WORK}/bom.ll")
 	expect_ok()
+	expect_ir("${WORK}/bom.ll" "c\"Gr\\C3\\B6\\C3\\9Fe\\00\"")
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility "${WORK}/bom.bb" -o "${WORK}/bom.ll")
+	expect_ok()
 	expect_ir("${WORK}/bom.ll" "c\"Gr\\F6\\DFe\\00\"")
 
-	# A file saved as Windows-1252 keeps its bytes, like in the original: F6 alone is not UTF-8.
+	# A file saved as Windows-1252 (F6 alone is not UTF-8) becomes UTF-8, and keeps its bytes in compatibility mode.
 	string(ASCII 246 _OE)
 	file(WRITE "${WORK}/cp1252.bb" "Print \"Gr${_OE}\"\n")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/cp1252.bb" -o "${WORK}/cp1252.ll")
 	expect_ok()
+	expect_ir("${WORK}/cp1252.ll" "c\"Gr\\C3\\B6\\00\"")
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility "${WORK}/cp1252.bb" -o "${WORK}/cp1252.ll")
+	expect_ok()
 	expect_ir("${WORK}/cp1252.ll" "c\"Gr\\F6\\00\"")
 
-	# Characters that Windows-1252 doesn't have become '?', with a warning that names each of them once.
+	# Every character fits into a String, so nothing is lost, also in modern mode.
 	file(WRITE "${WORK}/lossy.bb" "Print \"日本 ok 😀 日\"\n")
-	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
+	foreach(_ARGS IN ITEMS "--target;x86_64-unknown-linux-gnu" "--modern")
+		blitzcc(-S ${_ARGS} "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
+		expect_ok()
+		expect_no_err("[-Wlossy-string-literal]")
+	endforeach()
+	expect_ir("${WORK}/lossy.ll" "c\"\\E6\\97\\A5\\E6\\9C\\AC ok \\F0\\9F\\98\\80 \\E6\\97\\A5\\00\"")
+
+	# In compatibility mode, characters that Windows-1252 doesn't have become '?', with a warning that names each of them once.
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
 	expect_ok()
-	expect_err("lossy.bb:1:7: warning: The string \"日本 ok 😀 日\" has characters that a String can't hold, which become '?': '日' (U+65E5), '本' (U+672C), '😀' (U+1F600). [-Wlossy-string-literal]")
-	expect_err("notice: A String ($) holds Windows-1252")
+	expect_err("lossy.bb:1:7: warning: The string \"日本 ok 😀 日\" has characters that a String can't hold in compatibility mode, which become '?': '日' (U+65E5), '本' (U+672C), '😀' (U+1F600). [-Wlossy-string-literal]")
+	expect_err("notice: In compatibility mode a String ($) holds Windows-1252")
 	expect_ir("${WORK}/lossy.ll" "c\"\\3F\\3F ok \\3F \\3F\\00\"")
-	blitzcc(-S --target x86_64-unknown-linux-gnu -Wno-lossy-string-literal "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility -Wno-lossy-string-literal "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
 	expect_ok()
 	expect_no_err("[-Wlossy-string-literal]")
-	blitzcc(-S --target x86_64-unknown-linux-gnu -Werror=lossy-string-literal "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
+	blitzcc(-S --target x86_64-unknown-linux-gnu --compatibility -Werror=lossy-string-literal "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
 	if(RC EQUAL 0)
 		message(FATAL_ERROR "-Werror=lossy-string-literal did not fail.")
 	endif()
-
-	# forbid-lossy-strings (in modern) makes it an error, which no- turns off again.
-	foreach(_ARGS IN ITEMS "--modern" "--forbid-lossy-strings")
-		blitzcc(-S --target x86_64-unknown-linux-gnu ${_ARGS} "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
-		if(RC EQUAL 0)
-			message(FATAL_ERROR "${_ARGS} allowed the lossy string.")
-		endif()
-		expect_err("lossy.bb:1:7: error: The string \"日本 ok 😀 日\" has characters that a String can't hold: '日' (U+65E5), '本' (U+672C), '😀' (U+1F600). A String ($) holds Windows-1252, so this is not allowed in modern mode (forbid-lossy-strings).")
-	endforeach()
-	blitzcc(-S --target x86_64-unknown-linux-gnu --modern --no-forbid-lossy-strings "${WORK}/lossy.bb" -o "${WORK}/lossy.ll")
+	file(WRITE "${WORK}/lossy_pragma.bb" ";#pragma compatibility\nPrint \"😀\"\n")
+	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/lossy_pragma.bb" -o "${WORK}/lossy.ll")
 	expect_ok()
 	expect_err("[-Wlossy-string-literal]")
-	file(WRITE "${WORK}/lossy_pragma.bb" ";#pragma modern\nPrint \"😀\"\n")
-	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/lossy_pragma.bb" -o "${WORK}/lossy.ll")
-	if(RC EQUAL 0)
-		message(FATAL_ERROR ";#pragma modern allowed the lossy string.")
-	endif()
-	blitzcc(-S --target x86_64-unknown-linux-gnu --modern "${WORK}/utf8.bb" -o "${WORK}/utf8.ll")
-	expect_ok()
 
 	# An Include keeps the file name as written, which is UTF-8 on Linux and macOS.
 	file(WRITE "${WORK}/Größe.bb" "Global groesse$ = \"€\"\n")
 	file(WRITE "${WORK}/include.bb" "Include \"Größe.bb\"\nPrint groesse\n")
 	blitzcc(-S --target x86_64-unknown-linux-gnu "${WORK}/include.bb" -o "${WORK}/include.ll")
 	expect_ok()
-	expect_ir("${WORK}/include.ll" "c\"\\80\\00\"")
+	expect_ir("${WORK}/include.ll" "c\"\\E2\\82\\AC\\00\"")
 
 	# The same name from a file saved as Windows-1252 (DF is ß) is that file too, with a backslash like on Windows. Before, the
 	# bytes were taken in the code page of the system, which threw (and stopped blitzcc) where Windows uses UTF-8 for it.

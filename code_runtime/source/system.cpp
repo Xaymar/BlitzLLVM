@@ -76,7 +76,7 @@ namespace {
 		return !bb_env_bool("BLITZLLVM_HEADLESS", 0);
 	}
 
-	// The text is a string of the program, in Windows-1252, and the title is ASCII.
+	// The text is a string of the program (UTF-8, or Windows-1252 in compatibility mode), and the title is ASCII.
 	void tell_console(const char* title, const char* text)
 	{
 		fprintf(stderr, "%s: ", title);
@@ -107,7 +107,7 @@ namespace {
 		box.flags              = serious ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION;
 		box.window             = static_cast<SDL_Window*>(bb_gui_dialog_window()); // In front of the program's active window, where it has one.
 		box.title              = title;
-		char* message          = bb_1252_to_utf8(text, text ? strlen(text) : 0); // The system takes UTF-8.
+		char* message          = bb_text_to_utf8(text, text ? strlen(text) : 0); // The system takes UTF-8.
 		box.message            = message;
 		box.numbuttons         = count;
 		box.buttons            = buttons;
