@@ -598,7 +598,8 @@ namespace bb::gfx {
 	// With coverage (masked textures with mip maps), every level is made on the CPU so that its alpha keeps the coverage of the picture (keep_coverage).
 	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool ten = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0, bool coverage = false)
 	{
-		coverage = coverage && mipmaps && !ten;
+		// Compatibility mode makes the levels by averaging like the original (ddUtil::buildMipMaps), so far masked texels fade out.
+		coverage = coverage && mipmaps && !ten && !bb_compatibility();
 		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics_streaming.cpp).
 		const uint32_t whole_width = width, whole_height = height;
 		const uint8_t* whole_pixels = pixels;
