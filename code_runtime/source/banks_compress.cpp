@@ -18,6 +18,9 @@
 //   2  a zstd frame (RFC 8878) with a checksum, made and read by zstd, at zstd's own levels. Faster than format 0 at the same or a better size, and the format
 //      to pick when the data does not have to be read by a zlib. Skipping the 4 bytes gives a frame that every zstd reads.
 //
+// zlib-ng and zstd are shared libraries next to the program (blitzcc copies them there when a program uses these commands), loaded when
+// a format first needs them; on Linux they can come from the system. Without one, its format is a runtime error.
+//
 // Decompressing never trusts the data: the size has to be possible for the length of the stream (deflate gives at most 1032 bytes for
 // each byte, LZ4 at most 255, zstd at most 32768) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
 // anything, so a broken or hostile stream gives 0 instead of a bank, and never writes outside the bank it fills.
@@ -28,10 +31,21 @@
 #include <zlib-ng.h>
 #include <zstd.h>
 
+#ifndef BB_COMPRESS_LINKED
+#include <SDL3/SDL.h>
+#include <string>
+#endif
+
 #include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+
+#ifndef BB_COMPRESS_LINKED
+namespace bb::gfx {
+	SDL_SharedObject* open_codec_file(const std::string& path); // graphics_dds.cpp: by full path, on Windows without the current directory and PATH.
+}
+#endif
 
 extern "C" {
 int32_t  bb_create_bank(int32_t size);
@@ -49,10 +63,130 @@ namespace {
 
 	[[noreturn]] void fail(const char* command, const char* what)
 	{
-		char message[128];
+		char message[192];
 		snprintf(message, sizeof(message), "%s: %s", command, what);
 		bb_runtime_error(message);
 	}
+
+	////////////////////////////////////////////////////////////////////////////
+	// The libraries
+	////////////////////////////////////////////////////////////////////////////
+#define BB_ZLIB_NG_FUNCTIONS(X) X(zng_compressBound) X(zng_compress2) X(zng_inflateInit) X(zng_inflate) X(zng_inflateEnd)
+#define BB_ZSTD_FUNCTIONS(X)                                                                                                                   \
+	X(ZSTD_compressBound) X(ZSTD_createCCtx) X(ZSTD_freeCCtx) X(ZSTD_CCtx_setParameter) X(ZSTD_compress2) X(ZSTD_isError)                     \
+	X(ZSTD_getFrameContentSize) X(ZSTD_decompress) X(ZSTD_minCLevel) X(ZSTD_maxCLevel)
+
+	struct zlib_ng_api {
+#define X(name) decltype(&::name) name = nullptr;
+		BB_ZLIB_NG_FUNCTIONS(X)
+#undef X
+	};
+	struct zstd_api {
+#define X(name) decltype(&::name) name = nullptr;
+		BB_ZSTD_FUNCTIONS(X)
+#undef X
+	};
+
+#ifdef BB_COMPRESS_LINKED
+	// Linked into the program instead (benchmarks/codecs).
+	const zlib_ng_api* zlib_ng(const char*)
+	{
+		static const zlib_ng_api api = {
+#define X(name) &::name,
+			BB_ZLIB_NG_FUNCTIONS(X)
+#undef X
+		};
+		return &api;
+	}
+	const zstd_api* zstd(const char*)
+	{
+		static const zstd_api api = {
+#define X(name) &::name,
+			BB_ZSTD_FUNCTIONS(X)
+#undef X
+		};
+		return &api;
+	}
+#else
+	// The names the libraries are built and installed under (see code_runtime/dependencies.cmake), which on Linux are also the sonames of
+	// the system's copies.
+#if defined(_WIN32)
+	constexpr const char* zlib_ng_file = "libzlib-ng2.dll";
+	constexpr const char* zstd_file    = "libzstd.dll";
+#elif defined(__APPLE__)
+	constexpr const char* zlib_ng_file = "libz-ng.2.dylib";
+	constexpr const char* zstd_file    = "libzstd.1.dylib";
+#else
+	constexpr const char* zlib_ng_file = "libz-ng.so.2";
+	constexpr const char* zstd_file    = "libzstd.so.1";
+#endif
+
+	SDL_SharedObject* open_library(const char* file)
+	{
+		if (const char* base = SDL_GetBasePath()) {
+			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
+				return object;
+			}
+		}
+#ifdef _WIN32
+		return nullptr; // The name alone would also be looked for in the current directory and in PATH.
+#else
+		return SDL_LoadObject(file); // The system's copy.
+#endif
+	}
+
+	[[noreturn]] void missing(const char* command, const char* format, const char* file)
+	{
+		char what[160];
+		snprintf(what, sizeof(what), "%s needs %s next to the program, and it is missing or broken.", format, file);
+		fail(command, what);
+	}
+
+	// The functions of a library, loaded the first time a command needs them. A library that is missing ends the program with a runtime
+	// error naming it, every time it is needed, so that a program never thinks that broken data came in.
+	template<typename Api, typename Load>
+	const Api* load(const char* command, const char* format, const char* file, int& state, Api& api, Load fill)
+	{
+		if (state == 0) {
+			SDL_SharedObject* object = open_library(file);
+			state                    = (object && fill(object)) ? 1 : -1;
+		}
+		if (state < 0) {
+			missing(command, format, file);
+		}
+		return &api;
+	}
+
+	const zlib_ng_api* zlib_ng(const char* command)
+	{
+		static zlib_ng_api api;
+		static int         state = 0;
+		return load(command, "zlib (format 0)", zlib_ng_file, state, api, [](SDL_SharedObject* object) {
+			bool complete = true;
+#define X(name)                                                                                                                                \
+	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
+	complete = complete && api.name;
+			BB_ZLIB_NG_FUNCTIONS(X)
+#undef X
+			return complete;
+		});
+	}
+
+	const zstd_api* zstd(const char* command)
+	{
+		static zstd_api api;
+		static int      state = 0;
+		return load(command, "zstd (format 2)", zstd_file, state, api, [](SDL_SharedObject* object) {
+			bool complete = true;
+#define X(name)                                                                                                                                \
+	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
+	complete = complete && api.name;
+			BB_ZSTD_FUNCTIONS(X)
+#undef X
+			return complete;
+		});
+	}
+#endif
 
 	// The part of the bank that offset and count say, where a count of -1 is everything from offset on.
 	const uint8_t* bank_range(const char* command, int32_t bank, int32_t offset, int32_t& count)
@@ -297,20 +431,20 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	// zlib
 	////////////////////////////////////////////////////////////////////////////
-	bool zlib_decompress(const uint8_t* src, size_t length, uint8_t* out, size_t size)
+	bool zlib_decompress(const zlib_ng_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size)
 	{
 		zng_stream stream = {};
-		if (zng_inflateInit(&stream) != Z_OK) {
+		if (z->zng_inflateInit(&stream) != Z_OK) {
 			return false;
 		}
 		stream.next_in   = src;
 		stream.avail_in  = uint32_t(length);
 		stream.next_out  = out;
 		stream.avail_out = uint32_t(size);
-		int result       = zng_inflate(&stream, Z_FINISH);
+		int result       = z->zng_inflate(&stream, Z_FINISH);
 		// The stream has to end (which checks its Adler-32), fill the bank exactly, and be all of the data.
 		bool ok = (result == Z_STREAM_END) && (stream.avail_out == 0) && (stream.avail_in == 0);
-		zng_inflateEnd(&stream);
+		z->zng_inflateEnd(&stream);
 		return ok;
 	}
 
@@ -318,31 +452,31 @@ namespace {
 	// zstd
 	////////////////////////////////////////////////////////////////////////////
 	// A frame with the size of the data and a checksum (XXH64, 4 bytes), so that a changed byte is found like with zlib. 0 on failure.
-	size_t zstd_compress(const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
+	size_t zstd_compress(const zstd_api* z, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
 	{
-		ZSTD_CCtx* context = ZSTD_createCCtx();
+		ZSTD_CCtx* context = z->ZSTD_createCCtx();
 		if (!context) {
 			return 0;
 		}
-		size_t length = ZSTD_CCtx_setParameter(context, ZSTD_c_compressionLevel, level);
-		if (!ZSTD_isError(length)) {
-			length = ZSTD_CCtx_setParameter(context, ZSTD_c_checksumFlag, 1);
+		size_t length = z->ZSTD_CCtx_setParameter(context, ZSTD_c_compressionLevel, level);
+		if (!z->ZSTD_isError(length)) {
+			length = z->ZSTD_CCtx_setParameter(context, ZSTD_c_checksumFlag, 1);
 		}
-		if (!ZSTD_isError(length)) {
-			length = ZSTD_compress2(context, out, capacity, src, size);
+		if (!z->ZSTD_isError(length)) {
+			length = z->ZSTD_compress2(context, out, capacity, src, size);
 		}
-		ZSTD_freeCCtx(context);
-		return ZSTD_isError(length) ? 0 : length;
+		z->ZSTD_freeCCtx(context);
+		return z->ZSTD_isError(length) ? 0 : length;
 	}
 
-	bool zstd_decompress(const uint8_t* src, size_t length, uint8_t* out, size_t size)
+	bool zstd_decompress(const zstd_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size)
 	{
 		// The frame says its size too: it has to be the same, which also turns away anything that is not a single zstd frame.
-		if (ZSTD_getFrameContentSize(src, length) != size) {
+		if (z->ZSTD_getFrameContentSize(src, length) != size) {
 			return false;
 		}
 		// ZSTD_decompress reads every frame up to the end of the data, so data after the frame is an error as well; it checks the checksum.
-		return ZSTD_decompress(out, size, src, length) == size;
+		return z->ZSTD_decompress(out, size, src, length) == size;
 	}
 } // namespace
 
@@ -352,11 +486,14 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	if ((format < 0) || (format >= format_count)) {
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4) or 2 (zstd).");
 	}
+	// Only the library of the format is loaded, so that a program that never uses a format does not need its library.
+	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
+	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
 	// zstd takes its own levels as they are: 1 to 22, 0 for its default (3), and negative levels that trade size for even more speed.
-	if (format == format_zstd) {
-		if ((level < ZSTD_minCLevel()) || (level > ZSTD_maxCLevel())) {
+	if (zst) {
+		if ((level < zst->ZSTD_minCLevel()) || (level > zst->ZSTD_maxCLevel())) {
 			char what[64];
-			snprintf(what, sizeof(what), "the level of zstd has to be from %d to %d.", ZSTD_minCLevel(), ZSTD_maxCLevel());
+			snprintf(what, sizeof(what), "the level of zstd has to be from %d to %d.", zst->ZSTD_minCLevel(), zst->ZSTD_maxCLevel());
 			fail(command, what);
 		}
 	} else if ((level < 0) || (level > 9)) {
@@ -366,21 +503,21 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	if (uint32_t(count) > max_size) {
 		fail(command, "the data is bigger than 256 MiB, which DecompressBank refuses.");
 	}
-	size_t bound = (format == format_zlib)  ? zng_compressBound(size_t(count))
-	               : (format == format_zstd) ? ZSTD_compressBound(size_t(count))
-	                                         : lz4_bound(size_t(count));
+	size_t bound = zlib  ? zlib->zng_compressBound(size_t(count))
+	               : zst ? zst->ZSTD_compressBound(size_t(count))
+	                     : lz4_bound(size_t(count));
 	auto*  work  = static_cast<uint8_t*>(bb_malloc(header_size + bound));
 	if (!work) {
 		bb_runtime_error("Out of memory.");
 	}
 	size_t length = bound;
-	if (format == format_zlib) {
-		if (zng_compress2(work + header_size, &length, src, size_t(count), level) != Z_OK) {
+	if (zlib) {
+		if (zlib->zng_compress2(work + header_size, &length, src, size_t(count), level) != Z_OK) {
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
 		}
-	} else if (format == format_zstd) {
-		length = zstd_compress(src, size_t(count), work + header_size, bound, level);
+	} else if (zst) {
+		length = zstd_compress(zst, src, size_t(count), work + header_size, bound, level);
 		if (length == 0) { // With room for the bound, only a failed allocation is left.
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
@@ -421,13 +558,15 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	if ((size > max_size) || (size > most)) {
 		return 0;
 	}
+	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
+	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
 	// Creating a bank never moves the data of the other banks, so src stays valid.
 	int32_t  result = bb_create_bank(int32_t(size));
 	int32_t  ignore = 0;
 	uint8_t* out    = bb_bank_data(result, &ignore);
-	bool     ok     = (format == format_zlib)  ? zlib_decompress(src + header_size, length, out, size)
-	                  : (format == format_zstd) ? zstd_decompress(src + header_size, length, out, size)
-	                                            : lz4_decompress(src + header_size, length, out, size);
+	bool     ok     = zlib  ? zlib_decompress(zlib, src + header_size, length, out, size)
+	                  : zst ? zstd_decompress(zst, src + header_size, length, out, size)
+	                        : lz4_decompress(src + header_size, length, out, size);
 	if (!ok) {
 		bb_free_bank(result);
 		return 0;
