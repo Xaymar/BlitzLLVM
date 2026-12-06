@@ -1,0 +1,298 @@
+; RPG segment 4, the sewer: a long vaulted tunnel with a channel of water down the middle. Light falls in through gratings in the
+; ceiling: a second camera films the sky above them (clouds moving behind the bars) into a texture every frame, which is put on the
+; gratings and on the shafts of light under them (BlitzLLVM renders into the texture, the original renders into the back buffer and
+; copies, see journey_*.bi). The water is a 2D wave simulation on the CPU, written into its mesh every frame; walkers wade through it
+; and make waves, drips fall into it and splash. The player walks along the ledge to the dungeon door at the end.
+
+Const SE_LENGTH# = 240.0
+Const SE_NX = 64                       ; water cells across the channel (6 units)
+Const SE_SKYSIZE = 256                      ; size of the sky texture
+Global se_camera, se_skycam, se_sky, se_rt, se_water, se_wsurf, se_watertex, se_door
+Global se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
+Global se_walkers, se_waves, se_drips, se_passes, se_cells
+Dim SeH#(SE_NX, 0), SeOld#(SE_NX, 0), SeDrip(7)
+Const SE_MAXSTRIPS = 64
+Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
+Global se_strips
+
+Type SewerWalker
+	Field ent, z#, speed#, x#, stepped
+End Type
+
+; The vault: a half pipe of radius 5.5 over the ledges, inward facing, rings every 4 units.
+Function SewerVault(tex)
+	mesh = CreateMesh()
+	surf = CreateSurface(mesh)
+	rings = Int(SE_LENGTH / 4)
+	segs = 12
+	For r = 0 To rings
+		z# = r * 4
+		For s = 0 To segs
+			a# = s * 180.0 / segs
+			AddVertex surf, Cos(a) * 5.5, 0.5 + Sin(a) * 5.5, z, s / 3.0, z / 4.0
+		Next
+	Next
+	For r = 0 To rings - 1
+		For s = 0 To segs - 1
+			v = r * (segs + 1) + s
+			AddTriangle surf, v, v + segs + 1, v + 1
+			AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
+		Next
+	Next
+	UpdateNormals mesh
+	EntityTexture mesh, tex
+	Return mesh
+End Function
+
+Function SewerCreate()
+	se_camera = JourneyCamera(10, 14, 10, 120)
+	JourneyFog se_camera, 10, 14, 10, 20, 110
+	AmbientLight 70, 75, 65
+	JourneyListener se_camera
+	UiAttach se_camera
+	JourneyKeepFx JourneyReverb(0.8, 0.35)
+	se_echo = JourneyKeepFx(JourneyEcho(0.4, 0.45, 0.3))
+	se_drip = JourneyLoadSound(JOURNEY_DRIP$, False)
+	For i = 0 To 7
+		SeDrip(i) = CreatePivot()
+	Next
+	se_step = JourneyLoadSound(JOURNEY_STEP$, False)
+	brick = JourneyTexture(TEX_BRICK, 128)
+	stone = JourneyTexture(TEX_ROCK, 64)
+	metal = JourneyTexture(TEX_METAL, 32)
+
+	; The tunnel: vault, two ledges, the channel walls and its floor, and the end walls with the dungeon door.
+	SewerVault brick
+	For side = -1 To 1 Step 2
+		ledge = JourneyBox(0, side * 4.25, -1.5, SE_LENGTH / 2, 2.5, 2, SE_LENGTH, 120, 120, 110)
+		EntityTexture ledge, stone
+		ScaleTexture stone, 1, 1
+	Next
+	bed = JourneyBox(0, 0, -1.6, SE_LENGTH / 2, 6, 0.1, SE_LENGTH, 40, 50, 35) : EntityTexture bed, stone
+	JourneyBox 0, 0, -1.6, -0.1, 11, 8, 0.2, 100, 90, 80
+	back = JourneyBox(0, 0, -1.6, SE_LENGTH + 0.1, 11, 8, 0.2, 100, 90, 80) : EntityTexture back, brick
+	se_door = CreatePivot() : PositionEntity se_door, 2.8, 0.5, SE_LENGTH - 0.05
+	door = JourneyBox(se_door, 1.0, 0, 0, 2, 2.6, 0.15, 70, 70, 80) : EntityTexture door, metal
+
+	; The sky above the gratings, far away from the tunnel: a dome with clouds and the bars of a grating, filmed by its own camera.
+	se_sky = CreateSphere(16)
+	ScaleEntity se_sky, 100, 100, 100
+	FlipMesh se_sky
+	PositionEntity se_sky, 0, 5000, 0
+	clouds = JourneyTexture(TEX_WATER, 128)
+	ScaleTexture clouds, 0.5, 0.5
+	EntityTexture se_sky, clouds
+	EntityColor se_sky, 255, 255, 255
+	EntityFX se_sky, 1
+	For i = -3 To 3
+		bar = JourneyBox(0, i * 1.2, 5008, 0, 0.2, 0.2, 10, 20, 20, 20)
+		EntityFX bar, 1
+	Next
+	se_skycam = CreateCamera()
+	PositionEntity se_skycam, 0, 5000, 0
+	TurnEntity se_skycam, -90, 0, 0
+	CameraRange se_skycam, 0.5, 200
+	CameraProjMode se_skycam, 0
+	se_rt = CreateTexture(SE_SKYSIZE, SE_SKYSIZE, JourneyTargetFlags())
+
+	; Gratings every 40 units with a shaft of light under each, both showing the sky texture, and a light.
+	For i = 0 To 4
+		z# = 30 + i * 45
+		grate = CreateMesh()
+		gs = CreateSurface(grate)
+		v = AddVertex(gs, -1, 5.95, z - 1, 0, 0) : AddVertex gs, 1, 5.95, z - 1, 1, 0 : AddVertex gs, 1, 5.95, z + 1, 1, 1 : AddVertex gs, -1, 5.95, z + 1, 0, 1
+		AddTriangle gs, v, v + 2, v + 1 : AddTriangle gs, v, v + 3, v + 2
+		EntityTexture grate, se_rt
+		EntityFX grate, 1 + 16
+		shaft = CreateCone(16, False)
+		ScaleEntity shaft, 2.5, 3.3, 2.5
+		PositionEntity shaft, 0, 2.7, z
+		EntityTexture shaft, se_rt
+		EntityFX shaft, 1 + 16
+		EntityBlend shaft, 3
+		EntityAlpha shaft, 0.25
+		light = CreateLight(2)
+		PositionEntity light, 0, 3, z
+		LightColor light, 160, 160, 130
+		LightRange light, 14
+		stream = CreatePivot() : PositionEntity stream, 0, 0, z
+		JourneyEmit JourneyLoadSound(JOURNEY_STREAM$, True), stream
+	Next
+	JourneyLoading "Flooding the sewer...", 0.5
+
+	; The water: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices); neighbouring
+	; strips share their edge row.
+	se_nz = Int(2400 * JourneyScale)
+	If se_nz < 64 Then se_nz = 64
+	rows = 65000 / (SE_NX + 1) - 1
+	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
+	se_dz = SE_LENGTH / se_nz
+	Dim SeH#(SE_NX, se_nz), SeOld#(SE_NX, se_nz)
+	se_water = CreateMesh()
+	se_strips = 0
+	row0 = 0
+	While row0 < se_nz
+		row1 = row0 + rows
+		If row1 > se_nz Then row1 = se_nz
+		surf = CreateSurface(se_water)
+		SeStripSurf(se_strips) = surf : SeStripRow0(se_strips) = row0 : SeStripRow1(se_strips) = row1
+		For j = row0 To row1
+			For i = 0 To SE_NX
+				AddVertex surf, -3 + i * 6.0 / SE_NX, 0, j * se_dz, i / 16.0, j * se_dz / 4.0
+			Next
+		Next
+		For j = 0 To row1 - row0 - 1
+			For i = 0 To SE_NX - 1
+				v = j * (SE_NX + 1) + i
+				AddTriangle surf, v, v + SE_NX + 1, v + 1
+				AddTriangle surf, v + 1, v + SE_NX + 1, v + SE_NX + 2
+			Next
+		Next
+		se_strips = se_strips + 1
+		row0 = row1
+	Wend
+	se_cells = (SE_NX + 1) * (se_nz + 1)
+	se_watertex = JourneyTexture(TEX_WATER, 128)
+	EntityTexture se_water, se_watertex
+	EntityAlpha se_water, 0.8
+	EntityShininess se_water, 1
+	MeshCullBox se_water, -3, -2, 0, 6, 4, SE_LENGTH
+
+	; Walkers in the water, going both ways.
+	walker = JourneyWalker()
+	se_walkers = Int(160 * JourneyScale) + 4
+	For i = 1 To se_walkers
+		w.SewerWalker = New SewerWalker
+		w\ent = CopyEntity(walker)
+		ShowEntity w\ent
+		JourneyTint w\ent, JourneyRndInt(70, 140), JourneyRndInt(70, 120), JourneyRndInt(60, 100)
+		w\z = BenchRnd(10, SE_LENGTH - 10)
+		w\x = BenchRnd(-2, 2)
+		w\speed = BenchRnd(0.03, 0.06) * (JourneyRndInt(0, 1) * 2 - 1)
+		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed))
+		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
+		JourneyFace w\ent, 0, w\speed, 0
+	Next
+	se_splash = JourneyPsCreate(Int(16000 * JourneyScale) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
+
+	PathClear()
+	PathKey 0.00, 4.2, 2.1, 2, 0, 5
+	PathKey 0.20, 4.2, 2.1, 50, 10, 12
+	PathKey 0.30, 4.2, 2.1, 70, -20, -25
+	PathKey 0.50, 4.2, 2.1, 120, 0, 8
+	PathKey 0.65, 4.2, 2.1, 160, 25, 20
+	PathKey 0.85, 4.2, 2.1, SE_LENGTH - 8, 0, 5
+	PathLook 1.00, 3.8, 2.1, SE_LENGTH - 4, 3.8, 1.6, SE_LENGTH
+	se_waves = 0 : se_drips = 0 : se_passes = 0
+	GameQuestAdd "Under the Town", "Find the way into the dungeon"
+End Function
+
+; Pushes the water down at x, z (a step, a drip).
+Function SewerPush(x#, z#, amount#)
+	i = Int((x + 3) / 6 * SE_NX + 0.5) : j = Int(z / se_dz + 0.5)
+	If i < 1 Or j < 1 Then Return
+	If i >= SE_NX Or j >= se_nz Then Return
+	SeH(i, j) = SeH(i, j) - amount
+	se_waves = se_waves + 1
+End Function
+
+Function SewerUpdate(frame, u#)
+	EventStep u
+	PathApply se_camera, u
+	If PathSpeed > 0.01 Then JourneyStep se_step, se_camera, True
+
+	; Walkers wade, each step a push into the water and a little splash.
+	For w.SewerWalker = Each SewerWalker
+		w\z = w\z + w\speed
+		If w\z < 4 Or w\z > SE_LENGTH - 4 Then
+			w\speed = -w\speed
+			JourneyFace w\ent, 0, w\speed, 0
+		EndIf
+		PositionEntity w\ent, w\x, -1.2, w\z
+		phase = Int(AnimTime(w\ent) * 2 / JourneyWalkFrames)
+		If phase <> w\stepped Then
+			w\stepped = phase
+			side# = (phase * 2 - 1) * 0.15
+			SewerPush w\x + side, w\z, 0.25
+			JourneyPsEmit se_splash, 4, w\x + side, 0, w\z, 0.02, 0.04
+		EndIf
+	Next
+	UpdateWorld
+
+	; Drips from the vault.
+	If (frame Mod 5) = 0 Then
+		x# = BenchRnd(-2.8, 2.8) : z# = BenchRnd(2, SE_LENGTH - 2)
+		SewerPush x, z, 0.4
+		JourneyPsEmit se_splash, 6, x, 0, z, 0.015, 0.05
+		dz# = z - EntityZ(se_camera)
+		If Abs(dz) < 30 Then
+			; The drips sound from a ring of eight pivots, so that a pivot is not moved while its sound still plays.
+			p = SeDrip((se_drips / 4) Mod 8)
+			PositionEntity p, x, 0, z
+			JourneyEmit se_drip, p
+		EndIf
+		se_drips = se_drips + 1
+	EndIf
+
+	; The waves: every cell from its four neighbours and its last height, then damped; written into the mesh with a normal from the
+	; slope.
+	For j = 1 To se_nz - 1
+		For i = 1 To SE_NX - 1
+			h# = (SeH(i - 1, j) + SeH(i + 1, j) + SeH(i, j - 1) + SeH(i, j + 1)) * 0.5 - SeOld(i, j)
+			SeOld(i, j) = h * 0.985
+		Next
+	Next
+	For j = 0 To se_nz
+		For i = 0 To SE_NX
+			t# = SeH(i, j) : SeH(i, j) = SeOld(i, j) : SeOld(i, j) = t
+		Next
+	Next
+	For k = 0 To se_strips - 1
+		surf = SeStripSurf(k) : row0 = SeStripRow0(k)
+		j0 = row0 : j1 = SeStripRow1(k)
+		If j0 < 1 Then j0 = 1
+		If j1 > se_nz - 1 Then j1 = se_nz - 1
+		For j = j0 To j1
+			row = (j - row0) * (SE_NX + 1)
+			For i = 1 To SE_NX - 1
+				v = row + i
+				VertexCoords surf, v, VertexX(surf, v), SeH(i, j), VertexZ(surf, v)
+				VertexNormal surf, v, SeH(i - 1, j) - SeH(i + 1, j), 0.5, SeH(i, j - 1) - SeH(i, j + 1)
+			Next
+		Next
+	Next
+	PositionTexture se_watertex, 0, -frame * 0.003
+
+	; The clouds over the gratings move.
+	TurnEntity se_sky, 0, 0.05, 0.02
+	JourneyPsUpdate se_splash, se_camera
+
+	If Event(0.9) Then GameQuestUpdate "Under the Town", "Open the iron door", False
+	If Between(0.92, 1.01) Then RotateEntity se_door, 0, -Blend(0.92, 0.98) * 90, 0
+	If Event(0.95) Then GameUse ITEM_KEY : GameXp 60
+	GameMapBegin EntityX(se_camera), EntityZ(se_camera), EntityYaw(se_camera), 40
+	For w.SewerWalker = Each SewerWalker
+		GameMapDot w\x, w\z, $A0A0A0
+	Next
+	JourneyAudioUpdate se_camera
+	GameHud se_camera, frame
+End Function
+
+; The sky into its texture first (the main camera off), then the tunnel.
+Function SewerRender()
+	CameraProjMode se_camera, 0
+	CameraProjMode se_skycam, 1
+	JourneyRenderToTexture se_skycam, se_rt, SE_SKYSIZE
+	CameraProjMode se_skycam, 0
+	CameraProjMode se_camera, 1
+	se_passes = se_passes + 1
+	RenderWorld
+End Function
+
+Function SewerResult$()
+	Return " cells=" + se_cells + " walkers=" + se_walkers + " waves=" + se_waves + " drips=" + se_drips + " splashes=" + se_splash\alive + " passes=" + se_passes + " sounds=" + JourneySoundsPlayed + GameResult$()
+End Function
+
+Function SewerFree()
+	Delete Each SewerWalker
+End Function
