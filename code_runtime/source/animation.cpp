@@ -31,6 +31,7 @@ namespace bb {
 		s->posed_position.release();
 		s->posed_normal.release();
 		s->palette.release();
+		s->bone_boxes.release();
 		delete s;
 	}
 
@@ -156,6 +157,59 @@ namespace bb {
 			copy->nodes.push(to);
 		}
 		return copy;
+	}
+
+	// Moves the vertices of a skinned surface by the bone matrices of its last pose (palette), as apply_pose did right away before the GPU
+	// posed what is drawn. The same arithmetic in the same order, so the vertices are the same as they were.
+	void pose_skin_vertices(surface& surf)
+	{
+		surf.pose_pending = false;
+		skin_data* sk = surf.skin;
+		if (!sk || (sk->palette.size == 0) || !sk->posed) {
+			return;
+		}
+		matrix4x4 const& pose_inverse = sk->palette[0];
+		matrix4x4 const* local_skin   = sk->palette.data + 1;
+		uint32_t         vertices     = surf.vertices.size;
+		vertices                      = vertices < sk->posed_position.size ? vertices : sk->posed_position.size;
+		vertices                      = vertices + 1 < sk->start.size ? vertices : (sk->start.size ? sk->start.size - 1 : 0);
+		vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
+		for (uint32_t v = 0; v < vertices; v++) {
+			vector3 const& p     = sk->posed_position[v];
+			vector3 const& n3    = sk->posed_normal[v];
+			vector3        moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
+			float          total = 0;
+			for (uint32_t w = sk->start[v]; w < sk->start[v + 1]; w++) {
+				matrix4x4 const& m = local_skin[sk->bone[w]];
+				moved += transform_point(m, p) * sk->weight[w];
+				moved_normal += transform_direction(m, n3) * sk->weight[w];
+				total += sk->weight[w];
+			}
+			vector3 local, local_normal;
+			if (total < 1e-6f) {
+				local        = transform_point(pose_inverse, p);
+				local_normal = transform_direction(pose_inverse, n3);
+			} else {
+				local        = moved;
+				local_normal = moved_normal;
+			}
+			// No normalizing: the octahedral encoding (normal_encode) divides by the length of the normal itself.
+			vertex3d& vert = surf.vertices[v];
+			vert.x         = local[0];
+			vert.y         = local[1];
+			vert.z         = local[2];
+			for (int k = 0; k < 3; k++) {
+				box_lo[k] = local[k] < box_lo[k] ? local[k] : box_lo[k];
+				box_hi[k] = local[k] > box_hi[k] ? local[k] : box_hi[k];
+			}
+			vert.set_normal(local_normal);
+		}
+		// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
+		if (vertices == surf.vertices.size) {
+			surf.bound_min   = box_lo;
+			surf.bound_max   = box_hi;
+			surf.bound_valid = true;
+		}
 	}
 } // namespace bb
 
@@ -338,7 +392,102 @@ namespace bb::anim {
 		}
 	}
 
-	// Puts everything in a model where it belongs at a frame, which includes moving the vertices of skinned meshes.
+	// The boxes of the bind pose of the vertices that each matrix of the palette moves, and the range of the sums of the weights (see
+	// skin_data::bone_boxes). None if a weight is negative: then a vertex is not within the boxes of its bones.
+	void make_bone_boxes(skin_data& sk, uint32_t matrices)
+	{
+		sk.bone_boxes.clear();
+		const uint32_t vertices = sk.start.size ? sk.start.size - 1 : 0;
+		for (uint32_t w = 0; w < sk.weight.size; w++) {
+			if (!(sk.weight[w] >= 0)) {
+				return;
+			}
+		}
+		sk.bone_boxes.reserve(matrices);
+		sk.bone_boxes.size = matrices;
+		for (uint32_t b = 0; b < matrices; b++) {
+			sk.bone_boxes[b] = { { 1e30f, 1e30f, 1e30f }, { -1e30f, -1e30f, -1e30f } };
+		}
+		float lo = 1e30f, hi = 0;
+		auto  add = [&](uint32_t b, vector3 const& p) {
+			skin_data::bone_box& box = sk.bone_boxes[b];
+			for (int k = 0; k < 3; k++) {
+				box.lo[k] = p[k] < box.lo[k] ? p[k] : box.lo[k];
+				box.hi[k] = p[k] > box.hi[k] ? p[k] : box.hi[k];
+			}
+		};
+		for (uint32_t v = 0; v < vertices && v < sk.posed_position.size; v++) {
+			vector3 const& p     = sk.posed_position[v];
+			float          total = 0;
+			for (uint32_t w = sk.start[v]; w < sk.start[v + 1]; w++) {
+				total += sk.weight[w];
+			}
+			if (total < 1e-6f) {
+				add(0, p);
+				continue;
+			}
+			for (uint32_t w = sk.start[v]; w < sk.start[v + 1]; w++) {
+				if (uint32_t(sk.bone[w]) + 1 < matrices) {
+					add(uint32_t(sk.bone[w]) + 1, p);
+				}
+			}
+			lo = total < lo ? total : lo;
+			hi = total > hi ? total : hi;
+		}
+		sk.weight_lo = lo > hi ? 1 : lo;
+		sk.weight_hi = lo > hi ? 1 : hi;
+	}
+
+	// The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none.
+	bool draw_box(skin_data& sk)
+	{
+		if (sk.bone_boxes.size != sk.palette.size) {
+			return false;
+		}
+		vector3 moved_lo = { 1e30f, 1e30f, 1e30f }, moved_hi = { -1e30f, -1e30f, -1e30f };
+		vector3 still_lo = moved_lo, still_hi = moved_hi;
+		for (uint32_t b = 0; b < sk.bone_boxes.size; b++) {
+			skin_data::bone_box const& box = sk.bone_boxes[b];
+			if (box.lo[0] > box.hi[0]) {
+				continue;
+			}
+			// The box through the matrix: its center moved, and its half size along each axis out of the turned axes.
+			matrix4x4 const& m      = sk.palette[b];
+			vector3          center = transform_point(m, (box.lo + box.hi) * 0.5f);
+			vector3          half   = (box.hi - box.lo) * 0.5f;
+			vector3          axes[3] = { transform_direction(m, { 1, 0, 0 }), transform_direction(m, { 0, 1, 0 }), transform_direction(m, { 0, 0, 1 }) };
+			vector3&         lo     = b ? moved_lo : still_lo;
+			vector3&         hi     = b ? moved_hi : still_hi;
+			for (int k = 0; k < 3; k++) {
+				float reach = fabsf(axes[0][k]) * half[0] + fabsf(axes[1][k]) * half[1] + fabsf(axes[2][k]) * half[2];
+				lo[k]       = center[k] - reach < lo[k] ? center[k] - reach : lo[k];
+				hi[k]       = center[k] + reach > hi[k] ? center[k] + reach : hi[k];
+			}
+		}
+		// The vertices that bones move are their weighted sum, which is the sum of the weights times a point in the box.
+		if (moved_lo[0] <= moved_hi[0]) {
+			for (int k = 0; k < 3; k++) {
+				float a = moved_lo[k] * sk.weight_lo, b = moved_lo[k] * sk.weight_hi;
+				float c = moved_hi[k] * sk.weight_lo, d = moved_hi[k] * sk.weight_hi;
+				float l = a < b ? a : b, h = c > d ? c : d;
+				still_lo[k] = l < still_lo[k] ? l : still_lo[k];
+				still_hi[k] = h > still_hi[k] ? h : still_hi[k];
+			}
+		}
+		if (still_lo[0] > still_hi[0]) {
+			return false;
+		}
+		// A little bigger, for the rounding of the vertices that are worked out one by one.
+		for (int k = 0; k < 3; k++) {
+			float pad   = (still_hi[k] - still_lo[k]) * 1e-4f + (fabsf(still_lo[k]) + fabsf(still_hi[k])) * 1e-5f + 1e-6f;
+			sk.draw_lo[k] = still_lo[k] - pad;
+			sk.draw_hi[k] = still_hi[k] + pad;
+		}
+		return true;
+	}
+
+	// Puts everything in a model where it belongs at a frame. The vertices of skinned meshes get the bone matrices of the pose, and are
+	// moved by them when something reads them (pose_skin_vertices).
 	void apply_pose(animation& a, float frame)
 	{
 		uint32_t count = a.nodes.size;
@@ -407,50 +556,22 @@ namespace bb::anim {
 							sk->posed_position[v] = transform_point(bind, sk->bind_position[v]);
 							sk->posed_normal[v]   = transform_direction(bind, sk->bind_normal[v]);
 						}
+						make_bone_boxes(*sk, count + 1);
 						sk->posed = true;
 					}
-					vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
-					for (uint32_t v = 0; v < surf->vertices.size; v++) {
-						vector3 const& p     = sk->posed_position[v];
-						vector3 const& n3    = sk->posed_normal[v];
-						vector3        moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
-						float          total = 0;
-						for (uint32_t w = sk->start[v]; w < sk->start[v + 1]; w++) {
-							matrix4x4 const& m = local_skin[sk->bone[w]];
-							moved += transform_point(m, p) * sk->weight[w];
-							moved_normal += transform_direction(m, n3) * sk->weight[w];
-							total += sk->weight[w];
-						}
-						vector3 local, local_normal;
-						if (total < 1e-6f) {
-							local        = transform_point(pose_inverse, p);
-							local_normal = transform_direction(pose_inverse, n3);
-						} else {
-							local        = moved;
-							local_normal = moved_normal;
-						}
-						// No normalizing: the octahedral encoding (normal_encode) divides by the length of the normal itself.
-						vertex3d& vert = surf->vertices[v];
-						vert.x = local[0];
-						vert.y = local[1];
-						vert.z = local[2];
-						for (int k = 0; k < 3; k++) {
-							box_lo[k] = local[k] < box_lo[k] ? local[k] : box_lo[k];
-							box_hi[k] = local[k] > box_hi[k] ? local[k] : box_hi[k];
-						}
-						vert.set_normal(local_normal);
-					}
-					surf->dirty = true;
-					// What the GPU needs to pose the surface the same way (graphics_pose.cpp): the matrices, the vertex without a bone first.
+					// What the GPU needs to pose the surface (graphics_pose.cpp), and what the CPU poses the vertices from when they are
+					// read (pose_skin_vertices): the matrices, the vertex without a bone first.
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;
 					sk->palette[0]   = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
+					surf->dirty = true;
 					track_pose(*surf, sk->pose_version);
-					// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
-					surf->bound_min = box_lo;
-					surf->bound_max = box_hi;
-					surf->bound_valid = true;
+					if (draw_box(*sk)) {
+						surf->pose_pending = true;
+					} else {
+						pose_skin_vertices(*surf);
+					}
 				}
 			}
 			bb_free(local_skin);

@@ -304,6 +304,9 @@ namespace bb {
 		uint32_t dirty = true;
 		void*    gpu   = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
+		// The bones moved since the vertices were last posed on the CPU: they are posed from the bone matrices of the skin when something reads
+		// them (realize_pose), as the GPU draws its own pose. See pose_skin_vertices in animation.cpp.
+		bool pose_pending = false;
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
 		// software clipping of Direct3D 7 does. These are for that: whether the surface has such triangles (for the geometry_version
@@ -619,6 +622,28 @@ namespace bb {
 		}
 	}
 
+	/** Poses the vertices of a skinned surface on the CPU from the bone matrices of its last pose (animation.cpp). Use realize_pose. */
+	void pose_skin_vertices(surface& s);
+
+	/**
+	 * Makes the vertices of a surface the ones of its last pose, before anything reads or changes them on the CPU. Posing a skinned mesh
+	 * (apply_pose) only works out the bones: the per-vertex work is left for when something needs the vertices (VertexX, picks, collisions,
+	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
+	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
+	 */
+	inline void realize_pose(surface const& s)
+	{
+		if (s.pose_pending) [[unlikely]] {
+			pose_skin_vertices(const_cast<surface&>(s));
+		}
+	}
+	inline void realize_poses(entity const& e)
+	{
+		for (uint32_t i = 0; i < e.surfaces.size; i++) {
+			realize_pose(*e.surfaces[i]);
+		}
+	}
+
 	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
 	inline void surface_changed(surface& s)
 	{
@@ -649,6 +674,9 @@ namespace bb {
 
 	/** The box around the vertices of the surfaces of an entity, in its own space. False if there are none. */
 	bool         mesh_bounds(entity& e, float* lo, float* hi);
+	/** Like mesh_bounds, but for the renderer only: a skinned surface whose vertices were not posed on the CPU yet gives a box from its bones
+	 *  that holds all of them (and may be bigger), instead of posing them. For culling, never for what a program can see. */
+	bool         mesh_draw_bounds(entity& e, float* lo, float* hi);
 	/** Makes where an entity is now the place that it moves from for collisions, like ResetEntity. */
 	void         reset_movement(int handle);
 	extern vector3 ambient_light;

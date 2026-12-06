@@ -306,6 +306,7 @@ uint32_t motion_from_blitz(int32_t motion, const char* what)
 void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
 {
 	std::vector<const vertex3d*> all;
+	realize_poses(e);
 	for (uint32_t s = 0; s < e.surfaces.size; s++) {
 		for (uint32_t v = 0; v < e.surfaces[s]->vertices.size; v++) {
 			all.push_back(&e.surfaces[s]->vertices[v]);
@@ -614,6 +615,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 
 	bool has_geometry = false;
 	vector3 lo = { 1e30f, 1e30f, 1e30f }, hi = { -1e30f, -1e30f, -1e30f };
+	realize_poses(*e);
 	for (uint32_t s = 0; s < e->surfaces.size; s++) {
 		for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
 			vertex3d const& vert = e->surfaces[s]->vertices[v];

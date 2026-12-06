@@ -200,6 +200,7 @@ namespace bb::collision {
 			};
 			// The physics library can tell which triangles are near the path: those are the ones that the box would let through as well.
 			static buffer<candidate_triangle> near_triangles;
+			realize_poses(e);
 			if (handle && !e.terrain && collision_triangles(handle, e, tform, area, near_triangles)) {
 				for (uint32_t k = 0; k < near_triangles.size; k++) {
 					triangle t = world_triangle(e, near_triangles[k].surface, near_triangles[k].index, tform);

@@ -132,7 +132,10 @@ namespace bb::scene {
 		if ((handle < 1) || (uint32_t(handle) > surface_table.size) || !surface_table[uint32_t(handle) - 1]) {
 			fail(what, handle);
 		}
-		return surface_table[uint32_t(handle) - 1];
+		// Every command on a surface reads or changes its vertices as they are after the last pose.
+		surface* s = surface_table[uint32_t(handle) - 1];
+		realize_pose(*s);
+		return s;
 	}
 
 	int add_entity(int kind, int parent)
@@ -370,6 +373,7 @@ namespace bb::scene {
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
+			realize_pose(*original); // Its vertices are copied as they are after the last pose.
 			if (original->skin || from->md2) {
 				// The vertices of a skinned mesh follow the bones of this copy, and those of an .md2 model its frames, so
 				// they can not be shared.
