@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+# The shared runner of the journey benchmarks (rpg.py, space.py): scripted playthroughs made of segments that are timed one by one,
+# see journey_frame.bi. A journey's runner only names its segments and their counts and calls run().
+import glob
+import math
+import os
+import platform
+import benchutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def run(name, doc, segments, counts, frames=1000, warmup=60):
+    """Builds and runs the journey benchmarks/<name>.bb with its segments (names in order) and prints each segment's times and its
+    counts (segment -> names of its own values)."""
+    runner = benchutil.Runner(name, doc, frames=frames, quick_frames=30, warmup=warmup, size="1920x1080", own="journey")
+    parser = runner.parser
+    parser.add_argument("--segments", default=os.environ.get("BENCH_SEGMENTS", ""), help="the segments to run, separated by commas (default all: %s)" % ",".join(segments))
+    parser.add_argument("--scale", type=float, default=float(os.environ.get("BENCH_SCALE", 1.0)), help="multiplies the number of objects of every segment (default %(default)s)")
+    parser.add_argument("--no-audio", action="store_true", help="leave the sounds out")
+    parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
+    parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.bmp, such as --shots /tmp/shot-")
+    args = runner.parse()
+    if args.quick:
+        args.scale = min(args.scale, 0.1)
+    wanted = [s.strip().lower() for s in args.segments.split(",") if s.strip()]
+    unknown = [s for s in wanted if s not in segments]
+    if unknown:
+        parser.error("unknown segment %s, the segments are %s" % (", ".join(unknown), ", ".join(segments)))
+    # Wine has no dependable sound device for the original, and its DirectSound would time something else.
+    audio = not args.no_audio and (runner.llvm or platform.system() == "Windows")
+    env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_AUDIO": int(audio)}
+    if args.shots:
+        env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
+    if args.shots and args.shot_every:
+        env["BENCH_SHOT_EVERY"] = args.shot_every
+    files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
+    files = [f for f in files if not f.endswith(("_llvm.bi", "_original.bi"))]
+    v = runner.run(env, "%s at scale %g%s" % (", ".join(wanted) or "all segments", args.scale, "" if audio else ", no audio"), files)
+
+    ran = [s for s in segments if s + "_ms_avg" in v]
+    # ms_avg, fps, tris and draws of the whole journey, for ab.py and the common columns of the CSV.
+    v["ms_avg"] = v["score_ms"]
+    v["fps"] = v["score_fps"]
+    v["tris"] = sum(v.get(s + "_tris", 0) for s in ran) / max(1, len(ran))
+    v["draws"] = sum(v.get(s + "_draws", 0) for s in ran) / max(1, len(ran))
+
+    print()
+    print("  %-10s %9s %9s %9s %9s %9s %8s %9s %9s %10s %7s  %s" % ("segment", "avg ms", "median", "1% low", "0.1% low", "max", "fps", "update", "load", "tris", "draws",
+                                                                   "bound" if runner.args.profile else ""))
+    for s in ran:
+        g = lambda k: v.get("%s_%s" % (s, k), 0)
+        bound = ""
+        if "%s_gpu_bound" % s in v:
+            bound = "GPU (gpu %.2f, cpu %.2f ms)" % (g("gpu_frame_ms"), g("cpu_ms")) if g("gpu_bound") else "CPU (cpu %.2f, gpu %.2f ms)" % (g("cpu_ms"), g("gpu_frame_ms"))
+        print("  %-10s %9.2f %9.2f %9.2f %9.2f %9.2f %8.1f %9.2f %9.0f %10.0f %7.0f  %s" % (s, g("ms_avg"), g("ms_median"), g("ms_low1"), g("ms_low01"), g("ms_max"), g("fps"),
+                                                                                       g("update_ms"), g("load_ms"), g("tris"), g("draws"), bound))
+    print()
+    for s in ran:
+        line = ", ".join("%s %g" % (k, v["%s_%s" % (s, k)]) for k in counts.get(s, ()) if "%s_%s" % (s, k) in v)
+        print("  %-10s %s" % (s, line))
+    print()
+    print("  score       %.2f ms (%.1f fps), geometric mean of the %d segments" % (v["score_ms"], v["score_fps"], len(ran)))
+    print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, audio %s"
+          % (v["total_s"], v["load_ms"] / 1000, v["assets_ms"], v["frames"], v["warmup"], v["scale"], "on" if v["audio"] else "off"))
+    print("  window      %.0fx%.0f, depth %.0f" % (v["width"], v["height"], v["depth"]))
+    print("  build       %s (%s)" % (" ".join(runner.flags) or "no options", runner.version or "unknown compiler"))
+    fields = ["segments", "scale", "audio", "score_ms", "score_fps", "load_ms", "total_s"]
+    for s in segments:
+        fields += ["%s_ms_avg" % s, "%s_ms_low1" % s, "%s_ms_low01" % s]
+    runner.save("%s-%g" % ("+".join(wanted) if wanted else "all", args.scale), fields)
+
