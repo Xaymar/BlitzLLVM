@@ -4,9 +4,19 @@
 
 Global hut_camera
 Global hut_fireps.JourneyPs, hut_firelight, hut_lid, hut_door, hut_sword, hut_step
-Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_board
+Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_fades, hut_near
 Dim HutItem(7), HutItemKind(7), HutTaken(7)
-Dim HutProfileX#(8), HutProfileY#(8)
+Const HUT_VARIANTS = 4
+Dim HutProfileX#(64), HutProfileY#(64), HutProfileNX#(64), HutProfileNY#(64)
+Dim HutBoardMesh(HUT_VARIANTS - 1, 2)
+
+; A board in three levels of detail (one copy of each template), crossfaded by its distance to the camera: level 0 (about 10000
+; triangles, every groove of the grain) up to 2.5 units, level 1 (about 1000) up to 7, level 2 (268) beyond. Only the two levels of
+; the band it is in are shown and linked with EntityCrossFade, the third is hidden.
+Type HutPlank
+	Field lod[2], band
+	Field x0#, y0#, z0#, x1#, y1#, z1#
+End Type
 
 ; An item on the table or the shelf that can be picked up: a small shape that picks as a box.
 Function HutPickable(index, kind, x#, y#, z#)
@@ -23,46 +33,69 @@ Function HutPickable(index, kind, x#, y#, z#)
 	HutItem(index) = e : HutItemKind(index) = kind : HutTaken(index) = False
 End Function
 
-; A board with bevelled edges (an octagon across, in 16 pieces along its length, as a mesh that bends would be; 268 triangles), 1 x 1 x 1, hidden: HutBoard copies it.
-Function HutBoardTemplate()
+; A board with bevelled edges, 1 x 1 x 1 along z, hidden: an octagon across with each of its 8 sides in `per` pieces, in `segs` pieces
+; along its length. Level 0 and 1 carve the grain into it (grooves that wander along the board, a slight warp and a knot), the same
+; shape at both levels so that the crossfade does not jump; level 2 is plain (8 x 16, 268 triangles).
+Function HutBoardTemplate(variant, per, segs)
 	m = CreateMesh()
 	surf = CreateSurface(m)
 	c# = 0.18
-
+	n = 8 * per
 	For k = 0 To 7
 		Select k
-			Case 0 : px# = -0.5 + c : py# = 0.5
-			Case 1 : px# = 0.5 - c : py# = 0.5
-			Case 2 : px# = 0.5 : py# = 0.5 - c
-			Case 3 : px# = 0.5 : py# = -0.5 + c
-			Case 4 : px# = 0.5 - c : py# = -0.5
-			Case 5 : px# = -0.5 + c : py# = -0.5
-			Case 6 : px# = -0.5 : py# = -0.5 + c
-			Default : px# = -0.5 : py# = 0.5 - c
+			Case 0 : ax# = -0.5 + c : ay# = 0.5 : bx# = 0.5 - c : by# = 0.5
+			Case 1 : ax# = 0.5 - c : ay# = 0.5 : bx# = 0.5 : by# = 0.5 - c
+			Case 2 : ax# = 0.5 : ay# = 0.5 - c : bx# = 0.5 : by# = -0.5 + c
+			Case 3 : ax# = 0.5 : ay# = -0.5 + c : bx# = 0.5 - c : by# = -0.5
+			Case 4 : ax# = 0.5 - c : ay# = -0.5 : bx# = -0.5 + c : by# = -0.5
+			Case 5 : ax# = -0.5 + c : ay# = -0.5 : bx# = -0.5 : by# = -0.5 + c
+			Case 6 : ax# = -0.5 : ay# = -0.5 + c : bx# = -0.5 : by# = 0.5 - c
+			Default : ax# = -0.5 : ay# = 0.5 - c : bx# = -0.5 + c : by# = 0.5
 		End Select
-		HutProfileX(k) = px : HutProfileY(k) = py
-	Next
-	HutProfileX(8) = HutProfileX(0) : HutProfileY(8) = HutProfileY(0)
-	For seg = 0 To 16
-		z# = -0.5 + seg / 16.0
-		For k = 0 To 8
-			AddVertex surf, HutProfileX(k), HutProfileY(k), z, k / 8.0, seg / 16.0
+		For q = 0 To per - 1
+			f# = Float(q) / per
+			HutProfileX(k * per + q) = ax + (bx - ax) * f : HutProfileY(k * per + q) = ay + (by - ay) * f
+			; Outwards, across the side.
+			HutProfileNX(k * per + q) = by - ay : HutProfileNY(k * per + q) = ax - bx
 		Next
 	Next
-	For seg = 0 To 15
-		For k = 0 To 7
-			v = seg * 9 + k
-			AddTriangle surf, v, v + 1, v + 10
-			AddTriangle surf, v, v + 10, v + 9
+	For k = 0 To n - 1
+		l# = Sqr(HutProfileNX(k) * HutProfileNX(k) + HutProfileNY(k) * HutProfileNY(k))
+		HutProfileNX(k) = HutProfileNX(k) / l : HutProfileNY(k) = HutProfileNY(k) / l
+	Next
+	HutProfileX(n) = HutProfileX(0) : HutProfileY(n) = HutProfileY(0) : HutProfileNX(n) = HutProfileNX(0) : HutProfileNY(n) = HutProfileNY(0)
+	carve = per > 1
+	For seg = 0 To segs
+		z# = -0.5 + Float(seg) / segs
+		warp# = Sin(z * 180 + variant * 50) * 0.03 * carve
+		For k = 0 To n
+			px# = HutProfileX(k) : py# = HutProfileY(k)
+			If carve Then
+				; Grooves of the grain: they wander a little across the board along its length; a knot in one place.
+				u# = Float(k) / n * 360 * 6 + Sin(z * 300 + variant * 90 + k * 3) * 40
+				g# = Sin(u) * 0.008
+				kz# = z - (variant * 0.21 - 0.3) : ku# = Float(k) / n - 0.15 - variant * 0.2
+				knot# = kz * kz * 60 + ku * ku * 200
+				If knot < 1 Then g = g - (1 - knot) * 0.05
+				px = px + HutProfileNX(k) * g : py = py + HutProfileNY(k) * g + warp
+			EndIf
+			AddVertex surf, px, py, z, Float(k) / n, Float(seg) / segs
+		Next
+	Next
+	For seg = 0 To segs - 1
+		For k = 0 To n - 1
+			v = seg * (n + 1) + k
+			AddTriangle surf, v, v + 1, v + n + 2
+			AddTriangle surf, v, v + n + 2, v + n + 1
 		Next
 	Next
 	For e = 0 To 1
 		z# = -0.5 + e
 		b = CountVertices(surf)
-		For k = 0 To 7
+		For k = 0 To n - 1
 			AddVertex surf, HutProfileX(k), HutProfileY(k), z, HutProfileX(k) + 0.5, HutProfileY(k) + 0.5
 		Next
-		For k = 1 To 6
+		For k = 1 To n - 2
 			If e = 0 Then AddTriangle surf, b, b + k + 1, b + k Else AddTriangle surf, b, b + k, b + k + 1
 		Next
 	Next
@@ -71,17 +104,63 @@ Function HutBoardTemplate()
 	Return m
 End Function
 
-; A board of w x h x d (its length along d) centred at x, y, z, in a wood colour of its own.
+; A board of w x h x d centred at x, y, z, in a wood colour of its own: three copies (one per level of detail) turned so that the
+; length of the template runs along the longest side.
 Function HutBoard(x#, y#, z#, w#, h#, d#, tex)
-	b = CopyEntity(hut_board)
-	ScaleEntity b, w, h, d
-	PositionEntity b, x, y, z
-	ShowEntity b
-	EntityTexture b, tex
+	b.HutPlank = New HutPlank
+	b\x0 = x - w / 2 : b\y0 = y - h / 2 : b\z0 = z - d / 2
+	b\x1 = x + w / 2 : b\y1 = y + h / 2 : b\z1 = z + d / 2
+	variant = hut_boards Mod HUT_VARIANTS
 	tone = JourneyRndInt(-25, 25)
-	EntityColor b, 160 + tone, 115 + tone, 80 + tone
+	For l = 0 To 2
+		e = CopyEntity(HutBoardMesh(variant, l))
+		If h >= w And h >= d Then
+			RotateEntity e, 90, 0, 0 : ScaleEntity e, w, d, h
+		ElseIf w >= d Then
+			RotateEntity e, 0, 90, 0 : ScaleEntity e, d, h, w
+		Else
+			ScaleEntity e, w, h, d
+		EndIf
+		PositionEntity e, x, y, z
+		EntityTexture e, tex
+		EntityColor e, 160 + tone, 115 + tone, 80 + tone
+		b\lod[l] = e
+	Next
+	b\band = -1
 	hut_boards = hut_boards + 1
-	Return b
+	Return
+End Function
+
+; The level of detail of every board: the distance from the camera to the nearest point of the board picks the band (0 = levels 0
+; and 1, 1 = levels 1 and 2), and the crossfade within it.
+Function HutBoardLods()
+	cx# = EntityX(hut_camera, True) : cy# = EntityY(hut_camera, True) : cz# = EntityZ(hut_camera, True)
+	For b.HutPlank = Each HutPlank
+		dx# = 0 : dy# = 0 : dz# = 0
+		If cx < b\x0 Then dx = b\x0 - cx
+		If cx > b\x1 Then dx = cx - b\x1
+		If cy < b\y0 Then dy = b\y0 - cy
+		If cy > b\y1 Then dy = cy - b\y1
+		If cz < b\z0 Then dz = b\z0 - cz
+		If cz > b\z1 Then dz = cz - b\z1
+		d# = Sqr(dx * dx + dy * dy + dz * dz)
+		If d < 3 Then band = 0 Else band = 1
+		If band <> b\band Then
+			If band = 0 Then
+				ShowEntity b\lod[0] : ShowEntity b\lod[1] : HideEntity b\lod[2]
+			Else
+				HideEntity b\lod[0] : ShowEntity b\lod[1] : ShowEntity b\lod[2]
+			EndIf
+			b\band = band
+		EndIf
+		If band = 0 Then
+			EntityCrossFade b\lod[0], b\lod[1], (d - 2) / 0.8
+			If d < 2 Then hut_near = hut_near + 1
+		Else
+			EntityCrossFade b\lod[1], b\lod[2], (d - 6) / 1.5
+		EndIf
+		hut_fades = hut_fades + 1
+	Next
 End Function
 
 ; Takes the item that the camera aims at: a LinePick of 3 units along the view. Returns True if one was taken.
@@ -117,8 +196,13 @@ Function HutCreate()
 
 	; The room: 10 x 8, 3.2 high, a door in the wall at z = -4, built of boards: the floor of boards 0.2 wide in two lengths, the walls
 	; of upright boards 0.08 wide (shorter over the door), the ceiling of boards on beams, posts at the corners and every 2 units.
-	hut_board = HutBoardTemplate()
-	hut_boards = 0
+	For v = 0 To HUT_VARIANTS - 1
+		JourneyLoading "Cutting boards...", 0.1 + 0.05 * v
+		HutBoardMesh(v, 0) = HutBoardTemplate(v, 6, 104)
+		HutBoardMesh(v, 1) = HutBoardTemplate(v, 2, 30)
+		HutBoardMesh(v, 2) = HutBoardTemplate(v, 1, 16)
+	Next
+	hut_boards = 0 : hut_fades = 0 : hut_near = 0
 	For i = 0 To 99
 		x# = -4.95 + i * 0.1
 		cut# = BenchRnd(-2, 2)
@@ -293,6 +377,7 @@ End Function
 Function HutUpdate(frame, u#)
 	EventStep u
 	PathApply hut_camera, u
+	HutBoardLods()
 	; Walking: the sword sways and the steps sound.
 	If PathSpeed > 0.004 Then
 		JourneyStep hut_step, hut_camera, True
@@ -360,5 +445,9 @@ Function HutUpdate(frame, u#)
 End Function
 
 Function HutResult$()
-	Return " props=" + hut_props + " boards=" + hut_boards + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+	Return " props=" + hut_props + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+End Function
+
+Function HutFree()
+	Delete Each HutPlank
 End Function

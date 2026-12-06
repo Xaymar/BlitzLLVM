@@ -117,6 +117,7 @@ End Function
 
 Function SegmentFree(segment)
 	Select segment
+		Case 1 : HutFree()
 		Case 2 : ForestFree()
 		Case 3 : CityFree()
 		Case 4 : SewerFree()

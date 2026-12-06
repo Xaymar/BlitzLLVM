@@ -577,7 +577,8 @@ loading screen, scripted frame by frame so that it plays the same every time. Ev
 |===
 | Segment | What it does
 
-| `hut` | A furnished room by firelight, built of about 800 bevelled boards, with model furniture. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
+| `hut` | A furnished room by firelight, built of about 800 carved boards (about 10000 triangles each up close), each in three levels of detail
+crossfaded by distance with `EntityCrossFade` every frame, with model furniture. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
 them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
 | `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated): trees with
 three levels of detail, grass and flowers, rocks, logs and bushes, foxes that look around, walk and run away (three animations), insects (one particle mesh), birds heard through
