@@ -20,6 +20,8 @@
 #include "scene_internal.hpp"
 #include "runtime_internal.h"
 #include "handle_check.h"
+#include "environment.h"
+#include <cmath>
 
 using namespace bb;
 using namespace bb::scene;
@@ -289,6 +291,15 @@ namespace bb::scene {
 	float clamp255(float v)
 	{
 		return (v < 0 ? 0 : (v > 255 ? 255 : v)) / 255.0f;
+	}
+
+	// The original keeps the ambient light, the clear and fog colors of a camera and the ambient light of a BSP as 8-bit integers
+	// (int(r / 255 * 255) in gxScene), so in compatibility mode the part after the point is cut off. Values out of 0 to 255 are
+	// clamped, which the original didn't do (they spilled into the next channel).
+	float clamp255_8bit(float v)
+	{
+		float c = v < 0 ? 0 : (v > 255 ? 255 : v);
+		return (bb_compatibility() ? std::floor(c) : c) / 255.0f;
 	}
 
 	static float entity_axis(int32_t handle, int axis, int32_t global, const char* what)
@@ -656,9 +667,9 @@ void bb_set_entity_overrides(int32_t on)
 
 void bb_ambient_light(float r, float g, float b)
 {
-	ambient_light[0] = clamp255(r);
-	ambient_light[1] = clamp255(g);
-	ambient_light[2] = clamp255(b);
+	ambient_light[0] = clamp255_8bit(r);
+	ambient_light[1] = clamp255_8bit(g);
+	ambient_light[2] = clamp255_8bit(b);
 }
 
 // Entities

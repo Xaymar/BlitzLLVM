@@ -599,8 +599,8 @@ void bb_bsp_ambient_light(int32_t handle, float r, float g, float b)
 {
 	need_bsp(handle, "BSPAmbientLight");
 	entity* e = get_entity(handle);
-	e->bsp_ambient[0] = (r < 0 ? 0 : (r > 255 ? 255 : r)) / 255.0f;
-	e->bsp_ambient[1] = (g < 0 ? 0 : (g > 255 ? 255 : g)) / 255.0f;
-	e->bsp_ambient[2] = (b < 0 ? 0 : (b > 255 ? 255 : b)) / 255.0f;
+	e->bsp_ambient[0] = bb::scene::clamp255_8bit(r);
+	e->bsp_ambient[1] = bb::scene::clamp255_8bit(g);
+	e->bsp_ambient[2] = bb::scene::clamp255_8bit(b);
 }
 }

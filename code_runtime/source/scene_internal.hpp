@@ -53,6 +53,7 @@ namespace bb::scene {
 	int add_entity(int kind, int parent);
 	int surface_handle(surface* s);
 	float clamp255(float v);
+	float clamp255_8bit(float v); // clamp255, cut to whole steps in compatibility mode like the original.
 	matrix3x3 rotation_matrix(vector3 rotation);
 	matrix4x4 local_matrix(entity const& e);
 	/** Whether local_matrix of the entity is between where it was captured and where it is (see CaptureWorld), and so changes with the tween. */
