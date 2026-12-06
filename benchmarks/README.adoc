@@ -568,6 +568,54 @@ The original Blitz3D builds the same program (`bench_original.bi`: milliseconds,
 every ship against every asteroid, so it is slow at the full size; its times have a resolution of one millisecond, which makes the times of
 the parts rough.
 
+== rpg: a scripted playthrough of a role-playing game
+
+`rpg.bb` is the benchmark that comes closest to a real game without being one: a journey through five segments, each behind its own
+loading screen, scripted frame by frame so that it plays the same every time. Every segment leans on other parts of the runtime:
+
+[cols="1,3"]
+|===
+| Segment | What it does
+
+| `hut` | A furnished room by firelight. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
+them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
+| `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated): trees with
+three levels of detail, grass and flowers, deer and rabbits that wander, graze and flee, insects (one particle mesh), birds heard through
+air absorption (a low-pass filter per sound that follows its distance). It ends at the city gates.
+| `city` | A crowded medieval market: walkers with skinned meshes (guards on patrol, buyers going from stall to stall), many static props,
+reverb and an echo in the alley, a trade window. It ends at a sewer grate.
+| `sewer` | Light shafts through gratings: a second camera renders the sky into a texture every frame. The water is a 2D wave simulation on
+the CPU, written into its mesh every frame (`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
+| `dungeon` | Rooms and corridors on a 64 x 64 grid, torches on the walls of which the nearest eight get a light, guards that walk between
+rooms on paths found with A* (binary heap) and look for the player: a view cone, a `LinePick` from their eyes and how much torch light
+falls on the player (each torch a cone and a `LinePick`). It ends with the player caught and thrown into a cell.
+|===
+
+The HUD (bars, quick bar, minimap, compass, quests, messages), the inventory and the trade window are one mesh rebuilt every frame from a
+texture atlas (`journey_ui.bi`, as a Draw3D style library does), over the game state of `journey_game.bi` (items, inventory, equipment,
+experience and levels). Every segment starts from the state the segments before it would have left, so `--segments dungeon` plays the
+same as the dungeon of a full run. Audio is on by default.
+
+[source,sh]
+----
+python3 benchmarks/rpg.py --quick                     # 30 frames per segment at scale 0.1: does it work?
+python3 benchmarks/rpg.py                             # 1000 frames per segment, 1920x1080
+python3 benchmarks/rpg.py --segments forest,city      # some segments only
+python3 benchmarks/rpg.py --scale 2                   # twice the trees, walkers, guards, particles
+python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (BMP) along the way
+----
+
+It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
+`--scale`, `--no-audio`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
+segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the time of the game code
+(`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
+quads...). The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
+for `ab.py` it is also `ms_avg`, and `--metric dungeon_ms_avg` compares one segment.
+
+The random numbers come from `BenchRnd` (seeded per segment) and every step is one frame, so two runs with the same compiler give the
+same counts. The original Blitz3D builds the same program (`journey_original.bi`): it renders the sewer sky into the back buffer and
+copies it with `CopyRect`, has no audio effects, and its sounds are left out under Wine.
+
 == collision_oracle: a fixed course for the collision code
 
 `collision_oracle.bb` pushes seven movers (spheres and one ellipsoid) along fixed paths into spheres, polygon meshes (cube,
