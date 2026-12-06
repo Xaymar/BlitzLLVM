@@ -38,6 +38,10 @@ namespace bb {
 		buffer<float> normals;   // The same.
 		buffer<float> uvs;       // For every vertex: u, v.
 		buffer<uint32_t> indices;
+		// For a pose that is not worked out on the CPU yet (surface::pose_pending): for every frame, the box around its positions (lowest x,
+		// y, z, then highest) and the square of its longest edge of a triangle, made the first time the model is shown.
+		buffer<float> frame_boxes;
+		buffer<float> frame_edges;
 	};
 
 	// What one copy of the model is doing.
@@ -57,6 +61,9 @@ namespace bb {
 		int           shown_a = 0, shown_b = 0;
 		float         shown_blend  = 0;
 		uint32_t      pose_version = UINT32_MAX;
+		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
+		float         from_box[6] = {};
+		float         from_edge   = 0;
 	};
 
 	static void release_data(md2_data* d)
@@ -68,6 +75,8 @@ namespace bb {
 		d->normals.release();
 		d->uvs.release();
 		d->indices.release();
+		d->frame_boxes.release();
+		d->frame_edges.release();
 		delete d;
 	}
 
@@ -125,6 +134,8 @@ namespace bb {
 		if (from.shown_from) {
 			copy_floats(copy->from_positions, from.from_positions);
 			copy_floats(copy->from_normals, from.from_normals);
+			memcpy(copy->from_box, from.from_box, sizeof(from.from_box));
+			copy->from_edge = from.from_edge;
 		}
 		return copy;
 	}
@@ -171,41 +182,58 @@ namespace bb {
 		}
 	}
 
-	// Writes how the model looks into its surface, straight from the frames of the file: every vertex is a blend of two positions (and
-	// of two normals), which are two frames, or the pose that a change of animation started from and the first frame of the new one.
-	static void show(entity& e)
+	// The box around the positions of a pose (lowest x, y, z, then highest), and the square of the longest edge of its triangles.
+	static void measure_pose(md2_data const& d, const float* positions, float* box, float& edge)
 	{
-		md2_state& s = *e.md2;
-		if (e.surfaces.size == 0) {
-			return;
+		box[0] = box[1] = box[2] = 1e30f;
+		box[3] = box[4] = box[5] = -1e30f;
+		for (size_t i = 0; i < size_t(d.verts); i++) {
+			for (int k = 0; k < 3; k++) {
+				float p    = positions[i * 3 + size_t(k)];
+				box[k]     = p < box[k] ? p : box[k];
+				box[3 + k] = p > box[3 + k] ? p : box[3 + k];
+			}
 		}
+		edge = 0;
+		for (uint32_t t = 0; t + 2 < d.indices.size; t += 3) {
+			for (int k = 0; k < 3; k++) {
+				uint32_t a = d.indices[t + uint32_t(k)], b = d.indices[t + uint32_t((k + 1) % 3)];
+				if ((a >= uint32_t(d.verts)) || (b >= uint32_t(d.verts))) {
+					continue;
+				}
+				const float* pa = positions + size_t(a) * 3;
+				const float* pb = positions + size_t(b) * 3;
+				float        dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
+				float        l  = dx * dx + dy * dy + dz * dz;
+				edge            = l > edge ? l : edge;
+			}
+		}
+	}
+
+	// The two poses that the surface shows (what show recorded): the positions and normals of the first, of the second, and the blend.
+	static void shown_poses(md2_state const& s, const float*& pa, const float*& na, const float*& pb, const float*& nb)
+	{
 		md2_data const& d = *s.data;
-		surface&        surf = *e.surfaces[0];
-		const float *pa, *pb, *na, *nb;
-		float        blend;
-		if (s.mode & 0x8000) {
-			// On the way from the old pose to the first frame of the new one.
-			int frame = int(s.time);
-			frame     = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
-			pa        = s.from_positions.data;
-			na        = s.from_normals.data;
-			pb        = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
-			nb        = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
-			blend     = s.transition_time;
-			s.shown_from = true;
-			s.shown_a    = 0;
-			s.shown_b    = frame;
+		const size_t    frame = size_t(d.verts) * 3;
+		if (s.shown_from) {
+			pa = s.from_positions.data;
+			na = s.from_normals.data;
 		} else {
-			pa    = d.positions.data + size_t(s.frame_a) * size_t(d.verts) * 3;
-			pb    = d.positions.data + size_t(s.frame_b) * size_t(d.verts) * 3;
-			na    = d.normals.data + size_t(s.frame_a) * size_t(d.verts) * 3;
-			nb    = d.normals.data + size_t(s.frame_b) * size_t(d.verts) * 3;
-			blend = s.blend;
-			s.shown_from = false;
-			s.shown_a    = s.frame_a;
-			s.shown_b    = s.frame_b;
+			pa = d.positions.data + size_t(s.shown_a) * frame;
+			na = d.normals.data + size_t(s.shown_a) * frame;
 		}
-		s.shown_blend = blend;
+		pb = d.positions.data + size_t(s.shown_b) * frame;
+		nb = d.normals.data + size_t(s.shown_b) * frame;
+	}
+
+	// Writes the pose that the model shows into its surface, straight from the frames of the file: every vertex is a blend of two positions
+	// (and of two normals), which are two frames, or the pose that a change of animation started from and the first frame of the new one.
+	void md2_pose_vertices(surface& surf, md2_state& s)
+	{
+		md2_data const& d = *s.data;
+		const float *pa, *pb, *na, *nb;
+		shown_poses(s, pa, na, pb, nb);
+		const float blend = s.shown_blend;
 		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
 			vertex3d&    v = surf.vertices[uint32_t(i)];
 			const size_t k = size_t(i) * 3;
@@ -216,9 +244,74 @@ namespace bb {
 			normalize(n);
 			v.set_normal(n);
 		}
-		surf.dirty       = true;
+	}
+
+	bool md2_pose_may_have_long_edges(surface const& surf, float limit)
+	{
+		md2_state const& s = *surf.pose_md2;
+		md2_data const&  d = *s.data;
+		// An edge of a blend of two poses is the same blend of the edge in both, so it is no longer than the longer of the two.
+		float a = s.shown_from ? s.from_edge : d.frame_edges[uint32_t(s.shown_a)];
+		float b = d.frame_edges[uint32_t(s.shown_b)];
+		return (a > b ? a : b) > limit * 0.99f;
+	}
+
+	// Shows the pose that the animation is at: records which two poses and the blend (what the GPU poses from, see md2_shown_pose), and
+	// leaves the vertices to the CPU for when something reads them (realize_pose), with a box around them for culling.
+	static void show(entity& e)
+	{
+		md2_state& s = *e.md2;
+		if (e.surfaces.size == 0) {
+			return;
+		}
+		md2_data&  d    = *s.data;
+		surface&   surf = *e.surfaces[0];
+		float      blend;
+		if (s.mode & 0x8000) {
+			// On the way from the old pose to the first frame of the new one.
+			int frame = int(s.time);
+			frame     = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
+			blend     = s.transition_time;
+			s.shown_from = true;
+			s.shown_a    = 0;
+			s.shown_b    = frame;
+		} else {
+			blend = s.blend;
+			s.shown_from = false;
+			s.shown_a    = s.frame_a;
+			s.shown_b    = s.frame_b;
+		}
+		s.shown_blend = blend;
+		if (d.frame_boxes.size == 0) {
+			d.frame_boxes.reserve(uint32_t(d.frames) * 6);
+			d.frame_edges.reserve(uint32_t(d.frames));
+			d.frame_boxes.size = uint32_t(d.frames) * 6;
+			d.frame_edges.size = uint32_t(d.frames);
+			for (int f = 0; f < d.frames; f++) {
+				measure_pose(d, d.positions.data + size_t(f) * size_t(d.verts) * 3, d.frame_boxes.data + size_t(f) * 6, d.frame_edges.data[f]);
+			}
+		}
+		surf.dirty = true;
 		track_pose(surf, s.pose_version);
 		surf.bound_valid = false;
+		// Every vertex is between its places in the two poses, so the box is the one around the boxes of both. Not for a blend outside of
+		// them, or a model that the frames do not fit, which are worked out right away.
+		const float* box_a = s.shown_from ? s.from_box : d.frame_boxes.data + size_t(s.shown_a) * 6;
+		const float* box_b = d.frame_boxes.data + size_t(s.shown_b) * 6;
+		if ((blend >= 0) && (blend <= 1) && (surf.vertices.size == uint32_t(d.verts)) && (d.verts > 0)) {
+			for (int k = 0; k < 3; k++) {
+				float lo = box_a[k] < box_b[k] ? box_a[k] : box_b[k];
+				float hi = box_a[3 + k] > box_b[3 + k] ? box_a[3 + k] : box_b[3 + k];
+				float pad = (hi - lo) * 1e-4f + (fabsf(lo) + fabsf(hi)) * 1e-5f + 1e-6f;
+				surf.pose_box[0][k] = lo - pad;
+				surf.pose_box[1][k] = hi + pad;
+			}
+			surf.pose_md2     = &s;
+			surf.pose_pending = true;
+		} else {
+			surf.pose_pending = false;
+			md2_pose_vertices(surf, s);
+		}
 	}
 
 	// Moves the animation of a model on by some frames.
@@ -526,12 +619,15 @@ void bb_animate_md2(int32_t handle, int32_t mode, float speed, int32_t first, in
 		positions.reserve(count);
 		normals.reserve(count);
 		current_pose(s, positions.data, normals.data);
+		// The surface may still show the old pose from these, if nothing read it.
+		realize_poses(*get_entity(handle));
 		s.from_positions.release();
 		s.from_normals.release();
 		s.from_positions = positions;
 		s.from_normals   = normals;
 		s.from_positions.size = s.from_normals.size = count;
 		s.from_serial++;
+		measure_pose(*s.data, s.from_positions.data, s.from_box, s.from_edge);
 		s.transition_speed = 1.0f / transition;
 		s.transition_time  = 0;
 		mode |= 0x8000;

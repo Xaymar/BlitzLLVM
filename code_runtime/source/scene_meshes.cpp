@@ -418,8 +418,8 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 		// A pose that the CPU did not work out yet: the renderer takes the box from the bones, anything else has the vertices posed.
 		if (s.pose_pending && drawing) {
 			for (int k = 0; k < 3; k++) {
-				lo[k] = s.skin->draw_lo[k] < lo[k] ? s.skin->draw_lo[k] : lo[k];
-				hi[k] = s.skin->draw_hi[k] > hi[k] ? s.skin->draw_hi[k] : hi[k];
+				lo[k] = s.pose_box[0][k] < lo[k] ? s.pose_box[0][k] : lo[k];
+				hi[k] = s.pose_box[1][k] > hi[k] ? s.pose_box[1][k] : hi[k];
 			}
 			any = true;
 			continue;

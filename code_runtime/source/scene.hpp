@@ -304,8 +304,8 @@ namespace bb {
 		uint32_t dirty = true;
 		void*    gpu   = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
-		// The bones moved since the vertices were last posed on the CPU: they are posed from the bone matrices of the skin when something reads
-		// them (realize_pose), as the GPU draws its own pose. See pose_skin_vertices in animation.cpp.
+		// The surface was posed (by the bones of a skin, or the frames of an .md2 model) since its vertices were last worked out on the CPU: they are when something reads them
+		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
 		bool pose_pending = false;
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
@@ -318,6 +318,11 @@ namespace bb {
 		bool     clip_key_valid    = false;
 		uint32_t clip_key_version  = 0;
 		float    clip_key[40]      = {};
+
+		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger), and the
+		// .md2 model that posed it, if it is one.
+		vector3    pose_box[2] = {};
+		md2_state* pose_md2    = nullptr;
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
@@ -622,19 +627,21 @@ namespace bb {
 		}
 	}
 
-	/** Poses the vertices of a skinned surface on the CPU from the bone matrices of its last pose (animation.cpp). Use realize_pose. */
-	void pose_skin_vertices(surface& s);
+	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (animation.cpp), of an .md2 model
+	 *  from its frames (md2.cpp). Use realize_pose. */
+	void pose_pending_vertices(surface& s);
 
 	/**
 	 * Makes the vertices of a surface the ones of its last pose, before anything reads or changes them on the CPU. Posing a skinned mesh
-	 * (apply_pose) only works out the bones: the per-vertex work is left for when something needs the vertices (VertexX, picks, collisions,
+	 * (apply_pose) only works out the bones, and an .md2 model (md2.cpp) only which frames it shows: the per-vertex work is left for when
+	 * something needs the vertices (VertexX, picks, collisions,
 	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
 	 */
 	inline void realize_pose(surface const& s)
 	{
 		if (s.pose_pending) [[unlikely]] {
-			pose_skin_vertices(const_cast<surface&>(s));
+			pose_pending_vertices(const_cast<surface&>(s));
 		}
 	}
 	inline void realize_poses(entity const& e)
@@ -722,6 +729,11 @@ namespace bb {
 	bool      md2_shown_pose(entity const& e, md2_pose& out);
 	/** Moves the animation of an .md2 model on by some frames. */
 	void      md2_animate(int handle, float elapsed);
+	/** Writes the pose that an .md2 model shows into its surface (see realize_pose). */
+	void      md2_pose_vertices(surface& s, md2_state& m);
+	/** Whether a triangle of the pose that the .md2 model of a surface shows (pose_pending) may have an edge longer than the square root of
+	 *  limit, from the longest edges of its two poses. False means none has. */
+	bool      md2_pose_may_have_long_edges(surface const& s, float limit);
 	void      destroy_skin(skin_data* s);
 	skin_data* clone_skin(skin_data const& s);
 	// A copy of the animation for a copy of the model: pairs of what an entity was and is now.
