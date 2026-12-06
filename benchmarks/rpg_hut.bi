@@ -4,8 +4,9 @@
 
 Global hut_camera
 Global hut_fireps.JourneyPs, hut_firelight, hut_lid, hut_door, hut_sword, hut_step
-Global hut_picks, hut_aims, hut_hits, hut_props
+Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_board
 Dim HutItem(7), HutItemKind(7), HutTaken(7)
+Dim HutProfileX#(8), HutProfileY#(8)
 
 ; An item on the table or the shelf that can be picked up: a small shape that picks as a box.
 Function HutPickable(index, kind, x#, y#, z#)
@@ -20,6 +21,67 @@ Function HutPickable(index, kind, x#, y#, z#)
 	EntityRadius e, 0.15
 	NameEntity e, index
 	HutItem(index) = e : HutItemKind(index) = kind : HutTaken(index) = False
+End Function
+
+; A board with bevelled edges (an octagon across, in 16 pieces along its length, as a mesh that bends would be; 268 triangles), 1 x 1 x 1, hidden: HutBoard copies it.
+Function HutBoardTemplate()
+	m = CreateMesh()
+	surf = CreateSurface(m)
+	c# = 0.18
+
+	For k = 0 To 7
+		Select k
+			Case 0 : px# = -0.5 + c : py# = 0.5
+			Case 1 : px# = 0.5 - c : py# = 0.5
+			Case 2 : px# = 0.5 : py# = 0.5 - c
+			Case 3 : px# = 0.5 : py# = -0.5 + c
+			Case 4 : px# = 0.5 - c : py# = -0.5
+			Case 5 : px# = -0.5 + c : py# = -0.5
+			Case 6 : px# = -0.5 : py# = -0.5 + c
+			Default : px# = -0.5 : py# = 0.5 - c
+		End Select
+		HutProfileX(k) = px : HutProfileY(k) = py
+	Next
+	HutProfileX(8) = HutProfileX(0) : HutProfileY(8) = HutProfileY(0)
+	For seg = 0 To 16
+		z# = -0.5 + seg / 16.0
+		For k = 0 To 8
+			AddVertex surf, HutProfileX(k), HutProfileY(k), z, k / 8.0, seg / 16.0
+		Next
+	Next
+	For seg = 0 To 15
+		For k = 0 To 7
+			v = seg * 9 + k
+			AddTriangle surf, v, v + 1, v + 10
+			AddTriangle surf, v, v + 10, v + 9
+		Next
+	Next
+	For e = 0 To 1
+		z# = -0.5 + e
+		b = CountVertices(surf)
+		For k = 0 To 7
+			AddVertex surf, HutProfileX(k), HutProfileY(k), z, HutProfileX(k) + 0.5, HutProfileY(k) + 0.5
+		Next
+		For k = 1 To 6
+			If e = 0 Then AddTriangle surf, b, b + k + 1, b + k Else AddTriangle surf, b, b + k, b + k + 1
+		Next
+	Next
+	UpdateNormals m
+	HideEntity m
+	Return m
+End Function
+
+; A board of w x h x d (its length along d) centred at x, y, z, in a wood colour of its own.
+Function HutBoard(x#, y#, z#, w#, h#, d#, tex)
+	b = CopyEntity(hut_board)
+	ScaleEntity b, w, h, d
+	PositionEntity b, x, y, z
+	ShowEntity b
+	EntityTexture b, tex
+	tone = JourneyRndInt(-25, 25)
+	EntityColor b, 160 + tone, 115 + tone, 80 + tone
+	hut_boards = hut_boards + 1
+	Return b
 End Function
 
 ; Takes the item that the camera aims at: a LinePick of 3 units along the view. Returns True if one was taken.
@@ -53,18 +115,43 @@ Function HutCreate()
 	stone = JourneyTexture(TEX_ROCK, 64)
 	metal = JourneyTexture(TEX_METAL, 32)
 
-	; The room: 10 x 8, 3.2 high, a door in the wall at z = -4.
-	floor = JourneyBox(0, 0, -0.1, 0, 10, 0.1, 8, 150, 110, 80) : EntityTexture floor, planks
-	ceiling = JourneyBox(0, 0, 3.2, 0, 10, 0.1, 8, 110, 80, 60) : EntityTexture ceiling, planks
-	For i = 0 To 4
-		beam = JourneyBox(0, -4 + i * 2, 2.9, 0, 0.25, 0.3, 8, 90, 60, 40) : EntityTexture beam, planks
+	; The room: 10 x 8, 3.2 high, a door in the wall at z = -4, built of boards: the floor of boards 0.2 wide in two lengths, the walls
+	; of upright boards 0.08 wide (shorter over the door), the ceiling of boards on beams, posts at the corners and every 2 units.
+	hut_board = HutBoardTemplate()
+	hut_boards = 0
+	For i = 0 To 99
+		x# = -4.95 + i * 0.1
+		cut# = BenchRnd(-2, 2)
+		HutBoard x, -0.05, (-4 + cut) / 2, 0.095, 0.1, 4 + cut, planks
+		HutBoard x, -0.05, (4 + cut) / 2, 0.095, 0.1, 4 - cut, planks
+		HutBoard x, 3.25, 0, 0.095, 0.08, 8, planks
 	Next
-	w = JourneyBox(0, -5, 0, 0, 0.2, 3.2, 8, 160, 120, 90) : EntityTexture w, planks
-	w = JourneyBox(0, 5, 0, 0, 0.2, 3.2, 8, 160, 120, 90) : EntityTexture w, planks
-	w = JourneyBox(0, 0, 0, 4, 10, 3.2, 0.2, 160, 120, 90) : EntityTexture w, planks
-	w = JourneyBox(0, -3, 0, -4, 4, 3.2, 0.2, 160, 120, 90) : EntityTexture w, planks
-	w = JourneyBox(0, 3, 0, -4, 4, 3.2, 0.2, 160, 120, 90) : EntityTexture w, planks
-	w = JourneyBox(0, 0, 2.2, -4, 2, 1.0, 0.2, 160, 120, 90) : EntityTexture w, planks
+	; The walls at x = -5 and x = 5 (8 long) and at z = 4 and z = -4 (10 long, the door from x = -1 to 1).
+	For i = 0 To 99
+		z# = -3.96 + i * 0.08
+		HutBoard -5, 1.6, z, 0.1, 3.2, 0.075, planks
+		HutBoard 5, 1.6, z, 0.1, 3.2, 0.075, planks
+	Next
+	For i = 0 To 124
+		x# = -4.96 + i * 0.08
+		HutBoard x, 1.6, 4, 0.075, 3.2, 0.1, planks
+		If x > -1.05 And x < 1.05 Then
+			HutBoard x, 2.75, -4, 0.075, 0.9, 0.1, planks
+		Else
+			HutBoard x, 1.6, -4, 0.075, 3.2, 0.1, planks
+		EndIf
+	Next
+	For i = 0 To 4
+		HutBoard -4 + i * 2, 3.05, 0, 0.25, 0.3, 8, planks
+	Next
+	For i = 0 To 5
+		HutBoard -5 + i * 2, 1.6, -3.85, 0.25, 3.2, 0.25, planks
+		HutBoard -5 + i * 2, 1.6, 3.85, 0.25, 3.2, 0.25, planks
+	Next
+	For i = 0 To 3
+		HutBoard -4.85, 1.6, -2 + i * 2 - 1, 0.25, 3.2, 0.25, planks
+		HutBoard 4.85, 1.6, -2 + i * 2 - 1, 0.25, 3.2, 0.25, planks
+	Next
 	; The door, turning on its hinge at x = -1.
 	hinge = CreatePivot()
 	PositionEntity hinge, -1, 0, -4
@@ -92,7 +179,7 @@ Function HutCreate()
 		board = JourneyBox(0, 4.7, 0.5 + s * 0.6, 2.4, 0.5, 0.05, 2.4, 140, 95, 60) : EntityTexture board, planks
 	Next
 	hut_props = 0
-	n = Int(2400 * JourneyScale)
+	n = Int(160 * JourneyScale)
 	If n < 24 Then n = 24
 	For i = 1 To n
 		s = JourneyRndInt(0, 3)
@@ -105,14 +192,36 @@ Function HutCreate()
 		EndIf
 		hut_props = hut_props + 1
 	Next
-	; Barrels, crates and a rug.
+	; Models: two chairs (40000 triangles each), a second table with mugs, barrels, jars, a heap of coins and a gem on the shelf.
+	chair = JourneyModel("chair.glb", False)
+	For i = 0 To 1
+		e = CopyEntity(chair) : ShowEntity e : ScaleEntity e, 1.2, 1.2, 1.2
+		PositionEntity e, 1 + (i * 2 - 1) * 1.4, 0, 0.6 : TurnEntity e, 0, 90 - i * 180, 0
+		hut_props = hut_props + 1
+	Next
+	table = JourneyModel("table.glb", False)
+	e = CopyEntity(table) : ShowEntity e : PositionEntity e, 2.8, 0, -2.4 : TurnEntity e, 0, 90, 0
+	beer = JourneyModel("beer.glb", False)
 	For i = 0 To 5
-		b = CreateCylinder(12) : ScaleEntity b, 0.35, 0.5, 0.35 : PositionEntity b, 4.4 - (i Mod 3) * 0.75, 0.5, -3.4 + (i / 3) * 0.75
-		EntityTexture b, planks : hut_props = hut_props + 1
+		e = CopyEntity(beer) : ShowEntity e : ScaleEntity e, 0.6, 0.6, 0.6 : PositionEntity e, 2.6 + (i Mod 2) * 0.4, 0.95, -3.2 + i * 0.3
 	Next
+	barrel = JourneyModel("barrel.glb", False)
+	small = JourneyModel("smallbarrel.glb", False)
+	For i = 0 To 5
+		If i < 3 Then e = CopyEntity(barrel) Else e = CopyEntity(small)
+		ShowEntity e : PositionEntity e, 4.3 - (i Mod 3) * 0.8, 0, -3.3 + (i / 3) * 0.8 + 1.6 : TurnEntity e, 0, i * 47, 0
+		hut_props = hut_props + 1
+	Next
+	jar = JourneyModel("jar1.glb", False)
 	For i = 0 To 3
-		c = JourneyBox(0, -1.8 + i * 0.7, 0, 3.5, 0.6, 0.6, 0.6, 150, 110, 70) : EntityTexture c, planks : hut_props = hut_props + 1
+		e = CopyEntity(jar) : ShowEntity e : ScaleEntity e, 0.3, 0.3, 0.3 : PositionEntity e, -1.8 + i * 0.7, 0, 3.5
+		hut_props = hut_props + 1
 	Next
+	coins = JourneyModel("coins.glb", False)
+	e = CopyEntity(coins) : ShowEntity e : ScaleEntity e, 0.5, 0.5, 0.5 : PositionEntity e, 4.7, 2.33, 1.5
+	gem = JourneyModel("gem.glb", False)
+	e = CopyEntity(gem) : ShowEntity e : ScaleEntity e, 2, 2, 2 : PositionEntity e, 4.7, 1.73, 3.2
+	hut_props = hut_props + 2
 	JourneyBox 0, 0.5, 0, -0.5, 3, 0.02, 2.2, 120, 40, 40
 
 	; The fireplace in the wall at z = 4 with its fire, a flickering light and the sound of the fire.
@@ -251,5 +360,5 @@ Function HutUpdate(frame, u#)
 End Function
 
 Function HutResult$()
-	Return " props=" + hut_props + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+	Return " props=" + hut_props + " boards=" + hut_boards + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
 End Function
