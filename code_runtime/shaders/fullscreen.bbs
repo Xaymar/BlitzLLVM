@@ -6,7 +6,7 @@
 
 #define BB_VERTEX_INPUTS(X)
 #define BB_VARYINGS(X) \
-	X(float2, uv, 0)
+	BB_IO_##X(float2, uv, 0)
 BB_STAGE_IO
 
 BB_MAIN

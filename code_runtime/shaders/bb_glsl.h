@@ -49,14 +49,16 @@
 
 // The inputs and outputs of the stages, which a shader lists with X-macros (each entry: type, name, location):
 // BB_VERTEX_INPUTS (vertex shader), BB_VARYINGS (from the vertex to the fragment shader) and BB_TARGETS (fragment shader). BB_STAGE_IO
-// declares them, after the lists. In the body they are variables of those names.
-#define BB_IN_DECLARATION(type_, name_, location_) layout(location = location_) in type_ name_;
-#define BB_OUT_DECLARATION(type_, name_, location_) layout(location = location_) out type_ name_;
+// declares them, after the lists. In the body they are variables of those names. An entry is written BB_IO_##X(type, name, location):
+// the preludes pass a plain word such as IN_DECLARATION, because the D3DCompile preprocessor does not expand a macro name that is
+// passed as an argument when the call itself comes out of another macro.
+#define BB_IO_IN_DECLARATION(type_, name_, location_) layout(location = location_) in type_ name_;
+#define BB_IO_OUT_DECLARATION(type_, name_, location_) layout(location = location_) out type_ name_;
 #ifdef BB_VERTEX
-#define BB_STAGE_IO BB_VERTEX_INPUTS(BB_IN_DECLARATION) BB_VARYINGS(BB_OUT_DECLARATION)
+#define BB_STAGE_IO BB_VERTEX_INPUTS(IN_DECLARATION) BB_VARYINGS(OUT_DECLARATION)
 #endif
 #ifdef BB_FRAGMENT
-#define BB_STAGE_IO BB_VARYINGS(BB_IN_DECLARATION) BB_TARGETS(BB_OUT_DECLARATION)
+#define BB_STAGE_IO BB_VARYINGS(IN_DECLARATION) BB_TARGETS(OUT_DECLARATION)
 #endif
 
 // The position that a vertex shader writes, in the clip space of Vulkan (Y down; the D3D11 prelude turns it around).

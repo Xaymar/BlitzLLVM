@@ -101,10 +101,13 @@ GLSL or into the members of an input/output struct with semantics for HLSL:
 
 ```glsl
 #define BB_VARYINGS(X) \
-    X(float4, color,  0) \
-    X(float2, uv0,    1) \
-    X(float3, normal, 2)
+    BB_IO_##X(float4, color,  0) \
+    BB_IO_##X(float2, uv0,    1) \
+    BB_IO_##X(float3, normal, 2)
 ```
+
+Each entry pastes `BB_IO_` onto a plain word the prelude passes (such as `MEMBER`), instead of calling a macro name passed as `X`:
+the D3DCompile preprocessor does not expand a macro name that arrives as an argument when the call itself comes out of another macro.
 
 Flat varyings (used by flat shading today) get their own `BB_FLAT` column.
 

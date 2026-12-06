@@ -65,28 +65,28 @@
 // The inputs and outputs of a stage (see bb_glsl.h) are variables of the shader, which main() fills from the input of the stage before
 // it calls the body, and copies to its output after. Every varying has the semantic TEXCOORD<location>, as has every input of a vertex
 // shader (the input layouts of the backend name them so).
-#define BB_VARIABLE(type_, name_, location_) static type_ name_;
-#define BB_MEMBER(type_, name_, location_) type_ name_ : TEXCOORD##location_;
-#define BB_TARGET_MEMBER(type_, name_, location_) type_ name_ : SV_Target##location_;
-#define BB_COPY_IN(type_, name_, location_) name_ = bb_input.name_;
-#define BB_COPY_OUT(type_, name_, location_) bb_output.name_ = name_;
+#define BB_IO_VARIABLE(type_, name_, location_) static type_ name_;
+#define BB_IO_MEMBER(type_, name_, location_) type_ name_ : TEXCOORD##location_;
+#define BB_IO_TARGET_MEMBER(type_, name_, location_) type_ name_ : SV_Target##location_;
+#define BB_IO_COPY_IN(type_, name_, location_) name_ = bb_input.name_;
+#define BB_IO_COPY_OUT(type_, name_, location_) bb_output.name_ = name_;
 #ifdef BB_VERTEX
 #define BB_STAGE_IO \
-	BB_VERTEX_INPUTS(BB_VARIABLE) BB_VARYINGS(BB_VARIABLE) static float4 bb_position; static int bb_vertex_id; \
-	struct bb_stage_input { BB_VERTEX_INPUTS(BB_MEMBER) uint bb_vertex_id : SV_VertexID; }; \
-	struct bb_stage_output { BB_VARYINGS(BB_MEMBER) float4 bb_position : SV_Position; };
+	BB_VERTEX_INPUTS(VARIABLE) BB_VARYINGS(VARIABLE) static float4 bb_position; static int bb_vertex_id; \
+	struct bb_stage_input { BB_VERTEX_INPUTS(MEMBER) uint bb_vertex_id : SV_VertexID; }; \
+	struct bb_stage_output { BB_VARYINGS(MEMBER) float4 bb_position : SV_Position; };
 // Clip space has Y down on Vulkan and up on Direct3D: the position is written with Y turned around, so that the viewport, the winding of
 // the pipelines and the pictures stay what they are on Vulkan.
 #define BB_MAIN \
 	void bb_main(); \
 	bb_stage_output main(bb_stage_input bb_input) \
 	{ \
-		BB_VERTEX_INPUTS(BB_COPY_IN) \
+		BB_VERTEX_INPUTS(COPY_IN) \
 		bb_vertex_id = int(bb_input.bb_vertex_id); \
 		bb_position  = float4(0.0, 0.0, 0.0, 1.0); \
 		bb_main(); \
 		bb_stage_output bb_output; \
-		BB_VARYINGS(BB_COPY_OUT) \
+		BB_VARYINGS(COPY_OUT) \
 		bb_output.bb_position = float4(bb_position.x, -bb_position.y, bb_position.z, bb_position.w); \
 		return bb_output; \
 	} \
@@ -96,18 +96,18 @@
 #endif
 #ifdef BB_FRAGMENT
 #define BB_STAGE_IO \
-	BB_VARYINGS(BB_VARIABLE) BB_TARGETS(BB_VARIABLE) static float4 bb_frag_coord; \
-	struct bb_stage_input { BB_VARYINGS(BB_MEMBER) float4 bb_frag_coord : SV_Position; }; \
-	struct bb_stage_output { BB_TARGETS(BB_TARGET_MEMBER) };
+	BB_VARYINGS(VARIABLE) BB_TARGETS(VARIABLE) static float4 bb_frag_coord; \
+	struct bb_stage_input { BB_VARYINGS(MEMBER) float4 bb_frag_coord : SV_Position; }; \
+	struct bb_stage_output { BB_TARGETS(TARGET_MEMBER) };
 #define BB_MAIN \
 	void bb_main(); \
 	bb_stage_output main(bb_stage_input bb_input) \
 	{ \
-		BB_VARYINGS(BB_COPY_IN) \
+		BB_VARYINGS(COPY_IN) \
 		bb_frag_coord = bb_input.bb_frag_coord; \
 		bb_main(); \
 		bb_stage_output bb_output; \
-		BB_TARGETS(BB_COPY_OUT) \
+		BB_TARGETS(COPY_OUT) \
 		return bb_output; \
 	} \
 	void bb_main()

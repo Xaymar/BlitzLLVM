@@ -10,7 +10,7 @@
 
 #define BB_VARYINGS(X)
 #define BB_TARGETS(X) \
-	X(float4, out_color, 0)
+	BB_IO_##X(float4, out_color, 0)
 BB_STAGE_IO
 
 #if (BB_MODE == 0) || (BB_MODE == 3)

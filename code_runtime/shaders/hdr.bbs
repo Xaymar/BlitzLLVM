@@ -7,9 +7,9 @@
 // limit, the peak of the display in scRGB.
 
 #define BB_VARYINGS(X) \
-	X(float2, uv, 0)
+	BB_IO_##X(float2, uv, 0)
 #define BB_TARGETS(X) \
-	X(float4, out_color, 0)
+	BB_IO_##X(float4, out_color, 0)
 BB_STAGE_IO
 
 BB_TEXTURE2D(picture, 0, 0)

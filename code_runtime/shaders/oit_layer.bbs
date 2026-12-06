@@ -7,7 +7,7 @@
 
 #define BB_VARYINGS(X)
 #define BB_TARGETS(X) \
-	X(float4, out_color, 0)
+	BB_IO_##X(float4, out_color, 0)
 BB_STAGE_IO
 
 BB_TEXTURE2D(layer, 0, BB_BINDING)

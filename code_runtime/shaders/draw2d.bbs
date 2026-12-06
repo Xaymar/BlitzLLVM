@@ -5,14 +5,14 @@
 // The fragment shader multiplies the color with the texture, and leaves out the texels of the mask color of the image (MaskImage).
 
 #define BB_VERTEX_INPUTS(X) \
-	X(float2, in_position, 0) \
-	X(float2, in_uv, 1) \
-	X(float4, in_color, 2)
+	BB_IO_##X(float2, in_position, 0) \
+	BB_IO_##X(float2, in_uv, 1) \
+	BB_IO_##X(float4, in_color, 2)
 #define BB_VARYINGS(X) \
-	X(float2, uv, 0) \
-	X(float4, color, 1)
+	BB_IO_##X(float2, uv, 0) \
+	BB_IO_##X(float4, color, 1)
 #define BB_TARGETS(X) \
-	X(float4, out_color, 0)
+	BB_IO_##X(float4, out_color, 0)
 BB_STAGE_IO
 
 #ifdef BB_VERTEX
