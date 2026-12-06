@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include "graphics_internal.hpp"
+#include "palette_search.hpp"
 #include "shaders.inc"
 #include "environment.h"
 #include <vector>
@@ -42,6 +43,7 @@ namespace {
 	uint8_t         palette[256][3];
 	bool            palette_ready   = false;
 	bool            palette_changed = true; // The lookup texture does not have the palette yet.
+	palette_search  palette_tree;           // Finds the nearest color of the palette; palette_prepare builds it.
 	bool            palette_dirty = true;   // The palette changed since palette_prepare looked at it.
 	vector3 palette_steps;       // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
 	bb::rhi::pipeline_layout palette_layout;
@@ -115,6 +117,7 @@ namespace {
 			}
 			palette_steps[c] = (count > 1) ? 255.0f / float(count - 1) : 255.0f;
 		}
+		palette_tree.prepare(palette);
 	}
 
 	// The lookup texture: for every color of 6 bits per channel, the color of the palette that is nearest to the middle of it.
@@ -348,20 +351,7 @@ namespace bb::gfx {
 	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue)
 	{
 		palette_prepare();
-		int      best     = 0;
-		uint32_t best_gap = ~0u;
-		for (int i = 0; i < 256; i++) {
-			int      dr  = int(palette[i][0]) - int(red), dg = int(palette[i][1]) - int(green), db = int(palette[i][2]) - int(blue);
-			uint32_t gap = uint32_t(dr * dr + dg * dg + db * db);
-			if (gap < best_gap) {
-				best_gap = gap;
-				best     = i;
-				if (gap == 0) {
-					break;
-				}
-			}
-		}
-		return best;
+		return palette_tree.nearest(red, green, blue);
 	}
 
 	void palette_snap(uint8_t* rgba, size_t count)
