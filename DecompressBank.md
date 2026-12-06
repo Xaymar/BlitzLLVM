@@ -32,6 +32,7 @@ Unpacks a bank made by [CompressBank](CompressBank) into a new bank with the ori
 * The format has to be the one the data was compressed with: 0 for zlib, 1 for LZ4, 2 for zstd.
 * Data that is broken gives 0 instead of a bank: data that was cut off or changed, data in the other format, or data that is not compressed at all. Always check for 0 before using the result. zlib and zstd also find single changed bytes with their checksums, LZ4 does not have one.
 * It is safe to unpack data that comes from other computers, even from a player who sends broken data on purpose. The size at the start of the data is checked before anything is allocated: it has to be at most 256 MiB, and possible for the amount of compressed data (zlib can make at most 1032 bytes of each byte, LZ4 at most 255, zstd at most 32768). The data never writes outside of the new bank. To allow less than 256 MiB, check `PeekInt(packed, offset)` yourself first.
+* zlib and zstd are libraries next to the program (`libzlib-ng2.dll` and `libzstd.dll` on Windows, `libz-ng.so.2` and `libzstd.so.1` on Linux), which blitzcc copies there when the program uses CompressBank or DecompressBank. Ship them with the program. Without the one a format needs, using that format ends the program with an error that names the file; LZ4 needs nothing.
 * The data has to fill exactly the bytes given by offset and count. A message that has more after the compressed data needs the count of the compressed part.
 * Free the new bank with [FreeBank](FreeBank) when it is not needed any more.
 
