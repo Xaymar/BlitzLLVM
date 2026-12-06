@@ -11,6 +11,10 @@
 ; MoveEntity moves along the entity's own axes: MoveEntity e, 0, 0, 1 is "one step forward", whichever way the
 ; entity faces. TranslateEntity moves along the world's axes instead.
 ;
+; TurnEntity turns around the entity's own axes too. For a camera that looks down a little, turning left and right
+; around its own y axis would slowly tilt the view sideways, so pass True as the last parameter: then it turns
+; around the world's axes and the horizon stays level.
+;
 ; Entities can also have a parent. A child moves, turns and scales with its parent, which is how a moon follows
 ; its planet, a wheel stays on a car, or a gun stays in a hand. This tutorial builds a small solar system and a
 ; camera you can fly around.
@@ -73,7 +77,7 @@ While Not KeyHit(BB_KEY_ESCAPE)
 	TurnEntity moonOrbit, 0, 3, 0     ; ...and the moon goes around the planet.
 
 	; Camera controls: Left and Right turn, Up and Down move forward and back, A and Z move up and down.
-	TurnEntity camera, 0, (KeyDown(BB_KEY_LEFT) - KeyDown(BB_KEY_RIGHT)) * 1.5, 0
+	TurnEntity camera, 0, (KeyDown(BB_KEY_LEFT) - KeyDown(BB_KEY_RIGHT)) * 1.5, 0, True ; Around the world's y axis.
 	MoveEntity camera, 0, 0, (KeyDown(BB_KEY_UP) - KeyDown(BB_KEY_DOWN)) * 0.3
 	TranslateEntity camera, 0, (KeyDown(BB_KEY_A) - KeyDown(BB_KEY_Z)) * 0.2, 0 ; Up and down in the world, not the camera.
 

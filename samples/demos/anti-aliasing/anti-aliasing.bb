@@ -20,6 +20,7 @@ Local Scene = CreateScene() ; Create the necessary scene to showcase this effect
 
 Local Camera = CreateCamera() ; The camera we need.
 PositionEntity Camera, 0, 2, 0 ; 2 units up.
+Local CameraPitch# = 0, CameraYaw# = 0 ; Where the camera looks, kept here instead of in the camera itself.
 CameraRange Camera, 0.1, 65535.
 CameraFogMode Camera, 2
 CameraFogColor Camera, 51, 155, 255
@@ -57,7 +58,13 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 		LockMouse ; Lock it to the current window
 
 		; Mouse turns camera, WASDQE moves it.
-		TurnEntity Camera, MouseYSpeed() * deltaTime * 0.1, -MouseXSpeed() * deltaTime * 0.1, 0
+		; Turning the camera on its own axes would slowly tilt it sideways (roll), so we keep pitch and yaw
+		; ourselves and set them with RotateEntity.
+		CameraPitch = CameraPitch + MouseYSpeed() * deltaTime * 0.1
+		If CameraPitch > 89 Then CameraPitch = 89
+		If CameraPitch < -89 Then CameraPitch = -89
+		CameraYaw = CameraYaw - MouseXSpeed() * deltaTime * 0.1
+		RotateEntity Camera, CameraPitch, CameraYaw, 0
 		MoveEntity Camera, (KeyDown(BB_KEY_D) - KeyDown(BB_KEY_A)) * deltaTime * 0.01, (KeyDown(BB_KEY_E) - KeyDown(BB_KEY_Q)) * deltaTime * 0.01, (KeyDown(BB_KEY_W) - KeyDown(BB_KEY_S)) * deltaTime * 0.01
 	Else ; Otherwise
 		ShowPointer ; Show the Mouse

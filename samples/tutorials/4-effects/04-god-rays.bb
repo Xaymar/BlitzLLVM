@@ -119,7 +119,7 @@ While Not KeyHit(BB_KEY_ESCAPE)
 	If strength > 1 Then strength = 1
 	If sway Then swayTime = swayTime + 1.0 / 60
 	RotateEntity cameraPivot, 0, Sin(swayTime * 15) * 25, 0
-	TurnEntity camera, 0, (KeyDown(BB_KEY_LEFT) - KeyDown(BB_KEY_RIGHT)) * 1.0, 0
+	TurnEntity camera, 0, (KeyDown(BB_KEY_LEFT) - KeyDown(BB_KEY_RIGHT)) * 1.0, 0, True ; World y, so it never tilts.
 
 	visible = raysOn And EntityInView(sun, camera)
 	If visible
