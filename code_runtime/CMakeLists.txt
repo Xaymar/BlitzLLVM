@@ -48,6 +48,7 @@ target_sources(blitzrt PRIVATE
 	"source/random_generators.c"
 	"source/text_1252.h"
 	"source/text_1252.c"
+	"source/unicode.c"
 	"source/runtime_internal.h"
 	"source/handle_check.h"
 	"source/files.c"
@@ -283,6 +284,7 @@ target_include_directories(blitzrt PRIVATE
 target_include_directories(blitzrt SYSTEM PRIVATE
 	${BLITZRT_INCLUDE_DIRECTORIES}
 	"${PROJECT_SOURCE_DIR}/third_party/stb"
+	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
 )
