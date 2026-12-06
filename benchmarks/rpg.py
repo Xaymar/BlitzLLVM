@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Builds benchmarks/rpg.bb with blitzcc, runs it and prints the frame times of every segment of the RPG journey: a scripted playthrough
-of a role-playing game (hut, forest), each segment behind its own loading screen, see rpg.bb. The result is also
+of a role-playing game (hut, forest, city), each segment behind its own loading screen, see rpg.bb. The result is also
 saved as JSON (and added to a CSV) in benchmarks/results/.
 
     python3 benchmarks/rpg.py [--segments hut,forest,...] [--scale F] [--no-audio] [--shots PREFIX] [common options, see --help]
@@ -24,12 +24,13 @@ only a smoke test.
 """
 import journey
 
-SEGMENTS = ("hut", "forest",)
+SEGMENTS = ("hut", "forest", "city",)
 
 # The segment's own counts, printed after its times.
 COUNTS = {
     "hut": ("props", "aims", "picks", "taken", "level", "xp", "ui_quads", "ui_glyphs"),
     "forest": ("chunks", "active", "trees", "swaps", "animals", "fled", "insects", "sounds", "voices", "ui_quads"),
+    "city": ("entities", "walkers", "guards", "bought", "turns", "sounds", "ui_quads"),
 }
 
 if __name__ == "__main__":
