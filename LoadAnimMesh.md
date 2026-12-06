@@ -28,7 +28,7 @@ Loads a model together with its parts and animation. The result is a pivot at th
 
 ## Differences
 
-* Models in `.b3d`, `.3ds` and DirectX `.x` files can be loaded, see [LoadMesh](LoadMesh). A DirectX `.x` file brings its frames as entities and the animation keys of its animation sets, see [Model formats](Model-Formats#directx-x). A `.3ds` file brings its object hierarchy, keys, lights and cameras (a light is a light entity, a camera is a pivot that looks at its target), see [Model formats](Model-Formats#3d-studio-3ds). A glTF 2.0 file (`.gltf` or `.glb`) brings its nodes as entities, its skins and its animations, see [Model formats](Model-Formats#gltf-gltf-glb).
+* Models in `.b3d`, `.3ds` and DirectX `.x` files can be loaded, see [LoadMesh](LoadMesh). A DirectX `.x` file brings its frames as entities and the animation keys of its animation sets, see [Model formats](Model-Formats#directx-x). A `.3ds` file brings its object hierarchy, keys, lights and cameras (a light is a light entity, a camera is a pivot that looks at its target), see [Model formats](Model-Formats#3d-studio-3ds). A glTF 2.0 file (`.gltf` or `.glb`) brings its nodes as entities, its skins and its animations, see [Model formats](Model-Formats#gltf-gltf-glb). A vertex of a skinned model is moved by its 8 heaviest bones at most, which then weigh what all of its bones did together; the original keeps the 4 heaviest and makes their weights add up to 1.
 
 ## Related Commands
 
