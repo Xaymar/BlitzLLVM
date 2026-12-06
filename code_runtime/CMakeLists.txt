@@ -172,6 +172,12 @@ if(WIN32 OR (UNIX AND NOT APPLE))
 	target_compile_definitions(blitzrt PRIVATE BB_OPENGL)
 endif()
 
+# D3DCompile of Windows' own d3dcompiler_47.dll (loaded from System32 when it is first needed, not linked), for the Direct3D 11 backend
+# to compile its shaders at runtime (docs/Shader-Sources.md).
+if(WIN32)
+	target_sources(blitzrt PRIVATE "source/shader_d3dcompile.hpp" "source/shader_d3dcompile.cpp")
+endif()
+
 if(WIN32)
 	set(_PROGRAM_FILES_X86 "ProgramFiles(x86)")
 	file(GLOB _KITS LIST_DIRECTORIES true "$ENV{${_PROGRAM_FILES_X86}}/Windows Kits/10/bin/10.*")
