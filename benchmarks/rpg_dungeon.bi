@@ -7,13 +7,13 @@
 Const DG_W = 64, DG_H = 64, DG_N = 4096
 Const DG_CELL# = 4.0, DG_WALL# = 4.0
 Const DG_ROOMS = 16
-Const DG_GUARDMAX = 64, DG_ROUTE = 256
+Const DG_GUARDMAX = 1024, DG_ROUTE = 256
 Const DG_LIGHTS = 8, DG_TORCHMAX = 512
 Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
 Global dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
-Global dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expanded, dg_checks, dg_seen
+Global dg_props, dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expanded, dg_checks, dg_seen
 Global dg_stamp, dg_heapn, dg_light#, dg_goal, dg_endx#, dg_endz#, dg_dirx#, dg_dirz#
 Dim DgMap(DG_N - 1), DgG(DG_N - 1), DgFrom(DG_N - 1), DgOpen(DG_N - 1), DgDone(DG_N - 1)
 Dim DgHeap(DG_N * 4), DgHeapF(DG_N * 4), DgPathTmp(DG_N), DgFloor(DG_N - 1)
@@ -238,7 +238,7 @@ Function DungeonMeshes(brick, stone)
 						If DgMap(n + DG_W) = 0 Then DungeonWall ws, x0, z1, x1, z1
 						If DgMap(n - DG_W) = 0 Then DungeonWall ws, x1, z0, x0, z0
 						; A torch on some of the walls, facing away from it.
-						If ((cx * 7 + cz * 13) Mod 9) = 0 Then
+						If ((cx * 7 + cz * 13) Mod 5) = 0 Then
 							If DgMap(n + 1) = 0 Then
 								DungeonTorch x1 - 0.15, z0 + 2, -1, 0
 							ElseIf DgMap(n - 1) = 0 Then
@@ -255,6 +255,46 @@ Function DungeonMeshes(brick, stone)
 			EntityTexture walls, brick
 			EntityPickMode walls, 2
 			EntityTexture flats, stone
+		Next
+	Next
+End Function
+
+; Barrels, crates and pots along the walls of the rooms (not in front of a corridor), pickable as boxes so that they hide the player.
+Function DungeonProps(wood, metal)
+	dg_props = 0
+	n = Int(60 * JourneyScale) + 2
+	For r = 0 To DG_ROOMS - 1
+		For k = 1 To n
+			side = JourneyRndInt(0, 3)
+			If side < 2 Then
+				cx = JourneyRndInt(DgRoomX0(r), DgRoomX1(r))
+				If side = 0 Then cz = DgRoomZ0(r) : out = (cz - 1) * DG_W + cx Else cz = DgRoomZ1(r) : out = (cz + 1) * DG_W + cx
+				x# = cx * DG_CELL + BenchRnd(0.5, DG_CELL - 0.5)
+				z# = cz * DG_CELL + 0.45
+				If side = 1 Then z = (cz + 1) * DG_CELL - 0.45
+			Else
+				cz = JourneyRndInt(DgRoomZ0(r), DgRoomZ1(r))
+				If side = 2 Then cx = DgRoomX0(r) : out = cz * DG_W + cx - 1 Else cx = DgRoomX1(r) : out = cz * DG_W + cx + 1
+				z# = cz * DG_CELL + BenchRnd(0.5, DG_CELL - 0.5)
+				x# = cx * DG_CELL + 0.45
+				If side = 3 Then x = (cx + 1) * DG_CELL - 0.45
+			EndIf
+			If DgMap(out) = 0 Then
+				Select JourneyRndInt(0, 2)
+					Case 0
+						e = CreateCylinder(16) : ScaleEntity e, 0.35, 0.5, 0.35 : PositionEntity e, x, 0.5, z
+						EntityTexture e, wood
+					Case 1
+						size# = BenchRnd(0.5, 0.8)
+						e = JourneyBox(0, x, 0, z, size, size, size, 150, 110, 70) : EntityTexture e, wood
+						TurnEntity e, 0, BenchRnd(-20, 20), 0
+					Default
+						e = CreateSphere(10) : ScaleEntity e, 0.3, 0.4, 0.3 : PositionEntity e, x, 0.4, z
+						EntityColor e, 150, 100, 70 : EntityTexture e, metal
+				End Select
+				EntityPickMode e, 3
+				dg_props = dg_props + 1
+			EndIf
 		Next
 	Next
 End Function
@@ -323,6 +363,7 @@ Function DungeonCreate()
 	dg_torches = 0
 	DungeonMap()
 	DungeonMeshes brick, stone
+	DungeonProps JourneyTexture(TEX_BARK, 64), metal
 	DungeonCell brick, stone, metal
 	For i = 0 To DG_LIGHTS - 1
 		DgLight(i) = CreateLight(3)
@@ -330,7 +371,7 @@ Function DungeonCreate()
 		LightConeAngles DgLight(i), 40, 130
 		DgLightTorch(i) = -1
 	Next
-	dg_flames = JourneyPsCreate(Int(800 * JourneyScale) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
+	dg_flames = JourneyPsCreate(Int(2000 * JourneyScale) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
 	hum = CreatePivot() : PositionEntity hum, 32 * DG_CELL, 2, 32 * DG_CELL
 	JourneyEmit JourneyLoadSound(JOURNEY_HUM$, True), hum
 	JourneyLoading "Waking the guards...", 0.5
@@ -369,7 +410,7 @@ Function DungeonCreate()
 	; The guards, anywhere away from the start, each on its way somewhere.
 	walker = LoadAnimMesh(JOURNEY_WALKER$)
 	HideEntity walker
-	dg_guards = Int(24 * JourneyScale) + 4
+	dg_guards = Int(160 * JourneyScale) + 4
 	If dg_guards > DG_GUARDMAX Then dg_guards = DG_GUARDMAX
 	For i = 0 To dg_guards - 1
 		g.DungeonGuard = New DungeonGuard
@@ -584,7 +625,7 @@ Function DungeonUpdate(frame, u#)
 End Function
 
 Function DungeonResult$()
-	Return " cells=" + dg_floors + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + dg_floors + " props=" + dg_props + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function DungeonFree()

@@ -92,13 +92,13 @@ Function HutCreate()
 		board = JourneyBox(0, 4.7, 0.5 + s * 0.6, 2.4, 0.5, 0.05, 2.4, 140, 95, 60) : EntityTexture board, planks
 	Next
 	hut_props = 0
-	n = Int(160 * JourneyScale)
+	n = Int(2400 * JourneyScale)
 	If n < 24 Then n = 24
 	For i = 1 To n
 		s = JourneyRndInt(0, 3)
 		z# = BenchRnd(1.3, 3.5)
 		If JourneyRndInt(0, 2) = 0 Then
-			b = CreateCylinder(6) : ScaleEntity b, 0.05, 0.12, 0.05 : PositionEntity b, BenchRnd(4.55, 4.85), 0.67 + s * 0.6, z
+			b = CreateCylinder(16) : ScaleEntity b, 0.05, 0.12, 0.05 : PositionEntity b, BenchRnd(4.55, 4.85), 0.67 + s * 0.6, z
 			EntityColor b, BenchRnd(40, 120), BenchRnd(80, 160), BenchRnd(40, 120) : EntityAlpha b, 0.8
 		Else
 			b = JourneyBox(0, BenchRnd(4.6, 4.8), 0.53 + s * 0.6, z, 0.25, BenchRnd(0.2, 0.32), 0.06, BenchRnd(60, 200), BenchRnd(30, 120), BenchRnd(20, 90))
@@ -120,7 +120,7 @@ Function HutCreate()
 		st = JourneyBox(0, -1.5 + (i Mod 2) * 3, 0, 3.6, 0.5, 1.4, 0.6, 140, 135, 130) : EntityTexture st, stone
 	Next
 	st = JourneyBox(0, 0, 1.4, 3.6, 3.5, 0.4, 0.8, 140, 135, 130) : EntityTexture st, stone
-	hut_fireps = JourneyPsCreate(Int(1500 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 32), 3, 40, 0.12, 0.006, -0.0004, 255, 150, 60)
+	hut_fireps = JourneyPsCreate(Int(8000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 32), 3, 40, 0.12, 0.006, -0.0004, 255, 150, 60)
 	hut_firelight = CreateLight(2)
 	PositionEntity hut_firelight, 0, 0.6, 3.3
 	LightRange hut_firelight, 8

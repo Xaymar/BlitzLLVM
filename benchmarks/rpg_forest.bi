@@ -92,9 +92,9 @@ Function ForestCreate()
 	t2 = ForestTreeTemplate(2, bark, leaves)
 
 	fo_chunks = 0 : fo_trees = 0 : fo_flowers = 0
-	trees = Int(14 * JourneyScale) + 1
-	clumps = Int(220 * JourneyScale) + 4
-	flowers = Int(120 * JourneyScale) + 2
+	trees = Int(40 * JourneyScale) + 1
+	clumps = Int(4000 * JourneyScale) + 4
+	flowers = Int(1000 * JourneyScale) + 2
 	For cz = 0 To FO_CZ - 1
 		JourneyLoading "Growing the forest...", Float(cz) / FO_CZ
 		For cx = 0 To FO_CX - 1
@@ -122,10 +122,12 @@ Function ForestCreate()
 			plants = CreateMesh(root)
 			ps = CreateSurface(plants)
 			For i = 1 To clumps
+				If CountVertices(ps) > 65000 - 12 Then ps = CreateSurface(plants)
 				x# = x0 + BenchRnd(0, FO_CHUNK) : z# = z0 + BenchRnd(0, FO_CHUNK)
 				ForestCross ps, x, ForestGroundY(x, z) - 0.1, z, BenchRnd(1, 2), BenchRnd(0.5, 1.1), BenchRnd(0, 360), 150, 220, 120
 			Next
 			For i = 1 To flowers
+				If CountVertices(ps) > 65000 - 12 Then ps = CreateSurface(plants)
 				x# = x0 + BenchRnd(0, FO_CHUNK) : z# = z0 + BenchRnd(0, FO_CHUNK)
 				Select JourneyRndInt(0, 3)
 					Case 0 : r = 255 : g = 240 : b = 120
@@ -162,7 +164,7 @@ Function ForestCreate()
 	; Animals: deer (the walker, brown and low) and rabbits (a ball that hops).
 	walker = LoadAnimMesh(JOURNEY_WALKER$)
 	HideEntity walker
-	fo_animals = Int(400 * JourneyScale) + 4
+	fo_animals = Int(1200 * JourneyScale) + 4
 	For i = 1 To fo_animals
 		a.ForestAnimal = New ForestAnimal
 		a\deer = (i Mod 3) = 0
@@ -199,7 +201,7 @@ Function ForestCreate()
 	fo_gate = CreatePivot() : PositionEntity fo_gate, gx - 2, gy, gz - 4
 	gate = JourneyBox(fo_gate, 0, 0, 4, 0.5, 9, 8, 110, 80, 50) : EntityTexture gate, bark
 
-	fo_insects = JourneyPsCreate(Int(3000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)
+	fo_insects = JourneyPsCreate(Int(20000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)
 	fo_active = 0 : fo_activations = 0 : fo_swaps = 0 : fo_fled = 0
 	GameQuestAdd "The Road to Town", "Follow the path to the city"
 End Function
@@ -265,7 +267,10 @@ Function ForestUpdate(frame, u#)
 	UpdateWorld
 
 	; Insects around the player, birds in the trees.
-	JourneyPsEmit fo_insects, 4, x + BenchRnd(-12, 12), ForestGroundY(x, z) + BenchRnd(0.5, 3), z + BenchRnd(-12, 12), 0.03, 0.01
+	For k = 0 To Int(15 * JourneyScale)
+		ix# = x + BenchRnd(-25, 25) : iz# = z + BenchRnd(-25, 25)
+		JourneyPsEmit fo_insects, 4, ix, ForestGroundY(ix, iz) + BenchRnd(0.5, 3), iz, 0.03, 0.01
+	Next
 	JourneyPsUpdate fo_insects, fo_camera
 	If (frame Mod 30) = 0 Then
 		n = 0

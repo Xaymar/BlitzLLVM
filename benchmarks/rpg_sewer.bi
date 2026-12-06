@@ -5,12 +5,15 @@
 ; and make waves, drips fall into it and splash. The player walks along the ledge to the dungeon door at the end.
 
 Const SE_LENGTH# = 240.0
-Const SE_NX = 24                       ; water cells across the channel (6 units)
+Const SE_NX = 64                       ; water cells across the channel (6 units)
 Const SE_SKYSIZE = 256                      ; size of the sky texture
 Global se_camera, se_skycam, se_sky, se_rt, se_water, se_wsurf, se_watertex, se_door
 Global se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
 Global se_walkers, se_waves, se_drips, se_passes, se_cells
 Dim SeH#(SE_NX, 0), SeOld#(SE_NX, 0), SeDrip(7)
+Const SE_MAXSTRIPS = 64
+Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
+Global se_strips
 
 Type SewerWalker
 	Field ent, z#, speed#, x#, stepped
@@ -117,26 +120,37 @@ Function SewerCreate()
 	Next
 	JourneyLoading "Flooding the sewer...", 0.5
 
-	; The water: SE_NX x se_nz cells, one vertex each, one surface (or more, under the 65536 vertices of a surface).
-	se_nz = Int(640 * JourneyScale)
+	; The water: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices); neighbouring
+	; strips share their edge row.
+	se_nz = Int(2400 * JourneyScale)
 	If se_nz < 64 Then se_nz = 64
-	If (SE_NX + 1) * (se_nz + 1) > 65000 Then se_nz = 65000 / (SE_NX + 1) - 1
+	rows = 65000 / (SE_NX + 1) - 1
+	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
 	se_dz = SE_LENGTH / se_nz
 	Dim SeH#(SE_NX, se_nz), SeOld#(SE_NX, se_nz)
 	se_water = CreateMesh()
-	se_wsurf = CreateSurface(se_water)
-	For j = 0 To se_nz
-		For i = 0 To SE_NX
-			AddVertex se_wsurf, -3 + i * 6.0 / SE_NX, 0, j * se_dz, i / 4.0, j * se_dz / 4.0
+	se_strips = 0
+	row0 = 0
+	While row0 < se_nz
+		row1 = row0 + rows
+		If row1 > se_nz Then row1 = se_nz
+		surf = CreateSurface(se_water)
+		SeStripSurf(se_strips) = surf : SeStripRow0(se_strips) = row0 : SeStripRow1(se_strips) = row1
+		For j = row0 To row1
+			For i = 0 To SE_NX
+				AddVertex surf, -3 + i * 6.0 / SE_NX, 0, j * se_dz, i / 16.0, j * se_dz / 4.0
+			Next
 		Next
-	Next
-	For j = 0 To se_nz - 1
-		For i = 0 To SE_NX - 1
-			v = j * (SE_NX + 1) + i
-			AddTriangle se_wsurf, v, v + SE_NX + 1, v + 1
-			AddTriangle se_wsurf, v + 1, v + SE_NX + 1, v + SE_NX + 2
+		For j = 0 To row1 - row0 - 1
+			For i = 0 To SE_NX - 1
+				v = j * (SE_NX + 1) + i
+				AddTriangle surf, v, v + SE_NX + 1, v + 1
+				AddTriangle surf, v + 1, v + SE_NX + 1, v + SE_NX + 2
+			Next
 		Next
-	Next
+		se_strips = se_strips + 1
+		row0 = row1
+	Wend
 	se_cells = (SE_NX + 1) * (se_nz + 1)
 	se_watertex = JourneyTexture(TEX_WATER, 128)
 	EntityTexture se_water, se_watertex
@@ -147,7 +161,7 @@ Function SewerCreate()
 	; Walkers in the water, going both ways.
 	walker = LoadAnimMesh(JOURNEY_WALKER$)
 	HideEntity walker
-	se_walkers = Int(40 * JourneyScale) + 4
+	se_walkers = Int(160 * JourneyScale) + 4
 	For i = 1 To se_walkers
 		w.SewerWalker = New SewerWalker
 		w\ent = CopyEntity(walker)
@@ -160,7 +174,7 @@ Function SewerCreate()
 		SetAnimTime w\ent, BenchRnd(0, 32)
 		JourneyFace w\ent, 0, w\speed, 0
 	Next
-	se_splash = JourneyPsCreate(Int(4000 * JourneyScale) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
+	se_splash = JourneyPsCreate(Int(16000 * JourneyScale) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
 
 	PathClear()
 	PathKey 0.00, 4.2, 2.1, 2, 0, 5
@@ -234,12 +248,18 @@ Function SewerUpdate(frame, u#)
 			t# = SeH(i, j) : SeH(i, j) = SeOld(i, j) : SeOld(i, j) = t
 		Next
 	Next
-	For j = 1 To se_nz - 1
-		row = j * (SE_NX + 1)
-		For i = 1 To SE_NX - 1
-			v = row + i
-			VertexCoords se_wsurf, v, VertexX(se_wsurf, v), SeH(i, j), VertexZ(se_wsurf, v)
-			VertexNormal se_wsurf, v, SeH(i - 1, j) - SeH(i + 1, j), 0.5, SeH(i, j - 1) - SeH(i, j + 1)
+	For k = 0 To se_strips - 1
+		surf = SeStripSurf(k) : row0 = SeStripRow0(k)
+		j0 = row0 : j1 = SeStripRow1(k)
+		If j0 < 1 Then j0 = 1
+		If j1 > se_nz - 1 Then j1 = se_nz - 1
+		For j = j0 To j1
+			row = (j - row0) * (SE_NX + 1)
+			For i = 1 To SE_NX - 1
+				v = row + i
+				VertexCoords surf, v, VertexX(surf, v), SeH(i, j), VertexZ(surf, v)
+				VertexNormal surf, v, SeH(i - 1, j) - SeH(i + 1, j), 0.5, SeH(i, j - 1) - SeH(i, j + 1)
+			Next
 		Next
 	Next
 	PositionTexture se_watertex, 0, -frame * 0.003

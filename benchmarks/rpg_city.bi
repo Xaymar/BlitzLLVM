@@ -142,7 +142,7 @@ Function CityCreate()
 
 	; Props along the streets: barrels, crates, carts.
 	JourneyLoading "Filling the streets...", 0.6
-	props = Int(2500 * JourneyScale) + 20
+	props = Int(8000 * JourneyScale) + 20
 	For i = 1 To props
 		line# = -CI_HALF + JourneyRndInt(1, CI_LINES - 2) * CI_STREET + BenchRnd(-3.6, 3.6) * (JourneyRndInt(0, 1) * 2 - 1)
 		along# = BenchRnd(-CI_HALF + 5, CI_HALF - 5)
@@ -168,7 +168,7 @@ Function CityCreate()
 	JourneyLoading "Waking the townsfolk...", 0.8
 	walker = LoadAnimMesh(JOURNEY_WALKER$)
 	HideEntity walker
-	ci_walkers = Int(500 * JourneyScale) + 12
+	ci_walkers = Int(1200 * JourneyScale) + 12
 	ci_guards = 0
 	For i = 1 To ci_walkers
 		p.CityPerson = New CityPerson
