@@ -70,6 +70,9 @@ static const char* bb_str_in(char* buffer, const char* data, size_t length, int 
 	uint32_t stored = (uint32_t)length | (ascii ? BB_STRING_ASCII : 0u);
 	memcpy(buffer, &stored, sizeof(stored));
 	char* s = buffer + BB_STRING_HEADER;
+	if (!ascii && (length >= BB_UTF8_PLACE_MIN)) {
+		bb_str_forget(s); // The buffer may have held another string before.
+	}
 	if (data != s) {
 		memmove(s, data, length);
 	}
@@ -435,6 +438,51 @@ const char* bb_string_repeat(const char* s, int32_t n)
 	return bb_sascii(s) ? bb_set_ascii(r) : r;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Places in long strings that are not ASCII (see bb_utf8_at)
+////////////////////////////////////////////////////////////////////////////////
+typedef struct bb_utf8_place {
+	const char* s;      // The string, NULL for a free slot.
+	uint32_t    length; // Its length in bytes, so a string that was written again (a userlib) is not taken for the old one.
+	uint32_t    chars;  // How many characters it has, UINT32_MAX until known.
+	uint32_t    index;  // The last character that was asked for,
+	uint32_t    byte;   // and its byte.
+	uint32_t    valid;  // 1 when every byte is part of valid UTF-8, 0 when not, 2 until known.
+} bb_utf8_place;
+
+#define BB_UTF8_PLACES 16
+static bb_utf8_place bb_utf8_places[BB_UTF8_PLACES];
+
+static inline size_t bb_utf8_slot(const char* s)
+{
+	uintptr_t a = (uintptr_t)s;
+	return (size_t)((a >> 4) ^ (a >> 10)) & (BB_UTF8_PLACES - 1);
+}
+
+// The place of a string; a string that isn't there takes its slot over and starts at its beginning.
+static inline bb_utf8_place* bb_utf8_place_of(const char* s, size_t length)
+{
+	bb_utf8_place* p = &bb_utf8_places[bb_utf8_slot(s)];
+	if ((p->s != s) || (p->length != (uint32_t)length)) {
+		p->s      = s;
+		p->length = (uint32_t)length;
+		p->chars  = UINT32_MAX;
+		p->index  = 0;
+		p->byte   = 0;
+		p->valid  = 2;
+	}
+	return p;
+}
+
+// A string is freed, or the stack buffer it was in is written again: what was remembered about it is no longer true.
+__attribute__((noinline)) void bb_str_forget(const char* s)
+{
+	bb_utf8_place* p = &bb_utf8_places[bb_utf8_slot(s)];
+	if (p->s == s) {
+		p->s = NULL;
+	}
+}
+
 #if defined(BLITZLLVM_COMPATIBILITY)
 int32_t bb_len(const char* s)
 {
@@ -500,6 +548,83 @@ static size_t bb_utf8_count(const char* text, size_t length)
 	return n;
 }
 
+// Where the characters of a long string that is not ASCII are. Walking a string with Mid(s, i, 1) in a loop would count from the
+// start for every character, which takes time that grows with the square of its length. So the last place asked for (its
+// character and byte) and the number of characters are remembered for a few strings, and the next character is found from there.
+// It is a table beside the strings, not part of them, because literals are read-only and stack strings have no room: a string
+// is found by its address and byte length, and bb_str_forget takes it out when it is freed or its buffer is written again.
+// Only a walk forwards is quick: invalid bytes (one character each) make the start of a character unclear from behind.
+static __attribute__((noinline)) size_t bb_utf8_chars(const char* s)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	if (length < BB_UTF8_PLACE_MIN) {
+		return bb_utf8_count(text, length);
+	}
+	bb_utf8_place* p = bb_utf8_place_of(s, length);
+	if (p->chars == UINT32_MAX) {
+		size_t n = 0;
+		bb_utf8_skip(text + p->byte, length - p->byte, (size_t)-1, &n);
+		p->chars = p->index + (uint32_t)n;
+	}
+	return p->chars;
+}
+
+// Whether a remembered string is valid UTF-8: looked at once, which also counts its characters.
+static int bb_utf8_valid(bb_utf8_place* p, const char* text, size_t length)
+{
+	if (p->valid == 2) {
+		uint32_t valid = 1, n = 0;
+		for (size_t at = 0; at < length; n++) {
+			size_t   used = 1;
+			uint32_t c    = ((unsigned char)text[at] < 0x80) ? (unsigned char)text[at] : bb_utf8_decode(text + at, length - at, &used);
+			if ((c & 0xFFFFFF80u) == 0xDC80u) {
+				valid = 0; // A byte that is not UTF-8 (see bb_utf8_decode).
+			}
+			at += used;
+		}
+		p->valid = valid;
+		p->chars = n;
+	}
+	return p->valid == 1;
+}
+
+// The byte offset of the character at index (from 0), or the end, and how many characters were passed to get there.
+static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, size_t* passed)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	if (length < BB_UTF8_PLACE_MIN) {
+		return bb_utf8_skip(text, length, index, passed);
+	}
+	bb_utf8_place* p = bb_utf8_place_of(s, length);
+	size_t         n = 0, at;
+	if (index >= p->index) {
+		at = p->byte + bb_utf8_skip(text + p->byte, length - p->byte, index - p->index, &n);
+		n += p->index;
+	} else if ((p->index - index <= index) && bb_utf8_valid(p, text, length)) {
+		// Closer to the last place than to the start, and valid UTF-8: a character starts at every byte that doesn't
+		// continue one, so the walk can go back (For i = Len(s) To 1 Step -1).
+		at = p->byte;
+		for (n = p->index; n > index; n--) {
+			do {
+				at--;
+			} while (((unsigned char)text[at] & 0xC0) == 0x80);
+		}
+	} else {
+		at = bb_utf8_skip(text, length, index, &n);
+	}
+	p->index = (uint32_t)n;
+	p->byte  = (uint32_t)at;
+	if (at == length) {
+		p->chars = (uint32_t)n;
+	}
+	if (passed) {
+		*passed = n;
+	}
+	return at;
+}
+
 // A string that is ASCII (see BB_STRING_ASCII) has one byte for each character, so the byte commands do it, in O(1) instead
 // of a scan of the string, and what they cut out of it is ASCII again. A string without the bit is looked at once, up to its
 // first byte that is not ASCII, and gets the bit when it has none: then it is not a literal of the program (which the compiler
@@ -526,7 +651,7 @@ int32_t bb_len(const char* s)
 	if (bb_ascii(s)) {
 		return (int32_t)bb_slen(s);
 	}
-	return (int32_t)bb_utf8_count(bb_s(s), bb_slen(s));
+	return (int32_t)bb_utf8_chars(s);
 }
 
 const char* bb_left(const char* s, int32_t n)
@@ -534,8 +659,7 @@ const char* bb_left(const char* s, int32_t n)
 	if (bb_ascii(s)) {
 		return bb_set_ascii((char*)bb_byte_left(s, n));
 	}
-	const char* text = bb_s(s);
-	return bb_copy(text, bb_utf8_skip(text, bb_slen(s), (n < 0) ? 0 : (size_t)n, NULL));
+	return bb_copy(bb_s(s), bb_utf8_at(s, (n < 0) ? 0 : (size_t)n, NULL));
 }
 
 const char* bb_right(const char* s, int32_t n)
@@ -545,9 +669,9 @@ const char* bb_right(const char* s, int32_t n)
 	}
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
-	size_t      total  = bb_utf8_count(text, length);
+	size_t      total  = bb_utf8_chars(s);
 	size_t      take   = (n < 0) ? 0 : (((size_t)n < total) ? (size_t)n : total);
-	size_t      start  = bb_utf8_skip(text, length, total - take, NULL);
+	size_t      start  = bb_utf8_at(s, total - take, NULL);
 	return bb_copy(text + start, length - start);
 }
 
@@ -558,7 +682,7 @@ const char* bb_mid(const char* s, int32_t start, int32_t count)
 	}
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
-	size_t      from   = bb_utf8_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), NULL);
+	size_t      from   = bb_utf8_at(s, (start < 1) ? 0 : (size_t)(start - 1), NULL);
 	size_t      end    = (count < 0) ? length : from + bb_utf8_skip(text + from, length - from, (size_t)count, NULL);
 	return bb_copy(text + from, end - from);
 }
@@ -573,12 +697,12 @@ int32_t bb_instr(const char* s, const char* find, int32_t start)
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
 	size_t      passed = 0;
-	size_t      from   = bb_utf8_skip(text, length, (start < 1) ? 0 : (size_t)(start - 1), &passed);
+	size_t      from   = bb_utf8_at(s, (start < 1) ? 0 : (size_t)(start - 1), &passed);
 	if ((start > 1) && (passed < (size_t)(start - 1))) {
 		return 0; // Starts after the end.
 	}
 	int32_t at = bb_byte_instr(s, find, (int32_t)from + 1);
-	return at ? (int32_t)bb_utf8_count(text, (size_t)(at - 1)) + 1 : 0;
+	return at ? (int32_t)(passed + bb_utf8_count(text + from, (size_t)(at - 1) - from)) + 1 : 0;
 }
 
 // Chr(code point): the character in UTF-8, 1 to 4 bytes. U+DC80 to U+DCFF are single bytes that are not UTF-8, so Chr($DC00 +

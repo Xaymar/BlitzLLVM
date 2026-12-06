@@ -51,6 +51,7 @@ String_Left()
 String_Right()
 String_Mid()
 String_MidWalk()
+String_MidWalkUtf8()
 String_Upper()
 String_Lower()
 String_Trim()
@@ -213,6 +214,19 @@ End Function
 Function String_MidWalk()
 	If Not MicroCase("string/mid-walk") Then Return
 	text$ = String$(MicroText$, 25)
+	s = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			s = s + Asc(Mid$(text$, 1 + (i Mod Len(text$)), 1))
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+End Function
+
+; The same walk over text that is not ASCII: each character is found from the one before it, not from the start.
+Function String_MidWalkUtf8()
+	If Not MicroCase("string/mid-walk-utf8") Then Return
+	text$ = String$("Größe Bäume, ¿qué tal? ", 25)
 	s = 0
 	While MicroRun()
 		For i = 1 To MicroN

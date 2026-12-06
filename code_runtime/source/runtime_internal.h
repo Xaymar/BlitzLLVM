@@ -24,6 +24,9 @@
 // characters as bytes. A string without it may still be ASCII: it is only set where that is known for free, such as for
 // literals, numbers and what is made of ASCII strings, and never cleared.
 #define BB_STRING_ASCII 0x80000000u
+// Strings that are not ASCII and at least this long have their characters' places remembered (see bb_utf8_at in
+// runtime_strings.c); shorter ones are counted from the start, which is quicker than looking them up.
+#define BB_UTF8_PLACE_MIN 64
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,6 +38,7 @@ char*       bb_set_ascii(char* s);     // Marks a string that was just made as A
 char*       bb_alloc(size_t length);
 char*       bb_copy(const char* data, size_t length);
 char*       bb_own(const char* s);
+void        bb_str_forget(const char* s); // Forgets the places remembered for a string that is freed or written again.
 void        bb_pool_push(char* s);
 __attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);
 // Allocation that ends the program with the runtime error "Out of memory." instead of returning NULL.

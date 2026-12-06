@@ -70,4 +70,46 @@ CheckTrue "Instr after the ASCII part", Instr(m, "1") = 6
 CheckS "Left of a number", Left(Str(-12345), 3), "-12"
 CheckS "Mid of Replace", Mid(Replace("x-y", "-", "ü"), 2, 1), "ü"
 CheckTrue "Len of String", Len(String("ab", 3) + "ж") = 7
+; Long strings that are not ASCII remember where the last character that was asked for is, so walking them is quick. Every way
+; there has to give the same characters as counting from the start: forwards, backwards, jumps, and after the string changed.
+Dim part$(3)
+part(0) = "a" : part(1) = "é" : part(2) = "€" : part(3) = "😀"
+Local long$ = String(part(0) + part(1) + part(2) + part(3), 40)
+Local okf = True, okb = True, okj = True, i, j
+For i = 1 To Len(long)
+	If Mid(long, i, 1) <> part((i - 1) Mod 4) Then okf = False
+Next
+For i = Len(long) To 1 Step -1
+	If Mid(long, i, 1) <> part((i - 1) Mod 4) Then okb = False
+Next
+For i = 1 To 200
+	j = ((i * 37) Mod 159) + 1 ; 1 to 159, so two characters are left
+	If Mid(long, j, 2) <> part((j - 1) Mod 4) + part(j Mod 4) Then okj = False
+Next
+CheckTrue "Long Len", Len(long) = 160
+CheckTrue "Long walk forwards", okf
+CheckTrue "Long walk backwards", okb
+CheckTrue "Long jumps", okj
+CheckS "Long Left", Left(long, 5), "aé€😀a"
+CheckS "Long Right", Right(long, 3), "é€😀"
+CheckTrue "Long Instr from", Instr(long, "€", 100) = 103
+CheckTrue "Long Instr after the last place", Instr(long, "😀", 150) = 152
+; The same length in bytes, other characters: what was remembered for the old string must not be used.
+long = String("ü" + "x" + "€" + "y", 40)
+CheckS "Changed string Mid", Mid(long, 159, 2), "€y"
+CheckTrue "Changed string Len", Len(long) = 160
+; A byte that is not UTF-8 makes the walk backwards count from the start again, with the same result.
+Local bad$ = String("ab", 40) + Chr($DCA9) + String("ü", 40)
+Local okbad = True
+For i = Len(bad) To 1 Step -1
+	If i <= 80 Then
+		If Mid(bad, i, 1) <> Mid("ab", ((i - 1) Mod 2) + 1, 1) Then okbad = False
+	ElseIf i = 81 Then
+		If Asc(Mid(bad, i, 1)) <> $DCA9 Then okbad = False
+	Else
+		If Mid(bad, i, 1) <> "ü" Then okbad = False
+	EndIf
+Next
+CheckTrue "Invalid byte walk backwards", okbad
+CheckTrue "Invalid byte Len", Len(bad) = 121
 Done "strings_utf8"

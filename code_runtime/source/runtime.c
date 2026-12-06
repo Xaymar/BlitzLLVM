@@ -145,6 +145,11 @@ void* bb_array_alloc(int64_t count, int64_t size)
 void bb_str_free(const char* s)
 {
 	if (s) {
+		uint32_t word;
+		memcpy(&word, s - BB_STRING_HEADER, sizeof(word));
+		if (word - BB_UTF8_PLACE_MIN < BB_STRING_ASCII - BB_UTF8_PLACE_MIN) {
+			bb_str_forget(s); // Long and not marked ASCII: its places may be remembered (one compare for both).
+		}
 		bb_free((char*)s - BB_STRING_HEADER);
 	}
 }
