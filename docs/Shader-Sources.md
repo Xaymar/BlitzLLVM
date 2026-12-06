@@ -183,7 +183,12 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - `shader_test <folder> <scratch> --bench [hlsl folder]` prints the times: loading the library, the first compile, all shaders of the
   OpenGL backend compiled and found in the cache, and on Windows the same for the HLSL of the Direct3D 11 backend through `D3DCompile`.
   In the Linux container: first compile 113 to 132 ms, all 32 shaders 264 to 288 ms (largest the 3D vertex shader at 41 to 46 ms), all
-  32 from the cache 2.3 ms.
+  32 from the cache 2.3 ms. On Irkela (Ryzen 9 7940HS, Windows 10, 5 runs): glslang first compile 98 to 108 ms, all 32 shaders 296 to
+  318 ms, from the cache 4.0 to 4.4 ms; `D3DCompile` with `-O3` (d3dcompiler_47 10.0.19041.3636) 6.89 to 6.96 s for all 32 HLSL files,
+  of which the 3D fragment shader alone takes 1.15 s, and 2.9 to 3.0 ms from the cache.
+- So the cache matters most for Direct3D 11: without it, a cold start compiles for seconds. Steps 3 to 6 compile on first use and the 3D
+  variants on worker threads (several at once), and may use a lower optimisation level for the first start if the numbers then still ask
+  for it.
 
 ## How the RHI changes
 
