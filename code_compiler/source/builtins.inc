@@ -37,6 +37,7 @@
 		{ "StringRight", "bb_string_right", 's', "si", 2, {}, false, "string,count" },
 		{ "StringMid", "bb_string_mid", 's', "sii", 2, { 0, 0, -1 }, false, "string,start,count" },
 		{ "StringContains", "bb_string_contains", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
+		{ "ConvertString", "bb_convert_string", 's', "sss", 3, {}, false, "string,from,to" },
 		// Math
 		{ "Sin", "bb_sin", 'f', "f", 1, {}, false, "degrees" },
 		{ "Cos", "bb_cos", 'f', "f", 1, {}, false, "degrees" },
