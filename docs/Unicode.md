@@ -67,7 +67,7 @@ In compatibility mode they behave exactly like the classic commands.
 
 | Area | Behaviour |
 | --- | --- |
-| Drawing (`Text`, `StringWidth`, gadgets) | Decodes characters. Fonts still hold the 256 Windows-1252 glyphs, so other characters draw as `?` until the glyph atlas |
+| Drawing (`Text`, `StringWidth`, gadgets) | Decodes characters. A TrueType font draws every character its file has: the 256 Windows-1252 glyphs are made with the font, others go into more pictures (1024x1024 each) the first time a text needs them. A character the file lacks, and every non-1252 character of the built-in bitmap font, draws as `?` |
 | Window title, messages, clipboard, console | UTF-8 as it is |
 | File and folder names, `CommandLine`, `GetEnv` | UTF-8; on Windows converted to the system code page only when it isn't UTF-8 (W functions later) |
 | Keyboard | `GetKey` returns the code point; text fields keep every character |
@@ -96,7 +96,7 @@ refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for a
 ## Stages
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, Byte* commands, boundaries (this PR).
-2. Glyph atlas for characters outside Windows-1252, `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
+2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 
