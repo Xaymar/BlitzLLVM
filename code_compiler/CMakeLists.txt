@@ -733,6 +733,29 @@ add_test(NAME physics-simulation COMMAND physics_sim_test)
 add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code_physics/tests/compare_hash.cmake")
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
 
+# The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
+# disk, every shader of the OpenGL backend through glslang, and on Windows D3DCompile of the system. `shader_test <dir> <scratch> --bench <hlsl dir>`
+# prints how long compiling and the cache take.
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
+	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+if(WIN32)
+	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_d3dcompile.cpp")
+endif()
+add_executable(shader_test ${_SHADER_TEST_SOURCES})
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code_shaders/include")
+set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(shader_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+if(WIN32)
+	target_link_libraries(shader_test PRIVATE shell32 ole32 uuid)
+endif()
+if(MINGW)
+	target_link_options(shader_test PRIVATE -nostdlib++ -Wl,-Bstatic -lc++ -lunwind -Wl,-Bdynamic)
+endif()
+# Built with the library, which it loads at run time and does not link.
+add_dependencies(shader_test blitzshaders)
+add_test(NAME shader-compilers COMMAND shader_test "$<TARGET_FILE_DIR:blitzshaders>" "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch")
+set_tests_properties(shader-compilers PROPERTIES LABELS "shaders" TIMEOUT 300)
+
 # The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.
 add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
