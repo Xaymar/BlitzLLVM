@@ -33,9 +33,9 @@ COUNTS = {
     "system": ("bodies", "belt", "solved", "planet_swaps", "field_made", "field_freed", "rocks", "rock_swaps", "shots", "mined") + COMMON,
     "battle": ("ships", "jumps", "left", "shots", "hits", "kills", "player_kills", "ship_swaps") + COMMON,
     "approach": ("solved", "planet_swaps", "jumps", "left") + COMMON,
-    "landing": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "clouds") + COMMON,
-    "flyover": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "clouds") + COMMON,
-    "city": ("chunks_built", "chunks_freed", "city_built", "city_freed", "towers", "walkers", "cars", "spawned", "turns") + COMMON,
+    "landing": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
+    "flyover": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
+    "city": ("chunks_built", "chunks_freed", "trees", "cards", "grass", "city_built", "city_freed", "towers", "walkers", "cars", "spawned", "turns") + COMMON,
 }
 
 if __name__ == "__main__":
