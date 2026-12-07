@@ -40,12 +40,73 @@ Function HudBracket(ent, r, g, b, k#)
 	If x < 0 Or y < 0 Or x > UiW Or y > UiH Then Return
 	d# = EntityDistance(ent, sp_ship)
 	s# = 14 * k
-	UiRect x - s, y - s, s * 0.6, 2, r, g, b, 0.9 : UiRect x - s, y - s, 2, s * 0.6, r, g, b, 0.9
-	UiRect x + s * 0.4, y - s, s * 0.6, 2, r, g, b, 0.9 : UiRect x + s - 2, y - s, 2, s * 0.6, r, g, b, 0.9
-	UiRect x - s, y + s - 2, s * 0.6, 2, r, g, b, 0.9 : UiRect x - s, y + s * 0.4, 2, s * 0.6, r, g, b, 0.9
-	UiRect x + s * 0.4, y + s - 2, s * 0.6, 2, r, g, b, 0.9 : UiRect x + s - 2, y + s * 0.4, 2, s * 0.6, r, g, b, 0.9
+	HudCorners x - s, y - s, s * 2, s * 2, s * 0.6, r, g, b, 0.9
 	UiText x + s + 4, y - s, Int(d) + " m", r, g, b, 0.9, k * 0.7, False
+	UiText x + s + 4, y - s + 12 * k, "HOSTILE", r, g, b, 0.6, k * 0.55, False
 	hud_brackets = hud_brackets + 1
+End Function
+
+; The holographic look: a faint glass pane with only its corners drawn, a title in small caps above it.
+Function HudGlass(x#, y#, w#, h#, title$, k#)
+	UiRect x, y, w, h, 4, 14, 20, 0.45
+	HudCorners x, y, w, h, 10 * k, 120, 220, 255, 0.85
+	; Scan lines across the pane.
+	For i = 1 To Int(h / (6 * k))
+		UiRect x + 2, y + i * 6 * k, w - 4, 1, 120, 220, 255, 0.05
+	Next
+	If title$ <> "" Then UiText x + 8 * k, y - 16 * k, Upper$(title$), 120, 220, 255, 0.9, k * 0.75, False
+End Function
+
+; Corners only: four L shapes of length l.
+Function HudCorners(x#, y#, w#, h#, l#, r, g, b, a#)
+	UiRect x, y, l, 1.5, r, g, b, a : UiRect x, y, 1.5, l, r, g, b, a
+	UiRect x + w - l, y, l, 1.5, r, g, b, a : UiRect x + w - 1.5, y, 1.5, l, r, g, b, a
+	UiRect x, y + h - 1.5, l, 1.5, r, g, b, a : UiRect x, y + h - l, 1.5, l, r, g, b, a
+	UiRect x + w - l, y + h - 1.5, l, 1.5, r, g, b, a : UiRect x + w - 1.5, y + h - l, 1.5, l, r, g, b, a
+End Function
+
+; A bar of cells, lit up to fraction f, with its label before and its value in per cent after it.
+Function HudCells(x#, y#, w#, h#, f#, label$, r, g, b, k#)
+	If f < 0 Then f = 0
+	If f > 1 Then f = 1
+	UiText x, y - 1, label$, r, g, b, 0.9, k * 0.7, False
+	lw# = UiTextWidth("ENRG", k * 0.7) + 8 * k
+	x = x + lw : w = w - lw - UiTextWidth("100%", k * 0.7) - 12 * k
+	n = 24
+	cw# = w / n
+	For i = 0 To n - 1
+		If (i + 0.5) / n <= f Then
+			UiRect x + i * cw, y, cw - 2, h, r, g, b, 0.85
+		Else
+			UiRect x + i * cw, y, cw - 2, h, r, g, b, 0.15
+		EndIf
+	Next
+	UiText x + w + 8 * k, y - 1, Right$("00" + Int(f * 100), 3) + "%", r, g, b, 0.9, k * 0.7, False
+End Function
+
+; A tape of numbers scrolling past a marker (speed on the left, height on the right), the value in a box at the marker.
+Function HudTape(x#, y#, h#, value#, stp#, unit$, right, k#)
+	UiRect x, y, 1.5, h, 120, 220, 255, 0.6
+	base# = Floor(value / stp) * stp
+	For i = -5 To 5
+		v# = base + i * stp
+		ty# = y + h / 2 - (v - value) / stp * (h / 10)
+		If ty > y And ty < y + h And v >= 0 And Abs(ty - y - h / 2) > 12 * k Then
+			If right Then
+				UiRect x, ty, 8 * k, 1.5, 120, 220, 255, 0.7
+				UiText x + 12 * k, ty - 6 * k, Int(v), 120, 220, 255, 0.6, k * 0.6, False
+			Else
+				UiRect x - 8 * k, ty, 8 * k, 1.5, 120, 220, 255, 0.7
+				UiText x - 12 * k - UiTextWidth(Int(v), k * 0.6), ty - 6 * k, Int(v), 120, 220, 255, 0.6, k * 0.6, False
+			EndIf
+		EndIf
+	Next
+	t$ = Int(value) + " " + unit$
+	tw# = UiTextWidth(t$, k * 0.8) + 12 * k
+	If right Then bx# = x + 4 * k Else bx# = x - 4 * k - tw
+	UiRect bx, y + h / 2 - 9 * k, tw, 18 * k, 10, 30, 45, 0.6
+	HudCorners bx, y + h / 2 - 9 * k, tw, 18 * k, 5 * k, 160, 240, 255, 1
+	UiText bx + 6 * k, y + h / 2 - 7 * k, t$, 200, 245, 255, 1, k * 0.8, False
 End Function
 
 ; The HUD of one frame; map# shows the galaxy map (segment 1) as much as it is above 0.
@@ -58,37 +119,45 @@ Function SpaceHud(frame, map#)
 
 	If map > 0 Then
 		GaMapUi k, map
-		UiPanel 16 * k, 16 * k, 360 * k, 120 * k, "Galaxy Map"
-		UiText 28 * k, 48 * k, "Route: 6 jumps to Kepler's Rest", 220, 230, 255, map, k, False
-		UiText 28 * k, 70 * k, "Stars simulated: " + ga_stars, 180, 190, 210, map, k * 0.85, False
-		UiBar 28 * k, 96 * k, 330 * k, 14 * k, EventTo, 120, 200, 255
+		HudGlass 16 * k, 32 * k, 360 * k, 92 * k, "Galaxy map", k
+		UiText 28 * k, 44 * k, "ROUTE  6 JUMPS  KEPLER'S REST", 160, 230, 255, map, k * 0.85, False
+		UiText 28 * k, 64 * k, "STARS SIMULATED " + ga_stars + "   BODIES " + ga_bodies, 120, 200, 230, map, k * 0.7, False
+		HudCells 28 * k, 92 * k, 330 * k, 10 * k, EventTo, "PLOT", 120, 220, 255, k
 	EndIf
 
 	; Hull, shields, energy, experience at the bottom left.
-	UiPanel 12 * k, h - 132 * k, 340 * k, 120 * k, "Level " + PlayerLevel + "   Credits " + PlayerGold
-	UiText 22 * k, h - 100 * k, "HULL", 200, 200, 200, 1, k * 0.8, False
-	UiBar 80 * k, h - 100 * k, 260 * k, 14 * k, PlayerHp / PlayerHpMax, 210, 90, 60
-	UiText 22 * k, h - 80 * k, "SHLD", 200, 200, 200, 1, k * 0.8, False
-	UiBar 80 * k, h - 80 * k, 260 * k, 14 * k, PlayerMp / PlayerMpMax, 80, 160, 255
-	UiText 22 * k, h - 60 * k, "ENRG", 200, 200, 200, 1, k * 0.8, False
-	UiBar 80 * k, h - 60 * k, 260 * k, 14 * k, SpEnergy / 100, 230, 210, 80
+	HudGlass 12 * k, h - 132 * k, 360 * k, 118 * k, "Pilot  rank " + PlayerLevel + "  /  " + PlayerGold + " cr", k
+	HudCells 24 * k, h - 118 * k, 336 * k, 10 * k, PlayerHp / PlayerHpMax, "HULL", 255, 120, 80, k
+	HudCells 24 * k, h - 98 * k, 336 * k, 10 * k, PlayerMp / PlayerMpMax, "SHLD", 90, 190, 255, k
+	HudCells 24 * k, h - 78 * k, 336 * k, 10 * k, SpEnergy / 100, "ENRG", 255, 220, 90, k
 	lo = PlayerXpNext(PlayerLevel - 1) : hi = PlayerXpNext(PlayerLevel)
 	If PlayerLevel = 1 Then lo = 0
-	UiBar 22 * k, h - 38 * k, 318 * k, 8 * k, Float(PlayerXp - lo) / (hi - lo), 170, 120, 255
+	HudCells 24 * k, h - 58 * k, 336 * k, 6 * k, Float(PlayerXp - lo) / (hi - lo), "XP", 190, 140, 255, k
+	UiText 24 * k, h - 42 * k, "XP " + PlayerXp + " / " + hi + "   HEAT " + Int(SpHeat * 100) + "%", 120, 200, 230, 0.8, k * 0.65, False
 
-	; Speed, height and heat in the middle at the bottom.
-	UiPanel w / 2 - 150 * k, h - 92 * k, 300 * k, 80 * k, "Flight"
-	UiText w / 2 - 136 * k, h - 64 * k, "SPD " + Int(SpSpeed * 60) + " m/s", 220, 240, 255, 1, k, False
-	If SpAltitude > 0 Then UiText w / 2 + 10 * k, h - 64 * k, "ALT " + Int(SpAltitude) + " m", 220, 240, 255, 1, k, False
-	If SpHeat > 0.01 Then UiBar w / 2 - 136 * k, h - 38 * k, 272 * k, 10 * k, SpHeat, 255, 120, 40
+	; Speed and height on tapes left and right of the middle; numbers of the flight under the sight.
+	HudTape w / 2 - 260 * k, h / 2 - 110 * k, 220 * k, SpSpeed * 60, 50, "m/s", False, k
+	If SpAltitude > 0 Then HudTape w / 2 + 260 * k, h / 2 - 110 * k, 220 * k, SpAltitude, 100, "m", True, k
+	TFormVector 0, 0, 1, sp_ship, 0
+	hdg# = ATan2(TFormedX(), TFormedZ()) : If hdg < 0 Then hdg = hdg + 360
+	UiText w / 2, 14 * k, "HDG " + Right$("00" + Int(hdg), 3) + "   PIT " + Int(EntityPitch(sp_ship, True)) + "   ROLL " + Int(EntityRoll(sp_ship, True)), 120, 220, 255, 0.8, k * 0.7, True
+	UiText w / 2, 30 * k, "FRAME " + frame + "   CONTACTS " + hud_contacts + "   TGT " + hud_brackets, 120, 200, 230, 0.6, k * 0.6, True
+	If SpHeat > 0.01 Then HudCells w / 2 - 170 * k, h - 40 * k, 340 * k, 10 * k, SpHeat, "HEAT", 255, 140, 60, k
 
 	; The radar at the top right: contacts around the ship, turned with it, with a line for how far above or below they are.
 	If map <= 0 Then
 		m# = 180 * k
-		mx# = w - m - 16 * k : my# = 16 * k
-		UiPanel mx, my, m, m + 22 * k, "Radar"
-		cx# = mx + m / 2 : cy# = my + 22 * k + m / 2
-		UiClip mx + 2, my + 22 * k, m - 4, m - 2
+		mx# = w - m - 16 * k : my# = 32 * k
+		HudGlass mx, my, m, m, "Radar  3 km", k
+		cx# = mx + m / 2 : cy# = my + m / 2
+		For i = 1 To 3
+			rr# = m / 2 * i / 3
+			For j = 0 To 31
+				UiRect cx + Cos(j * 11.25) * rr, cy + Sin(j * 11.25) * rr, 1.5, 1.5, 120, 220, 255, 0.35
+			Next
+		Next
+		UiRect cx, my + 4, 1, m - 8, 120, 220, 255, 0.15 : UiRect mx + 4, cy, m - 8, 1, 120, 220, 255, 0.15
+		UiClip mx + 2, my + 2, m - 4, m - 4
 		range# = 3000
 		For i = 0 To hud_contacts - 1
 			TFormVector HudCX(i), HudCY(i), HudCZ(i), 0, sp_ship
@@ -98,16 +167,16 @@ Function SpaceHud(frame, map#)
 			If Abs(ry) > 2 Then UiRect cx + rx, cy - rz - ry * (ry > 0), 1, Abs(ry), (c Shr 16) And 255, (c Shr 8) And 255, c And 255, 0.5
 		Next
 		UiNoClip()
-		UiRect cx - 3, cy - 3, 7, 7, 255, 255, 255, 1
+		HudCorners cx - 4, cy - 4, 8, 8, 3, 255, 255, 255, 1
 		hud_contacts = 0
 	EndIf
 
 	; Missions under the radar.
-	y# = 16 * k + 180 * k + 36 * k
+	y# = 32 * k + 180 * k + 20 * k
 	For q.GameQuest = Each GameQuest
 		If q\done Then c = 120 Else c = 255
-		UiText w - 196 * k, y, q\title, c * 0.6, c * 0.85, c, 1, k, False
-		UiText w - 188 * k, y + 18 * k, q\objective, c * 0.8, c * 0.8, c * 0.8, 1, k * 0.85, False
+		UiText w - 16 * k - UiTextWidth(Upper$(q\title), k * 0.7), y, Upper$(q\title), c * 0.45, c * 0.85, c, 1, k * 0.7, False
+		UiText w - 16 * k - UiTextWidth(q\objective, k * 0.65), y + 15 * k, q\objective, c * 0.7, c * 0.8, c * 0.85, 1, k * 0.65, False
 		y = y + 40 * k
 	Next
 
@@ -147,12 +216,14 @@ Function SpaceHud(frame, map#)
 		GameLevelUp = GameLevelUp - 1
 		a# = GameLevelUp / 60.0
 		If a > 1 Then a = 1
-		UiRect w / 2 - 220 * k, h / 4, 440 * k, 60 * k, 10, 20, 40, a * 0.8
-		UiText w / 2, h / 4 + 12 * k, "RANK UP!", 140, 200, 255, a, k * 2.2, True
+		UiRect w / 2 - 220 * k, h / 4, 440 * k, 60 * k, 20, 60, 80, a * 0.3
+		HudCorners w / 2 - 220 * k, h / 4, 440 * k, 60 * k, 14 * k, 120, 220, 255, a
+		UiText w / 2, h / 4 + 12 * k, "RANK UP", 140, 220, 255, a, k * 2.2, True
 	EndIf
 
 	; The sight in the middle.
-	UiFrame w / 2 - 12 * k, h / 2 - 12 * k, 24 * k, 24 * k, 140, 220, 255, 0.6
+	HudCorners w / 2 - 14 * k, h / 2 - 14 * k, 28 * k, 28 * k, 6 * k, 140, 220, 255, 0.7
+	UiRect w / 2 - 40 * k, h / 2, 18 * k, 1.5, 140, 220, 255, 0.6 : UiRect w / 2 + 22 * k, h / 2, 18 * k, 1.5, 140, 220, 255, 0.6
 	UiRect w / 2 - 1, h / 2 - 1, 3, 3, 140, 220, 255, 0.9
 
 	If GameInventoryOpen Then GameInventory k
