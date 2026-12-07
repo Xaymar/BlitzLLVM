@@ -292,6 +292,11 @@ endif()
 if(CMAKE_GENERATOR_TOOLSET)
 	list(APPEND _DEPENDENCY_ARGS -T "${CMAKE_GENERATOR_TOOLSET}")
 endif()
+# The dependencies use the same Ninja or make as this build, also when it is not on PATH (like the pinned Ninja in .tools/ of
+# tools/build.cmake).
+if(CMAKE_MAKE_PROGRAM AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+	list(APPEND _DEPENDENCY_ARGS "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}")
+endif()
 # clang for Windows (the GNU-style driver, targeting the MSVC ABI): the dependencies use the same compiler, target, linker and tools.
 set(_WINDOWS_CLANG OFF)
 if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
