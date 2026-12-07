@@ -35,7 +35,7 @@ COUNTS = {
     "approach": ("solved", "planet_swaps", "jumps", "left") + COMMON,
     "landing": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
     "flyover": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
-    "city": ("chunks_built", "chunks_freed", "trees", "cards", "grass", "city_built", "city_freed", "towers", "walkers", "cars", "spawned", "turns") + COMMON,
+    "city": ("chunks_built", "chunks_freed", "trees", "cards", "grass", "city_built", "city_freed", "towers", "signs", "bands", "walkers", "cars", "spawned", "turns") + COMMON,
 }
 
 if __name__ == "__main__":
