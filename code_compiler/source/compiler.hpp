@@ -535,6 +535,7 @@ namespace blitz {
 		void gen_declare(ast::declare const* node);
 		void gen_assign(ast::assign const* node);
 		bool calls_function_of_program(ast::expression const* expr) const;
+		ast::expression const* compound_target_effect(ast::expression const* expr);
 		void gen_if(ast::if_statement const* node);
 		void gen_while(ast::while_statement const* node);
 		void gen_repeat(ast::repeat_statement const* node);
