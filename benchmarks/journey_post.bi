@@ -11,11 +11,28 @@
 ; The god rays come from the sun of JourneySun.
 ; JourneyPostRender()                           instead of RenderWorld
 ; JourneyPostSide = a camera with its own buffer that draws with the post cameras (scene hidden), set after JourneyPostCreate
+; JourneyPostLayer(cam)                         a camera that draws the scene with the segment's camera (layers drawn on top of each
+;                                               other, cube map faces): it is switched off for the post cameras, as the segment's is
 
 Global JourneyPost = Int(Env$("BENCH_POST", "1"))
 Global jp_on, jp_cam, jp_scene, jp_blur, jp_bright, jp_cama, jp_camb, jp_camc, jp_w, jp_h, jp_sw, jp_sh, jp_sun
 Global jp_rays#, jp_raymesh, jp_raysurf, jp_raytaps, jp_passes
 Global jp_bloomtaps, jp_dofmesh, jp_tris, JourneyPostSide
+Const JP_LAYERMAX = 7
+Dim JpLayer(JP_LAYERMAX), JpLayerMode(JP_LAYERMAX)
+Global jp_layers
+
+Function JourneyPostLayer(cam)
+	If jp_layers <= JP_LAYERMAX Then JpLayer(jp_layers) = cam : JpLayerMode(jp_layers) = 1 : jp_layers = jp_layers + 1
+End Function
+
+; Switches a layer camera on (mode 1) or off (0): CameraProjMode that the post-processing knows of.
+Function JourneyLayerMode(cam, mode)
+	CameraProjMode cam, mode
+	For i = 0 To jp_layers - 1
+		If JpLayer(i) = cam Then JpLayerMode(i) = mode
+	Next
+End Function
 
 ; A quad of half size hw x hh at x, y, z in front of cam, showing tex (fullbright, no fog, both sides).
 Function JpQuad(cam, x#, y#, z#, hw#, hh#, tex)
@@ -56,7 +73,7 @@ End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 	jp_on = JourneyPost And (bloom > 0 Or rays > 0 Or dof > 0)
-	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : JourneyPostSide = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0
+	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : JourneyPostSide = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0 : jp_layers = 0
 	If rays > 0 Then jp_sun = JourneySunLight
 	JourneySunLight = 0
 	If jp_on = False Then Return
@@ -198,12 +215,18 @@ Function JourneyPostRender()
 	jp_tris = TrisRendered()
 	; The post cameras (blurred copy, bright copy, the frame) with the scene hidden, in one RenderWorld.
 	CameraProjMode jp_cam, 0
+	For i = 0 To jp_layers - 1
+		CameraProjMode JpLayer(i), 0
+	Next
 	If JourneyScene Then HideEntity JourneyScene
 	JpPostCameras 1
 	RenderWorld
 	JpPostCameras 0
 	If JourneyScene Then ShowEntity JourneyScene
 	CameraProjMode jp_cam, 1
+	For i = 0 To jp_layers - 1
+		CameraProjMode JpLayer(i), JpLayerMode(i)
+	Next
 	jp_passes = jp_passes + 2
 	jp_tris = jp_tris + TrisRendered()
 End Function
