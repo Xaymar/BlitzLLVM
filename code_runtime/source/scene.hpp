@@ -314,6 +314,12 @@ namespace bb {
 		bool     long_edges        = false;
 		uint32_t long_edges_version = 0xFFFFFFFFu;
 		buffer<long_triangle> long_triangles; // The triangles that have a long edge, so only those are looked at per frame.
+		// For a surface whose vertices keep moving (VertexCoords every frame) and that had no long edge: where its vertices were at the last
+		// look at every triangle (x, y, z each), and the longest edge then. Until the vertices have moved far enough from there that an edge
+		// could have grown past the limit, the renderer only measures how far they moved instead of looking at every triangle again.
+		buffer<float> long_edges_from;
+		float         long_edges_longest  = 0;
+		uint32_t      long_edges_vertices = 0xFFFFFFFFu; // The vertex_version that long_edges_version was at.
 		surface* clip_draw         = nullptr;
 		bool     clip_key_valid    = false;
 		uint32_t clip_key_version  = 0;

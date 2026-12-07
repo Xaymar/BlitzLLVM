@@ -76,4 +76,31 @@ Next
 CheckTrue "The huge ground has the same picture as the small one (" + different + " pixels differ)", different < 200
 FreeEntity ground
 
+; A ground that VertexCoords makes bigger frame by frame: only the vertices move, so the renderer may skip looking at its triangles while
+; they cannot have grown long enough to be cut, but once they have, they are cut (more triangles are drawn than the two of the mesh).
+ground = Ground(1.0)
+s = GetSurface(ground, 1)
+RenderWorld
+Check "A small ground is drawn as it is", TrisRendered(), 2
+half# = 1.0
+For stepped = 1 To 12
+	half# = half# * 2.0
+	For i = 0 To 3
+		gx# = Sgn(VertexX(s, i)) * half# : gz# = Sgn(VertexZ(s, i)) * half#
+		VertexCoords s, i, gx#, 0, gz#
+		VertexTexCoords s, i, gx#, gz#
+	Next
+	RenderWorld
+	If half# < 16 Then Check "A ground " + Int(half# * 2) + " wide is drawn as it is", TrisRendered(), 2
+Next
+CheckTrue "A ground grown to " + Int(half# * 2) + " wide by VertexCoords is cut to the view (" + TrisRendered() + " triangles)", TrisRendered() > 2
+different = 0
+For y = 100 To 479 Step 2
+	For x = 0 To 639 Step 2
+		If Abs((ReadPixel(x, y, BackBuffer()) And 255) - ref(y * 640 + x)) > 64 Then different = different + 1
+	Next
+Next
+CheckTrue "The grown ground has the same picture as the small one (" + different + " pixels differ)", different < 200
+FreeEntity ground
+
 Done "blitz3d_huge_triangle_pixels"
