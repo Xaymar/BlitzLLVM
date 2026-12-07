@@ -294,6 +294,10 @@ camera):
 |---|---|
 | `DrawShader shader, x=0, y=0, w=-1, h=-1` | Runs the shader's `bb_user_fragment` over a rectangle of the current buffer (`SetBuffer`), with `f.uv0` from 0 to 1 across it. `-1` means the whole buffer. Respects the viewport and origin like other 2D commands. |
 
+It draws one oversized triangle, not a quad, so no pixels along a diagonal are shaded twice (Xaymar, 7 Dec 2026: about 1 to 2% on
+large resolutions with heavy shaders). That is `fullscreen.bbs`, which the gamma, palette, HDR and OIT passes already use. A rectangle
+smaller than the buffer is the same triangle with the viewport and scissor set to the rectangle, and `f.uv0` scaled to it.
+
 The shader reads its inputs through its own textures and parameters (`SetShaderTexture`, `SetShaderVector`). Blending of the result goes by
 `DrawShaderBlend shader, mode` (the `EntityBlend` modes). `DrawShader` into one of its own textures is the error from the textures section.
 
