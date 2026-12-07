@@ -20,7 +20,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     parser.add_argument("--detail", type=float, default=float(os.environ.get("BENCH_DETAIL", 1.0)), help="multiplies what costs the GPU: static models, plants, clutter, polygons (default %(default)s)")
     parser.add_argument("--no-audio", action="store_true", help="leave the sounds out")
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
-    parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.bmp, such as --shots /tmp/shot-")
+    parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
         args.scale = min(args.scale, 0.1)
@@ -39,7 +39,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
         # The program writes the pictures but makes no folders: the folder of the prefix is made here.
         os.makedirs(os.path.dirname(env["BENCH_SHOTS"]) or ".", exist_ok=True)
-        print("pictures   %s<segment>.bmp" % env["BENCH_SHOTS"])
+        print("pictures   %s<segment>.webp" % env["BENCH_SHOTS"])
     if args.shots and args.shot_every:
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))

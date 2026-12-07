@@ -612,7 +612,7 @@ python3 benchmarks/rpg.py                             # 1000 frames per segment,
 python3 benchmarks/rpg.py --segments forest,city      # some segments only
 python3 benchmarks/rpg.py --scale 2                   # twice the CPU work: walkers, guards, animals, particles, physics
 python3 benchmarks/rpg.py --detail 2                  # twice the GPU work: trees, props, clutter, candles
-python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (BMP) along the way
+python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (lossless WebP) along the way
 ----
 
 It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,

@@ -19,8 +19,8 @@
 ;   BENCH_SEGMENTS  the segments to run, by name, separated by commas (default: all, in order)
 ;   BENCH_SCALE     multiplies the number of objects of every segment (default 1.0; the runners' --quick uses 0.1)
 ;   BENCH_AUDIO     1 (the default) plays the sounds, 0 leaves them out
-;   BENCH_SHOTS     when set, a picture of every segment is saved as <this><segment>.bmp after its timed frames
-;   BENCH_SHOT_EVERY  with BENCH_SHOTS, also a picture every this many frames (<this><segment>_<frame>.bmp), to look at a script;
+;   BENCH_SHOTS     when set, a picture of every segment is saved as <this><segment>.webp (lossless) after its timed frames
+;   BENCH_SHOT_EVERY  with BENCH_SHOTS, also a picture every this many frames (<this><segment>_<frame>.webp), to look at a script;
 ;                     the saving is part of the frame times, so it is not for measuring
 ;   and the ones of every benchmark (frames and warmup per segment, seed, window, depth, GPU, files), see bench_begin.bi.
 ;
@@ -128,7 +128,7 @@ Function JourneyRunSegment$(segment)
 		updated# = BenchMicros() - start
 		SegmentRender segment
 		If JourneyShotEvery > 0 Then
-			If frame Mod JourneyShotEvery = 0 Then SaveBuffer BackBuffer(), JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".bmp"
+			If frame Mod JourneyShotEvery = 0 Then SaveBuffer BackBuffer(), JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".webp", "lossless=1"
 		EndIf
 		BenchFlip()
 		elapsed# = BenchMicros() - start
@@ -161,7 +161,7 @@ Function JourneyRunSegment$(segment)
 	; A picture of the segment (BENCH_JOURNEY_SHOTS), drawn once more after the timed frames.
 	If JourneyShots$ <> "" Then
 		SegmentRender segment
-		SaveBuffer BackBuffer(), JourneyShots$ + name$ + ".bmp"
+		SaveBuffer BackBuffer(), JourneyShots$ + name$ + ".webp", "lossless=1"
 		BenchFlip()
 	EndIf
 
