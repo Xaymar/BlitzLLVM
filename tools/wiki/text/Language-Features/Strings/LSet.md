@@ -17,4 +17,4 @@ Print "[" + LSet$("abcdef", 3) + "]"
 @param string  The text.
 @param size    The length of the result.
 @returns A string of exactly `size` characters.
-@gap Counts characters, not bytes: `ä` or `€` is one character. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+@gap Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes. With `--compatibility` strings are Windows-1252 like in the original.

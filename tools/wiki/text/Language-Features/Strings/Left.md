@@ -17,4 +17,4 @@ hello
 @param string  The text.
 @param count   How many characters to take.
 @returns The first `count` characters.
-@gap Counts characters, not bytes: `ä` or `€` is one character. [ByteLeft](ByteLeft) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+@gap Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes, so cutting inside a character leaves a part of it. [StringLeft](StringLeft) counts characters. With `--compatibility` strings are Windows-1252 like in the original.

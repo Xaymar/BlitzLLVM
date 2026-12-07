@@ -18,4 +18,4 @@ llo
 @param start   Position of the first character to take.
 @param count   How many characters to take. Defaults to all that are left.
 @returns The piece of the string.
-@gap Counts characters, not bytes: `ä` or `€` is one character. [ByteMid](ByteMid) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+@gap Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes. [StringMid](StringMid) counts characters. With `--compatibility` strings are Windows-1252 like in the original.
