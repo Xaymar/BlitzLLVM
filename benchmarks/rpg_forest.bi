@@ -16,8 +16,8 @@ Const FO_SCANS = 16
 Dim ForestScan(FO_SCANS - 1)
 Global fo_plants, fo_floratris
 
-; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.8 ms, GPU 0.9 ms).
-Const FO_CPU# = 2.0, FO_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 6.0 ms, GPU 2.4 ms) toward 8 ms each.
+Const FO_CPU# = 2.0, FO_GPU# = 2.5
 
 Type ForestTree
 	Field cx, cz

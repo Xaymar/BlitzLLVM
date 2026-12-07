@@ -12,10 +12,11 @@ Global se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
 Global se_walkers, se_waves, se_drips, se_passes, se_cells
 Dim SeH#(SE_NX, 0), SeOld#(SE_NX, 0), SeDrip(7)
 Const SE_MAXSTRIPS = 64
-; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.2 ms, GPU 0.4 ms).
-Const SE_CPU# = 2.3, SE_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 6.7 ms, GPU 1.5 ms) toward 8 ms each.
+; SE_GPU sizes the rubble, which was not there in that run.
+Const SE_CPU# = 2.6, SE_GPU# = 1.0
 Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
-Global se_strips
+Global se_strips, se_rubble
 
 Type SewerWalker
 	Field ent, z#, speed#, x#, stepped
@@ -72,6 +73,25 @@ Function SewerCreate()
 	bed = JourneyBox(0, 0, -1.6, SE_LENGTH / 2, 6, 0.1, SE_LENGTH, 40, 50, 35) : JourneyMaterialApply bed, TEX_ROCK, 128, 1, 1
 	JourneyBox 0, 0, -1.6, -0.1, 11, 8, 0.2, 100, 90, 80
 	back = JourneyBox(0, 0, -1.6, SE_LENGTH + 0.1, 11, 8, 0.2, 100, 90, 80) : JourneyMaterialApply back, TEX_BRICK, 128, 1, 1
+	; Rubble (scans): stones and branches on the far ledge and on the bed of the channel, under the water.
+	rock = JourneyScan("ph_stone.glb", 0.5) : twigs = JourneyScan("ph_branches.glb", 1.1) : moss = JourneyScan("ph_mossrocks2.glb", 1.4)
+	se_rubble = Int(160 * JourneyDetail * SE_GPU) + 2
+	For i = 1 To se_rubble
+		Select JourneyRndInt(0, 2)
+			Case 0 : e = CopyEntity(rock)
+			Case 1 : e = CopyEntity(twigs)
+			Default : e = CopyEntity(moss)
+		End Select
+		If JourneyRndInt(0, 1) Then
+			PositionEntity e, BenchRnd(-5.2, -3.3), 0.5, BenchRnd(1, SE_LENGTH - 1)
+		Else
+			PositionEntity e, BenchRnd(-2.8, 2.8), -1.5, BenchRnd(1, SE_LENGTH - 1)
+		EndIf
+		TurnEntity e, 0, BenchRnd(0, 360), 0
+		size# = BenchRnd(0.7, 1.4)
+		ScaleEntity e, size, size, size
+		ShowEntity e
+	Next
 	se_door = CreatePivot() : PositionEntity se_door, 2.8, 0.5, SE_LENGTH - 0.05
 	door = JourneyBox(se_door, 1.0, 0, 0, 2, 2.6, 0.15, 70, 70, 80) : EntityTexture door, metal
 
@@ -291,7 +311,7 @@ Function SewerRender()
 End Function
 
 Function SewerResult$()
-	Return " cells=" + se_cells + " walkers=" + se_walkers + " waves=" + se_waves + " drips=" + se_drips + " splashes=" + se_splash\alive + " passes=" + se_passes + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + se_cells + " walkers=" + se_walkers + " rubble=" + se_rubble + " waves=" + se_waves + " drips=" + se_drips + " splashes=" + se_splash\alive + " passes=" + se_passes + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function SewerFree()

@@ -14,7 +14,8 @@ Const CI_MARKET = 3                ; the market: cells up to 3 from the middle; 
 Const CI_ALLEYX = 25, CI_ALLEYZ0 = 16, CI_ALLEYZ1 = 20
 Const CI_EDGEMAX = 4095
 Global ci_camera, ci_step, ci_crowd, ci_echo, ci_grate
-Global ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls, ci_houses, ci_props, ci_streets
+Global ci_greens, ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls, ci_houses, ci_props, ci_streets
+Dim CityGreen(2)
 Dim CityStallX#(63), CityStallZ#(63)
 Dim CityBooth(2), CityProp(5)
 Dim CiCell(CI_N - 1, CI_N - 1)     ; 0 street, 1 building, 2 building that has its house already
@@ -24,8 +25,8 @@ Dim CiStreetI(CI_N * CI_N), CiStreetJ(CI_N * CI_N)
 Dim CiEdgeI(CI_EDGEMAX), CiEdgeJ(CI_EDGEMAX), CiEdgeD(CI_EDGEMAX)
 Dim CiDirX(3), CiDirZ(3)
 
-; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.4 ms, GPU 1.0 ms).
-Const CI_CPU# = 2.2, CI_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 7.7 ms, GPU 1.9 ms) toward 8 ms each.
+Const CI_CPU# = 2.0, CI_GPU# = 3.0
 
 Const CI_GUARD = 0, CI_BUYER = 1, CI_WANDER = 2, CI_MERCHANT = 3
 
@@ -315,6 +316,23 @@ Function CityCreate()
 	For e = 0 To edges - 1
 		If ci_props < props Then CityDressWall CiEdgeI(e), CiEdgeJ(e), CiEdgeD(e)
 	Next
+	; Plants (scans: ferns, weeds, flowers) in the corners of the house walls. The props above run out of walls first, so these are
+	; what more detail adds.
+	CityGreen(0) = JourneyScan("ph_fern.glb", 1.0)
+	CityGreen(1) = JourneyScan("ph_weed.glb", 0.6)
+	CityGreen(2) = JourneyScan("ph_gazania.glb", 0.6)
+	greens = Int(1000 * JourneyDetail * CI_GPU) + 2
+	ci_greens = 0
+	For e = 0 To edges - 1
+		For side = -1 To 1 Step 2
+			If ci_greens < greens Then
+				g = CityPlace(CityGreen(JourneyRndInt(0, 2)), CiEdgeI(e), CiEdgeJ(e), CiEdgeD(e), side * 4.5, 4.5, BenchRnd(0, 360))
+				size# = BenchRnd(0.8, 1.3)
+				ScaleEntity g, size, size, size
+				ci_props = ci_props - 1 : ci_greens = ci_greens + 1
+			EndIf
+		Next
+	Next
 
 	; The grate in the alley.
 	metal = JourneyTexture(TEX_METAL, 32)
@@ -480,7 +498,7 @@ Function CityTradeWindow(k#, t#)
 End Function
 
 Function CityResult$()
-	Return " entities=" + ci_entities + " houses=" + ci_houses + " props=" + ci_props + " stalls=" + ci_stalls + " walkers=" + ci_walkers + " guards=" + ci_guards + " bought=" + ci_bought + " turns=" + ci_turns + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " entities=" + ci_entities + " houses=" + ci_houses + " props=" + ci_props + " greens=" + ci_greens + " stalls=" + ci_stalls + " walkers=" + ci_walkers + " guards=" + ci_guards + " bought=" + ci_bought + " turns=" + ci_turns + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function CityFree()

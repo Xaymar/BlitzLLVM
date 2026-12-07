@@ -13,8 +13,8 @@ Dim HutTex(HUT_TEXTURES - 1)
 Dim HutCandle(HUT_CANDLEMAX), HutCandlePhase#(HUT_CANDLEMAX)
 Dim HutShelfBody(3), HutBook(HUT_BOOKMAX)
 Dim HutSegX0#(5), HutSegZ0#(5), HutSegX1#(5), HutSegZ1#(5), HutSegNX#(5), HutSegNZ#(5)
-; The hut on its own costs little: scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026).
-Const HUT_CPU# = 4.0, HUT_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 1.2 ms, GPU 5.6 ms) toward 8 ms each.
+Const HUT_CPU# = 10.0, HUT_GPU# = 1.4
 Const HUT_VARIANTS = 4
 Dim HutProfileX#(64), HutProfileY#(64), HutProfileNX#(64), HutProfileNY#(64)
 Dim HutBoardMesh(HUT_VARIANTS - 1, 2)

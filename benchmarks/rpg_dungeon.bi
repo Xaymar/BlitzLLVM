@@ -7,15 +7,16 @@
 Const DG_W = 64, DG_H = 64, DG_N = 4096
 Const DG_CELL# = 4.0, DG_WALL# = 4.0
 Const DG_ROOMS = 16
-Const DG_GUARDMAX = 1024, DG_ROUTE = 256
+Const DG_GUARDMAX = 2048, DG_ROUTE = 256
 Const DG_LIGHTS = 8, DG_TORCHMAX = 512
 Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
-; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 1.7 ms, GPU 0.2 ms).
-Const DG_CPU# = 4.0, DG_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 2.9 ms, GPU 0.6 ms) toward 8 ms each.
+; DG_GPU sizes the props and the rubble, which was not there in that run.
+Const DG_CPU# = 9.0, DG_GPU# = 1.0
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
 Global dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
-Global dg_props, dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expanded, dg_checks, dg_seen
+Global dg_props, dg_rubble, dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expanded, dg_checks, dg_seen
 Global dg_stamp, dg_heapn, dg_light#, dg_goal, dg_endx#, dg_endz#, dg_dirx#, dg_dirz#
 Dim DgMap(DG_N - 1), DgG(DG_N - 1), DgFrom(DG_N - 1), DgOpen(DG_N - 1), DgDone(DG_N - 1)
 Dim DgHeap(DG_N * 4), DgHeapF(DG_N * 4), DgPathTmp(DG_N), DgFloor(DG_N - 1)
@@ -383,6 +384,22 @@ Function DungeonCreate()
 	DungeonMap()
 	DungeonMeshes brick, stone
 	DungeonProps JourneyTexture(TEX_BARK, 64), metal
+	; Rubble (scans) on the floors: stones, branches and mossy rocks, not pickable, so they hide no one.
+	rock = JourneyScan("ph_stone.glb", 0.5) : twigs = JourneyScan("ph_branches.glb", 1.1) : moss = JourneyScan("ph_mossrocks2.glb", 1.2)
+	dg_rubble = Int(300 * JourneyDetail * DG_GPU) + 2
+	For i = 1 To dg_rubble
+		Select JourneyRndInt(0, 2)
+			Case 0 : e = CopyEntity(rock)
+			Case 1 : e = CopyEntity(twigs)
+			Default : e = CopyEntity(moss)
+		End Select
+		c = DgFloor(JourneyRndInt(0, dg_floors - 1))
+		PositionEntity e, (c Mod DG_W) * DG_CELL + BenchRnd(0.4, DG_CELL - 0.4), 0, (c / DG_W) * DG_CELL + BenchRnd(0.4, DG_CELL - 0.4)
+		TurnEntity e, 0, BenchRnd(0, 360), 0
+		size# = BenchRnd(0.6, 1.3)
+		ScaleEntity e, size, size, size
+		ShowEntity e
+	Next
 	DungeonCell brick, stone, metal
 	For i = 0 To DG_LIGHTS - 1
 		DgLight(i) = CreateLight(3)
@@ -643,7 +660,7 @@ Function DungeonUpdate(frame, u#)
 End Function
 
 Function DungeonResult$()
-	Return " cells=" + dg_floors + " props=" + dg_props + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + dg_floors + " props=" + dg_props + " rubble=" + dg_rubble + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function DungeonFree()
