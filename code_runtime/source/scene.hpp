@@ -826,6 +826,24 @@ namespace bb {
 		}
 	}
 
+	/**
+	 * entity_moved without telling the picks: only for an entity that can not be picked and whose children (if any) are told
+	 * themselves when they move, such as the bones of an animated model (apply_pose).
+	 */
+	inline void entity_moved_unpicked(int handle)
+	{
+		if (uint32_t(handle) - 1 < grid_flags.size) {
+			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
+			if (flags & 1) {
+				grid_leave(handle);
+			}
+			if (!(flags & 2)) {
+				flags |= 2;
+				grid_touched(handle);
+			}
+		}
+	}
+
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
 	inline void entity_moved(int handle)
 	{

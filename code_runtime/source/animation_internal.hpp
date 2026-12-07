@@ -62,6 +62,7 @@ namespace bb {
 		bool  has_mesh = false;
 		bool  is_bone  = false;
 		bool  user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
+		bool  foreign_children = true; // The entity has children that are not nodes of the model (see mark_foreign_children).
 		vector3 pos = { 0, 0, 0 };
 		vector3 scale = { 1, 1, 1 };
 		quaternion        rot       = { 1, 0, 0, 0 };
@@ -97,6 +98,7 @@ namespace bb {
 		// change takes and how many have gone by.
 		buffer<node_pose> trans_from;
 		float             trans_length = 0, trans_time = 0;
+		uint32_t          children_seen = UINT32_MAX; // child_list_version when foreign_children of the nodes was worked out.
 	};
 
 	// For each vertex of a surface: where it was and by which bones it is moved.
