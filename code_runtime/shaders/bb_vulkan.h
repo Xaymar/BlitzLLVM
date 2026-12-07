@@ -7,6 +7,7 @@
 
 #define BB_TEXTURE2D(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2D name_;
 #define BB_TEXTURE2D_MS(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2DMS name_;
+#define BB_TEXTURE2D_ARRAY(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2DArray name_;
 // A uniform block (BB_UNIFORM_BLOCK(set, binding) members BB_END_BLOCK). Its members are read by their names.
 #define BB_UNIFORM_BLOCK(set_, place_) layout(std140, set = set_, binding = place_) uniform bb_u##set_##_##place_##_ {
 // The push constants of the stage. A shader whose part of them does not start at 0 fills what comes before with members it does not read.

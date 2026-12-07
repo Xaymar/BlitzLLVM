@@ -47,6 +47,11 @@
 
 #define BB_END_BLOCK };
 
+// A texture as a parameter of a function (BB_TEXTURE2D_ARRAY_PARAM(name) in the list of parameters), and passing one (BB_TEXTURE_ARG(name)):
+// HLSL passes its sampler along.
+#define BB_TEXTURE2D_ARRAY_PARAM(name_) sampler2DArray name_
+#define BB_TEXTURE_ARG(name_) name_
+
 // A read-only buffer of float4 (BB_BUFFER_FLOAT4(name, set, binding), in the backend files) and one float4 of it.
 #define BB_LOAD_FLOAT4(buffer_, index_) buffer_[index_]
 
@@ -66,6 +71,9 @@
 // A varying that is not interpolated (the value of the first vertex of the triangle) is written BB_FLAT_##X(type, name, location).
 #define BB_FLAT_IN_DECLARATION(type_, name_, location_) layout(location = location_) flat in type_ name_;
 #define BB_FLAT_OUT_DECLARATION(type_, name_, location_) layout(location = location_) flat out type_ name_;
+// A fragment shader that picks the samples it writes lists BB_SAMPLE_MASK_##X among its targets, and sets BB_SAMPLE_MASK (an int).
+#define BB_SAMPLE_MASK_OUT_DECLARATION
+#define BB_SAMPLE_MASK gl_SampleMask[0]
 // A vertex shader that reads the number of its instance (BB_INSTANCE_ID) lists BB_INSTANCE_##X among its inputs.
 #define BB_INSTANCE_IN_DECLARATION
 #ifdef BB_VERTEX

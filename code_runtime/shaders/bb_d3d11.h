@@ -49,6 +49,9 @@
 
 #define BB_TEXTURE2D(name_, set_, place_) Texture2D<float4> name_ : register(BB_REG(t, set_, place_)); SamplerState name_##_sampler : register(BB_REG(s, set_, place_));
 #define BB_TEXTURE2D_MS(name_, set_, place_) Texture2DMS<float4> name_ : register(BB_REG(t, set_, place_));
+#define BB_TEXTURE2D_ARRAY(name_, set_, place_) Texture2DArray<float4> name_ : register(BB_REG(t, set_, place_)); SamplerState name_##_sampler : register(BB_REG(s, set_, place_));
+#define BB_TEXTURE2D_ARRAY_PARAM(name_) Texture2DArray<float4> name_, SamplerState name_##_sampler
+#define BB_TEXTURE_ARG(name_) name_, name_##_sampler
 // The texture is expanded before its sampler is named, so a texture may be a macro.
 #define BB_SAMPLE(t, uv) BB_SAMPLE_(t, uv)
 #define BB_SAMPLE_(t, uv) t.Sample(t##_sampler, uv)
@@ -108,6 +111,11 @@
 #define BB_FLAT_MEMBER(type_, name_, location_) nointerpolation type_ name_ : TEXCOORD##location_;
 #define BB_FLAT_COPY_IN(type_, name_, location_) name_ = bb_input.name_;
 #define BB_FLAT_COPY_OUT(type_, name_, location_) bb_output.name_ = name_;
+// The sample mask that a fragment shader writes (see bb_glsl.h) is the output SV_Coverage.
+#define BB_SAMPLE_MASK_VARIABLE static int bb_sample_mask;
+#define BB_SAMPLE_MASK_TARGET_MEMBER uint bb_sample_mask_out : SV_Coverage;
+#define BB_SAMPLE_MASK_COPY_OUT bb_output.bb_sample_mask_out = uint(bb_sample_mask);
+#define BB_SAMPLE_MASK bb_sample_mask
 // The number of the instance is an input of its own (BBINSTANCE), which the backend fills with the numbers from the first instance of
 // the draw on (it sees in the reflection of the shader that it has the input).
 #define BB_INSTANCE_VARIABLE static int bb_instance_id;
