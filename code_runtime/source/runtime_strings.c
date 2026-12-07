@@ -35,10 +35,11 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 ////////////////////////////////////////////////////////////////////////////////
 // Strings and conversion
 ////////////////////////////////////////////////////////////////////////////////
-// The string commands count characters. A String holds UTF-8 (see text_1252.h), so a character is 1 to 4 bytes, and a byte
-// that is not valid UTF-8 is a character of its own. In compatibility mode it holds Windows-1252, one byte per character,
-// and they count bytes like the originals. The Byte commands (ByteLen, ByteMid, ...) always count bytes.
-int32_t bb_byte_len(const char* s)
+// A String holds UTF-8 (see text_1252.h), Windows-1252 in compatibility mode. The classic string commands (Len, Left, Right,
+// Mid, Instr, Asc, Chr) count bytes like the originals, so programs that use them for sizes in files, banks and messages keep
+// working. The String commands (StringLength, StringLeft, StringRight, StringMid, StringContains) and Char and CodePoint count
+// characters: 1 to 4 bytes of UTF-8, and a byte that is not valid UTF-8 is a character of its own.
+int32_t bb_len(const char* s)
 {
 	return (int32_t)bb_slen(s);
 }
@@ -280,7 +281,7 @@ double bb_str_to_f64(const char* s)
 	return strtod(bb_s(s), NULL);
 }
 
-const char* bb_byte_left(const char* s, int32_t n)
+const char* bb_left(const char* s, int32_t n)
 {
 	size_t len = bb_slen(s);
 	if (n < 0) {
@@ -289,7 +290,7 @@ const char* bb_byte_left(const char* s, int32_t n)
 	return bb_copy(bb_s(s), ((size_t)n < len) ? (size_t)n : len);
 }
 
-const char* bb_byte_right(const char* s, int32_t n)
+const char* bb_right(const char* s, int32_t n)
 {
 	size_t len = bb_slen(s);
 	if (n < 0) {
@@ -300,7 +301,7 @@ const char* bb_byte_right(const char* s, int32_t n)
 }
 
 // Mid$(s, start[, count]), start is 1-based. A count below zero means "until the end".
-const char* bb_byte_mid(const char* s, int32_t start, int32_t count)
+const char* bb_mid(const char* s, int32_t start, int32_t count)
 {
 	size_t len = bb_slen(s);
 	if (start < 1) {
@@ -349,13 +350,33 @@ const char* bb_trim(const char* s)
 	return bb_sascii(s) ? bb_set_ascii(r) : r;
 }
 
-// ByteAsc(s[, position]): the byte at the 1-based position, 0 to 255, or -1 where there is none.
-int32_t bb_byte_asc(const char* s, int32_t position)
+// Asc: the first byte, 0 to 255, or -1 for an empty string like the original. The first byte can be NUL.
+int32_t bb_asc(const char* s)
 {
-	if ((position < 1) || ((size_t)position > bb_slen(s))) {
+	if (!bb_slen(s)) {
 		return -1;
 	}
-	return (int32_t)(unsigned char)bb_s(s)[position - 1];
+	return (int32_t)(unsigned char)bb_s(s)[0];
+}
+
+// Chr: the byte for 0 to 255, like the original (negative numbers are the byte they end in, as the original kept only that).
+// From 256 up the code is a Unicode code point, and the string holds the character in UTF-8, 1 to 4 bytes (Char(code) does
+// that for every code); compatibility mode keeps only the low byte like the original.
+const char* bb_chr(int32_t c)
+{
+	char   buf[4];
+	size_t n = 1;
+#if defined(BLITZLLVM_COMPATIBILITY)
+	buf[0] = (char)c;
+#else
+	if (c < 0x100) {
+		buf[0] = (char)c;
+	} else {
+		n = bb_utf8_encode((uint32_t)c, buf);
+	}
+#endif
+	char* r = bb_copy(buf, n);
+	return ((n == 1) && !((unsigned char)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
 }
 
 // Instr(s, find[, start]), 1-based, 0 if not found.
@@ -372,7 +393,7 @@ static const char* bb_memmem(const char* s, size_t len, const char* find, size_t
 	return NULL;
 }
 
-int32_t bb_byte_instr(const char* s, const char* find, int32_t start)
+int32_t bb_instr(const char* s, const char* find, int32_t start)
 {
 	size_t len = bb_slen(s);
 	if (start < 1) {
@@ -483,43 +504,6 @@ __attribute__((noinline)) void bb_str_forget(const char* s)
 	}
 }
 
-#if defined(BLITZLLVM_COMPATIBILITY)
-int32_t bb_len(const char* s)
-{
-	return bb_byte_len(s);
-}
-
-const char* bb_left(const char* s, int32_t n)
-{
-	return bb_byte_left(s, n);
-}
-
-const char* bb_right(const char* s, int32_t n)
-{
-	return bb_byte_right(s, n);
-}
-
-const char* bb_mid(const char* s, int32_t start, int32_t count)
-{
-	return bb_byte_mid(s, start, count);
-}
-
-int32_t bb_instr(const char* s, const char* find, int32_t start)
-{
-	return bb_byte_instr(s, find, start);
-}
-
-const char* bb_chr(int32_t c)
-{
-	char buf[1] = { (char)c };
-	return bb_copy(buf, 1);
-}
-
-int32_t bb_asc(const char* s)
-{
-	return bb_byte_asc(s, 1); // The original returns -1 for an empty string. The first character can be NUL.
-}
-#else
 // The byte offset after count characters of the text (or its end), and how many characters were passed.
 static size_t bb_utf8_skip(const char* text, size_t length, size_t count, size_t* passed)
 {
@@ -548,8 +532,8 @@ static size_t bb_utf8_count(const char* text, size_t length)
 	return n;
 }
 
-// Where the characters of a long string that is not ASCII are. Walking a string with Mid(s, i, 1) in a loop would count from the
-// start for every character, which takes time that grows with the square of its length. So the last place asked for (its
+// Where the characters of a long string that is not ASCII are. Walking a string with StringMid(s, i, 1) in a loop would count
+// from the start for every character, which takes time that grows with the square of its length. So the last place asked for (its
 // character and byte) and the number of characters are remembered for a few strings, and the next character is found from there.
 // It is a table beside the strings, not part of them, because literals are read-only and stack strings have no room: a string
 // is found by its address and byte length, and bb_str_forget takes it out when it is freed or its buffer is written again.
@@ -606,7 +590,7 @@ static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, 
 		n += p->index;
 	} else if ((p->index - index <= index) && bb_utf8_place_valid(p, text, length)) {
 		// Closer to the last place than to the start, and valid UTF-8: a character starts at every byte that doesn't
-		// continue one, so the walk can go back (For i = Len(s) To 1 Step -1).
+		// continue one, so the walk can go back (For i = StringLength(s) To 1 Step -1).
 		at = p->byte;
 		for (n = p->index; n > index; n--) {
 			do {
@@ -648,7 +632,7 @@ static int bb_ascii(const char* s)
 	return 1;
 }
 
-int32_t bb_len(const char* s)
+int32_t bb_string_length(const char* s)
 {
 	if (bb_ascii(s)) {
 		return (int32_t)bb_slen(s);
@@ -656,18 +640,18 @@ int32_t bb_len(const char* s)
 	return (int32_t)bb_utf8_chars(s);
 }
 
-const char* bb_left(const char* s, int32_t n)
+const char* bb_string_left(const char* s, int32_t n)
 {
 	if (bb_ascii(s)) {
-		return bb_set_ascii((char*)bb_byte_left(s, n));
+		return bb_set_ascii((char*)bb_left(s, n));
 	}
 	return bb_copy(bb_s(s), bb_utf8_at(s, (n < 0) ? 0 : (size_t)n, NULL));
 }
 
-const char* bb_right(const char* s, int32_t n)
+const char* bb_string_right(const char* s, int32_t n)
 {
 	if (bb_ascii(s)) {
-		return bb_set_ascii((char*)bb_byte_right(s, n));
+		return bb_set_ascii((char*)bb_right(s, n));
 	}
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
@@ -677,10 +661,10 @@ const char* bb_right(const char* s, int32_t n)
 	return bb_copy(text + start, length - start);
 }
 
-const char* bb_mid(const char* s, int32_t start, int32_t count)
+const char* bb_string_mid(const char* s, int32_t start, int32_t count)
 {
 	if (bb_ascii(s)) {
-		return bb_set_ascii((char*)bb_byte_mid(s, start, count));
+		return bb_set_ascii((char*)bb_mid(s, start, count));
 	}
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
@@ -691,10 +675,10 @@ const char* bb_mid(const char* s, int32_t start, int32_t count)
 
 // UTF-8 is never found in the middle of a character, so the search is the one for bytes, from the byte where the start
 // character is, and the position it finds is counted in characters.
-int32_t bb_instr(const char* s, const char* find, int32_t start)
+int32_t bb_string_contains(const char* s, const char* find, int32_t start)
 {
 	if (bb_ascii(s)) {
-		return bb_byte_instr(s, find, start); // A find that is not ASCII is never in it.
+		return bb_instr(s, find, start); // A find that is not ASCII is never in it.
 	}
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
@@ -703,41 +687,10 @@ int32_t bb_instr(const char* s, const char* find, int32_t start)
 	if ((start > 1) && (passed < (size_t)(start - 1))) {
 		return 0; // Starts after the end.
 	}
-	int32_t at = bb_byte_instr(s, find, (int32_t)from + 1);
+	int32_t at = bb_instr(s, find, (int32_t)from + 1);
 	return at ? (int32_t)(passed + bb_utf8_count(text + from, (size_t)(at - 1) - from)) + 1 : 0;
 }
 
-// Chr(code): 0 to 255 are the characters of Windows-1252, like in the original (Chr(128) is the Euro sign), and the codes from 256
-// up are Unicode code points; the string holds the character in UTF-8, 1 to 4 bytes. Negative numbers are the byte they end in,
-// as the original only kept that. U+DC80 to U+DCFF are the single byte U+DC00 less, so Chr($DC00 + byte) can still give any
-// byte. Another surrogate, or a code past U+10FFFF, gives U+FFFD.
-const char* bb_chr(int32_t c)
-{
-	uint32_t code = (c < 0) ? (uint32_t)(c & 0xFF) : (uint32_t)c;
-	if (code < 0x100) {
-		code = bb_1252_to_codepoint((unsigned char)code);
-	}
-	char   buf[4];
-	size_t n = bb_utf8_encode(code, buf);
-	char*  r = bb_copy(buf, n);
-	return ((n == 1) && !((unsigned char)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
-}
-
-// Asc: the code of the first character the way Chr takes it: its Windows-1252 code where Windows-1252 has the character, which
-// is every character of the original (Asc("€") is 128), and its code point otherwise. So Chr(Asc(c)) is c, and the codes of old
-// programs (tables of 256, PokeByte Asc(...)) stay what they were. -1 for an empty string, like the original.
-int32_t bb_asc(const char* s)
-{
-	size_t length = bb_slen(s);
-	if (!length) {
-		return -1;
-	}
-	size_t   used = 1;
-	uint32_t code = bb_utf8_decode(bb_s(s), length, &used);
-	int      byte = bb_1252_from_codepoint(code);
-	return (byte >= 0) ? byte : (int32_t)code;
-}
-#endif
 
 // Char and CodePoint: Chr and Asc for Unicode code points only, without the Windows-1252 codes of 0 to 255 (Char(128) is U+0080,
 // CodePoint("€") is 8364). A byte that is not UTF-8 is its Windows-1252 character, like for every string command.
