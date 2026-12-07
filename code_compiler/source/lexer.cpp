@@ -337,7 +337,9 @@ blitz::token blitz::lexer::scan()
 			// `=>`, `=<` and `><` are other ways to write `>=`, `<=` and `<>`.
 			token.text = (chr == '>') ? "<>" : ((nxt == '>') ? ">=" : "<=");
 			advance(2);
-		} else if (((chr == '<') && ((nxt == '>') || (nxt == '='))) || ((chr == '>') && (nxt == '=')) || ((chr == '=') && (nxt == '=')) || ((chr == '%') && (nxt == '%')) || ((chr == '#') && (nxt == '#'))) {
+		} else if (((chr == '<') && ((nxt == '>') || (nxt == '='))) || ((chr == '>') && (nxt == '=')) || ((chr == '=') && (nxt == '=')) || ((chr == '%') && (nxt == '%')) || ((chr == '#') && (nxt == '#')) ||
+		           ((nxt == '=') && ((chr == '+') || (chr == '-') || (chr == '*') || (chr == '/') || (chr == '^')))) {
+			// `+=`, `-=`, `*=`, `/=` and `^=` are compound assignments, which no valid program of the original has (`a + = b` is an error there).
 			token.text = { char(chr), char(nxt) };
 			advance(2);
 		} else {

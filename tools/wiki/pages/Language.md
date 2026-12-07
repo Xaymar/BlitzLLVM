@@ -71,6 +71,28 @@ Print Sgn(-2)
 -1
 ```
 
+### Compound assignment
+
+`a += b` is short for `a = a + (b)`, and the same goes for `-=`, `*=`, `/=` and `^=`. The whole right side is one operand, so `a *= b + c` multiplies by `b + c`, and everything else (types, rounding, the order of evaluation) is that of the long form. Strings only take `+=`. It works on variables, fields, array elements and Blitz arrays, as a statement of its own: `If a += b` is an error. This is a BlitzLLVM extension, so it is an error in compatibility mode.
+
+There is no `%=`: `%` is the type character of an Int, so `a%=b` stores `b` in the Int `a`, just like in the original. Write `a = a Mod b`. The target can't call a function (`a(F()) += 1`), because the long form would call it twice.
+
+```blitzbasic
+;run
+score = 10
+score += 5
+score *= 2 + 1
+name$ = "Sir"
+name$ += " Robin"
+Print score
+Print name$
+```
+
+```text
+45
+Sir Robin
+```
+
 ## Control flow
 
 ```blitzbasic

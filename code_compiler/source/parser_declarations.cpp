@@ -443,6 +443,27 @@ void blitz::parser::parse_identifier_statement(ast::block& into)
 			into.push_back(std::move(node));
 			return;
 		}
+		// `a += b` is the long form `a = a + (b)`: the target is read like any other operand, in the same order.
+		static const std::pair<const char*, ast::binary::op> compound[] = {
+			{ "+=", ast::binary::op::ADD }, { "-=", ast::binary::op::SUBTRACT }, { "*=", ast::binary::op::MULTIPLY }, { "/=", ast::binary::op::DIVIDE }, { "^=", ast::binary::op::POWER },
+		};
+		for (auto const& [symbol, kind] : compound) {
+			if (!is_symbol(tk(), symbol)) {
+				continue;
+			}
+			auto op_tk = tk();
+			_program->language_extensions.push_back({ here(op_tk), std::string("The compound assignment '") + symbol + "'" });
+			auto node      = std::make_unique<ast::assign>();
+			node->where    = here(name);
+			node->compound = true;
+			auto lhs       = copy_expression(*target);
+			node->target   = std::move(target);
+			advance();
+			auto rhs    = parse_expression();
+			node->value = make_binary(op_tk, kind, std::move(lhs), std::move(rhs));
+			into.push_back(std::move(node));
+			return;
+		}
 	} catch (blitz::error const&) {
 		// Not an assignment, the command parsing below reports errors properly.
 	}

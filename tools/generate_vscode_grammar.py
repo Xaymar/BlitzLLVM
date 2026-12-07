@@ -97,7 +97,7 @@ def grammar():
             # A name with a type character is a variable, wherever it is (the others need the language server, which knows the declarations).
             "sigil_variable": {"match": r"\b(" + name + r")(?=[%#$])", "name": "variable.other.readwrite.blitzbasic"},
             "builtin": {"name": "support.function.builtin.blitzbasic", "match": "(?i)" + words(commands())},
-            "operator": {"name": "keyword.operator.blitzbasic", "match": r"<>|<=|>=|[-+*/^=<>~]"},
+            "operator": {"name": "keyword.operator.blitzbasic", "match": r"[-+*/^]=|<>|<=|>=|[-+*/^=<>~]"},
             "suffix": {"name": "storage.type.suffix.blitzbasic support.type.blitzbasic", "match": r"(?<=[A-Za-z0-9_\)])(##|%%|[%#$])"},
         },
     }

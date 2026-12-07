@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include "error.hpp"
 #include "parser_internal.hpp"
 #include "util.hpp"
@@ -704,4 +705,77 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner()
 		break;
 	}
 	throw error(token, blitz::format("Unexpected %s, expected an expression.", token.to_string().c_str()));
+}
+
+blitz::ast::expression_ptr blitz::parser::copy_expression(ast::expression const& expr)
+{
+	auto copy_base = [&](auto& to) {
+		to->where  = expr.where;
+		to->covers = expr.covers;
+	};
+	auto copy_of = [](ast::expression_ptr const& e) -> ast::expression_ptr { return e ? copy_expression(*e) : nullptr; };
+	if (auto n = dynamic_cast<ast::literal const*>(&expr)) {
+		return std::make_unique<ast::literal>(*n);
+	} else if (auto n = dynamic_cast<ast::reference const*>(&expr)) {
+		return std::make_unique<ast::reference>(*n);
+	} else if (auto n = dynamic_cast<ast::new_object const*>(&expr)) {
+		return std::make_unique<ast::new_object>(*n);
+	} else if (auto n = dynamic_cast<ast::list_end const*>(&expr)) {
+		return std::make_unique<ast::list_end>(*n);
+	} else if (auto n = dynamic_cast<ast::call const*>(&expr)) {
+		auto c         = std::make_unique<ast::call>();
+		c->name        = n->name;
+		c->type        = n->type;
+		c->struct_name = n->struct_name;
+		for (auto const& a : n->arguments) {
+			c->arguments.push_back(copy_of(a));
+		}
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::field_access const*>(&expr)) {
+		auto c    = std::make_unique<ast::field_access>();
+		c->object = copy_of(n->object);
+		c->name   = n->name;
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::index_access const*>(&expr)) {
+		auto c   = std::make_unique<ast::index_access>();
+		c->base  = copy_of(n->base);
+		c->index = copy_of(n->index);
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::list_neighbor const*>(&expr)) {
+		auto c    = std::make_unique<ast::list_neighbor>();
+		c->object = copy_of(n->object);
+		c->after  = n->after;
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::insert_expression const*>(&expr)) {
+		auto c    = std::make_unique<ast::insert_expression>();
+		c->object = copy_of(n->object);
+		c->other  = copy_of(n->other);
+		c->after  = n->after;
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::object_from_handle const*>(&expr)) {
+		auto c       = std::make_unique<ast::object_from_handle>();
+		c->type_name = n->type_name;
+		c->handle    = copy_of(n->handle);
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::unary const*>(&expr)) {
+		auto c     = std::make_unique<ast::unary>();
+		c->kind    = n->kind;
+		c->operand = copy_of(n->operand);
+		copy_base(c);
+		return c;
+	} else if (auto n = dynamic_cast<ast::binary const*>(&expr)) {
+		auto c  = std::make_unique<ast::binary>();
+		c->kind = n->kind;
+		c->lhs  = copy_of(n->lhs);
+		c->rhs  = copy_of(n->rhs);
+		copy_base(c);
+		return c;
+	}
+	throw std::logic_error("copy_expression: unknown expression");
 }
