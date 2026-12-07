@@ -581,8 +581,10 @@ loading screen, scripted frame by frame so that it plays the same every time. Ev
 crossfaded by distance with `EntityCrossFade` every frame, with model furniture, shelves of clutter (each piece a mesh of its own with one of
 64 textures), candles with flickering lights, haze and smoke (large blended sprites), and a bookcase of physics bodies that collapses. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
 them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
-| `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated): trees with
-three levels of detail, grass and flowers, rocks, logs and bushes, foxes that look around, walk and run away (three animations), insects (one particle mesh), birds heard through
+| `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated):
+generated oaks, pines, birches and dead trees (`journey_flora.bi`, 37000 to 111000 triangles each up close) with three levels of detail,
+undergrowth near the player from 16 scanned plants, stumps and rocks and generated bushes, ferns and rocks, grass and flowers, logs and
+mushrooms, foxes that look around, walk and run away (three animations), insects (one particle mesh), birds heard through
 air absorption (a low-pass filter per sound that follows its distance). It ends at the city gates.
 | `city` | A crowded medieval town: streets laid out as a maze with loops, houses on the other cells, a market square in the middle;
 walkers with skinned meshes (guards on patrol, buyers going from stall to stall, people walking the streets), stalls, taverns, and props
@@ -598,29 +600,32 @@ falls on the player (each torch a cone and a `LinePick`). It ends with the playe
 The HUD (bars, quick bar, minimap, compass, quests, messages), the inventory and the trade window are one mesh rebuilt every frame from a
 texture atlas (`journey_ui.bi`, as a Draw3D style library does), over the game state of `journey_game.bi` (items, inventory, equipment,
 experience and levels). Every segment starts from the state the segments before it would have left, so `--segments dungeon` plays the
-same as the dungeon of a full run. Audio is on by default.
+same as the dungeon of a full run. Audio is on by default. Walls, floors and bark carry three texture layers made from one height field: a normal map
+(`TextureBlend 6`), the colour and baked ambient occlusion (`JourneyMaterial` in `journey_common.bi`).
 
 [source,sh]
 ----
 python3 benchmarks/rpg.py --quick                     # 30 frames per segment at scale 0.1: does it work?
 python3 benchmarks/rpg.py                             # 1000 frames per segment, 1920x1080
 python3 benchmarks/rpg.py --segments forest,city      # some segments only
-python3 benchmarks/rpg.py --scale 2                   # twice the trees, walkers, guards, particles
+python3 benchmarks/rpg.py --scale 2                   # twice the CPU work: walkers, guards, animals, particles, physics
+python3 benchmarks/rpg.py --detail 2                  # twice the GPU work: trees, props, clutter, candles
 python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (BMP) along the way
 ----
 
 It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
-`--scale`, `--no-audio`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
+`--scale`, `--detail`, `--no-audio`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
 segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the time of the game code
 (`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
-quads...). The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
+quads...). `--scale` sizes the work of the program and `--detail` what is drawn; each segment multiplies them by its own factors
+(`HUT_CPU`, `HUT_GPU`, `FO_CPU`...), set so that on a fast desktop every segment costs about as much on the CPU as on the GPU. The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
 for `ab.py` it is also `ms_avg`, and `--metric dungeon_ms_avg` compares one segment.
 
 The random numbers come from `BenchRnd` (seeded per segment) and every step is one frame, so two runs with the same compiler give the
 same counts. Footsteps are the exception: they are spaced in real time and not counted.
 
-The people, foxes, furniture, stalls and props are glTF models in `assets/journey/`, made by `journey_assets.py` from CC0 and CC-BY
-sources (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
+The people, foxes, furniture, stalls, props and the scanned plants are glTF models in `assets/journey/`, made by
+`journey_assets.py` from CC0 and CC-BY sources (the scans from Poly Haven) (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
 comparing it with the original Blitz3D.
 
 == collision_oracle: a fixed course for the collision code
