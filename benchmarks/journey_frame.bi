@@ -47,6 +47,9 @@ Global JourneyShots$ = GetEnv$("BENCH_SHOTS")
 Global JourneyShotEvery = Int(Env$("BENCH_SHOT_EVERY", "0"))
 Dim JourneyTimes#(BenchFrames - 1)
 Dim JourneySorted#(BenchFrames - 1)
+; Per timed frame, for the slowest frames: the game code, RenderWorld on the CPU, the wait for the GPU and the GPU's time (the last
+; three with profiling).
+Dim JourneyUpd#(BenchFrames - 1), JourneyRw#(BenchFrames - 1), JourneyWait#(BenchFrames - 1), JourneyGpu#(BenchFrames - 1)
 Global JourneyFrameFile = 0
 Global JourneyScoreLog# = 0
 Global JourneyScoreCount = 0
@@ -149,14 +152,19 @@ Function JourneyRunSegment$(segment)
 			JourneyTimes(frame - warmup) = elapsed
 			total = total + elapsed
 			updates = updates + updated
+			JourneyUpd(frame - warmup) = updated : JourneyRw(frame - warmup) = 0 : JourneyGpu(frame - warmup) = -1
 			tris = tris + JourneyTrisRendered()
 			draws = draws + BenchDraws()
 			If BenchProfiling() Then
-				renderworld = renderworld + BenchProfile("RenderWorld")
-				waiting = waiting + BenchProfile("waiting for the GPU")
+				JourneyRw(frame - warmup) = BenchProfile("RenderWorld")
+				renderworld = renderworld + JourneyRw(frame - warmup)
+				JourneyWait(frame - warmup) = BenchProfile("waiting for the GPU")
+				waiting = waiting + JourneyWait(frame - warmup)
 			EndIf
 		EndIf
+		seen = BenchGpuSeen
 		BenchGpuSample frame
+		If BenchGpuSeen > seen And seen >= warmup And seen < warmup + BenchFrames Then JourneyGpu(seen - warmup) = BenchProfile("gpu frame")
 	Next
 
 	; With profiling the final picture is drawn again (untimed) until the GPU times of all timed frames are back, at most 10 seconds.
@@ -238,6 +246,8 @@ Function JourneyRunSegment$(segment)
 		Next
 		If worst >= 0 Then
 			r$ = r$ + " slow" + k + "_ms=" + (JourneyTimes(worst) / 1000) + " slow" + k + "_at=" + Int(100.0 * worst / BenchFrames)
+			r$ = r$ + " slow" + k + "_update=" + (JourneyUpd(worst) / 1000)
+			If BenchProfiling() Then r$ = r$ + " slow" + k + "_rw=" + JourneyRw(worst) + " slow" + k + "_wait=" + JourneyWait(worst) + " slow" + k + "_gpu=" + JourneyGpu(worst)
 			JourneyTimes(worst) = -1 - JourneyTimes(worst)
 		EndIf
 	Next

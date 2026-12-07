@@ -71,9 +71,21 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         print("  %-10s %s" % (s, line))
     print()
     for s in ran:
-        slow = ["%.1f ms at %d%%" % (v["%s_slow%d_ms" % (s, k)], v["%s_slow%d_at" % (s, k)]) for k in range(1, 5) if "%s_slow%d_ms" % (s, k) in v]
+        slow = []
+        for k in range(1, 5):
+            key = "%s_slow%d_" % (s, k)
+            if key + "ms" not in v:
+                continue
+            text = "%.1f ms at %d%%" % (v[key + "ms"], v[key + "at"])
+            if key + "update" in v:
+                # What that frame spent its time on: the game code, RenderWorld on the CPU, waiting for the GPU, the GPU (-1: not back).
+                parts = ["update %.1f" % v[key + "update"]]
+                if key + "rw" in v:
+                    parts += ["render %.1f" % v[key + "rw"], "wait %.1f" % v[key + "wait"], "gpu %.1f" % v[key + "gpu"] if v[key + "gpu"] >= 0 else "gpu ?"]
+                text += " (" + ", ".join(parts) + ")"
+            slow.append(text)
         if slow:
-            print("  %-10s slowest: %s" % (s, ", ".join(slow)))
+            print("  %-10s slowest: %s" % (s, "; ".join(slow)))
     print()
     print("  score       %.2f ms (%.1f fps), geometric mean of the %d segments" % (v["score_ms"], v["score_fps"], len(ran)))
     print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, detail %g, audio %s"
