@@ -21,6 +21,7 @@ Const SP_KM# = 100000.0              ; metres per unit of the system layer
 Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
 Global sp_sysok = True
+Global sp_syspre, sp_orbpre             ; a layer drawn ahead (into one pixel) before it shows, so its first frame costs nothing extra
 Global sp_world, sp_cam, sp_gcam, sp_scam, sp_ocam, sp_sys, sp_gal, sp_orb, sp_sysa, sp_gala, sp_orba, sp_light, sp_orbok
 Global SpFP#, SpFY#                  ; the frame of the journey: pitch and yaw that turn the local layer's +z into the system's
 Global SpPole, SpQX#, SpQY#, SpQZ#    ; over Arden (SpPole): the ship in the planet's frame, metres over the north pole
@@ -221,6 +222,7 @@ Function SpaceWorldCreate()
 	OrbitCreate()
 	JourneyLoading "Building the ships...", 0.5
 	ShipCreate()
+	SpWarmCreate()
 	SpDomeCreate()
 	TrailsCreate()
 	BattleCreate()
@@ -251,6 +253,7 @@ Function SpaceWorldCreate()
 	JourneyPostLayer sp_scam
 	JourneyPostLayer sp_ocam
 	JourneyPostLayer sp_cubecam
+	JourneyPostLayer sp_warmcam
 End Function
 
 ; Sets the frame of the journey: the system's direction that the local layer's +z is (pitch, yaw as RotateEntity takes them).
@@ -300,6 +303,11 @@ End Function
 
 ; The sky: the colour the frame is cleared to and the fog, from space (black, a = 0) to the sky of the planet (a = 1). Past 0.97 the
 ; far layers are hidden by it and switched off; the local camera clears the frame then.
+; A layer camera on the whole screen (shown) or on one pixel (drawn ahead).
+Function SpLayerView(cam, shown)
+	If shown Then CameraViewport cam, 0, 0, GraphicsWidth(), GraphicsHeight() Else CameraViewport cam, 0, 0, 1, 1
+End Function
+
 Function SpSky(a#, fognear#, fogfar#)
 	; Dusk: the haze of the horizon.
 	sp_skyr = 6 + 184 * a : sp_skyg = 8 + 137 * a : sp_skyb = 14 + 136 * a
@@ -315,8 +323,10 @@ Function SpSky(a#, fognear#, fogfar#)
 	EndIf
 	far = a < 0.97
 	JourneyLayerMode sp_gcam, far
-	JourneyLayerMode sp_scam, far And sp_sysok
-	JourneyLayerMode sp_ocam, far And sp_orbok
+	JourneyLayerMode sp_scam, far And (sp_sysok Or sp_syspre)
+	JourneyLayerMode sp_ocam, far And (sp_orbok Or sp_orbpre)
+	SpLayerView sp_scam, sp_sysok
+	SpLayerView sp_ocam, sp_orbok
 	If far <> sp_sky Then
 		CameraClsMode sp_cam, far = False, True
 		sp_sky = far

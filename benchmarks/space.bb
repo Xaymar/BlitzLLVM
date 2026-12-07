@@ -44,6 +44,7 @@ Include "space_terrain.bi"
 Include "space_city.bi"
 Include "space_hud.bi"
 Include "space_trails.bi"
+Include "space_warm.bi"
 
 Const JOURNEY_SEGMENTS = 7
 
@@ -248,6 +249,27 @@ Function SegmentCreate(segment)
 		JourneySceneCreate()
 		SpaceWorldCreate()
 		SpStationCreate()
+		; What the later segments show first, drawn ahead one per frame: rocks, ships, the station, trees, cars and walkers.
+		For k = 0 To 2
+			For tm = 0 To 1
+				SpWarmAdd FiModel(k, tm)
+			Next
+		Next
+		For k = 0 To 3
+			For tm = 0 To 1
+				For l = 0 To 1
+					SpWarmAdd BaModel(k, tm, l)
+				Next
+			Next
+		Next
+		SpWarmAdd sp_station
+		For k = 0 To 4
+			For l = 0 To 1
+				SpWarmAdd TeTree(k, l)
+			Next
+		Next
+		SpWarmAdd ct_car
+		SpWarmAdd ct_walker
 		FieldCreate()
 		SpPlan()
 	EndIf
@@ -335,7 +357,7 @@ Function SegmentUpdate(segment, frame, u#)
 	field_on = SpT > 1.0 And SpT < 1.9
 	battle_on = SpT > 1.75 And SpT < 3.12
 	city_on = SpT > 5.45
-	thrust# = 0.5 : TrWarp = 0 : SpHeat = 0 : SpAltitude = 0 : map# = 0 : sp_sysok = True
+	thrust# = 0.5 : TrWarp = 0 : SpHeat = 0 : SpAltitude = 0 : map# = 0 : sp_sysok = True : sp_syspre = False
 	GaCamX = GaSunX : GaCamY = GaSunY : GaCamZ = GaSunZ - 20
 
 	Select segment
@@ -377,6 +399,8 @@ Function SegmentUpdate(segment, frame, u#)
 				thrust = 1
 			EndIf
 			sp_sysok = u >= 0.86
+			; The star system is drawn ahead from the dive on, so the jump does not load it.
+			sp_syspre = u >= 0.6
 			; Out of the jump: the system layer from far behind P0 on the line of the flight, slowing down onto it.
 			j# = 9000 * (1 - SpEase((u - 0.86) / 0.14))
 			If u < 0.86 Then j = 9000
@@ -492,6 +516,7 @@ Function SegmentUpdate(segment, frame, u#)
 	SyWhere SY_ARDEN, SpT
 	dx# = SpSX - SyKX : dy# = SpSY - SyKY : dz# = SpSZ - SyKZ
 	sp_orbok = dx * dx + dy * dy + dz * dz < 1500 * 1500
+	sp_orbpre = dx * dx + dy * dy + dz * dz < 3000 * 3000
 	fogfar# = 0
 	If SpPole Then
 		If segment >= 5 Then SpOverArden()
@@ -545,6 +570,7 @@ Function SegmentUpdate(segment, frame, u#)
 	If segment <> 5 Then TerrainHeat 0
 	CityUpdate city_on, frame
 	ShipUpdate thrust
+	SpWarmStep()
 	; Vapour off the wing tips in the thick air, when fast.
 	TrVapour = 0
 	If SpPole Then TrVapour = SpClamp01((30000 - SpQY) / 10000) * SpClamp01(SpSpeed / 15) * 0.8
