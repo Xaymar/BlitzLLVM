@@ -51,7 +51,7 @@ End Function
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Textures made in code. ClearWorld frees them with the scene, so every scene makes the ones it uses.
 
-Const TEX_GRASS = 1, TEX_BARK = 2, TEX_LEAVES = 3, TEX_BRICK = 4, TEX_WATER = 5, TEX_PARTICLE = 6, TEX_ROCK = 7, TEX_METAL = 8
+Const TEX_GRASS = 1, TEX_BARK = 2, TEX_LEAVES = 3, TEX_BRICK = 4, TEX_WATER = 5, TEX_PARTICLE = 6, TEX_ROCK = 7, TEX_METAL = 8, TEX_STONE = 9
 
 Function JourneyClamp(v)
 	If v < 0 Then Return 0
@@ -94,6 +94,18 @@ Function JourneyTexture(kind, size)
 					Else
 						c = JourneyRGB(130 + n * 60, 55 + n * 30, 40 + n * 20)
 					EndIf
+				Case TEX_STONE
+					; Grey bricks (the bond of TEX_BRICK) with patches of moss.
+					row = y / (size / 8)
+					off = (row And 1) * (size / 8)
+					m# = JourneyNoise(x * k * 3 + 20, y * k * 3 + 40)
+					If (y Mod (size / 8)) < 2 Or ((x + off) Mod (size / 4)) < 2 Then
+						c = JourneyRGB(80, 84, 76)
+					ElseIf m > 0.7 Then
+						c = JourneyRGB(75 + n * 30, 92 + n * 40, 55 + n * 20)
+					Else
+						c = JourneyRGB(105 + n * 50, 108 + n * 50, 102 + n * 45)
+					EndIf
 				Case TEX_WATER
 					c = JourneyRGB(20 + n * 40, 70 + n * 60, 100 + n * 80)
 				Case TEX_PARTICLE
@@ -116,7 +128,7 @@ End Function
 ; Materials of three layers from one height field: a normal map (blend 6, per pixel lighting) on layer 0, the colour of JourneyTexture
 ; on layer 1 and baked ambient occlusion (darker in the grooves) on layer 2. No shaders of our own: what multitexturing can do. Made
 ; once per segment and kind (ClearWorld frees them, JourneyFreeCommon forgets them).
-Const JOURNEY_KINDS = 8
+Const JOURNEY_KINDS = 9
 Dim JourneyMatTex(JOURNEY_KINDS, 2), JourneyMatSize(JOURNEY_KINDS)
 Dim JourneyHeight#(255, 255)
 
@@ -127,7 +139,7 @@ Function JourneyHeightAt#(kind, x, y, size)
 		Case TEX_BARK
 			s# = Abs(Sin(x * 360.0 / size * 4 + n * 90))
 			Return s * 0.75 + n * 0.25
-		Case TEX_BRICK
+		Case TEX_BRICK, TEX_STONE
 			row = y / (size / 8)
 			off = (row And 1) * (size / 8)
 			If (y Mod (size / 8)) < 2 Or ((x + off) Mod (size / 4)) < 2 Then Return 0.1
@@ -546,12 +558,13 @@ End Function
 
 Const PATH_KEYS = 96
 Dim PathU#(PATH_KEYS - 1), PathX#(PATH_KEYS - 1), PathY#(PATH_KEYS - 1), PathZ#(PATH_KEYS - 1), PathYaw#(PATH_KEYS - 1), PathPitch#(PATH_KEYS - 1)
-Global PathCount
+Global PathCount, PathLinear
 Global PathSpeed#, PathLastX#, PathLastZ#
 
 Function PathClear()
 	PathCount = 0
 	PathSpeed = 0
+	PathLinear = False
 End Function
 
 Function PathKey(u#, x#, y#, z#, yaw#, pitch#)
@@ -575,7 +588,8 @@ Function PathApply(ent, u#)
 	Else
 		t# = (u - PathU(i)) / (PathU(i + 1) - PathU(i))
 	EndIf
-	t = t * t * (3 - 2 * t)
+	; Eased between keys (a stop at every key), or with PathLinear at an even speed through them.
+	If PathLinear = False Then t = t * t * (3 - 2 * t)
 	j = i + 1
 	If j >= PathCount Then j = i
 	x# = PathX(i) + (PathX(j) - PathX(i)) * t

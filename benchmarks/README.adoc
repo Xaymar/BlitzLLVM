@@ -591,8 +591,10 @@ air absorption (a low-pass filter per sound that follows its distance). It ends 
 walkers with skinned meshes (guards on patrol, buyers going from stall to stall, people walking the streets), stalls, taverns, and props
 and carts against the house walls,
 reverb and an echo in the alley, a trade window. It ends at a sewer grate.
-| `sewer` | Light shafts through gratings: a second camera renders the sky into a texture every frame. The water is a 2D wave simulation on
-the CPU, written into its mesh every frame (`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
+| `sewer` | A maze: six vaulted tunnels joined by chambers with a pool, bridges and side tunnels to dead ends, walls of grey brick
+panels (carved up close like the dungeon's, mossier towards the water). Light shafts through gratings: a second camera renders the sky
+into a texture every frame. The water of the route is one 2D wave simulation on the CPU, written into its mesh every frame
+(`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
 | `dungeon` | Rooms and corridors on a 64 x 64 grid with walls of single bricks (carved up close, plain farther out, crossfaded
 like the boards of the hut), torches on the walls of which the nearest eight get a light, guards that walk between
 rooms on paths found with A* (binary heap) and look for the player: a view cone, a `LinePick` from their eyes and how much torch light

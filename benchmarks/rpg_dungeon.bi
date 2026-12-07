@@ -315,12 +315,18 @@ End Function
 
 ; The panel of the wall from a to b (front nx, nz).
 Function DgPanel(ax#, az#, bx#, bz#, nx#, nz#)
+	variant = JourneyRndInt(0, DG_PANELKINDS - 1)
+	DgPanelAt DgPanelMesh(variant, 0), DgPanelMesh(variant, 1), ax, az, bx, bz, nx, nz, 0
+End Function
+
+; A panel of copies of the meshes m0 (carved) and m1 (plain) on the wall from a to b (front nx, nz), its foot at y. The sewer uses
+; it with its own bricks.
+Function DgPanelAt(m0, m1, ax#, az#, bx#, bz#, nx#, nz#, y#)
 	pn.DungeonPanel = New DungeonPanel
 	pn\ax = ax : pn\az = az : pn\bx = bx : pn\bz = bz
-	variant = JourneyRndInt(0, DG_PANELKINDS - 1)
 	For l = 0 To 1
-		e = CopyEntity(DgPanelMesh(variant, l))
-		PositionEntity e, (ax + bx) / 2, 0, (az + bz) / 2
+		If l = 0 Then e = CopyEntity(m0) Else e = CopyEntity(m1)
+		PositionEntity e, (ax + bx) / 2, y, (az + bz) / 2
 		RotateEntity e, 0, ATan2(-nx, nz), 0
 		HideEntity e
 		pn\lod[l] = e
