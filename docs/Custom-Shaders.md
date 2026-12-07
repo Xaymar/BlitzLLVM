@@ -29,7 +29,7 @@ Blitz3D has none of these commands, so nothing changes for existing programs.
 - **Cameras**: `SetCameraBuffer`, `RenderCamera`, the camera view and projection matrices, clip planes and stencil, all merged.
 - **Math types** (#587): `FloatVector4` and `FloatMatrix4x4` (and the other sizes) are how values are handed to shaders.
 - **Vertex format** (`docs/Vertex-Format.md`): the 32 byte main vertex and the optional 16 byte second set. User vertex shaders read
-  those attributes, they do not define their own vertex layout (see the questions).
+  those, plus vertex attributes of their own in a third stream (see "Vertex attributes" below).
 - **Draw batching**: per-draw data already lives in a storage buffer indexed by the instance index, so draws with the same pipeline,
   textures and buffers merge into one instanced call. Custom shaders keep that.
 
@@ -197,6 +197,52 @@ parameters do merge. (Merging across textures would need bindless textures or te
 A texture that is also a target of the camera that is drawing (reading and writing the same image) is a runtime error in debug builds and
 draws undefined pixels otherwise, which is what every backend does.
 
+### Vertex attributes
+
+Some effects need data per vertex that the fixed vertex does not have: how far a blade of grass bends from its root, a phase for wind, a
+second colour, a direction of flow, a blend weight between two shapes (decided 7 Dec 2026). A surface can carry up to four attributes
+of its own per vertex, each a `float4`, in a third stream next to the main vertex and the second set.
+
+A shader names the attributes it reads by their slot:
+
+```hlsl
+BB_VERTEX_ATTRIBUTES(A)
+    A(float4, bend, 0)    // x: how far from the root, y: phase of the wind
+    A(float4, flow, 1)
+BB_END_VERTEX_ATTRIBUTES
+
+void bb_user_vertex(inout BB_VertexData v)
+{
+    float sway = sin(bb_time() * 2.0 + bb_attribute(bend).y) * bb_attribute(bend).x;
+    v.position.x += sway * bb_param(strength);
+}
+```
+
+| Command | What it does |
+|---|---|
+| `SurfaceAttributes surface, count` | Gives the surface `count` attribute slots (0 to 4) for every vertex, all zero to start with. 0 removes them. |
+| `GetSurfaceAttributes%(surface)` | How many it has. |
+| `VertexAttribute surface, vertex, slot, x#, y#=0, z#=0, w#=0` | Sets one attribute of one vertex. |
+| `VertexAttributeX#(surface, vertex, slot)` (and `Y`, `Z`, `W`) | Reads it back. |
+| `VertexAttributesFromBank surface, slot, bank, offset, first=0, count=-1` | Copies 16 bytes per vertex (four floats) from a bank into one slot, for many vertices at once. |
+| `VertexAttributesToBank surface, slot, bank, offset, first=0, count=-1` | The other way. |
+
+- **Layout.** The stream holds the slots of a vertex next to each other, 16 bytes each, with the stride rounded up to 16, 32 or 64 (three
+  slots take 64, like the vertex rule of `docs/Vertex-Format.md`), in memory aligned to 64 bytes. It sits in the same GPU buffer as the
+  vertices of the surface, after the second set, at a 64 byte offset, the way the second set does today.
+- **Binding.** Vertex inputs at locations 5 to 8 (D3D11 semantics `BBATTR0` to `BBATTR3`). A shader that reads a slot the surface does
+  not have gets zeros: such surfaces bind the shared stride-0 buffer of zeros, as surfaces without a second set do now. So a shader works on
+  any mesh and draws without effect where the data is missing, instead of failing.
+- **Meshes.** `AddVertex` adds zeros; `AddTriangle`, `UpdateNormals`, `FlipMesh`, `ScaleMesh` and the like leave attributes alone;
+  `CopyMesh`, `CopyEntity` and `AddMesh` copy them (`AddMesh` into a surface with fewer slots adds slots). Picking, collisions and physics
+  ignore them. Clipping of long triangles carries them over like the other values. Bones move the position and normal, not attributes.
+- **Loaders.** glTF custom attributes named `_ATTR0` to `_ATTR3` (the glTF way to name application attributes) fill the slots; other
+  formats have none. `SaveMesh` formats that cannot hold them leave them out.
+- **Cost.** Surfaces without attributes pay nothing. With attributes, 16 to 64 more bytes per vertex and one more vertex binding.
+- **Batching.** The attributes are part of the surface's buffer, so they change nothing about which draws merge.
+
+Formats other than `float4` (half floats, bytes) can come later if memory matters; the slot commands would stay the same.
+
 ### Refraction and reflection
 
 Water, glass and heat haze need what is behind the surface. Two built-in functions give it to a fragment function:
@@ -255,6 +301,7 @@ The shader reads its inputs through its own textures and parameters (`SetShaderT
 | | Vulkan | OpenGL 4.3 | Direct3D 11 |
 |---|---|---|---|
 | Compiling | glslang in `blitzshaders`, user source plus the Vulkan prelude and the runtime's entry points | the same text with the OpenGL prelude, `glShaderSource` | the same text with the D3D11 prelude, `D3DCompile`, disk cache |
+| Vertex attributes | vertex binding 2 (stride 16, 32 or 64, or 0 for the zeros) | binding 2 of the VAO, `glBindVertexBuffer` | input slot 3 (slots 0 to 2 are the vertex, the 2D ramp and the second set) with `BBATTR0` to `BBATTR3` |
 | Parameters of shaders and instances | storage buffer, indexed by draw | SSBO | `StructuredBuffer` |
 | User textures | descriptor set of the draw (a second set next to the layer set) | texture units after the layers | `t` registers after the layers, from the prelude's table |
 | MRT | dynamic rendering with up to 4 attachments, one write mask per attachment | FBO with `glDrawBuffers`, `glColorMaski` | up to 4 RTVs, blend state with `IndependentBlendEnable` |
@@ -325,6 +372,8 @@ The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits 
 2. Parameters and shader instances: `BB_PARAMETERS`, `CreateShaderInstance` and the rest, the `Set*Shader*` commands, the per-draw
    block in the storage buffer; batching test with the `Stats3D(1000)` counters.
 3. Shader textures.
+3b. Vertex attributes: `SurfaceAttributes`, `VertexAttribute` and the bank commands, the third stream in the three backends, glTF
+   `_ATTR0` to `_ATTR3`. Needs physical-machine numbers for a mesh with and without attributes.
 4. Refraction: `bb_scene_color`, `bb_scene_depth` and the copy after the opaque draws. Needs physical-machine numbers for the
    cost of the copy.
 5. MRT and depth targets.
@@ -350,7 +399,5 @@ or brush that needs values of its own gets its own shader instance; there are no
 ## Open questions
 
 1. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
-2. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
-   want user-defined vertex attributes per surface (an extra stream filled by new `VertexAttribute` commands)? That would be its own design.
-3. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
+2. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
    (`CameraShader camera, shader` running after the camera draws)?
