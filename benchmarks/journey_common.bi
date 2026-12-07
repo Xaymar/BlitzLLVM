@@ -499,6 +499,15 @@ Function JourneyHazeStep(ps.JourneyPs, cam, radius#, y0#, y1#)
 		For k = 1 To ps\cap / 300 + 1
 			JourneyPsEmit ps, 1, x + BenchRnd(-radius, radius), BenchRnd(y0, y1), z + BenchRnd(-radius, radius), 0.003, 0.0005
 		Next
+		; The haze moves with the camera: a particle that falls more than radius behind on x or z wraps around to the other side,
+		; so the camera never walks out of it (they live 300 frames, far longer than it takes to walk through them).
+		For n = 0 To ps\cap - 1
+			i = ps\base + n
+			If JourneyPx(i) - x > radius Then JourneyPx(i) = JourneyPx(i) - 2 * radius
+			If JourneyPx(i) - x < -radius Then JourneyPx(i) = JourneyPx(i) + 2 * radius
+			If JourneyPz(i) - z > radius Then JourneyPz(i) = JourneyPz(i) - 2 * radius
+			If JourneyPz(i) - z < -radius Then JourneyPz(i) = JourneyPz(i) + 2 * radius
+		Next
 		JourneyPsUpdate ps, cam
 	Next
 End Function

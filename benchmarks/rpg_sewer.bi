@@ -581,11 +581,12 @@ Function SewerCreate()
 		SewerWorld w\x, w\z
 		JourneyFace w\ent, se_wdx * Sgn(w\speed), se_wdz * Sgn(w\speed), 0
 	Next
-	; Mist over the water near the player: large, faint sprites, so their cost is overdraw. Already there when the segment starts.
+	; Mist over the water near the player: large, faint sprites, so their cost is overdraw. Already there when the segment starts; they
+	; live 150 frames, so that the mist keeps up with the player (made from -10 to +30 along the route around them).
 	se_camz = 0
-	se_mist = JourneyPsCreate(Int(900 * JourneyDetail * SE_GPU) + 20, JourneyTexture(TEX_PARTICLE, 64), 1, 600, 2.2, 0.002, 0, 150, 156, 150)
+	se_mist = JourneyPsCreate(Int(900 * JourneyDetail * SE_GPU) + 20, JourneyTexture(TEX_PARTICLE, 64), 1, 150, 2.2, 0.002, 0, 150, 156, 150)
 	se_mist\alpha = 0.05 : se_mist\fadein = True
-	For f = 1 To 600
+	For f = 1 To 150
 		SewerMist()
 	Next
 	se_splash = JourneyPsCreate(Int(16000 * JourneyScale * SE_CPU) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
@@ -642,7 +643,7 @@ End Function
 
 ; Mist over the water around the player, from a little behind to far ahead on the route.
 Function SewerMist()
-	For k = 1 To se_mist\cap / 600 + 1
+	For k = 1 To se_mist\cap / 150 + 1
 		z# = se_camz + BenchRnd(-10, 30)
 		x# = BenchRnd(-3, 3) : y# = BenchRnd(-0.2, 1.2)
 		; None beyond the ends of the route (as many draws of the random numbers either way).
