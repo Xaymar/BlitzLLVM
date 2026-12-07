@@ -28,7 +28,7 @@ Returns the first characters of a string. Asking for more characters than there 
 
 ## Differences
 
-* Counts characters, not bytes: `ä` or `€` is one character. [ByteLeft](ByteLeft) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes, so cutting inside a character leaves a part of it. [StringLeft](StringLeft) counts characters. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
@@ -44,7 +44,7 @@ hello
 
 ## Related Commands
 
-[ByteLeft](ByteLeft) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Instr](Instr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Len](Len) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Instr](Instr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Len](Len) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [StringLeft](StringLeft) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

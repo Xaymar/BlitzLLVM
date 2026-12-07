@@ -25,7 +25,7 @@ CodePoint:Int32 string:String
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Returns the Unicode code point of the first character of a string. [Char](Char) does the opposite. Unlike [Asc](Asc), which gives the Windows-1252 code of the characters the original had, it gives the Unicode code point of every character.
+Returns the Unicode code point of the first character of a string. [Char](Char) does the opposite. Unlike [Asc](Asc), which gives the first byte, it gives the Unicode code point of the first character.
 
 ## Differences
 
@@ -40,7 +40,7 @@ Print Asc("€")
 
 ```text
 8364
-128
+226
 ```
 
 ## Related Commands

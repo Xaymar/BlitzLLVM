@@ -29,7 +29,7 @@ Returns a piece from the middle of a string. The first character is number 1. Wi
 
 ## Differences
 
-* Counts characters, not bytes: `ä` or `€` is one character. [ByteMid](ByteMid) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes. [StringMid](StringMid) counts characters. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
@@ -45,7 +45,7 @@ llo
 
 ## Related Commands
 
-[ByteMid](ByteMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Lower](Lower) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [LSet](LSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[Lower](Lower) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [LSet](LSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [StringMid](StringMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

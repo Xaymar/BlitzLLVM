@@ -17,17 +17,17 @@ Asc:Int32 string:String
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `string` | In | String | required | The text. Only its first character counts. |
+| `string` | In | String | required | The text. Only its first byte counts. |
 
-**Returns:** The code of the character, as [Chr](Chr) takes it: its Windows-1252 code (0 to 255) where Windows-1252 has the character, so `Asc("€")` is 128 like in the original, and its Unicode code point otherwise (`Asc("Ж")` is 1046). -1 if the string is empty.
+**Returns:** The byte, 0 to 255, or -1 if the string is empty.
 
 ## Description
 
-Returns the character code of the first character of a string. It is the opposite of [Chr](Chr).
+Returns the first byte of a string, like the original. It is the opposite of [Chr](Chr).
 
 ## Differences
 
-* Characters that the original had give the same codes; the others give their Unicode code point. A byte of a string that is not UTF-8 (text from an old file in Windows-1252) is the character Windows-1252 has for it. [CodePoint](CodePoint) gives the Unicode code point for every character, [ByteAsc](ByteAsc) a byte of the UTF-8. With `--compatibility` strings are Windows-1252 bytes like in the original.
+* Strings hold UTF-8, so for a character from 128 up it is the first of its 2 to 4 bytes: `Asc("ä")` is 195. Taking a string apart with [Mid](Mid) and Asc and putting it together with [Chr](Chr) gives the same bytes again. [CodePoint](CodePoint) gives the Unicode code point of the first character. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
@@ -43,7 +43,7 @@ Print Asc("BCD")
 
 ## Related Commands
 
-[Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [ByteAsc](ByteAsc) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
+[Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Char](Char) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

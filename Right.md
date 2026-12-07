@@ -28,7 +28,7 @@ Returns the last characters of a string. Asking for more characters than there a
 
 ## Differences
 
-* Counts characters, not bytes: `ä` or `€` is one character. [ByteRight](ByteRight) counts bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes, so cutting inside a character leaves a part of it. [StringRight](StringRight) counts characters. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
@@ -42,7 +42,7 @@ lo
 
 ## Related Commands
 
-[ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Mid](Mid) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [RSet](RSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[Mid](Mid) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Replace](Replace) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [RSet](RSet) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [StringRight](StringRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

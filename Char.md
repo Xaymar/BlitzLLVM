@@ -25,7 +25,7 @@ Char:String codepoint:Int32
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Returns the one-character string for a Unicode code point. [CodePoint](CodePoint) does the opposite. Unlike [Chr](Chr), codes 128 to 255 are the Unicode characters with these numbers, not the ones of Windows-1252: `Char(128)` is the control character U+0080, and `€` is `Char(8364)`.
+Returns the one-character string for a Unicode code point. [CodePoint](CodePoint) does the opposite. Unlike [Chr](Chr), which gives a single byte for 0 to 255, it gives the UTF-8 of the character for every code: `Char(228)` is `ä` (2 bytes), `Char(8364)` is `€`.
 
 ## Differences
 
@@ -35,7 +35,7 @@ Returns the one-character string for a Unicode code point. [CodePoint](CodePoint
 
 ```blitzbasic
 Print Char(8364) + " " + Char($1F600)
-Print Len(Char(8364))
+Print StringLength(Char(8364))
 ```
 
 ```text
@@ -45,7 +45,7 @@ Print Len(Char(8364))
 
 ## Related Commands
 
-[ByteMid](ByteMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Chr](Chr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [CodePoint](CodePoint) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
+[Asc](Asc) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Chr](Chr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [CodePoint](CodePoint) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

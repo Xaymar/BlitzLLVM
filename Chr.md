@@ -17,17 +17,17 @@ Chr:String ascii:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `ascii` | In | Int32 | required | The Windows-1252 code (0 to 255) or the Unicode code point (256 and up) of the character. |
+| `ascii` | In | Int32 | required | The byte (0 to 255), or the Unicode code point (256 and up) of a character. |
 
-**Returns:** A string with a single character.
+**Returns:** A string with that byte, or with the character in UTF-8.
 
 ## Description
 
-Returns the one-character string for a character code. [Asc](Asc) does the opposite. Codes 0 to 255 are the characters of Windows-1252 like in the original (`Chr(228)` is `ä`, `Chr(128)` is `€`), and codes from 256 up are Unicode code points (`Chr($1F600)` is an emoji).
+Returns a string of one byte for a code from 0 to 255, like the original. [Asc](Asc) does the opposite. Codes from 256 up are Unicode code points (`Chr($1F600)` is an emoji), which the original cut to their last byte.
 
 ## Differences
 
-* The string holds UTF-8, so a character from 128 up takes 2 to 4 bytes, where the original had one byte; [Len](Len), [Mid](Mid) and [Asc](Asc) still count it as one character. Codes from 256 up, which the original cut to their last byte, give the Unicode character. [Char](Char) takes every code as a Unicode code point. With `--compatibility` strings are Windows-1252 bytes like in the original.
+* Strings hold UTF-8, so a byte from 128 up alone is not a character of UTF-8; text output, fonts and the system show it as the character Windows-1252 has for it (`Chr(228)` shows as `ä`, but is not equal to the literal `"ä"`, which is two bytes). [Char](Char) gives the UTF-8 character for every code point. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
@@ -41,7 +41,7 @@ Hi
 
 ## Related Commands
 
-[ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Char](Char) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [CodePoint](CodePoint) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[Bin](Bin) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Char](Char) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [CodePoint](CodePoint) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
 
 <div align="center">
 

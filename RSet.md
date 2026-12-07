@@ -28,7 +28,7 @@ Makes a string exactly `size` characters long by padding it with spaces on the l
 
 ## Differences
 
-* Counts characters, not bytes: `ä` or `€` is one character. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* Counts bytes like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes. With `--compatibility` strings are Windows-1252 like in the original.
 
 ## Examples
 
