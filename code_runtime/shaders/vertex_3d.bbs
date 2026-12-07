@@ -48,7 +48,6 @@ BB_MAIN
 	float4 extra    = BB_ENTITY(instance, 7);
 	float4 texgen   = BB_ENTITY(instance, 8);
 	float4 slots    = BB_ENTITY(instance, 9);
-	float4 soft     = BB_ENTITY(instance, 10);
 
 	float4 local  = float4(in_position, 1.0);
 	float3 world  = float3(dot(row0, local), dot(row1, local), dot(row2, local));
@@ -65,12 +64,8 @@ BB_MAIN
 	}
 #endif
 
-	// soft.z is the place of the entity among the see-through ones (0 far, 1 near) and soft.w the places per unit of distance between the
-	// nearest and the farthest of them. The place of a fragment is soft.z - soft.w * depth: the entity's own place plus how much nearer
-	// or farther the fragment is than the entity's origin, so that entities that pass through one another weigh per pixel.
-	float4 origin = BB_MUL(scene_view_projection, float4(row0.w, row1.w, row2.w, 1.0));
-	v_soft        = float4(soft.x, soft.y, soft.z + soft.w * origin.w, soft.w);
-	v_mask        = mask;
+	// The fragment shader reads what is the same for the whole entity from bb_entities itself.
+	v_instance = uint(instance);
 
 	// With EntityLighting 1 (extra.w) the fragment shader lights the entity, except if it is flat shaded: that keeps the lighting of its
 	// first vertex.
@@ -91,16 +86,12 @@ BB_MAIN
 	v_specular          = specular;
 	v_specular_flat     = specular;
 	v_normal            = n;
-	v_params            = params;
-	v_lights            = slots;
-	v_per_pixel         = extra.w;
 
 	// The coordinates of the first texture, and where a cube map looks.
 	v_uv = bb_texture_coordinates(in_uv, in_uv2, uv_place, extra, texgen, n, world, eye, v_look);
 
-	// The texture layers after the first make their coordinates in the fragment shader from both sets, and what the layers are.
-	v_uvs    = float4(in_uv, in_uv2);
-	v_layers = BB_ENTITY(instance, 11);
+	// The texture layers after the first make their coordinates in the fragment shader from both sets.
+	v_uvs = float4(in_uv, in_uv2);
 	// The depth along the view axis and the world position, for the fog, which the fragment shader takes care of.
 	v_depth = float4(clip.w, world);
 }

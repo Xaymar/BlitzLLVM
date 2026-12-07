@@ -47,7 +47,7 @@
 #endif
 BB_STAGE_IO
 
-// The textures are arrays with a layer for each frame (the layer is v_soft.y for the first one). The first is set 0 binding 0, the layers
+// The textures are arrays with a layer for each frame (the layer is entity vector 10 y for the first one). The first is set 0 binding 0, the layers
 // after it bindings 1 to 7, and what each layer is is in the buffer at set 2 binding 1 (see bb_layer).
 BB_TEXTURE2D_ARRAY(bb_texture, 0, 0)
 BB_TEXTURE2D_ARRAY(bb_layer_1, 0, 1)
@@ -183,13 +183,34 @@ float bb_linear_depth(float d)
 	return perspective + (orthographic - perspective) * scene_projection.z;
 }
 
+#if (BB_OIT == 1) || (BB_OIT == 4)
+// The place of a fragment among the see-through entities (0 far, 1 near). soft is entity vector 10: z is the place of the entity and w
+// the places per unit of distance between the nearest and the farthest of them. The place of the fragment is the entity's own place
+// plus how much nearer or farther the fragment is than the entity's origin, so that entities that pass through one another weigh per
+// pixel.
+float bb_transparent_rank(int instance, float4 soft, float depth)
+{
+	float4 at     = float4(BB_ENTITY(instance, 0).w, BB_ENTITY(instance, 1).w, BB_ENTITY(instance, 2).w, 1.0);
+	float4 origin = BB_MUL(scene_view_projection, at);
+	return soft.z - soft.w * (depth - origin.w);
+}
+#endif
+
 BB_MAIN
 {
 	float3 lows  = float3(bb_color_low, bb_color_low, bb_color_low);
 	float3 highs = float3(bb_color_high, bb_color_high, bb_color_high);
-	float2 uv    = bb_cube_sheet_uv(v_uv, v_look);
-	float4 t     = BB_SAMPLE(bb_texture, float3(uv, v_soft.y));
-	float4 mask  = v_mask;
+	// What is the same for the whole entity (see scene_3d.bbs).
+	int    instance = int(v_instance);
+	float4 params   = BB_ENTITY(instance, 4);
+	float4 mask     = BB_ENTITY(instance, 6);
+	float4 extra    = BB_ENTITY(instance, 7);
+	float4 slots    = BB_ENTITY(instance, 9);
+	float4 soft     = BB_ENTITY(instance, 10);
+	float4 layers   = BB_ENTITY(instance, 11);
+
+	float2 uv = bb_cube_sheet_uv(v_uv, v_look);
+	float4 t  = BB_SAMPLE(bb_texture, float3(uv, soft.y));
 	// A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
 	// color is divided by the alpha again right after it was filtered, so everything after this sees the color as it is in any other
 	// texture, and filtering averaged premultiplied texels, so no dark fringes come from it.
@@ -233,8 +254,8 @@ BB_MAIN
 	// are lit by their first vertex as before). The color is limited as the vertex shader does it.
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
 	float  pixel_spec  = 0.0;
-	if ((v_per_pixel > 0.5) && (flat_shaded < 0.5)) {
-		bb_light(world, bent_unit, scene_eye.xyz, v_params, v_lights, pixel_light, pixel_spec);
+	if ((extra.w > 0.5) && (flat_shaded < 0.5)) {
+		bb_light(world, bent_unit, scene_eye.xyz, params, slots, pixel_light, pixel_spec);
 	}
 	color    = float4(clamp(color.xyz * pixel_light, lows, highs), color.w);
 	specular = specular + pixel_spec;
@@ -275,12 +296,12 @@ BB_MAIN
 	float alpha      = result.w + (color.w - result.w) * no_texture;
 	alpha            = alpha + (dotted - alpha) * bb_is_code(blend_code, 3.0);
 
-	// The textures after the first: v_layers.x is the place of the first in the buffer of layers and v_layers.y how many there are.
+	// The textures after the first: layers.x is the place of the first in the buffer of layers and layers.y how many there are.
 	if (bb_layers_on) {
 		float3 unit  = bent_unit;
 		float3 eye   = scene_eye.xyz;
-		int    first = int(v_layers.x);
-		float  count = v_layers.y;
+		int    first = int(layers.x);
+		float  count = layers.y;
 		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, unit, world, eye, v_uvs, lows, highs);
 		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, unit, world, eye, v_uvs, lows, highs);
 		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, unit, world, eye, v_uvs, lows, highs);
@@ -298,8 +319,8 @@ BB_MAIN
 		discard;
 	}
 	// EntityCrossFade: two linked entities share a 4 x 4 Bayer pattern on the screen. The first keeps the pixels whose threshold is at least
-	// t (v_layers.z = t), the second the others (v_layers.z = -t), so every pixel is drawn by exactly one of them; 0 is no crossfade.
-	float crossfade = v_layers.z;
+	// t (layers.z = t), the second the others (layers.z = -t), so every pixel is drawn by exactly one of them; 0 is no crossfade.
+	float crossfade = layers.z;
 	if (crossfade != 0.0) {
 		float2 p         = floor(BB_FRAG_COORD.xy);
 		float2 lo        = p - 2.0 * floor(p * 0.5);
@@ -313,12 +334,12 @@ BB_MAIN
 		}
 	}
 	// SpriteDepthFade (blended sprites, so never in the solid shader): they fade out where they get close to what is behind them, the
-	// distance between the depth buffer (what was drawn before the sprites) and the sprite, as a part of the distance asked for (v_soft.x).
+	// distance between the depth buffer (what was drawn before the sprites) and the sprite, as a part of the distance asked for (soft.x).
 	float fade = 1.0;
-	if (v_soft.x > 1e-4) {
+	if (soft.x > 1e-4) {
 		int2  pixel       = int2(int(BB_FRAG_COORD.x), int(BB_FRAG_COORD.y));
 		float scene_depth = BB_FETCH(bb_scene_depth, pixel, 0).x;
-		fade              = clamp((bb_linear_depth(scene_depth) - bb_linear_depth(BB_FRAG_COORD.z)) / v_soft.x, 0.0, 1.0);
+		fade              = clamp((bb_linear_depth(scene_depth) - bb_linear_depth(BB_FRAG_COORD.z)) / soft.x, 0.0, 1.0);
 	}
 	alpha = alpha * fade;
 #endif
@@ -343,7 +364,7 @@ BB_MAIN
 	}
 	float along_s = BB_FRAG_COORD.x * 0.06711056 + BB_FRAG_COORD.y * 0.00583715;
 	float noise_s = frac(52.9829189 * frac(along_s));
-	float rank_s  = v_soft.z - v_soft.w * v_depth.x;
+	float rank_s  = bb_transparent_rank(instance, soft, v_depth.x);
 	float pick    = frac(noise_s + rank_s * 271.3);
 	int   slot    = int(floor(pick * float(BB_SLOTS)));
 	BB_SAMPLE_MASK = 1 << slot;
@@ -428,12 +449,12 @@ BB_MAIN
 #elif BB_OIT == 1
 	// The weight favors what is near by where the entity is among the see-through ones, which are drawn from far to near: it is 1 for the
 	// nearest and halves with every 1 / 11 of the way back. The place of a fragment is the entity's place plus how much nearer or farther it
-	// is than the entity's origin (see the vertex shader), so that entities that pass through one another weigh per pixel. A nearly
+	// is than the entity's origin (see bb_transparent_rank), so that entities that pass through one another weigh per pixel. A nearly
 	// see-through fragment barely hides what is behind it, so it must not take the front either (#947): its place is scaled by
 	// min(1, 4 * alpha)^3. Blending by the fixed function limits the color and alpha that are drawn to 0 .. 1, which a float target does not.
 	float3 rgb_o      = clamp(rgb, 0.0, 1.0);
 	float  a_o        = clamp(alpha, 0.0, 1.0);
-	float  rank_o     = clamp(v_soft.z - v_soft.w * v_depth.x, 0.0, 1.1);
+	float  rank_o     = clamp(bb_transparent_rank(instance, soft, v_depth.x), 0.0, 1.1);
 	float  steep      = min(a_o * 4.0, 1.0);
 	rank_o            = rank_o * (steep * (steep * steep));
 	float  weighted   = a_o * exp2((rank_o - 1.0) * 11.0);
