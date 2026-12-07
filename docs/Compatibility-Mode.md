@@ -187,7 +187,8 @@ driver quirks; behaviour that is undefined in the original (decided: UB is not c
 ## blitz-recompiler
 
 The recompiler builds its output in compatibility mode by default (Xaymar, 4 Dec 2026), with `--no-compatibility` as a
-way out. The improvements under *Improvements that stay* stay for it too.
+way out. Done in [#1050](https://github.com/Xaymar/BlitzLLVM/pull/1050): the IR calls `bb_set_compatibility(1)` and blitzcc gets
+`--compatibility`. The improvements under *Improvements that stay* stay for it too.
 
 ## What else needs to know
 
