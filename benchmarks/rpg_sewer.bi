@@ -395,7 +395,7 @@ Function SewerRender()
 	CameraProjMode se_skycam, 0
 	CameraProjMode se_camera, 1
 	se_passes = se_passes + 1
-	RenderWorld
+	JourneyPostRender()
 End Function
 
 Function SewerResult$()

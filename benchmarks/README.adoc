@@ -616,12 +616,17 @@ python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (lossles
 ----
 
 It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
-`--scale`, `--detail`, `--no-audio`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
+`--scale`, `--detail`, `--no-audio`, `--no-post`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
 segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the time of the game code
 (`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
 quads...). `--scale` sizes the work of the program and `--detail` what is drawn; each segment multiplies them by its own factors
 (`HUT_CPU`, `HUT_GPU`, `FO_CPU`...), set so that on a fast desktop every segment costs about as much on the CPU as on the GPU. The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
 for `ab.py` it is also `ms_avg`, and `--metric dungeon_ms_avg` compares one segment.
+
+Every segment is post-processed the way games did it without shaders (`journey_post.bi`): the camera renders into a texture,
+small cameras make a blurred and a "bright" (cubed) copy of it in render targets, and a last camera draws the frame from screen quads:
+the blurred copy towards the edges (a faked depth of field), bloom (offset copies of the bright one added) and in the forest and the
+city god rays (copies of the bright one scaled around the sun). `--no-post` leaves it out.
 
 The random numbers come from `BenchRnd` (seeded per segment) and every step is one frame, so two runs with the same compiler give the
 same counts. Footsteps are the exception: they are spaced in real time and not counted.

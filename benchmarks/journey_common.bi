@@ -202,9 +202,11 @@ Function JourneyFog(cam, r, g, b, near#, far#)
 	CameraFogRange cam, near, far
 End Function
 
+Global JourneySunLight
 Function JourneySun(pitch#, yaw#)
 	light = CreateLight(1)
 	RotateEntity light, pitch, yaw, 0
+	JourneySunLight = light
 	Return light
 End Function
 

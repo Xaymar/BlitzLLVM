@@ -26,6 +26,7 @@ Include "journey_common.bi"
 Include "journey_flora.bi"
 Include "journey_ui.bi"
 Include "journey_game.bi"
+Include "journey_post.bi"
 Include "rpg_hut.bi"
 Include "rpg_forest.bi"
 Include "rpg_city.bi"
@@ -86,6 +87,14 @@ Function SegmentCreate(segment)
 		Case 4 : SewerCreate()
 		Case 5 : DungeonCreate()
 	End Select
+	; Post-processing per segment: bloom, god rays, depth of field (see journey_post.bi).
+	Select segment
+		Case 1 : JourneyPostCreate hut_camera, 0.5, 0, 0.5
+		Case 2 : JourneyPostCreate fo_camera, 0.6, 0.8, 0.5
+		Case 3 : JourneyPostCreate ci_camera, 0.6, 0.8, 0.4
+		Case 4 : JourneyPostCreate se_camera, 1.0, 0, 0.5
+		Case 5 : JourneyPostCreate dg_camera, 1.0, 0, 0.6
+	End Select
 End Function
 
 Function SegmentUpdate(segment, frame, u#)
@@ -101,7 +110,7 @@ End Function
 Function SegmentRender(segment)
 	Select segment
 		Case 4 : SewerRender()
-		Default : RenderWorld
+		Default : JourneyPostRender()
 	End Select
 End Function
 

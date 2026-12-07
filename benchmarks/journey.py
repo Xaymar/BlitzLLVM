@@ -19,6 +19,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     parser.add_argument("--scale", type=float, default=float(os.environ.get("BENCH_SCALE", 1.0)), help="multiplies what costs the CPU every frame: walkers, animals, guards, particles, physics (default %(default)s)")
     parser.add_argument("--detail", type=float, default=float(os.environ.get("BENCH_DETAIL", 1.0)), help="multiplies what costs the GPU: static models, plants, clutter, polygons (default %(default)s)")
     parser.add_argument("--no-audio", action="store_true", help="leave the sounds out")
+    parser.add_argument("--no-post", action="store_true", help="leave the post-processing out (bloom, god rays, depth of field)")
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
     parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
     args = runner.parse()
@@ -34,6 +35,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         parser.error("the journeys need BlitzLLVM (they load glTF models); the original Blitz3D cannot run them")
     audio = not args.no_audio
     env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_DETAIL": args.detail, "BENCH_AUDIO": int(audio),
+           "BENCH_POST": int(not args.no_post),
            "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")

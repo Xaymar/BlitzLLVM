@@ -136,7 +136,7 @@ Function JourneyRunSegment$(segment)
 			JourneyTimes(frame - BenchWarmup) = elapsed
 			total = total + elapsed
 			updates = updates + updated
-			tris = tris + TrisRendered()
+			tris = tris + JourneyTrisRendered()
 			draws = draws + BenchDraws()
 			If BenchProfiling() Then
 				renderworld = renderworld + BenchProfile("RenderWorld")
