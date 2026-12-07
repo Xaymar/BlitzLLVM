@@ -575,6 +575,24 @@ namespace bb {
 		return surface_epoch_count;
 	}
 
+	/**
+	 * Goes up whenever an animation posed a surface that only one entity has (track_pose). Such a change does not move
+	 * surface_epoch_count, as it tells the pick tree and the bodies that pick polygons about the entity instead (pick_touched): with many
+	 * animated models a global change every frame made them look at every entity on every first pick. What keeps the triangles of a
+	 * mesh without asking about its entity (collision_physics.cpp) looks at both. Counted like surface_epoch_count.
+	 */
+	extern uint32_t surface_pose_count;
+	extern uint32_t surface_pose_pending;
+	inline uint32_t surface_pose_now()
+	{
+		if (surface_pose_pending) {
+			surface_pose_pending = false;
+			surface_pose_count++;
+		}
+		return surface_pose_count;
+	}
+	inline void pick_touched(int handle);
+
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
 	inline void surface_settle(surface const& s)
 	{
@@ -615,12 +633,24 @@ namespace bb {
 	 * To be called instead of surface_vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
 	 * pose_version is the vertex_version up to which every change of the vertices was a pose: the renderer sets it when it sent the vertices
 	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics_pose.cpp, #959). Any
-	 * other change of the vertices breaks the chain.
+	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
-	inline void track_pose(surface& s, uint32_t& pose_version)
+	inline void track_pose(surface& s, uint32_t& pose_version, int handle)
 	{
 		const uint32_t before = vertex_version(s);
-		surface_vertices_changed(s);
+		if ((s.refs == 1) && handle) {
+			// Only this entity shows the surface: the readers that keep something about it are told about the entity, as when it moves.
+			s.bound_valid        = false;
+			s.pending_change     = true;
+			surface_pose_pending = true;
+			pick_touched(handle);
+			if (s.cull_cached) {
+				s.cull_cached = false;
+				mesh_epoch++;
+			}
+		} else {
+			surface_vertices_changed(s);
+		}
 		const uint32_t after = vertex_version(s);
 		if (pose_version == before) {
 			pose_version = after;

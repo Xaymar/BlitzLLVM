@@ -554,7 +554,7 @@ namespace bb::anim {
 					sk->palette[0]   = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
 					surf->dirty = true;
-					track_pose(*surf, sk->pose_version);
+					track_pose(*surf, sk->pose_version, n.handle);
 					if (draw_box(*sk, surf->pose_box)) {
 						surf->pose_pending = true;
 					} else {

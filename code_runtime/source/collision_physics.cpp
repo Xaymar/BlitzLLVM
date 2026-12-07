@@ -23,7 +23,7 @@ namespace {
 	struct cache {
 		bp_mesh*    mesh = nullptr;
 		uint64_t    geometry = 0;
-		uint32_t    checked = 0; // The surface epoch (surface_epoch_now) at which the mesh was last known to be current.
+		uint64_t    checked = 0; // The surface epoch and pose count (see epoch_now) at which the mesh was last known to be current.
 		uint16_t    rebuilds = 0;
 		bool        usable = false; // Whether the entity is a mesh for the library, as of the geometry.
 		bool        churn = false;  // Its triangles change all the time, so the runtime always looks at all of them.
@@ -44,16 +44,23 @@ namespace {
 		c.first_triangle.clear();
 	}
 
+	// Changes when the vertices of any surface may have changed: a posed surface only moves the pose count (see track_pose).
+	uint64_t epoch_now()
+	{
+		return (uint64_t(bb::surface_epoch_now()) << 32) | bb::surface_pose_now();
+	}
+
 	// Makes the mesh current. False if the entity is not for the library.
 	bool refresh(entity& e, cache& c)
 	{
 		if (c.churn) {
 			return false;
 		}
-		if (c.checked == bb::surface_epoch_now()) {
+		const uint64_t epoch = epoch_now();
+		if (c.checked == epoch) {
 			return c.mesh != nullptr;
 		}
-		c.checked = bb::surface_epoch_now();
+		c.checked = epoch;
 		uint64_t geometry = physics_mesh_geometry(e);
 		if ((geometry == c.geometry) && (c.mesh || !c.usable)) {
 			return c.mesh != nullptr;

@@ -156,6 +156,14 @@ CheckTrue "The pose moved the end out of where it is at rest", Abs(y) > 1
 CheckTrue "LinePick hits a pose that was not read", LinePick(20 + x, y, -5, 0, 0, 10) = lazy
 Check "PickedZ of the pose", PickedZ(), 0, 0.001
 
+; Back at rest after that pick: what the pick kept about the strip has to follow the pose (posing tells picks about the entity).
+SetAnimTime eager, 0
+SetAnimTime lazy, 0
+Local restX# = (VertexX(a, 14) + VertexX(a, 15) + VertexX(a, 16) + VertexX(a, 17)) / 4
+Local restY# = (VertexY(a, 14) + VertexY(a, 15) + VertexY(a, 16) + VertexY(a, 17)) / 4
+CheckTrue "LinePick misses where the end was", LinePick(20 + x, y, -5, 0, 0, 10) = 0
+CheckTrue "LinePick hits where the end is at rest", LinePick(20 + restX, restY, -5, 0, 0, 10) = lazy
+
 ; Changing a vertex of a pose that was not read keeps the pose of the others.
 SetAnimTime eager, 4.5
 SetAnimTime lazy, 4.5
