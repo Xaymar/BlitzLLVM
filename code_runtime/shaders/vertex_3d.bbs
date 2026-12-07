@@ -62,9 +62,6 @@ BB_MAIN
 	}
 #endif
 
-	// The fragment shader reads what is the same for the whole entity from bb_entities itself.
-	v_instance = uint(instance);
-
 	// With EntityLighting 1 (extra.w) the fragment shader lights the entity, except if it is flat shaded: that keeps the lighting of its
 	// first vertex.
 	float3 eye      = scene_eye.xyz;
@@ -79,14 +76,15 @@ BB_MAIN
 	float  entity_alpha = material.w * (1.0 + (in_color.w - 1.0) * params.z);
 	// With vertex colors Direct3D takes the whole diffuse color from the vertices, so the alpha of the entity is not used.
 	float  alpha        = entity_alpha + (in_color.w - entity_alpha) * params.y;
-	v_color             = float4(rgb, alpha);
-	v_color_flat        = v_color;
-	v_specular          = specular;
-	v_specular_flat     = specular;
-	v_normal            = n;
+	float4 color        = float4(rgb, alpha);
+	v_color             = color;
+	v_normal            = float4(n, specular);
+	// The fragment shader reads what is the same for the whole entity from bb_entities itself, and flat shading takes the color and the
+	// highlight of the first vertex from here.
+	v_flat = uint4(uint(instance), BB_PACK_HALF2(color.xy), BB_PACK_HALF2(color.zw), asuint(specular));
 
 	// All textures make their coordinates in the fragment shader from both sets.
 	v_uvs = float4(in_uv, in_uv2);
-	// The depth along the view axis and the world position, for the fog, which the fragment shader takes care of.
-	v_depth = float4(clip.w, world);
+	// The world position and the depth along the view axis, for the fog, which the fragment shader takes care of.
+	v_world = float4(world, clip.w);
 }

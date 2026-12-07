@@ -201,7 +201,7 @@ BB_MAIN
 	float3 lows  = float3(bb_color_low, bb_color_low, bb_color_low);
 	float3 highs = float3(bb_color_high, bb_color_high, bb_color_high);
 	// What is the same for the whole entity (see scene_3d.bbs).
-	int    instance = int(v_instance);
+	int    instance = int(v_flat.x);
 	float4 params   = BB_ENTITY(instance, 4);
 	float4 uv_place = BB_ENTITY(instance, 5);
 	float4 mask     = BB_ENTITY(instance, 6);
@@ -213,9 +213,9 @@ BB_MAIN
 
 	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
 	// from the normal of the pixel.
-	float3 world = v_depth.yzw;
+	float3 world = v_world.xyz;
 	float3 eye   = scene_eye.xyz;
-	float3 unit  = v_normal * (1.0 / max(length(v_normal), 1e-6));
+	float3 unit  = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
 	float4 look;
 	float2 uv = bb_texture_coordinates(v_uvs.xy, v_uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
 	uv        = bb_cube_sheet_uv(uv, look);
@@ -227,10 +227,14 @@ BB_MAIN
 	mask.w              = mask.w - premultiplied * 32.0;
 	t                   = bb_unpremultiply(t, premultiplied);
 
-	// The third value of the mask asks for flat shading: the color of the first vertex of the triangle.
+	// The third value of the mask asks for flat shading: the color and the highlight of the first vertex of the triangle.
 	float  flat_shaded = mask.z;
-	float4 color       = v_color + (v_color_flat - v_color) * flat_shaded;
-	float  specular    = v_specular + (v_specular_flat - v_specular) * flat_shaded;
+	float4 color       = v_color;
+	float  specular    = v_normal.w;
+	if (flat_shaded > 0.5) {
+		color    = float4(BB_UNPACK_HALF2(v_flat.y), BB_UNPACK_HALF2(v_flat.z));
+		specular = asfloat(v_flat.w);
+	}
 
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
 	// normal that the lights see is the one of the map, turned into the world with the directions in which U and V grow on the surface.
@@ -354,8 +358,8 @@ BB_MAIN
 	// bigger than they look. Spherical fog (w) measures the distance to the camera instead of the depth along its view axis. The second
 	// value of the mask turns the fog off for what is drawn on top of what already has it.
 	float span     = max(scene_fog.y - scene_fog.x, 1e-4);
-	float planar   = v_depth.x;
-	float radial   = length(v_depth.yzw);
+	float planar   = v_world.w;
+	float radial   = length(v_world.xyz);
 	float fog_distance = planar + (radial - planar) * scene_fog.w;
 	float amount   = clamp((fog_distance - scene_fog.x) / span, 0.0, 1.0) * scene_fog.z;
 	amount         = amount * (1.0 - mask.y);
@@ -370,7 +374,7 @@ BB_MAIN
 	}
 	float along_s = BB_FRAG_COORD.x * 0.06711056 + BB_FRAG_COORD.y * 0.00583715;
 	float noise_s = frac(52.9829189 * frac(along_s));
-	float rank_s  = bb_transparent_rank(instance, soft, v_depth.x);
+	float rank_s  = bb_transparent_rank(instance, soft, v_world.w);
 	float pick    = frac(noise_s + rank_s * 271.3);
 	int   slot    = int(floor(pick * float(BB_SLOTS)));
 	BB_SAMPLE_MASK = 1 << slot;
@@ -394,7 +398,7 @@ BB_MAIN
 	float  a_m    = clamp(alpha, 0.0, 0.999);
 	float3 rgb_m  = clamp(rgb, 0.0, 1.0);
 	float  od     = 0.0 - log(1.0 - a_m);
-	float  view_z = max(v_depth.x, 1e-4);
+	float  view_z = max(v_world.w, 1e-4);
 	float  warped = 2.0 * (log(view_z / scene_projection.x) / log(scene_projection.y / scene_projection.x)) - 1.0;
 	float  z0     = clamp(warped, -1.0, 1.0);
 #if BB_OIT == 2
@@ -460,7 +464,7 @@ BB_MAIN
 	// min(1, 4 * alpha)^3. Blending by the fixed function limits the color and alpha that are drawn to 0 .. 1, which a float target does not.
 	float3 rgb_o      = clamp(rgb, 0.0, 1.0);
 	float  a_o        = clamp(alpha, 0.0, 1.0);
-	float  rank_o     = clamp(bb_transparent_rank(instance, soft, v_depth.x), 0.0, 1.1);
+	float  rank_o     = clamp(bb_transparent_rank(instance, soft, v_world.w), 0.0, 1.1);
 	float  steep      = min(a_o * 4.0, 1.0);
 	rank_o            = rank_o * (steep * (steep * steep));
 	float  weighted   = a_o * exp2((rank_o - 1.0) * 11.0);

@@ -45,20 +45,18 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 #define BB_ENTITY_VECTORS 12
 #define BB_ENTITY(instance_, vector_) BB_LOAD_FLOAT4(bb_entities, (instance_) * BB_ENTITY_VECTORS + (vector_))
 
-// From the vertex to the fragment shader.
+// From the vertex to the fragment shader: five locations, which every device has room for next to what a custom shader adds.
 #define BB_VARYINGS(X) \
-	BB_IO_##X(float4, v_color, 0)             \
-	BB_IO_##X(float4, v_depth, 1)             \
-	BB_FLAT_##X(float4, v_color_flat, 2)      \
-	BB_IO_##X(float, v_specular, 3)           \
-	BB_FLAT_##X(float, v_specular_flat, 4)    \
-	BB_FLAT_##X(uint, v_instance, 5)          \
-	BB_IO_##X(float3, v_normal, 6)            \
-	BB_IO_##X(float4, v_uvs, 7)
-// v_color (and v_color_flat for flat shading): the lit color. v_depth: the depth along the view axis (x) and the world position (yzw),
-// for the fog. v_specular (_flat): the highlight, which is white. v_instance: the place of the draw in bb_entities, where the fragment
-// shader reads what is the same for the whole entity. v_normal: the normal, for the lights of EntityLighting 1 and for sphere and cube
-// maps. v_uvs: both sets of coordinates as the mesh has them, which every texture makes its own coordinates from.
+	BB_IO_##X(float4, v_color, 0)   \
+	BB_IO_##X(float4, v_world, 1)   \
+	BB_IO_##X(float4, v_normal, 2)  \
+	BB_IO_##X(float4, v_uvs, 3)     \
+	BB_FLAT_##X(uint4, v_flat, 4)
+// v_color: the lit color. v_world: the world position (xyz) and the depth along the view axis (w), for the fog. v_normal: the normal
+// (xyz), for the lights of EntityLighting 1 and for sphere and cube maps, and the highlight (w), which is white. v_uvs: both sets of
+// coordinates as the mesh has them, which every texture makes its own coordinates from. v_flat, the same for the whole triangle: x the
+// place of the draw in bb_entities, where the fragment shader reads what is the same for the whole entity; for flat shading the color of
+// the first vertex as halves (y red and green, z blue and alpha) and its highlight (w, the bits of the float).
 
 // One light of the table (place) on a point: adds the color it gives to lighting and the highlight it leaves to specular. world: the world
 // position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight. The lights

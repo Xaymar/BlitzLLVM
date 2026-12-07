@@ -48,6 +48,9 @@
 #define BB_MOD(a, b) ((a) - (b) * floor((a) / (b)))
 #define BB_MUL(m, v) mul(m, v)
 #define BB_ROUND_EVEN(x) round(x)
+// Two floats as halves in the low and high 16 bits of a uint, and back.
+#define BB_PACK_HALF2(v) (f32tof16((v).x) | (f32tof16((v).y) << 16))
+#define BB_UNPACK_HALF2(u) float2(f16tof32((u) & 0xFFFFu), f16tof32((u) >> 16))
 
 #define BB_TEXTURE2D(name_, set_, place_) Texture2D<float4> name_ : register(BB_REG(t, set_, place_)); SamplerState name_##_sampler : register(BB_REG(s, set_, place_));
 #define BB_TEXTURE2D_MS(name_, set_, place_) Texture2DMS<float4> name_ : register(BB_REG(t, set_, place_));
