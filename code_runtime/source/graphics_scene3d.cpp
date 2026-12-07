@@ -3389,7 +3389,7 @@ namespace bb::gfx {
 	// Mirrors are pivots of the class Mirror, and show the world as it would be seen from the other side of their ground.
 	static void collect_mirror(int handle, bb::entity& e, void* user)
 	{
-		if (e.cls && !strcmp(e.cls, "Mirror")) {
+		if (bb::is_mirror(e)) {
 			static_cast<camera_collector*>(user)->handles.push(handle);
 		}
 	}
@@ -4145,7 +4145,10 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 		}
 		current_light_hash = hash | 1u;
 	}
-		bb::for_each_visible(bb::PIVOT, collect_mirror, &mirrors);
+		// Every bone of an animated model is a pivot, so the scan is only done when there is a mirror to find.
+		if (bb::mirror_count > 0) {
+			bb::for_each_visible(bb::PIVOT, collect_mirror, &mirrors);
+		}
 	}
 	return true;
 }

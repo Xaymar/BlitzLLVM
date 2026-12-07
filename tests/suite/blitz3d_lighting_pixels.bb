@@ -301,7 +301,16 @@ Check "The mirror does not show it above", R(80, 36), 10, 3
 HideEntity mirror
 RenderWorld
 Check "A hidden mirror shows nothing", R(80, 84), 10, 3
+; Mirrors are counted as they come and go, so a copy is one and a freed one (also with its parent) is not.
+twin = CopyEntity(mirror)
 FreeEntity mirror
+RenderWorld
+Check "A copy of a mirror shows the cube below", R(80, 84), 255, 3
+holder = CreatePivot()
+EntityParent twin, holder
+FreeEntity holder
+RenderWorld
+Check "A mirror freed with its parent shows nothing", R(80, 84), 10, 3
 FreeEntity cube
 
 ; What a mirror shows has its triangles the right way around, so one that can only be seen from the front still is.
