@@ -37,6 +37,9 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
            "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
+        # The program writes the pictures but makes no folders: the folder of the prefix is made here.
+        os.makedirs(os.path.dirname(env["BENCH_SHOTS"]) or ".", exist_ok=True)
+        print("pictures   %s<segment>.bmp" % env["BENCH_SHOTS"])
     if args.shots and args.shot_every:
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
