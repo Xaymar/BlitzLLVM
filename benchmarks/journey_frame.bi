@@ -31,6 +31,11 @@
 Global JourneySegments$ = Lower$(Replace$(Env$("BENCH_SEGMENTS", ""), " ", ""))
 Global JourneyScale# = Float(Env$("BENCH_SCALE", "1.0"))
 If JourneyScale <= 0 Then JourneyScale = 1
+; Scale multiplies what costs the CPU every frame (walkers, animals, guards, particles, physics), detail what costs the GPU and nothing
+; on the CPU per frame (static models, plants, clutter, more polygons). Each segment has its own factors on top, so that scale 1 and
+; detail 1 come to about 8 ms of CPU and 8 ms of GPU per frame on a fast desktop (RTX 4080 Super, Ryzen 7 9800X3D).
+Global JourneyDetail# = Float(Env$("BENCH_DETAIL", "1.0"))
+If JourneyDetail <= 0 Then JourneyDetail = 1
 Global JourneyAudio = Int(Env$("BENCH_AUDIO", "1"))
 Global JourneyShots$ = GetEnv$("BENCH_SHOTS")
 Global JourneyShotEvery = Int(Env$("BENCH_SHOT_EVERY", "0"))
@@ -235,7 +240,7 @@ Function JourneyRun(journey$)
 	EndIf
 	score# = Exp(JourneyScoreLog / JourneyScoreCount)
 	line$ = "RESULT frames=" + BenchFrames + " warmup=" + BenchWarmup + " seed=" + BenchSeed + " width=" + GraphicsWidth() + " height=" + GraphicsHeight()
-	line$ = line$ + " depth=" + GraphicsDepth() + " scale=" + JourneyScale + " audio=" + JourneyAudio + " segments=" + JourneyScoreCount
+	line$ = line$ + " depth=" + GraphicsDepth() + " scale=" + JourneyScale + " detail=" + JourneyDetail + " audio=" + JourneyAudio + " segments=" + JourneyScoreCount
 	line$ = line$ + " assets_ms=" + BenchCreateMs + " load_ms=" + JourneyLoadTotal + " total_s=" + total + " score_ms=" + score + " score_fps=" + (1000 / score)
 	BenchWriteResult line$ + result$
 End Function

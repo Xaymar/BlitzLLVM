@@ -12,6 +12,8 @@ Global se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
 Global se_walkers, se_waves, se_drips, se_passes, se_cells
 Dim SeH#(SE_NX, 0), SeOld#(SE_NX, 0), SeDrip(7)
 Const SE_MAXSTRIPS = 64
+; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.2 ms, GPU 0.4 ms).
+Const SE_CPU# = 2.3, SE_GPU# = 1.0
 Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
 Global se_strips
 
@@ -122,7 +124,7 @@ Function SewerCreate()
 
 	; The water: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices); neighbouring
 	; strips share their edge row.
-	se_nz = Int(2400 * JourneyScale)
+	se_nz = Int(2400 * JourneyScale * SE_CPU)
 	If se_nz < 64 Then se_nz = 64
 	rows = 65000 / (SE_NX + 1) - 1
 	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
@@ -160,7 +162,7 @@ Function SewerCreate()
 
 	; Walkers in the water, going both ways.
 	walker = JourneyWalker()
-	se_walkers = Int(160 * JourneyScale) + 4
+	se_walkers = Int(160 * JourneyScale * SE_CPU) + 4
 	For i = 1 To se_walkers
 		w.SewerWalker = New SewerWalker
 		w\ent = CopyEntity(walker)
@@ -173,7 +175,7 @@ Function SewerCreate()
 		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
 		JourneyFace w\ent, 0, w\speed, 0
 	Next
-	se_splash = JourneyPsCreate(Int(16000 * JourneyScale) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
+	se_splash = JourneyPsCreate(Int(16000 * JourneyScale * SE_CPU) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
 
 	PathClear()
 	PathKey 0.00, 4.2, 2.1, 2, 0, 5

@@ -13,6 +13,8 @@ Dim HutTex(HUT_TEXTURES - 1)
 Dim HutCandle(HUT_CANDLEMAX), HutCandlePhase#(HUT_CANDLEMAX)
 Dim HutShelfBody(3), HutBook(HUT_BOOKMAX)
 Dim HutSegX0#(5), HutSegZ0#(5), HutSegX1#(5), HutSegZ1#(5), HutSegNX#(5), HutSegNZ#(5)
+; The hut on its own costs little: scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026).
+Const HUT_CPU# = 4.0, HUT_GPU# = 1.0
 Const HUT_VARIANTS = 4
 Dim HutProfileX#(64), HutProfileY#(64), HutProfileNX#(64), HutProfileNY#(64)
 Dim HutBoardMesh(HUT_VARIANTS - 1, 2)
@@ -227,10 +229,10 @@ Function HutClutter(planks)
 	HutSegment 3, 1.4, -3.83, 4.6, -3.83, 0, 1
 	HutSegment 4, -4.83, -3.6, -4.83, 3.6, 1, 0
 	HutSegment 5, 4.83, -3.6, 4.83, 0.6, -1, 0
-	target = Int(2000 * JourneyScale) + 50
+	target = Int(2000 * JourneyDetail * HUT_GPU) + 50
 	chance# = target / 2300.0
 	hut_candles = 0
-	ncandles = Int(40 * JourneyScale) + 3
+	ncandles = Int(40 * JourneyDetail * HUT_GPU) + 3
 	If ncandles > HUT_CANDLEMAX + 1 Then ncandles = HUT_CANDLEMAX + 1
 	; Where the candles go: evenly along all the shelves, on the front rows.
 	total# = 0
@@ -304,7 +306,7 @@ Function HutBookcase(planks)
 		hut_bodies = hut_bodies + 1
 	Next
 	hut_books = 0
-	n = Int(300 * JourneyScale) + 24
+	n = Int(300 * JourneyScale * HUT_CPU) + 24
 	For s = 0 To 3
 		top# = 0.55 + s * 0.6
 		For row = 0 To 1
@@ -349,9 +351,9 @@ End Function
 ; Haze in the air and smoke from the fire: large soft sprites, blended (drawn over each other many times: fill rate).
 Function HutAir()
 	tex = JourneyTexture(TEX_PARTICLE, 64)
-	hut_haze = JourneyPsCreate(Int(1000 * JourneyScale) + 50, tex, 1, 600, 0.8, 0.002, 0, 200, 170, 130)
+	hut_haze = JourneyPsCreate(Int(1000 * JourneyScale * HUT_CPU) + 50, tex, 1, 600, 0.8, 0.002, 0, 200, 170, 130)
 	hut_haze\alpha = 0.06 : hut_haze\fadein = True
-	hut_smoke = JourneyPsCreate(Int(600 * JourneyScale) + 50, tex, 1, 360, 0.3, 0.004, -0.00002, 90, 85, 80)
+	hut_smoke = JourneyPsCreate(Int(600 * JourneyScale * HUT_CPU) + 50, tex, 1, 360, 0.3, 0.004, -0.00002, 90, 85, 80)
 	hut_smoke\alpha = 0.25 : hut_smoke\fadein = True
 	; Already there when the segment starts.
 	For f = 1 To 600
@@ -487,7 +489,7 @@ Function HutCreate()
 		st = JourneyBox(0, -1.5 + (i Mod 2) * 3, 0, 3.6, 0.5, 1.4, 0.6, 140, 135, 130) : EntityTexture st, stone
 	Next
 	st = JourneyBox(0, 0, 1.4, 3.6, 3.5, 0.4, 0.8, 140, 135, 130) : EntityTexture st, stone
-	hut_fireps = JourneyPsCreate(Int(8000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 32), 3, 40, 0.12, 0.006, -0.0004, 255, 150, 60)
+	hut_fireps = JourneyPsCreate(Int(8000 * JourneyScale * HUT_CPU) + 100, JourneyTexture(TEX_PARTICLE, 32), 3, 40, 0.12, 0.006, -0.0004, 255, 150, 60)
 	hut_firelight = CreateLight(2)
 	PositionEntity hut_firelight, 0, 0.6, 3.3
 	LightRange hut_firelight, 8

@@ -24,6 +24,9 @@ Dim CiStreetI(CI_N * CI_N), CiStreetJ(CI_N * CI_N)
 Dim CiEdgeI(CI_EDGEMAX), CiEdgeJ(CI_EDGEMAX), CiEdgeD(CI_EDGEMAX)
 Dim CiDirX(3), CiDirZ(3)
 
+; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.4 ms, GPU 1.0 ms).
+Const CI_CPU# = 2.2, CI_GPU# = 1.0
+
 Const CI_GUARD = 0, CI_BUYER = 1, CI_WANDER = 2, CI_MERCHANT = 3
 
 Type CityPerson
@@ -309,7 +312,7 @@ Function CityCreate()
 		t = CiEdgeJ(e) : CiEdgeJ(e) = CiEdgeJ(k) : CiEdgeJ(k) = t
 		t = CiEdgeD(e) : CiEdgeD(e) = CiEdgeD(k) : CiEdgeD(k) = t
 	Next
-	props = Int(8000 * JourneyScale) + 20
+	props = Int(8000 * JourneyDetail * CI_GPU) + 20
 	ci_props = 0
 	For e = 0 To edges - 1
 		If ci_props < props Then CityDressWall CiEdgeI(e), CiEdgeJ(e), CiEdgeD(e)
@@ -325,7 +328,7 @@ Function CityCreate()
 	; People.
 	JourneyLoading "Waking the townsfolk...", 0.8
 	walker = JourneyWalker()
-	ci_walkers = Int(1200 * JourneyScale) + 12
+	ci_walkers = Int(1200 * JourneyScale * CI_CPU) + 12
 	ci_guards = 0
 	For i = 1 To ci_walkers
 		p.CityPerson = New CityPerson

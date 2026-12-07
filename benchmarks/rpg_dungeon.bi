@@ -10,6 +10,8 @@ Const DG_ROOMS = 16
 Const DG_GUARDMAX = 1024, DG_ROUTE = 256
 Const DG_LIGHTS = 8, DG_TORCHMAX = 512
 Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
+; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 1.7 ms, GPU 0.2 ms).
+Const DG_CPU# = 4.0, DG_GPU# = 1.0
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
 Global dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
@@ -271,7 +273,7 @@ Function DungeonProps(wood, metal)
 	ScaleEntity DungeonModel(2), 0.5, 0.5, 0.5
 	ScaleEntity DungeonModel(3), 0.45, 0.45, 0.45
 	dg_props = 0
-	n = Int(60 * JourneyScale) + 2
+	n = Int(60 * JourneyDetail * DG_GPU) + 2
 	For r = 0 To DG_ROOMS - 1
 		For k = 1 To n
 			side = JourneyRndInt(0, 3)
@@ -388,7 +390,7 @@ Function DungeonCreate()
 		LightConeAngles DgLight(i), 40, 130
 		DgLightTorch(i) = -1
 	Next
-	dg_flames = JourneyPsCreate(Int(2000 * JourneyScale) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
+	dg_flames = JourneyPsCreate(Int(2000 * JourneyScale * DG_CPU) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
 	hum = CreatePivot() : PositionEntity hum, 32 * DG_CELL, 2, 32 * DG_CELL
 	JourneyEmit JourneyLoadSound(JOURNEY_HUM$, True), hum
 	JourneyLoading "Waking the guards...", 0.5
@@ -426,7 +428,7 @@ Function DungeonCreate()
 
 	; The guards, anywhere away from the start, each on its way somewhere.
 	walker = JourneyWalker()
-	dg_guards = Int(160 * JourneyScale) + 4
+	dg_guards = Int(160 * JourneyScale * DG_CPU) + 4
 	If dg_guards > DG_GUARDMAX Then dg_guards = DG_GUARDMAX
 	For i = 0 To dg_guards - 1
 		g.DungeonGuard = New DungeonGuard

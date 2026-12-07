@@ -16,13 +16,15 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     runner = benchutil.Runner(name, doc, frames=frames, quick_frames=30, warmup=warmup, size="1920x1080", own="journey")
     parser = runner.parser
     parser.add_argument("--segments", default=os.environ.get("BENCH_SEGMENTS", ""), help="the segments to run, separated by commas (default all: %s)" % ",".join(segments))
-    parser.add_argument("--scale", type=float, default=float(os.environ.get("BENCH_SCALE", 1.0)), help="multiplies the number of objects of every segment (default %(default)s)")
+    parser.add_argument("--scale", type=float, default=float(os.environ.get("BENCH_SCALE", 1.0)), help="multiplies what costs the CPU every frame: walkers, animals, guards, particles, physics (default %(default)s)")
+    parser.add_argument("--detail", type=float, default=float(os.environ.get("BENCH_DETAIL", 1.0)), help="multiplies what costs the GPU: static models, plants, clutter, polygons (default %(default)s)")
     parser.add_argument("--no-audio", action="store_true", help="leave the sounds out")
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
     parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.bmp, such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
         args.scale = min(args.scale, 0.1)
+        args.detail = min(args.detail, 0.1)
     wanted = [s.strip().lower() for s in args.segments.split(",") if s.strip()]
     unknown = [s for s in wanted if s not in segments]
     if unknown:
@@ -31,7 +33,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     if not runner.llvm:
         parser.error("the journeys need BlitzLLVM (they load glTF models); the original Blitz3D cannot run them")
     audio = not args.no_audio
-    env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_AUDIO": int(audio),
+    env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_DETAIL": args.detail, "BENCH_AUDIO": int(audio),
            "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
@@ -39,7 +41,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
     files = [f for f in files if not f.endswith(("_llvm.bi", "_original.bi"))]
-    v = runner.run(env, "%s at scale %g%s" % (", ".join(wanted) or "all segments", args.scale, "" if audio else ", no audio"), files)
+    v = runner.run(env, "%s at scale %g, detail %g%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio"), files)
 
     ran = [s for s in segments if s + "_ms_avg" in v]
     # ms_avg, fps, tris and draws of the whole journey, for ab.py and the common columns of the CSV.
@@ -64,12 +66,12 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         print("  %-10s %s" % (s, line))
     print()
     print("  score       %.2f ms (%.1f fps), geometric mean of the %d segments" % (v["score_ms"], v["score_fps"], len(ran)))
-    print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, audio %s"
-          % (v["total_s"], v["load_ms"] / 1000, v["assets_ms"], v["frames"], v["warmup"], v["scale"], "on" if v["audio"] else "off"))
+    print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, detail %g, audio %s"
+          % (v["total_s"], v["load_ms"] / 1000, v["assets_ms"], v["frames"], v["warmup"], v["scale"], v.get("detail", 1), "on" if v["audio"] else "off"))
     print("  window      %.0fx%.0f, depth %.0f" % (v["width"], v["height"], v["depth"]))
     print("  build       %s (%s)" % (" ".join(runner.flags) or "no options", runner.version or "unknown compiler"))
-    fields = ["segments", "scale", "audio", "score_ms", "score_fps", "load_ms", "total_s"]
+    fields = ["segments", "scale", "detail", "audio", "score_ms", "score_fps", "load_ms", "total_s"]
     for s in segments:
         fields += ["%s_ms_avg" % s, "%s_ms_low1" % s, "%s_ms_low01" % s]
-    runner.save("%s-%g" % ("+".join(wanted) if wanted else "all", args.scale), fields)
+    runner.save("%s-%g-%g" % ("+".join(wanted) if wanted else "all", args.scale, args.detail), fields)
 
