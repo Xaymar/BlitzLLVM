@@ -1988,8 +1988,8 @@ elseif(CASE STREQUAL "system_text")
 	expect_contains("args:café €\n")
 	# In compatibility mode text is Windows-1252 in every part of the runtime, also in those that come from its library and not
 	# from the sources built with the program: GetEnv$ (the library) gives € as the byte 128 and Ж, which Windows-1252 lacks, as
-	# ?, which Asc (built with the program) reads as 128 and 63, in each mode of building the runtime. Outside it Asc gives the
-	# Windows-1252 code 128 for € too, and the code point for Ж.
+	# ?, which Asc (built with the program) reads as 128 and 63, in each mode of building the runtime. Outside it the string is
+	# UTF-8, 5 bytes, and Asc gives its bytes like the original: E2 and 82, the first two of €.
 	file(WRITE "${WORK}/compat_text.bb" "e$ = GetEnv(\"BLITZLLVM_TEST_TEXT\")\nPrint \"compat:\" + Len(e) + \",\" + Asc(e) + \",\" + Asc(Mid(e, 2, 1))\n")
 	foreach(_MODE IN ITEMS cached inline off)
 		foreach(_COMPAT IN ITEMS "" "--compatibility")
@@ -2002,7 +2002,7 @@ elseif(CASE STREQUAL "system_text")
 			if(_COMPAT)
 				expect_contains("compat:2,128,63\n")
 			else()
-				expect_contains("compat:2,128,1046\n")
+				expect_contains("compat:5,226,130\n")
 			endif()
 		endforeach()
 	endforeach()
