@@ -750,15 +750,19 @@ add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARG
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
 
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
-# disk, every shader of the OpenGL backend through glslang, and on Windows D3DCompile of the system. `shader_test <dir> <scratch> --bench <hlsl dir>`
-# prints how long compiling and the cache take.
+# disk, and on Windows D3DCompile of the system; and every variant of every shader of code_runtime/shaders as each backend compiles it
+# (glslang for Vulkan and OpenGL, D3DCompile on Windows). `shader_test <dir> <scratch> --bench` prints how long compiling and the cache take.
 set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
-	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_text.cpp"
+	"${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
 if(WIN32)
 	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_d3dcompile.cpp")
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
-target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code_shaders/include")
+# The shader sources of the runtime (shader_files.inc, made by code_runtime/CMakeLists.txt).
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code_shaders/include"
+	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
+add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(shader_test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 if(WIN32)
