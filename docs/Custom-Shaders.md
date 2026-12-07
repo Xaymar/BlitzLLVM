@@ -289,6 +289,18 @@ collapsed). The plan, as its own PR before user varyings, measured on a physical
   interpolate are an optional feature (`storageInputOutput16` on Vulkan; `min16float` is only a hint on D3D11), so they cannot be relied
   on. The flat instance index has room for more flat values packed this way if any appear.
 
+The packed layout:
+
+| Location | x | y | z | w |
+|---|---|---|---|---|
+| 0 | lit colour r | g | b | alpha |
+| 1 | world x | world y | world z | view depth |
+| 2 | normal x | normal y | normal z | highlight |
+| 3 | first texture u | v | raw set 1 u | raw set 1 v |
+| 4 | raw set 2 u | raw set 2 v | spare | spare |
+| 5 | cube direction x | y | z | face inset |
+| 6 (flat) | instance index | spare | spare | spare |
+
 That is 7 locations instead of 15: 9 left for user varyings on a device with the minimum of 16, 25 on desktop GPUs. Computing the
 cube-map direction per pixel instead of passing it would save one more location, but the original makes it per vertex (Direct3D 7
 texture generation), so it stays passed.
