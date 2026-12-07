@@ -653,7 +653,7 @@ End Function
 ; with the scale.
 Function HutChips()
 	chip = CreateSphere(3) : ScaleEntity chip, 0.025, 0.025, 0.025 : EntityColor chip, 120, 95, 70 : HideEntity chip
-	hut_chips = Int(400 * JourneyScale * HUT_CPU) + 20
+	hut_chips = Int(900 * JourneyScale * HUT_CPU) + 20
 	If hut_chips > HUT_CHIPMAX + 1 Then hut_chips = HUT_CHIPMAX + 1
 	For i = 0 To hut_chips - 1
 		b = CreatePhysicsBody(2, 3, 0.025, 0, 0)
