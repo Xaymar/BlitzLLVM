@@ -193,9 +193,9 @@ Type DungeonPanel
 End Type
 
 Const DG_PANELKINDS = 4                      ; panel variants (other bricks, other chips)
-; Bricks of the size of those in the brick texture, scaled to two tiles per wall (DG_BRICKTILE), so that the flat wall far away
-; shows the same bricks in the same places.
-Const DG_BRICKW# = 0.5, DG_BRICKH# = 0.25, DG_MORTAR# = 0.02, DG_BRICKTILE# = 0.5
+; Bricks of 0.4 x 0.2. The brick texture (4 x 8 bricks a tile) is scaled to 2.5 tiles per wall (DG_BRICKTILE), so that the flat
+; wall far away shows bricks of the same size in the same places.
+Const DG_BRICKW# = 0.4, DG_BRICKH# = 0.2, DG_MORTAR# = 0.016, DG_BRICKTILE# = 0.4
 Dim DgPanelMesh(DG_PANELKINDS - 1, 1)
 Global dg_panels, dg_fades, dg_near
 
@@ -280,7 +280,7 @@ Function DgPanelTemplate(carved)
 	rows = Int(DG_WALL / DG_BRICKH)
 	For row = 0 To rows - 1
 		y0# = row * DG_BRICKH + DG_MORTAR / 2 : y1# = (row + 1) * DG_BRICKH - DG_MORTAR / 2
-		; The texture shifts every second row counted from the top: here from the bottom, of 16 rows.
+		; The texture shifts every second row counted from the top: here from the bottom, of 20 rows.
 		off# = ((row + 1) Mod 2) * DG_BRICKW / 2
 		For k = 0 To Int(DG_CELL / DG_BRICKW) + 1
 			xa# = -half - off + k * DG_BRICKW + DG_MORTAR / 2 : xb# = xa + DG_BRICKW - DG_MORTAR
