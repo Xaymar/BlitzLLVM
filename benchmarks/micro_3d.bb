@@ -934,13 +934,16 @@ Function MicroLoadSkinned(name$, size, bones)
 	Return model
 End Function
 
-; Per SetAnimTime of a skinned 64 x 64 grid with 8 bones: 4096 vertices, each through two bone matrices.
+; Per SetAnimTime of a skinned 64 x 64 grid with 8 bones: 4096 vertices, each through two bone matrices. Reading a vertex makes the
+; CPU skin the surface, which it otherwise leaves to the GPU until something reads the vertices.
 Function Mesh_Skin()
 	If Not MicroCase("anim/skin-grid64") Then Return
 	model = MicroLoadSkinned("micro_skin.b3d", 64, 8)
+	surf = GetSurface(model, 1)
 	While MicroRun()
 		For i = 1 To MicroN
 			SetAnimTime model, 0
+			MicroSinkF = MicroSinkF + VertexX(surf, 0)
 		Next
 	Wend
 	FreeEntity model
@@ -950,9 +953,11 @@ End Function
 Function Mesh_SkinBones()
 	If Not MicroCase("anim/skin-bones256") Then Return
 	model = MicroLoadSkinned("micro_skin.b3d", 16, 256)
+	surf = GetSurface(model, 1)
 	While MicroRun()
 		For i = 1 To MicroN
 			SetAnimTime model, 0
+			MicroSinkF = MicroSinkF + VertexX(surf, 0)
 		Next
 	Wend
 	FreeEntity model
