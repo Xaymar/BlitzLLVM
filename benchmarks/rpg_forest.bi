@@ -82,23 +82,6 @@ Function ForestTreeTemplate(lod, bark, leaves)
 	Return t
 End Function
 
-; A scanned model of Poly Haven (CC0), scaled so that its widest side on the ground is size units, standing on its lowest point.
-Function ForestLoadScan(name$, size#)
-	m = JourneyModel(name$, False)
-	low# = 1000000000.0
-	For i = 1 To CountSurfaces(m)
-		surf = GetSurface(m, i)
-		For v = 0 To CountVertices(surf) - 1
-			If VertexY(surf, v) < low Then low = VertexY(surf, v)
-		Next
-	Next
-	PositionMesh m, 0, -low, 0
-	w# = MeshWidth(m)
-	If MeshDepth(m) > w Then w = MeshDepth(m)
-	ScaleMesh m, size / w, size / w, size / w
-	Return m
-End Function
-
 ; A tree or a plant of a species at x, z on the ground of chunk cx, cz: its two levels of detail (and far, the crossed picture).
 Function ForestPlant(root, cx, cz, x#, z#, sp, far, s#, small)
 	If sp < 0 Then
@@ -145,22 +128,22 @@ Function ForestCreate()
 	Next
 	undergrowth = Int(30 * JourneyDetail * FO_GPU) + 1
 	JourneyLoading "Loading the scans...", 0.1
-	ForestScan(0) = ForestLoadScan("ph_fern.glb", 1.2)
-	ForestScan(1) = ForestLoadScan("ph_shrub2.glb", 2.2)
-	ForestScan(2) = ForestLoadScan("ph_shrub4.glb", 1.2)
-	ForestScan(3) = ForestLoadScan("ph_rooibos.glb", 1.0)
-	ForestScan(4) = ForestLoadScan("ph_nettle.glb", 0.8)
-	ForestScan(5) = ForestLoadScan("ph_weed.glb", 0.6)
-	ForestScan(6) = ForestLoadScan("ph_gazania.glb", 0.7)
-	ForestScan(7) = ForestLoadScan("ph_branches.glb", 1.3)
-	ForestScan(8) = ForestLoadScan("ph_stone.glb", 0.5)
-	ForestScan(9) = ForestLoadScan("ph_mossrocks1.glb", 3.2)
-	ForestScan(10) = ForestLoadScan("ph_mossrocks2.glb", 2.5)
-	ForestScan(11) = ForestLoadScan("ph_boulder.glb", 1.9)
-	ForestScan(12) = ForestLoadScan("ph_stump1.glb", 1.4)
-	ForestScan(13) = ForestLoadScan("ph_stump2.glb", 1.4)
-	ForestScan(14) = ForestLoadScan("ph_deadtrunk.glb", 3.5)
-	ForestScan(15) = ForestLoadScan("ph_deadtrunk2.glb", 4.0)
+	ForestScan(0) = JourneyScan("ph_fern.glb", 1.2)
+	ForestScan(1) = JourneyScan("ph_shrub2.glb", 2.2)
+	ForestScan(2) = JourneyScan("ph_shrub4.glb", 1.2)
+	ForestScan(3) = JourneyScan("ph_rooibos.glb", 1.0)
+	ForestScan(4) = JourneyScan("ph_nettle.glb", 0.8)
+	ForestScan(5) = JourneyScan("ph_weed.glb", 0.6)
+	ForestScan(6) = JourneyScan("ph_gazania.glb", 0.7)
+	ForestScan(7) = JourneyScan("ph_branches.glb", 1.3)
+	ForestScan(8) = JourneyScan("ph_stone.glb", 0.5)
+	ForestScan(9) = JourneyScan("ph_mossrocks1.glb", 3.2)
+	ForestScan(10) = JourneyScan("ph_mossrocks2.glb", 2.5)
+	ForestScan(11) = JourneyScan("ph_boulder.glb", 1.9)
+	ForestScan(12) = JourneyScan("ph_stump1.glb", 1.4)
+	ForestScan(13) = JourneyScan("ph_stump2.glb", 1.4)
+	ForestScan(14) = JourneyScan("ph_deadtrunk.glb", 3.5)
+	ForestScan(15) = JourneyScan("ph_deadtrunk2.glb", 4.0)
 
 	fo_chunks = 0 : fo_trees = 0 : fo_flowers = 0 : fo_plants = 0
 	trees = Int(40 * JourneyDetail * FO_GPU) + 1

@@ -215,6 +215,23 @@ End Function
 Global JourneyAssets$ = Env$("BENCH_ASSETS", "assets/journey/")
 Global JourneyWalkFrames# = 32
 
+; A scanned model (Poly Haven) standing on y = 0 and size wide at its widest.
+Function JourneyScan(name$, size#)
+	m = JourneyModel(name$, False)
+	low# = 1000000000.0
+	For i = 1 To CountSurfaces(m)
+		surf = GetSurface(m, i)
+		For v = 0 To CountVertices(surf) - 1
+			If VertexY(surf, v) < low Then low = VertexY(surf, v)
+		Next
+	Next
+	PositionMesh m, 0, -low, 0
+	w# = MeshWidth(m)
+	If MeshDepth(m) > w Then w = MeshDepth(m)
+	ScaleMesh m, size / w, size / w, size / w
+	Return m
+End Function
+
 Function JourneyModel(name$, animated)
 	If animated Then m = LoadAnimMesh(JourneyAssets$ + name$) Else m = LoadMesh(JourneyAssets$ + name$)
 	If m = 0 Then RuntimeError "Could not load " + JourneyAssets$ + name$
