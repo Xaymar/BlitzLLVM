@@ -571,15 +571,17 @@ static __attribute__((noinline)) size_t bb_utf8_chars(const char* s)
 }
 
 // Whether a remembered string is valid UTF-8: looked at once, which also counts its characters.
-static int bb_utf8_valid(bb_utf8_place* p, const char* text, size_t length)
+static int bb_utf8_place_valid(bb_utf8_place* p, const char* text, size_t length)
 {
 	if (p->valid == 2) {
 		uint32_t valid = 1, n = 0;
 		for (size_t at = 0; at < length; n++) {
 			size_t   used = 1;
-			uint32_t c    = ((unsigned char)text[at] < 0x80) ? (unsigned char)text[at] : bb_utf8_decode(text + at, length - at, &used);
-			if ((c & 0xFFFFFF80u) == 0xDC80u) {
-				valid = 0; // A byte that is not UTF-8 (see bb_utf8_decode).
+			if ((unsigned char)text[at] >= 0x80) {
+				bb_utf8_decode(text + at, length - at, &used);
+				if (used == 1) {
+					valid = 0; // A byte that is not UTF-8, read as Windows-1252 (see bb_utf8_decode).
+				}
 			}
 			at += used;
 		}
@@ -602,7 +604,7 @@ static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, 
 	if (index >= p->index) {
 		at = p->byte + bb_utf8_skip(text + p->byte, length - p->byte, index - p->index, &n);
 		n += p->index;
-	} else if ((p->index - index <= index) && bb_utf8_valid(p, text, length)) {
+	} else if ((p->index - index <= index) && bb_utf8_place_valid(p, text, length)) {
 		// Closer to the last place than to the start, and valid UTF-8: a character starts at every byte that doesn't
 		// continue one, so the walk can go back (For i = Len(s) To 1 Step -1).
 		at = p->byte;

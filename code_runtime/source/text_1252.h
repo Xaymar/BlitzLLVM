@@ -64,12 +64,16 @@ char* bb_utf8_to_program(const char* text, size_t length);
 // (the replacement character) for a byte that is not valid UTF-8, of which only that byte is used up.
 uint32_t bb_utf8_next(const char** text);
 
-// UTF-8 that loses nothing: a byte that is not part of a valid sequence is a character of its own, U+DC00 + the byte (U+DC80
-// to U+DCFF, like the "surrogateescape" of Python), and encoding that character gives the byte back. Decodes the character
-// at text, of at most length bytes (at least 1), and tells how many bytes it took (1 to 4).
+// UTF-8 that old programs can read: a byte that is not part of a valid sequence (text from a file in Windows-1252, like the
+// original wrote it) is a character of its own, the one Windows-1252 has for it. The byte stays as it is in the string; only
+// what the character is, for Asc, the fonts and the system, comes from Windows-1252. Decodes the character at text, of at
+// most length bytes (at least 1), and tells how many bytes it took (1 to 4).
 uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used);
-// Writes the character into out (room for 4 bytes) and gives the number of bytes. Other surrogates, negative numbers and
-// what is past U+10FFFF become U+FFFD.
+// 1 when every byte of the text is part of valid UTF-8 (ASCII is), 0 when one is read as Windows-1252 by bb_utf8_decode.
+int bb_utf8_valid(const char* text, size_t length);
+// Writes the character into out (room for 4 bytes) and gives the number of bytes. U+DC80 to U+DCFF are written as the single
+// byte U+DC00 less (like the "surrogateescape" of Python), so Chr($DC00 + byte) can still put any byte into a string. Other
+// surrogates, negative numbers and what is past U+10FFFF become U+FFFD.
 size_t bb_utf8_encode(uint32_t codepoint, char* out);
 
 // The text of the program: what a String ($) holds. In BlitzLLVM that is UTF-8. In compatibility mode (the runtime built with

@@ -546,7 +546,7 @@ namespace bb::gfx {
 			return &found->second;
 		}
 		glyph g_         = font->glyphs['?' - first_char];
-		int   glyph_index = ((c < 0xDC80) || (c > 0xDCFF)) ? stbtt_FindGlyphIndex(&font->info, int(c)) : 0; // Not a byte that was not UTF-8.
+		int   glyph_index = stbtt_FindGlyphIndex(&font->info, int(c));
 		if (glyph_index) {
 			raster r;
 			g_ = glyph();

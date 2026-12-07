@@ -185,22 +185,39 @@ uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
 	} else if ((lead & 0xF8) == 0xF0) {
 		extra = 3, c = lead & 0x07, least = 0x10000;
 	} else {
-		return 0xDC00 + lead; // A byte that can't start a sequence.
+		return bb_1252_to_codepoint(lead); // A byte that can't start a sequence: Windows-1252.
 	}
 	if (extra >= length) {
-		return 0xDC00 + lead; // Cut off by the end of the text.
+		return bb_1252_to_codepoint(lead); // Cut off by the end of the text.
 	}
 	for (size_t k = 1; k <= extra; k++) {
 		if ((in[k] & 0xC0) != 0x80) {
-			return 0xDC00 + lead;
+			return bb_1252_to_codepoint(lead);
 		}
 		c = (c << 6) | (in[k] & 0x3F);
 	}
 	if ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
-		return 0xDC00 + lead; // Too long a form, past the end of Unicode, or a surrogate.
+		return bb_1252_to_codepoint(lead); // Too long a form, past the end of Unicode, or a surrogate.
 	}
 	*used = 1 + extra;
 	return c;
+}
+
+int bb_utf8_valid(const char* text, size_t length)
+{
+	for (size_t at = 0; at < length;) {
+		if ((unsigned char)text[at] < 0x80) {
+			at++;
+			continue;
+		}
+		size_t used = 1;
+		bb_utf8_decode(text + at, length - at, &used);
+		if (used == 1) {
+			return 0;
+		}
+		at += used;
+	}
+	return 1;
 }
 
 size_t bb_utf8_encode(uint32_t c, char* out)
@@ -247,12 +264,38 @@ static char* bb_text_copy(const char* text, size_t length, size_t* result_length
 	return out;
 }
 
+// UTF-8 for the system: valid UTF-8 as it is, and each byte that isn't as the UTF-8 of its Windows-1252 character.
+static char* bb_text_utf8_fix(const char* text, size_t length, size_t* result_length)
+{
+	if (bb_utf8_valid(text, length)) {
+		return bb_text_copy(text, length, result_length);
+	}
+	char*  out = (char*)bb_malloc_or_fail(length * 3 + 1); // A byte read as Windows-1252 takes up to 3.
+	size_t n   = 0;
+	for (size_t at = 0; at < length;) {
+		size_t   used = 1;
+		uint32_t c    = bb_utf8_decode(text + at, length - at, &used);
+		if (used == 1) {
+			n += bb_utf8_encode(c, out + n);
+		} else {
+			memcpy(out + n, text + at, used);
+			n += used;
+		}
+		at += used;
+	}
+	out[n] = 0;
+	if (result_length) {
+		*result_length = n;
+	}
+	return out;
+}
+
 char* bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length)
 {
 	if (bb_text_compatibility()) {
 		return bb_1252_to_utf8_n(text, length, result_length);
 	}
-	return bb_text_copy(text, length, result_length);
+	return bb_text_utf8_fix(text, length, result_length);
 }
 
 char* bb_text_to_utf8(const char* text, size_t length)
@@ -341,9 +384,6 @@ size_t bb_text_start(const char* text, size_t length, size_t pos)
 
 int bb_text_glyph(uint32_t codepoint)
 {
-	if ((codepoint >= 0xDC80) && (codepoint <= 0xDCFF)) {
-		return '?'; // A byte that was not valid UTF-8.
-	}
 	int byte = bb_1252_from_codepoint(codepoint);
 	return (byte < 0) ? '?' : byte;
 }
@@ -441,8 +481,13 @@ static char* bb_utf8_to_program_compat(const char* text, size_t length)
 
 // Names are UTF-8 like the rest of the text of the program. Only a process whose code page is not UTF-8 (a program without
 // the manifest of blitzcc, or a Windows older than 10 1903) needs them in another one.
+// A name that isn't valid UTF-8 came from a file or a literal of an old program, in the code page that the original used for
+// names (Windows-1252 off Windows): it is read in that code page, whole, like compatibility mode does.
 static char* bb_program_to_system_default(const char* text, size_t length)
 {
+	if (!bb_utf8_valid(text, length)) {
+		return bb_program_to_system_compat(text, length);
+	}
 #if defined(_WIN32)
 	if (GetACP() != CP_UTF8) {
 		return bb_convert_code_page(text, length, CP_UTF8, CP_ACP);
@@ -463,6 +508,9 @@ static char* bb_system_to_program_default(const char* text, size_t length)
 
 static char* bb_program_to_utf8_default(const char* text, size_t length)
 {
+	if (!bb_utf8_valid(text, length)) {
+		return bb_program_to_utf8_compat(text, length);
+	}
 	return bb_text_copy(text, length, NULL);
 }
 
