@@ -628,7 +628,8 @@ namespace bb::gfx {
 	}
 
 	namespace vulkan {
-	bb::rhi::shader create_shader(const unsigned int* words, size_t size)
+	// A shader module of SPIR-V words (size in bytes).
+	static bb::rhi::shader create_shader(const unsigned int* words, size_t size)
 	{
 		VkShaderModuleCreateInfo info = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
 		info.codeSize                 = size;

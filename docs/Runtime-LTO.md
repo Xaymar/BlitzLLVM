@@ -117,10 +117,9 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
   (`compile_commands.json`, which CMake writes for the Ninja and Makefile generators), so it can't drift from how the
   library is built:
   * `source/`: every source of `blitzrt` with the headers it includes from `code_runtime/source`, which holds the
-    generated `shaders.inc`, `shaders_opengl.inc` and `smaa.inc`.
+    generated `smaa.inc`.
   * `include/<n>-<library>/`: for every other include folder of the build, the headers that the sources include from
-    it, and only those (the compiler lists them, `-M`). On Windows that is also where the D3D11 bytecode headers made by
-    fxc end up; users don't have fxc.
+    it, and only those (the compiler lists them, `-M`), such as the embedded shader sources (`shader_files.inc`).
   * `manifest.txt`: one entry per line, its fields separated by tabs, one argument per field, so that nothing is ever
     split or quoted: `flag <c|c++> <argument>` (every source of that language), `include`/`system <folder>`,
     `source <c|c++> <lto|native> <path>`, `extra <path> <argument>` (`process.c` has the version) and

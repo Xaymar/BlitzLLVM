@@ -20,7 +20,8 @@ namespace bb::shader_text {
 	std::string build(target to, char stage, const char* name, const char* defines);
 
 	// The fixed registers of Direct3D 11 for the (set, binding) of the RHI, the same table as the D3D11 prelude (bb_d3d11.h): kind 't'
-	// (textures and storage), 's' (samplers) or 'b' (uniform blocks). The OpenGL prelude gives textures the unit of their t register.
+	// (textures and storage), 's' (samplers), 'b' (uniform blocks) or 'u' (storage that a compute shader writes). The OpenGL prelude gives
+	// textures the unit of their t register.
 	// Whether the register is in the table; set and binding are what it stands for.
 	bool place_of(char kind, int reg, uint32_t& set, uint32_t& binding);
 	// The constant buffers of the push constants and of the specialization constants of Vulkan, in every Direct3D 11 shader made from source.

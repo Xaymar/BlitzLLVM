@@ -40,12 +40,14 @@
 #define BB_REG_s_4_3 s14
 #define BB_REG_s_4_4 s15
 #define BB_REG_b_1_0 b0
+#define BB_REG_u_0_0 u0
 #define BB_REG(kind_, set_, place_) BB_REG_##kind_##_##set_##_##place_
 
 #define BB_CONST static const
 #define BB_UNROLL [unroll]
 #define BB_MOD(a, b) ((a) - (b) * floor((a) / (b)))
 #define BB_MUL(m, v) mul(m, v)
+#define BB_ROUND_EVEN(x) round(x)
 
 #define BB_TEXTURE2D(name_, set_, place_) Texture2D<float4> name_ : register(BB_REG(t, set_, place_)); SamplerState name_##_sampler : register(BB_REG(s, set_, place_));
 #define BB_TEXTURE2D_MS(name_, set_, place_) Texture2DMS<float4> name_ : register(BB_REG(t, set_, place_));
@@ -63,6 +65,10 @@
 // A read-only buffer of float4: a raw buffer (ByteAddressBuffer), the view that the backend makes of every buffer.
 #define BB_BUFFER_FLOAT4(name_, set_, place_) ByteAddressBuffer name_ : register(BB_REG(t, set_, place_));
 #define BB_LOAD_FLOAT4(buffer_, index_) asfloat(buffer_.Load4(uint(index_) * 16u))
+// A buffer of 32-bit words that a compute shader reads and writes: a raw buffer with an unordered access view.
+#define BB_RW_BUFFER_UINT(name_, set_, place_) RWByteAddressBuffer name_ : register(BB_REG(u, set_, place_));
+#define BB_LOAD_UINT(buffer_, index_) buffer_.Load(uint(index_) * 4u)
+#define BB_STORE_UINT(buffer_, index_, value_) buffer_.Store(uint(index_) * 4u, (value_))
 
 // The specialization constants of Vulkan (see bb_glsl.h) are the members of a constant buffer at b12, each in the 4 bytes at 4 * id,
 // which the backend fills when it makes a pipeline. The defaults are not used.
@@ -183,4 +189,17 @@ static float bb_clip_distance[6];
 	} \
 	void bb_main()
 #define BB_FRAG_COORD bb_frag_coord
+#endif
+#ifdef BB_COMPUTE
+// The entry of a compute shader (see bb_glsl.h): main() keeps the number of the invocation for the body.
+#define BB_COMPUTE_MAIN(x_, y_, z_) \
+	static uint3 bb_dispatch_id; \
+	void bb_main(); \
+	[numthreads(x_, y_, z_)] void main(uint3 bb_id : SV_DispatchThreadID) \
+	{ \
+		bb_dispatch_id = bb_id; \
+		bb_main(); \
+	} \
+	void bb_main()
+#define BB_DISPATCH_ID bb_dispatch_id
 #endif

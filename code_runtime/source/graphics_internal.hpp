@@ -862,7 +862,6 @@ namespace bb::gfx {
 	void rebuild_image(gpu_image& img);
 	/** Destroys the buffers of every surface that is still alive, which the window closing would otherwise leave behind. */
 	void destroy_surface_buffers();
-	bb::rhi::shader create_shader(const unsigned int* words, size_t size);
 	/** A shader of code_runtime/shaders, which the backend compiles from source (or finds in the shader cache): the file, the stage ('v', 'f' or 'c'), and
 	 * "#define NAME VALUE" lines that pick a variant (or null). Destroyed with destroy_shader. */
 	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);

@@ -14,6 +14,7 @@
 #define BB_PUSH_CONSTANTS layout(push_constant) uniform bb_push {
 
 #define BB_BUFFER_FLOAT4(name_, set_, place_) layout(std430, set = set_, binding = place_) readonly buffer bb_b##set_##_##place_##_ { float4 name_[]; };
+#define BB_RW_BUFFER_UINT(name_, set_, place_) layout(std430, set = set_, binding = place_) buffer bb_b##set_##_##place_##_ { uint name_[]; };
 #define BB_CONSTANT(type_, name_, id_, default_) layout(constant_id = id_) const type_ name_ = default_;
 #define BB_SWITCH(name_, id_, default_) layout(constant_id = id_) const bool name_ = default_;
 

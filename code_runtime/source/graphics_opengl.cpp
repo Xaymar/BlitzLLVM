@@ -20,9 +20,9 @@
 // - Pictures are kept the way Vulkan keeps them, with the first row of an image as the top one. OpenGL calls that row the bottom one,
 //   so what is drawn into images is upside down in OpenGL's eyes, which changes nothing but the winding of front faces. Only the
 //   copy into the window turns the picture over. Depth runs from 0 to 1 as on Vulkan (ARB_clip_control).
-// - A shader is GLSL made from the SPIR-V by tools/translate_shaders.py (shaders_opengl.inc), found by the hash of the SPIR-V words.
+// - A shader is a source of code_runtime/shaders with the OpenGL prelude (docs/Shader-Sources.md), which the driver compiles.
 //   Its specialization constants are #defines, so a program is compiled for each set of constants. What a program reads has a name
-//   that says the set and the binding (see opengl_glsl in the tool), from which the texture units and buffer bindings are given out.
+//   that says the set and the binding (see bb_opengl.h), from which the texture units and buffer bindings are given out.
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
 #include "window_thread.hpp"
 #include "rhi_backend.hpp"
@@ -263,24 +263,16 @@ namespace bb::gfx {
 
 		struct shader_source {
 			const char* name;
-			uint32_t    words;
-			uint64_t    hash;
 			char        stage;
 			const char* source;
 		};
-		const shader_source shader_sources[] = {
-#define BB_OPENGL_SHADER(name, words, hash, stage, source) { #name, words, hash, stage, source },
-#include "shaders_opengl.inc"
-#undef BB_OPENGL_SHADER
-		};
-		// The shaders made from the sources of code_runtime/shaders (create_shader_source), after shader_sources: their texts and entries.
+		// The shaders made from the sources of code_runtime/shaders (create_shader_source): their texts and entries.
 		std::deque<std::string>   made_texts;
 		std::deque<shader_source> made_sources;
 
 		const shader_source& source_of(bb::rhi::shader shader)
 		{
-			size_t index = size_t(shader.id - 1);
-			return (index < std::size(shader_sources)) ? shader_sources[index] : made_sources[index - std::size(shader_sources)];
+			return made_sources[size_t(shader.id - 1)];
 		}
 
 		// The calls that wait for the end of the recording: each is a function and what it was called with, one after the other in tape.
@@ -726,14 +718,10 @@ namespace bb::gfx {
 				}
 			}
 			// The 3D vertex shader writes the distances to the clip planes of the camera (gl_ClipDistance); the others write none. A
-			// shader made from source says how many in its defines (BB_CLIP_PLANES, see shaders/bb_glsl.h), as its prelude names
-			// gl_ClipDistance whether it writes them or not.
-			if (size_t(first.id - 1) >= std::size(shader_sources)) {
-				const char* planes = strstr(source_of(first).source, "#define BB_CLIP_PLANES ");
-				program->clip_distances = planes ? atoi(planes + strlen("#define BB_CLIP_PLANES ")) : 0;
-			} else if (strstr(source_of(first).source, "gl_ClipDistance")) {
-				program->clip_distances = 6;
-			}
+			// shader says how many in its defines (BB_CLIP_PLANES, see shaders/bb_glsl.h), as its prelude names gl_ClipDistance
+			// whether it writes them or not.
+			const char* planes      = strstr(source_of(first).source, "#define BB_CLIP_PLANES ");
+			program->clip_distances = planes ? atoi(planes + strlen("#define BB_CLIP_PLANES ")) : 0;
 			assign_bindings(*program);
 			programs[key] = program;
 			return program;
@@ -1042,33 +1030,18 @@ namespace bb::gfx {
 			return false;
 		}
 
-		bb::rhi::shader create_shader(const unsigned int* words, size_t size)
-		{
-			uint64_t       hash  = 0xCBF29CE484222325ull;
-			const uint8_t* bytes = reinterpret_cast<const uint8_t*>(words);
-			for (size_t i = 0; i < size; i++) {
-				hash = (hash ^ bytes[i]) * 0x100000001B3ull;
-			}
-			for (size_t i = 0; i < std::size(shader_sources); i++) {
-				if ((shader_sources[i].hash == hash) && (size_t(shader_sources[i].words) * 4 == size)) {
-					return bb::rhi::shader{ uint64_t(i + 1) };
-				}
-			}
-			fail("internal error: a shader has no GLSL (tools/translate_shaders.py --opengl was not run after the shaders changed).");
-		}
-
 		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
 		{
 			// The same source and defines give the same shader, so that programs made from it are shared (they are keyed by shader).
 			std::string text = bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines);
 			for (size_t i = 0; i < made_texts.size(); i++) {
 				if (made_texts[i] == text) {
-					return bb::rhi::shader{ uint64_t(std::size(shader_sources) + i + 1) };
+					return bb::rhi::shader{ uint64_t(i + 1) };
 				}
 			}
 			made_texts.push_back(std::move(text));
-			made_sources.push_back({ name, 0, 0, stage, made_texts.back().c_str() });
-			return bb::rhi::shader{ uint64_t(std::size(shader_sources) + made_sources.size()) };
+			made_sources.push_back({ name, stage, made_texts.back().c_str() });
+			return bb::rhi::shader{ uint64_t(made_sources.size()) };
 		}
 
 		void destroy_shader(bb::rhi::shader)
