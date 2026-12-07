@@ -695,7 +695,8 @@ namespace bb::gfx {
 
 	void build_pipelines_3d()
 	{
-		bb::rhi::shader vs = g.can_clip_planes ? create_shader(bb_shader_vertex_3d, sizeof(bb_shader_vertex_3d)) : create_shader(bb_shader_vertex_3d_noclip, sizeof(bb_shader_vertex_3d_noclip));
+		// The vertex shader writes the distances to the clip planes of the camera only where the device can clip (shaders/vertex_3d.bbs).
+		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr);
 		bb::rhi::shader fs = create_shader(bb_shader_fragment_3d, sizeof(bb_shader_fragment_3d));
 		bb::rhi::shader fs_solid = create_shader(bb_shader_fragment_3d_solid, sizeof(bb_shader_fragment_3d_solid));
 		g.opaque3d        = create_pipeline_3d(vs, fs, 0);
