@@ -19,18 +19,20 @@ but every program would have had to pick a type for every string, and libraries 
 
 ## The design in one paragraph
 
-`$` holds UTF-8, and the string commands count characters (code points). String literals are UTF-8 whatever encoding the
-source file has (see the encoding pragma, #869). Text goes in and out as UTF-8 at every boundary. With `--compatibility`
-(or `;#pragma compatibility`) strings are Windows-1252 bytes as in the original, and every command counts bytes.
+`$` holds UTF-8. The classic string commands count bytes like the original, so programs that use `Len` for sizes in files,
+banks and messages keep working (Xaymar, 7 Dec 2026); the `String` commands, `Char` and `CodePoint` count characters (code
+points). String literals are UTF-8 whatever encoding the source file has (see the encoding pragma, #869). Text goes in and
+out as UTF-8 at every boundary. With `--compatibility` (or `;#pragma compatibility`) strings are Windows-1252 bytes as in
+the original.
 
 ```blitzbasic
 Local name$ = "Jürgen Жуков 山田"
-Print Len(name)               ; 15 characters
-Print ByteLen(name)           ; 25 bytes
-Print Mid(name, 8, 5)         ; Жуков
-Print Asc(Right(name, 1))     ; 30000 (田)
-Print Chr(128)                ; € (Windows-1252 code, as in the original)
-Print Char(8364)              ; € (code point)
+Print Len(name)                         ; 25 bytes
+Print StringLength(name)                ; 15 characters
+Print StringMid(name, 8, 5)             ; Жуков
+Print CodePoint(StringRight(name, 1))   ; 30000 (田)
+Print Asc(name)                         ; 74, the first byte
+Print Char(8364)                        ; €
 ```
 
 ## How the two modes are built
@@ -46,52 +48,50 @@ both the UTF-8 and the Windows-1252 form of every literal and writes the one the
 
 ### String commands
 
-`Len`, `Left`, `Right`, `Mid`, `Instr`, `Replace`, `String`, `Trim`, `LSet` and `RSet` count and index in code points.
-`Chr` and `Asc` keep the codes of the original for the 256 characters of Windows-1252: `Chr(128)` is `€` and
-`Asc("€")` is 128. Above that they use code points (`Chr(30000)` is 田, `Asc("田")` is 30000). This is a one-to-one mapping:
-`Chr(Asc(c)) = c` for every character, and `Asc(Chr(n)) = n` for 0 to 255, so programs that keep bytes in strings
-(network messages through banks, `Chr(255 - Asc(c))` scrambling) keep working. `Char` and `CodePoint` are the plain Unicode
-versions: `Char(128)` is U+0080 and `CodePoint("€")` is 8364. ASCII text takes a fast path.
-
-`Upper` and `Lower` stay ASCII-only for now and move to the case mappings of utf8proc later. They are the same in every
-language; language-specific rules (Turkish dotted and dotless i) are not part of this design.
-
-### Byte commands
+`Len`, `Left`, `Right`, `Mid`, `Instr`, `LSet` and `RSet` count and index in bytes, like the original. `Asc` gives the
+first byte and `Chr(0 to 255)` a string of that one byte, so taking a string apart and putting it together again
+(`PokeByte Asc(Mid(s, i, 1))`, `Chr(255 - Asc(c))`) gives the same bytes. `Chr(256 and up)`, which the original cut to the
+last byte, gives the UTF-8 of that code point. `Replace`, `String` and `Trim` work the same on bytes and on characters.
 
 | Command | What it does |
 | --- | --- |
-| `ByteLen(s)` | Length in bytes |
-| `ByteLeft(s, n)`, `ByteRight(s, n)`, `ByteMid(s, start, count)` | Cut by bytes |
-| `ByteAsc(s, pos = 1)` | The byte at a position, 0-255, or -1 |
-| `ByteInstr(s, find, from = 1)` | Find, positions in bytes |
+| `StringLength(s)` | Length in characters |
+| `StringLeft(s, n)`, `StringRight(s, n)`, `StringMid(s, start, count)` | Cut by characters |
+| `StringContains(s, find, from = 1)` | Find, positions in characters |
+| `Char(code)`, `CodePoint(s)` | The character of a code point, and the code point of the first character |
 
-In compatibility mode they behave exactly like the classic commands.
+These are BlitzLLVM extensions, so errors in compatibility mode. ASCII text takes a fast path, and walking a long string
+with `StringMid` is quick (the place last asked for is remembered).
+
+`Upper` and `Lower` stay ASCII-only for now and move to the case mappings of utf8proc later. They are the same in every
+language; language-specific rules (Turkish dotted and dotless i) are not part of this design.
 
 ### Boundaries
 
 | Area | Behaviour |
 | --- | --- |
 | Drawing (`Text`, `StringWidth`, gadgets) | Decodes characters. A TrueType font draws every character its file has: the 256 Windows-1252 glyphs are made with the font, others go into more pictures (1024x1024 each) the first time a text needs them. A character the file lacks, and every non-1252 character of the built-in bitmap font, draws as `?` |
-| Window title, messages, clipboard, console | UTF-8 as it is |
+| Window title, messages, clipboard, console | UTF-8 as it is; a byte that is not valid UTF-8 as its Windows-1252 character |
 | File and folder names, `CommandLine`, `GetEnv` | UTF-8; on Windows converted to the system code page only when it isn't UTF-8 (W functions later) |
-| Keyboard | `GetKey` returns the Windows-1252 code where the character has one, otherwise the code point; text fields keep every character |
+| Keyboard | `GetKey` returns the Windows-1252 code where the character has one (so `Chr(GetKey())` is the byte the original had), otherwise the code point; text fields keep every character |
 | Files (`ReadLine`, `ReadString`, `WriteLine`) | UTF-8 files round-trip; bytes that are not valid UTF-8 (files the original wrote in Windows-1252) are read as the UTF-8 of their Windows-1252 character |
 
 ## Invalid UTF-8
 
 Old files and data hold Windows-1252, which is not valid UTF-8 above 127. `ReadLine` and `ReadString` turn each byte that
 is not part of valid UTF-8 into the UTF-8 of its Windows-1252 character, so `"Über"` read from such a file equals the
-literal `"Über"`. A byte that still gets into a string another way (`ByteMid`, `Chr($DC00 + byte)`, which writes the raw
-byte) counts as one character, its Windows-1252 character: `Asc` returns its Windows-1252 code, drawing and the system see
-that character. Peek, Poke and other byte-exact tricks on strings are only supported in compatibility mode.
+literal `"Über"`. A byte that still gets into a string another way (`Chr(128 to 255)`, `Mid` inside a character) counts as
+one character for the `String` commands and `CodePoint`, its Windows-1252 character, and drawing, the console and the
+system show that character. It stays that byte: `Chr(228)` shows as `ä`, but is not equal to the literal `"ä"` (two bytes);
+use `Char(228)` for that. Peek, Poke and other tricks on the memory of strings are only supported in compatibility mode.
 
 ## Storage and performance
 
 A string keeps its layout: the length in bytes in front, the bytes, a NUL. Comparing is comparing bytes, which for UTF-8
 is code point order.
 
-Counting code points is O(n). Most strings in games are ASCII, so bit 31 of the length word (never used, `bb_alloc`
-refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for an O(1) path.
+The classic commands are O(1) like the original. Counting code points is O(n); bit 31 of the length word marks a string
+as ASCII only (#1030) for an O(1) path, and an index cache remembers the last place in long strings (#1034).
 
 ## Warnings and modern mode
 
@@ -101,7 +101,7 @@ refuses lengths above `INT32_MAX`) can later mark a string as "ASCII only" for a
 
 ## Stages
 
-1. Runtime and compiler: UTF-8 `$`, literals, string commands, Byte* commands, boundaries (this PR).
+1. Runtime and compiler: UTF-8 `$`, literals, string commands, boundaries (#1007); classic commands back on bytes with String* commands for characters (7 Dec).
 2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
