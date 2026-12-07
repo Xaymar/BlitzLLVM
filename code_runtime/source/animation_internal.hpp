@@ -55,6 +55,12 @@ namespace bb {
 		bool     sorted  = true;
 	};
 
+	// How many nodes use the same keys. Copies of a model (CopyEntity) read the keys of the model they were copied from instead of their own
+	// copy of them, so that the keys of many walkers stay in the cache. A node changes its keys only after own_keys gave it a copy of its own.
+	struct key_share {
+		uint32_t users;
+	};
+
 	// What a node does over time, and where it started.
 	struct anim_node {
 		int   parent = -1; // Index of another node, which always comes before this one.
@@ -67,6 +73,7 @@ namespace bb {
 		quaternion        rot       = { 1, 0, 0, 0 };
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
+		key_share*   shared = nullptr; // Set when the keys belong to more than this node (see key_share).
 		mutable key_cache pos_cache, scale_cache, rot_cache;
 		matrix4x4 bind_model;    // Where the node is in the model, when nothing is animated.
 		matrix4x4 inverse_bind;
@@ -150,6 +157,9 @@ namespace bb {
 		}
 		to.size = from.size;
 	}
+
+	/** Gives a node keys of its own before it changes them, when it shares them with copies of its model (see key_share). */
+	void own_keys(anim_node& n);
 
 } // namespace bb
 

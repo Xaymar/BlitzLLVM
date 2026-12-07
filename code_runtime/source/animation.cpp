@@ -105,11 +105,44 @@ namespace bb {
 		s.weight = weight;
 	}
 
+	// Frees the keys of a node unless other nodes still use them.
+	static void release_keys(anim_node& n)
+	{
+		if (n.shared) {
+			if (__atomic_sub_fetch(&n.shared->users, 1, __ATOMIC_ACQ_REL) != 0) {
+				n.pos_keys   = {};
+				n.scale_keys = {};
+				n.rot_keys   = {};
+				n.shared     = nullptr;
+				return;
+			}
+			delete n.shared;
+			n.shared = nullptr;
+		}
+		n.pos_keys.release();
+		n.scale_keys.release();
+		n.rot_keys.release();
+	}
+
+	void own_keys(anim_node& n)
+	{
+		if (!n.shared) {
+			return;
+		}
+		buffer<key3> pos, scale;
+		buffer<key4> rot;
+		copy_buffer(pos, n.pos_keys);
+		copy_buffer(scale, n.scale_keys);
+		copy_buffer(rot, n.rot_keys);
+		release_keys(n);
+		n.pos_keys   = pos;
+		n.scale_keys = scale;
+		n.rot_keys   = rot;
+	}
+
 	static void destroy_node(anim_node* n)
 	{
-		n->pos_keys.release();
-		n->scale_keys.release();
-		n->rot_keys.release();
+		release_keys(*n);
 		delete n;
 	}
 
@@ -145,10 +178,14 @@ namespace bb {
 		copy_buffer(copy->sequences, a.sequences);
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			anim_node* from = a.nodes[i];
-			anim_node* to   = new anim_node(*from);
-			copy_buffer(to->pos_keys, from->pos_keys);
-			copy_buffer(to->scale_keys, from->scale_keys);
-			copy_buffer(to->rot_keys, from->rot_keys);
+			// The copy reads the same keys (see key_share); only the place where it last found them is its own.
+			if (!from->shared && (from->pos_keys.size || from->scale_keys.size || from->rot_keys.size)) {
+				from->shared = new key_share { 1 };
+			}
+			if (from->shared) {
+				__atomic_add_fetch(&from->shared->users, 1, __ATOMIC_RELAXED);
+			}
+			anim_node* to = new anim_node(*from);
 			for (uint32_t m = 0; m < was.size; m++) {
 				if (was[m] == from->handle) {
 					to->handle = now[m];
@@ -881,6 +918,7 @@ namespace {
 			return false;
 		}
 		anim_node& keys = *e->pending_keys;
+		own_keys(n);
 		for (uint32_t i = 0; i < keys.pos_keys.size; i++) {
 			key3 k = keys.pos_keys[i];
 			k.frame += offset;
