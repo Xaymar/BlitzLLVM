@@ -432,8 +432,29 @@ namespace bb::gfx {
 		entity_lighting_default_value = (mode != 0) ? 1 : 0;
 	}
 
+	/** Puts a custom blend (see bb::custom_blend) into the blend state of an attachment. */
+	static void apply_custom_blend(bb::rhi::blend_state& blend, int32_t custom)
+	{
+		using bb::rhi::blend_factor;
+		using bb::rhi::blend_op;
+		static const blend_factor factors[bb::custom_blend_factors] = { blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color,
+			blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color,
+			blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant,
+			blend_factor::one_minus_constant }; // 12 and 13 are never set (see bb::is_custom_blend_factor).
+		static const blend_op ops[bb::custom_blend_ops] = { blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max };
+		// The parts are 1 and up (see bb::custom_blend).
+		auto factor     = [&](int shift) { return factors[(((custom >> shift) & 15) + bb::custom_blend_factors - 1) % bb::custom_blend_factors]; }; // 0 never happens.
+		blend.enable    = true;
+		blend.src_color = factor(0);
+		blend.dst_color = factor(4);
+		blend.color_op  = blend.alpha_op = ops[(((custom >> 8) & 15) + bb::custom_blend_ops - 1) % bb::custom_blend_ops];
+		blend.src_alpha = factor(12);
+		blend.dst_alpha = factor(16);
+	}
+
 	/** What a 3D pipeline is, for a target of that format. */
-	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true)
+	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
+	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0)
 	{
 		using namespace bb::rhi;
 		const bb::rhi::format color_format = target;
@@ -489,6 +510,9 @@ namespace bb::gfx {
 			// alpha of 0) it stays see-through instead of turning into opaque black.
 			main.blend.src_alpha = blend_factor::zero;
 			main.blend.dst_alpha = blend_factor::one;
+		}
+		if (custom) {
+			apply_custom_blend(main.blend, custom);
 		}
 
 		// Order-independent transparency draws to four images (see graphics_oit.cpp), of which the blend mode writes the ones it has sums in:
@@ -562,6 +586,7 @@ namespace bb::gfx {
 		bb::rhi::shader vs, fs;
 		int            mode;
 		bool           wire;
+		int32_t        custom;
 	};
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
@@ -578,10 +603,27 @@ namespace bb::gfx {
 
 	// The pipeline is the one for draws without layers (constant 21 of the shader is off), see layered_pipeline_of for the other. It has
 	// a version for each target format that is drawn to (the buffers of the Graphics depth, and RGBA8).
-	static bb::rhi::pipeline create_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire = false)
+	static bb::rhi::pipeline create_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0)
 	{
-		bb::rhi::pipeline pipeline = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(vs, fs, mode, wire, target, 0, false); }));
-		layered_sources[pipeline]  = { vs, fs, mode, wire };
+		bb::rhi::pipeline pipeline = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(vs, fs, mode, wire, target, 0, false, custom); }));
+		layered_sources[pipeline]  = { vs, fs, mode, wire, custom };
+		return pipeline;
+	}
+
+	// The pipelines of the custom blends that were drawn with, made when first needed: the key is the custom blend (bits 0 to 30), with bit
+	// 31 for the wireframe version. Their shaders are the ones of the other 3D pipelines (kept until destroy_pipelines_3d).
+	static std::unordered_map<uint32_t, bb::rhi::pipeline> custom_pipelines;
+	static bb::rhi::shader                                 custom_vs, custom_fs;
+
+	static bb::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire)
+	{
+		const uint32_t key   = uint32_t(custom) | (wire ? 0x80000000u : 0u);
+		auto           found = custom_pipelines.find(key);
+		if (found != custom_pipelines.end()) {
+			return found->second;
+		}
+		bb::rhi::pipeline pipeline = create_pipeline_3d(custom_vs, custom_fs, 1, wire, custom);
+		custom_pipelines[key]      = pipeline;
 		return pipeline;
 	}
 
@@ -610,7 +652,7 @@ namespace bb::gfx {
 		}
 		layered_source const& from    = source->second;
 		layered_source        copy    = from;
-		bb::rhi::pipeline     layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true); }));
+		bb::rhi::pipeline     layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom); }));
 		layered_pipelines[base]       = layered;
 		return layered;
 	}
@@ -704,6 +746,8 @@ namespace bb::gfx {
 		g.mul3d           = create_pipeline_3d(vs, fs, 2);
 		g.add3d           = create_pipeline_3d(vs, fs, 3);
 		g.mul2x3d         = create_pipeline_3d(vs, fs, 4);
+		custom_vs         = vs;
+		custom_fs         = fs;
 		if (oit_active()) {
 			bb::rhi::shader fs_oit = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 1\n");
 			if (oit_moments()) {
@@ -747,6 +791,7 @@ namespace bb::gfx {
 		layered_pipelines.clear();
 		layered_sources.clear();
 		kept_oit_shaders.clear();
+		custom_pipelines.clear();
 	}
 
 	void destroy_pipelines_3d()
@@ -768,6 +813,10 @@ namespace bb::gfx {
 			destroy_shader(module);
 		}
 		layered_sources.clear();
+		for (auto& made : custom_pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		custom_pipelines.clear();
 		for (bb::rhi::pipeline* pipeline : { &g.opaque3d, &g.solid3d, &g.blend3d, &g.mul3d, &g.mul2x3d, &g.add3d, &g.oit_moments3d, &g.oit_slots3d, &g.oit_peel3d }) {
 			bb::rhi::destroy_pipeline(*pipeline);
 			*pipeline = bb::rhi::pipeline();
@@ -928,7 +977,7 @@ namespace bb::gfx {
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
-			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil);
+			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color);
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -1102,6 +1151,7 @@ namespace bb::gfx {
 		bb::rhi::binding_group bound_set;
 		uint64_t        bound_vertices = 0, bound_second = 0, bound_indices = 0;
 		int             bound_cull = -1, bound_test = -1, bound_write = -1;
+		int64_t         bound_color = -1; // The blend color that was set, -1 for none since the pipeline was bound.
 
 		// Sprites with a depth fade read the depth of what is behind them. Everything that writes depth comes before the first of
 		// them (blended things and things that ignore depth don't write it), so from there on the buffer is only read, as
@@ -1380,6 +1430,12 @@ namespace bb::gfx {
 				bb::rhi::bind_pipeline(d.oit ? ((oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)])) : wanted, target.image->format);
 				bound_pipeline = wanted;
 				stats3d.pipelines++;
+				bound_color    = -1; // A pipeline that blends with the blend color takes it after it is bound.
+			}
+			if (d.uses_color && (int64_t(d.blend_color) != bound_color)) {
+				const uint32_t c = d.blend_color;
+				bb::rhi::set_blend_constants(vector4{ float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f });
+				bound_color = int64_t(c);
 			}
 			int cull = d.cull ? int(scene.reflected ? bb::rhi::cull_mode::front : bb::rhi::cull_mode::back) : int(bb::rhi::cull_mode::none);
 			if (cull != bound_cull) {
@@ -1533,6 +1589,16 @@ namespace bb::gfx {
 			return e.blend;
 		}
 		return paint->blend;
+	}
+
+	// The blend color of a surface of an entity (EntityCustomBlendColor, BrushCustomBlendColor). Like everything else, what the entity
+	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
+	static uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
+	{
+		if ((e.overrides & 16) || !paint) {
+			return e.blend_color;
+		}
+		return paint->blend_color;
 	}
 
 	// Whether the surface has to be drawn with the see-through things, after what is solid.
@@ -1813,10 +1879,12 @@ namespace bb::gfx {
 			uint32_t  layer_group;
 			bool      cull, depth_write;
 			bb::rhi::stencil_state stencil;
+			uint32_t  blend_color;
 			bool operator==(state_key const& o) const
 			{
 				return (pipeline == o.pipeline) && (vertex_buffer == o.vertex_buffer) && (index_buffer == o.index_buffer) && (index_count == o.index_count)
-					&& (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil);
+					&& (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil)
+					&& (blend_color == o.blend_color);
 			}
 		};
 		struct state_hash {
@@ -3126,6 +3194,9 @@ namespace bb::gfx {
 			push.layers[2] = crossfade;
 
 			int mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
+			// A custom blend has a pipeline of its own, and is not order independent: it is drawn in its place among the sorted see-through
+			// draws, between the order-independent ones that are behind it and those in front (which ends a pass of those, see record_scene).
+			const bool custom = surface_blended && bb::is_custom_blend(blend);
 			draw_record record;
 			record.push_index   = pushes.size;
 			pushes.push(push);
@@ -3138,11 +3209,13 @@ namespace bb::gfx {
 			record.index_count  = shape->index_count;
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
 			record.texture_set  = texture_set_of(record.texture);
-			record.pipeline     = (g.wireframe && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d)));
+			record.pipeline     = custom ? custom_pipeline_3d(blend, g.wireframe && g.wire3d[1]) : ((g.wireframe && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
+			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
+			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
 			record.cull         = !(two_sided || ((e->fx | paint.fx) & 16));
 			record.depth_test   = depth_test;
 			record.depth_write  = (!surface_blended && depth_test);
-			record.oit          = surface_blended && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
+			record.oit          = surface_blended && !custom && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
 			record.depth        = item.depth;
 			record.unit_start   = true;

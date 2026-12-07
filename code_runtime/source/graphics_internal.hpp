@@ -624,8 +624,10 @@ namespace bb::gfx {
 		uint32_t    layer_group; // The textures of the layers after the first as a group (the number plus 1 of an entry of the groups of layers), 0 if there are none. Draws with another group are another state.
 		bb::rhi::pipeline pipeline;
 		bool        cull, depth_test, depth_write;
+		bool        uses_color; // The pipeline blends with the blend color (a custom blend), which is blend_color.
 		float       depth;      // Distance in front of the camera of the entity, which orders what is see-through.
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
+		uint32_t    blend_color; // EntityCustomBlendColor or BrushCustomBlendColor as bytes (red lowest), 0 for draws that don't use it.
 		vector4       screen;  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
