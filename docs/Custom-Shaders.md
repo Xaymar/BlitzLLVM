@@ -200,7 +200,7 @@ draws undefined pixels otherwise, which is what every backend does.
 ### Vertex attributes
 
 Some effects need data per vertex that the fixed vertex does not have: how far a blade of grass bends from its root, a phase for wind, a
-second colour, a direction of flow, a blend weight between two shapes (decided 7 Dec 2026). A surface can carry up to four attributes
+second colour, a direction of flow, a blend weight between two shapes (decided 7 Dec 2026). A surface can carry up to eleven attributes
 of its own per vertex, each a `float4`, in a third stream next to the main vertex and the second set.
 
 A shader names the attributes it reads by their slot:
@@ -220,28 +220,39 @@ void bb_user_vertex(inout BB_VertexData v)
 
 | Command | What it does |
 |---|---|
-| `SurfaceAttributes surface, count` | Gives the surface `count` attribute slots (0 to 4) for every vertex, all zero to start with. 0 removes them. |
+| `SurfaceAttributes surface, count` | Gives the surface `count` attribute slots (0 to 11) for every vertex, all zero to start with. 0 removes them. |
 | `GetSurfaceAttributes%(surface)` | How many it has. |
 | `VertexAttribute surface, vertex, slot, x#, y#=0, z#=0, w#=0` | Sets one attribute of one vertex. |
 | `VertexAttributeX#(surface, vertex, slot)` (and `Y`, `Z`, `W`) | Reads it back. |
 | `VertexAttributesFromBank surface, slot, bank, offset, first=0, count=-1` | Copies 16 bytes per vertex (four floats) from a bank into one slot, for many vertices at once. |
 | `VertexAttributesToBank surface, slot, bank, offset, first=0, count=-1` | The other way. |
 
-- **Layout.** The stream holds the slots of a vertex next to each other, 16 bytes each, with the stride rounded up to 16, 32 or 64 (three
-  slots take 64, like the vertex rule of `docs/Vertex-Format.md`), in memory aligned to 64 bytes. It sits in the same GPU buffer as the
-  vertices of the surface, after the second set, at a 64 byte offset, the way the second set does today.
-- **Binding.** Vertex inputs at locations 5 to 8 (D3D11 semantics `BBATTR0` to `BBATTR3`). A shader that reads a slot the surface does
+- **How many.** Eleven `float4` is what every device can take: Vulkan, OpenGL 4.3 and D3D11 all guarantee at least 16 vertex inputs
+  (D3D11 32), and the fixed vertex uses five (position, normal, uv, colour, second set). Devices with more inputs get no more slots, so a
+  program behaves the same everywhere.
+- **Layout.** The stream holds the slots of a vertex next to each other, 16 bytes each, with the stride rounded up to 16, 32, 64 or a
+  multiple of 64 (three slots take 64, five take 128, eleven take 192), following the vertex rule of `docs/Vertex-Format.md`, in memory
+  aligned to 64 bytes. It sits in the same GPU buffer as the vertices of the surface, after the second set, at a 64 byte offset, the way
+  the second set does today.
+- **Binding.** Vertex inputs at locations 5 to 15 (D3D11 semantics `BBATTR0` to `BBATTR10`). A shader that reads a slot the surface does
   not have gets zeros: such surfaces bind the shared stride-0 buffer of zeros, as surfaces without a second set do now. So a shader works on
   any mesh and draws without effect where the data is missing, instead of failing.
 - **Meshes.** `AddVertex` adds zeros; `AddTriangle`, `UpdateNormals`, `FlipMesh`, `ScaleMesh` and the like leave attributes alone;
   `CopyMesh`, `CopyEntity` and `AddMesh` copy them (`AddMesh` into a surface with fewer slots adds slots). Picking, collisions and physics
   ignore them. Clipping of long triangles carries them over like the other values. Bones move the position and normal, not attributes.
-- **Loaders.** glTF custom attributes named `_ATTR0` to `_ATTR3` (the glTF way to name application attributes) fill the slots; other
+- **Loaders.** glTF custom attributes named `_ATTR0` to `_ATTR10` (the glTF way to name application attributes) fill the slots; other
   formats have none. `SaveMesh` formats that cannot hold them leave them out.
-- **Cost.** Surfaces without attributes pay nothing. With attributes, 16 to 64 more bytes per vertex and one more vertex binding.
+- **Cost.** Surfaces without attributes pay nothing. With attributes, 16 to 192 more bytes per vertex and one more vertex binding.
 - **Batching.** The attributes are part of the surface's buffer, so they change nothing about which draws merge.
 
-Formats other than `float4` (half floats, bytes) can come later if memory matters; the slot commands would stay the same.
+- **Passing them on.** What the vertex function computes from attributes reaches the fragment function through varyings, and those are
+  scarcer: Vulkan only guarantees 16 `float4` from the vertex to the fragment stage, and the built-in shader already uses 15. Desktop
+  GPUs give 32 (128 components), so the user part gets the device's limit minus 15, with a compile error naming the limit when a shader
+  passes more. Packing the built-in varyings tighter (several of them are flat `float4` with spare values) is a possible later step if
+  that limit bites.
+
+Formats other than `float4` (half floats, bytes) can come later if memory matters; the slot commands would stay the same. Data beyond
+eleven slots per vertex is still reachable without new commands through a shader texture read at `BB_VERTEX_ID`.
 
 ### Refraction and reflection
 
@@ -306,7 +317,7 @@ The shader reads its inputs through its own textures and parameters (`SetShaderT
 | | Vulkan | OpenGL 4.3 | Direct3D 11 |
 |---|---|---|---|
 | Compiling | glslang in `blitzshaders`, user source plus the Vulkan prelude and the runtime's entry points | the same text with the OpenGL prelude, `glShaderSource` | the same text with the D3D11 prelude, `D3DCompile`, disk cache |
-| Vertex attributes | vertex binding 2 (stride 16, 32 or 64, or 0 for the zeros) | binding 2 of the VAO, `glBindVertexBuffer` | input slot 3 (slots 0 to 2 are the vertex, the 2D ramp and the second set) with `BBATTR0` to `BBATTR3` |
+| Vertex attributes | vertex binding 2 (stride 16, 32, 64 or a multiple of 64, or 0 for the zeros) | binding 2 of the VAO, `glBindVertexBuffer` | input slot 3 (slots 0 to 2 are the vertex, the 2D ramp and the second set) with `BBATTR0` to `BBATTR10` |
 | Parameters of shaders and instances | storage buffer, indexed by draw | SSBO | `StructuredBuffer` |
 | User textures | descriptor set of the draw (a second set next to the layer set) | texture units after the layers | `t` registers after the layers, from the prelude's table |
 | MRT | dynamic rendering with up to 4 attachments, one write mask per attachment | FBO with `glDrawBuffers`, `glColorMaski` | up to 4 RTVs, blend state with `IndependentBlendEnable` |
@@ -378,7 +389,7 @@ The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits 
    block in the storage buffer; batching test with the `Stats3D(1000)` counters.
 3. Shader textures.
 3b. Vertex attributes: `SurfaceAttributes`, `VertexAttribute` and the bank commands, the third stream in the three backends, glTF
-   `_ATTR0` to `_ATTR3`. Needs physical-machine numbers for a mesh with and without attributes.
+   `_ATTR0` to `_ATTR10`. Needs physical-machine numbers for a mesh with and without attributes.
 4. Refraction: `bb_scene_color`, `bb_scene_depth` and the copy after the opaque draws. Needs physical-machine numbers for the
    cost of the copy.
 5. MRT and depth targets.
