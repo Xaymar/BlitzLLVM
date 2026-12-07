@@ -232,6 +232,24 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   shader whose two stages read the same push constants gives the members other names in the vertex stage (`smaa.bbs` does).
 - `generate_smaa.py` only makes the lookup textures now (`smaa.inc`).
 
+## As built in step 5
+
+- `vertex_3d.bbs` is the vertex shader of the 3D world, with `BB_CLIP_PLANES 6` in its defines where the device can clip (that replaces
+  the old `_noclip` copy). `scene_3d.bbs` has what the 3D fragment shaders will share with it: the camera block (set 1 binding 0), the
+  buffer of the draws (set 2 binding 0), the varyings (locations 0 to 14, as before) and the lighting of Direct3D 7 (`bb_light`).
+- New in the preludes:
+  - `BB_FLAT_##X(type, name, location)`: a varying that is not interpolated.
+  - `BB_INSTANCE_##X` among the vertex inputs, and `BB_INSTANCE_ID`: the instance, counted from the first instance of the draw. OpenGL
+    adds `gl_BaseInstanceARB`, or the uniform `SPIRV_Cross_BaseInstance` without ARB_shader_draw_parameters. Direct3D 11 reads the
+    input `BBINSTANCE`, and the backend sees in the reflection of the input signature that a shader has it.
+  - `BB_BUFFER_FLOAT4(name, set, binding)` and `BB_LOAD_FLOAT4(name, index)`: a read-only buffer of float4. It is a `ByteAddressBuffer`
+    on Direct3D 11, the raw view the backend makes of every buffer, and the storage block `bb_b<set>_<binding>_` on OpenGL.
+  - `BB_CONSTANTS_BLOCK BB_CONSTANT(type, name, id, default) BB_END_CONSTANTS`: the specialization constants. OpenGL takes each
+    from the `SPIRV_CROSS_CONSTANT_ID_<id>` define that the backend writes. Direct3D 11 puts it at `packoffset` 4 * id of b12 and the
+    backend fills all 24 places. Only Vulkan uses the defaults, so a pipeline with such a shader has to give its constants.
+  - `BB_CLIP_DISTANCE[i]`: `gl_ClipDistance`, or `SV_ClipDistance0` (4) and `SV_ClipDistance1` (2) on Direct3D 11. The OpenGL backend
+    enables as many as `BB_CLIP_PLANES` in the defines says, since the prelude names `gl_ClipDistance` either way.
+
 ## How the RHI changes
 
 Today `rhi::shader` is created from SPIR-V words, and the OpenGL and D3D11 backends look their source up by a hash of those words. After

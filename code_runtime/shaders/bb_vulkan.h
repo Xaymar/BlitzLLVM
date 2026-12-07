@@ -12,4 +12,13 @@
 // The push constants of the stage. A shader whose part of them does not start at 0 fills what comes before with members it does not read.
 #define BB_PUSH_CONSTANTS layout(push_constant) uniform bb_push {
 
+#define BB_BUFFER_FLOAT4(name_, set_, place_) layout(std430, set = set_, binding = place_) readonly buffer bb_b##set_##_##place_##_ { float4 name_[]; };
+#define BB_CONSTANT(type_, name_, id_, default_) layout(constant_id = id_) const type_ name_ = default_;
+
 #define BB_VERTEX_ID gl_VertexIndex
+// The instance, counted from the first instance of the draw (which a draw can start at).
+#define BB_INSTANCE_ID gl_InstanceIndex
+
+#if defined(BB_CLIP_PLANES) && defined(BB_VERTEX)
+out float gl_ClipDistance[BB_CLIP_PLANES];
+#endif

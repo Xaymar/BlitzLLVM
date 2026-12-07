@@ -451,8 +451,9 @@ namespace bb::gfx {
 				fail("internal error: a shader of the runtime does not compile.");
 			}
 			std::vector<bb::d3dcompile::binding> bound;
+			std::vector<std::string>             inputs;
 			std::string                          why;
-			if (!bb::d3dcompile::bindings(compiled.bytecode, bound, &why)) {
+			if (!bb::d3dcompile::bindings(compiled.bytecode, bound, &why, &inputs)) {
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				fail("internal error: what a shader reads is not known.");
 			}
@@ -481,11 +482,20 @@ namespace bb::gfx {
 			made.info.dxbc_size          = made.dxbc.size();
 			made.info.registers          = made.registers.data();
 			made.info.register_count     = int(made.registers.size());
-			made.info.constants          = nullptr;
-			made.info.constant_count     = 0;
+			// The constants of the prelude (BB_CONSTANT) have the 4 bytes at 4 * id of b12: all that it has room for are filled, which
+			// gives the ones that the shader does not have values that nothing reads.
+			static const bb_d3d11_constant every_constant[] = {
+				{ 0, 'f', 0, 0 }, { 1, 'f', 4, 0 }, { 2, 'f', 8, 0 }, { 3, 'f', 12, 0 }, { 4, 'f', 16, 0 }, { 5, 'f', 20, 0 },
+				{ 6, 'f', 24, 0 }, { 7, 'f', 28, 0 }, { 8, 'f', 32, 0 }, { 9, 'f', 36, 0 }, { 10, 'f', 40, 0 }, { 11, 'f', 44, 0 },
+				{ 12, 'f', 48, 0 }, { 13, 'f', 52, 0 }, { 14, 'f', 56, 0 }, { 15, 'f', 60, 0 }, { 16, 'f', 64, 0 }, { 17, 'f', 68, 0 },
+				{ 18, 'f', 72, 0 }, { 19, 'f', 76, 0 }, { 20, 'f', 80, 0 }, { 21, 'f', 84, 0 }, { 22, 'f', 88, 0 }, { 23, 'f', 92, 0 },
+			};
+			made.info.constants          = (constants >= 0) ? every_constant : nullptr;
+			made.info.constant_count     = (constants >= 0) ? int(std::size(every_constant)) : 0;
 			made.info.constants_register = constants;
 			made.info.push_register      = push;
-			made.info.uses_instance      = false;
+			// A vertex shader that reads the number of its instance has the input BBINSTANCE (bb_d3d11.h), which the input layout fills.
+			made.info.uses_instance = std::find(inputs.begin(), inputs.end(), std::string("BBINSTANCE")) != inputs.end();
 			return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
 		}
 
