@@ -221,10 +221,12 @@ namespace blitz {
 			std::vector<dim_declaration> arrays;
 		};
 
-		/** `Name = Expression` */
+		/** `Name = Expression`, and the compound assignments `Name += Expression` (also `-=`, `*=`, `/=` and `^=`), which the parser turns
+		 * into the long form `Name = Name + (Expression)`: `value` then holds the operation, with a copy of the target on its left. */
 		struct assign : public statement {
 			expression_ptr target; // A reference, field, or array element.
 			expression_ptr value;
+			bool           compound = false; // Written as `+=` and so on, see above.
 		};
 
 		/** `Name Arg, Arg` or `Name(Arg, Arg)` as a statement. */
