@@ -30,7 +30,7 @@ COUNTS = {
     "forest": ("chunks", "props", "plants", "floratris", "active", "trees", "swaps", "animals", "fled", "insects", "sounds", "voices", "ui_quads"),
     "city": ("entities", "houses", "props", "greens", "walkers", "guards", "bought", "turns", "sounds", "ui_quads"),
     "sewer": ("cells", "walkers", "rubble", "waves", "drips", "splashes", "passes", "sounds", "ui_quads"),
-    "dungeon": ("cells", "props", "rubble", "torches", "lit", "guards", "searches", "expanded", "checks", "seen", "ui_quads"),
+    "dungeon": ("cells", "panels", "fades", "near", "props", "rubble", "torches", "lit", "guards", "searches", "expanded", "checks", "seen", "ui_quads"),
 }
 
 if __name__ == "__main__":

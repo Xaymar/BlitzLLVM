@@ -183,6 +183,185 @@ Function DungeonCellAt(x#, z#)
 End Function
 
 ; ---------------------------------------------------------------------------------------------------------------------------------
+; Real bricks: every wall of the map also gets a panel of single bricks in front of its flat face, in three levels of detail
+; crossfaded by distance (EntityCrossFade), as the boards of the hut: carved bricks up close (chipped faces, rounded edges, about
+; 400 triangles each), plain boxes farther away, and nothing far away, where the flat wall with its normal map is enough. The flat
+; walls stay the ones the line picks hit.
+
+Type DungeonPanel
+	Field ax#, az#, bx#, bz#, lod[2], band
+End Type
+
+Const DG_PANELKINDS = 4                      ; panel variants (other bricks, other chips)
+Const DG_BRICKW# = 0.4, DG_BRICKH# = 0.2, DG_MORTAR# = 0.016
+Dim DgPanelMesh(DG_PANELKINDS - 1, 1)
+Global dg_panels, dg_fades, dg_near
+
+; A quad of four vertices of surf, turned so that it faces along n (the winding of Blitz3D: clockwise seen from the front).
+Function DgQuad(surf, v0, v1, v2, v3, nx#, ny#, nz#)
+	ax# = VertexX(surf, v1) - VertexX(surf, v0) : ay# = VertexY(surf, v1) - VertexY(surf, v0) : az# = VertexZ(surf, v1) - VertexZ(surf, v0)
+	bx# = VertexX(surf, v2) - VertexX(surf, v0) : by# = VertexY(surf, v2) - VertexY(surf, v0) : bz# = VertexZ(surf, v2) - VertexZ(surf, v0)
+	cx# = ay * bz - az * by : cy# = az * bx - ax * bz : cz# = ax * by - ay * bx
+	If cx * nx + cy * ny + cz * nz >= 0 Then
+		AddTriangle surf, v0, v1, v2 : AddTriangle surf, v0, v2, v3
+	Else
+		AddTriangle surf, v0, v2, v1 : AddTriangle surf, v0, v3, v2
+	EndIf
+End Function
+
+; One brick from x0, y0 to x1, y1 on the plane z = 0, its face dz in front (+z). Carved: the face a grid of gx x gy squares, chipped
+; and rounded towards its edges, and sides of as many squares along them.
+Function DgBrick(surf, x0#, y0#, x1#, y1#, dz#, carved, r, g, b)
+	If carved Then gx = 14 : gy = 7 Else gx = 1 : gy = 1
+	; The face.
+	f = CountVertices(surf)
+	cx# = BenchRnd(0, 1) : cy# = BenchRnd(0, 1)
+	For j = 0 To gy
+		For i = 0 To gx
+			x# = x0 + (x1 - x0) * i / gx : y# = y0 + (y1 - y0) * j / gy
+			z# = dz
+			If carved Then
+				; Rounded edges, a few dents, and one chip near a corner.
+				ex# = Float(i) / gx : ey# = Float(j) / gy
+				edge# = ex : If 1 - ex < edge Then edge = 1 - ex
+				If ey * 0.5 < edge Then edge = ey * 0.5
+				If (1 - ey) * 0.5 < edge Then edge = (1 - ey) * 0.5
+				If edge < 0.12 Then z = z - (0.12 - edge) * 0.05
+				z = z - BenchRnd(0, 0.0025)
+				ch# = (ex - cx) * (ex - cx) * 4 + (ey - cy) * (ey - cy)
+				If ch < 0.04 Then z = z - (0.04 - ch) * 0.25
+				If z < 0.002 Then z = 0.002
+			EndIf
+			v = AddVertex(surf, x, y, z, x * 0.8, y * 0.8)
+			VertexColor surf, v, r, g, b
+		Next
+	Next
+	For j = 0 To gy - 1
+		For i = 0 To gx - 1
+			v = f + j * (gx + 1) + i
+			DgQuad surf, v, v + 1, v + gx + 2, v + gx + 1, 0, 0, 1
+		Next
+	Next
+	; The four sides, from the edge of the face back to the wall.
+	For side = 0 To 3
+		Select side
+			Case 0 : n = gx : nx# = 0 : ny# = -1
+			Case 1 : n = gx : nx# = 0 : ny# = 1
+			Case 2 : n = gy : nx# = -1 : ny# = 0
+			Default : n = gy : nx# = 1 : ny# = 0
+		End Select
+		s = CountVertices(surf)
+		For k = 0 To n
+			Select side
+				Case 0 : fv = f + k
+				Case 1 : fv = f + gy * (gx + 1) + k
+				Case 2 : fv = f + k * (gx + 1)
+				Default : fv = f + k * (gx + 1) + gx
+			End Select
+			v = AddVertex(surf, VertexX(surf, fv), VertexY(surf, fv), VertexZ(surf, fv), VertexU(surf, fv), VertexV(surf, fv) + 0.05)
+			VertexColor surf, v, r * 0.8, g * 0.8, b * 0.8
+			v = AddVertex(surf, VertexX(surf, fv), VertexY(surf, fv), 0, VertexU(surf, fv), VertexV(surf, fv))
+			VertexColor surf, v, r * 0.6, g * 0.6, b * 0.6
+		Next
+		For k = 0 To n - 1
+			v = s + k * 2
+			DgQuad surf, v, v + 2, v + 3, v + 1, nx, ny, 0
+		Next
+	Next
+End Function
+
+; A panel of DG_CELL x DG_WALL: rows of bricks in a running bond, centred on x = 0, the wall at z = 0, the bricks towards +z.
+Function DgPanelTemplate(carved)
+	m = CreateMesh()
+	surf = CreateSurface(m)
+	half# = DG_CELL / 2
+	rows = Int(DG_WALL / DG_BRICKH)
+	For row = 0 To rows - 1
+		y0# = row * DG_BRICKH + DG_MORTAR / 2 : y1# = (row + 1) * DG_BRICKH - DG_MORTAR / 2
+		off# = (row Mod 2) * DG_BRICKW / 2
+		For k = 0 To Int(DG_CELL / DG_BRICKW) + 1
+			xa# = -half - off + k * DG_BRICKW + DG_MORTAR / 2 : xb# = xa + DG_BRICKW - DG_MORTAR
+			If xa < -half + DG_MORTAR / 2 Then xa = -half + DG_MORTAR / 2
+			If xb > half - DG_MORTAR / 2 Then xb = half - DG_MORTAR / 2
+			If xb - xa > 0.05 Then
+				If CountVertices(surf) > 60000 Then surf = CreateSurface(m)
+				tone = JourneyRndInt(-30, 30)
+				DgBrick surf, xa, y0, xb, y1, 0.03 + BenchRnd(-0.008, 0.008), carved, 160 + tone, 70 + tone / 2, 50 + tone / 3
+			EndIf
+		Next
+	Next
+	UpdateNormals m
+	; The shading of the stone grain only: the colour comes from the vertices (each brick its own), and the relief is the geometry
+	; (a normal map would take the vertex colours as its light direction).
+	JourneyMaterial TEX_ROCK, 128
+	EntityTexture m, JourneyMatTex(TEX_ROCK, 2), 0, 0
+	EntityFX m, 2
+	HideEntity m
+	Return m
+End Function
+
+Function DgPanelTemplates()
+	For p = 0 To DG_PANELKINDS - 1
+		DgPanelMesh(p, 0) = DgPanelTemplate(True)
+		DgPanelMesh(p, 1) = DgPanelTemplate(False)
+	Next
+	dg_panels = 0 : dg_fades = 0 : dg_near = 0
+End Function
+
+; The panel of the wall from a to b (front nx, nz).
+Function DgPanel(ax#, az#, bx#, bz#, nx#, nz#)
+	pn.DungeonPanel = New DungeonPanel
+	pn\ax = ax : pn\az = az : pn\bx = bx : pn\bz = bz
+	variant = JourneyRndInt(0, DG_PANELKINDS - 1)
+	For l = 0 To 1
+		e = CopyEntity(DgPanelMesh(variant, l))
+		PositionEntity e, (ax + bx) / 2, 0, (az + bz) / 2
+		RotateEntity e, 0, ATan2(-nx, nz), 0
+		HideEntity e
+		pn\lod[l] = e
+	Next
+	pn\lod[2] = CreatePivot()
+	pn\band = -1
+	dg_panels = dg_panels + 1
+End Function
+
+; The level of detail of every panel by the distance from the camera to its wall: up close carved and plain bricks crossfaded, then
+; plain bricks fading out, far away none.
+Function DgPanelLods(px#, pz#)
+	For pn.DungeonPanel = Each DungeonPanel
+		dx# = pn\bx - pn\ax : dz# = pn\bz - pn\az
+		t# = ((px - pn\ax) * dx + (pz - pn\az) * dz) / (dx * dx + dz * dz)
+		If t < 0 Then t = 0
+		If t > 1 Then t = 1
+		ex# = pn\ax + dx * t - px : ez# = pn\az + dz * t - pz
+		d# = Sqr(ex * ex + ez * ez)
+		If d < 5 Then
+			band = 0
+		ElseIf d < 18 Then
+			band = 1
+		Else
+			band = 2
+		EndIf
+		If band <> pn\band Then
+			Select band
+				Case 0 : ShowEntity pn\lod[0] : ShowEntity pn\lod[1]
+				Case 1 : HideEntity pn\lod[0] : ShowEntity pn\lod[1]
+				Default : HideEntity pn\lod[0] : HideEntity pn\lod[1]
+			End Select
+			pn\band = band
+		EndIf
+		If band = 0 Then
+			EntityCrossFade pn\lod[0], pn\lod[1], (d - 3.5) / 1.2
+			dg_fades = dg_fades + 1
+			If d < 3.5 Then dg_near = dg_near + 1
+		ElseIf band = 1 Then
+			EntityCrossFade pn\lod[1], pn\lod[2], (d - 14) / 3.5
+			dg_fades = dg_fades + 1
+		EndIf
+	Next
+End Function
+
+; ---------------------------------------------------------------------------------------------------------------------------------
 ; The meshes: per slot one mesh of walls (pickable, for the line picks) and one of floor and ceiling.
 
 ; A wall from a to b on the ground (its front is to the right of a to b, seen from above), DG_WALL high.
@@ -197,6 +376,7 @@ Function DungeonWall(surf, ax#, az#, bx#, bz#)
 	Next
 	AddTriangle surf, v, v + 1, v + 2
 	AddTriangle surf, v, v + 2, v + 3
+	DgPanel ax, az, bx, bz, nx, nz
 End Function
 
 Function DungeonFlat(surf, x0#, z0#, x1#, z1#, y#, up)
@@ -384,6 +564,7 @@ Function DungeonCreate()
 
 	dg_torches = 0
 	DungeonMap()
+	DgPanelTemplates()
 	DungeonMeshes brick, stone
 	DungeonProps JourneyTexture(TEX_BARK, 64), metal
 	; Rubble (scans) on the floors: stones, branches and mossy rocks, not pickable, so they hide no one.
@@ -537,6 +718,7 @@ Function DungeonUpdate(frame, u#)
 	If PathSpeed > 0.01 Then JourneyStep dg_step, dg_camera, True
 	px# = EntityX(dg_camera) : py# = EntityY(dg_camera) : pz# = EntityZ(dg_camera)
 	DungeonLights frame
+	DgPanelLods px, pz
 	dg_light = DungeonPlayerLight(px, py, pz)
 
 	; The guards: walk the route cell by cell, wait a while at its end, then plan the next one; look for the player on the way.
@@ -664,10 +846,11 @@ Function DungeonUpdate(frame, u#)
 End Function
 
 Function DungeonResult$()
-	Return " cells=" + dg_floors + " props=" + dg_props + " rubble=" + dg_rubble + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + dg_floors + " panels=" + dg_panels + " fades=" + dg_fades + " near=" + dg_near + " props=" + dg_props + " rubble=" + dg_rubble + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function DungeonFree()
 	Delete Each DungeonGuard
+	Delete Each DungeonPanel
 	GameStealth = -1
 End Function
