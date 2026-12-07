@@ -10,6 +10,18 @@ Const OR_GPU# = 4.0                  ; the quads of the faces of the sphere (tim
 Const OR_POLE# = 400.0               ; within this many km of the pole the colours are those of the local ground
 
 Global or_planet, or_clouds, or_haze, or_hazes, or_glow, or_glows, or_quads
+Global or_root.OrPatch, or_budget#, or_built, or_freed, or_shown, or_split#
+Const OR_PATCH = 16                    ; quads across a patch of the top face
+Const OR_LEVELS = 8                    ; levels of patches below the whole face (the finest about 50 km across)
+
+; The top face of the orbit layer's Arden (over the pole the ship comes down to) as a quadtree of patches in the face's coordinates
+; (a, b from -1 to 1), split by the camera's distance and built a few per frame, as the ground of the local layer is: so the planet
+; is already in pieces, finer under the ship, when the ground of the local layer takes over from it.
+Type OrPatch
+	Field a0#, b0#, size#, level
+	Field mesh, built, shown
+	Field c0.OrPatch, c1.OrPatch, c2.OrPatch, c3.OrPatch
+End Type
 Const OR_RING = 96                     ; segments of the rings of the air
 Const OR_AIR# = 160.0                  ; how high the air reaches (km), as the rings show it
 Global ArR, ArG, ArB, ArA
@@ -41,10 +53,12 @@ Function ArdenColour(ux#, uy#, uz#)
 End Function
 
 ; Arden as a mesh of radius r (in the parent's units) with n x n quads per face (the top face, over the pole, top times that),
-; coloured; clouds: the shell of clouds instead (white, see-through where there are none).
+; coloured; clouds: the shell of clouds instead (white, see-through where there are none). top 0 leaves the top face out (the orbit
+; layer streams it in patches).
 Function ArdenMesh(parent, n, top, r#, clouds)
 	m = CreateMesh(parent)
 	For f = 0 To 5
+		If f = 2 And top = 0 Then f = 3
 		s = CreateSurface(m)
 		k = n
 		If f = 2 Then k = n * top
@@ -80,10 +94,142 @@ Function ArdenMesh(parent, n, top, r#, clouds)
 	Return m
 End Function
 
+Function OrNew.OrPatch(a0#, b0#, size#, level)
+	n.OrPatch = New OrPatch
+	n\a0 = a0 : n\b0 = b0 : n\size = size : n\level = level
+	Return n
+End Function
+
+; One patch: a grid of OR_PATCH x OR_PATCH quads on the sphere, coloured as ArdenMesh colours it, with skirts hanging down along its
+; edges against cracks where a finer patch meets a coarser one.
+Function OrBuild(n.OrPatch)
+	k = OR_PATCH
+	m = CreateMesh(sp_orb)
+	s = CreateSurface(m)
+	skirt# = n\size * SP_ARDENR * 0.01
+	For j = 0 To k
+		For i = 0 To k
+			a# = n\a0 + n\size * i / k : b# = n\b0 + n\size * j / k
+			x# = a : y# = 1 : z# = -b
+			l# = Sqr(x * x + y * y + z * z)
+			x = x / l : y = y / l : z = z / l
+			v = AddVertex(s, x * SP_ARDENR, y * SP_ARDENR, z * SP_ARDENR, i * 1.0 / k, j * 1.0 / k)
+			VertexNormal s, v, x, y, z
+			ArdenColour x, y, z
+			VertexColor s, v, ArR, ArG, ArB
+		Next
+	Next
+	For j = 0 To k - 1
+		For i = 0 To k - 1
+			v = j * (k + 1) + i
+			AddTriangle s, v, v + k + 1, v + 1
+			AddTriangle s, v + 1, v + k + 1, v + k + 2
+		Next
+	Next
+	; The skirts: a copy of every edge vertex, lower; a strip between them (drawn from both sides).
+	For e = 0 To 3
+		For q = 0 To k
+			Select e
+				Case 0 : v = q
+				Case 1 : v = k * (k + 1) + q
+				Case 2 : v = q * (k + 1)
+				Default : v = q * (k + 1) + k
+			End Select
+			x# = VertexX(s, v) : y# = VertexY(s, v) : z# = VertexZ(s, v)
+			f# = (SP_ARDENR - skirt) / SP_ARDENR
+			w = AddVertex(s, x * f, y * f, z * f)
+			VertexNormal s, w, VertexNX(s, v), VertexNY(s, v), VertexNZ(s, v)
+			VertexColor s, w, VertexRed(s, v), VertexGreen(s, v), VertexBlue(s, v)
+			If q > 0 Then
+				AddTriangle s, pv, v, w : AddTriangle s, pv, w, pw
+			EndIf
+			pv = v : pw = w
+		Next
+	Next
+	EntityFX m, 2 + 16
+	HideEntity m
+	n\mesh = m : n\built = True : n\shown = False
+	or_built = or_built + 1
+	or_budget = or_budget - 1
+	or_quads = or_quads + k * k
+End Function
+
+Function OrFreeBelow(n.OrPatch)
+	If n\c0 = Null Then Return
+	OrFree n\c0 : OrFree n\c1 : OrFree n\c2 : OrFree n\c3
+	n\c0 = Null : n\c1 = Null : n\c2 = Null : n\c3 = Null
+End Function
+
+Function OrFree(n.OrPatch)
+	OrFreeBelow n
+	If n\built Then FreeEntity n\mesh : or_freed = or_freed + 1 : or_quads = or_quads - OR_PATCH * OR_PATCH
+	Delete n
+End Function
+
+Function OrShow(n.OrPatch, shown)
+	If n\built = False Then Return
+	If shown <> n\shown Then
+		If shown Then ShowEntity n\mesh Else HideEntity n\mesh
+		n\shown = shown
+	EndIf
+	If shown Then or_shown = or_shown + 1
+End Function
+
+Function OrHideAll(n.OrPatch)
+	OrShow n, False
+	If n\c0 <> Null Then OrHideAll n\c0 : OrHideAll n\c1 : OrHideAll n\c2 : OrHideAll n\c3
+End Function
+
+Function OrReady(n.OrPatch)
+	If n\built Then Return True
+	If n\c0 = Null Then Return False
+	Return OrReady(n\c0) And OrReady(n\c1) And OrReady(n\c2) And OrReady(n\c3)
+End Function
+
+; Walks the patches (as TeWalk walks the ground): splits near the camera (cx, cy, cz in the layer, km), builds within the budget.
+Function OrWalk(n.OrPatch, cx#, cy#, cz#)
+	x# = n\a0 + n\size / 2 : y# = 1 : z# = -(n\b0 + n\size / 2)
+	l# = Sqr(x * x + y * y + z * z)
+	dx# = x / l * SP_ARDENR - cx : dy# = y / l * SP_ARDENR - cy : dz# = z / l * SP_ARDENR - cz
+	ext# = n\size * SP_ARDENR / l * 0.75
+	d# = Sqr(dx * dx + dy * dy + dz * dz) - ext
+	If d < 0 Then d = 0
+	split = n\level < OR_LEVELS And d < n\size * SP_ARDENR * or_split
+	If split = False And n\built = False And n\c0 <> Null Then split = True
+	If n\built = False And or_budget > 0 And (split = False Or OrReady(n) = False) Then OrBuild n
+	If split Then
+		h# = n\size / 2
+		If n\c0 = Null Then
+			n\c0 = OrNew(n\a0, n\b0, h, n\level + 1) : n\c1 = OrNew(n\a0 + h, n\b0, h, n\level + 1)
+			n\c2 = OrNew(n\a0, n\b0 + h, h, n\level + 1) : n\c3 = OrNew(n\a0 + h, n\b0 + h, h, n\level + 1)
+		EndIf
+		If OrReady(n\c0) And OrReady(n\c1) And OrReady(n\c2) And OrReady(n\c3) Then
+			OrShow n, False
+			OrWalk n\c0, cx, cy, cz : OrWalk n\c1, cx, cy, cz : OrWalk n\c2, cx, cy, cz : OrWalk n\c3, cx, cy, cz
+		Else
+			OrShow n, True
+			OrPrepare n\c0 : OrPrepare n\c1 : OrPrepare n\c2 : OrPrepare n\c3
+		EndIf
+	Else
+		OrShow n, True
+		OrFreeBelow n
+	EndIf
+End Function
+
+Function OrPrepare(n.OrPatch)
+	OrHideAll n
+	If n\built = False And or_budget > 0 Then OrBuild n
+End Function
+
 Function OrbitCreate()
 	or_quads = 0
 	n = Int(40 * Sqr(JourneyDetail * OR_GPU)) + 8
-	or_planet = ArdenMesh(sp_orb, n, 3, SP_ARDENR, False)
+	or_planet = ArdenMesh(sp_orb, n, 0, SP_ARDENR, False)
+	or_split = 2.0 * Sqr(JourneyDetail * OR_GPU)
+	or_built = 0 : or_freed = 0
+	or_root = OrNew(-1, -1, 2, 0)
+	OrBuild or_root
+	OrShow or_root, True
 	or_clouds = ArdenMesh(sp_orb, n, 2, SP_ARDENR + 9, True)
 	; The air around the edge: two rings in the plane where the sight lines touch the planet, turned to the camera every frame. The
 	; haze (blended) runs from over the disc out to the edge, the glow (added) from the edge out to the top of the air; their colours
@@ -114,6 +260,9 @@ Function OrbitUpdate(fogfar#)
 	If sp_orbok = False Then Return
 	TFormPoint EntityX(sp_ocam, True), EntityY(sp_ocam, True), EntityZ(sp_ocam, True), 0, sp_orb
 	cx# = TFormedX() : cy# = TFormedY() : cz# = TFormedZ()
+	or_budget = 2 * JourneyScale + 1
+	or_shown = 0
+	OrWalk or_root, cx, cy, cz
 	d# = Sqr(cx * cx + cy * cy + cz * cz)
 	r2# = SP_ARDENR + OR_AIR
 	If d > SP_ARDENR * 1.0002 And sp_air < 0.999 Then
@@ -184,6 +333,11 @@ Function OrbitUpdate(fogfar#)
 	EndIf
 End Function
 
+Function OrbitFree()
+	Delete Each OrPatch
+	or_root = Null
+End Function
+
 Function OrbitResult$()
-	Return " orbit_quads=" + or_quads
+	Return " orbit_quads=" + or_quads + " patches_built=" + or_built + " patches_shown=" + or_shown
 End Function

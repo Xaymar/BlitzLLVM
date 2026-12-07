@@ -649,6 +649,7 @@ Function SegmentFree(segment)
 		FieldFree()
 		BattleFree()
 		TerrainFree()
+		OrbitFree()
 		CityFree()
 		sp_world = False
 	EndIf
