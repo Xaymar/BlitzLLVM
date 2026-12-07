@@ -684,7 +684,7 @@ per frame), eight layers of clouds (one plain, the others thinned by noise furth
 on the hull.
 | `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks,
 cards of trees further out, grass and flowers under the ship; vapour trails off the wing tips.
-| `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 640 m (far and near levels of detail): towers of tiers and
+| `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 320 m (far and near levels of detail): towers of tiers and
 podiums, arcologies a kilometre high, neon bands and signs, lit windows, searchlights, smog, hover traffic on sky lanes and walkers on
 the plaza, down onto the landing pad.
 |===

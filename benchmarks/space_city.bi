@@ -1,7 +1,7 @@
 ; The city on Arden (local layer) at dusk: a megacity of towers around the spaceport. The towers stand where a jittered grid of cells
 ; puts them (no streets on a grid), taller towards the middle, with a few arcologies a kilometre high; tiered blocks, round and eight
 ; sided towers, set-backs, rings and spires, sky bridges, red beacons, neon signs up their walls, and their windows lit (a second
-; texture added over the walls, so that they glow whatever the light). The city streams in chunks of 640 m: far away plain shapes with
+; texture added over the walls, so that they glow whatever the light). The city streams in chunks of 320 m: far away plain shapes with
 ; their lit windows and the big signs, near with every detail. Hover cars stream along sky lanes (rings around the middle and lines
 ; across it) at several heights, their lights on; people walk on the plaza around the landing pad (skinned walkers), searchlights
 ; sweep the smog over the roofs, and the pad's lights blink. A reverb on everything (BlitzLLVM).
@@ -10,8 +10,8 @@ Const CT_CPU# = 1.0                  ; walkers and cars: CPU per frame (times th
 Const CT_GPU# = 1.0                  ; details, signs and lights of the towers near the camera (times the detail)
 Const CT_BLOCK# = 80.0
 Const CT_BLOCKS = 48                 ; cells across
-Const CT_CHUNK = 8                   ; cells per chunk, across
-Const CT_CHUNKS = 6                  ; chunks across
+Const CT_CHUNK = 4                   ; cells per chunk, across
+Const CT_CHUNKS = 12                 ; chunks across
 Const CT_PADX# = 11500.0, CT_PADZ# = 0.0
 Const CT_LANES = 14
 Const CT_LIGHTS = 15
