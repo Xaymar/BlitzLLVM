@@ -11,7 +11,7 @@ A physics body is an entity, so it can be moved, hidden and freed like any other
 
 [CreatePhysicsBody](CreatePhysicsBody) makes a body in the shape of a box, sphere, ellipsoid, capsule, cylinder or tapered capsule. [CreatePhysicsBodyFromEntity](CreatePhysicsBodyFromEntity) makes a new body from the vertices of an entity (a box, a convex hull or, for static bodies, the mesh), and leaves that entity as it was. Parent the visible mesh to the body with `EntityParent mesh, body, True` to make it follow.
 
-A body is static (does not move), kinematic (moved by the program, pushes others) or dynamic (moved by the simulation). [PhysicsBodyMotion](PhysicsBodyMotion) changes it. A mesh can be static or kinematic, never dynamic.
+A body is static (does not move), kinematic (moved by the program, pushes others) or dynamic (moved by the simulation). [PhysicsBodyMotion](PhysicsBodyMotion) changes it. A mesh can be static or kinematic, never dynamic. A kinematic body that [MoveEntity](MoveEntity), [TranslateEntity](TranslateEntity) or [TurnEntity](TurnEntity) moves goes there during the next [PhysicsUpdate](PhysicsUpdate), at the speed that takes, and pushes what is in the way. [PositionEntity](PositionEntity) and [RotateEntity](RotateEntity) put it there at once, pushing nothing on the way (also when they place one of its parents).
 
 ## Stepping
 
