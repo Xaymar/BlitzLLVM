@@ -84,3 +84,6 @@
 	path = third_party/utf8proc
 	url = https://github.com/JuliaStrings/utf8proc
 	shallow = true
+[submodule "third_party/lz4"]
+	path = third_party/lz4
+	url = https://github.com/lz4/lz4

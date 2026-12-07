@@ -54,6 +54,7 @@ endif()
 #   BLITZ_SYSTEM_FFMPEG        FFmpeg, which the runtime loads when the program opens a movie. Only when it is LGPL and has the decoders.
 #   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), which the runtime loads for format 0 of CompressBank
 #   BLITZ_SYSTEM_ZSTD          zstd, which the runtime loads for format 2 of CompressBank
+#   BLITZ_SYSTEM_LZ4           liblz4, which the runtime loads for format 1 of CompressBank
 #
 # The libraries that programs link to are named in runtime/system-libraries.txt, which blitzcc passes to the linker. The packages that
 # provide them are registered for the dependencies of the packages (BLITZ_DEB_DEPENDS and BLITZ_DEB_RECOMMENDS, see the end of CMakeLists.txt).
@@ -64,7 +65,8 @@ set(BLITZ_SDL3_IMAGE_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3_image t
 set(BLITZ_SDL3_MIXER_MINIMUM_VERSION 3.2.0 CACHE STRING "The oldest SDL3_mixer that the runtime builds with and works on")
 set(BLITZ_ZLIB_NG_MINIMUM_VERSION 2.1.0 CACHE STRING "The oldest zlib-ng that the runtime builds with and works on")
 set(BLITZ_ZSTD_MINIMUM_VERSION 1.5.0 CACHE STRING "The oldest zstd that the runtime builds with and works on")
-foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG ZSTD)
+set(BLITZ_LZ4_MINIMUM_VERSION 1.10.0 CACHE STRING "The oldest liblz4 that the runtime builds with and works on")
+foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG ZSTD LZ4)
 	set(BLITZ_SYSTEM_${_OPTION} AUTO CACHE STRING "Use the system's ${_OPTION} instead of building it (AUTO, ON or OFF)")
 	set_property(CACHE BLITZ_SYSTEM_${_OPTION} PROPERTY STRINGS AUTO ON OFF)
 endforeach()
@@ -207,7 +209,7 @@ else()
 endif()
 
 # The codecs of SDL_image (libavif, dav1d, libjxl, brotli, highway, libtiff and libwebp) and of SDL_mixer (libopus, opusfile and libogg), zlib-ng
-# and zstd are shared libraries: they are shipped with the runtime and copied next to the programs that load images or sounds. On Windows they are DLLs in
+# zstd and liblz4 are shared libraries: they are shipped with the runtime and copied next to the programs that load images or sounds. On Windows they are DLLs in
 # bin/ (their import libraries in lib/ are not needed, as the SDL libraries load them by name), elsewhere they are in lib/ with their
 # version in the file name.
 # SDL_image opens them by name (libavif-16.dll, libavif.so.16, libavif.16.dylib), which is what the link libavif.so and libavif.dylib point at.
@@ -438,7 +440,7 @@ endif()
 # How many compiler processes the dependencies may use at once in total: the build of FFmpeg and the build of the other dependencies run at the
 # same time (see blitz_start_ffmpeg), and share them. Every build tool is limited to its share, so the machine is not given more than it has.
 cmake_host_system_information(RESULT _CORES QUERY NUMBER_OF_LOGICAL_CORES)
-set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, zstd, FFmpeg) uses at once, in total")
+set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, zstd, liblz4, FFmpeg) uses at once, in total")
 if(NOT BLITZLLVM_DEPENDENCY_JOBS MATCHES "^[1-9][0-9]*$")
 	message(FATAL_ERROR "BLITZLLVM_DEPENDENCY_JOBS has to be a number of at least 1, not '${BLITZLLVM_DEPENDENCY_JOBS}'.")
 endif()
@@ -1054,6 +1056,34 @@ else()
 	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zstd/LICENSE" DESTINATION "${ZSTD_INSTALL_PATH}/share/licenses/zstd")
 endif()
 
+# liblz4 compresses and decompresses format 1 of CompressBank and DecompressBank (LZ4 blocks, at LZ4's own levels: fast with acceleration, and
+# LZ4HC). Like zstd a shared library that the runtime loads when it is needed and blitzcc copies next to the programs that use it, without
+# its program and without threads.
+blitz_system_library(_SYSTEM_LZ4 LZ4 "liblz4 >= ${BLITZ_LZ4_MINIMUM_VERSION}")
+if(_SYSTEM_LZ4)
+	message(STATUS "Using the system's liblz4")
+	blitz_register_system_library(LOADED liblz4 lz4 _IGNORED)
+	set(_LZ4_LIBRARIES "")
+else()
+	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/lz4/build/cmake/CMakeLists.txt")
+		message(FATAL_ERROR "The submodule 'third_party/lz4' is missing, run 'git submodule update --init' first.")
+	endif()
+	blitz_dependency(LZ4 lz4/build/cmake
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DLZ4_BUILD_CLI=OFF -DLZ4_BUILD_LEGACY_LZ4C=OFF
+			-DLZ4_SHARED_MULTITHREAD=OFF -DBUILD_TESTING=OFF ${_SHARED_STRIP}
+		BUILD_ARGS --config Release
+		INSTALL_ARGS --config Release
+	)
+	# liblz4.dll, liblz4.so.1 and liblz4.1.dylib, the names that banks_compress.cpp opens.
+	blitz_stage_shared_libraries("${LZ4_INSTALL_PATH}" _LZ4_LIBRARIES)
+	if(NOT _LZ4_LIBRARIES)
+		message(FATAL_ERROR "liblz4 did not install its shared library in '${LZ4_INSTALL_PATH}'.")
+	endif()
+	# The library is BSD (lib/LICENSE; the GPL of the repository is for its programs, which are not built), and its license has to be shipped.
+	file(MAKE_DIRECTORY "${LZ4_INSTALL_PATH}/share/licenses/lz4")
+	file(COPY "${PROJECT_SOURCE_DIR}/third_party/lz4/lib/LICENSE" DESTINATION "${LZ4_INSTALL_PATH}/share/licenses/lz4")
+endif()
+
 # The dependencies that CMake builds are done, the environment is the one of the rest of the configuration again.
 set(ENV{CMAKE_BUILD_PARALLEL_LEVEL} "${_ENV_BUILD_PARALLEL_LEVEL}")
 if(NOT _ENV_BUILD_PARALLEL_LEVEL)
@@ -1250,6 +1280,12 @@ if(NOT _SYSTEM_ZSTD)
 	list(APPEND BLITZRT_LICENSES "${ZSTD_INSTALL_PATH}/share/licenses")
 	list(APPEND BLITZRT_REQUIRED_LICENSES zstd/LICENSE)
 endif()
+if(NOT _SYSTEM_LZ4)
+	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${LZ4_INSTALL_PATH}/include")
+	list(APPEND BLITZRT_LIBRARIES ${_LZ4_LIBRARIES})
+	list(APPEND BLITZRT_LICENSES "${LZ4_INSTALL_PATH}/share/licenses")
+	list(APPEND BLITZRT_REQUIRED_LICENSES lz4/LICENSE)
+endif()
 foreach(_LIBRARY IN LISTS BLITZRT_LIBRARIES)
 	if(NOT EXISTS "${_LIBRARY}")
 		message(FATAL_ERROR "A dependency was not built: '${_LIBRARY}' is missing.")
@@ -1279,7 +1315,7 @@ if(_SYSTEM_AUDIO_CODECS OR _SYSTEM_SDL3_MIXER)
 	list(APPEND _SYSTEM_LIBRARIES "#system audio-codecs")
 endif()
 # brotli comes with the image codecs.
-if(_SYSTEM_ZLIB_NG AND _SYSTEM_ZSTD AND (_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE))
+if(_SYSTEM_ZLIB_NG AND _SYSTEM_ZSTD AND _SYSTEM_LZ4 AND (_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE))
 	list(APPEND _SYSTEM_LIBRARIES "#system compression")
 endif()
 string(REPLACE ";" "\n" _SYSTEM_LIBRARIES_TEXT "${_SYSTEM_LIBRARIES}")

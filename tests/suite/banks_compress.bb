@@ -45,7 +45,7 @@ noise = CreateBank(3000)
 For i = 0 To BankSize(noise) - 1
 	PokeByte noise, i, Rand(0, 255)
 Next
-pattern = CreateBank(1000) ; "ab" over and over: LZ4 copies overlapping matches.
+pattern = CreateBank(1000) ; "ab" over and over: the LZ4 decoder copies overlapping matches.
 For i = 0 To BankSize(pattern) - 1
 	PokeByte pattern, i, 97 + (i And 1)
 Next
@@ -97,6 +97,31 @@ For level = 10 To 11
 	RoundTripBrotli "noise", noise, level
 	RoundTripBrotli "pattern", pattern, level
 Next
+
+; LZ4 takes its own levels as they are: below 1 the fast mode with more acceleration, from 2 to 12 the high compression mode.
+Function RoundTripLz4(name$, bank, level)
+	packed = CompressBank(bank, 0, -1, level, 1)
+	unpacked = DecompressBank(packed, 0, -1, 1)
+	CheckTrue name + " LZ4 level " + level + " unpacked", unpacked <> 0
+	If unpacked
+		CheckTrue name + " LZ4 level " + level + " same bytes", SameBank(bank, unpacked)
+		FreeBank unpacked
+	EndIf
+	FreeBank packed
+End Function
+Dim lz4_levels(4)
+lz4_levels(0) = -65536 : lz4_levels(1) = -100 : lz4_levels(2) = -1 : lz4_levels(3) = 10 : lz4_levels(4) = 12
+For i = 0 To 4
+	RoundTripLz4 "text", text, lz4_levels(i)
+	RoundTripLz4 "noise", noise, lz4_levels(i)
+	RoundTripLz4 "pattern", pattern, lz4_levels(i)
+Next
+; The high compression levels pack smaller than the fast one.
+fast = CompressBank(text, 0, -1, 1, 1)
+slow = CompressBank(text, 0, -1, 12, 1)
+CheckTrue "LZ4 level 12 smaller than level 1", BankSize(slow) < BankSize(fast)
+FreeBank fast
+FreeBank slow
 
 ; Data that repeats gets much smaller. The defaults are level 6 and zlib.
 packed = CompressBank(text)
@@ -221,24 +246,34 @@ PokeByte packed, 6, $FF
 Check "brotli broken stream", DecompressBank(packed, 0, -1, 3), 0
 FreeBank packed
 
-; LZ4 blocks with a match that reaches back before the start, or a distance of 0, are refused.
-lz = CreateBank(4 + 9)
-PokeInt lz, 0, 9
+; LZ4 blocks with a match that reaches back before the start are refused. A distance of 0 is broken data too, but liblz4 does not refuse it: it
+; fills that match with zeros, so no old memory comes through. The block follows the end rules of LZ4: the last
+; five bytes are literals, and the last match starts at least 12 bytes before the end.
+lz = CreateBank(4 + 17)
+PokeInt lz, 0, 17
 PokeByte lz, 4, $10 ; One literal, then a match of 4.
 PokeByte lz, 5, 65
 PokeShort lz, 6, 2 ; Two bytes back, but only one byte was written.
-PokeByte lz, 8, $40 ; The last sequence: four literals.
+PokeByte lz, 8, $C0 ; The last sequence: twelve literals.
 PokeInt lz, 9, $44434241
+PokeInt lz, 13, $48474645
+PokeInt lz, 17, $4C4B4A49
 Check "LZ4 distance before the start", DecompressBank(lz, 0, -1, 1), 0
 PokeShort lz, 6, 0
-Check "LZ4 distance 0", DecompressBank(lz, 0, -1, 1), 0
+unpacked = DecompressBank(lz, 0, -1, 1)
+CheckTrue "LZ4 distance 0 unpacked", unpacked <> 0
+If unpacked
+	Check "LZ4 distance 0 match is zeros", PeekInt(unpacked, 1), 0
+	FreeBank unpacked
+EndIf
 PokeShort lz, 6, 1
 unpacked = DecompressBank(lz, 0, -1, 1)
 CheckTrue "LZ4 hand-made block", unpacked <> 0
 If unpacked
-	Check "LZ4 hand-made size", BankSize(unpacked), 9
+	Check "LZ4 hand-made size", BankSize(unpacked), 17
 	Check "LZ4 hand-made match", PeekInt(unpacked, 1), $41414141
 	Check "LZ4 hand-made literals", PeekInt(unpacked, 5), $44434241
+	Check "LZ4 hand-made last literals", PeekInt(unpacked, 13), $4C4B4A49
 	FreeBank unpacked
 EndIf
 FreeBank lz
