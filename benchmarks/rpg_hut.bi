@@ -6,12 +6,12 @@ Global hut_camera
 Global hut_fireps.JourneyPs, hut_firelight, hut_lid, hut_door, hut_sword, hut_step
 Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_fades, hut_near
 Dim HutItem(7), HutItemKind(7), HutTaken(7)
-Const HUT_TEXTURES = 64, HUT_BOOKMAX = 511, HUT_CANDLEMAX = 255
+Const HUT_TEXTURES = 64, HUT_BOOKMAX = 511, HUT_CANDLEMAX = 255, HUT_CHIPMAX = 16383
 Global hut_haze.JourneyPs, hut_smoke.JourneyPs
-Global hut_clutter, hut_candles, hut_bodies, hut_books
+Global hut_clutter, hut_candles, hut_bodies, hut_books, hut_chips, hut_nextchip, hut_respawns
 Dim HutTex(HUT_TEXTURES - 1)
 Dim HutCandle(HUT_CANDLEMAX), HutCandlePhase#(HUT_CANDLEMAX)
-Dim HutShelfBody(3), HutBook(HUT_BOOKMAX)
+Dim HutShelfBody(3), HutBook(HUT_BOOKMAX), HutChip(HUT_CHIPMAX)
 Dim HutSegX0#(5), HutSegZ0#(5), HutSegX1#(5), HutSegZ1#(5), HutSegNX#(5), HutSegNZ#(5)
 ; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 1.8 ms, GPU 12.8 ms with the haze and smoke
 ; still on the scale) toward 8 ms each.
@@ -296,7 +296,10 @@ Function HutBookcase(planks)
 	PhysicsDeterministic True
 	ground = CreatePhysicsBody(1, 1, 6, 0.5, 5) : PositionEntity ground, 0, -0.5, 0
 	wall = CreatePhysicsBody(1, 1, 0.1, 2, 5) : PositionEntity wall, 5.05, 1.6, 0
-	hut_bodies = 2
+	wall = CreatePhysicsBody(1, 1, 0.1, 2, 5) : PositionEntity wall, -5.05, 1.6, 0
+	wall = CreatePhysicsBody(1, 1, 6, 2, 0.1) : PositionEntity wall, 0, 1.6, 4.05
+	wall = CreatePhysicsBody(1, 1, 6, 2, 0.1) : PositionEntity wall, 0, 1.6, -4.05
+	hut_bodies = 5
 	For s = 0 To 3
 		; Static until they give way: a kinematic board placed before the first PhysicsUpdate sweeps from the origin to its place and
 		; knocks the books away.
@@ -453,6 +456,7 @@ Function HutCreate()
 	HutTextures()
 	hut_props = 0 : hut_clutter = 0
 	HutBookcase planks
+	HutChips()
 	HutClutter planks
 	; Models: two chairs (40000 triangles each), a second table with mugs, barrels, jars, a heap of coins and a gem on the shelf.
 	chair = JourneyModel("chair.glb", False)
@@ -584,6 +588,7 @@ Function HutUpdate(frame, u#)
 			PhysicsAngularVelocity HutShelfBody(s), 0, 0, 40 + s * 15, True
 		Next
 	EndIf
+	HutDust()
 	PhysicsUpdate 1.0 / 60
 
 	; The chest: the lid opens, its loot goes into the inventory.
@@ -639,10 +644,42 @@ Function HutUpdate(frame, u#)
 End Function
 
 Function HutResult$()
-	Return " props=" + hut_props + " clutter=" + hut_clutter + " candles=" + hut_candles + " bodies=" + hut_bodies + " fallen=" + HutFallen() + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+	Return " props=" + hut_props + " clutter=" + hut_clutter + " candles=" + hut_candles + " bodies=" + hut_bodies + " chips=" + hut_chips + " respawns=" + hut_respawns + " fallen=" + HutFallen() + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
 End Function
 
 ; How many of the books and bottles are on the floor (the physics is the same every run).
+; Dust and wood chips that trickle from the ceiling boards as the old hut creaks (physics debris, as games of the PhysX days showed
+; off): small sphere bodies, a steady stream so that many are awake every frame. Their cost is the physics on the CPU, so they grow
+; with the scale.
+Function HutChips()
+	chip = CreateSphere(3) : ScaleEntity chip, 0.025, 0.025, 0.025 : EntityColor chip, 120, 95, 70 : HideEntity chip
+	hut_chips = Int(400 * JourneyScale * HUT_CPU) + 20
+	If hut_chips > HUT_CHIPMAX + 1 Then hut_chips = HUT_CHIPMAX + 1
+	For i = 0 To hut_chips - 1
+		b = CreatePhysicsBody(2, 3, 0.025, 0, 0)
+		PhysicsMass b, 0.01
+		v = CopyEntity(chip, b) : ShowEntity v
+		EntityColor v, BenchRnd(90, 150), BenchRnd(70, 110), BenchRnd(50, 80)
+		HutChip(i) = b
+		HutChipDrop b
+	Next
+	hut_bodies = hut_bodies + hut_chips : hut_nextchip = 0 : hut_respawns = 0
+End Function
+
+Function HutChipDrop(b)
+	PositionEntity b, BenchRnd(-4.6, 4.6), BenchRnd(2.4, 3.1), BenchRnd(-3.6, 3.6)
+	PhysicsLinearVelocity b, BenchRnd(-0.3, 0.3), BenchRnd(-0.5, 0), BenchRnd(-0.3, 0.3), True
+End Function
+
+; Every frame the oldest ninetieth of the chips falls again.
+Function HutDust()
+	For k = 1 To hut_chips / 90 + 1
+		HutChipDrop HutChip(hut_nextchip)
+		hut_nextchip = (hut_nextchip + 1) Mod hut_chips
+		hut_respawns = hut_respawns + 1
+	Next
+End Function
+
 Function HutFallen()
 	n = 0
 	For i = 0 To hut_books - 1
