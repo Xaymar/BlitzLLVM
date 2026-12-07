@@ -9,7 +9,9 @@
 Const OR_GPU# = 1.0                  ; the quads of the faces of the sphere (times the detail)
 Const OR_POLE# = 400.0               ; within this many km of the pole the colours are those of the local ground
 
-Global or_planet, or_clouds, or_limb, or_quads
+Global or_planet, or_clouds, or_haze, or_hazes, or_glow, or_glows, or_quads
+Const OR_RING = 96                     ; segments of the rings of the air
+Const OR_AIR# = 160.0                  ; how high the air reaches (km), as the rings show it
 Global ArR, ArG, ArB, ArA
 
 ; The colour of Arden at the point ux, uy, uz of the unit sphere, in ArR, ArG, ArB (ArA the clouds there, 0 to 255).
@@ -82,33 +84,27 @@ Function OrbitCreate()
 	n = Int(40 * Sqr(JourneyDetail * OR_GPU)) + 8
 	or_planet = ArdenMesh(sp_orb, n, 3, SP_ARDENR, False)
 	or_clouds = ArdenMesh(sp_orb, n, 2, SP_ARDENR + 9, True)
-	; The glow of the air around the edge: a quad facing the camera, on the plane of the circle where the sight lines touch the
-	; planet, its ring at the edge.
-	or_limb = CreateMesh(sp_orb)
-	s = CreateSurface(or_limb)
-	AddVertex s, -1, -1, 0, 0, 1 : AddVertex s, 1, -1, 0, 1, 1 : AddVertex s, 1, 1, 0, 1, 0 : AddVertex s, -1, 1, 0, 0, 0
-	AddTriangle s, 0, 2, 1 : AddTriangle s, 0, 3, 2
-	size = 256
-	tex = CreateTexture(size, size, 1 + 2)
-	buffer = TextureBuffer(tex)
-	LockBuffer buffer
-	For y = 0 To size - 1
-		For x = 0 To size - 1
-			dx# = (x - size / 2) / (size / 2.0) : dy# = (y - size / 2) / (size / 2.0)
-			d# = Sqr(dx * dx + dy * dy)
-			If d < 0.94 Then
-				a# = 0.15 + 0.85 * ((d / 0.94) ^ 8)
-			Else
-				a# = Exp(-((d - 0.94) / 0.022) ^ 2)
-			EndIf
-			WritePixelFast x, y, (JourneyClamp(a * 255) Shl 24) Or $FFFFFF, buffer
+	; The air around the edge: two rings in the plane where the sight lines touch the planet, turned to the camera every frame. The
+	; haze (blended) runs from over the disc out to the edge, the glow (added) from the edge out to the top of the air; their colours
+	; follow the sun around the rim (blue by day, red at the terminator, nothing at night, brighter with the sun behind the planet).
+	or_haze = CreateMesh(sp_orb)
+	or_hazes = CreateSurface(or_haze)
+	or_glow = CreateMesh(sp_orb)
+	or_glows = CreateSurface(or_glow)
+	For k = 0 To OR_RING * 3 - 1
+		AddVertex or_hazes, 0, 0, 0 : AddVertex or_glows, 0, 0, 0
+	Next
+	For k = 0 To OR_RING - 1
+		k1 = (k + 1) Mod OR_RING
+		For c = 0 To 1
+			AddTriangle or_hazes, k * 3 + c, k1 * 3 + c, k1 * 3 + c + 1 : AddTriangle or_hazes, k * 3 + c, k1 * 3 + c + 1, k * 3 + c + 1
+			AddTriangle or_glows, k * 3 + c, k1 * 3 + c, k1 * 3 + c + 1 : AddTriangle or_glows, k * 3 + c, k1 * 3 + c + 1, k * 3 + c + 1
 		Next
 	Next
-	UnlockBuffer buffer
-	EntityTexture or_limb, tex
-	EntityColor or_limb, 110, 165, 255
-	EntityBlend or_limb, 3
-	EntityFX or_limb, 1 + 16
+	EntityFX or_haze, 1 + 2 + 16 + 32
+	EntityFX or_glow, 1 + 2 + 16 + 32
+	EntityBlend or_glow, 3
+	HideEntity or_haze : HideEntity or_glow
 	sp_orbok = False
 End Function
 
@@ -118,16 +114,60 @@ Function OrbitUpdate(fogfar#)
 	TFormPoint EntityX(sp_ocam, True), EntityY(sp_ocam, True), EntityZ(sp_ocam, True), 0, sp_orb
 	cx# = TFormedX() : cy# = TFormedY() : cz# = TFormedZ()
 	d# = Sqr(cx * cx + cy * cy + cz * cz)
-	rr# = SP_ARDENR * 1.004
-	If d > rr Then
+	r2# = SP_ARDENR + OR_AIR
+	If d > r2 * 1.001 Then
+		; The plane of the rim, and how far out on it the ground ends and the air ends.
 		a# = SP_ARDENR * SP_ARDENR / d
-		rho# = SP_ARDENR * Sqr(1 - (SP_ARDENR / d) ^ 2)
-		PositionEntity or_limb, cx / d * a, cy / d * a, cz / d * a
-		PointEntity or_limb, sp_ocam
-		ScaleEntity or_limb, rho / 0.94, rho / 0.94, 1
-		ShowEntity or_limb
+		pd# = d - a
+		rim# = SP_ARDENR * Sqr(1 - (SP_ARDENR / d) ^ 2)
+		top# = pd * Tan(ASin(r2 / d))
+		th# = top - rim
+		inner# = rim - th * 3
+		If inner < rim * 0.5 Then inner = rim * 0.5
+		For e = 0 To 1
+			If e = 0 Then ent = or_haze Else ent = or_glow
+			PositionEntity ent, cx / d * a, cy / d * a, cz / d * a
+			PointEntity ent, sp_ocam
+			ShowEntity ent
+		Next
+		; Towards the sun (in the layer), and towards the camera from the planet.
+		TFormVector 0, 0, 1, sp_light, sp_orb
+		lx# = -TFormedX() : ly# = -TFormedY() : lz# = -TFormedZ()
+		ll# = Sqr(lx * lx + ly * ly + lz * lz) + 0.0001
+		lx = lx / ll : ly = ly / ll : lz = lz / ll
+		; With the sun behind the planet, the whole rim lights up (light scattered forward, towards the camera).
+		back# = -(cx * lx + cy * ly + cz * lz) / d
+		If back < 0 Then back = 0
+		back = back ^ 4
+		For k = 0 To OR_RING - 1
+			an# = k * 360.0 / OR_RING
+			ux# = Cos(an) : uy# = Sin(an)
+			TFormPoint ux * rim, uy * rim, 0, or_haze, sp_orb
+			px# = TFormedX() : py# = TFormedY() : pz# = TFormedZ()
+			pl# = Sqr(px * px + py * py + pz * pz) + 0.0001
+			sun# = (px * lx + py * ly + pz * lz) / pl
+			day# = SpClamp01((sun + 0.25) / 0.55)
+			dusk# = SpClamp01(1 - Abs(sun - 0.02) / 0.3)
+			lit# = day + back * 1.5
+			r# = 80 + 175 * dusk + 120 * back : g# = 150 - 40 * dusk + 90 * back : b# = 255 - 150 * dusk
+			v = k * 3
+			; The haze: nothing over the disc, thickest at the rim, thinning above it.
+			VertexCoords or_hazes, v, ux * inner, uy * inner, 0
+			VertexCoords or_hazes, v + 1, ux * rim, uy * rim, 0
+			VertexCoords or_hazes, v + 2, ux * (rim + th * 0.35), uy * (rim + th * 0.35), 0
+			VertexColor or_hazes, v, r, g, b, 0
+			VertexColor or_hazes, v + 1, r, g, b, SpClamp01(0.55 * lit)
+			VertexColor or_hazes, v + 2, r, g, b, SpClamp01(0.25 * lit)
+			; The glow: bright just above the ground, gone at the top of the air.
+			VertexCoords or_glows, v, ux * (rim - th * 0.1), uy * (rim - th * 0.1), 0
+			VertexCoords or_glows, v + 1, ux * (rim + th * 0.25), uy * (rim + th * 0.25), 0
+			VertexCoords or_glows, v + 2, ux * top, uy * top, 0
+			VertexColor or_glows, v, r, g, b, 0
+			VertexColor or_glows, v + 1, r, g, b, SpClamp01(0.9 * lit)
+			VertexColor or_glows, v + 2, r, g, b, 0
+		Next
 	Else
-		HideEntity or_limb
+		HideEntity or_haze : HideEntity or_glow
 	EndIf
 	If fogfar > 0 Then
 		CameraFogMode sp_ocam, 1
