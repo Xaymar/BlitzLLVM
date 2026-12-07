@@ -653,6 +653,53 @@ The people, foxes, furniture, stalls, props and the scanned plants are glTF mode
 `journey_assets.py` from CC0 and CC-BY sources (the scans from Poly Haven) (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
 comparing it with the original Blitz3D.
 
+== space: one seamless flight from a galaxy down to a city
+
+`space.bb` is the second journey: a scripted flight in seven segments with no loading screen between them. One world is made at the
+start (timed as its loading time) and everything after that streams in and out while the frames are timed: chunks, levels of detail
+and whole scenes drawn on top of each other. The segments are still timed one by one, so that the hardest part shows.
+
+[cols="1,3"]
+|===
+| Segment | What it does
+
+| `galaxy` | The galaxy map: tens of thousands of stars in a bulge and two arms on a flat rotation curve, a dwarf galaxy passing
+through, star clusters pulling at each other (N-body, all pairs), nebulae; all quads of one surface rebuilt every frame. A route is plotted
+over named systems, then the jump drive: the ship drops into the star system.
+| `system` | The star system on a layer of its own (1 unit = 100 km): five planets and their moons on Kepler orbits (solved with
+Newton's method every frame), each with four levels of detail by its size on the screen, clouds, an atmosphere and rings, an asteroid
+belt of quads. The galaxy stays in the sky (its own layer, as a sky: a sixteenth of the stars updated per frame). The ship crosses the
+belt: rocks stream in around it in chunks of 600 m (scanned boulders up close, coarse rocks farther out, all tumbling), and the
+player mines the rocks ahead with a laser (`LinePick`).
+| `battle` | A fleet battle: fighters, frigates and two capital ships of two sides jump in and out (streamed), steer, pick targets,
+fire beams (`LinePick` against spheres and the polygons of the big ships) and collide with the capital ships (ellipsoid to polygons);
+flashes and explosions are particles, every ship has levels of detail. The HUD brackets the nearest enemies.
+| `approach` | Cruise to the planet Arden, which grows ahead until it fills the screen, past an orbital station with a turning ring
+and freighter traffic.
+| `landing` | Into the atmosphere: the sky fades in over the space layers (switched off once it hides them), the ground streams in
+as a quadtree of chunks (82 km across, eight levels down to 320 m, skirts against cracks, a budget of chunks built per frame), clouds in
+chunks of 8 km, heat on the hull.
+| `flyover` | Low and fast over the ground: the finest chunks stream in and out under the ship with trees and rocks scattered on them.
+| `city` | Lights on the horizon, then a city in chunks of 640 m (far and near levels of detail) with towers, cars and walkers, down onto
+the landing pad.
+|===
+
+Every segment shows the ship from behind with a reflection (a cube map, one face rendered per frame), the engine flames and the HUD
+of `journey_ui.bi` (bars, radar, quests, the galaxy map, the inventory), and is post-processed as the RPG is. The layers are cameras
+of one `RenderWorld`: the galaxy layer clears the frame, the system layer and the local one (1 unit = 1 m) only clear the depth, and
+the far layers turn with the local camera.
+
+[source,sh]
+----
+python3 benchmarks/space.py --quick                   # 30 frames per segment at scale 0.1: does it work?
+python3 benchmarks/space.py                           # 1000 frames per segment, 1920x1080
+python3 benchmarks/space.py --segments battle         # one segment: the world is made and warmed up for it alone
+----
+
+It takes the options of `rpg.py`. A segment that follows the one before it in the run gets no warmup, as the flight goes on
+seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
+it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `TE_*` and `CT_*`.
+
 == collision_oracle: a fixed course for the collision code
 
 `collision_oracle.bb` pushes seven movers (spheres and one ellipsoid) along fixed paths into spheres, polygon meshes (cube,
