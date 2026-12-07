@@ -65,8 +65,9 @@ char* bb_utf8_to_program(const char* text, size_t length);
 uint32_t bb_utf8_next(const char** text);
 
 // UTF-8 that old programs can read: a byte that is not part of a valid sequence (text from a file in Windows-1252, like the
-// original wrote it) is a character of its own, the one Windows-1252 has for it. The byte stays as it is in the string; only
-// what the character is, for Asc, the fonts and the system, comes from Windows-1252. Decodes the character at text, of at
+// original wrote it) is a character of its own, the one Windows-1252 has for it. ReadLine and ReadString turn such bytes into
+// UTF-8; where one still gets into a string, the byte stays as it is, and only what the character is, for Asc, the fonts and
+// the system, comes from Windows-1252. Decodes the character at text, of at
 // most length bytes (at least 1), and tells how many bytes it took (1 to 4).
 uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used);
 // 1 when every byte of the text is part of valid UTF-8 (ASCII is), 0 when one is read as Windows-1252 by bb_utf8_decode.

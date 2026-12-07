@@ -400,6 +400,21 @@ float bb_read_float(int32_t handle)
 	return v;
 }
 
+// Text read from a file or stream becomes a string. Outside compatibility mode a string holds UTF-8, so a byte that is not
+// part of valid UTF-8 (a file in Windows-1252, as the original wrote it) becomes the UTF-8 of its Windows-1252 character: the
+// line then compares equal to the same text in the source ("Über" = "Über"), and Instr and Replace find it.
+static const char* bb_read_text(const char* data, size_t length)
+{
+	if (bb_text_compatibility() || bb_utf8_valid(data, length)) {
+		return bb_copy(data, length);
+	}
+	size_t converted_length = 0;
+	char*  converted        = bb_text_to_utf8_n(data, length, &converted_length);
+	char*  result           = bb_copy(converted, converted_length);
+	bb_free(converted);
+	return result;
+}
+
 // A line, without the line break. Both \r\n and \n end a line.
 const char* bb_read_line(int32_t handle)
 {
@@ -422,7 +437,7 @@ const char* bb_read_line(int32_t handle)
 	if (len && (buffer[len - 1] == '\r')) {
 		len--;
 	}
-	char* result = bb_copy(buffer, len); // A line can contain NUL.
+	const char* result = bb_read_text(buffer, len); // A line can contain NUL.
 	bb_free(buffer);
 	return result;
 }
@@ -451,10 +466,10 @@ const char* bb_read_string(int32_t handle)
 	}
 	char*  buffer = bb_alloc((size_t)length);
 	size_t got    = bb_read_bytes(handle, buffer, (size_t)length, "ReadString");
-	if (got < (size_t)length) {
-		char* shorter = bb_copy(buffer, got); // The file ended: what was there is the string.
+	if ((got < (size_t)length) || (!bb_text_compatibility() && !bb_utf8_valid(buffer, got))) {
+		const char* text = bb_read_text(buffer, got); // The file ended early: what was there is the string.
 		bb_str_free(buffer);
-		return shorter;
+		return text;
 	}
 	return buffer;
 }
