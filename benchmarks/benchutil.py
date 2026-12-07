@@ -328,9 +328,11 @@ class Runner:
         header = ["date", "label", "build", "display"] + columns + ["gpu_scene_ms", "gpu_frame_ms"]
         if os.path.isfile(csv_path):
             with open(csv_path, newline="") as f:
-                if next(csv.reader(f), None) != header:
-                    # Written by an older runner with other columns: kept under another name, so that no row ends up under the wrong column.
-                    os.replace(csv_path, os.path.join(out, "%s-%s-old.csv" % (self.name, stamp)))
+                old = next(csv.reader(f), None) != header
+            if old:
+                # Written by an older runner with other columns: kept under another name, so that no row ends up under the wrong column.
+                # Renamed only once the file is closed, since Windows cannot rename a file that is still open.
+                os.replace(csv_path, os.path.join(out, "%s-%s-old.csv" % (self.name, stamp)))
         new = not os.path.isfile(csv_path)
         with open(csv_path, "a", newline="") as f:
             writer = csv.writer(f)

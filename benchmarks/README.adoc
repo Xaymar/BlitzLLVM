@@ -584,6 +584,75 @@ The original Blitz3D builds the same program (`bench_original.bi`: milliseconds,
 every ship against every asteroid, so it is slow at the full size; its times have a resolution of one millisecond, which makes the times of
 the parts rough.
 
+== rpg: a scripted playthrough of a role-playing game
+
+`rpg.bb` is the benchmark that comes closest to a real game without being one: a journey through five segments, each behind its own
+loading screen, scripted frame by frame so that it plays the same every time. Every segment leans on other parts of the runtime:
+
+[cols="1,3"]
+|===
+| Segment | What it does
+
+| `hut` | A furnished room by firelight, built of about 800 carved boards (about 10000 triangles each up close), each in three levels of detail
+crossfaded by distance with `EntityCrossFade` every frame, with model furniture, shelves of clutter (each piece a mesh of its own with one of
+64 textures), candles with flickering lights, haze and smoke (large blended sprites), a bookcase of physics bodies that collapses and dust and wood chips (thousands of
+small physics spheres) trickling from the ceiling. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
+them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
+| `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated):
+generated oaks, pines, birches and dead trees (`journey_flora.bi`, 37000 to 111000 triangles each up close) with three levels of detail,
+undergrowth near the player from 16 scanned plants, stumps and rocks and generated bushes, ferns and rocks, grass and flowers, logs and
+mushrooms, foxes that look around, walk and run away (three animations), insects (one particle mesh), birds heard through
+air absorption (a low-pass filter per sound that follows its distance). It ends at the city gates.
+| `city` | A crowded medieval town: streets laid out as a maze with loops, houses on the other cells, a market square in the middle;
+walkers with skinned meshes (guards on patrol, buyers going from stall to stall, people walking the streets), stalls, taverns, and props
+and carts against the house walls,
+reverb and an echo in the alley, a trade window. It ends at a sewer grate.
+| `sewer` | A maze: six vaulted tunnels joined by chambers with a pool, bridges and side tunnels to dead ends, walls of grey brick
+panels (carved up close like the dungeon's, mossier towards the water). Light shafts through gratings: a second camera renders the sky
+into a texture every frame. The water of the route is one 2D wave simulation on the CPU, written into its mesh every frame
+(`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
+| `dungeon` | Rooms and corridors on a 64 x 64 grid with walls of single bricks (carved up close, plain farther out, crossfaded
+like the boards of the hut), torches on the walls of which the nearest eight get a light, guards that walk between
+rooms on paths found with A* (binary heap) and look for the player: a view cone, a `LinePick` from their eyes and how much torch light
+falls on the player (each torch a cone and a `LinePick`). It ends with the player caught and thrown into a cell.
+|===
+
+The HUD (bars, quick bar, minimap, compass, quests, messages), the inventory and the trade window are one mesh rebuilt every frame from a
+texture atlas (`journey_ui.bi`, as a Draw3D style library does), over the game state of `journey_game.bi` (items, inventory, equipment,
+experience and levels). Every segment starts from the state the segments before it would have left, so `--segments dungeon` plays the
+same as the dungeon of a full run. Audio is on by default. Walls, floors and bark carry three texture layers made from one height field: a normal map
+(`TextureBlend 6`), the colour and baked ambient occlusion (`JourneyMaterial` in `journey_common.bi`).
+
+[source,sh]
+----
+python3 benchmarks/rpg.py --quick                     # 30 frames per segment at scale 0.1: does it work?
+python3 benchmarks/rpg.py                             # 1000 frames per segment, 1920x1080
+python3 benchmarks/rpg.py --segments forest,city      # some segments only
+python3 benchmarks/rpg.py --scale 2                   # twice the CPU work: walkers, guards, animals, particles, physics
+python3 benchmarks/rpg.py --detail 2                  # twice the GPU work: trees, props, clutter, candles
+python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (lossless WebP) along the way
+----
+
+It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
+`--scale`, `--detail`, `--no-audio`, `--no-post`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
+segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the time of the game code
+(`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
+quads...). `--scale` sizes the work of the program and `--detail` what is drawn; each segment multiplies them by its own factors
+(`HUT_CPU`, `HUT_GPU`, `FO_CPU`...), set so that on a fast desktop every segment costs about as much on the CPU as on the GPU. The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
+for `ab.py` it is also `ms_avg`, and `--metric dungeon_ms_avg` compares one segment.
+
+Every segment is post-processed the way games did it without shaders (`journey_post.bi`): the camera renders into a texture,
+small cameras make a blurred and a "bright" (cubed) copy of it in render targets, and a last camera draws the frame from screen quads:
+the blurred copy towards the edges (a faked depth of field), bloom (offset copies of the bright one added) and in the forest and the
+city god rays (copies of the bright one scaled around the sun). `--no-post` leaves it out.
+
+The random numbers come from `BenchRnd` (seeded per segment) and every step is one frame, so two runs with the same compiler give the
+same counts. Footsteps are the exception: they are spaced in real time and not counted.
+
+The people, foxes, furniture, stalls, props and the scanned plants are glTF models in `assets/journey/`, made by
+`journey_assets.py` from CC0 and CC-BY sources (the scans from Poly Haven) (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
+comparing it with the original Blitz3D.
+
 == collision_oracle: a fixed course for the collision code
 
 `collision_oracle.bb` pushes seven movers (spheres and one ellipsoid) along fixed paths into spheres, polygon meshes (cube,
