@@ -707,25 +707,35 @@ int32_t bb_instr(const char* s, const char* find, int32_t start)
 	return at ? (int32_t)(passed + bb_utf8_count(text + from, (size_t)(at - 1) - from)) + 1 : 0;
 }
 
-// Chr(code point): the character in UTF-8, 1 to 4 bytes. U+DC80 to U+DCFF are single bytes that are not UTF-8, so Chr($DC00 +
-// byte) gives any byte. A surrogate otherwise, a negative number or one past U+10FFFF gives U+FFFD.
+// Chr(code): 0 to 255 are the characters of Windows-1252, like in the original (Chr(128) is the Euro sign), and the codes from 256
+// up are Unicode code points; the string holds the character in UTF-8, 1 to 4 bytes. Negative numbers are the byte they end in,
+// as the original only kept that. U+DC80 to U+DCFF are the single byte U+DC00 less, so Chr($DC00 + byte) can still give any
+// byte. Another surrogate, or a code past U+10FFFF, gives U+FFFD.
 const char* bb_chr(int32_t c)
 {
+	uint32_t code = (c < 0) ? (uint32_t)(c & 0xFF) : (uint32_t)c;
+	if (code < 0x100) {
+		code = bb_1252_to_codepoint((unsigned char)code);
+	}
 	char   buf[4];
-	size_t n = bb_utf8_encode((uint32_t)c, buf);
+	size_t n = bb_utf8_encode(code, buf);
 	char*  r = bb_copy(buf, n);
 	return ((n == 1) && !((unsigned char)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
 }
 
-// Asc: the code point of the first character, -1 for an empty string like the original.
+// Asc: the code of the first character the way Chr takes it: its Windows-1252 code where Windows-1252 has the character, which
+// is every character of the original (Asc("€") is 128), and its code point otherwise. So Chr(Asc(c)) is c, and the codes of old
+// programs (tables of 256, PokeByte Asc(...)) stay what they were. -1 for an empty string, like the original.
 int32_t bb_asc(const char* s)
 {
 	size_t length = bb_slen(s);
 	if (!length) {
 		return -1;
 	}
-	size_t used = 1;
-	return (int32_t)bb_utf8_decode(bb_s(s), length, &used);
+	size_t   used = 1;
+	uint32_t code = bb_utf8_decode(bb_s(s), length, &used);
+	int      byte = bb_1252_from_codepoint(code);
+	return (byte >= 0) ? byte : (int32_t)code;
 }
 #endif
 
