@@ -14,13 +14,15 @@
 // by the compressed stream of the format:
 //
 //   0  a zlib stream (RFC 1950), made and read by zlib-ng. Skipping the 4 bytes gives a stream that every zlib reads.
-//   1  an LZ4 block (the block format of LZ4, without the frame around it), for data that is compressed many times a second.
+//   1  an LZ4 block (the block format of LZ4, without the frame around it), made and read by liblz4, at LZ4's own levels (fast with an
+//      acceleration below 2, LZ4HC from 2 to 12), for data that is compressed many times a second. It has no checksum. Skipping the 4 bytes
+//      gives a block that LZ4_decompress_safe reads.
 //   2  a zstd frame (RFC 8878) with a checksum, made and read by zstd, at zstd's own levels. Faster than format 0 at the same or a better size, and the format
 //      to pick when the data does not have to be read by a zlib. Skipping the 4 bytes gives a frame that every zstd reads.
 //   3  a brotli stream (RFC 7932), made and read by brotli, at brotli's own levels (0 to 11). Slow to make at its high levels but the smallest,
 //      for data that is made once and read often. It has no checksum. Skipping the 4 bytes gives a stream that every brotli reads.
 //
-// zlib-ng, zstd and brotli are shared libraries next to the program (blitzcc copies them there when a program uses these commands), loaded
+// zlib-ng, liblz4, zstd and brotli are shared libraries next to the program (blitzcc copies them there when a program uses these commands), loaded
 // when a format first needs them; on Linux they can come from the system. Without one, its format is a runtime error. brotli is the copy
 // that SDL_image builds for libjxl, so that there is only one of it next to a program.
 //
@@ -33,6 +35,8 @@
 
 #include <zlib-ng.h>
 #include <zstd.h>
+#include <lz4.h>
+#include <lz4hc.h>
 #ifdef BB_COMPRESS_LINKED
 #include <brotli/decode.h>
 #include <brotli/encode.h>
@@ -80,6 +84,7 @@ namespace {
 	// The libraries
 	////////////////////////////////////////////////////////////////////////////
 #define BB_ZLIB_NG_FUNCTIONS(X) X(zng_compressBound) X(zng_compress2) X(zng_inflateInit) X(zng_inflate) X(zng_inflateEnd)
+#define BB_LZ4_FUNCTIONS(X) X(LZ4_compressBound) X(LZ4_compress_fast) X(LZ4_compress_HC) X(LZ4_decompress_safe)
 #define BB_ZSTD_FUNCTIONS(X)                                                                                                                   \
 	X(ZSTD_compressBound) X(ZSTD_createCCtx) X(ZSTD_freeCCtx) X(ZSTD_CCtx_setParameter) X(ZSTD_compress2) X(ZSTD_isError)                     \
 	X(ZSTD_getFrameContentSize) X(ZSTD_decompress) X(ZSTD_minCLevel) X(ZSTD_maxCLevel)
@@ -87,6 +92,11 @@ namespace {
 	struct zlib_ng_api {
 #define X(name) decltype(&::name) name = nullptr;
 		BB_ZLIB_NG_FUNCTIONS(X)
+#undef X
+	};
+	struct lz4_api {
+#define X(name) decltype(&::name) name = nullptr;
+		BB_LZ4_FUNCTIONS(X)
 #undef X
 	};
 	struct zstd_api {
@@ -144,6 +154,15 @@ namespace {
 		};
 		return &api;
 	}
+	const lz4_api* lz4(const char*)
+	{
+		static const lz4_api api = {
+#define X(name) &::name,
+			BB_LZ4_FUNCTIONS(X)
+#undef X
+		};
+		return &api;
+	}
 	const zstd_api* zstd(const char*)
 	{
 		static const zstd_api api = {
@@ -159,16 +178,19 @@ namespace {
 #if defined(_WIN32)
 	constexpr const char* zlib_ng_file = "libzlib-ng2.dll";
 	constexpr const char* zstd_file    = "libzstd.dll";
+	constexpr const char* lz4_file     = "liblz4.dll";
 	constexpr const char* brotli_encoder_file = "libbrotlienc.dll";
 	constexpr const char* brotli_decoder_file = "libbrotlidec.dll";
 #elif defined(__APPLE__)
 	constexpr const char* zlib_ng_file = "libz-ng.2.dylib";
 	constexpr const char* zstd_file    = "libzstd.1.dylib";
+	constexpr const char* lz4_file     = "liblz4.1.dylib";
 	constexpr const char* brotli_encoder_file = "libbrotlienc.1.dylib";
 	constexpr const char* brotli_decoder_file = "libbrotlidec.1.dylib";
 #else
 	constexpr const char* zlib_ng_file = "libz-ng.so.2";
 	constexpr const char* zstd_file    = "libzstd.so.1";
+	constexpr const char* lz4_file     = "liblz4.so.1";
 	constexpr const char* brotli_encoder_file = "libbrotlienc.so.1";
 	constexpr const char* brotli_decoder_file = "libbrotlidec.so.1";
 #endif
@@ -219,6 +241,21 @@ namespace {
 	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
 	complete = complete && api.name;
 			BB_ZLIB_NG_FUNCTIONS(X)
+#undef X
+			return complete;
+		});
+	}
+
+	const lz4_api* lz4(const char* command)
+	{
+		static lz4_api api;
+		static int     state = 0;
+		return load(command, "LZ4 (format 1)", lz4_file, state, api, [](SDL_SharedObject* object) {
+			bool complete = true;
+#define X(name)                                                                                                                                \
+	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
+	complete = complete && api.name;
+			BB_LZ4_FUNCTIONS(X)
 #undef X
 			return complete;
 		});
@@ -301,213 +338,33 @@ namespace {
 	}
 
 	////////////////////////////////////////////////////////////////////////////
-	// LZ4 blocks
-	//
-	// A block is a list of sequences: a token (literal count in the high 4 bits, match length - 4 in the low 4 bits, 15 meaning that bytes
-	// of up to 255 each follow), the literals, the distance of the match in 2 bytes, and the rest of the match length. The last sequence
-	// has literals only. The compressor keeps to the rules of the reference decoder (the last 5 bytes are literals, the last match starts
-	// at least 12 bytes before the end), so its blocks also work with LZ4_decompress_safe.
+	// LZ4
 	////////////////////////////////////////////////////////////////////////////
-	constexpr size_t lz4_min_match    = 4;
-	constexpr size_t lz4_last_literal = 5;
-	constexpr size_t lz4_match_limit  = 12;
-	constexpr int    lz4_hash_bits    = 12;
-	constexpr size_t lz4_max_distance = 65535;
+	// LZ4's own levels, as its frame format and its command line take them: 2 to 12 are LZ4HC (2 is its middle mode, 9 its default, 12 the
+	// smallest), 0 and 1 the fast compressor, and negative levels the fast one with an acceleration of 1 - level (more speed, bigger data).
+	constexpr int lz4_min_level  = -65536; // An acceleration of 65537, the most that LZ4 takes.
+	constexpr int lz4_hc_level   = 2;      // LZ4HC_CLEVEL_MIN
+	constexpr int lz4_max_level  = 12;     // LZ4HC_CLEVEL_MAX
 
-	size_t lz4_bound(size_t size)
+	// Compresses into out, which has room for LZ4_compressBound(size) bytes. Gives the length of the block, 0 on failure.
+	size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
 	{
-		return size + size / 255 + 16;
+		const char* in   = reinterpret_cast<const char*>(src);
+		char*       dest = reinterpret_cast<char*>(out);
+		int         length =
+			(level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int(size), int(capacity), level) : l->LZ4_compress_fast(in, dest, int(size), int(capacity), (level < 0) ? 1 - level : 1);
+		return (length > 0) ? size_t(length) : 0;
 	}
 
-	uint32_t read32(const uint8_t* p)
+	// The block has to give exactly size bytes. LZ4_decompress_safe never writes past the bank and fails on anything broken, also on a
+	// block that does not end where the data ends.
+	bool lz4_decompress(const lz4_api* l, const uint8_t* src, size_t length, uint8_t* out, size_t size)
 	{
-		uint32_t v;
-		memcpy(&v, p, 4);
-		return v;
-	}
-
-	uint64_t read64(const uint8_t* p)
-	{
-		uint64_t v;
-		memcpy(&v, p, 8);
-		return v;
-	}
-
-	uint32_t lz4_hash(uint32_t v)
-	{
-		return (v * 2654435761u) >> (32 - lz4_hash_bits);
-	}
-
-	uint8_t* lz4_put_length(uint8_t* op, size_t length)
-	{
-		while (length >= 255) {
-			*op++ = 255;
-			length -= 255;
+		if (length > size_t(INT32_MAX)) {
+			return false;
 		}
-		*op++ = uint8_t(length);
-		return op;
-	}
-
-	// Writes one sequence: the literals from anchor to the match, then the match (length 0 for the last sequence, which has none).
-	uint8_t* lz4_sequence(uint8_t* op, const uint8_t* anchor, size_t literals, size_t distance, size_t match)
-	{
-		uint8_t* token = op++;
-		*token         = uint8_t((literals >= 15 ? 15 : literals) << 4);
-		if (literals >= 15) {
-			op = lz4_put_length(op, literals - 15);
-		}
-		memcpy(op, anchor, literals);
-		op += literals;
-		if (match) {
-			*op++         = uint8_t(distance);
-			*op++         = uint8_t(distance >> 8);
-			size_t extra  = match - lz4_min_match;
-			*token       |= uint8_t(extra >= 15 ? 15 : extra);
-			if (extra >= 15) {
-				op = lz4_put_length(op, extra - 15);
-			}
-		}
-		return op;
-	}
-
-	// Compresses size bytes into out, which has room for lz4_bound(size) bytes. Gives the length of the block.
-	size_t lz4_compress(const uint8_t* src, size_t size, uint8_t* out)
-	{
-		uint32_t       table[1 << lz4_hash_bits] = {};
-		const uint8_t* anchor                    = src;
-		uint8_t*       op                        = out;
-		if (size > lz4_match_limit) {
-			const uint8_t* ip    = src + 1;
-			const uint8_t* limit = src + size - lz4_match_limit;     // No match starts after this.
-			const uint8_t* end   = src + size - lz4_last_literal;    // No match reaches beyond this.
-			uint32_t misses              = 0;
-			while (ip <= limit) {
-				uint32_t       h   = lz4_hash(read32(ip));
-				const uint8_t* ref = src + table[h];
-				table[h]           = uint32_t(ip - src);
-				if ((size_t(ip - ref) > lz4_max_distance) || (ref >= ip) || (read32(ref) != read32(ip))) {
-					// The longer nothing matches, the bigger the steps, so data that does not compress costs little time.
-					ip += 1 + (misses++ >> 6);
-					continue;
-				}
-				misses = 0;
-				// Extend backwards over literals that also match, then forwards.
-				while ((ip > anchor) && (ref > src) && (ip[-1] == ref[-1])) {
-					ip--;
-					ref--;
-				}
-				const uint8_t* m = ip + lz4_min_match;
-				const uint8_t* r = ref + lz4_min_match;
-				while (m + 8 <= end) { // Eight bytes at a time, the first one that differs ends the match.
-					uint64_t diff = read64(m) ^ read64(r);
-					if (diff) {
-						m += size_t(std::countr_zero(diff) >> 3); // Little-endian: the lowest set bit is in the first byte that differs.
-						goto matched;
-					}
-					m += 8;
-					r += 8;
-				}
-				while ((m < end) && (*m == *r)) {
-					m++;
-					r++;
-				}
-			matched:
-				op     = lz4_sequence(op, anchor, size_t(ip - anchor), size_t(ip - ref), size_t(m - ip));
-				ip     = m;
-				anchor = ip;
-				if (ip - 2 >= src) {
-					table[lz4_hash(read32(ip - 2))] = uint32_t(ip - 2 - src);
-				}
-			}
-		}
-		op = lz4_sequence(op, anchor, size_t(src + size - anchor), 0, 0);
-		return size_t(op - out);
-	}
-
-	// Decompresses a block into out, which has to come out exactly size bytes long. False for anything broken.
-	bool lz4_decompress(const uint8_t* ip, size_t length, uint8_t* out, size_t size)
-	{
-		const uint8_t* iend = ip + length;
-		uint8_t*       op   = out;
-		uint8_t*       oend = out + size;
-		for (;;) {
-			if (ip >= iend) {
-				return false;
-			}
-			uint8_t token    = *ip++;
-			size_t  literals = token >> 4;
-			if (literals == 15) {
-				uint8_t b;
-				do {
-					if (ip >= iend) {
-						return false;
-					}
-					b = *ip++;
-					literals += b;
-					if (literals > size) {
-						return false;
-					}
-				} while (b == 255);
-			}
-			if ((literals > size_t(iend - ip)) || (literals > size_t(oend - op))) {
-				return false;
-			}
-			if ((literals <= 16) && (iend - ip >= 16) && (oend - op >= 16)) {
-				memcpy(op, ip, 16); // A fixed size is one copy instruction; the bytes after the literals are written again later.
-			} else {
-				memcpy(op, ip, literals);
-			}
-			ip += literals;
-			op += literals;
-			if (ip == iend) {
-				return op == oend; // The last sequence has no match.
-			}
-			if (iend - ip < 2) {
-				return false;
-			}
-			size_t distance = size_t(ip[0]) | (size_t(ip[1]) << 8);
-			ip += 2;
-			if ((distance == 0) || (distance > size_t(op - out))) {
-				return false;
-			}
-			size_t match = token & 15;
-			if (match == 15) {
-				uint8_t b;
-				do {
-					if (ip >= iend) {
-						return false;
-					}
-					b = *ip++;
-					match += b;
-					if (match > size) {
-						return false;
-					}
-				} while (b == 255);
-			}
-			match += lz4_min_match;
-			if (match > size_t(oend - op)) {
-				return false;
-			}
-			const uint8_t* from = op - distance;
-			if ((distance >= 8) && (size_t(oend - op) >= match + 8)) {
-				// Eight bytes at a time, which may write up to 7 bytes past the match (there is room, and they are written again later).
-				// A distance of at least 8 means that each copy reads bytes that are already final.
-				uint8_t* stop = op + match;
-				do {
-					memcpy(op, from, 8);
-					op += 8;
-					from += 8;
-				} while (op < stop);
-				op = stop;
-			} else if (distance >= match) {
-				memcpy(op, from, match);
-				op += match;
-			} else {
-				for (size_t i = 0; i < match; i++) { // Overlapping: the match repeats what it is copying.
-					*op++ = from[i];
-				}
-			}
-		}
+		int result = l->LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(out), int(length), int(size));
+		return (result >= 0) && (size_t(result) == size);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -588,6 +445,7 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	}
 	// Only the library of the format is loaded, so that a program that never uses a format does not need its library.
 	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
+	const lz4_api*     lz   = (format == format_lz4) ? lz4(command) : nullptr;
 	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
 	const brotli_encoder_api* bro = (format == format_brotli) ? brotli_encoder(command) : nullptr;
 	// zstd takes its own levels as they are: 1 to 22, 0 for its default (3), and negative levels that trade size for even more speed.
@@ -596,6 +454,11 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 			char what[64];
 			snprintf(what, sizeof(what), "the level of zstd has to be from %d to %d.", zst->ZSTD_minCLevel(), zst->ZSTD_maxCLevel());
 			fail(command, what);
+		}
+	} else if (lz) {
+		// LZ4's own levels too: 2 to 12 for LZ4HC, below 2 the fast compressor (negative levels with more acceleration).
+		if ((level < lz4_min_level) || (level > lz4_max_level)) {
+			fail(command, "the level of LZ4 has to be from -65536 to 12.");
 		}
 	} else if (bro) {
 		// brotli's own levels as well: 0 (fastest) to 11 (smallest, and the default of brotli).
@@ -612,8 +475,8 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	size_t bound = zlib  ? zlib->zng_compressBound(size_t(count))
 	               : zst ? zst->ZSTD_compressBound(size_t(count))
 	               : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count))
-	                     : lz4_bound(size_t(count));
-	if (bound == 0) { // brotli says 0 for sizes it can not bound, which 256 MiB is far from.
+	                     : size_t(lz->LZ4_compressBound(int(count)));
+	if (bound == 0) { // brotli and LZ4 say 0 for sizes they can not bound, which 256 MiB is far from.
 		fail(command, "the data is too big for this format.");
 	}
 	auto*  work  = static_cast<uint8_t*>(bb_malloc(header_size + bound));
@@ -638,7 +501,11 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 			bb_runtime_error("Out of memory."); // With room for the bound, only a failed allocation is left.
 		}
 	} else {
-		length = lz4_compress(src, size_t(count), work + header_size);
+		length = lz4_compress(lz, src, size_t(count), work + header_size, bound, level);
+		if (length == 0) { // With room for the bound, only a failed allocation (of LZ4HC's state) is left.
+			bb_free(work);
+			bb_runtime_error("Out of memory.");
+		}
 	}
 	put32(work, uint32_t(count));
 	if (header_size + length > size_t(INT32_MAX)) {
@@ -676,6 +543,7 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 		return 0;
 	}
 	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
+	const lz4_api*     lz   = (format == format_lz4) ? lz4(command) : nullptr;
 	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
 	const brotli_decoder_api* bro = (format == format_brotli) ? brotli_decoder(command) : nullptr;
 	// Creating a bank never moves the data of the other banks, so src stays valid.
@@ -685,7 +553,7 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	bool     ok     = zlib  ? zlib_decompress(zlib, src + header_size, length, out, size)
 	                  : zst ? zstd_decompress(zst, src + header_size, length, out, size)
 	                  : bro ? brotli_decompress(bro, src + header_size, length, out, size)
-	                        : lz4_decompress(src + header_size, length, out, size);
+	                        : lz4_decompress(lz, src + header_size, length, out, size);
 	if (!ok) {
 		bb_free_bank(result);
 		return 0;
