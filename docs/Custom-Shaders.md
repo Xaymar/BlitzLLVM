@@ -101,10 +101,18 @@ All names follow the existing style. Handles are 0 for none; a failed load retur
 In debug builds (`-d`) a failed compile is a runtime error that shows the log, since a silent fallback to the built-in shader hides the
 mistake. Release builds return 0 so a program can fall back on purpose.
 
-Compiling happens on the calling thread at `LoadShader` for the variant that the current graphics state needs (about 1 to 20 ms per
-shader on Vulkan by the measurements in #591; D3D11 unknown until measured, then cached on disk). Other variants (an OIT mode switched
-later, a second uv set appearing, MRT count) compile the first time a draw needs them; a `PreloadShader shader` that compiles all
-variants up front is cheap to add if the hitch shows up (question 1).
+Compiling happens on the calling thread at `LoadShader` for the variant that the current graphics state needs. Other variants (an OIT
+mode switched later, clip planes, MRT count) compile the first time a draw needs them. Measured for the built-in 3D fragment shader on
+Shibela (#1049): D3D11 about 0.4 to 0.7 s cold, much less from the shader cache; Vulkan with glslang is faster. To move all of that to a
+loading screen (decided 7 Dec 2026):
+
+| Command | What it does |
+|---|---|
+| `PreloadShader shader, all=0` | Compiles the variants of a shader up front, through the shader cache. `all=0`: the variants that the current graphics settings can use (the OIT mode, antialiasing, clip planes, target formats of the cameras). `all=1`: every variant, so later changes of settings do not compile either. |
+| `PreloadShader 0, all=0` | The same for the shaders of BlitzLLVM itself: 2D, the 3D vertex and fragment shaders, OIT passes, SMAA, gamma, palette, HDR and posing. So a program can compile everything it will draw with before the first frame. |
+
+`PreloadShader` blocks until it is done and needs `Graphics` (or `Graphics3D` for 3D variants) to have run, since the variants depend on
+the device. With a warm shader cache it only loads compiled code.
 
 ### Giving entities and surfaces a shader
 
@@ -310,7 +318,8 @@ run on a Windows machine, since CI does not draw with D3D11.
 
 The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits for `CreateTextureEx`. Each its own PR:
 
-1. Shader objects: `LoadShader`, `CreateShader`, `ShaderError$`, `FreeShader`; the runtime entry points around
+0. `PreloadShader 0` for the built-in shaders. It does not need anything else of this design, so it can come first and on its own.
+1. Shader objects: `LoadShader`, `CreateShader`, `ShaderError$`, `FreeShader`, `PreloadShader` for them; the runtime entry points around
    `bb_user_vertex` and `bb_user_fragment`; `EntityShader`, `BrushShader`; built-in values. Tests: a `_pixels` test per backend, and one
    per OIT mode.
 2. Parameters and shader instances: `BB_PARAMETERS`, `CreateShaderInstance` and the rest, the `Set*Shader*` commands, the per-draw
@@ -340,10 +349,8 @@ or brush that needs values of its own gets its own shader instance; there are no
 
 ## Open questions
 
-1. **Compile timing**: compile the current variant at `LoadShader` and the rest when first needed, with an optional `PreloadShader`, or
-   compile every variant at `LoadShader` (slower load, no hitch later)?
-2. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
-3. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
+1. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
+2. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
    want user-defined vertex attributes per surface (an extra stream filled by new `VertexAttribute` commands)? That would be its own design.
-4. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
+3. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
    (`CameraShader camera, shader` running after the camera draws)?
