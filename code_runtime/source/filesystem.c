@@ -148,6 +148,38 @@ const char* bb_current_dir(void)
 	return result;
 }
 
+// The shader cache (shader_cache.cpp), which is C++.
+void bb_shader_cache_use_folder(const char* folder);
+
+// ShaderCacheFolder path$: where the renderers keep the shaders they compiled, instead of the default folder or the one that
+// BLITZLLVM_SHADER_CACHE names: the program decides. A relative path counts from the current folder at the time of the call.
+// "" or "0" turns the cache off. Shaders compiled after the call use the new folder.
+void bb_shader_cache_folder(const char* path)
+{
+	const char* text   = bb_s(path);
+	size_t      length = strlen(text);
+	if (!length || !strcmp(text, "0")) {
+		bb_shader_cache_use_folder("");
+		return;
+	}
+	int absolute = (text[0] == '/') || (text[0] == '\\') || ((length >= 3) && (text[1] == ':') && ((text[2] == '\\') || (text[2] == '/')));
+	char* folder;
+	if (absolute) {
+		folder = bb_path_utf8(text);
+	} else {
+		const char* dir      = bb_current_dir();
+		size_t      dir_size = strlen(dir);
+		char*       joined   = (char*)bb_malloc_or_fail(dir_size + length + 1);
+		memcpy(joined, dir, dir_size);
+		memcpy(joined + dir_size, text, length + 1);
+		bb_str_free(dir);
+		folder = bb_path_utf8(joined);
+		bb_free(joined);
+	}
+	bb_shader_cache_use_folder(folder);
+	bb_free(folder);
+}
+
 void bb_change_dir(const char* path)
 {
 	char* real = bb_path(path);

@@ -214,7 +214,7 @@ void main()
 	{
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder_for_tests((const char*)dir.u8string().c_str());
+		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
 
 		// The cache itself: a miss, a hit, another key, damage.
 		std::vector<uint8_t> data;
@@ -252,7 +252,7 @@ void main()
 		std::filesystem::remove_all(dir);
 
 		// Off.
-		bb::shader_cache::set_folder_for_tests("");
+		bb::shader_cache::set_folder("");
 		bb::shader_cache::store("key", payload, sizeof(payload));
 		CHECK(!bb::shader_cache::load("key", data), "the cache is off but found something");
 	}
@@ -278,7 +278,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		CHECK(bb::d3dcompile::available(&error), "%s", error.c_str());
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder_for_tests((const char*)dir.u8string().c_str());
+		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
 		bb::d3dcompile::request what;
 		what.name    = "test";
 		what.profile = "ps_5_0";
@@ -294,7 +294,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		auto broken = bb::d3dcompile::compile(what);
 		CHECK(!broken.ok && (broken.log.find("undefined_name") != std::string::npos), "a broken shader: %s", broken.log.c_str());
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder_for_tests("");
+		bb::shader_cache::set_folder("");
 	}
 #endif
 
@@ -309,7 +309,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	{
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder_for_tests((const char*)dir.u8string().c_str());
+		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
 		std::printf("glslang (blitzshaders), %zu shaders of the OpenGL backend as GLSL 4.30:\n", std::size(opengl_shaders));
 		auto        start = std::chrono::steady_clock::now();
 		std::string error;

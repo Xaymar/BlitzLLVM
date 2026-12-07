@@ -123,7 +123,7 @@ _RULES = {
         (r"image|asyncloading|asyncsaving|savespending|savesfailed|midhandle|automidhandle|drawblock|tileblock|tformfilter|maskimage|handleimage|grabimage|^rectsoverlap$",
          BASIC, "Images"),
         (r"buffer|pixel|copyrect|lockbuffer|unlockbuffer|bufferdirty", BASIC, "Buffers and Pixels"),
-        (r"display|refreshrate", BASIC, "Display"),
+        (r"display|refreshrate|shadercache", BASIC, "Display"),
         (r"graphics|gfx|gamma|vidmem|endgraphics|flip|vwait|windowed|pointer", BASIC, "Display"),
         (r".", BASIC, "Drawing"),
     ],

@@ -297,7 +297,7 @@ std::string folder()
 	return where;
 }
 
-void set_folder_for_tests(std::string const& path)
+void set_folder(std::string const& path)
 {
 	std::lock_guard guard(lock);
 	where  = path.empty() ? path : with_separator(path);
@@ -370,3 +370,8 @@ void store(std::string const& key, const void* data, size_t size)
 	}
 }
 } // namespace bb::shader_cache
+
+extern "C" void bb_shader_cache_use_folder(const char* folder)
+{
+	bb::shader_cache::set_folder(folder ? std::string(folder) : std::string());
+}

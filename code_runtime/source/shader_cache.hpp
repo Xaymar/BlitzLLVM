@@ -15,7 +15,8 @@
 //   Windows  %USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM\shader-cache
 //   Linux    $XDG_CACHE_HOME/Xaymar/BlitzLLVM/shader-cache (~/.cache/...)
 //   macOS    ~/Library/Caches/Xaymar/BlitzLLVM/shader-cache
-// BLITZLLVM_SHADER_CACHE=0 turns it off, an absolute path puts it there instead.
+// BLITZLLVM_SHADER_CACHE=0 turns it off, an absolute path puts it there instead. A program that calls ShaderCacheFolder decides
+// itself, whatever the variable says.
 //
 // Paths are UTF-8. Nothing here needs SDL, so the tests build it on its own.
 #pragma once
@@ -35,9 +36,13 @@ namespace bb::shader_cache {
 	// Stores the data under the key. Errors are ignored: the next start compiles again.
 	void store(std::string const& key, const void* data, size_t size);
 
-	// For the tests: uses this folder (empty: off) instead of the one from the environment.
-	void set_folder_for_tests(std::string const& path);
+	// Uses this folder (UTF-8, absolute; empty: off) instead of the default one or the one from the environment, from the next
+	// load or store on. ShaderCacheFolder calls it (through bb_shader_cache_use_folder), and so do the tests.
+	void set_folder(std::string const& path);
 
 	// FNV-1a over bytes, 64 bits, continuing from hash. Names the entries; also used to make keys short where a whole source would be long.
 	uint64_t hash(const void* data, size_t size, uint64_t hash = 0xCBF29CE484222325ull);
 } // namespace bb::shader_cache
+
+// For the runtime, which is C: shader_cache::set_folder (folder UTF-8, NULL or empty: off).
+extern "C" void bb_shader_cache_use_folder(const char* folder);
