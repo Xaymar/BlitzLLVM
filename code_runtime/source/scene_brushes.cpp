@@ -35,6 +35,44 @@ namespace bb::scene {
 	}
 } // namespace bb::scene
 
+namespace bb::scene {
+	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what)
+	{
+		auto check_factor = [&](int32_t value, const char* name) {
+			if ((value != 0) && !is_custom_blend_factor(value)) {
+				char message[160];
+				snprintf(message, sizeof(message), "%s: the %s has to be 0 to 11, 14 or 15, not %d.", what, name, int(value));
+				bb_runtime_error(message);
+			}
+		};
+		check_factor(source, "source factor");
+		check_factor(destination, "destination factor");
+		if ((op < 0) || (op > custom_blend_ops)) {
+			char message[160];
+			snprintf(message, sizeof(message), "%s: the operation has to be 0 to %d, not %d.", what, custom_blend_ops, int(op));
+			bb_runtime_error(message);
+		}
+		check_factor(source_alpha, "alpha source factor");
+		check_factor(destination_alpha, "alpha destination factor");
+		if (!source && !destination && !op) {
+			return 0;
+		}
+		// 0 is what the default blend (alpha) does: source alpha and one minus it, added. The alpha takes the factors of the color.
+		source            = source ? source : 5;
+		destination       = destination ? destination : 6;
+		op                = op ? op : 1;
+		source_alpha      = source_alpha ? source_alpha : source;
+		destination_alpha = destination_alpha ? destination_alpha : destination;
+		return custom_blend(source, destination, op, source_alpha, destination_alpha);
+	}
+
+	uint32_t blend_color_of(float r, float g, float b, float a)
+	{
+		auto byte = [](float v) { return uint32_t(clamp255(v) * 255.0f + 0.5f) & 255u; };
+		return byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
+	}
+} // namespace bb::scene
+
 extern "C" {
 
 int32_t bb_create_brush(float r, float g, float b)
@@ -81,6 +119,19 @@ void bb_brush_shininess(int32_t handle, float shininess)
 void bb_brush_blend(int32_t handle, int32_t blend)
 {
 	need_brush(handle, "BrushBlend").look.blend = (blend < 1 || blend > 3) ? 0 : blend;
+}
+
+void bb_brush_custom_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
+{
+	const char* what = "BrushCustomBlend";
+	brush_entry& b   = need_brush(handle, what);
+	// No custom blend leaves the brush without a blend of its own, like BrushBlend of something else than 1 to 3.
+	b.look.blend = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
+}
+
+void bb_brush_custom_blend_color(int32_t handle, float r, float g, float b, float a)
+{
+	need_brush(handle, "BrushCustomBlendColor").look.blend_color = blend_color_of(r, g, b, a);
 }
 
 void bb_brush_fx(int32_t handle, int32_t fx)
@@ -187,8 +238,9 @@ void bb_paint_entity(int32_t handle, int32_t brush)
 	e->layers    = look.layers;
 	e->blend     = look.blend ? look.blend : 1;
 	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
+	e->blend_color = look.blend_color;
 	e->fx        = look.fx;
-	e->overrides = 1 | 2 | 4 | 8;
+	e->overrides = 1 | 2 | 4 | 8 | 16;
 }
 
 int32_t bb_get_surface_brush(int32_t surface_handle)
@@ -215,7 +267,7 @@ int32_t bb_find_surface(int32_t mesh, int32_t brush)
 		surface*        s = e->surfaces[i];
 		material const& m = s->painted ? s->paint : none;
 		if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess)
-		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx)) {
+		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color)) {
 			return surface_handle(s);
 		}
 	}
@@ -233,6 +285,7 @@ int32_t bb_get_entity_brush(int32_t handle)
 	b.look.texture   = e->texture;
 	b.look.layers    = e->layers;
 	b.look.blend = e->blend;
+	b.look.blend_color = e->blend_color;
 	b.look.fx    = e->fx;
 	b.layers[0]  = e->texture;
 	for (int k = 0; k < 7; k++) {

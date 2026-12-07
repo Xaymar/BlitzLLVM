@@ -399,6 +399,8 @@
 		{ "SetEntityStencil", "bb_set_entity_stencil", 'v', "iiiiiiii", 2, { 0, 0, 0, 255, 255, 0, 0, 0 }, false, "entity,compare,reference,read_mask,write_mask,fail,depth_fail,pass" },
 		{ "SetEntityStencilBack", "bb_set_entity_stencil_back", 'v', "iiiii", 2, { 0, 0, 0, 0, 0 }, false, "entity,compare,fail,depth_fail,pass" },
 		{ "EntityBlend", "bb_entity_blend", 'v', "ii", 2, {}, false, "entity,blend" },
+		{ "EntityCustomBlend", "bb_entity_custom_blend", 'v', "iiiiii", 4, { 0, 0, 0, 0, 0, 0 }, false, "entity,source,destination,op,alpha_source,alpha_destination" },
+		{ "EntityCustomBlendColor", "bb_entity_custom_blend_color", 'v', "iffff", 4, { 0, 0, 0, 0, 255 }, false, "entity,red,green,blue,alpha" },
 		{ "EntityShininess", "bb_entity_shininess", 'v', "if", 2, {}, false, "entity,shininess" },
 		{ "EntityAutoFade", "bb_entity_auto_fade", 'v', "iff", 3, {}, false, "entity,near,far" },
 		// 3D: Angles and spaces
@@ -439,6 +441,8 @@
 		{ "BrushAlpha", "bb_brush_alpha", 'v', "if", 2, {}, false, "brush,alpha" },
 		{ "BrushShininess", "bb_brush_shininess", 'v', "if", 2, {}, false, "brush,shininess" },
 		{ "BrushBlend", "bb_brush_blend", 'v', "ii", 2, {}, false, "brush,blend" },
+		{ "BrushCustomBlend", "bb_brush_custom_blend", 'v', "iiiiii", 4, { 0, 0, 0, 0, 0, 0 }, false, "brush,source,destination,op,alpha_source,alpha_destination" },
+		{ "BrushCustomBlendColor", "bb_brush_custom_blend_color", 'v', "iffff", 4, { 0, 0, 0, 0, 255 }, false, "brush,red,green,blue,alpha" },
 		{ "BrushFX", "bb_brush_fx", 'v', "ii", 2, {}, false, "brush,fx" },
 		{ "BrushTexture", "bb_brush_texture", 'v', "iiii", 2, { 0, 0, 0, 0 }, false, "brush,texture,frame,index" },
 		{ "GetBrushTexture", "bb_get_brush_texture", 'i', "ii", 1, { 0, 0 }, false, "brush,index" },

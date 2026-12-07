@@ -35,6 +35,7 @@ BB_RHI_CALL(void, push_constants, (pipeline_layout layout, uint32_t stages, uint
 BB_RHI_CALL(void, bind_vertex_buffer, (uint64_t buffer, uint64_t second), (buffer, second))
 BB_RHI_CALL(void, bind_index_buffer, (uint64_t buffer), (buffer))
 BB_RHI_CALL(void, set_cull, (cull_mode mode), (mode))
+BB_RHI_CALL(void, set_blend_constants, (blitzllvm::vector4 const& rgba), (rgba))
 BB_RHI_CALL(void, set_depth_test, (bool enable), (enable))
 BB_RHI_CALL(void, set_depth_write, (bool enable), (enable))
 BB_RHI_CALL(void, set_stencil, (const stencil_state& state), (state))

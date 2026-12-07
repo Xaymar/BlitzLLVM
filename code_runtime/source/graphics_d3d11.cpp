@@ -219,6 +219,7 @@ namespace bb::gfx {
 			uint64_t                 vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
 			d3d_buffer*              index_buffer  = nullptr;
 			bb::rhi::cull_mode       cull = bb::rhi::cull_mode::back;
+			vector4                  blend_constants = { 1, 1, 1, 1 }; // set_blend_constants, for the pipelines that blend with the constant.
 			bool                     depth_test = true, depth_write = true;
 			bb::rhi::stencil_state   stencil;
 			bool                     pass_stencil = false; // The depth attachment of the pass has stencil.
@@ -745,8 +746,7 @@ namespace bb::gfx {
 			c->PSSetShader(p->ps, nullptr, 0);
 			c->IASetInputLayout(p->layout);
 			c->IASetPrimitiveTopology((p->desc.primitives == bb::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			static const vector4 factor = { 1, 1, 1, 1 };
-			c->OMSetBlendState(p->blend, factor.data(), 0xFFFFFFFFu);
+			c->OMSetBlendState(p->blend, dx.blend_constants.data(), 0xFFFFFFFFu);
 			uint32_t ds = p->desc.depth ? ((dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u)) : 0u;
 			if (p->desc.depth && dx.pass_stencil && dx.stencil.enable) {
 				c->OMSetDepthStencilState(stencil_state_for(p->desc), dx.stencil.reference);
@@ -821,6 +821,8 @@ namespace bb::gfx {
 			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_ALPHA;
 			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_ALPHA;
 			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_ONE; // The factor (f, f, f, 1) is 1 for alpha.
 			default: break;
 			}
 			return d3d_blend(f);
@@ -836,8 +838,26 @@ namespace bb::gfx {
 			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_COLOR;
 			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_COLOR;
 			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_COLOR;
+			case bb::rhi::blend_factor::dst_alpha: return D3D11_BLEND_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_alpha: return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_COLOR;
+			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_SRC_ALPHA_SAT;
+			case bb::rhi::blend_factor::constant: return D3D11_BLEND_BLEND_FACTOR;
+			case bb::rhi::blend_factor::one_minus_constant: return D3D11_BLEND_INV_BLEND_FACTOR;
 			}
 			return D3D11_BLEND_ZERO;
+		}
+
+		D3D11_BLEND_OP d3d_blend_op(bb::rhi::blend_op op)
+		{
+			switch (op) {
+			case bb::rhi::blend_op::add: return D3D11_BLEND_OP_ADD;
+			case bb::rhi::blend_op::subtract: return D3D11_BLEND_OP_SUBTRACT;
+			case bb::rhi::blend_op::reverse_subtract: return D3D11_BLEND_OP_REV_SUBTRACT;
+			case bb::rhi::blend_op::min: return D3D11_BLEND_OP_MIN;
+			case bb::rhi::blend_op::max: return D3D11_BLEND_OP_MAX;
+			}
+			return D3D11_BLEND_OP_ADD;
 		}
 
 		ID3D11DeviceChild* shader_object(bb::rhi::shader s, stage_kind kind)
@@ -972,10 +992,10 @@ namespace bb::gfx {
 					t.BlendEnable           = b.enable ? TRUE : FALSE;
 					t.SrcBlend              = d3d_blend(b.src_color);
 					t.DestBlend             = d3d_blend(b.dst_color);
-					t.BlendOp               = D3D11_BLEND_OP_ADD;
+					t.BlendOp               = d3d_blend_op(b.color_op);
 					t.SrcBlendAlpha         = d3d_blend_alpha(b.src_alpha);
 					t.DestBlendAlpha        = d3d_blend_alpha(b.dst_alpha);
-					t.BlendOpAlpha          = D3D11_BLEND_OP_ADD;
+					t.BlendOpAlpha          = d3d_blend_op(b.alpha_op);
 					t.RenderTargetWriteMask = b.write_mask;
 				} else {
 					t.SrcBlend = t.SrcBlendAlpha = D3D11_BLEND_ONE;
@@ -1948,6 +1968,7 @@ namespace bb::rhi::d3d11 {
 		}
 		void bind_index_buffer(uint64_t buffer) { dx.index_buffer = buffer_of(buffer); }
 		void set_cull(cull_mode mode) { dx.cull = mode; }
+		void set_blend_constants(blitzllvm::vector4 const& rgba) { dx.blend_constants = rgba; }
 		void set_depth_test(bool enable) { dx.depth_test = enable; }
 		void set_depth_write(bool enable) { dx.depth_write = enable; }
 		void set_stencil(const bb::rhi::stencil_state& state) { dx.stencil = state; }
@@ -2374,6 +2395,7 @@ namespace bb::rhi::d3d11 {
 	void bind_vertex_buffer(uint64_t buffer, uint64_t second) { record([=] { direct::bind_vertex_buffer(buffer, second); }); }
 	void bind_index_buffer(uint64_t buffer) { record([=] { direct::bind_index_buffer(buffer); }); }
 	void set_cull(cull_mode mode) { record([=] { direct::set_cull(mode); }); }
+	void set_blend_constants(blitzllvm::vector4 const& rgba) { record([=] { direct::set_blend_constants(rgba); }); }
 	void set_depth_test(bool enable) { record([=] { direct::set_depth_test(enable); }); }
 	void set_depth_write(bool enable) { record([=] { direct::set_depth_write(enable); }); }
 	void set_stencil(const stencil_state& state) { record([=] { direct::set_stencil(state); }); }

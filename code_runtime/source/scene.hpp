@@ -253,14 +253,53 @@ namespace bb {
 	// The vertices of a surface, in an array that starts at vertex_alignment.
 	using vertex_array = buffer<vertex3d, vertex_alignment>;
 
+	// A custom blend (EntityCustomBlend, BrushCustomBlend) is kept in the blend of the entity or brush as one value with bit 30 set, and
+	// 4 bits each for the source and destination factor of the color (bits 0 and 4), the operation (bit 8) and the source and destination
+	// factor of the alpha (bits 12 and 16), always filled in (no 0 for a default). The factors are 1 zero, 2 one, 3 source color, 4 one minus
+	// it, 5 source alpha, 6 one minus it, 7 destination alpha, 8 one minus it, 9 destination color, 10 one minus it, 11 source alpha
+	// saturated, 14 the blend color, 15 one minus it (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13); the operations
+	// 1 add, 2 subtract, 3 reverse subtract, 4 min, 5 max (D3D11_BLEND_OP). The modes of the original (1 to 3) never have bit 30.
+	constexpr int32_t custom_blend_flag    = 1 << 30;
+	constexpr int     custom_blend_factors = 15; // The largest factor; 12 and 13 are not factors.
+	constexpr int     custom_blend_ops     = 5;
+
+	/** Whether a number names a factor of a custom blend (0, the default, does not). */
+	inline bool is_custom_blend_factor(int factor)
+	{
+		return (factor >= 1) && (factor <= custom_blend_factors) && (factor != 12) && (factor != 13);
+	}
+
+	inline bool is_custom_blend(int32_t blend)
+	{
+		return (blend & custom_blend_flag) != 0;
+	}
+
+	inline int32_t custom_blend(int source, int destination, int op, int source_alpha, int destination_alpha)
+	{
+		return custom_blend_flag | source | (destination << 4) | (op << 8) | (source_alpha << 12) | (destination_alpha << 16);
+	}
+
+	/** Whether a custom blend reads the blend color (factor 14 or 15) anywhere. */
+	inline bool custom_blend_uses_color(int32_t blend)
+	{
+		for (int shift : { 0, 4, 12, 16 }) {
+			int factor = (blend >> shift) & 15;
+			if ((factor == 14) || (factor == 15)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
 		vector4 color     = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
 		float shininess = 0;
 		int   texture   = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int   blend     = 0; // 0 = whatever the entity says.
+		int   blend     = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
 		int   fx        = 0;
+		uint32_t blend_color = 0xFFFFFFFFu; // BrushCustomBlendColor, as red, green, blue and alpha bytes from the low bits.
 	};
 
 	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in graphics_scene3d.cpp).
@@ -465,6 +504,7 @@ namespace bb {
 		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
 		vector2 sprite_scale = { 1, 1 };
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
+		uint32_t blend_color = 0xFFFFFFFFu; // EntityCustomBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
 		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
@@ -481,9 +521,9 @@ namespace bb {
 		// (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere is no stencil at all.
 		uint8_t stencil_compare[2] = { 7, 7 }, stencil_fail[2] = { 0, 0 }, stencil_depth_fail[2] = { 0, 0 }, stencil_pass[2] = { 0, 0 };
 		uint8_t stencil_reference = 0, stencil_read_mask = 0xFF, stencil_write_mask = 0xFF;
-		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add
+		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess (PaintEntity all four), see entity_overrides.
+		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 EntityCustomBlendColor (PaintEntity all five), see entity_overrides.
 		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
 		// Here in the 2 bytes after overrides, so the entity ends at 576 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
 		int8_t lighting = -1;
