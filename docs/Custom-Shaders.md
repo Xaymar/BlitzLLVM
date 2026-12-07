@@ -136,12 +136,13 @@ the device. With a warm shader cache it only loads compiled code.
 
 | Command | What it does |
 |---|---|
-| `EntityShader entity, shader` | All surfaces of the entity use it, unless their brush has its own. 0 removes it. `shader` is a shader or a shader instance (below). |
-| `BrushShader brush, shader` | Surfaces painted with the brush (`PaintSurface`, `PaintMesh`, `PaintEntity`) use it. Also a shader or a shader instance. |
+| `EntityShader entity, shader` | All surfaces of the entity use it, whatever their brushes say. 0 removes it. `shader` is a shader or a shader instance (below). |
+| `BrushShader brush, shader` | Surfaces painted with the brush (`PaintSurface`, `PaintMesh`, `PaintEntity`) use it where the entity has none. Also a shader or a shader instance. |
 | `GetEntityShader%(entity)`, `GetBrushShader%(brush)` | What was set, 0 for none. `GetSurfaceBrush` copies it like the other brush values. |
 
-Priority, from strongest: the surface's brush, then the entity, then the built-in shader. This is the same order Blitz3D uses for
-`BrushFX` against `EntityFX` (the surface's own values come first). `CopyEntity` keeps the shader or shader instance (shared, not copied).
+Priority, from strongest: the entity, then the surface's brush, then the built-in shader. This follows the project-wide rule that the
+entity wins over the surface brush everywhere (Xaymar, 7 Dec 2026, issue #1063), as `EntityTexture` and `EntityBlend` already do;
+a value that is not set falls through to the next level. `CopyEntity` keeps the shader or shader instance (shared, not copied).
 `EntityFX`, `EntityBlend`, `EntityAlpha`, `EntityColor`, textures and stencil still apply; they become inputs of `bb_default_fragment`
 and of the pipeline, as now.
 
@@ -470,8 +471,9 @@ above blocks them: they reuse the shader objects, instances, parameters and text
 - 256 bytes of parameters per draw.
 - 4 render targets.
 
-Decided 7 Dec 2026: post-processing is `DrawShader` on the current buffer; the surface's brush shader wins over the entity's shader, and shader files use `.bbs` like the built-in ones. An entity
-or brush that needs values of its own gets its own shader instance; there are no per-entity or per-brush override commands.
+Decided 7 Dec 2026: post-processing is `DrawShader` on the current buffer; shader files use `.bbs` like the built-in ones. An entity
+or brush that needs values of its own gets its own shader instance; there are no per-entity or per-brush override commands. Changed 7 Dec 2026 (22:22): the entity's shader wins over the surface's brush
+shader, following the project-wide entity-wins rule (#1063); the earlier decision had the brush win.
 
 ## Open questions
 
