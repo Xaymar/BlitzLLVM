@@ -4,7 +4,7 @@
 # Hand-written shader sources with a runtime glslang
 
 Status: being implemented for 2.2 ([#1021](https://github.com/Xaymar/BlitzLLVM/issues/1021)). Step 2 (the runtime compilers, the library and
-the cache) is in. Step 3 compiles the 2D shaders and the full-screen passes at runtime; SMAA and the 3D shaders still come from
+the cache) is in. Step 3 compiles the 2D shaders and the full-screen passes at runtime, step 4 SMAA; the 3D shaders still come from
 `generate_shaders.py`.
 
 ## Why
@@ -218,6 +218,19 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   set and binding as before.
 - Vulkan needs `blitzshaders` now: without it the backend reports itself as unable to start (renderer `auto` takes another one), and a
   shader that does not compile ends the program with the messages of glslang.
+
+## As built in step 4
+
+- `smaa.bbs` holds the four passes of AntiAlias (`BB_PASS` 0 edges, 1 weights, 2 blend, 3 resolve), both stages. It includes
+  `smaa/SMAA.hlsl` (moved from `tools/smaa`, with its `LICENSE`) with `SMAA_CUSTOM_SL`: its porting macros are written on the BB_
+  macros, so one text serves all three targets. On Direct3D 11 a texture is passed to a function together with its sampler
+  (`SMAATexture2D(tex)` is `Texture2D<float4> tex, SamplerState tex_sampler`). The Dither of blend and resolve uses `dither.bbs`.
+- `SMAA.hlsl` stays as it is upstream (Windows line endings and two Latin-1 bytes in comments; both are harmless in the raw strings).
+  `embed_shaders.cmake` now only follows an `#include` at the start of a line, since its documentation has one in a comment, and an
+  included file may be in a folder below.
+- OpenGL links both stages into one program, where a member of a uniform block without an instance name may be in one block only. A
+  shader whose two stages read the same push constants gives the members other names in the vertex stage (`smaa.bbs` does).
+- `generate_smaa.py` only makes the lookup textures now (`smaa.inc`).
 
 ## How the RHI changes
 

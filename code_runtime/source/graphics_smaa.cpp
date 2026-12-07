@@ -215,14 +215,12 @@ namespace {
 		linear  = make_sampler(bb::rhi::filter::linear);
 		nearest = make_sampler(bb::rhi::filter::nearest);
 
-		vertex_modules[0]   = create_shader(bb_shader_smaa_vertex_edges, sizeof(bb_shader_smaa_vertex_edges));
-		vertex_modules[1]   = create_shader(bb_shader_smaa_vertex_weights, sizeof(bb_shader_smaa_vertex_weights));
-		vertex_modules[2]   = create_shader(bb_shader_smaa_vertex_blend, sizeof(bb_shader_smaa_vertex_blend));
-		vertex_modules[3]   = create_shader(bb_shader_smaa_vertex_resolve, sizeof(bb_shader_smaa_vertex_resolve));
-		fragment_modules[0] = create_shader(bb_shader_smaa_fragment_edges, sizeof(bb_shader_smaa_fragment_edges));
-		fragment_modules[1] = create_shader(bb_shader_smaa_fragment_weights, sizeof(bb_shader_smaa_fragment_weights));
-		fragment_modules[2] = create_shader(bb_shader_smaa_fragment_blend, sizeof(bb_shader_smaa_fragment_blend));
-		fragment_modules[3] = create_shader(bb_shader_smaa_fragment_resolve, sizeof(bb_shader_smaa_fragment_resolve));
+		// smaa.bbs, one pass for each BB_PASS.
+		static const char* const passes[4] = { "#define BB_PASS 0\n", "#define BB_PASS 1\n", "#define BB_PASS 2\n", "#define BB_PASS 3\n" };
+		for (int i = 0; i < 4; i++) {
+			vertex_modules[i]   = create_shader_source("smaa.bbs", 'v', passes[i]);
+			fragment_modules[i] = create_shader_source("smaa.bbs", 'f', passes[i]);
+		}
 		edges_pipeline      = create_fullscreen_pipeline(vertex_modules[0], fragment_modules[0], layout, bb::rhi::format::rg8);
 		weights_pipeline    = create_fullscreen_pipeline(vertex_modules[1], fragment_modules[1], layout, bb::rhi::format::rgba8);
 
