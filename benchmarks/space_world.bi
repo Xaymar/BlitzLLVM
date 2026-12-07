@@ -222,6 +222,7 @@ Function SpaceWorldCreate()
 	JourneyLoading "Building the ships...", 0.5
 	ShipCreate()
 	SpDomeCreate()
+	TrailsCreate()
 	BattleCreate()
 	JourneyLoading "Surveying the ground...", 0.7
 	TerrainCreate()

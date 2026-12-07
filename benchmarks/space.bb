@@ -38,12 +38,13 @@ Include "space_battle.bi"
 Include "space_terrain.bi"
 Include "space_city.bi"
 Include "space_hud.bi"
+Include "space_trails.bi"
 
 Const JOURNEY_SEGMENTS = 7
 
 ; Where the script goes in the system layer, worked out once from the orbits.
 Global SpP0X#, SpP0Y#, SpP0Z#, SpPbX#, SpPbY#, SpPbZ#, SpPcX#, SpPcY#, SpPcZ#
-Global sp_stationshown, sp_streak.JourneyPs, sp_bank#, sp_lastyaw#, sp_station, sp_ring, sp_traffic, sp_docked
+Global sp_stationshown, sp_bank#, sp_lastyaw#, sp_station, sp_ring, sp_traffic, sp_docked
 Dim SpTraffic(63), SpTrafficA#(63)
 
 ; The frames of the journey (SpSetFrame): out of the jump to the battle (2), the cruise to Arden (4), the line of the entry (H, which the
@@ -243,7 +244,6 @@ Function SegmentCreate(segment)
 		SpaceWorldCreate()
 		SpStationCreate()
 		FieldCreate()
-		sp_streak = JourneyPsCreate(Int(2000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 40, 0.6, 0, 0, 180, 210, 255)
 		SpPlan()
 	EndIf
 	If JourneyLastRun <> segment - 1 Or segment = 1 Then SpaceState segment
@@ -330,7 +330,7 @@ Function SegmentUpdate(segment, frame, u#)
 	field_on = SpT > 1.0 And SpT < 1.9
 	battle_on = SpT > 1.75 And SpT < 3.12
 	city_on = SpT > 5.45
-	thrust# = 0.5 : SpHeat = 0 : SpAltitude = 0 : map# = 0 : sp_sysok = True
+	thrust# = 0.5 : TrWarp = 0 : SpHeat = 0 : SpAltitude = 0 : map# = 0 : sp_sysok = True
 	GaCamX = GaSunX : GaCamY = GaSunY : GaCamZ = GaSunZ - 20
 
 	Select segment
@@ -367,11 +367,8 @@ Function SegmentUpdate(segment, frame, u#)
 			Else
 				ShowEntity sp_hull : sp_hullshown = True
 				ShipChase 22, 5, 0.3 * (1 - Blend(0.92, 1))
-				; The jump: streaks rushing past.
-				For k = 1 To 30
-					TFormPoint BenchRnd(-60, 60), BenchRnd(-40, 40), 300, sp_cam, 0
-					JourneyPsEmit sp_streak, 1, TFormedX(), TFormedY(), TFormedZ(), 0, 0
-				Next
+				; The jump: the dust streaks past, slowing down at the end.
+				TrWarp = 60 * (1 - Blend(0.9, 0.98)) + 2
 				thrust = 1
 			EndIf
 			sp_sysok = u >= 0.86
@@ -445,10 +442,7 @@ Function SegmentUpdate(segment, frame, u#)
 				cruise# = 0
 			EndIf
 			thrust = 0.4 + cruise * 0.6
-			For k = 1 To Int(cruise * 20)
-				TFormPoint BenchRnd(-200, 200), BenchRnd(-150, 150), 600, sp_cam, 0
-				JourneyPsEmit sp_streak, 1, TFormedX(), TFormedY(), TFormedZ(), 0, 0
-			Next
+			TrWarp = cruise * 30
 			If Event(0.12) Then GameNotify "Cruise drive engaged", 140, 200, 255
 			If Event(0.75) Then GameNotify "Arden Orbital: cleared for landing", 140, 255, 180
 			If Event(0.9) Then GameQuestUpdate "Landfall", "Enter the atmosphere", False
@@ -546,7 +540,10 @@ Function SegmentUpdate(segment, frame, u#)
 	If segment <> 5 Then TerrainHeat 0
 	CityUpdate city_on, frame
 	ShipUpdate thrust
-	JourneyPsUpdate sp_streak, sp_cam
+	; Vapour off the wing tips in the thick air, when fast.
+	TrVapour = 0
+	If SpPole Then TrVapour = SpClamp01((30000 - SpQY) / 10000) * SpClamp01(SpSpeed / 15) * 0.8
+	TrailsUpdate SpPole = False, thrust
 	SpLayers GaCamX, GaCamY, GaCamZ
 	UpdateWorld
 	If segment = 3 Then
@@ -605,7 +602,7 @@ Function SegmentResult$(segment)
 		Case 6 : r$ = TerrainResult$()
 		Case 7 : r$ = TerrainResult$() + CityResult$()
 	End Select
-	Return r$ + " cubes=" + sp_cubes + " brackets=" + hud_brackets + GameResult$()
+	Return r$ + TrailsResult$() + " cubes=" + sp_cubes + " brackets=" + hud_brackets + GameResult$()
 End Function
 
 Function SegmentFree(segment)

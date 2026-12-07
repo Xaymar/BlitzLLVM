@@ -27,7 +27,7 @@ import journey
 
 SEGMENTS = ("galaxy", "system", "battle", "approach", "landing", "flyover", "city")
 
-COMMON = ("cubes", "brackets", "level", "xp", "gold", "ui_quads")
+COMMON = ("dust", "trail_verts", "cubes", "brackets", "level", "xp", "gold", "ui_quads")
 COUNTS = {
     "galaxy": ("stars", "bodies", "clouds", "steps", "pairs", "written", "sky_stars", "sky_galaxies", "sky_clouds") + COMMON,
     "system": ("bodies", "belt", "solved", "planet_swaps", "field_made", "field_freed", "rocks", "rock_swaps", "shots", "mined") + COMMON,
