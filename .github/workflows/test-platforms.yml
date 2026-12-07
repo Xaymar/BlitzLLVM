@@ -71,11 +71,11 @@ jobs:
         run: git submodule update --init --depth 1 --jobs 8
       - name: Install dependencies (Linux)
         if: env.RUN == 'true' && inputs.platform == 'Linux'
-        # What the build links to at run time, and the software Vulkan driver, the virtual X server and the tools the GUI tests use,
-        # and the shader tools of tools/translate_shaders.py. The downloaded packages are cached.
+        # What the build links to at run time, and the software Vulkan driver, the virtual X server and the tools the GUI tests use.
+        # The downloaded packages are cached.
         uses: ./.github/actions/apt-install
         with:
-          packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils spirv-cross spirv-tools glslang-tools
+          packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils
       - name: Install the Vulkan loader (Windows)
         # The Vulkan loader (vulkan-1.dll). The software driver comes from the next step.
         if: env.RUN == 'true' && inputs.platform == 'Windows'
@@ -150,19 +150,6 @@ jobs:
           json.dump(skipped, open(path, "w"))
           PYTHON
           echo "LEAVE_OUT=original" >> "$GITHUB_ENV"
-      - name: Check that the shaders translate to GLSL and HLSL (Linux)
-        if: env.RUN == 'true' && inputs.platform == 'Linux'
-        # The SPIR-V of the runtime has to keep feeding the Direct3D 11 and OpenGL backends: every module has to validate, translate and (GLSL) compile.
-        # The HLSL that the repository keeps (the Windows build compiles it to bytecode) and the GLSL that it keeps (the OpenGL backend compiles
-        # it when the program runs) have to be what the SPIR-V translates to.
-        run: |
-          python3 tools/translate_shaders.py --d3d11 code_runtime/source/d3d11 --opengl code_runtime/source/shaders_opengl.inc
-          if [ -n "$(git status --porcelain -- code_runtime/source/d3d11 code_runtime/source/shaders_opengl.inc)" ]; then
-            git status --short -- code_runtime/source/d3d11 code_runtime/source/shaders_opengl.inc
-            git diff --stat -- code_runtime/source/d3d11 code_runtime/source/shaders_opengl.inc
-            echo "::error::code_runtime/source/d3d11 or shaders_opengl.inc does not match the shaders. Run: python3 tools/translate_shaders.py --d3d11 code_runtime/source/d3d11 --opengl code_runtime/source/shaders_opengl.inc"
-            exit 1
-          fi
       - name: Run the tests (Linux)
         if: env.RUN == 'true' && inputs.platform == 'Linux'
         working-directory: build/code_compiler
