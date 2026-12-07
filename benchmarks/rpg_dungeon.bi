@@ -10,9 +10,10 @@ Const DG_ROOMS = 16
 Const DG_GUARDMAX = 2048, DG_ROUTE = 256
 Const DG_LIGHTS = 8, DG_TORCHMAX = 512
 Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
-; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 2.9 ms, GPU 0.6 ms) toward 8 ms each.
-; DG_GPU sizes the props and the rubble, which was not there in that run.
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 6.8 ms, GPU 1.5 ms) toward 8 ms each.
+; DG_GPU sizes the props (which also hide the player, so they cost picks too).
 Const DG_CPU# = 9.0, DG_GPU# = 1.0
+Const DG_DEBRIS# = 6.0                 ; the rubble: detail times this (GPU only, nothing picks it)
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
 Global dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
@@ -386,7 +387,7 @@ Function DungeonCreate()
 	DungeonProps JourneyTexture(TEX_BARK, 64), metal
 	; Rubble (scans) on the floors: stones, branches and mossy rocks, not pickable, so they hide no one.
 	rock = JourneyScan("ph_stone.glb", 0.5) : twigs = JourneyScan("ph_branches.glb", 1.1) : moss = JourneyScan("ph_mossrocks2.glb", 1.2)
-	dg_rubble = Int(300 * JourneyDetail * DG_GPU) + 2
+	dg_rubble = Int(300 * JourneyDetail * DG_DEBRIS) + 2
 	For i = 1 To dg_rubble
 		Select JourneyRndInt(0, 2)
 			Case 0 : e = CopyEntity(rock)

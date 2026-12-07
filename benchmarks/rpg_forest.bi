@@ -16,8 +16,11 @@ Const FO_SCANS = 16
 Dim ForestScan(FO_SCANS - 1)
 Global fo_plants, fo_floratris
 
-; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 6.0 ms, GPU 2.4 ms) toward 8 ms each.
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 9.4 ms, GPU 4.3 ms) toward 8 ms each.
 Const FO_CPU# = 2.0, FO_GPU# = 2.5
+; The area in which trees show their finest level grows with the detail times this: more triangles, no more objects (GPU only).
+Const FO_LOD# = 2.5
+Global fo_lod0#, fo_lod1#
 
 Type ForestTree
 	Field cx, cz
@@ -289,6 +292,8 @@ Function ForestCreate()
 
 	fo_insects = JourneyPsCreate(Int(20000 * JourneyScale * FO_CPU) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)
 	fo_active = 0 : fo_activations = 0 : fo_swaps = 0 : fo_fled = 0
+	fo_lod0 = 40 * 40 * JourneyDetail * FO_LOD : fo_lod1 = 100 * 100 * JourneyDetail * FO_LOD
+	If fo_lod1 < 60 * 60 Then fo_lod1 = 60 * 60
 	GameQuestAdd "The Road to Town", "Follow the path to the city"
 End Function
 
@@ -324,9 +329,9 @@ Function ForestUpdate(frame, u#)
 			dx# = t\x - x : dz# = t\z - z
 			d# = dx * dx + dz * dz
 			If t\small Then d = d * 2.5
-			If d < 40 * 40 Then
+			If d < fo_lod0 Then
 				lod = 0
-			ElseIf d < 100 * 100 Then
+			ElseIf d < fo_lod1 Then
 				lod = 1
 			Else
 				lod = 2

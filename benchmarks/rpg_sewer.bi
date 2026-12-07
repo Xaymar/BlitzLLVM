@@ -8,13 +8,13 @@ Const SE_LENGTH# = 240.0
 Const SE_NX = 64                       ; water cells across the channel (6 units)
 Const SE_SKYSIZE = 256                      ; size of the sky texture
 Global se_camera, se_skycam, se_sky, se_rt, se_water, se_wsurf, se_watertex, se_door
-Global se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
+Global se_mist.JourneyPs, se_nz, se_dz#, se_splash.JourneyPs, se_drip, se_step, se_echo
 Global se_walkers, se_waves, se_drips, se_passes, se_cells
 Dim SeH#(SE_NX, 0), SeOld#(SE_NX, 0), SeDrip(7)
 Const SE_MAXSTRIPS = 64
-; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, second run: CPU 6.7 ms, GPU 1.5 ms) toward 8 ms each.
-; SE_GPU sizes the rubble, which was not there in that run.
-Const SE_CPU# = 2.6, SE_GPU# = 1.0
+; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 8.2 ms, GPU 1.9 ms) toward 8 ms each.
+; SE_GPU sizes the rubble and the mist over the water (both GPU work: triangles and overdraw).
+Const SE_CPU# = 2.6, SE_GPU# = 4.0
 Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
 Global se_strips, se_rubble
 
@@ -194,6 +194,12 @@ Function SewerCreate()
 		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
 		JourneyFace w\ent, 0, w\speed, 0
 	Next
+	; Mist over the water: few, large, faint sprites, so their cost is overdraw. Already there when the segment starts.
+	se_mist = JourneyPsCreate(Int(300 * JourneyDetail * SE_GPU) + 20, JourneyTexture(TEX_PARTICLE, 64), 1, 600, 2.2, 0.002, 0, 150, 170, 150)
+	se_mist\alpha = 0.05 : se_mist\fadein = True
+	For f = 1 To 600
+		SewerMist()
+	Next
 	se_splash = JourneyPsCreate(Int(16000 * JourneyScale * SE_CPU) + 200, JourneyTexture(TEX_PARTICLE, 16), 1, 30, 0.04, 0.002, 0.006, 190, 210, 200)
 
 	PathClear()
@@ -209,6 +215,13 @@ Function SewerCreate()
 End Function
 
 ; Pushes the water down at x, z (a step, a drip).
+Function SewerMist()
+	For k = 1 To se_mist\cap / 600 + 1
+		JourneyPsEmit se_mist, 1, BenchRnd(-3, 3), BenchRnd(-0.2, 1.2), BenchRnd(0, SE_LENGTH), 0.002, 0.0005
+	Next
+	JourneyPsUpdate se_mist, se_camera
+End Function
+
 Function SewerPush(x#, z#, amount#)
 	i = Int((x + 3) / 6 * SE_NX + 0.5) : j = Int(z / se_dz + 0.5)
 	If i < 1 Or j < 1 Then Return
@@ -287,6 +300,7 @@ Function SewerUpdate(frame, u#)
 	; The clouds over the gratings move.
 	TurnEntity se_sky, 0, 0.05, 0.02
 	JourneyPsUpdate se_splash, se_camera
+	SewerMist()
 
 	If Event(0.9) Then GameQuestUpdate "Under the Town", "Open the iron door", False
 	If Between(0.92, 1.01) Then RotateEntity se_door, 0, -Blend(0.92, 0.98) * 90, 0
