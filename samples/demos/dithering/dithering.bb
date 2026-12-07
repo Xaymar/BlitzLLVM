@@ -15,6 +15,7 @@ Include "<entity.bb>"
 Graphics3D 640, 480, 15, BB_GRAPHICS_WINDOWED ; 640x480, "15" bit (RGB at 5bit, Alpha at 1bit), Windowed
 SetBuffer BackBuffer() ; An old habit from BlitzBasic and Blitz3D where this was actually necessary.
 AntiAlias 0 ; No Anti-Aliasing today.
+Dither 0 ; Off for everything, each camera says what it wants with CameraDither instead.
 
 Local Scene = CreateScene() ; Create the necessary scene to showcase this effect.
 
@@ -25,6 +26,7 @@ CameraRange Camera, 0.1, 65535.
 ;CameraFogMode Camera, 2
 CameraFogColor Camera, 51, 155, 255
 CameraFogRange Camera, 1., 128.
+CameraDither Camera, 0 ; Only this camera gets dithering, so the zoom below stays untouched.
 
 ; Now we just need something to showcase the effect, how about a Cube?
 Local Cube = CreateCube()
@@ -68,53 +70,53 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 
 	; Lets add some toggles so we can showcase each variant.
 	If (KeyHit(BB_KEY_KP_1) Or KeyHit(BB_KEY_1)) ; Either 1 (Numpad or Number Row)
-		Dither 0 ; No Dithering
+		CameraDither Camera, 0 ; No Dithering
 		HasSaved = False
 		ModeText = "Off"
 	ElseIf (KeyHit(BB_KEY_KP_2) Or KeyHit(BB_KEY_2)) ; Either 2 (Numpad or Number Row)
-		Dither 1 ; Interleaved Gradient Noise, without Temporal effect
+		CameraDither Camera, 1 ; Interleaved Gradient Noise, without Temporal effect
 		DitherTemporal 0
 		DitherMode 0
 		HasSaved = False
 		ModeText = "IGN"
 	ElseIf (KeyHit(BB_KEY_KP_3) Or KeyHit(BB_KEY_3)) ; Either 3 (Numpad or Number Row)
-		Dither 1 ; Interleaved Gradient Noise, with Temporal effect
+		CameraDither Camera, 1 ; Interleaved Gradient Noise, with Temporal effect
 		DitherTemporal 1
 		DitherMode 0
 		HasSaved = False
 		ModeText = "IGN+Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_4) Or KeyHit(BB_KEY_4)) ; Either 4 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 1 Level
+		CameraDither Camera, 1 ; Bayer, No Temporal, 1 Level
 		DitherTemporal 0
 		DitherMode 1, 1
 		HasSaved = False
 		ModeText = "Bayer (1 Level)"
 	ElseIf (KeyHit(BB_KEY_KP_5) Or KeyHit(BB_KEY_5)) ; Either 5 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 2 Levels
+		CameraDither Camera, 1 ; Bayer, No Temporal, 2 Levels
 		DitherTemporal 0
 		DitherMode 1, 2
 		HasSaved = False
 		ModeText = "Bayer (2 Levels)"
 	ElseIf (KeyHit(BB_KEY_KP_6) Or KeyHit(BB_KEY_6)) ; Either 6 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 3 Levels
+		CameraDither Camera, 1 ; Bayer, No Temporal, 3 Levels
 		DitherTemporal 0
 		DitherMode 1, 3
 		HasSaved = False
 		ModeText = "Bayer (3 Levels)"
 	ElseIf (KeyHit(BB_KEY_KP_7) Or KeyHit(BB_KEY_7)) ; Either 7 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 1 Level
+		CameraDither Camera, 1 ; Bayer, Temporal, 1 Level
 		DitherTemporal 1
 		DitherMode 1, 1
 		HasSaved = False
 		ModeText = "Bayer (1 Level), Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_8) Or KeyHit(BB_KEY_8)) ; Either 8 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 2 Levels
+		CameraDither Camera, 1 ; Bayer, Temporal, 2 Levels
 		DitherTemporal 1
 		DitherMode 1, 2
 		HasSaved = False
 		ModeText = "Bayer (2 Levels), Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_9) Or KeyHit(BB_KEY_9)) ; Either 9 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 3 Levels
+		CameraDither Camera, 1 ; Bayer, Temporal, 3 Levels
 		DitherTemporal 1
 		DitherMode 1, 3
 		HasSaved = False
