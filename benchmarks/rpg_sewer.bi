@@ -42,7 +42,7 @@ Function SewerVault(tex)
 		Next
 	Next
 	UpdateNormals mesh
-	EntityTexture mesh, tex
+	JourneyMaterialApply mesh, TEX_BRICK, 128, 1, 1
 	Return mesh
 End Function
 
@@ -67,12 +67,11 @@ Function SewerCreate()
 	SewerVault brick
 	For side = -1 To 1 Step 2
 		ledge = JourneyBox(0, side * 4.25, -1.5, SE_LENGTH / 2, 2.5, 2, SE_LENGTH, 120, 120, 110)
-		EntityTexture ledge, stone
-		ScaleTexture stone, 1, 1
+		JourneyMaterialApply ledge, TEX_ROCK, 128, 1, 1
 	Next
-	bed = JourneyBox(0, 0, -1.6, SE_LENGTH / 2, 6, 0.1, SE_LENGTH, 40, 50, 35) : EntityTexture bed, stone
+	bed = JourneyBox(0, 0, -1.6, SE_LENGTH / 2, 6, 0.1, SE_LENGTH, 40, 50, 35) : JourneyMaterialApply bed, TEX_ROCK, 128, 1, 1
 	JourneyBox 0, 0, -1.6, -0.1, 11, 8, 0.2, 100, 90, 80
-	back = JourneyBox(0, 0, -1.6, SE_LENGTH + 0.1, 11, 8, 0.2, 100, 90, 80) : EntityTexture back, brick
+	back = JourneyBox(0, 0, -1.6, SE_LENGTH + 0.1, 11, 8, 0.2, 100, 90, 80) : JourneyMaterialApply back, TEX_BRICK, 128, 1, 1
 	se_door = CreatePivot() : PositionEntity se_door, 2.8, 0.5, SE_LENGTH - 0.05
 	door = JourneyBox(se_door, 1.0, 0, 0, 2, 2.6, 0.15, 70, 70, 80) : EntityTexture door, metal
 

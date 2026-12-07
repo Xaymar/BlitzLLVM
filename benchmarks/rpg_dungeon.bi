@@ -254,9 +254,9 @@ Function DungeonMeshes(brick, stone)
 					EndIf
 				Next
 			Next
-			EntityTexture walls, brick
+			JourneyMaterialApply walls, TEX_BRICK, 128, 1, 1
 			EntityPickMode walls, 2
-			EntityTexture flats, stone
+			JourneyMaterialApply flats, TEX_ROCK, 128, 1, 1
 		Next
 	Next
 End Function
@@ -321,18 +321,18 @@ End Function
 ; The prison cell, away from the map: stone walls on three sides, bars with a door on the fourth, a corridor with a torch outside.
 Function DungeonCell(brick, stone, metal)
 	x# = DG_CELLX
-	f = JourneyBox(0, x, -0.1, 4, 20, 0.1, 12, 90, 90, 90) : EntityTexture f, stone
-	c = JourneyBox(0, x, DG_WALL, 4, 20, 0.1, 12, 90, 90, 90) : EntityTexture c, stone
-	w = JourneyBox(0, x, 0, -0.1, 6, DG_WALL, 0.2, 150, 140, 130) : EntityTexture w, brick
-	w = JourneyBox(0, x - 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : EntityTexture w, brick
-	w = JourneyBox(0, x + 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : EntityTexture w, brick
-	w = JourneyBox(0, x, 0, 9.1, 20, DG_WALL, 0.2, 150, 140, 130) : EntityTexture w, brick
+	f = JourneyBox(0, x, -0.1, 4, 20, 0.1, 12, 90, 90, 90) : JourneyMaterialApply f, TEX_ROCK, 128, 1, 1
+	c = JourneyBox(0, x, DG_WALL, 4, 20, 0.1, 12, 90, 90, 90) : JourneyMaterialApply c, TEX_ROCK, 128, 1, 1
+	w = JourneyBox(0, x, 0, -0.1, 6, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
+	w = JourneyBox(0, x - 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
+	w = JourneyBox(0, x + 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
+	w = JourneyBox(0, x, 0, 9.1, 20, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
 	For i = 0 To 6
 		b = JourneyBox(0, x - 3 + i * 0.5, 0, 4, 0.08, DG_WALL, 0.08, 60, 60, 65) : EntityTexture b, metal
 	Next
 	JourneyBox 0, x, 3.6, 4, 6, 0.12, 0.12, 60, 60, 65
-	w = JourneyBox(0, x - 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : EntityTexture w, brick
-	w = JourneyBox(0, x + 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : EntityTexture w, brick
+	w = JourneyBox(0, x - 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
+	w = JourneyBox(0, x + 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
 	dg_door = CreatePivot() : PositionEntity dg_door, x + 0.3, 0, 4
 	For i = 0 To 4
 		b = JourneyBox(dg_door, 0.2 + i * 0.5, 0, 0, 0.08, 3.6, 0.08, 60, 60, 65) : EntityTexture b, metal

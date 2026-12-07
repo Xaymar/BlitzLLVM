@@ -131,7 +131,7 @@ Function HutBoard(x#, y#, z#, w#, h#, d#, tex)
 			ScaleEntity e, w, h, d
 		EndIf
 		PositionEntity e, x, y, z
-		EntityTexture e, tex
+		JourneyMaterialApply e, TEX_BARK, 128, 0.5, 2
 		EntityColor e, 160 + tone, 115 + tone, 80 + tone
 		b\lod[l] = e
 	Next

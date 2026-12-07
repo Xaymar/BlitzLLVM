@@ -158,7 +158,7 @@ Function CityHouse(i, j, w, d, plaster, roofs)
 	sw# = w * CI_CELL - 0.6 : sd# = d * CI_CELL - 0.6
 	h# = BenchRnd(5, 8) + (w + d - 2) * 2
 	base = JourneyBox(0, x, 0, z, sw, h, sd, 230, 220, 200)
-	EntityTexture base, plaster
+	JourneyMaterialApply base, TEX_BRICK, 128, 1, 1
 	beam = JourneyBox(base, 0, 0.1, 0, 1.01, 0.08, 1.01, 90, 60, 40)
 	roof = CopyEntity(roofs)
 	PositionEntity roof, x, h + 2, z
@@ -217,9 +217,7 @@ Function CityCreate()
 	ci_crowd = JourneyLoadSound(JOURNEY_STREAM$, True)
 
 	ground = CreatePlane()
-	cobble = JourneyTexture(TEX_ROCK, 128)
-	ScaleTexture cobble, 4, 4
-	EntityTexture ground, cobble
+	JourneyMaterialApply ground, TEX_ROCK, 128, 4, 4
 	plaster = JourneyTexture(TEX_BRICK, 128)
 	wood = JourneyTexture(TEX_BARK, 64)
 	ci_tavern = JourneyModel("tavern.glb", False)

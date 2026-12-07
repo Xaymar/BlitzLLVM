@@ -113,6 +113,74 @@ Function JourneyTexture(kind, size)
 	Return tex
 End Function
 
+; Materials of three layers from one height field: a normal map (blend 6, per pixel lighting) on layer 0, the colour of JourneyTexture
+; on layer 1 and baked ambient occlusion (darker in the grooves) on layer 2. No shaders of our own: what multitexturing can do. Made
+; once per segment and kind (ClearWorld frees them, JourneyFreeCommon forgets them).
+Const JOURNEY_KINDS = 8
+Dim JourneyMatTex(JOURNEY_KINDS, 2), JourneyMatSize(JOURNEY_KINDS)
+Dim JourneyHeight#(255, 255)
+
+Function JourneyHeightAt#(kind, x, y, size)
+	k# = 8.0 / size
+	n# = JourneyFractal(x * k, y * k, 3)
+	Select kind
+		Case TEX_BARK
+			s# = Abs(Sin(x * 360.0 / size * 4 + n * 90))
+			Return s * 0.75 + n * 0.25
+		Case TEX_BRICK
+			row = y / (size / 8)
+			off = (row And 1) * (size / 8)
+			If (y Mod (size / 8)) < 2 Or ((x + off) Mod (size / 4)) < 2 Then Return 0.1
+			Return 0.7 + n * 0.3
+		Case TEX_METAL
+			If (x Mod (size / 8)) = 0 Or (y Mod (size / 8)) = 0 Then Return 0.2
+			Return 0.8 + n * 0.1
+		Case TEX_ROCK
+			Return JourneyFractal(x * k * 2, y * k * 2, 4)
+	End Select
+	Return n
+End Function
+
+Function JourneyMaterial(kind, size)
+	If size > 256 Then size = 256
+	If JourneyMatTex(kind, 0) <> 0 And JourneyMatSize(kind) = size Then Return
+	For y = 0 To size - 1
+		For x = 0 To size - 1
+			JourneyHeight(x, y) = JourneyHeightAt(kind, x, y, size)
+		Next
+	Next
+	nm = CreateTexture(size, size, 1 + 8)
+	ao = CreateTexture(size, size, 1 + 8)
+	bn = TextureBuffer(nm) : ba = TextureBuffer(ao)
+	LockBuffer bn : LockBuffer ba
+	m = size - 1
+	For y = 0 To m
+		For x = 0 To m
+			dx# = (JourneyHeight((x + 1) And m, y) - JourneyHeight((x + m) And m, y)) * 4
+			dy# = (JourneyHeight(x, (y + 1) And m) - JourneyHeight(x, (y + m) And m)) * 4
+			l# = Sqr(dx * dx + dy * dy + 1)
+			WritePixelFast x, y, JourneyRGB(128 - dx / l * 127, 128 + dy / l * 127, 128 + 127 / l), bn
+			a = 255 * (0.5 + 0.5 * JourneyHeight(x, y))
+			WritePixelFast x, y, JourneyRGB(a, a, a), ba
+		Next
+	Next
+	UnlockBuffer bn : UnlockBuffer ba
+	TextureBlend nm, 6
+	JourneyMatTex(kind, 0) = nm
+	JourneyMatTex(kind, 1) = JourneyTexture(kind, size)
+	JourneyMatTex(kind, 2) = ao
+	JourneyMatSize(kind) = size
+End Function
+
+; Gives ent the three layers of a material (size a power of two up to 256), with its textures scaled by u, v.
+Function JourneyMaterialApply(ent, kind, size, u#, v#)
+	JourneyMaterial kind, size
+	For layer = 0 To 2
+		ScaleTexture JourneyMatTex(kind, layer), u, v
+		EntityTexture ent, JourneyMatTex(kind, layer), 0, layer
+	Next
+End Function
+
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Cameras and lights.
 
@@ -328,6 +396,9 @@ Function JourneyFreeCommon()
 		Delete p
 	Next
 	JourneyPsUsed = 0
+	For k = 0 To JOURNEY_KINDS
+		JourneyMatTex(k, 0) = 0 : JourneyMatTex(k, 1) = 0 : JourneyMatTex(k, 2) = 0 : JourneyMatSize(k) = 0
+	Next
 End Function
 
 ; ---------------------------------------------------------------------------------------------------------------------------------
