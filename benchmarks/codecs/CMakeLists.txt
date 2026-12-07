@@ -8,7 +8,7 @@
 #   cmake --build build-codecs
 #
 # The libraries are fetched at the tags below. To use copies that are already on disk, pass -DFETCHCONTENT_SOURCE_DIR_<NAME>=<path>
-# (ZSTD, BROTLI, LZ4, LIBDEFLATE, ISAL, XZ, SNAPPY). zlib-ng and our own LZ4 codec come from this repository. ISA-L needs NASM; without
+# (ZSTD, BROTLI, LZ4, LIBDEFLATE, ISAL, XZ, SNAPPY). zlib-ng comes from this repository. ISA-L needs NASM; without
 # it, pass -DCODECBENCH_ISAL=OFF.
 cmake_minimum_required(VERSION 3.28)
 project(codecbench C CXX ASM)

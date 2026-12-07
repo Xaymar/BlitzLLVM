@@ -7,11 +7,11 @@
 #   - the median speed in MB/s (bytes of uncompressed data per second, 1 MB = 10^6 bytes) with a bootstrap 95% confidence interval,
 #   - the ratio (uncompressed / compressed bytes, over the whole category; the same in every round),
 #   - the Pareto front: codecs that no other codec beats in ratio and in speed at once,
-#   - against the formats that CompressBank has (zlib-ng level 6 and our LZ4): how much faster or slower, with a bootstrap 95% CI of the
+#   - against the formats that CompressBank has (zlib-ng level 6 and LZ4 at level 1): how much faster or slower, with a bootstrap 95% CI of the
 #     ratio of medians and a Mann-Whitney U p-value, Holm-corrected over all codecs of the category. A difference counts only if p < 0.05
 #     and the CI does not include 1.
 #
-#   analyze.py results-*.csv [--out report.md] [--baseline zlib-ng:6] [--baseline ours-lz4:0]
+#   analyze.py results-*.csv [--out report.md] [--baseline zlib-ng:6] [--baseline lz4:1]
 #
 # Only the Python standard library, so that it runs anywhere.
 
@@ -98,10 +98,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", nargs="+", type=Path)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--baseline", action="append", default=None, help="codec:level to compare with (default zlib-ng:6, ours-lz4:0)")
+    parser.add_argument("--baseline", action="append", default=None, help="codec:level to compare with (default zlib-ng:6, lz4:1)")
     parser.add_argument("--skip-rounds", type=int, default=0, help="drop the first N rounds")
     args = parser.parse_args()
-    baselines = args.baseline or ["zlib-ng:6", "ours-lz4:0"]
+    baselines = args.baseline or ["zlib-ng:6", "lz4:1"]
 
     # rows[(machine, category, codec)][round] = [size, compressed, c_ns, d_ns] summed over the files of the category
     rows = defaultdict(lambda: defaultdict(lambda: [0, 0, 0.0, 0.0]))

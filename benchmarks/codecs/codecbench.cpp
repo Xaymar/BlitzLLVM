@@ -43,8 +43,7 @@
 #include <thread>
 #include <vector>
 
-// What banks_compress.cpp needs from the runtime. Only bb_runtime_error and the allocator are reached, by lz4_compress and friends
-// never; the bank functions are linked but not called.
+// What banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
 void bb_runtime_error(const char* message)
 {
 	fprintf(stderr, "runtime error: %s\n", message);
@@ -143,24 +142,7 @@ namespace {
 	};
 
 	////////////////////////////////////////////////////////////////////////////
-	// Our own LZ4 block codec: what format 1 of CompressBank does today.
-	struct ours_lz4 : codec {
-		size_t bound(size_t size) override
-		{
-			return lz4_bound(size);
-		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t) override
-		{
-			return lz4_compress(src, size, dst);
-		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
-			return lz4_decompress(src, length, dst, size);
-		}
-	};
-
-	////////////////////////////////////////////////////////////////////////////
-	// Reference LZ4 (level = acceleration) and LZ4HC (level = HC level). Both decompress with LZ4_decompress_safe.
+	// Reference LZ4, what format 1 of CompressBank calls (level = acceleration here) and LZ4HC (level = HC level). Both decompress with LZ4_decompress_safe.
 	struct lz4_ref : codec {
 		bool   hc = false;
 		size_t bound(size_t size) override
@@ -402,7 +384,6 @@ namespace {
 		std::vector<std::unique_ptr<codec>> list;
 		add<zlibng>(list, "zlib-ng", {1, 3, 6, 9});
 		add<zlibng_ctx>(list, "zlib-ng-ctx", {1, 6});
-		add<ours_lz4>(list, "ours-lz4", {0});
 		add<lz4_ref>(list, "lz4", {1, 8});
 		{
 			std::vector<std::unique_ptr<codec>> hc;
