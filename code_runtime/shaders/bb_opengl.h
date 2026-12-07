@@ -44,14 +44,17 @@ uniform int SPIRV_Cross_BaseInstance;
 // All push constant blocks of a program read one buffer (std140, so the members have the offsets they have on Vulkan as long as they are
 // scalars and vectors). The blocks of the stages have names of their own, as they need not hold the same members.
 // Their members share one namespace in the linked program, so a shader whose stages both read a member names it differently in each.
-#ifdef BB_VERTEX
+#if defined(BB_VERTEX)
 #define BB_PUSH_CONSTANTS layout(std140) uniform bb_push_v {
+#elif defined(BB_COMPUTE)
+#define BB_PUSH_CONSTANTS layout(std140) uniform bb_push_c {
 #else
 #define BB_PUSH_CONSTANTS layout(std140) uniform bb_push_f {
 #endif
 
 // A storage block is named after its set and binding too (bb_b<set>_<binding>_).
 #define BB_BUFFER_FLOAT4(name_, set_, place_) layout(std430) readonly buffer bb_b##set_##_##place_##_ { float4 name_[]; };
+#define BB_RW_BUFFER_UINT(name_, set_, place_) layout(std430) buffer bb_b##set_##_##place_##_ { uint name_[]; };
 // OpenGL has no specialization constants: the backend puts the value of each in a define (SPIRV_CROSS_CONSTANT_ID_<id>, as for the old
 // shaders) after the version line.
 #define BB_CONSTANT(type_, name_, id_, default_) const type_ name_ = SPIRV_CROSS_CONSTANT_ID_##id_;

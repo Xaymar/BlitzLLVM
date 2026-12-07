@@ -29,6 +29,11 @@
 #define ddy dFdy
 #define atan2 atan
 #define saturate(x) clamp((x), 0.0, 1.0)
+// The bits of a float as a uint and back.
+#define asuint floatBitsToUint
+#define asfloat uintBitsToFloat
+// Rounding with halfway cases to even (round in HLSL; round in GLSL may go either way).
+#define BB_ROUND_EVEN(x) roundEven(x)
 
 // A constant of the shader.
 #define BB_CONST const
@@ -54,6 +59,10 @@
 
 // A read-only buffer of float4 (BB_BUFFER_FLOAT4(name, set, binding), in the backend files) and one float4 of it.
 #define BB_LOAD_FLOAT4(buffer_, index_) buffer_[index_]
+// A buffer of 32-bit words that a compute shader reads and writes (BB_RW_BUFFER_UINT(name, set, binding), in the backend files), and
+// reading and writing one word of it.
+#define BB_LOAD_UINT(buffer_, index_) buffer_[index_]
+#define BB_STORE_UINT(buffer_, index_, value_) buffer_[index_] = (value_)
 
 // The specialization constants of Vulkan: numbers that a pipeline sets when it is made, which the compiler then treats as constants.
 // BB_CONSTANTS_BLOCK BB_CONSTANT(type, name, id, default) ... BB_END_CONSTANTS, at the top level. A pipeline that has a shader with
@@ -95,3 +104,6 @@
 #define BB_FRAG_COORD gl_FragCoord
 
 #define BB_MAIN void main()
+// The entry of a compute shader, with the size of its groups, and the number of the invocation in the whole dispatch (uint3).
+#define BB_COMPUTE_MAIN(x_, y_, z_) layout(local_size_x = x_, local_size_y = y_, local_size_z = z_) in; void main()
+#define BB_DISPATCH_ID gl_GlobalInvocationID
