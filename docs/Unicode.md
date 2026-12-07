@@ -53,6 +53,11 @@ first byte and `Chr(0 to 255)` a string of that one byte, so taking a string apa
 (`PokeByte Asc(Mid(s, i, 1))`, `Chr(255 - Asc(c))`) gives the same bytes. `Chr(256 and up)`, which the original cut to the
 last byte, gives the UTF-8 of that code point. `Replace`, `String` and `Trim` work the same on bytes and on characters.
 
+`Upper` and `Lower` use the simple case mappings of utf8proc (third_party/utf8proc, compiled into the runtime from
+`unicode.c`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
+(Turkish dotted and dotless i) are not part of this design. A byte that is not part of valid UTF-8 stays as it is. In
+compatibility mode they change ASCII only, like the original.
+
 | Command | What it does |
 | --- | --- |
 | `StringLength(s)` | Length in characters |
@@ -62,9 +67,6 @@ last byte, gives the UTF-8 of that code point. `Replace`, `String` and `Trim` wo
 
 These are BlitzLLVM extensions, so errors in compatibility mode. ASCII text takes a fast path, and walking a long string
 with `StringMid` is quick (the place last asked for is remembered).
-
-`Upper` and `Lower` stay ASCII-only for now and move to the case mappings of utf8proc later. They are the same in every
-language; language-specific rules (Turkish dotted and dotless i) are not part of this design.
 
 ### Boundaries
 
@@ -102,7 +104,7 @@ as ASCII only (#1030) for an O(1) path, and an index cache remembers the last pl
 ## Stages
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, boundaries (#1007); classic commands back on bytes with String* commands for characters (7 Dec).
-2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc, `ConvertString(s, from$, to$)`, the
+2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)`, the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 
