@@ -70,6 +70,11 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         line = ", ".join("%s %g" % (k, v["%s_%s" % (s, k)]) for k in counts.get(s, ()) if "%s_%s" % (s, k) in v)
         print("  %-10s %s" % (s, line))
     print()
+    for s in ran:
+        slow = ["%.1f ms at %d%%" % (v["%s_slow%d_ms" % (s, k)], v["%s_slow%d_at" % (s, k)]) for k in range(1, 5) if "%s_slow%d_ms" % (s, k) in v]
+        if slow:
+            print("  %-10s slowest: %s" % (s, ", ".join(slow)))
+    print()
     print("  score       %.2f ms (%.1f fps), geometric mean of the %d segments" % (v["score_ms"], v["score_fps"], len(ran)))
     print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, detail %g, audio %s"
           % (v["total_s"], v["load_ms"] / 1000, v["assets_ms"], v["frames"], v["warmup"], v["scale"], v.get("detail", 1), "on" if v["audio"] else "off"))

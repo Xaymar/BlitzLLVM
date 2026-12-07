@@ -224,6 +224,26 @@ Function JourneyRunSegment$(segment)
 			r$ = r$ + " gpu_bound=" + (gpu > cpu)
 		EndIf
 	EndIf
+	; The four slowest frames and where in the segment they were (per cent of its frames), to find hitches.
+	For k = 1 To 4
+		worst = -1
+		For i = 0 To BenchFrames - 1
+			If JourneyTimes(i) >= 0 Then
+				If worst < 0 Then
+					worst = i
+				ElseIf JourneyTimes(i) > JourneyTimes(worst) Then
+					worst = i
+				EndIf
+			EndIf
+		Next
+		If worst >= 0 Then
+			r$ = r$ + " slow" + k + "_ms=" + (JourneyTimes(worst) / 1000) + " slow" + k + "_at=" + Int(100.0 * worst / BenchFrames)
+			JourneyTimes(worst) = -1 - JourneyTimes(worst)
+		EndIf
+	Next
+	For i = 0 To BenchFrames - 1
+		If JourneyTimes(i) < 0 Then JourneyTimes(i) = -1 - JourneyTimes(i)
+	Next
 	r$ = r$ + own$
 
 	r$ = r$ + " warmup=" + warmup
