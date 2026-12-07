@@ -287,7 +287,8 @@ screen position, distorted by its normal.
 ### Screen passes
 
 Post-processing (bloom, colour grading, SSAO from the G-buffer above) needs a shader that runs over the whole picture, not over a mesh.
-I recommend a small addition with the same shader objects:
+A small addition with the same shader objects does it (decided 7 Dec 2026: `DrawShader` on the current buffer, not a shader tied to a
+camera):
 
 | Command | What it does |
 |---|---|
@@ -393,11 +394,9 @@ above blocks them: they reuse the shader objects, instances, parameters and text
 - 256 bytes of parameters per draw.
 - 4 render targets.
 
-Decided 7 Dec 2026: the surface's brush shader wins over the entity's shader, and shader files use `.bbs` like the built-in ones. An entity
+Decided 7 Dec 2026: post-processing is `DrawShader` on the current buffer; the surface's brush shader wins over the entity's shader, and shader files use `.bbs` like the built-in ones. An entity
 or brush that needs values of its own gets its own shader instance; there are no per-entity or per-brush override commands.
 
 ## Open questions
 
 1. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
-2. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
-   (`CameraShader camera, shader` running after the camera draws)?
