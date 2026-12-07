@@ -11,10 +11,17 @@ Global fo_camera, fo_insects.JourneyPs, fo_bird, fo_step, fo_gate
 Global fo_props, fo_chunks, fo_active, fo_activations, fo_trees, fo_swaps, fo_animals, fo_fled, fo_flowers
 Dim ForestRoot(FO_CX - 1, FO_CZ - 1), ForestShown(FO_CX - 1, FO_CZ - 1)
 Dim ForestProp(4)
+Dim ForestSpecies(FLORA_SPECIES - 1, 1)
+Const FO_SCANS = 16
+Dim ForestScan(FO_SCANS - 1)
+Global fo_plants, fo_floratris
+
+; Scale and detail are multiplied by these (from an Areldir run at 1, 7 Dec 2026: CPU 3.8 ms, GPU 0.9 ms).
+Const FO_CPU# = 2.0, FO_GPU# = 1.0
 
 Type ForestTree
 	Field cx, cz
-	Field lod0, lod1, lod2, lod
+	Field lod0, lod1, lod2, lod, small
 	Field x#, z#
 End Type
 
@@ -75,6 +82,45 @@ Function ForestTreeTemplate(lod, bark, leaves)
 	Return t
 End Function
 
+; A scanned model of Poly Haven (CC0), scaled so that its widest side on the ground is size units, standing on its lowest point.
+Function ForestLoadScan(name$, size#)
+	m = JourneyModel(name$, False)
+	low# = 1000000000.0
+	For i = 1 To CountSurfaces(m)
+		surf = GetSurface(m, i)
+		For v = 0 To CountVertices(surf) - 1
+			If VertexY(surf, v) < low Then low = VertexY(surf, v)
+		Next
+	Next
+	PositionMesh m, 0, -low, 0
+	w# = MeshWidth(m)
+	If MeshDepth(m) > w Then w = MeshDepth(m)
+	ScaleMesh m, size / w, size / w, size / w
+	Return m
+End Function
+
+; A tree or a plant of a species at x, z on the ground of chunk cx, cz: its two levels of detail (and far, the crossed picture).
+Function ForestPlant(root, cx, cz, x#, z#, sp, far, s#, small)
+	If sp < 0 Then
+		; A scan: one level, shown when near.
+		ForestPlaced root, cx, cz, x, z, CopyEntity(ForestScan(-sp - 1), root), 0, 0, s
+		Return
+	EndIf
+	ForestPlaced root, cx, cz, x, z, CopyEntity(ForestSpecies(sp, 0), root), CopyEntity(ForestSpecies(sp, 1), root), far, s
+End Function
+
+Function ForestPlaced(root, cx, cz, x#, z#, lod0, lod1, far, s#)
+	t.ForestTree = New ForestTree
+	t\cx = cx : t\cz = cz : t\x = x : t\z = z : t\lod = -1 : t\small = (far = 0)
+	y# = ForestGroundY(x, z) - 0.1
+	turn# = BenchRnd(0, 360)
+	t\lod0 = lod0 : t\lod1 = lod1 : t\lod2 = far
+	PositionEntity lod0, x, y, z : ScaleEntity lod0, s, s, s : TurnEntity lod0, 0, turn, 0 : HideEntity lod0
+	If lod1 Then PositionEntity lod1, x, y, z : ScaleEntity lod1, s, s, s : TurnEntity lod1, 0, turn, 0 : HideEntity lod1
+	If far Then PositionEntity far, x, y, z : ScaleEntity far, s, s, s : TurnEntity far, 0, turn, 0 : HideEntity far
+End Function
+
+
 Function ForestCreate()
 	fo_camera = JourneyCamera(150, 170, 190, 260)
 	JourneyFog fo_camera, 150, 170, 190, 80, 240
@@ -88,14 +134,38 @@ Function ForestCreate()
 	ScaleTexture grass, 0.25, 0.25
 	leaves = JourneyTexture(TEX_LEAVES, 256)
 	bark = JourneyTexture(TEX_BARK, 64)
-	t0 = ForestTreeTemplate(0, bark, leaves)
-	t1 = ForestTreeTemplate(1, bark, leaves)
 	t2 = ForestTreeTemplate(2, bark, leaves)
+	; The species of journey_flora.bi at two levels of detail; the far level of the trees is the crossed picture of t2.
+	fo_floratris = 0
+	For sp = 0 To FLORA_SPECIES - 1
+		JourneyLoading "Growing the species...", Float(sp) / FLORA_SPECIES * 0.1
+		ForestSpecies(sp, 0) = FloraBuild(sp, 0, sp * 7919 + 17, leaves)
+		fo_floratris = fo_floratris + FloraTris
+		ForestSpecies(sp, 1) = FloraBuild(sp, 1, sp * 7919 + 17, leaves)
+	Next
+	undergrowth = Int(30 * JourneyDetail * FO_GPU) + 1
+	JourneyLoading "Loading the scans...", 0.1
+	ForestScan(0) = ForestLoadScan("ph_fern.glb", 1.2)
+	ForestScan(1) = ForestLoadScan("ph_shrub2.glb", 2.2)
+	ForestScan(2) = ForestLoadScan("ph_shrub4.glb", 1.2)
+	ForestScan(3) = ForestLoadScan("ph_rooibos.glb", 1.0)
+	ForestScan(4) = ForestLoadScan("ph_nettle.glb", 0.8)
+	ForestScan(5) = ForestLoadScan("ph_weed.glb", 0.6)
+	ForestScan(6) = ForestLoadScan("ph_gazania.glb", 0.7)
+	ForestScan(7) = ForestLoadScan("ph_branches.glb", 1.3)
+	ForestScan(8) = ForestLoadScan("ph_stone.glb", 0.5)
+	ForestScan(9) = ForestLoadScan("ph_mossrocks1.glb", 3.2)
+	ForestScan(10) = ForestLoadScan("ph_mossrocks2.glb", 2.5)
+	ForestScan(11) = ForestLoadScan("ph_boulder.glb", 1.9)
+	ForestScan(12) = ForestLoadScan("ph_stump1.glb", 1.4)
+	ForestScan(13) = ForestLoadScan("ph_stump2.glb", 1.4)
+	ForestScan(14) = ForestLoadScan("ph_deadtrunk.glb", 3.5)
+	ForestScan(15) = ForestLoadScan("ph_deadtrunk2.glb", 4.0)
 
-	fo_chunks = 0 : fo_trees = 0 : fo_flowers = 0
-	trees = Int(40 * JourneyScale) + 1
-	clumps = Int(4000 * JourneyScale) + 4
-	flowers = Int(1000 * JourneyScale) + 2
+	fo_chunks = 0 : fo_trees = 0 : fo_flowers = 0 : fo_plants = 0
+	trees = Int(40 * JourneyDetail * FO_GPU) + 1
+	clumps = Int(4000 * JourneyDetail * FO_GPU) + 4
+	flowers = Int(1000 * JourneyDetail * FO_GPU) + 2
 	For cz = 0 To FO_CZ - 1
 		JourneyLoading "Growing the forest...", Float(cz) / FO_CZ
 		For cx = 0 To FO_CX - 1
@@ -141,19 +211,28 @@ Function ForestCreate()
 			Next
 			EntityTexture plants, leaves
 			EntityFX plants, 2 + 16
-			; Trees, not on the path.
+			; Trees, not on the path: oaks, pines, birches and dead trees. Their branches reach up to 7 m (a big pine), so 9 m
+			; keeps them out of the camera's way.
 			For i = 1 To trees
 				x# = x0 + BenchRnd(0, FO_CHUNK) : z# = z0 + BenchRnd(0, FO_CHUNK)
-				If Abs(z - ForestPathZ(x)) > 5 And x < FO_LENGTH - 10 Then
-					t.ForestTree = New ForestTree
-					t\cx = cx : t\cz = cz : t\x = x : t\z = z : t\lod = -1
-					y# = ForestGroundY(x, z) - 0.2
-					s# = BenchRnd(0.7, 1.4) : turn# = BenchRnd(0, 360)
-					t\lod0 = CopyEntity(t0, root) : t\lod1 = CopyEntity(t1, root) : t\lod2 = CopyEntity(t2, root)
-					PositionEntity t\lod0, x, y, z : ScaleEntity t\lod0, s, s, s : TurnEntity t\lod0, 0, turn, 0
-					PositionEntity t\lod1, x, y, z : ScaleEntity t\lod1, s, s, s : TurnEntity t\lod1, 0, turn, 0
-					PositionEntity t\lod2, x, y, z : ScaleEntity t\lod2, s, s, s : TurnEntity t\lod2, 0, turn, 0
+				If Abs(z - ForestPathZ(x)) > 9 And x < FO_LENGTH - 10 Then
+					sp = JourneyRndInt(0, 9)
+					If sp > 3 Then sp = sp Mod 3
+					ForestPlant root, cx, cz, x, z, sp, CopyEntity(t2, root), BenchRnd(0.7, 1.3), False
 					fo_trees = fo_trees + 1
+				EndIf
+			Next
+			; Undergrowth: bushes, ferns and rocks, the near ones in detail, the far ones not at all.
+			For i = 1 To undergrowth
+				x# = x0 + BenchRnd(0, FO_CHUNK) : z# = z0 + BenchRnd(0, FO_CHUNK)
+				If Abs(z - ForestPathZ(x)) > 2 Then
+					k = JourneyRndInt(0, FO_SCANS + 2)
+					If k < FO_SCANS Then
+						ForestPlant root, cx, cz, x, z, -k - 1, 0, BenchRnd(0.8, 1.2), True
+					Else
+						ForestPlant root, cx, cz, x, z, FLORA_BUSH + k - FO_SCANS, 0, BenchRnd(0.6, 1.4), True
+					EndIf
+					fo_plants = fo_plants + 1
 				EndIf
 			Next
 			HideEntity root
@@ -164,7 +243,7 @@ Function ForestCreate()
 
 	; Animals: foxes (a model with three animations: looking around, walking, running), big ones and small ones.
 	fox = JourneyModel("fox.glb", True)
-	fo_animals = Int(1200 * JourneyScale) + 4
+	fo_animals = Int(1200 * JourneyScale * FO_CPU) + 4
 	For i = 1 To fo_animals
 		a.ForestAnimal = New ForestAnimal
 		a\deer = (i Mod 3) = 0
@@ -183,14 +262,14 @@ Function ForestCreate()
 		a\timer = JourneyRndInt(0, 200)
 	Next
 
-	; Rocks, logs, roots, bushes and mushrooms (models) in the chunks, shown and hidden with them.
-
-	ForestProp(0) = JourneyModel("rock.glb", False)
+	; Rocks and bushes (the coarse level of the generated ones), logs, roots and mushrooms (models) in the chunks, shown and hidden
+	; with them. They have no levels of detail, so they stay light.
+	ForestProp(0) = ForestSpecies(FLORA_ROCK, 1)
 	ForestProp(1) = JourneyModel("log.glb", False)
 	ForestProp(2) = JourneyModel("root.glb", False)
-	ForestProp(3) = JourneyModel("bush1.glb", False)
+	ForestProp(3) = ForestSpecies(FLORA_BUSH, 1)
 	ForestProp(4) = JourneyModel("mushroom.glb", False)
-	props = Int(60 * JourneyScale) + 2
+	props = Int(60 * JourneyDetail * FO_GPU) + 2
 	For cz = 0 To FO_CZ - 1
 		For cx = 0 To FO_CX - 1
 			x0# = -80 + cx * FO_CHUNK : z0# = -200 + cz * FO_CHUNK
@@ -225,7 +304,7 @@ Function ForestCreate()
 	fo_gate = CreatePivot() : PositionEntity fo_gate, gx - 2, gy, gz - 4
 	gate = JourneyBox(fo_gate, 0, 0, 4, 0.5, 9, 8, 110, 80, 50) : EntityTexture gate, bark
 
-	fo_insects = JourneyPsCreate(Int(20000 * JourneyScale) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)
+	fo_insects = JourneyPsCreate(Int(20000 * JourneyScale * FO_CPU) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)
 	fo_active = 0 : fo_activations = 0 : fo_swaps = 0 : fo_fled = 0
 	GameQuestAdd "The Road to Town", "Follow the path to the city"
 End Function
@@ -261,6 +340,7 @@ Function ForestUpdate(frame, u#)
 		If ForestShown(t\cx, t\cz) Then
 			dx# = t\x - x : dz# = t\z - z
 			d# = dx * dx + dz * dz
+			If t\small Then d = d * 2.5
 			If d < 40 * 40 Then
 				lod = 0
 			ElseIf d < 100 * 100 Then
@@ -270,8 +350,12 @@ Function ForestUpdate(frame, u#)
 			EndIf
 			If lod <> t\lod Then
 				If lod = 0 Then ShowEntity t\lod0 Else HideEntity t\lod0
-				If lod = 1 Then ShowEntity t\lod1 Else HideEntity t\lod1
-				If lod = 2 Then ShowEntity t\lod2 Else HideEntity t\lod2
+				If t\lod1 Then
+					If lod = 1 Then ShowEntity t\lod1 Else HideEntity t\lod1
+				EndIf
+				If t\lod2 Then
+					If lod = 2 Then ShowEntity t\lod2 Else HideEntity t\lod2
+				EndIf
 				t\lod = lod
 				fo_swaps = fo_swaps + 1
 			EndIf
@@ -291,7 +375,7 @@ Function ForestUpdate(frame, u#)
 	UpdateWorld
 
 	; Insects around the player, birds in the trees.
-	For k = 0 To Int(15 * JourneyScale)
+	For k = 0 To Int(15 * JourneyScale * FO_CPU)
 		ix# = x + BenchRnd(-25, 25) : iz# = z + BenchRnd(-25, 25)
 		JourneyPsEmit fo_insects, 4, ix, ForestGroundY(ix, iz) + BenchRnd(0.5, 3), iz, 0.03, 0.01
 	Next
@@ -365,7 +449,7 @@ Function ForestAnimalStep(a.ForestAnimal, px#, pz#)
 End Function
 
 Function ForestResult$()
-	Return " chunks=" + fo_chunks + " props=" + fo_props + " active=" + fo_active + " trees=" + fo_trees + " flowers=" + fo_flowers + " swaps=" + fo_swaps + " activations=" + fo_activations + " animals=" + fo_animals + " fled=" + fo_fled + " insects=" + fo_insects\alive + " sounds=" + JourneySoundsPlayed + " voices=" + JourneyVoices + GameResult$()
+	Return " chunks=" + fo_chunks + " props=" + fo_props + " active=" + fo_active + " trees=" + fo_trees + " plants=" + fo_plants + " floratris=" + fo_floratris + " flowers=" + fo_flowers + " swaps=" + fo_swaps + " activations=" + fo_activations + " animals=" + fo_animals + " fled=" + fo_fled + " insects=" + fo_insects\alive + " sounds=" + JourneySoundsPlayed + " voices=" + JourneyVoices + GameResult$()
 End Function
 
 Function ForestFree()
