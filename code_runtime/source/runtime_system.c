@@ -58,7 +58,12 @@ void bb_console_write(FILE* stream, const char* text, size_t length)
 	fwrite(utf8, 1, utf8_length, stream);
 	bb_free(utf8);
 #else
-	fwrite(text, 1, length, stream); // The text of the program is UTF-8 like the console's.
+	// The text of the program is UTF-8 like the console's; a byte that is not (Chr(128 to 255), an old file) is its
+	// Windows-1252 character, like for the system everywhere.
+	size_t utf8_length = 0;
+	char*  utf8        = bb_text_to_utf8_n(text, length, &utf8_length);
+	fwrite(utf8, 1, utf8_length, stream);
+	bb_free(utf8);
 #endif
 }
 
