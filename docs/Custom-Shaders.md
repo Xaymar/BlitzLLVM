@@ -86,7 +86,7 @@ float4 bb_user_fragment(BB_FragmentData f)
   float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f) * f.in.tint; }
   ```
 
-  They become `BB_IO_` and `BB_FLAT_` entries after the built-in ones (15 locations today, 7 after "Packing the built-in varyings"),
+  They become `BB_IO_` and `BB_FLAT_` entries after the built-in ones (15 locations today, 5 after "Packing the built-in varyings"),
   within the device limit. A user varying that the vertex function never writes is zero.
 - `bb_default_vertex` and `bb_default_fragment` are the built-in shaders as functions, so a shader that only tints or adds to the normal
   look is three lines. Smaller helpers (`bb_layer(i, uv)`, `bb_light(i)`, `bb_fog(color, f)`, `bb_lighting(f)` for per-pixel lighting)
@@ -281,9 +281,14 @@ collapsed). The plan, as its own PR before user varyings, measured on a physical
 - **The highlight is one number.** The lights of Blitz3D leave a white highlight (`bb_one_light` adds the same value to all three
   channels), so `v_specular` carries one float, not three, and rides along with the lit colour (Xaymar, 7 Dec 2026: merge colour and
   highlight).
-- **The rest is packed by components.** What remains is 22 interpolated components (lit colour 4, highlight 1, world position 3, view
-  depth 1, first-texture coordinates 2, both raw coordinate sets 4, cube-map direction and face inset 4, normal 3), which fit 6 locations
-  with 2 components spare. Accessor macros in `scene_3d.bbs` keep the shader code readable.
+- **The first texture is made per pixel, like the layers after it** (decided 7 Dec 2026). Layers 2 to 8 already make their
+  coordinates, sphere maps and cube directions per pixel from the raw coordinate sets (`bb_layer`, `bb_texture_coordinates`); the first
+  texture gets the same path, so `v_uv` and `v_look` go away. Scale, offset and rotation are linear, so ordinary textures look exactly as
+  before. Sphere and cube maps on the first layer become per pixel: sharper, the same as on the other layers, but not the per-vertex
+  look of Direct3D 7 on meshes with few vertices. This is a listed difference on the wiki's differences page.
+- **The rest is packed by components.** What remains is 16 interpolated components (lit colour 4, highlight 1, world position 3, view
+  depth 1, normal 3, both raw coordinate sets 4), which fill 4 locations exactly. Accessor macros in `scene_3d.bbs` keep the shader
+  code readable.
 - **Bit packing only for flat values.** Two half floats in one 32-bit component (`packHalf2x16`, `f32tof16`) work for flat varyings,
   but not for interpolated ones: the rasterizer interpolates the float the bits happen to form, not the two halves. 16-bit varyings that
   interpolate are an optional feature (`storageInputOutput16` on Vulkan; `min16float` is only a hint on D3D11), so they cannot be relied
@@ -296,14 +301,10 @@ The packed layout:
 | 0 | lit colour r | g | b | alpha |
 | 1 | world x | world y | world z | view depth |
 | 2 | normal x | normal y | normal z | highlight |
-| 3 | first texture u | v | raw set 1 u | raw set 1 v |
-| 4 | raw set 2 u | raw set 2 v | spare | spare |
-| 5 | cube direction x | y | z | face inset |
-| 6 (flat) | instance index | spare | spare | spare |
+| 3 | set 1 u | set 1 v | set 2 u | set 2 v |
+| 4 (flat) | instance index | spare | spare | spare |
 
-That is 7 locations instead of 15: 9 left for user varyings on a device with the minimum of 16, 25 on desktop GPUs. Computing the
-cube-map direction per pixel instead of passing it would save one more location, but the original makes it per vertex (Direct3D 7
-texture generation), so it stays passed.
+That is 5 locations instead of 15: 11 left for user varyings on a device with the minimum of 16, 27 on desktop GPUs.
 
 The device limit minus what the built-in shader uses is what user varyings get, with a compile error naming the limit when a shader
 passes more.
