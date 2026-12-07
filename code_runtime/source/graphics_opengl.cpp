@@ -41,6 +41,8 @@
 #include <atomic>
 #include <bit>
 #include <condition_variable>
+#include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <deque>
 #include <new>
@@ -723,8 +725,13 @@ namespace bb::gfx {
 					gl::DeleteShader(shader); // The program keeps what it needs.
 				}
 			}
-			// The 3D vertex shader writes the distances to the clip planes of the camera (gl_ClipDistance[6]); the others write none.
-			if (strstr(source_of(first).source, "gl_ClipDistance")) {
+			// The 3D vertex shader writes the distances to the clip planes of the camera (gl_ClipDistance); the others write none. A
+			// shader made from source says how many in its defines (BB_CLIP_PLANES, see shaders/bb_glsl.h), as its prelude names
+			// gl_ClipDistance whether it writes them or not.
+			if (size_t(first.id - 1) >= std::size(shader_sources)) {
+				const char* planes = strstr(source_of(first).source, "#define BB_CLIP_PLANES ");
+				program->clip_distances = planes ? atoi(planes + strlen("#define BB_CLIP_PLANES ")) : 0;
+			} else if (strstr(source_of(first).source, "gl_ClipDistance")) {
 				program->clip_distances = 6;
 			}
 			assign_bindings(*program);
