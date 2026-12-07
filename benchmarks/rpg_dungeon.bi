@@ -504,21 +504,32 @@ Function DungeonProps(wood, metal)
 	Next
 End Function
 
-; The prison cell, away from the map: stone walls on three sides, bars with a door on the fourth, a corridor with a torch outside.
+; The prison cell, away from the map: brick walls on three sides, bars with a door on the fourth, a corridor with a torch outside.
+; Its walls are built like those of the map (DungeonWall, so with brick panels) and share their texture scale: the textures are
+; shared, so a different ScaleTexture here would change every wall of the dungeon.
 Function DungeonCell(brick, stone, metal)
 	x# = DG_CELLX
-	f = JourneyBox(0, x, -0.1, 4, 20, 0.1, 12, 90, 90, 90) : JourneyMaterialApply f, TEX_ROCK, 128, 1, 1
-	c = JourneyBox(0, x, DG_WALL, 4, 20, 0.1, 12, 90, 90, 90) : JourneyMaterialApply c, TEX_ROCK, 128, 1, 1
-	w = JourneyBox(0, x, 0, -0.1, 6, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
-	w = JourneyBox(0, x - 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
-	w = JourneyBox(0, x + 3, 0, 2, 0.2, DG_WALL, 4, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
-	w = JourneyBox(0, x, 0, 9.1, 20, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
-	For i = 0 To 6
-		b = JourneyBox(0, x - 3 + i * 0.5, 0, 4, 0.08, DG_WALL, 0.08, 60, 60, 65) : EntityTexture b, metal
+	f = JourneyBox(0, x, -0.1, 4, 24, 0.1, 12, 90, 90, 90) : JourneyMaterialApply f, TEX_ROCK, 128, 1, 1
+	c = JourneyBox(0, x, DG_WALL, 4, 24, 0.1, 12, 90, 90, 90) : JourneyMaterialApply c, TEX_ROCK, 128, 1, 1
+	walls = CreateMesh() : ws = CreateSurface(walls)
+	For k = 0 To 1
+		DungeonWall ws, x + 4 - k * 4, 0, x - k * 4, 0                 ; the back of the cell
+		DungeonWall ws, x - 4 - k * 4, 4, x - 8 - k * 4, 4             ; the corridor beside the bars
+		DungeonWall ws, x + 12 - k * 4, 4, x + 8 - k * 4, 4
 	Next
-	JourneyBox 0, x, 3.6, 4, 6, 0.12, 0.12, 60, 60, 65
-	w = JourneyBox(0, x - 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
-	w = JourneyBox(0, x + 6.5, 0, 4, 7, DG_WALL, 0.2, 150, 140, 130) : JourneyMaterialApply w, TEX_BRICK, 128, 1, 1
+	DungeonWall ws, x - 4, 0, x - 4, 4                                  ; the sides of the cell
+	DungeonWall ws, x + 4, 4, x + 4, 0
+	For k = 0 To 5
+		DungeonWall ws, x - 12 + k * 4, 9, x - 8 + k * 4, 9             ; the far side of the corridor
+	Next
+	JourneyMaterialApply walls, TEX_BRICK, 128, DG_BRICKTILE, DG_BRICKTILE
+	For i = 0 To 8
+		b = JourneyBox(0, x - 4 + i * 0.5, 0, 4, 0.08, DG_WALL, 0.08, 60, 60, 65) : EntityTexture b, metal
+	Next
+	For i = 0 To 2
+		b = JourneyBox(0, x + 3 + i * 0.5, 0, 4, 0.08, DG_WALL, 0.08, 60, 60, 65) : EntityTexture b, metal
+	Next
+	JourneyBox 0, x, 3.6, 4, 8, 0.12, 0.12, 60, 60, 65
 	dg_door = CreatePivot() : PositionEntity dg_door, x + 0.3, 0, 4
 	For i = 0 To 4
 		b = JourneyBox(dg_door, 0.2 + i * 0.5, 0, 0, 0.08, 3.6, 0.08, 60, 60, 65) : EntityTexture b, metal
