@@ -6,6 +6,13 @@ Global hut_camera
 Global hut_fireps.JourneyPs, hut_firelight, hut_lid, hut_door, hut_sword, hut_step
 Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_fades, hut_near
 Dim HutItem(7), HutItemKind(7), HutTaken(7)
+Const HUT_TEXTURES = 64, HUT_BOOKMAX = 511, HUT_CANDLEMAX = 255
+Global hut_haze.JourneyPs, hut_smoke.JourneyPs
+Global hut_clutter, hut_candles, hut_bodies, hut_books
+Dim HutTex(HUT_TEXTURES - 1)
+Dim HutCandle(HUT_CANDLEMAX), HutCandlePhase#(HUT_CANDLEMAX)
+Dim HutShelfBody(3), HutBook(HUT_BOOKMAX)
+Dim HutSegX0#(5), HutSegZ0#(5), HutSegX1#(5), HutSegZ1#(5), HutSegNX#(5), HutSegNZ#(5)
 Const HUT_VARIANTS = 4
 Dim HutProfileX#(64), HutProfileY#(64), HutProfileNX#(64), HutProfileNY#(64)
 Dim HutBoardMesh(HUT_VARIANTS - 1, 2)
@@ -182,6 +189,185 @@ Function HutTake()
 	Return True
 End Function
 
+; 64 small textures (labels, cloth, glaze, wood), one of which each piece of clutter gets: the renderer can not put them in one batch.
+Function HutTextures()
+	For t = 0 To HUT_TEXTURES - 1
+		tex = CreateTexture(32, 32, 1 + 8)
+		buffer = TextureBuffer(tex)
+		LockBuffer buffer
+		r = 60 + (t * 53) Mod 180 : g = 50 + (t * 97) Mod 170 : b = 40 + (t * 31) Mod 160
+		For y = 0 To 31
+			For x = 0 To 31
+				n# = JourneyNoise(x * 0.3 + t * 7, y * 0.3)
+				Select t Mod 4
+					Case 0 : If (y / 4) And 1 Then k# = 0.6 Else k# = 1.0
+					Case 1 : If ((x / 8) + (y / 8)) And 1 Then k# = 0.7 Else k# = 1.0
+					Case 2 : k# = 0.6 + n * 0.6
+					Default : If y > 10 And y < 22 Then k# = 1.3 Else k# = 0.8
+				End Select
+				WritePixelFast x, y, JourneyRGB(r * k, g * k, b * k), buffer
+			Next
+		Next
+		UnlockBuffer buffer
+		HutTex(t) = tex
+	Next
+End Function
+
+; A shelf along one wall from x0, z0 to x1, z1 (nx, nz into the room).
+Function HutSegment(i, x0#, z0#, x1#, z1#, nx#, nz#)
+	HutSegX0(i) = x0 : HutSegZ0(i) = z0 : HutSegX1(i) = x1 : HutSegZ1(i) = z1 : HutSegNX(i) = nx : HutSegNZ(i) = nz
+End Function
+
+; Shelves on the walls, four high and two rows deep, full of clutter: jars, boxes, pots and bottles, each a mesh of its own (no
+; copies) with one of the 64 textures, and candles, each with a flickering light.
+Function HutClutter(planks)
+	HutSegment 0, -4.6, 3.83, -2.0, 3.83, 0, -1
+	HutSegment 1, 2.0, 3.83, 4.6, 3.83, 0, -1
+	HutSegment 2, -4.6, -3.83, -1.4, -3.83, 0, 1
+	HutSegment 3, 1.4, -3.83, 4.6, -3.83, 0, 1
+	HutSegment 4, -4.83, -3.6, -4.83, 3.6, 1, 0
+	HutSegment 5, 4.83, -3.6, 4.83, 0.6, -1, 0
+	target = Int(2000 * JourneyScale) + 50
+	chance# = target / 2300.0
+	hut_candles = 0
+	ncandles = Int(40 * JourneyScale) + 3
+	If ncandles > HUT_CANDLEMAX + 1 Then ncandles = HUT_CANDLEMAX + 1
+	; Where the candles go: evenly along all the shelves, on the front rows.
+	total# = 0
+	For i = 0 To 5
+		total = total + Sqr((HutSegX1(i) - HutSegX0(i)) ^ 2 + (HutSegZ1(i) - HutSegZ0(i)) ^ 2) * 4
+	Next
+	gap# = total / ncandles
+	nextcandle# = gap / 2 : run# = 0
+	For i = 0 To 5
+		dx# = HutSegX1(i) - HutSegX0(i) : dz# = HutSegZ1(i) - HutSegZ0(i)
+		l# = Sqr(dx * dx + dz * dz)
+		dx = dx / l : dz = dz / l
+		For level = 0 To 3
+			y# = 1.75 + level * 0.35
+			board = JourneyBox(0, (HutSegX0(i) + HutSegX1(i)) / 2 + HutSegNX(i) * 0.0, y - 0.04, (HutSegZ0(i) + HutSegZ1(i)) / 2 + HutSegNZ(i) * 0.0, Abs(dx) * l + Abs(HutSegNX(i)) * 0.34, 0.04, Abs(dz) * l + Abs(HutSegNZ(i)) * 0.34, 140, 95, 60)
+			EntityTexture board, planks
+			For row = 0 To 1
+				depth# = -0.09 + row * 0.18
+				t# = 0.05
+				While t < l - 0.05
+					w# = BenchRnd(0.04, 0.1)
+					x# = HutSegX0(i) + dx * (t + w / 2) - HutSegNX(i) * depth
+					z# = HutSegZ0(i) + dz * (t + w / 2) - HutSegNZ(i) * depth
+					If row = 0 And run + t >= nextcandle And hut_candles < ncandles Then
+						c = CreateCylinder(8) : ScaleEntity c, 0.025, 0.07, 0.025 : PositionEntity c, x, y + 0.07, z
+						EntityColor c, 240, 235, 210
+						f = CreateSphere(6, c) : ScaleEntity f, 0.4, 0.5, 0.4 : PositionEntity f, 0, 1.4, 0 : EntityColor f, 255, 200, 90 : EntityFX f, 1
+						light = CreateLight(2) : PositionEntity light, x, y + 0.25, z : LightRange light, 2.5 : LightColor light, 120, 90, 50
+						HutCandle(hut_candles) = light : HutCandlePhase(hut_candles) = hut_candles * 37.0
+						hut_candles = hut_candles + 1
+						nextcandle = nextcandle + gap
+					ElseIf BenchRnd(0, 1) < chance Then
+						kind = JourneyRndInt(0, 3)
+						h# = BenchRnd(0.05, 0.22)
+						Select kind
+							Case 0 : e = CreateCylinder(12) : ScaleEntity e, w / 2, h / 2, w / 2
+							Case 1 : e = CreateCube() : ScaleEntity e, w / 2, h / 2, BenchRnd(0.03, 0.07)
+							Case 2 : e = CreateSphere(8) : h = w : ScaleEntity e, w / 2, w / 2, w / 2
+							Default
+								e = CreateCylinder(10) : ScaleEntity e, w / 3, h / 2, w / 3
+								neck = CreateCylinder(6, True, e) : ScaleEntity neck, 0.4, 0.3, 0.4 : PositionEntity neck, 0, 1.3, 0
+						End Select
+						PositionEntity e, x, y + h / 2, z
+						TurnEntity e, 0, BenchRnd(0, 360), 0
+						EntityTexture e, HutTex(JourneyRndInt(0, HUT_TEXTURES - 1))
+						hut_clutter = hut_clutter + 1
+					EndIf
+					t = t + w + 0.01
+				Wend
+			Next
+			run = run + l
+		Next
+	Next
+End Function
+
+; The bookcase on the wall at x = 5: four boards (static bodies) with books and bottles on them (dynamic bodies). When the mushroom
+; is taken the boards give way, and everything falls.
+Function HutBookcase(planks)
+	PhysicsGravity 0, -9.81, 0
+	PhysicsDeterministic True
+	ground = CreatePhysicsBody(1, 1, 6, 0.5, 5) : PositionEntity ground, 0, -0.5, 0
+	wall = CreatePhysicsBody(1, 1, 0.1, 2, 5) : PositionEntity wall, 5.05, 1.6, 0
+	hut_bodies = 2
+	For s = 0 To 3
+		; Static until they give way: a kinematic board placed before the first PhysicsUpdate sweeps from the origin to its place and
+		; knocks the books away.
+		body = CreatePhysicsBody(1, 1, 0.25, 0.025, 1.2)
+		PositionEntity body, 4.7, 0.525 + s * 0.6, 2.4
+		board = JourneyBox(body, 0, -0.025, 0, 0.5, 0.05, 2.4, 140, 95, 60) : EntityTexture board, planks
+		HutShelfBody(s) = body
+		hut_bodies = hut_bodies + 1
+	Next
+	hut_books = 0
+	n = Int(300 * JourneyScale) + 24
+	For s = 0 To 3
+		top# = 0.55 + s * 0.6
+		For row = 0 To 1
+			x# = 4.57 + row * 0.26
+			z# = 1.25
+			While z < 3.5 And hut_books < n And hut_books <= HUT_BOOKMAX
+				If JourneyRndInt(0, 3) = 0 Then
+					th# = 0.09
+					zc# = z + th / 2
+					free = True
+					; Room for the key and the mushroom on the front row.
+					If row = 0 And s = 1 And Abs(zc - 2.0) < 0.15 Then free = False
+					If row = 0 And s = 2 And Abs(zc - 2.9) < 0.15 Then free = False
+					If free Then
+						b = CreatePhysicsBody(5, 3, 0.045, 0.12, 0) : PositionEntity b, x, top + 0.122, zc
+						v = CreateCylinder(12, True, b) : ScaleEntity v, 0.045, 0.12, 0.045
+						EntityColor v, BenchRnd(40, 120), BenchRnd(80, 160), BenchRnd(40, 120) : EntityAlpha v, 0.8
+					EndIf
+				Else
+					th# = BenchRnd(0.04, 0.07)
+					h# = BenchRnd(0.2, 0.32)
+					zc# = z + th / 2
+					free = True
+					If row = 0 And s = 1 And Abs(zc - 2.0) < 0.15 Then free = False
+					If row = 0 And s = 2 And Abs(zc - 2.9) < 0.15 Then free = False
+					If free Then
+						b = CreatePhysicsBody(1, 3, 0.11, h / 2, th / 2) : PositionEntity b, x, top + h / 2 + 0.002, zc
+						v = JourneyBox(b, 0, -h / 2, 0, 0.22, h, th, BenchRnd(60, 200), BenchRnd(30, 120), BenchRnd(20, 90))
+						EntityTexture v, HutTex(JourneyRndInt(0, HUT_TEXTURES - 1))
+					EndIf
+				EndIf
+				If free Then
+					HutBook(hut_books) = b
+					hut_books = hut_books + 1 : hut_bodies = hut_bodies + 1
+				EndIf
+				z = z + th + 0.008
+			Wend
+		Next
+	Next
+End Function
+
+; Haze in the air and smoke from the fire: large soft sprites, blended (drawn over each other many times: fill rate).
+Function HutAir()
+	tex = JourneyTexture(TEX_PARTICLE, 64)
+	hut_haze = JourneyPsCreate(Int(1000 * JourneyScale) + 50, tex, 1, 600, 0.8, 0.002, 0, 200, 170, 130)
+	hut_haze\alpha = 0.06 : hut_haze\fadein = True
+	hut_smoke = JourneyPsCreate(Int(600 * JourneyScale) + 50, tex, 1, 360, 0.3, 0.004, -0.00002, 90, 85, 80)
+	hut_smoke\alpha = 0.25 : hut_smoke\fadein = True
+	; Already there when the segment starts.
+	For f = 1 To 600
+		HutAirStep()
+	Next
+End Function
+
+Function HutAirStep()
+	For k = 1 To hut_haze\cap / 600 + 1
+		JourneyPsEmit hut_haze, 1, BenchRnd(-4.5, 4.5), BenchRnd(0.3, 3.0), BenchRnd(-3.5, 3.5), 0.002, 0
+	Next
+	JourneyPsEmit hut_smoke, hut_smoke\cap / 360 + 1, 0, 0.8, 3.4, 0.004, 0.004
+	JourneyPsUpdate hut_haze, hut_camera
+	JourneyPsUpdate hut_smoke, hut_camera
+End Function
+
 Function HutCreate()
 	hut_camera = JourneyCamera(0, 0, 0, 60)
 	JourneyListener hut_camera
@@ -258,24 +444,12 @@ Function HutCreate()
 		JourneyBox 0, cx, 0.45, 0.6, 0.5, 0.06, 0.5, 130, 90, 55
 		JourneyBox 0, cx + (i * 2 - 1) * 0.22, 0.45, 0.6, 0.06, 0.6, 0.5, 130, 90, 55
 	Next
-	; The shelf on the wall at x = 5, with books and bottles.
-	For s = 0 To 3
-		board = JourneyBox(0, 4.7, 0.5 + s * 0.6, 2.4, 0.5, 0.05, 2.4, 140, 95, 60) : EntityTexture board, planks
-	Next
-	hut_props = 0
-	n = Int(160 * JourneyScale)
-	If n < 24 Then n = 24
-	For i = 1 To n
-		s = JourneyRndInt(0, 3)
-		z# = BenchRnd(1.3, 3.5)
-		If JourneyRndInt(0, 2) = 0 Then
-			b = CreateCylinder(16) : ScaleEntity b, 0.05, 0.12, 0.05 : PositionEntity b, BenchRnd(4.55, 4.85), 0.67 + s * 0.6, z
-			EntityColor b, BenchRnd(40, 120), BenchRnd(80, 160), BenchRnd(40, 120) : EntityAlpha b, 0.8
-		Else
-			b = JourneyBox(0, BenchRnd(4.6, 4.8), 0.53 + s * 0.6, z, 0.25, BenchRnd(0.2, 0.32), 0.06, BenchRnd(60, 200), BenchRnd(30, 120), BenchRnd(20, 90))
-		EndIf
-		hut_props = hut_props + 1
-	Next
+	; The bookcase on the wall at x = 5 (physics), the shelves of clutter and candles on the other walls, haze and smoke.
+	JourneyLoading "Filling the shelves...", 0.4
+	HutTextures()
+	hut_props = 0 : hut_clutter = 0
+	HutBookcase planks
+	HutClutter planks
 	; Models: two chairs (40000 triangles each), a second table with mugs, barrels, jars, a heap of coins and a gem on the shelf.
 	chair = JourneyModel("chair.glb", False)
 	For i = 0 To 1
@@ -302,9 +476,9 @@ Function HutCreate()
 		hut_props = hut_props + 1
 	Next
 	coins = JourneyModel("coins.glb", False)
-	e = CopyEntity(coins) : ShowEntity e : ScaleEntity e, 0.5, 0.5, 0.5 : PositionEntity e, 4.7, 2.33, 1.5
+	e = CopyEntity(coins) : ShowEntity e : ScaleEntity e, 0.5, 0.5, 0.5 : PositionEntity e, 3.0, 0.95, -2.0
 	gem = JourneyModel("gem.glb", False)
-	e = CopyEntity(gem) : ShowEntity e : ScaleEntity e, 2, 2, 2 : PositionEntity e, 4.7, 1.73, 3.2
+	e = CopyEntity(gem) : ShowEntity e : ScaleEntity e, 2, 2, 2 : PositionEntity e, 2.7, 0.97, -1.9
 	hut_props = hut_props + 2
 	JourneyBox 0, 0.5, 0, -0.5, 3, 0.02, 2.2, 120, 40, 40
 
@@ -339,6 +513,8 @@ Function HutCreate()
 	HutPickable 2, ITEM_HEALTH, 1.6, 0.94, 0.7
 	HutPickable 3, ITEM_KEY, 4.6, 1.15, 2.0
 	HutPickable 4, ITEM_MUSHROOM, 4.6, 1.75, 2.9
+
+	HutAir()
 
 	; The sword in the right hand.
 	hut_sword = CreatePivot(hut_camera)
@@ -396,6 +572,15 @@ Function HutUpdate(frame, u#)
 	EndIf
 	If Event(0.205) Or Event(0.25) Or Event(0.30) Or Event(0.40) Or Event(0.45) Then HutTake()
 	If Event(0.46) Then GameQuestUpdate "A New Day", "Open the chest", False
+	; The bookcase gives way.
+	If Event(0.47) Then
+		For s = 0 To 3
+			PhysicsBodyMotion HutShelfBody(s), 3
+			PhysicsLinearVelocity HutShelfBody(s), -0.8 - s * 0.2, 0.3, 0, True
+			PhysicsAngularVelocity HutShelfBody(s), 0, 0, 40 + s * 15, True
+		Next
+	EndIf
+	PhysicsUpdate 1.0 / 60
 
 	; The chest: the lid opens, its loot goes into the inventory.
 	If Between(0.53, 0.57) Then RotateEntity hut_lid, -Blend(0.53, 0.57) * 100, 0, 0
@@ -431,6 +616,11 @@ Function HutUpdate(frame, u#)
 	; The fire and its light.
 	JourneyPsEmit hut_fireps, 3, 0, 0.3, 3.4, 0.006, 0.02
 	JourneyPsUpdate hut_fireps, hut_camera
+	HutAirStep()
+	For i = 0 To hut_candles - 1
+		f# = 0.85 + Sin(frame * 19 + HutCandlePhase(i)) * 0.08 + Sin(frame * 53 + HutCandlePhase(i) * 3) * 0.07
+		LightColor HutCandle(i), 120 * f, 90 * f, 50 * f
+	Next
 	f# = 0.8 + Sin(frame * 23) * 0.1 + Sin(frame * 7) * 0.1
 	LightColor hut_firelight, 255 * f, 140 * f, 60 * f
 
@@ -445,7 +635,16 @@ Function HutUpdate(frame, u#)
 End Function
 
 Function HutResult$()
-	Return " props=" + hut_props + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+	Return " props=" + hut_props + " clutter=" + hut_clutter + " candles=" + hut_candles + " bodies=" + hut_bodies + " fallen=" + HutFallen() + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+End Function
+
+; How many of the books and bottles are on the floor (the physics is the same every run).
+Function HutFallen()
+	n = 0
+	For i = 0 To hut_books - 1
+		If EntityY(HutBook(i), True) < 0.45 Then n = n + 1
+	Next
+	Return n
 End Function
 
 Function HutFree()
