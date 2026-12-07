@@ -24,6 +24,8 @@
 		{ "Trim", "bb_trim", 's', "s", 1, {}, false, "string" },
 		{ "Chr", "bb_chr", 's', "i", 1, {}, false, "ascii" },
 		{ "Asc", "bb_asc", 'i', "s", 1, {}, false, "string" },
+		{ "Char", "bb_char", 's', "i", 1, {}, false, "codepoint" },
+		{ "CodePoint", "bb_codepoint", 'i', "s", 1, {}, false, "string" },
 		{ "Instr", "bb_instr", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
 		{ "Replace", "bb_replace", 's', "sss", 3, {}, false, "string,from,to" },
 		{ "String", "bb_string_repeat", 's', "si", 2, {}, false, "string,repeat" },

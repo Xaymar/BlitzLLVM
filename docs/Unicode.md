@@ -29,7 +29,8 @@ Print Len(name)               ; 15 characters
 Print ByteLen(name)           ; 25 bytes
 Print Mid(name, 8, 5)         ; Жуков
 Print Asc(Right(name, 1))     ; 30000 (田)
-Print Chr(8364)               ; €
+Print Chr(128)                ; € (Windows-1252 code, as in the original)
+Print Char(8364)              ; € (code point)
 ```
 
 ## How the two modes are built
@@ -46,8 +47,11 @@ both the UTF-8 and the Windows-1252 form of every literal and writes the one the
 ### String commands
 
 `Len`, `Left`, `Right`, `Mid`, `Instr`, `Replace`, `String`, `Trim`, `LSet` and `RSet` count and index in code points.
-`Asc` returns the first code point and `Chr` takes one: `Chr(128)` is U+0080, not `€` as in the original. ASCII text
-takes a fast path.
+`Chr` and `Asc` keep the codes of the original for the 256 characters of Windows-1252: `Chr(128)` is `€` and
+`Asc("€")` is 128. Above that they use code points (`Chr(30000)` is 田, `Asc("田")` is 30000). This is a one-to-one mapping:
+`Chr(Asc(c)) = c` for every character, and `Asc(Chr(n)) = n` for 0 to 255, so programs that keep bytes in strings
+(network messages through banks, `Chr(255 - Asc(c))` scrambling) keep working. `Char` and `CodePoint` are the plain Unicode
+versions: `Char(128)` is U+0080 and `CodePoint("€")` is 8364. ASCII text takes a fast path.
 
 `Upper` and `Lower` stay ASCII-only for now and move to the case mappings of utf8proc later. They are the same in every
 language; language-specific rules (Turkish dotted and dotless i) are not part of this design.
@@ -70,14 +74,16 @@ In compatibility mode they behave exactly like the classic commands.
 | Drawing (`Text`, `StringWidth`, gadgets) | Decodes characters. A TrueType font draws every character its file has: the 256 Windows-1252 glyphs are made with the font, others go into more pictures (1024x1024 each) the first time a text needs them. A character the file lacks, and every non-1252 character of the built-in bitmap font, draws as `?` |
 | Window title, messages, clipboard, console | UTF-8 as it is |
 | File and folder names, `CommandLine`, `GetEnv` | UTF-8; on Windows converted to the system code page only when it isn't UTF-8 (W functions later) |
-| Keyboard | `GetKey` returns the code point; text fields keep every character |
-| Files (`ReadLine`, `WriteLine`) | Bytes as they are, so UTF-8 files round-trip |
+| Keyboard | `GetKey` returns the Windows-1252 code where the character has one, otherwise the code point; text fields keep every character |
+| Files (`ReadLine`, `ReadString`, `WriteLine`) | UTF-8 files round-trip; bytes that are not valid UTF-8 (files the original wrote in Windows-1252) are read as the UTF-8 of their Windows-1252 character |
 
 ## Invalid UTF-8
 
-Text read from a binary file may not be valid UTF-8. It is kept lossless: each invalid byte counts as one character,
-`Asc` returns it as U+DC00 + byte (Python's "surrogateescape", U+DC80 to U+DCFF), and `Chr($DC00 + byte)` writes the raw
-byte back.
+Old files and data hold Windows-1252, which is not valid UTF-8 above 127. `ReadLine` and `ReadString` turn each byte that
+is not part of valid UTF-8 into the UTF-8 of its Windows-1252 character, so `"Über"` read from such a file equals the
+literal `"Über"`. A byte that still gets into a string another way (`ByteMid`, `Chr($DC00 + byte)`, which writes the raw
+byte) counts as one character, its Windows-1252 character: `Asc` returns its Windows-1252 code, drawing and the system see
+that character. Peek, Poke and other byte-exact tricks on strings are only supported in compatibility mode.
 
 ## Storage and performance
 

@@ -1987,21 +1987,22 @@ elseif(CASE STREQUAL "system_text")
 	expect_contains("set:ok\n")
 	expect_contains("args:café €\n")
 	# In compatibility mode text is Windows-1252 in every part of the runtime, also in those that come from its library and not
-	# from the sources built with the program: GetEnv$ (the library) gives € as the byte 128, which Asc (built with the program)
-	# reads as 128, in each mode of building the runtime.
-	file(WRITE "${WORK}/compat_text.bb" "e$ = GetEnv(\"BLITZLLVM_TEST_TEXT\")\nPrint \"compat:\" + Len(e) + \",\" + Asc(e)\n")
+	# from the sources built with the program: GetEnv$ (the library) gives € as the byte 128 and Ж, which Windows-1252 lacks, as
+	# ?, which Asc (built with the program) reads as 128 and 63, in each mode of building the runtime. Outside it Asc gives the
+	# Windows-1252 code 128 for € too, and the code point for Ж.
+	file(WRITE "${WORK}/compat_text.bb" "e$ = GetEnv(\"BLITZLLVM_TEST_TEXT\")\nPrint \"compat:\" + Len(e) + \",\" + Asc(e) + \",\" + Asc(Mid(e, 2, 1))\n")
 	foreach(_MODE IN ITEMS cached inline off)
 		foreach(_COMPAT IN ITEMS "" "--compatibility")
 			execute_process(
-				COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=€" "${BLITZCC}" +q ${_COMPAT} --runtime-lto ${_MODE} "${WORK}/compat_text.bb"
+				COMMAND "${CMAKE_COMMAND}" -E env "BLITZLLVM_TEST_TEXT=€Ж" "${BLITZCC}" +q ${_COMPAT} --runtime-lto ${_MODE} "${WORK}/compat_text.bb"
 				WORKING_DIRECTORY "${WORK}"
 				RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
 			)
 			expect_ok()
 			if(_COMPAT)
-				expect_contains("compat:1,128\n")
+				expect_contains("compat:2,128,63\n")
 			else()
-				expect_contains("compat:1,8364\n")
+				expect_contains("compat:2,128,1046\n")
 			endif()
 		endforeach()
 	endforeach()

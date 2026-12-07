@@ -1567,12 +1567,12 @@ namespace bb::gui {
 				if (((c < 32) && (c != 9)) || ((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
 					continue;
 				}
-				int code = int(c); // What the gadget's event tells: the character as the program has it.
-				if (bb_text_compatibility()) {
-					code = bb_1252_from_codepoint(c);
-					if (code < 0) {
+				int code = bb_1252_from_codepoint(c); // What the gadget's event tells: the character as Asc gives it.
+				if (code < 0) {
+					if (bb_text_compatibility()) {
 						continue;
 					}
+					code = int(c);
 				}
 				n += int(bb_text_encode(c, out + n));
 				last_char = code;

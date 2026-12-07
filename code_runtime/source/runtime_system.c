@@ -84,7 +84,7 @@ uint16_t* bb_text_to_utf16(const char* text, size_t length)
 			wide[n++] = (uint16_t)(0xD800 + (c >> 10));
 			wide[n++] = (uint16_t)(0xDC00 + (c & 0x3FF));
 		} else {
-			wide[n++] = (uint16_t)c; // U+DC80 to U+DCFF, the bytes that are not UTF-8, stay lone surrogates.
+			wide[n++] = (uint16_t)c;
 		}
 	}
 	wide[n] = 0;
