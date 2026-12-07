@@ -6,6 +6,18 @@
 // block is named after its set and binding (bb_u<set>_<binding>_), as the backend finds blocks by name.
 #define BB_OPENGL 1
 
+// The number of the instance counts from the first instance of the draw, as on Vulkan: with ARB_shader_draw_parameters the driver says
+// where the draw starts, without it the backend sets the uniform SPIRV_Cross_BaseInstance (the name that the old shaders have too).
+#ifdef BB_VERTEX
+#ifdef GL_ARB_shader_draw_parameters
+#extension GL_ARB_shader_draw_parameters : enable
+#define BB_INSTANCE_ID (gl_InstanceID + gl_BaseInstanceARB)
+#else
+uniform int SPIRV_Cross_BaseInstance;
+#define BB_INSTANCE_ID (gl_InstanceID + SPIRV_Cross_BaseInstance)
+#endif
+#endif
+
 #define BB_UNIT_0_0 0
 #define BB_UNIT_0_1 1
 #define BB_UNIT_0_2 2
@@ -37,4 +49,15 @@
 #define BB_PUSH_CONSTANTS layout(std140) uniform bb_push_f {
 #endif
 
+// A storage block is named after its set and binding too (bb_b<set>_<binding>_).
+#define BB_BUFFER_FLOAT4(name_, set_, place_) layout(std430) readonly buffer bb_b##set_##_##place_##_ { float4 name_[]; };
+// OpenGL has no specialization constants: the backend puts the value of each in a define (SPIRV_CROSS_CONSTANT_ID_<id>, as for the old
+// shaders) after the version line.
+#define BB_CONSTANT(type_, name_, id_, default_) const type_ name_ = SPIRV_CROSS_CONSTANT_ID_##id_;
+
 #define BB_VERTEX_ID gl_VertexID
+
+// The backend enables as many clip distances as BB_CLIP_PLANES says (it reads the defines of the shader).
+#if defined(BB_CLIP_PLANES) && defined(BB_VERTEX)
+out float gl_ClipDistance[BB_CLIP_PLANES];
+#endif

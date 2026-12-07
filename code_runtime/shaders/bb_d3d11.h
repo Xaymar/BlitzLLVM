@@ -57,6 +57,40 @@
 #define BB_FETCH(t, xy, lod) t.Load(int3(xy, lod))
 #define BB_FETCH_MS(t, xy, index) t.Load(xy, index)
 
+// A read-only buffer of float4: a raw buffer (ByteAddressBuffer), the view that the backend makes of every buffer.
+#define BB_BUFFER_FLOAT4(name_, set_, place_) ByteAddressBuffer name_ : register(BB_REG(t, set_, place_));
+#define BB_LOAD_FLOAT4(buffer_, index_) asfloat(buffer_.Load4(uint(index_) * 16u))
+
+// The specialization constants of Vulkan (see bb_glsl.h) are the members of a constant buffer at b12, each in the 4 bytes at 4 * id,
+// which the backend fills when it makes a pipeline. The defaults are not used.
+#define BB_PACK_0 c0.x
+#define BB_PACK_1 c0.y
+#define BB_PACK_2 c0.z
+#define BB_PACK_3 c0.w
+#define BB_PACK_4 c1.x
+#define BB_PACK_5 c1.y
+#define BB_PACK_6 c1.z
+#define BB_PACK_7 c1.w
+#define BB_PACK_8 c2.x
+#define BB_PACK_9 c2.y
+#define BB_PACK_10 c2.z
+#define BB_PACK_11 c2.w
+#define BB_PACK_12 c3.x
+#define BB_PACK_13 c3.y
+#define BB_PACK_14 c3.z
+#define BB_PACK_15 c3.w
+#define BB_PACK_16 c4.x
+#define BB_PACK_17 c4.y
+#define BB_PACK_18 c4.z
+#define BB_PACK_19 c4.w
+#define BB_PACK_20 c5.x
+#define BB_PACK_21 c5.y
+#define BB_PACK_22 c5.z
+#define BB_PACK_23 c5.w
+#define BB_CONSTANTS_BLOCK cbuffer bb_constants : register(b12) {
+#define BB_CONSTANT(type_, name_, id_, default_) type_ name_ : packoffset(BB_PACK_##id_);
+#define BB_END_CONSTANTS };
+
 #define BB_UNIFORM_BLOCK(set_, place_) cbuffer bb_u##set_##_##place_##_ : register(BB_REG(b, set_, place_)) {
 // The push constants: a constant buffer that the backend fills before a draw (b13; b12 holds the specialization constants of Vulkan).
 #define BB_PUSH_CONSTANTS cbuffer bb_push : register(b13) {
@@ -70,11 +104,36 @@
 #define BB_IO_TARGET_MEMBER(type_, name_, location_) type_ name_ : SV_Target##location_;
 #define BB_IO_COPY_IN(type_, name_, location_) name_ = bb_input.name_;
 #define BB_IO_COPY_OUT(type_, name_, location_) bb_output.name_ = name_;
+#define BB_FLAT_VARIABLE(type_, name_, location_) static type_ name_;
+#define BB_FLAT_MEMBER(type_, name_, location_) nointerpolation type_ name_ : TEXCOORD##location_;
+#define BB_FLAT_COPY_IN(type_, name_, location_) name_ = bb_input.name_;
+#define BB_FLAT_COPY_OUT(type_, name_, location_) bb_output.name_ = name_;
+// The number of the instance is an input of its own (BBINSTANCE), which the backend fills with the numbers from the first instance of
+// the draw on (it sees in the reflection of the shader that it has the input).
+#define BB_INSTANCE_VARIABLE static int bb_instance_id;
+#define BB_INSTANCE_MEMBER uint bb_instance_id : BBINSTANCE;
+#define BB_INSTANCE_COPY_IN bb_instance_id = int(bb_input.bb_instance_id);
+#define BB_INSTANCE_ID bb_instance_id
+// The clip distances (see bb_glsl.h) are outputs SV_ClipDistance0 (4) and SV_ClipDistance1 (2).
+#if defined(BB_CLIP_PLANES) && defined(BB_VERTEX)
+#if BB_CLIP_PLANES != 6
+#error "The Direct3D 11 prelude has outputs for 6 clip distances."
+#endif
+static float bb_clip_distance[6];
+#define BB_CLIP_DISTANCE bb_clip_distance
+#define BB_CLIP_MEMBERS float4 bb_clip_0 : SV_ClipDistance0; float2 bb_clip_1 : SV_ClipDistance1;
+#define BB_CLIP_COPY_OUT \
+	bb_output.bb_clip_0 = float4(bb_clip_distance[0], bb_clip_distance[1], bb_clip_distance[2], bb_clip_distance[3]); \
+	bb_output.bb_clip_1 = float2(bb_clip_distance[4], bb_clip_distance[5]);
+#else
+#define BB_CLIP_MEMBERS
+#define BB_CLIP_COPY_OUT
+#endif
 #ifdef BB_VERTEX
 #define BB_STAGE_IO \
 	BB_VERTEX_INPUTS(VARIABLE) BB_VARYINGS(VARIABLE) static float4 bb_position; static int bb_vertex_id; \
 	struct bb_stage_input { BB_VERTEX_INPUTS(MEMBER) uint bb_vertex_id : SV_VertexID; }; \
-	struct bb_stage_output { BB_VARYINGS(MEMBER) float4 bb_position : SV_Position; };
+	struct bb_stage_output { BB_VARYINGS(MEMBER) float4 bb_position : SV_Position; BB_CLIP_MEMBERS };
 // Clip space has Y down on Vulkan and up on Direct3D: the position is written with Y turned around, so that the viewport, the winding of
 // the pipelines and the pictures stay what they are on Vulkan.
 #define BB_MAIN \
@@ -88,6 +147,7 @@
 		bb_stage_output bb_output; \
 		BB_VARYINGS(COPY_OUT) \
 		bb_output.bb_position = float4(bb_position.x, -bb_position.y, bb_position.z, bb_position.w); \
+		BB_CLIP_COPY_OUT \
 		return bb_output; \
 	} \
 	void bb_main()

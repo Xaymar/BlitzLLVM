@@ -47,6 +47,15 @@
 
 #define BB_END_BLOCK };
 
+// A read-only buffer of float4 (BB_BUFFER_FLOAT4(name, set, binding), in the backend files) and one float4 of it.
+#define BB_LOAD_FLOAT4(buffer_, index_) buffer_[index_]
+
+// The specialization constants of Vulkan: numbers that a pipeline sets when it is made, which the compiler then treats as constants.
+// BB_CONSTANTS_BLOCK BB_CONSTANT(type, name, id, default) ... BB_END_CONSTANTS, at the top level. A pipeline that has a shader with
+// constants gives them all (pipeline_desc::has_constants): only Vulkan uses the defaults.
+#define BB_CONSTANTS_BLOCK
+#define BB_END_CONSTANTS
+
 // The inputs and outputs of the stages, which a shader lists with X-macros (each entry: type, name, location):
 // BB_VERTEX_INPUTS (vertex shader), BB_VARYINGS (from the vertex to the fragment shader) and BB_TARGETS (fragment shader). BB_STAGE_IO
 // declares them, after the lists. In the body they are variables of those names. An entry is written BB_IO_##X(type, name, location):
@@ -54,6 +63,11 @@
 // passed as an argument when the call itself comes out of another macro.
 #define BB_IO_IN_DECLARATION(type_, name_, location_) layout(location = location_) in type_ name_;
 #define BB_IO_OUT_DECLARATION(type_, name_, location_) layout(location = location_) out type_ name_;
+// A varying that is not interpolated (the value of the first vertex of the triangle) is written BB_FLAT_##X(type, name, location).
+#define BB_FLAT_IN_DECLARATION(type_, name_, location_) layout(location = location_) flat in type_ name_;
+#define BB_FLAT_OUT_DECLARATION(type_, name_, location_) layout(location = location_) flat out type_ name_;
+// A vertex shader that reads the number of its instance (BB_INSTANCE_ID) lists BB_INSTANCE_##X among its inputs.
+#define BB_INSTANCE_IN_DECLARATION
 #ifdef BB_VERTEX
 #define BB_STAGE_IO BB_VERTEX_INPUTS(IN_DECLARATION) BB_VARYINGS(OUT_DECLARATION)
 #endif
@@ -63,6 +77,9 @@
 
 // The position that a vertex shader writes, in the clip space of Vulkan (Y down; the D3D11 prelude turns it around).
 #define BB_POSITION gl_Position
+// With BB_CLIP_PLANES defined (to 6, in the defines of the shader) a vertex shader writes BB_CLIP_DISTANCE[0 to 5], the distances to the
+// planes that cut away what is below 0 (the backend files declare them).
+#define BB_CLIP_DISTANCE gl_ClipDistance
 // The position of a pixel in a fragment shader: its center in pixels from the top left corner, xy only.
 #define BB_FRAG_COORD gl_FragCoord
 
