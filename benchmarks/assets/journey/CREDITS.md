@@ -20,7 +20,7 @@ From the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sampl
 |---|---|---|
 | `chair.glb` | Khronos glTF Sample Assets, SheenChair | Eric Chadwick |
 | `table.glb`, `barrel.glb`, `smallbarrel.glb`, `beer.glb`, `booth_food2.glb`, `booth_wear.glb`, `booth_game.glb`, `tavern.glb`, `cart.glb`, `lamp.glb`, `flags.glb`, `signpost.glb` | [Polygonal Mind CC0 models](https://github.com/ToxSam/cc0-models-Polygonal-Mind), Medieval Fair | Polygonal Mind |
-| `tree1.glb`, `tree2.glb`, `tree3.glb`, `bush1.glb`, `bush2.glb`, `rock.glb`, `log.glb`, `mushroom.glb`, `flower.glb`, `root.glb` | Polygonal Mind CC0 models, Momus Park | Polygonal Mind |
+| `log.glb`, `mushroom.glb`, `root.glb` | Polygonal Mind CC0 models, Momus Park | Polygonal Mind |
 | `column.glb`, `jar1.glb`, `jar2.glb`, `door.glb`, `coins.glb`, `gem.glb` | Polygonal Mind CC0 models, Tomb Chaser | Polygonal Mind |
 
 From [Poly Haven](https://polyhaven.com) (CC0, scanned models with normal maps):
