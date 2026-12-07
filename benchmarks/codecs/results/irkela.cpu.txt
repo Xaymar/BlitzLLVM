@@ -1,0 +1,6 @@
+CPU: AMD Ryzen 9 7940HS w/ Radeon 780M Graphics
+Power: AC (PowerLineStatus Online, battery 100%, charging)
+Power plan: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)
+OS: Windows 10 Pro 10.0.19045
+Compiler: llvm-mingw 20261020 (clang 23.1.4), x86_64-w64-mingw32, Release
+ISA-L excluded (levels 1-3 hang with llvm-mingw 20261020)
