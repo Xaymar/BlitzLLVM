@@ -156,7 +156,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | What | BlitzLLVM | Compatibility mode |
 | --- | --- | --- |
 | Lights | Up to 127 per camera, every draw lit by its best eight. | 8 lights in total, like the hardware lights of the original: the first eight in the order of the entity tree ([#1018](https://github.com/Xaymar/BlitzLLVM/pull/1018)). |
-| Vertices | More than 65535 per surface. | A surface stops at 65535, like the original. |
+| Vertices | More than 65535 per surface. | A surface stops at 65535, like the original: AddVertex or AddMesh past that is a runtime error ([#1019](https://github.com/Xaymar/BlitzLLVM/pull/1019)). |
 | 3D colors | The ambient light (also of a BSP) and the clear and fog colors of a camera are floats from 0 to 255. | Cut to 8-bit integers like the original (`int(r / 255 * 255)`), [#1014](https://github.com/Xaymar/BlitzLLVM/pull/1014). Vertex colors are whole steps already (RGBA8, docs/Vertex-Format.md); brush, entity and light colors were floats in the original too. |
 | Masked textures | Alpha tested like the original in every mode since #926 (`alpha > int(128 * EntityAlpha)`, 0 with `EntityFX 32`); the mip levels keep the alpha coverage (#940), so far texels stay. | Mip levels averaged like the original (`ddUtil::buildMipMaps`), so sparse texels fade in the distance ([#1016](https://github.com/Xaymar/BlitzLLVM/pull/1016)). |
 | Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original between the levels (to be measured on a physical machine). |
