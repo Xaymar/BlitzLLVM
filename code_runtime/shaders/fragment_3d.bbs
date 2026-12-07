@@ -71,18 +71,19 @@ BB_TEXTURE2D(bb_moment_powers, 4, 4)
 // What the pipeline is: whether it dithers (0), the limits of a color (6 and 7: 0 and 1, but wider for a target of half precision floats),
 // the step of the noise for red, green and blue (8 to 10: 255 / the largest value of the channel, 1 unless the buffer has fewer than 8 bits),
 // whether the target is a Graphics of depth 8 (11), the levels of the Bayer pattern of DitherMode 1 (12, 0 for noise), what the multiplied
-// color is scaled by for OIT (20, 2 for multiply twice), and whether the draws have texture layers (21).
+// color is scaled by for OIT (20, 2 for multiply twice), and whether the draws have texture layers (21). The three that turn large parts
+// on are switches, which Direct3D 11 compiles in as well: most pipelines have them off.
+BB_SWITCH(bb_dither, 0, false)
+BB_SWITCH(bb_palette, 11, false)
+BB_SWITCH(bb_layers_on, 21, true)
 BB_CONSTANTS_BLOCK
-	BB_CONSTANT(bool, bb_dither, 0, false)
 	BB_CONSTANT(float, bb_color_low, 6, 0.0)
 	BB_CONSTANT(float, bb_color_high, 7, 1.0)
 	BB_CONSTANT(float, bb_scale_r, 8, 1.0)
 	BB_CONSTANT(float, bb_scale_g, 9, 1.0)
 	BB_CONSTANT(float, bb_scale_b, 10, 1.0)
-	BB_CONSTANT(bool, bb_palette, 11, false)
 	BB_CONSTANT(float, bb_bayer_levels, 12, 0.0)
 	BB_CONSTANT(float, bb_multiply, 20, 1.0)
-	BB_CONSTANT(bool, bb_layers_on, 21, true)
 BB_END_CONSTANTS
 
 #include "dither.bbs"

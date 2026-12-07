@@ -264,6 +264,11 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - `tools/generate_shaders.py` and `shaders.inc` are gone, since nothing is left in them. The compute shaders of poses (`pose.inc`) and the
   translation for OpenGL and Direct3D 11 stay until step 7.
 - Constants 1 to 5 (the factors of the blend mode) are still set by the pipelines, but no shader reads them.
+- Switches: `BB_SWITCH(name, id, default)` is a bool constant of the pipeline that Direct3D 11 compiles in too, where `BB_CONSTANT`
+  stays a value of a constant buffer. The backend finds the switches in the text of a shader and compiles a version for each set of
+  values that a pipeline needs, the first time it needs it (with `BB_SWITCH_<id>` defined as `true` or `false`). `fragment_3d.bbs` has
+  three: dither (0), palette (11) and texture layers (21). Without them D3DCompile took about 1 s for each 3D fragment shader on Irkela,
+  most of it for the layers (about 570 ms) and the per-pixel light; its optimization level made no difference.
 
 ## How the RHI changes
 
