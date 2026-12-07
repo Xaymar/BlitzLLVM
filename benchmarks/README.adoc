@@ -663,9 +663,10 @@ and whole scenes drawn on top of each other. The segments are still timed one by
 |===
 | Segment | What it does
 
-| `galaxy` | The galaxy map: tens of thousands of stars in a bulge and two arms on a flat rotation curve, a dwarf galaxy passing
-through, star clusters pulling at each other (N-body, all pairs), nebulae; all quads of one surface rebuilt every frame. A route is plotted
-over named systems, then the jump drive: the ship drops into the star system.
+| `galaxy` | The galaxy map: tens of thousands of stars in a bulge and a thick disc with two arms on a flat rotation curve, a dwarf
+galaxy passing through, star clusters pulling at each other (N-body, all pairs), nebulae; all quads of one surface rebuilt every frame.
+Time slows down as the camera closes in on the star of the journey. A route is plotted over named systems, then the jump drive: dust
+streaks past while the star system grows ahead. Around everything a sky of faint stars, distant spiral galaxies and nebula clouds.
 | `system` | The star system on a layer of its own (1 unit = 100 km): five planets and their moons on Kepler orbits (solved with
 Newton's method every frame), each with four levels of detail by its size on the screen, clouds, an atmosphere and rings, an asteroid
 belt of quads. The galaxy stays in the sky (its own layer, as a sky: a sixteenth of the stars updated per frame). The ship crosses the
@@ -674,20 +675,25 @@ player mines the rocks ahead with a laser (`LinePick`).
 | `battle` | A fleet battle: fighters, frigates and two capital ships of two sides jump in and out (streamed), steer, pick targets,
 fire beams (`LinePick` against spheres and the polygons of the big ships) and collide with the capital ships (ellipsoid to polygons);
 flashes and explosions are particles, every ship has levels of detail. The HUD brackets the nearest enemies.
-| `approach` | Cruise to the planet Arden, which grows ahead until it fills the screen, past an orbital station with a turning ring
-and freighter traffic.
-| `landing` | Into the atmosphere: the sky fades in over the space layers (switched off once it hides them), the ground streams in
-as a quadtree of chunks (82 km across, eight levels down to 320 m, skirts against cracks, a budget of chunks built per frame), clouds in
-chunks of 8 km, heat on the hull.
-| `flyover` | Low and fast over the ground: the finest chunks stream in and out under the ship with trees and rocks scattered on them.
-| `city` | Lights on the horizon, then a city in chunks of 640 m (far and near levels of detail) with towers, cars and walkers, down onto
-the landing pad.
+| `approach` | Cruise towards the planet Arden, which grows ahead until it fills the screen (a layer of its own, 1 unit = 1 km: a cube
+sphere coloured like the ground below, clouds, the glow of the air at its rim), past an orbital station with a turning ring and freighter
+traffic.
+| `landing` | Down a long glide into the atmosphere: the dusk sky fades in over the space layers (switched off once it hides them),
+the ground streams in as a quadtree of chunks (82 km across, eleven levels down to 80 m, skirts against cracks, a budget of chunks built
+per frame), eight layers of clouds (one plain, the others thinned by noise further out, as Stranded 2.5 fakes volumetric clouds), heat
+on the hull.
+| `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks,
+cards of trees further out, grass and flowers under the ship; vapour trails off the wing tips.
+| `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 640 m (far and near levels of detail): towers of tiers and
+podiums, arcologies a kilometre high, neon bands and signs, lit windows, searchlights, smog, hover traffic on sky lanes and walkers on
+the plaza, down onto the landing pad.
 |===
 
 Every segment shows the ship from behind with a reflection (a cube map, one face rendered per frame), the engine flames and the HUD
-of `journey_ui.bi` (bars, radar, quests, the galaxy map, the inventory), and is post-processed as the RPG is. The layers are cameras
+trails (ribbons rebuilt every frame), dust streaking past in space, and the HUD of `journey_ui.bi` (tapes of speed and height,
+bars of cells, radar, corner brackets, quests, the galaxy map, the inventory), and is post-processed as the RPG is. The layers are cameras
 of one `RenderWorld`: the galaxy layer clears the frame, the system layer and the local one (1 unit = 1 m) only clear the depth, and
-the far layers turn with the local camera.
+the far layers turn with the local camera. Over Arden a fourth layer (the orbit, 1 unit = 1 km) shows the planet itself.
 
 [source,sh]
 ----
