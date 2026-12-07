@@ -51,8 +51,8 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 	BB_IO_##X(float4, v_color, 1)             \
 	BB_IO_##X(float4, v_depth, 2)             \
 	BB_FLAT_##X(float4, v_color_flat, 3)      \
-	BB_IO_##X(float3, v_specular, 4)          \
-	BB_FLAT_##X(float3, v_specular_flat, 5)   \
+	BB_IO_##X(float, v_specular, 4)           \
+	BB_FLAT_##X(float, v_specular_flat, 5)    \
 	BB_FLAT_##X(float4, v_mask, 6)            \
 	BB_IO_##X(float4, v_look, 7)              \
 	BB_FLAT_##X(float4, v_soft, 8)            \
@@ -63,14 +63,15 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 	BB_FLAT_##X(float4, v_layers, 13)         \
 	BB_IO_##X(float4, v_uvs, 14)
 // v_uv: the coordinates of the first texture. v_color (and v_color_flat for flat shading): the lit color. v_depth: the depth along the
-// view axis (x) and the world position (yzw), for the fog. v_specular (_flat): the highlight. v_mask: entity vector 6. v_look: where a
+// view axis (x) and the world position (yzw), for the fog. v_specular (_flat): the highlight, which is white. v_mask: entity vector 6. v_look: where a
 // cube map looks, and the inset of a face (0 if no cube map). v_soft: entity vector 10, z made the place of the entity. v_normal, v_params
 // and v_lights: what the fragment shader needs to light with EntityLighting 1 (v_per_pixel 1). v_layers: entity vector 11. v_uvs: both
 // sets of coordinates as the mesh has them, for the texture layers.
 
 // One light of the table (place) on a point: adds the color it gives to lighting and the highlight it leaves to specular. world: the world
-// position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight.
-void bb_one_light(int place, float3 world, float3 n, float3 view, float power, inout float3 lighting, inout float3 specular)
+// position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight. The lights
+// leave a white highlight, so it is one number.
+void bb_one_light(int place, float3 world, float3 n, float3 view, float power, inout float3 lighting, inout float specular)
 {
 	float4 lp          = scene_light_position[place];
 	float4 lc          = scene_light_color[place];
@@ -95,15 +96,15 @@ void bb_one_light(int place, float3 world, float3 n, float3 view, float power, i
 	halfway          = halfway * (1.0 / max(length(halfway), 1e-4));
 	float  ndoth     = max(dot(n, halfway), 1e-4);
 	float  highlight = pow(ndoth, power) * step(1e-6, ndotl) * attenuation;
-	specular         = specular + float3(highlight, highlight, highlight);
+	specular         = specular + highlight;
 }
 
 // The lighting of a point the way Blitz3D (Direct3D 7, fixed function) does: the ambient light plus the eight lights of the entity (slots:
 // entity vector 9), and the highlight they leave. params is entity vector 4 (fullbright in x, shininess in w).
-void bb_light(float3 world, float3 n, float3 eye, float4 params, float4 slots, out float3 lighting, out float3 specular)
+void bb_light(float3 world, float3 n, float3 eye, float4 params, float4 slots, out float3 lighting, out float specular)
 {
 	lighting          = scene_ambient.xyz;
-	specular          = float3(0.0, 0.0, 0.0);
+	specular          = 0.0;
 	float3 to_eye     = eye - world;
 	float3 view       = to_eye * (1.0 / max(length(to_eye), 1e-4));
 	float  shininess  = params.w;

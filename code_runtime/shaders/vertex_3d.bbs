@@ -76,7 +76,7 @@ BB_MAIN
 	// first vertex.
 	float3 eye      = scene_eye.xyz;
 	float3 lighting = float3(1.0, 1.0, 1.0);
-	float3 specular = float3(0.0, 0.0, 0.0);
+	float  specular = 0.0;
 	if (!(extra.w > 0.5) || (mask.z > 0.5)) {
 		bb_light(world, n, eye, params, slots, lighting, specular);
 	}

@@ -200,7 +200,7 @@ BB_MAIN
 	// The third value of the mask asks for flat shading: the color of the first vertex of the triangle.
 	float  flat_shaded = mask.z;
 	float4 color       = v_color + (v_color_flat - v_color) * flat_shaded;
-	float3 specular    = v_specular + (v_specular_flat - v_specular) * flat_shaded;
+	float  specular    = v_specular + (v_specular_flat - v_specular) * flat_shaded;
 	float3 world       = v_depth.yzw;
 
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
@@ -232,7 +232,7 @@ BB_MAIN
 	// EntityLighting 1: the lights are applied here instead of in the vertex shader, which left the color unlit (flat shaded entities
 	// are lit by their first vertex as before). The color is limited as the vertex shader does it.
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
-	float3 pixel_spec  = float3(0.0, 0.0, 0.0);
+	float  pixel_spec  = 0.0;
 	if ((v_per_pixel > 0.5) && (flat_shaded < 0.5)) {
 		bb_light(world, bent_unit, scene_eye.xyz, v_params, v_lights, pixel_light, pixel_spec);
 	}
@@ -290,7 +290,7 @@ BB_MAIN
 		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, unit, world, eye, v_uvs, lows, highs);
 	}
 	// The highlight of the lights is added to what the textures made of the color.
-	rgb = rgb + specular;
+	rgb = rgb + float3(specular, specular, specular);
 
 #if BB_CUTOUT
 	// Pixels that are less solid than the first value of the mask are not drawn at all, which is what makes leaves and fences work with depth.
