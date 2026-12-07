@@ -12,7 +12,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Banks](BlitzBasic-Banks) (17): Raw memory blocks you can peek, poke and pass to libraries.
 * [Buffers and Pixels](BlitzBasic-Buffers-and-Pixels) (20): Drawing targets, locking and reading or writing single pixels.
 * [Clipboard](BlitzBasic-Clipboard) (2): Copying text to and from the clipboard of the system.
-* [Display](BlitzBasic-Display) (50): Opening a graphics mode, listing drivers, displays and modes, gamma and video memory.
+* [Display](BlitzBasic-Display) (51): Opening a graphics mode, listing drivers, displays and modes, gamma and video memory.
 * [Drawing](BlitzBasic-Drawing) (14): Colors, shapes, text positioning and the viewport.
 * [Files](BlitzBasic-Files) (19): Opening, reading, writing and listing files and directories.
 * [Fonts and Text](BlitzBasic-Fonts-and-Text) (12): Loading fonts and measuring or printing text.
