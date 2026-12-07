@@ -15,6 +15,7 @@ Include "<entity.bb>"
 Graphics3D 640, 480, 32, BB_GRAPHICS_WINDOWED ; 640x480, 32 bit, Windowed
 SetBuffer BackBuffer() ; An old habit from BlitzBasic and Blitz3D where this was actually necessary.
 Dither 0 ; We don't want dithering right now, we'll look into that later.
+AntiAlias 0 ; Off for everything, each camera says what it wants with CameraAntiAlias instead.
 
 Local Scene = CreateScene() ; Create the necessary scene to showcase this effect.
 
@@ -25,6 +26,7 @@ CameraRange Camera, 0.1, 65535.
 CameraFogMode Camera, 2
 CameraFogColor Camera, 51, 155, 255
 CameraFogRange Camera, 1., 128.
+CameraAntiAlias Camera, 0 ; Only this camera gets anti-aliasing, so the zoom below stays untouched.
 
 ; Now we just need something to showcase the effect, how about a Cube?
 Local Cube = CreateCube()
@@ -46,15 +48,15 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 
 	; Lets add some toggles so we can showcase each variant.
 	If (KeyHit(BB_KEY_KP_1) Or KeyHit(BB_KEY_1)) ; Either 1 (Numpad or Number Row)
-		AntiAlias 0 ; No Anti-Aliasing
+		CameraAntiAlias Camera, 0 ; No Anti-Aliasing
 		HasSaved = False
 		AntiAliasText = "Off"
 	ElseIf (KeyHit(BB_KEY_KP_2) Or KeyHit(BB_KEY_2)) ; Either 2 (Numpad or Number Row)
-		AntiAlias 1 ; SMAA
+		CameraAntiAlias Camera, 1 ; SMAA
 		HasSaved = False
 		AntiAliasText = "SMAA"
 	ElseIf (KeyHit(BB_KEY_KP_3) Or KeyHit(BB_KEY_3)) ; Either 3 (Numpad or Number Row)
-		AntiAlias 2 ; SMAA T2x
+		CameraAntiAlias Camera, 2 ; SMAA T2x
 		HasSaved = False
 		AntiAliasText = "SMAA T2x"
 	EndIf
