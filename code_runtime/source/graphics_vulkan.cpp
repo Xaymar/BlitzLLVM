@@ -1709,9 +1709,9 @@ namespace bb::rhi::vulkan {
 		for (auto& built : object.built) {
 			vkDestroyPipeline(gfx::vkd.device, built.second.pipeline, nullptr);
 		}
-		object.built.clear();
-		object.recipe = nullptr;
-		object.alive  = false;
+		// All of it, like OpenGL and Direct3D 11 do: a pipeline made later gets this slot, and must not take over that this one was fixed
+		// (built for no format) or what it knew of depth.
+		object = gfx::pipeline_object();
 	}
 
 	void destroy_pipelines()
