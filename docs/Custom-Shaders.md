@@ -70,6 +70,24 @@ float4 bb_user_fragment(BB_FragmentData f)
   built-in vertex shader.
 - `bb_user_fragment` gets the interpolated data (world and view position, normal, vertex colour, the per-vertex lighting the built-in
   shader computed, uv sets, screen position, front face) and returns a colour. Leaving it out keeps the built-in fragment shader.
+- **From the vertex to the fragment function.** A shader that only animates vertices passes nothing by hand: the built-in varyings are
+  made from the vertex after `bb_user_vertex` changed it, so the fragment side (built-in or `bb_default_fragment`) lights, textures and
+  fogs the moved vertex. For values of its own, a shader lists them once, and the runtime adds them to the varyings of both stages:
+
+  ```hlsl
+  BB_USER_VARYINGS(X)
+      X(float,  sway, 0)     // interpolated across the triangle
+      X(float4, tint, 1)
+  BB_USER_FLAT(X)
+      X(float4, id, 0)       // the value of the first vertex, not interpolated
+  BB_END_USER_VARYINGS
+
+  void bb_user_vertex(inout BB_VertexData v) { v.out.sway = ...; v.out.tint = ...; }
+  float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f) * f.in.tint; }
+  ```
+
+  They become locations after the 15 built-in ones (`BB_IO_` and `BB_FLAT_` entries as in `scene_3d.bbs`), and the device limit from
+  "Vertex attributes" applies. A user varying that the vertex function never writes is zero.
 - `bb_default_vertex` and `bb_default_fragment` are the built-in shaders as functions, so a shader that only tints or adds to the normal
   look is three lines. Smaller helpers (`bb_layer(i, uv)`, `bb_light(i)`, `bb_fog(color, f)`, `bb_lighting(f)` for per-pixel lighting)
   are documented in the wiki next to the commands.
