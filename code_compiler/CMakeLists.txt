@@ -239,7 +239,7 @@ function(blitz_install_licenses DESTINATION)
 	install(DIRECTORY "${_ROOT}/third_party/glslang/LICENSES/" DESTINATION "${DESTINATION}/glslang/LICENSES" ${ARGN})
 	install(FILES "${_ROOT}/third_party/VulkanMemoryAllocator/LICENSE.txt" DESTINATION "${DESTINATION}/VulkanMemoryAllocator" ${ARGN})
 	# The shaders and lookup textures of AntiAlias (tools/generate_smaa.py).
-	install(FILES "${_ROOT}/tools/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
+	install(FILES "${_ROOT}/code_runtime/shaders/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
 	foreach(_DIRECTORY IN LISTS BLITZRT_LICENSES)
 		install(DIRECTORY "${_DIRECTORY}/" DESTINATION "${DESTINATION}" ${ARGN})
 	endforeach()

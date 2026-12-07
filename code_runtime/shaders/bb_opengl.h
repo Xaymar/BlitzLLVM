@@ -30,6 +30,7 @@
 #define BB_UNIFORM_BLOCK(set_, place_) layout(std140) uniform bb_u##set_##_##place_##_ {
 // All push constant blocks of a program read one buffer (std140, so the members have the offsets they have on Vulkan as long as they are
 // scalars and vectors). The blocks of the stages have names of their own, as they need not hold the same members.
+// Their members share one namespace in the linked program, so a shader whose stages both read a member names it differently in each.
 #ifdef BB_VERTEX
 #define BB_PUSH_CONSTANTS layout(std140) uniform bb_push_v {
 #else
