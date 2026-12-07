@@ -250,6 +250,26 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   - `BB_CLIP_DISTANCE[i]`: `gl_ClipDistance`, or `SV_ClipDistance0` (4) and `SV_ClipDistance1` (2) on Direct3D 11. The OpenGL backend
     enables as many as `BB_CLIP_PLANES` in the defines says, since the prelude names `gl_ClipDistance` either way.
 
+## As built in step 6
+
+- `fragment_3d.bbs` is the whole 3D fragment family. Its variants are defines: `BB_CUTOUT 0` for the solid shader, and `BB_OIT` 1 to 5 for
+  the passes of order-independent transparency, with `BB_SLOTS` 4 or 8 for slots of samples. It includes `scene_3d.bbs`, which now has
+  the texture coordinates (`bb_texture_coordinates`) and cube maps (`bb_cube_sheet_uv`) that the layers share with the vertex shader.
+  It also includes `dither.bbs` and `palette.bbs`, which holds the palette lookup that used to be in `gamma.bbs`.
+- New in the preludes:
+  - `BB_TEXTURE2D_ARRAY(name, set, binding)`: an array texture.
+  - `BB_TEXTURE2D_ARRAY_PARAM(name)` and `BB_TEXTURE_ARG(name)`: an array texture as a function parameter, and passing one. HLSL passes
+    its sampler along.
+  - `BB_SAMPLE_MASK_##X` among the targets, and `BB_SAMPLE_MASK`: `gl_SampleMask[0]`, or `SV_Coverage` on Direct3D 11.
+- `tools/generate_shaders.py` and `shaders.inc` are gone, since nothing is left in them. The compute shaders of poses (`pose.inc`) and the
+  translation for OpenGL and Direct3D 11 stay until step 7.
+- Constants 1 to 5 (the factors of the blend mode) are still set by the pipelines, but no shader reads them.
+- Switches: `BB_SWITCH(name, id, default)` is a bool constant of the pipeline that Direct3D 11 compiles in too, where `BB_CONSTANT`
+  stays a value of a constant buffer. The backend finds the switches in the text of a shader and compiles a version for each set of
+  values that a pipeline needs, the first time it needs it (with `BB_SWITCH_<id>` defined as `true` or `false`). `fragment_3d.bbs` has
+  three: dither (0), palette (11) and texture layers (21). Without them D3DCompile took about 1 s for each 3D fragment shader on Irkela,
+  most of it for the layers (about 570 ms) and the per-pixel light; its optimization level made no difference.
+
 ## How the RHI changes
 
 Today `rhi::shader` is created from SPIR-V words, and the OpenGL and D3D11 backends look their source up by a hash of those words. After

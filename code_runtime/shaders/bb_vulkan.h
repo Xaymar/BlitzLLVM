@@ -7,6 +7,7 @@
 
 #define BB_TEXTURE2D(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2D name_;
 #define BB_TEXTURE2D_MS(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2DMS name_;
+#define BB_TEXTURE2D_ARRAY(name_, set_, place_) layout(set = set_, binding = place_) uniform sampler2DArray name_;
 // A uniform block (BB_UNIFORM_BLOCK(set, binding) members BB_END_BLOCK). Its members are read by their names.
 #define BB_UNIFORM_BLOCK(set_, place_) layout(std140, set = set_, binding = place_) uniform bb_u##set_##_##place_##_ {
 // The push constants of the stage. A shader whose part of them does not start at 0 fills what comes before with members it does not read.
@@ -14,6 +15,7 @@
 
 #define BB_BUFFER_FLOAT4(name_, set_, place_) layout(std430, set = set_, binding = place_) readonly buffer bb_b##set_##_##place_##_ { float4 name_[]; };
 #define BB_CONSTANT(type_, name_, id_, default_) layout(constant_id = id_) const type_ name_ = default_;
+#define BB_SWITCH(name_, id_, default_) layout(constant_id = id_) const bool name_ = default_;
 
 #define BB_VERTEX_ID gl_VertexIndex
 // The instance, counted from the first instance of the draw (which a draw can start at).

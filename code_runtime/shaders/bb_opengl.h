@@ -39,6 +39,7 @@ uniform int SPIRV_Cross_BaseInstance;
 
 #define BB_TEXTURE2D(name_, set_, place_) layout(binding = BB_UNIT(set_, place_)) uniform sampler2D name_;
 #define BB_TEXTURE2D_MS(name_, set_, place_) layout(binding = BB_UNIT(set_, place_)) uniform sampler2DMS name_;
+#define BB_TEXTURE2D_ARRAY(name_, set_, place_) layout(binding = BB_UNIT(set_, place_)) uniform sampler2DArray name_;
 #define BB_UNIFORM_BLOCK(set_, place_) layout(std140) uniform bb_u##set_##_##place_##_ {
 // All push constant blocks of a program read one buffer (std140, so the members have the offsets they have on Vulkan as long as they are
 // scalars and vectors). The blocks of the stages have names of their own, as they need not hold the same members.
@@ -54,6 +55,7 @@ uniform int SPIRV_Cross_BaseInstance;
 // OpenGL has no specialization constants: the backend puts the value of each in a define (SPIRV_CROSS_CONSTANT_ID_<id>, as for the old
 // shaders) after the version line.
 #define BB_CONSTANT(type_, name_, id_, default_) const type_ name_ = SPIRV_CROSS_CONSTANT_ID_##id_;
+#define BB_SWITCH(name_, id_, default_) const bool name_ = SPIRV_CROSS_CONSTANT_ID_##id_;
 
 #define BB_VERTEX_ID gl_VertexID
 

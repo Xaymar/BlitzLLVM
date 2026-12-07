@@ -35,11 +35,6 @@ float3 bb_unfold_normal(int2 code)
 	return float3(x, y, z) * keep;
 }
 
-float3 bb_to_camera(float3 v)
-{
-	return float3(dot(v, scene_camera_right.xyz), dot(v, scene_camera_up.xyz), dot(v, scene_camera_forward.xyz));
-}
-
 BB_MAIN
 {
 	int    instance = BB_INSTANCE_ID;
@@ -100,25 +95,8 @@ BB_MAIN
 	v_lights            = slots;
 	v_per_pixel         = extra.w;
 
-	// The coordinates of the first texture: the second set if extra.x says so, turned by RotateTexture, then scaled and moved.
-	float2 chosen = in_uv + (in_uv2 - in_uv) * extra.x;
-	float  sine   = extra.y;
-	float  cosine = extra.z + 1.0;
-	chosen        = float2(cosine * chosen.x + sine * chosen.y, cosine * chosen.y - sine * chosen.x);
-	float2 plain  = chosen * uv_place.xy + uv_place.zw;
-	// Environment maps make their own coordinates, as the fixed function pipeline of the original does.
-	float3 normal_camera = bb_to_camera(n);
-	float2 sphere        = float2(0.5 * normal_camera.x + 0.5, 0.5 - 0.5 * normal_camera.y);
-	float  is_sphere     = step(0.5, texgen.x) * (1.0 - step(1.5, texgen.x));
-	float  is_cube       = step(1.5, texgen.x);
-	v_uv                 = plain + (sphere - plain) * is_sphere;
-	float3 incident_raw  = world - eye;
-	float3 incident      = incident_raw * (1.0 / max(length(incident_raw), 1e-4));
-	float3 reflection    = incident - n * (2.0 * dot(n, incident));
-	float3 look          = reflection + (n - reflection) * step(1.5, texgen.y);
-	look                 = look + (incident_raw - look) * step(2.5, texgen.y);
-	look                 = look + (bb_to_camera(look) - look) * texgen.z;
-	v_look               = float4(look, texgen.w * is_cube);
+	// The coordinates of the first texture, and where a cube map looks.
+	v_uv = bb_texture_coordinates(in_uv, in_uv2, uv_place, extra, texgen, n, world, eye, v_look);
 
 	// The texture layers after the first make their coordinates in the fragment shader from both sets, and what the layers are.
 	v_uvs    = float4(in_uv, in_uv2);

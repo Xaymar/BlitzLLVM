@@ -162,7 +162,6 @@ target_sources(blitzrt PRIVATE
 	"source/gui_dialogs.cpp"
 	"source/scene.hpp"
 	"source/font8x8.inc"
-	"source/shaders.inc"
 	"source/smaa.inc"
 	"source/pose.inc"
 )
@@ -251,7 +250,7 @@ if(WIN32)
 		add_custom_command(
 			OUTPUT "${_BYTECODE_DIR}/shaders_d3d11_table.inc"
 			COMMAND "${BLITZLLVM_PYTHON}" "${PROJECT_SOURCE_DIR}/tools/generate_d3d11_table.py" "${_BYTECODE_DIR}/shaders_d3d11_table.inc" "${CMAKE_CURRENT_LIST_DIR}/source"
-			DEPENDS "${PROJECT_SOURCE_DIR}/tools/generate_d3d11_table.py" "${CMAKE_CURRENT_LIST_DIR}/source/shaders.inc" "${CMAKE_CURRENT_LIST_DIR}/source/smaa.inc" "${CMAKE_CURRENT_LIST_DIR}/source/pose.inc" ${_D3D11_MAPS}
+			DEPENDS "${PROJECT_SOURCE_DIR}/tools/generate_d3d11_table.py" "${CMAKE_CURRENT_LIST_DIR}/source/smaa.inc" "${CMAKE_CURRENT_LIST_DIR}/source/pose.inc" ${_D3D11_MAPS}
 			COMMENT "Making the table of the Direct3D 11 shaders"
 			VERBATIM
 		)

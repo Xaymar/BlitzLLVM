@@ -517,7 +517,7 @@ namespace bb::gfx {
 	constexpr bb::rhi::format depth_format = bb::rhi::format::d32f;
 
 	// The lights a camera knows of, which each draw picks eight of (the last place is a light that is off, for what is
-	// left over). Matches MAX_LIGHTS in tools/generate_shaders.py.
+	// left over). Matches BB_MAX_LIGHTS in shaders/scene_3d.bbs.
 	constexpr uint32_t max_lights   = 128;
 	constexpr uint32_t draw_lights  = 8;     // What one draw is lit by.
 	constexpr uint32_t no_light     = max_lights - 1;
@@ -529,7 +529,7 @@ namespace bb::gfx {
 	constexpr uint32_t scene_stride = 6656; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
-	// What the vertex shader reads as the scene: matches the uniform block in tools/generate_shaders.py.
+	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs.
 	struct scene_data {
 		matrix4x4 viewprojection;
 		vector4 ambient;
@@ -561,7 +561,7 @@ namespace bb::gfx {
 		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none.
 	};
 
-	// What a texture layer after the first needs of its own, read by the fragment shader (see declare_layers in generate_shaders.py): the draws that have layers point into a buffer of these.
+	// What a texture layer after the first needs of its own, read by the fragment shader (see bb_layer in shaders/fragment_3d.bbs): the draws that have layers point into a buffer of these.
 	struct layer_data {
 		vector4 uv;     // Scale and offset of the texture coordinates.
 		vector4 extra;  // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
@@ -905,7 +905,7 @@ namespace bb::gfx {
 	void camera_dither_on();
 	/** Whether the noise of Dither moves from picture to picture (DitherTemporal); when not, dither_code() has no shift. */
 	bool dither_temporal();
-	/** Most levels that DitherMode 1 (Bayer) can have: a matrix of 2^levels pixels on a side. Keep in sync with BAYER_MAX_LEVELS in tools/generate_shaders.py. */
+	/** Most levels that DitherMode 1 (Bayer) can have: a matrix of 2^levels pixels on a side. Keep in sync with bb_bayer_offset in shaders/dither.bbs. */
 	constexpr int max_bayer_levels = 8;
 	/** Levels of the Bayer pattern that DitherMode 1 asked for, 0 for Interleaved Gradient Noise (DitherMode 0). */
 	int bayer_levels();
@@ -1041,7 +1041,7 @@ namespace bb::gfx {
 	void list_gpus();
 	void empty_graveyard();
 	void acquire_frame();
-	/** Bindings of a set of a texture: the texture, and the seven layers after it that 3D can read (see MAX_LAYERS in generate_shaders.py). */
+	/** Bindings of a set of a texture: the texture, and the seven layers after it that 3D can read (bb_layer_1 to 7 in shaders/fragment_3d.bbs). */
 	constexpr uint32_t texture_layer_bindings = 8;
 	/** The layers after the first texture that a draw can have. */
 	constexpr uint32_t max_texture_layers = texture_layer_bindings - 1;

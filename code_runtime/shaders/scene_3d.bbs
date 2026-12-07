@@ -23,8 +23,9 @@ BB_UNIFORM_BLOCK(1, 0)
 	float4   scene_light_position[BB_MAX_LIGHTS];
 	float4   scene_light_color[BB_MAX_LIGHTS];
 	float4   scene_light_direction[BB_MAX_LIGHTS];
-	float4   scene_depth_range;    // Near, far and whether orthographic, to turn depth back into distance.
-	float4   scene_bayer;          // The steps of the Bayer pattern of this frame.
+	float4   scene_projection;     // Near, far and whether orthographic (to turn depth back into distance), and w: 0 when the camera does not
+	                               // dither, else 1 plus the shift of the noise of this frame.
+	float4   scene_bayer;          // The steps of the Bayer pattern of this frame (shift x, shift y, step), see bb_bayer_offset.
 	float4   scene_clip_planes[6]; // SetCameraClipPlane, relative to the camera like the world positions; one that is off is 0, 0, 0, 1.
 BB_END_BLOCK
 
@@ -124,4 +125,60 @@ void bb_light(float3 world, float3 n, float3 eye, float4 params, float4 slots, o
 	float fullbright = params.x;
 	lighting         = lighting + (float3(1.0, 1.0, 1.0) - lighting) * fullbright;
 	specular         = specular * (clamp(shininess, 0.0, 1.0) * (1.0 - fullbright));
+}
+
+float3 bb_to_camera(float3 v)
+{
+	return float3(dot(v, scene_camera_right.xyz), dot(v, scene_camera_up.xyz), dot(v, scene_camera_forward.xyz));
+}
+
+// The coordinates one texture is read at: the plain ones (the second set if extra.x says so, turned by RotateTexture, then scaled and
+// moved), or the ones of a sphere map. look gets where a cube map looks, and the inset of a face (0 if the texture is no cube map).
+// uv_place, extra and texgen are entity vectors 5, 7 and 8 (or the layer's own), n the normal in the world (length 1), world the place.
+float2 bb_texture_coordinates(float2 first_uv, float2 second_uv, float4 uv_place, float4 extra, float4 texgen, float3 n, float3 world, float3 eye, out float4 look)
+{
+	float2 chosen = first_uv + (second_uv - first_uv) * extra.x;
+	// RotateTexture: extra.y is the sine and extra.z the cosine minus one, so that a texture that is not turned has zeros.
+	float sine   = extra.y;
+	float cosine = extra.z + 1.0;
+	chosen       = float2(cosine * chosen.x + sine * chosen.y, cosine * chosen.y - sine * chosen.x);
+	float2 plain = chosen * uv_place.xy + uv_place.zw;
+	// Environment maps make their own coordinates, as the fixed function pipeline of the original does.
+	float3 normal_camera = bb_to_camera(n);
+	float2 sphere        = float2(0.5 * normal_camera.x + 0.5, 0.5 - 0.5 * normal_camera.y);
+	float  is_sphere     = step(0.5, texgen.x) * (1.0 - step(1.5, texgen.x));
+	float  is_cube       = step(1.5, texgen.x);
+	float3 incident_raw  = world - eye;
+	float3 incident      = incident_raw * (1.0 / max(length(incident_raw), 1e-4));
+	float3 reflection    = incident - n * (2.0 * dot(n, incident));
+	float3 direction     = reflection + (n - reflection) * step(1.5, texgen.y);
+	direction            = direction + (incident_raw - direction) * step(2.5, texgen.y);
+	direction            = direction + (bb_to_camera(direction) - direction) * texgen.z;
+	look                 = float4(direction, texgen.w * is_cube);
+	return plain + (sphere - plain) * is_sphere;
+}
+
+// A cube map is a sheet of three columns and two rows of faces, in the order of SetCubeFace: -X, +Z, +X, -Z, +Y, -Y. Where look (a
+// direction and the inset of a face, 0 if the texture is no cube map) points to, the place on the sheet; without a cube map it is uv. The
+// face is the one the biggest axis of the direction points to, which gives the same pictures that a cube texture would.
+float2 bb_cube_sheet_uv(float2 uv, float4 look)
+{
+	float  inset   = look.w;
+	float  is_cube = step(1e-6, inset);
+	float3 a       = abs(look.xyz);
+	float  x_major = step(a.y, a.x) * step(a.z, a.x);
+	float  y_major = (1.0 - x_major) * step(a.z, a.y);
+	float  z_major = (1.0 - x_major) - y_major;
+	float3 positive = float3(step(0.0, look.x), step(0.0, look.y), step(0.0, look.z));
+	float3 signs    = positive * 2.0 - float3(1.0, 1.0, 1.0);
+	float  face     = x_major * (2.0 * positive.x) + z_major * (3.0 - 2.0 * positive.z) + y_major * (5.0 - positive.y);
+	float  sc       = x_major * ((0.0 - look.z) * signs.x) + y_major * look.x + z_major * (look.x * signs.z);
+	float  tc       = x_major * (0.0 - look.y) + y_major * (look.z * signs.y) + z_major * (0.0 - look.y);
+	float  major    = max(x_major * a.x + y_major * a.y + z_major * a.z, 1e-6);
+	float  s_face   = clamp(0.5 * (sc / major + 1.0), inset, 1.0 - inset);
+	float  t_face   = clamp(0.5 * (tc / major + 1.0), inset, 1.0 - inset);
+	float  row      = step(3.0, face);
+	float  column   = face - 3.0 * row;
+	float2 sheet    = float2((column + s_face) / 3.0, (row + t_face) / 2.0);
+	return uv + (sheet - uv) * is_cube;
 }

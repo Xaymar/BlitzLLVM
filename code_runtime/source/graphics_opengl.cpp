@@ -680,7 +680,7 @@ namespace bb::gfx {
 		{
 			std::string defines[2];
 			if (constants) {
-				// The numbers of the constants as tools/generate_shaders.py gives them: the vertex shader has the limits, the fragment shader the rest.
+				// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 				add_define(defines[0], 0, constants->limit[0]);
 				add_define(defines[0], 1, constants->limit[1]);
 				add_define(defines[1], 0, constants->dither);
