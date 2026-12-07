@@ -168,7 +168,7 @@ target_sources(blitzrt PRIVATE
 # without them, and so without that backend.
 option(BLITZLLVM_REQUIRE_FXC "Fail instead of building without the Direct3D 11 shaders when fxc is missing on Windows" OFF)
 # The shader sources of code_runtime/shaders, which the backends compile at runtime (docs/Shader-Sources.md), as strings in the runtime.
-file(GLOB _SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/shaders/bb_*.h" "${CMAKE_CURRENT_LIST_DIR}/shaders/*.bbs")
+file(GLOB _SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/shaders/bb_*.h" "${CMAKE_CURRENT_LIST_DIR}/shaders/*.bbs" "${CMAKE_CURRENT_LIST_DIR}/shaders/smaa/*.hlsl")
 add_custom_command(
 	OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc"
 	COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_LIST_DIR}/shaders" "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc" -P "${CMAKE_CURRENT_LIST_DIR}/embed_shaders.cmake"

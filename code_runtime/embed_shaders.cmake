@@ -4,6 +4,7 @@
 
 # Puts the shader sources of code_runtime/shaders into the runtime (docs/Shader-Sources.md): one entry per file, the preludes (bb_*.h)
 # and the shaders (*.bbs), with every #include "file" of a shader replaced by that file, as OpenGL and D3DCompile get the text whole.
+# Included files may be in folders below (smaa/SMAA.hlsl); only the files at the top get entries.
 #
 #   cmake -DSOURCE=<code_runtime/shaders> -DOUTPUT=<shader_files.inc> -P embed_shaders.cmake
 
@@ -12,16 +13,19 @@ function(resolve_includes name result depth)
 		message(FATAL_ERROR "${name}: #include nested too deep")
 	endif()
 	file(READ "${SOURCE}/${name}" text)
-	string(REGEX MATCHALL "#include \"[^\"]+\"" includes "${text}")
+	# Only a directive at the start of a line counts, so that one in a comment (as SMAA.hlsl has) is left alone.
+	set(text "\n${text}")
+	string(REGEX MATCHALL "\n[ \t]*#include \"[^\"]+\"" includes "${text}")
 	foreach(directive IN LISTS includes)
-		string(REGEX REPLACE "#include \"([^\"]+)\"" "\\1" included "${directive}")
+		string(REGEX REPLACE "^\n[ \t]*#include \"([^\"]+)\"$" "\\1" included "${directive}")
 		if(NOT EXISTS "${SOURCE}/${included}")
 			message(FATAL_ERROR "${name}: ${included} is not in ${SOURCE}")
 		endif()
 		math(EXPR next "${depth} + 1")
 		resolve_includes("${included}" inner ${next})
-		string(REPLACE "${directive}" "${inner}" text "${text}")
+		string(REPLACE "${directive}" "\n${inner}" text "${text}")
 	endforeach()
+	string(SUBSTRING "${text}" 1 -1 text)
 	set(${result} "${text}" PARENT_SCOPE)
 endfunction()
 
