@@ -1,22 +1,31 @@
 ; The world of the space journey (space.bb): one world for the whole journey, made once, that streams what is near in and out as the
 ; journey goes on. Three layers are drawn on top of each other in one RenderWorld, each by its own camera that turns with the player's:
 ;
-;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi); far below the rest (SP_GAL_Y), drawn first, clears the frame
-;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, far above
+;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; far behind the rest (SP_GAL_Z), drawn
+;            first, clears the frame
+;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, far below
 ;            the rest (SP_SYS_Y), drawn second over the galaxy (clears only the depth)
-;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, around the origin, drawn last
+;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, far to the side (SP_ORB_X), drawn third, while the ship is near it
+;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last
 ;
-; A camera only reaches as far as its own layer, so none of them draws what another layer has. In the atmosphere the sky turns opaque
-; and the two far layers are switched off. A cube map camera renders one face of the reflections on the player's ship per frame.
+; A camera only reaches as far as its own layer, so none of them draws what another layer has. The far layers turn with the frame of
+; the journey (SpSetFrame): the local layer flies along its own axes, and the frame turns the universe so that where the ship flies
+; there is where it goes. Over Arden the frame is the planet's own (the local layer is the ground below, its y the height over the
+; north pole). In the atmosphere the sky turns opaque and the far layers are switched off. A cube map camera renders one face of
+; the reflections on the player's ship per frame.
 
-Const SP_SYS_Y# = 150000.0
-Const SP_GAL_Y# = -150000.0
+Const SP_SYS_Y# = -500000.0
+Const SP_GAL_Z# = -500000.0
+Const SP_ORB_X# = 600000.0
 Const SP_KM# = 100000.0              ; metres per unit of the system layer
+Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
 Global sp_sysok = True
-Global sp_world, sp_cam, sp_gcam, sp_scam, sp_sys, sp_gal, sp_light
+Global sp_world, sp_cam, sp_gcam, sp_scam, sp_ocam, sp_sys, sp_gal, sp_orb, sp_sysa, sp_gala, sp_orba, sp_light, sp_orbok
+Global SpFP#, SpFY#                  ; the frame of the journey: pitch and yaw that turn the local layer's +z into the system's
+Global SpPole, SpQX#, SpQY#, SpQZ#    ; over Arden (SpPole): the ship in the planet's frame, metres over the north pole
 Global sp_ship, sp_hull, sp_flame.JourneyPs, sp_cubecam, sp_cubetex, sp_cubeface, sp_cubes
-Global sp_hullshown, sp_sky, sp_skyr, sp_skyg, sp_skyb
+Global sp_hullshown, sp_sky, sp_skyr, sp_skyg, sp_skyb, sp_dome, sp_domeframe
 Global SpSX#, SpSY#, SpSZ#            ; the ship in the system layer (units of 100 km from the sun)
 Global SpT#                          ; the time of the journey: segment - 1 + u (0 to 7)
 Global SpSeg, SpFrame
@@ -188,10 +197,20 @@ Function SpaceWorldCreate()
 	CameraRange sp_scam, 0.01, 40000
 	CameraClsMode sp_scam, False, True
 	EntityOrder sp_scam, 20
-	sp_gal = CreatePivot(JourneyScene)
-	PositionEntity sp_gal, 0, SP_GAL_Y, 0
-	sp_sys = CreatePivot(JourneyScene)
-	PositionEntity sp_sys, 0, SP_SYS_Y, 0
+	sp_ocam = CreateCamera()
+	CameraRange sp_ocam, 1, 150000
+	CameraClsMode sp_ocam, False, True
+	EntityOrder sp_ocam, 15
+	; Each far layer hangs from two pivots: the frame's pitch and yaw, undone (the world turns the other way than the ship's frame).
+	sp_gala = CreatePivot(JourneyScene)
+	PositionEntity sp_gala, 0, 0, SP_GAL_Z
+	sp_gal = CreatePivot(sp_gala)
+	sp_sysa = CreatePivot(JourneyScene)
+	PositionEntity sp_sysa, 0, SP_SYS_Y, 0
+	sp_sys = CreatePivot(sp_sysa)
+	sp_orba = CreatePivot(JourneyScene)
+	PositionEntity sp_orba, SP_ORB_X, 0, 0
+	sp_orb = CreatePivot(sp_orba)
 	sp_light = CreateLight(1, JourneyScene)
 	AmbientLight 30, 30, 40
 
@@ -199,8 +218,10 @@ Function SpaceWorldCreate()
 	GalaxyCreate()
 	JourneyLoading "Placing the planets...", 0.3
 	SystemCreate()
+	OrbitCreate()
 	JourneyLoading "Building the ships...", 0.5
 	ShipCreate()
+	SpDomeCreate()
 	BattleCreate()
 	JourneyLoading "Surveying the ground...", 0.7
 	TerrainCreate()
@@ -227,24 +248,61 @@ Function SpaceWorldCreate()
 	JourneyPostCreate sp_cam, 0.7, 0.6, 0.3
 	JourneyPostLayer sp_gcam
 	JourneyPostLayer sp_scam
+	JourneyPostLayer sp_ocam
 	JourneyPostLayer sp_cubecam
 End Function
 
-; Moves the far layers' cameras with the local one: the same turn, their own places.
+; Sets the frame of the journey: the system's direction that the local layer's +z is (pitch, yaw as RotateEntity takes them).
+Function SpSetFrame(pitch#, yaw#)
+	SpFP = pitch : SpFY = yaw
+	RotateEntity sp_gala, -pitch, 0, 0 : RotateEntity sp_gal, 0, -yaw, 0
+	RotateEntity sp_sysa, -pitch, 0, 0 : RotateEntity sp_sys, 0, -yaw, 0
+	RotateEntity sp_orba, -pitch, 0, 0 : RotateEntity sp_orb, 0, -yaw, 0
+End Function
+
+; The frame that turns +z into dx, dy, dz.
+Function SpFrameTo(dx#, dy#, dz#)
+	SpSetFrame -ATan2(dy, Sqr(dx * dx + dz * dz)), -ATan2(dx, dz)
+End Function
+
+; The frame between two (t 0 to 1), the shorter way round.
+Function SpFrameLerp(p0#, y0#, p1#, y1#, t#)
+	d# = y1 - y0
+	d = d - Floor((d + 180) / 360) * 360
+	SpSetFrame p0 + (p1 - p0) * t, y0 + d * t
+End Function
+
+; Moves the far layers' cameras with the local one: the same turn, their own places (galaxy and system in their own units, through the
+; turned pivots). The orbit layer is where the ship is from Arden: from the pole frame over the planet, from the system layer farther out.
 Function SpLayers(galx#, galy#, galz#)
 	pitch# = EntityPitch(sp_cam, True) : yaw# = EntityYaw(sp_cam, True) : roll# = EntityRoll(sp_cam, True)
 	RotateEntity sp_scam, pitch, yaw, roll
-	PositionEntity sp_scam, SpSX, SP_SYS_Y + SpSY, SpSZ
+	TFormPoint SpSX, SpSY, SpSZ, sp_sys, 0
+	PositionEntity sp_scam, TFormedX(), TFormedY(), TFormedZ()
 	RotateEntity sp_gcam, pitch, yaw, roll
-	PositionEntity sp_gcam, galx, SP_GAL_Y + galy, galz
+	TFormPoint galx, galy, galz, sp_gal, 0
+	PositionEntity sp_gcam, TFormedX(), TFormedY(), TFormedZ()
+	RotateEntity sp_ocam, pitch, yaw, roll
+	If SpPole Then
+		TFormPoint SpQX / 1000.0, SP_ARDENR + SpQY / 1000.0, SpQZ / 1000.0, sp_orb, 0
+	Else
+		SyWhere SY_ARDEN, SpT
+		TFormPoint (SpSX - SyKX) * 100.0, (SpSY - SyKY) * 100.0, (SpSZ - SyKZ) * 100.0, sp_orb, 0
+	EndIf
+	PositionEntity sp_ocam, TFormedX(), TFormedY(), TFormedZ()
 	; The sun shines from the sun towards the ship.
-	If SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ > 0.0001 Then AlignToVector sp_light, SpSX, SpSY, SpSZ, 3
+	If SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ > 0.0001 Then
+		TFormVector SpSX, SpSY, SpSZ, sp_sys, 0
+		AlignToVector sp_light, TFormedX(), TFormedY(), TFormedZ(), 3
+	EndIf
 End Function
 
 ; The sky: the colour the frame is cleared to and the fog, from space (black, a = 0) to the sky of the planet (a = 1). Past 0.97 the
 ; far layers are hidden by it and switched off; the local camera clears the frame then.
 Function SpSky(a#, fognear#, fogfar#)
-	sp_skyr = 6 + 104 * a : sp_skyg = 8 + 147 * a : sp_skyb = 14 + 196 * a
+	; Dusk: the haze of the horizon.
+	sp_skyr = 6 + 184 * a : sp_skyg = 8 + 137 * a : sp_skyb = 14 + 136 * a
+	SpDome a
 	CameraClsColor sp_gcam, sp_skyr, sp_skyg, sp_skyb
 	CameraClsColor sp_cam, sp_skyr, sp_skyg, sp_skyb
 	If a > 0.01 Then
@@ -257,10 +315,55 @@ Function SpSky(a#, fognear#, fogfar#)
 	far = a < 0.97
 	JourneyLayerMode sp_gcam, far
 	JourneyLayerMode sp_scam, far And sp_sysok
+	JourneyLayerMode sp_ocam, far And sp_orbok
 	If far <> sp_sky Then
 		CameraClsMode sp_cam, far = False, True
 		sp_sky = far
 	EndIf
+End Function
+
+; The dome of the sky of Arden around the local camera: drawn first (EntityOrder), unfogged, coloured from the deep blue at the top to
+; the glow of the sunset on the sun's side of the horizon; it fades in with the air (a).
+Function SpDomeCreate()
+	sp_dome = CreateSphere(32, JourneyScene)
+	FlipMesh sp_dome
+	ScaleEntity sp_dome, 5000, 5000, 5000
+	EntityFX sp_dome, 1 + 2 + 8 + 32
+	EntityOrder sp_dome, 1
+	HideEntity sp_dome
+	sp_domeframe = -1000
+End Function
+
+Function SpDome(a#)
+	If a <= 0.001 Then HideEntity sp_dome : Return
+	ShowEntity sp_dome
+	EntityAlpha sp_dome, a
+	PositionEntity sp_dome, EntityX(sp_cam, True), EntityY(sp_cam, True), EntityZ(sp_cam, True)
+	; The colours follow the sun now and then.
+	If Abs(SpFrame - sp_domeframe) < 30 Then Return
+	sp_domeframe = SpFrame
+	TFormVector 0, 0, -1, sp_light, 0
+	sx# = TFormedX() : sy# = TFormedY() : sz# = TFormedZ()
+	surf = GetSurface(sp_dome, 1)
+	For v = 0 To CountVertices(surf) - 1
+		x# = VertexX(surf, v) : y# = VertexY(surf, v) : z# = VertexZ(surf, v)
+		l# = Sqr(x * x + y * y + z * z) + 0.0001
+		x = x / l : y = y / l : z = z / l
+		e# = y
+		If e < 0 Then e = 0
+		toward# = x * sx + y * sy + z * sz
+		If toward < 0 Then toward = 0
+		glow# = toward ^ 4 * (1 - e) ^ 2
+		r# = 190 + (35 - 190) * e ^ 0.5 + glow * 70
+		g# = 145 + (55 - 145) * e ^ 0.5 + glow * 30
+		b# = 150 + (115 - 150) * e ^ 0.5 - glow * 40
+		If toward > 0.997 Then r = 255 : g = 245 : b = 220
+		; Below the horizon it fades out: there is the ground (or the planet of the orbit layer).
+		al# = y * 12 + 1
+		If al < 0 Then al = 0
+		If al > 1 Then al = 1
+		VertexColor surf, v, r, g, b, al
+	Next
 End Function
 
 ; ---------------------------------------------------------------------------------------------------------------------------------

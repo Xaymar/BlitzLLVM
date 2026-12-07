@@ -55,7 +55,13 @@ Function FieldMake(cx, cy, cz)
 	c\root = CreatePivot(JourneyScene)
 	saved = BenchState
 	BenchSeedRnd (cx * 73856093) Xor (cy * 19349663) Xor (cz * 83492791) Xor 12345
-	n = Int(10 * JourneyDetail * FI_GPU) + 2
+	; As many rocks as the belt is dense where the ship is (none far outside it, all of them inside).
+	br# = Sqr(SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ)
+	dens# = 1 - (Abs(br - (SY_BELTIN + SY_BELTOUT) / 2) - (SY_BELTOUT - SY_BELTIN) / 2) / 1500
+	If dens > 1 Then dens = 1
+	If dens < 0 Then dens = 0
+	n = Int(10 * JourneyDetail * FI_GPU * dens + 0.5)
+	If dens > 0.05 Then n = n + 2
 	For i = 1 To n
 		r.FieldRock = New FieldRock
 		r\chunk = c

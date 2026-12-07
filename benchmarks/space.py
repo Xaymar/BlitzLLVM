@@ -32,8 +32,8 @@ COUNTS = {
     "galaxy": ("stars", "bodies", "clouds", "steps", "pairs", "written", "sky_stars", "sky_galaxies", "sky_clouds") + COMMON,
     "system": ("bodies", "belt", "solved", "planet_swaps", "field_made", "field_freed", "rocks", "rock_swaps", "shots", "mined") + COMMON,
     "battle": ("ships", "jumps", "left", "shots", "hits", "kills", "player_kills", "ship_swaps") + COMMON,
-    "approach": ("solved", "planet_swaps", "jumps", "left") + COMMON,
-    "landing": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
+    "approach": ("solved", "planet_swaps", "jumps", "left", "orbit_quads") + COMMON,
+    "landing": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds", "orbit_quads") + COMMON,
     "flyover": ("chunks_built", "chunks_freed", "chunks_shown", "ground_tris", "trees", "cards", "grass", "waves", "clouds") + COMMON,
     "city": ("chunks_built", "chunks_freed", "trees", "cards", "grass", "city_built", "city_freed", "towers", "signs", "bands", "walkers", "cars", "spawned", "turns") + COMMON,
 }

@@ -9,7 +9,7 @@
 Const SY_CPU# = 1.0                  ; rocks of the belt: CPU per frame (times the scale)
 Const SY_GPU# = 1.0                  ; the size of the planets' textures, the finest level (times the detail)
 Const SY_MAXBODIES = 20
-Const SY_ARDEN = 3, SY_TAUROS = 4
+Const SY_ARDEN = 2, SY_TAUROS = 3, SY_IONE = 4
 Const SY_BELTIN# = 11000.0, SY_BELTOUT# = 13000.0
 
 Dim SyA#(SY_MAXBODIES), SyE#(SY_MAXBODIES), SyI#(SY_MAXBODIES), SyNode#(SY_MAXBODIES), SyArg#(SY_MAXBODIES), SyM0#(SY_MAXBODIES), SyN#(SY_MAXBODIES)
@@ -82,24 +82,6 @@ Function SyPlanetTexture(kind, w, h, seed)
 	Return tex
 End Function
 
-; The clouds of Arden: white where the noise is high, see-through elsewhere.
-Function SyCloudTexture(w, h)
-	tex = CreateTexture(w, h, 1 + 2 + 8)
-	buffer = TextureBuffer(tex)
-	LockBuffer buffer
-	For y = 0 To h - 1
-		lat# = 90 - y * 180.0 / h
-		For x = 0 To w - 1
-			lon# = x * 360.0 / w
-			n# = JourneyFractal(Cos(lat) * Cos(lon) * 4 + 50, Cos(lat) * Sin(lon) * 4 + Sin(lat) * 3, 5)
-			a = JourneyClamp((n - 0.45) * 600)
-			WritePixelFast x, y, (a Shl 24) Or $FFFFFF, buffer
-		Next
-	Next
-	UnlockBuffer buffer
-	Return tex
-End Function
-
 ; A body on its orbit around parent (-1 the sun): semi-major axis a, eccentricity e, inclination, node, argument, mean anomaly at
 ; time 0, and its period in units of the time of the journey (1000 per segment).
 Function SyBody(name$, parent, a#, e#, incl#, node#, arg#, m0#, period#, radius#, tex)
@@ -150,24 +132,27 @@ Function SystemCreate()
 	SyBody "Ember", -1, 2500, 0.12, 4, 30, 10, 40, 30000, 20, SyPlanetTexture(0, size, size / 2, 1)
 	SyBody "Vela", -1, 5200, 0.03, 2, 80, 40, 200, 60000, 40, SyPlanetTexture(1, size, size / 2, 2)
 	tauros = SyPlanetTexture(3, size * 2, size, 4)
-	; Arden: inclined, so that the sun stands high over its northern lands while the ship comes down there.
-	SyBody "Arden", -1, 9000, 0.05, 55, 0, 270, 0, 400000, 64, SyPlanetTexture(2, size * 2, size, 3)
+	moon = SyPlanetTexture(5, size, size / 2, 6)
+	; Arden: tilted a little against its orbit, so that the sun stands low over the north pole (dusk) while the ship comes down there.
+	; Its levels of detail are the orbit layer's sphere, coarser (the same colours), and it does not turn: the pole frame stays put.
+	SyBody "Arden", -1, 9000, 0.05, 8, 0, 270, 0, 400000, 64, moon
+	For lod = 0 To 3
+		FreeEntity SyLod(SY_ARDEN, lod)
+		SyLod(SY_ARDEN, lod) = ArdenMesh(SyPiv(SY_ARDEN), 24 Shr lod, 1, 64, False)
+		HideEntity SyLod(SY_ARDEN, lod)
+	Next
 	SyBody "Tauros", -1, 15500, 0.04, 6, 120, 0, 140, 900000, 280, tauros
 	SyBody "Ione", -1, 24000, 0.08, 9, 200, 0, 300, 2000000, 120, SyPlanetTexture(4, size, size / 2, 5)
-	moon = SyPlanetTexture(5, size, size / 2, 6)
 	SyBody "Mira", SY_ARDEN, 420, 0.02, 8, 0, 0, 60, 9000, 16, moon
 	SyBody "Tessa", SY_ARDEN, 700, 0.04, 20, 40, 0, 200, 16000, 9, moon
 	For k = 0 To 5
 		SyBody "Tauros " + (k + 1), SY_TAUROS, 600 + k * 260, 0.01 * k, 2 + k, k * 50, 0, k * 70, 2000 + k * 1700, 12 + (k Mod 3) * 10, moon
 	Next
 	For k = 0 To 2
-		SyBody "Ione " + (k + 1), 5, 380 + k * 200, 0.03, 4 + k * 5, k * 90, 0, k * 120, 3000 + k * 2500, 10 + k * 4, moon
+		SyBody "Ione " + (k + 1), SY_IONE, 380 + k * 200, 0.03, 4 + k * 5, k * 90, 0, k * 120, 3000 + k * 2500, 10 + k * 4, moon
 	Next
 	; Clouds and air of Arden, rings of Tauros.
-	sy_clouds = CreateSphere(48, SyPiv(SY_ARDEN))
-	ScaleEntity sy_clouds, 64.6, 64.6, 64.6
-	EntityTexture sy_clouds, SyCloudTexture(size * 2, size)
-	EntityFX sy_clouds, 0
+	sy_clouds = ArdenMesh(SyPiv(SY_ARDEN), 16, 1, 64.09, True)
 	sy_atmo = CreateSphere(48, SyPiv(SY_ARDEN))
 	ScaleEntity sy_atmo, 67, 67, 67
 	EntityColor sy_atmo, 90, 140, 255
@@ -254,8 +239,6 @@ Function SystemUpdate()
 		SyPlace i
 		PositionEntity SyPiv(i), SyX(i), SyY(i), SyZ(i)
 	Next
-	TurnEntity SyPiv(SY_ARDEN), 0, 0.01, 0
-	TurnEntity sy_clouds, 0, 0.008, 0
 	If sp_sky = False Then Return
 	w# = GraphicsWidth() / 2
 	For i = 0 To sy_bodies - 1
@@ -270,17 +253,22 @@ Function SystemUpdate()
 		Else
 			lod = 3
 		EndIf
+		; Arden close up is the orbit layer's.
+		If i = SY_ARDEN And sp_orbok Then lod = -1
 		If lod <> SyShown(i) Then
 			If SyShown(i) >= 0 Then HideEntity SyLod(i, SyShown(i))
-			ShowEntity SyLod(i, lod)
+			If lod >= 0 Then ShowEntity SyLod(i, lod)
+			If i = SY_ARDEN Then
+				If lod >= 0 Then ShowEntity sy_clouds : ShowEntity sy_atmo Else HideEntity sy_clouds : HideEntity sy_atmo
+			EndIf
 			SyShown(i) = lod
 			sy_swaps = sy_swaps + 1
 		EndIf
 	Next
 	; The belt: the rocks near the ship are bigger on the screen than far ones, as they would be.
-	TFormVector 1, 0, 0, sp_scam, 0
+	TFormVector 1, 0, 0, sp_scam, sp_sys
 	rx# = TFormedX() : ry# = TFormedY() : rz# = TFormedZ()
-	TFormVector 0, 1, 0, sp_scam, 0
+	TFormVector 0, 1, 0, sp_scam, sp_sys
 	ux# = TFormedX() : uy# = TFormedY() : uz# = TFormedZ()
 	For i = 0 To sy_belt - 1
 		SyKepler SyBA(i), SyBE(i), SyBI(i), SyBNode(i), 0, SyBM0(i) + SyBN(i) * sy_time

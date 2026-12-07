@@ -32,6 +32,7 @@ Include "journey_post.bi"
 Include "space_world.bi"
 Include "space_galaxy.bi"
 Include "space_system.bi"
+Include "space_orbit.bi"
 Include "space_field.bi"
 Include "space_battle.bi"
 Include "space_terrain.bi"
@@ -45,7 +46,13 @@ Global SpP0X#, SpP0Y#, SpP0Z#, SpPbX#, SpPbY#, SpPbZ#, SpPcX#, SpPcY#, SpPcZ#
 Global sp_stationshown, sp_streak.JourneyPs, sp_bank#, sp_lastyaw#, sp_station, sp_ring, sp_traffic, sp_docked
 Dim SpTraffic(63), SpTrafficA#(63)
 
-Const SP_LANDX# = -36000.0, SP_LANDY# = 40000.0
+; The frames of the journey (SpSetFrame): out of the jump to the battle (2), the cruise to Arden (4), the line of the entry (H, which the
+; ship flies over Arden's pole frame). The entry: E where the landing starts, H its direction, B where the cruise ends (SP_LEG behind
+; E on that line). Positions over Arden are metres in its pole frame.
+Global SpF2P#, SpF2Y#, SpF4P#, SpF4Y#, SpFHP#, SpFHY#
+Global SpEX#, SpEY#, SpEZ#, SpHX#, SpHY#, SpHZ#, SpBX#, SpBY#, SpBZ#, SpGX#, SpGY#, SpGZ#
+Const SP_LEG# = 3000000.0
+Const SP_ENTRYX# = -1100000.0, SP_ENTRYH# = 400000.0
 
 Function SegmentName$(segment)
 	Select segment
@@ -68,6 +75,26 @@ Function SpEase#(t#)
 	If t < 0 Then t = 0
 	If t > 1 Then t = 1
 	Return t * t * (3 - 2 * t)
+End Function
+
+Function SpClamp01#(v#)
+	If v < 0 Then Return 0
+	If v > 1 Then Return 1
+	Return v
+End Function
+
+; The second leg of the cruise (t 0 to 1): from rest at B, picking up speed along the entry.
+Function SpEase4#(t#)
+	If t < 0 Then t = 0
+	If t > 1 Then t = 1
+	Return t * t * (2 - t)
+End Function
+
+; Points the local camera (not attached to the ship) along a direction of the galaxy layer.
+Function SpLookGalaxy(dx#, dy#, dz#)
+	TFormVector dx, dy, dz, sp_gal, 0
+	dx = TFormedX() : dy = TFormedY() : dz = TFormedZ()
+	RotateEntity sp_cam, -ATan2(dy, Sqr(dx * dx + dz * dz)), -ATan2(dx, dz), 0
 End Function
 
 ; Turns the path's keys towards the next key (the last one keeps the turn before it).
@@ -93,7 +120,8 @@ Function SpFly(u#)
 	RotateEntity sp_ship, EntityPitch(sp_ship), yaw, sp_bank
 End Function
 
-; The places of the script in the system: out of the jump near Tauros, the belt on the way to Arden, the battle just past it.
+; The places of the script in the system: out of the jump near Tauros, the belt on the way to Arden, the battle just past it (all on
+; one line, the line the ship flies); the entry over Arden and where the cruise ends.
 Function SpPlan()
 	SyWhere SY_TAUROS, 1
 	tx# = SyKX : ty# = SyKY : tz# = SyKZ
@@ -103,19 +131,50 @@ Function SpPlan()
 	lo# = 0 : hi# = 1
 	For k = 1 To 30
 		t# = (lo + hi) / 2
-		x# = SpLerp(tx, ax, t) : y# = SpLerp(ty, ay, t) : z# = SpLerp(tz, az, t)
+		x# = SpLerp(SpP0X, ax, t) : y# = SpLerp(SpP0Y, ay, t) : z# = SpLerp(SpP0Z, az, t)
 		If Sqr(x * x + y * y + z * z) > (SY_BELTIN + SY_BELTOUT) / 2 Then lo = t Else hi = t
 	Next
-	SpPbX = SpLerp(tx, ax, lo) : SpPbY = SpLerp(ty, ay, lo) : SpPbZ = SpLerp(tz, az, lo)
-	SpPcX = SpLerp(tx, ax, lo + 0.08) : SpPcY = SpLerp(ty, ay, lo + 0.08) : SpPcZ = SpLerp(tz, az, lo + 0.08)
+	SpPbX = SpLerp(SpP0X, ax, lo) : SpPbY = SpLerp(SpP0Y, ay, lo) : SpPbZ = SpLerp(SpP0Z, az, lo)
+	SpPcX = SpLerp(SpP0X, ax, lo + 0.08) : SpPcY = SpLerp(SpP0Y, ay, lo + 0.08) : SpPcZ = SpLerp(SpP0Z, az, lo + 0.08)
+	dx# = SpPcX - SpP0X : dy# = SpPcY - SpP0Y : dz# = SpPcZ - SpP0Z
+	SpF2P = -ATan2(dy, Sqr(dx * dx + dz * dz)) : SpF2Y = -ATan2(dx, dz)
+	; The entry, its direction, and B.
+	SpEntry 0 : SpEX = SpQX : SpEY = SpQY : SpEZ = SpQZ
+	SpEntry 0.002
+	dx = SpQX - SpEX : dy = SpQY - SpEY : dz = SpQZ - SpEZ
+	l# = Sqr(dx * dx + dy * dy + dz * dz)
+	SpHX = dx / l : SpHY = dy / l : SpHZ = dz / l
+	SpFHP = -ATan2(SpHY, Sqr(SpHX * SpHX + SpHZ * SpHZ)) : SpFHY = -ATan2(SpHX, SpHZ)
+	SpBX = SpEX - SpHX * SP_LEG : SpBY = SpEY - SpHY * SP_LEG : SpBZ = SpEZ - SpHZ * SP_LEG
+	SpBSys 3.9
+	dx = SyKX - SpPcX : dy = SyKY - SpPcY : dz = SyKZ - SpPcZ
+	SpF4P = -ATan2(dy, Sqr(dx * dx + dz * dz)) : SpF4Y = -ATan2(dx, dz)
 End Function
 
-; The ship over Arden: the planet at the time of the journey, the ship's place on the ground and its height above it.
+; B in the system layer at journey time t, in SyKX, SyKY, SyKZ.
+Function SpBSys(t#)
+	SyWhere SY_ARDEN, t
+	SyKX = SyKX + SpBX / SP_KM : SyKY = SyKY + (SpBY + SP_ARDENR * 1000) / SP_KM : SyKZ = SyKZ + SpBZ / SP_KM
+End Function
+
+; The entry at u (0 to 1) in SpQX, SpQY, SpQZ: from high over the night side down a long glide (fast at first, slowing) to where the
+; flyover starts, low over the ground.
+Function SpEntry(u#)
+	f# = 1 - (1 - u) * (1 - u)
+	x# = SP_ENTRYX + (-14000 - SP_ENTRYX) * f
+	sl# = (-14000 - x) / (-14000 - SP_ENTRYX)
+	base# = TeHeight(-14000, 600) + 600
+	SpQX = x : SpQY = base + (SP_ENTRYH - base) * sl ^ 1.3 : SpQZ = 600 + 50000 * sl * sl
+End Function
+
+; The ship over Arden: from its place in the pole frame (the local layer), where it is in the system layer.
 Function SpOverArden()
+	SpPole = True
+	SpQX = EntityX(sp_ship, True) : SpQY = EntityY(sp_ship, True) : SpQZ = EntityZ(sp_ship, True)
 	SyWhere SY_ARDEN, SpT
-	SpSX = SyKX + EntityX(sp_ship, True) / SP_KM
-	SpSY = SyKY + 64 + EntityY(sp_ship, True) / SP_KM
-	SpSZ = SyKZ + EntityZ(sp_ship, True) / SP_KM
+	SpSX = SyKX + SpQX / SP_KM
+	SpSY = SyKY + (SP_ARDENR * 1000 + SpQY) / SP_KM
+	SpSZ = SyKZ + SpQZ / SP_KM
 End Function
 
 ; The orbital station of the approach: a hub, a turning ring of habitats on spokes, docking lights; traffic flies around it.
@@ -145,8 +204,6 @@ Function SpStationCreate()
 	Next
 	EntityTexture sp_ring, panel
 	EntityFX sp_ring, 2
-	PositionEntity sp_station, -27000, 34500, 2500
-	RotateEntity sp_station, 20, 0, 10
 	HideEntity sp_station
 	freighter = SpShipModel(SP_FREIGHTER, 0, 200, 170, 90, panel)
 	sp_traffic = Int(40 * JourneyScale) + 4
@@ -215,17 +272,14 @@ Function SegmentCreate(segment)
 			PathKey 1.00, 0, 0, 6000, 0, 0
 			GameQuestAdd "Break the Blockade", "Destroy enemy fighters"
 		Case 4
+			; Until the turn onto the entry the ship flies along its own +z, the frame turns the universe; after it, the pole frame.
 			PathKey 0.00, 0, 0, 6000, 0, 0
-			PathKey 0.15, 0, 200, 8500, 0, 0
-			PathKey 0.55, -15000, 15000, 8000, 0, 0
-			PathKey 0.80, -28500, 35000, 1200, 0, 0
-			PathKey 1.00, SP_LANDX, SP_LANDY, 0, 0, 0
+			PathKey 0.72, 0, 0, 30000, 0, 0
 			GameQuestAdd "Landfall", "Fly to Arden"
-		Case 5
-			PathKey 0.00, SP_LANDX, SP_LANDY, 0, 0, 0
-			PathKey 0.45, -26000, 12000, 0, 0, 0
-			PathKey 0.80, -17500, TeHeight(-17500, 0) + 2200, 300, 0, 0
-			PathKey 1.00, -14000, TeHeight(-14000, 0) + 600, 600, 0, 0
+			; The station, beside the line of the entry where the ship passes at 0.86.
+			t# = SpEase4(0.86)
+			PositionEntity sp_station, SpBX + SpHX * SP_LEG * t + SpHZ * 2500, SpBY + SpHY * SP_LEG * t + 300, SpBZ + SpHZ * SP_LEG * t - SpHX * 2500
+			RotateEntity sp_station, 20, 0, 10
 		Case 7
 			PathKey 0.00, 8000, TeHeight(8000, 0) + 400, 0, 0, 0
 			PathKey 0.45, CT_PADX - 300, TE_CITYH + 260, CT_PADZ - 100, 0, 0
@@ -236,7 +290,13 @@ Function SegmentCreate(segment)
 	End Select
 	SpPathFace()
 	If segment = 7 Then PathYaw(PathCount - 2) = PathYaw(PathCount - 3) : PathYaw(PathCount - 1) = PathYaw(PathCount - 3) : PathPitch(PathCount - 2) = 0 : PathPitch(PathCount - 1) = 0
-	PathLinear = (segment = 4 Or segment = 5)
+	PathLinear = (segment = 4)
+	If segment <= 3 Then SpSetFrame SpF2P, SpF2Y
+	If segment >= 5 Then SpSetFrame 0, 0
+	SpPole = segment >= 5
+	; The galaxy's direction of the frame's +z (the dive to the star comes in along it).
+	TFormVector 0, 0, 1, 0, sp_gal
+	SpGX = TFormedX() : SpGY = TFormedY() : SpGZ = TFormedZ()
 End Function
 
 ; Where the flyover is at u: low over the ground, along a winding line, the height following the highest ground ahead.
@@ -267,40 +327,46 @@ End Function
 Function SegmentUpdate(segment, frame, u#)
 	SpT = segment - 1 + u : SpFrame = frame
 	EventStep u
-	field_on = SpT > 1.22 And SpT < 1.9
+	field_on = SpT > 1.0 And SpT < 1.9
 	battle_on = SpT > 1.75 And SpT < 3.12
-	terrain_on = SpT >= 4.0
 	city_on = SpT > 5.45
 	thrust# = 0.5 : SpHeat = 0 : SpAltitude = 0 : map# = 0 : sp_sysok = True
 	GaCamX = GaSunX : GaCamY = GaSunY : GaCamZ = GaSunZ - 20
 
 	Select segment
 		Case 1
-			; The galaxy map: around the galaxy, down to the star of the journey, the jump.
+			; The galaxy map: around the galaxy, down to the star of the journey (coming in along the direction the ship will fly), the
+			; jump. The star system comes into view during the jump, far ahead, and grows.
+			sun_x# = GaSunX : sun_y# = GaSunY : sun_z# = GaSunZ
+			a# = 210 + u * 260 : d# = 9000 - u * 4500 : p# = 55 - u * 30
+			If u > 0.55 Then a = 210 + 0.55 * 260 : d = 9000 - 0.55 * 4500 : p = 55 - 0.55 * 30
+			mx# = Cos(a) * Cos(p) * d : my# = Sin(p) * d : mz# = Sin(a) * Cos(p) * d
 			If u < 0.55 Then
-				a# = 210 + u * 260 : d# = 9000 - u * 4500 : p# = 55 - u * 30
-				gx# = Cos(a) * Cos(p) * d : gy# = Sin(p) * d : gz# = Sin(a) * Cos(p) * d
-				lx# = 0 : ly# = 0 : lz# = 0
+				gx# = mx : gy# = my : gz# = mz : lx# = -mx : ly# = -my : lz# = -mz
+			ElseIf u < 0.86 Then
+				t# = SpEase((u - 0.55) / 0.31)
+				gx = SpLerp(mx, sun_x - SpGX * 90, t) : gy = SpLerp(my, sun_y - SpGY * 90, t) : gz = SpLerp(mz, sun_z - SpGZ * 90, t)
+				; From looking at the middle to looking along the line of the jump.
+				cx# = -mx : cy# = -my : cz# = -mz
+				l# = Sqr(cx * cx + cy * cy + cz * cz) : cx = cx / l : cy = cy / l : cz = cz / l
+				lx = SpLerp(cx, SpGX, t) : ly = SpLerp(cy, SpGY, t) : lz = SpLerp(cz, SpGZ, t)
 			Else
-				a# = 210 + 0.55 * 260 : d# = 9000 - 0.55 * 4500 : p# = 55 - 0.55 * 30
-				t# = SpEase((u - 0.55) / 0.33)
-				gx# = SpLerp(Cos(a) * Cos(p) * d, GaSunX, t) : gy# = SpLerp(Sin(p) * d, GaSunY + 15, t) : gz# = SpLerp(Sin(a) * Cos(p) * d, GaSunZ - 80, t)
-				lx# = SpLerp(0, GaSunX, t) : ly# = SpLerp(0, GaSunY, t) : lz# = SpLerp(0, GaSunZ, t)
+				t# = SpEase((u - 0.86) / 0.14)
+				gx = sun_x - SpGX * SpLerp(90, 0.5, t) : gy = sun_y - SpGY * SpLerp(90, 0.5, t) : gz = sun_z - SpGZ * SpLerp(90, 0.5, t)
+				lx = SpGX : ly = SpGY : lz = SpGZ
 			EndIf
-			If u >= 0.88 Then gx = GaSunX : gy = GaSunY : gz = SpLerp(GaSunZ - 80, GaSunZ - 20, SpEase((u - 0.88) / 0.12)) : lx = gx : ly = gy : lz = gz + 100
 			GaCamX = gx : GaCamY = gy : GaCamZ = gz
 			PositionEntity sp_ship, 0, 0, -20000 - (1 - u) * 3000
 			RotateEntity sp_ship, 0, 0, 0
-			If u < 0.88 Then
+			If u < 0.86 Then
 				HideEntity sp_hull : sp_hullshown = False
-				dx# = lx - gx : dy# = ly - gy : dz# = lz - gz
 				PositionEntity sp_cam, 0, 0, -20000
-				RotateEntity sp_cam, -ATan2(dy, Sqr(dx * dx + dz * dz)), -ATan2(dx, dz), 0
-				map = 1 - Blend(0.8, 0.88)
+				SpLookGalaxy lx, ly, lz
+				map = 1 - Blend(0.78, 0.86)
 				thrust = 0
 			Else
 				ShowEntity sp_hull : sp_hullshown = True
-				ShipChase 22, 5, 0.3 * (1 - Blend(0.9, 1))
+				ShipChase 22, 5, 0.3 * (1 - Blend(0.92, 1))
 				; The jump: streaks rushing past.
 				For k = 1 To 30
 					TFormPoint BenchRnd(-60, 60), BenchRnd(-40, 40), 300, sp_cam, 0
@@ -308,8 +374,13 @@ Function SegmentUpdate(segment, frame, u#)
 				Next
 				thrust = 1
 			EndIf
-			sp_sysok = u > 0.93
-			SpSX = SpP0X : SpSY = SpP0Y : SpSZ = SpP0Z - 400 * (1 - u)
+			sp_sysok = u >= 0.86
+			; Out of the jump: the system layer from far behind P0 on the line of the flight, slowing down onto it.
+			j# = 9000 * (1 - SpEase((u - 0.86) / 0.14))
+			If u < 0.86 Then j = 9000
+			dx# = SpPcX - SpP0X : dy# = SpPcY - SpP0Y : dz# = SpPcZ - SpP0Z
+			l# = Sqr(dx * dx + dy * dy + dz * dz)
+			SpSX = SpP0X - dx / l * j : SpSY = SpP0Y - dy / l * j : SpSZ = SpP0Z - dz / l * j
 			If Event(0.05) Then GameNotify "Galaxy map: plotting a route", 140, 200, 255
 			If Event(0.85) Then GameNotify "Jump drive engaged", 140, 200, 255
 		Case 2
@@ -349,19 +420,30 @@ Function SegmentUpdate(segment, frame, u#)
 			If Event(0.95) Then GameQuestUpdate "Break the Blockade", "The blockade is broken", True
 			If Event(0.3) Then GameQuestUpdate "Fuel for the Fleet", "Ore delivered", True
 		Case 4
-			SpFly u
-			SyWhere SY_ARDEN, SpT
-			ex# = SyKX + SP_LANDX / SP_KM : ey# = SyKY + 64 + SP_LANDY / SP_KM : ez# = SyKZ
-			t# = SpEase(u)
-			SpSX = SpLerp(SpPcX, ex, t) : SpSY = SpLerp(SpPcY, ey, t) : SpSZ = SpLerp(SpPcZ, ez, t)
-			; The nose on Arden while it grows ahead, then onto the path down to the landing (the local and the system frame turn alike).
-			ax# = SyKX - SpSX : ay# = SyKY - SpSY : az# = SyKZ - SpSZ
-			n# = Sqr(ax * ax + ay * ay + az * az) : ax = ax / n : ay = ay / n : az = az / n
-			TFormVector 0, 0, 1, sp_ship, 0
-			w# = Blend(0.72, 0.86)
-			ShipFace SpLerp(ax, TFormedX(), w), SpLerp(ay, TFormedY(), w), SpLerp(az, TFormedZ(), w), EntityRoll(sp_ship) * w
-			ShipChase 24, 6, 0
-			cruise# = Blend(0.1, 0.2) * (1 - Blend(0.85, 0.97))
+			; The cruise: turn towards B, cruise there (the universe turns and streams past), turn onto the entry and fly down its line
+			; in Arden's pole frame, past the station.
+			If u < 0.72 Then
+				SpPole = False
+				SpFly u
+				ShipChase 24, 6, 0
+				If u < 0.58 Then
+					SpFrameLerp SpF2P, SpF2Y, SpF4P, SpF4Y, SpEase((u - 0.02) / 0.1)
+				Else
+					SpFrameLerp SpF4P, SpF4Y, SpFHP, SpFHY, SpEase((u - 0.58) / 0.12)
+				EndIf
+				SpBSys SpT
+				t# = SpEase((u - 0.08) / 0.62)
+				SpSX = SpLerp(SpPcX, SyKX, t) : SpSY = SpLerp(SpPcY, SyKY, t) : SpSZ = SpLerp(SpPcZ, SyKZ, t)
+				cruise# = Blend(0.1, 0.2) * (1 - Blend(0.6, 0.7))
+			Else
+				SpSetFrame 0, 0
+				t# = SpEase4((u - 0.72) / 0.28)
+				PositionEntity sp_ship, SpBX + SpHX * SP_LEG * t, SpBY + SpHY * SP_LEG * t, SpBZ + SpHZ * SP_LEG * t
+				ShipFace SpHX, SpHY, SpHZ, 0
+				ShipChase 24, 6, 0
+				SpOverArden()
+				cruise# = 0
+			EndIf
 			thrust = 0.4 + cruise * 0.6
 			For k = 1 To Int(cruise * 20)
 				TFormPoint BenchRnd(-200, 200), BenchRnd(-150, 150), 600, sp_cam, 0
@@ -371,8 +453,14 @@ Function SegmentUpdate(segment, frame, u#)
 			If Event(0.75) Then GameNotify "Arden Orbital: cleared for landing", 140, 255, 180
 			If Event(0.9) Then GameQuestUpdate "Landfall", "Enter the atmosphere", False
 		Case 5
-			SpFly u
-			heat# = Blend(0.05, 0.15) * (1 - Blend(0.45, 0.6))
+			; The entry: down the long glide, the air heating up in front of the ship on the way through the upper air.
+			SpEntry u
+			PositionEntity sp_ship, SpQX, SpQY, SpQZ
+			x0# = SpQX : y0# = SpQY : z0# = SpQZ
+			SpEntry u + 0.002
+			ShipFace SpQX - x0, SpQY - y0, SpQZ - z0, 0
+			SpOverArden()
+			heat# = SpClamp01((120000 - SpQY) / 25000) * SpClamp01((SpQY - 30000) / 20000)
 			ShipChase 26, 6, heat * 0.6
 			SpHeat = heat : thrust = 0.3
 			TerrainHeat heat
@@ -399,25 +487,42 @@ Function SegmentUpdate(segment, frame, u#)
 	If segment = 7 And u < 0.88 Then ShipChase 30, 8, 0
 
 	; In the air: the sky, the fog, the height over the ground, the far layers switched off once the sky hides them.
-	If segment >= 5 Then
-		SpOverArden()
+	; Over Arden: the air thickens from 100 km down (the sky, the fog over the ground of the local layer and the orbit layer alike), the
+	; far layers switched off once the sky hides them; the ground streams in from 160 km down.
+	; The orbit layer while Arden is near.
+	SyWhere SY_ARDEN, SpT
+	dx# = SpSX - SyKX : dy# = SpSY - SyKY : dz# = SpSZ - SyKZ
+	sp_orbok = dx * dx + dy * dy + dz * dz < 1500 * 1500
+	fogfar# = 0
+	If SpPole Then
+		If segment >= 5 Then SpOverArden()
 		alt# = EntityY(sp_ship) - TeHeight(EntityX(sp_ship), EntityZ(sp_ship))
 		SpAltitude = alt
-		a# = (SP_LANDY - 4000 - EntityY(sp_ship)) / 22000
-		If a < 0 Then a = 0
-		If a > 1 Then a = 1
-		far# = 18000 + EntityY(sp_ship) * 1.4
-		SpSky a, far * 0.25, far
+		a# = SpClamp01((100000 - SpQY) / 80000) ^ 0.7
+		fogfar = 30000 + SpQY * 3
+		If fogfar > 190000 Then fogfar = 190000
+		If a > 0 Then SpSky a, fogfar * 0.12, fogfar Else SpSky 0, 0, 0 : fogfar = 0
+		; Through the clouds: the fog closes in, white.
+		cl# = 1 - Abs(SpQY - 7630) / 900.0
+		If cl > 0 And a > 0 Then
+			CameraFogColor sp_cam, sp_skyr + (235 - sp_skyr) * cl, sp_skyg + (232 - sp_skyg) * cl, sp_skyb + (235 - sp_skyb) * cl
+			CameraFogRange sp_cam, fogfar * 0.12 * (1 - cl), fogfar + (700 - fogfar) * cl
+		EndIf
+		far# = 30000 + SpQY * 3
+		If far > 190000 Then far = 190000
 		CameraRange sp_cam, 1, far + 2000
-		AmbientLight 30 + 80 * a, 30 + 85 * a, 40 + 90 * a
+		AmbientLight 30 + 60 * a, 30 + 55 * a, 40 + 60 * a
+		terrain_on = SpQY < 160000
 	Else
 		SpSky 0, 0, 0
 		CameraRange sp_cam, 0.5, 30000
 		AmbientLight 30, 30, 40
+		terrain_on = False
 	EndIf
+	OrbitUpdate fogfar
 	If segment = 4 Then
 		; The station near the end of the cruise; its ring turns, its traffic circles it.
-		If u > 0.55 And u < 0.97 Then
+		If u > 0.74 And u < 0.98 Then
 			ShowEntity sp_station : sp_stationshown = True
 			TurnEntity sp_ring, 0, 0.15, 0
 			For k = 0 To sp_traffic - 1
@@ -495,8 +600,9 @@ Function SegmentResult$(segment)
 		Case 1 : r$ = GalaxyResult$()
 		Case 2 : r$ = SystemResult$() + FieldResult$()
 		Case 3 : r$ = BattleResult$()
-		Case 4 : r$ = SystemResult$() + BattleResult$()
-		Case 5, 6 : r$ = TerrainResult$()
+		Case 4 : r$ = SystemResult$() + BattleResult$() + OrbitResult$()
+		Case 5 : r$ = TerrainResult$() + OrbitResult$()
+		Case 6 : r$ = TerrainResult$()
 		Case 7 : r$ = TerrainResult$() + CityResult$()
 	End Select
 	Return r$ + " cubes=" + sp_cubes + " brackets=" + hud_brackets + GameResult$()
