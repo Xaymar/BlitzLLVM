@@ -409,7 +409,10 @@ Function CityUpdate(on, frame)
 		ct_padshown = True
 		ShowEntity ct_pad
 		JourneyEmit ct_crowd, ct_pad
-		If ct_reverb = 0 Then ct_reverb = JourneyKeepFx(JourneyReverb(0.6, 0.25))
+	EndIf
+	; The reverb of the streets once among the towers (not while the city is only on the horizon: it is on everything, the engine too).
+	If ct_reverb = 0 And (cx - TE_CITYX) * (cx - TE_CITYX) + (cz - TE_CITYZ) * (cz - TE_CITYZ) < TE_CITYR * TE_CITYR * 0.8 Then
+		ct_reverb = JourneyKeepFx(JourneyReverb(0.6, 0.25))
 	EndIf
 	For k = 0 To CT_LIGHTS
 		If ((frame / 8 + k) Mod 16) < 2 Then EntityAlpha CtLight(k), 1 Else EntityAlpha CtLight(k), 0.3
