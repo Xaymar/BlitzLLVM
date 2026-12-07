@@ -752,8 +752,24 @@ namespace bb::gfx {
 		case bb::rhi::blend_factor::src_color: return VK_BLEND_FACTOR_SRC_COLOR;
 		case bb::rhi::blend_factor::dst_color: return VK_BLEND_FACTOR_DST_COLOR;
 		case bb::rhi::blend_factor::one_minus_src_color: return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
+		case bb::rhi::blend_factor::dst_alpha: return VK_BLEND_FACTOR_DST_ALPHA;
+		case bb::rhi::blend_factor::one_minus_dst_alpha: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
+		case bb::rhi::blend_factor::one_minus_dst_color: return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
+		case bb::rhi::blend_factor::src_alpha_saturate: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
 		}
 		return VK_BLEND_FACTOR_ZERO;
+	}
+
+	static VkBlendOp vk_blend_op(bb::rhi::blend_op op)
+	{
+		switch (op) {
+		case bb::rhi::blend_op::add: return VK_BLEND_OP_ADD;
+		case bb::rhi::blend_op::subtract: return VK_BLEND_OP_SUBTRACT;
+		case bb::rhi::blend_op::reverse_subtract: return VK_BLEND_OP_REVERSE_SUBTRACT;
+		case bb::rhi::blend_op::min: return VK_BLEND_OP_MIN;
+		case bb::rhi::blend_op::max: return VK_BLEND_OP_MAX;
+		}
+		return VK_BLEND_OP_ADD;
 	}
 
 	// The one translation of a neutral pipeline description to Vulkan state, for every pipeline of the renderer.
@@ -874,10 +890,10 @@ namespace bb::gfx {
 			blend[i].blendEnable              = a.blend.enable ? VK_TRUE : VK_FALSE;
 			blend[i].srcColorBlendFactor      = vk_blend_factor(a.blend.src_color);
 			blend[i].dstColorBlendFactor      = vk_blend_factor(a.blend.dst_color);
-			blend[i].colorBlendOp             = VK_BLEND_OP_ADD;
+			blend[i].colorBlendOp             = vk_blend_op(a.blend.color_op);
 			blend[i].srcAlphaBlendFactor      = vk_blend_factor(a.blend.src_alpha);
 			blend[i].dstAlphaBlendFactor      = vk_blend_factor(a.blend.dst_alpha);
-			blend[i].alphaBlendOp             = VK_BLEND_OP_ADD;
+			blend[i].alphaBlendOp             = vk_blend_op(a.blend.alpha_op);
 			blend[i].colorWriteMask           = a.blend.write_mask;
 		}
 		VkPipelineColorBlendStateCreateInfo blending = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };

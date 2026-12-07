@@ -53,7 +53,7 @@
 // The functions of OpenGL that are used, loaded from the context (nothing links to the OpenGL library). gl::Name is glName.
 #define BB_GL_FUNCTIONS(X) \
 	X(GetString) X(GetStringi) X(GetIntegerv) X(GetFloatv) X(Enable) X(Disable) X(Enablei) X(Disablei) X(ViewportIndexedf) X(Scissor) X(ClearBufferfv) X(ClearBufferiv) \
-	X(ColorMaski) X(DepthMask) X(DepthFunc) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
+	X(ColorMaski) X(DepthMask) X(DepthFunc) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
 	X(TextureView) X(CopyImageSubData) X(GenSamplers) X(DeleteSamplers) X(SamplerParameteri) X(SamplerParameterf) X(SamplerParameterfv) X(BindSampler) \
@@ -508,12 +508,15 @@ namespace bb::gfx {
 			for (int i = 0; i < 6; i++) {
 				(pipeline->program && (i < pipeline->program->clip_distances) ? gl::Enable : gl::Disable)(GLenum(GL_CLIP_DISTANCE0 + i));
 			}
-			static const GLenum factors[] = { GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR };
+			// In the order of bb::rhi::blend_factor and bb::rhi::blend_op.
+			static const GLenum factors[]    = { GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE };
+			static const GLenum operations[] = { GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX };
 			for (uint32_t i = 0; i < desc.attachment_count; i++) {
 				const bb::rhi::blend_state& blend = desc.attachments[i].blend;
 				if (blend.enable) {
 					gl::Enablei(GL_BLEND, i);
 					gl::BlendFuncSeparatei(i, factors[int(blend.src_color)], factors[int(blend.dst_color)], factors[int(blend.src_alpha)], factors[int(blend.dst_alpha)]);
+					gl::BlendEquationSeparatei(i, operations[int(blend.color_op)], operations[int(blend.alpha_op)]);
 				} else {
 					gl::Disablei(GL_BLEND, i);
 				}

@@ -821,6 +821,8 @@ namespace bb::gfx {
 			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_ALPHA;
 			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_ALPHA;
 			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_ONE; // The factor (f, f, f, 1) is 1 for alpha.
 			default: break;
 			}
 			return d3d_blend(f);
@@ -836,8 +838,24 @@ namespace bb::gfx {
 			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_COLOR;
 			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_COLOR;
 			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_COLOR;
+			case bb::rhi::blend_factor::dst_alpha: return D3D11_BLEND_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_alpha: return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_COLOR;
+			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_SRC_ALPHA_SAT;
 			}
 			return D3D11_BLEND_ZERO;
+		}
+
+		D3D11_BLEND_OP d3d_blend_op(bb::rhi::blend_op op)
+		{
+			switch (op) {
+			case bb::rhi::blend_op::add: return D3D11_BLEND_OP_ADD;
+			case bb::rhi::blend_op::subtract: return D3D11_BLEND_OP_SUBTRACT;
+			case bb::rhi::blend_op::reverse_subtract: return D3D11_BLEND_OP_REV_SUBTRACT;
+			case bb::rhi::blend_op::min: return D3D11_BLEND_OP_MIN;
+			case bb::rhi::blend_op::max: return D3D11_BLEND_OP_MAX;
+			}
+			return D3D11_BLEND_OP_ADD;
 		}
 
 		ID3D11DeviceChild* shader_object(bb::rhi::shader s, stage_kind kind)
@@ -972,10 +990,10 @@ namespace bb::gfx {
 					t.BlendEnable           = b.enable ? TRUE : FALSE;
 					t.SrcBlend              = d3d_blend(b.src_color);
 					t.DestBlend             = d3d_blend(b.dst_color);
-					t.BlendOp               = D3D11_BLEND_OP_ADD;
+					t.BlendOp               = d3d_blend_op(b.color_op);
 					t.SrcBlendAlpha         = d3d_blend_alpha(b.src_alpha);
 					t.DestBlendAlpha        = d3d_blend_alpha(b.dst_alpha);
-					t.BlendOpAlpha          = D3D11_BLEND_OP_ADD;
+					t.BlendOpAlpha          = d3d_blend_op(b.alpha_op);
 					t.RenderTargetWriteMask = b.write_mask;
 				} else {
 					t.SrcBlend = t.SrcBlendAlpha = D3D11_BLEND_ONE;

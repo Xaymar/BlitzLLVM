@@ -133,15 +133,20 @@ namespace bb::rhi {
 	    scene3d: bb::vertex3d. */
 	enum class vertex_layout : uint8_t { none, flat, scene3d };
 
-	enum class blend_factor : uint8_t { zero, one, src_alpha, one_minus_src_alpha, src_color, dst_color, one_minus_src_color };
+	enum class blend_factor : uint8_t { zero, one, src_alpha, one_minus_src_alpha, src_color, dst_color, one_minus_src_color, dst_alpha, one_minus_dst_alpha, one_minus_dst_color, src_alpha_saturate };
 
-	/** Blending of one colour attachment; the operation is always addition. */
+	/** How the two factored colours are put together. Min and max ignore the factors, in every API. */
+	enum class blend_op : uint8_t { add, subtract, reverse_subtract, min, max };
+
+	/** Blending of one colour attachment. */
 	struct blend_state {
 		bool         enable       = false;
 		blend_factor src_color    = blend_factor::src_alpha;
 		blend_factor dst_color    = blend_factor::one_minus_src_alpha;
 		blend_factor src_alpha    = blend_factor::one;
 		blend_factor dst_alpha    = blend_factor::one_minus_src_alpha;
+		blend_op     color_op     = blend_op::add;
+		blend_op     alpha_op     = blend_op::add;
 		uint8_t      write_mask   = 15; // Bits 0 to 3: r, g, b, a.
 	};
 
