@@ -11,12 +11,11 @@
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
 //   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
-// - Shaders come two ways while they move to hand-written sources (docs/Shader-Sources.md). The ones of code_runtime/shaders are compiled at run time by D3DCompile
-//   of the system with the D3D11 prelude (or found in the shader cache), and their registers are the fixed ones of shader_text.hpp, which reflection says they use
-//   (create_shader_source). The others are bytecode that fxc made from the HLSL of code_runtime/source/d3d11 (CMake), found by size and hash of the SPIR-V words
-//   (tools/generate_d3d11_table.py makes the table, with the registers of every (set, binding), the constants and the push constants). The specialization constants of Vulkan are a constant buffer
-//   (bb_constants) that every pipeline has its own immutable copy of, the push constants a small constant buffer that is updated before a draw.
-// - Clip space: Vulkan has Y pointing down in clip space, Direct3D up. The vertex shaders negate Y (tools/translate_shaders.py, d3d11_vertex_fixups), so the viewport,
+// - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
+//   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
+//   of Vulkan are a constant buffer (bb_constants) that every pipeline has its own immutable copy of, except the switches, which are compiled in (switched_version),
+//   and the push constants a small constant buffer that is updated before a draw.
+// - Clip space: Vulkan has Y pointing down in clip space, Direct3D up. The vertex shaders negate Y (BB_MAIN of bb_d3d11.h), so the viewport,
 //   the winding of the pipelines and every picture stay what they are on Vulkan, and nothing here flips anything. Depth runs from 0 to 1 on both.
 // - gl_InstanceIndex has the first instance in it on Vulkan, SV_InstanceID on Direct3D does not: the 3D vertex shader reads BBINSTANCE, a second vertex buffer of 0, 1, 2, ... that
 //   advances once per instance and starts at the first instance of the draw (so the commands that the GPU makes keep working).
@@ -53,8 +52,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "shaders_d3d11.inc"
-
 struct bb_d3d11_register {
 	int  set, binding;
 	char kind;
@@ -68,8 +65,6 @@ struct bb_d3d11_constant {
 };
 struct bb_d3d11_shader {
 	const char*              name;
-	uint32_t                 words;
-	uint64_t                 hash;
 	char                     stage;
 	const unsigned char*     dxbc;
 	size_t                   dxbc_size;
@@ -81,7 +76,6 @@ struct bb_d3d11_shader {
 	int                      push_register;
 	bool                     uses_instance;
 };
-#include "shaders_d3d11_table.inc"
 
 using namespace bb::gfx;
 
@@ -399,16 +393,6 @@ namespace bb::gfx {
 			fail(buffer);
 		}
 
-		uint64_t fnv1a(const void* data, size_t size)
-		{
-			uint64_t       hash  = 0xCBF29CE484222325ull;
-			const uint8_t* bytes = static_cast<const uint8_t*>(data);
-			for (size_t i = 0; i < size; i++) {
-				hash = (hash ^ bytes[i]) * 0x100000001B3ull;
-			}
-			return hash;
-		}
-
 		UINT subresource(uint32_t mip, uint32_t layer, uint32_t mips)
 		{
 			return D3D11CalcSubresource(mip, layer, mips);
@@ -437,7 +421,7 @@ namespace bb::gfx {
 		const bb_d3d11_shader* shader_info(bb::rhi::shader s)
 		{
 			size_t index = size_t(s.id - 1);
-			return (index < std::size(bb_d3d11_shaders)) ? &bb_d3d11_shaders[index] : &made_shaders[index - std::size(bb_d3d11_shaders)].info;
+			return &made_shaders[index].info;
 		}
 
 		// The switches that a shader declares (BB_SWITCH(name, id, default) at the start of a line, see bb_d3d11.h): their numbers and defaults.
@@ -468,7 +452,7 @@ namespace bb::gfx {
 			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
-					return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + i + 1) };
+					return bb::rhi::shader{ uint64_t(i + 1) };
 				}
 			}
 			std::vector<std::pair<int, bool>> switches = compile_now ? std::vector<std::pair<int, bool>>() : switches_of(text);
@@ -481,7 +465,7 @@ namespace bb::gfx {
 				made.info           = {};
 				made.info.name      = made.name.c_str();
 				made.info.stage     = stage;
-				return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
+				return bb::rhi::shader{ uint64_t(made_shaders.size()) };
 			}
 			bb::d3dcompile::request request;
 			request.name    = name;
@@ -538,7 +522,7 @@ namespace bb::gfx {
 			made.info.push_register      = push;
 			// A vertex shader that reads the number of its instance has the input BBINSTANCE (bb_d3d11.h), which the input layout fills.
 			made.info.uses_instance = std::find(inputs.begin(), inputs.end(), std::string("BBINSTANCE")) != inputs.end();
-			return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
+			return bb::rhi::shader{ uint64_t(made_shaders.size()) };
 		}
 
 		// The copy in system memory of a buffer (and of what was last sent of it), which starts at bb::vertex_alignment like the vertices copied into it.
@@ -920,10 +904,10 @@ namespace bb::gfx {
 		bb::rhi::shader switched_version(bb::rhi::shader s, const bb::rhi::pipeline_desc& desc, bool fragment)
 		{
 			size_t index = size_t(s.id - 1);
-			if ((index < std::size(bb_d3d11_shaders)) || made_shaders[index - std::size(bb_d3d11_shaders)].switches.empty()) {
+			if (made_shaders[index].switches.empty()) {
 				return s;
 			}
-			made_shader& made = made_shaders[index - std::size(bb_d3d11_shaders)];
+			made_shader& made = made_shaders[index];
 			uint32_t     bits = 0;
 			std::string  defines = made.defines;
 			for (size_t i = 0; i < made.switches.size(); i++) {
@@ -1321,17 +1305,6 @@ namespace bb::gfx {
 		bool move_image(gpu_image&, uint64_t)
 		{
 			return false;
-		}
-
-		bb::rhi::shader create_shader(const unsigned int* words, size_t size)
-		{
-			uint64_t hash = fnv1a(words, size);
-			for (size_t i = 0; i < std::size(bb_d3d11_shaders); i++) {
-				if ((bb_d3d11_shaders[i].hash == hash) && (size_t(bb_d3d11_shaders[i].words) * 4 == size)) {
-					return bb::rhi::shader{ uint64_t(i + 1) };
-				}
-			}
-			fail("internal error: a shader has no Direct3D 11 bytecode (tools/translate_shaders.py --d3d11 was not run after the shaders changed).");
 		}
 
 		// A shader of code_runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.

@@ -18,7 +18,7 @@ BlitzLLVM builds with CMake. The compiler is `blitzcc`, and it carries the runti
 
 ### Windows
 
-The nightly builds use clang and lld with Ninja for the MinGW target (llvm-mingw), which needs neither Visual Studio nor the Windows SDK; `tools/build.cmake` downloads llvm-mingw. For the MSVC target use clang-cl (`-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`, or `-T ClangCL` with the Visual Studio generator): the Microsoft compiler (`cl.exe`) is not supported, and configuring with it prints a warning. FFmpeg is built in [MSYS2](https://www.msys2.org), which has to be installed; the script installs the packages it needs there (`make`, `diffutils`, and clang, winpthreads and NASM of the CLANG64 environment). The Direct3D 11 shaders are compiled with `fxc` of the Windows SDK.
+The nightly builds use clang and lld with Ninja for the MinGW target (llvm-mingw), which needs neither Visual Studio nor the Windows SDK; `tools/build.cmake` downloads llvm-mingw. For the MSVC target use clang-cl (`-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`, or `-T ClangCL` with the Visual Studio generator): the Microsoft compiler (`cl.exe`) is not supported, and configuring with it prints a warning. FFmpeg is built in [MSYS2](https://www.msys2.org), which has to be installed; the script installs the packages it needs there (`make`, `diffutils`, and clang, winpthreads and NASM of the CLANG64 environment).
 
 ### Linux
 
@@ -64,7 +64,7 @@ Both run `cmake -P tools/build.cmake -- <options>`. The script:
 2. Checks the packages the build needs: on Windows the MSYS2 packages for FFmpeg and NASM (MSYS2 itself has to be installed, in `C:\msys64` or where `--msys2 <dir>` or `BLITZLLVM_MSYS2` says), on Debian and Ubuntu the development packages, on macOS NASM. `--install-deps` installs the missing ones with `pacman`, `apt-get` (with `sudo`) or `brew`; without it the script prints what to install.
 3. Configures `build/` with Ninja and Release (on Windows with llvm-mingw's clang and lld for the MinGW target, on macOS for arm64 and x86_64, on Linux with every library from the submodules), builds, and with `--install <dir>` installs into `<dir>`.
 
-Like the nightly builds, it fails when NASM, Python (the help) or, on Windows, `fxc` of the Windows SDK (the Direct3D 11 shaders) is missing; `--relaxed` builds without them instead. `--test` runs the tests, `--gpu-tests` registers the ones that need a window and a GPU, `--config Debug` makes a Debug build, `--system-libraries` lets Linux use the distribution's libraries (see below), and `-D<var>=<value>` is passed to CMake. `tools/build.sh --help` lists all options.
+Like the nightly builds, it fails when NASM or Python (the help) is missing; `--relaxed` builds without them instead. `--test` runs the tests, `--gpu-tests` registers the ones that need a window and a GPU, `--config Debug` makes a Debug build, `--system-libraries` lets Linux use the distribution's libraries (see below), and `-D<var>=<value>` is passed to CMake. `tools/build.sh --help` lists all options.
 
 ### By hand
 

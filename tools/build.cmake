@@ -23,7 +23,7 @@
 #   --config <name>       Release (default), Debug, RelWithDebInfo or MinSizeRel.
 #   --arch <arch>         Windows: x64 or arm64 (default: this computer's). macOS: a list such as "arm64;x86_64" or arm64,x86_64 (default, universal).
 #   --install-deps        Install missing system packages instead of stopping.
-#   --relaxed             Build without what is optional (NASM, the HTML help, the Direct3D 11 shaders) when it is missing, instead of
+#   --relaxed             Build without what is optional (NASM, the HTML help) when it is missing, instead of
 #                         failing as the nightly builds do.
 #   --system-libraries    Linux: let the dependencies come from the distribution where pkg-config finds them (BLITZ_SYSTEM_*=AUTO).
 #                         The default builds all of them from the submodules, like the .tar.gz.
@@ -408,12 +408,9 @@ if(NASM)
 	list(APPEND _CONFIGURE "-DBLITZLLVM_NASM=${NASM}")
 endif()
 if(RELAXED)
-	list(APPEND _CONFIGURE -DBLITZLLVM_REQUIRE_NASM=OFF -DBLITZLLVM_REQUIRE_HELP=OFF -DBLITZLLVM_REQUIRE_FXC=OFF)
+	list(APPEND _CONFIGURE -DBLITZLLVM_REQUIRE_NASM=OFF -DBLITZLLVM_REQUIRE_HELP=OFF)
 else()
 	list(APPEND _CONFIGURE -DBLITZLLVM_REQUIRE_NASM=ON -DBLITZLLVM_REQUIRE_HELP=ON)
-	if(PLATFORM STREQUAL "windows")
-		list(APPEND _CONFIGURE -DBLITZLLVM_REQUIRE_FXC=ON)
-	endif()
 endif()
 if(GPU_TESTS)
 	list(APPEND _CONFIGURE -DBLITZ_TEST_GPU=ON)
