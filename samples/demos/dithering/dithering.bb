@@ -15,6 +15,7 @@ Include "<entity.bb>"
 Graphics3D 640, 480, 15, BB_GRAPHICS_WINDOWED ; 640x480, "15" bit (RGB at 5bit, Alpha at 1bit), Windowed
 SetBuffer BackBuffer() ; An old habit from BlitzBasic and Blitz3D where this was actually necessary.
 AntiAlias 0 ; No Anti-Aliasing today.
+Dither 0 ; Off for everything, each camera says what it wants with CameraDither instead.
 
 Local Scene = CreateScene() ; Create the necessary scene to showcase this effect.
 
@@ -25,6 +26,7 @@ CameraRange Camera, 0.1, 65535.
 ;CameraFogMode Camera, 2
 CameraFogColor Camera, 51, 155, 255
 CameraFogRange Camera, 1., 128.
+CameraDither Camera, 0 ; Only this camera gets dithering, so the zoom below stays untouched.
 
 ; Now we just need something to showcase the effect, how about a Cube?
 Local Cube = CreateCube()
@@ -57,6 +59,10 @@ RawInput True ; Enable raw input handling.
 Local lastTime:UInt64 = Microseconds()
 Local HasSaved = False
 Local ModeText$ = "Off"
+Global ZoomShown = False ; Z shows the middle of the screen magnified, so every pixel can be seen.
+Global ZoomFactor = 8 ; How many screen pixels wide and high one magnified pixel is. Minus and Plus change it.
+Global ZoomTexture, ZoomCamera, ZoomQuad ; What the zoom is made of, see CreatePixelZoom.
+CreatePixelZoom ZoomFactor
 While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 	Local nowTime:Uint64 = Microseconds()
 	Local deltaTime:Float = Float(nowTime - lastTime) / 1000.f ; Calculate delta between frames in Microseconds
@@ -65,57 +71,68 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 
 	; Lets add some toggles so we can showcase each variant.
 	If (KeyHit(BB_KEY_KP_1) Or KeyHit(BB_KEY_1)) ; Either 1 (Numpad or Number Row)
-		Dither 0 ; No Dithering
+		CameraDither Camera, 0 ; No Dithering
 		HasSaved = False
 		ModeText = "Off"
 	ElseIf (KeyHit(BB_KEY_KP_2) Or KeyHit(BB_KEY_2)) ; Either 2 (Numpad or Number Row)
-		Dither 1 ; Interleaved Gradient Noise, without Temporal effect
+		CameraDither Camera, 1 ; Interleaved Gradient Noise, without Temporal effect
 		DitherTemporal 0
 		DitherMode 0
 		HasSaved = False
 		ModeText = "IGN"
 	ElseIf (KeyHit(BB_KEY_KP_3) Or KeyHit(BB_KEY_3)) ; Either 3 (Numpad or Number Row)
-		Dither 1 ; Interleaved Gradient Noise, with Temporal effect
+		CameraDither Camera, 1 ; Interleaved Gradient Noise, with Temporal effect
 		DitherTemporal 1
 		DitherMode 0
 		HasSaved = False
 		ModeText = "IGN+Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_4) Or KeyHit(BB_KEY_4)) ; Either 4 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 1 Level
+		CameraDither Camera, 1 ; Bayer, No Temporal, 1 Level
 		DitherTemporal 0
 		DitherMode 1, 1
 		HasSaved = False
 		ModeText = "Bayer (1 Level)"
 	ElseIf (KeyHit(BB_KEY_KP_5) Or KeyHit(BB_KEY_5)) ; Either 5 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 2 Levels
+		CameraDither Camera, 1 ; Bayer, No Temporal, 2 Levels
 		DitherTemporal 0
 		DitherMode 1, 2
 		HasSaved = False
 		ModeText = "Bayer (2 Levels)"
 	ElseIf (KeyHit(BB_KEY_KP_6) Or KeyHit(BB_KEY_6)) ; Either 6 (Numpad or Number Row)
-		Dither 1 ; Bayer, No Temporal, 3 Levels
+		CameraDither Camera, 1 ; Bayer, No Temporal, 3 Levels
 		DitherTemporal 0
 		DitherMode 1, 3
 		HasSaved = False
 		ModeText = "Bayer (3 Levels)"
 	ElseIf (KeyHit(BB_KEY_KP_7) Or KeyHit(BB_KEY_7)) ; Either 7 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 1 Level
+		CameraDither Camera, 1 ; Bayer, Temporal, 1 Level
 		DitherTemporal 1
 		DitherMode 1, 1
 		HasSaved = False
 		ModeText = "Bayer (1 Level), Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_8) Or KeyHit(BB_KEY_8)) ; Either 8 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 2 Levels
+		CameraDither Camera, 1 ; Bayer, Temporal, 2 Levels
 		DitherTemporal 1
 		DitherMode 1, 2
 		HasSaved = False
 		ModeText = "Bayer (2 Levels), Temporal"
 	ElseIf (KeyHit(BB_KEY_KP_9) Or KeyHit(BB_KEY_9)) ; Either 9 (Numpad or Number Row)
-		Dither 1 ; Bayer, Temporal, 3 Levels
+		CameraDither Camera, 1 ; Bayer, Temporal, 3 Levels
 		DitherTemporal 1
 		DitherMode 1, 3
 		HasSaved = False
 		ModeText = "Bayer (3 Levels), Temporal"
+	EndIf
+
+	; And a toggle to look at the pixels themselves.
+	If KeyHit(BB_KEY_Z) Then ZoomShown = Not ZoomShown
+	If (KeyHit(BB_KEY_KP_PLUS) Or KeyHit(BB_KEY_EQUALS)) And ZoomFactor < 32 Then
+		ZoomFactor = ZoomFactor * 2
+		SetPixelZoom ZoomFactor
+	EndIf
+	If (KeyHit(BB_KEY_KP_MINUS) Or KeyHit(BB_KEY_MINUS)) And ZoomFactor > 2 Then
+		ZoomFactor = ZoomFactor / 2
+		SetPixelZoom ZoomFactor
 	EndIf
 
 	; Camera Movement logic
@@ -138,16 +155,80 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 	EndIf
 
 	Wireframe KeyDown(BB_KEY_SPACE)
-	RenderWorld ; Draw to screen.
+	RenderWorld ; Draw to screen. The dithering of CameraDither happens here, for the scene camera only.
 	If Not HasSaved Then
 		;SaveBuffer(BackBuffer(), ModeText + ".png", "lossless")
 		HasSaved = True
 	EndIf
 
-	Text 0, 0, ModeText
+	If ZoomShown Then
+		; Copy what the scene camera drew into the texture, then let the zoom camera draw it magnified over everything.
+		CopyRect 0, 0, GraphicsWidth(), GraphicsHeight(), 0, 0, BackBuffer(), TextureBuffer(ZoomTexture)
+		ShowEntity ZoomQuad
+		RenderCamera ZoomCamera ; The zoom camera is hidden, so RenderWorld leaves it out and only RenderCamera draws it.
+		HideEntity ZoomQuad
+		Text 0, 0, ModeText + ", " + ZoomFactor + "x zoom of the middle (Z: off, -/+: zoom)"
+	Else
+		Text 0, 0, ModeText + " (1-9: mode, Z: zoom)"
+	EndIf
 	Flip 1 ; Flip with VSync
 	; Cls - Not necessary, handled by camera.
 Wend
+
+; The pixel zoom: a texture as big as the screen gets a copy of what the scene camera drew, and a second camera shows the
+; middle of it on a quad that fills the screen. The texture's sampler picks the nearest texel (no filtering), so every pixel
+; of the copy becomes a square of one color. And that camera has CameraDither 0, so no noise is added to the squares again.
+Function CreatePixelZoom(Factor)
+	ZoomTexture = CreateTexture(GraphicsWidth(), GraphicsHeight(), BB_TEXTURE_COLOR + BB_TEXTURE_CLAMP_U + BB_TEXTURE_CLAMP_V)
+	Local Sampler = CreateSampler()
+	SetSamplerFilterMin Sampler, 0 ; Nearest: one texel, never a blend of its neighbours.
+	SetSamplerFilterMag Sampler, 0
+	SetSamplerFilterMip Sampler, 0
+	SetTextureSampler ZoomTexture, Sampler
+
+	; The zoom has its own camera, far below the scene, that only sees the quad 1 unit in front of it.
+	ZoomCamera = CreateCamera()
+	PositionEntity ZoomCamera, 0, -1000, 0
+	CameraRange ZoomCamera, 0.5, 1.5
+	CameraClsMode ZoomCamera, False, True ; The quad covers the whole screen, only the depth of the scene has to go.
+	CameraDither ZoomCamera, 0
+	HideEntity ZoomCamera
+
+	; With CameraZoom 1 the camera sees 90 degrees across: at 1 unit away from it that is 2 units wide.
+	ZoomQuad = CreateMesh()
+	Local Surface = CreateSurface(ZoomQuad)
+	Local HalfHeight# = Float(GraphicsHeight()) / Float(GraphicsWidth())
+	AddVertex Surface, -1, HalfHeight, 1
+	AddVertex Surface, 1, HalfHeight, 1
+	AddVertex Surface, 1, -HalfHeight, 1
+	AddVertex Surface, -1, -HalfHeight, 1
+	AddTriangle Surface, 0, 1, 2
+	AddTriangle Surface, 0, 2, 3
+	PositionEntity ZoomQuad, 0, -1000, 0
+	EntityTexture ZoomQuad, ZoomTexture
+	EntityFX ZoomQuad, BB_FX_FULLBRIGHT + BB_FX_NO_FOG ; The texture's colors exactly, no light.
+	HideEntity ZoomQuad ; Only shown while the zoom camera draws, so the scene camera never sees it.
+	SetPixelZoom Factor
+EndFunction
+
+; Shows the middle of the texture on the quad, so one pixel becomes Factor by Factor pixels on the screen.
+Function SetPixelZoom(Factor)
+	; The middle of the screen, starting on a whole pixel so that the squares at the edges are cut the same on both sides.
+	Local Left = Floor((Float(GraphicsWidth()) - Float(GraphicsWidth()) / Float(Factor)) / 2.)
+	Local Top = Floor((Float(GraphicsHeight()) - Float(GraphicsHeight()) / Float(Factor)) / 2.)
+	; Like Blitz3D, the 3D picture has the centers of its pixels on whole numbers, half a pixel up and left of where they are in
+	; the texture. Moving the texture by half a screen pixel the other way lands every pixel of the screen inside a texel,
+	; instead of on the edge between two, where it would be a toss-up which of them it shows.
+	Local X0# = Float(Left) + 0.5 / Float(Factor), X1# = X0 + Float(GraphicsWidth()) / Float(Factor)
+	Local Y0# = Float(Top) + 0.5 / Float(Factor), Y1# = Y0 + Float(GraphicsHeight()) / Float(Factor)
+	; The texture can be bigger than the screen, and its coordinates go from 0 to 1 over all of it.
+	Local TexW# = Float(TextureWidth(ZoomTexture)), TexH# = Float(TextureHeight(ZoomTexture))
+	Local Surface = GetSurface(ZoomQuad, 1)
+	VertexTexCoords Surface, 0, X0 / TexW, Y0 / TexH
+	VertexTexCoords Surface, 1, X1 / TexW, Y0 / TexH
+	VertexTexCoords Surface, 2, X1 / TexW, Y1 / TexH
+	VertexTexCoords Surface, 3, X0 / TexW, Y1 / TexH
+EndFunction
 
 Function CreateScene:Int32()
 	Local Scene = CreatePivot()
