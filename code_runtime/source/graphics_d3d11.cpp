@@ -44,7 +44,9 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
+#include <map>
 #include <mutex>
 #include <new>
 #include <string>
@@ -424,6 +426,11 @@ namespace bb::gfx {
 			std::vector<uint8_t>           dxbc;
 			std::vector<bb_d3d11_register> registers;
 			bb_d3d11_shader                info = {};
+			// A shader with switches (BB_SWITCH in the source) is compiled once for each set of their values, when a pipeline
+			// first needs it: this one keeps what the versions are made from and the versions made so far.
+			std::string                            defines;
+			std::vector<std::pair<int, bool>>      switches; // The number of each and its default.
+			std::map<uint32_t, bb::rhi::shader>    versions; // By the bits of the values of the switches.
 		};
 		std::deque<made_shader> made_shaders;
 
@@ -433,13 +440,48 @@ namespace bb::gfx {
 			return (index < std::size(bb_d3d11_shaders)) ? &bb_d3d11_shaders[index] : &made_shaders[index - std::size(bb_d3d11_shaders)].info;
 		}
 
-		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines)
+		// The switches that a shader declares (BB_SWITCH(name, id, default) at the start of a line, see bb_d3d11.h): their numbers and defaults.
+		std::vector<std::pair<int, bool>> switches_of(const std::string& text)
+		{
+			std::vector<std::pair<int, bool>> found;
+			for (size_t at = text.find("BB_SWITCH("); at != std::string::npos; at = text.find("BB_SWITCH(", at + 1)) {
+				size_t line = text.rfind('\n', at);
+				line        = (line == std::string::npos) ? 0 : line + 1;
+				if (text.find_first_not_of(" \t", line) != at) {
+					continue; // Not a declaration (the definition of the macro in the prelude, or a comment).
+				}
+				size_t first = text.find(',', at), second = (first == std::string::npos) ? first : text.find(',', first + 1);
+				size_t end   = (second == std::string::npos) ? second : text.find(')', second);
+				if (end == std::string::npos) {
+					continue;
+				}
+				int id = atoi(text.c_str() + first + 1);
+				std::string value = text.substr(second + 1, end - second - 1);
+				found.emplace_back(id, value.find("true") != std::string::npos);
+			}
+			return found;
+		}
+
+		// A shader of code_runtime/shaders. One with switches is only compiled for a pipeline (switched_version), unless compile_now.
+		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false)
 		{
 			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
 					return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + i + 1) };
 				}
+			}
+			std::vector<std::pair<int, bool>> switches = compile_now ? std::vector<std::pair<int, bool>>() : switches_of(text);
+			if (!switches.empty()) {
+				made_shader& made   = made_shaders.emplace_back();
+				made.text           = std::move(text);
+				made.name           = name;
+				made.defines        = defines ? defines : "";
+				made.switches       = std::move(switches);
+				made.info           = {};
+				made.info.name      = made.name.c_str();
+				made.info.stage     = stage;
+				return bb::rhi::shader{ uint64_t(std::size(bb_d3d11_shaders) + made_shaders.size()) };
 			}
 			bb::d3dcompile::request request;
 			request.name    = name;
@@ -873,14 +915,44 @@ namespace bb::gfx {
 			return buffer;
 		}
 
+		// The version of a shader with switches for the constants of a pipeline: compiled with a define for each switch (BB_SWITCH_<id>,
+		// see bb_d3d11.h) the first time it is needed. A shader without switches is itself.
+		bb::rhi::shader switched_version(bb::rhi::shader s, const bb::rhi::pipeline_desc& desc, bool fragment)
+		{
+			size_t index = size_t(s.id - 1);
+			if ((index < std::size(bb_d3d11_shaders)) || made_shaders[index - std::size(bb_d3d11_shaders)].switches.empty()) {
+				return s;
+			}
+			made_shader& made = made_shaders[index - std::size(bb_d3d11_shaders)];
+			uint32_t     bits = 0;
+			std::string  defines = made.defines;
+			for (size_t i = 0; i < made.switches.size(); i++) {
+				auto [id, fallback] = made.switches[i];
+				bool on = desc.has_constants ? (constant_bits(desc.constants, id, fragment, fallback ? 1u : 0u) != 0) : fallback;
+				bits |= (on ? 1u : 0u) << i;
+				defines += "#define BB_SWITCH_" + std::to_string(id) + (on ? " true\n" : " false\n");
+			}
+			auto found = made.versions.find(bits);
+			if (found != made.versions.end()) {
+				return found->second;
+			}
+			std::string     name    = made.name; // made_shaders grows, but a deque keeps its entries where they are.
+			char            stage   = made.info.stage;
+			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true);
+			made.versions[bits]     = version;
+			return version;
+		}
+
 		d3d_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc)
 		{
-			d3d_pipeline p;
+			d3d_pipeline    p;
+			bb::rhi::shader vs = switched_version(desc.vs, desc, false);
+			bb::rhi::shader fs = switched_version(desc.fs, desc, true);
 			p.desc = desc;
-			p.vsi  = shader_info(desc.vs);
-			p.psi  = shader_info(desc.fs);
-			p.vs   = static_cast<ID3D11VertexShader*>(shader_object(desc.vs, stage_kind::vertex));
-			p.ps   = static_cast<ID3D11PixelShader*>(shader_object(desc.fs, stage_kind::pixel));
+			p.vsi  = shader_info(vs);
+			p.psi  = shader_info(fs);
+			p.vs   = static_cast<ID3D11VertexShader*>(shader_object(vs, stage_kind::vertex));
+			p.ps   = static_cast<ID3D11PixelShader*>(shader_object(fs, stage_kind::pixel));
 			p.vs_constants = make_constants(p.vsi, desc, false);
 			p.ps_constants = make_constants(p.psi, desc, true);
 
