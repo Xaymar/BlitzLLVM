@@ -70,7 +70,8 @@ with `StringMid` is quick (the place last asked for is remembered).
 
 `ConvertString(s, from$, to$)` changes the bytes of a text between encodings: "utf-8", "windows-1252", "iso-8859-1",
 "utf-16le", "utf-16be" and "system" (the ANSI code page of Windows, UTF-8 elsewhere). What the target lacks becomes `?`
-(U+FFFD in UTF-16); a surrogate-escaped byte becomes that byte again in the byte encodings.
+(U+FFFD in UTF-16); a byte that was not valid UTF-8 counts as its Windows-1252 character, so it becomes that byte again
+in Windows-1252.
 
 ### Boundaries
 

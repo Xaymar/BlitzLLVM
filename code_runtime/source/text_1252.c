@@ -585,8 +585,8 @@ static int bb_encoding_of(const char* name)
 	return bb_encoding_unknown;
 }
 
-// One character of text in an encoding, and how many bytes it took. What is not valid is U+FFFD, or for UTF-8 the byte as
-// U+DC00 + byte (see text_1252.h), so that converting back gives it again.
+// One character of text in an encoding, and how many bytes it took. What is not valid is U+FFFD, or for UTF-8 the Windows-1252
+// character of the byte (see text_1252.h), so that converting to Windows-1252 gives the byte again.
 static uint32_t bb_decode_in(int encoding, const unsigned char* s, size_t length, size_t* used)
 {
 	switch (encoding) {
@@ -619,26 +619,24 @@ static uint32_t bb_decode_in(int encoding, const unsigned char* s, size_t length
 	}
 }
 
-// One character in an encoding, into out (room for 4 bytes). What the encoding does not have becomes '?' (U+FFFD in UTF-16),
-// and a byte that was not UTF-8 becomes that byte again in the encodings of bytes.
+// One character in an encoding, into out (room for 4 bytes). What the encoding does not have becomes '?' (U+FFFD in UTF-16).
 static size_t bb_encode_in(int encoding, uint32_t c, char* out)
 {
-	int raw = (c >= 0xDC80) && (c <= 0xDCFF);
 	switch (encoding) {
 	case bb_encoding_1252: {
-		int byte = raw ? (int)(c - 0xDC00) : bb_1252_from_codepoint(c);
+		int byte = bb_1252_from_codepoint(c);
 		out[0]   = (char)((byte < 0) ? '?' : byte);
 		return 1;
 	}
 	case bb_encoding_latin1:
-		out[0] = (char)(raw ? (c - 0xDC00) : ((c < 0x100) ? c : '?'));
+		out[0] = (char)((c < 0x100) ? c : '?');
 		return 1;
 	case bb_encoding_utf16le:
 	case bb_encoding_utf16be: {
 		int      le = (encoding == bb_encoding_utf16le);
 		uint32_t units[2];
 		size_t   count = 1;
-		if (raw || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+		if ((c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
 			c = 0xFFFD;
 		}
 		if (c >= 0x10000) {
