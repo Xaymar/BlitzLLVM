@@ -47,21 +47,18 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 
 // From the vertex to the fragment shader.
 #define BB_VARYINGS(X) \
-	BB_IO_##X(float2, v_uv, 0)                \
-	BB_IO_##X(float4, v_color, 1)             \
-	BB_IO_##X(float4, v_depth, 2)             \
-	BB_FLAT_##X(float4, v_color_flat, 3)      \
-	BB_IO_##X(float, v_specular, 4)           \
-	BB_FLAT_##X(float, v_specular_flat, 5)    \
-	BB_FLAT_##X(uint, v_instance, 6)          \
-	BB_IO_##X(float4, v_look, 7)              \
-	BB_IO_##X(float3, v_normal, 8)            \
-	BB_IO_##X(float4, v_uvs, 9)
-// v_uv: the coordinates of the first texture. v_color (and v_color_flat for flat shading): the lit color. v_depth: the depth along the
-// view axis (x) and the world position (yzw), for the fog. v_specular (_flat): the highlight, which is white. v_instance: the place of the
-// draw in bb_entities, where the fragment shader reads what is the same for the whole entity. v_look: where a cube map looks, and the inset
-// of a face (0 if no cube map). v_normal: the normal, to light with EntityLighting 1. v_uvs: both sets of coordinates as the mesh has
-// them, for the texture layers.
+	BB_IO_##X(float4, v_color, 0)             \
+	BB_IO_##X(float4, v_depth, 1)             \
+	BB_FLAT_##X(float4, v_color_flat, 2)      \
+	BB_IO_##X(float, v_specular, 3)           \
+	BB_FLAT_##X(float, v_specular_flat, 4)    \
+	BB_FLAT_##X(uint, v_instance, 5)          \
+	BB_IO_##X(float3, v_normal, 6)            \
+	BB_IO_##X(float4, v_uvs, 7)
+// v_color (and v_color_flat for flat shading): the lit color. v_depth: the depth along the view axis (x) and the world position (yzw),
+// for the fog. v_specular (_flat): the highlight, which is white. v_instance: the place of the draw in bb_entities, where the fragment
+// shader reads what is the same for the whole entity. v_normal: the normal, for the lights of EntityLighting 1 and for sphere and cube
+// maps. v_uvs: both sets of coordinates as the mesh has them, which every texture makes its own coordinates from.
 
 // One light of the table (place) on a point: adds the color it gives to lighting and the highlight it leaves to specular. world: the world
 // position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight. The lights

@@ -203,13 +203,22 @@ BB_MAIN
 	// What is the same for the whole entity (see scene_3d.bbs).
 	int    instance = int(v_instance);
 	float4 params   = BB_ENTITY(instance, 4);
+	float4 uv_place = BB_ENTITY(instance, 5);
 	float4 mask     = BB_ENTITY(instance, 6);
 	float4 extra    = BB_ENTITY(instance, 7);
+	float4 texgen   = BB_ENTITY(instance, 8);
 	float4 slots    = BB_ENTITY(instance, 9);
 	float4 soft     = BB_ENTITY(instance, 10);
 	float4 layers   = BB_ENTITY(instance, 11);
 
-	float2 uv = bb_cube_sheet_uv(v_uv, v_look);
+	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
+	// from the normal of the pixel.
+	float3 world = v_depth.yzw;
+	float3 eye   = scene_eye.xyz;
+	float3 unit  = v_normal * (1.0 / max(length(v_normal), 1e-6));
+	float4 look;
+	float2 uv = bb_texture_coordinates(v_uvs.xy, v_uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
+	uv        = bb_cube_sheet_uv(uv, look);
 	float4 t  = BB_SAMPLE(bb_texture, float3(uv, soft.y));
 	// A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
 	// color is divided by the alpha again right after it was filtered, so everything after this sees the color as it is in any other
@@ -222,7 +231,6 @@ BB_MAIN
 	float  flat_shaded = mask.z;
 	float4 color       = v_color + (v_color_flat - v_color) * flat_shaded;
 	float  specular    = v_specular + (v_specular_flat - v_specular) * flat_shaded;
-	float3 world       = v_depth.yzw;
 
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
 	// normal that the lights see is the one of the map, turned into the world with the directions in which U and V grow on the surface.
@@ -244,7 +252,7 @@ BB_MAIN
 	float  d_inv = 1.0 / (d_det + (1.0 - d_ok));
 	float3 raw_t = (dp1 * du2.y - dp2 * du1.y) * d_inv;
 	float3 raw_b = (dp2 * du1.x - dp1 * du2.x) * d_inv;
-	float3 smooth_unit = v_normal * (1.0 / max(length(v_normal), 1e-6));
+	float3 smooth_unit = unit;
 	float3 map         = t.xyz * 2.0 - float3(1.0, 1.0, 1.0);
 	float3 bent        = bb_flatten(raw_t, smooth_unit) * map.x + bb_flatten(raw_b, smooth_unit) * (map.y * green_sign) + smooth_unit * map.z;
 	bent               = bent * (1.0 / max(length(bent), 1e-6));
@@ -255,7 +263,7 @@ BB_MAIN
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
 	float  pixel_spec  = 0.0;
 	if ((extra.w > 0.5) && (flat_shaded < 0.5)) {
-		bb_light(world, bent_unit, scene_eye.xyz, params, slots, pixel_light, pixel_spec);
+		bb_light(world, bent_unit, eye, params, slots, pixel_light, pixel_spec);
 	}
 	color    = float4(clamp(color.xyz * pixel_light, lows, highs), color.w);
 	specular = specular + pixel_spec;
@@ -298,17 +306,15 @@ BB_MAIN
 
 	// The textures after the first: layers.x is the place of the first in the buffer of layers and layers.y how many there are.
 	if (bb_layers_on) {
-		float3 unit  = bent_unit;
-		float3 eye   = scene_eye.xyz;
 		int    first = int(layers.x);
 		float  count = layers.y;
-		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, unit, world, eye, v_uvs, lows, highs);
-		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, unit, world, eye, v_uvs, lows, highs);
+		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, bent_unit, world, eye, v_uvs, lows, highs);
 	}
 	// The highlight of the lights is added to what the textures made of the color.
 	rgb = rgb + float3(specular, specular, specular);
