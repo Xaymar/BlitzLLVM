@@ -193,7 +193,9 @@ Type DungeonPanel
 End Type
 
 Const DG_PANELKINDS = 4                      ; panel variants (other bricks, other chips)
-Const DG_BRICKW# = 0.4, DG_BRICKH# = 0.2, DG_MORTAR# = 0.016
+; Bricks of the size of those in the brick texture, scaled to two tiles per wall (DG_BRICKTILE), so that the flat wall far away
+; shows the same bricks in the same places.
+Const DG_BRICKW# = 0.5, DG_BRICKH# = 0.25, DG_MORTAR# = 0.02, DG_BRICKTILE# = 0.5
 Dim DgPanelMesh(DG_PANELKINDS - 1, 1)
 Global dg_panels, dg_fades, dg_near
 
@@ -278,7 +280,8 @@ Function DgPanelTemplate(carved)
 	rows = Int(DG_WALL / DG_BRICKH)
 	For row = 0 To rows - 1
 		y0# = row * DG_BRICKH + DG_MORTAR / 2 : y1# = (row + 1) * DG_BRICKH - DG_MORTAR / 2
-		off# = (row Mod 2) * DG_BRICKW / 2
+		; The texture shifts every second row counted from the top: here from the bottom, of 16 rows.
+		off# = ((row + 1) Mod 2) * DG_BRICKW / 2
 		For k = 0 To Int(DG_CELL / DG_BRICKW) + 1
 			xa# = -half - off + k * DG_BRICKW + DG_MORTAR / 2 : xb# = xa + DG_BRICKW - DG_MORTAR
 			If xa < -half + DG_MORTAR / 2 Then xa = -half + DG_MORTAR / 2
@@ -351,11 +354,11 @@ Function DgPanelLods(px#, pz#)
 			pn\band = band
 		EndIf
 		If band = 0 Then
-			EntityCrossFade pn\lod[0], pn\lod[1], (d - 3.5) / 1.2
+			EntityCrossFade pn\lod[0], pn\lod[1], (d - 4.2) / 0.5
 			dg_fades = dg_fades + 1
-			If d < 3.5 Then dg_near = dg_near + 1
+			If d < 4.2 Then dg_near = dg_near + 1
 		ElseIf band = 1 Then
-			EntityCrossFade pn\lod[1], pn\lod[2], (d - 14) / 3.5
+			EntityCrossFade pn\lod[1], pn\lod[2], (d - 16.5) / 1.2
 			dg_fades = dg_fades + 1
 		EndIf
 	Next
@@ -437,7 +440,7 @@ Function DungeonMeshes(brick, stone)
 					EndIf
 				Next
 			Next
-			JourneyMaterialApply walls, TEX_BRICK, 128, 1, 1
+			JourneyMaterialApply walls, TEX_BRICK, 128, DG_BRICKTILE, DG_BRICKTILE
 			EntityPickMode walls, 2
 			JourneyMaterialApply flats, TEX_ROCK, 128, 1, 1
 		Next
