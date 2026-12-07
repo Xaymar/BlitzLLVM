@@ -15,24 +15,35 @@ Const SE_MAXSTRIPS = 64
 ; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 8.2 ms, GPU 1.9 ms) toward 8 ms each.
 ; SE_GPU sizes the rubble and the mist over the water (both GPU work: triangles and overdraw).
 Const SE_CPU# = 2.6, SE_GPU# = 4.0
+; Quads per unit of the ledges' tops and rings per unit of the vault: detail times this (GPU only, triangles).
+Const SE_FLOORQ# = 2.0
 Dim SeStripSurf(SE_MAXSTRIPS - 1), SeStripRow0(SE_MAXSTRIPS - 1), SeStripRow1(SE_MAXSTRIPS - 1)
-Global se_strips, se_rubble
+Global se_strips, se_rubble, se_ground
 
 Type SewerWalker
 	Field ent, z#, speed#, x#, stepped
 End Type
 
-; The vault: a half pipe of radius 5.5 over the ledges, inward facing, rings every 4 units.
-Function SewerVault(tex)
+; The vault: a half pipe of radius 5.5 over the ledges, inward facing, q rings per unit and 12 * q segments around. The masonry
+; bulges and sags a little (none at the ledges and under the gratings, so that both still meet it).
+Function SewerVault(tex, q#)
 	mesh = CreateMesh()
 	surf = CreateSurface(mesh)
-	rings = Int(SE_LENGTH / 4)
-	segs = 12
+	rings = Int(SE_LENGTH * q)
+	segs = Int(12 * q)
+	If segs < 12 Then segs = 12
 	For r = 0 To rings
-		z# = r * 4
+		z# = r * SE_LENGTH / rings
+		gz# = z - 30 : gz = gz - Floor(gz / 45 + 0.5) * 45
+		grate# = (Abs(gz) - 1.2) / 1.5
+		If grate < 0 Then grate = 0
+		If grate > 1 Then grate = 1
 		For s = 0 To segs
 			a# = s * 180.0 / segs
-			AddVertex surf, Cos(a) * 5.5, 0.5 + Sin(a) * 5.5, z, s / 3.0, z / 4.0
+			amount# = Sin(a)
+			If Abs(Cos(a)) * 5.5 < 1.6 Then amount = amount * grate
+			rad# = 5.5 - amount * (0.04 * JourneyFractal(a * 0.4, z * 1.1, 3) + 0.22 * JourneyFractal(a * 0.03 + 7, z * 0.08 + 3, 2))
+			AddVertex surf, Cos(a) * rad, 0.5 + Sin(a) * rad, z, s * 4.0 / segs, z / 4.0
 		Next
 	Next
 	For r = 0 To rings - 1
@@ -42,9 +53,69 @@ Function SewerVault(tex)
 			AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
 		Next
 	Next
+	se_ground = se_ground + rings * segs * 2
 	UpdateNormals mesh
 	JourneyMaterialApply mesh, TEX_BRICK, 128, 1, 1
 	Return mesh
+End Function
+
+; The height of a ledge's top at distance x from the middle of the tunnel (3 at the channel, 5.5 at the vault): lumpy stone, and
+; a bank of muck piled up against the vault. Returns the bank (0 to 1) in se_bank.
+Global se_bank#
+Function SewerLedgeY#(x#, z#)
+	edge# = (x - 3.0) / 0.15
+	If edge > 1 Then edge = 1
+	d# = 5.5 - x
+	se_bank = 0
+	If d < 1.0 Then se_bank = (1 - d) * (1 - d)
+	Return 0.5 + edge * (0.03 * JourneyFractal(x * 1.4 + 5, z * 1.4, 3) + se_bank * 0.22 * (0.5 + JourneyNoise(x * 1.9, z * 1.9)))
+End Function
+
+; The top of the ledge on side (-1 or 1), q quads per unit, with a layer of muck (vertex colours and alpha) over its bank.
+Function SewerLedge(side, q#)
+	top = CreateMesh() : ts = CreateSurface(top)
+	muck = CreateMesh() : ms = CreateSurface(muck)
+	nx = Int(2.5 * q) : If nx < 2 Then nx = 2
+	nz = Int(SE_LENGTH * q)
+	e# = 0.5 / q
+	For j = 0 To nz
+		z# = j * SE_LENGTH / nz
+		For i = 0 To nx
+			x# = 3.0 + i * 2.5 / nx
+			y# = SewerLedgeY(x, z) : bank# = se_bank
+			hx# = (SewerLedgeY(x + e, z) - SewerLedgeY(x - e, z)) / (2 * e)
+			hz# = (SewerLedgeY(x, z + e) - SewerLedgeY(x, z - e)) / (2 * e)
+			l# = Sqr(hx * hx + 1 + hz * hz)
+			k = AddVertex(ts, x * side, y, z, x / 2.5, z / 2.5)
+			VertexNormal ts, k, -hx * side / l, 1 / l, -hz / l
+			k = AddVertex(ms, x * side, y + 0.01, z, x / 2.5, z / 2.5)
+			VertexNormal ms, k, -hx * side / l, 1 / l, -hz / l
+			VertexColor ms, k, 30 + bank * 10, 38 + bank * 14, 20, bank * 0.9
+		Next
+	Next
+	For j = 0 To nz - 1
+		For i = 0 To nx - 1
+			a = j * (nx + 1) + i : b = a + 1 : c = b + nx + 1 : d = a + nx + 1
+			; Seen from above, a to b runs along x * side: the left ledge (side -1) is mirrored, so its triangles turn the other way.
+			If side > 0 Then
+				AddTriangle ts, a, d, c : AddTriangle ts, a, c, b
+			Else
+				AddTriangle ts, a, c, d : AddTriangle ts, a, b, c
+			EndIf
+			se_ground = se_ground + 2
+			If VertexAlpha(ms, a) + VertexAlpha(ms, b) + VertexAlpha(ms, c) + VertexAlpha(ms, d) > 0 Then
+				If side > 0 Then
+					AddTriangle ms, a, d, c : AddTriangle ms, a, c, b
+				Else
+					AddTriangle ms, a, c, d : AddTriangle ms, a, b, c
+				EndIf
+				se_ground = se_ground + 2
+			EndIf
+		Next
+	Next
+	JourneyMaterialApply top, TEX_ROCK, 128, 1, 1
+	EntityTexture muck, JourneyMatTex(TEX_ROCK, 2)
+	EntityFX muck, 2 + 32
 End Function
 
 Function SewerCreate()
@@ -65,10 +136,13 @@ Function SewerCreate()
 	metal = JourneyTexture(TEX_METAL, 32)
 
 	; The tunnel: vault, two ledges, the channel walls and its floor, and the end walls with the dungeon door.
-	SewerVault brick
+	se_ground = 0
+	q# = JourneyDetail * SE_FLOORQ * SE_GPU
+	SewerVault brick, q
 	For side = -1 To 1 Step 2
-		ledge = JourneyBox(0, side * 4.25, -1.5, SE_LENGTH / 2, 2.5, 2, SE_LENGTH, 120, 120, 110)
+		ledge = JourneyBox(0, side * 4.25, -1.5, SE_LENGTH / 2, 2.5, 1.99, SE_LENGTH, 120, 120, 110)
 		JourneyMaterialApply ledge, TEX_ROCK, 128, 1, 1
+		SewerLedge side, q
 	Next
 	bed = JourneyBox(0, 0, -1.6, SE_LENGTH / 2, 6, 0.1, SE_LENGTH, 40, 50, 35) : JourneyMaterialApply bed, TEX_ROCK, 128, 1, 1
 	JourneyBox 0, 0, -1.6, -0.1, 11, 8, 0.2, 100, 90, 80
@@ -325,7 +399,7 @@ Function SewerRender()
 End Function
 
 Function SewerResult$()
-	Return " cells=" + se_cells + " walkers=" + se_walkers + " rubble=" + se_rubble + " waves=" + se_waves + " drips=" + se_drips + " splashes=" + se_splash\alive + " passes=" + se_passes + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + se_cells + " walkers=" + se_walkers + " rubble=" + se_rubble + " ground=" + se_ground + " waves=" + se_waves + " drips=" + se_drips + " splashes=" + se_splash\alive + " passes=" + se_passes + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function SewerFree()
