@@ -1,0 +1,38 @@
+= Compression codec benchmark
+
+`codecbench` measures how fast compression libraries compress and decompress data in memory, and how small they make it. It exists to
+pick the formats of `CompressBank` / `DecompressBank` (issue #883), so it calls every library the way those commands would: one call
+that compresses a whole buffer, one call that decompresses it into a buffer of the known size. Files, library startup and the input
+and output buffers are not timed. Format 0 (zlib-ng) is measured with the runtime's own code:
+`codecbench.cpp` includes a copy of `code_runtime/source/banks_compress.cpp`.
+
+Codecs, each at several levels: zlib-ng, libdeflate and Intel ISA-L (all three make zlib streams, the same as format 0),
+reference LZ4 and LZ4HC (both make LZ4 blocks, the same as format 1, which calls liblz4), zstd, brotli, xz (LZMA2) and snappy. A codec whose name ends in
+`-ctx` keeps its compressor and decompressor between calls; all others set one up and free it in every call.
+
+It is a project of its own, not part of the BlitzLLVM build. The libraries are fetched at fixed tags (see `CMakeLists.txt`); ISA-L
+needs NASM.
+
+----
+cmake -S benchmarks/codecs -B build-codecs -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-codecs
+python3 benchmarks/codecs/make_corpus.py corpus [--extra <folder with more files>]
+build-codecs/codecbench --corpus corpus --rounds 20 --min-ms 20 --machine <name> --out <name>.csv
+python3 benchmarks/codecs/analyze.py *.csv --out report.md
+----
+
+== How it measures
+
+* A warm-up round compresses every file with every codec, checks that decompressing gives the file back, and finds how many calls
+  take at least `--min-ms` milliseconds. Every later measurement is that many calls, divided by their number.
+* Then come `--rounds` rounds. Each round goes through all pairs of file and codec in a new random order, and alternates whether
+  compressing or decompressing comes first, so that drift (turbo, heat, other programs) is spread over all codecs.
+* `make_corpus.py` groups the data in categories: Stranded II maps, per-frame snapshots (raw and as a delta to the previous frame),
+  other game assets, data that does not compress, and anything given with `--extra`.
+* `analyze.py` sums the time of one call over the files of a category for every round, which gives one sample per round and codec.
+  It reports the median speed with a bootstrap 95% confidence interval, the ratio, the Pareto front, and every codec against format 0
+  (zlib-ng level 6) and LZ4 acceleration 1 (format 1 at level 1): the ratio of medians with a bootstrap 95% CI and a Mann-Whitney U p-value, Holm-corrected
+  over all codecs of the category. A difference counts only if p < 0.05 and the CI does not include 1. With CSV files from several
+  machines it adds a table of every codec against zlib-ng level 6 on each machine.
+
+Run it on an idle machine, one job at a time, and build it with the same compiler for every machine you compare.
