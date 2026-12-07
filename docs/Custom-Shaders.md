@@ -104,7 +104,7 @@ mistake. Release builds return 0 so a program can fall back on purpose.
 Compiling happens on the calling thread at `LoadShader` for the variant that the current graphics state needs (about 1 to 20 ms per
 shader on Vulkan by the measurements in #591; D3D11 unknown until measured, then cached on disk). Other variants (an OIT mode switched
 later, a second uv set appearing, MRT count) compile the first time a draw needs them; a `PreloadShader shader` that compiles all
-variants up front is cheap to add if the hitch shows up (question 2).
+variants up front is cheap to add if the hitch shows up (question 1).
 
 ### Giving entities and surfaces a shader
 
@@ -196,9 +196,16 @@ Water, glass and heat haze need what is behind the surface. Two built-in functio
 - `bb_scene_color(screen_uv)`: the camera's picture as it was after its opaque draws.
 - `bb_scene_depth(screen_uv)`: its depth at that point, as distance from the camera.
 
-When any draw of a camera uses a shader that calls them (the shader says so with `BB_USES_SCENE_COLOR` / `BB_USES_SCENE_DEPTH`, so the
-runtime knows before drawing), the camera copies its colour target and depth once after the opaque draws and before the blended ones.
-Cameras without such draws pay nothing (question 1).
+Nothing ever samples the image it is drawing into (no feedback-loop or framebuffer-fetch extensions: OIT tried them, and they made
+things about 80% slower for no visible gain). When any draw of a camera uses a shader that calls them (the shader says so with
+`BB_USES_SCENE_COLOR` / `BB_USES_SCENE_DEPTH`, so the runtime knows before drawing), the camera ends its pass after the opaque draws,
+copies its colour target into a texture of its own, and goes on with the blended draws, which sample that copy. Depth needs no copy: it
+is already bound read-only while it is sampled, as for SpriteDepthFade and OIT 4 and 5 (`image_state::depth_read`). Cameras without such
+draws pay nothing.
+
+Decided 7 Dec 2026: try this automatic copy first and measure the break in the pass and the copy on physical machines. If it is too slow,
+refraction becomes explicit instead: the program renders the scene into a texture first (`SetCameraBuffer` plus `RenderCamera`) and hands
+that texture to the shader with `SetShaderTexture`, and `bb_scene_color` goes away.
 
 Reflections need no new commands: a second camera renders the mirrored view into a texture (`SetCameraBuffer`, `SetCameraViewMatrix`,
 `SetCameraClipPlane` for the water plane), and the water shader gets that texture through `SetShaderTexture` and samples it at the
@@ -333,12 +340,10 @@ or brush that needs values of its own gets its own shader instance; there are no
 
 ## Open questions
 
-1. **Refraction**: is the automatic copy of colour and depth after the opaque draws (only for cameras that need it) the way you want
-   refraction, or should the program copy explicitly (for example `CopyRect` into a texture between two `RenderCamera` calls)?
-2. **Compile timing**: compile the current variant at `LoadShader` and the rest when first needed, with an optional `PreloadShader`, or
+1. **Compile timing**: compile the current variant at `LoadShader` and the rest when first needed, with an optional `PreloadShader`, or
    compile every variant at `LoadShader` (slower load, no hitch later)?
-3. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
-4. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
+2. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
+3. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
    want user-defined vertex attributes per surface (an extra stream filled by new `VertexAttribute` commands)? That would be its own design.
-5. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
+4. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
    (`CameraShader camera, shader` running after the camera draws)?
