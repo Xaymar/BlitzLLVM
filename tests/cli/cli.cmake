@@ -834,7 +834,8 @@ elseif(CASE STREQUAL "compatibility")
 			"Function F(Out a%)\nEnd Function|1:12|The parameter mode 'Out'"
 			"x = 255ui8|1:5|The number suffix 'ui8' of '255ui8'"
 			"x = 0xFF|1:5|The number prefix '0x' of '0xFF'"
-			"Include \"<keys.bb>\"|1:9|The shipped include '<keys.bb>'")
+			"Include \"<keys.bb>\"|1:9|The shipped include '<keys.bb>'"
+			"a = 1\na += 1|2:3|The compound assignment '+='")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
 		list(GET _PARTS 0 _SOURCE)
 		list(GET _PARTS 1 _AT)
