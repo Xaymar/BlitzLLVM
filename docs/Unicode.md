@@ -68,6 +68,11 @@ compatibility mode they change ASCII only, like the original.
 These are BlitzLLVM extensions, so errors in compatibility mode. ASCII text takes a fast path, and walking a long string
 with `StringMid` is quick (the place last asked for is remembered).
 
+`ConvertString(s, from$, to$)` changes the bytes of a text between encodings: "utf-8", "windows-1252", "iso-8859-1",
+"utf-16le", "utf-16be" and "system" (the ANSI code page of Windows, UTF-8 elsewhere). What the target lacks becomes `?`
+(U+FFFD in UTF-16); a byte that was not valid UTF-8 counts as its Windows-1252 character, so it becomes that byte again
+in Windows-1252.
+
 ### Boundaries
 
 | Area | Behaviour |
@@ -104,7 +109,7 @@ as ASCII only (#1030) for an O(1) path, and an index cache remembers the last pl
 ## Stages
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, boundaries (#1007); classic commands back on bytes with String* commands for characters (7 Dec).
-2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)`, the
+2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)` (done), the
    ASCII bit, W functions for Windows file names.
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 

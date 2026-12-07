@@ -142,4 +142,19 @@ For i = StringLength(bad) To 1 Step -1
 Next
 CheckTrue "Invalid byte walk backwards", okbad
 CheckTrue "Invalid byte Len", StringLength(bad) = 121
+
+; ConvertString changes the bytes of a text from one encoding into another.
+w$ = ConvertString("Grüße €", "utf-8", "windows-1252")
+CheckTrue "ConvertString to Windows-1252", Len(w) = 7 And Asc(Mid(w, 3, 1)) = $FC And Asc(Mid(w, 7, 1)) = $80
+CheckS "ConvertString from Windows-1252", ConvertString(w, "Windows-1252", "UTF-8"), "Grüße €"
+CheckS "ConvertString cp1252 and utf8", ConvertString(ConvertString("ä", "utf8", "cp1252"), "cp1252", "utf8"), "ä"
+u$ = ConvertString("A€" + Chr($1F600), "utf-8", "utf-16le")
+CheckTrue "ConvertString to UTF-16LE", Len(u) = 8 And Asc(Mid(u, 1, 1)) = $41 And Asc(Mid(u, 2, 1)) = 0 And Asc(Mid(u, 3, 1)) = $AC And Asc(Mid(u, 4, 1)) = $20 And Asc(Mid(u, 5, 1)) = $3D And Asc(Mid(u, 6, 1)) = $D8
+CheckS "ConvertString from UTF-16LE", ConvertString(u, "utf-16le", "utf-8"), "A€" + Chr($1F600)
+b$ = ConvertString("A€", "utf-8", "utf-16be")
+CheckTrue "ConvertString to UTF-16BE", Len(b) = 4 And Asc(Mid(b, 1, 1)) = 0 And Asc(Mid(b, 2, 1)) = $41 And Asc(Mid(b, 3, 1)) = $20
+CheckS "ConvertString from UTF-16BE", ConvertString(b, "utf-16be", "utf-8"), "A€"
+CheckS "ConvertString to Latin-1 loses what it lacks", ConvertString("Жä", "utf-8", "iso-8859-1"), "?" + Chr($E4)
+CheckTrue "ConvertString keeps a byte that was not UTF-8", Asc(ConvertString(Chr($E9), "utf-8", "windows-1252")) = $E9
+CheckS "ConvertString of nothing", ConvertString("", "utf-8", "utf-16le"), ""
 Done "strings_utf8"

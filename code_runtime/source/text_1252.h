@@ -100,6 +100,9 @@ size_t bb_text_start(const char* text, size_t length, size_t pos);
 // The simple (one character to one character) upper and lower case of a code point, from the Unicode tables (unicode.c).
 uint32_t bb_unicode_upper(uint32_t codepoint);
 uint32_t bb_unicode_lower(uint32_t codepoint);
+// ConvertString(text, from, to): the bytes of text in the encoding from, in the encoding to. Names: utf-8, windows-1252 (cp1252),
+// iso-8859-1 (latin-1), utf-16le, utf-16be, system (the code page of Windows for programs that are not Unicode, UTF-8 elsewhere).
+const char* bb_convert_string(const char* text, const char* from, const char* to);
 
 #ifdef __cplusplus
 }

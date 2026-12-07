@@ -489,6 +489,7 @@ EXTENSIONS = {
     "stringmid": ("strings", "StringMid:String(string:String, start:Int32, count:Int32 = -1)"),
     "stringcontains": ("strings", "StringContains:Int32(string:String, find:String, from:Int32 = 1)"),
     "shadercachefolder": ("graphics", "ShaderCacheFolder(path:String)"),
+    "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
 }
 
 # The type characters the originals register their functions with.
