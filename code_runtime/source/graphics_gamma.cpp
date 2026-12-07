@@ -305,7 +305,7 @@ namespace bb::gfx {
 	}
 
 	// The Bayer pattern is moved diagonally every frame and its ranks of thresholds rotate by one, which are made here as they
-	// are exact integers (see bayer_offset in tools/generate_shaders.py). Without DitherTemporal the picture stays.
+	// are exact integers (see bb_bayer_offset in shaders/dither.bbs). Without DitherTemporal the picture stays.
 	void dither_steps(float out[3])
 	{
 		if (bayer <= 0) {

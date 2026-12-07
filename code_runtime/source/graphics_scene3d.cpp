@@ -17,7 +17,6 @@
 #include "memory.h"
 #include "parallel.hpp"
 
-#include "shaders.inc"
 
 #include <algorithm>
 #include <array>
@@ -447,8 +446,8 @@ namespace bb::gfx {
 		desc.depth    = true;
 		desc.has_constants = true;
 		shader_constants& k = desc.constants;
-		// Whether the shader dithers is a constant of the pipeline, so that it costs nothing when it is off. The shader that blends
-		// itself has the factors of its mode (see fragment_shader_masked in tools/generate_shaders.py) as constants 1 to 5.
+		// Whether the shader dithers is a constant of the pipeline, so that it costs nothing when it is off. Constants 1 to 5 are the factors
+		// of the blend mode, which shaders/fragment_3d.bbs does not read (the blender does the blending).
 		static const float factors[6][5] = { { 1, 0, 1, 0, 0 }, { 1, 0, 1, -1, 0 }, { 0, 1, 0, 0, 0 }, { 1, 0, 1, 0, 0 }, { 0, 1, 0, 0, 1 }, { 0, 1, 0, 0, 0 } };
 		// A target of half precision floats keeps colors below 0 (negative lights) and above 1, so nothing limits them for it: the limits
 		// are constants of the vertex shader (0 and 1) and of the fragment shader (6 and 7), and the largest half float for such a target.
@@ -697,8 +696,8 @@ namespace bb::gfx {
 	{
 		// The vertex shader writes the distances to the clip planes of the camera only where the device can clip (shaders/vertex_3d.bbs).
 		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr);
-		bb::rhi::shader fs = create_shader(bb_shader_fragment_3d, sizeof(bb_shader_fragment_3d));
-		bb::rhi::shader fs_solid = create_shader(bb_shader_fragment_3d_solid, sizeof(bb_shader_fragment_3d_solid));
+		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
+		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
 		g.opaque3d        = create_pipeline_3d(vs, fs, 0);
 		g.solid3d         = create_pipeline_3d(vs, fs_solid, 0);
 		g.blend3d         = create_pipeline_3d(vs, fs, 1);
@@ -706,10 +705,10 @@ namespace bb::gfx {
 		g.add3d           = create_pipeline_3d(vs, fs, 3);
 		g.mul2x3d         = create_pipeline_3d(vs, fs, 4);
 		if (oit_active()) {
-			bb::rhi::shader fs_oit = create_shader(bb_shader_fragment_3d_oit, sizeof(bb_shader_fragment_3d_oit));
+			bb::rhi::shader fs_oit = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 1\n");
 			if (oit_moments()) {
-				bb::rhi::shader fs_moments = create_shader(bb_shader_fragment_3d_oit_moments, sizeof(bb_shader_fragment_3d_oit_moments));
-				bb::rhi::shader fs_color   = create_shader(bb_shader_fragment_3d_oit_color, sizeof(bb_shader_fragment_3d_oit_color));
+				bb::rhi::shader fs_moments = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 2\n");
+				bb::rhi::shader fs_color   = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 3\n");
 				g.oit_moments3d = create_oit_pipeline_3d(vs, fs_moments, 1, bb::rhi::format::rgba8, 2);
 				for (int mode = 1; mode <= 4; mode++) {
 					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, mode, bb::rhi::format::rgba8, 3);
@@ -725,12 +724,12 @@ namespace bb::gfx {
 		}
 		if (oit_slots()) {
 			// The alpha-blended things go to the slots, the multiplied and added ones to the sums as before.
-			bb::rhi::shader fs_slots = (oit_slots() == 8) ? create_shader(bb_shader_fragment_3d_oit_slots8, sizeof(bb_shader_fragment_3d_oit_slots8)) : create_shader(bb_shader_fragment_3d_oit_slots4, sizeof(bb_shader_fragment_3d_oit_slots4));
+			bb::rhi::shader fs_slots = create_shader_source("fragment_3d.bbs", 'f', (oit_slots() == 8) ? "#define BB_OIT 4\n#define BB_SLOTS 8\n" : "#define BB_OIT 4\n#define BB_SLOTS 4\n");
 			g.oit_slots3d = create_oit_pipeline_3d(vs, fs_slots, 1, bb::rhi::format::rgba16f, 4);
 			kept_oit_shaders.push_back(fs_slots);
 		}
 		if (oit_peel()) {
-			bb::rhi::shader fs_peel = create_shader(bb_shader_fragment_3d_oit_peel, sizeof(bb_shader_fragment_3d_oit_peel));
+			bb::rhi::shader fs_peel = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 5\n");
 			g.oit_peel3d = create_oit_pipeline_3d(vs, fs_peel, 1, bb::rhi::format::rgba16f, 5);
 			kept_oit_shaders.push_back(fs_peel);
 		}

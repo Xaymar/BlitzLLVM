@@ -179,7 +179,7 @@ namespace bb::rhi {
 		bool operator!=(stencil_state const& o) const { return !(*this == o); }
 	};
 
-	/** The constants of the 3D fragment shader (numbers 0 to 21 of tools/generate_shaders.py) and of the vertex shader (limit). */
+	/** The constants of the 3D fragment shader (numbers 0 to 21 of BB_CONSTANT in shaders/fragment_3d.bbs) and of the vertex shader (limit). */
 	struct shader_constants {
 		bool  dither = false;
 		float factor[5]{};
