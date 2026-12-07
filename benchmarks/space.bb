@@ -522,7 +522,9 @@ Function SegmentUpdate(segment, frame, u#)
 		If segment >= 5 Then SpOverArden()
 		alt# = EntityY(sp_ship) - TeHeight(EntityX(sp_ship), EntityZ(sp_ship))
 		SpAltitude = alt
-		a# = SpClamp01((100000 - SpQY) / 80000) ^ 0.7
+		; The air begins where the rings of the orbit layer end (OR_AIR), so that it takes over from them on the way down.
+		a# = SpClamp01((OR_AIR * 1000 - SpQY) / (OR_AIR * 1000 - 20000)) ^ 0.7
+		sp_air = a
 		fogfar = 30000 + SpQY * 3
 		If fogfar > 190000 Then fogfar = 190000
 		If a > 0 Then SpSky a, fogfar * 0.12, fogfar Else SpSky 0, 0, 0 : fogfar = 0
@@ -538,6 +540,7 @@ Function SegmentUpdate(segment, frame, u#)
 		AmbientLight 30 + 60 * a, 30 + 55 * a, 40 + 60 * a
 		terrain_on = SpQY < 160000
 	Else
+		sp_air = 0
 		SpSky 0, 0, 0
 		CameraRange sp_cam, 0.5, 30000
 		AmbientLight 30, 30, 40

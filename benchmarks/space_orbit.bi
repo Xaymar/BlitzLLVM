@@ -13,6 +13,7 @@ Global or_planet, or_clouds, or_haze, or_hazes, or_glow, or_glows, or_quads
 Const OR_RING = 96                     ; segments of the rings of the air
 Const OR_AIR# = 160.0                  ; how high the air reaches (km), as the rings show it
 Global ArR, ArG, ArB, ArA
+Global sp_air#                         ; how thick the air of the local layer is (0 in space, 1 down in it)
 
 ; The colour of Arden at the point ux, uy, uz of the unit sphere, in ArR, ArG, ArB (ArA the clouds there, 0 to 255).
 Function ArdenColour(ux#, uy#, uz#)
@@ -115,13 +116,18 @@ Function OrbitUpdate(fogfar#)
 	cx# = TFormedX() : cy# = TFormedY() : cz# = TFormedZ()
 	d# = Sqr(cx * cx + cy * cy + cz * cz)
 	r2# = SP_ARDENR + OR_AIR
-	If d > r2 * 1.001 Then
-		; The plane of the rim, and how far out on it the ground ends and the air ends.
+	If d > SP_ARDENR * 1.0002 And sp_air < 0.999 Then
+		; The plane of the rim, and how far out on it the ground ends and the air ends. Inside the air the band keeps the width it
+		; had at its top (the horizon still glows) and fades as the sky of the local layer takes over.
 		a# = SP_ARDENR * SP_ARDENR / d
 		pd# = d - a
 		rim# = SP_ARDENR * Sqr(1 - (SP_ARDENR / d) ^ 2)
-		top# = pd * Tan(ASin(r2 / d))
+		ar# = ASin(SP_ARDENR / d)
+		If d > r2 * 1.001 Then w# = ASin(r2 / d) - ar Else w# = 2 + 10 * Sqr((d - SP_ARDENR) / OR_AIR)
+		If ar + w > 88 Then w = 88 - ar
+		top# = pd * Tan(ar + w)
 		th# = top - rim
+		fade# = 1 - sp_air
 		inner# = rim - th * 3
 		If inner < rim * 0.5 Then inner = rim * 0.5
 		For e = 0 To 1
@@ -148,7 +154,7 @@ Function OrbitUpdate(fogfar#)
 			sun# = (px * lx + py * ly + pz * lz) / pl
 			day# = SpClamp01((sun + 0.25) / 0.55)
 			dusk# = SpClamp01(1 - Abs(sun - 0.02) / 0.3)
-			lit# = day + back * 1.5
+			lit# = (day + back * 1.5) * fade
 			r# = 80 + 175 * dusk + 120 * back : g# = 150 - 40 * dusk + 90 * back : b# = 255 - 150 * dusk
 			v = k * 3
 			; The haze: nothing over the disc, thickest at the rim, thinning above it.

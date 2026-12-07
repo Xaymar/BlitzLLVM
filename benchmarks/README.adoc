@@ -679,7 +679,8 @@ flashes and explosions are particles, every ship has levels of detail. The HUD b
 sphere coloured like the ground below, clouds, the air at its rim: a haze over the edge and a thin glowing band, blue by day, red at
 dusk, dark at night and bright all round with the sun behind the planet), past an orbital station with a turning ring and freighter
 traffic.
-| `landing` | Down a long glide into the atmosphere: the dusk sky fades in over the space layers (switched off once it hides them),
+| `landing` | Down a long glide into the atmosphere: from 160 km down, where the glow at the rim leaves off, the dusk sky fades in over the
+space layers (switched off once it hides them) while the glow stays on the horizon,
 the ground streams in as a quadtree of chunks (82 km across, eleven levels down to 80 m, skirts against cracks, a budget of chunks built
 per frame), eight layers of clouds (one plain, the others thinned by noise further out, as Stranded 2.5 fakes volumetric clouds), heat
 on the hull.
