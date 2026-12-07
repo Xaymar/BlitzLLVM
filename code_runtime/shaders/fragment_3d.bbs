@@ -206,10 +206,13 @@ BB_MAIN
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
 	// normal that the lights see is the one of the map, turned into the world with the directions in which U and V grow on the surface.
 	// Those come from how the world position and the texture coordinates change from one pixel to the next, so meshes need no tangents.
-	// They are worked out outside of the branch of the lights, where all pixels of a quad take part.
+	// They are worked out outside of the branch of the lights, where all pixels of a quad take part. The bent normal is also the one that
+	// the sphere maps and cube maps of the layers after the first reflect with (#1055), so the bumps break up the reflection as well. A dot3
+	// texture (TextureBlend 4) bends the normal the same way, read as a normal map with green up.
 	float nm_w          = mask.w - step(15.5, mask.w) * 16.0;
 	float nm_code       = floor(nm_w * 0.5);
 	float is_normal_map = step(5.5, nm_code);
+	float is_dot3       = bb_is_code(nm_code, 3.0);
 	float green_sign    = step(6.5, nm_code) * 2.0 - 1.0;
 	float3 dp1   = ddx(world);
 	float3 dp2   = ddy(world);
@@ -220,18 +223,18 @@ BB_MAIN
 	float  d_inv = 1.0 / (d_det + (1.0 - d_ok));
 	float3 raw_t = (dp1 * du2.y - dp2 * du1.y) * d_inv;
 	float3 raw_b = (dp2 * du1.x - dp1 * du2.x) * d_inv;
+	float3 smooth_unit = v_normal * (1.0 / max(length(v_normal), 1e-6));
+	float3 map         = t.xyz * 2.0 - float3(1.0, 1.0, 1.0);
+	float3 bent        = bb_flatten(raw_t, smooth_unit) * map.x + bb_flatten(raw_b, smooth_unit) * (map.y * green_sign) + smooth_unit * map.z;
+	bent               = bent * (1.0 / max(length(bent), 1e-6));
+	float3 bent_unit   = smooth_unit + (bent - smooth_unit) * (is_normal_map + is_dot3);
 
 	// EntityLighting 1: the lights are applied here instead of in the vertex shader, which left the color unlit (flat shaded entities
 	// are lit by their first vertex as before). The color is limited as the vertex shader does it.
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
 	float3 pixel_spec  = float3(0.0, 0.0, 0.0);
 	if ((v_per_pixel > 0.5) && (flat_shaded < 0.5)) {
-		float3 unit = v_normal * (1.0 / max(length(v_normal), 1e-6));
-		float3 map  = t.xyz * 2.0 - float3(1.0, 1.0, 1.0);
-		float3 bent = bb_flatten(raw_t, unit) * map.x + bb_flatten(raw_b, unit) * (map.y * green_sign) + unit * map.z;
-		bent        = bent * (1.0 / max(length(bent), 1e-6));
-		unit        = unit + (bent - unit) * is_normal_map;
-		bb_light(world, unit, scene_eye.xyz, v_params, v_lights, pixel_light, pixel_spec);
+		bb_light(world, bent_unit, scene_eye.xyz, v_params, v_lights, pixel_light, pixel_spec);
 	}
 	color    = float4(clamp(color.xyz * pixel_light, lows, highs), color.w);
 	specular = specular + pixel_spec;
@@ -274,7 +277,7 @@ BB_MAIN
 
 	// The textures after the first: v_layers.x is the place of the first in the buffer of layers and v_layers.y how many there are.
 	if (bb_layers_on) {
-		float3 unit  = v_normal * (1.0 / max(length(v_normal), 1e-6));
+		float3 unit  = bent_unit;
 		float3 eye   = scene_eye.xyz;
 		int    first = int(v_layers.x);
 		float  count = v_layers.y;

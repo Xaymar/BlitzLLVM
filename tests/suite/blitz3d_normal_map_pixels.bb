@@ -5,7 +5,8 @@
 ; GPU, so this is skipped without one. A quad faces the camera with U growing to the right and V growing downwards. A directional light that
 ; shines in from the right lights a normal map that leans to the right more than one that leans left, a flat map (128, 128, 255) lights like
 ; the surface does, and the same goes for up and down with the green channel (6: green is up in the picture, 7: down). A color texture on the
-; second layer multiplies the result.
+; second layer multiplies the result. A sphere map on the second layer reflects with the bent normal of a normal map or a dot3 texture on the
+; first (#1055).
 Include "check.bb"
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
@@ -104,5 +105,48 @@ c = Pixel()
 CheckTrue "A color texture on the second layer tints the lit surface", ((c Shr 16) And 255) > 100
 Check "The blue channel is gone", c And 255, 0, 2
 Check "The green channel is gone", (c Shr 8) And 255, 0, 2
+
+; #1055: a sphere map on the second layer reflects with the normal that the map on the first layer bent, also with per-vertex lighting. The
+; sphere map grows redder to the right, and a fullbright entity keeps the color of the first stage white, so the red of the middle tells
+; where the reflection looked: a flat map looks straight ahead (the middle of the sphere map), one that leans to the right to the right.
+EntityTexture mesh, 0, 0, 1
+FreeTexture map
+FreeTexture red
+EntityLighting mesh, 0
+EntityFX mesh, 1
+Global sphere = CreateTexture(64, 4, 1 + 64)
+SetBuffer TextureBuffer(sphere)
+For x = 0 To 63
+	Color x * 4, 0, 0
+	Rect x, 0, 1, 4, 1
+Next
+SetBuffer BackBuffer()
+
+; Renders the quad with a map of the given blend mode and color on the first layer and the sphere map on the second, and returns the red of
+; its middle.
+Function Reflected(r, g, b, blend)
+	t = MapTexture(r, g, b)
+	TextureBlend t, blend
+	EntityTexture mesh, t, 0, 0
+	EntityTexture mesh, sphere, 0, 1
+	RenderWorld
+	value = (Pixel() Shr 16) And 255
+	EntityTexture mesh, 0, 0, 1
+	EntityTexture mesh, 0, 0, 0
+	FreeTexture t
+	Return value
+End Function
+
+flatReflect  = Reflected(128, 128, 255, 6)
+rightReflect = Reflected(230, 128, 200, 6)
+leftReflect  = Reflected(26, 128, 200, 6)
+dot3Flat     = Reflected(128, 128, 255, 4)
+dot3Right    = Reflected(230, 128, 200, 4)
+reflects$ = "flat " + flatReflect + ", right " + rightReflect + ", left " + leftReflect + ", dot3 flat " + dot3Flat + ", dot3 right " + dot3Right
+Check "A flat normal map reflects the middle of the sphere map (" + reflects$ + ")", flatReflect, 128, 12
+CheckTrue "A normal map that leans to the right reflects to the right (" + reflects$ + ")", rightReflect > flatReflect + 40
+CheckTrue "A normal map that leans to the left reflects to the left (" + reflects$ + ")", leftReflect < flatReflect - 40
+Check "A flat dot3 texture reflects like a flat normal map (" + reflects$ + ")", dot3Flat, flatReflect, 6
+CheckTrue "A dot3 texture that leans to the right reflects to the right (" + reflects$ + ")", dot3Right > dot3Flat + 40
 
 Done "blitz3d_normal_map_pixels"
