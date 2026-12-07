@@ -57,6 +57,9 @@ RawInput True ; Enable raw input handling.
 Local lastTime:UInt64 = Microseconds()
 Local HasSaved = False
 Local ModeText$ = "Off"
+Global ZoomShown = False ; Z shows the middle of the screen magnified, so every pixel can be seen.
+Global ZoomFactor = 8 ; How many screen pixels wide and high one magnified pixel is. Minus and Plus change it.
+Dim ZoomPixels(0) ; The pixels of the middle, read from the screen every frame while the zoom is shown.
 While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 	Local nowTime:Uint64 = Microseconds()
 	Local deltaTime:Float = Float(nowTime - lastTime) / 1000.f ; Calculate delta between frames in Microseconds
@@ -118,6 +121,11 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 		ModeText = "Bayer (3 Levels), Temporal"
 	EndIf
 
+	; And a toggle to look at the pixels themselves.
+	If KeyHit(BB_KEY_Z) Then ZoomShown = Not ZoomShown
+	If (KeyHit(BB_KEY_KP_PLUS) Or KeyHit(BB_KEY_EQUALS)) And ZoomFactor < 32 Then ZoomFactor = ZoomFactor * 2
+	If (KeyHit(BB_KEY_KP_MINUS) Or KeyHit(BB_KEY_MINUS)) And ZoomFactor > 2 Then ZoomFactor = ZoomFactor / 2
+
 	; Camera Movement logic
 	If MouseDown(BB_MOUSE_RIGHT) Then ; While Right Mouse button is held
 		HidePointer ; Hide The Mouse
@@ -144,10 +152,49 @@ While Not KeyHit(BB_KEY_ESCAPE) ; Escape quits this.
 		HasSaved = True
 	EndIf
 
-	Text 0, 0, ModeText
+	If ZoomShown Then
+		DrawPixelZoom ZoomFactor ; After RenderWorld, so the zoom shows what the dithered 3D left in each pixel.
+		Text 0, 0, ModeText + ", " + ZoomFactor + "x zoom of the middle (Z: off, -/+: zoom)"
+	Else
+		Text 0, 0, ModeText + " (1-9: mode, Z: zoom)"
+	EndIf
 	Flip 1 ; Flip with VSync
 	; Cls - Not necessary, handled by camera.
 Wend
+
+; Shows the middle of the BackBuffer magnified: every pixel becomes a square of Factor by Factor pixels, filling the screen.
+; The pixels are read from the screen and drawn again as rectangles of one color each, so nothing blends neighbouring
+; pixels together: what you see is exactly what RenderWorld (and Dither) left in each pixel.
+Function DrawPixelZoom(Factor)
+	; How many pixels of the middle fit on the screen, rounded up so that the squares reach the edges.
+	Local Width = (GraphicsWidth() + Factor - 1) / Factor
+	Local Height = (GraphicsHeight() + Factor - 1) / Factor
+	Local Left = (GraphicsWidth() - Width) / 2
+	Local Top = (GraphicsHeight() - Height) / 2
+	; Where the first square goes, so that the middle pixel stays in the middle.
+	Local OffsetX = (GraphicsWidth() - Width * Factor) / 2
+	Local OffsetY = (GraphicsHeight() - Height * Factor) / 2
+
+	; Read the pixels first: a locked buffer can't be drawn to.
+	Dim ZoomPixels(Width * Height)
+	LockBuffer BackBuffer()
+	For Y = 0 To Height - 1
+		For X = 0 To Width - 1
+			ZoomPixels(Y * Width + X) = ReadPixelFast(Left + X, Top + Y, BackBuffer())
+		Next
+	Next
+	UnlockBuffer BackBuffer()
+
+	; Then draw each of them as a big square, over the whole screen.
+	For Y = 0 To Height - 1
+		For X = 0 To Width - 1
+			Local ARGB = ZoomPixels(Y * Width + X)
+			Color (ARGB Shr 16) And 255, (ARGB Shr 8) And 255, ARGB And 255
+			Rect OffsetX + X * Factor, OffsetY + Y * Factor, Factor, Factor, True
+		Next
+	Next
+	Color 255, 255, 255 ; Back to white, for the Text that follows.
+EndFunction
 
 Function CreateScene:Int32()
 	Local Scene = CreatePivot()
