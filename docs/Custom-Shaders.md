@@ -275,9 +275,11 @@ collapsed). The plan, as its own PR before user varyings, measured on a physical
 - **Per-entity values are read, not passed.** `v_mask`, `v_soft`, `v_params`, `v_lights`, `v_per_pixel` and `v_layers` are copies of
   entity vectors 4, 6, 7, 9, 10 and 11. The vertex shader passes one flat instance index instead, and the fragment shader reads those
   vectors from `bb_entities` itself (one draw reads the same few vectors for every pixel, so they stay in cache). 6 locations become 1.
-- **Flat shading becomes a pipeline variant.** `v_color_flat` and `v_specular_flat` only exist because the interpolation of a varying is
-  fixed when the shader is compiled. A `BB_FLAT_SHADED` variant declares `v_color` and `v_specular` flat instead, and flat-shaded
-  entities (`EntityFX 4`, rare) use that pipeline. 2 locations go away; flat-shaded draws no longer merge with smooth ones.
+- **Flat shading rides in the flat location.** `v_color_flat` and `v_specular_flat` only exist because the interpolation of a varying
+  is fixed when the shader is compiled. The flat colour is packed as four halves into two components of the flat location next to the
+  instance index, and the flat highlight as the bits of a float into the third, so `EntityFX 4` stays a switch of the mask (no pipeline
+  variant, and flat-shaded draws keep merging with smooth ones). 2 locations go away. (The first plan was a `BB_FLAT_SHADED` pipeline
+  variant; packing needs no extra pipelines.)
 - **The highlight is one number.** The lights of Blitz3D leave a white highlight (`bb_one_light` adds the same value to all three
   channels), so `v_specular` carries one float, not three, and rides along with the lit colour (Xaymar, 7 Dec 2026: merge colour and
   highlight).
@@ -292,7 +294,7 @@ collapsed). The plan, as its own PR before user varyings, measured on a physical
 - **Bit packing only for flat values.** Two half floats in one 32-bit component (`packHalf2x16`, `f32tof16`) work for flat varyings,
   but not for interpolated ones: the rasterizer interpolates the float the bits happen to form, not the two halves. 16-bit varyings that
   interpolate are an optional feature (`storageInputOutput16` on Vulkan; `min16float` is only a hint on D3D11), so they cannot be relied
-  on. The flat instance index has room for more flat values packed this way if any appear.
+  on. The flat colour and highlight are packed this way.
 
 The packed layout:
 
@@ -302,7 +304,7 @@ The packed layout:
 | 1 | world x | world y | world z | view depth |
 | 2 | normal x | normal y | normal z | highlight |
 | 3 | set 1 u | set 1 v | set 2 u | set 2 v |
-| 4 (flat) | instance index | spare | spare | spare |
+| 4 (flat, uint) | instance index | flat colour r, g (halves) | flat colour b, alpha (halves) | flat highlight (float bits) |
 
 That is 5 locations instead of 15: 11 left for user varyings on a device with the minimum of 16, 27 on desktop GPUs.
 
