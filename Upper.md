@@ -25,6 +25,10 @@ Upper:String string:String
 
 Returns a copy of the string with every letter in upper case.
 
+## Differences
+
+* Changes the case of the letters of every language with the simple case mappings of Unicode, one character for one (`"ß"` becomes the capital `"ẞ"`, not `"SS"`), where the original only changed the letters of ASCII. With `--compatibility` only ASCII changes, like in the original.
+
 ## Examples
 
 ```blitzbasic
