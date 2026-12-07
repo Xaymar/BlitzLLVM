@@ -708,6 +708,8 @@ namespace bb {
 	void      compute_normals(vertex_array& vertices, buffer<uint32_t> const& indices);
 	vector3   euler_from_matrix(matrix4x4 const& m);
 	void      destroy_animation(animation* a);
+	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (animation.cpp), so it is among those it moves on. */
+	void      note_animated(int handle);
 	void      destroy_md2(md2_state* s);
 	void      destroy_pending_keys(anim_node* n);
 	/** The turn of euler angles as a rotation matrix (3x3, columns), and of such a matrix as a quaternion of w, x, y and z. */

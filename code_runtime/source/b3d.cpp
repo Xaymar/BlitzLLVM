@@ -766,6 +766,7 @@ namespace {
 		int root = handles[0];
 		if (has_motion) {
 			get_entity(root)->anim = anim;
+			note_animated(root);
 		} else {
 			destroy_animation(anim);
 		}

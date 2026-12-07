@@ -586,6 +586,30 @@ namespace bb::anim {
 
 } // namespace bb::anim
 
+namespace bb {
+	// The handles of the entities that have an animation or an .md2 model, smallest first, so UpdateWorld does not read every entity of
+	// the scene to find the few that move. A handle is added when its entity gets one, and is dropped by UpdateWorld once its entity is
+	// gone or has none: a handle that a new entity took over is either still wanted or dropped then, and is never in the list twice.
+	static buffer<int> animated_entities;
+} // namespace bb
+
+void bb::note_animated(int handle)
+{
+	// Models are made one after the other, so their handles almost always go at the end.
+	uint32_t at = animated_entities.size;
+	while ((at > 0) && (animated_entities[at - 1] > handle)) {
+		at--;
+	}
+	if ((at > 0) && (animated_entities[at - 1] == handle)) {
+		return;
+	}
+	animated_entities.push(handle);
+	for (uint32_t i = animated_entities.size - 1; i > at; i--) {
+		animated_entities[i] = animated_entities[i - 1];
+	}
+	animated_entities[at] = handle;
+}
+
 using namespace bb;
 using namespace bb::anim;
 
@@ -597,10 +621,16 @@ extern "C" {
 // elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
 void bb_animation_update(float world_speed)
 {
-
-	for (int handle = 1; handle <= entity_count(); handle++) {
-		entity* e = get_entity(handle);
-		if (!e || !e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
+	// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
+	uint32_t kept = 0;
+	for (uint32_t i = 0; i < animated_entities.size; i++) {
+		int     handle = animated_entities[i];
+		entity* e      = get_entity(handle);
+		if (!e || (!e->anim && !e->md2)) {
+			continue;
+		}
+		animated_entities[kept++] = handle;
+		if (!e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
 			continue;
 		}
 		animation& a = *e->anim;
@@ -651,12 +681,13 @@ void bb_animation_update(float world_speed)
 		}
 		apply_pose(a, a.time);
 	}
+	animated_entities.size = kept;
 
 	// Models from .md2 files are moved on in the same time.
-	for (int handle = 1; handle <= entity_count(); handle++) {
-		entity* e = get_entity(handle);
+	for (uint32_t i = 0; i < animated_entities.size; i++) {
+		entity* e = get_entity(animated_entities[i]);
 		if (e && e->md2) {
-			md2_animate(handle, world_speed);
+			md2_animate(animated_entities[i], world_speed);
 		}
 	}
 }
@@ -919,6 +950,7 @@ int32_t bb_add_anim_seq(int32_t handle, int32_t length)
 		a->fps    = 60;
 		add_nodes(*a, handle, -1);
 		get_entity(handle)->anim = a;
+		note_animated(handle);
 		a->sequences.push({ 0, float(length) });
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
 			take_pending_keys(*a->nodes[i], 0);
