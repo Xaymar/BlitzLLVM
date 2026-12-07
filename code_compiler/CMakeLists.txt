@@ -815,7 +815,7 @@ if(BLITZ_HAS_FLOAT16)
 endif()
 
 # blitz-recompiler: the user libraries that a recompiled program calls. Each case is in tests/recompiler/recompiler.cmake.
-foreach(_CASE IN ITEMS userlib userlib_missing_declaration userlib_wide_parameter)
+foreach(_CASE IN ITEMS userlib userlib_missing_declaration userlib_wide_parameter compatibility)
 	add_test(
 		NAME "recompiler-${_CASE}"
 		COMMAND ${CMAKE_COMMAND}

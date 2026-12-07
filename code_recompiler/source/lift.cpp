@@ -2165,6 +2165,9 @@ namespace blitz::recompiler {
 			decls.insert("declare ptr @bb32_arena(i32)");
 			decls.insert("declare i32 @bb32_stack_top()");
 			decls.insert("declare void @bb_init(i32, ptr)");
+			if (opt.compatibility) {
+				decls.insert("declare void @bb_set_compatibility(i32)");
+			}
 			uint32_t image_size = extras_base() + 64 - IMG;
 
 			std::ostringstream o;
@@ -2192,8 +2195,12 @@ namespace blitz::recompiler {
 			}
 			o << defs;
 			// The runtime sets itself up and takes itself down around bb_program, like for the programs of blitzcc.
-			o << "define i32 @bb_program() {\n"
-			  << "  %mem = call ptr @bb32_arena(i32 " << image_size << ")\n"
+			o << "define i32 @bb_program() {\n";
+			if (opt.compatibility) {
+				// Like the main function of blitzcc in compatibility mode, before anything else.
+				o << "  call void @bb_set_compatibility(i32 1)\n";
+			}
+			o << "  %mem = call ptr @bb32_arena(i32 " << image_size << ")\n"
 			  << init.str() << tags.str()
 			  << "  %sp = call i32 @bb32_stack_top()\n"
 			  << "  call i32 @f.__MAIN(ptr %mem, i32 %sp)\n"

@@ -24,6 +24,7 @@ blitz-recompiler --userlibs-dir userlibs game.exe # where the .decls files of it
 | `--blitzcc <path>` | The `blitzcc` that builds the IR. Without it, the one next to `blitz-recompiler`. |
 | `--userlibs-dir <dir>` | Where the `.decls` files and libraries of its user libraries are, see below. |
 | `--strict` | Fail when a part of the program can't be translated. Without it, that function raises a runtime error when the program calls it. |
+| `--no-compatibility` | Build the program without compatibility mode (`--compatibility` of blitzcc). By default a recompiled program runs in compatibility mode, so it behaves like it did with the original (8 lights, 8-bit clear colors, the sound of the original, ...); `--compatibility` turns it on again. |
 | `-v`, `-q` | Print every step, or only errors. |
 | `-- <options>` | Everything after a lone `--` goes to `blitzcc` as it is (`-O3`, `--target`, ...). |
 
