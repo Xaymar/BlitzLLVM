@@ -133,7 +133,8 @@ namespace bb::rhi {
 	    scene3d: bb::vertex3d. */
 	enum class vertex_layout : uint8_t { none, flat, scene3d };
 
-	enum class blend_factor : uint8_t { zero, one, src_alpha, one_minus_src_alpha, src_color, dst_color, one_minus_src_color, dst_alpha, one_minus_dst_alpha, one_minus_dst_color, src_alpha_saturate };
+	enum class blend_factor : uint8_t { zero, one, src_alpha, one_minus_src_alpha, src_color, dst_color, one_minus_src_color, dst_alpha, one_minus_dst_alpha, one_minus_dst_color, src_alpha_saturate, constant, one_minus_constant };
+	// constant and one_minus_constant read the blend constant of set_blend_constants (its alpha for the alpha channel).
 
 	/** How the two factored colours are put together. Min and max ignore the factors, in every API. */
 	enum class blend_op : uint8_t { add, subtract, reverse_subtract, min, max };
@@ -512,6 +513,8 @@ namespace bb::rhi {
 	void bind_vertex_buffer(uint64_t buffer, uint64_t second = 0);
 	void bind_index_buffer(uint64_t buffer); // 32-bit indices.
 	void set_cull(cull_mode mode);
+	/** The blend constant of the draws that follow, for pipelines whose blend uses blend_factor::constant or one_minus_constant. Set it after binding such a pipeline. */
+	void set_blend_constants(blitzllvm::vector4 const& rgba);
 	void set_depth_test(bool enable);
 	void set_depth_write(bool enable);
 	/** The stencil state of the 3D draws that follow (see stencil_state). Starts as disabled with every pass. */

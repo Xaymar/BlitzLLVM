@@ -53,7 +53,7 @@
 // The functions of OpenGL that are used, loaded from the context (nothing links to the OpenGL library). gl::Name is glName.
 #define BB_GL_FUNCTIONS(X) \
 	X(GetString) X(GetStringi) X(GetIntegerv) X(GetFloatv) X(Enable) X(Disable) X(Enablei) X(Disablei) X(ViewportIndexedf) X(Scissor) X(ClearBufferfv) X(ClearBufferiv) \
-	X(ColorMaski) X(DepthMask) X(DepthFunc) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
+	X(ColorMaski) X(DepthMask) X(DepthFunc) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(BlendColor) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
 	X(TextureView) X(CopyImageSubData) X(GenSamplers) X(DeleteSamplers) X(SamplerParameteri) X(SamplerParameterf) X(SamplerParameterfv) X(BindSampler) \
@@ -509,7 +509,7 @@ namespace bb::gfx {
 				(pipeline->program && (i < pipeline->program->clip_distances) ? gl::Enable : gl::Disable)(GLenum(GL_CLIP_DISTANCE0 + i));
 			}
 			// In the order of bb::rhi::blend_factor and bb::rhi::blend_op.
-			static const GLenum factors[]    = { GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE };
+			static const GLenum factors[]    = { GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR };
 			static const GLenum operations[] = { GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX };
 			for (uint32_t i = 0; i < desc.attachment_count; i++) {
 				const bb::rhi::blend_state& blend = desc.attachments[i].blend;
@@ -1461,6 +1461,11 @@ namespace bb::rhi::opengl {
 		apply_state();
 	}
 
+	void set_blend_constants(blitzllvm::vector4 const& rgba)
+	{
+		gl::BlendColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+	}
+
 	void set_depth_test(bool enable)
 	{
 		glc.depth_test = enable;
@@ -1744,6 +1749,11 @@ namespace bb::rhi::opengl {
 	void set_cull(cull_mode mode)
 	{
 		record([=] { direct::set_cull(mode); });
+	}
+
+	void set_blend_constants(blitzllvm::vector4 const& rgba)
+	{
+		record([=] { direct::set_blend_constants(rgba); });
 	}
 
 	void set_depth_test(bool enable)

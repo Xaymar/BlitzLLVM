@@ -119,6 +119,7 @@
 	X(vkCmdDrawIndexed) \
 	X(vkCmdBindIndexBuffer) \
 	X(vkCmdSetCullMode) \
+	X(vkCmdSetBlendConstants) \
 	X(vkCmdBindVertexBuffers2) \
 	X(vkCmdSetDepthWriteEnable) \
 	X(vkFreeDescriptorSets) \

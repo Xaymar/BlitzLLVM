@@ -756,6 +756,8 @@ namespace bb::gfx {
 		case bb::rhi::blend_factor::one_minus_dst_alpha: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
 		case bb::rhi::blend_factor::one_minus_dst_color: return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
 		case bb::rhi::blend_factor::src_alpha_saturate: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
+		case bb::rhi::blend_factor::constant: return VK_BLEND_FACTOR_CONSTANT_COLOR;
+		case bb::rhi::blend_factor::one_minus_constant: return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
 		}
 		return VK_BLEND_FACTOR_ZERO;
 	}
@@ -901,11 +903,20 @@ namespace bb::gfx {
 		blending.pAttachments                        = blend;
 
 		// A 3D pipeline for a pass with stencil has all of the stencil state dynamic (core in Vulkan 1.3), so stencil makes no more pipelines than one per pass kind.
-		VkDynamicState dynamic_states[11]        = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+		VkDynamicState dynamic_states[12]        = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
 			VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
 		uint32_t       dynamic_count             = desc.depth ? (stencil ? 10 : 5) : 2;
 		if (desc.vertices == bb::rhi::vertex_layout::scene3d) {
 			dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
+		}
+		// Only a pipeline that blends with the constant has it dynamic: set_blend_constants is called after binding one.
+		auto is_constant = [](bb::rhi::blend_factor f) { return (f == bb::rhi::blend_factor::constant) || (f == bb::rhi::blend_factor::one_minus_constant); };
+		for (uint32_t i = 0; i < desc.attachment_count; i++) {
+			const bb::rhi::blend_state& b = desc.attachments[i].blend;
+			if (b.enable && (is_constant(b.src_color) || is_constant(b.dst_color) || is_constant(b.src_alpha) || is_constant(b.dst_alpha))) {
+				dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_BLEND_CONSTANTS;
+				break;
+			}
 		}
 		VkPipelineDynamicStateCreateInfo dynamic = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
 		dynamic.dynamicStateCount                = dynamic_count;
@@ -2064,6 +2075,11 @@ namespace bb::rhi::vulkan {
 	void set_cull(cull_mode mode)
 	{
 		vkCmdSetCullMode(gfx::vkd.cmd, mode == cull_mode::front ? VK_CULL_MODE_FRONT_BIT : (mode == cull_mode::back ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE));
+	}
+
+	void set_blend_constants(blitzllvm::vector4 const& rgba)
+	{
+		vkCmdSetBlendConstants(gfx::vkd.cmd, rgba.data());
 	}
 
 	void set_depth_test(bool enable)
