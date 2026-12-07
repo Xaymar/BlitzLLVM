@@ -136,8 +136,8 @@ the device. With a warm shader cache it only loads compiled code.
 
 | Command | What it does |
 |---|---|
-| `EntityShader entity, shader` | All surfaces of the entity use it, whatever their brushes say. 0 removes it. `shader` is a shader or a shader instance (below). |
-| `BrushShader brush, shader` | Surfaces painted with the brush (`PaintSurface`, `PaintMesh`, `PaintEntity`) use it where the entity has none. Also a shader or a shader instance. |
+| `SetEntityShader entity, shader` | All surfaces of the entity use it, whatever their brushes say. 0 removes it. `shader` is a shader or a shader instance (below). |
+| `SetBrushShader brush, shader` | Surfaces painted with the brush (`PaintSurface`, `PaintMesh`, `PaintEntity`) use it where the entity has none. Also a shader or a shader instance. |
 | `GetEntityShader%(entity)`, `GetBrushShader%(brush)` | What was set, 0 for none. `GetSurfaceBrush` copies it like the other brush values. |
 
 Priority, from strongest: the entity, then the surface's brush, then the built-in shader. This follows the project-wide rule that the
@@ -146,7 +146,7 @@ a value that is not set falls through to the next level. `CopyEntity` keeps the 
 `EntityFX`, `EntityBlend`, `EntityAlpha`, `EntityColor`, textures and stencil still apply; they become inputs of `bb_default_fragment`
 and of the pipeline, as now.
 
-Sprites, terrains and BSP levels are entities too and accept `EntityShader`. Terrain and BSP vertex data is the same 32 byte vertex, so
+Sprites, terrains and BSP levels are entities too and accept `SetEntityShader`. Terrain and BSP vertex data is the same 32 byte vertex, so
 nothing special is needed. 2D drawing (`DrawImage`, `Rect`, text) does not use these shaders; see "Screen passes" below.
 
 ### Parameters and shader instances
@@ -166,7 +166,7 @@ wind strengths are one shader and ten instances (or one instance per kind of tre
 | `CreateShaderInstance%(shader)` | A new instance of the shader, with nothing set of its own. |
 | `CopyShaderInstance%(instance)` | A new instance of the same shader with the same values and textures. |
 | `FreeShaderInstance instance` | Frees it; entities and brushes that use it fall back to the shader's defaults. |
-| `ShaderInstanceShader%(instance)` | The shader it belongs to. |
+| `GetShaderInstanceShader%(instance)` | The shader it belongs to. |
 
 The parameter commands take either a shader (to set its defaults, which every instance without a value of its own follows) or an
 instance (to set that instance's value):
@@ -239,10 +239,10 @@ void bb_user_vertex(inout BB_VertexData v)
 
 | Command | What it does |
 |---|---|
-| `SurfaceAttributes surface, count` | Gives the surface `count` attribute slots (0 to 11) for every vertex, all zero to start with. 0 removes them. |
+| `SetSurfaceAttributes surface, count` | Gives the surface `count` attribute slots (0 to 11) for every vertex, all zero to start with. 0 removes them. |
 | `GetSurfaceAttributes%(surface)` | How many it has. |
-| `VertexAttribute surface, vertex, slot, x#, y#=0, z#=0, w#=0` | Sets one attribute of one vertex. |
-| `VertexAttributeX#(surface, vertex, slot)` (and `Y`, `Z`, `W`) | Reads it back. |
+| `SetVertexAttribute surface, vertex, slot, x#, y#=0, z#=0, w#=0` | Sets one attribute of one vertex. |
+| `GetVertexAttributeX#(surface, vertex, slot)` (and `Y`, `Z`, `W`) | Reads it back. |
 | `VertexAttributesFromBank surface, slot, bank, offset, first=0, count=-1` | Copies 16 bytes per vertex (four floats) from a bank into one slot, for many vertices at once. |
 | `VertexAttributesToBank surface, slot, bank, offset, first=0, count=-1` | The other way. |
 
@@ -444,13 +444,13 @@ The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits 
 
 0. `PreloadShader 0` for the built-in shaders. It does not need anything else of this design, so it can come first and on its own.
 1. Shader objects: `LoadShader`, `CreateShader`, `ShaderError$`, `FreeShader`, `PreloadShader` for them; the runtime entry points around
-   `bb_user_vertex` and `bb_user_fragment`; `EntityShader`, `BrushShader`; built-in values. Tests: a `_pixels` test per backend, and one
+   `bb_user_vertex` and `bb_user_fragment`; `SetEntityShader`, `SetBrushShader`; built-in values. Tests: a `_pixels` test per backend, and one
    per OIT mode.
 2. Parameters and shader instances: `BB_PARAMETERS`, `CreateShaderInstance` and the rest, the `Set*Shader*` commands, the per-draw
    block in the storage buffer; batching test with the `Stats3D(1000)` counters.
 3. Shader textures.
 3a. Packing the built-in varyings (see that section). Needs physical-machine numbers against root.
-3b. Vertex attributes: `SurfaceAttributes`, `VertexAttribute` and the bank commands, the third stream in the three backends, glTF
+3b. Vertex attributes: `SetSurfaceAttributes`, `SetVertexAttribute` and the bank commands, the third stream in the three backends, glTF
    `_ATTR0` to `_ATTR10`. Needs physical-machine numbers for a mesh with and without attributes.
 4. Refraction: `bb_scene_color`, `bb_scene_depth` and the copy after the opaque draws. Needs physical-machine numbers for the
    cost of the copy.
@@ -474,6 +474,8 @@ above blocks them: they reuse the shader objects, instances, parameters and text
 Decided 7 Dec 2026: post-processing is `DrawShader` on the current buffer; shader files use `.bbs` like the built-in ones. An entity
 or brush that needs values of its own gets its own shader instance; there are no per-entity or per-brush override commands. Changed 7 Dec 2026 (22:22): the entity's shader wins over the surface's brush
 shader, following the project-wide entity-wins rule (#1063); the earlier decision had the brush win.
+Naming (Xaymar, 7 Dec 2026, with #1063): new per-entity, per-brush and per-camera state commands use `Set`/`Get` names, like
+`SetEntityStencil`: `SetEntityShader`, `SetBrushShader`, `SetSurfaceAttributes`, `SetVertexAttribute` and their `Get` forms.
 
 ## Open questions
 
