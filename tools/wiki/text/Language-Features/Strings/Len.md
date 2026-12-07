@@ -13,4 +13,4 @@ Print Len("hello")
 5
 ```
 @param string  The text to measure.
-@gap Counts characters, not bytes: `Len("äö")` is 2. [ByteLen](ByteLen) counts the bytes. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+@gap Counts bytes like the original. Strings hold UTF-8, so `Len("äö")` is 4; [StringLength](StringLength) counts characters. With `--compatibility` strings are Windows-1252 like in the original.

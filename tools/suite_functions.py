@@ -483,12 +483,11 @@ EXTENSIONS = {
     "decompressbank": ("banks", "DecompressBank:Int32(bank:Int32, offset:Int32 = 0, count:Int32 = -1, format:Int32 = 0)"),
     "char": ("strings", "Char:String(codepoint:Int32)"),
     "codepoint": ("strings", "CodePoint:Int32(string:String)"),
-    "bytelen": ("strings", "ByteLen:Int32(string:String)"),
-    "byteleft": ("strings", "ByteLeft:String(string:String, count:Int32)"),
-    "byteright": ("strings", "ByteRight:String(string:String, count:Int32)"),
-    "bytemid": ("strings", "ByteMid:String(string:String, start:Int32, count:Int32 = -1)"),
-    "byteasc": ("strings", "ByteAsc:Int32(string:String, position:Int32 = 1)"),
-    "byteinstr": ("strings", "ByteInstr:Int32(string:String, find:String, from:Int32 = 1)"),
+    "stringlength": ("strings", "StringLength:Int32(string:String)"),
+    "stringleft": ("strings", "StringLeft:String(string:String, count:Int32)"),
+    "stringright": ("strings", "StringRight:String(string:String, count:Int32)"),
+    "stringmid": ("strings", "StringMid:String(string:String, start:Int32, count:Int32 = -1)"),
+    "stringcontains": ("strings", "StringContains:Int32(string:String, find:String, from:Int32 = 1)"),
     "shadercachefolder": ("graphics", "ShaderCacheFolder(path:String)"),
 }
 

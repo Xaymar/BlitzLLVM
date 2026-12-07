@@ -158,7 +158,7 @@ Check "ExamineClipboard with text", ExamineClipboard(1), 1
 CheckS "GetClipboardData", GetClipboardData(1), "from Blitz"
 ; Strings are UTF-8 like the clipboard of the system: every character comes back as it was, also control characters and
 ; letters that Windows-1252 doesn't have.
-special$ = "Gr" + Chr(246) + Chr(223) + "e " + Chr(128) + Chr(129) + Chr(141) + Chr(159) + Chr(255) + " Жуков 山田 " + Chr($1F600)
+special$ = "Gr" + Char(246) + Char(223) + "e " + Char(128) + Char(129) + Char(141) + Char(159) + Char(255) + " Жуков 山田 " + Char($1F600)
 SetClipboardData 1, special$
 CheckS "GetClipboardData with characters outside of ASCII", GetClipboardData(1), special$
 CloseClipboard

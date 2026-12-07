@@ -20,4 +20,4 @@ Print Instr("hello", "z")
 @param find    The text to look for.
 @param from    Position to start searching at. Defaults to 1.
 @returns The position of the first match, or 0.
-@gap Counts characters, not bytes: `ä` or `€` is one character. [ByteInstr](ByteInstr) gives byte positions. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+@gap Gives byte positions like the original: strings hold UTF-8, where `ä` or `€` takes 2 or 3 bytes. [StringContains](StringContains) gives character positions. With `--compatibility` strings are Windows-1252 like in the original.
