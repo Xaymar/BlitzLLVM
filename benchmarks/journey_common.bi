@@ -347,6 +347,7 @@ Type JourneyPs
 	Field life, size#, grow#, gravity#
 	Field r, g, b
 	Field alive
+	Field alpha#, fadein               ; alpha at its most (1), and fading in as well as out (False: only out)
 End Type
 
 ; A system of cap particles that live life frames, size units big (growing by grow per frame), falling by gravity per frame squared.
@@ -357,6 +358,7 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	ps\base = JourneyPsUsed : ps\cap = cap : JourneyPsUsed = JourneyPsUsed + cap
 	ps\life = life : ps\size = size : ps\grow = grow : ps\gravity = gravity
 	ps\r = r : ps\g = g : ps\b = b
+	ps\alpha = 1
 	ps\mesh = CreateMesh()
 	ps\surf = CreateSurface(ps\mesh)
 	For i = 0 To cap - 1
@@ -410,7 +412,7 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 			VertexCoords surf, v + 1, x + (rx + ux) * s, y + (ry + uy) * s, z + (rz + uz) * s
 			VertexCoords surf, v + 2, x + (rx - ux) * s, y + (ry - uy) * s, z + (rz - uz) * s
 			VertexCoords surf, v + 3, x - (rx + ux) * s, y - (ry + uy) * s, z - (rz + uz) * s
-			a# = 1 - age
+			If ps\fadein Then a# = Sin(age * 180) * ps\alpha Else a# = (1 - age) * ps\alpha
 			For k = 0 To 3
 				VertexColor surf, v + k, ps\r, ps\g, ps\b, a
 			Next
