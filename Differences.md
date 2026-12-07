@@ -42,6 +42,7 @@ Differences that are not caused by one command.
 * [Saving pictures](Saving-Pictures): Extension: [SaveBuffer](SaveBuffer), [SaveImage](SaveImage) and the new [SaveTexture](SaveTexture) write PNG, JPEG, WebP, JPEG XL, TGA, DDS and BMP files with settings, mark them as made by the program, and can encode on another thread with [AsyncSaving](AsyncSaving).
 * [Scan Codes](Scan-Codes): Extension: `VKeyDown` and `VKeyHit` ask for a key by its SDL scancode, which every key has.
 * [Sound resampling](Sound-Resampling): Sounds are resampled cleanly, so low rate sounds are duller; `BLITZLLVM_LEGACY_AUDIO_RESAMPLING` restores the FMOD sound.
+* [Source Encoding](Source-Encoding): Extension: `;#pragma encoding <name>` and `blitzcc --source-encoding <name>` say which character set the strings of a source file are written in.
 * [Spherical fog](Spherical-Fog): Extension: `CameraFogMode camera, 2` fogs by the distance to the camera instead of the depth along its view direction; the original only has linear fog by depth.
 * [Sprite depth fade (soft edges)](Sprite-Depth-Fade): Extension: `SpriteDepthFade` and `EntityDepthFade` fade see-through sprites and entities out where they get close to solid geometry (soft particles); the original has no such command.
 * [The windows of BlitzPlus](Windows-of-BlitzPlus): Every window that `CreateWindow` makes on the desktop is a window of the operating system with a frame, a title bar and a thread of its own that shows it, `Graphics` keeps a window of its own, and a program needs no `Graphics` for its windows.

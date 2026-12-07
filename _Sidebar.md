@@ -20,6 +20,7 @@
 <li><a href="Parameter-Modes">Parameter modes (In, Out, InOut)</a></li>
 <li><a href="Language-Quirks">Language Quirks</a></li>
 <li><a href="Modern-Mode">Modern mode</a></li>
+<li><a href="Source-Encoding">Source Encoding</a></li>
 <li><a href="Include-Files">Include Files</a></li>
 <li><a href="Userlib-Declarations">Userlib declarations</a></li>
 </ul>
@@ -1467,7 +1468,7 @@
 <details><summary><b>Differences</b></summary>
 <ul>
 <li><a href="Differences">Overview</a></li>
-<li><details><summary>Features (38)</summary>
+<li><details><summary>Features (39)</summary>
 <ul>
 <li><a href="Asynchronous-Loading">Asynchronous loading</a></li>
 <li><a href="Blitz-Recompiler">blitz-recompiler</a></li>
@@ -1499,6 +1500,7 @@
 <li><a href="Saving-Pictures">Saving pictures</a></li>
 <li><a href="Scan-Codes">Scan Codes</a></li>
 <li><a href="Sound-Resampling">Sound resampling</a></li>
+<li><a href="Source-Encoding">Source Encoding</a></li>
 <li><a href="Spherical-Fog">Spherical fog</a></li>
 <li><a href="Sprite-Depth-Fade">Sprite depth fade (soft edges)</a></li>
 <li><a href="Windows-of-BlitzPlus">The windows of BlitzPlus</a></li>
