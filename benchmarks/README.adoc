@@ -635,7 +635,7 @@ python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (lossles
 
 It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
 `--scale`, `--detail`, `--no-audio`, `--no-post`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
-segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the time of the game code
+segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the four slowest frames and where in the segment they fell (`slowest`: 0% at its start, 100% at its end), the time of the game code
 (`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
 quads...). `--scale` sizes the work of the program and `--detail` what is drawn; each segment multiplies them by its own factors
 (`HUT_CPU`, `HUT_GPU`, `FO_CPU`...), set so that on a fast desktop every segment costs about as much on the CPU as on the GPU. The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
@@ -676,7 +676,8 @@ player mines the rocks ahead with a laser (`LinePick`).
 fire beams (`LinePick` against spheres and the polygons of the big ships) and collide with the capital ships (ellipsoid to polygons);
 flashes and explosions are particles, every ship has levels of detail. The HUD brackets the nearest enemies.
 | `approach` | Cruise towards the planet Arden, which grows ahead until it fills the screen (a layer of its own, 1 unit = 1 km: a cube
-sphere coloured like the ground below, clouds, the glow of the air at its rim), past an orbital station with a turning ring and freighter
+sphere coloured like the ground below, clouds, the air at its rim: a haze over the edge and a thin glowing band, blue by day, red at
+dusk, dark at night and bright all round with the sun behind the planet), past an orbital station with a turning ring and freighter
 traffic.
 | `landing` | Down a long glide into the atmosphere: the dusk sky fades in over the space layers (switched off once it hides them),
 the ground streams in as a quadtree of chunks (82 km across, eleven levels down to 80 m, skirts against cracks, a budget of chunks built
@@ -695,6 +696,13 @@ bars of cells, radar, corner brackets, quests, the galaxy map, the inventory), a
 of one `RenderWorld`: the galaxy layer clears the frame, the system layer and the local one (1 unit = 1 m) only clear the depth, and
 the far layers turn with the local camera. Over Arden a fourth layer (the orbit, 1 unit = 1 km) shows the planet itself.
 
+Nothing is loaded at a segment change, so nothing may cost much in one frame: the next scene is ready before it comes into view. Its
+layer is drawn into one pixel some time ahead (the system from the middle of the dive into the galaxy on, the orbit when the planet
+is near), every model the flight places (ships, the station, trees, cars, walkers) is drawn once early on by a small camera into a
+render target far below the scene (`space_warm.bi`), the ground spends a budget of work per frame (a chunk costs more for every tree,
+card of trees and tuft of grass on it) and the city comes in chunks small enough to build several per frame. The `slowest` line
+shows where a segment still hitches.
+
 [source,sh]
 ----
 python3 benchmarks/space.py --quick                   # 30 frames per segment at scale 0.1: does it work?
@@ -704,7 +712,7 @@ python3 benchmarks/space.py --segments battle         # one segment: the world i
 
 It takes the options of `rpg.py`. A segment that follows the one before it in the run gets no warmup, as the flight goes on
 seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
-it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `TE_*` and `CT_*`.
+it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `OR_GPU`, `TE_*`, `CT_*` and `TR_CPU` (dust).
 
 == collision_oracle: a fixed course for the collision code
 
