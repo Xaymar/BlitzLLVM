@@ -18,6 +18,7 @@
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
 #include "animation_internal.hpp"
+#include "kernels_geometry.hpp"
 #include "memory.h"
 
 namespace bb {
@@ -172,41 +173,21 @@ namespace bb {
 		uint32_t         vertices     = surf.vertices.size;
 		vertices                      = vertices < sk->posed_position.size ? vertices : sk->posed_position.size;
 		vertices                      = vertices + 1 < sk->start.size ? vertices : (sk->start.size ? sk->start.size - 1 : 0);
-		vector3 box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
-		for (uint32_t v = 0; v < vertices; v++) {
-			vector3 const& p     = sk->posed_position[v];
-			vector3 const& n3    = sk->posed_normal[v];
-			vector3        moved = { 0, 0, 0 }, moved_normal = { 0, 0, 0 };
-			float          total = 0;
-			for (uint32_t w = sk->start[v]; w < sk->start[v + 1]; w++) {
-				matrix4x4 const& m = local_skin[sk->bone[w]];
-				moved += transform_point(m, p) * sk->weight[w];
-				moved_normal += transform_direction(m, n3) * sk->weight[w];
-				total += sk->weight[w];
-			}
-			vector3 local, local_normal;
-			if (total < 1e-6f) {
-				local        = transform_point(pose_inverse, p);
-				local_normal = transform_direction(pose_inverse, n3);
-			} else {
-				local        = moved;
-				local_normal = moved_normal;
-			}
-			// No normalizing: the octahedral encoding (normal_encode) divides by the length of the normal itself.
-			vertex3d& vert = surf.vertices[v];
-			vert.x         = local[0];
-			vert.y         = local[1];
-			vert.z         = local[2];
-			for (int k = 0; k < 3; k++) {
-				box_lo[k] = local[k] < box_lo[k] ? local[k] : box_lo[k];
-				box_hi[k] = local[k] > box_hi[k] ? local[k] : box_hi[k];
-			}
-			vert.set_normal(local_normal);
-		}
+		skin_job job = {};
+		job.position = sk->posed_position.data;
+		job.normal   = sk->posed_normal.data;
+		job.start    = sk->start.data;
+		job.bone     = sk->bone.data;
+		job.weight   = sk->weight.data;
+		job.bones    = local_skin;
+		job.unbound  = &pose_inverse;
+		job.out      = surf.vertices.data;
+		job.count    = vertices;
+		kernel_skin(job);
 		// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
 		if (vertices == surf.vertices.size) {
-			surf.bound_min   = box_lo;
-			surf.bound_max   = box_hi;
+			surf.bound_min   = job.box_lo;
+			surf.bound_max   = job.box_hi;
 			surf.bound_valid = true;
 		}
 	}
@@ -547,9 +528,7 @@ namespace bb::anim {
 				if (!local_skin) {
 					local_skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 				}
-				for (uint32_t b = 0; b < count; b++) {
-					local_skin[b] = pose_inverse * skin[b];
-				}
+				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
 					surface*   surf = e->surfaces[s];
 					skin_data* sk   = surf->skin;

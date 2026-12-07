@@ -16,6 +16,7 @@
 #include "environment.h"
 #include "scene_internal.hpp"
 #include "animation_internal.hpp"
+#include "kernels_geometry.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -257,35 +258,17 @@ namespace bb::scene {
 			}
 			group[keys[i].index] = groups;
 		}
-		std::vector<std::array<float, 3>> sums(count ? groups + 1 : 0, std::array<float, 3>{ 0, 0, 0 });
-		std::vector<char>                 hit(sums.size(), 0);
-		for (uint32_t i = 0; i + 2 < indices.size; i += 3) {
-			vertex3d &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
-			vector3 e1 = { b.x - a.x, b.y - a.y, b.z - a.z }, e2 = { c.x - a.x, c.y - a.y, c.z - a.z };
-			vector3 n = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
-			float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-			if (length <= 0.000001f) {
-				continue;
-			}
-			for (uint32_t corner : { indices[i], indices[i + 1], indices[i + 2] }) {
-				auto& sum = sums[group[corner]];
-				sum[0] += n[0] / length;
-				sum[1] += n[1] / length;
-				sum[2] += n[2] / length;
-				hit[group[corner]] = 1;
-			}
-		}
-		for (uint32_t i = 0; i < count; i++) {
-			vertex3d& v = vertices[i];
-			vector3 n = { 0, 0, 0 };
-			if (hit[group[i]]) {
-				n[0] = sums[group[i]][0];
-				n[1] = sums[group[i]][1];
-				n[2] = sums[group[i]][2];
-			}
-			length_normalize(n);
-			v.set_normal(n);
-		}
+		std::vector<float> sums(count ? size_t(groups + 1) * 3 : 0, 0.0f);
+		std::vector<char>  hit(count ? groups + 1 : 0, 0);
+		smooth_normals_job job = {};
+		job.vertices    = vertices.data;
+		job.count       = count;
+		job.indices     = indices.data;
+		job.index_count = indices.size;
+		job.group       = group.data();
+		job.sums        = sums.data();
+		job.hit         = hit.data();
+		kernel_smooth_normals(job);
 	}
 
 	int new_mesh(int parent)
@@ -313,15 +296,13 @@ namespace bb::scene {
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
-	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(float*, const float*), const float* arg)
+	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg)
 	{
 		entity* e = need_kind(mesh, MESH, what);
 		realize_poses(*e);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
-			for (uint32_t v = 0; v < s->vertices.size; v++) {
-				apply(&s->vertices[v].x, arg);
-			}
+			apply(s->vertices.data, s->vertices.size, arg);
 			s->dirty = true;
 			bb::surface_vertices_changed(*s);
 		}
@@ -597,14 +578,12 @@ void bb_flip_mesh(int32_t mesh)
 
 void bb_scale_mesh(int32_t mesh, float x, float y, float z)
 {
-	vector3 arg = { x, y, z };
-	transform_mesh(mesh, "ScaleMesh", [](float* p, const float* a) { p[0] *= a[0]; p[1] *= a[1]; p[2] *= a[2]; }, arg.data());
+	transform_mesh(mesh, "ScaleMesh", kernel_scale_vertices, { x, y, z });
 }
 
 void bb_position_mesh(int32_t mesh, float x, float y, float z)
 {
-	vector3 arg = { x, y, z };
-	transform_mesh(mesh, "PositionMesh", [](float* p, const float* a) { p[0] += a[0]; p[1] += a[1]; p[2] += a[2]; }, arg.data());
+	transform_mesh(mesh, "PositionMesh", kernel_move_vertices, { x, y, z });
 }
 
 void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
@@ -614,16 +593,7 @@ void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vertex3d& vert = s->vertices[v];
-			vector3 p = { vert.x, vert.y, vert.z }, n, turned;
-			vert.get_normal(n.data());
-			for (int row = 0; row < 3; row++) {
-				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
-				turned[row]    = r[0 + row] * n[0] + r[3 + row] * n[1] + r[6 + row] * n[2];
-			}
-			vert.set_normal(turned);
-		}
+		kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
 		s->dirty = true;
 		bb::surface_changed(*s);
 	}
@@ -794,21 +764,7 @@ void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, floa
 	}
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vertex3d& vert = s->vertices[v];
-			float*    p    = &vert.x;
-			for (int k = 0; k < 3; k++) {
-				p[k] = (p[k] - from[k]) * scale[k] + to[k];
-			}
-			// A normal turns by the inverse of how the mesh is stretched.
-			vector3 n;
-			vert.get_normal(n.data());
-			n[0] /= scale[0];
-			n[1] /= scale[1];
-			n[2] /= scale[2];
-			length_normalize(n);
-			vert.set_normal(n);
-		}
+		kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
 		s->dirty       = true;
 		bb::surface_vertices_changed(*s);
 		s->bound_valid = false;
