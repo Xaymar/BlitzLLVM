@@ -22,7 +22,7 @@ Const TE_CITYX# = 12000.0, TE_CITYZ# = 0.0, TE_CITYR# = 2200.0, TE_CITYH# = 260.
 Const TE_WAVESIZE# = 2400.0
 
 Global te_on, te_root.TeNode, te_detail, te_macro, te_water, te_wave, te_wavesurf, te_waven, te_wavesteps
-Global te_built, te_freed, te_live, te_shown, te_budget, te_split#, te_tris
+Global te_built, te_freed, te_live, te_shown, te_budget#, te_split#, te_tris
 Global te_clouds, te_heat.JourneyPs, te_trees, te_cards, te_grass, te_scatter, te_bladetex, te_cardtex, te_frame
 Dim TeH#(TE_GRID + 2, TE_GRID + 2)
 Dim TeTree(4, 1)
@@ -177,7 +177,7 @@ Function TerrainCreate()
 	Next
 	TeCloudCreate()
 	te_heat = JourneyPsCreate(Int(6000 * JourneyScale * TE_CPU) + 200, JourneyTexture(TEX_PARTICLE, 32), 3, 30, 1.5, 0.25, 0, 255, 140, 60)
-	te_budget = Int(8 * JourneyScale * TE_CPU) + 2
+	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_split = 2.2 * Sqr(JourneyDetail * TE_GPU)
 	te_scatter = Int(60 * JourneyDetail * TE_GPU) + 2
 	te_built = 0 : te_freed = 0 : te_trees = 0 : te_cards = 0 : te_grass = 0 : te_wavesteps = 0 : te_frame = 0
@@ -208,6 +208,7 @@ End Function
 ; Builds the mesh of a chunk: the grid with its normals and colours, the skirts; then what grows on it, by level: modelled trees,
 ; bushes and rocks on the two finest, grass and flowers on the finest, cards of trees on the coarser ones near them.
 Function TeBuild(n.TeNode)
+	trees0 = te_trees : cards0 = te_cards : grass0 = te_grass
 	stp# = n\size / TE_GRID
 	For j = 0 To TE_GRID + 2
 		For i = 0 To TE_GRID + 2
@@ -338,6 +339,8 @@ Function TeBuild(n.TeNode)
 	HideEntity n\mesh
 	n\built = True : n\shown = False
 	te_built = te_built + 1
+	; What it cost out of the budget of the frame: the chunk and what grows on it (so that no frame builds many forests at once).
+	te_budget = te_budget - 1 - (te_trees - trees0) / 30.0 - (te_cards - cards0) / 600.0 - (te_grass - grass0) / 300.0
 End Function
 
 ; Frees the meshes of the children of n and below, and the children.
@@ -382,7 +385,7 @@ End Function
 ; A child that is waiting for its siblings: hidden, built when the budget allows.
 Function TePrepare(n.TeNode)
 	TeHideAll n
-	If n\built = False And te_budget > 0 Then TeBuild n : te_budget = te_budget - 1
+	If n\built = False And te_budget > 0 Then TeBuild n
 End Function
 
 ; Walks the tree: decides what is split, builds what is missing (within the budget), shows the chunks that draw the ground.
@@ -398,7 +401,7 @@ Function TeWalk(n.TeNode, cx#, cy#, cz#)
 	split = n\level < TE_LEVELS And d < n\size * te_split
 	; A chunk that is not built yet keeps drawing through its children while they are there.
 	If split = False And n\built = False And n\c0 <> Null Then split = True
-	If n\built = False And te_budget > 0 And (split = False Or TeReady(n) = False) Then TeBuild n : te_budget = te_budget - 1
+	If n\built = False And te_budget > 0 And (split = False Or TeReady(n) = False) Then TeBuild n
 	If split Then
 		If n\c0 = Null Then
 			n\c0 = TeNew(n\x0, n\z0, half, n\level + 1) : n\c1 = TeNew(n\x0 + half, n\z0, half, n\level + 1)
@@ -497,7 +500,7 @@ Function TerrainUpdate(on)
 	EndIf
 	If te_root = Null Then te_root = TeNew(-TE_HALF, -TE_HALF, TE_HALF * 2, 0)
 	cx# = EntityX(sp_cam, True) : cy# = EntityY(sp_cam, True) : cz# = EntityZ(sp_cam, True)
-	te_budget = Int(8 * JourneyScale * TE_CPU) + 2
+	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_shown = 0
 	TeWalk te_root, cx, cy, cz
 	ShowEntity te_water
