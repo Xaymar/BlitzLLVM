@@ -579,7 +579,8 @@ loading screen, scripted frame by frame so that it plays the same every time. Ev
 
 | `hut` | A furnished room by firelight, built of about 800 carved boards (about 10000 triangles each up close), each in three levels of detail
 crossfaded by distance with `EntityCrossFade` every frame, with model furniture, shelves of clutter (each piece a mesh of its own with one of
-64 textures), candles with flickering lights, haze and smoke (large blended sprites), and a bookcase of physics bodies that collapses. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
+64 textures), candles with flickering lights, haze and smoke (large blended sprites), a bookcase of physics bodies that collapses and dust and wood chips (thousands of
+small physics spheres) trickling from the ceiling. The player gets up from bed, aims at items (`CameraPick` every frame for the tooltip) and picks
 them up (`LinePick`), loots a chest and equips the armour in it by dragging it in the inventory.
 | `forest` | A long path through dense woods kept in chunks of 40 units (only the chunks near the player are shown and updated):
 generated oaks, pines, birches and dead trees (`journey_flora.bi`, 37000 to 111000 triangles each up close) with three levels of detail,
@@ -592,7 +593,8 @@ and carts against the house walls,
 reverb and an echo in the alley, a trade window. It ends at a sewer grate.
 | `sewer` | Light shafts through gratings: a second camera renders the sky into a texture every frame. The water is a 2D wave simulation on
 the CPU, written into its mesh every frame (`VertexCoords`, `VertexNormal`); walkers wade through it and make waves, drips splash.
-| `dungeon` | Rooms and corridors on a 64 x 64 grid, torches on the walls of which the nearest eight get a light, guards that walk between
+| `dungeon` | Rooms and corridors on a 64 x 64 grid with walls of single bricks (carved up close, plain farther out, crossfaded
+like the boards of the hut), torches on the walls of which the nearest eight get a light, guards that walk between
 rooms on paths found with A* (binary heap) and look for the player: a view cone, a `LinePick` from their eyes and how much torch light
 falls on the player (each torch a cone and a `LinePick`). It ends with the player caught and thrown into a cell.
 |===
