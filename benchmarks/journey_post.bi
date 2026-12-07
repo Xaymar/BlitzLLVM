@@ -4,16 +4,18 @@
 ;   bloom: the blurred copy cubed (multiplied with itself, so that bright parts stand out) added in offset copies,
 ;   god rays: that bright copy added again in copies scaled around the sun on the screen (a radial blur), for outdoor segments.
 ; All of it is GPU work (render targets and overdraw); the CPU only renders the extra cameras. The HUD goes onto the last camera,
-; so that it is neither blurred nor glows.
+; so that it is neither blurred nor glows. As games do it, the post cameras draw in one more RenderWorld with the scene hidden
+; (the segment's entities are under the scene pivot JourneyScene), each into its own buffer (SetCameraBuffer) in EntityOrder.
 ;
 ; JourneyPostCreate(cam, bloom#, rays#, dof#)   after the segment's camera and UiAttach; 0 turns a part off
 ; The god rays come from the sun of JourneySun.
 ; JourneyPostRender()                           instead of RenderWorld
+; JourneyPostSide = a camera with its own buffer that draws with the post cameras (scene hidden), set after JourneyPostCreate
 
 Global JourneyPost = Int(Env$("BENCH_POST", "1"))
 Global jp_on, jp_cam, jp_scene, jp_blur, jp_bright, jp_cama, jp_camb, jp_camc, jp_w, jp_h, jp_sw, jp_sh, jp_sun
 Global jp_rays#, jp_raymesh, jp_raysurf, jp_raytaps, jp_passes
-Global jp_bloomtaps, jp_dofmesh, jp_tris
+Global jp_bloomtaps, jp_dofmesh, jp_tris, JourneyPostSide
 
 ; A quad of half size hw x hh at x, y, z in front of cam, showing tex (fullbright, no fog, both sides).
 Function JpQuad(cam, x#, y#, z#, hw#, hh#, tex)
@@ -32,30 +34,29 @@ Function JpQuad(cam, x#, y#, z#, hw#, hh#, tex)
 	Return m
 End Function
 
-Function JpCamera(y#, r, g, b)
+; A post camera far away from the scene, drawing into tex (or the current buffer with 0); the higher order draws first.
+Function JpCamera(y#, r, g, b, tex, order)
 	cam = CreateCamera()
 	PositionEntity cam, 0, y, 0
 	CameraRange cam, 0.1, 2
 	CameraClsColor cam, r, g, b
 	CameraProjMode cam, 0
+	EntityOrder cam, order
+	If tex Then SetCameraBuffer cam, TextureBuffer(tex)
 	Return cam
 End Function
 
-; Renders only cam into tex (w x h), or into the back buffer with tex 0.
-Function JpRender(cam, tex, w, h)
-	CameraProjMode cam, 1
-	CameraViewport cam, 0, 0, w, h
-	If tex Then SetBuffer TextureBuffer(tex)
-	RenderWorld
-	If tex Then SetBuffer BackBuffer()
-	CameraProjMode cam, 0
-	jp_passes = jp_passes + 1
-	jp_tris = jp_tris + TrisRendered()
+; Turns the post cameras (and JourneyPostSide) on or off.
+Function JpPostCameras(mode)
+	CameraProjMode jp_cama, mode
+	CameraProjMode jp_camb, mode
+	CameraProjMode jp_camc, mode
+	If JourneyPostSide Then CameraProjMode JourneyPostSide, mode
 End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 	jp_on = JourneyPost And (bloom > 0 Or rays > 0 Or dof > 0)
-	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0
+	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : JourneyPostSide = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0
 	If rays > 0 Then jp_sun = JourneySunLight
 	JourneySunLight = 0
 	If jp_on = False Then Return
@@ -67,7 +68,7 @@ Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 	jp_bright = CreateTexture(jp_sw, jp_sh, flags)
 	aspect# = Float(jp_h) / jp_w
 	; A: the blurred copy, the scene downsampled in four offset taps (each a quarter: added up they are the average).
-	jp_cama = JpCamera(6000, 0, 0, 0)
+	jp_cama = JpCamera(6000, 0, 0, 0, jp_blur, 3)
 	px# = 2.0 / jp_w
 	For i = 0 To 3
 		q = JpQuad(jp_cama, ((i And 1) * 2 - 1) * 2.5 * px, ((i / 2) * 2 - 1) * 2.5 * px, 1 - i * 0.001, 1, aspect, jp_scene)
@@ -75,14 +76,14 @@ Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 		EntityColor q, 64, 64, 64
 	Next
 	; B: the bright copy, the blurred copy cubed (multiplied with itself twice): dark and middle tones fall away, bright ones stay.
-	jp_camb = JpCamera(7000, 0, 0, 0)
+	jp_camb = JpCamera(7000, 0, 0, 0, jp_bright, 2)
 	JpQuad jp_camb, 0, 0, 1, 1, aspect, jp_blur
 	For i = 1 To 2
 		q = JpQuad(jp_camb, 0, 0, 1 - i * 0.01, 1, aspect, jp_blur)
 		EntityBlend q, 2
 	Next
 	; C: the frame.
-	jp_camc = JpCamera(8000, 0, 0, 0)
+	jp_camc = JpCamera(8000, 0, 0, 0, 0, 1)
 	JpQuad jp_camc, 0, 0, 1, 1, aspect, jp_scene
 	If dof > 0 Then
 		; A grid of quads with the blurred copy, its alpha 0 in the middle of the screen and dof at the edges.
@@ -195,11 +196,16 @@ Function JourneyPostRender()
 	RenderWorld
 	SetBuffer BackBuffer()
 	jp_tris = TrisRendered()
+	; The post cameras (blurred copy, bright copy, the frame) with the scene hidden, in one RenderWorld.
 	CameraProjMode jp_cam, 0
-	JpRender jp_cama, jp_blur, jp_sw, jp_sh
-	JpRender jp_camb, jp_bright, jp_sw, jp_sh
-	JpRender jp_camc, 0, jp_w, jp_h
+	If JourneyScene Then HideEntity JourneyScene
+	JpPostCameras 1
+	RenderWorld
+	JpPostCameras 0
+	If JourneyScene Then ShowEntity JourneyScene
 	CameraProjMode jp_cam, 1
+	jp_passes = jp_passes + 2
+	jp_tris = jp_tris + TrisRendered()
 End Function
 
 ; The triangles of the last frame: TrisRendered counts only the last RenderWorld, here the scene and the post passes together.

@@ -473,7 +473,7 @@ Function SewerCreate()
 	door = JourneyBox(se_door, 1.0, 0, 0, 2, 2.6, 0.15, 70, 70, 80) : EntityTexture door, metal
 
 	; The sky above the gratings, far away from the tunnel: a dome with clouds and the bars of a grating, filmed by its own camera.
-	se_sky = CreateSphere(16, JourneyScene)
+	se_sky = CreateSphere(16) ; outside the scene pivot, for the sky camera that draws with the scene hidden
 	ScaleEntity se_sky, 100, 100, 100
 	FlipMesh se_sky
 	PositionEntity se_sky, 0, 5000, 0
@@ -755,13 +755,26 @@ Function SewerUpdate(frame, u#)
 	GameHud se_camera, frame
 End Function
 
-; The sky into its texture first (the main camera off), then the tunnel.
+; With post-processing on, the sky camera draws into se_rt together with the post cameras. Call after JourneyPostCreate.
+Function SewerPostSide()
+	If jp_on = False Then Return
+	SetCameraBuffer se_skycam, TextureBuffer(se_rt)
+	EntityOrder se_skycam, 4
+	JourneyPostSide = se_skycam
+End Function
+
+; The sky into its texture (the scene hidden), then the tunnel. With post-processing the sky camera draws with the post cameras
+; (into se_rt, used by the next frame); without, on its own first.
 Function SewerRender()
-	CameraProjMode se_camera, 0
-	CameraProjMode se_skycam, 1
-	JourneyRenderToTexture se_skycam, se_rt, SE_SKYSIZE
-	CameraProjMode se_skycam, 0
-	CameraProjMode se_camera, 1
+	If jp_on = False Then
+		CameraProjMode se_camera, 0
+		HideEntity JourneyScene
+		CameraProjMode se_skycam, 1
+		JourneyRenderToTexture se_skycam, se_rt, SE_SKYSIZE
+		CameraProjMode se_skycam, 0
+		ShowEntity JourneyScene
+		CameraProjMode se_camera, 1
+	EndIf
 	se_passes = se_passes + 1
 	JourneyPostRender()
 End Function

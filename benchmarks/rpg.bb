@@ -93,7 +93,7 @@ Function SegmentCreate(segment)
 		Case 1 : JourneyPostCreate hut_camera, 0.5, 0, 0.5
 		Case 2 : JourneyPostCreate fo_camera, 0.6, 0.8, 0.5
 		Case 3 : JourneyPostCreate ci_camera, 0.6, 0.8, 0.4
-		Case 4 : JourneyPostCreate se_camera, 0.6, 0, 0.5
+		Case 4 : JourneyPostCreate se_camera, 0.6, 0, 0.5 : SewerPostSide()
 		Case 5 : JourneyPostCreate dg_camera, 1.0, 0, 0.6
 	End Select
 End Function
