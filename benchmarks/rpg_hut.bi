@@ -31,10 +31,10 @@ End Type
 ; An item on the table or the shelf that can be picked up: a small shape that picks as a box.
 Function HutPickable(index, kind, x#, y#, z#)
 	Select ItemIcon(kind) Mod 16
-		Case 0 : e = CreateCylinder(8) : ScaleEntity e, 0.06, 0.1, 0.06 : EntityColor e, 200, 40, 50
-		Case 5 : e = CreateCylinder(10) : ScaleEntity e, 0.12, 0.02, 0.12 : EntityColor e, 230, 190, 40
-		Case 6 : e = CreateCube() : ScaleEntity e, 0.1, 0.02, 0.03 : EntityColor e, 210, 180, 80
-		Default : e = CreateSphere(8) : ScaleEntity e, 0.08, 0.06, 0.08 : EntityColor e, 200, 60, 50
+		Case 0 : e = CreateCylinder(8, True, JourneyScene) : ScaleEntity e, 0.06, 0.1, 0.06 : EntityColor e, 200, 40, 50
+		Case 5 : e = CreateCylinder(10, True, JourneyScene) : ScaleEntity e, 0.12, 0.02, 0.12 : EntityColor e, 230, 190, 40
+		Case 6 : e = CreateCube(JourneyScene) : ScaleEntity e, 0.1, 0.02, 0.03 : EntityColor e, 210, 180, 80
+		Default : e = CreateSphere(8, JourneyScene) : ScaleEntity e, 0.08, 0.06, 0.08 : EntityColor e, 200, 60, 50
 	End Select
 	PositionEntity e, x, y, z
 	EntityPickMode e, 1
@@ -47,7 +47,7 @@ End Function
 ; along its length. Level 0 and 1 carve the grain into it (grooves that wander along the board, a slight warp and a knot), the same
 ; shape at both levels so that the crossfade does not jump; level 2 is plain (8 x 16, 268 triangles).
 Function HutBoardTemplate(variant, per, segs)
-	m = CreateMesh()
+	m = CreateMesh(JourneyScene)
 	surf = CreateSurface(m)
 	c# = 0.18
 	n = 8 * per
@@ -123,7 +123,7 @@ Function HutBoard(x#, y#, z#, w#, h#, d#, tex)
 	variant = hut_boards Mod HUT_VARIANTS
 	tone = JourneyRndInt(-25, 25)
 	For l = 0 To 2
-		e = CopyEntity(HutBoardMesh(variant, l))
+		e = CopyEntity(HutBoardMesh(variant, l), JourneyScene)
 		If h >= w And h >= d Then
 			RotateEntity e, 90, 0, 0 : ScaleEntity e, w, d, h
 		ElseIf w >= d Then
@@ -258,10 +258,10 @@ Function HutClutter(planks)
 					x# = HutSegX0(i) + dx * (t + w / 2) - HutSegNX(i) * depth
 					z# = HutSegZ0(i) + dz * (t + w / 2) - HutSegNZ(i) * depth
 					If row = 0 And run + t >= nextcandle And hut_candles < ncandles Then
-						c = CreateCylinder(8) : ScaleEntity c, 0.025, 0.07, 0.025 : PositionEntity c, x, y + 0.07, z
+						c = CreateCylinder(8, True, JourneyScene) : ScaleEntity c, 0.025, 0.07, 0.025 : PositionEntity c, x, y + 0.07, z
 						EntityColor c, 240, 235, 210
 						f = CreateSphere(6, c) : ScaleEntity f, 0.4, 0.5, 0.4 : PositionEntity f, 0, 1.4, 0 : EntityColor f, 255, 200, 90 : EntityFX f, 1
-						light = CreateLight(2) : PositionEntity light, x, y + 0.25, z : LightRange light, 2.5 : LightColor light, 120, 90, 50
+						light = CreateLight(2, JourneyScene) : PositionEntity light, x, y + 0.25, z : LightRange light, 2.5 : LightColor light, 120, 90, 50
 						HutCandle(hut_candles) = light : HutCandlePhase(hut_candles) = hut_candles * 37.0
 						hut_candles = hut_candles + 1
 						nextcandle = nextcandle + gap
@@ -269,11 +269,11 @@ Function HutClutter(planks)
 						kind = JourneyRndInt(0, 3)
 						h# = BenchRnd(0.05, 0.22)
 						Select kind
-							Case 0 : e = CreateCylinder(12) : ScaleEntity e, w / 2, h / 2, w / 2
-							Case 1 : e = CreateCube() : ScaleEntity e, w / 2, h / 2, BenchRnd(0.03, 0.07)
-							Case 2 : e = CreateSphere(8) : h = w : ScaleEntity e, w / 2, w / 2, w / 2
+							Case 0 : e = CreateCylinder(12, True, JourneyScene) : ScaleEntity e, w / 2, h / 2, w / 2
+							Case 1 : e = CreateCube(JourneyScene) : ScaleEntity e, w / 2, h / 2, BenchRnd(0.03, 0.07)
+							Case 2 : e = CreateSphere(8, JourneyScene) : h = w : ScaleEntity e, w / 2, w / 2, w / 2
 							Default
-								e = CreateCylinder(10) : ScaleEntity e, w / 3, h / 2, w / 3
+								e = CreateCylinder(10, True, JourneyScene) : ScaleEntity e, w / 3, h / 2, w / 3
 								neck = CreateCylinder(6, True, e) : ScaleEntity neck, 0.4, 0.3, 0.4 : PositionEntity neck, 0, 1.3, 0
 						End Select
 						PositionEntity e, x, y + h / 2, z
@@ -430,7 +430,7 @@ Function HutCreate()
 		HutBoard 4.85, 1.6, -2 + i * 2 - 1, 0.25, 3.2, 0.25, planks
 	Next
 	; The door, turning on its hinge at x = -1.
-	hinge = CreatePivot()
+	hinge = CreatePivot(JourneyScene)
 	PositionEntity hinge, -1, 0, -4
 	hut_door = hinge
 	d = JourneyBox(hinge, 1, 0, 0, 2, 2.2, 0.1, 120, 80, 50) : EntityTexture d, planks
@@ -461,32 +461,32 @@ Function HutCreate()
 	; Models: two chairs (40000 triangles each), a second table with mugs, barrels, jars, a heap of coins and a gem on the shelf.
 	chair = JourneyModel("chair.glb", False)
 	For i = 0 To 1
-		e = CopyEntity(chair) : ShowEntity e : ScaleEntity e, 1.2, 1.2, 1.2
+		e = CopyEntity(chair, JourneyScene) : ShowEntity e : ScaleEntity e, 1.2, 1.2, 1.2
 		PositionEntity e, 1 + (i * 2 - 1) * 1.4, 0, 0.6 : TurnEntity e, 0, 90 - i * 180, 0
 		hut_props = hut_props + 1
 	Next
 	table = JourneyModel("table.glb", False)
-	e = CopyEntity(table) : ShowEntity e : PositionEntity e, 2.8, 0, -2.4 : TurnEntity e, 0, 90, 0
+	e = CopyEntity(table, JourneyScene) : ShowEntity e : PositionEntity e, 2.8, 0, -2.4 : TurnEntity e, 0, 90, 0
 	beer = JourneyModel("beer.glb", False)
 	For i = 0 To 5
-		e = CopyEntity(beer) : ShowEntity e : ScaleEntity e, 0.6, 0.6, 0.6 : PositionEntity e, 2.6 + (i Mod 2) * 0.4, 0.95, -3.2 + i * 0.3
+		e = CopyEntity(beer, JourneyScene) : ShowEntity e : ScaleEntity e, 0.6, 0.6, 0.6 : PositionEntity e, 2.6 + (i Mod 2) * 0.4, 0.95, -3.2 + i * 0.3
 	Next
 	barrel = JourneyModel("barrel.glb", False)
 	small = JourneyModel("smallbarrel.glb", False)
 	For i = 0 To 5
-		If i < 3 Then e = CopyEntity(barrel) Else e = CopyEntity(small)
+		If i < 3 Then e = CopyEntity(barrel, JourneyScene) Else e = CopyEntity(small, JourneyScene)
 		ShowEntity e : PositionEntity e, 4.3 - (i Mod 3) * 0.8, 0, -3.3 + (i / 3) * 0.8 + 1.6 : TurnEntity e, 0, i * 47, 0
 		hut_props = hut_props + 1
 	Next
 	jar = JourneyModel("jar1.glb", False)
 	For i = 0 To 3
-		e = CopyEntity(jar) : ShowEntity e : ScaleEntity e, 0.3, 0.3, 0.3 : PositionEntity e, -1.8 + i * 0.7, 0, 3.5
+		e = CopyEntity(jar, JourneyScene) : ShowEntity e : ScaleEntity e, 0.3, 0.3, 0.3 : PositionEntity e, -1.8 + i * 0.7, 0, 3.5
 		hut_props = hut_props + 1
 	Next
 	coins = JourneyModel("coins.glb", False)
-	e = CopyEntity(coins) : ShowEntity e : ScaleEntity e, 0.5, 0.5, 0.5 : PositionEntity e, 3.0, 0.95, -2.0
+	e = CopyEntity(coins, JourneyScene) : ShowEntity e : ScaleEntity e, 0.5, 0.5, 0.5 : PositionEntity e, 3.0, 0.95, -2.0
 	gem = JourneyModel("gem.glb", False)
-	e = CopyEntity(gem) : ShowEntity e : ScaleEntity e, 2, 2, 2 : PositionEntity e, 2.7, 0.97, -1.9
+	e = CopyEntity(gem, JourneyScene) : ShowEntity e : ScaleEntity e, 2, 2, 2 : PositionEntity e, 2.7, 0.97, -1.9
 	hut_props = hut_props + 2
 	JourneyBox 0, 0.5, 0, -0.5, 3, 0.02, 2.2, 120, 40, 40
 
@@ -496,22 +496,22 @@ Function HutCreate()
 	Next
 	st = JourneyBox(0, 0, 1.4, 3.6, 3.5, 0.4, 0.8, 140, 135, 130) : EntityTexture st, stone
 	hut_fireps = JourneyPsCreate(Int(8000 * JourneyScale * HUT_CPU) + 100, JourneyTexture(TEX_PARTICLE, 32), 3, 40, 0.12, 0.006, -0.0004, 255, 150, 60)
-	hut_firelight = CreateLight(2)
+	hut_firelight = CreateLight(2, JourneyScene)
 	PositionEntity hut_firelight, 0, 0.6, 3.3
 	LightRange hut_firelight, 8
 	For i = 0 To 2
-		candle = CreateCylinder(6) : ScaleEntity candle, 0.03, 0.08, 0.03 : PositionEntity candle, 0.4 + i * 0.5, 0.92, 0.6 + (i - 1) * 0.3
+		candle = CreateCylinder(6, True, JourneyScene) : ScaleEntity candle, 0.03, 0.08, 0.03 : PositionEntity candle, 0.4 + i * 0.5, 0.92, 0.6 + (i - 1) * 0.3
 		EntityColor candle, 240, 235, 210
-		l = CreateLight(2) : PositionEntity l, 0.4 + i * 0.5, 1.1, 0.6 + (i - 1) * 0.3 : LightColor l, 120, 90, 50 : LightRange l, 3
+		l = CreateLight(2, JourneyScene) : PositionEntity l, 0.4 + i * 0.5, 1.1, 0.6 + (i - 1) * 0.3 : LightColor l, 120, 90, 50 : LightRange l, 3
 	Next
-	fire = CreatePivot() : PositionEntity fire, 0, 0.5, 3.4
+	fire = CreatePivot(JourneyScene) : PositionEntity fire, 0, 0.5, 3.4
 	JourneyEmit JourneyLoadSound(JOURNEY_STREAM$, True), fire
 	hut_step = JourneyLoadSound(JOURNEY_STEP$, False)
 	JourneyLoading "Loading the hut...", 0.7
 
 	; The chest by the wall, with its lid on a hinge.
 	chest = JourneyBox(0, -4.2, 0, -3.1, 1.0, 0.55, 0.6, 120, 80, 40) : EntityTexture chest, planks
-	hut_lid = CreatePivot() : PositionEntity hut_lid, -4.2, 0.55, -3.4
+	hut_lid = CreatePivot(JourneyScene) : PositionEntity hut_lid, -4.2, 0.55, -3.4
 	lid = JourneyBox(hut_lid, 0, 0, 0.3, 1.0, 0.12, 0.62, 110, 75, 35) : EntityTexture lid, planks
 	band = JourneyBox(hut_lid, 0, -0.01, 0.3, 1.04, 0.14, 0.1, 80, 80, 90) : EntityTexture band, metal
 
@@ -652,7 +652,7 @@ End Function
 ; off): small sphere bodies, a steady stream so that many are awake every frame. Their cost is the physics on the CPU, so they grow
 ; with the scale.
 Function HutChips()
-	chip = CreateSphere(3) : ScaleEntity chip, 0.025, 0.025, 0.025 : EntityColor chip, 120, 95, 70 : HideEntity chip
+	chip = CreateSphere(3, JourneyScene) : ScaleEntity chip, 0.025, 0.025, 0.025 : EntityColor chip, 120, 95, 70 : HideEntity chip
 	hut_chips = Int(900 * JourneyScale * HUT_CPU) + 20
 	If hut_chips > HUT_CHIPMAX + 1 Then hut_chips = HUT_CHIPMAX + 1
 	For i = 0 To hut_chips - 1

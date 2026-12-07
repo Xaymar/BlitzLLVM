@@ -276,7 +276,7 @@ End Function
 
 ; A panel of DG_CELL x DG_WALL: rows of bricks in a running bond, centred on x = 0, the wall at z = 0, the bricks towards +z.
 Function DgPanelTemplate(carved)
-	m = CreateMesh()
+	m = CreateMesh(JourneyScene)
 	surf = CreateSurface(m)
 	half# = DG_CELL / 2
 	rows = Int(DG_WALL / DG_BRICKH)
@@ -325,13 +325,13 @@ Function DgPanelAt(m0, m1, ax#, az#, bx#, bz#, nx#, nz#, y#)
 	pn.DungeonPanel = New DungeonPanel
 	pn\ax = ax : pn\az = az : pn\bx = bx : pn\bz = bz
 	For l = 0 To 1
-		If l = 0 Then e = CopyEntity(m0) Else e = CopyEntity(m1)
+		If l = 0 Then e = CopyEntity(m0, JourneyScene) Else e = CopyEntity(m1, JourneyScene)
 		PositionEntity e, (ax + bx) / 2, y, (az + bz) / 2
 		RotateEntity e, 0, ATan2(-nx, nz), 0
 		HideEntity e
 		pn\lod[l] = e
 	Next
-	pn\lod[2] = CreatePivot()
+	pn\lod[2] = CreatePivot(JourneyScene)
 	pn\band = -1
 	dg_panels = dg_panels + 1
 End Function
@@ -494,9 +494,9 @@ Function DungeonMeshes(brick, stone)
 	If quads > 64 Then quads = 64
 	For sz = 0 To 3
 		For sx = 0 To 3
-			walls = CreateMesh() : ws = CreateSurface(walls)
-			flats = CreateMesh() : fs = CreateSurface(flats)
-			grime = CreateMesh() : gs = CreateSurface(grime)
+			walls = CreateMesh(JourneyScene) : ws = CreateSurface(walls)
+			flats = CreateMesh(JourneyScene) : fs = CreateSurface(flats)
+			grime = CreateMesh(JourneyScene) : gs = CreateSurface(grime)
 			For cz = sz * 16 To sz * 16 + 15
 				For cx = sx * 16 To sx * 16 + 15
 					n = cz * DG_W + cx
@@ -568,7 +568,7 @@ Function DungeonProps(wood, metal)
 					size# = BenchRnd(0.5, 0.8)
 					e = JourneyBox(0, x, 0, z, size, size, size, 150, 110, 70) : EntityTexture e, wood
 				Else
-					e = CopyEntity(DungeonModel(kind)) : ShowEntity e
+					e = CopyEntity(DungeonModel(kind), JourneyScene) : ShowEntity e
 					PositionEntity e, x, 0, z
 				EndIf
 				TurnEntity e, 0, BenchRnd(0, 360), 0
@@ -581,7 +581,7 @@ Function DungeonProps(wood, metal)
 			For c = 0 To 3
 				cx = DgRoomX0(r) + 2 + (c And 1) * (DgRoomX1(r) - DgRoomX0(r) - 4)
 				cz = DgRoomZ0(r) + 2 + (c / 2) * (DgRoomZ1(r) - DgRoomZ0(r) - 4)
-				e = CopyEntity(column) : ShowEntity e
+				e = CopyEntity(column, JourneyScene) : ShowEntity e
 				PositionEntity e, cx * DG_CELL, 0, cz * DG_CELL
 				EntityPickMode e, 3
 				dg_props = dg_props + 1
@@ -597,7 +597,7 @@ Function DungeonCell(brick, stone, metal)
 	x# = DG_CELLX
 	f = JourneyBox(0, x, -0.1, 4, 24, 0.1, 12, 90, 90, 90) : JourneyMaterialApply f, TEX_ROCK, 128, 1, 1
 	c = JourneyBox(0, x, DG_WALL, 4, 24, 0.1, 12, 90, 90, 90) : JourneyMaterialApply c, TEX_ROCK, 128, 1, 1
-	walls = CreateMesh() : ws = CreateSurface(walls)
+	walls = CreateMesh(JourneyScene) : ws = CreateSurface(walls)
 	For k = 0 To 1
 		DungeonWall ws, x + 4 - k * 4, 0, x - k * 4, 0                 ; the back of the cell
 		DungeonWall ws, x - 4 - k * 4, 4, x - 8 - k * 4, 4             ; the corridor beside the bars
@@ -616,7 +616,7 @@ Function DungeonCell(brick, stone, metal)
 		b = JourneyBox(0, x + 3 + i * 0.5, 0, 4, 0.08, DG_WALL, 0.08, 60, 60, 65) : EntityTexture b, metal
 	Next
 	JourneyBox 0, x, 3.6, 4, 8, 0.12, 0.12, 60, 60, 65
-	dg_door = CreatePivot() : PositionEntity dg_door, x + 0.3, 0, 4
+	dg_door = CreatePivot(JourneyScene) : PositionEntity dg_door, x + 0.3, 0, 4
 	For i = 0 To 4
 		b = JourneyBox(dg_door, 0.2 + i * 0.5, 0, 0, 0.08, 3.6, 0.08, 60, 60, 65) : EntityTexture b, metal
 	Next
@@ -672,9 +672,9 @@ Function DungeonCreate()
 	dg_rubble = Int(300 * JourneyDetail * DG_DEBRIS) + 2
 	For i = 1 To dg_rubble
 		Select JourneyRndInt(0, 2)
-			Case 0 : e = CopyEntity(rock)
-			Case 1 : e = CopyEntity(twigs)
-			Default : e = CopyEntity(moss)
+			Case 0 : e = CopyEntity(rock, JourneyScene)
+			Case 1 : e = CopyEntity(twigs, JourneyScene)
+			Default : e = CopyEntity(moss, JourneyScene)
 		End Select
 		c = DgFloor(JourneyRndInt(0, dg_floors - 1))
 		PositionEntity e, (c Mod DG_W) * DG_CELL + BenchRnd(0.4, DG_CELL - 0.4), 0, (c / DG_W) * DG_CELL + BenchRnd(0.4, DG_CELL - 0.4)
@@ -685,14 +685,14 @@ Function DungeonCreate()
 	Next
 	DungeonCell brick, stone, metal
 	For i = 0 To DG_LIGHTS - 1
-		DgLight(i) = CreateLight(3)
+		DgLight(i) = CreateLight(3, JourneyScene)
 		LightRange DgLight(i), DG_TORCHRANGE
 		LightConeAngles DgLight(i), 40, 130
 		DgLightTorch(i) = -1
 	Next
 	dg_haze = JourneyHazeCreate(Int(1000 * JourneyDetail * DG_AIR) + 20, 1.6, 110, 100, 90, 0.05)
 	dg_flames = JourneyPsCreate(Int(2000 * JourneyScale * DG_CPU) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
-	hum = CreatePivot() : PositionEntity hum, 32 * DG_CELL, 2, 32 * DG_CELL
+	hum = CreatePivot(JourneyScene) : PositionEntity hum, 32 * DG_CELL, 2, 32 * DG_CELL
 	JourneyEmit JourneyLoadSound(JOURNEY_HUM$, True), hum
 	JourneyLoading "Waking the guards...", 0.5
 
@@ -734,7 +734,7 @@ Function DungeonCreate()
 	For i = 0 To dg_guards - 1
 		g.DungeonGuard = New DungeonGuard
 		g\id = i
-		g\ent = CopyEntity(walker)
+		g\ent = CopyEntity(walker, JourneyScene)
 		ShowEntity g\ent
 		JourneyTint g\ent, JourneyRndInt(90, 120), JourneyRndInt(90, 110), JourneyRndInt(110, 140)
 		Repeat
@@ -749,7 +749,7 @@ Function DungeonCreate()
 	Next
 
 	; The guard who catches the player, waiting out of sight.
-	dg_captor = CopyEntity(walker)
+	dg_captor = CopyEntity(walker, JourneyScene)
 	JourneyTint dg_captor, 150, 60, 50
 	HideEntity dg_captor
 	dg_lit = 0 : dg_checks = 0 : dg_seen = 0

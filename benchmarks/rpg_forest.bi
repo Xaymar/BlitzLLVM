@@ -61,7 +61,7 @@ End Function
 
 ; The tree templates: lod 0 a round trunk and two layers of leaves, lod 1 a square trunk and one layer, lod 2 one crossed picture.
 Function ForestTreeTemplate(lod, bark, leaves)
-	t = CreatePivot()
+	t = CreatePivot(JourneyScene)
 	If lod < 2 Then
 		If lod = 0 Then segs = 8 Else segs = 4
 		trunk = CreateCylinder(segs, True, t)
@@ -155,7 +155,7 @@ Function ForestCreate()
 	For cz = 0 To FO_CZ - 1
 		JourneyLoading "Growing the forest...", Float(cz) / FO_CZ
 		For cx = 0 To FO_CX - 1
-			root = CreatePivot()
+			root = CreatePivot(JourneyScene)
 			x0# = -80 + cx * FO_CHUNK : z0# = -200 + cz * FO_CHUNK
 			; The ground of the chunk: 8 x 8 squares that follow ForestGroundY.
 			ground = CreateMesh(root)
@@ -235,7 +235,7 @@ Function ForestCreate()
 		a\deer = (i Mod 3) = 0
 		a\x = BenchRnd(-60, FO_LENGTH + 40) : a\z = BenchRnd(-180, 180)
 		a\tx = a\x : a\tz = a\z
-		a\ent = CopyEntity(fox)
+		a\ent = CopyEntity(fox, JourneyScene)
 		ShowEntity a\ent
 		If a\deer Then
 			ScaleEntity a\ent, 0.016, 0.016, 0.016
@@ -284,10 +284,10 @@ Function ForestCreate()
 		EndIf
 	Next
 	For i = -1 To 1 Step 2
-		tw = CreateCylinder(12) : ScaleEntity tw, 4, 11, 4 : PositionEntity tw, gx, gy + 7, gz + i * 7 : EntityTexture tw, stone
-		roof = CreateCone(12) : ScaleEntity roof, 5, 4, 5 : PositionEntity roof, gx, gy + 22, gz + i * 7 : EntityColor roof, 120, 50, 40
+		tw = CreateCylinder(12, True, JourneyScene) : ScaleEntity tw, 4, 11, 4 : PositionEntity tw, gx, gy + 7, gz + i * 7 : EntityTexture tw, stone
+		roof = CreateCone(12, True, JourneyScene) : ScaleEntity roof, 5, 4, 5 : PositionEntity roof, gx, gy + 22, gz + i * 7 : EntityColor roof, 120, 50, 40
 	Next
-	fo_gate = CreatePivot() : PositionEntity fo_gate, gx - 2, gy, gz - 4
+	fo_gate = CreatePivot(JourneyScene) : PositionEntity fo_gate, gx - 2, gy, gz - 4
 	gate = JourneyBox(fo_gate, 0, 0, 4, 0.5, 9, 8, 110, 80, 50) : EntityTexture gate, bark
 
 	fo_insects = JourneyPsCreate(Int(20000 * JourneyScale * FO_CPU) + 100, JourneyTexture(TEX_PARTICLE, 16), 3, 90, 0.05, 0, 0, 255, 240, 160)

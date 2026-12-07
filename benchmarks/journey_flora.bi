@@ -198,7 +198,7 @@ End Function
 ; Builds one species at level of detail lod (0 full, 1 coarse), hidden, as a mesh standing on its origin.
 Function FloraBuild(species, lod, seed, leaves)
 	FloraSeed seed
-	FloraMesh = CreateMesh()
+	FloraMesh = CreateMesh(JourneyScene)
 	FloraBarkSurf = 0 : FloraLeafSurf = 0
 	kind = TEX_BARK
 	If species = FLORA_ROCK Then kind = TEX_ROCK

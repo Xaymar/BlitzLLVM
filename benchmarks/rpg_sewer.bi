@@ -89,7 +89,7 @@ End Function
 
 ; A pivot at x, z turned so that its +z runs along dx, dz (its +x is then to the right).
 Function SewerPivot(x#, z#, dx, dz)
-	p = CreatePivot()
+	p = CreatePivot(JourneyScene)
 	PositionEntity p, x, 0, z
 	RotateEntity p, 0, -ATan2(dx, dz), 0
 	Return p
@@ -98,7 +98,7 @@ End Function
 ; A grey brick panel, 4 wide and h high from its foot, the bricks towards +z: mossier towards the bottom (moss0 at the foot, moss1
 ; at the top). As the dungeon's, the colour is in the vertices and the stone grain in the AO texture.
 Function SewerPanelTemplate(carved, h#, moss0#, moss1#)
-	m = CreateMesh()
+	m = CreateMesh(JourneyScene)
 	surf = CreateSurface(m)
 	half# = DG_CELL / 2
 	rows = Int(h / DG_BRICKH + 0.5)
@@ -404,7 +404,7 @@ Function SewerCreate()
 	se_echo = JourneyKeepFx(JourneyEcho(0.4, 0.45, 0.3))
 	se_drip = JourneyLoadSound(JOURNEY_DRIP$, False)
 	For i = 0 To 7
-		SeDrip(i) = CreatePivot()
+		SeDrip(i) = CreatePivot(JourneyScene)
 	Next
 	se_step = JourneyLoadSound(JOURNEY_STEP$, False)
 	stone = JourneyTexture(TEX_ROCK, 64)
@@ -455,9 +455,9 @@ Function SewerCreate()
 	se_rubble = Int(160 * JourneyDetail * SE_GPU) + 2
 	For i = 1 To se_rubble
 		Select JourneyRndInt(0, 2)
-			Case 0 : e = CopyEntity(rock)
-			Case 1 : e = CopyEntity(twigs)
-			Default : e = CopyEntity(moss)
+			Case 0 : e = CopyEntity(rock, JourneyScene)
+			Case 1 : e = CopyEntity(twigs, JourneyScene)
+			Default : e = CopyEntity(moss, JourneyScene)
 		End Select
 		If JourneyRndInt(0, 1) Then
 			SewerWorld BenchRnd(-5.2, -3.3), BenchRnd(1, SE_LENGTH - 1) : PositionEntity e, se_wx, 0.5, se_wz
@@ -473,7 +473,7 @@ Function SewerCreate()
 	door = JourneyBox(se_door, 1.0, 0, 0, 2, 2.6, 0.15, 70, 70, 80) : EntityTexture door, metal
 
 	; The sky above the gratings, far away from the tunnel: a dome with clouds and the bars of a grating, filmed by its own camera.
-	se_sky = CreateSphere(16)
+	se_sky = CreateSphere(16, JourneyScene)
 	ScaleEntity se_sky, 100, 100, 100
 	FlipMesh se_sky
 	PositionEntity se_sky, 0, 5000, 0
@@ -530,7 +530,7 @@ Function SewerCreate()
 		SeRowLeg(j) = SewerLegAt(j * se_dz)
 		SeRowDX(j) = SeLegDX(SeRowLeg(j)) : SeRowDZ(j) = SeLegDZ(SeRowLeg(j))
 	Next
-	se_water = CreateMesh()
+	se_water = CreateMesh(JourneyScene)
 	se_strips = 0
 	row0 = 0
 	While row0 < se_nz
@@ -568,7 +568,7 @@ Function SewerCreate()
 	se_walkers = Int(160 * JourneyScale * SE_CPU) + 4
 	For i = 1 To se_walkers
 		w.SewerWalker = New SewerWalker
-		w\ent = CopyEntity(walker)
+		w\ent = CopyEntity(walker, JourneyScene)
 		ShowEntity w\ent
 		JourneyTint w\ent, JourneyRndInt(70, 140), JourneyRndInt(70, 120), JourneyRndInt(60, 100)
 		k = JourneyRndInt(0, SE_LEGS - 1)

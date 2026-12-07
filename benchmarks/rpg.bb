@@ -80,6 +80,7 @@ End Function
 
 Function SegmentCreate(segment)
 	RpgState segment
+	JourneySceneCreate()
 	Select segment
 		Case 1 : HutCreate()
 		Case 2 : ForestCreate()

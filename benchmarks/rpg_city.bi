@@ -150,7 +150,7 @@ Function CityHouse(i, j, w, d, plaster, roofs)
 	x# = (CiPos(i) + CiPos(i + w - 1)) / 2 : z# = (CiPos(j) + CiPos(j + d - 1)) / 2
 	ci_houses = ci_houses + 1
 	If w = 1 And d = 1 And JourneyRndInt(0, 2) = 0 Then
-		t = CopyEntity(ci_tavern)
+		t = CopyEntity(ci_tavern, JourneyScene)
 		PositionEntity t, x, 0, z
 		TurnEntity t, 0, JourneyRndInt(0, 3) * 90, 0
 		ShowEntity t
@@ -162,7 +162,7 @@ Function CityHouse(i, j, w, d, plaster, roofs)
 	base = JourneyBox(0, x, 0, z, sw, h, sd, 230, 220, 200)
 	JourneyMaterialApply base, TEX_BRICK, 128, 1, 1
 	beam = JourneyBox(base, 0, 0.1, 0, 1.01, 0.08, 1.01, 90, 60, 40)
-	roof = CopyEntity(roofs)
+	roof = CopyEntity(roofs, JourneyScene)
 	PositionEntity roof, x, h + 2, z
 	ScaleEntity roof, sw * 0.75, 2.5, sd * 0.75
 	ShowEntity roof
@@ -182,7 +182,7 @@ End Function
 
 Function CityPlace(src, i, j, dir, along#, depth#, extra#)
 	nx# = CiDirX(dir) : nz# = CiDirZ(dir)
-	e = CopyEntity(src)
+	e = CopyEntity(src, JourneyScene)
 	PositionEntity e, CiPos(i) + nx * depth - nz * along, 0, CiPos(j) + nz * depth + nx * along
 	RotateEntity e, 0, -ATan2(-nx, -nz) + extra, 0
 	ShowEntity e
@@ -228,13 +228,13 @@ Function CityCreate()
 	ci_step = JourneyLoadSound(JOURNEY_STEP$, False)
 	ci_crowd = JourneyLoadSound(JOURNEY_STREAM$, True)
 
-	ground = CreatePlane()
+	ground = CreatePlane(1, JourneyScene)
 	JourneyMaterialApply ground, TEX_ROCK, 128, 4, 4
 	plaster = JourneyTexture(TEX_BRICK, 128)
 	wood = JourneyTexture(TEX_BARK, 64)
 	ci_tavern = JourneyModel("tavern.glb", False)
 	ScaleEntity ci_tavern, 0.55, 0.55, 0.55
-	roofs = CreateCone(4)
+	roofs = CreateCone(4, True, JourneyScene)
 	RotateMesh roofs, 0, 45, 0
 	EntityColor roofs, 150, 60, 45
 	HideEntity roofs
@@ -283,7 +283,7 @@ Function CityCreate()
 			x# = Sin(a) * r : z# = Cos(a) * r
 			; The outer ring leaves gaps where the avenue comes in and goes out.
 			If ring = 0 Or Abs(z) >= 8 Then
-				stall = CopyEntity(CityBooth(JourneyRndInt(0, 2)))
+				stall = CopyEntity(CityBooth(JourneyRndInt(0, 2)), JourneyScene)
 				PositionEntity stall, x, 0, z
 				RotateEntity stall, 0, 180 - a, 0
 				ShowEntity stall
@@ -294,7 +294,7 @@ Function CityCreate()
 			EndIf
 		Next
 	Next
-	crowd = CreatePivot()
+	crowd = CreatePivot(JourneyScene)
 	JourneyEmit ci_crowd, crowd
 
 	; Props along the streets (models), against the house walls: barrels, tables, carts, lamps, sign posts and street stalls. Every wall
@@ -349,7 +349,7 @@ Function CityCreate()
 
 	; The grate in the alley.
 	metal = JourneyTexture(TEX_METAL, 32)
-	ci_grate = CreatePivot()
+	ci_grate = CreatePivot(JourneyScene)
 	PositionEntity ci_grate, CiPos(CI_ALLEYX), 0.02, CiPos(CI_ALLEYZ1)
 	g = JourneyBox(ci_grate, 0, 0, 0, 1.6, 0.06, 1.6, 90, 90, 100) : EntityTexture g, metal
 	JourneyBox 0, EntityX(ci_grate), -0.6, EntityZ(ci_grate), 1.5, 0.6, 1.5, 5, 5, 5
@@ -364,7 +364,7 @@ Function CityCreate()
 	ci_guards = 0
 	For i = 1 To ci_walkers
 		p.CityPerson = New CityPerson
-		p\ent = CopyEntity(walker)
+		p\ent = CopyEntity(walker, JourneyScene)
 		ShowEntity p\ent
 		k = i Mod 10
 		If k = 0 Then
@@ -398,7 +398,7 @@ Function CityCreate()
 	; Merchants behind the stalls.
 	For i = 0 To ci_stalls - 1
 		p.CityPerson = New CityPerson
-		p\ent = CopyEntity(walker)
+		p\ent = CopyEntity(walker, JourneyScene)
 		ShowEntity p\ent
 		p\role = CI_MERCHANT
 		JourneyTint p\ent, 200, 170, 120

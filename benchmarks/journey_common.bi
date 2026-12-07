@@ -196,6 +196,15 @@ End Function
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Cameras and lights.
 
+; The scene pivot: everything of a segment is under it, except the cameras and what is on them (the HUD, the weapon). The segment
+; makes it first (JourneySceneCreate, SegmentCreate does), ClearWorld frees it. Hiding it hides the scene, as games do it for
+; cameras that should not see the world (post-processing, render targets).
+Global JourneyScene
+
+Function JourneySceneCreate()
+	JourneyScene = CreatePivot()
+End Function
+
 Function JourneyCamera(r, g, b, far#)
 	cam = CreateCamera()
 	CameraRange cam, 0.5, far
@@ -216,7 +225,7 @@ End Function
 
 Global JourneySunLight
 Function JourneySun(pitch#, yaw#)
-	light = CreateLight(1)
+	light = CreateLight(1, JourneyScene)
 	RotateEntity light, pitch, yaw, 0
 	JourneySunLight = light
 	Return light
@@ -462,7 +471,7 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	ps\life = life : ps\size = size : ps\grow = grow : ps\gravity = gravity
 	ps\r = r : ps\g = g : ps\b = b
 	ps\alpha = 1
-	ps\mesh = CreateMesh()
+	ps\mesh = CreateMesh(JourneyScene)
 	ps\surf = CreateSurface(ps\mesh)
 	For i = 0 To cap - 1
 		v = AddVertex(ps\surf, 0, 0, 0, 0, 0)
