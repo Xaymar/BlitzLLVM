@@ -19,7 +19,7 @@ Asc:Int32 string:String
 |---|---|---|---|---|
 | `string` | In | String | required | The text. Only its first character counts. |
 
-**Returns:** The Unicode code point of the character, or -1 if the string is empty.
+**Returns:** The code of the character, as [Chr](Chr) takes it: its Windows-1252 code (0 to 255) where Windows-1252 has the character, so `Asc("€")` is 128 like in the original, and its Unicode code point otherwise (`Asc("Ж")` is 1046). -1 if the string is empty.
 
 ## Description
 
@@ -27,7 +27,7 @@ Returns the character code of the first character of a string. It is the opposit
 
 ## Differences
 
-* Gives the Unicode code point, so `Asc("€")` is 8364 instead of 128. [ByteAsc](ByteAsc) gives a byte. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* Characters that the original had give the same codes; the others give their Unicode code point. A byte of a string that is not UTF-8 (text from an old file in Windows-1252) is the character Windows-1252 has for it. [CodePoint](CodePoint) gives the Unicode code point for every character, [ByteAsc](ByteAsc) a byte of the UTF-8. With `--compatibility` strings are Windows-1252 bytes like in the original.
 
 ## Examples
 

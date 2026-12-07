@@ -17,17 +17,17 @@ Chr:String ascii:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `ascii` | In | Int32 | required | The Unicode code point of the character. |
+| `ascii` | In | Int32 | required | The Windows-1252 code (0 to 255) or the Unicode code point (256 and up) of the character. |
 
 **Returns:** A string with a single character.
 
 ## Description
 
-Returns the one-character string for a character code. [Asc](Asc) does the opposite. The code is a Unicode code point, so `Chr(8364)` is `€` and `Chr($1F600)` an emoji; codes 0 to 127 are ASCII as before.
+Returns the one-character string for a character code. [Asc](Asc) does the opposite. Codes 0 to 255 are the characters of Windows-1252 like in the original (`Chr(228)` is `ä`, `Chr(128)` is `€`), and codes from 256 up are Unicode code points (`Chr($1F600)` is an emoji).
 
 ## Differences
 
-* Codes 128 to 255 are the Unicode characters with these numbers (`Chr(228)` is `ä`), not the ones of Windows-1252: `€` is `Chr(8364)` here and `Chr(128)` in the original. With `--compatibility` strings are Windows-1252 bytes like in the original, and every character is one byte.
+* The string holds UTF-8, so a character from 128 up takes 2 to 4 bytes, where the original had one byte; [Len](Len), [Mid](Mid) and [Asc](Asc) still count it as one character. Codes from 256 up, which the original cut to their last byte, give the Unicode character. [Char](Char) takes every code as a Unicode code point. With `--compatibility` strings are Windows-1252 bytes like in the original.
 
 ## Examples
 
@@ -41,7 +41,7 @@ Hi
 
 ## Related Commands
 
-[ByteMid](ByteMid) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">, [Instr](Instr) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
+[ByteRight](ByteRight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Char](Char) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [CodePoint](CodePoint) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [Hex](Hex) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">
 
 <div align="center">
 

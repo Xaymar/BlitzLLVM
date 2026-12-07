@@ -26,7 +26,7 @@ ByteAsc:Int32 string:String, position:Int32=1
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Returns one byte of a string as a number from 0 to 255, where [Asc](Asc) gives the code point of a character. Strings hold UTF-8, where a character such as `ä` takes two bytes and an emoji four.
+Returns one byte of a string as a number from 0 to 255, where [Asc](Asc) gives the code of a character. Strings hold UTF-8, where a character such as `ä` takes two bytes and an emoji four.
 
 ## Differences
 
