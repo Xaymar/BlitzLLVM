@@ -739,6 +739,26 @@ int32_t bb_asc(const char* s)
 }
 #endif
 
+// Char and CodePoint: Chr and Asc for Unicode code points only, without the Windows-1252 codes of 0 to 255 (Char(128) is U+0080,
+// CodePoint("€") is 8364). A byte that is not UTF-8 is its Windows-1252 character, like for every string command.
+const char* bb_char(int32_t c)
+{
+	char   buf[4];
+	size_t n = bb_utf8_encode((c < 0) ? 0xFFFDu : (uint32_t)c, buf);
+	char*  r = bb_copy(buf, n);
+	return ((n == 1) && !((unsigned char)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
+}
+
+int32_t bb_codepoint(const char* s)
+{
+	size_t length = bb_slen(s);
+	if (!length) {
+		return -1;
+	}
+	size_t used = 1;
+	return (int32_t)bb_utf8_decode(bb_s(s), length, &used);
+}
+
 const char* bb_hex(int32_t v)
 {
 	char buf[16];

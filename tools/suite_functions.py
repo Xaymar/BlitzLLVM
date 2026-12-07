@@ -481,6 +481,8 @@ EXTENSIONS = {
     "profilevalue": ("runtime", "ProfileValue:Float32(key:String)"),
     "compressbank": ("banks", "CompressBank:Int32(bank:Int32, offset:Int32 = 0, count:Int32 = -1, level:Int32 = 6, format:Int32 = 0)"),
     "decompressbank": ("banks", "DecompressBank:Int32(bank:Int32, offset:Int32 = 0, count:Int32 = -1, format:Int32 = 0)"),
+    "char": ("strings", "Char:String(codepoint:Int32)"),
+    "codepoint": ("strings", "CodePoint:Int32(string:String)"),
     "bytelen": ("strings", "ByteLen:Int32(string:String)"),
     "byteleft": ("strings", "ByteLeft:String(string:String, count:Int32)"),
     "byteright": ("strings", "ByteRight:String(string:String, count:Int32)"),
