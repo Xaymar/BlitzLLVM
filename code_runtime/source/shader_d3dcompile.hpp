@@ -48,6 +48,7 @@ namespace bb::d3dcompile {
 		int         reg  = 0;
 	};
 
-	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not.
-	bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error = nullptr);
+	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not. inputs, if given, gets the semantic names
+	// of the inputs of the shader (such as TEXCOORD or BBINSTANCE, without their index).
+	bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error = nullptr, std::vector<std::string>* inputs = nullptr);
 } // namespace bb::d3dcompile

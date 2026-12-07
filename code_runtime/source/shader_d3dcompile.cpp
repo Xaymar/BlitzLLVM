@@ -156,9 +156,12 @@ result compile(request const& what)
 	}
 	return out;
 }
-bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error)
+bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error, std::vector<std::string>* inputs)
 {
 	out.clear();
+	if (inputs) {
+		inputs->clear();
+	}
 	{
 		std::lock_guard guard(lock);
 		if (!load() || !reflect) {
@@ -202,6 +205,14 @@ bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, s
 		default: entry.kind = 't'; break;
 		}
 		out.push_back(entry);
+	}
+	if (inputs) {
+		for (UINT i = 0; i < desc.InputParameters; i++) {
+			D3D11_SIGNATURE_PARAMETER_DESC parameter = {};
+			if (SUCCEEDED(reflector->GetInputParameterDesc(i, &parameter)) && parameter.SemanticName) {
+				inputs->push_back(parameter.SemanticName);
+			}
+		}
 	}
 	reflector->Release();
 	return true;
