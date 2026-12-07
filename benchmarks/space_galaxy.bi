@@ -23,6 +23,7 @@ Dim GaBX#(0), GaBY#(0), GaBZ#(0), GaBVX#(0), GaBVY#(0), GaBVZ#(0), GaBM#(0)
 Dim GaNebR#(0), GaNebA#(0), GaNebY#(0), GaNebS#(0)
 Dim GaSys(GA_SYSTEMS - 1), GaSysName$(GA_SYSTEMS - 1)
 Global ga_stars, ga_bodies, ga_nebs, ga_mesh, ga_nebmesh, ga_nebsurf, ga_slice, ga_steps, ga_pairs, ga_written
+Global ga_dim#
 Global ga_satx#, ga_saty#, ga_satz#, ga_satvx#, ga_satvy#, ga_satvz#
 Global GaSunX#, GaSunY#, GaSunZ#
 Global GaCamX#, GaCamY#, GaCamZ#
@@ -79,7 +80,7 @@ Function GalaxyCreate()
 		If JourneyRndInt(0, 40) = 0 Then GaSize(i) = GaSize(i) * 2.5
 		v = AddVertex(surf, x, y, z, 0, 0) : AddVertex surf, x, y, z, 1, 0 : AddVertex surf, x, y, z, 1, 1 : AddVertex surf, x, y, z, 0, 1
 		For k = 0 To 3
-			VertexColor surf, v + k, r, g, b
+			VertexColor surf, v + k, r, g, b, SpClamp01(32000.0 / ga_stars)
 		Next
 		AddTriangle surf, v, v + 1, v + 2 : AddTriangle surf, v, v + 2, v + 3
 	Next
@@ -129,8 +130,9 @@ Function GalaxyCreate()
 			End Select
 		EndIf
 		GaNebR(i) = rad : GaNebA(i) = a
+		; Vertex alpha (with vertex colours EntityAlpha does not apply): as bright in all as 840 clouds are, however many there are.
 		For k = 0 To 3
-			VertexColor ga_nebsurf, v + k, r, g, b, alpha
+			VertexColor ga_nebsurf, v + k, r, g, b, alpha * GaNebNorm()
 		Next
 		AddTriangle ga_nebsurf, v, v + 1, v + 2 : AddTriangle ga_nebsurf, v, v + 2, v + 3
 	Next
@@ -147,7 +149,7 @@ Function GalaxyCreate()
 	Next
 	GaSysName(GA_SYSTEMS - 1) = "Kepler's Rest"
 	GaSkyCreate()
-	ga_steps = 0 : ga_pairs = 0 : ga_written = 0 : ga_slice = 0
+	ga_steps = 0 : ga_pairs = 0 : ga_written = 0 : ga_slice = 0 : ga_dim = 1
 End Function
 
 ; The sky beyond the galaxy: a shell around the galaxy camera (it moves with it) of faint background stars, distant galaxies (spirals
@@ -416,6 +418,22 @@ Function GaNebulae(size#, sky, dt#)
 	Next
 End Function
 
+Function GaNebNorm#()
+	Return SpClamp01(840.0 / ga_nebs)
+End Function
+
+; The clouds' brightness times k (the vertex alpha is written again only when k changes).
+Function GaNebDim(k#)
+	If k = ga_dim Then Return
+	ga_dim = k
+	For i = 0 To ga_nebs - 1
+		If (i Mod 5) < 3 Then alpha# = 0.016 Else alpha# = 0.12
+		For q = 0 To 3
+			VertexColor ga_nebsurf, i * 4 + q, VertexRed(ga_nebsurf, i * 4 + q), VertexGreen(ga_nebsurf, i * 4 + q), VertexBlue(ga_nebsurf, i * 4 + q), alpha * GaNebNorm() * k
+		Next
+	Next
+End Function
+
 ; One frame of the galaxy. map: the whole simulation, every quad (segment 1); otherwise the sky (a slice), nothing when the sky of
 ; the planet hides it.
 Function GalaxyUpdate(map)
@@ -432,13 +450,13 @@ Function GalaxyUpdate(map)
 		GaBodies dt
 		size# = d * 0.0012
 		If size < 1.5 Then size = 1.5
-		EntityAlpha ga_mesh, 1 : EntityAlpha ga_nebmesh, 1
+		GaNebDim 1
 		GaStars 0, ga_stars - 1, dt, GaCamX, GaCamY, GaCamZ, size, False
 		GaNebulae 1, False, dt
 		ga_steps = ga_steps + 1
 	ElseIf sp_sky Then
-		; From inside, thousands of stars of the middle overlap: fainter, so the band of the galaxy does not burn out.
-		EntityAlpha ga_mesh, 0.3 : EntityAlpha ga_nebmesh, 0.4
+		; From inside, the glow of the middle overlaps itself across the sky: fainter, so the band of the galaxy does not burn out.
+		GaNebDim 0.2
 		If ga_slice = 0 Then GaBodies 0.0005 * GA_SLICES : GaNebulae 2, True, 0.0005 * GA_SLICES
 		i0 = ga_slice * ga_stars / GA_SLICES
 		i1 = (ga_slice + 1) * ga_stars / GA_SLICES - 1
