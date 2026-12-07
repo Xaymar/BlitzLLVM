@@ -194,8 +194,8 @@ Function SewerCreate()
 		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
 		JourneyFace w\ent, 0, w\speed, 0
 	Next
-	; Mist over the water: few, large, faint sprites, so their cost is overdraw. Already there when the segment starts.
-	se_mist = JourneyPsCreate(Int(300 * JourneyDetail * SE_GPU) + 20, JourneyTexture(TEX_PARTICLE, 64), 1, 600, 2.2, 0.002, 0, 150, 170, 150)
+	; Mist over the water near the player: large, faint sprites, so their cost is overdraw. Already there when the segment starts.
+	se_mist = JourneyPsCreate(Int(900 * JourneyDetail * SE_GPU) + 20, JourneyTexture(TEX_PARTICLE, 64), 1, 600, 2.2, 0.002, 0, 150, 170, 150)
 	se_mist\alpha = 0.05 : se_mist\fadein = True
 	For f = 1 To 600
 		SewerMist()
@@ -217,7 +217,7 @@ End Function
 ; Pushes the water down at x, z (a step, a drip).
 Function SewerMist()
 	For k = 1 To se_mist\cap / 600 + 1
-		JourneyPsEmit se_mist, 1, BenchRnd(-3, 3), BenchRnd(-0.2, 1.2), BenchRnd(0, SE_LENGTH), 0.002, 0.0005
+		JourneyPsEmit se_mist, 1, BenchRnd(-3, 3), BenchRnd(-0.2, 1.2), EntityZ(se_camera) + BenchRnd(-10, 30), 0.002, 0.0005
 	Next
 	JourneyPsUpdate se_mist, se_camera
 End Function

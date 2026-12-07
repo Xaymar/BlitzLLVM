@@ -436,6 +436,7 @@ Type JourneyPs
 	Field r, g, b
 	Field alive
 	Field alpha#, fadein               ; alpha at its most (1), and fading in as well as out (False: only out)
+	Field warm                         ; haze: already filled the air around the camera once
 End Type
 
 ; A system of cap particles that live life frames, size units big (growing by grow per frame), falling by gravity per frame squared.
@@ -467,6 +468,27 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 End Function
 
 ; Starts count particles at x, y, z, going up at speed with spread to the sides.
+; Haze around the camera: large faint sprites that live 300 frames, emitted within radius of the camera (x and z) between heights
+; y0 and y1, so that the air near the player always holds them. Their cost is overdraw, so a segment sizes them by its detail.
+Function JourneyHazeCreate.JourneyPs(count, size#, r, g, b, alpha#)
+	ps.JourneyPs = JourneyPsCreate(count, JourneyTexture(TEX_PARTICLE, 64), 1, 300, size, 0.003, 0, r, g, b)
+	ps\alpha = alpha : ps\fadein = True
+	Return ps
+End Function
+
+Function JourneyHazeStep(ps.JourneyPs, cam, radius#, y0#, y1#)
+	; The first step fills the air, so the haze is already there when the timed frames start.
+	steps = 1
+	If ps\warm = False Then ps\warm = True : steps = 300
+	x# = EntityX(cam, True) : z# = EntityZ(cam, True)
+	For f = 1 To steps
+		For k = 1 To ps\cap / 300 + 1
+			JourneyPsEmit ps, 1, x + BenchRnd(-radius, radius), BenchRnd(y0, y1), z + BenchRnd(-radius, radius), 0.003, 0.0005
+		Next
+		JourneyPsUpdate ps, cam
+	Next
+End Function
+
 Function JourneyPsEmit(ps.JourneyPs, count, x#, y#, z#, spread#, speed#)
 	For n = 1 To count
 		i = ps\base + ps\nextfree

@@ -13,7 +13,7 @@ Const CI_HALF# = 155.0
 Const CI_MARKET = 3                ; the market: cells up to 3 from the middle; the ring road at 4
 Const CI_ALLEYX = 25, CI_ALLEYZ0 = 16, CI_ALLEYZ1 = 20
 Const CI_EDGEMAX = 4095
-Global ci_camera, ci_step, ci_crowd, ci_echo, ci_grate
+Global ci_haze.JourneyPs, ci_camera, ci_step, ci_crowd, ci_echo, ci_grate
 Global ci_greens, ci_tavern, ci_entities, ci_walkers, ci_guards, ci_bought, ci_turns, ci_stalls, ci_houses, ci_props, ci_streets
 Dim CityGreen(4)
 Dim CityStallX#(63), CityStallZ#(63)
@@ -27,6 +27,7 @@ Dim CiDirX(3), CiDirZ(3)
 
 ; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 7.3 ms, GPU 2.2 ms) toward 8 ms each.
 Const CI_CPU# = 2.0, CI_GPU# = 4.0
+Const CI_AIR# = 3.0                    ; the dust in the air around the player: detail times this (GPU only, overdraw)
 
 Const CI_GUARD = 0, CI_BUYER = 1, CI_WANDER = 2, CI_MERCHANT = 3
 
@@ -353,6 +354,9 @@ Function CityCreate()
 	g = JourneyBox(ci_grate, 0, 0, 0, 1.6, 0.06, 1.6, 90, 90, 100) : EntityTexture g, metal
 	JourneyBox 0, EntityX(ci_grate), -0.6, EntityZ(ci_grate), 1.5, 0.6, 1.5, 5, 5, 5
 
+	; Dust in the air of the streets.
+	ci_haze = JourneyHazeCreate(Int(1000 * JourneyDetail * CI_AIR) + 20, 2.5, 200, 185, 160, 0.04)
+
 	; People.
 	JourneyLoading "Waking the townsfolk...", 0.8
 	walker = JourneyWalker()
@@ -484,6 +488,7 @@ Function CityUpdate(frame, u#)
 	If Event(0.78) Then JourneyEffectParam ci_echo, 1, 0.45, 1500
 	If Event(0.92) Then GameQuestUpdate "Under the Town", "Climb down the grate", False
 	If Between(0.93, 1.01) Then RotateEntity ci_grate, 0, 0, Blend(0.93, 0.98) * 100
+	JourneyHazeStep ci_haze, ci_camera, 25, 0.3, 4.5
 	JourneyAudioUpdate ci_camera
 	GameHud ci_camera, frame
 	If Between(0.42, 0.51) Then CityTradeWindow UiH / 720.0, Blend(0.43, 0.48)

@@ -13,10 +13,11 @@ Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
 ; Scale and detail are multiplied by these, tuned on Areldir (7 Dec 2026, third run: CPU 6.8 ms, GPU 1.5 ms) toward 8 ms each.
 ; DG_GPU sizes the props (which also hide the player, so they cost picks too).
 Const DG_CPU# = 9.0, DG_GPU# = 1.0
+Const DG_AIR# = 3.0                    ; the dust in the air around the player: detail times this (GPU only, overdraw)
 Const DG_DEBRIS# = 6.0                 ; the rubble: detail times this (GPU only, nothing picks it)
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
-Global dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
+Global dg_haze.JourneyPs, dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
 Global dg_props, dg_rubble, dg_floors, dg_torches, dg_guards, dg_lit, dg_searches, dg_expanded, dg_checks, dg_seen
 Global dg_stamp, dg_heapn, dg_light#, dg_goal, dg_endx#, dg_endz#, dg_dirx#, dg_dirz#
 Dim DgMap(DG_N - 1), DgG(DG_N - 1), DgFrom(DG_N - 1), DgOpen(DG_N - 1), DgDone(DG_N - 1)
@@ -408,6 +409,7 @@ Function DungeonCreate()
 		LightConeAngles DgLight(i), 40, 130
 		DgLightTorch(i) = -1
 	Next
+	dg_haze = JourneyHazeCreate(Int(1000 * JourneyDetail * DG_AIR) + 20, 1.6, 110, 100, 90, 0.05)
 	dg_flames = JourneyPsCreate(Int(2000 * JourneyScale * DG_CPU) + 300, JourneyTexture(TEX_PARTICLE, 16), 3, 24, 0.09, -0.002, -0.0008, 255, 140, 50)
 	hum = CreatePivot() : PositionEntity hum, 32 * DG_CELL, 2, 32 * DG_CELL
 	JourneyEmit JourneyLoadSound(JOURNEY_HUM$, True), hum
@@ -645,6 +647,7 @@ Function DungeonUpdate(frame, u#)
 		RotateEntity dg_camera, 5, -15 + Blend(0.93, 1.0) * -25, 0
 	EndIf
 	JourneyPsUpdate dg_flames, dg_camera
+	JourneyHazeStep dg_haze, dg_camera, 12, 0.2, 3.6
 
 	GameMapBegin px, pz, EntityYaw(dg_camera), 60
 	For g.DungeonGuard = Each DungeonGuard
