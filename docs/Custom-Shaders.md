@@ -278,9 +278,16 @@ collapsed). The plan, as its own PR before user varyings, measured on a physical
 - **Flat shading becomes a pipeline variant.** `v_color_flat` and `v_specular_flat` only exist because the interpolation of a varying is
   fixed when the shader is compiled. A `BB_FLAT_SHADED` variant declares `v_color` and `v_specular` flat instead, and flat-shaded
   entities (`EntityFX 4`, rare) use that pipeline. 2 locations go away; flat-shaded draws no longer merge with smooth ones.
-- **The rest is packed by components.** What remains is 24 interpolated components (lit colour 4, highlight 3, world position 3, view
+- **The highlight is one number.** The lights of Blitz3D leave a white highlight (`bb_one_light` adds the same value to all three
+  channels), so `v_specular` carries one float, not three, and rides along with the lit colour (Xaymar, 7 Dec 2026: merge colour and
+  highlight).
+- **The rest is packed by components.** What remains is 22 interpolated components (lit colour 4, highlight 1, world position 3, view
   depth 1, first-texture coordinates 2, both raw coordinate sets 4, cube-map direction and face inset 4, normal 3), which fit 6 locations
-  exactly. Accessor macros in `scene_3d.bbs` keep the shader code readable.
+  with 2 components spare. Accessor macros in `scene_3d.bbs` keep the shader code readable.
+- **Bit packing only for flat values.** Two half floats in one 32-bit component (`packHalf2x16`, `f32tof16`) work for flat varyings,
+  but not for interpolated ones: the rasterizer interpolates the float the bits happen to form, not the two halves. 16-bit varyings that
+  interpolate are an optional feature (`storageInputOutput16` on Vulkan; `min16float` is only a hint on D3D11), so they cannot be relied
+  on. The flat instance index has room for more flat values packed this way if any appear.
 
 That is 7 locations instead of 15: 9 left for user varyings on a device with the minimum of 16, 25 on desktop GPUs. Computing the
 cube-map direction per pixel instead of passing it would save one more location, but the original makes it per vertex (Direct3D 7
