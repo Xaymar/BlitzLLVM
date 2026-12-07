@@ -28,6 +28,22 @@ bool physics_bodies_exist = false;
 }
 
 namespace {
+// When PositionEntity or RotateEntity last put each entity somewhere (by handle - 1), counted by placed_serial: a kinematic body is put
+// where it was placed if it or one of its parents was placed since its last step.
+std::vector<uint64_t> placed_at;
+uint64_t              placed_serial = 0;
+} // namespace
+
+void bb::physics_entity_placed(int handle)
+{
+	size_t index = size_t(uint32_t(handle) - 1);
+	if (index >= placed_at.size()) {
+		placed_at.resize(index + 1, 0);
+	}
+	placed_at[index] = ++placed_serial;
+}
+
+namespace {
 constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f, rad_to_deg = 180.0f / 3.14159265358979323846f;
 
 struct body_rec {
@@ -40,6 +56,7 @@ struct body_rec {
 	// Where the entity was when the body was last put there or read.
 	vector3            synced_pos    = {};
 	quaternion         synced_rot    = quaternion::identity();
+	uint64_t           synced_serial = 0; // placed_serial when the body was last put there or read.
 	bool               interpolating = false;
 };
 
@@ -219,9 +236,24 @@ void from_world(int handle, bool global, vector3& v)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void sync_record(int handle, body_rec& r)
 {
-	pose now     = world_pose(handle);
-	r.synced_pos = now.position;
-	r.synced_rot = now.rotation;
+	pose now        = world_pose(handle);
+	r.synced_pos    = now.position;
+	r.synced_rot    = now.rotation;
+	r.synced_serial = placed_serial;
+}
+
+// Whether the entity or one of its parents was placed with PositionEntity or RotateEntity since the serial.
+bool placed_since(int handle, uint64_t serial)
+{
+	for (int h = handle; h != 0;) {
+		size_t index = size_t(uint32_t(h) - 1);
+		if (index < placed_at.size() && placed_at[index] > serial) {
+			return true;
+		}
+		entity const* e = get_entity(h);
+		h               = e ? e->parent : 0;
+	}
+	return false;
 }
 
 bool pose_changed(int handle, body_rec const& r)
@@ -363,7 +395,8 @@ void apply_forces(physics::api const& l, world_rec& w)
 	}
 }
 
-// What the program moved since the last step is where the body is now.
+// What the program moved since the last step is where the body is now. A kinematic body that MoveEntity, TranslateEntity or TurnEntity
+// moved goes there during the step, pushing what is in the way; one that PositionEntity or RotateEntity put there is put there at once.
 void sync_poses(world_rec& w, physics::api const& l)
 {
 	for (int handle : w.bodies) {
@@ -373,9 +406,11 @@ void sync_poses(world_rec& w, physics::api const& l)
 				pose  now = world_pose(handle);
 				float q[4];
 				physics::quaternion_to_library(now.rotation, q);
-				l.sim_body_set_transform(w.sim, r.body, now.position.data(), q, (r.desc.motion == BP_KINEMATIC) ? 0 : 1);
-				r.synced_pos = now.position;
-				r.synced_rot = now.rotation;
+				int teleport = (r.desc.motion != BP_KINEMATIC) || placed_since(handle, r.synced_serial);
+				l.sim_body_set_transform(w.sim, r.body, now.position.data(), q, teleport);
+				r.synced_pos    = now.position;
+				r.synced_rot    = now.rotation;
+				r.synced_serial = placed_serial;
 			}
 		}
 	}

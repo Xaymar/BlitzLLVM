@@ -329,5 +329,36 @@ PositionEntity kept, 1, 2, 3
 Check "an entity stays after its world", EntityY(kept), 2
 FreeEntity kept
 
+; PositionEntity and RotateEntity put a kinematic body there; MoveEntity, TranslateEntity and TurnEntity move it, pushing what is in the
+; way (#1044). Before, a board put in place before the first step was swept from the origin and threw the book away.
+setup = CreatePhysicsWorld()
+ground = CreatePhysicsBody(1, 1, 6, 0.5, 5, 0, setup) : PositionEntity ground, 0, -0.5, 0
+board = CreatePhysicsBody(1, 2, 0.25, 0.025, 1.2, 0, setup) : PositionEntity board, 4.7, 0.525, 2.4
+book = CreatePhysicsBody(1, 3, 0.11, 0.12, 0.03, 0, setup) : PositionEntity book, 0, 0.124, 0
+For i = 1 To 60
+	PhysicsUpdate DT, setup
+Next
+Check "a placed kinematic body is there", EntityX(board), 4.7, 0.001
+Check "nothing is swept aside: x", EntityX(book), 0, 0.05
+Check "nothing is swept aside: y", EntityY(book), 0.12, 0.02
+Check "nothing is swept aside: z", EntityZ(book), 0, 0.05
+; Placed again after steps, it is there at once as well.
+PositionEntity board, 2, 0.12, 0
+RotateEntity board, 0, 0, 0
+PhysicsUpdate DT, setup
+Check "placed again", EntityX(board), 2, 0.001
+Check "still nothing swept aside", EntityX(book), 0, 0.05
+; MoveEntity moves it through the book, which is pushed along.
+For i = 1 To 40
+	MoveEntity board, -0.1, 0, 0
+	PhysicsUpdate DT, setup
+Next
+Check "moved", EntityX(board), -2, 0.001
+CheckTrue "a moved kinematic body pushes", EntityX(book) < -0.5
+FreePhysicsWorld setup
+FreeEntity book
+FreeEntity board
+FreeEntity ground
+
 FreeEntity floor
 Done "blitz3d_physics"
