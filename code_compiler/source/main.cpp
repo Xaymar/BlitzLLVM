@@ -1120,7 +1120,7 @@ static int compiler_main(int argc, char** argv)
 		// Libraries of the system that the runtime was built to use instead of its own copies (packages of Linux), one linker flag per line.
 		// A line "#system <name>" says that the system provides what is loaded at run time instead of shipped next to the programs:
 		// "ffmpeg" for the libraries of FFmpeg, "image-codecs" for the codecs of SDL_image, "audio-codecs" for Opus (opusfile, libopus and libogg) and
-		// "compression" for zlib-ng, zstd and brotli.
+		// "compression" for zlib-ng, zstd, liblz4 and brotli.
 		std::vector<std::string> system_libraries;
 		std::set<std::string>    system_loaded;
 		if (!windows_target) {
@@ -1518,7 +1518,7 @@ static int compiler_main(int argc, char** argv)
 		// Shared libraries are not linked into the program but loaded by it when it needs them, from the directory of the program. So the
 		// ones that a program may need are copied from the runtime directory next to it: the libraries of FFmpeg when it opens movies (see
 		// movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
-		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies, and zlib-ng, zstd and brotli (loaded
+		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies, and zlib-ng, liblz4, zstd and brotli (loaded
 		// by banks_compress.cpp) when it compresses or decompresses banks.
 		if (std::filesystem::is_directory(lib_dir)) {
 			enum class family { ffmpeg, image, audio, physics, vulkan, shaders, compression };
@@ -1543,7 +1543,7 @@ static int compiler_main(int argc, char** argv)
 					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
 					has = (name.find("blitzshaders") != std::string::npos) ? family::shaders : has;
 					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
-					for (auto library : { "z-ng", "zlib-ng", "zstd" }) {
+					for (auto library : { "z-ng", "zlib-ng", "zstd", "lz4" }) {
 						has = (name.find(library) != std::string::npos) ? family::compression : has;
 					}
 					// brotli is a codec of SDL_image (for libjxl) and format 3 of CompressBank at once.
@@ -1595,7 +1595,7 @@ static int compiler_main(int argc, char** argv)
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");
 			}
 			if ((ir.find("@bb_compress_bank") != std::string::npos) || (ir.find("@bb_decompress_bank") != std::string::npos)) {
-				copy_shared(family::compression, "compresses or decompresses banks (needs zlib-ng for format 0, zstd for format 2 and brotli for format 3)");
+				copy_shared(family::compression, "compresses or decompresses banks (needs zlib-ng for format 0, liblz4 for format 1, zstd for format 2 and brotli for format 3)");
 			}
 			for (auto sound : { "@bb_load_sound", "@bb_load_3d_sound", "@bb_play_music" }) {
 				if (ir.find(sound) != std::string::npos) {
