@@ -82,7 +82,7 @@ A raw mode where the program writes everything (no runtime wrapping) is left out
 seen so far fit the functions: moving vertices from their inputs (grass, foliage, leaves) and effects like water with refraction and
 reflection (see below). Raw mode can be added later if a real use needs it.
 
-Shader files use the extension `.bbs`, the same as the built-in shaders, since they are the same dialect (question 5). `#include` in them is resolved by the runtime relative to the file, with
+Shader files use the extension `.bbs`, the same as the built-in shaders, since they are the same dialect (decided). `#include` in them is resolved by the runtime relative to the file, with
 `#line` directives so errors point at the right file and line.
 
 ## Commands
@@ -104,7 +104,7 @@ mistake. Release builds return 0 so a program can fall back on purpose.
 Compiling happens on the calling thread at `LoadShader` for the variant that the current graphics state needs (about 1 to 20 ms per
 shader on Vulkan by the measurements in #591; D3D11 unknown until measured, then cached on disk). Other variants (an OIT mode switched
 later, a second uv set appearing, MRT count) compile the first time a draw needs them; a `PreloadShader shader` that compiles all
-variants up front is cheap to add if the hitch shows up (question 4).
+variants up front is cheap to add if the hitch shows up (question 2).
 
 ### Giving entities and surfaces a shader
 
@@ -157,8 +157,8 @@ instance (to set that instance's value):
 Order for each parameter: the instance's value, then the shader's default, then zero. A parameter that is not in the shader is a runtime
 error in debug builds and ignored in release builds.
 
-I would not add separate per-entity and per-brush overrides (`SetEntityShaderFloat` and so on) on top of instances: an entity that needs
-values of its own gets an instance of its own, which is one handle more and one concept less (question 2).
+There are no separate per-entity and per-brush overrides (`SetEntityShaderFloat` and so on) on top of instances: an entity that needs
+values of its own gets an instance of its own, which is one handle more and one concept less (decided 7 Dec 2026).
 
 Built-in values that every shader can read without declaring them, and which already differ per entity without any instance: the entity's
 model matrix and its inverse transpose, the camera view and projection matrices (as set by `SetCameraViewMatrix` and
@@ -198,7 +198,7 @@ Water, glass and heat haze need what is behind the surface. Two built-in functio
 
 When any draw of a camera uses a shader that calls them (the shader says so with `BB_USES_SCENE_COLOR` / `BB_USES_SCENE_DEPTH`, so the
 runtime knows before drawing), the camera copies its colour target and depth once after the opaque draws and before the blended ones.
-Cameras without such draws pay nothing (question 3).
+Cameras without such draws pay nothing (question 1).
 
 Reflections need no new commands: a second camera renders the mirrored view into a texture (`SetCameraBuffer`, `SetCameraViewMatrix`,
 `SetCameraClipPlane` for the water plane), and the water shader gets that texture through `SetShaderTexture` and samples it at the
@@ -328,18 +328,17 @@ above blocks them: they reuse the shader objects, instances, parameters and text
 - 256 bytes of parameters per draw.
 - 4 render targets.
 
+Decided 7 Dec 2026: the surface's brush shader wins over the entity's shader, and shader files use `.bbs` like the built-in ones. An entity
+or brush that needs values of its own gets its own shader instance; there are no per-entity or per-brush override commands.
+
 ## Open questions
 
-1. **Priority**: surface brush over entity over built-in, as above?
-2. **Instances only**: is it fine that an entity needing its own values gets its own shader instance, with no separate per-entity and
-   per-brush override commands?
-3. **Refraction**: is the automatic copy of colour and depth after the opaque draws (only for cameras that need it) the way you want
+1. **Refraction**: is the automatic copy of colour and depth after the opaque draws (only for cameras that need it) the way you want
    refraction, or should the program copy explicitly (for example `CopyRect` into a texture between two `RenderCamera` calls)?
-4. **Compile timing**: compile the current variant at `LoadShader` and the rest when first needed, with an optional `PreloadShader`, or
+2. **Compile timing**: compile the current variant at `LoadShader` and the rest when first needed, with an optional `PreloadShader`, or
    compile every variant at `LoadShader` (slower load, no hitch later)?
-5. **File extension and language name**: `.bbs` for shader files, like the built-in ones? And does the dialect get a user-facing name in the
-   wiki (for example "BlitzLLVM shader language")?
-6. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
+3. **Language name**: does the dialect get a user-facing name in the wiki (for example "BlitzLLVM shader language")?
+4. **Vertex inputs**: the user vertex function reads the fixed vertex (32 byte main plus the optional second set). Is that enough, or do you
    want user-defined vertex attributes per surface (an extra stream filled by new `VertexAttribute` commands)? That would be its own design.
-7. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
+5. **Screen passes**: is `DrawShader` on the current buffer the right shape for post-processing, or do you want it tied to cameras
    (`CameraShader camera, shader` running after the camera draws)?
