@@ -6,8 +6,8 @@
 ; across it) at several heights, their lights on; people walk on the plaza around the landing pad (skinned walkers), searchlights
 ; sweep the smog over the roofs, and the pad's lights blink. A reverb on everything (BlitzLLVM).
 
-Const CT_CPU# = 1.0                  ; walkers and cars: CPU per frame (times the scale)
-Const CT_GPU# = 1.0                  ; details, signs and lights of the towers near the camera (times the detail)
+Const CT_CPU# = 3.0                  ; walkers and cars: CPU per frame (times the scale)
+Const CT_GPU# = 2.0                  ; details, signs and lights of the towers near the camera (times the detail)
 Const CT_BLOCK# = 80.0
 Const CT_BLOCKS = 48                 ; cells across
 Const CT_CHUNK = 4                   ; cells per chunk, across

@@ -9,8 +9,8 @@
 ; simulated and every quad turned to the camera every frame. After that the galaxy is the sky: the camera sits at that star, and a
 ; slice of the stars is simulated and turned to it per frame, as games update a sky now and then.
 
-Const GA_CPU# = 1.0                  ; stars, clusters: CPU per frame (times the scale)
-Const GA_GPU# = 1.0                  ; clouds of gas: overdraw (times the detail)
+Const GA_CPU# = 3.0                  ; stars, clusters: CPU per frame (times the scale)
+Const GA_GPU# = 4.0                  ; clouds of gas: overdraw (times the detail)
 Const GA_SLICES = 16                  ; as the sky, 1 of this many stars is updated per frame
 Const GA_QUADS = 16000               ; quads per surface
 Const GA_V# = 6.0                    ; the speed of the rotation curve (units per frame)

@@ -2,8 +2,8 @@
 ; trails of the two engines. All of them are meshes whose vertices are written again every frame (positions, facing the camera, and
 ; fading colours), so they cost CPU: dust and ribbons times the scale.
 
-Const TR_CPU# = 1.0                  ; dust motes (times the scale)
-Const TR_DUSTMAX = 2000
+Const TR_CPU# = 4.0                  ; dust motes (times the scale)
+Const TR_DUSTMAX = 8000
 Const TR_LEN = 48                    ; points per ribbon
 Const TR_RIBBONS = 4                 ; 0, 1: engines; 2, 3: wing tips
 Const TR_BOX# = 90.0                 ; the dust lives in a box this far around the camera

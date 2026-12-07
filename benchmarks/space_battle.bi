@@ -7,8 +7,8 @@
 ; The fleets stream in: when the battle comes into reach, ships jump in a few per frame (a flash where they arrive) until the fleets
 ; are complete, and when it falls behind they leave the same way. Destroyed ships are replaced from their side's capital ship.
 
-Const BA_CPU# = 1.0                  ; ships: CPU per frame (times the scale)
-Const BA_GPU# = 1.0                  ; the distance within which ships show their fine model (times the detail)
+Const BA_CPU# = 2.5                  ; ships: CPU per frame (times the scale)
+Const BA_GPU# = 3.0                  ; the distance within which ships show their fine model (times the detail)
 Const BA_BUDGET = 12                 ; ships that jump in or out per frame
 Const BA_BEAMS = 1024
 Const BA_FIGHTER = 21, BA_BIG = 22

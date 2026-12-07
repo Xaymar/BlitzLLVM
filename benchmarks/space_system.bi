@@ -6,8 +6,8 @@
 ;
 ; The positions follow the time of the journey, not the frames: wherever a segment starts, the planets are where the script expects.
 
-Const SY_CPU# = 1.0                  ; rocks of the belt: CPU per frame (times the scale)
-Const SY_GPU# = 1.0                  ; the size of the planets' textures, the finest level (times the detail)
+Const SY_CPU# = 3.0                  ; rocks of the belt: CPU per frame (times the scale)
+Const SY_GPU# = 2.0                  ; the size of the planets' textures, the finest level (times the detail)
 Const SY_MAXBODIES = 20
 Const SY_ARDEN = 2, SY_TAUROS = 3, SY_IONE = 4
 Const SY_BELTIN# = 11000.0, SY_BELTOUT# = 13000.0

@@ -12,8 +12,8 @@
 ; Over it: the sea (a grid of waves around the camera, moved on the CPU every frame, over a plane out to the horizon), clouds (eight
 ; stacked layers, 7 to 8.3 km up) and, while the ship comes down, the glow of the heat of entering the air.
 
-Const TE_CPU# = 1.0                  ; chunks built per frame, the waves (times the scale)
-Const TE_GPU# = 1.0                  ; how near chunks split, trees, grass and flowers per chunk (times the detail)
+Const TE_CPU# = 2.0                  ; chunks built per frame, the waves (times the scale)
+Const TE_GPU# = 1.5                  ; how near chunks split, trees, grass and flowers per chunk (times the detail)
 Const TE_HALF# = 81920.0
 Const TE_LEVELS = 11
 Const TE_GRID = 16

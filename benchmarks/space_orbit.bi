@@ -6,7 +6,7 @@
 ; The orbit layer is drawn while the ship is near Arden; down in the air it fogs over with the local layer's fog, so that the edge of
 ; the ground of the local layer fades into the planet.
 
-Const OR_GPU# = 1.0                  ; the quads of the faces of the sphere (times the detail)
+Const OR_GPU# = 4.0                  ; the quads of the faces of the sphere (times the detail)
 Const OR_POLE# = 400.0               ; within this many km of the pole the colours are those of the local ground
 
 Global or_planet, or_clouds, or_haze, or_hazes, or_glow, or_glows, or_quads

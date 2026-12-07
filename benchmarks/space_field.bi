@@ -4,8 +4,8 @@
 ; triangles), far ones a coarse rock; every rock tumbles. The player mines the rocks ahead with a laser (LinePick): ore for the cargo
 ; hold.
 
-Const FI_CPU# = 1.0                  ; tumbling rocks: CPU per frame (times the scale)
-Const FI_GPU# = 1.0                  ; rocks per chunk (times the detail)
+Const FI_CPU# = 3.0                  ; tumbling rocks: CPU per frame (times the scale)
+Const FI_GPU# = 2.5                  ; rocks per chunk (times the detail)
 Const FI_CHUNK# = 600.0
 Const FI_REACH = 3                   ; chunks within this many of the ship's (across), 1 above and below
 Const FI_BUDGET = 3                  ; chunks made per frame at most
