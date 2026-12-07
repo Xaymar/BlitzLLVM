@@ -55,6 +55,7 @@ uniform int SPIRV_Cross_BaseInstance;
 // OpenGL has no specialization constants: the backend puts the value of each in a define (SPIRV_CROSS_CONSTANT_ID_<id>, as for the old
 // shaders) after the version line.
 #define BB_CONSTANT(type_, name_, id_, default_) const type_ name_ = SPIRV_CROSS_CONSTANT_ID_##id_;
+#define BB_SWITCH(name_, id_, default_) const bool name_ = SPIRV_CROSS_CONSTANT_ID_##id_;
 
 #define BB_VERTEX_ID gl_VertexID
 

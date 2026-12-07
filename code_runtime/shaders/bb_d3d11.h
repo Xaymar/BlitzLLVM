@@ -93,6 +93,9 @@
 #define BB_CONSTANTS_BLOCK cbuffer bb_constants : register(b12) {
 #define BB_CONSTANT(type_, name_, id_, default_) type_ name_ : packoffset(BB_PACK_##id_);
 #define BB_END_CONSTANTS };
+// A switch (see bb_glsl.h) is a static constant: the backend finds the switches in the text of the shader and compiles a version
+// for each set of their values that a pipeline needs, with BB_SWITCH_<id> defined as true or false before the prelude.
+#define BB_SWITCH(name_, id_, default_) static const bool name_ = BB_SWITCH_##id_;
 
 #define BB_UNIFORM_BLOCK(set_, place_) cbuffer bb_u##set_##_##place_##_ : register(BB_REG(b, set_, place_)) {
 // The push constants: a constant buffer that the backend fills before a draw (b13; b12 holds the specialization constants of Vulkan).

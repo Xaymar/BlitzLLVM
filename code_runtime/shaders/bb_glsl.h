@@ -60,6 +60,9 @@
 // constants gives them all (pipeline_desc::has_constants): only Vulkan uses the defaults.
 #define BB_CONSTANTS_BLOCK
 #define BB_END_CONSTANTS
+// A switch: a bool constant that every backend compiles into the shader, for a part that makes the shader much larger when it is
+// on. BB_SWITCH(name, id, default) on a line of its own at the top level, outside BB_CONSTANTS_BLOCK. Its number is one of the
+// constants of the pipeline as for BB_CONSTANT. Direct3D 11 compiles a version of the shader for each set of values that is used.
 
 // The inputs and outputs of the stages, which a shader lists with X-macros (each entry: type, name, location):
 // BB_VERTEX_INPUTS (vertex shader), BB_VARYINGS (from the vertex to the fragment shader) and BB_TARGETS (fragment shader). BB_STAGE_IO
