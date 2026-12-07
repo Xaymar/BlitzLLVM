@@ -15,6 +15,8 @@ Const DG_TORCHRANGE# = 14.0, DG_VIEW# = 28.0
 Const DG_CPU# = 9.0, DG_GPU# = 1.0
 Const DG_AIR# = 3.0                    ; the dust in the air around the player: detail times this (GPU only, overdraw)
 Const DG_DEBRIS# = 6.0                 ; the rubble: detail times this (GPU only, nothing picks it)
+Const DG_FLOORQ# = 16.0                ; quads along a cell of the floor and the ceiling: detail times this (GPU only)
+Const DG_BANK# = 0.9, DG_BANKH# = 0.16  ; the grime piled up against the walls: how far out and how high
 Const DG_CELLX# = -46.0                  ; the prison cell, outside the map
 
 Global dg_haze.JourneyPs, dg_camera, dg_captor, dg_door, dg_flames.JourneyPs, dg_step, dg_clank
@@ -197,7 +199,7 @@ Const DG_PANELKINDS = 4                      ; panel variants (other bricks, oth
 ; wall far away shows bricks of the same size in the same places.
 Const DG_BRICKW# = 0.4, DG_BRICKH# = 0.2, DG_MORTAR# = 0.016, DG_BRICKTILE# = 0.4
 Dim DgPanelMesh(DG_PANELKINDS - 1, 1)
-Global dg_panels, dg_fades, dg_near
+Global dg_panels, dg_fades, dg_near, dg_ground
 
 ; A quad of four vertices of surf, turned so that it faces along n (the winding of Blitz3D: clockwise seen from the front).
 Function DgQuad(surf, v0, v1, v2, v3, nx#, ny#, nz#)
@@ -308,7 +310,7 @@ Function DgPanelTemplates()
 		DgPanelMesh(p, 0) = DgPanelTemplate(True)
 		DgPanelMesh(p, 1) = DgPanelTemplate(False)
 	Next
-	dg_panels = 0 : dg_fades = 0 : dg_near = 0
+	dg_panels = 0 : dg_fades = 0 : dg_near = 0 : dg_ground = 0
 End Function
 
 ; The panel of the wall from a to b (front nx, nz).
@@ -382,23 +384,94 @@ Function DungeonWall(surf, ax#, az#, bx#, bz#)
 	DgPanel ax, az, bx, bz, nx, nz
 End Function
 
-Function DungeonFlat(surf, x0#, z0#, x1#, z1#, y#, up)
-	v = AddVertex(surf, x0, y, z0, 0, 0)
-	AddVertex surf, x0, y, z1, 0, 1
-	AddVertex surf, x1, y, z1, 1, 1
-	AddVertex surf, x1, y, z0, 1, 0
-	ny# = 1
-	If up = False Then ny = -1
-	For k = 0 To 3
-		VertexNormal surf, v + k, 0, ny, 0
+; The floor and the ceiling are grids of quads per cell, their heights from world positions, so that neighbouring cells meet. The floor
+; is lumpy and rises into a bank of dirt and grime against the walls; the ceiling is rough rock that sags between the walls.
+
+; Whether the cell is rock (no floor), also outside the map.
+Function DgSolid(cx, cz)
+	If cx < 0 Or cz < 0 Or cx >= DG_W Or cz >= DG_H Then Return True
+	Return DgMap(cz * DG_W + cx) = 0
+End Function
+
+; The distance from x, z (in cell cx, cz) to the nearest rock among the eight cells around it.
+Function DgWallDist#(x#, z#, cx, cz)
+	best# = 99
+	For dz = -1 To 1
+		For dx = -1 To 1
+			If dx <> 0 Or dz <> 0 Then
+				If DgSolid(cx + dx, cz + dz) Then
+					bx# = (cx + dx) * DG_CELL : bz# = (cz + dz) * DG_CELL
+					ex# = 0 : ez# = 0
+					If x < bx Then ex = bx - x
+					If x > bx + DG_CELL Then ex = x - bx - DG_CELL
+					If z < bz Then ez = bz - z
+					If z > bz + DG_CELL Then ez = z - bz - DG_CELL
+					d# = Sqr(ex * ex + ez * ez)
+					If d < best Then best = d
+				EndIf
+			EndIf
+		Next
 	Next
-	If up Then
-		AddTriangle surf, v, v + 1, v + 2
-		AddTriangle surf, v, v + 2, v + 3
-	Else
-		AddTriangle surf, v, v + 2, v + 1
-		AddTriangle surf, v, v + 3, v + 2
+	Return best
+End Function
+
+; How much grime lies at x, z: 1 against a wall, 0 from DG_BANK out.
+Function DgBank#(x#, z#, cx, cz)
+	d# = DgWallDist(x, z, cx, cz)
+	If d >= DG_BANK Then Return 0
+	t# = 1 - d / DG_BANK
+	Return t * t
+End Function
+
+Function DgGroundY#(x#, z#, cx, cz, ceiling)
+	If ceiling Then
+		w# = DgWallDist(x, z, cx, cz) / 1.5
+		If w > 1 Then w = 1
+		Return DG_WALL - w * w * (0.08 + 0.4 * JourneyFractal(x * 0.45 + 31, z * 0.45 + 17, 4))
 	EndIf
+	Return DgBank(x, z, cx, cz) * DG_BANKH * (0.5 + JourneyNoise(x * 1.7, z * 1.7)) + 0.04 * JourneyFractal(x * 1.3 + 11, z * 1.3 + 7, 3)
+End Function
+
+; One cell of the floor (and, with gs, its grime) or of the ceiling, quads x quads.
+Function DungeonGround(fs, gs, cx, cz, quads, ceiling)
+	x0# = cx * DG_CELL : z0# = cz * DG_CELL : st# = DG_CELL / quads : e# = st * 0.5
+	v = CountVertices(fs)
+	If gs Then g = CountVertices(gs)
+	For i = 0 To quads
+		For j = 0 To quads
+			x# = x0 + i * st : z# = z0 + j * st
+			y# = DgGroundY(x, z, cx, cz, ceiling)
+			hx# = (DgGroundY(x + e, z, cx, cz, ceiling) - DgGroundY(x - e, z, cx, cz, ceiling)) / (2 * e)
+			hz# = (DgGroundY(x, z + e, cx, cz, ceiling) - DgGroundY(x, z - e, cx, cz, ceiling)) / (2 * e)
+			l# = Sqr(hx * hx + 1 + hz * hz)
+			k = AddVertex(fs, x, y, z, Float(i) / quads, Float(j) / quads)
+			If ceiling Then VertexNormal fs, k, hx / l, -1 / l, hz / l Else VertexNormal fs, k, -hx / l, 1 / l, -hz / l
+			If gs Then
+				al# = DgBank(x, z, cx, cz)
+				k = AddVertex(gs, x, y + 0.01, z, Float(i) / quads, Float(j) / quads)
+				VertexNormal gs, k, -hx / l, 1 / l, -hz / l
+				VertexColor gs, k, 34 + al * 10, 30 + al * 12, 20, al * 0.9
+			EndIf
+		Next
+	Next
+	For i = 0 To quads - 1
+		For j = 0 To quads - 1
+			a = v + i * (quads + 1) + j : b = a + 1 : c = b + quads + 1 : d = a + quads + 1
+			If ceiling Then
+				AddTriangle fs, a, c, b : AddTriangle fs, a, d, c
+			Else
+				AddTriangle fs, a, b, c : AddTriangle fs, a, c, d
+			EndIf
+			dg_ground = dg_ground + 2
+			If gs Then
+				a = g + i * (quads + 1) + j : b = a + 1 : c = b + quads + 1 : d = a + quads + 1
+				If VertexAlpha(gs, a) + VertexAlpha(gs, b) + VertexAlpha(gs, c) + VertexAlpha(gs, d) > 0 Then
+					AddTriangle gs, a, b, c : AddTriangle gs, a, c, d
+					dg_ground = dg_ground + 2
+				EndIf
+			EndIf
+		Next
+	Next
 End Function
 
 Function DungeonTorch(x#, z#, nx#, nz#)
@@ -410,17 +483,21 @@ Function DungeonTorch(x#, z#, nx#, nz#)
 End Function
 
 Function DungeonMeshes(brick, stone)
+	quads = Int(JourneyDetail * DG_FLOORQ * DG_GPU)
+	If quads < 2 Then quads = 2
+	If quads > 64 Then quads = 64
 	For sz = 0 To 3
 		For sx = 0 To 3
 			walls = CreateMesh() : ws = CreateSurface(walls)
 			flats = CreateMesh() : fs = CreateSurface(flats)
+			grime = CreateMesh() : gs = CreateSurface(grime)
 			For cz = sz * 16 To sz * 16 + 15
 				For cx = sx * 16 To sx * 16 + 15
 					n = cz * DG_W + cx
 					If DgMap(n) Then
 						x0# = cx * DG_CELL : z0# = cz * DG_CELL : x1# = x0 + DG_CELL : z1# = z0 + DG_CELL
-						DungeonFlat fs, x0, z0, x1, z1, 0, True
-						DungeonFlat fs, x0, z0, x1, z1, DG_WALL, False
+						DungeonGround fs, gs, cx, cz, quads, False
+						DungeonGround fs, 0, cx, cz, quads, True
 						If DgMap(n + 1) = 0 Then DungeonWall ws, x1, z1, x1, z0
 						If DgMap(n - 1) = 0 Then DungeonWall ws, x0, z0, x0, z1
 						If DgMap(n + DG_W) = 0 Then DungeonWall ws, x0, z1, x1, z1
@@ -443,6 +520,9 @@ Function DungeonMeshes(brick, stone)
 			JourneyMaterialApply walls, TEX_BRICK, 128, DG_BRICKTILE, DG_BRICKTILE
 			EntityPickMode walls, 2
 			JourneyMaterialApply flats, TEX_ROCK, 128, 1, 1
+			; The grime: vertex colours and alpha over the AO of the rock (no normal map, it would take the colours as light).
+			EntityTexture grime, JourneyMatTex(TEX_ROCK, 2)
+			EntityFX grime, 2 + 32
 		Next
 	Next
 End Function
@@ -860,7 +940,7 @@ Function DungeonUpdate(frame, u#)
 End Function
 
 Function DungeonResult$()
-	Return " cells=" + dg_floors + " panels=" + dg_panels + " fades=" + dg_fades + " near=" + dg_near + " props=" + dg_props + " rubble=" + dg_rubble + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
+	Return " cells=" + dg_floors + " panels=" + dg_panels + " ground=" + dg_ground + " fades=" + dg_fades + " near=" + dg_near + " props=" + dg_props + " rubble=" + dg_rubble + " torches=" + dg_torches + " lit=" + dg_lit + " guards=" + dg_guards + " searches=" + dg_searches + " expanded=" + dg_expanded + " checks=" + dg_checks + " seen=" + dg_seen + " sounds=" + JourneySoundsPlayed + GameResult$()
 End Function
 
 Function DungeonFree()
