@@ -86,8 +86,8 @@ float4 bb_user_fragment(BB_FragmentData f)
   float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f) * f.in.tint; }
   ```
 
-  They become locations after the 15 built-in ones (`BB_IO_` and `BB_FLAT_` entries as in `scene_3d.bbs`), and the device limit from
-  "Vertex attributes" applies. A user varying that the vertex function never writes is zero.
+  They become `BB_IO_` and `BB_FLAT_` entries after the built-in ones (15 locations today, 7 after "Packing the built-in varyings"),
+  within the device limit. A user varying that the vertex function never writes is zero.
 - `bb_default_vertex` and `bb_default_fragment` are the built-in shaders as functions, so a shader that only tints or adds to the normal
   look is three lines. Smaller helpers (`bb_layer(i, uv)`, `bb_light(i)`, `bb_fog(color, f)`, `bb_lighting(f)` for per-pixel lighting)
   are documented in the wiki next to the commands.
@@ -263,11 +263,31 @@ void bb_user_vertex(inout BB_VertexData v)
 - **Cost.** Surfaces without attributes pay nothing. With attributes, 16 to 192 more bytes per vertex and one more vertex binding.
 - **Batching.** The attributes are part of the surface's buffer, so they change nothing about which draws merge.
 
-- **Passing them on.** What the vertex function computes from attributes reaches the fragment function through varyings, and those are
-  scarcer: Vulkan only guarantees 16 `float4` from the vertex to the fragment stage, and the built-in shader already uses 15. Desktop
-  GPUs give 32 (128 components), so the user part gets the device's limit minus 15, with a compile error naming the limit when a shader
-  passes more. Packing the built-in varyings tighter (several of them are flat `float4` with spare values) is a possible later step if
-  that limit bites.
+- **Passing them on.** What the vertex function computes from attributes reaches the fragment function through varyings (see "From
+  the vertex to the fragment function"). Vulkan only guarantees 16 `float4` locations from the vertex to the fragment stage; desktop GPUs
+  give 32. The built-in shader takes 15 of them today, so the built-in varyings are packed first (next section).
+
+### Packing the built-in varyings
+
+Today `scene_3d.bbs` passes 15 locations, 52 of 60 components, much of it duplicated or per-entity (Xaymar, 7 Dec 2026: most of it can be
+collapsed). The plan, as its own PR before user varyings, measured on a physical machine:
+
+- **Per-entity values are read, not passed.** `v_mask`, `v_soft`, `v_params`, `v_lights`, `v_per_pixel` and `v_layers` are copies of
+  entity vectors 4, 6, 7, 9, 10 and 11. The vertex shader passes one flat instance index instead, and the fragment shader reads those
+  vectors from `bb_entities` itself (one draw reads the same few vectors for every pixel, so they stay in cache). 6 locations become 1.
+- **Flat shading becomes a pipeline variant.** `v_color_flat` and `v_specular_flat` only exist because the interpolation of a varying is
+  fixed when the shader is compiled. A `BB_FLAT_SHADED` variant declares `v_color` and `v_specular` flat instead, and flat-shaded
+  entities (`EntityFX 4`, rare) use that pipeline. 2 locations go away; flat-shaded draws no longer merge with smooth ones.
+- **The rest is packed by components.** What remains is 24 interpolated components (lit colour 4, highlight 3, world position 3, view
+  depth 1, first-texture coordinates 2, both raw coordinate sets 4, cube-map direction and face inset 4, normal 3), which fit 6 locations
+  exactly. Accessor macros in `scene_3d.bbs` keep the shader code readable.
+
+That is 7 locations instead of 15: 9 left for user varyings on a device with the minimum of 16, 25 on desktop GPUs. Computing the
+cube-map direction per pixel instead of passing it would save one more location, but the original makes it per vertex (Direct3D 7
+texture generation), so it stays passed.
+
+The device limit minus what the built-in shader uses is what user varyings get, with a compile error naming the limit when a shader
+passes more.
 
 Formats other than `float4` (half floats, bytes) can come later if memory matters; the slot commands would stay the same. Data beyond
 eleven slots per vertex is still reachable without new commands through a shader texture read at `BB_VERTEX_ID`.
@@ -406,6 +426,7 @@ The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits 
 2. Parameters and shader instances: `BB_PARAMETERS`, `CreateShaderInstance` and the rest, the `Set*Shader*` commands, the per-draw
    block in the storage buffer; batching test with the `Stats3D(1000)` counters.
 3. Shader textures.
+3a. Packing the built-in varyings (see that section). Needs physical-machine numbers against root.
 3b. Vertex attributes: `SurfaceAttributes`, `VertexAttribute` and the bank commands, the third stream in the three backends, glTF
    `_ATTR0` to `_ATTR10`. Needs physical-machine numbers for a mesh with and without attributes.
 4. Refraction: `bb_scene_color`, `bb_scene_depth` and the copy after the opaque draws. Needs physical-machine numbers for the
