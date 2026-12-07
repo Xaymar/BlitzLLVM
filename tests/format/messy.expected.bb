@@ -64,3 +64,12 @@ Function Scale:FloatVector3(v:FloatVector3, factor:Float = 2)
 	m[1][2] = factor
 	Return v * m[1][2]
 End Function
+
+; Compound assignments keep their two characters together.
+Function Grow(v:FloatVector3)
+	Local n% = 1
+	n += 2
+	n *= 3
+	v\x ^= 2
+	Return n
+End Function

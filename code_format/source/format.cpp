@@ -78,7 +78,7 @@ namespace {
 
 	bool is_operator_symbol(std::string const& s)
 	{
-		static const char* ops[] = { "+", "-", "*", "/", "^", "=", "<", ">", "<=", ">=", "<>", "=>", "=<", "><", "==", "~", "|", "&" };
+		static const char* ops[] = { "+", "-", "*", "/", "^", "=", "+=", "-=", "*=", "/=", "^=", "<", ">", "<=", ">=", "<>", "=>", "=<", "><", "==", "~", "|", "&" };
 		return std::any_of(std::begin(ops), std::end(ops), [&](const char* o) { return s == o; });
 	}
 
