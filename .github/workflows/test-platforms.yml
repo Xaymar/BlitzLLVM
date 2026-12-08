@@ -132,6 +132,26 @@ jobs:
         with:
           platform: ${{ inputs.platform == 'Windows' && 'windows-x64' || inputs.platform == 'macOS' && 'macos-universal' || 'linux-x64' }}
           python: ${{ inputs.platform == 'Windows' && 'python' || 'python3' }}
+      - name: Restore the cache of blitzcc (Linux, Windows)
+        # The runtime that blitzcc prepares and the cache of the linker (ThinLTO, docs/Runtime-LTO.md), from the last push to root. Without
+        # them every program of the tests is optimized together with its part of the runtime from nothing (2-3 s each instead of 0.2-0.4 s),
+        # and the first ones wait for the runtime to be prepared. Their names are hashes of what goes in, so a changed runtime or compiler
+        # only misses where it changed. macOS builds with --runtime-lto inline, which uses neither. The tests of the cache itself
+        # (cli-runtime_cache, cli-user_folders) use folders of their own and still start from nothing.
+        id: blitzcc-cache
+        if: env.RUN == 'true' && inputs.platform != 'macOS'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/blitzcc-cache
+          key: blitzcc-cache-${{ inputs.platform }}-${{ github.run_id }}
+          restore-keys: blitzcc-cache-${{ inputs.platform }}-
+      - name: Use the cache of blitzcc (Linux, Windows)
+        if: env.RUN == 'true' && inputs.platform != 'macOS'
+        # The time the tests started, to keep only the files of the ThinLTO cache that they used (the linker touches the ones it takes).
+        run: |
+          mkdir -p "$RUNNER_TEMP/blitzcc-cache"
+          touch "$RUNNER_TEMP/blitzcc-cache-start"
+          echo "BLITZLLVM_CACHE_DIR=$RUNNER_TEMP/blitzcc-cache" >> "$GITHUB_ENV"
       - name: Leave out the original programs (pull requests)
         if: env.RUN == 'true' && env.ORIGINALS == 'skip'
         env:
@@ -222,6 +242,20 @@ jobs:
           echo "GPUSTATE=$GPUSTATE" >> "$GITHUB_ENV"
           LE=(); [ -n "$LEAVE" ] && LE=(-LE "$LEAVE")
           ctest -C Release -j"$(sysctl -n hw.ncpu)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
+      - name: Leave out what the tests did not use from the cache of blitzcc (pushes to root)
+        # Programs that were removed or changed would otherwise stay in it until the linker prunes them (two weeks, docs/Runtime-LTO.md).
+        # blitzcc itself keeps at most four prepared runtimes.
+        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/root'
+        run: |
+          [ -d "$RUNNER_TEMP/blitzcc-cache/thinlto" ] && find "$RUNNER_TEMP/blitzcc-cache/thinlto" -type f ! -newer "$RUNNER_TEMP/blitzcc-cache-start" -delete || true
+          du -sh "$RUNNER_TEMP/blitzcc-cache" || true
+      - name: Save the cache of blitzcc (pushes to root)
+        # Pull requests only read it: a cache that a pull request saves is only seen by that pull request.
+        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/root'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/blitzcc-cache
+          key: blitzcc-cache-${{ inputs.platform }}-${{ github.run_id }}
       - name: Keep the results for the test comment
         if: ${{ !cancelled() && env.RUN == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
