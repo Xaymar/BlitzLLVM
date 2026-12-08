@@ -385,9 +385,8 @@ namespace bb::gfx {
 
 	// LoadImage on a loader thread: the decoded pixels, or the blocks of a compressed picture that go to the GPU as they are.
 	struct image_job : load_job {
-		void*       data = nullptr;
-		size_t      size = 0;
-		std::string name;
+		bb_mapped_file file = {};
+		std::string    name;
 		bool        mid  = false; // AutoMidHandle when the image was loaded.
 		bool        block_ok[7] = {};
 		picture     blocks;
@@ -396,7 +395,7 @@ namespace bb::gfx {
 
 		~image_job() override
 		{
-			SDL_free(data);
+			bb_unmap_file(&file);
 			free_picture(blocks);
 			bb_free(pixels);
 		}
@@ -404,11 +403,10 @@ namespace bb::gfx {
 		void run() override
 		{
 			picture source;
-			if (!load_picture_memory(name.c_str(), data, size, source)) {
+			if (!load_picture_memory(name.c_str(), file.data, file.size, source)) {
 				return;
 			}
-			SDL_free(data);
-			data = nullptr;
+			bb_unmap_file(&file);
 			if (source.blocks && (source.block != block_format::bc5) && block_ok[int(source.block)]) {
 				w      = source.width;
 				h      = source.height;
@@ -658,15 +656,13 @@ int32_t bb_load_image(const char* file)
 	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
 	if (async_loading() && active() && file) {
 		// Like LoadTexture: the file is read now and the decoding goes on another thread.
-		size_t size = 0;
-		void*  data = read_picture_file(file, &size);
-		if (!data) {
+		bb_mapped_file bytes;
+		if (!read_picture_file(file, bytes, true)) {
 			return 0;
 		}
-		if (picture_recognized(static_cast<const uint8_t*>(data), size)) {
+		if (picture_recognized(bytes.data, bytes.size)) {
 			image_job* job = new image_job();
-			job->data      = data;
-			job->size      = size;
+			job->file      = bytes;
 			job->name      = file;
 			job->mid       = auto_mid_handle;
 			memcpy(job->block_ok, async_block_support(), sizeof(job->block_ok));
@@ -676,7 +672,7 @@ int32_t bb_load_image(const char* file)
 			async_submit(job);
 			return add_image(entry);
 		}
-		SDL_free(data);
+		bb_unmap_file(&bytes);
 	}
 	picture source;
 	if (!file || !load_picture(file, source)) {

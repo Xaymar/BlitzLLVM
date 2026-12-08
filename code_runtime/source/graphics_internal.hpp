@@ -15,6 +15,7 @@
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
 #include "load_pool.hpp"
+#include "mapped_file.h"
 #include "profile.hpp"
 #include "rhi.hpp"
 #include "window_thread.hpp"
@@ -1235,8 +1236,10 @@ namespace bb::gfx {
 	};
 	/** Reads a file without decoding the blocks of a DDS file. Returns false if it cannot be read. */
 	bool load_picture(const char* file, picture& out);
-	/** The bytes of a picture file, as SDL_LoadFile gives them (to free with SDL_free); the pictures inside glTF files are found as well. Null if there are none. */
-	void* read_picture_file(const char* file, size_t* size);
+	/** The bytes of a picture file (to close with bb_unmap_file); the pictures inside glTF files are found as well. False if there are none.
+	    Mapped where it can be (see mapped_file.h); for a loader thread, copy = true reads it into memory, so the program may change or
+	    delete the file right after. */
+	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy);
 	/** PNG files of 16 bits per channel: SDL_image cuts them down to 8, so they are read with all of them (graphics_png16.cpp). */
 	bool png_has_16_bits(const uint8_t* data, size_t size);
 	SDL_Surface* load_png_16(const uint8_t* data, size_t size, bool& has_alpha);
