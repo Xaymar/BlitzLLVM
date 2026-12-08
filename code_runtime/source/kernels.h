@@ -57,6 +57,27 @@ void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_
 /** bb_kernel_swap_rb with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
 void bb_kernel_swap_rb_with(int tier, uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha);
 
+// UTF-8 text (kernels_utf8.c). Valid UTF-8 here is the one of Unicode: no forms that are longer than they need to be, no surrogates
+// (U+D800 to U+DFFF), nothing above U+10FFFF and no character that the end cuts off. It is the text that bb_utf8_decode reads without
+// taking a byte as its Windows-1252 character.
+
+/** How many bytes at the start of the text are ASCII (below 0x80): length when all of them are. */
+size_t bb_kernel_ascii_length(const char* text, size_t length);
+
+/** 1 when the text is valid UTF-8, and then *count (when count is not NULL) is the number of its characters; 0 when it is not. */
+int bb_kernel_utf8_count(const char* text, size_t length, size_t* count);
+
+/**
+ * For text that is valid UTF-8 only: the byte where the character after the first count characters starts, or length when the text has
+ * no more than count characters. *passed (when passed is not NULL) is the number of characters before that byte.
+ */
+size_t bb_kernel_utf8_skip(const char* text, size_t length, size_t count, size_t* passed);
+
+/** The UTF-8 kernels with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
+size_t bb_kernel_ascii_length_with(int tier, const char* text, size_t length);
+int    bb_kernel_utf8_count_with(int tier, const char* text, size_t length, size_t* count);
+size_t bb_kernel_utf8_skip_with(int tier, const char* text, size_t length, size_t count, size_t* passed);
+
 #ifdef __cplusplus
 }
 #endif
