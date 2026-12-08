@@ -110,7 +110,7 @@ int32_t bb_create_mirror(int32_t parent)
 {
 	int handle = add_entity(PIVOT, parent);
 	get_entity(handle)->cls = "Mirror";
-	mirror_count++;
+	mirror_added(handle);
 	return handle;
 }
 

@@ -236,6 +236,22 @@ namespace bb::scene {
 		crossfade_links = int(crossfades.size());
 	}
 
+	// The handles of the mirrors, in the order of the handles, which is the order in which their pictures are drawn.
+	static buffer<int> mirror_list;
+
+	static void mirror_removed(int handle)
+	{
+		for (uint32_t i = 0; i < mirror_list.size; i++) {
+			if (mirror_list[i] == handle) {
+				for (uint32_t k = i + 1; k < mirror_list.size; k++) {
+					mirror_list[k - 1] = mirror_list[k];
+				}
+				mirror_list.size--;
+				return;
+			}
+		}
+	}
+
 	static void destroy_entity(int handle)
 	{
 		if (!crossfades.empty()) {
@@ -280,7 +296,7 @@ namespace bb::scene {
 		}
 		collision_entity_destroyed(handle);
 		if (is_mirror(*e)) {
-			mirror_count--;
+			mirror_removed(handle);
 		}
 		bb_free(e->name);
 		delete e->cam;
@@ -374,7 +390,7 @@ namespace bb::scene {
 		*to = copy;
 		to->captured = false;
 		if (is_mirror(*to)) {
-			mirror_count++;
+			mirror_added(handle);
 		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
@@ -632,6 +648,34 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 	}
 }
 
+void bb::mirror_added(int handle)
+{
+	mirror_list.push(handle);
+	for (uint32_t i = mirror_list.size - 1; i > 0 && mirror_list[i - 1] > handle; i--) {
+		mirror_list[i]     = mirror_list[i - 1];
+		mirror_list[i - 1] = handle;
+	}
+}
+
+void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
+{
+	for (uint32_t i = 0; i < mirror_list.size; i++) {
+		int     handle = mirror_list[i];
+		entity* e      = get_entity(handle);
+		if (!e || e->hidden || (e->kind != PIVOT)) {
+			continue;
+		}
+		// Hidden parents hide their children.
+		bool visible = true;
+		for (int p = e->parent; p && visible; p = get_entity(p) ? get_entity(p)->parent : 0) {
+			visible = get_entity(p) && !get_entity(p)->hidden;
+		}
+		if (visible) {
+			visit(handle, *e, user);
+		}
+	}
+}
+
 void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), void* user)
 {
 	for (uint32_t i = 0; i < entities.size; i++) {
@@ -674,7 +718,6 @@ void bb::reset_movement(int handle)
 }
 
 int bb::crossfade_links = 0;
-int bb::mirror_count    = 0;
 
 bool bb::crossfade_of(int handle, float& value)
 {
