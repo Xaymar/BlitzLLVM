@@ -1,9 +1,23 @@
-; The city on Arden up close: streets between the blocks (asphalt with lane markings, sidewalks with curbs, street lights).
+; The city on Arden up close: streets between the blocks (asphalt with lane markings, sidewalks with curbs, street lights), and the
+; towers near the camera rebuilt as real facades: every window modelled (piers, a sill, reveals, glass lit or dark) and rooms behind
+; some of them (floor, walls, ceiling, a lamp, a desk). A facade is put together from a few window modules (AddMesh of a moved copy),
+; one tier per frame, and replaces the flat textured walls of the tower (moved into a point while it stands).
 
+Const CT_CLOSE# = 320.0              ; towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
+Const CT_FLOOR# = 4.0                ; floor height
+Const CT_WIN# = 3.0                  ; width of a window module
 Const CT_ROAD# = 5.0                 ; half the width of the asphalt
 Const CT_WALK# = 3.0                 ; width of a sidewalk
 
-Global ct_roadtex, ct_streets, ct_lamps
+Global ct_roadtex, ct_wallbrush, ct_darkbrush, ct_litbrush, ct_roombrush, ct_closed#, ct_closebuilt, ct_closefreed, ct_windows, ct_rooms
+Global ct_streets, ct_lamps, ct_closenow
+Dim CtWinTpl(4), CtTmp(4), CtTX#(4), CtTY#(4), CtTZ#(4)                      ; 0 dark, 1 lit warm, 2 lit cool, 3 dim (blinds), 4 open with a room
+
+Type CtTower
+	Field chunk, x#, z#, a#, sides, tiers
+	Field ty#[3], th#[3], tw#[3], td#[3], ts[3], tv[3]
+	Field close, done, seed
+End Type
 
 ; The asphalt: dark, grainy, a dashed line down the middle and solid lines along the edges (u across, v along: 1 per 16 m).
 Function CtRoadTexture()
@@ -24,9 +38,78 @@ Function CtRoadTexture()
 	Return tex
 End Function
 
+; A quad from four corners (front: clockwise as seen from where it faces), one colour, uv 0..1.
+Function CtQuad(s, x0#, y0#, z0#, x1#, y1#, z1#, x2#, y2#, z2#, x3#, y3#, z3#, r, g, b)
+	v = AddVertex(s, x0, y0, z0, 0, 0) : AddVertex s, x1, y1, z1, 1, 0 : AddVertex s, x2, y2, z2, 1, 1 : AddVertex s, x3, y3, z3, 0, 1
+	For q = 0 To 3
+		VertexColor s, v + q, r, g, b
+	Next
+	AddTriangle s, v, v + 1, v + 2 : AddTriangle s, v, v + 2, v + 3
+	Return v
+End Function
+
+; One window module: CT_WIN wide, a floor high, along +x, facing +z (the wall plane at z = 0). kind: see CtWinTpl.
+Function CtWindowModule(kind)
+	m = CreateMesh(JourneyScene)
+	w = CreateSurface(m, ct_wallbrush)
+	gx0# = 0.5 : gx1# = CT_WIN : gy0# = 0.9 : gy1# = 3.4 : gz# = -0.25
+	; Spandrel, head, pier; the reveals (sides and top of the opening) and the sill.
+	CtQuad w, 0, gy0, 0, CT_WIN, gy0, 0, CT_WIN, 0, 0, 0, 0, 0, 96, 100, 112
+	CtQuad w, 0, CT_FLOOR, 0, CT_WIN, CT_FLOOR, 0, CT_WIN, gy1, 0, 0, gy1, 0, 96, 100, 112
+	CtQuad w, 0, gy1, 0, gx0, gy1, 0, gx0, gy0, 0, 0, gy0, 0, 104, 108, 120
+	CtQuad w, gx0, gy1, gz, gx0, gy1, 0, gx0, gy0, 0, gx0, gy0, gz, 62, 66, 74
+	CtQuad w, gx1, gy1, 0, gx1, gy1, gz, gx1, gy0, gz, gx1, gy0, 0, 62, 66, 74
+	CtQuad w, gx0, gy1, gz, gx1, gy1, gz, gx1, gy1, 0, gx0, gy1, 0, 54, 58, 66
+	CtQuad w, gx0, gy0, 0.12, gx1, gy0, 0.12, gx1, gy0, gz, gx0, gy0, gz, 150, 150, 160
+	CtQuad w, gx0, gy0, 0.12, gx0, gy0 - 0.08, 0.12, gx1, gy0 - 0.08, 0.12, gx1, gy0, 0.12, 120, 120, 130
+	Select kind
+		Case 0
+			g = CreateSurface(m, ct_darkbrush)
+			CtQuad g, gx0, gy1, gz, gx1, gy1, gz, gx1, gy0, gz, gx0, gy0, gz, 22, 30, 44
+		Case 1, 2, 3
+			g = CreateSurface(m, ct_litbrush)
+			If kind = 1 Then r = 255 : gg = 190 : b = 120
+			If kind = 2 Then r = 150 : gg = 205 : b = 255
+			If kind = 3 Then r = 120 : gg = 95 : b = 70
+			CtQuad g, gx0, gy1, gz, gx1, gy1, gz, gx1, gy0, gz, gx0, gy0, gz, r, gg, b
+			If kind = 3 Then
+				; Blinds: darker slats across the glass.
+				For k = 1 To 6
+					y# = gy0 + k * 0.36
+					CtQuad g, gx0, y + 0.08, gz + 0.01, gx1, y + 0.08, gz + 0.01, gx1, y, gz + 0.01, gx0, y, gz + 0.01, 70, 56, 44
+				Next
+			EndIf
+		Default
+			; A room behind an open window: lit inside (fullbright), deeper than the reveal.
+			g = CreateSurface(m, ct_roombrush)
+			rz# = -4.0 : fy# = 0.1 : cy# = 3.9
+			CtQuad g, gx0, fy, gz, gx1, fy, gz, gx1, fy, rz, gx0, fy, rz, 120, 88, 64
+			CtQuad g, gx0, cy, rz, gx1, cy, rz, gx1, cy, gz, gx0, cy, gz, 225, 222, 212
+			CtQuad g, gx0, cy, rz, gx1, cy, rz, gx1, fy, rz, gx0, fy, rz, 205, 190, 165
+			CtQuad g, gx0, cy, gz, gx0, cy, rz, gx0, fy, rz, gx0, fy, gz, 190, 180, 160
+			CtQuad g, gx1, cy, rz, gx1, cy, gz, gx1, fy, gz, gx1, fy, rz, 190, 180, 160
+			CtQuad g, gx0, gy0, gz, gx1, gy0, gz, gx1, fy, gz, gx0, fy, gz, 96, 100, 112
+			CtQuad g, gx0, cy, gz, gx1, cy, gz, gx1, gy1, gz, gx0, gy1, gz, 96, 100, 112
+			; The lamp and a desk.
+			CtQuad g, 1.3, cy - 0.05, -2.4, 2.2, cy - 0.05, -2.4, 2.2, cy - 0.05, -1.6, 1.3, cy - 0.05, -1.6, 255, 245, 215
+			CtQuad g, 1.0, 0.85, -2.6, 2.5, 0.85, -2.6, 2.5, 0.85, -1.8, 1.0, 0.85, -1.8, 140, 100, 70
+			CtQuad g, 1.0, 0.85, -1.8, 2.5, 0.85, -1.8, 2.5, fy, -1.8, 1.0, fy, -1.8, 100, 72, 50
+	End Select
+	HideEntity m
+	Return m
+End Function
+
 Function CityDetailCreate()
 	ct_roadtex = CtRoadTexture()
-	ct_streets = 0 : ct_lamps = 0
+	ct_wallbrush = CreateBrush() : BrushFX ct_wallbrush, 2 + 16
+	ct_darkbrush = CreateBrush() : BrushFX ct_darkbrush, 2 + 16 : BrushShininess ct_darkbrush, 0.8
+	ct_litbrush = CreateBrush() : BrushFX ct_litbrush, 1 + 2 + 16
+	ct_roombrush = CreateBrush() : BrushFX ct_roombrush, 1 + 2 + 16
+	For k = 0 To 4
+		CtWinTpl(k) = CtWindowModule(k)
+	Next
+	ct_closed = CT_CLOSE * Sqr(JourneyDetail * CT_GPU)
+	ct_closebuilt = 0 : ct_closefreed = 0 : ct_windows = 0 : ct_rooms = 0 : ct_streets = 0 : ct_lamps = 0
 End Function
 
 ; The streets of chunk ci, cj into mesh parent: along the west and south edge of every cell, not over the plaza nor out of town.
@@ -126,6 +209,161 @@ Function CtPole(s, x#, y#, z#, w#, h#)
 	Next
 End Function
 
+; A tower of a near chunk, its tiers as CtPrism made them (surface and first vertex of their walls), for its facade later.
+Function CtTowerNew.CtTower(chunk, x#, z#, a#, sides, seed)
+	t.CtTower = New CtTower
+	t\chunk = chunk : t\x = x : t\z = z : t\a = a : t\sides = sides : t\seed = seed
+	Return t
+End Function
+
+Function CtTowerTier(t.CtTower, s, v0, y#, h#, w#, d#)
+	If t\tiers > 3 Then Return
+	k = t\tiers
+	t\ts[k] = s : t\tv[k] = v0 : t\ty[k] = y : t\th[k] = h : t\tw[k] = w : t\td[k] = d
+	t\tiers = k + 1
+End Function
+
+; The corners of side k of a prism as CtPrism makes it (in CtAX, CtAZ, CtBX, CtBZ).
+Global CtAX#, CtAZ#, CtBX#, CtBZ#
+Function CtCorners(n, x#, z#, w#, d#, a#, k)
+	a0# = a + k * 360.0 / n + 180.0 / n : a1# = a + (k + 1) * 360.0 / n + 180.0 / n
+	If n = 4 Then
+		fx# = w / 2 * 1.4142 : fz# = d / 2 * 1.4142
+	Else
+		fx# = w / 2 : fz# = w / 2
+	EndIf
+	CtAX = x + Cos(a0) * fx : CtAZ = z + Sin(a0) * fz : CtBX = x + Cos(a1) * fx : CtBZ = z + Sin(a1) * fz
+End Function
+
+; The flat walls of tier k: gone (moved into one point) while the facade stands, back where CtPrism put them when it goes.
+Function CtTierWalls(t.CtTower, k, shown)
+	s = t\ts[k] : v = t\tv[k]
+	y# = t\ty[k] : h# = t\th[k]
+	For q = 0 To t\sides - 1
+		If shown Then
+			CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+			VertexCoords s, v, CtAX, y + h, CtAZ : VertexCoords s, v + 1, CtBX, y + h, CtBZ
+			VertexCoords s, v + 2, CtBX, y, CtBZ : VertexCoords s, v + 3, CtAX, y, CtAZ
+		Else
+			For e = 0 To 3
+				VertexCoords s, v + e, t\x, y, t\z
+			Next
+		EndIf
+		v = v + 4
+	Next
+End Function
+
+; Tier k of tower t as a facade into its close mesh: every side a grid of window modules, floor by floor.
+Function CtFacadeTier(t.CtTower, k)
+	y0# = t\ty[k] : h# = t\th[k]
+	floors = Int(h / CT_FLOOR)
+	If floors < 1 Then Return
+	For q = 0 To t\sides - 1
+		CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+		dx# = CtBX - CtAX : dz# = CtBZ - CtAZ
+		ln# = Sqr(dx * dx + dz * dz)
+		cols = Int(ln / CT_WIN)
+		If cols >= 1 Then
+			ux# = dx / ln : uz# = dz / ln
+			cw# = ln / cols
+			yaw# = ATan2(uz, ux)
+			; A copy of every module, stretched to the side's columns and turned to face out of it (its +z turned this way points into the
+			; tower, so it is mirrored).
+			For v = 0 To 4
+				CtTmp(v) = CopyMesh(CtWinTpl(v), JourneyScene)
+				ScaleMesh CtTmp(v), cw / CT_WIN, 1, -1
+				RotateMesh CtTmp(v), 0, yaw, 0
+				CtTX(v) = 0 : CtTY(v) = 0 : CtTZ(v) = 0
+			Next
+			For f = 0 To floors - 1
+				fy# = y0 + f * CT_FLOOR
+				For c = 0 To cols - 1
+					; Lit windows in patches (whole floors of offices, flats here and there), some open onto their rooms, more low down.
+					on# = JourneyNoise(c * 0.45 + t\seed * 0.37 + q * 3.1, (fy / CT_FLOOR) * 0.8 + 3) * 0.75 + JourneyNoise(c * 3.1 + q, fy * 0.57 + t\seed) * 0.25
+					kind = 0
+					If on > 0.55 Then
+						kind = 1 + Int(JourneyNoise(c * 0.2 + 5, fy * 0.1 + t\seed) * 2.99)
+						room# = 0.06
+						If fy - TE_CITYH < 50 Then room = 0.3
+						If JourneyNoise(c * 1.7 + 11, fy * 0.9 + q * 5) < room Then kind = 4 : ct_rooms = ct_rooms + 1
+					EndIf
+					px# = CtAX + ux * cw * c : py# = fy : pz# = CtAZ + uz * cw * c
+					PositionMesh CtTmp(kind), px - CtTX(kind), py - CtTY(kind), pz - CtTZ(kind)
+					CtTX(kind) = px : CtTY(kind) = py : CtTZ(kind) = pz
+					AddMesh CtTmp(kind), t\close
+					ct_windows = ct_windows + 1
+				Next
+			Next
+			For v = 0 To 4
+				FreeEntity CtTmp(v)
+			Next
+		EndIf
+	Next
+	; What is left above the last floor: a plain band of wall.
+	top# = y0 + floors * CT_FLOOR
+	If h - floors * CT_FLOOR > 0.05 Then
+		s = CreateSurface(t\close, ct_wallbrush)
+		For q = 0 To t\sides - 1
+			CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+			CtQuad s, CtAX, y0 + h, CtAZ, CtBX, y0 + h, CtBZ, CtBX, top, CtBZ, CtAX, top, CtAZ, 96, 100, 112
+		Next
+	EndIf
+End Function
+
+; One frame: facades for the towers near the camera (a tier a frame, up to budget), away again when it is far.
+Function CityDetailUpdate(cx#, cz#)
+	budget = 2
+	ct_closenow = 0
+	For t.CtTower = Each CtTower
+		dx# = t\x - cx : dz# = t\z - cz
+		d# = Sqr(dx * dx + dz * dz)
+		If t\close = 0 Then
+			If d < ct_closed And budget > 0 Then
+				t\close = CreateMesh(t\chunk)
+				HideEntity t\close
+				t\done = 0
+			EndIf
+		EndIf
+		If t\close <> 0 Then
+			If d > ct_closed * 1.4 Then
+				CtTowerPlain t
+			ElseIf t\done < t\tiers And budget > 0 Then
+				CtFacadeTier t, t\done
+				t\done = t\done + 1
+				budget = budget - 1
+				If t\done = t\tiers Then
+					For k = 0 To t\tiers - 1
+						CtTierWalls t, k, False
+					Next
+					ShowEntity t\close
+					ct_closebuilt = ct_closebuilt + 1
+				EndIf
+			EndIf
+			If t\done = t\tiers Then ct_closenow = ct_closenow + 1
+		EndIf
+	Next
+End Function
+
+; Back to the flat walls: the facade freed.
+Function CtTowerPlain(t.CtTower)
+	If t\close = 0 Then Return
+	If t\done = t\tiers Then
+		For k = 0 To t\tiers - 1
+			CtTierWalls t, k, True
+		Next
+	EndIf
+	FreeEntity t\close
+	t\close = 0 : t\done = 0
+	ct_closefreed = ct_closefreed + 1
+End Function
+
+; The towers of a near chunk that is freed (its meshes, the facades among them, go with it).
+Function CtTowersFree(chunk)
+	For t.CtTower = Each CtTower
+		If t\chunk = chunk Then Delete t
+	Next
+End Function
+
 Function CityDetailResult$()
-	Return " streets=" + ct_streets + " lamps=" + ct_lamps
+	Return " streets=" + ct_streets + " lamps=" + ct_lamps + " facades=" + ct_closebuilt + " facades_now=" + ct_closenow + " windows=" + ct_windows + " rooms=" + ct_rooms
 End Function

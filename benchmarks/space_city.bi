@@ -216,6 +216,8 @@ Function CtChunk(ci, cj, near)
 					If z > cz0 + lim Then z = cz0 + lim
 					If z < cz0 - lim Then z = cz0 - lim
 				EndIf
+				tr.CtTower = Null
+				If near Then tr = CtTowerNew(m, x, z, a, sides, i * 31 + j)
 				CtPrism s, 4, x, TE_CITYH, z, pw, ph, pw * BenchRnd(0.7, 1.0), a, g * 0.8, g * 0.8, g * 0.85
 				CtBand bs, 4, x, TE_CITYH + ph * 0.55, z, pw, 1.6, pw * BenchRnd(0.7, 1.0), a, CtNR, CtNG, CtNB
 				; Tiers: each narrower than the one below.
@@ -227,7 +229,9 @@ Function CtChunk(ci, cj, near)
 				For t = 1 To tiers
 					th# = left / (tiers - t + 1) * BenchRnd(0.8, 1.2)
 					If t = tiers Then th = left
+					v0 = CountVertices(s)
 					CtPrism s, sides, x, y, z, tw, th, td, a, g, g, g + 12
+					If tr <> Null Then CtTowerTier tr, s, v0, y, th, tw, td
 					; Neon along the top of the tier, and on some up its walls every few floors.
 					CtBand bs, sides, x, y + th - 3, z, tw, 1.2, td, a, CtNR, CtNG, CtNB
 					If bandc = 0 Then
@@ -413,7 +417,7 @@ Function CityUpdate(on, frame)
 			; Far: plain shapes; near: the details as well (the plain ones hidden).
 			If want >= 1 And CtFar(ci, cj) = 0 And made = False Then CtFar(ci, cj) = CtChunk(ci, cj, False) : made = True : ct_built = ct_built + 1
 			If want = 2 And CtNear(ci, cj) = 0 And made = False Then CtNear(ci, cj) = CtChunk(ci, cj, True) : made = True : ct_built = ct_built + 1
-			If want < 2 And CtNear(ci, cj) <> 0 Then FreeEntity CtNear(ci, cj) : CtNear(ci, cj) = 0 : ct_freed = ct_freed + 1
+			If want < 2 And CtNear(ci, cj) <> 0 Then CtTowersFree CtNear(ci, cj) : FreeEntity CtNear(ci, cj) : CtNear(ci, cj) = 0 : ct_freed = ct_freed + 1
 			If want < 1 And CtFar(ci, cj) <> 0 Then FreeEntity CtFar(ci, cj) : CtFar(ci, cj) = 0 : ct_freed = ct_freed + 1
 			If CtFar(ci, cj) <> 0 Then
 				If CtNear(ci, cj) <> 0 Then HideEntity CtFar(ci, cj) Else ShowEntity CtFar(ci, cj)
@@ -430,6 +434,7 @@ Function CityUpdate(on, frame)
 		If ct_padshown Then ct_padshown = False : HideEntity ct_pad
 		Return
 	EndIf
+	CityDetailUpdate cx, cz
 	If ct_padshown = False Then
 		ct_padshown = True
 		ShowEntity ct_pad
@@ -519,5 +524,6 @@ End Function
 
 Function CityFree()
 	Delete Each CtPerson
+	Delete Each CtTower
 	Delete Each CtCar
 End Function
