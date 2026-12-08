@@ -698,6 +698,64 @@ namespace bb::gfx {
 		bb::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
 	}
 
+	////////////////////////////////////////////////////////////////////////////
+	// Custom shaders (graphics_shaders.cpp): their versions of the 3D shaders
+	////////////////////////////////////////////////////////////////////////////
+
+	bool make_user_shader(user_shader& shader, std::string& log)
+	{
+		if (shader.vs) {
+			return true;
+		}
+		const bb::shader_text::user_code code = shader.code_of();
+		bb::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr, code, log);
+		if (!vs) {
+			return false;
+		}
+		bb::rhi::shader fs = create_user_shader_source("fragment_3d.bbs", 'f', nullptr, code, log);
+		if (!fs) {
+			destroy_shader(vs);
+			return false;
+		}
+		bb::rhi::shader fs_solid = create_user_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", code, log);
+		if (!fs_solid) {
+			destroy_shader(vs);
+			destroy_shader(fs);
+			return false;
+		}
+		shader.vs       = vs;
+		shader.fs       = fs;
+		shader.fs_solid = fs_solid;
+		return true;
+	}
+
+	// What was made for the device of every custom shader: destroyed with the 3D pipelines, or only forgotten with a lost device.
+	static void destroy_user_shader(user_shader& shader)
+	{
+		for (auto& made : shader.pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		std::set<bb::rhi::shader> modules = { shader.vs, shader.fs, shader.fs_solid };
+		for (auto& made : shader.fragments) {
+			modules.insert(made.second);
+		}
+		for (bb::rhi::shader module : modules) {
+			if (module) {
+				destroy_shader(module);
+			}
+		}
+		shader.pipelines.clear();
+		shader.fragments.clear();
+		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
+	}
+
+	static void forget_user_shader(user_shader& shader)
+	{
+		shader.pipelines.clear();
+		shader.fragments.clear();
+		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
+	}
+
 	void build_pipelines_3d();
 
 	void create_3d()
@@ -850,10 +908,12 @@ namespace bb::gfx {
 		layered_sources.clear();
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
+		for_each_user_shader(&forget_user_shader);
 	}
 
 	void destroy_pipelines_3d()
 	{
+		for_each_user_shader(&destroy_user_shader);
 		for (auto& made : layered_pipelines) {
 			bb::rhi::destroy_pipeline(made.second);
 		}

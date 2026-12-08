@@ -325,6 +325,11 @@
 		{ "EntityTexture", "bb_entity_texture", 'v', "iiii", 2, { 0, 0, 0, 0 }, false, "entity,texture,frame,index" },
 		{ "LoadTexture", "bb_load_texture", 'i', "si", 1, { 0, 9 }, false, "file,flags" },
 		{ "FreeTexture", "bb_free_texture", 'v', "i", 1, {}, false, "texture" },
+		// Custom shaders (graphics_shaders.cpp)
+		{ "LoadShader", "bb_load_shader", 'i', "ss", 1, { 0, 0 }, false, "file,defines" },
+		{ "CreateShader", "bb_create_shader", 'i', "ss", 1, { 0, 0 }, false, "code,defines" },
+		{ "ShaderError", "bb_shader_error", 's', "", 0, {}, false, "" },
+		{ "FreeShader", "bb_free_shader", 'v', "i", 1, {}, false, "shader" },
 		{ "LoadAtlas", "bb_load_atlas", 'i', "sii", 1, { 0, 9, 0 }, false, "file,flags,gutter" },
 		{ "AtlasTexture", "bb_atlas_texture", 'i', "iiiii", 5, {}, false, "atlas,x,y,width,height" },
 		{ "LoadAnimTexture", "bb_load_anim_texture", 'i', "siiiii", 6, {}, false, "file,flags,width,height,first,count" },

@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <array>
+#include <map>
 #include <shared_mutex>
 #include <string>
 #include <vector>
@@ -530,6 +531,26 @@ namespace bb::gfx {
 
 	constexpr uint32_t scene_stride = 6656; // Distance between the scene data of each, a multiple of what the GPU wants.
 
+
+	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
+	 * which goes with the 3D pipelines (destroy_pipelines_3d) and is made again when it is next drawn with. */
+	struct user_shader {
+		bool        alive = false;
+		std::string name;    // The file, or "CreateShader", for messages.
+		std::string code;    // What the program wrote.
+		std::string defines; // "#define NAME VALUE" lines from the defines of LoadShader and CreateShader.
+		bb::rhi::shader vs, fs, fs_solid;                         // The vertex shader, and the fragment shaders that can and cannot discard.
+		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
+		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics_scene3d.cpp.
+		bb::shader_text::user_code code_of() const { return { code.c_str(), name.c_str(), defines.c_str() }; }
+	};
+	/** The custom shader of a handle, or null for 0 and for one that FreeShader freed. */
+	user_shader* user_shader_of(int32_t handle);
+	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
+	void for_each_user_shader(void (*what)(user_shader&));
+	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
+	 * them): false with the messages of the compiler in log if it does not compile (graphics_scene3d.cpp). */
+	bool make_user_shader(user_shader& shader, std::string& log);
 
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs.
 	struct scene_data {
