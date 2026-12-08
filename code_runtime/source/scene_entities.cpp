@@ -13,6 +13,7 @@
 
 // Entities: making them, the tree they are in, where they are, and their names, copies and appearance.
 
+#include <algorithm>
 #include <initializer_list>
 #include <unordered_map>
 #include <stddef.h>
@@ -68,6 +69,42 @@ namespace bb::scene {
 	static buffer<entity*>  entities; // Handle - 1, null if freed.
 	static buffer<cull_record> cull_records; // What the renderer remembers of each entity to cull it, see cull_record.
 	static buffer<uint8_t>  entity_kinds; // The kind of each entity (as in entities), plus 1; 0 if the slot is free. A scan for one kind reads this and not the entities.
+	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
+	// among many other entities, so it reads these lists and not entity_kinds.
+	static buffer<int> kind_lists[2];
+
+	static buffer<int>* kind_list(int kind)
+	{
+		return ((kind == CAMERA) || (kind == LIGHT)) ? &kind_lists[kind - CAMERA] : nullptr;
+	}
+
+	static void kind_list_add(int handle, int kind)
+	{
+		buffer<int>* list = kind_list(kind);
+		if (!list) {
+			return;
+		}
+		// New entities almost always get the highest handle; one that took a freed handle goes where it belongs.
+		list->push(handle);
+		if ((list->size > 1) && ((*list)[list->size - 2] > handle)) {
+			int* place = std::lower_bound(list->data, list->data + list->size - 1, handle);
+			memmove(place + 1, place, size_t(list->data + list->size - 1 - place) * sizeof(int));
+			*place = handle;
+		}
+	}
+
+	static void kind_list_remove(int handle, int kind)
+	{
+		buffer<int>* list = kind_list(kind);
+		if (!list) {
+			return;
+		}
+		int* place = std::lower_bound(list->data, list->data + list->size, handle);
+		if ((place != list->data + list->size) && (*place == handle)) {
+			memmove(place, place + 1, size_t(list->data + list->size - 1 - place) * sizeof(int));
+			list->size--;
+		}
+	}
 
 	// What the rotation and world matrix of each entity (handle - 1) were last worked out to, and from what. Like the original, which
 	// keeps the matrices of an entity until it moves, EntityX(e, True), EntityDistance, TFormPoint and MoveEntity then do not work out
@@ -174,6 +211,7 @@ namespace bb::scene {
 			pick_touched(int(entities.size));
 			handle = int(entities.size);
 		}
+		kind_list_add(handle, kind);
 		if (parent) {
 			link_child(handle);
 		}
@@ -286,6 +324,7 @@ namespace bb::scene {
 		bb_free(e->name);
 		delete e->cam;
 		grid_entity_removed(handle, e->kind);
+		kind_list_remove(handle, e->kind);
 		pick_touched(handle);
 		delete e;
 		entities[uint32_t(handle) - 1]     = nullptr;
@@ -510,6 +549,8 @@ bb::entity* bb::get_entity(int handle)
 void bb::set_entity_kind(int handle, int kind)
 {
 	grid_kind_changed(handle, entities[uint32_t(handle) - 1]->kind, kind);
+	kind_list_remove(handle, entities[uint32_t(handle) - 1]->kind);
+	kind_list_add(handle, kind);
 	entities[uint32_t(handle) - 1]->kind     = kind;
 	entity_kinds[uint32_t(handle) - 1]       = uint8_t(kind + 1);
 }
@@ -601,6 +642,24 @@ matrix4x4 const& bb::scene::world_matrix_of(int handle, matrix4x4& scratch)
 
 void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* user)
 {
+	if (buffer<int>* list = kind_list(kind)) {
+		for (uint32_t i = 0; i < list->size; i++) {
+			int     handle = (*list)[i];
+			entity* e      = entities[uint32_t(handle) - 1];
+			if (e->hidden) {
+				continue;
+			}
+			// Hidden parents hide their children.
+			bool visible = true;
+			for (int p = e->parent; p && visible; p = get_entity(p) ? get_entity(p)->parent : 0) {
+				visible = get_entity(p) && !get_entity(p)->hidden;
+			}
+			if (visible) {
+				visit(handle, *e, user);
+			}
+		}
+		return;
+	}
 	const uint8_t wanted = uint8_t(kind + 1);
 	const uint32_t prefetch_distance = 8;
 	for (uint32_t i = 0; i < entities.size; i++) {
