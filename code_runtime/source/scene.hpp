@@ -572,8 +572,11 @@ namespace bb {
 	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
 
-	/** How many entities of the class Mirror there are, so that a frame without any does not look through every pivot for them. */
-	extern int   mirror_count;
+	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
+	    without looking through every pivot (every bone of an animated model is one). */
+	void         mirror_added(int handle);
+	/** Calls visit for every mirror that can be seen (neither it nor any of its parents is hidden), in the order of their handles. */
+	void         for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user);
 	/** Whether an entity is of the class Mirror (CreateMirror). */
 	inline bool  is_mirror(entity const& e) { return e.cls && !strcmp(e.cls, "Mirror"); }
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
