@@ -688,7 +688,9 @@ on the hull.
 cards of trees further out, grass and flowers under the ship; vapour trails off the wing tips.
 | `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 320 m (far and near levels of detail): towers of tiers and
 podiums, arcologies a kilometre high, neon bands and signs, lit windows, searchlights, smog, hover traffic on sky lanes and walkers on
-the plaza, down onto the landing pad.
+the plaza. The ship drops into an avenue and flies down it between the towers to the landing pad: streets with lane markings,
+sidewalks, curbs and street lights, and the towers near the camera rebuilt as real facades (every window modelled with its sill and
+reveals, glass lit, dark or behind blinds, and some open onto a lit room with a lamp and a desk), a few tiers a frame.
 |===
 
 Every segment shows the ship from behind with a reflection (a cube map, one face rendered per frame), the engine flames and the HUD
