@@ -106,6 +106,28 @@ ClearSurface surf
 Check "ClearSurface drops the shapes", CountBlendShapes(surf), 0
 FreeEntity mesh
 
+; SetAnimKey with its weight key keys the weights of the blend shapes, which AddAnimSeq makes an animation of.
+keyed = CreateMesh()
+surf = CreateSurface(keyed)
+AddVertex surf, 0, 0, 0
+AddVertex surf, 1, 0, 0
+AddVertex surf, 0, 1, 0
+AddTriangle surf, 0, 1, 2
+open = AddBlendShape(surf, "open")
+SetBlendShapeVertex surf, open, 2, 0, 5, 0
+SetBlendShapeWeight keyed, "open", 0
+SetAnimKey keyed, 0, False, False, False, True
+SetBlendShapeWeight keyed, "open", 1
+SetAnimKey keyed, 10, False, False, False, True
+SetBlendShapeWeight keyed, "open", 0
+AddAnimSeq keyed, 10
+SetAnimTime keyed, 5
+Check "Weight keys halfway", GetBlendShapeWeight(keyed, "open"), 0.5
+Check "Weight keys move the vertex", VertexY(surf, 2), 3
+SetAnimTime keyed, 10
+Check "Weight keys at the end", VertexY(surf, 2), 5
+FreeEntity keyed
+
 ; A skinned model: the shapes move the bind pose, and the bones move what they made. The bone moves its vertex 10 along x.
 Function WriteVertex(file, x#, y#, z#)
 	WriteFloat file, x : WriteFloat file, y : WriteFloat file, z
