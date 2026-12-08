@@ -373,22 +373,18 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 	}
 	std::sort(candidates.begin(), candidates.end());
 
+	// Hidden entities, and the children of hidden parents, are passed over without reading them (each parent once).
+	const uint32_t scan  = begin_visibility_scan();
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
-		if (i + ahead < candidates.size()) {
+		if (i + ahead < candidates.size() && entity_shown(int(candidates[i + ahead]), scan)) {
 			prefetch(get_entity_raw(int(candidates[i + ahead])));
 		}
-		int     handle = int(candidates[i]);
-		entity* e      = get_entity_raw(handle);
-		if (!e || e->hidden) {
+		int handle = int(candidates[i]);
+		if (!entity_shown(handle, scan)) {
 			continue;
 		}
-		// Hidden parents hide their children.
-		bool visible = true;
-		for (int p = e->parent; p && visible; p = get_entity_raw(p) ? get_entity_raw(p)->parent : 0) {
-			visible = get_entity_raw(p) && !get_entity_raw(p)->hidden;
-		}
-		if (visible) {
+		if (entity* e = get_entity_raw(handle)) {
 			visit(handle, *e, user);
 		}
 	}
