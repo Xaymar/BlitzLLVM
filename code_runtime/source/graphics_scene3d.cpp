@@ -1053,7 +1053,7 @@ namespace bb::gfx {
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
 		bb::rhi::viewport viewport = { float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h) };
-		int32_rect_t      scissor  = scene.area;
+		int32_rect_t      scissor  = scene.scissor;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
@@ -3778,6 +3778,7 @@ namespace bb::gfx {
 		scene.stencil_value = cam.cam->cam_stencil_value;
 		scene.color = cam.cam->cam_color;
 		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
+		scene.scissor = scene.area;
 		scenes.push(scene);
 
 		operation& op = add_operation(OP_SCENE, 0, 0);

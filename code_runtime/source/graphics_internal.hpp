@@ -644,6 +644,7 @@ namespace bb::gfx {
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
 		vector4    color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
+		int32_rect_t scissor; // The part of the area that its draws may change, the whole area or less (a mirror); clears keep to the area.
 	};
 
 
