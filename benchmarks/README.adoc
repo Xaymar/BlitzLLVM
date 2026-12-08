@@ -709,9 +709,11 @@ shows where a segment still hitches.
 python3 benchmarks/space.py --quick                   # 30 frames per segment at scale 0.1: does it work?
 python3 benchmarks/space.py                           # 1000 frames per segment, 1920x1080
 python3 benchmarks/space.py --segments battle         # one segment: the world is made and warmed up for it alone
+python3 benchmarks/space.py --segments flyover,city --profile --hide trees   # without the modelled trees: is a hitch theirs?
 ----
 
-It takes the options of `rpg.py`. A segment that follows the one before it in the run gets no warmup, as the flight goes on
+It takes the options of `rpg.py`, and `--hide` leaves parts out (`smog`, `search`, `walkers`, `cars`, `signs`, `near`, `city`,
+`trees`, `cards`, `grass`, `clouds`, `sea`, `trails`) to find out what a slow frame is spending its time on. A segment that follows the one before it in the run gets no warmup, as the flight goes on
 seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
 it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `OR_GPU`, `TE_*`, `CT_*` and `TR_CPU` (dust).
 

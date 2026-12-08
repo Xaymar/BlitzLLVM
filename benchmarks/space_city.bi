@@ -267,6 +267,7 @@ Function CtChunk(ci, cj, near)
 	EntityFX glow, 1 + 2 + 16
 	EntityBlend band, 3
 	EntityFX band, 1 + 2 + 16
+	If SpHidden("signs") Then HideEntity glow : HideEntity band
 	Return m
 End Function
 
@@ -365,15 +366,24 @@ Function CityCreate()
 	Next
 	EntityTexture ct_smog, JourneyTexture(TEX_PARTICLE, 64)
 	EntityFX ct_smog, 1 + 2 + 16 + 32
+	If SpHidden("smog") Then HideEntity ct_smog
+	If SpHidden("search") Then
+		For k = 0 To 5
+			HideEntity CtSearch(k)
+		Next
+	EndIf
 	HideEntity ct_pad
 	ct_crowd = JourneyLoadSound(JOURNEY_STREAM$, True)
 	ct_walkers = Int(500 * JourneyScale * CT_CPU) + 10
 	ct_cars = Int(900 * JourneyScale * CT_CPU) + 10
+	If SpHidden("walkers") Then ct_walkers = 0
+	If SpHidden("cars") Then ct_cars = 0
 	ct_built = 0 : ct_freed = 0 : ct_towers = 0 : ct_turns = 0 : ct_spawned = 0 : ct_signs = 0 : ct_beacons = 0 : ct_bands = 0
 End Function
 
 ; One frame of the city; on: in reach (chunks, people and cars stream in), otherwise everything goes again.
 Function CityUpdate(on, frame)
+	If SpHidden("city") Then on = False
 	cx# = EntityX(sp_cam, True) : cz# = EntityZ(sp_cam, True)
 	made = False
 	For cj = 0 To CT_CHUNKS - 1
@@ -383,7 +393,7 @@ Function CityUpdate(on, frame)
 			want = 0
 			If on Then
 				If d < 9000 Then want = 1
-				If d < 1400 Then want = 2
+				If d < 1400 And SpHidden("near") = False Then want = 2
 			EndIf
 			; Far: plain shapes; near: the details as well (the plain ones hidden).
 			If want >= 1 And CtFar(ci, cj) = 0 And made = False Then CtFar(ci, cj) = CtChunk(ci, cj, False) : made = True : ct_built = ct_built + 1

@@ -279,6 +279,7 @@ Function TeBuild(n.TeNode)
 					c# = BenchRnd(0, 1)
 					If c < 0.12 Then k = 3 Else If c < 0.16 Then k = 4
 				EndIf
+				If k >= 0 And k < 3 And SpHidden("trees") Then k = -1
 				If k >= 0 Then
 					e = CopyEntity(TeTree(k, lod), n\mesh)
 					PositionEntity e, x, h - 0.5, z, True
@@ -309,8 +310,10 @@ Function TeBuild(n.TeNode)
 						Default : r = 210 : g = 140 : b = 255
 					End Select
 				EndIf
-				TeCross fs, x, h - 0.2, z, BenchRnd(1.2, 2.4), BenchRnd(0.7, 1.6), BenchRnd(0, 180), r, g, b
-				te_grass = te_grass + 1
+				If SpHidden("grass") = False Then
+					TeCross fs, x, h - 0.2, z, BenchRnd(1.2, 2.4), BenchRnd(0.7, 1.6), BenchRnd(0, 180), r, g, b
+					te_grass = te_grass + 1
+				EndIf
 			EndIf
 		Next
 		EntityTexture fol, te_bladetex
@@ -327,8 +330,10 @@ Function TeBuild(n.TeNode)
 				h# = TeHeight(x, z)
 				If h > 8 And h < 1400 Then
 					ht# = BenchRnd(16, 26)
-					TeCross fs, x, h - 1, z, ht * 0.6, ht, BenchRnd(0, 180), 70, 115, 60
-					te_cards = te_cards + 1
+					If SpHidden("cards") = False Then
+						TeCross fs, x, h - 1, z, ht * 0.6, ht, BenchRnd(0, 180), 70, 115, 60
+						te_cards = te_cards + 1
+					EndIf
 				EndIf
 			EndIf
 		Next
@@ -503,16 +508,16 @@ Function TerrainUpdate(on)
 	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_shown = 0
 	TeWalk te_root, cx, cy, cz
-	ShowEntity te_water
+	If SpHidden("sea") Then HideEntity te_water Else ShowEntity te_water
 	PositionEntity te_water, cx, -2.5, cz
-	If cy < 6000 Then
+	If cy < 6000 And SpHidden("sea") = False Then
 		ShowEntity te_wave
 		TeWaves cx, cz
 	Else
 		HideEntity te_wave
 	EndIf
 	For k = 0 To TE_CLOUDLAYERS - 1
-		ShowEntity TeCloudLayer(k)
+		If SpHidden("clouds") Then HideEntity TeCloudLayer(k) Else ShowEntity TeCloudLayer(k)
 	Next
 	te_clouds = TE_CLOUDLAYERS
 End Function

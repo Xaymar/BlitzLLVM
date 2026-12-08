@@ -59,6 +59,7 @@ End Function
 
 ; Every frame after the ship and the camera moved: dust (space only), the engines' trails (thrust 0 to 1), the vapour.
 Function TrailsUpdate(space, thrust#)
+	If SpHidden("trails") Then HideEntity tr_dust : HideEntity tr_ribbon : Return
 	cx# = EntityX(sp_cam, True) : cy# = EntityY(sp_cam, True) : cz# = EntityZ(sp_cam, True)
 	sx# = EntityX(sp_ship, True) : sy# = EntityY(sp_ship, True) : sz# = EntityZ(sp_ship, True)
 	vx# = sx - tr_lx : vy# = sy - tr_ly : vz# = sz - tr_lz

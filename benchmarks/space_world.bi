@@ -14,6 +14,12 @@
 ; north pole). In the atmosphere the sky turns opaque and the far layers are switched off. A cube map camera renders one face of
 ; the reflections on the player's ship per frame.
 
+; The parts left out with space.py --hide (BENCH_HIDE, ",smog,trees,"), to find what a hitch is.
+Global SpHideList$ = Lower$(GetEnv$("BENCH_HIDE"))
+Function SpHidden(part$)
+	Return Instr(SpHideList, "," + part + ",") > 0
+End Function
+
 Const SP_SYS_Y# = -500000.0
 Const SP_GAL_Z# = -500000.0
 Const SP_ORB_X# = 600000.0
