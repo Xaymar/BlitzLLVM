@@ -67,6 +67,7 @@ compatibility mode they change ASCII only, like the original.
 | `Char(code)`, `CodePoint(s)` | The character of a code point, and the code point of the first character |
 | `NormalizeString(s, form = "NFC")` | The text in NFC, NFD, NFKC or NFKD, so text that looks the same is the same bytes |
 | `FoldCase(s)` | Full case folding (`ß` to `ss`) in NFC, for comparing without regard to case |
+| `GraphemeLength(s)`, `GraphemeMid(s, start, count)` | Count and cut by graphemes (a letter with its accents, an emoji with its skin tone, a flag) |
 
 These are BlitzLLVM extensions, so errors in compatibility mode. ASCII text takes a fast path, and walking a long string
 with `StringMid` is quick (the place last asked for is remembered).
@@ -114,7 +115,7 @@ as ASCII only (#1030) for an O(1) path, and an index cache remembers the last pl
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, boundaries (#1007); classic commands back on bytes with String* commands for characters (7 Dec).
 2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)` (done), the
    ASCII bit (done), W functions for Windows file names (done).
-3. Extras: font fallback, graphemes, normalization (done), case folding (done). Full case mapping (`Upper("ß")` = `SS`) is not
+3. Extras: font fallback, graphemes (done), normalization (done), case folding (done). Full case mapping (`Upper("ß")` = `SS`) is not
    planned: utf8proc only has the simple mappings.
 
 Not part of this design: complex shaping (HarfBuzz) and right-to-left text.

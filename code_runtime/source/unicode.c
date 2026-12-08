@@ -126,3 +126,75 @@ const char* bb_fold_case(const char* s)
 	}
 	return bb_unicode_map(s, UTF8PROC_STABLE | UTF8PROC_COMPOSE | UTF8PROC_CASEFOLD);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Graphemes
+////////////////////////////////////////////////////////////////////////////////
+// Where the grapheme (what a reader sees as one character: a letter with its combining accents, an emoji with its skin tone
+// or a family of emoji joined with U+200D, a flag of two regional indicators) that starts at the byte offset at ends. The
+// rules are those of Unicode (UAX #29, extended grapheme clusters) as utf8proc has them. A byte that is not valid UTF-8 is a
+// grapheme of its own.
+static size_t bb_grapheme_end(const char* text, size_t length, size_t at)
+{
+	size_t   used = 1;
+	uint32_t c    = bb_utf8_decode(text + at, length - at, &used);
+	if ((used == 1) && ((unsigned char)text[at] & 0x80)) {
+		return at + 1;
+	}
+	utf8proc_int32_t state = 0;
+	at += used;
+	while (at < length) {
+		size_t   next_used = 1;
+		uint32_t next      = bb_utf8_decode(text + at, length - at, &next_used);
+		if (((next_used == 1) && ((unsigned char)text[at] & 0x80)) ||
+			utf8proc_grapheme_break_stateful((utf8proc_int32_t)c, (utf8proc_int32_t)next, &state)) {
+			break;
+		}
+		c = next;
+		at += next_used;
+	}
+	return at;
+}
+
+// GraphemeLength(string): how many graphemes the text has. "e" with a combining accent is 1, StringLength counts 2.
+int32_t bb_grapheme_length(const char* s)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	int32_t     count  = 0;
+	if (bb_sascii(s)) {
+		// Each ASCII character is a grapheme, except CR LF, which is one.
+		for (size_t at = 0; at < length; at++) {
+			count += !((text[at] == '\n') && at && (text[at - 1] == '\r'));
+		}
+		return count;
+	}
+	for (size_t at = 0; at < length; at = bb_grapheme_end(text, length, at)) {
+		count++;
+	}
+	return count;
+}
+
+// GraphemeMid$(string, start, count = -1): count graphemes from the grapheme number start (the first is 1), or all that are
+// left with a count below zero.
+const char* bb_grapheme_mid(const char* s, int32_t start, int32_t count)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	if (start < 1) {
+		start = 1;
+	}
+	size_t from = 0;
+	for (int32_t i = 1; (i < start) && (from < length); i++) {
+		from = bb_grapheme_end(text, length, from);
+	}
+	size_t to = from;
+	if (count < 0) {
+		to = length;
+	} else {
+		for (int32_t i = 0; (i < count) && (to < length); i++) {
+			to = bb_grapheme_end(text, length, to);
+		}
+	}
+	return bb_copy(text + from, to - from);
+}

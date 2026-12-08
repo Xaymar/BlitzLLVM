@@ -507,6 +507,8 @@ EXTENSIONS = {
     "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
     "normalizestring": ("strings", "NormalizeString:String(string:String, form:String = \"\")"),
     "foldcase": ("strings", "FoldCase:String(string:String)"),
+    "graphemelength": ("strings", "GraphemeLength:Int32(string:String)"),
+    "graphememid": ("strings", "GraphemeMid:String(string:String, start:Int32, count:Int32 = -1)"),
 }
 
 # The type characters the originals register their functions with.
