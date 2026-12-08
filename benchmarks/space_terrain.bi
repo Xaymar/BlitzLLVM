@@ -14,6 +14,8 @@
 
 Const TE_CPU# = 2.0                  ; chunks built per frame, the waves (times the scale)
 Const TE_GPU# = 1.5                  ; how near chunks split, trees, grass and flowers per chunk (times the detail)
+Const TE_TUFTS# = 2.5                ; tufts of grass per finest chunk, on top of TE_GPU (cheap triangles, fill on the GPU)
+Const TE_TREECARDS# = 2.0                ; tree cards per chunk, on top of TE_GPU
 Const TE_HALF# = 81920.0
 Const TE_LEVELS = 11
 Const TE_GRID = 16
@@ -313,7 +315,7 @@ Function TeBuild(n.TeNode)
 		; Grass, flowering where there is no forest.
 		fol = CreateMesh(n\mesh)
 		fs = CreateSurface(fol)
-		For t = 1 To Int(160 * JourneyDetail * TE_GPU) + 8
+		For t = 1 To Int(160 * JourneyDetail * TE_GPU * TE_TUFTS) + 8
 			x# = n\x0 + BenchRnd(0, n\size) : z# = n\z0 + BenchRnd(0, n\size)
 			h# = TeHeight(x, z)
 			dx# = x - TE_CITYX : dz# = z - TE_CITYZ
@@ -339,8 +341,8 @@ Function TeBuild(n.TeNode)
 		; Cards of trees: what a forest is from afar (as dense as the trees, fewer on the coarsest level).
 		fol = CreateMesh(n\mesh)
 		fs = CreateSurface(fol)
-		count = Int(n\size * n\size / 150.0 * JourneyDetail * TE_GPU) + 4
-		If count > 3000 Then count = 3000
+		count = Int(n\size * n\size / 150.0 * JourneyDetail * TE_GPU * TE_TREECARDS) + 4
+		If count > 6000 Then count = 6000
 		For t = 1 To count
 			x# = n\x0 + BenchRnd(0, n\size) : z# = n\z0 + BenchRnd(0, n\size)
 			If BenchRnd(0, 1) < TeForest(x, z) Then
