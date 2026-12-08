@@ -658,6 +658,7 @@ namespace bb::gfx {
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		float       bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
+		int32_t     shader; // The custom shader (SetEntityShader, SetBrushShader), 0 for the built-in one: pipeline is then the built-in one that it has a version of.
 	};
 
 
