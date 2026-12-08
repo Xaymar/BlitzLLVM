@@ -12,6 +12,7 @@
 
 #include "kernels_geometry.hpp"
 #include "kernels.hpp"
+#include "kernels_vertex_neon.hpp"
 #include "kernels_vertex_x86.hpp"
 
 namespace bb {
@@ -274,6 +275,30 @@ namespace bb {
 		rotate_vertices_avx2(vertices + v, count - v, matrix);
 	}
 	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
+#elif BB_KERNEL_NEON_HAND
+	// NEON (#988): rotate_vertices_sse41 with arm64 registers.
+	static void rotate_vertices_neon(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
+	{
+		const matrix3x3 r = *matrix;
+		float32x4_t     m[9];
+		for (int k = 0; k < 9; k++) {
+			m[k] = vdupq_n_f32(r[k]);
+		}
+		uint32_t v = 0;
+		for (; v + 4 <= count; v += 4) {
+			const simd::vertices4n in = simd::load4n(vertices + v);
+			float32x4_t            nx, ny, nz;
+			simd::decode4n(in.n, nx, ny, nz);
+			float32x4_t p[3], n[3];
+			for (int row = 0; row < 3; row++) {
+				p[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], in.x), vmulq_f32(m[3 + row], in.y)), vmulq_f32(m[6 + row], in.z));
+				n[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], nx), vmulq_f32(m[3 + row], ny)), vmulq_f32(m[6 + row], nz));
+			}
+			simd::store4n(vertices + v, p[0], p[1], p[2], simd::encode4n(n[0], n[1], n[2]));
+		}
+		rotate_vertices_body(vertices + v, count - v, matrix);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &rotate_vertices_neon);
 #else
 	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
