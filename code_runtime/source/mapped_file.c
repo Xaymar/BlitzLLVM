@@ -12,6 +12,7 @@
 #include "mapped_file.h"
 #include "environment.h"
 #include "memory.h"
+#include "system_names.h"
 
 #include <string.h>
 
@@ -88,8 +89,14 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	if (!path) {
 		return 0;
 	}
-	// The same sharing as fopen gives: other programs may read and write the file while it is open.
-	HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+	// The name is UTF-8 and goes to the W function, as in system_names.h. The same sharing as fopen gives: other programs may
+	// read and write the file while it is open.
+	wchar_t* wide = bb_name_to_wide(path);
+	if (!wide) {
+		return 0;
+	}
+	HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+	bb_free(wide);
 	if (file == INVALID_HANDLE_VALUE) {
 		return 0;
 	}
