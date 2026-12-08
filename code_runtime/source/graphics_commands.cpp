@@ -643,6 +643,7 @@ namespace bb::gfx {
 			forget_recorded();
 			return;
 		}
+		record_mesh_writes(); // Before the scenes that draw them.
 		record_poses(); // Before the scenes that draw what is posed.
 		uint32_t i = 0;
 		while (i < g.op_count) {
