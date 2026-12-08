@@ -687,7 +687,7 @@
 		{ "BlendShapeName", "bb_blend_shape_name", 's', "ii", 2, {}, false, "surface,shape" },
 		{ "FindBlendShape", "bb_find_blend_shape", 'i', "is", 2, {}, false, "surface,name" },
 		{ "SetBlendShapeVertex", "bb_set_blend_shape_vertex", 'v', "iiifff", 6, {}, false, "surface,shape,index,x,y,z" },
-		{ "SetBlendShapeNormal", "bb_set_blend_shape_normal", 'v', "iiifff", 6, {}, false, "surface,shape,index,nx,ny,nz" },
+		{ "SetBlendShapeNormal", "bb_set_blend_shape_normal", 'v', "iiifff", 6, {}, false, "surface,shape,index,normalX,normalY,normalZ" },
 		{ "SetBlendShapeWeight", "bb_set_blend_shape_weight", 'v', "isf", 3, {}, false, "entity,name,weight" },
 		{ "GetBlendShapeWeight", "bb_get_blend_shape_weight", 'f', "is", 2, {}, false, "entity,name" },
 		// Input

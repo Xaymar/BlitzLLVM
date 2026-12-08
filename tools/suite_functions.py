@@ -441,7 +441,7 @@ EXTENSIONS = {
     "blendshapename": ("blitz3d", "BlendShapeName:String(surface:Int32, shape:Int32)"),
     "findblendshape": ("blitz3d", "FindBlendShape:Int32(surface:Int32, name:String)"),
     "setblendshapevertex": ("blitz3d", "SetBlendShapeVertex(surface:Int32, shape:Int32, index:Int32, x:Float32, y:Float32, z:Float32)"),
-    "setblendshapenormal": ("blitz3d", "SetBlendShapeNormal(surface:Int32, shape:Int32, index:Int32, nx:Float32, ny:Float32, nz:Float32)"),
+    "setblendshapenormal": ("blitz3d", "SetBlendShapeNormal(surface:Int32, shape:Int32, index:Int32, normalX:Float32, normalY:Float32, normalZ:Float32)"),
     "setblendshapeweight": ("blitz3d", "SetBlendShapeWeight(entity:Int32, name:String, weight:Float32)"),
     "getblendshapeweight": ("blitz3d", "GetBlendShapeWeight:Float32(entity:Int32, name:String)"),
     "entitycrossfade": ("blitz3d", "EntityCrossFade(first:Int32, second:Int32, amount:Float32)"),

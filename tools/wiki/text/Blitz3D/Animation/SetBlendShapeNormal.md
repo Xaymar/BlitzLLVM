@@ -6,7 +6,7 @@ Says what the normal of a vertex is in a blend shape ([AddBlendShape](AddBlendSh
 @param surface  Surface handle.
 @param shape  Index of the shape, from 0.
 @param index  Index of the vertex, from 0.
-@param nx  X of the normal in the shape.
-@param ny  Y of the normal in the shape.
-@param nz  Z of the normal in the shape.
+@param normalX  X of the normal in the shape.
+@param normalY  Y of the normal in the shape.
+@param normalZ  Z of the normal in the shape.
 @gap  Not in the original.
