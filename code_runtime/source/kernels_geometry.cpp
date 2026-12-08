@@ -12,6 +12,7 @@
 
 #include "kernels_geometry.hpp"
 #include "kernels.hpp"
+#include "kernels_vertex_x86.hpp"
 
 namespace bb {
 	// The same as length_normalize (scene_math.cpp), here so that it is inlined into every tier.
@@ -88,8 +89,57 @@ namespace bb {
 			vert.set_normal(turned);
 		}
 	}
-	// Areldir, mesh/rotatemesh-grid64: SSE4.1 -6.1%, AVX2 -8.8%; AVX-512 +4.6% slower, left out.
-	BB_KERNEL_VERSIONS(rotate_vertices, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (vertex3d * vertices, uint32_t count, matrix3x3 const* matrix), (vertices, count, matrix));
+	static void rotate_vertices_scalar(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix) { rotate_vertices_body(vertices, count, matrix); }
+#if BB_KERNEL_TARGETS
+	// Written by hand (#988): four or eight vertices at a time, one register per field, the rest by the scalar body. The compiler-built
+	// versions of #973 measured on Areldir, mesh/rotatemesh-grid64: SSE4.1 -6.1%, AVX2 -8.8%; AVX-512 +4.6% slower.
+	BB_KERNEL_TARGET_SSE41 static void rotate_vertices_sse41(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
+	{
+		const matrix3x3 r = *matrix;
+		__m128          m[9];
+		for (int k = 0; k < 9; k++) {
+			m[k] = _mm_set1_ps(r[k]);
+		}
+		uint32_t v = 0;
+		for (; v + 4 <= count; v += 4) {
+			const simd::vertices4 in = simd::load4(vertices + v);
+			__m128                nx, ny, nz;
+			simd::decode4(in.n, nx, ny, nz);
+			__m128 p[3], n[3];
+			for (int row = 0; row < 3; row++) {
+				p[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], in.x), _mm_mul_ps(m[3 + row], in.y)), _mm_mul_ps(m[6 + row], in.z));
+				n[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], nx), _mm_mul_ps(m[3 + row], ny)), _mm_mul_ps(m[6 + row], nz));
+			}
+			simd::store4(vertices + v, p[0], p[1], p[2], simd::encode4(n[0], n[1], n[2]));
+		}
+		rotate_vertices_body(vertices + v, count - v, matrix);
+	}
+
+	BB_KERNEL_TARGET_AVX2 static void rotate_vertices_avx2(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
+	{
+		const matrix3x3 r = *matrix;
+		__m256          m[9];
+		for (int k = 0; k < 9; k++) {
+			m[k] = _mm256_set1_ps(r[k]);
+		}
+		uint32_t v = 0;
+		for (; v + 8 <= count; v += 8) {
+			const simd::vertices8 in = simd::load8(vertices + v);
+			__m256                nx, ny, nz;
+			simd::decode8(in.n, nx, ny, nz);
+			__m256 p[3], n[3];
+			for (int row = 0; row < 3; row++) {
+				p[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], in.x), _mm256_mul_ps(m[3 + row], in.y)), _mm256_mul_ps(m[6 + row], in.z));
+				n[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], nx), _mm256_mul_ps(m[3 + row], ny)), _mm256_mul_ps(m[6 + row], nz));
+			}
+			simd::store8(vertices + v, p[0], p[1], p[2], simd::encode8(n[0], n[1], n[2]));
+		}
+		rotate_vertices_body(vertices + v, count - v, matrix);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, nullptr, nullptr);
+#else
+	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+#endif
 
 	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale)
 	{
