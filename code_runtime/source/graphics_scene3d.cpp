@@ -39,6 +39,7 @@ using blitzllvm::vector3;
 using blitzllvm::vector4;
 
 namespace bb::gfx {
+	extern bool mesh_changed_hint;
 
 	draw_stats stats3d; // What the recorded draws cost, for Stats3D and BLITZLLVM_PROFILE_FPS.
 
@@ -285,7 +286,9 @@ namespace bb::gfx {
 			*take                = surface_gpu::spare_vertices();
 		} else {
 			gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
+			mesh_changed_hint = true;
 			rhi::create_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data, rhi::memory::mesh);
+			mesh_changed_hint = false;
 		}
 		if (fits(current)) {
 			// Into an empty place, else in place of one that does not fit any more, else of the one that waited longest.
@@ -324,7 +327,9 @@ namespace bb::gfx {
 					graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
 				}
 				gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
+				mesh_changed_hint = true;
 				rhi::create_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+				mesh_changed_hint = false;
 				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
 			}
 		}
@@ -395,6 +400,7 @@ namespace bb::gfx {
 
 		// A bit of room, so that surfaces that grow and shrink do not need new buffers all the time.
 		gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
+		mesh_changed_hint    = (old != nullptr);
 		rhi::create_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data, rhi::memory::mesh);
 		copy_vertices(gpu->vertex_buffer.mapped, s.vertices.data, size_t(vsize));
 		if (second) {
@@ -406,6 +412,7 @@ namespace bb::gfx {
 			rhi::create_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
 			memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
 		}
+		mesh_changed_hint = false;
 
 		gpu->index_count             = s.indices.size;
 		gpu->uploaded_geometry       = bb::geometry_version(s);
