@@ -33,7 +33,7 @@
 #include <vector>
 
 #include "scene.hpp"
-#include "font8x8.inc"
+#include "font8x13.inc"
 
 extern "C" {
 void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
@@ -172,7 +172,7 @@ namespace bb::gfx {
 
 	constexpr uint32_t font_columns         = 16;
 
-	constexpr uint32_t font_rows            = (BB_FONT_GLYPHS / font_columns) + 1;
+	constexpr uint32_t font_rows            = (BB_FONT_GLYPHS + font_columns - 1) / font_columns;
 
 	constexpr int      front_buffer         = 1;
 
