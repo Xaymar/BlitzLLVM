@@ -50,6 +50,24 @@ size_t blitz::compiler::warning_errors() const
 	return _warning_errors;
 }
 
+size_t blitz::compiler::forbidden() const
+{
+	return _forbidden;
+}
+
+// A modern feature that turns the warning `name` into an error, which no -W option or warning pragma can turn off or down. Unlike err()
+// the compilation goes on, so that every one is reported at once and blitz-tidy and the language server still get the fixes of the
+// warning; blitzcc fails once everything was checked.
+void blitz::compiler::forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
+{
+	_forbidden++;
+	findings.push_back(finding{ name, where, reason, notice, std::move(edits), detail, true });
+	if (silent) {
+		return;
+	}
+	std::cerr << blitz::diagnostic(where.file ? *where.file : std::filesystem::path("<unknown>"), where.line, where.column, "error", reason + " [" + feature + "]", where.length, notice) << std::endl;
+}
+
 void blitz::compiler::warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
 {
 	auto const& settings = warnings_at(where);
@@ -863,6 +881,8 @@ namespace {
 		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
+		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
+		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 

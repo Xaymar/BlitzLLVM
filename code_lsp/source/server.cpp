@@ -574,7 +574,7 @@ namespace blitz::lsp {
 					hint = find_warning(f.warning).hint;
 				} catch (std::exception const&) {
 				}
-				d.severity = hint ? 3 : 2;
+				d.severity = f.error ? 1 : (hint ? 3 : 2);
 				d.code     = f.warning;
 				d.message  = f.reason;
 				d.notice   = f.notice;

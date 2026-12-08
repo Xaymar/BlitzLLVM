@@ -131,6 +131,7 @@ namespace blitz {
 		size_t                               _counter;
 		size_t                               _warnings;
 		size_t                               _warning_errors = 0;
+		size_t                               _forbidden      = 0;
 		std::set<std::string>                _called; // Lower case names of the functions that are called.
 
 		// The code of the function that is being made. Unlike a stream it can be taken and put back without copying, which keeps the
@@ -293,6 +294,13 @@ namespace blitz {
 		 * Release builds never warn. */
 		bool forbid_direct_process_streams = false;
 
+		/** A For loop that counts with a real number (Float, Half, Double) is an error, instead of the warning loop-iterator-type-unsafe. */
+		bool forbid_real_loop_counters = false;
+
+		/** The start, end or step of a For loop that has another type than the counter is an error, instead of the warning loop-type-mismatch.
+		 * A constant that fits into the counter is still fine. */
+		bool forbid_loop_type_mismatch = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */
@@ -346,10 +354,14 @@ namespace blitz {
 		/** Number of warnings that were errors (-Werror), which makes the compilation fail. */
 		size_t warning_errors() const;
 
+		/** Number of errors of modern features that replace a warning (forbid()), which makes the compilation fail. */
+		size_t forbidden() const;
+
 		private:
 		// Errors and warnings
 		blitz::error err(ast::location const& where, std::string const& reason) const;
 		void         warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
+		void         forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
 		void               refuse_array(std::string const& name, ast::location const& where);
 		static std::string declaration_suffix(blitz::types::type t, std::string const& sname);
 		void         warn_short_notations(std::vector<ast::short_notation> const& notations);

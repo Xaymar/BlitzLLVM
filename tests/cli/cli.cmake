@@ -732,6 +732,58 @@ elseif(CASE STREQUAL "pragmas")
 		message(FATAL_ERROR "-Werror=deprecated-function-global did not fail.")
 	endif()
 
+	# forbid-real-loop-counters (in modern) makes a For loop that counts with a Float, Half or Double an error, no matter the warning
+	# settings; without it, it stays the warning loop-iterator-type-unsafe.
+	file(WRITE "${WORK}/real_loop.bb" "Local f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/real_loop_modern.bb" ";#pragma modern\nLocal f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/real_loop_allowed.bb" ";#pragma modern no-forbid-real-loop-counters\nLocal f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/int_loop_modern.bb" ";#pragma modern\nLocal i:Int32\nFor i = 0 To 4\n\tPrint i\nNext\n")
+	foreach(_CASE IN ITEMS "real_loop_modern|1|" "real_loop|1|--forbid-real-loop-counters" "real_loop|1|--modern" "real_loop|1|--modern;-Wno-loop-iterator-type-unsafe"
+	                       "real_loop|0|" "real_loop_allowed|0|" "real_loop|0|--modern;--no-forbid-real-loop-counters" "int_loop_modern|0|")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed a For loop that counts with a Float.")
+			endif()
+			expect_err(": error: 'f' is Float, and a For loop can't count with a real number in modern mode. [forbid-real-loop-counters]")
+			expect_err("error: 1 error(s) of modern mode.")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
+	# forbid-loop-type-mismatch (in modern) makes a start, end or step of another type than the counter an error, also a wider one; a constant
+	# that fits into the counter is fine. Without it, it stays the warning loop-type-mismatch.
+	set(_LOOP "Local n:Int64 = 5\nLocal s:Int16 = 3\nLocal b:Int8\nLocal i:Int32\nFor b = 0 To n\nNext\nFor i = s To 10 Step 2\nNext\nFor i = 0 To 10.5\nNext\nFor b = 0 To 100\nNext\n")
+	file(WRITE "${WORK}/loop_mix.bb" "${_LOOP}")
+	file(WRITE "${WORK}/loop_mix_modern.bb" ";#pragma modern\n${_LOOP}")
+	file(WRITE "${WORK}/loop_mix_allowed.bb" ";#pragma modern no-forbid-loop-type-mismatch\n${_LOOP}")
+	file(WRITE "${WORK}/loop_same_modern.bb" ";#pragma modern\nConst TOP:Int8 = 9\nLocal b:Int8\nLocal e:Int8 = 3\nFor b = 0 To TOP Step 3\nNext\nFor b = e To 120\nNext\n")
+	foreach(_CASE IN ITEMS "loop_mix_modern|1|" "loop_mix|1|--forbid-loop-type-mismatch" "loop_mix|1|--modern;-Wno-loop-type-mismatch"
+	                       "loop_mix|0|" "loop_mix_allowed|0|" "loop_mix|0|--modern;--no-forbid-loop-type-mismatch" "loop_same_modern|0|")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed a For loop with mixed types.")
+			endif()
+			expect_err(": error: The End of the For loop is Long, but 'b' is Byte, and they have to have the same type in modern mode. A value that doesn't fit in Byte can't be reached by the counter, so the loop may never end. [forbid-loop-type-mismatch]")
+			expect_err(": error: The Start of the For loop is Short, but 'i' is Int, and they have to have the same type in modern mode. [forbid-loop-type-mismatch]")
+			expect_err(": error: The End of the For loop is Float, but 'i' is Int, and they have to have the same type in modern mode. The counter is an integer, so the End is rounded. [forbid-loop-type-mismatch]")
+			expect_err("notice: Give 'b' and the End the same type, or turn this off with ;#pragma no-forbid-loop-type-mismatch.")
+			expect_err("error: 3 error(s) of modern mode.")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
 	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.

@@ -578,6 +578,10 @@ void blitz::compiler::warn_loop_type(ast::expression const* expr, std::string co
 	} else if (t::is_integer(counter) && !t::is_signed(counter) && t::is_signed(given)) {
 		note = " The counter can't go below 0, so a negative " + std::string(part) + " makes the loop never end.";
 	}
+	if (forbid_loop_type_mismatch) {
+		forbid(where, "loop-type-mismatch", "forbid-loop-type-mismatch", "The " + std::string(part) + " of the For loop is " + t::display(given) + ", but '" + name + "' is " + t::display(counter) + ", and they have to have the same type in modern mode." + note, "Give '" + name + "' and the " + part + " the same type, or turn this off with ;#pragma no-forbid-loop-type-mismatch.");
+		return;
+	}
 	warn(where, "loop-type-mismatch", "The " + std::string(part) + " of the For loop is " + t::display(given) + ", but '" + name + "' is " + t::display(counter) + "." + note, "Give '" + name + "' and the " + part + " the same type, or turn this off with -Wno-loop-type-mismatch.", {}, std::string());
 }
 
@@ -600,7 +604,9 @@ void blitz::compiler::gen_for(ast::for_statement const* node)
 	bool real = t::is_real(var.type);
 	bool sign = t::is_signed(var.type) || real;
 
-	if (real) {
+	if (real && forbid_real_loop_counters) {
+		forbid(node->where, "loop-iterator-type-unsafe", "forbid-real-loop-counters", "'" + node->variable->name + "' is " + t::display(var.type) + ", and a For loop can't count with a real number in modern mode.", "A loop that counts with a real number can run once more or less than expected, or never end. Count with an integer and calculate the real number from it, or turn this off with ;#pragma no-forbid-real-loop-counters.");
+	} else if (real) {
 		warn(node->where, "loop-iterator-type-unsafe", "'" + node->variable->name + "' is " + t::display(var.type) + ", which can't count exactly.", "A loop that counts with a real number can run once more or less than expected, or never end. Count with an integer and calculate the real number from it, or turn this off with -Wno-loop-iterator-type-unsafe.");
 	}
 	if (node->step) {

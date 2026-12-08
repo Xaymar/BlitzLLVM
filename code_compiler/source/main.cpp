@@ -127,6 +127,8 @@ namespace {
 		bool                               forbid_loop_goto   = false; // --forbid-loop-goto
 		bool                               forbid_function_globals = false; // --forbid-function-globals
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
+		bool                               forbid_real_loop_counters = false; // --forbid-real-loop-counters
+		bool                               forbid_loop_type_mismatch = false; // --forbid-loop-type-mismatch
 		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
@@ -200,6 +202,11 @@ namespace {
 				  << "  --forbid-direct-process-streams\n"
 				  << "                        In a debug build, warn the first time the program reads or writes the stream of CreateProcess\n"
 				  << "                        itself (deprecated): ReadProcessStream and WriteProcessStream give the streams of its pipes.\n"
+				  << "  --forbid-real-loop-counters\n"
+				  << "                        Make a For loop that counts with a real number (Float, Half, Double) an error.\n"
+				  << "  --forbid-loop-type-mismatch\n"
+				  << "                        Make a For loop whose start, end or step has another type than its counter an error (a\n"
+				  << "                        constant that fits into the counter is fine).\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -697,6 +704,10 @@ namespace {
 				opt.forbid_function_globals = (arg[2] != 'n');
 			} else if ((arg == "--forbid-direct-process-streams") || (arg == "--no-forbid-direct-process-streams")) {
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+			} else if ((arg == "--forbid-real-loop-counters") || (arg == "--no-forbid-real-loop-counters")) {
+				opt.forbid_real_loop_counters = (arg[2] != 'n');
+			} else if ((arg == "--forbid-loop-type-mismatch") || (arg == "--no-forbid-loop-type-mismatch")) {
+				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -707,6 +718,8 @@ namespace {
 				opt.forbid_loop_goto   = (arg[2] != 'n');
 				opt.forbid_function_globals = (arg[2] != 'n');
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
+				opt.forbid_real_loop_counters = (arg[2] != 'n');
+				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--source-encoding") {
@@ -866,6 +879,8 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_main_return, "--forbid-main-return" },  { opt.forbid_loop_goto, "--forbid-loop-goto" },
 				{ opt.forbid_function_globals, "--forbid-function-globals" },
 				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
+				{ opt.forbid_real_loop_counters, "--forbid-real-loop-counters" },
+				{ opt.forbid_loop_type_mismatch, "--forbid-loop-type-mismatch" },
 			};
 			for (auto const& [on, name] : modern) {
 				if (on) {
@@ -949,6 +964,8 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_loop_goto      = opt.forbid_loop_goto;
 			compiler.forbid_function_globals = opt.forbid_function_globals;
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
+			compiler.forbid_real_loop_counters = opt.forbid_real_loop_counters;
+			compiler.forbid_loop_type_mismatch = opt.forbid_loop_type_mismatch;
 			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;
@@ -970,6 +987,13 @@ static int compiler_main(int argc, char** argv)
 			compiler.source_dir   = std::filesystem::absolute(opt.input).parent_path().generic_string();
 			ir         = compiler.generate(*program);
 			compatible = compiler.compatibility;
+			if (compiler.forbidden() > 0) {
+				// The errors were printed already.
+				if (!opt.very_quiet) {
+					std::cerr << "error: " << compiler.forbidden() << " error(s) of modern mode." << std::endl;
+				}
+				return 1;
+			}
 			if (compiler.warning_errors() > 0) {
 				// The warnings were printed as errors already.
 				if (!opt.very_quiet) {
