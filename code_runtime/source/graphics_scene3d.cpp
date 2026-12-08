@@ -1028,14 +1028,21 @@ namespace bb::gfx {
 				refresh_mips(tex->image); // Whatever was drawn to it since is in its smaller levels as well.
 				transition(tex->image, bb::rhi::image_state::sampled);
 			}
-			// The texture layers after the first are sampled as well: their smaller levels are made and they are readable, too.
+			// The texture layers after the first are sampled as well: their smaller levels are made and they are readable, too, and the
+			// sheets of their cube maps are made.
 			if (draws[scene.first_draw + i].layer_group) {
 				for (int handle : layer_groups[draws[scene.first_draw + i].layer_group - 1]) {
 					if (!handle) {
 						break;
 					}
 					texture_entry* layer = texture_of(handle);
-					if (layer && layer->set && !layer->cube && (layer->image.image != target.image->image)) {
+					if (layer && layer->cube) {
+						// A cube map is read from its sheet, which has to be made from the faces here as well (#1078).
+						if (layer->cube->stamp != scene_stamp) {
+							layer->cube->stamp = scene_stamp;
+							cube_refresh(*layer);
+						}
+					} else if (layer && layer->set && (layer->image.image != target.image->image)) {
 						refresh_mips(layer->image);
 						transition(layer->image, bb::rhi::image_state::sampled);
 					}
