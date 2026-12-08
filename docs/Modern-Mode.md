@@ -93,6 +93,7 @@ keeps the two in step and means the help only has to explain each feature once.
 | `forbid-direct-process-streams` | `--forbid-direct-process-streams` | Reading or writing the stream of `CreateProcess` itself is deprecated: a debug build warns once at run time (the compiler can't tell which Int is that stream), a release build never does, so it tells nothing about how the program was written (Xaymar, 3 Dec 2026). `ReadProcessStream` and `WriteProcessStream` give the streams of the pipes instead. |
 | `forbid-real-loop-counters` | `--forbid-real-loop-counters` | A `For` loop that counts with a real number (`Float`, `Half`, `Double`) is an error instead of the warning `loop-iterator-type-unsafe`, whatever the warning settings (Xaymar, 4 Dec 2026, #965). |
 | `forbid-loop-type-mismatch` | `--forbid-loop-type-mismatch` | A `For` loop whose start, end or step has another type than its counter is an error instead of the warning `loop-type-mismatch`, whatever the warning settings: also a wider, smaller or other-signed integer, as any mix is dangerous (Xaymar, 4 Dec 2026, #965). A constant that fits into the counter is not a mix (`For b:Byte = 0 To 10`), as there is no way to write a constant of each type. |
+| `forbid-implicit-variables` | `--forbid-implicit-variables` | Using a variable that was never declared (`Local`, `Global`, `Dim`, parameter) is an error instead of the warning `implicit-variable` that makes it a new Local, whatever the warning settings (Xaymar, 4 Dec 2026, #965). This is the `strict` candidate below. blitz-tidy's `implicit-variable` fix still works on a modern program. |
 | `modern` | `--modern` (new) | All of the above. |
 
 `modern` is the umbrella and always means the newest set (Xaymar, 26 Nov 2026): it turns on every feature that is in
@@ -185,8 +186,7 @@ Not part of this design, only listed to check that the scheme has room for them.
 
 * `short-circuit`: `And` and `Or` stop as soon as the result is known, like `AndAlso`/`OrElse` elsewhere. The original
   always evaluates both sides, and they are bitwise.
-* `strict`: a variable must be declared (`Local`, `Global`, `Dim`) before it is used. A typo in a variable name
-  is then an error instead of a new variable that is 0.
+* ~~`strict`~~: done as `forbid-implicit-variables` (#965).
 * Anything else where the original does something surprising that a program can't rely on in a useful way.
 
 Features that only add something (new commands, `In`/`Out` parameters, `Int32` types) don't need a pragma: a program
