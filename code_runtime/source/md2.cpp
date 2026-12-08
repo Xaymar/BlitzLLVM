@@ -258,7 +258,7 @@ namespace bb {
 
 	// Shows the pose that the animation is at: records which two poses and the blend (what the GPU poses from, see md2_shown_pose), and
 	// leaves the vertices to the CPU for when something reads them (realize_pose), with a box around them for culling.
-	static void show(entity& e)
+	static void show(entity& e, int handle)
 	{
 		md2_state& s = *e.md2;
 		if (e.surfaces.size == 0) {
@@ -292,7 +292,7 @@ namespace bb {
 			}
 		}
 		surf.dirty = true;
-		track_pose(surf, s.pose_version);
+		track_pose(surf, s.pose_version, handle);
 		surf.bound_valid = false;
 		// Every vertex is between its places in the two poses, so the box is the one around the boxes of both. Not for a blend outside of
 		// them, or a model that the frames do not fit, which are worked out right away.
@@ -325,12 +325,12 @@ namespace bb {
 		if (s.mode & 0x8000) {
 			s.transition_time += s.transition_speed;
 			if (s.transition_time < 1) {
-				show(*e);
+				show(*e, handle);
 				return;
 			}
 			s.mode &= ~0x8000;
 			if (!s.mode) {
-				show(*e);
+				show(*e, handle);
 				return;
 			}
 		}
@@ -371,7 +371,7 @@ namespace bb {
 		s.frame_a = s.frame_a >= s.data->frames ? s.data->frames - 1 : s.frame_a;
 		s.frame_b = s.frame_b >= s.data->frames ? s.data->frames - 1 : s.frame_b;
 		s.blend   = s.time - floorf(s.time);
-		show(*e);
+		show(*e, handle);
 	}
 } // namespace bb
 
@@ -596,7 +596,7 @@ int32_t bb_load_md2(const char* file, int32_t parent)
 	for (uint32_t i = 0; i < d->indices.size; i++) {
 		s->indices.push(d->indices[i]);
 	}
-	show(*e);
+	show(*e, handle);
 	return handle;
 }
 

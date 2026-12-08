@@ -131,6 +131,9 @@ void bb_entity_pick_mode(int32_t handle, int32_t mode, int32_t obscurer)
 	if ((mode < 0) || (mode > 3)) {
 		fail("EntityPickMode: the mode has to be between 0 and 3.");
 	}
+	if ((e->pick_mode != 0) != (mode != 0)) {
+		pick_count_add(handle, mode ? 1 : -1);
+	}
 	e->pick_mode    = mode;
 	e->pick_obscure = obscurer != 0;
 	entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.

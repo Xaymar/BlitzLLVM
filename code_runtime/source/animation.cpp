@@ -531,9 +531,15 @@ namespace bb::anim {
 			any_bones = any_bones || n.is_bone;
 
 			// The first node is where the whole model is placed, which belongs to the program and not to the animation.
-			if (((i > 0) || n.user_keys) && get_entity(n.handle)) {
-				entity* e = get_entity(n.handle);
-				entity_moved(n.handle);
+			entity* e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
+			if (e) {
+				// A node with nothing that can be picked in its tree (a bone, unless something hangs on it that can be picked) moves
+				// without telling the picks, as nothing that a pick looks at depends on where it is.
+				if (e->pick_count) {
+					entity_moved(n.handle);
+				} else {
+					entity_moved_unpicked(n.handle);
+				}
 				if (n.pos_keys.size) {
 					e->position = p.pos;
 				}
@@ -591,7 +597,7 @@ namespace bb::anim {
 					sk->palette[0]   = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
 					surf->dirty = true;
-					track_pose(*surf, sk->pose_version);
+					track_pose(*surf, sk->pose_version, n.handle);
 					if (draw_box(*sk, surf->pose_box)) {
 						surf->pose_pending = true;
 					} else {

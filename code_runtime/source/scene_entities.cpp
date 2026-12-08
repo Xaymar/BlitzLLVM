@@ -32,6 +32,8 @@ namespace bb {
 	uint32_t mesh_epoch = 1;
 	uint32_t surface_epoch_count   = 1;
 	uint32_t surface_epoch_pending = false;
+	uint32_t surface_pose_count    = 1;
+	uint32_t surface_pose_pending  = false;
 	bool            pick_touch_tracking = false;
 	buffer<int>     pick_touched_list;
 	buffer<uint8_t> pick_touched_flags;
@@ -429,6 +431,11 @@ namespace bb::scene {
 		copy.surfaces.data = nullptr;
 		copy.surfaces.size = copy.surfaces.cap = 0;
 		*to = copy;
+		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
+		to->pick_count = 0;
+		if (to->pick_mode) {
+			pick_count_add(handle, 1);
+		}
 		to->captured = false;
 		if (is_mirror(*to)) {
 			mirror_added(handle);
@@ -505,11 +512,26 @@ int bb::create_entity(int kind, int parent)
 
 uint32_t bb::child_list_version = 0;
 
+void bb::pick_count_add(int handle, int delta)
+{
+	for (int h = handle; h;) {
+		entity* e = get_entity_raw(h);
+		if (!e) {
+			break;
+		}
+		e->pick_count = uint32_t(int(e->pick_count) + delta);
+		h             = e->parent;
+	}
+}
+
 void bb::link_child(int handle)
 {
 	child_list_version++;
 	entity* e      = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
+	if (e->pick_count) {
+		pick_count_add(e->parent, int(e->pick_count));
+	}
 	e->prev_sibling = parent->last_child;
 	e->next_sibling = 0;
 	if (parent->last_child) {
@@ -526,6 +548,9 @@ void bb::unlink_child(int handle)
 	child_list_version++;
 	entity* e      = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
+	if (e->pick_count) {
+		pick_count_add(e->parent, -int(e->pick_count));
+	}
 	if (e->prev_sibling) {
 		get_entity_raw(e->prev_sibling)->next_sibling = e->next_sibling;
 	} else {
