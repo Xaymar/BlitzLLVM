@@ -257,8 +257,57 @@ namespace bb {
 			out[i] = l * right[i];
 		}
 	}
-	// Areldir, anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%, left out.
-	BB_KERNEL_VERSIONS(multiply_matrices, BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (matrix4x4 * out, matrix4x4 const* left, const matrix4x4* right, uint32_t count), (out, left, right, count));
+	static void multiply_matrices_scalar(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
+	{
+		multiply_matrices_body(out, left, right, count);
+	}
+#if BB_KERNEL_TARGETS
+	// Written by hand (#988). Column c of l * r is (((0 + l0 * r[c][0]) + l1 * r[c][1]) + l2 * r[c][2]) + l3 * r[c][3], as operator* adds
+	// it (the 0 at the start turns a -0 into +0, so it stays). AVX (also used by AVX2) does two columns per register and AVX-512 the
+	// whole matrix, with the numbers of r spread over each 128-bit lane by an in-lane permute. An SSE4.1 version, one column at a time,
+	// was no faster than scalar (container) and is left out. The compiler-built versions of #973 measured on Areldir,
+	// anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%.
+	BB_KERNEL_TARGET_AVX static void multiply_matrices_avx(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
+	{
+		const float* l  = left->values;
+		const __m256 l0 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l)), l1 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 4));
+		const __m256 l2 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 8)), l3 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 12));
+		for (uint32_t i = 0; i < count; i++) {
+			const float* r = right[i].values;
+			float*       o = out[i].values;
+			for (int half = 0; half < 2; half++) {
+				// Columns 2 * half and 2 * half + 1 of r, one per 128-bit lane.
+				const __m256 rc  = _mm256_loadu_ps(r + half * 8);
+				__m256       sum = _mm256_setzero_ps();
+				sum              = _mm256_add_ps(sum, _mm256_mul_ps(l0, _mm256_permute_ps(rc, 0x00)));
+				sum              = _mm256_add_ps(sum, _mm256_mul_ps(l1, _mm256_permute_ps(rc, 0x55)));
+				sum              = _mm256_add_ps(sum, _mm256_mul_ps(l2, _mm256_permute_ps(rc, 0xAA)));
+				sum              = _mm256_add_ps(sum, _mm256_mul_ps(l3, _mm256_permute_ps(rc, 0xFF)));
+				_mm256_storeu_ps(o + half * 8, sum);
+			}
+		}
+	}
+
+	BB_KERNEL_TARGET_AVX512 static void multiply_matrices_avx512(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
+	{
+		const float* l  = left->values;
+		const __m512 l0 = _mm512_broadcast_f32x4(_mm_load_ps(l)), l1 = _mm512_broadcast_f32x4(_mm_load_ps(l + 4));
+		const __m512 l2 = _mm512_broadcast_f32x4(_mm_load_ps(l + 8)), l3 = _mm512_broadcast_f32x4(_mm_load_ps(l + 12));
+		for (uint32_t i = 0; i < count; i++) {
+			// All four columns of r, one per 128-bit lane.
+			const __m512 rc  = _mm512_loadu_ps(right[i].values);
+			__m512       sum = _mm512_setzero_ps();
+			sum              = _mm512_add_ps(sum, _mm512_mul_ps(l0, _mm512_permute_ps(rc, 0x00)));
+			sum              = _mm512_add_ps(sum, _mm512_mul_ps(l1, _mm512_permute_ps(rc, 0x55)));
+			sum              = _mm512_add_ps(sum, _mm512_mul_ps(l2, _mm512_permute_ps(rc, 0xAA)));
+			sum              = _mm512_add_ps(sum, _mm512_mul_ps(l3, _mm512_permute_ps(rc, 0xFF)));
+			_mm512_storeu_ps(out[i].values, sum);
+		}
+	}
+	static const bb::kernel<void(matrix4x4*, matrix4x4 const*, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
+#else
+	static const bb::kernel<void(matrix4x4*, matrix4x4 const*, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+#endif
 
 	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
 	{
