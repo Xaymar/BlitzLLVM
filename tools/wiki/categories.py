@@ -60,7 +60,7 @@ CATEGORY_TEXT = {
     (B3D, "Collisions"): "Collision types, responses and results.",
     (B3D, "Picking"): "Finding what lies under a point, line or camera position.",
     (B3D, "Physics"): "Rigid bodies in physics worlds: shapes, forces, velocities and the solver.",
-    (B3D, "Animation"): "Bone, vertex and MD2 animation.",
+    (B3D, "Animation"): "Bone, vertex, blend shape and MD2 animation.",
     (B3D, "Sprites"): "Camera-facing sprites.",
     (B3D, "Terrain"): "Height-map terrains.",
     (B3D, "BSP"): "Quake 3 BSP levels.",
@@ -153,6 +153,7 @@ _RULES = {
         (r"^(tform|projected|vectoryaw|vectorpitch|deltayaw|deltapitch)", B3D, "Transforms"),
         (r"^(createlistener|emitsound|setfalloff|getfalloff|setchannelfalloff|getchannelfalloff|(get)?listener|(get)?speedofsound|"
          r"(get)?channeldoppler|(get)?channelradius|(get)?channelrange(near|far)?|(get)?soundrange(near|far)?|emitmovie)", B3D, "3D Sound"),
+        (r"blendshape", B3D, "Animation"),
         (r"^(anim|addanimseq|extractanimseq|loadanimseq|setanimkey|setanimtime|animate|md2|loadmd2)", B3D, "Animation"),
         (r"^(bsp|loadbsp)", B3D, "BSP"),
         (r"terrain", B3D, "Terrain"),
