@@ -720,6 +720,23 @@ It takes the options of `rpg.py`, and `--hide` leaves parts out (`smog`, `search
 seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
 it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `OR_GPU`, `TE_*`, `CT_*` and `TR_CPU` (dust).
 
+== scene_switch: hidden scene branches and post passes
+
+`scene_switch.bb` builds `BENCH_BRANCHES` scene branches (default 4), each a pivot with `BENCH_ROOMS` room pivots (default 50) of
+`BENCH_MESHES` small cubes (default 100), all under one world pivot. One branch is shown at a time, the others are hidden with
+`HideEntity`, and every `BENCH_SWITCH` frames (default 30) the next one is shown, like a game that switches between levels or
+interiors. After the world pass each frame makes `BENCH_POSTS` more `RenderWorld` passes (default 3) with the world pivot hidden and a
+camera of their own that sees one quad, as post processing does. Those passes draw next to nothing, so what they cost is the walk over
+the hidden scene. With `--profile` the result also has `collect_ms` and `scan_ms`, the CPU time per frame of finding the meshes, and the
+lights and mirrors, over all passes. `scene_switch.py` runs it once for each number of post passes in `--posts` (default `0,3`); it
+builds with the original Blitz3D too.
+
+[source,sh]
+----
+python3 benchmarks/scene_switch.py --profile
+python3 benchmarks/scene_switch.py --posts 0,1,3,6 --branches 8 --profile
+----
+
 == collision_oracle: a fixed course for the collision code
 
 `collision_oracle.bb` pushes seven movers (spheres and one ellipsoid) along fixed paths into spheres, polygon meshes (cube,
