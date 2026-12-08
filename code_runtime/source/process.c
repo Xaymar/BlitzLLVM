@@ -15,6 +15,7 @@
 
 #include "files_internal.h"
 #include "memory.h"
+#include "system_names.h"
 #include "text_1252.h"
 #if defined(_WIN32)
 #include <knownfolders.h>
@@ -41,20 +42,41 @@ void bb_set_arguments(int32_t argc, char** argv)
 }
 
 // Everything after the program name, in the code page of the program: the arguments come from the system as UTF-8 (see
-// bb_program_to_system).
+// bb_program_to_system). On Windows they are taken from the wide command line, as the argv of main has them in the code page
+// of the process, which can't spell every character.
 const char* bb_command_line(void)
 {
+	int    argc = bb_argc;
+	char** argv = bb_argv;
+#if defined(_WIN32)
+	int       wide_count = 0;
+	wchar_t** wide       = CommandLineToArgvW(GetCommandLineW(), &wide_count);
+	if (wide) {
+		argc = wide_count;
+		argv = (char**)bb_calloc((size_t)(argc > 0 ? argc : 1), sizeof(char*));
+		for (int i = 0; i < argc; i++) {
+			argv[i] = bb_name_from_wide(wide[i], -1);
+		}
+		LocalFree(wide);
+	}
+#endif
 	size_t length = 0;
-	for (int i = 1; i < bb_argc; i++) {
-		length += strlen(bb_argv[i]) + 1;
+	for (int i = 1; i < argc; i++) {
+		length += strlen(argv[i]) + 1;
 	}
 	char* line = (char*)bb_malloc(length + 1);
 	line[0]    = 0;
-	for (int i = 1; i < bb_argc; i++) {
+	for (int i = 1; i < argc; i++) {
 		if (i > 1) {
 			strcat(line, " ");
 		}
-		strcat(line, bb_argv[i]);
+		strcat(line, argv[i]);
+	}
+	if (argv != bb_argv) {
+		for (int i = 0; i < argc; i++) {
+			bb_free(argv[i]);
+		}
+		bb_free(argv);
 	}
 	char*       text = bb_system_to_program(line, strlen(line)); // Never longer.
 	const char* out  = bb_copy(text, strlen(text));
@@ -72,18 +94,16 @@ static const char* bb_copy_system_path(const char* path, size_t length)
 	return result;
 }
 
-// The full path of the executable of the program into buffer (BB_APP_PATH bytes), as the system has it. 0 if the system can't tell.
+// The full path of the executable of the program as the system has it, to be freed. NULL if the system can't tell.
 #define BB_APP_PATH 4096
-static size_t bb_app_path(char* buffer)
+static char* bb_app_path(void)
 {
-	size_t length = 0;
 #if defined(_WIN32)
-	length = GetModuleFileNameA(NULL, buffer, BB_APP_PATH);
-	if (length >= BB_APP_PATH) {
-		length = 0;
-	}
+	return bb_name_app_path();
 #else
-	ssize_t n = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
+	char    buffer[BB_APP_PATH];
+	size_t  length = 0;
+	ssize_t n      = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
 	if (n > 0) {
 		length = (size_t)n;
 	} else if (bb_argc > 0 && bb_argv[0]) {
@@ -94,31 +114,37 @@ static size_t bb_app_path(char* buffer)
 		}
 		bb_free(resolved);
 	}
+	return length ? bb_dup(buffer, length) : NULL;
 #endif
-	buffer[length] = 0;
-	return length;
 }
 
 // The executable of the program, with its full path. Empty if the system can't tell.
 static const char* bb_app_file(void)
 {
-	char   buffer[BB_APP_PATH];
-	size_t length = bb_app_path(buffer);
-	return bb_copy_system_path(buffer, length);
+	char* path = bb_app_path();
+	if (!path) {
+		return bb_copy("", 0);
+	}
+	const char* result = bb_copy_system_path(path, strlen(path));
+	bb_free(path);
+	return result;
 }
 
 // The folder that the program is in, with a separator at the end.
 static const char* bb_app_dir(void)
 {
-	char   buffer[BB_APP_PATH];
-	size_t length = bb_app_path(buffer);
-	while (length && (buffer[length - 1] != '/') && (buffer[length - 1] != '\\')) {
-		buffer[--length] = 0;
+	char*  path   = bb_app_path();
+	size_t length = path ? strlen(path) : 0;
+	while (length && (path[length - 1] != '/') && (path[length - 1] != '\\')) {
+		path[--length] = 0;
 	}
 	if (!length) {
+		bb_free(path);
 		return bb_current_dir(); // Nothing is known about where the program is, so this is the best guess.
 	}
-	return bb_copy_system_path(buffer, length);
+	const char* result = bb_copy_system_path(path, length);
+	bb_free(path);
+	return result;
 }
 
 // The folders of the user: where a program keeps its settings, data and cache. A program
@@ -432,6 +458,18 @@ static const char* bb_ram_size(void)
 
 const char* bb_renderer_name(void); // graphics_backend.cpp
 
+// An environment variable that holds a path, as a name of the program. NULL if it is not set.
+static const char* bb_env_path(const char* variable)
+{
+	char* value = bb_name_getenv(variable);
+	if (!value) {
+		return NULL;
+	}
+	const char* result = bb_copy_system_path(value, strlen(value));
+	bb_free(value);
+	return result;
+}
+
 // SystemProperty$(name): tempdir, appdir, appfile (the executable of the program), windowsdir and systemdir, the folders of the user (homedir, configdir, datadir,
 // cachedir), cpu, os and ram for the machine, runtime and timestamp for the build, and renderer for what draws. Off Windows there is no such thing as the Windows
 // folder, so windowsdir is where the system keeps its configuration (/etc/ or /System/ on macOS) and systemdir is
@@ -441,14 +479,11 @@ const char* bb_system_property(const char* name)
 	const char* wanted = bb_s(name);
 	const char* value  = NULL;
 	if (!strcmp(wanted, "tempdir") || !strcmp(wanted, "TEMPDIR")) {
-		value = getenv("TEMP");
-		if (!value) {
-			value = getenv("TMPDIR");
+		const char* found = bb_env_path("TEMP");
+		if (!found) {
+			found = bb_env_path("TMPDIR");
 		}
-		if (!value) {
-			value = "/tmp";
-		}
-		return bb_copy_system_path(value, strlen(value));
+		return found ? found : bb_copy_system_path("/tmp", 4);
 	} else if (!strcmp(wanted, "appdir") || !strcmp(wanted, "APPDIR")) {
 		return bb_app_dir();
 	} else if (!strcmp(wanted, "appfile") || !strcmp(wanted, "APPFILE")) {
@@ -475,7 +510,10 @@ const char* bb_system_property(const char* name)
 		value = bb_renderer_name();
 	} else if (!strcmp(wanted, "windowsdir") || !strcmp(wanted, "WINDOWSDIR")) {
 #if defined(_WIN32)
-		value = getenv("SystemRoot");
+		const char* found = bb_env_path("SystemRoot");
+		if (found) {
+			return found;
+		}
 #elif defined(__APPLE__)
 		value = "/System/";
 #else
@@ -483,12 +521,18 @@ const char* bb_system_property(const char* name)
 #endif
 	} else if (!strcmp(wanted, "systemdir") || !strcmp(wanted, "SYSTEMDIR")) {
 #if defined(_WIN32)
-		char system[MAX_PATH];
-		UINT length = GetSystemDirectoryA(system, sizeof(system));
-		if (length && (length < sizeof(system))) {
-			return bb_copy_system_path(system, length);
+		wchar_t system[MAX_PATH];
+		UINT    length = GetSystemDirectoryW(system, MAX_PATH);
+		if (length && (length < MAX_PATH)) {
+			char*       path   = bb_name_from_wide(system, (int)length);
+			const char* result = bb_copy_system_path(path, strlen(path));
+			bb_free(path);
+			return result;
 		}
-		value = getenv("SystemRoot");
+		const char* found = bb_env_path("SystemRoot");
+		if (found) {
+			return found;
+		}
 #elif defined(__APPLE__)
 		value = "/System/Library/";
 #else
@@ -504,9 +548,11 @@ const char* bb_get_env(const char* name)
 {
 	const char* wanted = bb_s(name);
 	char*       key    = bb_program_to_system(wanted, strlen(wanted));
-	const char* value  = getenv(key);
+	char*       value  = bb_name_getenv(key);
 	bb_free(key);
-	return bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
+	const char* result = bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
+	bb_free(value);
+	return result;
 }
 
 // SetEnv name, value: sets an environment variable for this program and what it starts.
@@ -522,11 +568,7 @@ void bb_set_env(const char* name, const char* value)
 	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
 	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
 	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));
-#if defined(_WIN32)
-	_putenv_s(key, text);
-#else
-	setenv(key, text, 1);
-#endif
+	bb_name_setenv(key, text);
 	bb_free(key);
 	bb_free(text);
 }
@@ -585,7 +627,7 @@ int32_t bb_exec_file(const char* command)
 {
 	fflush(stdout);
 	char* line   = bb_program_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_program_to_system).
-	int   result = system(line);
+	int   result = bb_name_system(line);
 	bb_free(line);
 	return result == 0 ? 1 : 0;
 }
