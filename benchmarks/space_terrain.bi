@@ -279,7 +279,8 @@ Function TeBuild(n.TeNode)
 					c# = BenchRnd(0, 1)
 					If c < 0.12 Then k = 3 Else If c < 0.16 Then k = 4
 				EndIf
-				If k >= 0 And k < 3 And SpHidden("trees") Then k = -1
+				If k >= 0 And k < 3 And SpHidden("near-trees") Then k = -1
+				If k >= 3 And SpHidden("bushes") Then k = -1
 				If k >= 0 Then
 					e = CopyEntity(TeTree(k, lod), n\mesh)
 					PositionEntity e, x, h - 0.5, z, True
@@ -330,7 +331,7 @@ Function TeBuild(n.TeNode)
 				h# = TeHeight(x, z)
 				If h > 8 And h < 1400 Then
 					ht# = BenchRnd(16, 26)
-					If SpHidden("cards") = False Then
+					If SpHidden("far-forest") = False Then
 						TeCross fs, x, h - 1, z, ht * 0.6, ht, BenchRnd(0, 180), 70, 115, 60
 						te_cards = te_cards + 1
 					EndIf
