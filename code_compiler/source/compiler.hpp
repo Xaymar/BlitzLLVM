@@ -131,6 +131,7 @@ namespace blitz {
 		size_t                               _counter;
 		size_t                               _warnings;
 		size_t                               _warning_errors = 0;
+		size_t                               _forbidden      = 0;
 		std::set<std::string>                _called; // Lower case names of the functions that are called.
 
 		// The code of the function that is being made. Unlike a stream it can be taken and put back without copying, which keeps the
@@ -346,10 +347,14 @@ namespace blitz {
 		/** Number of warnings that were errors (-Werror), which makes the compilation fail. */
 		size_t warning_errors() const;
 
+		/** Number of errors of modern features that replace a warning (forbid()), which makes the compilation fail. */
+		size_t forbidden() const;
+
 		private:
 		// Errors and warnings
 		blitz::error err(ast::location const& where, std::string const& reason) const;
 		void         warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
+		void         forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
 		void               refuse_array(std::string const& name, ast::location const& where);
 		static std::string declaration_suffix(blitz::types::type t, std::string const& sname);
 		void         warn_short_notations(std::vector<ast::short_notation> const& notations);

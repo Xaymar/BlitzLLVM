@@ -50,6 +50,24 @@ size_t blitz::compiler::warning_errors() const
 	return _warning_errors;
 }
 
+size_t blitz::compiler::forbidden() const
+{
+	return _forbidden;
+}
+
+// A modern feature that turns the warning `name` into an error, which no -W option or warning pragma can turn off or down. Unlike err()
+// the compilation goes on, so that every one is reported at once and blitz-tidy and the language server still get the fixes of the
+// warning; blitzcc fails once everything was checked.
+void blitz::compiler::forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
+{
+	_forbidden++;
+	findings.push_back(finding{ name, where, reason, notice, std::move(edits), detail, true });
+	if (silent) {
+		return;
+	}
+	std::cerr << blitz::diagnostic(where.file ? *where.file : std::filesystem::path("<unknown>"), where.line, where.column, "error", reason + " [" + feature + "]", where.length, notice) << std::endl;
+}
+
 void blitz::compiler::warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
 {
 	auto const& settings = warnings_at(where);

@@ -42,6 +42,7 @@ namespace blitz {
 		std::string   notice; // What the compiler suggests.
 		std::vector<edit> edits; // Empty if the compiler doesn't know the fix.
 		std::string       detail; // Extra data for the fix, such as the declaration for implicit-variable.
+		bool              error = false; // A modern feature (such as forbid-real-loop-counters) makes it an error, whatever the warning settings say.
 	};
 
 	/** The warning with this name, throws std::runtime_error if there is none. */

@@ -970,6 +970,13 @@ static int compiler_main(int argc, char** argv)
 			compiler.source_dir   = std::filesystem::absolute(opt.input).parent_path().generic_string();
 			ir         = compiler.generate(*program);
 			compatible = compiler.compatibility;
+			if (compiler.forbidden() > 0) {
+				// The errors were printed already.
+				if (!opt.very_quiet) {
+					std::cerr << "error: " << compiler.forbidden() << " error(s) of modern mode." << std::endl;
+				}
+				return 1;
+			}
 			if (compiler.warning_errors() > 0) {
 				// The warnings were printed as errors already.
 				if (!opt.very_quiet) {
