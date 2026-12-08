@@ -32,6 +32,7 @@
 #include <vector>
 #include "path.h"
 #include "system_names.h"
+#include "mapped_file.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
@@ -362,33 +363,22 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 	if (parent && !get_entity(parent)) {
 		bb_runtime_error("LoadBSP: the parent does not exist.");
 	}
-	FILE* f = file ? bb_name_fopen(bb_native_path(file), "rb") : nullptr;
-	if (!f) {
+	bb_mapped_file_scope mapped; // The level is read where it is mapped, see mapped_file.h.
+	if (!file || !mapped.open(bb_native_path(file))) {
 		return 0;
 	}
-	fseek(f, 0, SEEK_END);
-	long size = ftell(f);
-	fseek(f, 0, SEEK_SET);
-	if ((size < long(sizeof(header))) || (size > 512L * 1024 * 1024)) {
-		fclose(f);
+	size_t size = mapped.size();
+	if ((size < sizeof(header)) || (size > size_t(512) * 1024 * 1024)) {
 		return 0;
 	}
-	uint8_t* data = static_cast<uint8_t*>(bb_malloc(size_t(size)));
-	if (fread(data, 1, size_t(size), f) != size_t(size)) {
-		bb_free(data);
-		fclose(f);
-		return 0;
-	}
-	fclose(f);
+	const uint8_t* data = mapped.data();
 
 	header const& h = *reinterpret_cast<header const*>(data);
 	if ((h.magic != 0x50534249u) || (h.version != 46)) {
-		bb_free(data);
 		return 0;
 	}
 	for (int i = 0; i < 17; i++) {
-		if (!in_file(h.lumps[i], size_t(size))) {
-			bb_free(data);
+		if (!in_file(h.lumps[i], size)) {
 			return 0;
 		}
 	}
@@ -553,7 +543,6 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 	bb_free(handle_of_texture);
 	bb_free(tried);
 	bb_free(directory);
-	bb_free(data);
 	return handle;
 }
 
