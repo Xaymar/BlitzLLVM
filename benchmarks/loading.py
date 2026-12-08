@@ -6,10 +6,14 @@
 Builds benchmarks/loading.bb, makes the pictures it loads, and runs it once with blocking loads and once with loading on
 other threads (BlitzLLVM only), a few times each, and prints the median of every step.
 
-    python3 benchmarks/loading.py [--textures N] [--picture PIXELS] [--work N] [--runs N] [--label NAME] [common options, see --help]
+    python3 benchmarks/loading.py [--textures N] [--picture PIXELS] [--format png|bmp|dds] [--work N] [--runs N] [--unmapped]
+                                  [--label NAME] [common options, see --help]
 
 The pictures are noise made by a fixed generator, so they do not compress and their decoding is real work, and they are the
-same on every run. With the original Blitz3D only the blocking run is made. Without a display it runs under xvfb-run, which
+same on every run. --format bmp (uncompressed) and dds (BC1 blocks with all mip levels, which go to the GPU as they are) need
+next to no decoding, so reading the files is a larger part of their time. --unmapped adds a blocking run with
+BLITZLLVM_MAPPED_FILES=0, which reads every file into memory instead of mapping it (BlitzLLVM only). With the original Blitz3D only
+the blocking run is made. Without a display it runs under xvfb-run, which
 with Mesa means llvmpipe.
 """
 import os
@@ -37,6 +41,43 @@ def png(path, size, seed):
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 1)) + chunk(b"IEND", b""))
 
 
+def bmp(path, size, seed):
+    """An uncompressed 24-bit BMP of noise."""
+    state = seed * 2654435761 % 2**32 or 1
+    stride = (size * 3 + 3) & ~3
+    pixels = bytearray(stride * size)
+    for i in range(0, len(pixels) - 3, 4):
+        state = (state * 1664525 + 1013904223) % 2**32
+        pixels[i:i + 4] = state.to_bytes(4, "little")
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, size, size, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    with open(path, "wb") as f:
+        f.write(header + pixels)
+
+
+def dds(path, size, seed):
+    """A DDS of BC1 blocks of noise with every mip level, which the runtime uploads without decoding."""
+    state = seed * 2654435761 % 2**32 or 1
+    levels = 0
+    blocks = bytearray()
+    side = size
+    while True:
+        count = max(1, (side + 3) // 4) ** 2
+        level = bytearray(count * 8)
+        for i in range(0, len(level), 4):
+            state = (state * 1664525 + 1013904223) % 2**32
+            level[i:i + 4] = state.to_bytes(4, "little")
+        blocks += level
+        levels += 1
+        if side == 1:
+            break
+        side //= 2
+    pixel_format = struct.pack("<II4sIIIII", 32, 0x4, b"DXT1", 0, 0, 0, 0, 0)
+    header = struct.pack("<IIIIIII", 124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x20000 | 0x80000, size, size, max(1, (size + 3) // 4) * 8, 0, levels)
+    header += b"\0" * 44 + pixel_format + struct.pack("<IIIII", 0x1000 | 0x8 | 0x400000, 0, 0, 0, 0)
+    with open(path, "wb") as f:
+        f.write(b"DDS " + header + blocks)
+
+
 def main():
     runner = benchutil.Runner("loading", __doc__, size="320x180")
     p = runner.parser
@@ -46,19 +87,27 @@ def main():
     p.add_argument("--flip-every", type=int, default=0, help="show a frame every this many iterations of the work, as a loading screen does")
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--flags", type=int, default=9)
+    p.add_argument("--format", choices=("png", "bmp", "dds"), default="png", help="file format of the pictures (default %(default)s)")
+    p.add_argument("--unmapped", action="store_true", help="add a blocking run that reads the files instead of mapping them (BlitzLLVM only)")
     args = runner.parse()
     if args.quick:
         args.textures, args.runs = 8, 1
     with tempfile.TemporaryDirectory() as directory:
+        make = {"png": png, "bmp": bmp, "dds": dds}[args.format]
         for i in range(args.textures):
-            png(os.path.join(directory, "tex%d.png" % i), args.picture, i + 1)
+            make(os.path.join(directory, "tex%d.%s" % (i, args.format)), args.picture, i + 1)
         program = runner.build(directory)
-        print("%d pictures of %dx%d, %d runs each, %s" % (args.textures, args.picture, args.picture, args.runs, runner.version or "unknown compiler"))
+        print("%d %s pictures of %dx%d, %d runs each, %s" % (args.textures, args.format, args.picture, args.picture, args.runs, runner.version or "unknown compiler"))
         print("%-10s %10s %10s %10s %10s" % ("mode", "load ms", "work ms", "use ms", "total ms"))
-        for mode in (["blocking", "async"] if runner.llvm else ["blocking"]):
+        modes = ["blocking", "async"] if runner.llvm else ["blocking"]
+        if runner.llvm and args.unmapped:
+            modes.insert(1, "unmapped")
+        for mode in modes:
             results = []
             for run in range(args.runs + 1):
-                values = runner.execute(program, directory, dict(BENCH_TEXTURES=args.textures, BENCH_WORK=args.work, BENCH_FLIP_EVERY=args.flip_every, BENCH_FLAGS=args.flags, BENCH_DIR=directory, BENCH_ASYNC=1 if mode == "async" else 0))
+                env = dict(BENCH_TEXTURES=args.textures, BENCH_WORK=args.work, BENCH_FLIP_EVERY=args.flip_every, BENCH_FLAGS=args.flags, BENCH_DIR=directory,
+                           BENCH_EXT=args.format, BENCH_ASYNC=1 if mode == "async" else 0, BLITZLLVM_MAPPED_FILES=0 if mode == "unmapped" else 1)
+                values = runner.execute(program, directory, env)
                 if run == 0:
                     continue  # The first run warms the file cache.
                 results.append(dict(values))
