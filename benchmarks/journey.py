@@ -91,9 +91,9 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
                 if key + "tris" in v:
                     parts += ["%.1fM tris" % (v[key + "tris"] / 1e6), "%d draws" % v[key + "draws"]]
                 # Frame before / this frame.
-                for name in ("drains", "blocks", "freed", "pipes", "present", "vram"):
+                for name in ("drains", "blocks", "freed", "pipes", "present", "vram", "submit", "idle"):
                     if key + name in v:
-                        parts.append(("%s %.1f/%.1f" if name == "present" else "%s left %.0f/%.0f MB" if name == "vram" else "%s %g/%g") % (name, v.get(key + name + "b", 0), v[key + name]))
+                        parts.append(("%s %.1f/%.1f" if name in ("present", "submit") else "gpu %s %.1f/%.1f" if name == "idle" else "%s left %.0f/%.0f MB" if name == "vram" else "%s %g/%g") % (name, v.get(key + name + "b", 0), v[key + name]))
                 text += " (" + ", ".join(parts) + ")"
             slow.append(text)
         if slow:

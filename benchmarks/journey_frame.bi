@@ -52,7 +52,7 @@ Dim JourneySorted#(BenchFrames - 1)
 Dim JourneyUpd#(BenchFrames - 1), JourneyRw#(BenchFrames - 1), JourneyWait#(BenchFrames - 1), JourneyGpu#(BenchFrames - 1)
 Dim JourneyTris#(BenchFrames - 1), JourneyDraws(BenchFrames - 1)
 ; With profiling, what can hold up the GPU per frame: drains, memory blocks taken and given back, pipelines built, vkQueuePresentKHR (ms).
-Dim JourneyVram#(BenchFrames - 1)
+Dim JourneyVram#(BenchFrames - 1), JourneySubmit#(BenchFrames - 1), JourneyIdle#(BenchFrames - 1)
 Dim JourneyDrains(BenchFrames - 1), JourneyBlocks(BenchFrames - 1), JourneyFreed(BenchFrames - 1), JourneyPipes(BenchFrames - 1), JourneyPresent#(BenchFrames - 1)
 Global JourneyFrameFile = 0
 Global JourneyScoreLog# = 0
@@ -168,12 +168,13 @@ Function JourneyRunSegment$(segment)
 				JourneyFreed(frame - warmup) = BenchProfile("memory freed") : JourneyPipes(frame - warmup) = BenchProfile("pipelines built")
 				JourneyPresent(frame - warmup) = BenchProfile("vkQueuePresentKHR")
 				JourneyVram(frame - warmup) = Float(AvailVidMem64()) / 1048576.0
+				JourneySubmit(frame - warmup) = BenchProfile("vkQueueSubmit")
 				waiting = waiting + JourneyWait(frame - warmup)
 			EndIf
 		EndIf
 		seen = BenchGpuSeen
 		BenchGpuSample frame
-		If BenchGpuSeen > seen And seen >= warmup And seen < warmup + BenchFrames Then JourneyGpu(seen - warmup) = BenchProfile("gpu frame")
+		If BenchGpuSeen > seen And seen >= warmup And seen < warmup + BenchFrames Then JourneyGpu(seen - warmup) = BenchProfile("gpu frame") : JourneyIdle(seen - warmup) = BenchProfile("gpu idle")
 	Next
 
 	; With profiling the final picture is drawn again (untimed) until the GPU times of all timed frames are back, at most 10 seconds.
@@ -264,6 +265,8 @@ Function JourneyRunSegment$(segment)
 				r$ = r$ + " slow" + k + "_freedb=" + JourneyFreed(prev) + " slow" + k + "_freed=" + JourneyFreed(worst) + " slow" + k + "_pipesb=" + JourneyPipes(prev) + " slow" + k + "_pipes=" + JourneyPipes(worst)
 				r$ = r$ + " slow" + k + "_presentb=" + JourneyPresent(prev) + " slow" + k + "_present=" + JourneyPresent(worst)
 				r$ = r$ + " slow" + k + "_vramb=" + JourneyVram(prev) + " slow" + k + "_vram=" + JourneyVram(worst)
+				r$ = r$ + " slow" + k + "_submitb=" + JourneySubmit(prev) + " slow" + k + "_submit=" + JourneySubmit(worst)
+				r$ = r$ + " slow" + k + "_idleb=" + JourneyIdle(prev) + " slow" + k + "_idle=" + JourneyIdle(worst)
 			EndIf
 			JourneyTimes(worst) = -1 - JourneyTimes(worst)
 		EndIf
