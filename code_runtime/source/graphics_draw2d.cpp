@@ -30,6 +30,7 @@ namespace bb::gfx {
 		int       height = 8;
 		int       style  = 0; // 1 bold, 2 italic, 4 underline
 		ttf_font* ttf    = nullptr;
+		int       fallback = 0; // SetFontFallback: the font that the characters this one lacks come from.
 	};
 	static bb::buffer<font_entry> font_table;
 
@@ -460,6 +461,44 @@ void bb_free_font(int32_t handle)
 	if (g.font == handle) {
 		g.font = 0;
 	}
+	// Fonts that fell back on this one have no fallback any more.
+	for (uint32_t i = 0; i < font_table.size; i++) {
+		if (font_table[i].used && (font_table[i].fallback == handle)) {
+			font_table[i].fallback = 0;
+			if (font_table[i].ttf) {
+				ttf_set_fallback(font_table[i].ttf, nullptr);
+			}
+		}
+	}
+}
+
+// SetFontFallback font, fallback: the characters that the file of a font lacks are drawn with the fallback font instead of as
+// '?', such as a font for Japanese or emoji behind a Latin one. The fallback can have a fallback of its own. 0 removes it. Fonts
+// that are not TrueType fonts of the system (the built-in bitmap font) have no fallback.
+void bb_set_font_fallback(int32_t handle, int32_t fallback)
+{
+	font_entry* f = font_of(handle);
+	if (!f) {
+		bb_runtime_error("SetFontFallback: the font does not exist.");
+	}
+	font_entry* other = fallback ? font_of(fallback) : nullptr;
+	if (fallback && !other) {
+		bb_runtime_error("SetFontFallback: the fallback font does not exist.");
+	}
+	f->fallback = fallback;
+	if (f->ttf) {
+		ttf_set_fallback(f->ttf, (other && (fallback != handle)) ? other->ttf : nullptr);
+	}
+}
+
+// GetFontFallback(font): the fallback font that SetFontFallback set, or 0.
+int32_t bb_get_font_fallback(int32_t handle)
+{
+	font_entry* f = font_of(handle);
+	if (!f) {
+		bb_runtime_error("GetFontFallback: the font does not exist.");
+	}
+	return f->fallback;
 }
 
 // The width of every character of the built-in font, which has a fixed pitch, and the height of a line.
