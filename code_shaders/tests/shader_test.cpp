@@ -78,6 +78,7 @@ namespace {
 		{ "oit_resolve.bbs", 'f', "#define BB_SLOTS 8\n" },
 		{ "oit_layer.bbs", 'f', "#define BB_BINDING 5\n" },
 		{ "oit_layer.bbs", 'f', "#define BB_BINDING 0\n" },
+		{ "clear.bbs", 'f', nullptr },
 		{ "smaa.bbs", 'v', "#define BB_PASS 0\n" },
 		{ "smaa.bbs", 'f', "#define BB_PASS 0\n" },
 		{ "smaa.bbs", 'v', "#define BB_PASS 1\n" },

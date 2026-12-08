@@ -85,6 +85,12 @@ namespace bb::scene {
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what);
 	/** SetEntityBlendColor and SetBrushBlendColor: red, green, blue and alpha from 0 to 255 as bytes. */
 	uint32_t blend_color_of(float r, float g, float b, float a);
+	/** A value of a part of a render state (SetEntityDepthTest and the like) that has to be from low to high, or a runtime error naming what and name. */
+	int8_t   render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name);
+	/** SetEntityDepthBias / SetBrushDepthBias into a render state: a slope of 0 is the bias. */
+	void     set_render_state_bias(render_state& state, float bias, float slope);
+	/** GetEntityDepthBias / GetBrushDepthBias of a render state: the bias, or the slope with slope not 0; 0 if none was set. */
+	float    render_state_bias(render_state const& state, int32_t slope);
 } // namespace bb::scene
 
 namespace bb {
@@ -155,6 +161,14 @@ int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha);
 int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha);
 int32_t bb_get_entity_blend_op(int32_t handle);
 int32_t bb_get_entity_blend_color(int32_t handle);
+void bb_set_entity_depth_test(int32_t handle, int32_t compare);
+int32_t bb_get_entity_depth_test(int32_t handle);
+void bb_set_entity_depth_write(int32_t handle, int32_t mode);
+int32_t bb_get_entity_depth_write(int32_t handle);
+void bb_set_entity_depth_bias(int32_t handle, float bias, float slope);
+float bb_get_entity_depth_bias(int32_t handle, int32_t slope);
+void bb_set_entity_cull(int32_t handle, int32_t mode);
+int32_t bb_get_entity_cull(int32_t handle);
 void bb_entity_shininess(int32_t handle, float shininess);
 void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);
 float bb_delta_yaw(int32_t handle, int32_t target);
@@ -247,6 +261,14 @@ int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha);
 int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha);
 int32_t bb_get_brush_blend_op(int32_t handle);
 int32_t bb_get_brush_blend_color(int32_t handle);
+void bb_set_brush_depth_test(int32_t handle, int32_t compare);
+int32_t bb_get_brush_depth_test(int32_t handle);
+void bb_set_brush_depth_write(int32_t handle, int32_t mode);
+int32_t bb_get_brush_depth_write(int32_t handle);
+void bb_set_brush_depth_bias(int32_t handle, float bias, float slope);
+float bb_get_brush_depth_bias(int32_t handle, int32_t slope);
+void bb_set_brush_cull(int32_t handle, int32_t mode);
+int32_t bb_get_brush_cull(int32_t handle);
 void bb_brush_fx(int32_t handle, int32_t fx);
 void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
 int32_t bb_get_brush_texture(int32_t handle, int32_t index);

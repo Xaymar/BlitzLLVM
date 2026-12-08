@@ -407,7 +407,7 @@ namespace {
 			}
 		}
 		out.blend     = (b.blend == 3 || b.blend == 2) ? b.blend : 0;
-		out.fx        = b.fx;
+		out.fx        = int16_t(b.fx);
 		return true;
 	}
 

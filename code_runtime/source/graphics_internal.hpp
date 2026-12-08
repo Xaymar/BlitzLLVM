@@ -623,8 +623,9 @@ namespace bb::gfx {
 		uintptr_t   texture_set; // What the handle is bound as (its descriptor set), which is what draws are grouped by: handles that share one are the same state.
 		uint32_t    layer_group; // The textures of the layers after the first as a group (the number plus 1 of an entry of the groups of layers), 0 if there are none. Draws with another group are another state.
 		bb::rhi::pipeline pipeline;
-		bool        cull, depth_test, depth_write;
-		bb::rhi::compare depth_compare; // Of the depth test, for the backend (the depth is reversed, so the usual one is greater_equal).
+		uint8_t     cull;       // 0 none, 1 the back faces, 2 the front faces (as seen without a mirror).
+		bool        depth_test, depth_write;
+		bb::rhi::compare depth_compare; // Of the depth test, for the backend (the depth is reversed): SetEntityDepthTest, or the camera's.
 		bool        uses_color; // The pipeline blends with the blend color (a custom blend), which is blend_color.
 		float       depth;      // Distance in front of the camera of the entity, which orders what is see-through.
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
@@ -632,7 +633,7 @@ namespace bb::gfx {
 		vector4       screen;  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
-		float       bias, slope; // The depth bias, for the backend (steps toward the camera, and times the slope); 0 for none.
+		float       bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
 	};
 
 
@@ -643,6 +644,8 @@ namespace bb::gfx {
 		bool     clear_color, clear_depth;
 		bool     stencil, clear_stencil; // SetCameraStencil: the depth buffer has stencil; SetCameraStencilClear: it is cleared to stencil_value first.
 		uint8_t  stencil_value;
+		uint8_t  channels;    // SetCameraChannels: the colors that are drawn and cleared (bits 0 to 3 red, green, blue, alpha).
+		float    depth_value; // SetCameraClsDepth: what the depth is cleared to, for the backend (1 at the near plane).
 		bool     reflected; // Seen in a mirror, which turns the triangles around.
 		vector4    color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
