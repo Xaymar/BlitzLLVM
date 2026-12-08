@@ -659,9 +659,10 @@ namespace {
 	struct profile_counters {
 		Uint64 time;
 		Uint64 ticks[bb::PROFILE_COUNT];
-		Uint64 wait, submit, present;
-		double pass[5];
-		int    submits, overlap;
+		Uint64   wait, submit, present;
+		double   pass[5];
+		int      submits, overlap;
+		uint32_t events[bb::PROFILE_EVENTS];
 	};
 
 	profile_counters profile_now()
@@ -679,6 +680,9 @@ namespace {
 		}
 		now.submits = profile_submits;
 		now.overlap = profile_overlap;
+		for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
+			now.events[i] = bb::profile_events[i].load(std::memory_order_relaxed);
+		}
 		return now;
 	}
 
@@ -722,6 +726,10 @@ namespace {
 				values[at++] = (now.pass[i] - last_frame.pass[i]) * 1e-6;
 			}
 			values[at++] = profile_ms(now.submit - last_frame.submit);
+			values[at++] = profile_ms(now.present - last_frame.present);
+			for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
+				values[at++] = double(now.events[i] - last_frame.events[i]);
+			}
 			bb::profile_set_last_frame(bb::profile_frame, values);
 			// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
 			if (bb::profile_slow_ms > 0.0 && values[0] >= bb::profile_slow_ms) {
@@ -736,6 +744,12 @@ namespace {
 					}
 				}
 				bb::profile_print(" waiting for the GPU %.1f", values[1 + bb::PROFILE_COUNT]);
+				const double* events = values + bb::PROFILE_ITEMS - bb::PROFILE_EVENTS;
+				for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
+					if (events[i] > 0.0) {
+						bb::profile_print(", %s %d", bb::profile_event_names[i], int(events[i]));
+					}
+				}
 				for (int i = 0; i < bb::profile_section_count(); i++) {
 					if (bb::profile_section_last(i) >= 0.5) {
 						bb::profile_print(", %s %.1f", bb::profile_section_key(i), bb::profile_section_last(i));
@@ -747,7 +761,7 @@ namespace {
 			// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
 			if (slow_follow > 0) {
 				const double* gpu = values + 2 + bb::PROFILE_COUNT;
-				bb::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5]);
+				bb::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6]);
 				slow_follow--;
 			}
 		}

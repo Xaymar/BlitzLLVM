@@ -69,7 +69,7 @@ fps: 497, submits: 497, waiting: 12.4 ms
 * A large `waiting` means the program is limited by the GPU. The GPU passes come back a frame or two late and run next to the CPU, so they do not add up with the CPU timers.
 * If the program is vsynced (`Flip 1`), `Flip` contains the wait for the display and `fps` is the refresh rate. Use `Flip 2` or `Flip 0` to measure how fast it can go, see [Flip](Flip#flip-2).
 
-A single slow frame disappears in these totals. [ProfileSlow](ProfileSlow) `milliseconds` lists such frames one by one with where their time went. Only timers of at least 0.5 ms are listed.
+A single slow frame disappears in these totals. [ProfileSlow](ProfileSlow) `milliseconds` lists such frames one by one with where their time went. Only timers of at least 0.5 ms are listed. After the wait for the GPU it counts what can hold up the GPU itself, which its own timers do not see: `gpu drains` (the program waited until the GPU had done everything, such as for [LockBuffer](LockBuffer) on a texture or a freed texture), `memory blocks` and `memory freed` (video memory taken from or given back to the driver, which the operating system may have to page in first) and `pipelines built`. A slow frame that mostly waits for the GPU while the GPU passes stay short points at one of these.
 
 To use the numbers inside the program, use `ProfileValue` with the names from `ProfileItemName`, for example `ProfileValue("RenderWorld: draws")`.
 
