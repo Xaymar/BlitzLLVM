@@ -16,7 +16,7 @@ Const BB_BLEND_ALPHA = 1
 Const BB_BLEND_MULTIPLY = 2
 Const BB_BLEND_ADD = 3
 
-; The factors of EntityCustomBlend and BrushCustomBlend (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13).
+; The factors of SetEntityBlend and SetBrushBlend (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13).
 Const BB_BLEND_FACTOR_DEFAULT = 0         ; What the alpha blend uses: source alpha as the source, 1 - source alpha as the destination; for the alpha factors, the color factor
 Const BB_BLEND_FACTOR_ZERO = 1
 Const BB_BLEND_FACTOR_ONE = 2
@@ -29,10 +29,10 @@ Const BB_BLEND_FACTOR_INV_DEST_ALPHA = 8
 Const BB_BLEND_FACTOR_DEST_COLOR = 9
 Const BB_BLEND_FACTOR_INV_DEST_COLOR = 10
 Const BB_BLEND_FACTOR_SRC_ALPHA_SAT = 11   ; The smaller of source alpha and 1 - destination alpha (1 for the alpha)
-Const BB_BLEND_FACTOR_BLEND_COLOR = 14     ; EntityCustomBlendColor / BrushCustomBlendColor
+Const BB_BLEND_FACTOR_BLEND_COLOR = 14     ; SetEntityBlendColor / SetBrushBlendColor
 Const BB_BLEND_FACTOR_INV_BLEND_COLOR = 15
 
-; The operations of EntityCustomBlend and BrushCustomBlend (D3D11_BLEND_OP).
+; The operations of SetEntityBlend and SetBrushBlend (D3D11_BLEND_OP).
 Const BB_BLEND_OP_DEFAULT = 0          ; Add
 Const BB_BLEND_OP_ADD = 1              ; source * source factor + destination * destination factor
 Const BB_BLEND_OP_SUBTRACT = 2         ; source * source factor - destination * destination factor

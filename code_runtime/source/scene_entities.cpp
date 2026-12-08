@@ -1135,9 +1135,9 @@ void bb_entity_blend(int32_t handle, int32_t blend)
 	e->blend_set = true;
 }
 
-void bb_entity_custom_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
+void bb_set_entity_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
 {
-	const char*   what   = "EntityCustomBlend";
+	const char*   what   = "SetEntityBlend";
 	entity*       e      = need(handle, what);
 	const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 	// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
@@ -1145,11 +1145,38 @@ void bb_entity_custom_blend(int32_t handle, int32_t source, int32_t destination,
 	e->blend_set = custom != 0;
 }
 
-void bb_entity_custom_blend_color(int32_t handle, float r, float g, float b, float a)
+void bb_set_entity_blend_color(int32_t handle, float r, float g, float b, float a)
 {
-	entity* e      = need(handle, "EntityCustomBlendColor");
+	entity* e      = need(handle, "SetEntityBlendColor");
 	e->blend_color = blend_color_of(r, g, b, a);
 	e->overrides |= 16;
+}
+
+// The parts of the custom blend of an entity (SetEntityBlend), -1 without one.
+int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha)
+{
+	const entity* e = need(handle, "GetEntityBlendSource");
+	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 12 : 0) : -1;
+}
+
+int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha)
+{
+	const entity* e = need(handle, "GetEntityBlendDestination");
+	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 16 : 4) : -1;
+}
+
+int32_t bb_get_entity_blend_op(int32_t handle)
+{
+	const entity* e = need(handle, "GetEntityBlendOp");
+	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, 8) : -1;
+}
+
+// The blend color of an entity as alpha, red, green and blue bytes from the high bits, -1 if it has none of its own (which is also
+// white with an alpha of 255, the color it starts with).
+int32_t bb_get_entity_blend_color(int32_t handle)
+{
+	const entity* e = need(handle, "GetEntityBlendColor");
+	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
 }
 
 void bb_entity_shininess(int32_t handle, float shininess)

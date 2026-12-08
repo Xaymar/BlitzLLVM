@@ -20,7 +20,7 @@ The color on the screen becomes `source * source factor + destination * destinat
 | 10 | 1 - destination color | `BB_BLEND_FACTOR_INV_DEST_COLOR` |
 | 11 | the smaller of source alpha and 1 - destination alpha (1 for the alpha) | `BB_BLEND_FACTOR_SRC_ALPHA_SAT` |
 | 12, 13 | not factors (the numbers follow Direct3D 11's `D3D11_BLEND`) | |
-| 14 | the blend color of [EntityCustomBlendColor](EntityCustomBlendColor) | `BB_BLEND_FACTOR_BLEND_COLOR` |
+| 14 | the blend color of [SetEntityBlendColor](SetEntityBlendColor) | `BB_BLEND_FACTOR_BLEND_COLOR` |
 | 15 | 1 - the blend color | `BB_BLEND_FACTOR_INV_BLEND_COLOR` |
 
 | Number | Operation | Constant |
@@ -48,11 +48,11 @@ An entity with a custom blend is see-through like one with [EntityBlend](EntityB
 Include "<entity.bb>"
 
 ; Screen blending: brightens what is behind without ever going past white.
-EntityCustomBlend glow, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_INV_SRC_COLOR, BB_BLEND_OP_ADD
+SetEntityBlend glow, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_INV_SRC_COLOR, BB_BLEND_OP_ADD
 
 ; Subtracts the color from what is behind: dark smoke, shadows that tint.
-EntityCustomBlend smoke, BB_BLEND_FACTOR_SRC_ALPHA, BB_BLEND_FACTOR_ONE, BB_BLEND_OP_REVERSE_SUBTRACT
+SetEntityBlend smoke, BB_BLEND_FACTOR_SRC_ALPHA, BB_BLEND_FACTOR_ONE, BB_BLEND_OP_REVERSE_SUBTRACT
 
 ; Premultiplied alpha that leaves the alpha of the target as it is.
-EntityCustomBlend sprite, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_INV_SRC_ALPHA, BB_BLEND_OP_ADD, BB_BLEND_FACTOR_ZERO, BB_BLEND_FACTOR_ONE
+SetEntityBlend sprite, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_INV_SRC_ALPHA, BB_BLEND_OP_ADD, BB_BLEND_FACTOR_ZERO, BB_BLEND_FACTOR_ONE
 ```

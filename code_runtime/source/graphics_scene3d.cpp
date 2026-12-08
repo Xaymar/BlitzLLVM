@@ -1591,7 +1591,7 @@ namespace bb::gfx {
 		return paint->blend;
 	}
 
-	// The blend color of a surface of an entity (EntityCustomBlendColor, BrushCustomBlendColor). Like everything else, what the entity
+	// The blend color of a surface of an entity (SetEntityBlendColor, SetBrushBlendColor). Like everything else, what the entity
 	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
 	static uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
 	{
