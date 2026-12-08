@@ -144,6 +144,23 @@ For i = StringLength(bad) To 1 Step -1
 Next
 CheckTrue "Invalid byte walk backwards", okbad
 CheckTrue "Invalid byte Len", StringLength(bad) = 121
+CheckS "Invalid byte Mid across it", StringMid(bad, 80, 3), "b" + Chr($A9) + "ü"
+; Long text that is valid UTF-8 is counted many bytes at once (see kernels_utf8.c): every length of character, around the blocks
+; of 16 and 32 bytes, has to give the characters that counting one at a time gives.
+Local mixed$ = "", parts$ = "", k
+For k = 1 To 50
+	mixed = mixed + part(k Mod 4) + String("z", k Mod 7)
+Next
+Local total = 0
+For k = 1 To 50
+	total = total + 1 + (k Mod 7)
+Next
+For i = 1 To total
+	parts = parts + StringMid(mixed, i, 1)
+Next
+CheckTrue "Mixed Len", StringLength(mixed) = total
+CheckS "Mixed walk puts the text together again", parts, mixed
+CheckS "Mixed Mid of many", StringMid(mixed, 3, 6) + StringMid(mixed, 9), StringMid(mixed, 3)
 
 ; ConvertString changes the bytes of a text from one encoding into another.
 w$ = ConvertString("Grüße €", "utf-8", "windows-1252")
