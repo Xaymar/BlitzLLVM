@@ -115,6 +115,48 @@ namespace bb::collision {
 	// Everything that can be collided with, by type.
 	buffer<int> by_type[1000];
 
+	// The handles of the entities that were given an EntityType, in order, so that UpdateWorld does not read every entity of the scene
+	// to find the few that collide. A handle is added when its entity gets a type (collision_entity_typed) and taken out by
+	// UpdateWorld when its entity is gone or has no type any more, so freeing many entities costs nothing here. A freed handle that a
+	// new entity with a type took over is in the list once, which in_colliders (by handle - 1) makes sure of.
+	buffer<int>     colliders;
+	buffer<uint8_t> in_colliders;
+
+	void add_collider(int handle)
+	{
+		while (in_colliders.size < uint32_t(handle)) {
+			in_colliders.push(0);
+		}
+		if (in_colliders[uint32_t(handle) - 1]) {
+			return;
+		}
+		in_colliders[uint32_t(handle) - 1] = 1;
+		// New entities almost always get the highest handle. One that took a freed handle goes where it belongs, as the entities collide
+		// in the order of their handles.
+		colliders.push(handle);
+		if ((colliders.size > 1) && (colliders[colliders.size - 2] > handle)) {
+			int* place = std::lower_bound(colliders.data, colliders.data + colliders.size - 1, handle);
+			memmove(place + 1, place, size_t(colliders.data + colliders.size - 1 - place) * sizeof(int));
+			*place = handle;
+		}
+	}
+
+	// Takes the handles out of colliders whose entities are gone or have no type any more.
+	void drop_stale_colliders()
+	{
+		uint32_t kept = 0;
+		for (uint32_t i = 0; i < colliders.size; i++) {
+			int     handle = colliders[i];
+			entity* e      = get_entity(handle);
+			if (e && (e->coll_type != 0)) {
+				colliders[kept++] = handle;
+			} else {
+				in_colliders[uint32_t(handle) - 1] = 0;
+			}
+		}
+		colliders.size = kept;
+	}
+
 	bool is_source(int type)
 	{
 		for (uint32_t r = 0; r < rules.size; r++) {
@@ -1347,9 +1389,11 @@ namespace bb::collision {
 		for (uint32_t r = 0; r < rules.size; r++) {
 			is_destination[rules[r].destination] = true;
 		}
-		for (int handle = 1; handle <= entity_count(); handle++) {
-			entity* e = get_entity(handle);
-			if (e && (e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
+		drop_stale_colliders();
+		for (uint32_t i = 0; i < colliders.size; i++) {
+			int     handle = colliders[i];
+			entity* e      = get_entity(handle);
+			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
 				by_type[e->coll_type].push(handle);
 			}
 		}
@@ -1357,18 +1401,16 @@ namespace bb::collision {
 
 		// All of the lists are emptied before anything is collided, as what one entity hits is also told to the one it hit, which
 		// may be an entity further down that would otherwise empty its list afterwards.
-		for (int handle = 1; handle <= entity_count() && handle <= int(contact_lists.size); handle++) {
-			entity* e = get_entity(handle);
-			if (e && (e->coll_type != 0)) {
+		for (uint32_t i = 0; i < colliders.size; i++) {
+			int handle = colliders[i];
+			if (handle <= int(contact_lists.size)) {
 				contact_lists[uint32_t(handle) - 1].contacts.clear();
 			}
 		}
 
-		for (int handle = 1; handle <= entity_count(); handle++) {
-			entity* e = get_entity(handle);
-			if (!e || (e->coll_type == 0)) {
-				continue;
-			}
+		for (uint32_t i = 0; i < colliders.size; i++) {
+			int     handle = colliders[i];
+			entity* e      = get_entity(handle);
 			if (!is_enabled(handle)) {
 				continue;
 			}
@@ -1394,6 +1436,11 @@ namespace bb::collision {
 } // namespace bb::collision
 
 using namespace bb::collision;
+
+void bb::collision_entity_typed(int handle)
+{
+	add_collider(handle);
+}
 
 void bb::collision_entity_destroyed(int handle)
 {
@@ -1451,6 +1498,9 @@ void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
 	}
 	e->coll_type = type;
 	rules_version++;
+	if (type != 0) {
+		add_collider(handle);
+	}
 	reset_movement(handle);
 	if (recursive) {
 		buffer<int> kids;
