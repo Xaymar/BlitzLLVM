@@ -120,6 +120,7 @@ namespace bb {
 	struct skin_data;
 	struct md2_state;
 	struct anim_node;
+	struct blend_state;
 
 	// Half precision floats (half.h), which is how vertex colors are kept and sent to the GPU.
 	constexpr uint16_t half_one = 0x3C00;
@@ -352,6 +353,9 @@ namespace bb {
 		// The surface was posed (by the bones of a skin, or the frames of an .md2 model) since its vertices were last worked out on the CPU: they are when something reads them
 		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
 		bool pose_pending = false;
+		// The weights of the blend shapes of the surface changed since they were last mixed into its vertices (see blend_shapes.hpp): they are
+		// when something reads them (realize_pose) or draws them (blend_flush).
+		bool blend_pending = false;
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
 		// software clipping of Direct3D 7 does. These are for that: whether the surface has such triangles (for the geometry_version
@@ -374,6 +378,8 @@ namespace bb {
 		// .md2 model that posed it, if it is one.
 		vector3    pose_box[2] = {};
 		md2_state* pose_md2    = nullptr;
+
+		blend_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (blend_shapes.hpp).
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
@@ -734,8 +740,11 @@ namespace bb {
 	}
 
 	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (animation.cpp), of an .md2 model
-	 *  from its frames (md2.cpp). Use realize_pose. */
+	 *  from its frames (md2.cpp), after mixing in the blend shapes whose weights changed. Use realize_pose. */
 	void pose_pending_vertices(surface& s);
+	/** Mixes the blend shapes of every surface whose weights changed into its vertices (blend_shapes.cpp). UpdateWorld and RenderWorld call it
+	 *  first, so that what they pose and draw is mixed. */
+	void blend_flush();
 
 	/**
 	 * Makes the vertices of a surface the ones of its last pose, before anything reads or changes them on the CPU. Posing a skinned mesh
@@ -746,7 +755,7 @@ namespace bb {
 	 */
 	inline void realize_pose(surface const& s)
 	{
-		if (s.pose_pending) [[unlikely]] {
+		if (s.pose_pending | s.blend_pending) [[unlikely]] {
 			pose_pending_vertices(const_cast<surface&>(s));
 		}
 	}

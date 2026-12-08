@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include "memory.h"
 #include "scene_internal.hpp"
+#include "blend_shapes.hpp"
 #include "runtime_internal.h"
 #include "handle_check.h"
 #include "environment.h"
@@ -257,6 +258,7 @@ namespace bb::scene {
 		if (s->skin) {
 			destroy_skin(s->skin);
 		}
+		destroy_blend(*s);
 		s->vertices.release();
 		s->second.release();
 		s->indices.release();
@@ -475,9 +477,9 @@ namespace bb::scene {
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
 			realize_pose(*original); // Its vertices are copied as they are after the last pose.
-			if (original->skin || from->md2) {
-				// The vertices of a skinned mesh follow the bones of this copy, and those of an .md2 model its frames, so
-				// they can not be shared.
+			if (original->skin || from->md2 || original->blend) {
+				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
+				// shapes its weights, so they can not be shared.
 				surface* own = create_surface(handle);
 				own->vertices.reserve(original->vertices.size);
 				memcpy(own->vertices.data, original->vertices.data, original->vertices.size * sizeof(vertex3d));
@@ -495,6 +497,7 @@ namespace bb::scene {
 				own->paint   = original->paint;
 				bb::surface_epoch_changed();
 				own->skin    = original->skin ? clone_skin(*original->skin) : nullptr;
+				own->blend   = original->blend ? clone_blend(*original->blend) : nullptr; // The shapes are shared, the weights are its own.
 			} else {
 				original->refs++; // Shares the geometry.
 				to->surfaces.push(original);

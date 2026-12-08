@@ -18,6 +18,7 @@
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
 #include "animation_internal.hpp"
+#include "blend_shapes.hpp"
 #include "kernels_geometry.hpp"
 #include "memory.h"
 
@@ -314,6 +315,12 @@ namespace bb {
 
 	void pose_pending_vertices(surface& surf)
 	{
+		if (surf.blend_pending) {
+			blend_apply(surf); // The shapes go into what is posed. For a skin this leaves its pose pending.
+		}
+		if (!surf.pose_pending) {
+			return;
+		}
 		surf.pose_pending = false;
 		if (surf.skin) {
 			pose_skin_vertices(surf);
@@ -549,7 +556,7 @@ namespace bb::anim {
 	}
 
 	// The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none.
-	bool draw_box(skin_data& sk, vector3* box)
+	bool skin_draw_box(skin_data& sk, vector3* box)
 	{
 		if (sk.bone_boxes.size != sk.palette.size) {
 			return false;
@@ -702,6 +709,10 @@ namespace bb::anim {
 							sk->posed_position[v] = transform_point(bind, sk->bind_position[v]);
 							sk->posed_normal[v]   = transform_direction(bind, sk->bind_normal[v]);
 						}
+						sk->bind = bind;
+						if (surf->blend) {
+							blend_write_posed(*surf);
+						}
 						make_bone_boxes(*sk, count + 1);
 						sk->posed = true;
 					}
@@ -713,7 +724,7 @@ namespace bb::anim {
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version, n.handle);
-					if (draw_box(*sk, surf->pose_box)) {
+					if (skin_draw_box(*sk, surf->pose_box)) {
 						surf->pose_pending = true;
 					} else {
 						pose_pending_vertices(*surf);
@@ -779,6 +790,8 @@ extern "C" {
 // elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
 void bb_animation_update(float world_speed)
 {
+	blend_flush(); // Blend shapes whose weights changed go into the bind poses before the bones move them.
+
 	// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
 	uint32_t kept = 0;
 	for (uint32_t i = 0; i < animated_entities.size; i++) {

@@ -681,6 +681,15 @@
 		{ "ScaleMesh", "bb_scale_mesh", 'v', "ifff", 4, {}, false, "mesh,scaleX,scaleY,scaleZ" },
 		{ "PositionMesh", "bb_position_mesh", 'v', "ifff", 4, {}, false, "mesh,x,y,z" },
 		{ "RotateMesh", "bb_rotate_mesh", 'v', "ifff", 4, {}, false, "mesh,pitch,yaw,roll" },
+		// 3D: Blend shapes (#1043)
+		{ "AddBlendShape", "bb_add_blend_shape", 'i', "is", 2, {}, false, "surface,name" },
+		{ "CountBlendShapes", "bb_count_blend_shapes", 'i', "i", 1, {}, false, "surface" },
+		{ "BlendShapeName", "bb_blend_shape_name", 's', "ii", 2, {}, false, "surface,shape" },
+		{ "FindBlendShape", "bb_find_blend_shape", 'i', "is", 2, {}, false, "surface,name" },
+		{ "SetBlendShapeVertex", "bb_set_blend_shape_vertex", 'v', "iiifff", 6, {}, false, "surface,shape,index,x,y,z" },
+		{ "SetBlendShapeNormal", "bb_set_blend_shape_normal", 'v', "iiifff", 6, {}, false, "surface,shape,index,nx,ny,nz" },
+		{ "SetBlendShapeWeight", "bb_set_blend_shape_weight", 'v', "isf", 3, {}, false, "entity,name,weight" },
+		{ "GetBlendShapeWeight", "bb_get_blend_shape_weight", 'f', "is", 2, {}, false, "entity,name" },
 		// Input
 		{ "WaitKey", "bb_wait_key", 'i', "", 0, {}, false, "" },
 		{ "KeyDown", "bb_key_down", 'i', "ii", 1, { 0, -1 }, false, "key,device" },
