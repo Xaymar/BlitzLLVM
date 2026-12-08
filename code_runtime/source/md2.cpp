@@ -24,7 +24,7 @@
 
 #include <unordered_map>
 #include "path.h"
-#include "system_names.h"
+#include "mapped_file.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -400,9 +400,14 @@ namespace {
 		unsigned short vertex, texture_coordinate;
 	};
 
-	bool read_at(FILE* f, long offset, void* into, size_t size)
+	// The file is read where it is mapped (see mapped_file.h); the parts are copied out, as the file need not keep them aligned.
+	bool read_at(bb_mapped_file_scope const& f, long offset, void* into, size_t size)
 	{
-		return (fseek(f, offset, SEEK_SET) == 0) && (fread(into, 1, size, f) == size);
+		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
+			return false;
+		}
+		memcpy(into, f.data() + offset, size);
+		return true;
 	}
 
 	// How much memory the positions and normals of the frames of a model can take.
@@ -410,25 +415,22 @@ namespace {
 
 	md2_data* read_md2(const char* path)
 	{
-		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
-		if (!f) {
+		bb_mapped_file_scope f;
+		if (!f.open(bb_native_path(path))) {
 			return nullptr;
 		}
 		header h;
-		if ((fread(&h, 1, sizeof(h), f) != sizeof(h)) || (h.magic != 0x32504449) || (h.version != 8)) {
-			fclose(f);
+		if (!read_at(f, 0, &h, sizeof(h)) || (h.magic != 0x32504449) || (h.version != 8)) {
 			return nullptr;
 		}
 		// Counts from a file can say anything, so they have to fit in it.
-		fseek(f, 0, SEEK_END);
-		long size = ftell(f);
+		long size = long(f.size());
 		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535)
 		    || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1)
 		    || (long(h.frames_at) < 0) || (long(h.frames_at) + long(h.frames) * long(h.frame_size) > size)
 		    || (h.frame_size < long(40 + h.vertices * 4))
 		    || (long(h.texture_coordinates_at) + long(h.texture_coordinates) * 4 > size)
 		    || (long(h.triangles_at) + long(h.triangles) * 12 > size)) {
-			fclose(f);
 			return nullptr;
 		}
 
@@ -440,7 +442,6 @@ namespace {
 		    || !read_at(f, h.triangles_at, tris.data, size_t(h.triangles) * sizeof(file_triangle))) {
 			uvs.release();
 			tris.release();
-			fclose(f);
 			return nullptr;
 		}
 
@@ -483,7 +484,6 @@ namespace {
 			uvs.release();
 			tris.release();
 			corners.release();
-			fclose(f);
 			d->refs = 1;
 			release_data(d);
 			return nullptr;
@@ -544,7 +544,6 @@ namespace {
 		uvs.release();
 		tris.release();
 		corners.release();
-		fclose(f);
 		if (!ok) {
 			d->refs = 1;
 			release_data(d);
