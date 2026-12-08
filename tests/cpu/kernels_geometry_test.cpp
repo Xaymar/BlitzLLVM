@@ -116,6 +116,48 @@ static void test_vertices(int tier, uint32_t count)
 	check(same_vertices(expected, actual), "fit_vertices", tier, count);
 }
 
+// Every corner of the code square and a sweep through it, set directly (the hand-written versions decode the normal themselves), with
+// identity and turning matrices, so that each sign, fold and clamp of the octahedral code is reached.
+static void test_normal_codes(int tier)
+{
+	static const int16_t edges[] = { -32768, -32767, -32766, -1, 0, 1, 32766, 32767 };
+	std::vector<vertex3d> source;
+	for (int16_t a : edges) {
+		for (int16_t b : edges) {
+			vertex3d v         = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
+			v.stored_normal[0] = a;
+			v.stored_normal[1] = b;
+			source.push_back(v);
+		}
+	}
+	for (int a = -32768; a < 32768; a += 257) {
+		for (int b = -32768; b < 32768; b += 1031) {
+			vertex3d v         = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
+			v.stored_normal[0] = int16_t(a);
+			v.stored_normal[1] = int16_t(b);
+			source.push_back(v);
+		}
+	}
+	const uint32_t count = uint32_t(source.size());
+	matrix3x3      identity = {}, turn = {};
+	identity[0] = identity[4] = identity[8] = 1.0f;
+	for (int k = 0; k < 9; k++) {
+		turn[k] = number();
+	}
+	for (matrix3x3 const& r : { identity, turn }) {
+		std::vector<vertex3d> expected = source, actual = source;
+		kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
+		kernel_rotate_vertices_with(tier, actual.data(), count, r);
+		check(same_vertices(expected, actual), "rotate_vertices (normal codes)", tier, count);
+	}
+	for (vector3 scale : { vector3{ 1, 1, 1 }, vector3{ -2, 0.5f, 3 }, vector3{ 1e-20f, 1, -1e20f } }) {
+		std::vector<vertex3d> expected = source, actual = source;
+		kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, { 0, 0, 0 }, scale, { 1, 2, 3 });
+		kernel_fit_vertices_with(tier, actual.data(), count, { 0, 0, 0 }, scale, { 1, 2, 3 });
+		check(same_vertices(expected, actual), "fit_vertices (normal codes)", tier, count);
+	}
+}
+
 static void test_smooth_normals(int tier, uint32_t count)
 {
 	const std::vector<vertex3d> source = make_vertices(count);
@@ -218,6 +260,7 @@ int main()
 			continue;
 		}
 		std::printf("tier %s\n", bb_kernel_tier_name(tier));
+		test_normal_codes(tier);
 		for (uint32_t count = 0; count <= 70; count++) {
 			test_vertices(tier, count);
 			test_smooth_normals(tier, count);
