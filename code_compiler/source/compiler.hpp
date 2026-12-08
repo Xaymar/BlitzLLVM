@@ -301,6 +301,9 @@ namespace blitz {
 		 * A constant that fits into the counter is still fine. */
 		bool forbid_loop_type_mismatch = false;
 
+		/** Using a variable that was never declared (Local, Global, Dim, parameter) is an error, instead of the warning implicit-variable. */
+		bool forbid_implicit_variables = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */
@@ -383,6 +386,7 @@ namespace blitz {
 		// Where the warning pragmas change the settings, per file: from (line, column) on, until the next entry. Empty without them.
 		std::map<std::string, std::vector<std::pair<std::pair<uint64_t, uint64_t>, blitz::warning_settings>>> _warning_points;
 		void         warn_typeless(ast::location const& where, std::string const& name, std::string const& kind = "");
+		void         warn_implicit(ast::location const& where, std::string const& name, std::string const& suffix);
 		void         report_unused(std::map<std::string, variable>& variables);
 		bool         is_lossy(blitz::types::type from, blitz::types::type to, std::string const& literal, ast::expression const* source = nullptr);
 		/** The value of an integer that is known while compiling: a number written in the program, a Const, or what is made of them. */

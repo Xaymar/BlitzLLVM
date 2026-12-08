@@ -170,7 +170,7 @@ blitz::compiler::value blitz::compiler::gen_reference(ast::reference const* node
 
 	// Automatically declare the variable.
 	refuse_array(node->name, node->where);
-	warn(node->where, "implicit-variable", "'" + node->name + "' was not declared, it is a new local variable.", "Declare it first, such as 'Local " + node->name + "'.", {}, declaration_suffix(node->type, node->struct_name));
+	warn_implicit(node->where, node->name, declaration_suffix(node->type, node->struct_name));
 	create_local(node->name, (node->type == type::UNKNOWN) ? type::INT32 : node->type, false, node->where, node->struct_name);
 	return gen_reference(node);
 }

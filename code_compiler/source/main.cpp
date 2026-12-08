@@ -129,6 +129,7 @@ namespace {
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
 		bool                               forbid_real_loop_counters = false; // --forbid-real-loop-counters
 		bool                               forbid_loop_type_mismatch = false; // --forbid-loop-type-mismatch
+		bool                               forbid_implicit_variables = false; // --forbid-implicit-variables
 		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
@@ -207,6 +208,8 @@ namespace {
 				  << "  --forbid-loop-type-mismatch\n"
 				  << "                        Make a For loop whose start, end or step has another type than its counter an error (a\n"
 				  << "                        constant that fits into the counter is fine).\n"
+				  << "  --forbid-implicit-variables\n"
+				  << "                        Make a variable that was never declared (Local, Global, Dim) an error, instead of a new Local.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -708,6 +711,8 @@ namespace {
 				opt.forbid_real_loop_counters = (arg[2] != 'n');
 			} else if ((arg == "--forbid-loop-type-mismatch") || (arg == "--no-forbid-loop-type-mismatch")) {
 				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
+			} else if ((arg == "--forbid-implicit-variables") || (arg == "--no-forbid-implicit-variables")) {
+				opt.forbid_implicit_variables = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -720,6 +725,7 @@ namespace {
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
 				opt.forbid_real_loop_counters = (arg[2] != 'n');
 				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
+				opt.forbid_implicit_variables = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--source-encoding") {
@@ -881,6 +887,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
 				{ opt.forbid_real_loop_counters, "--forbid-real-loop-counters" },
 				{ opt.forbid_loop_type_mismatch, "--forbid-loop-type-mismatch" },
+				{ opt.forbid_implicit_variables, "--forbid-implicit-variables" },
 			};
 			for (auto const& [on, name] : modern) {
 				if (on) {
@@ -966,6 +973,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
 			compiler.forbid_real_loop_counters = opt.forbid_real_loop_counters;
 			compiler.forbid_loop_type_mismatch = opt.forbid_loop_type_mismatch;
+			compiler.forbid_implicit_variables = opt.forbid_implicit_variables;
 			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;

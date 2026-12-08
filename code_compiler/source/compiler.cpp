@@ -606,7 +606,7 @@ blitz::compiler::variable& blitz::compiler::lookup(std::string const& name, type
 		return *var;
 	}
 	refuse_array(name, where);
-	warn(where, "implicit-variable", "'" + name + "' was not declared, it is a new local variable.", "Declare it first, such as 'Local " + name + "'.", {}, declaration_suffix(hint, sname));
+	warn_implicit(where, name, declaration_suffix(hint, sname));
 	// Variables that were not declared are automatically declared as local.
 	if (hint == type::STRUCT) {
 		need_type(sname, where);
@@ -670,6 +670,17 @@ std::string blitz::compiler::declaration_suffix(type t, std::string const& sname
 	case type::STRUCT: return "." + sname;
 	default: return ":" + blitz::types::long_name(t);
 	}
+}
+
+// A variable that was never declared becomes a new local one, like in the original. In modern mode it is an error, so a typo in a name
+// can't be a new variable that is 0. Either way the finding carries the declaration that blitz-tidy puts in front of the first use.
+void blitz::compiler::warn_implicit(ast::location const& where, std::string const& name, std::string const& suffix)
+{
+	if (forbid_implicit_variables) {
+		forbid(where, "implicit-variable", "forbid-implicit-variables", "'" + name + "' was not declared, and every variable has to be declared in modern mode.", "Declare it first with Local or Global, such as 'Local " + name + suffix + "', or turn this off with ;#pragma no-forbid-implicit-variables.", {}, suffix);
+		return;
+	}
+	warn(where, "implicit-variable", "'" + name + "' was not declared, it is a new local variable.", "Declare it first, such as 'Local " + name + "'.", {}, suffix);
 }
 
 void blitz::compiler::warn_typeless(ast::location const& where, std::string const& name, std::string const& kind)
@@ -882,6 +893,7 @@ namespace {
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
 		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
+		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
