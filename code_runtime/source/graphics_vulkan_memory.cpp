@@ -295,11 +295,15 @@ namespace bb::gfx {
 	}
 
 
-	void mesh_allocation_info(VmaAllocationCreateInfo& alloc)
+	void mesh_allocation_info(VmaAllocationCreateInfo& alloc, bool prebuilt)
 	{
 		alloc                = {};
 		alloc.requiredFlags  = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-		if (mesh_buffers_write_only()) {
+		// Test only: BLITZLLVM_DEBUG_MESH_SYSRAM=prebuilt puts the buffers made on other threads (streamed meshes) in RAM, =frame the ones
+		// the program's thread makes and grows while drawing.
+		static const char* sysram = bb_env("BLITZLLVM_DEBUG_MESH_SYSRAM");
+		bool in_ram = sysram && ((prebuilt && !strcmp(sysram, "prebuilt")) || (!prebuilt && !strcmp(sysram, "frame")));
+		if (mesh_buffers_write_only() && !in_ram) {
 			// The CPU only writes these in order (memcpy) and never reads them, so the memory the GPU reads from, in video memory when the
 			// host can reach it (resizable BAR), is the one to ask for. Random access asks for cached memory in RAM, which the GPU reads over PCIe.
 			alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -427,7 +431,7 @@ namespace bb::rhi::vulkan {
 			return false;
 		}
 		VmaAllocationCreateInfo alloc;
-		bb::gfx::mesh_allocation_info(alloc);
+		bb::gfx::mesh_allocation_info(alloc, true);
 		VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
 		info.sharingMode        = VK_SHARING_MODE_EXCLUSIVE;
 		info.size               = size;

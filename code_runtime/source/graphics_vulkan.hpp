@@ -212,7 +212,7 @@ namespace bb::gfx {
 	void check(VkResult result, const char* what);
 	/** The memory of buffers and images comes from VulkanMemoryAllocator, which is made once the device exists and has to be destroyed before it. */
 	void create_allocator(PFN_vkGetInstanceProcAddr get_instance_proc);
-	void mesh_allocation_info(VmaAllocationCreateInfo& alloc);
+	void mesh_allocation_info(VmaAllocationCreateInfo& alloc, bool prebuilt = false);
 	/** For BLITZLLVM_VRAM_LIMIT_MB: an allocation that is in system memory on a GPU where all memory looks like one heap. */
 	void forget_system_allocation(VmaAllocation allocation);
 	/** Whether a result of a Vulkan allocation is a lack of memory. */
