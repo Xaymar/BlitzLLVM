@@ -130,6 +130,9 @@
 	X(vkCmdSetStencilCompareMask) \
 	X(vkCmdSetStencilWriteMask) \
 	X(vkCmdSetStencilReference) \
+	X(vkCmdSetDepthCompareOp) \
+	X(vkCmdSetDepthBiasEnable) \
+	X(vkCmdSetDepthBias) \
 	X(vkCreateComputePipelines) \
 	X(vkCmdDispatch)
 

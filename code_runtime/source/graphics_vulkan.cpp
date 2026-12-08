@@ -692,8 +692,10 @@ namespace bb::gfx {
 	} // namespace vulkan
 
 	namespace {
-		// A version of a pipeline for a target: the format of the target, plus stencil_key when the depth attachment of the pass has stencil.
+		// A version of a pipeline for a target: the format of the target, plus stencil_key when the depth attachment of the pass has stencil,
+		// plus 15 minus the color mask (set_color_mask) of a 3D pipeline from mask_shift on, which is 0 for all colors.
 		constexpr uint32_t stencil_key = 0x100;
+		constexpr uint32_t mask_shift  = 9;
 		struct built_pipeline {
 			VkPipeline pipeline = VK_NULL_HANDLE;
 			bool       stencil  = false; // A 3D pipeline for a pass with stencil: its stencil state is dynamic.
@@ -705,18 +707,22 @@ namespace bb::gfx {
 			bool                                                     fixed = false; // One description for whatever format it is bound with.
 			bool                                                     depth_known = false, has_depth = false; // Whether it draws in passes with depth, once it was first built.
 			bool                                                     scene3d = false; // Reads vertex3d, whose strides are set with the buffers (see bind_vertex_buffer).
+			bool                                                     is3d    = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.
 		};
 		std::vector<pipeline_object> pipeline_objects;
 	} // namespace
 
-	/** The Vulkan pipeline to draw to an image of that format, in a pass whose depth attachment has stencil or not. A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8. */
-	static const built_pipeline& vk_built_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format, bool stencil)
+	/** The Vulkan pipeline to draw to an image of that format, in a pass whose depth attachment has stencil or not, and for a 3D pipeline with
+	    the color mask of set_color_mask. A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8. */
+	static const built_pipeline& vk_built_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format, bool stencil, uint8_t mask = 15)
 	{
 		pipeline_object& object = pipeline_objects[pipeline.id - 1];
 		bb::rhi::format  target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
 		// A pipeline that has nothing to do with depth is the same in a pass with stencil, and is not made again (its shaders may be gone).
 		stencil                 = stencil && (!object.depth_known || object.has_depth);
-		uint32_t         key    = uint32_t(target) | (stencil ? stencil_key : 0u);
+		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
+		mask                    = (object.depth_known && !object.is3d) ? 15 : (mask & 15);
+		uint32_t         key    = uint32_t(target) | (stencil ? stencil_key : 0u) | (uint32_t(15 - mask) << mask_shift);
 		auto             found  = object.built.find(key);
 		if (found != object.built.end()) {
 			return found->second;
@@ -724,15 +730,17 @@ namespace bb::gfx {
 		bb::rhi::pipeline_desc desc = object.recipe(target);
 		object.depth_known          = true;
 		object.has_depth            = desc.depth || desc.depth_unused;
+		object.is3d                 = desc.depth;
 		object.scene3d              = desc.vertices == bb::rhi::vertex_layout::scene3d;
-		if (stencil && !object.has_depth) {
-			return vk_built_pipeline(pipeline, format, false);
+		if ((stencil && !object.has_depth) || ((mask != 15) && !object.is3d)) {
+			return vk_built_pipeline(pipeline, format, stencil && object.has_depth, object.is3d ? mask : 15);
 		}
 		built_pipeline         made;
 		if (stencil && (desc.depth || desc.depth_unused)) {
 			desc.depth_format = bb::rhi::vulkan::depth_stencil_format();
 			made.stencil      = desc.depth;
 		}
+		desc.attachments[0].blend.write_mask &= mask;
 		made.pipeline = build_pipeline(desc);
 		return object.built[key] = made;
 	}
@@ -880,8 +888,8 @@ namespace bb::gfx {
 		VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
 		depth.depthTestEnable                       = VK_TRUE;
 		depth.depthWriteEnable                      = VK_TRUE;
-		// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater.
-		depth.depthCompareOp                        = (desc.depth_compare == bb::rhi::compare::less) ? VK_COMPARE_OP_LESS : VK_COMPARE_OP_GREATER_OR_EQUAL;
+		// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. The comparison is dynamic (set_depth_compare).
+		depth.depthCompareOp                        = VK_COMPARE_OP_GREATER_OR_EQUAL;
 		bool stencil                                = bb::rhi::has_stencil(desc.depth_format);
 
 		VkPipelineColorBlendAttachmentState blend[4]   = {};
@@ -902,10 +910,12 @@ namespace bb::gfx {
 		blending.attachmentCount                     = desc.attachment_count;
 		blending.pAttachments                        = blend;
 
-		// A 3D pipeline for a pass with stencil has all of the stencil state dynamic (core in Vulkan 1.3), so stencil makes no more pipelines than one per pass kind.
-		VkDynamicState dynamic_states[12]        = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
-			VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
-		uint32_t       dynamic_count             = desc.depth ? (stencil ? 10 : 5) : 2;
+		// A 3D pipeline has its culling, depth test, write, comparison and bias dynamic, and for a pass with stencil all of the stencil state
+		// (all core in Vulkan 1.3), so none of them makes more pipelines than one per pass kind.
+		VkDynamicState dynamic_states[16]        = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+			VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP,
+			VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
+		uint32_t       dynamic_count             = desc.depth ? (stencil ? 13 : 8) : 2;
 		if (desc.vertices == bb::rhi::vertex_layout::scene3d) {
 			dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
 		}
@@ -1889,6 +1899,7 @@ namespace bb::rhi::vulkan {
 	static thread_local bool          pass_stencil  = false;
 	static thread_local bool          bound_stencil = false;
 	static thread_local stencil_state current_stencil;
+	static thread_local uint8_t       current_mask = 15; // set_color_mask, for the 3D pipelines that are bound.
 
 	static VkCompareOp vk_stencil_compare(stencil_compare c)
 	{
@@ -1950,6 +1961,7 @@ namespace bb::rhi::vulkan {
 		pass_stencil    = desc.has_depth && gfx::is_stencil_view(desc.depth.view);
 		bound_stencil   = false;
 		current_stencil = stencil_state();
+		current_mask    = 15;
 		if (pass_stencil) {
 			info.pStencilAttachment = &depth; // The same image and view: the stencil is loaded, cleared and stored like the depth.
 		}
@@ -2007,7 +2019,7 @@ namespace bb::rhi::vulkan {
 
 	void bind_pipeline(pipeline p, format target)
 	{
-		const gfx::built_pipeline& built   = gfx::vk_built_pipeline(p, target, pass_stencil);
+		const gfx::built_pipeline& built   = gfx::vk_built_pipeline(p, target, pass_stencil, current_mask);
 		bool                       scene3d = gfx::pipeline_objects[p.id - 1].scene3d;
 		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, built.pipeline);
 		bound_stencil = built.stencil;
@@ -2090,6 +2102,23 @@ namespace bb::rhi::vulkan {
 	void set_depth_write(bool enable)
 	{
 		vkCmdSetDepthWriteEnable(gfx::vkd.cmd, enable ? VK_TRUE : VK_FALSE);
+	}
+
+	void set_depth_compare(compare c)
+	{
+		vkCmdSetDepthCompareOp(gfx::vkd.cmd, VkCompareOp(c)); // The same order.
+	}
+
+	void set_depth_bias(float constant, float slope)
+	{
+		const bool on = (constant != 0.0f) || (slope != 0.0f);
+		vkCmdSetDepthBiasEnable(gfx::vkd.cmd, on ? VK_TRUE : VK_FALSE);
+		vkCmdSetDepthBias(gfx::vkd.cmd, constant, 0.0f, slope);
+	}
+
+	void set_color_mask(uint8_t mask)
+	{
+		current_mask = mask & 15;
 	}
 
 	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)

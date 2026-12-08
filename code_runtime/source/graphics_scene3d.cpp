@@ -529,8 +529,7 @@ namespace bb::gfx {
 		if (oit == 5) {
 			// A layer of the depth peeling: one half float color attachment, nothing blended, and the depth test keeps the farthest fragment (depth is nearest at 1).
 			main.blend.enable     = false;
-			main.fmt              = format::rgba16f;
-			desc.depth_compare    = compare::less;
+			main.fmt              = format::rgba16f; // The comparison (less) is set with the draws (see record_scene).
 			desc.attachment_count = 1;
 		}
 		if (oit && (oit != 4) && (oit != 5)) {
@@ -1002,7 +1001,8 @@ namespace bb::gfx {
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
-			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color);
+			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope);
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -1182,7 +1182,14 @@ namespace bb::gfx {
 		bb::rhi::pipeline bound_pipeline;
 		bb::rhi::binding_group bound_set;
 		uint64_t        bound_vertices = 0, bound_second = 0, bound_indices = 0;
-		int             bound_cull = -1, bound_test = -1, bound_write = -1;
+		int             bound_cull = -1, bound_test = -1, bound_write = -1, bound_compare = -1;
+		float           bound_bias = 0.0f, bound_slope = 0.0f;
+		bool            bias_known = false;
+		// After a pass begins or a pipeline that is not 3D was bound, the dynamic state of the 3D draws has to be set again.
+		auto forget_state = [&]() {
+			bound_cull = bound_test = bound_write = bound_compare = -1;
+			bias_known = false;
+		};
 		int64_t         bound_color = -1; // The blend color that was set, -1 for none since the pipeline was bound.
 
 		// Sprites with a depth fade read the depth of what is behind them. Everything that writes depth comes before the first of
@@ -1233,7 +1240,7 @@ namespace bb::gfx {
 			bb::rhi::bind_group(g.layout3d, 3, depth_bound);
 			bound_pipeline = bb::rhi::pipeline();
 			bound_set      = bb::rhi::binding_group();
-			bound_cull = bound_test = bound_write = -1;
+			forget_state();
 		};
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
@@ -1252,7 +1259,7 @@ namespace bb::gfx {
 				bb::rhi::end_pass();
 				peel_layer++;
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				if (peel_layer < oit_peel_layers()) {
 					peel_info             = info;
 					peel_info.color_count = 1;
@@ -1295,7 +1302,7 @@ namespace bb::gfx {
 				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				oit_phase = 4;
 				i         = oit_begin;
 				continue;
@@ -1317,7 +1324,7 @@ namespace bb::gfx {
 				bb::rhi::binding_group moment_set = oit_moment_set(oit_w, oit_h);
 				bb::rhi::bind_group(oit_layout3d(), 4, moment_set);
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				oit_phase = 2;
 				i         = oit_begin;
 				continue;
@@ -1334,7 +1341,7 @@ namespace bb::gfx {
 				bb::rhi::bind_group(g.layout3d, 3, depth_set);
 				read_only = true;
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 			}
 			draw_record& d = draws[scene.first_draw + i];
 
@@ -1379,7 +1386,7 @@ namespace bb::gfx {
 					bb::rhi::binding_group scene_set = depth_set_for(depth_image);
 					bb::rhi::bind_group(g.layout3d, 3, scene_set);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit && oit_slots()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
@@ -1405,7 +1412,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit && oit_moments()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
@@ -1432,7 +1439,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit) {
 					bb::rhi::end_pass();
 					oit_info             = info;
@@ -1448,7 +1455,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else {
 					leave_oit();
 				}
@@ -1484,6 +1491,18 @@ namespace bb::gfx {
 			if (int(write) != bound_write) {
 				bb::rhi::set_depth_write(write);
 				bound_write = write;
+			}
+			// A layer of the depth peeling keeps the farthest fragment (the depth is nearest at 1).
+			const int compare = int((oit_phase == 5) ? bb::rhi::compare::less : d.depth_compare);
+			if (compare != bound_compare) {
+				bb::rhi::set_depth_compare(bb::rhi::compare(compare));
+				bound_compare = compare;
+			}
+			if (!bias_known || (d.bias != bound_bias) || (d.slope != bound_slope)) {
+				bb::rhi::set_depth_bias(d.bias, d.slope);
+				bound_bias  = d.bias;
+				bound_slope = d.slope;
+				bias_known  = true;
 			}
 			use_stencil(d.stencil);
 			bb::rhi::binding_group set = set_for_draw(d.texture, d.layer_group);
@@ -3287,6 +3306,9 @@ namespace bb::gfx {
 			record.cull         = !(two_sided || ((e->fx | paint.fx) & 16));
 			record.depth_test   = depth_test;
 			record.depth_write  = (!surface_blended && depth_test);
+			record.depth_compare = bb::rhi::compare::greater_equal;
+			record.bias          = 0.0f;
+			record.slope         = 0.0f;
 			record.oit          = surface_blended && !custom && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
 			record.depth        = item.depth;

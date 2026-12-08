@@ -156,10 +156,12 @@ namespace bb::rhi {
 		blend_state blend;
 	};
 
-	enum class compare : uint8_t { less, greater_equal };
+	/** A comparison of the depth test (the depth of the fragment with the one in the buffer, see set_depth_compare) or of the stencil test, in the
+	    order of Vulkan, OpenGL and Direct3D. The depth of the renderer is reversed (1 at the near plane), so greater is nearer. */
+	enum class compare : uint8_t { never, less, equal, less_equal, greater, not_equal, greater_equal, always };
 
-	/** The stencil test: the comparison of (reference & read_mask) with (stencil & read_mask), in the order of Vulkan, OpenGL and Direct3D, and what happens to the stencil after it. */
-	enum class stencil_compare : uint8_t { never, less, equal, less_equal, greater, not_equal, greater_equal, always };
+	/** The stencil test: the comparison of (reference & read_mask) with (stencil & read_mask), and what happens to the stencil after it. */
+	using stencil_compare = compare;
 	enum class stencil_op : uint8_t { keep, zero, replace, increment, decrement, invert, increment_wrap, decrement_wrap };
 
 	/** The test and the operations for one side of the triangles: fail when the stencil test fails, depth_fail when it passes and the depth test fails, pass when both pass. */
@@ -258,7 +260,6 @@ namespace bb::rhi {
 		bool             wire       = false;
 		bool             depth      = false; // A 3D pipeline: depth tested, culling and depth state set on the command.
 		bool             depth_unused = false; // Not a 3D pipeline, but the pass it draws in has a depth attachment (of depth_format) that it neither tests nor writes.
-		compare          depth_compare = compare::greater_equal;
 		uint32_t         samples    = 1;
 		uint32_t         attachment_count = 1;
 		attachment_desc  attachments[4];
@@ -517,6 +518,17 @@ namespace bb::rhi {
 	void set_blend_constants(blitzllvm::vector4 const& rgba);
 	void set_depth_test(bool enable);
 	void set_depth_write(bool enable);
+	/** The depth test of the 3D draws that follow: a fragment is drawn where its depth compares so with the one in the buffer (the 3D draws
+	    use compare::greater_equal, nearer or as near, as the depth is reversed). Like the culling, the depth test and the depth write, it has
+	    to be set in a pass before its first 3D draw, and again after a pipeline that is not 3D was bound. */
+	void set_depth_compare(compare c);
+	/** The depth bias of the 3D draws that follow: constant steps of the depth buffer plus slope times how fast the depth changes across a
+	    pixel are added to the depth of the fragments (positive is nearer, as the depth is reversed). Set like set_depth_compare. */
+	void set_depth_bias(float constant, float slope);
+	/** Which colors the 3D pipelines that are bound after this write to their colour attachment 0 (bits 0 to 3: red, green, blue, alpha),
+	    on top of the write mask of the pipeline. Starts as 15 (all) with every pass; the other attachments (order-independent transparency)
+	    and pipelines that are not 3D are not changed by it. */
+	void set_color_mask(uint8_t mask);
 	/** The stencil state of the 3D draws that follow (see stencil_state). Starts as disabled with every pass. */
 	void set_stencil(const stencil_state& state);
 	/** The format of a depth image with stencil that the device can draw to and sample the depth of: format::d32f_s8, or format::d24s8 where only that exists. */

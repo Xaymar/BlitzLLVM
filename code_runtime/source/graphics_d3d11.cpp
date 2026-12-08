@@ -42,6 +42,7 @@
 #include <bit>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <deque>
@@ -150,6 +151,7 @@ namespace bb::gfx {
 			ID3D11BlendState*          blend = nullptr;
 			ID3D11DepthStencilState*   depth[4] = {}; // By test (bit 0) and write (bit 1).
 			ID3D11RasterizerState*     raster[6] = {}; // By cull_mode and wire.
+			mutable ID3D11BlendState*  masked[15] = {}; // A 3D pipeline: the blend state with the color masks of set_color_mask (0 to 14), made when first used.
 		};
 		struct pipeline_object {
 			bb::rhi::pipeline_recipe                        recipe;
@@ -200,7 +202,8 @@ namespace bb::gfx {
 			ID3D11BlendState*        clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.
 			ID3D11DepthStencilState* clear_depth_state = nullptr;
 			ID3D11DepthStencilState* clear_stencil_state = nullptr; // The draw that clears a part of the stencil.
-			std::unordered_map<uint64_t, ID3D11DepthStencilState*> stencil_states; // The depth and stencil states of 3D draws with stencil, by depth_stencil_key.
+			std::unordered_map<uint64_t, ID3D11DepthStencilState*> stencil_states; // The depth and stencil states of 3D draws, by the key of depth_state_for.
+			std::unordered_map<uint64_t, ID3D11RasterizerState*>   raster_states[6]; // The rasterizer states of 3D draws, by cull_mode and wire, then by the key of raster_state_for.
 			ID3D11RasterizerState*   clear_raster = nullptr;
 
 			ID3D11Buffer*            push_buffer = nullptr;
@@ -221,6 +224,9 @@ namespace bb::gfx {
 			bb::rhi::cull_mode       cull = bb::rhi::cull_mode::back;
 			vector4                  blend_constants = { 1, 1, 1, 1 }; // set_blend_constants, for the pipelines that blend with the constant.
 			bool                     depth_test = true, depth_write = true;
+			bb::rhi::compare         depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
+			float                    bias_constant = 0.0f, bias_slope = 0.0f;         // set_depth_bias.
+			uint8_t                  color_mask    = 15;                               // set_color_mask.
 			bb::rhi::stencil_state   stencil;
 			bool                     pass_stencil = false; // The depth attachment of the pass has stencil.
 			D3D11_VIEWPORT           viewport = {};
@@ -700,16 +706,19 @@ namespace bb::gfx {
 			}
 		}
 
-		// The depth and stencil state of a 3D draw with stencil, made the first time that it is needed. The reference is not part of it.
-		ID3D11DepthStencilState* stencil_state_for(const bb::rhi::pipeline_desc& desc)
+		// The depth and stencil state of a 3D draw (the stencil only in a pass with stencil), made the first time that it is needed. The reference is not part of it.
+		ID3D11DepthStencilState* depth_state_for()
 		{
-			const bb::rhi::stencil_state& st   = dx.stencil;
+			const bool                    stencil = dx.pass_stencil && dx.stencil.enable;
+			const bb::rhi::stencil_state& st      = dx.stencil;
 			auto face_bits = [](const bb::rhi::stencil_face& f) { return uint64_t(f.compare) | (uint64_t(f.fail) << 3) | (uint64_t(f.depth_fail) << 6) | (uint64_t(f.pass) << 9); };
-			uint64_t key = (dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u) | ((desc.depth_compare == bb::rhi::compare::less) ? 4u : 0u);
-			key |= face_bits(st.front) << 3;
-			key |= face_bits(st.back) << 15;
-			key |= uint64_t(st.read_mask) << 27;
-			key |= uint64_t(st.write_mask) << 35;
+			uint64_t key = (dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u) | (uint64_t(dx.depth_compare) << 2) | (stencil ? 32u : 0u);
+			if (stencil) {
+				key |= face_bits(st.front) << 6;
+				key |= face_bits(st.back) << 18;
+				key |= uint64_t(st.read_mask) << 30;
+				key |= uint64_t(st.write_mask) << 38;
+			}
 			auto found = dx.stencil_states.find(key);
 			if (found != dx.stencil_states.end()) {
 				return found->second;
@@ -725,15 +734,58 @@ namespace bb::gfx {
 			D3D11_DEPTH_STENCIL_DESC ds = {};
 			ds.DepthEnable              = dx.depth_test ? TRUE : FALSE;
 			ds.DepthWriteMask           = dx.depth_write ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-			ds.DepthFunc                = (desc.depth_compare == bb::rhi::compare::less) ? D3D11_COMPARISON_LESS : D3D11_COMPARISON_GREATER_EQUAL;
-			ds.StencilEnable            = TRUE;
-			ds.StencilReadMask          = st.read_mask;
-			ds.StencilWriteMask         = st.write_mask;
-			ds.FrontFace                = face(st.front);
-			ds.BackFace                 = face(st.back);
+			// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. The comparisons are in the same order, from 1.
+			ds.DepthFunc                = D3D11_COMPARISON_FUNC(int(dx.depth_compare) + 1);
+			ds.StencilEnable            = stencil ? TRUE : FALSE;
+			ds.StencilReadMask          = stencil ? st.read_mask : 0xFF;
+			ds.StencilWriteMask         = stencil ? st.write_mask : 0xFF;
+			ds.FrontFace                = face(stencil ? st.front : bb::rhi::stencil_face());
+			ds.BackFace                 = face(stencil ? st.back : bb::rhi::stencil_face());
 			ID3D11DepthStencilState* made = nullptr;
-			check(dx.device->CreateDepthStencilState(&ds, &made), "CreateDepthStencilState (stencil)");
+			check(dx.device->CreateDepthStencilState(&ds, &made), "CreateDepthStencilState (3D)");
 			return dx.stencil_states[key] = made;
+		}
+
+		// The rasterizer state of a 3D draw: its culling, wireframe and depth bias (the constant in whole steps, as Direct3D 11 takes it), made the first time that it is needed.
+		ID3D11RasterizerState* raster_state_for(bool wire)
+		{
+			const INT bias  = INT(lroundf(dx.bias_constant));
+			float     slope = dx.bias_slope;
+			uint32_t  slope_bits;
+			memcpy(&slope_bits, &slope, sizeof(slope_bits));
+			const uint64_t key    = (uint64_t(uint32_t(bias)) << 32) | slope_bits;
+			auto&          states = dx.raster_states[uint32_t(dx.cull) + (wire ? 3 : 0)];
+			auto           found  = states.find(key);
+			if (found != states.end()) {
+				return found->second;
+			}
+			D3D11_RASTERIZER_DESC rs = {};
+			rs.FillMode              = wire ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
+			rs.CullMode              = (dx.cull == bb::rhi::cull_mode::none) ? D3D11_CULL_NONE : ((dx.cull == bb::rhi::cull_mode::front) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
+			rs.FrontCounterClockwise = FALSE; // As in build_pipeline.
+			rs.DepthBias             = bias;
+			rs.SlopeScaledDepthBias  = slope;
+			rs.DepthClipEnable       = TRUE;
+			rs.ScissorEnable         = TRUE;
+			ID3D11RasterizerState* made = nullptr;
+			check(dx.device->CreateRasterizerState(&rs, &made), "CreateRasterizerState (3D)");
+			return states[key] = made;
+		}
+
+		// The blend state of a pipeline with the color mask of set_color_mask on its colour attachment 0 (a 3D pipeline), made the first time that it is needed.
+		ID3D11BlendState* blend_state_for(const d3d_pipeline* p)
+		{
+			const uint8_t mask = dx.color_mask & 15;
+			if (!p->desc.depth || (mask == 15)) {
+				return p->blend;
+			}
+			if (!p->masked[mask]) {
+				D3D11_BLEND_DESC bd;
+				p->blend->GetDesc(&bd);
+				bd.RenderTarget[0].RenderTargetWriteMask &= mask;
+				check(dx.device->CreateBlendState(&bd, &p->masked[mask]), "CreateBlendState (color mask)");
+			}
+			return p->masked[mask];
 		}
 
 		// Readies everything for a draw of the pipeline that is bound.
@@ -746,15 +798,14 @@ namespace bb::gfx {
 			c->PSSetShader(p->ps, nullptr, 0);
 			c->IASetInputLayout(p->layout);
 			c->IASetPrimitiveTopology((p->desc.primitives == bb::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			c->OMSetBlendState(p->blend, dx.blend_constants.data(), 0xFFFFFFFFu);
-			uint32_t ds = p->desc.depth ? ((dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u)) : 0u;
-			if (p->desc.depth && dx.pass_stencil && dx.stencil.enable) {
-				c->OMSetDepthStencilState(stencil_state_for(p->desc), dx.stencil.reference);
+			c->OMSetBlendState(blend_state_for(p), dx.blend_constants.data(), 0xFFFFFFFFu);
+			if (p->desc.depth) {
+				c->OMSetDepthStencilState(depth_state_for(), (dx.pass_stencil && dx.stencil.enable) ? dx.stencil.reference : 0);
+				c->RSSetState(raster_state_for(p->desc.wire));
 			} else {
-				c->OMSetDepthStencilState(p->depth[ds], 0);
+				c->OMSetDepthStencilState(p->depth[0], 0);
+				c->RSSetState(p->raster[p->desc.wire ? 3 : 0]);
 			}
-			uint32_t rs = p->desc.depth ? uint32_t(dx.cull) : 0u;
-			c->RSSetState(p->raster[rs + (p->desc.wire ? 3 : 0)]);
 			if (p->desc.vertices != bb::rhi::vertex_layout::none) {
 				UINT stride = (p->desc.vertices == bb::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : UINT(sizeof(bb::vertex3d));
 				UINT offset = 0;
@@ -1011,8 +1062,8 @@ namespace bb::gfx {
 				if (desc.depth) {
 					ds.DepthEnable    = (i & 1) ? TRUE : FALSE;
 					ds.DepthWriteMask = (i & 2) ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-					// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater.
-					ds.DepthFunc      = (desc.depth_compare == bb::rhi::compare::less) ? D3D11_COMPARISON_LESS : D3D11_COMPARISON_GREATER_EQUAL;
+					// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. 3D draws use depth_state_for.
+					ds.DepthFunc      = D3D11_COMPARISON_GREATER_EQUAL;
 				}
 				check(dx.device->CreateDepthStencilState(&ds, &p.depth[i]), "CreateDepthStencilState");
 			}
@@ -1035,6 +1086,9 @@ namespace bb::gfx {
 			release(p.vs_constants);
 			release(p.ps_constants);
 			release(p.blend);
+			for (auto& m : p.masked) {
+				release(m);
+			}
 			for (auto& d : p.depth) {
 				release(d);
 			}
@@ -1919,6 +1973,7 @@ namespace bb::rhi::d3d11 {
 			dx.pass_depth      = desc.has_depth;
 			dx.pass_stencil    = dx.depth_view && dx.depth_view->image && bb::rhi::has_stencil(dx.depth_view->image->format);
 			dx.stencil         = bb::rhi::stencil_state();
+			dx.color_mask      = 15;
 			dx.pass_w          = desc.width;
 			dx.pass_h          = desc.height;
 			dx.viewport        = { desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3], 0.0f, 1.0f };
@@ -1971,6 +2026,13 @@ namespace bb::rhi::d3d11 {
 		void set_blend_constants(blitzllvm::vector4 const& rgba) { dx.blend_constants = rgba; }
 		void set_depth_test(bool enable) { dx.depth_test = enable; }
 		void set_depth_write(bool enable) { dx.depth_write = enable; }
+		void set_depth_compare(compare c) { dx.depth_compare = c; }
+		void set_depth_bias(float constant, float slope)
+		{
+			dx.bias_constant = constant;
+			dx.bias_slope    = slope;
+		}
+		void set_color_mask(uint8_t mask) { dx.color_mask = mask & 15; }
 		void set_stencil(const bb::rhi::stencil_state& state) { dx.stencil = state; }
 
 		void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
@@ -2398,6 +2460,9 @@ namespace bb::rhi::d3d11 {
 	void set_blend_constants(blitzllvm::vector4 const& rgba) { record([=] { direct::set_blend_constants(rgba); }); }
 	void set_depth_test(bool enable) { record([=] { direct::set_depth_test(enable); }); }
 	void set_depth_write(bool enable) { record([=] { direct::set_depth_write(enable); }); }
+	void set_depth_compare(compare c) { record([=] { direct::set_depth_compare(c); }); }
+	void set_depth_bias(float constant, float slope) { record([=] { direct::set_depth_bias(constant, slope); }); }
+	void set_color_mask(uint8_t mask) { record([=] { direct::set_color_mask(mask); }); }
 	void set_stencil(const stencil_state& state) { record([=] { direct::set_stencil(state); }); }
 	format depth_stencil_format() { return format::d32f_s8; } // Every Direct3D 11 device has it.
 
@@ -3120,6 +3185,12 @@ namespace bb::rhi::d3d11 {
 				release(state.second);
 			}
 			dx.stencil_states.clear();
+			for (auto& states : dx.raster_states) {
+				for (auto& state : states) {
+					release(state.second);
+				}
+				states.clear();
+			}
 			release(dx.clear_raster);
 			release(dx.push_buffer);
 			release(dx.ramp);
