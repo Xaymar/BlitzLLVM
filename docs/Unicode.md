@@ -79,7 +79,7 @@ in Windows-1252.
 | --- | --- |
 | Drawing (`Text`, `StringWidth`, gadgets) | Decodes characters. A TrueType font draws every character its file has: the 256 Windows-1252 glyphs are made with the font, others go into more pictures (1024x1024 each) the first time a text needs them. A character the file lacks, and every non-1252 character of the built-in bitmap font, draws as `?` |
 | Window title, messages, clipboard, console | UTF-8 as it is; a byte that is not valid UTF-8 as its Windows-1252 character |
-| File and folder names, `CommandLine`, `GetEnv` | UTF-8; on Windows converted to the system code page only when it isn't UTF-8 (W functions later) |
+| File and folder names, `CommandLine`, `GetEnv`, `ExecFile`, `CreateProcess`, `CallDLL`, userlibs | UTF-8; on Windows through the W functions, so every character works whatever the code page of the process (Windows 10 before 1903, such as LTSC 2019, ignores the UTF-8 manifest) |
 | Keyboard | `GetKey` returns the Windows-1252 code where the character has one (so `Chr(GetKey())` is the byte the original had), otherwise the code point; text fields keep every character |
 | Files (`ReadLine`, `ReadString`, `WriteLine`) | UTF-8 files round-trip; bytes that are not valid UTF-8 (files the original wrote in Windows-1252) are read as the UTF-8 of their Windows-1252 character |
 
@@ -110,7 +110,7 @@ as ASCII only (#1030) for an O(1) path, and an index cache remembers the last pl
 
 1. Runtime and compiler: UTF-8 `$`, literals, string commands, boundaries (#1007); classic commands back on bytes with String* commands for characters (7 Dec).
 2. Glyph atlas for characters outside Windows-1252 (done), `Upper`/`Lower` via utf8proc (done), `ConvertString(s, from$, to$)` (done), the
-   ASCII bit, W functions for Windows file names.
+   ASCII bit (done), W functions for Windows file names (done).
 3. Extras: font fallback, graphemes, normalization, case folding, full case mapping.
 
 Not part of this design: complex shaping (HarfBuzz) and right-to-left text.

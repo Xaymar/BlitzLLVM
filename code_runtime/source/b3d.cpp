@@ -18,6 +18,7 @@
 #include "memory.h"
 #include "load_pool.hpp"
 #include "path.h"
+#include "system_names.h"
 #include "gltf.hpp"
 #include <mutex>
 
@@ -176,7 +177,7 @@ namespace {
 	// The bytes of a file, which the caller frees. False if there is no such file.
 	bool read_file_bytes(const char* path, uint8_t*& data, size_t& got)
 	{
-		FILE* file = fopen(bb_native_path(path), "rb");
+		FILE* file = bb_name_fopen(bb_native_path(path), "rb");
 		if (!file) {
 			return false;
 		}
@@ -322,7 +323,7 @@ namespace {
 		if (gltf_split(path, inside, number)) {
 			path = inside.c_str();
 		}
-		FILE* f = fopen(bb_native_path(path), "rb");
+		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (f) {
 			fclose(f);
 			return true;

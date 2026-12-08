@@ -26,6 +26,7 @@
 #include "model_internal.hpp"
 #include "memory.h"
 #include "path.h"
+#include "system_names.h"
 #include "text_1252.h"
 
 #define CGLTF_IMPLEMENTATION
@@ -55,7 +56,7 @@ namespace {
 	// Files are opened by the paths of programs, which are not always the ones of the system.
 	cgltf_result read_file(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data)
 	{
-		FILE* f = fopen(bb_native_path(path), "rb");
+		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (!f) {
 			return cgltf_result_file_not_found;
 		}

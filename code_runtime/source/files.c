@@ -18,6 +18,7 @@
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text_1252.h).
 
 #include "files_internal.h"
+#include "system_names.h"
 #include "memory.h"
 #include "text_1252.h"
 
@@ -131,7 +132,8 @@ static char* bb_match_case(char* path)
 #endif
 
 // Turns a path from a Blitz program into one for this system. Where names are not found as written, the ones that differ only in case
-// are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, see bb_program_to_system).
+// are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, through the W functions of
+// system_names.h).
 char* bb_path(const char* path)
 {
 	const char* text = bb_s(path);
@@ -150,14 +152,10 @@ char* bb_path(const char* path)
 }
 
 // The same path for libraries that take UTF-8 on every system (SDL, SDL_mixer and FFmpeg), whatever the code page of the process.
+// bb_path gives UTF-8 everywhere now, so this is the same.
 char* bb_path_utf8(const char* path)
 {
-#if defined(_WIN32)
-	const char* text = bb_s(path);
-	return bb_program_to_utf8(text, strlen(text));
-#else
 	return bb_path(path);
-#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -242,7 +240,7 @@ int32_t bb_open(const char* path, const char* mode)
 		return std;
 	}
 	char* real = bb_path(path);
-	FILE* file = fopen(real, mode);
+	FILE* file = bb_name_fopen(real, mode);
 	bb_free(real);
 	if (!file) {
 		return 0;

@@ -440,26 +440,6 @@ static char* bb_convert_code_page(const char* text, size_t length, unsigned from
 #endif
 
 // Compatibility mode: names in the code page of names, Windows-1252 elsewhere.
-static char* bb_program_to_system_compat(const char* text, size_t length)
-{
-#if defined(_WIN32)
-	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
-		return bb_convert_code_page(text, length, bb_program_code_page(), CP_ACP);
-	}
-#endif
-	return bb_1252_to_utf8(text, length);
-}
-
-static char* bb_system_to_program_compat(const char* text, size_t length)
-{
-#if defined(_WIN32)
-	if ((bb_program_code_page() != 1252) || (GetACP() != CP_UTF8)) {
-		return bb_convert_code_page(text, length, CP_ACP, bb_program_code_page());
-	}
-#endif
-	return bb_utf8_to_1252(text, length);
-}
-
 static char* bb_program_to_utf8_compat(const char* text, size_t length)
 {
 #if defined(_WIN32)
@@ -480,33 +460,9 @@ static char* bb_utf8_to_program_compat(const char* text, size_t length)
 	return bb_utf8_to_1252(text, length);
 }
 
-// Names are UTF-8 like the rest of the text of the program. Only a process whose code page is not UTF-8 (a program without
-// the manifest of blitzcc, or a Windows older than 10 1903) needs them in another one.
+// Names are UTF-8 like the rest of the text of the program.
 // A name that isn't valid UTF-8 came from a file or a literal of an old program, in the code page that the original used for
 // names (Windows-1252 off Windows): it is read in that code page, whole, like compatibility mode does.
-static char* bb_program_to_system_default(const char* text, size_t length)
-{
-	if (!bb_utf8_valid(text, length)) {
-		return bb_program_to_system_compat(text, length);
-	}
-#if defined(_WIN32)
-	if (GetACP() != CP_UTF8) {
-		return bb_convert_code_page(text, length, CP_UTF8, CP_ACP);
-	}
-#endif
-	return bb_text_copy(text, length, NULL);
-}
-
-static char* bb_system_to_program_default(const char* text, size_t length)
-{
-#if defined(_WIN32)
-	if (GetACP() != CP_UTF8) {
-		return bb_convert_code_page(text, length, CP_ACP, CP_UTF8);
-	}
-#endif
-	return bb_text_copy(text, length, NULL);
-}
-
 static char* bb_program_to_utf8_default(const char* text, size_t length)
 {
 	if (!bb_utf8_valid(text, length)) {
@@ -520,14 +476,15 @@ static char* bb_utf8_to_program_default(const char* text, size_t length)
 	return bb_text_copy(text, length, NULL);
 }
 
+// The system takes names as UTF-8 everywhere: on Windows through the wide (W) functions (system_names.c).
 char* bb_program_to_system(const char* text, size_t length)
 {
-	return bb_text_compatibility() ? bb_program_to_system_compat(text, length) : bb_program_to_system_default(text, length);
+	return bb_program_to_utf8(text, length);
 }
 
 char* bb_system_to_program(const char* text, size_t length)
 {
-	return bb_text_compatibility() ? bb_system_to_program_compat(text, length) : bb_system_to_program_default(text, length);
+	return bb_utf8_to_program(text, length);
 }
 
 char* bb_program_to_utf8(const char* text, size_t length)
