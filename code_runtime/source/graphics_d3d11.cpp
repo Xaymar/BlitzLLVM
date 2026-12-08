@@ -9,7 +9,8 @@
 //   tape of its own: the calls that Vulkan records (passes, draws, copies) are written down and done on the immediate context when the recording ends
 //   (end_commands, submit_and_wait). The shared code writes to a mapped buffer after it recorded the draw that reads it, which is why this is not done at once.
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
-//   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
+//   and, where a GPU reads them, a buffer of the device. What changed of the copy is sent with UpdateSubresource when the tape binds the buffer: for a big copy, Windows
+//   says which pages were written (MEM_WRITE_WATCH), and a small one is compared with what was last sent.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
 //   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
@@ -117,10 +118,12 @@ namespace bb::gfx {
 		struct d3d_buffer {
 			ID3D11Buffer*              gpu    = nullptr; // Null for buffers that are only copied to and from images.
 			uint8_t*                   shadow = nullptr; // The memory that the CPU sees.
-			uint8_t*                   sent   = nullptr; // What the buffer of the device holds of the shadow.
+			uint8_t*                   sent   = nullptr; // What the buffer of the device holds of the shadow (a shadow that is not watched).
 			uint64_t                   size   = 0;
 			bb::rhi::buffer_usage      usage  = bb::rhi::buffer_usage(0);
 			bool                       constant = false;
+			bool                       watched  = false; // The shadow is memory of VirtualAlloc that Windows watches for writes (see sync_buffer).
+			bool                       uploaded = false; // A watched shadow was sent whole once.
 			uint64_t                   synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView*  srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
@@ -558,6 +561,68 @@ namespace bb::gfx {
 			return made;
 		}
 
+		// Shadows of this size and more are watched by Windows for writes, so that only the pages the CPU wrote are sent: comparing all of a big mesh with
+		// what was sent, every frame, read the whole of it twice (forest: some 100 MB of grass). Smaller ones are compared, which costs less than asking.
+		constexpr uint64_t watched_size = 64 * 1024;
+
+		// Memory for a shadow that Windows watches for writes, zeroed. Null where that is not possible, and the shadow is compared instead.
+		uint8_t* watched_alloc(size_t size)
+		{
+			return static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE));
+		}
+
+		// Sends the pages of a watched shadow that the CPU wrote since the last time, in runs of pages that follow each other. The watch is reset before the
+		// pages are read, so a write that comes while they are sent is sent again the next time.
+		void sync_watched_buffer(d3d_buffer* b)
+		{
+			if (!b->uploaded) {
+				ResetWriteWatch(b->shadow, SIZE_T(b->size));
+				dx.context->UpdateSubresource(b->gpu, 0, nullptr, b->shadow, 0, 0);
+				b->uploaded = true;
+				return;
+			}
+			static std::vector<void*> pages;
+			size_t                    most = size_t(b->size / 4096) + 2;
+			if (pages.size() < most) {
+				pages.resize(most);
+			}
+			ULONG_PTR count       = ULONG_PTR(most);
+			ULONG     granularity = 4096;
+			if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, b->shadow, SIZE_T(b->size), pages.data(), &count, &granularity) != 0) {
+				b->uploaded = false; // Not answered: all of it is sent.
+				sync_watched_buffer(b);
+				return;
+			}
+			if (count == 0) {
+				return;
+			}
+			if (b->constant) { // A constant buffer is only ever updated whole.
+				dx.context->UpdateSubresource(b->gpu, 0, nullptr, b->shadow, 0, 0);
+				return;
+			}
+			uint64_t from = 0, to = 0; // The run of pages that were written.
+			auto     send = [&] {
+				to = std::min<uint64_t>(to, b->size);
+				if (to > from) {
+					D3D11_BOX box = { UINT(from), 0, 0, UINT(to), 1, 1 };
+					dx.context->UpdateSubresource(b->gpu, 0, &box, b->shadow + from, 0, 0);
+				}
+			};
+			for (ULONG_PTR i = 0; i < count; i++) {
+				uint64_t at = uint64_t(static_cast<uint8_t*>(pages[i]) - b->shadow);
+				if ((i > 0) && (at == to)) {
+					to = at + granularity;
+				} else {
+					if (i > 0) {
+						send();
+					}
+					from = at;
+					to   = at + granularity;
+				}
+			}
+			send();
+		}
+
 		// Sends what changed of a buffer that the CPU writes to the buffer of the device, once per play: what the shadow holds is what the GPU reads. Where the tape binds the buffer is where this is called.
 		void sync_buffer(d3d_buffer* b)
 		{
@@ -565,11 +630,14 @@ namespace bb::gfx {
 				return;
 			}
 			b->synced = dx.play_number;
+			if (b->watched) {
+				sync_watched_buffer(b);
+				return;
+			}
 			if (!b->sent) {
 				b->sent = zeroed_aligned(size_t(b->size) + 1);
 			}
 			constexpr uint64_t chunk = 4096;
-			bool               first = true;
 			uint64_t           from = 0, to = 0; // The run of chunks that differs.
 			auto               flush = [&] {
 				if (to > from) {
@@ -585,7 +653,6 @@ namespace bb::gfx {
 				}
 				from = to = 0;
 			};
-			(void)first;
 			for (uint64_t at = 0; at < b->size; at += chunk) {
 				uint64_t n = std::min<uint64_t>(chunk, b->size - at);
 				if (memcmp(b->shadow + at, b->sent + at, size_t(n)) != 0) {
@@ -3342,7 +3409,11 @@ namespace bb::rhi::d3d11 {
 				return;
 			}
 		}
-		if (host) {
+		if (host && b->gpu && (padded >= watched_size)) {
+			b->shadow  = watched_alloc(size_t(padded) + 1);
+			b->watched = b->shadow != nullptr;
+		}
+		if (host && !b->shadow) {
 			b->shadow = zeroed_aligned(size_t(padded) + 1);
 			if (!b->shadow) {
 				gfx::fail("Out of memory.");
@@ -3369,7 +3440,11 @@ namespace bb::rhi::d3d11 {
 		release(b->srv);
 		release(b->uav);
 		release(b->gpu);
-		bb_aligned_free(b->shadow);
+		if (b->watched) {
+			VirtualFree(b->shadow, 0, MEM_RELEASE);
+		} else {
+			bb_aligned_free(b->shadow);
+		}
 		bb_aligned_free(b->sent);
 		delete b;
 	}
