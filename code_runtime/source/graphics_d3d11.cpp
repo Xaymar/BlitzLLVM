@@ -185,7 +185,7 @@ namespace bb::gfx {
 		};
 
 		constexpr uint32_t push_bytes = 256;
-		constexpr uint32_t ramp_size  = 1u << 22; // Instances that a draw can start at.
+		constexpr uint32_t ramp_size  = 1u << 22; // Instances that a draw can start at, at first: it grows for a draw that goes further (draws to several views have views times as many).
 
 		struct d3d_state {
 			ID3D11Device*            device  = nullptr;
@@ -208,6 +208,11 @@ namespace bb::gfx {
 
 			ID3D11Buffer*            push_buffer = nullptr;
 			ID3D11Buffer*            ramp = nullptr;
+			uint32_t                 ramp_count = 0; // How many numbers it has.
+			// The viewports of a draw to several views (set_viewports), with their scissors; viewport and scissor are the first. 1 otherwise.
+			UINT                     view_count = 1;
+			D3D11_VIEWPORT           views[bb::gfx::max_views] = {};
+			D3D11_RECT               view_rects[bb::gfx::max_views] = {};
 			ID3D11Buffer*            blit_vertices = nullptr;
 			uint8_t                  push_data[push_bytes] = {};
 			bool                     push_dirty = true;
@@ -800,7 +805,7 @@ namespace bb::gfx {
 		}
 
 		// Readies everything for a draw of the pipeline that is bound.
-		void apply_draw_state(bool indexed)
+		void apply_draw_state(bool indexed, uint32_t instance_end)
 		{
 			const d3d_pipeline* p = dx.pipeline;
 			ID3D11DeviceContext* c = dx.context;
@@ -830,13 +835,20 @@ namespace bb::gfx {
 					c->IASetVertexBuffers(2, 1, &vb, &second_stride, &second_offset);
 				}
 				if (p->vsi->uses_instance) {
-					if (!dx.ramp) { // The instance numbers that BBINSTANCE reads: 0, 1, 2, ... from the first instance of a draw on.
-						std::vector<uint32_t> numbers(ramp_size);
-						for (uint32_t i = 0; i < ramp_size; i++) {
+					if (!dx.ramp || (dx.ramp_count < instance_end)) { // The instance numbers that BBINSTANCE reads: 0, 1, 2, ... from the first instance of a draw on.
+						uint32_t size = dx.ramp_count ? dx.ramp_count : ramp_size;
+						while (size < instance_end) {
+							size *= 2;
+						}
+						release(dx.ramp);
+			dx.ramp_count = 0;
+						std::vector<uint32_t> numbers(size);
+						for (uint32_t i = 0; i < size; i++) {
 							numbers[i] = i;
 						}
+						dx.ramp_count               = size;
 						D3D11_BUFFER_DESC bd        = {};
-						bd.ByteWidth                = ramp_size * 4;
+						bd.ByteWidth                = size * 4;
 						bd.Usage                    = D3D11_USAGE_IMMUTABLE;
 						bd.BindFlags                = D3D11_BIND_VERTEX_BUFFER;
 						D3D11_SUBRESOURCE_DATA init = { numbers.data(), 0, 0 };
@@ -854,6 +866,17 @@ namespace bb::gfx {
 			apply_bindings(stage_kind::pixel, p->psi, p->ps_constants, dx.groups, dx.offsets);
 		}
 
+		void restore_viewports()
+		{
+			if (dx.view_count > 1) {
+				dx.context->RSSetViewports(dx.view_count, dx.views);
+				dx.context->RSSetScissorRects(dx.view_count, dx.view_rects);
+			} else {
+				dx.context->RSSetViewports(1, &dx.viewport);
+				dx.context->RSSetScissorRects(1, &dx.scissor);
+			}
+		}
+
 		// The viewport, scissor and render targets of the pass, sent again (a draw that the backend made itself, such as the copy of a picture, changed them).
 		void apply_pass_state()
 		{
@@ -863,8 +886,7 @@ namespace bb::gfx {
 			}
 			ID3D11DepthStencilView* dsv = dx.depth_view ? (dx.depth_read_only ? dx.depth_view->dsv_read : dx.depth_view->dsv) : nullptr;
 			dx.context->OMSetRenderTargets(dx.color_count, rtvs, dsv);
-			dx.context->RSSetViewports(1, &dx.viewport);
-			dx.context->RSSetScissorRects(1, &dx.scissor);
+			restore_viewports();
 		}
 
 		void unbind_resources()
@@ -1921,7 +1943,7 @@ namespace bb::rhi::d3d11 {
 			dx.pipeline      = blit_state();
 			dx.groups[0]     = &group;
 			dx.vertex_buffer = &blit_vertex_buffer;
-			apply_draw_state(false);
+			apply_draw_state(false, 0);
 			dx.context->Draw(6, 0);
 
 			dx.context->OMSetRenderTargets(0, nullptr, nullptr);
@@ -1977,14 +1999,31 @@ namespace bb::rhi::d3d11 {
 	namespace direct {
 		void set_viewport(float x, float y, float w, float h)
 		{
-			dx.viewport = { x, y, w, h, 0.0f, 1.0f };
+			dx.viewport   = { x, y, w, h, 0.0f, 1.0f };
+			dx.view_count = 1;
 			dx.context->RSSetViewports(1, &dx.viewport);
 		}
 
 		void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
 		{
-			dx.scissor = { LONG(x), LONG(y), LONG(x + w), LONG(y + h) };
+			dx.scissor    = { LONG(x), LONG(y), LONG(x + w), LONG(y + h) };
+			dx.view_count = 1;
 			dx.context->RSSetScissorRects(1, &dx.scissor);
+		}
+
+		void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+		{
+			count = std::min<uint32_t>(count, bb::gfx::max_views);
+			for (uint32_t i = 0; i < count; i++) {
+				dx.views[i]      = { list[i].x, list[i].y, list[i].w, list[i].h, 0.0f, 1.0f };
+				dx.view_rects[i] = { LONG(scissors[i].x), LONG(scissors[i].y), LONG(scissors[i].x + scissors[i].w), LONG(scissors[i].y + scissors[i].h) };
+			}
+			if (count) {
+				dx.viewport = dx.views[0];
+				dx.scissor  = dx.view_rects[0];
+			}
+			dx.view_count = count ? count : 1;
+			restore_viewports();
 		}
 
 		void begin_pass(const pass_desc& desc)
@@ -2002,6 +2041,7 @@ namespace bb::rhi::d3d11 {
 			dx.color_mask      = 15;
 			dx.pass_w          = desc.width;
 			dx.pass_h          = desc.height;
+			dx.view_count      = 1;
 			dx.viewport        = { desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3], 0.0f, 1.0f };
 			dx.scissor         = { LONG(desc.scissor.x), LONG(desc.scissor.y), LONG(desc.scissor.x + desc.scissor.w), LONG(desc.scissor.y + desc.scissor.h) };
 			apply_pass_state();
@@ -2145,9 +2185,7 @@ namespace bb::rhi::d3d11 {
 			c->OMSetDepthStencilState(state, reference);
 			c->RSSetState(dx.clear_raster);
 			c->Draw(3, 0);
-			c->RSSetViewports(1, &dx.viewport);
-			c->RSSetScissorRects(1, &dx.scissor);
-			apply_pass_state(); // The render targets of the pass again, with the depth as the pass has it (read only or not).
+			apply_pass_state(); // Its viewports and scissors too. // The render targets of the pass again, with the depth as the pass has it (read only or not).
 		}
 
 		void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h)
@@ -2178,13 +2216,13 @@ namespace bb::rhi::d3d11 {
 
 		void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance)
 		{
-			apply_draw_state(false);
+			apply_draw_state(false, first_instance + instances);
 			dx.context->DrawInstanced(vertices, instances, first_vertex, first_instance);
 		}
 
 		void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance)
 		{
-			apply_draw_state(true);
+			apply_draw_state(true, first_instance + instances);
 			dx.context->DrawIndexedInstanced(indices, instances, first_index, base_vertex, first_instance);
 		}
 
@@ -2438,13 +2476,11 @@ namespace bb::rhi::d3d11 {
 	// What the shared code calls while it records: the call is written down with what it was given (arrays are copied).
 	void set_viewport(float x, float y, float w, float h) { record([=] { direct::set_viewport(x, y, w, h); }); }
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::set_scissor(x, y, w, h); }); }
-	// Draws to several viewports at once are not made on Direct3D 11 yet (can_view_viewports stays false, #826): the first is the one.
 	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
 	{
-		if (count) {
-			set_viewport(list[0].x, list[0].y, list[0].w, list[0].h);
-			set_scissor(scissors[0].x, scissors[0].y, scissors[0].w, scissors[0].h);
-		}
+		const bb::rhi::viewport* kept_list = keep(list, count);
+		const int32_rect_t* kept_scissors = keep(scissors, count);
+		record([=] { direct::set_viewports(kept_list, kept_scissors, count); });
 	}
 	void begin_pass(const pass_desc& desc) { record([=] { direct::begin_pass(desc); }); }
 	void end_pass() {}
@@ -3111,6 +3147,11 @@ namespace bb::rhi::d3d11 {
 			g.can_custom_border = true;
 			g.can_memory_budget = dx.adapter3 != nullptr;
 			g.can_present_wait  = false;
+			// The cameras of a shared pass draw their solid entities in one draw when a vertex shader can pick the viewport (Direct3D 11.3,
+			// optional): SV_ViewportArrayIndex of shaders/bb_d3d11.h.
+			D3D11_FEATURE_DATA_D3D11_OPTIONS3 options3 = {};
+			g.can_view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) &&
+				options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer && bb_env_bool("BLITZLLVM_VIEW_VIEWPORTS", true);
 			devices_made++;
 			// The fences of the frame slots, which keep the program from writing to what the GPU still reads (see acquire_frame).
 			create_frame_slots();
