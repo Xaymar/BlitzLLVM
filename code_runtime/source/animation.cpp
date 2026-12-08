@@ -22,6 +22,8 @@
 #include "kernels_geometry.hpp"
 #include "memory.h"
 
+#include <algorithm>
+
 namespace bb {
 	void destroy_skin(skin_data* s)
 	{
@@ -141,10 +143,67 @@ namespace bb {
 		n.rot_keys   = rot;
 	}
 
+	static void release_weights(weight_tracks*& w)
+	{
+		if (w && (--w->refs == 0)) {
+			delete w;
+		}
+		w = nullptr;
+	}
+
 	static void destroy_node(anim_node* n)
 	{
 		release_keys(*n);
+		release_weights(n->weights);
 		delete n;
+	}
+
+	float sample_weight(std::vector<key1> const& keys, float frame)
+	{
+		if (keys.empty()) {
+			return 0;
+		}
+		if (frame <= keys.front().frame) {
+			return keys.front().v;
+		}
+		if (frame >= keys.back().frame) {
+			return keys.back().v;
+		}
+		size_t high = size_t(std::upper_bound(keys.begin(), keys.end(), frame, [](float f, key1 const& k) { return f < k.frame; }) - keys.begin());
+		key1 const& a    = keys[high - 1];
+		key1 const& b    = keys[high];
+		float       span = b.frame - a.frame;
+		float       t    = span > 1e-6f ? (frame - a.frame) / span : 0;
+		return a.v + (b.v - a.v) * t;
+	}
+
+	weight_track& weight_track_of(weight_tracks*& tracks, const char* name)
+	{
+		if (!tracks) {
+			tracks = new weight_tracks();
+		} else if (tracks->refs > 1) {
+			tracks->refs--;
+			tracks       = new weight_tracks(*tracks);
+			tracks->refs = 1;
+		}
+		for (weight_track& t : tracks->tracks) {
+			if (blend_same_name(t.name.c_str(), name)) {
+				return t;
+			}
+		}
+		tracks->tracks.emplace_back();
+		tracks->tracks.back().name = name;
+		return tracks->tracks.back();
+	}
+
+	void set_weight_key(weight_track& track, float frame, float value)
+	{
+		auto at = std::lower_bound(track.keys.begin(), track.keys.end(), frame, [](key1 const& k, float f) { return k.frame < f; });
+		if ((at != track.keys.end()) && (at->frame == frame)) {
+			at->v = value;
+			return;
+		}
+		track.keys.insert(at, key1 { frame, value });
 	}
 
 	void destroy_pending_keys(anim_node* n)
@@ -270,6 +329,9 @@ namespace bb {
 				__atomic_add_fetch(&from->shared->users, 1, __ATOMIC_RELAXED);
 			}
 			anim_node* to = new anim_node(*from);
+			if (to->weights) {
+				to->weights->refs++; // Shared like the keys.
+			}
 			for (uint32_t m = 0; m < was.size; m++) {
 				if (was[m] == from->handle) {
 					to->handle = now[m];
@@ -649,6 +711,14 @@ namespace bb::anim {
 			any_bones = any_bones || n.is_bone;
 			a.pose[i] = p;
 
+			if (n.weights) {
+				// The weights of the blend shapes of the mesh, which are mixed in when it is next read or drawn.
+				entity* e = get_entity(n.handle);
+				for (size_t t = 0; e && (t < n.weights->tracks.size()); t++) {
+					weight_track const& track = n.weights->tracks[t];
+					blend_set_weight(*e, track.name.c_str(), sample_weight(track.keys, frame));
+				}
+			}
 			if ((i == 0) && !n.user_keys) {
 				continue; // The first node is where the whole model is placed, which belongs to the program and not to the animation.
 			}
@@ -1023,9 +1093,10 @@ static void set_key4(buffer<key4>& keys, int frame, quaternion q)
 	keys[at] = key;
 }
 
-// SetAnimKey entity, frame, position key, rotation key, scale key: remembers how the entity is now as a key of a frame,
-// which AddAnimSeq makes the animation of a new sequence.
-void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale)
+// SetAnimKey entity, frame, position key, rotation key, scale key, weight key: remembers how the entity is now as a key of a frame,
+// which AddAnimSeq makes the animation of a new sequence. The weight key (a BlitzLLVM extension) keys the weights of all blend shapes
+// of the mesh.
+void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale, int32_t weights)
 {
 	entity* e = get_entity(handle);
 	if (!e) {
@@ -1046,6 +1117,23 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	}
 	if (rotation) {
 		set_key4(keys.rot_keys, frame, e->rotation);
+	}
+	if (weights) {
+		// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface const& s = *e->surfaces[i];
+			for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
+				const char* name  = s.blend->shapes->targets[t].name.c_str();
+				bool        first = true;
+				for (uint32_t k = 0; first && (k < i); k++) {
+					surface const& before = *e->surfaces[k];
+					first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
+				}
+				if (first) {
+					set_weight_key(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
+				}
+			}
+		}
 	}
 }
 
@@ -1098,6 +1186,13 @@ namespace {
 			key4 k = keys.rot_keys[i];
 			k.frame += offset;
 			n.rot_keys.push(k);
+		}
+		for (size_t t = 0; keys.weights && (t < keys.weights->tracks.size()); t++) {
+			weight_track const& from = keys.weights->tracks[t];
+			weight_track&       into = weight_track_of(n.weights, from.name.c_str());
+			for (key1 k : from.keys) {
+				set_weight_key(into, k.frame + offset, k.v);
+			}
 		}
 		destroy_pending_keys(e->pending_keys);
 		e->pending_keys = nullptr;

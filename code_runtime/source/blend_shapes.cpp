@@ -29,22 +29,37 @@ namespace bb {
 			return ((c >= 'A') && (c <= 'Z')) ? char(c - 'A' + 'a') : c;
 		}
 
-		bool same_name(const char* a, const char* b)
-		{
-			for (; *a && *b; a++, b++) {
-				if (lower(*a) != lower(*b)) {
-					return false;
-				}
-			}
-			return *a == *b;
-		}
-
 		// The rest of the vertex of a slot comes from the bind pose of a skin, which is what the shapes move for a skinned surface.
 		bool rest_from_skin(surface const& s)
 		{
 			return s.skin && (s.skin->bind_position.size == s.vertices.size) && (s.skin->bind_normal.size == s.vertices.size);
 		}
 	} // namespace
+
+	bool blend_same_name(const char* a, const char* b)
+	{
+		for (; *a && *b; a++, b++) {
+			if (lower(*a) != lower(*b)) {
+				return false;
+			}
+		}
+		return *a == *b;
+	}
+
+	void blend_set_weight(entity& e, const char* name, float weight)
+	{
+		for (uint32_t i = 0; i < e.surfaces.size; i++) {
+			surface& s = *e.surfaces[i];
+			if (!s.blend) {
+				continue;
+			}
+			int shape = blend_find(*s.blend->shapes, name);
+			if ((shape >= 0) && (s.blend->weights[size_t(shape)] != weight)) {
+				s.blend->weights[size_t(shape)] = weight;
+				blend_changed(s);
+			}
+		}
+	}
 
 	blend_shapes& blend_own(surface& s)
 	{
@@ -62,7 +77,7 @@ namespace bb {
 	int blend_find(blend_shapes const& b, const char* name)
 	{
 		for (size_t i = 0; i < b.targets.size(); i++) {
-			if (same_name(b.targets[i].name.c_str(), name ? name : "")) {
+			if (blend_same_name(b.targets[i].name.c_str(), name ? name : "")) {
 				return int(i);
 			}
 		}
@@ -364,18 +379,7 @@ void bb_set_blend_shape_normal(int32_t handle, int32_t shape, int32_t vertex, fl
 // none, 1 all of it, and others go below or beyond.
 void bb_set_blend_shape_weight(int32_t handle, const char* name, float weight)
 {
-	entity* e = need(handle, "SetBlendShapeWeight");
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface& s = *e->surfaces[i];
-		if (!s.blend) {
-			continue;
-		}
-		int shape = blend_find(*s.blend->shapes, name);
-		if ((shape >= 0) && (s.blend->weights[size_t(shape)] != weight)) {
-			s.blend->weights[size_t(shape)] = weight;
-			blend_changed(s);
-		}
-	}
+	blend_set_weight(*need(handle, "SetBlendShapeWeight"), name ? name : "", weight);
 }
 
 float bb_get_blend_shape_weight(int32_t handle, const char* name)

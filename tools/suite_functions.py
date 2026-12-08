@@ -80,6 +80,7 @@ EXTENDED = {
     "mousehit": ("input", "MouseHit:Int32(button:Int32, device:Int32 = -1)"),
     "createprocess": ("plussystem", "CreateProcess:Int32(command:String, flags:Int32 = 0)"),
     "createdir": ("files", "CreateDir(directory:String, recursive:Int32 = 0)"),
+    "setanimkey": ("blitz3d", "SetAnimKey(entity:Int32, frame:Int32, positionKey:Int32 = 1, rotationKey:Int32 = 1, scaleKey:Int32 = 1, weightKey:Int32 = 0)"),
     "cameraclscolor": ("blitz3d", "CameraClsColor(camera:Int32, red:Float32, green:Float32, blue:Float32, alpha:Float32 = 255)"),
     "texturebuffer": ("blitz3d", "TextureBuffer:Int32(texture:Int32, frame:Int32 = 0, level:Int32 = 0)"),
     "texturewidth": ("blitz3d", "TextureWidth:Int32(texture:Int32, level:Int32 = 0)"),

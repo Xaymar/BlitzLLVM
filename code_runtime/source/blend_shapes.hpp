@@ -51,6 +51,10 @@ namespace bb {
 
 	/** Gives the surface blend shapes of its own if it has none, or shares them with a copy: then it gets its own copy to change. */
 	blend_shapes& blend_own(surface& s);
+	/** Whether two names of shapes are the same: ASCII letters in any case. */
+	bool blend_same_name(const char* a, const char* b);
+	/** Sets the weight of the shape of that name on every surface of the mesh that has one (SetBlendShapeWeight). */
+	void blend_set_weight(entity& e, const char* name, float weight);
 	/** The shape of that name (ASCII letters in any case), -1 for none. */
 	int  blend_find(blend_shapes const& b, const char* name);
 	/** Adds a shape that does not move anything yet, and gives back its index. */

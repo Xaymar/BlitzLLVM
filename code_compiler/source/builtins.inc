@@ -257,7 +257,7 @@
 		{ "MD2AnimTime", "bb_md2_anim_time", 'f', "i", 1, {}, false, "md2" },
 		{ "MD2AnimLength", "bb_md2_anim_length", 'i', "i", 1, {}, false, "md2" },
 		{ "MD2Animating", "bb_md2_animating", 'i', "i", 1, {}, false, "md2" },
-		{ "SetAnimKey", "bb_set_anim_key", 'v', "iiiii", 2, { 0, 0, 1, 1, 1 }, false, "entity,frame,positionKey,rotationKey,scaleKey" },
+		{ "SetAnimKey", "bb_set_anim_key", 'v', "iiiiii", 2, { 0, 0, 1, 1, 1, 0 }, false, "entity,frame,positionKey,rotationKey,scaleKey,weightKey" },
 		{ "LoadAnimSeq", "bb_load_anim_seq", 'i', "is", 2, {}, false, "entity,file" },
 		{ "LoaderMatrix", "bb_loader_matrix", 'v', "sfffffffff", 10, {}, false, "extension,xx,xy,xz,yx,yy,yz,zx,zy,zz" },
 		{ "StartNetGame", "bb_start_net_game", 'i', "", 0, {}, false, "" },
