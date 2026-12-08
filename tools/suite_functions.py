@@ -14,6 +14,7 @@
 The list is not kept in the repository: it is made each time from the original sources in /third_party (the submodules
 blitz3d and blitzplus_msvc2017), builtins.inc and the tables below, by read_list() for the tools that use it (the wiki,
 the VS Code grammar) and by 'list' for the ones that need a file. A function the list gets wrong is fixed in the tables.
+The names of the parameters of a function that builtins.inc has come from builtins.inc, where blitzcc gets them too.
 
 The list has one function per line: name, module, state (done or pending) and the signature, written like the
 declaration of a function in BlitzLLVM:  Name:Result(parameter:Type, Out parameter:Type = default). A command without a
@@ -653,6 +654,25 @@ def implemented():
     return {name.lower() for name in re.findall(r'\{\s*"([A-Za-z0-9_]+)"', text)} | BY_COMPILER
 
 
+# The name and the names of the parameters of one row of builtins.inc: its first and its last string.
+BUILTIN_ROW = re.compile(r'^\s*\{\s*"([A-Za-z0-9_]+)",.*"([A-Za-z0-9_,]*)"\s*\},?\s*$', re.M)
+
+
+def parameter_names():
+    """The names builtins.inc gives the parameters of each function, by lower case name. builtins.inc is where the names
+    are kept, so the list (and the wiki and the help of the editor, which are made from it) uses the same ones as blitzcc."""
+    text = open(os.path.join(ROOT, "code_compiler", "source", "builtins.inc")).read()
+    return {m.group(1).lower(): [n for n in m.group(2).split(",") if n] for m in BUILTIN_ROW.finditer(text)}
+
+
+def with_names(signature, names):
+    """The signature with the parameters named as builtins.inc names them, where it has as many."""
+    name, ret, parameters = parse_signature(signature)
+    if names is None or len(names) != len(parameters):
+        return signature
+    return format_signature(name, ret, [(mode, n, t, d) for (mode, _, t, d), n in zip(parameters, names)])
+
+
 def compiler_words():
     """Every word that the compiler sources have in quotes, which is where it handles the functions of BY_COMPILER."""
     words = set()
@@ -683,9 +703,10 @@ def list_text():
     """The list of functions as 'list' writes it, made from the originals and the tables above."""
     require_originals()
     done = implemented()
+    names = parameter_names()
     rows = []
     for name, (module, signature) in sorted(originals().items(), key=lambda item: (item[1][0], item[0])):
-        rows.append((name, module, "done" if name in done else "pending", signature))
+        rows.append((name, module, "done" if name in done else "pending", with_names(signature, names.get(name))))
     text = "# name\tmodule\tstate\tsignature (Name:Result(parameter:Type = default), see tools/suite_functions.py)\n"
     return text + "".join("\t".join(row) + "\n" for row in rows), rows
 
