@@ -607,7 +607,8 @@ namespace bb::anim {
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			anim_node& n = *a.nodes[i];
 			entity*    e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
-			bool       want = e && (i > 0) && (e->kind == PIVOT) && !e->pick_count && !e->coll_type && !e->unresolved;
+			bool       keyed = n.pos_keys.size || n.scale_keys.size || n.rot_keys.size;
+			bool       want = e && (i > 0) && keyed && (e->kind == PIVOT) && !e->pick_count && !e->coll_type && !e->unresolved;
 			bool       mine = e && e->pose_linked && linked_to(a, i, n.handle);
 			if (want && !mine && !e->pose_linked) {
 				link_node(a, i, n.handle, *e);
@@ -641,14 +642,17 @@ namespace bb::anim {
 			any_bones = any_bones || n.is_bone;
 			a.pose[i] = p;
 
-			if (n.lazy) {
-				// Its entity gets the pose when it is read (pose_link_sync). Nothing that can be picked is below it, and the grid only
-				// counts it as moved, which does not read the entity.
+			if ((i == 0) && !n.user_keys) {
+				continue; // The first node is where the whole model is placed, which belongs to the program and not to the animation.
+			}
+			if (n.lazy || !(n.pos_keys.size || n.scale_keys.size || n.rot_keys.size)) {
+				// A lazy node gets the pose when it is read (pose_link_sync), and nothing that can be picked is below it. A node without
+				// keys (such as the pivots that the mesh of a glTF model hangs below) does not move by itself, so its entity is not
+				// read either. The grid only counts both as moved, as before, which does not read the entity.
 				entity_moved_unpicked(n.handle);
 				continue;
 			}
-			// The first node is where the whole model is placed, which belongs to the program and not to the animation.
-			entity* e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
+			entity* e = get_entity(n.handle);
 			if (e) {
 				// A node with nothing that can be picked in its tree (a bone, unless something hangs on it that can be picked) moves
 				// without telling the picks, as nothing that a pick looks at depends on where it is.
