@@ -51,6 +51,7 @@ Entity_Position()
 Entity_Move()
 Entity_Turn()
 Entity_Rotate()
+Entity_RotateFewAngles()
 Entity_TurnAllAxes()
 Entity_TurnThenMove()
 Entity_Translate()
@@ -237,6 +238,17 @@ Function Entity_Rotate()
 	While MicroRun()
 		For i = 1 To MicroN
 			RotateEntity MicroPivot, 0, i And 255, 0
+		Next
+	Wend
+	RotateEntity MicroPivot, 0, 0, 0
+End Function
+
+; A few angles that come again, like the facings of a tile game or a camera that keeps still.
+Function Entity_RotateFewAngles()
+	If Not MicroCase("entity/rotateentity-few-angles") Then Return
+	While MicroRun()
+		For i = 1 To MicroN
+			RotateEntity MicroPivot, 0, (i And 3) * 90, 0
 		Next
 	Wend
 	RotateEntity MicroPivot, 0, 0, 0
