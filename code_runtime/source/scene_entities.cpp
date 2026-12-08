@@ -123,10 +123,12 @@ namespace bb::scene {
 		int      parent       = 0;
 		float    made_of[entity_state_floats] = {};
 		alignas(64) matrix4x4 world = {};
-		// The matrix of the turn rotation_of, for MoveEntity as well as for world.
-		alignas(64) quaternion rotation_of = {};
-		matrix3x3 rotation       = {};
-		bool     rotation_valid = false;
+		// The matrix of the turn rotation_of, for MoveEntity as well as for world, and the angles EntityPitch, EntityYaw and EntityRoll
+		// read back from that turn (NaN until one is asked for). An entry starts with the identity turn and its matrix (turn::matrix of
+		// it gives exactly these floats), so it never holds a matrix that was not made of rotation_of.
+		alignas(64) quaternion rotation_of = quaternion::identity();
+		matrix3x3 rotation  = { { 1, 0, 0, 0, 1, 0, 0, 0, 1 } };
+		float     angles[3] = { NAN, NAN, NAN };
 	};
 	static_assert(sizeof(transform_cache) == 192, "three cache lines");
 	static buffer<transform_cache, 64> transforms; // Starts on a cache line, so every entry has its lines to itself.
@@ -383,8 +385,12 @@ namespace bb::scene {
 	static float entity_angle(int32_t handle, int axis, int32_t global, const char* what)
 	{
 		entity* e = need(handle, what);
-		// Like the original, from the quaternion (quatPitch, quatYaw and quatRoll), of the entity or of it in the world.
-		quaternion q = global ? world_turn(handle) : e->rotation;
+		// Like the original, from the quaternion (quatPitch, quatYaw and quatRoll), of the entity or of it in the world. Those of the
+		// entity itself are kept until its rotation changes, so reading them again costs no atan2.
+		if (!global) {
+			return entity_local_angle(handle, *e, axis);
+		}
+		quaternion q = world_turn(handle);
 		return axis == 0 ? turn::pitch_of(q) : (axis == 1 ? turn::yaw_of(q) : turn::roll_of(q));
 	}
 
@@ -638,12 +644,26 @@ bb::cull_record& bb::cull_record_of(int handle)
 matrix3x3 const& bb::scene::entity_rotation(int handle, entity const& e)
 {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
-	if (!c.rotation_valid || memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
-		c.rotation       = turn::matrix(e.rotation);
-		c.rotation_of    = e.rotation;
-		c.rotation_valid = true;
+	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
+		c.rotation    = turn::matrix(e.rotation);
+		c.rotation_of = e.rotation;
+		c.angles[0] = c.angles[1] = c.angles[2] = NAN;
 	}
 	return c.rotation;
+}
+
+float bb::scene::entity_local_angle(int handle, entity const& e, int axis)
+{
+	transform_cache& c = transforms[uint32_t(handle) - 1];
+	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
+		entity_rotation(handle, e);
+	}
+	// A NaN is not kept: an angle that is NaN is worked out again, which gives the same NaN.
+	float& angle = c.angles[axis];
+	if (angle != angle) {
+		angle = axis == 0 ? turn::pitch_of(e.rotation) : (axis == 1 ? turn::yaw_of(e.rotation) : turn::roll_of(e.rotation));
+	}
+	return angle;
 }
 
 quaternion bb::scene::world_turn(int handle)

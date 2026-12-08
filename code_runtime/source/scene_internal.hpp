@@ -66,6 +66,8 @@ namespace bb::scene {
 	void set_world_turn(entity& e, quaternion q);
 	/** The matrix of the entity's rotation (turn::matrix), kept until the rotation changes. */
 	matrix3x3 const& entity_rotation(int handle, entity const& e);
+	/** EntityPitch (axis 0), EntityYaw (1) or EntityRoll (2) of the entity's own rotation, kept with that matrix until it changes. */
+	float entity_local_angle(int handle, entity const& e, int axis);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
 	matrix4x4 const& world_matrix_of(int handle, matrix4x4& scratch);
