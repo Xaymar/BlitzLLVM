@@ -24,6 +24,8 @@
 
 #define BB_SIMD_SSE41 static inline __attribute__((always_inline, target("sse3,ssse3,sse4.1,sse4.2,popcnt")))
 #define BB_SIMD_AVX2  static inline __attribute__((always_inline, target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c")))
+#define BB_SIMD_AVX512 \
+	static inline __attribute__((always_inline, target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c,avx512f,avx512bw,avx512cd,avx512dq,avx512vl")))
 
 namespace bb::simd {
 	static_assert(sizeof(vertex3d) == 32 && offsetof(vertex3d, stored_normal) == 12, "The helpers read x, y, z and the normal as the first 16 bytes.");
@@ -192,6 +194,99 @@ namespace bb::simd {
 		const __m256i iy    = _mm256_cvttps_epi32(_mm256_sub_ps(_mm256_add_ps(cy, rounding), rounding));
 		const __m256i code  = _mm256_or_si256(_mm256_and_si256(ix, _mm256_set1_epi32(0xFFFF)), _mm256_slli_epi32(iy, 16));
 		return _mm256_blendv_epi8(_mm256_set1_epi32(uint16_t(normal_none)), code, _mm256_castps_si256(valid));
+	}
+	/** The same for sixteen vertices: the 128-bit lane j of each register holds vertices 4j to 4j + 3. */
+	struct vertices16 {
+		__m512  x, y, z;
+		__m512i n;
+	};
+
+	BB_SIMD_AVX512 __m512 load_quad(const vertex3d* v, int i)
+	{
+		__m512 r = _mm512_castps128_ps512(_mm_loadu_ps(&v[i].x));
+		r        = _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 4].x), 1);
+		r        = _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 8].x), 2);
+		return _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 12].x), 3);
+	}
+
+	BB_SIMD_AVX512 void store_quad(vertex3d* v, int i, __m512 r)
+	{
+		_mm_storeu_ps(&v[i].x, _mm512_castps512_ps128(r));
+		_mm_storeu_ps(&v[i + 4].x, _mm512_extractf32x4_ps(r, 1));
+		_mm_storeu_ps(&v[i + 8].x, _mm512_extractf32x4_ps(r, 2));
+		_mm_storeu_ps(&v[i + 12].x, _mm512_extractf32x4_ps(r, 3));
+	}
+
+	BB_SIMD_AVX512 void transpose16(__m512& a, __m512& b, __m512& c, __m512& d)
+	{
+		const __m512 t0 = _mm512_unpacklo_ps(a, b), t1 = _mm512_unpacklo_ps(c, d);
+		const __m512 t2 = _mm512_unpackhi_ps(a, b), t3 = _mm512_unpackhi_ps(c, d);
+		a = _mm512_shuffle_ps(t0, t1, _MM_SHUFFLE(1, 0, 1, 0));
+		b = _mm512_shuffle_ps(t0, t1, _MM_SHUFFLE(3, 2, 3, 2));
+		c = _mm512_shuffle_ps(t2, t3, _MM_SHUFFLE(1, 0, 1, 0));
+		d = _mm512_shuffle_ps(t2, t3, _MM_SHUFFLE(3, 2, 3, 2));
+	}
+
+	BB_SIMD_AVX512 vertices16 load16(const vertex3d* v)
+	{
+		__m512 a = load_quad(v, 0), b = load_quad(v, 1), c = load_quad(v, 2), d = load_quad(v, 3);
+		transpose16(a, b, c, d);
+		return { a, b, c, _mm512_castps_si512(d) };
+	}
+
+	BB_SIMD_AVX512 void store16(vertex3d* v, __m512 x, __m512 y, __m512 z, __m512i n)
+	{
+		__m512 d = _mm512_castsi512_ps(n);
+		transpose16(x, y, z, d);
+		store_quad(v, 0, x);
+		store_quad(v, 1, y);
+		store_quad(v, 2, z);
+		store_quad(v, 3, d);
+	}
+
+	/** decode4 for sixteen normals. */
+	BB_SIMD_AVX512 void decode16(__m512i code, __m512& x, __m512& y, __m512& z)
+	{
+		const __m512    step   = _mm512_set1_ps(1.0f / 32767.0f);
+		const __m512    zero   = _mm512_setzero_ps();
+		const __m512i   first  = _mm512_srai_epi32(_mm512_slli_epi32(code, 16), 16);
+		const __m512i   second = _mm512_srai_epi32(code, 16);
+		const __m512    ex     = _mm512_mul_ps(_mm512_cvtepi32_ps(first), step);
+		const __m512    ey     = _mm512_mul_ps(_mm512_cvtepi32_ps(second), step);
+		const __m512    uz     = _mm512_sub_ps(_mm512_sub_ps(_mm512_set1_ps(1.0f), _mm512_abs_ps(ex)), _mm512_abs_ps(ey));
+		// t = z < 0 ? -z : 0 (a negation is a flip of the sign bit, as in the scalar code).
+		const __m512    t      = _mm512_maskz_xor_ps(_mm512_cmp_ps_mask(uz, zero, _CMP_LT_OQ), uz, _mm512_set1_ps(-0.0f));
+		const __m512    ux     = _mm512_mask_blend_ps(_mm512_cmp_ps_mask(ex, zero, _CMP_GE_OQ), _mm512_add_ps(ex, t), _mm512_sub_ps(ex, t));
+		const __m512    uy     = _mm512_mask_blend_ps(_mm512_cmp_ps_mask(ey, zero, _CMP_GE_OQ), _mm512_add_ps(ey, t), _mm512_sub_ps(ey, t));
+		const __m512    length = _mm512_sqrt_ps(_mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(ux, ux), _mm512_mul_ps(uy, uy)), _mm512_mul_ps(uz, uz)));
+		const __mmask16 some   = _mm512_cmpneq_epi32_mask(first, _mm512_set1_epi32(normal_none));
+		x                      = _mm512_maskz_div_ps(some, ux, length);
+		y                      = _mm512_maskz_div_ps(some, uy, length);
+		z                      = _mm512_maskz_div_ps(some, uz, length);
+	}
+
+	/** encode4 for sixteen normals. */
+	BB_SIMD_AVX512 __m512i encode16(__m512 x, __m512 y, __m512 z)
+	{
+		const __m512    zero  = _mm512_setzero_ps();
+		const __m512    one   = _mm512_set1_ps(1.0f);
+		const __m512    minus = _mm512_set1_ps(-1.0f);
+		const __m512    l1    = _mm512_add_ps(_mm512_add_ps(_mm512_abs_ps(x), _mm512_abs_ps(y)), _mm512_abs_ps(z));
+		const __mmask16 valid = _mm512_cmp_ps_mask(l1, _mm512_set1_ps(1e-30f), _CMP_GT_OQ) & _mm512_cmp_ps_mask(l1, _mm512_set1_ps(3.4e38f), _CMP_LT_OQ);
+		__m512          px = _mm512_div_ps(x, l1), py = _mm512_div_ps(y, l1);
+		const __m512    fx = _mm512_mul_ps(_mm512_sub_ps(one, _mm512_abs_ps(py)), _mm512_mask_blend_ps(_mm512_cmp_ps_mask(px, zero, _CMP_GE_OQ), minus, one));
+		const __m512    fy = _mm512_mul_ps(_mm512_sub_ps(one, _mm512_abs_ps(px)), _mm512_mask_blend_ps(_mm512_cmp_ps_mask(py, zero, _CMP_GE_OQ), minus, one));
+		const __mmask16 lower = _mm512_cmp_ps_mask(z, zero, _CMP_LT_OQ);
+		px                    = _mm512_mask_blend_ps(lower, px, fx);
+		py                    = _mm512_mask_blend_ps(lower, py, fy);
+		const __m512  range = _mm512_set1_ps(32767.0f), rounding = _mm512_set1_ps(12582912.0f);
+		const __m512  cx    = _mm512_mul_ps(_mm512_min_ps(_mm512_max_ps(px, minus), one), range);
+		const __m512  cy    = _mm512_mul_ps(_mm512_min_ps(_mm512_max_ps(py, minus), one), range);
+		const __m512i ix    = _mm512_cvttps_epi32(_mm512_sub_ps(_mm512_add_ps(cx, rounding), rounding));
+		const __m512i iy    = _mm512_cvttps_epi32(_mm512_sub_ps(_mm512_add_ps(cy, rounding), rounding));
+		// (ix & 0xFFFF) | (iy << 16) in one ternary logic operation.
+		const __m512i code  = _mm512_ternarylogic_epi32(ix, _mm512_slli_epi32(iy, 16), _mm512_set1_epi32(0xFFFF), 0xEC);
+		return _mm512_mask_blend_epi32(valid, _mm512_set1_epi32(uint16_t(normal_none)), code);
 	}
 }
 #endif
