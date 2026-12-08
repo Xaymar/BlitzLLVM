@@ -188,4 +188,16 @@ CheckTrue "NormalizeString keeps a byte that was not UTF-8", NormalizeString(Chr
 CheckS "FoldCase", FoldCase("Straße ÄÖÜ"), "strasse äöü"
 CheckTrue "FoldCase compares", FoldCase("GRÜSSE") = FoldCase("grüße")
 CheckS "FoldCase ASCII", FoldCase("MiXeD"), "mixed"
+
+; GraphemeLength and GraphemeMid count what a reader sees as one character.
+g$ = "Cafe" + Char($301) + "!" + Char($1F44D) + Char($1F3FD) + Char($1F1E9) + Char($1F1EA)
+CheckTrue "GraphemeLength", GraphemeLength(g) = 7 And StringLength(g) = 10
+CheckS "GraphemeMid accent", GraphemeMid(g, 4, 1), "e" + Char($301)
+CheckS "GraphemeMid emoji with skin tone", GraphemeMid(g, 6, 1), Char($1F44D) + Char($1F3FD)
+CheckS "GraphemeMid flag", GraphemeMid(g, 7), Char($1F1E9) + Char($1F1EA)
+CheckS "GraphemeMid past the end", GraphemeMid(g, 9), ""
+fam$ = Char($1F468) + Char($200D) + Char($1F469) + Char($200D) + Char($1F467)
+CheckTrue "GraphemeLength joined emoji", GraphemeLength(fam) = 1 And GraphemeLength(fam + "x") = 2
+CheckTrue "GraphemeLength ASCII", GraphemeLength("ab" + Chr(13) + Chr(10) + "c") = 4 And GraphemeLength("") = 0
+CheckTrue "GraphemeLength byte that was not UTF-8", GraphemeLength("a" + Chr($E9) + Char($301)) = 3
 Done "strings_utf8"
