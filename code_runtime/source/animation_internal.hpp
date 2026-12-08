@@ -179,6 +179,16 @@ namespace bb {
 		matrix4x4         bind = {};
 		uint32_t          rest_serial = 0;
 		uint32_t          rest_lo = 0, rest_hi = 0;
+		// Tells the GPU posing (graphics_pose.cpp) that this is another skin than the one whose rest pose it has, also when a new skin was
+		// made at the address of an old one (CaptureRestPose again). Never 0.
+		uint32_t          serial = next_serial();
+
+		static uint32_t next_serial()
+		{
+			static uint32_t count = 0;
+			count = (count + 1) ? (count + 1) : 1;
+			return count;
+		}
 	};
 
 	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
