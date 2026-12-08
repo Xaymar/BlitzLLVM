@@ -839,6 +839,28 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# `For Local i% = ...` (#1124) declares the counter for the loop alone. Modern mode takes it as the declaration, and its rules for
+	# declarations and For loops apply to it like to a `Local` before the loop. After Next the name is free, so a use is undeclared again.
+	file(WRITE "${WORK}/for_local_ok.bb" ";#pragma modern\nLocal total% = 0\nFor Local i% = 1 To 3\n\ttotal = total + i\nNext\nFor Local i% = 1 To 2\n\ttotal = total + i\nNext\nPrint total\n")
+	blitzcc(-q -c "${WORK}/for_local_ok.bb")
+	expect_ok()
+	foreach(_CASE IN ITEMS
+			"typeless|For Local i = 1 To 3\nNext|'i' has no type, and every declaration needs one in modern mode. [forbid-typeless-declarations]"
+			"real|For Local f# = 1 To 3\nNext|'f' is Float, and a For loop can't count with a real number in modern mode."
+			"mismatch|For Local i% = 1 To 2.5\nNext|The End of the For loop is Float, but 'i' is Int, and they have to have the same type in modern mode."
+			"after|For Local i% = 1 To 3\nNext\nPrint i|'i' was not declared, and every variable has to be declared in modern mode. [forbid-implicit-variables]")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _SOURCE)
+		list(GET _PARTS 2 _WANT)
+		file(WRITE "${WORK}/for_local_${_NAME}.bb" ";#pragma modern\n${_SOURCE}\n")
+		blitzcc(-q -c "${WORK}/for_local_${_NAME}.bb")
+		if(RC EQUAL 0)
+			message(FATAL_ERROR "for_local_${_NAME}.bb was allowed in modern mode.")
+		endif()
+		expect_err("${_WANT}")
+	endforeach()
+
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
 	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.
@@ -942,7 +964,8 @@ elseif(CASE STREQUAL "compatibility")
 			"x = 255ui8|1:5|The number suffix 'ui8' of '255ui8'"
 			"x = 0xFF|1:5|The number prefix '0x' of '0xFF'"
 			"Include \"<keys.bb>\"|1:9|The shipped include '<keys.bb>'"
-			"a = 1\na += 1|2:3|The compound assignment '+='")
+			"a = 1\na += 1|2:3|The compound assignment '+='"
+			"For Local i% = 1 To 2\nNext|1:5|The loop counter declaration 'For Local'")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
 		list(GET _PARTS 0 _SOURCE)
 		list(GET _PARTS 1 _AT)
