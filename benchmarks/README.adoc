@@ -520,6 +520,21 @@ little about a real GPU; run it on one and alternate the settings a few times.
 The original Blitz3D works too (`--blitzcc`), without the setting, as every surface has at most 65535 vertices (`--grid 255` is the most). The
 same rules as for the other benchmarks apply: windowed, at most 2048 in each direction.
 
+== mirror: a floor mirror and a wall mirror
+
+`mirror.bb` puts a field of lit cubes on a see-through floor and turns a camera slowly over it, with 0, 1 (the floor) or 2 (the floor and a
+wall behind the field) mirrors. The camera looks a little down (the floor fills the lower part of the view), steeply down, or up (no
+mirror can be seen). It shows what a mirror costs, and what it saves when it draws only where it can be seen (#1073).
+
+[source,sh]
+----
+python3 benchmarks/mirror.py                            # every number of mirrors in every view
+python3 benchmarks/mirror.py --mirrors 0,1 --views 0    # with and without the floor mirror, level camera
+----
+
+The original Blitz3D works too (`--blitzcc`); there, and in programs built with `--compatibility`, every mirror draws the whole world again over the whole
+view.
+
 == frontbuffer: drawing to FrontBuffer() or BackBuffer()
 
 `frontbuffer.bb` clears the buffer, draws a fixed set of rectangles, lines, ovals and text (`--draws`, 2000 by default) and calls
