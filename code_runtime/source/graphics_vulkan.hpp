@@ -13,133 +13,12 @@
 // What the files of the Vulkan backend share: Vulkan itself, its functions, the state of the device, and the helpers that
 // speak in Vulkan types. The shared graphics code does not include this.
 #pragma once
-#define VK_NO_PROTOTYPES
 #include "rhi_backend.hpp"
 #include <atomic>
 #include <bit>
-#include <vulkan/vulkan.h>
+#include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (graphics_volk.c).
 #include <vk_mem_alloc.h>
 #include <SDL3/SDL_vulkan.h>
-
-////////////////////////////////////////////////////////////////////////////////
-// Vulkan functions
-////////////////////////////////////////////////////////////////////////////////
-#define BB_VK_GLOBAL(X) \
-	X(vkCreateInstance) \
-	X(vkEnumerateInstanceExtensionProperties)
-
-#define BB_VK_INSTANCE(X) \
-	X(vkDestroyInstance) \
-	X(vkEnumeratePhysicalDevices) \
-	X(vkGetPhysicalDeviceFeatures) \
-	X(vkGetPhysicalDeviceFeatures2) \
-	X(vkGetPhysicalDeviceProperties) \
-	X(vkGetPhysicalDeviceFormatProperties) \
-	X(vkGetPhysicalDeviceQueueFamilyProperties) \
-	X(vkGetPhysicalDeviceMemoryProperties) \
-	X(vkGetPhysicalDeviceSurfaceSupportKHR) \
-	X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) \
-	X(vkGetPhysicalDeviceSurfaceCapabilities2KHR) \
-	X(vkGetPhysicalDeviceSurfaceFormatsKHR) \
-	X(vkGetPhysicalDeviceSurfacePresentModesKHR) \
-	X(vkEnumerateDeviceExtensionProperties) \
-	X(vkCreateDevice) \
-	X(vkGetDeviceProcAddr)
-
-#define BB_VK_DEVICE(X) \
-	X(vkDestroyDevice) \
-	X(vkGetDeviceQueue) \
-	X(vkDeviceWaitIdle) \
-	X(vkQueueWaitIdle) \
-	X(vkQueueSubmit) \
-	X(vkQueuePresentKHR) \
-	X(vkWaitForPresentKHR) \
-	X(vkSetHdrMetadataEXT) \
-	X(vkSetSwapchainPresentTimingQueueSizeEXT) \
-	X(vkGetSwapchainTimeDomainPropertiesEXT) \
-	X(vkWaitSemaphores) \
-	X(vkCreateSwapchainKHR) \
-	X(vkDestroySwapchainKHR) \
-	X(vkGetSwapchainImagesKHR) \
-	X(vkAcquireNextImageKHR) \
-	X(vkCreateImage) \
-	X(vkDestroyImage) \
-	X(vkCreateBuffer) \
-	X(vkDestroyBuffer) \
-	X(vkCreateImageView) \
-	X(vkDestroyImageView) \
-	X(vkCreateCommandPool) \
-	X(vkDestroyCommandPool) \
-	X(vkAllocateCommandBuffers) \
-	X(vkResetCommandBuffer) \
-	X(vkBeginCommandBuffer) \
-	X(vkEndCommandBuffer) \
-	X(vkCreateFence) \
-	X(vkCreateQueryPool) \
-	X(vkDestroyQueryPool) \
-	X(vkCmdResetQueryPool) \
-	X(vkCmdWriteTimestamp) \
-	X(vkGetQueryPoolResults) \
-	X(vkDestroyFence) \
-	X(vkWaitForFences) \
-	X(vkResetFences) \
-	X(vkCreateSemaphore) \
-	X(vkDestroySemaphore) \
-	X(vkCreateShaderModule) \
-	X(vkDestroyShaderModule) \
-	X(vkCreateSampler) \
-	X(vkDestroySampler) \
-	X(vkCreateDescriptorSetLayout) \
-	X(vkDestroyDescriptorSetLayout) \
-	X(vkCreateDescriptorPool) \
-	X(vkDestroyDescriptorPool) \
-	X(vkResetDescriptorPool) \
-	X(vkAllocateDescriptorSets) \
-	X(vkUpdateDescriptorSets) \
-	X(vkCreatePipelineLayout) \
-	X(vkDestroyPipelineLayout) \
-	X(vkCreateGraphicsPipelines) \
-	X(vkDestroyPipeline) \
-	X(vkCmdPipelineBarrier2) \
-	X(vkCmdBeginRendering) \
-	X(vkCmdEndRendering) \
-	X(vkCmdBindPipeline) \
-	X(vkCmdBindDescriptorSets) \
-	X(vkCmdBindVertexBuffers) \
-	X(vkCmdPushConstants) \
-	X(vkCmdSetViewport) \
-	X(vkCmdSetScissor) \
-	X(vkCmdDraw) \
-	X(vkCmdClearAttachments) \
-	X(vkCmdCopyImage) \
-	X(vkCmdClearColorImage) \
-	X(vkCmdBlitImage) \
-	X(vkCmdCopyBufferToImage) \
-	X(vkCmdCopyBuffer) \
-	X(vkCmdDrawIndexed) \
-	X(vkCmdBindIndexBuffer) \
-	X(vkCmdSetCullMode) \
-	X(vkCmdSetBlendConstants) \
-	X(vkCmdBindVertexBuffers2) \
-	X(vkCmdSetDepthWriteEnable) \
-	X(vkFreeDescriptorSets) \
-	X(vkCmdCopyImageToBuffer) \
-	X(vkCmdSetDepthTestEnable) \
-	X(vkCmdSetStencilTestEnable) \
-	X(vkCmdSetStencilOp) \
-	X(vkCmdSetStencilCompareMask) \
-	X(vkCmdSetStencilWriteMask) \
-	X(vkCmdSetStencilReference) \
-	X(vkCmdSetDepthCompareOp) \
-	X(vkCmdSetDepthBiasEnable) \
-	X(vkCmdSetDepthBias) \
-	X(vkCreateComputePipelines) \
-	X(vkCmdDispatch)
-
-#define BB_VK_DECLARE(name) extern PFN_##name name;
-BB_VK_GLOBAL(BB_VK_DECLARE)
-BB_VK_INSTANCE(BB_VK_DECLARE)
-BB_VK_DEVICE(BB_VK_DECLARE)
 
 namespace bb::gfx {
 	/** What a frame slot (or a presenter) waits for: a timeline semaphore and the value its last submission signals. The GPU-CPU
@@ -215,7 +94,7 @@ namespace bb::gfx {
 	}
 	void check(VkResult result, const char* what);
 	/** The memory of buffers and images comes from VulkanMemoryAllocator, which is made once the device exists and has to be destroyed before it. */
-	void create_allocator(PFN_vkGetInstanceProcAddr get_instance_proc);
+	void create_allocator();
 	void mesh_allocation_info(VmaAllocationCreateInfo& alloc);
 	/** For BLITZLLVM_VRAM_LIMIT_MB: an allocation that is in system memory on a GPU where all memory looks like one heap. */
 	void forget_system_allocation(VmaAllocation allocation);

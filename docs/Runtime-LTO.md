@@ -134,6 +134,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
 | SDL3, SDL3_image, SDL3_mixer | their `include/` folders | Already installed by the dependency build, a few MB |
 | Vulkan-Headers | `vulkan/` (and `vk_video/`, which `vulkan_core.h` includes) | `vulkan_core.h` alone is ~1 MB; parsed once per cache key |
 | VulkanMemoryAllocator | `vk_mem_alloc.h` | ~700 KB, and `graphics_vulkan_memory.cpp` holds its implementation. One module, codegen cached |
+| volk | `volk.h`, `volk.c` | ~540 KB together, `graphics_volk.c` includes the source. One module, codegen cached |
 | stb, cgltf | the single headers the runtime includes | Their implementations are compiled into one module each |
 | FFmpeg, Opus | `libav*/`, `libswscale/`, `libswresample/`, `opus*.h` | Headers only, the libraries are loaded at run time |
 | blitzphysics | `code_physics/include` | Only the C interface. **Jolt is not needed**: it is inside the `blitzphysics` shared library, which stays prebuilt |

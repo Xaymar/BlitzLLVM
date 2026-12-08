@@ -89,6 +89,7 @@ target_sources(blitzrt PRIVATE
 	"source/graphics_vulkan.cpp"
 	"source/graphics_streaming.cpp"
 	"source/graphics_vulkan_memory.cpp"
+	"source/graphics_volk.c"
 	"source/shader_cache.hpp"
 	"source/shader_cache.cpp"
 	"source/shader_spirv.hpp"
@@ -223,6 +224,7 @@ target_include_directories(blitzrt SYSTEM PRIVATE
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
+	"${PROJECT_SOURCE_DIR}/third_party/volk"
 )
 if(NOT MSVC AND NOT APPLE)
 	# See dependencies.cmake: programs are linked with --gc-sections, which only drops what is in a section of its own.
