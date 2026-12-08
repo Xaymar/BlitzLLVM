@@ -297,6 +297,10 @@ namespace blitz {
 		/** A For loop that counts with a real number (Float, Half, Double) is an error, instead of the warning loop-iterator-type-unsafe. */
 		bool forbid_real_loop_counters = false;
 
+		/** The start, end or step of a For loop that has another type than the counter is an error, instead of the warning loop-type-mismatch.
+		 * A constant that fits into the counter is still fine. */
+		bool forbid_loop_type_mismatch = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */
