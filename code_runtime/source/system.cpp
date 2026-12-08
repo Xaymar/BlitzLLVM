@@ -49,6 +49,7 @@
 extern "C" {
 #include "streams.h"
 #include "environment.h"
+#include "system_names.h"
 #include "text_1252.h"
 }
 
@@ -635,9 +636,8 @@ int32_t bb_create_process(const char* text, int32_t flags)
 	if (separate) {
 		SetHandleInformation(our_errors, HANDLE_FLAG_INHERIT, 0);
 	}
-	char* line = static_cast<char*>(bb_malloc(strlen(command) + 1));
-	strcpy(line, command);
-	STARTUPINFOA startup = { sizeof(startup) };
+	wchar_t*     line    = bb_name_to_wide(command); // The W function, so every character of the command works.
+	STARTUPINFOW startup = { sizeof(startup) };
 	startup.dwFlags      = STARTF_USESTDHANDLES;
 	startup.hStdInput    = program_in;
 	startup.hStdOutput   = program_out;
@@ -647,7 +647,7 @@ int32_t bb_create_process(const char* text, int32_t flags)
 	// in the job too.
 	bool  tied    = (flags & process_tied) != 0;
 	DWORD how     = DETACHED_PROCESS | (tied ? CREATE_SUSPENDED : 0);
-	BOOL  started = CreateProcessA(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &process);
+	BOOL  started = line && CreateProcessW(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &process);
 	bb_free(line);
 	CloseHandle(program_in);
 	CloseHandle(program_out);
