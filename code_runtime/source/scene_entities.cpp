@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <unordered_map>
+#include <vector>
 #include <stddef.h>
 #include "memory.h"
 #include "scene_internal.hpp"
@@ -694,6 +695,45 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 
 void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), void* user)
 {
+	if (buffer<int>* list = kind_list(kind)) {
+		// The few entities of the kind, in the order a walk of the tree would find them (see below), without walking the whole tree:
+		// each one's place is the handle of its root and then, at every level down to it, how many siblings come before it.
+		struct placed {
+			int              handle;
+			std::vector<int> place;
+		};
+		std::vector<placed> found;
+		for (uint32_t i = 0; i < list->size; i++) {
+			int     handle = (*list)[i];
+			entity* e      = entities[uint32_t(handle) - 1];
+			bool    open   = !e->hidden;
+			for (int p = e->parent; p && open; p = entities[uint32_t(p) - 1]->parent) {
+				open = !entities[uint32_t(p) - 1]->hidden;
+			}
+			if (!open) {
+				continue;
+			}
+			placed item = { handle, {} };
+			int    h    = handle;
+			while (entities[uint32_t(h) - 1]->parent) {
+				int before = 0;
+				for (int s = entities[uint32_t(h) - 1]->prev_sibling; s; s = entities[uint32_t(s) - 1]->prev_sibling) {
+					before++;
+				}
+				item.place.push_back(before);
+				h = entities[uint32_t(h) - 1]->parent;
+			}
+			item.place.push_back(h);
+			std::reverse(item.place.begin(), item.place.end());
+			found.push_back(std::move(item));
+		}
+		// A parent comes before what is below it, which the shorter place does when the two start the same.
+		std::sort(found.begin(), found.end(), [](placed const& a, placed const& b) { return a.place < b.place; });
+		for (placed const& item : found) {
+			visit(item.handle, *entities[uint32_t(item.handle) - 1], user);
+		}
+		return;
+	}
 	for (uint32_t i = 0; i < entities.size; i++) {
 		if (!entities[i] || entities[i]->parent) {
 			continue;
