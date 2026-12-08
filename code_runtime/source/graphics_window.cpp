@@ -660,7 +660,7 @@ namespace {
 		Uint64 time;
 		Uint64 ticks[bb::PROFILE_COUNT];
 		Uint64   wait, submit, present;
-		double   pass[5];
+		double   pass[5], idle;
 		int      submits, overlap;
 		uint32_t events[bb::PROFILE_EVENTS];
 	};
@@ -678,6 +678,7 @@ namespace {
 		for (int i = 0; i < 5; i++) {
 			now.pass[i] = profile_gpu_pass[i];
 		}
+		now.idle = profile_gpu_idle;
 		now.submits = profile_submits;
 		now.overlap = profile_overlap;
 		for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
@@ -727,6 +728,7 @@ namespace {
 			}
 			values[at++] = profile_ms(now.submit - last_frame.submit);
 			values[at++] = profile_ms(now.present - last_frame.present);
+			values[at++] = (now.idle - last_frame.idle) * 1e-6;
 			for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
 				values[at++] = double(now.events[i] - last_frame.events[i]);
 			}
@@ -761,7 +763,7 @@ namespace {
 			// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
 			if (slow_follow > 0) {
 				const double* gpu = values + 2 + bb::PROFILE_COUNT;
-				bb::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6]);
+				bb::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
 				slow_follow--;
 			}
 		}
