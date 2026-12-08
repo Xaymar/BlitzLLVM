@@ -17,6 +17,8 @@ CheckS "Right", StringRight(s, 2), "山田"
 CheckS "Mid", StringMid(s, 8, 5), "Жуков"
 CheckS "Mid to the end", StringMid(s, 14), "山田"
 CheckS "Mid past the end", StringMid("abc", 5), ""
+CheckS "SubString", SubString(s, 8, 5), "Жуков"
+CheckS "SubString to the end", SubString(s, 14), "山田"
 CheckTrue "Instr", StringContains(s, "山") = 14
 CheckTrue "Instr from", StringContains(s, "en", 3) = 5
 CheckTrue "Instr not found", StringContains(s, "Ж", 9) = 0

@@ -499,6 +499,7 @@ EXTENSIONS = {
     "stringleft": ("strings", "StringLeft:String(string:String, count:Int32)"),
     "stringright": ("strings", "StringRight:String(string:String, count:Int32)"),
     "stringmid": ("strings", "StringMid:String(string:String, start:Int32, count:Int32 = -1)"),
+    "substring": ("strings", "SubString:String(string:String, start:Int32, count:Int32 = -1)"),
     "stringcontains": ("strings", "StringContains:Int32(string:String, find:String, from:Int32 = 1)"),
     "shadercachefolder": ("graphics", "ShaderCacheFolder(path:String)"),
     "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
