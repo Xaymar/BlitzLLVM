@@ -592,15 +592,27 @@ bb::entity* bb::get_entity_raw(int handle)
 	return entities[uint32_t(handle) - 1];
 }
 
+// What get_entity does for an entity that is still loading or is a lazy node of an animation: out of line, so that the common case
+// (nearly every call, many times per entity in a frame) needs no stack frame.
+[[gnu::noinline, gnu::cold]] static bb::entity* get_entity_finish(int handle, bb::entity* e)
+{
+	if (e->unresolved) {
+		bb::resolve_model(handle, *e);
+	}
+	if (e->pose_linked) {
+		bb::pose_link_sync(handle, *e);
+	}
+	return e;
+}
+
 bb::entity* bb::get_entity(int handle)
 {
 	entity* e = get_entity_raw(handle);
-	if (e && (e->unresolved || e->pose_linked)) [[unlikely]] {
-		if (e->unresolved) {
-			resolve_model(handle, *e);
-		}
-		if (e->pose_linked) {
-			pose_link_sync(handle, *e);
+	if (e) {
+		uint16_t pending; // unresolved and pose_linked, which follow each other.
+		memcpy(&pending, &e->unresolved, sizeof(pending));
+		if (pending) [[unlikely]] {
+			return get_entity_finish(handle, e);
 		}
 	}
 	return e;

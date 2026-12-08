@@ -487,10 +487,11 @@ namespace bb {
 		vector3     scale    = { 1, 1, 1 };
 		bool        hidden = false;
 		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
-		bool        captured = false; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
 		// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
-		// get_entity writes the last pose into it when something reads it (see pose_link_sync). In the byte before children.
+		// get_entity writes the last pose into it when something reads it (see pose_link_sync). Right after unresolved, so that
+		// get_entity asks about both with one load.
 		bool        pose_linked = false;
+		bool        captured = false; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
 		int         children = 0; // How many entities have this one as their parent.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
@@ -577,6 +578,7 @@ namespace bb {
 	static_assert(offsetof(entity, rotation) == offsetof(entity, position) + 3 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
+	static_assert(offsetof(entity, pose_linked) == offsetof(entity, unresolved) + 1, "get_entity reads both at once");
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
 	    without looking through every pivot (every bone of an animated model is one). */
