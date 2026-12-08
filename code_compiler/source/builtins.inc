@@ -44,6 +44,7 @@
 		{ "StringContains", "bb_string_contains", 'i', "ssi", 2, { 0, 0, 1 }, false, "string,find,from" },
 		{ "ConvertString", "bb_convert_string", 's', "sss", 3, {}, false, "string,from,to" },
 		{ "NormalizeString", "bb_normalize_string", 's', "ss", 1, { 0, 0 }, false, "string,form" },
+		{ "FoldCase", "bb_fold_case", 's', "s", 1, {}, false, "string" },
 		// Math
 		{ "Sin", "bb_sin", 'f', "f", 1, {}, false, "degrees" },
 		{ "Cos", "bb_cos", 'f', "f", 1, {}, false, "degrees" },

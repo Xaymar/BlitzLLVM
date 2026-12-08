@@ -22,7 +22,7 @@ uint32_t bb_unicode_lower(uint32_t codepoint)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// NormalizeString
+// NormalizeString and FoldCase
 ////////////////////////////////////////////////////////////////////////////////
 #include "memory.h"
 #include "runtime_internal.h"
@@ -110,4 +110,19 @@ const char* bb_normalize_string(const char* s, const char* form)
 		return bb_set_ascii(bb_copy(bb_s(s), bb_slen(s))); // ASCII is the same in every form.
 	}
 	return bb_unicode_map(s, options);
+}
+
+// FoldCase$(string): the text with the case folding of Unicode, in NFC, for comparing text without regard to case:
+// FoldCase(a) = FoldCase(b). Unlike Lower it also folds characters that turn into more than one ("ß" into "ss").
+const char* bb_fold_case(const char* s)
+{
+	if (bb_sascii(s)) {
+		size_t length = bb_slen(s);
+		char*  r      = bb_copy(bb_s(s), length);
+		for (size_t i = 0; i < length; i++) {
+			r[i] = (char)tolower((unsigned char)r[i]);
+		}
+		return bb_set_ascii(r);
+	}
+	return bb_unicode_map(s, UTF8PROC_STABLE | UTF8PROC_COMPOSE | UTF8PROC_CASEFOLD);
 }

@@ -505,6 +505,7 @@ EXTENSIONS = {
     "shadercachefolder": ("graphics", "ShaderCacheFolder(path:String)"),
     "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
     "normalizestring": ("strings", "NormalizeString:String(string:String, form:String = \"\")"),
+    "foldcase": ("strings", "FoldCase:String(string:String)"),
 }
 
 # The type characters the originals register their functions with.
