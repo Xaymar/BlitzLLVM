@@ -29,6 +29,7 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 |---|---|---|
 | `BLITZLLVM_CPU` | native | Lowers the CPU features the runtime may use: `baseline`, `v2`, `v3`, `v4` (x86-64 levels), `native` or `-<feature>`, separated by commas, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_ASYNC_LOAD` | `0` | Loads pictures and models on other threads, see [[Asynchronous-Loading]]. |
+| `BLITZLLVM_MAPPED_FILES` | `1` | Reads the files of models, pictures, levels and sounds (512 KiB and larger) through a memory mapping, which saves copying them. `0` reads them into memory instead, as before. Files loaded on other threads (`BLITZLLVM_ASYNC_LOAD`) are always read into memory, so the program may change or delete them right after the call. |
 | `BLITZLLVM_ASYNC_SAVE` | `0` | Saves pictures on other threads, see [[Saving-Pictures]]. |
 | `BLITZLLVM_FULLSCREEN_FILTER` | by size | `nearest` or `linear` for the picture of a fullscreen program, see [Full screen](Graphics#full-screen). |
 | `BLITZLLVM_GUI_SCALE` | the scale of the display | How many pixels a unit of the windows of BlitzPlus is, see [[CreateWindow]]: `0` (or `1`) makes every unit one pixel, as the original has it; `1.5` or `2` scales the windows as a display of that scale would, see [Windows of BlitzPlus](Windows-of-BlitzPlus). |
