@@ -1128,18 +1128,43 @@ void bb_move_entity(int32_t handle, float x, float y, float z)
 }
 
 namespace {
-	// turn::from_angles, remembering the last angles: games turn many entities by the same angles each frame (TurnEntity e, 0, speed,
-	// 0), which then cost no sine or cosine. The angles are compared by their bits, so the result is always the same as making it.
-	quaternion turn_of_angles(float pitch, float yaw, float roll)
+	// turn::from_angles, remembering the angles it was last given: games turn many entities by the same angles each frame (TurnEntity e,
+	// 0, speed, 0), which then cost no sine or cosine. A frame often has a few such angles (the player turns by one, the camera is set to
+	// another), so the turns of the last angles are kept in a small table, one place for each set of angles (picked by their bits). The
+	// angles are compared by their bits, so the result is always the same as making it. normalized is what RotateEntity keeps.
+	struct turn_of {
+		uint32_t   angles[3];
+		quaternion turn;
+		quaternion normalized;
+	};
+	constexpr uint32_t turn_table_bits = 6;
+
+	turn_of* make_turn_table()
 	{
-		static float      last_angles[3] = { 0, 0, 0 };
-		static quaternion last_turn      = turn::from_angles(0, 0, 0);
-		const float       angles[3]      = { pitch, yaw, roll };
-		if (memcmp(angles, last_angles, sizeof(angles)) != 0) {
-			last_turn = turn::from_angles(pitch, yaw, roll);
-			memcpy(last_angles, angles, sizeof(angles));
+		static turn_of table[1u << turn_table_bits];
+		turn_of        zero = { { 0, 0, 0 }, turn::from_angles(0, 0, 0), {} };
+		zero.normalized     = turn::normalized(zero.turn);
+		for (turn_of& entry : table) {
+			entry = zero; // Any place may hold any angles, as they are compared.
 		}
-		return last_turn;
+		return table;
+	}
+	turn_of* const turn_table = make_turn_table();
+
+	[[gnu::always_inline]] inline turn_of const& turn_of_angles(float pitch, float yaw, float roll)
+	{
+		uint32_t bits[3];
+		memcpy(&bits[0], &pitch, 4);
+		memcpy(&bits[1], &yaw, 4);
+		memcpy(&bits[2], &roll, 4);
+		uint32_t hash  = (bits[0] * 0x9E3779B1u) ^ (bits[1] * 0x85EBCA77u) ^ (bits[2] * 0xC2B2AE3Du);
+		turn_of& entry = turn_table[hash >> (32 - turn_table_bits)];
+		if ((entry.angles[0] != bits[0]) | (entry.angles[1] != bits[1]) | (entry.angles[2] != bits[2])) {
+			entry.turn       = turn::from_angles(pitch, yaw, roll);
+			entry.normalized = turn::normalized(entry.turn);
+			memcpy(entry.angles, bits, sizeof(bits));
+		}
+		return entry;
 	}
 } // namespace
 
@@ -1147,14 +1172,14 @@ namespace {
 void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
 	entity*    e = need(handle, "RotateEntity");
-	quaternion q = turn_of_angles(pitch, yaw, roll);
+	turn_of const& q = turn_of_angles(pitch, yaw, roll);
 	if (physics_bodies_exist) {
 		physics_entity_placed(handle);
 	}
 	if (global) {
-		set_world_turn(*e, q);
+		set_world_turn(*e, q.turn);
 	} else {
-		e->rotation = turn::normalized(q);
+		e->rotation = q.normalized;
 	}
 }
 
@@ -1163,7 +1188,7 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
 {
 	entity*    e  = need(handle, "TurnEntity");
-	quaternion by = turn_of_angles(pitch, yaw, roll);
+	quaternion by = turn_of_angles(pitch, yaw, roll).turn;
 	if (global) {
 		set_world_turn(*e, turn::product(by, world_turn(handle)));
 	} else {
