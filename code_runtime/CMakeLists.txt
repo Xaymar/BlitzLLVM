@@ -65,6 +65,7 @@ target_sources(blitzrt PRIVATE
 	"source/kernels_utf8.c"
 	"source/kernels_geometry.cpp"
 	"source/kernels_geometry.hpp"
+	"source/kernels_vertex_neon.hpp"
 	"source/kernels_vertex_x86.hpp"
 	"source/half.h"
 	"source/half.c"
