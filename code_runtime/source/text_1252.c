@@ -14,6 +14,7 @@
 
 #include "text_1252.h"
 #include "environment.h"
+#include "kernels.h"
 #include "memory.h"
 #include "runtime_internal.h"
 
@@ -206,19 +207,7 @@ uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
 
 int bb_utf8_valid(const char* text, size_t length)
 {
-	for (size_t at = 0; at < length;) {
-		if ((unsigned char)text[at] < 0x80) {
-			at++;
-			continue;
-		}
-		size_t used = 1;
-		bb_utf8_decode(text + at, length - at, &used);
-		if (used == 1) {
-			return 0;
-		}
-		at += used;
-	}
-	return 1;
+	return bb_kernel_utf8_count(text, length, NULL); // The same rules as bb_utf8_decode, many bytes at once.
 }
 
 size_t bb_utf8_encode(uint32_t c, char* out)

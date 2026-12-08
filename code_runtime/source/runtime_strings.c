@@ -29,6 +29,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
+#include "kernels.h"
 #include "memory.h"
 #include "runtime_internal.h"
 #include "text_1252.h"
@@ -574,11 +575,31 @@ static size_t bb_utf8_skip(const char* text, size_t length, size_t count, size_t
 	return at;
 }
 
+// Valid UTF-8 (nearly all text) is checked and counted by a kernel, many bytes at once; text with bytes that are not UTF-8 (each one
+// character, see bb_utf8_decode) is counted one character at a time.
 static size_t bb_utf8_count(const char* text, size_t length)
 {
 	size_t n = 0;
-	bb_utf8_skip(text, length, (size_t)-1, &n);
+	if (!bb_kernel_utf8_count(text, length, &n)) {
+		bb_utf8_skip(text, length, (size_t)-1, &n);
+	}
 	return n;
+}
+
+// Whether a remembered string is valid UTF-8: looked at once, which also counts its characters.
+static int bb_utf8_place_valid(bb_utf8_place* p, const char* text, size_t length)
+{
+	if (p->valid == 2) {
+		size_t n = 0;
+		if (bb_kernel_utf8_count(text, length, &n)) {
+			p->valid = 1;
+		} else {
+			p->valid = 0; // Has a byte that is not UTF-8, read as Windows-1252 (see bb_utf8_decode).
+			bb_utf8_skip(text, length, (size_t)-1, &n);
+		}
+		p->chars = (uint32_t)n;
+	}
+	return p->valid == 1;
 }
 
 // Where the characters of a long string that is not ASCII are. Walking a string with StringMid(s, i, 1) in a loop would count
@@ -597,32 +618,16 @@ static __attribute__((noinline)) size_t bb_utf8_chars(const char* s)
 	bb_utf8_place* p = bb_utf8_place_of(s, length);
 	if (p->chars == UINT32_MAX) {
 		size_t n = 0;
-		bb_utf8_skip(text + p->byte, length - p->byte, (size_t)-1, &n);
-		p->chars = p->index + (uint32_t)n;
+		if (p->valid == 2) {
+			bb_utf8_place_valid(p, text, length); // Counts the characters too.
+		} else {
+			bb_utf8_skip(text + p->byte, length - p->byte, (size_t)-1, &n);
+			p->chars = p->index + (uint32_t)n;
+		}
 	}
 	return p->chars;
 }
 
-// Whether a remembered string is valid UTF-8: looked at once, which also counts its characters.
-static int bb_utf8_place_valid(bb_utf8_place* p, const char* text, size_t length)
-{
-	if (p->valid == 2) {
-		uint32_t valid = 1, n = 0;
-		for (size_t at = 0; at < length; n++) {
-			size_t   used = 1;
-			if ((unsigned char)text[at] >= 0x80) {
-				bb_utf8_decode(text + at, length - at, &used);
-				if (used == 1) {
-					valid = 0; // A byte that is not UTF-8, read as Windows-1252 (see bb_utf8_decode).
-				}
-			}
-			at += used;
-		}
-		p->valid = valid;
-		p->chars = n;
-	}
-	return p->valid == 1;
-}
 
 // The byte offset of the character at index (from 0), or the end, and how many characters were passed to get there.
 static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, size_t* passed)
@@ -634,10 +639,16 @@ static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, 
 	}
 	bb_utf8_place* p = bb_utf8_place_of(s, length);
 	size_t         n = 0, at;
+	int            valid = bb_utf8_place_valid(p, text, length);
 	if (index >= p->index) {
-		at = p->byte + bb_utf8_skip(text + p->byte, length - p->byte, index - p->index, &n);
+		// Forwards from the last place. In valid UTF-8 a kernel counts the bytes that start characters, many at once.
+		if (valid) {
+			at = p->byte + bb_kernel_utf8_skip(text + p->byte, length - p->byte, index - p->index, &n);
+		} else {
+			at = p->byte + bb_utf8_skip(text + p->byte, length - p->byte, index - p->index, &n);
+		}
 		n += p->index;
-	} else if ((p->index - index <= index) && bb_utf8_place_valid(p, text, length)) {
+	} else if ((p->index - index <= index) && valid) {
 		// Closer to the last place than to the start, and valid UTF-8: a character starts at every byte that doesn't
 		// continue one, so the walk can go back (For i = StringLength(s) To 1 Step -1).
 		at = p->byte;
@@ -646,6 +657,8 @@ static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, 
 				at--;
 			} while (((unsigned char)text[at] & 0xC0) == 0x80);
 		}
+	} else if (valid) {
+		at = bb_kernel_utf8_skip(text, length, index, &n);
 	} else {
 		at = bb_utf8_skip(text, length, index, &n);
 	}
@@ -670,12 +683,9 @@ static int bb_ascii(const char* s)
 	if (bb_sascii(s)) {
 		return 1;
 	}
-	const unsigned char* p   = (const unsigned char*)s;
-	size_t               len = bb_slen(s);
-	for (size_t i = 0; i < len; i++) {
-		if (p[i] & 0x80) {
-			return 0;
-		}
+	size_t len = bb_slen(s);
+	if (bb_kernel_ascii_length(s, len) != len) {
+		return 0;
 	}
 	bb_set_ascii((char*)s);
 	return 1;
@@ -718,7 +728,16 @@ const char* bb_string_mid(const char* s, int32_t start, int32_t count)
 	const char* text   = bb_s(s);
 	size_t      length = bb_slen(s);
 	size_t      from   = bb_utf8_at(s, (start < 1) ? 0 : (size_t)(start - 1), NULL);
-	size_t      end    = (count < 0) ? length : from + bb_utf8_skip(text + from, length - from, (size_t)count, NULL);
+	size_t      end    = length;
+	if (count >= 0) {
+		// A long string was checked by bb_utf8_at: when it is valid UTF-8, the kernel finds the end.
+		bb_utf8_place* p = (length >= BB_UTF8_PLACE_MIN) ? bb_utf8_place_of(s, length) : NULL;
+		if (p && (p->valid == 1)) {
+			end = from + bb_kernel_utf8_skip(text + from, length - from, (size_t)count, NULL);
+		} else {
+			end = from + bb_utf8_skip(text + from, length - from, (size_t)count, NULL);
+		}
+	}
 	return bb_copy(text + from, end - from);
 }
 
