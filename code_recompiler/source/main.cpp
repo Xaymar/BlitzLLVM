@@ -12,6 +12,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <random>
 #include <string>
 #include <vector>
 #if defined(_WIN32)
@@ -254,9 +255,22 @@ int main(int argc, char** argv)
 			blitzcc.replace_extension(".exe");
 #endif
 		}
-		std::error_code ec;
-		auto            temp = fs::temp_directory_path(ec) / ("blitz-recompiler-" + std::to_string(std::rand()));
-		fs::create_directories(temp, ec);
+		// A folder of its own for the IR. std::rand() is never seeded, so every run would pick the same name, and runs at the same
+		// time (the tests run in parallel) would write and delete each other's files: the name is random, and a folder that exists
+		// already is never used.
+		std::error_code    ec;
+		std::random_device random;
+		fs::path           base = fs::temp_directory_path(ec);
+		fs::path           temp;
+		for (int attempt = 0;; attempt++) {
+			temp = base / ("blitz-recompiler-" + std::to_string(random()) + "-" + std::to_string(random()));
+			if (fs::create_directory(temp, ec)) {
+				break;
+			}
+			if (attempt >= 100) {
+				throw std::runtime_error("Creating a folder in '" + base.generic_string() + "' failed.");
+			}
+		}
 		auto ir_file = temp / "program.ll";
 		{
 			std::ofstream out(ir_file, std::ios::binary);
