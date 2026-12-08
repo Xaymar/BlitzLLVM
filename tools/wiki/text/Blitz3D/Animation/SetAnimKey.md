@@ -10,4 +10,4 @@ Each of the flags decides which part of the pose is stored. Setting a key again 
 @param positionKey    True to store the position. Defaults to True.
 @param rotationKey    True to store the rotation. Defaults to True.
 @param scaleKey  True to store the scale. Defaults to True.
-@param weight_key  True to store the weights of all blend shapes of the mesh ([SetBlendShapeWeight](SetBlendShapeWeight)), each by its name. Defaults to False. A BlitzLLVM extension.
+@param weightKey  True to store the weights of all blend shapes of the mesh ([SetBlendShapeWeight](SetBlendShapeWeight)), each by its name. Defaults to False. A BlitzLLVM extension.

@@ -86,7 +86,7 @@ namespace bb {
 	/** The track of that name (ASCII letters in any case), made if there is none; the tracks are made the node's own first. */
 	weight_track& weight_track_of(weight_tracks*& tracks, const char* name);
 	/** Puts a key into a track at its frame, or replaces the key of that frame. */
-	void set_weight_key(weight_track& track, float frame, float value);
+	void set_weightKey(weight_track& track, float frame, float value);
 
 	// What a node does over time, and where it started.
 	struct anim_node {

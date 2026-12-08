@@ -952,7 +952,7 @@ namespace {
 		}
 
 		// The keys of the weights of every node that an animation changes them of, one animation after the other like the other keys.
-		void read_weight_keys(std::vector<animation_info> const& list)
+		void read_weightKeys(std::vector<animation_info> const& list)
 		{
 			bool multiple = list.size() > 1;
 			std::map<int, std::vector<const weight_channel*>> by_node;
@@ -966,12 +966,12 @@ namespace {
 			for (auto& entry : by_node) {
 				node_info& node    = *m.nodes[uint32_t(entry.first)];
 				size_t     targets = node.morph_names.size();
-				node.weight_keys.assign(targets, {});
+				node.weightKeys.assign(targets, {});
 				for (size_t a = 0; a < list.size(); a++) {
 					animation_info const& animation = list[a];
 					const weight_channel* ch        = entry.second[a];
 					for (size_t t = 0; t < targets; t++) {
-						std::vector<key1>& keys  = node.weight_keys[t];
+						std::vector<key1>& keys  = node.weightKeys[t];
 						size_t             first = keys.size();
 						if (!ch) {
 							if (multiple) {
@@ -1087,7 +1087,7 @@ namespace {
 			if (list.empty()) {
 				return;
 			}
-			read_weight_keys(list);
+			read_weightKeys(list);
 			bool multiple = list.size() > 1;
 			m.frames      = list.back().end;
 			m.fps         = frames_per_second;

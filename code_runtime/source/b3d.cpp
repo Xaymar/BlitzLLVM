@@ -712,9 +712,9 @@ namespace {
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
 			copy_buffer(node->rot_keys, n.rot_keys);
-			for (size_t t = 0; t < n.weight_keys.size() && t < n.morph_names.size(); t++) {
-				if (!n.weight_keys[t].empty()) {
-					weight_track_of(node->weights, n.morph_names[t].c_str()).keys = n.weight_keys[t];
+			for (size_t t = 0; t < n.weightKeys.size() && t < n.morph_names.size(); t++) {
+				if (!n.weightKeys[t].empty()) {
+					weight_track_of(node->weights, n.morph_names[t].c_str()).keys = n.weightKeys[t];
 				}
 			}
 			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone || node->weights;
