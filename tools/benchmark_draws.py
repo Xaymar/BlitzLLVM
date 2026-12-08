@@ -27,7 +27,7 @@ def main():
     args = sys.argv[1:]
     compiler = args.pop(0) if args and os.path.isfile(args[0]) else os.path.join(root, "build", "code_compiler", "blitzcc")
     layouts = args or LAYOUTS
-    runner = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else ["xvfb-run", "-a"]
+    runner = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or sys.platform in ("win32", "darwin") else ["xvfb-run", "-a"]
     if runner and not shutil.which("xvfb-run"):
         sys.exit("There is no display and no xvfb-run.")
     with tempfile.TemporaryDirectory() as directory:

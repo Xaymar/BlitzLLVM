@@ -195,8 +195,8 @@ class Runner:
         self.original_limit(self.width > ORIGINAL_MAX_SIZE or self.height > ORIGINAL_MAX_SIZE,
                             "The original Blitz3D (Direct3D 7) cannot open a window above %dx%d, it stops with \"Unable to create 3D Scene\" (asked for %dx%d); "
                             "use --size %dx%d or less with it, or BlitzLLVM for larger windows." % (ORIGINAL_MAX_SIZE, ORIGINAL_MAX_SIZE, self.width, self.height, ORIGINAL_MAX_SIZE, ORIGINAL_MAX_SIZE))
-        # Without a display the program runs under xvfb-run, which with Mesa means llvmpipe.
-        self.display = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or platform.system() == "Windows" else \
+        # Without a display the program runs under xvfb-run, which with Mesa means llvmpipe. Windows and macOS always have their own.
+        self.display = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or platform.system() in ("Windows", "Darwin") else \
             ["xvfb-run", "-a", "-s", "-screen 0 %dx%dx24" % (self.width, self.height)]
         if run and self.display and not shutil.which("xvfb-run"):
             sys.exit("There is no display and no xvfb-run.")
