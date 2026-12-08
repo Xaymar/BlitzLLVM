@@ -691,8 +691,15 @@ void blitz::compiler::warn_typeless(ast::location const& where, std::string cons
 		uint64_t at = where.column + name.size();
 		edits.push_back(edit{ *where.file, ast::range{ where.line, at, where.line, at }, ":Int32" });
 	}
-	auto before = findings.size();
-	warn(where, "typeless-declaration", kind + "'" + name + "' has no type, it is an Int.", "Add the type to the name: '" + name + ":Int32', '" + name + ":Float32', '" + name + ":String' or '" + name + ".TypeName' (object).", std::move(edits));
+	auto        before = findings.size();
+	std::string notice = "Add the type to the name: '" + name + ":Int32', '" + name + ":Float32', '" + name + ":String' or '" + name + ".TypeName' (object).";
+	if (forbid_typeless_declarations) {
+		// In modern mode every declaration says its type, also the result of a Function (':Void' if it gives none).
+		forbid(where, "typeless-declaration", "forbid-typeless-declarations", kind + "'" + name + "' has no type, and every declaration needs one in modern mode.",
+		       notice + ((kind == "Function ") ? " A Function that gives no value is ':Void'." : "") + " Or turn this off with ;#pragma no-forbid-typeless-declarations.", std::move(edits));
+	} else {
+		warn(where, "typeless-declaration", kind + "'" + name + "' has no type, it is an Int.", notice, std::move(edits));
+	}
 	if ((kind == "Function ") && (findings.size() > before) && where.file) {
 		// suggest_return_type adds to this finding once it knows what the function returns.
 		_typeless_functions[where.file->generic_string() + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)] = before;
@@ -894,6 +901,7 @@ namespace {
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
 		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
 		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
+		{ "forbid-typeless-declarations", &blitz::compiler::forbid_typeless_declarations, "forbids declarations without a type", "makes a declaration without a type an Int like the original" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
