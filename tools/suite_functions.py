@@ -504,6 +504,8 @@ EXTENSIONS = {
     "stringcontains": ("strings", "StringContains:Int32(string:String, find:String, from:Int32 = 1)"),
     "shadercachefolder": ("graphics", "ShaderCacheFolder(path:String)"),
     "convertstring": ("strings", "ConvertString:String(string:String, from:String, to:String)"),
+    "normalizestring": ("strings", "NormalizeString:String(string:String, form:String = \"\")"),
+    "foldcase": ("strings", "FoldCase:String(string:String)"),
 }
 
 # The type characters the originals register their functions with.

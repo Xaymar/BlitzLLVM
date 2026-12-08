@@ -176,4 +176,16 @@ CheckS "ConvertString from UTF-16BE", ConvertString(b, "utf-16be", "utf-8"), "A�
 CheckS "ConvertString to Latin-1 loses what it lacks", ConvertString("Жä", "utf-8", "iso-8859-1"), "?" + Chr($E4)
 CheckTrue "ConvertString keeps a byte that was not UTF-8", Asc(ConvertString(Chr($E9), "utf-8", "windows-1252")) = $E9
 CheckS "ConvertString of nothing", ConvertString("", "utf-8", "utf-16le"), ""
+; NormalizeString puts text into a normalization form of Unicode, FoldCase folds its case for comparing.
+nfd$ = "Caf" + Char($65) + Char($301)
+CheckS "NormalizeString NFC", NormalizeString(nfd), "Café"
+CheckTrue "NormalizeString NFC is shorter", Len(NormalizeString(nfd, "nfc")) = 5 And Len(nfd) = 6
+CheckS "NormalizeString NFD", NormalizeString("Café", "NFD"), nfd
+CheckS "NormalizeString NFKC", NormalizeString(Char($FB01) + "x" + Char($2460), "NFKC"), "fix1"
+CheckS "NormalizeString NFKD", NormalizeString(Char($1E9B) + Char($323), "NFKD"), "s" + Char($323) + Char($307)
+CheckS "NormalizeString ASCII", NormalizeString("plain", "NFD"), "plain"
+CheckTrue "NormalizeString keeps a byte that was not UTF-8", NormalizeString(Chr($E9) + nfd) = Chr($E9) + "Café"
+CheckS "FoldCase", FoldCase("Straße ÄÖÜ"), "strasse äöü"
+CheckTrue "FoldCase compares", FoldCase("GRÜSSE") = FoldCase("grüße")
+CheckS "FoldCase ASCII", FoldCase("MiXeD"), "mixed"
 Done "strings_utf8"
