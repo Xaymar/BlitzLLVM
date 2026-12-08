@@ -2170,9 +2170,10 @@ namespace bb::rhi::d3d11 {
 				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv : nullptr;
 			}
 			c->OMSetRenderTargets(dx.color_count, rtvs, dsv); // The pass may have bound its depth read only.
-			D3D11_VIEWPORT viewport = dx.viewport;
-			viewport.MinDepth       = viewport.MaxDepth = depth;
+			// The triangle covers the part that is cleared, which need not be inside the viewport of the pass (a scene of several views clears
+			// each view while the first viewport is set).
 			D3D11_RECT rect         = { LONG(std::max<int32_t>(x, 0)), LONG(std::max<int32_t>(y, 0)), LONG(x + w), LONG(y + h) };
+			D3D11_VIEWPORT viewport = { float(rect.left), float(rect.top), float(rect.right - rect.left), float(rect.bottom - rect.top), depth, depth };
 			c->RSSetViewports(1, &viewport);
 			c->RSSetScissorRects(1, &rect);
 			static const bb::rhi::shader fullscreen = made_from_source("fullscreen.bbs", 'v', nullptr); // Made once: it outlives the device.
