@@ -331,6 +331,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 
 // Gives back everything the device made and then the device, the surface and the instance, and not the window. The images of
 // textures and images are gone before this (freed, or released if they are made again), so are the buffers.
+extern "C" void bb_exit_trace(const char*);
 void bb::gfx::destroy_device_objects()
 {
 	destroy_extra_surfaces(); // Their swapchains are of this device.
@@ -344,6 +345,7 @@ void bb::gfx::destroy_device_objects()
 		scratch_size = 0;
 	}
 	empty_graveyard();
+	bb_exit_trace("ddo: empty_graveyard();");
 	destroy_surface_buffers();
 	destroy_poses();
 	destroy_antialias();
@@ -351,16 +353,21 @@ void bb::gfx::destroy_device_objects()
 	destroy_hdr();
 	destroy_frame_slot_buffers();
 	oit_destroy();
+	bb_exit_trace("ddo: oit_destroy();");
 	destroy_pipelines_3d();
+	bb_exit_trace("ddo: destroy_pipelines_3d();");
 	for (int i = 0; i < TEXTURES; i++) {
 		destroy_image(g.textures[i]);
 	}
 	destroy_swapchain();
+	bb_exit_trace("ddo: destroy_swapchain();");
 	stop_gpu_thread();
+	bb_exit_trace("ddo: stop_gpu_thread();");
 	rhi::destroy_buffer(g.vertex_buffer);
 	rhi::destroy_buffer(g.vertex_buffer_alt);
 	rhi::destroy_buffer(g.vertex_buffer_alt2);
 	bb::rhi::destroy_pipelines();
+	bb_exit_trace("ddo: bb::rhi::destroy_pipelines();");
 	bb::rhi::destroy_layouts();
 	bb::rhi::destroy_group_pool();
 	bb::rhi::destroy_samplers();
@@ -369,7 +376,9 @@ void bb::gfx::destroy_device_objects()
 		profile_mark_state = -1;
 	}
 	destroy_frame_slots();
+	bb_exit_trace("ddo: destroy_frame_slots();");
 	bb::rhi::destroy_device();
+	bb_exit_trace("ddo: bb::rhi::destroy_device();");
 }
 
 // A device while there is no window of Graphics, for windows of their own (see graphics_surfaces.cpp). The GPU is picked by
@@ -461,6 +470,7 @@ void bb_close_graphics(void)
 
 // Takes down the window of Graphics and the device, also a device that was made without a window (ensure_device). The runtime
 // itself uses it, also when the program ends, so it frees only what the device has to give back.
+extern "C" void bb_exit_trace(const char*);
 void bb_end_graphics(void)
 {
 	if (!g.created && !bb::rhi::has_device()) {
@@ -472,28 +482,38 @@ void bb_end_graphics(void)
 		if (surface().window) {
 			bb::wnd::destroy_window(surface().window);
 		}
+		bb_exit_trace("end_graphics: loop/if");
 		quit_window_system();
+		bb_exit_trace("end_graphics: quit_window_system");
 	} else if (!g.headless) {
+		bb_exit_trace("end_graphics: start");
 		flush(); // What was asked for is drawn before it all goes away.
 		destroy_extra_surfaces(); // The threads of the other windows stop before the pictures that they show are freed with the images.
 		gpu_idle();
+		bb_exit_trace("end_graphics: gpu_idle");
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			if (texture_table[i].used) {
 				free_texture(texture_table[i]);
 			}
 		}
+		bb_exit_trace("end_graphics: loop/if");
 		for (uint32_t i = 0; i < image_table.size; i++) {
 			if (image_table[i].used) {
 				free_image(image_table[i]);
 			}
 		}
+		bb_exit_trace("end_graphics: loop/if");
 		save_finish_all(); // The pictures that are still being written are written before the program ends.
+		bb_exit_trace("end_graphics: save_finish_all");
 		async_shutdown(); // The pictures that were still loading went with the freed handles.
 		destroy_device_objects();
+		bb_exit_trace("end_graphics: destroy_device_objects");
 		if (surface().window) {
 			bb::wnd::destroy_window(surface().window);
 		}
+		bb_exit_trace("end_graphics: loop/if");
 		quit_window_system();
+		bb_exit_trace("end_graphics: quit_window_system");
 	}
 	bb_free(g.ops);
 	forget_recorded();

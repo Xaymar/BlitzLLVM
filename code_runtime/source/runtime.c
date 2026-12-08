@@ -309,10 +309,41 @@ int32_t bb_is_debug(void)
 	return bb_debug_build;
 }
 
+
+// TEMPORARY exit trace (BLITZLLVM_TRACE_EXIT=1): milliseconds of each step of the end of the program on stderr.
+#include <time.h>
+static int bb_exit_trace_on = -1;
+static double bb_exit_trace_last = 0;
+static double bb_exit_trace_now(void)
+{
+	struct timespec ts;
+	timespec_get(&ts, TIME_UTC);
+	return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+void bb_exit_trace(const char* what)
+{
+	if (bb_exit_trace_on < 0) {
+		const char* v = getenv("BLITZLLVM_TRACE_EXIT");
+		bb_exit_trace_on = v && *v && *v != '0';
+	}
+	if (!bb_exit_trace_on) {
+		return;
+	}
+	double now = bb_exit_trace_now();
+	fprintf(stderr, "[exit] %-40s +%8.2f ms\n", what, bb_exit_trace_last ? now - bb_exit_trace_last : 0.0);
+	fflush(stderr);
+	bb_exit_trace_last = now;
+}
+static void bb_exit_trace_atexit(void)
+{
+	bb_exit_trace("atexit (after static destructors?)");
+}
+
 void bb_process_watch_parent(void);
 
 void bb_init(int32_t argc, char** argv)
 {
+	atexit(bb_exit_trace_atexit);
 	bb_time_start(); // The count of Microseconds starts here.
 	bb_env_snapshot();
 	bb_process_watch_parent();
@@ -372,14 +403,17 @@ void bb_shutdown(void)
 	}
 	rt->shutting_down = 1;
 	fflush(stdout);
+	bb_exit_trace("shutdown start");
 	while (rt->exit_hook_count > 0) {
 		rt->exit_hooks[--rt->exit_hook_count]();
+		bb_exit_trace("exit hook done");
 	}
 }
 
 void bb_exit(void)
 {
 	bb_shutdown();
+	bb_exit_trace("exit(0)");
 	exit(0);
 }
 
@@ -404,6 +438,7 @@ int main(int argc, char** argv)
 	bb_init(argc, argv);
 	int32_t result = bb_program();
 	bb_shutdown();
+	bb_exit_trace("main returns");
 	return result;
 }
 
