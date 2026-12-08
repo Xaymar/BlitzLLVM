@@ -131,6 +131,7 @@ namespace {
 		bool                               forbid_loop_type_mismatch = false; // --forbid-loop-type-mismatch
 		bool                               forbid_implicit_variables = false; // --forbid-implicit-variables
 		bool                               forbid_typeless_declarations = false; // --forbid-typeless-declarations
+		bool                               forbid_implicit_rest_pose     = false; // --forbid-implicit-rest-pose
 		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
@@ -214,6 +215,9 @@ namespace {
 				  << "  --forbid-typeless-declarations\n"
 				  << "                        Make a Local, Global, Const, Dim, Field, parameter or Function without a type an error\n"
 				  << "                        (Local x:Int32, Function F:Void()).\n"
+				  << "  --forbid-implicit-rest-pose\n"
+				  << "                        Make SetAnimKey, AddAnimSeq, Animate and SetAnimTime a runtime error on a mesh of CreateAnimMesh\n"
+				  << "                        whose rest pose CaptureRestPose did not take, instead of taking it then.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -719,6 +723,8 @@ namespace {
 				opt.forbid_implicit_variables = (arg[2] != 'n');
 			} else if ((arg == "--forbid-typeless-declarations") || (arg == "--no-forbid-typeless-declarations")) {
 				opt.forbid_typeless_declarations = (arg[2] != 'n');
+			} else if ((arg == "--forbid-implicit-rest-pose") || (arg == "--no-forbid-implicit-rest-pose")) {
+				opt.forbid_implicit_rest_pose = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -733,6 +739,7 @@ namespace {
 				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
 				opt.forbid_implicit_variables = (arg[2] != 'n');
 				opt.forbid_typeless_declarations = (arg[2] != 'n');
+				opt.forbid_implicit_rest_pose     = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--source-encoding") {
@@ -896,6 +903,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_loop_type_mismatch, "--forbid-loop-type-mismatch" },
 				{ opt.forbid_implicit_variables, "--forbid-implicit-variables" },
 				{ opt.forbid_typeless_declarations, "--forbid-typeless-declarations" },
+				{ opt.forbid_implicit_rest_pose, "--forbid-implicit-rest-pose" },
 			};
 			for (auto const& [on, name] : modern) {
 				if (on) {
@@ -983,6 +991,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_loop_type_mismatch = opt.forbid_loop_type_mismatch;
 			compiler.forbid_implicit_variables = opt.forbid_implicit_variables;
 			compiler.forbid_typeless_declarations = opt.forbid_typeless_declarations;
+			compiler.forbid_implicit_rest_pose     = opt.forbid_implicit_rest_pose;
 			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;

@@ -635,6 +635,27 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# forbid-implicit-rest-pose is a runtime behaviour too: the program tells the runtime at its start.
+	file(WRITE "${WORK}/rest_modern.bb" ";#pragma modern\nPrint 1\n")
+	file(WRITE "${WORK}/rest_only.bb" ";#pragma forbid-implicit-rest-pose\nPrint 1\n")
+	file(WRITE "${WORK}/rest_off.bb" ";#pragma modern no-forbid-implicit-rest-pose\nPrint 1\n")
+	foreach(_CASE IN ITEMS "rest_modern|1|" "rest_only|1|" "overrides|1|--forbid-implicit-rest-pose" "overrides|1|--modern"
+	                       "overrides|0|" "rest_off|0|" "overrides|0|--modern;--no-forbid-implicit-rest-pose")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-S ${_ARGS} "${WORK}/${_NAME}.bb" -o "${WORK}/${_NAME}.ll")
+		expect_ok()
+		file(READ "${WORK}/${_NAME}.ll" _IR)
+		string(FIND "${_IR}" "@bb_set_forbid_implicit_rest_pose(i32 1)" _AT)
+		if(_WANT AND _AT EQUAL -1)
+			message(FATAL_ERROR "${_NAME}.bb ${_ARGS} does not turn on forbid-implicit-rest-pose.")
+		elseif(NOT _WANT AND NOT _AT EQUAL -1)
+			message(FATAL_ERROR "${_NAME}.bb ${_ARGS} turns on forbid-implicit-rest-pose.")
+		endif()
+	endforeach()
+
 	# forbid-gosub (in modern) makes Gosub an error that says to use a Function, and no-forbid-gosub allows it again.
 	set(_GOSUB "Gosub sub\nEnd\n.sub\nPrint 1\nReturn\n")
 	file(WRITE "${WORK}/gosub.bb" "${_GOSUB}")
