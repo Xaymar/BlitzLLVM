@@ -62,6 +62,7 @@ compatibility mode they change ASCII only, like the original.
 | --- | --- |
 | `StringLength(s)` | Length in characters |
 | `StringLeft(s, n)`, `StringRight(s, n)`, `StringMid(s, start, count)` | Cut by characters |
+| `SubString(s, start, count)` | Another name for `StringMid` |
 | `StringContains(s, find, from = 1)` | Find, positions in characters |
 | `Char(code)`, `CodePoint(s)` | The character of a code point, and the code point of the first character |
 
