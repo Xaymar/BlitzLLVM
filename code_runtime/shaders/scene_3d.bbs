@@ -27,7 +27,15 @@ BB_UNIFORM_BLOCK(1, 0)
 	                               // dither, else 1 plus the shift of the noise of this frame.
 	float4   scene_bayer;          // The steps of the Bayer pattern of this frame (shift x, shift y, step), see bb_bayer_offset.
 	float4   scene_clip_planes[6]; // SetCameraClipPlane, relative to the camera like the world positions; one that is off is 0, 0, 0, 1.
+	float4   scene_time;           // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time).
 BB_END_BLOCK
+
+// The seconds since the program started, for custom shaders that move or change with time. It starts from 0 again every 4096 seconds
+// (about 68 minutes), which keeps it exact to a quarter of a millisecond.
+float bb_time()
+{
+	return scene_time.x;
+}
 
 // What differs for each draw: the entity_push of graphics_internal.hpp, 12 float4 for each instance in the buffer at set 2 binding 0, read
 // with the number of the instance (where the draw says it starts plus the instance), so that many draws of the same thing are one call.

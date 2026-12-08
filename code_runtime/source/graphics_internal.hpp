@@ -544,6 +544,7 @@ namespace bb::gfx {
 		vector4 projection;                // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
 		vector4 dither;                    // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
 		vector4 clip_planes[6];            // SetCameraClipPlane, relative to the camera like everything else: 0, 0, 0, 1 for a plane that is off.
+		vector4 time;                      // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
 	};
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
