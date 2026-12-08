@@ -406,7 +406,7 @@ BB_MAIN
 	// value of the mask turns the fog off for what is drawn on top of what already has it.
 	float span     = max(scene_fog.y - scene_fog.x, 1e-4);
 	float planar   = v_world.w;
-	float radial   = length(v_world.xyz);
+	float radial   = length(v_world.xyz - scene_eye.xyz);
 	float fog_distance = planar + (radial - planar) * scene_fog.w;
 	float amount   = clamp((fog_distance - scene_fog.x) / span, 0.0, 1.0) * scene_fog.z;
 	amount         = amount * (1.0 - mask.y);
