@@ -60,3 +60,10 @@ SetTextureSampler tex, sampler
 ```
 
 See [CreateSampler](CreateSampler) for the rest of the settings.
+
+## Sphere and cube maps
+
+
+Blitz3D let Direct3D 7 work out where a sphere or cube map looks at each vertex and blended that across the triangle. On meshes with few vertices the reflection then bends and swims along the edges of the triangles.
+
+BlitzLLVM works it out for every pixel from the normal of that pixel, for every texture of an entity, so reflections stay round and sharp on low-poly meshes. On meshes with many vertices the two look the same. Ordinary textures (and their `ScaleTexture`, `PositionTexture` and `RotateTexture`) look exactly as before.

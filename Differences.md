@@ -39,6 +39,7 @@ Differences that are not caused by one command.
 * [Quality improvements: Large meshes](Quality-Improvements#large-meshes): A surface can hold more than 65535 vertices.
 * [Quality improvements: Many lights](Quality-Improvements#many-lights): Up to 127 lights are visible per camera, and every draw is lit by its best eight.
 * [Quality improvements: Mip maps](Quality-Improvements#mip-maps): Textures with flag 8 get a mip map chain and trilinear filtering, and can be given anisotropic filtering with a sampler.
+* [Quality improvements: Sphere and cube maps](Quality-Improvements#sphere-and-cube-maps): Sphere maps (texture flag 64) and cube maps (flag 128) find their coordinates for every pixel, not only at the corners of a triangle.
 * [Saving pictures](Saving-Pictures): Extension: [SaveBuffer](SaveBuffer), [SaveImage](SaveImage) and the new [SaveTexture](SaveTexture) write PNG, JPEG, WebP, JPEG XL, TGA, DDS and BMP files with settings, mark them as made by the program, and can encode on another thread with [AsyncSaving](AsyncSaving).
 * [Scan Codes](Scan-Codes): Extension: `VKeyDown` and `VKeyHit` ask for a key by its SDL scancode, which every key has.
 * [Sound resampling](Sound-Resampling): Sounds are resampled cleanly, so low rate sounds are duller; `BLITZLLVM_LEGACY_AUDIO_RESAMPLING` restores the FMOD sound.

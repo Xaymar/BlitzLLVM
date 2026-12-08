@@ -1480,7 +1480,7 @@
 <details><summary><b>Differences</b></summary>
 <ul>
 <li><a href="Differences">Overview</a></li>
-<li><details><summary>Features (39)</summary>
+<li><details><summary>Features (40)</summary>
 <ul>
 <li><a href="Asynchronous-Loading">Asynchronous loading</a></li>
 <li><a href="Blitz-Recompiler">blitz-recompiler</a></li>
@@ -1509,6 +1509,7 @@
 <li><a href="Quality-Improvements#large-meshes">Quality improvements: Large meshes</a></li>
 <li><a href="Quality-Improvements#many-lights">Quality improvements: Many lights</a></li>
 <li><a href="Quality-Improvements#mip-maps">Quality improvements: Mip maps</a></li>
+<li><a href="Quality-Improvements#sphere-and-cube-maps">Quality improvements: Sphere and cube maps</a></li>
 <li><a href="Saving-Pictures">Saving pictures</a></li>
 <li><a href="Scan-Codes">Scan Codes</a></li>
 <li><a href="Sound-Resampling">Sound resampling</a></li>
