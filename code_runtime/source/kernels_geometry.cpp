@@ -177,6 +177,75 @@ namespace bb {
 		skin_finish(job, v, lo, hi);
 	}
 	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, &skin_sse41, nullptr, &skin_avx2, nullptr, nullptr);
+#elif BB_KERNEL_NEON_HAND
+	// NEON (#988): skin_sse41 with arm64 registers; the sums one vertex per register, the encoding four at a time.
+	[[gnu::always_inline]] static inline void skin_vertex_neon(skin_job const* job, uint32_t v, float32x4_t& position, float32x4_t& normal)
+	{
+		const vector3&    p  = job->position[v];
+		const vector3&    n3 = job->normal[v];
+		float32x4_t       moved = vdupq_n_f32(0.0f), moved_normal = vdupq_n_f32(0.0f);
+		float             total = 0;
+		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
+			const float*      m      = job->bones[job->bone[w]].values;
+			const float32x4_t c0     = vld1q_f32(m), c1 = vld1q_f32(m + 4), c2 = vld1q_f32(m + 8), c3 = vld1q_f32(m + 12);
+			const float32x4_t weight = vdupq_n_f32(job->weight[w]);
+			// vmulq_n_f32 and vaddq_f32, never vmlaq_f32 (which fuses on arm64).
+			const float32x4_t turned = vaddq_f32(vaddq_f32(vmulq_n_f32(c0, p[0]), vmulq_n_f32(c1, p[1])), vmulq_n_f32(c2, p[2]));
+			moved                    = vaddq_f32(moved, vmulq_f32(vaddq_f32(turned, c3), weight));
+			const float32x4_t dir    = vaddq_f32(vaddq_f32(vmulq_n_f32(c0, n3[0]), vmulq_n_f32(c1, n3[1])), vmulq_n_f32(c2, n3[2]));
+			moved_normal             = vaddq_f32(moved_normal, vmulq_f32(dir, weight));
+			total += job->weight[w];
+		}
+		if (total < 1e-6f) {
+			const float*      m  = job->unbound->values;
+			const float32x4_t c0 = vld1q_f32(m), c1 = vld1q_f32(m + 4), c2 = vld1q_f32(m + 8), c3 = vld1q_f32(m + 12);
+			moved_normal         = vaddq_f32(vaddq_f32(vmulq_n_f32(c0, n3[0]), vmulq_n_f32(c1, n3[1])), vmulq_n_f32(c2, n3[2]));
+			moved                = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(c0, p[0]), vmulq_n_f32(c1, p[1])), vmulq_n_f32(c2, p[2])), c3);
+		}
+		position = moved;
+		normal   = moved_normal;
+	}
+
+	static void skin_neon(skin_job* job)
+	{
+		vector3  box_lo = { 1e30f, 1e30f, 1e30f }, box_hi = { -1e30f, -1e30f, -1e30f };
+		uint32x4_t lo = vreinterpretq_u32_f32(vdupq_n_f32(1e30f)), hi = vreinterpretq_u32_f32(vdupq_n_f32(-1e30f));
+		uint32_t v = 0;
+		for (; v + 4 <= job->count; v += 4) {
+			float32x4_t p[4], n[4];
+			for (int i = 0; i < 4; i++) {
+				skin_vertex_neon(job, v + i, p[i], n[i]);
+				// local < lo ? local : lo, and local > hi ? local : hi, vertex by vertex as in skin_body.
+				const float32x4_t l = vreinterpretq_f32_u32(lo), h = vreinterpretq_f32_u32(hi);
+				lo = vreinterpretq_u32_f32(vbslq_f32(vcltq_f32(p[i], l), p[i], l));
+				hi = vreinterpretq_u32_f32(vbslq_f32(vcgtq_f32(p[i], h), p[i], h));
+			}
+			simd::transpose4(n[0], n[1], n[2], n[3]);
+			simd::transpose4(p[0], p[1], p[2], p[3]);
+			simd::store4n(job->out + v, p[0], p[1], p[2], simd::encode4n(n[0], n[1], n[2]));
+		}
+		alignas(16) float l[4], h[4];
+		vst1q_f32(l, vreinterpretq_f32_u32(lo));
+		vst1q_f32(h, vreinterpretq_f32_u32(hi));
+		skin_job rest = *job;
+		rest.position += v;
+		rest.normal += v;
+		rest.start += v;
+		rest.out += v;
+		rest.count -= v;
+		skin_body(&rest);
+		for (int k = 0; k < 3; k++) {
+			box_lo[k] = l[k];
+			box_hi[k] = h[k];
+			if (rest.count) {
+				box_lo[k] = rest.box_lo[k] < box_lo[k] ? rest.box_lo[k] : box_lo[k];
+				box_hi[k] = rest.box_hi[k] > box_hi[k] ? rest.box_hi[k] : box_hi[k];
+			}
+		}
+		job->box_lo = box_lo;
+		job->box_hi = box_hi;
+	}
+	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &skin_neon);
 #else
 	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
