@@ -10,6 +10,12 @@
 ;   SegmentResult$(segment)            its own values, as " name=value" without its name
 ;   SegmentFree(segment)               frees what ClearWorld does not (types, banks, sounds)
 ;
+; A seamless journey (JourneySeamless = True, set before JourneyRun) has no loading screens between its segments: one world that
+; streams what it needs in and out while the frames are timed. Only the first segment that runs gets a loading screen (its SegmentCreate
+; makes the world, timed as load_ms) and warmup frames; a segment that follows the one before it starts right away, and SegmentCreate
+; and SegmentFree only change the script. The world is freed once, after the last segment. A segment that runs without the one
+; before it gets warmup frames, in which the streaming fills in what is around it.
+;
 ; Every segment is made, drawn for BENCH_WARMUP frames that are not timed, drawn for BENCH_FRAMES frames that are timed, and freed again
 ; before the next one. Every step is one frame, not a time, the random numbers come from BenchRnd with a seed of their own for every
 ; segment, and the camera follows a fixed script: a run with the same compiler and settings draws the same frames every time, whichever
@@ -41,10 +47,16 @@ Global JourneyShots$ = GetEnv$("BENCH_SHOTS")
 Global JourneyShotEvery = Int(Env$("BENCH_SHOT_EVERY", "0"))
 Dim JourneyTimes#(BenchFrames - 1)
 Dim JourneySorted#(BenchFrames - 1)
+; Per timed frame, for the slowest frames: the game code, RenderWorld on the CPU, the wait for the GPU and the GPU's time (the last
+; three with profiling), the triangles and draws.
+Dim JourneyUpd#(BenchFrames - 1), JourneyRw#(BenchFrames - 1), JourneyWait#(BenchFrames - 1), JourneyGpu#(BenchFrames - 1)
+Dim JourneyTris#(BenchFrames - 1), JourneyDraws(BenchFrames - 1)
 Global JourneyFrameFile = 0
 Global JourneyScoreLog# = 0
 Global JourneyScoreCount = 0
 Global JourneyLoadTotal# = 0
+Global JourneySeamless = False
+Global JourneyLastRun = -1
 
 ; Whether segment is in BENCH_SEGMENTS.
 Function JourneyWanted(segment)
@@ -107,11 +119,16 @@ End Function
 Function JourneyRunSegment$(segment)
 	name$ = SegmentName$(segment)
 	BenchSeedRnd BenchSeed * 1009 + segment * 7919
-	JourneyResetCommon()
+	; A seamless segment that follows the one before it: no loading screen, no warmup.
+	follows = JourneySeamless And JourneyLastRun = segment - 1 And JourneyLastRun > 0
+	fresh = JourneySeamless = False Or JourneyLastRun < 0
+	If JourneySeamless Then JourneySoundsPlayed = 0 Else JourneyResetCommon()
+	warmup = BenchWarmup
+	If follows Then warmup = 0
 	created = BenchMicros()
-	JourneyLoading "Loading " + SegmentName$(segment) + "...", 0
+	If fresh Then JourneyLoading "Loading " + SegmentName$(segment) + "...", 0
 	SegmentCreate segment
-	JourneyLoading "Loading " + SegmentName$(segment) + "...", 1
+	If fresh Then JourneyLoading "Loading " + SegmentName$(segment) + "...", 1
 	create_ms# = (BenchMicros() - created) / 1000.0
 	JourneyLoadTotal = JourneyLoadTotal + create_ms
 
@@ -120,7 +137,7 @@ Function JourneyRunSegment$(segment)
 	BenchGpuScene = 0 : BenchGpu2D = 0 : BenchGpuCopy = 0 : BenchGpuPresent = 0 : BenchGpuFrame = 0
 
 	total# = 0 : updates# = 0 : tris# = 0 : draws# = 0 : renderworld# = 0 : waiting# = 0
-	final = BenchWarmup + BenchFrames - 1
+	final = warmup + BenchFrames - 1
 	For frame = 0 To final
 		u# = Float(frame) / Float(final + (final = 0))
 		start = BenchMicros()
@@ -132,25 +149,31 @@ Function JourneyRunSegment$(segment)
 		EndIf
 		BenchFlip()
 		elapsed# = BenchMicros() - start
-		If frame >= BenchWarmup Then
-			JourneyTimes(frame - BenchWarmup) = elapsed
+		If frame >= warmup Then
+			JourneyTimes(frame - warmup) = elapsed
 			total = total + elapsed
 			updates = updates + updated
-			tris = tris + JourneyTrisRendered()
-			draws = draws + BenchDraws()
+			JourneyUpd(frame - warmup) = updated : JourneyRw(frame - warmup) = 0 : JourneyGpu(frame - warmup) = -1
+			JourneyTris(frame - warmup) = JourneyTrisRendered() : JourneyDraws(frame - warmup) = BenchDraws()
+			tris = tris + JourneyTris(frame - warmup)
+			draws = draws + JourneyDraws(frame - warmup)
 			If BenchProfiling() Then
-				renderworld = renderworld + BenchProfile("RenderWorld")
-				waiting = waiting + BenchProfile("waiting for the GPU")
+				JourneyRw(frame - warmup) = BenchProfile("RenderWorld")
+				renderworld = renderworld + JourneyRw(frame - warmup)
+				JourneyWait(frame - warmup) = BenchProfile("waiting for the GPU")
+				waiting = waiting + JourneyWait(frame - warmup)
 			EndIf
 		EndIf
+		seen = BenchGpuSeen
 		BenchGpuSample frame
+		If BenchGpuSeen > seen And seen >= warmup And seen < warmup + BenchFrames Then JourneyGpu(seen - warmup) = BenchProfile("gpu frame")
 	Next
 
 	; With profiling the final picture is drawn again (untimed) until the GPU times of all timed frames are back, at most 10 seconds.
 	If BenchProfiling() Then
 		drain_start = BenchMicros()
 		drain = 0
-		While BenchGpuSeen < BenchWarmup + BenchFrames And BenchMicros() - drain_start < 10000000
+		While BenchGpuSeen < warmup + BenchFrames And BenchMicros() - drain_start < 10000000
 			SegmentRender segment
 			BenchFlip()
 			BenchGpuSample final + 1 + drain
@@ -211,13 +234,50 @@ Function JourneyRunSegment$(segment)
 			r$ = r$ + " gpu_bound=" + (gpu > cpu)
 		EndIf
 	EndIf
+	; The four slowest frames and where in the segment they were (per cent of its frames), to find hitches.
+	For k = 1 To 4
+		worst = -1
+		For i = 0 To BenchFrames - 1
+			If JourneyTimes(i) >= 0 Then
+				If worst < 0 Then
+					worst = i
+				ElseIf JourneyTimes(i) > JourneyTimes(worst) Then
+					worst = i
+				EndIf
+			EndIf
+		Next
+		If worst >= 0 Then
+			r$ = r$ + " slow" + k + "_ms=" + (JourneyTimes(worst) / 1000) + " slow" + k + "_at=" + Int(100.0 * worst / BenchFrames)
+			r$ = r$ + " slow" + k + "_update=" + (JourneyUpd(worst) / 1000) + " slow" + k + "_tris=" + JourneyTris(worst) + " slow" + k + "_draws=" + JourneyDraws(worst)
+			If BenchProfiling() Then r$ = r$ + " slow" + k + "_rw=" + JourneyRw(worst) + " slow" + k + "_wait=" + JourneyWait(worst) + " slow" + k + "_gpu=" + JourneyGpu(worst)
+			JourneyTimes(worst) = -1 - JourneyTimes(worst)
+		EndIf
+	Next
+	For i = 0 To BenchFrames - 1
+		If JourneyTimes(i) < 0 Then JourneyTimes(i) = -1 - JourneyTimes(i)
+	Next
 	r$ = r$ + own$
 
+	r$ = r$ + " warmup=" + warmup
 	SegmentFree segment
+	JourneyLastRun = segment
+	; A seamless world goes with the last segment, or before a segment that does not follow on from this one.
+	is_last = True
+	If segment < JOURNEY_SEGMENTS Then
+		If JourneyWanted(segment + 1) Then is_last = False
+	EndIf
+	If JourneySeamless = False Or is_last Then
+		JourneyFreeWorld()
+		JourneyLastRun = -1
+	EndIf
+	Return JourneyPrefix$(r$, name$)
+End Function
+
+; Frees the world of a segment (of the whole journey, when it is seamless).
+Function JourneyFreeWorld()
 	JourneyFreeCommon()
 	ClearCollisions
 	ClearWorld True, True, True
-	Return JourneyPrefix$(r$, name$)
 End Function
 
 ; Runs the journey: every wanted segment in order, then the RESULT line.

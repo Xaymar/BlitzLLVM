@@ -10,7 +10,7 @@ import benchutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def run(name, doc, segments, counts, frames=1000, warmup=60):
+def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     """Builds and runs the journey benchmarks/<name>.bb with its segments (names in order) and prints each segment's times and its
     counts (segment -> names of its own values)."""
     runner = benchutil.Runner(name, doc, frames=frames, quick_frames=30, warmup=warmup, size="1920x1080", own="journey")
@@ -21,6 +21,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     parser.add_argument("--no-audio", action="store_true", help="leave the sounds out")
     parser.add_argument("--no-post", action="store_true", help="leave the post-processing out (bloom, god rays, depth of field)")
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
+    if parts:
+        parser.add_argument("--hide", default="", help="leave parts out, separated by commas, to find what a hitch is: %s" % ", ".join(parts))
     parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
@@ -33,9 +35,12 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     # The journeys load glTF models, which only BlitzLLVM reads: they are for finding the weak spots of BlitzLLVM.
     if not runner.llvm:
         parser.error("the journeys need BlitzLLVM (they load glTF models); the original Blitz3D cannot run them")
+    hide = [p.strip().lower() for p in getattr(args, "hide", "").split(",") if p.strip()]
+    if [p for p in hide if p not in parts]:
+        parser.error("unknown part %s, the parts are %s" % (", ".join(p for p in hide if p not in parts), ", ".join(parts)))
     audio = not args.no_audio
     env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_DETAIL": args.detail, "BENCH_AUDIO": int(audio),
-           "BENCH_POST": int(not args.no_post),
+           "BENCH_POST": int(not args.no_post), "BENCH_HIDE": "," + ",".join(hide) + ",",
            "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
@@ -46,7 +51,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
     files = [f for f in files if not f.endswith(("_llvm.bi", "_original.bi"))]
-    v = runner.run(env, "%s at scale %g, detail %g%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio"), files)
+    v = runner.run(env, "%s at scale %g, detail %g%s%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio",
+                                                         ", without " + ", ".join(hide) if hide else ""), files)
 
     ran = [s for s in segments if s + "_ms_avg" in v]
     # ms_avg, fps, tris and draws of the whole journey, for ab.py and the common columns of the CSV.
@@ -69,6 +75,25 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
     for s in ran:
         line = ", ".join("%s %g" % (k, v["%s_%s" % (s, k)]) for k in counts.get(s, ()) if "%s_%s" % (s, k) in v)
         print("  %-10s %s" % (s, line))
+    print()
+    for s in ran:
+        slow = []
+        for k in range(1, 5):
+            key = "%s_slow%d_" % (s, k)
+            if key + "ms" not in v:
+                continue
+            text = "%.1f ms at %d%%" % (v[key + "ms"], v[key + "at"])
+            if key + "update" in v:
+                # What that frame spent its time on: the game code, RenderWorld on the CPU, waiting for the GPU, the GPU (-1: not back).
+                parts = ["update %.1f" % v[key + "update"]]
+                if key + "rw" in v:
+                    parts += ["render %.1f" % v[key + "rw"], "wait %.1f" % v[key + "wait"], "gpu %.1f" % v[key + "gpu"] if v[key + "gpu"] >= 0 else "gpu ?"]
+                if key + "tris" in v:
+                    parts += ["%.1fM tris" % (v[key + "tris"] / 1e6), "%d draws" % v[key + "draws"]]
+                text += " (" + ", ".join(parts) + ")"
+            slow.append(text)
+        if slow:
+            print("  %-10s slowest: %s" % (s, "; ".join(slow)))
     print()
     print("  score       %.2f ms (%.1f fps), geometric mean of the %d segments" % (v["score_ms"], v["score_fps"], len(ran)))
     print("  run         %.1f s, of which %.1f s loading screens, %.0f ms for the files at the start; %d timed frames per segment, %d warmup, scale %g, detail %g, audio %s"
