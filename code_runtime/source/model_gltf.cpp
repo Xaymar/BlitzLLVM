@@ -26,7 +26,7 @@
 #include "model_internal.hpp"
 #include "memory.h"
 #include "path.h"
-#include "system_names.h"
+#include "mapped_file.h"
 #include "text_1252.h"
 
 #define CGLTF_IMPLEMENTATION
@@ -36,6 +36,8 @@
 #include <array>
 #include <ctype.h>
 #include <map>
+#include <mutex>
+#include <unordered_map>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,39 +55,54 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	// Reading the file with cgltf
 	////////////////////////////////////////////////////////////////////////////
+	// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see mapped_file.h). cgltf only gives the
+	// bytes back to release_file, and not always with the size of the file, so what each one is is kept here. Models are loaded on
+	// loader threads as well, hence the lock.
+	std::mutex                                     open_files_lock;
+	std::unordered_map<const void*, bb_mapped_file> open_files;
+
 	// Files are opened by the paths of programs, which are not always the ones of the system.
 	cgltf_result read_file(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data)
 	{
-		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
-		if (!f) {
+		bb_mapped_file file;
+		if (!bb_map_file(bb_native_path(path), &file)) {
 			return cgltf_result_file_not_found;
 		}
-		fseek(f, 0, SEEK_END);
-		long length = ftell(f);
-		fseek(f, 0, SEEK_SET);
-		if (length < 0) {
-			fclose(f);
-			return cgltf_result_io_error;
+		if (file.size == 0) { // Every empty file has the same bytes, which can't tell them apart: such a file gets bytes of its own.
+			bb_unmap_file(&file);
+			void* bytes = malloc(1);
+			if (!bytes) {
+				return cgltf_result_out_of_memory;
+			}
+			*size = 0;
+			*data = bytes;
+			return cgltf_result_success;
 		}
-		void* bytes = malloc(size_t(length) + 1);
-		if (!bytes) {
-			fclose(f);
-			return cgltf_result_out_of_memory;
+		{
+			std::lock_guard<std::mutex> lock(open_files_lock);
+			open_files.emplace(file.data, file);
 		}
-		size_t got = length ? fread(bytes, 1, size_t(length), f) : 0;
-		fclose(f);
-		if (got != size_t(length)) {
-			free(bytes);
-			return cgltf_result_io_error;
-		}
-		*size = cgltf_size(length);
-		*data = bytes;
+		*size = cgltf_size(file.size);
+		*data = const_cast<uint8_t*>(file.data); // cgltf does not write to them.
 		return cgltf_result_success;
 	}
 
 	void release_file(const cgltf_memory_options*, const cgltf_file_options*, void* data, cgltf_size)
 	{
-		free(data);
+		bb_mapped_file file = {};
+		{
+			std::lock_guard<std::mutex> lock(open_files_lock);
+			auto                        found = open_files.find(data);
+			if (found != open_files.end()) {
+				file = found->second;
+				open_files.erase(found);
+			}
+		}
+		if (file.kind != BB_MAPPED_NONE) {
+			bb_unmap_file(&file);
+		} else {
+			free(data); // An empty file.
+		}
 	}
 
 	cgltf_options make_options()
@@ -1109,8 +1126,8 @@ bool gltf_split(const char* reference, std::string& file, int& index)
 
 bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& bytes, std::string& name)
 {
-	std::vector<uint8_t> whole;
-	if (!read_whole_file(file, whole)) {
+	bb_mapped_file_scope whole;
+	if (!whole.open(bb_native_path(file.c_str()))) {
 		return false;
 	}
 	document d;
