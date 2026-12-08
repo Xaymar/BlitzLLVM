@@ -294,6 +294,9 @@ namespace blitz {
 		 * Release builds never warn. */
 		bool forbid_direct_process_streams = false;
 
+		/** A For loop that counts with a real number (Float, Half, Double) is an error, instead of the warning loop-iterator-type-unsafe. */
+		bool forbid_real_loop_counters = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */

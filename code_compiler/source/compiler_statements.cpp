@@ -600,7 +600,9 @@ void blitz::compiler::gen_for(ast::for_statement const* node)
 	bool real = t::is_real(var.type);
 	bool sign = t::is_signed(var.type) || real;
 
-	if (real) {
+	if (real && forbid_real_loop_counters) {
+		forbid(node->where, "loop-iterator-type-unsafe", "forbid-real-loop-counters", "'" + node->variable->name + "' is " + t::display(var.type) + ", and a For loop can't count with a real number in modern mode.", "A loop that counts with a real number can run once more or less than expected, or never end. Count with an integer and calculate the real number from it, or turn this off with ;#pragma no-forbid-real-loop-counters.");
+	} else if (real) {
 		warn(node->where, "loop-iterator-type-unsafe", "'" + node->variable->name + "' is " + t::display(var.type) + ", which can't count exactly.", "A loop that counts with a real number can run once more or less than expected, or never end. Count with an integer and calculate the real number from it, or turn this off with -Wno-loop-iterator-type-unsafe.");
 	}
 	if (node->step) {

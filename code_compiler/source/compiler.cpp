@@ -881,6 +881,7 @@ namespace {
 		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
 		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
 		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
+		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 
