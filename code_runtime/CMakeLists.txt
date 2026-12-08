@@ -53,6 +53,8 @@ target_sources(blitzrt PRIVATE
 	"source/handle_check.h"
 	"source/files.c"
 	"source/filesystem.c"
+	"source/system_names.h"
+	"source/system_names.c"
 	"source/banks.c"
 	"source/banks_compress.cpp"
 	"source/cpu.c"
