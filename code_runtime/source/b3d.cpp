@@ -1122,6 +1122,7 @@ int32_t bb_load_anim_seq(int32_t handle, const char* file)
 			if (!source.name || strcmp(source.name, own) != 0) {
 				continue;
 			}
+			own_keys(n);
 			for (uint32_t j = 0; j < source.pos_keys.size; j++) {
 				key3 key = source.pos_keys[j];
 				key.frame += offset;
