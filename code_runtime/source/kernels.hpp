@@ -20,6 +20,10 @@
 // vector operation it costs more than wider instructions could save (issue #927). And as for every kernel: the result has to be the same
 // bits on every tier. The tiers never enable FMA, and the runtime is built with -ffp-contract=off, so a multiply and an add stay two
 // roundings everywhere; what is left are the same IEEE operations in other registers.
+//
+// A kernel can also be written by hand per tier (issue #988), with intrinsics in a function that carries the BB_KERNEL_TARGET_ of its
+// tier; such a kernel builds its bb::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels_geometry.cpp).
+// Its scalar version stays the always-inline body, which the hand-written ones also run for the vertices left over at the end.
 #pragma once
 #include "kernels.h"
 #include <atomic>
