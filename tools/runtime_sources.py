@@ -40,8 +40,10 @@ MANIFEST_VERSION = 1
 # Arguments of a compile command that are about this one compilation (its input, its output, its dependency file) or about where the headers
 # are, which the manifest has in its own way.
 SKIP_WITH_VALUE = {"-o", "-MF", "-MT", "-MQ", "-I", "-isystem", "-iquote", "-idirafter", "--serialize-diagnostics"}
-# CMake adds a module map ("@<object>.modmap") to C++20 sources when it scans them for modules, which is about the build folder.
-SKIP_ALONE = {"-c", "-MD", "-MMD", "-MP", "-fcolor-diagnostics", "-fdiagnostics-color", "-fdiagnostics-color=always"}
+# CMake adds a module map to C++20 sources when it scans them for modules, which is about the build folder: "@<object>.modmap" for clang, and
+# for GCC "-fmodules-ts -fmodule-mapper=<object>.modmap -fdeps-format=p1689r5", which clang rejects (#1079).
+SKIP_ALONE = {"-c", "-MD", "-MMD", "-MP", "-fcolor-diagnostics", "-fdiagnostics-color", "-fdiagnostics-color=always", "-fmodules-ts", "-fmodule-only"}
+SKIP_PREFIX = ("-fmodule-mapper=", "-fdeps-format=", "-fdeps-file=", "-fdeps-target=")
 
 
 def split_windows(command):
@@ -122,7 +124,7 @@ def parse(entry):
 			includes.append((value[0], os.path.normpath(os.path.join(directory, value[1]))))
 		elif arg in SKIP_WITH_VALUE:
 			i += 1
-		elif arg in SKIP_ALONE or (arg.startswith("@") and arg.endswith(".modmap")) or os.path.normpath(os.path.join(directory, arg)) == source:
+		elif arg in SKIP_ALONE or arg.startswith(SKIP_PREFIX) or (arg.startswith("@") and arg.endswith(".modmap")) or os.path.normpath(os.path.join(directory, arg)) == source:
 			pass
 		else:
 			flags.append(arg)
