@@ -785,6 +785,31 @@ namespace bb::gfx {
 		// vs, fs and fs_solid stay until destroy_pipelines_3d: the pipelines for draws with texture layers are made from them when needed.
 	}
 
+	// PreloadShader 0: the versions of the 3D pipelines that are otherwise made at the first draw that needs them (the ones with texture
+	// layers), so that a program can have them before its first frame. With all, also the shaders of the variants that other settings use
+	// (the kinds of order-independent transparency), which only go to the shader cache: their pipelines depend on the settings.
+	void preload_pipelines_3d(bool all)
+	{
+		if (!g.layout3d) {
+			return;
+		}
+		std::vector<bb::rhi::pipeline> bases;
+		for (auto& source : layered_sources) {
+			bases.push_back(source.first);
+		}
+		for (bb::rhi::pipeline base : bases) {
+			layered_pipeline_of(base);
+		}
+		if (!all) {
+			return;
+		}
+		static const char* const variants[] = { "#define BB_OIT 1\n", "#define BB_OIT 2\n", "#define BB_OIT 3\n", "#define BB_OIT 4\n#define BB_SLOTS 4\n",
+			"#define BB_OIT 4\n#define BB_SLOTS 8\n", "#define BB_OIT 5\n" };
+		for (const char* defines : variants) {
+			destroy_shader(create_shader_source("fragment_3d.bbs", 'f', defines));
+		}
+	}
+
 	/** For a lost device: its pipelines and shader modules are gone with it, so only the lists are cleared. */
 	void forget_layered_pipelines()
 	{
@@ -3968,6 +3993,27 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 extern "C" {
+
+// PreloadShader shader, all: compiles shaders and builds their pipelines now instead of at the first draw that needs them, so that a
+// program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
+// layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
+// 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
+// device it does nothing. Shaders of the program (LoadShader) come with custom shaders (docs/Custom-Shaders.md).
+void bb_preload_shader(int32_t shader, int32_t all)
+{
+	if (shader != 0) {
+		bb_runtime_error("PreloadShader: only 0 (the shaders of BlitzLLVM) can be preloaded yet.");
+		return;
+	}
+	if (!bb::rhi::has_device()) {
+		return;
+	}
+	const bool every = (all != 0);
+	bb::gfx::preload_pipelines_3d(every);
+	bb::gfx::preload_oit(every);
+	bb::gfx::preload_antialias(every);
+	bb::gfx::preload_pose();
+}
 
 // DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
 void bb_default_entity_lighting(int32_t mode)

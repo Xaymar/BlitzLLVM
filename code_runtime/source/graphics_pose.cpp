@@ -427,23 +427,30 @@ namespace bb::gfx {
 		}
 	}
 
+	// The compute pipelines that pose skinned and MD2 meshes, made when the first one is posed, or by PreloadShader 0.
+	void preload_pose()
+	{
+		if (layout) {
+			return;
+		}
+		rhi::layout_desc desc;
+		desc.sets[0]     = rhi::group_kind::pose;
+		desc.set_count   = 1;
+		desc.push_size   = 32;
+		desc.push_stages = rhi::stage_compute;
+		layout           = rhi::get_layout(desc);
+		skin_shader      = create_shader_source("pose.bbs", 'c', "#define BB_SKIN 1\n");
+		md2_shader       = create_shader_source("pose.bbs", 'c', "#define BB_MD2 1\n");
+		skin_pipeline    = rhi::create_compute_pipeline(skin_shader, layout);
+		md2_pipeline     = rhi::create_compute_pipeline(md2_shader, layout);
+	}
+
 	void record_poses()
 	{
 		if (jobs.empty() && pose_copies.empty()) {
 			return;
 		}
-		if (!layout) {
-			rhi::layout_desc desc;
-			desc.sets[0]     = rhi::group_kind::pose;
-			desc.set_count   = 1;
-			desc.push_size   = 32;
-			desc.push_stages = rhi::stage_compute;
-			layout           = rhi::get_layout(desc);
-			skin_shader      = create_shader_source("pose.bbs", 'c', "#define BB_SKIN 1\n");
-			md2_shader       = create_shader_source("pose.bbs", 'c', "#define BB_MD2 1\n");
-			skin_pipeline    = rhi::create_compute_pipeline(skin_shader, layout);
-			md2_pipeline     = rhi::create_compute_pipeline(md2_shader, layout);
-		}
+		preload_pose();
 		// The buffer of the frame slot: the frame before in this slot is done (acquire_frame), so it and the groups that bind it can change.
 		const uint32_t   slot  = frame_slot_index();
 		rhi::gpu_buffer& frame = frame_buffers[slot];

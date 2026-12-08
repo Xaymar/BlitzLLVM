@@ -928,6 +928,10 @@ namespace bb::gfx {
 	void set_entity_lighting_default(int mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
+	void preload_pipelines_3d(bool all); // PreloadShader 0 (graphics_shaders.cpp).
+	void preload_oit(bool all);
+	void preload_antialias(bool all);
+	void preload_pose();
 	void destroy_pipelines_3d();
 	void forget_layered_pipelines();
 	// Order-independent transparency (graphics_oit.cpp).
