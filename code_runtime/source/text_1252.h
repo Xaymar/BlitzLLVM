@@ -50,10 +50,9 @@ char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 // 932 in Japan), as the original passed them to the ANSI functions of Windows. Where the system is set to UTF-8 for those,
 // Windows-1252.
 //
-// The system takes them as UTF-8 everywhere: on Windows the manifest that blitzcc writes into each program sets the code page
-// of the process to UTF-8 (Windows 10 1903 and later). Where the code page of the process is another one anyway (a program
-// without that manifest, or an older Windows), the names are converted to and from that one. A character that the other side
-// can't spell becomes '?'.
+// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system_names.h), so
+// every character works whatever the code page of the process is. A character that the code page of the program can't spell
+// (compatibility mode) becomes '?'.
 char* bb_program_to_system(const char* text, size_t length);
 char* bb_system_to_program(const char* text, size_t length);
 // The same for libraries that take UTF-8 on every system (SDL, SDL_mixer, FFmpeg), whatever the code page of the process.
