@@ -82,6 +82,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60):
                 parts = ["update %.1f" % v[key + "update"]]
                 if key + "rw" in v:
                     parts += ["render %.1f" % v[key + "rw"], "wait %.1f" % v[key + "wait"], "gpu %.1f" % v[key + "gpu"] if v[key + "gpu"] >= 0 else "gpu ?"]
+                if key + "tris" in v:
+                    parts += ["%.1fM tris" % (v[key + "tris"] / 1e6), "%d draws" % v[key + "draws"]]
                 text += " (" + ", ".join(parts) + ")"
             slow.append(text)
         if slow:

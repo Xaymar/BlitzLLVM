@@ -635,7 +635,7 @@ python3 benchmarks/rpg.py --shots out/ --shot-every 100   # screenshots (lossles
 
 It takes the options of every benchmark (see <<How a benchmark is built>>; `--warmup` is 60 per segment here) and `--segments`,
 `--scale`, `--detail`, `--no-audio`, `--no-post`, `--shots` and `--shot-every`. The script of each segment is stretched over its `--frames`. It prints per
-segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the four slowest frames and where in the segment they fell (`slowest`: 0% at its start, 100% at its end; with `--profile` also what each of them spent on the game code, `RenderWorld`, the wait for the GPU and the GPU), the time of the game code
+segment the average, median, 1% and 0.1% low (the average of the slowest frames) and slowest frame, the four slowest frames and where in the segment they fell (`slowest`: 0% at its start, 100% at its end, with the game code's time, triangles and draws of each; with `--profile` also its `RenderWorld`, wait for the GPU and GPU time), the time of the game code
 (`update`), the loading time and what happened (picks, animals, guards, searches and nodes A* expanded, light and sight checks, UI
 quads...). `--scale` sizes the work of the program and `--detail` what is drawn; each segment multiplies them by its own factors
 (`HUT_CPU`, `HUT_GPU`, `FO_CPU`...), set so that on a fast desktop every segment costs about as much on the CPU as on the GPU. The headline `score_ms` is the geometric mean of the average frame times of the segments, so every segment weighs the same;
