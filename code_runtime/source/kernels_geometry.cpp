@@ -445,6 +445,38 @@ namespace bb {
 		fit_vertices_avx2(vertices + v, count - v, from, scale, to);
 	}
 	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, &fit_vertices_avx512, nullptr);
+#elif BB_KERNEL_NEON_HAND
+	// NEON (#988): fit_vertices_sse41 with arm64 registers.
+	static void fit_vertices_neon(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		float32x4_t f[3], s[3], t[3];
+		for (int k = 0; k < 3; k++) {
+			f[k] = vdupq_n_f32(from[k]);
+			s[k] = vdupq_n_f32(scale[k]);
+			t[k] = vdupq_n_f32(to[k]);
+		}
+		const float32x4_t tiny = vdupq_n_f32(1e-12f);
+		uint32_t          v    = 0;
+		for (; v + 4 <= count; v += 4) {
+			const simd::vertices4n in = simd::load4n(vertices + v);
+			const float32x4_t      px = vaddq_f32(vmulq_f32(vsubq_f32(in.x, f[0]), s[0]), t[0]);
+			const float32x4_t      py = vaddq_f32(vmulq_f32(vsubq_f32(in.y, f[1]), s[1]), t[1]);
+			const float32x4_t      pz = vaddq_f32(vmulq_f32(vsubq_f32(in.z, f[2]), s[2]), t[2]);
+			float32x4_t            nx, ny, nz;
+			simd::decode4n(in.n, nx, ny, nz);
+			nx                         = vdivq_f32(nx, s[0]);
+			ny                         = vdivq_f32(ny, s[1]);
+			nz                         = vdivq_f32(nz, s[2]);
+			const float32x4_t length    = vsqrtq_f32(vaddq_f32(vaddq_f32(vmulq_f32(nx, nx), vmulq_f32(ny, ny)), vmulq_f32(nz, nz)));
+			const uint32x4_t  stretched = vcgtq_f32(length, tiny);
+			nx                          = vbslq_f32(stretched, vdivq_f32(nx, length), nx);
+			ny                          = vbslq_f32(stretched, vdivq_f32(ny, length), ny);
+			nz                          = vbslq_f32(stretched, vdivq_f32(nz, length), nz);
+			simd::store4n(vertices + v, px, py, pz, simd::encode4n(nx, ny, nz));
+		}
+		fit_vertices_body(vertices + v, count - v, from, scale, to);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &fit_vertices_neon);
 #else
 	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
