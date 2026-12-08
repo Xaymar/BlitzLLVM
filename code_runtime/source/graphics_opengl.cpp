@@ -2380,6 +2380,7 @@ namespace bb::rhi::opengl {
 		g.driver_used       = 1;
 		g.can_wireframe     = true;
 		g.can_anisotropy    = glc.anisotropy;
+		g.can_view_viewports = false; // One viewport per draw for now (#825).
 		g.can_custom_border = true;
 		g.can_memory_budget = false;
 		g.can_present_wait  = false;
