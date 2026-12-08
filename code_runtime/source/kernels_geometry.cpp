@@ -136,7 +136,29 @@ namespace bb {
 		}
 		rotate_vertices_body(vertices + v, count - v, matrix);
 	}
-	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, nullptr, nullptr);
+
+	BB_KERNEL_TARGET_AVX512 static void rotate_vertices_avx512(vertex3d* vertices, uint32_t count, matrix3x3 const* matrix)
+	{
+		const matrix3x3 r = *matrix;
+		__m512          m[9];
+		for (int k = 0; k < 9; k++) {
+			m[k] = _mm512_set1_ps(r[k]);
+		}
+		uint32_t v = 0;
+		for (; v + 16 <= count; v += 16) {
+			const simd::vertices16 in = simd::load16(vertices + v);
+			__m512                 nx, ny, nz;
+			simd::decode16(in.n, nx, ny, nz);
+			__m512 p[3], n[3];
+			for (int row = 0; row < 3; row++) {
+				p[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], in.x), _mm512_mul_ps(m[3 + row], in.y)), _mm512_mul_ps(m[6 + row], in.z));
+				n[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], nx), _mm512_mul_ps(m[3 + row], ny)), _mm512_mul_ps(m[6 + row], nz));
+			}
+			simd::store16(vertices + v, p[0], p[1], p[2], simd::encode16(n[0], n[1], n[2]));
+		}
+		rotate_vertices_avx2(vertices + v, count - v, matrix);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
 #else
 	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const*)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
@@ -251,7 +273,38 @@ namespace bb {
 		}
 		fit_vertices_body(vertices + v, count - v, from, scale, to);
 	}
-	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, nullptr, nullptr);
+
+	BB_KERNEL_TARGET_AVX512 static void fit_vertices_avx512(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		__m512 f[3], s[3], t[3];
+		for (int k = 0; k < 3; k++) {
+			f[k] = _mm512_set1_ps(from[k]);
+			s[k] = _mm512_set1_ps(scale[k]);
+			t[k] = _mm512_set1_ps(to[k]);
+		}
+		const __m512 tiny = _mm512_set1_ps(1e-12f);
+		uint32_t     v    = 0;
+		for (; v + 16 <= count; v += 16) {
+			const simd::vertices16 in = simd::load16(vertices + v);
+			const __m512           px = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.x, f[0]), s[0]), t[0]);
+			const __m512           py = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.y, f[1]), s[1]), t[1]);
+			const __m512           pz = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.z, f[2]), s[2]), t[2]);
+			__m512                 nx, ny, nz;
+			simd::decode16(in.n, nx, ny, nz);
+			nx                     = _mm512_div_ps(nx, s[0]);
+			ny                     = _mm512_div_ps(ny, s[1]);
+			nz                     = _mm512_div_ps(nz, s[2]);
+			const __m512    length = _mm512_sqrt_ps(_mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(nx, nx), _mm512_mul_ps(ny, ny)), _mm512_mul_ps(nz, nz)));
+			// Masked divides: the lanes at or below 1e-12 keep their value, without a separate blend.
+			const __mmask16 stretched = _mm512_cmp_ps_mask(length, tiny, _CMP_GT_OQ);
+			nx                        = _mm512_mask_div_ps(nx, stretched, nx, length);
+			ny                        = _mm512_mask_div_ps(ny, stretched, ny, length);
+			nz                        = _mm512_mask_div_ps(nz, stretched, nz, length);
+			simd::store16(vertices + v, px, py, pz, simd::encode16(nx, ny, nz));
+		}
+		fit_vertices_avx2(vertices + v, count - v, from, scale, to);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, &fit_vertices_avx512, nullptr);
 #else
 	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
