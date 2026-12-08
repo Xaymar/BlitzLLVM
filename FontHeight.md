@@ -23,7 +23,7 @@ The height in pixels of a character of the current font, as set by [SetFont](Set
 
 ## Differences
 
-* The height is the height that was requested, as with Windows fonts. For a font that is not found, the built-in bitmap font is used, where [FontWidth](FontWidth) is the same number.
+* The height is the height that was requested, as with Windows fonts. Without a font it is 13, the height of the Courier that the original uses then. For a font that is not found, the built-in bitmap font is used at the height that was asked for.
 
 ## Examples
 

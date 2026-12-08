@@ -23,7 +23,7 @@ The width in pixels of one character of the current font, as set by [SetFont](Se
 
 ## Differences
 
-* Real fonts have a different width for each character, so this is the width of the widest one; use [StringWidth](StringWidth) for a text. The built-in bitmap font used when a font is not found is as wide as it is high.
+* Real fonts have a different width for each character, so this is the width of the widest one; use [StringWidth](StringWidth) for a text. Without a font, text is drawn with the built-in bitmap font, which is 8 wide and 13 high like the Courier of the original. A font that is not found uses the same letters at the height that was asked for, 8/13 of it wide.
 
 ## Related Commands
 
