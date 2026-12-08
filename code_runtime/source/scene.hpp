@@ -507,6 +507,7 @@ namespace bb {
 		int   cam_cull_flags = 1; // CameraCulling: 1 = frustum culling, 0 = none. Default 1. The other bits are ignored.
 		int   cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
 		int   cam_buffer = 0;      // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
+		int   cam_view_of = 0;     // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
 		bool  cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
 		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
 		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.

@@ -4815,10 +4815,77 @@ namespace bb::gfx {
 		return true;
 	}
 
-	// How many of the cameras from start on (in the order RenderWorld draws them) share a pass with the first, at least 1. views gets them,
-	// planes the frustum around them.
-	static uint32_t form_group(bb::buffer<int> const& handles, uint32_t start, group_view* views, vector4* planes)
+	// The camera whose pass a camera shares through SetCameraViewOf, followed to the end of the chain: at most 8 steps, and a loop or a camera
+	// that is gone ends it. The camera itself if it has none.
+	static int view_root(int handle)
 	{
+		int current = handle;
+		for (int step = 0; step < 8; step++) {
+			bb::entity* e    = bb::get_entity(current);
+			int         next = e ? e->cam->cam_view_of : 0;
+			bb::entity* n    = next ? bb::get_entity(next) : nullptr;
+			if (!n || (n->kind != bb::CAMERA) || (next == handle)) {
+				break;
+			}
+			current = next;
+		}
+		return current;
+	}
+
+	// Cameras that SetCameraViewOf ties to another camera that RenderWorld draws are drawn right after it, in the order they had. roots gets the
+	// camera each one is tied to (itself if none).
+	static void order_views(bb::buffer<int>& handles, bb::buffer<int>& roots)
+	{
+		roots.clear();
+		bool any = false;
+		for (uint32_t i = 0; i < handles.size; i++) {
+			bb::entity* e = bb::get_entity(handles[i]);
+			any = any || (e && e->cam->cam_view_of);
+		}
+		if (!any) {
+			for (uint32_t i = 0; i < handles.size; i++) {
+				roots.push(handles[i]);
+			}
+			return;
+		}
+		auto listed = [&](int handle) {
+			for (uint32_t i = 0; i < handles.size; i++) {
+				if (handles[i] == handle) {
+					return true;
+				}
+			}
+			return false;
+		};
+		bb::buffer<int> found;
+		for (uint32_t i = 0; i < handles.size; i++) {
+			int root = view_root(handles[i]);
+			found.push(listed(root) ? root : handles[i]);
+		}
+		bb::buffer<int> ordered;
+		for (uint32_t i = 0; i < handles.size; i++) {
+			if (found[i] != handles[i]) {
+				continue; // Drawn after the camera it is tied to.
+			}
+			ordered.push(handles[i]);
+			roots.push(handles[i]);
+			for (uint32_t j = 0; j < handles.size; j++) {
+				if ((j != i) && (found[j] == handles[i])) {
+					ordered.push(handles[j]);
+					roots.push(handles[i]);
+				}
+			}
+		}
+		memcpy(handles.data, ordered.data, size_t(ordered.size) * sizeof(int));
+		ordered.release();
+		found.release();
+	}
+
+	// How many of the cameras from start on (in the order RenderWorld draws them) share a pass with the first, at least 1. views gets them,
+	// planes the frustum around them. Cameras tied together by SetCameraViewOf (the same root) always share it, as long as they draw to the
+	// same buffer and cull: then the frustum may be any size, and walk_all says when there is none and the walk looks at every mesh.
+	static uint32_t form_group(bb::buffer<int> const& handles, bb::buffer<int> const& roots, uint32_t start, group_view* views, vector4* planes, bool& walk_all)
+	{
+		walk_all          = false;
 		bb::entity* first = bb::get_entity(handles[start]);
 		if (!first || (start + 1 >= handles.size)) {
 			return 1;
@@ -4834,16 +4901,22 @@ namespace bb::gfx {
 			if (!e || (camera_target(*e) != buffer) || !group_member(handles[i], *e, target, views[count])) {
 				break;
 			}
+			const bool tied = roots[i] == roots[start]; // Only cameras of one SetCameraViewOf chain have the same root.
 			double distance = 0;
 			for (int k = 0; k < 3; k++) {
 				double d = double(views[count].world[12 + k]) - double(views[0].world[12 + k]);
 				distance += d * d;
 			}
 			vector4 wider[6];
-			if ((distance > group_reach * group_reach) || !group_frustum(views, count + 1, wider)) {
+			bool    framed = group_frustum(views, count + 1, wider);
+			if (!tied && (walk_all || (distance > group_reach * group_reach) || !framed)) {
 				break;
 			}
-			memcpy(planes, wider, sizeof(wider));
+			if (framed) {
+				memcpy(planes, wider, sizeof(wider));
+			} else {
+				walk_all = true;
+			}
 			count++;
 		}
 		return count;
@@ -4876,7 +4949,8 @@ namespace bb::gfx {
 		c.handle    = handle;
 		c.mesh      = &mesh;
 		c.record_ok = !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0);
-		if (c.record_ok && walk->collector.planes && sphere_outside_view(record, origin, *walk->collector.lanes, walk->collector.camera_growth)) {
+		const vector4* planes = walk->collector.planes;
+		if (planes && c.record_ok && sphere_outside_view(record, origin, *walk->collector.lanes, walk->collector.camera_growth)) {
 			return; // Seen by none of the cameras.
 		}
 		matrix4x4 m = bb::world_matrix(handle);
@@ -4899,7 +4973,7 @@ namespace bb::gfx {
 					c.corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
 				}
 			}
-			if (corners_outside_view(c.corners, walk->collector.planes)) {
+			if (planes && corners_outside_view(c.corners, planes)) {
 				return;
 			}
 		}
@@ -5752,6 +5826,8 @@ void bb_render_world(float tween)
 		bb::entity* eb = bb::get_entity(b);
 		return (ea ? ea->order : 0) > (eb ? eb->order : 0);
 	});
+	bb::buffer<int> roots;
+	order_views(cameras.handles, roots);
 	for (uint32_t i = 0; i < cameras.handles.size; i++) {
 		bb::entity* cam = bb::get_entity(cameras.handles[i]);
 		if (!cam) {
@@ -5760,15 +5836,17 @@ void bb_render_world(float tween)
 		// Cameras that look at nearly the same thing share a pass (see render_group). Mirrors draw a picture of their own for each camera.
 		static group_view views[max_group];
 		vector4           planes[6];
-		uint32_t          grouped = mirrors.handles.size ? 1 : form_group(cameras.handles, i, views, planes);
+		bool              walk_all = false;
+		uint32_t          grouped  = mirrors.handles.size ? 1 : form_group(cameras.handles, roots, i, views, planes, walk_all);
 		if (grouped > 1) {
-			render_group(views, grouped, data, planes);
+			render_group(views, grouped, data, walk_all ? nullptr : planes);
 			i += grouped - 1;
 		} else {
 			render_camera(cameras.handles[i], *cam, data, mirrors.handles);
 		}
 	}
 	cameras.handles.release();
+	roots.release();
 	world_end(mirrors);
 }
 

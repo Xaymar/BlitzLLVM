@@ -234,6 +234,8 @@ void bb_camera_zoom(int32_t handle, float zoom);
 void bb_camera_proj_mode(int32_t handle, int32_t mode);
 void bb_camera_culling(int32_t handle, int32_t flags);
 void bb_camera_culling_source(int32_t handle, int32_t source);
+void bb_set_camera_view_of(int32_t handle, int32_t primary);
+int32_t bb_get_camera_view_of(int32_t handle);
 void bb_light_color(int32_t handle, float r, float g, float b);
 void bb_light_range(int32_t handle, float range);
 void bb_entity_light_channel(int32_t handle, uint64_t channel);
