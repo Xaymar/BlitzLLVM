@@ -184,8 +184,77 @@ namespace bb {
 			vert.set_normal(n);
 		}
 	}
-	// Areldir, mesh/fitmesh-grid64: SSE4.1 -8.2%, AVX2 -11.7%; AVX-512 +5.7% slower, left out.
-	BB_KERNEL_VERSIONS(fit_vertices, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (vertex3d * vertices, uint32_t count, const float* from, const float* scale, const float* to), (vertices, count, from, scale, to));
+	static void fit_vertices_scalar(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		fit_vertices_body(vertices, count, from, scale, to);
+	}
+#if BB_KERNEL_TARGETS
+	// Written by hand (#988) like rotate_vertices. The compiler-built versions of #973 measured on Areldir, mesh/fitmesh-grid64:
+	// SSE4.1 -8.2%, AVX2 -11.7%; AVX-512 +5.7% slower.
+	BB_KERNEL_TARGET_SSE41 static void fit_vertices_sse41(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		__m128 f[3], s[3], t[3];
+		for (int k = 0; k < 3; k++) {
+			f[k] = _mm_set1_ps(from[k]);
+			s[k] = _mm_set1_ps(scale[k]);
+			t[k] = _mm_set1_ps(to[k]);
+		}
+		const __m128 tiny = _mm_set1_ps(1e-12f);
+		uint32_t     v    = 0;
+		for (; v + 4 <= count; v += 4) {
+			const simd::vertices4 in = simd::load4(vertices + v);
+			const __m128          px = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.x, f[0]), s[0]), t[0]);
+			const __m128          py = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.y, f[1]), s[1]), t[1]);
+			const __m128          pz = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.z, f[2]), s[2]), t[2]);
+			__m128                nx, ny, nz;
+			simd::decode4(in.n, nx, ny, nz);
+			nx = _mm_div_ps(nx, s[0]);
+			ny = _mm_div_ps(ny, s[1]);
+			nz = _mm_div_ps(nz, s[2]);
+			// normalize_inline: divided by the length only where it is above 1e-12.
+			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
+			const __m128 stretched  = _mm_cmpgt_ps(length, tiny);
+			nx                  = _mm_blendv_ps(nx, _mm_div_ps(nx, length), stretched);
+			ny                  = _mm_blendv_ps(ny, _mm_div_ps(ny, length), stretched);
+			nz                  = _mm_blendv_ps(nz, _mm_div_ps(nz, length), stretched);
+			simd::store4(vertices + v, px, py, pz, simd::encode4(nx, ny, nz));
+		}
+		fit_vertices_body(vertices + v, count - v, from, scale, to);
+	}
+
+	BB_KERNEL_TARGET_AVX2 static void fit_vertices_avx2(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
+	{
+		__m256 f[3], s[3], t[3];
+		for (int k = 0; k < 3; k++) {
+			f[k] = _mm256_set1_ps(from[k]);
+			s[k] = _mm256_set1_ps(scale[k]);
+			t[k] = _mm256_set1_ps(to[k]);
+		}
+		const __m256 tiny = _mm256_set1_ps(1e-12f);
+		uint32_t     v    = 0;
+		for (; v + 8 <= count; v += 8) {
+			const simd::vertices8 in = simd::load8(vertices + v);
+			const __m256          px = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.x, f[0]), s[0]), t[0]);
+			const __m256          py = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.y, f[1]), s[1]), t[1]);
+			const __m256          pz = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.z, f[2]), s[2]), t[2]);
+			__m256                nx, ny, nz;
+			simd::decode8(in.n, nx, ny, nz);
+			nx                  = _mm256_div_ps(nx, s[0]);
+			ny                  = _mm256_div_ps(ny, s[1]);
+			nz                  = _mm256_div_ps(nz, s[2]);
+			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
+			const __m256 stretched  = _mm256_cmp_ps(length, tiny, _CMP_GT_OQ);
+			nx                  = _mm256_blendv_ps(nx, _mm256_div_ps(nx, length), stretched);
+			ny                  = _mm256_blendv_ps(ny, _mm256_div_ps(ny, length), stretched);
+			nz                  = _mm256_blendv_ps(nz, _mm256_div_ps(nz, length), stretched);
+			simd::store8(vertices + v, px, py, pz, simd::encode8(nx, ny, nz));
+		}
+		fit_vertices_body(vertices + v, count - v, from, scale, to);
+	}
+	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, nullptr, nullptr);
+#else
+	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+#endif
 
 	BB_KERNEL_BODY void smooth_normals_body(smooth_normals_job const* job)
 	{
