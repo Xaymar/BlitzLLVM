@@ -638,7 +638,7 @@ namespace {
 				camera->cam->cam_projection = 0; // Switched on by CameraProjMode, so that it does not draw over the camera of the program.
 			}
 			if (n.hidden) {
-				get_entity(handle)->hidden = true;
+				set_entity_hidden(handle, true);
 			}
 			if (n.name) {
 				bb_name_entity(handle, n.name);

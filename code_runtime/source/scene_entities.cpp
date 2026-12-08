@@ -72,6 +72,20 @@ namespace bb::scene {
 	static buffer<entity*>  entities; // Handle - 1, null if freed.
 	static buffer<cull_record> cull_records; // What the renderer remembers of each entity to cull it, see cull_record.
 	static buffer<uint8_t>  entity_kinds; // The kind of each entity (as in entities), plus 1; 0 if the slot is free. A scan for one kind reads this and not the entities.
+	// The parent of each entity (as in entities) times two, plus 1 if the entity is hidden (or the slot is free). A scan for the visible
+	// entities reads this and not the entities, so a hidden scene branch costs it four bytes per entity in one array and not the
+	// lines of every entity in it, which lie far apart in memory. Kept by link_state_changed wherever parent or hidden change.
+	static buffer<uint32_t> entity_links;
+
+	static uint32_t link_of(entity const& e)
+	{
+		return (uint32_t(e.parent) << 1) | (e.hidden ? 1u : 0u);
+	}
+
+	static void link_state_changed(int handle)
+	{
+		entity_links[uint32_t(handle) - 1] = link_of(*entities[uint32_t(handle) - 1]);
+	}
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
 	// among many other entities, so it reads these lists and not entity_kinds.
 	static buffer<int> kind_lists[2];
@@ -195,6 +209,7 @@ namespace bb::scene {
 			if (!entities[i]) {
 				entities[i]     = e;
 				entity_kinds[i] = uint8_t(kind + 1);
+				entity_links[i] = link_of(*e);
 				cull_records[i].epoch = 0;
 				transforms[i]   = transform_cache{};
 				first_free      = i + 1;
@@ -208,6 +223,7 @@ namespace bb::scene {
 			first_free = entities.size + 1;
 			entities.push(e);
 			entity_kinds.push(uint8_t(kind + 1));
+			entity_links.push(link_of(*e));
 			cull_records.push(cull_record{});
 			transforms.push(transform_cache{});
 			grid_entity_added(int(entities.size), kind);
@@ -351,6 +367,7 @@ namespace bb::scene {
 		delete e;
 		entities[uint32_t(handle) - 1]     = nullptr;
 		entity_kinds[uint32_t(handle) - 1] = 0;
+		entity_links[uint32_t(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
 		cull_records[uint32_t(handle) - 1].epoch = 0;
 		if (uint32_t(handle) - 1 < first_free) {
 			first_free = uint32_t(handle) - 1;
@@ -435,6 +452,7 @@ namespace bb::scene {
 		copy.surfaces.data = nullptr;
 		copy.surfaces.size = copy.surfaces.cap = 0;
 		*to = copy;
+		link_state_changed(handle); // The copy can be hidden.
 		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
 		to->pick_count = 0;
 		if (to->pick_mode) {
@@ -753,12 +771,12 @@ namespace {
 				break;
 			}
 			chain.push(p);
-			entity* pe = get_entity(p);
-			if (!pe || pe->hidden) {
+			const uint32_t link = entity_links[uint32_t(p) - 1]; // Of a freed entity it says hidden.
+			if (link & 1) {
 				shown = false;
 				break;
 			}
-			p = pe->parent;
+			p = int(link >> 1);
 		}
 		const uint32_t mark = (scan << 1) | (shown ? 1 : 0);
 		for (uint32_t k = 0; k < chain.size; k++) {
@@ -768,48 +786,103 @@ namespace {
 	}
 } // namespace
 
+namespace {
+	// Whether the entity (handle - 1) and all of its parents are shown, from entity_links alone.
+	__attribute__((always_inline)) inline bool links_shown(uint32_t index, uint32_t scan)
+	{
+		const uint32_t link = entity_links[index];
+		if (link & 1) {
+			return false;
+		}
+		// Hidden parents hide their children. Most entities share their parent with the ones before them, whose mark is then read here.
+		const uint32_t parent = link >> 1;
+		if (!parent) {
+			return true;
+		}
+		if ((parent <= shown_marks.size) && ((shown_marks[parent - 1] >> 1) == scan)) {
+			return shown_marks[parent - 1] & 1;
+		}
+		return parents_shown(int(parent), scan);
+	}
+
+	// Debug programs check that the links say what the entities say, so that a place that changes parent or hidden without
+	// link_state_changed shows up.
+	inline void verify_link(bool check, int handle, entity const& e)
+	{
+		if (__builtin_expect(check, 0) && (entity_links[uint32_t(handle) - 1] != link_of(e))) {
+			bb_runtime_error("Internal error: the parent or the visibility of an entity changed without the scene being told.");
+		}
+	}
+} // namespace
+
+void bb::set_entity_hidden(int handle, bool hidden)
+{
+	entities[uint32_t(handle) - 1]->hidden = hidden;
+	link_state_changed(handle);
+}
+
+bool bb::entity_has_parent(int handle)
+{
+	return (entity_links[uint32_t(handle) - 1] >> 1) != 0;
+}
+
+uint32_t bb::begin_visibility_scan()
+{
+	return next_shown_scan();
+}
+
+bool bb::entity_shown(int handle, uint32_t scan)
+{
+	return links_shown(uint32_t(handle) - 1, scan);
+}
+
 void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* user)
 {
-	const uint32_t scan = next_shown_scan();
+	const uint32_t scan  = next_shown_scan();
+	const bool     check = bb_is_debug() != 0;
 	if (buffer<int>* list = kind_list(kind)) {
 		for (uint32_t i = 0; i < list->size; i++) {
-			int     handle = (*list)[i];
-			entity* e      = entities[uint32_t(handle) - 1];
-			if (e->hidden) {
-				continue;
-			}
-			// Hidden parents hide their children.
-			if (!e->parent || parents_shown(e->parent, scan)) {
+			int handle = (*list)[i];
+			if (links_shown(uint32_t(handle) - 1, scan)) {
+				entity* e = entities[uint32_t(handle) - 1];
+				verify_link(check, handle, *e);
 				visit(handle, *e, user);
 			}
 		}
 		return;
 	}
-	const uint8_t wanted = uint8_t(kind + 1);
-	const uint32_t prefetch_distance = 8;
+	const uint8_t  wanted            = uint8_t(kind + 1);
+	const uint32_t prefetch_distance = 8; // A power of two: shown is a ring of that many.
+	// Whether the entity (i) is of the kind and can be seen, worked out when it was prefetch_distance ahead.
+	bool shown[prefetch_distance] = {};
+	for (uint32_t i = 0; i < prefetch_distance && i < entities.size; i++) {
+		shown[i] = (entity_kinds[i] == wanted) && links_shown(i, scan);
+	}
 	for (uint32_t i = 0; i < entities.size; i++) {
+		const bool now = shown[i & (prefetch_distance - 1)];
 		// An entity is spread over nine cache lines of which a scan reads the ones with its place, look, fade and surfaces. They
-		// are far apart from each other and from the previous entity, so they are asked for a few entities before they are used.
-		if (i + prefetch_distance < entities.size && entity_kinds[i + prefetch_distance] == wanted) {
-			const char* ahead = reinterpret_cast<const char*>(entities[i + prefetch_distance]);
-			bb::prefetch(ahead);
-			if (kind == MESH) { // The other kinds are few, and are found by their first line.
-				for (size_t line : { size_t(1), size_t(4), size_t(5), size_t(6) }) {
-					bb::prefetch(ahead + line * 64);
+		// are far apart from each other and from the previous entity, so they are asked for a few entities before they are used, if
+		// they will be: an entity in a hidden branch is passed over by its kind and link alone, without reading any of its lines.
+		if (i + prefetch_distance < entities.size) {
+			const uint32_t later = i + prefetch_distance;
+			const bool     will  = (entity_kinds[later] == wanted) && links_shown(later, scan);
+			shown[later & (prefetch_distance - 1)] = will;
+			if (will) {
+				const char* ahead = reinterpret_cast<const char*>(entities[later]);
+				bb::prefetch(ahead);
+				if (kind == MESH) { // The other kinds are few, and are found by their first line.
+					for (size_t line : { size_t(1), size_t(4), size_t(5), size_t(6) }) {
+						bb::prefetch(ahead + line * 64);
+					}
 				}
 			}
 		}
-		if (entity_kinds[i] != wanted) {
+		if (!now) {
 			continue;
 		}
 		entity* e = entities[i];
-		if (e->hidden) {
-			continue;
-		}
-		// Hidden parents hide their children.
-		if (!e->parent || parents_shown(e->parent, scan)) {
-			visit(int(i) + 1, *e, user);
-		}
+		verify_link(check, int(i) + 1, *e);
+		visit(int(i) + 1, *e, user);
 	}
 }
 
@@ -828,13 +901,10 @@ void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
 		int     handle = mirror_list[i];
 		entity* e      = get_entity(handle);
-		if (!e || e->hidden || (e->kind != PIVOT)) {
+		if (!e || (e->kind != PIVOT) || !links_shown(uint32_t(handle) - 1, scan)) {
 			continue;
 		}
-		// Hidden parents hide their children.
-		if (!e->parent || parents_shown(e->parent, scan)) {
-			visit(handle, *e, user);
-		}
+		visit(handle, *e, user);
 	}
 }
 
@@ -1058,6 +1128,7 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 			unlink_child(handle);
 		}
 		e->parent = parent;
+		link_state_changed(handle);
 		if (parent) {
 			link_child(handle);
 		}
@@ -1182,13 +1253,18 @@ float bb_entity_pitch(int32_t handle, int32_t global) { return entity_angle(hand
 float bb_entity_yaw(int32_t handle, int32_t global) { return entity_angle(handle, 1, global, "EntityYaw"); }
 float bb_entity_roll(int32_t handle, int32_t global) { return entity_angle(handle, 2, global, "EntityRoll"); }
 
-void bb_hide_entity(int32_t handle) { need(handle, "HideEntity")->hidden = true; }
+void bb_hide_entity(int32_t handle)
+{
+	need(handle, "HideEntity")->hidden = true;
+	link_state_changed(handle);
+}
 
 
 void bb_show_entity(int32_t handle)
 {
 	entity* e = need(handle, "ShowEntity");
 	e->hidden = false;
+	link_state_changed(handle);
 	reset_movement(handle); // Like in the original, showing something also forgets where it was, so it does not collide on the way.
 }
 
