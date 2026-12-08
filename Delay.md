@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-Delay:Void millisecs:Int32
+Delay:Void milliseconds:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `millisecs` | In | Int32 | required | How long to wait, in milliseconds. |
+| `milliseconds` | In | Int32 | required | How long to wait, in milliseconds. |
 
 ## Description
 

@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-PhysicsBoxCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float32, z2:Float32, half_x:Float32, half_y:Float32, half_z:Float32, pitch:Float32=0, yaw:Float32=0, roll:Float32=0, mask_low:Int32=-1, mask_high:Int32=-1, sensors:Int32=0, world:Int32=0
+PhysicsBoxCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float32, z2:Float32, halfX:Float32, halfY:Float32, halfZ:Float32, pitch:Float32=0, yaw:Float32=0, roll:Float32=0, maskLow:Int32=-1, maskHigh:Int32=-1, sensors:Int32=0, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -23,14 +23,14 @@ PhysicsBoxCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float32,
 | `x2` | In | Float32 | required | Where the shape ends, x. Bodies beyond this are not hit. |
 | `y2` | In | Float32 | required | Where the shape ends, y. |
 | `z2` | In | Float32 | required | Where the shape ends, z. |
-| `half_x` | In | Float32 | required | The half size of the box along x. |
-| `half_y` | In | Float32 | required | The half size of the box along y. |
-| `half_z` | In | Float32 | required | The half size of the box along z. |
+| `halfX` | In | Float32 | required | The half size of the box along x. |
+| `halfY` | In | Float32 | required | The half size of the box along y. |
+| `halfZ` | In | Float32 | required | The half size of the box along z. |
 | `pitch` | In | Float32 | `0` | The turn of the box around x, in degrees, as `TurnEntity` takes them. 0 (default) is not turned. |
 | `yaw` | In | Float32 | `0` | The turn around y, in degrees. 0 (default) is not turned. |
 | `roll` | In | Float32 | `0` | The turn around z, in degrees. 0 (default) is not turned. |
-| `mask_low` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
-| `mask_high` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
+| `maskLow` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
+| `maskHigh` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
 | `sensors` | In | Int32 | `0` | 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 

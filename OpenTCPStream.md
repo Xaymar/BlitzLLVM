@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-OpenTCPStream:Int32 server:String, server_port:Int32, local_port:Int32=0
+OpenTCPStream:Int32 server:String, serverPort:Int32, localPort:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `server` | In | String | required | The address of the server, as a name or as text: dotted numbers for IPv4, or an IPv6 address like `::1` (brackets are allowed). A name with several addresses tries them in the order the system prefers, until one connects. |
-| `server_port` | In | Int32 | required | The port the server listens on. |
-| `local_port` | In | Int32 | `0` | The port to connect from. Defaults to 0, which lets the system pick one. |
+| `serverPort` | In | Int32 | required | The port the server listens on. |
+| `localPort` | In | Int32 | `0` | The port to connect from. Defaults to 0, which lets the system pick one. |
 
 **Returns:** A TCP stream, or 0 when the connection could not be made.
 

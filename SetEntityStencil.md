@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-SetEntityStencil:Void entity:Int32, compare:Int32, reference:Int32=0, read_mask:Int32=255, write_mask:Int32=255, fail:Int32=0, depth_fail:Int32=0, pass:Int32=0
+SetEntityStencil:Void entity:Int32, compare:Int32, reference:Int32=0, readMask:Int32=255, writeMask:Int32=255, fail:Int32=0, depthFail:Int32=0, pass:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -20,17 +20,17 @@ SetEntityStencil:Void entity:Int32, compare:Int32, reference:Int32=0, read_mask:
 | `entity` | In | Int32 | required | Entity handle. |
 | `compare` | In | Int32 | required | The comparison, from 0 to 7. |
 | `reference` | In | Int32 | `0` | The value compared with and written by replace, from 0 to 255. Default 0. |
-| `read_mask` | In | Int32 | `255` | The bits that are compared, from 0 to 255. Default 255. |
-| `write_mask` | In | Int32 | `255` | The bits that are written, from 0 to 255. Default 255. |
+| `readMask` | In | Int32 | `255` | The bits that are compared, from 0 to 255. Default 255. |
+| `writeMask` | In | Int32 | `255` | The bits that are written, from 0 to 255. Default 255. |
 | `fail` | In | Int32 | `0` | The operation when the comparison fails, from 0 to 7. Default 0 (keep). |
-| `depth_fail` | In | Int32 | `0` | The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep). |
+| `depthFail` | In | Int32 | `0` | The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep). |
 | `pass` | In | Int32 | `0` | The operation when both hold, from 0 to 7. Default 0 (keep). |
 
 ## Description
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Sets the stencil test of an entity and what it does to the stencil, for cameras with a stencil ([SetCameraStencil](SetCameraStencil)). For every pixel of the entity, `reference And read_mask` is compared with `stencil And read_mask`; the pixel is only drawn if the comparison holds. Then the stencil gets one of three operations, in the bits of `write_mask`: `fail` if the comparison did not hold, `depth_fail` if it held but the depth test did not, and `pass` if both held. This is a BlitzLLVM extension.
+Sets the stencil test of an entity and what it does to the stencil, for cameras with a stencil ([SetCameraStencil](SetCameraStencil)). For every pixel of the entity, `reference And readMask` is compared with `stencil And readMask`; the pixel is only drawn if the comparison holds. Then the stencil gets one of three operations, in the bits of `writeMask`: `fail` if the comparison did not hold, `depthFail` if it held but the depth test did not, and `pass` if both held. This is a BlitzLLVM extension.
 
 Comparisons: 0 never, 1 less, 2 equal, 3 less or equal, 4 greater, 5 not equal, 6 greater or equal, 7 always. "Less" means that the reference is less than the stencil.
 

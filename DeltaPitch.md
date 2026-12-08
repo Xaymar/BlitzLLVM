@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-DeltaPitch:Float32 src_entity:Int32, dest_entity:Int32
+DeltaPitch:Float32 from:Int32, to:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `src_entity` | In | Int32 | required | The entity that should tilt. |
-| `dest_entity` | In | Int32 | required | The entity it should look at. |
+| `from` | In | Int32 | required | The entity that should tilt. |
+| `to` | In | Int32 | required | The entity it should look at. |
 
 **Returns:** The tilt needed, in degrees.
 

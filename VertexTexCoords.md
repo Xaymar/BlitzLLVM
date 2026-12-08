@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-VertexTexCoords:Void surface:Int32, index:Int32, u:Float32, v:Float32, w:Float32=1, coord_set:Int32=0
+VertexTexCoords:Void surface:Int32, index:Int32, u:Float32, v:Float32, w:Float32=1, coordinateSet:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -22,11 +22,11 @@ VertexTexCoords:Void surface:Int32, index:Int32, u:Float32, v:Float32, w:Float32
 | `u` | In | Float32 | required | Horizontal texture coordinate. |
 | `v` | In | Float32 | required | Vertical texture coordinate. |
 | `w` | In | Float32 | `1` | Third coordinate, unused. Defaults to 1. |
-| `coord_set` | In | Int32 | `0` | Set of coordinates, 0 or 1. Defaults to 0. |
+| `coordinateSet` | In | Int32 | `0` | Set of coordinates, 0 or 1. Defaults to 0. |
 
 ## Description
 
-Sets which point of the texture a vertex shows. 0, 0 is the top left of the texture and 1, 1 is the bottom right. Values above 1 repeat the texture, so a quad with the coordinates 0 to 3 shows the texture three times in each direction. A second set of coordinates, picked with `coord_set` 1, is used by the second texture layer in the original, for example for light maps.
+Sets which point of the texture a vertex shows. 0, 0 is the top left of the texture and 1, 1 is the bottom right. Values above 1 repeat the texture, so a quad with the coordinates 0 to 3 shows the texture three times in each direction. A second set of coordinates, picked with `coordinateSet` 1, is used by the second texture layer in the original, for example for light maps.
 
 ## Differences
 

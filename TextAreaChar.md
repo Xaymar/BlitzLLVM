@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-TextAreaChar:Int32 textarea:Int32, line:Int32
+TextAreaChar:Int32 textArea:Int32, line:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textarea` | In | Int32 | required | Handle of a text area. |
+| `textArea` | In | Int32 | required | Handle of a text area. |
 | `line` | In | Int32 | required | Number of the line, starting at 0. |
 
 **Returns:** The position of the first character of that line, which can be used as the start of [TextAreaText](TextAreaText).

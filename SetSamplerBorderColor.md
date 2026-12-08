@@ -12,16 +12,16 @@
 
 
 ```blitzbasic
-SetSamplerBorderColor:Void sampler:Int32, r:Float32, g:Float32, b:Float32, a:Float32
+SetSamplerBorderColor:Void sampler:Int32, red:Float32, green:Float32, blue:Float32, alpha:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `sampler` | In | Int32 | required | The sampler to change. |
-| `r` | In | Float32 | required | Red, 0 to 1. |
-| `g` | In | Float32 | required | Green, 0 to 1. |
-| `b` | In | Float32 | required | Blue, 0 to 1. |
-| `a` | In | Float32 | required | Alpha, 0 to 1. |
+| `red` | In | Float32 | required | Red, 0 to 1. |
+| `green` | In | Float32 | required | Green, 0 to 1. |
+| `blue` | In | Float32 | required | Blue, 0 to 1. |
+| `alpha` | In | Float32 | required | Alpha, 0 to 1. |
 
 ## Description
 

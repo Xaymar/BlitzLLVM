@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-SetEntityStencilBack:Void entity:Int32, compare:Int32, fail:Int32=0, depth_fail:Int32=0, pass:Int32=0
+SetEntityStencilBack:Void entity:Int32, compare:Int32, fail:Int32=0, depthFail:Int32=0, pass:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -20,7 +20,7 @@ SetEntityStencilBack:Void entity:Int32, compare:Int32, fail:Int32=0, depth_fail:
 | `entity` | In | Int32 | required | Entity handle. |
 | `compare` | In | Int32 | required | The comparison, from 0 to 7. |
 | `fail` | In | Int32 | `0` | The operation when the comparison fails, from 0 to 7. Default 0 (keep). |
-| `depth_fail` | In | Int32 | `0` | The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep). |
+| `depthFail` | In | Int32 | `0` | The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep). |
 | `pass` | In | Int32 | `0` | The operation when both hold, from 0 to 7. Default 0 (keep). |
 
 ## Description

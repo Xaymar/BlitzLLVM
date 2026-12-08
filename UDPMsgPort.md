@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-UDPMsgPort:Int32 udp_stream:Int32
+UDPMsgPort:Int32 udpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `udp_stream` | In | Int32 | required | The stream. |
+| `udpStream` | In | Int32 | required | The stream. |
 
 **Returns:** The port of the sender of the last message that [RecvUDPMsg](RecvUDPMsg) received.
 

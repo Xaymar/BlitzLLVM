@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-ScaleTexture:Void texture:Int32, u_scale:Float32, v_scale:Float32
+ScaleTexture:Void texture:Int32, scaleU:Float32, scaleV:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `texture` | In | Int32 | required | The texture to scale. |
-| `u_scale` | In | Float32 | required | Horizontal size factor. 1 is unchanged, 2 is twice as wide. |
-| `v_scale` | In | Float32 | required | Vertical size factor. |
+| `scaleU` | In | Float32 | required | Horizontal size factor. 1 is unchanged, 2 is twice as wide. |
+| `scaleV` | In | Float32 | required | Vertical size factor. |
 
 ## Description
 

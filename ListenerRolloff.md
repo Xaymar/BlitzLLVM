@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-ListenerRolloff:Void value:Float32, fade_ms:Int32=0
+ListenerRolloff:Void value:Float32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `value` | In | Float32 | required | `0` means sounds do not get quieter with distance, `1` is the normal rate and above that makes them fade faster. Below 0 is a runtime error. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
 
 ## Description
 

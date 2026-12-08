@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-SetCameraClipPlaneEnabled:Void camera:Int32, index:Int32, enabled:Int32
+SetCameraClipPlaneEnabled:Void camera:Int32, index:Int32, enable:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `camera` | In | Int32 | required | Camera handle. |
 | `index` | In | Int32 | required | Which plane, from 0 to 5. |
-| `enabled` | In | Int32 | required | True to cut with the plane, False to stop. |
+| `enable` | In | Int32 | required | True to cut with the plane, False to stop. |
 
 ## Description
 

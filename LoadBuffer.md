@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-LoadBuffer:Int32 buffer:Int32, bmpfile:String
+LoadBuffer:Int32 buffer:Int32, file:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `buffer` | In | Int32 | required | The buffer to fill. |
-| `bmpfile` | In | String | required | The path of the picture file. |
+| `file` | In | String | required | The path of the picture file. |
 
 **Returns:** 1 if the picture was loaded, otherwise 0.
 

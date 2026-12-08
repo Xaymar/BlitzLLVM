@@ -12,19 +12,19 @@
 
 
 ```blitzbasic
-CreateTerrain:Int32 grid_size:Int32, parent:Int32=0
+CreateTerrain:Int32 gridSize:Int32, parent:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `grid_size` | In | Int32 | required | Number of grid squares along each side. |
+| `gridSize` | In | Int32 | required | Number of grid squares along each side. |
 | `parent` | In | Int32 | `0` | Optional parent entity. |
 
 **Returns:** An entity handle for the terrain.
 
 ## Description
 
-Creates a flat terrain with `grid_size` squares along each side. Terrain heights are numbers from 0 to 1 at each corner of the grid; set them with [ModifyTerrain](ModifyTerrain) or load them from a picture with [LoadTerrain](LoadTerrain). The terrain spans from 0, 0, 0 to `grid_size`, 1, `grid_size`, so scale it with [ScaleEntity](ScaleEntity) to make it taller or wider: a scale of 1, 40, 1 makes the highest point 40 units up.
+Creates a flat terrain with `gridSize` squares along each side. Terrain heights are numbers from 0 to 1 at each corner of the grid; set them with [ModifyTerrain](ModifyTerrain) or load them from a picture with [LoadTerrain](LoadTerrain). The terrain spans from 0, 0, 0 to `gridSize`, 1, `gridSize`, so scale it with [ScaleEntity](ScaleEntity) to make it taller or wider: a scale of 1, 40, 1 makes the highest point 40 units up.
 
 A texture with a scale of 1 covers one grid square, so scale the texture by the grid size to stretch it over the whole terrain. See [ScaleTexture](ScaleTexture).
 

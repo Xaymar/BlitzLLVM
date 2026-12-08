@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-GetAudioEffectParam:Float32 effect:Int32, param:Int32
+GetAudioEffectParam:Float32 effect:Int32, parameter:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `effect` | In | Int32 | required | An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). Anything else is a runtime error. |
-| `param` | In | Int32 | required | A parameter the effect has (`BB_EFFECTPARAM_*` from audio.bb). Any other is a runtime error. |
+| `parameter` | In | Int32 | required | A parameter the effect has (`BB_EFFECTPARAM_*` from audio.bb). Any other is a runtime error. |
 
 ## Description
 

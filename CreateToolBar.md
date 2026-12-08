@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CreateToolBar:Int32 icons:String, x:Int32, y:Int32, width:Int32, height:Int32, group:Int32, style:Int32=0
+CreateToolBar:Int32 file:String, x:Int32, y:Int32, width:Int32, height:Int32, group:Int32, style:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `icons` | In | String | required | Picture file with the icons. |
+| `file` | In | String | required | Picture file with the icons. |
 | `x` | In | Int32 | required | Horizontal position inside the group. |
 | `y` | In | Int32 | required | Vertical position inside the group. |
 | `width` | In | Int32 | required | Width of the toolbar. |

@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-AudioBusVolume:Void bus:Int32, volume:Float32, fade_ms:Int32=0
+AudioBusVolume:Void bus:Int32, volume:Float32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `bus` | In | Int32 | required | A bus from [CreateAudioBus](CreateAudioBus), or `0` for the master bus. Anything else is a runtime error. |
 | `volume` | In | Float32 | required | `1` is the full volume, `0` silence. Above 1 makes the bus louder. Below 0 is a runtime error. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the new volume. `0` (the default) changes it at once. Below 0 is a runtime error. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the new volume. `0` (the default) changes it at once. Below 0 is a runtime error. |
 
 ## Description
 

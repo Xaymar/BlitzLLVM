@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CloseTCPStream:Void tcp_stream:Int32
+CloseTCPStream:Void tcpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `tcp_stream` | In | Int32 | required | The stream to close. |
+| `tcpStream` | In | Int32 | required | The stream to close. |
 
 ## Description
 

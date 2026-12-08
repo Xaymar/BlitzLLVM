@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-DeleteDir:Void dir:String
+DeleteDir:Void directory:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | String | required | The folder to delete. |
+| `directory` | In | String | required | The folder to delete. |
 
 ## Description
 

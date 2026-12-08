@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-AddTextAreaText:Void textarea:Int32, text:String
+AddTextAreaText:Void textArea:Int32, text:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textarea` | In | Int32 | required | Handle of a text area. |
+| `textArea` | In | Int32 | required | Handle of a text area. |
 | `text` | In | String | required | Text to append. |
 
 ## Description

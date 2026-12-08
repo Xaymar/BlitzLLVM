@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-PhysicsSphereCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float32, z2:Float32, radius:Float32, mask_low:Int32=-1, mask_high:Int32=-1, sensors:Int32=0, world:Int32=0
+PhysicsSphereCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float32, z2:Float32, radius:Float32, maskLow:Int32=-1, maskHigh:Int32=-1, sensors:Int32=0, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -24,8 +24,8 @@ PhysicsSphereCast:Int32 x1:Float32, y1:Float32, z1:Float32, x2:Float32, y2:Float
 | `y2` | In | Float32 | required | Where the shape ends, y. |
 | `z2` | In | Float32 | required | Where the shape ends, z. |
 | `radius` | In | Float32 | required | The radius of the sphere. |
-| `mask_low` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
-| `mask_high` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
+| `maskLow` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
+| `maskHigh` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
 | `sensors` | In | Int32 | `0` | 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 

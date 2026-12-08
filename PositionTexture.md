@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-PositionTexture:Void texture:Int32, u_offset:Float32, v_offset:Float32
+PositionTexture:Void texture:Int32, offsetU:Float32, offsetV:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `texture` | In | Int32 | required | The texture to move. |
-| `u_offset` | In | Float32 | required | Horizontal offset. |
-| `v_offset` | In | Float32 | required | Vertical offset. |
+| `offsetU` | In | Float32 | required | Horizontal offset. |
+| `offsetV` | In | Float32 | required | Vertical offset. |
 
 ## Description
 

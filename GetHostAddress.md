@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-GetHostAddress:String host_index:Int32
+GetHostAddress:String hostIndex:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `host_index` | In | Int32 | required | The address to take, counting from 1. |
+| `hostIndex` | In | Int32 | required | The address to take, counting from 1. |
 
 **Returns:** One of the addresses found by the last [CountHostAddresses](CountHostAddresses), as text, or an empty string when there is none.
 

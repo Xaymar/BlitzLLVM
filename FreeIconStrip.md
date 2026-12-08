@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-FreeIconStrip:Void icon_strip:Int32
+FreeIconStrip:Void iconStrip:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `icon_strip` | In | Int32 | required | Handle of an icon strip. |
+| `iconStrip` | In | Int32 | required | Handle of an icon strip. |
 
 ## Description
 

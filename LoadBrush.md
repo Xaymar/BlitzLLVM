@@ -12,15 +12,15 @@
 
 
 ```blitzbasic
-LoadBrush:Int32 file:String, texture_flags:Int32=1, u_scale:Float32=1, v_scale:Float32=1
+LoadBrush:Int32 file:String, textureFlags:Int32=1, scaleU:Float32=1, scaleV:Float32=1
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `file` | In | String | required | Picture file to use as the texture. |
-| `texture_flags` | In | Int32 | `1` | Texture flags, see CreateTexture. Defaults to 1. |
-| `u_scale` | In | Float32 | `1` | How often the texture repeats horizontally. Defaults to 1. |
-| `v_scale` | In | Float32 | `1` | How often the texture repeats vertically. Defaults to 1. |
+| `textureFlags` | In | Int32 | `1` | Texture flags, see CreateTexture. Defaults to 1. |
+| `scaleU` | In | Float32 | `1` | How often the texture repeats horizontally. Defaults to 1. |
+| `scaleV` | In | Float32 | `1` | How often the texture repeats vertically. Defaults to 1. |
 
 **Returns:** A brush handle, or 0 if the file could not be loaded.
 

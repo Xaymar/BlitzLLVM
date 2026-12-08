@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-GetUDPStreamAddress:String udp_stream:Int32
+GetUDPStreamAddress:String udpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `udp_stream` | In | Int32 | required | The stream. |
+| `udpStream` | In | Int32 | required | The stream. |
 
 **Returns:** The address of this computer that the stream receives on, as text. It is the first of the addresses of [CountHostAddresses](CountHostAddresses) with an empty name, so one that other computers can reach if there is any.
 

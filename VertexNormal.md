@@ -12,16 +12,16 @@
 
 
 ```blitzbasic
-VertexNormal:Void surface:Int32, index:Int32, nx:Float32, ny:Float32, nz:Float32
+VertexNormal:Void surface:Int32, index:Int32, normalX:Float32, normalY:Float32, normalZ:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `surface` | In | Int32 | required | Surface handle. |
 | `index` | In | Int32 | required | Index of the vertex, from 0. |
-| `nx` | In | Float32 | required | X part of the normal. |
-| `ny` | In | Float32 | required | Y part of the normal. |
-| `nz` | In | Float32 | required | Z part of the normal. |
+| `normalX` | In | Float32 | required | X part of the normal. |
+| `normalY` | In | Float32 | required | Y part of the normal. |
+| `normalZ` | In | Float32 | required | Z part of the normal. |
 
 ## Description
 

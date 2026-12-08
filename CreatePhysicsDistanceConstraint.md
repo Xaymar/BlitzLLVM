@@ -12,18 +12,18 @@
 
 
 ```blitzbasic
-CreatePhysicsDistanceConstraint:Int32 a:Int32, b:Int32, x:Float32, y:Float32, z:Float32, min_distance:Float32, max_distance:Float32
+CreatePhysicsDistanceConstraint:Int32 entityA:Int32, entityB:Int32, x:Float32, y:Float32, z:Float32, minDistance:Float32, maxDistance:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
-| `b` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
+| `entityA` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
+| `entityB` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
 | `x` | In | Float32 | required | The point on the second body (or of the world), x. |
 | `y` | In | Float32 | required | That point, y. |
 | `z` | In | Float32 | required | That point, z. |
-| `min_distance` | In | Float32 | required | The smallest distance, 0 or more. |
-| `max_distance` | In | Float32 | required | The largest distance, at least the smallest. |
+| `minDistance` | In | Float32 | required | The smallest distance, 0 or more. |
+| `maxDistance` | In | Float32 | required | The largest distance, at least the smallest. |
 
 **Returns:** The handle of the constraint.
 

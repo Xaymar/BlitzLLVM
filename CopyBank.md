@@ -12,15 +12,15 @@
 
 
 ```blitzbasic
-CopyBank:Void src_bank:Int32, src_offset:Int32, dest_bank:Int32, dest_offset:Int32, count:Int32
+CopyBank:Void sourceBank:Int32, sourceOffset:Int32, destinationBank:Int32, destinationOffset:Int32, count:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `src_bank` | In | Int32 | required | The bank to copy from. |
-| `src_offset` | In | Int32 | required | Where in that bank to start. |
-| `dest_bank` | In | Int32 | required | The bank to copy into. |
-| `dest_offset` | In | Int32 | required | Where in that bank to start. |
+| `sourceBank` | In | Int32 | required | The bank to copy from. |
+| `sourceOffset` | In | Int32 | required | Where in that bank to start. |
+| `destinationBank` | In | Int32 | required | The bank to copy into. |
+| `destinationOffset` | In | Int32 | required | Where in that bank to start. |
 | `count` | In | Int32 | required | How many bytes to copy. |
 
 ## Description

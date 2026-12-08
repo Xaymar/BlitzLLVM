@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-GraphicsPalette:Void imagefile:String
+GraphicsPalette:Void file:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `imagefile` | In | String | required | A picture file of exactly 16 by 16 pixels (any format that LoadImage reads), or an empty string for the default palette. Any other size stops the program with an error message. |
+| `file` | In | String | required | A picture file of exactly 16 by 16 pixels (any format that LoadImage reads), or an empty string for the default palette. Any other size stops the program with an error message. |
 
 ## Description
 

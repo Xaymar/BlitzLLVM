@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-SetTextAreaColor:Void textarea:Int32, red:Int32, green:Int32, blue:Int32, background:Int32=0
+SetTextAreaColor:Void textArea:Int32, red:Int32, green:Int32, blue:Int32, background:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textarea` | In | Int32 | required | Handle of a text area. |
+| `textArea` | In | Int32 | required | Handle of a text area. |
 | `red` | In | Int32 | required | Red part, 0 to 255. |
 | `green` | In | Int32 | required | Green part, 0 to 255. |
 | `blue` | In | Int32 | required | Blue part, 0 to 255. |

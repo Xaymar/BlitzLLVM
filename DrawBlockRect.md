@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-DrawBlockRect:Void image:Int32, x:Int32, y:Int32, rect_x:Int32, rect_y:Int32, rect_width:Int32, rect_height:Int32, frame:Int32=0
+DrawBlockRect:Void image:Int32, x:Int32, y:Int32, rectX:Int32, rectY:Int32, rectWidth:Int32, rectHeight:Int32, frame:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -20,10 +20,10 @@ DrawBlockRect:Void image:Int32, x:Int32, y:Int32, rect_x:Int32, rect_y:Int32, re
 | `image` | In | Int32 | required | The image to draw. |
 | `x` | In | Int32 | required | Horizontal position on the screen of the top left corner of the part. |
 | `y` | In | Int32 | required | Vertical position on the screen of the top left corner of the part. |
-| `rect_x` | In | Int32 | required | Left edge of the part inside the frame. |
-| `rect_y` | In | Int32 | required | Top edge of the part inside the frame. |
-| `rect_width` | In | Int32 | required | Width of the part. |
-| `rect_height` | In | Int32 | required | Height of the part. |
+| `rectX` | In | Int32 | required | Left edge of the part inside the frame. |
+| `rectY` | In | Int32 | required | Top edge of the part inside the frame. |
+| `rectWidth` | In | Int32 | required | Width of the part. |
+| `rectHeight` | In | Int32 | required | Height of the part. |
 | `frame` | In | Int32 | `0` | Which frame to draw. Defaults to 0. |
 
 ## Description

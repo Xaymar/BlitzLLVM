@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-WriteFile:Int32 filename:String
+WriteFile:Int32 file:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `filename` | In | String | required | The file to create. |
+| `file` | In | String | required | The file to create. |
 
 **Returns:** A file handle, or 0 when the file cannot be created.
 

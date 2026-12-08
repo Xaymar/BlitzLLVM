@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-LoadAnimImage:Int32 bmpfile:String, cellwidth:Int32, cellheight:Int32, first:Int32, count:Int32
+LoadAnimImage:Int32 file:String, cellWidth:Int32, cellHeight:Int32, first:Int32, count:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `bmpfile` | In | String | required | The path of the picture file. BMP, PNG, JPEG, TGA, GIF, WebP, AVIF, JPEG XL and DDS can be loaded, see [Image formats](Image-Formats). |
-| `cellwidth` | In | Int32 | required | Width of one frame. |
-| `cellheight` | In | Int32 | required | Height of one frame. |
+| `file` | In | String | required | The path of the picture file. BMP, PNG, JPEG, TGA, GIF, WebP, AVIF, JPEG XL and DDS can be loaded, see [Image formats](Image-Formats). |
+| `cellWidth` | In | Int32 | required | Width of one frame. |
+| `cellHeight` | In | Int32 | required | Height of one frame. |
 | `first` | In | Int32 | required | Number of the first frame in the sheet, usually 0. |
 | `count` | In | Int32 | required | How many frames to cut out. |
 
@@ -27,11 +27,11 @@ LoadAnimImage:Int32 bmpfile:String, cellwidth:Int32, cellheight:Int32, first:Int
 
 ## Description
 
-Loads a picture file that contains several frames next to each other and cuts it into the frames of one image. Frames are counted from left to right, then from top to bottom, and each is `cellwidth` by `cellheight` pixels. Choose one with the frame number of [DrawImage](DrawImage).
+Loads a picture file that contains several frames next to each other and cuts it into the frames of one image. Frames are counted from left to right, then from top to bottom, and each is `cellWidth` by `cellHeight` pixels. Choose one with the frame number of [DrawImage](DrawImage).
 
 The example makes its own sheet first with [CreateImage](CreateImage) and [SaveImage](SaveImage), so that it needs no other file.
 
-**Animated pictures.** With a `cellwidth` or `cellheight` of 0, an animated GIF, animated WebP or animated AVIF file loads as its frames, packed into a sheet: [ImageWidth](ImageWidth) and [ImageHeight](ImageHeight) are the size of one frame, [ImageFrames](ImageFrames) is how many there are, and [ImageFrameDelay](ImageFrameDelay) is how long each lasts. `first` and `count` then choose some of the frames (a `count` of 0 is all the rest). The sheet is at most 8192 pixels wide and high; an animation that needs more is not loaded and a warning says so. A file that is not animated fails to load as before. Animated PNG (APNG) is intentionally not supported and counts as a plain PNG.
+**Animated pictures.** With a `cellWidth` or `cellHeight` of 0, an animated GIF, animated WebP or animated AVIF file loads as its frames, packed into a sheet: [ImageWidth](ImageWidth) and [ImageHeight](ImageHeight) are the size of one frame, [ImageFrames](ImageFrames) is how many there are, and [ImageFrameDelay](ImageFrameDelay) is how long each lasts. `first` and `count` then choose some of the frames (a `count` of 0 is all the rest). The sheet is at most 8192 pixels wide and high; an animation that needs more is not loaded and a warning says so. A file that is not animated fails to load as before. Animated PNG (APNG) is intentionally not supported and counts as a plain PNG.
 
 ## Examples
 

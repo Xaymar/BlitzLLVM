@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-TextFieldText:String textfield:Int32
+TextFieldText:String textField:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textfield` | In | Int32 | required | Handle of a text field. |
+| `textField` | In | Int32 | required | Handle of a text field. |
 
 **Returns:** The text in the field, even for a password field.
 

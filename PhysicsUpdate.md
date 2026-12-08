@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-PhysicsUpdate:Void delta_time:Float32=0, world:Int32=0
+PhysicsUpdate:Void deltaTime:Float32=0, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `delta_time` | In | Float32 | `0` | The time since the last call in seconds. 0 (default) measures it. Pass a constant, e.g. `1.0 / 60`, for runs that are the same every time. |
+| `deltaTime` | In | Float32 | `0` | The time since the last call in seconds. 0 (default) measures it. Pass a constant, e.g. `1.0 / 60`, for runs that are the same every time. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 
 ## Description

@@ -12,17 +12,17 @@
 
 
 ```blitzbasic
-SetBrushBlend:Void brush:Int32, source:Int32, destination:Int32, op:Int32, alpha_source:Int32=0, alpha_destination:Int32=0
+SetBrushBlend:Void brush:Int32, sourceBlend:Int32, destinationBlend:Int32, operation:Int32, sourceAlphaBlend:Int32=0, destinationAlphaBlend:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `brush` | In | Int32 | required | The brush. |
-| `source` | In | Int32 | required | The factor of the surface's color, 0 to 11, 14 or 15. |
-| `destination` | In | Int32 | required | The factor of what is already on the screen, 0 to 11, 14 or 15. |
-| `op` | In | Int32 | required | The operation, 0 to 5. |
-| `alpha_source` | In | Int32 | `0` | The factor of the surface's alpha, 0 (the default) for the same as source. |
-| `alpha_destination` | In | Int32 | `0` | The factor of the alpha that is already there, 0 (the default) for the same as destination. |
+| `sourceBlend` | In | Int32 | required | The factor of the surface's color, 0 to 11, 14 or 15. |
+| `destinationBlend` | In | Int32 | required | The factor of what is already on the screen, 0 to 11, 14 or 15. |
+| `operation` | In | Int32 | required | The operation, 0 to 5. |
+| `sourceAlphaBlend` | In | Int32 | `0` | The factor of the surface's alpha, 0 (the default) for the same as `sourceBlend`. |
+| `destinationAlphaBlend` | In | Int32 | `0` | The factor of the alpha that is already there, 0 (the default) for the same as `destinationBlend`. |
 
 ## Description
 
@@ -30,7 +30,7 @@ SetBrushBlend:Void brush:Int32, source:Int32, destination:Int32, op:Int32, alpha
 
 Chooses freely how surfaces painted with the brush are mixed with what is already on the screen, instead of the three modes of [BrushBlend](BrushBlend). This is a BlitzLLVM extension.
 
-The factors, operations and their constants are listed on [SetEntityBlend](SetEntityBlend), which does the same for a whole entity. Like [BrushBlend](BrushBlend), a brush with a custom blend that is put on an entity with [PaintEntity](PaintEntity) wins over the blends of its surfaces. Source, destination and op all 0 leaves the brush without a blend of its own. As everywhere, what the entity is given wins over the brush of a surface: an entity with a custom blend or [EntityBlend](EntityBlend) of its own draws with that, and one without (or with the custom blend set back to all 0) draws with the brush's blend.
+The factors, operations and their constants are listed on [SetEntityBlend](SetEntityBlend), which does the same for a whole entity. Like [BrushBlend](BrushBlend), a brush with a custom blend that is put on an entity with [PaintEntity](PaintEntity) wins over the blends of its surfaces. `sourceBlend`, `destinationBlend` and `operation` all 0 leaves the brush without a blend of its own. As everywhere, what the entity is given wins over the brush of a surface: an entity with a custom blend or [EntityBlend](EntityBlend) of its own draws with that, and one without (or with the custom blend set back to all 0) draws with the brush's blend.
 
 ## Differences
 

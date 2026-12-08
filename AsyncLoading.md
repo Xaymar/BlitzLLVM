@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-AsyncLoading:Void enabled:Int32
+AsyncLoading:Void enable:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `enabled` | In | Int32 | required | True to load on other threads, False to wait for every picture and model. |
+| `enable` | In | Int32 | required | True to load on other threads, False to wait for every picture and model. |
 
 ## Description
 

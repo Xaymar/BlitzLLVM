@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-TerrainDetail:Void terrain:Int32, detail_level:Int32, morph:Int32=0
+TerrainDetail:Void terrain:Int32, detailLevel:Int32, morph:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `terrain` | In | Int32 | required | The terrain. |
-| `detail_level` | In | Int32 | required | Number of triangles to use. |
+| `detailLevel` | In | Int32 | required | Number of triangles to use. |
 | `morph` | In | Int32 | `0` | True to blend between levels of detail. Defaults to False. |
 
 ## Description

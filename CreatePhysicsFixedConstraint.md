@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-CreatePhysicsFixedConstraint:Int32 a:Int32, b:Int32
+CreatePhysicsFixedConstraint:Int32 entityA:Int32, entityB:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
-| `b` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
+| `entityA` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
+| `entityB` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
 
 **Returns:** The handle of the constraint.
 

@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-HtmlViewCurrentURL:String htmlview:Int32
+HtmlViewCurrentURL:String htmlView:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `htmlview` | In | Int32 | required | The handle from [CreateHtmlView](CreateHtmlView). |
+| `htmlView` | In | Int32 | required | The handle from [CreateHtmlView](CreateHtmlView). |
 
 **Returns:** The address, or an empty text before the first [HtmlViewGo](HtmlViewGo).
 

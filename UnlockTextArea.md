@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-UnlockTextArea:Void textarea:Int32
+UnlockTextArea:Void textArea:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textarea` | In | Int32 | required | Handle of a text area. |
+| `textArea` | In | Int32 | required | Handle of a text area. |
 
 ## Description
 

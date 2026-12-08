@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-EntityDistance:Float32 source_entity:Int32, destination_entity:Int32
+EntityDistance:Float32 from:Int32, to:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `source_entity` | In | Int32 | required | First entity handle. |
-| `destination_entity` | In | Int32 | required | Second entity handle. |
+| `from` | In | Int32 | required | The entity to measure from. |
+| `to` | In | Int32 | required | The entity to measure to. |
 
 **Returns:** The distance between the world positions of two entities.
 

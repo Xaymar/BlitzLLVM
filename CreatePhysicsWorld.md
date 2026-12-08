@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CreatePhysicsWorld:Int32 max_bodies:Int32=0
+CreatePhysicsWorld:Int32 maxBodies:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `max_bodies` | In | Int32 | `0` | How many bodies the world can hold, 0 for 10240. Memory is reserved for them, so do not ask for far more than needed. |
+| `maxBodies` | In | Int32 | `0` | How many bodies the world can hold, 0 for 10240. Memory is reserved for them, so do not ask for far more than needed. |
 
 **Returns:** The handle of the world.
 

@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-WriteBytes:Int32 bank:Int32, file:Int32, offset:Int32, count:Int32
+WriteBytes:Int32 bank:Int32, stream:Int32, offset:Int32, count:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `bank` | In | Int32 | required | The bank to read from. |
-| `file` | In | Int32 | required | A file opened for writing. |
+| `stream` | In | Int32 | required | A file opened for writing. |
 | `offset` | In | Int32 | required | Where in the bank the first byte is. |
 | `count` | In | Int32 | required | How many bytes to write. |
 

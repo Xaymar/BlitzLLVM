@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-SendUDPMsg:Void udp_stream:Int32, dest_ip:Int32, dest_port:Int32=0
+SendUDPMsg:Void udpStream:Int32, destinationIp:Int32, destinationPort:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `udp_stream` | In | Int32 | required | The stream to send from. |
-| `dest_ip` | In | Int32 | required | The receiver's address as a number. |
-| `dest_port` | In | Int32 | `0` | The receiver's port. Defaults to 0, which means the port of this stream. |
+| `udpStream` | In | Int32 | required | The stream to send from. |
+| `destinationIp` | In | Int32 | required | The receiver's address as a number. |
+| `destinationPort` | In | Int32 | `0` | The receiver's port. Defaults to 0, which means the port of this stream. |
 
 ## Description
 

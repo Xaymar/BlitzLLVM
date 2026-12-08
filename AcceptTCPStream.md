@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-AcceptTCPStream:Int32 tcp_server:Int32
+AcceptTCPStream:Int32 tcpServer:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `tcp_server` | In | Int32 | required | The server from [CreateTCPServer](CreateTCPServer). |
+| `tcpServer` | In | Int32 | required | The server from [CreateTCPServer](CreateTCPServer). |
 
 **Returns:** A TCP stream, or 0 when nobody connected.
 

@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-HtmlViewBack:Void htmlview:Int32
+HtmlViewBack:Void htmlView:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `htmlview` | In | Int32 | required | The handle from [CreateHtmlView](CreateHtmlView). |
+| `htmlView` | In | Int32 | required | The handle from [CreateHtmlView](CreateHtmlView). |
 
 ## Description
 

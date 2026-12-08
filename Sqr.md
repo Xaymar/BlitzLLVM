@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-Sqr:Float32 float:Float32
+Sqr:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | A number of 0 or more. |
+| `value` | In | Float32 | required | A number of 0 or more. |
 
 **Returns:** The square root.
 

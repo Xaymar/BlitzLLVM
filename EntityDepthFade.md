@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-EntityDepthFade:Void entity:Int32, fade_distance:Float32
+EntityDepthFade:Void entity:Int32, fadeDistance:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `entity` | In | Int32 | required | The entity. |
-| `fade_distance` | In | Float32 | required | How far in front of a solid surface (world units) the entity is faded out. 0 or less turns the effect off. |
+| `fadeDistance` | In | Float32 | required | How far in front of a solid surface (world units) the entity is faded out. 0 or less turns the effect off. |
 
 ## Description
 

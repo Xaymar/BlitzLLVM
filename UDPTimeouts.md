@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-UDPTimeouts:Void recv_timeout:Int32
+UDPTimeouts:Void receiveTimeout:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `recv_timeout` | In | Int32 | required | Time to wait in milliseconds. |
+| `receiveTimeout` | In | Int32 | required | Time to wait in milliseconds. |
 
 ## Description
 

@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CountTreeViewNodes:Int32 parent_node:Int32
+CountTreeViewNodes:Int32 parentNode:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `parent_node` | In | Int32 | required | Handle of a node, or the root. |
+| `parentNode` | In | Int32 | required | Handle of a node, or the root. |
 
 **Returns:** The number of children.
 

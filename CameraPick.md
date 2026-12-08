@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-CameraPick:Int32 camera:Int32, viewport_x:Float32, viewport_y:Float32
+CameraPick:Int32 camera:Int32, viewportX:Float32, viewportY:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `camera` | In | Int32 | required | The camera whose view is used. |
-| `viewport_x` | In | Float32 | required | Horizontal pixel position inside the camera's viewport. |
-| `viewport_y` | In | Float32 | required | Vertical pixel position inside the camera's viewport. |
+| `viewportX` | In | Float32 | required | Horizontal pixel position inside the camera's viewport. |
+| `viewportY` | In | Float32 | required | Vertical pixel position inside the camera's viewport. |
 
 **Returns:** The entity found, or 0 if there was none.
 

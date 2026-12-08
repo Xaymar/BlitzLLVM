@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-SpeedOfSound:Void meters:Float32, fade_ms:Int32=0
+SpeedOfSound:Void meters:Float32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `meters` | In | Float32 | required | Meters per second, `340` (the speed in air) until it is changed. It has to be above 0, anything else is a runtime error. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
 
 ## Description
 

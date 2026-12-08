@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-BSPLighting:Void bsp:Int32, use_lightmaps:Int32
+BSPLighting:Void bsp:Int32, useLightmaps:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `bsp` | In | Int32 | required | The level. |
-| `use_lightmaps` | In | Int32 | required | True for lightmaps, False for vertex lighting. Defaults to True. |
+| `useLightmaps` | In | Int32 | required | True for lightmaps, False for vertex lighting. Defaults to True. |
 
 ## Description
 

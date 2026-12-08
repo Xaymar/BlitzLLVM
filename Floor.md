@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-Floor:Float32 float:Float32
+Floor:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | The number to round down. |
+| `value` | In | Float32 | required | The number to round down. |
 
-**Returns:** The largest whole number that is not above `float`.
+**Returns:** The largest whole number that is not above `value`.
 
 ## Description
 

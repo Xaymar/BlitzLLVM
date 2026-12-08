@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-ASin:Float32 float:Float32
+ASin:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | The sine, from -1 to 1. |
+| `value` | In | Float32 | required | The sine, from -1 to 1. |
 
 **Returns:** The angle in degrees.
 

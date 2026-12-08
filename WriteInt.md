@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-WriteInt:Void stream:Int32, int:Int32
+WriteInt:Void stream:Int32, value:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `stream` | In | Int32 | required | The stream to write to. |
-| `int` | In | Int32 | required | The value to write. |
+| `value` | In | Int32 | required | The value to write. |
 
 ## Description
 

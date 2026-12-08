@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-Log:Float32 float:Float32
+Log:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | A number above 0. |
+| `value` | In | Float32 | required | A number above 0. |
 
 **Returns:** The natural logarithm.
 

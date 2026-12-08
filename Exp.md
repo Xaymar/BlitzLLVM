@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-Exp:Float32 float:Float32
+Exp:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | The exponent. |
+| `value` | In | Float32 | required | The exponent. |
 
-**Returns:** e to the power of `float`.
+**Returns:** e to the power of `value`.
 
 ## Description
 

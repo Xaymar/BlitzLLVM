@@ -12,20 +12,20 @@
 
 
 ```blitzbasic
-CreatePhysicsConeConstraint:Int32 a:Int32, b:Int32, x:Float32, y:Float32, z:Float32, axis_x:Float32, axis_y:Float32, axis_z:Float32, half_angle:Float32
+CreatePhysicsConeConstraint:Int32 entityA:Int32, entityB:Int32, x:Float32, y:Float32, z:Float32, axisX:Float32, axisY:Float32, axisZ:Float32, halfAngle:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
-| `b` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
+| `entityA` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
+| `entityB` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
 | `x` | In | Float32 | required | The shared point, x. |
 | `y` | In | Float32 | required | The shared point, y. |
 | `z` | In | Float32 | required | The shared point, z. |
-| `axis_x` | In | Float32 | required | The middle of the cone, x. |
-| `axis_y` | In | Float32 | required | The middle of the cone, y. |
-| `axis_z` | In | Float32 | required | The middle of the cone, z. |
-| `half_angle` | In | Float32 | required | How far the axis may move from the middle, in degrees from 0 to 180. |
+| `axisX` | In | Float32 | required | The middle of the cone, x. |
+| `axisY` | In | Float32 | required | The middle of the cone, y. |
+| `axisZ` | In | Float32 | required | The middle of the cone, z. |
+| `halfAngle` | In | Float32 | required | How far the axis may move from the middle, in degrees from 0 to 180. |
 
 **Returns:** The handle of the constraint.
 

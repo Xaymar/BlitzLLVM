@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-ChangeDir:Void dir:String
+ChangeDir:Void directory:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | String | required | The folder to go to. |
+| `directory` | In | String | required | The folder to go to. |
 
 ## Description
 

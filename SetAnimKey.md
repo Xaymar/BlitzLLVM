@@ -12,16 +12,16 @@
 
 
 ```blitzbasic
-SetAnimKey:Void entity:Int32, frame:Int32, pos_key:Int32=1, rot_key:Int32=1, scale_key:Int32=1
+SetAnimKey:Void entity:Int32, frame:Int32, positionKey:Int32=1, rotationKey:Int32=1, scaleKey:Int32=1
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `entity` | In | Int32 | required | The entity whose pose is recorded. |
 | `frame` | In | Int32 | required | Frame number of the key, starting at 0. |
-| `pos_key` | In | Int32 | `1` | True to store the position. Defaults to True. |
-| `rot_key` | In | Int32 | `1` | True to store the rotation. Defaults to True. |
-| `scale_key` | In | Int32 | `1` | True to store the scale. Defaults to True. |
+| `positionKey` | In | Int32 | `1` | True to store the position. Defaults to True. |
+| `rotationKey` | In | Int32 | `1` | True to store the rotation. Defaults to True. |
+| `scaleKey` | In | Int32 | `1` | True to store the scale. Defaults to True. |
 
 ## Description
 

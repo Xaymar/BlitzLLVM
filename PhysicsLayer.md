@@ -12,15 +12,15 @@
 
 
 ```blitzbasic
-PhysicsLayer:Void entity:Int32, layer:Int32, mask_low:Int32=-1, mask_high:Int32=-1
+PhysicsLayer:Void entity:Int32, layer:Int32, maskLow:Int32=-1, maskHigh:Int32=-1
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `entity` | In | Int32 | required | The body. |
 | `layer` | In | Int32 | required | 0 to 63. |
-| `mask_low` | In | Int32 | `-1` | Layers 0 to 31 that it collides with. |
-| `mask_high` | In | Int32 | `-1` | Layers 32 to 63 that it collides with. |
+| `maskLow` | In | Int32 | `-1` | Layers 0 to 31 that it collides with. |
+| `maskHigh` | In | Int32 | `-1` | Layers 32 to 63 that it collides with. |
 
 ## Description
 
@@ -28,7 +28,7 @@ PhysicsLayer:Void entity:Int32, layer:Int32, mask_low:Int32=-1, mask_high:Int32=
 
 Sets which layer a body is in and which layers it collides with. Two bodies collide only if each one has the layer of the other in its mask. Bodies are in layer 0 and collide with all layers by default.
 
-The mask has a bit for each of the 64 layers, split into two numbers of 32 bits: bit n of `mask_low` is layer n, bit n of `mask_high` is layer 32 + n. -1 sets all bits.
+The mask has a bit for each of the 64 layers, split into two numbers of 32 bits: bit n of `maskLow` is layer n, bit n of `maskHigh` is layer 32 + n. -1 sets all bits.
 
 ## Differences
 

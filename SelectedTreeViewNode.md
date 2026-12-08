@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-SelectedTreeViewNode:Int32 treeview:Int32
+SelectedTreeViewNode:Int32 treeView:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `treeview` | In | Int32 | required | Handle of a tree view. |
+| `treeView` | In | Int32 | required | Handle of a tree view. |
 
 **Returns:** The handle of the selected node, or 0 if none is selected.
 

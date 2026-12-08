@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-InsertTreeViewNode:Int32 index:Int32, text:String, parent_node:Int32, icon:Int32=-1
+InsertTreeViewNode:Int32 index:Int32, text:String, parentNode:Int32, icon:Int32=-1
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `index` | In | Int32 | required | Where the node goes among the children, starting at 0. |
 | `text` | In | String | required | Text of the node. |
-| `parent_node` | In | Int32 | required | The node it goes into. |
+| `parentNode` | In | Int32 | required | The node it goes into. |
 | `icon` | In | Int32 | `-1` | Number of an icon of the tree. Defaults to -1, which means none. |
 
 **Returns:** A handle for the new node.

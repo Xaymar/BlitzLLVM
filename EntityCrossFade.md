@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-EntityCrossFade:Void first:Int32, second:Int32, t:Float32
+EntityCrossFade:Void first:Int32, second:Int32, amount:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `first` | In | Int32 | required | The entity that goes: it keeps the pixels whose threshold is t or more. |
 | `second` | In | Int32 | required | The entity that comes, or 0 to end the link of first. |
-| `t` | In | Float32 | required | How far the crossfade is, from 0 (only first) to 1 (only second). |
+| `amount` | In | Float32 | required | How far the crossfade is, from 0 (only first) to 1 (only second). |
 
 ## Description
 

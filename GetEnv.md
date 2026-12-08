@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-GetEnv:String env_var:String
+GetEnv:String name:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `env_var` | In | String | required | The name of the variable. |
+| `name` | In | String | required | The name of the variable. |
 
 **Returns:** The value of an environment variable, or an empty string when it is not set.
 

@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-PhysicsRate:Void hz:Float32, world:Int32=0
+PhysicsRate:Void hertz:Float32, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `hz` | In | Float32 | required | Steps per second, 1 to 1000. |
+| `hertz` | In | Float32 | required | Steps per second, 1 to 1000. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 
 ## Description

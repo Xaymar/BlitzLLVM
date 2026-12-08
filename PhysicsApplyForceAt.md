@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-PhysicsApplyForceAt:Void entity:Int32, x:Float32, y:Float32, z:Float32, px:Float32, py:Float32, pz:Float32, global:Int32=0
+PhysicsApplyForceAt:Void entity:Int32, x:Float32, y:Float32, z:Float32, pointX:Float32, pointY:Float32, pointZ:Float32, global:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -21,9 +21,9 @@ PhysicsApplyForceAt:Void entity:Int32, x:Float32, y:Float32, z:Float32, px:Float
 | `x` | In | Float32 | required | Along x (pitch for turning). |
 | `y` | In | Float32 | required | Along y (yaw for turning). |
 | `z` | In | Float32 | required | Along z (roll for turning). |
-| `px` | In | Float32 | required |  |
-| `py` | In | Float32 | required |  |
-| `pz` | In | Float32 | required |  |
+| `pointX` | In | Float32 | required |  |
+| `pointY` | In | Float32 | required |  |
+| `pointZ` | In | Float32 | required |  |
 | `global` | In | Int32 | `0` | False (default): the numbers are in the space of the body. True: they are in the world. |
 
 ## Description

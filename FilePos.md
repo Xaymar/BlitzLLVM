@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-FilePos:Int32 file_stream:Int32
+FilePos:Int32 stream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `file_stream` | In | Int32 | required | The file handle. |
+| `stream` | In | Int32 | required | The file handle. |
 
 **Returns:** The position in the file where the next read or write happens, counted in bytes from the start. A newly opened file is at 0.
 

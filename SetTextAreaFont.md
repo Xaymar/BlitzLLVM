@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-SetTextAreaFont:Void textarea:Int32, font:Int32
+SetTextAreaFont:Void textArea:Int32, font:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `textarea` | In | Int32 | required | Handle of a text area. |
+| `textArea` | In | Int32 | required | Handle of a text area. |
 | `font` | In | Int32 | required | Font handle from `LoadFont` or [RequestFont](RequestFont). |
 
 ## Description

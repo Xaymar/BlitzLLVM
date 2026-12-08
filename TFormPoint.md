@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-TFormPoint:Void x:Float32, y:Float32, z:Float32, source_entity:Int32, dest_entity:Int32
+TFormPoint:Void x:Float32, y:Float32, z:Float32, sourceEntity:Int32, destinationEntity:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -20,8 +20,8 @@ TFormPoint:Void x:Float32, y:Float32, z:Float32, source_entity:Int32, dest_entit
 | `x` | In | Float32 | required | X of the point in the source space. |
 | `y` | In | Float32 | required | Y of the point in the source space. |
 | `z` | In | Float32 | required | Z of the point in the source space. |
-| `source_entity` | In | Int32 | required | Entity whose space the point is in, or 0 for the world. |
-| `dest_entity` | In | Int32 | required | Entity whose space the result should be in, or 0 for the world. |
+| `sourceEntity` | In | Int32 | required | Entity whose space the point is in, or 0 for the world. |
+| `destinationEntity` | In | Int32 | required | Entity whose space the result should be in, or 0 for the world. |
 
 ## Description
 

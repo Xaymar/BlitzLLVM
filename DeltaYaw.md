@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-DeltaYaw:Float32 src_entity:Int32, dest_entity:Int32
+DeltaYaw:Float32 from:Int32, to:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `src_entity` | In | Int32 | required | The entity that should turn. |
-| `dest_entity` | In | Int32 | required | The entity it should look at. |
+| `from` | In | Int32 | required | The entity that should turn. |
+| `to` | In | Int32 | required | The entity it should look at. |
 
 **Returns:** The turn needed, in degrees.
 

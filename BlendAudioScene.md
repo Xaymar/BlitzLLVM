@@ -12,15 +12,15 @@
 
 
 ```blitzbasic
-BlendAudioScene:Void scene_a:Int32, scene_b:Int32, weight:Float32, fade_ms:Int32=0
+BlendAudioScene:Void sceneA:Int32, sceneB:Int32, weight:Float32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `scene_a` | In | Int32 | required | The scene at weight 0. |
-| `scene_b` | In | Int32 | required | The scene at weight 1. |
-| `weight` | In | Float32 | required | `0` is all of `scene_a`, `1` all of `scene_b`. Values outside are limited to that range. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the mix, `0` (the default) at once. About a frame keeps a crossfade smooth. |
+| `sceneA` | In | Int32 | required | The scene at weight 0. |
+| `sceneB` | In | Int32 | required | The scene at weight 1. |
+| `weight` | In | Float32 | required | `0` is all of `sceneA`, `1` all of `sceneB`. Values outside are limited to that range. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the mix, `0` (the default) at once. About a frame keeps a crossfade smooth. |
 
 ## Description
 

@@ -12,19 +12,19 @@
 
 
 ```blitzbasic
-CreatePhysicsHingeConstraint:Int32 a:Int32, b:Int32, x:Float32, y:Float32, z:Float32, axis_x:Float32, axis_y:Float32, axis_z:Float32
+CreatePhysicsHingeConstraint:Int32 entityA:Int32, entityB:Int32, x:Float32, y:Float32, z:Float32, axisX:Float32, axisY:Float32, axisZ:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
-| `b` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
+| `entityA` | In | Int32 | required | The first body (a physics body entity). Limits, angles, speeds and positions of the constraint are those of this body relative to the second. |
+| `entityB` | In | Int32 | required | The second body, or 0 to hold the first body against the world. |
 | `x` | In | Float32 | required | A point on the axis, x. |
 | `y` | In | Float32 | required | A point on the axis, y. |
 | `z` | In | Float32 | required | A point on the axis, z. |
-| `axis_x` | In | Float32 | required | The direction of the axis, x. It does not have to be of length 1, but not 0. |
-| `axis_y` | In | Float32 | required | The direction of the axis, y. |
-| `axis_z` | In | Float32 | required | The direction of the axis, z. |
+| `axisX` | In | Float32 | required | The direction of the axis, x. It does not have to be of length 1, but not 0. |
+| `axisY` | In | Float32 | required | The direction of the axis, y. |
+| `axisZ` | In | Float32 | required | The direction of the axis, z. |
 
 **Returns:** The handle of the constraint.
 

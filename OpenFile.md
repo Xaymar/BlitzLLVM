@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-OpenFile:Int32 filename:String
+OpenFile:Int32 file:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `filename` | In | String | required | The file to open. |
+| `file` | In | String | required | The file to open. |
 
 **Returns:** A file handle, or 0 when the file does not exist.
 

@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-AudioSceneParam:Void scene:Int32, effect:Int32, param:Int32, value:Float32
+AudioSceneParam:Void scene:Int32, effect:Int32, parameter:Int32, value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `scene` | In | Int32 | required | A scene from [CreateAudioScene](CreateAudioScene). Anything else is a runtime error. |
 | `effect` | In | Int32 | required | An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). Anything else is a runtime error. |
-| `param` | In | Int32 | required | A parameter the effect has, as for [AudioEffectParam](AudioEffectParam). |
+| `parameter` | In | Int32 | required | A parameter the effect has, as for [AudioEffectParam](AudioEffectParam). |
 | `value` | In | Float32 | required | As for [AudioEffectParam](AudioEffectParam). A value outside the range of the parameter is a runtime error. |
 
 ## Description

@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-ScaleImage:Void image:Int32, xscale:Float32, yscale:Float32
+ScaleImage:Void image:Int32, scaleX:Float32, scaleY:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `image` | In | Int32 | required | The image. |
-| `xscale` | In | Float32 | required | Horizontal factor. |
-| `yscale` | In | Float32 | required | Vertical factor. |
+| `scaleX` | In | Float32 | required | Horizontal factor. |
+| `scaleY` | In | Float32 | required | Vertical factor. |
 
 ## Description
 

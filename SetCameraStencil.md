@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-SetCameraStencil:Void camera:Int32, enabled:Int32
+SetCameraStencil:Void camera:Int32, enable:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `camera` | In | Int32 | required | Camera handle. |
-| `enabled` | In | Int32 | required | True for a stencil, False for none (the default). |
+| `enable` | In | Int32 | required | True for a stencil, False for none (the default). |
 
 ## Description
 

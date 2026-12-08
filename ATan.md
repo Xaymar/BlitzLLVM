@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-ATan:Float32 float:Float32
+ATan:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | The tangent. |
+| `value` | In | Float32 | required | The tangent. |
 
 **Returns:** The angle in degrees.
 

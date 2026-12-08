@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-Ceil:Float32 float:Float32
+Ceil:Float32 value:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `float` | In | Float32 | required | The number to round up. |
+| `value` | In | Float32 | required | The number to round up. |
 
-**Returns:** The smallest whole number that is not below `float`.
+**Returns:** The smallest whole number that is not below `value`.
 
 ## Description
 

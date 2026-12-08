@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-TCPTimeouts:Void read_millis:Int32, accept_millis:Int32
+TCPTimeouts:Void readMilliseconds:Int32, acceptMilliseconds:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `read_millis` | In | Int32 | required | Read timeout in milliseconds. |
-| `accept_millis` | In | Int32 | required | Accept timeout in milliseconds. |
+| `readMilliseconds` | In | Int32 | required | Read timeout in milliseconds. |
+| `acceptMilliseconds` | In | Int32 | required | Accept timeout in milliseconds. |
 
 ## Description
 

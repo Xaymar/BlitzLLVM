@@ -12,18 +12,18 @@
 
 
 ```blitzbasic
-CopyStream:Void src_stream:Int32, dest_stream:Int32, buffer_size:Int32=16384
+CopyStream:Void sourceStream:Int32, destinationStream:Int32, bufferSize:Int32=16384
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `src_stream` | In | Int32 | required | The stream to read from. |
-| `dest_stream` | In | Int32 | required | The stream to write to. |
-| `buffer_size` | In | Int32 | `16384` | How many bytes to move at a time. Defaults to 16384. |
+| `sourceStream` | In | Int32 | required | The stream to read from. |
+| `destinationStream` | In | Int32 | required | The stream to write to. |
+| `bufferSize` | In | Int32 | `16384` | How many bytes to move at a time. Defaults to 16384. |
 
 ## Description
 
-Copies everything that is left in one stream into another, in pieces of `buffer_size` bytes.
+Copies everything that is left in one stream into another, in pieces of `bufferSize` bytes.
 
 ## Related Commands
 

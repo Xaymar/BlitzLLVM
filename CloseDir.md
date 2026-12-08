@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CloseDir:Void dir:Int32
+CloseDir:Void directory:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | Int32 | required | The folder handle. |
+| `directory` | In | Int32 | required | The folder handle. |
 
 ## Description
 

@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-LightConeAngles:Void light:Int32, inner_angle:Float32, outer_angle:Float32
+LightConeAngles:Void light:Int32, innerAngle:Float32, outerAngle:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `light` | In | Int32 | required | Light handle. |
-| `inner_angle` | In | Float32 | required | Angle of the fully lit center of the cone. |
-| `outer_angle` | In | Float32 | required | Angle where the light has faded out. |
+| `innerAngle` | In | Float32 | required | Angle of the fully lit center of the cone. |
+| `outerAngle` | In | Float32 | required | Angle where the light has faded out. |
 
 ## Description
 

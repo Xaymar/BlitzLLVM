@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-PhysicsPointInside:Int32 x:Float32, y:Float32, z:Float32, mask_low:Int32=-1, mask_high:Int32=-1, sensors:Int32=0, world:Int32=0
+PhysicsPointInside:Int32 x:Float32, y:Float32, z:Float32, maskLow:Int32=-1, maskHigh:Int32=-1, sensors:Int32=0, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -20,8 +20,8 @@ PhysicsPointInside:Int32 x:Float32, y:Float32, z:Float32, mask_low:Int32=-1, mas
 | `x` | In | Float32 | required | The point, x. |
 | `y` | In | Float32 | required | The point, y. |
 | `z` | In | Float32 | required | The point, z. |
-| `mask_low` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
-| `mask_high` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
+| `maskLow` | In | Int32 | `-1` | The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers. |
+| `maskHigh` | In | Int32 | `-1` | The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers. |
 | `sensors` | In | Int32 | `0` | 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 

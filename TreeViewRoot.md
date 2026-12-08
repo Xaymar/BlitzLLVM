@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-TreeViewRoot:Int32 treeview:Int32
+TreeViewRoot:Int32 treeView:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `treeview` | In | Int32 | required | Handle of a tree view. |
+| `treeView` | In | Int32 | required | Handle of a tree view. |
 
 **Returns:** The handle of the root node.
 

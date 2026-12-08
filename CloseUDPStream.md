@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CloseUDPStream:Void udp_stream:Int32
+CloseUDPStream:Void udpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `udp_stream` | In | Int32 | required | The stream to close. |
+| `udpStream` | In | Int32 | required | The stream to close. |
 
 ## Description
 

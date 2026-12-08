@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-UDPStreamIP:Int32 udp_stream:Int32
+UDPStreamIP:Int32 udpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `udp_stream` | In | Int32 | required | The stream. |
+| `udpStream` | In | Int32 | required | The stream. |
 
 **Returns:** The address of this computer that the stream receives on.
 

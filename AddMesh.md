@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-AddMesh:Void source_mesh:Int32, dest_mesh:Int32
+AddMesh:Void sourceMesh:Int32, destinationMesh:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `source_mesh` | In | Int32 | required | Mesh that is copied into the other. |
-| `dest_mesh` | In | Int32 | required | Mesh that receives the surfaces. |
+| `sourceMesh` | In | Int32 | required | Mesh that is copied into the other. |
+| `destinationMesh` | In | Int32 | required | Mesh that receives the surfaces. |
 
 ## Description
 

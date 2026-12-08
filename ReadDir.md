@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-ReadDir:Int32 dirname:String
+ReadDir:Int32 directory:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dirname` | In | String | required | The folder to list. |
+| `directory` | In | String | required | The folder to list. |
 
 **Returns:** A folder handle, or 0 when the folder does not exist.
 

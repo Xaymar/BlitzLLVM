@@ -12,16 +12,16 @@
 
 
 ```blitzbasic
-SetWindowSizeLimit:Void window:Int32, min_width:Int32, min_height:Int32, max_width:Int32, max_height:Int32
+SetWindowSizeLimit:Void window:Int32, minWidth:Int32, minHeight:Int32, maxWidth:Int32, maxHeight:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `window` | In | Int32 | required | Handle of a window that can be resized. |
-| `min_width` | In | Int32 | required | Smallest width, 0 for no limit. |
-| `min_height` | In | Int32 | required | Smallest height, 0 for no limit. |
-| `max_width` | In | Int32 | required | Biggest width, 0 for no limit. |
-| `max_height` | In | Int32 | required | Biggest height, 0 for no limit. |
+| `minWidth` | In | Int32 | required | Smallest width, 0 for no limit. |
+| `minHeight` | In | Int32 | required | Smallest height, 0 for no limit. |
+| `maxWidth` | In | Int32 | required | Biggest width, 0 for no limit. |
+| `maxHeight` | In | Int32 | required | Biggest height, 0 for no limit. |
 
 ## Description
 

@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-MoreFiles:Int32 dir:Int32
+MoreFiles:Int32 directory:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | Int32 | required | A folder handle from `ReadDir`. |
+| `directory` | In | Int32 | required | A folder handle from `ReadDir`. |
 
 **Returns:** 1 if more entries follow, 0 if not. Undocumented in the official help.
 

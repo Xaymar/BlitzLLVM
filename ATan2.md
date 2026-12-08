@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-ATan2:Float32 floata:Float32, floatb:Float32
+ATan2:Float32 y:Float32, x:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `floata` | In | Float32 | required | The vertical distance (y). |
-| `floatb` | In | Float32 | required | The horizontal distance (x). |
+| `y` | In | Float32 | required | The vertical distance (y). |
+| `x` | In | Float32 | required | The horizontal distance (x). |
 
 **Returns:** The angle in degrees.
 

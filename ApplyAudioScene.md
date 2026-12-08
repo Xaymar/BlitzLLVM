@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-ApplyAudioScene:Void scene:Int32, fade_ms:Int32=0
+ApplyAudioScene:Void scene:Int32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `scene` | In | Int32 | required | A scene from [CreateAudioScene](CreateAudioScene). Anything else is a runtime error. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the values. `0` (the default) sets them at once. Below 0 is a runtime error. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the values. `0` (the default) sets them at once. Below 0 is a runtime error. |
 
 ## Description
 

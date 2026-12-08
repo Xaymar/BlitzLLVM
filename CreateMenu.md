@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-CreateMenu:Int32 text:String, menu_id:Int32, parent_menu:Int32
+CreateMenu:Int32 text:String, menuId:Int32, parentMenu:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `text` | In | String | required | Text of the title or item. Put `&` before a letter to underline it for the keyboard. An empty text is a separator. |
-| `menu_id` | In | Int32 | required | The number sent as the data of the $1001 event when it is chosen. |
-| `parent_menu` | In | Int32 | required | [WindowMenu](WindowMenu) of a window, or another menu. |
+| `menuId` | In | Int32 | required | The number sent as the data of the $1001 event when it is chosen. |
+| `parentMenu` | In | Int32 | required | [WindowMenu](WindowMenu) of a window, or another menu. |
 
 **Returns:** A handle for the menu.
 

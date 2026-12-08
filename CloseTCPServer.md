@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CloseTCPServer:Void tcp_server:Int32
+CloseTCPServer:Void tcpServer:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `tcp_server` | In | Int32 | required | The server to close. |
+| `tcpServer` | In | Int32 | required | The server to close. |
 
 ## Description
 

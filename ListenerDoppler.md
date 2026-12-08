@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-ListenerDoppler:Void value:Float32, fade_ms:Int32=0
+ListenerDoppler:Void value:Float32, fadeMilliseconds:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `value` | In | Float32 | required | `0` turns the shift off, `1` is the real one and `2` shifts twice as far. Below 0 is a runtime error. |
-| `fade_ms` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
+| `fadeMilliseconds` | In | Int32 | `0` | How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error. |
 
 ## Description
 

@@ -12,19 +12,19 @@
 
 
 ```blitzbasic
-HotKeyEvent:Void rawkey:Int32, modifier:Int32, ev_id:Int32, ev_data:Int32=0, ev_x:Int32=0, ev_y:Int32=0, ev_z:Int32=0, ev_source:Int32=0
+HotKeyEvent:Void scancode:Int32, modifier:Int32, eventId:Int32, eventData:Int32=0, eventX:Int32=0, eventY:Int32=0, eventZ:Int32=0, eventSource:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `rawkey` | In | Int32 | required | Scan code of the key. |
+| `scancode` | In | Int32 | required | Scan code of the key. |
 | `modifier` | In | Int32 | required | Sum of 1 (shift), 2 (control) and 4 (alt). |
-| `ev_id` | In | Int32 | required | Kind of event to post. |
-| `ev_data` | In | Int32 | `0` | Value for [EventData](EventData). Defaults to 0. |
-| `ev_x` | In | Int32 | `0` | Value for [EventX](EventX). Defaults to 0. |
-| `ev_y` | In | Int32 | `0` | Value for [EventY](EventY). Defaults to 0. |
-| `ev_z` | In | Int32 | `0` | Value for [EventZ](EventZ). Defaults to 0. |
-| `ev_source` | In | Int32 | `0` | Value for [EventSource](EventSource). Defaults to 0. |
+| `eventId` | In | Int32 | required | Kind of event to post. |
+| `eventData` | In | Int32 | `0` | Value for [EventData](EventData). Defaults to 0. |
+| `eventX` | In | Int32 | `0` | Value for [EventX](EventX). Defaults to 0. |
+| `eventY` | In | Int32 | `0` | Value for [EventY](EventY). Defaults to 0. |
+| `eventZ` | In | Int32 | `0` | Value for [EventZ](EventZ). Defaults to 0. |
+| `eventSource` | In | Int32 | `0` | Value for [EventSource](EventSource). Defaults to 0. |
 
 ## Description
 

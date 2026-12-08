@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-GetTCPStreamAddress:String tcp_stream:Int32
+GetTCPStreamAddress:String tcpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `tcp_stream` | In | Int32 | required | The stream. |
+| `tcpStream` | In | Int32 | required | The stream. |
 
 **Returns:** The address on the other end of a TCP stream, as text: `127.0.0.1` for IPv4 and `::1` for IPv6. Use it instead of [TCPStreamIP](TCPStreamIP) when the peer may use IPv6, as that returns 0 for these.
 

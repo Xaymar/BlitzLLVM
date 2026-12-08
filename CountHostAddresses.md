@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CountHostAddresses:Int32 host_name:String
+CountHostAddresses:Int32 hostName:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `host_name` | In | String | required | A host name such as `localhost`, or an address as text. Brackets around an IPv6 address are allowed. |
+| `hostName` | In | String | required | A host name such as `localhost`, or an address as text. Brackets around an IPv6 address are allowed. |
 
 **Returns:** The number of addresses.
 

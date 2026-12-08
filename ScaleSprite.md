@@ -12,14 +12,14 @@
 
 
 ```blitzbasic
-ScaleSprite:Void sprite:Int32, x_scale:Float32, y_scale:Float32
+ScaleSprite:Void sprite:Int32, scaleX:Float32, scaleY:Float32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `sprite` | In | Int32 | required | The sprite. |
-| `x_scale` | In | Float32 | required | Width factor. |
-| `y_scale` | In | Float32 | required | Height factor. |
+| `scaleX` | In | Float32 | required | Width factor. |
+| `scaleY` | In | Float32 | required | Height factor. |
 
 ## Description
 

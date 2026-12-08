@@ -12,16 +12,16 @@
 
 
 ```blitzbasic
-CreatePhysicsBody:Int32 shape:Int32, motion:Int32, a:Float32, b:Float32, c:Float32, parent:Int32=0, world:Int32=0
+CreatePhysicsBody:Int32 shape:Int32, motion:Int32, sizeA:Float32, sizeB:Float32, sizeC:Float32, parent:Int32=0, world:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `shape` | In | Int32 | required | 1 to 6, see the table. |
 | `motion` | In | Int32 | required | 1 static, 2 kinematic, 3 dynamic. |
-| `a` | In | Float32 | required | First size, see the table. |
-| `b` | In | Float32 | required | Second size. |
-| `c` | In | Float32 | required | Third size. |
+| `sizeA` | In | Float32 | required | First size, see the table. |
+| `sizeB` | In | Float32 | required | Second size. |
+| `sizeC` | In | Float32 | required | Third size. |
 | `parent` | In | Int32 | `0` | The entity to make the child of, 0 for none. |
 | `world` | In | Int32 | `0` | The physics world, 0 (default) for the default world. |
 
@@ -33,9 +33,9 @@ CreatePhysicsBody:Int32 shape:Int32, motion:Int32, a:Float32, b:Float32, c:Float
 
 Creates a rigid body from one of the standard shapes and returns it. The body is an entity (a pivot, with nothing to see), so `PositionEntity`, `RotateEntity`, `EntityParent`, `FreeEntity` and the other commands for entities work on it, and a mesh that is its child is drawn where the body is. It starts at the origin of its parent with a mass of 1 kilogram, with `PhysicsMass` for others.
 
-Shapes, and what `a`, `b` and `c` are:
+Shapes, and what `sizeA`, `sizeB` and `sizeC` are:
 
-| Shape | | `a` | `b` | `c` |
+| Shape | | `sizeA` | `sizeB` | `sizeC` |
 | --- | --- | --- | --- | --- |
 | `1` | box | half width | half height | half depth |
 | `2` | sphere | radius | | |

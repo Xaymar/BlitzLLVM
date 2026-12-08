@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-TCPStreamIP:Int32 tcp_stream:Int32
+TCPStreamIP:Int32 tcpStream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `tcp_stream` | In | Int32 | required | The stream. |
+| `tcpStream` | In | Int32 | required | The stream. |
 
 **Returns:** The address on the other end of a TCP stream, as a number for [DottedIP](DottedIP).
 

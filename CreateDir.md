@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CreateDir:Void dir:String, recursive:Int32=0
+CreateDir:Void directory:String, recursive:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | String | required | The folder to create. |
+| `directory` | In | String | required | The folder to create. |
 | `recursive` | In | Int32 | `0` | True also creates the folders above it that are missing. False (the default) creates only the last one, like the original. A BlitzLLVM extension. |
 
 ## Description

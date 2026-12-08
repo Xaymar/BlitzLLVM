@@ -12,17 +12,17 @@
 
 
 ```blitzbasic
-CopyPixelFast:Void src_x:Int32, src_y:Int32, src_buffer:Int32, dest_x:Int32, dest_y:Int32, dest_buffer:Int32=0
+CopyPixelFast:Void sourceX:Int32, sourceY:Int32, sourceBuffer:Int32, destinationX:Int32, destinationY:Int32, destinationBuffer:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `src_x` | In | Int32 | required | Horizontal position of the pixel to copy. |
-| `src_y` | In | Int32 | required | Vertical position of the pixel to copy. |
-| `src_buffer` | In | Int32 | required | The locked buffer to copy from. |
-| `dest_x` | In | Int32 | required | Horizontal position to copy to. |
-| `dest_y` | In | Int32 | required | Vertical position to copy to. |
-| `dest_buffer` | In | Int32 | `0` | The locked buffer to copy to. Defaults to the current buffer. |
+| `sourceX` | In | Int32 | required | Horizontal position of the pixel to copy. |
+| `sourceY` | In | Int32 | required | Vertical position of the pixel to copy. |
+| `sourceBuffer` | In | Int32 | required | The locked buffer to copy from. |
+| `destinationX` | In | Int32 | required | Horizontal position to copy to. |
+| `destinationY` | In | Int32 | required | Vertical position to copy to. |
+| `destinationBuffer` | In | Int32 | `0` | The locked buffer to copy to. Defaults to the current buffer. |
 
 ## Description
 

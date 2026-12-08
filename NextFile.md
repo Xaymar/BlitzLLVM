@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-NextFile:String dir:Int32
+NextFile:String directory:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `dir` | In | Int32 | required | The folder handle from [ReadDir](ReadDir). |
+| `directory` | In | Int32 | required | The folder handle from [ReadDir](ReadDir). |
 
 **Returns:** A file or folder name without its path, or an empty string at the end.
 

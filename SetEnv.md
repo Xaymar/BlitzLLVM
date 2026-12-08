@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-SetEnv:Void env_var:String, value:String
+SetEnv:Void name:String, value:String
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `env_var` | In | String | required | The name of the variable. |
+| `name` | In | String | required | The name of the variable. |
 | `value` | In | String | required | The new value. |
 
 ## Description

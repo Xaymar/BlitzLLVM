@@ -12,12 +12,12 @@
 
 
 ```blitzbasic
-CloseFile:Void file_stream:Int32
+CloseFile:Void stream:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `file_stream` | In | Int32 | required | The file handle. |
+| `stream` | In | Int32 | required | The file handle. |
 
 ## Description
 

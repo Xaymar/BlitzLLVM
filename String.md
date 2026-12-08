@@ -12,13 +12,13 @@
 
 
 ```blitzbasic
-String:String string:String, repeat:Int32
+String:String string:String, count:Int32
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `string` | In | String | required | The text to repeat. |
-| `repeat` | In | Int32 | required | How many copies to join. 0 gives an empty string. |
+| `count` | In | Int32 | required | How many copies to join. 0 gives an empty string. |
 
 **Returns:** The repeated text.
 
