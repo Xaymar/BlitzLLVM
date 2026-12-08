@@ -772,7 +772,8 @@ namespace {
 					if (chunk) {
 						give_to_pool(c, chunk);
 					}
-					g_wait[c] = empties[c] ? SWEEP_MS : (g_wait[c] * 2 > SWEEP_MAX_MS ? SWEEP_MAX_MS : g_wait[c] * 2);
+					// Only the spans past the reserve can go back, so a class whose only empty span is its reserve waits longer like one without.
+					g_wait[c] = empties[c] > RESERVE_SPANS ? SWEEP_MS : (g_wait[c] * 2 > SWEEP_MAX_MS ? SWEEP_MAX_MS : g_wait[c] * 2);
 					g_next_sweep[c] = stamp + g_wait[c];
 				}
 				for (size_t g = 0; g < granules;) {
