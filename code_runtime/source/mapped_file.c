@@ -160,8 +160,13 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out)
 	if (!path) {
 		return 0;
 	}
-	// The same sharing as fopen gives.
-	HANDLE file = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	// The name goes to the W function, as in system_names.h. The same sharing as fopen gives.
+	wchar_t* name = bb_name_to_wide(path);
+	if (!name) {
+		return 0;
+	}
+	HANDLE file = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	bb_free(name);
 	if (file == INVALID_HANDLE_VALUE) {
 		return 0;
 	}
