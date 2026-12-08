@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Builds benchmarks/mirror.bb with blitzcc and runs it once for each number of mirrors and view asked for: what a floor mirror and a
-wall mirror cost when the camera looks a little down, steeply down, or up (where no mirror can be seen).
+wall mirror cost when the camera looks a little down, steeply down, or up (where no mirror can be seen). The window is 1920x1080 by
+default, so that the GPU has work; add --profile for the GPU time of a frame.
 
     python3 benchmarks/mirror.py [--mirrors 0,1,2] [--views 0,1,2] [--cubes 24] [common options, see --help]
 
@@ -12,7 +13,7 @@ import benchutil
 
 
 def main():
-    runner = benchutil.Runner("mirror", __doc__, frames=600)
+    runner = benchutil.Runner("mirror", __doc__, frames=600, size="1920x1080")
     p = runner.parser
     p.add_argument("--mirrors", default="0,1,2", help="numbers of mirrors to run, one run each (default %(default)s)")
     p.add_argument("--views", default="0,1,2", help="views to run, one run each (default %(default)s)")
