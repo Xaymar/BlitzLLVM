@@ -1085,7 +1085,7 @@ namespace bb::gfx {
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
 		bb::rhi::viewport viewport = { float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h) };
-		int32_rect_t      scissor  = scene.area;
+		int32_rect_t      scissor  = scene.scissor;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
@@ -3618,13 +3618,136 @@ namespace bb::gfx {
 		return choice;
 	}
 
+	// The part of a camera's picture that a mirror can be seen in, and the plane of the mirror (its ground, the X and Z axes of the
+	// entity), in the world. What is in front of the mirror (the side its Y axis points to) has a*x + b*y + c*z + d above 0.
+	struct mirror_view {
+		vector4      plane;
+		int32_rect_t pixels; // In the viewport, a pixel wider on every side than where the plane is.
+	};
+
+	// The inverse of any 4x4 matrix with doubles (Gauss-Jordan with the largest pivot). False if it flattens everything.
+	static bool full_inverse(matrix4x4 const& m, double* out)
+	{
+		double a[4][8];
+		for (int r = 0; r < 4; r++) {
+			for (int c = 0; c < 4; c++) {
+				a[r][c]     = double(m[c * 4 + r]);
+				a[r][c + 4] = (r == c) ? 1.0 : 0.0;
+			}
+		}
+		for (int c = 0; c < 4; c++) {
+			int pivot = c;
+			for (int r = c + 1; r < 4; r++) {
+				if (fabs(a[r][c]) > fabs(a[pivot][c])) {
+					pivot = r;
+				}
+			}
+			if (fabs(a[pivot][c]) < 1e-300) {
+				return false;
+			}
+			if (pivot != c) {
+				for (int k = 0; k < 8; k++) {
+					std::swap(a[c][k], a[pivot][k]);
+				}
+			}
+			double scale = 1.0 / a[c][c];
+			for (int k = 0; k < 8; k++) {
+				a[c][k] *= scale;
+			}
+			for (int r = 0; r < 4; r++) {
+				if (r != c) {
+					double f = a[r][c];
+					for (int k = 0; k < 8; k++) {
+						a[r][k] -= f * a[c][k];
+					}
+				}
+			}
+		}
+		for (int r = 0; r < 4; r++) {
+			for (int c = 0; c < 4; c++) {
+				out[c * 4 + r] = a[r][c + 4];
+			}
+		}
+		return true;
+	}
+
+	// Where the mirror at t can be seen by the camera at cam_world with the view-projection vp (with the translation): the plane is cut
+	// by the box of what the camera sees (bounded by its far plane), and the corners of that cut, on the screen, give a rectangle. False
+	// when the camera is behind the mirror or does not see its plane, then the mirror is not drawn at all.
+	static bool mirror_in_view(matrix4x4 const& t, matrix4x4 const& cam_world, matrix4x4 const& vp, int32_rect_t const& viewport, mirror_view& out)
+	{
+		// The normal of the ground of the mirror, to the side its Y axis points to (a scale of the entity can make X and Z not at right angles to Y).
+		double ax[3] = { t[0], t[1], t[2] }, ay[3] = { t[4], t[5], t[6] }, az[3] = { t[8], t[9], t[10] };
+		double n[3]  = { az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0] };
+		double len   = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+		if (len < 1e-20) {
+			return false; // A mirror that is flattened to a line has no plane.
+		}
+		double side = (n[0] * ay[0] + n[1] * ay[1] + n[2] * ay[2]) < 0 ? -1.0 : 1.0;
+		for (int k = 0; k < 3; k++) {
+			n[k] *= side / len;
+		}
+		double d = -(n[0] * t[12] + n[1] * t[13] + n[2] * t[14]);
+		if (n[0] * cam_world[12] + n[1] * cam_world[13] + n[2] * cam_world[14] + d <= 0) {
+			return false; // The camera is behind the mirror (or in it).
+		}
+		out.plane = { float(n[0]), float(n[1]), float(n[2]), float(d) };
+
+		// The plane in the coordinates after the projection: a point there is (x, y, z, 1) times a positive number in front of the camera.
+		double inv[16];
+		if (!full_inverse(vp, inv)) {
+			return false;
+		}
+		double pw[4] = { n[0], n[1], n[2], d }, q[4];
+		for (int c = 0; c < 4; c++) {
+			q[c] = pw[0] * inv[c * 4 + 0] + pw[1] * inv[c * 4 + 1] + pw[2] * inv[c * 4 + 2] + pw[3] * inv[c * 4 + 3];
+		}
+		// The edges of the box from -1 to 1 across and up and 0 to 1 deep, where they go through the plane.
+		double lo[2] = { 2, 2 }, hi[2] = { -2, -2 };
+		bool   seen  = false;
+		for (int a = 0; a < 8; a++) {
+			for (int axis = 0; axis < 3; axis++) {
+				int b = a | (1 << axis);
+				if (b == a) {
+					continue;
+				}
+				double pa[3] = { (a & 1) ? 1.0 : -1.0, (a & 2) ? 1.0 : -1.0, (a & 4) ? 1.0 : 0.0 };
+				double pb[3] = { (b & 1) ? 1.0 : -1.0, (b & 2) ? 1.0 : -1.0, (b & 4) ? 1.0 : 0.0 };
+				double fa = q[0] * pa[0] + q[1] * pa[1] + q[2] * pa[2] + q[3];
+				double fb = q[0] * pb[0] + q[1] * pb[1] + q[2] * pb[2] + q[3];
+				if ((fa < 0) == (fb < 0)) {
+					continue;
+				}
+				double s = fa / (fa - fb);
+				for (int k = 0; k < 2; k++) {
+					double p = pa[k] + (pb[k] - pa[k]) * s;
+					lo[k]    = std::min(lo[k], p);
+					hi[k]    = std::max(hi[k], p);
+				}
+				seen = true;
+			}
+		}
+		if (!seen) {
+			return false; // All of what the camera sees is on one side of the plane.
+		}
+		// To pixels the way the projection has them (-1 is the left and the top), a pixel more on every side for the jitter of AntiAlias.
+		int x0 = int(floor((lo[0] * 0.5 + 0.5) * viewport.w)) - 1, x1 = int(ceil((hi[0] * 0.5 + 0.5) * viewport.w)) + 1;
+		int y0 = int(floor((lo[1] * 0.5 + 0.5) * viewport.h)) - 1, y1 = int(ceil((hi[1] * 0.5 + 0.5) * viewport.h)) + 1;
+		x0 = std::max(x0, 0);
+		y0 = std::max(y0, 0);
+		x1 = std::min(x1, viewport.w);
+		y1 = std::min(y1, viewport.h);
+		out.pixels = { x0, y0, x1 - x0, y1 - y0 };
+		return (x1 > x0) && (y1 > y0);
+	}
+
 	// Draws the world for a camera that is at cam_world and looks through view. The pictures that mirrors make are
 	// drawn first and keep to the depth of each other, with the triangles the other way around as the image is reversed.
 	static antialias_plan aa_plan;     // What AntiAlias does for the camera that is drawn.
 	static matrix4x4 aa_vp;   // The view and projection of the camera without the jitter, and where it is.
 	static double         aa_origin[3];
 
-	static void render_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const& target)
+	static void render_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const& target, mirror_view const* mirror = nullptr)
 	{
 		if (scenes.size >= max_scenes) {
 			flush();
@@ -3710,6 +3833,16 @@ namespace bb::gfx {
 				data.clip_planes[i][3] = 1;
 			}
 		}
+		// What a mirror shows is cut at its plane, in the first clip plane that the camera does not use (with all six used, only
+		// the culling below keeps what is behind the mirror out).
+		for (int i = 0; mirror && g.can_clip_planes && (i < 6); i++) {
+			if (!(cam.cam->cam_clip_enabled & (1 << i))) {
+				vector4 const& plane = mirror->plane;
+				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
+				data.clip_planes[i] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
+				break;
+			}
+		}
 
 		scene_record scene = {};
 		scene.slot         = scenes.size;
@@ -3727,6 +3860,21 @@ namespace bb::gfx {
 		// mirrors of a camera look from somewhere else and so cull by themselves.
 		vector4 planes[6];
 		view_planes(data.viewprojection, planes);
+		if (mirror) {
+			// Only the rectangle that the mirror is seen in, and only what is in front of the mirror in place of the near plane: the
+			// projection is moved and scaled so that the rectangle is all of it.
+			float x0 = 2.0f * float(mirror->pixels.x) / float(viewport.w) - 1.0f, x1 = 2.0f * float(mirror->pixels.x + mirror->pixels.w) / float(viewport.w) - 1.0f;
+			float y0 = 2.0f * float(mirror->pixels.y) / float(viewport.h) - 1.0f, y1 = 2.0f * float(mirror->pixels.y + mirror->pixels.h) / float(viewport.h) - 1.0f;
+			matrix4x4 narrow = matrix4x4::identity();
+			narrow[0]  = 2.0f / (x1 - x0);
+			narrow[12] = -(x1 + x0) / (x1 - x0);
+			narrow[5]  = 2.0f / (y1 - y0);
+			narrow[13] = -(y1 + y0) / (y1 - y0);
+			view_planes(narrow * data.viewprojection, planes);
+			vector4 const& plane = mirror->plane;
+			double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
+			planes[5] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
+		}
 		if (culling.has_source && !reflected) {
 			for (int i = 0; i < 6; i++) {
 				vector4 const& source = culling.planes[i];
@@ -3810,6 +3958,10 @@ namespace bb::gfx {
 		scene.stencil_value = cam.cam->cam_stencil_value;
 		scene.color = cam.cam->cam_color;
 		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
+		scene.scissor = scene.area;
+		if (mirror) {
+			scene.scissor = { scene.area.x + mirror->pixels.x, scene.area.y + mirror->pixels.y, mirror->pixels.w, mirror->pixels.h };
+		}
 		scenes.push(scene);
 
 		operation& op = add_operation(OP_SCENE, 0, 0);
@@ -3874,15 +4026,34 @@ namespace bb::gfx {
 
 		// The camera is cleared once, before anything is drawn.
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
+		// A mirror is a camera on the other side of its ground that only draws what is in front of the mirror, where the mirror can
+		// be seen. With --compatibility it draws all of the world over the whole view, as Blitz3D does.
+		bool      whole_world = bb_compatibility() != 0;
+		bool      drew_mirror = false;
+		matrix4x4 vp;
+		if (mirrors.size && !whole_world) {
+			matrix4x4 proj;
+			projection(proj, cam, float(viewport.w), float(viewport.h));
+			vp = proj * view;
+		}
 		for (uint32_t i = 0; i < mirrors.size; i++) {
 			// Where the camera would have to be to see what a mirror shows: on the other side of its ground.
-			matrix4x4 t             = bb::world_matrix(mirrors[i]);
+			matrix4x4   t = bb::world_matrix(mirrors[i]);
+			mirror_view seen;
+			if (!whole_world && !mirror_in_view(t, world, vp, viewport, seen)) {
+				continue;
+			}
 			matrix4x4 flip          = matrix4x4::identity();
 			flip[5]                 = -1;
 			matrix4x4 mirrored      = t * flip * affine_inverse(t) * world;
 			matrix4x4 mirrored_view = affine_inverse(mirrored);
-			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target);
+			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target, whole_world ? nullptr : &seen);
 			clear_color = clear_depth = clear_stencil = false;
+			drew_mirror = true;
+		}
+		// What the mirrors drew does not hide the world in front of them: their depth goes away again.
+		if (drew_mirror && !whole_world && cam.cam->cam_clear_depth) {
+			clear_depth = true;
 		}
 		render_pass(cam, culling, data, world, view, false, clear_color, clear_depth, clear_stencil, viewport, target);
 		if (aa_plan.mode) {
