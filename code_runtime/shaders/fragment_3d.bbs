@@ -10,7 +10,8 @@
 //   3  moment based OIT, second pass: the color of a layer times the light that gets through what is in front of it
 //   4  slots of samples (BB_SLOTS 4 or 8): the color to one sample, picked by the sample mask, and its weight
 //   5  depth peeling: the color of one layer
-// BB_CUTOUT 0 (the solid shader) never discards, which leaves the depth test before the shader.
+// BB_CUTOUT 0 (the solid shader) never discards, which leaves the depth test before the shader. With BB_USER it has the code of a custom
+// shader (LoadShader), whose bb_user_fragment makes the color in place of bb_default_fragment (BB_USER_FRAGMENT).
 
 #ifndef BB_OIT
 #define BB_OIT 0
@@ -196,26 +197,52 @@ float bb_transparent_rank(int instance, float4 soft, float depth)
 }
 #endif
 
-BB_MAIN
+// What the pixel is before the textures (see BB_FragmentData in scene_3d.bbs), from the varyings.
+BB_FragmentData bb_fragment_data()
+{
+	BB_FragmentData f;
+	f.instance   = int(v_flat.x);
+	f.world      = v_world.xyz;
+	f.view_depth = v_world.w;
+	f.normal     = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
+	f.color      = v_color;
+	f.specular   = v_normal.w;
+	// The third value of the mask asks for flat shading: the color and the highlight of the first vertex of the triangle.
+	if (BB_ENTITY(f.instance, 6).z > 0.5) {
+		f.color    = float4(BB_UNPACK_HALF2(v_flat.y), BB_UNPACK_HALF2(v_flat.z));
+		f.specular = asfloat(v_flat.w);
+	}
+	f.uv0    = v_uvs.xy;
+	f.uv1    = v_uvs.zw;
+	f.screen = BB_FRAG_COORD;
+	return f;
+}
+
+// The color and alpha that the built-in shader gives a pixel: the first texture as TextureBlend says, the lights of EntityLighting 1 and
+// normal maps, the texture layers after the first and the highlight. What comes after it (cut-out pixels, EntityCrossFade,
+// SpriteDepthFade, fog, and what is written for order-independent transparency, Dither and the palette) is done by the main function on
+// what this returns, or on what bb_user_fragment of a custom shader returns.
+float4 bb_default_fragment(BB_FragmentData f)
 {
 	float3 lows  = float3(bb_color_low, bb_color_low, bb_color_low);
 	float3 highs = float3(bb_color_high, bb_color_high, bb_color_high);
 	// What is the same for the whole entity (see scene_3d.bbs). Only what every pixel needs is read here; the lights (4, 9) and the
 	// texture layers (11) are read where they are used, so that most pixels load fewer of them.
-	int    instance = int(v_flat.x);
+	int    instance = f.instance;
 	float4 uv_place = BB_ENTITY(instance, 5);
 	float4 mask     = BB_ENTITY(instance, 6);
 	float4 extra    = BB_ENTITY(instance, 7);
 	float4 texgen   = BB_ENTITY(instance, 8);
 	float4 soft     = BB_ENTITY(instance, 10);
+	float4 uvs      = float4(f.uv0, f.uv1);
 
 	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
 	// from the normal of the pixel.
-	float3 world = v_world.xyz;
+	float3 world = f.world;
 	float3 eye   = scene_eye.xyz;
-	float3 unit  = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
+	float3 unit  = f.normal;
 	float4 look;
-	float2 uv = bb_texture_coordinates(v_uvs.xy, v_uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
+	float2 uv = bb_texture_coordinates(uvs.xy, uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
 	uv        = bb_cube_sheet_uv(uv, look);
 	float4 t  = BB_SAMPLE(bb_texture, float3(uv, soft.y));
 	// A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
@@ -225,14 +252,10 @@ BB_MAIN
 	mask.w              = mask.w - premultiplied * 32.0;
 	t                   = bb_unpremultiply(t, premultiplied);
 
-	// The third value of the mask asks for flat shading: the color and the highlight of the first vertex of the triangle.
+	// Flat shading (the third value of the mask) took the color and the highlight of the first vertex of the triangle (bb_fragment_data).
 	float  flat_shaded = mask.z;
-	float4 color       = v_color;
-	float  specular    = v_normal.w;
-	if (flat_shaded > 0.5) {
-		color    = float4(BB_UNPACK_HALF2(v_flat.y), BB_UNPACK_HALF2(v_flat.z));
-		specular = asfloat(v_flat.w);
-	}
+	float4 color       = f.color;
+	float  specular    = f.specular;
 
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
 	// normal that the lights see is the one of the map, turned into the world with the directions in which U and V grow on the surface.
@@ -311,16 +334,38 @@ BB_MAIN
 		float4 layers = BB_ENTITY(instance, 11);
 		int    first  = int(layers.x);
 		float  count  = layers.y;
-		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, bent_unit, world, eye, v_uvs, lows, highs);
-		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, bent_unit, world, eye, v_uvs, lows, highs);
+		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, bent_unit, world, eye, uvs, lows, highs);
 	}
 	// The highlight of the lights is added to what the textures made of the color.
 	rgb = rgb + float3(specular, specular, specular);
+	return float4(rgb, alpha);
+}
+
+#ifdef BB_USER
+#include "bb_user.bbs"
+#endif
+
+BB_MAIN
+{
+	BB_FragmentData f = bb_fragment_data();
+#ifdef BB_USER_FRAGMENT
+	// A custom shader makes the color of the pixel (it may start from bb_default_fragment); everything after this treats it as the
+	// color of the built-in shader.
+	float4 shaded = bb_user_fragment(f);
+#else
+	float4 shaded = bb_default_fragment(f);
+#endif
+	float3 rgb      = shaded.xyz;
+	float  alpha    = shaded.w;
+	int    instance = f.instance;
+	float4 mask     = BB_ENTITY(instance, 6);
+	float4 soft     = BB_ENTITY(instance, 10);
 
 #if BB_CUTOUT
 	// Pixels that are less solid than the first value of the mask are not drawn at all, which is what makes leaves and fences work with depth.

@@ -66,6 +66,35 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 // place of the draw in bb_entities, where the fragment shader reads what is the same for the whole entity; for flat shading the color of
 // the first vertex as halves (y red and green, z blue and alpha) and its highlight (w, the bits of the float).
 
+// A vertex as a custom shader (LoadShader) sees it in bb_user_vertex, which can change any of it: the vertex shader of the 3D world then
+// places, lights and colors the changed vertex as it would the one of the mesh.
+struct BB_VertexData
+{
+	float3 position; // In the space of the model (the mesh as VertexCoords has it).
+	float3 normal;   // In the space of the model; 0, 0, 0 for a vertex without one.
+	float4 color;    // The color of the vertex (VertexColor) from 0 to 1, and its alpha.
+	float2 uv0;      // The first set of texture coordinates.
+	float2 uv1;      // The second set.
+	float4 clip;     // Where the vertex is on the screen (clip space), taken instead of where the camera puts it when has_clip is true.
+	bool   has_clip;
+	int    instance; // The place of the draw in bb_entities, for BB_ENTITY.
+};
+
+// A pixel as the fragment shader of the 3D world sees it before the textures, given to bb_default_fragment (the color the built-in
+// shader draws) and to bb_user_fragment of a custom shader.
+struct BB_FragmentData
+{
+	float3 world;      // The place in the world, relative to the camera (which is at 0, 0, 0).
+	float  view_depth; // The distance along the view axis of the camera.
+	float3 normal;     // The normal in the world, of length 1 (before a normal map bends it).
+	float4 color;      // The color and alpha of the vertices with the lighting of the vertex shader (the first vertex for flat shading).
+	float  specular;   // The highlight of the lights at the vertices.
+	float2 uv0;        // The first set of texture coordinates, as the mesh has them.
+	float2 uv1;        // The second set.
+	float4 screen;     // The pixel: its place on the target (x, y, half a pixel in) and its depth (z, 1 near and 0 far).
+	int    instance;   // The place of the draw in bb_entities, for BB_ENTITY.
+};
+
 // One light of the table (place) on a point: adds the color it gives to lighting and the highlight it leaves to specular. world: the world
 // position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight. The lights
 // leave a white highlight, so it is one number.

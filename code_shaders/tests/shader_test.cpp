@@ -62,7 +62,30 @@ namespace {
 		const char* file;
 		char        stage;
 		const char* defines;
+		const char* user = nullptr; // The code of a custom shader (LoadShader) for the 3D shaders, which shader_text::build puts in.
 	};
+	// A custom shader with both functions, so that the hooks of the 3D shaders are compiled with code in them in every variant.
+	const char* const example_user = R"bbs(
+void bb_user_vertex(inout BB_VertexData v)
+{
+	v.position.y = v.position.y + sin(v.position.x * EXAMPLE_SCALE + bb_time()) * 0.25;
+	v.color      = float4(v.uv0, v.uv1.x, 1.0) * v.color;
+	if (v.instance < 0) {
+		v.clip     = float4(v.position, 1.0);
+		v.has_clip = true;
+	}
+}
+
+float4 bb_user_fragment(BB_FragmentData f)
+{
+	float4 base = bb_default_fragment(f);
+	float  wave = 0.5 + 0.5 * sin(f.world.x + f.screen.x * 0.01 + bb_time());
+#ifdef BB_FRAGMENT
+	wave = wave + ddx(f.view_depth) * 0.0;
+#endif
+	return float4(base.xyz * wave + f.normal * f.specular * 0.0, base.w * f.color.w);
+}
+)bbs";
 	const variant variants[] = {
 		{ "draw2d.bbs", 'v', nullptr },
 		{ "draw2d.bbs", 'f', nullptr },
@@ -99,6 +122,16 @@ namespace {
 		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n" },
 		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n" },
 		{ "fragment_3d.bbs", 'f', "#define BB_OIT 5\n" },
+		{ "vertex_3d.bbs", 'v', nullptr, example_user },
+		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n", example_user },
+		{ "fragment_3d.bbs", 'f', nullptr, example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 1\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 2\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 3\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n", example_user },
+		{ "fragment_3d.bbs", 'f', "#define BB_OIT 5\n", example_user },
 	};
 
 	// A constant of a pipeline that a shader declares (BB_CONSTANT(type, name, id, default) or BB_SWITCH(name, id, default) at the start of a
@@ -149,6 +182,9 @@ namespace {
 			label += comma + defines.substr(at + 8, (end == std::string::npos ? defines.size() : end) - at - 8);
 			comma = ", ";
 		}
+		if (v.user) {
+			label += " with a custom shader";
+		}
 		return label;
 	}
 
@@ -164,7 +200,8 @@ namespace {
 				}
 			}
 		}
-		std::string text = bb::shader_text::build(to, v.stage, v.file, defines.c_str());
+		bb::shader_text::user_code user = { v.user, "example.bbs", "#define EXAMPLE_SCALE 0.5\n" };
+		std::string text = bb::shader_text::build(to, v.stage, v.file, defines.c_str(), v.user ? &user : nullptr);
 		if (to == bb::shader_text::target::opengl) {
 			std::string values;
 			for (constant const& c : constants_of(v.file)) {

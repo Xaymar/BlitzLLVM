@@ -4,7 +4,8 @@
 
 # Puts the shader sources of code_runtime/shaders into the runtime (docs/Shader-Sources.md): one entry per file, the preludes (bb_*.h)
 # and the shaders (*.bbs), with every #include "file" of a shader replaced by that file, as OpenGL and D3DCompile get the text whole.
-# Included files may be in folders below (smaa/SMAA.hlsl); only the files at the top get entries.
+# Included files may be in folders below (smaa/SMAA.hlsl); only the files at the top get entries. #include "bb_user.bbs" stays as it is:
+# that is where shader_text::build puts the code of a custom shader.
 #
 #   cmake -DSOURCE=<code_runtime/shaders> -DOUTPUT=<shader_files.inc> -P embed_shaders.cmake
 
@@ -18,6 +19,10 @@ function(resolve_includes name result depth)
 	string(REGEX MATCHALL "\n[ \t]*#include \"[^\"]+\"" includes "${text}")
 	foreach(directive IN LISTS includes)
 		string(REGEX REPLACE "^\n[ \t]*#include \"([^\"]+)\"$" "\\1" included "${directive}")
+		# The code of a custom shader (LoadShader) is not a file here: shader_text::build puts it where this line is.
+		if(included STREQUAL "bb_user.bbs")
+			continue()
+		endif()
 		if(NOT EXISTS "${SOURCE}/${included}")
 			message(FATAL_ERROR "${name}: ${included} is not in ${SOURCE}")
 		endif()
