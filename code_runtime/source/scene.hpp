@@ -832,8 +832,8 @@ namespace bb {
 	}
 
 	/**
-	 * entity_moved without telling the picks: only for an entity that can not be picked and whose children (if any) are told
-	 * themselves when they move, such as the bones of an animated model (apply_pose).
+	 * entity_moved without telling the picks: only for an entity with nothing in its tree that can be picked (pick_count 0), such as
+	 * the bones of an animated model (apply_pose).
 	 */
 	inline void entity_moved_unpicked(int handle)
 	{

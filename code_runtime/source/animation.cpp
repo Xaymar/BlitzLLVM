@@ -476,32 +476,6 @@ namespace bb::anim {
 		return true;
 	}
 
-	// Works out which nodes have children that are not nodes of the model, such as a sword in a hand: a node without them, which can
-	// not be picked either, is moved without telling the picks, as nothing that a pick looks at depends on where it is. The nodes are
-	// made from the entities, so the children of a node's entity are the nodes whose parent it is, unless the program added others.
-	static void mark_foreign_children(animation& a)
-	{
-		uint32_t count = a.nodes.size;
-		uint32_t* kids = static_cast<uint32_t*>(bb_malloc((size_t(count) + 1) * sizeof(uint32_t)));
-		memset(kids, 0, (size_t(count) + 1) * sizeof(uint32_t));
-		for (uint32_t i = 0; i < count; i++) {
-			int parent = a.nodes[i]->parent;
-			if ((parent >= 0) && (uint32_t(parent) < count)) {
-				kids[parent]++;
-			}
-		}
-		for (uint32_t i = 0; i < count; i++) {
-			anim_node& n = *a.nodes[i];
-			entity*    e = get_entity(n.handle);
-			uint32_t   children = 0;
-			for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
-				children++;
-			}
-			n.foreign_children = (children != kids[i]);
-		}
-		bb_free(kids);
-	}
-
 	// Puts everything in a model where it belongs at a frame. The vertices of skinned meshes get the bone matrices of the pose, and are
 	// moved by them when something reads them (pose_pending_vertices).
 	void apply_pose(animation& a, float frame)
@@ -509,10 +483,6 @@ namespace bb::anim {
 		uint32_t count = a.nodes.size;
 		matrix4x4* models    = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 		bool       any_bones = false;
-		if (a.children_seen != child_list_version) {
-			mark_foreign_children(a);
-			a.children_seen = child_list_version;
-		}
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
 			node_pose  p = pose_at(n, frame);
@@ -526,7 +496,9 @@ namespace bb::anim {
 			// The first node is where the whole model is placed, which belongs to the program and not to the animation.
 			entity* e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
 			if (e) {
-				if (e->pick_mode || n.foreign_children) {
+				// A node with nothing that can be picked in its tree (a bone, unless something hangs on it that can be picked) moves
+				// without telling the picks, as nothing that a pick looks at depends on where it is.
+				if (e->pick_count) {
 					entity_moved(n.handle);
 				} else {
 					entity_moved_unpicked(n.handle);
