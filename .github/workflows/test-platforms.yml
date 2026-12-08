@@ -245,13 +245,13 @@ jobs:
       - name: Leave out what the tests did not use from the cache of blitzcc (pushes to root)
         # Programs that were removed or changed would otherwise stay in it until the linker prunes them (two weeks, docs/Runtime-LTO.md).
         # blitzcc itself keeps at most four prepared runtimes.
-        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/root'
+        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && (github.event_name == 'push' && github.ref == 'refs/heads/root' || github.head_ref == 'claude/ci-keep-blitzcc-cache')
         run: |
           [ -d "$RUNNER_TEMP/blitzcc-cache/thinlto" ] && find "$RUNNER_TEMP/blitzcc-cache/thinlto" -type f ! -newer "$RUNNER_TEMP/blitzcc-cache-start" -delete || true
           du -sh "$RUNNER_TEMP/blitzcc-cache" || true
       - name: Save the cache of blitzcc (pushes to root)
         # Pull requests only read it: a cache that a pull request saves is only seen by that pull request.
-        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/root'
+        if: always() && env.RUN == 'true' && inputs.platform != 'macOS' && (github.event_name == 'push' && github.ref == 'refs/heads/root' || github.head_ref == 'claude/ci-keep-blitzcc-cache')
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/blitzcc-cache
