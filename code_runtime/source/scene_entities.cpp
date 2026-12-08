@@ -688,8 +688,62 @@ matrix4x4 const& bb::scene::world_matrix_of(int handle, matrix4x4& scratch)
 	return cached_world(handle, stamp, scratch);
 }
 
+namespace {
+	// Whether an entity and all of its parents are shown, for each entity (handle - 1) that was a parent during a scan of
+	// for_each_visible: the number of that scan times two, plus 1 if shown. Usually everything hangs off a few parents (a scene pivot,
+	// a level, a model), so working this out again for every entity would read the same few parents over and over, each far from
+	// the entity in memory. With the marks every parent is read once per scan; a mark of an older scan is not looked at.
+	buffer<uint32_t> shown_marks;
+	uint32_t         shown_scan = 0;
+
+	// A new scan number; on overflow the marks are cleared so that no old one can match.
+	uint32_t next_shown_scan()
+	{
+		if (++shown_scan > (UINT32_MAX >> 1)) {
+			memset(shown_marks.data, 0, size_t(shown_marks.size) * sizeof(uint32_t));
+			shown_scan = 1;
+		}
+		return shown_scan;
+	}
+
+	// Whether parent and all of its parents are shown. Goes up until a hidden one, a missing one, one already known in this scan or
+	// the top, then marks every one on the way with the answer.
+	bool parents_shown(int parent, uint32_t scan)
+	{
+		static buffer<int> chain;
+		chain.clear();
+		bool shown = true;
+		for (int p = parent; p;) {
+			if (uint32_t(p) > shown_marks.size) { // Entities made since the last scan (a model resolved while scanning, too).
+				const uint32_t old = shown_marks.size;
+				shown_marks.reserve(entities.size > uint32_t(p) ? entities.size : uint32_t(p));
+				shown_marks.size = shown_marks.cap;
+				memset(shown_marks.data + old, 0, size_t(shown_marks.size - old) * sizeof(uint32_t));
+			}
+			const uint32_t mark = shown_marks[uint32_t(p) - 1];
+			if ((mark >> 1) == scan) {
+				shown = mark & 1;
+				break;
+			}
+			chain.push(p);
+			entity* pe = get_entity(p);
+			if (!pe || pe->hidden) {
+				shown = false;
+				break;
+			}
+			p = pe->parent;
+		}
+		const uint32_t mark = (scan << 1) | (shown ? 1 : 0);
+		for (uint32_t k = 0; k < chain.size; k++) {
+			shown_marks[uint32_t(chain[k]) - 1] = mark;
+		}
+		return shown;
+	}
+} // namespace
+
 void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* user)
 {
+	const uint32_t scan = next_shown_scan();
 	if (buffer<int>* list = kind_list(kind)) {
 		for (uint32_t i = 0; i < list->size; i++) {
 			int     handle = (*list)[i];
@@ -698,11 +752,7 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 				continue;
 			}
 			// Hidden parents hide their children.
-			bool visible = true;
-			for (int p = e->parent; p && visible; p = get_entity(p) ? get_entity(p)->parent : 0) {
-				visible = get_entity(p) && !get_entity(p)->hidden;
-			}
-			if (visible) {
+			if (!e->parent || parents_shown(e->parent, scan)) {
 				visit(handle, *e, user);
 			}
 		}
@@ -730,11 +780,7 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 			continue;
 		}
 		// Hidden parents hide their children.
-		bool visible = true;
-		for (int p = e->parent; p && visible; p = get_entity(p) ? get_entity(p)->parent : 0) {
-			visible = get_entity(p) && !get_entity(p)->hidden;
-		}
-		if (visible) {
+		if (!e->parent || parents_shown(e->parent, scan)) {
 			visit(int(i) + 1, *e, user);
 		}
 	}
@@ -751,6 +797,7 @@ void bb::mirror_added(int handle)
 
 void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
 {
+	const uint32_t scan = next_shown_scan();
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
 		int     handle = mirror_list[i];
 		entity* e      = get_entity(handle);
@@ -758,11 +805,7 @@ void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
 			continue;
 		}
 		// Hidden parents hide their children.
-		bool visible = true;
-		for (int p = e->parent; p && visible; p = get_entity(p) ? get_entity(p)->parent : 0) {
-			visible = get_entity(p) && !get_entity(p)->hidden;
-		}
-		if (visible) {
+		if (!e->parent || parents_shown(e->parent, scan)) {
 			visit(handle, *e, user);
 		}
 	}
