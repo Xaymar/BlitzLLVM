@@ -155,6 +155,29 @@ namespace {
 } // namespace
 
 namespace bb::gfx {
+	// PreloadShader 0: the passes that put the sums on the picture, for the targets of 3D (the buffers of Graphics, and RGBA8 textures),
+	// which are otherwise made at the first draw to a target of the format. With all, also the shaders of the other kinds.
+	void preload_oit(bool all)
+	{
+		if (oit_active()) {
+			composites_for(bb::rhi::format::rgba8);
+			composites_for(g.buffer_format);
+			if (oit_peel()) {
+				composites_for(bb::rhi::format::rgba32f);
+			}
+		}
+		if (all) {
+			static const char* const files[5]   = { "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs" };
+			static const char* const defines[5] = { "#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n" };
+			for (int i = 0; i < 5; i++) {
+				destroy_shader(create_shader_source(files[i], 'f', defines[i]));
+			}
+			destroy_shader(create_shader_source("oit_composite.bbs", 'f', "#define BB_MODE 3\n"));
+			destroy_shader(create_shader_source("oit_resolve.bbs", 'f', "#define BB_SLOTS 4\n"));
+			destroy_shader(create_shader_source("oit_layer.bbs", 'f', "#define BB_BINDING 0\n"));
+		}
+	}
+
 	bool oit_active()
 	{
 		if (asked < 0) {

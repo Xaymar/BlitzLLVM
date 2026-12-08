@@ -346,6 +346,20 @@ namespace {
 } // namespace
 
 namespace bb::gfx {
+	// PreloadShader 0: the passes of SMAA, for the targets of 3D, which are otherwise made when a picture is first smoothed. Only if
+	// AntiAlias or CameraAntiAlias asks for it, or with all.
+	void preload_antialias(bool all)
+	{
+		if (!all && (antialias_most() == 0)) {
+			return;
+		}
+		if (!ready) {
+			create_resources();
+		}
+		pipelines_for(bb::rhi::format::rgba8);
+		pipelines_for(g.buffer_format);
+	}
+
 	int antialias_mode()
 	{
 		return setting;
