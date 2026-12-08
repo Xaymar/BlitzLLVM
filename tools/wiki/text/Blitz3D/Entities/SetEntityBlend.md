@@ -32,16 +32,16 @@ The color on the screen becomes `source * source factor + destination * destinat
 | 4 | the smaller of source and destination (the factors are not used) | `BB_BLEND_OP_MIN` |
 | 5 | the larger of source and destination (the factors are not used) | `BB_BLEND_OP_MAX` |
 
-Source, destination and op all 0 removes the custom blend: the entity draws like a new one again (alpha, and its surfaces' own blends count). [EntityBlend](EntityBlend) also replaces a custom blend. A number out of range is a runtime error.
+`sourceBlend`, `destinationBlend` and `operation` all 0 removes the custom blend: the entity draws like a new one again (alpha, and its surfaces' own blends count). [EntityBlend](EntityBlend) also replaces a custom blend. A number out of range is a runtime error.
 
 An entity with a custom blend is see-through like one with [EntityBlend](EntityBlend) 2 or 3: it is drawn after the solid entities, sorted from far to near, and does not write depth. With order-independent transparency (`GraphicsOrderIndependentTransparency` 1 to 5) it is still drawn in that sorted order, between the see-through entities behind it and those in front of it, because a custom blend can not be summed up out of order. Each custom blend that is in use is a pipeline of its own, made the first time it is drawn.
 
 @param entity  Entity handle.
-@param source  The factor of the entity's color, 0 to 11, 14 or 15 (see above).
-@param destination  The factor of what is already on screen, 0 to 11, 14 or 15.
+@param sourceBlend  The factor of the entity's color, 0 to 11, 14 or 15 (see above).
+@param destinationBlend  The factor of what is already on screen, 0 to 11, 14 or 15.
 @param operation  The operation, 0 to 5 (see above).
-@param alphaSource  The factor of the entity's alpha, 0 (the default) for the same as source.
-@param alphaDestination  The factor of the alpha that is already there, 0 (the default) for the same as destination.
+@param sourceAlphaBlend  The factor of the entity's alpha, 0 (the default) for the same as `sourceBlend`.
+@param destinationAlphaBlend  The factor of the alpha that is already there, 0 (the default) for the same as `destinationBlend`.
 @gap  Not in the original.
 
 ```blitzbasic
