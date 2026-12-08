@@ -34,6 +34,6 @@ WaitKey
 
 ![LoadSprite](media/sprites/loadsprite.webp)
 @param file          Picture file for the sprite's texture.
-@param texture_flags Texture flags, see [CreateTexture](CreateTexture). Defaults to 1.
+@param textureFlags Texture flags, see [CreateTexture](CreateTexture). Defaults to 1.
 @param parent        Optional parent entity.
 @returns An entity handle for the sprite, or 0 if the file could not be loaded.

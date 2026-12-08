@@ -39,9 +39,9 @@ An entity with a custom blend is see-through like one with [EntityBlend](EntityB
 @param entity  Entity handle.
 @param source  The factor of the entity's color, 0 to 11, 14 or 15 (see above).
 @param destination  The factor of what is already on screen, 0 to 11, 14 or 15.
-@param op  The operation, 0 to 5 (see above).
-@param alpha_source  The factor of the entity's alpha, 0 (the default) for the same as source.
-@param alpha_destination  The factor of the alpha that is already there, 0 (the default) for the same as destination.
+@param operation  The operation, 0 to 5 (see above).
+@param alphaSource  The factor of the entity's alpha, 0 (the default) for the same as source.
+@param alphaDestination  The factor of the alpha that is already there, 0 (the default) for the same as destination.
 @gap  Not in the original.
 
 ```blitzbasic

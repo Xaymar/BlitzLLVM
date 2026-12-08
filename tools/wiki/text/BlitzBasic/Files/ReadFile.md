@@ -18,7 +18,7 @@ Print ReadFile("files_read_nothing_here")
 ```text
 0
 ```
-@param filename  The file to open.
+@param file  The file to open.
 @returns A file handle, or 0 when the file does not exist, which you should always check.
 
 ```blitzbasic

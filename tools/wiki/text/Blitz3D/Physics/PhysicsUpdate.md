@@ -26,6 +26,6 @@ While Not KeyHit(1)
 	Flip
 Wend
 ```
-@param delta_time The time since the last call in seconds. 0 (default) measures it. Pass a constant, e.g. `1.0 / 60`, for runs that are the same every time.
+@param deltaTime The time since the last call in seconds. 0 (default) measures it. Pass a constant, e.g. `1.0 / 60`, for runs that are the same every time.
 @param world The physics world, 0 (default) for the default world.
 @gap The original has no such command. This is an extension; programs that use it do not compile with the original Blitz3D.

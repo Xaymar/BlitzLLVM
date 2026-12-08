@@ -41,7 +41,7 @@ namespace blitz::compiler_detail {
 		int         required; // How many parameters have to be provided, the rest uses defaults.
 		double      defaults[16]; // Defaults for the parameters that were not provided.
 		bool        lead; // If only one argument is provided for two parameters, it is the second one (Rand(10) == Rand(1, 10)).
-		const char* names; // The names of the parameters as the manuals spell them, separated by commas, such as "file,flags".
+		const char* names; // The names of the parameters in lowerCamelCase (see builtins.inc), separated by commas, such as "file,flags".
 	};
 
 	inline const builtin builtins[] = {

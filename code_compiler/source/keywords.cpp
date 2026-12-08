@@ -309,7 +309,7 @@ std::vector<blitz::keywords::user_function> blitz::keywords::load_userlibs(std::
 }
 
 namespace {
-	// The parameters of a runtime function by the names the manuals give them.
+	// The parameters of a runtime function by the names builtins.inc gives them.
 	std::vector<std::pair<std::string, char>> params_of(blitz::compiler_detail::builtin const& entry)
 	{
 		std::vector<std::pair<std::string, char>> params;

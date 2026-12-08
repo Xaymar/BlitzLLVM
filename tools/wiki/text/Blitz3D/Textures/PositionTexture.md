@@ -34,5 +34,5 @@ Next
 
 ![PositionTexture](media/textures/positiontexture.webp)
 @param texture  The texture to move.
-@param u_offset Horizontal offset.
-@param v_offset Vertical offset.
+@param offsetU Horizontal offset.
+@param offsetV Vertical offset.

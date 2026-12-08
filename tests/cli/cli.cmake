@@ -1227,8 +1227,9 @@ elseif(CASE STREQUAL "keywords_syntax")
 	expect_ok()
 	expect_line("Dim")
 	# Every function has a '( )' and its return type as a suffix, parameters with a default are in a bracket with their comma, directly behind the previous parameter.
-	# Commands and their parameters by the names the manuals give them.
+	# Commands by the names the manuals give them, their parameters in lowerCamelCase (builtins.inc).
 	expect_line("Left$ ( string$,count% )")
+	expect_line("LoadAnimImage% ( file$,cellWidth%,cellHeight%,first%,count% )")
 	expect_line("Mid$ ( string$,start%[,count%] )")
 	expect_line("Rand% ( from%[,to%] )")
 	expect_line("LoadTexture% ( file$[,flags%] )")
@@ -1251,6 +1252,7 @@ elseif(CASE STREQUAL "keywords_native")
 	expect_line("Left:String string:String, count:Int32")
 	expect_line("Mid:String string:String, start:Int32, count:Int32=-1")
 	expect_line("Rand:Int32 from:Int32=1, to:Int32")
+	expect_line("LoadAnimImage:Int32 file:String, cellWidth:Int32, cellHeight:Int32, first:Int32, count:Int32")
 	# Returns nothing: no type behind the name.
 	expect_line("Print string:String=\"\"")
 	# Userlibs keep the exact size and the pointer, which +k can't show.

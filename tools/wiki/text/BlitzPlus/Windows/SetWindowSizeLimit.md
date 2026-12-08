@@ -11,8 +11,8 @@ Repeat
 Until WaitEvent() = $803
 ```
 @param window      Handle of a window that can be resized.
-@param min_width   Smallest width, 0 for no limit.
-@param min_height  Smallest height, 0 for no limit.
-@param max_width   Biggest width, 0 for no limit.
-@param max_height  Biggest height, 0 for no limit.
+@param minWidth   Smallest width, 0 for no limit.
+@param minHeight  Smallest height, 0 for no limit.
+@param maxWidth   Biggest width, 0 for no limit.
+@param maxHeight  Biggest height, 0 for no limit.
 @gap Not in the original, which only has [SetMinWindowSize](SetMinWindowSize) and lets a window grow as big as the desktop. A program there that keeps a window smaller has to shrink it back after the user resized it.

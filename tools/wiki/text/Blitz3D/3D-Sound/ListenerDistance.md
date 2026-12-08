@@ -8,5 +8,5 @@ Changes how many meters one unit of the world is, which [CreateListener](CreateL
 ListenerDistance 10
 ```
 @param value  Meters per unit of the world. It has to be above 0, anything else is a runtime error.
-@param fade_ms  How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error.
+@param fadeMilliseconds  How many milliseconds it takes to get to the new value. `0` (the default) changes it at once. Below 0 is a runtime error.
 @gap [GetListenerDistance](GetListenerDistance) tells the value.

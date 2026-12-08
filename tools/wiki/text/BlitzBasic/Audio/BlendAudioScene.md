@@ -8,8 +8,8 @@ Sets a mix of two scenes: every value that either holds, between the one of the 
 weight# = 1 - EntityDistance(camera, cave_mouth) / 20
 BlendAudioScene outside, inside, weight, 20
 ```
-@param scene_a  The scene at weight 0.
-@param scene_b  The scene at weight 1.
-@param weight  `0` is all of `scene_a`, `1` all of `scene_b`. Values outside are limited to that range.
-@param fade_ms  How many milliseconds it takes to get to the mix, `0` (the default) at once. About a frame keeps a crossfade smooth.
+@param sceneA  The scene at weight 0.
+@param sceneB  The scene at weight 1.
+@param weight  `0` is all of `sceneA`, `1` all of `sceneB`. Values outside are limited to that range.
+@param fadeMilliseconds  How many milliseconds it takes to get to the mix, `0` (the default) at once. About a frame keeps a crossfade smooth.
 @gap A value that only one scene holds is mixed with its default: `1` for a bus volume, what [CreateListener](CreateListener) was given for rolloff, doppler and distance (1 without a listener), 340 for the speed of sound and 0 for the radius.

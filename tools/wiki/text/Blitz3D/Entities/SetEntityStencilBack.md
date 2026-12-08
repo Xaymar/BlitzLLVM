@@ -7,7 +7,7 @@ The numbers of the comparison and the operations are the ones of [SetEntityStenc
 @param entity  Entity handle.
 @param compare  The comparison, from 0 to 7.
 @param fail  The operation when the comparison fails, from 0 to 7. Default 0 (keep).
-@param depth_fail  The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep).
+@param depthFail  The operation when the comparison holds and the depth test fails, from 0 to 7. Default 0 (keep).
 @param pass  The operation when both hold, from 0 to 7. Default 0 (keep).
 
 ```blitzbasic

@@ -28,7 +28,7 @@ WaitKey
 ```
 
 ![LoadFont](media/fonts/loadfont.webp)
-@param fontname   The name of the font, such as "Arial".
+@param name   The name of the font, such as "Arial".
 @param height     The height of a character in pixels. Defaults to 12.
 @param bold       True for a bold font. Defaults to False.
 @param italic     True for an italic font. Defaults to False.
