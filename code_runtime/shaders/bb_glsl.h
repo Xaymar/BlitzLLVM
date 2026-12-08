@@ -34,6 +34,9 @@
 #define asfloat uintBitsToFloat
 // Rounding with halfway cases to even (round in HLSL; round in GLSL may go either way).
 #define BB_ROUND_EVEN(x) roundEven(x)
+// Two floats as halves in the low and high 16 bits of a uint, and back.
+#define BB_PACK_HALF2(v) packHalf2x16(v)
+#define BB_UNPACK_HALF2(u) unpackHalf2x16(u)
 
 // A constant of the shader.
 #define BB_CONST const
