@@ -20,6 +20,7 @@ CameraClsColor camera, 0, 0, 0
 AmbientLight 0, 0, 0
 cube = CreateCube()
 PositionEntity cube, 0, 0, 5
+holder = CreatePivot()
 
 ; Eight dim white lights, then a red one. They all shine along +Z, onto the side of the cube that faces the camera.
 Dim lights(8)
@@ -51,6 +52,22 @@ RenderWorld
 c = ReadPixel(32, 32, BackBuffer())
 Check "child light first: red", (c Shr 16) And 255, 140
 Check "child light first: blue", c And 255, 240
+
+; A light below a hidden pivot is not in the tree, so it takes no place. Once the pivot, which was made before the other lights, is
+; shown, its light comes first.
+FreeEntity child
+HideEntity holder
+under = CreateLight(1, holder)
+LightColor under, 0, 0, 100
+RenderWorld
+c = ReadPixel(32, 32, BackBuffer())
+Check "light below a hidden pivot: red", (c Shr 16) And 255, 160
+Check "light below a hidden pivot: blue", c And 255, 160
+ShowEntity holder
+RenderWorld
+c = ReadPixel(32, 32, BackBuffer())
+Check "light below a shown pivot first: red", (c Shr 16) And 255, 140
+Check "light below a shown pivot first: blue", c And 255, 240
 
 EndGraphics
 Done "blitz3d_compatibility_eight_lights_pixels"
