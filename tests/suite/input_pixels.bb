@@ -99,12 +99,13 @@ FlushKeys
 SetEnv "BLITZLLVM_TEST_EVENTS", "tabc,k28"
 line$ = Input$(">")
 CheckS "Input returns what was typed", line$, "abc"
-CheckTrue "Input draws the prompt in the window", Lit(0, 8, 8, 8) > 3
-CheckTrue "Input draws the text in the window", Lit(8, 8, 24, 8) > 10
+h = FontHeight()
+CheckTrue "Input draws the prompt in the window", Lit(0, 8, 8, h) > 3
+CheckTrue "Input draws the text in the window", Lit(8, 8, 24, h) > 10
 Check "Input leaves the line above", Lit(0, 0, 160, 8), 0
-Check "Input goes to the next line", Lit(0, 16, 160, 8), 0
+Check "Input goes to the next line", Lit(0, 8 + h, 160, h), 0
 Print "Z"
-CheckTrue "Print goes on below the input", Lit(0, 16, 8, 8) > 3
+CheckTrue "Print goes on below the input", Lit(0, 8 + h, 8, h) > 3
 
 ; The cursor keys, Home, End, Backspace, Delete and Escape edit the line.
 SetEnv "BLITZLLVM_TEST_EVENTS", "tabcd,k203,k203,tX,k14,k211,k28"
@@ -116,14 +117,14 @@ CheckS "Input Escape clears the line", Input$(""), "word"
 SetEnv "BLITZLLVM_TEST_EVENTS", "k28"
 CheckS "Input of nothing", Input$("Name? "), ""
 
-; Input scrolls the window like Print when the line is at the bottom.
+; Input scrolls the window like Print when the line is at the bottom, and Print after it scrolls once more.
 ClsColor 0, 0, 0
 Cls
 Locate 0, 112
 SetEnv "BLITZLLVM_TEST_EVENTS", "tX,k28"
 CheckS "Input at the bottom", Input$(""), "X"
 Print "Y"
-CheckTrue "Input at the bottom keeps its line", Lit(0, 104, 8, 8) > 3
+CheckTrue "Input at the bottom keeps its line", Lit(0, GraphicsHeight() - 2 * h, 8, h) > 3
 SetBuffer BackBuffer()
 
 ; RawInput: unaccelerated movement and the fractions of the wheel, with rX:Y moving the mouse and fN turning the wheel by N tenths.
