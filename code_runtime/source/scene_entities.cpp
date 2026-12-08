@@ -320,6 +320,9 @@ namespace bb::scene {
 		if (e->loading) {
 			destroy_model_load(e->loading, handle);
 		}
+		if (e->pose_linked) {
+			pose_link_drop(handle);
+		}
 		if (e->anim) {
 			destroy_animation(e->anim);
 		}
@@ -423,6 +426,7 @@ namespace bb::scene {
 		copy.pending_keys = nullptr;
 		copy.loading      = nullptr; // The copy of a model that came from a loader thread owns no part of that.
 		copy.unresolved   = false;
+		copy.pose_linked  = false; // The copy of an animated model has an animation of its own, which links its nodes.
 		if (copy_was.size == 1) {
 			copy.hidden = false; // The copy of a hidden model, which is how programs keep their templates, can be seen.
 		}
@@ -520,6 +524,9 @@ void bb::pick_count_add(int handle, int delta)
 			break;
 		}
 		e->pick_count = uint32_t(int(e->pick_count) + delta);
+		if (e->pose_linked) {
+			pose_link_epoch++; // A bone that can now be picked, or has something below it that can, is written right away again.
+		}
 		h             = e->parent;
 	}
 }
@@ -588,14 +595,22 @@ bb::entity* bb::get_entity_raw(int handle)
 bb::entity* bb::get_entity(int handle)
 {
 	entity* e = get_entity_raw(handle);
-	if (e && e->unresolved) {
-		resolve_model(handle, *e);
+	if (e && (e->unresolved || e->pose_linked)) [[unlikely]] {
+		if (e->unresolved) {
+			resolve_model(handle, *e);
+		}
+		if (e->pose_linked) {
+			pose_link_sync(handle, *e);
+		}
 	}
 	return e;
 }
 
 void bb::set_entity_kind(int handle, int kind)
 {
+	if (entities[uint32_t(handle) - 1]->pose_linked) {
+		pose_link_epoch++; // Only pivots are linked.
+	}
 	grid_kind_changed(handle, entities[uint32_t(handle) - 1]->kind, kind);
 	kind_list_remove(handle, entities[uint32_t(handle) - 1]->kind);
 	kind_list_add(handle, kind);

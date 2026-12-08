@@ -151,14 +151,97 @@ namespace bb {
 		destroy_node(n);
 	}
 
+	uint32_t pose_link_epoch = 1;
+
+	// For each entity handle with pose_linked: the animation and node it is, and the pose_serial of the pose it last got.
+	struct pose_link {
+		animation* anim   = nullptr;
+		uint32_t   node   = 0;
+		uint32_t   serial = 0;
+	};
+	static buffer<pose_link> pose_links;
+
+	// Writes the pose of a node into its entity: only what the animation moves, like apply_pose does for a node that is not lazy.
+	static void write_node_pose(anim_node const& n, node_pose const& p, entity& e)
+	{
+		if (n.pos_keys.size) {
+			e.position = p.pos;
+		}
+		if (n.scale_keys.size) {
+			e.scale = p.scale;
+		}
+		if (n.rot_keys.size) {
+			e.rotation = turn::normalized(p.rot);
+		}
+	}
+
+	void pose_link_sync(int handle, entity& e)
+	{
+		uint32_t index = uint32_t(handle) - 1;
+		if ((index >= pose_links.size) || !pose_links[index].anim) {
+			e.pose_linked = false;
+			return;
+		}
+		pose_link&  l = pose_links[index];
+		animation&  a = *l.anim;
+		if ((l.serial == a.pose_serial) || (l.node >= a.pose.size)) {
+			return;
+		}
+		l.serial = a.pose_serial;
+		write_node_pose(*a.nodes[l.node], a.pose[l.node], e);
+	}
+
+	void pose_link_drop(int handle)
+	{
+		uint32_t index = uint32_t(handle) - 1;
+		if (index < pose_links.size) {
+			pose_links[index] = pose_link();
+		}
+		pose_link_epoch++;
+	}
+
+	// Whether an entity is linked to this node of this animation.
+	static bool linked_to(animation const& a, uint32_t node, int handle)
+	{
+		uint32_t index = uint32_t(handle) - 1;
+		return (index < pose_links.size) && (pose_links[index].anim == &a) && (pose_links[index].node == node);
+	}
+
+	// Makes an entity a lazy node: from now on it gets the pose of the node when it is read.
+	static void link_node(animation& a, uint32_t node, int handle, entity& e)
+	{
+		uint32_t index = uint32_t(handle) - 1;
+		while (pose_links.size <= index) {
+			pose_links.push(pose_link());
+		}
+		pose_links[index] = { &a, node, 0 };
+		e.pose_linked     = true;
+	}
+
+	// Writes the last pose into an entity that stops being a lazy node, so it is where the animation put it.
+	static void unlink_node(int handle, entity& e)
+	{
+		pose_link_sync(handle, e);
+		pose_links[uint32_t(handle) - 1] = pose_link();
+		e.pose_linked = false;
+	}
+
 	void destroy_animation(animation* a)
 	{
+		for (uint32_t i = 0; i < a->nodes.size; i++) {
+			int     handle = a->nodes[i]->handle;
+			entity* e      = a->nodes[i]->lazy ? get_entity_raw(handle) : nullptr;
+			if (e && e->pose_linked && linked_to(*a, i, handle)) {
+				unlink_node(handle, *e);
+			}
+		}
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
 			destroy_node(a->nodes[i]);
 		}
 		a->nodes.release();
 		a->sequences.release();
 		a->trans_from.release();
+		a->pose.release();
 		delete a;
 	}
 
@@ -515,9 +598,36 @@ namespace bb::anim {
 
 	// Puts everything in a model where it belongs at a frame. The vertices of skinned meshes get the bone matrices of the pose, and are
 	// moved by them when something reads them (pose_pending_vertices).
+	// Decides again which nodes of an animation are lazy, after something changed for one of their entities (pose_link_epoch). A
+	// node is lazy if its entity is a pivot below the top that collides with nothing and has nothing in its tree that can be picked:
+	// what the picks, the collisions and the renderer read without get_entity then never depends on where it is.
+	static void link_nodes(animation& a)
+	{
+		a.link_epoch = pose_link_epoch;
+		for (uint32_t i = 0; i < a.nodes.size; i++) {
+			anim_node& n = *a.nodes[i];
+			entity*    e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
+			bool       want = e && (i > 0) && (e->kind == PIVOT) && !e->pick_count && !e->coll_type && !e->unresolved;
+			bool       mine = e && e->pose_linked && linked_to(a, i, n.handle);
+			if (want && !mine && !e->pose_linked) {
+				link_node(a, i, n.handle, *e);
+				mine = true;
+			} else if (!want && mine) {
+				unlink_node(n.handle, *e);
+				mine = false;
+			}
+			n.lazy = mine;
+		}
+	}
+
 	void apply_pose(animation& a, float frame)
 	{
 		uint32_t count = a.nodes.size;
+		if (a.link_epoch != pose_link_epoch) {
+			link_nodes(a);
+		}
+		a.pose.reserve(count);
+		a.pose.size = count;
 		matrix4x4* models    = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 		bool       any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
@@ -529,7 +639,14 @@ namespace bb::anim {
 			matrix4x4 local = compose(p.pos, p.scale, p.rot);
 			models[i]       = (n.parent >= 0) ? models[n.parent] * local : local;
 			any_bones = any_bones || n.is_bone;
+			a.pose[i] = p;
 
+			if (n.lazy) {
+				// Its entity gets the pose when it is read (pose_link_sync). Nothing that can be picked is below it, and the grid only
+				// counts it as moved, which does not read the entity.
+				entity_moved_unpicked(n.handle);
+				continue;
+			}
 			// The first node is where the whole model is placed, which belongs to the program and not to the animation.
 			entity* e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
 			if (e) {
@@ -540,17 +657,11 @@ namespace bb::anim {
 				} else {
 					entity_moved_unpicked(n.handle);
 				}
-				if (n.pos_keys.size) {
-					e->position = p.pos;
-				}
-				if (n.scale_keys.size) {
-					e->scale = p.scale;
-				}
-				if (n.rot_keys.size) {
-					e->rotation = turn::normalized(p.rot);
-				}
+				write_node_pose(n, p, *e);
 			}
 		}
+		// A new pose for the lazy nodes: never 0, which a new link starts with.
+		a.pose_serial = (a.pose_serial + 1) ? (a.pose_serial + 1) : 1;
 
 		if (any_bones) {
 			// Bone matrices: from the bind pose to now.

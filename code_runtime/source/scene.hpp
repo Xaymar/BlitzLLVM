@@ -488,6 +488,9 @@ namespace bb {
 		bool        hidden = false;
 		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
 		bool        captured = false; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
+		// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
+		// get_entity writes the last pose into it when something reads it (see pose_link_sync). In the byte before children.
+		bool        pose_linked = false;
 		int         children = 0; // How many entities have this one as their parent.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
@@ -600,6 +603,13 @@ namespace bb {
 	entity*      get_entity_raw(int handle);
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (b3d.cpp). */
 	void         resolve_model(int handle, entity& e);
+	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (animation.cpp). */
+	void         pose_link_sync(int handle, entity& e);
+	/** An entity with pose_linked is freed: its animation forgets it (animation.cpp). */
+	void         pose_link_drop(int handle);
+	/** Changes whenever something that decides which nodes of an animation are written only when read (pose_linked) changes for an
+	    entity that is one: it can be picked, collides, changed its kind or was freed. Then every animation looks at its nodes again. */
+	extern uint32_t pose_link_epoch;
 	/** Builds one model that is done being parsed, if there is one. */
 	bool         models_pump_one();
 	void         destroy_model_load(model_load* l, int handle);
