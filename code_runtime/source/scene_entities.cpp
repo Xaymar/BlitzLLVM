@@ -202,6 +202,7 @@ namespace bb::scene {
 		s->second.release();
 		s->indices.release();
 		s->long_triangles.release();
+		s->long_edges_from.release();
 		delete s;
 	}
 

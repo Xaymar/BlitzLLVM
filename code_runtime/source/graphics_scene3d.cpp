@@ -2581,17 +2581,42 @@ namespace bb::gfx {
 	constexpr float clip_band       = 3.0f;  // How many times the size of the picture the cut view is.
 	constexpr float clip_reach      = 32.0f; // The longest a piece can be, in times its distance to the camera.
 
+	// How far the vertices of a surface moved at most since long_edges_from was taken: one pass over the positions, in order, which costs
+	// much less than looking at every triangle (three indices and three vertices from anywhere for each).
+	static float surface_moved_since(bb::surface const& s)
+	{
+		float const*        from = s.long_edges_from.data;
+		bb::vertex3d const* v    = s.vertices.data;
+		float               most = 0;
+		for (uint32_t i = 0, n = s.vertices.size; i < n; i++) {
+			float dx = v[i].x - from[i * 3 + 0], dy = v[i].y - from[i * 3 + 1], dz = v[i].z - from[i * 3 + 2];
+			most     = std::max(most, dx * dx + dy * dy + dz * dz);
+		}
+		return sqrtf(most);
+	}
+
 	// Whether a surface has triangles with long edges, and which they are. Only they can need cutting, so the work per frame is
 	// only for them and not for every triangle of the surface. Kept until the geometry changes.
+	// When only the vertices moved (VertexCoords, the triangles stayed), an edge is at most the longest edge of the last look plus how far
+	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
 	static bool surface_has_long_edges(bb::surface& s)
 	{
-		if (s.long_edges_version == bb::geometry_version(s)) {
+		const uint32_t version = bb::geometry_version(s);
+		if (s.long_edges_version == version) {
 			return s.long_edges;
 		}
-		s.long_edges_version = bb::geometry_version(s);
-		s.long_edges         = false;
+		const uint32_t vertices     = bb::vertex_version(s);
+		const bool     only_moved   = (s.long_edges_version != 0xFFFFFFFFu) && (version - s.long_edges_version == vertices - s.long_edges_vertices);
+		const bool     have_from    = only_moved && !s.long_edges && (s.long_edges_from.size == s.vertices.size * 3);
+		s.long_edges_version        = version;
+		s.long_edges_vertices       = vertices;
+		if (have_from && (s.long_edges_longest + 2.0f * surface_moved_since(s) < clip_edge_limit * 0.999f)) {
+			return false; // long_edges stays false, long_triangles stays empty.
+		}
+		s.long_edges = false;
 		s.long_triangles.clear();
-		const float limit = clip_edge_limit * clip_edge_limit;
+		const float limit    = clip_edge_limit * clip_edge_limit;
+		float       all_most = 0;
 		for (uint32_t i = 0; i + 2 < s.indices.size; i += 3) {
 			uint32_t ids[3] = { s.indices[i], s.indices[i + 1], s.indices[i + 2] };
 			if ((ids[0] >= s.vertices.size) || (ids[1] >= s.vertices.size) || (ids[2] >= s.vertices.size)) {
@@ -2603,6 +2628,7 @@ namespace bb::gfx {
 				float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
 				longest  = std::max(longest, dx * dx + dy * dy + dz * dz);
 			}
+			all_most = std::max(all_most, longest);
 			if (longest > limit) {
 				bb::vertex3d const &a = s.vertices[ids[0]], &b = s.vertices[ids[1]], &c = s.vertices[ids[2]];
 				bb::long_triangle   entry = { i, { (a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f }, sqrtf(longest) };
@@ -2610,6 +2636,20 @@ namespace bb::gfx {
 			}
 		}
 		s.long_edges = s.long_triangles.size > 0;
+		// Where the vertices are now is kept only for a surface whose vertices were moved (a mesh that is never changed never pays for the copy)
+		// and that has no long edge (with one, every triangle is looked at anyway).
+		if (only_moved && !s.long_edges) {
+			s.long_edges_longest = sqrtf(all_most);
+			s.long_edges_from.reserve(s.vertices.size * 3);
+			s.long_edges_from.size = s.vertices.size * 3;
+			for (uint32_t i = 0; i < s.vertices.size; i++) {
+				s.long_edges_from[i * 3 + 0] = s.vertices[i].x;
+				s.long_edges_from[i * 3 + 1] = s.vertices[i].y;
+				s.long_edges_from[i * 3 + 2] = s.vertices[i].z;
+			}
+		} else if (!only_moved) {
+			s.long_edges_from.release();
+		}
 		return s.long_edges;
 	}
 
