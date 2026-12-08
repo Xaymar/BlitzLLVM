@@ -196,7 +196,7 @@ namespace bb {
 		return tracks->tracks.back();
 	}
 
-	void set_weightKey(weight_track& track, float frame, float value)
+	void set_weight_key(weight_track& track, float frame, float value)
 	{
 		auto at = std::lower_bound(track.keys.begin(), track.keys.end(), frame, [](key1 const& k, float f) { return k.frame < f; });
 		if ((at != track.keys.end()) && (at->frame == frame)) {
@@ -1130,7 +1130,7 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 					first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
 				}
 				if (first) {
-					set_weightKey(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
+					set_weight_key(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
 				}
 			}
 		}
@@ -1191,7 +1191,7 @@ namespace {
 			weight_track const& from = keys.weights->tracks[t];
 			weight_track&       into = weight_track_of(n.weights, from.name.c_str());
 			for (key1 k : from.keys) {
-				set_weightKey(into, k.frame + offset, k.v);
+				set_weight_key(into, k.frame + offset, k.v);
 			}
 		}
 		destroy_pending_keys(e->pending_keys);

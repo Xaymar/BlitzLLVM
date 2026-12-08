@@ -134,11 +134,11 @@ namespace bb::models {
 		buffer<float>          skin_weight; // 8 for each vertex
 		// Blend shapes (morph targets of glTF): for each shape its name, its weight when nothing animates it, and how far it moves the
 		// position and the normal of each vertex of the node (zero for those it does not move; normal empty if it moves no normal).
-		// weightKeys: how the weights change over time, a track for each shape (empty for none).
+		// weight_keys: how the weights change over time, a track for each shape (empty for none).
 		std::vector<std::string>          morph_names;
 		std::vector<float>                morph_weights;
 		std::vector<std::vector<vector3>> morph_position, morph_normal;
-		std::vector<std::vector<key1>>    weightKeys;
+		std::vector<std::vector<key1>>    weight_keys;
 	};
 
 	struct model {
