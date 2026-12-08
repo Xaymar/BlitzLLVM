@@ -55,6 +55,27 @@ int32_t bb_read_whole_file(const char* path, bb_mapped_file* out);
 // Closes what bb_map_file or bb_read_whole_file opened. An empty (zeroed) bb_mapped_file is fine.
 void bb_unmap_file(bb_mapped_file* file);
 
+// Writing a whole file whose size is known before it is written. Files of BB_MAPPED_FILE_MIN_SIZE and more are mapped: what is put into
+// data goes into the system's file cache without a copy of its own, and the system writes it to the disk when it suits it (as it does
+// with any write). Smaller files, and files where the mapping or reserving the room fails, are collected in memory and written by
+// bb_finish_write, so a full disk is an error and never a crash.
+typedef struct bb_mapped_write {
+	uint8_t* data; // Where the bytes of the file go, size of them. Never null for a write that has begun (one byte for an empty file).
+	size_t   size;
+	void*    base;
+	int32_t  kind; // BB_MAPPED_NONE, BB_MAPPED_VIEW or BB_MAPPED_HEAP.
+	intptr_t file; // The open file (a HANDLE or a descriptor).
+} bb_mapped_write;
+
+// Creates the file at a path of this system, or empties it, for size bytes. 1 if it could be made, 0 if not; out is then empty.
+int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out);
+
+// Closes a write that bb_begin_write began. 1 if all of it was written. An empty (zeroed) bb_mapped_write gives 0.
+int32_t bb_finish_write(bb_mapped_write* write);
+
+// Writes data to a new (or emptied) file at a path of this system, through bb_begin_write. 1 if all of it was written.
+int32_t bb_write_whole_file(const char* path, const void* data, size_t size);
+
 #ifdef __cplusplus
 }
 
