@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 #include "path.h"
+#include "system_names.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
@@ -176,7 +177,7 @@ namespace {
 
 	bool exists(const char* path)
 	{
-		FILE* f = fopen(bb_native_path(path), "rb");
+		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (f) {
 			fclose(f);
 			return true;
@@ -361,7 +362,7 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 	if (parent && !get_entity(parent)) {
 		bb_runtime_error("LoadBSP: the parent does not exist.");
 	}
-	FILE* f = file ? fopen(bb_native_path(file), "rb") : nullptr;
+	FILE* f = file ? bb_name_fopen(bb_native_path(file), "rb") : nullptr;
 	if (!f) {
 		return 0;
 	}

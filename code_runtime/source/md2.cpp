@@ -24,6 +24,7 @@
 
 #include <unordered_map>
 #include "path.h"
+#include "system_names.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -409,7 +410,7 @@ namespace {
 
 	md2_data* read_md2(const char* path)
 	{
-		FILE* f = fopen(bb_native_path(path), "rb");
+		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (!f) {
 			return nullptr;
 		}

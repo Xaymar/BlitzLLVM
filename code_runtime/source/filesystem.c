@@ -15,6 +15,7 @@
 
 #include "files_internal.h"
 #include "memory.h"
+#include "system_names.h"
 #include "text_1252.h"
 
 // File system
@@ -22,24 +23,17 @@
 // 0 if there is nothing, 1 for files and 2 for directories.
 int32_t bb_file_type(const char* path)
 {
-	char*       real = bb_path(path);
-	struct stat info;
-	int32_t     result = 0;
-	if (stat(real, &info) == 0) {
-		result = (info.st_mode & S_IFDIR) ? 2 : 1;
-	}
+	char*   real   = bb_path(path);
+	int32_t result = bb_name_type(real, NULL);
 	bb_free(real);
 	return result;
 }
 
 int32_t bb_file_size(const char* path)
 {
-	char*       real = bb_path(path);
-	struct stat info;
-	int32_t     result = 0;
-	if ((stat(real, &info) == 0) && !(info.st_mode & S_IFDIR)) {
-		result = (int32_t)info.st_size;
-	}
+	char*   real = bb_path(path);
+	int64_t size = 0;
+	int32_t result = (bb_name_type(real, &size) == 1) ? (int32_t)size : 0;
 	bb_free(real);
 	return result;
 }
@@ -48,8 +42,8 @@ void bb_copy_file(const char* from, const char* to)
 {
 	char* source      = bb_path(from);
 	char* destination = bb_path(to);
-	FILE* in          = fopen(source, "rb");
-	FILE* out         = in ? fopen(destination, "wb") : NULL;
+	FILE* in          = bb_name_fopen(source, "rb");
+	FILE* out         = in ? bb_name_fopen(destination, "wb") : NULL;
 	if (in && out) {
 		char   buffer[8192];
 		size_t got;
@@ -70,17 +64,13 @@ void bb_copy_file(const char* from, const char* to)
 void bb_delete_file(const char* path)
 {
 	char* real = bb_path(path);
-	remove(real);
+	bb_name_remove(real);
 	bb_free(real);
 }
 
 static void bb_make_one_dir(const char* real)
 {
-#if defined(_WIN32)
-	_mkdir(real);
-#else
-	mkdir(real, 0777);
-#endif
+	bb_name_mkdir(real);
 }
 
 static int bb_is_dir_separator(char c)
@@ -115,36 +105,33 @@ void bb_create_dir(const char* path, int32_t recursive)
 void bb_delete_dir(const char* path)
 {
 	char* real = bb_path(path);
-#if defined(_WIN32)
-	_rmdir(real);
-#else
-	rmdir(real);
-#endif
+	bb_name_rmdir(real);
 	bb_free(real);
 }
 
 const char* bb_current_dir(void)
 {
-	char buffer[4096];
 #if defined(_WIN32)
 	const char separator = '\\';
-	if (!_getcwd(buffer, sizeof(buffer))) {
-		return bb_copy("", 0);
-	}
 #else
 	const char separator = '/';
-	if (!getcwd(buffer, sizeof(buffer))) {
+#endif
+	char* current = bb_name_getcwd();
+	if (!current) {
 		return bb_copy("", 0);
 	}
-#endif
-	size_t len = strlen(buffer);
-	if (len + 2 < sizeof(buffer) && len && (buffer[len - 1] != separator)) {
+	size_t len    = strlen(current);
+	char*  buffer = (char*)bb_malloc_or_fail(len + 2);
+	memcpy(buffer, current, len);
+	bb_free(current);
+	if (len && (buffer[len - 1] != separator)) {
 		buffer[len++] = separator;
-		buffer[len]   = 0;
 	}
+	buffer[len]        = 0;
 	char*       name   = bb_system_to_program(buffer, len); // As the program knows names.
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
+	bb_free(buffer);
 	return result;
 }
 
@@ -183,56 +170,24 @@ void bb_shader_cache_folder(const char* path)
 void bb_change_dir(const char* path)
 {
 	char* real = bb_path(path);
-#if defined(_WIN32)
-	_chdir(real);
-#else
-	if (chdir(real) != 0) {
+	if (bb_name_chdir(real) != 0) {
 		// Nothing to do, like in Blitz.
 	}
-#endif
 	bb_free(real);
 }
 
 // Directories are listed one name at a time, starting with "." and "..", like Blitz does.
-#if defined(_WIN32)
-// windows.h comes with files_internal.h.
-typedef WIN32_FIND_DATAA bb_find_data;
-#endif
-
 int32_t bb_read_dir(const char* path)
 {
 	bb_stream stream;
 	memset(&stream, 0, sizeof(stream));
-	stream.kind = BB_STREAM_DIR;
-	char* real  = bb_path(path);
-#if defined(_WIN32)
-	size_t len     = strlen(real);
-	char*  pattern = (char*)bb_malloc(len + 3);
-	memcpy(pattern, real, len);
-	if (len && (real[len - 1] != '/') && (real[len - 1] != '\\')) {
-		pattern[len++] = '\\';
-	}
-	pattern[len++] = '*';
-	pattern[len]   = 0;
-	bb_find_data* data = (bb_find_data*)bb_calloc(1, sizeof(bb_find_data));
-	void*         find = FindFirstFileA(pattern, data);
-	bb_free(pattern);
+	stream.kind       = BB_STREAM_DIR;
+	char* real        = bb_path(path);
+	stream.dir_handle = bb_name_dir_open(real);
 	bb_free(real);
-	if (find == (void*)(intptr_t)-1) {
-		bb_free(data);
+	if (!stream.dir_handle) {
 		return 0;
 	}
-	stream.dir_handle = find;
-	stream.dir_data   = data;
-	stream.dir_first  = 1;
-#else
-	DIR* dir = opendir(real);
-	bb_free(real);
-	if (!dir) {
-		return 0;
-	}
-	stream.dir_handle = dir;
-#endif
 	return bb_stream_add(stream);
 }
 
@@ -245,20 +200,13 @@ static char* bb_dir_advance(bb_stream* stream)
 		stream->user = NULL;
 		return name;
 	}
-#if defined(_WIN32)
-	bb_find_data* data = (bb_find_data*)stream->dir_data;
-	if (stream->dir_first) {
-		stream->dir_first = 0;
-		return bb_system_to_program(data->cFileName, strlen(data->cFileName)); // As the program knows names.
+	char* entry = bb_name_dir_next((bb_name_dir*)stream->dir_handle);
+	if (!entry) {
+		return NULL;
 	}
-	if (FindNextFileA(stream->dir_handle, data)) {
-		return bb_system_to_program(data->cFileName, strlen(data->cFileName));
-	}
-	return NULL;
-#else
-	struct dirent* entry = readdir((DIR*)stream->dir_handle);
-	return entry ? bb_system_to_program(entry->d_name, strlen(entry->d_name)) : NULL; // As the program knows names.
-#endif
+	char* name = bb_system_to_program(entry, strlen(entry)); // As the program knows names.
+	bb_free(entry);
+	return name;
 }
 
 const char* bb_next_file(int32_t handle)
@@ -293,12 +241,7 @@ void bb_close_dir(int32_t handle)
 {
 	bb_stream* stream = bb_stream_get(handle, "CloseDir");
 	bb_free(stream->user);
-#if defined(_WIN32)
-	FindClose(stream->dir_handle);
-	bb_free(stream->dir_data);
-#else
-	closedir((DIR*)stream->dir_handle);
-#endif
+	bb_name_dir_close((bb_name_dir*)stream->dir_handle);
 	bb_stream_remove(handle);
 }
 
