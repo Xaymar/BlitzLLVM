@@ -684,7 +684,7 @@ space layers (switched off once it hides them) while the glow stays on the horiz
 the ground streams in as a quadtree of chunks (82 km across, eleven levels down to 80 m, skirts against cracks, a budget of chunks built
 per frame), eight layers of clouds (one plain, the others thinned by noise further out, as Stranded 2.5 fakes volumetric clouds), heat
 on the hull.
-| `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks (in full detail only within 70 m, coarse farther out),
+| `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks (in full detail within 70 m, coarse to 180 m, cards farther out),
 cards of trees further out, grass and flowers under the ship; vapour trails off the wing tips.
 | `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 320 m (far and near levels of detail): towers of tiers and
 podiums, arcologies a kilometre high, neon bands and signs, lit windows, searchlights, smog, hover traffic on sky lanes and walkers on
@@ -713,7 +713,7 @@ python3 benchmarks/space.py --segments flyover,city --profile --hide near-trees 
 ----
 
 It takes the options of `rpg.py`, and `--hide` leaves parts out (`smog`, `search`, `walkers`, `cars`, `signs`, `near`, `city`,
-`near-trees` (the modelled trees of the two finest levels), `bushes` (and rocks), `far-forest` (the tree cards farther out), `grass`, `clouds`,
+`near-trees` (the trees of the finest level, modelled or as cards), `bushes` (and rocks), `far-forest` (the tree cards farther out), `grass`, `clouds`,
 `sea`, `trails`) to find out what a slow frame is spending its time on. A segment that follows the one before it in the run gets no warmup, as the flight goes on
 seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
 it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `OR_GPU`, `TE_*`, `CT_*` and `TR_CPU` (dust).

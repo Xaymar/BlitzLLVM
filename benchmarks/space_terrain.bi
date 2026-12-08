@@ -22,7 +22,7 @@ Const TE_CITYX# = 12000.0, TE_CITYZ# = 0.0, TE_CITYR# = 2200.0, TE_CITYH# = 260.
 Const TE_WAVESIZE# = 2400.0
 
 Global te_on, te_root.TeNode, te_detail, te_macro, te_water, te_wave, te_wavesurf, te_waven, te_wavesteps
-Global te_built, te_freed, te_live, te_shown, te_budget#, te_split#, te_tris, te_near#, te_fulltrees
+Global te_built, te_freed, te_live, te_shown, te_budget#, te_split#, te_tris, te_near#, te_fulltrees, te_cardd#, te_modelchunks
 Global te_clouds, te_heat.JourneyPs, te_trees, te_cards, te_grass, te_scatter, te_bladetex, te_cardtex, te_frame
 Dim TeH#(TE_GRID + 2, TE_GRID + 2)
 Dim TeTree(4, 1)
@@ -31,6 +31,7 @@ Type TeNode
 	Field x0#, z0#, size#, level
 	Field mesh, built, shown
 	Field nearp, farp, nearon         ; finest chunks: the trees in full and coarse detail (one shown per tree), whether any is in full
+	Field cardm, carded               ; finest chunks: the trees as cards, whether those are drawn instead of the models
 	Field c0.TeNode, c1.TeNode, c2.TeNode, c3.TeNode
 	Field used
 End Type
@@ -181,6 +182,7 @@ Function TerrainCreate()
 	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_split = 2.2 * Sqr(JourneyDetail * TE_GPU)
 	te_near = 70 * Sqr(JourneyDetail * TE_GPU)
+	te_cardd = 180 * Sqr(JourneyDetail * TE_GPU)
 	te_scatter = Int(60 * JourneyDetail * TE_GPU) + 2
 	te_built = 0 : te_freed = 0 : te_trees = 0 : te_cards = 0 : te_grass = 0 : te_wavesteps = 0 : te_frame = 0
 End Function
@@ -265,15 +267,15 @@ Function TeBuild(n.TeNode)
 	te_tris = te_tris + CountTriangles(s)
 	saved = BenchState
 	BenchSeedRnd Int(n\x0 * 3.1 + n\z0 * 7.7) Xor (4242 + n\level)
-	If n\level >= TE_LEVELS - 1 Then
-		; Trees in the forests, bushes and rocks in the meadows (modelled, from their own seed).
-		lod = TE_LEVELS - n\level
-		count = te_scatter * (1 + lod * 3)
-		; On the finest chunks every tree is there in both details: the coarse one shown, the full one only near the camera (TeTreeLod).
-		If lod = 0 Then
-			n\nearp = CreatePivot(n\mesh) : n\farp = CreatePivot(n\mesh) : n\nearon = False
-		EndIf
-		For t = 1 To count
+	If n\level = TE_LEVELS Then
+		; Trees in the forests, bushes and rocks in the meadows (modelled, from their own seed), on the finest chunks only. Every tree is
+		; there three ways: coarse (shown), full (only near the camera) and as a card in one mesh for the whole chunk, drawn instead of
+		; the models while the chunk is farther out (TeTreeLod): even coarse, thousands of modelled trees drew hundreds of millions of
+		; triangles a frame.
+		n\nearp = CreatePivot(n\mesh) : n\farp = CreatePivot(n\mesh) : n\nearon = False
+		n\cardm = CreateMesh(n\mesh)
+		cs = CreateSurface(n\cardm)
+		For t = 1 To te_scatter
 			x# = n\x0 + BenchRnd(0, n\size) : z# = n\z0 + BenchRnd(0, n\size)
 			h# = TeHeight(x, z)
 			dx# = x - TE_CITYX : dz# = z - TE_CITYZ
@@ -289,23 +291,23 @@ Function TeBuild(n.TeNode)
 				If k >= 3 And SpHidden("bushes") Then k = -1
 				If k >= 0 Then
 					yaw# = BenchRnd(0, 360) : sc# = BenchRnd(0.8, 1.25)
-					If lod = 0 Then
-						e = CopyEntity(TeTree(k, 1), n\farp)
-						f = CopyEntity(TeTree(k, 0), n\nearp)
-						PositionEntity f, x, h - 0.5, z, True
-						TurnEntity f, 0, yaw, 0
-						ScaleEntity f, sc, sc, sc
-					Else
-						e = CopyEntity(TeTree(k, lod), n\mesh)
-					EndIf
-					PositionEntity e, x, h - 0.5, z, True
-					TurnEntity e, 0, yaw, 0
-					ScaleEntity e, sc, sc, sc
+					e = CopyEntity(TeTree(k, 1), n\farp)
+					f = CopyEntity(TeTree(k, 0), n\nearp)
+					For q = 0 To 1
+						If q = 0 Then g = e Else g = f
+						PositionEntity g, x, h - 0.5, z, True
+						TurnEntity g, 0, yaw, 0
+						ScaleEntity g, sc, sc, sc
+					Next
 					ShowEntity e
+					If k < 3 Then TeCross cs, x, h - 1, z, 13 * sc, 22 * sc, yaw, 70, 115, 60
 					te_trees = te_trees + 1
 				EndIf
 			EndIf
 		Next
+		EntityTexture n\cardm, te_cardtex
+		EntityFX n\cardm, 2 + 16
+		HideEntity n\cardm
 	EndIf
 	If n\level = TE_LEVELS Then
 		; Grass, flowering where there is no forest.
@@ -333,7 +335,7 @@ Function TeBuild(n.TeNode)
 		Next
 		EntityTexture fol, te_bladetex
 		EntityFX fol, 2 + 16
-	ElseIf n\level >= TE_LEVELS - 4 And n\level < TE_LEVELS - 1 Then
+	ElseIf n\level >= TE_LEVELS - 4 And n\level < TE_LEVELS Then
 		; Cards of trees: what a forest is from afar (as dense as the trees, fewer on the coarsest level).
 		fol = CreateMesh(n\mesh)
 		fs = CreateSurface(fol)
@@ -538,20 +540,28 @@ Function TerrainUpdate(on)
 	te_clouds = TE_CLOUDLAYERS
 End Function
 
-; The glow of the air heated in front of the ship, while it comes in fast (heat 0 to 1).
-; The trees of the shown finest chunks: in full detail within te_near of the camera, coarse farther out (the full models have up to
-; a hundred thousand triangles; a whole forest of them near the ground drew hundreds of millions per frame).
+; The trees of the shown finest chunks: as cards beyond te_cardd of the camera, modelled nearer, in full detail within te_near (a
+; full model has up to a hundred thousand triangles, a coarse one up to twelve thousand; thousands of them drew hundreds of millions of
+; triangles a frame).
 Function TeTreeLod(cx#, cy#, cz#)
-	te_fulltrees = 0
+	te_fulltrees = 0 : te_modelchunks = 0
 	For n.TeNode = Each TeNode
-		If n\nearp <> 0 Then
+		If n\nearp <> 0 And n\shown Then
 			half# = n\size / 2
 			dx# = Abs(cx - (n\x0 + half)) - half : dz# = Abs(cz - (n\z0 + half)) - half
 			If dx < 0 Then dx = 0
 			If dz < 0 Then dz = 0
 			dy# = cy - TE_TOP
 			If dy < 0 Then dy = 0
-			near = n\shown And dx * dx + dz * dz + dy * dy < te_near * te_near
+			d2# = dx * dx + dz * dz + dy * dy
+			; Cards while far, the models while near.
+			carded = d2 > te_cardd * te_cardd
+			If carded <> n\carded Then
+				If carded Then ShowEntity n\cardm : HideEntity n\farp : HideEntity n\nearp Else HideEntity n\cardm : ShowEntity n\farp : ShowEntity n\nearp
+				n\carded = carded
+			EndIf
+			If carded = False Then te_modelchunks = te_modelchunks + 1
+			near = carded = False And d2 < te_near * te_near
 			If near Then
 				For i = 1 To CountChildren(n\farp)
 					f = GetChild(n\farp, i) : e = GetChild(n\nearp, i)
@@ -573,6 +583,7 @@ Function TeTreeLod(cx#, cy#, cz#)
 	Next
 End Function
 
+; The glow of the air heated in front of the ship, while it comes in fast (heat 0 to 1).
 Function TerrainHeat(heat#)
 	If heat > 0 Then
 		For k = 1 To Int(heat * 12 * JourneyScale * TE_CPU) + 1
@@ -584,7 +595,7 @@ Function TerrainHeat(heat#)
 End Function
 
 Function TerrainResult$()
-	Return " chunks_built=" + te_built + " chunks_freed=" + te_freed + " chunks_shown=" + te_shown + " ground_tris=" + te_tris + " trees=" + te_trees + " full_trees=" + te_fulltrees + " cards=" + te_cards + " grass=" + te_grass + " waves=" + te_wavesteps + " clouds=" + te_clouds
+	Return " chunks_built=" + te_built + " chunks_freed=" + te_freed + " chunks_shown=" + te_shown + " ground_tris=" + te_tris + " trees=" + te_trees + " full_trees=" + te_fulltrees + " model_chunks=" + te_modelchunks + " cards=" + te_cards + " grass=" + te_grass + " waves=" + te_wavesteps + " clouds=" + te_clouds
 End Function
 
 Function TerrainFree()
