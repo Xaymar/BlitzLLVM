@@ -917,6 +917,7 @@ namespace bb::gfx {
 		info.layout                       = vk_layout(desc.layout);
 
 		VkPipeline pipeline;
+		bb::profile_count(bb::PROFILE_PIPELINES);
 		check(vkCreateGraphicsPipelines(vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline), "vkCreateGraphicsPipelines");
 		return pipeline;
 	}
@@ -1695,6 +1696,7 @@ namespace bb::rhi::vulkan {
 		info.stage.pName                 = "main";
 		info.layout                      = gfx::vk_layout(layout);
 		VkPipeline built                 = VK_NULL_HANDLE;
+		bb::profile_count(bb::PROFILE_PIPELINES);
 		gfx::check(vkCreateComputePipelines(gfx::vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &built), "vkCreateComputePipelines");
 		gfx::pipeline_objects[made.id - 1].built[uint32_t(format::undefined)] = { built, false };
 		return made;

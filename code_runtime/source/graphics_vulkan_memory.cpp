@@ -55,6 +55,14 @@ namespace bb::gfx {
 		info.physicalDevice         = vkd.physical;
 		info.device                 = vkd.device;
 		info.pVulkanFunctions       = &functions;
+		// Blocks of memory taken from the driver or given back are counted by the profiling: on some systems the GPU waits for the
+		// operating system to page them in or out before it runs the frame that uses them.
+		static const VmaDeviceMemoryCallbacks memory_callbacks = {
+			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) { bb::profile_count(bb::PROFILE_MEMORY_BLOCKS); },
+			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) { bb::profile_count(bb::PROFILE_MEMORY_FREED); },
+			nullptr,
+		};
+		info.pDeviceMemoryCallbacks = &memory_callbacks;
 		if (g.can_memory_budget) {
 			info.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT; // Usage and budget come from the driver, which sees the other programs too.
 		}

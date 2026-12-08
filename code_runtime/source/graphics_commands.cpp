@@ -346,13 +346,18 @@ namespace bb::gfx {
 		return bb::rhi::combine_texture_groups(frames[current_slot].layer_groups, sources, texture_layer_bindings);
 	}
 
-	// Waits until nothing is using the queue and the swapchain, which is needed before using either.
-	void wait_gpu()
+	// Waits until nothing is using the queue and the swapchain, which is needed before using either. Returns whether anything was still
+	// on its way to or on the GPU.
+	static bool wait_gpu_busy()
 	{
 		if (!gpu_thread) {
-			return;
+			return false;
 		}
 		SDL_LockMutex(gpu_mutex);
+		bool busy = gpu_queue_count || gpu_thread_busy;
+		for (uint32_t i = 0; i < frame_slots; i++) {
+			busy = busy || (frames[i].state != 0); // A frame that was sent and is not known to be done yet.
+		}
 		while (gpu_queue_count || gpu_thread_busy) {
 			SDL_WaitCondition(gpu_cond, gpu_mutex);
 		}
@@ -365,6 +370,14 @@ namespace bb::gfx {
 			finish_slot(i);
 		}
 		gpu_check();
+		return busy;
+	}
+
+	void wait_gpu()
+	{
+		if (wait_gpu_busy()) {
+			bb::profile_count(bb::PROFILE_GPU_DRAINS);
+		}
 	}
 
 	// Waits for everything on the GPU, including what the program did not send itself.
@@ -481,7 +494,8 @@ namespace bb::gfx {
 	// Sends the command buffer and waits for it to be done. Used when the program needs the result.
 	void submit_commands(uint64_t wait, uint64_t signal)
 	{
-		wait_gpu();
+		wait_gpu_busy();
+		bb::profile_count(bb::PROFILE_GPU_DRAINS); // What was recorded is waited for, whether or not the GPU had anything else to do.
 		Uint64 wait_start = BB_PROFILE_NOW();
 		if (!bb::rhi::submit_and_wait(wait, signal)) {
 			// Nothing can be sent to a device that is lost. The graphics are made again where the next frame begins.
