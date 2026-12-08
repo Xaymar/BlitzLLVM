@@ -20,6 +20,6 @@ End Function
 Function Make.Thing(START)
 	Return New Thing ; START is the Const here, not the parameter.
 End Function
-t.Thing = New Thing
-u.Thing = Make(9)
+Local t.Thing = New Thing
+Local u.Thing = Make(9)
 Print t\lives + " " + t\speed + " " + t\name + " " + t\plain + " " + (t\pos <> Null) + " " + t\id + " " + u\lives + " " + u\id
