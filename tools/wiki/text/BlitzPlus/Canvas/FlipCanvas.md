@@ -16,5 +16,5 @@ Repeat
 Until WaitEvent() = $803
 ```
 @param canvas  Handle of a canvas.
-@param verticalWait   1 waits for the display to be ready, 0 shows it right away. Defaults to 1.
-@gap The window of the canvas is drawn and handed to the thread that shows it right away, so a program that never waits for events still shows its canvases. With `verticalWait` 1 the call returns once the window has shown the picture, at the pace of its display, and after a quarter of a second at the latest where the window cannot show anything (it is covered or minimized); with 0 it returns at once, and a canvas flipped faster than the display shows the newest picture. What was drawn stays in the buffer after the flip.
+@param verticalSync   1 waits for the display to be ready, 0 shows it right away. Defaults to 1.
+@gap The window of the canvas is drawn and handed to the thread that shows it right away, so a program that never waits for events still shows its canvases. With `verticalSync` 1 the call returns once the window has shown the picture, at the pace of its display, and after a quarter of a second at the latest where the window cannot show anything (it is covered or minimized); with 0 it returns at once, and a canvas flipped faster than the display shows the newest picture. What was drawn stays in the buffer after the flip.
