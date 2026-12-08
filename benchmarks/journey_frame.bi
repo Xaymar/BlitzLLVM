@@ -52,6 +52,7 @@ Dim JourneySorted#(BenchFrames - 1)
 Dim JourneyUpd#(BenchFrames - 1), JourneyRw#(BenchFrames - 1), JourneyWait#(BenchFrames - 1), JourneyGpu#(BenchFrames - 1)
 Dim JourneyTris#(BenchFrames - 1), JourneyDraws(BenchFrames - 1)
 ; With profiling, what can hold up the GPU per frame: drains, memory blocks taken and given back, pipelines built, vkQueuePresentKHR (ms).
+Dim JourneyVram#(BenchFrames - 1)
 Dim JourneyDrains(BenchFrames - 1), JourneyBlocks(BenchFrames - 1), JourneyFreed(BenchFrames - 1), JourneyPipes(BenchFrames - 1), JourneyPresent#(BenchFrames - 1)
 Global JourneyFrameFile = 0
 Global JourneyScoreLog# = 0
@@ -166,6 +167,7 @@ Function JourneyRunSegment$(segment)
 				JourneyDrains(frame - warmup) = BenchProfile("gpu drains") : JourneyBlocks(frame - warmup) = BenchProfile("memory blocks")
 				JourneyFreed(frame - warmup) = BenchProfile("memory freed") : JourneyPipes(frame - warmup) = BenchProfile("pipelines built")
 				JourneyPresent(frame - warmup) = BenchProfile("vkQueuePresentKHR")
+				JourneyVram(frame - warmup) = Float(AvailVidMem64()) / 1048576.0
 				waiting = waiting + JourneyWait(frame - warmup)
 			EndIf
 		EndIf
@@ -261,6 +263,7 @@ Function JourneyRunSegment$(segment)
 				r$ = r$ + " slow" + k + "_drainsb=" + JourneyDrains(prev) + " slow" + k + "_drains=" + JourneyDrains(worst) + " slow" + k + "_blocksb=" + JourneyBlocks(prev) + " slow" + k + "_blocks=" + JourneyBlocks(worst)
 				r$ = r$ + " slow" + k + "_freedb=" + JourneyFreed(prev) + " slow" + k + "_freed=" + JourneyFreed(worst) + " slow" + k + "_pipesb=" + JourneyPipes(prev) + " slow" + k + "_pipes=" + JourneyPipes(worst)
 				r$ = r$ + " slow" + k + "_presentb=" + JourneyPresent(prev) + " slow" + k + "_present=" + JourneyPresent(worst)
+				r$ = r$ + " slow" + k + "_vramb=" + JourneyVram(prev) + " slow" + k + "_vram=" + JourneyVram(worst)
 			EndIf
 			JourneyTimes(worst) = -1 - JourneyTimes(worst)
 		EndIf
