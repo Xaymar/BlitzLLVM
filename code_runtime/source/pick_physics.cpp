@@ -247,7 +247,9 @@ bool pick_physics_begin()
 				entity* e = get_entity_raw(handle);
 				look_at(handle, e);
 				for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
-					walk.push(c);
+					if (get_entity_raw(c)->pick_count) { // Bodies are only made for what can be picked.
+						walk.push(c);
+					}
 				}
 			}
 		}

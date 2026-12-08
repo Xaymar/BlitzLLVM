@@ -50,6 +50,22 @@ SetAnimTime root, 5
 CheckTrue "The sword at frame 5", LinePick(10, 10, -5, 0, -20, 0) = sword
 CheckTrue "Nothing where the sword was at frame 10", LinePick(20, 10, -5, 0, -20, 0) = 0
 
+; Moving the whole model, as a program moves a walker: the sword and the held box follow, though the bones between them and the
+; model can not be picked.
+MoveEntity root, 0, 0, 100
+CheckTrue "The sword after the model moved", LinePick(10, 10, 95, 0, -20, 0) = sword
+CheckTrue "The held box after the model moved", LinePick(10, 10, 105, 0, -20, 0) = held
+CheckTrue "Nothing where the sword was before the model moved", LinePick(10, 10, -5, 0, -20, 0) = 0
+MoveEntity root, 0, 0, -100
+
+; Taking the sword off the bone and putting it back.
+EntityParent sword, 0
+MoveEntity root, 0, 0, 50
+CheckTrue "The sword stays where it was taken off", LinePick(10, 10, -5, 0, -20, 0) = sword
+EntityParent sword, bone
+MoveEntity root, 0, 0, -50
+CheckTrue "The sword moves with the bone again", LinePick(10, 10, -55, 0, -20, 0) = sword
+
 ; A bone that is made pickable is found where it is.
 EntityRadius bone, 1
 EntityPickMode bone, 1

@@ -441,6 +441,9 @@ namespace bb {
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
 		int         first_child = 0, last_child = 0, prev_sibling = 0, next_sibling = 0;
+		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
+		// that have none, such as the skeleton of an animated model (see pick_count_add).
+		uint32_t    pick_count = 0;
 		char*       name   = nullptr;
 
 		// Appearance (meshes)
@@ -548,6 +551,8 @@ namespace bb {
 	void         children_of(int handle, buffer<int>& out);
 	/** Changes whenever the children of any entity change, so that what was found in them can be kept until then. */
 	extern uint32_t child_list_version;
+	/** Adds to pick_count of an entity and of every entity above it. */
+	void         pick_count_add(int handle, int delta);
 	/** Makes an entity the last child of its parent (e.parent, which must not be 0). */
 	void         link_child(int handle);
 	/** Takes an entity out of the children of its parent (the entity keeps e.parent). */

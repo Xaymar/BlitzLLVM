@@ -1034,6 +1034,9 @@ namespace bb::collision {
 						check_pick_signature(uint32_t(handle) - 1, limit, refit);
 						entity* e = get_entity_raw(handle);
 						for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
+							if (!get_entity_raw(c)->pick_count) {
+								continue; // Nothing below it can be picked, so nothing there can be in the tree.
+							}
 							if (top == 64) {
 								// Too many to follow here: everything is checked instead.
 								for (uint32_t k = 0; (k < n) && pick_tree.valid; k++) {
