@@ -52,6 +52,8 @@ target_sources(blitzrt PRIVATE
 	"source/runtime_internal.h"
 	"source/handle_check.h"
 	"source/files.c"
+	"source/mapped_file.h"
+	"source/mapped_file.c"
 	"source/filesystem.c"
 	"source/system_names.h"
 	"source/system_names.c"
