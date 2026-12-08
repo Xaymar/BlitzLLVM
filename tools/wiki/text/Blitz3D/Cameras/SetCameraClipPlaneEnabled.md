@@ -4,7 +4,7 @@
 Turns one of the 6 clip planes of a camera on or off. The plane itself is set with [SetCameraClipPlane](SetCameraClipPlane) and is kept while it is off. All planes of a new camera are off. This is a BlitzLLVM extension.
 @param camera  Camera handle.
 @param index  Which plane, from 0 to 5.
-@param enabled  True to cut with the plane, False to stop.
+@param enable  True to cut with the plane, False to stop.
 
 ```blitzbasic
 Graphics3D 320, 240, 0, 2

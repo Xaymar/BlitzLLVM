@@ -5,14 +5,14 @@ Finds the bodies of a physics world that touch a box, which is lined up with the
 @param x The middle of the box, x.
 @param y The middle of the box, y.
 @param z The middle of the box, z.
-@param half_x Half of the width of the box, more than 0.
-@param half_y Half of the height of the box, more than 0.
-@param half_z Half of the depth of the box, more than 0.
+@param halfX Half of the width of the box, more than 0.
+@param halfY Half of the height of the box, more than 0.
+@param halfZ Half of the depth of the box, more than 0.
 @param pitch The turn of the box around x, in degrees, as `TurnEntity` takes them. 0 (default) is not turned.
 @param yaw The turn around y, in degrees. 0 (default) is not turned.
 @param roll The turn around z, in degrees. 0 (default) is not turned.
-@param mask_low The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
-@param mask_high The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
+@param maskLow The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
+@param maskHigh The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
 @param sensors 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out.
 @param world The physics world, 0 (default) for the default world.
 @returns How many bodies touch the box.

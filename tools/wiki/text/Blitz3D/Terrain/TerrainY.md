@@ -42,7 +42,7 @@ WaitKey
 
 ![TerrainY](media/terrain/terrainy.webp)
 @param terrain The terrain.
-@param world_x World X coordinate.
-@param world_y World Y coordinate.
-@param world_z World Z coordinate.
+@param worldX World X coordinate.
+@param worldY World Y coordinate.
+@param worldZ World Z coordinate.
 @returns The world Y coordinate of the ground at that position.

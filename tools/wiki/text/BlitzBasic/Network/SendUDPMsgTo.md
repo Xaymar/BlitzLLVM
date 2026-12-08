@@ -20,7 +20,7 @@ CloseUDPStream b
 4
 12345
 ```
-@param udp_stream  The stream to send from.
+@param udpStream  The stream to send from.
 @param address     The receiver's address or host name, as text. Brackets around an IPv6 address are allowed.
-@param dest_port   The receiver's port. Defaults to 0, which means the port of this stream.
+@param destinationPort   The receiver's port. Defaults to 0, which means the port of this stream.
 @gap Not in the original. The message is dropped if the address can not be found, or is an IPv6 address on a system without IPv6. See [IPv6](IPv6).

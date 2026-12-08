@@ -15,14 +15,14 @@ If body Then Print "Wall after " + GetPhysicsHitDistance()
 @param x2 Where the shape ends, x. Bodies beyond this are not hit.
 @param y2 Where the shape ends, y.
 @param z2 Where the shape ends, z.
-@param half_x The half size of the box along x.
-@param half_y The half size of the box along y.
-@param half_z The half size of the box along z.
+@param halfX The half size of the box along x.
+@param halfY The half size of the box along y.
+@param halfZ The half size of the box along z.
 @param pitch The turn of the box around x, in degrees, as `TurnEntity` takes them. 0 (default) is not turned.
 @param yaw The turn around y, in degrees. 0 (default) is not turned.
 @param roll The turn around z, in degrees. 0 (default) is not turned.
-@param mask_low The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
-@param mask_high The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
+@param maskLow The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
+@param maskHigh The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
 @param sensors 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out.
 @param world The physics world, 0 (default) for the default world.
 @returns The entity of the body that was hit, or 0 if there is none.

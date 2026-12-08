@@ -25,5 +25,5 @@ DeleteFile "files_write_example.tmp"
 first
 second
 ```
-@param filename  The file to create.
+@param file  The file to create.
 @returns A file handle, or 0 when the file cannot be created.

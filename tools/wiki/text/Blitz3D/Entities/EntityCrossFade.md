@@ -11,7 +11,7 @@ Only drawing changes: collisions, picking and [EntityInView](EntityInView) see b
 
 @param first  The entity that goes: it keeps the pixels whose threshold is t or more.
 @param second  The entity that comes, or 0 to end the link of first.
-@param t  How far the crossfade is, from 0 (only first) to 1 (only second).
+@param amount  How far the crossfade is, from 0 (only first) to 1 (only second).
 @gap  Not in the original.
 
 ```blitzbasic

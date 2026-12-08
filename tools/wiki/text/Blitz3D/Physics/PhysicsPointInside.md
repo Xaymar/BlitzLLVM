@@ -7,8 +7,8 @@ The body is kept for `GetPhysicsHitEntity`; the point is `GetPhysicsHitX`, `GetP
 @param x The point, x.
 @param y The point, y.
 @param z The point, z.
-@param mask_low The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
-@param mask_high The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
+@param maskLow The layers to look at, as bits 0 to 31 of a mask (bit n is layer n). -1 (default) looks at all layers.
+@param maskHigh The layers 32 to 63, as bits 0 to 31 of a mask. -1 (default) looks at all layers.
 @param sensors 1 also finds sensors (see `PhysicsSensor`); 0 (default) leaves them out.
 @param world The physics world, 0 (default) for the default world.
 @returns The entity of a body that contains the point, or 0 if there is none.

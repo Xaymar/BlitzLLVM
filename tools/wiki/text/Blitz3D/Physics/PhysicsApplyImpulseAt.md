@@ -6,8 +6,8 @@ Gives a body a push at a point of it, which also turns it.
 @param x Along x (pitch for turning).
 @param y Along y (yaw for turning).
 @param z Along z (roll for turning).
-@param px 
-@param py 
-@param pz 
+@param pointX 
+@param pointY 
+@param pointZ 
 @param global False (default): the numbers are in the space of the body. True: they are in the world.
 @gap The original has no such command. This is an extension; programs that use it do not compile with the original Blitz3D.

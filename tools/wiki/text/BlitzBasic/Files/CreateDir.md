@@ -32,5 +32,5 @@ DeleteDir "files_create_example"
 0
 2
 ```
-@param dir        The folder to create.
+@param directory        The folder to create.
 @param recursive  True also creates the folders above it that are missing. False (the default) creates only the last one, like the original. A BlitzLLVM extension.

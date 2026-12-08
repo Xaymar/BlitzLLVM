@@ -7,7 +7,7 @@ The camera clears the stencil of its viewport to 0 when it starts drawing; [SetC
 
 A stencil costs one byte per pixel and a slightly slower depth buffer, so it is only there for cameras that ask for it. Entities that use order-independent transparency (`BLITZLLVM_OIT` 1 to 5) and 2D drawing ignore the stencil.
 @param camera  Camera handle.
-@param enabled  True for a stencil, False for none (the default).
+@param enable  True for a stencil, False for none (the default).
 
 ```blitzbasic
 Graphics3D 640, 480, 0, 2

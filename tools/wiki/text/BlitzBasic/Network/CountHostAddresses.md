@@ -13,6 +13,6 @@ Print GetHostAddress$(1)
 1
 127.0.0.1
 ```
-@param host_name  A host name such as `localhost`, or an address as text. Brackets around an IPv6 address are allowed.
+@param hostName  A host name such as `localhost`, or an address as text. Brackets around an IPv6 address are allowed.
 @returns The number of addresses.
 @gap Not in the original, which only knows IPv4 ([CountHostIPs](CountHostIPs)). See [IPv6](IPv6).
