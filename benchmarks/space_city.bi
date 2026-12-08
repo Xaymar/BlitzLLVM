@@ -195,7 +195,8 @@ Function CtChunk(ci, cj, near)
 				sides = 4
 				If shape = 1 Then sides = 12
 				If shape = 2 Then sides = 8
-				a# = BenchRnd(0, 90)
+				; Turned a little from the street grid at most (streets run along x and z).
+				a# = (BenchRnd(0, 90) - 45) * 0.18
 				g = JourneyRndInt(70, 125)
 				If CountVertices(s) > 50000 Then s = CreateSurface(m)
 				If CountVertices(gs) > 50000 Then gs = CreateSurface(glow)
@@ -203,6 +204,18 @@ Function CtChunk(ci, cj, near)
 				; A podium: a low wide block of shops with a band of neon on the street.
 				CtNeonColour()
 				pw# = CT_BLOCK * BenchRnd(0.75, 0.95) : ph# = BenchRnd(8, 22)
+				If w <= 140 Then
+					; Room for the streets and sidewalks: the podium inside its cell, the tower on the podium.
+					If pw > 54 Then pw = 54
+					If w > pw - 4 Then w = pw - 4
+					If dd > pw - 4 Then dd = pw - 4
+					lim# = (CT_BLOCK - 18 - pw * 1.13) / 2
+					cx0# = ct_x0 + (i + 0.5) * CT_BLOCK : cz0# = ct_z0 + (j + 0.5) * CT_BLOCK
+					If x > cx0 + lim Then x = cx0 + lim
+					If x < cx0 - lim Then x = cx0 - lim
+					If z > cz0 + lim Then z = cz0 + lim
+					If z < cz0 - lim Then z = cz0 - lim
+				EndIf
 				CtPrism s, 4, x, TE_CITYH, z, pw, ph, pw * BenchRnd(0.7, 1.0), a, g * 0.8, g * 0.8, g * 0.85
 				CtBand bs, 4, x, TE_CITYH + ph * 0.55, z, pw, 1.6, pw * BenchRnd(0.7, 1.0), a, CtNR, CtNG, CtNB
 				; Tiers: each narrower than the one below.
@@ -258,6 +271,7 @@ Function CtChunk(ci, cj, near)
 			EndIf
 		Next
 	Next
+	CtStreets m, ci, cj, near
 	BenchState = saved
 	EntityTexture m, ct_tex, 0, 0
 	EntityTexture m, ct_lit, 0, 1
@@ -293,6 +307,7 @@ Function CityCreate()
 	ct_lit = CtTexture(True)
 	ct_neon = CtNeonTexture()
 	ct_glow = JourneyTexture(TEX_PARTICLE, 32)
+	CityDetailCreate()
 	ct_x0 = TE_CITYX - CT_BLOCKS * CT_BLOCK / 2 : ct_z0 = TE_CITYZ - CT_BLOCKS * CT_BLOCK / 2
 	ct_walker = JourneyWalker()
 	; A hover car: a dark wedge, its lights (white in front, red behind) added.
@@ -499,7 +514,7 @@ Function CityUpdate(on, frame)
 End Function
 
 Function CityResult$()
-	Return " city_built=" + ct_built + " city_freed=" + ct_freed + " towers=" + ct_towers + " signs=" + ct_signs + " bands=" + ct_bands + " walkers=" + ct_walkers + " cars=" + ct_cars + " spawned=" + ct_spawned + " turns=" + ct_turns
+	Return " city_built=" + ct_built + " city_freed=" + ct_freed + " towers=" + ct_towers + " signs=" + ct_signs + " bands=" + ct_bands + " walkers=" + ct_walkers + " cars=" + ct_cars + " spawned=" + ct_spawned + " turns=" + ct_turns + CityDetailResult$()
 End Function
 
 Function CityFree()
