@@ -532,7 +532,9 @@ namespace bb::gfx {
 
 	constexpr uint32_t max_scenes   = 64;  // Cameras that can be waiting to be drawn.
 
-	constexpr uint32_t scene_stride = 6656; // Distance between the scene data of each, a multiple of what the GPU wants.
+	constexpr uint32_t max_views    = 8;    // Views that one draw goes to (cameras that share a pass): BB_MAX_VIEWS in shaders/scene_3d.bbs.
+
+	constexpr uint32_t scene_stride = 8448; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
 	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
@@ -571,21 +573,23 @@ namespace bb::gfx {
 	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (graphics_scene3d.cpp). False with the log if it does not compile. */
 	bool preload_user_shader(user_shader& shader, bool all, std::string& log);
 
-	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs.
+	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs. What belongs to the camera is there for
+	// each view that a draw goes to (views[0]); a scene of one camera only uses the first.
 	struct scene_data {
-		matrix4x4 viewprojection;
+		matrix4x4 viewprojection[max_views];
 		vector4 ambient;
-		vector4 fog;       // Near, far, whether it is on and whether it is measured to the camera.
-		vector4 fog_color;
-		vector4 eye;                       // Where the camera is, for the highlights of lights.
-		vector4 camera[3];                 // The right, up and forward axes of the camera, for textures that are made from the view.
+		vector4 fog[max_views];       // Near, far, whether it is on and whether it is measured to the camera.
+		vector4 fog_color[max_views];
+		vector4 eye[max_views];          // Where the camera is, for the highlights of lights.
+		vector4 camera[3][max_views];    // The right, up and forward axes of the camera, for textures that are made from the view.
 		float light_position[max_lights][4];
 		float light_color[max_lights][4];
 		float light_direction[max_lights][4]; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
-		vector4 projection;                // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
-		vector4 dither;                    // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
-		vector4 clip_planes[6];            // SetCameraClipPlane, relative to the camera like everything else: 0, 0, 0, 1 for a plane that is off.
+		vector4 projection[max_views];   // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
+		vector4 dither;                  // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
+		vector4 clip_planes[max_views][6]; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
 		vector4 time;                      // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
+		vector4 views;                   // x: how many views each draw goes to (at least 1).
 	};
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 

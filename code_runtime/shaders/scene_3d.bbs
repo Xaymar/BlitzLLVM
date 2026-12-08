@@ -6,29 +6,42 @@
 
 // The most lights a camera has in its table (graphics_internal.hpp). The last place of the table is a light that is off.
 #define BB_MAX_LIGHTS 128
+// The most views one draw goes to (cameras that share a pass, graphics_internal.hpp max_views).
+#define BB_MAX_VIEWS 8
 
-// What is the same for everything a camera draws: scene_data of graphics_internal.hpp, set 1 binding 0.
+// What is the same for everything a camera draws: scene_data of graphics_internal.hpp, set 1 binding 0. What belongs to the camera is there
+// once for each view: a draw goes to scene_views.x views, and its instances take turns between them (see vertex_3d.bbs), so that the views
+// of cameras that share a pass are drawn by one call. With one view only the first of each is used.
 BB_UNIFORM_BLOCK(1, 0)
-	float4x4 scene_view_projection;
+	float4x4 scene_view_projection[BB_MAX_VIEWS];
 	float4   scene_ambient;
-	float4   scene_fog;            // Near, far, whether it is on and whether it is spherical.
-	float4   scene_fog_color;
-	float4   scene_eye;            // Where the camera is (xyz).
-	float4   scene_camera_right;   // The axes of the camera, to find camera space (xyz).
-	float4   scene_camera_up;
-	float4   scene_camera_forward;
+	float4   scene_fog[BB_MAX_VIEWS];            // Near, far, whether it is on and whether it is spherical.
+	float4   scene_fog_color[BB_MAX_VIEWS];
+	float4   scene_eye[BB_MAX_VIEWS];            // Where the camera is (xyz), relative to the origin of the positions.
+	float4   scene_camera_right[BB_MAX_VIEWS];   // The axes of the camera, to find camera space (xyz).
+	float4   scene_camera_up[BB_MAX_VIEWS];
+	float4   scene_camera_forward[BB_MAX_VIEWS];
 	// The table of lights, which entities pick from (see bb_light). Position: the direction towards the light if w is 0, else where it is
 	// and its range (w). Color: the color, and the cosine of half the inner angle of a spot (w). Direction: where a spot shines to, and the
 	// cosine of half its outer angle (w, below -1 if the light is no spot).
 	float4   scene_light_position[BB_MAX_LIGHTS];
 	float4   scene_light_color[BB_MAX_LIGHTS];
 	float4   scene_light_direction[BB_MAX_LIGHTS];
-	float4   scene_projection;     // Near, far and whether orthographic (to turn depth back into distance), and w: 0 when the camera does not
-	                               // dither, else 1 plus the shift of the noise of this frame.
-	float4   scene_bayer;          // The steps of the Bayer pattern of this frame (shift x, shift y, step), see bb_bayer_offset.
-	float4   scene_clip_planes[6]; // SetCameraClipPlane, relative to the camera like the world positions; one that is off is 0, 0, 0, 1.
+	float4   scene_projection[BB_MAX_VIEWS]; // Near, far and whether orthographic (to turn depth back into distance), and w: 0 when the camera
+	                                         // does not dither, else 1 plus the shift of the noise of this frame.
+	float4   scene_bayer;                    // The steps of the Bayer pattern of this frame (shift x, shift y, step), see bb_bayer_offset.
+	float4   scene_clip_planes[6 * BB_MAX_VIEWS]; // SetCameraClipPlane, six for each view, relative to the origin like the world positions; one
+	                                              // that is off is 0, 0, 0, 1.
 	float4   scene_time;           // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time).
+	float4   scene_views;                    // x: how many views each draw goes to.
 BB_END_BLOCK
+
+// The view that is drawn: from the instance in the vertex shader, from v_flat in the fragment shader.
+#ifdef BB_HLSL
+static int bb_view = 0;
+#else
+int bb_view = 0;
+#endif
 
 // The seconds since the program started, for custom shaders that move or change with time. It starts from 0 again every 4096 seconds
 // (about 68 minutes), which keeps it exact to a quarter of a millisecond.
@@ -169,7 +182,7 @@ void bb_light(float3 world, float3 n, float3 eye, float4 params, float4 slots, o
 
 float3 bb_to_camera(float3 v)
 {
-	return float3(dot(v, scene_camera_right.xyz), dot(v, scene_camera_up.xyz), dot(v, scene_camera_forward.xyz));
+	return float3(dot(v, scene_camera_right[bb_view].xyz), dot(v, scene_camera_up[bb_view].xyz), dot(v, scene_camera_forward[bb_view].xyz));
 }
 
 // The coordinates one texture is read at: the plain ones (the second set if extra.x says so, turned by RotateTexture, then scaled and

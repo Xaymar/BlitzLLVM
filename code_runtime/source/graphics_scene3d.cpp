@@ -2670,7 +2670,7 @@ namespace bb::gfx {
 		grid.near_plane = cam.cam->cam_near;
 		grid.log_range  = logf(cam.cam->cam_far / cam.cam->cam_near);
 		for (int axis = 0; axis < 3; axis++) {
-			grid.axes[axis] = vector3::from(data.camera[axis].data());
+			grid.axes[axis] = vector3::from(data.camera[axis][0].data());
 		}
 		memset(grid.built, 0, sizeof(grid.built));
 	}
@@ -4282,21 +4282,22 @@ namespace bb::gfx {
 		for (int k = 0; k < 3; k++) {
 			to_eye[12 + k] = float(shift_to_eye[k]);
 		}
-		data.viewprojection = proj * view_rotation * to_eye;
+		data.views          = { 1, 0, 0, 0 };
+		data.viewprojection[0] = proj * view_rotation * to_eye;
 		for (int axis = 0; axis < 3; axis++) {
 			for (int k = 0; k < 3; k++) {
-				data.camera[axis][k] = view_rotation[k * 4 + axis]; // The rows of the view are the axes of the camera.
+				data.camera[axis][0][k] = view_rotation[k * 4 + axis]; // The rows of the view are the axes of the camera.
 			}
-			data.camera[axis][3] = 0;
+			data.camera[axis][0][3] = 0;
 		}
-		data.fog[0] = cam.cam->fog_near;
-		data.fog[1] = cam.cam->fog_far;
-		data.fog[2] = cam.cam->fog_mode ? 1.0f : 0.0f;
-		data.fog[3] = (cam.cam->fog_mode == 2) ? 1.0f : 0.0f;
-		data.projection[0] = lens.near_plane;
-		data.projection[1] = lens.far_plane;
-		data.projection[2] = lens.ortho ? 1.0f : 0.0f;
-		data.projection[3] = dither_code(cam.cam->cam_dither);
+		data.fog[0][0] = cam.cam->fog_near;
+		data.fog[0][1] = cam.cam->fog_far;
+		data.fog[0][2] = cam.cam->fog_mode ? 1.0f : 0.0f;
+		data.fog[0][3] = (cam.cam->fog_mode == 2) ? 1.0f : 0.0f;
+		data.projection[0][0] = lens.near_plane;
+		data.projection[0][1] = lens.far_plane;
+		data.projection[0][2] = lens.ortho ? 1.0f : 0.0f;
+		data.projection[0][3] = dither_code(cam.cam->cam_dither);
 		data.dither = {};
 		dither_steps(data.dither.data());
 		// The clock of the custom shaders (bb_time): it starts from 0 again every 4096 seconds, which keeps a float exact to a quarter of a millisecond.
@@ -4305,7 +4306,7 @@ namespace bb::gfx {
 		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
 		data.time                 = { float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f };
 		for (int k = 0; k < 3; k++) {
-			data.eye[k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
+			data.eye[0][k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
 		}
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			float* light = data.light_position[i];
@@ -4315,19 +4316,19 @@ namespace bb::gfx {
 				}
 			}
 		}
-		memcpy(data.fog_color.data(), cam.cam->fog_color.data(), sizeof(cam.cam->fog_color));
+		memcpy(data.fog_color[0].data(), cam.cam->fog_color.data(), sizeof(cam.cam->fog_color));
 		// The clip planes move with everything else to be relative to the camera: d grows by the distance of the camera along the normal.
 		for (int i = 0; i < 6; i++) {
 			vector4 const& plane = cam.cam->cam_clip_planes[i];
 			if (cam.cam->cam_clip_enabled & (1 << i)) {
 				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-				data.clip_planes[i][0] = plane[0];
-				data.clip_planes[i][1] = plane[1];
-				data.clip_planes[i][2] = plane[2];
-				data.clip_planes[i][3] = float(double(plane[3]) + shift);
+				data.clip_planes[0][i][0] = plane[0];
+				data.clip_planes[0][i][1] = plane[1];
+				data.clip_planes[0][i][2] = plane[2];
+				data.clip_planes[0][i][3] = float(double(plane[3]) + shift);
 			} else {
-				data.clip_planes[i][0] = data.clip_planes[i][1] = data.clip_planes[i][2] = 0;
-				data.clip_planes[i][3] = 1;
+				data.clip_planes[0][i][0] = data.clip_planes[0][i][1] = data.clip_planes[0][i][2] = 0;
+				data.clip_planes[0][i][3] = 1;
 			}
 		}
 		// What a mirror shows is cut at its plane, in the first clip plane that the camera does not use (with all six used, only
@@ -4336,7 +4337,7 @@ namespace bb::gfx {
 			if (!(cam.cam->cam_clip_enabled & (1 << i))) {
 				vector4 const& plane = mirror->plane;
 				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-				data.clip_planes[i] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
+				data.clip_planes[0][i] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
 				break;
 			}
 		}
@@ -4350,7 +4351,7 @@ namespace bb::gfx {
 
 		// The planes of the view with the normals of length 1, or the ones of the camera that this one takes its culling from. The
 		// mirrors of a camera look from somewhere else and so cull by themselves.
-		view_planes(data.viewprojection, planes);
+		view_planes(data.viewprojection[0], planes);
 		if (mirror) {
 			// Only the rectangle that the mirror is seen in, and only what is in front of the mirror in place of the near plane: the
 			// projection is moved and scaled so that the rectangle is all of it.
@@ -4361,7 +4362,7 @@ namespace bb::gfx {
 			narrow[12] = -(x1 + x0) / (x1 - x0);
 			narrow[5]  = 2.0f / (y1 - y0);
 			narrow[13] = -(y1 + y0) / (y1 - y0);
-			view_planes(narrow * data.viewprojection, planes);
+			view_planes(narrow * data.viewprojection[0], planes);
 			vector4 const& plane = mirror->plane;
 			double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
 			planes[5] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };

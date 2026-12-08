@@ -153,7 +153,7 @@ float3 bb_layer(BB_TEXTURE2D_ARRAY_PARAM(layer_texture), int at, float3 there, f
 // (scale - 1 limited to 1, so that 8 bit targets keep one noise for all).
 float bb_noise_offset(float channel_shift, float scale)
 {
-	float  shift = scene_projection.w - 1.0;
+	float  shift = scene_projection[bb_view].w - 1.0;
 	float  moves = min(max(scale - 1.0, 0.0), 1.0) * channel_shift;
 	float2 xy    = floor(BB_FRAG_COORD.xy);
 	float  gradient = bb_gradient_noise(xy, shift + moves);
@@ -176,12 +176,12 @@ float3 bb_noise_for(float3 color)
 // The depth of the depth buffer (0 at the far plane, 1 at the near one) as a distance along the view axis.
 float bb_linear_depth(float d)
 {
-	float near_         = scene_projection.x;
-	float far_          = scene_projection.y;
+	float near_         = scene_projection[bb_view].x;
+	float far_          = scene_projection[bb_view].y;
 	float span          = far_ - near_;
 	float perspective   = (far_ * near_) / (span * d + near_);
 	float orthographic  = far_ - d * span;
-	return perspective + (orthographic - perspective) * scene_projection.z;
+	return perspective + (orthographic - perspective) * scene_projection[bb_view].z;
 }
 
 #if (BB_OIT == 1) || (BB_OIT == 4)
@@ -192,7 +192,7 @@ float bb_linear_depth(float d)
 float bb_transparent_rank(int instance, float4 soft, float depth)
 {
 	float4 at     = float4(BB_ENTITY(instance, 0).w, BB_ENTITY(instance, 1).w, BB_ENTITY(instance, 2).w, 1.0);
-	float4 origin = BB_MUL(scene_view_projection, at);
+	float4 origin = BB_MUL(scene_view_projection[bb_view], at);
 	return soft.z - soft.w * (depth - origin.w);
 }
 #endif
@@ -201,7 +201,8 @@ float bb_transparent_rank(int instance, float4 soft, float depth)
 BB_FragmentData bb_fragment_data()
 {
 	BB_FragmentData f;
-	f.instance   = int(v_flat.x);
+	f.instance   = int(v_flat.x & 0x0FFFFFFFu); // The view is in the bits above (see vertex_3d.bbs).
+	bb_view      = int(v_flat.x >> 28);
 	f.world      = v_world.xyz;
 	f.view_depth = v_world.w;
 	f.normal     = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
@@ -239,7 +240,7 @@ float4 bb_default_fragment(BB_FragmentData f)
 	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
 	// from the normal of the pixel.
 	float3 world = f.world;
-	float3 eye   = scene_eye.xyz;
+	float3 eye   = scene_eye[bb_view].xyz;
 	float3 unit  = f.normal;
 	float4 look;
 	float2 uv = bb_texture_coordinates(uvs.xy, uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
@@ -404,13 +405,14 @@ BB_MAIN
 	// Fog, linear between the near and the far distance (x and y), if it is on (z), per pixel so that it also works for things that are much
 	// bigger than they look. Spherical fog (w) measures the distance to the camera instead of the depth along its view axis. The second
 	// value of the mask turns the fog off for what is drawn on top of what already has it.
-	float span     = max(scene_fog.y - scene_fog.x, 1e-4);
+	float4 fog     = scene_fog[bb_view];
+	float span     = max(fog.y - fog.x, 1e-4);
 	float planar   = v_world.w;
-	float radial   = length(v_world.xyz - scene_eye.xyz);
-	float fog_distance = planar + (radial - planar) * scene_fog.w;
-	float amount   = clamp((fog_distance - scene_fog.x) / span, 0.0, 1.0) * scene_fog.z;
+	float radial   = length(v_world.xyz - scene_eye[bb_view].xyz);
+	float fog_distance = planar + (radial - planar) * fog.w;
+	float amount   = clamp((fog_distance - fog.x) / span, 0.0, 1.0) * fog.z;
 	amount         = amount * (1.0 - mask.y);
-	rgb            = rgb + (scene_fog_color.xyz - rgb) * amount;
+	rgb            = rgb + (scene_fog_color[bb_view].xyz - rgb) * amount;
 
 #if BB_OIT == 4
 	// What is behind the solid things is not drawn: the multisampled depth holds only the see-through fragments, so the depth of the scene
@@ -446,7 +448,7 @@ BB_MAIN
 	float3 rgb_m  = clamp(rgb, 0.0, 1.0);
 	float  od     = 0.0 - log(1.0 - a_m);
 	float  view_z = max(v_world.w, 1e-4);
-	float  warped = 2.0 * (log(view_z / scene_projection.x) / log(scene_projection.y / scene_projection.x)) - 1.0;
+	float  warped = 2.0 * (log(view_z / scene_projection[bb_view].x) / log(scene_projection[bb_view].y / scene_projection[bb_view].x)) - 1.0;
 	float  z0     = clamp(warped, -1.0, 1.0);
 #if BB_OIT == 2
 	float z2 = z0 * z0;
@@ -521,10 +523,10 @@ BB_MAIN
 	out_add           = float4(rgb_o * a_o, a_o);
 #else
 	// Dither (constant 0) adds noise of less than half a step of the target before the color is rounded, so that lighting, fog and blending
-	// are not bands but a pattern. CameraDither: the camera that is drawn says whether it dithers with scene_projection.w (0 for not). With
+	// are not bands but a pattern. CameraDither: the camera that is drawn says whether it dithers with scene_projection[bb_view].w (0 for not). With
 	// the palette (constant 11) the color is made into the nearest color of it at the end, with the noise of Dither as a step of the
 	// palette (from the gaps in the last row of the lookup).
-	bool dither_live = bb_dither && (scene_projection.w > 0.0);
+	bool dither_live = bb_dither && (scene_projection[bb_view].w > 0.0);
 	if (dither_live && !bb_palette) {
 		rgb = rgb + bb_noise_for(rgb);
 	}
