@@ -181,6 +181,7 @@ namespace bb::gfx {
 		const void* md2_data = nullptr;            // The frames that it holds a reference to in the block.
 		uint32_t topology = 0;                     // geometry_version minus vertex_version when the vertices were copied: the triangles of the index buffer.
 		bool     rest_sent = false;
+		uint32_t rest_serial = 0;                  // The skin_data::rest_serial of the rest pose in the block (blend shapes change it).
 		uint32_t from_serial = UINT32_MAX;         // Of the pose a change started from that the block has.
 		uint32_t posed_flush = UINT32_MAX, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
 	};
@@ -273,12 +274,16 @@ namespace bb::gfx {
 			return false;
 		}
 
-		// The rest pose of a skinned surface in the layout of the shader, and the vertices that no bone moves pointed at the first matrix.
-		void send_rest(surface_pose& p, bb::skin_data const& sk, uint32_t count)
+		// The rest pose of a skinned surface in the layout of the shader, from vertex first to before end, and the vertices that no bone moves
+		// pointed at the first matrix.
+		void send_rest(surface_pose& p, bb::skin_data const& sk, uint32_t first, uint32_t end)
 		{
-			std::vector<uint32_t> words(size_t(count) * skin_words, 0);
-			for (uint32_t v = 0; v < count; v++) {
-				uint32_t* out = &words[size_t(v) * skin_words];
+			if (end <= first) {
+				return;
+			}
+			std::vector<uint32_t> words(size_t(end - first) * skin_words, 0);
+			for (uint32_t v = first; v < end; v++) {
+				uint32_t* out = &words[size_t(v - first) * skin_words];
 				memcpy(out, sk.posed_position[v].data(), 12);
 				memcpy(out + 3, sk.posed_normal[v].data(), 12);
 				uint32_t first = sk.start[v], bones = sk.start[v + 1] - first;
@@ -299,7 +304,7 @@ namespace bb::gfx {
 					memcpy(out + 11 + k, &sk.weight[first + k], 4);
 				}
 			}
-			upload(p.block, p.rest, words.data(), uint64_t(words.size()) * 4);
+			upload(p.block, p.rest + uint64_t(first) * skin_words * 4, words.data(), uint64_t(words.size()) * 4);
 		}
 	} // namespace
 
@@ -366,13 +371,19 @@ namespace bb::gfx {
 				upload(p->block, p->vertices + second, s.second.data, uint64_t(count) * sizeof(bb::vertex3d_second));
 			}
 			if (sk && !p->rest_sent) {
-				send_rest(*p, *sk, count);
-				p->rest_sent = true;
+				send_rest(*p, *sk, 0, count);
+				p->rest_sent   = true;
+				p->rest_serial = sk->rest_serial;
 			}
 			p->topology = geometry - version;
 			*chain      = version;
 		}
 
+		if (sk && (p->rest_serial != sk->rest_serial)) {
+			// Blend shapes moved part of the bind pose: that part goes to the block again.
+			send_rest(*p, *sk, sk->rest_lo, sk->rest_hi + 1 < count ? sk->rest_hi + 1 : count);
+			p->rest_serial = sk->rest_serial;
+		}
 		if (p->posed_flush != flush_number) {
 			pose_job job = {};
 			job.block    = p->block;
