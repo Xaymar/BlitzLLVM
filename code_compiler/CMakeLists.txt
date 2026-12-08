@@ -76,7 +76,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 set(_RT "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
 	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/files_internal.h" "${_RT}/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
-	"${_RT}/text_1252.h" "${_RT}/system_names.h")
+	"${_RT}/text_1252.h" "${_RT}/system_names.h" "${_RT}/kernels.h")
 
 # The libraries of the runtime are per architecture: <runtime>/x86_64, <runtime>/arm64, <runtime>/x86. blitzcc picks the folder of the
 # target. macOS has none, where one universal library holds every architecture.
@@ -792,6 +792,9 @@ add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
 add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
 target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+# The UTF-8 kernels of kernels_utf8.c, compared tier by tier with a decoder written out the long way.
+add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 # The kernels of kernels_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
 add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
 target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
@@ -806,7 +809,8 @@ foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "-avx2" "native")
 	string(REGEX REPLACE "[^a-z0-9]+" "_" _NAME "${_SETTING}")
 	add_test(NAME "kernels-${_NAME}" COMMAND kernels_test)
 	add_test(NAME "kernels-geometry-${_NAME}" COMMAND kernels_geometry_test)
-	set_tests_properties("kernels-${_NAME}" "kernels-geometry-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_CPU=${_SETTING}" LABELS "cpu")
+	add_test(NAME "kernels-utf8-${_NAME}" COMMAND kernels_utf8_test)
+	set_tests_properties("kernels-${_NAME}" "kernels-geometry-${_NAME}" "kernels-utf8-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_CPU=${_SETTING}" LABELS "cpu")
 endforeach()
 # The test compares with the conversion of the compiler, which needs _Float16 (MSVC has none).
 include(CheckCSourceCompiles)
