@@ -77,10 +77,11 @@ namespace bb::scene {
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v);
 	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c);
 	int new_mesh(int parent);
-	/** The custom blend of EntityCustomBlend or BrushCustomBlend (what names the command) with the defaults of 0 filled in, or 0 when the
+	/** The custom blend of SetEntityBlend or SetBrushBlend (what names the command) with the defaults of 0 filled in, or 0 when the
 	 * color factors and the operation are all 0 (no custom blend). A runtime error for a part out of range. */
+	int32_t argb_of_blend_color(uint32_t color); // The blend color as GetEntityBlendColor gives it (alpha in the high bits).
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what);
-	/** EntityCustomBlendColor and BrushCustomBlendColor: red, green, blue and alpha from 0 to 255 as bytes. */
+	/** SetEntityBlendColor and SetBrushBlendColor: red, green, blue and alpha from 0 to 255 as bytes. */
 	uint32_t blend_color_of(float r, float g, float b, float a);
 } // namespace bb::scene
 
@@ -144,8 +145,12 @@ int32_t bb_find_child(int32_t parent, const char* name);
 int32_t bb_copy_entity(int32_t handle, int32_t parent);
 void bb_entity_order(int32_t handle, int32_t order);
 void bb_entity_blend(int32_t handle, int32_t blend);
-void bb_entity_custom_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
-void bb_entity_custom_blend_color(int32_t handle, float r, float g, float b, float a);
+void bb_set_entity_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
+void bb_set_entity_blend_color(int32_t handle, float r, float g, float b, float a);
+int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha);
+int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha);
+int32_t bb_get_entity_blend_op(int32_t handle);
+int32_t bb_get_entity_blend_color(int32_t handle);
 void bb_entity_shininess(int32_t handle, float shininess);
 void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);
 float bb_delta_yaw(int32_t handle, int32_t target);
@@ -232,8 +237,12 @@ void bb_brush_color(int32_t handle, float r, float g, float b);
 void bb_brush_alpha(int32_t handle, float alpha);
 void bb_brush_shininess(int32_t handle, float shininess);
 void bb_brush_blend(int32_t handle, int32_t blend);
-void bb_brush_custom_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
-void bb_brush_custom_blend_color(int32_t handle, float r, float g, float b, float a);
+void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
+void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a);
+int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha);
+int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha);
+int32_t bb_get_brush_blend_op(int32_t handle);
+int32_t bb_get_brush_blend_color(int32_t handle);
 void bb_brush_fx(int32_t handle, int32_t fx);
 void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
 int32_t bb_get_brush_texture(int32_t handle, int32_t index);

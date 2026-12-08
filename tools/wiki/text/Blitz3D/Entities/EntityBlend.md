@@ -8,6 +8,6 @@ Chooses how the entity's pixels are mixed with what is already on screen.
 * **2, multiply** darkens what is behind it, which suits shadows and light maps. White changes nothing and black makes it black.
 * **3, add** adds the color to what is behind it, which suits fire, lasers and glows.
 
-For other ways of mixing, see [EntityCustomBlend](EntityCustomBlend), whose blend this replaces.
+For other ways of mixing, see [SetEntityBlend](SetEntityBlend), whose blend this replaces.
 @param entity  Entity handle.
 @param blend   1 for alpha, 2 for multiply, 3 for add.

@@ -627,7 +627,7 @@ namespace bb::gfx {
 		bool        uses_color; // The pipeline blends with the blend color (a custom blend), which is blend_color.
 		float       depth;      // Distance in front of the camera of the entity, which orders what is see-through.
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
-		uint32_t    blend_color; // EntityCustomBlendColor or BrushCustomBlendColor as bytes (red lowest), 0 for draws that don't use it.
+		uint32_t    blend_color; // SetEntityBlendColor or SetBrushBlendColor as bytes (red lowest), 0 for draws that don't use it.
 		vector4       screen;  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.

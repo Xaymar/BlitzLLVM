@@ -66,6 +66,12 @@ namespace bb::scene {
 		return custom_blend(source, destination, op, source_alpha, destination_alpha);
 	}
 
+	int32_t argb_of_blend_color(uint32_t color)
+	{
+		const uint32_t r = color & 255u, g = (color >> 8) & 255u, b = (color >> 16) & 255u, a = color >> 24;
+		return int32_t((a << 24) | (r << 16) | (g << 8) | b);
+	}
+
 	uint32_t blend_color_of(float r, float g, float b, float a)
 	{
 		auto byte = [](float v) { return uint32_t(clamp255(v) * 255.0f + 0.5f) & 255u; };
@@ -121,17 +127,42 @@ void bb_brush_blend(int32_t handle, int32_t blend)
 	need_brush(handle, "BrushBlend").look.blend = (blend < 1 || blend > 3) ? 0 : blend;
 }
 
-void bb_brush_custom_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
+void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
 {
-	const char* what = "BrushCustomBlend";
+	const char* what = "SetBrushBlend";
 	brush_entry& b   = need_brush(handle, what);
 	// No custom blend leaves the brush without a blend of its own, like BrushBlend of something else than 1 to 3.
 	b.look.blend = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 }
 
-void bb_brush_custom_blend_color(int32_t handle, float r, float g, float b, float a)
+void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a)
 {
-	need_brush(handle, "BrushCustomBlendColor").look.blend_color = blend_color_of(r, g, b, a);
+	need_brush(handle, "SetBrushBlendColor").look.blend_color = blend_color_of(r, g, b, a);
+}
+
+// The parts of the custom blend of a brush (SetBrushBlend), -1 without one.
+int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha)
+{
+	const int32_t blend = need_brush(handle, "GetBrushBlendSource").look.blend;
+	return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 12 : 0) : -1;
+}
+
+int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha)
+{
+	const int32_t blend = need_brush(handle, "GetBrushBlendDestination").look.blend;
+	return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 16 : 4) : -1;
+}
+
+int32_t bb_get_brush_blend_op(int32_t handle)
+{
+	const int32_t blend = need_brush(handle, "GetBrushBlendOp").look.blend;
+	return is_custom_blend(blend) ? custom_blend_part(blend, 8) : -1;
+}
+
+// The blend color of a brush as alpha, red, green and blue bytes from the high bits (white with an alpha of 255, -1, until it is set).
+int32_t bb_get_brush_blend_color(int32_t handle)
+{
+	return argb_of_blend_color(need_brush(handle, "GetBrushBlendColor").look.blend_color);
 }
 
 void bb_brush_fx(int32_t handle, int32_t fx)
