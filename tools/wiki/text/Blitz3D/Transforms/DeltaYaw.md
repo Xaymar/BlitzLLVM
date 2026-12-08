@@ -18,6 +18,6 @@ Text 8, 8, "Yaw: " + EntityYaw(turret) + "  Pitch: " + EntityPitch(turret)
 Flip
 WaitKey
 ```
-@param sourceEntity  The entity that should turn.
-@param destinationEntity  The entity it should look at.
+@param from  The entity that should turn.
+@param to    The entity it should look at.
 @returns The turn needed, in degrees.

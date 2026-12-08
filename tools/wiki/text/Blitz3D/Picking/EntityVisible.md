@@ -25,6 +25,6 @@ Flip
 WaitKey
 ```
 
-@param sourceEntity   The entity that looks.
-@param destinationEntity  The entity it looks at.
+@param from  The entity that looks.
+@param to    The entity it looks at.
 @returns True if nothing in the way blocks the line, otherwise False.
