@@ -304,6 +304,10 @@ namespace blitz {
 		/** Using a variable that was never declared (Local, Global, Dim, parameter) is an error, instead of the warning implicit-variable. */
 		bool forbid_implicit_variables = false;
 
+		/** A Local, Global, Const, Dim, Field, parameter or Function (its result) without a type is an error, instead of the warning
+		 * typeless-declaration. */
+		bool forbid_typeless_declarations = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */
