@@ -472,6 +472,9 @@ namespace bb::scene {
 		if (from->md2) {
 			to->md2 = clone_md2(*from->md2);
 		}
+		if (to->anim || to->md2) {
+			note_animated(handle);
+		}
 		return handle;
 	}
 } // namespace bb::scene

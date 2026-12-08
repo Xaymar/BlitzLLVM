@@ -581,6 +581,7 @@ int32_t bb_load_md2(const char* file, int32_t parent)
 	entity*  e      = get_entity(handle);
 	e->cls          = "MD2";
 	e->md2          = new md2_state();
+	note_animated(handle);
 	e->md2->data    = d;
 	e->md2->frame_a = e->md2->frame_b = 0;
 
