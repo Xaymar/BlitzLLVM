@@ -2438,6 +2438,14 @@ namespace bb::rhi::d3d11 {
 	// What the shared code calls while it records: the call is written down with what it was given (arrays are copied).
 	void set_viewport(float x, float y, float w, float h) { record([=] { direct::set_viewport(x, y, w, h); }); }
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::set_scissor(x, y, w, h); }); }
+	// Draws to several viewports at once are not made on Direct3D 11 yet (can_view_viewports stays false, #826): the first is the one.
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+	{
+		if (count) {
+			set_viewport(list[0].x, list[0].y, list[0].w, list[0].h);
+			set_scissor(scissors[0].x, scissors[0].y, scissors[0].w, scissors[0].h);
+		}
+	}
 	void begin_pass(const pass_desc& desc) { record([=] { direct::begin_pass(desc); }); }
 	void end_pass() {}
 

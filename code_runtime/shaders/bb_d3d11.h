@@ -150,11 +150,23 @@ static float bb_clip_distance[6];
 #define BB_CLIP_MEMBERS
 #define BB_CLIP_COPY_OUT
 #endif
+// The viewport of the view (see bb_glsl.h) is the output SV_ViewportArrayIndex, which the device must be able to write from a vertex shader
+// (VPAndRTArrayIndexFromAnyShaderFeedingRasterizer).
+#if defined(BB_VIEW_VIEWPORTS) && defined(BB_VERTEX)
+static uint bb_viewport_index;
+#define BB_VIEWPORT_INDEX(view_) bb_viewport_index = uint(view_);
+#define BB_VIEWPORT_MEMBERS uint bb_viewport_out : SV_ViewportArrayIndex;
+#define BB_VIEWPORT_COPY_OUT bb_output.bb_viewport_out = bb_viewport_index;
+#else
+#define BB_VIEWPORT_INDEX(view_)
+#define BB_VIEWPORT_MEMBERS
+#define BB_VIEWPORT_COPY_OUT
+#endif
 #ifdef BB_VERTEX
 #define BB_STAGE_IO \
 	BB_VERTEX_INPUTS(VARIABLE) BB_VARYINGS(VARIABLE) static float4 bb_position; static int bb_vertex_id; \
 	struct bb_stage_input { BB_VERTEX_INPUTS(MEMBER) uint bb_vertex_id : SV_VertexID; }; \
-	struct bb_stage_output { BB_VARYINGS(MEMBER) float4 bb_position : SV_Position; BB_CLIP_MEMBERS };
+	struct bb_stage_output { BB_VARYINGS(MEMBER) float4 bb_position : SV_Position; BB_CLIP_MEMBERS BB_VIEWPORT_MEMBERS };
 // Clip space has Y down on Vulkan and up on Direct3D: the position is written with Y turned around, so that the viewport, the winding of
 // the pipelines and the pictures stay what they are on Vulkan.
 #define BB_MAIN \
@@ -169,6 +181,7 @@ static float bb_clip_distance[6];
 		BB_VARYINGS(COPY_OUT) \
 		bb_output.bb_position = float4(bb_position.x, -bb_position.y, bb_position.z, bb_position.w); \
 		BB_CLIP_COPY_OUT \
+		BB_VIEWPORT_COPY_OUT \
 		return bb_output; \
 	} \
 	void bb_main()

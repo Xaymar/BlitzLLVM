@@ -4,7 +4,8 @@
 // The vertex shader of the 3D world (graphics_scene3d.cpp): places a vertex, lights it per vertex the way Blitz3D does (unless the
 // fragment shader lights the entity, EntityLighting 1), and passes on the coordinates of its textures. With BB_CLIP_PLANES (6) it also writes
 // the distances to the clip planes of the camera (SetCameraClipPlane), which only devices that can clip are given. With BB_USER it has the
-// code of a custom shader (LoadShader), whose bb_user_vertex may change the vertex first (BB_USER_VERTEX).
+// code of a custom shader (LoadShader), whose bb_user_vertex may change the vertex first (BB_USER_VERTEX). With BB_VIEW_VIEWPORTS it draws each
+// view of a draw to the viewport of the view (the cameras of a shared pass, see render_group in graphics_scene3d.cpp).
 
 #include "scene_3d.bbs"
 
@@ -102,6 +103,7 @@ BB_MAIN
 	}
 #endif
 	BB_POSITION   = clip;
+	BB_VIEWPORT_INDEX(bb_view)
 #ifdef BB_CLIP_PLANES
 	BB_UNROLL
 	for (int i = 0; i < 6; i++) {

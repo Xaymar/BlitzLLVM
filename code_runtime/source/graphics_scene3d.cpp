@@ -968,7 +968,12 @@ namespace bb::gfx {
 	void build_pipelines_3d()
 	{
 		// The vertex shader writes the distances to the clip planes of the camera only where the device can clip (shaders/vertex_3d.bbs).
-		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr);
+		// Where it can, it also picks the viewport of its view, for the draws that go to all cameras of a shared pass at once (render_group).
+		std::string vertex_defines = g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : "";
+		if (g.can_view_viewports) {
+			vertex_defines += "#define BB_VIEW_VIEWPORTS 1\n";
+		}
+		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str());
 		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
 		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
 		g.opaque3d        = create_pipeline_3d(vs, fs, 0);
@@ -1242,6 +1247,7 @@ namespace bb::gfx {
 	static std::vector<std::array<int, max_texture_layers>> layer_groups;
 	static std::map<std::array<int, max_texture_layers>, uint32_t> layer_group_ids;
 	bb::buffer<scene_record> scenes;
+	bb::buffer<scene_view_record> scene_views;
 	bb::buffer<copy_record>  copies;
 	bb::buffer<antialias_record> antialiases;
 
@@ -1261,6 +1267,7 @@ namespace bb::gfx {
 		layer_groups.clear();
 		layer_group_ids.clear();
 		scenes.clear();
+		scene_views.clear();
 		antialiases.clear();
 		copies.clear();
 	}
@@ -1429,21 +1436,43 @@ namespace bb::gfx {
 		};
 		begin_shared(info);
 
-		if (scene.clear_color) {
-			vector4 rgba_clear = scene.color;
+		auto clear_area = [&](vector4 const& color, int32_rect_t const& area) {
+			vector4 rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
-				uint8_t rgba[4] = { uint8_t(fminf(fmaxf(scene.color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(scene.color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(scene.color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255 };
+				uint8_t rgba[4] = { uint8_t(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255 };
 				palette_snap(rgba, 1);
 				rgba_clear[0] = rgba[0] / 255.0f;
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
 			if (scene.channels == 15) {
-				bb::rhi::clear_color(rgba_clear, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+				bb::rhi::clear_color(rgba_clear, area.x, area.y, area.w, area.h);
 			} else if (scene.channels) {
 				masked_clear(rgba_clear, scene.channels, target.image->format); // Only the colors the camera draws (SetCameraChannels).
 			}
+		};
+		// A scene of several views (see render_group) has their clears, and each draw goes to all of them: the vertex shader picks the
+		// viewport of its view (BB_VIEW_VIEWPORTS). It only holds solid entities, so none of the passes below that start again happen in it.
+		const uint32_t views = (scene.views > 1) ? scene.views : 1;
+		if (views > 1) {
+			bb::rhi::viewport view_ports[max_views];
+			int32_rect_t      view_scissors[max_views];
+			for (uint32_t v = 0; v < views; v++) {
+				scene_view_record const& view = scene_views[scene.first_view + v];
+				if (view.clear_color) {
+					clear_area(view.color, view.area);
+				}
+				if (view.clear_depth) {
+					bb::rhi::clear_depth(0.0f, view.area.x, view.area.y, view.area.w, view.area.h);
+				}
+				view_ports[v]    = { float(view.area.x) + 0.5f, float(view.area.y) + 0.5f, float(view.area.w), float(view.area.h) };
+				view_scissors[v] = view.area;
+			}
+			bb::rhi::set_viewports(view_ports, view_scissors, views);
+		}
+		if (scene.clear_color) {
+			clear_area(scene.color, scene.area);
 		}
 		if (scene.clear_depth) {
 			bb::rhi::clear_depth(scene.depth_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
@@ -1843,7 +1872,8 @@ namespace bb::gfx {
 				bound_indices  = d.index_buffer;
 				stats3d.buffers++;
 			}
-			bb::rhi::draw_indexed(d.index_count, instances, 0, d.base_vertex, scene.first_draw + i);
+			// The instances of a draw to several views take turns between them (shaders/vertex_3d.bbs): instance / views is the draw.
+			bb::rhi::draw_indexed(d.index_count, instances * views, 0, d.base_vertex, (scene.first_draw + i) * views);
 			stats3d.draws++;
 			i += instances;
 		}
@@ -4395,15 +4425,19 @@ namespace bb::gfx {
 	// The solid draws that a pass shared by several cameras (render_group) makes once: the first camera that sees an entity makes them with
 	// draw_entity, the others copy them. Only entities whose draws do not depend on the camera are shared: not sprites (they face it), planes
 	// (made for its view), entities that fade with the distance (EntityAutoFade), nor meshes whose long triangles are cut to a view.
+	// With together, the shared draws are not in the passes of the cameras at all: records holds each once, and they are drawn to every
+	// camera at once by a scene of their own (see render_group).
 	struct shared_draws {
 		bool                     clips  = false; // Whether a camera of the pass cuts long triangles to its view (current_clip_ok).
+		bool                     together = false;
 		uint32_t                 serial = 0;     // Of the pass: an entity whose stamp is this has its draws in records.
 		std::vector<uint32_t>    stamp, first, count; // By entity handle.
 		std::vector<draw_record> records;
 
-		void begin(bool any_clips)
+		void begin(bool any_clips, bool all_at_once)
 		{
-			clips = any_clips;
+			clips    = any_clips;
+			together = all_at_once;
 			records.clear();
 			if (++serial == 0) {
 				std::fill(stamp.begin(), stamp.end(), 0u);
@@ -4455,12 +4489,16 @@ namespace bb::gfx {
 					draw_entity(item, 0, true);
 					return;
 				}
-				ensure_entities(draws.size + count[h] + 7);
+				if (!together) {
+					ensure_entities(draws.size + count[h] + 7);
+				}
 				for (uint32_t k = 0; k < count[h]; k++) {
 					draw_record const& r = records[first[h] + k];
-					draws.push(r);
+					if (!together) {
+						draws.push(r);
+					}
 					if (r.unit_start) {
-						g.triangles_drawn += r.index_count / 3;
+						g.triangles_drawn += r.index_count / 3; // Each camera that sees it counts it, as when it draws it itself.
 					}
 				}
 				return;
@@ -4477,6 +4515,9 @@ namespace bb::gfx {
 			first[h] = uint32_t(records.size());
 			count[h] = draws.size - at;
 			records.insert(records.end(), draws.data + at, draws.data + draws.size);
+			if (together) {
+				draws.size = at; // Drawn by the scene of all cameras instead.
+			}
 		}
 	};
 
@@ -5053,6 +5094,35 @@ namespace bb::gfx {
 	static shared_draws                 group_shared;
 	static std::vector<group_candidate> group_candidates;
 
+	// Whether the cameras of a shared pass can draw the solid entities that they share in one draw for all of them: the vertex shader picks
+	// the viewport of each (where the device can), the viewports do not overlap (each keeps its own depth and clears), and none uses the
+	// stencil. Entities with EntityOrder above 0 are drawn behind everything without depth, which has to come before the solid entities
+	// of each camera, so a pass that has any draws them camera by camera as before.
+	static bool views_together(group_view const* views, uint32_t count, std::vector<group_candidate> const& candidates)
+	{
+		if (!g.can_view_viewports || (count < 2) || (count > max_views)) {
+			return false;
+		}
+		for (uint32_t v = 0; v < count; v++) {
+			int32_rect_t const& a = views[v].viewport;
+			if (views[v].cam->cam->cam_stencil || (a.w <= 0) || (a.h <= 0)) {
+				return false;
+			}
+			for (uint32_t w = 0; w < v; w++) {
+				int32_rect_t const& b = views[w].viewport;
+				if ((a.x < b.x + b.w) && (b.x < a.x + a.w) && (a.y < b.y + b.h) && (b.y < a.y + a.h)) {
+					return false;
+				}
+			}
+		}
+		for (group_candidate const& c : candidates) {
+			if (c.mesh->order > 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	static void render_group(group_view* views, uint32_t count, scene_data const& shared, vector4 const* planes)
 	{
 		camera_target_scope scope(camera_target(*views[0].cam));
@@ -5074,7 +5144,7 @@ namespace bb::gfx {
 			growth = fmaxf(growth, sqrtf(norm));
 		}
 		clips = clips && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
-		if (scenes.size + count > max_scenes) {
+		if (scenes.size + count + 1 > max_scenes) {
 			flush();
 		}
 		acquire_frame();
@@ -5091,7 +5161,19 @@ namespace bb::gfx {
 			}
 		}
 
-		group_shared.begin(clips);
+		// The scene that draws the shared solid entities to all cameras at once goes before the scenes of the cameras, which draw the
+		// rest of what each sees; it is filled in once all of them are made.
+		const bool together = views_together(views, count, group_candidates);
+		uint32_t   together_scene = 0;
+		scene_data together_data;
+		if (together) {
+			together_scene = scenes.size;
+			scenes.push(scene_record{});
+			operation& op = add_operation(OP_SCENE, 0, 0);
+			op.first      = together_scene;
+		}
+
+		group_shared.begin(clips, together);
 		for (uint32_t v = 0; v < count; v++) {
 			group_view&    view = views[v];
 			bb::entity&    cam  = *view.cam;
@@ -5120,11 +5202,58 @@ namespace bb::gfx {
 			draw_sections(list, &group_shared);
 			list.release();
 			bool clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
-			finish_pass(cam, data, first_draw, false, cam.cam->cam_clear_color, cam.cam->cam_clear_depth, clear_stencil, view.viewport, target);
+			if (together) {
+				// The scene of all cameras clears for each and draws with what each sees from (its view v of the scene data).
+				if (v == 0) {
+					together_data = data;
+				}
+				together_data.viewprojection[v] = data.viewprojection[0];
+				together_data.fog[v]            = data.fog[0];
+				together_data.fog_color[v]      = data.fog_color[0];
+				together_data.eye[v]            = data.eye[0];
+				together_data.projection[v]     = data.projection[0];
+				for (int axis = 0; axis < 3; axis++) {
+					together_data.camera[axis][v] = data.camera[axis][0];
+				}
+				for (int i = 0; i < 6; i++) {
+					together_data.clip_planes[v][i] = data.clip_planes[0][i];
+				}
+				scene_view_record record;
+				record.color       = cam.cam->cam_color;
+				record.area        = { target.area.x + view.viewport.x, target.area.y + view.viewport.y, view.viewport.w, view.viewport.h };
+				record.clear_color = cam.cam->cam_clear_color;
+				record.clear_depth = cam.cam->cam_clear_depth;
+				scene_views.push(record);
+				finish_pass(cam, data, first_draw, false, false, false, false, view.viewport, target);
+			} else {
+				finish_pass(cam, data, first_draw, false, cam.cam->cam_clear_color, cam.cam->cam_clear_depth, clear_stencil, view.viewport, target);
+			}
 			if (aa_plan.mode) {
 				antialias_end(aa_plan, view.handle, int(g.target), target, view.viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
 				aa_plan = antialias_plan();
 			}
+		}
+		if (together) {
+			together_data.views = { float(count), 0, 0, 0 };
+			uint32_t first_draw = draws.size;
+			ensure_entities(draws.size + uint32_t(group_shared.records.size()) + 7);
+			for (draw_record const& r : group_shared.records) {
+				draws.push(r);
+			}
+			{
+				bb::profile_scope timer(bb::PROFILE_GROUP);
+				group_draws(first_draw, draws.size);
+			}
+			scene_record& scene = scenes[together_scene];
+			scene.slot          = together_scene;
+			scene.first_draw    = first_draw;
+			scene.draw_count    = draws.size - first_draw;
+			scene.views         = count;
+			scene.first_view    = scene_views.size - count;
+			scene.area          = scene_views[scene.first_view].area;
+			scene.scissor       = scene.area;
+			scene.channels      = 15; // Cameras with their own channels do not share a pass (see group_member).
+			memcpy(static_cast<char*>(g.scene_buffer.mapped) + size_t(scene.slot) * scene_stride, &together_data, sizeof(together_data));
 		}
 	}
 

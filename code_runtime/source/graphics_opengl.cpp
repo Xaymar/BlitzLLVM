@@ -1758,6 +1758,15 @@ namespace bb::rhi::opengl {
 		record([=] { direct::set_scissor(x, y, w, h); });
 	}
 
+	// Draws to several viewports at once are not made on OpenGL yet (can_view_viewports stays false, #825): the first is the one.
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+	{
+		if (count) {
+			set_viewport(list[0].x, list[0].y, list[0].w, list[0].h);
+			set_scissor(scissors[0].x, scissors[0].y, scissors[0].w, scissors[0].h);
+		}
+	}
+
 	void begin_pass(const pass_desc& desc)
 	{
 		record([=] { direct::begin_pass(desc); });

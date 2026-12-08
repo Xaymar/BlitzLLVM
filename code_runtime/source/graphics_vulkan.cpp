@@ -665,6 +665,11 @@ namespace bb::gfx {
 		request.stage  = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 		request.client = BS_CLIENT_VULKAN;
 		request.name   = name;
+		// The vertex shader that picks the viewport of its view (BB_VIEW_VIEWPORTS) needs SPIR-V 1.5: below it, glslang writes the capability
+		// of VK_EXT_shader_viewport_index_layer, which Vulkan 1.2 has as the feature shaderOutputViewportIndex only for SPIR-V 1.5.
+		if (defines && strstr(defines, "BB_VIEW_VIEWPORTS")) {
+			request.spirv_version = 0x00010500;
+		}
 		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines, user));
 		bb::spirv::result compiled = bb::spirv::compile(request);
 		if (!compiled.ok) {
@@ -884,8 +889,9 @@ namespace bb::gfx {
 		assembly.topology                               = (desc.primitives == bb::rhi::topology::lines) ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 
 		VkPipelineViewportStateCreateInfo viewport = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
-		viewport.viewportCount                     = 1;
-		viewport.scissorCount                      = 1;
+		// How many viewports there are is dynamic as well (core in Vulkan 1.3): one, or one for each view of a shared pass (set_viewports).
+		viewport.viewportCount                     = 0;
+		viewport.scissorCount                      = 0;
 
 		// Blitz3D's front faces are clockwise as seen from the front. The projection flips Y, which flips this once more.
 		VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
@@ -924,7 +930,7 @@ namespace bb::gfx {
 
 		// A 3D pipeline has its culling, depth test, write, comparison and bias dynamic, and for a pass with stencil all of the stencil state
 		// (all core in Vulkan 1.3), so none of them makes more pipelines than one per pass kind.
-		VkDynamicState dynamic_states[16]        = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+		VkDynamicState dynamic_states[16]        = { VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
 			VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP,
 			VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
 		uint32_t       dynamic_count             = desc.depth ? (stencil ? 13 : 8) : 2;
@@ -1496,9 +1502,24 @@ namespace bb::gfx {
 			}
 		}
 
+		// The cameras of a shared pass draw their solid entities in one draw when the vertex shader can pick the viewport of its view
+		// (shaderOutputViewportIndex, core in Vulkan 1.2 but optional) and there are enough viewports for the views (multiViewport).
+		VkPhysicalDeviceVulkan12Features query12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+		{
+			VkPhysicalDeviceFeatures2 query2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
+			query2.pNext = &query12;
+			vkGetPhysicalDeviceFeatures2(vkd.physical, &query2);
+		}
+		VkPhysicalDeviceProperties limits = {};
+		vkGetPhysicalDeviceProperties(vkd.physical, &limits);
+		g.can_view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views) &&
+			bb_env_bool("BLITZLLVM_VIEW_VIEWPORTS", true);
+		enabled.multiViewport = g.can_view_viewports ? VK_TRUE : VK_FALSE;
+
 		// Timeline semaphores (every Vulkan 1.2 device has them): the handover of a picture to the thread of a window signals one.
 		VkPhysicalDeviceVulkan12Features features12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
 		features12.timelineSemaphore                = VK_TRUE;
+		features12.shaderOutputViewportIndex        = g.can_view_viewports ? VK_TRUE : VK_FALSE;
 		VkPhysicalDeviceVulkan13Features features13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
 		features13.dynamicRendering                 = VK_TRUE;
 		features13.synchronization2                 = VK_TRUE;
@@ -1926,13 +1947,26 @@ namespace bb::rhi::vulkan {
 	void set_viewport(float x, float y, float w, float h)
 	{
 		VkViewport viewport = { x, y, w, h, 0, 1 };
-		vkCmdSetViewport(gfx::vkd.cmd, 0, 1, &viewport);
+		vkCmdSetViewportWithCount(gfx::vkd.cmd, 1, &viewport);
 	}
 
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		VkRect2D scissor = { { x, y }, { uint32_t(w), uint32_t(h) } };
-		vkCmdSetScissor(gfx::vkd.cmd, 0, 1, &scissor);
+		vkCmdSetScissorWithCount(gfx::vkd.cmd, 1, &scissor);
+	}
+
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+	{
+		VkViewport viewports[gfx::max_views];
+		VkRect2D   rects[gfx::max_views];
+		count = (count < gfx::max_views) ? count : gfx::max_views;
+		for (uint32_t i = 0; i < count; i++) {
+			viewports[i] = { list[i].x, list[i].y, list[i].w, list[i].h, 0, 1 };
+			rects[i]     = { { scissors[i].x, scissors[i].y }, { uint32_t(scissors[i].w), uint32_t(scissors[i].h) } };
+		}
+		vkCmdSetViewportWithCount(gfx::vkd.cmd, count, viewports);
+		vkCmdSetScissorWithCount(gfx::vkd.cmd, count, rects);
 	}
 }
 

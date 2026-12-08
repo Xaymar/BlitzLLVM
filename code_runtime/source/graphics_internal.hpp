@@ -273,6 +273,8 @@ namespace bb::gfx {
 		bb::rhi::pipeline            wire3d[4];  // The same, drawing only the edges.
 		bool                  can_wireframe  = false;
 		bool                  can_clip_planes = true; // Whether the 3D vertex shader can write clip distances (SetCameraClipPlane); Vulkan needs the feature shaderClipDistance.
+		bool                  can_view_viewports = false; // Whether the 3D vertex shader can pick the viewport of its view, so that the cameras of a shared pass draw their solid
+		                                                  // entities in one draw (see render_group); Vulkan needs multiViewport and shaderOutputViewportIndex.
 		bool                  can_anisotropy = false;
 		bool                  can_custom_border = false;
 		bool                  can_memory_budget = false; // VK_EXT_memory_budget is on: the allocator knows how much video memory is left.
@@ -698,6 +700,14 @@ namespace bb::gfx {
 		vector4    color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
 		int32_rect_t scissor; // The part of the area that its draws may change, the whole area or less (a mirror); clears keep to the area.
+		uint32_t   views, first_view; // Above 1: it draws each draw to this many views at once, whose areas and clears are scene_views from first_view on.
+	};
+
+	// A view of a scene that draws to several at once (the solid entities that the cameras of a shared pass all draw, see render_group).
+	struct scene_view_record {
+		vector4      color; // CameraClsColor, with its alpha.
+		int32_rect_t area;
+		bool         clear_color, clear_depth;
 	};
 
 
@@ -827,6 +837,7 @@ namespace bb::gfx {
 	extern gpu_image          depth_cache[max_depths];
 	extern bb::buffer<draw_record>  draws;
 	extern bb::buffer<scene_record> scenes;
+	extern bb::buffer<scene_view_record> scene_views;
 	extern bb::buffer<copy_record>  copies;
 	extern bb::buffer<antialias_record> antialiases;
 
