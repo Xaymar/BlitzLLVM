@@ -316,9 +316,19 @@ namespace {
 		std::vector<float> times, values;
 	};
 
+	// The weights of the morph targets of a node over time: for each time, a weight for each target (with the two tangents around it
+	// for a cubic spline).
+	struct weight_channel {
+		int                node;
+		int                interpolation; // 0 linear, 1 step, 2 cubic spline
+		size_t             targets;
+		std::vector<float> times, values;
+	};
+
 	struct animation_info {
-		float                start = 0, end = 0, duration = 0;
-		std::vector<channel> channels;
+		float                       start = 0, end = 0, duration = 0;
+		std::vector<channel>        channels;
+		std::vector<weight_channel> weight_channels;
 	};
 
 	struct builder {
@@ -464,6 +474,43 @@ namespace {
 		////////////////////////////////////////////////////////////////////////
 		// Meshes
 		////////////////////////////////////////////////////////////////////////
+		// The morph targets of a primitive whose vertices start at base in the node: how far each moves them, mirrored like the vertices.
+		// Every primitive of a mesh has the same targets; the vertices of a primitive without them are not moved.
+		static void add_targets(node_info& n, const cgltf_primitive& prim, uint32_t base, uint32_t count)
+		{
+			if (n.morph_position.size() < prim.targets_count) {
+				n.morph_position.resize(prim.targets_count);
+				n.morph_normal.resize(prim.targets_count);
+			}
+			for (size_t t = 0; t < n.morph_position.size(); t++) {
+				n.morph_position[t].resize(n.vertices.size, vector3 { 0, 0, 0 });
+				if (!n.morph_normal[t].empty()) {
+					n.morph_normal[t].resize(n.vertices.size, vector3 { 0, 0, 0 });
+				}
+			}
+			for (size_t t = 0; t < prim.targets_count; t++) {
+				const cgltf_morph_target& target = prim.targets[t];
+				for (size_t i = 0; i < target.attributes_count; i++) {
+					const cgltf_attribute& a     = target.attributes[i];
+					bool                   point = a.type == cgltf_attribute_type_position;
+					if (!point && (a.type != cgltf_attribute_type_normal)) {
+						continue; // Tangents and others are not kept.
+					}
+					std::vector<float> values;
+					int                comps = 0;
+					uint32_t           got   = 0;
+					if (!floats(a.data, values, comps, got) || (comps != 3) || (got != count)) {
+						continue;
+					}
+					std::vector<vector3>& into = point ? n.morph_position[t] : n.morph_normal[t];
+					into.resize(n.vertices.size, vector3 { 0, 0, 0 });
+					for (uint32_t v = 0; v < count; v++) {
+						into[base + v] = { -values[size_t(v) * 3], values[size_t(v) * 3 + 1], values[size_t(v) * 3 + 2] };
+					}
+				}
+			}
+		}
+
 		bool add_primitive(node_info& n, const cgltf_primitive& prim, bool skinned)
 		{
 			if ((prim.type != cgltf_primitive_type_triangles) && (prim.type != cgltf_primitive_type_triangle_strip) && (prim.type != cgltf_primitive_type_triangle_fan)) {
@@ -653,6 +700,7 @@ namespace {
 					}
 				}
 			}
+			add_targets(n, prim, base, count);
 			triangle_group* group = new triangle_group();
 			group->brush          = brush_of(prim.material, has_color);
 			// The front of a face is where its corners go around the other way here, so two corners of each face change places.
@@ -694,6 +742,20 @@ namespace {
 			bool skinned    = node->mesh && node->skin;
 			if (node->mesh) {
 				add_mesh(*n, *node->mesh, skinned);
+				// The names of the targets (extras.targetNames, which most exporters write) or their numbers, and the weights of the node
+				// or else of the mesh.
+				const cgltf_mesh& mesh = *node->mesh;
+				for (size_t t = 0; t < n->morph_position.size(); t++) {
+					bool named = (t < mesh.target_names_count) && mesh.target_names[t] && mesh.target_names[t][0];
+					n->morph_names.push_back(named ? std::string(mesh.target_names[t]) : std::to_string(t));
+					float weight = 0;
+					if (t < node->weights_count) {
+						weight = node->weights[t];
+					} else if (t < mesh.weights_count) {
+						weight = mesh.weights[t];
+					}
+					n->morph_weights.push_back(weight);
+				}
 			}
 			if (skinned && n->has_mesh) {
 				skins.push_back({ index, node->skin });
@@ -859,6 +921,106 @@ namespace {
 			}
 		}
 
+		// A channel that animates the weights of the morph targets of a node.
+		void read_weight_channel(const cgltf_animation_channel& info, animation_info& into)
+		{
+			auto at = node_map.find(info.target_node);
+			if (!info.sampler || (at == node_map.end())) {
+				return;
+			}
+			node_info&     node = *m.nodes[uint32_t(at->second)];
+			weight_channel ch;
+			ch.node          = at->second;
+			ch.targets       = node.morph_names.size();
+			ch.interpolation = info.sampler->interpolation == cgltf_interpolation_type_step ? 1 : (info.sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0);
+			int      in_comps = 0, out_comps = 0;
+			uint32_t in_count = 0, out_count = 0;
+			if (!ch.targets || !floats(info.sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
+				return;
+			}
+			if (!floats(info.sampler->output, ch.values, out_comps, out_count) || (out_comps != 1)
+				|| (size_t(out_count) != size_t(in_count) * ch.targets * (ch.interpolation == 2 ? 3u : 1u))) {
+				return;
+			}
+			for (uint32_t i = 1; i < in_count; i++) {
+				if (!(ch.times[i] >= ch.times[i - 1])) {
+					return; // Not in order.
+				}
+			}
+			into.duration = std::max(into.duration, ch.times.back());
+			into.weight_channels.push_back(std::move(ch));
+		}
+
+		// The keys of the weights of every node that an animation changes them of, one animation after the other like the other keys.
+		void read_weight_keys(std::vector<animation_info> const& list)
+		{
+			bool multiple = list.size() > 1;
+			std::map<int, std::vector<const weight_channel*>> by_node;
+			for (size_t a = 0; a < list.size(); a++) {
+				for (weight_channel const& ch : list[a].weight_channels) {
+					auto& slot = by_node[ch.node];
+					slot.resize(list.size(), nullptr);
+					slot[a] = &ch;
+				}
+			}
+			for (auto& entry : by_node) {
+				node_info& node    = *m.nodes[uint32_t(entry.first)];
+				size_t     targets = node.morph_names.size();
+				node.weight_keys.assign(targets, {});
+				for (size_t a = 0; a < list.size(); a++) {
+					animation_info const& animation = list[a];
+					const weight_channel* ch        = entry.second[a];
+					for (size_t t = 0; t < targets; t++) {
+						std::vector<key1>& keys  = node.weight_keys[t];
+						size_t             first = keys.size();
+						if (!ch) {
+							if (multiple) {
+								// An animation that leaves the weights alone holds the weights of the node.
+								keys.push_back({ animation.start, node.morph_weights[t] });
+								keys.push_back({ animation.end, node.morph_weights[t] });
+							}
+							continue;
+						}
+						size_t n     = ch->times.size();
+						auto   value = [&](size_t i, int part) {
+                            // part: 0 the value, 1 its tangent going in, 2 its tangent going out (only with a cubic spline).
+                            size_t row = ch->interpolation == 2 ? (i * 3 + (part == 0 ? 1 : (part == 1 ? 0 : 2))) : i;
+                            return ch->values[row * targets + t];
+						};
+						for (size_t i = 0; i < n; i++) {
+							float frame = animation.start + ch->times[i] * frames_per_second;
+							keys.push_back({ frame, value(i, 0) });
+							if (i + 1 >= n) {
+								continue;
+							}
+							float next = animation.start + ch->times[i + 1] * frames_per_second;
+							if (ch->interpolation == 1 && (next - frame > 0.01f)) {
+								keys.push_back({ next - 0.001f, value(i, 0) }); // The value stays until just before the next key.
+							} else if (ch->interpolation == 2 && (next - frame > 0.01f)) {
+								float p0 = value(i, 0), m0 = value(i, 2), p1 = value(i + 1, 0), m1 = value(i + 1, 1);
+								float dt = ch->times[i + 1] - ch->times[i];
+								const int steps = 8;
+								for (int k = 1; k < steps; k++) {
+									float s = float(k) / steps, s2 = s * s, s3 = s2 * s;
+									float v = (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 * dt + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1 * dt;
+									keys.push_back({ frame + (next - frame) * s, v });
+								}
+							}
+						}
+						if (multiple) {
+							// The ends hold, so that the animations do not blend into each other.
+							if (keys[first].frame > animation.start + 0.001f) {
+								keys.insert(keys.begin() + ptrdiff_t(first), key1 { animation.start, keys[first].v });
+							}
+							if (keys.back().frame < animation.end - 0.001f) {
+								keys.push_back({ animation.end, keys.back().v });
+							}
+						}
+					}
+				}
+			}
+		}
+
 		void read_animations()
 		{
 			if (d->animations_count == 0) {
@@ -872,6 +1034,10 @@ namespace {
 				for (size_t c = 0; c < info.channels_count; c++) {
 					const cgltf_animation_channel& channel_info = info.channels[c];
 					const cgltf_animation_sampler* sampler      = channel_info.sampler;
+					if (channel_info.target_path == cgltf_animation_path_type_weights) {
+						read_weight_channel(channel_info, made);
+						continue;
+					}
 					int path = channel_info.target_path == cgltf_animation_path_type_translation ? 0 : (channel_info.target_path == cgltf_animation_path_type_rotation ? 1 : (channel_info.target_path == cgltf_animation_path_type_scale ? 2 : -1));
 					auto at  = node_map.find(channel_info.target_node);
 					if ((path < 0) || (at == node_map.end()) || !sampler) {
@@ -910,7 +1076,7 @@ namespace {
 					made.duration = std::max(made.duration, ch.times.back());
 					made.channels.push_back(std::move(ch));
 				}
-				if (made.channels.empty()) {
+				if (made.channels.empty() && made.weight_channels.empty()) {
 					continue;
 				}
 				made.start = start;
@@ -921,6 +1087,7 @@ namespace {
 			if (list.empty()) {
 				return;
 			}
+			read_weight_keys(list);
 			bool multiple = list.size() > 1;
 			m.frames      = list.back().end;
 			m.fps         = frames_per_second;
