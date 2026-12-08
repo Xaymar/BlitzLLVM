@@ -162,6 +162,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | Mip maps | Flag 8 is trilinear. | Like the D3D7 filtering of the original between the levels (to be measured on a physical machine). |
 | Sound | Clean resampling. | The FMOD-like sound of `BLITZLLVM_LEGACY_AUDIO_RESAMPLING=1`. |
 | Cut-out sprites | Drawn as octagons. | Drawn as quads (same picture, different overdraw and timing; [#1017](https://github.com/Xaymar/BlitzLLVM/pull/1017)). |
+| Mirrors | A reflected camera cut at the mirror's plane, drawn only where the plane can be seen, skipped behind it or out of view ([#1073](https://github.com/Xaymar/BlitzLLVM/issues/1073)). | The whole world again, flipped, over the whole view, like the original: also what is below the mirror and from behind it. |
 | Env vars | `BLITZLLVM_OIT`, `BLITZLLVM_AUTOHDR`, ... change the picture or the sound. | Ignored. Env vars for debugging and the choice of renderer and GPU still count. |
 | Brushes, evaluation order, field defaults | Already the original's by default. | Stay so: the modern features can't be turned on. |
 
