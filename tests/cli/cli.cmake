@@ -732,6 +732,30 @@ elseif(CASE STREQUAL "pragmas")
 		message(FATAL_ERROR "-Werror=deprecated-function-global did not fail.")
 	endif()
 
+	# forbid-real-loop-counters (in modern) makes a For loop that counts with a Float, Half or Double an error, no matter the warning
+	# settings; without it, it stays the warning loop-iterator-type-unsafe.
+	file(WRITE "${WORK}/real_loop.bb" "Local f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/real_loop_modern.bb" ";#pragma modern\nLocal f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/real_loop_allowed.bb" ";#pragma modern no-forbid-real-loop-counters\nLocal f:Float32\nFor f = 0 To 1 Step 0.25\n\tPrint f\nNext\n")
+	file(WRITE "${WORK}/int_loop_modern.bb" ";#pragma modern\nLocal i:Int32\nFor i = 0 To 4\n\tPrint i\nNext\n")
+	foreach(_CASE IN ITEMS "real_loop_modern|1|" "real_loop|1|--forbid-real-loop-counters" "real_loop|1|--modern" "real_loop|1|--modern;-Wno-loop-iterator-type-unsafe"
+	                       "real_loop|0|" "real_loop_allowed|0|" "real_loop|0|--modern;--no-forbid-real-loop-counters" "int_loop_modern|0|")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed a For loop that counts with a Float.")
+			endif()
+			expect_err(": error: 'f' is Float, and a For loop can't count with a real number in modern mode. [forbid-real-loop-counters]")
+			expect_err("error: 1 error(s) of modern mode.")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
 	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.
