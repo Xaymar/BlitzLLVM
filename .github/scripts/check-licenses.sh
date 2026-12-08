@@ -32,6 +32,7 @@ required=(
 	zstd/LICENSE
 	lz4/LICENSE
 	SMAA/LICENSE
+	CourierPrime/OFL.txt
 	glslang/LICENSE.txt
 	Blitz3D/LICENSE.TXT
 	BlitzPlus/LICENSE.TXT

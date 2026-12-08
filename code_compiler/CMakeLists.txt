@@ -241,6 +241,8 @@ function(blitz_install_licenses DESTINATION)
 	install(FILES "${_ROOT}/third_party/VulkanMemoryAllocator/LICENSE.txt" DESTINATION "${DESTINATION}/VulkanMemoryAllocator" ${ARGN})
 	# The shaders and lookup textures of AntiAlias (tools/generate_smaa.py).
 	install(FILES "${_ROOT}/code_runtime/shaders/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
+	# Courier Prime, which the built-in font of the runtime is rendered from (font8x13.inc).
+	install(FILES "${_ROOT}/code_runtime/source/font8x13-OFL.txt" DESTINATION "${DESTINATION}/CourierPrime" RENAME OFL.txt ${ARGN})
 	foreach(_DIRECTORY IN LISTS BLITZRT_LICENSES)
 		install(DIRECTORY "${_DIRECTORY}/" DESTINATION "${DESTINATION}" ${ARGN})
 	endforeach()
