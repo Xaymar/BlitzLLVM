@@ -18,6 +18,7 @@
 #include "mapped_file.h"
 #include "profile.hpp"
 #include "rhi.hpp"
+#include "shader_text.hpp"
 #include "window_thread.hpp"
 
 #include <SDL3/SDL.h>
@@ -875,6 +876,9 @@ namespace bb::gfx {
 	/** A shader of code_runtime/shaders, which the backend compiles from source (or finds in the shader cache): the file, the stage ('v', 'f' or 'c'), and
 	 * "#define NAME VALUE" lines that pick a variant (or null). Destroyed with destroy_shader. */
 	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);
+	/** create_shader_source with the code of a custom shader (LoadShader, CreateShader) where the shader takes it (shader_text::build): a
+	 * shader of 0 if it does not compile, and then log has what the compiler said. */
+	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log);
 	void            destroy_shader(bb::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
 	bb::rhi::format pick_buffer_format(int depth, int& actual);

@@ -420,6 +420,8 @@ namespace bb::gfx {
 			// A shader with switches (BB_SWITCH in the source) is compiled once for each set of their values, when a pipeline
 			// first needs it: this one keeps what the versions are made from and the versions made so far.
 			std::string                            defines;
+			std::string                            user, user_name, user_defines; // The code of a custom shader (LoadShader) in it, its name and defines.
+			bool                                   has_user = false;
 			std::vector<std::pair<int, bool>>      switches; // The number of each and its default.
 			std::map<uint32_t, bb::rhi::shader>    versions; // By the bits of the values of the switches.
 		};
@@ -453,10 +455,11 @@ namespace bb::gfx {
 			return found;
 		}
 
-		// A shader of code_runtime/shaders. One with switches is only compiled for a pipeline (switched_version), unless compile_now.
-		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false)
+		// A shader of code_runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
+		// pipeline (switched_version), unless compile_now. With log, a shader that does not compile gives 0 and the messages there.
+		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const bb::shader_text::user_code* user = nullptr, std::string* log = nullptr)
 		{
-			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines);
+			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, user);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
 					return bb::rhi::shader{ uint64_t(i + 1) };
@@ -468,6 +471,10 @@ namespace bb::gfx {
 				made.text           = std::move(text);
 				made.name           = name;
 				made.defines        = defines ? defines : "";
+				made.has_user       = (user != nullptr);
+				made.user           = (user && user->code) ? user->code : "";
+				made.user_name      = (user && user->name) ? user->name : "";
+				made.user_defines   = (user && user->defines) ? user->defines : "";
 				made.switches       = std::move(switches);
 				made.info           = {};
 				made.info.name      = made.name.c_str();
@@ -479,6 +486,10 @@ namespace bb::gfx {
 			request.profile = (stage == 'v') ? "vs_5_0" : ((stage == 'f') ? "ps_5_0" : "cs_5_0");
 			request.source  = text;
 			bb::d3dcompile::result compiled = bb::d3dcompile::compile(request);
+			if (!compiled.ok && log) {
+				*log = compiled.log;
+				return bb::rhi::shader();
+			}
 			if (!compiled.ok) {
 				fprintf(stderr, "Direct3D 11: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
 				fail("internal error: a shader of the runtime does not compile.");
@@ -993,7 +1004,8 @@ namespace bb::gfx {
 			}
 			std::string     name    = made.name; // made_shaders grows, but a deque keeps its entries where they are.
 			char            stage   = made.info.stage;
-			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true);
+			bb::shader_text::user_code user = { made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str() };
+			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true, made.has_user ? &user : nullptr);
 			made.versions[bits]     = version;
 			return version;
 		}
@@ -1385,6 +1397,20 @@ namespace bb::gfx {
 		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
 		{
 			return made_from_source(name, stage, defines);
+		}
+
+		// A custom shader is compiled once with the switches at their defaults to find out whether it compiles at all: the versions that the
+		// pipelines need are compiled when they are first used, where a mistake can only end the program.
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log)
+		{
+			std::string probe = defines ? defines : "";
+			for (auto [id, fallback] : switches_of(bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, &user))) {
+				probe += "#define BB_SWITCH_" + std::to_string(id) + (fallback ? " true\n" : " false\n");
+			}
+			if (!made_from_source(name, stage, probe.c_str(), true, &user, &log)) {
+				return bb::rhi::shader();
+			}
+			return made_from_source(name, stage, defines, false, &user);
 		}
 
 		void destroy_shader(bb::rhi::shader)

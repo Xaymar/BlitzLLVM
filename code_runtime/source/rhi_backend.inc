@@ -126,6 +126,9 @@ BB_GFX_CALL(bool, image_can_move, (const bb::gfx::gpu_image& img), (img))
 BB_GFX_CALL(bool, move_image, (bb::gfx::gpu_image& img, uint64_t destination_handle), (img, destination_handle))
 // A shader of code_runtime/shaders (shader_text.hpp): the file, the stage ('v', 'f' or 'c') and "#define NAME VALUE" lines (or null).
 BB_GFX_CALL(bb::rhi::shader, create_shader_source, (const char* name, char stage, const char* defines), (name, stage, defines))
+// The same with the code of a custom shader (LoadShader) in it (shader_text::build): a shader of 0 if it does not compile, with the messages
+// of the compiler in log. OpenGL and Direct3D 11 compile a version with the default constants to find out.
+BB_GFX_CALL(bb::rhi::shader, create_user_shader_source, (const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log), (name, stage, defines, user, log))
 BB_GFX_CALL(void, destroy_shader, (bb::rhi::shader shader), (shader))
 BB_GFX_CALL(void, generate_mips, (bb::gfx::gpu_image& image, bb::rhi::image_state from), (image, from))
 BB_GFX_CALL(bool, compressed_supported, (bb::gfx::block_format format), (format))

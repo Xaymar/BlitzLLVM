@@ -587,7 +587,8 @@ namespace bb::gfx {
 			apply_state();
 		}
 
-		GLuint compile(const shader_source& source, const std::string& defines)
+		// The shader of one stage. With log it gives 0 and what the driver said where it does not compile (a custom shader); without, that ends the program.
+		GLuint compile(const shader_source& source, const std::string& defines, std::string* log = nullptr)
 		{
 			GLenum kind   = (source.stage == 'v') ? GL_VERTEX_SHADER : ((source.stage == 'f') ? GL_FRAGMENT_SHADER : GL_COMPUTE_SHADER);
 			GLuint shader = gl::CreateShader(kind);
@@ -600,9 +601,17 @@ namespace bb::gfx {
 			GLint ok = 0;
 			gl::GetShaderiv(shader, GL_COMPILE_STATUS, &ok);
 			if (!ok) {
-				char log[1024] = "";
-				gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
-				fprintf(stderr, "OpenGL: the shader %s does not compile:\n%s\n", source.name, log);
+				GLint length = 0;
+				gl::GetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+				std::string said(size_t(length > 0 ? length : 1), '\0');
+				gl::GetShaderInfoLog(shader, GLsizei(said.size()), nullptr, said.data());
+				said.resize(strlen(said.c_str()));
+				gl::DeleteShader(shader);
+				if (log) {
+					*log = said;
+					return 0;
+				}
+				fprintf(stderr, "OpenGL: the shader %s does not compile:\n%s\n", source.name, said.c_str());
 				fail("internal error: a shader was not accepted by the OpenGL driver.");
 			}
 			return shader;
@@ -684,27 +693,33 @@ namespace bb::gfx {
 			defines += line;
 		}
 
+		// The defines that give the constants their values, for the vertex (0) and the fragment shader (1).
+		void constant_defines(const bb::rhi::shader_constants& constants, std::string defines[2])
+		{
+			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
+			add_define(defines[0], 0, constants.limit[0]);
+			add_define(defines[0], 1, constants.limit[1]);
+			add_define(defines[1], 0, constants.dither);
+			for (uint32_t i = 0; i < 5; i++) {
+				add_define(defines[1], 1 + i, constants.factor[i]);
+			}
+			add_define(defines[1], 6, constants.limit[0]);
+			add_define(defines[1], 7, constants.limit[1]);
+			for (uint32_t i = 0; i < 3; i++) {
+				add_define(defines[1], 8 + i, constants.scale[i]);
+			}
+			add_define(defines[1], 11, constants.palette);
+			add_define(defines[1], 12, constants.bayer_levels);
+			add_define(defines[1], 20, constants.multiply);
+			add_define(defines[1], 21, constants.layers);
+		}
+
 		// The program of one or two shaders with their constants: made when first asked for, then the same one.
 		gl_program* program_of(bb::rhi::shader first, bb::rhi::shader second, const bb::rhi::shader_constants* constants)
 		{
 			std::string defines[2];
 			if (constants) {
-				// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
-				add_define(defines[0], 0, constants->limit[0]);
-				add_define(defines[0], 1, constants->limit[1]);
-				add_define(defines[1], 0, constants->dither);
-				for (uint32_t i = 0; i < 5; i++) {
-					add_define(defines[1], 1 + i, constants->factor[i]);
-				}
-				add_define(defines[1], 6, constants->limit[0]);
-				add_define(defines[1], 7, constants->limit[1]);
-				for (uint32_t i = 0; i < 3; i++) {
-					add_define(defines[1], 8 + i, constants->scale[i]);
-				}
-				add_define(defines[1], 11, constants->palette);
-				add_define(defines[1], 12, constants->bayer_levels);
-				add_define(defines[1], 20, constants->multiply);
-				add_define(defines[1], 21, constants->layers);
+				constant_defines(*constants, defines);
 			}
 			std::string key = std::to_string(first.id) + "," + std::to_string(second.id) + "\n" + defines[1];
 			auto found = programs.find(key);
@@ -1047,10 +1062,9 @@ namespace bb::gfx {
 			return false;
 		}
 
-		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+		bb::rhi::shader shader_of_text(const char* name, char stage, std::string text)
 		{
 			// The same source and defines give the same shader, so that programs made from it are shared (they are keyed by shader).
-			std::string text = bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines);
 			for (size_t i = 0; i < made_texts.size(); i++) {
 				if (made_texts[i] == text) {
 					return bb::rhi::shader{ uint64_t(i + 1) };
@@ -1059,6 +1073,29 @@ namespace bb::gfx {
 			made_texts.push_back(std::move(text));
 			made_sources.push_back({ name, stage, made_texts.back().c_str() });
 			return bb::rhi::shader{ uint64_t(made_sources.size()) };
+		}
+
+		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+		{
+			return shader_of_text(name, stage, bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines));
+		}
+
+		// A custom shader is compiled once with the default constants to find out whether it compiles at all: the driver compiles the
+		// programs only when a pipeline is first used, where a mistake can only end the program.
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log)
+		{
+			std::string        text = bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines, &user);
+			std::string        values[2];
+			bb::rhi::shader_constants none;
+			none.limit = { 0.0f, 1.0f };
+			constant_defines(none, values);
+			shader_source probe = { name, stage, text.c_str() };
+			GLuint        tried = compile(probe, values[(stage == 'f') ? 1 : 0], &log);
+			if (!tried) {
+				return bb::rhi::shader();
+			}
+			gl::DeleteShader(tried);
+			return shader_of_text(name, stage, std::move(text));
 		}
 
 		void destroy_shader(bb::rhi::shader)
