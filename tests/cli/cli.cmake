@@ -1835,16 +1835,18 @@ elseif(CASE STREQUAL "verbose_long_only")
 elseif(CASE STREQUAL "console_subsystem")
 	# On Windows programs are GUI programs unless --console is given. Cross-compiling shows the link line even though the
 	# link itself may fail here, so the result is not checked.
-	blitzcc(--verbose --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/gui.exe")
+	# --runtime-lto off: only the link line is read, and a cached runtime for another target would be prepared from nothing first
+	# (about 100 s on the Windows runners).
+	blitzcc(--verbose --runtime-lto off --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/gui.exe")
 	expect_contains("-Wl,/subsystem:windows")
 	expect_contains("-Wl,/entry:mainCRTStartup")
 	expect_missing("subsystem:console")
-	blitzcc(--verbose --console --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/console.exe")
+	blitzcc(--verbose --console --runtime-lto off --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/console.exe")
 	expect_contains("-Wl,/subsystem:console")
 	expect_missing("subsystem:windows")
-	blitzcc(--verbose --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/gui.exe")
+	blitzcc(--verbose --runtime-lto off --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/gui.exe")
 	expect_contains("-mwindows")
-	blitzcc(--verbose --console --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/console.exe")
+	blitzcc(--verbose --console --runtime-lto off --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/console.exe")
 	expect_contains("-mconsole")
 	# Other systems have no subsystems.
 	blitzcc(--verbose --console "${PROGRAM}" -o "${EXE}")
@@ -1856,10 +1858,11 @@ elseif(CASE STREQUAL "console_subsystem")
 elseif(CASE STREQUAL "windows_manifest")
 	# Programs for Windows carry a manifest that makes them DPI aware (per monitor, version 2) and use the UTF-8 code page, and the icon of BlitzLLVM, as a resource file for the linker.
 	# Cross-compiling shows the link line and keeps the file even though the link itself may fail here, so the result is not checked.
+	# --runtime-lto off, as in console_subsystem: no runtime is prepared for a target that is only looked at.
 	set(_TEMP "${WORK}/temp")
 	file(MAKE_DIRECTORY "${_TEMP}")
 	execute_process(
-		COMMAND "${CMAKE_COMMAND}" -E env "TMPDIR=${_TEMP}" "TEMP=${_TEMP}" "TMP=${_TEMP}" "${BLITZCC}" --verbose --keep-temps --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/msvc.exe"
+		COMMAND "${CMAKE_COMMAND}" -E env "TMPDIR=${_TEMP}" "TEMP=${_TEMP}" "TMP=${_TEMP}" "${BLITZCC}" --verbose --keep-temps --runtime-lto off --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/msvc.exe"
 		RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR
 	)
 	expect_contains("resources.res")
@@ -1894,13 +1897,13 @@ elseif(CASE STREQUAL "windows_manifest")
 		message(FATAL_ERROR "The resource file does not hold the icon group and its seven images.")
 	endif()
 	# MinGW has the GNU linker by default, which doesn't take resource files; lld does.
-	blitzcc(--verbose --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/mingw.exe")
+	blitzcc(--verbose --runtime-lto off --target x86_64-w64-mingw32 "${PROGRAM}" -o "${WORK}/mingw.exe")
 	expect_contains("resources.res")
 	expect_contains("-fuse-ld=lld")
 	# A program that brings its own resources or manifest is left alone.
-	blitzcc(--verbose --llvm-flag "${WORK}/own.res" --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/own.exe")
+	blitzcc(--verbose --llvm-flag "${WORK}/own.res" --runtime-lto off --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/own.exe")
 	expect_missing("resources.res")
-	blitzcc(--verbose --llvm-flag -Wl,/manifestinput:own.manifest --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/own.exe")
+	blitzcc(--verbose --llvm-flag -Wl,/manifestinput:own.manifest --runtime-lto off --target x86_64-pc-windows-msvc "${PROGRAM}" -o "${WORK}/own.exe")
 	expect_missing("resources.res")
 	# Other systems have no manifests.
 	if(NOT CMAKE_HOST_WIN32)
