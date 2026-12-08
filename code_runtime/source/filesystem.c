@@ -17,6 +17,11 @@
 #include "memory.h"
 #include "system_names.h"
 #include "text_1252.h"
+#include "mapped_file.h"
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 // File system
 ////////////////////////////////////////////////////////////////////////////////
@@ -38,24 +43,25 @@ int32_t bb_file_size(const char* path)
 	return result;
 }
 
+// Copies through memory mappings (see mapped_file.h): a large file goes from the system's file cache into the new file's pages in one
+// copy, instead of 8 KiB reads and writes. The size of the new file is the size of the old one, so it is known before writing.
 void bb_copy_file(const char* from, const char* to)
 {
-	char* source      = bb_path(from);
-	char* destination = bb_path(to);
-	FILE* in          = bb_name_fopen(source, "rb");
-	FILE* out         = in ? bb_name_fopen(destination, "wb") : NULL;
-	if (in && out) {
-		char   buffer[8192];
-		size_t got;
-		while ((got = fread(buffer, 1, sizeof(buffer), in)) > 0) {
-			fwrite(buffer, 1, got, out);
+	char*          source      = bb_path(from);
+	char*          destination = bb_path(to);
+	bb_mapped_file in;
+	if (bb_map_file(source, &in)) {
+		int32_t same = 0;
+#if !defined(_WIN32)
+		// A file copied onto itself would be emptied while it is mapped, which crashes the copy. The original (Windows' CopyFile) leaves
+		// such a file as it is, and so does this. On Windows a file that is mapped can't be emptied, so opening it for writing fails.
+		struct stat a, b;
+		same = (stat(source, &a) == 0) && (stat(destination, &b) == 0) && (a.st_dev == b.st_dev) && (a.st_ino == b.st_ino);
+#endif
+		if (!same) {
+			bb_write_whole_file(destination, in.data, in.size);
 		}
-	}
-	if (in) {
-		fclose(in);
-	}
-	if (out) {
-		fclose(out);
+		bb_unmap_file(&in);
 	}
 	bb_free(source);
 	bb_free(destination);
