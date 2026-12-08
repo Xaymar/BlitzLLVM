@@ -773,6 +773,7 @@ namespace bb::gfx {
 		const vector4*     planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
 		plane_lanes const* lanes;  // The same planes by component, when there are planes.
 		float            camera_growth; // How much longer than 1 the axes of the camera are (at least 1), which sprites that face it are scaled by.
+		vector3 const*   eye = nullptr; // Where the camera is when that is not the origin (cameras that share a pass, see render_group), for distances.
 	};
 
 
