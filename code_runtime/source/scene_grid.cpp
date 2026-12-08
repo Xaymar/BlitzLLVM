@@ -158,6 +158,9 @@ namespace {
 		double   sum   = 0;
 		uint32_t count = 0;
 		for (size_t i = 0; i < loose.size() && count < 4096; i += 1 + loose.size() / 8192) {
+			if (entity_has_parent(int(loose[i].handle))) {
+				continue; // Never in a cell, and not read: a scene under a few pivots would be read here on every look.
+			}
 			entity* e = get_entity_raw(int(loose[i].handle));
 			if (e && record_holds(int(loose[i].handle), *e)) {
 				sum += cull_record_of(int(loose[i].handle)).radius;
@@ -285,8 +288,17 @@ static void promote_loose()
 		for (size_t i = 0; i < loose.size(); i++) {
 			entry    m     = loose[i];
 			uint32_t index = m.handle - 1;
-			entity*  e     = get_entity_raw(int(m.handle));
-			if (generations[index] != m.generation || !e) {
+			if (generations[index] != m.generation) {
+				continue;
+			}
+			// Meshes with a parent never go in a cell (see record_holds); they are passed over without reading them, which matters
+			// when the scene hangs off a few pivots and so all of it is loose.
+			if (entity_has_parent(int(m.handle)) && !(grid_flags[index] & 2)) {
+				loose[kept++] = m;
+				continue;
+			}
+			entity* e = get_entity_raw(int(m.handle));
+			if (!e) {
 				continue;
 			}
 			if (!(grid_flags[index] & 2) && record_holds(int(m.handle), *e) && promote(int(m.handle), *e)) {
