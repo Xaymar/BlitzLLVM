@@ -41,52 +41,45 @@ namespace bb::gfx {
 		return &font_table[uint32_t(handle) - 1];
 	}
 
+	// How much bigger than its 8x13 cell the built-in font is drawn: not at all when no font is set, which is the size of the
+	// Courier raster font that the originals use then, and as high as was asked for when a font is not on the system.
 	static float font_scale()
 	{
 		font_entry* f = font_of(g.font);
-		return f ? float(f->height) / 8.0f : 1.0f;
+		return f ? float(f->height) / float(BB_FONT_HEIGHT) : 1.0f;
 	}
 
 	// The height of a line of the font that text is drawn with, and the width of its widest character.
 	static int current_height()
 	{
 		font_entry* f = font_of(g.font);
-		return (f && f->ttf) ? ttf_height(f->ttf) : int(8 * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_height(f->ttf) : int(BB_FONT_HEIGHT * font_scale() + 0.5f);
 	}
 
 	static int current_width()
 	{
 		font_entry* f = font_of(g.font);
-		return (f && f->ttf) ? ttf_width(f->ttf) : int(8 * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_width(f->ttf) : int(BB_FONT_WIDTH * font_scale() + 0.5f);
 	}
 
+	// The two triangles of a character of the built-in font, c being its Windows-1252 byte, scale times as big as its cell.
 	static void glyph_vertices(vertex* v, float x, float y, int c, float scale)
 	{
-		int index;
-		if ((c <= 32) || ((c >= 127) && (c <= 160))) {
-			index = -1;
-		} else if (c >= BB_FONT_GLYPHS) {
-			index = BB_FONT_GLYPHS - 1;
-		} else if (c < 127) {
-			index = c - 33;
-		} else {
-			index = c - 67;
-		}
-		float atlas_w = float(font_columns * 8), atlas_h = float(font_rows * 8);
+		float atlas_w = float(font_columns * BB_FONT_WIDTH), atlas_h = float(font_rows * BB_FONT_HEIGHT);
 		float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
-		if (index >= 0) {
-			u0 = float((index % font_columns) * 8) / atlas_w;
-			v0 = float((index / font_columns) * 8) / atlas_h;
-			u1 = u0 + 8.0f / atlas_w;
-			v1 = v0 + 8.0f / atlas_h;
+		if ((c > 32) && (c < BB_FONT_GLYPHS)) {
+			u0 = float((uint32_t(c) % font_columns) * BB_FONT_WIDTH) / atlas_w;
+			v0 = float((uint32_t(c) / font_columns) * BB_FONT_HEIGHT) / atlas_h;
+			u1 = u0 + float(BB_FONT_WIDTH) / atlas_w;
+			v1 = v0 + float(BB_FONT_HEIGHT) / atlas_h;
 		}
-		float size = 8 * scale;
+		float w = BB_FONT_WIDTH * scale, h = BB_FONT_HEIGHT * scale;
 		set_vertex(v[0], x, y, u0, v0);
-		set_vertex(v[1], x + size, y, u1, v0);
-		set_vertex(v[2], x, y + size, u0, v1);
-		set_vertex(v[3], x + size, y, u1, v0);
-		set_vertex(v[4], x + size, y + size, u1, v1);
-		set_vertex(v[5], x, y + size, u0, v1);
+		set_vertex(v[1], x + w, y, u1, v0);
+		set_vertex(v[2], x, y + h, u0, v1);
+		set_vertex(v[3], x + w, y, u1, v0);
+		set_vertex(v[4], x + w, y + h, u1, v1);
+		set_vertex(v[5], x, y + h, u0, v1);
 	}
 } // namespace bb::gfx
 
@@ -251,7 +244,7 @@ int32_t bb_string_width(const char* s)
 	if (font_entry* f = font_of(g.font); f && f->ttf) {
 		return ttf_string_width(f->ttf, s);
 	}
-	return s ? int32_t(float(char_count(s, strlen(s))) * 8 * font_scale() + 0.5f) : 0;
+	return s ? int32_t(float(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
 }
 
 int32_t bb_string_height(const char* s)
@@ -279,12 +272,14 @@ void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t cent
 		ttf_draw(f->ttf, floorf(px), floorf(py), s);
 		return;
 	}
-	uint32_t count = char_count(s, length);
+	// Centred like the original, by half the width and height in whole pixels, rounded down.
+	uint32_t count   = char_count(s, length);
+	float    advance = BB_FONT_WIDTH * scale;
 	if (center_x) {
-		px -= float(count) * 8 * scale / 2;
+		px -= float(int32_t(float(count) * advance + 0.5f) / 2);
 	}
 	if (center_y) {
-		py -= 4 * scale;
+		py -= float(current_height() / 2);
 	}
 	px = floorf(px);
 	py = floorf(py);
@@ -292,13 +287,13 @@ void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t cent
 	vertex* v  = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 	size_t  at = 0;
 	for (uint32_t i = 0; i < count; i++) {
-		glyph_vertices(v + i * 6, px + float(i) * 8 * scale, py, next_glyph(s, length, &at), scale);
+		glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), scale);
 	}
 }
 
 // For the GUI: text in a font of its own, so that gadgets don't change the font that programs draw with. A gadget that has
 // no font of its own gets the default font of the GUI, a real one if the system has it. Without a real font the text is
-// the built-in bitmap font, where the size is the height of a character, which is also how wide it is.
+// the built-in bitmap font, where the size is the height of a character.
 static ttf_font* gui_ttf(int32_t font)
 {
 	if (font_entry* f = font_of(font)) {
@@ -324,11 +319,11 @@ void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size
 	}
 	size_t   length = strlen(s);
 	uint32_t count  = char_count(s, length);
-	float    scale  = float(size) / 8.0f;
+	float    scale  = float(size) / float(BB_FONT_HEIGHT);
 	vertex*  v      = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 	size_t   at     = 0;
 	for (uint32_t i = 0; i < count; i++) {
-		glyph_vertices(v + i * 6, float(x) + float(i) * float(size), float(y), next_glyph(s, length, &at), scale);
+		glyph_vertices(v + i * 6, float(x) + float(i) * BB_FONT_WIDTH * scale, float(y), next_glyph(s, length, &at), scale);
 	}
 }
 
@@ -388,11 +383,12 @@ void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32
 	}
 	size_t   length  = strlen(s);
 	uint32_t count   = char_count(s, length);
-	float    advance = float(size) * scale;
+	float    glyph   = float(size) * scale / float(BB_FONT_HEIGHT);
+	float    advance = BB_FONT_WIDTH * glyph;
 	vertex*  v       = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 	size_t   at      = 0;
 	for (uint32_t i = 0; i < count; i++) {
-		glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), advance / 8.0f);
+		glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), glyph);
 	}
 }
 
@@ -406,7 +402,8 @@ int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t s
 		return ttf_string_width_n(t, s, length);
 	}
 	size_t end = strlen(s);
-	return int32_t(char_count(s, (size_t(length) < end) ? size_t(length) : end)) * size;
+	uint32_t count = char_count(s, (size_t(length) < end) ? size_t(length) : end);
+	return int32_t(float(count) * BB_FONT_WIDTH * float(size) / float(BB_FONT_HEIGHT) + 0.5f);
 }
 
 // What size a font was loaded in, 0 for the one that is built in.
@@ -465,7 +462,7 @@ void bb_free_font(int32_t handle)
 	}
 }
 
-// The bitmap font is scaled, so all its characters are as wide as it is high.
+// The width of every character of the built-in font, which has a fixed pitch, and the height of a line.
 int32_t bb_font_width(void)
 {
 	return current_width();

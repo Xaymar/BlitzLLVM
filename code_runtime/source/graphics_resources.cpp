@@ -1369,18 +1369,19 @@ namespace bb::gfx {
 			bb::rhi::copy_group_images(g.sets[TEXTURE_WHITE_3D], 0, g.sets[TEXTURE_WHITE_3D], k, 1);
 		}
 
-		uint8_t* atlas = static_cast<uint8_t*>(bb_calloc(font_columns * 8 * font_rows * 8 * 4, 1));
+		constexpr uint32_t atlas_w = font_columns * BB_FONT_WIDTH, atlas_h = font_rows * BB_FONT_HEIGHT;
+		uint8_t*           atlas   = static_cast<uint8_t*>(bb_calloc(atlas_w * atlas_h * 4, 1));
 		for (uint32_t glyph = 0; glyph < BB_FONT_GLYPHS; glyph++) {
-			uint32_t gx = (glyph % font_columns) * 8, gy = (glyph / font_columns) * 8;
-			for (uint32_t row = 0; row < 8; row++) {
-				for (uint32_t col = 0; col < 8; col++) {
-					uint8_t* px = atlas + ((gy + row) * font_columns * 8 + gx + col) * 4;
+			uint32_t gx = (glyph % font_columns) * BB_FONT_WIDTH, gy = (glyph / font_columns) * BB_FONT_HEIGHT;
+			for (uint32_t row = 0; row < BB_FONT_HEIGHT; row++) {
+				for (uint32_t col = 0; col < BB_FONT_WIDTH; col++) {
+					uint8_t* px = atlas + ((gy + row) * atlas_w + gx + col) * 4;
 					px[0] = px[1] = px[2] = 255;
-					px[3] = (bb_font_data[glyph * 8 + row] & (1u << col)) ? 255 : 0;
+					px[3] = (bb_font_data[glyph * BB_FONT_HEIGHT + row] & (1u << col)) ? 255 : 0;
 				}
 			}
 		}
-		create_texture(TEXTURE_FONT, font_columns * 8, font_rows * 8, atlas);
+		create_texture(TEXTURE_FONT, atlas_w, atlas_h, atlas);
 		bb_free(atlas);
 
 		void* mapped;

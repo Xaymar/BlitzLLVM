@@ -161,7 +161,7 @@ target_sources(blitzrt PRIVATE
 	"source/gui_input.cpp"
 	"source/gui_dialogs.cpp"
 	"source/scene.hpp"
-	"source/font8x8.inc"
+	"source/font8x13.inc"
 	"source/smaa.inc"
 )
 # The shader sources of code_runtime/shaders, which the backends compile at runtime (docs/Shader-Sources.md), as strings in the runtime.

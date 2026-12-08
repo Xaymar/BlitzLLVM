@@ -80,6 +80,6 @@ FreeFont missing
 SetFont font
 FreeFont font
 SetFont 0
-Check "The built-in font after FreeFont", FontHeight(), 8
+Check "The built-in font after FreeFont", FontHeight(), 13
 
 Done "graphics_fonts_pixels"
