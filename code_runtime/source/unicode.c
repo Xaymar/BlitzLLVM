@@ -20,3 +20,94 @@ uint32_t bb_unicode_lower(uint32_t codepoint)
 {
 	return (codepoint > 0x10FFFF) ? codepoint : (uint32_t)utf8proc_tolower((utf8proc_int32_t)codepoint);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// NormalizeString
+////////////////////////////////////////////////////////////////////////////////
+#include "memory.h"
+#include "runtime_internal.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// The text through utf8proc_map with the options. The runs of valid UTF-8 are mapped one at a time; a byte that is not part
+// of valid UTF-8 (an old Windows-1252 byte, see text_1252.h) stays that byte, like Upper and Lower keep it.
+static const char* bb_unicode_map(const char* s, utf8proc_option_t options)
+{
+	const char* text   = bb_s(s);
+	size_t      length = bb_slen(s);
+	size_t      cap    = length + 16;
+	size_t      used   = 0;
+	char*       out    = (char*)bb_malloc_or_fail(cap);
+	for (size_t at = 0; at < length;) {
+		size_t start = at;
+		while (at < length) {
+			size_t size = 1;
+			bb_utf8_decode(text + at, length - at, &size);
+			if ((size == 1) && ((unsigned char)text[at] & 0x80)) {
+				break; // Not valid UTF-8.
+			}
+			at += size;
+		}
+		utf8proc_uint8_t* mapped = NULL;
+		size_t            piece  = 0;
+		const char*       from   = text + start;
+		if (at > start) {
+			utf8proc_ssize_t got = utf8proc_map((const utf8proc_uint8_t*)from, (utf8proc_ssize_t)(at - start), &mapped, options);
+			if (got >= 0) {
+				from  = (const char*)mapped;
+				piece = (size_t)got;
+			} else {
+				piece = at - start; // Can't happen for valid UTF-8; keep the text as it is.
+			}
+		}
+		size_t extra = (at < length) ? 1 : 0; // The byte that is not UTF-8.
+		if (used + piece + extra > cap) {
+			cap = (used + piece + extra) * 2;
+			out = (char*)bb_realloc_or_fail(out, cap);
+		}
+		memcpy(out + used, from, piece);
+		used += piece;
+		free(mapped); // utf8proc allocates with malloc.
+		if (extra) {
+			out[used++] = text[at++];
+		}
+	}
+	const char* result = bb_copy(out, used);
+	bb_free(out);
+	return result;
+}
+
+// NormalizeString$(string, form$ = "NFC"): the text in one of the normalization forms of Unicode, so that text that looks the
+// same is the same bytes: "e" followed by the combining acute accent (NFD) and the single character "é" (NFC) are equal after
+// both are normalized. NFKC and NFKD also replace compatibility characters, such as the ligature "ﬁ" with "fi".
+const char* bb_normalize_string(const char* s, const char* form)
+{
+	const char* name = bb_s(form);
+	char        upper[8];
+	size_t      n = 0;
+	for (; name[n] && (n + 1 < sizeof(upper)); n++) {
+		upper[n] = (char)toupper((unsigned char)name[n]);
+	}
+	upper[n] = 0;
+	utf8proc_option_t options;
+	if (!name[0] || !strcmp(upper, "NFC")) {
+		options = UTF8PROC_STABLE | UTF8PROC_COMPOSE;
+	} else if (!strcmp(upper, "NFD")) {
+		options = UTF8PROC_STABLE | UTF8PROC_DECOMPOSE;
+	} else if (!strcmp(upper, "NFKC")) {
+		options = UTF8PROC_STABLE | UTF8PROC_COMPOSE | UTF8PROC_COMPAT;
+	} else if (!strcmp(upper, "NFKD")) {
+		options = UTF8PROC_STABLE | UTF8PROC_DECOMPOSE | UTF8PROC_COMPAT;
+	} else {
+		char message[128];
+		snprintf(message, sizeof(message), "NormalizeString: '%.40s' is not a normalization form (NFC, NFD, NFKC or NFKD).", name);
+		bb_runtime_error(message);
+	}
+	if (bb_sascii(s)) {
+		return bb_set_ascii(bb_copy(bb_s(s), bb_slen(s))); // ASCII is the same in every form.
+	}
+	return bb_unicode_map(s, options);
+}
