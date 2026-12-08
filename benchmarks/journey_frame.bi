@@ -51,6 +51,8 @@ Dim JourneySorted#(BenchFrames - 1)
 ; three with profiling), the triangles and draws.
 Dim JourneyUpd#(BenchFrames - 1), JourneyRw#(BenchFrames - 1), JourneyWait#(BenchFrames - 1), JourneyGpu#(BenchFrames - 1)
 Dim JourneyTris#(BenchFrames - 1), JourneyDraws(BenchFrames - 1)
+; With profiling, what can hold up the GPU per frame: drains, memory blocks taken and given back, pipelines built, vkQueuePresentKHR (ms).
+Dim JourneyDrains(BenchFrames - 1), JourneyBlocks(BenchFrames - 1), JourneyFreed(BenchFrames - 1), JourneyPipes(BenchFrames - 1), JourneyPresent#(BenchFrames - 1)
 Global JourneyFrameFile = 0
 Global JourneyScoreLog# = 0
 Global JourneyScoreCount = 0
@@ -161,6 +163,9 @@ Function JourneyRunSegment$(segment)
 				JourneyRw(frame - warmup) = BenchProfile("RenderWorld")
 				renderworld = renderworld + JourneyRw(frame - warmup)
 				JourneyWait(frame - warmup) = BenchProfile("waiting for the GPU")
+				JourneyDrains(frame - warmup) = BenchProfile("gpu drains") : JourneyBlocks(frame - warmup) = BenchProfile("memory blocks")
+				JourneyFreed(frame - warmup) = BenchProfile("memory freed") : JourneyPipes(frame - warmup) = BenchProfile("pipelines built")
+				JourneyPresent(frame - warmup) = BenchProfile("vkQueuePresentKHR")
 				waiting = waiting + JourneyWait(frame - warmup)
 			EndIf
 		EndIf
@@ -250,6 +255,13 @@ Function JourneyRunSegment$(segment)
 			r$ = r$ + " slow" + k + "_ms=" + (JourneyTimes(worst) / 1000) + " slow" + k + "_at=" + Int(100.0 * worst / BenchFrames)
 			r$ = r$ + " slow" + k + "_update=" + (JourneyUpd(worst) / 1000) + " slow" + k + "_tris=" + JourneyTris(worst) + " slow" + k + "_draws=" + JourneyDraws(worst)
 			If BenchProfiling() Then r$ = r$ + " slow" + k + "_rw=" + JourneyRw(worst) + " slow" + k + "_wait=" + JourneyWait(worst) + " slow" + k + "_gpu=" + JourneyGpu(worst)
+			If BenchProfiling() Then
+				prev = worst - 1
+				If prev < 0 Then prev = worst
+				r$ = r$ + " slow" + k + "_drainsb=" + JourneyDrains(prev) + " slow" + k + "_drains=" + JourneyDrains(worst) + " slow" + k + "_blocksb=" + JourneyBlocks(prev) + " slow" + k + "_blocks=" + JourneyBlocks(worst)
+				r$ = r$ + " slow" + k + "_freedb=" + JourneyFreed(prev) + " slow" + k + "_freed=" + JourneyFreed(worst) + " slow" + k + "_pipesb=" + JourneyPipes(prev) + " slow" + k + "_pipes=" + JourneyPipes(worst)
+				r$ = r$ + " slow" + k + "_presentb=" + JourneyPresent(prev) + " slow" + k + "_present=" + JourneyPresent(worst)
+			EndIf
 			JourneyTimes(worst) = -1 - JourneyTimes(worst)
 		EndIf
 	Next
