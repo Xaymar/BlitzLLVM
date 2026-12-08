@@ -200,16 +200,14 @@ BB_MAIN
 {
 	float3 lows  = float3(bb_color_low, bb_color_low, bb_color_low);
 	float3 highs = float3(bb_color_high, bb_color_high, bb_color_high);
-	// What is the same for the whole entity (see scene_3d.bbs).
+	// What is the same for the whole entity (see scene_3d.bbs). Only what every pixel needs is read here; the lights (4, 9) and the
+	// texture layers (11) are read where they are used, so that most pixels load fewer of them.
 	int    instance = int(v_flat.x);
-	float4 params   = BB_ENTITY(instance, 4);
 	float4 uv_place = BB_ENTITY(instance, 5);
 	float4 mask     = BB_ENTITY(instance, 6);
 	float4 extra    = BB_ENTITY(instance, 7);
 	float4 texgen   = BB_ENTITY(instance, 8);
-	float4 slots    = BB_ENTITY(instance, 9);
 	float4 soft     = BB_ENTITY(instance, 10);
-	float4 layers   = BB_ENTITY(instance, 11);
 
 	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
 	// from the normal of the pixel.
@@ -267,7 +265,7 @@ BB_MAIN
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
 	float  pixel_spec  = 0.0;
 	if ((extra.w > 0.5) && (flat_shaded < 0.5)) {
-		bb_light(world, bent_unit, eye, params, slots, pixel_light, pixel_spec);
+		bb_light(world, bent_unit, eye, BB_ENTITY(instance, 4), BB_ENTITY(instance, 9), pixel_light, pixel_spec);
 	}
 	color    = float4(clamp(color.xyz * pixel_light, lows, highs), color.w);
 	specular = specular + pixel_spec;
@@ -310,8 +308,9 @@ BB_MAIN
 
 	// The textures after the first: layers.x is the place of the first in the buffer of layers and layers.y how many there are.
 	if (bb_layers_on) {
-		int    first = int(layers.x);
-		float  count = layers.y;
+		float4 layers = BB_ENTITY(instance, 11);
+		int    first  = int(layers.x);
+		float  count  = layers.y;
 		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, v_uvs, lows, highs);
 		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, v_uvs, lows, highs);
 		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, v_uvs, lows, highs);
@@ -330,7 +329,7 @@ BB_MAIN
 	}
 	// EntityCrossFade: two linked entities share a 4 x 4 Bayer pattern on the screen. The first keeps the pixels whose threshold is at least
 	// t (layers.z = t), the second the others (layers.z = -t), so every pixel is drawn by exactly one of them; 0 is no crossfade.
-	float crossfade = layers.z;
+	float crossfade = BB_ENTITY(instance, 11).z;
 	if (crossfade != 0.0) {
 		float2 p         = floor(BB_FRAG_COORD.xy);
 		float2 lo        = p - 2.0 * floor(p * 0.5);
