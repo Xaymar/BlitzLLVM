@@ -68,6 +68,7 @@ namespace bb {
 		bool  has_mesh = false;
 		bool  is_bone  = false;
 		bool  user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
+		bool  lazy      = false; // Its entity is pose_linked: apply_pose keeps its pose in animation::pose instead of writing it there.
 		vector3 pos = { 0, 0, 0 };
 		vector3 scale = { 1, 1, 1 };
 		quaternion        rot       = { 1, 0, 0, 0 };
@@ -104,6 +105,12 @@ namespace bb {
 		// change takes and how many have gone by.
 		buffer<node_pose> trans_from;
 		float             trans_length = 0, trans_time = 0;
+		// The last pose of every node, of which the nodes that are lazy (see pose_linked) are written into their entities only when
+		// something reads them (pose_link_sync): reading the entity of every bone every frame is most of the time of posing a model
+		// whose bones nothing looks at. pose_serial counts the poses, link_epoch is the pose_link_epoch the nodes were linked at.
+		buffer<node_pose> pose;
+		uint32_t          pose_serial = 1;
+		uint32_t          link_epoch  = 0;
 	};
 
 	// For each vertex of a surface: where it was and by which bones it is moved.

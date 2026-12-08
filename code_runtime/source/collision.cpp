@@ -1500,6 +1500,9 @@ void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
 		fail("EntityType: the type has to be between 0 and 999.");
 	}
 	e->coll_type = type;
+	if (e->pose_linked) {
+		pose_link_epoch++; // A bone that collides is written right away again.
+	}
 	rules_version++;
 	if (type != 0) {
 		add_collider(handle);
