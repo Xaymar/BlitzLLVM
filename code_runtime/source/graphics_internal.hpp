@@ -1155,6 +1155,8 @@ namespace bb::gfx {
 	void pose_forget_recorded();
 	/** Frees the blocks and everything else, with the device. */
 	void destroy_poses();
+	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics_scene3d.cpp), before anything that draws them. */
+	void record_mesh_writes();
 	/** Fills the buffers of a surface with what it has now, if it changed (graphics_scene3d.cpp). */
 	surface_gpu* upload_surface(bb::surface& s);
 	/** The frame slot that is recorded into now. */

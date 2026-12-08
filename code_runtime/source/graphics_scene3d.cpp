@@ -108,8 +108,132 @@ namespace bb::gfx {
 		}
 	}
 
+	// Vertex and index buffers that are made while the program runs (new surfaces, and ones that change) are in video memory on discrete
+	// GPUs, where the CPU can't write: what goes into them is written to a staging buffer in system memory, and the GPU copies it over at the
+	// start of the flush that draws it (record_mesh_writes). Mesh buffers that the CPU writes in video memory (resizable BAR) made the GPU sit
+	// idle for 20-65 ms between two command buffers on NVIDIA under Windows, now and then, whenever they were made or filled while the
+	// program ran (the space journey benchmark); the ones that the loaders make (surface_prebuild) did not, and stay where they are.
+	// BLITZLLVM_MESH_STAGING=0 writes them all directly again, 1 stages them on every Vulkan device (integrated GPUs and lavapipe too).
+	namespace mesh_staging_state {
+		struct chunk {
+			rhi::gpu_buffer buffer;
+			uint64_t        used          = 0;
+			uint32_t        used_by_flush = 0xFFFFFFFFu;
+		};
+		struct write {
+			uint64_t         source, destination;
+			rhi::buffer_copy region;
+		};
+		static std::vector<chunk> chunks;
+		static std::vector<write> writes; // In the order they were made: a later one to the same bytes wins.
+		constexpr uint64_t        chunk_size = 4u << 20;
+	} // namespace mesh_staging_state
+
+	// Makes a vertex or index buffer of a surface on the thread of the program.
+	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage)
+	{
+		if (rhi::mesh_staging()) {
+			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
+		} else {
+			rhi::create_buffer(buffer, size, usage, rhi::memory::mesh);
+		}
+	}
+
+	// Where the CPU writes size bytes that go to offset in a mesh buffer: its mapping, or a place in a staging buffer that is copied over
+	// before the flush draws (the buffer is not read by the GPU now: it is new, a spare that the GPU is done with, or free, see upload_surface).
+	static void* mesh_target(rhi::gpu_buffer& buffer, uint64_t offset, uint64_t size)
+	{
+		using namespace mesh_staging_state;
+		if (buffer.mapped) {
+			return static_cast<uint8_t*>(buffer.mapped) + offset;
+		}
+		chunk* take = nullptr;
+		for (chunk& c : chunks) {
+			if (c.used_by_flush == flush_number) {
+				// In use by this flush already: what is left after the last write, at a cache line so that copy_vertices writes whole lines.
+				const uint64_t at = (c.used + bb::vertex_alignment - 1) & ~uint64_t(bb::vertex_alignment - 1);
+				if (at + size <= c.buffer.size) {
+					c.used = at;
+					take   = &c;
+					break;
+				}
+			} else if (!take && (size <= c.buffer.size) && buffer_is_free(c.used_by_flush)) {
+				take       = &c; // Free, but one that this flush uses already and has room is better.
+				take->used = 0;
+			}
+		}
+		if (!take) {
+			chunks.push_back(chunk());
+			take = &chunks.back();
+			rhi::create_buffer(take->buffer, std::max(size, chunk_size), rhi::transfer_source, rhi::memory::mapped);
+		}
+		take->used_by_flush = flush_number;
+		const uint64_t at   = take->used;
+		take->used += size;
+		writes.push_back({ take->buffer.vk, buffer.vk, { at, offset, size } });
+		return static_cast<uint8_t*>(take->buffer.mapped) + at;
+	}
+
+	void record_mesh_writes()
+	{
+		using namespace mesh_staging_state;
+		if (writes.empty()) {
+			return;
+		}
+		// Nothing that the GPU does now or before reads or writes these places (see mesh_target), so only what comes after waits for them.
+		// Writes to the same bytes in one flush (a surface filled twice before it was drawn) are copied one after the other, in order.
+		std::unordered_map<uint64_t, std::vector<std::pair<uint64_t, uint64_t>>> written;
+		std::vector<rhi::buffer_copy> regions;
+		for (size_t i = 0; i < writes.size();) {
+			const uint64_t source = writes[i].source, destination = writes[i].destination;
+			regions.clear();
+			for (; (i < writes.size()) && (writes[i].source == source) && (writes[i].destination == destination); i++) {
+				rhi::buffer_copy const& r      = writes[i].region;
+				auto&                   ranges = written[destination];
+				for (auto const& range : ranges) {
+					if ((r.dst_offset < range.second) && (range.first < r.dst_offset + r.size)) {
+						if (!regions.empty()) {
+							rhi::copy_buffer(source, destination, regions.data(), uint32_t(regions.size()));
+							regions.clear();
+						}
+						rhi::sync_copy_writes();
+						written.clear();
+						break;
+					}
+				}
+				written[destination].push_back({ r.dst_offset, r.dst_offset + r.size });
+				regions.push_back(r);
+			}
+			if (source && destination && !regions.empty()) {
+				rhi::copy_buffer(source, destination, regions.data(), uint32_t(regions.size()));
+			}
+		}
+		rhi::sync_copy_writes();
+	}
+
+	// Gives back the staging buffers that the flushes stopped using, and the big ones that a large upload made.
+	static void drop_old_staging()
+	{
+		using namespace mesh_staging_state;
+		for (size_t i = 0; i < chunks.size();) {
+			chunk& c = chunks[i];
+			if (buffer_is_free(c.used_by_flush) && ((c.buffer.size > chunk_size) || (flush_number - c.used_by_flush > spare_lifetime))) {
+				graveyard.push({ c.buffer.vk, c.buffer.allocation });
+				chunks[i] = chunks.back();
+				chunks.pop_back();
+			} else {
+				i++;
+			}
+		}
+	}
+
 	void destroy_surface_buffers()
 	{
+		for (mesh_staging_state::chunk& c : mesh_staging_state::chunks) {
+			rhi::destroy_buffer(c.buffer);
+		}
+		mesh_staging_state::chunks.clear();
+		mesh_staging_state::writes.clear();
 		{
 			std::lock_guard<std::mutex> guard(prebuilt_lock);
 			for (surface_gpu* gpu = prebuilt_list; gpu; gpu = gpu->next) {
@@ -285,7 +409,7 @@ namespace bb::gfx {
 			*take                = surface_gpu::spare_vertices();
 		} else {
 			gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
-			rhi::create_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data, rhi::memory::mesh);
+			create_mesh_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data);
 		}
 		if (fits(current)) {
 			// Into an empty place, else in place of one that does not fit any more, else of the one that waited longest.
@@ -312,20 +436,20 @@ namespace bb::gfx {
 			drop_spare(current);
 		}
 
-		copy_vertices(gpu->vertex_buffer.mapped, s.vertices.data, size_t(s.vertices.size) * sizeof(bb::vertex3d));
+		copy_vertices(mesh_target(gpu->vertex_buffer, 0, uint64_t(s.vertices.size) * sizeof(bb::vertex3d)), s.vertices.data, size_t(s.vertices.size) * sizeof(bb::vertex3d));
 		if (second) {
-			copy_vertices(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
+			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(bb::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
 		}
 		if (!same_triangles) {
 			if (unused && gpu->index_buffer && (s.indices.size <= gpu->index_capacity)) {
-				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			} else {
 				if (gpu->index_buffer) {
 					graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
 				}
 				gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
-				rhi::create_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
-				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+				create_mesh_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
 		}
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
@@ -363,12 +487,12 @@ namespace bb::gfx {
 		// A surface that gets or loses its second set of texture coordinates gets a new buffer, so that draws of one buffer always read it the same way.
 		bool second = s.has_second;
 		if (unused && (s.vertices.size <= gpu->vertex_capacity) && (s.indices.size <= gpu->index_capacity) && (second == (gpu->second_offset != 0))) {
-			copy_vertices(gpu->vertex_buffer.mapped, s.vertices.data, size_t(vsize));
+			copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, size_t(vsize));
 			if (second) {
-				copy_vertices(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
+				copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(bb::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
 			}
 			if (!same_triangles) {
-				memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
 			gpu->index_count             = s.indices.size;
 			gpu->uploaded_geometry       = bb::geometry_version(s);
@@ -395,16 +519,16 @@ namespace bb::gfx {
 
 		// A bit of room, so that surfaces that grow and shrink do not need new buffers all the time.
 		gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
-		rhi::create_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data, rhi::memory::mesh);
-		copy_vertices(gpu->vertex_buffer.mapped, s.vertices.data, size_t(vsize));
+		create_mesh_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data);
+		copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, size_t(vsize));
 		if (second) {
-			copy_vertices(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
+			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(bb::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(bb::vertex3d_second));
 		}
 
 		if (!same_triangles) {
 			gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
-			rhi::create_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
-			memcpy(gpu->index_buffer.mapped, s.indices.data, size_t(isize));
+			create_mesh_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
+			memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 		}
 
 		gpu->index_count             = s.indices.size;
@@ -878,8 +1002,10 @@ namespace bb::gfx {
 	void forget_recorded()
 	{
 		flush_number++; // What was recorded has been drawn, so its buffers can be filled again.
+		mesh_staging_state::writes.clear(); // Recorded, or dropped with the frame when the device was lost.
 		if ((flush_number % 64) == 0) {
 			drop_old_spares();
+			drop_old_staging();
 		}
 		draws.clear();
 		pushes.clear();

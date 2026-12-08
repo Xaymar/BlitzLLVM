@@ -2460,6 +2460,11 @@ namespace bb::rhi::opengl {
 		return false;
 	}
 
+	bool mesh_staging()
+	{
+		return false; // The driver chooses where buffers are kept.
+	}
+
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>&)
 	{
 		return false;

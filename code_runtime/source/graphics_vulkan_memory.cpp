@@ -388,6 +388,22 @@ namespace bb::rhi::vulkan {
 		return bb::gfx::vkd.allocator != VK_NULL_HANDLE;
 	}
 
+	bool mesh_staging()
+	{
+		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time. BLITZLLVM_MESH_STAGING=0 never stages,
+		// 1 stages on every device (to test it on lavapipe).
+		static const int32_t wanted = bb_env_int("BLITZLLVM_MESH_STAGING", -1);
+		if (!bb::gfx::vkd.allocator || (wanted == 0)) {
+			return false;
+		}
+		if (wanted == 1) {
+			return true;
+		}
+		const VkPhysicalDeviceProperties* props = nullptr;
+		vmaGetPhysicalDeviceProperties(bb::gfx::vkd.allocator, &props);
+		return props && (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+	}
+
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one)
 	{
 		VmaAllocator              allocator = bb::gfx::vkd.allocator;
