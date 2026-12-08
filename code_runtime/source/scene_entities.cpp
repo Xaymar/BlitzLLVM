@@ -417,6 +417,9 @@ namespace bb::scene {
 		if (is_mirror(*to)) {
 			mirror_count++;
 		}
+		if (to->coll_type != 0) {
+			collision_entity_typed(handle);
+		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
