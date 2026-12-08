@@ -27,7 +27,7 @@ def main():
     args = sys.argv[1:]
     compiler = args.pop(0) if args and os.path.isfile(args[0]) else os.path.join(root, "build", "code_compiler", "blitzcc")
     works = [int(a) for a in args] or [0, 20000, 100000, 400000]
-    runner = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else ["xvfb-run", "-a"]
+    runner = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or sys.platform in ("win32", "darwin") else ["xvfb-run", "-a"]
     if runner and not shutil.which("xvfb-run"):
         sys.exit("There is no display and no xvfb-run.")
     runs = int(os.environ.get("BENCH_RUNS", "3"))
