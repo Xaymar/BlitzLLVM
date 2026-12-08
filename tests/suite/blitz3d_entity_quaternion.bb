@@ -78,5 +78,22 @@ Check "360 turns of 1", EntityYaw(e), 0, 0.01
 MoveEntity e, 0, 0, 1
 Check "Moved forward after 360 turns", EntityZ(e), 1, 0.0001
 
+; The angles an entity's rotation reads back as are kept until it changes, and the turns of angles given before are kept too. Neither
+; may change a result: the angles of an entity without a parent in the world are worked out anew every time, and must be the same bits.
+a = CreatePivot()
+o = CreatePivot()
+For i = 1 To 60
+	TurnEntity a, 0, 7, 0
+	If (i Mod 5) = 0 Then RotateEntity a, 0, i * 13, 0
+	If (i Mod 7) = 0 Then TurnEntity a, 3, 0, 0, True
+	If (i Mod 11) = 0 Then RotateEntity a, i, i * 2, i * 3
+	RotateEntity o, i, 0, 0
+	For pass = 1 To 2
+		Check "Kept pitch " + i, EntityPitch(a), EntityPitch(a, True), 0
+		Check "Kept yaw " + i, EntityYaw(a), EntityYaw(a, True), 0
+		Check "Kept roll " + i, EntityRoll(a), EntityRoll(a, True), 0
+	Next
+Next
+
 EndGraphics
 Done "entity quaternion"

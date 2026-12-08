@@ -8,4 +8,4 @@
   `RotateEntity e, 0, 180, 0` reads back -180, many small turns can end at -0.00005 instead of 0). Matrices are made without sines and
   cosines. Migrate: compare angles with a tolerance, never with `=`, and don't expect an angle out of that range back. When: a program
   reads back angles it set, or turns many animated or simulated entities each frame (animation is about twice as fast; a single
-  `TurnEntity`/`RotateEntity` or local angle read costs more, as in the original: cache angles a program reads often).
+  `TurnEntity` or `RotateEntity` with new angles costs more, as in the original; angle reads and repeated angles are cheap since #1090).
