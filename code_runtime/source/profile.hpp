@@ -46,8 +46,9 @@ namespace bb {
 
 	// The numbers of one frame (what profile_record_frame takes): 0 is the time of the frame in ms, then the timers above (ms), the time spent waiting for
 	// the GPU, the GPU passes (scene, 2d, copy, present, frame; the GPU reports them a frame or two late, so they are what finished during this frame),
-	// vkQueueSubmit and vkQueuePresentKHR (ms, in the thread that sends the frames), then the counts of the events above.
-	constexpr int PROFILE_ITEMS = 1 + PROFILE_COUNT + 1 + 5 + 2 + PROFILE_EVENTS;
+	// vkQueueSubmit and vkQueuePresentKHR (ms, in the thread that sends the frames), the time the GPU spent between our command buffers (ms, as late
+	// as the passes), then the counts of the events above.
+	constexpr int PROFILE_ITEMS = 1 + PROFILE_COUNT + 1 + 5 + 3 + PROFILE_EVENTS;
 	extern const char* const profile_item_names[PROFILE_ITEMS];
 
 	// Everything that profiling says goes through profile_print: to stderr, or to the file of ProfileOutput.

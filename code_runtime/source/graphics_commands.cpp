@@ -243,6 +243,8 @@ namespace bb::gfx {
 	// GPU timestamps for BLITZLLVM_PROFILE_FPS (programs compiled with --profile): each mark is the end of a pass, and the time since the
 	// mark before is that pass's. They are read back when the slot is used again, as its command buffer is done by then.
 	double         profile_gpu_pass[5] = {};
+	double         profile_gpu_idle    = 0.0;
+	static double  profile_gpu_last_end = 0.0; // When the last command buffer that was read back ended, on the clock of the GPU.
 	static const uint32_t profile_marks_max = 128;
 	static uint8_t        profile_mark_pass[frame_slots][profile_marks_max];
 	static uint32_t       profile_mark_count[frame_slots] = {};
@@ -271,6 +273,14 @@ namespace bb::gfx {
 				profile_gpu_pass[profile_mark_pass[slot][i]] += times[i] - times[i - 1];
 			}
 			profile_gpu_pass[4] += times[count - 1] - times[0];
+			// The gap to the command buffer before: the GPU either had nothing of ours to do (the CPU was late), or it was held up by
+			// something that is not in our timestamps, such as the operating system moving memory or another program.
+			if ((profile_gpu_last_end > 0.0) && (times[0] > profile_gpu_last_end)) {
+				profile_gpu_idle += times[0] - profile_gpu_last_end;
+			}
+			if (times[count - 1] > profile_gpu_last_end) {
+				profile_gpu_last_end = times[count - 1];
+			}
 		}
 		profile_mark_count[slot] = 0;
 	}

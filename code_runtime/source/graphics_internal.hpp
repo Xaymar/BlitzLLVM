@@ -759,6 +759,7 @@ namespace bb::gfx {
 	extern int    profile_overlap;
 	extern int    profile_mark_state; // -1 not tried, 0 not available, 1 available.
 	extern double profile_gpu_pass[5]; // GPU time in ns of the scenes, 2D runs, copies, the present and the whole frame.
+	extern double profile_gpu_idle;    // GPU time in ns between the end of one of our command buffers and the start of the next.
 	void profile_gpu_mark(int pass);
 	extern gpu_image          depth_cache[max_depths];
 	extern bb::buffer<draw_record>  draws;
