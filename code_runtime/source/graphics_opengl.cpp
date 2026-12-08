@@ -2620,6 +2620,9 @@ namespace bb::rhi::opengl {
 		return true;
 	}
 
+	// Mesh buffers are mapped for good and coherent: the GPU reads what the CPU wrote.
+	void buffer_written(gpu_buffer&) {}
+
 	void destroy_buffer_any_thread(gpu_buffer& buffer)
 	{
 		if (on_context_thread()) {
