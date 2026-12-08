@@ -106,6 +106,27 @@ Check "A camera can draw a face (red)", R(80, 60), 255, 6
 Check "A camera can draw a face (green)", G(80, 60), 128, 8
 Check "A camera can draw a face (blue)", B(80, 60), 0, 6
 
+; A cube map on a layer after the first is read from its faces as they are now as well (#1078): this face was drawn again
+; after the last scene, and the first layer is white so that the cube map shows as it is.
+SetCubeFace cube, 3
+SetBuffer TextureBuffer(cube)
+Color 0, 0, 255
+Rect 0, 0, 16, 16, True
+white = CreateTexture(4, 4, 1 + 4096)
+SetBuffer TextureBuffer(white)
+Color 255, 255, 255
+Rect 0, 0, 4, 4, True
+SetBuffer BackBuffer()
+EntityTexture ball, white, 0, 0
+EntityTexture ball, cube, 0, 1
+RenderWorld
+Check "A cube map on the second layer, the face drawn again (red)", R(80, 60), 0, 6
+Check "A cube map on the second layer, the face drawn again (blue)", B(80, 60), 255, 6
+Check "A cube map on the second layer, right side is +X", B(95, 60), 255, 6
+Check "A cube map on the second layer, top is +Y", G(80, 45), 255, 6
+EntityTexture ball, 0, 0, 1
+FreeTexture white
+
 EntityTexture ball, 0
 FreeTexture cube
 
