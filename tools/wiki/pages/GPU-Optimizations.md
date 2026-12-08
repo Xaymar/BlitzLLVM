@@ -27,6 +27,8 @@ When `RenderWorld` draws cameras one after the other that draw to the same buffe
 
 Sprites (they turn towards each camera), planes, meshes that fade with `EntityAutoFade`, see-through meshes and meshes with very long triangles (which are cut to the view) are still made ready by each camera. Cameras that take their culling from another one (`CameraCullingSource`), that do not cull, or that draw while there are mirrors, draw on their own. `RenderCamera` always draws one camera. [SetCameraViewOf](SetCameraViewOf) makes cameras share the pass however far apart they are and whichever way they look, and draws them right after each other.
 
+On Vulkan, when the graphics card can send a triangle to one of several viewports from the vertex shader (most desktop cards can), cameras that share a pass and whose viewports do not overlap draw their shared solid meshes together: each mesh is drawn once for all of them, and the card puts a copy into each camera's viewport. This halves the draw calls of a stereo picture. Each camera then draws the rest of what it sees (sprites, see-through meshes and the others above) by itself. Cameras that use the stencil buffer (`SetCameraStencil`), and passes that have entities with `EntityOrder` above 0, draw camera by camera. `BLITZLLVM_VIEW_VIEWPORTS=0` turns this off. Direct3D 11 and OpenGL draw camera by camera for now.
+
 ## Animated meshes
 
 Skinned meshes (from `.b3d` and glTF files) and MD2 models are posed on the GPU for drawing. The rest pose of a surface is sent to the GPU once, and after that only the bone matrices of a skin (or the two frames and the blend of an MD2 model) are sent each frame; a compute shader writes the posed vertices where the draws read them. A vertex is moved by 8 bones at most.
