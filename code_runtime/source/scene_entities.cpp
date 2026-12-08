@@ -279,6 +279,9 @@ namespace bb::scene {
 			physics_entity_destroyed(handle);
 		}
 		collision_entity_destroyed(handle);
+		if (is_mirror(*e)) {
+			mirror_count--;
+		}
 		bb_free(e->name);
 		delete e->cam;
 		grid_entity_removed(handle, e->kind);
@@ -370,6 +373,9 @@ namespace bb::scene {
 		copy.surfaces.size = copy.surfaces.cap = 0;
 		*to = copy;
 		to->captured = false;
+		if (is_mirror(*to)) {
+			mirror_count++;
+		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
@@ -668,6 +674,7 @@ void bb::reset_movement(int handle)
 }
 
 int bb::crossfade_links = 0;
+int bb::mirror_count    = 0;
 
 bool bb::crossfade_of(int handle, float& value)
 {

@@ -566,6 +566,10 @@ namespace bb {
 	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
 
+	/** How many entities of the class Mirror there are, so that a frame without any does not look through every pivot for them. */
+	extern int   mirror_count;
+	/** Whether an entity is of the class Mirror (CreateMirror). */
+	inline bool  is_mirror(entity const& e) { return e.cls && !strcmp(e.cls, "Mirror"); }
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
 	extern int   crossfade_links;
 	/** EntityCrossFade: whether the links of crossfades are there at all, so that draws without them don't look. Inline, as every drawn
