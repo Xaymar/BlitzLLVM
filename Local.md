@@ -17,7 +17,7 @@ Local name[type] [= value][, name2[type] ...]
 
 ## Description
 
-Declares a variable that only exists in the function (or the main program) that declares it, and hides a [Global](Global) of the same name. A variable that is assigned without a declaration is local too, but declaring it makes that clear.
+Declares a variable that only exists in the function (or the main program) that declares it, and hides a [Global](Global) of the same name. A variable that is assigned without a declaration is local too, but declaring it makes that clear, and in [Modern Mode](Modern-Mode) every variable has to be declared.
 
 ## Examples
 
