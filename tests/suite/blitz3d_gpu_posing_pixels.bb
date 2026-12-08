@@ -302,5 +302,45 @@ Compare "Quake 2 model changing to another animation", md2, surf
 FreeEntity md2
 DeleteFile name
 
+; A skinned strip that the program built itself (CreateAnimMesh, #992) is posed on the GPU the same way.
+built = CreateAnimMesh()
+EntityFX built, 2
+lower = CreateBone(built)
+upper = CreateBone(lower)
+PositionEntity upper, 0, 1.5, 0
+PositionEntity built, 0, -1.5, 0
+surf = CreateSurface(built)
+For row = 0 To 4
+	AddVertex surf, -1.5, row * 0.75, 0
+	AddVertex surf, 1.5, row * 0.75, 0
+	VertexColor surf, row * 2, 255, row * 60, 0
+	VertexColor surf, row * 2 + 1, 0, row * 60, 255
+Next
+For row = 0 To 3
+	AddTriangle surf, row * 2, row * 2 + 2, row * 2 + 1
+	AddTriangle surf, row * 2 + 1, row * 2 + 2, row * 2 + 3
+Next
+For v = 0 To 9
+	VertexWeight surf, v, lower, 1 - (v / 2) / 4.0
+	VertexWeight surf, v, upper, (v / 2) / 4.0
+Next
+CaptureRestPose built
+RotateEntity upper, 0, 0, 0 : SetAnimKey upper, 0
+RotateEntity upper, 0, 0, 60 : SetAnimKey upper, 10
+RotateEntity upper, 0, 0, 0
+built_seq = AddAnimSeq(built, 10)
+SetAnimTime built, 7, built_seq
+Compare "Built skinned strip", built, surf
+; The rest pose taken again with other weights (as many vertices as before): the GPU has to get the new rest pose and weights.
+SetAnimTime built, 0, built_seq
+For v = 0 To 9
+	VertexWeight surf, v, lower, 0
+	VertexWeight surf, v, upper, 1
+Next
+CaptureRestPose built
+SetAnimTime built, 7, built_seq
+Compare "Built skinned strip with new weights", built, surf
+FreeEntity built
+
 DeleteDir folder
 Done "blitz3d_gpu_posing_pixels"
