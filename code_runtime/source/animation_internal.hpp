@@ -194,6 +194,22 @@ namespace bb {
 	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
 	constexpr uint32_t max_vertex_bones = 8;
 
+	// The bones and weights of one vertex that VertexWeight gave, by the handles of the bones (CreateBone), as the nodes of the animation
+	// are only known when CaptureRestPose makes them. At most max_vertex_bones, the heaviest.
+	struct vertex_bones {
+		int      bone[max_vertex_bones];
+		float    weight[max_vertex_bones];
+		uint32_t count;
+	};
+
+	// What VertexWeight gave the vertices of a surface (surface::weights), one entry per vertex up to the last one that has a weight.
+	struct vertex_weights {
+		buffer<vertex_bones> vertices;
+	};
+
+	void            destroy_weights(vertex_weights* w);
+	vertex_weights* clone_weights(vertex_weights const& w);
+
 	/**
 	 * Keeps the max_vertex_bones heaviest bones of each vertex that has more (.b3d files allow any number), and scales their weights so
 	 * that they add up to what all of them did, so the vertex keeps its size. Bones of equal weight keep the order they had.
@@ -228,4 +244,17 @@ namespace bb::anim {
 	void make_bone_boxes(skin_data& sk, uint32_t matrices);
 	/** The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none. */
 	bool skin_draw_box(skin_data& sk, vector3* box);
+
+	/**
+	 * Makes the nodes of an animation again from an entity and everything below it, each where its entity is now (its rest pose), for
+	 * CaptureRestPose. The keys of a node whose entity was a node before stay with it. Makes the animation if the entity has none.
+	 */
+	animation& capture_nodes(int handle);
+	/**
+	 * Before SetAnimKey (keys true), AddAnimSeq, Animate or SetAnimTime (keys false) change the animation of an entity: if the entity is
+	 * part of a mesh of CreateAnimMesh whose rest pose was not taken (CaptureRestPose), takes it, or fails under the modern feature
+	 * forbid-implicit-rest-pose. SetAnimKey only takes where the bones are, as it is about to move them; the vertices and weights are
+	 * taken by the others.
+	 */
+	void implicit_rest_pose(int handle, bool keys, const char* what);
 } // namespace bb::anim

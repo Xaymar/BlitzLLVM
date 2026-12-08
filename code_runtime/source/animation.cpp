@@ -51,6 +51,19 @@ namespace bb {
 		return copy;
 	}
 
+	void destroy_weights(vertex_weights* w)
+	{
+		w->vertices.release();
+		delete w;
+	}
+
+	vertex_weights* clone_weights(vertex_weights const& w)
+	{
+		vertex_weights* copy = new vertex_weights();
+		copy_buffer(copy->vertices, w.vertices);
+		return copy;
+	}
+
 	void limit_skin_bones(skin_data& s)
 	{
 		uint32_t vertices = s.start.size ? s.start.size - 1 : 0;
@@ -951,7 +964,8 @@ static animation& need_animation(int32_t handle, const char* what)
 		fail(message);
 	}
 	animation* a = animation_of(handle);
-	if (!a) {
+	if (!a || (a->sequences.size == 0)) {
+		// Nothing to animate, or nodes without a sequence yet (CaptureRestPose before the first AddAnimSeq).
 		static animation none;
 		if (none.sequences.size == 0) {
 			none.sequences.push({ 0, 0 });
@@ -965,6 +979,7 @@ static animation& need_animation(int32_t handle, const char* what)
 // Animate(entity, mode, speed, sequence, transition): 0 stops, 1 loops, 2 goes back and forth, 3 plays once.
 void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, float transition)
 {
+	implicit_rest_pose(handle, false, "Animate");
 	animation& a = need_animation(handle, "Animate");
 	if (a.nodes.size == 0) {
 		return;
@@ -1037,6 +1052,7 @@ float bb_anim_time(int32_t handle)
 // Shows the model as it is at a time of a sequence, without playing it.
 void bb_set_anim_time(int32_t handle, float time, int32_t sequence)
 {
+	implicit_rest_pose(handle, false, "SetAnimTime");
 	animation& a = need_animation(handle, "SetAnimTime");
 	if (a.nodes.size == 0) {
 		return;
@@ -1113,6 +1129,7 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	if (frame < 0) {
 		fail("SetAnimKey: the frame can't be negative.");
 	}
+	implicit_rest_pose(handle, true, "SetAnimKey");
 	if (!e->pending_keys) {
 		e->pending_keys = new anim_node();
 	}
@@ -1218,6 +1235,7 @@ int32_t bb_add_anim_seq(int32_t handle, int32_t length)
 	if (length < 0) {
 		fail("AddAnimSeq: the length can't be negative.");
 	}
+	implicit_rest_pose(handle, false, "AddAnimSeq");
 	animation* a = animation_of(handle);
 	if (!a) {
 		a         = new animation();
@@ -1247,5 +1265,61 @@ int32_t bb_add_anim_seq(int32_t handle, int32_t length)
 	return int32_t(a->sequences.size) - 1;
 }
 
+}
 
+// Nodes again for an entity and everything below it, where they are now. The keys of an entity that was a node stay with its node.
+animation& bb::anim::capture_nodes(int handle)
+{
+	entity*    e = get_entity(handle);
+	animation* a = e->anim;
+	if (!a) {
+		a         = new animation();
+		a->frames = 0;
+		a->fps    = 60;
+		e->anim   = a;
+		note_animated(handle);
+	}
+	// The lazy nodes are linked by their index, which changes: they get their last pose and are linked again by the next apply_pose.
+	for (uint32_t i = 0; i < a->nodes.size; i++) {
+		int     node_handle = a->nodes[i]->handle;
+		entity* node        = a->nodes[i]->lazy ? get_entity_raw(node_handle) : nullptr;
+		if (node && node->pose_linked && linked_to(*a, i, node_handle)) {
+			unlink_node(node_handle, *node);
+		}
+	}
+	buffer<anim_node*> old = a->nodes;
+	a->nodes               = {};
+	add_nodes(*a, handle, -1);
+	for (uint32_t i = 0; i < a->nodes.size; i++) {
+		anim_node& n  = *a->nodes[i];
+		entity*    ne = get_entity(n.handle);
+		n.is_bone     = ne && (ne->skeleton & skeleton_bone);
+		for (uint32_t k = 0; k < old.size; k++) {
+			anim_node* o = old[k];
+			if (o && (o->handle == n.handle)) {
+				// The keys move over as they are (shared with copies or not); the node that had them is freed without them.
+				n.pos_keys   = o->pos_keys;
+				n.scale_keys = o->scale_keys;
+				n.rot_keys   = o->rot_keys;
+				n.shared     = o->shared;
+				o->pos_keys = {};
+				o->scale_keys = {};
+				o->rot_keys   = {};
+				o->shared     = nullptr;
+				destroy_node(o);
+				old[k] = nullptr;
+				break;
+			}
+		}
+	}
+	for (uint32_t k = 0; k < old.size; k++) {
+		if (old[k]) {
+			destroy_node(old[k]);
+		}
+	}
+	old.release();
+	a->trans_from.release();
+	a->trans_length = a->trans_time = 0;
+	a->link_epoch   = 0; // pose_link_epoch is never 0: the next apply_pose decides again which nodes are lazy.
+	return *a;
 }

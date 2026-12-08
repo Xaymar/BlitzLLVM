@@ -118,6 +118,7 @@ namespace bb {
 
 	struct animation;
 	struct skin_data;
+	struct vertex_weights;
 	struct md2_state;
 	struct anim_node;
 	struct blend_shape_state;
@@ -412,6 +413,9 @@ namespace bb {
 		md2_state* pose_md2    = nullptr;
 
 		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (blend_shapes.hpp).
+
+		// The weights that VertexWeight gave the vertices of a surface of a CreateAnimMesh, which CaptureRestPose makes the skin of.
+		vertex_weights* weights = nullptr;
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
@@ -473,6 +477,10 @@ namespace bb {
 	constexpr int texture_handle_mask  = (1 << texture_frame_shift) - 1;
 
 	enum entity_kind { PIVOT = 0, CAMERA = 1, LIGHT = 2, MESH = 3 };
+
+	// The bits of entity::skeleton: a bone of CreateBone, a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and
+	// a mesh whose bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
+	constexpr uint8_t skeleton_bone = 1, skeleton_mesh = 2, skeleton_rest = 4, skeleton_nodes = 8;
 
 	// A heightmap that is drawn as a mesh. Heights go from 0 to 1.
 	struct terrain_data {
@@ -558,6 +566,9 @@ namespace bb {
 		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
+		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
+		// animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
+		uint8_t skeleton = 0;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		bool  old_valid    = false;
 		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
