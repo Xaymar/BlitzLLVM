@@ -25,7 +25,7 @@ A mesh goes into a cell after it has stayed as it is for a few frames, and any c
 
 When `RenderWorld` draws cameras one after the other that draw to the same buffer, are at most 256 units apart and look about the same way (the two eyes of a stereo picture, or cameras that show nearly the same part of the world), they share one pass over the scene. The meshes that any of them can see are found with one walk over the scene, and solid meshes are made ready for drawing once and then drawn by each camera. Each camera still has its own fog, clear color, range, zoom, viewport and clip planes, and draws only what it sees, so its picture and `TrisRendered` are the same as if it drew alone.
 
-Sprites (they turn towards each camera), planes, meshes that fade with `EntityAutoFade`, see-through meshes and meshes with very long triangles (which are cut to the view) are still made ready by each camera. Cameras that take their culling from another one (`CameraCullingSource`), that do not cull, or that draw while there are mirrors, draw on their own. `RenderCamera` always draws one camera.
+Sprites (they turn towards each camera), planes, meshes that fade with `EntityAutoFade`, see-through meshes and meshes with very long triangles (which are cut to the view) are still made ready by each camera. Cameras that take their culling from another one (`CameraCullingSource`), that do not cull, or that draw while there are mirrors, draw on their own. `RenderCamera` always draws one camera. [SetCameraViewOf](SetCameraViewOf) makes cameras share the pass however far apart they are and whichever way they look, and draws them right after each other.
 
 ## Animated meshes
 
