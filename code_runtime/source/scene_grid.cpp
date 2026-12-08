@@ -158,6 +158,9 @@ namespace {
 		double   sum   = 0;
 		uint32_t count = 0;
 		for (size_t i = 0; i < loose.size() && count < 4096; i += 1 + loose.size() / 8192) {
+			if (entity_has_parent(int(loose[i].handle))) {
+				continue; // Never in a cell, and not read: a scene under a few pivots would be read here on every look.
+			}
 			entity* e = get_entity_raw(int(loose[i].handle));
 			if (e && record_holds(int(loose[i].handle), *e)) {
 				sum += cull_record_of(int(loose[i].handle)).radius;
@@ -285,8 +288,17 @@ static void promote_loose()
 		for (size_t i = 0; i < loose.size(); i++) {
 			entry    m     = loose[i];
 			uint32_t index = m.handle - 1;
-			entity*  e     = get_entity_raw(int(m.handle));
-			if (generations[index] != m.generation || !e) {
+			if (generations[index] != m.generation) {
+				continue;
+			}
+			// Meshes with a parent never go in a cell (see record_holds); they are passed over without reading them, which matters
+			// when the scene hangs off a few pivots and so all of it is loose.
+			if (entity_has_parent(int(m.handle)) && !(grid_flags[index] & 2)) {
+				loose[kept++] = m;
+				continue;
+			}
+			entity* e = get_entity_raw(int(m.handle));
+			if (!e) {
 				continue;
 			}
 			if (!(grid_flags[index] & 2) && record_holds(int(m.handle), *e) && promote(int(m.handle), *e)) {
@@ -373,22 +385,18 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 	}
 	std::sort(candidates.begin(), candidates.end());
 
+	// Hidden entities, and the children of hidden parents, are passed over without reading them (each parent once).
+	const uint32_t scan  = begin_visibility_scan();
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
-		if (i + ahead < candidates.size()) {
+		if (i + ahead < candidates.size() && entity_shown(int(candidates[i + ahead]), scan)) {
 			prefetch(get_entity_raw(int(candidates[i + ahead])));
 		}
-		int     handle = int(candidates[i]);
-		entity* e      = get_entity_raw(handle);
-		if (!e || e->hidden) {
+		int handle = int(candidates[i]);
+		if (!entity_shown(handle, scan)) {
 			continue;
 		}
-		// Hidden parents hide their children.
-		bool visible = true;
-		for (int p = e->parent; p && visible; p = get_entity_raw(p) ? get_entity_raw(p)->parent : 0) {
-			visible = get_entity_raw(p) && !get_entity_raw(p)->hidden;
-		}
-		if (visible) {
+		if (entity* e = get_entity_raw(handle)) {
 			visit(handle, *e, user);
 		}
 	}

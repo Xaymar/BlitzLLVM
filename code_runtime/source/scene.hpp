@@ -864,6 +864,15 @@ namespace bb {
 	    children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
 	    original takes them in the order they were made or lost their parent. */
 	void         for_each_visible_in_tree(int kind, void (*visit)(int handle, entity& e, void* user), void* user);
+	/** Hides or shows an entity like HideEntity and ShowEntity, for the loaders. Whatever changes entity::hidden or entity::parent
+	    goes through here, HideEntity, ShowEntity or EntityParent, as the scans for visible entities keep their own copy of both. */
+	void         set_entity_hidden(int handle, bool hidden);
+	/** For a scan of its own over visible entities (the spatial grid): a new scan number, and whether an entity and all of its parents
+	    are shown, which works out each parent once per scan. */
+	uint32_t     begin_visibility_scan();
+	bool         entity_shown(int handle, uint32_t scan);
+	/** Whether an entity has a parent, without reading the entity. */
+	bool         entity_has_parent(int handle);
 
 	// The spatial grid (scene_grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
 	// It has to be told about everything that can change where a mesh is or what the renderer remembers about it.

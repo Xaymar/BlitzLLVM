@@ -87,4 +87,41 @@ Check "New cubes under a hidden parent", Drawn(), 24, 0
 ShowEntity other
 Check "New cubes shown", Drawn(), 144, 0
 
+; Copies: the copy of a hidden model can be seen (how programs keep templates), a hidden part inside a copied model stays hidden.
+template = CreatePivot()
+PositionEntity template, 0, -6, 50
+part = CreateCube(template)
+hidden_part = CreateCube(template)
+PositionEntity hidden_part, 3, 0, 0
+HideEntity hidden_part
+HideEntity template
+Check "Hidden template", Drawn(), 144, 0
+copy = CopyEntity(template)
+Check "Copy of a hidden template", Drawn(), 156, 0
+HideEntity copy
+Check "Copy hidden", Drawn(), 144, 0
+ShowEntity copy
+FreeEntity copy
+FreeEntity template
+
+; Thousands of meshes under a few pivots, more than the spatial grid needs to be used: hiding their pivot hides them all.
+big = CreatePivot()
+PositionEntity big, 0, 0, 50
+For r = 0 To 49
+	room = CreatePivot(big)
+	For i = 0 To 99
+		c = CreateCube(room)
+		ScaleEntity c, 0.05, 0.05, 0.05
+		PositionEntity c, (i Mod 10) * 0.2 - 1, (i / 10) * 0.2 - 1, r * 0.1
+	Next
+Next
+For k = 1 To 10
+	Drawn() ; The grid is only made after a few looks at the same scene.
+Next
+Check "Many meshes shown", Drawn(), 144 + 5000 * 12, 0
+HideEntity big
+Check "Many meshes hidden", Drawn(), 144, 0
+ShowEntity big
+Check "Many meshes shown again", Drawn(), 144 + 5000 * 12, 0
+
 Done "blitz3d_hidden_parents_pixels"
