@@ -684,7 +684,7 @@ space layers (switched off once it hides them) while the glow stays on the horiz
 the ground streams in as a quadtree of chunks (82 km across, eleven levels down to 80 m, skirts against cracks, a budget of chunks built
 per frame), eight layers of clouds (one plain, the others thinned by noise further out, as Stranded 2.5 fakes volumetric clouds), heat
 on the hull.
-| `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks,
+| `flyover` | Low and fast over hills, the waving sea (a grid moved every frame) and forests: modelled trees on the finest chunks (in full detail only within 70 m, coarse farther out),
 cards of trees further out, grass and flowers under the ship; vapour trails off the wing tips.
 | `city` | Lights on the horizon, then a neon megacity at dusk in chunks of 320 m (far and near levels of detail): towers of tiers and
 podiums, arcologies a kilometre high, neon bands and signs, lit windows, searchlights, smog, hover traffic on sky lanes and walkers on
