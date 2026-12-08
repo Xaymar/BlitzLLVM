@@ -19,6 +19,7 @@
 #include "load_pool.hpp"
 #include "path.h"
 #include "system_names.h"
+#include "mapped_file.h"
 #include "gltf.hpp"
 #include <mutex>
 
@@ -174,24 +175,11 @@ namespace {
 	matrix3x3  x_matrix;
 	bool       x_matrix_set = false;
 
-	// The bytes of a file, which the caller frees. False if there is no such file.
-	bool read_file_bytes(const char* path, uint8_t*& data, size_t& got)
+	// The bytes of a file, mapped where it can be (see mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
+	// such file.
+	bool read_file_bytes(const char* path, bb_mapped_file& file)
 	{
-		FILE* file = bb_name_fopen(bb_native_path(path), "rb");
-		if (!file) {
-			return false;
-		}
-		fseek(file, 0, SEEK_END);
-		long length = ftell(file);
-		fseek(file, 0, SEEK_SET);
-		if (length < 0) {
-			fclose(file);
-			return false; // Not something that has a size, like a folder.
-		}
-		data = static_cast<uint8_t*>(bb_malloc(size_t(length) + 1));
-		got  = fread(data, 1, size_t(length), file);
-		fclose(file);
-		return true;
+		return bb_map_file(bb_native_path(path), &file) != 0;
 	}
 
 	// A .glb file starts with "glTF", a .gltf file is JSON: the first thing in it that is no white space (or byte order mark) is a brace.
@@ -305,14 +293,11 @@ namespace {
 
 	bool read_model(const char* path, model& m)
 	{
-		uint8_t* data = nullptr;
-		size_t   got  = 0;
-		if (!read_file_bytes(path, data, got)) {
+		bb_mapped_file_scope file;
+		if (!read_file_bytes(path, file.file)) {
 			return false;
 		}
-		bool ok = parse_model(path, data, got, m);
-		bb_free(data);
-		return ok;
+		return parse_model(path, file.data(), file.size(), m);
 	}
 
 	bool file_exists(const char* path)
@@ -912,22 +897,21 @@ namespace {
 // A model that is parsed on a loader thread: the entity exists, with nothing in it, until the first time something asks for it.
 struct bb::model_load {
 	struct job_t : gfx::load_job {
-		uint8_t* data = nullptr;
-		size_t   size = 0;
-		char*    path = nullptr;
+		bb_mapped_file file = {};
+		char*          path = nullptr;
 		bool     anim = false;
 		model    m;
 		prepared_model prepared; // The vertices and indices of the surfaces, made on the loader thread as well.
 		void     run() override
 		{
-			ok = parse_model(path, data, size, m);
+			ok = parse_model(path, file.data, file.size, m);
 			if (ok) {
 				prepare_model(m, anim, true, prepared);
 			}
 		}
 		~job_t() override
 		{
-			bb_free(data);
+			bb_unmap_file(&file);
 			bb_free(path);
 			m.release();
 			prepared.release();
@@ -964,25 +948,25 @@ namespace {
 
 	int load_model(const char* file, int parent, bool anim, const char* what)
 	{
-		uint8_t* data = nullptr;
-		size_t   got  = 0;
-		if (!file || !read_file_bytes(file, data, got)) {
+		// A model loaded on a loader thread is read into memory now, so that the program may change or delete the file right after.
+		bb_mapped_file bytes = {};
+		if (!file || !(gfx::async_loading() ? bb_read_whole_file(bb_native_path(file), &bytes) : read_file_bytes(file, bytes))) {
 			return 0;
 		}
-		bool async = gfx::async_loading() && model_recognized(data, got);
+		bool async = gfx::async_loading() && model_recognized(bytes.data, bytes.size);
 		model m;
-		if (!async && !parse_model(file, data, got, m)) {
-			bb_free(data);
+		if (!async && !parse_model(file, bytes.data, bytes.size, m)) {
+			bb_unmap_file(&bytes);
 			m.release();
 			return 0;
 		}
 		if (parent && !get_entity(parent)) {
-			bb_free(data);
+			bb_unmap_file(&bytes);
 			m.release();
 			fail(anim ? "LoadAnimMesh: the parent does not exist." : "LoadMesh: the parent does not exist.");
 		}
 		if (!async) {
-			bb_free(data);
+			bb_unmap_file(&bytes);
 			prepared_model prepared;
 			prepare_model(m, anim, false, prepared);
 			int handle = anim ? build_hierarchy(m, prepared, parent, 0) : build_static(m, prepared, parent, 0);
@@ -993,8 +977,7 @@ namespace {
 		int           handle = create_entity(anim ? PIVOT : MESH, parent);
 		model_load*   l      = new model_load();
 		model_load::job_t* job = new model_load::job_t();
-		job->data = data;
-		job->size = got;
+		job->file = bytes; // The loader thread closes it.
 		job->anim = anim;
 		job->path = static_cast<char*>(bb_malloc(strlen(file) + 1));
 		strcpy(job->path, file);
