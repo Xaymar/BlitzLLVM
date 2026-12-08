@@ -309,9 +309,13 @@ Function SegmentCreate(segment)
 			PositionEntity sp_station, SpBX + SpHX * SP_LEG * t + SpHZ * 2500, SpBY + SpHY * SP_LEG * t + 300, SpBZ + SpHZ * SP_LEG * t - SpHX * 2500
 			RotateEntity sp_station, 20, 0, 10
 		Case 7
+			; Round to the north of the city, down into the avenue and along it between the towers, out onto the spaceport's plaza.
 			PathKey 0.00, 8000, TeHeight(8000, 0) + 400, 0, 0, 0
-			PathKey 0.45, CT_PADX - 300, TE_CITYH + 260, CT_PADZ - 100, 0, 0
-			PathKey 0.70, CT_PADX - 20, TE_CITYH + 60, CT_PADZ, 0, 0
+			PathKey 0.28, CT_AVEX - 1200, TE_CITYH + 320, 2700, 0, 0
+			PathKey 0.38, CT_AVEX, TE_CITYH + 70, 2100, 0, 0
+			PathKey 0.50, CT_AVEX, TE_CITYH + 35, 1300, 0, 0
+			PathKey 0.62, CT_AVEX, TE_CITYH + 35, 450, 0, 0
+			PathKey 0.72, CT_PADX, TE_CITYH + 60, CT_PADZ + 60, 0, 0
 			PathKey 0.85, CT_PADX, TE_CITYH + 3.5, CT_PADZ, 0, 0
 			PathKey 1.00, CT_PADX, TE_CITYH + 3.5, CT_PADZ, 0, 0
 			GameQuestAdd "Shore Leave", "Land at the Arden spaceport"

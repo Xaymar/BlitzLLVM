@@ -13,6 +13,7 @@ Const CT_BLOCKS = 48                 ; cells across
 Const CT_CHUNK = 4                   ; cells per chunk, across
 Const CT_CHUNKS = 12                 ; chunks across
 Const CT_PADX# = 11500.0, CT_PADZ# = 0.0
+Const CT_AVEX# = 11520.0             ; the street along z the ship flies down to the spaceport (on a cell edge)
 Const CT_LANES = 14
 Const CT_LIGHTS = 15
 
@@ -190,7 +191,7 @@ Function CtChunk(ci, cj, near)
 				; Low blocks at the edge, towers further in (wider the taller), and a few arcologies.
 				h# = BenchRnd(20, 50) + 380 * k * k * BenchRnd(0.2, 1.2)
 				w# = BenchRnd(34, 60) + h * 0.06 : dd# = BenchRnd(34, 60) + h * 0.06
-				If BenchRnd(0, 1) < 0.025 And d < TE_CITYR * 0.6 Then h = BenchRnd(700, 1050) : w = BenchRnd(150, 210) : dd = w * BenchRnd(0.7, 1.0)
+				If BenchRnd(0, 1) < 0.025 And d < TE_CITYR * 0.6 And Abs(x - CT_AVEX) > 160 Then h = BenchRnd(700, 1050) : w = BenchRnd(150, 210) : dd = w * BenchRnd(0.7, 1.0)
 				shape = JourneyRndInt(0, 3)
 				sides = 4
 				If shape = 1 Then sides = 12
@@ -270,7 +271,9 @@ Function CtChunk(ci, cj, near)
 						CtPrism s, 4, x + BenchRnd(-tw, tw) * 0.3, y, z + BenchRnd(-td, td) * 0.3, BenchRnd(2, 7), BenchRnd(1, 5), BenchRnd(2, 7), a, 70, 70, 78
 					Next
 					If h > 400 Then CtPrism s, 6, x, y, z, tw * 0.25, h * 0.08, tw * 0.25, 0, 90, 90, 105
-					If h > 120 And BenchRnd(0, 1) < 0.35 Then CtPrism s, 4, x + CT_BLOCK / 2, TE_CITYH + h * 0.4, z, CT_BLOCK - w * 0.5, 5, 7, 0, 100, 100, 110
+					by# = h * 0.4
+					If by < 60 Then by = 60
+					If h > 120 And BenchRnd(0, 1) < 0.35 Then CtPrism s, 4, x + CT_BLOCK / 2, TE_CITYH + by, z, CT_BLOCK - w * 0.5, 5, 7, 0, 100, 100, 110
 				EndIf
 			EndIf
 		Next
