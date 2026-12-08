@@ -62,8 +62,123 @@ namespace bb {
 		job->box_lo = box_lo;
 		job->box_hi = box_hi;
 	}
-	// Areldir (Zen 5), anim/skin-grid64: SSE4.1 -6.6%, AVX -6.5% more, AVX2 -13% in all; AVX-512 only -0.9% more, left out.
-	BB_KERNEL_VERSIONS(skin, BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (skin_job * job), (job));
+	static void skin_scalar(skin_job* job) { skin_body(job); }
+#if BB_KERNEL_TARGETS
+	// Written by hand (#988). The weights differ per vertex, so the sums stay one vertex per register (x, y, z and a fourth lane that is
+	// never used), in the order of transform_point and transform_direction; what is batched is the normal encoding, four (SSE4.1),
+	// eight (AVX2) or sixteen (AVX-512) at a time, and the box, which is kept in registers. The compiler-built versions of #973 measured
+	// on Areldir, anim/skin-grid64: SSE4.1 -6.6%, AVX -6.5% more, AVX2 -13% in all; AVX-512 only -0.9% more.
+
+	/** One vertex: its moved position and normal as x, y, z and a lane that is never used. */
+	BB_SIMD_SSE41 void skin_vertex(skin_job const* job, uint32_t v, __m128& position, __m128& normal)
+	{
+		const vector3& p  = job->position[v];
+		const vector3& n3 = job->normal[v];
+		const __m128   px = _mm_set1_ps(p[0]), py = _mm_set1_ps(p[1]), pz = _mm_set1_ps(p[2]);
+		const __m128   nx = _mm_set1_ps(n3[0]), ny = _mm_set1_ps(n3[1]), nz = _mm_set1_ps(n3[2]);
+		__m128         moved = _mm_setzero_ps(), moved_normal = _mm_setzero_ps();
+		float          total = 0;
+		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
+			const float* m      = job->bones[job->bone[w]].values;
+			const __m128 c0     = _mm_load_ps(m), c1 = _mm_load_ps(m + 4), c2 = _mm_load_ps(m + 8), c3 = _mm_load_ps(m + 12);
+			const __m128 weight = _mm_set1_ps(job->weight[w]);
+			const __m128 turned = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, px), _mm_mul_ps(c1, py)), _mm_mul_ps(c2, pz));
+			moved               = _mm_add_ps(moved, _mm_mul_ps(_mm_add_ps(turned, c3), weight));
+			const __m128 dir    = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, nx), _mm_mul_ps(c1, ny)), _mm_mul_ps(c2, nz));
+			moved_normal        = _mm_add_ps(moved_normal, _mm_mul_ps(dir, weight));
+			total += job->weight[w];
+		}
+		if (total < 1e-6f) {
+			const float* m = job->unbound->values;
+			const __m128 c0 = _mm_load_ps(m), c1 = _mm_load_ps(m + 4), c2 = _mm_load_ps(m + 8), c3 = _mm_load_ps(m + 12);
+			moved_normal    = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, nx), _mm_mul_ps(c1, ny)), _mm_mul_ps(c2, nz));
+			moved           = _mm_add_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, px), _mm_mul_ps(c1, py)), _mm_mul_ps(c2, pz)), c3);
+		}
+		position = moved;
+		normal   = moved_normal;
+	}
+
+	/** The box of skin_body: the lowest and highest so far, taken vertex by vertex in order as the scalar code does. */
+	BB_SIMD_SSE41 void skin_box(__m128 position, __m128& lo, __m128& hi)
+	{
+		lo = _mm_min_ps(position, lo);
+		hi = _mm_max_ps(position, hi);
+	}
+
+	BB_SIMD_SSE41 void skin_finish(skin_job* job, uint32_t v, __m128 lo, __m128 hi)
+	{
+		// The vertices left over, then the box of both parts in the order of the vertices (all of these come after the ones above).
+		vector3 box_lo, box_hi;
+		alignas(16) float l[4], h[4];
+		_mm_store_ps(l, lo);
+		_mm_store_ps(h, hi);
+		skin_job rest = *job;
+		rest.position += v;
+		rest.normal += v;
+		rest.start += v;
+		rest.out += v;
+		rest.count -= v;
+		skin_body(&rest);
+		for (int k = 0; k < 3; k++) {
+			box_lo[k] = l[k];
+			box_hi[k] = h[k];
+			if (rest.count) {
+				box_lo[k] = rest.box_lo[k] < box_lo[k] ? rest.box_lo[k] : box_lo[k];
+				box_hi[k] = rest.box_hi[k] > box_hi[k] ? rest.box_hi[k] : box_hi[k];
+			}
+		}
+		job->box_lo = box_lo;
+		job->box_hi = box_hi;
+	}
+
+	BB_KERNEL_TARGET_SSE41 static void skin_sse41(skin_job* job)
+	{
+		__m128   lo = _mm_set1_ps(1e30f), hi = _mm_set1_ps(-1e30f);
+		uint32_t v  = 0;
+		for (; v + 4 <= job->count; v += 4) {
+			__m128 p[4], n[4];
+			for (int i = 0; i < 4; i++) {
+				skin_vertex(job, v + i, p[i], n[i]);
+				skin_box(p[i], lo, hi);
+			}
+			_MM_TRANSPOSE4_PS(n[0], n[1], n[2], n[3]);
+			_MM_TRANSPOSE4_PS(p[0], p[1], p[2], p[3]);
+			simd::store4(job->out + v, p[0], p[1], p[2], simd::encode4(n[0], n[1], n[2]));
+		}
+		skin_finish(job, v, lo, hi);
+	}
+
+	BB_KERNEL_TARGET_AVX2 static void skin_avx2(skin_job* job)
+	{
+		__m128   lo = _mm_set1_ps(1e30f), hi = _mm_set1_ps(-1e30f);
+		uint32_t v  = 0;
+		for (; v + 8 <= job->count; v += 8) {
+			// Vertex v + i in the low half of register i, v + 4 + i in the high half: the layout that store8 takes.
+			__m256 p[4], n[4];
+			for (int i = 0; i < 4; i++) {
+				__m128 a, na;
+				skin_vertex(job, v + i, a, na);
+				skin_box(a, lo, hi);
+				p[i] = _mm256_castps128_ps256(a);
+				n[i] = _mm256_castps128_ps256(na);
+			}
+			for (int i = 0; i < 4; i++) {
+				__m128 b, nb;
+				skin_vertex(job, v + 4 + i, b, nb);
+				skin_box(b, lo, hi);
+				p[i] = _mm256_insertf128_ps(p[i], b, 1);
+				n[i] = _mm256_insertf128_ps(n[i], nb, 1);
+			}
+			simd::transpose8(p[0], p[1], p[2], p[3]);
+			simd::transpose8(n[0], n[1], n[2], n[3]);
+			simd::store8(job->out + v, p[0], p[1], p[2], simd::encode8(n[0], n[1], n[2]));
+		}
+		skin_finish(job, v, lo, hi);
+	}
+	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, &skin_sse41, nullptr, &skin_avx2, nullptr, nullptr);
+#else
+	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+#endif
 
 	BB_KERNEL_BODY void multiply_matrices_body(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
 	{
