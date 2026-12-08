@@ -1,11 +1,12 @@
 ; The city on Arden up close: streets between the blocks (asphalt with lane markings, sidewalks with curbs, street lights), and the
 ; towers near the camera rebuilt as real facades: every window modelled (piers, a sill, reveals, glass lit or dark) and rooms behind
 ; some of them (floor, walls, ceiling, a lamp, a desk). A facade is put together from a few window modules (AddMesh of a moved copy),
-; one tier per frame, and replaces the flat textured walls of the tower (moved into a point while it stands).
+; a few hundred windows a frame, and replaces the flat textured walls of the tower (moved into a point while it stands).
 
 Const CT_CLOSE# = 320.0              ; towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
 Const CT_FLOOR# = 4.0                ; floor height
 Const CT_WIN# = 3.0                  ; width of a window module
+Const CT_BUILD = 900                 ; windows added to facades per frame at most (about)
 Const CT_ROAD# = 5.0                 ; half the width of the asphalt
 Const CT_WALK# = 3.0                 ; width of a sidewalk
 
@@ -16,7 +17,7 @@ Dim CtWinTpl(4), CtTmp(4), CtTX#(4), CtTY#(4), CtTZ#(4)                      ; 0
 Type CtTower
 	Field chunk, x#, z#, a#, sides, tiers
 	Field ty#[3], th#[3], tw#[3], td#[3], ts[3], tv[3]
-	Field close, done, seed
+	Field close, done, side, row, seed       ; done: tiers built, side and row (floor): how far the next one is
 End Type
 
 ; The asphalt: dark, grainy, a dashed line down the middle and solid lines along the edges (u across, v along: 1 per 16 m).
@@ -253,66 +254,66 @@ Function CtTierWalls(t.CtTower, k, shown)
 	Next
 End Function
 
-; Tier k of tower t as a facade into its close mesh: every side a grid of window modules, floor by floor.
-Function CtFacadeTier(t.CtTower, k)
+; Side q of tier k of tower t as a facade into its close mesh, a grid of window modules floor by floor: from floor f0 on, until the
+; floors of this side are done or about win windows are added. Returns the next floor (-1: the side is done).
+Function CtFacadeSide(t.CtTower, k, q, f0, win)
 	y0# = t\ty[k] : h# = t\th[k]
 	floors = Int(h / CT_FLOOR)
-	If floors < 1 Then Return
-	For q = 0 To t\sides - 1
-		CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
-		dx# = CtBX - CtAX : dz# = CtBZ - CtAZ
-		ln# = Sqr(dx * dx + dz * dz)
-		cols = Int(ln / CT_WIN)
-		If cols >= 1 Then
-			ux# = dx / ln : uz# = dz / ln
-			cw# = ln / cols
-			yaw# = ATan2(uz, ux)
-			; A copy of every module, stretched to the side's columns and turned to face out of it (its +z turned this way points into the
-			; tower, so it is mirrored).
-			For v = 0 To 4
-				CtTmp(v) = CopyMesh(CtWinTpl(v), JourneyScene)
-				ScaleMesh CtTmp(v), cw / CT_WIN, 1, -1
-				RotateMesh CtTmp(v), 0, yaw, 0
-				CtTX(v) = 0 : CtTY(v) = 0 : CtTZ(v) = 0
-			Next
-			For f = 0 To floors - 1
-				fy# = y0 + f * CT_FLOOR
-				For c = 0 To cols - 1
-					; Lit windows in patches (whole floors of offices, flats here and there), some open onto their rooms, more low down.
-					on# = JourneyNoise(c * 0.45 + t\seed * 0.37 + q * 3.1, (fy / CT_FLOOR) * 0.8 + 3) * 0.75 + JourneyNoise(c * 3.1 + q, fy * 0.57 + t\seed) * 0.25
-					kind = 0
-					If on > 0.55 Then
-						kind = 1 + Int(JourneyNoise(c * 0.2 + 5, fy * 0.1 + t\seed) * 2.99)
-						room# = 0.06
-						If fy - TE_CITYH < 50 Then room = 0.3
-						If JourneyNoise(c * 1.7 + 11, fy * 0.9 + q * 5) < room Then kind = 4 : ct_rooms = ct_rooms + 1
-					EndIf
-					px# = CtAX + ux * cw * c : py# = fy : pz# = CtAZ + uz * cw * c
-					PositionMesh CtTmp(kind), px - CtTX(kind), py - CtTY(kind), pz - CtTZ(kind)
-					CtTX(kind) = px : CtTY(kind) = py : CtTZ(kind) = pz
-					AddMesh CtTmp(kind), t\close
-					ct_windows = ct_windows + 1
-				Next
-			Next
-			For v = 0 To 4
-				FreeEntity CtTmp(v)
-			Next
-		EndIf
-	Next
-	; What is left above the last floor: a plain band of wall.
-	top# = y0 + floors * CT_FLOOR
-	If h - floors * CT_FLOOR > 0.05 Then
+	CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+	dx# = CtBX - CtAX : dz# = CtBZ - CtAZ
+	ln# = Sqr(dx * dx + dz * dz)
+	cols = Int(ln / CT_WIN)
+	If floors < 1 Or cols < 1 Then Return -1
+	If f0 = 0 And h - floors * CT_FLOOR > 0.05 Then
+		; What is left above the last floor: a plain band of wall.
+		top# = y0 + floors * CT_FLOOR
 		s = CreateSurface(t\close, ct_wallbrush)
-		For q = 0 To t\sides - 1
-			CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
-			CtQuad s, CtAX, y0 + h, CtAZ, CtBX, y0 + h, CtBZ, CtBX, top, CtBZ, CtAX, top, CtAZ, 96, 100, 112
-		Next
+		CtQuad s, CtAX, y0 + h, CtAZ, CtBX, y0 + h, CtBZ, CtBX, top, CtBZ, CtAX, top, CtAZ, 96, 100, 112
 	EndIf
+	ux# = dx / ln : uz# = dz / ln
+	cw# = ln / cols
+	yaw# = ATan2(uz, ux)
+	; A copy of every module, stretched to the side's columns and turned to face out of it (its +z turned this way points into the
+	; tower, so it is mirrored).
+	For v = 0 To 4
+		CtTmp(v) = CopyMesh(CtWinTpl(v), JourneyScene)
+		ScaleMesh CtTmp(v), cw / CT_WIN, 1, -1
+		RotateMesh CtTmp(v), 0, yaw, 0
+		CtTX(v) = 0 : CtTY(v) = 0 : CtTZ(v) = 0
+	Next
+	f = f0
+	added = 0
+	While f < floors And added < win
+		fy# = y0 + f * CT_FLOOR
+		For c = 0 To cols - 1
+			; Lit windows in patches (whole floors of offices, flats here and there), some open onto their rooms, more low down.
+			on# = JourneyNoise(c * 0.45 + t\seed * 0.37 + q * 3.1, (fy / CT_FLOOR) * 0.8 + 3) * 0.75 + JourneyNoise(c * 3.1 + q, fy * 0.57 + t\seed) * 0.25
+			kind = 0
+			If on > 0.55 Then
+				kind = 1 + Int(JourneyNoise(c * 0.2 + 5, fy * 0.1 + t\seed) * 2.99)
+				room# = 0.06
+				If fy - TE_CITYH < 50 Then room = 0.3
+				If JourneyNoise(c * 1.7 + 11, fy * 0.9 + q * 5) < room Then kind = 4 : ct_rooms = ct_rooms + 1
+			EndIf
+			px# = CtAX + ux * cw * c : py# = fy : pz# = CtAZ + uz * cw * c
+			PositionMesh CtTmp(kind), px - CtTX(kind), py - CtTY(kind), pz - CtTZ(kind)
+			CtTX(kind) = px : CtTY(kind) = py : CtTZ(kind) = pz
+			AddMesh CtTmp(kind), t\close
+			ct_windows = ct_windows + 1
+		Next
+		added = added + cols
+		f = f + 1
+	Wend
+	For v = 0 To 4
+		FreeEntity CtTmp(v)
+	Next
+	If f >= floors Then Return -1
+	Return f
 End Function
 
-; One frame: facades for the towers near the camera (a tier a frame, up to budget), away again when it is far.
+; One frame: facades for the towers near the camera (about CT_BUILD windows a frame), away again when it is far.
 Function CityDetailUpdate(cx#, cz#)
-	budget = 2
+	budget = CT_BUILD
 	ct_closenow = 0
 	For t.CtTower = Each CtTower
 		dx# = t\x - cx : dz# = t\z - cz
@@ -321,23 +322,29 @@ Function CityDetailUpdate(cx#, cz#)
 			If d < ct_closed And budget > 0 Then
 				t\close = CreateMesh(t\chunk)
 				HideEntity t\close
-				t\done = 0
+				t\done = 0 : t\side = 0 : t\row = 0
 			EndIf
 		EndIf
 		If t\close <> 0 Then
 			If d > ct_closed * 1.4 Then
 				CtTowerPlain t
-			ElseIf t\done < t\tiers And budget > 0 Then
-				CtFacadeTier t, t\done
-				t\done = t\done + 1
-				budget = budget - 1
-				If t\done = t\tiers Then
-					For k = 0 To t\tiers - 1
-						CtTierWalls t, k, False
-					Next
-					ShowEntity t\close
-					ct_closebuilt = ct_closebuilt + 1
-				EndIf
+			Else
+				While t\done < t\tiers And budget > 0
+					had = ct_windows
+					t\row = CtFacadeSide(t, t\done, t\side, t\row, budget)
+					budget = budget - (ct_windows - had) - 20
+					If t\row < 0 Then
+						t\row = 0 : t\side = t\side + 1
+						If t\side >= t\sides Then t\side = 0 : t\done = t\done + 1
+					EndIf
+					If t\done = t\tiers Then
+						For k = 0 To t\tiers - 1
+							CtTierWalls t, k, False
+						Next
+						ShowEntity t\close
+						ct_closebuilt = ct_closebuilt + 1
+					EndIf
+				Wend
 			EndIf
 			If t\done = t\tiers Then ct_closenow = ct_closenow + 1
 		EndIf
@@ -353,7 +360,7 @@ Function CtTowerPlain(t.CtTower)
 		Next
 	EndIf
 	FreeEntity t\close
-	t\close = 0 : t\done = 0
+	t\close = 0 : t\done = 0 : t\side = 0 : t\row = 0
 	ct_closefreed = ct_closefreed + 1
 End Function
 
