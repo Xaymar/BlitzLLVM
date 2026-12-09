@@ -6,3 +6,7 @@
 ; The original has no buffers of more than 8 bits.
 Function BenchSaveRaw(path$)
 End Function
+
+; The original only sorts see-through entities.
+Function BenchSortTriangles(on)
+End Function
