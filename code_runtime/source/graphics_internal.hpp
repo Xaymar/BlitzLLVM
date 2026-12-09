@@ -265,7 +265,7 @@ namespace bb::gfx {
 		bb::rhi::pipeline            oit3dm[4]; // The same for the second pass of the moment based kind (it reads the sums of the first).
 		bb::rhi::pipeline            oit_moments3d  ; // The first pass of the moment based kind.
 		bb::rhi::pipeline            oit_slots3d    ; // Alpha-blended things for the slots of samples.
-		bb::rhi::pipeline            oit_peel3d     ; // Alpha-blended things for a layer of the depth peeling (BLITZLLVM_OIT=5).
+		bb::rhi::pipeline            oit_peel3d     ; // Alpha-blended things for a layer of the depth peeling (GraphicsOrderIndependentTransparency 5).
 		bb::rhi::pipeline            blend3d        ;
 		bb::rhi::pipeline            mul3d          ;
 		bb::rhi::pipeline            mul2x3d        ; // Multiplies by twice the color.
@@ -847,8 +847,6 @@ namespace bb::gfx {
 	target_ref resolve_target(int handle);
 	[[noreturn]] void fail(const char* what);
 	// A lost device (graphics_recovery.cpp)
-	/** Whether a lost device is made good again (BLITZLLVM_DEVICE_RECOVERY=0 turns it off, then the program ends with an error). */
-	bool recovery_enabled();
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
 	bool device_lost();
 	/** The graphics are being made again: errors say so. */
@@ -866,8 +864,6 @@ namespace bb::gfx {
 	void destroy_allocator();
 	/** Loader threads make buffers with the allocator while this is open: it is handed to them when it is made, and taken back (waiting for them) here. */
 	void close_prebuild();
-	// Vertex and index buffers of surfaces are made with rhi::memory::mesh: the CPU only writes them (see BLITZLLVM_MESH_WRITE_ONLY).
-	bool mesh_buffers_write_only();
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
 	struct image_spill_scope {
 		bool previous, previous_evict;
@@ -998,7 +994,7 @@ namespace bb::gfx {
 	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue);
 	/** Makes the colors of RGBA pixels into the nearest ones of the palette, and leaves the alpha. */
 	void palette_snap(uint8_t* rgba, size_t count);
-	/** The EntityLighting of entities that were not given one: DefaultEntityLighting, which starts as 1 if BLITZLLVM_ENTITY_LIGHTING is set. */
+	/** The EntityLighting of entities that were not given one: DefaultEntityLighting, which starts as 0. */
 	int entity_lighting_default();
 	/** DefaultEntityLighting: 0 lights the vertices, anything else the pixels. */
 	void set_entity_lighting_default(int mode);
@@ -1012,14 +1008,14 @@ namespace bb::gfx {
 	void forget_layered_pipelines();
 	// Order-independent transparency (graphics_oit.cpp).
 	bool oit_active();
-	bool oit_moments(); // Whether the moment based kind is on (BLITZLLVM_OIT=2).
+	bool oit_moments(); // Whether the moment based kind is on (GraphicsOrderIndependentTransparency 2).
 	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
 	int oit_mode();
-	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (BLITZLLVM_OIT=3 for 4, =4 for 8): 0 if it is off or the driver has no such samples.
+	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
 	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth);
 	void oit_slots_to_sampled(uint32_t width, uint32_t height);
-	bool oit_peel();             // The exact reference (BLITZLLVM_OIT=5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
-	uint32_t oit_peel_layers();  // How many layers there are most (BLITZLLVM_OIT_LAYERS, 128 if it is not set).
+	bool oit_peel();             // The exact reference (GraphicsOrderIndependentTransparency 5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
+	uint32_t oit_peel_layers();  // How many layers there are most (128).
 	/** Starts layer `layer` of the peeling: a pass with the color of the layer (cleared to nothing) and the depth that the layer writes, and gives the set (for set 3) of the depth it has to be nearer than. */
 	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth);
 	void oit_peel_to_sampled(uint32_t width, uint32_t height, uint32_t layer);

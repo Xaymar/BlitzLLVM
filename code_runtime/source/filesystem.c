@@ -144,8 +144,8 @@ const char* bb_current_dir(void)
 // The shader cache (shader_cache.cpp), which is C++.
 void bb_shader_cache_use_folder(const char* folder);
 
-// ShaderCacheFolder path$: where the renderers keep the shaders they compiled, instead of the default folder or the one that
-// BLITZLLVM_SHADER_CACHE names: the program decides. A relative path counts from the current folder at the time of the call.
+// ShaderCacheFolder path$: where the renderers keep the shaders they compiled, instead of the default folder.
+// A relative path counts from the current folder at the time of the call.
 // "" or "0" turns the cache off. Shaders compiled after the call use the new folder.
 void bb_shader_cache_folder(const char* path)
 {

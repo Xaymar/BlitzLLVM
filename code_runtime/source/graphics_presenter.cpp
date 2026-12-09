@@ -497,6 +497,7 @@ namespace bb::gfx {
 		SDL_UnlockMutex(p.mutex);
 	}
 
+#if defined(BB_TEST_HOOKS)
 	namespace {
 		// The prototype's drawing: the picture is cleared to a color, on the program's thread, and the GPU is waited for.
 		// Draws the way a program does: SetBuffer on the picture of the window, then the 2D commands; nothing waits for the GPU.
@@ -611,4 +612,5 @@ namespace bb::gfx {
 		destroy_extra_surface(a);
 		destroy_extra_surface(b);
 	}
+#endif
 } // namespace bb::gfx

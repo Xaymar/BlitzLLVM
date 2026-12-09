@@ -556,15 +556,21 @@ const char* bb_get_env(const char* name)
 }
 
 // SetEnv name, value: sets an environment variable for this program and what it starts.
+#if defined(BB_TEST_HOOKS)
 // Set whenever BLITZLLVM_TEST_EVENTS may have changed, so the input code looks at the environment only then: reading it is slow.
 int bb_test_events_dirty = 1;
+#endif
 
 void bb_set_env(const char* name, const char* value)
 {
-	int events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS") || !strcmp(bb_s(name), "BLITZ_TEST_EVENTS");
+#if defined(BB_TEST_HOOKS)
+	int events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS");
 	if (events) {
 		bb_test_events_dirty = 1;
 	}
+#else
+	int events = 0;
+#endif
 	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
 	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
 	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));

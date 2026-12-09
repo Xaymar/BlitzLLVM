@@ -18,7 +18,7 @@
 // of the window system (starting and quitting video, making and destroying a window) is handed over with run and waited for; such a call
 // waits while a window is being dragged, which a program rarely does at that moment.
 //
-// On by default on Windows, where the loop exists. BLITZLLVM_WINDOW_THREAD=1 turns it on elsewhere (the tests do, to keep it working), and
+// On by default on Windows, where the loop exists. BLITZLLVM_TEST_WINDOW_THREAD=1 turns it on elsewhere (the tests do, to keep it working), and
 // =0 turns it off on Windows.
 
 #pragma once

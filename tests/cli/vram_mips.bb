@@ -37,7 +37,7 @@ For f = 1 To 10
 Next
 
 ; Needs room that only the biggest levels of the textures above can give.
-; (The upload buffer of the texture counts against BLITZLLVM_VRAM_LIMIT_MB too, so this one is not bigger than the room that is left.)
+; (The upload buffer of the texture counts against BLITZLLVM_TEST_VRAM_LIMIT_MB too, so this one is not bigger than the room that is left.)
 big = CreateTexture(2048, 2048, 1 + 256)
 big2 = CreateTexture(2048, 2048, 1 + 256)
 For f = 1 To 20

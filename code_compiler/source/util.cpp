@@ -185,13 +185,9 @@ std::string blitz::utility::amiga_to_utf8(std::string_view text)
 std::string blitz::utility::program_name_to_utf8(std::string_view text)
 {
 #if defined(_WIN32)
-	// The same choice as bb_program_code_page in the runtime (text_1252.c).
+	// The same choice as bb_program_code_page in the runtime (text_1252.c), without the code page that the tests can pick there.
 	static UINT const code_page = [] {
-		DWORD       found  = 0;
-		const char* chosen = std::getenv("BLITZLLVM_NAME_CODE_PAGE");
-		if (chosen && (std::atoi(chosen) > 0) && IsValidCodePage(UINT(std::atoi(chosen)))) {
-			return UINT(std::atoi(chosen));
-		}
+		DWORD found = 0;
 		if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, reinterpret_cast<LPWSTR>(&found), sizeof(found) / sizeof(WCHAR)) ||
 		    (found == 0) || (found == CP_UTF8) || (found == CP_UTF7)) {
 			found = 1252;

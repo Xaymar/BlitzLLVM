@@ -89,7 +89,11 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 {
 	if (!tried) {
 		tried = true;
-		const char* backend = bb_env("BLITZLLVM_COLLISION_BACKEND");
+#if defined(BB_TEST_HOOKS)
+		const char* backend = bb_env("BLITZLLVM_TEST_COLLISION_BACKEND"); // The tests compare with the runtime finding everything itself.
+#else
+		const char* backend = nullptr;
+#endif
 		if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
 			lib     = physics::library();
 			enabled = lib != nullptr;

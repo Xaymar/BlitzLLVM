@@ -15,7 +15,7 @@
 
 // Kernels for loops that are hot in programs and that gain from instructions the generic target does not have. Each one has a scalar version
 // that is the specification and the same result on every CPU, and versions for the instruction sets that bb_cpu_has (cpu.h) reports. The
-// version is picked at the first call and can be lowered with BLITZLLVM_CPU, which is also how the tests reach every one of them.
+// version is picked at the first call and can be lowered with BLITZLLVM_TEST_CPU, which is also how the tests reach every one of them.
 // Only integer work or work that rounds the same on every version (no fused multiply-add) belongs here, so results never depend on the CPU.
 
 #ifdef __cplusplus
@@ -36,7 +36,7 @@ enum {
 	BB_KERNEL_TIERS  = 7,
 };
 
-/** Which versions of the kernels can run on this CPU (bit n is tier n), after the BLITZLLVM_CPU override. The scalar one always can. */
+/** Which versions of the kernels can run on this CPU (bit n is tier n), after the BLITZLLVM_TEST_CPU override. The scalar one always can. */
 uint32_t bb_kernel_tiers(void);
 
 /** The name of a tier ("scalar", "ssse3", "sse4.1", "avx", "avx2", "avx512", "neon"), or "?" for a number that is no tier. */

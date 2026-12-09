@@ -27,8 +27,9 @@ Ten rounds (twenty runs of each build) find differences of about a third of the 
 needs more rounds, or a benchmark that times only the part that changed: micro.py, whose cases each time one builtin.
 
 --env-a NAME=VALUE and --env-b NAME=VALUE (each can be given more than once) set environment variables for the runs of one build only.
-With the same compiler for A and B this compares two settings of one build, such as the SIMD tiers of the kernels (issue #927):
-    python3 benchmarks/ab.py --a X/blitzcc --b X/blitzcc --env-a BLITZLLVM_CPU=baseline --env-b BLITZLLVM_CPU=v3 --metric 'ns:*' micro --filter mesh/
+With the same compiler for A and B this compares two settings of one build, such as the SIMD tiers of the kernels (issue #927), which
+needs the compiler of the tests (build/code_compiler/test/blitzcc), whose runtime reads BLITZLLVM_TEST_CPU:
+    python3 benchmarks/ab.py --a X/blitzcc --b X/blitzcc --env-a BLITZLLVM_TEST_CPU=baseline --env-b BLITZLLVM_TEST_CPU=v3 --metric 'ns:*' micro --filter mesh/
 The program reads them when it runs; blitzcc and the runner see them too.
 
 A --metric with * ? or [ in it (fnmatch) compares every value of the RESULT that matches it, such as 'ns:*' for all cases of micro.py

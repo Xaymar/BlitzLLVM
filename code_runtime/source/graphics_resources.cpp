@@ -644,7 +644,7 @@ namespace bb::gfx {
 		image.srgb              = srgb;
 		image.coverage          = coverage;
 		image.premultiplied     = premultiplied;
-		if (remember && recovery_enabled()) {
+		if (remember) {
 			image_recipe& recipe = *image.recipe;
 			recipe.kind          = image_recipe::content::pixels;
 			recipe.mipmaps       = mipmaps;
@@ -813,7 +813,7 @@ namespace bb::gfx {
 		image.block   = p.block;
 		image.opaque  = opaque;
 		image.sampler = sampler;
-		if (remember && recovery_enabled()) {
+		if (remember) {
 			image_recipe& recipe = *image.recipe;
 			recipe.kind          = image_recipe::content::blocks;
 			recipe.mipmaps       = mipmaps;
@@ -1302,12 +1302,6 @@ namespace bb::gfx {
 			per_pixel += 10 + ((aa == 2) ? 8 : 0);
 		}
 		make_room(pixels * per_pixel);
-	}
-
-	bool mesh_buffers_write_only()
-	{
-		static const bool write_only = bb_env_bool("BLITZLLVM_MESH_WRITE_ONLY", true) != 0;
-		return write_only;
 	}
 
 	void create_device_resources()

@@ -395,7 +395,7 @@ namespace bb::gfx {
 				return;
 			}
 			bool lost = (int32_t(result) == hr_removed) || (int32_t(result) == hr_hung) || (int32_t(result) == hr_reset);
-			if (lost && recovery_enabled()) {
+			if (lost) {
 				note_device_loss(int32_t(result), what);
 				return;
 			}

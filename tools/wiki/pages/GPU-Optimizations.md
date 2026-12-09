@@ -19,7 +19,7 @@ Every frame BlitzLLVM decides which meshes can not be seen and does not give the
 
 From 4096 meshes on, meshes that stay where they are go into the cells of a grid in the world, and a camera only looks at the cells it sees instead of every mesh. The draw order and the picture are the same as without it.
 
-A mesh goes into a cell after it has stayed as it is for a few frames, and any command that takes the entity takes it out again. Children of other entities, terrains, planes and entities that were part of `CaptureWorld` are never put in cells. When more than 5% of the meshes are touched in one frame the grid is not used (until fewer than 4.5% are), and neither in a frame where more than a tenth of the meshes are in cells that are in view. `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE=<share>` sets that tenth, and `BLITZLLVM_SPATIAL_GRID=0` turns the grid off. Programs built with `-d` look at every mesh each frame and stop with an error if the grid left out one that is in view.
+A mesh goes into a cell after it has stayed as it is for a few frames, and any command that takes the entity takes it out again. Children of other entities, terrains, planes and entities that were part of `CaptureWorld` are never put in cells. When more than 5% of the meshes are touched in one frame the grid is not used (until fewer than 4.5% are), and neither in a frame where more than a tenth of the meshes are in cells that are in view. Programs built with `-d` look at every mesh each frame and stop with an error if the grid left out one that is in view.
 
 ## Cameras that share a pass
 
@@ -33,7 +33,7 @@ On every renderer (Vulkan, Direct3D 11 and OpenGL), when the graphics card can s
 
 Skinned meshes (from `.b3d` and glTF files) and MD2 models are posed on the GPU for drawing. The rest pose of a surface is sent to the GPU once, and after that only the bone matrices of a skin (or the two frames and the blend of an MD2 model) are sent each frame; a compute shader writes the posed vertices where the draws read them. A vertex is moved by 8 bones at most.
 
-The CPU poses the vertices of a skinned mesh or an MD2 model only when something reads them (`VertexX`, picks, collisions, `MeshWidth`, `CopyMesh`, ...), from the bones or frames of the last pose, so they are the same as the picture; an animated character that nothing reads costs only its bones (or nothing, for MD2) on the CPU. Culling uses a box made from the bones or the two frames instead. Commands that change the vertices of a posed surface, such as `VertexColor`, send them again, and `VertexCoords` on a skinned surface is replaced by the next pose, as on the CPU. A surface that is drawn in two different poses in one frame (two cameras with `SetAnimTime` between them, for example), and MD2 models with very long triangles that are cut to the view, are drawn from the CPU's vertices. `BLITZLLVM_GPU_POSING=0` draws every animated mesh from the CPU's vertices, as before.
+The CPU poses the vertices of a skinned mesh or an MD2 model only when something reads them (`VertexX`, picks, collisions, `MeshWidth`, `CopyMesh`, ...), from the bones or frames of the last pose, so they are the same as the picture; an animated character that nothing reads costs only its bones (or nothing, for MD2) on the CPU. Culling uses a box made from the bones or the two frames instead. Commands that change the vertices of a posed surface, such as `VertexColor`, send them again, and `VertexCoords` on a skinned surface is replaced by the next pose, as on the CPU. A surface that is drawn in two different poses in one frame (two cameras with `SetAnimTime` between them, for example), and MD2 models with very long triangles that are cut to the view, are drawn from the CPU's vertices.
 
 ## Sprite shapes
 
@@ -49,4 +49,4 @@ The square is kept for sprites that cover fewer than 128 pixels, and when the te
 * has been scaled, moved or turned (`ScaleTexture`, `PositionTexture`, `RotateTexture`)
 * is a sphere or cube map
 
-An octagon is 6 triangles, and [TrisRendered](TrisRendered) counts them as drawn. `BLITZLLVM_SPRITE_HULL=0` turns the shapes off, and so does compatibility mode (`;#pragma compatibility`), which draws the whole square like the original.
+An octagon is 6 triangles, and [TrisRendered](TrisRendered) counts them as drawn. Compatibility mode (`;#pragma compatibility`) turns the shapes off and draws the whole square like the original.

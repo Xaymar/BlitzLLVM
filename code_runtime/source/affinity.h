@@ -20,13 +20,15 @@ extern "C" {
 //
 // Windows: a soft hint (SetThreadIdealProcessorEx), the scheduler may still move a thread when its CPU is busy. Default on.
 // Other systems: nothing is done (the Linux scheduler already places threads well, and macOS has no way to ask for a CPU).
-// BLITZLLVM_PIN_CORE0=0 turns it off. Read once at startup.
 
 /** The thread that runs the program calls this once at startup. */
 void bb_affinity_main(void);
 
 /** Every other thread of the runtime calls this first thing: it moves the thread away from the CPU of bb_affinity_main (and its SMT sibling). */
 void bb_affinity_helper(unsigned index);
+
+/** How many threads the work pool (parallel.hpp) has, the one that asks included: half of the cores, at most 8. */
+unsigned bb_work_threads(unsigned cores);
 
 #ifdef __cplusplus
 }

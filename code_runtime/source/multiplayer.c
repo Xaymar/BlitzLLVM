@@ -17,7 +17,7 @@
 // The original talks DirectPlay, which can not be used any more. Here the programs that join connect to the one that
 // hosts with TCP, which passes the messages on. Games made here can only play with each other.
 //
-// The port is 40500, or what the environment variable BLITZLLVM_NETGAME_PORT says.
+// The port is 40500 (the tests pick others with BLITZLLVM_TEST_NETGAME_PORT).
 
 #include <stdint.h>
 #include "memory.h"
@@ -581,8 +581,13 @@ static void bb_net_reset(void)
 
 static int32_t bb_net_port(void)
 {
-	int32_t port = bb_env_int("BLITZLLVM_NETGAME_PORT", 0);
+#if defined(BB_TEST_HOOKS)
+	// The tests use ports of their own, so that runs at the same time do not meet.
+	int32_t port = bb_env_int("BLITZLLVM_TEST_NETGAME_PORT", 0);
 	return (port > 0 && port < 65536) ? port : 40500;
+#else
+	return 40500;
+#endif
 }
 
 // Starts a game as the one that hosts it. Gives 2 if that worked and 0 if not.

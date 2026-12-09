@@ -42,7 +42,7 @@ using blitzllvm::vector4;
 
 namespace bb::gfx {
 
-	draw_stats stats3d; // What the recorded draws cost, for Stats3D and BLITZLLVM_PROFILE_FPS.
+	draw_stats stats3d; // What the recorded draws cost, for Stats3D and ProfileFPS.
 
 	uint32_t flush_number = 0;
 
@@ -553,15 +553,12 @@ namespace bb::gfx {
 	}
 
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
-	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0, or as 1 if
-	// BLITZLLVM_ENTITY_LIGHTING is 1 (read once). It is read when an entity is drawn, so a change reaches every such entity at the next render.
-	static int entity_lighting_default_value = -1;
+	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0. It is read when an
+	// entity is drawn, so a change reaches every such entity at the next render.
+	static int entity_lighting_default_value = 0;
 
 	int entity_lighting_default()
 	{
-		if (entity_lighting_default_value < 0) {
-			entity_lighting_default_value = bb_env_bool("BLITZLLVM_ENTITY_LIGHTING", false) ? 1 : 0;
-		}
 		return entity_lighting_default_value;
 	}
 
@@ -2385,13 +2382,10 @@ namespace bb::gfx {
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
 
-	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode, BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE) and not by distance in space.
-	static int sort_view = -1;
+	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode) and not by distance in space.
+	static int sort_view = 0;
 	static bool transparency_distance_sort_mode()
 	{
-		if (sort_view < 0) {
-			sort_view = (bb_env_int("BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE", 0) == 1) ? 1 : 0;
-		}
 		return sort_view != 0;
 	}
 
@@ -2960,9 +2954,8 @@ namespace bb::gfx {
 	static void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height)
 	{
 		grid.enabled = false;
-		static const bool allowed = bb_env_bool("BLITZLLVM_LIGHT_GRID", true);
 		// The grid follows a view that is the same on both sides, which a matrix of the program does not have to be.
-		if (!allowed || current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
+		if (current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
 			return;
 		}
 		grid.enabled    = true;
@@ -3805,9 +3798,8 @@ namespace bb::gfx {
 					radius += column * 0.5f * (hi[axis] - lo[axis]);
 				}
 				// An entity that did not move, with lights that did not, has the same lights as the last time.
-				static const bool cached = bb_env_bool("BLITZLLVM_LIGHT_CACHE", true);
 				bb::cull_record& record = bb::cull_record_of(item.handle);
-				bool hit = cached && (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
+				bool hit = (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
 					&& (record.light_center[0] == world[0]) && (record.light_center[1] == world[1]) && (record.light_center[2] == world[2]);
 				if (hit) {
 					memcpy(push.lights.data(), record.light_places, sizeof(push.lights));
@@ -3941,8 +3933,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			static const bool hulls = bb_env_bool("BLITZLLVM_SPRITE_HULL", true);
-			if (hulls && !bb_compatibility() && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
@@ -4558,7 +4549,7 @@ namespace bb::gfx {
 		projection(proj, cam, float(viewport.w), float(viewport.h));
 		current_near     = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
-		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0) && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
+		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 
@@ -5422,7 +5413,6 @@ namespace bb::gfx {
 			}
 			growth = fmaxf(growth, sqrtf(norm));
 		}
-		clips = clips && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
 		if (scenes.size + count + 1 > max_scenes) {
 			flush();
 		}

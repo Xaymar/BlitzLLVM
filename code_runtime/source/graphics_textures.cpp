@@ -1717,7 +1717,7 @@ namespace bb::gfx {
 		// A texture that the GPU drew to holds more than its recipe (gpu_written): made again from it, the drawing would be gone (#1022).
 		auto movable = [](texture_entry const& t) {
 			return t.used && !t.atlas && !t.is_atlas && !t.cube && !t.pending && t.set && t.image.image && t.image.recipe && t.image.recipe->may_spill && !t.image.recipe->in_system && !t.image.recipe->gpu_written
-				&& ((t.image.recipe->kind == image_recipe::content::pixels) || (t.image.recipe->kind == image_recipe::content::blocks)) && recovery_enabled();
+				&& ((t.image.recipe->kind == image_recipe::content::pixels) || (t.image.recipe->kind == image_recipe::content::blocks));
 		};
 		// One scan of the table collects what can go. The heap is ordered by size, the lowest index first among equals, which is the order
 		// the old scan per texture chose. Evicting one texture changes neither the size nor the movability of another (evicted ones are

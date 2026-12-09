@@ -14,7 +14,7 @@
 // BB_KERNEL_VERSIONS makes one function per tier that calls it, each compiled for the instructions of that tier with
 // __attribute__((target(...))): the compiler inlines the body (and the always-inline math helpers inside it) into every one of them, so
 // the same code is built five times, once with SSE2 and once each with SSE4.1, AVX, AVX2 and AVX-512. The version is chosen at the
-// first call from the CPU (bb_kernel_tiers, lowered by BLITZLLVM_CPU) and is a plain call through a pointer after that.
+// first call from the CPU (bb_kernel_tiers, lowered by BLITZLLVM_TEST_CPU) and is a plain call through a pointer after that.
 //
 // Only larger work belongs here: whole loops over vertices, pixels or matrices. A call through a pointer cannot be inlined, so for one
 // vector operation it costs more than wider instructions could save (issue #927). And as for every kernel: the result has to be the same

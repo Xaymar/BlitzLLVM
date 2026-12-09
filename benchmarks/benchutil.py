@@ -113,7 +113,7 @@ def copy_includes(directory, name, llvm, profile=False):
 
 
 def parse_gpu(output):
-    """The GPU time of the passes from the once-a-second report of BLITZLLVM_PROFILE_FPS=1 (summed over the frames of that second; the
+    """The GPU time of the passes from the once-a-second report of ProfileFPS 1 (summed over the frames of that second; the
     first second, making the scene, is left out, the others are averaged per frame). Empty without such lines. The benchmarks read
     ProfileValue after every frame instead (bench_profile_on.bi); this is for history.py and builds from before ProfileValue."""
     frames_shown = 0

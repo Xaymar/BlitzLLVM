@@ -381,14 +381,18 @@ int bb_text_glyph(uint32_t codepoint)
 #if defined(_WIN32)
 // The code page of the system for programs that are not Unicode ("Language for non-Unicode programs" in the region
 // settings), which the original used for every name: 1251 in Russia, 1250 in Poland, 932 in Japan. Where that is UTF-8,
-// Windows-1252, like the strings themselves. BLITZLLVM_NAME_CODE_PAGE=<number> picks another one, to try a program as it
-// runs on a machine of another region. Only compatibility mode has them in that code page.
+// Windows-1252, like the strings themselves. The tests pick another one with BLITZLLVM_TEST_NAME_CODE_PAGE=<number>, to try a
+// program as it runs on a machine of another region. Only compatibility mode has them in that code page.
 static unsigned bb_program_code_page(void)
 {
 	static volatile unsigned code_page = 0;
 	if (!code_page) {
 		DWORD   found  = 0;
-		int32_t chosen = bb_env_int("BLITZLLVM_NAME_CODE_PAGE", 0);
+#if defined(BB_TEST_HOOKS)
+		int32_t chosen = bb_env_int("BLITZLLVM_TEST_NAME_CODE_PAGE", 0);
+#else
+		int32_t chosen = 0;
+#endif
 		if ((chosen > 0) && IsValidCodePage((UINT)chosen)) {
 			found = (DWORD)chosen;
 		} else if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (LPWSTR)&found, sizeof(found) / sizeof(WCHAR)) ||

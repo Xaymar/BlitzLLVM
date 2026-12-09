@@ -12,7 +12,7 @@
 # library itself is built. The headers are the ones that the compiler lists for each source (-M): those in one of the include folders of the
 # command are copied, those of the compiler and the system (the C and C++ libraries) are not, as every clang brings its own.
 #
-#   python3 tools/runtime_sources.py --compile-commands <build>/compile_commands.json --object-dir blitzrt.dir --sources <code_runtime/source>
+#   python3 tools/runtime_sources.py --compile-commands <build>/compile_commands.json --object-dir blitzrt_objects.dir blitzrt.dir --sources <code_runtime/source>
 #                                    --out <dir> [--native memory.cpp ...]
 #
 # The output folder gets source/ (the files of code_runtime/source), include/<n>-<name>/ (one for each other include folder) and manifest.txt.
@@ -172,7 +172,7 @@ def inside(path, folder):
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument("--compile-commands", required=True)
-	parser.add_argument("--object-dir", required=True, help="the part of the output path that marks the objects of the runtime, such as blitzrt.dir")
+	parser.add_argument("--object-dir", required=True, nargs="+", help="the parts of the output path that mark the objects of the runtime, such as blitzrt_objects.dir blitzrt.dir")
 	parser.add_argument("--sources", required=True, help="code_runtime/source")
 	parser.add_argument("--out", required=True)
 	parser.add_argument("--native", nargs="*", default=[], help="file names that are compiled to machine code instead of bitcode")
@@ -181,10 +181,10 @@ def main():
 
 	with open(options.compile_commands, encoding="utf-8") as f:
 		entries = json.load(f)
-	marker = options.object_dir.replace("\\", "/")
-	entries = [e for e in entries if marker in (e.get("output") or " ".join(split_command(e))).replace("\\", "/")]
+	markers = ["/" + d.replace("\\", "/").strip("/") + "/" for d in options.object_dir]
+	entries = [e for e in entries if any(m in (e.get("output") or " ".join(split_command(e))).replace("\\", "/") for m in markers)]
 	if not entries:
-		print("runtime_sources.py: no compile commands of %s in %s" % (options.object_dir, options.compile_commands), file=sys.stderr)
+		print("runtime_sources.py: no compile commands of %s in %s" % (" ".join(options.object_dir), options.compile_commands), file=sys.stderr)
 		return 1
 	sources_dir = os.path.realpath(options.sources)
 

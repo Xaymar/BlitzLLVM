@@ -9,7 +9,7 @@ Operations: 0 keep, 1 zero, 2 replace (with the reference), 3 increment (stops a
 
 This sets both sides of the triangles; [SetEntityStencilBack](SetEntityStencilBack) gives the back faces their own. Compare 7 with every operation 0 changes nothing. Until it is set, the entity uses the stencil of the brushes of its surfaces ([SetBrushStencil](SetBrushStencil)); once set, the entity's own wins, and a compare of -1 unsets it again. [GetEntityStencilCompare](GetEntityStencilCompare) and the other getters read it back. Cameras without a stencil ignore all of this.
 
-What the stencil does depends on the order in which things are drawn: the entity that marks the stencil has to be drawn before the ones that test it. Entities with a stencil keep the order they are drawn in, and [EntityOrder](EntityOrder) puts the marking ones first. Entities that use order-independent transparency (`BLITZLLVM_OIT` 1 to 5) ignore the stencil.
+What the stencil does depends on the order in which things are drawn: the entity that marks the stencil has to be drawn before the ones that test it. Entities with a stencil keep the order they are drawn in, and [EntityOrder](EntityOrder) puts the marking ones first. Entities that use order-independent transparency ([GraphicsOrderIndependentTransparency](GraphicsOrderIndependentTransparency) 1 to 5) ignore the stencil.
 @param entity  Entity handle.
 @param compare  The comparison, from 0 to 7, or -1 to unset the entity's stencil.
 @param reference  The value compared with and written by replace, from 0 to 255. Default 0.

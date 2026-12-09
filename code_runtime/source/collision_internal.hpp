@@ -258,7 +258,7 @@ namespace bb::collision {
 	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds = true);
 
 	// Picks through the physics library (pick_physics.cpp), for the polygons of entities that it can take: the library is asked for the closest one.
-	// False if it is not used (BLITZLLVM_PICK_BACKEND, or the library is not there); then everything is picked by the runtime.
+	// False if it is not used (BLITZLLVM_TEST_PICK_BACKEND in the tests, or the library is not there); then everything is picked by the runtime.
 	bool pick_physics_begin();
 	// Writes what the physics picks did, for BLITZLLVM_PICK_STATS.
 	void pick_physics_stats(FILE* f);

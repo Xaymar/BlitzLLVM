@@ -46,7 +46,7 @@ and what it does every frame.
   `SetGfxDriver` when `BENCH_GPU` is given).
 * `bench_profile_on.bi` and `bench_profile_off.bi`: with `--profile` (BlitzLLVM only) the program reads the GPU time of the passes,
   the CPU time of `RenderWorld` and the wait for the GPU with `ProfileValue` after every timed frame, which is not tied to the
-  once-a-second report of `BLITZLLVM_PROFILE_FPS`, so a short run has numbers too. The runner copies one of them as `bench_profile.bi`.
+  once-a-second report of `ProfileFPS`, so a short run has numbers too. The runner copies one of them as `bench_profile.bi`.
   The GPU times come back some frames late (the faster the program runs, the more frames), one frame's per `Flip` once they do, so
   the n-th GPU time that comes back is counted as the one of frame n: only those of the timed frames are added up, and after the timed
   frames the last picture is drawn again (untimed, at most 10 seconds) until all of them are back. `gpu_frames` says how many came

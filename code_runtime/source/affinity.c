@@ -12,7 +12,6 @@
 #define _GNU_SOURCE
 #endif
 #include "affinity.h"
-#include "environment.h"
 
 #include <stdint.h>
 
@@ -20,7 +19,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-static int       pin_enabled = 0;
 static int       pin_ready   = 0;
 static DWORD     main_cpu    = 0;
 static DWORD_PTR avoid_mask  = 0; // The CPU of the main thread and the CPUs that share its core.
@@ -28,10 +26,6 @@ static DWORD_PTR allowed     = 0;
 
 void bb_affinity_main(void)
 {
-	pin_enabled = bb_env_bool("BLITZLLVM_PIN_CORE0", 1);
-	if (!pin_enabled) {
-		return;
-	}
 	DWORD_PTR process = 0, system = 0;
 	if (!GetProcessAffinityMask(GetCurrentProcess(), &process, &system) || !process) {
 		return;
@@ -100,7 +94,6 @@ void bb_affinity_helper(unsigned index)
 // Only Windows has a soft way to ask for a CPU. Linux kernels schedule this well themselves and a hard pin would be inherited by library threads; macOS has no way to ask.
 void bb_affinity_main(void)
 {
-	(void)bb_env_bool;
 }
 void bb_affinity_helper(unsigned index)
 {
@@ -108,3 +101,16 @@ void bb_affinity_helper(unsigned index)
 }
 
 #endif
+
+#if defined(BB_TEST_HOOKS)
+#include "environment.h"
+#endif
+
+unsigned bb_work_threads(unsigned cores)
+{
+	int total = (int)(cores / 2 < 8 ? cores / 2 : 8);
+#if defined(BB_TEST_HOOKS)
+	total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
+#endif
+	return total < 1 ? 1u : (total > 16 ? 16u : (unsigned)total);
+}

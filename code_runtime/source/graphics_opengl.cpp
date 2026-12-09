@@ -2557,9 +2557,9 @@ namespace bb::rhi::opengl {
 			gl::BufferStorage(GL_COPY_WRITE_BUFFER, GLsizeiptr(size), nullptr, GL_DYNAMIC_STORAGE_BIT);
 		} else {
 			// Mapped for as long as the buffer lives, and what the CPU writes is there for the GPU without a flush. The vertex and index buffers of
-			// meshes are only written by the CPU (see BLITZLLVM_MESH_WRITE_ONLY), so they are not mapped for reading: with the read bit the driver
+			// meshes are only written by the CPU, so they are not mapped for reading: with the read bit the driver
 			// keeps them where the CPU reads fast, and a program that changes its meshes every frame ran about 3.5 times slower (#910).
-			bool       write_only = (where == memory::mesh) && gfx::mesh_buffers_write_only();
+			bool       write_only = (where == memory::mesh);
 			GLbitfield access     = (write_only ? 0 : GL_MAP_READ_BIT) | GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
 			gl::BufferStorage(GL_COPY_WRITE_BUFFER, GLsizeiptr(size), nullptr, access);
 			buffer.mapped = gl::MapBufferRange(GL_COPY_WRITE_BUFFER, 0, GLsizeiptr(size), access);

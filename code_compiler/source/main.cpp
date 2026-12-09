@@ -236,8 +236,8 @@ namespace {
 				  << "                        The strings are turned into UTF-8 (Windows-1252 in compatibility mode).\n"
 				  << "  --blitzplus           Run the program like BlitzPlus did: Graphics and EndGraphics keep the images and fonts, which the\n"
 				  << "                        original Blitz3D frees. Programs written for BlitzPlus need it when they draw images made before Graphics.\n"
-				  << "  --profile             Let the program time the parts of the runtime (UpdateWorld, RenderWorld, CopyRect, Flip, ...), which BLITZLLVM_PROFILE_FPS=1 reports\n"
-				  << "                        once a second. With -g or -d, BLITZLLVM_PROFILE_SAMPLE also records call stacks. Costs a clock read per call of them, so it is off unless asked for or implied by -d.\n"
+				  << "  --profile             Let the program time the parts of the runtime (UpdateWorld, RenderWorld, CopyRect, Flip, ...), which ProfileFPS reports\n"
+				  << "                        once a second. With -g or -d, ProfileSample also records call stacks. Costs a clock read per call of them, so it is off unless asked for or implied by -d.\n"
 				  << "  --runtime-lto <mode>  How the runtime is optimized together with the program (-flto=thin), see Runtime-LTO in the docs:\n"
 				  << "                          cached  The whole runtime, compiled by this clang once into the cache (the default).\n"
 				  << "                          inline  Only the hot parts of the runtime (runtime/inline), the rest is the prebuilt library.\n"
@@ -1626,10 +1626,10 @@ static int compiler_main(int argc, char** argv)
 				copy_shared(family::ffmpeg, "opens movies (needs the libraries of FFmpeg)");
 				copy_shared(family::audio, "opens movies (needs libopus to play Opus sound)");
 			}
-			// Jolt, behind a C interface, finds what picks hit and which triangles collisions look at (see pick_physics.cpp and collision_physics.cpp). The runtime picks by itself without it, and when BLITZLLVM_PICK_BACKEND is legacy. The Physics commands (physics_sim.cpp) need it always.
+			// Jolt, behind a C interface, finds what picks hit and which triangles collisions look at (see pick_physics.cpp and collision_physics.cpp). The runtime picks by itself without it (and in the tests, with BLITZLLVM_TEST_PICK_BACKEND=legacy). The Physics commands (physics_sim.cpp) need it always.
 			for (auto pick : { "@bb_line_pick", "@bb_entity_pick", "@bb_camera_pick", "@bb_entity_visible", "@bb_update_world", "@bb_physics_", "@bb_get_physics_", "@bb_create_physics_", "@bb_free_physics_" }) {
 				if (ir.find(pick) != std::string::npos) {
-					copy_shared(family::physics, "picks or collides (the physics library finds what is near unless BLITZLLVM_PICK_BACKEND and BLITZLLVM_COLLISION_BACKEND are legacy)");
+					copy_shared(family::physics, "picks or collides (the physics library finds what is near)");
 					break;
 				}
 			}

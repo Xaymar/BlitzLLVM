@@ -15,8 +15,7 @@
 //   Windows  %USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM\shader-cache
 //   Linux    $XDG_CACHE_HOME/Xaymar/BlitzLLVM/shader-cache (~/.cache/...)
 //   macOS    ~/Library/Caches/Xaymar/BlitzLLVM/shader-cache
-// BLITZLLVM_SHADER_CACHE=0 turns it off, an absolute path puts it there instead. A program that calls ShaderCacheFolder decides
-// itself, whatever the variable says.
+// A program that calls ShaderCacheFolder puts it elsewhere or turns it off.
 //
 // Paths are UTF-8. Nothing here needs SDL, so the tests build it on its own.
 #pragma once

@@ -4,7 +4,7 @@
 ; Picking meshes that the physics library takes (enough polygons), where a pick looks only at the entities that were touched since the
 ; last pick, and at their children: reading an entity between picks, a grandchild that a grandparent moves or hides, meshes made past
 ; the end of all there ever were, a mesh freed, and a parent that is freed with its children. The same answers with
-; BLITZLLVM_PICK_BACKEND=legacy.
+; BLITZLLVM_TEST_PICK_BACKEND=legacy.
 ; CreateMesh CreateSphere CreatePivot EntityParent PositionEntity HideEntity ShowEntity EntityPickMode EntityX FreeEntity LinePick.
 Include "check.bb"
 

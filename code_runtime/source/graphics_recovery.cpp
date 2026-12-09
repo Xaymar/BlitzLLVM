@@ -24,8 +24,8 @@
 //   own calls is in flight there.
 // - Every image has a recipe (gpu_image::recipe) with the pixels that were put into it, so images can be made again without the
 //   device. Buffers of meshes are made again from the vertices the meshes keep.
-// - The test hook BLITZLLVM_SIMULATE_DEVICE_LOSS=<flip>[,<flip>...] loses the device at those calls of Flip, by making all of it
-//   again on a device that is fine. With BLITZLLVM_SIMULATE_DEVICE_LOSS_LATE=1 the loss is only noticed after the Flip, so the
+// - The test hook BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS=<flip>[,<flip>...] (only in the runtime of the tests) loses the device at those
+//   calls of Flip, by making all of it again on a device that is fine. With BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1 the loss is only noticed after the Flip, so the
 //   calls of the program before the next one run on a device that is lost.
 
 #include "graphics_internal.hpp"
@@ -52,14 +52,18 @@ namespace {
 	uint32_t    flips         = 0;           // Calls of Flip that got as far as the safe point.
 	std::vector<void*> dummies;              // Memory that stood in for buffers that could not be made.
 
-	// BLITZLLVM_DEVICE_LOSS_COOLDOWN_MS: how long without a loss makes the next one count as the first again.
+	// How long without a loss makes the next one count as the first again. The tests shorten it with BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS.
 	long long cooldown_ms()
 	{
-		double ms = bb_env_double("BLITZLLVM_DEVICE_LOSS_COOLDOWN_MS", double(default_cooldown_ms));
+#if defined(BB_TEST_HOOKS)
+		double ms = bb_env_double("BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS", double(default_cooldown_ms));
 		return ms >= 0 ? static_cast<long long>(ms) : default_cooldown_ms;
+#else
+		return default_cooldown_ms;
+#endif
 	}
 
-	// The Flip numbers of BLITZLLVM_SIMULATE_DEVICE_LOSS, read once.
+	// The Flip numbers of BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS, read once; none outside the runtime of the tests.
 	struct simulation {
 		bool     read = false;
 		std::vector<uint32_t> at;
@@ -70,7 +74,8 @@ namespace {
 		static simulation s;
 		if (!s.read) {
 			s.read = true;
-			if (const char* value = bb_env("BLITZLLVM_SIMULATE_DEVICE_LOSS")) {
+#if defined(BB_TEST_HOOKS)
+			if (const char* value = bb_env("BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS")) {
 				for (const char* p = value; *p;) {
 					char* end = nullptr;
 					unsigned long number = strtoul(p, &end, 10);
@@ -82,7 +87,8 @@ namespace {
 					p = end;
 				}
 			}
-			s.late = bb_env_bool("BLITZLLVM_SIMULATE_DEVICE_LOSS_LATE", 0) != 0;
+			s.late = bb_env_bool("BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE", 0) != 0;
+#endif
 		}
 		return s;
 	}
@@ -193,15 +199,6 @@ namespace {
 } // namespace
 
 namespace bb::gfx {
-	bool recovery_enabled()
-	{
-		static int enabled = -1;
-		if (enabled < 0) {
-			enabled = bb_env_bool("BLITZLLVM_DEVICE_RECOVERY", 1) != 0 ? 1 : 0;
-		}
-		return enabled == 1;
-	}
-
 	bool device_lost()
 	{
 		return lost;
@@ -245,7 +242,7 @@ namespace bb::gfx {
 		}
 		char why[160];
 		if (simulated) {
-			snprintf(why, sizeof(why), "simulated by BLITZLLVM_SIMULATE_DEVICE_LOSS");
+			snprintf(why, sizeof(why), "simulated by a test");
 		} else {
 			snprintf(why, sizeof(why), "%s in %s", bb::rhi::native_result_name(lost_result), lost_what);
 		}

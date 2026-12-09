@@ -66,7 +66,7 @@ If program = ""
 	End
 EndIf
 
-SetEnv "BLITZLLVM_NETGAME_PORT", "40611"
+SetEnv "BLITZLLVM_TEST_NETGAME_PORT", "40611"
 Check "HostNetGame", HostNetGame(GAME), 2
 host_player = CreateNetPlayer("host player")
 CheckTrue "CreateNetPlayer", host_player <> 0

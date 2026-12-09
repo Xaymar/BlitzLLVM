@@ -10,8 +10,6 @@
 // Names start with BLITZLLVM_. LEGACY_ names go back to what the original did, DEBUG_ names turn on checks and reports, TEST_ names
 // are for the tests. Switches are 1/0 (also true/false, yes/no, on/off); a switch that is on by default is turned off with 0 and has no NO_ in its name.
 // A variable that is set but empty counts as not set.
-//
-// The names that earlier versions read (BLITZ_...) still work while the new name is not set; a debug build (-d) prints a note about that once.
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,9 +30,6 @@ int32_t bb_env_int(const char* name, int32_t fallback);
 // The compiler calls bb_set_compatibility(1) when the program starts. For library code, which BLITZLLVM_COMPATIBILITY doesn't reach.
 void    bb_set_compatibility(int32_t on);
 int32_t bb_compatibility(void);
-
-// Prints the notes about the old names that were used before the program was known to be a debug build. Called by bb_set_debug.
-void bb_env_report_deprecated(void);
 #ifdef __cplusplus
 }
 #endif

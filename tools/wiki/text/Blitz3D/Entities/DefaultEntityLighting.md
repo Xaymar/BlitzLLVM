@@ -7,7 +7,7 @@ Each entity has its own lighting mode, and entities that never had [EntityLighti
 
 Entities that were given a mode with [EntityLighting](EntityLighting) keep it, whatever the default is. Copies made by [CopyEntity](CopyEntity) of such an entity keep it too.
 
-The default starts as 0, or as 1 if the environment variable `BLITZLLVM_ENTITY_LIGHTING` is `1`. [GetDefaultEntityLighting](GetDefaultEntityLighting) returns it.
+The default starts as 0. [GetDefaultEntityLighting](GetDefaultEntityLighting) returns it.
 
 @param mode  0 for lighting of the vertices as the original does it (the start value), 1 for lighting of every pixel.
 @gap  Not in the original: lighting is always per vertex there.

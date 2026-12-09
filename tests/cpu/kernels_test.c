@@ -12,7 +12,7 @@
 
 // Checks that every version of every kernel in code_runtime/source/kernels.c gives the bytes of the scalar one, for all lengths around the vector
 // widths, for buffers that start at every offset (the kernels may not assume alignment), and when the destination is the source.
-// Run as `kernels_test`; ctest sets BLITZLLVM_CPU, which limits the versions that bb_kernel_tiers reports.
+// Run as `kernels_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the versions that bb_kernel_tiers reports.
 #include "cpu.h"
 #include "kernels.h"
 #include <ctype.h>

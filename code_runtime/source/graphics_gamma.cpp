@@ -33,7 +33,7 @@ namespace {
 	bool  ready   = false;
 	bool  changed = true;  // The applied tables are not yet in the buffer of the GPU.
 	uint32_t presented = 0;  // Presented pictures, which move the noise.
-	int   dither_moves = -1; // Whether the noise moves from frame to frame (DitherTemporal): -1 until BLITZLLVM_DITHER_TEMPORAL was read.
+	int   dither_moves = 1;  // Whether the noise moves from frame to frame (DitherTemporal).
 	int   bayer   = 0;     // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
 	int   dither  = 0;     // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
 	bool  camera_dither = false; // CameraDither turned a camera on: the 3D pipelines keep the code of the noise from then on, whatever Dither is.
@@ -67,8 +67,12 @@ namespace {
 
 	const char* dump_path()
 	{
+#if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_PRESENT");
 		return (path && path[0]) ? path : nullptr;
+#else
+		return nullptr; // The test hook is only in the runtime of the tests.
+#endif
 	}
 
 	void need_gamma()
@@ -256,12 +260,9 @@ namespace {
 } // namespace
 
 namespace bb::gfx {
-	// Whether the noise of Dither moves from picture to picture (DitherTemporal, BLITZLLVM_DITHER_TEMPORAL), which it does by default.
+	// Whether the noise of Dither moves from picture to picture (DitherTemporal), which it does by default.
 	bool dither_temporal()
 	{
-		if (dither_moves < 0) {
-			dither_moves = bb_env_bool("BLITZLLVM_DITHER_TEMPORAL", true) ? 1 : 0;
-		}
 		return dither_moves != 0;
 	}
 

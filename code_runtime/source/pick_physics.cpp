@@ -203,7 +203,11 @@ bool pick_physics_begin()
 {
 	if (!tried) {
 		tried = true;
-		const char* backend = bb_env("BLITZLLVM_PICK_BACKEND");
+#if defined(BB_TEST_HOOKS)
+		const char* backend = bb_env("BLITZLLVM_TEST_PICK_BACKEND"); // The tests compare with the runtime finding everything itself.
+#else
+		const char* backend = nullptr;
+#endif
 		// The physics library is the default, "legacy" (or 0) makes the runtime test every entity itself.
 		if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
 			lib = physics::library();
