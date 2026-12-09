@@ -22,7 +22,7 @@ Blitz3D (--wine runs the original Blitz3D 1.118 under Wine, tools/original_blitz
     flythrough benchmarks/flythrough.bb, waterfall.bb, dungeon.bb, loading.bb      (Scene)
     lights     benchmarks/many_lights.bb: 8, 32 and 127 lights                    (Scene)
     gpu        GPU time of the passes of the waterfall, from ProfileValue        (GPU)
-    stranded2  third_party/Stranded2 with tools/benchmark_stranded2.py                   (Real Application Performance)
+    stranded2  third_party/Stranded2 with benchmarks/stranded2.py                          (Real Application Performance)
     forest_full          benchmarks/forest.bb at 640x360 and 3000 frames                 (Forest)
     spacebattle          benchmarks/spacebattle.bb at 640x360 and 3000 frames, no physics (Space battle)
     spacebattle_physics  the same with physics, only builds with the physics commands    (Space battle)
@@ -468,14 +468,14 @@ def bench_gpu(compiler, runs):
 
 def bench_stranded2(compiler, runs):
     """Stranded II: the game starts in the map Survival Guide, walks around for 300 frames at 640x480 and gives the time per frame."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import benchmark_stranded2
+    sys.path.insert(0, os.path.join(ROOT, "benchmarks"))
+    import stranded2
     if compiler.wine:
         # The decls of the Windows API calls the game makes (the original reads userlibs from its own folder).
         for f in os.listdir(os.path.join(ROOT, "third_party", "Stranded2", "userlibs")):
             shutil.copy(os.path.join(ROOT, "third_party", "Stranded2", "userlibs", f), os.path.join(WINE_HOME, "userlibs", f))
     with tempfile.TemporaryDirectory() as d:
-        game = benchmark_stranded2.prepare(ROOT, d, original=not compiler.llvm)
+        game = stranded2.prepare(ROOT, d, original=not compiler.llvm)
         program = compiler.program_path(game, "stranded2_bench")
         r = procutil.run(compiler.compile_cmd(os.path.join(game, "StrandedII.bb"), program), cwd=game, capture_output=True, text=True, env=compiler.env)
         if r.returncode != 0 or not os.path.isfile(program):
