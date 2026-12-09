@@ -162,8 +162,7 @@ namespace bb::gfx {
 	{
 		using namespace mesh_staging_state;
 		if (buffer.mapped) {
-			rhi::buffer_written(buffer, offset, size); // Direct3D 11 sends exactly these bytes before the draws read them (after the write, which comes first).
-			return static_cast<uint8_t*>(buffer.mapped) + offset;
+			return rhi::mesh_write(buffer, offset, size); // The mapping, or on Direct3D 11 a place that the GPU copies over before the draws read the buffer.
 		}
 		chunk* take = nullptr;
 		for (chunk& c : chunks) {

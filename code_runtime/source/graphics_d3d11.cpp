@@ -10,7 +10,8 @@
 //   (end_commands, submit_and_wait). The shared code writes to a mapped buffer after it recorded the draw that reads it, which is why this is not done at once.
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
 //   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent.
-//   A mesh buffer is not compared: the shared code says which bytes it wrote (buffer_written), and those are sent.
+//   A mesh buffer is not compared: the shared code asks where to write (mesh_write). A mesh that was written before is written straight into the upload ring,
+//   which the GPU copies over at the start of the next play; a new one is written to its copy, all of which is sent when the tape first binds it.
 //   Bytes are sent through a dynamic ring buffer that the GPU copies from (send_bytes), constant buffers with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
@@ -123,7 +124,7 @@ namespace bb::gfx {
 			uint64_t                   size   = 0;
 			bb::rhi::buffer_usage      usage  = bb::rhi::buffer_usage(0);
 			bool                       constant = false;
-			bool                       mesh     = false; // memory::mesh: what buffer_written said the CPU wrote is sent as it is, nothing is compared.
+			bool                       mesh     = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
 			uint64_t                   written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
 			uint64_t                   synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView*  srv = nullptr;
@@ -220,6 +221,7 @@ namespace bb::gfx {
 			ID3D11Buffer*            blit_vertices = nullptr;
 			ID3D11Buffer*            upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
 			uint64_t                 upload_at   = 0;       // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
+			uint8_t*                 upload_data = nullptr; // What upload_ring is mapped to, while it is (mesh_write keeps it mapped until the next play).
 			uint8_t                  push_data[push_bytes] = {};
 			bool                     push_dirty = true;
 
@@ -313,10 +315,13 @@ namespace bb::gfx {
 			kept.clear();
 		}
 
+		void copy_ring_writes(); // Sends what mesh_write gave out (below, with the upload ring).
+
 		// Does everything that was recorded, in order, on the immediate context.
 		void play()
 		{
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
+			copy_ring_writes(); // What mesh_write gave out was written (by the thread of the context, before it played), and no draw that waits reads those buffers.
 			dx.play_number++;
 			for (size_t at = 0; at < tape.size(); at += size_t(tape[at + 1])) {
 				reinterpret_cast<void (*)(const void*)>(uintptr_t(tape[at]))(&tape[at + 2]);
@@ -570,16 +575,25 @@ namespace bb::gfx {
 		// What does not fit in it at all goes through UpdateSubresource.
 		constexpr uint64_t upload_ring_bytes = 32ull << 20;
 
-		void send_bytes(ID3D11Buffer* to, uint64_t offset, const uint8_t* data, uint64_t size)
+		// The writes of mesh_write that wait for the next play, in order: bytes in the upload ring (at), or in the copy of the buffer (shadow, for big writes).
+		struct ring_copy {
+			struct d3d_buffer* to;
+			uint64_t           offset, size, at;
+			bool               shadow;
+		};
+		std::vector<ring_copy> ring_copies;
+
+		void ring_unmap()
 		{
-			if (!size) {
-				return;
+			if (dx.upload_data) {
+				dx.context->Unmap(dx.upload_ring, 0);
+				dx.upload_data = nullptr;
 			}
-			if (size > upload_ring_bytes / 4) {
-				D3D11_BOX box = { UINT(offset), 0, 0, UINT(offset + size), 1, 1 };
-				dx.context->UpdateSubresource(to, 0, &box, data, 0, 0);
-				return;
-			}
+		}
+
+		// A place for size bytes in the upload ring, which stays mapped (null if there is no ring). A full ring sends the writes that wait first, then is discarded.
+		uint8_t* ring_take(uint64_t size, uint64_t& at)
+		{
 			if (!dx.upload_ring) {
 				D3D11_BUFFER_DESC bd = {};
 				bd.ByteWidth         = UINT(upload_ring_bytes);
@@ -590,28 +604,68 @@ namespace bb::gfx {
 					dx.upload_ring = nullptr;
 				}
 				dx.upload_at = upload_ring_bytes; // The first Map discards.
+				if (!dx.upload_ring) {
+					return nullptr;
+				}
 			}
-			D3D11_MAPPED_SUBRESOURCE mapped = {};
-			uint64_t                 at     = (dx.upload_at + 15) & ~uint64_t(15);
-			D3D11_MAP                how    = D3D11_MAP_WRITE_NO_OVERWRITE;
+			at = (dx.upload_at + 15) & ~uint64_t(15);
 			if (at + size > upload_ring_bytes) {
-				at  = 0;
-				how = D3D11_MAP_WRITE_DISCARD;
+				copy_ring_writes(); // Unmaps: what waits is copied from the memory that the ring has now, before it gets new memory.
+				at = 0;
+				D3D11_MAPPED_SUBRESOURCE mapped = {};
+				if (dx.context->Map(dx.upload_ring, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped) < 0) {
+					return nullptr;
+				}
+				dx.upload_data = static_cast<uint8_t*>(mapped.pData);
+			} else if (!dx.upload_data) {
+				D3D11_MAPPED_SUBRESOURCE mapped = {};
+				if (dx.context->Map(dx.upload_ring, 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped) < 0) {
+					return nullptr;
+				}
+				dx.upload_data = static_cast<uint8_t*>(mapped.pData);
 			}
-			if (!dx.upload_ring || dx.context->Map(dx.upload_ring, 0, how, 0, &mapped) < 0) {
+			dx.upload_at = at + size;
+			return dx.upload_data + at;
+		}
+
+		void send_bytes(ID3D11Buffer* to, uint64_t offset, const uint8_t* data, uint64_t size)
+		{
+			if (!size) {
+				return;
+			}
+			uint64_t at    = 0;
+			uint8_t* place = (size <= upload_ring_bytes / 4) ? ring_take(size, at) : nullptr;
+			if (!place) {
 				D3D11_BOX box = { UINT(offset), 0, 0, UINT(offset + size), 1, 1 };
 				dx.context->UpdateSubresource(to, 0, &box, data, 0, 0);
 				return;
 			}
-			memcpy(static_cast<uint8_t*>(mapped.pData) + at, data, size_t(size));
-			dx.context->Unmap(dx.upload_ring, 0);
-			dx.upload_at  = at + size;
+			memcpy(place, data, size_t(size));
+			ring_unmap();
 			D3D11_BOX box = { UINT(at), 0, 0, UINT(at + size), 1, 1 };
 			dx.context->CopySubresourceRegion(to, 0, UINT(offset), 0, 0, dx.upload_ring, 0, &box);
 		}
 
+		void copy_ring_writes()
+		{
+			ring_unmap();
+			for (const ring_copy& c : ring_copies) {
+				if (!c.to->gpu) {
+					continue;
+				}
+				if (c.shadow) {
+					D3D11_BOX box = { UINT(c.offset), 0, 0, UINT(c.offset + c.size), 1, 1 };
+					dx.context->UpdateSubresource(c.to->gpu, 0, &box, c.to->shadow + c.offset, 0, 0);
+				} else {
+					D3D11_BOX box = { UINT(c.at), 0, 0, UINT(c.at + c.size), 1, 1 };
+					dx.context->CopySubresourceRegion(c.to->gpu, 0, UINT(c.offset), 0, 0, dx.upload_ring, 0, &box);
+				}
+			}
+			ring_copies.clear();
+		}
+
 		// Sends what changed of a buffer that the CPU writes to the buffer of the device, once per play: what the shadow holds is what the GPU reads. Where the tape binds the buffer is where this is called.
-		std::mutex written_lock; // For d3d_buffer::written_from and written_to, which buffer_written changes from any thread.
+		std::mutex written_lock; // For d3d_buffer::written_from and written_to, which mesh_write changes from any thread.
 
 		void sync_buffer(d3d_buffer* b)
 		{
@@ -3351,6 +3405,11 @@ namespace bb::rhi::d3d11 {
 			release(dx.push_buffer);
 			release(dx.ramp);
 			release(dx.blit_vertices);
+			if (dx.context) {
+				ring_unmap();
+			}
+			dx.upload_data = nullptr;
+			ring_copies.clear();
 			release(dx.upload_ring);
 			dx.upload_at = 0;
 			release(dx.adapter3);
@@ -3443,6 +3502,10 @@ namespace bb::rhi::d3d11 {
 		if (!b) {
 			return;
 		}
+		if (b->mesh) {
+			std::lock_guard<std::recursive_mutex> guard(context_lock);
+			ring_copies.erase(std::remove_if(ring_copies.begin(), ring_copies.end(), [b](const ring_copy& c) { return c.to == b; }), ring_copies.end());
+		}
 		if (dx.vertex_buffer == b) {
 			dx.vertex_buffer = nullptr;
 		}
@@ -3500,14 +3563,32 @@ namespace bb::rhi::d3d11 {
 		d3d11::destroy_buffer(buffer);
 	}
 
-	void buffer_written(gpu_buffer& buffer, uint64_t offset, uint64_t size)
+	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t size)
 	{
-		d3d_buffer* b = buffer_of(buffer.vk);
-		if (b && b->mesh && size) {
-			std::lock_guard<std::mutex> guard(written_lock);
-			b->written_from = std::min(b->written_from, offset);
-			b->written_to   = std::max(b->written_to, offset + size);
+		uint8_t*    copy = static_cast<uint8_t*>(buffer.mapped) + offset;
+		d3d_buffer* b    = buffer_of(buffer.vk);
+		if (!b || !b->mesh || !size) {
+			return copy;
 		}
+		{
+			// A buffer whose copy waits to be sent (a new one) gets all its writes there until it was sent, as does one written by another thread
+			// (the thread of the context plays the tape, and the ring is only safe from it).
+			std::lock_guard<std::mutex> guard(written_lock);
+			if (!b->gpu || (b->written_to > b->written_from) || !on_context_thread()) {
+				b->written_from = std::min(b->written_from, offset);
+				b->written_to   = std::max(b->written_to, offset + size);
+				return copy;
+			}
+		}
+		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		uint64_t at    = 0;
+		uint8_t* place = (size <= upload_ring_bytes / 4) ? ring_take(size, at) : nullptr;
+		if (!place) {
+			ring_copies.push_back({ b, offset, size, 0, true }); // Too big for the ring: its copy, which the caller writes now, is sent with the others.
+			return copy;
+		}
+		ring_copies.push_back({ b, offset, size, at, false });
+		return place;
 	}
 } // namespace bb::rhi::d3d11
 
