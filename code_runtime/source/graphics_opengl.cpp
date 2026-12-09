@@ -2353,7 +2353,7 @@ namespace bb::rhi::opengl {
 		// The cameras of a shared pass draw their solid entities in one draw when the vertex shader can pick the viewport (shaders/bb_glsl.h).
 		GLint max_viewports = 0;
 		gl::GetIntegerv(GL_MAX_VIEWPORTS, &max_viewports);
-		glc.view_viewports = has_extension("GL_ARB_shader_viewport_layer_array") && (max_viewports >= GLint(bb::gfx::max_views)) && bb_env_bool("BLITZLLVM_VIEW_VIEWPORTS", true);
+		glc.view_viewports = has_extension("GL_ARB_shader_viewport_layer_array") && (max_viewports >= GLint(bb::gfx::max_views));
 		glc.anisotropy      = (version >= 46) || has_extension("GL_EXT_texture_filter_anisotropic") || has_extension("GL_ARB_texture_filter_anisotropic");
 		glc.s3tc            = has_extension("GL_EXT_texture_compression_s3tc");
 		glc.memory_nvx      = has_extension("GL_NVX_gpu_memory_info");
