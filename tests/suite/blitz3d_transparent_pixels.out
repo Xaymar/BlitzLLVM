@@ -8,5 +8,5 @@ blitz3d_transparency_depth_pixels: 1 checks passed.
 blitz3d_transparency_pixels: 12 checks passed.
 blitz3d_transparency_sort_pixels: 3 checks passed.
 blitz3d_transparency_sprites_pixels: 2 checks passed.
-blitz3d_sorted_triangles_pixels: 6 checks passed.
-blitz3d_transparent_pixels: 105 checks passed.
+blitz3d_sorted_triangles_pixels: 7 checks passed.
+blitz3d_transparent_pixels: 106 checks passed.
