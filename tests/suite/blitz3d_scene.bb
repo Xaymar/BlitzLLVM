@@ -2789,7 +2789,7 @@ Function Test_lazy_md2()
 
 	; Whether the vertices of two surfaces are the same, to the bit.
 
-	; The model of blitz3d_gpu_posing_pixels: two squares in two frames, the second twice as wide, moved up and folded along its middle.
+	; The model of blitz3d_gpu_posing_pixels (a section of blitz3d_models_pixels.bb): two squares in two frames, the second twice as wide, moved up and folded along its middle.
 	folder$ = "suite_tmp_lazy_md2"
 	CreateDir folder
 	name$ = folder + "/model.md2"
