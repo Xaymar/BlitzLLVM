@@ -17,6 +17,9 @@
 #define BB_KERNEL_X86 1
 #include <immintrin.h>
 #if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h> // _BitScanForward64
+#endif
+#if defined(_MSC_VER) && !defined(__clang__)
 #define BB_TARGET(x)
 #else
 #define BB_TARGET(x) __attribute__((target(x)))
@@ -87,6 +90,137 @@ static void swap_rb_neon(uint8_t* dst, const uint8_t* src, size_t count, int kee
 		vst1q_u8(dst + i * 4, v);
 	}
 	swap_rb_scalar(dst + i * 4, src + i * 4, count - i, keep_alpha);
+}
+#endif
+
+// Searching text (Instr, Replace). The scalar version compares find at every place in turn, which is the specification. The others look
+// at 16 (32) places at once: the first and the last byte of find are compared with the bytes at those places, and only where both are
+// the same are the bytes between them compared. No load reaches past the text: the last place that a block looks at is at most
+// length - find_length, and the last byte of find there is the last byte of the text.
+static size_t find_scalar_from(const char* text, size_t length, const char* find, size_t find_length, size_t start)
+{
+	if (find_length > length) {
+		return BB_KERNEL_NOT_FOUND;
+	}
+	if (find_length == 0) {
+		return start; // Found right where the search starts, like memcmp of no bytes.
+	}
+	for (size_t i = start; i + find_length <= length; i++) {
+		if ((text[i] == find[0]) && !memcmp(text + i, find, find_length)) {
+			return i;
+		}
+	}
+	return BB_KERNEL_NOT_FOUND;
+}
+
+static size_t find_scalar(const char* text, size_t length, const char* find, size_t find_length)
+{
+	return find_scalar_from(text, length, find, find_length, 0);
+}
+
+#if defined(BB_KERNEL_X86) || defined(BB_KERNEL_ARM)
+// The number of zero bits below the lowest set bit of a mask that is not 0.
+static inline unsigned lowest_bit(uint64_t mask)
+{
+#if defined(_MSC_VER) && !defined(__clang__)
+	unsigned long index;
+	_BitScanForward64(&index, mask);
+	return (unsigned)index;
+#else
+	return (unsigned)__builtin_ctzll(mask);
+#endif
+}
+
+// Whether find is at text, where its first and its last byte were found the same already.
+static inline int find_middle_is(const char* text, const char* find, size_t find_length)
+{
+	return (find_length <= 2) || !memcmp(text + 1, find + 1, find_length - 2);
+}
+#endif
+
+#ifdef BB_KERNEL_X86
+// Only SSE2, which every x86-64 CPU has. It is the version of the lowest tier above the scalar one, SSSE3, which only adds to SSE2.
+static size_t find_sse2_from(const char* text, size_t length, const char* find, size_t find_length, size_t start)
+{
+	if ((find_length == 0) || (find_length > length)) {
+		return find_scalar_from(text, length, find, find_length, start);
+	}
+	const size_t  places = length - find_length + 1;
+	const __m128i first  = _mm_set1_epi8(find[0]);
+	const __m128i last   = _mm_set1_epi8(find[find_length - 1]);
+	size_t        i      = start;
+	for (; i + 16 <= places; i += 16) {
+		__m128i  a    = _mm_loadu_si128((const __m128i*)(text + i));
+		__m128i  b    = _mm_loadu_si128((const __m128i*)(text + i + find_length - 1));
+		uint64_t mask = (uint32_t)_mm_movemask_epi8(_mm_and_si128(_mm_cmpeq_epi8(a, first), _mm_cmpeq_epi8(b, last)));
+		while (mask) {
+			size_t at = i + lowest_bit(mask);
+			if (find_middle_is(text + at, find, find_length)) {
+				return at;
+			}
+			mask &= mask - 1;
+		}
+	}
+	return find_scalar_from(text, length, find, find_length, i);
+}
+
+static size_t find_sse2(const char* text, size_t length, const char* find, size_t find_length)
+{
+	return find_sse2_from(text, length, find, find_length, 0);
+}
+
+BB_TARGET("avx2")
+static size_t find_avx2(const char* text, size_t length, const char* find, size_t find_length)
+{
+	if ((find_length == 0) || (find_length > length)) {
+		return find_scalar(text, length, find, find_length);
+	}
+	const size_t  places = length - find_length + 1;
+	const __m256i first  = _mm256_set1_epi8(find[0]);
+	const __m256i last   = _mm256_set1_epi8(find[find_length - 1]);
+	size_t        i      = 0;
+	for (; i + 32 <= places; i += 32) {
+		__m256i  a    = _mm256_loadu_si256((const __m256i*)(text + i));
+		__m256i  b    = _mm256_loadu_si256((const __m256i*)(text + i + find_length - 1));
+		uint64_t mask = (uint32_t)_mm256_movemask_epi8(_mm256_and_si256(_mm256_cmpeq_epi8(a, first), _mm256_cmpeq_epi8(b, last)));
+		while (mask) {
+			size_t at = i + lowest_bit(mask);
+			if (find_middle_is(text + at, find, find_length)) {
+				return at;
+			}
+			mask &= mask - 1;
+		}
+	}
+	return find_sse2_from(text, length, find, find_length, i); // Fewer than 32 places are left: 16 at once where there are that many.
+}
+#endif
+
+#ifdef BB_KERNEL_ARM
+static size_t find_neon(const char* text, size_t length, const char* find, size_t find_length)
+{
+	if ((find_length == 0) || (find_length > length)) {
+		return find_scalar(text, length, find, find_length);
+	}
+	const size_t     places = length - find_length + 1;
+	const uint8x16_t first  = vdupq_n_u8((uint8_t)find[0]);
+	const uint8x16_t last   = vdupq_n_u8((uint8_t)find[find_length - 1]);
+	size_t           i      = 0;
+	for (; i + 16 <= places; i += 16) {
+		uint8x16_t a    = vld1q_u8((const uint8_t*)text + i);
+		uint8x16_t b    = vld1q_u8((const uint8_t*)text + i + find_length - 1);
+		uint8x16_t both = vandq_u8(vceqq_u8(a, first), vceqq_u8(b, last));
+		// Four bits for each place: the bytes narrowed to their middle.
+		uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(both), 4)), 0);
+		while (mask) {
+			unsigned bit = lowest_bit(mask);
+			size_t   at  = i + bit / 4;
+			if (find_middle_is(text + at, find, find_length)) {
+				return at;
+			}
+			mask &= ~((uint64_t)0xF << (bit & ~3u));
+		}
+	}
+	return find_scalar_from(text, length, find, find_length, i);
 }
 #endif
 
@@ -174,4 +308,38 @@ void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_
 void bb_kernel_swap_rb_with(int tier, uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha)
 {
 	swap_rb_for(bb_kernel_resolve(SWAP_RB_MADE, tier))(dst, src, count, keep_alpha);
+}
+
+typedef size_t (*find_fn)(const char*, size_t, const char*, size_t);
+
+#define FIND_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSSE3) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
+
+static find_fn find_for(int tier)
+{
+	switch (tier) {
+#ifdef BB_KERNEL_X86
+	case BB_KERNEL_SSSE3: return find_sse2;
+	case BB_KERNEL_AVX2: return find_avx2;
+#endif
+#ifdef BB_KERNEL_ARM
+	case BB_KERNEL_NEON: return find_neon;
+#endif
+	default: return find_scalar;
+	}
+}
+
+size_t bb_kernel_find(const char* text, size_t length, const char* find, size_t find_length)
+{
+	static find_fn chosen = NULL;
+	find_fn        fn     = chosen;
+	if (!fn) {
+		fn     = find_for(bb_kernel_resolve(FIND_MADE, -1));
+		chosen = fn;
+	}
+	return fn(text, length, find, find_length);
+}
+
+size_t bb_kernel_find_with(int tier, const char* text, size_t length, const char* find, size_t find_length)
+{
+	return find_for(bb_kernel_resolve(FIND_MADE, tier))(text, length, find, find_length);
 }
