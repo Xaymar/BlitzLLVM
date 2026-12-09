@@ -20,7 +20,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Meshes](Blitz3D-Meshes) (23): Creating, loading, transforming and querying meshes.
 * [Physics](Blitz3D-Physics) (124): Rigid bodies in physics worlds: shapes, forces, velocities and the solver.
 * [Picking](Blitz3D-Picking) (15): Finding what lies under a point, line or camera position.
-* [Shaders](Blitz3D-Shaders) (20): Custom vertex and fragment shaders for entities and brushes.
+* [Shaders](Blitz3D-Shaders) (23): Custom vertex and fragment shaders for entities and brushes.
 * [Sprites](Blitz3D-Sprites) (7): Camera-facing sprites.
 * [Surfaces](Blitz3D-Surfaces) (32): Vertices, triangles and surfaces of a mesh.
 * [Terrain](Blitz3D-Terrain) (10): Height-map terrains.
