@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 
 MANIFEST_VERSION = 1
 
@@ -162,9 +163,16 @@ def dependencies(compiler, source, includes, flags, directory):
 	return [os.path.normpath(os.path.join(directory, f)) for f in files]
 
 
+# Resolving a path asks the file system about every part of it (on Windows it opens the file), and the same few hundred headers and include
+# folders are asked about for every source and every folder: once per path is enough.
+@lru_cache(maxsize=None)
+def realpath(path):
+	return os.path.realpath(path)
+
+
 def inside(path, folder):
 	try:
-		return os.path.commonpath([os.path.realpath(path), os.path.realpath(folder)]) == os.path.realpath(folder)
+		return os.path.commonpath([realpath(path), realpath(folder)]) == realpath(folder)
 	except ValueError:
 		return False  # Another drive.
 
@@ -186,7 +194,7 @@ def main():
 	if not entries:
 		print("runtime_sources.py: no compile commands of %s in %s" % (" ".join(options.object_dir), options.compile_commands), file=sys.stderr)
 		return 1
-	sources_dir = os.path.realpath(options.sources)
+	sources_dir = realpath(options.sources)
 
 	parsed = []
 	seen = set()
@@ -206,7 +214,7 @@ def main():
 				folders.append((kind, folder))
 	names = {}
 	for kind, folder in folders:
-		if os.path.realpath(folder) == sources_dir:
+		if realpath(folder) == sources_dir:
 			names[folder] = "source"
 		elif folder not in names:
 			# Named after the library: "<root>/SDL3.dst/include" is include/<n>-SDL3.
@@ -219,13 +227,13 @@ def main():
 		lists = list(pool.map(lambda p: dependencies(p[1], p[2], p[3], p[4], p[0]), parsed))
 
 	# Which folder a file is copied from: the most specific include folder it is in, so that a folder inside another keeps its own name.
-	ordered = sorted(names, key=lambda f: -len(os.path.realpath(f)))
+	ordered = sorted(names, key=lambda f: -len(realpath(f)))
 	copies = {}
 	for files in lists:
 		for path in files:
 			for folder in ordered:
 				if inside(path, folder):
-					relative = os.path.relpath(os.path.realpath(path), os.path.realpath(folder)).replace("\\", "/")
+					relative = os.path.relpath(realpath(path), realpath(folder)).replace("\\", "/")
 					copies[names[folder] + "/" + relative] = path
 					break
 	for _, _, source, _, _, _ in parsed:
