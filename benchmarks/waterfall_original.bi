@@ -4,5 +4,5 @@
 ; Original Blitz3D side of the waterfall benchmark, next to bench_original.bi: what only this benchmark needs.
 
 ; The original has no buffers of more than 8 bits.
-Function BenchSaveRaw(path$)
+Function BenchSaveRaw%(path$)
 End Function
