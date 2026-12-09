@@ -478,7 +478,7 @@ jobs:
           (cd dist && cmake -E tar cf "../${PACKAGE_NAME}.zip" --format=zip .)
           # The licenses and the help were checked in the install tree of each architecture, which this merges without changing.
       - name: Build the installer (Windows)
-        # Inno Setup (free, also for programs that are not) builds one setup.exe from the same directory as the zip, see installer/blitzllvm.iss. It
+        # Inno Setup (free, also for programs that are not) builds one setup.exe from the same directory as the zip, see packaging/windows/blitzllvm.iss. It
         # installs the tools of the architecture of the computer (arm64 or x64) and the runtimes of both.
         if: matrix.package == 'windows'
         shell: pwsh
@@ -490,7 +490,7 @@ jobs:
           # The zip is made already. The tools leave the directory, so that the installer takes the ones of the computer's architecture.
           Move-Item dist\bin\x86_64 tools\x86_64
           Move-Item dist\bin\arm64 tools\arm64
-          & $iscc /Qp "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist" "/DToolsDir=$PWD\tools" "/DOutputDir=$PWD\packages" "/DOutputName=$env:PACKAGE_NAME-setup" installer\blitzllvm.iss
+          & $iscc /Qp "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist" "/DToolsDir=$PWD\tools" "/DOutputDir=$PWD\packages" "/DOutputName=$env:PACKAGE_NAME-setup" packaging\windows\blitzllvm.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
           # Back in place, as the artifact is the whole package.
           Move-Item tools\x86_64 dist\bin\x86_64

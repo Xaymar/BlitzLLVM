@@ -4,7 +4,6 @@
 .vscode/*
 changelog.d/*
 docs/*
-installer/*
 media/*
 packaging/*
 samples/*
