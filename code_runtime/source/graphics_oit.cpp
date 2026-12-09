@@ -23,7 +23,7 @@
 using namespace bb::gfx;
 
 namespace {
-	int asked = -1; // GraphicsOrderIndependentTransparency: -1 until BLITZLLVM_OIT was read, then 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
+	int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
@@ -180,10 +180,6 @@ namespace bb::gfx {
 
 	bool oit_active()
 	{
-		if (asked < 0) {
-			int32_t value = bb_env_int("BLITZLLVM_OIT", 0);
-			asked         = (value >= 5) ? 5 : ((value < 0) ? 0 : value);
-		}
 		return asked != 0;
 	}
 

@@ -263,7 +263,7 @@ namespace bb::gfx {
 		bb::rhi::pipeline            oit3dm[4]; // The same for the second pass of the moment based kind (it reads the sums of the first).
 		bb::rhi::pipeline            oit_moments3d  ; // The first pass of the moment based kind.
 		bb::rhi::pipeline            oit_slots3d    ; // Alpha-blended things for the slots of samples.
-		bb::rhi::pipeline            oit_peel3d     ; // Alpha-blended things for a layer of the depth peeling (BLITZLLVM_OIT=5).
+		bb::rhi::pipeline            oit_peel3d     ; // Alpha-blended things for a layer of the depth peeling (GraphicsOrderIndependentTransparency 5).
 		bb::rhi::pipeline            blend3d        ;
 		bb::rhi::pipeline            mul3d          ;
 		bb::rhi::pipeline            mul2x3d        ; // Multiplies by twice the color.
@@ -979,13 +979,13 @@ namespace bb::gfx {
 	void forget_layered_pipelines();
 	// Order-independent transparency (graphics_oit.cpp).
 	bool oit_active();
-	bool oit_moments(); // Whether the moment based kind is on (BLITZLLVM_OIT=2).
+	bool oit_moments(); // Whether the moment based kind is on (GraphicsOrderIndependentTransparency 2).
 	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
 	int oit_mode();
-	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (BLITZLLVM_OIT=3 for 4, =4 for 8): 0 if it is off or the driver has no such samples.
+	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
 	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth);
 	void oit_slots_to_sampled(uint32_t width, uint32_t height);
-	bool oit_peel();             // The exact reference (BLITZLLVM_OIT=5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
+	bool oit_peel();             // The exact reference (GraphicsOrderIndependentTransparency 5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
 	uint32_t oit_peel_layers();  // How many layers there are most (BLITZLLVM_OIT_LAYERS, 128 if it is not set).
 	/** Starts layer `layer` of the peeling: a pass with the color of the layer (cleared to nothing) and the depth that the layer writes, and gives the set (for set 3) of the depth it has to be nearer than. */
 	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth);

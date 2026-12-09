@@ -5,7 +5,7 @@ Gives a camera a stencil buffer: 8 bits for every pixel, next to the depth buffe
 
 The camera clears the stencil of its viewport to 0 when it starts drawing; [SetCameraStencilClear](SetCameraStencilClear) changes that. Cameras that draw to targets of the same size share one depth buffer, so they also share the stencil: a second camera that clears neither depth nor stencil sees what the first one left.
 
-A stencil costs one byte per pixel and a slightly slower depth buffer, so it is only there for cameras that ask for it. Entities that use order-independent transparency (`BLITZLLVM_OIT` 1 to 5) and 2D drawing ignore the stencil.
+A stencil costs one byte per pixel and a slightly slower depth buffer, so it is only there for cameras that ask for it. Entities that use order-independent transparency ([GraphicsOrderIndependentTransparency](GraphicsOrderIndependentTransparency) 1 to 5) and 2D drawing ignore the stencil.
 @param camera  Camera handle.
 @param enable  True for a stencil, False for none (the default).
 
