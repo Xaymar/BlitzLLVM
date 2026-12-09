@@ -5,10 +5,22 @@
 // fragment shader lights the entity, EntityLighting 1), and passes on the coordinates of its textures. With BB_CLIP_PLANES (6) it also writes
 // the distances to the clip planes of the camera (SetCameraClipPlane), which only devices that can clip are given. With BB_USER it has the
 // code of a custom shader (LoadShader), whose bb_user_vertex may change the vertex first (BB_USER_VERTEX). With BB_VIEW_VIEWPORTS it draws each
-// view of a draw to the viewport of the view (the cameras of a shared pass, see render_group in graphics_scene3d.cpp).
+// view of a draw to the viewport of the view (the cameras of a shared pass, see render_group in graphics_scene3d.cpp). With BB_WIDE_LINES it
+// draws lines wider than a pixel (SetEntityLineWidth) as quads: each line is four vertices, both ends twice, and input 5 is the position of
+// the vertex two places on, which is the other end (wide_shape in graphics_scene3d.cpp).
 
 #include "scene_3d.bbs"
 
+#ifdef BB_WIDE_LINES
+#define BB_VERTEX_INPUTS(X)                 \
+	BB_IO_##X(float3, in_position, 0)       \
+	BB_IO_##X(int2, in_normal, 1)           \
+	BB_IO_##X(float2, in_uv, 2)             \
+	BB_IO_##X(float4, in_color, 3)          \
+	BB_IO_##X(float2, in_uv2, 4)            \
+	BB_IO_##X(float3, in_other, 5)          \
+	BB_INSTANCE_##X
+#else
 #define BB_VERTEX_INPUTS(X)                 \
 	BB_IO_##X(float3, in_position, 0)       \
 	BB_IO_##X(int2, in_normal, 1)           \
@@ -16,6 +28,7 @@
 	BB_IO_##X(float4, in_color, 3)          \
 	BB_IO_##X(float2, in_uv2, 4)            \
 	BB_INSTANCE_##X
+#endif
 BB_STAGE_IO
 
 // The lower and upper limit of a color: 0 and 1, but wider for a target of half precision floats (negative lights, brighter than white).
@@ -100,6 +113,25 @@ BB_MAIN
 #ifdef BB_USER_VERTEX
 	if (v.has_clip) {
 		clip = v.clip;
+	}
+#endif
+#ifdef BB_WIDE_LINES
+	{
+		// The line goes to the other end (on the screen, in pixels): the vertex moves sideways by half the width (vector 8, w), to one side
+		// for the first of each pair of vertices and to the other for the second. Only the place moves, so the line is lit and colored as
+		// a line of one pixel is.
+		float4 other_local = float4(in_other, 1.0);
+		float4 other_world = float4(dot(row0, other_local), dot(row1, other_local), dot(row2, other_local), 1.0);
+		float4 other_clip  = BB_MUL(scene_view_projection[bb_view], other_world);
+		float2 pixels      = scene_viewport[bb_view].xy;
+		float2 here        = clip.xy / max(abs(clip.w), 1e-6);
+		float2 there       = other_clip.xy / max(abs(other_clip.w), 1e-6);
+		float2 along       = (there - here) * pixels;
+		float  length_     = length(along);
+		along              = (length_ > 1e-6) ? along / length_ : float2(1.0, 0.0);
+		float  side        = ((BB_VERTEX_ID & 1) != 0) ? 1.0 : -1.0;
+		float  width       = BB_ENTITY(instance, 8).w;
+		clip.xy            = clip.xy + float2(0.0 - along.y, along.x) * side * width / pixels * clip.w;
 	}
 #endif
 	BB_POSITION   = clip;

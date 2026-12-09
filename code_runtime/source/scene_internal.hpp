@@ -87,6 +87,8 @@ namespace bb::scene {
 	uint32_t blend_color_of(float r, float g, float b, float a);
 	/** A value of a part of a render state (SetEntityDepthTest and the like) that has to be from low to high, or a runtime error naming what and name. */
 	int8_t   render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name);
+	/** The width of SetEntityLineWidth or SetBrushLineWidth (what names the command): above 0, or -1 for unset; else a runtime error and -1. */
+	float    render_state_line_width(float width, const char* what);
 	/** SetEntityDepthBias / SetBrushDepthBias into a render state: a slope of 0 is the bias. */
 	void     set_render_state_bias(render_state& state, float bias, float slope);
 	/** GetEntityDepthBias / GetBrushDepthBias of a render state: the bias, or the slope with slope not 0; 0 if none was set. */
@@ -177,6 +179,8 @@ void bb_set_entity_cull(int32_t handle, int32_t mode);
 int32_t bb_get_entity_cull(int32_t handle);
 void bb_set_entity_fill(int32_t handle, int32_t mode);
 int32_t bb_get_entity_fill(int32_t handle);
+void bb_set_entity_line_width(int32_t handle, float width);
+float bb_get_entity_line_width(int32_t handle);
 int32_t bb_get_entity_stencil_compare(int32_t handle, int32_t back);
 int32_t bb_get_entity_stencil_fail(int32_t handle, int32_t back);
 int32_t bb_get_entity_stencil_depth_fail(int32_t handle, int32_t back);
@@ -291,6 +295,8 @@ void bb_set_brush_cull(int32_t handle, int32_t mode);
 int32_t bb_get_brush_cull(int32_t handle);
 void bb_set_brush_fill(int32_t handle, int32_t mode);
 int32_t bb_get_brush_fill(int32_t handle);
+void bb_set_brush_line_width(int32_t handle, float width);
+float bb_get_brush_line_width(int32_t handle);
 void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass);
 void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass);
 int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back);

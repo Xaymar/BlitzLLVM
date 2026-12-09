@@ -331,12 +331,13 @@ namespace bb {
 		int8_t fill        = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
 		int8_t has_stencil = 0;  // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
 		float  depth_bias = 0, depth_slope = 0;
+		float  line_width = -1; // SetEntityLineWidth, SetBrushLineWidth: how wide lines (AddLine) are in pixels, -1 unset (1 pixel).
 		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (graphics_shaders.cpp), 0 for none. Here as the material has no room left.
 		stencil_setting stencil;
 
 		bool operator==(render_state const& o) const
 		{
-			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope)
+			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope) && (line_width == o.line_width)
 			    && (shader == o.shader) && (has_stencil == o.has_stencil) && (stencil == o.stencil);
 		}
 		/** Whether it changes the depth test, depth write, culling, depth bias, fill or stencil (and not just the shader). */

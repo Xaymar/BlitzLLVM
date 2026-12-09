@@ -34,6 +34,7 @@ BB_UNIFORM_BLOCK(1, 0)
 	                                              // that is off is 0, 0, 0, 1.
 	float4   scene_time;           // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time).
 	float4   scene_views;                    // x: how many views each draw goes to.
+	float4   scene_viewport[BB_MAX_VIEWS];   // The size of the viewport in pixels (xy), for lines wider than a pixel (BB_WIDE_LINES).
 BB_END_BLOCK
 
 // The view that is drawn: from the instance in the vertex shader, from v_flat in the fragment shader.
@@ -59,6 +60,7 @@ float bb_time()
 //   6    mask: for the fragment shader (z: flat shaded)
 //   7    extra: x the second set of coordinates, y and z sine and cosine minus one of RotateTexture, w EntityLighting (1 per pixel)
 //   8    texgen: x 1 sphere map, 2 cube map; y what a cube map shows (1 reflection, 2 normal, 3 position); z in camera space; w half a texel of a face
+//        (for the lines of a draw of wide lines, BB_WIDE_LINES: their width in pixels instead)
 //   9    lights: the places of the eight lights of the entity in the table, two to a float (even + 256 * odd)
 //   10   soft: x the distance of SpriteDepthFade (0 off), z and w the place among the see-through entities and its change with depth
 //   11   layers: where the texture layers after the first are (x, y), the EntityCrossFade (z), where the parameters of a custom shader are (w)

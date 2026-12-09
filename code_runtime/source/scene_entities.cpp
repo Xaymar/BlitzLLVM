@@ -1671,6 +1671,22 @@ int32_t bb_get_entity_fill(int32_t handle)
 	return render_state_of(need(handle, "GetEntityFill")->render).fill;
 }
 
+// SetEntityLineWidth entity, width#: how wide the lines (AddLine) of the entity are drawn, in pixels on the screen, whatever the brushes of
+// its surfaces say (SetBrushLineWidth). 1 is the default, -1 unsets it again.
+void bb_set_entity_line_width(int32_t handle, float width)
+{
+	const char*  what  = "SetEntityLineWidth";
+	entity*      e     = need(handle, what);
+	render_state state = render_state_of(e->render);
+	state.line_width   = render_state_line_width(width, what);
+	e->render          = render_state_id(state);
+}
+
+float bb_get_entity_line_width(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityLineWidth")->render).line_width;
+}
+
 void bb_entity_shininess(int32_t handle, float shininess)
 {
 	entity* e    = need(handle, "EntityShininess");

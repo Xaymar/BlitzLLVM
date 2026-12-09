@@ -51,6 +51,21 @@ namespace bb::gfx {
 	static std::mutex   prebuilt_lock;
 	static surface_gpu* prebuilt_list = nullptr;
 
+	// Gives the buffers of the wide lines of a surface (wide_shape) to the graveyard, as the draws that wait can still use them.
+	static void release_wide(surface_gpu* gpu)
+	{
+		if (!gpu->wide) {
+			return;
+		}
+		for (rhi::gpu_buffer* buffer : { &gpu->wide->vertices, &gpu->wide->indices }) {
+			if (*buffer) {
+				graveyard.push({ buffer->vk, buffer->allocation });
+			}
+		}
+		delete gpu->wide;
+		gpu->wide = nullptr;
+	}
+
 	static void release_surface_gpu(surface_gpu* gpu)
 	{
 		if (!gpu) {
@@ -76,6 +91,7 @@ namespace bb::gfx {
 				graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
 			}
 		}
+		release_wide(gpu);
 		pose_release(gpu->pose);
 		delete gpu;
 	}
@@ -129,6 +145,12 @@ namespace bb::gfx {
 			// The blocks of the poses go with the device (destroy_poses): what was in them is sent again.
 			delete gpu->pose;
 			gpu->pose = nullptr;
+			if (gpu->wide) {
+				rhi::destroy_buffer(gpu->wide->vertices);
+				rhi::destroy_buffer(gpu->wide->indices);
+				delete gpu->wide;
+				gpu->wide = nullptr;
+			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
@@ -415,6 +437,48 @@ namespace bb::gfx {
 		return gpu;
 	}
 
+	// The lines of a surface of lines (AddLine) as quads, for SetEntityLineWidth above 1: each line is six vertices, its first end twice, its
+	// second end twice and its first end twice again, of which four are drawn (two triangles). The vertex shader of wide lines
+	// (BB_WIDE_LINES) reads the position two vertices on as the other end, and moves each vertex to the side by half the width: the first of
+	// each pair one way, the second the other (by the number of the vertex, which is why these buffers have no base vertex). They are made
+	// again when the surface's buffers were filled with other vertices since (gpu is what upload_surface gave for it), null without lines.
+	static surface_gpu::wide_lines* wide_shape(bb::surface const& s, surface_gpu* gpu)
+	{
+		surface_gpu::wide_lines* wide = gpu->wide;
+		if (wide && wide->vertices && (wide->geometry == gpu->uploaded_geometry) && (wide->vertex_version == gpu->uploaded_vertex_version)) {
+			return wide;
+		}
+		const uint32_t lines = s.indices.size / 2;
+		if (!lines) {
+			return nullptr;
+		}
+		release_wide(gpu);
+		wide = gpu->wide = new surface_gpu::wide_lines();
+		const uint32_t count  = lines * 6;
+		const bool     second = s.has_second;
+		rhi::create_buffer(wide->vertices, vertex_buffer_size(count, second, wide->second_offset), rhi::vertex_data, rhi::memory::mesh);
+		rhi::create_buffer(wide->indices, uint64_t(count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+		bb::vertex3d*        vertices = static_cast<bb::vertex3d*>(wide->vertices.mapped);
+		bb::vertex3d_second* seconds  = second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
+		uint32_t*            indices  = static_cast<uint32_t*>(wide->indices.mapped);
+		static const uint8_t ends[6]  = { 0, 0, 1, 1, 0, 0 };
+		static const uint8_t quad[6]  = { 0, 1, 2, 0, 2, 3 };
+		for (uint32_t line = 0; line < lines; line++) {
+			for (uint32_t k = 0; k < 6; k++) {
+				const uint32_t from          = s.indices.data[line * 2 + ends[k]];
+				vertices[line * 6 + k]       = s.vertices.data[from];
+				if (seconds) {
+					seconds[line * 6 + k] = s.second.data[from];
+				}
+				indices[line * 6 + k] = line * 6 + quad[k];
+			}
+		}
+		wide->index_count    = count;
+		wide->geometry       = gpu->uploaded_geometry;
+		wide->vertex_version = gpu->uploaded_vertex_version;
+		return wide;
+	}
+
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
 	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0, or as 1 if
 	// BLITZLLVM_ENTITY_LIGHTING is 1 (read once). It is read when an entity is drawn, so a change reaches every such entity at the next render.
@@ -589,7 +653,17 @@ namespace bb::gfx {
 		int32_t        custom;
 		bool           solid; // fs is the shader that cannot discard (BB_CUTOUT 0), which a custom shader has a version of too.
 		bool           lines = false; // Draws lines (the pairs of a surface with AddLine), see line_pipeline_of.
+		bool           wide  = false; // Draws lines wider than a pixel as quads (BB_WIDE_LINES), see wide_pipeline_of.
 	};
+
+	// The 3D pipeline state of the source: the topology and the vertices that its kind of draw reads.
+	static void shape_of(bb::rhi::pipeline_desc& desc, layered_source const& source)
+	{
+		desc.primitives = source.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+		if (source.wide) {
+			desc.vertices = bb::rhi::vertex_layout::scene3d_lines;
+		}
+	}
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
 
@@ -656,7 +730,7 @@ namespace bb::gfx {
 		layered_source        copy    = from;
 		bb::rhi::pipeline     layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
 			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom);
-			desc.primitives             = copy.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+			shape_of(desc, copy);
 			return desc;
 		}));
 		layered_pipelines[base]       = layered;
@@ -697,6 +771,26 @@ namespace bb::gfx {
 		return made;
 	}
 
+	static std::string vertex_defines_3d();
+
+	// The vertex shader of a custom shader for lines wider than a pixel (BB_WIDE_LINES), made when first needed. It compiled without the
+	// define, so a version that does not is a runtime error, and those lines are drawn with the built-in shader.
+	static bb::rhi::shader user_wide_vertex_3d(user_shader& shader)
+	{
+		if (shader.vs_wide || shader.wide_failed) {
+			return shader.vs_wide;
+		}
+		std::string       log;
+		const std::string defines = vertex_defines_3d() + "#define BB_WIDE_LINES 1\n";
+		shader.vs_wide            = create_user_shader_source("vertex_3d.bbs", 'v', defines.c_str(), shader.code_of(), log);
+		if (!shader.vs_wide) {
+			shader.wide_failed  = true;
+			std::string message = "The shader " + shader.name + " does not compile for lines wider than a pixel (SetEntityLineWidth):\n" + log;
+			bb_runtime_error(message.c_str());
+		}
+		return shader.vs_wide;
+	}
+
 	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
 	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
 	static bb::rhi::pipeline user_pipeline_3d(user_shader& shader, bb::rhi::pipeline builtin, bool layered)
@@ -711,12 +805,13 @@ namespace bb::gfx {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
 		layered_source    from = source->second;
-		bb::rhi::shader   vs = shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
+		bb::rhi::shader   vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
+		if (!vs) {
+			return layered ? layered_pipeline_of(builtin) : builtin;
+		}
 		bb::rhi::pipeline made = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
 			bb::rhi::pipeline_desc desc = describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom);
-			if (from.lines) {
-				desc.primitives = bb::rhi::topology::lines;
-			}
+			shape_of(desc, from);
 			return desc;
 		}));
 		shader.pipelines[key]  = made;
@@ -847,6 +942,40 @@ namespace bb::gfx {
 		return lines;
 	}
 
+	// The versions of the 3D pipelines that draw lines wider than a pixel (SetEntityLineWidth) as quads, made like those of line_pipeline_of,
+	// with the vertex shader of wide lines (BB_WIDE_LINES), which is made with the first of them.
+	static std::map<bb::rhi::pipeline, bb::rhi::pipeline> wide_pipelines;
+	static bb::rhi::shader                                 wide_vs;
+
+	static bb::rhi::pipeline wide_pipeline_of(bb::rhi::pipeline base)
+	{
+		auto made = wide_pipelines.find(base);
+		if (made != wide_pipelines.end()) {
+			return made->second;
+		}
+		auto source = layered_sources.find(base);
+		if (source == layered_sources.end()) {
+			return base;
+		}
+		if (!wide_vs) {
+			const std::string defines = vertex_defines_3d() + "#define BB_WIDE_LINES 1\n";
+			wide_vs                   = create_shader_source("vertex_3d.bbs", 'v', defines.c_str());
+		}
+		layered_source copy = source->second;
+		copy.vs             = wide_vs;
+		copy.wire           = false;
+		copy.lines          = false;
+		copy.wide           = true;
+		bb::rhi::pipeline wide = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
+			shape_of(desc, copy);
+			return desc;
+		}));
+		layered_sources[wide] = copy; // Its vertex shader goes with the others in destroy_pipelines_3d.
+		wide_pipelines[base]  = wide;
+		return wide;
+	}
+
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
 	// what was drawn before has been waited for, so the old buffer can go. It is filled when the draws are recorded.
 	static void ensure_entities(uint32_t count)
@@ -960,7 +1089,7 @@ namespace bb::gfx {
 		for (auto& made : shader.pipelines) {
 			bb::rhi::destroy_pipeline(made.second);
 		}
-		std::set<bb::rhi::shader> modules = { shader.vs, shader.fs, shader.fs_solid };
+		std::set<bb::rhi::shader> modules = { shader.vs, shader.vs_wide, shader.fs, shader.fs_solid };
 		for (auto& made : shader.fragments) {
 			modules.insert(made.second);
 		}
@@ -971,14 +1100,16 @@ namespace bb::gfx {
 		}
 		shader.pipelines.clear();
 		shader.fragments.clear();
-		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.wide_failed = false;
 	}
 
 	static void forget_user_shader(user_shader& shader)
 	{
 		shader.pipelines.clear();
 		shader.fragments.clear();
-		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.wide_failed = false;
 	}
 
 	void build_pipelines_3d();
@@ -1136,6 +1267,8 @@ namespace bb::gfx {
 		custom_pipelines.clear();
 		for_each_user_shader(&forget_user_shader);
 		line_pipelines.clear();
+		wide_pipelines.clear();
+		wide_vs = bb::rhi::shader();
 	}
 
 	void destroy_pipelines_3d()
@@ -1170,6 +1303,11 @@ namespace bb::gfx {
 			bb::rhi::destroy_pipeline(made.second);
 		}
 		line_pipelines.clear();
+		for (auto& made : wide_pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		wide_pipelines.clear();
+		wide_vs = bb::rhi::shader(); // Destroyed with the shaders of layered_sources above.
 		for (bb::rhi::pipeline* pipeline : { &g.opaque3d, &g.solid3d, &g.blend3d, &g.mul3d, &g.mul2x3d, &g.add3d, &g.oit_moments3d, &g.oit_slots3d, &g.oit_peel3d }) {
 			bb::rhi::destroy_pipeline(*pipeline);
 			*pipeline = bb::rhi::pipeline();
@@ -3825,7 +3963,22 @@ namespace bb::gfx {
 			}
 			record.pipeline     = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
 			if (lines) {
-				record.pipeline = line_pipeline_of(record.pipeline);
+				// SetEntityLineWidth / SetBrushLineWidth above 1 (the entity wins) draws the lines as quads of that many pixels (wide_shape). A
+				// surface whose vertices the GPU poses (bones) has no quads of its pose, so it keeps lines of one pixel.
+				const float mine   = bb::render_state_of(e->render).line_width;
+				const float width  = (mine > 0.0f) ? mine : bb::render_state_of(paint.render).line_width;
+				surface_gpu::wide_lines* wide = ((width > 1.0f) && !on_gpu && (shape == gpu)) ? wide_shape(surface, gpu) : nullptr;
+				if (wide) {
+					record.pipeline      = wide_pipeline_of(record.pipeline);
+					record.vertex_buffer = wide->vertices.vk;
+					record.vertex_second = wide->second_offset;
+					record.base_vertex   = 0;
+					record.index_buffer  = wide->indices.vk;
+					record.index_count   = wide->index_count;
+					pushes[record.push_index].texgen[3] = width; // The vertex shader of wide lines reads it there (shaders/scene_3d.bbs).
+				} else {
+					record.pipeline = line_pipeline_of(record.pipeline);
+				}
 			}
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
@@ -4388,6 +4541,7 @@ namespace bb::gfx {
 			to_eye[12 + k] = float(shift_to_eye[k]);
 		}
 		data.views          = { 1, 0, 0, 0 };
+		data.viewport[0]    = { float(viewport.w), float(viewport.h), 0, 0 };
 		data.viewprojection[0] = proj * view_rotation * to_eye;
 		for (int axis = 0; axis < 3; axis++) {
 			for (int k = 0; k < 3; k++) {
@@ -5287,6 +5441,7 @@ namespace bb::gfx {
 				together_data.fog_color[v]      = data.fog_color[0];
 				together_data.eye[v]            = data.eye[0];
 				together_data.projection[v]     = data.projection[0];
+				together_data.viewport[v]       = data.viewport[0];
 				for (int axis = 0; axis < 3; axis++) {
 					together_data.camera[axis][v] = data.camera[axis][0];
 				}
