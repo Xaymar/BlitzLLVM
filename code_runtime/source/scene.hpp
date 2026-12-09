@@ -300,7 +300,7 @@ namespace bb {
 
 	/**
 	 * The render state that an entity or a brush can set for its draws (SetEntityDepthTest, SetEntityDepthWrite, SetEntityDepthBias,
-	 * SetEntityCull and the same of brushes). Every part starts unset (-1), which takes it from the level below: the entity wins over the
+	 * SetEntityCull, SetEntityFill and the same of brushes). Every part starts unset (-1), which takes it from the level below: the entity wins over the
 	 * brush of the surface, which wins over the camera and the defaults. Entities and brushes keep only a number for it (render_state_id),
 	 * as most never set any and the few that do share a handful of states, which keeps entity and material at their size.
 	 */
@@ -309,18 +309,19 @@ namespace bb {
 		int8_t depth_write = -1; // 0 off, 1 on, -1 unset (the default: what is solid writes, what is see-through doesn't).
 		int8_t cull        = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
 		int8_t has_bias    = 0;  // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
+		int8_t fill        = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
 		float  depth_bias = 0, depth_slope = 0;
 		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (graphics_shaders.cpp), 0 for none. Here as the material has no room left.
 
 		bool operator==(render_state const& o) const
 		{
-			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope)
+			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope)
 			    && (shader == o.shader);
 		}
-		/** Whether it changes the depth test, depth write, culling or depth bias (and not just the shader). */
+		/** Whether it changes the depth test, depth write, culling, depth bias or fill (and not just the shader). */
 		bool sets_depth() const
 		{
-			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0);
+			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0) || (fill >= 0);
 		}
 	};
 	/** The number of a render state (the same for equal states), 0 for the one that sets nothing. */

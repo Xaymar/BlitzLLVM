@@ -56,6 +56,10 @@ Const BB_CULL_NONE = 0              ; Both sides are drawn, like EntityFX 16
 Const BB_CULL_BACK = 1              ; The faces that turn away from the camera are left out: the default
 Const BB_CULL_FRONT = 2             ; The faces that turn toward the camera are left out (outline hulls, inside-out volumes)
 
+; The modes of SetEntityFill and SetBrushFill.
+Const BB_FILL_SOLID = 0             ; The faces are filled: the default
+Const BB_FILL_WIRE = 1              ; Only the edges of the triangles are drawn, like WireFrame 1 for one entity
+
 ; The types of CreateLight.
 Const BB_LIGHT_DIRECTIONAL = 1
 Const BB_LIGHT_POINT = 2
