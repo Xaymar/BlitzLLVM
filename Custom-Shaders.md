@@ -112,7 +112,21 @@ float4 bb_user_fragment(BB_FragmentData f)
 
 The slots are the places of the brush textures: slot 0 is the texture of [EntityTexture](EntityTexture) or [BrushTexture](BrushTexture) with index 0, slot 1 the one with index 1, and so on. A slot the shader has a texture for takes the place of the brush texture there; a slot it has none for reads the brush texture, so a shader can also be used with the textures of each entity. `bb_default_fragment` draws the textures of the slots as the brush textures (with their [TextureBlend](TextureBlend)).
 
-`uv` goes from 0 to 1 over the texture; [ScaleTexture](ScaleTexture), [PositionTexture](PositionTexture) and the place of a texture in an atlas apply, and the sampler is the texture's own ([SetTextureSampler](SetTextureSampler)). The vertex function has no textures: `bb_sample` there gives 0. Cube maps and 3D textures are read as plain 2D textures for now.
+`uv` goes from 0 to 1 over the texture; [ScaleTexture](ScaleTexture), [PositionTexture](PositionTexture) and the place of a texture in an atlas apply, and the sampler is the texture's own ([SetTextureSampler](SetTextureSampler)). The vertex function can read textures too, for example to move vertices by a height map; it has no pixels, so `bb_sample` there reads the full size of the texture, like `bb_sample_lod` with level 0.
+
+A slot with a cube map ([CreateTexture](CreateTexture) flag 128) is named with `BB_TEXTURECUBE_USER(name, slot)` and read by a direction with `bb_sample_cube(name, direction)` or `bb_sample_cube_lod(name, direction, level)`, for example a reflection:
+
+```hlsl
+BB_TEXTURECUBE_USER(sky, 1)
+
+float4 bb_user_fragment(BB_FragmentData f)
+{
+    float3 r = reflect(normalize(f.world), f.normal);
+    return float4(bb_sample_cube(sky, r).xyz, 1.0);
+}
+```
+
+3D textures are not there yet.
 
 Blending, the depth test and depth writes, culling and the stencil of the entity, the brush and the camera still apply to what a shader draws.
 
@@ -122,4 +136,4 @@ The shader is compiled when it is made, so a mistake shows at once: [ShaderError
 
 ## Not there yet
 
-Cube map and 3D textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
+3D textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
