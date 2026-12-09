@@ -371,7 +371,7 @@ End Function
 ; --- const_order ---
 ; A Const is known everywhere in the program, no matter where it is declared, like in the original where all Consts are known
 ; before the first statement is compiled.
-Global sized_const_order = EARLY_const_order + 1
+Global sized_const_order
 Global table_const_order[TABLE_SIZE_const_order]
 Function ReadEarly()
 	Return EARLY_const_order
@@ -394,6 +394,7 @@ Function Test_const_order()
 	Check "Const chain in any order", CHAIN_A_const_order, 13
 
 	; A Global made from a Const that comes later gets its value.
+	sized_const_order = EARLY_const_order + 1
 	Check "Global made from a later Const", sized_const_order, 43
 
 	; An array whose size is a later Const.
@@ -410,7 +411,7 @@ Type Thing_field_default
 	Field plain%, other.Thing_field_default = Null
 	Field list[3], after% = 1 + 2 * 3
 End Type
-Global failures_field_default = 0
+Global failures_field_default
 Function Check_field_default(name$, ok)
 	If Not ok Then
 		failures_field_default = failures_field_default + 1
@@ -420,6 +421,9 @@ End Function
 
 Function Test_field_default()
 	Section "language_field_default"
+	failures_field_default = 0
+
+
 	Local t.Thing_field_default = New Thing_field_default
 	Check_field_default("int field", t\count = 0)
 	Check_field_default("float field", t\speed = 0.0)
@@ -435,7 +439,7 @@ End Function
 
 ; --- float_aliases ---
 ; Single, Float32, Real and Real32 are other names of Float: They work everywhere Float does, and mix with it freely.
-Global g_Single_float_aliases:Single = 2.25
+Global g_Single_float_aliases:Single
 Const c_Single_float_aliases:Single = 0.5
 Dim a_Single_float_aliases:Single(2)
 Function Ret_Single:Single()
@@ -459,6 +463,7 @@ End Type
 
 Function Test_float_aliases()
 	Section "language_float_aliases"
+	g_Single_float_aliases = 2.25
 	Dim a_Single_float_aliases:Single(2)
 
 
@@ -514,7 +519,7 @@ Function PickSpaced(n)
 	If n = 1 Then r = 1 Else If n = 2 Then r = 2 Else r = 3
 	Return r
 End Function
-Global a_if_elseif_line = 0, b_if_elseif_line = 0
+Global a_if_elseif_line, b_if_elseif_line
 Function Nested(x, y)
 	Local r = 0
 	If x Then If y Then r = 1 ElseIf x = 2 Then r = 2 Else r = 3
@@ -537,6 +542,8 @@ Function Test_if_elseif_line()
 	Check "Else If on a line, Else", PickSpaced(3), 3
 
 	; Several statements behind an ElseIf, and ':' in front of them.
+	a_if_elseif_line = 0
+	b_if_elseif_line = 0
 	n = 2
 	If n = 1 Then a_if_elseif_line = 1 : b_if_elseif_line = 1 ElseIf n = 2 Then a_if_elseif_line = 2 : b_if_elseif_line = 2 Else a_if_elseif_line = 3 : b_if_elseif_line = 3
 	Check "Statements behind ElseIf, first", a_if_elseif_line, 2
@@ -561,8 +568,8 @@ End Type
 Type Parent
 	Field child.Child
 End Type
-Global root_object_field_call.Parent = New Parent
-Global failures_object_field_call = 0
+Global root_object_field_call.Parent
+Global failures_object_field_call
 Function Check_object_field_call(name$, ok)
 	If Not ok Then
 		failures_object_field_call = failures_object_field_call + 1
@@ -584,6 +591,12 @@ End Function
 
 Function Test_object_field_call()
 	Section "language_object_field_call"
+	root_object_field_call = New Parent
+	failures_object_field_call = 0
+
+
+
+
 	root_object_field_call\child = New Child
 	root_object_field_call\child\name = Text_object_field_call(5)
 	root_object_field_call\child\number = Number(root_object_field_call\child\number)
@@ -686,7 +699,7 @@ Type Node
 End Type
 Dim slots_object_refs.Node(3)
 Global shared_object_refs.Node
-Global failures_object_refs = 0
+Global failures_object_refs
 Function Check_object_refs(name$, ok)
 	If Not ok Then
 		failures_object_refs = failures_object_refs + 1
@@ -711,6 +724,7 @@ Function Test_object_refs()
 	Section "language_object_refs"
 	Dim slots_object_refs.Node(3)
 
+	failures_object_refs = 0
 
 
 
@@ -749,7 +763,7 @@ End Function
 Type MyType
 	Field a
 End Type
-Global failures_object_return = 0
+Global failures_object_return
 Function Check_object_return(name$, ok)
 	If Not ok Then
 		failures_object_return = failures_object_return + 1
@@ -770,6 +784,11 @@ End Function
 
 Function Test_object_return()
 	Section "language_object_return"
+	failures_object_return = 0
+
+
+
+
 	Local c.MyType = Make_object_return()
 	Check_object_return("deleted object comes back as Null", c = Null)
 	Make_object_return()
@@ -901,7 +920,7 @@ Type Box_parameter_modes
 	Field n:Int32
 	Field s:String
 End Type
-Global g_Count_parameter_modes:Int32 = 5
+Global g_Count_parameter_modes:Int32
 Dim grid_parameter_modes:Int32(3)
 Function Plain(a:Int32)
 	a = a + 100
@@ -984,6 +1003,7 @@ End Function
 
 Function Test_parameter_modes()
 	Section "language_parameter_modes"
+	g_Count_parameter_modes = 5
 	Dim grid_parameter_modes:Int32(3)
 
 
@@ -1302,7 +1322,7 @@ Type Holder
 	Field list$[3]
 	Field number
 End Type
-Global kept_strings$ = "global"
+Global kept_strings$
 Dim words_strings$(4)
 Function Shout$(text$)
 	text = Upper$(text) + "!"
@@ -1325,6 +1345,7 @@ End Function
 
 Function Test_strings()
 	Section "language_strings"
+	kept_strings = "global"
 	Dim words_strings$(4)
 
 	; A function gets a copy: changing it does not change what the caller has.
@@ -1596,7 +1617,7 @@ End Function
 Type Box_types
 	Field tag%
 End Type
-Global g_Byte_types:Byte = -100
+Global g_Byte_types:Byte
 Function Ret_Byte:Byte()
 	Return -100
 End Function
@@ -1613,7 +1634,7 @@ End Function
 Type T_Byte
 	Field f:Byte
 End Type
-Global g_UByte_types:UByte = 200
+Global g_UByte_types:UByte
 Function Ret_UByte:UByte()
 	Return 200
 End Function
@@ -1630,7 +1651,7 @@ End Function
 Type T_UByte
 	Field f:UByte
 End Type
-Global g_Short_types:Short = -30000
+Global g_Short_types:Short
 Function Ret_Short:Short()
 	Return -30000
 End Function
@@ -1647,7 +1668,7 @@ End Function
 Type T_Short
 	Field f:Short
 End Type
-Global g_UShort_types:UShort = 60000
+Global g_UShort_types:UShort
 Function Ret_UShort:UShort()
 	Return 60000
 End Function
@@ -1664,7 +1685,7 @@ End Function
 Type T_UShort
 	Field f:UShort
 End Type
-Global g_Int_types:Int = -2000000000
+Global g_Int_types:Int
 Function Ret_Int:Int()
 	Return -2000000000
 End Function
@@ -1681,7 +1702,7 @@ End Function
 Type T_Int
 	Field f:Int
 End Type
-Global g_UInt_types:UInt = 4000000000u
+Global g_UInt_types:UInt
 Function Ret_UInt:UInt()
 	Return 4000000000u
 End Function
@@ -1698,7 +1719,7 @@ End Function
 Type T_UInt
 	Field f:UInt
 End Type
-Global g_Long_types:Long = -9000000000000000000i64
+Global g_Long_types:Long
 Function Ret_Long:Long()
 	Return -9000000000000000000i64
 End Function
@@ -1715,7 +1736,7 @@ End Function
 Type T_Long
 	Field f:Long
 End Type
-Global g_ULong_types:ULong = 18000000000000000000u
+Global g_ULong_types:ULong
 Function Ret_ULong:ULong()
 	Return 18000000000000000000u
 End Function
@@ -1732,7 +1753,7 @@ End Function
 Type T_ULong
 	Field f:ULong
 End Type
-Global g_Half_types:Half = 1.5
+Global g_Half_types:Half
 Function Ret_Half:Half()
 	Return 1.5
 End Function
@@ -1749,7 +1770,7 @@ End Function
 Type T_Half
 	Field f:Half
 End Type
-Global g_Float_types:Float = 2.25
+Global g_Float_types:Float
 Function Ret_Float:Float()
 	Return 2.25
 End Function
@@ -1766,7 +1787,7 @@ End Function
 Type T_Float
 	Field f:Float
 End Type
-Global g_Double_types:Double = 0.1
+Global g_Double_types:Double
 Function Ret_Double:Double()
 	Return 0.1
 End Function
@@ -1783,7 +1804,7 @@ End Function
 Type T_Double
 	Field f:Double
 End Type
-Global g_String_types:String = "text"
+Global g_String_types:String
 Function Ret_String:String()
 	Return "text"
 End Function
@@ -1815,11 +1836,11 @@ Function DefH:Half(x:Half = 0.5)
 	Return x * 3
 End Function
 Const KU_types:UInt = 4000000000u
-Global gs_types% = -7
-Global gl_types%% = -9000000000i64
-Global gf_types# = 1.5
-Global gd_types## = 0.1
-Global gt_types$ = "short"
+Global gs_types%
+Global gl_types%%
+Global gf_types#
+Global gd_types##
+Global gt_types$
 Function RetS%(a%)
 	Return a + 1
 End Function
@@ -1847,10 +1868,35 @@ Function Same.Box_types(b.Box_types)
 	Local l.Box_types = b
 	Return l
 End Function
-Global gbox_types.Box_types = MakeBox(5)
+Global gbox_types.Box_types
 
 Function Test_types()
 	Section "language_types"
+	g_Byte_types = -100
+
+	g_UByte_types = 200
+
+	g_Short_types = -30000
+
+	g_UShort_types = 60000
+
+	g_Int_types = -2000000000
+
+	g_UInt_types = 4000000000u
+
+	g_Long_types = -9000000000000000000i64
+
+	g_ULong_types = 18000000000000000000u
+
+	g_Half_types = 1.5
+
+	g_Float_types = 2.25
+
+	g_Double_types = 0.1
+
+	g_String_types = "text"
+
+
 	Local o.Box_types
 	; Byte
 	CheckS "Byte return", Str(Ret_Byte()), "-100"
@@ -2037,6 +2083,11 @@ Function Test_types()
 
 
 	; The short form of the types that have one.
+	gs_types = -7
+	gl_types = -9000000000i64
+	gf_types = 1.5
+	gd_types = 0.1
+	gt_types = "short"
 	Check "short %", RetS(gs_types), -6
 	CheckS "short %%", Str(RetL(gl_types)), "-18000000000"
 	Check "short #", RetF(gf_types), 3
@@ -2044,6 +2095,7 @@ Function Test_types()
 	CheckS "short $", RetT(gt_types), "short!"
 
 	; Custom types
+	gbox_types = MakeBox(5)
 	Check "Type return", MakeBox(3)\tag, 3
 	Check "Type parameter", TagOf(gbox_types), 5
 	Check "Type global", gbox_types\tag, 5
@@ -2073,7 +2125,7 @@ Type Body
 	Field position:FloatVector3
 	Field rotation:FloatMatrix3x3
 End Type
-Global origin_vectors:FloatVector3 = FloatVector3(1, 1, 1)
+Global origin_vectors:FloatVector3
 Function Shift:Void(by:FloatVector3)
 	origin_vectors = origin_vectors + by
 End Function
@@ -2206,6 +2258,7 @@ Function Test_vectors()
 
 	; Fields and globals.
 
+	origin_vectors = FloatVector3(1, 1, 1)
 	Local bd.Body = New Body
 	bd\position = FloatVector3(1, 2, 3)
 	bd\position\y = 20
