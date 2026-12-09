@@ -1,35 +1,76 @@
 name: Nightly
 
 on:
-  push:
-    branches: [root]
-    paths:
-      # Only what changes the binaries. Documentation, the wiki, the tests and the tools do not.
-      - 'code_compiler/**'
-      - 'code_runtime/**'
-      - 'cmake/**'
-      - 'third_party/**'
-      # Stranded II is a game for the benchmarks and the tests, not a part of the binaries.
-      - '!third_party/Stranded2/**'
-      - 'CMakeLists.txt'
-      - 'CMakePresets.json'
-      - '.gitmodules'
-      - 'LICENSE.adoc'
-      - '.github/scripts/check-licenses.sh'
-      - '.github/scripts/nightly-notes.sh'
-      - '.github/scripts/download_table.py'
-      - '.github/workflows/nightly.yml'
-      - '.github/workflows/build-platforms.yml'
-  # By hand, for a commit that no push built (one that only changed documentation), so that it can be released. Only a run on
-  # root replaces the nightly release.
+  # Once a day at 00:00 UTC (the version is the UTC date of the commit). GitHub starts scheduled runs late when it is busy, often by a few
+  # minutes and sometimes by more. The run only builds when root changed something that goes into the binaries since the last nightly
+  # (the job 'changes').
+  schedule:
+    - cron: '0 0 * * *'
+  # By hand, for a commit that no nightly built (one that only changed documentation), so that it can be released. Only a run on
+  # root replaces the nightly release. A run by hand always builds.
   workflow_dispatch:
 
 concurrency:
   group: nightly
-  cancel-in-progress: true
+  # A run by hand while the scheduled one builds waits for it instead of throwing it away.
+  cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Changes since the last nightly
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - name: Compare root with the commit of the last nightly
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          BUILD=true
+          # The release title ends with the short hash of the commit it was built from: "Nightly <version> (<hash>)".
+          LAST="$(gh api "repos/$GH_REPO/releases/tags/nightly" --jq .name 2>/dev/null | sed -n 's/.*(\([0-9a-f]\{7,\}\))$/\1/p')"
+          if [ "$EVENT" = schedule ] && [ -n "$LAST" ]; then
+            # Only what changes the binaries counts. Documentation, the wiki, the tests and the tools do not; Stranded II is a game
+            # for the benchmarks and the tests. No answer from the API (or more files than it lists) builds.
+            if FILES="$(gh api "repos/$GH_REPO/compare/$LAST...$GITHUB_SHA" --jq 'if (.files | length) >= 300 then "many" else .files[].filename end')"; then
+              if ! printf '%s\n' "$FILES" | python3 -c '
+          import fnmatch, sys
+          PATTERNS = [
+            "code_compiler/**",
+            "code_runtime/**",
+            "cmake/**",
+            "third_party/**",
+            "CMakeLists.txt",
+            "CMakePresets.json",
+            ".gitmodules",
+            "LICENSE.adoc",
+            ".github/scripts/check-licenses.sh",
+            ".github/scripts/nightly-notes.sh",
+            ".github/scripts/download_table.py",
+            ".github/workflows/nightly.yml",
+            ".github/workflows/build-platforms.yml",
+          ]
+          files = [f for f in sys.stdin.read().split() if f]
+          def binary(f):
+              if f == "many": return True
+              if f.startswith("third_party/Stranded2/"): return False
+              return any(f == p or fnmatch.fnmatch(f, p) or (p.endswith("/**") and f.startswith(p[:-2])) for p in PATTERNS)
+          sys.exit(0 if any(binary(f) for f in files) else 1)
+          '; then
+                BUILD=false
+                echo "Nothing that goes into the binaries changed since $LAST." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "Last nightly: ${LAST:-none}, build: $BUILD"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     # The packaging jobs delete the installs that they merge (actions: write), so they are not listed with the results.
     permissions:
       contents: read

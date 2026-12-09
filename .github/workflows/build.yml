@@ -210,8 +210,8 @@ jobs:
   build-macos:
     name: macOS
     needs: changes
-    # Not on pushes to root: Nightly builds macOS for the same commit, and macOS runners are scarce (GitHub often has none for them),
-    # so a merge does not ask for two of them. The pull request already built and tested macOS.
+    # Not on pushes to root: macOS runners are scarce (GitHub often has none for them), the pull request already built and tested
+    # macOS, and Nightly builds it once a day from root.
     if: github.event_name != 'push' && (needs.changes.outputs.mode == 'all' || (needs.changes.outputs.mode != 'none' && needs.changes.outputs.packages == 'true'))
     permissions:
       contents: read
