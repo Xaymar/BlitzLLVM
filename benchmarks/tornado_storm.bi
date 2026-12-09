@@ -124,6 +124,8 @@ Global DebMesh, DebSurf, DebCount, BitMesh, BitSurf, BitCount
 Dim DebA#(0), DebR#(0), DebH#(0), DebUp#(0), DebSize#(0)
 ; The funnel cloud: soft quads that fill the funnel from the ground to the cloud base, in the tilted frame of the funnel.
 Const FUN_HEIGHT# = 168
+; How much nearer to the camera than the foot of the funnel the mesh of the funnel cloud is (the dust twice that), so they are drawn after it.
+Const TOR_NEAR# = 2
 Global FunMesh, FunSurf, FunCount
 Dim FunA#(0), FunT#(0), FunOff#(0), FunUp#(0), FunSize#(0)
 Global TorSkirt.JourneyPs
@@ -189,6 +191,10 @@ Function TorCreateLook(cam)
 	DebSurf = GetSurface(DebMesh, 1)
 	BitMesh = TorQuadMesh(BitCount, 0, 0)
 	BitSurf = GetSurface(BitMesh, 1)
+	; See-through meshes are drawn from far to near by where the entity is, not by where their quads are, so the dust goes with the
+	; tornado (see TorUpdateLook), not left at 0, 0, 0, where it was drawn behind the funnel or over it by how far the camera was from there.
+	EntityParent DebMesh, TorPivot, False
+	EntityParent BitMesh, TorPivot, False
 	For i = 0 To DebCount + BitCount - 1
 		TorSpawn i, BenchRnd(0, 140)
 		If i < DebCount Then DebSize(i) = BenchRnd(2.5, 7) Else DebSize(i) = BenchRnd(0.08, 0.3)
@@ -270,6 +276,22 @@ Function TorUpdateLook(cam, dt#)
 	For k = 0 To FUNNEL_LAYERS - 1
 		ScaleEntity FunnelMesh(k), TorS, 1, TorS
 	Next
+	; The funnel cloud is drawn over the funnel layers, which sit at the foot of the funnel, and the dust (around the foot, outside of
+	; both) over the funnel cloud: their meshes sit TOR_NEAR and twice that closer to the camera than the foot, so they are always the
+	; nearer ones in that order, and their quads are written around those points.
+	TFormPoint 0, 0, 0, cam, TorPivot
+	dx# = TFormedX() : dy# = TFormedY() : dz# = TFormedZ()
+	d# = Sqr(dx * dx + dy * dy + dz * dz)
+	If d > 0 Then d = TOR_NEAR * 2 / d
+	dox# = dx * d : doy# = dy * d : doz# = dz * d
+	PositionEntity DebMesh, dox, doy, doz
+	PositionEntity BitMesh, dox, doy, doz
+	TFormPoint 0, 0, 0, cam, TorTilt
+	dx = TFormedX() : dy = TFormedY() : dz = TFormedZ()
+	d = Sqr(dx * dx + dy * dy + dz * dz)
+	If d > 0 Then d = TOR_NEAR / d
+	fox# = dx * d : foy# = dy * d : foz# = dz * d
+	PositionEntity FunMesh, fox, foy, foz
 	TFormVector 1, 0, 0, cam, 0
 	rx# = TFormedX() : ry# = TFormedY() : rz# = TFormedZ()
 	TFormVector 0, 1, 0, cam, 0
@@ -291,9 +313,9 @@ Function TorUpdateLook(cam, dt#)
 		If DebH(i) > top Or DebR(i) > rc * 4 Then TorSpawn i, BenchRnd(0, 4)
 		; Wider funnel higher up: the particles follow its shape.
 		flare# = 1 + (DebH(i) / 160.0) * (DebH(i) / 160.0) * 1.2
-		x# = TorX + Cos(DebA(i)) * DebR(i) * flare * TorS
-		z# = TorZ + Sin(DebA(i)) * DebR(i) * flare * TorS
-		y# = DebH(i) + TorGY
+		x# = Cos(DebA(i)) * DebR(i) * flare * TorS - dox
+		z# = Sin(DebA(i)) * DebR(i) * flare * TorS - doz
+		y# = DebH(i) - doy
 		s# = DebSize(i)
 		If i < DebCount Then
 			surf = DebSurf : v = i * 4
@@ -318,7 +340,7 @@ Function TorUpdateLook(cam, dt#)
 		rad# = (rc * 0.4 + rc * 3.3 * t * t * t) * FunOff(i)
 		a# = FunA(i) + dt * w / (0.6 + 1.6 * t) / (0.3 + FunOff(i))
 		FunA(i) = a
-		x# = Cos(a) * rad * TorS : z# = Sin(a) * rad * TorS : y# = t * FUN_HEIGHT
+		x# = Cos(a) * rad * TorS - fox : z# = Sin(a) * rad * TorS - foz : y# = t * FUN_HEIGHT - foy
 		; Small at the ground, large and soft under the cloud base, fading in and out at both ends.
 		s# = FunSize(i) * (2.5 + 14 * t)
 		If t < 0.05 Then s = s * t / 0.05
