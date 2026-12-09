@@ -252,28 +252,30 @@ float4 bb_default_fragment(BB_FragmentData f)
 	// TextureBlend 6 and 7 (a normal map in tangent space; 6 has green pointing up in the picture, as in glTF, 7 down, as in Direct3D): the
 	// normal that the lights see is the one of the map, turned into the world with the directions in which U and V grow on the surface.
 	// Those come from how the world position and the texture coordinates change from one pixel to the next, so meshes need no tangents.
-	// They are worked out outside of the branch of the lights, where all pixels of a quad take part. The bent normal is also the one that
-	// the sphere maps and cube maps of the layers after the first reflect with (#1055), so the bumps break up the reflection as well. A dot3
-	// texture (TextureBlend 4) bends the normal the same way, read as a normal map with green up.
+	// The bent normal is also the one that the sphere maps and cube maps of the layers after the first reflect with (#1055), so the bumps
+	// break up the reflection as well. A dot3 texture (TextureBlend 4) bends the normal the same way, read as a normal map with green up.
 	float nm_w          = mask.w - step(15.5, mask.w) * 16.0;
 	float nm_code       = floor(nm_w * 0.5);
 	float is_normal_map = step(5.5, nm_code);
 	float is_dot3       = bb_is_code(nm_code, 3.0);
 	float green_sign    = step(6.5, nm_code) * 2.0 - 1.0;
-	float3 dp1   = ddx(world);
-	float3 dp2   = ddy(world);
-	float2 du1   = ddx(uv);
-	float2 du2   = ddy(uv);
-	float  d_det = du1.x * du2.y - du2.x * du1.y;
-	float  d_ok  = step(1e-16, abs(d_det));
-	float  d_inv = 1.0 / (d_det + (1.0 - d_ok));
-	float3 raw_t = (dp1 * du2.y - dp2 * du1.y) * d_inv;
-	float3 raw_b = (dp2 * du1.x - dp1 * du2.x) * d_inv;
-	float3 smooth_unit = unit;
-	float3 map         = t.xyz * 2.0 - float3(1.0, 1.0, 1.0);
-	float3 bent        = bb_flatten(raw_t, smooth_unit) * map.x + bb_flatten(raw_b, smooth_unit) * (map.y * green_sign) + smooth_unit * map.z;
-	bent               = bent * (1.0 / max(length(bent), 1e-6));
-	float3 bent_unit   = smooth_unit + (bent - smooth_unit) * (is_normal_map + is_dot3);
+	// Only the draws that have a normal map work it out: that is the same for the whole draw (so all pixels of a quad take part in the
+	// derivatives together), and the others skip it.
+	float3 bent_unit = unit;
+	if (is_normal_map + is_dot3 > 0.5) {
+		float3 dp1   = ddx(world);
+		float3 dp2   = ddy(world);
+		float2 du1   = ddx(uv);
+		float2 du2   = ddy(uv);
+		float  d_det = du1.x * du2.y - du2.x * du1.y;
+		float  d_ok  = step(1e-16, abs(d_det));
+		float  d_inv = 1.0 / (d_det + (1.0 - d_ok));
+		float3 raw_t = (dp1 * du2.y - dp2 * du1.y) * d_inv;
+		float3 raw_b = (dp2 * du1.x - dp1 * du2.x) * d_inv;
+		float3 map   = t.xyz * 2.0 - float3(1.0, 1.0, 1.0);
+		float3 bent  = bb_flatten(raw_t, unit) * map.x + bb_flatten(raw_b, unit) * (map.y * green_sign) + unit * map.z;
+		bent_unit    = bent * (1.0 / max(length(bent), 1e-6));
+	}
 
 	// EntityLighting 1: the lights are applied here instead of in the vertex shader, which left the color unlit (flat shaded entities
 	// are lit by their first vertex as before). The color is limited as the vertex shader does it.
@@ -300,26 +302,31 @@ float4 bb_default_fragment(BB_FragmentData f)
 	float4 result       = color * float4(t.xyz, t.w * (1.0 - same));
 
 	// TextureBlend of the first texture, as the stages of Direct3D 7 do it: the texture is the first argument and the color of the lighting
-	// the second. Each result is limited to what a color can be, as a stage is.
-	float3 col      = color.xyz;
-	float3 texel    = t.xyz;
-	float3 by_alpha = col + (texel - col) * t.w;
-	float3 added    = clamp(texel + col, lows, highs);
-	float  dotted   = clamp(dot(texel - float3(0.5, 0.5, 0.5), col - float3(0.5, 0.5, 0.5)) * 4.0, 0.0, 1.0);
-	float3 twice    = clamp(texel * col * 2.0, lows, highs);
-	float3 rgb      = result.xyz * bb_is_code(blend_code, 0.0);
-	rgb             = rgb + by_alpha * bb_is_code(blend_code, 1.0);
-	rgb             = rgb + added * bb_is_code(blend_code, 2.0);
-	rgb             = rgb + float3(dotted, dotted, dotted) * bb_is_code(blend_code, 3.0);
-	rgb             = rgb + twice * bb_is_code(blend_code, 4.0);
-	rgb             = rgb + col * bb_is_code(blend_code, 5.0);
-	rgb             = rgb + col * bb_is_code(blend_code, 6.0);
-	rgb             = rgb + col * bb_is_code(blend_code, 7.0);
-	// Without a texture the alpha of the color stays as it is, too. A normal map (6, 7) is not a color either: it only bent the normal of
-	// the lights. Dot3 is written to all four channels, the alpha as well.
-	float no_texture = bb_is_code(blend_code, 5.0) + bb_is_code(blend_code, 6.0) + bb_is_code(blend_code, 7.0);
-	float alpha      = result.w + (color.w - result.w) * no_texture;
-	alpha            = alpha + (dotted - alpha) * bb_is_code(blend_code, 3.0);
+	// the second. Each result is limited to what a color can be, as a stage is. The code is the same for the whole draw, so only its own
+	// branch runs.
+	float3 col   = color.xyz;
+	float3 texel = t.xyz;
+	float3 rgb   = result.xyz;
+	float  alpha = result.w;
+	if (blend_code > 0.5) {
+		if (blend_code < 1.5) {
+			rgb = col + (texel - col) * t.w;
+		} else if (blend_code < 2.5) {
+			rgb = clamp(texel + col, lows, highs);
+		} else if (blend_code < 3.5) {
+			// Dot3 is written to all four channels, the alpha as well.
+			float dotted = clamp(dot(texel - float3(0.5, 0.5, 0.5), col - float3(0.5, 0.5, 0.5)) * 4.0, 0.0, 1.0);
+			rgb          = float3(dotted, dotted, dotted);
+			alpha        = dotted;
+		} else if (blend_code < 4.5) {
+			rgb = clamp(texel * col * 2.0, lows, highs);
+		} else {
+			// Without a texture the alpha of the color stays as it is, too. A normal map (6, 7) is not a color either: it only bent the
+			// normal of the lights.
+			rgb   = col;
+			alpha = color.w;
+		}
+	}
 
 	// The textures after the first: layers.x is the place of the first in the buffer of layers and layers.y how many there are.
 	if (bb_layers_on) {
@@ -397,14 +404,17 @@ BB_MAIN
 	// Fog, linear between the near and the far distance (x and y), if it is on (z), per pixel so that it also works for things that are much
 	// bigger than they look. Spherical fog (w) measures the distance to the camera instead of the depth along its view axis. The second
 	// value of the mask turns the fog off for what is drawn on top of what already has it.
-	float4 fog     = scene_fog[bb_view];
-	float span     = max(fog.y - fog.x, 1e-4);
-	float planar   = v_world.w;
-	float radial   = length(v_world.xyz - scene_eye[bb_view].xyz);
-	float fog_distance = planar + (radial - planar) * fog.w;
-	float amount   = clamp((fog_distance - fog.x) / span, 0.0, 1.0) * fog.z;
-	amount         = amount * (1.0 - mask.y);
-	rgb            = rgb + (scene_fog_color[bb_view].xyz - rgb) * amount;
+	// Both switches are the same for the whole draw, so what has no fog skips it.
+	float4 fog    = scene_fog[bb_view];
+	float  fogged = fog.z * (1.0 - mask.y);
+	if (fogged != 0.0) {
+		float span         = max(fog.y - fog.x, 1e-4);
+		float planar       = v_world.w;
+		float radial       = length(v_world.xyz - scene_eye[bb_view].xyz);
+		float fog_distance = planar + (radial - planar) * fog.w;
+		float amount       = clamp((fog_distance - fog.x) / span, 0.0, 1.0) * fogged;
+		rgb                = rgb + (scene_fog_color[bb_view].xyz - rgb) * amount;
+	}
 
 #if BB_OIT == 4
 	// What is behind the solid things is not drawn: the multisampled depth holds only the see-through fragments, so the depth of the scene
