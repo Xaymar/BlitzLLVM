@@ -454,9 +454,16 @@ namespace bb::gfx {
 			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 				surface().resized = true;
 				break;
-			case SDL_EVENT_WINDOW_HDR_STATE_CHANGED:
-				surface().resized = true; // AutoHDR: HDR was switched on or off, or the window moved to a display that differs; the swapchain follows.
+			case SDL_EVENT_WINDOW_HDR_STATE_CHANGED: {
+				// AutoHDR: the swapchain follows when HDR is switched on or off, or the window moved to a display that differs in that. SDL also
+				// sends this for every change of the headroom, which on macOS follows the brightness of the screen in steps of about 0.01: the
+				// levels are asked for every frame, so those need no new swapchain.
+				bool wanted = hdr_wanted(surface());
+				if (wanted != surface().chain.hdr) {
+					surface().resized = true;
+				}
 				break;
+			}
 			case SDL_EVENT_KEY_DOWN: {
 				if (!event.key.repeat) {
 					device_used(false, event.key.which);
