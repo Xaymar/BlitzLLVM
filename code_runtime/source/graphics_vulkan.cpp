@@ -1512,8 +1512,7 @@ namespace bb::gfx {
 		}
 		VkPhysicalDeviceProperties limits = {};
 		vkGetPhysicalDeviceProperties(vkd.physical, &limits);
-		g.can_view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views) &&
-			bb_env_bool("BLITZLLVM_VIEW_VIEWPORTS", true);
+		g.can_view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views);
 		enabled.multiViewport = g.can_view_viewports ? VK_TRUE : VK_FALSE;
 
 		// Timeline semaphores (every Vulkan 1.2 device has them): the handover of a picture to the thread of a window signals one.
