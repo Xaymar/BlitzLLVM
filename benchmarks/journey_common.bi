@@ -460,6 +460,7 @@ Type JourneyPs
 	Field alive
 	Field alpha#, fadein               ; alpha at its most (1), and fading in as well as out (False: only out)
 	Field warm                         ; haze: already filled the air around the camera once
+	Field cx#, cy#, cz#                ; where the mesh goes next frame: the middle of the particles that lived this frame
 End Type
 
 ; A system of cap particles that live life frames, size units big (growing by grow per frame), falling by gravity per frame squared.
@@ -538,6 +539,12 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 	TFormVector 0, 1, 0, cam, 0
 	ux# = TFormedX() : uy# = TFormedY() : uz# = TFormedZ()
 	surf = ps\surf
+	; See-through meshes are drawn from far to near by where the entity is, not by where its quads are. A mesh left at 0, 0, 0 was drawn
+	; in front of or behind the rest of the scene by how far the camera was from the middle of the world, so the mesh sits in the
+	; middle of its particles and the quads are written around it. It is last frame's middle, so it costs no second walk over them.
+	PositionEntity ps\mesh, ps\cx, ps\cy, ps\cz
+	ox# = ps\cx : oy# = ps\cy : oz# = ps\cz
+	sx# = 0 : sy# = 0 : sz# = 0
 	alive = 0
 	For n = 0 To ps\cap - 1
 		i = ps\base + n
@@ -550,6 +557,8 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 			age# = 1.0 - Float(JourneyPlife(i)) / ps\life
 			s# = ps\size + ps\grow * (ps\life - JourneyPlife(i))
 			x# = JourneyPx(i) : y# = JourneyPy(i) : z# = JourneyPz(i)
+			sx = sx + x : sy = sy + y : sz = sz + z
+			x = x - ox : y = y - oy : z = z - oz
 			VertexCoords surf, v, x - (rx - ux) * s, y - (ry - uy) * s, z - (rz - uz) * s
 			VertexCoords surf, v + 1, x + (rx + ux) * s, y + (ry + uy) * s, z + (rz + uz) * s
 			VertexCoords surf, v + 2, x + (rx - ux) * s, y + (ry - uy) * s, z + (rz - uz) * s
@@ -567,6 +576,7 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 		EndIf
 	Next
 	ps\alive = alive
+	If alive > 0 Then ps\cx = sx / alive : ps\cy = sy / alive : ps\cz = sz / alive
 	Return alive
 End Function
 
