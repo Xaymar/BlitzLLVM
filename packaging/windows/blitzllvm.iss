@@ -5,7 +5,7 @@
 ; Windows installer of BlitzLLVM, built with Inno Setup 6 (https://jrsoftware.org/isinfo.php) from the directory that
 ; "cmake --install build --prefix dist" produces:
 ;
-;   ISCC.exe /DAppVersion=2026.11.1.30475 /DSourceDir=C:\path\to\dist /DToolsDir=C:\path\to\tools /DOutputDir=C:\path\to\packages /DOutputName=blitzllvm-setup installer\blitzllvm.iss
+;   ISCC.exe /DAppVersion=2026.11.1.30475 /DSourceDir=C:\path\to\dist /DToolsDir=C:\path\to\tools /DOutputDir=C:\path\to\packages /DOutputName=blitzllvm-setup packaging\windows\blitzllvm.iss
 ;
 ; Defines: AppVersion (numeric A.B.C.D), SourceDir, ToolsDir, OutputDir (all absolute: relative paths are taken from this script), OutputName (without .exe).
 ;
@@ -57,7 +57,7 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ChangesEnvironment=yes
 UninstallDisplayName=BlitzLLVM
-SetupIconFile=..\media\windows\blitzllvm.ico
+SetupIconFile=..\..\media\windows\blitzllvm.ico
 UninstallDisplayIcon={app}\bin\blitzcc.exe
 ArchitecturesAllowed=x64compatible or arm64
 ArchitecturesInstallIn64BitMode=x64compatible or arm64
