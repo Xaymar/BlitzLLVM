@@ -20,7 +20,6 @@ extern "C" {
 //
 // Windows: a soft hint (SetThreadIdealProcessorEx), the scheduler may still move a thread when its CPU is busy. Default on.
 // Other systems: nothing is done (the Linux scheduler already places threads well, and macOS has no way to ask for a CPU).
-// BLITZLLVM_PIN_CORE0=0 turns it off. Read once at startup.
 
 /** The thread that runs the program calls this once at startup. */
 void bb_affinity_main(void);
