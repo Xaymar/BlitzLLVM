@@ -52,7 +52,8 @@ Non-goals:
 - Loading the original DLLs, or reproducing the original runtime's memory layout so that code which read `BBObj` fields keeps working.
 - Exposing the stack, return addresses or generated code bytes. BlitzPointer needed them; a compiler that knows what a function is
   does not.
-- Threads that may call graphics, sound, input, GUI or file commands. See "What threads may call" below.
+- Drawing from several threads at once in a defined order. Every command is valid on every thread (see "Every command works on every
+  thread"), but two threads that draw into the same frame get their drawing in the order the runtime received it.
 
 ## Only in modern mode
 
@@ -151,9 +152,9 @@ EnumWindows%( callback:Callback, lparam:Long ):"EnumWindows"
   return values already do, and a returned string is kept alive until the next call, as the original's userlibs required of C code.
   Objects, vectors passed by value, arrays, defaults and `Out`/`InOut` are compile errors.
 - Only an `Extern` function can be given to a `Callback` parameter or turned into an address with `FunctionPtr`.
-- A C library may call it on another thread (audio libraries do), and the compiler cannot know when. So an `Extern` function gets the
-  same compile-time checks as a `Thread` function: it may only call `Thread` functions and thread-safe built-ins. `Extern Function ...
-  Unsafe` lifts the checks like for thread functions, for callbacks that are known to run on the main thread (Windows message hooks).
+- A C library may call it on another thread (audio libraries do), and the compiler cannot know when. Every command works on every
+  thread (Part 3), so this needs no extra rules: on entry an `Extern` function sets up the thread's own runtime state if the thread has
+  none yet, like a thread function does, and a program with `Extern` functions counts as one that has threads.
 
 ## Part 2: pointers and raw memory (unsafe)
 
@@ -237,16 +238,22 @@ BlitzUtility and FastPointer used raw access to the type list for speed. BlitzLL
 compile to direct pointer walks with a deleted-object check, so I do not plan unsafe list access. If profiling of a real program shows
 the check matters, an `Unsafe` form of `For Each` that skips it is the place to add it.
 
-## Part 3: threads (safe by default)
+## Part 3: threads
 
 Xaymar's worry is that threads add a huge number of new ways to get a program wrong. Most of them come from two threads touching the
-same memory without a lock. The design therefore has two levels:
+same memory without a lock. Two decisions shape this part:
 
-1. **Isolated threads (safe).** A thread function can only see its own parameters and locals, constants, and data it is explicitly
-   given. The compiler enforces this. Threads talk through channels and shared banks with atomic commands. This is enough for the usual
-   uses: path finding, procedural generation, decompressing, physics of a custom system, AI evaluation, sorting.
-2. **Shared threads (unsafe).** A thread function marked `Unsafe` may create, delete and walk objects of types and use pointers. Locks and atomics are the
-   program's job, and the runtime makes its own state safe enough that the program, not the runtime, is what breaks.
+1. **Every command stays valid inside a thread (Xaymar, 9 Dec).** A thread function can do whatever the main program can: graphics,
+   sound, files, input, `New`, `Delete`, `For Each`. There is no list of forbidden commands to learn. The runtime makes each command safe
+   to call from any thread (see "Every command works on every thread").
+2. **References to objects are strong or weak (Xaymar, 9 Dec).** Another thread can `Delete` an object that this thread still uses. A
+   weak reference sees that as "Object does not exist." at its next use, and a strong reference keeps the object alive until it lets go
+   (see "Strong and weak references").
+
+What stays the program's job: two threads writing the same field or bank bytes without a lock get one of the two values. That is an
+accepted hazard, as long as no command of ours crashes or corrupts the runtime because of it (Xaymar, 3 Dec). `Global` and `Dim` are
+gone from functions in modern mode (2.1 deprecates them, 2.2 bans them), so every piece of state that two threads share was handed over
+explicitly: an argument, an object, a handle, a channel.
 
 ### Thread functions
 
@@ -268,14 +275,10 @@ Local b = CreateThread(CountPrimes, 500001, 1000000)
 Print WaitThread(a) + WaitThread(b)
 ```
 
-- `Thread Function` (written in front, decided by Xaymar 3 Dec) marks a function that runs on another thread, and every function
-  it calls must carry the same mark. The compiler checks what such a function does:
-  - **allowed:** parameters, locals, `Const`, fields of objects it was passed (see "Objects" below), strings, math, the number and
-    string built-ins, banks it was given, channels, atomics, `Millisecs`, `Delay`, and other `Thread` functions;
-  - **refused at compile time:** `New`, `Delete`, `First`/`Last`/`For Each` of a type (the list of a type is shared by the whole
-    program), `Read`/`Restore` (one data pointer for the program), and every built-in that is not marked thread-safe. `Global` and `Dim`
-    need no rule of their own: modern mode deprecates them inside of functions in 2.1 (a thread function that uses one is already an error) and bans them in
-    2.2. `Gosub` and leaving a function with `Goto` are already modern-mode errors.
+- `Thread Function` (written in front, decided by Xaymar 3 Dec) marks a function that can be started as a thread. The mark is not a
+  restriction: the body may use every command. It tells the compiler that the function's start has to copy its arguments and set up the
+  thread's own state (temporary strings, random numbers, the debug stack), and it shows a reader which functions run concurrently. A
+  thread function can call any other function.
 - `CreateThread(f, args...)` checks the arguments against `f` like a call, copies them, and gives a thread handle. Strings are copied,
   numbers and vectors are copied, banks pass their handle.
 - `WaitThread(t)` waits and gives the return value (0, `""` or `Null` for void functions), `ThreadDone(t)` asks without waiting,
@@ -292,19 +295,56 @@ A **job pool** is the cheaper form for many small tasks, and reuses the runtime'
 RunParallel(ProcessChunk, 0, chunks - 1)   ; calls ProcessChunk(i) for every i, on all cores, returns when all are done
 ```
 
-### What threads may call
+### Every command works on every thread
 
-`tests/suite/functions.txt` gets a column that marks a built-in as thread-safe, and the compiler uses it. The first set: math, string
-functions, conversions, bank peeks and pokes, `Millisecs`, `Microsecs`, `Delay`, `CreateBank`/`FreeBank`/`ResizeBank` (after the bank
-table is made safe, see below), and `ReadFile`/`ReadBytes`-style file reads on a stream the thread opened itself (a later step).
+Each part of the runtime gets one of three treatments, chosen by what it needs. `tests/suite/functions.txt` gets a column that records
+which one a built-in uses, so the choice is checked and documented per command:
 
-Not thread-safe and refused, now and probably always: everything graphics (2D, 3D, images, textures, fonts), sound, input, GUI and
-window commands, physics, `Print`/`Input`/`DebugLog` (`DebugLog` could become safe with a lock; it is useful). The renderer records
-commands into one list per frame and the window runs on its own thread already (#586); letting programs draw from several threads would
-need a command list per thread, which is a separate design if it is ever wanted.
+- **Already free of shared state:** math, strings, conversions, `Millisecs`, `Delay`, random numbers (one generator per thread, seeded
+  from the main one, so `SeedRnd` in the main thread still gives reproducible runs for a fixed number of threads). Nothing to do.
+- **A lock of the subsystem:** files and streams, banks, the type lists, the handle tables until #936, sound, physics, the scene
+  (entities, meshes, surfaces, textures, brushes). A call takes the lock of its subsystem for its own duration. Two threads that change
+  the same entity at once still race at the program's level (the last `PositionEntity` wins), but the runtime's own structures stay
+  whole. Long operations (`LoadMesh`, `UpdateWorld`, `RenderWorld`) hold the lock for their length, so threads that touch the scene while
+  the main thread renders wait for it; the documentation says so, and the async loading already in place keeps loading off that lock.
+- **Sent to the thread that owns it:** window, GUI and input commands go to the window thread (#586) as they already do, and the call
+  waits for the answer. Graphics state that is per thread in spirit (`SetBuffer`, `Color`, `Origin`, `Viewport`, the current font)
+  becomes per thread, so a thread that draws into an image does not change where the main program draws. Drawing into the back buffer
+  from another thread records into that thread's own command list, which `Flip` appends after the main thread's, in the order the
+  threads finished their part of the frame. The order between threads is not defined beyond that.
 
-In `-d` builds the runtime also checks the thread in those built-ins, which catches the cases the compiler cannot see (a userlib that
-calls back into Blitz, or an unsafe thread function).
+`Print`, `Write` and `DebugLog` write whole lines, never mixed. `Input` from two threads waits in turn. `End` from any thread ends the
+program (see the runtime changes below).
+
+Where a subsystem lock turns out to cost too much for programs without threads, the lock is only taken when the program has started a
+thread, the same switch as for holder counts.
+
+### Strong and weak references
+
+A thread that walks a list of `Type` objects while another thread deletes some of them must not crash. Today `Delete` already only marks
+an object and frees its memory when the last variable, field or element lets go of it. That is the basis; with threads, references split
+into two kinds:
+
+- **Weak** (the default for variables, fields, array elements and parameters): it keeps the object's memory, so reading it never touches
+  freed memory, but not the object itself. After another thread deletes the object, the next use through a weak reference is the runtime
+  error "Object does not exist.", in every build, as it is today within one thread.
+- **Strong**: it keeps the object alive. `Delete` from another thread while a strong reference is held unlinks nothing yet: it marks the
+  object as "to be deleted", and the deletion happens when the last strong reference lets go. Until then every thread still sees the
+  object, its fields and its place in the list.
+
+Where strong references come from:
+
+- `For Each` holds a strong reference to the element it stands on, so a loop never loses its current object to another thread, and
+  `Next` continues from it as today.
+- The arguments of `CreateThread` are strong for the thread's lifetime, so the object a thread was started for stays alive until the
+  thread ends.
+- A program can take one for a block of code: `Hold obj ... End Hold` (name open, question 11). Inside the block, `obj` cannot be
+  deleted by anyone; a `Delete obj` in another thread waits for the block to end, and a `Delete obj` inside the block itself is deferred
+  to its end.
+
+This is the same split #936 uses for handles: the runtime's list holds the object, variables hold weak references, and Free/Delete drops
+the strong side. With it, `Type` objects can be shared between threads after all; the planned `Struct` and `Class` types remain the
+cheaper choice for thread data, because they have no list to lock.
 
 ### Channels
 
@@ -354,10 +394,10 @@ The compiler warns about `LockMutex` without a matching `UnlockMutex` in the sam
   deadlock), without stopping the program;
 - threads still running at `End` are listed.
 
-### Shared (unsafe) thread functions
+### Pointers in threads
 
-`Thread Function Name() Unsafe` lifts the compile-time checks: objects of types, `New`, `Delete`, `For Each` and pointers are allowed. The runtime
-then needs to survive programs that use locks correctly, and must not corrupt itself when they do not. What that requires is below.
+`Unsafe` keeps its one meaning in threads: it allows pointers. A thread function with `Unsafe` can read and write raw memory, and the
+runtime makes no promise about what a racing pointer write does. Nothing else about threads needs `Unsafe`.
 
 ## What the runtime has to change
 
@@ -372,20 +412,18 @@ code.
   frees what it took out: racing stores lose one of the values, as racing number stores do, and nothing is freed twice. A read copies
   the string under the same rule (it takes a reference count on the copy, or reads under a short per-object lock; to be measured).
 - **Objects.** The holder count lives in `flags` and is changed with plain adds (`bb_object_hold`, `bb_object_drop` and the inline code
-  in `compiler_functions.cpp`). With threads it becomes an atomic add. The type lists (`first`, `last`, `next`, `prev`) and the handle
-  table get one lock per type; `New`, `Delete`, `Insert`, `Handle` and `Object` take it. `For Each` in an unsafe thread is only safe if
-  no other thread changes that type at the same time, which the program has to ensure; `-d` keeps a per-type "changes" counter and
-  stops the loop with a runtime error when another thread changed the list under it.
-- **Objects passed to isolated threads (decided, Xaymar 3 Dec).** The planned `Struct` and `Class` types carry no type list (no
-  `For Each`, `First`, `After`, `Before`), so they are what threads share: an isolated thread can be given instances of them, read and
-  write their fields, and keep them in locals. The reference counting planned for modern mode keeps an instance alive while any thread
-  holds it, and becomes atomic when the program has threads. Objects of the original's `Type` stay with the thread that made them,
-  because their list is shared by the whole program. Reads and writes of fields without a lock are a data race the program accepts; the
-  runtime only promises that its own commands do not crash on them (see strings above).
+  in `compiler_functions.cpp`). With threads it becomes an atomic add, and a second count for strong references joins it (in the same
+  word or the next one; to be measured). The type lists (`first`, `last`, `next`, `prev`) get one lock per type; `New`, `Delete`,
+  `Insert`, `First`, `Last`, `After`, `Before` and `For Each` stepping to the next element take it briefly. `Delete` with strong
+  references held only sets "to be deleted"; the last strong release does the unlinking and freeing of fields that `Delete` does today.
+  Clearing the string fields of a deleted object uses the same atomic exchange as string stores, so a thread reading a field at that
+  moment gets the old string or an empty one, never freed memory.
+- **`Struct` and `Class` (planned).** They carry no type list (no `For Each`, `First`, `After`, `Before`), so sharing them needs only the
+  atomic reference count of modern mode, no list lock. They remain the recommended way to hand data to threads (Xaymar, 3 Dec).
 - **Handles of built-in objects (#936, 2.2).** In modern mode, entities, images, streams, banks and the other handles become
   references to the object with a holder count and an alive flag, like Type objects, instead of numbers in a table. With that, a thread
-  can be given a handle like an object, and its holder count follows the same "program has threads" switch. Until then, isolated
-  threads take banks and streams as numbers, and the table locks below apply.
+  can be given a handle like an object, and its holder count follows the same "program has threads" switch. Until then, handles stay
+  numbers and their tables get the subsystem locks above.
 - **Banks.** `bb_banks` is a growing array; `CreateBank` in one thread can move it under another. It becomes a table of fixed chunks
   (addresses never move) with a lock for creation and freeing, so handles look up without a lock.
 - **Runtime errors.** `bb_runtime_error` on another thread stops the whole program with the message and the thread's name (and the
@@ -394,8 +432,8 @@ code.
   blocking wait, then the process ends. Threads are never killed while they hold a runtime lock.
 - **Debugger and profiler.** The debug stack used by `-d` for source lines becomes per thread; the profiler marks each thread.
 - **Allocator.** Already thread-safe with per-thread free lists (`memory.h`), nothing to do.
-- **Physics, async loading, the window thread** already run their own threads; nothing in them changes, and program threads never call
-  into them.
+- **Physics, async loading, the window thread** already run their own threads; program threads reach them through the same commands as
+  the main thread, under the subsystem locks above.
 
 ## Old userlib names
 
@@ -418,8 +456,9 @@ type checks. BlitzLLVM calls bank commands as plain native functions, which LLVM
 built with it (`-flto=thin`), and it still checks bounds on every access (`bb_bank_at`). So I expect Part 2 to help for tight loops over
 banks, and Part 1 to help where a `Select` dispatcher is the hot path, but less than in Blitz3D. I have not measured either. The first implementation PR of each part should come with a benchmark on a physical machine
 (per the project rules) comparing the pointer version against the plain Blitz version, so that the feature is only sold for what it
-gives. Threads are different: on an 8-core machine, isolated work that splits well gets close to the core count, which no pointer trick
-gives.
+gives. Threads are different: on an 8-core machine, work that splits well and does not wait on the same subsystem lock gets close to
+the core count, which no pointer trick gives. The subsystem locks cost something for every program that starts threads; the first
+threading PR measures a scene-heavy sample with and without a second thread on a physical machine.
 
 ## Implementation order
 
@@ -430,10 +469,13 @@ Each step is its own PR, after the current feature set is merged. Every step che
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
 3. Pointer types, `VarPtr`, `BankPtr`, `ObjectPtr`/`PtrObject`, `CreateMemory` and the other memory commands; `ObjectPtr` at the fields.
 4. `Extern` functions and `Callback` parameters in `.decls` files.
-5. Runtime: thread-local temporaries, chunked bank table, error path from other threads, thread-safe column in `functions.txt`.
-6. Isolated `Thread` functions, `CreateThread`/`WaitThread`, compile-time checks, per-thread random numbers.
-7. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
-8. Unsafe shared threads: atomic holder counts and type list locks behind the "program has threads" switch.
+5. Runtime: thread-local temporaries and per-thread graphics state, chunked bank table, error path from other threads, the column in
+   `functions.txt`.
+6. `Thread` functions, `CreateThread`/`WaitThread`/`FreeThread`, per-thread random numbers; subsystem locks and sending to the window
+   thread, so every command works on every thread.
+7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Hold ... End Hold`,
+   type list locks, atomic string stores.
+8. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
 
 Steps 1 to 4 and 5 to 8 are independent of each other.
@@ -444,11 +486,12 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
    `Delegate` (C#), `FunctionType`.
 2. ~~The fence~~: both `Unsafe` behind function headers and `Unsafe ... End Unsafe` blocks (Xaymar, 3 Dec).
 3. ~~`*` userlib parameters~~: a parity bug, fixed on its own in #938 (Xaymar, 3 Dec).
-4. ~~Callbacks into Blitz from C~~: only `Extern` functions, which follow the C ABI (Xaymar, 3 Dec). That they get the `Thread` rules
-   unless also `Unsafe` is my proposal.
+4. ~~Callbacks into Blitz from C~~: only `Extern` functions, which follow the C ABI (Xaymar, 3 Dec). Since every command works on every
+   thread (9 Dec), a callback from a foreign thread needs no extra rules; it is set up like a thread function on entry.
 5. ~~Spelling of thread functions~~: `Thread Function Name()` (Xaymar, 3 Dec).
-6. ~~Objects in isolated threads~~: through the planned `Struct` and `Class` types, which have no type list; unsynchronized access
-   is an accepted hazard as long as our own commands do not crash (Xaymar, 3 Dec).
+6. ~~Objects in threads~~: through the planned `Struct` and `Class` types, which have no type list; unsynchronized access
+   is an accepted hazard as long as our own commands do not crash (Xaymar, 3 Dec). Since 9 Dec `Type` objects work in threads too,
+   with strong and weak references.
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
    compatibility include remain.
 8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types end in `Ptr` or `Pointer`, objects are made with `Create...` and
@@ -458,3 +501,5 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 10. **Pointers to objects:** how to write the type of a pointer to the fields of a `Struct` or `Class` named `Item`. `ItemPtr` would
     clash with a type that is itself called `ItemPtr`; `Ptr(Item)` or `Item Ptr` avoid that. These pointers may also turn out unneeded
     once `Struct` and `Class` exist, since references to them can already be shared.
+11. **Taking a strong reference in code:** a block `Hold obj ... End Hold`, a variable kind (`Local Strong a.Item`), or both? The block
+    is harder to misuse (it cannot be forgotten), a variable can live longer than a block.
