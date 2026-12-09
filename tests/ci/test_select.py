@@ -69,7 +69,7 @@ class Selection(unittest.TestCase):
         self.assertIn("audio-output", selected)
         self.assertIn("suite-run-audio", selected)
         self.assertIn("suite-coverage", selected)  # no area: always runs
-        self.assertTrue("suite-run-blitz3d_world" in skipped)
+        self.assertTrue("suite-run-blitz3d_scene" in skipped)
         self.assertTrue("cli-run" in skipped)
         self.assertFalse("suite-run-audio" in skipped)
 
@@ -78,9 +78,9 @@ class Selection(unittest.TestCase):
         for n in selected:
             if n.startswith("suite-compile-"):
                 self.assertTrue(n.replace("-compile-", "-run-") in selected or "reject" in n or "pending" in n, n)
-        self.assertIn("suite-compile-blitz3d_meshes", selected)
-        self.assertIn("suite-run-blitz3d_meshes", selected)
-        self.assertIn("suite-debug-run-blitz3d_meshes", selected)
+        self.assertIn("suite-compile-blitz3d_scene", selected)
+        self.assertIn("suite-run-blitz3d_scene", selected)
+        self.assertIn("suite-debug-run-blitz3d_scene", selected)
         self.assertNotIn("suite-run-network", selected)
 
     def test_every_compile_and_run_pair_is_selected_together(self):
@@ -95,14 +95,14 @@ class Selection(unittest.TestCase):
         self.assertIn("format-check_diff", selected)
         self.assertIn("tidy-fix", selected)  # the tools are one area: they share code_tools
         self.assertTrue("cli-run" in skipped)
-        self.assertTrue("suite-run-blitz3d_world" in skipped)
+        self.assertTrue("suite-run-blitz3d_scene" in skipped)
 
     def test_changed_test_program_runs_only_itself(self):
-        selection, selected, _ = run("tests/suite/blitz3d_world.bb")
-        self.assertEqual(selection["suites"], ["blitz3d_world"])
-        self.assertIn("suite-run-blitz3d_world", selected)
-        self.assertIn("suite-debug-compile-blitz3d_world", selected)
-        self.assertNotIn("suite-run-blitz3d_meshes", selected)
+        selection, selected, _ = run("tests/suite/blitz3d_scene.bb")
+        self.assertEqual(selection["suites"], ["blitz3d_scene"])
+        self.assertIn("suite-run-blitz3d_scene", selected)
+        self.assertIn("suite-debug-compile-blitz3d_scene", selected)
+        self.assertNotIn("suite-run-blitz3d_textures", selected)
 
     def test_changed_failing_program_is_found_by_its_path(self):
         _, selected, _ = run("tests/suite/fail/runtimeerror.bb")
@@ -128,7 +128,7 @@ class Selection(unittest.TestCase):
         selection, selected, skipped = run("samples/games/rally/rally.bb")
         self.assertEqual(selection["areas"], ["samples"])
         self.assertIn("samples-compile-games-rally-rally", selected)
-        self.assertTrue("suite-run-blitz3d_world" in skipped)
+        self.assertTrue("suite-run-blitz3d_scene" in skipped)
         self.assertEqual(run("samples/games/rally/screenshot-race.png")[0]["mode"], "none")
 
     def test_every_suite_program_has_an_area(self):
