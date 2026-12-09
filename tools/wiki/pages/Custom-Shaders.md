@@ -93,10 +93,33 @@ The types are `float`, `float2`, `float3`, `float4`, `int`, `int2`, `int3`, `int
 
 A matrix is set a row at a time, the rows that `BB_MUL(m, v)` uses: value i of the result is the dot product of row i and `v`.
 
+## Textures of a shader
+
+A shader names up to 8 texture slots (0 to 7) with `BB_TEXTURE2D_USER(name, slot)` and reads them in the fragment function with `bb_sample(name, uv)`, or `bb_sample_lod(name, uv, level)` for one level of detail:
+
+```hlsl
+BB_TEXTURE2D_USER(albedo, 0)
+BB_TEXTURE2D_USER(dirt, 1)
+
+float4 bb_user_fragment(BB_FragmentData f)
+{
+    float4 c = bb_sample(albedo, f.uv0) * bb_sample(dirt, f.uv1);
+    return float4(c.xyz * f.color.xyz, c.w);
+}
+```
+
+[SetShaderTexture](SetShaderTexture) gives a slot its texture (and frame): on the shader the default, on a shader instance its own, so a hundred crates can be one shader with a few instances of different wood. [ClearShaderTexture](ClearShaderTexture) takes it back, and [GetShaderTexture](GetShaderTexture) reads it. Draws with different textures are separate calls, like entities with different brush textures.
+
+The slots are the places of the brush textures: slot 0 is the texture of [EntityTexture](EntityTexture) or [BrushTexture](BrushTexture) with index 0, slot 1 the one with index 1, and so on. A slot the shader has a texture for takes the place of the brush texture there; a slot it has none for reads the brush texture, so a shader can also be used with the textures of each entity. `bb_default_fragment` draws the textures of the slots as the brush textures (with their [TextureBlend](TextureBlend)).
+
+`uv` goes from 0 to 1 over the texture; [ScaleTexture](ScaleTexture), [PositionTexture](PositionTexture) and the place of a texture in an atlas apply, and the sampler is the texture's own ([SetTextureSampler](SetTextureSampler)). The vertex function has no textures: `bb_sample` there gives 0. Cube maps and 3D textures are read as plain 2D textures for now.
+
+Blending, the depth test and depth writes, culling and the stencil of the entity, the brush and the camera still apply to what a shader draws.
+
 ## When a shader is compiled
 
 The shader is compiled when it is made, so a mistake shows at once: [ShaderError$](ShaderError) has the messages of the compiler, with the lines of the shader's own code. In a debug build that is a runtime error. The versions for other settings (order-independent transparency, texture layers, blend modes, wireframe) are compiled the first time something is drawn with them, and kept in the shader cache, so the next start of the program is quick. [PreloadShader](PreloadShader) `shader` makes them before that, for example on a loading screen, so the first frames do not stutter: the versions of the current settings, and with `all` 1 also those of the other kinds of order-independent transparency.
 
 ## Not there yet
 
-Textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
+Cube map and 3D textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.

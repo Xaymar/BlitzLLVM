@@ -200,18 +200,29 @@ which keeps working as it is; there is no separate entity instancing command.
 
 ### Textures
 
-A shader declares up to 8 textures of its own with `BB_TEXTURE2D_USER(name, slot)`, `BB_TEXTURECUBE_USER`, `BB_TEXTURE3D_USER`,
-`BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (the last one for depth textures from `CreateTextureEx` with `D32F`). They come in
-addition to the 8 brush layers, which stay reachable through `bb_layer(i, uv)`.
+A shader names up to 8 texture slots (0 to 7) with `BB_TEXTURE2D_USER(name, slot)` and reads them in the fragment function with
+`bb_sample(name, uv)` and `bb_sample_lod(name, uv, lod)`; in the vertex function both give 0.
+
+DECIDED 9 Dec 2026 (Xaymar): a custom shader replaces the other commands of what it draws, except blending and the camera states (depth
+test and write, culling, stencil, which an app can turn off itself). So the shader's slots are the 8 places of the brush textures (set 0:
+`bb_texture` and `bb_layer_1` to `bb_layer_7`) instead of 8 more: Direct3D 11 has 16 samplers per stage and the 3D fragment shader
+already uses 12, so 8 textures with their own samplers on top of the layers would not fit. A slot the shader has a texture for takes the
+place of the brush texture of that index; a slot without one keeps the brush texture (so `EntityTexture` per entity still works with a
+shared shader), and `bb_default_fragment` draws the slots like brush textures. The frame and the place of a slot (ScaleTexture,
+PositionTexture, atlas) come from the data of the draw: entity vectors 5 and 10 for slot 0, the buffer of layers for the others.
 
 | Command | What it does |
 |---|---|
-| `SetShaderTexture shader, slot, texture, frame=0` | On a shader the default for the slot, on an instance its own texture. `slot` is the number given in the shader's declaration. |
-| `ClearShaderTexture instance, slot` | The instance follows the shader's texture again. |
+| `SetShaderTexture shader, slot, texture, frame=0` | On a shader the default for the slot, on an instance its own texture. |
+| `GetShaderTexture(shader, slot)` | The texture of the slot: an instance's own, else its shader's. |
+| `ClearShaderTexture shader, slot` | An instance follows the shader's texture again; a shader has none there (the brush texture is drawn). |
 
 Each texture is sampled with its own sampler (`SetTextureSampler`), as layers are now. Textures count toward the draw state, so instances
 with different textures do not merge into one call; that is the same rule as for brush textures today. Instances that differ only in
 parameters do merge. (Merging across textures would need bindless textures or texture arrays, a possible later step.)
+
+Not yet: `BB_TEXTURECUBE_USER`, `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for
+`CreateTextureEx`); a cube map in a slot is read as its 2D sheet for now.
 
 A texture that is also a target of the camera that is drawing (reading and writing the same image) is a runtime error in debug builds and
 draws undefined pixels otherwise, which is what every backend does.
