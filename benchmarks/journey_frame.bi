@@ -45,6 +45,8 @@ If JourneyDetail <= 0 Then JourneyDetail = 1
 Global JourneyAudio = Int(Env$("BENCH_AUDIO", "1"))
 Global JourneyShots$ = GetEnv$("BENCH_SHOTS")
 Global JourneyShotEvery = Int(Env$("BENCH_SHOT_EVERY", "0"))
+; Test only: BENCH_SLOW lists every frame longer than this many ms with where its time went (ProfileSlow, --profile builds).
+If Float(Env$("BENCH_SLOW", "0")) > 0 Then ProfileSlow Float(Env$("BENCH_SLOW", "0"))
 Dim JourneyTimes#(BenchFrames - 1)
 Dim JourneySorted#(BenchFrames - 1)
 ; Per timed frame, for the slowest frames: the game code, RenderWorld on the CPU, the wait for the GPU and the GPU's time (the last
