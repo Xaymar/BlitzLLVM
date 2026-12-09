@@ -42,6 +42,8 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/graphics_recovery.cpp"
 	"source/graphics_vulkan_memory.cpp"
 	"source/graphics_streaming.cpp"
+	"source/collision_physics.cpp"
+	"source/pick_physics.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
@@ -189,9 +191,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/math_matrix.hpp"
 	"source/math_quaternion.hpp"
 	"source/picking.cpp"
-	"source/collision_physics.cpp"
 	"source/physics_mesh.cpp"
-	"source/pick_physics.cpp"
 	"source/physics_library.cpp"
 	"source/physics_sim.cpp"
 	"source/physics_library.hpp"

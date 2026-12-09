@@ -40,8 +40,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLITZLLVM_COLLISION_BACKEND` | `jolt` | What tells which triangles of a mesh are near the path of a mover in `UpdateWorld`: `jolt` asks the `blitzphysics` library for meshes of at least 64 triangles, `legacy` looks at all of them. The triangles are tested the same either way, so the collisions are too. Skinned meshes and terrains always look at all of them. |
-| `BLITZLLVM_PICK_BACKEND` | `jolt` | What finds the hits of `LinePick`, `EntityPick`, `CameraPick` and `EntityVisible`: `jolt` hands meshes of at least 32 triangles to the `blitzphysics` library, which is much faster on large meshes. Skinned meshes, terrains and small meshes always use the built in test, as does every mesh with `legacy`. |
 | `BLITZLLVM_THREADS` | half of the cores, at most `8` | How many threads share work that is the same for every element, such as copying the vertices of big surfaces to the GPU. The thread that renders counts as one, `1` does the work on that thread alone. |
 | `BLITZLLVM_DEBUG_PRESENT_MODE` | `0` | `1` prints a line to stderr for every swapchain of the Vulkan renderer: the present mode it uses for the Flip it was made for (FIFO, MAILBOX or IMMEDIATE) and the ones the window system offers, so a Flip 2 that waits for the display can be traced to a missing MAILBOX. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES` | (automatic) | With the Vulkan renderer: sets the number of swapchain images instead of the automatic count. For finding out why a driver holds `Flip 2` to the refresh rate. |
@@ -88,5 +86,7 @@ The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TES
 `BLITZLLVM_TEST_VRAM_LIMIT_MB` pretends that the program has only this much video memory, on the Vulkan renderer: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. `BLITZLLVM_TEST_DEFRAG=1` moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough.
 
 `BLITZLLVM_TEST_TEXTURE_BUDGET_MB` gives textures only this much memory for streaming, on every renderer (the Vulkan and D3D11 renderers otherwise use what the driver says is free, OpenGL has no such number). `BLITZLLVM_TEST_UPLOAD_BUDGET_MB` sets how many megabytes of a texture streaming uploads in one frame (otherwise 4 on D3D11 and OpenGL, one block on Vulkan).
+
+`BLITZLLVM_TEST_PICK_BACKEND=legacy` and `BLITZLLVM_TEST_COLLISION_BACKEND=legacy` make the runtime find what `LinePick`, `EntityPick`, `CameraPick`, `EntityVisible` and `UpdateWorld` hit by itself, instead of asking the `blitzphysics` library for big meshes, so that the tests can check that both give the same answers. Programs always use the library when it is there.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.
