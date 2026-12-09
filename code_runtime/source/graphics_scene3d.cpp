@@ -683,7 +683,7 @@ namespace bb::gfx {
 		std::string     log;
 		bb::rhi::shader made = create_user_shader_source("fragment_3d.bbs", 'f', defines, shader.code_of(), log);
 		if (!made) {
-			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (TransparencyMode):\n" + log;
+			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (GraphicsOrderIndependentTransparency):\n" + log;
 			bb_runtime_error(message.c_str());
 			made = custom_fs; // What is left is drawn with the built-in shader.
 		} else {
@@ -716,6 +716,9 @@ namespace bb::gfx {
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
 	static bb::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index)
 	{
+		if (phase != 0) {
+			index = 0; // Only the sums have a pipeline per blend mode: the other passes use one for all of them.
+		}
 		const uint64_t key   = (uint64_t(1) << 62) | (uint64_t(phase) << 8) | uint64_t(index);
 		auto           found = shader.pipelines.find(key);
 		if (found != shader.pipelines.end()) {
