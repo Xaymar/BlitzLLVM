@@ -1,0 +1,502 @@
+; The town of the tornado benchmark (tornado.bb): streets of wooden houses with their yards, cars, trees, lamps and fences, and a farm
+; west of town where the tornado comes from. Every part that can fly is a piece: a physics body with a copy of its template.
+;
+; A piece starts static (part of a house, a fence on its post, a tree in the ground) with a threshold: when the push of the wind on
+; it (the acceleration it would get, m/s^2) passes the threshold, it becomes dynamic (PieceRelease). Loose things (cars, furniture,
+; logs, stones, trash cans) are dynamic from the start, asleep until something wakes them. A house whose walls are mostly gone falls
+; in: the rest of it is released.
+;
+; BENCH_SCALE sets the size of the town (streets and lots, and with them the pieces), BENCH_DETAIL what each piece looks like.
+
+Const PK_WALL = 0, PK_ROOF = 1, PK_RIDGE = 2, PK_FASCIA = 3, PK_TRIM = 4, PK_GABLE = 5, PK_FLOOR = 6, PK_CHIMNEY = 7, PK_PORCH = 8
+Const PK_FURN = 9, PK_CAR = 10, PK_WHEEL = 11, PK_TREE = 12, PK_LAMP = 13, PK_FENCE = 14, PK_MAIL = 15, PK_CAN = 16, PK_STONE = 17
+Const PK_LOG = 18, PK_BALE = 19, PK_KINDS = 20
+
+; Thresholds of the static pieces in m/s^2 of wind load (see above).
+Const THR_WALL# = 30, THR_ROOF# = 20, THR_RIDGE# = 12, THR_FASCIA# = 16, THR_TRIM# = 26, THR_GABLE# = 24, THR_FLOOR# = 60
+Const THR_CHIMNEY# = 45, THR_PORCH# = 22, THR_TREE# = 40, THR_LAMP# = 10, THR_FENCE# = 12, THR_MAIL# = 15
+; A house falls in when this part of its walls is gone; what is left then needs only this part of its threshold.
+Const HOUSE_COLLAPSE# = 0.35, HOUSE_WEAK# = 0.3
+
+; The pieces. PcK is the drag per mass (0.5 * air density * drag coefficient * area / mass): the wind's push is PcK * speed^2.
+Global TnPieces, TnCap
+Dim PcEnt(0), PcKind(0), PcK#(0), PcThr#(0), PcMass#(0), PcHouse(0), PcState(0), PcX#(0), PcY#(0), PcZ#(0), PcSpin#(0)
+Global TnHouses, TnHouseCap
+Dim HouseFirst(0), HouseLast(0), HouseWalls(0), HouseGone(0), HouseDown(0)
+Dim TnKindCount(PK_KINDS - 1)
+Global TnReleased, TnHousesDown, TnConstraints
+
+; How the next piece is turned, scaled and offset (reset by every Piece).
+Global PPitch#, PYaw#, PRoll#, PSX# = 1, PSY# = 1, PSZ# = 1, POffY#, PHouse = -1
+
+Function TnAlloc(cap, houses)
+	TnCap = cap : TnPieces = 0
+	Dim PcEnt(cap - 1), PcKind(cap - 1), PcK#(cap - 1), PcThr#(cap - 1), PcMass#(cap - 1), PcHouse(cap - 1), PcState(cap - 1)
+	Dim PcX#(cap - 1), PcY#(cap - 1), PcZ#(cap - 1), PcSpin#(cap - 1)
+	TnHouseCap = houses : TnHouses = 0
+	Dim HouseFirst(houses - 1), HouseLast(houses - 1), HouseWalls(houses - 1), HouseGone(houses - 1), HouseDown(houses - 1)
+	For k = 0 To PK_KINDS - 1
+		TnKindCount(k) = 0
+	Next
+	TnReleased = 0 : TnHousesDown = 0 : TnConstraints = 0
+End Function
+
+; Registers body as a piece.
+Function PieceAdd(body, x#, y#, z#, mass#, area#, thr#, kind)
+	If TnPieces >= TnCap Then RuntimeError "tornado: more pieces than " + TnCap
+	i = TnPieces
+	PcEnt(i) = body : PcKind(i) = kind : PcMass(i) = mass : PcK(i) = 0.6 * area / mass : PcThr(i) = thr
+	PcHouse(i) = PHouse : PcX(i) = x : PcY(i) = y : PcZ(i) = z
+	; Which way and how hard a loose piece tumbles in the wind (a lever of a fraction of a metre).
+	PcSpin(i) = BenchRnd(-0.35, 0.35)
+	If thr > 0 Then PcState(i) = 0 Else PcState(i) = 1
+	If PHouse >= 0 Then
+		HouseLast(PHouse) = i
+		If kind = PK_WALL Then HouseWalls(PHouse) = HouseWalls(PHouse) + 1
+	EndIf
+	TnKindCount(kind) = TnKindCount(kind) + 1
+	TnPieces = TnPieces + 1
+	Return i
+End Function
+
+; A piece: a body of shape (1 box, 2 sphere, 3 ellipsoid, 5 cylinder) with sizes a, b, c at x, y, z, showing a copy of tpl.
+Function Piece(shape, tpl, x#, y#, z#, a#, b#, c#, mass#, area#, thr#, kind)
+	motion = 3
+	If thr > 0 Then motion = 1
+	body = CreatePhysicsBody(shape, motion, a, b, c, JourneyScene)
+	PositionEntity body, x, y, z
+	RotateEntity body, PPitch, PYaw, PRoll
+	If tpl <> 0 Then
+		m = CopyEntity(tpl, body)
+		If PSX <> 1 Or PSY <> 1 Or PSZ <> 1 Then ScaleEntity m, PSX, PSY, PSZ
+		If POffY <> 0 Then PositionEntity m, 0, POffY, 0
+	EndIf
+	If motion = 3 Then PhysicsMass body, mass
+	PPitch = 0 : PYaw = 0 : PRoll = 0 : PSX = 1 : PSY = 1 : PSZ = 1 : POffY = 0
+	PieceAdd body, x, y, z, mass, area, thr, kind
+	Return body
+End Function
+
+; Makes piece i dynamic, and lets its house fall in when most of its walls are gone.
+Function PieceRelease(i)
+	If PcState(i) <> 0 Then Return
+	e = PcEnt(i)
+	PhysicsBodyMotion e, 3
+	PhysicsMass e, PcMass(i)
+	PcState(i) = 1
+	TnReleased = TnReleased + 1
+	h = PcHouse(i)
+	If h >= 0 And PcKind(i) = PK_WALL Then
+		HouseGone(h) = HouseGone(h) + 1
+		If HouseDown(h) = 0 And HouseGone(h) > HouseWalls(h) * HOUSE_COLLAPSE Then
+			HouseDown(h) = 1
+			TnHousesDown = TnHousesDown + 1
+			For k = HouseFirst(h) To HouseLast(h)
+				If PcState(k) = 0 Then
+					Select PcKind(k)
+						Case PK_ROOF, PK_RIDGE, PK_FASCIA, PK_GABLE
+							PieceRelease k
+						Default
+							PcThr(k) = PcThr(k) * HOUSE_WEAK
+					End Select
+				EndIf
+			Next
+		EndIf
+	EndIf
+End Function
+
+; ---------------------------------------------------------------------------------------------------------------------------------
+; Houses. A house stands on its centre cx, cz, turned by yaw (its front looks along -z when yaw is 0), nW wall panels wide and nD
+; deep, of stories stories of height sh. Its pieces are given in its own space and turned into the world by HouseTf.
+
+Const HF_PORCH = 1, HF_CHIMNEY = 2, HF_FURNITURE = 4, HF_WINDOWS = 8, HF_DOOR = 16
+Global HCX#, HCZ#, HYaw#, HTX#, HTZ#
+
+Function HouseTf(lx#, lz#)
+	c# = Cos(HYaw) : s# = Sin(HYaw)
+	HTX = HCX + lx * c - lz * s
+	HTZ = HCZ + lx * s + lz * c
+End Function
+
+; A static box that is not a piece (foundations, kerbs): a coloured cube and its body.
+Function TnStaticBox(x#, y#, z#, hx#, hy#, hz#, yaw#, r, g, b)
+	body = CreatePhysicsBody(1, 1, hx, hy, hz, JourneyScene)
+	PositionEntity body, x, y, z
+	RotateEntity body, 0, yaw, 0
+	m = CreateCube(body)
+	ScaleEntity m, hx, hy, hz
+	EntityColor m, r, g, b
+	Return body
+End Function
+
+Function BuildHouse(cx#, cz#, yaw#, nW, nD, stories, sh#, colour, roof, flags)
+	If TnHouses >= TnHouseCap Then Return
+	h = TnHouses : TnHouses = TnHouses + 1
+	HouseFirst(h) = TnPieces : HouseLast(h) = TnPieces - 1 : HouseWalls(h) = 0 : HouseGone(h) = 0 : HouseDown(h) = 0
+	PHouse = h
+	HCX = cx : HCZ = cz : HYaw = yaw
+	W# = nW * PANEL_W : D# = nD * PANEL_W + 2 * WALL_T
+	sy# = sh / STORY_H
+	; The foundation stays where it is.
+	TnStaticBox cx, 0.3, cz, W / 2 + 0.15, 0.3, D / 2 + 0.15, yaw, 150, 148, 142
+	y0# = 0.6
+	For s = 0 To stories - 1
+		fy# = y0 + s * (sh + 0.15)
+		; The floor: tiles of about 2.5 metres under the whole footprint, the walls stand on them.
+		tx = Int(W / 2.5) : tz = Int(D / 2.5)
+		If tx < 1 Then tx = 1
+		If tz < 1 Then tz = 1
+		sw# = W / tx : sd# = D / tz
+		For i = 0 To tx - 1
+			For j = 0 To tz - 1
+				HouseTf -W / 2 + (i + 0.5) * sw, -D / 2 + (j + 0.5) * sd
+				PYaw = yaw : PSX = sw : PSZ = sd
+				Piece 1, TplFloor, HTX, fy + 0.075, HTZ, sw / 2, 0.075, sd / 2, sw * sd * 25, sw * sd, THR_FLOOR, PK_FLOOR
+			Next
+		Next
+		wy# = fy + 0.15 + sh / 2
+		weak# = 1.0 - 0.2 * s
+		; Front (-z) and back (+z) walls.
+		For i = 0 To nW - 1
+			kind = TPL_PLAIN
+			If (flags And HF_WINDOWS) <> 0 And ((i + s) Mod 2) = 1 And i > 0 And i < nW - 1 Then kind = TPL_WINDOW
+			If s = 0 And (flags And HF_DOOR) <> 0 And i = nW / 2 Then kind = TPL_DOOR
+			HouseTf -W / 2 + (i + 0.5) * PANEL_W, -D / 2 + WALL_T / 2
+			PYaw = yaw + 180 : PSY = sy
+			Piece 1, TplWall(kind, colour), HTX, wy, HTZ, PANEL_W / 2, sh / 2, WALL_T / 2, PANEL_W * sh * 45, PANEL_W * sh, THR_WALL * weak, PK_WALL
+			kind = TPL_PLAIN
+			If (flags And HF_WINDOWS) <> 0 And ((i + s) Mod 2) = 0 And i > 0 And i < nW - 1 Then kind = TPL_WINDOW
+			If s = 0 And (flags And HF_DOOR) <> 0 And (flags And HF_WINDOWS) <> 0 And i = 1 Then kind = TPL_DOOR
+			HouseTf -W / 2 + (i + 0.5) * PANEL_W, D / 2 - WALL_T / 2
+			PYaw = yaw : PSY = sy
+			Piece 1, TplWall(kind, colour), HTX, wy, HTZ, PANEL_W / 2, sh / 2, WALL_T / 2, PANEL_W * sh * 45, PANEL_W * sh, THR_WALL * weak, PK_WALL
+		Next
+		; Left (-x) and right (+x) walls, between the front and the back.
+		For j = 0 To nD - 1
+			kind = TPL_PLAIN
+			If (flags And HF_WINDOWS) <> 0 And (j = 1 Or j = nD - 2) Then kind = TPL_WINDOW
+			HouseTf -W / 2 + WALL_T / 2, -D / 2 + WALL_T + (j + 0.5) * PANEL_W
+			PYaw = yaw + 90 : PSY = sy
+			Piece 1, TplWall(kind, colour), HTX, wy, HTZ, PANEL_W / 2, sh / 2, WALL_T / 2, PANEL_W * sh * 45, PANEL_W * sh, THR_WALL * weak, PK_WALL
+			HouseTf W / 2 - WALL_T / 2, -D / 2 + WALL_T + (j + 0.5) * PANEL_W
+			PYaw = yaw - 90 : PSY = sy
+			Piece 1, TplWall(kind, colour), HTX, wy, HTZ, PANEL_W / 2, sh / 2, WALL_T / 2, PANEL_W * sh * 45, PANEL_W * sh, THR_WALL * weak, PK_WALL
+		Next
+		; Corner boards, just outside the corners.
+		For cxs = -1 To 1 Step 2
+			For czs = -1 To 1 Step 2
+				HouseTf cxs * (W / 2 + 0.071), czs * (D / 2 + 0.071)
+				PYaw = yaw : PSY = sy
+				Piece 1, TplCorner, HTX, wy, HTZ, 0.07, sh / 2, 0.07, 0.14 * 0.14 * sh * 500, 0.14 * sh, THR_TRIM * weak, PK_TRIM
+			Next
+		Next
+		; Furniture, in a grid of cells over the floor.
+		If flags And HF_FURNITURE Then
+			cw# = (W - 1.0) / 3 : cd# = (D - 1.0) / 2
+			For ci = 0 To 2
+				For cj = 0 To 1
+					If BenchRnd(0, 1) < 0.75 Then
+						k = JourneyRndInt(0, FURN_KINDS - 1)
+						turn = JourneyRndInt(0, 1) * 90
+						ex# = FurnHX(k) : ez# = FurnHZ(k)
+						If turn = 90 Then ex = FurnHZ(k) : ez = FurnHX(k)
+						If ex * 2 + 0.1 > cw Or ez * 2 + 0.1 > cd Then k = 4 : turn = 0
+						HouseTf -W / 2 + 0.5 + (ci + 0.5) * cw, -D / 2 + 0.5 + (cj + 0.5) * cd
+						PYaw = yaw + turn
+						Piece 1, TplFurn(k), HTX, fy + 0.15 + FurnHY(k) + 0.002, HTZ, FurnHX(k), FurnHY(k), FurnHZ(k), FurnMass(k), FurnHX(k) * FurnHY(k) * 4, 0, PK_FURN
+					EndIf
+				Next
+			Next
+		EndIf
+	Next
+	ytop# = y0 + stories * (sh + 0.15)
+	; The roof: two slopes of panels from the eaves (0.35 beyond the walls) up to just short of the ridge.
+	pitch# = 34
+	If nD <= 3 Then pitch = 22
+	over# = 0.35
+	If nD <= 3 Then over = 0.2
+	run# = D / 2 + over
+	slope# = run / Cos(pitch) - 0.12
+	rows = Int(slope / ROOF_L)
+	If rows < 1 Then rows = 1
+	pl# = slope / rows
+	ye# = ytop - over * Tan(pitch)
+	For side = -1 To 1 Step 2
+		For j = 0 To rows - 1
+			sd = (j + 0.5) * pl
+			; Along the slope from the eave, then out along the normal by half the panel's thickness.
+			lz# = side * (run - sd * Cos(pitch) + 0.13 * Sin(pitch))
+			ly# = ye + sd * Sin(pitch) + 0.13 * Cos(pitch)
+			For i = 0 To nW - 1
+				HouseTf -W / 2 + (i + 0.5) * PANEL_W, lz
+				If side < 0 Then PYaw = yaw Else PYaw = yaw + 180
+				PPitch = -pitch : PSZ = pl / ROOF_L : POffY = 0.07
+				Piece 1, TplRoof(roof), HTX, ly, HTZ, PANEL_W / 2, 0.13, pl / 2, PANEL_W * pl * 30, PANEL_W * pl, THR_ROOF, PK_ROOF
+			Next
+		Next
+		; The fascia along the eave.
+		n = Int(Floor(W / 2.5 + 0.99))
+		fw# = W / n
+		For i = 0 To n - 1
+			HouseTf -W / 2 + (i + 0.5) * fw, side * (run + 0.06)
+			PYaw = yaw : PSX = fw / 2.5
+			Piece 1, TplFascia, HTX, ye - 0.04, HTZ, fw / 2, 0.1, 0.015, fw * 0.2 * 0.03 * 500, fw * 0.2, THR_FASCIA, PK_FASCIA
+		Next
+	Next
+	; Ridge caps over the gap at the ridge.
+	yr# = ytop + D / 2 * Tan(pitch) + 0.26 / Cos(pitch) - 0.02
+	n = Int(Floor(W / 0.33))
+	For i = 0 To n - 1
+		HouseTf -W / 2 + (i + 0.5) * W / n, 0
+		PYaw = yaw : PSX = (W / n) / 0.33 : POffY = -0.015
+		Piece 1, TplRidge(roof), HTX, yr, HTZ, W / n / 2, 0.045, 0.18, 4, 0.12, THR_RIDGE, PK_RIDGE
+	Next
+	; The gables: two halves at each end, bodies made from their meshes (convex hulls).
+	rise# = D / 2 * Tan(pitch)
+	For ends = -1 To 1 Step 2
+		For half = -1 To 1 Step 2
+			m = TnGableMesh(half * D / 2, rise, colour)
+			EntityParent m, JourneyScene
+			HouseTf ends * (W / 2 - WALL_T / 2), 0
+			PositionEntity m, HTX, ytop, HTZ
+			RotateEntity m, 0, yaw - ends * 90, 0
+			body = CreatePhysicsBodyFromEntity(m, 1, 4)
+			EntityParent body, JourneyScene, True
+			EntityParent m, body, True
+			area# = D / 2 * rise / 2
+			PieceAdd body, HTX, ytop + rise / 3, HTZ, area * 45, area, THR_GABLE, PK_GABLE
+		Next
+	Next
+	; The chimney: blocks of brick beside the right gable, from the ground to above the ridge, and its cap.
+	If flags And HF_CHIMNEY Then
+		top# = ytop + rise + 0.9
+		n = Int(Floor(top))
+		HouseTf W / 2 + 0.47, 0.6
+		For k = 0 To n - 1
+			PYaw = yaw
+			Piece 1, TplChimney, HTX, k + 0.5, HTZ, 0.45, 0.5, 0.45, 0.81 * 1800, 0.9, THR_CHIMNEY * (1.0 - 0.5 * k / n), PK_CHIMNEY
+		Next
+		PYaw = yaw
+		Piece 1, TplChimneyCap, HTX, n + 0.081, HTZ, 0.52, 0.08, 0.52, 80, 0.5, THR_CHIMNEY * 0.4, PK_CHIMNEY
+	EndIf
+	; The porch: a deck of three sections before the door, posts, railings and a roof (two-story houses), or a stoop.
+	If flags And HF_PORCH Then
+		dx# = -W / 2 + (nW / 2 + 0.5) * PANEL_W
+		For i = -1 To 1
+			HouseTf dx + i * PANEL_W, -D / 2 - 1.0
+			PYaw = yaw
+			Piece 1, TplDeck, HTX, 0.54, HTZ, PANEL_W / 2, 0.06, 1, PANEL_W * 2 * 20, PANEL_W * 2, THR_PORCH, PK_PORCH
+		Next
+		If stories > 1 Then
+			For i = -1 To 1 Step 2
+				HouseTf dx + i * (1.5 * PANEL_W - 0.07), -D / 2 - 1.93
+				PYaw = yaw
+				Piece 1, TplPost, HTX, 0.6 + 1.3, HTZ, 0.06, 1.3, 0.06, 20, 0.3, THR_PORCH, PK_PORCH
+				HouseTf dx + i * PANEL_W, -D / 2 - 1.93
+				PYaw = yaw : PSX = 0.88
+				Piece 1, TplRail, HTX, 0.6 + 0.46, HTZ, PANEL_W * 0.44, 0.45, 0.04, 15, 0.6, THR_PORCH, PK_PORCH
+			Next
+			For i = -1 To 1
+				HouseTf dx + i * PANEL_W, -D / 2 - 1.15
+				PYaw = yaw : PPitch = -12 : PSZ = 2.3 / ROOF_L : POffY = 0.07
+				Piece 1, TplRoof(roof), HTX, 3.75, HTZ, PANEL_W / 2, 0.13, 1.15, PANEL_W * 2.3 * 30, PANEL_W * 2.3, THR_ROOF, PK_ROOF
+			Next
+		EndIf
+	EndIf
+	PHouse = -1
+End Function
+
+; ---------------------------------------------------------------------------------------------------------------------------------
+; Yards and streets.
+
+Function TnCar(x#, z#, yaw#, colour)
+	PYaw = yaw
+	car = Piece(1, TplCar(colour), x, 0.85, z, 0.9, 0.6, 2.2, 1300, 9, 0, PK_CAR)
+	c# = Cos(yaw) : s# = Sin(yaw)
+	For wx = -1 To 1 Step 2
+		For wz = -1 To 1 Step 2
+			lx# = wx * 1.02 : lz# = wz * 1.35
+			px# = x + lx * c - lz * s : pz# = z + lx * s + lz * c
+			PYaw = yaw : PRoll = 90
+			wheel = Piece(5, TplWheel, px, 0.33, pz, 0.33, 0.11, 0, 20, 0.15, 0, PK_WHEEL)
+			hinge = CreatePhysicsHingeConstraint(car, wheel, px, 0.33, pz, c, 0, s)
+			PhysicsConstraintBreakForce hinge, 30000
+			TnConstraints = TnConstraints + 1
+		Next
+	Next
+End Function
+
+Function TnTree(x#, z#, size#)
+	k = JourneyRndInt(0, TREE_KINDS - 1)
+	PYaw = BenchRnd(0, 360) : PSX = size : PSY = size : PSZ = size : POffY = -3 * size
+	Piece 5, TplTree(k), x, 3 * size, z, 0.3 * size, 3 * size, 0, 600 * size * size * size, 18 * size * size, THR_TREE, PK_TREE
+End Function
+
+Function TnLamp(x#, z#, yaw#)
+	PYaw = yaw
+	Piece 5, TplLamp, x, 3, z, 0.08, 3, 0, 150, 0.7, THR_LAMP, PK_LAMP
+End Function
+
+Function TnStone(x#, y#, z#, r#, tpl)
+	PYaw = BenchRnd(0, 360) : PSX = r : PSY = r : PSZ = r
+	Piece 3, tpl, x, y + 0.65 * r, z, 1.0 * r, 0.65 * r, 0.85 * r, 2600 * 3.0 * r * r * r, 3.0 * r * r, 0, PK_STONE
+End Function
+
+; A row of fence sections from x0, z0 along the direction yaw (0: along +x), count sections of 2.5, picket or privacy.
+Function TnFence(x0#, z0#, yaw#, count, privacy)
+	c# = Cos(yaw) : s# = Sin(yaw)
+	For i = 0 To count - 1
+		d# = (i + 0.5) * 2.5
+		x# = x0 + d * c : z# = z0 + d * s
+		PYaw = yaw
+		If privacy Then
+			Piece 1, TplPrivacy, x, 0.9, z, 1.25, 0.9, 0.08, 60, 4.5, THR_FENCE * 1.5, PK_FENCE
+		Else
+			Piece 1, TplPicket, x, 0.5, z, 1.25, 0.5, 0.05, 25, 1.4, THR_FENCE, PK_FENCE
+		EndIf
+	Next
+End Function
+
+; A visual slab on the ground (roads, drives, walks): no body, the ground holds everything.
+Function TnSlab(x0#, z0#, x1#, z1#, y#, kind, r, g, b)
+	GBegin JourneyScene
+	GUse kind
+	GUV = 4
+	GCol r, g, b
+	GQuad x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0
+	Return GMesh
+End Function
+
+; One lot: the house, its drive and car, fences, shed, wood pile, cans, tree, stones and mailbox. The street runs along x at zs; side
+; is 1 for the lots north of it (their fronts look south, -z) and -1 for those south of it.
+Const LOT_W# = 18, LOT_D# = 28, STREET_HALF# = 8.5
+Function TnLot(lx#, zs#, side)
+	edge# = zs + side * STREET_HALF
+	nW = JourneyRndInt(6, 8) : nD = JourneyRndInt(6, 7)
+	stories = 1
+	If BenchRnd(0, 1) < 0.45 Then stories = 2
+	colour = JourneyRndInt(0, SIDING_COLOURS - 2)
+	roof = JourneyRndInt(0, ROOF_COLOURS - 1)
+	W# = nW * PANEL_W : D# = nD * PANEL_W + 2 * WALL_T
+	hx# = lx - 1.5 : hz# = edge + side * (6 + D / 2)
+	yaw# = 0
+	If side < 0 Then yaw = 180
+	flags = HF_WINDOWS + HF_DOOR + HF_FURNITURE + HF_PORCH
+	If BenchRnd(0, 1) < 0.6 Then flags = flags + HF_CHIMNEY
+	BuildHouse hx, hz, yaw, nW, nD, stories, STORY_H, colour, roof, flags
+	; Drive and walk.
+	TnSlab lx + 4.8, TnMin#(edge, edge + side * 16), lx + 8.2, TnMax#(edge, edge + side * 16), 0.015, GB_ROOF, 170, 168, 160
+	TnSlab hx - 0.7, TnMin#(edge, edge + side * 4), hx + 0.7, TnMax#(edge, edge + side * 4), 0.016, GB_ROOF, 180, 178, 170
+	If BenchRnd(0, 1) < 0.8 Then TnCar lx + 6.5, edge + side * BenchRnd(4, 9), yaw + JourneyRndInt(0, 1) * 180, JourneyRndInt(0, CAR_COLOURS - 1)
+	; Gravel along the drive.
+	For k = 1 To 30
+		TnStone lx + BenchRnd(4.9, 8.1), 0.02, edge + side * BenchRnd(10, 16), BenchRnd(0.04, 0.08), TplPebble
+	Next
+	; A picket fence along the front, leaving the walk and the drive open.
+	If BenchRnd(0, 1) < 0.6 Then
+		TnFence lx - LOT_W / 2 + 0.1, edge + side * 0.4, 0, 2, False
+		TnFence hx + 1.0, edge + side * 0.4, 0, 1, False
+	EndIf
+	; A privacy fence on the left side of the yard (from behind the house) and along the back.
+	back# = edge + side * (LOT_D - 0.3)
+	start# = hz + side * (D / 2 + 1)
+	count = Int(Floor(Abs(back - start) / 2.5))
+	If side > 0 Then TnFence lx - LOT_W / 2 + 0.15, start, 90, count, True Else TnFence lx - LOT_W / 2 + 0.15, start, -90, count, True
+	TnFence lx - LOT_W / 2 + 0.3, back, 0, 7, True
+	; A shed in the back yard.
+	If BenchRnd(0, 1) < 0.5 Then BuildHouse lx - 4.5, edge + side * (LOT_D - 3.5), yaw, 2, 2, 1, 2.2, SIDING_COLOURS - 1, JourneyRndInt(0, ROOF_COLOURS - 1), HF_DOOR
+	; A pile of firewood: logs across, three layers.
+	px# = lx + 5 : pz# = edge + side * (LOT_D - 3)
+	For layer = 0 To 2
+		For k = 0 To 3 - layer
+			PRoll = 90
+			Piece 5, TplLog, px + (k - (3 - layer) / 2.0) * 0.205, 0.1 + layer * 0.19, pz, 0.1, 0.25, 0, 8, 0.1, 0, PK_LOG
+		Next
+	Next
+	; Trash cans beside the house.
+	For k = 0 To 1
+		Piece 5, TplCan, hx + W / 2 + 1.0, 0.5, hz + side * (D / 2 - 0.8 - k * 0.7), 0.31, 0.5, 0, 15, 0.6, 0, PK_CAN
+	Next
+	; A tree in the back yard.
+	TnTree lx - BenchRnd(1, 7), edge + side * BenchRnd(LOT_D - 9, LOT_D - 5), BenchRnd(0.8, 1.2)
+	; A border of stones along the front of the house.
+	For k = 1 To 16
+		TnStone hx - W / 2 + BenchRnd(0, W / 2 - 1.5), 0, hz - side * (D / 2 + 0.6), BenchRnd(0.1, 0.18), TplStone
+	Next
+	; The mailbox at the kerb.
+	PYaw = yaw
+	Piece 1, TplMailbox, lx + 4, 0.55, zs + side * 4.9, 0.13, 0.55, 0.25, 15, 0.3, THR_MAIL, PK_MAIL
+End Function
+
+Function TnMin#(a#, b#)
+	If a < b Then Return a
+	Return b
+End Function
+
+Function TnMax#(a#, b#)
+	If a > b Then Return a
+	Return b
+End Function
+
+; The town: TnStreets streets (3 at scale 1) of TnCols lots (6) on each side, centred on the origin, the farm west of it.
+Global TnStreets, TnCols, TnHalfX#, TnHalfZ#
+Function TnBuildTown()
+	TnStreets = Int(3 * Sqr(JourneyScale))
+	If TnStreets < 1 Then TnStreets = 1
+	TnCols = Int(6 * Sqr(JourneyScale))
+	If TnCols < 2 Then TnCols = 2
+	TnHalfX = TnCols * LOT_W / 2
+	pitchz# = 2 * (LOT_D + STREET_HALF)
+	TnHalfZ = TnStreets * pitchz / 2
+	lots = TnStreets * TnCols * 2
+	TnAlloc lots * 450 + 3000 + Int(900 * JourneyScale), lots * 2 + 8
+
+	; The ground: one static body, grass, and the streets on it.
+	ground = CreatePhysicsBody(1, 1, 2000, 1, 2000, JourneyScene)
+	PositionEntity ground, 0, -1, 0
+	grass = CreatePlane(8, JourneyScene)
+	JourneyMaterialApply grass, TEX_GRASS, 128, 6, 6
+	EntityColor grass, 120, 150, 100
+
+	For st = 0 To TnStreets - 1
+		zs# = (st - (TnStreets - 1) / 2.0) * pitchz
+		TnSlab -TnHalfX - 300, zs - 4.5, TnHalfX + 300, zs + 4.5, 0.02, GB_ROOF, 70, 72, 76
+		For q = -1 To 1 Step 2
+			TnStaticBox 0, 0.06, zs + q * 6.25, TnHalfX + 10, 0.06, 0.75, 0, 190, 188, 182
+			; Lamps and trees along the verge.
+			x# = -TnHalfX + 4
+			k = 0
+			While x < TnHalfX - 2
+				If k Mod 2 = 0 Then
+					If q < 0 Then TnLamp x, zs + q * 7.7, 0 Else TnLamp x, zs + q * 7.7, 180
+				Else
+					TnTree x, zs + q * 7.8, BenchRnd(0.7, 1.0)
+				EndIf
+				x = x + 11 : k = k + 1
+			Wend
+			For c = 0 To TnCols - 1
+				TnLot -TnHalfX + (c + 0.5) * LOT_W, zs, q
+				; Cars parked along the street.
+				If (c + st + q) Mod 3 = 0 Then TnCar -TnHalfX + (c + 0.3) * LOT_W, zs + q * 3.2, 90 + q * 90 + 90, JourneyRndInt(0, CAR_COLOURS - 1)
+			Next
+		Next
+	Next
+
+	; The farm west of town: a barn, hay bales, a fence along the pasture, a row of trees and the stones of the field.
+	fx# = -TnHalfX - 130
+	BuildHouse fx, 22, 90, 8, 8, 1, 4.5, SIDING_COLOURS - 1, 0, HF_DOOR
+	For k = 0 To 15
+		PRoll = 90 : PYaw = BenchRnd(0, 360)
+		Piece 5, TplBale, fx + 40 + (k Mod 4) * 9 + BenchRnd(-2, 2), 0.75, -30 + (k / 4) * 9 + BenchRnd(-2, 2), 0.75, 0.6, 0, 300, 1.8, 0, PK_BALE
+	Next
+	TnFence -TnHalfX - 40, -TnHalfZ, 90, Int(Floor(TnHalfZ * 2 / 2.5)), False
+	For k = 0 To 9
+		TnTree fx - 30 + k * 14, -TnHalfZ - 12 + BenchRnd(-2, 2), BenchRnd(0.9, 1.3)
+	Next
+	stones = Int(700 * JourneyScale)
+	For k = 1 To stones
+		x# = BenchRnd(-TnHalfX - 200, -TnHalfX - 45)
+		z# = BenchRnd(-TnHalfZ, TnHalfZ)
+		If BenchRnd(0, 1) < 0.3 Then TnStone x, 0, z, BenchRnd(0.15, 0.35), TplStone Else TnStone x, 0, z, BenchRnd(0.05, 0.1), TplPebble
+	Next
+End Function
