@@ -91,7 +91,7 @@ class Selection(unittest.TestCase):
                     self.assertIn(n.replace("-compile-", "-run-"), selected, (f, n))
 
     def test_tools_change_only_runs_tool_tests(self):
-        _, selected, skipped = run("code_format/source/main.cpp")
+        _, selected, skipped = run("code/format/source/main.cpp")
         self.assertIn("format-check_diff", selected)
         self.assertIn("tidy-fix", selected)  # the tools are one area: they share code/tools
         self.assertTrue("cli-run" in skipped)
