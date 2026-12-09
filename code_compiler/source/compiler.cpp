@@ -1325,15 +1325,8 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 		return { intrinsic(it->second, "float", { args[0].repr }), type::FLOAT32 };
 	}
 
-	// Blitz works in degrees: sin(v) is sin(v * pi / 180), calculated in double like the runtime does.
-	if ((symbol == "bb_sin") || (symbol == "bb_cos")) {
-		auto wide = tmp(), scaled = tmp(), narrow = tmp();
-		emit(wide + " = fpext float " + args[0].repr + " to double");
-		emit(scaled + " = fmul double " + wide + ", " + constant(type::FLOAT64, 3.14159265358979323846 / 180.0).repr);
-		auto r = intrinsic((symbol == "bb_sin") ? "llvm.sin.f64" : "llvm.cos.f64", "double", { scaled });
-		emit(narrow + " = fptrunc double " + r + " to float");
-		return { narrow, type::FLOAT32 };
-	}
+	// Sin and Cos stay calls of bb_sin and bb_cos: the runtime has its own version without the C library (runtime_system.c), which the
+	// optimizer inlines with the runtime built together with the program, and then works out once for a Sin and a Cos of the same angle.
 
 	// Peek and Poke on a bank: the table of banks is a global of the runtime, so the lookup and the range check are part of the
 	// program and the access is a load or store at the end of it. Whatever fails the check goes to the runtime function, which

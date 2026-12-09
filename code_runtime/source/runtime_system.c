@@ -142,9 +142,95 @@ const char* bb_input(const char* prompt)
 ////////////////////////////////////////////////////////////////////////////////
 static const double bb_deg = 3.14159265358979323846 / 180.0;
 
+// Sin and Cos of a Float, in degrees, without the C library (issue #1137). The angle is brought to -45 to 45 degrees around the nearest
+// multiple of 90, which is exact in degrees (a Float below 2^40 minus a multiple of 90 fits a double), so Sin(180) is 0 and not the
+// 1.2e-16 that sin(pi) of the C library gives, and big angles keep all of their bits. The rest is one polynomial in double, of the sine or
+// of the cosine depending on the quadrant, with the coefficients of the one that is needed picked per angle and no branch; the result is
+// within 1 ulp of (float)sin(v * pi / 180) of the C library, and nearer to the true value where they differ. A Sin and a Cos of the same
+// angle are the same work up to the very end, so when both are inlined into a program the optimizer does it once.
+//
+// Reducing to a quadrant and mirroring the sine and cosine from there, and the octant (45 degree sector) form of it, are Kaze Emanuar's
+// ideas: as far as we know Kaze was the first to come up with and implement them, on the Nintendo 64 (the octant one based on feedback
+// from the community).
+
+// Angles of 2^40 degrees or more (only whole numbers are that big) are brought below 2^40 without changing their sine first: 360 times a
+// power of two is taken away while it is between half of and all of what is left, which is exact (Sterbenz). NaN and infinity give NaN.
+#if defined(__GNUC__)
+__attribute__((const, noinline, cold))
+#endif
+static double bb_degrees_reduce(double x)
+{
+	if (!(x - x == 0.0)) {
+		return x - x;
+	}
+	double r = fabs(x);
+	while (r >= 1099511627776.0) {
+		double step = 360.0;
+		while (step * 2.0 <= r) {
+			step *= 2.0;
+		}
+		r -= step;
+	}
+	return (x < 0) ? -r : r;
+}
+
+// cosine: 0 for the sine, 1 for the cosine (the sine 90 degrees further, one quadrant on). |x| has to be below 2^40.
+static inline float bb_sin_cos_near(double x, unsigned cosine)
+{
+#if defined(__clang__)
+#pragma clang fp contract(off) // The inline runtime is compiled without -ffp-contract=off; a fused multiply-add would change the bits on some CPUs.
+#endif
+	// The nearest multiple of 90: adding 1.5 * 2^52 rounds to a whole number, and its low bits are that number (two's complement).
+	const double magic   = 6755399441055744.0;
+	double       rounded = x * (1.0 / 90.0) + magic;
+	double       k       = rounded - magic;
+	uint64_t     bits;
+	memcpy(&bits, &rounded, sizeof(bits));
+	unsigned quadrant = (unsigned)bits + cosine;
+	double   t        = (x - k * 90.0) * bb_deg; // Exact up to the multiplication: at most 45 degrees in radians.
+	double   t2       = t * t;
+	// sin t = t + t * t2 * S(t2) and cos t = 1 + 1 * t2 * C(t2), with the terms of their series up to t^15 and t^16 (the next ones are
+	// below 1e-16 for 45 degrees). Estrin's scheme keeps the chain of dependent steps short.
+	static const double terms[2][8] = {
+		{ -0.16666666666666666, 0.008333333333333333, -0.0001984126984126984, 2.7557319223985893e-06, -2.505210838544172e-08, 1.6059043836821613e-10, -7.647163731819816e-13, 0.0 },
+		{ -0.5, 0.041666666666666664, -0.001388888888888889, 2.48015873015873e-05, -2.755731922398589e-07, 2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14 },
+	};
+	const double* c  = terms[quadrant & 1];
+	double        t4 = t2 * t2, t8 = t4 * t4;
+	double        u  = (quadrant & 1) ? 1.0 : t;
+	double        p  = ((c[0] + t2 * c[1]) + t4 * (c[2] + t2 * c[3])) + t8 * ((c[4] + t2 * c[5]) + t4 * (c[6] + t2 * c[7]));
+	double        r  = u + u * t2 * p;
+	r                = (t2 == 0.0) ? u : r; // Keeps the sign of a sine of -0 (the product with the negative p is +0).
+	// 0 - r and not -r in the two negative quadrants, so that a result of 0 is +0 there (as sin and cos of the C library give).
+	return (float)((quadrant & 2) ? 0.0 - r : r);
+}
+
+#if defined(__GNUC__)
+__attribute__((const, noinline, cold))
+#endif
+static float bb_sin_cos_far(float v, unsigned cosine)
+{
+	return bb_sin_cos_near(bb_degrees_reduce((double)v), cosine);
+}
+
+// The polynomial is worked out before the check for big angles, so that it only depends on the angle: then a Sin and a Cos of the same
+// angle share it after inlining.
+static inline float bb_sin_cos(float v, unsigned cosine)
+{
+	float r = bb_sin_cos_near((double)v, cosine);
+#if defined(__GNUC__)
+	if (__builtin_expect(!(fabsf(v) < 1099511627776.0f), 0)) {
+#else
+	if (!(fabsf(v) < 1099511627776.0f)) {
+#endif
+		r = bb_sin_cos_far(v, cosine);
+	}
+	return r;
+}
+
 // Blitz trigonometry works in degrees.
-float bb_sin(float v)   { return (float)sin((double)v * bb_deg); }
-float bb_cos(float v)   { return (float)cos((double)v * bb_deg); }
+float bb_sin(float v)   { return bb_sin_cos(v, 0); }
+float bb_cos(float v)   { return bb_sin_cos(v, 1); }
 float bb_tan(float v)   { return (float)tan((double)v * bb_deg); }
 float bb_asin(float v)  { return (float)(asin((double)v) / bb_deg); }
 float bb_acos(float v)  { return (float)(acos((double)v) / bb_deg); }
