@@ -137,7 +137,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
 | volk | `volk.h`, `volk.c` | ~540 KB together, `graphics_volk.c` includes the source. One module, codegen cached |
 | stb, cgltf | the single headers the runtime includes | Their implementations are compiled into one module each |
 | FFmpeg, Opus | `libav*/`, `libswscale/`, `libswresample/`, `opus*.h` | Headers only, the libraries are loaded at run time |
-| blitzphysics | `code_physics/include` | Only the C interface. **Jolt is not needed**: it is inside the `blitzphysics` shared library, which stays prebuilt |
+| blitzphysics | `code/physics/include` | Only the C interface. **Jolt is not needed**: it is inside the `blitzphysics` shared library, which stays prebuilt |
 
 The heavy headers cost time once per cache key (when the runtime is prepared), and their modules then sit in the
 ThinLTO cache, because the program rarely changes what they import or export.

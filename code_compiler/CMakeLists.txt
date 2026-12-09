@@ -769,8 +769,8 @@ foreach(variant IN ITEMS sse2 plain)
 	set_tests_properties(palette-search-${variant} PROPERTIES TIMEOUT 120)
 endforeach()
 
-# The physics library (code_physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
-add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/physics_test.cpp")
+# The physics library (code/physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
+add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code/physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
 if(WIN32)
 	# Windows looks for the library next to the program: the install() component build_physics_tests (cmake/build_install.cmake), for both
@@ -784,13 +784,13 @@ add_test(NAME physics-library COMMAND physics_test)
 set_tests_properties(physics-library PROPERTIES LABELS "physics")
 
 # The simulations of the physics library: bodies, forces, contacts, and the same result for any number of threads.
-add_executable(physics_sim_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/sim_test.cpp")
+add_executable(physics_sim_test "${PROJECT_SOURCE_DIR}/../code/physics/tests/sim_test.cpp")
 target_link_libraries(physics_sim_test PRIVATE blitzphysics)
 if(WIN32)
 	add_dependencies(physics_sim_test physics_test_library)
 endif()
 add_test(NAME physics-simulation COMMAND physics_sim_test)
-add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code_physics/tests/compare_hash.cmake")
+add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code/physics/tests/compare_hash.cmake")
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
 
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on

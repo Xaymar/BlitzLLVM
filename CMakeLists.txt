@@ -157,7 +157,7 @@ endfunction()
 # which tools/runtime_sources.py reads from here. Only the Ninja and Makefile generators write it.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_subdirectory("code_runtime")
-add_subdirectory("code_physics")
+add_subdirectory("code/physics")
 add_subdirectory("code_shaders")
 add_subdirectory("code_compiler")
 add_subdirectory("code_tools")

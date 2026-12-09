@@ -251,7 +251,7 @@ elseif(BLITZ_REPLACE_MALLOC)
 endif()
 blitzrt_include_directories(PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
-	"${PROJECT_SOURCE_DIR}/code_physics/include"
+	"${PROJECT_SOURCE_DIR}/code/physics/include"
 	"${PROJECT_SOURCE_DIR}/code_shaders/include"
 )
 blitzrt_include_directories(SYSTEM PRIVATE
