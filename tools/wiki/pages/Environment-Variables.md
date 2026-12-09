@@ -46,7 +46,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | `BLITZLLVM_DEBUG_PRESENT_MODE` | `0` | `1` prints a line to stderr for every swapchain of the Vulkan renderer: the present mode it uses for the Flip it was made for (FIFO, MAILBOX or IMMEDIATE) and the ones the window system offers, so a Flip 2 that waits for the display can be traced to a missing MAILBOX. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES` | (automatic) | With the Vulkan renderer: sets the number of swapchain images instead of the automatic count. For finding out why a driver holds `Flip 2` to the refresh rate. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_USAGE` | `0` | With the Vulkan renderer: `1` also gives the swapchain images the colour-attachment usage, for the same purpose. |
-| `BLITZLLVM_DEVICE_LOSS_COOLDOWN_MS` | `300000` | How many milliseconds without a lost graphics device make the next loss count as the first again; the third loss within it ends the program, see [[Lost-Graphics-Device]]. |
 
 ## Debugging and profiling
 
@@ -68,8 +67,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | `BLITZLLVM_DEBUG_D3D11` | `0` | With the Direct3D 11 renderer: asks for a debug device and prints the feature level and the name of the graphics card at the start. |
 | `BLITZLLVM_DEBUG_CHECK_LIGHTS` | `0` | Rates the lights of all meshes as well and stops if the grid and the cache gave different ones. |
 | `BLITZLLVM_DEBUG_SPATIAL_GRID` | `0` | Prints how many meshes the grid found each frame. |
-| `BLITZLLVM_SIMULATE_DEVICE_LOSS` | not set | Flip numbers (`3,8`) at which the graphics device counts as lost, by making all the graphics again on a device that works, see [[Lost-Graphics-Device]]. |
-| `BLITZLLVM_SIMULATE_DEVICE_LOSS_LATE` | `0` | The simulated loss is only noticed after the Flip, so the calls up to the next Flip run against a lost device. |
 
 ## Compiler and tools
 
@@ -89,5 +86,7 @@ The tests of BlitzLLVM use `BLITZLLVM_TEST_*` variables. They let the tests look
 The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TEST_EVENTS`, `BLITZLLVM_TEST_LAYOUT`, `BLITZLLVM_TEST_WINDOW_FLAGS`, `BLITZLLVM_TEST_EXTRA_SURFACES`, `BLITZLLVM_TEST_LAZY_DEVICE`, `BLITZLLVM_TEST_PRESENTERS`, `BLITZLLVM_TEST_POINTER` and `BLITZLLVM_TEST_WINDOW_SHOTS`. The test programs and their scripts read a few more (`BLITZLLVM_TEST_PROGRAM`, `BLITZLLVM_TEST_DEBUG`, ...).
 
 `BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping, as the files of the tests are smaller than the size from which the runtime maps them.
+
+`BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS=3,8` loses the graphics device at the 3rd and the 8th call of `Flip`, by making all the graphics again on a device that works, see [[Lost-Graphics-Device]]. With `BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1` the loss is only noticed after the Flip, so the calls up to the next Flip run against a lost device. `BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS` sets how many milliseconds without a loss make the next one count as the first again (5 minutes otherwise).
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.

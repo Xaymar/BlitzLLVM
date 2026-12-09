@@ -39,6 +39,7 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/gui_render.cpp"
 	"source/graphics_surfaces.cpp"
 	"source/graphics_window.cpp"
+	"source/graphics_recovery.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
@@ -152,7 +153,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics_pose.cpp"
 	"source/graphics_shaders.cpp"
 	"source/graphics_smaa.cpp"
-	"source/graphics_recovery.cpp"
 	"source/window_thread.cpp"
 	"source/graphics_displays.cpp"
 	"source/graphics_joystick.cpp"
