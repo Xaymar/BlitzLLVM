@@ -23,7 +23,7 @@ ProfileSample:Void file:String
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Starts or stops recording where the program spends its time, like the environment variable `BLITZLLVM_PROFILE_SAMPLE` (which starts it with the program). The program is sampled every millisecond and the addresses go to the file. With `-g` or `-d` as well, `<file>.stacks` also receives the call stacks. See [[Environment-Variables]] for the files.
+Starts or stops recording where the program spends its time. The program is sampled every millisecond and the addresses go to the file. With `-g` or `-d` as well, `<file>.stacks` also receives the call stacks. See [[Environment-Variables]] for the files.
 
 An empty name stops sampling and writes what is left.
 

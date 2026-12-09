@@ -51,7 +51,7 @@ Next
 
 Compile with `--profile` (or `-d`). The runtime then times `UpdateWorld`, animation, `RenderWorld` and its parts, `Flip`, `Delay`, the wait for the GPU and the GPU passes.
 
-Turn the report on with `BLITZLLVM_PROFILE_FPS=1` or [ProfileFPS](ProfileFPS) `1`. It prints once a second to the error output or the file of [ProfileOutput](ProfileOutput):
+Turn the report on with [ProfileFPS](ProfileFPS) `1`. It prints once a second to the error output or the file of [ProfileOutput](ProfileOutput):
 
 ```text
 cpu: x86_64 v3: sse3 ssse3 ...
@@ -69,7 +69,7 @@ fps: 497, submits: 497, waiting: 12.4 ms
 * A large `waiting` means the program is limited by the GPU. The GPU passes come back a frame or two late and run next to the CPU, so they do not add up with the CPU timers.
 * If the program is vsynced (`Flip 1`), `Flip` contains the wait for the display and `fps` is the refresh rate. Use `Flip 2` or `Flip 0` to measure how fast it can go, see [Flip](Flip#flip-2).
 
-A single slow frame disappears in these totals. [ProfileSlow](ProfileSlow) `milliseconds` (or `BLITZLLVM_PROFILE_SLOW`) lists such frames one by one with where their time went. Only timers of at least 0.5 ms are listed.
+A single slow frame disappears in these totals. [ProfileSlow](ProfileSlow) `milliseconds` lists such frames one by one with where their time went. Only timers of at least 0.5 ms are listed.
 
 To use the numbers inside the program, use `ProfileValue` with the names from `ProfileItemName`, for example `ProfileValue("RenderWorld: draws")`.
 
@@ -81,4 +81,4 @@ Use `Flip 2` or `Flip 0` and a window of fixed size. Name the GPU on a machine t
 
 The timers are for finding where the time goes. Take the final comparison from a release build with `Microseconds()`.
 
-On Windows, [ProfileSample](ProfileSample) `"file"` (or `BLITZLLVM_PROFILE_SAMPLE=file`) samples where the program spends its time in a `--profile` program, with call stacks when built with `-g`; see [Environment variables](Environment-Variables).
+On Windows, [ProfileSample](ProfileSample) `"file"` samples where the program spends its time in a `--profile` program, with call stacks when built with `-g`.

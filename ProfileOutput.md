@@ -23,7 +23,7 @@ ProfileOutput:Void file:String
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Sends what the profiling prints to a file instead of the standard error output: the report of [ProfileFPS](ProfileFPS) and the lines of [ProfileSlow](ProfileSlow). It does the same as the environment variable `BLITZLLVM_PROFILE_OUTPUT`, which only decides how the program starts. The file is created new (an existing file is overwritten) and every line is written out at once, so it can be read while the program runs. An empty name closes the file and goes back to the standard error output. If the file can not be opened, a warning is printed and the standard error output is used. Without `--profile` (or `-d`) this command does nothing.
+Sends what the profiling prints to a file instead of the standard error output: the report of [ProfileFPS](ProfileFPS) and the lines of [ProfileSlow](ProfileSlow). The file is created new (an existing file is overwritten) and every line is written out at once, so it can be read while the program runs. An empty name closes the file and goes back to the standard error output. If the file can not be opened, a warning is printed and the standard error output is used. Without `--profile` (or `-d`) this command does nothing.
 
 ## Differences
 

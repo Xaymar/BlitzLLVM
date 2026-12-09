@@ -43,7 +43,7 @@ Differences that are not caused by one command.
 * [Quality improvements: Sphere and cube maps](Quality-Improvements#sphere-and-cube-maps): Sphere maps (texture flag 64) and cube maps (flag 128) find their coordinates for every pixel, not only at the corners of a triangle.
 * [Saving pictures](Saving-Pictures): Extension: [SaveBuffer](SaveBuffer), [SaveImage](SaveImage) and the new [SaveTexture](SaveTexture) write PNG, JPEG, WebP, JPEG XL, TGA, DDS and BMP files with settings, mark them as made by the program, and can encode on another thread with [AsyncSaving](AsyncSaving).
 * [Scan Codes](Scan-Codes): Extension: `VKeyDown` and `VKeyHit` ask for a key by its SDL scancode, which every key has.
-* [Sound resampling](Sound-Resampling): Sounds are resampled cleanly, so low rate sounds are duller; `BLITZLLVM_LEGACY_AUDIO_RESAMPLING` restores the FMOD sound.
+* [Sound resampling](Sound-Resampling): Sounds are resampled cleanly, so low rate sounds are duller; a program built with `--compatibility` gets the FMOD sound.
 * [Source Encoding](Source-Encoding): Extension: `;#pragma encoding <name>` and `blitzcc --source-encoding <name>` say which character set the strings of a source file are written in.
 * [Spherical fog](Spherical-Fog): Extension: `CameraFogMode camera, 2` fogs by the distance to the camera instead of the depth along its view direction; the original only has linear fog by depth.
 * [Sprite depth fade (soft edges)](Sprite-Depth-Fade): Extension: `SpriteDepthFade` and `EntityDepthFade` fade see-through sprites and entities out where they get close to solid geometry (soft particles); the original has no such command.
@@ -577,7 +577,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetEntityDepthTest](SetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityDepthWrite](SetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityFill](SetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
-* [SetFalloff](SetFalloff#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call the default is `0`, or what the environment variable `BLITZLLVM_VOLUME_FALLOFF` says, see [Environment variables](Environment-Variables).
+* [SetFalloff](SetFalloff#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call the default is `0`.
 * [SetFont](SetFont#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A font that does not exist stops the program with an error message.
 * [SetFontFallback](SetFontFallback#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A BlitzLLVM extension, the originals don't have it.
 * [SetGadgetFont](SetGadgetFont#differences) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">: The gadget is drawn with the typeface of the font, and its text is measured in the widths of that font.

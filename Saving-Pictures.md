@@ -72,7 +72,7 @@ Files carry Exif metadata with the description and the software set to `Generate
 
 ## On another thread
 
-Encoding can take longer than a game frame has (PNG at `compression=9` and JPEG XL at a high `effort` take seconds for a screenshot). [AsyncSaving](AsyncSaving) `True` (or `BLITZLLVM_ASYNC_SAVE=1` in the environment) makes the save commands only read the pixels, and a worker thread encodes and writes the file. [SavesPending](SavesPending) and [SavesFailed](SavesFailed) tell how it is going, and a program that ends waits for its saves. It is off by default, so a save has written its file when the command returns.
+Encoding can take longer than a game frame has (PNG at `compression=9` and JPEG XL at a high `effort` take seconds for a screenshot). [AsyncSaving](AsyncSaving) `True` makes the save commands only read the pixels, and a worker thread encodes and writes the file. [SavesPending](SavesPending) and [SavesFailed](SavesFailed) tell how it is going, and a program that ends waits for its saves. It is off by default, so a save has written its file when the command returns.
 
 ## Libraries
 

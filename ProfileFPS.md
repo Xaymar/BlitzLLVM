@@ -23,7 +23,7 @@ ProfileFPS:Void enable:Int32
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Turns the report on or off that prints the frames per second and the timers of the runtime once a second, on the standard error output, like setting the environment variable `BLITZLLVM_PROFILE_FPS` to `1` or `0` (which only decides how the program starts). The timers must be running, see [ProfileEnable](ProfileEnable). Without `--profile` this command does nothing.
+Turns the report on or off that prints the frames per second and the timers of the runtime once a second, on the standard error output. The timers must be running, see [ProfileEnable](ProfileEnable). Without `--profile` this command does nothing.
 
 ## Differences
 

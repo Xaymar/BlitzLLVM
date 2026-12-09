@@ -27,7 +27,7 @@ Picks the curve that the volume of 3D sounds falls off by with distance, for the
 
 ## Differences
 
-* Without a call the default is `0`, or what the environment variable `BLITZLLVM_VOLUME_FALLOFF` says, see [Environment variables](Environment-Variables). The call wins over the variable.
+* Without a call the default is `0`. The call wins over the variable.
 
 ## Examples
 
