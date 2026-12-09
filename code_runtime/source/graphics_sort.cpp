@@ -353,6 +353,7 @@ namespace bb::gfx {
 		for (uint64_t r = (uint64_t(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
 			passes.push_back({ 1, uint32_t(shift) });
 		}
+		passes.clear(); // DIAGNOSTIC ONLY (not for merging): merged draws without the sort passes, to time the draw apart from the sort.
 		uint64_t from = keys_a, to = keys_b;
 		for (pass_byte const& p : passes) {
 			uint32_t words[8] = { T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), p.word, p.shift, tiles, stride };
