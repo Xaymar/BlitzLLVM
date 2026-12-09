@@ -10,7 +10,7 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 |---|---|
 | `BLITZLLVM_DEBUG_<NAME>` | Turns on checks or reports for finding errors or comparing. Off by default. |
 | `BLITZLLVM_TEST_<NAME>` | Hooks for the tests of BlitzLLVM itself. Not meant for programs. |
-| `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`SPATIAL_GRID`, `ASYNC`, `FULLSCREEN`, `PROFILE`, ...). |
+| `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`FULLSCREEN`, `NET`, `GUI`, ...). |
 
 A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
 
@@ -36,20 +36,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | `BLITZLLVM_ALLOC_SYSTEM` | `0` | Uses the allocator of the system instead of the one of the runtime, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_RENDERER` | `auto` | What draws the graphics: `auto`, `vulkan`, `opengl` or `d3d11`. `auto` takes Vulkan. If no GPU does Vulkan 1.3, it takes the next one that can start: Direct3D 11 (Windows only), then OpenGL. OpenGL needs version 4.3 and is in the Linux and the Windows runtime. Direct3D 11 is in the Windows runtime only. Only its 2D drawing is tested so far. One that the runtime does not have ends the program with an error. `SystemProperty$("renderer")` tells which one is in use, see [[SystemProperty]]. |
 
-## Features that can be turned off
-
-These are on, `0` turns them off, which is useful to compare speed or pictures.
-
-| Variable | What it controls |
-|---|---|
-| `BLITZLLVM_PICK_STATS` | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
-| `BLITZLLVM_VRAM_LIMIT_MB` | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
-| `BLITZLLVM_DEFRAG_TEST` | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
-| `BLITZLLVM_DEFRAG_REPORT` | Prints how many images and how many buffers of meshes a defragmentation moved. |
-| `BLITZLLVM_STREAMING_REPORT` | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
-| `BLITZLLVM_TEXTURE_BUDGET_MB` | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
-| `BLITZLLVM_UPLOAD_BUDGET_MB` | How many megabytes of a texture streaming may upload in one frame. The D3D11 and OpenGL renderers default to 4, the Vulkan renderer uploads a texture in one block. |
-
 ## Tuning
 
 | Variable | Default | What it does |
@@ -66,6 +52,13 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `BLITZLLVM_PICK_STATS` | not set | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
+| `BLITZLLVM_VRAM_LIMIT_MB` | not set | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
+| `BLITZLLVM_DEFRAG_TEST` | not set | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
+| `BLITZLLVM_DEFRAG_REPORT` | not set | Prints how many images and how many buffers of meshes a defragmentation moved. |
+| `BLITZLLVM_STREAMING_REPORT` | not set | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
+| `BLITZLLVM_TEXTURE_BUDGET_MB` | not set | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
+| `BLITZLLVM_UPLOAD_BUDGET_MB` | not set | How many megabytes of a texture streaming may upload in one frame. The D3D11 and OpenGL renderers default to 4, the Vulkan renderer uploads a texture in one block. |
 | `BLITZLLVM_DEBUG_ALLOC` | `0` | Fills freed and new blocks with patterns and stops when a freed block is written to or freed twice, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_DEBUG_ALLOC_STATS` | `0` | Counts the blocks and bytes that were not freed and reports them at the end, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_DEBUG_ALLOC_RELEASE` | `0` | Prints a line to stderr for every sweep that gave empty allocator spans back to the system: how many, when, and how long the longest was empty, see [[CPU-Optimizations]]. |
