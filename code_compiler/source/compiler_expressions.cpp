@@ -634,6 +634,7 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const* node)
 				throw err(node->where, "'" + node->name + "' is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");
 			}
 		}
+		warn_short_conversion(node);
 		if (blitz::types::from_shape_name(node->name, made, made_shape)) {
 			return gen_construct(node, made, made_shape);
 		}

@@ -722,6 +722,58 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 	}
 }
 
+// `x:Int`, `x:Float`, `x:Byte`: a type name that doesn't say its size. Modern mode wants the sized one, which says what the type holds.
+void blitz::compiler::warn_short_type_names(std::vector<ast::short_type_name> const& names)
+{
+	std::set<std::string> seen;
+	for (auto const& name : names) {
+		auto const& where = name.where;
+		if (!seen.insert((where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)).second) {
+			continue;
+		}
+		std::vector<edit> edits;
+		if (where.file && (where.line != 0)) {
+			edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + where.length }, name.replacement });
+		}
+		std::string notice = "Write the name with its size instead: '" + name.replacement + "'.";
+		if (forbid_short_type_names) {
+			forbid(where, "short-type-name", "forbid-short-type-names", "The type name doesn't say its size, which modern mode forbids.", notice + " Or turn this off with ;#pragma no-forbid-short-type-names.", std::move(edits));
+			continue;
+		}
+		warn(where, "short-type-name", "The type name doesn't say its size.", notice, std::move(edits));
+	}
+}
+
+// Int(x), Float(x), Byte(x), SatInt(x): the conversions named after a type name without its size. Int32(x), Float32(x), Int8(x) and
+// SatInt32(x) do the same.
+void blitz::compiler::warn_short_conversion(ast::call const* node)
+{
+	static const std::map<std::string, std::string> sized = {
+		{ "int", "Int32" },         { "float", "Float32" },       { "single", "Float32" },     { "byte", "Int8" },          { "ubyte", "UInt8" },
+		{ "short", "Int16" },       { "ushort", "UInt16" },       { "uint", "UInt32" },        { "long", "Int64" },         { "ulong", "UInt64" },
+		{ "half", "Float16" },      { "double", "Float64" },      { "satbyte", "SatInt8" },    { "satubyte", "SatUInt8" },  { "satshort", "SatInt16" },
+		{ "satushort", "SatUInt16" }, { "satint", "SatInt32" },   { "satuint", "SatUInt32" },  { "satlong", "SatInt64" },   { "satulong", "SatUInt64" },
+	};
+	auto it = sized.find(lower(node->name));
+	if (compatibility || (it == sized.end())) { // The original has only Int and Float, and no way to write the others.
+		return;
+	}
+	auto const& where = node->where;
+	if (!_short_conversions.insert((where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)).second) {
+		return;
+	}
+	std::vector<edit> edits;
+	if (where.file && (where.line != 0)) {
+		edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + node->name.size() }, it->second });
+	}
+	std::string notice = "Call the one with the size of the type instead: '" + it->second + "'.";
+	if (forbid_short_type_names) {
+		forbid(where, "short-type-name", "forbid-short-type-names", "'" + node->name + "' is named after a type name without its size, which modern mode forbids.", notice + " Or turn this off with ;#pragma no-forbid-short-type-names.", std::move(edits));
+		return;
+	}
+	warn(where, "short-type-name", "'" + node->name + "' is named after a type name without its size.", notice, std::move(edits));
+}
+
 void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> const& calls)
 {
 	for (auto const& call : calls) {
@@ -902,6 +954,7 @@ namespace {
 		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
 		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
 		{ "forbid-typeless-declarations", &blitz::compiler::forbid_typeless_declarations, "forbids declarations without a type", "makes a declaration without a type an Int like the original" },
+		{ "forbid-short-type-names", &blitz::compiler::forbid_short_type_names, "forbids type names without their size, such as Int and Float", "allows type names without their size, such as Int and Float" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
@@ -1200,6 +1253,7 @@ std::string blitz::compiler::generate(ast::program const& program)
 	}
 
 	warn_short_notations(program.short_notations);
+	warn_short_type_names(program.short_type_names);
 	warn_call_parentheses(program.call_parentheses_before_else);
 
 	// Make all functions known first, so they can be used before they are defined.

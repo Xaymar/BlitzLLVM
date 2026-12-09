@@ -388,6 +388,12 @@ namespace blitz {
 			std::string replacement;  // The long form that takes its place, such as ":Int32".
 		};
 
+		/** A type written with a name that has no size (`x:Int`, `x:Float`, `x:Byte`, `x:Single`) instead of the sized one (`x:Int32`). */
+		struct short_type_name {
+			location    where;        // The name of the type.
+			std::string replacement;  // The sized name that takes its place, such as "Int32".
+		};
+
 		/** A call statement with its arguments in parentheses that is followed by `Else` on the same line (`Then Foo(1, 2) Else ...`), which the original rejects. */
 		struct call_parentheses {
 			location    where;     // The name of the function.
@@ -420,6 +426,7 @@ namespace blitz {
 			std::vector<pragma>                    pragmas;  // In the order of each file; the files in the order they were read.
 			std::vector<include>                   includes; // In the order they were read.
 			std::vector<short_notation>            short_notations;
+			std::vector<short_type_name>           short_type_names;
 			std::vector<language_extension>        language_extensions; // In the order they were read.
 			std::vector<call_parentheses>          call_parentheses_before_else;
 			std::vector<std::unique_ptr<type_decl>> types;

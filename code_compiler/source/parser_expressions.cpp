@@ -106,6 +106,9 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 			auto type = blitz::types::from_string(type_tk.text);
 			if (type != blitz::types::type::UNKNOWN) {
 				_program->language_extensions.push_back({ here(next), "The type name ':" + type_tk.text + "'" });
+				if (!blitz::types::is_sized_name(type_tk.text)) {
+					_program->short_type_names.push_back(ast::short_type_name{ here(type_tk), blitz::types::long_name(type) });
+				}
 				advance();
 				advance();
 				return type;
