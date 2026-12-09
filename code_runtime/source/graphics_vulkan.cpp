@@ -1560,6 +1560,11 @@ namespace bb::gfx {
 			device_extensions[device_extension_total++] = VK_KHR_PRESENT_ID_EXTENSION_NAME;
 			device_extensions[device_extension_total++] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
 		}
+#if defined(__APPLE__)
+		// Not on macOS: MoltenVK turns the metadata into HDR10 metadata of the CAMetalLayer with 1.0 as 1 nit, which shows our scRGB picture
+		// (1.0 is SDR white) almost black. Without it, the EXTENDED_SRGB_LINEAR layer already shows 1.0 as SDR white and EDR above it.
+		has_hdr_metadata = false;
+#endif
 		g.can_hdr_metadata = has_hdr_metadata;
 		if (g.can_hdr_metadata) {
 			device_extensions[device_extension_total++] = VK_EXT_HDR_METADATA_EXTENSION_NAME;
