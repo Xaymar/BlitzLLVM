@@ -4209,6 +4209,88 @@ Function Test_physics_queries()
 	FreeEntity made1 : FreeEntity made2 : FreeEntity made3
 End Function
 
+; --- physics_world_size ---
+; Worlds of every size step without running out of the memory a step needs (#1194). Jolt takes the buffer of every contact a world can
+; hold out of that memory on each step, so a world of fewer than about 4900 bodies used to abort the program in its first step, and a
+; full world of dynamic bodies resting on meshes in the next ones. Names: CreatePhysicsWorld PhysicsUpdate
+
+; A flat grid of 16 x 16 cells (512 triangles) at x, z, as a static mesh body in world.
+Function Ground_physics_world_size(x#, z#, world)
+	Local m = CreateMesh(), s = CreateSurface(m), i, j
+	For j = 0 To 16
+		For i = 0 To 16
+			AddVertex s, i, 0, j
+		Next
+	Next
+	For j = 0 To 15
+		For i = 0 To 15
+			AddTriangle s, j * 17 + i, (j + 1) * 17 + i, (j + 1) * 17 + i + 1
+			AddTriangle s, j * 17 + i, (j + 1) * 17 + i + 1, j * 17 + i + 1
+		Next
+	Next
+	PositionEntity m, x, 0, z
+	Local body = CreatePhysicsBodyFromEntity(m, 1, 0, world)
+	FreeEntity m
+	Return body
+End Function
+
+Function Test_physics_world_size()
+	Section "blitz3d_physics_world_size"
+	Graphics3D 160, 120, 32, 2
+	SetBuffer BackBuffer()
+
+	; Small worlds: a floor and as many boxes as fit dropped onto it.
+	Dim sizes_physics_world_size(3)
+	sizes_physics_world_size(0) = 2 : sizes_physics_world_size(1) = 100 : sizes_physics_world_size(2) = 1000 : sizes_physics_world_size(3) = 4000
+	For n = 0 To 3
+		size = sizes_physics_world_size(n)
+		world = CreatePhysicsWorld(size)
+		floor = CreatePhysicsBody(1, 1, 20, 0.5, 20, 0, world)
+		PositionEntity floor, 0, -0.5, 0
+		count = size - 1
+		If count > 20 Then count = 20
+		Dim boxes_physics_world_size(count)
+		For i = 1 To count
+			boxes_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5, 0, world)
+			PositionEntity boxes_physics_world_size(i), ((i - 1) Mod 5) * 2 - 4, 1 + ((i - 1) / 5) * 1.5, 0
+		Next
+		Steps_physics 120, world
+		Check "a world of " + size + " bodies, the first box on the floor", EntityY(boxes_physics_world_size(1)), 0.5, 0.05
+		FreePhysicsWorld world
+		For i = 1 To count
+			FreeEntity boxes_physics_world_size(i)
+		Next
+		FreeEntity floor
+	Next
+
+	; A full world of 4096 bodies: 64 static meshes of ground, static boxes and 600 dynamic boxes that land on the meshes and rest there.
+	world = CreatePhysicsWorld(4096)
+	made = 0
+	For j = 0 To 7
+		For i = 0 To 7
+			Ground_physics_world_size(i * 16, j * 16, world)
+			made = made + 1
+		Next
+	Next
+	For i = 0 To 3431
+		stone = CreatePhysicsBody(1, 1, 0.2, 0.2, 0.2, 0, world)
+		PositionEntity stone, (i Mod 64) * 2 + 0.5, -5, (i / 64) * 2 + 0.5
+		made = made + 1
+	Next
+	Dim crates_physics_world_size(599)
+	For i = 0 To 599
+		crates_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.4, 0.4, 0.4, 0, world)
+		PositionEntity crates_physics_world_size(i), (i Mod 25) * 5 + 1.5, 1, (i / 25) * 5 + 1.5
+		made = made + 1
+	Next
+	Check "the world is full", made, 4096
+	Steps_physics 120, world
+	Check "the first crate rests on the ground", EntityY(crates_physics_world_size(0)), 0.4, 0.05
+	Check "the last crate rests on the ground", EntityY(crates_physics_world_size(599)), 0.4, 0.05
+	FreePhysicsWorld world
+	Graphics3D 160, 120, 32, 2 ; Frees the entities the worlds left.
+End Function
+
 ; --- physics_sweeps ---
 ; Shape casts against physics bodies. Names: PhysicsSphereCast PhysicsBoxCast PhysicsCapsuleCast
 
@@ -5647,6 +5729,7 @@ Test_physics()
 Test_physics_constraints()
 Test_physics_queries()
 Test_physics_sweeps()
+Test_physics_world_size()
 Test_pick_animated_children()
 Test_pick_changes()
 Test_pick_refit()
