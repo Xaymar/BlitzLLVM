@@ -796,7 +796,7 @@ set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LA
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
 # disk, and on Windows D3DCompile of the system; and every variant of every shader of code_runtime/shaders as each backend compiles it
 # (glslang for Vulkan and OpenGL, D3DCompile on Windows). `shader_test <dir> <scratch> --bench` prints how long compiling and the cache take.
-set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
 	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_text.cpp"
 	"${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
 if(WIN32)
@@ -804,7 +804,7 @@ if(WIN32)
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
 # The shader sources of the runtime (shader_files.inc, made by code_runtime/CMakeLists.txt).
-target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code_shaders/include"
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code/shaders/include"
 	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
 add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)

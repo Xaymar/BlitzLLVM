@@ -174,8 +174,8 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 
 ## As built in step 2
 
-- `code_shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
-  off. Its interface is `code_shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
+- `code/shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
+  off. Its interface is `code/shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
   defines and the sources (joined in order: prelude, then shader) and gives SPIR-V words or the messages of glslang with lines.
 - `code_runtime/source/shader_spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
   compiled in the shader cache; `shader_d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shader_cache.cpp` is the
@@ -283,7 +283,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   on every Windows build, as it no longer needs fxc.
 - CI: `shader_test` (the `shader-compilers` tests) compiles every variant that the runtime makes of every shader with glslang for
   Vulkan and for OpenGL 4.30, and on Windows with `D3DCompile`, a shader with switches with all of them off and all on. The list of
-  variants is in `code_shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
+  variants is in `code/shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
   check on Linux, since the Windows tests compile the HLSL with the real compiler.
 - `smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
 

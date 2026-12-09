@@ -1637,7 +1637,7 @@ static int compiler_main(int argc, char** argv)
 			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {
 				copy_shared(family::vulkan, "opens a window (needs MoltenVK, the Vulkan driver of macOS, which a build with BLITZLLVM_BUNDLE_MOLTENVK=OFF lacks)");
 			}
-			// The shader compiler (glslang behind a C interface, code_shaders), which the Vulkan backend loads to compile its shaders (docs/Shader-Sources.md).
+			// The shader compiler (glslang behind a C interface, code/shaders), which the Vulkan backend loads to compile its shaders (docs/Shader-Sources.md).
 			if (ir.find("@bb_graphics") != std::string::npos) {
 				copy_shared(family::shaders, "opens a window (needs the shader compiler blitzshaders for the Vulkan renderer)");
 			}

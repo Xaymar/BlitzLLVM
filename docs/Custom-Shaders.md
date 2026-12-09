@@ -437,7 +437,7 @@ shader (sets 0 to 3 are texture, scene, entities and the depth of the scene). D3
 OIT 4 and 5, so `bb_scene_depth()` for refraction only needs the existing copy to happen for cameras with such shaders. Only the colour
 copy is new. The 3D pipeline is created per target format already, so a pipeline per custom shader is one more field in its key.
 
-**Tests.** Every user-facing variant is compiled by `shader_test` (`code_shaders/tests/shader_test.cpp`) with a small example user
+**Tests.** Every user-facing variant is compiled by `shader_test` (`code/shaders/tests/shader_test.cpp`) with a small example user
 shader, so Vulkan, OpenGL and D3D11 (Windows CI) all see the hook points. `_pixels` tests on llvmpipe for Vulkan and OpenGL, and the D3D11
 run on a Windows machine, since CI does not draw with D3D11.
 
