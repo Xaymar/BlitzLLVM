@@ -9,9 +9,10 @@ Each layout is also saved as JSON (and added to a CSV) in benchmarks/results/.
 
     python3 benchmarks/draws.py [--layout NAME ...] [common options, see --help]
 
---layout defaults to all of them: copies, unique, textured, large, blended, offscreen and mixed (see draws.bb); give it more than
+--layout defaults to all of them: copies, unique, textured, large, blended, offscreen, mixed and calls (see draws.bb); give it more than
 once for several. --frames defaults to $BENCH_FRAMES or 3000. A frame is only RenderWorld and Flip, so the times compare what the
-renderers (BLITZLLVM_RENDERER) and their drivers do with the draws. With --profile the table also has RenderWorld's CPU time and the GPU time of a frame.
+renderers (BLITZLLVM_RENDERER) and their drivers do with the draws; "calls" (50000 draws of 2 triangles each) is the one where the
+draw calls themselves are the frame. With --profile the table also has RenderWorld's CPU time and the GPU time of a frame.
 
 Without a display the program runs under xvfb-run, which with Mesa means llvmpipe: the times are then mostly the CPU rasterizing and only
 good for comparing one build with another, while the counts (what the GPU is told to do) are exact.
@@ -19,7 +20,7 @@ good for comparing one build with another, while the counts (what the GPU is tol
 import tempfile
 import benchutil
 
-LAYOUTS = ["copies", "unique", "textured", "large", "blended", "offscreen", "mixed"]
+LAYOUTS = ["copies", "unique", "textured", "large", "blended", "offscreen", "mixed", "calls"]
 
 
 def main():

@@ -15,6 +15,8 @@
 ;     blended   2500 copies of one small mesh, half of them see-through
 ;     offscreen 5000 copies of one small mesh of which most are beside the view
 ;     mixed     copies, unique, textured, large and blended at a fifth of the size
+;     calls     50000 different meshes of 2 triangles each: almost nothing for the GPU to draw, so the frame is the cost of the
+;               draw calls on the CPU, in the runtime and in the driver
 ; and the ones of every benchmark (frames, warmup, seed, window, depth, GPU, files), see bench_begin.bi.
 Include "bench_compiler.bi"
 Include "bench_begin.bi"
@@ -50,6 +52,23 @@ Function Spawn%(mesh%, index%, count%, texture%, alpha#)
 	If texture <> 0 Then EntityTexture e, texture
 	If alpha < 1 Then EntityAlpha e, alpha
 	Return e
+End Function
+
+; A mesh of its own with one quad (2 triangles), at place index of count in a grid as wide as the view.
+Function Quad%(index%, count%, texture%)
+	Local m% = CreateMesh()
+	Local s% = CreateSurface(m)
+	AddVertex s, -0.15, -0.15, 0, 0, 1
+	AddVertex s, -0.15, 0.15, 0, 0, 0
+	AddVertex s, 0.15, 0.15, 0, 1, 0
+	AddVertex s, 0.15, -0.15, 0, 1, 1
+	AddTriangle s, 0, 1, 2
+	AddTriangle s, 0, 2, 3
+	Local columns% = Int(Sqr(Float(count) * 16.0 / 9.0)) + 1
+	Local rows% = count / columns + 1
+	PositionEntity m, Float((index Mod columns) - columns / 2) * 0.38, Float((index / columns) - rows / 2) * 0.38, 0
+	EntityTexture m, texture
+	Return m
 End Function
 
 Global small% = CreateSphere(7)
@@ -98,6 +117,12 @@ If layout$ = "blended" Or layout$ = "mixed" Then
 		Spawn(small, i, n, textures(1), a)
 	Next
 EndIf
+If layout$ = "calls" Then
+	For i = 0 To 49999
+		Quad(i, 50000, textures(0))
+	Next
+EndIf
+
 Include "bench_end.bi"
 
 Function BenchUpdate%(f%)
