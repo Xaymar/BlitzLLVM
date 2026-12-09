@@ -223,7 +223,7 @@ jobs:
           LE=(); [ -n "$LEAVE" ] && LE=(-LE "$LEAVE")
           ctest -C Release -j"$(sysctl -n hw.ncpu)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Keep the results for the test comment
-        if: always() && env.RUN == 'true'
+        if: ${{ !cancelled() && env.RUN == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-results-${{ inputs.platform }}
@@ -236,7 +236,7 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
       - name: List the skipped tests
-        if: always() && env.RUN == 'true'
+        if: ${{ !cancelled() && env.RUN == 'true' }}
         continue-on-error: true
         env:
           SKIPPED: ${{ runner.temp }}/skipped.json
