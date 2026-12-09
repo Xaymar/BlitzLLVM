@@ -236,8 +236,7 @@ namespace bb::gfx {
 
 	uint32_t oit_peel_layers()
 	{
-		static const uint32_t layers = uint32_t(std::max(1, bb_env_int("BLITZLLVM_OIT_LAYERS", 128)));
-		return layers;
+		return 128;
 	}
 
 	// A layer of the peeling: the color is cleared to nothing and the depth to the nearest value, so that what no layer wrote to stays out of the next layers.
