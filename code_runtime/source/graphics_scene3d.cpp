@@ -874,13 +874,28 @@ namespace bb::gfx {
 	// Custom shaders (graphics_shaders.cpp): their versions of the 3D shaders
 	////////////////////////////////////////////////////////////////////////////
 
+	// The defines of the vertex shaders of the 3D world, built-in and custom. The vertex shader writes the distances to the clip planes of the
+	// camera only where the device can clip (shaders/vertex_3d.bbs). Where it can, it also picks the viewport of its view, for the draws that
+	// go to all cameras of a shared pass at once (render_group).
+	static std::string vertex_defines_3d()
+	{
+		std::string defines = g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : "";
+		if (g.can_view_viewports) {
+			defines += "#define BB_VIEW_VIEWPORTS 1\n";
+		}
+		return defines;
+	}
+
 	bool make_user_shader(user_shader& shader, std::string& log)
 	{
 		if (shader.vs) {
 			return true;
 		}
 		const bb::shader_text::user_code code = shader.code_of();
-		bb::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr, code, log);
+		// The same defines as the built-in vertex shader (build_pipelines_3d): an entity with a custom shader can be drawn to all cameras of
+		// a shared pass at once as well.
+		const std::string vertex_defines = vertex_defines_3d();
+		bb::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str(), code, log);
 		if (!vs) {
 			return false;
 		}
@@ -967,12 +982,7 @@ namespace bb::gfx {
 
 	void build_pipelines_3d()
 	{
-		// The vertex shader writes the distances to the clip planes of the camera only where the device can clip (shaders/vertex_3d.bbs).
-		// Where it can, it also picks the viewport of its view, for the draws that go to all cameras of a shared pass at once (render_group).
-		std::string vertex_defines = g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : "";
-		if (g.can_view_viewports) {
-			vertex_defines += "#define BB_VIEW_VIEWPORTS 1\n";
-		}
+		const std::string vertex_defines = vertex_defines_3d();
 		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str());
 		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
 		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
