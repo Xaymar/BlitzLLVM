@@ -312,11 +312,25 @@ which one a built-in uses, so the choice is checked and documented per command:
 
 - **Already free of shared state:** math, strings, conversions, `Millisecs`, `Delay`, random numbers (one generator per thread, seeded
   from the main one, so `SeedRnd` in the main thread still gives reproducible runs for a fixed number of threads). Nothing to do.
-- **A lock of the subsystem:** files and streams, banks, the type lists, the handle tables until #936, sound, physics, the scene
-  (entities, meshes, surfaces, textures, brushes). A call takes the lock of its subsystem for its own duration. Two threads that change
-  the same entity at once still race at the program's level (the last `PositionEntity` wins), but the runtime's own structures stay
-  whole. Long operations (`LoadMesh`, `UpdateWorld`, `RenderWorld`) hold the lock for their length, so threads that touch the scene while
-  the main thread renders wait for it; the documentation says so, and the async loading already in place keeps loading off that lock.
+- **Fine-grained locks (Xaymar, 9 Dec):** a call locks only what it touches, not a whole subsystem.
+  - Files and streams: one lock per stream, so two threads reading their own files never wait for each other. Opening and closing
+    take the stream table's lock only for the moment they add or remove an entry.
+  - Banks: one lock per bank for `ResizeBank` and `FreeBank`; peeks and pokes take no lock at all (they are the accepted data race, and
+    the bank's memory cannot move under them while its lock is free). Creating and freeing touch the chunked bank table briefly.
+  - Type lists: one lock per type (see the runtime changes).
+  - Sound: one lock per sound and channel; the mixer already runs on its own thread with its own queue.
+  - The scene: one lock per entity, mesh and texture for commands that change one of them (`PositionEntity`, `AddVertex`). Commands that
+    walk the whole scene (`UpdateWorld`, `RenderWorld`, `CaptureWorld`, collisions, picking) take a scene-wide read lock, and commands
+    that change the structure of the scene (`CreateX`, `FreeEntity`, `EntityParent`) take it for writing, briefly. Long operations
+    such as `LoadMesh` build the object without any lock and only lock to insert it, as the async loading already does.
+
+  A lock per object has to be small: one pointer-sized slot, which is what `std::mutex` is on the Windows build (an `SRWLOCK`, measured
+  1.4 to 4.6 times faster than pthreads4w at 2 to 8 threads on Irkela, 30 Nov) and what a futex-style lock is on Linux and macOS. Objects
+  that no thread ever shares pay one uncontended atomic per locked call.
+
+  Two threads that change the same entity at once still race at the program's level (the last `PositionEntity` wins), but the
+  runtime's own structures stay whole. Locks are always taken in one fixed order (table, then object), so the runtime cannot deadlock
+  itself.
 - **Sent to the thread that owns it:** window, GUI and input commands go to the window thread (#586) as they already do, and the call
   waits for the answer. Graphics state that is per thread in spirit (`SetBuffer`, `Color`, `Origin`, `Viewport`, the current font)
   becomes per thread, so a thread that draws into an image does not change where the main program draws. Drawing into the back buffer
@@ -326,7 +340,7 @@ which one a built-in uses, so the choice is checked and documented per command:
 `Print`, `Write` and `DebugLog` write whole lines, never mixed. `Input` from two threads waits in turn. `End` from any thread ends the
 program (see the runtime changes below).
 
-Where a subsystem lock turns out to cost too much for programs without threads, the lock is only taken when the program has started a
+Where a lock turns out to cost too much for programs without threads, the lock is only taken when the program has started a
 thread, the same switch as for holder counts.
 
 ### Strong and weak references
@@ -433,9 +447,10 @@ code.
 - **Handles of built-in objects (#936, 2.2).** In modern mode, entities, images, streams, banks and the other handles become
   references to the object with a holder count and an alive flag, like Type objects, instead of numbers in a table. With that, a thread
   can be given a handle like an object, and its holder count follows the same "program has threads" switch. Until then, handles stay
-  numbers and their tables get the subsystem locks above.
+  numbers and their tables get the short table locks above.
 - **Banks.** `bb_banks` is a growing array; `CreateBank` in one thread can move it under another. It becomes a table of fixed chunks
-  (addresses never move) with a lock for creation and freeing, so handles look up without a lock.
+  (addresses never move) with a short lock for creation and freeing, so handles look up without a lock, and each bank gets its own lock
+  for resizing and freeing.
 - **Runtime errors.** `bb_runtime_error` on another thread stops the whole program with the message and the thread's name (and the
   source line in `-d`), on the main thread's error path. The window thread shows the box, as today.
 - **`End`.** Ending the program while threads run stops them: the exit hooks wait up to one second for threads that are inside a
@@ -443,7 +458,7 @@ code.
 - **Debugger and profiler.** The debug stack used by `-d` for source lines becomes per thread; the profiler marks each thread.
 - **Allocator.** Already thread-safe with per-thread free lists (`memory.h`), nothing to do.
 - **Physics, async loading, the window thread** already run their own threads; program threads reach them through the same commands as
-  the main thread, under the subsystem locks above.
+  the main thread, under the locks above.
 
 ## Old userlib names
 
@@ -466,8 +481,8 @@ type checks. BlitzLLVM calls bank commands as plain native functions, which LLVM
 built with it (`-flto=thin`), and it still checks bounds on every access (`bb_bank_at`). So I expect Part 2 to help for tight loops over
 banks, and Part 1 to help where a `Select` dispatcher is the hot path, but less than in Blitz3D. I have not measured either. The first implementation PR of each part should come with a benchmark on a physical machine
 (per the project rules) comparing the pointer version against the plain Blitz version, so that the feature is only sold for what it
-gives. Threads are different: on an 8-core machine, work that splits well and does not wait on the same subsystem lock gets close to
-the core count, which no pointer trick gives. The subsystem locks cost something for every program that starts threads; the first
+gives. Threads are different: on an 8-core machine, work that splits well and does not wait on the same lock gets close to
+the core count, which no pointer trick gives. The locks cost something for every program that starts threads; the first
 threading PR measures a scene-heavy sample with and without a second thread on a physical machine.
 
 ## Implementation order
@@ -481,7 +496,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
 4. `Extern` functions and `Callback` parameters in `.decls` files.
 5. Runtime: thread-local temporaries and per-thread graphics state, chunked bank table, error path from other threads, the column in
    `functions.txt`.
-6. `Thread` functions, `CreateThread`/`WaitThread`/`FreeThread`, per-thread random numbers; subsystem locks and sending to the window
+6. `Thread` functions, `CreateThread`/`WaitThread`/`FreeThread`, per-thread random numbers; fine-grained locks and sending to the window
    thread, so every command works on every thread.
 7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Hold ... End Hold`,
    type list locks, atomic string stores.
