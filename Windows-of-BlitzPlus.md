@@ -57,4 +57,4 @@ A program that wants to handle the DPI itself says `WindowScaling 0`. A unit is 
 
 ## Without a display
 
-Where no window of the system can be made (no window system, or it refuses one) `CreateWindow` returns 0 for a window on the desktop. Nothing of the GUI is ever drawn inside the window of `Graphics`, which shows only what the program draws. With `BLITZLLVM_HEADLESS` (for automated tests) windows are gadgets that are shown nowhere. Dialogs answer with what is safe, or with `BLITZLLVM_DIALOG_ANSWER`.
+Where no window of the system can be made (no window system, or it refuses one) `CreateWindow` returns 0 for a window on the desktop. Nothing of the GUI is ever drawn inside the window of `Graphics`, which shows only what the program draws. With `BLITZLLVM_HEADLESS` (for automated tests) windows are gadgets that are shown nowhere. Dialogs answer with what is safe.
