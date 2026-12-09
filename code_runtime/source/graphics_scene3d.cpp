@@ -114,7 +114,6 @@ namespace bb::gfx {
 	// start of the flush that draws it (record_mesh_writes). Mesh buffers that the CPU writes in video memory (resizable BAR) made the GPU sit
 	// idle for 20-65 ms between two command buffers on NVIDIA under Windows, now and then, whenever they were made or filled while the
 	// program ran (the space journey benchmark); the ones that the loaders make (surface_prebuild) did not, and stay where they are.
-	// BLITZLLVM_MESH_STAGING=0 writes them all directly again, 1 stages them on every Vulkan device (integrated GPUs and lavapipe too).
 	namespace mesh_staging_state {
 		struct chunk {
 			rhi::gpu_buffer buffer;

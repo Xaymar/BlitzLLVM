@@ -377,14 +377,9 @@ namespace bb::rhi::vulkan {
 
 	bool mesh_staging()
 	{
-		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time. BLITZLLVM_MESH_STAGING=0 never stages,
-		// 1 stages on every device (to test it on lavapipe).
-		static const int32_t wanted = bb_env_int("BLITZLLVM_MESH_STAGING", -1);
-		if (!bb::gfx::vkd.allocator || (wanted == 0)) {
+		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time.
+		if (!bb::gfx::vkd.allocator) {
 			return false;
-		}
-		if (wanted == 1) {
-			return true;
 		}
 		const VkPhysicalDeviceProperties* props = nullptr;
 		vmaGetPhysicalDeviceProperties(bb::gfx::vkd.allocator, &props);
