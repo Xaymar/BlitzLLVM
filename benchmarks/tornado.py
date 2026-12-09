@@ -2,7 +2,7 @@
 """
 Builds benchmarks/tornado.bb with blitzcc, runs it and prints the frame times of every segment of the tornado: a storm that crosses a
 farm and tears through a town of wooden houses, every wall panel, roof panel, board, fence, car, wheel, tree, lamp post, log and stone
-of which is a physics body (about 10,000 at scale 1), see tornado.bb. It loads the physics and the renderer at once. There are no
+of which is a physics body (about 18,400 at scale 1), see tornado.bb. It loads the physics and the renderer at once. There are no
 loading screens between the segments (approach, impact, peak, aftermath): the town is built once at the start. The result is also
 saved as JSON (and added to a CSV) in benchmarks/results/.
 

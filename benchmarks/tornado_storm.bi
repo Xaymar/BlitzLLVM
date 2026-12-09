@@ -181,8 +181,8 @@ Function TorCreateLook(cam)
 	EntityParent TorWall, TorPivot
 	PositionEntity TorWall, 0, 150, 0
 	; Dust and debris swirling in the funnel: soft dust quads and small dark bits, both one mesh each, moved on the CPU.
-	DebCount = Int(4000 * JourneyScale)
-	BitCount = Int(3000 * JourneyScale)
+	DebCount = Int(6000 * TnScale / 2)
+	BitCount = Int(3000 * TnScale / 2)
 	Dim DebA#(DebCount + BitCount), DebR#(DebCount + BitCount), DebH#(DebCount + BitCount), DebUp#(DebCount + BitCount), DebSize#(DebCount + BitCount)
 	ptex = JourneyTexture(TEX_PARTICLE, 64)
 	DebMesh = TorQuadMesh(DebCount, ptex, 1)
@@ -225,7 +225,7 @@ Function TorCreateLook(cam)
 		Next
 	Next
 	; The skirt: dust kicked up around the base, moving out from it.
-	TorSkirt = JourneyPsCreate(Int(1500 * JourneyScale), ptex, 1, 90, 1.5, 0.03, -0.0005, 125, 112, 96)
+	TorSkirt = JourneyPsCreate(Int(1500 * TnScale / 2), ptex, 1, 90, 1.5, 0.03, -0.0005, 125, 112, 96)
 	TorSkirt\alpha = 0.6 : TorSkirt\fadein = True
 End Function
 
@@ -330,7 +330,7 @@ Function TorUpdateLook(cam, dt#)
 		VertexCoords FunSurf, v + 3, x - (rx + ux) * s, y - (ry + uy) * s, z - (rz + uz) * s
 	Next
 	; The skirt: dust kicked up around the base.
-	n = Int(12 * JourneyScale * TorS) + 1
+	n = Int(6 * TnScale * TorS) + 1
 	For k = 1 To n
 		a# = BenchRnd(0, 360) : d# = TorRc * BenchRnd(0.8, 2.6)
 		JourneyPsEmit TorSkirt, 1, TorX + Cos(a) * d, TorGY + BenchRnd(0, 2), TorZ + Sin(a) * d, 0.12, 0.08

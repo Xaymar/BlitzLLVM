@@ -32,6 +32,8 @@ Global TnWorld
 
 ; The ground under the next pieces: TnGY, or with TnFollow the terrain right under each piece (TnH).
 Global TnGY#, TnFollow
+; The size of the town: BENCH_SCALE 1 is a town of 4 streets of 8 lots on each side (about 18,400 bodies).
+Global TnScale# = JourneyScale * 2
 
 ; How the next piece is turned, scaled and offset (reset by every Piece).
 Global PPitch#, PYaw#, PRoll#, PSX# = 1, PSY# = 1, PSZ# = 1, POffY#, PHouse = -1
@@ -449,18 +451,18 @@ Function TnMax#(a#, b#)
 	Return b
 End Function
 
-; The town: TnStreets streets (3 at scale 1) of TnCols lots (6) on each side, centred on the origin, the farm west of it.
+; The town: TnStreets streets (4 at scale 1) of TnCols lots (8) on each side, centred on the origin, the farm west of it.
 Global TnStreets, TnCols, TnHalfX#, TnHalfZ#
 Function TnBuildTown()
-	TnStreets = Int(3 * Sqr(JourneyScale))
+	TnStreets = Int(3 * Sqr(TnScale))
 	If TnStreets < 1 Then TnStreets = 1
-	TnCols = Int(6 * Sqr(JourneyScale))
+	TnCols = Int(6 * Sqr(TnScale))
 	If TnCols < 2 Then TnCols = 2
 	TnHalfX = TnCols * LOT_W / 2
 	pitchz# = 2 * (LOT_D + STREET_HALF)
 	TnHalfZ = TnStreets * pitchz / 2
 	lots = TnStreets * TnCols * 2
-	TnAlloc lots * 450 + 3000 + Int(900 * JourneyScale) + Int(TN_FOREST * JourneyScale), lots * 2 + 8
+	TnAlloc lots * 450 + 3000 + Int(900 * TnScale) + Int(TN_FOREST * TnScale), lots * 2 + 8
 	If TnWorld <> 0 Then FreePhysicsWorld TnWorld
 	; Room for at least 16384 bodies: the world's scratch memory for a step grows with it, and a small world runs out of it (blitzphysics
 	; stops the program then).
@@ -515,7 +517,7 @@ Function TnBuildTown()
 	For k = 0 To 9
 		TnTree fx - 30 + k * 14, -TnHalfZ - 12 + BenchRnd(-2, 2), BenchRnd(0.9, 1.3)
 	Next
-	stones = Int(700 * JourneyScale)
+	stones = Int(700 * TnScale)
 	For k = 1 To stones
 		x# = BenchRnd(-TnHalfX - 200, -TnHalfX - 45)
 		z# = BenchRnd(-TnHalfZ, TnHalfZ)
@@ -523,7 +525,7 @@ Function TnBuildTown()
 	Next
 
 	; Woods on the hills around: trees in clumps, where the patch noise is high.
-	n = Int(TN_FOREST * JourneyScale)
+	n = Int(TN_FOREST * TnScale)
 	tries = n * 40
 	While n > 0 And tries > 0
 		tries = tries - 1
