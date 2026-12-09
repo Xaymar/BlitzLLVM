@@ -47,16 +47,16 @@ def play(name, setup="", after="", loop=True, milliseconds=1500, classic=False, 
 
 
 def render(classic=False, options=()):
-	"""Compiles and runs play.bb (with the blitzcc options), and returns the left channel of what it sent to the disk driver."""
+	"""Compiles and runs play.bb (with the blitzcc options, and --compatibility for the resampling of the original if classic), and
+	returns the left channel of what it sent to the disk driver."""
+	if classic:
+		options = list(options) + ["--compatibility"]
 	if procutil.run([blitzcc] + OPTIONS + list(options) + ["play.bb", "-o", "play"], capture_output=True).returncode != 0:
 		raise SystemExit("compiling failed")
 	if os.path.exists("sdlaudio.raw"):
 		os.remove("sdlaudio.raw")
 	env = dict(os.environ, SDL_AUDIODRIVER="disk", SDL_DISKAUDIODELAY="0")
 	env.pop("BLITZLLVM_HEADLESS", None)
-	env.pop("BLITZLLVM_LEGACY_AUDIO_RESAMPLING", None)
-	if classic:
-		env["BLITZLLVM_LEGACY_AUDIO_RESAMPLING"] = "1"
 	run = procutil.run(["./play"], env=env, capture_output=True, timeout=60)
 	if not os.path.exists("sdlaudio.raw"):
 		print("no disk audio driver")

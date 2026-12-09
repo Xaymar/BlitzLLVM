@@ -8,7 +8,6 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 
 | Name | Kind |
 |---|---|
-| `BLITZLLVM_LEGACY_<BEHAVIOUR>` | Goes back to what the original Blitz3D or BlitzPlus did, where BlitzLLVM does something else by default. Off by default. |
 | `BLITZLLVM_DEBUG_<NAME>` | Turns on checks or reports for finding errors or comparing. Off by default. |
 | `BLITZLLVM_TEST_<NAME>` | Hooks for the tests of BlitzLLVM itself. Not meant for programs. |
 | `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`SPATIAL_GRID`, `ASYNC`, `FULLSCREEN`, `PROFILE`, ...). |
@@ -16,12 +15,6 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name: `BLITZLLVM_SPRITE_HULL=0`. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
 
 Variables of the compiler (`blitzcc`) and the tools are read when they start. The runtime reads the `BLITZLLVM_` variables **once, when the program starts**, before any of its code runs. A program that changes one with `SetEnv` changes only what `GetEnv$` and the programs it starts see; it does not change how the runtime behaves, so a program can't switch features that are meant for the person who starts it. Set the variable before starting the program.
-
-## Behaviour of the original
-
-| Variable | Default | What it does |
-|---|---|---|
-| `BLITZLLVM_LEGACY_AUDIO_RESAMPLING` | `0` | Resamples sounds with linear interpolation, like FMOD in the original, see [[Sound-Resampling]]. |
 
 ## Settings
 
