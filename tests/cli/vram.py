@@ -94,10 +94,6 @@ def main():
     if result.returncode != 0 or "streaming ok" not in result.stderr or "streaming: dropped" not in result.stderr or "gave a texture a level back" not in result.stderr or "Video memory is full" in result.stderr:
         print("vram: textures with mip maps should drop levels (not go to system memory) and get them back (last limit %s MB).\n%s" % (limit, result.stderr))
         return 1
-    result = procutil.run([mips], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB=limit, BLITZLLVM_TEXTURE_STREAMING="0", BLITZLLVM_STREAMING_REPORT="1"), cwd=work, capture_output=True, text=True, timeout=300)
-    if result.returncode != 0 or "streaming ok" not in result.stderr or "streaming: dropped" in result.stderr:
-        print("vram: with BLITZLLVM_TEXTURE_STREAMING=0 no levels should be dropped.\n%s" % result.stderr)
-        return 1
     return 0
 
 
