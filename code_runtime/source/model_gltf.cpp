@@ -530,8 +530,9 @@ namespace {
 
 		bool add_primitive(node_info& n, const cgltf_primitive& prim, bool skinned)
 		{
-			if ((prim.type != cgltf_primitive_type_triangles) && (prim.type != cgltf_primitive_type_triangle_strip) && (prim.type != cgltf_primitive_type_triangle_fan)) {
-				return false; // Points and lines are not drawn.
+			const bool lines = (prim.type == cgltf_primitive_type_lines) || (prim.type == cgltf_primitive_type_line_strip) || (prim.type == cgltf_primitive_type_line_loop);
+			if ((prim.type != cgltf_primitive_type_triangles) && (prim.type != cgltf_primitive_type_triangle_strip) && (prim.type != cgltf_primitive_type_triangle_fan) && !lines) {
+				return false; // Points are not drawn.
 			}
 			std::vector<float> position, normal, uv[2], color, joints[2], weights[2];
 			int                c_position = 0, c_normal = 0, c_uv[2] = {}, c_color = 0, c_joints[2] = {}, c_weights[2] = {};
@@ -595,7 +596,25 @@ namespace {
 				order.push_back(prim.indices ? uint32_t(cgltf_accessor_read_index(prim.indices, i)) : i);
 			}
 			std::vector<uint32_t> corners;
-			if (prim.type == cgltf_primitive_type_triangles) {
+			// Lines become pairs of ends (a surface of lines, like AddLine): strips and loops are made into one pair per segment.
+			std::vector<uint32_t> ends;
+			if (prim.type == cgltf_primitive_type_lines) {
+				for (uint32_t i = 0; i + 1 < total; i += 2) {
+					ends.push_back(order[i]);
+					ends.push_back(order[i + 1]);
+				}
+			} else if ((prim.type == cgltf_primitive_type_line_strip) || (prim.type == cgltf_primitive_type_line_loop)) {
+				for (uint32_t i = 0; i + 1 < total; i++) {
+					ends.push_back(order[i]);
+					ends.push_back(order[i + 1]);
+				}
+				if ((prim.type == cgltf_primitive_type_line_loop) && (total > 2)) {
+					ends.push_back(order[total - 1]);
+					ends.push_back(order[0]);
+				}
+			}
+			if (lines) {
+			} else if (prim.type == cgltf_primitive_type_triangles) {
 				for (uint32_t i = 0; i + 2 < total; i += 3) {
 					corners.push_back(order[i]);
 					corners.push_back(order[i + 1]);
@@ -615,8 +634,14 @@ namespace {
 					corners.push_back(order[i + 1]);
 				}
 			}
-			// Only triangles with corners that exist and do not collapse.
+			// Only lines and triangles with ends and corners that exist and do not collapse.
 			std::vector<uint32_t> kept;
+			for (size_t i = 0; i + 1 < ends.size(); i += 2) {
+				if ((ends[i] < count) && (ends[i + 1] < count) && (ends[i] != ends[i + 1])) {
+					kept.push_back(ends[i]);
+					kept.push_back(ends[i + 1]);
+				}
+			}
 			for (size_t i = 0; i + 2 < corners.size(); i += 3) {
 				uint32_t a = corners[i], b = corners[i + 1], c = corners[i + 2];
 				if ((a < count) && (b < count) && (c < count) && (a != b) && (b != c) && (a != c)) {
@@ -629,8 +654,13 @@ namespace {
 				return false;
 			}
 
-			// Normals that the file does not have: each vertex gets those of its faces together.
-			if (!has_normal) {
+			// Normals that the file does not have: each vertex gets those of its faces together. Lines have no faces: theirs point up.
+			if (!has_normal && lines) {
+				normal.assign(size_t(count) * 3, 0.0f);
+				for (uint32_t v = 0; v < count; v++) {
+					normal[size_t(v) * 3 + 1] = 1.0f;
+				}
+			} else if (!has_normal) {
 				normal.assign(size_t(count) * 3, 0.0f);
 				for (size_t i = 0; i < kept.size(); i += 3) {
 					const float *p0 = &position[kept[i] * 3], *p1 = &position[kept[i + 1] * 3], *p2 = &position[kept[i + 2] * 3];
@@ -720,8 +750,13 @@ namespace {
 			add_targets(n, prim, base, count);
 			triangle_group* group = new triangle_group();
 			group->brush          = brush_of(prim.material, has_color);
+			group->lines          = lines;
+			for (size_t i = 0; lines && (i + 1 < kept.size()); i += 2) {
+				group->indices.push(base + kept[i]);
+				group->indices.push(base + kept[i + 1]);
+			}
 			// The front of a face is where its corners go around the other way here, so two corners of each face change places.
-			for (size_t i = 0; i + 2 < kept.size(); i += 3) {
+			for (size_t i = 0; !lines && (i + 2 < kept.size()); i += 3) {
 				group->indices.push(base + kept[i]);
 				group->indices.push(base + kept[i + 2]);
 				group->indices.push(base + kept[i + 1]);

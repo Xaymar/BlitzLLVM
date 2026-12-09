@@ -102,6 +102,7 @@ namespace bb::models {
 	struct triangle_group {
 		int              brush = -1;
 		buffer<uint32_t> indices;
+		bool             lines = false; // The indices are pairs of a line each (glTF LINES), for a surface of lines (AddLine).
 	};
 
 	struct node_info {
