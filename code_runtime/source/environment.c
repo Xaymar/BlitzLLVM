@@ -70,7 +70,6 @@ static const char* const compatibility_ignored[] = {
 	"BLITZLLVM_AUTOHDR_BITS",
 	"BLITZLLVM_LEGACY_AUDIO_RESAMPLING",
 	"BLITZLLVM_OIT_LAYERS",
-	"BLITZLLVM_VOLUME_FALLOFF",
 };
 
 static const char* lookup(const char* name)

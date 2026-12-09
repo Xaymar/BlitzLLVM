@@ -1032,23 +1032,6 @@ elseif(CASE STREQUAL "compatibility")
 		endforeach()
 	endif()
 
-	# Variables that change the picture or the sound are ignored in compatibility mode (environment.c). GetFalloff is a BlitzLLVM
-	# command; a .decls of that name lets the program call it there, like user32.decls does for the clipboard commands.
-	file(WRITE "${WORK}/env_userlibs/falloff.decls" ".lib \" \"\n\nGetFalloff%():\"bb_get_falloff\"\n")
-	file(WRITE "${WORK}/env_falloff.bb" "Print GetFalloff()\n")
-	set(ENV{BLITZLLVM_VOLUME_FALLOFF} "legacy")
-	blitzcc(+q --userlibs-dir "${WORK}/env_userlibs" "${WORK}/env_falloff.bb")
-	expect_ok()
-	if(NOT OUT STREQUAL "1\n")
-		message(FATAL_ERROR "Expected BLITZLLVM_VOLUME_FALLOFF=legacy to count without compatibility mode, got:\n${OUT}\n${ERR}")
-	endif()
-	blitzcc(+q --compatibility --userlibs-dir "${WORK}/env_userlibs" "${WORK}/env_falloff.bb")
-	expect_ok()
-	if(NOT OUT STREQUAL "0\n")
-		message(FATAL_ERROR "Expected BLITZLLVM_VOLUME_FALLOFF to be ignored in compatibility mode, got:\n${OUT}\n${ERR}")
-	endif()
-	unset(ENV{BLITZLLVM_VOLUME_FALLOFF})
-
 	# A surface holds at most 65535 vertices in compatibility mode, like in the original (16-bit triangle corners): the vertex after
 	# that, from AddVertex or AddMesh, stops the program with an error. Without the mode a surface takes more.
 	set(ENV{BLITZLLVM_HEADLESS} "1")

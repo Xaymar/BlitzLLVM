@@ -9,4 +9,4 @@ SetFalloff 1
 listener = CreateListener(camera)
 ```
 @param mode  `0` is the curve of this runtime, `1` the curve of the original and `2` the curve of SoLoud, see [CreateListener](CreateListener). Anything else is a runtime error.
-@gap Without a call the default is `0`, or what the environment variable `BLITZLLVM_VOLUME_FALLOFF` says, see [Environment variables](Environment-Variables). The call wins over the variable.
+@gap Without a call the default is `0`. The call wins over the variable.

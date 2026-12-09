@@ -189,7 +189,7 @@ typedef struct bb_audio_state {
 	bb_fade   speed_of_sound;    // In meters per second.
 	bb_motion listener_motion;
 	int       falloff_default; // The curve that new channels start with (BB_FALLOFF_*).
-	int       falloff_known;   // 0 until it was set, by SetFalloff or by BLITZLLVM_VOLUME_FALLOFF when first asked.
+	int       falloff_known;   // 0 until SetFalloff set falloff_default.
 	// Buses, made by CreateAudioBus. The first one is the master bus, made with the first bus command.
 	bb_bus* buses;
 	int32_t bus_count;
@@ -798,21 +798,10 @@ static void bb_motion_update(bb_motion* motion, const float* position, Uint64 no
 // The curves of volume by distance. 0 is the curve of this runtime, 1 the curve of the original and 2 the one of SoLoud.
 enum { BB_FALLOFF_NEW = 0, BB_FALLOFF_LEGACY = 1, BB_FALLOFF_SOLOUD = 2 };
 
-// What new channels start with: SetFalloff if it was called, else BLITZLLVM_VOLUME_FALLOFF ("new" or unset, "legacy", "soloud").
+// What new channels start with: SetFalloff if it was called, else the curve of this runtime.
 static int bb_falloff_default(void)
 {
-	if (!bb_audio.falloff_known) {
-		const char* text = bb_env("BLITZLLVM_VOLUME_FALLOFF");
-		int model        = BB_FALLOFF_NEW;
-		if (text && !SDL_strcasecmp(text, "soloud")) {
-			model = BB_FALLOFF_SOLOUD;
-		} else if (text && !SDL_strcasecmp(text, "legacy")) {
-			model = BB_FALLOFF_LEGACY;
-		}
-		bb_audio.falloff_default = model;
-		bb_audio.falloff_known   = 1;
-	}
-	return bb_audio.falloff_default;
+	return bb_audio.falloff_known ? bb_audio.falloff_default : BB_FALLOFF_NEW;
 }
 
 static int bb_falloff_check(int32_t mode, const char* message)

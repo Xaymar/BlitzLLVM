@@ -16,13 +16,17 @@ from audio_common import *  # noqa: E402,F403
 tone("tone.wav", 22050, 1, 16)
 
 # Volume falloff: the peak of a sound that is `units` away from the listener, relative to the same sound next to it. The runtime's own
-# curve ("new") is 1 / (1 + rolloff * meters * 0.05); BLITZLLVM_VOLUME_FALLOFF=soloud gives 1 / (1 + rolloff * (meters - 1)) as SoLoud does and
-# =legacy the one of the original (FMOD 3), meters ^ -rolloff, both from a meter on.
+# curve ("new") is 1 / (1 + rolloff * meters * 0.05); SetFalloff 2 (soloud) gives 1 / (1 + rolloff * (meters - 1)) as SoLoud does and
+# SetFalloff 1 (legacy) the one of the original (FMOD 3), meters ^ -rolloff, both from a meter on.
+FALLOFF = {"new": 0, "legacy": 1, "soloud": 2}
+
+
 def play_distance(units, rolloff, distance, model, before="", after=""):
 	body = (
 		's = Load3DSound("tone.wav")\nLoopSound s\nlistener = CreatePivot()\nsource = CreatePivot()\nPositionEntity source, 0, 0, %f\n'
 		"CreateListener listener, %f, 1, %f\n%sc = EmitSound(s, source)\n%sFor i = 1 To 20\n\tDelay 50\nNext\n"
 	) % (units, rolloff, distance, before, after)
+	body = "SetFalloff %d\n" % FALLOFF[model] + body
 	with open("play.bb", "w") as source:
 		source.write(body)
 	if procutil.run([blitzcc] + OPTIONS + ["play.bb", "-o", "play"], capture_output=True).returncode != 0:
@@ -30,10 +34,6 @@ def play_distance(units, rolloff, distance, model, before="", after=""):
 	if os.path.exists("sdlaudio.raw"):
 		os.remove("sdlaudio.raw")
 	env = dict(os.environ, SDL_AUDIODRIVER="disk", SDL_DISKAUDIODELAY="0")
-	env.pop("BLITZ_HEADLESS", None)
-	env.pop("BLITZLLVM_VOLUME_FALLOFF", None)
-	if model != "new":
-		env["BLITZLLVM_VOLUME_FALLOFF"] = model
 	procutil.run(["./play"], env=env, capture_output=True, timeout=60)
 	data = open("sdlaudio.raw", "rb").read()
 	count = len(data) // 4
@@ -103,7 +103,6 @@ def play_emitted(body):
 		os.remove("sdlaudio.raw")
 	env = dict(os.environ, SDL_AUDIODRIVER="disk", SDL_DISKAUDIODELAY="0")
 	env.pop("BLITZLLVM_HEADLESS", None)
-	env.pop("BLITZLLVM_VOLUME_FALLOFF", None)
 	procutil.run(["./play"], env=env, capture_output=True, timeout=60)
 	data = open("sdlaudio.raw", "rb").read()
 	count = len(data) // 4
