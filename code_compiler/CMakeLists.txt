@@ -337,8 +337,11 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 	endif()
 	string(REGEX REPLACE "\\.bb$" "" _NAME "${_RELATIVE}")
 	string(REPLACE "/" "-" _NAME "${_NAME}")
-	# Every program is built as it is by default (Release), which is what the users of a program get. Only the ones that check what a
-	# debug build does are built with -d as well (Debug: debug info, and -d implies --profile): the programs of fail/ that stop at an
+	# Every program is built as a release build, at -O1 and without the runtime LTO (--runtime-lto off): a program has to behave the same
+	# at every optimization level (only debug builds add their own runtime errors), so a test that needs -O3 or the LTO to pass has found a
+	# bug, and these builds take a fraction of the time (all of the suite, 4 at a time: 199 s with the defaults and an empty runtime cache,
+	# 18 s like this). The defaults (-O3, cached runtime LTO) are still tested by the samples, which are compiled with them, and by the cli tests.
+	# Only the ones that check what a debug build does are built with -d as well (Debug: debug info, and -d implies --profile): the programs of fail/ that stop at an
 	# error only a debug build checks (they read BLITZLLVM_TEST_DEBUG, for example a freed handle), and the others that have a line
 	# "; Debug: <what it checks>". The Debug tests are named suite-debug-compile-* and suite-debug-run-*, the Release ones keep their names.
 	set(_CONFIGS release)
@@ -353,7 +356,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			set(_PREFIX "suite-debug")
 			set(_SUFFIX "-debug")
 		else()
-			set(_OPTIONS)
+			set(_OPTIONS -O1 --runtime-lto off)
 			set(_PREFIX "suite")
 			set(_SUFFIX)
 		endif()
