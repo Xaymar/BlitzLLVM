@@ -4167,7 +4167,7 @@ namespace bb::gfx {
 		projection(proj, cam, float(viewport.w), float(viewport.h));
 		current_near     = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
-		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0) && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
+		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 
