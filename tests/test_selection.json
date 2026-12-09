@@ -66,6 +66,7 @@
 		{"match": "^tools/(check_environment\\.py|wiki/pages/Environment-Variables\\.md)$", "areas": [], "note": "Only the test environment-variables, which no area owns, runs"},
 		{"match": "^tools/(wiki/|benchmark_|generate_(?!shaders)|render_|culling_|extract_font)", "areas": "none", "note": "Wiki, benchmarks and fixture generators"},
 		{"match": "^tools/suite_(functions|signatures)\\.py$", "areas": []},
+		{"match": "^tools/suite_merge\\.py$", "areas": "none", "note": "Only run by hand when programs of the suite are merged"},
 		{"match": "^tools/generate_shaders\\.py$", "areas": "gpu"},
 		{"match": "^tools/(pre-commit|install-hooks)\\.sh$", "areas": "none"},
 		{"match": "^(CHANGELOG\\.md|changelog\\.d/)", "areas": "none", "note": "The changelog, checked by tools/changelog.py check in the job that detects the changes"},
