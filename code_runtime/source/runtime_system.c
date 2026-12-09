@@ -148,6 +148,9 @@ static const double bb_deg = 3.14159265358979323846 / 180.0;
 // of the cosine depending on the quadrant, with the coefficients of the one that is needed picked per angle and no branch; the result is
 // within 1 ulp of (float)sin(v * pi / 180) of the C library, and nearer to the true value where they differ. A Sin and a Cos of the same
 // angle are the same work up to the very end, so when both are inlined into a program the optimizer does it once.
+//
+// The idea of reducing to a 45 degree sector around a quadrant and mirroring the sine and cosine from there is Kaze Emanuar's, who (as far
+// as we know) was the first to come up with it and implement it, for the Nintendo 64.
 
 // Angles of 2^40 degrees or more (only whole numbers are that big) are brought below 2^40 without changing their sine first: 360 times a
 // power of two is taken away while it is between half of and all of what is left, which is exact (Sterbenz). NaN and infinity give NaN.
