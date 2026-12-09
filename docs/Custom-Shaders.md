@@ -200,8 +200,10 @@ which keeps working as it is; there is no separate entity instancing command.
 
 ### Textures
 
-A shader names up to 8 texture slots (0 to 7) with `BB_TEXTURE2D_USER(name, slot)` and reads them in the fragment function with
-`bb_sample(name, uv)` and `bb_sample_lod(name, uv, lod)`; in the vertex function both give 0.
+A shader names up to 8 texture slots (0 to 7) with `BB_TEXTURE2D_USER(name, slot)` and reads them in both functions with
+`bb_sample(name, uv)` and `bb_sample_lod(name, uv, lod)` (the vertex function reads level 0 with `bb_sample`). A slot with a cube map is
+`BB_TEXTURECUBE_USER(name, slot)`, read by a direction with `bb_sample_cube(name, dir)` and `bb_sample_cube_lod(name, dir, lod)` from the
+sheet of six faces that cube maps already use (#1201). Vulkan's texture set and the buffer of layers are visible to the vertex stage for this.
 
 DECIDED 9 Dec 2026 (Xaymar): a custom shader replaces the other commands of what it draws, except blending and the camera states (depth
 test and write, culling, stencil, which an app can turn off itself). So the shader's slots are the 8 places of the brush textures (set 0:
@@ -221,8 +223,7 @@ Each texture is sampled with its own sampler (`SetTextureSampler`), as layers ar
 with different textures do not merge into one call; that is the same rule as for brush textures today. Instances that differ only in
 parameters do merge. (Merging across textures would need bindless textures or texture arrays, a possible later step.)
 
-Not yet: `BB_TEXTURECUBE_USER`, `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for
-`CreateTextureEx`); a cube map in a slot is read as its 2D sheet for now.
+Not yet: `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for `CreateTextureEx`).
 
 A texture that is also a target of the camera that is drawing (reading and writing the same image) is a runtime error in debug builds and
 draws undefined pixels otherwise, which is what every backend does.
