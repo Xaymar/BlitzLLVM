@@ -409,6 +409,9 @@ numbers but cannot corrupt the runtime. `-d` cannot detect it. The documentation
 
 `WaitEvent` is already a BlitzPlus command, so the one-shot wake-up is a `Signal`.
 
+Semaphores, signals (events) and condition variables are not settled: Xaymar wants more time to think about how they fit a
+language that was not built for objects (9 Dec). The rows above are a starting point, not a decision; open question 12.
+
 A mutex is only locked through a block, so an unlock can't be forgotten (Xaymar, 9 Dec). There are no `LockMutex` and `UnlockMutex`
 commands:
 
@@ -544,3 +547,5 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 10. ~~Pointer type spelling~~: `Pointer<T>` only, with explicit type names, no short forms (Xaymar, 9 Dec).
 11. ~~Taking a strong reference in code~~: only the block `Acquire obj ... End Acquire` (Xaymar, 9 Dec). It ends on every way out
     (`Return`, `Exit`, a runtime error), like `Lock ... End Lock`, so it cannot be forgotten.
+12. **Semaphores, signals and condition variables:** their form is still open (Xaymar, 9 Dec). Mutexes are settled as `Lock` and
+    `TryLock` blocks; whether the waiting primitives get blocks too (for example a `Wait ... Until` around a condition) is the question.
