@@ -55,6 +55,7 @@ Check "Brush back fail", GetBrushStencilFail(b, True), 2
 Check "Brush back depth fail", GetBrushStencilDepthFail(b, True), 3
 Check "Brush back pass", GetBrushStencilPass(b, True), 4
 Check "Brush write mask", GetBrushStencilWriteMask(b), 255
+Check "Brush read mask", GetBrushStencilReadMask(b), 255
 
 ; PaintEntity puts the brush's stencil on the entity, which its own SetEntityStencil wins over.
 g = CreateCube()
