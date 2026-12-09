@@ -1,0 +1,7 @@
+blitz3d_antialias_pixels: 9 checks passed.
+blitz3d_dither_deep_pixels: 2 checks passed.
+blitz3d_dither_mode_pixels: 8 checks passed.
+blitz3d_dither_pixels: 6 checks passed.
+blitz3d_dither_temporal_pixels: 5 checks passed.
+blitz3d_fog_sphere_pixels: 12 checks passed.
+blitz3d_dithering_pixels: 42 checks passed.
