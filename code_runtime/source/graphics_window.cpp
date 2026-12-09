@@ -560,19 +560,12 @@ void bb_app_title(const char* title, const char* close_prompt)
 	}
 }
 
-// A program compiled with --profile (or -d) turns the timers of profile.hpp on, which BLITZLLVM_PROFILE_FPS and BLITZLLVM_PROFILE_SAMPLE then report.
-// The environment only gives the state at the start; ProfileEnable, ProfileFPS and ProfileSample change it later.
+// A program compiled with --profile (or -d) turns the timers of profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
 extern "C" void bb_set_profile(int32_t profile)
 {
 	bb::profile_compiled = ((profile & 1) != 0);
 	bb::profile_enabled  = bb::profile_compiled;
 	bb::profile_symbols  = ((profile & 2) != 0);
-	if (bb::profile_compiled) {
-		bb::profile_set_output(bb_env("BLITZLLVM_PROFILE_OUTPUT"));
-		bb::profile_report = bb_env_bool("BLITZLLVM_PROFILE_FPS", false);
-		bb::profile_slow_ms = bb_env_double("BLITZLLVM_PROFILE_SLOW", 0.0);
-		bb::profile_start_sampler(bb_env("BLITZLLVM_PROFILE_SAMPLE"));
-	}
 }
 
 // ProfileEnable on: Turns the timers of the runtime on or off. Off, they cost nothing, and neither the report of ProfileFPS nor the sampling of ProfileSample sees them.
@@ -584,7 +577,7 @@ extern "C" void bb_profile_enable(int32_t on)
 	}
 }
 
-// ProfileFPS on: Prints the frames per second and the timers once a second, like BLITZLLVM_PROFILE_FPS=1.
+// ProfileFPS on: Prints the frames per second and the timers once a second.
 extern "C" void bb_profile_fps(int32_t on)
 {
 	if (bb::profile_compiled) {
@@ -592,7 +585,7 @@ extern "C" void bb_profile_fps(int32_t on)
 	}
 }
 
-// ProfileSample file$: Samples where the program spends its time into the file, like BLITZLLVM_PROFILE_SAMPLE=<file>. An empty name stops it.
+// ProfileSample file$: Samples where the program spends its time into the file. An empty name stops it.
 extern "C" void bb_profile_sample(const char* file)
 {
 	if (bb::profile_compiled) {
@@ -600,7 +593,7 @@ extern "C" void bb_profile_sample(const char* file)
 	}
 }
 
-// ProfileSlow milliseconds: Lists every frame that takes longer than this, like BLITZLLVM_PROFILE_SLOW=<ms>. 0 stops it.
+// ProfileSlow milliseconds: Lists every frame that takes longer than this. 0 stops it.
 extern "C" void bb_profile_slow(float milliseconds)
 {
 	if (bb::profile_compiled) {
@@ -608,7 +601,7 @@ extern "C" void bb_profile_slow(float milliseconds)
 	}
 }
 
-// ProfileOutput file$: Sends what the profiling says to a file instead of the standard error output, like BLITZLLVM_PROFILE_OUTPUT=<file>. An empty name goes back to stderr.
+// ProfileOutput file$: Sends what the profiling says to a file instead of the standard error output. An empty name goes back to stderr.
 extern "C" void bb_profile_output(const char* file)
 {
 	if (bb::profile_compiled) {
