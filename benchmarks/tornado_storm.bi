@@ -118,6 +118,10 @@ Dim FunnelMesh(FUNNEL_LAYERS - 1)
 Global TorPivot, TorTilt, TorClouds, TorWall
 Global DebMesh, DebSurf, DebCount, BitMesh, BitSurf, BitCount
 Dim DebA#(0), DebR#(0), DebH#(0), DebUp#(0), DebSize#(0)
+; The funnel cloud: soft quads that fill the funnel from the ground to the cloud base, in the tilted frame of the funnel.
+Const FUN_HEIGHT# = 168
+Global FunMesh, FunSurf, FunCount
+Dim FunA#(0), FunT#(0), FunOff#(0), FunUp#(0), FunSize#(0)
 Global TorSkirt.JourneyPs
 
 ; A cone of rings from the ground up to height, widening as it rises; its alpha fades in at the ground and out at the top.
@@ -157,9 +161,9 @@ Function TorCreateLook(cam)
 	TorTilt = CreatePivot(TorPivot)
 	tex = TnFunnelTexture(256)
 	; The condensation funnel (dark and dense, narrow at the ground), and two thinner layers of dust and cloud around it.
-	FunnelMesh(0) = TorFunnelMesh(TorRc * 0.4, TorRc * 3.5, 165, 24, 32, 96, 100, 102, 0.97, tex)
-	FunnelMesh(1) = TorFunnelMesh(TorRc * 0.75, TorRc * 4.2, 160, 24, 32, 120, 116, 108, 0.55, tex)
-	FunnelMesh(2) = TorFunnelMesh(TorRc * 1.4, TorRc * 5.0, 120, 16, 32, 140, 128, 108, 0.3, tex)
+	FunnelMesh(0) = TorFunnelMesh(TorRc * 0.4, TorRc * 3.5, 165, 24, 32, 96, 100, 102, 0.8, tex)
+	FunnelMesh(1) = TorFunnelMesh(TorRc * 0.75, TorRc * 4.2, 160, 24, 32, 120, 116, 108, 0.3, tex)
+	FunnelMesh(2) = TorFunnelMesh(TorRc * 1.4, TorRc * 5.0, 120, 16, 32, 140, 128, 108, 0.15, tex)
 	; The cloud base: a wide dark layer over everything, and the lowered wall cloud turning around the funnel.
 	ctex = TnCloudTexture(256)
 	TorClouds = CreatePlane(4, JourneyScene)
@@ -195,6 +199,25 @@ Function TorCreateLook(cam)
 		c = BenchRnd(30, 90)
 		For k = 0 To 3
 			VertexColor BitSurf, i * 4 + k, c * 1.1, c, c * 0.8, 1
+		Next
+	Next
+	; The funnel cloud: BENCH_DETAIL sets how many (it is mostly fill rate, so it costs the GPU).
+	FunCount = Int(9000 * JourneyDetail)
+	Dim FunA#(FunCount), FunT#(FunCount), FunOff#(FunCount), FunUp#(FunCount), FunSize#(FunCount)
+	FunMesh = TorQuadMesh(FunCount, ptex, 1)
+	EntityParent FunMesh, TorTilt, False
+	FunSurf = GetSurface(FunMesh, 1)
+	For i = 0 To FunCount - 1
+		FunA(i) = BenchRnd(0, 360)
+		FunT(i) = BenchRnd(0, 1)
+		; Most of them on the shell of the funnel, fewer inside.
+		FunOff(i) = Sqr(BenchRnd(0.05, 1)) * 1.15
+		FunUp(i) = BenchRnd(0.6, 1.4)
+		FunSize(i) = BenchRnd(0.7, 1.3)
+		c = BenchRnd(70, 118)
+		a# = BenchRnd(0.3, 0.6)
+		For k = 0 To 3
+			VertexColor FunSurf, i * 4 + k, c, c * 1.03, c * 1.06, a
 		Next
 	Next
 	; The skirt: dust kicked up around the base, moving out from it.
@@ -260,7 +283,7 @@ Function TorUpdateLook(cam, dt#)
 			DebR(i) = r + dt * (6 + h * 0.08)
 		EndIf
 		; Dust stays in the debris cloud at the base, the bits go higher and are thrown out.
-		If i < DebCount Then top# = 55 Else top# = 140
+		If i < DebCount Then top# = 90 Else top# = 140
 		If DebH(i) > top Or DebR(i) > rc * 4 Then TorSpawn i, BenchRnd(0, 4)
 		; Wider funnel higher up: the particles follow its shape.
 		flare# = 1 + (DebH(i) / 160.0) * (DebH(i) / 160.0) * 1.2
@@ -277,6 +300,30 @@ Function TorUpdateLook(cam, dt#)
 		VertexCoords surf, v + 1, x + (rx + ux) * s, y + (ry + uy) * s, z + (rz + uz) * s
 		VertexCoords surf, v + 2, x + (rx - ux) * s, y + (ry - uy) * s, z + (rz - uz) * s
 		VertexCoords surf, v + 3, x - (rx + ux) * s, y - (ry + uy) * s, z - (rz + uz) * s
+	Next
+	; The funnel cloud, in the frame of the tilted funnel: it turns with the core and rises slowly up to the cloud base.
+	TFormVector 1, 0, 0, cam, TorTilt
+	rx = TFormedX() : ry = TFormedY() : rz = TFormedZ()
+	TFormVector 0, 1, 0, cam, TorTilt
+	ux = TFormedX() : uy = TFormedY() : uz = TFormedZ()
+	w# = TorV * TorS / rc * 57.29578 * 0.8
+	For i = 0 To FunCount - 1
+		t# = FunT(i) + dt * FunUp(i) * 0.03
+		If t > 1 Then t = t - 1
+		FunT(i) = t
+		rad# = (rc * 0.4 + rc * 3.3 * t * t * t) * FunOff(i)
+		a# = FunA(i) + dt * w / (0.6 + 1.6 * t) / (0.3 + FunOff(i))
+		FunA(i) = a
+		x# = Cos(a) * rad * TorS : z# = Sin(a) * rad * TorS : y# = t * FUN_HEIGHT
+		; Small at the ground, large and soft under the cloud base, fading in and out at both ends.
+		s# = FunSize(i) * (2.5 + 14 * t)
+		If t < 0.05 Then s = s * t / 0.05
+		If t > 0.92 Then s = s * (1 - t) / 0.08
+		v = i * 4
+		VertexCoords FunSurf, v, x - (rx - ux) * s, y - (ry - uy) * s, z - (rz - uz) * s
+		VertexCoords FunSurf, v + 1, x + (rx + ux) * s, y + (ry + uy) * s, z + (rz + uz) * s
+		VertexCoords FunSurf, v + 2, x + (rx - ux) * s, y + (ry - uy) * s, z + (rz - uz) * s
+		VertexCoords FunSurf, v + 3, x - (rx + ux) * s, y - (ry + uy) * s, z - (rz + uz) * s
 	Next
 	; The skirt: dust kicked up around the base.
 	n = Int(12 * JourneyScale * TorS) + 1

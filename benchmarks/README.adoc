@@ -754,16 +754,17 @@ trash cans, mailboxes, lamp posts, trees and stones, and west of town a barn wit
 A part starts static with a threshold, and becomes dynamic when the push of the wind on it passes that threshold; loose things are
 dynamic from the start. A house whose walls are mostly gone falls in. The wind (`tornado_storm.bi`) is a Rankine vortex with
 sub-vortex gusts, in-flow near the ground, an updraft in the core and out-flow above it; every frame it puts a drag force on every
-loose body near the funnel and steers its spin towards a slow tumble (at most about half a turn a second). The funnel is three turning
-cone layers under a lowered wall cloud, with thousands of dust and debris particles swirling in it (moved on the CPU, `look_ms`) and
-dust kicked up around its base.
+loose body near the funnel and steers its spin towards a slow tumble (at most about half a turn a second). The funnel is a cloud of
+soft particles from the ground to the cloud base (9,000 at detail 1, turning with the core and rising inside three faint cone layers),
+under a lowered wall cloud, with thousands of dust and debris particles swirling in it (moved on the CPU, `look_ms`) and dust kicked
+up around its base.
 
 [source,sh]
 ----
 python3 benchmarks/tornado.py --quick                 # 30 frames per segment at scale 0.1: does it work?
 python3 benchmarks/tornado.py                         # 1000 frames per segment, 1920x1080
 python3 benchmarks/tornado.py --scale 4               # a town four times as big (about four times the bodies)
-python3 benchmarks/tornado.py --detail 0.5            # fewer boards, shingles and pickets per part
+python3 benchmarks/tornado.py --detail 0.5            # fewer boards, shingles, pickets and funnel particles
 python3 benchmarks/tornado.py --shots out/ --shot-every 100   # screenshots (lossless WebP) along the way
 ----
 
@@ -772,7 +773,7 @@ fixed steps that needs), and the simulation is deterministic, so a run with the 
 counts show it: `bodies`, `released` (parts torn off so far, `released_here` in this segment), `houses_down`, `airborne` and `awake`
 (bodies above 3 m and awake, averaged over every fourth frame), `pushed` (bodies the wind pushed per frame), and per frame the CPU time
 of the wind (`wind_ms`), of `PhysicsUpdate` (`physics_ms`) and of the funnel and particles (`look_ms`). `--scale` sets the size of the
-town (and so the bodies) and the particles, `--detail` the meshes. A segment run on its own starts with the whole town standing, so
+town (and so the bodies) and the swirling particles, `--detail` the meshes and the particles of the funnel cloud. A segment run on its own starts with the whole town standing, so
 compare like with like. Everything is made in code; it needs BlitzLLVM (physics bodies).
 
 == scene_switch: hidden scene branches and post passes

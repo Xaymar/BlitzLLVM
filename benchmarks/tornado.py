@@ -10,7 +10,7 @@ saved as JSON (and added to a CSV) in benchmarks/results/.
 
 --frames (timed frames per segment; each segment simulates 15 seconds of the storm, spread over them) defaults to $BENCH_FRAMES or
 1000, --warmup to 60, --size to 1920x1080; --scale (the size of the town, and so the number of bodies, and the swirling particles) and
---detail (the detail of the meshes) to 1.0; "--quick" is 30 frames per segment at scale and detail 0.1, for a look whether it works.
+--detail (the detail of the meshes and the funnel cloud) to 1.0; "--quick" is 30 frames per segment at scale and detail 0.1, for a look whether it works.
 --profile (BlitzLLVM only) adds the CPU and GPU time per segment and which of them bounds it.
 
 Each segment reports the bodies, how many were released (broke off) in it, the houses that fell in, the bodies in the air and awake

@@ -14,9 +14,9 @@
 ;
 ; The wind and its forces are in tornado_storm.bi, the town in tornado_town.bi, the meshes in tornado_geom.bi. Everything is made in
 ; code: there are no files to load. BENCH_SCALE sets the size of the town (and so the number of bodies) and the swirling particles,
-; BENCH_DETAIL the detail of the meshes; see journey_frame.bi for the other settings. Every segment simulates TN_SECONDS of the storm,
-; whatever the number of frames (PhysicsUpdate takes as many fixed steps as that needs), and the simulation is deterministic, so a run
-; with the same settings destroys the town the same way. A segment run on its own (BENCH_SEGMENTS) starts with the whole town
+; BENCH_DETAIL the detail of the meshes and the funnel cloud; see journey_frame.bi for the other settings. Every segment simulates
+; TN_SECONDS of the storm, whatever the number of frames (PhysicsUpdate takes as many fixed steps as that needs), and the simulation is
+; deterministic, so a run with the same settings destroys the town the same way. A segment run on its own (BENCH_SEGMENTS) starts with the whole town
 ; standing, so compare like with like.
 ; BlitzLLVM only (physics): python3 benchmarks/tornado.py builds and runs it, see there.
 
