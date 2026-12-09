@@ -395,7 +395,15 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			continue()
 		endif()
 		set_tests_properties("${_PREFIX}-compile-${_NAME}" PROPERTIES FIXTURES_SETUP "${_PREFIX}-${_NAME}" LABELS "suite")
-		add_test(NAME "${_PREFIX}-run-${_NAME}" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+		string(REGEX REPLACE "\\.bb$" ".out" _EXPECTED_OUTPUT "${_FILE}")
+		if(EXISTS "${_EXPECTED_OUTPUT}" AND (BLITZ_TEST_GPU OR NOT _NAME MATCHES "_pixels$"))
+			# A program of several parts (sections, see check.bb): everything it prints has to be what <program>.out says. Without
+			# a GPU a _pixels program only says that each part is skipped, so then it only has to end without an error.
+			add_test(NAME "${_PREFIX}-run-${_NAME}" COMMAND ${CMAKE_COMMAND} "-DPROGRAM=${_EXE}" "-DEXPECTED=${_EXPECTED_OUTPUT}" -P "${TEST_DIRECTORY}/suite/expect_output.cmake" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+			set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_EXPECTED_OUTPUT}")
+		else()
+			add_test(NAME "${_PREFIX}-run-${_NAME}" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+		endif()
 		set_tests_properties("${_PREFIX}-run-${_NAME}" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite")
 		if(_NAME STREQUAL "blitz3d_many_lights_pixels")
 			# Makes the runtime check the lights that the cells of the view pick against those of all lights.
