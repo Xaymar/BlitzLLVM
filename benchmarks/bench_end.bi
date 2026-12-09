@@ -20,10 +20,14 @@
 If BenchCreateMs < 0 Then BenchEndCreation
 
 Dim BenchTimes#(BenchFrames - 1)
-bench_total# = 0 : bench_updates# = 0
-bench_draws# = 0 : bench_pipelines# = 0 : bench_textures# = 0 : bench_buffers# = 0 : bench_tris# = 0
-bench_prof_renderworld# = 0 : bench_prof_wait# = 0
+Local bench_total# = 0 : Local bench_updates# = 0
+Local bench_draws# = 0 : Local bench_pipelines# = 0 : Local bench_textures# = 0 : Local bench_buffers# = 0 : Local bench_tris# = 0
+Local bench_prof_renderworld# = 0 : Local bench_prof_wait# = 0
 
+Local bench_frame%
+Local bench_start%
+Local bench_updated#
+Local bench_elapsed#
 For bench_frame = 0 To BenchWarmup + BenchFrames - 1
 	BenchUpdate bench_frame
 	bench_start = BenchMicros()
@@ -56,6 +60,8 @@ Next
 
 ; With profiling, the last picture is drawn again (untimed, the scene does not change) until the GPU times of all timed frames are back,
 ; for at most 10 seconds.
+Local bench_drain_start%
+Local bench_drain%
 If BenchProfiling() Then
 	bench_drain_start = BenchMicros()
 	bench_drain = 0
@@ -69,15 +75,18 @@ EndIf
 
 BenchFinish
 
-bench_shot$ = GetEnv$("BENCH_SHOT")
+Local bench_shot$ = GetEnv$("BENCH_SHOT")
 If bench_shot$ <> "" Then SaveBuffer BackBuffer(), bench_shot$
 
 ; Sorting the times (a Shell sort) gives the median and the 95th percentile.
 Dim BenchSorted#(BenchFrames - 1)
+Local bench_i%
 For bench_i = 0 To BenchFrames - 1
 	BenchSorted(bench_i) = BenchTimes(bench_i)
 Next
-bench_gap = BenchFrames / 2
+Local bench_gap% = BenchFrames / 2
+Local bench_v#
+Local bench_j%
 While bench_gap > 0
 	For bench_i = bench_gap To BenchFrames - 1
 		bench_v# = BenchSorted(bench_i)
@@ -92,10 +101,11 @@ While bench_gap > 0
 	Next
 	bench_gap = bench_gap / 2
 Wend
-bench_p95 = Int(BenchFrames * 0.95)
+Local bench_p95% = Int(BenchFrames * 0.95)
 If bench_p95 > BenchFrames - 1 Then bench_p95 = BenchFrames - 1
 
-bench_file$ = GetEnv$("BENCH_FRAMETIMES")
+Local bench_file$ = GetEnv$("BENCH_FRAMETIMES")
+Local bench_out%
 If bench_file$ <> "" Then
 	bench_out = WriteFile(bench_file$)
 	If bench_out <> 0 Then
@@ -106,8 +116,8 @@ If bench_file$ <> "" Then
 	EndIf
 EndIf
 
-bench_avg# = bench_total / BenchFrames / 1000
-bench_result$ = "RESULT frames=" + BenchFrames + " warmup=" + BenchWarmup + " seed=" + BenchSeed + " width=" + GraphicsWidth() + " height=" + GraphicsHeight() + " depth=" + GraphicsDepth()
+Local bench_avg# = bench_total / BenchFrames / 1000
+Local bench_result$ = "RESULT frames=" + BenchFrames + " warmup=" + BenchWarmup + " seed=" + BenchSeed + " width=" + GraphicsWidth() + " height=" + GraphicsHeight() + " depth=" + GraphicsDepth()
 bench_result$ = bench_result$ + " create_ms=" + BenchCreateMs + " update_ms=" + (bench_updates / BenchFrames / 1000)
 bench_result$ = bench_result$ + " ms_avg=" + bench_avg + " ms_min=" + (BenchSorted(0) / 1000) + " ms_median=" + (BenchSorted(BenchFrames / 2) / 1000) + " ms_p95=" + (BenchSorted(bench_p95) / 1000) + " ms_max=" + (BenchSorted(BenchFrames - 1) / 1000) + " fps=" + (1000 / bench_avg)
 bench_result$ = bench_result$ + " tris=" + Int(bench_tris / BenchFrames) + " draws=" + Int(bench_draws / BenchFrames) + " pipelines=" + Int(bench_pipelines / BenchFrames) + " textures=" + Int(bench_textures / BenchFrames) + " buffers=" + Int(bench_buffers / BenchFrames)

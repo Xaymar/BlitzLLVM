@@ -4,32 +4,35 @@
 ; The original Blitz3D side of the benchmarks: the same functions as bench_llvm.bi, with what the original has. The runners copy it
 ; next to the benchmark as bench_compiler.bi.
 
+; The benchmark sets it to 1 before bench_begin.bi when it draws only 2D (frontbuffer.bb), see there.
+Global BenchGraphics2D% = 0
+
 Function BenchCompiler$()
 	Return "original"
 End Function
 
 ; The original has only a millisecond timer.
-Function BenchMicros()
+Function BenchMicros%()
 	Return MilliSecs() * 1000
 End Function
 
 ; The original has no draw counters.
-Function BenchDraws()
+Function BenchDraws%()
 	Return 0
 End Function
 
-Function BenchPipelines()
+Function BenchPipelines%()
 	Return 0
 End Function
 
-Function BenchTextures()
+Function BenchTextures%()
 	Return 0
 End Function
 
-Function BenchBuffers()
+Function BenchBuffers%()
 	Return 0
 End Function
 
-Function BenchFlip()
+Function BenchFlip%()
 	Flip 0
 End Function

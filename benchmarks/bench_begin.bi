@@ -29,7 +29,7 @@
 Include "bench_profile.bi"
 
 Function Env$(name$, fallback$)
-	value$ = GetEnv$(name$)
+	Local value$ = GetEnv$(name$)
 	If value$ = "" Then value$ = fallback$
 	Return value$
 End Function
@@ -37,9 +37,9 @@ End Function
 ; The random numbers come from this generator and not from Rnd, because Rnd gives different numbers in BlitzLLVM and in the
 ; original Blitz3D, and then the two would not draw the same scene. It is the Park-Miller generator, with Schrage's way of
 ; multiplying without leaving 31 bits, so it gives the same numbers in both.
-Global BenchState = 1
+Global BenchState% = 1
 
-Function BenchSeedRnd(seed)
+Function BenchSeedRnd%(seed%)
 	BenchState = (seed Mod 2147483646) + 1
 	If BenchState < 1 Then BenchState = BenchState + 2147483646
 End Function
@@ -50,25 +50,25 @@ Function BenchRnd#(low#, high#)
 	Return low + (high - low) * (BenchState / 2147483647.0)
 End Function
 
-Global BenchFrames = Int(Env$("BENCH_FRAMES", 300))
+Global BenchFrames% = Int(Env$("BENCH_FRAMES", 300))
 If BenchFrames < 1 Then BenchFrames = 1
-Global BenchWarmup = Int(Env$("BENCH_WARMUP", 5))
+Global BenchWarmup% = Int(Env$("BENCH_WARMUP", 5))
 If BenchWarmup < 0 Then BenchWarmup = 0
-Global BenchSeed = Int(Env$("BENCH_SEED", 1))
+Global BenchSeed% = Int(Env$("BENCH_SEED", 1))
 
 ; How long making the scene took (create_ms): from here to the first frame, unless the benchmark marks a part of its setup with
 ; BenchStartCreation and BenchEndCreation.
 ; The triangles of a frame are TrisRendered() after BenchRender, unless BenchRender sets this (to 0 or more): a benchmark that draws more
 ; than its world (forest.bb's bloom) gives the count of the world.
-Global BenchSceneTris = -1
-Global BenchCreateStart = 0
+Global BenchSceneTris% = -1
+Global BenchCreateStart% = 0
 Global BenchCreateMs# = -1
 
-Function BenchStartCreation()
+Function BenchStartCreation%()
 	BenchCreateStart = BenchMicros()
 End Function
 
-Function BenchEndCreation()
+Function BenchEndCreation%()
 	BenchCreateMs = (BenchMicros() - BenchCreateStart) / 1000.0
 End Function
 
@@ -77,9 +77,9 @@ End Function
 ; So the n-th time that comes back is the one of frame n: BenchGpuSample counts them from the first frame on and adds up those of the
 ; timed frames (frames BenchWarmup to BenchWarmup + BenchFrames - 1), and bench_end.bi keeps drawing the last picture, untimed, until
 ; all of them are back. BenchGpuLag is the number of the frame at whose Flip the first time came back.
-Global BenchGpuSeen = 0
-Global BenchGpuLag = -1
-Global BenchGpuFrames = 0
+Global BenchGpuSeen% = 0
+Global BenchGpuLag% = -1
+Global BenchGpuFrames% = 0
 Global BenchGpuScene# = 0
 Global BenchGpu2D# = 0
 Global BenchGpuCopy# = 0
@@ -87,9 +87,9 @@ Global BenchGpuPresent# = 0
 Global BenchGpuFrame# = 0
 
 ; Call after every Flip, with the number of the frame (counting from 0, the warmup frames first).
-Function BenchGpuSample(frame)
+Function BenchGpuSample%(frame%)
 	If BenchProfiling() = 0 Then Return
-	now# = BenchProfile("gpu frame")
+	Local now# = BenchProfile("gpu frame")
 	If now <= 0 Then Return ; Nothing came back at this Flip.
 	If BenchGpuLag < 0 Then BenchGpuLag = frame
 	If BenchGpuSeen >= BenchWarmup And BenchGpuSeen < BenchWarmup + BenchFrames Then
@@ -105,9 +105,10 @@ End Function
 
 ; Writes line (the RESULT line, or a line that starts with ERROR when the benchmark cannot run as asked) to the debug log and to the file
 ; BENCH_RESULT, where the runner reads it: the original Blitz3D has no stdout for a program.
-Function BenchWriteResult(line$)
+Function BenchWriteResult%(line$)
 	DebugLog line$
-	name$ = GetEnv$("BENCH_RESULT")
+	Local name$ = GetEnv$("BENCH_RESULT")
+	Local file%
 	If name$ <> "" Then
 		file = WriteFile(name$)
 		If file <> 0 Then
@@ -117,7 +118,7 @@ Function BenchWriteResult(line$)
 	EndIf
 End Function
 
-bench_gpu = Int(Env$("BENCH_GPU", 0))
+Local bench_gpu% = Int(Env$("BENCH_GPU", 0))
 If bench_gpu > 0 And bench_gpu <= CountGfxDrivers() Then SetGfxDriver bench_gpu
 If BenchGraphics2D Then
 	Graphics Int(Env$("BENCH_W", 640)), Int(Env$("BENCH_H", 360)), Int(Env$("BENCH_DEPTH", 0)), 2
