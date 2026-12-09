@@ -86,9 +86,9 @@ End Function
 Function TnCamera(segment, u#)
 	Select segment
 		Case 1
-			; On the sidewalk of the first street at the west end of town, backing away as it comes.
+			; On the first street at the west end of town, backing away as it comes.
 			zs# = -(TnStreets - 1) / 2.0 * 2 * (LOT_D + STREET_HALF)
-			TnLook -TnHalfX + 20 + 45 * u, 1.7 + 4 * u, zs - 5.5, TorX, 10 + 30 * TorS, TorZ
+			TnLook -TnHalfX + 20 + 45 * u, 1.7 + 2 * u, zs - 1.5, TorX, 10 + 30 * TorS, TorZ
 		Case 2
 			; A drone south of it, keeping pace.
 			TnLook TorX + 45 - 20 * u, 26 + 8 * u, TorZ - 115 + 15 * u, TorX, 16, TorZ
