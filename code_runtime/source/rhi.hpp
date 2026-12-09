@@ -565,10 +565,11 @@ namespace bb::rhi {
 	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where);
 	void destroy_buffer_any_thread(gpu_buffer& buffer);
 
-	/** The CPU wrote size bytes at offset of a memory::mesh buffer through gpu_buffer::mapped. Any thread. A backend that keeps its own copy of mesh buffers
-	    (Direct3D 11) sends exactly these bytes before the next draw that reads the buffer, and nothing else: every write to a mesh buffer after it was made
-	    must be told. A new buffer counts as written whole. The other backends ignore it. */
-	void buffer_written(gpu_buffer& buffer, uint64_t offset, uint64_t size);
+	/** Where the CPU writes size bytes that go to offset of a memory::mesh buffer (that has gpu_buffer::mapped), at once and in full, before the next draw that reads
+	    the buffer is recorded. Every write to a mesh buffer after it was made goes through this; a new buffer counts as written whole. Vulkan and OpenGL give
+	    mapped + offset. Direct3D 11 gives a place in its upload ring that the GPU copies over before the next play (on the thread of the context; elsewhere
+	    and for big writes its own copy of the buffer, of which it sends exactly these bytes). The buffer must not be read by draws that wait or run. */
+	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t size);
 
 	/** How much video memory is in use and how much there is for this program, in bytes (0 and 0 without a device). On Vulkan this is the memory budget of the driver, or the pretended size of BLITZLLVM_TEST_VRAM_LIMIT_MB; Direct3D 11 answers from DXGI,
 	    OpenGL can't and says 0 and 0. */

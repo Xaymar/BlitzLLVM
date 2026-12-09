@@ -482,7 +482,10 @@ namespace bb::rhi::vulkan {
 	}
 
 	// The GPU reads mesh buffers where the CPU writes them.
-	void buffer_written(gpu_buffer&, uint64_t, uint64_t) {}
+	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t)
+	{
+		return static_cast<uint8_t*>(buffer.mapped) + offset;
+	}
 
 	void buffer_moved(gpu_buffer& buffer)
 	{

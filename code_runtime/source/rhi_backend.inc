@@ -116,7 +116,7 @@ BB_RHI_CALL(void, buffer_moved, (gpu_buffer& buffer), (buffer))
 BB_RHI_CALL(void, destroy_retired_buffer, (uint64_t buffer, uint64_t allocation), (buffer, allocation))
 BB_RHI_CALL(bool, create_buffer_any_thread, (gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where), (buffer, size, usage, where))
 BB_RHI_CALL(void, destroy_buffer_any_thread, (gpu_buffer& buffer), (buffer))
-BB_RHI_CALL(void, buffer_written, (gpu_buffer& buffer, uint64_t offset, uint64_t size), (buffer, offset, size))
+BB_RHI_CALL(void*, mesh_write, (gpu_buffer& buffer, uint64_t offset, uint64_t size), (buffer, offset, size))
 BB_RHI_CALL(void, memory_budget, (uint64_t& used, uint64_t& total), (used, total))
 
 BB_GFX_CALL(void, free_group, (bb::rhi::binding_group group), (group))
