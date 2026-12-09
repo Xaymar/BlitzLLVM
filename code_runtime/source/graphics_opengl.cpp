@@ -1628,7 +1628,7 @@ namespace bb::rhi::opengl {
 	// What the shaders wrote to storage buffers is read as vertices and by the shaders of the draws that follow.
 	void sync_compute_writes()
 	{
-		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
+		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT);
 	}
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
