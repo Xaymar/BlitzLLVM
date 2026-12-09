@@ -41,7 +41,7 @@ def block(prefix, entries):
     lines = []
     for name, code in entries:
         for each in [name] + ALIASES.get(name, []):
-            lines.append(f"Const {prefix}{each} = {code}")
+            lines.append(f"Const {prefix}{each}:Int32 = {code}")
     return lines
 
 

@@ -4,41 +4,41 @@
 ; Physics values, shipped with BlitzLLVM: Include "<physics.bb>"
 
 ; The motion of CreatePhysicsBody, CreatePhysicsBodyFromEntity and PhysicsBodyMotion.
-Const BB_MOTION_STATIC = 1
-Const BB_MOTION_KINEMATIC = 2
-Const BB_MOTION_DYNAMIC = 3
+Const BB_MOTION_STATIC:Int32 = 1
+Const BB_MOTION_KINEMATIC:Int32 = 2
+Const BB_MOTION_DYNAMIC:Int32 = 3
 
 ; The shapes of CreatePhysicsBody.
-Const BB_SHAPE_BOX = 1
-Const BB_SHAPE_SPHERE = 2
-Const BB_SHAPE_ELLIPSOID = 3
-Const BB_SHAPE_CAPSULE = 4
-Const BB_SHAPE_CYLINDER = 5
-Const BB_SHAPE_TAPERED_CAPSULE = 6
+Const BB_SHAPE_BOX:Int32 = 1
+Const BB_SHAPE_SPHERE:Int32 = 2
+Const BB_SHAPE_ELLIPSOID:Int32 = 3
+Const BB_SHAPE_CAPSULE:Int32 = 4
+Const BB_SHAPE_CYLINDER:Int32 = 5
+Const BB_SHAPE_TAPERED_CAPSULE:Int32 = 6
 
 ; The shapes of CreatePhysicsBodyFromEntity, which numbers them differently.
-Const BB_ENTITYSHAPE_AUTO = 0      ; Triangle mesh for static and kinematic bodies, convex hull for dynamic ones
-Const BB_ENTITYSHAPE_BOX = 1
-Const BB_ENTITYSHAPE_ELLIPSOID = 3
-Const BB_ENTITYSHAPE_HULL = 4
-Const BB_ENTITYSHAPE_MESH = 5      ; Static and kinematic bodies only
+Const BB_ENTITYSHAPE_AUTO:Int32 = 0      ; Triangle mesh for static and kinematic bodies, convex hull for dynamic ones
+Const BB_ENTITYSHAPE_BOX:Int32 = 1
+Const BB_ENTITYSHAPE_ELLIPSOID:Int32 = 3
+Const BB_ENTITYSHAPE_HULL:Int32 = 4
+Const BB_ENTITYSHAPE_MESH:Int32 = 5      ; Static and kinematic bodies only
 
 ; PhysicsMode.
-Const BB_PHYSICSMODE_FIXED_STEPS = 0
-Const BB_PHYSICSMODE_FRAME_STEPS = 1
+Const BB_PHYSICSMODE_FIXED_STEPS:Int32 = 0
+Const BB_PHYSICSMODE_FRAME_STEPS:Int32 = 1
 
 ; PhysicsSolver presets.
-Const BB_SOLVER_BALANCED = 0
-Const BB_SOLVER_FAST = 1
-Const BB_SOLVER_ACCURATE = 2
-Const BB_SOLVER_CUSTOM = 3
+Const BB_SOLVER_BALANCED:Int32 = 0
+Const BB_SOLVER_FAST:Int32 = 1
+Const BB_SOLVER_ACCURATE:Int32 = 2
+Const BB_SOLVER_CUSTOM:Int32 = 3
 
 ; PhysicsContinuous.
-Const BB_CONTINUOUS_DEFAULT = 0
-Const BB_CONTINUOUS_ON = 1
-Const BB_CONTINUOUS_NEVER = 2
+Const BB_CONTINUOUS_DEFAULT:Int32 = 0
+Const BB_CONTINUOUS_ON:Int32 = 1
+Const BB_CONTINUOUS_NEVER:Int32 = 2
 
 ; PhysicsConstraintMotor.
-Const BB_MOTOR_OFF = 0
-Const BB_MOTOR_SPEED = 1
-Const BB_MOTOR_POSITION = 2
+Const BB_MOTOR_OFF:Int32 = 0
+Const BB_MOTOR_SPEED:Int32 = 1
+Const BB_MOTOR_POSITION:Int32 = 2
