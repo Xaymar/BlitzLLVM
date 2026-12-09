@@ -464,11 +464,7 @@ Function TnBuildTown()
 	lots = TnStreets * TnCols * 2
 	TnAlloc lots * 450 + 3000 + Int(900 * TnScale) + Int(TN_FOREST * TnScale), lots * 2 + 8
 	If TnWorld <> 0 Then FreePhysicsWorld TnWorld
-	; Room for at least 16384 bodies: the world's scratch memory for a step grows with it, and a small world runs out of it (blitzphysics
-	; stops the program then).
-	cap = TnCap + TnHouseCap + 64
-	If cap < 16384 Then cap = 16384
-	TnWorld = CreatePhysicsWorld(cap)
+	TnWorld = CreatePhysicsWorld(TnCap + TnHouseCap + 64)
 	PhysicsRate 60, TnWorld
 	PhysicsMaxSteps 64, TnWorld
 	PhysicsMaxDelta 2, TnWorld
