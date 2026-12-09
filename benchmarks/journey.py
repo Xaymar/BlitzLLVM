@@ -23,6 +23,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
     if parts:
         parser.add_argument("--hide", default="", help="leave parts out, separated by commas, to find what a hitch is: %s" % ", ".join(parts))
+    parser.add_argument("--slow", type=float, default=0, help="with --profile, print where the time of every frame longer than this many ms went (ProfileSlow)")
     parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
@@ -47,6 +48,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
         # The program writes the pictures but makes no folders: the folder of the prefix is made here.
         os.makedirs(os.path.dirname(env["BENCH_SHOTS"]) or ".", exist_ok=True)
         print("pictures   %s<segment>.webp" % env["BENCH_SHOTS"])
+    if args.slow > 0:
+        env["BLITZLLVM_PROFILE_SLOW"] = args.slow
     if args.shots and args.shot_every:
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
@@ -54,6 +57,11 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     v = runner.run(env, "%s at scale %g, detail %g%s%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio",
                                                          ", without " + ", ".join(hide) if hide else ""), files)
 
+    if args.slow > 0:
+        print()
+        for line in runner.output.splitlines():
+            if "slow frame" in line or "gpu finished" in line:
+                print("  " + line.strip())
     ran = [s for s in segments if s + "_ms_avg" in v]
     # ms_avg, fps, tris and draws of the whole journey, for ab.py and the common columns of the CSV.
     v["ms_avg"] = v["score_ms"]
