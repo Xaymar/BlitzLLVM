@@ -6,7 +6,7 @@
 Runs Stranded II (third_party/Stranded2) in a loaded map for a number of frames and prints the milliseconds per frame, the
 draw calls and the triangles.
 
-    python3 tools/benchmark_stranded2.py [path to blitzcc] [map ...]
+    python3 benchmarks/stranded2.py [path to blitzcc] [map ...]
 
 A map is the name of a file in mods/Stranded II/maps (such as "Survival Guide"), or "random" for a random island.
 BENCH_FRAMES is how many frames are timed (default 300), BENCH_W and BENCH_H the size of the window (default 800x600),
@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools"))
 import procutil  # noqa: E402
 
 BENCH = r'''
