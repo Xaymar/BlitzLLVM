@@ -330,10 +330,15 @@ BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads)
 	sim->jobs   = jobs_acquire(threads);
 	sim->infos.assign(max_bodies, body_info{});
 	sim->listener.infos = &sim->infos;
-	// The temporary memory of a step grows with the bodies; the pairs and constraints are what Jolt asks to be at least a few times the bodies.
-	// A step that needs more than this takes the rest from the heap instead of aborting the program.
-	sim->temp = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(std::max<size_t>(size_t(1) << 20, size_t(max_bodies) * 1024)));
-	sim->system.Init(max_bodies, 0, std::max(65536u, max_bodies * 4), std::max(10240u, max_bodies * 2), sim->layers, sim->object_vs_broad, sim->pairs);
+	// The pairs and constraints are what Jolt asks to be at least a few times the bodies.
+	uint32_t max_pairs = std::max(65536u, max_bodies * 4), max_contacts = std::max(10240u, max_bodies * 2);
+	// The scratch memory of a step. Jolt takes the whole contact constraint buffer out of it on every step, contacts or not: 480
+	// bytes and a 4 byte index per contact the world can hold. The islands and their splits add up to 20 bytes per contact, and each
+	// body its island, continuous collision and split data. A step that needs more than this (very many joints) takes the rest from
+	// the heap instead of aborting the program.
+	size_t scratch = (size_t(1) << 20) + size_t(max_contacts) * 512 + size_t(max_bodies) * 256;
+	sim->temp      = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(scratch));
+	sim->system.Init(max_bodies, 0, max_pairs, max_contacts, sim->layers, sim->object_vs_broad, sim->pairs);
 	sim->system.SetContactListener(&sim->listener);
 	bp_sim_settings_preset(0, &sim->settings);
 	apply_settings(sim);
