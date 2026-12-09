@@ -3152,7 +3152,7 @@ namespace bb::rhi::d3d11 {
 			// optional): SV_ViewportArrayIndex of shaders/bb_d3d11.h.
 			D3D11_FEATURE_DATA_D3D11_OPTIONS3 options3 = {};
 			g.can_view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) &&
-				options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer && bb_env_bool("BLITZLLVM_VIEW_VIEWPORTS", true);
+				options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer;
 			devices_made++;
 			// The fences of the frame slots, which keep the program from writing to what the GPU still reads (see acquire_frame).
 			create_frame_slots();
