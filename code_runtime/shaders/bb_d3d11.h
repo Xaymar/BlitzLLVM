@@ -211,12 +211,21 @@ static uint bb_viewport_index;
 // The entry of a compute shader (see bb_glsl.h): main() keeps the number of the invocation for the body.
 #define BB_COMPUTE_MAIN(x_, y_, z_) \
 	static uint3 bb_dispatch_id; \
+	static uint3 bb_local_id; \
+	static uint3 bb_group_id; \
 	void bb_main(); \
-	[numthreads(x_, y_, z_)] void main(uint3 bb_id : SV_DispatchThreadID) \
+	[numthreads(x_, y_, z_)] void main(uint3 bb_id : SV_DispatchThreadID, uint3 bb_local : SV_GroupThreadID, uint3 bb_group : SV_GroupID) \
 	{ \
 		bb_dispatch_id = bb_id; \
+		bb_local_id    = bb_local; \
+		bb_group_id    = bb_group; \
 		bb_main(); \
 	} \
 	void bb_main()
 #define BB_DISPATCH_ID bb_dispatch_id
+#define BB_LOCAL_ID bb_local_id
+#define BB_GROUP_ID bb_group_id
+#define BB_GROUP_SHARED groupshared
+#define BB_GROUP_BARRIER() GroupMemoryBarrierWithGroupSync()
+#define BB_SHARED_ADD(variable_, value_) InterlockedAdd(variable_, value_)
 #endif

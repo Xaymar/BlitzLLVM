@@ -118,3 +118,12 @@
 // The entry of a compute shader, with the size of its groups, and the number of the invocation in the whole dispatch (uint3).
 #define BB_COMPUTE_MAIN(x_, y_, z_) layout(local_size_x = x_, local_size_y = y_, local_size_z = z_) in; void main()
 #define BB_DISPATCH_ID gl_GlobalInvocationID
+// For compute shaders that work together in a group: the place in the group and the number of the group, memory that the group shares,
+// a barrier that waits for the whole group and makes what it wrote to the shared memory visible, and an atomic add to shared memory.
+#define BB_LOCAL_ID gl_LocalInvocationID
+#define BB_GROUP_ID gl_WorkGroupID
+#define BB_GROUP_SHARED shared
+#define BB_GROUP_BARRIER() \
+	memoryBarrierShared(); \
+	barrier()
+#define BB_SHARED_ADD(variable_, value_) atomicAdd(variable_, value_)
