@@ -98,6 +98,7 @@ namespace {
 			}
 			s->skin  = sk;
 			s->dirty = true;
+			posed_models_made.store(true, std::memory_order_relaxed);
 			surface_vertices_changed(*s);
 		}
 	}

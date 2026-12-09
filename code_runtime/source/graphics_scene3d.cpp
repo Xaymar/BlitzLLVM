@@ -6228,6 +6228,9 @@ void bb_render_world(float tween)
 	if (!world_begin(tween, true, data, mirrors)) {
 		return;
 	}
+	if (bb::posed_models_made.load(std::memory_order_relaxed)) {
+		bb::gfx::preload_pose(); // Nothing once they are there.
+	}
 	camera_collector cameras;
 	bb::for_each_visible(bb::CAMERA, collect_camera, &cameras);
 	// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
