@@ -784,7 +784,7 @@ namespace bb::gfx {
 		{
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
+			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
 			auto            found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;

@@ -741,7 +741,7 @@ namespace bb::gfx {
 	static const built_pipeline& vk_built_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format, bool stencil, uint8_t mask = 15)
 	{
 		pipeline_object& object = pipeline_objects[pipeline.id - 1];
-		bb::rhi::format  target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
+		bb::rhi::format  target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
 		// A pipeline that has nothing to do with depth is the same in a pass with stencil, and is not made again (its shaders may be gone).
 		stencil                 = stencil && (!object.depth_known || object.has_depth);
 		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
