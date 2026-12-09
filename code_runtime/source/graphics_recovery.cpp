@@ -191,15 +191,6 @@ namespace {
 } // namespace
 
 namespace bb::gfx {
-	bool recovery_enabled()
-	{
-		static int enabled = -1;
-		if (enabled < 0) {
-			enabled = bb_env_bool("BLITZLLVM_DEVICE_RECOVERY", 1) != 0 ? 1 : 0;
-		}
-		return enabled == 1;
-	}
-
 	bool device_lost()
 	{
 		return lost;

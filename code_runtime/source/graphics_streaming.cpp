@@ -109,7 +109,7 @@ namespace bb::gfx {
 			return false;
 		}
 		image_recipe const* r = t.image.recipe;
-		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->ten || !recovery_enabled()) {
+		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->ten) {
 			return false;
 		}
 		if (r->kind == image_recipe::content::pixels) {
@@ -231,7 +231,7 @@ namespace bb::gfx {
 
 	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool ten, bool mipmaps, uint64_t full_bytes)
 	{
-		if (!enabled() || !mipmaps || ten || (layers != 1) || !image_spill_allowed() || !recovery_enabled() || !bb::rhi::has_device()) {
+		if (!enabled() || !mipmaps || ten || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
 			return 0;
 		}
 		uint32_t most = droppable(width, height);
