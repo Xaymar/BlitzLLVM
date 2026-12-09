@@ -21,7 +21,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | Variable | Default | What it does |
 |---|---|---|
 | `BLITZLLVM_CPU` | native | Lowers the CPU features the runtime may use: `baseline`, `v2`, `v3`, `v4` (x86-64 levels), `native` or `-<feature>`, separated by commas, see [[CPU-Optimizations]]. |
-| `BLITZLLVM_MAPPED_FILES` | `1` | Reads the files of models, pictures, levels and sounds, and writes the files of `CopyFile` and the picture saves, through a memory mapping when they are 512 KiB or larger, which saves copying them. `0` reads and writes them through memory instead. Files loaded on other threads ([AsyncLoading](AsyncLoading)) are always read into memory, so the program may change or delete them right after the call. |
 | `BLITZLLVM_FULLSCREEN_FILTER` | by size | `nearest` or `linear` for the picture of a fullscreen program, see [Full screen](Graphics#full-screen). |
 | `BLITZLLVM_GUI_SCALE` | the scale of the display | How many pixels a unit of the windows of BlitzPlus is, see [[CreateWindow]]: `0` (or `1`) makes every unit one pixel, as the original has it; `1.5` or `2` scales the windows as a display of that scale would, see [Windows of BlitzPlus](Windows-of-BlitzPlus). |
 | `BLITZLLVM_FULLSCREEN_SCALE` | smooth | `integer` only enlarges the picture by whole numbers, see [Full screen](Graphics#full-screen). |
@@ -104,6 +103,6 @@ The tests of BlitzLLVM use `BLITZLLVM_TEST_*` variables that the runtime reads. 
 The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_EVENTS`, `BLITZLLVM_TEST_LAYOUT`, `BLITZLLVM_TEST_WINDOW_FLAGS`, `BLITZLLVM_TEST_EXTRA_SURFACES`, `BLITZLLVM_TEST_LAZY_DEVICE`, `BLITZLLVM_TEST_PRESENTERS`, `BLITZLLVM_TEST_POINTER` and `BLITZLLVM_TEST_WINDOW_SHOTS`. The test programs and their scripts read a few more (`BLITZLLVM_TEST_PROGRAM`, `BLITZLLVM_TEST_DEBUG`, ...).
 The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TEST_EVENTS`, `BLITZLLVM_TEST_LAYOUT`, `BLITZLLVM_TEST_WINDOW_FLAGS`, `BLITZLLVM_TEST_EXTRA_SURFACES`, `BLITZLLVM_TEST_LAZY_DEVICE`, `BLITZLLVM_TEST_PRESENTERS` and `BLITZLLVM_TEST_WINDOW_SHOTS`. The test programs and their scripts read a few more (`BLITZLLVM_TEST_PROGRAM`, `BLITZLLVM_TEST_DEBUG`, ...).
 
-`BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping (see `BLITZLLVM_MAPPED_FILES`), as the files of the tests are smaller than the size from which the runtime maps them.
+`BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping, as the files of the tests are smaller than the size from which the runtime maps them.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.
