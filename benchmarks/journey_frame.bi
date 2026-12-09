@@ -145,7 +145,7 @@ Function JourneyRunSegment$(segment)
 		updated# = BenchMicros() - start
 		SegmentRender segment
 		If JourneyShotEvery > 0 Then
-			If frame Mod JourneyShotEvery = 0 Then SaveBuffer BackBuffer(), JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".webp", "lossless=1"
+			If frame Mod JourneyShotEvery = 0 Then JourneySaveShot JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".webp"
 		EndIf
 		BenchFlip()
 		elapsed# = BenchMicros() - start
@@ -184,7 +184,7 @@ Function JourneyRunSegment$(segment)
 	; A picture of the segment (BENCH_JOURNEY_SHOTS), drawn once more after the timed frames.
 	If JourneyShots$ <> "" Then
 		SegmentRender segment
-		SaveBuffer BackBuffer(), JourneyShots$ + name$ + ".webp", "lossless=1"
+		JourneySaveShot JourneyShots$ + name$ + ".webp"
 		BenchFlip()
 	EndIf
 

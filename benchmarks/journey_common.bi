@@ -177,7 +177,7 @@ Function JourneyMaterial(kind, size)
 		Next
 	Next
 	UnlockBuffer bn : UnlockBuffer ba
-	TextureBlend nm, 6
+	JourneyNormalBlend nm
 	JourneyMatTex(kind, 0) = nm
 	JourneyMatTex(kind, 1) = JourneyTexture(kind, size)
 	JourneyMatTex(kind, 2) = ao
@@ -256,8 +256,10 @@ Function JourneyScan(name$, size#)
 End Function
 
 Function JourneyModel(name$, animated)
-	If animated Then m = LoadAnimMesh(JourneyAssets$ + name$) Else m = LoadMesh(JourneyAssets$ + name$)
-	If m = 0 Then RuntimeError "Could not load " + JourneyAssets$ + name$
+	file$ = JourneyAssets$ + JourneyModelFile$(name$)
+	If animated Then m = LoadAnimMesh(file$) Else m = LoadMesh(file$)
+	If m = 0 Then RuntimeError "Could not load " + file$
+	If animated Then JourneyModelSequences m, file$
 	HideEntity m
 	Return m
 End Function
