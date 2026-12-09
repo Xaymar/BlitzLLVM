@@ -226,6 +226,6 @@ static uint bb_viewport_index;
 #define BB_LOCAL_ID bb_local_id
 #define BB_GROUP_ID bb_group_id
 #define BB_GROUP_SHARED groupshared
-#define BB_GROUP_BARRIER() GroupMemoryBarrierWithGroupSync()
+#define BB_GROUP_BARRIER GroupMemoryBarrierWithGroupSync()
 #define BB_SHARED_ADD(variable_, value_) InterlockedAdd(variable_, value_)
 #endif

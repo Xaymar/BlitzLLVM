@@ -125,7 +125,7 @@ BB_GROUP_SHARED uint bb_sums[2][256];
 uint bb_sum_before(uint id, uint value, out uint total)
 {
 	bb_sums[0][id] = value;
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	uint from = 0u;
 	for (uint step = 1u; step < 256u; step *= 2u) {
 		uint sum = bb_sums[from][id];
@@ -134,11 +134,11 @@ uint bb_sum_before(uint id, uint value, out uint total)
 		}
 		bb_sums[1u - from][id] = sum;
 		from                   = 1u - from;
-		BB_GROUP_BARRIER();
+		BB_GROUP_BARRIER;
 	}
 	uint result = bb_sums[from][id] - value;
 	total       = bb_sums[from][255];
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	return result;
 }
 
@@ -154,14 +154,14 @@ BB_COMPUTE_MAIN(256, 1, 1)
 	uint id   = BB_LOCAL_ID.x;
 	uint tile = BB_GROUP_ID.x;
 	bb_bins[id] = 0u;
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	for (uint k = 0u; k < 4u; k++) {
 		uint key = tile * BB_TILE + id * 4u + k;
 		if (key < bb_count) {
 			BB_SHARED_ADD(bb_bins[bb_digit(key)], 1u);
 		}
 	}
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	BB_STORE_UINT(bb_work, bb_counts + id * bb_tiles + tile, bb_bins[id]);
 }
 #endif
@@ -201,7 +201,7 @@ BB_COMPUTE_MAIN(256, 1, 1)
 		uint key   = tile * BB_TILE + place;
 		mine[k]    = (((key < bb_count) ? bb_digit(key) : 255u) << 10) | place;
 	}
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	for (uint k = 0u; k < 4u; k++) {
 		if (tile * BB_TILE + id * 4u + k < bb_count) {
 			BB_SHARED_ADD(bb_bins[mine[k] >> 10], 1u);
@@ -222,17 +222,17 @@ BB_COMPUTE_MAIN(256, 1, 1)
 			before += one ^ 1u;
 			bb_order[to] = mine[k];
 		}
-		BB_GROUP_BARRIER();
+		BB_GROUP_BARRIER;
 		for (uint k = 0u; k < 4u; k++) {
 			mine[k] = bb_order[id * 4u + k];
 		}
-		BB_GROUP_BARRIER();
+		BB_GROUP_BARRIER;
 	}
 	// Where each value starts in the sorted tile.
 	uint everything;
 	uint start = bb_sum_before(id, bb_bins[id], everything);
 	bb_bins[id] = start;
-	BB_GROUP_BARRIER();
+	BB_GROUP_BARRIER;
 	for (uint k = 0u; k < 4u; k++) {
 		uint sorted = id * 4u + k;
 		uint value  = mine[k] >> 10;
