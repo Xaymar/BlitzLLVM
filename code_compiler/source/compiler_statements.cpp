@@ -587,12 +587,43 @@ void blitz::compiler::warn_loop_type(ast::expression const* expr, std::string co
 
 void blitz::compiler::gen_for(ast::for_statement const* node)
 {
-	namespace t = blitz::types;
-
-	if (!node->each_type.empty()) {
-		gen_for_each(node);
+	if (!node->declares) {
+		if (node->each_type.empty()) {
+			gen_for_range(node);
+		} else {
+			gen_for_each(node);
+		}
 		return;
 	}
+
+	// `For Local i% = ...` (#1124): a new Local that only the loop knows, so the next loop can declare the same name again. It is made
+	// before the start, end and step are worked out, like `Local i% = i` refers to itself. A name that is already a Local or parameter
+	// is an error like a second `Local`, and in the main program also a Global.
+	auto const& counter = *node->variable;
+	auto        t       = counter.type;
+	if (!node->each_type.empty() && (t != type::STRUCT)) {
+		throw err(counter.where, "The counter of 'For Local " + counter.name + " = Each " + node->each_type + "' needs its type: 'For Local " + counter.name + "." + node->each_type + " = Each " + node->each_type + "'.");
+	}
+	if (t == type::UNKNOWN) {
+		warn_typeless(counter.where, counter.name);
+		t = type::INT32;
+	}
+	auto var = create_local(counter.name, t, false, counter.where, counter.struct_name);
+	// Like a `Local` it starts out as zero every time the loop is reached, also when an outer loop runs it again.
+	store_value({ var.pointer, var.type, var.sname, 0, false }, zero(var.type));
+	auto key = lower(counter.name);
+	if (node->each_type.empty()) {
+		gen_for_range(node);
+	} else {
+		gen_for_each(node);
+	}
+	_locals.erase(key);
+}
+
+void blitz::compiler::gen_for_range(ast::for_statement const* node)
+{
+	namespace t = blitz::types;
+
 	auto& var = lookup(node->variable->name, node->variable->type, node->variable->where);
 	if (!is_number(var.type)) {
 		throw err(node->where, "The variable of a For loop has to be a number.");

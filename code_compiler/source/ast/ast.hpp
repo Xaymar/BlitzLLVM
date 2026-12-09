@@ -262,6 +262,7 @@ namespace blitz {
 			expression_ptr             step;      // Optional
 			std::string                each_type; // For `For v = Each TypeName`, which has no from, to and step.
 			block                      body;
+			bool                       declares = false; // `For Local v = ...`: the counter is a Local of the loop alone.
 		};
 
 		/** `Delete Object` or `Delete Each TypeName` */
