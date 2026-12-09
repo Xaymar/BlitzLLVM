@@ -4,12 +4,12 @@
 ; Original Blitz3D side of the dungeon benchmark, next to bench_original.bi: what only this benchmark needs.
 
 ; The original has no SpriteDepthFade, so the flames and smoke stay as they are.
-Function BenchDepthFade(sprite, distance#)
+Function BenchDepthFade%(sprite%, distance#)
 End Function
 
 ; The original crashes with more sprites than that: they share one vertex buffer of 4 vertices each, which grows 256 sprites at a
 ; time, and Direct3D 7 refuses the step from 16128 sprites (64512 vertices) to 16384 (65536 vertices). The flame and smoke templates
 ; are sprites too, so 16128 - 2 = 16126 are left for the particles.
-Function BenchMaxSprites()
+Function BenchMaxSprites%()
 	Return 16126
 End Function

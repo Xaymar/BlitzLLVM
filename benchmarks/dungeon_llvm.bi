@@ -4,11 +4,11 @@
 ; BlitzLLVM side of the dungeon benchmark, next to bench_llvm.bi: what only this benchmark needs.
 
 ; A sprite fades out near what is behind it (SpriteDepthFade), which only BlitzLLVM can do.
-Function BenchDepthFade(sprite, distance#)
+Function BenchDepthFade%(sprite%, distance#)
 	If distance > 0 Then SpriteDepthFade sprite, distance
 End Function
 
 ; BlitzLLVM has no limit on the number of sprites.
-Function BenchMaxSprites()
+Function BenchMaxSprites%()
 	Return 1000000000
 End Function
