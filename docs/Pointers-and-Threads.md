@@ -78,7 +78,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Ptr`, `VarPtr`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Ptr`, `Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -191,10 +191,16 @@ End Function
 | `BytePtr`, `IntPtr`, `FloatPtr`, `DoublePtr`, ... | address of a number of that type (every number type) |
 | `FloatVector4Ptr`, `FloatMatrix4x4Ptr`, ... | address of a vector or matrix (#587 types) |
 | `Ptr` | address without a type (`void*`), only copied, compared and converted |
-| pointer to an object of type `Item` | address of its fields; the spelling is open question 10 |
+| `Pointer<Item>` | address of the fields of an object of type `Item` (or a `Struct`/`Class` once they exist) |
 
 Pointer types are written as one word with `Ptr` at the end, or `Pointer` as the long form (`IntPtr` is `IntPointer`), the way the
 vector and matrix types of #587 are named (decided, Xaymar 3 Dec).
+
+A pointer to an object is written `Pointer<Item>` (Xaymar suggested `Pointer<Type>` or `Pointer(Type)`, 9 Dec). I propose the angle
+brackets: `Pointer(Item)` reads like a call or a conversion, and `IntPtr(address)` already uses parentheses to convert a number to a
+pointer. `<` and `>` can't be mistaken for comparisons here, because they only appear where a type is expected (after `:`, in a
+parameter, in a field). The form only exists in declarations. `Pointer<Int>` could also become the one spelling for every pointer type
+instead of `IntPtr`; open question 10.
 
 There is no `StringPtr`: strings are owned copies (see "Strings" below), and a pointer into one would dangle after the next
 assignment. Strings are read and written through memory with `PeekString`/`PokeString`-style commands that copy.
@@ -203,6 +209,7 @@ Operations:
 
 - `p[i]` reads and writes element `i`, `p + n` and `p - n` move by whole elements, `p1 - p2` gives elements between them, `=`, `<>`,
   `<`, `>` compare.
+- `p\Field` and `p[i]` are how a pointer is read; there is no dereference operator.
 - `Long(p)` gives the address as a number, `IntPtr(address)` turns a number back into a pointer. On 64-bit targets addresses do not
   fit an `Int`; `Int(p)` is a compile error, which also catches code ported from 32-bit userlibs that stored addresses in `%`.
 - `p\Field` for a pointer to an object reads a field without checking that the object exists.
@@ -210,12 +217,18 @@ Operations:
 
 ### Getting a pointer
 
+The address of something is taken with the prefix `&`, as in C (Xaymar, 9 Dec): `&x`, `&o\x`, `&a(3)`, `&obj`. `&` is unused in Blitz
+(`And` is the word for the logical operator), so the symbol is free, and it is only accepted inside `Unsafe`. It replaces the commands
+`VarPtr` and `ObjectPtr` of earlier versions of this document. Its result type follows from what it is applied to: `&x` of an `Int` is an
+`IntPtr`, `&obj` of an `Item` is a `Pointer<Item>`. `&` on a function name is an error that points to `FunctionPtr`, since only `Extern`
+functions have an address that C can use.
+
 | Command | Gives | Notes |
 |---|---|---|
-| `VarPtr x` | address of a variable, a field (`VarPtr o\x`), an array element (`VarPtr a(3)`) | locals stay valid until the function returns; `-d` cannot catch a pointer kept longer |
+| `&x` | address of a variable, a field (`&o\x`), an array element (`&a(3)`) | locals stay valid until the function returns; `-d` cannot catch a pointer kept longer |
 | `BankPtr(bank)` | address of the first byte of a bank | valid until `ResizeBank` or `FreeBank` |
-| `ObjectPtr(obj)` | pointer to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
-| `PtrObject(p)` | the object back, as `Item` | `-d` checks that it points at a live object of that type |
+| `&obj` | `Pointer<Item>` to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
+| `PtrObject(p)` | the object back from a `Pointer<Item>`, as `Item` | `-d` checks that it points at a live object of that type |
 | `FunctionPtr(f)` | `Ptr` with the address of an `Extern` function | other functions have no C ABI, typed references are the way to keep them |
 | `CreateMemory(size)`, `FreeMemory(p)`, `ResizeMemory(p, size)` | memory outside banks | the runtime's allocator, named like `CreateBank` |
 | `CopyMemory(dst, src, n)` (overlap allowed), `FillMemory(dst, value, n)`, `CompareMemory(a, b, n)` | bulk operations | `memcpy` and friends |
@@ -229,7 +242,7 @@ For source compatibility they can come back as a shipped `.bb` include (see "Old
 Today a `*` (`Pointer`) parameter is given the object pointer the runtime uses internally, which starts with the runtime's own header
 (`next`, `prev`, `handle`, `flags`, 24 bytes) and not with the first field. The original's docs say "the address of the first byte of
 storage", which is the fields. Xaymar called this a parity bug (3 Dec): no BlitzLLVM userlibs
-exist yet, so nothing depends on it. It is fixed on its own (#938), and `ObjectPtr` points at the fields in the same way. Banks already
+exist yet, so nothing depends on it. It is fixed on its own (#938), and `&obj` points at the fields in the same way. Banks already
 pass their data pointer (`bb_bank_pointer`).
 
 ### Walking type lists
@@ -467,7 +480,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
 
 1. Function reference types, calls through them, `Null` check, fields and arrays of them (Part 1, no runtime change).
 2. `Unsafe` functions and blocks, `--no-unsafe`, the warning.
-3. Pointer types, `VarPtr`, `BankPtr`, `ObjectPtr`/`PtrObject`, `CreateMemory` and the other memory commands; `ObjectPtr` at the fields.
+3. Pointer types and `Pointer<Item>`, the `&` operator, `BankPtr`, `PtrObject`, `CreateMemory` and the other memory commands; `&obj` at the fields.
 4. `Extern` functions and `Callback` parameters in `.decls` files.
 5. Runtime: thread-local temporaries and per-thread graphics state, chunked bank table, error path from other threads, the column in
    `functions.txt`.
@@ -495,11 +508,11 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
    compatibility include remain.
 8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types end in `Ptr` or `Pointer`, objects are made with `Create...` and
-   released with `Free...`. `VarPtr` and `LockMutex` stay as in BlitzMax.
+   released with `Free...`. `LockMutex` stays as in BlitzMax; addresses are taken with `&` (9 Dec).
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
    `Dim` being gone from functions.
-10. **Pointers to objects:** how to write the type of a pointer to the fields of a `Struct` or `Class` named `Item`. `ItemPtr` would
-    clash with a type that is itself called `ItemPtr`; `Ptr(Item)` or `Item Ptr` avoid that. These pointers may also turn out unneeded
-    once `Struct` and `Class` exist, since references to them can already be shared.
+10. **Pointer type spelling:** `Pointer<Item>` for objects (proposed over `Pointer(Item)`, see "Pointer types"). Should it also be the
+    only spelling for numbers (`Pointer<Int>`, `Pointer<FloatVector4>`), replacing `IntPtr`/`IntPointer`? One form for everything is
+    simpler to learn; the 3 Dec decision named `...Ptr`/`...Pointer`.
 11. **Taking a strong reference in code:** a block `Hold obj ... End Hold`, a variable kind (`Local Strong a.Item`), or both? The block
     is harder to misuse (it cannot be forgotten), a variable can live longer than a block.
