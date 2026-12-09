@@ -15,7 +15,7 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 
 A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name: `BLITZLLVM_SPRITE_HULL=0`. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
 
-Variables of the compiler (`blitzcc`) and the tools are read when they start. The runtime reads the `BLITZLLVM_` variables (and the old `BLITZ_` names) **once, when the program starts**, before any of its code runs. A program that changes one with `SetEnv` changes only what `GetEnv$` and the programs it starts see; it does not change how the runtime behaves, so a program can't switch features that are meant for the person who starts it. Set the variable before starting the program.
+Variables of the compiler (`blitzcc`) and the tools are read when they start. The runtime reads the `BLITZLLVM_` variables **once, when the program starts**, before any of its code runs. A program that changes one with `SetEnv` changes only what `GetEnv$` and the programs it starts see; it does not change how the runtime behaves, so a program can't switch features that are meant for the person who starts it. Set the variable before starting the program.
 
 ## Behaviour of the original
 
@@ -138,20 +138,3 @@ The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TES
 `BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping (see `BLITZLLVM_MAPPED_FILES`), as the files of the tests are smaller than the size from which the runtime maps them.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.
-## Old names
-
-Before these names were unified the variables started with `BLITZ_`. The old names still work while the new one is not set, and a program made with `-d` prints a note once for every old name it used. They will be removed; `BLITZ_NO_<FEATURE>=1` is `BLITZLLVM_<FEATURE>=0` now.
-
-| Old name | New name |
-|---|---|
-| `BLITZ_HEADLESS`, `BLITZ_DIALOG_ANSWER`, `BLITZ_NETGAME_PORT` | `BLITZLLVM_HEADLESS`, `BLITZLLVM_DIALOG_ANSWER`, `BLITZLLVM_NETGAME_PORT` |
-| `BLITZ_ASYNC_LOAD`, `BLITZ_ASYNC_SAVE`, `BLITZ_FULLSCREEN_FILTER`, `BLITZ_FULLSCREEN_SCALE` | the same after `BLITZLLVM_` |
-| `BLITZ_AUDIO_CLASSIC` | `BLITZLLVM_LEGACY_AUDIO_RESAMPLING` |
-| `BLITZ_NO_SPRITE_HULL`, `BLITZ_NO_BROADPHASE`, `BLITZ_NO_LIGHT_GRID`, `BLITZ_NO_LIGHT_CACHE`, `BLITZ_NO_SPATIAL_GRID` | `BLITZLLVM_SPRITE_HULL=0`, `BLITZLLVM_COLLISION_BROADPHASE=0`, `BLITZLLVM_LIGHT_GRID=0`, `BLITZLLVM_LIGHT_CACHE=0`, `BLITZLLVM_SPATIAL_GRID=0` |
-| `BLITZ_GRID_SCAN_SHARE`, `BLITZ_GRID_MAX_MOVED` | `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE`, `BLITZLLVM_SPATIAL_GRID_MAX_MOVED` |
-| `BLITZ_GRID_DEBUG`, `BLITZ_SYNC_GPU`, `BLITZ_CHECK_LIGHTS`, `BLITZ_ALLOC_DEBUG`, `BLITZ_ALLOC_STATS` | `BLITZLLVM_DEBUG_SPATIAL_GRID`, `BLITZLLVM_DEBUG_SYNC_GPU`, `BLITZLLVM_DEBUG_CHECK_LIGHTS`, `BLITZLLVM_DEBUG_ALLOC`, `BLITZLLVM_DEBUG_ALLOC_STATS` |
-| `BLITZ_ALLOC_SYSTEM` | `BLITZLLVM_ALLOC_SYSTEM` |
-| `BLITZ_FPS`, `BLITZ_SAMPLE` | `BLITZLLVM_PROFILE_FPS`, `BLITZLLVM_PROFILE_SAMPLE` |
-| `BLITZ_TEST_PRESENT`, `BLITZ_TEST_EVENTS`, `BLITZ_TEST_LAYOUT`, `BLITZ_TEST_WINDOW_FLAGS` | the same after `BLITZLLVM_` |
-
-One difference to the old behaviour: `BLITZ_HEADLESS` and `BLITZ_AUDIO_CLASSIC` counted as on with any value, also `0`. Now `0` is off.
