@@ -1230,7 +1230,7 @@ End Function
 
 Function Test_light_channels_pixels()
 	Section "blitz3d_light_channels_pixels"
-	If GetEnv$("BLITZ_HEADLESS") <> "" Then
+	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_light_channels_pixels: skipped, there is no window."
 		Return
 	EndIf
