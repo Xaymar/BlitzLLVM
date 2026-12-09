@@ -36,9 +36,9 @@ Loading and saving pictures on other threads is a separate, opt-in feature: [Asy
 
 Strings, objects, arrays, banks and the runtime itself ask for memory very often. BlitzLLVM answers most requests itself instead of calling the heap of the operating system each time.
 
-* Small blocks (up to 32 KiB) are cut from large spans and kept in free lists per thread. Allocating and freeing take no lock and no system call.
+* Small blocks (up to 32 KiB) are cut from large spans. Free blocks are remembered per thread as a packed list of their addresses. Allocating and freeing take no lock and no system call.
 * Larger blocks go to the system allocator.
-* Spans that have been entirely free for more than a second are given back to the system. A program that once needed a lot of small blocks (a level that was loaded and freed) does not keep that memory.
+* Spans that have been entirely free for more than a second are given back to the system. A program that once needed a lot of small blocks (a level that was loaded and freed) does not keep that memory. Finding those spans only reads the packed addresses, never the freed memory itself, so it takes a few milliseconds even after a million objects were deleted, instead of a hitch of up to a second.
 * Memory that is given back reads as zero when it is used again.
 
 The allocator is used for `new` and `delete` of the runtime on every platform. On Linux with glibc it also replaces `malloc`, `free` and the related C functions, so the libraries a program loads use it too. Build with `-DBLITZ_REPLACE_MALLOC=OFF` to turn that off.
