@@ -14,6 +14,25 @@ Function JourneyRenderToTexture(cam, tex, size)
 	SetBuffer BackBuffer()
 End Function
 
+; A normal map layer: bends the lights (green up).
+Function JourneyNormalBlend(tex)
+	TextureBlend tex, 6
+End Function
+
+; The file of a model of benchmarks/assets/journey: the glTF file itself.
+Function JourneyModelFile$(name$)
+	Return name$
+End Function
+
+; The animations of a model: BlitzLLVM makes a sequence of each glTF animation by itself.
+Function JourneyModelSequences(m, file$)
+End Function
+
+; A picture of the screen (--shots), lossless WebP.
+Function JourneySaveShot(file$)
+	SaveBuffer BackBuffer(), file$, "lossless=1"
+End Function
+
 ; Audio effects (docs/Audio-Effects.md). The numbers are those of Include "<audio.bb>": effect 1 low-pass, 7 echo, 8 reverb;
 ; parameter 1 mix, 2 frequency, 5 delay, 6 feedback, 8 size.
 
