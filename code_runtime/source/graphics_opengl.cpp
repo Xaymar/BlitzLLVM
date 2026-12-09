@@ -221,8 +221,8 @@ namespace bb::gfx {
 			bool          memory_nvx = false, memory_ati = false;
 			uint64_t      memory_total = 0;
 
-			GLuint vaos[3] = {};             // By vertex_layout.
-			GLuint vao_vertices[3] = {}, vao_indices[3] = {};
+			GLuint vaos[4] = {};             // By vertex_layout.
+			GLuint vao_vertices[4] = {}, vao_indices[4] = {};
 			uint64_t vertex_second = 0, vao_second = 0; // Where the second set of texture coordinates is (see bind_vertex_buffer), as asked and as bound.
 			GLuint read_fbo = 0, draw_fbo = 0; // For copies.
 			GLuint push_buffer = 0;
@@ -835,13 +835,16 @@ namespace bb::gfx {
 			}
 			uint32_t vao = uint32_t(pipeline->desc.vertices);
 			gl::BindVertexArray(glc.vaos[vao]);
-			bool scene3d = pipeline->desc.vertices == bb::rhi::vertex_layout::scene3d;
+			bool scene3d = bb::rhi::reads_vertex3d(pipeline->desc.vertices);
 			if ((vao != 0) && ((glc.vao_vertices[vao] != glc.vertex_buffer) || (scene3d && (glc.vao_second != glc.vertex_second)))) {
 				gl::BindVertexBuffer(0, glc.vertex_buffer, 0, scene3d ? GLsizei(sizeof(bb::vertex3d)) : GLsizei(sizeof(vertex)));
 				if (scene3d) { // The second set of texture coordinates: the block of the surface, or the first set.
 					uint64_t second = glc.vertex_second;
 					gl::BindVertexBuffer(1, glc.vertex_buffer, GLintptr(second ? second : offsetof(bb::vertex3d, u)), second ? GLsizei(sizeof(bb::vertex3d_second)) : GLsizei(sizeof(bb::vertex3d)));
 					glc.vao_second = second;
+				}
+				if (pipeline->desc.vertices == bb::rhi::vertex_layout::scene3d_lines) { // The position two vertices on (shaders/vertex_3d.bbs, BB_WIDE_LINES).
+					gl::BindVertexBuffer(2, glc.vertex_buffer, GLintptr(2 * sizeof(bb::vertex3d)), GLsizei(sizeof(bb::vertex3d)));
 				}
 				glc.vao_vertices[vao] = glc.vertex_buffer;
 			}
@@ -855,7 +858,7 @@ namespace bb::gfx {
 		void forget_buffer(GLuint buffer)
 		{
 			buffer_sizes.erase(buffer);
-			for (uint32_t i = 0; i < 3; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				glc.vao_vertices[i] = (glc.vao_vertices[i] == buffer) ? 0 : glc.vao_vertices[i];
 				glc.vao_indices[i]  = (glc.vao_indices[i] == buffer) ? 0 : glc.vao_indices[i];
 			}
@@ -2385,7 +2388,7 @@ namespace bb::rhi::opengl {
 		gl::PixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		gl::Enable(GL_SCISSOR_TEST);
 
-		gl::GenVertexArrays(3, glc.vaos);
+		gl::GenVertexArrays(4, glc.vaos);
 		gl::BindVertexArray(glc.vaos[int(vertex_layout::flat)]);
 		auto attribute = [](GLuint index, GLint size, GLenum type, bool normalized, size_t offset) {
 			gl::EnableVertexAttribArray(index);
@@ -2395,15 +2398,21 @@ namespace bb::rhi::opengl {
 		attribute(0, 2, GL_FLOAT, false, offsetof(vertex, x));
 		attribute(1, 2, GL_FLOAT, false, offsetof(vertex, u));
 		attribute(2, 4, GL_UNSIGNED_BYTE, true, offsetof(vertex, r));
-		gl::BindVertexArray(glc.vaos[int(vertex_layout::scene3d)]);
-		attribute(0, 3, GL_FLOAT, false, offsetof(bb::vertex3d, x));
-		gl::EnableVertexAttribArray(1); // Octahedral, see bb::normal_encode: two integers, which the shader unfolds.
-		gl::VertexAttribIFormat(1, 2, GL_SHORT, GLuint(offsetof(bb::vertex3d, stored_normal)));
-		gl::VertexAttribBinding(1, 0);
-		attribute(2, 2, GL_FLOAT, false, offsetof(bb::vertex3d, u));
-		attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(bb::vertex3d, stored_color));
-		attribute(4, 2, GL_FLOAT, false, 0);
-		gl::VertexAttribBinding(4, 1); // The second set has a buffer binding of its own, see prepare_draw.
+		for (vertex_layout layout : { vertex_layout::scene3d, vertex_layout::scene3d_lines }) {
+			gl::BindVertexArray(glc.vaos[int(layout)]);
+			attribute(0, 3, GL_FLOAT, false, offsetof(bb::vertex3d, x));
+			gl::EnableVertexAttribArray(1); // Octahedral, see bb::normal_encode: two integers, which the shader unfolds.
+			gl::VertexAttribIFormat(1, 2, GL_SHORT, GLuint(offsetof(bb::vertex3d, stored_normal)));
+			gl::VertexAttribBinding(1, 0);
+			attribute(2, 2, GL_FLOAT, false, offsetof(bb::vertex3d, u));
+			attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(bb::vertex3d, stored_color));
+			attribute(4, 2, GL_FLOAT, false, 0);
+			gl::VertexAttribBinding(4, 1); // The second set has a buffer binding of its own, see prepare_draw.
+			if (layout == vertex_layout::scene3d_lines) {
+				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d, x));
+				gl::VertexAttribBinding(5, 2); // The position two vertices on, see prepare_draw.
+			}
+		}
 		gl::BindVertexArray(glc.vaos[0]);
 
 		gl::GenFramebuffers(1, &glc.read_fbo);

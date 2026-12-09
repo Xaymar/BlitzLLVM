@@ -828,11 +828,16 @@ namespace bb::gfx {
 				sync_buffer(dx.vertex_buffer);
 				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu : nullptr;
 				c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-				if (p->desc.vertices == bb::rhi::vertex_layout::scene3d) {
+				if (bb::rhi::reads_vertex3d(p->desc.vertices)) {
 					// The second set of texture coordinates is slot 2 (1 is the instance numbers): the block of the surface, or the first set.
 					UINT second_stride = dx.vertex_second ? UINT(sizeof(bb::vertex3d_second)) : UINT(sizeof(bb::vertex3d));
 					UINT second_offset = dx.vertex_second ? UINT(dx.vertex_second) : UINT(offsetof(bb::vertex3d, u));
 					c->IASetVertexBuffers(2, 1, &vb, &second_stride, &second_offset);
+				}
+				if (p->desc.vertices == bb::rhi::vertex_layout::scene3d_lines) {
+					// The position two vertices on is slot 3 (shaders/vertex_3d.bbs, BB_WIDE_LINES).
+					UINT other_offset = UINT(2 * sizeof(bb::vertex3d));
+					c->IASetVertexBuffers(3, 1, &vb, &stride, &other_offset);
 				}
 				if (p->vsi->uses_instance) {
 					if (!dx.ramp || (dx.ramp_count < instance_end)) { // The instance numbers that BBINSTANCE reads: 0, 1, 2, ... from the first instance of a draw on.
@@ -1046,7 +1051,7 @@ namespace bb::gfx {
 			p.ps_constants = make_constants(p.psi, desc, true);
 
 			if (desc.vertices != bb::rhi::vertex_layout::none) {
-				D3D11_INPUT_ELEMENT_DESC elements[6] = {};
+				D3D11_INPUT_ELEMENT_DESC elements[7] = {};
 				UINT                     count       = 0;
 				auto add = [&](const char* name, UINT index, DXGI_FORMAT format, UINT offset, UINT slot = 0) {
 					elements[count++] = { name, index, format, slot, offset, D3D11_INPUT_PER_VERTEX_DATA, 0 };
@@ -1061,6 +1066,9 @@ namespace bb::gfx {
 					add("TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, offsetof(bb::vertex3d, u));
 					add("TEXCOORD", 3, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color));
 					add("TEXCOORD", 4, DXGI_FORMAT_R32G32_FLOAT, 0, 2); // The second set, see apply_draw_state.
+					if (desc.vertices == bb::rhi::vertex_layout::scene3d_lines) {
+						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d, x), 3); // The position two vertices on.
+					}
 				}
 				if (p.vsi->uses_instance) {
 					elements[count++] = { "BBINSTANCE", 0, DXGI_FORMAT_R32_UINT, 1, 0, D3D11_INPUT_PER_INSTANCE_DATA, 1 };

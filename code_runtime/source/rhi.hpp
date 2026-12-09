@@ -130,8 +130,14 @@ namespace bb::rhi {
 	enum class topology : uint8_t { triangles, lines };
 
 	/** How the vertices of a pipeline are laid out in its buffer. none: no vertex buffer (the shader makes the vertices); flat: the 2D vertex of the program (position, texture coordinate, colour);
-	    scene3d: bb::vertex3d. */
-	enum class vertex_layout : uint8_t { none, flat, scene3d };
+	    scene3d: bb::vertex3d. scene3d_lines: bb::vertex3d, and as input 5 the position of the vertex two places further on in the same buffer
+	    (binding 2, at an offset of two vertices), which the vertex shader of wide lines (BB_WIDE_LINES) turns a line into a quad with. */
+	enum class vertex_layout : uint8_t { none, flat, scene3d, scene3d_lines };
+	/** Whether the layout reads bb::vertex3d (and the second set of texture coordinates as binding 1). */
+	inline bool reads_vertex3d(vertex_layout v)
+	{
+		return (v == vertex_layout::scene3d) || (v == vertex_layout::scene3d_lines);
+	}
 
 	enum class blend_factor : uint8_t { zero, one, src_alpha, one_minus_src_alpha, src_color, dst_color, one_minus_src_color, dst_alpha, one_minus_dst_alpha, one_minus_dst_color, src_alpha_saturate, constant, one_minus_constant };
 	// constant and one_minus_constant read the blend constant of set_blend_constants (its alpha for the alpha channel).
