@@ -3558,8 +3558,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			static const bool hulls = bb_env_bool("BLITZLLVM_SPRITE_HULL", true);
-			if (hulls && !bb_compatibility() && e->sprite_mode && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && e->sprite_mode && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
