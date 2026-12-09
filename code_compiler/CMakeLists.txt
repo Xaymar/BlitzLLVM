@@ -670,7 +670,7 @@ if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	endforeach()
 endif()
 
-# Full video memory (BLITZLLVM_VRAM_LIMIT_MB): system memory for a texture without flag 256, a clear error with it.
+# Full video memory (BLITZLLVM_TEST_VRAM_LIMIT_MB): system memory for a texture without flag 256, a clear error with it.
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
 		NAME vram_pixels

@@ -111,12 +111,16 @@ namespace bb::gfx {
 		return (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) || (result == VK_ERROR_OUT_OF_HOST_MEMORY);
 	}
 
-	// BLITZLLVM_VRAM_LIMIT_MB pretends that video memory is that big: what does not fit is treated as if the driver had refused it. It is for testing
-	// the code that runs when video memory is full, which a machine with plenty of it never gets to.
+	// BLITZLLVM_TEST_VRAM_LIMIT_MB (only in the runtime of the tests) pretends that video memory is that big: what does not fit is treated as
+	// if the driver had refused it. It tests the code that runs when video memory is full, which a machine with plenty of it never gets to.
 	static uint64_t vram_limit()
 	{
-		static const uint64_t limit = uint64_t(bb_env_int("BLITZLLVM_VRAM_LIMIT_MB", 0)) * 1024 * 1024;
+#if defined(BB_TEST_HOOKS)
+		static const uint64_t limit = uint64_t(bb_env_int("BLITZLLVM_TEST_VRAM_LIMIT_MB", 0)) * 1024 * 1024;
 		return limit;
+#else
+		return 0;
+#endif
 	}
 
 	void video_memory_budget(uint64_t& used, uint64_t& total)
@@ -186,12 +190,14 @@ namespace bb::gfx {
 		}
 		alloc.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 		bool defragmented = false;
-		if (image_evict_allowed() && !image_evicting() && bb_env_bool("BLITZLLVM_DEFRAG_TEST", false)) {
+#if defined(BB_TEST_HOOKS)
+		if (image_evict_allowed() && !image_evicting() && bb_env_bool("BLITZLLVM_TEST_DEFRAG", false)) {
 			// For tests: every texture is made after the allocator moved what it can.
 			set_image_evicting(true);
 			defragment_images();
 			set_image_evicting(false);
 		}
+#endif
 		for (;;) {
 			created = over_vram_limit(size) ? VK_ERROR_OUT_OF_DEVICE_MEMORY : vmaCreateImage(vkd.allocator, &info, &alloc, &image, &allocation, nullptr);
 			if ((created == VK_ERROR_OUT_OF_DEVICE_MEMORY) && image_evict_allowed() && !image_evicting() && !defragmented) {

@@ -52,8 +52,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | Variable | Default | What it does |
 |---|---|---|
 | `BLITZLLVM_PICK_STATS` | not set | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
-| `BLITZLLVM_VRAM_LIMIT_MB` | not set | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
-| `BLITZLLVM_DEFRAG_TEST` | not set | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
 | `BLITZLLVM_DEFRAG_REPORT` | not set | Prints how many images and how many buffers of meshes a defragmentation moved. |
 | `BLITZLLVM_STREAMING_REPORT` | not set | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
 | `BLITZLLVM_TEXTURE_BUDGET_MB` | not set | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
@@ -88,5 +86,7 @@ The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TES
 `BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping, as the files of the tests are smaller than the size from which the runtime maps them.
 
 `BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS=3,8` loses the graphics device at the 3rd and the 8th call of `Flip`, by making all the graphics again on a device that works, see [[Lost-Graphics-Device]]. With `BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1` the loss is only noticed after the Flip, so the calls up to the next Flip run against a lost device. `BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS` sets how many milliseconds without a loss make the next one count as the first again (5 minutes otherwise).
+
+`BLITZLLVM_TEST_VRAM_LIMIT_MB` pretends that the program has only this much video memory, on the Vulkan renderer: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. `BLITZLLVM_TEST_DEFRAG=1` moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.

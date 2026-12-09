@@ -569,7 +569,7 @@ namespace bb::rhi {
 	    (Direct3D 11) sends only the buffers that this was called for; the others ignore it. A buffer counts as written when it is made. */
 	void buffer_written(gpu_buffer& buffer);
 
-	/** How much video memory is in use and how much there is for this program, in bytes (0 and 0 without a device). On Vulkan this is the memory budget of the driver, or the pretended size of BLITZLLVM_VRAM_LIMIT_MB; Direct3D 11 answers from DXGI,
+	/** How much video memory is in use and how much there is for this program, in bytes (0 and 0 without a device). On Vulkan this is the memory budget of the driver, or the pretended size of BLITZLLVM_TEST_VRAM_LIMIT_MB; Direct3D 11 answers from DXGI,
 	    OpenGL can't and says 0 and 0. */
 	void memory_budget(uint64_t& used, uint64_t& total);
 

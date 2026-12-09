@@ -19,7 +19,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     exe = os.path.join(work, "vram")
     procutil.run([blitzcc, source, "-o", exe], check=True, stdout=subprocess.DEVNULL)
-    env = dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="64")
+    env = dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB="64")
 
     result = procutil.run([exe], env=env, capture_output=True, text=True, timeout=120)
     if result.returncode != 0 or "texture made" not in result.stderr or "Video memory is full" not in result.stderr:
@@ -34,7 +34,7 @@ def main():
     # Textures without the flag make room for one with it.
     evict = os.path.join(work, "vram_evict")
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_evict.bb"), "-o", evict], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([evict], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="160"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([evict], env=dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB="160"), capture_output=True, text=True, timeout=120)
     if result.returncode != 0 or "evicted ok" not in result.stderr:
         print("vram: textures without flag 256 should make room for one with it.\n%s" % result.stderr)
         return 1
@@ -42,7 +42,7 @@ def main():
     # A texture that was drawn to keeps the drawing: it is not made again from the pixels it was made with (#1022).
     drawn = os.path.join(work, "vram_evict_drawn")
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_evict_drawn.bb"), "-o", drawn], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([drawn], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="176"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([drawn], env=dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB="176"), capture_output=True, text=True, timeout=120)
     if result.returncode != 0 or "evicted drawn ok" not in result.stderr:
         print("vram: a texture that was drawn to should keep the drawing when textures make room.\n%s" % result.stderr)
         return 1
@@ -50,7 +50,7 @@ def main():
     # Many textures of different sizes make room at once.
     many = os.path.join(work, "vram_evict_many")
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_evict_many.bb"), "-o", many], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([many], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="160"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([many], env=dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB="160"), capture_output=True, text=True, timeout=120)
     if result.returncode != 0 or "evicted many ok" not in result.stderr:
         print("vram: many textures without flag 256 should make room for one with it.\n%s" % result.stderr)
         return 1
@@ -58,7 +58,7 @@ def main():
     # What is drawn on textures that the allocator moved is still there.
     defrag = os.path.join(work, "vram_defrag")
     procutil.run([blitzcc, "-d", os.path.join(os.path.dirname(source), "vram_defrag.bb"), "-o", defrag], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([defrag], env=dict(os.environ, BLITZLLVM_DEFRAG_TEST="1", BLITZLLVM_DEFRAG_REPORT="1"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([defrag], env=dict(os.environ, BLITZLLVM_TEST_DEFRAG="1", BLITZLLVM_DEFRAG_REPORT="1"), capture_output=True, text=True, timeout=120)
     moved = [line for line in result.stderr.splitlines() if line.startswith("defragmentation moved") and not line.endswith(" 0 images")]
     if result.returncode != 0 or "defrag ok" not in result.stderr or not moved:
         print("vram: textures that were moved together should keep their pictures (and some should have moved).\n%s" % result.stderr)
@@ -67,7 +67,7 @@ def main():
     # The vertex and index buffers of meshes that the allocator moved still draw (also from the table of static draws), and the meshes can change.
     defrag_mesh = os.path.join(work, "vram_defrag_mesh")
     procutil.run([blitzcc, "-d", os.path.join(os.path.dirname(source), "vram_defrag_mesh.bb"), "-o", defrag_mesh], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([defrag_mesh], env=dict(os.environ, BLITZLLVM_DEFRAG_TEST="1", BLITZLLVM_DEFRAG_REPORT="1"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([defrag_mesh], env=dict(os.environ, BLITZLLVM_TEST_DEFRAG="1", BLITZLLVM_DEFRAG_REPORT="1"), capture_output=True, text=True, timeout=120)
     moved = [line for line in result.stderr.splitlines() if line.startswith("defragmentation moved") and line.endswith(" mesh buffers") and not line.endswith(" 0 mesh buffers")]
     if result.returncode != 0 or "defrag mesh ok" not in result.stderr or not moved:
         print("vram: meshes whose buffers were moved together should still be drawn (and some buffers should have moved).\n%s" % result.stderr)
@@ -76,7 +76,7 @@ def main():
     # The buffers of the window and of order independent transparency come before textures without flag 256.
     priority = os.path.join(work, "vram_priority")
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_priority.bb"), "-o", priority], check=True, stdout=subprocess.DEVNULL)
-    result = procutil.run([priority], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB="175"), capture_output=True, text=True, timeout=120)
+    result = procutil.run([priority], env=dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB="175"), capture_output=True, text=True, timeout=120)
     if result.returncode != 0 or "priority ok" not in result.stderr:
         print("vram: textures without flag 256 should make room for the buffers of order independent transparency.\n%s" % result.stderr)
         return 1
@@ -86,7 +86,7 @@ def main():
     procutil.run([blitzcc, os.path.join(os.path.dirname(source), "vram_mips.bb"), "-o", mips], check=True, stdout=subprocess.DEVNULL)
     # How much of the limit the program itself uses differs between drivers, so the limit that makes levels go is looked for.
     for limit in ("160", "120", "100", "80"):
-        result = procutil.run([mips], env=dict(os.environ, BLITZLLVM_VRAM_LIMIT_MB=limit, BLITZLLVM_STREAMING_REPORT="1"), cwd=work, capture_output=True, text=True, timeout=300)
+        result = procutil.run([mips], env=dict(os.environ, BLITZLLVM_TEST_VRAM_LIMIT_MB=limit, BLITZLLVM_STREAMING_REPORT="1"), cwd=work, capture_output=True, text=True, timeout=300)
         if result.returncode != 0 or "streaming ok" not in result.stderr or "Video memory is full" in result.stderr:
             break
         if "streaming: dropped" in result.stderr and "gave a texture a level back" in result.stderr:
