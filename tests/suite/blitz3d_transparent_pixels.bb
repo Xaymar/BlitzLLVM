@@ -997,6 +997,22 @@ Function Test_sorted_triangles_pixels()
 	CheckTrue "meshes of another state stay in the order of the entities (" + Hex(c) + ")", Not SortedNear(c, expected)
 	FreeEntity a : FreeEntity b : FreeTexture tex
 
+	; Two copies of one mesh (they share its vertices and triangles, which are copied once and then for each copy) that reach into each
+	; other, each in its own color: the squares of both are drawn far to near, blue (11.5), red (11), blue (5.5), red (5).
+	Local shape = CreateMesh()
+	s = CreateSurface(shape)
+	SortedSquare s, -3, 255, 255, 255
+	SortedSquare s, 3, 255, 255, 255
+	EntityFX shape, 1 + 16
+	EntityAlpha shape, 0.5
+	HideEntity shape
+	a = CopyEntity(shape) : EntityColor a, 255, 0, 0 : PositionEntity a, 0, 0, 8
+	b = CopyEntity(shape) : EntityColor b, 0, 0, 255 : PositionEntity b, 0, 0, 8.5
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "the triangles of two copies of one mesh are drawn far to near together (" + Hex(c) + ")", SortedNear(c, (158 Shl 16) Or 79)
+	FreeEntity a : FreeEntity b : FreeEntity shape
+
 	; Thousands of squares of their own color at depths in a shuffled order, in one mesh, sorted along the view: their vertices are
 	; not see-through (the entity is blended), so at every pixel the nearest square that covers it is what shows, if they are drawn far to
 	; near. Pixels near an edge of that square are not checked.

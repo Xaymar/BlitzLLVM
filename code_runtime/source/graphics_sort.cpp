@@ -18,23 +18,27 @@
 // Draws of the same state that come one after the other in that order (all the trees with one leaf texture, sprites of one particle) are
 // merged into one draw here, and the GPU sorts all of their triangles together, far to near by their centers, every flush:
 //   1. their vertices are copied into one buffer of the frame slot, their triangles after them, and each vertex gets the number of its
-//      draw (the data of its entity) in its w, which the vertex shader reads instead of the instance (see vertex_3d.bbs),
+//      draw (the data of its entity) in its w, which the vertex shader reads instead of the instance (see vertex_3d.bbs). What more draws
+//      use (the square of sprites, copies of one mesh) is copied once, and the shaders copy it on for each draw,
 //   2. a key for each triangle: the run of draws (high, so runs stay in the order of the draws) and its distance (low): the distance of its
 //      entity as the draws are sorted by (in space, as Blitz3D does, or along the view), plus how far its center is in front of the entity's
 //      origin along the view. A sprite or a small entity keeps the place the sort of the entities gave it, and the triangles of one mesh (a
 //      particle system in one surface that the program sorts itself) are in the order of their depth.
-//   3. a stable radix sort of the keys, a byte at a time (shaders/sort.bbs),
+//   3. a stable radix sort of the keys, a byte at a time (shaders/sort.bbs): 3 bytes of the distance, then the run if there is more than one,
 //   4. the triangles in that order as the index buffer that the merged draw reads.
 // Draws of another state stay in the order of the entities between those runs: one draw can not change its texture or blend per triangle.
 //
 // The work buffer of a frame slot, in this order (each part at a cache line):
 //   the merged vertices (bb::vertex3d), their second set of texture coordinates (if one draw has it), the triangles (3 words), the keys
-//   twice (3 words: the distance as a key, the run, the triangle), the counts of the tiles (256 per tile and byte) and the index buffer.
+//   twice (2 words: the distance as a key and the low byte of the run, the triangle; 3 with more than 256 runs, the rest of the run in the
+//   middle), the counts of the tiles (256 per tile and byte), the index buffer, and the vertices (with their second set) and triangles that
+//   more draws use.
 
 #include "graphics_internal.hpp"
 
 #include <algorithm>
 #include <bit>
+#include <tuple>
 #include <vector>
 
 namespace bb::gfx {
@@ -50,7 +54,8 @@ namespace bb::gfx {
 		struct merged_draw {
 			vector4  model[3];
 			uint32_t first_triangle, triangles, first_vertex, vertices;
-			vector4  base;  // x: the distance of the entity, as the draws are sorted by; w: the run, as its bits.
+			vector4  base;  // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
+			                // shared ones, or all bits set when they are copied to their place (as bits, set in record_sorts); w: the run, as its bits.
 			vector4  ahead; // w: the entity, as its bits.
 			uint64_t vertex_buffer, second, index_buffer;
 			int32_t  base_vertex;
@@ -175,17 +180,58 @@ namespace bb::gfx {
 		preload_sort();
 		const uint32_t slot = frame_slot_index();
 
-		// The parts of the work buffer, in bytes.
-		const uint32_t T          = merged_triangles;
-		const uint32_t tiles      = (T + tile - 1) / tile;
-		const uint64_t vertices   = 0;
-		const uint64_t second     = any_second ? line(uint64_t(merged_vertices) * sizeof(bb::vertex3d)) : 0;
-		const uint64_t triangles  = line(any_second ? second + uint64_t(merged_vertices) * sizeof(bb::vertex3d_second) : uint64_t(merged_vertices) * sizeof(bb::vertex3d));
-		const uint64_t keys_a     = line(triangles + uint64_t(T) * 12);
-		const uint64_t keys_b     = line(keys_a + uint64_t(T) * 12);
-		const uint64_t counts     = line(keys_b + uint64_t(T) * 12);
-		const uint64_t indices    = line(counts + uint64_t(tiles) * 256 * 4);
-		const uint64_t total      = line(indices + uint64_t(T) * 12);
+		// Where the vertices and triangles of each draw come from. A part of a buffer that one draw uses is copied to its place in the merged
+		// vertices or triangles. A part that more draws use (sprites of one shape, copies of one mesh) is copied once to the shared vertices
+		// or triangles, and the shaders copy it from there for each draw (BB_STAMP the vertices, BB_PREPARE the triangles), so that the
+		// copies the API is asked for are one per shape, not one per entity.
+		const uint32_t n = uint32_t(merged.size());
+		uint32_t       shared_vertex_count = 0, shared_triangle_count = 0;
+		std::vector<uint32_t> order(n);
+		struct shared_copy {
+			uint32_t draw, at; // The first draw of the part, and where it is in the shared vertices or triangles.
+		};
+		std::vector<shared_copy> shared_vertex_copies, shared_triangle_copies;
+		auto share = [&](auto key_of, uint32_t merged_draw::* count, uint32_t& shared_count, std::vector<shared_copy>& copies, int component) {
+			for (uint32_t k = 0; k < n; k++) {
+				order[k] = k;
+			}
+			std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return (key_of(merged[a]) < key_of(merged[b])) || ((key_of(merged[a]) == key_of(merged[b])) && (a < b)); });
+			for (uint32_t k = 0; k < n;) {
+				uint32_t end = k + 1;
+				while ((end < n) && (key_of(merged[order[end]]) == key_of(merged[order[k]]))) {
+					end++;
+				}
+				uint32_t at = UINT32_MAX;
+				if (end - k > 1) {
+					at = shared_count;
+					shared_count += merged[order[k]].*count;
+					copies.push_back({ order[k], at });
+				}
+				for (uint32_t j = k; j < end; j++) {
+					merged[order[j]].base[component] = std::bit_cast<float>(at);
+				}
+				k = end;
+			}
+		};
+		share([](merged_draw const& m) { return std::tuple(m.vertex_buffer, m.base_vertex, m.vertices, m.second); }, &merged_draw::vertices, shared_vertex_count, shared_vertex_copies, 1);
+		share([](merged_draw const& m) { return std::tuple(m.index_buffer, m.triangles); }, &merged_draw::triangles, shared_triangle_count, shared_triangle_copies, 2);
+
+		// The parts of the work buffer, in bytes. A key is 2 words (the distance in the low 24 bits and the low byte of the run above it, the
+		// triangle) or 3 with more than 256 runs (the rest of the run in the middle word).
+		const uint32_t T              = merged_triangles;
+		const uint32_t tiles          = (T + tile - 1) / tile;
+		const uint32_t stride         = (runs.size() > 256) ? 3 : 2;
+		const uint64_t vertices       = 0;
+		const uint64_t second         = any_second ? line(uint64_t(merged_vertices) * sizeof(bb::vertex3d)) : 0;
+		const uint64_t triangles      = line(any_second ? second + uint64_t(merged_vertices) * sizeof(bb::vertex3d_second) : uint64_t(merged_vertices) * sizeof(bb::vertex3d));
+		const uint64_t keys_a         = line(triangles + uint64_t(T) * 12);
+		const uint64_t keys_b         = line(keys_a + uint64_t(T) * stride * 4);
+		const uint64_t counts         = line(keys_b + uint64_t(T) * stride * 4);
+		const uint64_t indices        = line(counts + uint64_t(tiles) * 256 * 4);
+		const uint64_t shared_v       = line(indices + uint64_t(T) * 12);
+		const uint64_t shared_second  = line(shared_v + uint64_t(shared_vertex_count) * sizeof(bb::vertex3d));
+		const uint64_t shared_t       = line(shared_second + (any_second ? uint64_t(shared_vertex_count) * sizeof(bb::vertex3d_second) : 0));
+		const uint64_t total          = line(shared_t + uint64_t(shared_triangle_count) * 12);
 		if (total / 4 > UINT32_MAX) {
 			fail("Too many see-through triangles to sort in one frame.");
 		}
@@ -202,7 +248,7 @@ namespace bb::gfx {
 			rhi::create_buffer(w, size, rhi::buffer_usage(rhi::vertex_data | rhi::index_data | rhi::storage_data | rhi::transfer_destination), rhi::memory::device);
 		}
 		rhi::gpu_buffer& table      = tables[slot];
-		const uint64_t   table_size = uint64_t(merged.size()) * draw_vectors * 16;
+		const uint64_t   table_size = uint64_t(n) * draw_vectors * 16;
 		if (table.size < table_size) {
 			if (table) {
 				graveyard.push({ table.vk, table.allocation });
@@ -213,24 +259,37 @@ namespace bb::gfx {
 			}
 			rhi::create_buffer(table, size, rhi::storage_data, rhi::memory::mapped);
 		}
-		for (size_t k = 0; k < merged.size(); k++) {
-			memcpy(static_cast<uint8_t*>(table.mapped) + k * draw_vectors * 16, &merged[k], draw_vectors * 16);
+		for (uint32_t k = 0; k < n; k++) {
+			memcpy(static_cast<uint8_t*>(table.mapped) + uint64_t(k) * draw_vectors * 16, &merged[k], draw_vectors * 16);
 		}
 		rhi::buffer_written(table);
 
 		// What the draws before in this slot read from the work buffer is read before it is written again.
 		rhi::sync_copy_writes();
 		{
-			// The vertices and triangles of the draws, from their buffers (the surface, or a block of posed vertices) into the work buffer.
 			std::vector<std::pair<uint64_t, rhi::buffer_copy>> copies;
-			copies.reserve(merged.size() * 3);
-			for (merged_draw const& m : merged) {
+			copies.reserve(size_t(n) * 3);
+			auto copy_vertices = [&](merged_draw const& m, uint64_t to, uint64_t to_second) {
 				const uint64_t at = uint64_t(m.base_vertex);
-				copies.push_back({ m.vertex_buffer, { at * sizeof(bb::vertex3d), vertices + uint64_t(m.first_vertex) * sizeof(bb::vertex3d), uint64_t(m.vertices) * sizeof(bb::vertex3d) } });
-				if (m.second) {
-					copies.push_back({ m.vertex_buffer, { m.second + at * sizeof(bb::vertex3d_second), second + uint64_t(m.first_vertex) * sizeof(bb::vertex3d_second), uint64_t(m.vertices) * sizeof(bb::vertex3d_second) } });
+				copies.push_back({ m.vertex_buffer, { at * sizeof(bb::vertex3d), to, uint64_t(m.vertices) * sizeof(bb::vertex3d) } });
+				if (m.second && any_second) {
+					copies.push_back({ m.vertex_buffer, { m.second + at * sizeof(bb::vertex3d_second), to_second, uint64_t(m.vertices) * sizeof(bb::vertex3d_second) } });
 				}
-				copies.push_back({ m.index_buffer, { 0, triangles + uint64_t(m.first_triangle) * 12, uint64_t(m.triangles) * 12 } });
+			};
+			for (merged_draw const& m : merged) {
+				if (std::bit_cast<uint32_t>(m.base[1]) == UINT32_MAX) {
+					copy_vertices(m, vertices + uint64_t(m.first_vertex) * sizeof(bb::vertex3d), second + uint64_t(m.first_vertex) * sizeof(bb::vertex3d_second));
+				}
+				if (std::bit_cast<uint32_t>(m.base[2]) == UINT32_MAX) {
+					copies.push_back({ m.index_buffer, { 0, triangles + uint64_t(m.first_triangle) * 12, uint64_t(m.triangles) * 12 } });
+				}
+			}
+			for (shared_copy const& c : shared_vertex_copies) {
+				copy_vertices(merged[c.draw], shared_v + uint64_t(c.at) * sizeof(bb::vertex3d), shared_second + uint64_t(c.at) * sizeof(bb::vertex3d_second));
+			}
+			for (shared_copy const& c : shared_triangle_copies) {
+				merged_draw const& m = merged[c.draw];
+				copies.push_back({ m.index_buffer, { 0, shared_t + uint64_t(c.at) * 12, uint64_t(m.triangles) * 12 } });
 			}
 			std::stable_sort(copies.begin(), copies.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
 			std::vector<rhi::buffer_copy> regions;
@@ -264,35 +323,39 @@ namespace bb::gfx {
 		};
 		auto push = [&](uint32_t const (&words)[8]) { rhi::push_constants(layout, rhi::stage_compute, 0, 32, words); };
 
-		// Keys of the triangles, and the draws of the vertices.
+		// Keys of the triangles, and the vertices with their draws. Both read only what was copied, so they need no barrier between them.
 		{
 			run_kernel(PREPARE);
-			uint32_t words[8] = { T, uint32_t(triangles / 4), uint32_t(keys_a / 4), uint32_t(merged.size()), 0 };
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
-			uint32_t x = std::min(groups_needed, max_row);
-			words[4]   = x * group_size;
+			uint32_t x             = std::min(groups_needed, max_row);
+			uint32_t words[8]      = { T, uint32_t(triangles / 4), uint32_t(keys_a / 4), n, x * group_size, uint32_t(shared_t / 4), uint32_t(shared_v / 4), stride };
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 
 			run_kernel(STAMP);
 			uint32_t v_groups = (merged_vertices + group_size - 1) / group_size;
 			uint32_t vx       = std::min(v_groups, max_row);
-			uint32_t stamp[8] = { merged_vertices, 0, 0, uint32_t(merged.size()), vx * group_size };
+			uint32_t stamp[8] = { merged_vertices, any_second ? uint32_t(second / 4) : 0u, uint32_t(shared_second / 4), n, vx * group_size, 0, uint32_t(shared_v / 4), 0 };
 			push(stamp);
 			rhi::dispatch(vx, (v_groups + vx - 1) / vx, 1);
 			rhi::sync_compute_writes();
 		}
 
-		// The sort: the four bytes of the distance, then as many bytes of the run as there are runs, each a stable sort of its own.
-		uint32_t run_bytes = 0;
-		for (uint64_t r = uint64_t(runs.size()) - 1; r; r >>= 8) {
-			run_bytes++;
+		// The sort, a byte at a time from the lowest: the three bytes of the distance, then the run (the high byte of the first word, then the
+		// bytes of the middle word), as far as there is more than one run. Each pass is a stable sort of its own.
+		struct pass_byte {
+			uint32_t word, shift;
+		};
+		std::vector<pass_byte> passes = { { 0, 0 }, { 0, 8 }, { 0, 16 } };
+		if (runs.size() > 1) {
+			passes.push_back({ 0, 24 });
+		}
+		for (uint64_t r = (uint64_t(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
+			passes.push_back({ 1, uint32_t(shift) });
 		}
 		uint64_t from = keys_a, to = keys_b;
-		for (uint32_t pass = 0; pass < 4 + run_bytes; pass++) {
-			const uint32_t word  = (pass < 4) ? 0 : 1;
-			const uint32_t shift = ((pass < 4) ? pass : pass - 4) * 8;
-			uint32_t words[8] = { T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), word, shift, tiles, 0 };
+		for (pass_byte const& p : passes) {
+			uint32_t words[8] = { T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), p.word, p.shift, tiles, stride };
 			run_kernel(HISTOGRAM);
 			push(words);
 			rhi::dispatch(tiles, 1, 1);
@@ -313,7 +376,7 @@ namespace bb::gfx {
 			run_kernel(EMIT);
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
 			uint32_t x             = std::min(groups_needed, max_row);
-			uint32_t words[8]      = { T, uint32_t(triangles / 4), uint32_t(from / 4), uint32_t(indices / 4), x * group_size };
+			uint32_t words[8]      = { T, uint32_t(triangles / 4), uint32_t(from / 4), uint32_t(indices / 4), x * group_size, stride };
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 			rhi::sync_compute_writes();
