@@ -52,8 +52,9 @@ namespace {
 			int                count   = 0;
 			SDL_DisplayMode**  display = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
 			for (int i = 0; display && (i < count); i++) {
-				// Palette and 16 bit modes are not supported, so every size is listed once with 32 bits.
-				add_mode(display[i]->w, display[i]->h, 32);
+				// Palette and 16 bit modes are not supported, so every size is listed once with 32 bits. Sizes are in pixels, which
+				// a fullscreen Graphics has (SDL gives units, of which a Retina display on macOS has two pixels each way).
+				add_mode(bb::gfx::pixels_of(display[i]->w, display[i]->pixel_density), bb::gfx::pixels_of(display[i]->h, display[i]->pixel_density), 32);
 			}
 			SDL_free(display);
 		}

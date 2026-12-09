@@ -1154,6 +1154,12 @@ namespace bb::gfx {
 	void window_to_buffer(float wx, float wy, int* x, int* y);
 	void buffer_to_window(float x, float y, float* wx, float* wy);
 	void buffer_pixel_size(float* sx, float* sy);
+
+	// A size of SDL in units, of a display mode with the given pixel density, in pixels.
+	inline int pixels_of(int units, float density)
+	{
+		return (density > 0.0f) ? int(float(units) * density + 0.5f) : units;
+	}
 	void flush();
 	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image = 0, const float* mask = nullptr);
 	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image = 0, const float* mask = nullptr);
