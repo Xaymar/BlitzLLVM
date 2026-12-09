@@ -1136,12 +1136,27 @@ namespace bb::gfx {
 		return { floorf((area_w - w) * 0.5f), floorf((area_h - h) * 0.5f), w, h };
 	}
 
+	// Where the buffer is in the window, in its pixels (as the buffer is shown, see fit_buffer), and how many of them a unit of
+	// the window is: on a display with more pixels than units (a Retina display on macOS, a scaled one on Wayland) mouse
+	// positions come in units, while the buffer is fitted to the pixels.
+	static buffer_rect window_fit(float* density)
+	{
+		int ww = 1, wh = 1, pw = 0, ph = 0;
+		SDL_GetWindowSize(surface().window, &ww, &wh);
+		SDL_GetWindowSizeInPixels(surface().window, &pw, &ph);
+		ww       = ww > 0 ? ww : 1;
+		wh       = wh > 0 ? wh : 1;
+		pw       = pw > 0 ? pw : ww;
+		ph       = ph > 0 ? ph : wh;
+		*density = float(pw) / float(ww);
+		return fit_buffer(float(pw), float(ph));
+	}
+
 	void window_to_buffer(float wx, float wy, int* x, int* y)
 	{
-		int ww = 1, wh = 1;
-		SDL_GetWindowSize(surface().window, &ww, &wh);
-		buffer_rect r = fit_buffer(float(ww), float(wh));
-		int         bx = int(floorf((wx - r.x) * float(g.width) / r.w)), by = int(floorf((wy - r.y) * float(g.height) / r.h));
+		float       d  = 1.0f;
+		buffer_rect r  = window_fit(&d);
+		int         bx = int(floorf((wx * d - r.x) * float(g.width) / r.w)), by = int(floorf((wy * d - r.y) * float(g.height) / r.h));
 		if (surface().fullscreen) {
 			// The mouse over a black bar is at the edge of the buffer.
 			bx = bx < 0 ? 0 : (bx >= int(g.width) ? int(g.width) - 1 : bx);
@@ -1153,20 +1168,19 @@ namespace bb::gfx {
 
 	void buffer_to_window(float x, float y, float* wx, float* wy)
 	{
-		int ww = 1, wh = 1;
-		SDL_GetWindowSize(surface().window, &ww, &wh);
-		buffer_rect r = fit_buffer(float(ww), float(wh));
-		*wx           = r.x + x * r.w / float(g.width);
-		*wy           = r.y + y * r.h / float(g.height);
+		float       d = 1.0f;
+		buffer_rect r = window_fit(&d);
+		*wx           = (r.x + x * r.w / float(g.width)) / d;
+		*wy           = (r.y + y * r.h / float(g.height)) / d;
 	}
 
+	// How many units of the window a pixel of the buffer covers.
 	void buffer_pixel_size(float* sx, float* sy)
 	{
-		int ww = 1, wh = 1;
-		SDL_GetWindowSize(surface().window, &ww, &wh);
-		buffer_rect r = fit_buffer(float(ww), float(wh));
-		*sx           = r.w / float(g.width);
-		*sy           = r.h / float(g.height);
+		float       d = 1.0f;
+		buffer_rect r = window_fit(&d);
+		*sx           = r.w / float(g.width) / d;
+		*sy           = r.h / float(g.height) / d;
 	}
 
 	void ensure_swapchain()
