@@ -23,6 +23,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     parser.add_argument("--shot-every", type=int, default=0, help="with --shots, also save a picture every N frames, to look at the script (not for measuring)")
     if parts:
         parser.add_argument("--hide", default="", help="leave parts out, separated by commas, to find what a hitch is: %s" % ", ".join(parts))
+    parser.add_argument("--as-original", action="store_true", help="BlitzLLVM only: run what the original Blitz3D runs (its stand-ins, the .b3d models, "
+                        "no post-processing; space without audio), to compare the two evenly")
     parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
@@ -36,7 +38,9 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     # (see journey_original.bi): .b3d models made from the glTF ones, no post-processing (it has no render targets), no audio effects,
     # a stand-in for the physics. Compare it with BlitzLLVM run with --no-post.
     assets = os.path.join(HERE, "assets", "journey") + os.sep
-    if not runner.llvm:
+    if args.as_original and runner.llvm:
+        runner.own_variant = "original"
+    if not runner.llvm or args.as_original:
         import journey_b3d
         b3d = os.path.join(HERE, "assets", "journey_b3d")
         journey_b3d.convert_all(os.path.join(HERE, "assets", "journey"), b3d)
@@ -64,8 +68,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
     files = [f for f in files if not f.endswith(("_llvm.bi", "_original.bi"))]
-    v = runner.run(env, "%s at scale %g, detail %g%s%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio",
-                                                         ", without " + ", ".join(hide) if hide else ""), files)
+    v = runner.run(env, "%s at scale %g, detail %g%s%s%s" % (", ".join(wanted) or "all segments", args.scale, args.detail, "" if audio else ", no audio",
+                                                           ", without " + ", ".join(hide) if hide else "", ", as the original" if args.as_original else ""), files)
 
     ran = [s for s in segments if s + "_ms_avg" in v]
     # ms_avg, fps, tris and draws of the whole journey, for ab.py and the common columns of the CSV.
