@@ -35,7 +35,7 @@ namespace {
 	constexpr double   move_share = 0.05;
 	constexpr double   move_hysteresis = 0.9;
 	// Sorting the members of the cells in view and visiting them in order costs more than reading every mesh once this share of the
-	// meshes are in cells that are in view, so the grid is not used for that look. BLITZLLVM_SPATIAL_GRID_SCAN_SHARE=<share> overrides it.
+	// meshes are in cells that are in view, so the grid is not used for that look.
 	constexpr double   scan_share = 0.1;
 
 	// What stands in a list for an entity. It only counts as long as the generation is the one the entity has now, which is changed
@@ -314,8 +314,7 @@ static void promote_loose()
 bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_growth, void (*visit)(int, entity&, void*), void* user,
 					bool (*outside)(int, entity&, void*))
 {
-	static const bool disabled = !bb_env_bool("BLITZLLVM_SPATIAL_GRID", true);
-	if (!planes || disabled || (mesh_count < min_meshes) || suppressed) {
+	if (!planes || (mesh_count < min_meshes) || suppressed) {
 		if (!suppressed) {
 			deactivate();
 		}
@@ -334,7 +333,6 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 		activate();
 	}
 
-	static const double scan_limit = bb_env_double("BLITZLLVM_SPATIAL_GRID_SCAN_SHARE", scan_share);
 	// Cells with most of the meshes in them being asked about cost more than looking at everything.
 	seen_cells.clear();
 	size_t seen_live = loose.size();
@@ -352,7 +350,7 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 	if (debug) {
 		fprintf(stderr, "grid: candidates %zu of %u\n", seen_live, mesh_count);
 	}
-	if (seen_live > size_t(double(mesh_count) * scan_limit)) {
+	if (seen_live > size_t(double(mesh_count) * scan_share)) {
 		// The look at everything makes the records, so the meshes can go in cells after it.
 		promote_loose();
 		return false;
@@ -431,9 +429,8 @@ void bb::grid_touched(int handle)
 
 void bb::grid_begin_frame()
 {
-	static const double limit_override = bb_env_double("BLITZLLVM_SPATIAL_GRID_MAX_MOVED", -1);
 	moved = touched.size();
-	double limit = limit_override >= 0 ? limit_override : move_share * double(mesh_count);
+	double limit = move_share * double(mesh_count);
 	if (!suppressed && double(moved) > limit) {
 		suppressed = true;
 		deactivate();
