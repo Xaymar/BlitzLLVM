@@ -594,7 +594,7 @@ namespace bb {
 		// (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere is no stencil at all.
 		uint8_t stencil_compare[2] = { 7, 7 }, stencil_fail[2] = { 0, 0 }, stencil_depth_fail[2] = { 0, 0 }, stencil_pass[2] = { 0, 0 };
 		uint8_t stencil_reference = 0, stencil_read_mask = 0xFF, stencil_write_mask = 0xFF;
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
+		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
 		// Here in the byte after stencil_write_mask, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
 		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
