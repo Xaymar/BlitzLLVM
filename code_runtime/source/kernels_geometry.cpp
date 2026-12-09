@@ -635,8 +635,183 @@ namespace bb {
 			v.set_normal(n);
 		}
 	}
-	// Areldir, mesh/updatenormals-grid64 (the sort is most of it): SSE4.1 n.s., AVX -2.1%, AVX2 -4.8%; AVX-512 +4.3% slower.
-	BB_KERNEL_VERSIONS(smooth_normals, BB_KERNEL_USE(AVX) | BB_KERNEL_USE(AVX2), (smooth_normals_job const* job), (job));
+	static void smooth_normals_scalar(smooth_normals_job const* job) { smooth_normals_body(job); }
+#if BB_KERNEL_TARGETS
+	// Written by hand (#988). The unit normals of 4 (SSE4.1) or 8 (AVX2) triangles are made at once: the corners are loaded from where
+	// the indices point and turned into one register per coordinate. They are then added to the sums one triangle at a time, in order,
+	// because two triangles can share a group. The last pass normalizes and encodes the sums 4 or 8 vertices at a time. A triangle is
+	// skipped where !(length > 1e-6) is false, as in the scalar code (a NaN length is not skipped). The compiler-built versions of #973
+	// measured on Areldir, mesh/updatenormals-grid64 (the sort is most of it): SSE4.1 n.s., AVX -2.1%, AVX2 -4.8%; AVX-512 +4.3% slower.
+
+	/** Adds the unit normals (nx, ny, nz per triangle, lanes) of count triangles starting at index i to the sums, as the scalar loop does. */
+	static inline void smooth_normals_scatter(smooth_normals_job const* job, uint32_t i, int count, const float* nx, const float* ny, const float* nz,
+	                                          const uint32_t* keep)
+	{
+		for (int t = 0; t < count; t++) {
+			if (!keep[t]) {
+				continue;
+			}
+			for (uint32_t k = 0; k < 3; k++) {
+				const uint32_t g   = job->group[job->indices[i + uint32_t(t) * 3 + k]];
+				float*         sum = job->sums + size_t(g) * 3;
+				sum[0] += nx[t];
+				sum[1] += ny[t];
+				sum[2] += nz[t];
+				job->hit[g] = 1;
+			}
+		}
+	}
+
+	BB_SIMD_SSE41 void smooth_corners4(smooth_normals_job const* job, uint32_t i, int corner, __m128& x, __m128& y, __m128& z)
+	{
+		const uint32_t* idx = job->indices + i + corner;
+		__m128 a = _mm_loadu_ps(&job->vertices[idx[0]].x), b = _mm_loadu_ps(&job->vertices[idx[3]].x);
+		__m128 c = _mm_loadu_ps(&job->vertices[idx[6]].x), d = _mm_loadu_ps(&job->vertices[idx[9]].x);
+		_MM_TRANSPOSE4_PS(a, b, c, d);
+		x = a;
+		y = b;
+		z = c;
+	}
+
+	/** The scalar second pass for vertices from first to count. */
+	static inline void smooth_normals_finish(smooth_normals_job const* job, uint32_t first)
+	{
+		for (uint32_t i = first; i < job->count; i++) {
+			vertex3d& v = job->vertices[i];
+			vector3   n = { 0, 0, 0 };
+			if (job->hit[job->group[i]]) {
+				const float* sum = job->sums + size_t(job->group[i]) * 3;
+				n[0]             = sum[0];
+				n[1]             = sum[1];
+				n[2]             = sum[2];
+			}
+			normalize_inline(n);
+			v.set_normal(n);
+		}
+	}
+
+	BB_KERNEL_TARGET_SSE41 static void smooth_normals_sse41(smooth_normals_job const* job)
+	{
+		const __m128 eps = _mm_set1_ps(0.000001f);
+		uint32_t     i   = 0;
+		for (; i + 12 <= job->index_count; i += 12) {
+			__m128 ax, ay, az, bx, by, bz, cx, cy, cz;
+			smooth_corners4(job, i, 0, ax, ay, az);
+			smooth_corners4(job, i, 1, bx, by, bz);
+			smooth_corners4(job, i, 2, cx, cy, cz);
+			const __m128 e1x = _mm_sub_ps(bx, ax), e1y = _mm_sub_ps(by, ay), e1z = _mm_sub_ps(bz, az);
+			const __m128 e2x = _mm_sub_ps(cx, ax), e2y = _mm_sub_ps(cy, ay), e2z = _mm_sub_ps(cz, az);
+			const __m128 nx  = _mm_sub_ps(_mm_mul_ps(e1y, e2z), _mm_mul_ps(e1z, e2y));
+			const __m128 ny  = _mm_sub_ps(_mm_mul_ps(e1z, e2x), _mm_mul_ps(e1x, e2z));
+			const __m128 nz  = _mm_sub_ps(_mm_mul_ps(e1x, e2y), _mm_mul_ps(e1y, e2x));
+			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
+			alignas(16) float    qx[4], qy[4], qz[4];
+			alignas(16) uint32_t keep[4];
+			_mm_store_ps(qx, _mm_div_ps(nx, length));
+			_mm_store_ps(qy, _mm_div_ps(ny, length));
+			_mm_store_ps(qz, _mm_div_ps(nz, length));
+			_mm_store_si128(reinterpret_cast<__m128i*>(keep), _mm_castps_si128(_mm_cmpnle_ps(length, eps)));
+			smooth_normals_scatter(job, i, 4, qx, qy, qz, keep);
+		}
+		// The triangles left over, then the second pass.
+		smooth_normals_job rest = *job;
+		rest.indices += i;
+		rest.index_count -= i;
+		rest.count = 0;
+		smooth_normals_body(&rest);
+		const __m128 tiny = _mm_set1_ps(1e-12f);
+		uint32_t     v    = 0;
+		for (; v + 4 <= job->count; v += 4) {
+			alignas(16) float sx[4], sy[4], sz[4];
+			for (int k = 0; k < 4; k++) {
+				const uint32_t g = job->group[v + uint32_t(k)];
+				const float*   sum = job->sums + size_t(g) * 3;
+				const bool     on  = job->hit[g] != 0;
+				sx[k]              = on ? sum[0] : 0.0f;
+				sy[k]              = on ? sum[1] : 0.0f;
+				sz[k]              = on ? sum[2] : 0.0f;
+			}
+			__m128       nx = _mm_load_ps(sx), ny = _mm_load_ps(sy), nz = _mm_load_ps(sz);
+			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
+			const __m128 big    = _mm_cmpgt_ps(length, tiny);
+			nx                  = _mm_blendv_ps(nx, _mm_div_ps(nx, length), big);
+			ny                  = _mm_blendv_ps(ny, _mm_div_ps(ny, length), big);
+			nz                  = _mm_blendv_ps(nz, _mm_div_ps(nz, length), big);
+			const simd::vertices4 in = simd::load4(job->vertices + v);
+			simd::store4(job->vertices + v, in.x, in.y, in.z, simd::encode4(nx, ny, nz));
+		}
+		smooth_normals_finish(job, v);
+	}
+
+	BB_SIMD_AVX2 void smooth_corners8(smooth_normals_job const* job, uint32_t i, int corner, __m256& x, __m256& y, __m256& z)
+	{
+		const uint32_t* idx = job->indices + i + corner;
+		const vertex3d* vs  = job->vertices;
+		__m256 a = _mm256_loadu2_m128(&vs[idx[12]].x, &vs[idx[0]].x), b = _mm256_loadu2_m128(&vs[idx[15]].x, &vs[idx[3]].x);
+		__m256 c = _mm256_loadu2_m128(&vs[idx[18]].x, &vs[idx[6]].x), d = _mm256_loadu2_m128(&vs[idx[21]].x, &vs[idx[9]].x);
+		simd::transpose8(a, b, c, d);
+		x = a;
+		y = b;
+		z = c;
+	}
+
+	BB_KERNEL_TARGET_AVX2 static void smooth_normals_avx2(smooth_normals_job const* job)
+	{
+		const __m256 eps = _mm256_set1_ps(0.000001f);
+		uint32_t     i   = 0;
+		for (; i + 24 <= job->index_count; i += 24) {
+			// Lane t holds triangle t (0 to 3 in the low half, 4 to 7 in the high half, as transpose8 leaves them).
+			__m256 ax, ay, az, bx, by, bz, cx, cy, cz;
+			smooth_corners8(job, i, 0, ax, ay, az);
+			smooth_corners8(job, i, 1, bx, by, bz);
+			smooth_corners8(job, i, 2, cx, cy, cz);
+			const __m256 e1x = _mm256_sub_ps(bx, ax), e1y = _mm256_sub_ps(by, ay), e1z = _mm256_sub_ps(bz, az);
+			const __m256 e2x = _mm256_sub_ps(cx, ax), e2y = _mm256_sub_ps(cy, ay), e2z = _mm256_sub_ps(cz, az);
+			const __m256 nx  = _mm256_sub_ps(_mm256_mul_ps(e1y, e2z), _mm256_mul_ps(e1z, e2y));
+			const __m256 ny  = _mm256_sub_ps(_mm256_mul_ps(e1z, e2x), _mm256_mul_ps(e1x, e2z));
+			const __m256 nz  = _mm256_sub_ps(_mm256_mul_ps(e1x, e2y), _mm256_mul_ps(e1y, e2x));
+			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
+			alignas(32) float    qx[8], qy[8], qz[8];
+			alignas(32) uint32_t keep[8];
+			_mm256_store_ps(qx, _mm256_div_ps(nx, length));
+			_mm256_store_ps(qy, _mm256_div_ps(ny, length));
+			_mm256_store_ps(qz, _mm256_div_ps(nz, length));
+			_mm256_store_si256(reinterpret_cast<__m256i*>(keep), _mm256_castps_si256(_mm256_cmp_ps(length, eps, _CMP_NLE_UQ)));
+			smooth_normals_scatter(job, i, 8, qx, qy, qz, keep);
+		}
+		smooth_normals_job rest = *job;
+		rest.indices += i;
+		rest.index_count -= i;
+		rest.count = 0;
+		smooth_normals_body(&rest);
+		const __m256 tiny = _mm256_set1_ps(1e-12f);
+		uint32_t     v    = 0;
+		for (; v + 8 <= job->count; v += 8) {
+			// In the order of load8: vertex v + k in lane k for k below 4, v + 4 + k in lane 4 + k.
+			alignas(32) float sx[8], sy[8], sz[8];
+			for (int k = 0; k < 8; k++) {
+				const uint32_t g   = job->group[v + uint32_t(k)];
+				const float*   sum = job->sums + size_t(g) * 3;
+				const bool     on  = job->hit[g] != 0;
+				sx[k]              = on ? sum[0] : 0.0f;
+				sy[k]              = on ? sum[1] : 0.0f;
+				sz[k]              = on ? sum[2] : 0.0f;
+			}
+			__m256       nx = _mm256_load_ps(sx), ny = _mm256_load_ps(sy), nz = _mm256_load_ps(sz);
+			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
+			const __m256 big    = _mm256_cmp_ps(length, tiny, _CMP_GT_OQ);
+			nx                  = _mm256_blendv_ps(nx, _mm256_div_ps(nx, length), big);
+			ny                  = _mm256_blendv_ps(ny, _mm256_div_ps(ny, length), big);
+			nz                  = _mm256_blendv_ps(nz, _mm256_div_ps(nz, length), big);
+			const simd::vertices8 in = simd::load8(job->vertices + v);
+			simd::store8(job->vertices + v, in.x, in.y, in.z, simd::encode8(nx, ny, nz));
+		}
+		smooth_normals_finish(job, v);
+	}
+	static const bb::kernel<void(smooth_normals_job const*)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, &smooth_normals_sse41, nullptr, &smooth_normals_avx2, nullptr, nullptr);
+#else
+	static const bb::kernel<void(smooth_normals_job const*)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+#endif
 
 	void kernel_skin(skin_job& job) { skin_kernel.best()(&job); }
 	void kernel_skin_with(int tier, skin_job& job) { skin_kernel.with(tier)(&job); }
