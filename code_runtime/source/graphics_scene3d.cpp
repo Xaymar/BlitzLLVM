@@ -4709,9 +4709,14 @@ namespace bb::gfx {
 	static bool invert_matrix(matrix4x4 const& m, double* out);
 
 	// Whether a camera can be part of a shared pass, and what it sees. Cameras that take their culling from another or do not cull, and
-	// matrices whose frustum has no far end, can not.
+	// matrices whose frustum has no far end, can not. Neither can cameras with render state of their own (SetCameraChannels,
+	// SetCameraDepthTest, SetCameraDepthWrite, SetCameraClsDepth): the draws that are shared carry the depth state of the camera that made them.
 	static bool group_member(int handle, bb::entity& cam, target_ref const& target, group_view& out)
 	{
+		auto const& c = *cam.cam;
+		if ((c.cam_channels != 15) || (c.cam_depth_test != 3) || !c.cam_depth_write || (c.cam_cls_depth != 1.0f)) {
+			return false;
+		}
 		if (cam.cam->cam_cull_source || !(cam.cam->cam_cull_flags & 1) || !camera_viewport(cam, target.area.w, target.area.h, out.viewport)) {
 			return false;
 		}
