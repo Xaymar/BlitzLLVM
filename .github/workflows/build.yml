@@ -32,10 +32,7 @@ name: Build
 
 on:
   # Every pull request, whatever branch it targets, so that stacked pull requests (a pull request onto the branch of another one) are built and tested too.
-  # A draft builds and tests nothing unless it has the label run-tests or run-all-tests (see 'Detect what changed'), so that the pushes to a
-  # pull request that was opened early do not each take the runners. Marking it ready for review (ready_for_review) runs the tests.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [root]
   workflow_dispatch:
@@ -79,21 +76,12 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
           FORCE=
-          DRAFT_SKIP=
           case "$EVENT" in
             pull_request)
               BASE=
               # Read from the pull request now, not from the event, so that re-running the workflow after adding the label works.
-              LABELS="$(gh api "repos/$GH_REPO/issues/$NUMBER/labels" --jq '.[].name' 2>/dev/null || true)"
-              if printf '%s\n' "$LABELS" | grep -qx 'run-all-tests'; then
+              if gh api "repos/$GH_REPO/issues/$NUMBER/labels" --jq '.[].name' 2>/dev/null | grep -qx 'run-all-tests'; then
                 FORCE='the pull request has the label run-all-tests'
-              fi
-              # A draft is only tested when asked for: with the label run-tests (or run-all-tests), or once it is marked ready for review.
-              # Its Result checks pass, as when nothing that the tests depend on changed; a draft can not be merged, and marking it ready
-              # starts a new run on the same commit, whose checks replace these.
-              DRAFT="$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq '.draft' 2>/dev/null || echo false)"
-              if [ "$DRAFT" = true ] && ! printf '%s\n' "$LABELS" | grep -qxE 'run-tests|run-all-tests'; then
-                DRAFT_SKIP=1
               fi ;;
             push)
               BASE="$BEFORE"
@@ -120,9 +108,6 @@ jobs:
 
           # No changed files known (no base to compare with) runs everything.
           SELECTION="$(python3 .github/scripts/test-select.py changes --changed "$RUNNER_TEMP/changed.txt" ${FORCE:+--force "$FORCE"})"
-          if [ -n "$DRAFT_SKIP" ]; then
-            SELECTION='{"mode": "none", "areas": [], "suites": [], "reason": "draft pull request: add the label run-tests or mark it ready for review to run the tests"}'
-          fi
           MODE="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["mode"])' "$SELECTION")"
           echo "Selection: $SELECTION"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
