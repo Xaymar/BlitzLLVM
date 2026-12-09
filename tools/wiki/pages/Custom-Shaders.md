@@ -66,6 +66,22 @@ Without a fragment function, the built-in fragment shader runs as it is.
 - Defines: [LoadShader](LoadShader) and [CreateShader](CreateShader) take `"NAME=value;OTHER"`, which the code sees as `#define`s, so that one file can be several shaders.
 - `BB_VERTEX` and `BB_FRAGMENT`: the code is compiled once for the vertex stage and once for the fragment stage, with one of them defined. A function that only works in one stage (one with `ddx`, `ddy` or `discard`) goes inside `#ifdef BB_FRAGMENT`.
 
+## Lighting
+
+A shader can light a pixel itself with the same lights as the built-in shader: the ambient light and the 8 lights nearest to the entity (in its light channel), with the falloff, spot cones and highlight of Blitz3D. `bb_light` adds them up:
+
+```hlsl
+float4 bb_user_fragment(BB_FragmentData f)
+{
+    float3 lit;
+    float  spec;
+    bb_light(f.world, normalize(f.normal), scene_eye[bb_view].xyz, BB_ENTITY(f.instance, 4), BB_ENTITY(f.instance, 9), lit, spec);
+    return float4(f.color.xyz * lit + spec, f.color.w);
+}
+```
+
+`BB_ENTITY(f.instance, 4)` has the fullbright flag (x) and the shininess (w), and `BB_ENTITY(f.instance, 9)` the places of the 8 lights in the table of lights, two to a number (`even + 256 * odd`, 127 for none). `bb_one_light(place, world, normal, view, power, lit, spec)` adds one of them, and `scene_light_position`, `scene_light_color` and `scene_light_direction` hold the lights themselves, for a lighting model of the shader's own. `bb_default_fragment(f)` gives the whole built-in look, lights included.
+
 ## Parameters and shader instances
 
 A shader lists the values the program can set in `BB_PARAMETERS`, and reads them with `bb_param(name)` in both functions:
