@@ -15,9 +15,23 @@ namespace bb::shader_text {
 	// The text of a file of code_runtime/shaders (with its includes), or null if there is no such file.
 	const char* file(const char* name);
 
+	// The code of a custom shader (LoadShader, CreateShader): the code, the name that Direct3D 11 gives its file in messages (GLSL names it
+	// source string 1), and "#define NAME VALUE" lines that come before it (or null).
+	struct user_code {
+		const char* code;
+		const char* name;
+		const char* defines;
+	};
+
 	// The source of a shader: stage 'v' (vertex), 'f' (fragment) or 'c' (compute), defines lines of "#define NAME VALUE" (or null), which
 	// come after the version line and before the prelude. fail()s if the file does not exist.
-	std::string build(target to, char stage, const char* name, const char* defines);
+	// user is the code of a custom shader or null: it goes where the shader has #include "bb_user.bbs", with #line directives so that
+	// messages give its own lines. It also defines BB_USER, and BB_USER_VERTEX and BB_USER_FRAGMENT where the code has bb_user_vertex and
+	// bb_user_fragment.
+	std::string build(target to, char stage, const char* name, const char* defines, const user_code* user = nullptr);
+
+	// Whether code (outside of its comments) names that identifier: how build finds which of the functions a custom shader has.
+	bool names(const std::string& code, const char* identifier);
 
 	// The fixed registers of Direct3D 11 for the (set, binding) of the RHI, the same table as the D3D11 prelude (bb_d3d11.h): kind 't'
 	// (textures and storage), 's' (samplers), 'b' (uniform blocks) or 'u' (storage that a compute shader writes). The OpenGL prelude gives

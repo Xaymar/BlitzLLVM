@@ -57,6 +57,7 @@ CATEGORY_TEXT = {
     (B3D, "Surfaces"): "Vertices, triangles and surfaces of a mesh.",
     (B3D, "Brushes"): "Reusable material settings applied to meshes, surfaces and entities.",
     (B3D, "Textures"): "Creating, loading, transforming and filtering textures.",
+    (B3D, "Shaders"): "Custom vertex and fragment shaders for entities and brushes.",
     (B3D, "Collisions"): "Collision types, responses and results.",
     (B3D, "Picking"): "Finding what lies under a point, line or camera position.",
     (B3D, "Physics"): "Rigid bodies in physics worlds: shapes, forces, velocities and the solver.",
@@ -145,6 +146,7 @@ _RULES = {
         (r"^(renderworld|rendercamera|updateworld|clearworld|captureworld|antialias|dither|setgraphicshdr|getgraphicshdr|hwhdr|wbuffer|wireframe|ambientlight|"
          r"stats3d|trisrendered|hwmultitex|hwtexunits|hwdither|graphicsorderindependenttransparency|hworderindependenttransparency|activetextures|transparencydistancesortmode)", B3D, "World"),
         (r"^(gfxdrivercaps3d)", B3D, "Display"),
+        (r"^(loadshader|createshader|shadererror|freeshader|setentityshader|getentityshader|setbrushshader|getbrushshader)$", B3D, "Shaders"),
         (r"^(collisions|clearcollisions|collision|countcollisions|entitycollided|entitytype|entityradius|"
          r"entitybox|resetentity|getentitytype)", B3D, "Collisions"),
         (r"^(entitypick|linepick|camerapick|picked|entitypickmode|entityvisible)", B3D, "Picking"),

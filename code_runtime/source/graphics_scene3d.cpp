@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <tuple>
@@ -586,6 +587,7 @@ namespace bb::gfx {
 		int            mode;
 		bool           wire;
 		int32_t        custom;
+		bool           solid; // fs is the shader that cannot discard (BB_CUTOUT 0), which a custom shader has a version of too.
 	};
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
@@ -602,10 +604,10 @@ namespace bb::gfx {
 
 	// The pipeline is the one for draws without layers (constant 21 of the shader is off), see layered_pipeline_of for the other. It has
 	// a version for each target format that is drawn to (the buffers of the Graphics depth, and RGBA8).
-	static bb::rhi::pipeline create_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0)
+	static bb::rhi::pipeline create_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0, bool solid = false)
 	{
 		bb::rhi::pipeline pipeline = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(vs, fs, mode, wire, target, 0, false, custom); }));
-		layered_sources[pipeline]  = { vs, fs, mode, wire, custom };
+		layered_sources[pipeline]  = { vs, fs, mode, wire, custom, solid };
 		return pipeline;
 	}
 
@@ -656,6 +658,107 @@ namespace bb::gfx {
 		return layered;
 	}
 
+	////////////////////////////////////////////////////////////////////////////
+	// Custom shaders (graphics_shaders.cpp): their versions of the 3D pipelines
+	////////////////////////////////////////////////////////////////////////////
+
+	// The defines of the fragment shaders of order-independent transparency, as build_pipelines_3d makes them.
+	static const char* const oit_wboit_defines   = "#define BB_OIT 1\n";
+	static const char* const oit_moments_defines = "#define BB_OIT 2\n";
+	static const char* const oit_color_defines   = "#define BB_OIT 3\n";
+	static const char* const oit_peel_defines    = "#define BB_OIT 5\n";
+	static const char* oit_slots_defines()
+	{
+		return (oit_slots() == 8) ? "#define BB_OIT 4\n#define BB_SLOTS 8\n" : "#define BB_OIT 4\n#define BB_SLOTS 4\n";
+	}
+
+	// A fragment shader of order-independent transparency of a custom shader, made when first needed. It compiled for the solid draws, so a
+	// version that does not is a mistake in the runtime or a shader that only works where it is not see-through: that is a runtime error.
+	static bb::rhi::shader user_fragment_3d(user_shader& shader, const char* defines)
+	{
+		auto found = shader.fragments.find(defines);
+		if (found != shader.fragments.end()) {
+			return found->second;
+		}
+		std::string     log;
+		bb::rhi::shader made = create_user_shader_source("fragment_3d.bbs", 'f', defines, shader.code_of(), log);
+		if (!made) {
+			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (TransparencyMode):\n" + log;
+			bb_runtime_error(message.c_str());
+			made = custom_fs; // What is left is drawn with the built-in shader.
+		} else {
+			shader.fragments[defines] = made;
+		}
+		return made;
+	}
+
+	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
+	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
+	static bb::rhi::pipeline user_pipeline_3d(user_shader& shader, bb::rhi::pipeline builtin, bool layered)
+	{
+		const uint64_t key   = (uint64_t(builtin.id) << 1) | (layered ? 1u : 0u);
+		auto           found = shader.pipelines.find(key);
+		if (found != shader.pipelines.end()) {
+			return found->second;
+		}
+		auto source = layered_sources.find(builtin);
+		if ((source == layered_sources.end()) || !shader.vs) {
+			return layered ? layered_pipeline_of(builtin) : builtin;
+		}
+		layered_source    from = source->second;
+		bb::rhi::shader   vs = shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
+		bb::rhi::pipeline made = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom); }));
+		shader.pipelines[key]  = made;
+		return made;
+	}
+
+	// The pipeline of a custom shader for a pass of order-independent transparency: phase as in record_scene (1 the moments, 3 the slots, 5
+	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
+	static bb::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index)
+	{
+		const uint64_t key   = (uint64_t(1) << 62) | (uint64_t(phase) << 8) | uint64_t(index);
+		auto           found = shader.pipelines.find(key);
+		if (found != shader.pipelines.end()) {
+			return found->second;
+		}
+		bb::rhi::pipeline made;
+		const int         mode = index + 1;
+		if (phase == 5) {
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_peel_defines), 1, bb::rhi::format::rgba16f, 5);
+		} else if (phase == 3) {
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_slots_defines()), 1, bb::rhi::format::rgba16f, 4);
+		} else if (phase == 1) {
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_moments_defines), 1, bb::rhi::format::rgba8, 2);
+		} else if (oit_moments()) {
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, (mode == 1) ? oit_color_defines : oit_wboit_defines), mode, bb::rhi::format::rgba8, 3);
+		} else {
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_wboit_defines), mode, bb::rhi::format::rgba8, 1);
+		}
+		shader.pipelines[key] = made;
+		return made;
+	}
+
+	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
+	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
+	static int32_t user_shader_for(bb::entity const& e, bb::material const& look)
+	{
+		const int32_t mine   = e.render ? bb::render_state_of(e.render).shader : 0;
+		const int32_t handle = mine ? mine : (look.render ? bb::render_state_of(look.render).shader : 0);
+		user_shader*  shader = user_shader_of(handle);
+		if (!shader) {
+			return 0;
+		}
+		std::string log;
+		if (!make_user_shader(*shader, log)) {
+			// It compiled when it was made, so this is a device that was made again since (another renderer, or one that was lost).
+			std::string message = "The shader " + shader->name + " does not compile for this device:\n" + log;
+			bb_runtime_error(message.c_str());
+			shader->alive = false;
+			return 0;
+		}
+		return handle;
+	}
+
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
 	// what was drawn before has been waited for, so the old buffer can go. It is filled when the draws are recorded.
 	static void ensure_entities(uint32_t count)
@@ -695,6 +798,64 @@ namespace bb::gfx {
 		g.layer_capacity = capacity;
 
 		bb::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
+	}
+
+	////////////////////////////////////////////////////////////////////////////
+	// Custom shaders (graphics_shaders.cpp): their versions of the 3D shaders
+	////////////////////////////////////////////////////////////////////////////
+
+	bool make_user_shader(user_shader& shader, std::string& log)
+	{
+		if (shader.vs) {
+			return true;
+		}
+		const bb::shader_text::user_code code = shader.code_of();
+		bb::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : nullptr, code, log);
+		if (!vs) {
+			return false;
+		}
+		bb::rhi::shader fs = create_user_shader_source("fragment_3d.bbs", 'f', nullptr, code, log);
+		if (!fs) {
+			destroy_shader(vs);
+			return false;
+		}
+		bb::rhi::shader fs_solid = create_user_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", code, log);
+		if (!fs_solid) {
+			destroy_shader(vs);
+			destroy_shader(fs);
+			return false;
+		}
+		shader.vs       = vs;
+		shader.fs       = fs;
+		shader.fs_solid = fs_solid;
+		return true;
+	}
+
+	// What was made for the device of every custom shader: destroyed with the 3D pipelines, or only forgotten with a lost device.
+	static void destroy_user_shader(user_shader& shader)
+	{
+		for (auto& made : shader.pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		std::set<bb::rhi::shader> modules = { shader.vs, shader.fs, shader.fs_solid };
+		for (auto& made : shader.fragments) {
+			modules.insert(made.second);
+		}
+		for (bb::rhi::shader module : modules) {
+			if (module) {
+				destroy_shader(module);
+			}
+		}
+		shader.pipelines.clear();
+		shader.fragments.clear();
+		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
+	}
+
+	static void forget_user_shader(user_shader& shader)
+	{
+		shader.pipelines.clear();
+		shader.fragments.clear();
+		shader.vs = shader.fs = shader.fs_solid = bb::rhi::shader();
 	}
 
 	void build_pipelines_3d();
@@ -740,7 +901,7 @@ namespace bb::gfx {
 		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
 		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
 		g.opaque3d        = create_pipeline_3d(vs, fs, 0);
-		g.solid3d         = create_pipeline_3d(vs, fs_solid, 0);
+		g.solid3d         = create_pipeline_3d(vs, fs_solid, 0, false, 0, true);
 		g.blend3d         = create_pipeline_3d(vs, fs, 1);
 		g.mul3d           = create_pipeline_3d(vs, fs, 2);
 		g.add3d           = create_pipeline_3d(vs, fs, 3);
@@ -849,10 +1010,12 @@ namespace bb::gfx {
 		layered_sources.clear();
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
+		for_each_user_shader(&forget_user_shader);
 	}
 
 	void destroy_pipelines_3d()
 	{
+		for_each_user_shader(&destroy_user_shader);
 		for (auto& made : layered_pipelines) {
 			bb::rhi::destroy_pipeline(made.second);
 		}
@@ -1034,12 +1197,18 @@ namespace bb::gfx {
 		return (t && t->set) ? uintptr_t(t->set.id) : 0;
 	}
 
+	// What draws are grouped by for their pipeline: the built-in one, and the custom shader that has a version of it.
+	static uintptr_t pipeline_key(draw_record const& d)
+	{
+		return uintptr_t(d.pipeline.id) ^ (uintptr_t(uint32_t(d.shader)) << 20);
+	}
+
 	// Whether two draws only differ in their data, which makes them instances of the same call.
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
 			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
-			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope);
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader);
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -1507,10 +1676,17 @@ namespace bb::gfx {
 			if (d.oit) {
 				oit_modes |= 1u << oit_bit(d.pipeline);
 			}
-			// Draws with texture layers have a pipeline of their own (the shader of the others does not have the layers).
+			// Draws with texture layers have a pipeline of their own (the shader of the others does not have the layers). A custom shader has
+			// its own version of each.
 			bb::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
+			if (d.oit) {
+				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)]);
+			}
+			if (user_shader* custom = d.shader ? user_shader_of(d.shader) : nullptr) {
+				wanted = d.oit ? user_oit_pipeline_3d(*custom, ((oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5)) ? oit_phase : 0, oit_index(d.pipeline)) : user_pipeline_3d(*custom, d.pipeline, d.layer_group != 0);
+			}
 			if (wanted != bound_pipeline) {
-				bb::rhi::bind_pipeline(d.oit ? ((oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)])) : wanted, target.image->format);
+				bb::rhi::bind_pipeline(wanted, target.image->format);
 				bound_pipeline = wanted;
 				stats3d.pipelines++;
 				bound_color    = -1; // A pipeline that blends with the blend color takes it after it is bound.
@@ -2018,7 +2194,7 @@ namespace bb::gfx {
 		auto cell = [&](float v) { return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid)))); };
 		for (size_t u = 0; u < units.size(); u++) {
 			draw_record const& d = draws[units[u]];
-			state_key k = { uintptr_t(d.pipeline.id), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope };
+			state_key k = { pipeline_key(d), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope };
 			// The same few states come again and again, so the last ones are looked at before the table is.
 			int found = -1;
 			for (int r = 0; r < recent_count; r++) {
@@ -2137,7 +2313,7 @@ namespace bb::gfx {
 					group_keys[group_keys.size - 1].end = i;
 				}
 				draw_record const& d = draws[i];
-				group_keys.push({ d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, uintptr_t(d.pipeline.id), d.texture_set, d.bias, d.slope, d.vertex_buffer, d.index_buffer, d.index_count, i, last });
+				group_keys.push({ d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, pipeline_key(d), d.texture_set, d.bias, d.slope, d.vertex_buffer, d.index_buffer, d.index_count, i, last });
 			}
 		}
 		if (group_keys.size == 0) {
@@ -3374,7 +3550,8 @@ namespace bb::gfx {
 			record.bias          = 0.0f;
 			record.slope         = 0.0f;
 			// SetEntityDepthTest and the rest: the entity wins over the brush of the surface, which wins over the camera and the defaults above.
-			const bool render_state = e->render || paint.render;
+			// A render state that only sets a custom shader changes nothing here.
+			const bool render_state = (e->render && bb::render_state_of(e->render).sets_depth()) || (paint.render && bb::render_state_of(paint.render).sets_depth());
 			if (render_state) {
 				bb::render_state const& mine  = bb::render_state_of(e->render);
 				bb::render_state const& brush = bb::render_state_of(paint.render);
@@ -3406,6 +3583,7 @@ namespace bb::gfx {
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
 			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
+			record.shader       = user_shader_for(*e, paint);
 			record.depth        = item.depth;
 			record.unit_start   = true;
 			memcpy(record.screen.data(), screen.data(), sizeof(screen));
@@ -3435,6 +3613,7 @@ namespace bb::gfx {
 				tint.texture          = 0;
 				tint.texture_set      = 0;
 				tint.pipeline         = g.mul3d;
+				tint.shader           = 0; // The color of the level multiplies, which no custom shader has a say in.
 				tint.depth_write      = false;
 				tint.stencil          = stencil_test_only(tint.stencil);
 				tint.unit_start       = false;
@@ -3461,6 +3640,7 @@ namespace bb::gfx {
 				ambient_push.layers[1]   = 0; // Layers are not blended again.
 				ambient.layer_group      = 0;
 				ambient.pipeline         = g.add3d;
+				ambient.shader           = 0;
 				ambient.depth_write      = false;
 				ambient.stencil          = stencil_test_only(ambient.stencil);
 				ambient.unit_start       = false;
@@ -3929,6 +4109,11 @@ namespace bb::gfx {
 		data.projection[3] = dither_code(cam.cam->cam_dither);
 		data.dither = {};
 		dither_steps(data.dither.data());
+		// The clock of the custom shaders (bb_time): it starts from 0 again every 4096 seconds, which keeps a float exact to a quarter of a millisecond.
+		static const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+		// Whole nanoseconds wrap in integers, so the only float work is one multiply (no fmod, nothing to fuse).
+		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
+		data.time                 = { float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f };
 		memset(data.eye.data(), 0, sizeof(float) * 3);
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			float* light = data.light_position[i];

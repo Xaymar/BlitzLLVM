@@ -22,6 +22,8 @@
 using namespace bb;
 using namespace bb::scene;
 
+extern "C" int32_t bb_shader_exists(int32_t handle); // graphics_shaders.cpp
+
 namespace bb::scene {
 	static buffer<brush_entry> brush_table;
 
@@ -48,7 +50,7 @@ namespace bb {
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
 			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24);
-			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull);
+			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull);
 			h ^= h >> 29;
 			return size_t(h * 0xbf58476d1ce4e5b9ull);
 		}
@@ -379,6 +381,27 @@ void bb_paint_mesh(int32_t mesh, int32_t brush)
 		e->surfaces[i]->painted = true;
 		bb::surface_epoch_changed();
 	}
+}
+
+// SetBrushShader brush, shader: the surfaces painted with the brush draw with the custom shader (LoadShader), where their entity has none
+// of its own (SetEntityShader wins). 0 takes it off.
+void bb_set_brush_shader(int32_t handle, int32_t shader)
+{
+	const char* what = "SetBrushShader";
+	brush_entry& b   = need_brush(handle, what);
+	if ((shader != 0) && !bb_shader_exists(shader)) {
+		bb_runtime_error("SetBrushShader: the shader does not exist.");
+		return;
+	}
+	render_state state = render_state_of(b.look.render);
+	state.shader       = shader;
+	b.look.render      = render_state_id(state);
+}
+
+// GetBrushShader(brush): what SetBrushShader gave the brush, 0 for none.
+int32_t bb_get_brush_shader(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushShader").look.render).shader;
 }
 
 void bb_paint_entity(int32_t handle, int32_t brush)

@@ -654,15 +654,16 @@ namespace bb::gfx {
 		return bb::spirv::available(error);
 	}
 
-	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude.
-	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
+	// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
+	static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code* user, std::string* log)
 	{
 		find_shader_compiler(); // Before the first compile: the shader cache answers without the library, but a new shader needs it.
 		bb::spirv::request request;
 		request.stage  = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 		request.client = BS_CLIENT_VULKAN;
 		request.name   = name;
-		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines));
+		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines, user));
 		bb::spirv::result compiled = bb::spirv::compile(request);
 		if (!compiled.ok) {
 			std::string why;
@@ -672,10 +673,24 @@ namespace bb::gfx {
 				message = std::string("The shader compiler of the Vulkan renderer (") + bb::spirv::library_name + ") is missing next to the program or cannot be loaded.";
 				fail(message.c_str());
 			}
+			if (log) {
+				*log = compiled.log;
+				return bb::rhi::shader();
+			}
 			fprintf(stderr, "Vulkan: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
 			fail("internal error: a shader of the runtime does not compile.");
 		}
 		return create_shader(compiled.words.data(), compiled.words.size() * sizeof(uint32_t));
+	}
+
+	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
+	{
+		return compile_shader_source(name, stage, defines, nullptr, nullptr);
+	}
+
+	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log)
+	{
+		return compile_shader_source(name, stage, defines, &user, &log);
 	}
 	} // namespace vulkan
 

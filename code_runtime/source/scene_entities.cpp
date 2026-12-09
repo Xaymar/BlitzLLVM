@@ -29,6 +29,8 @@
 using namespace bb;
 using namespace bb::scene;
 
+extern "C" int32_t bb_shader_exists(int32_t handle); // graphics_shaders.cpp
+
 namespace bb {
 	uint32_t mesh_epoch = 1;
 	uint32_t surface_epoch_count   = 1;
@@ -1501,6 +1503,26 @@ void bb_set_entity_stencil_back(int32_t handle, int32_t compare, int32_t fail, i
 	e->stencil_fail[1]       = stencil_code(fail, what, "fail operation");
 	e->stencil_depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
 	e->stencil_pass[1]       = stencil_code(pass, what, "pass operation");
+}
+
+// SetEntityShader entity, shader: all surfaces of the entity draw with the custom shader (LoadShader), whatever their brushes say
+// (SetBrushShader). 0 takes it off.
+void bb_set_entity_shader(int32_t handle, int32_t shader)
+{
+	entity* e = need(handle, "SetEntityShader");
+	if ((shader != 0) && !bb_shader_exists(shader)) {
+		bb_runtime_error("SetEntityShader: the shader does not exist.");
+		return;
+	}
+	render_state state = render_state_of(e->render);
+	state.shader       = shader;
+	e->render          = render_state_id(state);
+}
+
+// GetEntityShader(entity): what SetEntityShader gave the entity, 0 for none.
+int32_t bb_get_entity_shader(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityShader")->render).shader;
 }
 
 void bb_entity_blend(int32_t handle, int32_t blend)

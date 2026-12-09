@@ -18,6 +18,7 @@
 #include "mapped_file.h"
 #include "profile.hpp"
 #include "rhi.hpp"
+#include "shader_text.hpp"
 #include "window_thread.hpp"
 
 #include <SDL3/SDL.h>
@@ -29,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <array>
+#include <map>
 #include <shared_mutex>
 #include <string>
 #include <vector>
@@ -530,6 +532,26 @@ namespace bb::gfx {
 	constexpr uint32_t scene_stride = 6656; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
+	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
+	 * which goes with the 3D pipelines (destroy_pipelines_3d) and is made again when it is next drawn with. */
+	struct user_shader {
+		bool        alive = false;
+		std::string name;    // The file, or "CreateShader", for messages.
+		std::string code;    // What the program wrote.
+		std::string defines; // "#define NAME VALUE" lines from the defines of LoadShader and CreateShader.
+		bb::rhi::shader vs, fs, fs_solid;                         // The vertex shader, and the fragment shaders that can and cannot discard.
+		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
+		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics_scene3d.cpp.
+		bb::shader_text::user_code code_of() const { return { code.c_str(), name.c_str(), defines.c_str() }; }
+	};
+	/** The custom shader of a handle, or null for 0 and for one that FreeShader freed. */
+	user_shader* user_shader_of(int32_t handle);
+	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
+	void for_each_user_shader(void (*what)(user_shader&));
+	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
+	 * them): false with the messages of the compiler in log if it does not compile (graphics_scene3d.cpp). */
+	bool make_user_shader(user_shader& shader, std::string& log);
+
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs.
 	struct scene_data {
 		matrix4x4 viewprojection;
@@ -544,6 +566,7 @@ namespace bb::gfx {
 		vector4 projection;                // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
 		vector4 dither;                    // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
 		vector4 clip_planes[6];            // SetCameraClipPlane, relative to the camera like everything else: 0, 0, 0, 1 for a plane that is off.
+		vector4 time;                      // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
 	};
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
@@ -635,6 +658,7 @@ namespace bb::gfx {
 		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		float       bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
+		int32_t     shader; // The custom shader (SetEntityShader, SetBrushShader), 0 for the built-in one: pipeline is then the built-in one that it has a version of.
 	};
 
 
@@ -874,6 +898,9 @@ namespace bb::gfx {
 	/** A shader of code_runtime/shaders, which the backend compiles from source (or finds in the shader cache): the file, the stage ('v', 'f' or 'c'), and
 	 * "#define NAME VALUE" lines that pick a variant (or null). Destroyed with destroy_shader. */
 	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);
+	/** create_shader_source with the code of a custom shader (LoadShader, CreateShader) where the shader takes it (shader_text::build): a
+	 * shader of 0 if it does not compile, and then log has what the compiler said. */
+	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log);
 	void            destroy_shader(bb::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
 	bb::rhi::format pick_buffer_format(int depth, int& actual);

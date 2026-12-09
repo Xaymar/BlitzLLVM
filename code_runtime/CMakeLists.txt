@@ -114,6 +114,7 @@ target_sources(blitzrt PRIVATE
 	"source/graphics_oit.cpp"
 	"source/graphics_pose.cpp"
 	"source/graphics_hdr.cpp"
+	"source/graphics_shaders.cpp"
 	"source/graphics_smaa.cpp"
 	"source/graphics_recovery.cpp"
 	"source/graphics_presenter.cpp"

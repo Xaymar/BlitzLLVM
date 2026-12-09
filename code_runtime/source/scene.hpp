@@ -310,10 +310,17 @@ namespace bb {
 		int8_t cull        = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
 		int8_t has_bias    = 0;  // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
 		float  depth_bias = 0, depth_slope = 0;
+		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (graphics_shaders.cpp), 0 for none. Here as the material has no room left.
 
 		bool operator==(render_state const& o) const
 		{
-			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope);
+			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope)
+			    && (shader == o.shader);
+		}
+		/** Whether it changes the depth test, depth write, culling or depth bias (and not just the shader). */
+		bool sets_depth() const
+		{
+			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0);
 		}
 	};
 	/** The number of a render state (the same for equal states), 0 for the one that sets nothing. */
