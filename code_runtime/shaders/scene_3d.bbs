@@ -48,10 +48,22 @@ float bb_time()
 //   8    texgen: x 1 sphere map, 2 cube map; y what a cube map shows (1 reflection, 2 normal, 3 position); z in camera space; w half a texel of a face
 //   9    lights: the places of the eight lights of the entity in the table, two to a float (even + 256 * odd)
 //   10   soft: x the distance of SpriteDepthFade (0 off), z and w the place among the see-through entities and its change with depth
-//   11   layers: where the texture layers after the first are (x, y)
+//   11   layers: where the texture layers after the first are (x, y), the EntityCrossFade (z), where the parameters of a custom shader are (w)
 BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 #define BB_ENTITY_VECTORS 12
 #define BB_ENTITY(instance_, vector_) BB_LOAD_FLOAT4(bb_entities, (instance_) * BB_ENTITY_VECTORS + (vector_))
+
+#ifdef BB_USER
+// The parameters of custom shaders (BB_PARAMETERS): a block of up to 16 float4 for each shader or shader instance that is drawn, in the
+// buffer at set 2 binding 2. The data of a draw says where its block starts (vector 11, w), which the main functions put in bb_param_base
+// before they call the functions of the shader, so that bb_param(name) reads the block of the draw.
+BB_BUFFER_FLOAT4(bb_parameters, 2, 2)
+#ifdef BB_HLSL
+static int bb_param_base = 0;
+#else
+int bb_param_base = 0;
+#endif
+#endif
 
 // From the vertex to the fragment shader: five locations, which every device has room for next to what a custom shader adds.
 #define BB_VARYINGS(X) \

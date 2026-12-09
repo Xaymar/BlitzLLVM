@@ -32,7 +32,7 @@ namespace bb::shader_text {
 		const fixed_register registers[] = {
 			{ 't', 0, 0, 0 }, { 't', 1, 0, 1 }, { 't', 2, 0, 2 }, { 't', 3, 0, 3 }, { 't', 4, 0, 4 }, { 't', 5, 0, 5 }, { 't', 6, 0, 6 }, { 't', 7, 0, 7 },
 			{ 't', 8, 1, 1 }, { 't', 9, 2, 0 }, { 't', 10, 2, 1 }, { 't', 11, 3, 0 },
-			{ 't', 12, 4, 0 }, { 't', 13, 4, 1 }, { 't', 14, 4, 2 }, { 't', 15, 4, 3 }, { 't', 16, 4, 4 },
+			{ 't', 12, 4, 0 }, { 't', 13, 4, 1 }, { 't', 14, 4, 2 }, { 't', 15, 4, 3 }, { 't', 16, 4, 4 }, { 't', 17, 2, 2 },
 			{ 's', 0, 0, 0 }, { 's', 1, 0, 1 }, { 's', 2, 0, 2 }, { 's', 3, 0, 3 }, { 's', 4, 0, 4 }, { 's', 5, 0, 5 }, { 's', 6, 0, 6 }, { 's', 7, 0, 7 },
 			{ 's', 8, 1, 1 }, { 's', 9, 2, 0 }, { 's', 10, 3, 0 },
 			{ 's', 11, 4, 0 }, { 's', 12, 4, 1 }, { 's', 13, 4, 2 }, { 's', 14, 4, 3 }, { 's', 15, 4, 4 },
@@ -49,6 +49,173 @@ namespace bb::shader_text {
 			}
 		}
 		return nullptr;
+	}
+
+	namespace {
+		// Reads the custom shader's code a token at a time for the list of parameters: words, single characters, and nothing of comments.
+		struct reader {
+			const std::string& code;
+			size_t             at = 0;
+
+			static bool is_word(char c) { return ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9')) || (c == '_'); }
+
+			void skip()
+			{
+				while (at < code.size()) {
+					if ((code[at] == ' ') || (code[at] == '\t') || (code[at] == '\r') || (code[at] == '\n')) {
+						at++;
+					} else if ((code[at] == '/') && (at + 1 < code.size()) && (code[at + 1] == '/')) {
+						at = code.find('\n', at);
+						at = (at == std::string::npos) ? code.size() : at;
+					} else if ((code[at] == '/') && (at + 1 < code.size()) && (code[at + 1] == '*')) {
+						at = code.find("*/", at + 2);
+						at = (at == std::string::npos) ? code.size() : at + 2;
+					} else {
+						return;
+					}
+				}
+			}
+			// The next word or character, "" at the end.
+			std::string next()
+			{
+				skip();
+				if (at >= code.size()) {
+					return "";
+				}
+				size_t start = at;
+				if (is_word(code[at])) {
+					while ((at < code.size()) && is_word(code[at])) {
+						at++;
+					}
+				} else {
+					at++;
+				}
+				return code.substr(start, at - start);
+			}
+		};
+
+		struct parameter_type {
+			const char* name;
+			uint32_t    vectors, components;
+			bool        integer;
+		};
+		const parameter_type parameter_types[] = {
+			{ "float", 1, 1, false }, { "float2", 1, 2, false }, { "float3", 1, 3, false }, { "float4", 1, 4, false },
+			{ "int", 1, 1, true }, { "int2", 1, 2, true }, { "int3", 1, 3, true }, { "int4", 1, 4, true },
+			{ "float4x4", 4, 16, false },
+		};
+
+		// Where the list starts (BB_PARAMETERS outside of comments), or npos.
+		size_t list_start(const std::string& code)
+		{
+			reader read{ code };
+			while (true) {
+				read.skip();
+				size_t      start = read.at;
+				std::string word  = read.next();
+				if (word.empty()) {
+					return std::string::npos;
+				}
+				if (word == "BB_PARAMETERS") {
+					return start;
+				}
+			}
+		}
+
+		// The functions of the parameters for bb_param(name): each reads its float4 of the block of the draw (bb_param_base, set by the
+		// shaders of the 3D world from the data of the draw). Matrices are made from their rows on both kinds of shader text.
+		std::string parameter_functions(const std::vector<parameter>& list)
+		{
+			std::string text = "#define bb_param(name_) bb_param_##name_()\n";
+			auto        load = [](uint32_t offset) { return "BB_LOAD_FLOAT4(bb_parameters, bb_param_base + " + std::to_string(offset) + ")"; };
+			for (const parameter& p : list) {
+				const char* swizzle = (p.components == 1) ? ".x" : ((p.components == 2) ? ".xy" : ((p.components == 3) ? ".xyz" : ""));
+				if (p.vectors == 4) {
+					const std::string rows = load(p.offset) + ", " + load(p.offset + 1) + ", " + load(p.offset + 2) + ", " + load(p.offset + 3);
+					text += "#ifdef BB_HLSL\nfloat4x4 bb_param_" + p.name + "() { return float4x4(" + rows + "); }\n#else\n";
+					text += "float4x4 bb_param_" + p.name + "() { return transpose(float4x4(" + rows + ")); }\n#endif\n";
+				} else if (p.integer) {
+					text += p.type + " bb_param_" + p.name + "() { return " + p.type + "(asuint(" + load(p.offset) + ")" + swizzle + "); }\n";
+				} else {
+					text += p.type + " bb_param_" + p.name + "() { return " + load(p.offset) + swizzle + "; }\n";
+				}
+			}
+			return text;
+		}
+	} // namespace
+
+	bool parameters(const std::string& code, std::vector<parameter>& out, std::string& error, std::string* stripped)
+	{
+		out.clear();
+		if (stripped) {
+			*stripped = code;
+		}
+		const size_t start = list_start(code);
+		if (start == std::string::npos) {
+			return true;
+		}
+		reader read{ code, start };
+		read.next(); // BB_PARAMETERS
+		std::string entry_macro;
+		if ((read.next() != "(") || (entry_macro = read.next()).empty() || !reader::is_word(entry_macro[0]) || (read.next() != ")")) {
+			error = "BB_PARAMETERS needs the name of the macro of its entries, as in BB_PARAMETERS(P).";
+			return false;
+		}
+		uint32_t offset = 0;
+		while (true) {
+			std::string word = read.next();
+			if (word == "BB_END_PARAMETERS") {
+				break;
+			}
+			if (word != entry_macro) {
+				error = word.empty() ? "BB_PARAMETERS has no BB_END_PARAMETERS." : ("In BB_PARAMETERS, \"" + word + "\" is not a parameter: each is " + entry_macro + "(type, name).");
+				return false;
+			}
+			std::string type, name;
+			if ((read.next() != "(") || (type = read.next()).empty() || (read.next() != ",") || (name = read.next()).empty() || (read.next() != ")")) {
+				error = "In BB_PARAMETERS, each parameter is " + entry_macro + "(type, name).";
+				return false;
+			}
+			const parameter_type* found = nullptr;
+			for (const parameter_type& t : parameter_types) {
+				found = (type == t.name) ? &t : found;
+			}
+			if (!found) {
+				error = "The parameter " + name + " has the type " + type + ", which is not one of float, float2, float3, float4, int, int2, int3, int4 and float4x4.";
+				return false;
+			}
+			if (!reader::is_word(name[0]) || ((name[0] >= '0') && (name[0] <= '9'))) {
+				error = "\"" + name + "\" is not a name for a parameter.";
+				return false;
+			}
+			for (const parameter& p : out) {
+				if (p.name == name) {
+					error = "The parameter " + name + " is in BB_PARAMETERS twice.";
+					return false;
+				}
+			}
+			parameter p;
+			p.name       = name;
+			p.type       = type;
+			p.offset     = offset;
+			p.vectors    = found->vectors;
+			p.components = found->components;
+			p.integer    = found->integer;
+			offset += p.vectors;
+			out.push_back(p);
+		}
+		if (offset > parameter_block_vectors) {
+			error = "The parameters take " + std::to_string(offset * 16) + " bytes; at most " + std::to_string(parameter_block_vectors * 16) + " fit (each starts on 16 bytes, a float4x4 takes 64).";
+			out.clear();
+			return false;
+		}
+		if (stripped) {
+			for (size_t i = start; i < read.at; i++) {
+				char& c = (*stripped)[i];
+				c       = (c == '\n') ? '\n' : ' ';
+			}
+		}
+		return true;
 	}
 
 	bool names(const std::string& code, const char* identifier)
@@ -92,7 +259,9 @@ namespace bb::shader_text {
 		if (hook != std::string::npos) {
 			std::string inserted;
 			if (user) {
-				const std::string code_text = user->code ? user->code : "";
+				std::vector<parameter> list;
+				std::string            code_text, wrong;
+				parameters(user->code ? user->code : "", list, wrong, &code_text); // A wrong list was refused when the shader was made.
 				user_defines += "#define BB_USER 1\n";
 				if (names(code_text, "bb_user_vertex")) {
 					user_defines += "#define BB_USER_VERTEX 1\n";
@@ -102,6 +271,7 @@ namespace bb::shader_text {
 				}
 				const size_t line_after = size_t(std::count(code.begin(), code.begin() + std::ptrdiff_t(hook), '\n')) + 1; // The line of the hook, whose rest follows the code.
 				inserted = user->defines ? user->defines : "";
+				inserted += parameter_functions(list);
 				if (to == target::d3d11) {
 					std::string shown = user->name ? user->name : "shader";
 					for (char& c : shown) {

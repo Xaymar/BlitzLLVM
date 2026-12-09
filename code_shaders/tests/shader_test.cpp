@@ -66,9 +66,24 @@ namespace {
 	};
 	// A custom shader with both functions, so that the hooks of the 3D shaders are compiled with code in them in every variant.
 	const char* const example_user = R"bbs(
+// Every type of parameter, so that each backend compiles the functions of bb_param.
+BB_PARAMETERS(P)
+	P(float, height)    // A comment in the list.
+	P(float2, offset2)
+	P(float3, offset3)
+	P(float4, tint)
+	P(int, mode)
+	P(int2, mode2)
+	P(int3, mode3)
+	P(int4, mode4)
+	P(float4x4, bend)
+BB_END_PARAMETERS
+
 void bb_user_vertex(inout BB_VertexData v)
 {
-	v.position.y = v.position.y + sin(v.position.x * EXAMPLE_SCALE + bb_time()) * 0.25;
+	v.position.y = v.position.y + sin(v.position.x * EXAMPLE_SCALE + bb_time()) * bb_param(height);
+	v.position   = BB_MUL(bb_param(bend), float4(v.position + bb_param(offset3), 1.0)).xyz;
+	v.uv0        = v.uv0 + bb_param(offset2) * float(bb_param(mode) + bb_param(mode2).x + bb_param(mode3).y + bb_param(mode4).z);
 	v.color      = float4(v.uv0, v.uv1.x, 1.0) * v.color;
 	if (v.instance < 0) {
 		v.clip     = float4(v.position, 1.0);
@@ -83,7 +98,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 #ifdef BB_FRAGMENT
 	wave = wave + ddx(f.view_depth) * 0.0;
 #endif
-	return float4(base.xyz * wave + f.normal * f.specular * 0.0, base.w * f.color.w);
+	return float4(base.xyz * wave * bb_param(tint).xyz + f.normal * f.specular * 0.0, base.w * f.color.w);
 }
 )bbs";
 	const variant variants[] = {
