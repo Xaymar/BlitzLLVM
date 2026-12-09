@@ -4,13 +4,13 @@
 ; Original Blitz3D side of the loading benchmarks (loading.bb, loading_meshes.bb): loading always blocks. The timer and the flip
 ; every benchmark has are in bench_original.bi.
 
-Function BenchAsync(on)
+Function BenchAsync%(on%)
 End Function
 
-Function BenchReady(texture)
+Function BenchReady%(texture%)
 	Return 1
 End Function
 
-Function BenchEntityReady(entity)
+Function BenchEntityReady%(entity%)
 	Return 1
 End Function
