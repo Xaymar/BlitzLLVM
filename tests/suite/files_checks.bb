@@ -555,13 +555,20 @@ Function Test_banks()
 	DeleteFile path
 
 	; CallDLL calls a function of a library, which gets the banks. One that is not there gives 0. The system library with
-	; a function that ignores what it gets is used to see that the call goes through.
+	; a function that ignores what it gets (the id of the process) is used to see that the call goes through, on every
+	; platform, so that the part makes the same checks everywhere (files_checks.out).
 	Check "CallDLL missing library", CallDLL("suite_no_such_library", "Nothing"), 0
+	Local dll_library$ = "", dll_function$ = ""
 	If FileType("C:/Windows/System32/kernel32.dll") = 1
-		Check "CallDLL missing function", CallDLL("kernel32", "SuiteNoSuchFunction"), 0
-		CheckTrue "CallDLL", CallDLL("kernel32", "GetCurrentProcessId") > 0
-		CheckTrue "CallDLL with banks", CallDLL("kernel32", "GetCurrentProcessId", source, target) > 0
+		dll_library = "kernel32" : dll_function = "GetCurrentProcessId"
+	ElseIf CallDLL("libc.so.6", "getpid") > 0
+		dll_library = "libc.so.6" : dll_function = "getpid"
+	Else
+		dll_library = "/usr/lib/libSystem.B.dylib" : dll_function = "getpid"
 	EndIf
+	Check "CallDLL missing function", CallDLL(dll_library, "SuiteNoSuchFunction"), 0
+	CheckTrue "CallDLL", CallDLL(dll_library, dll_function) > 0
+	CheckTrue "CallDLL with banks", CallDLL(dll_library, dll_function, source, target) > 0
 
 	; The first and last valid offsets, which the inline access has to accept.
 	edge = CreateBank(8)

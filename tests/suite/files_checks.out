@@ -3,8 +3,8 @@ files_case: 12 checks passed.
 files_create_dir_recursive: 13 checks passed.
 files_mapped_large: 9 checks passed.
 files_names_1252: 25 checks passed.
-banks: 60 checks passed.
+banks: 63 checks passed.
 banks_compress: 965 checks passed.
 streams: 34 checks passed.
 streams_limits: 6 checks passed.
-files_checks: 1191 checks passed.
+files_checks: 1194 checks passed.
