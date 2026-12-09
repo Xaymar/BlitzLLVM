@@ -25,6 +25,8 @@ Global TnHouses, TnHouseCap
 Dim HouseFirst(0), HouseLast(0), HouseWalls(0), HouseGone(0), HouseDown(0)
 Dim TnKindCount(PK_KINDS - 1)
 Global TnReleased, TnHousesDown, TnConstraints
+; The physics world of the town: the default one holds only 10240 bodies.
+Global TnWorld
 
 ; How the next piece is turned, scaled and offset (reset by every Piece).
 Global PPitch#, PYaw#, PRoll#, PSX# = 1, PSY# = 1, PSZ# = 1, POffY#, PHouse = -1
@@ -63,7 +65,7 @@ End Function
 Function Piece(shape, tpl, x#, y#, z#, a#, b#, c#, mass#, area#, thr#, kind)
 	motion = 3
 	If thr > 0 Then motion = 1
-	body = CreatePhysicsBody(shape, motion, a, b, c, JourneyScene)
+	body = CreatePhysicsBody(shape, motion, a, b, c, JourneyScene, TnWorld)
 	PositionEntity body, x, y, z
 	RotateEntity body, PPitch, PYaw, PRoll
 	If tpl <> 0 Then
@@ -120,7 +122,7 @@ End Function
 
 ; A static box that is not a piece (foundations, kerbs): a coloured cube and its body.
 Function TnStaticBox(x#, y#, z#, hx#, hy#, hz#, yaw#, r, g, b)
-	body = CreatePhysicsBody(1, 1, hx, hy, hz, JourneyScene)
+	body = CreatePhysicsBody(1, 1, hx, hy, hz, JourneyScene, TnWorld)
 	PositionEntity body, x, y, z
 	RotateEntity body, 0, yaw, 0
 	m = CreateCube(body)
@@ -260,7 +262,7 @@ Function BuildHouse(cx#, cz#, yaw#, nW, nD, stories, sh#, colour, roof, flags)
 			HouseTf ends * (W / 2 - WALL_T / 2), 0
 			PositionEntity m, HTX, ytop, HTZ
 			RotateEntity m, 0, yaw - ends * 90, 0
-			body = CreatePhysicsBodyFromEntity(m, 1, 4)
+			body = CreatePhysicsBodyFromEntity(m, 1, 4, TnWorld)
 			EntityParent body, JourneyScene, True
 			EntityParent m, body, True
 			area# = D / 2 * rise / 2
@@ -450,9 +452,15 @@ Function TnBuildTown()
 	TnHalfZ = TnStreets * pitchz / 2
 	lots = TnStreets * TnCols * 2
 	TnAlloc lots * 450 + 3000 + Int(900 * JourneyScale), lots * 2 + 8
+	If TnWorld <> 0 Then FreePhysicsWorld TnWorld
+	TnWorld = CreatePhysicsWorld(TnCap + TnHouseCap + 64)
+	PhysicsRate 60, TnWorld
+	PhysicsMaxSteps 64, TnWorld
+	PhysicsMaxDelta 2, TnWorld
+	PhysicsDeterministic True, TnWorld
 
 	; The ground: one static body, grass, and the streets on it.
-	ground = CreatePhysicsBody(1, 1, 2000, 1, 2000, JourneyScene)
+	ground = CreatePhysicsBody(1, 1, 2000, 1, 2000, JourneyScene, TnWorld)
 	PositionEntity ground, 0, -1, 0
 	grass = CreatePlane(8, JourneyScene)
 	JourneyMaterialApply grass, TEX_GRASS, 128, 6, 6

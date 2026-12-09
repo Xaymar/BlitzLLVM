@@ -108,10 +108,6 @@ End Function
 
 Function TnBuildWorld()
 	JourneySceneCreate()
-	PhysicsRate 60
-	PhysicsMaxSteps 64
-	PhysicsMaxDelta 2
-	PhysicsDeterministic True
 	AmbientLight 96, 100, 98
 	sun = JourneySun(55, 35)
 	LightColor sun, 170, 170, 160
@@ -136,7 +132,7 @@ Function TnBuildWorld()
 	If TnRoarChannel <> 0 Then ChannelPitch TnRoarChannel, 9000
 	JourneyPostCreate TnCam, 0.35, 0, 0.35
 	; The loose pieces settle before the first frame.
-	PhysicsUpdate 0
+	PhysicsUpdate 0, TnWorld
 End Function
 
 Function SegmentCreate(segment)
@@ -166,7 +162,7 @@ Function SegmentUpdate(segment, frame, u#)
 	stats = (frame Mod 4) = 0
 	TorApply stats
 	t1 = BenchMicros()
-	PhysicsUpdate dt
+	PhysicsUpdate dt, TnWorld
 	t2 = BenchMicros()
 	TorUpdateLook TnCam, dt
 	TnCamera segment, u
