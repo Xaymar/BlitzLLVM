@@ -643,6 +643,7 @@ namespace bb::gfx {
 		rhi::gpu_buffer vertex_buffer;
 		rhi::gpu_buffer index_buffer;
 		uint32_t       index_count   = 0;
+		uint32_t       vertex_count  = 0; // The vertices that were filled in last.
 		uint32_t       vertex_capacity = 0, index_capacity = 0;
 		// Where the second set of texture coordinates is in the vertex buffer (after the vertices, at a cache line), 0 if the surface has none.
 		uint64_t       second_offset   = 0;
@@ -703,6 +704,10 @@ namespace bb::gfx {
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		float       bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
 		int32_t     shader; // The custom shader (SetEntityShader, SetBrushShader), 0 for the built-in one: pipeline is then the built-in one that it has a version of.
+		uint32_t    vertex_count = 0; // Of the surface in the vertex buffer, from base_vertex on.
+		uint32_t    first_index  = 0; // Where its triangles start in the index buffer.
+		bool        triangles    = true; // Not a surface of lines.
+		uint8_t     merged       = 0; // 1: the draw of a merged run of see-through draws, 2: a draw of such a run, which only has its data (see graphics_sort.cpp).
 	};
 
 
@@ -1035,6 +1040,7 @@ namespace bb::gfx {
 	void preload_oit(bool all);
 	void preload_antialias(bool all);
 	void preload_pose();
+	void preload_sort();
 	void destroy_pipelines_3d();
 	void forget_layered_pipelines();
 	// Order-independent transparency (graphics_oit.cpp).
@@ -1274,6 +1280,17 @@ namespace bb::gfx {
 	void pose_forget_recorded();
 	/** Frees the blocks and everything else, with the device. */
 	void destroy_poses();
+	/** Merges the see-through draws from first to before last that can be one (the same state, one after the other) into one draw each, whose
+	    triangles the GPU sorts far to near across all of them in this flush (graphics_sort.cpp). Called once the draws of a camera are in their order,
+	    with the data of the draws, the direction of the view (in the space of the camera's draws, where the model matrices are), and whether the
+	    entities are sorted along it (TransparencyDistanceSortMode) and not by their distance in space. */
+	void merge_blended(uint32_t first, uint32_t last, entity_push const* pushes, vector3 const& ahead, bool by_axis);
+	/** Records the copies and dispatches that sort the triangles of the merged draws of the flush, after the poses and before anything that draws them. */
+	void record_sorts();
+	/** After a flush: forgets its merged draws. */
+	void sort_forget_recorded();
+	/** Frees the buffers and pipelines of the sort, with the device. */
+	void destroy_sorts();
 	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics_scene3d.cpp), before anything that draws them. */
 	void record_mesh_writes();
 	/** Fills the buffers of a surface with what it has now, if it changed (graphics_scene3d.cpp). */

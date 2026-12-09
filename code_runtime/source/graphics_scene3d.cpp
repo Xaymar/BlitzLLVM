@@ -277,7 +277,7 @@ namespace bb::gfx {
 				gpu->wide = nullptr;
 			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
-			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
+			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = gpu->vertex_count = 0;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
 		}
 	}
@@ -318,6 +318,7 @@ namespace bb::gfx {
 		}
 		memcpy(gpu->index_buffer.mapped, indices, size_t(index_count) * sizeof(uint32_t));
 		gpu->index_count = index_count;
+		gpu->vertex_count = vertex_count;
 
 		std::lock_guard<std::mutex> guard(prebuilt_lock);
 		gpu->next = prebuilt_list;
@@ -479,6 +480,7 @@ namespace bb::gfx {
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
 		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
 		gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 		gpu->uploaded_geometry       = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		return gpu;
@@ -519,6 +521,7 @@ namespace bb::gfx {
 				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
 			gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 			gpu->uploaded_geometry       = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
@@ -556,6 +559,7 @@ namespace bb::gfx {
 		}
 
 		gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 		gpu->uploaded_geometry       = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		s.gpu                        = gpu;
@@ -1672,6 +1676,7 @@ namespace bb::gfx {
 		draws.clear();
 		pushes.clear();
 		pose_forget_recorded();
+		sort_forget_recorded();
 		layer_pushes.clear();
 		parameter_pushes.clear();
 		parameter_blocks.clear();
@@ -1727,7 +1732,7 @@ namespace bb::gfx {
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
 			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
-			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader);
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader) && (a.first_index == b.first_index) && !a.merged && !b.merged;
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -2103,6 +2108,10 @@ namespace bb::gfx {
 				forget_state();
 			}
 			draw_record& d = draws[scene.first_draw + i];
+			if (d.merged == 2) {
+				i++; // Drawn by the first draw of its run, with the triangles sorted (graphics_sort.cpp).
+				continue;
+			}
 
 			uint32_t instances = 1;
 			while ((i + instances < scene.draw_count) && (i + instances != soft_first) && same_draw_state(d, draws[scene.first_draw + i + instances])) {
@@ -2287,7 +2296,7 @@ namespace bb::gfx {
 				stats3d.buffers++;
 			}
 			// The instances of a draw to several views take turns between them (shaders/vertex_3d.bbs): instance / views is the draw.
-			bb::rhi::draw_indexed(d.index_count, instances * views, 0, d.base_vertex, (scene.first_draw + i) * views);
+			bb::rhi::draw_indexed(d.index_count, instances * views, d.first_index, d.base_vertex, (scene.first_draw + i) * views);
 			stats3d.draws++;
 			i += instances;
 		}
@@ -4356,6 +4365,7 @@ namespace bb::gfx {
 			record.base_vertex   = from_block ? posed.base_vertex : 0;
 			record.index_buffer = shape->index_buffer.vk;
 			record.index_count  = shape->index_count;
+			record.vertex_count = shape->vertex_count;
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
 			record.texture_set  = texture_set_of(record.texture);
 			// SetEntityFill / SetBrushFill 1 (the entity wins) draws the edges only, as WireFrame 1 does for everything. Without the wireframe
@@ -4386,6 +4396,7 @@ namespace bb::gfx {
 					record.pipeline = line_pipeline_of(record.pipeline);
 				}
 			}
+			record.triangles    = !lines;
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
 			record.cull          = (lines || two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
@@ -5199,6 +5210,16 @@ namespace bb::gfx {
 		{
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			group_blended(blended_first, draws.size);
+		}
+		{
+			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics_sort.cpp).
+			bb::profile_scope timer(bb::PROFILE_GROUP);
+			vector3 ahead  = { 0, 0, 1 };
+			float   length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
+			if (length > 0) {
+				ahead = { current_camera[8] / length, current_camera[9] / length, current_camera[10] / length };
+			}
+			merge_blended(blended_first, draws.size, pushes.data, ahead, transparency_distance_sort_mode());
 		}
 		for (uint32_t i = 0; i < list.front.size; i++) {
 			draw_entity(list.front[i], 2, false);
@@ -6035,6 +6056,7 @@ void bb_preload_shader(int32_t shader, int32_t all)
 	bb::gfx::preload_oit(every);
 	bb::gfx::preload_antialias(every);
 	bb::gfx::preload_pose();
+	bb::gfx::preload_sort();
 }
 
 // DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.

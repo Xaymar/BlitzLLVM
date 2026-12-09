@@ -1,6 +1,6 @@
 blitz3d_entity_cross_fade_pixels: 14 checks passed.
 blitz3d_entity_depth_fade_pixels: 10 checks passed.
-blitz3d_oit_pixels: 29 checks passed.
+blitz3d_oit_pixels: 31 checks passed.
 blitz3d_sprite_depth_fade_pixels: 10 checks passed.
 blitz3d_sprite_hull_pixels: 11 checks passed.
 blitz3d_transparency_batching_pixels: 5 checks passed.
@@ -8,4 +8,5 @@ blitz3d_transparency_depth_pixels: 1 checks passed.
 blitz3d_transparency_pixels: 12 checks passed.
 blitz3d_transparency_sort_pixels: 3 checks passed.
 blitz3d_transparency_sprites_pixels: 2 checks passed.
-blitz3d_transparent_pixels: 97 checks passed.
+blitz3d_sorted_triangles_pixels: 6 checks passed.
+blitz3d_transparent_pixels: 105 checks passed.
