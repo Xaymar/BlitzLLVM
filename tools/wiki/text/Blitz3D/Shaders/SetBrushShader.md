@@ -5,7 +5,7 @@ Gives a brush a custom shader ([LoadShader](LoadShader), [CreateShader](CreateSh
 
 [GetSurfaceBrush](GetSurfaceBrush) and [GetEntityBrush](GetEntityBrush) copy the shader into the brush they make, and [FindSurface](FindSurface) compares it.
 @param brush  Brush handle.
-@param shader  Shader handle, or 0 for none.
+@param shader  Shader or shader instance handle ([CreateShaderInstance](CreateShaderInstance)), or 0 for none.
 
 ```blitzbasic
 Graphics3D 640, 480, 0, 2

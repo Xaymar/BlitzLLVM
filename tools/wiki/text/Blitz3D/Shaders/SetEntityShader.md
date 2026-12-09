@@ -5,7 +5,7 @@ Draws all surfaces of an entity with a custom shader ([LoadShader](LoadShader), 
 
 The entity wins over the brush, like it does for every other setting that both have. [EntityFX](EntityFX), [EntityBlend](EntityBlend), [EntityAlpha](EntityAlpha), [EntityColor](EntityColor), textures and stencil still work: they are what `bb_default_fragment` draws, and the blend and depth settings of the draw. [CopyEntity](CopyEntity) copies the shader along (the copies share it), and [PaintEntity](PaintEntity) takes the shader of the brush. Sprites, terrains and BSP levels are entities too.
 @param entity  Entity handle.
-@param shader  Shader handle, or 0 for none.
+@param shader  Shader or shader instance handle ([CreateShaderInstance](CreateShaderInstance)), or 0 for none.
 
 ```blitzbasic
 Graphics3D 640, 480, 0, 2
