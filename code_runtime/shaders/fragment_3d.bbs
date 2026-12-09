@@ -243,6 +243,11 @@ float4 bb_default_fragment(BB_FragmentData f)
 	float premultiplied = step(31.5, mask.w);
 	mask.w              = mask.w - premultiplied * 32.0;
 	t                   = bb_unpremultiply(t, premultiplied);
+#if BB_OIT == 0
+	// TEST ONLY: the floor of a textured pixel, nothing else.
+	out_color = v_color * t;
+	return;
+#endif
 
 	// Flat shading (the third value of the mask) took the color and the highlight of the first vertex of the triangle (bb_fragment_data).
 	float  flat_shaded = mask.z;
