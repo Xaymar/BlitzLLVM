@@ -13,12 +13,13 @@ namespace {
 	// format-keywords compares both).
 	constexpr std::string_view spellings[] = {
 		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else",
-		"ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "For", "Forever",
-		"Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int", "Last", "LeadingZeros",
-		"Local", "Long", "Mod", "New", "Next", "Not", "Null", "Object", "Or", "Out", "Pi", "PopCount", "Read", "Repeat", "Restore", "Return",
-		"RotL", "RotR", "SampleRandom", "Sar", "SatByte", "SatInt", "SatLong", "SatShort", "SatUByte", "SatUInt", "SatULong", "SatUShort", "Select", "Sgn",
-		"Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True", "Type", "UByte", "UInt", "ULong", "Until",
-		"UShort", "Wend", "While", "Xor",
+		"ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "Float16", "Float32",
+		"Float64", "For", "Forever", "Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int",
+		"Int16", "Int32", "Int64", "Int8", "Last", "LeadingZeros", "Local", "Long", "Mod", "New", "Next", "Not", "Null", "Object", "Or", "Out",
+		"Pi", "PopCount", "Read", "Repeat", "Restore", "Return", "RotL", "RotR", "SampleRandom", "Sar", "SatByte", "SatInt", "SatInt16",
+		"SatInt32", "SatInt64", "SatInt8", "SatLong", "SatShort", "SatUByte", "SatUInt", "SatUInt16", "SatUInt32", "SatUInt64", "SatUInt8",
+		"SatULong", "SatUShort", "Select", "Sgn", "Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True",
+		"Type", "UByte", "UInt", "UInt16", "UInt32", "UInt64", "UInt8", "ULong", "Until", "UShort", "Wend", "While", "Xor",
 	};
 } // namespace
 
@@ -40,9 +41,11 @@ bool blitz::tools::keyword_takes_value(std::string_view w)
 
 bool blitz::tools::keyword_is_function(std::string_view w)
 {
-	static constexpr std::string_view words[] = { "abs", "byte", "byteswap", "double", "float", "half", "handle", "int", "leadingzeros", "long", "object",
-		"popcount", "rotl", "rotr", "satbyte", "satint", "satlong", "satshort", "satubyte", "satuint", "satulong", "satushort", "sgn", "short", "single",
-		"str", "trailingzeros", "ubyte", "uint", "ulong", "ushort" };
+	static constexpr std::string_view words[] = { "abs", "byte", "byteswap", "double", "float", "float16", "float32", "float64", "half", "handle", "int", "int16", "int32", "int64",
+		"int8", "leadingzeros", "long", "object", "popcount", "rotl", "rotr", "satbyte", "satint", "satint16", "satint32", "satint64",
+		"satint8", "satlong", "satshort", "satubyte", "satuint", "satuint16", "satuint32", "satuint64", "satuint8", "satulong",
+		"satushort", "sgn", "short", "single", "str", "trailingzeros", "ubyte", "uint", "uint16", "uint32", "uint64", "uint8", "ulong",
+		"ushort" };
 	return std::find(std::begin(words), std::end(words), w) != std::end(words);
 }
 
