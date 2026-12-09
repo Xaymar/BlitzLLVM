@@ -4,5 +4,5 @@
 ; Original Blitz3D side of the bigmesh benchmark: there is no culling setting (BenchCulling returns 0). The timer, the flip and the counters
 ; every benchmark has are in bench_original.bi.
 
-Function BenchCulling(camera)
+Function BenchCulling%(camera%)
 End Function
