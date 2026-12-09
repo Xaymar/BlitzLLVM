@@ -123,4 +123,26 @@ Check "out of the region", GetPhysicsContactCount(), 0
 PhysicsContactReport ball, False
 CheckTrue "no longer reporting", GetPhysicsContactReport(ball) = 0
 
+; ---- Bodies made after others were freed are still listed in the order they were made
+gone1 = CreatePhysicsBody(1, 1, 1, 1, 1)
+gone2 = CreatePhysicsBody(1, 1, 1, 1, 1)
+gone3 = CreatePhysicsBody(1, 1, 1, 1, 1)
+FreeEntity gone1 : FreeEntity gone2 : FreeEntity gone3
+made1 = CreatePhysicsBody(1, 1, 1, 1, 1)
+PositionEntity made1, 100, 1, 0
+made2 = CreatePhysicsBody(1, 1, 1, 1, 1)
+PositionEntity made2, 100.5, 1, 0
+made3 = CreatePhysicsBody(1, 1, 1, 1, 1)
+PositionEntity made3, 99.5, 1, 0
+PhysicsUpdate 0
+Check "after freeing, a sphere", PhysicsOverlapSphere(100, 1, 0, 3), 3
+Check "after freeing, made 1", GetPhysicsOverlap(0), made1
+Check "after freeing, made 2", GetPhysicsOverlap(1), made2
+Check "after freeing, made 3", GetPhysicsOverlap(2), made3
+Check "after freeing, a box", PhysicsOverlapBox(100, 1, 0, 3, 3, 3), 3
+Check "after freeing, box made 1", GetPhysicsOverlap(0), made1
+Check "after freeing, box made 2", GetPhysicsOverlap(1), made2
+Check "after freeing, box made 3", GetPhysicsOverlap(2), made3
+FreeEntity made1 : FreeEntity made2 : FreeEntity made3
+
 Done "blitz3d_physics_queries"

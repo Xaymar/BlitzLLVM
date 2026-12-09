@@ -8,12 +8,14 @@
 // changed the entity of a body since the last step, the body is put there first.
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "collision_internal.hpp"
@@ -53,6 +55,7 @@ struct body_rec {
 	std::vector<float> points;      // Of a convex hull, which desc.points points to.
 	bp_mesh*           mesh = nullptr; // A reference of ours, as long as the body has the mesh.
 	uint32_t           slot = 0;    // Position in the list of the bodies of the world.
+	uint64_t           made = 0;    // When the body was made, counting up; queries that find several bodies list them in this order.
 	// Where the entity was when the body was last put there or read.
 	vector3            synced_pos    = {};
 	quaternion         synced_rot    = quaternion::identity();
@@ -91,6 +94,7 @@ struct world_rec {
 };
 
 std::unordered_map<int, body_rec> body_table;
+uint64_t                          made_serial = 0; // The last body_rec::made.
 struct constraint_rec {
 	int           world = 0;
 	bp_constraint handle = 0;
@@ -321,8 +325,8 @@ int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose cons
 		bb_free_entity(handle);
 		die(what, "the body could not be made (the shape is not valid, there is no room for another body in the world, or a mesh is dynamic).");
 	}
+	rec.made           = ++made_serial;
 	body_table[handle] = rec;
-	body_table[handle].slot = rec.slot;
 	return handle;
 }
 
@@ -1177,9 +1181,17 @@ int32_t bb_physics_point_inside(float x, float y, float z, int32_t mask_low, int
 
 static int32_t keep_overlaps(uint32_t count, std::vector<uint64_t>& users)
 {
-	last_overlaps.clear();
+	// The library lists them by its own body IDs, which it reuses once bodies are freed: put them in the order they were made.
+	std::vector<std::pair<uint64_t, int>> found;
+	found.reserve(count);
 	for (uint32_t i = 0; i < count && i < users.size(); i++) {
-		last_overlaps.push_back(int(users[i]));
+		auto it = body_table.find(int(users[i]));
+		found.emplace_back(it != body_table.end() ? it->second.made : 0, int(users[i]));
+	}
+	std::sort(found.begin(), found.end());
+	last_overlaps.clear();
+	for (auto const& f : found) {
+		last_overlaps.push_back(f.second);
 	}
 	return int32_t(last_overlaps.size());
 }
