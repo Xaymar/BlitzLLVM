@@ -6,6 +6,7 @@
 ; ninth light, a red one, does nothing until one of the first eight is hidden. The original takes the lights in the order of the
 ; tree of entities, as does this mode. It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
+suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_compatibility_eight_lights_pixels: skipped, there is no window."

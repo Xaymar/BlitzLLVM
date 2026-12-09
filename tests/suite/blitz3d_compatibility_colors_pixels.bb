@@ -6,6 +6,7 @@
 ; keeps them as 8-bit integers and cuts off what is after the point (BlitzLLVM rounds them otherwise). It needs a window and a GPU,
 ; so this is skipped without one.
 Include "check.bb"
+suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_compatibility_colors_pixels: skipped, there is no window."

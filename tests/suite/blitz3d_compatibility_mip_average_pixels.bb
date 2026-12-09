@@ -7,6 +7,7 @@
 ; there (alpha 77), which the alpha test of masked textures leaves out, so the square vanishes in the distance as it did in the original.
 ; It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
+suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_compatibility_mip_average_pixels: skipped, there is no window."

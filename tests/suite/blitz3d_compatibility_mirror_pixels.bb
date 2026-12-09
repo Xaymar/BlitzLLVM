@@ -6,6 +6,7 @@
 ; the mirror, and also from behind it (see blitz3d_mirror_camera_pixels for the default).
 ; It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
+suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_compatibility_mirror_pixels: skipped, there is no window."

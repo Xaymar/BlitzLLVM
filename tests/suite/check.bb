@@ -51,7 +51,14 @@ End Function
 
 ; Writes a line to stdout, also while there is a window: Print then draws on the window instead.
 Global suite_stdout = 0
+; A program in compatibility mode sets this to True after the Include: like the original, it has no std:out, and WriteFile
+; would make a file of that name in tests/suite. Its lines are printed instead (its output is not compared with a .out file).
+Global suite_print_lines = False
 Function SuiteSay(text$)
+	If suite_print_lines Then
+		Print text
+		Return
+	EndIf
 	If suite_stdout = 0 Then suite_stdout = WriteFile("std:out")
 	WriteLine suite_stdout, text
 End Function
