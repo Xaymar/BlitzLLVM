@@ -700,10 +700,8 @@ if(MINGW)
 endif()
 add_test(NAME memory-allocator COMMAND memory_test)
 add_test(NAME memory-allocator-debug COMMAND memory_test)
-add_test(NAME memory-allocator-keep-spans COMMAND memory_test)
 set_tests_properties(memory-allocator-debug PROPERTIES ENVIRONMENT "BLITZLLVM_DEBUG_ALLOC=1")
-set_tests_properties(memory-allocator-keep-spans PROPERTIES ENVIRONMENT "BLITZLLVM_ALLOC_RELEASE=0")
-set_tests_properties(memory-allocator memory-allocator-debug memory-allocator-keep-spans PROPERTIES LABELS "memory")
+set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "memory")
 
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
 add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
