@@ -4084,7 +4084,7 @@ namespace bb::gfx {
 						record.depth_compare = bb::rhi::compare::always;
 					}
 				}
-				if (cull >= 0) {
+				if ((cull >= 0) && !lines) { // Lines have no faces to cull (and the corners of wide ones go either way round).
 					record.cull = uint8_t(cull);
 				}
 				bb::render_state const& biased = mine.has_bias ? mine : brush;
