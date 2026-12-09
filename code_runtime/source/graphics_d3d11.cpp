@@ -2608,12 +2608,106 @@ namespace bb::rhi::d3d11 {
 		record([=] { direct::copy_image_to_buffer(image, buffer, copies, count); });
 	}
 
-	// GPU timestamps are not done (the device says it cannot, so nothing asks): Direct3D 11 would need a disjoint query around every pass.
-	bool create_timestamps(uint32_t) { return false; }
-	void destroy_timestamps() {}
-	void reset_timestamps(uint32_t, uint32_t) {}
-	void write_timestamp(uint32_t) {}
-	bool read_timestamps(uint32_t, uint32_t, double*) { return false; }
+	// GPU timestamps (ProfileFPS): a timestamp query per slot. Direct3D 11 only says how fast its clock ticks, and whether it ticked evenly, through a
+	// disjoint query around them: reset_timestamps begins one for the group of slots that it resets (a frame), and the next reset ends it, or the
+	// read when nothing was reset since. The calls go on the tape like the draws, so the timestamps fall between the passes they mark.
+	namespace {
+		std::vector<ID3D11Query*>                  timestamp_queries;
+		std::unordered_map<uint32_t, ID3D11Query*> timestamp_disjoint; // By the first slot of the group.
+		ID3D11Query*                               timestamp_open = nullptr; // The disjoint query that has begun and not ended (as played).
+
+		void end_open_disjoint()
+		{
+			if (timestamp_open) {
+				dx.context->End(timestamp_open);
+				timestamp_open = nullptr;
+			}
+		}
+	}
+
+	bool create_timestamps(uint32_t count)
+	{
+		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		timestamp_queries.assign(count, nullptr);
+		D3D11_QUERY_DESC qd = { D3D11_QUERY_TIMESTAMP, 0 };
+		for (auto& q : timestamp_queries) {
+			if (dx.device->CreateQuery(&qd, &q) < 0) {
+				q = nullptr;
+				destroy_timestamps();
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void destroy_timestamps()
+	{
+		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		if (timestamp_open && dx.context) {
+			end_open_disjoint();
+		}
+		timestamp_open = nullptr;
+		for (auto& q : timestamp_queries) {
+			release(q);
+		}
+		timestamp_queries.clear();
+		for (auto& d : timestamp_disjoint) {
+			release(d.second);
+		}
+		timestamp_disjoint.clear();
+	}
+
+	void reset_timestamps(uint32_t first, uint32_t)
+	{
+		ID3D11Query*& disjoint = timestamp_disjoint[first];
+		if (!disjoint) {
+			D3D11_QUERY_DESC qd = { D3D11_QUERY_TIMESTAMP_DISJOINT, 0 };
+			if (dx.device->CreateQuery(&qd, &disjoint) < 0) {
+				disjoint = nullptr;
+				return;
+			}
+		}
+		ID3D11Query* q = disjoint;
+		record([=] {
+			end_open_disjoint();
+			dx.context->Begin(q);
+			timestamp_open = q;
+		});
+	}
+
+	void write_timestamp(uint32_t index)
+	{
+		if (index >= timestamp_queries.size() || !timestamp_queries[index]) {
+			return;
+		}
+		ID3D11Query* q = timestamp_queries[index];
+		record([=] { dx.context->End(q); });
+	}
+
+	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds)
+	{
+		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		auto found = timestamp_disjoint.find(first);
+		if (found == timestamp_disjoint.end() || !found->second || (uint64_t(first) + count > timestamp_queries.size())) {
+			return false;
+		}
+		if (timestamp_open == found->second) {
+			end_open_disjoint(); // Nothing was reset since its frame: it ends here, after what was played of it.
+		}
+		D3D11_QUERY_DATA_TIMESTAMP_DISJOINT clock = {};
+		if ((dx.context->GetData(found->second, &clock, sizeof(clock), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) || clock.Disjoint || !clock.Frequency) {
+			return false;
+		}
+		double scale = 1e9 / double(clock.Frequency);
+		for (uint32_t i = 0; i < count; i++) {
+			UINT64 ticks = 0;
+			if (dx.context->GetData(timestamp_queries[first + i], &ticks, sizeof(ticks), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) {
+				return false;
+			}
+			nanoseconds[i] = double(ticks) * scale;
+		}
+		return true;
+	}
 } // namespace bb::rhi::d3d11
 
 namespace bb::rhi::d3d11 {
