@@ -68,7 +68,7 @@ Without a fragment function, the built-in fragment shader runs as it is.
 
 ## When a shader is compiled
 
-The shader is compiled when it is made, so a mistake shows at once: [ShaderError$](ShaderError) has the messages of the compiler, with the lines of the shader's own code. In a debug build that is a runtime error. The versions for other settings (order-independent transparency, texture layers, blend modes, wireframe) are compiled the first time something is drawn with them, and kept in the shader cache, so the next start of the program is quick.
+The shader is compiled when it is made, so a mistake shows at once: [ShaderError$](ShaderError) has the messages of the compiler, with the lines of the shader's own code. In a debug build that is a runtime error. The versions for other settings (order-independent transparency, texture layers, blend modes, wireframe) are compiled the first time something is drawn with them, and kept in the shader cache, so the next start of the program is quick. [PreloadShader](PreloadShader) `shader` makes them before that, for example on a loading screen, so the first frames do not stutter: the versions of the current settings, and with `all` 1 also those of the other kinds of order-independent transparency.
 
 ## Not there yet
 
