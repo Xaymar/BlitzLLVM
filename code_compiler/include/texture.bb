@@ -4,38 +4,38 @@
 ; Texture flags and modes, shipped with BlitzLLVM: Include "<texture.bb>"
 
 ; The flags of CreateTexture, LoadTexture and LoadAnimTexture, added together.
-Const BB_TEXTURE_COLOR = 1
-Const BB_TEXTURE_ALPHA = 2
-Const BB_TEXTURE_MASKED = 4
-Const BB_TEXTURE_MIPMAPPED = 8
-Const BB_TEXTURE_CLAMP_U = 16
-Const BB_TEXTURE_CLAMP_V = 32
-Const BB_TEXTURE_SPHERE_MAP = 64
-Const BB_TEXTURE_CUBE_MAP = 128
-Const BB_TEXTURE_VRAM = 256
-Const BB_TEXTURE_HIGH_COLOR = 512
-Const BB_TEXTURE_POINT = 1024         ; Nearest texel, no smoothing
-Const BB_TEXTURE_SRGB = 2048          ; LoadTexture only
-Const BB_TEXTURE_RENDER_TARGET = 4096 ; RenderWorld can draw into it
-Const BB_TEXTURE_PREMULTIPLIED = 8192 ; The file is premultiplied (color times alpha); adds 2
-Const BB_TEXTURE_SECOND_UV = 65536    ; Use the second set of texture coordinates
+Const BB_TEXTURE_COLOR:Int32 = 1
+Const BB_TEXTURE_ALPHA:Int32 = 2
+Const BB_TEXTURE_MASKED:Int32 = 4
+Const BB_TEXTURE_MIPMAPPED:Int32 = 8
+Const BB_TEXTURE_CLAMP_U:Int32 = 16
+Const BB_TEXTURE_CLAMP_V:Int32 = 32
+Const BB_TEXTURE_SPHERE_MAP:Int32 = 64
+Const BB_TEXTURE_CUBE_MAP:Int32 = 128
+Const BB_TEXTURE_VRAM:Int32 = 256
+Const BB_TEXTURE_HIGH_COLOR:Int32 = 512
+Const BB_TEXTURE_POINT:Int32 = 1024         ; Nearest texel, no smoothing
+Const BB_TEXTURE_SRGB:Int32 = 2048          ; LoadTexture only
+Const BB_TEXTURE_RENDER_TARGET:Int32 = 4096 ; RenderWorld can draw into it
+Const BB_TEXTURE_PREMULTIPLIED:Int32 = 8192 ; The file is premultiplied (color times alpha); adds 2
+Const BB_TEXTURE_SECOND_UV:Int32 = 65536    ; Use the second set of texture coordinates
 
 ; The modes of TextureBlend.
-Const BB_TEXBLEND_NONE = 0
-Const BB_TEXBLEND_ALPHA = 1
-Const BB_TEXBLEND_MULTIPLY = 2
-Const BB_TEXBLEND_ADD = 3
-Const BB_TEXBLEND_DOT3 = 4
-Const BB_TEXBLEND_MULTIPLY2 = 5
-Const BB_TEXBLEND_NORMAL_MAP = 6      ; Green points up, as in glTF and OpenGL (BlitzLLVM only)
-Const BB_TEXBLEND_NORMAL_MAP_DX = 7   ; Green points down, as in Direct3D (BlitzLLVM only)
+Const BB_TEXBLEND_NONE:Int32 = 0
+Const BB_TEXBLEND_ALPHA:Int32 = 1
+Const BB_TEXBLEND_MULTIPLY:Int32 = 2
+Const BB_TEXBLEND_ADD:Int32 = 3
+Const BB_TEXBLEND_DOT3:Int32 = 4
+Const BB_TEXBLEND_MULTIPLY2:Int32 = 5
+Const BB_TEXBLEND_NORMAL_MAP:Int32 = 6      ; Green points up, as in glTF and OpenGL (BlitzLLVM only)
+Const BB_TEXBLEND_NORMAL_MAP_DX:Int32 = 7   ; Green points down, as in Direct3D (BlitzLLVM only)
 
 ; SetSamplerAddressModeU, V and W.
-Const BB_ADDRESS_REPEAT = 0
-Const BB_ADDRESS_MIRROR = 1
-Const BB_ADDRESS_CLAMP = 2
-Const BB_ADDRESS_BORDER = 3
+Const BB_ADDRESS_REPEAT:Int32 = 0
+Const BB_ADDRESS_MIRROR:Int32 = 1
+Const BB_ADDRESS_CLAMP:Int32 = 2
+Const BB_ADDRESS_BORDER:Int32 = 3
 
 ; SetSamplerFilterMag, SetSamplerFilterMin and SetSamplerFilterMip.
-Const BB_FILTER_NEAREST = 0
-Const BB_FILTER_LINEAR = 1
+Const BB_FILTER_NEAREST:Int32 = 0
+Const BB_FILTER_LINEAR:Int32 = 1

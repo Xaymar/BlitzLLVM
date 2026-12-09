@@ -3136,7 +3136,8 @@ elseif(CASE STREQUAL "shipped_include_layout")
 	endif()
 
 elseif(CASE STREQUAL "shipped_include_files")
-	# Every shipped file compiles on its own, and all of them together (no name is declared twice).
+	# Every shipped file compiles on its own, and all of them together (no name is declared twice). They are model code, so each also
+	# compiles in modern mode, whose strict rules (such as forbid-typeless-declarations) reach into every included file.
 	get_filename_component(_BIN_DIR "${BLITZCC}" DIRECTORY)
 	file(GLOB_RECURSE _FILES RELATIVE "${_BIN_DIR}/include" "${_BIN_DIR}/include/*.bb")
 	list(LENGTH _FILES _COUNT)
@@ -3148,6 +3149,11 @@ elseif(CASE STREQUAL "shipped_include_files")
 		blitzcc(-c "${WORK}/use.bb")
 		if(NOT RC EQUAL 0)
 			message(FATAL_ERROR "${_FILE} does not compile:\n${OUT}${ERR}")
+		endif()
+		file(WRITE "${WORK}/use_modern.bb" ";#pragma modern\nInclude \"<${_FILE}>\"\n")
+		blitzcc(-c "${WORK}/use_modern.bb")
+		if(NOT RC EQUAL 0)
+			message(FATAL_ERROR "${_FILE} does not compile in modern mode:\n${OUT}${ERR}")
 		endif()
 	endforeach()
 

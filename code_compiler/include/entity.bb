@@ -4,94 +4,94 @@
 ; Entity, camera and light modes, shipped with BlitzLLVM: Include "<entity.bb>"
 
 ; The flags of EntityFX and BrushFX, added together.
-Const BB_FX_FULLBRIGHT = 1
-Const BB_FX_VERTEX_COLORS = 2
-Const BB_FX_FLAT_SHADED = 4
-Const BB_FX_NO_FOG = 8
-Const BB_FX_TWO_SIDED = 16
-Const BB_FX_FORCE_ALPHA = 32
+Const BB_FX_FULLBRIGHT:Int32 = 1
+Const BB_FX_VERTEX_COLORS:Int32 = 2
+Const BB_FX_FLAT_SHADED:Int32 = 4
+Const BB_FX_NO_FOG:Int32 = 8
+Const BB_FX_TWO_SIDED:Int32 = 16
+Const BB_FX_FORCE_ALPHA:Int32 = 32
 
 ; The modes of EntityBlend and BrushBlend.
-Const BB_BLEND_ALPHA = 1
-Const BB_BLEND_MULTIPLY = 2
-Const BB_BLEND_ADD = 3
+Const BB_BLEND_ALPHA:Int32 = 1
+Const BB_BLEND_MULTIPLY:Int32 = 2
+Const BB_BLEND_ADD:Int32 = 3
 
 ; The factors of SetEntityBlend and SetBrushBlend (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13).
-Const BB_BLEND_FACTOR_DEFAULT = 0         ; What the alpha blend uses: source alpha as the source, 1 - source alpha as the destination; for the alpha factors, the color factor
-Const BB_BLEND_FACTOR_ZERO = 1
-Const BB_BLEND_FACTOR_ONE = 2
-Const BB_BLEND_FACTOR_SRC_COLOR = 3
-Const BB_BLEND_FACTOR_INV_SRC_COLOR = 4
-Const BB_BLEND_FACTOR_SRC_ALPHA = 5
-Const BB_BLEND_FACTOR_INV_SRC_ALPHA = 6
-Const BB_BLEND_FACTOR_DEST_ALPHA = 7
-Const BB_BLEND_FACTOR_INV_DEST_ALPHA = 8
-Const BB_BLEND_FACTOR_DEST_COLOR = 9
-Const BB_BLEND_FACTOR_INV_DEST_COLOR = 10
-Const BB_BLEND_FACTOR_SRC_ALPHA_SAT = 11   ; The smaller of source alpha and 1 - destination alpha (1 for the alpha)
-Const BB_BLEND_FACTOR_BLEND_COLOR = 14     ; SetEntityBlendColor / SetBrushBlendColor
-Const BB_BLEND_FACTOR_INV_BLEND_COLOR = 15
+Const BB_BLEND_FACTOR_DEFAULT:Int32 = 0         ; What the alpha blend uses: source alpha as the source, 1 - source alpha as the destination; for the alpha factors, the color factor
+Const BB_BLEND_FACTOR_ZERO:Int32 = 1
+Const BB_BLEND_FACTOR_ONE:Int32 = 2
+Const BB_BLEND_FACTOR_SRC_COLOR:Int32 = 3
+Const BB_BLEND_FACTOR_INV_SRC_COLOR:Int32 = 4
+Const BB_BLEND_FACTOR_SRC_ALPHA:Int32 = 5
+Const BB_BLEND_FACTOR_INV_SRC_ALPHA:Int32 = 6
+Const BB_BLEND_FACTOR_DEST_ALPHA:Int32 = 7
+Const BB_BLEND_FACTOR_INV_DEST_ALPHA:Int32 = 8
+Const BB_BLEND_FACTOR_DEST_COLOR:Int32 = 9
+Const BB_BLEND_FACTOR_INV_DEST_COLOR:Int32 = 10
+Const BB_BLEND_FACTOR_SRC_ALPHA_SAT:Int32 = 11   ; The smaller of source alpha and 1 - destination alpha (1 for the alpha)
+Const BB_BLEND_FACTOR_BLEND_COLOR:Int32 = 14     ; SetEntityBlendColor / SetBrushBlendColor
+Const BB_BLEND_FACTOR_INV_BLEND_COLOR:Int32 = 15
 
 ; The operations of SetEntityBlend and SetBrushBlend (D3D11_BLEND_OP).
-Const BB_BLEND_OP_DEFAULT = 0          ; Add
-Const BB_BLEND_OP_ADD = 1              ; source * source factor + destination * destination factor
-Const BB_BLEND_OP_SUBTRACT = 2         ; source * source factor - destination * destination factor
-Const BB_BLEND_OP_REVERSE_SUBTRACT = 3 ; destination * destination factor - source * source factor
-Const BB_BLEND_OP_MIN = 4              ; the smaller of source and destination, without the factors
-Const BB_BLEND_OP_MAX = 5              ; the larger of source and destination, without the factors
+Const BB_BLEND_OP_DEFAULT:Int32 = 0          ; Add
+Const BB_BLEND_OP_ADD:Int32 = 1              ; source * source factor + destination * destination factor
+Const BB_BLEND_OP_SUBTRACT:Int32 = 2         ; source * source factor - destination * destination factor
+Const BB_BLEND_OP_REVERSE_SUBTRACT:Int32 = 3 ; destination * destination factor - source * source factor
+Const BB_BLEND_OP_MIN:Int32 = 4              ; the smaller of source and destination, without the factors
+Const BB_BLEND_OP_MAX:Int32 = 5              ; the larger of source and destination, without the factors
 
 ; The comparisons of SetCameraDepthTest, SetEntityDepthTest and SetBrushDepthTest, in the program's terms (less is nearer to the camera).
 ; SetEntityStencil numbers its comparisons the same way.
-Const BB_COMPARE_NEVER = 0
-Const BB_COMPARE_LESS = 1           ; Only where it is nearer than what is there
-Const BB_COMPARE_EQUAL = 2          ; Only where it is exactly as near (a second pass over the same mesh)
-Const BB_COMPARE_LESS_EQUAL = 3     ; Nearer or as near: the default
-Const BB_COMPARE_GREATER = 4        ; Only where it is hidden (x-ray silhouettes)
-Const BB_COMPARE_NOT_EQUAL = 5
-Const BB_COMPARE_GREATER_EQUAL = 6
-Const BB_COMPARE_ALWAYS = 7         ; Always on top
+Const BB_COMPARE_NEVER:Int32 = 0
+Const BB_COMPARE_LESS:Int32 = 1           ; Only where it is nearer than what is there
+Const BB_COMPARE_EQUAL:Int32 = 2          ; Only where it is exactly as near (a second pass over the same mesh)
+Const BB_COMPARE_LESS_EQUAL:Int32 = 3     ; Nearer or as near: the default
+Const BB_COMPARE_GREATER:Int32 = 4        ; Only where it is hidden (x-ray silhouettes)
+Const BB_COMPARE_NOT_EQUAL:Int32 = 5
+Const BB_COMPARE_GREATER_EQUAL:Int32 = 6
+Const BB_COMPARE_ALWAYS:Int32 = 7         ; Always on top
 
 ; The modes of SetEntityCull and SetBrushCull.
-Const BB_CULL_NONE = 0              ; Both sides are drawn, like EntityFX 16
-Const BB_CULL_BACK = 1              ; The faces that turn away from the camera are left out: the default
-Const BB_CULL_FRONT = 2             ; The faces that turn toward the camera are left out (outline hulls, inside-out volumes)
+Const BB_CULL_NONE:Int32 = 0              ; Both sides are drawn, like EntityFX 16
+Const BB_CULL_BACK:Int32 = 1              ; The faces that turn away from the camera are left out: the default
+Const BB_CULL_FRONT:Int32 = 2             ; The faces that turn toward the camera are left out (outline hulls, inside-out volumes)
 
 ; The modes of SetEntityFill and SetBrushFill.
-Const BB_FILL_SOLID = 0             ; The faces are filled: the default
-Const BB_FILL_WIRE = 1              ; Only the edges of the triangles are drawn, like WireFrame 1 for one entity
+Const BB_FILL_SOLID:Int32 = 0             ; The faces are filled: the default
+Const BB_FILL_WIRE:Int32 = 1              ; Only the edges of the triangles are drawn, like WireFrame 1 for one entity
 
 ; The types of CreateLight.
-Const BB_LIGHT_DIRECTIONAL = 1
-Const BB_LIGHT_POINT = 2
-Const BB_LIGHT_SPOT = 3
+Const BB_LIGHT_DIRECTIONAL:Int32 = 1
+Const BB_LIGHT_POINT:Int32 = 2
+Const BB_LIGHT_SPOT:Int32 = 3
 
 ; The modes of CameraProjMode.
-Const BB_PROJ_NONE = 0
-Const BB_PROJ_PERSPECTIVE = 1
-Const BB_PROJ_ORTHOGRAPHIC = 2
+Const BB_PROJ_NONE:Int32 = 0
+Const BB_PROJ_PERSPECTIVE:Int32 = 1
+Const BB_PROJ_ORTHOGRAPHIC:Int32 = 2
 
 ; The modes of SpriteViewMode.
-Const BB_SPRITE_FACE_CAMERA = 1
-Const BB_SPRITE_FIXED = 2
-Const BB_SPRITE_FACE_CAMERA_UPRIGHT = 3 ; Faces the camera, keeps its own up direction
-Const BB_SPRITE_VERTICAL_AXIS = 4       ; Only turns around the vertical axis
+Const BB_SPRITE_FACE_CAMERA:Int32 = 1
+Const BB_SPRITE_FIXED:Int32 = 2
+Const BB_SPRITE_FACE_CAMERA_UPRIGHT:Int32 = 3 ; Faces the camera, keeps its own up direction
+Const BB_SPRITE_VERTICAL_AXIS:Int32 = 4       ; Only turns around the vertical axis
 
 ; The modes of Animate.
-Const BB_ANIM_STOP = 0
-Const BB_ANIM_LOOP = 1
-Const BB_ANIM_PINGPONG = 2
-Const BB_ANIM_ONESHOT = 3
+Const BB_ANIM_STOP:Int32 = 0
+Const BB_ANIM_LOOP:Int32 = 1
+Const BB_ANIM_PINGPONG:Int32 = 2
+Const BB_ANIM_ONESHOT:Int32 = 3
 
 ; The methods and responses of Collisions.
-Const BB_COLLIDE_SPHERE = 1
-Const BB_COLLIDE_POLYGON = 2
-Const BB_COLLIDE_BOX = 3
-Const BB_RESPONSE_STOP = 1
-Const BB_RESPONSE_SLIDE = 2
-Const BB_RESPONSE_SLIDE_NO_SLOPES = 3
+Const BB_COLLIDE_SPHERE:Int32 = 1
+Const BB_COLLIDE_POLYGON:Int32 = 2
+Const BB_COLLIDE_BOX:Int32 = 3
+Const BB_RESPONSE_STOP:Int32 = 1
+Const BB_RESPONSE_SLIDE:Int32 = 2
+Const BB_RESPONSE_SLIDE_NO_SLOPES:Int32 = 3
 
 ; The modes of EntityPickMode.
-Const BB_PICK_NONE = 0
-Const BB_PICK_SPHERE = 1
-Const BB_PICK_POLYGON = 2
-Const BB_PICK_BOX = 3
+Const BB_PICK_NONE:Int32 = 0
+Const BB_PICK_SPHERE:Int32 = 1
+Const BB_PICK_POLYGON:Int32 = 2
+Const BB_PICK_BOX:Int32 = 3

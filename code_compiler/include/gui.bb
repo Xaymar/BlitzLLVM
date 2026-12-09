@@ -4,54 +4,54 @@
 ; BlitzPlus events and gadget styles, shipped with BlitzLLVM: Include "<gui.bb>"
 
 ; What WaitEvent, PeekEvent and EventID return.
-Const BB_EVENT_NONE = 0
-Const BB_EVENT_KEY_DOWN = $101
-Const BB_EVENT_KEY_UP = $102
-Const BB_EVENT_KEY_CHAR = $103
-Const BB_EVENT_MOUSE_DOWN = $201
-Const BB_EVENT_MOUSE_UP = $202
-Const BB_EVENT_MOUSE_MOVE = $203
-Const BB_EVENT_MOUSE_WHEEL = $204
-Const BB_EVENT_MOUSE_ENTER = $205
-Const BB_EVENT_MOUSE_LEAVE = $206
-Const BB_EVENT_GADGET = $401
-Const BB_EVENT_WINDOW_MOVE = $801
-Const BB_EVENT_WINDOW_SIZE = $802
-Const BB_EVENT_WINDOW_CLOSE = $803
-Const BB_EVENT_WINDOW_ACTIVATE = $804
-Const BB_EVENT_WINDOW_SCALE = $805
-Const BB_EVENT_MENU = $1001
-Const BB_EVENT_APP_SUSPEND = $2001
-Const BB_EVENT_APP_RESUME = $2002
-Const BB_EVENT_APP_BEGIN_MODAL = $2004
-Const BB_EVENT_APP_END_MODAL = $2005
-Const BB_EVENT_TIMER = $4001
+Const BB_EVENT_NONE:Int32 = 0
+Const BB_EVENT_KEY_DOWN:Int32 = $101
+Const BB_EVENT_KEY_UP:Int32 = $102
+Const BB_EVENT_KEY_CHAR:Int32 = $103
+Const BB_EVENT_MOUSE_DOWN:Int32 = $201
+Const BB_EVENT_MOUSE_UP:Int32 = $202
+Const BB_EVENT_MOUSE_MOVE:Int32 = $203
+Const BB_EVENT_MOUSE_WHEEL:Int32 = $204
+Const BB_EVENT_MOUSE_ENTER:Int32 = $205
+Const BB_EVENT_MOUSE_LEAVE:Int32 = $206
+Const BB_EVENT_GADGET:Int32 = $401
+Const BB_EVENT_WINDOW_MOVE:Int32 = $801
+Const BB_EVENT_WINDOW_SIZE:Int32 = $802
+Const BB_EVENT_WINDOW_CLOSE:Int32 = $803
+Const BB_EVENT_WINDOW_ACTIVATE:Int32 = $804
+Const BB_EVENT_WINDOW_SCALE:Int32 = $805
+Const BB_EVENT_MENU:Int32 = $1001
+Const BB_EVENT_APP_SUSPEND:Int32 = $2001
+Const BB_EVENT_APP_RESUME:Int32 = $2002
+Const BB_EVENT_APP_BEGIN_MODAL:Int32 = $2004
+Const BB_EVENT_APP_END_MODAL:Int32 = $2005
+Const BB_EVENT_TIMER:Int32 = $4001
 
 ; The style flags of CreateWindow, added together.
-Const BB_WINDOW_TITLEBAR = 1
-Const BB_WINDOW_RESIZABLE = 2
-Const BB_WINDOW_MENU = 4
-Const BB_WINDOW_STATUS = 8
-Const BB_WINDOW_TOOL = 16
-Const BB_WINDOW_CLIENT_COORDS = 32 ; Width and height are the inside of the window
-Const BB_WINDOW_DEFAULT = 15
+Const BB_WINDOW_TITLEBAR:Int32 = 1
+Const BB_WINDOW_RESIZABLE:Int32 = 2
+Const BB_WINDOW_MENU:Int32 = 4
+Const BB_WINDOW_STATUS:Int32 = 8
+Const BB_WINDOW_TOOL:Int32 = 16
+Const BB_WINDOW_CLIENT_COORDS:Int32 = 32 ; Width and height are the inside of the window
+Const BB_WINDOW_DEFAULT:Int32 = 15
 
 ; The styles of CreateButton.
-Const BB_BUTTON_PUSH = 1
-Const BB_BUTTON_CHECKBOX = 2
-Const BB_BUTTON_RADIO = 3
-Const BB_BUTTON_OK = 4     ; Also fires on Enter
-Const BB_BUTTON_CANCEL = 5 ; Also fires on Escape
+Const BB_BUTTON_PUSH:Int32 = 1
+Const BB_BUTTON_CHECKBOX:Int32 = 2
+Const BB_BUTTON_RADIO:Int32 = 3
+Const BB_BUTTON_OK:Int32 = 4     ; Also fires on Enter
+Const BB_BUTTON_CANCEL:Int32 = 5 ; Also fires on Escape
 
 ; The styles of CreateLabel.
-Const BB_LABEL_FRAME_NONE = 0
-Const BB_LABEL_FRAME_LINE = 1
-Const BB_LABEL_FRAME_SUNKEN = 3
+Const BB_LABEL_FRAME_NONE:Int32 = 0
+Const BB_LABEL_FRAME_LINE:Int32 = 1
+Const BB_LABEL_FRAME_SUNKEN:Int32 = 3
 
 ; Style flag of the gadgets that follow their group when it is resized.
-Const BB_GADGET_NO_FOLLOW = 65536
+Const BB_GADGET_NO_FOLLOW:Int32 = 65536
 
 ; Edges of SetGadgetLayout.
-Const BB_EDGE_FREE = 0         ; Recentred
-Const BB_EDGE_ALIGNED = 1      ; Keeps its distance to that side of the group
-Const BB_EDGE_RELATIVE = 2     ; Moves in proportion to the group
+Const BB_EDGE_FREE:Int32 = 0         ; Recentred
+Const BB_EDGE_ALIGNED:Int32 = 1      ; Keeps its distance to that side of the group
+Const BB_EDGE_RELATIVE:Int32 = 2     ; Moves in proportion to the group

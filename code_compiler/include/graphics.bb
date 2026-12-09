@@ -4,8 +4,8 @@
 ; Display modes, shipped with BlitzLLVM: Include "<graphics.bb>"
 
 ; The mode of Graphics and Graphics3D.
-Const BB_GRAPHICS_DEFAULT = 0    ; A window
-Const BB_GRAPHICS_FULLSCREEN = 1
-Const BB_GRAPHICS_WINDOWED = 2
-Const BB_GRAPHICS_SCALED = 3     ; A window the user can resize; the picture is scaled to fit
-Const BB_GRAPHICS_BORDERLESS = 4 ; A window without title bar and frame (BlitzLLVM only)
+Const BB_GRAPHICS_DEFAULT:Int32 = 0    ; A window
+Const BB_GRAPHICS_FULLSCREEN:Int32 = 1
+Const BB_GRAPHICS_WINDOWED:Int32 = 2
+Const BB_GRAPHICS_SCALED:Int32 = 3     ; A window the user can resize; the picture is scaled to fit
+Const BB_GRAPHICS_BORDERLESS:Int32 = 4 ; A window without title bar and frame (BlitzLLVM only)
