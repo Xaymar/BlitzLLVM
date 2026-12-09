@@ -1133,6 +1133,7 @@ namespace bb::gfx {
 	struct ttf_font;
 	ttf_font* ttf_open(const char* name, int height, int style);
 	void      ttf_free(ttf_font* font);
+	void      ttf_set_fallback(ttf_font* font, ttf_font* fallback); // Null for none.
 	int       ttf_height(ttf_font const* font);
 	int       ttf_width(ttf_font const* font);
 	int       ttf_ascent(ttf_font const* font);

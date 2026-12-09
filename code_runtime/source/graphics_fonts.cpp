@@ -55,6 +55,8 @@ namespace bb::gfx {
 		float                             scale     = 0;
 		bool                              make_bold = false, make_italic = false;
 		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
+		bool                              lacks[char_count] = {}; // The file has no glyph for this character of Windows-1252.
+		ttf_font*                         fallback = nullptr;     // SetFontFallback: where the characters the file lacks come from.
 	};
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -460,7 +462,8 @@ namespace bb::gfx {
 		for (int c = first_char; c <= last_char; c++) {
 			int glyph_index = stbtt_FindGlyphIndex(&font->info, unicode_of(c));
 			if (!glyph_index) {
-				glyph_index = stbtt_FindGlyphIndex(&font->info, '?');
+				font->lacks[c - first_char] = true;
+				glyph_index                 = stbtt_FindGlyphIndex(&font->info, '?');
 			}
 			glyph&  g_ = font->glyphs[c - first_char];
 			raster& r  = rasters[c - first_char];
@@ -537,20 +540,36 @@ namespace bb::gfx {
 		return *page;
 	}
 
-	// The glyph of a character that Windows-1252 does not have, drawn into a picture the first time it is needed. One that the
-	// font file lacks is drawn as '?'.
+	// The font that has a glyph for the character: the font itself, or the first of its fallback fonts (SetFontFallback) that has
+	// one. Null if none has. A chain that loops back on itself ends after a few fonts.
+	static ttf_font const* font_with(ttf_font const* font, uint32_t c, int& glyph_index)
+	{
+		for (int depth = 0; font && (depth < 8); depth++, font = font->fallback) {
+			glyph_index = stbtt_FindGlyphIndex(&font->info, int(c));
+			if (glyph_index) {
+				return font;
+			}
+		}
+		glyph_index = 0;
+		return nullptr;
+	}
+
+	// The glyph of a character that Windows-1252 does not have, or that the font file lacks, drawn into a picture the first time it
+	// is needed. It comes from the font file, or else from a fallback font (in that font's size and style). One that none of them
+	// has is drawn as '?'.
 	static const glyph* more_glyph(ttf_font* font, uint32_t c)
 	{
 		auto found = font->more.find(c);
 		if (found != font->more.end()) {
 			return &found->second;
 		}
-		glyph g_         = font->glyphs['?' - first_char];
-		int   glyph_index = stbtt_FindGlyphIndex(&font->info, int(c));
-		if (glyph_index) {
+		glyph           g_          = font->glyphs['?' - first_char];
+		int             glyph_index = 0;
+		ttf_font const* owner       = font_with(font, c, glyph_index);
+		if (owner) {
 			raster r;
 			g_ = glyph();
-			rasterize(font, glyph_index, r, g_);
+			rasterize(owner, glyph_index, r, g_);
 			if (r.bitmap) {
 				int         x = 0, y = 0;
 				atlas_page& page = room_for(font, r.w, r.h, x, y);
@@ -585,6 +604,16 @@ namespace bb::gfx {
 		delete font;
 	}
 
+	// SetFontFallback: the characters that the font file lacks come from the fallback font (and its fallback) from now on. The
+	// glyphs that were looked up already are looked up again.
+	void ttf_set_fallback(ttf_font* font, ttf_font* fallback)
+	{
+		if (font->fallback != fallback) {
+			font->fallback = fallback;
+			font->more.clear(); // The pictures keep what was drawn into them; new glyphs go after it.
+		}
+	}
+
 	int ttf_height(ttf_font const* font) { return font->height; }
 	int ttf_width(ttf_font const* font) { return font->widest; }
 	int ttf_ascent(ttf_font const* font) { return font->ascent; }
@@ -605,7 +634,7 @@ namespace bb::gfx {
 		uint32_t c    = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
 		int byte = bb_1252_from_codepoint(c);
-		if (byte >= 0) {
+		if ((byte >= 0) && !((byte >= first_char) && font->lacks[byte - first_char] && font->fallback)) {
 			return glyph_of(font, byte);
 		}
 		return more_glyph(font, c);

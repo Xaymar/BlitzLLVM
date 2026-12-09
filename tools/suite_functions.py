@@ -509,6 +509,8 @@ EXTENSIONS = {
     "foldcase": ("strings", "FoldCase:String(string:String)"),
     "graphemelength": ("strings", "GraphemeLength:Int32(string:String)"),
     "graphememid": ("strings", "GraphemeMid:String(string:String, start:Int32, count:Int32 = -1)"),
+    "setfontfallback": ("graphics", "SetFontFallback(font:Int32, fallback:Int32)"),
+    "getfontfallback": ("graphics", "GetFontFallback:Int32(font:Int32)"),
 }
 
 # The type characters the originals register their functions with.

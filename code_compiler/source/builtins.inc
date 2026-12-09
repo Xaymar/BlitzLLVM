@@ -100,6 +100,8 @@
 		{ "LoadFont", "bb_load_font", 'i', "siiii", 1, { 0, 12, 0, 0, 0 }, false, "name,height,bold,italic,underline" },
 		{ "SetFont", "bb_set_font", 'v', "i", 1, {}, false, "font" },
 		{ "FreeFont", "bb_free_font", 'v', "i", 1, {}, false, "font" },
+		{ "SetFontFallback", "bb_set_font_fallback", 'v', "ii", 2, {}, false, "font,fallback" },
+		{ "GetFontFallback", "bb_get_font_fallback", 'i', "i", 1, {}, false, "font" },
 		{ "FontWidth", "bb_font_width", 'i', "", 0, {}, false, "" },
 		{ "FontHeight", "bb_font_height", 'i', "", 0, {}, false, "" },
 		{ "FontName", "bb_font_name", 's', "i", 1, {}, false, "font" },
