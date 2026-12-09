@@ -136,22 +136,21 @@ endif()
 
 # The compiler of the tests: a copy of blitzcc in test/ next to it, with a runtime of its own whose library is blitzrt_test, the runtime
 # with the hooks of the tests (BLITZLLVM_TEST_*, see code_runtime/CMakeLists.txt). The tests build their programs with it; the runtime
-# next to blitzcc, which is the one that is installed, has none of the hooks. The include files are copied next to it as well (below).
+# next to blitzcc, which is the one that is installed, has none of the hooks. The include files are installed next to it as well (below).
 set(BLITZCC_TEST_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>/test")
 set(BLITZCC_TEST "${BLITZCC_TEST_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>")
-set(_TEST_COMPILER_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_test_compiler$<CONFIG>.stamp")
-add_custom_command(OUTPUT "${_TEST_COMPILER_STAMP}"
-	COMMAND ${CMAKE_COMMAND} -E make_directory "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}" "${BLITZCC_TEST_DIR}/runtime/inline"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${BLITZCC_TEST_DIR}/"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}/"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzrt_test>" "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}/$<TARGET_FILE_NAME:blitzrt>"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BLITZRT_INLINE_FILES} "${BLITZCC_TEST_DIR}/runtime/inline/"
-	COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_COMPILER_STAMP}"
+# Installed there as the component build_test_compiler (cmake/build_install.cmake). blitzcc is installed as a program, not as a target, so
+# that it stays the file that was linked (an installed target gets the RPATH of an installation).
+install(PROGRAMS "$<TARGET_FILE:${PROJECT_NAME}>" DESTINATION test COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
+	DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:blitzrt_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt>"
+	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+install(FILES ${BLITZRT_INLINE_FILES} DESTINATION test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+blitz_build_install(${PROJECT_NAME}_test_compiler COMPONENT build_test_compiler PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS ${PROJECT_NAME} blitzrt_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
-	COMMENT "Copying blitzcc and the runtime of the tests to test/"
-	VERBATIM
-)
-add_custom_target(${PROJECT_NAME}_test_compiler ALL DEPENDS "${_TEST_COMPILER_STAMP}")
+	COMMENT "Installing blitzcc and the runtime of the tests to test/")
+set(_TEST_COMPILER_STAMP "${${PROJECT_NAME}_test_compiler_STAMP}")
 if(BLITZRT_LTO_DIRECTORY)
 	set(_TEST_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_test_runtime_lto$<CONFIG>.stamp")
 	add_custom_command(OUTPUT "${_TEST_LTO_STAMP}"
