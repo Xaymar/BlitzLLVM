@@ -43,8 +43,7 @@ enum {
 #define BB_MAPPED_FILE_MIN_SIZE (512u * 1024u)
 
 // Opens the whole file at a path of this system (bb_path, bb_native_path) for reading. 1 if it could be read, 0 if not (no such
-// file, a folder, no permission); out is then empty. Can be called from any thread. BLITZLLVM_MAPPED_FILES=0 reads every file
-// into memory instead.
+// file, a folder, no permission); out is then empty. Can be called from any thread.
 // A mapped file has to stay as it is while it is open: if another program shortens it, reading the part that is gone crashes.
 int32_t bb_map_file(const char* path, bb_mapped_file* out);
 
