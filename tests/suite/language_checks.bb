@@ -631,9 +631,9 @@ Function Test_object_goto_loop()
 	; Goto out of the loop
 	For i = 1 To 10 : t = New Thing_object_goto_loop : t\n = i : Next
 	For t = Each Thing_object_goto_loop
-		If t\n = 3 Then Goto Out1
+		If t\n = 3 Then Goto Out1_object_goto_loop
 	Next
-	.Out1
+	.Out1_object_goto_loop
 	Check "Out of the loop", t\n, 3
 	For t = Each Thing_object_goto_loop
 		Delete t
@@ -644,10 +644,10 @@ Function Test_object_goto_loop()
 	For i = 1 To 5 : t = New Thing_object_goto_loop : t\n = i : Next
 	For t = Each Thing_object_goto_loop
 		For o = Each Thing_object_goto_loop
-			If o\n = 2 Then Goto Out2
+			If o\n = 2 Then Goto Out2_object_goto_loop
 		Next
 	Next
-	.Out2
+	.Out2_object_goto_loop
 	Check "Out of nested loops", o\n, 2
 	Delete Each Thing_object_goto_loop
 	Check "Delete Each after leaving", Count_object_goto_loop(), 0
@@ -657,9 +657,9 @@ Function Test_object_goto_loop()
 	seen = 0
 	For t = Each Thing_object_goto_loop
 		For o = Each Thing_object_goto_loop
-			If o\n = 1 Then Goto Skip
+			If o\n = 1 Then Goto Skip_object_goto_loop
 		Next
-		.Skip
+		.Skip_object_goto_loop
 		seen = seen + 1
 		If t\n Mod 2 = 0 Then Delete t
 	Next
@@ -674,18 +674,18 @@ Function Test_object_goto_loop()
 	seen = 0
 	Local jumped% = 0
 	For t = Each Thing_object_goto_loop
-		.Inside
+		.Inside_object_goto_loop
 		seen = seen + 1
 		If seen = 2 And jumped = 0 Then
 			jumped = 1
-			Goto Outside
+			Goto Outside_object_goto_loop
 		EndIf
 		Delete t
 	Next
-	Goto Done3
-	.Outside
-	Goto Inside
-	.Done3
+	Goto Done3_object_goto_loop
+	.Outside_object_goto_loop
+	Goto Inside_object_goto_loop
+	.Done3_object_goto_loop
 	Check "Jumped out and back in", jumped, 1
 	For t = Each Thing_object_goto_loop : Delete t : Next
 	Check "Everything deleted", Count_object_goto_loop(), 0
@@ -1342,6 +1342,8 @@ Function Echo$(text$, n)
 	If n <= 0 Then Return ""
 	Return text + Echo$(text, n - 1)
 End Function
+.names_strings
+Data "one", "two"
 
 Function Test_strings()
 	Section "language_strings"
@@ -1423,11 +1425,9 @@ Function Test_strings()
 		Default : r$ = "none"
 	End Select
 	CheckS "Select on a made string", r, "found!"
-	Restore names
+	Restore names_strings
 	Read first_name$, second_name$
 	CheckS "Read", first_name + "/" + second_name, "one/two"
-	.names
-	Data "one", "two"
 End Function
 
 ; --- strings_stack ---

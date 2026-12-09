@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # Merges programs of tests/suite into one program of several parts (sections, see tests/suite/check.bb), for #1131: fewer programs to
 # compile and start. Each program becomes a Function Test_<name>() with Section "<program>" first; its types, functions, Consts and
-# Globals stay at the top level right above it. Every Global, Const and Dim, and any type or function name that two programs declare,
-# gets the program's name (without its area) as a suffix. A Global is declared at the top and gets its value where the program gave
-# it; a Dim is declared at the top and stays where it was; a top-level End becomes Return; other Includes go to the top once.
+# Globals stay at the top level right above it. Every Global, Const, Dim and label, and any type or function name that two programs
+# declare, gets the program's name (without its area) as a suffix. A Global is declared at the top and gets its value where the
+# program gave it; a Dim is declared at the top and stays where it was; Data and the labels in front of it stay at the top level,
+# where Restore finds them; a top-level End becomes Return; other Includes go to the top once.
 #
 #   python3 tools/suite_merge.py <merged.bb> "<first comment line>" <program.bb>...
 #
 # Then make <merged>.out from the old programs: their stdout one after the other, and the merged program's own lines for the programs
 # that printed no "N checks passed" line (see tests/suite/expect_output.cmake). What does not merge as it is: Gosub (not allowed in
-# a function), programs that only pass in a fresh process (handles, global state), and programs that ctest runs with their own
-# environment or locks (code_compiler/CMakeLists.txt).
+# a function), ;#pragma compatibility (only for a whole program), programs that only pass in a fresh process (handles, global
+# state), and programs that ctest runs with their own environment or locks (code_compiler/CMakeLists.txt).
 import re,sys,os,collections
 out_name=sys.argv[1]; title=sys.argv[2]; files=sys.argv[3:]
 DECL=re.compile(r'^\s*(type|function|global|const|dim)\s+(.*)',re.I)
@@ -75,7 +76,7 @@ for f in files:
 	case=os.path.basename(f)[:-3]
 	short=re.sub(r'^[a-z0-9]+_','',case)
 	text=texts[f]
-	dup={n for n in declared(text) if count[n]>1}|declared(text,('global','const','dim'))
+	dup={n for n in declared(text) if count[n]>1}|declared(text,('global','const','dim'))|{m.lower() for m in re.findall(r'^\s*\.(\w+)',text,re.M)}
 	if dup: text=rename(text,dup,short)
 	lines=text.split('\n')
 	i=0;hdr=[]
@@ -83,8 +84,17 @@ for f in files:
 		if 'COPYRIGHT' not in lines[i] and not lines[i].startswith('; Copyright'): hdr.append(lines[i])
 		i+=1
 	body=[];dec=[];block=None;dimmed=set()
-	for l in lines[i:]:
+	rest=lines[i:]
+	data_labels=set()
+	for k,l in enumerate(rest):
+		if re.match(r'\s*\.\w+',l):
+			nxt=next((x for x in rest[k+1:] if x.strip() and not x.strip().startswith(';')),'')
+			if re.match(r'\s*data\b',nxt,re.I): data_labels.add(k)
+	for k,l in enumerate(rest):
 		s=l.strip(); low=s.lower()
+		if not block and (k in data_labels or re.match(r'data\b',low)):
+			# Data and the labels that Restore names stay at the top level, where Restore finds them.
+			dec.append(s); continue
 		if block:
 			dec.append(l)
 			if re.match(r'end\s*'+block+r'\b',low): block=None
