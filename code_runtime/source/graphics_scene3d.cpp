@@ -3641,7 +3641,14 @@ namespace bb::gfx {
 			record.index_count  = shape->index_count;
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
 			record.texture_set  = texture_set_of(record.texture);
-			record.pipeline     = custom ? custom_pipeline_3d(blend, g.wireframe && g.wire3d[1]) : ((g.wireframe && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
+			// SetEntityFill / SetBrushFill 1 (the entity wins) draws the edges only, as WireFrame 1 does for everything. Without the wireframe
+			// pipelines (a device that can't draw them), it is drawn solid.
+			bool wire = g.wireframe;
+			if ((e->render || paint.render) && !wire) {
+				const int fill = (bb::render_state_of(e->render).fill >= 0) ? bb::render_state_of(e->render).fill : bb::render_state_of(paint.render).fill;
+				wire           = (fill == 1);
+			}
+			record.pipeline     = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
 			record.cull          = (two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
@@ -3682,7 +3689,7 @@ namespace bb::gfx {
 				}
 			}
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
-			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
+			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(wire && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
 			record.shader       = user_shader_for(*e, paint);
 			record.depth        = item.depth;

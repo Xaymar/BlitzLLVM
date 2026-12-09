@@ -49,7 +49,7 @@ namespace bb {
 			uint32_t bias, slope;
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
-			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24);
+			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
 			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull);
 			h ^= h >> 29;
 			return size_t(h * 0xbf58476d1ce4e5b9ull);
@@ -287,6 +287,21 @@ void bb_set_brush_cull(int32_t handle, int32_t mode)
 int32_t bb_get_brush_cull(int32_t handle)
 {
 	return render_state_of(need_brush(handle, "GetBrushCull").look.render).cull;
+}
+
+// SetBrushFill brush, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (solid unless WireFrame 1).
+void bb_set_brush_fill(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetBrushFill";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.fill         = render_state_value(mode, -1, 1, what, "mode");
+	look.render        = render_state_id(state);
+}
+
+int32_t bb_get_brush_fill(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushFill").look.render).fill;
 }
 
 void bb_brush_fx(int32_t handle, int32_t fx)

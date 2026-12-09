@@ -1660,6 +1660,22 @@ int32_t bb_get_entity_cull(int32_t handle)
 	return render_state_of(need(handle, "GetEntityCull")->render).cull;
 }
 
+// SetEntityFill entity, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (the brush of the surface decides,
+// else solid). WireFrame 1 draws everything as wireframe whatever this says.
+void bb_set_entity_fill(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetEntityFill";
+	entity*      e     = need(handle, what);
+	render_state state = render_state_of(e->render);
+	state.fill         = render_state_value(mode, -1, 1, what, "mode");
+	e->render          = render_state_id(state);
+}
+
+int32_t bb_get_entity_fill(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityFill")->render).fill;
+}
+
 void bb_entity_shininess(int32_t handle, float shininess)
 {
 	entity* e    = need(handle, "EntityShininess");

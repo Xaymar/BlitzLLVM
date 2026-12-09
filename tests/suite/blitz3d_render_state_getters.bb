@@ -35,13 +35,16 @@ Check "Entity depth write unset", GetEntityDepthWrite(e), -1
 Check "Entity depth bias unset", GetEntityDepthBias(e), 0
 Check "Entity depth slope unset", GetEntityDepthBias(e, True), 0
 Check "Entity cull unset", GetEntityCull(e), -1
+Check "Entity fill unset", GetEntityFill(e), -1
 SetEntityDepthTest e, BB_COMPARE_ALWAYS
 SetEntityDepthWrite e, 0
 SetEntityCull e, BB_CULL_FRONT
+SetEntityFill e, BB_FILL_WIRE
 SetEntityDepthBias e, 2
 Check "Entity depth test", GetEntityDepthTest(e), BB_COMPARE_ALWAYS
 Check "Entity depth write", GetEntityDepthWrite(e), 0
 Check "Entity cull", GetEntityCull(e), BB_CULL_FRONT
+Check "Entity fill", GetEntityFill(e), BB_FILL_WIRE
 Check "Entity depth bias", GetEntityDepthBias(e), 2
 Check "Entity slope is the bias", GetEntityDepthBias(e, True), 2
 SetEntityDepthBias e, 1.5, 3
@@ -62,14 +65,17 @@ Global b = CreateBrush()
 Check "Brush depth test unset", GetBrushDepthTest(b), -1
 Check "Brush depth write unset", GetBrushDepthWrite(b), -1
 Check "Brush cull unset", GetBrushCull(b), -1
+Check "Brush fill unset", GetBrushFill(b), -1
 Check "Brush depth bias unset", GetBrushDepthBias(b), 0
 SetBrushDepthTest b, BB_COMPARE_EQUAL
 SetBrushDepthWrite b, 1
 SetBrushCull b, BB_CULL_NONE
+SetBrushFill b, BB_FILL_SOLID
 SetBrushDepthBias b, -1, 0.5
 Check "Brush depth test", GetBrushDepthTest(b), BB_COMPARE_EQUAL
 Check "Brush depth write", GetBrushDepthWrite(b), 1
 Check "Brush cull", GetBrushCull(b), BB_CULL_NONE
+Check "Brush fill", GetBrushFill(b), BB_FILL_SOLID
 Check "Brush depth bias", GetBrushDepthBias(b), -1
 Check "Brush slope", GetBrushDepthBias(b, True), 0.5
 

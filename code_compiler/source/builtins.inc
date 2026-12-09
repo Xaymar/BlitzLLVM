@@ -436,6 +436,8 @@
 		{ "GetEntityDepthBias", "bb_get_entity_depth_bias", 'f', "ii", 1, { 0, 0 }, false, "entity,slope" },
 		{ "SetEntityCull", "bb_set_entity_cull", 'v', "ii", 2, {}, false, "entity,mode" },
 		{ "GetEntityCull", "bb_get_entity_cull", 'i', "i", 1, {}, false, "entity" },
+		{ "SetEntityFill", "bb_set_entity_fill", 'v', "ii", 2, {}, false, "entity,mode" },
+		{ "GetEntityFill", "bb_get_entity_fill", 'i', "i", 1, {}, false, "entity" },
 		{ "EntityShininess", "bb_entity_shininess", 'v', "if", 2, {}, false, "entity,shininess" },
 		{ "EntityAutoFade", "bb_entity_auto_fade", 'v', "iff", 3, {}, false, "entity,near,far" },
 		// 3D: Angles and spaces
@@ -492,6 +494,8 @@
 		{ "GetBrushDepthBias", "bb_get_brush_depth_bias", 'f', "ii", 1, { 0, 0 }, false, "brush,slope" },
 		{ "SetBrushCull", "bb_set_brush_cull", 'v', "ii", 2, {}, false, "brush,mode" },
 		{ "GetBrushCull", "bb_get_brush_cull", 'i', "i", 1, {}, false, "brush" },
+		{ "SetBrushFill", "bb_set_brush_fill", 'v', "ii", 2, {}, false, "brush,mode" },
+		{ "GetBrushFill", "bb_get_brush_fill", 'i', "i", 1, {}, false, "brush" },
 		{ "BrushFX", "bb_brush_fx", 'v', "ii", 2, {}, false, "brush,fx" },
 		{ "BrushTexture", "bb_brush_texture", 'v', "iiii", 2, { 0, 0, 0, 0 }, false, "brush,texture,frame,index" },
 		{ "GetBrushTexture", "bb_get_brush_texture", 'i', "ii", 1, { 0, 0 }, false, "brush,index" },
