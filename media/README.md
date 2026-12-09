@@ -26,6 +26,9 @@ The screenshots of the samples in `samples/` live in `samples/` here, in the sam
 
 * `benchmarks/spacebattle.png`: four frames of `benchmarks/spacebattle.bb` at 640x360 (llvmpipe), frames 100, 630, 1330 and 2430 of the
   default run: the start, the camera behind a trader at a planet, behind a fighter in the fight, and circling a station.
+* `benchmarks/tornado/`: one frame of each segment of `benchmarks/tornado.bb` at 1280x720 (llvmpipe, 120 frames per segment, shrunk to
+  960x540): `approach` (frame 90, the funnel at the west end of the first street), `impact` (frame 30), `peak` (frame 60) and
+  `aftermath` (frame 30, the foundations left behind).
 
 ## Performance progress charts
 
