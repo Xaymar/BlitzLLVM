@@ -91,6 +91,12 @@ namespace bb::scene {
 	void     set_render_state_bias(render_state& state, float bias, float slope);
 	/** GetEntityDepthBias / GetBrushDepthBias of a render state: the bias, or the slope with slope not 0; 0 if none was set. */
 	float    render_state_bias(render_state const& state, int32_t slope);
+	/** SetEntityStencil / SetBrushStencil: the stencil for both faces, or a runtime error naming what for a part out of range. */
+	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
+	/** SetEntityStencilBack / SetBrushStencilBack: the back faces' own. */
+	void    set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
+	/** A part of a stencil for the getters: 0 compare, 1 fail, 2 depth fail, 3 pass (of the back faces with back), 4 reference, 5 read mask, 6 write mask. */
+	int32_t stencil_part(stencil_setting const& s, int part, int32_t back);
 } // namespace bb::scene
 
 namespace bb {
@@ -171,6 +177,13 @@ void bb_set_entity_cull(int32_t handle, int32_t mode);
 int32_t bb_get_entity_cull(int32_t handle);
 void bb_set_entity_fill(int32_t handle, int32_t mode);
 int32_t bb_get_entity_fill(int32_t handle);
+int32_t bb_get_entity_stencil_compare(int32_t handle, int32_t back);
+int32_t bb_get_entity_stencil_fail(int32_t handle, int32_t back);
+int32_t bb_get_entity_stencil_depth_fail(int32_t handle, int32_t back);
+int32_t bb_get_entity_stencil_pass(int32_t handle, int32_t back);
+int32_t bb_get_entity_stencil_reference(int32_t handle);
+int32_t bb_get_entity_stencil_read_mask(int32_t handle);
+int32_t bb_get_entity_stencil_write_mask(int32_t handle);
 void bb_entity_shininess(int32_t handle, float shininess);
 void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);
 float bb_delta_yaw(int32_t handle, int32_t target);
@@ -273,6 +286,15 @@ void bb_set_brush_cull(int32_t handle, int32_t mode);
 int32_t bb_get_brush_cull(int32_t handle);
 void bb_set_brush_fill(int32_t handle, int32_t mode);
 int32_t bb_get_brush_fill(int32_t handle);
+void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass);
+void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass);
+int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back);
+int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back);
+int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back);
+int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back);
+int32_t bb_get_brush_stencil_reference(int32_t handle);
+int32_t bb_get_brush_stencil_read_mask(int32_t handle);
+int32_t bb_get_brush_stencil_write_mask(int32_t handle);
 void bb_brush_fx(int32_t handle, int32_t fx);
 void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
 int32_t bb_get_brush_texture(int32_t handle, int32_t index);
