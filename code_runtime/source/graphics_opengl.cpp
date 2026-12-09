@@ -52,7 +52,7 @@
 
 // The functions of OpenGL that are used, loaded from the context (nothing links to the OpenGL library). gl::Name is glName.
 #define BB_GL_FUNCTIONS(X) \
-	X(GetString) X(GetStringi) X(GetIntegerv) X(GetFloatv) X(Enable) X(Disable) X(Enablei) X(Disablei) X(ViewportIndexedf) X(Scissor) X(ClearBufferfv) X(ClearBufferiv) \
+	X(GetString) X(GetStringi) X(GetIntegerv) X(GetFloatv) X(Enable) X(Disable) X(Enablei) X(Disablei) X(ViewportIndexedf) X(ViewportArrayv) X(Scissor) X(ScissorArrayv) X(ClearBufferfv) X(ClearBufferiv) \
 	X(ColorMaski) X(DepthMask) X(DepthFunc) X(PolygonOffset) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(BlendColor) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
@@ -217,7 +217,7 @@ namespace bb::gfx {
 			SDL_Window*   current = nullptr;
 			SDL_ThreadID  thread  = 0;
 			int           interval = -100; // The swap interval that was last set, which belongs to the context.
-			bool          draw_parameters = false, anisotropy = false, s3tc = false;
+			bool          draw_parameters = false, anisotropy = false, s3tc = false, view_viewports = false;
 			bool          memory_nvx = false, memory_ati = false;
 			uint64_t      memory_total = 0;
 
@@ -246,6 +246,10 @@ namespace bb::gfx {
 			float              bias_constant = 0.0f, bias_slope = 0.0f;         // set_depth_bias.
 			uint8_t            color_mask    = 15;                               // set_color_mask, for the colour attachment 0 of 3D pipelines.
 			int32_rect_t           scissor      = {};
+			// The viewports and scissors of a draw to several views (set_viewports), x, y, w, h each; 1 otherwise (viewport 0 and scissor).
+			GLsizei                view_count   = 1;
+			GLfloat                views[bb::gfx::max_views * 4] = {};
+			GLint                  view_rects[bb::gfx::max_views * 4] = {};
 			bool               pass_depth = false;
 			bool               pass_stencil = false; // The depth attachment of the pass has stencil.
 			bb::rhi::stencil_state stencil;
@@ -503,6 +507,10 @@ namespace bb::gfx {
 		{
 			gl::Enable(GL_SCISSOR_TEST);
 			gl::Scissor(glc.scissor.x, glc.scissor.y, glc.scissor.w, glc.scissor.h);
+			if (glc.view_count > 1) {
+				gl::ViewportArrayv(0, glc.view_count, glc.views);
+				gl::ScissorArrayv(0, glc.view_count, glc.view_rects);
+			}
 			const gl_pipeline* pipeline = glc.pipeline;
 			if (!pipeline) {
 				return;
@@ -1403,13 +1411,37 @@ namespace bb::rhi::opengl {
 	namespace direct {
 	void set_viewport(float x, float y, float w, float h)
 	{
+		glc.view_count = 1;
 		gl::ViewportIndexedf(0, x, y, w, h);
 	}
 
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
 	{
-		glc.scissor = { x, y, w, h };
+		glc.scissor    = { x, y, w, h };
+		glc.view_count = 1;
 		gl::Scissor(x, y, w, h);
+	}
+
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+	{
+		count = std::min<uint32_t>(count, bb::gfx::max_views);
+		if (!count) {
+			return;
+		}
+		for (uint32_t i = 0; i < count; i++) {
+			glc.views[i * 4 + 0]      = list[i].x;
+			glc.views[i * 4 + 1]      = list[i].y;
+			glc.views[i * 4 + 2]      = list[i].w;
+			glc.views[i * 4 + 3]      = list[i].h;
+			glc.view_rects[i * 4 + 0] = scissors[i].x;
+			glc.view_rects[i * 4 + 1] = scissors[i].y;
+			glc.view_rects[i * 4 + 2] = scissors[i].w;
+			glc.view_rects[i * 4 + 3] = scissors[i].h;
+		}
+		glc.scissor    = scissors[0];
+		glc.view_count = GLsizei(count);
+		gl::ViewportArrayv(0, glc.view_count, glc.views);
+		gl::ScissorArrayv(0, glc.view_count, glc.view_rects);
 	}
 
 	void begin_pass(const pass_desc& desc)
@@ -1756,6 +1788,16 @@ namespace bb::rhi::opengl {
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		record([=] { direct::set_scissor(x, y, w, h); });
+	}
+
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
+	{
+		std::array<bb::rhi::viewport, bb::gfx::max_views> kept_list {};
+		std::array<int32_rect_t, bb::gfx::max_views>      kept_scissors {};
+		count = std::min<uint32_t>(count, bb::gfx::max_views);
+		std::copy(list, list + count, kept_list.begin());
+		std::copy(scissors, scissors + count, kept_scissors.begin());
+		record([=] { direct::set_viewports(kept_list.data(), kept_scissors.data(), count); });
 	}
 
 	void begin_pass(const pass_desc& desc)
@@ -2308,6 +2350,10 @@ namespace bb::rhi::opengl {
 			fail(message);
 		}
 		glc.draw_parameters = (version >= 46) || has_extension("GL_ARB_shader_draw_parameters");
+		// The cameras of a shared pass draw their solid entities in one draw when the vertex shader can pick the viewport (shaders/bb_glsl.h).
+		GLint max_viewports = 0;
+		gl::GetIntegerv(GL_MAX_VIEWPORTS, &max_viewports);
+		glc.view_viewports = has_extension("GL_ARB_shader_viewport_layer_array") && (max_viewports >= GLint(bb::gfx::max_views));
 		glc.anisotropy      = (version >= 46) || has_extension("GL_EXT_texture_filter_anisotropic") || has_extension("GL_ARB_texture_filter_anisotropic");
 		glc.s3tc            = has_extension("GL_EXT_texture_compression_s3tc");
 		glc.memory_nvx      = has_extension("GL_NVX_gpu_memory_info");
@@ -2371,6 +2417,7 @@ namespace bb::rhi::opengl {
 		g.driver_used       = 1;
 		g.can_wireframe     = true;
 		g.can_anisotropy    = glc.anisotropy;
+		g.can_view_viewports = glc.view_viewports;
 		g.can_custom_border = true;
 		g.can_memory_budget = false;
 		g.can_present_wait  = false;

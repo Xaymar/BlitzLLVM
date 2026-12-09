@@ -496,6 +496,9 @@ namespace bb::rhi {
 	/** Changes the viewport / scissor inside a pass. */
 	void set_viewport(float x, float y, float w, float h);
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h);
+	/** Several viewports, each with its scissor, for draws whose vertex shader picks one (the views of a shared camera pass, see
+	    gfx::state::can_view_viewports); set_viewport goes back to one. count is at most gfx::max_views. */
+	void set_viewports(const viewport* list, const int32_rect_t* scissors, uint32_t count);
 
 	/** Draw state, recorded inside a pass (or, for dispatch, outside one). Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
 	enum class cull_mode : uint8_t { none = 0, front = 1, back = 2 };

@@ -354,6 +354,8 @@ EXTENSIONS = {
     "atlastexture": ("blitz3d", "AtlasTexture:Int32(atlas:Int32, x:Int32, y:Int32, width:Int32, height:Int32)"),
     "cameraculling": ("blitz3d", "CameraCulling(camera:Int32, flags:Int32)"),
     "cameracullingsource": ("blitz3d", "CameraCullingSource(cameraA:Int32, cameraB:Int32 = 0)"),
+    "setcameraviewof": ("blitz3d", "SetCameraViewOf(camera:Int32, primary:Int32)"),
+    "getcameraviewof": ("blitz3d", "GetCameraViewOf:Int32(camera:Int32)"),
     "setcamerabuffer": ("blitz3d", "SetCameraBuffer(camera:Int32, buffer:Int32)"),
     "getcamerabuffer": ("blitz3d", "GetCameraBuffer:Int32(camera:Int32)"),
     "setcameraprojectionmatrix": ("blitz3d", "SetCameraProjectionMatrix(camera:Int32, matrix:FloatMatrix4x4)"),

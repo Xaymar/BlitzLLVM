@@ -103,6 +103,14 @@
 // With BB_CLIP_PLANES defined (to 6, in the defines of the shader) a vertex shader writes BB_CLIP_DISTANCE[0 to 5], the distances to the
 // planes that cut away what is below 0 (the backend files declare them).
 #define BB_CLIP_DISTANCE gl_ClipDistance
+// With BB_VIEW_VIEWPORTS defined a vertex shader writes BB_VIEWPORT_INDEX(view): the viewport (and scissor) of its view, for a draw that
+// goes to several views at once (the backend sets as many viewports). Without it the macro does nothing.
+#if defined(BB_VIEW_VIEWPORTS) && defined(BB_VERTEX)
+#extension GL_ARB_shader_viewport_layer_array : require
+#define BB_VIEWPORT_INDEX(view_) gl_ViewportIndex = (view_);
+#else
+#define BB_VIEWPORT_INDEX(view_)
+#endif
 // The position of a pixel in a fragment shader: its center in pixels from the top left corner, xy only.
 #define BB_FRAG_COORD gl_FragCoord
 

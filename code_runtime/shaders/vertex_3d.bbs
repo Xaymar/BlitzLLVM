@@ -4,7 +4,8 @@
 // The vertex shader of the 3D world (graphics_scene3d.cpp): places a vertex, lights it per vertex the way Blitz3D does (unless the
 // fragment shader lights the entity, EntityLighting 1), and passes on the coordinates of its textures. With BB_CLIP_PLANES (6) it also writes
 // the distances to the clip planes of the camera (SetCameraClipPlane), which only devices that can clip are given. With BB_USER it has the
-// code of a custom shader (LoadShader), whose bb_user_vertex may change the vertex first (BB_USER_VERTEX).
+// code of a custom shader (LoadShader), whose bb_user_vertex may change the vertex first (BB_USER_VERTEX). With BB_VIEW_VIEWPORTS it draws each
+// view of a draw to the viewport of the view (the cameras of a shared pass, see render_group in graphics_scene3d.cpp).
 
 #include "scene_3d.bbs"
 
@@ -48,7 +49,11 @@ float4 bb_default_fragment(BB_FragmentData f)
 
 BB_MAIN
 {
-	int    instance = BB_INSTANCE_ID;
+	// The instances of a draw take turns between its views: the entity is the instance divided by the number of views, the view the rest.
+	int    drawn    = BB_INSTANCE_ID;
+	int    views    = int(scene_views.x);
+	int    instance = drawn / views;
+	bb_view         = drawn - instance * views;
 	float4 row0     = BB_ENTITY(instance, 0);
 	float4 row1     = BB_ENTITY(instance, 1);
 	float4 row2     = BB_ENTITY(instance, 2);
@@ -91,23 +96,24 @@ BB_MAIN
 	float3 turned = float3(dot(row0.xyz, normal), dot(row1.xyz, normal), dot(row2.xyz, normal));
 	float3 n      = turned * (1.0 / max(length(turned), 1e-6));
 	float4 world4 = float4(world, 1.0);
-	float4 clip   = BB_MUL(scene_view_projection, world4);
+	float4 clip   = BB_MUL(scene_view_projection[bb_view], world4);
 #ifdef BB_USER_VERTEX
 	if (v.has_clip) {
 		clip = v.clip;
 	}
 #endif
 	BB_POSITION   = clip;
+	BB_VIEWPORT_INDEX(bb_view)
 #ifdef BB_CLIP_PLANES
 	BB_UNROLL
 	for (int i = 0; i < 6; i++) {
-		BB_CLIP_DISTANCE[i] = dot(scene_clip_planes[i], world4);
+		BB_CLIP_DISTANCE[i] = dot(scene_clip_planes[bb_view * 6 + i], world4);
 	}
 #endif
 
 	// With EntityLighting 1 (extra.w) the fragment shader lights the entity, except if it is flat shaded: that keeps the lighting of its
 	// first vertex.
-	float3 eye      = scene_eye.xyz;
+	float3 eye      = scene_eye[bb_view].xyz;
 	float3 lighting = float3(1.0, 1.0, 1.0);
 	float  specular = 0.0;
 	if (!(extra.w > 0.5) || (mask.z > 0.5)) {
@@ -124,7 +130,7 @@ BB_MAIN
 	v_normal            = float4(n, specular);
 	// The fragment shader reads what is the same for the whole entity from bb_entities itself, and flat shading takes the color and the
 	// highlight of the first vertex from here.
-	v_flat = uint4(uint(instance), BB_PACK_HALF2(color.xy), BB_PACK_HALF2(color.zw), asuint(specular));
+	v_flat = uint4(uint(instance) | (uint(bb_view) << 28), BB_PACK_HALF2(color.xy), BB_PACK_HALF2(color.zw), asuint(specular));
 
 	// All textures make their coordinates in the fragment shader from both sets.
 	v_uvs = float4(uv0, uv1);

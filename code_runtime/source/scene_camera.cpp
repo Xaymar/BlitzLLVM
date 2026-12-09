@@ -81,6 +81,22 @@ void bb_camera_culling_source(int32_t handle, int32_t source)
 	e->cam->cam_cull_source = (source == handle) ? 0 : source;
 }
 
+// SetCameraViewOf camera, primary: the camera always shares the pass of RenderWorld of primary, as one more view of it (see render_group).
+// 0 (or the camera itself) ends that. A BlitzLLVM extension.
+void bb_set_camera_view_of(int32_t handle, int32_t primary)
+{
+	entity* e = need_kind(handle, CAMERA, "SetCameraViewOf");
+	if (primary) {
+		need_kind(primary, CAMERA, "SetCameraViewOf");
+	}
+	e->cam->cam_view_of = (primary == handle) ? 0 : primary;
+}
+
+int32_t bb_get_camera_view_of(int32_t handle)
+{
+	return need_kind(handle, CAMERA, "GetCameraViewOf")->cam->cam_view_of;
+}
+
 // Lights
 void bb_light_color(int32_t handle, float r, float g, float b)
 {

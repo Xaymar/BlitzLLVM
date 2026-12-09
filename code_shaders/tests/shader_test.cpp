@@ -129,6 +129,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 		{ "pose.bbs", 'c', "#define BB_MD2 1\n" },
 		{ "vertex_3d.bbs", 'v', nullptr },
 		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n" },
+		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_VIEW_VIEWPORTS 1\n" },
 		{ "fragment_3d.bbs", 'f', nullptr },
 		{ "fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n" },
 		{ "fragment_3d.bbs", 'f', "#define BB_OIT 1\n" },

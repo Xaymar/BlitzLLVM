@@ -694,6 +694,8 @@
 		{ "CameraProjMode", "bb_camera_proj_mode", 'v', "ii", 2, {}, false, "camera,mode" },
 		{ "CameraCulling", "bb_camera_culling", 'v', "ii", 2, {}, false, "camera,flags" },
 		{ "CameraCullingSource", "bb_camera_culling_source", 'v', "ii", 1, { 0, 0 }, false, "cameraA,cameraB" },
+		{ "SetCameraViewOf", "bb_set_camera_view_of", 'v', "ii", 2, {}, false, "camera,primary" },
+		{ "GetCameraViewOf", "bb_get_camera_view_of", 'i', "i", 1, {}, false, "camera" },
 		{ "SetCameraBuffer", "bb_set_camera_buffer", 'v', "ii", 2, {}, false, "camera,buffer" },
 		{ "GetCameraBuffer", "bb_get_camera_buffer", 'i', "i", 1, {}, false, "camera" },
 		{ "SetCameraProjectionMatrix", "bb_set_camera_projection_matrix", 'v', "iM", 2, {}, false, "camera,matrix" },
