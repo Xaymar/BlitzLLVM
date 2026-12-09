@@ -20,6 +20,29 @@ Function SpHidden(part$)
 	Return Instr(SpHideList, "," + part + ",") > 0
 End Function
 
+Dim SyGlow(1)
+
+; The far layers and big see-through parts that --hide can leave out of the picture, to find what costs the GPU its time. Left out
+; just before the frame is drawn, so that what the script does with them stays the same.
+Function SpHideLayers()
+	If SpHideList = "" Or SpHideList = ",," Then Return
+	If SpHidden("galaxy-layer") Then HideEntity sp_gcam
+	If SpHidden("system-layer") Then HideEntity sp_scam
+	If SpHidden("orbit-layer") Then HideEntity sp_ocam
+	If SpHidden("cube") Then HideEntity sp_cubecam
+	If SpHidden("sky") And ga_sky <> 0 Then HideEntity ga_sky
+	If SpHidden("galaxy") And ga_mesh <> 0 Then HideEntity ga_mesh : HideEntity ga_nebmesh
+	If SpHidden("sun") Then
+		For k = 0 To 1
+			If SyGlow(k) <> 0 Then HideEntity SyGlow(k)
+		Next
+	EndIf
+	If SpHidden("atmo") And sy_atmo <> 0 Then HideEntity sy_atmo : HideEntity sy_clouds
+	If SpHidden("haze") And or_haze <> 0 Then HideEntity or_haze : HideEntity or_glow
+	If SpHidden("belt") And sy_beltmesh <> 0 Then HideEntity sy_beltmesh
+	If SpHidden("ship") And sp_ship <> 0 Then HideEntity sp_ship
+End Function
+
 Const SP_SYS_Y# = -500000.0
 Const SP_GAL_Z# = -500000.0
 Const SP_ORB_X# = 600000.0
