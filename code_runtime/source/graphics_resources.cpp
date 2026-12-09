@@ -1304,12 +1304,6 @@ namespace bb::gfx {
 		make_room(pixels * per_pixel);
 	}
 
-	bool mesh_buffers_write_only()
-	{
-		static const bool write_only = bb_env_bool("BLITZLLVM_MESH_WRITE_ONLY", true) != 0;
-		return write_only;
-	}
-
 	void create_device_resources()
 	{
 		// Descriptors, sampler and pipelines

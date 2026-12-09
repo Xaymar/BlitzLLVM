@@ -866,8 +866,6 @@ namespace bb::gfx {
 	void destroy_allocator();
 	/** Loader threads make buffers with the allocator while this is open: it is handed to them when it is made, and taken back (waiting for them) here. */
 	void close_prebuild();
-	// Vertex and index buffers of surfaces are made with rhi::memory::mesh: the CPU only writes them (see BLITZLLVM_MESH_WRITE_ONLY).
-	bool mesh_buffers_write_only();
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
 	struct image_spill_scope {
 		bool previous, previous_evict;
