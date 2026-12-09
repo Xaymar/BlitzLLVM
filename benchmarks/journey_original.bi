@@ -22,6 +22,12 @@ Function JourneyRenderToTexture(cam, tex, size)
 	CopyRect 0, 0, size, size, 0, 0, BackBuffer(), TextureBuffer(tex)
 End Function
 
+; The most vertices or triangles one surface may have: the original (Direct3D 7, 16-bit indices) crashes in RenderWorld on a surface
+; with more than 65535 of either, so meshes that would be bigger are made of several surfaces.
+Function JourneySurfaceMax()
+	Return 65535
+End Function
+
 ; A normal map layer (TextureBlend 6 in BlitzLLVM): the original has no normal maps, the layer is left out (blend 0).
 Function JourneyNormalBlend(tex)
 	TextureBlend tex, 0
