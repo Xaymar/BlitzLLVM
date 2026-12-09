@@ -7,11 +7,11 @@ Status: design only, nothing is implemented. Tracked in [#1163](https://github.c
 milestone 2.3, after the custom shader work ([#675](https://github.com/Xaymar/BlitzLLVM/pull/675)).
 
 Decided (Xaymar, 9 Dec 2026): algorithm A (occluder volumes on the CPU) first, B only later if needed; milestone 2.3;
-`EntityOccluded` is part of it; occlusion is always on, with no camera command of its own.
+`EntityOccluded` is part of it; occlusion is always on, with no camera command and no environment variable of its own.
 
 ## Why
 
-`RenderWorld` only leaves out what is outside of a camera's view (frustum culling, `CameraCulling`). Everything inside
+`RenderWorld` only leaves out what is outside of a camera's view (frustum culling). Everything inside
 of the view is drawn, even when a wall, a house or a hill hides it completely. The GPU then transforms, rasterizes and
 depth-tests those meshes for nothing, and the CPU still builds their draws. Programs can hide things themselves, but
 most do not, and the runtime already visits every mesh in view each pass, so one more test there is cheap.
@@ -52,8 +52,9 @@ width# = GetOccluderWidth(occ) : height# = GetOccluderHeight(occ) : depth# = Get
 hidden = EntityOccluded(entity, camera)
 ```
 
-There is no camera command for it: occlusion is always on, because a correctly placed occluder never changes the
-picture. `CameraCulling camera, 0`, which is only meant for comparing, turns it off together with frustum culling.
+There is no camera command and no environment variable for it: occlusion is always on, because a correctly placed
+occluder never changes the picture. To compare, the program hides its occluders (`HideEntity`, or one hidden parent
+pivot for all of them). `CameraCulling` is being removed ([#1165](https://github.com/Xaymar/BlitzLLVM/issues/1165)).
 
 `EntityOccluded(entity, camera)` is true when the entity is completely behind one of the occluders as that camera sees
 it now (like `EntityInView`, it works from the camera's current place, not from the last `RenderWorld`). Programs use
@@ -77,15 +78,12 @@ Rules for the program, which the wiki states clearly:
 * An occluder must be completely **inside of opaque geometry that writes depth**. If it sticks out, or the wall is
   see-through, wireframe, clipped away or stencilled away, things behind it vanish. The runtime can not check this.
 * Occluders only make things disappear that would have been hidden anyway; they never change the picture when placed
-  correctly. `CameraCulling camera, 0` (all culling off) or `BLITZLLVM_OCCLUSION=0` shows the difference while placing
-  them.
+  correctly. Hiding the occluders shows the difference while placing them.
 
 Other parts:
 
 * `Stats3D` gets one more counter (the next free index after 1003): meshes left out by occluders in the last
   `RenderWorld`, over all passes. `TrisRendered` drops on its own.
-* `BLITZLLVM_OCCLUSION=0` turns occlusion off for every camera (benchmarks, bug hunting).
-* `BLITZLLVM_SHOW_OCCLUDERS=1` draws occluders as wireframe outlines, for placing them (debug aid, own PR).
 * No occluders in the scene = no cost: the per-pass setup sees an empty list and the per-mesh test is skipped.
 
 ## Algorithm options
@@ -179,8 +177,7 @@ Per pass, after the view planes are known:
    wall is cut there too, so it would not hide anything.
 3. Skip occluders that are not completely on the kept side of every enabled clip plane of the camera, and of the
    mirror plane in a mirror pass: the clip plane cuts the real wall.
-4. Rate the rest by size on screen (area of the largest face / distance squared), keep the 16 largest
-   (`BLITZLLVM_OCCLUDERS_PER_VIEW`), and build their volumes camera-relative, like the frustum planes (same
+4. Rate the rest by size on screen (area of the largest face / distance squared), keep the 16 largest, and build their volumes camera-relative, like the frustum planes (same
    `current_origin`, so large worlds keep their precision).
 5. In `grid_visit`: a cell in view whose sphere (box of its centres + largest radius) is inside a volume is skipped
    without reading its members. This is where big scenes win most.
@@ -236,12 +233,11 @@ Each one PR, each with a pixel test (picture identical with and without occluder
 and a count test (`Stats3D`, `TrisRendered`).
 
 1. Occluder entities and commands, wiki pages, volumes, per-mesh culling in `collect_mesh`, `EntityOccluded`, the
-   `Stats3D` counter, `BLITZLLVM_OCCLUSION`.
+   `Stats3D` counter.
 2. Cell culling in `grid_visit`.
 3. Skipping hidden mirrors.
 4. Per-view volumes in the multi-view groups (after #1101 merges).
-5. `BLITZLLVM_SHOW_OCCLUDERS`.
-6. A benchmark (a town or a building with storeys and walls carrying occluders), run on a physical machine before step
+5. A benchmark (a town or a building with storeys and walls carrying occluders), run on a physical machine before step
    1 is marked ready.
 
 Later, only if needed: B behind the same commands, with mesh occluders.
