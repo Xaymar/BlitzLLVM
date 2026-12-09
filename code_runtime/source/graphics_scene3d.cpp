@@ -149,6 +149,7 @@ namespace bb::gfx {
 	// Makes a vertex or index buffer of a surface on the thread of the program.
 	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage)
 	{
+		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics_sort.cpp).
 		if (rhi::mesh_staging()) {
 			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
 		} else {
@@ -305,8 +306,8 @@ namespace bb::gfx {
 		gpu->vertex_capacity = vertex_count + vertex_count / 4 + 16;
 		gpu->index_capacity  = index_count + index_count / 4 + 48;
 		uint64_t vertex_bytes = vertex_buffer_size(gpu->vertex_capacity, second != nullptr, gpu->second_offset);
-		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::vertex_data, rhi::memory::mesh)
-			|| !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh)) {
+		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::buffer_usage(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh)
+			|| !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::buffer_usage(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
 			rhi::destroy_buffer_any_thread(gpu->vertex_buffer);
 			delete gpu;
 			return nullptr;
