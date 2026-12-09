@@ -627,6 +627,7 @@ Function SpBrackets(k#)
 End Function
 
 Function SegmentRender(segment)
+	SpHideLayers()
 	JourneyPostRender()
 End Function
 

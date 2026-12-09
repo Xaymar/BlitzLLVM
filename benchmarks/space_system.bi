@@ -123,6 +123,7 @@ Function SystemCreate()
 	glow = JourneyTexture(TEX_PARTICLE, 64)
 	For k = 0 To 1
 		g = CreateSprite(sp_sys)
+		SyGlow(k) = g
 		ScaleSprite g, 700 + k * 900, 700 + k * 900
 		EntityTexture g, glow
 		EntityBlend g, 3

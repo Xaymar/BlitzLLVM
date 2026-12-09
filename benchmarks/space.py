@@ -29,7 +29,8 @@ SEGMENTS = ("galaxy", "system", "battle", "approach", "landing", "flyover", "cit
 
 COMMON = ("dust", "trail_verts", "cubes", "brackets", "level", "xp", "gold", "ui_quads")
 # What --hide can leave out, to find what a hitch is.
-PARTS = ("smog", "search", "walkers", "cars", "signs", "near", "city", "near-trees", "bushes", "far-forest", "grass", "clouds", "sea", "trails")
+PARTS = ("smog", "search", "walkers", "cars", "signs", "near", "city", "near-trees", "bushes", "far-forest", "grass", "clouds", "sea", "trails",
+         "galaxy-layer", "system-layer", "orbit-layer", "cube", "sky", "galaxy", "sun", "atmo", "haze", "belt", "ship")
 
 COUNTS = {
     "galaxy": ("stars", "bodies", "clouds", "steps", "pairs", "written", "sky_stars", "sky_galaxies", "sky_clouds") + COMMON,
