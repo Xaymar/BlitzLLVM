@@ -1065,6 +1065,8 @@ namespace bb::gfx {
 	void images_release();
 	void images_rebuild();
 	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool ten = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
+	/** An empty texture of the format (CreateTextureEx): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
+	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
 	void destroy_swapchain();
@@ -1541,6 +1543,7 @@ int32_t bb_string_height(const char* s);
 void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t center_y);
 int32_t bb_color_blue(void);
 int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames);
+int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, const char* format, int32_t flags);
 int32_t bb_filter_texture_flags(const char* file, int32_t flags);
 void bb_reset_texture_filters(void);
 int32_t bb_texture_alias(int32_t handle);

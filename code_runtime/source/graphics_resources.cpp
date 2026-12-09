@@ -731,6 +731,29 @@ namespace bb::gfx {
 		describe_image(set, image, sampler);
 	}
 
+	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers)
+	{
+		const bb::rhi::image_usage usage  = bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target;
+		const bool                 arrays = image.array_sets;
+		image                             = create_image(width, height, usage, format, nullptr, mipmaps ? mip_count(width, height) : 1, layers);
+		image.array_sets                  = arrays;
+		image.sampler                     = sampler;
+		if (image.image) {
+			// What CreateTexture starts with: black and opaque, every level and layer.
+			begin_commands();
+			barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
+			const vector4 black = { 0, 0, 0, 1 };
+			bb::rhi::clear_image(uint64_t(image.image), black, image.mips, layers);
+			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
+			image.layout = bb::rhi::image_state::sampled;
+			submit_commands();
+		}
+		image.width  = width;
+		image.height = height;
+		allocate_descriptor(set);
+		describe_image(set, image, sampler);
+	}
+
 	bb::rhi::sampler texture_sampler(int flags)
 	{
 		bool clamp = (flags & TEXTURE_CLAMP_U) || (flags & TEXTURE_CLAMP_V);

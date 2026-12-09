@@ -1088,6 +1088,7 @@
 		{ "SavesPending", "bb_saves_pending", 'i', "", 0, {}, false, "" },
 		{ "SavesFailed", "bb_saves_failed", 'i', "", 0, {}, false, "" },
 		{ "CreateTexture", "bb_create_texture", 'i', "iiii", 2, { 0, 0, 1, 1 }, false, "width,height,flags,frames" },
+		{ "CreateTextureEx", "bb_create_texture_ex", 'i', "iiisi", 2, { 0, 0, 1, 0, 1 }, false, "width,height,depth,format,flags" },
 		// Pixels
 		{ "LockBuffer", "bb_lock_buffer", 'v', "i", 0, { 0 }, false, "buffer" },
 		{ "UnlockBuffer", "bb_unlock_buffer", 'v', "i", 0, { 0 }, false, "buffer" },
