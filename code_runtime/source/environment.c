@@ -67,9 +67,7 @@ static int32_t compatibility_mode = 0;
 // Variables that change the picture or the sound, which compatibility mode ignores: such a program looks and sounds like it does in the
 // original. Those for debugging, testing, profiling, performance and the choice of renderer and GPU still count.
 static const char* const compatibility_ignored[] = {
-	"BLITZLLVM_AUTOHDR",
 	"BLITZLLVM_AUTOHDR_BITS",
-	"BLITZLLVM_AUTOHDR_WHITE",
 	"BLITZLLVM_DITHER_TEMPORAL",
 	"BLITZLLVM_ENTITY_LIGHTING",
 	"BLITZLLVM_LEGACY_AUDIO_RESAMPLING",
