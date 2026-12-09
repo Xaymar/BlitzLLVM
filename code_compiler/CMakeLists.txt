@@ -773,8 +773,12 @@ endforeach()
 add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
 if(WIN32)
-	# Windows looks for the library next to the program.
-	add_custom_command(TARGET physics_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE_DIR:physics_test>")
+	# Windows looks for the library next to the program: the install() component build_physics_tests (cmake/build_install.cmake), for both
+	# tests of the physics library, which are in the same folder.
+	install(FILES "$<TARGET_FILE:blitzphysics>" DESTINATION . COMPONENT build_physics_tests EXCLUDE_FROM_ALL)
+	blitz_build_install(physics_test_library COMPONENT build_physics_tests PREFIX "$<TARGET_FILE_DIR:physics_test>"
+		DEPENDS blitzphysics COMMENT "Installing the physics library next to its tests")
+	add_dependencies(physics_test physics_test_library)
 endif()
 add_test(NAME physics-library COMMAND physics_test)
 set_tests_properties(physics-library PROPERTIES LABELS "physics")
@@ -783,7 +787,7 @@ set_tests_properties(physics-library PROPERTIES LABELS "physics")
 add_executable(physics_sim_test "${PROJECT_SOURCE_DIR}/../code_physics/tests/sim_test.cpp")
 target_link_libraries(physics_sim_test PRIVATE blitzphysics)
 if(WIN32)
-	add_custom_command(TARGET physics_sim_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE_DIR:physics_sim_test>")
+	add_dependencies(physics_sim_test physics_test_library)
 endif()
 add_test(NAME physics-simulation COMMAND physics_sim_test)
 add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code_physics/tests/compare_hash.cmake")
