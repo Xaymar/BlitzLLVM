@@ -600,11 +600,13 @@ namespace bb::gfx {
 		case bb::rhi::group_kind::entities: {
 			// The data of each draw is in a buffer, so that draws of the same thing can be a single call.
 			// Binding 1 holds what the texture layers after the first of the draws need (layer_data), which only the fragment shader reads.
-			const VkDescriptorSetLayoutBinding bindings[2] = {
+			// Binding 2 holds the parameters of custom shaders (BB_PARAMETERS), which only their shaders read.
+			const VkDescriptorSetLayoutBinding bindings[3] = {
 				{ 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
 				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
+				{ 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
 			};
-			return made_set_layout(kind_layouts.entity, bindings, 2);
+			return made_set_layout(kind_layouts.entity, bindings, 3);
 		}
 		case bb::rhi::group_kind::images3:
 			return images_layout(kind_layouts.images3, 3);
@@ -1621,7 +1623,7 @@ namespace bb::gfx {
 		check(vkCreateDescriptorSetLayout(vkd.device, &set_info, nullptr, &vkd.set_layout), "vkCreateDescriptorSetLayout");
 
 		// Next to the textures: the groups of SMAA (5 of 3 images for each of 8 cameras) and of the transparency (one of 8 images for each of 4 sizes).
-		VkDescriptorPoolSize pool_sizes[3] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 5 * 3 + 4 * 8 }, { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 + frame_slots }, { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 7 * frame_slots } };
+		VkDescriptorPoolSize pool_sizes[3] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 5 * 3 + 4 * 8 }, { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 + frame_slots }, { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8 * frame_slots } }; // Storage: the three of the draw data (set 2) per slot, and the rest.
 		VkDescriptorPoolCreateInfo dpool_info = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
 		dpool_info.flags                      = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
 		dpool_info.maxSets                    = device_pool_textures + 2 + 4 * frame_slots + 8 * 5 + 4;
