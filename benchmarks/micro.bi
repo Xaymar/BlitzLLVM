@@ -38,33 +38,33 @@
 ;                    <microseconds of each pass>...", then RESULT
 
 Global MicroFilter$ = Lower$(Env$("MICRO_FILTER", ""))
-Global MicroSamples = Int(Env$("MICRO_SAMPLES", 11))
+Global MicroSamples% = Int(Env$("MICRO_SAMPLES", 11))
 If MicroSamples < 1 Then MicroSamples = 1
-Global MicroTargetDefault = 2000
+Global MicroTargetDefault% = 2000
 If BenchCompiler$() = "original" Then MicroTargetDefault = 50000
-Global MicroTarget = Int(Env$("MICRO_TARGET_US", MicroTargetDefault))
+Global MicroTarget% = Int(Env$("MICRO_TARGET_US", MicroTargetDefault))
 If MicroTarget < 1 Then MicroTarget = 1
 
 ; The iterations of one pass, set by MicroRun.
-Global MicroN = 1
+Global MicroN% = 1
 ; How many pieces of work one iteration does (a case that walks over 1000 objects per iteration sets 1000 after MicroCase): the time
 ; is given per piece.
-Global MicroPer = 1
+Global MicroPer% = 1
 Global MicroName$ = ""
-Global MicroStarted = 0
-Global MicroCalibrating = 0
-Global MicroStart = 0
-Global MicroCount = 0
+Global MicroStarted% = 0
+Global MicroCalibrating% = 0
+Global MicroStart% = 0
+Global MicroCount% = 0
 Global MicroTimes$ = ""
-Global MicroCases = 0
-Global MicroFlip = 0
+Global MicroCases% = 0
+Global MicroFlip% = 0
 
 ; Where the work of the cases ends up, so that it is not optimized away. Printed in the RESULT line.
-Global MicroSinkI = 0
+Global MicroSinkI% = 0
 Global MicroSinkF# = 0
 Global MicroSinkS$ = ""
 
-Global MicroFile = 0
+Global MicroFile% = 0
 Global MicroFileName$ = GetEnv$("BENCH_RESULT")
 If MicroFileName$ <> "" Then MicroFile = WriteFile(MicroFileName$)
 
@@ -73,11 +73,11 @@ Global MicroText$ = Env$("MICRO_TEXT", "The quick brown fox jumps over the lazy 
 Global MicroShort$ = Env$("MICRO_SHORT", "fox")
 Global MicroNumber$ = Env$("MICRO_NUMBER", "12345")
 Global MicroReal$ = Env$("MICRO_REAL", "3.14159")
-Global MicroOne = Int(Env$("MICRO_ONE", 1))
+Global MicroOne% = Int(Env$("MICRO_ONE", 1))
 Global MicroHalf# = Float(Env$("MICRO_HALF", "0.5"))
 
 ; True when the case name$ is to run; then the next MicroRun starts calibrating it.
-Function MicroCase(name$)
+Function MicroCase%(name$)
 	MicroName$ = name$
 	MicroStarted = 0
 	MicroCount = 0
@@ -85,6 +85,10 @@ Function MicroCase(name$)
 	MicroN = 1
 	MicroPer = 1
 	MicroFlip = 0
+	Local found%
+	Local rest$
+	Local comma%
+	Local word$
 	If MicroFilter$ <> "" Then
 		found = 0
 		rest$ = MicroFilter$
@@ -107,14 +111,14 @@ Function MicroCase(name$)
 End Function
 
 ; Call as the condition of the While around the loop of a case: True while there is another pass to run.
-Function MicroRun()
-	now = BenchMicros()
+Function MicroRun%()
+	Local now% = BenchMicros()
 	If MicroStarted = 0 Then
 		MicroStarted = 1
 		MicroStart = BenchMicros()
 		Return 1
 	EndIf
-	elapsed = now - MicroStart
+	Local elapsed% = now - MicroStart
 	If MicroFlip Then Flip 0
 	If MicroCalibrating = 2 Then
 		; A second pass with the same MicroN: the first one that was long enough may have paid for page faults or cold caches.
@@ -146,23 +150,23 @@ Function MicroRun()
 End Function
 
 ; Raises MicroN towards a pass of MicroTarget microseconds, after a pass of elapsed microseconds.
-Function MicroGrow(elapsed)
-	factor# = 16
+Function MicroGrow%(elapsed%)
+	Local factor# = 16
 	If elapsed > 0 Then factor = 1.2 * MicroTarget / elapsed
 	If factor < 2 Then factor = 2
 	If factor > 1000 Then factor = 1000
-	grown# = MicroN * factor
+	Local grown# = MicroN * factor
 	If grown > 1000000000 Then grown = 1000000000
 	MicroN = Int(grown)
 End Function
 
-Function MicroWrite(line$)
+Function MicroWrite%(line$)
 	DebugLog line$
 	If MicroFile <> 0 Then WriteLine MicroFile, line$
 End Function
 
 ; Ends the program: writes the RESULT line that the runner waits for.
-Function MicroEnd()
+Function MicroEnd%()
 	MicroWrite "RESULT cases=" + MicroCases + " samples=" + MicroSamples + " target_us=" + MicroTarget + " sink=" + ((MicroSinkI + Int(MicroSinkF) + Len(MicroSinkS$)) And 1)
 	If MicroFile <> 0 Then CloseFile MicroFile
 	End
