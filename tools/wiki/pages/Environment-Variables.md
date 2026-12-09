@@ -12,7 +12,7 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 | `BLITZLLVM_TEST_<NAME>` | Hooks for the tests of BlitzLLVM itself. Not meant for programs. |
 | `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`SPATIAL_GRID`, `ASYNC`, `FULLSCREEN`, `PROFILE`, ...). |
 
-A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name: `BLITZLLVM_SPRITE_HULL=0`. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
+A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
 
 Variables of the compiler (`blitzcc`) and the tools are read when they start. The runtime reads the `BLITZLLVM_` variables **once, when the program starts**, before any of its code runs. A program that changes one with `SetEnv` changes only what `GetEnv$` and the programs it starts see; it does not change how the runtime behaves, so a program can't switch features that are meant for the person who starts it. Set the variable before starting the program.
 
@@ -43,7 +43,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | What it controls |
 |---|---|
-| `BLITZLLVM_SPRITE_HULL` | The outline that fits the picture of a sprite, see [[GPU-Optimizations]]. |
 | `BLITZLLVM_TRIANGLE_CLIP` | Cutting triangles with very long edges to the view before they are drawn, as Direct3D 7 does. `0` hands them to the GPU whole, which can make the edges and the texture of a huge ground noisy on some GPUs. |
 | `BLITZLLVM_COLLISION_BROADPHASE` | The broad phase of the collisions. |
 | `BLITZLLVM_PICK_BROADPHASE` | The broad phase of the picks (`LinePick`, `EntityPick`, `CameraPick`, `EntityVisible`), which only looks at the entities near the line. |
