@@ -1560,7 +1560,7 @@ namespace bb::gfx {
 			if (draws[scene.first_draw + i].layer_group) {
 				for (int handle : layer_groups[draws[scene.first_draw + i].layer_group - 1]) {
 					if (!handle) {
-						break;
+						continue; // An empty slot of a custom shader.
 					}
 					texture_entry* layer = texture_of(handle);
 					if (layer && layer->cube) {
@@ -1700,13 +1700,15 @@ namespace bb::gfx {
 			bb::rhi::binding_group& made = layered_sets[{ group, set }];
 			if (!made) {
 				bb::rhi::binding_group layer_sets[max_texture_layers];
+				// A slot that a custom shader leaves empty between its textures (0) gets white, like a texture that is not there.
+				std::array<int, max_texture_layers> const& handles = layer_groups[group - 1];
 				uint32_t        count = 0;
-				for (int handle : layer_groups[group - 1]) {
-					if (!handle) {
-						break;
-					}
-					texture_entry* layer = texture_of(handle);
-					layer_sets[count++]  = usable(layer) ? layer->set : g.sets[TEXTURE_WHITE_3D];
+				for (uint32_t k = 0; k < max_texture_layers; k++) {
+					count = handles[k] ? k + 1 : count;
+				}
+				for (uint32_t k = 0; k < count; k++) {
+					texture_entry* layer = texture_of(handles[k]);
+					layer_sets[k]        = usable(layer) ? layer->set : g.sets[TEXTURE_WHITE_3D];
 				}
 				made = layered_texture_set(set, layer_sets, count);
 			}
@@ -3966,7 +3968,26 @@ namespace bb::gfx {
 					stages[stage_count++] = stage_handle;
 				}
 			}
-			if (stage_count && !bsp) {
+			// A custom shader's textures (SetShaderTexture) take the places of the brush textures: slot i is the stage i above, and a slot
+			// the shader has no texture for keeps the brush texture that is there (or stays empty).
+			int32_t    shader_values = 0;
+			const int32_t user_shader = user_shader_for(*e, paint, shader_values);
+			bool       user_slots    = false;
+			if (user_shader) {
+				for (int slot = 0; slot < 8; slot++) {
+					const int32_t  slot_handle = user_shader_texture(shader_values, slot);
+					texture_entry* slot_tex    = texture_of(slot_handle);
+					if (slot_tex && slot_tex->set) {
+						for (int empty = stage_count; empty < slot; empty++) {
+							stages[empty] = 0;
+						}
+						stages[slot] = slot_handle;
+						stage_count  = (slot + 1 > stage_count) ? slot + 1 : stage_count;
+						user_slots   = true;
+					}
+				}
+			}
+			if (stage_count && (!bsp || user_slots)) {
 				texture_handle = stages[0];
 			}
 			bool surface_blended = surface_is_blended(*e, surface, item.alpha);
@@ -4025,7 +4046,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			if (!bb_compatibility() && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && !user_shader && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
@@ -4066,8 +4087,21 @@ namespace bb::gfx {
 			for (int stage = 1; stage < stage_count; stage++) {
 				int            extra_handle = stages[stage];
 				texture_entry* extra        = texture_of(extra_handle);
-				if (extra->blend == 6 || extra->blend == 7) {
-					continue; // A normal map only works as the first texture: it is no color to blend over the others.
+				if (!extra || (extra->blend == 6) || (extra->blend == 7)) {
+					if (!user_slots) {
+						continue; // A normal map only works as the first texture: it is no color to blend over the others.
+					}
+					// A custom shader's slots keep their places: an empty slot or a normal map there leaves the color as it is.
+					layer_data kept = {};
+					kept.uv[0] = kept.uv[1] = 1.0f;
+					kept.blend[0] = float(texture_blend_code(0));
+					if (extra) {
+						texture_uv(extra, extra_handle, kept.uv.data());
+						kept.blend[1] = texture_layer(extra, extra_handle);
+					}
+					layer_pushes.push(kept);
+					layer_handles[layer_count++] = extra ? extra_handle : 0;
+					continue;
 				}
 				layer_data     data         = {};
 				texture_uv(extra, extra_handle, data.uv.data());
@@ -4156,8 +4190,7 @@ namespace bb::gfx {
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
 			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !lines && !(wire && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
-			int32_t shader_values = 0;
-			record.shader       = user_shader_for(*e, paint, shader_values);
+			record.shader       = user_shader;
 			if (record.shader) {
 				pushes[record.push_index].layers[3] = float(parameter_block_of(record.shader, shader_values));
 			}

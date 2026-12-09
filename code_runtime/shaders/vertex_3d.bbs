@@ -44,6 +44,9 @@ float4 bb_default_fragment(BB_FragmentData f)
 {
 	return f.color;
 }
+// The textures of the shader are read in the fragment shader only (the vertex shader has no textures): the same in this stage gives 0.
+#define bb_sample(name_, uv_) float4(0.0, 0.0, 0.0, 0.0)
+#define bb_sample_lod(name_, uv_, lod_) float4(0.0, 0.0, 0.0, 0.0)
 #include "bb_user.bbs"
 #endif
 
