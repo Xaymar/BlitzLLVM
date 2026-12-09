@@ -9,8 +9,9 @@
 //   tape of its own: the calls that Vulkan records (passes, draws, copies) are written down and done on the immediate context when the recording ends
 //   (end_commands, submit_and_wait). The shared code writes to a mapped buffer after it recorded the draw that reads it, which is why this is not done at once.
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
-//   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
+//   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent.
 //   A mesh buffer is not compared: the shared code says which bytes it wrote (buffer_written), and those are sent.
+//   Bytes are sent through a dynamic ring buffer that the GPU copies from (send_bytes), constant buffers with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
 //   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
@@ -217,6 +218,8 @@ namespace bb::gfx {
 			D3D11_VIEWPORT           views[bb::gfx::max_views] = {};
 			D3D11_RECT               view_rects[bb::gfx::max_views] = {};
 			ID3D11Buffer*            blit_vertices = nullptr;
+			ID3D11Buffer*            upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
+			uint64_t                 upload_at   = 0;       // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
 			uint8_t                  push_data[push_bytes] = {};
 			bool                     push_dirty = true;
 
@@ -561,6 +564,52 @@ namespace bb::gfx {
 			return made;
 		}
 
+		// Sends size bytes at data to offset of a buffer of the device. They are written to a dynamic buffer that is only ever appended to (Map with NO_OVERWRITE,
+		// so neither side waits) and the GPU copies them over: UpdateSubresource does the same with a buffer of the driver, which may make the CPU wait when the
+		// driver runs out of it. When the ring is full it is discarded (the driver gives it new memory, the GPU still reads the old one) and starts over.
+		// What does not fit in it at all goes through UpdateSubresource.
+		constexpr uint64_t upload_ring_bytes = 32ull << 20;
+
+		void send_bytes(ID3D11Buffer* to, uint64_t offset, const uint8_t* data, uint64_t size)
+		{
+			if (!size) {
+				return;
+			}
+			if (size > upload_ring_bytes / 4) {
+				D3D11_BOX box = { UINT(offset), 0, 0, UINT(offset + size), 1, 1 };
+				dx.context->UpdateSubresource(to, 0, &box, data, 0, 0);
+				return;
+			}
+			if (!dx.upload_ring) {
+				D3D11_BUFFER_DESC bd = {};
+				bd.ByteWidth         = UINT(upload_ring_bytes);
+				bd.Usage             = D3D11_USAGE_DYNAMIC;
+				bd.BindFlags         = D3D11_BIND_VERTEX_BUFFER; // A dynamic buffer needs one; it is never bound, only copied from.
+				bd.CPUAccessFlags    = D3D11_CPU_ACCESS_WRITE;
+				if (dx.device->CreateBuffer(&bd, nullptr, &dx.upload_ring) < 0) {
+					dx.upload_ring = nullptr;
+				}
+				dx.upload_at = upload_ring_bytes; // The first Map discards.
+			}
+			D3D11_MAPPED_SUBRESOURCE mapped = {};
+			uint64_t                 at     = (dx.upload_at + 15) & ~uint64_t(15);
+			D3D11_MAP                how    = D3D11_MAP_WRITE_NO_OVERWRITE;
+			if (at + size > upload_ring_bytes) {
+				at  = 0;
+				how = D3D11_MAP_WRITE_DISCARD;
+			}
+			if (!dx.upload_ring || dx.context->Map(dx.upload_ring, 0, how, 0, &mapped) < 0) {
+				D3D11_BOX box = { UINT(offset), 0, 0, UINT(offset + size), 1, 1 };
+				dx.context->UpdateSubresource(to, 0, &box, data, 0, 0);
+				return;
+			}
+			memcpy(static_cast<uint8_t*>(mapped.pData) + at, data, size_t(size));
+			dx.context->Unmap(dx.upload_ring, 0);
+			dx.upload_at  = at + size;
+			D3D11_BOX box = { UINT(at), 0, 0, UINT(at + size), 1, 1 };
+			dx.context->CopySubresourceRegion(to, 0, UINT(offset), 0, 0, dx.upload_ring, 0, &box);
+		}
+
 		// Sends what changed of a buffer that the CPU writes to the buffer of the device, once per play: what the shadow holds is what the GPU reads. Where the tape binds the buffer is where this is called.
 		std::mutex written_lock; // For d3d_buffer::written_from and written_to, which buffer_written changes from any thread.
 
@@ -582,8 +631,7 @@ namespace bb::gfx {
 					b->written_to   = 0;
 				}
 				if (to > from) {
-					D3D11_BOX box = { UINT(from), 0, 0, UINT(to), 1, 1 };
-					dx.context->UpdateSubresource(b->gpu, 0, &box, b->shadow + from, 0, 0);
+					send_bytes(b->gpu, from, b->shadow + from, to - from);
 				}
 				return;
 			}
@@ -600,8 +648,7 @@ namespace bb::gfx {
 						memcpy(b->sent, b->shadow, size_t(b->size));
 						from = to = b->size; // All of it was sent.
 					} else {
-						D3D11_BOX box = { UINT(from), 0, 0, UINT(to), 1, 1 };
-						dx.context->UpdateSubresource(b->gpu, 0, &box, b->shadow + from, 0, 0);
+						send_bytes(b->gpu, from, b->shadow + from, to - from);
 						memcpy(b->sent + from, b->shadow + from, size_t(to - from));
 					}
 				}
@@ -2322,8 +2369,12 @@ namespace bb::rhi::d3d11 {
 				if (from->gpu) {
 					dx.context->CopySubresourceRegion(to->gpu, 0, UINT(r.dst_offset), 0, 0, from->gpu, 0, &box);
 				} else if (from->shadow) {
-					D3D11_BOX part = { UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1 };
-					dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
+					if (to->constant) {
+						D3D11_BOX part = { UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1 };
+						dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
+					} else {
+						send_bytes(to->gpu, r.dst_offset, from->shadow + r.src_offset, r.size);
+					}
 				}
 			}
 		}
@@ -3293,6 +3344,8 @@ namespace bb::rhi::d3d11 {
 			release(dx.push_buffer);
 			release(dx.ramp);
 			release(dx.blit_vertices);
+			release(dx.upload_ring);
+			dx.upload_at = 0;
 			release(dx.adapter3);
 			release(dx.adapter);
 			release(dx.context1);
