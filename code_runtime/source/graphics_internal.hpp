@@ -1304,8 +1304,17 @@ namespace bb::gfx {
 		return bb_float_to_half(float(value) * (1.0f / 65535.0f));
 	}
 
-	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, or 8 for R16G16B16A16 (half precision floats). */
+	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, 8 for R16G16B16A16 (half precision floats), and what the
+	    formats of CreateTextureEx take (1 for R8 up to 16 for RGBA32F). */
 	uint32_t pixel_bytes(bb::rhi::format format);
+	/** The formats that only CreateTextureEx makes: fewer than four channels, or floats of 32 bits. Their pixels go through texel_to_float4 and float4_to_texel. */
+	bool is_ex_format(bb::rhi::format format);
+	/** Whether the channels of the format are floats (half or full precision), which are not limited to 0 to 1. */
+	bool is_float_format(bb::rhi::format format);
+	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
+	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]);
+	/** The other way around: channels of 0 to 1 are limited to that and rounded, floats are stored as they are (half floats rounded to the nearest). */
+	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel);
 	/** How a buffer of 16, 15 or 12 bits keeps a pixel: the first bit and the number of bits of red, green, blue and alpha (0 bits is no alpha). Null for any other format. */
 	struct packed_layout {
 		bb::rhi::format format;

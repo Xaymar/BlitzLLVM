@@ -72,9 +72,10 @@ namespace bb::gfx {
 	//    precision floats of R16G16B16A16 are clamped to 0 to 1 and rounded to the nearest 16 bit value, and back to the nearest half).
 	//  - The Int has the alpha on top, then red, green and blue: 8 bits for each for RGBA8 and for R16G16B16A16 (which loses the
 	//    lower 8), and A2R10G10B10 for R10G10B10A2, which is the stored word with red and blue swapped.
+	// The formats of CreateTextureEx (is_ex_format) are read and written natively too, and turned into the canonical value through floats: limited to 0 to 1.
 	static bool is_deep(bb::rhi::format format)
 	{
-		return (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::rgba16f);
+		return (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::rgba16f) || is_ex_format(format);
 	}
 
 	static uint64_t make_canonical(uint64_t a, uint64_t r, uint64_t g, uint64_t b)
@@ -92,8 +93,19 @@ namespace bb::gfx {
 		return uint64_t((x << 6) | (x >> 4));
 	}
 
+	static uint64_t float_to_unorm16(float v)
+	{
+		v = (v > 0.0f) ? ((v < 1.0f) ? v : 1.0f) : 0.0f;
+		return uint64_t(v * 65535.0f + 0.5f);
+	}
+
 	static uint64_t raw_to_canonical(bb::rhi::format format, const uint8_t* p)
 	{
+		if (is_ex_format(format)) {
+			float f[4];
+			texel_to_float4(format, p, f);
+			return make_canonical(float_to_unorm16(f[3]), float_to_unorm16(f[0]), float_to_unorm16(f[1]), float_to_unorm16(f[2]));
+		}
 		if (format == bb::rhi::format::a2bgr10) {
 			uint32_t v;
 			memcpy(&v, p, 4);
@@ -109,7 +121,10 @@ namespace bb::gfx {
 
 	static void canonical_to_raw(bb::rhi::format format, uint8_t* p, uint64_t c)
 	{
-		if (format == bb::rhi::format::a2bgr10) {
+		if (is_ex_format(format)) {
+			const float f[4] = { float((c >> 32) & 0xFFFF) / 65535.0f, float((c >> 16) & 0xFFFF) / 65535.0f, float(c & 0xFFFF) / 65535.0f, float((c >> 48) & 0xFFFF) / 65535.0f };
+			float4_to_texel(format, f, p);
+		} else if (format == bb::rhi::format::a2bgr10) {
 			uint32_t v = narrow(c, 32, 1023) | (narrow(c, 16, 1023) << 10) | (narrow(c, 0, 1023) << 20) | (narrow(c, 48, 3) << 30);
 			memcpy(p, &v, 4);
 		} else if (format == bb::rhi::format::rgba16f) {
@@ -212,6 +227,15 @@ void bb_unlock_buffer(int32_t buffer)
 					memcpy(pixel + 6, &bb::half_one, 2);
 				}
 				continue;
+			} else if (is_ex_format(l->format)) {
+				// The bank is the memory of the buffer as well. Only RGBA32F has an alpha channel to make opaque.
+				uint8_t* pixel = l->pixels + i * bytes;
+				memcpy(pixel, data + i * bytes, bytes);
+				if ((l->format == bb::rhi::format::rgba32f) && !buffer_has_alpha(buffer)) {
+					const float one = 1.0f;
+					memcpy(pixel + 12, &one, 4);
+				}
+				continue;
 			} else {
 				int32_t word;
 				memcpy(&word, data + i * 4, 4);
@@ -304,7 +328,7 @@ static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canon
 	}
 	flush();
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	uint8_t  pixel[8];
+	uint8_t  pixel[16];
 	canonical_to_raw(format, pixel, canonical);
 	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 }
@@ -415,7 +439,7 @@ void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 // the pixel (R in the lowest bits), and the channels are half precision floats: for the depth 64 exactly what is stored, for the other depths the
 // value from 0 to 1 that the stored bits mean. WritePixel64 and WritePixelFast64 take the channels, which are clamped to 0 to 1 for the depths
 // that are not made of floats.
-static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[8], bb::rhi::format& format)
+static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[16], bb::rhi::format& format)
 {
 	memset(raw, 0, sizeof(raw));
 	buffer = buffer_or_current(buffer);
@@ -448,6 +472,15 @@ static void raw_to_halves(bb::rhi::format format, const uint8_t* raw, uint16_t (
 		memcpy(halves, raw, 8);
 		return;
 	}
+	if (is_ex_format(format) && is_float_format(format)) {
+		// The floats of CreateTextureEx as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
+		float f[4];
+		texel_to_float4(format, raw, f);
+		for (int c = 0; c < 4; c++) {
+			halves[c] = bb_float_to_half(f[c]);
+		}
+		return;
+	}
 	uint64_t canonical = raw_to_canonical(format, raw);
 	halves[0]          = unorm16_to_half(uint16_t(canonical >> 32));
 	halves[1]          = unorm16_to_half(uint16_t(canonical >> 16));
@@ -459,6 +492,11 @@ static void halves_to_raw(bb::rhi::format format, uint8_t* raw, const uint16_t (
 {
 	if (format == bb::rhi::format::rgba16f) {
 		memcpy(raw, halves, 8);
+		return;
+	}
+	if (is_ex_format(format) && is_float_format(format)) {
+		const float f[4] = { bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3]) };
+		float4_to_texel(format, f, raw);
 		return;
 	}
 	uint64_t canonical = make_canonical(half_to_unorm16(halves[3]), half_to_unorm16(halves[0]), half_to_unorm16(halves[1]), half_to_unorm16(halves[2]));
@@ -485,14 +523,14 @@ static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves
 	}
 	flush();
 	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	uint8_t  pixel[8];
+	uint8_t  pixel[16];
 	halves_to_raw(format, pixel, halves);
 	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 }
 
 static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
 {
-	uint8_t  raw[8];
+	uint8_t  raw[16];
 	bb::rhi::format format;
 	if (!fetch_raw(x, y, buffer, raw, format)) {
 		return 0;
@@ -512,7 +550,8 @@ static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, 
 		*alpha = halves[3];
 	}
 	int64_t value;
-	memcpy(&value, raw, sizeof(value));
+	// The formats of CreateTextureEx give the four channels as half floats, as a buffer with the depth 64 stores them.
+	memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves) : static_cast<const void*>(raw), sizeof(value));
 	return value;
 }
 
@@ -559,7 +598,7 @@ void bb_write_pixel_fast64(int32_t x, int32_t y, int32_t buffer, uint32_t red, u
 // Through half floats, which keeps everything that a buffer with the depth 64 has (values above 1 included) and what any depth can show.
 static void copy_one_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination)
 {
-	uint8_t  raw[8];
+	uint8_t  raw[16];
 	bb::rhi::format format;
 	if (fetch_raw(sx, sy, source, raw, format)) {
 		uint16_t halves[4];
@@ -718,8 +757,8 @@ int32_t bb_locked_pixels(int32_t buffer)
 		for (size_t i = 0; is_deep(l->format) && (i < count); i++) {
 			// What a program reads is the Int of the pixel for 30 bits, and the 64 bits (A, R, G, B from the top) for 64.
 			uint64_t canonical = raw_to_canonical(l->format, l->pixels + i * bytes);
-			if (l->format == bb::rhi::format::rgba16f) {
-				memcpy(data + i * 8, l->pixels + i * bytes, 8); // The memory of the buffer: R, G, B, A as half floats.
+			if ((l->format == bb::rhi::format::rgba16f) || is_ex_format(l->format)) {
+				memcpy(data + i * bytes, l->pixels + i * bytes, bytes); // The memory of the buffer: R, G, B, A as half floats, or the channels of a format of CreateTextureEx.
 			} else {
 				int32_t word = canonical_to_int(l->format, canonical);
 				memcpy(data + i * 4, &word, 4);
@@ -746,7 +785,7 @@ int32_t bb_locked_pitch(int32_t buffer)
 }
 
 // 4 is what BlitzPlus calls 32 bits with nothing in the last byte. 5 (A2R10G10B10) and 6 (R16G16B16A16 as half precision floats, the memory of the buffer) are for the buffers that
-// Graphics3D made with the depth 30 and 64.
+// Graphics3D made with the depth 30 and 64. 7 and up are the formats of CreateTextureEx, whose bank is the memory of the buffer as well (see locked_format_codes).
 int32_t bb_locked_format(int32_t buffer)
 {
 	if (!usable(buffer)) {
@@ -755,6 +794,13 @@ int32_t bb_locked_format(int32_t buffer)
 	locked_buffer* l = find_lock(buffer_or_current(buffer));
 	if (!l) {
 		bb_runtime_error("Buffer is not locked");
+	}
+	static const bb::rhi::format locked_format_codes[] = { bb::rhi::format::rgba32f, bb::rhi::format::rg32f, bb::rhi::format::r32f, bb::rhi::format::rg16f, bb::rhi::format::r16f,
+		bb::rhi::format::rg16, bb::rhi::format::r16, bb::rhi::format::rg8, bb::rhi::format::r8 };
+	for (int32_t i = 0; i < int32_t(sizeof(locked_format_codes) / sizeof(locked_format_codes[0])); i++) {
+		if (l->format == locked_format_codes[i]) {
+			return 7 + i;
+		}
 	}
 	return l->format == bb::rhi::format::a2bgr10 ? 5 : (l->format == bb::rhi::format::rgba16f ? 6 : 4);
 }

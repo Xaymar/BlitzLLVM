@@ -39,7 +39,125 @@ namespace bb::gfx {
 	// The bytes a pixel takes in an image that programs read and write as RGBA8: the buffers can be deeper than that.
 	uint32_t pixel_bytes(bb::rhi::format format)
 	{
-		return (format == bb::rhi::format::rgba16f) ? 8 : 4;
+		switch (format) {
+		case bb::rhi::format::rgba16f: return 8;
+		case bb::rhi::format::rgba32f: return 16;
+		case bb::rhi::format::rg32f: return 8;
+		case bb::rhi::format::rg8: return 2;
+		case bb::rhi::format::r8: return 1;
+		case bb::rhi::format::r16f: return 2;
+		case bb::rhi::format::r16: return 2;
+		default: return 4; // RGBA8, R32F, RG16F, RG16, A2B10G10R10 (and the packed 16 bit buffers, which are read as RGBA8).
+		}
+	}
+
+	bool is_ex_format(bb::rhi::format format)
+	{
+		switch (format) {
+		case bb::rhi::format::rgba32f:
+		case bb::rhi::format::rg32f:
+		case bb::rhi::format::r32f:
+		case bb::rhi::format::rg16f:
+		case bb::rhi::format::r16f:
+		case bb::rhi::format::rg16:
+		case bb::rhi::format::r16:
+		case bb::rhi::format::rg8:
+		case bb::rhi::format::r8: return true;
+		default: return false;
+		}
+	}
+
+	bool is_float_format(bb::rhi::format format)
+	{
+		switch (format) {
+		case bb::rhi::format::rgba16f:
+		case bb::rhi::format::rgba32f:
+		case bb::rhi::format::rg32f:
+		case bb::rhi::format::r32f:
+		case bb::rhi::format::rg16f:
+		case bb::rhi::format::r16f: return true;
+		default: return false;
+		}
+	}
+
+	// How many channels a format of is_ex_format has, and how each is stored: 1 = byte from 0 to 1, 2 = 16 bits from 0 to 1, 3 = half float, 4 = float.
+	static void ex_layout(bb::rhi::format format, int& channels, int& kind)
+	{
+		switch (format) {
+		case bb::rhi::format::rgba32f: channels = 4, kind = 4; break;
+		case bb::rhi::format::rg32f: channels = 2, kind = 4; break;
+		case bb::rhi::format::r32f: channels = 1, kind = 4; break;
+		case bb::rhi::format::rg16f: channels = 2, kind = 3; break;
+		case bb::rhi::format::r16f: channels = 1, kind = 3; break;
+		case bb::rhi::format::rg16: channels = 2, kind = 2; break;
+		case bb::rhi::format::r16: channels = 1, kind = 2; break;
+		case bb::rhi::format::rg8: channels = 2, kind = 1; break;
+		case bb::rhi::format::r8: channels = 1, kind = 1; break;
+		default: channels = 4, kind = 1; break;
+		}
+	}
+
+	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4])
+	{
+		int channels, kind;
+		ex_layout(format, channels, kind);
+		rgba[0] = rgba[1] = rgba[2] = 0.0f;
+		rgba[3]                     = 1.0f;
+		for (int c = 0; c < channels; c++) {
+			if (kind == 4) {
+				memcpy(&rgba[c], texel + c * 4, 4);
+			} else if (kind == 3) {
+				uint16_t h;
+				memcpy(&h, texel + c * 2, 2);
+				rgba[c] = bb_half_to_float(h);
+			} else if (kind == 2) {
+				uint16_t v;
+				memcpy(&v, texel + c * 2, 2);
+				rgba[c] = float(v) * (1.0f / 65535.0f);
+			} else {
+				rgba[c] = float(texel[c]) * (1.0f / 255.0f);
+			}
+		}
+	}
+
+	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel)
+	{
+		int channels, kind;
+		ex_layout(format, channels, kind);
+		for (int c = 0; c < channels; c++) {
+			float v = rgba[c];
+			if (kind == 4) {
+				memcpy(texel + c * 4, &v, 4);
+			} else if (kind == 3) {
+				uint16_t h = bb_float_to_half(v);
+				memcpy(texel + c * 2, &h, 2);
+			} else {
+				v = (v > 0.0f) ? ((v < 1.0f) ? v : 1.0f) : 0.0f; // NaN is 0 too.
+				if (kind == 2) {
+					uint16_t u = uint16_t(v * 65535.0f + 0.5f);
+					memcpy(texel + c * 2, &u, 2);
+				} else {
+					texel[c] = uint8_t(v * 255.0f + 0.5f);
+				}
+			}
+		}
+	}
+
+	// A pixel of the formats of CreateTextureEx as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
+	static void ex_to_rgba8(bb::rhi::format format, const uint8_t* texel, uint8_t* rgba)
+	{
+		float f[4];
+		texel_to_float4(format, texel, f);
+		for (int c = 0; c < 4; c++) {
+			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
+			rgba[c] = uint8_t(v * 255.0f + 0.5f);
+		}
+	}
+
+	static void rgba8_to_ex(bb::rhi::format format, const uint8_t* rgba, uint8_t* texel)
+	{
+		const float f[4] = { float(rgba[0]) * (1.0f / 255.0f), float(rgba[1]) * (1.0f / 255.0f), float(rgba[2]) * (1.0f / 255.0f), float(rgba[3]) * (1.0f / 255.0f) };
+		float4_to_texel(format, f, texel);
 	}
 
 	// The buffers of Graphics with a depth of 16, 15 and 12 hold 16 bit words; the order of the fields is the one of the Vulkan format.
@@ -145,6 +263,12 @@ namespace bb::gfx {
 			for (size_t i = 0; i < count * 4; i++) {
 				out[i] = uint8_t((uint32_t(half_to_unorm16(wide[i])) * 255 + 32767) / 65535);
 			}
+		} else if (is_ex_format(img.format)) {
+			const uint8_t* texels = static_cast<const uint8_t*>(mapped);
+			const uint32_t bytes  = pixel_bytes(img.format);
+			for (size_t i = 0; i < count; i++) {
+				ex_to_rgba8(img.format, texels + i * bytes, out + i * 4);
+			}
 		} else {
 			memcpy(out, mapped, count * 4);
 		}
@@ -246,6 +370,12 @@ namespace bb::gfx {
 			uint16_t* wide = static_cast<uint16_t*>(mapped);
 			for (size_t i = 0; i < count * 4; i++) {
 				wide[i] = unorm16_to_half(uint16_t(rgba[i] * 257)); // 255 * 257 = 65535.
+			}
+		} else if (is_ex_format(img.format)) {
+			uint8_t*       texels = static_cast<uint8_t*>(mapped);
+			const uint32_t bytes  = pixel_bytes(img.format);
+			for (size_t i = 0; i < count; i++) {
+				rgba8_to_ex(img.format, rgba + i * 4, texels + i * bytes);
 			}
 		} else {
 			memcpy(mapped, rgba, count * 4);
