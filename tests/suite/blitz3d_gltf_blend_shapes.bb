@@ -47,6 +47,23 @@ Check "The original keeps its own", GetBlendShapeWeight(face, "lift"), 0
 FreeEntity twin
 FreeEntity model
 
+; LoadAnimSeq adds the animation of the weights as a new sequence (#1148), after the one the model has.
+model = LoadAnimMesh("models/gltf_morph.gltf")
+face = FindChild(model, "face")
+Check "LoadAnimSeq gives the second sequence", LoadAnimSeq(model, "models/gltf_morph.gltf"), 1
+Animate model, 1, 0, 1
+SetAnimTime model, 6, 1
+Check "Second sequence, near its start: lift", GetBlendShapeWeight(face, "lift"), 0.1
+Check "Second sequence, near its start: wide", GetBlendShapeWeight(face, "wide"), 0.9
+SetAnimTime model, 30, 1
+Check "Second sequence, halfway: lift", GetBlendShapeWeight(face, "lift"), 0.5
+SetAnimTime model, 60, 1
+Check "Second sequence, end: lift", GetBlendShapeWeight(face, "lift"), 1
+Check "Second sequence, end: wide", GetBlendShapeWeight(face, "wide"), 0
+SetAnimTime model, 60, 0
+Check "The first sequence keeps its last key", GetBlendShapeWeight(face, "lift"), 1
+FreeEntity model
+
 ; LoadMesh keeps the shapes in the one mesh, with the weights of the node.
 flat = LoadMesh("models/gltf_morph.gltf")
 CheckTrue "LoadMesh", flat <> 0

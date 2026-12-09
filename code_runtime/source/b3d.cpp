@@ -1147,7 +1147,7 @@ int32_t bb_entity_ready(int32_t handle)
 }
 
 // LoadAnimSeq entity, file: the animation of a model in a file becomes a new sequence of the entity, for the parts that
-// have the same names. Gives the number of the new sequence, or -1 if the entity has no animation.
+// have the same names, with the weights of their blend shapes by the names of the shapes. Gives the number of the new sequence, or -1 if the entity has no animation.
 int32_t bb_load_anim_seq(int32_t handle, const char* file)
 {
 	if (!get_entity(handle)) {
@@ -1191,6 +1191,17 @@ int32_t bb_load_anim_seq(int32_t handle, const char* file)
 				key4 key = source.rot_keys[j];
 				key.frame += offset;
 				n.rot_keys.push(key);
+			}
+			// The weights of the blend shapes, by the names of the shapes. Like the other keys, a key at the frame where the new
+			// sequence starts goes after the key of the sequence before at that frame, so that neither replaces the other.
+			for (size_t t = 0; t < source.weight_keys.size() && t < source.morph_names.size(); t++) {
+				if (source.weight_keys[t].empty()) {
+					continue;
+				}
+				weight_track& into = weight_track_of(n.weights, source.morph_names[t].c_str());
+				for (key1 const& key : source.weight_keys[t]) {
+					append_weight_key(into, key.frame + offset, key.v);
+				}
 			}
 			break;
 		}

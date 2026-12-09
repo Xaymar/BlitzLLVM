@@ -169,7 +169,9 @@ namespace bb {
 		if (frame >= keys.back().frame) {
 			return keys.back().v;
 		}
-		size_t high = size_t(std::upper_bound(keys.begin(), keys.end(), frame, [](float f, key1 const& k) { return f < k.frame; }) - keys.begin());
+		// The first key that is not before the frame, like the other keys (find_keys): where two sequences meet, the frame belongs to
+		// the one before.
+		size_t high = size_t(std::lower_bound(keys.begin(), keys.end(), frame, [](key1 const& k, float f) { return k.frame < f; }) - keys.begin());
 		key1 const& a    = keys[high - 1];
 		key1 const& b    = keys[high];
 		float       span = b.frame - a.frame;
@@ -203,6 +205,12 @@ namespace bb {
 			at->v = value;
 			return;
 		}
+		track.keys.insert(at, key1 { frame, value });
+	}
+
+	void append_weight_key(weight_track& track, float frame, float value)
+	{
+		auto at = std::upper_bound(track.keys.begin(), track.keys.end(), frame, [](float f, key1 const& k) { return f < k.frame; });
 		track.keys.insert(at, key1 { frame, value });
 	}
 
@@ -1191,7 +1199,7 @@ namespace {
 			weight_track const& from = keys.weights->tracks[t];
 			weight_track&       into = weight_track_of(n.weights, from.name.c_str());
 			for (key1 k : from.keys) {
-				set_weight_key(into, k.frame + offset, k.v);
+				append_weight_key(into, k.frame + offset, k.v);
 			}
 		}
 		destroy_pending_keys(e->pending_keys);
