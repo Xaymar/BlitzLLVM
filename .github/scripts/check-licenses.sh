@@ -28,6 +28,7 @@ required=(
 	stb/LICENSE
 	cgltf/LICENSE
 	VulkanMemoryAllocator/LICENSE.txt
+	volk/LICENSE.md
 	zlib-ng/LICENSE.md
 	zstd/LICENSE
 	lz4/LICENSE

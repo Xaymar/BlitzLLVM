@@ -29,11 +29,6 @@
 #include <iterator>
 #include <vector>
 
-#define BB_VK_DEFINE(name) PFN_##name name;
-BB_VK_GLOBAL(BB_VK_DEFINE)
-BB_VK_INSTANCE(BB_VK_DEFINE)
-BB_VK_DEVICE(BB_VK_DEFINE)
-
 #include "environment.h"
 
 using namespace bb::gfx;
@@ -1119,8 +1114,9 @@ namespace bb::gfx {
 	}
 	} // namespace vulkan
 
-	// Loads the Vulkan library and the functions that need no instance. Null without a Vulkan driver.
-	PFN_vkGetInstanceProcAddr load_vulkan()
+	// Loads the Vulkan library and the functions that need no instance. False without a Vulkan driver. SDL loads the library (it knows
+	// where to look, and SDL_VULKAN_LIBRARY picks another one); volk takes its vkGetInstanceProcAddr and loads every other function.
+	bool load_vulkan()
 	{
 		bool loaded = false;
 #ifdef __APPLE__
@@ -1139,15 +1135,14 @@ namespace bb::gfx {
 		}
 #endif
 		if (!loaded && !SDL_Vulkan_LoadLibrary(nullptr)) {
-			return nullptr;
+			return false;
 		}
 		auto get_instance_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
 		if (!get_instance_proc) {
-			return nullptr;
+			return false;
 		}
-#define BB_VK_LOAD_GLOBAL(name) name = reinterpret_cast<PFN_##name>(get_instance_proc(VK_NULL_HANDLE, #name));
-		BB_VK_GLOBAL(BB_VK_LOAD_GLOBAL)
-		return get_instance_proc;
+		volkInitializeCustom(get_instance_proc);
+		return vkCreateInstance != nullptr;
 	}
 
 	VkResult make_instance(VkInstance& instance)
@@ -1270,14 +1265,12 @@ namespace bb::gfx {
 			strcpy(gpus[0].name, "Default");
 			gpu_total = 1;
 		};
-		PFN_vkGetInstanceProcAddr get_instance_proc = nullptr;
-		VkInstance                instance          = VK_NULL_HANDLE;
-		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !bb::wnd::init(SDL_INIT_VIDEO) || !(get_instance_proc = load_vulkan()) || (make_instance(instance) != VK_SUCCESS)) {
+		VkInstance instance = VK_NULL_HANDLE;
+		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !bb::wnd::init(SDL_INIT_VIDEO) || !load_vulkan() || (make_instance(instance) != VK_SUCCESS)) {
 			none();
 			return;
 		}
-#define BB_VK_LOAD_INSTANCE(name) name = reinterpret_cast<PFN_##name>(get_instance_proc(instance, #name));
-		BB_VK_INSTANCE(BB_VK_LOAD_INSTANCE)
+		volkLoadInstanceOnly(instance);
 
 		uint32_t         count = 0;
 		VkPhysicalDevice devices[max_gpus];
@@ -1358,22 +1351,16 @@ namespace bb::gfx {
 		return -1;
 	}
 
-	namespace {
-		PFN_vkGetInstanceProcAddr instance_proc = nullptr; // Of the instance that create_instance made, which the allocator needs.
-	} // namespace
-
 	void create_instance()
 	{
 		list_gpus();
-		instance_proc = load_vulkan();
-		if (!instance_proc) {
+		if (!load_vulkan()) {
 			fail("No Vulkan driver found.");
 		}
 		check(make_instance(vkd.instance), "vkCreateInstance (is Vulkan 1.3 installed?)");
-
-#undef BB_VK_LOAD_INSTANCE
-#define BB_VK_LOAD_INSTANCE(name) name = reinterpret_cast<PFN_##name>(instance_proc(vkd.instance, #name));
-		BB_VK_INSTANCE(BB_VK_LOAD_INSTANCE)
+		// Only the instance's functions: those of the device come from the device itself (create_device), so that they skip the loader's
+		// dispatch, and until then none of them can be called by mistake through the loader.
+		volkLoadInstanceOnly(vkd.instance);
 	}
 
 	void create_device(VkSurfaceKHR present_to)
@@ -1594,13 +1581,12 @@ namespace bb::gfx {
 		check(vkCreateDevice(vkd.physical, &device_info, nullptr, &vkd.device), "vkCreateDevice");
 		devices_made++;
 
-#define BB_VK_LOAD_DEVICE(name) name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(vkd.device, #name));
-		BB_VK_DEVICE(BB_VK_LOAD_DEVICE)
+		volkLoadDevice(vkd.device);
 		for (uint32_t i = 0; i < g.queue_count; i++) {
 			vkGetDeviceQueue(vkd.device, g.family, i, &vkd.queues[i]);
 		}
 		vkd.queue = vkd.queues[0];
-		create_allocator(instance_proc);
+		create_allocator();
 
 		VkCommandPoolCreateInfo pool_info = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 		pool_info.flags                   = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;

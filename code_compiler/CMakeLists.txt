@@ -221,7 +221,7 @@ if(MINGW)
 endif()
 # The licenses of BlitzLLVM and of every bundled dependency that ends up in the program (the ones of the system's libraries are
 # shipped by their packages): <licenses>/BlitzLLVM, SDL3, SDL3_image, SDL3_mixer
-# Vulkan-Headers, stb_truetype, cgltf and VulkanMemoryAllocator. SDL_image and SDL_mixer install their own license and those of the codecs they were built with (libwebp,
+# Vulkan-Headers, stb_truetype, cgltf, VulkanMemoryAllocator and volk. SDL_image and SDL_mixer install their own license and those of the codecs they were built with (libwebp,
 # libjxl, libavif, dav1d, ...), which are taken from their install directories. The others are taken from their sources.
 function(blitz_install_licenses DESTINATION)
 	set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -239,6 +239,7 @@ function(blitz_install_licenses DESTINATION)
 	install(FILES "${_ROOT}/third_party/glslang/LICENSE.txt" DESTINATION "${DESTINATION}/glslang" ${ARGN})
 	install(DIRECTORY "${_ROOT}/third_party/glslang/LICENSES/" DESTINATION "${DESTINATION}/glslang/LICENSES" ${ARGN})
 	install(FILES "${_ROOT}/third_party/VulkanMemoryAllocator/LICENSE.txt" DESTINATION "${DESTINATION}/VulkanMemoryAllocator" ${ARGN})
+	install(FILES "${_ROOT}/third_party/volk/LICENSE.md" DESTINATION "${DESTINATION}/volk" ${ARGN})
 	# The shaders and lookup textures of AntiAlias (tools/generate_smaa.py).
 	install(FILES "${_ROOT}/code_runtime/shaders/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
 	# Courier Prime, which the built-in font of the runtime is rendered from (font8x13.inc).
