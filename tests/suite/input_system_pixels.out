@@ -1,0 +1,5 @@
+input_devices_pixels: 37 checks passed.
+input_device_state_pixels: 47 checks passed.
+input_device_changed_pixels: 31 checks passed.
+input_scancodes_pixels: 47 checks passed.
+input_system_pixels: 162 checks passed.
