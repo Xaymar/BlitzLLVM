@@ -226,19 +226,24 @@ float2 bb_texture_coordinates(float2 first_uv, float2 second_uv, float4 uv_place
 	float cosine = extra.z + 1.0;
 	chosen       = float2(cosine * chosen.x + sine * chosen.y, cosine * chosen.y - sine * chosen.x);
 	float2 plain = chosen * uv_place.xy + uv_place.zw;
-	// Environment maps make their own coordinates, as the fixed function pipeline of the original does.
-	float3 normal_camera = bb_to_camera(n);
-	float2 sphere        = float2(0.5 * normal_camera.x + 0.5, 0.5 - 0.5 * normal_camera.y);
-	float  is_sphere     = step(0.5, texgen.x) * (1.0 - step(1.5, texgen.x));
-	float  is_cube       = step(1.5, texgen.x);
-	float3 incident_raw  = world - eye;
-	float3 incident      = incident_raw * (1.0 / max(length(incident_raw), 1e-4));
-	float3 reflection    = incident - n * (2.0 * dot(n, incident));
-	float3 direction     = reflection + (n - reflection) * step(1.5, texgen.y);
-	direction            = direction + (incident_raw - direction) * step(2.5, texgen.y);
-	direction            = direction + (bb_to_camera(direction) - direction) * texgen.z;
-	look                 = float4(direction, texgen.w * is_cube);
-	return plain + (sphere - plain) * is_sphere;
+	look         = float4(0.0, 0.0, 0.0, 0.0);
+	// Environment maps make their own coordinates, as the fixed function pipeline of the original does. Most textures are none, and
+	// texgen is the same for the whole draw, so the pixels of plain textures skip all of it.
+	if (texgen.x < 0.5) {
+		return plain;
+	}
+	if (texgen.x < 1.5) {
+		float3 normal_camera = bb_to_camera(n);
+		return float2(0.5 * normal_camera.x + 0.5, 0.5 - 0.5 * normal_camera.y);
+	}
+	float3 incident_raw = world - eye;
+	float3 incident     = incident_raw * (1.0 / max(length(incident_raw), 1e-4));
+	float3 reflection   = incident - n * (2.0 * dot(n, incident));
+	float3 direction    = reflection + (n - reflection) * step(1.5, texgen.y);
+	direction           = direction + (incident_raw - direction) * step(2.5, texgen.y);
+	direction           = direction + (bb_to_camera(direction) - direction) * texgen.z;
+	look                = float4(direction, texgen.w);
+	return plain;
 }
 
 // A cube map is a sheet of three columns and two rows of faces, in the order of SetCubeFace: -X, +Z, +X, -Z, +Y, -Y. Where look (a
@@ -246,8 +251,10 @@ float2 bb_texture_coordinates(float2 first_uv, float2 second_uv, float4 uv_place
 // face is the one the biggest axis of the direction points to, which gives the same pictures that a cube texture would.
 float2 bb_cube_sheet_uv(float2 uv, float4 look)
 {
-	float  inset   = look.w;
-	float  is_cube = step(1e-6, inset);
+	float inset = look.w;
+	if (inset < 1e-6) {
+		return uv;
+	}
 	float3 a       = abs(look.xyz);
 	float  x_major = step(a.y, a.x) * step(a.z, a.x);
 	float  y_major = (1.0 - x_major) * step(a.z, a.y);
@@ -263,7 +270,7 @@ float2 bb_cube_sheet_uv(float2 uv, float4 look)
 	float  row      = step(3.0, face);
 	float  column   = face - 3.0 * row;
 	float2 sheet    = float2((column + s_face) / 3.0, (row + t_face) / 2.0);
-	return uv + (sheet - uv) * is_cube;
+	return sheet;
 }
 
 #ifdef BB_USER
