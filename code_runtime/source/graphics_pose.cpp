@@ -25,7 +25,7 @@
 // by posing, the rest poses and frames the first time). Each block has a binding group for each frame slot, which binds the two.
 //
 // When a surface was changed in another way than by posing (VertexColor, a new vertex, ...), its vertices are copied again; see
-// track_pose in scene.hpp, which tells the two apart. BLITZLLVM_GPU_POSING=0 poses for drawing on the CPU only, as before.
+// track_pose in scene.hpp, which tells the two apart.
 
 #include "graphics_internal.hpp"
 #include "animation_internal.hpp"
@@ -90,12 +90,6 @@ namespace bb::gfx {
 		rhi::pipeline_layout                                           layout;
 		rhi::pipeline                                                  skin_pipeline, md2_pipeline;
 		rhi::shader                                                    skin_shader, md2_shader;
-
-		bool enabled()
-		{
-			static const bool on = bb_env_bool("BLITZLLVM_GPU_POSING", 1) != 0;
-			return on;
-		}
 
 		uint64_t aligned(uint64_t bytes)
 		{
@@ -311,9 +305,6 @@ namespace bb::gfx {
 
 	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out)
 	{
-		if (!enabled()) {
-			return false;
-		}
 		// What poses the surface, and whether the GPU can do it the way the CPU did.
 		bb::skin_data* sk  = s.skin;
 		bb::md2_pose   md2 = {};
