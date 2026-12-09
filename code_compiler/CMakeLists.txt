@@ -98,22 +98,16 @@ else()
 	set(BLITZRT_ARCH_DIR "/${_ARCH}")
 endif()
 
-# The runtime library has to live next to the compiler, which links it into every program it produces. The copy is its own step that
-# depends on the files it copies, so a build that only changes the runtime (or one of its inline sources) still updates the copy, which a
-# step after linking the compiler would skip. The stamp stands for the copied files, whose folder (that of the compiler) can not be named
-# in an OUTPUT.
-set(_RUNTIME_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_runtime$<CONFIG>.stamp")
-add_custom_command(OUTPUT "${_RUNTIME_STAMP}"
-	COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime${BLITZRT_ARCH_DIR}"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime${BLITZRT_ARCH_DIR}/"
-	COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/inline"
-	COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BLITZRT_INLINE_FILES} "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/inline/"
-	COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_STAMP}"
+# The runtime library has to live next to the compiler, which links it into every program it produces. It is installed there by its own
+# step (cmake/build_install.cmake, component build_runtime) that depends on the files it installs, so a build that only changes the runtime
+# (or one of its inline sources) still updates it, which a step after linking the compiler would skip.
+include(build_install)
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
+	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
+install(FILES ${BLITZRT_INLINE_FILES} DESTINATION runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
+blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS blitzrt blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
-	COMMENT "Copying the runtime next to blitzcc"
-	VERBATIM
-)
-add_custom_target(${PROJECT_NAME}_runtime ALL DEPENDS "${_RUNTIME_STAMP}")
+	COMMENT "Installing the runtime next to blitzcc")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
 # All of the runtime as source, for the cached whole-program optimization of blitzcc (docs/Runtime-LTO.md): the sources of blitzrt, the
