@@ -752,8 +752,10 @@ namespace bb::gfx {
 		static const float factors[6][5] = { { 1, 0, 1, 0, 0 }, { 1, 0, 1, -1, 0 }, { 0, 1, 0, 0, 0 }, { 1, 0, 1, 0, 0 }, { 0, 1, 0, 0, 1 }, { 0, 1, 0, 0, 0 } };
 		// A target of half precision floats keeps colors below 0 (negative lights) and above 1, so nothing limits them for it: the limits
 		// are constants of the vertex shader (0 and 1) and of the fragment shader (6 and 7), and the largest half float for such a target.
-		const bool  wide    = (color_format == bb::rhi::format::rgba16f);
-		const vector2 limits = { wide ? -65504.0f : 0.0f, wide ? 65504.0f : 1.0f };
+		// The float targets of CreateTextureEx are not limited either: half floats to the largest half float, floats of 32 bits to a large float.
+		const bool    wide   = is_float_format(color_format);
+		const float   most   = ((color_format == bb::rhi::format::rgba16f) || (color_format == bb::rhi::format::rg16f) || (color_format == bb::rhi::format::r16f)) ? 65504.0f : 1.0e30f;
+		const vector2 limits = { wide ? -most : 0.0f, wide ? most : 1.0f };
 		// Only a target of 8 bits per color or less is dithered here (the packed buffers of 16, 15 and 12 bits by a step of their own, see below):
 		// deeper buffers keep what the shader makes, and the picture that is shown dithers when it turns them into 8 bits (see apply_gamma).
 		k.dither = dither_pipelines() && ((color_format == bb::rhi::format::rgba8) || packed_layout_of(color_format));
