@@ -66,10 +66,37 @@ Without a fragment function, the built-in fragment shader runs as it is.
 - Defines: [LoadShader](LoadShader) and [CreateShader](CreateShader) take `"NAME=value;OTHER"`, which the code sees as `#define`s, so that one file can be several shaders.
 - `BB_VERTEX` and `BB_FRAGMENT`: the code is compiled once for the vertex stage and once for the fragment stage, with one of them defined. A function that only works in one stage (one with `ddx`, `ddy` or `discard`) goes inside `#ifdef BB_FRAGMENT`.
 
+## Parameters and shader instances
+
+A shader lists the values the program can set in `BB_PARAMETERS`, and reads them with `bb_param(name)` in both functions:
+
+```hlsl
+BB_PARAMETERS(P)
+    P(float4, tint)
+    P(float,  height)
+BB_END_PARAMETERS
+
+void bb_user_vertex(inout BB_VertexData v)
+{
+    v.position.y = v.position.y + sin(bb_time() * 2.0 + v.position.x) * bb_param(height);
+}
+
+float4 bb_user_fragment(BB_FragmentData f)
+{
+    return bb_default_fragment(f) * bb_param(tint);
+}
+```
+
+The types are `float`, `float2`, `float3`, `float4`, `int`, `int2`, `int3`, `int4` and `float4x4`. Each starts on 16 bytes, and a `float4x4` takes 64; a shader has room for 256 bytes (for example 16 `float4` or 4 matrices). A list that is wrong (an unknown type, a name twice, too many bytes) makes the shader fail like a mistake in the code, with the reason in [ShaderError$](ShaderError).
+
+[SetShaderFloat](SetShaderFloat), [SetShaderInt](SetShaderInt), [SetShaderVector](SetShaderVector) and [SetShaderMatrix](SetShaderMatrix) on the shader set its defaults; everything starts at 0. A **shader instance** ([CreateShaderInstance](CreateShaderInstance)) is one use of a shader with values of its own: the same commands on the instance set its values, and whatever it has not set follows the shader. Give instances to entities and brushes like shaders. Ten trees with ten strengths of wind are one shader and ten instances, and they are still drawn together. [ClearShaderParameter](ClearShaderParameter) gives a parameter of an instance back to the shader's default, [CopyShaderInstance](CopyShaderInstance) copies one, [FreeShaderInstance](FreeShaderInstance) frees one (what still has it draws with the shader's defaults), and [GetShaderFloat](GetShaderFloat) and [GetShaderInt](GetShaderInt) read the values back.
+
+A matrix is set a row at a time, the rows that `BB_MUL(m, v)` uses: value i of the result is the dot product of row i and `v`.
+
 ## When a shader is compiled
 
 The shader is compiled when it is made, so a mistake shows at once: [ShaderError$](ShaderError) has the messages of the compiler, with the lines of the shader's own code. In a debug build that is a runtime error. The versions for other settings (order-independent transparency, texture layers, blend modes, wireframe) are compiled the first time something is drawn with them, and kept in the shader cache, so the next start of the program is quick. [PreloadShader](PreloadShader) `shader` makes them before that, for example on a loading screen, so the first frames do not stutter: the versions of the current settings, and with `all` 1 also those of the other kinds of order-independent transparency.
 
 ## Not there yet
 
-Parameters per shader and per use (shader instances), textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
+Textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
