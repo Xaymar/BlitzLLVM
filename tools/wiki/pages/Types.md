@@ -32,7 +32,7 @@ A number type with a size behind it is a vector or a matrix, such as `FloatVecto
 
 Write the type as a short form behind the name (`Count%`, `Total#`) or as a long form behind a colon (`Count:UInt`, `Function Now:ULong()`). The long form is preferred, and the `short-type-notation` warning (level 3) can point out the short one.
 
-A function with the name of a type converts to it: `Byte(x)`, `UInt(x)` and `Double(x)`, next to `Int`, `Float` and `Str` of the originals. An `Int` assigned to a `Float`, or the other way around, is converted for you.
+A function with the name of a type converts to it: `Byte(x)`, `UInt(x)` and `Double(x)`, next to `Int`, `Float` and `Str` of the originals. The sized names work too: `Int8(x)`, `UInt32(x)`, `Float64(x)` and the others of the table, also `SatInt8(x)` to `SatUInt64(x)`. An `Int` assigned to a `Float`, or the other way around, is converted for you.
 
 The tables of built-in functions in the compiler use the same types for parameters and return values (`b B h H i I l u x f d s`), not just `i f s`. The section language_types of `tests/suite/language_checks.bb` checks the combinations.
 
