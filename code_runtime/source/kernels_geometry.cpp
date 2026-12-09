@@ -305,6 +305,28 @@ namespace bb {
 		}
 	}
 	static const bb::kernel<void(matrix4x4*, matrix4x4 const*, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
+#elif BB_KERNEL_NEON_HAND
+	// NEON (#988): one column of r per register, each number of it taken by lane (vmulq_laneq_f32 then vaddq_f32, never vmlaq_f32 or
+	// vfmaq_laneq_f32, which fuse on arm64), in the same order as operator*.
+	static void multiply_matrices_neon(matrix4x4* out, matrix4x4 const* left, const matrix4x4* right, uint32_t count)
+	{
+		const float*      l  = left->values;
+		const float32x4_t l0 = vld1q_f32(l), l1 = vld1q_f32(l + 4), l2 = vld1q_f32(l + 8), l3 = vld1q_f32(l + 12);
+		for (uint32_t i = 0; i < count; i++) {
+			const float* r = right[i].values;
+			float*       o = out[i].values;
+			for (int c = 0; c < 4; c++) {
+				const float32x4_t rc  = vld1q_f32(r + c * 4);
+				float32x4_t       sum = vdupq_n_f32(0.0f);
+				sum                   = vaddq_f32(sum, vmulq_laneq_f32(l0, rc, 0));
+				sum                   = vaddq_f32(sum, vmulq_laneq_f32(l1, rc, 1));
+				sum                   = vaddq_f32(sum, vmulq_laneq_f32(l2, rc, 2));
+				sum                   = vaddq_f32(sum, vmulq_laneq_f32(l3, rc, 3));
+				vst1q_f32(o + c * 4, sum);
+			}
+		}
+	}
+	static const bb::kernel<void(matrix4x4*, matrix4x4 const*, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &multiply_matrices_neon);
 #else
 	static const bb::kernel<void(matrix4x4*, matrix4x4 const*, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
