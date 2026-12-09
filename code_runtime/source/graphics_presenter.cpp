@@ -184,11 +184,8 @@ namespace bb::gfx {
 				}
 				// SetGraphicsRefreshRate: absolute deadlines, one period of the limit apart, waited for before the present (a present can
 				// block until the display takes it, which would be time spent after the deadline). Far behind (a pause, a load): starts over,
-				// instead of rushing to catch up. A swapchain with timing asks for no time of its own: a time relative to the last present
-				// gave 47.9 for a limit of 60 and 71.9 for 20 on a 144 Hz display (Irkela), which looks like a rounding to whole refreshes.
-				const bool timing = p.s->chain.timing;
-				float      limit  = bb_get_graphics_refresh_rate();
-				p.wp.target_ns    = 0;
+				// instead of rushing to catch up.
+				float limit = bb_get_graphics_refresh_rate();
 				if (limit > 0.0f) {
 					uint64_t period = uint64_t(1000000000.0 / double(limit));
 					uint64_t now    = SDL_GetTicksNS();
@@ -225,7 +222,7 @@ namespace bb::gfx {
 					// Pacing, outside of every lock: the next picture goes out one refresh after this one was shown. With present_wait, that
 					// is when the display has it; without, when the timer says the display should. A handover that waits returns after this.
 					bool ok = (shown.presented == bb::rhi::present_status::ok) || (shown.presented == bb::rhi::present_status::suboptimal);
-					if (!timing && !(ok && bb::rhi::wait_present(p.wp, p.s->chain, 1000000000ull))) { // A second: a hidden window may never show it.
+					if (!(ok && bb::rhi::wait_present(p.wp, p.s->chain, 1000000000ull))) { // A second: a hidden window may never show it.
 						uint64_t now = SDL_GetTicksNS();
 						if (p.next_show_ns > now) {
 							SDL_DelayNS(p.next_show_ns - now);
