@@ -78,7 +78,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`, `Acquire`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -362,7 +362,8 @@ Where strong references come from:
   `Next` continues from it as today.
 - The arguments of `CreateThread` are strong for the thread's lifetime, so the object a thread was started for stays alive until the
   thread ends.
-- A program can take one for a block of code: `Hold obj ... End Hold` (name open, question 11). Inside the block, `obj` cannot be
+- A program takes one for a block of code: `Acquire obj ... End Acquire` (a block only, no strong variables; Xaymar, 9 Dec). The
+  name is `Acquire` rather than `Hold`, because the runtime already calls weak references "holders" (`bb_object_hold`). Inside the block, `obj` cannot be
   deleted by anyone; a `Delete obj` in another thread waits for the block to end, and a `Delete obj` inside the block itself is deferred
   to its end.
 
@@ -498,7 +499,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
    `functions.txt`.
 6. `Thread` functions, `CreateThread`/`WaitThread`/`FreeThread`, per-thread random numbers; fine-grained locks and sending to the window
    thread, so every command works on every thread.
-7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Hold ... End Hold`,
+7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Acquire ... End Acquire`,
    type list locks, atomic string stores.
 8. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
@@ -524,5 +525,5 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
    `Dim` being gone from functions.
 10. ~~Pointer type spelling~~: `Pointer<T>` only, with explicit type names, no short forms (Xaymar, 9 Dec).
-11. **Taking a strong reference in code:** a block `Hold obj ... End Hold`, a variable kind (`Local Strong a.Item`), or both? The block
-    is harder to misuse (it cannot be forgotten), a variable can live longer than a block.
+11. ~~Taking a strong reference in code~~: only the block `Acquire obj ... End Acquire` (Xaymar, 9 Dec). It ends on every way out
+    (`Return`, `Exit`, a runtime error), like `Lock ... End Lock`, so it cannot be forgotten.
