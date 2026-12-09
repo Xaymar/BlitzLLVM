@@ -323,9 +323,7 @@ const char* bb_upper(const char* s)
 {
 	size_t len = bb_slen(s);
 	char*  r   = bb_copy(bb_s(s), len);
-	for (size_t i = 0; i < len; i++) {
-		r[i] = (char)toupper((unsigned char)r[i]);
-	}
+	bb_kernel_ascii_case(r, r, len, 1);
 	return r;
 }
 
@@ -333,9 +331,7 @@ const char* bb_lower(const char* s)
 {
 	size_t len = bb_slen(s);
 	char*  r   = bb_copy(bb_s(s), len);
-	for (size_t i = 0; i < len; i++) {
-		r[i] = (char)tolower((unsigned char)r[i]);
-	}
+	bb_kernel_ascii_case(r, r, len, 0);
 	return r;
 }
 #else
@@ -346,17 +342,12 @@ static const char* bb_case_map(const char* s, int upper)
 {
 	const char* text = bb_s(s);
 	size_t      len  = bb_slen(s);
-	size_t      i    = 0;
-	while ((i < len) && !((unsigned char)text[i] & 0x80)) {
-		i++;
+	// ASCII text (most of it) is changed 16 or 32 bytes at once, and the same pass tells whether it was ASCII.
+	char* ascii = bb_copy(text, len);
+	if (bb_kernel_ascii_case(ascii, ascii, len, upper)) {
+		return bb_set_ascii(ascii);
 	}
-	if (i == len) {
-		char* r = bb_copy(text, len);
-		for (i = 0; i < len; i++) {
-			r[i] = (char)(upper ? toupper((unsigned char)r[i]) : tolower((unsigned char)r[i]));
-		}
-		return bb_set_ascii(r);
-	}
+	bb_str_free(ascii);
 	char*  buffer = (char*)bb_malloc_or_fail(len + len / 2 + 4);
 	size_t n      = 0;
 	for (size_t at = 0; at < len;) {

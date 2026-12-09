@@ -21,8 +21,10 @@
 #endif
 #if defined(_MSC_VER) && !defined(__clang__)
 #define BB_TARGET(x)
+#define BB_INLINE static __forceinline
 #else
 #define BB_TARGET(x) __attribute__((target(x)))
+#define BB_INLINE static inline __attribute__((always_inline))
 #endif
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define BB_KERNEL_ARM 1
@@ -224,6 +226,113 @@ static size_t find_neon(const char* text, size_t length, const char* find, size_
 }
 #endif
 
+// Upper and Lower of ASCII text: only the letters a to z (A to Z) change, every other byte is copied, like toupper and tolower of the C
+// locale. The answer is whether all bytes were ASCII (below 0x80), so that Upper and Lower learn that in the same pass. The SIMD versions
+// find the letters with one range compare (the bytes minus 'a' are below 26) and add or subtract 32 there.
+static int ascii_case_scalar(char* dst, const char* src, size_t count, int upper)
+{
+	const unsigned char from = upper ? 'a' : 'A';
+	unsigned char       all  = 0;
+	for (size_t i = 0; i < count; i++) {
+		unsigned char c = (unsigned char)src[i];
+		all |= c;
+		dst[i] = (char)(((unsigned char)(c - from) < 26) ? (upper ? c - 32 : c + 32) : c);
+	}
+	return !(all & 0x80);
+}
+
+#if defined(BB_KERNEL_X86) || defined(BB_KERNEL_ARM)
+// 8 bytes in a 64-bit number at once, for the ends that are too short for a vector: a byte has its top bit set in at_least when it is
+// from or more, in past when it is past the last letter (both of its low 7 bits, so that no carry reaches the next byte), and the letters
+// are the ASCII bytes with the first and without the second. Their bit 5 (32) is flipped.
+static inline uint64_t ascii_case_8(uint64_t x, int upper)
+{
+	const uint64_t ones     = 0x0101010101010101ull;
+	const uint64_t low7     = x & (0x7F * ones);
+	const uint64_t at_least = low7 + (0x80 - (upper ? 'a' : 'A')) * ones;
+	const uint64_t past     = low7 + (0x80 - (upper ? 'z' : 'Z') - 1) * ones;
+	const uint64_t letters  = at_least & ~past & ~x & (0x80 * ones);
+	return x ^ (letters >> 2);
+}
+
+// The last count bytes (fewer than 16): two 8-byte pieces that may overlap, or one byte at a time below 8. Changing a byte that was
+// changed already in place gives the same byte, so the overlap does no harm.
+static inline int ascii_case_tail(char* dst, const char* src, size_t count, int upper)
+{
+	if (count < 8) {
+		return ascii_case_scalar(dst, src, count, upper);
+	}
+	uint64_t a, b;
+	memcpy(&a, src, 8);
+	memcpy(&b, src + count - 8, 8);
+	uint64_t ca = ascii_case_8(a, upper), cb = ascii_case_8(b, upper);
+	memcpy(dst, &ca, 8);
+	memcpy(dst + count - 8, &cb, 8);
+	return !((a | b) & 0x8080808080808080ull);
+}
+#endif
+
+#ifdef BB_KERNEL_X86
+// Only SSE2, the version of the lowest tier above the scalar one (see find_sse2). Inlined into the AVX2 version for its end too, where a
+// call would cost short texts more than the work.
+BB_INLINE int ascii_case_sse2_body(char* dst, const char* src, size_t count, int upper)
+{
+	// Signed compares only: the bytes minus (from + 128) are below -128 + 26 exactly for the letters.
+	const __m128i shift = _mm_set1_epi8((char)((upper ? 'a' : 'A') + 128));
+	const __m128i below = _mm_set1_epi8((char)(-128 + 26));
+	const __m128i step  = _mm_set1_epi8(upper ? -32 : 32);
+	__m128i       all   = _mm_setzero_si128();
+	size_t        i     = 0;
+	for (; i + 16 <= count; i += 16) {
+		__m128i v      = _mm_loadu_si128((const __m128i*)(src + i));
+		__m128i letter = _mm_cmplt_epi8(_mm_sub_epi8(v, shift), below);
+		all            = _mm_or_si128(all, v);
+		_mm_storeu_si128((__m128i*)(dst + i), _mm_add_epi8(v, _mm_and_si128(letter, step)));
+	}
+	return ascii_case_tail(dst + i, src + i, count - i, upper) & !_mm_movemask_epi8(all);
+}
+
+static int ascii_case_sse2(char* dst, const char* src, size_t count, int upper)
+{
+	return ascii_case_sse2_body(dst, src, count, upper);
+}
+
+BB_TARGET("avx2")
+static int ascii_case_avx2(char* dst, const char* src, size_t count, int upper)
+{
+	const __m256i shift = _mm256_set1_epi8((char)((upper ? 'a' : 'A') + 128));
+	const __m256i below = _mm256_set1_epi8((char)(-128 + 26));
+	const __m256i step  = _mm256_set1_epi8(upper ? -32 : 32);
+	__m256i       all   = _mm256_setzero_si256();
+	size_t        i     = 0;
+	for (; i + 32 <= count; i += 32) {
+		__m256i v      = _mm256_loadu_si256((const __m256i*)(src + i));
+		__m256i letter = _mm256_cmpgt_epi8(below, _mm256_sub_epi8(v, shift));
+		all            = _mm256_or_si256(all, v);
+		_mm256_storeu_si256((__m256i*)(dst + i), _mm256_add_epi8(v, _mm256_and_si256(letter, step)));
+	}
+	return ascii_case_sse2_body(dst + i, src + i, count - i, upper) & !_mm256_movemask_epi8(all);
+}
+#endif
+
+#ifdef BB_KERNEL_ARM
+static int ascii_case_neon(char* dst, const char* src, size_t count, int upper)
+{
+	const uint8x16_t from = vdupq_n_u8(upper ? 'a' : 'A');
+	const uint8x16_t span = vdupq_n_u8(26);
+	const uint8x16_t step = vdupq_n_u8(upper ? (uint8_t)-32 : 32);
+	uint8x16_t       all  = vdupq_n_u8(0);
+	size_t           i    = 0;
+	for (; i + 16 <= count; i += 16) {
+		uint8x16_t v      = vld1q_u8((const uint8_t*)src + i);
+		uint8x16_t letter = vcltq_u8(vsubq_u8(v, from), span);
+		all               = vorrq_u8(all, v);
+		vst1q_u8((uint8_t*)dst + i, vaddq_u8(v, vandq_u8(letter, step)));
+	}
+	return ascii_case_tail(dst + i, src + i, count - i, upper) & !(vmaxvq_u8(all) & 0x80);
+}
+#endif
+
 typedef void (*swap_rb_fn)(uint8_t*, const uint8_t*, size_t, int);
 
 uint32_t bb_kernel_tiers(void)
@@ -342,4 +451,38 @@ size_t bb_kernel_find(const char* text, size_t length, const char* find, size_t 
 size_t bb_kernel_find_with(int tier, const char* text, size_t length, const char* find, size_t find_length)
 {
 	return find_for(bb_kernel_resolve(FIND_MADE, tier))(text, length, find, find_length);
+}
+
+typedef int (*ascii_case_fn)(char*, const char*, size_t, int);
+
+#define ASCII_CASE_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSSE3) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
+
+static ascii_case_fn ascii_case_for(int tier)
+{
+	switch (tier) {
+#ifdef BB_KERNEL_X86
+	case BB_KERNEL_SSSE3: return ascii_case_sse2;
+	case BB_KERNEL_AVX2: return ascii_case_avx2;
+#endif
+#ifdef BB_KERNEL_ARM
+	case BB_KERNEL_NEON: return ascii_case_neon;
+#endif
+	default: return ascii_case_scalar;
+	}
+}
+
+int bb_kernel_ascii_case(char* dst, const char* src, size_t count, int upper)
+{
+	static ascii_case_fn chosen = NULL;
+	ascii_case_fn        fn     = chosen;
+	if (!fn) {
+		fn     = ascii_case_for(bb_kernel_resolve(ASCII_CASE_MADE, -1));
+		chosen = fn;
+	}
+	return fn(dst, src, count, upper);
+}
+
+int bb_kernel_ascii_case_with(int tier, char* dst, const char* src, size_t count, int upper)
+{
+	return ascii_case_for(bb_kernel_resolve(ASCII_CASE_MADE, tier))(dst, src, count, upper);
 }

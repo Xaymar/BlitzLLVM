@@ -15,6 +15,7 @@
 // Run as `kernels_test`; ctest sets BLITZLLVM_CPU, which limits the versions that bb_kernel_tiers reports.
 #include "cpu.h"
 #include "kernels.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,6 +111,46 @@ static void test_find(int tier)
 	}
 }
 
+// bb_kernel_ascii_case against toupper/tolower of the C locale: every byte value, lengths around the vector widths, every offset, in
+// place and from another buffer, and whether it answers that all bytes were ASCII.
+static void test_ascii_case(int tier)
+{
+	enum { MAX = 80 };
+	static char source[MAX + 64], expected[MAX + 64], actual[MAX + 64];
+	for (int upper = 0; upper <= 1; upper++) {
+		for (int round = 0; round < 8; round++) {
+			for (size_t i = 0; i < sizeof(source); i++) {
+				// All 256 byte values over the rounds; every other round ASCII only, so that the answer is 1 too.
+				source[i] = (char)((round & 1) ? (i * 7 + (size_t)round * 64) : (32 + (i * 13 + (size_t)round) % 95));
+			}
+			for (size_t c = 0; c < sizeof(source); c++) {
+				unsigned char b = (unsigned char)source[c];
+				expected[c]     = (char)(upper ? toupper(b) : tolower(b));
+			}
+			for (size_t offset = 0; offset < 32; offset++) {
+				for (size_t count = 0; count + offset <= MAX + 32; count++) {
+					int ascii = 1;
+					for (size_t c = offset; c < offset + count; c++) {
+						ascii &= !((unsigned char)source[c] & 0x80);
+					}
+					for (int in_place = 0; in_place <= 1; in_place++) {
+						memcpy(actual, source, sizeof(actual));
+						int answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
+						for (size_t c = 0; c < sizeof(actual); c++) {
+							char want = ((c >= offset) && (c < offset + count)) ? expected[c] : source[c];
+							if ((actual[c] != want) || (answer != ascii)) {
+								fprintf(stderr, "ascii_case tier %d upper %d offset %zu count %zu in place %d: byte %zu or answer %d differs\n", tier, upper, offset, count, in_place, c, answer);
+								failures++;
+								return;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 int main(void)
 {
 	uint32_t tiers = bb_kernel_tiers();
@@ -124,6 +165,7 @@ int main(void)
 		if (tiers & (1u << tier)) {
 			test_swap_rb(tier);
 			test_find(tier);
+			test_ascii_case(tier);
 		}
 	}
 	return failures ? 1 : 0;
