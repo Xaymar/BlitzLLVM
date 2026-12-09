@@ -167,14 +167,13 @@ if(BLITZRT_LTO_DIRECTORY)
 endif()
 
 # The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler and next to the compiler of the tests,
-# where they find them in the build directory. Copied on every build so that a changed file is used without relinking the compiler.
+# where they find them in the build directory: the component build_include (cmake/build_install.cmake). Its own step, so that a changed
+# file is used without relinking the compiler.
 file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*")
-add_custom_target(${PROJECT_NAME}_include ALL
-	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/include" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/include"
-	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/include" "${BLITZCC_TEST_DIR}/include"
-	SOURCES ${BLITZ_INCLUDE_FILES}
-)
-add_dependencies(${PROJECT_NAME}_include ${PROJECT_NAME})
+install(DIRECTORY "include/" DESTINATION include COMPONENT build_include EXCLUDE_FROM_ALL)
+install(DIRECTORY "include/" DESTINATION test/include COMPONENT build_include EXCLUDE_FROM_ALL)
+blitz_build_install(${PROJECT_NAME}_include COMPONENT build_include PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+	DEPENDS ${BLITZ_INCLUDE_FILES} COMMENT "Installing the include files next to blitzcc and the compiler of the tests")
 
 # Install layout, the same as the system layout of the packages below: <prefix>/bin/blitzcc, <prefix>/lib/blitzllvm/runtime (the libraries
 # and the sources of the hot parts of the runtime), <prefix>/userlibs and <prefix>/include. blitzcc finds the runtime from where it is.
