@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// Checks that every version of every kernel in code_runtime/source/kernels_geometry.cpp gives the bytes of the scalar one: random
+// Checks that every version of every kernel in code/runtime/source/kernels_geometry.cpp gives the bytes of the scalar one: random
 // vertices, normals and matrices, with the awkward values mixed in (zero and negative zero, normals of length 0, tiny and huge
 // numbers), for vertex counts around every vector width. Run as `kernels_geometry_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the
 // tiers that bb_kernel_tiers reports, and every tier that is left is compared with the scalar version.

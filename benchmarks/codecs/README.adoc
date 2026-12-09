@@ -4,7 +4,7 @@
 pick the formats of `CompressBank` / `DecompressBank` (issue #883), so it calls every library the way those commands would: one call
 that compresses a whole buffer, one call that decompresses it into a buffer of the known size. Files, library startup and the input
 and output buffers are not timed. Format 0 (zlib-ng) is measured with the runtime's own code:
-`codecbench.cpp` includes a copy of `code_runtime/source/banks_compress.cpp`.
+`codecbench.cpp` includes a copy of `code/runtime/source/banks_compress.cpp`.
 
 Codecs, each at several levels: zlib-ng, libdeflate and Intel ISA-L (all three make zlib streams, the same as format 0),
 reference LZ4 and LZ4HC (both make LZ4 blocks, the same as format 1, which calls liblz4), zstd, brotli, xz (LZMA2) and snappy. A codec whose name ends in

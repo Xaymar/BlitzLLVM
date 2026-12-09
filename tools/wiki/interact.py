@@ -180,7 +180,7 @@ def play(blitzcc, rel, fps, steps, src):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--blitzcc", default=shutil.which("blitzcc") or os.path.join(wiki.ROOT, "build", "code_compiler",
+    ap.add_argument("--blitzcc", default=shutil.which("blitzcc") or os.path.join(wiki.ROOT, "build", "code/compiler",
                                                                                   "blitzcc"))
     ap.add_argument("--only", default="")
     args = ap.parse_args()

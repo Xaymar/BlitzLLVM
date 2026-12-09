@@ -39,8 +39,8 @@ jobs:
               if ! printf '%s\n' "$FILES" | python3 -c '
           import fnmatch, sys
           PATTERNS = [
-            "code_compiler/**",
-            "code_runtime/**",
+            "code/compiler/**",
+            "code/runtime/**",
             "cmake/**",
             "third_party/**",
             "CMakeLists.txt",

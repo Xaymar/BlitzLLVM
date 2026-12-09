@@ -14,7 +14,7 @@ CFG = sel.load_config()
 
 
 def suite_names():
-    """The ctest names of the suite, named the way code_compiler/CMakeLists.txt does it."""
+    """The ctest names of the suite, named the way code/compiler/CMakeLists.txt does it."""
     names = ["suite-coverage", "lex-test", "tools-library"]
     for path in glob.glob(os.path.join(ROOT, "tests", "suite", "**", "*.bb"), recursive=True):
         rel = os.path.relpath(path, os.path.join(ROOT, "tests", "suite")).replace(os.sep, "/")
@@ -52,9 +52,9 @@ class Selection(unittest.TestCase):
         self.assertEqual(skipped, {})
 
     def test_shared_files_run_everything(self):
-        for f in ("code_compiler/source/parser.cpp", "code_runtime/source/runtime.c", "code_runtime/source/graphics_internal.hpp", "CMakeLists.txt",
+        for f in ("code/compiler/source/parser.cpp", "code/runtime/source/runtime.c", "code/runtime/source/graphics_internal.hpp", "CMakeLists.txt",
                   "cmake/foo.cmake", "third_party/SDL", ".github/workflows/build.yml", "tests/test_selection.json", ".github/scripts/test-select.py",
-                  "code_runtime/CMakeLists.txt", "code_compiler/CMakeLists.txt"):
+                  "code/runtime/CMakeLists.txt", "code/compiler/CMakeLists.txt"):
             self.assertEqual(run(f)[0]["mode"], "all", f)
 
     def test_empty_change_and_force_run_everything(self):
@@ -64,7 +64,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(selected), len(suite_names()) + 9)
 
     def test_audio_change_skips_graphics_and_3d(self):
-        selection, selected, skipped = run("code_runtime/source/sound.c")
+        selection, selected, skipped = run("code/runtime/source/sound.c")
         self.assertEqual(selection["areas"], ["audio"])
         self.assertIn("audio-output", selected)
         self.assertIn("suite-run-audio", selected)
@@ -74,7 +74,7 @@ class Selection(unittest.TestCase):
         self.assertFalse("suite-run-audio" in skipped)
 
     def test_3d_change_keeps_fixtures_together(self):
-        _, selected, skipped = run("code_runtime/source/scene_meshes.cpp")
+        _, selected, skipped = run("code/runtime/source/scene_meshes.cpp")
         for n in selected:
             if n.startswith("suite-compile-"):
                 self.assertTrue(n.replace("-compile-", "-run-") in selected or "reject" in n or "pending" in n, n)
@@ -84,16 +84,16 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-network", selected)
 
     def test_every_compile_and_run_pair_is_selected_together(self):
-        for f in ("code_runtime/source/movie.cpp", "code_runtime/source/gui_widgets.cpp", "code_runtime/source/network.c", "tests/suite/images/pixels.webp"):
+        for f in ("code/runtime/source/movie.cpp", "code/runtime/source/gui_widgets.cpp", "code/runtime/source/network.c", "tests/suite/images/pixels.webp"):
             _, selected, _ = run(f)
             for n in selected:
                 if "-compile-" in n and not n.endswith(("coverage",)) and n.replace("-compile-", "-run-") in suite_names():
                     self.assertIn(n.replace("-compile-", "-run-"), selected, (f, n))
 
     def test_tools_change_only_runs_tool_tests(self):
-        _, selected, skipped = run("code_format/source/main.cpp")
+        _, selected, skipped = run("code/format/source/main.cpp")
         self.assertIn("format-check_diff", selected)
-        self.assertIn("tidy-fix", selected)  # the tools are one area: they share code_tools
+        self.assertIn("tidy-fix", selected)  # the tools are one area: they share code/tools
         self.assertTrue("cli-run" in skipped)
         self.assertTrue("suite-run-blitz3d_scene" in skipped)
 
@@ -110,18 +110,18 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-fail-bank_empty", selected)
 
     def test_areas_combine(self):
-        selection, selected, _ = run("code_runtime/source/sound.c", "code_runtime/source/network.c")
+        selection, selected, _ = run("code/runtime/source/sound.c", "code/runtime/source/network.c")
         self.assertEqual(selection["areas"], ["audio", "network"])
         self.assertIn("suite-run-network", selected)
         self.assertIn("audio-output", selected)
 
     def test_a_shared_file_wins_over_small_ones(self):
-        self.assertEqual(run("code_runtime/source/sound.c", "code_runtime/source/system.cpp")[0]["mode"], "all")
+        self.assertEqual(run("code/runtime/source/sound.c", "code/runtime/source/system.cpp")[0]["mode"], "all")
 
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_drawn_pixels"), "graphics")
-        _, selected, _ = run("code_runtime/source/movie.cpp")
+        _, selected, _ = run("code/runtime/source/movie.cpp")
         self.assertNotIn("suite-run-graphics_drawn_pixels", selected)
 
     def test_sample_change_only_compiles_the_samples(self):
