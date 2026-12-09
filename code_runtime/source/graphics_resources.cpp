@@ -1295,7 +1295,7 @@ namespace bb::gfx {
 		last_aa   = aa;
 		// Bytes per pixel of what each of them makes: depth and the picture to draw to, OIT (five images, the slots of samples, the layers of the reference), SMAA (and its two pictures for T2x).
 		uint64_t per_pixel = 8;
-		if (oit > 0) {
+		if (oit_active()) {
 			per_pixel += 48 + (oit_slots() * 20ull) + ((oit == 5) ? 16 : 0);
 		}
 		if (aa > 0) {

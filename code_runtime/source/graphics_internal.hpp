@@ -1015,7 +1015,8 @@ namespace bb::gfx {
 	// Order-independent transparency (graphics_oit.cpp).
 	bool oit_active();
 	bool oit_moments(); // Whether the moment based kind is on (GraphicsOrderIndependentTransparency 2).
-	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
+	bool sort_triangles(); // Whether the see-through triangles are sorted on the GPU (GraphicsOrderIndependentTransparency 6, graphics_sort.cpp).
+	/** What GraphicsOrderIndependentTransparency was set to, 0 to 6. */
 	int oit_mode();
 	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
 	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth);

@@ -4940,7 +4940,7 @@ namespace bb::gfx {
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			group_blended(blended_first, draws.size);
 		}
-		{
+		if (sort_triangles()) {
 			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics_sort.cpp).
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			vector3 ahead  = { 0, 0, 1 };

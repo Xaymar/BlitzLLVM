@@ -23,7 +23,8 @@
 using namespace bb::gfx;
 
 namespace {
-	int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
+	int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples), 4 (slots of 8),
+	           // 5 (depth peeling) or 6 (off, with the see-through triangles sorted on the GPU, see graphics_sort.cpp).
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
@@ -180,7 +181,12 @@ namespace bb::gfx {
 
 	bool oit_active()
 	{
-		return asked != 0;
+		return (asked != 0) && (asked != 6);
+	}
+
+	bool sort_triangles()
+	{
+		return asked == 6;
 	}
 
 	bool oit_moments()
@@ -431,7 +437,7 @@ extern "C" {
 // It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
 void bb_graphics_order_independent_transparency(int32_t enable)
 {
-	int now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
+	int now = (enable >= 6) ? 6 : ((enable < 0) ? 0 : enable);
 	if (now != asked) {
 		bool live = g.created && !g.headless;
 		if (live) {
