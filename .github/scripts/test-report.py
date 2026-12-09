@@ -139,7 +139,7 @@ def main():
     out.append("")
 
     if args.state == "skipped":
-        out.append("Nothing was tested: nothing that the tests depend on changed (documentation, the wiki, other workflows), or the pull request is a draft (mark it ready for review, or add the label `run-tests` and push or re-run).")
+        out.append("Nothing that the tests depend on changed (documentation, the wiki, other workflows), so there was nothing to test.")
         print("\n".join(out))
         return
     if not rows:
