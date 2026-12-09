@@ -24,6 +24,9 @@
 #include <string.h>
 #include <time.h>
 
+#include <string>
+#include <vector>
+
 #include "scene.hpp"
 
 extern "C" {
@@ -61,6 +64,30 @@ namespace bb {
 		uint32_t users;
 	};
 
+	// The weight of a blend shape (blend_shapes.hpp) at a frame.
+	struct key1 {
+		float frame;
+		float v;
+	};
+
+	// How the weights of the blend shapes of a mesh change over time: one track for each shape, by its name, with its keys in the order
+	// of their frames. Shared by the copies of a model (CopyEntity) until one changes them.
+	struct weight_track {
+		std::string       name;
+		std::vector<key1> keys;
+	};
+	struct weight_tracks {
+		uint32_t                  refs = 1;
+		std::vector<weight_track> tracks;
+	};
+
+	/** The weight of a track at a frame: between the keys around it, the first before the first key and the last after the last. */
+	float sample_weight(std::vector<key1> const& keys, float frame);
+	/** The track of that name (ASCII letters in any case), made if there is none; the tracks are made the node's own first. */
+	weight_track& weight_track_of(weight_tracks*& tracks, const char* name);
+	/** Puts a key into a track at its frame, or replaces the key of that frame. */
+	void set_weight_key(weight_track& track, float frame, float value);
+
 	// What a node does over time, and where it started.
 	struct anim_node {
 		int   parent = -1; // Index of another node, which always comes before this one.
@@ -75,6 +102,7 @@ namespace bb {
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
 		key_share*   shared = nullptr; // Set when the keys belong to more than this node (see key_share).
+		weight_tracks* weights = nullptr; // The weights of the blend shapes of the mesh of this node over time, if they change.
 		mutable key_cache pos_cache, scale_cache, rot_cache;
 		matrix4x4 bind_model;    // Where the node is in the model, when nothing is animated.
 		matrix4x4 inverse_bind;
@@ -142,6 +170,12 @@ namespace bb {
 		};
 		buffer<bone_box>  bone_boxes;
 		float             weight_lo = 1, weight_hi = 1;
+		// Blend shapes (blend_shapes.hpp) move the bind pose: the bind matrix of the mesh node that posed_position was made with, and a number
+		// that changes whenever the shapes changed posed_position, from rest_lo to rest_hi (vertices), so that the GPU gets that part of its
+		// rest pose again (graphics_pose.cpp).
+		matrix4x4         bind = {};
+		uint32_t          rest_serial = 0;
+		uint32_t          rest_lo = 0, rest_hi = 0;
 	};
 
 	/** The most bones that move one vertex. The GPU poses vertices with this many (#959), and the CPU with the same weights. */
@@ -176,4 +210,9 @@ namespace bb::anim {
 	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q);
 	/** The animation of the model that an entity is part of: the closest one above it that has one. */
 	animation* animation_of(int handle);
+
+	/** The boxes of the bind pose of the vertices that each matrix of the palette of a skin moves (see skin_data::bone_boxes). */
+	void make_bone_boxes(skin_data& sk, uint32_t matrices);
+	/** The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none. */
+	bool skin_draw_box(skin_data& sk, vector3* box);
 } // namespace bb::anim

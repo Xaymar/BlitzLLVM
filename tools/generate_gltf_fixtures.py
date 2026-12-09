@@ -10,6 +10,7 @@ gltf_textured.glb    A square with a 2 by 2 picture inside the file, a KHR_textu
                      sampler and a material that is cut out.
 gltf_rig.gltf        A skinned strip with two joints, a node that turns, and two animations; the buffer is next to it in gltf_rig.bin.
 gltf_materials.glb   Four squares in a row for the pixel test: red, half see-through blue (alphaMode BLEND), green seen from both sides, and an unlit orange.
+gltf_morph.gltf      A triangle with two morph targets (named in extras.targetNames, weights on the node) and an animation of their weights.
 gltf_bad.gltf        A file that ends in the middle.
 
 Usage: generate_gltf_fixtures.py <output folder>
@@ -273,6 +274,38 @@ def lights(out):
     (out / "gltf_lights.gltf").write_text(json.dumps(doc, indent=1))
 
 
+def morph(out):
+    b = Buffer()
+    pos = b.floats("VEC3", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], 34962, True)
+    nor = b.floats("VEC3", [(0, 0, 1)] * 3, 34962)
+    # "lift" moves the second corner up by 1 and tips its normal towards +y, "wide" moves the third corner along +x by 2.
+    lift_pos = b.floats("VEC3", [(0, 0, 0), (0, 1, 0), (0, 0, 0)], None, True)
+    lift_nor = b.floats("VEC3", [(0, 0, 0), (0, 1, -1), (0, 0, 0)])
+    wide_pos = b.floats("VEC3", [(0, 0, 0), (0, 0, 0), (2, 0, 0)], None, True)
+    idx = b.indices([0, 1, 2])
+    # The weights over one second: lift from 0 to 1, wide from 1 to 0 (linear).
+    times = b.floats("SCALAR", [(0.0,), (1.0,)], None, True)
+    weights = b.floats("SCALAR", [0.0, 1.0, 1.0, 0.0])
+    doc = {
+        "asset": {"version": "2.0", "generator": "generate_gltf_fixtures.py"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "face", "mesh": 0, "weights": [0.25, 0.5]}],
+        "meshes": [{
+            "primitives": [{"attributes": {"POSITION": pos, "NORMAL": nor}, "indices": idx,
+                            "targets": [{"POSITION": lift_pos, "NORMAL": lift_nor}, {"POSITION": wide_pos}]}],
+            "weights": [0.0, 0.0],
+            "extras": {"targetNames": ["lift", "wide"]},
+        }],
+        "animations": [{"channels": [{"sampler": 0, "target": {"node": 0, "path": "weights"}}],
+                        "samplers": [{"input": times, "output": weights, "interpolation": "LINEAR"}]}],
+        "buffers": [{"byteLength": len(b.data), "uri": "data:application/octet-stream;base64," + base64.b64encode(bytes(b.data)).decode()}],
+        "bufferViews": b.views,
+        "accessors": b.accessors,
+    }
+    (out / "gltf_morph.gltf").write_text(json.dumps(doc, indent=1))
+
+
 def main():
     if len(sys.argv) != 2:
         print(__doc__)
@@ -285,6 +318,7 @@ def main():
     rig(out)
     materials(out)
     lights(out)
+    morph(out)
     (out / "gltf_bad.gltf").write_text('{"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"name":"x","mesh":0}],"meshes":[{"primitiv')
     return 0
 

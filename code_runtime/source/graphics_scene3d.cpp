@@ -4552,6 +4552,7 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 	if (!active()) {
 		return false;
 	}
+	bb::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
 	bool new_frame = every_call || (prepared_flip != flip_serial);
 	prepared_flip  = flip_serial;
 	if (new_frame) {

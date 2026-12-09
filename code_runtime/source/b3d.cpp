@@ -21,6 +21,8 @@
 #include "system_names.h"
 #include "mapped_file.h"
 #include "gltf.hpp"
+#include "blend_shapes.hpp"
+#include <algorithm>
 #include <mutex>
 
 using namespace bb;
@@ -440,6 +442,59 @@ namespace {
 		return cross(j, k) * n.x + cross(k, i) * n.y + cross(i, j) * n.z;
 	}
 
+	// The blend shapes of a node (morph targets) for the vertices of a surface from base on, which came from the vertices of the node in
+	// source, passed through the matrix (or as they are) like the vertices. Shapes of the same name become one; their weight is the node's.
+	void add_shapes(node_info const& node, surface& s, buffer<uint32_t> const& source, uint32_t base, matrix4x4 const* matrix)
+	{
+		for (size_t t = 0; t < node.morph_position.size() && t < node.morph_names.size(); t++) {
+			std::vector<vector3> const& moves   = node.morph_position[t];
+			std::vector<vector3> const& turns   = node.morph_normal[t];
+			int                         shape   = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
+			if (shape < 0) {
+				shape = blend_add(s, node.morph_names[t].c_str());
+			}
+			for (uint32_t i = 0; i < source.size; i++) {
+				uint32_t from = source[i];
+				vector3  move = from < moves.size() ? moves[from] : vector3 { 0, 0, 0 };
+				vector3  turn = from < turns.size() ? turns[from] : vector3 { 0, 0, 0 };
+				if ((move.x == 0) && (move.y == 0) && (move.z == 0) && (turn.x == 0) && (turn.y == 0) && (turn.z == 0)) {
+					continue; // Sparse: only the vertices that the shape moves.
+				}
+				if (matrix) {
+					move = transform_direction(*matrix, move);
+					turn = transform_normal(*matrix, turn);
+				}
+				uint32_t      slot   = blend_slot(s, base + i);
+				blend_target& target = s.blend->shapes->targets[size_t(shape)];
+				target.slot.push_back(slot); // The slots of new vertices come after all others, so they stay in order.
+				target.position.push_back(move);
+				target.normal.push_back(turn);
+			}
+			// Slots that an earlier shape made for vertices of this one come before those made here: the slots of a shape are kept in order.
+			blend_target& target = s.blend->shapes->targets[size_t(shape)];
+			if (!std::is_sorted(target.slot.begin(), target.slot.end())) {
+				std::vector<size_t> order(target.slot.size());
+				for (size_t k = 0; k < order.size(); k++) {
+					order[k] = k;
+				}
+				std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return target.slot[a] < target.slot[b]; });
+				blend_target sorted;
+				sorted.name = target.name;
+				for (size_t k : order) {
+					sorted.slot.push_back(target.slot[k]);
+					sorted.position.push_back(target.position[k]);
+					sorted.normal.push_back(target.normal[k]);
+				}
+				target = std::move(sorted);
+			}
+			float weight = t < node.morph_weights.size() ? node.morph_weights[t] : 0;
+			s.blend->weights[size_t(shape)] = weight;
+			if (weight != 0) {
+				blend_changed(s);
+			}
+		}
+	}
+
 	// Vertices and indices for the triangle groups of a node, with vertices passed through the matrix (or as they are).
 	// A node that has no normals gets them made like UpdateNormals does.
 	void prepare_surfaces(node_info& node, matrix4x4 const* matrix, bool upload, prepared_node& into)
@@ -545,6 +600,7 @@ namespace {
 				s->paint   = paint;
 				s->painted = true;
 			}
+			add_shapes(node, *s, from.source, 0, nullptr);
 			if (sources) {
 				sources->push(0); // Marks a new surface.
 				for (uint32_t i = 0; i < from.source.size; i++) {
@@ -641,7 +697,12 @@ namespace {
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
 			copy_buffer(node->rot_keys, n.rot_keys);
-			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone;
+			for (size_t t = 0; t < n.weight_keys.size() && t < n.morph_names.size(); t++) {
+				if (!n.weight_keys[t].empty()) {
+					weight_track_of(node->weights, n.morph_names[t].c_str()).keys = n.weight_keys[t];
+				}
+			}
+			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone || node->weights;
 
 			// Where the node is in the model when nothing moves.
 			matrix4x4 local  = compose(n.pos, n.scale, n.rot);
@@ -854,7 +915,8 @@ namespace {
 						t.s->painted = true;
 					}
 				}
-				surface* s = t.s;
+				surface* s    = t.s;
+				uint32_t base = t.groups == 1 ? 0 : s->vertices.size;
 				if (t.groups == 1) {
 					s->vertices   = part.vertices;
 					s->second     = part.second;
@@ -864,7 +926,6 @@ namespace {
 					part.second   = {};
 					part.indices  = {};
 				} else {
-					uint32_t base = s->vertices.size;
 					for (uint32_t i = 0; i < part.vertices.size; i++) {
 						vertex3d const& v = part.vertices[i];
 						push_vertex(*s, v, part.has_second ? part.second[i] : vertex3d_second{ v.u, v.v, v.w, 0 });
@@ -872,6 +933,15 @@ namespace {
 					for (uint32_t i = 0; i < part.indices.size; i++) {
 						s->indices.push(base + part.indices[i]);
 					}
+				}
+				if (!n.morph_position.empty()) {
+					// The shapes go through the same matrix as the vertices did (prepare_model).
+					matrix4x4 world = compose(n.pos, n.scale, n.rot);
+					for (int up = n.parent; up >= 0; up = m.nodes[uint32_t(up)]->parent) {
+						node_info const& above = *m.nodes[uint32_t(up)];
+						world                  = compose(above.pos, above.scale, above.rot) * world;
+					}
+					add_shapes(n, *s, part.source, base, &world);
 				}
 				s->dirty = true;
 				bb::surface_changed(*s);
