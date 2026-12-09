@@ -375,6 +375,17 @@ namespace bb::rhi::vulkan {
 		return bb::gfx::vkd.allocator != VK_NULL_HANDLE;
 	}
 
+	bool mesh_staging()
+	{
+		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time.
+		if (!bb::gfx::vkd.allocator) {
+			return false;
+		}
+		const VkPhysicalDeviceProperties* props = nullptr;
+		vmaGetPhysicalDeviceProperties(bb::gfx::vkd.allocator, &props);
+		return props && (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+	}
+
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one)
 	{
 		VmaAllocator              allocator = bb::gfx::vkd.allocator;
