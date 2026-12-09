@@ -2,8 +2,7 @@
 """Checks that the environment variables of BlitzLLVM follow one scheme (see the wiki page Environment-Variables):
 
 * the runtime reads them only through bb_env* (environment.c), with names that start with BLITZLLVM_;
-* every BLITZLLVM_ name that the runtime or the compiler reads is listed on the wiki page;
-* every old name in the table of environment.c has its new name there.
+* every BLITZLLVM_ name that the runtime or the compiler reads is listed on the wiki page.
 
 Usage: check_environment.py [repository root]
 """
@@ -34,19 +33,12 @@ for directory in ("code_runtime/source", "code_compiler/source", "code_tidy/sour
                 read_names.add(variable)
             elif variable.startswith("BLITZ_") or variable.startswith("BLITZLLVM_"):
                 if path != "code_runtime/source/environment.c" and not variable.startswith("BLITZLLVM_") or directory == "code_runtime/source":
-                    problems.append("%s: reads %s with %s; use bb_env* so the old names and the switch rules apply" % (path, variable, function))
+                    problems.append("%s: reads %s with %s; use bb_env* so the switch rules apply" % (path, variable, function))
                 if variable.startswith("BLITZLLVM_"):
                     read_names.add(variable)
 
 for variable in sorted(read_names - documented):
     problems.append("%s is read but not on the wiki page Environment-Variables" % variable)
-
-table = read("code_runtime/source/environment.c")
-for new, old in re.findall(r'\{"(BLITZLLVM_[A-Z0-9_]+)", "(BLITZ_[A-Z0-9_]+)"', table):
-    if new not in documented:
-        problems.append("%s (the new name of %s) is not on the wiki page" % (new, old))
-    if "`" + old + "`" not in page:
-        problems.append("%s is not in the table of old names on the wiki page" % old)
 
 for problem in problems:
     print("environment: " + problem)
