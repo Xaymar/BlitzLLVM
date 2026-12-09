@@ -345,6 +345,8 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner()
 			// `Float x` converts without needing parenthesis, and binds tighter than any operator.
 			advance();
 			if (suffixed) {
+				// The conversion has the type of the character already, so the character just goes.
+				_program->short_notations.push_back(ast::short_notation{ here(tk()), "" });
 				advance();
 			}
 			auto node   = std::make_unique<ast::call>();
@@ -665,8 +667,13 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner()
 		}
 
 		advance();
+		auto notations   = _program->short_notations.size();
 		auto type        = parse_type_suffix(token);
 		auto struct_name = _struct_name;
+		if ((_program->short_notations.size() > notations) && is_symbol(tk(), "(")) {
+			// `Left$(s, 1)`: a call has the type of its function, so the character just goes instead of becoming `:String`.
+			_program->short_notations.back().replacement.clear();
+		}
 		if ((word == "object") && (type == blitz::types::type::STRUCT)) {
 			// Object.TypeName Handle, with or without parenthesis: the handle is a unary operand.
 			auto node       = std::make_unique<ast::object_from_handle>();

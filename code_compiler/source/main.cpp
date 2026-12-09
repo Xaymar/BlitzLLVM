@@ -132,6 +132,7 @@ namespace {
 		bool                               forbid_implicit_variables = false; // --forbid-implicit-variables
 		bool                               forbid_typeless_declarations = false; // --forbid-typeless-declarations
 		bool                               forbid_short_type_names = false; // --forbid-short-type-names
+		bool                               forbid_type_suffixes = false; // --forbid-type-suffixes
 		bool                               forbid_implicit_rest_pose     = false; // --forbid-implicit-rest-pose
 		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
@@ -219,6 +220,9 @@ namespace {
 				  << "  --forbid-short-type-names\n"
 				  << "                        Make a type name without its size (Int, Float, Byte, Single, Double, ...) an error, also in the\n"
 				  << "                        conversions (Int(x)); write Int32, Float32, Int8, Float64, ... instead.\n"
+				  << "  --forbid-type-suffixes\n"
+				  << "                        Make a type character behind a name (x%, x%%, x#, x##, x$) an error; write x:Int32, x:Int64,\n"
+				  << "                        x:Float32, x:Float64 or x:String instead.\n"
 				  << "  --forbid-implicit-rest-pose\n"
 				  << "                        Make SetAnimKey, AddAnimSeq, Animate and SetAnimTime a runtime error on a mesh of CreateAnimMesh\n"
 				  << "                        whose rest pose CaptureRestPose did not take, instead of taking it then.\n"
@@ -729,6 +733,8 @@ namespace {
 				opt.forbid_typeless_declarations = (arg[2] != 'n');
 			} else if ((arg == "--forbid-short-type-names") || (arg == "--no-forbid-short-type-names")) {
 				opt.forbid_short_type_names = (arg[2] != 'n');
+			} else if ((arg == "--forbid-type-suffixes") || (arg == "--no-forbid-type-suffixes")) {
+				opt.forbid_type_suffixes = (arg[2] != 'n');
 			} else if ((arg == "--forbid-implicit-rest-pose") || (arg == "--no-forbid-implicit-rest-pose")) {
 				opt.forbid_implicit_rest_pose = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
@@ -746,6 +752,7 @@ namespace {
 				opt.forbid_implicit_variables = (arg[2] != 'n');
 				opt.forbid_typeless_declarations = (arg[2] != 'n');
 				opt.forbid_short_type_names = (arg[2] != 'n');
+				opt.forbid_type_suffixes = (arg[2] != 'n');
 				opt.forbid_implicit_rest_pose     = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
@@ -911,6 +918,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_implicit_variables, "--forbid-implicit-variables" },
 				{ opt.forbid_typeless_declarations, "--forbid-typeless-declarations" },
 				{ opt.forbid_short_type_names, "--forbid-short-type-names" },
+				{ opt.forbid_type_suffixes, "--forbid-type-suffixes" },
 				{ opt.forbid_implicit_rest_pose, "--forbid-implicit-rest-pose" },
 			};
 			for (auto const& [on, name] : modern) {
@@ -1000,6 +1008,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_implicit_variables = opt.forbid_implicit_variables;
 			compiler.forbid_typeless_declarations = opt.forbid_typeless_declarations;
 			compiler.forbid_short_type_names = opt.forbid_short_type_names;
+			compiler.forbid_type_suffixes = opt.forbid_type_suffixes;
 			compiler.forbid_implicit_rest_pose     = opt.forbid_implicit_rest_pose;
 			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
