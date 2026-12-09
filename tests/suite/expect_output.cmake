@@ -4,7 +4,7 @@
 # Runs a program of the suite that holds several parts (sections, see check.bb) and compares everything it printed with the file
 # EXPECTED (<program>.out next to its .bb), so that a part that is left out, checks less or prints something else fails the test,
 # not only one that stops with an error. stderr has to be empty, or equal the file <program>.err when there is one (warnings that
-# a part expects, such as those of a damaged model).
+# a part expects, such as those of a damaged model). Lines of the Vulkan loader are left out.
 #
 #   cmake -DPROGRAM=<program> -DEXPECTED=<file> -P expect_output.cmake    (run in tests/suite, like the other programs)
 execute_process(COMMAND "${PROGRAM}" RESULT_VARIABLE _RC OUTPUT_VARIABLE _OUT ERROR_VARIABLE _ERR)
@@ -15,6 +15,9 @@ if(EXISTS "${_EXPECTED_ERR}")
 	file(READ "${_EXPECTED_ERR}" _WANT_ERR)
 endif()
 string(REPLACE "\r\n" "\n" _ERR "${_ERR}")
+# The Vulkan loader writes its own warnings to stderr ("WARNING | LAYER: ...", such as the registry lookup of the layers that fails on
+# the Windows runners, once for each Graphics), which say something about the machine, not about the program.
+string(REGEX REPLACE "(ERROR|WARNING|INFO|DEBUG|PERF|VALIDATION) \\| (LAYER|DRIVER|LOADER|ERROR|WARNING|INFO|DEBUG|PERF|VALIDATION)[^\n]*\n?" "" _ERR "${_ERR}")
 string(REPLACE "\r\n" "\n" _WANT_ERR "${_WANT_ERR}")
 string(REPLACE "\r\n" "\n" _OUT "${_OUT}")
 string(REPLACE "\r\n" "\n" _WANT "${_WANT}")
