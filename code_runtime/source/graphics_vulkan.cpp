@@ -599,11 +599,12 @@ namespace bb::gfx {
 		}
 		case bb::rhi::group_kind::entities: {
 			// The data of each draw is in a buffer, so that draws of the same thing can be a single call.
-			// Binding 1 holds what the texture layers after the first of the draws need (layer_data), which only the fragment shader reads.
-			// Binding 2 holds the parameters of custom shaders (BB_PARAMETERS), which only their shaders read.
+			// Binding 1 holds what the texture layers after the first of the draws need (layer_data), which the fragment shader reads, and the
+			// vertex shader of a custom shader for its textures. Binding 2 holds the parameters of custom shaders (BB_PARAMETERS), which only
+			// their shaders read.
 			const VkDescriptorSetLayoutBinding bindings[3] = {
 				{ 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
-				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
+				{ 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
 				{ 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
 			};
 			return made_set_layout(kind_layouts.entity, bindings, 3);
@@ -1578,10 +1579,10 @@ namespace bb::gfx {
 		create_frame_slots();
 
 		// Binding 0 is the texture. The 3D shader reads the texture layers after the first at 1 to 7 as well, so every set has them: they are white until
-		// a set is made for a draw that has layers (see layered_texture_set).
+		// a set is made for a draw that has layers (see layered_texture_set). The vertex shader of a custom shader reads them too (bb_sample).
 		VkDescriptorSetLayoutBinding binding[texture_layer_bindings];
 		for (uint32_t k = 0; k < texture_layer_bindings; k++) {
-			binding[k] = { k, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+			binding[k] = { k, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
 		}
 		VkDescriptorSetLayoutCreateInfo set_info = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
 		set_info.bindingCount                    = texture_layer_bindings;
