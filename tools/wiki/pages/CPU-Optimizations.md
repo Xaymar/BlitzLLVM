@@ -51,6 +51,5 @@ To debug memory problems, set these before the program starts:
 | --- | --- |
 | `BLITZLLVM_DEBUG_ALLOC=1` | Fills freed blocks with a pattern. A block written to after it was freed, or freed twice, stops the program with a message. New blocks get another pattern, so reading what was never written stands out. Blocks never freed are reported at the end (a few dozen kept by the C++ library are normal). Slower. |
 | `BLITZLLVM_DEBUG_ALLOC_STATS=1` | Counts the blocks and bytes that were not freed and reports them at the end. |
-| `BLITZLLVM_ALLOC_RELEASE=0` | Keeps spans instead of giving empty ones back, to compare memory use over time. |
 | `BLITZLLVM_DEBUG_ALLOC_RELEASE=1` | Prints a line to stderr for every sweep that gave spans back. |
 | `BLITZLLVM_ALLOC_SYSTEM=1` | Everything goes to the system allocator, for valgrind, AddressSanitizer and heap profilers. |

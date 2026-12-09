@@ -118,7 +118,6 @@ namespace {
 	bool             g_debug = false; // Poison freed memory and report double frees and writes after free.
 	bool             g_stats = false; // Count live blocks.
 	bool             g_system = false; // Everything goes to the system (for tools that watch it, like valgrind).
-	bool             g_release = true; // Spans that stay empty go back to the system (BLITZLLVM_ALLOC_RELEASE).
 	bool             g_log_release = false; // Every sweep that gives spans back says so on stderr (BLITZLLVM_DEBUG_ALLOC_RELEASE).
 
 	std::atomic<size_t> g_tiny_spans{ 0 };
@@ -256,7 +255,6 @@ namespace {
 			g_debug  = bb_env_bool("BLITZLLVM_DEBUG_ALLOC", false) != 0;
 			g_stats  = g_debug || bb_env_bool("BLITZLLVM_DEBUG_ALLOC_STATS", false);
 			g_system = bb_env_bool("BLITZLLVM_ALLOC_SYSTEM", false) != 0;
-			g_release = bb_env_bool("BLITZLLVM_ALLOC_RELEASE", true) != 0;
 			g_log_release = bb_env_bool("BLITZLLVM_DEBUG_ALLOC_RELEASE", false) != 0;
 #if defined(BB_ALLOC_PASSTHROUGH)
 			g_system = true;
@@ -1127,7 +1125,7 @@ void bb_mem_get_stats(bb_mem_stats* out)
 
 size_t bb_mem_release_idle(uint32_t now_ms)
 {
-	if (g_state.load(std::memory_order_acquire) != 2 || !g_base || !g_release) {
+	if (g_state.load(std::memory_order_acquire) != 2 || !g_base) {
 		return 0;
 	}
 	return sweep(now_ms);
@@ -1135,7 +1133,7 @@ size_t bb_mem_release_idle(uint32_t now_ms)
 
 void bb_mem_tick(void)
 {
-	if (g_state.load(std::memory_order_relaxed) != 2 || !g_release || !g_base) {
+	if (g_state.load(std::memory_order_relaxed) != 2 || !g_base) {
 		return;
 	}
 	uint32_t now = now_ms();
