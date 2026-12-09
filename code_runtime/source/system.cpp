@@ -88,12 +88,14 @@ namespace {
 	// Shows a message with buttons, and says which was pressed: the index in the list, or -1 for none.
 	int ask(const char* title, const char* text, bool serious, const char* const* labels, int count)
 	{
-		// BLITZLLVM_DIALOG_ANSWER=<n> presses the n-th button (counting from 0) without showing anything, for automated runs.
-		if (const char* answer = bb_env("BLITZLLVM_DIALOG_ANSWER")) {
+#if defined(BB_TEST_HOOKS)
+		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> presses the n-th button (counting from 0) without showing anything, for the tests.
+		if (const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER")) {
 			tell_console(title, text);
 			int pressed = atoi(answer);
 			return ((pressed >= 0) && (pressed < count)) ? pressed : -1;
 		}
+#endif
 		if (!can_ask()) {
 			tell_console(title, text);
 			return -1;

@@ -269,14 +269,20 @@ namespace bb::gui {
 			return dialog.accepted;
 		}
 
-		// BLITZLLVM_DIALOG_ANSWER=<n> answers a requester without showing it, for automated runs: 0 accepts what it starts with, anything else cancels it.
+		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> answers a requester without showing it, for the tests: 0 accepts what it starts with, anything else
+		// cancels it. Without the hooks of the tests (BB_TEST_HOOKS) nothing answers in place of the user.
 		bool answered(bool& accepted)
 		{
-			const char* answer = bb_env("BLITZLLVM_DIALOG_ANSWER");
+#if defined(BB_TEST_HOOKS)
+			const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER");
 			if (answer) {
 				accepted = atoi(answer) == 0;
 			}
 			return answer != nullptr;
+#else
+			(void)accepted;
+			return false;
+#endif
 		}
 
 		struct file_result {

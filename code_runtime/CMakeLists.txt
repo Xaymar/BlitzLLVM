@@ -49,6 +49,8 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/multiplayer.c"
 	"source/text_1252.c"
 	"source/affinity.c"
+	"source/system.cpp"
+	"source/gui_dialogs.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
@@ -121,7 +123,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/userlib.c"
 	"source/files_internal.h"
 	"source/events.cpp"
-	"source/system.cpp"
 	"source/network.c"
 	"source/sound.c"
 	"source/sound_effects.h"
@@ -202,7 +203,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/gui_tree.cpp"
 	"source/gui_layout.cpp"
 	"source/gui_input.cpp"
-	"source/gui_dialogs.cpp"
 	"source/scene.hpp"
 	"source/font8x13.inc"
 	"source/smaa.inc"
