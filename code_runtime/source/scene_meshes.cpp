@@ -221,6 +221,9 @@ namespace bb::scene {
 	// the same position, so that the corners of triangles that do not share indices are still smooth.
 	static void update_normals(surface* s)
 	{
+		if (s->lines) {
+			return; // Lines have no faces: they keep the normals that VertexNormal gave them.
+		}
 		bb::compute_normals(s->vertices, s->indices);
 		s->dirty = true;
 		bb::surface_vertices_changed(*s);
@@ -581,12 +584,36 @@ int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c)
 		bb_runtime_error("AddTriangle: vertex index out of range.");
 		exit(1);
 	}
+	if (s->lines && s->indices.size) {
+		bb_runtime_error("AddTriangle: the surface has lines (AddLine); a surface holds triangles or lines, not both. ClearSurface its lines first, or use another surface.");
+	}
+	s->lines = false;
 	s->indices.push(uint32_t(a));
 	s->indices.push(uint32_t(b));
 	s->indices.push(uint32_t(c));
 	s->dirty = true;
 	bb::surface_changed(*s);
 	return int32_t(s->indices.size / 3) - 1;
+}
+
+// AddLine surface, v0, v1: a line between two vertices of the surface, like AddTriangle. The first AddLine or AddTriangle decides what the
+// surface holds; it can't hold both.
+int32_t bb_add_line(int32_t handle, int32_t a, int32_t b)
+{
+	surface* s = need_surface(handle, "AddLine");
+	uint32_t n = s->vertices.size;
+	if ((a < 0) || (b < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n)) {
+		bb_runtime_error("AddLine: vertex index out of range.");
+	}
+	if (!s->lines && s->indices.size) {
+		bb_runtime_error("AddLine: the surface has triangles; a surface holds triangles or lines, not both. Use another surface for the lines.");
+	}
+	s->lines = true;
+	s->indices.push(uint32_t(a));
+	s->indices.push(uint32_t(b));
+	s->dirty = true;
+	bb::surface_changed(*s);
+	return int32_t(s->indices.size / 2) - 1;
 }
 
 void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a)
@@ -635,7 +662,7 @@ void bb_flip_mesh(int32_t mesh)
 	realize_poses(*e);
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
-		for (uint32_t t = 0; t + 2 < s->indices.size; t += 3) {
+		for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
 			uint32_t tmp       = s->indices[t + 1];
 			s->indices[t + 1]  = s->indices[t + 2];
 			s->indices[t + 2]  = tmp;
@@ -698,7 +725,14 @@ int32_t bb_count_vertices(int32_t surface)
 
 int32_t bb_count_triangles(int32_t surface)
 {
-	return int32_t(need_surface(surface, "CountTriangles")->indices.size / 3);
+	bb::surface const* s = need_surface(surface, "CountTriangles");
+	return s->lines ? 0 : int32_t(s->indices.size / 3);
+}
+
+int32_t bb_count_lines(int32_t surface)
+{
+	bb::surface const* s = need_surface(surface, "CountLines");
+	return s->lines ? int32_t(s->indices.size / 2) : 0;
 }
 
 float bb_vertex_x(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexX").x; }
@@ -734,10 +768,20 @@ float bb_vertex_alpha(int32_t surface, int32_t index) { return read_vertex(surfa
 int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner)
 {
 	surface* s = need_surface(handle, "TriangleVertex");
-	if ((triangle < 0) || (uint32_t(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
+	if (s->lines || (triangle < 0) || (uint32_t(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
 		bb_runtime_error("TriangleVertex: there is no such triangle or corner.");
 	}
 	return int32_t(s->indices[uint32_t(triangle) * 3 + uint32_t(corner)]);
+}
+
+// The vertex at an end (0 or 1) of a line.
+int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner)
+{
+	surface* s = need_surface(handle, "LineVertex");
+	if (!s->lines || (line < 0) || (uint32_t(line) * 2 + 1 >= s->indices.size) || (corner < 0) || (corner > 1)) {
+		bb_runtime_error("LineVertex: there is no such line or end.");
+	}
+	return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
 }
 
 float bb_mesh_width(int32_t mesh) { return mesh_extent(mesh, 0, "MeshWidth"); }
@@ -764,7 +808,9 @@ static void add_surfaces(int32_t destination, entity const& source, const char* 
 		surface const& from = *source.surfaces[i];
 		surface*       into = nullptr;
 		for (uint32_t k = 0; k < to->surfaces.size && !into; k++) {
-			if (same_paint(*to->surfaces[k], from)) {
+			// Lines and triangles stay on surfaces of their own.
+			surface const& other = *to->surfaces[k];
+			if (same_paint(other, from) && (!other.indices.size || !from.indices.size || (other.lines == from.lines))) {
 				into = to->surfaces[k];
 			}
 		}
@@ -780,6 +826,9 @@ static void add_surfaces(int32_t destination, entity const& source, const char* 
 		uint32_t base = into->vertices.size;
 		for (uint32_t v = 0; v < from.vertices.size; v++) {
 			push_vertex(*into, from.vertices[v], second_of(from, v));
+		}
+		if (from.indices.size) {
+			into->lines = from.lines;
 		}
 		for (uint32_t t = 0; t < from.indices.size; t++) {
 			into->indices.push(from.indices[t] + base);
@@ -863,6 +912,7 @@ void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles)
 	}
 	if (triangles) {
 		s->indices.clear();
+		s->lines = false; // Undecided again: the next AddTriangle or AddLine decides.
 	}
 	s->dirty       = true;
 	bb::surface_changed(*s);
