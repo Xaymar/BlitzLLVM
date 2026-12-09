@@ -1951,56 +1951,81 @@ namespace bb::gfx {
 		return (alpha * look.color.w < 0.999f) || (blend != 1) || see_through || vertex_alpha;
 	}
 
-	// Whether the eight corners of a box (relative to the camera) are all on the outside of one of the planes of the view.
-	static bool corners_outside_view(vector3 const* corners, const vector4* planes)
+	// What a compare of two float4 gives: -1 in the lanes where it is true, 0 where it is not.
+	typedef int int4 __attribute__((vector_size(16)));
+
+	// The planes of the view by component (see plane_lanes); the two lanes after the 6 planes are 0 and never looked at.
+	static plane_lanes planes_by_lane(const vector4* planes)
 	{
-		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p       = planes[plane];
-			bool           outside = true;
-			for (int corner = 0; corner < 8 && outside; corner++) {
-				// A bit of room, so that what only touches the edge of the view is still drawn.
-				outside = p[0] * corners[corner][0] + p[1] * corners[corner][1] + p[2] * corners[corner][2] + p[3] < -0.01f;
-			}
-			if (outside) {
-				return true;
+		plane_lanes l;
+		for (int half = 0; half < 2; half++) {
+			for (int lane = 0; lane < 4; lane++) {
+				int plane         = half * 4 + lane;
+				l.x[half][lane]   = (plane < 6) ? planes[plane][0] : 0.0f;
+				l.y[half][lane]   = (plane < 6) ? planes[plane][1] : 0.0f;
+				l.z[half][lane]   = (plane < 6) ? planes[plane][2] : 0.0f;
+				l.w[half][lane]   = (plane < 6) ? planes[plane][3] : 0.0f;
 			}
 		}
-		return false;
+		return l;
 	}
 
 	// Whether the box around a mesh, which m moves to the world, is completely outside of what the camera sees, so that
 	// drawing it could not change a pixel. Planes are made when they are drawn, so they are always drawn.
+	//
+	// The 8 corners are kept by component, 4 corners in a register (x of corners 0-3 in one, of 4-7 in another, and so on), so
+	// each plane is 3 packed multiplies and 3 adds for 4 corners at once and one test of the signs, where it was 8 corners one
+	// after another with a branch each. Every lane does the same operations in the same order as the code did for one corner, so
+	// the corners and the answer are the same to the bit.
 	static bool mesh_outside_view(bb::entity& mesh, matrix4x4 const& m, vector3 const& origin, const vector4* planes)
 	{
+		using blitzllvm::float4;
+		using blitzllvm::simd::splat;
 		vector3 lo, hi;
 		if (!planes || mesh.plane_divs || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
-		vector3 corners[8];
-		for (int corner = 0; corner < 8; corner++) {
-			vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-			for (int row = 0; row < 3; row++) {
-				corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
+		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
+		const float4 lx = { lo[0], hi[0], lo[0], hi[0] }, ly = { lo[1], lo[1], hi[1], hi[1] };
+		const float4 lz[2] = { splat(lo[2]), splat(hi[2]) };
+		float4 corner[3][2]; // [x, y, z][corners 0-3, 4-7]
+		for (int row = 0; row < 3; row++) {
+			const float4 xy = splat(m[0 + row]) * lx + splat(m[4 + row]) * ly;
+			const float4 t  = splat(float(double(m[12 + row]) - double(origin[row])));
+			for (int half = 0; half < 2; half++) {
+				corner[row][half] = xy + splat(m[8 + row]) * lz[half] + t;
 			}
 		}
-		return corners_outside_view(corners, planes);
-	}
-
-	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
-	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats.
-	static bool sphere_outside_view(bb::cull_record const& r, vector3 const& origin, const vector4* planes, float camera_growth)
-	{
-		vector3 center;
-		for (int row = 0; row < 3; row++) {
-			center[row] = float(double(r.center[row]) - double(origin[row]));
-		}
+		// A bit of room, so that what only touches the edge of the view is still drawn.
+		const float4 limit = splat(-0.01f);
 		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p = planes[plane];
-			if (p[0] * center[0] + p[1] * center[1] + p[2] * center[2] + p[3] < -((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f)) {
+			vector4 const& p  = planes[plane];
+			const float4   px = splat(p[0]), py = splat(p[1]), pz = splat(p[2]), pw = splat(p[3]);
+			const int4     outside = ((px * corner[0][0] + py * corner[1][0] + pz * corner[2][0] + pw) < limit)
+			                     & ((px * corner[0][1] + py * corner[1][1] + pz * corner[2][1] + pw) < limit);
+			if (outside[0] & outside[1] & outside[2] & outside[3]) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
+	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats. All 6
+	// planes are tested at once, with the planes by component (the same operations in the same order as one plane at a time).
+	static bool sphere_outside_view(bb::cull_record const& r, vector3 const& origin, plane_lanes const& planes, float camera_growth)
+	{
+		using blitzllvm::float4;
+		using blitzllvm::simd::splat;
+		vector3 center;
+		for (int row = 0; row < 3; row++) {
+			center[row] = float(double(r.center[row]) - double(origin[row]));
+		}
+		const float4 x = splat(center[0]), y = splat(center[1]), z = splat(center[2]);
+		const float4 limit  = splat(-((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f));
+		const int4   first  = (planes.x[0] * x + planes.y[0] * y + planes.z[0] * z + planes.w[0]) < limit;
+		const int4   second = (planes.x[1] * x + planes.y[1] * y + planes.z[1] * z + planes.w[1]) < limit;
+		return (first[0] | first[1] | first[2] | first[3] | second[0] | second[1]) != 0;
 	}
 
 	// Remembers the sphere around a mesh for as long as it stays where it is and its vertices do not change. Anything that
@@ -2060,7 +2085,7 @@ namespace bb::gfx {
 	static bool mesh_skippable(int handle, bb::entity&, void* user)
 	{
 		mesh_collector* c = static_cast<mesh_collector*>(user);
-		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, c->planes, c->camera_growth);
+		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, *c->lanes, c->camera_growth);
 	}
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
@@ -2082,7 +2107,7 @@ namespace bb::gfx {
 		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_floats).
 		bb::cull_record& record = bb::cull_record_of(handle);
 		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0)
-			&& sphere_outside_view(record, *c->origin, c->planes, c->camera_growth)) {
+			&& sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
 			return;
 		}
 		matrix4x4 m = bb::world_matrix(handle);
@@ -4275,7 +4300,8 @@ namespace bb::gfx {
 				camera_norm += current_camera[i] * current_camera[i];
 			}
 		}
-		mesh_collector collector = { &list, &view, &current_origin, have_planes ? planes : nullptr, fmaxf(1.0f, sqrtf(camera_norm)) };
+		plane_lanes    lanes     = planes_by_lane(planes);
+		mesh_collector collector = { &list, &view, &current_origin, have_planes ? planes : nullptr, &lanes, fmaxf(1.0f, sqrtf(camera_norm)) };
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {

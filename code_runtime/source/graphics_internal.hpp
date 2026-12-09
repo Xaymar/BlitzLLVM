@@ -743,11 +743,18 @@ namespace bb::gfx {
 	};
 
 
+	// The 6 planes of what a camera sees, one component of 4 planes per register (planes 0-3, then 4 and 5 with two lanes that
+	// are not used), so that a point is tested against all of them with a few packed multiplies and adds.
+	struct plane_lanes {
+		blitzllvm::float4 x[2], y[2], z[2], w[2];
+	};
+
 	struct mesh_collector {
-		draw_list*       list;
-		matrix4x4 const* view;
-		vector3 const*   origin; // Where the camera is, which positions are relative to on the GPU.
-		const vector4*   planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
+		draw_list*         list;
+		matrix4x4 const*   view;
+		vector3 const*     origin; // Where the camera is, which positions are relative to on the GPU.
+		const vector4*     planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
+		plane_lanes const* lanes;  // The same planes by component, when there are planes.
 		float            camera_growth; // How much longer than 1 the axes of the camera are (at least 1), which sprites that face it are scaled by.
 	};
 
