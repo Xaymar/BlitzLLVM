@@ -21,7 +21,7 @@ Function Section(name$)
 End Function
 
 Function SectionDone()
-	If suite_section_name <> "" Then Print suite_section_name + ": " + (suite_checks - suite_section_start) + " checks passed."
+	If suite_section_name <> "" Then SuiteSay(suite_section_name + ": " + (suite_checks - suite_section_start) + " checks passed.")
 	suite_section_name = ""
 End Function
 
@@ -49,8 +49,15 @@ Function CheckFalse(name$, condition)
 	If condition <> 0 Then RuntimeError suite_section + name + ": was true"
 End Function
 
+; Writes a line to stdout, also while there is a window: Print then draws on the window instead.
+Global suite_stdout = 0
+Function SuiteSay(text$)
+	If suite_stdout = 0 Then suite_stdout = WriteFile("std:out")
+	WriteLine suite_stdout, text
+End Function
+
 ; Ends the test.
 Function Done(suite$)
 	SectionDone()
-	Print suite + ": " + suite_checks + " checks passed."
+	SuiteSay(suite + ": " + suite_checks + " checks passed.")
 End Function
