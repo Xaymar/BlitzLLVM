@@ -19,7 +19,7 @@ Every frame BlitzLLVM decides which meshes can not be seen and does not give the
 
 From 4096 meshes on, meshes that stay where they are go into the cells of a grid in the world, and a camera only looks at the cells it sees instead of every mesh. The draw order and the picture are the same as without it.
 
-A mesh goes into a cell after it has stayed as it is for a few frames, and any command that takes the entity takes it out again. Children of other entities, terrains, planes and entities that were part of `CaptureWorld` are never put in cells. When more than 5% of the meshes are touched in one frame the grid is not used (until fewer than 4.5% are), and neither in a frame where more than a tenth of the meshes are in cells that are in view. `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE=<share>` sets that tenth, and `BLITZLLVM_SPATIAL_GRID=0` turns the grid off. Programs built with `-d` look at every mesh each frame and stop with an error if the grid left out one that is in view.
+A mesh goes into a cell after it has stayed as it is for a few frames, and any command that takes the entity takes it out again. Children of other entities, terrains, planes and entities that were part of `CaptureWorld` are never put in cells. When more than 5% of the meshes are touched in one frame the grid is not used (until fewer than 4.5% are), and neither in a frame where more than a tenth of the meshes are in cells that are in view. Programs built with `-d` look at every mesh each frame and stop with an error if the grid left out one that is in view.
 
 ## Cameras that share a pass
 

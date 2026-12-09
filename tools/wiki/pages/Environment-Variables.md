@@ -47,7 +47,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 | `BLITZLLVM_PICK_BROADPHASE` | The broad phase of the picks (`LinePick`, `EntityPick`, `CameraPick`, `EntityVisible`), which only looks at the entities near the line. |
 | `BLITZLLVM_PICK_STATS` | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
 | `BLITZLLVM_GPU_POSING` | Posing skinned and MD2 meshes for drawing on the GPU, see [[GPU-Optimizations]]. `0` draws the vertices the CPU posed, as before. |
-| `BLITZLLVM_SPATIAL_GRID` | The grid that finds the meshes that are in view, see [[GPU-Optimizations]]. |
 | `BLITZLLVM_MESH_WRITE_ONLY` | The memory of the vertex and index buffers of meshes: video memory the CPU can reach, where there is some, instead of memory in RAM that the GPU reads over PCIe. On OpenGL it maps them without read access, which lets the driver do the same. `0` makes meshes that change every frame much slower on OpenGL. |
 | `BLITZLLVM_VRAM_LIMIT_MB` | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
 | `BLITZLLVM_DEFRAG_TEST` | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
@@ -63,8 +62,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE` | built in | The share of the meshes in the cells that are in view above which the grid is not used for that look, see [[GPU-Optimizations]]. |
-| `BLITZLLVM_SPATIAL_GRID_MAX_MOVED` | built in | How many meshes may move in a frame before the grid is left alone. |
 | `BLITZLLVM_COLLISION_BACKEND` | `jolt` | What tells which triangles of a mesh are near the path of a mover in `UpdateWorld`: `jolt` asks the `blitzphysics` library for meshes of at least 64 triangles, `legacy` looks at all of them. The triangles are tested the same either way, so the collisions are too. Skinned meshes and terrains always look at all of them. |
 | `BLITZLLVM_PICK_BACKEND` | `jolt` | What finds the hits of `LinePick`, `EntityPick`, `CameraPick` and `EntityVisible`: `jolt` hands meshes of at least 32 triangles to the `blitzphysics` library, which is much faster on large meshes. Skinned meshes, terrains and small meshes always use the built in test, as does every mesh with `legacy`. |
 | `BLITZLLVM_THREADS` | half of the cores, at most `8` | How many threads share work that is the same for every element, such as copying the vertices of big surfaces to the GPU. The thread that renders counts as one, `1` does the work on that thread alone. |
