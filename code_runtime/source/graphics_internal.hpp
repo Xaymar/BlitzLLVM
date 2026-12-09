@@ -551,6 +551,8 @@ namespace bb::gfx {
 	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
 	 * them): false with the messages of the compiler in log if it does not compile (graphics_scene3d.cpp). */
 	bool make_user_shader(user_shader& shader, std::string& log);
+	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (graphics_scene3d.cpp). False with the log if it does not compile. */
+	bool preload_user_shader(user_shader& shader, bool all, std::string& log);
 
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs.
 	struct scene_data {
