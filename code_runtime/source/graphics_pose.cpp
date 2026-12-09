@@ -182,6 +182,7 @@ namespace bb::gfx {
 		uint32_t topology = 0;                     // geometry_version minus vertex_version when the vertices were copied: the triangles of the index buffer.
 		bool     rest_sent = false;
 		uint32_t rest_serial = 0;                  // The skin_data::rest_serial of the rest pose in the block (blend shapes change it).
+		uint32_t skin_serial = 0;                  // The skin_data::serial of the skin whose rest pose is in the block.
 		uint32_t from_serial = UINT32_MAX;         // Of the pose a change started from that the block has.
 		uint32_t posed_flush = UINT32_MAX, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
 	};
@@ -362,18 +363,20 @@ namespace bb::gfx {
 				if (!place_parts(*p, vertices_size, rest_size, sk ? nullptr : &md2)) {
 					return false;
 				}
-				p->count  = count;
-				p->second = second;
-				p->md2    = !sk;
+				p->count       = count;
+				p->second      = second;
+				p->md2         = !sk;
+				p->rest_sent   = false; // A new place for the rest pose, which is not there yet.
 			}
 			upload(p->block, p->vertices, s.vertices.data, main);
 			if (s.has_second) {
 				upload(p->block, p->vertices + second, s.second.data, uint64_t(count) * sizeof(bb::vertex3d_second));
 			}
-			if (sk && !p->rest_sent) {
+			if (sk && (!p->rest_sent || (p->skin_serial != sk->serial))) {
 				send_rest(*p, *sk, 0, count);
 				p->rest_sent   = true;
 				p->rest_serial = sk->rest_serial;
+				p->skin_serial = sk->serial;
 			}
 			p->topology = geometry - version;
 			*chain      = version;

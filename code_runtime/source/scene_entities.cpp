@@ -19,6 +19,7 @@
 #include <vector>
 #include <stddef.h>
 #include "memory.h"
+#include "animation_internal.hpp"
 #include "scene_internal.hpp"
 #include "blend_shapes.hpp"
 #include "runtime_internal.h"
@@ -261,6 +262,9 @@ namespace bb::scene {
 			destroy_skin(s->skin);
 		}
 		destroy_blend(*s);
+		if (s->weights) {
+			destroy_weights(s->weights);
+		}
 		s->vertices.release();
 		s->second.release();
 		s->indices.release();
@@ -479,9 +483,9 @@ namespace bb::scene {
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
 			realize_pose(*original); // Its vertices are copied as they are after the last pose.
-			if (original->skin || from->md2 || original->blend) {
+			if (original->skin || from->md2 || original->blend || (from->skeleton & skeleton_mesh)) {
 				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
-				// shapes its weights, so they can not be shared.
+				// shapes its weights, so they can not be shared. Neither can those of a mesh of CreateAnimMesh, which may become skinned later.
 				surface* own = create_surface(handle);
 				own->vertices.reserve(original->vertices.size);
 				memcpy(own->vertices.data, original->vertices.data, original->vertices.size * sizeof(vertex3d));
@@ -500,6 +504,7 @@ namespace bb::scene {
 				bb::surface_epoch_changed();
 				own->skin    = original->skin ? clone_skin(*original->skin) : nullptr;
 				own->blend   = original->blend ? clone_blend(*original->blend) : nullptr; // The shapes are shared, the weights are its own.
+				own->weights = original->weights ? clone_weights(*original->weights) : nullptr; // Its bones are found below.
 			} else {
 				original->refs++; // Shares the geometry.
 				to->surfaces.push(original);
@@ -524,6 +529,21 @@ namespace bb::scene {
 		kids.release();
 		if (from->anim) {
 			to->anim = clone_animation(*from->anim, copy_was, copy_now);
+		}
+		// The weights of VertexWeight name the bones of the copy, which are known now that everything below it was copied.
+		for (uint32_t i = 0; (from->skeleton & skeleton_mesh) && (i < to->surfaces.size); i++) {
+			vertex_weights* w = to->surfaces[i]->weights;
+			for (uint32_t v = 0; w && (v < w->vertices.size); v++) {
+				vertex_bones& bones = w->vertices[v];
+				for (uint32_t k = 0; k < bones.count; k++) {
+					for (uint32_t m = 0; m < copy_was.size; m++) {
+						if (copy_was[m] == bones.bone[k]) {
+							bones.bone[k] = copy_now[m];
+							break;
+						}
+					}
+				}
+			}
 		}
 		if (from->md2) {
 			to->md2 = clone_md2(*from->md2);

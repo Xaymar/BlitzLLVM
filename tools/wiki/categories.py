@@ -156,7 +156,7 @@ _RULES = {
         (r"^(createlistener|emitsound|setfalloff|getfalloff|setchannelfalloff|getchannelfalloff|(get)?listener|(get)?speedofsound|"
          r"(get)?channeldoppler|(get)?channelradius|(get)?channelrange(near|far)?|(get)?soundrange(near|far)?|emitmovie)", B3D, "3D Sound"),
         (r"blendshape", B3D, "Animation"),
-        (r"^(anim|addanimseq|extractanimseq|loadanimseq|setanimkey|setanimtime|animate|md2|loadmd2)", B3D, "Animation"),
+        (r"^(anim|addanimseq|extractanimseq|loadanimseq|setanimkey|setanimtime|animate|md2|loadmd2|createanimmesh|createbone|vertexweight|capturerestpose)", B3D, "Animation"),
         (r"^(bsp|loadbsp)", B3D, "BSP"),
         (r"terrain", B3D, "Terrain"),
         (r"sprite", B3D, "Sprites"),

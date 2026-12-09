@@ -903,6 +903,7 @@ namespace {
 		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
 		{ "forbid-typeless-declarations", &blitz::compiler::forbid_typeless_declarations, "forbids declarations without a type", "makes a declaration without a type an Int like the original" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
+		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 

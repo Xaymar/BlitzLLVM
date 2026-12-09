@@ -300,6 +300,10 @@ namespace blitz {
 		/** The start, end or step of a For loop that has another type than the counter is an error, instead of the warning loop-type-mismatch.
 		 * A constant that fits into the counter is still fine. */
 		bool forbid_loop_type_mismatch = false;
+		/** The rest pose of a mesh of CreateAnimMesh is only taken by CaptureRestPose: SetAnimKey, AddAnimSeq, Animate or SetAnimTime on
+		 * one whose rest pose was not taken is a runtime error, instead of taking it. A runtime behaviour: the program tells the runtime when
+		 * it starts. */
+		bool forbid_implicit_rest_pose = false;
 
 		/** Using a variable that was never declared (Local, Global, Dim, parameter) is an error, instead of the warning implicit-variable. */
 		bool forbid_implicit_variables = false;

@@ -138,6 +138,7 @@ target_sources(blitzrt PRIVATE
 	"source/scene_terrain.cpp"
 	"source/animation.cpp"
 	"source/blend_shapes.cpp"
+	"source/animation_build.cpp"
 	"source/b3d.cpp"
 	"source/model_3ds.cpp"
 	"source/model_x.cpp"
