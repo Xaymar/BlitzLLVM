@@ -205,7 +205,7 @@ namespace bb::rhi {
 		bool  layers       = false;
 	};
 
-	/** A compiled shader stage. Made from a source of code_runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
+	/** A compiled shader stage. Made from a source of code/runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
 	struct shader {
 		uint64_t id = 0;
 		explicit operator bool() const { return id != 0; }

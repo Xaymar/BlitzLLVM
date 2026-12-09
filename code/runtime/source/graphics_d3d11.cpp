@@ -14,7 +14,7 @@
 //   which the GPU copies over at the start of the next play; a new one is written to its copy, all of which is sent when the tape first binds it.
 //   Bytes are sent through a dynamic ring buffer that the GPU copies from (send_bytes), constant buffers with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
-// - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
+// - Shaders are the sources of code/runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
 //   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
 //   of Vulkan are a constant buffer (bb_constants) that every pipeline has its own immutable copy of, except the switches, which are compiled in (switched_version),
 //   and the push constants a small constant buffer that is updated before a draw.
@@ -425,7 +425,7 @@ namespace bb::gfx {
 
 namespace bb::gfx {
 	namespace {
-		// A shader made from the sources of code_runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
+		// A shader made from the sources of code/runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
 		// has the registers that its reflection names (the fixed table of shader_text.hpp says what each stands for).
 		struct made_shader {
 			std::string                    text; // What it was compiled from, so that the same source and defines give the same shader.
@@ -471,7 +471,7 @@ namespace bb::gfx {
 			return found;
 		}
 
-		// A shader of code_runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
+		// A shader of code/runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
 		// pipeline (switched_version), unless compile_now. With log, a shader that does not compile gives 0 and the messages there.
 		bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const bb::shader_text::user_code* user = nullptr, std::string* log = nullptr)
 		{
@@ -1545,7 +1545,7 @@ namespace bb::gfx {
 			return false;
 		}
 
-		// A shader of code_runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.
+		// A shader of code/runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.
 		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
 		{
 			return made_from_source(name, stage, defines);

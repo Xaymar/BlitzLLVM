@@ -657,7 +657,7 @@ namespace bb::gfx {
 		return bb::spirv::available(error);
 	}
 
-	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
+	// A shader of code/runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
 	// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
 	static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code* user, std::string* log)
 	{

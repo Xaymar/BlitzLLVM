@@ -28,7 +28,7 @@ option(CODECBENCH_ISAL "Build Intel ISA-L (igzip), which needs NASM" ON)
 set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 include(FetchContent)
 
-# zlib-ng, exactly as the runtime builds it (code_runtime/dependencies.cmake).
+# zlib-ng, exactly as the runtime builds it (code/runtime/dependencies.cmake).
 set(ZLIB_COMPAT OFF CACHE BOOL "" FORCE)
 set(ZLIB_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(WITH_GTEST OFF CACHE BOOL "" FORCE)
@@ -91,7 +91,7 @@ target_include_directories(codecbench_lz4 PUBLIC "${lz4_SOURCE_DIR}/lib")
 
 # codecbench.cpp includes a copy of banks_compress.cpp, so that the benchmark runs the very code that CompressBank runs. The copy sits in
 # the build folder, so that its includes of runtime headers find the stand-ins in stub/ and not the runtime's own headers.
-configure_file("${_ROOT}/code_runtime/source/banks_compress.cpp" "${CMAKE_CURRENT_BINARY_DIR}/banks/banks_compress.cpp" COPYONLY)
+configure_file("${_ROOT}/code/runtime/source/banks_compress.cpp" "${CMAKE_CURRENT_BINARY_DIR}/banks/banks_compress.cpp" COPYONLY)
 add_executable(codecbench codecbench.cpp)
 # liblzma keeps its headers private; LZMA_API_STATIC because it is linked statically.
 target_include_directories(codecbench PRIVATE stub "${CMAKE_CURRENT_BINARY_DIR}/banks" "${zstd_SOURCE_DIR}/lib" "${xz_SOURCE_DIR}/src/liblzma/api")

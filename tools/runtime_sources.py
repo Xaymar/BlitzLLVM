@@ -12,10 +12,10 @@
 # library itself is built. The headers are the ones that the compiler lists for each source (-M): those in one of the include folders of the
 # command are copied, those of the compiler and the system (the C and C++ libraries) are not, as every clang brings its own.
 #
-#   python3 tools/runtime_sources.py --compile-commands <build>/compile_commands.json --object-dir blitzrt_objects.dir blitzrt.dir --sources <code_runtime/source>
+#   python3 tools/runtime_sources.py --compile-commands <build>/compile_commands.json --object-dir blitzrt_objects.dir blitzrt.dir --sources <code/runtime/source>
 #                                    --out <dir> [--native memory.cpp ...]
 #
-# The output folder gets source/ (the files of code_runtime/source), include/<n>-<name>/ (one for each other include folder) and manifest.txt.
+# The output folder gets source/ (the files of code/runtime/source), include/<n>-<name>/ (one for each other include folder) and manifest.txt.
 # Every line of the manifest is one entry, its fields separated by tabs, and one argument per field, so no flag is ever split or quoted:
 #
 #   blitzllvm-runtime-manifest  1
@@ -181,7 +181,7 @@ def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument("--compile-commands", required=True)
 	parser.add_argument("--object-dir", required=True, nargs="+", help="the parts of the output path that mark the objects of the runtime, such as blitzrt_objects.dir blitzrt.dir")
-	parser.add_argument("--sources", required=True, help="code_runtime/source")
+	parser.add_argument("--sources", required=True, help="code/runtime/source")
 	parser.add_argument("--out", required=True)
 	parser.add_argument("--native", nargs="*", default=[], help="file names that are compiled to machine code instead of bitcode")
 	parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)

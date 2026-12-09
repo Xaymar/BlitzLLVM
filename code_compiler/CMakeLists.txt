@@ -73,7 +73,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront)
 target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLVM_VERSION_FULL}")
 
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
-set(_RT "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+set(_RT "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
 	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/files_internal.h" "${_RT}/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
 	"${_RT}/text_1252.h" "${_RT}/system_names.h" "${_RT}/kernels.h")
@@ -135,7 +135,7 @@ else()
 endif()
 
 # The compiler of the tests: a copy of blitzcc in test/ next to it, with a runtime of its own whose library is blitzrt_test, the runtime
-# with the hooks of the tests (BLITZLLVM_TEST_*, see code_runtime/CMakeLists.txt). The tests build their programs with it; the runtime
+# with the hooks of the tests (BLITZLLVM_TEST_*, see code/runtime/CMakeLists.txt). The tests build their programs with it; the runtime
 # next to blitzcc, which is the one that is installed, has none of the hooks. The include files are installed next to it as well (below).
 set(BLITZCC_TEST_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>/test")
 set(BLITZCC_TEST "${BLITZCC_TEST_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>")
@@ -267,9 +267,9 @@ function(blitz_install_licenses DESTINATION)
 	install(FILES "${_ROOT}/third_party/VulkanMemoryAllocator/LICENSE.txt" DESTINATION "${DESTINATION}/VulkanMemoryAllocator" ${ARGN})
 	install(FILES "${_ROOT}/third_party/volk/LICENSE.md" DESTINATION "${DESTINATION}/volk" ${ARGN})
 	# The shaders and lookup textures of AntiAlias (tools/generate_smaa.py).
-	install(FILES "${_ROOT}/code_runtime/shaders/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
+	install(FILES "${_ROOT}/code/runtime/shaders/smaa/LICENSE" DESTINATION "${DESTINATION}/SMAA" ${ARGN})
 	# Courier Prime, which the built-in font of the runtime is rendered from (font8x13.inc).
-	install(FILES "${_ROOT}/code_runtime/source/font8x13-OFL.txt" DESTINATION "${DESTINATION}/CourierPrime" RENAME OFL.txt ${ARGN})
+	install(FILES "${_ROOT}/code/runtime/source/font8x13-OFL.txt" DESTINATION "${DESTINATION}/CourierPrime" RENAME OFL.txt ${ARGN})
 	foreach(_DIRECTORY IN LISTS BLITZRT_LICENSES)
 		install(DIRECTORY "${_DIRECTORY}/" DESTINATION "${DESTINATION}" ${ARGN})
 	endforeach()
@@ -710,11 +710,11 @@ endforeach()
 set_tests_properties("cli-gosub_many" PROPERTIES TIMEOUT 240)
 
 # The allocator of the runtime, on its own: sizes, reuse, foreign pointers, threads, operator new/delete.
-add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/memory.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/memory.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(memory_test PRIVATE BB_ALLOC_NO_SDL)
-target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 if(BLITZ_REPLACE_MALLOC)
-	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source/memory_interpose.c")
+	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source/memory_interpose.c")
 	target_compile_definitions(memory_test PRIVATE BB_INTERPOSE_MALLOC)
 endif()
 find_package(Threads REQUIRED)
@@ -730,9 +730,9 @@ set_tests_properties(memory-allocator-debug PROPERTIES ENVIRONMENT "BLITZLLVM_DE
 set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "memory")
 
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
-add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(parallel_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_THREADS, see affinity.c and cpu.c.
-target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
 target_link_libraries(parallel_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -745,7 +745,7 @@ set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 1
 
 # The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
 add_executable(mpmc_test "${TEST_DIRECTORY}/parallel/mpmc_test.cpp")
-target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 set_target_properties(mpmc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(mpmc_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -757,7 +757,7 @@ set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
 # The nearest color search of GraphicsPalette, against trying all 256 colors: with SSE2 and the plain version of ARM.
 foreach(variant IN ITEMS sse2 plain)
 	add_executable(palette_test_${variant} "${TEST_DIRECTORY}/palette/palette_test.cpp")
-	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 	set_target_properties(palette_test_${variant} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 	if(variant STREQUAL "plain")
 		target_compile_definitions(palette_test_${variant} PRIVATE BB_PALETTE_NO_SSE2)
@@ -794,17 +794,17 @@ add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARG
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
 
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
-# disk, and on Windows D3DCompile of the system; and every variant of every shader of code_runtime/shaders as each backend compiles it
+# disk, and on Windows D3DCompile of the system; and every variant of every shader of code/runtime/shaders as each backend compiles it
 # (glslang for Vulkan and OpenGL, D3DCompile on Windows). `shader_test <dir> <scratch> --bench` prints how long compiling and the cache take.
-set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_cache.cpp"
-	"${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_text.cpp"
-	"${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_cache.cpp"
+	"${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_text.cpp"
+	"${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 if(WIN32)
-	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code_runtime/source/shader_d3dcompile.cpp")
+	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_d3dcompile.cpp")
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
-# The shader sources of the runtime (shader_files.inc, made by code_runtime/CMakeLists.txt).
-target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source" "${PROJECT_SOURCE_DIR}/../code/shaders/include"
+# The shader sources of the runtime (shader_files.inc, made by code/runtime/CMakeLists.txt).
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source" "${PROJECT_SOURCE_DIR}/../code/shaders/include"
 	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
 add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -822,11 +822,11 @@ add_test(NAME shader-compilers COMMAND shader_test "$<TARGET_FILE_DIR:blitzshade
 add_test(NAME shader-compilers-relative COMMAND shader_test "." "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch_relative" WORKING_DIRECTORY "$<TARGET_FILE_DIR:blitzshaders>")
 set_tests_properties(shader-compilers shader-compilers-relative PROPERTIES LABELS "shaders" TIMEOUT 300)
 
-# The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_TEST_CPU on made up CPUs, and this CPU through
+# The detection of CPU features of the runtime (code/runtime/source/cpu.c): the rules of BLITZLLVM_TEST_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.
-add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(cpu_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 add_test(NAME cpu-rules COMMAND cpu_test rules)
 foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "-sse4.1,-popcnt")
 	string(REGEX REPLACE "[^a-z0-9]+" "_" _NAME "${_SETTING}")
@@ -835,17 +835,17 @@ foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "
 endforeach()
 add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
-add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 # The UTF-8 kernels of kernels_utf8.c, compared tier by tier with a decoder written out the long way.
-add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 # The kernels of kernels_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
-add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
 target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 # The same rule as the runtime: no fused multiply-add, or the tiers that have one would round differently.
 if(MSVC)
@@ -865,7 +865,7 @@ include(CheckCSourceCompiles)
 check_c_source_compiles("int main(void) { _Float16 h = (_Float16)1.5f; return (int)h - 1; }" BLITZ_HAS_FLOAT16)
 if(BLITZ_HAS_FLOAT16)
 	add_executable(half_test "${TEST_DIRECTORY}/cpu/half_test.c")
-	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
 	add_test(NAME half-conversions COMMAND half_test)
 	set_tests_properties(half-conversions PROPERTIES LABELS "cpu")
 endif()

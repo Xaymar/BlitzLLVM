@@ -5,7 +5,7 @@
 // Lifts the program of a Blitz executable (x86) to LLVM IR that is linked with the BlitzLLVM runtime.
 //
 // The IR keeps the memory model of the original: the program, its variables, its stack and the objects of its types live in an arena
-// (code_runtime/source/blitz32.h) where every address is 32 bits, so that the code is translated instruction by instruction and the
+// (code/runtime/source/blitz32.h) where every address is 32 bits, so that the code is translated instruction by instruction and the
 // layout of Types, Dim arrays and the stack stays what the code expects. Calls into the runtime go through thunks that read the
 // arguments from the stack, like the original (stdcall), and call the function of BlitzLLVM.
 #pragma once

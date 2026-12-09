@@ -173,7 +173,7 @@ namespace {
 		return &api;
 	}
 #else
-	// The names the libraries are built and installed under (see code_runtime/dependencies.cmake), which on Linux are also the sonames of
+	// The names the libraries are built and installed under (see code/runtime/dependencies.cmake), which on Linux are also the sonames of
 	// the system's copies.
 #if defined(_WIN32)
 	constexpr const char* zlib_ng_file = "libzlib-ng2.dll";

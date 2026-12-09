@@ -20,7 +20,7 @@
 // - Pictures are kept the way Vulkan keeps them, with the first row of an image as the top one. OpenGL calls that row the bottom one,
 //   so what is drawn into images is upside down in OpenGL's eyes, which changes nothing but the winding of front faces. Only the
 //   copy into the window turns the picture over. Depth runs from 0 to 1 as on Vulkan (ARB_clip_control).
-// - A shader is a source of code_runtime/shaders with the OpenGL prelude (docs/Shader-Sources.md), which the driver compiles.
+// - A shader is a source of code/runtime/shaders with the OpenGL prelude (docs/Shader-Sources.md), which the driver compiles.
 //   Its specialization constants are #defines, so a program is compiled for each set of constants. What a program reads has a name
 //   that says the set and the binding (see bb_opengl.h), from which the texture units and buffer bindings are given out.
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
@@ -273,7 +273,7 @@ namespace bb::gfx {
 			char        stage;
 			const char* source;
 		};
-		// The shaders made from the sources of code_runtime/shaders (create_shader_source): their texts and entries.
+		// The shaders made from the sources of code/runtime/shaders (create_shader_source): their texts and entries.
 		std::deque<std::string>   made_texts;
 		std::deque<shader_source> made_sources;
 
@@ -641,7 +641,7 @@ namespace bb::gfx {
 				bool sampler = (type == GL_SAMPLER_2D) || (type == GL_SAMPLER_2D_ARRAY) || (type == GL_SAMPLER_2D_MULTISAMPLE);
 				bool named   = sscanf(name, "bb_t%u_%u_", &set, &place) == 2;
 				if (!named && sampler) {
-					// A sampler of a shader of code_runtime/shaders has the unit of its set and binding (bb_opengl.h), which says where it is.
+					// A sampler of a shader of code/runtime/shaders has the unit of its set and binding (bb_opengl.h), which says where it is.
 					GLint unit = -1;
 					gl::GetUniformiv(program.id, gl::GetUniformLocation(program.id, name), &unit);
 					named = bb::shader_text::place_of('t', unit, set, place);

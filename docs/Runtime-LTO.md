@@ -26,7 +26,7 @@ For i = 0 To CountVertices(surf) - 1
 Next
 ```
 
-Each `VertexNormal` call then does the same bookkeeping again (`code_runtime/source/scene_meshes.cpp`, `vertex_of`):
+Each `VertexNormal` call then does the same bookkeeping again (`code/runtime/source/scene_meshes.cpp`, `vertex_of`):
 
 ```cpp
 surface* s = need_surface(handle, what);       // handle -> pointer, bounds check
@@ -116,7 +116,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
 * `runtime/lto/`, made by `tools/runtime_sources.py` at build time from the compile commands of the build
   (`compile_commands.json`, which CMake writes for the Ninja and Makefile generators), so it can't drift from how the
   library is built:
-  * `source/`: every source of `blitzrt` with the headers it includes from `code_runtime/source`, which holds the
+  * `source/`: every source of `blitzrt` with the headers it includes from `code/runtime/source`, which holds the
     generated `smaa.inc`.
   * `include/<n>-<library>/`: for every other include folder of the build, the headers that the sources include from
     it, and only those (the compiler lists them, `-M`), such as the embedded shader sources (`shader_files.inc`).
