@@ -44,6 +44,10 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
         if not args.no_post:
             print("note       the original Blitz3D has no render targets: post-processing is off (compare with BlitzLLVM --no-post)")
             args.no_post = True
+        # The Blitz3D 1.118 SoLoud runtime spins forever in the ship hum's ChannelPitch (space_world.bi, ShipUpdate).
+        if name == "space" and not args.no_audio:
+            print("note       the original Blitz3D hangs in ChannelPitch of the space journey: audio is off (compare with BlitzLLVM --no-audio)")
+            args.no_audio = True
     hide = [p.strip().lower() for p in getattr(args, "hide", "").split(",") if p.strip()]
     if [p for p in hide if p not in parts]:
         parser.error("unknown part %s, the parts are %s" % (", ".join(p for p in hide if p not in parts), ", ".join(parts)))

@@ -673,8 +673,11 @@ runs by itself, and only for models that changed); they look the same in BlitzLL
 not have gets a stand-in (`journey_original.bi`): no post-processing (it has no render targets: the runner turns it off), no audio
 effects, the sky of the sewer drawn into the back buffer and copied into its texture, cameras that draw into a texture (the cube map
 of the ship, the warm-up camera of `space.bb`) draw into the back buffer under the frame, physics bodies that fall and stop on boxes
-(no Jolt) and `EntityCrossFade` as an alpha fade. Compare it with BlitzLLVM run with `--no-post`. The original is far slower at
-the full size, so `--frames`, `--warmup`, `--scale` and `--detail` are worth turning down:
+(no Jolt) and `EntityCrossFade` as an alpha fade. Surfaces are split at 65535 vertices or triangles (the original's limit).
+Compare it with BlitzLLVM run with `--no-post`. Limits of the original: it is a 32-bit program and runs out of memory in the rpg forest
+above `--detail 0.25` (0.1 through DxWrapper), and with all rpg segments in one run, so run it one `--segments` at a time; the 1.118
+SoLoud runtime hangs in `ChannelPitch` in space, so the runner turns audio off there (compare with BlitzLLVM `--no-audio`). The
+original is far slower at the full size, so `--frames`, `--warmup`, `--scale` and `--detail` are worth turning down:
 
 [source,sh]
 ----
