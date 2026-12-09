@@ -685,6 +685,9 @@ python3 benchmarks/rpg.py --blitzcc /path/to/Blitz3D/bin/blitzcc.exe --frames 30
 python3 benchmarks/rpg.py --frames 30 --warmup 5 --size 1280x720 --no-post   # BlitzLLVM with the same work
 ----
 
+`--as-original` runs BlitzLLVM with exactly what the original runs (`journey_original.bi`, the `.b3d` models, the split surfaces, no
+post-processing, space without audio), so that the two can be compared evenly.
+
 == space: one seamless flight from a galaxy down to a city
 
 `space.bb` is the second journey: a scripted flight in seven segments with no loading screen between them. One world is made at the
