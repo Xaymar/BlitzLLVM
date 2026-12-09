@@ -159,7 +159,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_subdirectory("code/runtime")
 add_subdirectory("code/physics")
 add_subdirectory("code/shaders")
-add_subdirectory("code_compiler")
+add_subdirectory("code/compiler")
 add_subdirectory("code/tools")
 add_subdirectory("code/format")
 add_subdirectory("code/tidy")
@@ -202,7 +202,7 @@ else()
 endif()
 
 # Fail the install when a license is missing, so that rules which silently install nothing (a stale copy of the install
-# rules in code_compiler, say) can not ship a bundle without them. Declared after the sub-projects, so it runs after their installs.
+# rules in code/compiler, say) can not ship a bundle without them. Declared after the sub-projects, so it runs after their installs.
 set(BLITZ_REQUIRED_LICENSES BlitzLLVM/LICENSE.adoc utf8proc/LICENSE.md Vulkan-Headers/LICENSE.md VulkanMemoryAllocator/LICENSE.txt volk/LICENSE.md SMAA/LICENSE CourierPrime/OFL.txt glslang/LICENSE.txt ${BLITZRT_REQUIRED_LICENSES})
 # check-licenses.sh reads the same list, so that it does not ask a package for the licenses of libraries that the system provides.
 list(JOIN BLITZ_REQUIRED_LICENSES "\n" _REQUIRED_LICENSES)
@@ -210,14 +210,14 @@ file(WRITE "${CMAKE_BINARY_DIR}/required-licenses.txt" "${_REQUIRED_LICENSES}\ns
 install(CODE "
 	foreach(_LICENSE IN ITEMS ${BLITZ_REQUIRED_LICENSES})
 		if(NOT EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/licenses/\${_LICENSE}\")
-			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code_compiler/CMakeLists.txt.\")
+			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code/compiler/CMakeLists.txt.\")
 		endif()
 	endforeach()
 ")
 install(CODE "
 	foreach(_LICENSE IN ITEMS ${BLITZ_REQUIRED_LICENSES})
 		if(NOT EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/licenses/blitzllvm/\${_LICENSE}\")
-			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code_compiler/CMakeLists.txt.\")
+			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code/compiler/CMakeLists.txt.\")
 		endif()
 	endforeach()
 " COMPONENT system EXCLUDE_FROM_ALL)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes code_compiler/include/keys.bb, the key constants shipped with BlitzLLVM (Include "<keys.bb>").
+"""Writes code/compiler/include/keys.bb, the key constants shipped with BlitzLLVM (Include "<keys.bb>").
 
 BB_KEY_* are the codes of KeyDown/KeyHit, taken from the table of the runtime (code/runtime/source/graphics_input.cpp).
 BB_VKEY_* are the SDL scancodes of VKeyDown/VKeyHit, taken from SDL's header (third_party/SDL/include/SDL3/SDL_scancode.h).
@@ -14,7 +14,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNTIME_TABLE = ROOT / "code/runtime" / "source" / "graphics_input.cpp"
 SDL_HEADER = ROOT / "third_party" / "SDL" / "include" / "SDL3" / "SDL_scancode.h"
-OUTPUT = ROOT / "code_compiler" / "include" / "keys.bb"
+OUTPUT = ROOT / "code/compiler" / "include" / "keys.bb"
 
 # Names that Blitz programs use for keys more often than SDL's, as a second name for the same code.
 ALIASES = {"RETURN": ["ENTER"], "NUMLOCKCLEAR": ["NUMLOCK"], "LGUI": ["LWIN"], "RGUI": ["RWIN"], "APPLICATION": ["APPS"]}

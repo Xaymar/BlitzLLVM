@@ -73,7 +73,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront)
 target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLVM_VERSION_FULL}")
 
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
-set(_RT "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
 	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/files_internal.h" "${_RT}/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
 	"${_RT}/text_1252.h" "${_RT}/system_names.h" "${_RT}/kernels.h")
@@ -118,11 +118,11 @@ find_package(Python3 QUIET COMPONENTS Interpreter)
 set(_RUNTIME_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_runtime_lto$<CONFIG>.stamp")
 if(Python3_FOUND AND (CMAKE_GENERATOR MATCHES "Ninja|Makefiles"))
 	add_custom_command(OUTPUT "${_RUNTIME_LTO_STAMP}"
-		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py"
 			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt.dir"
 			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native memory.cpp memory_interpose.c
 		COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_LTO_STAMP}"
-		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
+		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
 		COMMENT "Collecting the sources of the runtime for blitzcc"
 		VERBATIM
 	)
@@ -154,11 +154,11 @@ set(_TEST_COMPILER_STAMP "${${PROJECT_NAME}_test_compiler_STAMP}")
 if(BLITZRT_LTO_DIRECTORY)
 	set(_TEST_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_test_runtime_lto$<CONFIG>.stamp")
 	add_custom_command(OUTPUT "${_TEST_LTO_STAMP}"
-		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py"
 			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt_test.dir"
 			--sources "${_RT}" --out "${BLITZCC_TEST_DIR}/runtime/lto" --native memory.cpp memory_interpose.c
 		COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_LTO_STAMP}"
-		DEPENDS blitzrt_test "${_TEST_COMPILER_STAMP}" "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
+		DEPENDS blitzrt_test "${_TEST_COMPILER_STAMP}" "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
 		COMMENT "Collecting the sources of the runtime of the tests"
 		VERBATIM
 	)
@@ -218,7 +218,7 @@ if(MINGW)
 		set(SOURCE_DIRECTORY [[${_RT}]])
 		set(SOURCES [[${_MINGW_HEADER_SOURCES}]])
 		set(LTO_DIRECTORY [[${BLITZRT_LTO_DIRECTORY}]])
-		include([[${PROJECT_SOURCE_DIR}/../cmake/install_mingw_headers.cmake]])
+		include([[${PROJECT_SOURCE_DIR}/../../cmake/install_mingw_headers.cmake]])
 	")
 	# Programs of BlitzBasic need the C headers (the inline C of the runtime) and what blitzcc links: the startup objects, the C and C++ runtime
 	# libraries and the import libraries of the Windows DLLs that the runtime uses (the list in main.cpp, SDL3, FFmpeg and what the
@@ -250,7 +250,7 @@ endif()
 # Vulkan-Headers, stb_truetype, cgltf, VulkanMemoryAllocator and volk. SDL_image and SDL_mixer install their own license and those of the codecs they were built with (libwebp,
 # libjxl, libavif, dav1d, ...), which are taken from their install directories. The others are taken from their sources.
 function(blitz_install_licenses DESTINATION)
-	set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+	set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 	install(FILES "${_ROOT}/LICENSE.adoc" DESTINATION "${DESTINATION}/BlitzLLVM" ${ARGN})
 	if(BLITZRT_BUNDLED_SDL3)
 		install(FILES "${_ROOT}/third_party/SDL/LICENSE.txt" DESTINATION "${DESTINATION}/SDL3" ${ARGN})
@@ -295,14 +295,14 @@ foreach(_DESTINATION IN ITEMS samples share/blitzllvm/samples)
 	if(NOT _DESTINATION STREQUAL "samples")
 		set(_ARGS COMPONENT system EXCLUDE_FROM_ALL)
 	endif()
-	install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../samples/" DESTINATION "${_DESTINATION}" ${_ARGS} PATTERN ".gitignore" EXCLUDE PATTERN "build" EXCLUDE PATTERN "*.bb_bak*" EXCLUDE)
+	install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../samples/" DESTINATION "${_DESTINATION}" ${_ARGS} PATTERN ".gitignore" EXCLUDE PATTERN "build" EXCLUDE PATTERN "*.bb_bak*" EXCLUDE)
 endforeach()
 
 # The sample programs and games of the original Blitz3D and BlitzPlus with their media, and the tutorials of the original Blitz3D (the third_party/blitz3d and third_party/blitzplus_msvc2017 submodules, when they are checked out):
 # <prefix>/samples/original-blitz3d and <prefix>/samples/original-blitzplus in a plain install, <prefix>/share/blitzllvm/samples in the packages.
 # The prefix keeps them apart from the samples of BlitzLLVM itself next to them. The Windows executables that came with them are left out.
-set(_BLITZ3D_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/blitz3d")
-set(_BLITZPLUS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/blitzplus_msvc2017")
+set(_BLITZ3D_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/blitz3d")
+set(_BLITZPLUS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/blitzplus_msvc2017")
 option(BLITZ_INSTALL_SAMPLES "Install the original samples and games when their submodules are checked out" ON)
 if(BLITZ_INSTALL_SAMPLES AND EXISTS "${_BLITZ3D_ROOT}/_release/samples" AND EXISTS "${_BLITZPLUS_ROOT}/_release/samples")
 	# Both are released under the zlib/libpng license, whose notice has to stay with the programs.
@@ -330,18 +330,18 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${_SOURCES})
 # After the source groups: the generated files lie in the build directory, which the groups do not cover.
 blitz_windows_icon(${PROJECT_NAME})
 # The icon that programs for Windows get, as data in blitzcc (it is a resource file that blitzcc writes for the linker), for every host.
-file(READ "${PROJECT_SOURCE_DIR}/../media/windows/blitzllvm.ico" _ICON HEX)
+file(READ "${PROJECT_SOURCE_DIR}/../../media/windows/blitzllvm.ico" _ICON HEX)
 string(LENGTH "${_ICON}" _ICON_LENGTH)
 math(EXPR BLITZ_ICON_SIZE "${_ICON_LENGTH} / 2")
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," BLITZ_ICON_BYTES "${_ICON}")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/source/windows_icon_data.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/windows_icon_data.cpp" @ONLY)
 target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/windows_icon_data.cpp")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../media/windows/blitzllvm.ico")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../../media/windows/blitzllvm.ico")
 
 
 # Tests: the function test suite and the command line options, each below. The lexer test only has to lex.
 enable_testing()
-set(TEST_DIRECTORY "${PROJECT_SOURCE_DIR}/../tests")
+set(TEST_DIRECTORY "${PROJECT_SOURCE_DIR}/../../tests")
 # The function test suite: a test for every function of Blitz3D and BlitzPlus, in tests/suite. Each file is a program
 # that stops with an error when something is wrong. Files in pending/ are for what is not implemented yet and are
 # expected not to compile, files in fail/ are expected to compile but to stop with an error (the one that a line "; Expect: <regex>" names, if there is one), files in reject/ are expected to be refused by the compiler. Programs that need a
@@ -513,8 +513,8 @@ endforeach()
 # The sample programs and games of the original Blitz3D and BlitzPlus (the third_party/blitz3d and third_party/blitzplus_msvc2017 submodules, when they
 # are checked out) have to compile, and to run for a few seconds. The ones in tests/original_known_failures.txt and tests/original_run_known_failures.txt do not yet, see there for why, and are expected to fail.
 find_package(Python3 QUIET COMPONENTS Interpreter)
-if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitz3d/_release" AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitzplus_msvc2017/_release")
-	set(_ORIGINAL_SCRIPT "${PROJECT_SOURCE_DIR}/../tools/original_programs.py")
+if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../../third_party/blitz3d/_release" AND EXISTS "${PROJECT_SOURCE_DIR}/../../third_party/blitzplus_msvc2017/_release")
+	set(_ORIGINAL_SCRIPT "${PROJECT_SOURCE_DIR}/../../tools/original_programs.py")
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${TEST_DIRECTORY}/original_known_failures.txt" "${TEST_DIRECTORY}/original_run_known_failures.txt")
 	execute_process(COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" list OUTPUT_VARIABLE _ORIGINAL_PROGRAMS OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 	file(STRINGS "${TEST_DIRECTORY}/original_known_failures.txt" _ORIGINAL_KNOWN REGEX "^[^#]")
@@ -550,19 +550,19 @@ endif()
 # The samples, tutorials and games of BlitzLLVM (samples/) have to compile, so that none of them breaks without anyone noticing. They are only
 # compiled and linked, not run: most of them wait for the player. Every .bb file in samples/ is a program; one that is only meant to be included
 # by another would have to be left out here.
-file(GLOB_RECURSE _SAMPLES CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}/../samples" "${PROJECT_SOURCE_DIR}/../samples/*.bb")
+file(GLOB_RECURSE _SAMPLES CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}/../../samples" "${PROJECT_SOURCE_DIR}/../../samples/*.bb")
 list(SORT _SAMPLES)
 file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/samples")
 foreach(_SAMPLE IN LISTS _SAMPLES)
 	string(REGEX REPLACE "\\.[bB][bB]$" "" _NAME "${_SAMPLE}")
 	string(REGEX REPLACE "[^A-Za-z0-9_.]+" "-" _NAME "${_NAME}")
-	add_test(NAME "samples-compile-${_NAME}" COMMAND ${PROJECT_NAME} -q "${PROJECT_SOURCE_DIR}/../samples/${_SAMPLE}" -o "${PROJECT_BINARY_DIR}/samples/${_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
+	add_test(NAME "samples-compile-${_NAME}" COMMAND ${PROJECT_NAME} -q "${PROJECT_SOURCE_DIR}/../../samples/${_SAMPLE}" -o "${PROJECT_BINARY_DIR}/samples/${_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
 	set_tests_properties("samples-compile-${_NAME}" PROPERTIES LABELS "samples" TIMEOUT 300)
 endforeach()
 
 if(Python3_FOUND)
 	# Skipped (77) when the originals in third_party/blitz3d and third_party/blitzplus_msvc2017 are not checked out.
-	add_test(NAME suite-coverage COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/suite_functions.py" check)
+	add_test(NAME suite-coverage COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/suite_functions.py" check)
 	set_tests_properties(suite-coverage PROPERTIES LABELS "suite" SKIP_RETURN_CODE 77)
 	# Needs an X server and xdotool to take the focus away from the window, so it is skipped (77) without them.
 	if(BLITZ_TEST_GPU)
@@ -600,10 +600,10 @@ endif()
 # The microbenchmarks (benchmarks/micro_*.bb) have to compile, so that none of them breaks without anyone noticing when a builtin changes.
 # With the GPU tests they also run once, with short passes, so that none of them stops with an error.
 if(Python3_FOUND)
-	add_test(NAME benchmarks-micro-compile COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --build-only --no-save)
+	add_test(NAME benchmarks-micro-compile COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --build-only --no-save)
 	set_tests_properties(benchmarks-micro-compile PROPERTIES LABELS "benchmarks" TIMEOUT 600)
 	if(BLITZ_TEST_GPU)
-		add_test(NAME benchmarks-micro-run_pixels COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --samples 1 --target-us 100 --no-save)
+		add_test(NAME benchmarks-micro-run_pixels COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --samples 1 --target-us 100 --no-save)
 		set_tests_properties(benchmarks-micro-run_pixels PROPERTIES LABELS "benchmarks;gpu" TIMEOUT 900 RUN_SERIAL TRUE)
 	endif()
 endif()
@@ -637,8 +637,8 @@ endif()
 
 # Every BLITZLLVM_ variable that the runtime and the compiler read is on the wiki page, and nothing reads the environment around bb_env.
 if(Python3_FOUND)
-	add_test(NAME include-keys-generated COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../tools/generate_include_keys.py" --check)
-	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/..")
+	add_test(NAME include-keys-generated COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/generate_include_keys.py" --check)
+	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/../..")
 endif()
 
 # ProfileFPS only reports in programs that were compiled with --profile (or -d, which implies it); without them the commands do nothing.
@@ -710,11 +710,11 @@ endforeach()
 set_tests_properties("cli-gosub_many" PROPERTIES TIMEOUT 240)
 
 # The allocator of the runtime, on its own: sizes, reuse, foreign pointers, threads, operator new/delete.
-add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/memory.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/memory.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(memory_test PRIVATE BB_ALLOC_NO_SDL)
-target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 if(BLITZ_REPLACE_MALLOC)
-	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source/memory_interpose.c")
+	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source/memory_interpose.c")
 	target_compile_definitions(memory_test PRIVATE BB_INTERPOSE_MALLOC)
 endif()
 find_package(Threads REQUIRED)
@@ -730,9 +730,9 @@ set_tests_properties(memory-allocator-debug PROPERTIES ENVIRONMENT "BLITZLLVM_DE
 set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "memory")
 
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
-add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(parallel_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_THREADS, see affinity.c and cpu.c.
-target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
 target_link_libraries(parallel_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -745,7 +745,7 @@ set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 1
 
 # The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
 add_executable(mpmc_test "${TEST_DIRECTORY}/parallel/mpmc_test.cpp")
-target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(mpmc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(mpmc_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -757,7 +757,7 @@ set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
 # The nearest color search of GraphicsPalette, against trying all 256 colors: with SSE2 and the plain version of ARM.
 foreach(variant IN ITEMS sse2 plain)
 	add_executable(palette_test_${variant} "${TEST_DIRECTORY}/palette/palette_test.cpp")
-	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 	set_target_properties(palette_test_${variant} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 	if(variant STREQUAL "plain")
 		target_compile_definitions(palette_test_${variant} PRIVATE BB_PALETTE_NO_SSE2)
@@ -770,7 +770,7 @@ foreach(variant IN ITEMS sse2 plain)
 endforeach()
 
 # The physics library (code/physics), through its C interface: what it answers against what is worked out by hand, and one thread against all of them.
-add_executable(physics_test "${PROJECT_SOURCE_DIR}/../code/physics/tests/physics_test.cpp")
+add_executable(physics_test "${PROJECT_SOURCE_DIR}/../../code/physics/tests/physics_test.cpp")
 target_link_libraries(physics_test PRIVATE blitzphysics)
 if(WIN32)
 	# Windows looks for the library next to the program: the install() component build_physics_tests (cmake/build_install.cmake), for both
@@ -784,27 +784,27 @@ add_test(NAME physics-library COMMAND physics_test)
 set_tests_properties(physics-library PROPERTIES LABELS "physics")
 
 # The simulations of the physics library: bodies, forces, contacts, and the same result for any number of threads.
-add_executable(physics_sim_test "${PROJECT_SOURCE_DIR}/../code/physics/tests/sim_test.cpp")
+add_executable(physics_sim_test "${PROJECT_SOURCE_DIR}/../../code/physics/tests/sim_test.cpp")
 target_link_libraries(physics_sim_test PRIVATE blitzphysics)
 if(WIN32)
 	add_dependencies(physics_sim_test physics_test_library)
 endif()
 add_test(NAME physics-simulation COMMAND physics_sim_test)
-add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../code/physics/tests/compare_hash.cmake")
+add_test(NAME physics-simulation-threads COMMAND ${CMAKE_COMMAND} "-DTEST=$<TARGET_FILE:physics_sim_test>" -P "${PROJECT_SOURCE_DIR}/../../code/physics/tests/compare_hash.cmake")
 set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LABELS "physics")
 
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
 # disk, and on Windows D3DCompile of the system; and every variant of every shader of code/runtime/shaders as each backend compiles it
 # (glslang for Vulkan and OpenGL, D3DCompile on Windows). `shader_test <dir> <scratch> --bench` prints how long compiling and the cache take.
-set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_cache.cpp"
-	"${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_text.cpp"
-	"${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_cache.cpp"
+	"${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_text.cpp"
+	"${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 if(WIN32)
-	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../code/runtime/source/shader_d3dcompile.cpp")
+	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_d3dcompile.cpp")
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
 # The shader sources of the runtime (shader_files.inc, made by code/runtime/CMakeLists.txt).
-target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source" "${PROJECT_SOURCE_DIR}/../code/shaders/include"
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source" "${PROJECT_SOURCE_DIR}/../../code/shaders/include"
 	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
 add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -824,9 +824,9 @@ set_tests_properties(shader-compilers shader-compilers-relative PROPERTIES LABEL
 
 # The detection of CPU features of the runtime (code/runtime/source/cpu.c): the rules of BLITZLLVM_TEST_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.
-add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(cpu_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 add_test(NAME cpu-rules COMMAND cpu_test rules)
 foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "-sse4.1,-popcnt")
 	string(REGEX REPLACE "[^a-z0-9]+" "_" _NAME "${_SETTING}")
@@ -835,17 +835,17 @@ foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "
 endforeach()
 add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
-add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 # The UTF-8 kernels of kernels_utf8.c, compared tier by tier with a decoder written out the long way.
-add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 # The kernels of kernels_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
-add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code/runtime/source/environment.c")
+add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
-target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 # The same rule as the runtime: no fused multiply-add, or the tiers that have one would round differently.
 if(MSVC)
@@ -865,7 +865,7 @@ include(CheckCSourceCompiles)
 check_c_source_compiles("int main(void) { _Float16 h = (_Float16)1.5f; return (int)h - 1; }" BLITZ_HAS_FLOAT16)
 if(BLITZ_HAS_FLOAT16)
 	add_executable(half_test "${TEST_DIRECTORY}/cpu/half_test.c")
-	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../code/runtime/source")
+	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 	add_test(NAME half-conversions COMMAND half_test)
 	set_tests_properties(half-conversions PROPERTIES LABELS "cpu")
 endif()
@@ -930,26 +930,26 @@ if(NODE_EXECUTABLE)
 	# The list of functions that the server has to know is not in the repository: the fixture lsp-functions writes it from the
 	# originals (tools/suite_functions.py list). Without Python, or without the originals, the smoke test leaves that part out.
 	set(_LSP_FUNCTIONS "")
-	if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitz3d/.git" AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitzplus_msvc2017/.git")
+	if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../../third_party/blitz3d/.git" AND EXISTS "${PROJECT_SOURCE_DIR}/../../third_party/blitzplus_msvc2017/.git")
 		set(_LSP_FUNCTIONS "${PROJECT_BINARY_DIR}/lsp/functions.txt")
-		add_test(NAME lsp-functions COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/suite_functions.py" list "${_LSP_FUNCTIONS}")
+		add_test(NAME lsp-functions COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/suite_functions.py" list "${_LSP_FUNCTIONS}")
 		set_tests_properties(lsp-functions PROPERTIES LABELS "tools" FIXTURES_SETUP lsp-functions)
 	endif()
 	# One test per stage, each runs the program up to its stage, so that the first failing one says what broke.
 	foreach(_STAGE IN ITEMS diagnostics symbols semantic help hover definition completion rename workspace projects format errors shipped pragma tidy)
-		add_test(NAME "lsp-smoke-${_STAGE}" COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/vscode/test/lsp_smoke.js" "$<TARGET_FILE:lsp>" "${_LSP_FUNCTIONS}" "${_STAGE}")
+		add_test(NAME "lsp-smoke-${_STAGE}" COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/lsp_smoke.js" "$<TARGET_FILE:lsp>" "${_LSP_FUNCTIONS}" "${_STAGE}")
 		set_tests_properties("lsp-smoke-${_STAGE}" PROPERTIES LABELS "tools" TIMEOUT 120)
 		if(_LSP_FUNCTIONS)
 			set_tests_properties("lsp-smoke-${_STAGE}" PROPERTIES FIXTURES_REQUIRED lsp-functions)
 		endif()
 	endforeach()
 	# F1 in the extension: the help lookup, its local server, and what the command opens (with a stand-in for VS Code).
-	add_test(NAME vscode-help COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/vscode/test/help_test.js")
-	add_test(NAME vscode-help-command COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/vscode/test/help_command_test.js")
+	add_test(NAME vscode-help COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/help_test.js")
+	add_test(NAME vscode-help-command COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/help_command_test.js")
 	set_tests_properties(vscode-help vscode-help-command PROPERTIES LABELS "tools" TIMEOUT 60)
 endif()
 if(Python3_FOUND)
-	add_test(NAME vscode-grammar COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/generate_vscode_grammar.py" --output "${CMAKE_CURRENT_BINARY_DIR}/vscode/blitzbasic.tmLanguage.json")
+	add_test(NAME vscode-grammar COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/generate_vscode_grammar.py" --output "${CMAKE_CURRENT_BINARY_DIR}/vscode/blitzbasic.tmLanguage.json")
 	set_tests_properties(vscode-grammar PROPERTIES LABELS "tools")
 endif()
 

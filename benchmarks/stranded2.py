@@ -110,7 +110,7 @@ def prepare(root, directory, original=False):
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     args = sys.argv[1:]
-    compiler = args.pop(0) if args and os.path.isfile(args[0]) else os.path.join(root, "build", "code_compiler", "blitzcc")
+    compiler = args.pop(0) if args and os.path.isfile(args[0]) else os.path.join(root, "build", "code/compiler", "blitzcc")
     maps = args or ["Survival Guide", "random"]
     runner = [] if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or os.name == "nt" or sys.platform == "darwin" else ["xvfb-run", "-a", "-s", "-screen 0 800x600x24"]
     if runner and not shutil.which("xvfb-run"):

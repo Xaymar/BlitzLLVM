@@ -69,7 +69,7 @@ def program_path(directory, exe=None):
 def find_compiler(given):
     if given:
         return given
-    for candidate in (os.path.join(ROOT, "build", "code_compiler", "blitzcc"), os.path.join(ROOT, "build", "code_compiler", "blitzcc.exe"),
+    for candidate in (os.path.join(ROOT, "build", "code/compiler", "blitzcc"), os.path.join(ROOT, "build", "code/compiler", "blitzcc.exe"),
                       os.path.join(ROOT, "build", "distrib", "bin", "blitzcc.exe")):
         if os.path.isfile(candidate):
             return candidate

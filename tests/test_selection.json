@@ -100,7 +100,7 @@
 		{"match": "^code_(format|tidy|tools|lsp)/", "areas": "tools"},
 		{"match": "^tools/(vscode/|generate_vscode_grammar\\.py$)", "areas": "tools"},
 		{"match": "^(code/recompiler/|tests/recompiler/|code/runtime/source/blitz32\\.[ch]$)", "areas": "recompiler"},
-		{"match": "^code_compiler/userlibs/", "areas": "cli"},
+		{"match": "^code/compiler/userlibs/", "areas": "cli"},
 
 		{"match": "^code/runtime/source/sound(_effects)?\\.[ch]$", "areas": "audio"},
 		{"match": "^code/runtime/source/(network|multiplayer)\\.c$", "areas": "network"},

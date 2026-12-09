@@ -43,7 +43,7 @@ std::string blitz::tools::join(std::vector<token> const& tokens)
 	return out;
 }
 
-// The rules for numbers, names and the two-character symbols are the compiler's (code_compiler/source/lexer.cpp), so that
+// The rules for numbers, names and the two-character symbols are the compiler's (code/compiler/source/lexer.cpp), so that
 // both split a program into the same pieces. Only white space, comments and the exact spelling are kept here.
 std::vector<blitz::tools::token> blitz::tools::tokenize(std::string_view data)
 {

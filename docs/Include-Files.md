@@ -78,7 +78,7 @@ Errors: *Shipped include '<keyz.bb>' does not exist (looked in: ...)*, listing t
 
 | Where | Path |
 | --- | --- |
-| Repository | `code_compiler/include/` (next to `code_compiler/userlibs/`) |
+| Repository | `code/compiler/include/` (next to `code/compiler/userlibs/`) |
 | Windows installer (per-user) and zips | `{app}\include\`, shared by the x64 and arm64 compilers |
 | Linux .tar.gz and installer | `include/` |
 | macOS package (system layout) | `share/blitzllvm/include/` |
@@ -130,7 +130,7 @@ exist. Nothing in `compat/` is part of the first change.
 
 ## Tools
 
-* **Compiler** (`code_compiler/source/parser_declarations.cpp`, `main.cpp`): the form check, the search list, `-I` and
+* **Compiler** (`code/compiler/source/parser_declarations.cpp`, `main.cpp`): the form check, the search list, `-I` and
   `--include-dir`, and the error message. `blitz-tidy` uses the same parser and gets it for free.
 * **Language server** (`code/lsp`): `document::includes()` and the include graph resolve `<...>` through the same
   search list (`find_data("BLITZLLVM_INCLUDE", "include", true)`, already used for `userlibs`), so hover and

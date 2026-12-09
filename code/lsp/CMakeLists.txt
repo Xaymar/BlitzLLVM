@@ -40,8 +40,8 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 # them in <prefix>/include or share/blitzllvm/include, where the compiler installs them. In the build tree they are the install() component
 # build_lsp_include (cmake/build_install.cmake).
 include(build_install)
-file(GLOB_RECURSE _LSP_INCLUDE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../../code_compiler/include/*")
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/../../code_compiler/include/" DESTINATION include COMPONENT build_lsp_include EXCLUDE_FROM_ALL)
+file(GLOB_RECURSE _LSP_INCLUDE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../../code/compiler/include/*")
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/../../code/compiler/include/" DESTINATION include COMPONENT build_lsp_include EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_include COMPONENT build_lsp_include PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS ${_LSP_INCLUDE_FILES} COMMENT "Installing the include files next to blitz-lsp")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_include)
