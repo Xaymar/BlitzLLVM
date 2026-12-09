@@ -616,7 +616,7 @@ namespace bb {
 		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
+		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
 		// Here in the byte after the stencil, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
 		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)

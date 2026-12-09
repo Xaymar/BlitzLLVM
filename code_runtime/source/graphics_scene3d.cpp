@@ -430,15 +430,12 @@ namespace bb::gfx {
 	}
 
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
-	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0, or as 1 if
-	// BLITZLLVM_ENTITY_LIGHTING is 1 (read once). It is read when an entity is drawn, so a change reaches every such entity at the next render.
-	static int entity_lighting_default_value = -1;
+	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0. It is read when an
+	// entity is drawn, so a change reaches every such entity at the next render.
+	static int entity_lighting_default_value = 0;
 
 	int entity_lighting_default()
 	{
-		if (entity_lighting_default_value < 0) {
-			entity_lighting_default_value = bb_env_bool("BLITZLLVM_ENTITY_LIGHTING", false) ? 1 : 0;
-		}
 		return entity_lighting_default_value;
 	}
 
