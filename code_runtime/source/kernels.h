@@ -57,6 +57,18 @@ void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_
 /** bb_kernel_swap_rb with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
 void bb_kernel_swap_rb_with(int tier, uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha);
 
+/** What bb_kernel_find answers when the text does not hold what is searched for. */
+#define BB_KERNEL_NOT_FOUND ((size_t)-1)
+
+/**
+ * Where find (find_length bytes) is first in text (length bytes), as the number of bytes before it, or BB_KERNEL_NOT_FOUND. Bytes are
+ * compared as they are (NUL included). An empty find is at 0. Instr and Replace search with it.
+ */
+size_t bb_kernel_find(const char* text, size_t length, const char* find, size_t find_length);
+
+/** bb_kernel_find with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
+size_t bb_kernel_find_with(int tier, const char* text, size_t length, const char* find, size_t find_length);
+
 // UTF-8 text (kernels_utf8.c). Valid UTF-8 here is the one of Unicode: no forms that are longer than they need to be, no surrogates
 // (U+D800 to U+DFFF), nothing above U+10FFFF and no character that the end cuts off. It is the text that bb_utf8_decode reads without
 // taking a byte as its Windows-1252 character.

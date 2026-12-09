@@ -429,18 +429,11 @@ const char* bb_chr(int32_t c)
 	return ((n == 1) && !((unsigned char)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
 }
 
-// Instr(s, find[, start]), 1-based, 0 if not found.
+// Instr(s, find[, start]), 1-based, 0 if not found. The search looks at 16 or 32 places at once (bb_kernel_find).
 static const char* bb_memmem(const char* s, size_t len, const char* find, size_t find_len)
 {
-	if (find_len > len) {
-		return NULL;
-	}
-	for (size_t i = 0; i + find_len <= len; i++) {
-		if (!memcmp(s + i, find, find_len)) {
-			return s + i;
-		}
-	}
-	return NULL;
+	size_t at = bb_kernel_find(s, len, find, find_len);
+	return (at == BB_KERNEL_NOT_FOUND) ? NULL : s + at;
 }
 
 int32_t bb_instr(const char* s, const char* find, int32_t start)
