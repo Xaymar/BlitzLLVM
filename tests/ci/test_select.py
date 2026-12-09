@@ -120,9 +120,9 @@ class Selection(unittest.TestCase):
 
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")
-        self.assertEqual(sel.area_of(CFG, "suite-run-graphics_pixels"), "graphics")
+        self.assertEqual(sel.area_of(CFG, "suite-run-graphics_drawn_pixels"), "graphics")
         _, selected, _ = run("code_runtime/source/movie.cpp")
-        self.assertNotIn("suite-run-graphics_pixels", selected)
+        self.assertNotIn("suite-run-graphics_drawn_pixels", selected)
 
     def test_sample_change_only_compiles_the_samples(self):
         selection, selected, skipped = run("samples/games/rally/rally.bb")
