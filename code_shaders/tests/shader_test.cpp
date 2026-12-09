@@ -79,6 +79,10 @@ BB_PARAMETERS(P)
 	P(float4x4, bend)
 BB_END_PARAMETERS
 
+// Textures of the shader in the first and the last slot (SetShaderTexture).
+BB_TEXTURE2D_USER(albedo, 0)
+BB_TEXTURE2D_USER(detail, 7)
+
 void bb_user_vertex(inout BB_VertexData v)
 {
 	v.position.y = v.position.y + sin(v.position.x * EXAMPLE_SCALE + bb_time()) * bb_param(height);
@@ -98,7 +102,8 @@ float4 bb_user_fragment(BB_FragmentData f)
 #ifdef BB_FRAGMENT
 	wave = wave + ddx(f.view_depth) * 0.0;
 #endif
-	return float4(base.xyz * wave * bb_param(tint).xyz + f.normal * f.specular * 0.0, base.w * f.color.w);
+	float4 texel = bb_sample(albedo, f.uv0) * bb_sample_lod(detail, f.uv1, 0.0);
+	return float4(base.xyz * wave * bb_param(tint).xyz * texel.xyz + f.normal * f.specular * 0.0, base.w * f.color.w * texel.w);
 }
 )bbs";
 	const variant variants[] = {

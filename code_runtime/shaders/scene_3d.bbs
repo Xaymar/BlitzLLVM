@@ -73,8 +73,18 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 BB_BUFFER_FLOAT4(bb_parameters, 2, 2)
 #ifdef BB_HLSL
 static int bb_param_base = 0;
+static int bb_user_instance = 0; // The place of the draw in bb_entities, for the textures of the shader (bb_sample).
 #else
 int bb_param_base = 0;
+int bb_user_instance = 0;
+#endif
+
+// BB_TEXTURE2D_USER(name, slot) names a slot (0 to 7) of the textures of a custom shader (SetShaderTexture), which bb_sample(name, uv)
+// and bb_sample_lod(name, uv, lod) read in the fragment shader (fragment_3d.bbs). The slots are the places of the brush textures.
+#ifdef BB_HLSL
+#define BB_TEXTURE2D_USER(name_, slot_) static const int name_ = (slot_);
+#else
+#define BB_TEXTURE2D_USER(name_, slot_) const int name_ = (slot_);
 #endif
 #endif
 

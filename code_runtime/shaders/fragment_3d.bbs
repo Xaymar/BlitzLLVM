@@ -144,6 +144,7 @@ float3 bb_layer(BB_TEXTURE2D_ARRAY_PARAM(layer_texture), int at, float3 there, f
 	made              = made + added * bb_is_code(kind.x, 2.0);
 	made              = made + float3(dotted, dotted, dotted) * bb_is_code(kind.x, 3.0);
 	made              = made + twice * bb_is_code(kind.x, 4.0);
+	made              = made + there * bb_is_code(kind.x, 5.0); // None: a slot of a custom shader that has no color to add (an empty one, a normal map).
 	return made;
 }
 
@@ -349,6 +350,57 @@ float4 bb_default_fragment(BB_FragmentData f)
 }
 
 #ifdef BB_USER
+// The textures of a custom shader (BB_TEXTURE2D_USER, SetShaderTexture) are in the places of the brush textures: slot 0 is bb_texture,
+// with its scale and offset in entity vector 5 and its frame in vector 10 y, and slot i the layer i, with both in the buffer of layers.
+float4 bb_user_slot_place(int slot)
+{
+	if (slot == 0) {
+		return BB_ENTITY(bb_user_instance, 5);
+	}
+	return BB_LOAD_FLOAT4(bb_layer_data, (int(BB_ENTITY(bb_user_instance, 11).x) + slot - 1) * 4 + 0);
+}
+
+float bb_user_slot_frame(int slot)
+{
+	if (slot == 0) {
+		return BB_ENTITY(bb_user_instance, 10).y;
+	}
+	return BB_LOAD_FLOAT4(bb_layer_data, (int(BB_ENTITY(bb_user_instance, 11).x) + slot - 1) * 4 + 3).y;
+}
+
+// The texel of a slot at the coordinates uv (0 to 1 over the texture; ScaleTexture, PositionTexture and the place of a texture in an
+// atlas apply), filtered by the sampler of the texture (SetTextureSampler).
+float4 bb_user_sample(int slot, float2 uv)
+{
+	float4 place = bb_user_slot_place(slot);
+	float3 at    = float3(uv * place.xy + place.zw, bb_user_slot_frame(slot));
+	if (slot == 0) return BB_SAMPLE(bb_texture, at);
+	if (slot == 1) return BB_SAMPLE(bb_layer_1, at);
+	if (slot == 2) return BB_SAMPLE(bb_layer_2, at);
+	if (slot == 3) return BB_SAMPLE(bb_layer_3, at);
+	if (slot == 4) return BB_SAMPLE(bb_layer_4, at);
+	if (slot == 5) return BB_SAMPLE(bb_layer_5, at);
+	if (slot == 6) return BB_SAMPLE(bb_layer_6, at);
+	return BB_SAMPLE(bb_layer_7, at);
+}
+
+// The same at the level of detail lod (0 the full size, 1 half of it, ...).
+float4 bb_user_sample_lod(int slot, float2 uv, float lod)
+{
+	float4 place = bb_user_slot_place(slot);
+	float3 at    = float3(uv * place.xy + place.zw, bb_user_slot_frame(slot));
+	if (slot == 0) return BB_SAMPLE_LOD(bb_texture, at, lod);
+	if (slot == 1) return BB_SAMPLE_LOD(bb_layer_1, at, lod);
+	if (slot == 2) return BB_SAMPLE_LOD(bb_layer_2, at, lod);
+	if (slot == 3) return BB_SAMPLE_LOD(bb_layer_3, at, lod);
+	if (slot == 4) return BB_SAMPLE_LOD(bb_layer_4, at, lod);
+	if (slot == 5) return BB_SAMPLE_LOD(bb_layer_5, at, lod);
+	if (slot == 6) return BB_SAMPLE_LOD(bb_layer_6, at, lod);
+	return BB_SAMPLE_LOD(bb_layer_7, at, lod);
+}
+#define bb_sample(name_, uv_) bb_user_sample((name_), (uv_))
+#define bb_sample_lod(name_, uv_, lod_) bb_user_sample_lod((name_), (uv_), (lod_))
+
 #include "bb_user.bbs"
 #endif
 
@@ -356,7 +408,8 @@ BB_MAIN
 {
 	BB_FragmentData f = bb_fragment_data();
 #ifdef BB_USER
-	bb_param_base = int(BB_ENTITY(f.instance, 11).w);
+	bb_param_base    = int(BB_ENTITY(f.instance, 11).w);
+	bb_user_instance = f.instance;
 #endif
 #ifdef BB_USER_FRAGMENT
 	// A custom shader makes the color of the pixel (it may start from bb_default_fragment); everything after this treats it as the

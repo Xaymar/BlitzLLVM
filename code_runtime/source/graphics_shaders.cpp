@@ -161,6 +161,18 @@ namespace bb::gfx {
 		}
 	}
 
+	int32_t user_shader_texture(int32_t values, int slot)
+	{
+		user_shader* from = entry_of(values);
+		if (!from || (slot < 0) || (slot >= 8)) {
+			return 0;
+		}
+		if (from->parent && !(from->own_textures & (1u << slot))) {
+			from = entry_of(from->parent);
+		}
+		return from ? from->textures[size_t(slot)] : 0;
+	}
+
 	uint64_t user_parameter_changes()
 	{
 		return parameter_changes;
@@ -370,10 +382,14 @@ int32_t bb_copy_shader_instance(int32_t instance)
 	}
 	std::vector<blitzllvm::vector4> values = from->values; // The table may move what it holds when it grows.
 	std::vector<uint8_t>            own    = from->own;
+	std::array<int32_t, 8>          textures     = from->textures;
+	uint8_t                         own_textures = from->own_textures;
 	int32_t                         made   = bb::gfx::make_instance(instance, "CopyShaderInstance");
 	bb::gfx::user_shader*           copy   = bb::gfx::entry_of(made);
 	copy->values                           = std::move(values);
 	copy->own                              = std::move(own);
+	copy->textures                         = textures;
+	copy->own_textures                     = own_textures;
 	bb::gfx::parameter_changes++;
 	return made;
 }
@@ -510,6 +526,64 @@ int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index)
 	float value = 0.0f;
 	bb::gfx::get_value(handle, name ? name : "", index, "GetShaderInt", value);
 	return int32_t(value);
+}
+
+int32_t bb_texture_exists(int32_t handle); // graphics_textures.cpp
+
+// SetShaderTexture shader, slot%, texture, frame%: the texture a custom shader reads in a slot (0 to 7, BB_TEXTURE2D_USER(name, slot)). On
+// a shader it is the default that every instance follows that has none of its own; on an instance its own. The slots share their places
+// with the textures of the brush (EntityTexture, BrushTexture): a slot with a texture of the shader takes the place of the brush texture of
+// that index, a slot without one keeps it. A texture of 0 is no texture of the shader for that slot (on an instance: none of its own, but
+// still in place of its shader's, see ClearShaderTexture).
+void bb_set_shader_texture(int32_t handle, int32_t slot, int32_t texture, int32_t frame)
+{
+	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "SetShaderTexture");
+	if (!of) {
+		return;
+	}
+	if ((slot < 0) || (slot > 7)) {
+		bb_runtime_error("SetShaderTexture: the slot is 0 to 7.");
+		return;
+	}
+	if (texture && !bb_texture_exists(texture)) {
+		BB_DEBUG_HANDLE_MISSING("SetShaderTexture", "texture", texture);
+	}
+	texture &= bb::texture_handle_mask;
+	if (texture && (frame > 0)) {
+		texture |= frame << bb::texture_frame_shift;
+	}
+	of->textures[size_t(slot)] = texture;
+	if (of->parent) {
+		of->own_textures = uint8_t(of->own_textures | (1u << slot));
+	}
+}
+
+// GetShaderTexture(shader, slot%): the texture of a slot: of an instance its own, or its shader's where it has none of its own. 0 for none.
+int32_t bb_get_shader_texture(int32_t handle, int32_t slot)
+{
+	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "GetShaderTexture");
+	if (!of || (slot < 0) || (slot > 7)) {
+		return 0;
+	}
+	return bb::gfx::user_shader_texture(handle, slot) & bb::texture_handle_mask;
+}
+
+// ClearShaderTexture shader, slot%: an instance follows the texture of its shader for the slot again; a shader has no texture there any
+// more (the brush texture of that index is drawn).
+void bb_clear_shader_texture(int32_t handle, int32_t slot)
+{
+	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "ClearShaderTexture");
+	if (!of) {
+		return;
+	}
+	if ((slot < 0) || (slot > 7)) {
+		bb_runtime_error("ClearShaderTexture: the slot is 0 to 7.");
+		return;
+	}
+	if (of->parent) {
+		of->own_textures = uint8_t(of->own_textures & ~(1u << slot));
+	}
+	of->textures[size_t(slot)] = 0;
 }
 
 } // extern "C"

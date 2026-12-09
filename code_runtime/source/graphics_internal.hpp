@@ -554,6 +554,10 @@ namespace bb::gfx {
 		std::vector<bb::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
 		std::vector<vector4>                    values;     // Of a shader: its defaults; of an instance: the values it has of its own.
 		std::vector<uint8_t>                    own;        // Of an instance: 1 for each parameter it has a value of its own for.
+		// SetShaderTexture: the texture of each slot (with its frame above the handle, as EntityTexture keeps it), 0 for none. Of a shader
+		// the defaults; of an instance its own, for the slots whose bit is in own_textures.
+		std::array<int32_t, 8> textures     = {};
+		uint8_t                own_textures = 0;
 		bb::shader_text::user_code code_of() const { return { code.c_str(), name.c_str(), defines.c_str() }; }
 	};
 	/** The custom shader of a handle, or null for 0, for one that FreeShader freed, and for a shader instance. */
@@ -565,6 +569,9 @@ namespace bb::gfx {
 	uint32_t user_parameter_vectors(int32_t shader);
 	/** The block of parameters of a shader or instance (from user_shader_use): the instance's values over the shader's defaults. */
 	void user_parameter_block(int32_t values, vector4* out);
+	/** The texture of a slot (0 to 7) that a draw with the values of user_shader_use gets (the instance's own, else the shader's), with
+	 * its frame above the handle, or 0 where neither has one: the brush texture of that slot stays then. */
+	int32_t user_shader_texture(int32_t values, int slot);
 	/** A number that changes whenever a value of a parameter changes, so that blocks made before can be told from new ones. */
 	uint64_t user_parameter_changes();
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
