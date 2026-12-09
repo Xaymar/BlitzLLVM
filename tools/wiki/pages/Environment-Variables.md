@@ -43,7 +43,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | What it controls |
 |---|---|
-| `BLITZLLVM_TRIANGLE_CLIP` | Cutting triangles with very long edges to the view before they are drawn, as Direct3D 7 does. `0` hands them to the GPU whole, which can make the edges and the texture of a huge ground noisy on some GPUs. |
 | `BLITZLLVM_COLLISION_BROADPHASE` | The broad phase of the collisions. |
 | `BLITZLLVM_PICK_BROADPHASE` | The broad phase of the picks (`LinePick`, `EntityPick`, `CameraPick`, `EntityVisible`), which only looks at the entities near the line. |
 | `BLITZLLVM_PICK_STATS` | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
