@@ -2698,12 +2698,40 @@ namespace bb::gfx {
 
 	// How far the vertices of a surface moved at most since long_edges_from was taken: one pass over the positions, in order, which costs
 	// much less than looking at every triangle (three indices and three vertices from anywhere for each).
+	//
+	// 4 vertices at a time: the first 16 bytes of each (x, y, z and the normal) and the 12 floats they were at are loaded and shuffled into
+	// x, y and z of the 4 by register, and the largest squared distance is kept per lane. Each lane does the operations of one vertex in
+	// the same order, and the largest of a set does not depend on the order it is looked at in (a NaN is passed over in both), so the
+	// result is the same to the bit as one vertex at a time.
 	static float surface_moved_since(bb::surface const& s)
 	{
+		using blitzllvm::float4;
+		using blitzllvm::simd::load4;
 		float const*        from = s.long_edges_from.data;
 		bb::vertex3d const* v    = s.vertices.data;
-		float               most = 0;
-		for (uint32_t i = 0, n = s.vertices.size; i < n; i++) {
+		const uint32_t      n    = s.vertices.size;
+		static_assert(offsetof(bb::vertex3d, x) == 0 && offsetof(bb::vertex3d, y) == 4 && offsetof(bb::vertex3d, z) == 8 && sizeof(bb::vertex3d) >= 16,
+					  "The position has to be the first 3 floats of a vertex, with at least 4 bytes after it.");
+		float4   most4 = { 0, 0, 0, 0 };
+		uint32_t i     = 0;
+		for (; i + 4 <= n; i += 4) {
+			const float4 a = load4(&v[i].x), b = load4(&v[i + 1].x), c = load4(&v[i + 2].x), d = load4(&v[i + 3].x);
+			const float4 ab_xy = __builtin_shufflevector(a, b, 0, 4, 1, 5), cd_xy = __builtin_shufflevector(c, d, 0, 4, 1, 5);
+			const float4 ab_z  = __builtin_shufflevector(a, b, 2, 6, 3, 7), cd_z = __builtin_shufflevector(c, d, 2, 6, 3, 7);
+			const float4 x     = __builtin_shufflevector(ab_xy, cd_xy, 0, 1, 4, 5);
+			const float4 y     = __builtin_shufflevector(ab_xy, cd_xy, 2, 3, 6, 7);
+			const float4 z     = __builtin_shufflevector(ab_z, cd_z, 0, 1, 4, 5);
+			// x0 y0 z0 x1, y1 z1 x2 y2, z2 x3 y3 z3.
+			const float4 f0 = load4(from + i * 3), f1 = load4(from + i * 3 + 4), f2 = load4(from + i * 3 + 8);
+			const float4 fx = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 0, 3, 6, 6), f2, 0, 1, 2, 5);
+			const float4 fy = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 1, 4, 7, 7), f2, 0, 1, 2, 6);
+			const float4 fz = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 2, 5, 5, 5), f2, 0, 1, 4, 7);
+			const float4 dx = x - fx, dy = y - fy, dz = z - fz;
+			const float4 squared = dx * dx + dy * dy + dz * dz;
+			most4                = (squared > most4) ? squared : most4;
+		}
+		float most = std::max(std::max(most4[0], most4[1]), std::max(most4[2], most4[3]));
+		for (; i < n; i++) {
 			float dx = v[i].x - from[i * 3 + 0], dy = v[i].y - from[i * 3 + 1], dz = v[i].z - from[i * 3 + 2];
 			most     = std::max(most, dx * dx + dy * dy + dz * dz);
 		}
