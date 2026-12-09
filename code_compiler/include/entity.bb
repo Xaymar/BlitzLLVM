@@ -40,6 +40,22 @@ Const BB_BLEND_OP_REVERSE_SUBTRACT = 3 ; destination * destination factor - sour
 Const BB_BLEND_OP_MIN = 4              ; the smaller of source and destination, without the factors
 Const BB_BLEND_OP_MAX = 5              ; the larger of source and destination, without the factors
 
+; The comparisons of SetCameraDepthTest, SetEntityDepthTest and SetBrushDepthTest, in the program's terms (less is nearer to the camera).
+; SetEntityStencil numbers its comparisons the same way.
+Const BB_COMPARE_NEVER = 0
+Const BB_COMPARE_LESS = 1           ; Only where it is nearer than what is there
+Const BB_COMPARE_EQUAL = 2          ; Only where it is exactly as near (a second pass over the same mesh)
+Const BB_COMPARE_LESS_EQUAL = 3     ; Nearer or as near: the default
+Const BB_COMPARE_GREATER = 4        ; Only where it is hidden (x-ray silhouettes)
+Const BB_COMPARE_NOT_EQUAL = 5
+Const BB_COMPARE_GREATER_EQUAL = 6
+Const BB_COMPARE_ALWAYS = 7         ; Always on top
+
+; The modes of SetEntityCull and SetBrushCull.
+Const BB_CULL_NONE = 0              ; Both sides are drawn, like EntityFX 16
+Const BB_CULL_BACK = 1              ; The faces that turn away from the camera are left out: the default
+Const BB_CULL_FRONT = 2             ; The faces that turn toward the camera are left out (outline hulls, inside-out volumes)
+
 ; The types of CreateLight.
 Const BB_LIGHT_DIRECTIONAL = 1
 Const BB_LIGHT_POINT = 2

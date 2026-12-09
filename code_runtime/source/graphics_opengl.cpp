@@ -53,7 +53,7 @@
 // The functions of OpenGL that are used, loaded from the context (nothing links to the OpenGL library). gl::Name is glName.
 #define BB_GL_FUNCTIONS(X) \
 	X(GetString) X(GetStringi) X(GetIntegerv) X(GetFloatv) X(Enable) X(Disable) X(Enablei) X(Disablei) X(ViewportIndexedf) X(Scissor) X(ClearBufferfv) X(ClearBufferiv) \
-	X(ColorMaski) X(DepthMask) X(DepthFunc) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(BlendColor) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
+	X(ColorMaski) X(DepthMask) X(DepthFunc) X(PolygonOffset) X(CullFace) X(FrontFace) X(PolygonMode) X(BlendFuncSeparatei) X(BlendEquationSeparatei) X(BlendColor) X(Finish) X(Flush) X(PixelStorei) X(ReadPixels) \
 	X(DrawBuffers) X(ClipControl) X(GenTextures) X(DeleteTextures) X(BindTexture) X(ActiveTexture) X(TexStorage2D) X(TexStorage3D) X(TexStorage2DMultisample) \
 	X(TexSubImage2D) X(TexSubImage3D) X(CompressedTexSubImage2D) X(CompressedTexSubImage3D) X(GetCompressedTexImage) X(TexParameteri) X(TexParameteriv) \
 	X(TextureView) X(CopyImageSubData) X(GenSamplers) X(DeleteSamplers) X(SamplerParameteri) X(SamplerParameterf) X(SamplerParameterfv) X(BindSampler) \
@@ -242,6 +242,9 @@ namespace bb::gfx {
 			GLuint             vertex_buffer = 0, index_buffer = 0;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
 			bool               depth_test = true, depth_write = true;
+			bb::rhi::compare   depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
+			float              bias_constant = 0.0f, bias_slope = 0.0f;         // set_depth_bias.
+			uint8_t            color_mask    = 15;                               // set_color_mask, for the colour attachment 0 of 3D pipelines.
 			int32_rect_t           scissor      = {};
 			bool               pass_depth = false;
 			bool               pass_stencil = false; // The depth attachment of the pass has stencil.
@@ -520,12 +523,21 @@ namespace bb::gfx {
 				} else {
 					gl::Disablei(GL_BLEND, i);
 				}
-				gl::ColorMaski(i, (blend.write_mask & 1) != 0, (blend.write_mask & 2) != 0, (blend.write_mask & 4) != 0, (blend.write_mask & 8) != 0);
+				const uint8_t mask = ((i == 0) && desc.depth) ? uint8_t(blend.write_mask & glc.color_mask) : blend.write_mask;
+				gl::ColorMaski(i, (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
 			}
 			gl::PolygonMode(GL_FRONT_AND_BACK, desc.wire ? GL_LINE : GL_FILL);
 			if (desc.depth) {
-				// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater.
-				gl::DepthFunc((desc.depth_compare == bb::rhi::compare::less) ? GL_LESS : GL_GEQUAL);
+				// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater (the comparisons are in the order of OpenGL's).
+				gl::DepthFunc(GLenum(GL_NEVER + int(glc.depth_compare)));
+				if ((glc.bias_constant != 0.0f) || (glc.bias_slope != 0.0f)) {
+					gl::Enable(GL_POLYGON_OFFSET_FILL);
+					gl::Enable(GL_POLYGON_OFFSET_LINE);
+					gl::PolygonOffset(glc.bias_slope, glc.bias_constant);
+				} else {
+					gl::Disable(GL_POLYGON_OFFSET_FILL);
+					gl::Disable(GL_POLYGON_OFFSET_LINE);
+				}
 				(glc.depth_test ? gl::Enable : gl::Disable)(GL_DEPTH_TEST);
 				gl::DepthMask(glc.depth_write ? GL_TRUE : GL_FALSE);
 				if (glc.cull == bb::rhi::cull_mode::none) {
@@ -540,6 +552,8 @@ namespace bb::gfx {
 				gl::DepthMask(GL_FALSE);
 				gl::Disable(GL_CULL_FACE);
 				gl::Disable(GL_STENCIL_TEST);
+				gl::Disable(GL_POLYGON_OFFSET_FILL);
+				gl::Disable(GL_POLYGON_OFFSET_LINE);
 			}
 		}
 
@@ -1399,6 +1413,7 @@ namespace bb::rhi::opengl {
 		glc.pass_depth   = desc.has_depth;
 		glc.pass_stencil = views[4] && bb::rhi::has_stencil(views[4]->image->format);
 		glc.stencil      = bb::rhi::stencil_state();
+		glc.color_mask   = 15;
 		set_viewport(desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3]);
 		set_scissor(desc.scissor.x, desc.scissor.y, desc.scissor.w, desc.scissor.h);
 		for (uint32_t i = 0; i < desc.color_count; i++) {
@@ -1476,6 +1491,24 @@ namespace bb::rhi::opengl {
 	{
 		glc.depth_write = enable;
 		apply_state();
+	}
+
+	void set_depth_compare(compare c)
+	{
+		glc.depth_compare = c;
+		apply_state();
+	}
+
+	void set_depth_bias(float constant, float slope)
+	{
+		glc.bias_constant = constant;
+		glc.bias_slope    = slope;
+		apply_state();
+	}
+
+	void set_color_mask(uint8_t mask)
+	{
+		glc.color_mask = mask & 15;
 	}
 
 	void set_stencil(const stencil_state& state)
@@ -1764,6 +1797,21 @@ namespace bb::rhi::opengl {
 	void set_depth_write(bool enable)
 	{
 		record([=] { direct::set_depth_write(enable); });
+	}
+
+	void set_depth_compare(compare c)
+	{
+		record([=] { direct::set_depth_compare(c); });
+	}
+
+	void set_depth_bias(float constant, float slope)
+	{
+		record([=] { direct::set_depth_bias(constant, slope); });
+	}
+
+	void set_color_mask(uint8_t mask)
+	{
+		record([=] { direct::set_color_mask(mask); });
 	}
 
 	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)

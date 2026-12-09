@@ -529,8 +529,7 @@ namespace bb::gfx {
 		if (oit == 5) {
 			// A layer of the depth peeling: one half float color attachment, nothing blended, and the depth test keeps the farthest fragment (depth is nearest at 1).
 			main.blend.enable     = false;
-			main.fmt              = format::rgba16f;
-			desc.depth_compare    = compare::less;
+			main.fmt              = format::rgba16f; // The comparison (less) is set with the draws (see record_scene).
 			desc.attachment_count = 1;
 		}
 		if (oit && (oit != 4) && (oit != 5)) {
@@ -810,9 +809,42 @@ namespace bb::gfx {
 		}
 	}
 
+	// The clears of cameras with SetCameraChannels, by the format of the target and the channels: the clears of the APIs write every color,
+	// so a triangle over the area is drawn instead (shaders/clear.bbs), whose color is the blend constant and whose write mask is the camera's.
+	static std::map<std::pair<bb::rhi::format, uint8_t>, bb::rhi::pipeline> masked_clears;
+
+	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
+	static void masked_clear(vector4 const& rgba, uint8_t channels, bb::rhi::format format)
+	{
+		using namespace bb::rhi;
+		pipeline& made = masked_clears[{ format, channels }];
+		if (!made) {
+			shader         vs = create_shader_source("fullscreen.bbs", 'v');
+			shader         fs = create_shader_source("clear.bbs", 'f');
+			pipeline_desc  desc;
+			desc.vs                 = vs;
+			desc.fs                 = fs;
+			desc.layout             = g.layout3d;
+			desc.depth_unused       = true; // The pass of the scene has a depth attachment; it is not used here.
+			desc.attachments[0].fmt = format;
+			blend_state& blend      = desc.attachments[0].blend;
+			blend.enable            = true;
+			blend.src_color = blend.src_alpha = blend_factor::constant;
+			blend.dst_color = blend.dst_alpha = blend_factor::zero;
+			blend.write_mask        = channels;
+			made                    = create_fixed_pipeline(desc);
+			destroy_shader(fs);
+			destroy_shader(vs);
+		}
+		bind_pipeline(made, format::undefined);
+		set_blend_constants(rgba);
+		draw(3, 1, 0, 0);
+	}
+
 	/** For a lost device: its pipelines and shader modules are gone with it, so only the lists are cleared. */
 	void forget_layered_pipelines()
 	{
+		masked_clears.clear();
 		layered_pipelines.clear();
 		layered_sources.clear();
 		kept_oit_shaders.clear();
@@ -838,6 +870,10 @@ namespace bb::gfx {
 			destroy_shader(module);
 		}
 		layered_sources.clear();
+		for (auto& made : masked_clears) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		masked_clears.clear();
 		for (auto& made : custom_pipelines) {
 			bb::rhi::destroy_pipeline(made.second);
 		}
@@ -1002,7 +1038,8 @@ namespace bb::gfx {
 	static bool same_draw_state(draw_record const& a, draw_record const& b)
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
-			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color);
+			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope);
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -1117,6 +1154,9 @@ namespace bb::gfx {
 			desc.depth = depth;
 			bb::rhi::begin_pass(desc);
 			bound_stencil = bb::rhi::stencil_state();
+			if (scene.channels != 15) {
+				bb::rhi::set_color_mask(scene.channels); // SetCameraChannels (a camera with it has nothing order independent).
+			}
 		};
 		begin_shared(info);
 
@@ -1130,10 +1170,14 @@ namespace bb::gfx {
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
-			bb::rhi::clear_color(rgba_clear, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+			if (scene.channels == 15) {
+				bb::rhi::clear_color(rgba_clear, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+			} else if (scene.channels) {
+				masked_clear(rgba_clear, scene.channels, target.image->format); // Only the colors the camera draws (SetCameraChannels).
+			}
 		}
 		if (scene.clear_depth) {
-			bb::rhi::clear_depth(0.0f, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+			bb::rhi::clear_depth(scene.depth_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.stencil && scene.clear_stencil) {
 			bb::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
@@ -1182,7 +1226,14 @@ namespace bb::gfx {
 		bb::rhi::pipeline bound_pipeline;
 		bb::rhi::binding_group bound_set;
 		uint64_t        bound_vertices = 0, bound_second = 0, bound_indices = 0;
-		int             bound_cull = -1, bound_test = -1, bound_write = -1;
+		int             bound_cull = -1, bound_test = -1, bound_write = -1, bound_compare = -1;
+		float           bound_bias = 0.0f, bound_slope = 0.0f;
+		bool            bias_known = false;
+		// After a pass begins or a pipeline that is not 3D was bound, the dynamic state of the 3D draws has to be set again.
+		auto forget_state = [&]() {
+			bound_cull = bound_test = bound_write = bound_compare = -1;
+			bias_known = false;
+		};
 		int64_t         bound_color = -1; // The blend color that was set, -1 for none since the pipeline was bound.
 
 		// Sprites with a depth fade read the depth of what is behind them. Everything that writes depth comes before the first of
@@ -1233,7 +1284,7 @@ namespace bb::gfx {
 			bb::rhi::bind_group(g.layout3d, 3, depth_bound);
 			bound_pipeline = bb::rhi::pipeline();
 			bound_set      = bb::rhi::binding_group();
-			bound_cull = bound_test = bound_write = -1;
+			forget_state();
 		};
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
@@ -1252,7 +1303,7 @@ namespace bb::gfx {
 				bb::rhi::end_pass();
 				peel_layer++;
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				if (peel_layer < oit_peel_layers()) {
 					peel_info             = info;
 					peel_info.color_count = 1;
@@ -1295,7 +1346,7 @@ namespace bb::gfx {
 				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				oit_phase = 4;
 				i         = oit_begin;
 				continue;
@@ -1317,7 +1368,7 @@ namespace bb::gfx {
 				bb::rhi::binding_group moment_set = oit_moment_set(oit_w, oit_h);
 				bb::rhi::bind_group(oit_layout3d(), 4, moment_set);
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 				oit_phase = 2;
 				i         = oit_begin;
 				continue;
@@ -1334,7 +1385,7 @@ namespace bb::gfx {
 				bb::rhi::bind_group(g.layout3d, 3, depth_set);
 				read_only = true;
 				bound_pipeline = bb::rhi::pipeline();
-				bound_cull = bound_test = bound_write = -1;
+				forget_state();
 			}
 			draw_record& d = draws[scene.first_draw + i];
 
@@ -1379,7 +1430,7 @@ namespace bb::gfx {
 					bb::rhi::binding_group scene_set = depth_set_for(depth_image);
 					bb::rhi::bind_group(g.layout3d, 3, scene_set);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit && oit_slots()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
@@ -1405,7 +1456,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit && oit_moments()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
@@ -1432,7 +1483,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else if (d.oit) {
 					bb::rhi::end_pass();
 					oit_info             = info;
@@ -1448,7 +1499,7 @@ namespace bb::gfx {
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					bound_pipeline = bb::rhi::pipeline();
-					bound_cull = bound_test = bound_write = -1;
+					forget_state();
 				} else {
 					leave_oit();
 				}
@@ -1469,7 +1520,8 @@ namespace bb::gfx {
 				bb::rhi::set_blend_constants(vector4{ float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f });
 				bound_color = int64_t(c);
 			}
-			int cull = d.cull ? int(scene.reflected ? bb::rhi::cull_mode::front : bb::rhi::cull_mode::back) : int(bb::rhi::cull_mode::none);
+			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.
+			int cull = d.cull ? int(((d.cull == 2) != scene.reflected) ? bb::rhi::cull_mode::front : bb::rhi::cull_mode::back) : int(bb::rhi::cull_mode::none);
 			if (cull != bound_cull) {
 				bb::rhi::set_cull(bb::rhi::cull_mode(cull));
 				bound_cull = cull;
@@ -1484,6 +1536,18 @@ namespace bb::gfx {
 			if (int(write) != bound_write) {
 				bb::rhi::set_depth_write(write);
 				bound_write = write;
+			}
+			// A layer of the depth peeling keeps the farthest fragment (the depth is nearest at 1).
+			const int compare = int((oit_phase == 5) ? bb::rhi::compare::less : d.depth_compare);
+			if (compare != bound_compare) {
+				bb::rhi::set_depth_compare(bb::rhi::compare(compare));
+				bound_compare = compare;
+			}
+			if (!bias_known || (d.bias != bound_bias) || (d.slope != bound_slope)) {
+				bb::rhi::set_depth_bias(d.bias, d.slope);
+				bound_bias  = d.bias;
+				bound_slope = d.slope;
+				bias_known  = true;
 			}
 			use_stencil(d.stencil);
 			bb::rhi::binding_group set = set_for_draw(d.texture, d.layer_group);
@@ -1909,14 +1973,17 @@ namespace bb::gfx {
 			uint32_t  index_count;
 			uintptr_t texture_set;
 			uint32_t  layer_group;
-			bool      cull, depth_write;
+			uint8_t   cull;
+			bool      depth_write;
 			bb::rhi::stencil_state stencil;
 			uint32_t  blend_color;
+			bb::rhi::compare depth_compare;
+			float     bias, slope;
 			bool operator==(state_key const& o) const
 			{
 				return (pipeline == o.pipeline) && (vertex_buffer == o.vertex_buffer) && (index_buffer == o.index_buffer) && (index_count == o.index_count)
 					&& (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil)
-					&& (blend_color == o.blend_color);
+					&& (blend_color == o.blend_color) && (depth_compare == o.depth_compare) && (bias == o.bias) && (slope == o.slope);
 			}
 		};
 		struct state_hash {
@@ -1938,7 +2005,7 @@ namespace bb::gfx {
 				h        = mix(h, k.index_count);
 				h        = mix(h, k.texture_set);
 				h        = mix(h, k.layer_group);
-				return mix(h, (k.cull ? 2 : 0) + (k.depth_write ? 1 : 0) + (k.stencil.enable ? 4 : 0));
+				return mix(h, k.cull + (k.depth_write ? 4 : 0) + (k.stencil.enable ? 8 : 0) + (uint32_t(k.depth_compare) << 4));
 			}
 		};
 		std::unordered_map<state_key, int, state_hash> states;
@@ -1951,7 +2018,7 @@ namespace bb::gfx {
 		auto cell = [&](float v) { return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid)))); };
 		for (size_t u = 0; u < units.size(); u++) {
 			draw_record const& d = draws[units[u]];
-			state_key k = { uintptr_t(d.pipeline.id), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil };
+			state_key k = { uintptr_t(d.pipeline.id), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope };
 			// The same few states come again and again, so the last ones are looked at before the table is.
 			int found = -1;
 			for (int r = 0; r < recent_count; r++) {
@@ -2027,9 +2094,11 @@ namespace bb::gfx {
 	// sort does not go back to the draws, which are far apart and big.
 	struct unit_key {
 		bool      opaque; // Draws that can discard go after those that cannot (see group_draws_between).
-		bool      cull, depth_write;
+		uint8_t   cull;
+		bool      depth_write;
 		uint32_t  layer_group;
 		uintptr_t pipeline, texture_set;
+		float     bias, slope;
 		uint64_t  vertex_buffer, index_buffer;
 		uint32_t  index_count;
 		uint32_t  start, end; // The draws of the unit; start also keeps the order of units that are the same.
@@ -2040,6 +2109,8 @@ namespace bb::gfx {
 			if (pipeline != o.pipeline) return pipeline < o.pipeline;
 			if (cull != o.cull) return cull < o.cull;
 			if (depth_write != o.depth_write) return depth_write < o.depth_write;
+			if (bias != o.bias) return bias < o.bias;
+			if (slope != o.slope) return slope < o.slope;
 			if (texture_set != o.texture_set) return texture_set < o.texture_set;
 			if (layer_group != o.layer_group) return layer_group < o.layer_group;
 			if (vertex_buffer != o.vertex_buffer) return vertex_buffer < o.vertex_buffer;
@@ -2066,7 +2137,7 @@ namespace bb::gfx {
 					group_keys[group_keys.size - 1].end = i;
 				}
 				draw_record const& d = draws[i];
-				group_keys.push({ d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, uintptr_t(d.pipeline.id), d.texture_set, d.vertex_buffer, d.index_buffer, d.index_count, i, last });
+				group_keys.push({ d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, uintptr_t(d.pipeline.id), d.texture_set, d.bias, d.slope, d.vertex_buffer, d.index_buffer, d.index_count, i, last });
 			}
 		}
 		if (group_keys.size == 0) {
@@ -2087,13 +2158,14 @@ namespace bb::gfx {
 		}
 	}
 
-	// Draws with stencil depend on the order they are drawn in (one marks the stencil, the next tests it), so they stay where they were, and
-	// only the runs of draws between them are grouped.
+	// Draws with stencil depend on the order they are drawn in (one marks the stencil, the next tests it), and so do draws with another depth
+	// test than the usual one (SetEntityDepthTest: equal, greater, always ...), so they stay where they were, and only the runs of draws
+	// between them are grouped.
 	static void group_draws(uint32_t first, uint32_t last)
 	{
 		uint32_t run = first;
 		for (uint32_t i = first; i < last; i++) {
-			if (draws[i].unit_start && draws[i].stencil.enable) {
+			if (draws[i].unit_start && (draws[i].stencil.enable || (draws[i].depth_compare != bb::rhi::compare::greater_equal))) {
 				group_draws_between(run, i);
 				uint32_t next = i + 1;
 				while ((next < last) && !draws[next].unit_start) {
@@ -2112,6 +2184,17 @@ namespace bb::gfx {
 
 	static bool  current_reflected;  // Whether the camera is the mirrored one of a mirror, which turns the other way around.
 	static bool  current_stencil;    // Whether the camera has stencil (SetCameraStencil), which the stencil of the entities needs.
+	static int   current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
+	static bool  current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
+	static bool  current_plain;      // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
+
+	// A comparison of the program (less is nearer) for the backend, whose depth is reversed (greater is nearer).
+	static bb::rhi::compare backend_compare(int program)
+	{
+		static const bb::rhi::compare flipped[8] = { bb::rhi::compare::never, bb::rhi::compare::greater, bb::rhi::compare::equal, bb::rhi::compare::greater_equal,
+			bb::rhi::compare::less, bb::rhi::compare::not_equal, bb::rhi::compare::less_equal, bb::rhi::compare::always };
+		return flipped[program & 7];
+	}
 
 	// The stencil of an entity as the backend wants it, for the camera that draws: none if the camera has no stencil or the entity asked for none.
 	// Seen in a mirror the triangles turn around, so the front faces are the ones that were the back ones.
@@ -3284,10 +3367,44 @@ namespace bb::gfx {
 			record.pipeline     = custom ? custom_pipeline_3d(blend, g.wireframe && g.wire3d[1]) : ((g.wireframe && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
-			record.cull         = !(two_sided || ((e->fx | paint.fx) & 16));
-			record.depth_test   = depth_test;
-			record.depth_write  = (!surface_blended && depth_test);
-			record.oit          = surface_blended && !custom && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
+			record.cull          = (two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
+			record.depth_test    = depth_test;
+			record.depth_write   = !surface_blended && depth_test && current_depth_write;
+			record.depth_compare = backend_compare(current_depth_test);
+			record.bias          = 0.0f;
+			record.slope         = 0.0f;
+			// SetEntityDepthTest and the rest: the entity wins over the brush of the surface, which wins over the camera and the defaults above.
+			const bool render_state = e->render || paint.render;
+			if (render_state) {
+				bb::render_state const& mine  = bb::render_state_of(e->render);
+				bb::render_state const& brush = bb::render_state_of(paint.render);
+				const int test  = (mine.depth_test >= 0) ? mine.depth_test : brush.depth_test;
+				const int write = (mine.depth_write >= 0) ? mine.depth_write : brush.depth_write;
+				const int cull  = (mine.cull >= 0) ? mine.cull : brush.cull;
+				if (test >= 0) {
+					record.depth_test    = true; // Also for EntityOrder, which otherwise draws without the depth test.
+					record.depth_compare = backend_compare(test);
+					record.depth_write   = !surface_blended && current_depth_write;
+				}
+				if (write >= 0) {
+					record.depth_write = (write != 0);
+					if (record.depth_write && !record.depth_test) {
+						// Depth is only written where it is tested: always passing is the same as not testing.
+						record.depth_test    = true;
+						record.depth_compare = bb::rhi::compare::always;
+					}
+				}
+				if (cull >= 0) {
+					record.cull = uint8_t(cull);
+				}
+				bb::render_state const& biased = mine.has_bias ? mine : brush;
+				if (biased.has_bias) {
+					record.bias  = biased.depth_bias;
+					record.slope = biased.depth_slope;
+				}
+			}
+			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
+			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(g.wireframe && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
 			record.depth        = item.depth;
 			record.unit_start   = true;
@@ -3759,6 +3876,9 @@ namespace bb::gfx {
 		current_camera    = cam_world;
 		current_reflected = reflected;
 		current_stencil   = cam.cam->cam_stencil;
+		current_depth_test  = cam.cam->cam_depth_test;
+		current_depth_write = cam.cam->cam_depth_write;
+		current_plain       = (cam.cam->cam_depth_test == 3) && (cam.cam->cam_channels == 15);
 		camera_lens lens = lens_of(cam, float(viewport.w), float(viewport.h));
 		current_view[0] = lens.zoom;
 		current_view[1] = lens.far_plane;
@@ -3956,6 +4076,8 @@ namespace bb::gfx {
 		scene.stencil       = cam.cam->cam_stencil;
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
+		scene.channels      = cam.cam->cam_channels;
+		scene.depth_value   = 1.0f - cam.cam->cam_cls_depth; // The depth of the renderer is 1 at the near plane.
 		scene.color = cam.cam->cam_color;
 		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
 		scene.scissor = scene.area;
@@ -4636,6 +4758,69 @@ void bb_set_camera_stencil_clear(int32_t camera, int32_t clear, int32_t value)
 	}
 	cam->cam->cam_stencil_clear = clear != 0;
 	cam->cam->cam_stencil_value = uint8_t(value);
+}
+
+// SetCameraChannels camera, red, green, blue, alpha: which colors the camera draws and clears (True for each by default). One camera that
+// draws only red and one that draws green and blue make an anaglyph picture; all False draws only depth. Entities can't draw more than
+// the camera's. A camera with fewer colors draws what is see-through sorted, without order-independent transparency. A BlitzLLVM extension.
+void bb_set_camera_channels(int32_t camera, int32_t red, int32_t green, int32_t blue, int32_t alpha)
+{
+	need_camera(camera, "SetCameraChannels")->cam->cam_channels = uint8_t((red ? 1 : 0) | (green ? 2 : 0) | (blue ? 4 : 0) | (alpha ? 8 : 0));
+}
+
+// GetCameraChannels(camera): the colors of SetCameraChannels as bits: 1 red, 2 green, 4 blue, 8 alpha.
+int32_t bb_get_camera_channels(int32_t camera)
+{
+	return need_camera(camera, "GetCameraChannels")->cam->cam_channels;
+}
+
+// SetCameraDepthTest camera, compare: the depth test of the camera's draws that set none of their own (SetEntityDepthTest), 0 never .. 7
+// always, 3 (less or equal: nearer or as near) by default. Another one draws what is see-through sorted. A BlitzLLVM extension.
+void bb_set_camera_depth_test(int32_t camera, int32_t compare)
+{
+	const char* what = "SetCameraDepthTest";
+	bb::entity* cam  = need_camera(camera, what);
+	if ((compare < 0) || (compare > 7)) {
+		char message[96];
+		snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, int(compare));
+		bb_runtime_error(message);
+		return;
+	}
+	cam->cam->cam_depth_test = uint8_t(compare);
+}
+
+int32_t bb_get_camera_depth_test(int32_t camera)
+{
+	return need_camera(camera, "GetCameraDepthTest")->cam->cam_depth_test;
+}
+
+// SetCameraDepthWrite camera, enable: whether the camera's draws that set nothing of their own (SetEntityDepthWrite) write depth (True by default).
+void bb_set_camera_depth_write(int32_t camera, int32_t enable)
+{
+	need_camera(camera, "SetCameraDepthWrite")->cam->cam_depth_write = enable != 0;
+}
+
+int32_t bb_get_camera_depth_write(int32_t camera)
+{
+	return need_camera(camera, "GetCameraDepthWrite")->cam->cam_depth_write ? 1 : 0;
+}
+
+// SetCameraClsDepth camera, depth#: what CameraClsMode clears the depth to, 0 at the near plane to 1 at the far plane (the default).
+void bb_set_camera_cls_depth(int32_t camera, float depth)
+{
+	bb::entity* cam = need_camera(camera, "SetCameraClsDepth");
+	if (!(depth >= 0.0f) || (depth > 1.0f)) {
+		char message[96];
+		snprintf(message, sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", double(depth));
+		bb_runtime_error(message);
+		return;
+	}
+	cam->cam->cam_cls_depth = depth;
+}
+
+float bb_get_camera_cls_depth(int32_t camera)
+{
+	return need_camera(camera, "GetCameraClsDepth")->cam->cam_cls_depth;
 }
 
 // CameraDither camera, mode: whether the 3D drawing of the camera gets the noise of Dither. 0 is off, 1 on, and -1 (what a camera starts

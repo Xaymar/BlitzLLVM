@@ -297,6 +297,29 @@ namespace bb {
 		return false;
 	}
 
+	/**
+	 * The render state that an entity or a brush can set for its draws (SetEntityDepthTest, SetEntityDepthWrite, SetEntityDepthBias,
+	 * SetEntityCull and the same of brushes). Every part starts unset (-1), which takes it from the level below: the entity wins over the
+	 * brush of the surface, which wins over the camera and the defaults. Entities and brushes keep only a number for it (render_state_id),
+	 * as most never set any and the few that do share a handful of states, which keeps entity and material at their size.
+	 */
+	struct render_state {
+		int8_t depth_test  = -1; // The comparison, 0 never .. 7 always in the program's terms (less is nearer), -1 unset.
+		int8_t depth_write = -1; // 0 off, 1 on, -1 unset (the default: what is solid writes, what is see-through doesn't).
+		int8_t cull        = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
+		int8_t has_bias    = 0;  // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
+		float  depth_bias = 0, depth_slope = 0;
+
+		bool operator==(render_state const& o) const
+		{
+			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope);
+		}
+	};
+	/** The number of a render state (the same for equal states), 0 for the one that sets nothing. */
+	uint16_t            render_state_id(render_state const& state);
+	/** The render state of a number of render_state_id. */
+	render_state const& render_state_of(uint16_t id);
+
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
 		vector4 color     = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
@@ -304,9 +327,11 @@ namespace bb {
 		int   texture   = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
 		int   blend     = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
-		int   fx        = 0;
+		int16_t  fx     = 0; // 16 bits, so that render fits next to it and the material stays at 64 bytes.
+		uint16_t render = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetBrushBlendColor, as red, green, blue and alpha bytes from the low bits.
 	};
+	static_assert(sizeof(material) == 64, "A material stays one cache line.");
 
 	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in graphics_scene3d.cpp).
 	struct long_triangle {
@@ -464,6 +489,10 @@ namespace bb {
 		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
 		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
 		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
+		uint8_t cam_channels        = 15;    // SetCameraChannels: the colors that the camera draws and clears, bits 0 to 3 red, green, blue, alpha.
+		uint8_t cam_depth_test      = 3;     // SetCameraDepthTest: the comparison of the draws that set none, 0 never .. 7 always (3 less or equal, nearer or as near).
+		bool    cam_depth_write     = true;  // SetCameraDepthWrite: whether the draws that set nothing write depth.
+		float   cam_cls_depth       = 1.0f;  // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
 		matrix4x4 cam_view_matrix       = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
 		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
@@ -540,12 +569,14 @@ namespace bb {
 		// (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere is no stencil at all.
 		uint8_t stencil_compare[2] = { 7, 7 }, stencil_fail[2] = { 0, 0 }, stencil_depth_fail[2] = { 0, 0 }, stencil_pass[2] = { 0, 0 };
 		uint8_t stencil_reference = 0, stencil_read_mask = 0xFF, stencil_write_mask = 0xFF;
+		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
+		// Here in the byte after stencil_write_mask, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
+		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
 		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
-		// Here in the 2 bytes after overrides, so the entity ends at 576 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
-		int8_t lighting = -1;
+		// SetEntityDepthTest and the rest: a render_state_id, 0 for none. In the 2 bytes after overrides.
+		uint16_t render = 0;
 		float shininess = 0;
 		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
 		buffer<surface*> surfaces;

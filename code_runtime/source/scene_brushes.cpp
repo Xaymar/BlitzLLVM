@@ -16,6 +16,8 @@
 #include "scene_internal.hpp"
 #include "offscreen_hold.hpp"
 #include "handle_check.h"
+#include <unordered_map>
+#include <vector>
 
 using namespace bb;
 using namespace bb::scene;
@@ -34,6 +36,46 @@ namespace bb::scene {
 		return brush_table[uint32_t(handle) - 1];
 	}
 } // namespace bb::scene
+
+namespace bb {
+	// The render states that were asked for, by number: 0 is the one that sets nothing. They are never freed, as a program uses few.
+	static std::vector<render_state> render_states = { render_state() };
+
+	struct render_state_hash {
+		size_t operator()(render_state const& r) const
+		{
+			uint32_t bias, slope;
+			memcpy(&bias, &r.depth_bias, sizeof(bias));
+			memcpy(&slope, &r.depth_slope, sizeof(slope));
+			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24);
+			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull);
+			h ^= h >> 29;
+			return size_t(h * 0xbf58476d1ce4e5b9ull);
+		}
+	};
+	static std::unordered_map<render_state, uint16_t, render_state_hash> render_state_ids = { { render_state(), 0 } };
+
+	uint16_t render_state_id(render_state const& state)
+	{
+		auto found = render_state_ids.find(state);
+		if (found != render_state_ids.end()) {
+			return found->second;
+		}
+		if (render_states.size() > 0xFFFF) {
+			bb_runtime_error("Too many different render states (SetEntityDepthTest, SetEntityDepthBias and the like): at most 65535.");
+			exit(1);
+		}
+		const uint16_t id = uint16_t(render_states.size());
+		render_states.push_back(state);
+		render_state_ids.emplace(state, id);
+		return id;
+	}
+
+	render_state const& render_state_of(uint16_t id)
+	{
+		return render_states[id];
+	}
+} // namespace bb
 
 namespace bb::scene {
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what)
@@ -70,6 +112,29 @@ namespace bb::scene {
 	{
 		const uint32_t r = color & 255u, g = (color >> 8) & 255u, b = (color >> 16) & 255u, a = color >> 24;
 		return int32_t((a << 24) | (r << 16) | (g << 8) | b);
+	}
+
+	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name)
+	{
+		if ((value < low) || (value > high)) {
+			char message[160];
+			snprintf(message, sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, int(low), int(high), int(value));
+			bb_runtime_error(message);
+			return int8_t(-1);
+		}
+		return int8_t(value);
+	}
+
+	void set_render_state_bias(render_state& state, float bias, float slope)
+	{
+		state.has_bias    = 1;
+		state.depth_bias  = bias;
+		state.depth_slope = (slope != 0.0f) ? slope : bias;
+	}
+
+	float render_state_bias(render_state const& state, int32_t slope)
+	{
+		return state.has_bias ? (slope ? state.depth_slope : state.depth_bias) : 0.0f;
 	}
 
 	uint32_t blend_color_of(float r, float g, float b, float a)
@@ -165,9 +230,66 @@ int32_t bb_get_brush_blend_color(int32_t handle)
 	return argb_of_blend_color(need_brush(handle, "GetBrushBlendColor").look.blend_color);
 }
 
+// SetBrushDepthTest brush, compare and the rest: the render state of the surfaces painted with the brush (see SetEntityDepthTest), which
+// the entity's own wins over. A BlitzLLVM extension.
+void bb_set_brush_depth_test(int32_t handle, int32_t compare)
+{
+	const char*  what  = "SetBrushDepthTest";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
+	look.render        = render_state_id(state);
+}
+
+int32_t bb_get_brush_depth_test(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushDepthTest").look.render).depth_test;
+}
+
+void bb_set_brush_depth_write(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetBrushDepthWrite";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
+	look.render        = render_state_id(state);
+}
+
+int32_t bb_get_brush_depth_write(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushDepthWrite").look.render).depth_write;
+}
+
+void bb_set_brush_depth_bias(int32_t handle, float bias, float slope)
+{
+	material&    look  = need_brush(handle, "SetBrushDepthBias").look;
+	render_state state = render_state_of(look.render);
+	set_render_state_bias(state, bias, slope);
+	look.render = render_state_id(state);
+}
+
+float bb_get_brush_depth_bias(int32_t handle, int32_t slope)
+{
+	return render_state_bias(render_state_of(need_brush(handle, "GetBrushDepthBias").look.render), slope);
+}
+
+void bb_set_brush_cull(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetBrushCull";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.cull         = render_state_value(mode, -1, 2, what, "mode");
+	look.render        = render_state_id(state);
+}
+
+int32_t bb_get_brush_cull(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushCull").look.render).cull;
+}
+
 void bb_brush_fx(int32_t handle, int32_t fx)
 {
-	need_brush(handle, "BrushFX").look.fx = fx;
+	need_brush(handle, "BrushFX").look.fx = int16_t(fx);
 }
 
 // Only the first texture of a brush is used.
@@ -271,6 +393,7 @@ void bb_paint_entity(int32_t handle, int32_t brush)
 	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
 	e->blend_color = look.blend_color;
 	e->fx        = look.fx;
+	e->render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
 	e->overrides = 1 | 2 | 4 | 8 | 16;
 }
 
@@ -298,7 +421,7 @@ int32_t bb_find_surface(int32_t mesh, int32_t brush)
 		surface*        s = e->surfaces[i];
 		material const& m = s->painted ? s->paint : none;
 		if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess)
-		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color)) {
+		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color) && (m.render == look.render)) {
 			return surface_handle(s);
 		}
 	}
@@ -317,7 +440,8 @@ int32_t bb_get_entity_brush(int32_t handle)
 	b.look.layers    = e->layers;
 	b.look.blend = e->blend;
 	b.look.blend_color = e->blend_color;
-	b.look.fx    = e->fx;
+	b.look.fx    = int16_t(e->fx);
+	b.look.render = e->render;
 	b.layers[0]  = e->texture;
 	for (int k = 0; k < 7; k++) {
 		b.layers[k + 1] = e->layers[k];

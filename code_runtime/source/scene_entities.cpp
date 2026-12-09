@@ -1551,6 +1551,70 @@ int32_t bb_get_entity_blend_color(int32_t handle)
 	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
 }
 
+// SetEntityDepthTest entity, compare: the depth test of the entity's draws, 0 never .. 7 always (1 less: only where it is nearer than what is
+// there, 4 greater: only where it is hidden, 7 always: on top), -1 to take the brush's or the camera's again. SetEntityDepthWrite, SetEntityDepthBias
+// and SetEntityCull are the other parts of the render state (#1063), each unset until it is set, and winning over the brushes of the surfaces.
+// A BlitzLLVM extension.
+void bb_set_entity_depth_test(int32_t handle, int32_t compare)
+{
+	const char*  what  = "SetEntityDepthTest";
+	entity*      e     = need(handle, what);
+	render_state state = render_state_of(e->render);
+	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
+	e->render          = render_state_id(state);
+}
+
+int32_t bb_get_entity_depth_test(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityDepthTest")->render).depth_test;
+}
+
+// SetEntityDepthWrite entity, mode: 1 writes depth, 0 doesn't, -1 the default (solid draws write, see-through ones don't).
+void bb_set_entity_depth_write(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetEntityDepthWrite";
+	entity*      e     = need(handle, what);
+	render_state state = render_state_of(e->render);
+	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
+	e->render          = render_state_id(state);
+}
+
+int32_t bb_get_entity_depth_write(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityDepthWrite")->render).depth_write;
+}
+
+// SetEntityDepthBias entity, bias#, slope#: moves the depth of the entity's pixels toward the camera by bias steps of the depth buffer plus
+// slope times how fast the depth changes across a pixel (a slope of 0 takes the bias), for coplanar decals and road markings.
+void bb_set_entity_depth_bias(int32_t handle, float bias, float slope)
+{
+	entity*      e     = need(handle, "SetEntityDepthBias");
+	render_state state = render_state_of(e->render);
+	set_render_state_bias(state, bias, slope);
+	e->render = render_state_id(state);
+}
+
+float bb_get_entity_depth_bias(int32_t handle, int32_t slope)
+{
+	return render_state_bias(render_state_of(need(handle, "GetEntityDepthBias")->render), slope);
+}
+
+// SetEntityCull entity, mode: 0 draws both sides, 1 culls the back faces (the default), 2 the front faces, -1 the default again
+// (back, or none with EntityFX 16).
+void bb_set_entity_cull(int32_t handle, int32_t mode)
+{
+	const char*  what  = "SetEntityCull";
+	entity*      e     = need(handle, what);
+	render_state state = render_state_of(e->render);
+	state.cull         = render_state_value(mode, -1, 2, what, "mode");
+	e->render          = render_state_id(state);
+}
+
+int32_t bb_get_entity_cull(int32_t handle)
+{
+	return render_state_of(need(handle, "GetEntityCull")->render).cull;
+}
+
 void bb_entity_shininess(int32_t handle, float shininess)
 {
 	entity* e    = need(handle, "EntityShininess");
