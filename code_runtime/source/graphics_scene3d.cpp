@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -2290,10 +2291,75 @@ namespace bb::gfx {
 		}
 	}
 
+	// The key of the radix sort of see-through draws: the bits of the float turned into an unsigned number that orders like the float,
+	// then flipped, so that the farthest comes first. -0 is made 0 first, as the comparison of the floats does not tell them apart.
+	static inline uint32_t far_first_key(float f)
+	{
+		uint32_t u = (f == 0.0f) ? 0u : std::bit_cast<uint32_t>(f);
+		u          = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
+		return ~u;
+	}
+
+	struct radix_entry {
+		uint32_t key, index;
+	};
+	static bb::buffer<radix_entry> radix_keys, radix_other; // Kept from frame to frame, like the lists, so sorting allocates nothing once they are big enough.
+	static bb::buffer<draw_item>   radix_items;
+
+	// Far to near by the sort distance, in the order they came in where it is the same: an LSD radix sort of 8 bits at a time, which keeps
+	// that order by itself. It sorts the keys with the index of their draw (8 bytes, not the 20 of a draw), skips the bytes that all keys
+	// share (distances in one range often have the same top byte), and puts the draws in their place once at the end.
+	static void sort_items_far_first(bb::buffer<draw_item>& items)
+	{
+		uint32_t n = items.size;
+		radix_keys.reserve(n);
+		radix_other.reserve(n);
+		uint32_t counts[4][256] = {};
+		for (uint32_t i = 0; i < n; i++) {
+			uint32_t k    = far_first_key(items[i].sort);
+			radix_keys[i] = { k, i };
+			counts[0][k & 0xFF]++;
+			counts[1][(k >> 8) & 0xFF]++;
+			counts[2][(k >> 16) & 0xFF]++;
+			counts[3][k >> 24]++;
+		}
+		radix_entry* from = radix_keys.data;
+		radix_entry* to   = radix_other.data;
+		for (int pass = 0; pass < 4; pass++) {
+			uint32_t* count = counts[pass];
+			int       shift = pass * 8;
+			if (count[(from[0].key >> shift) & 0xFF] == n) {
+				continue;
+			}
+			uint32_t at = 0;
+			for (int b = 0; b < 256; b++) {
+				uint32_t c = count[b];
+				count[b]   = at;
+				at += c;
+			}
+			for (uint32_t i = 0; i < n; i++) {
+				radix_entry e                       = from[i];
+				to[count[(e.key >> shift) & 0xFF]++] = e;
+			}
+			std::swap(from, to);
+		}
+		radix_items.reserve(n);
+		for (uint32_t i = 0; i < n; i++) {
+			radix_items[i] = items[from[i].index];
+		}
+		memcpy(items.data, radix_items.data, size_t(n) * sizeof(draw_item));
+	}
+
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
 	static void sort_items(bb::buffer<draw_item>& items, bool by_order)
 	{
 		if (items.size < 2) {
+			return;
+		}
+		// From about 512 see-through draws on (lots of sprites or particles) the radix sort is faster than the library's stable sort, which
+		// wins below that, as the radix sort always goes over its 4 counts of 256.
+		if (!by_order && (items.size >= 512)) {
+			sort_items_far_first(items);
 			return;
 		}
 		auto before = [by_order](draw_item const& a, draw_item const& b) { return by_order ? (a.order > b.order) : (a.sort > b.sort); };
