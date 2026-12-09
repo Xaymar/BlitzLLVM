@@ -241,7 +241,9 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	SDL_WindowFlags flags = bb::rhi::window_flags();
 	if (mode == 1) {
 		// Borderless over the whole display with no change of its video mode; the buffer is shown with its aspect ratio kept.
-		flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS;
+		// The window has every pixel of the display: without the high pixel density a display with more pixels than units
+		// (Retina on macOS, a scaled display on Wayland) gives a swapchain of the size in units, which the system enlarges.
+		flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 	} else if (mode == 3) {
 		flags |= SDL_WINDOW_RESIZABLE;
 	} else if (mode == 4) {
