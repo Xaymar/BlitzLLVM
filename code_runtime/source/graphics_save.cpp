@@ -677,7 +677,6 @@ namespace bb::gfx {
 
 	namespace {
 		bool async_setting = false;
-		bool async_decided = false;
 
 		struct save_job : load_job {
 			std::vector<uint8_t> pixels;
@@ -730,16 +729,11 @@ namespace bb::gfx {
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build saves on the spot, so that a failing save is reported by the call that asked for it.
 		}
-		if (!async_decided) {
-			async_decided   = true;
-			async_setting = bb_env_bool("BLITZLLVM_ASYNC_SAVE", false) != 0;
-		}
 		return async_setting;
 	}
 
 	void save_async_set(bool enabled)
 	{
-		async_decided = true;
 		async_setting = enabled;
 	}
 

@@ -30,7 +30,7 @@ namespace bb::gfx {
 		SDL_Thread*    workers[4]  = {};
 		int            worker_count = 0;
 		std::atomic<uint32_t> finished_count{ 0 };
-		int            setting = -1; // -1 not decided yet, otherwise 0 or 1.
+		int            setting = 0; // AsyncLoading: 0 or 1.
 
 		int SDLCALL worker_main(void*)
 		{
@@ -158,9 +158,6 @@ namespace bb::gfx {
 	{
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build loads on the spot, so that a file that can't be loaded stops the program at the call that asked for it.
-		}
-		if (setting < 0) {
-			setting = bb_env_bool("BLITZLLVM_ASYNC_LOAD", false) ? 1 : 0;
 		}
 		return setting == 1;
 	}
