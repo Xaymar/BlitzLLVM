@@ -69,7 +69,6 @@ static int32_t compatibility_mode = 0;
 static const char* const compatibility_ignored[] = {
 	"BLITZLLVM_AUTOHDR_BITS",
 	"BLITZLLVM_LEGACY_AUDIO_RESAMPLING",
-	"BLITZLLVM_OIT",
 	"BLITZLLVM_OIT_LAYERS",
 	"BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE",
 	"BLITZLLVM_VOLUME_FALLOFF",
