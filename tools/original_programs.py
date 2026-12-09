@@ -106,7 +106,7 @@ def run_one(out, program, seconds=5):
     afterwards. Programs of one folder must not run at the same time. Requesters (RequestFont, RequestColor) are accepted as they start."""
     source = os.path.join(ROOT, program)
     folder = os.path.dirname(source)
-    env = dict(os.environ, BLITZLLVM_HEADLESS="1", BLITZLLVM_DIALOG_ANSWER="0")  # Requesters are accepted as they start.
+    env = dict(os.environ, BLITZLLVM_HEADLESS="1", BLITZLLVM_TEST_DIALOG_ANSWER="0")  # Requesters are accepted as they start.
     files = snapshot(folder)
     try:
         run = procutil.run([exe_path(out, program)], cwd=folder, env=env, capture_output=True, text=True, timeout=seconds, stdin=subprocess.DEVNULL)
