@@ -1,0 +1,25 @@
+language_arithmetic: 100 checks passed.
+language_arrays: 10 checks passed.
+language_compound_assignment: 24 checks passed.
+language_compound_vectors: 5 checks passed.
+language_const_order: 8 checks passed.
+ok
+language_field_default: 0 checks passed.
+language_float_aliases: 18 checks passed.
+language_if_elseif_line: 17 checks passed.
+ok
+language_object_field_call: 0 checks passed.
+language_object_goto_loop: 8 checks passed.
+ok
+language_object_refs: 0 checks passed.
+ok
+language_object_return: 0 checks passed.
+language_object_reuse: 11 checks passed.
+language_parameter_modes: 31 checks passed.
+language_string_numbers: 101 checks passed.
+language_strings: 23 checks passed.
+language_strings_stack: 45 checks passed.
+language_suffixes: 12 checks passed.
+language_types: 102 checks passed.
+language_vectors: 75 checks passed.
+language_checks: 590 checks passed.
