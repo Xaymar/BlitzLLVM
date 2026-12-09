@@ -147,8 +147,6 @@ A pull request does not run the tests that its changes can not affect. The `Gath
 
 Everything also runs for every push to `root`, for a manual run, and for a pull request with the label `run-all-tests` (add the label, then re-run the workflow; the label is read when the run starts). The push to `root` is the safety net: if a rule skips something it should not have, the run on `root` finds it.
 
-A draft pull request builds and tests nothing, so that the pushes to a pull request that was opened early do not each take the runners. Its tests run once it is marked ready for review, or when it has the label `run-tests` (or `run-all-tests`): add the label, then push or re-run the workflow. Its `Result` checks pass while nothing runs; a draft can not be merged, and the run that starts when it is marked ready replaces them.
-
 To change the rules, edit `tests/test_selection.json`: `areas` says which tests (by name) belong to a part, `rules` says which parts a changed file affects (the first rule that matches wins; `"all"` runs everything, `"none"` nothing, `[]` only the tests that are in no part). When in doubt, map a file to more parts, not fewer. `python3 tests/ci/test_select.py` tests the rules (it also runs as the ctest test `ci-test-select`), and it fails if a program in `tests/suite` is in no part. To see what a change would run, put the changed files in a file and run `python3 .github/scripts/test-select.py changes --changed files.txt`.
 
 #### Requiring the tests before a pull request can be merged
