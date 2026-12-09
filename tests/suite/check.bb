@@ -5,32 +5,52 @@
 ; What every test of the suite uses. A test stops with an error as soon as something is not what it should be, and
 ; prints how many things it checked when it is done.
 Global suite_checks = 0
+; The part of a program that checks one thing (a program that holds several, such as language_checks.bb): it is named in front of
+; every failure, so that one failing check is easy to find.
+Global suite_section$ = ""
+Global suite_section_name$ = ""
+Global suite_section_start = 0
+
+; Starts the part of the program called name, after saying how many checks the part before it passed. Its lines are the ones
+; that the part printed as a program of its own, which the test compares with the file <program>.out.
+Function Section(name$)
+	SectionDone()
+	suite_section_name = name
+	suite_section = name + ": "
+	suite_section_start = suite_checks
+End Function
+
+Function SectionDone()
+	If suite_section_name <> "" Then Print suite_section_name + ": " + (suite_checks - suite_section_start) + " checks passed."
+	suite_section_name = ""
+End Function
 
 ; A number: got has to be within tolerance of want.
 Function Check(name$, got#, want#, tolerance# = 0.0001)
 	suite_checks = suite_checks + 1
-	If Abs(got - want) > tolerance Then RuntimeError name + ": got " + got + ", expected " + want
+	If Abs(got - want) > tolerance Then RuntimeError suite_section + name + ": got " + got + ", expected " + want
 End Function
 
 ; A string.
 Function CheckS(name$, got$, want$)
 	suite_checks = suite_checks + 1
-	If got <> want Then RuntimeError name + ": got '" + got + "', expected '" + want + "'"
+	If got <> want Then RuntimeError suite_section + name + ": got '" + got + "', expected '" + want + "'"
 End Function
 
 ; Something that has to be true.
 Function CheckTrue(name$, condition)
 	suite_checks = suite_checks + 1
-	If condition = 0 Then RuntimeError name + ": was false"
+	If condition = 0 Then RuntimeError suite_section + name + ": was false"
 End Function
 
 ; Something that has to be false.
 Function CheckFalse(name$, condition)
 	suite_checks = suite_checks + 1
-	If condition <> 0 Then RuntimeError name + ": was true"
+	If condition <> 0 Then RuntimeError suite_section + name + ": was true"
 End Function
 
 ; Ends the test.
 Function Done(suite$)
+	SectionDone()
 	Print suite + ": " + suite_checks + " checks passed."
 End Function
