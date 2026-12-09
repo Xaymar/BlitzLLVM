@@ -627,7 +627,8 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const* node)
 			// saturating math, random numbers of a type, and the constructors of the math types.
 			static const std::set<std::string> compiler_extensions = {
 				"byte", "ubyte", "short", "ushort", "uint", "long", "ulong", "half", "double", "single", "satbyte", "satubyte", "satshort",
-				"satushort", "satint", "satuint", "satlong", "satulong", "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap", "samplerandom",
+				"satushort", "satint", "satuint", "satlong", "satulong", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64",
+				"float16", "float32", "float64", "satint8", "satuint8", "satint16", "satuint16", "satint32", "satuint32", "satint64", "satuint64", "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap", "samplerandom",
 			};
 			if (compiler_extensions.count(key) || blitz::types::from_shape_name(node->name, made, made_shape)) {
 				throw err(node->where, "'" + node->name + "' is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");

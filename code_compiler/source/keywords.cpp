@@ -274,7 +274,7 @@ std::vector<std::string> blitz::keywords::language()
 {
 	std::vector<std::string> words{ "Dim", "Goto", "Gosub", "Return", "Exit", "If", "Then", "Else", "EndIf", "EndSelect", "EndFunction", "EndType", "ElseIf", "While", "Wend", "For", "To", "Step", "Next", "Function", "Type", "Each", "Local", "Global", "Field", "Const", "Select", "Case", "Default", "Repeat", "Until", "Forever", "Data", "Read", "Restore", "Abs", "Sgn", "Mod", "Pi", "True", "False", "Int", "Float", "Str", "Include", "New", "Delete", "First", "Last", "Insert", "Before", "After", "Null", "Object", "Handle", "And", "Or", "Xor", "Not", "Shl", "Shr", "Sar", "In", "Out", "InOut",
 		// Made by the compiler itself (compiler_numeric.cpp): the conversions to the sized types and the bit functions.
-		"Byte", "UByte", "Short", "UShort", "UInt", "Long", "ULong", "Half", "Double", "Single", "SatByte", "SatUByte", "SatShort", "SatUShort", "SatInt", "SatUInt", "SatLong", "SatULong", "PopCount", "LeadingZeros", "TrailingZeros", "RotL", "RotR", "ByteSwap",
+		"Byte", "UByte", "Short", "UShort", "UInt", "Long", "ULong", "Half", "Double", "Single", "SatByte", "SatUByte", "SatShort", "SatUShort", "SatInt", "SatUInt", "SatLong", "SatULong", "Int8", "UInt8", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64", "Float16", "Float32", "Float64", "SatInt8", "SatUInt8", "SatInt16", "SatUInt16", "SatInt32", "SatUInt32", "SatInt64", "SatUInt64", "PopCount", "LeadingZeros", "TrailingZeros", "RotL", "RotR", "ByteSwap",
 		// Random numbers of the type that the call asks for (compiler_expressions.cpp).
 		"SampleRandom" };
 	std::sort(words.begin(), words.end());
