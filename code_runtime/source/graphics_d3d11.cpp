@@ -1054,7 +1054,7 @@ namespace bb::gfx {
 			p.ps_constants = make_constants(p.psi, desc, true);
 
 			if (desc.vertices != bb::rhi::vertex_layout::none) {
-				D3D11_INPUT_ELEMENT_DESC elements[6] = {};
+				D3D11_INPUT_ELEMENT_DESC elements[8] = {};
 				UINT                     count       = 0;
 				auto add = [&](const char* name, UINT index, DXGI_FORMAT format, UINT offset, UINT slot = 0) {
 					elements[count++] = { name, index, format, slot, offset, D3D11_INPUT_PER_VERTEX_DATA, 0 };
@@ -1069,6 +1069,7 @@ namespace bb::gfx {
 					add("TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, offsetof(bb::vertex3d, u));
 					add("TEXCOORD", 3, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color));
 					add("TEXCOORD", 4, DXGI_FORMAT_R32G32_FLOAT, 0, 2); // The second set, see apply_draw_state.
+					add("TEXCOORD", 5, DXGI_FORMAT_R32_UINT, offsetof(bb::vertex3d, w)); // The draw of a merged vertex, see graphics_sort.cpp.
 				}
 				if (p.vsi->uses_instance) {
 					elements[count++] = { "BBINSTANCE", 0, DXGI_FORMAT_R32_UINT, 1, 0, D3D11_INPUT_PER_INSTANCE_DATA, 1 };

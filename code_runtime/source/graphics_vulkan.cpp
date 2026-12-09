@@ -857,7 +857,7 @@ namespace bb::gfx {
 		}
 
 		VkVertexInputBindingDescription   bindings[2]     = {};
-		VkVertexInputAttributeDescription attributes[5]   = {};
+		VkVertexInputAttributeDescription attributes[6]   = {};
 		uint32_t                          attribute_count = 0, binding_count = 0;
 		if (desc.vertices == bb::rhi::vertex_layout::flat) {
 			bindings[0]         = { 0, sizeof(vertex), VK_VERTEX_INPUT_RATE_VERTEX };
@@ -877,7 +877,8 @@ namespace bb::gfx {
 			attributes[2]   = { 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(bb::vertex3d, u) };
 			attributes[3]   = { 3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color) };
 			attributes[4]   = { 4, 1, VK_FORMAT_R32G32_SFLOAT, 0 };
-			attribute_count = 5;
+			attributes[5]   = { 5, 0, VK_FORMAT_R32_UINT, offsetof(bb::vertex3d, w) }; // The draw of a merged vertex, see graphics_sort.cpp.
+			attribute_count = 6;
 		}
 		VkPipelineVertexInputStateCreateInfo input = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
 		input.vertexBindingDescriptionCount        = binding_count;

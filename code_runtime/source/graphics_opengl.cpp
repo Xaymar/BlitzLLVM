@@ -2404,6 +2404,9 @@ namespace bb::rhi::opengl {
 		attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(bb::vertex3d, stored_color));
 		attribute(4, 2, GL_FLOAT, false, 0);
 		gl::VertexAttribBinding(4, 1); // The second set has a buffer binding of its own, see prepare_draw.
+		gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics_sort.cpp.
+		gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(bb::vertex3d, w)));
+		gl::VertexAttribBinding(5, 0);
 		gl::BindVertexArray(glc.vaos[0]);
 
 		gl::GenFramebuffers(1, &glc.read_fbo);
