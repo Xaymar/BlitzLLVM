@@ -19,7 +19,7 @@ CountTriangles:Int32 surface:Int32
 |---|---|---|---|---|
 | `surface` | In | Int32 | required | Surface handle. |
 
-**Returns:** The number of triangles of the surface.
+**Returns:** The number of triangles of the surface. A surface of lines ([AddLine](AddLine)) has none: see [CountLines](CountLines).
 
 ## Description
 
@@ -27,7 +27,7 @@ _Not documented yet._
 
 ## Related Commands
 
-[ClearSurface](ClearSurface) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CountSurfaces](CountSurfaces) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CountVertices](CountVertices) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateSurface](CreateSurface) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
+[CountLines](CountLines) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [CountSurfaces](CountSurfaces) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CountVertices](CountVertices) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateSurface](CreateSurface) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
 
 <div align="center">
 

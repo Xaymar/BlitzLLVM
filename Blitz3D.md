@@ -22,7 +22,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Picking](Blitz3D-Picking) (15): Finding what lies under a point, line or camera position.
 * [Shaders](Blitz3D-Shaders) (20): Custom vertex and fragment shaders for entities and brushes.
 * [Sprites](Blitz3D-Sprites) (7): Camera-facing sprites.
-* [Surfaces](Blitz3D-Surfaces) (29): Vertices, triangles and surfaces of a mesh.
+* [Surfaces](Blitz3D-Surfaces) (32): Vertices, triangles and surfaces of a mesh.
 * [Terrain](Blitz3D-Terrain) (10): Height-map terrains.
 * [Textures](Blitz3D-Textures) (52): Creating, loading, transforming and filtering textures.
 * [Transforms](Blitz3D-Transforms) (13): Converting points, vectors and normals between entity spaces.

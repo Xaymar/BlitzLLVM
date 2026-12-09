@@ -23,7 +23,7 @@ ClearSurface:Void surface:Int32, clearVertices:Int32=1, clearTriangles:Int32=1
 
 ## Description
 
-Removes the vertices, the triangles or both from a surface. The surface itself stays, ready to receive new geometry. Together with [AddVertex](AddVertex) this is the way to rebuild a mesh every frame or to switch to a different level of detail. If you remove only the vertices, remove the triangles as well, since they point at the vertices.
+Removes the vertices, the triangles or both from a surface. The surface itself stays, ready to receive new geometry. Together with [AddVertex](AddVertex) this is the way to rebuild a mesh every frame or to switch to a different level of detail. If you remove only the vertices, remove the triangles as well, since they point at the vertices. Removing the triangles also removes the lines of a surface of lines ([AddLine](AddLine)), and the surface can take triangles or lines again.
 
 ## Examples
 

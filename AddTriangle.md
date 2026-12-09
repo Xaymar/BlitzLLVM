@@ -26,7 +26,7 @@ AddTriangle:Int32 surface:Int32, vertex0:Int32, vertex1:Int32, vertex2:Int32
 
 ## Description
 
-Joins three vertices of a surface into a triangle and returns the index of the triangle, which counts from 0. A triangle is only drawn when seen from the side where its corners go clockwise, which is why the order matters: if your triangle does not show, swap two of its vertices, or draw both sides with the 16 flag of [EntityFX](EntityFX). The runtime stops with an error for a vertex index that does not exist.
+Joins three vertices of a surface into a triangle and returns the index of the triangle, which counts from 0. A triangle is only drawn when seen from the side where its corners go clockwise, which is why the order matters: if your triangle does not show, swap two of its vertices, or draw both sides with the 16 flag of [EntityFX](EntityFX). The runtime stops with an error for a vertex index that does not exist, and on a surface that has lines ([AddLine](AddLine)): a surface holds triangles or lines.
 
 ## Examples
 
@@ -60,7 +60,7 @@ WaitKey
 
 ## Related Commands
 
-[AddVertex](AddVertex) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [ClearSurface](ClearSurface) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TriangleVertex](TriangleVertex) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
+[AddLine](AddLine) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [AddVertex](AddVertex) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [ClearSurface](ClearSurface) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [TriangleVertex](TriangleVertex) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
 
 <div align="center">
 
