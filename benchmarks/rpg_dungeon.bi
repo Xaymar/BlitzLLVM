@@ -501,6 +501,10 @@ Function DungeonMeshes(brick, stone)
 				For cx = sx * 16 To sx * 16 + 15
 					n = cz * DG_W + cx
 					If DgMap(n) Then
+						; Room for the cell (floor and ceiling, its grime, four walls), or new surfaces (JourneySurfaceMax).
+						fs = JourneySurfaceRoom(flats, fs, 2 * (quads + 1) * (quads + 1), 4 * quads * quads)
+						gs = JourneySurfaceRoom(grime, gs, (quads + 1) * (quads + 1), 2 * quads * quads)
+						ws = JourneySurfaceRoom(walls, ws, 16, 8)
 						x0# = cx * DG_CELL : z0# = cz * DG_CELL : x1# = x0 + DG_CELL : z1# = z0 + DG_CELL
 						DungeonGround fs, gs, cx, cz, quads, False
 						DungeonGround fs, 0, cx, cz, quads, True
