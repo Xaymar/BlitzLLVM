@@ -78,7 +78,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Ptr`, `Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -135,7 +135,7 @@ Only functions marked `Extern` can be given to C (decided, Xaymar 3 Dec). The wo
 and the compiler checks that it can:
 
 ```blitzbasic
-Extern Function OnWindow:Int(hwnd:Ptr, lparam:Long)
+Extern Function OnWindow:Int32(hwnd:Pointer<Void>, lparam:Int64)
 	...
 	Return 1
 End Function
@@ -148,7 +148,7 @@ EnumWindows%( callback:Callback, lparam:Long ):"EnumWindows"
 
 - An `Extern` function is compiled with the C calling convention of the platform (stdcall on 32-bit Windows, which BlitzLLVM does not
   ship today) and exported under its own name, so a C library can also find it.
-- Its parameters and return value may only be numbers, `Ptr` types and `String`. Strings arrive as copies of a C string, as userlib
+- Its parameters and return value may only be numbers, `Pointer<...>` types and `String`. Strings arrive as copies of a C string, as userlib
   return values already do, and a returned string is kept alive until the next call, as the original's userlibs required of C code.
   Objects, vectors passed by value, arrays, defaults and `Out`/`InOut` are compile errors.
 - Only an `Extern` function can be given to a `Callback` parameter or turned into an address with `FunctionPtr`.
@@ -165,7 +165,7 @@ a program has to say, in its source, where it gives up the guarantees.
 
 ```blitzbasic
 Function FastSum:Long(bank:Int, count:Int) Unsafe
-	Local p:IntPtr = BankPtr(bank)
+	Local p:Pointer<Int32> = BankPtr(bank)
 	Local total:Long
 	For i = 0 To count - 1
 		total = total + p[i]
@@ -188,21 +188,18 @@ End Function
 
 | Form | What it is |
 |---|---|
-| `BytePtr`, `IntPtr`, `FloatPtr`, `DoublePtr`, ... | address of a number of that type (every number type) |
-| `FloatVector4Ptr`, `FloatMatrix4x4Ptr`, ... | address of a vector or matrix (#587 types) |
-| `Ptr` | address without a type (`void*`), only copied, compared and converted |
+| `Pointer<Int32>`, `Pointer<UInt8>`, `Pointer<Float64>`, ... | address of a number of that type (every number type) |
+| `Pointer<FloatVector4>`, `Pointer<FloatMatrix4x4>`, ... | address of a vector or matrix (#587 types) |
+| `Pointer<Void>` | address without a type (`void*`), only copied, compared and converted |
 | `Pointer<Item>` | address of the fields of an object of type `Item` (or a `Struct`/`Class` once they exist) |
+| `Pointer<Pointer<Int32>>` | a pointer to a pointer; allowed, but rare |
 
-Pointer types are written as one word with `Ptr` at the end, or `Pointer` as the long form (`IntPtr` is `IntPointer`), the way the
-vector and matrix types of #587 are named (decided, Xaymar 3 Dec).
+There is one spelling, `Pointer<T>`, for every pointer type, with the explicit name of the type inside (decided, Xaymar 9 Dec). There are
+no short forms such as `IntPtr`, in line with the explicit type names used everywhere else (#587 has no short aliases either). Xaymar
+offered `Pointer<T>` or `Pointer(T)`; the angle brackets are my choice, because `Pointer(Item)` reads like a call or a conversion. `<`
+and `>` can't be mistaken for comparisons here: `Pointer` is a reserved word in modern mode, so the parser knows a type follows.
 
-A pointer to an object is written `Pointer<Item>` (Xaymar suggested `Pointer<Type>` or `Pointer(Type)`, 9 Dec). I propose the angle
-brackets: `Pointer(Item)` reads like a call or a conversion, and `IntPtr(address)` already uses parentheses to convert a number to a
-pointer. `<` and `>` can't be mistaken for comparisons here, because they only appear where a type is expected (after `:`, in a
-parameter, in a field). The form only exists in declarations. `Pointer<Int>` could also become the one spelling for every pointer type
-instead of `IntPtr`; open question 10.
-
-There is no `StringPtr`: strings are owned copies (see "Strings" below), and a pointer into one would dangle after the next
+There is no `Pointer<String>`: strings are owned copies (see "Strings" below), and a pointer into one would dangle after the next
 assignment. Strings are read and written through memory with `PeekString`/`PokeString`-style commands that copy.
 
 Operations:
@@ -210,17 +207,17 @@ Operations:
 - `p[i]` reads and writes element `i`, `p + n` and `p - n` move by whole elements, `p1 - p2` gives elements between them, `=`, `<>`,
   `<`, `>` compare.
 - `p\Field` and `p[i]` are how a pointer is read; there is no dereference operator.
-- `Long(p)` gives the address as a number, `IntPtr(address)` turns a number back into a pointer. On 64-bit targets addresses do not
+- `Long(p)` gives the address as a number, `Pointer<Int32>(address)` turns a number back into a pointer. On 64-bit targets addresses do not
   fit an `Int`; `Int(p)` is a compile error, which also catches code ported from 32-bit userlibs that stored addresses in `%`.
 - `p\Field` for a pointer to an object reads a field without checking that the object exists.
-- No pointer arithmetic outside `Unsafe`, no pointer to pointer arithmetic beyond that (an `IntPtrPtr` type is allowed, but rare).
+- No pointer arithmetic outside `Unsafe`.
 
 ### Getting a pointer
 
 The address of something is taken with the prefix `&`, as in C (Xaymar, 9 Dec): `&x`, `&o\x`, `&a(3)`, `&obj`. `&` is unused in Blitz
 (`And` is the word for the logical operator), so the symbol is free, and it is only accepted inside `Unsafe`. It replaces the commands
-`VarPtr` and `ObjectPtr` of earlier versions of this document. Its result type follows from what it is applied to: `&x` of an `Int` is an
-`IntPtr`, `&obj` of an `Item` is a `Pointer<Item>`. `&` on a function name is an error that points to `FunctionPtr`, since only `Extern`
+`VarPtr` and `ObjectPtr` of earlier versions of this document. Its result type follows from what it is applied to: `&x` of an `Int32` is a
+`Pointer<Int32>`, `&obj` of an `Item` is a `Pointer<Item>`. `&` on a function name is an error that points to `FunctionPtr`, since only `Extern`
 functions have an address that C can use.
 
 | Command | Gives | Notes |
@@ -229,7 +226,7 @@ functions have an address that C can use.
 | `BankPtr(bank)` | address of the first byte of a bank | valid until `ResizeBank` or `FreeBank` |
 | `&obj` | `Pointer<Item>` to the fields of an object | valid until the object is freed (Delete marks, the last holder frees it) |
 | `PtrObject(p)` | the object back from a `Pointer<Item>`, as `Item` | `-d` checks that it points at a live object of that type |
-| `FunctionPtr(f)` | `Ptr` with the address of an `Extern` function | other functions have no C ABI, typed references are the way to keep them |
+| `FunctionPtr(f)` | `Pointer<Void>` with the address of an `Extern` function | other functions have no C ABI, typed references are the way to keep them |
 | `CreateMemory(size)`, `FreeMemory(p)`, `ResizeMemory(p, size)` | memory outside banks | the runtime's allocator, named like `CreateBank` |
 | `CopyMemory(dst, src, n)` (overlap allowed), `FillMemory(dst, value, n)`, `CompareMemory(a, b, n)` | bulk operations | `memcpy` and friends |
 
@@ -507,12 +504,10 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
    with strong and weak references.
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
    compatibility include remain.
-8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types end in `Ptr` or `Pointer`, objects are made with `Create...` and
+8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types are `Pointer<T>` (9 Dec, replacing `...Ptr` of 3 Dec), objects are made with `Create...` and
    released with `Free...`. `LockMutex` stays as in BlitzMax; addresses are taken with `&` (9 Dec).
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
    `Dim` being gone from functions.
-10. **Pointer type spelling:** `Pointer<Item>` for objects (proposed over `Pointer(Item)`, see "Pointer types"). Should it also be the
-    only spelling for numbers (`Pointer<Int>`, `Pointer<FloatVector4>`), replacing `IntPtr`/`IntPointer`? One form for everything is
-    simpler to learn; the 3 Dec decision named `...Ptr`/`...Pointer`.
+10. ~~Pointer type spelling~~: `Pointer<T>` only, with explicit type names, no short forms (Xaymar, 9 Dec).
 11. **Taking a strong reference in code:** a block `Hold obj ... End Hold`, a variable kind (`Local Strong a.Item`), or both? The block
     is harder to misuse (it cannot be forgotten), a variable can live longer than a block.
