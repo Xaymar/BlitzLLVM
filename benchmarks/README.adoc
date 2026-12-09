@@ -3,9 +3,6 @@
 Benchmarks are Blitz programs with a small Python runner each. They are heavy, so they are not part of the test suite or of
 the CI: you run them by hand, when you want to know what a change did to the speed.
 
-The older benchmarks are in `tools/` (`benchmark_draws`, `benchmark_collisions`, `benchmark_overlap`, `benchmark_stranded2`) and
-are used the same way.
-
 The programs in `original/` run in the original BlitzBasic / Blitz3D as well and give the baseline for the performance history, see
 `original/README.adoc`.
 
@@ -751,6 +748,58 @@ builds with the original Blitz3D too.
 ----
 python3 benchmarks/scene_switch.py --profile
 python3 benchmarks/scene_switch.py --posts 0,1,3,6 --branches 8 --profile
+----
+
+== draws: what draw calls and state changes cost
+
+`draws.bb` draws spheres (and quads) in one of several layouts (`BENCH_LAYOUT`) and has no update of its own: a frame is only
+`RenderWorld` and `Flip`, so the draws, pipeline, texture and buffer binds of a frame are what its time is about, and the renderers
+(`BLITZLLVM_RENDERER`) can be compared with each other. The layouts are `copies` (5000 copies of one small mesh), `unique` (5000 different
+small meshes), `textured` (5000 copies over 16 textures), `large` (10 meshes of 50000 triangles), `blended` (2500 copies, half of them
+see-through), `offscreen` (5000 copies, most beside the view), `mixed` (the first five at a fifth of the size) and `calls` (50000
+different meshes of 2 triangles each: almost nothing for the GPU to draw, so the frame is the cost of the draw calls on the CPU, in the
+runtime and in the driver). `draws.py` runs every layout (or the ones in `--layout`) for 3000 frames and prints a table; with `--profile`
+it also has `RenderWorld`'s CPU time, the wait for the GPU and the GPU time of a frame.
+
+[source,sh]
+----
+python3 benchmarks/draws.py --profile
+BLITZLLVM_RENDERER=opengl python3 benchmarks/draws.py --layout calls --layout unique --profile
+----
+
+== overlap: what the submission thread gains
+
+`overlap.bb` draws `BENCH_MESHES` spheres (default 2000) after `BENCH_WORK` loops of arithmetic per frame (the timed update), like a game
+whose own logic runs while the GPU draws the frame before. `overlap.py` runs it for several amounts of work (`--work`, default 0, 20000,
+100000 and 400000), each with the GPU submission thread and with `BLITZLLVM_DEBUG_SYNC_GPU=1` (every frame waited for, as if there was no
+thread), and prints both and the gain. BlitzLLVM only.
+
+[source,sh]
+----
+python3 benchmarks/overlap.py
+----
+
+== collisions: UpdateWorld with many statics and some movers
+
+`collisions.bb` makes `BENCH_STATICS` spheres that stay where they are (default 5000) and `BENCH_MOVERS` that move every frame (default
+200) and collide with them by `BENCH_METHOD` (1 sphere, 2 polygon, 3 box). The moves and `UpdateWorld` are the timed update
+(`update_ms`). `collisions.py` runs it for several cases (`--case STATICS:MOVERS:METHOD`); it builds with the original Blitz3D too.
+
+[source,sh]
+----
+python3 benchmarks/collisions.py
+python3 benchmarks/collisions.py --case 20000:500:2
+----
+
+== stranded2: Stranded II in a loaded map
+
+`stranded2.py` builds Stranded II (`third_party/Stranded2`) with a few lines that start it in a map at once and time the frames, runs it
+and prints the milliseconds per frame, the draw calls and the triangles. `history.py` uses it for its `stranded2` group. See the script's
+help for its options.
+
+[source,sh]
+----
+python3 benchmarks/stranded2.py build/code_compiler/blitzcc "Survival Guide"
 ----
 
 == collision_oracle: a fixed course for the collision code
