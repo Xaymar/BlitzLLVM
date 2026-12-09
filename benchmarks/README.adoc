@@ -746,10 +746,12 @@ circling it) and `aftermath` (it weakens and leaves while the debris rains down 
 
 The houses (`tornado_town.bi`) are built of the parts a tornado tears off: wall panels with lap siding, windows with sashes and
 shutters, and doors with raised panels; roof panels of offset three-tab shingles over a deck and rafters; ridge caps, fascia boards,
-corner boards, gable halves (convex hulls of their meshes), floor tiles, brick chimney blocks, porches with posts and railings, and the
-furniture inside. Around them are cars whose wheels hang on hinge constraints that break, picket and privacy fences, sheds, firewood,
-trash cans, mailboxes, lamp posts, trees and stones, and west of town a barn with hay bales. Each kind of part is one template mesh
-(`tornado_geom.bi`), so the copies are drawn instanced.
+corner boards, gable halves (convex hulls of their meshes), floor tiles, brick chimney blocks, porches with posts and railings, and
+the furniture inside. Around them are cars whose wheels hang on hinge constraints that break, picket and privacy fences, sheds,
+firewood, trash cans, mailboxes, lamp posts, trees and stones, and west of town a barn with hay bales. Each kind of part is one
+template mesh (`tornado_geom.bi`), so the copies are drawn instanced. The town sits on terraces, one per street, stepping down a
+gentle slope and held by stone retaining walls, in rolling hills with clumps of woods (the terrain is static mesh bodies in chunks);
+the roads run on over the hills and the cameras ride over them.
 
 A part starts static with a threshold, and becomes dynamic when the push of the wind on it passes that threshold; loose things are
 dynamic from the start. A house whose walls are mostly gone falls in. The wind (`tornado_storm.bi`) is a Rankine vortex with

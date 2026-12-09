@@ -1,6 +1,8 @@
 ; The town of the tornado benchmark (tornado.bb): streets of wooden houses with their yards, cars, trees, lamps and fences, and a farm
 ; west of town where the tornado comes from. Every part that can fly is a piece: a physics body with a copy of its template.
 ;
+; The town sits on terraces down a gentle slope, in rolling hills with woods (see TnTerrain).
+;
 ; A piece starts static (part of a house, a fence on its post, a tree in the ground) with a threshold: when the push of the wind on
 ; it (the acceleration it would get, m/s^2) passes the threshold, it becomes dynamic (PieceRelease). Loose things (cars, furniture,
 ; logs, stones, trash cans) are dynamic from the start, asleep until something wakes them. A house whose walls are mostly gone falls
@@ -27,6 +29,9 @@ Dim TnKindCount(PK_KINDS - 1)
 Global TnReleased, TnHousesDown, TnConstraints
 ; The physics world of the town: the default one holds only 10240 bodies.
 Global TnWorld
+
+; The ground under the next pieces: TnGY, or with TnFollow the terrain right under each piece (TnH).
+Global TnGY#, TnFollow
 
 ; How the next piece is turned, scaled and offset (reset by every Piece).
 Global PPitch#, PYaw#, PRoll#, PSX# = 1, PSY# = 1, PSZ# = 1, POffY#, PHouse = -1
@@ -66,6 +71,9 @@ Function Piece(shape, tpl, x#, y#, z#, a#, b#, c#, mass#, area#, thr#, kind)
 	motion = 3
 	If thr > 0 Then motion = 1
 	body = CreatePhysicsBody(shape, motion, a, b, c, JourneyScene, TnWorld)
+	gy# = TnGY
+	If TnFollow Then gy = TnH(x, z)
+	y = y + gy
 	PositionEntity body, x, y, z
 	RotateEntity body, PPitch, PYaw, PRoll
 	If tpl <> 0 Then
@@ -124,7 +132,7 @@ End Function
 ; A static box that is not a piece (foundations, kerbs): a coloured cube and its body.
 Function TnStaticBox(x#, y#, z#, hx#, hy#, hz#, yaw#, r, g, b)
 	body = CreatePhysicsBody(1, 1, hx, hy, hz, JourneyScene, TnWorld)
-	PositionEntity body, x, y, z
+	PositionEntity body, x, y + TnGY, z
 	RotateEntity body, 0, yaw, 0
 	m = CreateCube(body)
 	ScaleEntity m, hx, hy, hz
@@ -141,7 +149,7 @@ Function BuildHouse(cx#, cz#, yaw#, nW, nD, stories, sh#, colour, roof, flags)
 	W# = nW * PANEL_W : D# = nD * PANEL_W + 2 * WALL_T
 	sy# = sh / STORY_H
 	; The foundation stays where it is.
-	TnStaticBox cx, 0.3, cz, W / 2 + 0.15, 0.3, D / 2 + 0.15, yaw, 150, 148, 142
+	TnStaticBox cx, -0.7, cz, W / 2 + 0.15, 1.3, D / 2 + 0.15, yaw, 150, 148, 142
 	y0# = 0.6
 	For s = 0 To stories - 1
 		fy# = y0 + s * (sh + 0.15)
@@ -261,13 +269,13 @@ Function BuildHouse(cx#, cz#, yaw#, nW, nD, stories, sh#, colour, roof, flags)
 			m = TnGableMesh(half * D / 2, rise, colour)
 			EntityParent m, JourneyScene
 			HouseTf ends * (W / 2 - WALL_T / 2), 0
-			PositionEntity m, HTX, ytop, HTZ
+			PositionEntity m, HTX, ytop + TnGY, HTZ
 			RotateEntity m, 0, yaw - ends * 90, 0
 			body = CreatePhysicsBodyFromEntity(m, 1, 4, TnWorld)
 			EntityParent body, JourneyScene, True
 			EntityParent m, body, True
 			area# = D / 2 * rise / 2
-			PieceAdd body, HTX, ytop + rise / 3, HTZ, area * 45, area, THR_GABLE, PK_GABLE
+			PieceAdd body, HTX, ytop + rise / 3 + TnGY, HTZ, area * 45, area, THR_GABLE, PK_GABLE
 		Next
 	Next
 	; The chimney: blocks of brick beside the right gable, from the ground to above the ridge, and its cap.
@@ -322,7 +330,7 @@ Function TnCar(x#, z#, yaw#, colour)
 			px# = x + lx * c - lz * s : pz# = z + lx * s + lz * c
 			PYaw = yaw : PRoll = 90
 			wheel = Piece(5, TplWheel, px, 0.33, pz, 0.33, 0.11, 0, 20, 0.15, 0, PK_WHEEL)
-			hinge = CreatePhysicsHingeConstraint(car, wheel, px, 0.33, pz, c, 0, s)
+			hinge = CreatePhysicsHingeConstraint(car, wheel, px, EntityY(wheel, True), pz, c, 0, s)
 			PhysicsConstraintBreakForce hinge, 30000
 			TnConstraints = TnConstraints + 1
 		Next
@@ -366,7 +374,7 @@ Function TnSlab(x0#, z0#, x1#, z1#, y#, kind, r, g, b)
 	GUse kind
 	GUV = 4
 	GCol r, g, b
-	GQuad x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0
+	GQuad x0, y + TnGY, z0, x0, y + TnGY, z1, x1, y + TnGY, z1, x1, y + TnGY, z0
 	Return GMesh
 End Function
 
@@ -452,7 +460,7 @@ Function TnBuildTown()
 	pitchz# = 2 * (LOT_D + STREET_HALF)
 	TnHalfZ = TnStreets * pitchz / 2
 	lots = TnStreets * TnCols * 2
-	TnAlloc lots * 450 + 3000 + Int(900 * JourneyScale), lots * 2 + 8
+	TnAlloc lots * 450 + 3000 + Int(900 * JourneyScale) + Int(TN_FOREST * JourneyScale), lots * 2 + 8
 	If TnWorld <> 0 Then FreePhysicsWorld TnWorld
 	; Room for at least 16384 bodies: the world's scratch memory for a step grows with it, and a small world runs out of it (blitzphysics
 	; stops the program then).
@@ -464,16 +472,15 @@ Function TnBuildTown()
 	PhysicsMaxDelta 2, TnWorld
 	PhysicsDeterministic True, TnWorld
 
-	; The ground: one static body, grass, and the streets on it.
-	ground = CreatePhysicsBody(1, 1, 2000, 1, 2000, JourneyScene, TnWorld)
-	PositionEntity ground, 0, -1, 0
-	grass = CreatePlane(8, JourneyScene)
-	JourneyMaterialApply grass, TEX_GRASS, 128, 6, 6
-	EntityColor grass, 120, 150, 100
+	; The ground: the town on terraces stepping down a gentle slope, in rolling hills.
+	TnTerrain pitchz
 
 	For st = 0 To TnStreets - 1
 		zs# = (st - (TnStreets - 1) / 2.0) * pitchz
-		TnSlab -TnHalfX - 300, zs - 4.5, TnHalfX + 300, zs + 4.5, 0.02, GB_ROOF, 70, 72, 76
+		TnGY = TnTerrace(zs)
+		TnSlab -TnHalfX - TN_EDGE, zs - 4.5, TnHalfX + TN_EDGE, zs + 4.5, 0.02, GB_ROOF, 70, 72, 76
+		TnRoad -TnHalfX - TN_EDGE, -TnHalfX - TN_EDGE - 320, zs
+		TnRoad TnHalfX + TN_EDGE, TnHalfX + TN_EDGE + 320, zs
 		For q = -1 To 1 Step 2
 			TnStaticBox 0, 0.06, zs + q * 6.25, TnHalfX + 10, 0.06, 0.75, 0, 190, 188, 182
 			; Lamps and trees along the verge.
@@ -497,7 +504,9 @@ Function TnBuildTown()
 
 	; The farm west of town: a barn, hay bales, a fence along the pasture, a row of trees and the stones of the field.
 	fx# = -TnHalfX - 130
+	TnGY = TnH(fx, 22)
 	BuildHouse fx, 22, 90, 8, 8, 1, 4.5, SIDING_COLOURS - 1, 0, HF_DOOR
+	TnFollow = True
 	For k = 0 To 15
 		PRoll = 90 : PYaw = BenchRnd(0, 360)
 		Piece 5, TplBale, fx + 40 + (k Mod 4) * 9 + BenchRnd(-2, 2), 0.75, -30 + (k / 4) * 9 + BenchRnd(-2, 2), 0.75, 0.6, 0, 300, 1.8, 0, PK_BALE
@@ -512,4 +521,187 @@ Function TnBuildTown()
 		z# = BenchRnd(-TnHalfZ, TnHalfZ)
 		If BenchRnd(0, 1) < 0.3 Then TnStone x, 0, z, BenchRnd(0.15, 0.35), TplStone Else TnStone x, 0, z, BenchRnd(0.05, 0.1), TplPebble
 	Next
+
+	; Woods on the hills around: trees in clumps, where the patch noise is high.
+	n = Int(TN_FOREST * JourneyScale)
+	tries = n * 40
+	While n > 0 And tries > 0
+		tries = tries - 1
+		x# = BenchRnd(-TnHalfX - 700, TnHalfX + 700)
+		z# = BenchRnd(-TnHalfZ - 600, TnHalfZ + 600)
+		If TnOutside(x, z) > 25 And TnFarm(x, z) = False Then
+			If Sin(x * 0.9 + 20) * Cos(z * 1.1) + 0.6 * Sin((x + z) * 0.45) > 0.75 Then
+				TnTree x, z, BenchRnd(0.8, 1.4)
+				n = n - 1
+			EndIf
+		EndIf
+	Wend
+	TnFollow = False : TnGY = 0
+End Function
+
+; ---------------------------------------------------------------------------------------------------------------------------------
+; The ground. The town sits on terraces, one per street, stepping down a gentle slope towards the south, held by stone retaining
+; walls between the back yards; around it rolling hills rise, gently on the farm west of town. TnH is the height of the ground.
+
+Const TN_SLOPE# = 0.035, TN_EDGE# = 12, TN_FOREST = 220, TN_GRID# = 10, TN_EXTENT# = 1300
+Global TnPitchZ#
+
+; How far x, z lies outside the town (0 inside).
+Function TnOutside#(x#, z#)
+	dx# = Abs(x) - (TnHalfX + TN_EDGE)
+	dz# = Abs(z) - TnHalfZ
+	If dx < 0 Then dx = 0
+	If dz < 0 Then dz = 0
+	Return Sqr(dx * dx + dz * dz)
+End Function
+
+; Whether x, z is on the farm west of town.
+Function TnFarm(x#, z#)
+	Return x < -TnHalfX - TN_EDGE And x > -TnHalfX - 240 And Abs(z) < TnHalfZ + 30
+End Function
+
+; The level of the terrace of the street nearest to z.
+Function TnTerrace#(z#)
+	st = Int(Floor(z / TnPitchZ + (TnStreets - 1) / 2.0 + 0.5))
+	If st < 0 Then st = 0
+	If st > TnStreets - 1 Then st = TnStreets - 1
+	Return TN_SLOPE * (st - (TnStreets - 1) / 2.0) * TnPitchZ
+End Function
+
+Function TnHills#(x#, z#)
+	Return 9 * Sin(x * 0.63 + 75) * Cos(z * 0.52) + 5 * Sin(x * 1.32 - z * 0.97 + 40) + 2.2 * Sin(x * 2.9 + z * 2.5)
+End Function
+
+Function TnSmooth#(t#)
+	If t <= 0 Then Return 0
+	If t >= 1 Then Return 1
+	Return t * t * (3 - 2 * t)
+End Function
+
+; The height of the ground at x, z.
+Function TnH#(x#, z#)
+	d# = TnOutside(x, z)
+	ter# = TnTerrace(z)
+	If d <= 0 Then Return ter
+	hill# = TN_SLOPE * z + TnHillAmp(x, z, d) * TnHills(x, z)
+	Return ter + (hill - ter) * TnSmooth(d / 30.0)
+End Function
+
+; How much of the hills there is at x, z, d outside the town: they grow away from it, and stay low over the farm.
+Function TnHillAmp#(x#, z#, d#)
+	a# = TnSmooth(d / 140.0)
+	fx# = x + TnHalfX + 126
+	dx# = Abs(fx) - 114 : dz# = Abs(z) - (TnHalfZ + 30)
+	If dx < 0 Then dx = 0
+	If dz < 0 Then dz = 0
+	w# = 1 - TnSmooth(Sqr(dx * dx + dz * dz) / 60.0)
+	Return a * (1 - 0.75 * w)
+End Function
+
+; The ground without the steps of the terraces, for what moves over it (the cameras, the foot of the funnel).
+Function TnHSoft#(x#, z#)
+	d# = TnOutside(x, z)
+	Return TN_SLOPE * z + TnHillAmp(x, z, d) * TnHills(x, z) * TnSmooth(d / 30.0)
+End Function
+
+; The terrain: grass in chunks of a grid, each a static mesh body; the terraces of the town with their retaining walls.
+Function TnTerrain(pitchz#)
+	TnPitchZ = pitchz
+	tx# = TnHalfX + TN_EDGE
+	cells = Int(TN_EXTENT * 2 / TN_GRID)
+	chunk = 26
+	For cz = 0 To cells - 1 Step chunk
+		For cx = 0 To cells - 1 Step chunk
+			m = CreateMesh(JourneyScene)
+			sf = CreateSurface(m)
+			For j = cz To cz + chunk - 1
+				For i = cx To cx + chunk - 1
+					If i < cells And j < cells Then
+						x0# = -TN_EXTENT + i * TN_GRID : z0# = -TN_EXTENT + j * TN_GRID
+						x1# = x0 + TN_GRID : z1# = z0 + TN_GRID
+						; Cells wholly in the town are left out: the terraces are there.
+						inside = Abs(x0) < tx And Abs(x1) < tx And Abs(z0) < TnHalfZ And Abs(z1) < TnHalfZ
+						If inside = False Then
+							v = TnGroundVert(sf, x0, z0, tx)
+							TnGroundVert sf, x0, z1, tx
+							TnGroundVert sf, x1, z1, tx
+							TnGroundVert sf, x1, z0, tx
+							AddTriangle sf, v, v + 1, v + 2
+							AddTriangle sf, v, v + 2, v + 3
+						EndIf
+					EndIf
+				Next
+			Next
+			If CountVertices(sf) > 0 Then
+				JourneyMaterialApply m, TEX_GRASS, 128, 1, 1
+				EntityColor m, 120, 150, 100
+				body = CreatePhysicsBodyFromEntity(m, 1, 5, TnWorld)
+				EntityParent body, JourneyScene, True
+			Else
+				FreeEntity m
+			EndIf
+		Next
+	Next
+	; The terraces: a grass top and a body each, and a stone wall down to the next one.
+	GBegin JourneyScene
+	GUse GB_PLAIN
+	GUV = 2
+	GCol 128, 126, 120
+	For st = 0 To TnStreets - 1
+		zs# = (st - (TnStreets - 1) / 2.0) * pitchz
+		lv# = TnTerrace(zs)
+		z0# = zs - pitchz / 2 : z1# = zs + pitchz / 2
+		top = CreateMesh(JourneyScene)
+		sf = CreateSurface(top)
+		v = TnGroundAdd(sf, -tx, lv, z0)
+		TnGroundAdd sf, -tx, lv, z1
+		TnGroundAdd sf, tx, lv, z1
+		TnGroundAdd sf, tx, lv, z0
+		AddTriangle sf, v, v + 1, v + 2
+		AddTriangle sf, v, v + 2, v + 3
+		JourneyMaterialApply top, TEX_GRASS, 128, 1, 1
+		EntityColor top, 120, 150, 100
+		body = CreatePhysicsBody(1, 1, tx, 4, pitchz / 2, JourneyScene, TnWorld)
+		PositionEntity body, 0, lv - 4, zs
+		; The wall to the lower terrace south of it (its face looks south, -z), with a coping on top.
+		If st > 0 Then
+			lo# = TnTerrace(zs - pitchz)
+			GQuad -tx, lo, z0, -tx, lv, z0, tx, lv, z0, tx, lo, z0
+			GBox -tx, lv, z0 - 0.15, tx, lv + 0.25, z0 + 0.35
+		EndIf
+	Next
+End Function
+
+Function TnGroundVert(sf, x#, z#, tx#)
+	y# = TnH(x, z)
+	; Under the terraces where a cell reaches into the town.
+	If Abs(x) < tx And Abs(z) < TnHalfZ Then y = y - 0.1
+	Return TnGroundAdd(sf, x, y, z)
+End Function
+
+; A grass vertex at x, y, z, textured in world units (6 m per repeat), its normal from the slope of the ground.
+Function TnGroundAdd(sf, x#, y#, z#)
+	v = AddVertex(sf, x, y, z, x / 6.0, z / 6.0)
+	nx# = TnH(x - 2, z) - TnH(x + 2, z) : nz# = TnH(x, z - 2) - TnH(x, z + 2)
+	l# = Sqr(nx * nx + 16 + nz * nz)
+	VertexNormal sf, v, nx / l, 4 / l, nz / l
+	Return v
+End Function
+
+; A country road along x from x0 to x1 at z, following the ground.
+Function TnRoad(x0#, x1#, z#)
+	GBegin JourneyScene
+	GUse GB_ROOF
+	GUV = 4
+	GCol 70, 72, 76
+	dir# = 1
+	If x1 < x0 Then dir = -1
+	x# = x0
+	While (x1 - x) * dir > 0
+		xn# = x + dir * TN_GRID
+		a# = x : b# = xn
+		If b < a Then a = xn : b = x
+		GQuad a, TnH(a, z - 4.5) + 0.12, z - 4.5, a, TnH(a, z + 4.5) + 0.12, z + 4.5, b, TnH(b, z + 4.5) + 0.12, z + 4.5, b, TnH(b, z - 4.5) + 0.12, z - 4.5
+		x = xn
+	Wend
 End Function

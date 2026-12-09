@@ -15,10 +15,14 @@ Const TOR_TOP# = 70, TOR_REACH# = 6.0, TOR_MAXACC# = 80
 
 Global TorX#, TorZ#, TorVX#, TorVZ#, TorRc# = 16, TorV# = 70, TorIn# = 22, TorUp# = 42, TorS#, TorAngle#
 Global TorTime#
+; The height of the ground under the funnel (the wind and the funnel are measured from it).
+Global TorGY#
 Global WAX#, WAY#, WAZ#
 
 ; The wind at x, y, z into WAX, WAY, WAZ (m/s).
 Function TorWind(x#, y#, z#)
+	y = y - TorGY
+	If y < 0 Then y = 0
 	dx# = x - TorX : dz# = z - TorZ
 	r# = Sqr(dx * dx + dz * dz) + 0.001
 	rc# = TorRc
@@ -79,7 +83,7 @@ Function TorApply(stats, dt#)
 			e = PcEnt(i)
 			x# = EntityX(e, True) : y# = EntityY(e, True) : z# = EntityZ(e, True)
 			If stats Then
-				If y > 3 Then TorAirborne = TorAirborne + 1
+				If y > TnHSoft(x, z) + 3 Then TorAirborne = TorAirborne + 1
 				If GetPhysicsAwake(e) Then TorAwake = TorAwake + 1
 			EndIf
 			dx# = x - TorX : dz# = z - TorZ
@@ -256,7 +260,7 @@ End Function
 
 ; Moves the swirling particles one frame (dt seconds) and writes their quads, turned to cam.
 Function TorUpdateLook(cam, dt#)
-	PositionEntity TorPivot, TorX, 0, TorZ
+	PositionEntity TorPivot, TorX, TorGY, TorZ
 	; The funnel leans after its motion, and its layers turn at their own speeds.
 	RotateEntity TorTilt, TorVZ * 0.4, 0, -TorVX * 0.4
 	For k = 0 To FUNNEL_LAYERS - 1
@@ -289,7 +293,7 @@ Function TorUpdateLook(cam, dt#)
 		flare# = 1 + (DebH(i) / 160.0) * (DebH(i) / 160.0) * 1.2
 		x# = TorX + Cos(DebA(i)) * DebR(i) * flare * TorS
 		z# = TorZ + Sin(DebA(i)) * DebR(i) * flare * TorS
-		y# = DebH(i)
+		y# = DebH(i) + TorGY
 		s# = DebSize(i)
 		If i < DebCount Then
 			surf = DebSurf : v = i * 4
@@ -329,7 +333,7 @@ Function TorUpdateLook(cam, dt#)
 	n = Int(12 * JourneyScale * TorS) + 1
 	For k = 1 To n
 		a# = BenchRnd(0, 360) : d# = TorRc * BenchRnd(0.8, 2.6)
-		JourneyPsEmit TorSkirt, 1, TorX + Cos(a) * d, BenchRnd(0, 2), TorZ + Sin(a) * d, 0.12, 0.08
+		JourneyPsEmit TorSkirt, 1, TorX + Cos(a) * d, TorGY + BenchRnd(0, 2), TorZ + Sin(a) * d, 0.12, 0.08
 	Next
 	JourneyPsUpdate TorSkirt, cam
 End Function

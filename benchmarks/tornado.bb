@@ -59,6 +59,7 @@ Function TorPath(t#)
 	f = f * f * (3 - 2 * f) * 0.5 + f * 0.5
 	TorX = TorKeyX(k) + (TorKeyX(k + 1) - TorKeyX(k)) * f
 	TorZ = TorKeyZ(k) + (TorKeyZ(k + 1) - TorKeyZ(k)) * f + 6 * Sin(t * 170)
+	TorGY = TnHSoft(TorX, TorZ)
 	If t < 0.8 Then
 		TorS = 0.45 + 0.55 * Sin(t / 0.8 * 90)
 	ElseIf t < 3.2 Then
@@ -76,7 +77,9 @@ Function TnPathKeys()
 	TorKeyX(4) = TnHalfX + 250 : TorKeyZ(4) = TnHalfZ * 0.1
 End Function
 
+; Heights are above the ground (TnHSoft), so the cameras ride over the hills.
 Function TnLook(x#, y#, z#, tx#, ty#, tz#)
+	y = y + TnHSoft(x, z) : ty = ty + TnHSoft(tx, tz)
 	PositionEntity TnCam, x, y, z
 	dx# = tx - x : dy# = ty - y : dz# = tz - z
 	RotateEntity TnCam, -ATan2(dy, Sqr(dx * dx + dz * dz)), -ATan2(dx, dz), 0
