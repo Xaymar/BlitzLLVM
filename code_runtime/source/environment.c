@@ -72,21 +72,8 @@ static const char* snapshot_get(const char* name)
 
 static int32_t compatibility_mode = 0;
 
-// Variables that change the picture or the sound, which compatibility mode ignores: such a program looks and sounds like it does in the
-// original. Those for debugging, testing, profiling, performance and the choice of renderer and GPU still count.
-static const char* const compatibility_ignored[] = {
-	"BLITZLLVM_AUTOHDR_BITS",
-};
-
 static const char* lookup(const char* name)
 {
-	if (compatibility_mode) {
-		for (size_t index = 0; index < sizeof(compatibility_ignored) / sizeof(compatibility_ignored[0]); index++) {
-			if (strcmp(compatibility_ignored[index], name) == 0) {
-				return NULL;
-			}
-		}
-	}
 	const char* value = snapshot_get(name);
 	return (value && *value) ? value : NULL;
 }
