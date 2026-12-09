@@ -347,12 +347,6 @@ namespace bb::collision {
 	};
 	buffer<broad_phase*> broad_phases; // Of this UpdateWorld.
 
-	bool broad_phase_enabled()
-	{
-		static const bool enabled = bb_env_bool("BLITZLLVM_COLLISION_BROADPHASE", true);
-		return enabled;
-	}
-
 	bool box_is_finite(bp_box const& b)
 	{
 		for (int k = 0; k < 3; k++) {
@@ -728,16 +722,10 @@ namespace bb::collision {
 		float                  built_cost = 0; // Of the nodes as the tree was made (see pick_tree_cost), against which a refit is measured.
 		bool                   valid = false;
 		// For BLITZLLVM_PICK_STATS: what the tree did.
-		uint64_t               calls = 0, used = 0, builds = 0, overflow = 0, count_changed = 0, cooled = 0, few = 0, disabled = 0, found_total = 0;
+		uint64_t               calls = 0, used = 0, builds = 0, overflow = 0, count_changed = 0, cooled = 0, few = 0, found_total = 0;
 		uint64_t               refits = 0, refit_items = 0, refit_worse = 0;
 		uint64_t               full_checks = 0, touched_checks = 0;
 	} pick_tree;
-
-	bool pick_broad_phase_enabled()
-	{
-		static const bool enabled = bb_env_bool("BLITZLLVM_PICK_BROADPHASE", true);
-		return enabled;
-	}
 
 	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds)
 	{
@@ -1133,8 +1121,8 @@ namespace bb::collision {
 			return;
 		}
 		if (FILE* f = fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %llu used %llu disabled %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu refits %llu refit_items %llu refit_worse %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls,
-			        (unsigned long long)pick_tree.used, (unsigned long long)pick_tree.disabled, (unsigned long long)pick_tree.few, (unsigned long long)pick_tree.cooled, (unsigned long long)pick_tree.builds,
+			fprintf(f, "runtime built %s %s\ncalls %llu used %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu refits %llu refit_items %llu refit_worse %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls,
+			        (unsigned long long)pick_tree.used, (unsigned long long)pick_tree.few, (unsigned long long)pick_tree.cooled, (unsigned long long)pick_tree.builds,
 			        (unsigned long long)pick_tree.overflow, (unsigned long long)pick_tree.count_changed, (unsigned long long)pick_tree.full_checks, (unsigned long long)pick_tree.touched_checks, (unsigned long long)pick_tree.refits,
 			        (unsigned long long)pick_tree.refit_items, (unsigned long long)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size,
 			        pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
@@ -1148,10 +1136,6 @@ namespace bb::collision {
 		pick_tree.calls++;
 		if ((pick_tree.calls % 1000) == 1) {
 			write_pick_stats();
-		}
-		if (!pick_broad_phase_enabled()) {
-			pick_tree.disabled++;
-			return false;
 		}
 		// Checking each entity for changes costs about as much as looking at it for a few hundred of them (measured on Areldir).
 		if (entity_count() < 256) {
@@ -1256,7 +1240,7 @@ namespace bb::collision {
 				buffer<int> const& objects = by_type[rules[r].destination];
 				// Only what is near the path is looked at, when there are enough entities for that to be worth it.
 				buffer<int> const* near_objects = nullptr;
-				if ((objects.size >= 32) && broad_phase_enabled()) {
+				if (objects.size >= 32) {
 					if (broad_phase* bp = find_broad_phase(rules[r].destination, rules[r].method, y_scale)) {
 						near_objects = &broad_phase_query(*bp, coll_line, radius);
 					}

@@ -43,8 +43,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 
 | Variable | What it controls |
 |---|---|
-| `BLITZLLVM_COLLISION_BROADPHASE` | The broad phase of the collisions. |
-| `BLITZLLVM_PICK_BROADPHASE` | The broad phase of the picks (`LinePick`, `EntityPick`, `CameraPick`, `EntityVisible`), which only looks at the entities near the line. |
 | `BLITZLLVM_PICK_STATS` | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
 | `BLITZLLVM_VRAM_LIMIT_MB` | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
 | `BLITZLLVM_DEFRAG_TEST` | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
