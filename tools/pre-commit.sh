@@ -54,6 +54,9 @@ copyright_lines() {
 	now_year="$(date -u +%Y)"
 	{
 		TZ=UTC git log --follow --date=format-local:%Y --format='%at|%ad|%aN <%aE>' -- "$file" 2>/dev/null
+		# A file renamed in this commit has no history under its new name yet: its history is the one of the old name.
+		old="$(awk -F'\t' -v f="$file" '$1 == f { print $2; exit }' "$work/renames")"
+		[ -n "$old" ] && TZ=UTC git log --follow --date=format-local:%Y --format='%at|%ad|%aN <%aE>' -- "$old" 2>/dev/null
 		printf '%s|%s|%s\n' "$now_epoch" "$now_year" "$ident"
 	} | awk -F'|' '
 		NF >= 3 {
@@ -108,6 +111,11 @@ apply_header() {
 # Everything runs inside a function, so bash has parsed the whole script before this hook rewrites itself.
 main() {
 	status=0
+	# The renames of this commit, one "new<TAB>old" line each (git mv, or a delete and an add that git pairs up).
+	git diff --cached -M --name-status -z --diff-filter=R | tr '\0' '\n' | awk '
+		state == 0 && /^R[0-9]*$/ { state = 1; next }
+		state == 1 { old = $0; state = 2; next }
+		state == 2 { print $0 "\t" old; state = 0 }' > "$work/renames"
 	while IFS= read -r -d '' file; do
 		case "$file" in
 			.git/*|.github/workflows/*|cmake/clang/*|cmake/version/*|third-party/*|third_party/*) continue ;;
