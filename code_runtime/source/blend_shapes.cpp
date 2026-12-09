@@ -21,7 +21,7 @@
 
 namespace bb {
 	namespace {
-		// The surfaces whose weights changed since they were last mixed (blend_state::queued).
+		// The surfaces whose weights changed since they were last mixed (blend_shape_state::queued).
 		buffer<surface*> blend_queue;
 
 		char lower(char c)
@@ -64,7 +64,7 @@ namespace bb {
 	blend_shapes& blend_own(surface& s)
 	{
 		if (!s.blend) {
-			s.blend         = new blend_state();
+			s.blend         = new blend_shape_state();
 			s.blend->shapes = new blend_shapes();
 		} else if (s.blend->shapes->refs > 1) {
 			s.blend->shapes->refs--;
@@ -141,7 +141,7 @@ namespace bb {
 	namespace {
 		// Where the vertices of the slots are with the weights as they are now. moved says which slots a shape moved at all: the others are
 		// given back exactly as they were at rest.
-		void mix(blend_state const& st, std::vector<vector3>& position, std::vector<vector3>& normal, std::vector<uint8_t>& moved)
+		void mix(blend_shape_state const& st, std::vector<vector3>& position, std::vector<vector3>& normal, std::vector<uint8_t>& moved)
 		{
 			blend_shapes const& b = *st.shapes;
 			position              = b.rest_position;
@@ -250,9 +250,9 @@ namespace bb {
 		blend_queue.clear();
 	}
 
-	blend_state* clone_blend(blend_state const& b)
+	blend_shape_state* clone_blend(blend_shape_state const& b)
 	{
-		blend_state* copy = new blend_state();
+		blend_shape_state* copy = new blend_shape_state();
 		copy->shapes      = b.shapes;
 		copy->shapes->refs++;
 		copy->weights = b.weights;
