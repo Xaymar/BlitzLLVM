@@ -30,7 +30,7 @@ def suite_names():
 
 def run(*files, force=None):
     selection = sel.select(CFG, list(files), force)
-    selected, skipped = sel.split_tests(CFG, selection, suite_names() + ["audio-output", "audio-output-debug", "cli-run", "format-check_diff", "tidy-fix", "gui-autosuspend-on", "close-prompt_pixels", "profile-on_pixels", "samples-compile-games-rally-rally"])
+    selected, skipped = sel.split_tests(CFG, selection, suite_names() + ["audio-output", "audio-output-debug", "cli-run", "format-check_diff", "tidy-fix", "gui-autosuspend-on", "close-prompt_pixels", "profile-command-on_pixels", "samples-compile-games-rally-rally"])
     return selection, set(selected), skipped
 
 

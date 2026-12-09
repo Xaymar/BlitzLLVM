@@ -20,7 +20,7 @@ Programs are compiled for the generic target of their architecture (x86-64 with 
 | `native` | What the CPU has. This is the default. |
 | `-<feature>` | Removes a feature and everything that needs it, such as `-avx2`, `-fma`, `-sse4.1`, `-dotprod` or `-sve2`. |
 
-For example `BLITZLLVM_CPU=v3,-fma` runs as an AVX2 machine without FMA. A program started with `--profile` and `BLITZ_FPS=1` prints the result as `cpu: x86_64 v3: sse3 ssse3 ...` before the first frame report.
+For example `BLITZLLVM_CPU=v3,-fma` runs as an AVX2 machine without FMA. A program built with `--profile` that calls [ProfileFPS](ProfileFPS) `1` prints the result as `cpu: x86_64 v3: sse3 ssse3 ...` before the first frame report.
 
 ## Threads
 

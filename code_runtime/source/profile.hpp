@@ -14,7 +14,7 @@
 #include <SDL3/SDL_timer.h>
 #include <stdint.h>
 
-// Measures how long the parts of the runtime take. BLITZLLVM_PROFILE_FPS=1 (or ProfileFPS) prints the sums once a second, together with the fps.
+// Measures how long the parts of the runtime take. ProfileFPS prints the sums once a second, together with the fps.
 // The timers only run in programs that were compiled with --profile (or -d), as they sit in per-call paths such as EntityInView and CopyRect.
 // ProfileEnable, ProfileFPS and ProfileSample change at run time what the environment variables set at the start; without --profile they do nothing.
 namespace bb {
@@ -22,8 +22,8 @@ namespace bb {
 
 	inline bool              profile_compiled = false; // The program was compiled with --profile (or -d), so the commands of profiling work.
 	inline bool              profile_enabled = false;  // The timers run right now (profile_compiled, and not turned off by ProfileEnable).
-	inline double            profile_slow_ms = 0.0;    // Frames that take longer than this are listed (BLITZLLVM_PROFILE_SLOW, ProfileSlow), 0 is off.
-	inline bool              profile_report  = false;  // Flip prints the fps and the timers once a second (BLITZLLVM_PROFILE_FPS, ProfileFPS).
+	inline double            profile_slow_ms = 0.0;    // Frames that take longer than this are listed (ProfileSlow), 0 is off.
+	inline bool              profile_report  = false;  // Flip prints the fps and the timers once a second (ProfileFPS).
 	inline bool              profile_symbols = false; // The program was built with -g or -d, so addresses can be turned into names.
 	inline volatile uint32_t profile_frame   = 0;     // How many Flips there were, which the call stacks of the sampler are tagged with.
 	inline uint64_t          profile_ticks[PROFILE_COUNT] = {};
@@ -70,7 +70,7 @@ namespace bb {
 #include "environment.h"
 
 namespace bb {
-	// BLITZLLVM_PROFILE_SAMPLE=<file> samples where the program is spent every millisecond, and writes the addresses to the file.
+	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.
 	inline HANDLE sampled_thread = nullptr;
 	inline HANDLE sampler_handle = nullptr;
 	inline volatile LONG sampler_stop = 0;
@@ -238,7 +238,7 @@ namespace bb {
 		sample_path    = nullptr;
 	}
 
-	// Starts sampling the thread that calls this into <path> (an empty path or nothing stops it), as BLITZLLVM_PROFILE_SAMPLE does at the start of the program.
+	// Starts sampling the thread that calls this into <path> (an empty path or nothing stops it).
 	inline void profile_start_sampler(const char* path)
 	{
 		profile_stop_sampler();
