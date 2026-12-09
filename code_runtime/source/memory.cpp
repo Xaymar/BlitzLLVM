@@ -98,7 +98,11 @@ namespace {
 		uint32_t unused;
 		void*    items[1]; // g_batch[c] of them.
 	};
-	constexpr uint32_t SHELLS_KEPT = 64; // Empty batches that stay in a pool for reuse.
+	// The arrays and the batches live on pages of their own, taken from the system without its allocator: on Linux `malloc` is ours
+	// and libc's own heap is not safe to use from inside `free` while a thread ends, and on every platform taking them from the
+	// classes would make freeing allocate.
+	constexpr size_t BATCH_SLOT = 512;   // Every batch takes one slot (the biggest batch: 62 addresses).
+	constexpr size_t META_CHUNK = 65536; // Slots come in chunks of this many bytes, which stay.
 
 	// Hot path state: written once during initialisation.
 	uintptr_t           g_base  = 0;
@@ -107,7 +111,8 @@ namespace {
 	uint8_t             g_class_of[MAX_GRANULES]; // For each 64 KiB of the region that was handed out: class + 1 in the low 6 bits, the number of 64 KiB before it in its span in the high 2 bits.
 	size_t              g_class_size[CLASSES];
 	uint32_t            g_batch[CLASSES]; // Blocks that move between a thread and the pool at once.
-	size_t              g_batch_bytes[CLASSES]; // The size of a batch of the class, a whole number of cache lines.
+	size_t              g_items_at[CLASSES];    // Where the array of free blocks of the class starts in the block of a thread.
+	size_t              g_items_bytes = 0;      // The size of that block: 3 batches of each class.
 
 	std::atomic<int> g_state{ 0 }; // 0 = not initialised, 1 = initialising, 2 = ready.
 	bool             g_debug = false; // Poison freed memory and report double frees and writes after free.
@@ -141,17 +146,17 @@ namespace {
 		std::atomic<bool>     lock{ false };
 		std::atomic<uint32_t> count{ 0 }; // Batches in the pool, so that threads only lock it when there is something to take.
 		batch*                batches = nullptr;
-		batch*                shells  = nullptr; // Empty batches, so that handing blocks over does not have to ask the system.
-		uint32_t              shell_count = 0;
 	};
 	pool g_pool[CLASSES];
 
 	struct cache {
-		void**   items[CLASSES]; // The free blocks of the thread, made the first time it frees a block of the class.
+		void**   items[CLASSES]; // The free blocks of the thread, in one block of pages made the first time the thread frees.
 		uint32_t count[CLASSES];
-		uint32_t cap[CLASSES];   // 3 batches; 0 until the array is made.
+		uint32_t cap[CLASSES];   // 3 batches; 0 until the block is made.
 		char*    bump[CLASSES];
 		char*    end[CLASSES];
+		void*    block;
+		bool     ended; // The block went back when the thread ended: what it frees after that goes straight to the pools.
 	};
 	thread_local cache t_cache; // Plain data: no constructor, so no check on each use.
 
@@ -209,9 +214,10 @@ namespace {
 			size_t batch = 16384 / g_class_size[c];
 			g_batch[c]   = batch < 4 ? 4 : (batch > 62 ? 62 : uint32_t(batch));
 			// The header and the addresses fill whole lines: 62 addresses make 8 lines.
-			size_t bytes       = offsetof(struct batch, items) + g_batch[c] * sizeof(void*);
-			g_batch_bytes[c]   = (bytes + 63) & ~size_t(63);
-			g_batch[c]         = uint32_t((g_batch_bytes[c] - offsetof(struct batch, items)) / sizeof(void*));
+			size_t bytes  = (offsetof(struct batch, items) + g_batch[c] * sizeof(void*) + 63) & ~size_t(63);
+			g_batch[c]    = uint32_t((bytes - offsetof(struct batch, items)) / sizeof(void*));
+			g_items_at[c] = g_items_bytes;
+			g_items_bytes += size_t(g_batch[c]) * 3 * sizeof(void*);
 		}
 	}
 
@@ -380,47 +386,79 @@ namespace {
 		return span;
 	}
 
-	// An empty batch of the class: one that the pool kept, or a new one (nullptr when the system has no memory).
-	batch* take_shell(int c)
+	// Pages from the system, without its allocator. nullptr when there is no memory.
+	void* os_alloc(size_t bytes)
 	{
-		pool&  p = g_pool[c];
-		batch* b = nullptr;
-		if (p.shells) {
-			pool_lock(p);
-			b = p.shells;
-			if (b) {
-				p.shells = b->next;
-				p.shell_count--;
+#if defined(_WIN32)
+		return VirtualAlloc(nullptr, bytes, 0x3000 /*MEM_COMMIT | MEM_RESERVE*/, 4 /*PAGE_READWRITE*/);
+#else
+		void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		return p == MAP_FAILED ? nullptr : p;
+#endif
+	}
+	void os_free(void* p, size_t bytes)
+	{
+#if defined(_WIN32)
+		(void)bytes;
+		VirtualFree(p, 0, 0x8000 /*MEM_RELEASE*/);
+#else
+		munmap(p, bytes);
+#endif
+	}
+
+	// The slots of the batches: a list of free ones (through their first word) and a chunk that is cut from its start.
+	std::atomic<bool> g_meta_lock{ false };
+	batch*            g_meta_free = nullptr;
+	char*             g_meta_bump = nullptr;
+	char*             g_meta_end  = nullptr;
+
+	void meta_lock()
+	{
+		while (g_meta_lock.exchange(true, std::memory_order_acquire)) {
+			while (g_meta_lock.load(std::memory_order_relaxed)) {
+				spin_pause();
 			}
-			pool_unlock(p);
 		}
-		if (!b) {
-			b = static_cast<batch*>(SYS_MALLOC(g_batch_bytes[c]));
+	}
+
+	// An empty batch (nullptr when the system has no memory).
+	batch* take_batch()
+	{
+		meta_lock();
+		batch* b = g_meta_free;
+		if (b) {
+			g_meta_free = b->next;
+		} else {
+			if (g_meta_bump == g_meta_end) {
+				char* chunk = static_cast<char*>(os_alloc(META_CHUNK));
+				if (chunk) {
+					g_meta_bump = chunk;
+					g_meta_end  = chunk + META_CHUNK;
+				}
+			}
+			if (g_meta_bump != g_meta_end) {
+				b = reinterpret_cast<batch*>(g_meta_bump);
+				g_meta_bump += BATCH_SLOT;
+			}
 		}
+		g_meta_lock.store(false, std::memory_order_release);
 		if (b) {
 			b->count = 0;
 		}
 		return b;
 	}
 
-	// Gives a batch with blocks to the pool, or an empty one back to its shells.
+	// Gives a batch with blocks to the pool, or an empty one back to the slots.
 	void give_to_pool(int c, batch* b)
 	{
-		pool& p = g_pool[c];
 		if (!b->count) {
-			pool_lock(p);
-			bool keep = p.shell_count < SHELLS_KEPT;
-			if (keep) {
-				b->next  = p.shells;
-				p.shells = b;
-				p.shell_count++;
-			}
-			pool_unlock(p);
-			if (!keep) {
-				SYS_FREE(b);
-			}
+			meta_lock();
+			b->next     = g_meta_free;
+			g_meta_free = b;
+			g_meta_lock.store(false, std::memory_order_release);
 			return;
 		}
+		pool& p = g_pool[c];
 		pool_lock(p);
 		b->next   = p.batches;
 		p.batches = b;
@@ -432,7 +470,7 @@ namespace {
 	bool spill(int c, uint32_t n)
 	{
 		cache& t = t_cache;
-		batch* b = take_shell(c);
+		batch* b = take_batch();
 		if (!b) {
 			return false;
 		}
@@ -447,16 +485,21 @@ namespace {
 	void flush_cache()
 	{
 		cache& t = t_cache;
+		t.ended  = true;
+		if (!t.block) {
+			return;
+		}
 		for (int c = 0; c < CLASSES; c++) {
 			while (t.count[c]) {
 				if (!spill(c, t.count[c] < g_batch[c] ? t.count[c] : g_batch[c])) {
-					break; // No memory for a batch: the blocks stay unused.
+					t.count[c] = 0; // No memory for a batch: the blocks stay unused.
 				}
 			}
-			SYS_FREE(t.items[c]);
 			t.items[c] = nullptr;
-			t.count[c] = t.cap[c] = 0;
+			t.cap[c]   = 0;
 		}
+		os_free(t.block, g_items_bytes);
+		t.block = nullptr;
 	}
 	struct cache_guard {
 		char touched = 0;
@@ -464,28 +507,39 @@ namespace {
 	};
 	thread_local cache_guard t_guard;
 
-	// Makes the array of free blocks of the thread for the class.
-	bool make_items(int c)
+	// Makes the arrays of free blocks of the thread, for every class at once. False after the thread ended or without memory.
+	bool make_block()
 	{
-		cache& t   = t_cache;
-		uint32_t cap = g_batch[c] * 3;
-		auto*  items = static_cast<void**>(SYS_MALLOC(cap * sizeof(void*)));
-		if (!items) {
+		cache& t = t_cache;
+		if (t.ended) {
 			return false;
 		}
-		t_guard.touched = 1; // Makes the destructor run when the thread ends.
-		t.items[c]      = items;
-		t.cap[c]        = cap;
+		void** block = static_cast<void**>(os_alloc(g_items_bytes));
+		if (!block) {
+			return false;
+		}
+		t_guard.touched = 1; // Makes the destructor run when the thread ends (which may allocate, and come back here).
+		if (t.block) {
+			os_free(block, g_items_bytes); // That made the block already.
+			return true;
+		}
+		t.block = block;
+		for (int c = 0; c < CLASSES; c++) {
+			t.items[c] = reinterpret_cast<void**>(reinterpret_cast<char*>(block) + g_items_at[c]);
+			t.cap[c]   = g_batch[c] * 3;
+		}
 		return true;
 	}
 
 	void* refill(int c, bool* fresh)
 	{
 		cache& t = t_cache;
-		t_guard.touched = 1; // Makes the destructor run when the thread ends.
-
-		pool& p = g_pool[c];
-		if (p.count.load(std::memory_order_relaxed) && (t.cap[c] || make_items(c))) {
+		pool&  p = g_pool[c];
+		if (p.count.load(std::memory_order_relaxed) && (t.block || make_block())) {
+			if (t.count[c]) {
+				*fresh = false; // Making the block freed something on the way (see make_block).
+				return t.items[c][--t.count[c]];
+			}
 			pool_lock(p);
 			batch* b = p.batches;
 			if (b) {
@@ -497,11 +551,12 @@ namespace {
 				// The thread has none (it would not ask otherwise), and a batch is never more than its array holds.
 				uint32_t n = b->count;
 				memcpy(t.items[c], b->items, n * sizeof(void*));
-				t.count[c] = n - 1;
-				b->count   = 0;
+				t.count[c]  = n - 1;
+				void* block = t.items[c][n - 1];
+				b->count    = 0;
 				give_to_pool(c, b);
 				*fresh = false;
-				return t.items[c][n - 1];
+				return block;
 			}
 		}
 
@@ -524,10 +579,19 @@ namespace {
 	void free_slow(int c, void* ptr)
 	{
 		cache& t = t_cache;
-		if (!t.cap[c] ? !make_items(c) : !spill(c, g_batch[c])) {
-			return; // No memory for the array or a batch: the block stays unused.
+		if (t.cap[c] ? spill(c, g_batch[c]) : make_block()) {
+			if (t.count[c] < t.cap[c]) {
+				t.items[c][t.count[c]++] = ptr;
+				return;
+			}
 		}
-		t.items[c][t.count[c]++] = ptr;
+		// The thread ended (or there was no memory for its arrays): the block goes to the pool on its own.
+		batch* b = take_batch();
+		if (b) {
+			b->items[0] = ptr;
+			b->count    = 1;
+			give_to_pool(c, b);
+		}
 	}
 
 	inline void* alloc_region(size_t size, bool* fresh)
@@ -819,7 +883,7 @@ namespace {
 					for (batch* b = lists[c]; b;) {
 						batch* next = b->next;
 						b->count    = keep(b->items, b->count);
-						give_to_pool(c, b); // An empty one goes to the shells.
+						give_to_pool(c, b); // An empty one goes back to the slots.
 						b = next;
 					}
 					t.count[c] = keep(t.items[c], t.count[c]);
