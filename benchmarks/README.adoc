@@ -61,6 +61,16 @@ makes its scene, includes `bench_end.bi` and defines the six functions; and a ru
 that does not time frames (`loading.bb`) leaves out `bench_end.bi` and writes its RESULT line with `BenchWriteResult`. Variables of the
 setup that the functions use must be `Global`, as in every Blitz program.
 
+The benchmarks are compiled in modern mode: the first line after the copyright header is
+`;#pragma modern no-sane-evaluation-order no-forbid-function-globals`, which the original reads as a comment. So every variable is
+declared and every declaration has a type, written with the short notation the original understands (`x%`, `x#`, `x$`, `Function F%()`
+also for a Function that gives no value, as the original has no `Void`). Two parts of modern mode are left out, because the same
+program has to run in the original: `no-sane-evaluation-order`, as a statement that calls `BenchRnd` several times (`PositionEntity e,
+BenchRnd(...), BenchRnd(...), BenchRnd(...)`) must make the same scene as the original, which evaluates the arguments in its own order;
+and `no-forbid-function-globals`, as the original has no `In`/`Out` parameters to pass the settings with. A benchmark without random
+numbers leaves out `no-sane-evaluation-order`, one whose Functions use no Globals leaves out
+`no-forbid-function-globals`.
+
 == ab: is build B faster than build A, or is it noise?
 
 `ab.py` compares two builds of BlitzLLVM on one benchmark and says whether the difference is real. A single run of each build cannot
