@@ -442,7 +442,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			add_test(NAME "${_PREFIX}-run-${_NAME}-legacy" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
 			set_tests_properties("${_PREFIX}-run-${_NAME}-legacy" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=1;${_BACKEND};BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
 		endif()
-		if(_NAME MATCHES "^(audio|blitz3d_scene|blitz3d_textures|graphics_formats|graphics_dds)$")
+		if(_NAME MATCHES "^(audio|blitz3d_scene|blitz3d_textures|graphics_checks)$")
 			# Again with every file that is not empty read through a memory mapping (the files of the tests are smaller than the size from
 			# which the loaders map them), which has to give the same results.
 			add_test(NAME "${_PREFIX}-run-${_NAME}-mapped" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")

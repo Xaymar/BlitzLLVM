@@ -1,0 +1,1 @@
+warning: Save settings: 'format=nothing' needs rgba8, bgra8, bgr8, rgb565, r8, rg8, bc1, bc2, bc3, bc4, bc5 or bc7.

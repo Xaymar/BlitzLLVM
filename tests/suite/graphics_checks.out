@@ -1,0 +1,5 @@
+graphics_dds: 56 checks passed.
+graphics_fonts_limits: 5 checks passed.
+graphics_formats: 26 checks passed.
+graphics_headless: 20 checks passed.
+graphics_checks: 107 checks passed.
