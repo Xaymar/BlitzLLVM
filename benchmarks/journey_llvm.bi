@@ -14,6 +14,11 @@ Function JourneyRenderToTexture(cam, tex, size)
 	SetBuffer BackBuffer()
 End Function
 
+; The most vertices or triangles one surface may have: BlitzLLVM has no such limit, so nothing is split.
+Function JourneySurfaceMax()
+	Return 1000000000
+End Function
+
 ; A normal map layer: bends the lights (green up).
 Function JourneyNormalBlend(tex)
 	TextureBlend tex, 6
