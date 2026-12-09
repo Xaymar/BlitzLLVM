@@ -18,7 +18,7 @@ SetEntityStencil:Void entity:Int32, compare:Int32, reference:Int32=0, readMask:I
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `entity` | In | Int32 | required | Entity handle. |
-| `compare` | In | Int32 | required | The comparison, from 0 to 7. |
+| `compare` | In | Int32 | required | The comparison, from 0 to 7, or -1 to unset the entity's stencil. |
 | `reference` | In | Int32 | `0` | The value compared with and written by replace, from 0 to 255. Default 0. |
 | `readMask` | In | Int32 | `255` | The bits that are compared, from 0 to 255. Default 255. |
 | `writeMask` | In | Int32 | `255` | The bits that are written, from 0 to 255. Default 255. |
@@ -36,7 +36,7 @@ Comparisons: 0 never, 1 less, 2 equal, 3 less or equal, 4 greater, 5 not equal, 
 
 Operations: 0 keep, 1 zero, 2 replace (with the reference), 3 increment (stops at 255), 4 decrement (stops at 0), 5 invert, 6 increment and wrap, 7 decrement and wrap.
 
-This sets both sides of the triangles; [SetEntityStencilBack](SetEntityStencilBack) gives the back faces their own. Compare 7 with every operation 0, the default, is no stencil at all. Cameras without a stencil ignore all of this.
+This sets both sides of the triangles; [SetEntityStencilBack](SetEntityStencilBack) gives the back faces their own. Compare 7 with every operation 0 changes nothing. Until it is set, the entity uses the stencil of the brushes of its surfaces ([SetBrushStencil](SetBrushStencil)); once set, the entity's own wins, and a compare of -1 unsets it again. [GetEntityStencilCompare](GetEntityStencilCompare) and the other getters read it back. Cameras without a stencil ignore all of this.
 
 What the stencil does depends on the order in which things are drawn: the entity that marks the stencil has to be drawn before the ones that test it. Entities with a stencil keep the order they are drawn in, and [EntityOrder](EntityOrder) puts the marking ones first. Entities that use order-independent transparency (`BLITZLLVM_OIT` 1 to 5) ignore the stencil.
 

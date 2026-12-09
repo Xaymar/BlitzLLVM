@@ -27,7 +27,7 @@ SetEntityStencilBack:Void entity:Int32, compare:Int32, fail:Int32=0, depthFail:I
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Sets the stencil test and the operations for the back faces of an entity, the triangles that face away from the camera. Back faces are only drawn when the entity shows both sides ([EntityFX](EntityFX) 16). Call it after [SetEntityStencil](SetEntityStencil), which sets both sides to the same; the reference and the masks of that stay the same for both. This is a BlitzLLVM extension.
+Sets the stencil test and the operations for the back faces of an entity, the triangles that face away from the camera. Back faces are only drawn when the entity shows both sides ([EntityFX](EntityFX) 16). Call it after [SetEntityStencil](SetEntityStencil), which sets both sides to the same; the reference and the masks of that stay the same for both. Without SetEntityStencil before it, the front faces get compare 7 and keep, and the entity's stencil counts as set. This is a BlitzLLVM extension.
 
 The numbers of the comparison and the operations are the ones of [SetEntityStencil](SetEntityStencil). A common use is a shadow volume in one draw: the front faces increment where the depth test fails and the back faces decrement there.
 

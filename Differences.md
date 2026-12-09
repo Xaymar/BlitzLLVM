@@ -221,11 +221,20 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetBrushDepthTest](GetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushDepthWrite](GetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushFill](GetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilCompare](GetBrushStencilCompare#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilDepthFail](GetBrushStencilDepthFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilFail](GetBrushStencilFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilPass](GetBrushStencilPass#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilReadMask](GetBrushStencilReadMask#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilReference](GetBrushStencilReference#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushStencilWriteMask](GetBrushStencilWriteMask#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushTexture](GetBrushTexture#differences) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">: A layer without a texture gives 0.
 * [GetCameraChannels](GetCameraChannels#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetCameraClsDepth](GetCameraClsDepth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetCameraDepthTest](GetCameraDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetCameraDepthWrite](GetCameraDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetCameraStencilClear](GetCameraStencilClear#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetCameraStencilClearValue](GetCameraStencilClearValue#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetDefaultEntityLighting](GetDefaultEntityLighting#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original: lighting is always per vertex there.
 * [GetEntityBlendColor](GetEntityBlendColor#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityBlendDestination](GetEntityBlendDestination#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
@@ -236,6 +245,13 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetEntityDepthTest](GetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityDepthWrite](GetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityFill](GetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilCompare](GetEntityStencilCompare#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilDepthFail](GetEntityStencilDepthFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilFail](GetEntityStencilFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilPass](GetEntityStencilPass#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilReadMask](GetEntityStencilReadMask#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilReference](GetEntityStencilReference#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityStencilWriteMask](GetEntityStencilWriteMask#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetFontFallback](GetFontFallback#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A BlitzLLVM extension, the originals don't have it.
 * [GetHostAddress](GetHostAddress#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call of [CountHostAddresses](CountHostAddresses) the addresses of this computer are used.
 * [GetJoy](GetJoy#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: Up to 32 buttons per joystick are supported, and a joystick with more reports only the first 32.
@@ -541,6 +557,8 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetBrushDepthTest](SetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushDepthWrite](SetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushFill](SetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetBrushStencil](SetBrushStencil#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetBrushStencilBack](SetBrushStencilBack#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBuffer](SetBuffer#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A debug build (`-d`) stops with an error when the buffer is the `TextureBuffer` of a texture that was not made with flag 4096 (render target), see CreateTexture.
 * [SetCameraChannels](SetCameraChannels#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetCameraClsDepth](SetCameraClsDepth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
