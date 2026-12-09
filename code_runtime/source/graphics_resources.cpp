@@ -644,7 +644,7 @@ namespace bb::gfx {
 		image.srgb              = srgb;
 		image.coverage          = coverage;
 		image.premultiplied     = premultiplied;
-		if (remember && recovery_enabled()) {
+		if (remember) {
 			image_recipe& recipe = *image.recipe;
 			recipe.kind          = image_recipe::content::pixels;
 			recipe.mipmaps       = mipmaps;
@@ -813,7 +813,7 @@ namespace bb::gfx {
 		image.block   = p.block;
 		image.opaque  = opaque;
 		image.sampler = sampler;
-		if (remember && recovery_enabled()) {
+		if (remember) {
 			image_recipe& recipe = *image.recipe;
 			recipe.kind          = image_recipe::content::blocks;
 			recipe.mipmaps       = mipmaps;

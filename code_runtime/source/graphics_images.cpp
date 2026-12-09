@@ -216,7 +216,7 @@ namespace bb::gfx {
 		}
 		refresh_for_level(img, level); // A write to part of the level keeps the rest of it up to date.
 		mark_level_written(img, level);
-		if (remember && (level == 0) && recovery_enabled()) { // Only the first level is kept: after a lost device the others are made from it again.
+		if (remember && (level == 0)) { // Only the first level is kept: after a lost device the others are made from it again.
 			remember_pixels(img, x, y, w, h, rgba, native, layer);
 		}
 		uint64_t   size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);

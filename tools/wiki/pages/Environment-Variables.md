@@ -50,7 +50,6 @@ These are on, `0` turns them off, which is useful to compare speed or pictures.
 | `BLITZLLVM_STREAMING_REPORT` | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
 | `BLITZLLVM_TEXTURE_BUDGET_MB` | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
 | `BLITZLLVM_UPLOAD_BUDGET_MB` | How many megabytes of a texture streaming may upload in one frame. The D3D11 and OpenGL renderers default to 4, the Vulkan renderer uploads a texture in one block. |
-| `BLITZLLVM_DEVICE_RECOVERY` | Making the graphics again after the graphics device was lost, see [[Lost-Graphics-Device]]. Off, a lost device ends the program and no copies of the pixels are kept. |
 
 ## Tuning
 

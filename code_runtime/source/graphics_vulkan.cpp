@@ -221,7 +221,7 @@ namespace bb::gfx {
 	void check(VkResult result, const char* what)
 	{
 		if (result != VK_SUCCESS) {
-			if (bb::rhi::is_device_loss(int32_t(result)) && recovery_enabled()) {
+			if (bb::rhi::is_device_loss(int32_t(result))) {
 				note_device_loss(int32_t(result), what); // The graphics are made again where a frame begins.
 				return;
 			}

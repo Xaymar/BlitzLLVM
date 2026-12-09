@@ -847,8 +847,6 @@ namespace bb::gfx {
 	target_ref resolve_target(int handle);
 	[[noreturn]] void fail(const char* what);
 	// A lost device (graphics_recovery.cpp)
-	/** Whether a lost device is made good again (BLITZLLVM_DEVICE_RECOVERY=0 turns it off, then the program ends with an error). */
-	bool recovery_enabled();
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
 	bool device_lost();
 	/** The graphics are being made again: errors say so. */
