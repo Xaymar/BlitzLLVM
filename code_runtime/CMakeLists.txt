@@ -17,8 +17,50 @@ include("${CMAKE_CURRENT_LIST_DIR}/dependencies.cmake")
 #
 # Linked into every program that the compiler produces.
 ################################################################################
+# The runtime is built twice: blitzrt, which is installed and linked into programs, and blitzrt_test, which only the tests use. They are the
+# same machine code except for the sources of BLITZRT_TEST_HOOK_SOURCES, which blitzrt_test compiles with BB_TEST_HOOKS: the hooks of the
+# tests (BLITZLLVM_TEST_*, see Environment-Variables in the wiki) are only in it. Every other source is compiled once, in blitzrt_objects,
+# and goes into both libraries. A source that gets an #ifdef BB_TEST_HOOKS has to be listed here (tools/check_environment.py checks it).
+add_library(blitzrt_objects OBJECT)
 add_library(blitzrt STATIC)
-init_project(blitzrt)
+add_library(blitzrt_test STATIC)
+set(BLITZRT_TARGETS blitzrt_objects blitzrt blitzrt_test)
+foreach(_TARGET IN LISTS BLITZRT_TARGETS)
+	init_project(${_TARGET})
+endforeach()
+set(BLITZRT_TEST_HOOK_SOURCES
+	"source/environment.c"
+	"source/mapped_file.c"
+	"source/process.c"
+	"source/graphics_hdr.cpp"
+	"source/graphics_gamma.cpp"
+	"source/graphics_input.cpp"
+	"source/graphics_presenter.cpp"
+	"source/gui_render.cpp"
+	"source/graphics_surfaces.cpp"
+	"source/graphics_window.cpp"
+)
+foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
+	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
+endforeach()
+target_compile_definitions(blitzrt_test PRIVATE BB_TEST_HOOKS)
+
+# The settings of the runtime go to all of its targets, so that the sources of both libraries are compiled the same way.
+function(blitzrt_compile_definitions)
+	foreach(_TARGET IN LISTS BLITZRT_TARGETS)
+		target_compile_definitions(${_TARGET} ${ARGN})
+	endforeach()
+endfunction()
+function(blitzrt_compile_options)
+	foreach(_TARGET IN LISTS BLITZRT_TARGETS)
+		target_compile_options(${_TARGET} ${ARGN})
+	endforeach()
+endfunction()
+function(blitzrt_include_directories)
+	foreach(_TARGET IN LISTS BLITZRT_TARGETS)
+		target_include_directories(${_TARGET} ${ARGN})
+	endforeach()
+endfunction()
 
 # The allocator (memory.cpp) always replaces operator new/delete. On Linux with glibc it also replaces malloc and free (memory_interpose.c),
 # which puts the libraries a program loads on it too; elsewhere SDL is pointed at it with SDL_SetMemoryFunctions. The runtime's own sources call
@@ -32,10 +74,9 @@ endif()
 option(BLITZ_REPLACE_MALLOC "Replace malloc and free of programs with the runtime's allocator (glibc only)" ${_REPLACE_DEFAULT})
 option(BLITZ_CUSTOM_ALLOCATOR "Use the runtime's own allocator at all (OFF is for comparing it with the system's)" ON)
 
-target_sources(blitzrt PRIVATE
+target_sources(blitzrt_objects PRIVATE
 	"source/memory.h"
 	"source/environment.h"
-	"source/environment.c"
 	"source/runtime.c"
 	"source/affinity.h"
 	"source/affinity.c"
@@ -53,7 +94,6 @@ target_sources(blitzrt PRIVATE
 	"source/handle_check.h"
 	"source/files.c"
 	"source/mapped_file.h"
-	"source/mapped_file.c"
 	"source/filesystem.c"
 	"source/system_names.h"
 	"source/system_names.c"
@@ -72,7 +112,6 @@ target_sources(blitzrt PRIVATE
 	"source/half.h"
 	"source/half.c"
 	"source/userlib.c"
-	"source/process.c"
 	"source/files_internal.h"
 	"source/events.cpp"
 	"source/system.cpp"
@@ -83,7 +122,6 @@ target_sources(blitzrt PRIVATE
 	"source/sound_effects.c"
 	"source/streams.h"
 	"source/path.h"
-	"source/graphics_window.cpp"
 	"source/graphics_backend.cpp"
 	"source/graphics_resources.cpp"
 	"source/graphics_vulkan.cpp"
@@ -110,18 +148,13 @@ target_sources(blitzrt PRIVATE
 	"source/graphics_fonts.cpp"
 	"source/graphics_scene3d.cpp"
 	"source/graphics_info.cpp"
-	"source/graphics_gamma.cpp"
 	"source/graphics_oit.cpp"
 	"source/graphics_pose.cpp"
-	"source/graphics_hdr.cpp"
 	"source/graphics_shaders.cpp"
 	"source/graphics_smaa.cpp"
 	"source/graphics_recovery.cpp"
-	"source/graphics_presenter.cpp"
 	"source/window_thread.cpp"
-	"source/graphics_surfaces.cpp"
 	"source/graphics_displays.cpp"
-	"source/graphics_input.cpp"
 	"source/graphics_joystick.cpp"
 	"source/graphics_devices.cpp"
 	"source/profile.cpp"
@@ -168,7 +201,6 @@ target_sources(blitzrt PRIVATE
 	"source/gui_text.cpp"
 	"source/gui_tree.cpp"
 	"source/gui_layout.cpp"
-	"source/gui_render.cpp"
 	"source/gui_input.cpp"
 	"source/gui_dialogs.cpp"
 	"source/scene.hpp"
@@ -185,42 +217,44 @@ add_custom_command(
 	VERBATIM
 )
 add_custom_target(blitzrt_shader_files DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/shaders/shader_files.inc")
-add_dependencies(blitzrt blitzrt_shader_files)
-target_sources(blitzrt PRIVATE "source/shader_text.hpp" "source/shader_text.cpp" ${_SHADER_FILES})
-target_include_directories(blitzrt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+foreach(_TARGET IN LISTS BLITZRT_TARGETS)
+	add_dependencies(${_TARGET} blitzrt_shader_files)
+endforeach()
+target_sources(blitzrt_objects PRIVATE "source/shader_text.hpp" "source/shader_text.cpp" ${_SHADER_FILES})
+blitzrt_include_directories(PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 # The OpenGL backend (BLITZLLVM_RENDERER=opengl), on Linux and Windows. macOS has no OpenGL 4.3. The backend gets every function of
 # OpenGL from SDL when it starts, so the runtime and the programs do not link to an OpenGL library.
 if(WIN32 OR (UNIX AND NOT APPLE))
-	target_sources(blitzrt PRIVATE "source/graphics_opengl.cpp")
-	target_compile_definitions(blitzrt PRIVATE BB_OPENGL)
+	target_sources(blitzrt_objects PRIVATE "source/graphics_opengl.cpp")
+	blitzrt_compile_definitions(PRIVATE BB_OPENGL)
 endif()
 
 # The Direct3D 11 backend (BLITZLLVM_RENDERER=d3d11), on Windows. It compiles its shaders at runtime with D3DCompile of Windows' own
 # d3dcompiler_47.dll, loaded from System32 when it is first needed, not linked (docs/Shader-Sources.md).
 if(WIN32)
-	target_sources(blitzrt PRIVATE "source/graphics_d3d11.cpp" "source/shader_d3dcompile.hpp" "source/shader_d3dcompile.cpp")
-	target_compile_definitions(blitzrt PRIVATE BB_D3D11)
+	target_sources(blitzrt_objects PRIVATE "source/graphics_d3d11.cpp" "source/shader_d3dcompile.hpp" "source/shader_d3dcompile.cpp")
+	blitzrt_compile_definitions(PRIVATE BB_D3D11)
 endif()
 
 # What SystemProperty$("runtime") reports: the version and the short commit (see cmake/project_version.cmake). The commit is left
 # out when it is unknown, such as for a source archive without git.
 set_source_files_properties("source/process.c" PROPERTIES COMPILE_DEFINITIONS
 	"BLITZLLVM_VERSION=\"${CMAKE_PROJECT_VERSION}\";BLITZLLVM_COMMIT=\"${BlitzLLVM_COMMIT_DETECTED}\"")
-target_sources(blitzrt PRIVATE "source/memory.cpp")
+target_sources(blitzrt_objects PRIVATE "source/memory.cpp")
 if(NOT BLITZ_CUSTOM_ALLOCATOR)
 	# The functions exist (the sources of programs call them) but only pass on to the system; new and delete are not replaced.
-	target_compile_definitions(blitzrt PRIVATE BB_ALLOC_PASSTHROUGH)
+	blitzrt_compile_definitions(PRIVATE BB_ALLOC_PASSTHROUGH)
 elseif(BLITZ_REPLACE_MALLOC)
-	target_sources(blitzrt PRIVATE "source/memory_interpose.c")
-	target_compile_definitions(blitzrt PRIVATE BB_INTERPOSE_MALLOC)
+	target_sources(blitzrt_objects PRIVATE "source/memory_interpose.c")
+	blitzrt_compile_definitions(PRIVATE BB_INTERPOSE_MALLOC)
 endif()
-target_include_directories(blitzrt PRIVATE
+blitzrt_include_directories(PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
 	"${PROJECT_SOURCE_DIR}/code_physics/include"
 	"${PROJECT_SOURCE_DIR}/code_shaders/include"
 )
-target_include_directories(blitzrt SYSTEM PRIVATE
+blitzrt_include_directories(SYSTEM PRIVATE
 	${BLITZRT_INCLUDE_DIRECTORIES}
 	"${PROJECT_SOURCE_DIR}/third_party/stb"
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
@@ -230,33 +264,34 @@ target_include_directories(blitzrt SYSTEM PRIVATE
 )
 if(NOT MSVC AND NOT APPLE)
 	# See dependencies.cmake: programs are linked with --gc-sections, which only drops what is in a section of its own.
-	target_compile_options(blitzrt PRIVATE -ffunction-sections -fdata-sections)
+	blitzrt_compile_options(PRIVATE -ffunction-sections -fdata-sections)
 endif()
 if(WIN32 AND NOT MSVC AND NOT MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 	# clang uses the STL of Visual Studio on Windows, see dependencies.cmake.
-	target_compile_definitions(blitzrt PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
+	blitzrt_compile_definitions(PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
 endif()
 # Float results have to be the same on every CPU (they are compared across the network): no fused multiply-add where the CPU has one,
 # which GCC does by default and clang within an expression. clang-cl contracts like clang does, and /fp:precise does not turn that off.
 if(MSVC)
-	target_compile_options(blitzrt PRIVATE /clang:-ffp-contract=off)
+	blitzrt_compile_options(PRIVATE /clang:-ffp-contract=off)
 else()
-	target_compile_options(blitzrt PRIVATE -ffp-contract=off)
+	blitzrt_compile_options(PRIVATE -ffp-contract=off)
 endif()
 if(MSVC)
 	# No C++ runtime dependencies: the library is linked by clang into programs.
-	target_compile_options(blitzrt PRIVATE /GR- /EHs-c-)
-	target_compile_definitions(blitzrt PRIVATE _HAS_EXCEPTIONS=0)
+	blitzrt_compile_options(PRIVATE /GR- /EHs-c-)
+	blitzrt_compile_definitions(PRIVATE _HAS_EXCEPTIONS=0)
 	# The vectorized STL algorithms need helpers (__std_rotate, ...) that older toolsets' msvcprt.lib lacks, see dependencies.cmake.
-	target_compile_definitions(blitzrt PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
+	blitzrt_compile_definitions(PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
 	# Programs are linked by clang, which uses the dynamic release C runtime.
-	target_compile_options(blitzrt PRIVATE /MD)
+	blitzrt_compile_options(PRIVATE /MD)
 endif()
 
 if(MINGW)
 	# Same as the clang-cl build above: no exceptions and no RTTI in the runtime, which the programs link and which has no use for either.
-	target_compile_options(blitzrt PRIVATE -fno-exceptions -fno-rtti)
+	blitzrt_compile_options(PRIVATE -fno-exceptions -fno-rtti)
 endif()
 
-get_target_property(_SOURCES blitzrt SOURCES)
+get_target_property(_SOURCES blitzrt_objects SOURCES)
+list(APPEND _SOURCES ${BLITZRT_TEST_HOOK_SOURCES})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${_SOURCES})

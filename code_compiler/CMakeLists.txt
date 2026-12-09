@@ -125,7 +125,7 @@ set(_RUNTIME_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_r
 if(Python3_FOUND AND (CMAKE_GENERATOR MATCHES "Ninja|Makefiles"))
 	add_custom_command(OUTPUT "${_RUNTIME_LTO_STAMP}"
 		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
-			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt.dir"
+			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt.dir"
 			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native memory.cpp memory_interpose.c
 		COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_LTO_STAMP}"
 		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
@@ -140,11 +140,45 @@ else()
 	set(BLITZRT_LTO_DIRECTORY "")
 endif()
 
-# The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler, where it finds them in the build
-# directory. Copied on every build so that a changed file is used without relinking the compiler.
+# The compiler of the tests: a copy of blitzcc in test/ next to it, with a runtime of its own whose library is blitzrt_test, the runtime
+# with the hooks of the tests (BLITZLLVM_TEST_*, see code_runtime/CMakeLists.txt). The tests build their programs with it; the runtime
+# next to blitzcc, which is the one that is installed, has none of the hooks. The include files are copied next to it as well (below).
+set(BLITZCC_TEST_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>/test")
+set(BLITZCC_TEST "${BLITZCC_TEST_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>")
+set(_TEST_COMPILER_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_test_compiler$<CONFIG>.stamp")
+add_custom_command(OUTPUT "${_TEST_COMPILER_STAMP}"
+	COMMAND ${CMAKE_COMMAND} -E make_directory "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}" "${BLITZCC_TEST_DIR}/runtime/inline"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${BLITZCC_TEST_DIR}/"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}/"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:blitzrt_test>" "${BLITZCC_TEST_DIR}/runtime${BLITZRT_ARCH_DIR}/$<TARGET_FILE_NAME:blitzrt>"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BLITZRT_INLINE_FILES} "${BLITZCC_TEST_DIR}/runtime/inline/"
+	COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_COMPILER_STAMP}"
+	DEPENDS ${PROJECT_NAME} blitzrt_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	COMMENT "Copying blitzcc and the runtime of the tests to test/"
+	VERBATIM
+)
+add_custom_target(${PROJECT_NAME}_test_compiler ALL DEPENDS "${_TEST_COMPILER_STAMP}")
+if(BLITZRT_LTO_DIRECTORY)
+	set(_TEST_LTO_STAMP "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${PROJECT_NAME}_test_runtime_lto$<CONFIG>.stamp")
+	add_custom_command(OUTPUT "${_TEST_LTO_STAMP}"
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py"
+			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt_test.dir"
+			--sources "${_RT}" --out "${BLITZCC_TEST_DIR}/runtime/lto" --native memory.cpp memory_interpose.c
+		COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_LTO_STAMP}"
+		DEPENDS blitzrt_test "${_TEST_COMPILER_STAMP}" "${PROJECT_SOURCE_DIR}/../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
+		COMMENT "Collecting the sources of the runtime of the tests"
+		VERBATIM
+	)
+	add_custom_target(${PROJECT_NAME}_test_runtime_lto ALL DEPENDS "${_TEST_LTO_STAMP}")
+	add_dependencies(${PROJECT_NAME}_test_runtime_lto ${PROJECT_NAME}_test_compiler)
+endif()
+
+# The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler and next to the compiler of the tests,
+# where they find them in the build directory. Copied on every build so that a changed file is used without relinking the compiler.
 file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*")
 add_custom_target(${PROJECT_NAME}_include ALL
 	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/include" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/include"
+	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/include" "${BLITZCC_TEST_DIR}/include"
 	SOURCES ${BLITZ_INCLUDE_FILES}
 )
 add_dependencies(${PROJECT_NAME}_include ${PROJECT_NAME})
@@ -372,7 +406,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 		endif()
 		if(_RELATIVE MATCHES "^reject/")
 			# Programs that are wrong and have to be refused by the compiler.
-			add_test(NAME "${_PREFIX}-compile-${_NAME}" COMMAND ${PROJECT_NAME} ${_OPTIONS} "${_FILE}" -o "${_EXE}")
+			add_test(NAME "${_PREFIX}-compile-${_NAME}" COMMAND "${BLITZCC_TEST}" ${_OPTIONS} "${_FILE}" -o "${_EXE}")
 			# A line "; Expect: <regex>" names the error it has to be refused with.
 			file(STRINGS "${_FILE}" _EXPECT REGEX "^; Expect: " LIMIT_COUNT 1)
 			if(_EXPECT)
@@ -389,7 +423,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 		if(_RELATIVE MATCHES "^pending/" AND _CONFIG STREQUAL "debug")
 			continue()  # A placeholder is the same in both, so it is only checked once.
 		endif()
-		add_test(NAME "${_PREFIX}-compile-${_NAME}" COMMAND ${PROJECT_NAME} ${_OPTIONS} "${_FILE}" -o "${_EXE}")
+		add_test(NAME "${_PREFIX}-compile-${_NAME}" COMMAND "${BLITZCC_TEST}" ${_OPTIONS} "${_FILE}" -o "${_EXE}")
 		if(_RELATIVE MATCHES "^pending/")
 			set_tests_properties("${_PREFIX}-compile-${_NAME}" PROPERTIES WILL_FAIL TRUE LABELS "pending")
 			continue()
@@ -496,14 +530,14 @@ if(Python3_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/../third_party/blitz3d/_relea
 	string(REPLACE "\n" ";" _ORIGINAL_PROGRAMS "${_ORIGINAL_PROGRAMS}")
 	file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/original")
 	# They only use what their original has, so they build in compatibility mode (docs/Compatibility-Mode.md).
-	add_test(NAME original-compatibility COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" compatibility $<TARGET_FILE:${PROJECT_NAME}>)
+	add_test(NAME original-compatibility COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" compatibility ${BLITZCC_TEST})
 	set_tests_properties(original-compatibility PROPERTIES LABELS "original" TIMEOUT 600)
 	foreach(_PROGRAM IN LISTS _ORIGINAL_PROGRAMS)
 		string(REGEX REPLACE "\\.[bB][bB]$" "" _NAME "${_PROGRAM}")
 		string(REGEX REPLACE "^blitzplus_msvc2017/_release/" "blitzplus/" _NAME "${_NAME}")
 		string(REGEX REPLACE "^blitz3d/_release/" "blitz3d/" _NAME "${_NAME}")
 		string(REGEX REPLACE "[^A-Za-z0-9_.]+" "-" _NAME "${_NAME}")
-		add_test(NAME "original-compile-${_NAME}" COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" compile-one $<TARGET_FILE:${PROJECT_NAME}> "${_PROGRAM}" "${PROJECT_BINARY_DIR}/original")
+		add_test(NAME "original-compile-${_NAME}" COMMAND ${Python3_EXECUTABLE} -I "${_ORIGINAL_SCRIPT}" compile-one ${BLITZCC_TEST} "${_PROGRAM}" "${PROJECT_BINARY_DIR}/original")
 		set_tests_properties("original-compile-${_NAME}" PROPERTIES LABELS "original" TIMEOUT 300 FIXTURES_SETUP "original-${_NAME}")
 		if("${_PROGRAM}" IN_LIST _ORIGINAL_KNOWN)
 			set_tests_properties("original-compile-${_NAME}" PROPERTIES WILL_FAIL TRUE LABELS "original;pending")
@@ -541,13 +575,13 @@ if(Python3_FOUND)
 	# Needs an X server and xdotool to take the focus away from the window, so it is skipped (77) without them.
 	if(BLITZ_TEST_GPU)
 		foreach(_MODE IN ITEMS on off)
-			add_test(NAME "gui-autosuspend-${_MODE}" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/autosuspend.py" $<TARGET_FILE:${PROJECT_NAME}> ${_MODE} "${PROJECT_BINARY_DIR}/gui/autosuspend-${_MODE}")
+			add_test(NAME "gui-autosuspend-${_MODE}" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/autosuspend.py" ${BLITZCC_TEST} ${_MODE} "${PROJECT_BINARY_DIR}/gui/autosuspend-${_MODE}")
 			set_tests_properties("gui-autosuspend-${_MODE}" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
 		endforeach()
 		# The click that gives a window that is not in front the focus reaches the program, as on Win32 in the original.
-		add_test(NAME "gui-focus-click" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" $<TARGET_FILE:${PROJECT_NAME}> "${PROJECT_BINARY_DIR}/gui/focus-click")
+		add_test(NAME "gui-focus-click" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/gui/focus-click")
 		set_tests_properties("gui-focus-click" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
-		add_test(NAME "gui-focus-click-window-thread" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" $<TARGET_FILE:${PROJECT_NAME}> "${PROJECT_BINARY_DIR}/gui/focus-click-window-thread")
+		add_test(NAME "gui-focus-click-window-thread" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/gui/focus-click-window-thread")
 		set_tests_properties("gui-focus-click-window-thread" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE ENVIRONMENT "BLITZLLVM_WINDOW_THREAD=1")
 	endif()
 endif()
@@ -564,7 +598,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	add_library(timer_clock_jump MODULE "${TEST_DIRECTORY}/timer/clock_jump.c")
 	target_link_libraries(timer_clock_jump PRIVATE ${CMAKE_DL_LIBS})
 	set_target_properties(timer_clock_jump PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/timer")
-	add_test(NAME timer-clock-jump-compile COMMAND ${PROJECT_NAME} -q "${TEST_DIRECTORY}/timer/clock_jump.bb" -o "${PROJECT_BINARY_DIR}/timer/clock_jump")
+	add_test(NAME timer-clock-jump-compile COMMAND "${BLITZCC_TEST}" -q "${TEST_DIRECTORY}/timer/clock_jump.bb" -o "${PROJECT_BINARY_DIR}/timer/clock_jump")
 	set_tests_properties(timer-clock-jump-compile PROPERTIES FIXTURES_SETUP timer-clock-jump)
 	add_test(NAME timer-clock-jump COMMAND "${PROJECT_BINARY_DIR}/timer/clock_jump")
 	set_tests_properties(timer-clock-jump PROPERTIES FIXTURES_REQUIRED timer-clock-jump TIMEOUT 30
@@ -574,10 +608,10 @@ endif()
 # The microbenchmarks (benchmarks/micro_*.bb) have to compile, so that none of them breaks without anyone noticing when a builtin changes.
 # With the GPU tests they also run once, with short passes, so that none of them stops with an error.
 if(Python3_FOUND)
-	add_test(NAME benchmarks-micro-compile COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc $<TARGET_FILE:${PROJECT_NAME}> --build-only --no-save)
+	add_test(NAME benchmarks-micro-compile COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --build-only --no-save)
 	set_tests_properties(benchmarks-micro-compile PROPERTIES LABELS "benchmarks" TIMEOUT 600)
 	if(BLITZ_TEST_GPU)
-		add_test(NAME benchmarks-micro-run_pixels COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc $<TARGET_FILE:${PROJECT_NAME}> --samples 1 --target-us 100 --no-save)
+		add_test(NAME benchmarks-micro-run_pixels COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../benchmarks/micro.py" --blitzcc ${BLITZCC_TEST} --samples 1 --target-us 100 --no-save)
 		set_tests_properties(benchmarks-micro-run_pixels PROPERTIES LABELS "benchmarks;gpu" TIMEOUT 900 RUN_SERIAL TRUE)
 	endif()
 endif()
@@ -586,7 +620,7 @@ endif()
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
 		NAME close-prompt_pixels
-		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/close_prompt.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/close_prompt.bb" "${PROJECT_BINARY_DIR}/cli/close_prompt-release"
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/close_prompt.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/close_prompt.bb" "${PROJECT_BINARY_DIR}/cli/close_prompt-release"
 	)
 	set_tests_properties(close-prompt_pixels PROPERTIES LABELS "gpu")
 endif()
@@ -595,7 +629,7 @@ endif()
 if(Python3_FOUND AND UNIX)
 	add_test(
 		NAME cli-headless-sigterm
-		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/headless_sigterm.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/headless_sigterm.bb" "${PROJECT_BINARY_DIR}/cli/headless_sigterm-release"
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/headless_sigterm.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/headless_sigterm.bb" "${PROJECT_BINARY_DIR}/cli/headless_sigterm-release"
 	)
 	set_tests_properties(cli-headless-sigterm PROPERTIES TIMEOUT 120)
 endif()
@@ -604,7 +638,7 @@ endif()
 if(Python3_FOUND AND BLITZ_TEST_GPU AND UNIX AND NOT APPLE)
 	add_test(
 		NAME app-title_pixels
-		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/app_title.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/app_title.bb" "${PROJECT_BINARY_DIR}/cli/app_title-release"
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/app_title.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/app_title.bb" "${PROJECT_BINARY_DIR}/cli/app_title-release"
 	)
 	set_tests_properties(app-title_pixels PROPERTIES LABELS "gpu")
 endif()
@@ -620,17 +654,17 @@ if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	foreach(_PROFILE IN ITEMS on off debug)
 		add_test(
 			NAME profile-command-${_PROFILE}_pixels
-			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/profile_command.bb" "${PROJECT_BINARY_DIR}/cli/profile-command-${_PROFILE}" ${_PROFILE} command
+			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/profile_command.bb" "${PROJECT_BINARY_DIR}/cli/profile-command-${_PROFILE}" ${_PROFILE} command
 		)
 		set_tests_properties(profile-command-${_PROFILE}_pixels PROPERTIES LABELS "gpu")
 		add_test(
 			NAME profile-silenced-${_PROFILE}_pixels
-			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/profile_silenced.bb" "${PROJECT_BINARY_DIR}/cli/profile-silenced-${_PROFILE}" ${_PROFILE} silenced
+			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/profile_silenced.bb" "${PROJECT_BINARY_DIR}/cli/profile-silenced-${_PROFILE}" ${_PROFILE} silenced
 		)
 		set_tests_properties(profile-silenced-${_PROFILE}_pixels PROPERTIES LABELS "gpu")
 		add_test(
 			NAME profile-results-${_PROFILE}_pixels
-			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/profile_results.bb" "${PROJECT_BINARY_DIR}/cli/profile-results-${_PROFILE}" ${_PROFILE} results
+			COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/profile.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/profile_results.bb" "${PROJECT_BINARY_DIR}/cli/profile-results-${_PROFILE}" ${_PROFILE} results
 		)
 		set_tests_properties(profile-results-${_PROFILE}_pixels PROPERTIES LABELS "gpu")
 	endforeach()
@@ -640,7 +674,7 @@ endif()
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
 		NAME vram_pixels
-		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/vram.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/vram.bb" "${PROJECT_BINARY_DIR}/cli/vram"
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/vram.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/vram.bb" "${PROJECT_BINARY_DIR}/cli/vram"
 	)
 	set_tests_properties(vram_pixels PROPERTIES LABELS "gpu")
 endif()
@@ -649,19 +683,19 @@ endif()
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
 		NAME streaming_pixels
-		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/streaming.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${TEST_DIRECTORY}/cli/streaming_mips.bb" "${PROJECT_BINARY_DIR}/cli/streaming"
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/streaming.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/streaming_mips.bb" "${PROJECT_BINARY_DIR}/cli/streaming"
 	)
 	set_tests_properties(streaming_pixels PROPERTIES LABELS "gpu" TIMEOUT 600)
 endif()
 
 # What actually comes out of the speakers: played through SDL's disk audio driver, and checked for pitch, looping and gaps.
 if(Python3_FOUND AND NOT WIN32)
-	add_test(NAME audio-output COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/audio/audio_output.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${PROJECT_BINARY_DIR}/audio")
+	add_test(NAME audio-output COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/audio/audio_output.py" "${BLITZCC_TEST}" "${PROJECT_BINARY_DIR}/audio")
 	set_tests_properties(audio-output PROPERTIES LABELS "audio" SKIP_RETURN_CODE 77 TIMEOUT 600)
 	# They measure what comes out of the speakers in real time (the Doppler pitch, the loops), so they run alone: a busy machine
 	# makes them miss.
 	# The effects of audio buses, in a test of their own so that each stays well inside its time limit on the slower runners.
-	add_test(NAME audio-effects COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/audio/audio_effects.py" "$<TARGET_FILE:${PROJECT_NAME}>" "${PROJECT_BINARY_DIR}/audio-effects")
+	add_test(NAME audio-effects COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/audio/audio_effects.py" "${BLITZCC_TEST}" "${PROJECT_BINARY_DIR}/audio-effects")
 	set_tests_properties(audio-effects PROPERTIES LABELS "audio" SKIP_RETURN_CODE 77 TIMEOUT 600)
 	set_tests_properties(audio-output audio-effects PROPERTIES RUN_SERIAL TRUE)
 endif()
@@ -672,7 +706,7 @@ foreach(_CASE IN ITEMS default quiet very_quiet options_not_case_sensitive compi
 		NAME "cli-${_CASE}"
 		COMMAND ${CMAKE_COMMAND}
 			"-DCASE=${_CASE}"
-			"-DBLITZCC=$<TARGET_FILE:${PROJECT_NAME}>"
+			"-DBLITZCC=${BLITZCC_TEST}"
 			"-DTESTS=${TEST_DIRECTORY}"
 			"-DWORK=${PROJECT_BINARY_DIR}/cli/${_CASE}"
 			"-DVERSION=${BlitzLLVM_VERSION_FULL}"
@@ -842,7 +876,7 @@ foreach(_CASE IN ITEMS userlib userlib_missing_declaration userlib_wide_paramete
 		COMMAND ${CMAKE_COMMAND}
 			"-DCASE=${_CASE}"
 			"-DRECOMPILER=$<TARGET_FILE:recompiler>"
-			"-DBLITZCC=$<TARGET_FILE:${PROJECT_NAME}>"
+			"-DBLITZCC=${BLITZCC_TEST}"
 			"-DTESTS=${TEST_DIRECTORY}"
 			"-DWORK=${PROJECT_BINARY_DIR}/recompiler/${_CASE}"
 			-P "${TEST_DIRECTORY}/recompiler/recompiler.cmake"
@@ -863,7 +897,7 @@ foreach(_CASE IN ITEMS default same_program check_diff in_place stdin indent key
 		COMMAND ${CMAKE_COMMAND}
 			"-DCASE=${_CASE}"
 			"-DFORMAT=$<TARGET_FILE:format>"
-			"-DBLITZCC=$<TARGET_FILE:${PROJECT_NAME}>"
+			"-DBLITZCC=${BLITZCC_TEST}"
 			"-DTESTS=${TEST_DIRECTORY}"
 			"-DWORK=${PROJECT_BINARY_DIR}/format/${_CASE}"
 			"-DVERSION=${BlitzLLVM_VERSION_FULL}"
@@ -880,7 +914,7 @@ foreach(_CASE IN ITEMS fix check recursive diff in_place stdin rules rule_modes 
 		COMMAND ${CMAKE_COMMAND}
 			"-DCASE=${_CASE}"
 			"-DTIDY=$<TARGET_FILE:tidy>"
-			"-DBLITZCC=$<TARGET_FILE:${PROJECT_NAME}>"
+			"-DBLITZCC=${BLITZCC_TEST}"
 			"-DTESTS=${TEST_DIRECTORY}/tidy"
 			"-DVERSION=${BlitzLLVM_VERSION_FULL}"
 			"-DWORK=${PROJECT_BINARY_DIR}/tidy/${_CASE}"
