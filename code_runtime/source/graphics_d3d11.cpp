@@ -10,7 +10,7 @@
 //   (end_commands, submit_and_wait). The shared code writes to a mapped buffer after it recorded the draw that reads it, which is why this is not done at once.
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
 //   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
-//   A mesh buffer is only compared after the shared code said that it wrote to it (buffer_written).
+//   A mesh buffer is not compared: the shared code says which bytes it wrote (buffer_written), and those are sent.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
 //   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
@@ -122,8 +122,8 @@ namespace bb::gfx {
 			uint64_t                   size   = 0;
 			bb::rhi::buffer_usage      usage  = bb::rhi::buffer_usage(0);
 			bool                       constant = false;
-			bool                       mesh     = false; // memory::mesh: compared only after buffer_written said that the CPU wrote to it.
-			std::atomic<bool>          written{ true };  // For a mesh buffer: written since it was last compared (set by buffer_written, from any thread).
+			bool                       mesh     = false; // memory::mesh: what buffer_written said the CPU wrote is sent as it is, nothing is compared.
+			uint64_t                   written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
 			uint64_t                   synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView*  srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
@@ -562,15 +562,29 @@ namespace bb::gfx {
 		}
 
 		// Sends what changed of a buffer that the CPU writes to the buffer of the device, once per play: what the shadow holds is what the GPU reads. Where the tape binds the buffer is where this is called.
+		std::mutex written_lock; // For d3d_buffer::written_from and written_to, which buffer_written changes from any thread.
+
 		void sync_buffer(d3d_buffer* b)
 		{
 			if (!b || !b->gpu || !b->shadow || (b->synced == dx.play_number)) {
 				return;
 			}
 			b->synced = dx.play_number;
-			// A mesh that the CPU did not write to since it was last compared has nothing new: most meshes are never written again after they are made.
-			// The flag is cleared before the compare, so writes that come during it are compared again the next time.
-			if (b->mesh && !b->written.exchange(false, std::memory_order_acquire)) {
+			// A mesh gets what the CPU wrote to it since it was last sent, as it is. Most meshes are never written again after they are made, and one that is
+			// is mostly written whole (a surface that changed is copied over), where a compare reads everything twice to send all of it anyway.
+			if (b->mesh) {
+				uint64_t from, to;
+				{
+					std::lock_guard<std::mutex> guard(written_lock);
+					from            = b->written_from;
+					to              = std::min(b->written_to, b->size);
+					b->written_from = UINT64_MAX;
+					b->written_to   = 0;
+				}
+				if (to > from) {
+					D3D11_BOX box = { UINT(from), 0, 0, UINT(to), 1, 1 };
+					dx.context->UpdateSubresource(b->gpu, 0, &box, b->shadow + from, 0, 0);
+				}
 				return;
 			}
 			if (!b->sent) {
@@ -3426,10 +3440,13 @@ namespace bb::rhi::d3d11 {
 		d3d11::destroy_buffer(buffer);
 	}
 
-	void buffer_written(gpu_buffer& buffer)
+	void buffer_written(gpu_buffer& buffer, uint64_t offset, uint64_t size)
 	{
-		if (d3d_buffer* b = buffer_of(buffer.vk)) {
-			b->written.store(true, std::memory_order_release);
+		d3d_buffer* b = buffer_of(buffer.vk);
+		if (b && b->mesh && size) {
+			std::lock_guard<std::mutex> guard(written_lock);
+			b->written_from = std::min(b->written_from, offset);
+			b->written_to   = std::max(b->written_to, offset + size);
 		}
 	}
 } // namespace bb::rhi::d3d11

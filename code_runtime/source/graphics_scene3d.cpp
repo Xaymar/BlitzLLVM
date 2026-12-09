@@ -146,6 +146,7 @@ namespace bb::gfx {
 	{
 		using namespace mesh_staging_state;
 		if (buffer.mapped) {
+			rhi::buffer_written(buffer, offset, size); // Direct3D 11 sends exactly these bytes before the draws read them (after the write, which comes first).
 			return static_cast<uint8_t*>(buffer.mapped) + offset;
 		}
 		chunk* take = nullptr;
@@ -272,15 +273,6 @@ namespace bb::gfx {
 		return second_offset + uint64_t(capacity) * sizeof(bb::vertex3d_second);
 	}
 
-	// Tells the backend that the CPU wrote the buffers of a surface (Direct3D 11 then sends what changed).
-	static void buffers_written(surface_gpu* gpu)
-	{
-		rhi::buffer_written(gpu->vertex_buffer);
-		if (gpu->index_buffer) {
-			rhi::buffer_written(gpu->index_buffer);
-		}
-	}
-
 	// Makes sure the GPU has the current geometry of the surface.
 	void* surface_prebuild(const bb::vertex3d* vertices, const bb::vertex3d_second* second, uint32_t vertex_count, const uint32_t* indices, uint32_t index_count)
 	{
@@ -304,7 +296,6 @@ namespace bb::gfx {
 		}
 		memcpy(gpu->index_buffer.mapped, indices, size_t(index_count) * sizeof(uint32_t));
 		gpu->index_count = index_count;
-		buffers_written(gpu);
 
 		std::lock_guard<std::mutex> guard(prebuilt_lock);
 		gpu->next = prebuilt_list;
@@ -463,7 +454,6 @@ namespace bb::gfx {
 				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
 		}
-		buffers_written(gpu);
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
 		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
 		gpu->index_count             = s.indices.size;
@@ -509,7 +499,6 @@ namespace bb::gfx {
 			gpu->index_count             = s.indices.size;
 			gpu->uploaded_geometry       = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
-			buffers_written(gpu);
 			return gpu;
 		}
 		if (gpu && gpu->vertex_buffer) {
@@ -548,7 +537,6 @@ namespace bb::gfx {
 		gpu->uploaded_geometry       = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		s.gpu                        = gpu;
-		buffers_written(gpu);
 		return gpu;
 	}
 
