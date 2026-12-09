@@ -2580,9 +2580,8 @@ namespace bb::gfx {
 	static void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height)
 	{
 		grid.enabled = false;
-		static const bool allowed = bb_env_bool("BLITZLLVM_LIGHT_GRID", true);
 		// The grid follows a view that is the same on both sides, which a matrix of the program does not have to be.
-		if (!allowed || current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
+		if (current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
 			return;
 		}
 		grid.enabled    = true;
@@ -3422,9 +3421,8 @@ namespace bb::gfx {
 					radius += column * 0.5f * (hi[axis] - lo[axis]);
 				}
 				// An entity that did not move, with lights that did not, has the same lights as the last time.
-				static const bool cached = bb_env_bool("BLITZLLVM_LIGHT_CACHE", true);
 				bb::cull_record& record = bb::cull_record_of(item.handle);
-				bool hit = cached && (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
+				bool hit = (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
 					&& (record.light_center[0] == world[0]) && (record.light_center[1] == world[1]) && (record.light_center[2] == world[2]);
 				if (hit) {
 					memcpy(push.lights.data(), record.light_places, sizeof(push.lights));
