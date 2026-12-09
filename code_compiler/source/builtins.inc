@@ -462,6 +462,8 @@
 		{ "GetEntityCull", "bb_get_entity_cull", 'i', "i", 1, {}, false, "entity" },
 		{ "SetEntityFill", "bb_set_entity_fill", 'v', "ii", 2, {}, false, "entity,mode" },
 		{ "GetEntityFill", "bb_get_entity_fill", 'i', "i", 1, {}, false, "entity" },
+		{ "SetEntityLineWidth", "bb_set_entity_line_width", 'v', "if", 2, {}, false, "entity,width" },
+		{ "GetEntityLineWidth", "bb_get_entity_line_width", 'f', "i", 1, {}, false, "entity" },
 		{ "EntityShininess", "bb_entity_shininess", 'v', "if", 2, {}, false, "entity,shininess" },
 		{ "EntityAutoFade", "bb_entity_auto_fade", 'v', "iff", 3, {}, false, "entity,near,far" },
 		// 3D: Angles and spaces
@@ -520,6 +522,8 @@
 		{ "GetBrushCull", "bb_get_brush_cull", 'i', "i", 1, {}, false, "brush" },
 		{ "SetBrushFill", "bb_set_brush_fill", 'v', "ii", 2, {}, false, "brush,mode" },
 		{ "GetBrushFill", "bb_get_brush_fill", 'i', "i", 1, {}, false, "brush" },
+		{ "SetBrushLineWidth", "bb_set_brush_line_width", 'v', "if", 2, {}, false, "brush,width" },
+		{ "GetBrushLineWidth", "bb_get_brush_line_width", 'f', "i", 1, {}, false, "brush" },
 		{ "SetBrushStencil", "bb_set_brush_stencil", 'v', "iiiiiiii", 2, { 0, 0, 0, 255, 255, 0, 0, 0 }, false, "brush,compare,reference,readMask,writeMask,fail,depthFail,pass" },
 		{ "SetBrushStencilBack", "bb_set_brush_stencil_back", 'v', "iiiii", 2, { 0, 0, 0, 0, 0 }, false, "brush,compare,fail,depthFail,pass" },
 		{ "GetBrushStencilCompare", "bb_get_brush_stencil_compare", 'i', "ii", 1, { 0, 0 }, false, "brush,back" },

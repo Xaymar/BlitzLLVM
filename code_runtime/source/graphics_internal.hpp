@@ -536,7 +536,7 @@ namespace bb::gfx {
 
 	constexpr uint32_t max_views    = 8;    // Views that one draw goes to (cameras that share a pass): BB_MAX_VIEWS in shaders/scene_3d.bbs.
 
-	constexpr uint32_t scene_stride = 8448; // Distance between the scene data of each, a multiple of what the GPU wants.
+	constexpr uint32_t scene_stride = 8704; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
 	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
@@ -547,6 +547,8 @@ namespace bb::gfx {
 		std::string code;    // What the program wrote.
 		std::string defines; // "#define NAME VALUE" lines from the defines of LoadShader and CreateShader.
 		bb::rhi::shader vs, fs, fs_solid;                         // The vertex shader, and the fragment shaders that can and cannot discard.
+		bb::rhi::shader vs_wide;                                  // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
+		bool            wide_failed = false;                      // It did not compile (said once): those lines use the built-in shader.
 		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
 		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics_scene3d.cpp.
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
@@ -599,6 +601,7 @@ namespace bb::gfx {
 		vector4 clip_planes[max_views][6]; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
 		vector4 time;                      // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
 		vector4 views;                   // x: how many views each draw goes to (at least 1).
+		vector4 viewport[max_views];     // The size of the viewport in pixels (x, y), for lines wider than a pixel (SetEntityLineWidth).
 	};
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
@@ -658,6 +661,15 @@ namespace bb::gfx {
 		};
 		static constexpr uint32_t spare_count = frame_slots; // With the one in use: one for each frame that can be on its way to the GPU.
 		spare_vertices spares[spare_count];
+		// The lines of a surface of lines as quads, for when they are drawn wider than a pixel (SetEntityLineWidth): made the first time,
+		// and again when the buffers above were filled with other vertices since (see wide_shape in graphics_scene3d.cpp).
+		struct wide_lines {
+			rhi::gpu_buffer vertices, indices;
+			uint32_t        index_count = 0;
+			uint64_t        second_offset = 0;
+			uint32_t        geometry = 0, vertex_version = 0; // The uploaded_geometry and uploaded_vertex_version they were made at.
+		};
+		wide_lines* wide = nullptr;
 		surface_gpu* previous = nullptr; // All that exist are in a list, so that they can be destroyed when the window closes.
 		surface_gpu* next     = nullptr;
 	};

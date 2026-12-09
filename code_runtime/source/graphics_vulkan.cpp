@@ -725,6 +725,7 @@ namespace bb::gfx {
 			bool                                                     fixed = false; // One description for whatever format it is bound with.
 			bool                                                     depth_known = false, has_depth = false; // Whether it draws in passes with depth, once it was first built.
 			bool                                                     scene3d = false; // Reads vertex3d, whose strides are set with the buffers (see bind_vertex_buffer).
+			bool                                                     lines3d = false; // Reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool                                                     is3d    = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.
 		};
 		std::vector<pipeline_object> pipeline_objects;
@@ -749,7 +750,8 @@ namespace bb::gfx {
 		object.depth_known          = true;
 		object.has_depth            = desc.depth || desc.depth_unused;
 		object.is3d                 = desc.depth;
-		object.scene3d              = desc.vertices == bb::rhi::vertex_layout::scene3d;
+		object.scene3d              = bb::rhi::reads_vertex3d(desc.vertices);
+		object.lines3d              = desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
 		if ((stencil && !object.has_depth) || ((mask != 15) && !object.is3d)) {
 			return vk_built_pipeline(pipeline, format, stencil && object.has_depth, object.is3d ? mask : 15);
 		}
@@ -858,7 +860,7 @@ namespace bb::gfx {
 		}
 
 		VkVertexInputBindingDescription   bindings[2]     = {};
-		VkVertexInputAttributeDescription attributes[5]   = {};
+		VkVertexInputAttributeDescription attributes[8]   = {};
 		uint32_t                          attribute_count = 0, binding_count = 0;
 		if (desc.vertices == bb::rhi::vertex_layout::flat) {
 			bindings[0]         = { 0, sizeof(vertex), VK_VERTEX_INPUT_RATE_VERTEX };
@@ -867,10 +869,11 @@ namespace bb::gfx {
 			attributes[1]       = { 1, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(vertex, u) };
 			attributes[2]       = { 2, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(vertex, r) };
 			attribute_count     = 3;
-		} else if (desc.vertices == bb::rhi::vertex_layout::scene3d) {
+		} else if (bb::rhi::reads_vertex3d(desc.vertices)) {
 			// The second set of texture coordinates has a binding of its own: the block of the surface, or the first set of the vertices
 			// for a surface without one. The strides of both are dynamic (see bind_vertex_buffer).
-			bindings[0]     = { 0, sizeof(bb::vertex3d), VK_VERTEX_INPUT_RATE_VERTEX };
+			const bool lines = desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
+			bindings[0]     = { 0, lines ? uint32_t(sizeof(bb::vertex3d_wide)) : uint32_t(sizeof(bb::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX };
 			bindings[1]     = { 1, sizeof(bb::vertex3d_second), VK_VERTEX_INPUT_RATE_VERTEX };
 			binding_count   = 2;
 			attributes[0]   = { 0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d, x) };
@@ -879,6 +882,12 @@ namespace bb::gfx {
 			attributes[3]   = { 3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color) };
 			attributes[4]   = { 4, 1, VK_FORMAT_R32G32_SFLOAT, 0 };
 			attribute_count = 5;
+			if (lines) { // The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
+				attributes[5]   = { 5, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d_wide, previous) };
+				attributes[6]   = { 6, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d_wide, next) };
+				attributes[7]   = { 7, 0, VK_FORMAT_R32_SFLOAT, offsetof(bb::vertex3d, w) };
+				attribute_count = 8;
+			}
 		}
 		VkPipelineVertexInputStateCreateInfo input = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
 		input.vertexBindingDescriptionCount        = binding_count;
@@ -935,7 +944,7 @@ namespace bb::gfx {
 			VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP,
 			VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
 		uint32_t       dynamic_count             = desc.depth ? (stencil ? 13 : 8) : 2;
-		if (desc.vertices == bb::rhi::vertex_layout::scene3d) {
+		if (bb::rhi::reads_vertex3d(desc.vertices)) {
 			dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
 		}
 		// Only a pipeline that blends with the constant has it dynamic: set_blend_constants is called after binding one.
@@ -1980,6 +1989,7 @@ namespace bb::rhi::vulkan {
 			VkBuffer buffer = VK_NULL_HANDLE;
 			uint64_t second = 0;     // Where the second set of texture coordinates is, 0 for none.
 			bool     scene3d = false; // The pipeline that is bound reads vertex3d.
+			bool     lines3d = false; // It reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool     dirty   = true;
 		} vertices;
 
@@ -1994,9 +2004,10 @@ namespace bb::rhi::vulkan {
 				vkCmdBindVertexBuffers(gfx::vkd.cmd, 0, 1, &vertices.buffer, &offset);
 				return;
 			}
+			VkDeviceSize stride     = vertices.lines3d ? sizeof(bb::vertex3d_wide) : sizeof(bb::vertex3d);
 			VkBuffer     buffers[2] = { vertices.buffer, vertices.buffer };
 			VkDeviceSize offsets[2] = { 0, vertices.second ? vertices.second : VkDeviceSize(offsetof(bb::vertex3d, u)) };
-			VkDeviceSize strides[2] = { sizeof(bb::vertex3d), vertices.second ? sizeof(bb::vertex3d_second) : sizeof(bb::vertex3d) };
+			VkDeviceSize strides[2] = { stride, vertices.second ? sizeof(bb::vertex3d_second) : stride };
 			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers, offsets, nullptr, strides);
 		}
 	}
@@ -2005,13 +2016,15 @@ namespace bb::rhi::vulkan {
 	{
 		const gfx::built_pipeline& built   = gfx::vk_built_pipeline(p, target, pass_stencil, current_mask);
 		bool                       scene3d = gfx::pipeline_objects[p.id - 1].scene3d;
+		bool                       lines3d = gfx::pipeline_objects[p.id - 1].lines3d;
 		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, built.pipeline);
 		bound_stencil = built.stencil;
 		if (bound_stencil) {
 			apply_stencil(); // Dynamic state that the pipeline before may not have had.
 		}
-		if (scene3d != vertices.scene3d) {
+		if ((scene3d != vertices.scene3d) || (lines3d != vertices.lines3d)) {
 			vertices.scene3d = scene3d;
+			vertices.lines3d = lines3d;
 			vertices.dirty   = true;
 		}
 	}

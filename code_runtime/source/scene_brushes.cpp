@@ -50,7 +50,9 @@ namespace bb {
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
 			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
-			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull);
+			uint32_t width;
+			memcpy(&width, &r.line_width, sizeof(width));
+			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull) ^ (uint64_t(width) * 0x2545f4914f6cdd1dull);
 			uint64_t stencil[2] = {};
 			memcpy(stencil, &r.stencil, sizeof(r.stencil));
 			h ^= (stencil[0] + uint64_t(uint8_t(r.has_stencil))) * 0x94d049bb133111ebull ^ stencil[1];
@@ -128,6 +130,17 @@ namespace bb::scene {
 			return int8_t(-1);
 		}
 		return int8_t(value);
+	}
+
+	float render_state_line_width(float width, const char* what)
+	{
+		if ((width == -1.0f) || (width > 0.0f)) {
+			return width;
+		}
+		char message[160];
+		snprintf(message, sizeof(message), "%s: the width has to be above 0 (pixels), or -1 to unset it, not %g.", what, double(width));
+		bb_runtime_error(message);
+		return -1.0f;
 	}
 
 	void set_render_state_bias(render_state& state, float bias, float slope)
@@ -357,6 +370,22 @@ void bb_set_brush_fill(int32_t handle, int32_t mode)
 int32_t bb_get_brush_fill(int32_t handle)
 {
 	return render_state_of(need_brush(handle, "GetBrushFill").look.render).fill;
+}
+
+// SetBrushLineWidth brush, width#: how wide the lines (AddLine) of the surfaces painted with the brush are drawn, in pixels on the screen
+// (SetEntityLineWidth wins). 1 is the default, -1 unsets it again.
+void bb_set_brush_line_width(int32_t handle, float width)
+{
+	const char*  what  = "SetBrushLineWidth";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.line_width   = render_state_line_width(width, what);
+	look.render        = render_state_id(state);
+}
+
+float bb_get_brush_line_width(int32_t handle)
+{
+	return render_state_of(need_brush(handle, "GetBrushLineWidth").look.render).line_width;
 }
 
 // SetBrushStencil brush, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil of the surfaces painted with the brush,
