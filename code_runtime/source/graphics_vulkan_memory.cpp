@@ -290,15 +290,10 @@ namespace bb::gfx {
 	{
 		alloc                = {};
 		alloc.requiredFlags  = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-		if (mesh_buffers_write_only()) {
-			// The CPU only writes these in order (memcpy) and never reads them, so the memory the GPU reads from, in video memory when the
-			// host can reach it (resizable BAR), is the one to ask for. Random access asks for cached memory in RAM, which the GPU reads over PCIe.
-			alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
-			alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-		} else {
-			alloc.usage = VMA_MEMORY_USAGE_AUTO;
-			alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-		}
+		// The CPU only writes these in order (memcpy) and never reads them, so the memory the GPU reads from, in video memory when the
+		// host can reach it (resizable BAR), is the one to ask for. Random access asks for cached memory in RAM, which the GPU reads over PCIe.
+		alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+		alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 	}
 
 	static void create_vk_mesh_buffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VmaAllocation& allocation, void** mapped)

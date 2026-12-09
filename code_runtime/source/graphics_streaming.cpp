@@ -23,7 +23,7 @@
 //   (the smaller levels are copied on the GPU) and the new biggest level is sent in bands, at most one budget of bytes in every frame. The
 //   old image keeps being drawn until the new one is whole. Vulkan has no budget and sends the level at once.
 // The recipe of the texture keeps the whole picture (or the file), so nothing is lost; what reads or draws to a texture makes it whole first
-// (ensure_color_image). BLITZLLVM_TEXTURE_STREAMING=0 turns all of this off.
+// (ensure_color_image).
 
 #include "graphics_internal.hpp"
 #include "environment.h"
@@ -35,15 +35,6 @@ namespace bb::gfx {
 	constexpr uint32_t min_resident = 16;
 
 	static uint32_t frame_number = 0;
-
-	static bool enabled()
-	{
-		static int known = -1;
-		if (known < 0) {
-			known = bb_env_bool("BLITZLLVM_TEXTURE_STREAMING", 1) ? 1 : 0;
-		}
-		return known == 1;
-	}
 
 	static bool report()
 	{
@@ -109,7 +100,7 @@ namespace bb::gfx {
 			return false;
 		}
 		image_recipe const* r = t.image.recipe;
-		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->ten || !recovery_enabled()) {
+		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->ten) {
 			return false;
 		}
 		if (r->kind == image_recipe::content::pixels) {
@@ -231,7 +222,7 @@ namespace bb::gfx {
 
 	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool ten, bool mipmaps, uint64_t full_bytes)
 	{
-		if (!enabled() || !mipmaps || ten || (layers != 1) || !image_spill_allowed() || !recovery_enabled() || !bb::rhi::has_device()) {
+		if (!mipmaps || ten || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
 			return 0;
 		}
 		uint32_t most = droppable(width, height);
@@ -263,7 +254,7 @@ namespace bb::gfx {
 
 	uint64_t textures_drop_mips(uint64_t needed)
 	{
-		if (!enabled() || !bb::rhi::has_device()) {
+		if (!bb::rhi::has_device()) {
 			return 0;
 		}
 		if (!texture_budget() && (bb::rhi::selected_backend() == bb::rhi::backend::opengl)) {
@@ -465,7 +456,7 @@ namespace bb::gfx {
 	void textures_stream_frame()
 	{
 		frame_number++;
-		if (!enabled() || !bb::rhi::has_device()) {
+		if (!bb::rhi::has_device()) {
 			return;
 		}
 		if (job.active) {

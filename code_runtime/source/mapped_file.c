@@ -36,12 +36,6 @@
 // What an empty file points at, so that data is never null for a file that is open.
 static const uint8_t bb_mapped_empty[1] = { 0 };
 
-// BLITZLLVM_MAPPED_FILES=0 reads every file into memory. The variables are read once at the start, so this needs no lock.
-static int32_t bb_mapped_files_allowed(void)
-{
-	return bb_env_bool("BLITZLLVM_MAPPED_FILES", 1);
-}
-
 // The size from which files are mapped. BLITZLLVM_TEST_MAP_SMALL_FILES=1 maps every file that is not empty, so that the tests, whose
 // files are small, go through the mapping as well.
 static size_t bb_mapped_min_size(void)
@@ -110,7 +104,7 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	}
 	size_t  size = (size_t)length.QuadPart;
 	int32_t done = 0;
-	if (may_map && (size >= bb_mapped_min_size()) && bb_mapped_files_allowed()) {
+	if (may_map && (size >= bb_mapped_min_size())) {
 		HANDLE mapping = CreateFileMappingA(file, NULL, PAGE_READONLY, 0, 0, NULL);
 		void*  view    = mapping ? MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) : NULL;
 		if (mapping) {
@@ -172,7 +166,7 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out)
 	}
 	out->file = (intptr_t)file;
 	out->size = size;
-	if ((size >= bb_mapped_min_size()) && bb_mapped_files_allowed()) {
+	if ((size >= bb_mapped_min_size())) {
 		// Making the mapping as large as the file is to be sets the size of the file and takes the room on the disk, so a full disk fails
 		// here and not while the pages are written.
 		uint64_t wide    = (uint64_t)size;
@@ -293,7 +287,7 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	}
 	size_t  size = S_ISREG(info.st_mode) ? (size_t)info.st_size : 0;
 	int32_t done = 0;
-	if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size()) && bb_mapped_files_allowed()) {
+	if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size())) {
 #if defined(MAP_POPULATE)
 		// Reads the whole file in and fills the page tables now, instead of one page fault for every few pages while it is parsed.
 		int flags = MAP_PRIVATE | MAP_POPULATE;
@@ -367,7 +361,7 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out)
 	}
 	out->file = fd;
 	out->size = size;
-	if ((size >= bb_mapped_min_size()) && bb_mapped_files_allowed()) {
+	if ((size >= bb_mapped_min_size())) {
 		if (bb_mapped_reserve(fd, size)) {
 			void* view = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 			if (view != MAP_FAILED) {

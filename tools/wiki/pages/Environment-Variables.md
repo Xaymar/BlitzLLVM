@@ -10,9 +10,9 @@ Programs made by BlitzLLVM and the tools read a few environment variables. All o
 |---|---|
 | `BLITZLLVM_DEBUG_<NAME>` | Turns on checks or reports for finding errors or comparing. Off by default. |
 | `BLITZLLVM_TEST_<NAME>` | Hooks for the tests of BlitzLLVM itself. Not meant for programs. |
-| `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`SPATIAL_GRID`, `ASYNC`, `FULLSCREEN`, `PROFILE`, ...). |
+| `BLITZLLVM_<AREA>_<NAME>` | Everything else, grouped by the area it affects (`FULLSCREEN`, `NET`, `GUI`, ...). |
 
-A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name: `BLITZLLVM_SPRITE_HULL=0`. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
+A switch is `1` or `0` (`true`/`false`, `yes`/`no` and `on`/`off` work as well, in any case). Any other value than those that mean no counts as yes, and a variable that is set but empty counts as not set. A switch that is **on** by default is turned off with `0` and has no `NO_` in its name. A switch that is **off** by default is turned on with `1`. The runtime reads all of them through one function, so they all work like this.
 
 Variables of the compiler (`blitzcc`) and the tools are read when they start. The runtime reads the `BLITZLLVM_` variables **once, when the program starts**, before any of its code runs. A program that changes one with `SetEnv` changes only what `GetEnv$` and the programs it starts see; it does not change how the runtime behaves, so a program can't switch features that are meant for the person who starts it. Set the variable before starting the program.
 
@@ -21,7 +21,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | Variable | Default | What it does |
 |---|---|---|
 | `BLITZLLVM_CPU` | native | Lowers the CPU features the runtime may use: `baseline`, `v2`, `v3`, `v4` (x86-64 levels), `native` or `-<feature>`, separated by commas, see [[CPU-Optimizations]]. |
-| `BLITZLLVM_MAPPED_FILES` | `1` | Reads the files of models, pictures, levels and sounds, and writes the files of `CopyFile` and the picture saves, through a memory mapping when they are 512 KiB or larger, which saves copying them. `0` reads and writes them through memory instead. Files loaded on other threads ([AsyncLoading](AsyncLoading)) are always read into memory, so the program may change or delete them right after the call. |
 | `BLITZLLVM_FULLSCREEN_FILTER` | by size | `nearest` or `linear` for the picture of a fullscreen program, see [Full screen](Graphics#full-screen). |
 | `BLITZLLVM_GUI_SCALE` | the scale of the display | How many pixels a unit of the windows of BlitzPlus is, see [[CreateWindow]]: `0` (or `1`) makes every unit one pixel, as the original has it; `1.5` or `2` scales the windows as a display of that scale would, see [Windows of BlitzPlus](Windows-of-BlitzPlus). |
 | `BLITZLLVM_FULLSCREEN_SCALE` | smooth | `integer` only enlarges the picture by whole numbers, see [Full screen](Graphics#full-screen). |
@@ -37,54 +36,31 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 | `BLITZLLVM_ALLOC_SYSTEM` | `0` | Uses the allocator of the system instead of the one of the runtime, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_RENDERER` | `auto` | What draws the graphics: `auto`, `vulkan`, `opengl` or `d3d11`. `auto` takes Vulkan. If no GPU does Vulkan 1.3, it takes the next one that can start: Direct3D 11 (Windows only), then OpenGL. OpenGL needs version 4.3 and is in the Linux and the Windows runtime. Direct3D 11 is in the Windows runtime only. Only its 2D drawing is tested so far. One that the runtime does not have ends the program with an error. `SystemProperty$("renderer")` tells which one is in use, see [[SystemProperty]]. |
 
-## Features that can be turned off
-
-These are on, `0` turns them off, which is useful to compare speed or pictures.
-
-| Variable | What it controls |
-|---|---|
-| `BLITZLLVM_SPRITE_HULL` | The outline that fits the picture of a sprite, see [[GPU-Optimizations]]. |
-| `BLITZLLVM_TRIANGLE_CLIP` | Cutting triangles with very long edges to the view before they are drawn, as Direct3D 7 does. `0` hands them to the GPU whole, which can make the edges and the texture of a huge ground noisy on some GPUs. |
-| `BLITZLLVM_COLLISION_BROADPHASE` | The broad phase of the collisions. |
-| `BLITZLLVM_PICK_BROADPHASE` | The broad phase of the picks (`LinePick`, `EntityPick`, `CameraPick`, `EntityVisible`), which only looks at the entities near the line. |
-| `BLITZLLVM_PICK_STATS` | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
-| `BLITZLLVM_LIGHT_GRID` | The grid that finds the lights that reach a mesh. |
-| `BLITZLLVM_LIGHT_CACHE` | Remembering which lights reach a mesh. |
-| `BLITZLLVM_GPU_POSING` | Posing skinned and MD2 meshes for drawing on the GPU, see [[GPU-Optimizations]]. `0` draws the vertices the CPU posed, as before. |
-| `BLITZLLVM_SPATIAL_GRID` | The grid that finds the meshes that are in view, see [[GPU-Optimizations]]. |
-| `BLITZLLVM_MESH_WRITE_ONLY` | The memory of the vertex and index buffers of meshes: video memory the CPU can reach, where there is some, instead of memory in RAM that the GPU reads over PCIe. On OpenGL it maps them without read access, which lets the driver do the same. `0` makes meshes that change every frame much slower on OpenGL. |
-| `BLITZLLVM_VRAM_LIMIT_MB` | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
-| `BLITZLLVM_DEFRAG_TEST` | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
-| `BLITZLLVM_DEFRAG_REPORT` | Prints how many images and how many buffers of meshes a defragmentation moved. |
-| `BLITZLLVM_TEXTURE_STREAMING` | `0` turns off texture streaming: textures with mip maps (not render targets, cube maps or texture arrays) no longer lose their biggest mip levels when video memory is short, and stay as they are. |
-| `BLITZLLVM_STREAMING_REPORT` | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
-| `BLITZLLVM_TEXTURE_BUDGET_MB` | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
-| `BLITZLLVM_UPLOAD_BUDGET_MB` | How many megabytes of a texture streaming may upload in one frame. The D3D11 and OpenGL renderers default to 4, the Vulkan renderer uploads a texture in one block. |
-| `BLITZLLVM_ALLOC_RELEASE` | Giving the memory of allocator spans that stayed empty for a second back to the system, see [[CPU-Optimizations]]. |
-| `BLITZLLVM_DEVICE_RECOVERY` | Making the graphics again after the graphics device was lost, see [[Lost-Graphics-Device]]. Off, a lost device ends the program and no copies of the pixels are kept. |
-
 ## Tuning
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLITZLLVM_SPATIAL_GRID_SCAN_SHARE` | built in | The share of the meshes in the cells that are in view above which the grid is not used for that look, see [[GPU-Optimizations]]. |
-| `BLITZLLVM_SPATIAL_GRID_MAX_MOVED` | built in | How many meshes may move in a frame before the grid is left alone. |
 | `BLITZLLVM_COLLISION_BACKEND` | `jolt` | What tells which triangles of a mesh are near the path of a mover in `UpdateWorld`: `jolt` asks the `blitzphysics` library for meshes of at least 64 triangles, `legacy` looks at all of them. The triangles are tested the same either way, so the collisions are too. Skinned meshes and terrains always look at all of them. |
 | `BLITZLLVM_PICK_BACKEND` | `jolt` | What finds the hits of `LinePick`, `EntityPick`, `CameraPick` and `EntityVisible`: `jolt` hands meshes of at least 32 triangles to the `blitzphysics` library, which is much faster on large meshes. Skinned meshes, terrains and small meshes always use the built in test, as does every mesh with `legacy`. |
 | `BLITZLLVM_THREADS` | half of the cores, at most `8` | How many threads share work that is the same for every element, such as copying the vertices of big surfaces to the GPU. The thread that renders counts as one, `1` does the work on that thread alone. |
 | `BLITZLLVM_PRESENT_TIMING` | `0` | `1` lets a window thread (the window of Graphics) ask the display side for the time of each frame with VK_EXT_present_timing, where the driver has it (with VK_KHR_present_id2 and VK_KHR_calibrated_timestamps): the swapchain then waits for the display (FIFO) and each frame is asked for one period of [SetGraphicsRefreshRate](SetGraphicsRefreshRate) after the one before, which also works on a display with a variable refresh rate. Off by default because it has only been written against the specification so far. Without the extension this does nothing and the timer pacing stays. |
 | `BLITZLLVM_DEBUG_PRESENT_TIMING` | `0` | `1` prints a line to stderr when a window's swapchain was made with present timing (see `BLITZLLVM_PRESENT_TIMING`), so a test can tell whether that path was taken. |
 | `BLITZLLVM_DEBUG_PRESENT_MODE` | `0` | `1` prints a line to stderr for every swapchain of the Vulkan renderer: the present mode it uses for the Flip it was made for (FIFO, MAILBOX or IMMEDIATE) and the ones the window system offers, so a Flip 2 that waits for the display can be traced to a missing MAILBOX. |
-| `BLITZLLVM_FLIP2_PRESENT_MODE` | (MAILBOX) | With the Vulkan renderer: `immediate` or `fifo_relaxed` makes the window of Graphics use that present mode for `Flip 2` instead of MAILBOX, if the window system offers it. For finding out why `Flip 2` is held to the refresh rate on some systems. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES` | (automatic) | With the Vulkan renderer: sets the number of swapchain images instead of the automatic count. For finding out why a driver holds `Flip 2` to the refresh rate. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_USAGE` | `0` | With the Vulkan renderer: `1` also gives the swapchain images the colour-attachment usage, for the same purpose. |
-| `BLITZLLVM_PIN_CORE0` | `1` on Windows, ignored elsewhere | The thread that runs the program prefers the first CPU the process may use (usually the one that boosts highest), and the helper threads (work pool, loaders, submission and window threads) prefer the other CPUs and not the SMT sibling of that one. This is only a hint to the scheduler (ideal processor). Other systems do nothing. `0` turns it off. |
 | `BLITZLLVM_DEVICE_LOSS_COOLDOWN_MS` | `300000` | How many milliseconds without a lost graphics device make the next loss count as the first again; the third loss within it ends the program, see [[Lost-Graphics-Device]]. |
 
 ## Debugging and profiling
 
 | Variable | Default | What it does |
 |---|---|---|
+| `BLITZLLVM_PICK_STATS` | not set | A file name. Every 1000 picks the counters of the pick broad phase (picks that used it, trees made, entities found per pick) are written there, to find out why it helps or not on a machine. |
+| `BLITZLLVM_VRAM_LIMIT_MB` | not set | Pretends that the program has only this much video memory (0 or unset: all there is). For testing what the program does when video memory is full: textures without flag 256 go to system memory, the others stop the program with an "out of video memory" error, and `AvailVidMem` reports less. The Vulkan renderer only. |
+| `BLITZLLVM_DEFRAG_TEST` | not set | Moves the allocations of textures, images and the buffers of meshes together before every texture is made, instead of only when video memory has no gap that is big enough. For testing; it costs time. |
+| `BLITZLLVM_DEFRAG_REPORT` | not set | Prints how many images and how many buffers of meshes a defragmentation moved. |
+| `BLITZLLVM_STREAMING_REPORT` | not set | Prints a line whenever streaming drops mip levels of a texture or gives a level back. |
+| `BLITZLLVM_TEXTURE_BUDGET_MB` | not set | Gives textures only this much memory for streaming, on every renderer. For testing; the Vulkan and D3D11 renderers use what the driver says is free, OpenGL has no such number. |
+| `BLITZLLVM_UPLOAD_BUDGET_MB` | not set | How many megabytes of a texture streaming may upload in one frame. The D3D11 and OpenGL renderers default to 4, the Vulkan renderer uploads a texture in one block. |
 | `BLITZLLVM_DEBUG_ALLOC` | `0` | Fills freed and new blocks with patterns and stops when a freed block is written to or freed twice, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_DEBUG_ALLOC_STATS` | `0` | Counts the blocks and bytes that were not freed and reports them at the end, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_DEBUG_ALLOC_RELEASE` | `0` | Prints a line to stderr for every sweep that gave empty allocator spans back to the system: how many, when, and how long the longest was empty, see [[CPU-Optimizations]]. |
@@ -115,6 +91,6 @@ The tests of BlitzLLVM use `BLITZLLVM_TEST_*` variables that the runtime reads. 
 The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_EVENTS`, `BLITZLLVM_TEST_LAYOUT`, `BLITZLLVM_TEST_WINDOW_FLAGS`, `BLITZLLVM_TEST_EXTRA_SURFACES`, `BLITZLLVM_TEST_LAZY_DEVICE`, `BLITZLLVM_TEST_PRESENTERS`, `BLITZLLVM_TEST_POINTER` and `BLITZLLVM_TEST_WINDOW_SHOTS`. The test programs and their scripts read a few more (`BLITZLLVM_TEST_PROGRAM`, `BLITZLLVM_TEST_DEBUG`, ...).
 The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TEST_EVENTS`, `BLITZLLVM_TEST_LAYOUT`, `BLITZLLVM_TEST_WINDOW_FLAGS`, `BLITZLLVM_TEST_EXTRA_SURFACES`, `BLITZLLVM_TEST_LAZY_DEVICE`, `BLITZLLVM_TEST_PRESENTERS` and `BLITZLLVM_TEST_WINDOW_SHOTS`. The test programs and their scripts read a few more (`BLITZLLVM_TEST_PROGRAM`, `BLITZLLVM_TEST_DEBUG`, ...).
 
-`BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping (see `BLITZLLVM_MAPPED_FILES`), as the files of the tests are smaller than the size from which the runtime maps them.
+`BLITZLLVM_TEST_MAP_SMALL_FILES=1` reads every file that is not empty through a memory mapping, as the files of the tests are smaller than the size from which the runtime maps them.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.

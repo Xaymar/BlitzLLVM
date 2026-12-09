@@ -2580,9 +2580,8 @@ namespace bb::gfx {
 	static void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height)
 	{
 		grid.enabled = false;
-		static const bool allowed = bb_env_bool("BLITZLLVM_LIGHT_GRID", true);
 		// The grid follows a view that is the same on both sides, which a matrix of the program does not have to be.
-		if (!allowed || current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
+		if (current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
 			return;
 		}
 		grid.enabled    = true;
@@ -3422,9 +3421,8 @@ namespace bb::gfx {
 					radius += column * 0.5f * (hi[axis] - lo[axis]);
 				}
 				// An entity that did not move, with lights that did not, has the same lights as the last time.
-				static const bool cached = bb_env_bool("BLITZLLVM_LIGHT_CACHE", true);
 				bb::cull_record& record = bb::cull_record_of(item.handle);
-				bool hit = cached && (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
+				bool hit = (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius)
 					&& (record.light_center[0] == world[0]) && (record.light_center[1] == world[1]) && (record.light_center[2] == world[2]);
 				if (hit) {
 					memcpy(push.lights.data(), record.light_places, sizeof(push.lights));
@@ -3558,8 +3556,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			static const bool hulls = bb_env_bool("BLITZLLVM_SPRITE_HULL", true);
-			if (hulls && !bb_compatibility() && e->sprite_mode && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && e->sprite_mode && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
@@ -4168,7 +4165,7 @@ namespace bb::gfx {
 		projection(proj, cam, float(viewport.w), float(viewport.h));
 		current_near     = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
-		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0) && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
+		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 

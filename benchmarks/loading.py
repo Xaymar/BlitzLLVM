@@ -6,13 +6,12 @@
 Builds benchmarks/loading.bb, makes the pictures it loads, and runs it once with blocking loads and once with loading on
 other threads (BlitzLLVM only), a few times each, and prints the median of every step.
 
-    python3 benchmarks/loading.py [--textures N] [--picture PIXELS] [--format png|bmp|dds] [--work N] [--runs N] [--unmapped]
+    python3 benchmarks/loading.py [--textures N] [--picture PIXELS] [--format png|bmp|dds] [--work N] [--runs N]
                                   [--label NAME] [common options, see --help]
 
 The pictures are noise made by a fixed generator, so they do not compress and their decoding is real work, and they are the
 same on every run. --format bmp (uncompressed) and dds (BC1 blocks with all mip levels, which go to the GPU as they are) need
-next to no decoding, so reading the files is a larger part of their time. --unmapped adds a blocking run with
-BLITZLLVM_MAPPED_FILES=0, which reads every file into memory instead of mapping it (BlitzLLVM only). With the original Blitz3D only
+next to no decoding, so reading the files is a larger part of their time. With the original Blitz3D only
 the blocking run is made. Without a display it runs under xvfb-run, which
 with Mesa means llvmpipe.
 """
@@ -88,7 +87,6 @@ def main():
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--flags", type=int, default=9)
     p.add_argument("--format", choices=("png", "bmp", "dds"), default="png", help="file format of the pictures (default %(default)s)")
-    p.add_argument("--unmapped", action="store_true", help="add a blocking run that reads the files instead of mapping them (BlitzLLVM only)")
     args = runner.parse()
     if args.quick:
         args.textures, args.runs = 8, 1
@@ -100,13 +98,11 @@ def main():
         print("%d %s pictures of %dx%d, %d runs each, %s" % (args.textures, args.format, args.picture, args.picture, args.runs, runner.version or "unknown compiler"))
         print("%-10s %10s %10s %10s %10s" % ("mode", "load ms", "work ms", "use ms", "total ms"))
         modes = ["blocking", "async"] if runner.llvm else ["blocking"]
-        if runner.llvm and args.unmapped:
-            modes.insert(1, "unmapped")
         for mode in modes:
             results = []
             for run in range(args.runs + 1):
                 env = dict(BENCH_TEXTURES=args.textures, BENCH_WORK=args.work, BENCH_FLIP_EVERY=args.flip_every, BENCH_FLAGS=args.flags, BENCH_DIR=directory,
-                           BENCH_EXT=args.format, BENCH_ASYNC=1 if mode == "async" else 0, BLITZLLVM_MAPPED_FILES=0 if mode == "unmapped" else 1)
+                           BENCH_EXT=args.format, BENCH_ASYNC=1 if mode == "async" else 0)
                 values = runner.execute(program, directory, env)
                 if run == 0:
                     continue  # The first run warms the file cache.

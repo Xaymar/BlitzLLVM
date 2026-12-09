@@ -814,8 +814,6 @@ namespace bb::gfx {
 	target_ref resolve_target(int handle);
 	[[noreturn]] void fail(const char* what);
 	// A lost device (graphics_recovery.cpp)
-	/** Whether a lost device is made good again (BLITZLLVM_DEVICE_RECOVERY=0 turns it off, then the program ends with an error). */
-	bool recovery_enabled();
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
 	bool device_lost();
 	/** The graphics are being made again: errors say so. */
@@ -833,8 +831,6 @@ namespace bb::gfx {
 	void destroy_allocator();
 	/** Loader threads make buffers with the allocator while this is open: it is handed to them when it is made, and taken back (waiting for them) here. */
 	void close_prebuild();
-	// Vertex and index buffers of surfaces are made with rhi::memory::mesh: the CPU only writes them (see BLITZLLVM_MESH_WRITE_ONLY).
-	bool mesh_buffers_write_only();
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
 	struct image_spill_scope {
 		bool previous, previous_evict;
