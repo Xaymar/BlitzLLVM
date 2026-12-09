@@ -25,6 +25,12 @@ CreateMirror:Int32 parent:Int32=0
 
 Creates a mirror entity: an endless horizontal floor that is invisible but flips everything above it to the other side, which is how a polished, reflecting floor was drawn in the original. Position it with [PositionEntity](PositionEntity) to set its height.
 
+The mirror is drawn like a second camera on the other side of the floor: it shows only what is above the floor, it is drawn only in the part of the view where the floor can be seen, and a camera that looks away from the floor or is below it skips the mirror entirely. It uses one of the camera's six clip planes ([SetCameraClipPlane](SetCameraClipPlane)) that is not turned on; with all six in use, what is below the floor is only left out by culling. To tilt the floor into a wall, turn the mirror with [RotateEntity](RotateEntity): it reflects the side its Y axis points to.
+
+## Differences
+
+* The original draws the whole world again, flipped, over the whole view for every mirror: things below the floor show up above it, a camera below the floor still sees the flipped world, and the reflection's depth hides real things below the floor. `--compatibility` does the same.
+
 ## Related Commands
 
 [CreateCone](CreateCone) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateCube](CreateCube) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateCylinder](CreateCylinder) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateMesh](CreateMesh) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreatePlane](CreatePlane) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [CreateSphere](CreateSphere) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
