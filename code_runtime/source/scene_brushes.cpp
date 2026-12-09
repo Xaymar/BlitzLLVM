@@ -51,6 +51,9 @@ namespace bb {
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
 			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
 			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull);
+			uint64_t stencil[2] = {};
+			memcpy(stencil, &r.stencil, sizeof(r.stencil));
+			h ^= (stencil[0] + uint64_t(uint8_t(r.has_stencil))) * 0x94d049bb133111ebull ^ stencil[1];
 			h ^= h >> 29;
 			return size_t(h * 0xbf58476d1ce4e5b9ull);
 		}
@@ -137,6 +140,58 @@ namespace bb::scene {
 	float render_state_bias(render_state const& state, int32_t slope)
 	{
 		return state.has_bias ? (slope ? state.depth_slope : state.depth_bias) : 0.0f;
+	}
+
+	// The numbers of the stencil commands: a comparison (0 never, 1 less, 2 equal, 3 less or equal, 4 greater, 5 not equal, 6 greater or equal,
+	// 7 always) or an operation (0 keep, 1 zero, 2 replace, 3 increment, 4 decrement, 5 invert, 6 increment and wrap, 7 decrement and wrap).
+	static uint8_t stencil_code(int32_t value, const char* what, const char* name)
+	{
+		return uint8_t(render_state_value(value, 0, 7, what, name));
+	}
+
+	static uint8_t stencil_byte(int32_t value, const char* what, const char* name)
+	{
+		if ((value < 0) || (value > 255)) {
+			char message[128];
+			snprintf(message, sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, int(value));
+			bb_runtime_error(message);
+		}
+		return uint8_t(value);
+	}
+
+	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what)
+	{
+		stencil_setting s;
+		s.compare[0] = s.compare[1] = stencil_code(compare, what, "comparison");
+		s.fail[0] = s.fail[1] = stencil_code(fail, what, "fail operation");
+		s.depth_fail[0] = s.depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
+		s.pass[0] = s.pass[1] = stencil_code(pass, what, "pass operation");
+		s.reference  = stencil_byte(reference, what, "reference");
+		s.read_mask  = stencil_byte(read_mask, what, "read mask");
+		s.write_mask = stencil_byte(write_mask, what, "write mask");
+		return s;
+	}
+
+	void set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what)
+	{
+		s.compare[1]    = stencil_code(compare, what, "comparison");
+		s.fail[1]       = stencil_code(fail, what, "fail operation");
+		s.depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
+		s.pass[1]       = stencil_code(pass, what, "pass operation");
+	}
+
+	int32_t stencil_part(stencil_setting const& s, int part, int32_t back)
+	{
+		const int face = back ? 1 : 0;
+		switch (part) {
+		case 0: return s.compare[face] & 7;
+		case 1: return s.fail[face];
+		case 2: return s.depth_fail[face];
+		case 3: return s.pass[face];
+		case 4: return s.reference;
+		case 5: return s.read_mask;
+		default: return s.write_mask;
+		}
 	}
 
 	uint32_t blend_color_of(float r, float g, float b, float a)
@@ -303,6 +358,48 @@ int32_t bb_get_brush_fill(int32_t handle)
 {
 	return render_state_of(need_brush(handle, "GetBrushFill").look.render).fill;
 }
+
+// SetBrushStencil brush, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil of the surfaces painted with the brush,
+// the same as SetEntityStencil, which wins over it. Compare -1 unsets it.
+void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass)
+{
+	const char*  what  = "SetBrushStencil";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	if (compare == -1) {
+		state.has_stencil = 0;
+		state.stencil     = stencil_setting();
+	} else {
+		state.has_stencil = 1;
+		state.stencil     = stencil_of(compare, reference, read_mask, write_mask, fail, depth_fail, pass, what);
+	}
+	look.render = render_state_id(state);
+}
+
+// SetBrushStencilBack brush, compare, fail, depth_fail, pass: the back faces' own, after SetBrushStencil (like SetEntityStencilBack).
+void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass)
+{
+	const char*  what  = "SetBrushStencilBack";
+	material&    look  = need_brush(handle, what).look;
+	render_state state = render_state_of(look.render);
+	state.has_stencil  = 1;
+	set_stencil_back(state.stencil, compare, fail, depth_fail, pass, what);
+	look.render = render_state_id(state);
+}
+
+// GetBrushStencilCompare(brush, back) and the rest: a part of SetBrushStencil, -1 if the brush has none.
+static int32_t brush_stencil_part(int32_t handle, int part, int32_t back, const char* what)
+{
+	render_state const& state = render_state_of(need_brush(handle, what).look.render);
+	return state.has_stencil ? stencil_part(state.stencil, part, back) : -1;
+}
+int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back) { return brush_stencil_part(handle, 0, back, "GetBrushStencilCompare"); }
+int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back) { return brush_stencil_part(handle, 1, back, "GetBrushStencilFail"); }
+int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back) { return brush_stencil_part(handle, 2, back, "GetBrushStencilDepthFail"); }
+int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back) { return brush_stencil_part(handle, 3, back, "GetBrushStencilPass"); }
+int32_t bb_get_brush_stencil_reference(int32_t handle) { return brush_stencil_part(handle, 4, 0, "GetBrushStencilReference"); }
+int32_t bb_get_brush_stencil_read_mask(int32_t handle) { return brush_stencil_part(handle, 5, 0, "GetBrushStencilReadMask"); }
+int32_t bb_get_brush_stencil_write_mask(int32_t handle) { return brush_stencil_part(handle, 6, 0, "GetBrushStencilWriteMask"); }
 
 void bb_brush_fx(int32_t handle, int32_t fx)
 {

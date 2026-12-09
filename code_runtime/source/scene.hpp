@@ -300,6 +300,24 @@ namespace bb {
 	}
 
 	/**
+	 * SetEntityStencil / SetBrushStencil (and the Back versions): the stencil test and operations of the front ([0]) and back ([1]) faces, in the
+	 * numbers of the commands (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere does nothing.
+	 * 11 bytes in the order the entity had them before, so it stays at its size.
+	 */
+	struct stencil_setting {
+		// Bit 7 of compare[0] marks an entity's as unset (stencil_unset): its brush decides then. Brushes keep theirs in render_state with has_stencil.
+		uint8_t compare[2] = { 7, 7 }, fail[2] = { 0, 0 }, depth_fail[2] = { 0, 0 }, pass[2] = { 0, 0 };
+		uint8_t reference = 0, read_mask = 0xFF, write_mask = 0xFF;
+
+		bool operator==(stencil_setting const& o) const
+		{
+			return !memcmp(this, &o, sizeof(*this));
+		}
+	};
+	static_assert(sizeof(stencil_setting) == 11, "stencil_setting is packed into the entity");
+	inline constexpr uint8_t stencil_unset = 0x80;
+
+	/**
 	 * The render state that an entity or a brush can set for its draws (SetEntityDepthTest, SetEntityDepthWrite, SetEntityDepthBias,
 	 * SetEntityCull, SetEntityFill and the same of brushes). Every part starts unset (-1), which takes it from the level below: the entity wins over the
 	 * brush of the surface, which wins over the camera and the defaults. Entities and brushes keep only a number for it (render_state_id),
@@ -311,18 +329,20 @@ namespace bb {
 		int8_t cull        = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
 		int8_t has_bias    = 0;  // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
 		int8_t fill        = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
+		int8_t has_stencil = 0;  // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
 		float  depth_bias = 0, depth_slope = 0;
 		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (graphics_shaders.cpp), 0 for none. Here as the material has no room left.
+		stencil_setting stencil;
 
 		bool operator==(render_state const& o) const
 		{
 			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope)
-			    && (shader == o.shader);
+			    && (shader == o.shader) && (has_stencil == o.has_stencil) && (stencil == o.stencil);
 		}
-		/** Whether it changes the depth test, depth write, culling, depth bias or fill (and not just the shader). */
+		/** Whether it changes the depth test, depth write, culling, depth bias, fill or stencil (and not just the shader). */
 		bool sets_depth() const
 		{
-			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0) || (fill >= 0);
+			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0) || (fill >= 0) || (has_stencil != 0);
 		}
 	};
 	/** The number of a render state (the same for equal states), 0 for the one that sets nothing. */
@@ -591,12 +611,10 @@ namespace bb {
 		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
 		vector4 capt_color = { 1, 1, 1, 1 };
 		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		// SetEntityStencil, SetEntityStencilBack: the stencil test and operations of the front ([0]) and back ([1]) faces, in the numbers of the commands
-		// (compare 0 never .. 7 always, operations 0 keep .. 7 decrement and wrap). Always with keep everywhere is no stencil at all.
-		uint8_t stencil_compare[2] = { 7, 7 }, stencil_fail[2] = { 0, 0 }, stencil_depth_fail[2] = { 0, 0 }, stencil_pass[2] = { 0, 0 };
-		uint8_t stencil_reference = 0, stencil_read_mask = 0xFF, stencil_write_mask = 0xFF;
+		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
+		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
 		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever BLITZLLVM_ENTITY_LIGHTING says (0 if not set).
-		// Here in the byte after stencil_write_mask, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
+		// Here in the byte after the stencil, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
 		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.

@@ -2558,29 +2558,43 @@ namespace bb::gfx {
 		return flipped[program & 7];
 	}
 
-	// The stencil of an entity as the backend wants it, for the camera that draws: none if the camera has no stencil or the entity asked for none.
+	// The stencil of a draw as the backend wants it, for the camera that draws: none if the camera has no stencil or nothing asked for one.
+	// SetEntityStencil wins, then the stencil of a brush that PaintEntity put on the entity, then SetBrushStencil of the surface's brush.
 	// Seen in a mirror the triangles turn around, so the front faces are the ones that were the back ones.
-	static bb::rhi::stencil_state entity_stencil(bb::entity const& e)
+	static bb::rhi::stencil_state entity_stencil(bb::entity const& e, uint16_t brush_render)
 	{
 		bb::rhi::stencil_state st;
-		bb::rhi::stencil_face  faces[2];
-		bool                   used = false;
+		if (!current_stencil) {
+			return st;
+		}
+		bb::stencil_setting const* from = &e.stencil;
+		if (e.stencil.compare[0] & bb::stencil_unset) {
+			bb::render_state const& mine  = bb::render_state_of(e.render);
+			bb::render_state const& brush = bb::render_state_of(brush_render);
+			from = mine.has_stencil ? &mine.stencil : (brush.has_stencil ? &brush.stencil : nullptr);
+			if (!from) {
+				return st;
+			}
+		}
+		bb::stencil_setting const& s = *from;
+		bb::rhi::stencil_face      faces[2];
+		bool                       used = false;
 		for (int i = 0; i < 2; i++) {
-			faces[i].compare    = bb::rhi::stencil_compare(e.stencil_compare[i] & 7);
-			faces[i].fail       = bb::rhi::stencil_op(e.stencil_fail[i] & 7);
-			faces[i].depth_fail = bb::rhi::stencil_op(e.stencil_depth_fail[i] & 7);
-			faces[i].pass       = bb::rhi::stencil_op(e.stencil_pass[i] & 7);
+			faces[i].compare    = bb::rhi::stencil_compare(s.compare[i] & 7);
+			faces[i].fail       = bb::rhi::stencil_op(s.fail[i] & 7);
+			faces[i].depth_fail = bb::rhi::stencil_op(s.depth_fail[i] & 7);
+			faces[i].pass       = bb::rhi::stencil_op(s.pass[i] & 7);
 			used                = used || (faces[i] != bb::rhi::stencil_face());
 		}
-		if (!current_stencil || !used) {
+		if (!used) {
 			return st;
 		}
 		st.enable     = true;
 		st.front      = faces[current_reflected ? 1 : 0];
 		st.back       = faces[current_reflected ? 0 : 1];
-		st.reference  = e.stencil_reference;
-		st.read_mask  = e.stencil_read_mask;
-		st.write_mask = e.stencil_write_mask;
+		st.reference  = s.reference;
+		st.read_mask  = s.read_mask;
+		st.write_mask = s.write_mask;
 		return st;
 	}
 
@@ -3803,7 +3817,7 @@ namespace bb::gfx {
 			}
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
 			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(wire && g.wire3d[mode]);
-			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
+			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
 			int32_t shader_values = 0;
 			record.shader       = user_shader_for(*e, paint, shader_values);
 			if (record.shader) {
@@ -5857,6 +5871,18 @@ void bb_set_camera_stencil_clear(int32_t camera, int32_t clear, int32_t value)
 	}
 	cam->cam->cam_stencil_clear = clear != 0;
 	cam->cam->cam_stencil_value = uint8_t(value);
+}
+
+// GetCameraStencilClear(camera): 1 if the camera clears the stencil when it starts drawing (SetCameraStencilClear).
+int32_t bb_get_camera_stencil_clear(int32_t camera)
+{
+	return need_camera(camera, "GetCameraStencilClear")->cam->cam_stencil_clear ? 1 : 0;
+}
+
+// GetCameraStencilClearValue(camera): what the camera clears the stencil to.
+int32_t bb_get_camera_stencil_clear_value(int32_t camera)
+{
+	return need_camera(camera, "GetCameraStencilClearValue")->cam->cam_stencil_value;
 }
 
 // SetCameraChannels camera, red, green, blue, alpha: which colors the camera draws and clears (True for each by default). One camera that
