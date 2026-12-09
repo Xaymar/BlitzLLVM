@@ -2087,13 +2087,10 @@ namespace bb::gfx {
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
 
-	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode, BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE) and not by distance in space.
-	static int sort_view = -1;
+	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode) and not by distance in space.
+	static int sort_view = 0;
 	static bool transparency_distance_sort_mode()
 	{
-		if (sort_view < 0) {
-			sort_view = (bb_env_int("BLITZLLVM_TRANSPARENCY_DISTANCE_SORT_MODE", 0) == 1) ? 1 : 0;
-		}
 		return sort_view != 0;
 	}
 
