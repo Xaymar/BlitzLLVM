@@ -24,7 +24,7 @@ LoadAnimSeq:Int32 entity:Int32, file:String
 
 ## Description
 
-Loads the animation of a second file, such as a separate walk cycle, and appends it to an entity as a new sequence. The file must have the same bones as the model it is added to.
+Loads the animation of a second file, such as a separate walk cycle, and appends it to an entity as a new sequence. The file must have the same bones as the model it is added to. Animated weights of blend shapes ([SetBlendShapeWeight](SetBlendShapeWeight)), such as the `weights` of a glTF model, come along too, matched by the names of the shapes.
 
 ## Examples
 

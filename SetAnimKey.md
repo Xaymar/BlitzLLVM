@@ -12,7 +12,7 @@
 
 
 ```blitzbasic
-SetAnimKey:Void entity:Int32, frame:Int32, positionKey:Int32=1, rotationKey:Int32=1, scaleKey:Int32=1
+SetAnimKey:Void entity:Int32, frame:Int32, positionKey:Int32=1, rotationKey:Int32=1, scaleKey:Int32=1, weightKey:Int32=0
 ```
 
 | Parameter | Mode | Type | Default | Description |
@@ -22,16 +22,17 @@ SetAnimKey:Void entity:Int32, frame:Int32, positionKey:Int32=1, rotationKey:Int3
 | `positionKey` | In | Int32 | `1` | True to store the position. Defaults to True. |
 | `rotationKey` | In | Int32 | `1` | True to store the rotation. Defaults to True. |
 | `scaleKey` | In | Int32 | `1` | True to store the scale. Defaults to True. |
+| `weightKey` | In | Int32 | `0` | True to store the weights of all blend shapes of the mesh ([SetBlendShapeWeight](SetBlendShapeWeight)), each by its name. Defaults to False. A BlitzLLVM extension. |
 
 ## Description
 
 Records the entity's current position, rotation and scale as a keyframe at the given frame. After the keys are made, [AddAnimSeq](AddAnimSeq) turns them into a sequence that [Animate](Animate) and [SetAnimTime](SetAnimTime) can play, with the frames between the keys interpolated. Use it on the bones of a hand-built model or on any entity that you want to animate by keys.
 
-Each of the three flags decides which part of the pose is stored. Setting a key again at the same frame replaces the old one.
+Each of the flags decides which part of the pose is stored. Setting a key again at the same frame replaces the old one.
 
 ## Related Commands
 
-[AddAnimSeq](AddAnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimLength](AnimLength) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimSeq](AnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimTime](AnimTime) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [ExtractAnimSeq](ExtractAnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [LoadAnimSeq](LoadAnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [MD2AnimLength](MD2AnimLength) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [SetAnimTime](SetAnimTime) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
+[AddAnimSeq](AddAnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimLength](AnimLength) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimSeq](AnimSeq) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [AnimTime](AnimTime) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [SetAnimTime](SetAnimTime) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [SetBlendShapeNormal](SetBlendShapeNormal) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [SetBlendShapeVertex](SetBlendShapeVertex) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">, [SetBlendShapeWeight](SetBlendShapeWeight) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">
 
 <div align="center">
 

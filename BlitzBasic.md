@@ -15,7 +15,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Display](BlitzBasic-Display) (52): Opening a graphics mode, listing drivers, displays and modes, gamma and video memory.
 * [Drawing](BlitzBasic-Drawing) (14): Colors, shapes, text positioning and the viewport.
 * [Files](BlitzBasic-Files) (19): Opening, reading, writing and listing files and directories.
-* [Fonts and Text](BlitzBasic-Fonts-and-Text) (12): Loading fonts and measuring or printing text.
+* [Fonts and Text](BlitzBasic-Fonts-and-Text) (14): Loading fonts and measuring or printing text.
 * [Images](BlitzBasic-Images) (39): Loading, drawing, transforming and colliding images.
 * [Joystick](BlitzBasic-Joystick) (26): Joystick and gamepad axes, buttons and hats.
 * [Keyboard](BlitzBasic-Keyboard) (13): Key state, key hits and waiting for keys.
