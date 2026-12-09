@@ -18,7 +18,7 @@ target_sources(recompilerlib PRIVATE
 	"source/lift.cpp"
 )
 # The commands are the table of the compiler, so that both always agree.
-target_include_directories(recompilerlib PUBLIC "${PROJECT_SOURCE_DIR}/source" PRIVATE "${PROJECT_SOURCE_DIR}/../code_compiler/source")
+target_include_directories(recompilerlib PUBLIC "${PROJECT_SOURCE_DIR}/source" PRIVATE "${PROJECT_SOURCE_DIR}/../../code_compiler/source")
 
 add_executable(${PROJECT_NAME})
 init_project(${PROJECT_NAME})

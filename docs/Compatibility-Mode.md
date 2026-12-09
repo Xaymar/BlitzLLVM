@@ -121,7 +121,7 @@ Errors in the parser and the type checker, each at the place it is used:
 
 Flags and modes the original didn't know are treated like `blitz-recompiler` treats them (Xaymar, 4 Dec 2026): only
 what the original knew is passed on. The recompiler has that as a table today (`limits` in
-`code_recompiler/source/lift.cpp`: texture flags masked to `0x3FF`, `EntityFX` and `BrushFX` to `0x3F`, `TextureBlend`
+`code/recompiler/source/lift.cpp`: texture flags masked to `0x3FF`, `EntityFX` and `BrushFX` to `0x3F`, `TextureBlend`
 below 6, `CameraFogMode` 1 only, `CameraProjMode` below 3, `CameraClsMode` 0 or 1). It moves to a place both share
 (`code/tools`), and the compiler masks those arguments of the calls in the same way in compatibility mode. One table
 means the recompiler and this mode can't drift apart.

@@ -99,7 +99,7 @@
 		{"match": "^tests/(format|tidy)/", "areas": "tools"},
 		{"match": "^code_(format|tidy|tools|lsp)/", "areas": "tools"},
 		{"match": "^tools/(vscode/|generate_vscode_grammar\\.py$)", "areas": "tools"},
-		{"match": "^(code_recompiler/|tests/recompiler/|code_runtime/source/blitz32\\.[ch]$)", "areas": "recompiler"},
+		{"match": "^(code/recompiler/|tests/recompiler/|code_runtime/source/blitz32\\.[ch]$)", "areas": "recompiler"},
 		{"match": "^code_compiler/userlibs/", "areas": "cli"},
 
 		{"match": "^code_runtime/source/sound(_effects)?\\.[ch]$", "areas": "audio"},
