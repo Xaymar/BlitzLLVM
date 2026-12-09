@@ -23,6 +23,7 @@
 #define BB_REG_t_4_2 t14
 #define BB_REG_t_4_3 t15
 #define BB_REG_t_4_4 t16
+#define BB_REG_t_2_2 t17
 #define BB_REG_s_0_0 s0
 #define BB_REG_s_0_1 s1
 #define BB_REG_s_0_2 s2

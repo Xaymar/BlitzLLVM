@@ -788,10 +788,12 @@ namespace bb::gfx {
 
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
-	static int32_t user_shader_for(bb::entity const& e, bb::material const& look)
+	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
+	static int32_t user_shader_for(bb::entity const& e, bb::material const& look, int32_t& values)
 	{
 		const int32_t mine   = e.render ? bb::render_state_of(e.render).shader : 0;
-		const int32_t handle = mine ? mine : (look.render ? bb::render_state_of(look.render).shader : 0);
+		const int32_t given  = mine ? mine : (look.render ? bb::render_state_of(look.render).shader : 0);
+		const int32_t handle = given ? user_shader_use(given, values) : 0;
 		user_shader*  shader = user_shader_of(handle);
 		if (!shader) {
 			return 0;
@@ -846,6 +848,26 @@ namespace bb::gfx {
 		g.layer_capacity = capacity;
 
 		bb::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
+	}
+
+	// Makes room in the buffer of the parameters of custom shaders (in float4), like ensure_layers. Written when the draws are recorded.
+	static void ensure_parameters(uint32_t count)
+	{
+		acquire_frame();
+		if (count <= g.parameter_capacity) {
+			return;
+		}
+		uint32_t capacity = g.parameter_capacity ? g.parameter_capacity : 64;
+		while (capacity < count) {
+			capacity *= 2;
+		}
+		if (g.parameter_buffer) {
+			graveyard.push({ g.parameter_buffer.vk, g.parameter_buffer.allocation });
+		}
+		rhi::create_buffer(g.parameter_buffer, uint64_t(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
+		g.parameter_capacity = capacity;
+
+		bb::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -927,6 +949,7 @@ namespace bb::gfx {
 			g.entity_set = bb::rhi::create_group(bb::rhi::group_kind::entities);
 			ensure_entities(1024);
 			ensure_layers(64);
+			ensure_parameters(64); // Bound even when no custom shader reads it.
 		}
 		select_frame_slot(0);
 
@@ -1189,6 +1212,33 @@ namespace bb::gfx {
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
 	static bb::buffer<layer_data> layer_pushes;
+	// The blocks of parameters of custom shaders of the draws that wait, and where the block of each shader or instance is, with the
+	// user_parameter_changes() it was made at: a value that changes between two renders of a flush makes a new block for the draws after.
+	static bb::buffer<vector4>                                     parameter_pushes;
+	static std::unordered_map<int32_t, std::pair<uint32_t, uint64_t>> parameter_blocks;
+
+	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
+	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
+	static uint32_t parameter_block_of(int32_t shader, int32_t values)
+	{
+		const uint32_t vectors = user_parameter_vectors(shader);
+		if (!vectors) {
+			return 0;
+		}
+		const uint64_t changes = user_parameter_changes();
+		auto           found   = parameter_blocks.find(values);
+		if ((found != parameter_blocks.end()) && (found->second.second == changes)) {
+			return found->second.first;
+		}
+		ensure_parameters(parameter_pushes.size + vectors);
+		const uint32_t first = parameter_pushes.size;
+		for (uint32_t i = 0; i < vectors; i++) {
+			parameter_pushes.push(vector4{});
+		}
+		user_parameter_block(values, &parameter_pushes[first]);
+		parameter_blocks[values] = { first, changes };
+		return first;
+	}
 	static std::vector<std::array<int, max_texture_layers>> layer_groups;
 	static std::map<std::array<int, max_texture_layers>, uint32_t> layer_group_ids;
 	bb::buffer<scene_record> scenes;
@@ -1206,6 +1256,8 @@ namespace bb::gfx {
 		pushes.clear();
 		pose_forget_recorded();
 		layer_pushes.clear();
+		parameter_pushes.clear();
+		parameter_blocks.clear();
 		layer_groups.clear();
 		layer_group_ids.clear();
 		scenes.clear();
@@ -1414,6 +1466,9 @@ namespace bb::gfx {
 		}
 		if (layer_pushes.size) {
 			memcpy(g.layer_buffer.mapped, layer_pushes.data, size_t(layer_pushes.size) * sizeof(layer_data));
+		}
+		if (parameter_pushes.size) {
+			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, size_t(parameter_pushes.size) * sizeof(vector4));
 		}
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
 		std::map<std::pair<uint32_t, bb::rhi::binding_group>, bb::rhi::binding_group> layered_sets;
@@ -3691,7 +3746,11 @@ namespace bb::gfx {
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
 			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(wire && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e); // The passes of order-independent transparency have no stencil.
-			record.shader       = user_shader_for(*e, paint);
+			int32_t shader_values = 0;
+			record.shader       = user_shader_for(*e, paint, shader_values);
+			if (record.shader) {
+				pushes[record.push_index].layers[3] = float(parameter_block_of(record.shader, shader_values));
+			}
 			record.depth        = item.depth;
 			record.unit_start   = true;
 			memcpy(record.screen.data(), screen.data(), sizeof(screen));
@@ -4598,7 +4657,8 @@ void bb_preload_shader(int32_t shader, int32_t all)
 {
 	const bool every = (all != 0);
 	if (shader != 0) {
-		bb::gfx::user_shader* custom = bb::gfx::user_shader_of(shader);
+		int32_t               values = 0;
+		bb::gfx::user_shader* custom = bb::gfx::user_shader_of(bb::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
 		if (!custom) {
 			bb_runtime_error("PreloadShader: the shader does not exist.");
 			return;

@@ -57,6 +57,9 @@ BB_MAIN
 	float4 mask     = BB_ENTITY(instance, 6);
 	float4 extra    = BB_ENTITY(instance, 7);
 	float4 slots    = BB_ENTITY(instance, 9);
+#ifdef BB_USER
+	bb_param_base = int(BB_ENTITY(instance, 11).w);
+#endif
 
 	float3 position     = in_position;
 	float3 model_normal = bb_unfold_normal(in_normal);

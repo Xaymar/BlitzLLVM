@@ -146,7 +146,7 @@ _RULES = {
         (r"^(renderworld|rendercamera|updateworld|clearworld|captureworld|antialias|dither|setgraphicshdr|getgraphicshdr|hwhdr|wbuffer|wireframe|ambientlight|"
          r"stats3d|trisrendered|hwmultitex|hwtexunits|hwdither|graphicsorderindependenttransparency|hworderindependenttransparency|activetextures|transparencydistancesortmode)", B3D, "World"),
         (r"^(gfxdrivercaps3d)", B3D, "Display"),
-        (r"^(loadshader|createshader|shadererror|freeshader|setentityshader|getentityshader|setbrushshader|getbrushshader)$", B3D, "Shaders"),
+        (r"^(loadshader|createshader|shadererror|freeshader|setentityshader|getentityshader|setbrushshader|getbrushshader|createshaderinstance|copyshaderinstance|freeshaderinstance|getshaderinstanceshader|shaderparameterexists|setshader(float|int|vector|matrix)|clearshaderparameter|getshader(float|int))$", B3D, "Shaders"),
         (r"^(collisions|clearcollisions|collision|countcollisions|entitycollided|entitytype|entityradius|"
          r"entitybox|resetentity|getentitytype)", B3D, "Collisions"),
         (r"^(entitypick|linepick|camerapick|picked|entitypickmode|entityvisible)", B3D, "Picking"),

@@ -354,6 +354,9 @@ float4 bb_default_fragment(BB_FragmentData f)
 BB_MAIN
 {
 	BB_FragmentData f = bb_fragment_data();
+#ifdef BB_USER
+	bb_param_base = int(BB_ENTITY(f.instance, 11).w);
+#endif
 #ifdef BB_USER_FRAGMENT
 	// A custom shader makes the color of the pixel (it may start from bb_default_fragment); everything after this treats it as the
 	// color of the built-in shader.

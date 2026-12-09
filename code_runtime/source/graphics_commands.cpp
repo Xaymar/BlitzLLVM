@@ -404,6 +404,8 @@ namespace bb::gfx {
 		s.entity_set = g.entity_set;
 		s.layer_buffer = g.layer_buffer;
 		s.layer_capacity = g.layer_capacity;
+		s.parameter_buffer = g.parameter_buffer;
+		s.parameter_capacity = g.parameter_capacity;
 		s.scene_buffer = g.scene_buffer;
 		s.scene_set = g.scene_set;
 	}
@@ -417,6 +419,8 @@ namespace bb::gfx {
 		g.entity_set = s.entity_set;
 		g.layer_buffer = s.layer_buffer;
 		g.layer_capacity = s.layer_capacity;
+		g.parameter_buffer = s.parameter_buffer;
+		g.parameter_capacity = s.parameter_capacity;
 		g.scene_buffer = s.scene_buffer;
 		g.scene_set = s.scene_set;
 	}
@@ -454,6 +458,7 @@ namespace bb::gfx {
 			rhi::destroy_buffer(g.scene_buffer);
 			rhi::destroy_buffer(g.entity_buffer);
 			rhi::destroy_buffer(g.layer_buffer);
+			rhi::destroy_buffer(g.parameter_buffer);
 		}
 		select_frame_slot(0);
 	}

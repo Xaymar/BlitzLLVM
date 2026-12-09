@@ -256,6 +256,8 @@ namespace bb::gfx {
 		rhi::gpu_buffer       entity_buffer;
 		rhi::gpu_buffer       layer_buffer; // The layer_data of the draws that wait, see frame_slot.
 		uint32_t              layer_capacity  = 0;
+		rhi::gpu_buffer       parameter_buffer; // The parameters of custom shaders of the draws that wait, see frame_slot.
+		uint32_t              parameter_capacity = 0; // In float4.
 		uint32_t              entity_capacity = 0;
 		bb::rhi::pipeline            opaque3d       ;
 		bb::rhi::pipeline            solid3d        ; // The same without the discard, so that depth is tested before the shader runs.
@@ -476,6 +478,8 @@ namespace bb::gfx {
 		bb::rhi::binding_group entity_set;
 		rhi::gpu_buffer layer_buffer; // The layer_data of the draws that have texture layers, bound with the draw data (set 2, binding 1).
 		uint32_t        layer_capacity    = 0;
+		rhi::gpu_buffer parameter_buffer; // The blocks of parameters of custom shaders (BB_PARAMETERS) of the draws, as float4 (set 2, binding 2).
+		uint32_t        parameter_capacity = 0;
 		rhi::gpu_buffer scene_buffer;
 		bb::rhi::binding_group scene_set;
 		bb::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
@@ -542,10 +546,24 @@ namespace bb::gfx {
 		bb::rhi::shader vs, fs, fs_solid;                         // The vertex shader, and the fragment shaders that can and cannot discard.
 		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
 		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics_scene3d.cpp.
+		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
+		int32_t                                 parent = 0;
+		std::vector<bb::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
+		std::vector<vector4>                    values;     // Of a shader: its defaults; of an instance: the values it has of its own.
+		std::vector<uint8_t>                    own;        // Of an instance: 1 for each parameter it has a value of its own for.
 		bb::shader_text::user_code code_of() const { return { code.c_str(), name.c_str(), defines.c_str() }; }
 	};
-	/** The custom shader of a handle, or null for 0 and for one that FreeShader freed. */
+	/** The custom shader of a handle, or null for 0, for one that FreeShader freed, and for a shader instance. */
 	user_shader* user_shader_of(int32_t handle);
+	/** What a draw with the handle of a shader or a shader instance uses: the handle of the shader (0 if there is none, or it was freed),
+	 * and in values the handle whose parameters it has (an instance, or the shader for a freed instance and for a shader). */
+	int32_t user_shader_use(int32_t handle, int32_t& values);
+	/** How many float4 the parameters of the shader take (0 without BB_PARAMETERS). */
+	uint32_t user_parameter_vectors(int32_t shader);
+	/** The block of parameters of a shader or instance (from user_shader_use): the instance's values over the shader's defaults. */
+	void user_parameter_block(int32_t values, vector4* out);
+	/** A number that changes whenever a value of a parameter changes, so that blocks made before can be told from new ones. */
+	uint64_t user_parameter_changes();
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
 	void for_each_user_shader(void (*what)(user_shader&));
 	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
@@ -584,7 +602,7 @@ namespace bb::gfx {
 		vector4 texgen; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
 		vector4 lights; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
 		vector4 soft;   // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
-		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none.
+		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none, w: where the block of parameters of its custom shader starts (in float4), 0 without one.
 	};
 
 	// What a texture layer after the first needs of its own, read by the fragment shader (see bb_layer in shaders/fragment_3d.bbs): the draws that have layers point into a buffer of these.
