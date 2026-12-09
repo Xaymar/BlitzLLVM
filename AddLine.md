@@ -27,7 +27,7 @@ AddLine:Int32 surface:Int32, vertex0:Int32, vertex1:Int32
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Joins two vertices of a surface into a line and returns the index of the line, which counts from 0. Lines are drawn one pixel wide in the color of the entity, for lasers, debug lines, grids and outlines. This is a BlitzLLVM extension.
+Joins two vertices of a surface into a line and returns the index of the line, which counts from 0. Lines are drawn one pixel wide (wider with [SetEntityLineWidth](SetEntityLineWidth) or [SetBrushLineWidth](SetBrushLineWidth)) in the color of the entity, for lasers, debug lines, grids and outlines. This is a BlitzLLVM extension.
 
 A surface holds triangles or lines, never both: the first [AddTriangle](AddTriangle) or AddLine decides, and the other one stops with an error after that. [ClearSurface](ClearSurface) with its triangles cleared makes the surface undecided again. Lines have no faces, so they keep the normals that [VertexNormal](VertexNormal) gives them ([UpdateNormals](UpdateNormals) leaves them alone), and collisions and picks go through them. They are usually drawn with [EntityFX](EntityFX) 1 (full bright). [WireFrame](WireFrame) changes nothing on them. Lines in glTF files (lines, line strips and line loops) load as surfaces of lines.
 

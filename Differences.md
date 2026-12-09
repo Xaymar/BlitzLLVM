@@ -223,6 +223,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetBrushDepthTest](GetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushDepthWrite](GetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushFill](GetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushLineWidth](GetBrushLineWidth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushStencilCompare](GetBrushStencilCompare#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushStencilDepthFail](GetBrushStencilDepthFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushStencilFail](GetBrushStencilFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
@@ -247,6 +248,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetEntityDepthTest](GetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityDepthWrite](GetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityFill](GetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityLineWidth](GetEntityLineWidth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityStencilCompare](GetEntityStencilCompare#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityStencilDepthFail](GetEntityStencilDepthFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityStencilFail](GetEntityStencilFail#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
@@ -560,6 +562,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetBrushDepthTest](SetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushDepthWrite](SetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushFill](SetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetBrushLineWidth](SetBrushLineWidth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushStencil](SetBrushStencil#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushStencilBack](SetBrushStencilBack#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBuffer](SetBuffer#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A debug build (`-d`) stops with an error when the buffer is the `TextureBuffer` of a texture that was not made with flag 4096 (render target), see CreateTexture.
@@ -577,6 +580,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetEntityDepthTest](SetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityDepthWrite](SetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityFill](SetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetEntityLineWidth](SetEntityLineWidth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetFalloff](SetFalloff#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call the default is `0`.
 * [SetFont](SetFont#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A font that does not exist stops the program with an error message.
 * [SetFontFallback](SetFontFallback#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A BlitzLLVM extension, the originals don't have it.
