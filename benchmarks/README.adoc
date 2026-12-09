@@ -761,7 +761,7 @@ debris particles swirling in it (moved on the CPU, `look_ms`) and dust kicked up
 ----
 python3 benchmarks/tornado.py --quick                 # 30 frames per segment at scale 0.1: does it work?
 python3 benchmarks/tornado.py                         # 1000 frames per segment, 1920x1080
-python3 benchmarks/tornado.py --scale 4               # a town four times as big (about 40,000 bodies)
+python3 benchmarks/tornado.py --scale 4               # a town four times as big (about four times the bodies)
 python3 benchmarks/tornado.py --detail 0.5            # fewer boards, shingles and pickets per part
 python3 benchmarks/tornado.py --shots out/ --shot-every 100   # screenshots (lossless WebP) along the way
 ----
