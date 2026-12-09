@@ -200,7 +200,7 @@ struct bp_sim {
 	object_vs_broad_phase             object_vs_broad;
 	object_pair                       pairs;
 	PhysicsSystem                     system;
-	std::unique_ptr<TempAllocatorImpl> temp;
+	std::unique_ptr<TempAllocatorImplWithMallocFallback> temp;
 	JobSystemThreadPool*              jobs = nullptr;
 	contacts                          listener;
 	std::vector<body_info>            infos;
@@ -331,7 +331,8 @@ BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads)
 	sim->infos.assign(max_bodies, body_info{});
 	sim->listener.infos = &sim->infos;
 	// The temporary memory of a step grows with the bodies; the pairs and constraints are what Jolt asks to be at least a few times the bodies.
-	sim->temp = std::make_unique<TempAllocatorImpl>(std::max<size_t>(size_t(1) << 20, size_t(max_bodies) * 1024));
+	// A step that needs more than this takes the rest from the heap instead of aborting the program.
+	sim->temp = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(std::max<size_t>(size_t(1) << 20, size_t(max_bodies) * 1024)));
 	sim->system.Init(max_bodies, 0, std::max(65536u, max_bodies * 4), std::max(10240u, max_bodies * 2), sim->layers, sim->object_vs_broad, sim->pairs);
 	sim->system.SetContactListener(&sim->listener);
 	bp_sim_settings_preset(0, &sim->settings);
