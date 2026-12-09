@@ -892,6 +892,9 @@ namespace bb::gfx {
 				attributes[6]   = { 6, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d_wide, next) };
 				attributes[7]   = { 7, 0, VK_FORMAT_R32_SFLOAT, offsetof(bb::vertex3d, w) };
 				attribute_count = 8;
+			} else {
+				attributes[5]   = { 5, 0, VK_FORMAT_R32_UINT, offsetof(bb::vertex3d, w) }; // The draw of a merged vertex, see graphics_sort.cpp.
+				attribute_count = 6;
 			}
 		}
 		VkPipelineVertexInputStateCreateInfo input = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };

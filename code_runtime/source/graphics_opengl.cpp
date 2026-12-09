@@ -2415,6 +2415,10 @@ namespace bb::rhi::opengl {
 				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, previous));
 				attribute(6, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, next));
 				attribute(7, 1, GL_FLOAT, false, offsetof(bb::vertex3d, w));
+			} else {
+				gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics_sort.cpp.
+				gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(bb::vertex3d, w)));
+				gl::VertexAttribBinding(5, 0);
 			}
 		}
 		gl::BindVertexArray(glc.vaos[0]);

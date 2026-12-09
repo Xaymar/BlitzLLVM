@@ -30,6 +30,7 @@
 	BB_IO_##X(float2, in_uv, 2)             \
 	BB_IO_##X(float4, in_color, 3)          \
 	BB_IO_##X(float2, in_uv2, 4)            \
+	BB_IO_##X(uint, in_draw, 5)             \
 	BB_INSTANCE_##X
 #endif
 BB_STAGE_IO
@@ -70,6 +71,13 @@ BB_MAIN
 	int    views    = int(scene_views.x);
 	int    instance = drawn / views;
 	bb_view         = drawn - instance * views;
+	// The see-through triangles of draws that were merged into one, sorted on the GPU (graphics_sort.cpp), come from many entities: each vertex
+	// has the number of its draw plus 1 in the bits of its third texture coordinate (w), as a NaN that no texture coordinate has.
+#ifndef BB_WIDE_LINES // Lines are never merged.
+	if (((in_draw & 0xFF800000u) == 0xFF800000u) && ((in_draw & 0x7FFFFFu) != 0u)) {
+		instance = int(in_draw & 0x7FFFFFu) - 1;
+	}
+#endif
 	float4 row0     = BB_ENTITY(instance, 0);
 	float4 row1     = BB_ENTITY(instance, 1);
 	float4 row2     = BB_ENTITY(instance, 2);

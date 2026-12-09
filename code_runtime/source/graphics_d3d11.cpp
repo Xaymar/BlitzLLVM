@@ -1195,6 +1195,8 @@ namespace bb::gfx {
 						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, previous));
 						add("TEXCOORD", 6, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, next));
 						add("TEXCOORD", 7, DXGI_FORMAT_R32_FLOAT, offsetof(bb::vertex3d, w));
+					} else {
+						add("TEXCOORD", 5, DXGI_FORMAT_R32_UINT, offsetof(bb::vertex3d, w)); // The draw of a merged vertex, see graphics_sort.cpp.
 					}
 				}
 				if (p.vsi->uses_instance) {
