@@ -121,9 +121,11 @@ BB_MAIN
 #ifdef BB_WIDE_LINES
 	{
 		// On the screen, in pixels: the corner moves to the side of the way to the next point by half the width (vector 8, w), to one side
-		// for the first of each pair of corners and to the other for the second. A point of two lines moves along the middle between the
-		// sides of both instead (a miter, at most 4 half widths away, so that a sharp corner does not reach far out), which both lines draw
-		// with. Only the place moves, so the line is lit and colored as a line of one pixel is.
+		// for the first of each pair of corners and to the other for the second. At a point of two lines (join 1 for the corners of the
+		// first, 3 for the second) the corners move along the middle between the sides of both instead, to where the edges of both lines
+		// cross (a miter). If that is more than 4 half widths out, the outer corners stay at the side of their own line and the triangles
+		// between the pairs fill the cut (a bevel), so the lines keep their width. Only the place moves, so the line is lit and colored as
+		// a line of one pixel is.
 		float2 pixels = scene_viewport[bb_view].xy;
 		float2 here   = clip.xy / max(abs(clip.w), 1e-6);
 		float4 next4  = float4(in_next, 1.0);
@@ -135,15 +137,21 @@ BB_MAIN
 		float2 away   = nb * side;
 		if (in_join > 1.5) {
 			away = away - b;
-		} else if (in_join > 0.5) {
+		} else if ((in_join > 0.5) && ((in_join < 1.5) || (in_join > 2.5))) {
 			float4 prev4  = float4(in_previous, 1.0);
 			float4 prev_c = BB_MUL(scene_view_projection[bb_view], float4(dot(row0, prev4), dot(row1, prev4), dot(row2, prev4), 1.0));
 			float2 from   = (here - prev_c.xy / max(abs(prev_c.w), 1e-6)) * pixels;
 			float2 a      = (length(from) > 1e-6) ? normalize(from) : b;
-			float2 m      = float2(0.0 - a.y, a.x) + nb;
+			float2 na     = float2(0.0 - a.y, a.x);
+			float2 m      = na + nb;
+			float  inner  = ((a.x * b.y - a.y * b.x) > 0.0) ? 1.0 : -1.0; // The side that the way turns to.
+			away          = ((in_join < 1.5) ? na : nb) * side;
 			if (length(m) > 1e-3) {
-				m    = normalize(m);
-				away = m * side / max(dot(m, nb), 0.25);
+				m             = normalize(m);
+				float reach   = dot(m, nb);
+				if ((side == inner) || (reach >= 0.25)) {
+					away = m * side / max(reach, 0.1);
+				}
 			}
 		}
 		float width = BB_ENTITY(instance, 8).w;

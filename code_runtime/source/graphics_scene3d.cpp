@@ -455,9 +455,11 @@ namespace bb::gfx {
 		release_wide(gpu);
 		wide = gpu->wide = new surface_gpu::wide_lines();
 
-		// Each point is drawn with two corners, one to each side (bb::vertex3d_wide): a point that two lines share has one pair, which both
-		// lines draw with, so that they meet in a miter (BB_WIDE_LINES in shaders/vertex_3d.bbs). An end that more lines share can't be
-		// joined like that: each of them has a pair of its own there.
+		// Each end of a line is drawn with two corners, one to each side (bb::vertex3d_wide). At a point that two lines share, each line has
+		// a pair and the corners meet in a miter (BB_WIDE_LINES in shaders/vertex_3d.bbs): the inner corners are the same place, and so are
+		// the outer ones unless the corner is so sharp that the miter would reach too far out. Then the outer corners stay at the side of
+		// their own line, and a triangle between both pairs fills the cut (a bevel). An end that more lines share can't be joined like that:
+		// each of them goes on by half the width there.
 		const uint32_t*       index = s.indices.data;
 		const uint32_t        none  = 0xFFFFFFFFu;
 		std::vector<uint32_t> uses(s.vertices.size, 0), first(s.vertices.size, none), second_line(s.vertices.size, none), pair(s.vertices.size, none);
@@ -470,9 +472,14 @@ namespace bb::gfx {
 				second_line[v] = i / 2;
 			}
 		}
-		uint32_t count = 0;
+		auto     joins = [&](uint32_t v) { return (uses[v] == 2) && (second_line[v] != first[v]); };
+		uint32_t count = 0, joints = 0;
 		for (uint32_t v = 0; v < s.vertices.size; v++) {
-			if ((uses[v] == 1) || (uses[v] == 2)) {
+			if (joins(v)) {
+				pair[v] = count; // The pair of the first line, then the pair of the second.
+				count += 4;
+				joints++;
+			} else if ((uses[v] == 1) || (uses[v] == 2)) { // An end of one line (or of a line from the point to itself).
 				pair[v] = count;
 				count += 2;
 			}
@@ -489,7 +496,8 @@ namespace bb::gfx {
 		uint64_t   main_size  = uint64_t(count) * sizeof(bb::vertex3d_wide);
 		wide->second_offset   = has_second ? (main_size + bb::vertex_alignment - 1) / bb::vertex_alignment * bb::vertex_alignment : 0;
 		rhi::create_buffer(wide->vertices, has_second ? wide->second_offset + uint64_t(count) * sizeof(bb::vertex3d_second) : main_size, rhi::vertex_data, rhi::memory::mesh);
-		rhi::create_buffer(wide->indices, uint64_t(lines) * 6 * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+		const uint32_t index_count = (lines + joints) * 6;
+		rhi::create_buffer(wide->indices, uint64_t(index_count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
 		bb::vertex3d_wide*   vertices = static_cast<bb::vertex3d_wide*>(wide->vertices.mapped);
 		bb::vertex3d_second* seconds  = has_second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
 		uint32_t*            indices  = static_cast<uint32_t*>(wide->indices.mapped);
@@ -514,8 +522,9 @@ namespace bb::gfx {
 			if (pair[v] == none) {
 				continue;
 			}
-			if ((uses[v] == 2) && (second_line[v] != first[v])) {
+			if (joins(v)) {
 				put(pair[v], v, far_end(first[v], v), far_end(second_line[v], v), 1.0f);
+				put(pair[v] + 2, v, far_end(first[v], v), far_end(second_line[v], v), 3.0f);
 			} else {
 				put(pair[v], v, v, far_end(first[v], v), 0.0f);
 			}
@@ -527,14 +536,14 @@ namespace bb::gfx {
 		}
 
 		// The quad of each line, from the corners of its ends. The second corner of a pair (side 1) is to the left of the way to next, or
-		// for a miter, of the way from previous through the point to next: which of them is to the left of this line depends on whether the
+		// at a joint, of the way from previous through the point to next: which of them is to the left of this line depends on whether the
 		// line goes to next or comes from previous there.
 		for (uint32_t line = 0; line < lines; line++) {
 			uint32_t corners[2][2]; // [end][left, right] of the way from the first end to the second.
 			for (uint32_t e = 0; e < 2; e++) {
 				const uint32_t v      = index[line * 2 + e];
-				const bool     miter  = (uses[v] == 2) && (second_line[v] != first[v]);
-				const uint32_t at     = (own_pairs[line * 2 + e] != none) ? own_pairs[line * 2 + e] : pair[v];
+				const bool     miter  = joins(v);
+				const uint32_t at     = (own_pairs[line * 2 + e] != none) ? own_pairs[line * 2 + e] : (pair[v] + ((miter && (first[v] != line)) ? 2 : 0));
 				// Whether the second corner of the pair is to the left of the way from the first end to the second.
 				bool left = (e == 0);
 				if (miter) {
@@ -547,7 +556,18 @@ namespace bb::gfx {
 			out[0] = corners[0][0], out[1] = corners[0][1], out[2] = corners[1][1];
 			out[3] = corners[0][0], out[4] = corners[1][1], out[5] = corners[1][0];
 		}
-		wide->index_count    = lines * 6;
+		// The bevel of each joint: a triangle on each side between the corners of both lines and the inner corner. On the inner side, and
+		// on the outer side of a miter, the corners of both lines are the same place, so it has no area.
+		uint32_t* out = indices + lines * 6;
+		for (uint32_t v = 0; v < s.vertices.size; v++) {
+			if (joins(v)) {
+				const uint32_t a = pair[v], b = pair[v] + 2;
+				out[0] = a + 1, out[1] = b + 1, out[2] = a;
+				out[3] = a, out[4] = b, out[5] = a + 1;
+				out += 6;
+			}
+		}
+		wide->index_count    = index_count;
 		wide->geometry       = gpu->uploaded_geometry;
 		wide->vertex_version = gpu->uploaded_vertex_version;
 		return wide;

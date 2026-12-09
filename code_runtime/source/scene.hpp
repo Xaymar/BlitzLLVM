@@ -254,8 +254,9 @@ namespace bb {
 
 	/** A vertex of the buffer of wide lines (wide_shape in graphics_scene3d.cpp, rhi::vertex_layout::scene3d_lines): one of the two
 	 * corners that a point of the lines is drawn with (BB_WIDE_LINES in shaders/vertex_3d.bbs). vertex.w says how it joins: 0 an end that no
-	 * other line shares (next is the other end), 1 a point that two lines share (previous and next are their other ends, and both lines
-	 * draw with these corners), 2 an end that more lines share (next is the other end; each line goes on by half its width there). */
+	 * other line shares (next is the other end), 1 and 3 the corners of the first and of the second line at a point that two lines share
+	 * (previous and next are their other ends; they meet in a miter, or a bevel at a sharp corner), 2 an end that more lines share (next
+	 * is the other end; each line goes on by half its width there). */
 	struct vertex3d_wide {
 		vertex3d vertex;
 		float    previous[3];
