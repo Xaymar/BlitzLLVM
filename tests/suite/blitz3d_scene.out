@@ -31,6 +31,7 @@ blitz3d_mesh_size_changes: 16 checks passed.
 blitz3d_meshes: 171 checks passed.
 blitz3d_physics: 105 checks passed.
 blitz3d_physics_constraints: 17 checks passed.
+blitz3d_physics_queries: 60 checks passed.
 blitz3d_physics_sweeps: 19 checks passed.
 blitz3d_pick_animated_children: 16 checks passed.
 blitz3d_pick_changes: 325 checks passed.
@@ -43,4 +44,4 @@ blitz3d_skinning: 13 checks passed.
 blitz3d_terrain_ground: 12 checks passed.
 blitz3d_textures_names: 9 checks passed.
 blitz3d_world: 147 checks passed.
-blitz3d_scene: 2860 checks passed.
+blitz3d_scene: 2920 checks passed.
