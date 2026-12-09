@@ -87,6 +87,9 @@ namespace bb {
 	weight_track& weight_track_of(weight_tracks*& tracks, const char* name);
 	/** Puts a key into a track at its frame, or replaces the key of that frame. */
 	void set_weight_key(weight_track& track, float frame, float value);
+	/** Puts a key into a track after the keys up to its frame, also one of the same frame: where a new sequence starts at the frame
+	 * where the one before ends, both keep their key there. */
+	void append_weight_key(weight_track& track, float frame, float value);
 
 	// What a node does over time, and where it started.
 	struct anim_node {

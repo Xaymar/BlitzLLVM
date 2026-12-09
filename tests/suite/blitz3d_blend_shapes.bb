@@ -126,6 +126,18 @@ Check "Weight keys halfway", GetBlendShapeWeight(keyed, "open"), 0.5
 Check "Weight keys move the vertex", VertexY(surf, 2), 3
 SetAnimTime keyed, 10
 Check "Weight keys at the end", VertexY(surf, 2), 5
+; A second sequence starts at the frame where the first ends: both keep their key there (#1148).
+SetBlendShapeWeight keyed, "open", 0.2
+SetAnimKey keyed, 0, False, False, False, True
+SetBlendShapeWeight keyed, "open", 0.4
+SetAnimKey keyed, 10, False, False, False, True
+Check "Second sequence of weight keys", AddAnimSeq(keyed, 10), 1
+SetAnimTime keyed, 10, 0
+Check "The first sequence keeps its last key", GetBlendShapeWeight(keyed, "open"), 1
+SetAnimTime keyed, 5, 1
+Check "Second sequence halfway", GetBlendShapeWeight(keyed, "open"), 0.3
+SetAnimTime keyed, 10, 1
+Check "Second sequence at its end", GetBlendShapeWeight(keyed, "open"), 0.4
 FreeEntity keyed
 
 ; A skinned model: the shapes move the bind pose, and the bones move what they made. The bone moves its vertex 10 along x.
