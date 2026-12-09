@@ -912,6 +912,22 @@ static void flip_once(int32_t vwait, bool show)
 		flush();
 		return; // Minimized
 	}
+#if defined(__APPLE__)
+	// macOS gives no drawable to a window that is not shown (covered, minimized, on another Space, the screen locked), and MoltenVK waits
+	// for one in the copy to the swapchain until the window is shown again, so Flip never came back. Such a frame is not presented: what
+	// was drawn is sent, and Flip 1 waits for one refresh instead of the display.
+	if (surface().window && (SDL_GetWindowFlags(surface().window) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))) {
+		flush();
+		recovery_flip_end();
+		textures_stream_frame();
+		if (vsync == 1) {
+			const SDL_DisplayMode* display_mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(surface().window));
+			float rate = (display_mode && (display_mode->refresh_rate > 0.0f)) ? display_mode->refresh_rate : 60.0f;
+			SDL_DelayPrecise(uint64_t(1000000000.0 / double(rate)));
+		}
+		return;
+	}
+#endif
 	if (!show) {
 		// Flip 2 between two frames that the limit lets through: what was drawn is sent, the picture is not shown.
 		flush();
