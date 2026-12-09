@@ -68,7 +68,6 @@ static int32_t compatibility_mode = 0;
 // original. Those for debugging, testing, profiling, performance and the choice of renderer and GPU still count.
 static const char* const compatibility_ignored[] = {
 	"BLITZLLVM_AUTOHDR_BITS",
-	"BLITZLLVM_LEGACY_AUDIO_RESAMPLING",
 	"BLITZLLVM_OIT_LAYERS",
 };
 
