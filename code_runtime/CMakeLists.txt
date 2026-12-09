@@ -41,6 +41,7 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/graphics_window.cpp"
 	"source/graphics_recovery.cpp"
 	"source/graphics_vulkan_memory.cpp"
+	"source/graphics_streaming.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
@@ -127,7 +128,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics_backend.cpp"
 	"source/graphics_resources.cpp"
 	"source/graphics_vulkan.cpp"
-	"source/graphics_streaming.cpp"
 	"source/graphics_volk.c"
 	"source/shader_cache.hpp"
 	"source/shader_cache.cpp"

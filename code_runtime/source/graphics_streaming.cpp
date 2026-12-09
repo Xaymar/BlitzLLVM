@@ -15,10 +15,10 @@
 // Texture streaming: textures with mip maps do not have to be in video memory with all of their levels, and a big picture does not have to
 // be sent in one block. This is for every backend, as it only uses what the interface gives.
 //
-// - When video memory (or BLITZLLVM_TEXTURE_BUDGET_MB) is short, the biggest levels of textures that may use system memory (no flag 256)
+// - When video memory (or BLITZLLVM_TEST_TEXTURE_BUDGET_MB in the tests) is short, the biggest levels of textures that may use system memory (no flag 256)
 //   are left out, least recently drawn first, before any texture is moved to system memory as a whole.
 // - A texture that is made while memory is short, or that is bigger than one frame of uploads on a backend that sends in pieces (Direct3D 11
-//   and OpenGL: 4 MiB a frame, BLITZLLVM_UPLOAD_BUDGET_MB), starts without its biggest levels.
+//   and OpenGL: 4 MiB a frame, BLITZLLVM_TEST_UPLOAD_BUDGET_MB in the tests), starts without its biggest levels.
 // - A texture that is drawn gets its levels back one at a time, while memory has room to spare: the new image is made next to the old one
 //   (the smaller levels are copied on the GPU) and the new biggest level is sent in bands, at most one budget of bytes in every frame. The
 //   old image keeps being drawn until the new one is whole. Vulkan has no budget and sends the level at once.
@@ -52,7 +52,11 @@ namespace bb::gfx {
 	{
 		static int64_t known = -1;
 		if (known < 0) {
-			const char* text = bb_env("BLITZLLVM_UPLOAD_BUDGET_MB");
+#if defined(BB_TEST_HOOKS)
+			const char* text = bb_env("BLITZLLVM_TEST_UPLOAD_BUDGET_MB"); // The tests send smaller pieces.
+#else
+			const char* text = nullptr;
+#endif
 			if (text && *text) {
 				known = int64_t(atof(text) * 1024.0 * 1024.0);
 				known = known < 0 ? 0 : known;
@@ -67,7 +71,11 @@ namespace bb::gfx {
 	{
 		static int64_t known = -1;
 		if (known < 0) {
-			const char* text = bb_env("BLITZLLVM_TEXTURE_BUDGET_MB");
+#if defined(BB_TEST_HOOKS)
+			const char* text = bb_env("BLITZLLVM_TEST_TEXTURE_BUDGET_MB"); // The tests make video memory short on every renderer.
+#else
+			const char* text = nullptr;
+#endif
 			known = (text && *text) ? int64_t(atof(text) * 1024.0 * 1024.0) : 0;
 			known = known < 0 ? 0 : known;
 		}
@@ -158,7 +166,7 @@ namespace bb::gfx {
 		cancel_job();
 	}
 
-	// How much memory textures use and may use: the budget that BLITZLLVM_TEXTURE_BUDGET_MB sets (for every backend), or what the backend says (0 of 0 if it can't).
+	// How much memory textures use and may use: the budget that BLITZLLVM_TEST_TEXTURE_BUDGET_MB sets in the tests (for every backend), or what the backend says (0 of 0 if it can't).
 	static void budget_totals(uint64_t& used, uint64_t& total)
 	{
 		uint64_t limit = texture_budget();

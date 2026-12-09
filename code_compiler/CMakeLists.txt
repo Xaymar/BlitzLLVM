@@ -679,7 +679,7 @@ if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	set_tests_properties(vram_pixels PROPERTIES LABELS "gpu")
 endif()
 
-# Texture streaming on every renderer: levels dropped under BLITZLLVM_TEXTURE_BUDGET_MB, given back in pieces (BLITZLLVM_UPLOAD_BUDGET_MB).
+# Texture streaming on every renderer: levels dropped under BLITZLLVM_TEST_TEXTURE_BUDGET_MB, given back in pieces (BLITZLLVM_TEST_UPLOAD_BUDGET_MB).
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
 		NAME streaming_pixels
