@@ -4111,8 +4111,9 @@ namespace bb::gfx {
 		dither_steps(data.dither.data());
 		// The clock of the custom shaders (bb_time): it starts from 0 again every 4096 seconds, which keeps a float exact to a quarter of a millisecond.
 		static const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-		const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-		data.time            = { float(std::fmod(seconds, 4096.0)), 0.0f, 0.0f, 0.0f };
+		// Whole nanoseconds wrap in integers, so the only float work is one multiply (no fmod, nothing to fuse).
+		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
+		data.time                 = { float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f };
 		memset(data.eye.data(), 0, sizeof(float) * 3);
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			float* light = data.light_position[i];
