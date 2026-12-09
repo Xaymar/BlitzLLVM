@@ -805,6 +805,7 @@ namespace {
 				skin->start.push(skin->bone.size);
 				limit_skin_bones(*skin);
 				surf->skin = skin;
+				posed_models_made.store(true, std::memory_order_relaxed);
 				ids.release();
 			}
 			sources.release();
