@@ -11,6 +11,7 @@ gltf_textured.glb    A square with a 2 by 2 picture inside the file, a KHR_textu
 gltf_rig.gltf        A skinned strip with two joints, a node that turns, and two animations; the buffer is next to it in gltf_rig.bin.
 gltf_materials.glb   Four squares in a row for the pixel test: red, half see-through blue (alphaMode BLEND), green seen from both sides, and an unlit orange.
 gltf_morph.gltf      A triangle with two morph targets (named in extras.targetNames, weights on the node) and an animation of their weights.
+gltf_lines.gltf      Lines: a LINE_LOOP of three vertices, LINES of four vertices with indices, and a triangle with the same material.
 gltf_bad.gltf        A file that ends in the middle.
 
 Usage: generate_gltf_fixtures.py <output folder>
@@ -253,6 +254,30 @@ def materials(out):
     (out / "gltf_materials.glb").write_bytes(glb(doc, b.data))
 
 
+def lines(out):
+    b = Buffer()
+    loop = b.floats("VEC3", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], 34962, True)
+    pairs = b.floats("VEC3", [(0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1)], 34962, True)
+    pair_idx = b.indices([0, 1, 2, 3])
+    tri = b.floats("VEC3", [(0, 0, 2), (1, 0, 2), (0, 1, 2)], 34962, True)
+    doc = {
+        "asset": {"version": "2.0", "generator": "generate_gltf_fixtures.py"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "wires", "mesh": 0}],
+        "meshes": [{"primitives": [
+            {"attributes": {"POSITION": loop}, "mode": 2, "material": 0},
+            {"attributes": {"POSITION": pairs}, "indices": pair_idx, "mode": 1, "material": 0},
+            {"attributes": {"POSITION": tri}, "material": 0},
+        ]}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.0, 1.0, 0.0, 1.0]}}],
+        "buffers": [{"byteLength": len(b.data), "uri": "data:application/octet-stream;base64," + base64.b64encode(bytes(b.data)).decode()}],
+        "bufferViews": b.views,
+        "accessors": b.accessors,
+    }
+    (out / "gltf_lines.gltf").write_text(json.dumps(doc, indent=1))
+
+
 def lights(out):
     doc = {
         "asset": {"version": "2.0", "generator": "generate_gltf_fixtures.py"},
@@ -319,6 +344,7 @@ def main():
     materials(out)
     lights(out)
     morph(out)
+    lines(out)
     (out / "gltf_bad.gltf").write_text('{"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"name":"x","mesh":0}],"meshes":[{"primitiv')
     return 0
 

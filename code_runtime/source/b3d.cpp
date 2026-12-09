@@ -540,7 +540,7 @@ namespace {
 			if (!made.has_second) { // The second set is the first: the surface does not keep it.
 				made.second.release();
 			}
-			if (!node.has_normals) {
+			if (!node.has_normals && !group.lines) {
 				compute_normals(made.vertices, made.indices);
 			}
 			if (upload) {
@@ -584,6 +584,7 @@ namespace {
 			s->second             = from.second;
 			s->has_second         = from.has_second;
 			s->indices            = from.indices;
+			s->lines              = group.lines;
 			from.vertices         = {};
 			from.second           = {};
 			from.indices          = {};
@@ -875,6 +876,7 @@ namespace {
 			int      brush;
 			uint32_t groups;
 			surface* s;
+			bool     lines; // Lines and triangles go to surfaces of their own.
 		};
 		buffer<target>   targets;
 		buffer<uint32_t> choice; // For each (node, group) in the order, the target.
@@ -886,11 +888,12 @@ namespace {
 			for (uint32_t g = 0; g < n.groups.size; g++) {
 				int      brush = n.groups[g]->brush >= 0 ? n.groups[g]->brush : n.mesh_brush;
 				uint32_t t     = 0;
-				while ((t < targets.size) && !same_brush(m, targets[t].brush, brush)) {
+				const bool lines = n.groups[g]->lines;
+				while ((t < targets.size) && (!same_brush(m, targets[t].brush, brush) || (targets[t].lines != lines))) {
 					t++;
 				}
 				if (t == targets.size) {
-					target made = { brush, 0, nullptr };
+					target made = { brush, 0, nullptr, lines };
 					targets.push(made);
 				}
 				targets[t].groups++;
@@ -908,7 +911,8 @@ namespace {
 				target&         t    = targets[choice[at_group++]];
 				prepared_group& part = from.groups[g];
 				if (!t.s) {
-					t.s = create_surface(mesh);
+					t.s        = create_surface(mesh);
+					t.s->lines = t.lines;
 					material paint;
 					if (material_of(m, t.brush, paint)) {
 						t.s->paint   = paint;

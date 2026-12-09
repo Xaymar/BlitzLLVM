@@ -588,6 +588,7 @@ namespace bb::gfx {
 		bool           wire;
 		int32_t        custom;
 		bool           solid; // fs is the shader that cannot discard (BB_CUTOUT 0), which a custom shader has a version of too.
+		bool           lines = false; // Draws lines (the pairs of a surface with AddLine), see line_pipeline_of.
 	};
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
@@ -653,7 +654,11 @@ namespace bb::gfx {
 		}
 		layered_source const& from    = source->second;
 		layered_source        copy    = from;
-		bb::rhi::pipeline     layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom); }));
+		bb::rhi::pipeline     layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom);
+			desc.primitives             = copy.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+			return desc;
+		}));
 		layered_pipelines[base]       = layered;
 		return layered;
 	}
@@ -707,7 +712,13 @@ namespace bb::gfx {
 		}
 		layered_source    from = source->second;
 		bb::rhi::shader   vs = shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
-		bb::rhi::pipeline made = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) { return describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom); }));
+		bb::rhi::pipeline made = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom);
+			if (from.lines) {
+				desc.primitives = bb::rhi::topology::lines;
+			}
+			return desc;
+		}));
 		shader.pipelines[key]  = made;
 		return made;
 	}
@@ -807,6 +818,33 @@ namespace bb::gfx {
 			return 0;
 		}
 		return handle;
+	}
+
+	// The versions of the 3D pipelines that draw lines (surfaces with AddLine), by the pipeline they are a version of, made the first time a
+	// line surface is drawn with it: programs without lines make none. A line has no faces, so there is no wireframe version.
+	static std::map<bb::rhi::pipeline, bb::rhi::pipeline> line_pipelines;
+
+	static bb::rhi::pipeline line_pipeline_of(bb::rhi::pipeline base)
+	{
+		auto made = line_pipelines.find(base);
+		if (made != line_pipelines.end()) {
+			return made->second;
+		}
+		auto source = layered_sources.find(base);
+		if (source == layered_sources.end()) {
+			return base;
+		}
+		layered_source copy = source->second;
+		copy.wire           = false;
+		copy.lines          = true;
+		bb::rhi::pipeline lines = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
+			desc.primitives             = bb::rhi::topology::lines;
+			return desc;
+		}));
+		layered_sources[lines] = copy; // So that layered_pipeline_of can make the version with texture layers of it.
+		line_pipelines[base]   = lines;
+		return lines;
 	}
 
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
@@ -1097,6 +1135,7 @@ namespace bb::gfx {
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
 		for_each_user_shader(&forget_user_shader);
+		line_pipelines.clear();
 	}
 
 	void destroy_pipelines_3d()
@@ -1127,6 +1166,10 @@ namespace bb::gfx {
 			bb::rhi::destroy_pipeline(made.second);
 		}
 		custom_pipelines.clear();
+		for (auto& made : line_pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		line_pipelines.clear();
 		for (bb::rhi::pipeline* pipeline : { &g.opaque3d, &g.solid3d, &g.blend3d, &g.mul3d, &g.mul2x3d, &g.add3d, &g.oit_moments3d, &g.oit_slots3d, &g.oit_peel3d }) {
 			bb::rhi::destroy_pipeline(*pipeline);
 			*pipeline = bb::rhi::pipeline();
@@ -3120,6 +3163,9 @@ namespace bb::gfx {
 	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
 	static bool surface_has_long_edges(bb::surface& s)
 	{
+		if (s.lines) {
+			return false; // Lines are clipped to the view by the GPU however long they are.
+		}
 		const uint32_t version = bb::geometry_version(s);
 		if (s.long_edges_version == version) {
 			return s.long_edges;
@@ -3692,7 +3738,7 @@ namespace bb::gfx {
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
 			static const bool hulls = bb_env_bool("BLITZLLVM_SPRITE_HULL", true);
-			if (hulls && !bb_compatibility() && e->sprite_mode && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (hulls && !bb_compatibility() && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
@@ -3769,16 +3815,21 @@ namespace bb::gfx {
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
 			record.texture_set  = texture_set_of(record.texture);
 			// SetEntityFill / SetBrushFill 1 (the entity wins) draws the edges only, as WireFrame 1 does for everything. Without the wireframe
-			// pipelines (a device that can't draw them), it is drawn solid.
-			bool wire = g.wireframe;
-			if ((e->render || paint.render) && !wire) {
+			// pipelines (a device that can't draw them), it is drawn solid. A surface of lines (AddLine) draws with the line version of the
+			// pipeline it would have; the fill and WireFrame have nothing to change on it.
+			const bool lines = surface.lines;
+			bool       wire  = g.wireframe && !lines;
+			if ((e->render || paint.render) && !wire && !lines) {
 				const int fill = (bb::render_state_of(e->render).fill >= 0) ? bb::render_state_of(e->render).fill : bb::render_state_of(paint.render).fill;
 				wire           = (fill == 1);
 			}
 			record.pipeline     = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
+			if (lines) {
+				record.pipeline = line_pipeline_of(record.pipeline);
+			}
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
-			record.cull          = (two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
+			record.cull          = (lines || two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
 			record.depth_test    = depth_test;
 			record.depth_write   = !surface_blended && depth_test && current_depth_write;
 			record.depth_compare = backend_compare(current_depth_test);
@@ -3816,7 +3867,7 @@ namespace bb::gfx {
 				}
 			}
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
-			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !(wire && g.wire3d[mode]);
+			record.oit          = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !lines && !(wire && g.wire3d[mode]);
 			record.stencil      = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
 			int32_t shader_values = 0;
 			record.shader       = user_shader_for(*e, paint, shader_values);
@@ -3829,7 +3880,7 @@ namespace bb::gfx {
 			shape->used_by_flush = flush_number;
 			ensure_entities(draws.size + 1 + 7);
 			draws.push(record);
-			g.triangles_drawn += shape->index_count / 3;
+			g.triangles_drawn += lines ? 0 : shape->index_count / 3;
 
 			// The color of a level, BSPLightmapColor, multiplies what has been drawn so far, whether that came from a
 			// lightmap, a texture or the colors of the vertices.

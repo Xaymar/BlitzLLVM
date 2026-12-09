@@ -22,7 +22,7 @@ bool physics_mesh_usable(entity const& e, uint32_t min_triangles)
 		if (e.surfaces[s]->skin) {
 			return false; // The bones move its vertices.
 		}
-		triangles += e.surfaces[s]->indices.size / 3;
+		triangles += e.surfaces[s]->lines ? 0 : e.surfaces[s]->indices.size / 3; // Lines are no shape.
 	}
 	return triangles >= min_triangles;
 }
@@ -56,7 +56,7 @@ bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int
 			positions.push_back(surf.vertices[v].y);
 			positions.push_back(surf.vertices[v].z);
 		}
-		for (uint32_t i = 0; i + 2 < surf.indices.size; i += 3) {
+		for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
 			for (uint32_t k = 0; k < 3; k++) {
 				indices.push_back(surf.indices[i + k] + base);
 			}

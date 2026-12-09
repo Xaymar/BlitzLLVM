@@ -380,6 +380,9 @@ namespace bb {
 		int      lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
 		bool     painted = false;
 		bool     has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
+		// The indices are lines (pairs, AddLine) instead of triangles. The first AddTriangle or AddLine on a surface without indices decides it,
+		// and ClearSurface of the triangles makes it undecided again. Collisions, picks, normals and the physics leave line surfaces out.
+		bool     lines = false;
 		material paint;
 
 		vertex_array     vertices;

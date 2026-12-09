@@ -499,6 +499,7 @@ namespace bb::scene {
 				own->indices.reserve(original->indices.size);
 				memcpy(own->indices.data, original->indices.data, original->indices.size * sizeof(uint32_t));
 				own->indices.size = original->indices.size;
+				own->lines   = original->lines;
 				own->painted = original->painted;
 				own->paint   = original->paint;
 				bb::surface_epoch_changed();
