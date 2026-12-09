@@ -4,8 +4,8 @@
 ; Custom shaders: CreateShader and LoadShader compile bb_user_vertex and bb_user_fragment into the 3D shaders, SetEntityShader and
 ; SetBrushShader give them to what is drawn (the entity wins over the brush of a surface), and FreeShader goes back to the built-in
 ; shader. A shader that does not compile gives 0 and ShaderError$ says why. Also with order-independent transparency, which has
-; shaders of its own. Needs a window, so it is skipped without one.
-; LoadShader CreateShader ShaderError FreeShader SetEntityShader GetEntityShader SetBrushShader GetBrushShader GraphicsOrderIndependentTransparency.
+; shaders of its own. PreloadShader makes a shader's pipelines before the first draw. Needs a window, so it is skipped without one.
+; LoadShader CreateShader ShaderError FreeShader SetEntityShader GetEntityShader SetBrushShader GetBrushShader GraphicsOrderIndependentTransparency PreloadShader.
 Include "check.bb"
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
@@ -81,6 +81,24 @@ For mode = 0 To 5
 	Local pixel = ReadPixel(32, 32, BackBuffer())
 	CheckTrue "GraphicsOrderIndependentTransparency " + mode + ": the shader makes the see-through cube red", (((pixel Shr 16) And 255) > 100) And (((pixel Shr 8) And 255) < 20)
 Next
+GraphicsOrderIndependentTransparency 0
+EntityAlpha cube, 1
+
+; PreloadShader makes the versions of the pipelines before the first draw: those of the settings now, and with all those of the other
+; kinds of order-independent transparency too. What is drawn afterwards is the same.
+Local purple = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 0.0, 1.0, 1.0); }")
+PreloadShader purple
+GraphicsOrderIndependentTransparency 1
+PreloadShader purple, 1
+GraphicsOrderIndependentTransparency 0
+SetEntityShader cube, purple
+RenderWorld
+CheckS "A preloaded shader draws", Middle(), "255,0,255"
+EntityAlpha cube, 0.5
+GraphicsOrderIndependentTransparency 1
+RenderWorld
+pixel = ReadPixel(32, 32, BackBuffer())
+CheckTrue "A preloaded shader draws see-through with order-independent transparency", (((pixel Shr 16) And 255) > 100) And (((pixel Shr 8) And 255) < 20) And ((pixel And 255) > 100)
 GraphicsOrderIndependentTransparency 0
 EntityAlpha cube, 1
 

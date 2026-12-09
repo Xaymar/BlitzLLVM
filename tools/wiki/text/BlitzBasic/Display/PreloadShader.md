@@ -5,6 +5,8 @@ Compiles shaders and builds their pipelines now, instead of the first time somet
 
 `PreloadShader 0` prepares the shaders of BlitzLLVM itself that `Graphics3D` does not already make: the 3D shaders for meshes with more than one texture layer, the passes of order-independent transparency and of [AntiAlias](AntiAlias) where they are on, and the shaders that pose animated meshes on the GPU. With `all` set to 1 it also puts the shaders of the settings that are off into the shader cache (the other kinds of order-independent transparency, SMAA), so turning them on later compiles less. On Direct3D 11 the 3D shaders of settings that are off still compile when they are first used.
 
+A shader of the program ([LoadShader](LoadShader), [CreateShader](CreateShader)) prepares its versions of the 3D pipelines: for the blend modes, texture layers and the passes of order-independent transparency that the current settings use (wireframe only while it is on). With `all` set to 1 also the wireframe versions and the shaders of the other kinds of order-independent transparency. See [Custom Shaders](Custom-Shaders).
+
 ```blitzbasic
 Graphics3D 640, 480, 32, 2
 SetBuffer BackBuffer()
@@ -19,6 +21,6 @@ While Not KeyHit(1)
 Wend
 ```
 
-It blocks until it is done. With a warm shader cache (see [ShaderCacheFolder](ShaderCacheFolder)) it only loads what was compiled before, which is quick. Before `Graphics` or `Graphics3D` it does nothing. Shaders of the program itself can not be passed yet: any other value than 0 is an error.
-@param shader  0 for the shaders of BlitzLLVM.
+It blocks until it is done. With a warm shader cache (see [ShaderCacheFolder](ShaderCacheFolder)) it only loads what was compiled before, which is quick. Before `Graphics` or `Graphics3D` it does nothing. A shader that does not exist (or was freed) is an error.
+@param shader  0 for the shaders of BlitzLLVM, or a shader of the program.
 @param all  0 (the default): only what the current settings use. 1: also what the settings that are off use, into the shader cache.

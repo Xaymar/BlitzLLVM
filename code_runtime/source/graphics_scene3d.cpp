@@ -683,7 +683,7 @@ namespace bb::gfx {
 		std::string     log;
 		bb::rhi::shader made = create_user_shader_source("fragment_3d.bbs", 'f', defines, shader.code_of(), log);
 		if (!made) {
-			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (TransparencyMode):\n" + log;
+			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (GraphicsOrderIndependentTransparency):\n" + log;
 			bb_runtime_error(message.c_str());
 			made = custom_fs; // What is left is drawn with the built-in shader.
 		} else {
@@ -716,6 +716,9 @@ namespace bb::gfx {
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
 	static bb::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index)
 	{
+		if (phase != 0) {
+			index = 0; // Only the sums have a pipeline per blend mode: the other passes use one for all of them.
+		}
 		const uint64_t key   = (uint64_t(1) << 62) | (uint64_t(phase) << 8) | uint64_t(index);
 		auto           found = shader.pipelines.find(key);
 		if (found != shader.pipelines.end()) {
@@ -736,6 +739,51 @@ namespace bb::gfx {
 		}
 		shader.pipelines[key] = made;
 		return made;
+	}
+
+	// PreloadShader shader, all: the versions of the 3D pipelines that the custom shader has, made now instead of at the first draw that needs
+	// them. Those of the built-in pipelines that exist (with and without texture layers, wireframe only while it is on) and the passes of the
+	// order-independent transparency that is on. With all, also the wireframe versions and the fragment shaders of every kind of
+	// order-independent transparency, whose pipelines depend on the setting. False (with the log) if the shader does not compile.
+	bool preload_user_shader(user_shader& shader, bool all, std::string& log)
+	{
+		if (!g.layout3d) {
+			return true; // No 3D yet (Graphics, not Graphics3D): there is nothing to make versions of.
+		}
+		if (!make_user_shader(shader, log)) {
+			return false;
+		}
+		std::vector<std::pair<bb::rhi::pipeline, bool>> bases;
+		for (auto& source : layered_sources) {
+			bases.push_back({ source.first, source.second.wire });
+		}
+		for (auto const& base : bases) {
+			if (base.second && !all && !g.wireframe) {
+				continue;
+			}
+			user_pipeline_3d(shader, base.first, false);
+			user_pipeline_3d(shader, base.first, true);
+		}
+		if (oit_active()) {
+			for (int index = 0; index < 4; index++) {
+				user_oit_pipeline_3d(shader, 0, index);
+			}
+			if (oit_moments()) {
+				user_oit_pipeline_3d(shader, 1, 0);
+			}
+			if (oit_slots()) {
+				user_oit_pipeline_3d(shader, 3, 0);
+			}
+			if (oit_peel()) {
+				user_oit_pipeline_3d(shader, 5, 0);
+			}
+		}
+		if (all) {
+			for (const char* defines : { oit_wboit_defines, oit_moments_defines, oit_color_defines, "#define BB_OIT 4\n#define BB_SLOTS 4\n", "#define BB_OIT 4\n#define BB_SLOTS 8\n", oit_peel_defines }) {
+				user_fragment_3d(shader, defines);
+			}
+		}
+		return true;
 	}
 
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
@@ -4483,17 +4531,31 @@ extern "C" {
 // program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
 // layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
 // 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
-// device it does nothing. Shaders of the program (LoadShader) come with custom shaders (docs/Custom-Shaders.md).
+// device it does nothing. A shader of the program (LoadShader, CreateShader): its versions of the 3D pipelines that the current settings
+// use, and with all 1 the ones of every kind of order-independent transparency too (see preload_user_shader).
 void bb_preload_shader(int32_t shader, int32_t all)
 {
+	const bool every = (all != 0);
 	if (shader != 0) {
-		bb_runtime_error("PreloadShader: only 0 (the shaders of BlitzLLVM) can be preloaded yet.");
+		bb::gfx::user_shader* custom = bb::gfx::user_shader_of(shader);
+		if (!custom) {
+			bb_runtime_error("PreloadShader: the shader does not exist.");
+			return;
+		}
+		if (!bb::rhi::has_device()) {
+			return;
+		}
+		std::string log;
+		if (!bb::gfx::preload_user_shader(*custom, every, log)) {
+			std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
+			bb_runtime_error(message.c_str());
+			custom->alive = false;
+		}
 		return;
 	}
 	if (!bb::rhi::has_device()) {
 		return;
 	}
-	const bool every = (all != 0);
 	bb::gfx::preload_pipelines_3d(every);
 	bb::gfx::preload_oit(every);
 	bb::gfx::preload_antialias(every);
