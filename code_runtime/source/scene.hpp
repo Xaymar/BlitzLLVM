@@ -120,7 +120,7 @@ namespace bb {
 	struct skin_data;
 	struct md2_state;
 	struct anim_node;
-	struct blend_state;
+	struct blend_shape_state;
 
 	// Half precision floats (half.h), which is how vertex colors are kept and sent to the GPU.
 	constexpr uint16_t half_one = 0x3C00;
@@ -404,7 +404,7 @@ namespace bb {
 		vector3    pose_box[2] = {};
 		md2_state* pose_md2    = nullptr;
 
-		blend_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (blend_shapes.hpp).
+		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (blend_shapes.hpp).
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.

@@ -43,7 +43,7 @@ namespace bb {
 	};
 
 	// What a surface with blend shapes keeps (surface::blend).
-	struct blend_state {
+	struct blend_shape_state {
 		blend_shapes*      shapes = nullptr;
 		std::vector<float> weights; // One for each target, any number (glTF allows any), 0 for none.
 		bool               queued = false; // In the list of surfaces whose weights changed (see blend_flush).
@@ -68,7 +68,7 @@ namespace bb {
 	/** For a skin whose bind pose in the space of the model (posed_position) was just made: mixes the shapes into it. */
 	void blend_write_posed(surface& s);
 	/** A copy of the blend state of a surface for a copy of its entity, which shares the shapes. */
-	blend_state* clone_blend(blend_state const& b);
+	blend_shape_state* clone_blend(blend_shape_state const& b);
 	/** The surface is gone or has no vertices any more: its shapes go. */
 	void destroy_blend(surface& s);
 } // namespace bb
