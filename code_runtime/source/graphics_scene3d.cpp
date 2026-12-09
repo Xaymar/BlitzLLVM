@@ -2721,9 +2721,100 @@ namespace bb::gfx {
 			if (index_count != o.index_count) return index_count < o.index_count;
 			return start < o.start;
 		}
+
+		// The same in everything but the draws, which is what operator< orders by before the start (-0 and 0 are the same there too).
+		bool same_state(unit_key const& o) const
+		{
+			return opaque == o.opaque && pipeline == o.pipeline && cull == o.cull && depth_write == o.depth_write && bias == o.bias && slope == o.slope &&
+			       texture_set == o.texture_set && layer_group == o.layer_group && vertex_buffer == o.vertex_buffer && index_buffer == o.index_buffer &&
+			       index_count == o.index_count;
+		}
+
+		// A hash of what same_state compares, with -0 hashed as 0, so that units with the same state always have the same hash.
+		uint64_t state_hash() const
+		{
+			auto     mix  = [](uint64_t h, uint64_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull; };
+			auto     bits = [](float f) { return (f == 0.0f) ? uint64_t(0) : uint64_t(std::bit_cast<uint32_t>(f)); };
+			uint64_t h    = uint64_t(opaque) | (uint64_t(cull) << 8) | (uint64_t(depth_write) << 16) | (uint64_t(layer_group) << 32);
+			h             = mix(h, pipeline);
+			h             = mix(h, texture_set);
+			h             = mix(h, (bits(bias) << 32) | bits(slope));
+			h             = mix(h, vertex_buffer);
+			h             = mix(h, index_buffer);
+			h             = mix(h, index_count);
+			return h ^ (h >> 29);
+		}
 	};
 	static bb::buffer<unit_key>    group_keys;    // Kept from frame to frame, so that grouping allocates nothing once they are big enough.
 	static bb::buffer<draw_record> group_scratch;
+	static bb::buffer<uint32_t>    group_table;   // Open addressing: which distinct state is in a slot (~0 is empty), later where each state starts.
+	static bb::buffer<uint32_t>    group_first;   // Per distinct state: the first unit that has it.
+	static bb::buffer<uint32_t>    group_count;   // Per distinct state: how many units have it.
+	static bb::buffer<uint32_t>    group_state;   // Per unit: its distinct state.
+	static bb::buffer<uint32_t>    group_order;   // The distinct states in sorted order, later the units in the order they are drawn in.
+
+	// The units in the order of operator<, without sorting all of them: most share their state with many others (72 states for 1,832 units in
+	// the forest benchmark), so each distinct state is found once with a hash, only those are sorted, and the units go after them by counting,
+	// in the order they came in, which is the order of the start. That is the order a sort of all units gives, as the start breaks every tie.
+	static void group_order_units()
+	{
+		uint32_t n = group_keys.size;
+		group_order.clear();
+		group_order.reserve(n);
+		group_order.size = n;
+		if (n < 64) {
+			// Few units sort faster than the hash table is set up.
+			std::sort(group_keys.data, group_keys.data + n);
+			for (uint32_t u = 0; u < n; u++) {
+				group_order[u] = u;
+			}
+			return;
+		}
+		uint32_t slots = 64;
+		while (slots < n * 2) {
+			slots *= 2;
+		}
+		group_table.reserve(slots);
+		group_table.size = slots;
+		memset(group_table.data, 0xFF, size_t(slots) * sizeof(uint32_t));
+		group_first.clear();
+		group_count.clear();
+		group_state.reserve(n);
+		group_state.size = n;
+		for (uint32_t u = 0; u < n; u++) {
+			uint32_t slot = uint32_t(group_keys[u].state_hash()) & (slots - 1);
+			for (;;) {
+				uint32_t s = group_table[slot];
+				if (s == UINT32_MAX) {
+					s                 = group_first.size;
+					group_table[slot] = s;
+					group_first.push(u);
+					group_count.push(0);
+				} else if (!group_keys[group_first[s]].same_state(group_keys[u])) {
+					slot = (slot + 1) & (slots - 1);
+					continue;
+				}
+				group_state[u] = s;
+				group_count[s]++;
+				break;
+			}
+		}
+		uint32_t  states = group_first.size;
+		uint32_t* sorted = group_order.data; // The states are sorted in the front of group_order, before it holds the units.
+		for (uint32_t s = 0; s < states; s++) {
+			sorted[s] = s;
+		}
+		std::sort(sorted, sorted + states, [](uint32_t a, uint32_t b) { return group_keys[group_first[a]] < group_keys[group_first[b]]; });
+		uint32_t* start = group_table.data; // slots >= states, so the table has room for where each state starts.
+		uint32_t  at    = 0;
+		for (uint32_t i = 0; i < states; i++) {
+			start[sorted[i]] = at;
+			at += group_count[sorted[i]];
+		}
+		for (uint32_t u = 0; u < n; u++) {
+			group_order[start[group_state[u]]++] = u;
+		}
+	}
 
 	// What is solid does not depend on the order it is drawn in, so the draws that are the same in what the GPU has to be
 	// told are put next to each other, which makes the calls and changes of state fewer. A surface and the layers that are
@@ -2749,14 +2840,15 @@ namespace bb::gfx {
 		// The draws before the first unit (there are none: every run starts with one) stay where they are.
 		uint32_t begin = group_keys[0].start;
 		// The start breaks every tie, which makes this the same order as a stable sort by the rest.
-		std::sort(group_keys.data, group_keys.data + group_keys.size);
+		group_order_units();
 		uint32_t count = last - begin;
 		group_scratch.reserve(count);
 		memcpy(group_scratch.data, draws.data + begin, size_t(count) * sizeof(draw_record));
 		uint32_t at = begin;
 		for (uint32_t u = 0; u < group_keys.size; u++) {
-			uint32_t n = group_keys[u].end - group_keys[u].start;
-			memcpy(draws.data + at, group_scratch.data + (group_keys[u].start - begin), size_t(n) * sizeof(draw_record));
+			unit_key const& k = group_keys[group_order[u]];
+			uint32_t        n = k.end - k.start;
+			memcpy(draws.data + at, group_scratch.data + (k.start - begin), size_t(n) * sizeof(draw_record));
 			at += n;
 		}
 	}
