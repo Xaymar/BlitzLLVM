@@ -909,8 +909,9 @@ namespace bb::gfx {
 		return true;
 	}
 
-	void* read_picture_file(const char* file, size_t* size)
+	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy)
 	{
+		out = {};
 		// The pictures of a glTF file: "model.glb" is the first of them and "model.glb#2" the third.
 		std::string container;
 		int         index = 0;
@@ -918,27 +919,33 @@ namespace bb::gfx {
 			std::vector<uint8_t> bytes;
 			std::string          hint;
 			if (bb::models::gltf_image_bytes(container, index, bytes, hint)) {
-				void* copy = SDL_malloc(bytes.size());
-				if (copy) {
-					memcpy(copy, bytes.data(), bytes.size());
-					*size = bytes.size();
+				uint8_t* data = static_cast<uint8_t*>(bb_malloc(bytes.size()));
+				if (data) {
+					memcpy(data, bytes.data(), bytes.size());
+					out.data = data;
+					out.size = bytes.size();
+					out.base = data;
+					out.kind = BB_MAPPED_HEAP;
+					return true;
 				}
-				return copy;
 			}
-			return nullptr;
+			return false;
 		}
-		return SDL_LoadFile(bb_utf8_path(file), size);
+		if (!file) {
+			return false;
+		}
+		bb_native_path path(file);
+		return (copy ? bb_read_whole_file(path, &out) : bb_map_file(path, &out)) != 0;
 	}
 
 	bool load_picture(const char* file, picture& out)
 	{
-		size_t size = 0;
-		void*  data = read_picture_file(file, &size);
-		if (!data) {
+		bb_mapped_file bytes;
+		if (!read_picture_file(file, bytes, false)) {
 			return false;
 		}
-		bool done = load_picture_memory(file, data, size, out);
-		SDL_free(data);
+		bool done = load_picture_memory(file, bytes.data, bytes.size, out);
+		bb_unmap_file(&bytes);
 		return done;
 	}
 
@@ -968,20 +975,17 @@ namespace bb::gfx {
 
 	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out)
 	{
-		size_t size = 0;
-		void*  data = SDL_LoadFile(bb_utf8_path(file), &size);
-		if (!data) {
+		bb_mapped_file_scope bytes; // Mapped where it can be, see mapped_file.h.
+		if (!bytes.open(bb_native_path(file))) {
 			return 0;
 		}
-		if (!animation_possible(static_cast<const uint8_t*>(data), size)) {
-			SDL_free(data);
+		if (!animation_possible(bytes.data(), bytes.size())) {
 			return 0;
 		}
-		SDL_IOStream* io = SDL_IOFromConstMem(data, size);
+		SDL_IOStream* io = SDL_IOFromConstMem(bytes.data(), bytes.size());
 		open_codec_libraries();
 		const char*    dot = strrchr(file, '.');
 		IMG_Animation* anim = io ? IMG_LoadAnimationTyped_IO(io, true, dot ? dot + 1 : nullptr) : nullptr;
-		SDL_free(data);
 		if (!anim) {
 			report_missing_codec(file);
 			return 0;

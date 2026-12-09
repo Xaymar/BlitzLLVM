@@ -766,8 +766,7 @@ namespace bb::gfx {
 		}
 
 		struct texture_job : load_job {
-			void*             data  = nullptr;
-			size_t            size  = 0;
+			bb_mapped_file    file  = {};
 			std::string       name;
 			int               flags = 0;
 			bool              block_ok[7] = {};
@@ -776,7 +775,7 @@ namespace bb::gfx {
 
 			~texture_job() override
 			{
-				SDL_free(data);
+				bb_unmap_file(&file);
 				free_picture(out.source);
 				if (out.rgba) {
 					SDL_DestroySurface(out.rgba);
@@ -787,11 +786,10 @@ namespace bb::gfx {
 			void run() override
 			{
 				picture source;
-				if (!load_picture_memory(name.c_str(), data, size, source)) {
+				if (!load_picture_memory(name.c_str(), file.data, file.size, source)) {
 					return;
 				}
-				SDL_free(data);
-				data = nullptr;
+				bb_unmap_file(&file);
 				ok   = prepare_texture(source, flags, true, block_ok[int(source.block)], ten_ok, out);
 				free_picture(source);
 			}
@@ -1010,15 +1008,13 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 	if (async_loading() && active() && !(flags & 128)) {
 		// The file is read now, so it can be deleted or replaced right after, and so a missing file or one that is no picture
 		// gives 0 as ever. The decoding is what goes on another thread.
-		size_t size = 0;
-		void*  data = read_picture_file(file, &size);
-		if (!data) {
+		bb_mapped_file bytes;
+		if (!read_picture_file(file, bytes, true)) {
 			return 0;
 		}
-		if (picture_recognized(static_cast<const uint8_t*>(data), size)) {
+		if (picture_recognized(bytes.data, bytes.size)) {
 			texture_job* job = new texture_job();
-			job->data        = data;
-			job->size        = size;
+			job->file        = bytes;
 			job->name        = file;
 			job->flags       = flags;
 			memcpy(job->block_ok, async_block_support(), sizeof(job->block_ok));
@@ -1031,7 +1027,7 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 			async_submit(job);
 			return add_texture(entry);
 		}
-		SDL_free(data);
+		bb_unmap_file(&bytes);
 	}
 
 	picture source;

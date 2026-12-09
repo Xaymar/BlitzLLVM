@@ -430,6 +430,12 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			add_test(NAME "${_PREFIX}-run-${_NAME}-legacy" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
 			set_tests_properties("${_PREFIX}-run-${_NAME}-legacy" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=1;${_BACKEND};BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
 		endif()
+		if(_NAME MATCHES "^(audio|blitz3d_world|blitz3d_md2_pose|blitz3d_3ds|blitz3d_directx_models|blitz3d_gltf|blitz3d_animation|blitz3d_b3d_limits|blitz3d_animated_pictures|blitz3d_textures|graphics_formats|graphics_dds)$")
+			# Again with every file that is not empty read through a memory mapping (the files of the tests are smaller than the size from
+			# which the loaders map them), which has to give the same results.
+			add_test(NAME "${_PREFIX}-run-${_NAME}-mapped" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+			set_tests_properties("${_PREFIX}-run-${_NAME}-mapped" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=1;BLITZLLVM_TEST_MAP_SMALL_FILES=1;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
+		endif()
 		if(BLITZ_TEST_GPU AND UNIX AND NOT APPLE AND _NAME MATCHES "^(plusgui_scale_pixels|plusgui_pixels|plusgui_windows_pixels|plusgui_canvas_pixels|input_pixels|input_pointer_pixels|graphics_presenters_pixels)$")
 			# Again with the windows on the thread of the window system (what Windows does by default, so that a window that is dragged does not
 			# stop the program), which has to give the same pictures.
@@ -954,5 +960,9 @@ if(_KNOWN_FAILURES)
 			set(_LABELS)
 		endif()
 		set_tests_properties("${_TEST}" PROPERTIES ${_PROPERTY} TRUE LABELS "${_LABELS};pending")
+		if(TEST "${_TEST}-mapped")
+			# The same program again with every file mapped fails for the same reason.
+			set_tests_properties("${_TEST}-mapped" PROPERTIES ${_PROPERTY} TRUE LABELS "${_LABELS};pending")
+		endif()
 	endforeach()
 endif()

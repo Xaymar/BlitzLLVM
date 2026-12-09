@@ -6,9 +6,10 @@
 Builds benchmarks/loading_meshes.bb, makes the models it loads, and runs it once with blocking loads and once with loading on
 other threads (BlitzLLVM only), a few times each, and prints the median of every step.
 
-    python3 benchmarks/loading_meshes.py [--meshes N] [--triangles N] [--work N] [--runs N] [common options, see --help]
+    python3 benchmarks/loading_meshes.py [--meshes N] [--triangles N] [--work N] [--runs N] [--unmapped] [common options, see --help]
 
-The models are grids of triangles with heights from a fixed generator, the same on every run. With the original Blitz3D only the blocking run is made. Without a display it runs under xvfb-run, which
+The models are grids of triangles with heights from a fixed generator, the same on every run. --unmapped adds a blocking run with
+BLITZLLVM_MAPPED_FILES=0, which reads every file into memory instead of mapping it (BlitzLLVM only). With the original Blitz3D only the blocking run is made. Without a display it runs under xvfb-run, which
 with Mesa means llvmpipe.
 """
 import os
@@ -53,6 +54,7 @@ def main():
     p.add_argument("--triangles", type=int, default=50000, help="triangles in every model")
     p.add_argument("--work", type=int, default=0, help="iterations of work between loading and using, 5000000 is a few ms")
     p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--unmapped", action="store_true", help="add a blocking run that reads the files instead of mapping them (BlitzLLVM only)")
     args = runner.parse()
     if args.quick:
         args.meshes, args.runs = 4, 1
@@ -62,10 +64,15 @@ def main():
         program = runner.build(directory)
         print("%d models of %d triangles, %d runs each, %s" % (args.meshes, args.triangles, args.runs, runner.version or "unknown compiler"))
         print("%-10s %10s %10s %10s %10s %10s" % ("mode", "load ms", "work ms", "build ms", "use ms", "total ms"))
-        for mode in (["blocking", "async"] if runner.llvm else ["blocking"]):
+        modes = ["blocking", "async"] if runner.llvm else ["blocking"]
+        if runner.llvm and args.unmapped:
+            modes.insert(1, "unmapped")
+        for mode in modes:
             results = []
             for run in range(args.runs + 1):
-                values = runner.execute(program, directory, dict(BENCH_MESHES=args.meshes, BENCH_WORK=args.work, BENCH_DIR=directory, BENCH_ASYNC=1 if mode == "async" else 0))
+                env = dict(BENCH_MESHES=args.meshes, BENCH_WORK=args.work, BENCH_DIR=directory, BENCH_ASYNC=1 if mode == "async" else 0,
+                           BLITZLLVM_MAPPED_FILES=0 if mode == "unmapped" else 1)
+                values = runner.execute(program, directory, env)
                 if run == 0:
                     continue  # The first run warms the file cache.
                 results.append(dict(values))

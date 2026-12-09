@@ -27,6 +27,7 @@
 #include <SDL3_mixer/SDL_mixer.h>
 
 #include "path.h"
+#include "mapped_file.h"
 #include "handle_check.h"
 #include "environment.h"
 #include "sound_effects.h"
@@ -380,6 +381,37 @@ static void bb_channel_release(int32_t slot)
 	memset(channel, 0, sizeof(*channel));
 }
 
+// The path of the file, which MIX_LoadAudio gives the decoders (WavPack and AU find files that belong to it next to it). SDL_mixer only
+// has its name in a header of its own (MIX_PROP_AUDIO_LOAD_PATH_STRING in SDL_mixer_internal.h).
+#define BB_MIX_LOAD_PATH "SDL_mixer.audio.load.path"
+
+// MIX_LoadAudio, but the decoder reads the file where it is mapped (see mapped_file.h) instead of through buffered reads. SDL_mixer
+// keeps a copy of what it needs (the decoded samples, or the file), so the mapping is closed again right after.
+static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path)
+{
+	bb_mapped_file file;
+	char*          native = bb_path(path);
+	int32_t        opened = bb_map_file(native, &file);
+	bb_free(native);
+	if (!opened) {
+		return NULL;
+	}
+	MIX_Audio*    audio = NULL;
+	SDL_IOStream* io    = SDL_IOFromConstMem(file.data, file.size);
+	if (io) {
+		SDL_PropertiesID props = SDL_CreateProperties();
+		SDL_SetPointerProperty(props, MIX_PROP_AUDIO_LOAD_PREFERRED_MIXER_POINTER, bb_audio.mixer);
+		SDL_SetStringProperty(props, BB_MIX_LOAD_PATH, utf8_path);
+		SDL_SetPointerProperty(props, MIX_PROP_AUDIO_LOAD_IOSTREAM_POINTER, io);
+		SDL_SetBooleanProperty(props, MIX_PROP_AUDIO_LOAD_PREDECODE_BOOLEAN, true);
+		SDL_SetBooleanProperty(props, MIX_PROP_AUDIO_LOAD_CLOSEIO_BOOLEAN, true);
+		audio = MIX_LoadAudioWithProperties(props);
+		SDL_DestroyProperties(props);
+	}
+	bb_unmap_file(&file);
+	return audio;
+}
+
 static int32_t bb_load(const char* path, int is_3d)
 {
 	if (!path) {
@@ -394,7 +426,7 @@ static int32_t bb_load(const char* path, int is_3d)
 	sound.is_3d  = is_3d;
 
 	if (bb_audio_ready()) {
-		sound.audio = MIX_LoadAudio(bb_audio.mixer, real, true);
+		sound.audio = bb_load_audio_mapped(path, real);
 		if (!sound.audio) {
 			if (SDL_GetPathInfo(real, NULL)) {
 				bb_report_missing_audio_codec(real); // Only for files that are there, so that a missing library is what is reported.
