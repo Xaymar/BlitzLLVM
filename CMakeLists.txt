@@ -163,7 +163,7 @@ add_subdirectory("code_compiler")
 add_subdirectory("code/tools")
 add_subdirectory("code/format")
 add_subdirectory("code/tidy")
-add_subdirectory("code_lsp")
+add_subdirectory("code/lsp")
 add_subdirectory("code_recompiler")
 
 # The HTML help (docs/Help.md): <prefix>/help in a plain install (the zips), <prefix>/share/doc/blitzllvm/help in the

@@ -132,7 +132,7 @@ exist. Nothing in `compat/` is part of the first change.
 
 * **Compiler** (`code_compiler/source/parser_declarations.cpp`, `main.cpp`): the form check, the search list, `-I` and
   `--include-dir`, and the error message. `blitz-tidy` uses the same parser and gets it for free.
-* **Language server** (`code_lsp`): `document::includes()` and the include graph resolve `<...>` through the same
+* **Language server** (`code/lsp`): `document::includes()` and the include graph resolve `<...>` through the same
   search list (`find_data("BLITZLLVM_INCLUDE", "include", true)`, already used for `userlibs`), so hover and
   go-to-definition open the shipped file. Completion inside `Include "<` lists the shipped files.
 * **VS Code**: a `blitz.includeDirectories` setting passed as `-I` to `blitzcc` and to the language server.
