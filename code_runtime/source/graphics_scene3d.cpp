@@ -5288,7 +5288,6 @@ namespace bb::gfx {
 			}
 			growth = fmaxf(growth, sqrtf(norm));
 		}
-		clips = clips && bb_env_bool("BLITZLLVM_TRIANGLE_CLIP", true);
 		if (scenes.size + count + 1 > max_scenes) {
 			flush();
 		}
