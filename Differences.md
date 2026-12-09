@@ -92,6 +92,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [CameraFogMode](CameraFogMode#differences) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">: Mode 2 is an extension of BlitzLLVM; the original only knows 0 and 1, and a program that uses 2 does not behave the same with the original Blitz3D.
 * [CanvasBuffer](CanvasBuffer#differences) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">: The buffer has 32 bits of color (RGBA8) whatever depth `Graphics` has, and it is drawn to by the same renderer as the back buffer: `Cls`, the 2D commands, `RenderWorld`, `CopyRect`, `ReadPixel` and `LockBuffer` work in it the same way.
 * [CaptureAudioScene](CaptureAudioScene#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: What the scene held before is forgotten.
+* [CaptureRestPose](CaptureRestPose#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [ChannelBus](ChannelBus#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A channel that is over is ignored.
 * [ChannelDoppler](ChannelDoppler#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A channel that is over is ignored.
 * [ChannelPan](ChannelPan#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: Panning is done by turning down the opposite speaker, so the sound does not get louder when it is panned to one side.
@@ -122,6 +123,8 @@ Commands that differ from the original or are not finished, with the first of th
 * [CountHostAddresses](CountHostAddresses#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original, which only knows IPv4 ([CountHostIPs](CountHostIPs)).
 * [CountHostIPs](CountHostIPs#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: Only IPv4 addresses are counted, use [CountHostAddresses](CountHostAddresses) for IPv6 too.
 * [CountRefreshRates](CountRefreshRates#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A display number that does not exist gives 0 (an empty text for the name) instead of stopping the program, because a display can be unplugged while the program runs.
+* [CreateAnimMesh](CreateAnimMesh#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [CreateBone](CreateBone#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [CreateButton](CreateButton#differences) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">: Buttons are drawn in the look of the program, not with the controls of the operating system.
 * [CreateCanvas](CreateCanvas#differences) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">: Canvases are drawn by the same renderer as the rest of the interface, so nothing needs DirectX.
 * [CreateComboBox](CreateComboBox#differences) <img class="product" src="media/bp-20x14.png" alt="BlitzPlus" title="BlitzPlus" width="20" height="14">: The user cannot type into it, only pick from the list.
@@ -217,6 +220,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetBrushDepthBias](GetBrushDepthBias#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushDepthTest](GetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushDepthWrite](GetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetBrushFill](GetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetBrushTexture](GetBrushTexture#differences) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">: A layer without a texture gives 0.
 * [GetCameraChannels](GetCameraChannels#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetCameraClsDepth](GetCameraClsDepth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
@@ -231,6 +235,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [GetEntityDepthBias](GetEntityDepthBias#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityDepthTest](GetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetEntityDepthWrite](GetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [GetEntityFill](GetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [GetFontFallback](GetFontFallback#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A BlitzLLVM extension, the originals don't have it.
 * [GetHostAddress](GetHostAddress#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call of [CountHostAddresses](CountHostAddresses) the addresses of this computer are used.
 * [GetJoy](GetJoy#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: Up to 32 buttons per joystick are supported, and a joystick with more reports only the first 32.
@@ -535,6 +540,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetBrushDepthBias](SetBrushDepthBias#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushDepthTest](SetBrushDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBrushDepthWrite](SetBrushDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetBrushFill](SetBrushFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetBuffer](SetBuffer#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A debug build (`-d`) stops with an error when the buffer is the `TextureBuffer` of a texture that was not made with flag 4096 (render target), see CreateTexture.
 * [SetCameraChannels](SetCameraChannels#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetCameraClsDepth](SetCameraClsDepth#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
@@ -549,6 +555,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [SetEntityDepthBias](SetEntityDepthBias#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityDepthTest](SetEntityDepthTest#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetEntityDepthWrite](SetEntityDepthWrite#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
+* [SetEntityFill](SetEntityFill#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [SetFalloff](SetFalloff#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Without a call the default is `0`, or what the environment variable `BLITZLLVM_VOLUME_FALLOFF` says, see [Environment variables](Environment-Variables).
 * [SetFont](SetFont#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: A font that does not exist stops the program with an error message.
 * [SetFontFallback](SetFontFallback#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: A BlitzLLVM extension, the originals don't have it.
@@ -621,6 +628,7 @@ Commands that differ from the original or are not finished, with the first of th
 * [UShort](UShort#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the originals, which have no integers of other sizes.
 * [VertexTexCoords](VertexTexCoords#differences) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">: `w` is ignored.
 * [VertexW](VertexW#differences) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">: The value is not stored: this always returns 1.
+* [VertexWeight](VertexWeight#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: Not in the original.
 * [VKeyDown](VKeyDown#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: This is a BlitzLLVM extension: the original has no such command.
 * [VKeyHit](VKeyHit#differences) <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14">: This is a BlitzLLVM extension: the original has no such command.
 * [VWait](VWait#differences) <img class="product" src="media/bb-20x14.png" alt="BlitzBasic" title="BlitzBasic" width="20" height="14">: There is no vertical blank to wait for, so VWait waits 16 milliseconds for each frame (60 frames per second).

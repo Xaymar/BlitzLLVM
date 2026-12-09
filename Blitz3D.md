@@ -9,13 +9,13 @@ Commands for the 3D world. They need a 3D graphics mode (`Graphics3D`).
 Back to [Home](Home) or the [Command Index](Command-Index).
 
 * [3D Sound](Blitz3D-3D-Sound) (30): Sound listeners and sounds emitted from entities.
-* [Animation](Blitz3D-Animation) (24): Bone, vertex, blend shape and MD2 animation.
+* [Animation](Blitz3D-Animation) (28): Bone, vertex, blend shape and MD2 animation.
 * [BSP](Blitz3D-BSP) (4): Quake 3 BSP levels.
-* [Brushes](Blitz3D-Brushes) (26): Reusable material settings applied to meshes, surfaces and entities.
+* [Brushes](Blitz3D-Brushes) (28): Reusable material settings applied to meshes, surfaces and entities.
 * [Cameras](Blitz3D-Cameras) (38): Camera range, viewport, fog and projection.
 * [Collisions](Blitz3D-Collisions) (19): Collision types, responses and results.
 * [Display](Blitz3D-Display) (9): Opening 3D modes and querying driver capabilities.
-* [Entities](Blitz3D-Entities) (62): Creating, moving, scaling and querying entities.
+* [Entities](Blitz3D-Entities) (64): Creating, moving, scaling and querying entities.
 * [Lights](Blitz3D-Lights) (5): Light types, color, range and cone angles.
 * [Meshes](Blitz3D-Meshes) (23): Creating, loading, transforming and querying meshes.
 * [Physics](Blitz3D-Physics) (124): Rigid bodies in physics worlds: shapes, forces, velocities and the solver.

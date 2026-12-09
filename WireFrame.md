@@ -21,7 +21,7 @@ WireFrame:Void enable:Int32
 
 ## Description
 
-Switches between solid drawing and wireframe drawing, where only the edges of the triangles are shown. It is handy to look at how a mesh is built. It affects everything that is drawn afterwards, until it is switched off again.
+Switches between solid drawing and wireframe drawing, where only the edges of the triangles are shown. It is handy to look at how a mesh is built. It affects everything that is drawn afterwards, until it is switched off again. For single entities or surfaces, use [SetEntityFill](SetEntityFill) or [SetBrushFill](SetBrushFill) instead; WireFrame 1 wins over them.
 
 ## Differences
 
