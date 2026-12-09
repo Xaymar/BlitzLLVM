@@ -1954,6 +1954,22 @@ namespace bb::gfx {
 	// What a compare of two float4 gives: -1 in the lanes where it is true, 0 where it is not.
 	typedef int int4 __attribute__((vector_size(16)));
 
+	// The planes of the view by component (see plane_lanes); the two lanes after the 6 planes are 0 and never looked at.
+	static plane_lanes planes_by_lane(const vector4* planes)
+	{
+		plane_lanes l;
+		for (int half = 0; half < 2; half++) {
+			for (int lane = 0; lane < 4; lane++) {
+				int plane         = half * 4 + lane;
+				l.x[half][lane]   = (plane < 6) ? planes[plane][0] : 0.0f;
+				l.y[half][lane]   = (plane < 6) ? planes[plane][1] : 0.0f;
+				l.z[half][lane]   = (plane < 6) ? planes[plane][2] : 0.0f;
+				l.w[half][lane]   = (plane < 6) ? planes[plane][3] : 0.0f;
+			}
+		}
+		return l;
+	}
+
 	// Whether the box around a mesh, which m moves to the world, is completely outside of what the camera sees, so that
 	// drawing it could not change a pixel. Planes are made when they are drawn, so they are always drawn.
 	//
@@ -1995,20 +2011,21 @@ namespace bb::gfx {
 	}
 
 	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
-	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats.
-	static bool sphere_outside_view(bb::cull_record const& r, vector3 const& origin, const vector4* planes, float camera_growth)
+	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats. All 6
+	// planes are tested at once, with the planes by component (the same operations in the same order as one plane at a time).
+	static bool sphere_outside_view(bb::cull_record const& r, vector3 const& origin, plane_lanes const& planes, float camera_growth)
 	{
+		using blitzllvm::float4;
+		using blitzllvm::simd::splat;
 		vector3 center;
 		for (int row = 0; row < 3; row++) {
 			center[row] = float(double(r.center[row]) - double(origin[row]));
 		}
-		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p = planes[plane];
-			if (p[0] * center[0] + p[1] * center[1] + p[2] * center[2] + p[3] < -((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f)) {
-				return true;
-			}
-		}
-		return false;
+		const float4 x = splat(center[0]), y = splat(center[1]), z = splat(center[2]);
+		const float4 limit  = splat(-((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f));
+		const int4   first  = (planes.x[0] * x + planes.y[0] * y + planes.z[0] * z + planes.w[0]) < limit;
+		const int4   second = (planes.x[1] * x + planes.y[1] * y + planes.z[1] * z + planes.w[1]) < limit;
+		return (first[0] | first[1] | first[2] | first[3] | second[0] | second[1]) != 0;
 	}
 
 	// Remembers the sphere around a mesh for as long as it stays where it is and its vertices do not change. Anything that
@@ -2068,7 +2085,7 @@ namespace bb::gfx {
 	static bool mesh_skippable(int handle, bb::entity&, void* user)
 	{
 		mesh_collector* c = static_cast<mesh_collector*>(user);
-		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, c->planes, c->camera_growth);
+		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, *c->lanes, c->camera_growth);
 	}
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
@@ -2090,7 +2107,7 @@ namespace bb::gfx {
 		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_floats).
 		bb::cull_record& record = bb::cull_record_of(handle);
 		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0)
-			&& sphere_outside_view(record, *c->origin, c->planes, c->camera_growth)) {
+			&& sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
 			return;
 		}
 		matrix4x4 m = bb::world_matrix(handle);
@@ -4283,7 +4300,8 @@ namespace bb::gfx {
 				camera_norm += current_camera[i] * current_camera[i];
 			}
 		}
-		mesh_collector collector = { &list, &view, &current_origin, have_planes ? planes : nullptr, fmaxf(1.0f, sqrtf(camera_norm)) };
+		plane_lanes    lanes     = planes_by_lane(planes);
+		mesh_collector collector = { &list, &view, &current_origin, have_planes ? planes : nullptr, &lanes, fmaxf(1.0f, sqrtf(camera_norm)) };
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
