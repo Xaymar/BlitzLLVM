@@ -837,14 +837,12 @@ namespace bb::gfx {
 			gl::BindVertexArray(glc.vaos[vao]);
 			bool scene3d = bb::rhi::reads_vertex3d(pipeline->desc.vertices);
 			if ((vao != 0) && ((glc.vao_vertices[vao] != glc.vertex_buffer) || (scene3d && (glc.vao_second != glc.vertex_second)))) {
-				gl::BindVertexBuffer(0, glc.vertex_buffer, 0, scene3d ? GLsizei(sizeof(bb::vertex3d)) : GLsizei(sizeof(vertex)));
+				const GLsizei stride = (pipeline->desc.vertices == bb::rhi::vertex_layout::scene3d_lines) ? GLsizei(sizeof(bb::vertex3d_wide)) : GLsizei(sizeof(bb::vertex3d));
+				gl::BindVertexBuffer(0, glc.vertex_buffer, 0, scene3d ? stride : GLsizei(sizeof(vertex)));
 				if (scene3d) { // The second set of texture coordinates: the block of the surface, or the first set.
 					uint64_t second = glc.vertex_second;
-					gl::BindVertexBuffer(1, glc.vertex_buffer, GLintptr(second ? second : offsetof(bb::vertex3d, u)), second ? GLsizei(sizeof(bb::vertex3d_second)) : GLsizei(sizeof(bb::vertex3d)));
+					gl::BindVertexBuffer(1, glc.vertex_buffer, GLintptr(second ? second : offsetof(bb::vertex3d, u)), second ? GLsizei(sizeof(bb::vertex3d_second)) : stride);
 					glc.vao_second = second;
-				}
-				if (pipeline->desc.vertices == bb::rhi::vertex_layout::scene3d_lines) { // The position two vertices on (shaders/vertex_3d.bbs, BB_WIDE_LINES).
-					gl::BindVertexBuffer(2, glc.vertex_buffer, GLintptr(2 * sizeof(bb::vertex3d)), GLsizei(sizeof(bb::vertex3d)));
 				}
 				glc.vao_vertices[vao] = glc.vertex_buffer;
 			}
@@ -2408,9 +2406,10 @@ namespace bb::rhi::opengl {
 			attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(bb::vertex3d, stored_color));
 			attribute(4, 2, GL_FLOAT, false, 0);
 			gl::VertexAttribBinding(4, 1); // The second set has a buffer binding of its own, see prepare_draw.
-			if (layout == vertex_layout::scene3d_lines) {
-				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d, x));
-				gl::VertexAttribBinding(5, 2); // The position two vertices on, see prepare_draw.
+			if (layout == vertex_layout::scene3d_lines) { // The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
+				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, previous));
+				attribute(6, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, next));
+				attribute(7, 1, GL_FLOAT, false, offsetof(bb::vertex3d, w));
 			}
 		}
 		gl::BindVertexArray(glc.vaos[0]);

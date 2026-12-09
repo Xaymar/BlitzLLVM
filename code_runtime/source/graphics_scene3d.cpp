@@ -437,11 +437,11 @@ namespace bb::gfx {
 		return gpu;
 	}
 
-	// The lines of a surface of lines (AddLine) as quads, for SetEntityLineWidth above 1: each line is six vertices, its first end twice, its
-	// second end twice and its first end twice again, of which four are drawn (two triangles). The vertex shader of wide lines
-	// (BB_WIDE_LINES) reads the position two vertices on as the other end, and moves each vertex to the side by half the width: the first of
-	// each pair one way, the second the other (by the number of the vertex, which is why these buffers have no base vertex). They are made
-	// again when the surface's buffers were filled with other vertices since (gpu is what upload_surface gave for it), null without lines.
+	// The lines of a surface of lines (AddLine) as quads, for SetEntityLineWidth above 1: each point is two corners (bb::vertex3d_wide) and
+	// each line two triangles between the corners of its ends. The vertex shader of wide lines (BB_WIDE_LINES) moves each corner to the side
+	// by half the width, the first of each pair one way and the second the other (by the number of the vertex, which is why these buffers
+	// have no base vertex). They are made again when the surface's buffers were filled with other vertices since (gpu is what upload_surface
+	// gave for it), null without lines.
 	static surface_gpu::wide_lines* wide_shape(bb::surface const& s, surface_gpu* gpu)
 	{
 		surface_gpu::wide_lines* wide = gpu->wide;
@@ -454,26 +454,100 @@ namespace bb::gfx {
 		}
 		release_wide(gpu);
 		wide = gpu->wide = new surface_gpu::wide_lines();
-		const uint32_t count  = lines * 6;
-		const bool     second = s.has_second;
-		rhi::create_buffer(wide->vertices, vertex_buffer_size(count, second, wide->second_offset), rhi::vertex_data, rhi::memory::mesh);
-		rhi::create_buffer(wide->indices, uint64_t(count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
-		bb::vertex3d*        vertices = static_cast<bb::vertex3d*>(wide->vertices.mapped);
-		bb::vertex3d_second* seconds  = second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
-		uint32_t*            indices  = static_cast<uint32_t*>(wide->indices.mapped);
-		static const uint8_t ends[6]  = { 0, 0, 1, 1, 0, 0 };
-		static const uint8_t quad[6]  = { 0, 1, 2, 0, 2, 3 };
-		for (uint32_t line = 0; line < lines; line++) {
-			for (uint32_t k = 0; k < 6; k++) {
-				const uint32_t from          = s.indices.data[line * 2 + ends[k]];
-				vertices[line * 6 + k]       = s.vertices.data[from];
-				if (seconds) {
-					seconds[line * 6 + k] = s.second.data[from];
-				}
-				indices[line * 6 + k] = line * 6 + quad[k];
+
+		// Each point is drawn with two corners, one to each side (bb::vertex3d_wide): a point that two lines share has one pair, which both
+		// lines draw with, so that they meet in a miter (BB_WIDE_LINES in shaders/vertex_3d.bbs). An end that more lines share can't be
+		// joined like that: each of them has a pair of its own there.
+		const uint32_t*       index = s.indices.data;
+		const uint32_t        none  = 0xFFFFFFFFu;
+		std::vector<uint32_t> uses(s.vertices.size, 0), first(s.vertices.size, none), second_line(s.vertices.size, none), pair(s.vertices.size, none);
+		for (uint32_t i = 0; i < lines * 2; i++) {
+			const uint32_t v = index[i];
+			uses[v]++;
+			if (first[v] == none) {
+				first[v] = i / 2;
+			} else if (second_line[v] == none) {
+				second_line[v] = i / 2;
 			}
 		}
-		wide->index_count    = count;
+		uint32_t count = 0;
+		for (uint32_t v = 0; v < s.vertices.size; v++) {
+			if ((uses[v] == 1) || (uses[v] == 2)) {
+				pair[v] = count;
+				count += 2;
+			}
+		}
+		std::vector<uint32_t> own_pairs(size_t(lines) * 2, none); // The pairs of the ends that more than two lines share.
+		for (uint32_t i = 0; i < lines * 2; i++) {
+			if (uses[index[i]] > 2) {
+				own_pairs[i] = count;
+				count += 2;
+			}
+		}
+
+		const bool has_second = s.has_second;
+		uint64_t   main_size  = uint64_t(count) * sizeof(bb::vertex3d_wide);
+		wide->second_offset   = has_second ? (main_size + bb::vertex_alignment - 1) / bb::vertex_alignment * bb::vertex_alignment : 0;
+		rhi::create_buffer(wide->vertices, has_second ? wide->second_offset + uint64_t(count) * sizeof(bb::vertex3d_second) : main_size, rhi::vertex_data, rhi::memory::mesh);
+		rhi::create_buffer(wide->indices, uint64_t(lines) * 6 * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+		bb::vertex3d_wide*   vertices = static_cast<bb::vertex3d_wide*>(wide->vertices.mapped);
+		bb::vertex3d_second* seconds  = has_second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
+		uint32_t*            indices  = static_cast<uint32_t*>(wide->indices.mapped);
+
+		auto far_end = [&](uint32_t line, uint32_t v) { return (index[line * 2] == v) ? index[line * 2 + 1] : index[line * 2]; };
+		auto put     = [&](uint32_t at, uint32_t v, uint32_t previous, uint32_t next, float join) {
+			bb::vertex3d const& p = s.vertices.data[previous];
+			bb::vertex3d const& n = s.vertices.data[next];
+			for (uint32_t k = 0; k < 2; k++) {
+				bb::vertex3d_wide& out = vertices[at + k];
+				out.vertex             = s.vertices.data[v];
+				out.vertex.w           = join;
+				out.previous[0] = p.x, out.previous[1] = p.y, out.previous[2] = p.z;
+				out.next[0] = n.x, out.next[1] = n.y, out.next[2] = n.z;
+				if (seconds) {
+					seconds[at + k] = s.second.data[v];
+				}
+			}
+		};
+
+		for (uint32_t v = 0; v < s.vertices.size; v++) {
+			if (pair[v] == none) {
+				continue;
+			}
+			if ((uses[v] == 2) && (second_line[v] != first[v])) {
+				put(pair[v], v, far_end(first[v], v), far_end(second_line[v], v), 1.0f);
+			} else {
+				put(pair[v], v, v, far_end(first[v], v), 0.0f);
+			}
+		}
+		for (uint32_t i = 0; i < lines * 2; i++) {
+			if (own_pairs[i] != none) {
+				put(own_pairs[i], index[i], index[i], far_end(i / 2, index[i]), 2.0f);
+			}
+		}
+
+		// The quad of each line, from the corners of its ends. The second corner of a pair (side 1) is to the left of the way to next, or
+		// for a miter, of the way from previous through the point to next: which of them is to the left of this line depends on whether the
+		// line goes to next or comes from previous there.
+		for (uint32_t line = 0; line < lines; line++) {
+			uint32_t corners[2][2]; // [end][left, right] of the way from the first end to the second.
+			for (uint32_t e = 0; e < 2; e++) {
+				const uint32_t v      = index[line * 2 + e];
+				const bool     miter  = (uses[v] == 2) && (second_line[v] != first[v]);
+				const uint32_t at     = (own_pairs[line * 2 + e] != none) ? own_pairs[line * 2 + e] : pair[v];
+				// Whether the second corner of the pair is to the left of the way from the first end to the second.
+				bool left = (e == 0);
+				if (miter) {
+					left = (e == 0) ? (second_line[v] == line) : (first[v] == line);
+				}
+				corners[e][0] = left ? at + 1 : at;
+				corners[e][1] = left ? at : at + 1;
+			}
+			uint32_t* out = indices + line * 6;
+			out[0] = corners[0][0], out[1] = corners[0][1], out[2] = corners[1][1];
+			out[3] = corners[0][0], out[4] = corners[1][1], out[5] = corners[1][0];
+		}
+		wide->index_count    = lines * 6;
 		wide->geometry       = gpu->uploaded_geometry;
 		wide->vertex_version = gpu->uploaded_vertex_version;
 		return wide;

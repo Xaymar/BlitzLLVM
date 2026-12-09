@@ -252,6 +252,17 @@ namespace bb {
 	static_assert(sizeof(vertex3d_second) == 16 && (vertex_alignment % sizeof(vertex3d_second)) == 0, "The second set has to stay within a cache line.");
 	using second_array = buffer<vertex3d_second, vertex_alignment>;
 
+	/** A vertex of the buffer of wide lines (wide_shape in graphics_scene3d.cpp, rhi::vertex_layout::scene3d_lines): one of the two
+	 * corners that a point of the lines is drawn with (BB_WIDE_LINES in shaders/vertex_3d.bbs). vertex.w says how it joins: 0 an end that no
+	 * other line shares (next is the other end), 1 a point that two lines share (previous and next are their other ends, and both lines
+	 * draw with these corners), 2 an end that more lines share (next is the other end; each line goes on by half its width there). */
+	struct vertex3d_wide {
+		vertex3d vertex;
+		float    previous[3];
+		float    next[3];
+	};
+	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
+
 	// The vertices of a surface, in an array that starts at vertex_alignment.
 	using vertex_array = buffer<vertex3d, vertex_alignment>;
 
