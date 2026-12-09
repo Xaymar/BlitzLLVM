@@ -2577,7 +2577,9 @@ Function Test_preload_shader_pixels()
 		; The kinds of order-independent transparency that are off.
 		CheckTrue "All 1 compiles the settings that are off too", everything > preloaded
 	Else
-		CheckTrue "OpenGL keeps nothing", everything = 0
+		; As many checks as the other branch, so that the part prints the same count on every renderer (blitz3d_rendering_pixels.out).
+		CheckTrue "OpenGL keeps nothing after PreloadShader 0", preloaded = 0
+		CheckTrue "OpenGL keeps nothing after All 1", everything = 0
 	EndIf
 
 	; A cube with a red first texture and a green second one added to it is yellow, fullbright.
