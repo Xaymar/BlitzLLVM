@@ -1951,39 +1951,47 @@ namespace bb::gfx {
 		return (alpha * look.color.w < 0.999f) || (blend != 1) || see_through || vertex_alpha;
 	}
 
-	// Whether the eight corners of a box (relative to the camera) are all on the outside of one of the planes of the view.
-	static bool corners_outside_view(vector3 const* corners, const vector4* planes)
-	{
-		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p       = planes[plane];
-			bool           outside = true;
-			for (int corner = 0; corner < 8 && outside; corner++) {
-				// A bit of room, so that what only touches the edge of the view is still drawn.
-				outside = p[0] * corners[corner][0] + p[1] * corners[corner][1] + p[2] * corners[corner][2] + p[3] < -0.01f;
-			}
-			if (outside) {
-				return true;
-			}
-		}
-		return false;
-	}
+	// What a compare of two float4 gives: -1 in the lanes where it is true, 0 where it is not.
+	typedef int int4 __attribute__((vector_size(16)));
 
 	// Whether the box around a mesh, which m moves to the world, is completely outside of what the camera sees, so that
 	// drawing it could not change a pixel. Planes are made when they are drawn, so they are always drawn.
+	//
+	// The 8 corners are kept by component, 4 corners in a register (x of corners 0-3 in one, of 4-7 in another, and so on), so
+	// each plane is 3 packed multiplies and 3 adds for 4 corners at once and one test of the signs, where it was 8 corners one
+	// after another with a branch each. Every lane does the same operations in the same order as the code did for one corner, so
+	// the corners and the answer are the same to the bit.
 	static bool mesh_outside_view(bb::entity& mesh, matrix4x4 const& m, vector3 const& origin, const vector4* planes)
 	{
+		using blitzllvm::float4;
+		using blitzllvm::simd::splat;
 		vector3 lo, hi;
 		if (!planes || mesh.plane_divs || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
-		vector3 corners[8];
-		for (int corner = 0; corner < 8; corner++) {
-			vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-			for (int row = 0; row < 3; row++) {
-				corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
+		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
+		const float4 lx = { lo[0], hi[0], lo[0], hi[0] }, ly = { lo[1], lo[1], hi[1], hi[1] };
+		const float4 lz[2] = { splat(lo[2]), splat(hi[2]) };
+		float4 corner[3][2]; // [x, y, z][corners 0-3, 4-7]
+		for (int row = 0; row < 3; row++) {
+			const float4 xy = splat(m[0 + row]) * lx + splat(m[4 + row]) * ly;
+			const float4 t  = splat(float(double(m[12 + row]) - double(origin[row])));
+			for (int half = 0; half < 2; half++) {
+				corner[row][half] = xy + splat(m[8 + row]) * lz[half] + t;
 			}
 		}
-		return corners_outside_view(corners, planes);
+		// A bit of room, so that what only touches the edge of the view is still drawn.
+		const float4 limit = splat(-0.01f);
+		for (int plane = 0; plane < 6; plane++) {
+			vector4 const& p  = planes[plane];
+			const float4   px = splat(p[0]), py = splat(p[1]), pz = splat(p[2]), pw = splat(p[3]);
+			const int4     outside = ((px * corner[0][0] + py * corner[1][0] + pz * corner[2][0] + pw) < limit)
+			                     & ((px * corner[0][1] + py * corner[1][1] + pz * corner[2][1] + pw) < limit);
+			if (outside[0] & outside[1] & outside[2] & outside[3]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
