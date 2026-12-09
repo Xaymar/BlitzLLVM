@@ -645,6 +645,7 @@ namespace bb::gfx {
 		}
 		record_mesh_writes(); // Before the scenes that draw them.
 		record_poses(); // Before the scenes that draw what is posed.
+		record_sorts(); // After the poses, whose vertices it sorts, and before the scenes that draw them.
 		uint32_t i = 0;
 		while (i < g.op_count) {
 			operation& op = g.ops[i];
