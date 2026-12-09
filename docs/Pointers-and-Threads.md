@@ -78,7 +78,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`, `Acquire`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`, `TryLock`, `Acquire`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -402,19 +402,36 @@ numbers but cannot corrupt the runtime. `-d` cannot detect it. The documentation
 
 | Command | What it does |
 |---|---|
-| `CreateMutex()`, `LockMutex(m)`, `TryLockMutex(m)`, `UnlockMutex(m)`, `FreeMutex(m)` | mutual exclusion, not recursive |
+| `CreateMutex()`, `FreeMutex(m)`, and the `Lock` and `TryLock` blocks below | mutual exclusion, not recursive |
 | `CreateSemaphore(count)`, `WaitSemaphore(s, timeout)`, `PostSemaphore(s)`, `FreeSemaphore(s)` | counting |
 | `CreateSignal()`, `WaitSignal(s, timeout)`, `SetSignal(s)`, `ResetSignal(s)`, `FreeSignal(s)` | one thread waits for another |
 | `CreateBarrier(count)`, `WaitBarrier(b)`, `FreeBarrier(b)` | all threads meet at one point (per-frame work) |
 
 `WaitEvent` is already a BlitzPlus command, so the one-shot wake-up is a `Signal`.
 
-A **`Lock m ... End Lock`** block unlocks on every way out (`Return`, `Exit`, a runtime error), which removes the most common lock mistake.
-The compiler warns about `LockMutex` without a matching `UnlockMutex` in the same function.
+A mutex is only locked through a block, so an unlock can't be forgotten (Xaymar, 9 Dec). There are no `LockMutex` and `UnlockMutex`
+commands:
+
+```blitzbasic
+Lock m
+	; only one thread at a time runs this
+End Lock
+
+TryLock m
+	; got the lock without waiting
+Else
+	; another thread has it; nothing was locked
+End Lock
+```
+
+- `End Lock` can also be written `EndLock`, like `End If`/`EndIf`.
+- The block unlocks on every way out: the end of the block, `Return`, `Exit`, `Goto` out of it, and a runtime error.
+- `TryLock m, timeout` waits up to `timeout` milliseconds before taking the `Else` branch; without it, it does not wait.
+- Blocks nest, and the runtime's `-d` checks catch locking the same mutex twice in one thread (it would deadlock).
 
 `-d` checks for locks:
 
-- unlocking a mutex the thread does not hold, locking a mutex the thread already holds (it would deadlock), freeing a held mutex;
+- locking a mutex the thread already holds (it would deadlock) and freeing a mutex that a thread holds;
 - a wait that takes longer than 10 seconds reports which threads hold which locks on stderr and in the debugger, once (a likely
   deadlock), without stopping the program;
 - threads still running at `End` are listed.
@@ -501,7 +518,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
    thread, so every command works on every thread.
 7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Acquire ... End Acquire`,
    type list locks, atomic string stores.
-8. Channels, atomics on banks, mutexes, `Lock ... End Lock`, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
+8. Channels, atomics on banks, mutexes with `Lock` and `TryLock` blocks, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
 
 Steps 1 to 4 and 5 to 8 are independent of each other.
@@ -521,7 +538,7 @@ Steps 1 to 4 and 5 to 8 are independent of each other.
 7. ~~Old library names~~: answered by modern mode. Old programs have to be ported, so only a translation table and a modern-syntax
    compatibility include remain.
 8. ~~BlitzMax syntax~~: in part (Xaymar, 3 Dec). Pointer types are `Pointer<T>` (9 Dec, replacing `...Ptr` of 3 Dec), objects are made with `Create...` and
-   released with `Free...`. `LockMutex` stays as in BlitzMax; addresses are taken with `&` (9 Dec).
+   released with `Free...`. mutexes are locked only with `Lock`/`TryLock` blocks; addresses are taken with `&` (9 Dec).
 9. ~~Pragma names~~: answered. Only `modern` turns these on, no separate pragma per part, because they all depend on `Global` and
    `Dim` being gone from functions.
 10. ~~Pointer type spelling~~: `Pointer<T>` only, with explicit type names, no short forms (Xaymar, 9 Dec).
