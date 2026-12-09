@@ -4,7 +4,7 @@
 ; HidePointer, ShowPointer and SetPointer with a window, which needs a window and a GPU, so this is skipped without one.
 ; BLITZLLVM_TEST_POINTER makes the runtime write, each time it changes the pointer, if SDL shows it and if the change was
 ; made on the thread that owns the windows. On Windows a change made on another thread is lost: the pointer stayed visible
-; in a game that hides it and holds the mouse with MoveMouse. The run with BLITZLLVM_WINDOW_THREAD=1 checks that case.
+; in a game that hides it and holds the mouse with MoveMouse. The run with BLITZLLVM_TEST_WINDOW_THREAD=1 checks that case.
 Include "check.bb"
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then

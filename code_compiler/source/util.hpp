@@ -45,7 +45,7 @@ namespace blitz::utility {
 	std::string amiga_to_utf8(std::string_view text);
 
 	/** Turns the name in a file that is not saved as UTF-8 (an Include) into UTF-8. On Windows the name is in the code page of the
-	 * system for programs that are not Unicode, as the original read it, or BLITZLLVM_NAME_CODE_PAGE; Windows-1252 where that is
+	 * system for programs that are not Unicode, as the original read it; Windows-1252 where that is
 	 * UTF-8, and on every other system. The runtime reads the names of a program the same way. */
 	std::string program_name_to_utf8(std::string_view text);
 

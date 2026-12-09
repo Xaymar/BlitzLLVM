@@ -378,8 +378,12 @@ namespace bb::gfx {
 		float         peak   = effective_peak(levels, white);
 		// Dither: the noise is one step of the bit depth that the display is driven with, in the PQ signal it is sent as. Only for a depth that the
 		// system names and that is no more than 12 bits (a display that can be driven with 10 or 12 bits depending on the refresh rate says one of
-		// them; anything else is not known well enough to dither for), or that BLITZLLVM_AUTOHDR_BITS sets.
-		int   bits  = bb_env_int("BLITZLLVM_AUTOHDR_BITS", levels.bits);
+		// them; anything else is not known well enough to dither for). The tests set one with BLITZLLVM_TEST_AUTOHDR_BITS.
+#if defined(BB_TEST_HOOKS)
+		int   bits  = bb_env_int("BLITZLLVM_TEST_AUTOHDR_BITS", levels.bits);
+#else
+		int   bits  = levels.bits;
+#endif
 		float code  = dither_code();
 		float step  = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
 		vector4 push = { white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f }; // Values above the peak are cut.

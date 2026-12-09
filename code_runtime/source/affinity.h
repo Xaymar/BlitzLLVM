@@ -27,6 +27,9 @@ void bb_affinity_main(void);
 /** Every other thread of the runtime calls this first thing: it moves the thread away from the CPU of bb_affinity_main (and its SMT sibling). */
 void bb_affinity_helper(unsigned index);
 
+/** How many threads the work pool (parallel.hpp) has, the one that asks included: half of the cores, at most 8. */
+unsigned bb_work_threads(unsigned cores);
+
 #ifdef __cplusplus
 }
 #endif

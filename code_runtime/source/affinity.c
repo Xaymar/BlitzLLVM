@@ -101,3 +101,16 @@ void bb_affinity_helper(unsigned index)
 }
 
 #endif
+
+#if defined(BB_TEST_HOOKS)
+#include "environment.h"
+#endif
+
+unsigned bb_work_threads(unsigned cores)
+{
+	int total = (int)(cores / 2 < 8 ? cores / 2 : 8);
+#if defined(BB_TEST_HOOKS)
+	total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
+#endif
+	return total < 1 ? 1u : (total > 16 ? 16u : (unsigned)total);
+}

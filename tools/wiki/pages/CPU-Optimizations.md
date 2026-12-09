@@ -11,16 +11,16 @@ None of this changes the result of a program. Each part has an environment varia
 
 Programs are compiled for the generic target of their architecture (x86-64 with SSE2, or ARMv8.0 with NEON on arm64). The runtime asks the CPU once which optional instruction sets exist, and code that is faster with one only runs when the CPU has it. Today that is `LockBuffer` and `UnlockBuffer` swapping the red and blue channels of 32 bit buffers (SSSE3 and AVX2 on x86-64, NEON on arm64). Every faster version gives the same bytes as the plain one. Floats are never fused into multiply-adds there.
 
-`BLITZLLVM_CPU` lowers what the runtime may use, so each code path can be tested without owning every CPU. It never adds a feature the CPU lacks. It holds a comma separated list:
+The tests of BlitzLLVM lower what the runtime may use with `BLITZLLVM_TEST_CPU`, so each code path is tested without owning every CPU. Only the runtime of the tests reads it (see [[Environment-Variables]]); programs always use what the CPU has. It never adds a feature the CPU lacks. It holds a comma separated list:
 
 | Setting | Effect |
 | --- | --- |
 | `baseline` | No optional features: SSE2 only on x86-64, NEON only on arm64. |
 | `v2`, `v3`, `v4` | x86-64 only: at most the features of the x86-64-v2, -v3 or -v4 level (v4 is AVX-512). |
-| `native` | What the CPU has. This is the default. |
+| `native` | What the CPU has, as without the variable. |
 | `-<feature>` | Removes a feature and everything that needs it, such as `-avx2`, `-fma`, `-sse4.1`, `-dotprod` or `-sve2`. |
 
-For example `BLITZLLVM_CPU=v3,-fma` runs as an AVX2 machine without FMA. A program built with `--profile` that calls [ProfileFPS](ProfileFPS) `1` prints the result as `cpu: x86_64 v3: sse3 ssse3 ...` before the first frame report.
+For example `BLITZLLVM_TEST_CPU=v3,-fma` runs as an AVX2 machine without FMA. A program built with `--profile` that calls [ProfileFPS](ProfileFPS) `1` prints the result as `cpu: x86_64 v3: sse3 ssse3 ...` before the first frame report.
 
 ## Threads
 
@@ -28,7 +28,7 @@ Some work is the same for every element and does not depend on the others. The r
 
 Today that is copying the vertices of big surfaces to the GPU. Copies below 8 MiB are not worth waking the threads for and stay on the thread that renders.
 
-`BLITZLLVM_THREADS` sets how many threads work, the thread that renders included. The default is half of the cores, at most 8, and `1` does everything on the thread that renders.
+Half of the cores work, at most 8, the thread that renders included. The tests pick other counts with `BLITZLLVM_TEST_THREADS` (`1` does everything on the thread that renders).
 
 Loading and saving pictures on other threads is a separate, opt-in feature: [Asynchronous loading](Asynchronous-Loading) and [Saving pictures](Saving-Pictures).
 

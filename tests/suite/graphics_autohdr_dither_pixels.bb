@@ -61,11 +61,11 @@ Rect 0, 0, W, H, 1
 Show
 Check "a buffer of 30 bits in mode 1 is not black", Shown(10, 10, 1), 0.4316, 0.02
 
-; In HDR, Dither adds noise of one step of the bit depth of the display to the signal that it gets. A depth of 6 bits (BLITZLLVM_AUTOHDR_BITS,
+; In HDR, Dither adds noise of one step of the bit depth of the display to the signal that it gets. A depth of 6 bits (BLITZLLVM_TEST_AUTOHDR_BITS,
 ; as a test machine has no display that says it) makes the steps large enough to see: the pixels of a flat grey differ from each other,
 ; stay within a few steps, their mean is the grey, and without Dither they are all the same.
 EndGraphics
-SetEnv "BLITZLLVM_AUTOHDR_BITS", "6"
+SetEnv "BLITZLLVM_TEST_AUTOHDR_BITS", "6"
 SetGraphicsHDR 1, 0, 160
 Graphics W, H, 32, 2
 Dither 1 ; Graphics puts Dither back to off, so it is switched on after it.
@@ -99,7 +99,7 @@ If (high - low) <= 0.02 Then
 	info$ = ""
 	f = ReadFile("hdr_dither.tmp.info")
 	If f <> 0 Then info = ReadLine$(f) : CloseFile f
-	RuntimeError "Dither 1 in HDR with 6 bits makes noise (" + info + ", renderer " + SystemProperty$("renderer") + "): low " + low + " high " + high + " env '" + GetEnv$("BLITZLLVM_AUTOHDR_BITS") + "' dither again: low " + low2 + " high " + high2
+	RuntimeError "Dither 1 in HDR with 6 bits makes noise (" + info + ", renderer " + SystemProperty$("renderer") + "): low " + low + " high " + high + " env '" + GetEnv$("BLITZLLVM_TEST_AUTOHDR_BITS") + "' dither again: low " + low2 + " high " + high2
 EndIf
 CheckTrue "the noise of Dither 1 in HDR stays within a few steps", (high - low) < 0.25
 Check "the noise of Dither 1 in HDR keeps the grey", sum / (W * H), 0.4316, 0.02
@@ -112,7 +112,7 @@ DeleteFile "hdr_dither.tmp"
 Show
 Check "without Dither all pixels are the same", Shown(0, 0, 1), Shown(W - 1, H - 1, 1), 0.0001
 Check "without Dither the noise of 6 bits is not there", Shown(5, 7, 1), Shown(W - 3, H - 2, 1), 0.0001
-SetEnv "BLITZLLVM_AUTOHDR_BITS", ""
+SetEnv "BLITZLLVM_TEST_AUTOHDR_BITS", ""
 
 DeleteFile "hdr_dither.tmp"
 DeleteFile "hdr_dither.tmp.info"

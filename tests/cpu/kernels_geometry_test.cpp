@@ -12,7 +12,7 @@
 
 // Checks that every version of every kernel in code_runtime/source/kernels_geometry.cpp gives the bytes of the scalar one: random
 // vertices, normals and matrices, with the awkward values mixed in (zero and negative zero, normals of length 0, tiny and huge
-// numbers), for vertex counts around every vector width. Run as `kernels_geometry_test`; ctest sets BLITZLLVM_CPU, which limits the
+// numbers), for vertex counts around every vector width. Run as `kernels_geometry_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the
 // tiers that bb_kernel_tiers reports, and every tier that is left is compared with the scalar version.
 #include "kernels.h"
 #include "kernels_geometry.hpp"

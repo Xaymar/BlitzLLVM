@@ -20,16 +20,11 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLITZLLVM_CPU` | native | Lowers the CPU features the runtime may use: `baseline`, `v2`, `v3`, `v4` (x86-64 levels), `native` or `-<feature>`, separated by commas, see [[CPU-Optimizations]]. |
 | `BLITZLLVM_FULLSCREEN_FILTER` | by size | `nearest` or `linear` for the picture of a fullscreen program, see [Full screen](Graphics#full-screen). |
 | `BLITZLLVM_GUI_SCALE` | the scale of the display | How many pixels a unit of the windows of BlitzPlus is, see [[CreateWindow]]: `0` (or `1`) makes every unit one pixel, as the original has it; `1.5` or `2` scales the windows as a display of that scale would, see [Windows of BlitzPlus](Windows-of-BlitzPlus). |
 | `BLITZLLVM_FULLSCREEN_SCALE` | smooth | `integer` only enlarges the picture by whole numbers, see [Full screen](Graphics#full-screen). |
 | `BLITZLLVM_NET_IPV6` | `1` | `0` makes the network commands use IPv4 only, see [[IPv6]]. |
-| `BLITZLLVM_NETGAME_PORT` | `40500` | The TCP port of multiplayer games, see [[Multiplayer]]. |
-| `BLITZLLVM_WINDOW_THREAD` | `1` on Windows, `0` elsewhere | Has a thread of its own make the windows and handle their messages. On Windows this keeps the program running while a window is dragged or sized, which stops the program in the original. `0` goes back to the program's own thread doing it; `1` turns it on where it is off (tests use it). |
-| `BLITZLLVM_AUTOHDR_BITS` | system | The bit depth per channel that `Dither` rounds to in HDR (6 to 12), for when the system does not say how many bits the display is driven with. 0 or anything else: no dither in HDR. |
 | `BLITZLLVM_AUTOHDR_DEBUG` | `0` | Prints to the console, and adds to `autohdr_debug.txt` in the folder of the program, what AutoHDR knew about the display each time the window's swapchain is made, for finding out why a display is not shown in HDR. |
-| `BLITZLLVM_NAME_CODE_PAGE` | the system's | Windows only, and only with `--compatibility` (otherwise names are UTF-8 like every string): the code page that the strings of file and folder names, `GetEnv$`, `CommandLine$` and commands are in, such as `1251` for Russian or `932` for Japanese. By default the one Windows uses for programs that are not Unicode, as in the original, or Windows-1252 where Windows is set to UTF-8 for those. Elsewhere names are always Windows-1252. |
 | `BLITZLLVM_HEADLESS` | `0` | Runs without a window and without sound; dialogs answer with what is safe. For servers and automated runs, see [[Headless-Mode]]. |
 | `BLITZLLVM_DIALOG_ANSWER` | not set | The number of the button that a dialog presses without being shown, for automated runs, see [[Multiplayer]]. |
 | `BLITZLLVM_PARENT_PID` | not set | Set by BlitzLLVM on macOS for a program started with `CreateProcess` and `BB_PROCESS_TIED`: the program ends itself (SIGTERM) when the program with this id ends. Taken out of the environment at the start, so the programs it starts don't see it. Not meant to be set by hand. |
@@ -40,7 +35,6 @@ Variables of the compiler (`blitzcc`) and the tools are read when they start. Th
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLITZLLVM_THREADS` | half of the cores, at most `8` | How many threads share work that is the same for every element, such as copying the vertices of big surfaces to the GPU. The thread that renders counts as one, `1` does the work on that thread alone. |
 | `BLITZLLVM_DEBUG_PRESENT_MODE` | `0` | `1` prints a line to stderr for every swapchain of the Vulkan renderer: the present mode it uses for the Flip it was made for (FIFO, MAILBOX or IMMEDIATE) and the ones the window system offers, so a Flip 2 that waits for the display can be traced to a missing MAILBOX. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES` | (automatic) | With the Vulkan renderer: sets the number of swapchain images instead of the automatic count. For finding out why a driver holds `Flip 2` to the refresh rate. |
 | `BLITZLLVM_DEBUG_SWAPCHAIN_USAGE` | `0` | With the Vulkan renderer: `1` also gives the swapchain images the colour-attachment usage, for the same purpose. |
@@ -88,5 +82,7 @@ The variables are `BLITZLLVM_TEST_PRESENT`, `BLITZLLVM_TEST_HDR`, `BLITZLLVM_TES
 `BLITZLLVM_TEST_TEXTURE_BUDGET_MB` gives textures only this much memory for streaming, on every renderer (the Vulkan and D3D11 renderers otherwise use what the driver says is free, OpenGL has no such number). `BLITZLLVM_TEST_UPLOAD_BUDGET_MB` sets how many megabytes of a texture streaming uploads in one frame (otherwise 4 on D3D11 and OpenGL, one block on Vulkan).
 
 `BLITZLLVM_TEST_PICK_BACKEND=legacy` and `BLITZLLVM_TEST_COLLISION_BACKEND=legacy` make the runtime find what `LinePick`, `EntityPick`, `CameraPick`, `EntityVisible` and `UpdateWorld` hit by itself, instead of asking the `blitzphysics` library for big meshes, so that the tests can check that both give the same answers. Programs always use the library when it is there.
+
+`BLITZLLVM_TEST_CPU` lowers the CPU features the runtime may use (`baseline`, `v2`, `v3`, `v4`, `native` or `-<feature>`, separated by commas, see [[CPU-Optimizations]]), and `BLITZLLVM_TEST_THREADS` sets how many threads the work pool has, so that every code path runs on one machine. `BLITZLLVM_TEST_WINDOW_THREAD` turns the thread that makes the windows on where it is off (everywhere but Windows) or off on Windows. `BLITZLLVM_TEST_AUTOHDR_BITS` sets the bit depth that `Dither` rounds to in HDR. `BLITZLLVM_TEST_NAME_CODE_PAGE` picks the code page of names in compatibility mode on Windows, such as `1251`. `BLITZLLVM_TEST_NETGAME_PORT` gives multiplayer games another port than 40500, so that tests that run at the same time do not meet.
 
 The tests set `BLITZLLVM_TEST_LIVE_ENV=1` before starting a program, so that the program can set these with `SetEnv`. That variable is read at the start as well and is not for programs either.

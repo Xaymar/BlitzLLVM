@@ -462,7 +462,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 		if(_NAME STREQUAL "fail-graphics_window_thread_error")
 			# A window system that can not start, with the windows on their own thread: the error has to say why (#855). Later entries of
 			# ENVIRONMENT win, so this one is not headless.
-			set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY ENVIRONMENT "BLITZLLVM_HEADLESS=0" "BLITZLLVM_WINDOW_THREAD=1" "SDL_VIDEO_DRIVER=blitzllvm_no_such_driver")
+			set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY ENVIRONMENT "BLITZLLVM_HEADLESS=0" "BLITZLLVM_TEST_WINDOW_THREAD=1" "SDL_VIDEO_DRIVER=blitzllvm_no_such_driver")
 		endif()
 		# The Release and the Debug run of a program use the same files in tests/suite (suite_tmp_*) and ports, so they take turns.
 		set_property(TEST "${_PREFIX}-run-${_NAME}" APPEND PROPERTY RESOURCE_LOCK "suite-${_NAME}")
@@ -486,7 +486,7 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			# Again with the windows on the thread of the window system (what Windows does by default, so that a window that is dragged does not
 			# stop the program), which has to give the same pictures.
 			add_test(NAME "${_PREFIX}-run-${_NAME}-window-thread" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
-			set_tests_properties("${_PREFIX}-run-${_NAME}-window-thread" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite;gpu" ENVIRONMENT "BLITZLLVM_WINDOW_THREAD=1;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
+			set_tests_properties("${_PREFIX}-run-${_NAME}-window-thread" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite;gpu" ENVIRONMENT "BLITZLLVM_TEST_WINDOW_THREAD=1;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
 		endif()
 		file(STRINGS "${_FILE}" _MOVES_MOUSE REGEX "[Mm]ove[Mm]ouse" LIMIT_COUNT 1)
 		if(_MOVES_MOUSE)
@@ -582,7 +582,7 @@ if(Python3_FOUND)
 		add_test(NAME "gui-focus-click" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/gui/focus-click")
 		set_tests_properties("gui-focus-click" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
 		add_test(NAME "gui-focus-click-window-thread" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/gui/focus-click-window-thread")
-		set_tests_properties("gui-focus-click-window-thread" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE ENVIRONMENT "BLITZLLVM_WINDOW_THREAD=1")
+		set_tests_properties("gui-focus-click-window-thread" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE ENVIRONMENT "BLITZLLVM_TEST_WINDOW_THREAD=1")
 	endif()
 endif()
 
@@ -739,6 +739,7 @@ set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "
 
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
 add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/affinity.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_compile_definitions(parallel_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_THREADS, see affinity.c and cpu.c.
 target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
 target_link_libraries(parallel_test PRIVATE Threads::Threads)
@@ -747,7 +748,7 @@ if(MINGW)
 endif()
 add_test(NAME work-pool COMMAND parallel_test)
 add_test(NAME work-pool-16 COMMAND parallel_test)
-set_tests_properties(work-pool-16 PROPERTIES ENVIRONMENT "BLITZLLVM_THREADS=16")
+set_tests_properties(work-pool-16 PROPERTIES ENVIRONMENT "BLITZLLVM_TEST_THREADS=16")
 set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 120)
 
 # The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
@@ -825,25 +826,29 @@ add_test(NAME shader-compilers COMMAND shader_test "$<TARGET_FILE_DIR:blitzshade
 add_test(NAME shader-compilers-relative COMMAND shader_test "." "${CMAKE_CURRENT_BINARY_DIR}/shader_test_scratch_relative" WORKING_DIRECTORY "$<TARGET_FILE_DIR:blitzshaders>")
 set_tests_properties(shader-compilers shader-compilers-relative PROPERTIES LABELS "shaders" TIMEOUT 300)
 
-# The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_CPU on made up CPUs, and this CPU through
+# The detection of CPU features of the runtime (code_runtime/source/cpu.c): the rules of BLITZLLVM_TEST_CPU on made up CPUs, and this CPU through
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.
 add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_compile_definitions(cpu_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 add_test(NAME cpu-rules COMMAND cpu_test rules)
 foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "-sse4.1,-popcnt")
 	string(REGEX REPLACE "[^a-z0-9]+" "_" _NAME "${_SETTING}")
 	add_test(NAME "cpu-host-${_NAME}" COMMAND cpu_test host)
-	set_tests_properties("cpu-host-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_CPU=${_SETTING}" LABELS "cpu")
+	set_tests_properties("cpu-host-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_TEST_CPU=${_SETTING}" LABELS "cpu")
 endforeach()
 add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
 add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 # The UTF-8 kernels of kernels_utf8.c, compared tier by tier with a decoder written out the long way.
 add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 # The kernels of kernels_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
 add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../code_runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../code_runtime/source/environment.c")
+target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 # The same rule as the runtime: no fused multiply-add, or the tiers that have one would round differently.
@@ -857,7 +862,7 @@ foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "-avx2" "native")
 	add_test(NAME "kernels-${_NAME}" COMMAND kernels_test)
 	add_test(NAME "kernels-geometry-${_NAME}" COMMAND kernels_geometry_test)
 	add_test(NAME "kernels-utf8-${_NAME}" COMMAND kernels_utf8_test)
-	set_tests_properties("kernels-${_NAME}" "kernels-geometry-${_NAME}" "kernels-utf8-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_CPU=${_SETTING}" LABELS "cpu")
+	set_tests_properties("kernels-${_NAME}" "kernels-geometry-${_NAME}" "kernels-utf8-${_NAME}" PROPERTIES ENVIRONMENT "BLITZLLVM_TEST_CPU=${_SETTING}" LABELS "cpu")
 endforeach()
 # The test compares with the conversion of the compiler, which needs _Float16 (MSVC has none).
 include(CheckCSourceCompiles)

@@ -104,9 +104,15 @@ namespace bb::wnd {
 	bool enabled()
 	{
 #if defined(_WIN32)
-		return bb_env_bool("BLITZLLVM_WINDOW_THREAD", 1) != 0;
+		constexpr bool by_default = true;
 #else
-		return bb_env_bool("BLITZLLVM_WINDOW_THREAD", 0) != 0;
+		constexpr bool by_default = false;
+#endif
+#if defined(BB_TEST_HOOKS)
+		// The tests run it elsewhere too, to keep it working, and without it on Windows.
+		return bb_env_bool("BLITZLLVM_TEST_WINDOW_THREAD", by_default ? 1 : 0) != 0;
+#else
+		return by_default;
 #endif
 	}
 
