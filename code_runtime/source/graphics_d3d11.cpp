@@ -10,6 +10,7 @@
 //   (end_commands, submit_and_wait). The shared code writes to a mapped buffer after it recorded the draw that reads it, which is why this is not done at once.
 // - Buffers that the CPU writes (memory::mapped and memory::mesh) have no persistent mapping in Direct3D 11. They are a copy in system memory (gpu_buffer::mapped points to it)
 //   and, where a GPU reads them, a buffer of the device. The copy is compared with what was last sent when the tape binds the buffer, and what changed is sent with UpdateSubresource.
+//   A mesh buffer is only compared after the shared code said that it wrote to it (buffer_written).
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code_runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
 //   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
@@ -121,6 +122,8 @@ namespace bb::gfx {
 			uint64_t                   size   = 0;
 			bb::rhi::buffer_usage      usage  = bb::rhi::buffer_usage(0);
 			bool                       constant = false;
+			bool                       mesh     = false; // memory::mesh: compared only after buffer_written said that the CPU wrote to it.
+			std::atomic<bool>          written{ true };  // For a mesh buffer: written since it was last compared (set by buffer_written, from any thread).
 			uint64_t                   synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView*  srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
@@ -565,6 +568,11 @@ namespace bb::gfx {
 				return;
 			}
 			b->synced = dx.play_number;
+			// A mesh that the CPU did not write to since it was last compared has nothing new: most meshes are never written again after they are made.
+			// The flag is cleared before the compare, so writes that come during it are compared again the next time.
+			if (b->mesh && !b->written.exchange(false, std::memory_order_acquire)) {
+				return;
+			}
 			if (!b->sent) {
 				b->sent = zeroed_aligned(size_t(b->size) + 1);
 			}
@@ -3303,6 +3311,7 @@ namespace bb::rhi::d3d11 {
 		uint64_t    padded = (size + 15) & ~uint64_t(15);
 		b->size  = padded;
 		b->usage = usage;
+		b->mesh  = where == memory::mesh;
 		bool read_by_gpu = (usage & (vertex_data | index_data | uniform_data | storage_data)) != 0;
 		bool host        = (where != memory::device) || !read_by_gpu; // Staging and readback are system memory for good, whatever they are asked to be.
 		if (read_by_gpu) {
@@ -3410,6 +3419,13 @@ namespace bb::rhi::d3d11 {
 	void destroy_buffer_any_thread(gpu_buffer& buffer)
 	{
 		d3d11::destroy_buffer(buffer);
+	}
+
+	void buffer_written(gpu_buffer& buffer)
+	{
+		if (d3d_buffer* b = buffer_of(buffer.vk)) {
+			b->written.store(true, std::memory_order_release);
+		}
 	}
 } // namespace bb::rhi::d3d11
 

@@ -461,6 +461,9 @@ namespace bb::rhi::vulkan {
 		return true;
 	}
 
+	// The GPU reads mesh buffers where the CPU writes them.
+	void buffer_written(gpu_buffer&) {}
+
 	void buffer_moved(gpu_buffer& buffer)
 	{
 		VmaAllocationInfo now;
