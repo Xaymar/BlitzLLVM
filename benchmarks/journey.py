@@ -32,16 +32,25 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
     unknown = [s for s in wanted if s not in segments]
     if unknown:
         parser.error("unknown segment %s, the segments are %s" % (", ".join(unknown), ", ".join(segments)))
-    # The journeys load glTF models, which only BlitzLLVM reads: they are for finding the weak spots of BlitzLLVM.
+    # The journeys are for finding the weak spots of BlitzLLVM. The original Blitz3D can run them for a comparison, with what it has
+    # (see journey_original.bi): .b3d models made from the glTF ones, no post-processing (it has no render targets), no audio effects,
+    # a stand-in for the physics. Compare it with BlitzLLVM run with --no-post.
+    assets = os.path.join(HERE, "assets", "journey") + os.sep
     if not runner.llvm:
-        parser.error("the journeys need BlitzLLVM (they load glTF models); the original Blitz3D cannot run them")
+        import journey_b3d
+        b3d = os.path.join(HERE, "assets", "journey_b3d")
+        journey_b3d.convert_all(os.path.join(HERE, "assets", "journey"), b3d)
+        assets = b3d + os.sep
+        if not args.no_post:
+            print("note       the original Blitz3D has no render targets: post-processing is off (compare with BlitzLLVM --no-post)")
+            args.no_post = True
     hide = [p.strip().lower() for p in getattr(args, "hide", "").split(",") if p.strip()]
     if [p for p in hide if p not in parts]:
         parser.error("unknown part %s, the parts are %s" % (", ".join(p for p in hide if p not in parts), ", ".join(parts)))
     audio = not args.no_audio
     env = {"BENCH_SEGMENTS": ",".join(wanted), "BENCH_SCALE": args.scale, "BENCH_DETAIL": args.detail, "BENCH_AUDIO": int(audio),
            "BENCH_POST": int(not args.no_post), "BENCH_HIDE": "," + ",".join(hide) + ",",
-           "BENCH_ASSETS": os.path.join(HERE, "assets", "journey") + os.sep}
+           "BENCH_ASSETS": assets}
     if args.shots:
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
         # The program writes the pictures but makes no folders: the folder of the prefix is made here.

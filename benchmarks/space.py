@@ -20,8 +20,11 @@ like.
 The headline is score_ms, the geometric mean of the average frame times of the segments that ran. load_ms is the time of making the
 world at the start, which is not part of any frame.
 
-It needs BlitzLLVM: the walkers and the scanned rocks are glTF models from benchmarks/assets/journey (see journey_assets.py and
-CREDITS.md there); the ships, planets, galaxy, ground and city are made in code.
+The walkers and the scanned rocks are glTF models from benchmarks/assets/journey (see journey_assets.py and CREDITS.md there); the
+ships, planets, galaxy, ground and city are made in code. The journeys are for finding the weak spots of BlitzLLVM; the original
+Blitz3D (--blitzcc .../bin/blitzcc.exe) runs them for a comparison only, with .b3d copies of the models (journey_b3d.py) and stand-ins
+for what it does not have (journey_original.bi): no post-processing, no audio effects, render targets drawn into the back buffer.
+Compare it with BlitzLLVM run with --no-post.
 """
 import journey
 
