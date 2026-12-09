@@ -132,6 +132,13 @@ Check "Outside of the corner", (ReadPixel(W / 2 + 2, H / 2 - 3, BackBuffer()) Sh
 Check "Inside of the corner", (ReadPixel(W / 2 - 3, H / 2 + 3, BackBuffer()) Shr 16) And 255, 255, 2
 Check "The free end stays", (ReadPixel(W / 2 - 19, H / 2, BackBuffer()) Shr 16) And 255, 0, 2
 Check "Before the free end", (ReadPixel(W / 2 - 14, H / 2, BackBuffer()) Shr 16) And 255, 255, 2
+; See-through, the corner is drawn once: no place of it is blended twice.
+EntityAlpha corner, 0.5
+RenderWorld
+Check "See-through corner, inside", (ReadPixel(W / 2 - 2, H / 2 + 1, BackBuffer()) Shr 16) And 255, 128, 3
+Check "See-through corner, outside", (ReadPixel(W / 2 + 2, H / 2 - 3, BackBuffer()) Shr 16) And 255, 128, 3
+Check "See-through corner, along the standing line", (ReadPixel(W / 2, H / 2 + 6, BackBuffer()) Shr 16) And 255, 128, 3
+EntityAlpha corner, 1
 
 ; Two lines that go on straight through the point they share keep their width there.
 HideEntity corner

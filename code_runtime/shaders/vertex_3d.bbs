@@ -135,7 +135,7 @@ BB_MAIN
 		float2 nb     = float2(0.0 - b.y, b.x);
 		float  side   = ((BB_VERTEX_ID & 1) != 0) ? 1.0 : -1.0;
 		float2 away   = nb * side;
-		if (in_join > 1.5) {
+		if ((in_join > 1.5) && (in_join < 2.5)) {
 			away = away - b;
 		} else if ((in_join > 0.5) && ((in_join < 1.5) || (in_join > 2.5))) {
 			float4 prev4  = float4(in_previous, 1.0);
