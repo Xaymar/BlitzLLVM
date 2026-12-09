@@ -4819,9 +4819,8 @@ namespace bb::gfx {
 	// planes the frustum around them.
 	static uint32_t form_group(bb::buffer<int> const& handles, uint32_t start, group_view* views, vector4* planes)
 	{
-		static const bool allowed = bb_env_bool("BLITZLLVM_SHARED_CAMERAS", true);
 		bb::entity* first = bb::get_entity(handles[start]);
-		if (!allowed || !first || (start + 1 >= handles.size)) {
+		if (!first || (start + 1 >= handles.size)) {
 			return 1;
 		}
 		int        buffer = camera_target(*first);
