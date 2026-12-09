@@ -66,6 +66,21 @@ BB_BUFFER_FLOAT4(bb_entities, 2, 0)
 #define BB_ENTITY_VECTORS 12
 #define BB_ENTITY(instance_, vector_) BB_LOAD_FLOAT4(bb_entities, (instance_) * BB_ENTITY_VECTORS + (vector_))
 
+#if defined(BB_FRAGMENT) || defined(BB_USER)
+// The textures are arrays with a layer for each frame (the layer is entity vector 10 y for the first one). The first is set 0 binding 0, the layers
+// after it bindings 1 to 7, and what each layer is is in the buffer at set 2 binding 1 (see bb_layer in fragment_3d.bbs). The vertex shader
+// only has them for the code of a custom shader (bb_sample).
+BB_TEXTURE2D_ARRAY(bb_texture, 0, 0)
+BB_TEXTURE2D_ARRAY(bb_layer_1, 0, 1)
+BB_TEXTURE2D_ARRAY(bb_layer_2, 0, 2)
+BB_TEXTURE2D_ARRAY(bb_layer_3, 0, 3)
+BB_TEXTURE2D_ARRAY(bb_layer_4, 0, 4)
+BB_TEXTURE2D_ARRAY(bb_layer_5, 0, 5)
+BB_TEXTURE2D_ARRAY(bb_layer_6, 0, 6)
+BB_TEXTURE2D_ARRAY(bb_layer_7, 0, 7)
+BB_BUFFER_FLOAT4(bb_layer_data, 2, 1)
+#endif
+
 #ifdef BB_USER
 // The parameters of custom shaders (BB_PARAMETERS): a block of up to 16 float4 for each shader or shader instance that is drawn, in the
 // buffer at set 2 binding 2. The data of a draw says where its block starts (vector 11, w), which the main functions put in bb_param_base
@@ -80,12 +95,15 @@ int bb_user_instance = 0;
 #endif
 
 // BB_TEXTURE2D_USER(name, slot) names a slot (0 to 7) of the textures of a custom shader (SetShaderTexture), which bb_sample(name, uv)
-// and bb_sample_lod(name, uv, lod) read in the fragment shader (fragment_3d.bbs). The slots are the places of the brush textures.
+// and bb_sample_lod(name, uv, lod) read; BB_TEXTURECUBE_USER(name, slot) names one that has a cube map, which bb_sample_cube(name,
+// direction) and bb_sample_cube_lod(name, direction, lod) read. Both stages have them (bb_user_sample below). The slots are the places of
+// the brush textures.
 #ifdef BB_HLSL
 #define BB_TEXTURE2D_USER(name_, slot_) static const int name_ = (slot_);
 #else
 #define BB_TEXTURE2D_USER(name_, slot_) const int name_ = (slot_);
 #endif
+#define BB_TEXTURECUBE_USER(name_, slot_) BB_TEXTURE2D_USER(name_, slot_)
 #endif
 
 // From the vertex to the fragment shader: five locations, which every device has room for next to what a custom shader adds.
@@ -245,3 +263,70 @@ float2 bb_cube_sheet_uv(float2 uv, float4 look)
 	float2 sheet    = float2((column + s_face) / 3.0, (row + t_face) / 2.0);
 	return uv + (sheet - uv) * is_cube;
 }
+
+#ifdef BB_USER
+// The textures of a custom shader (BB_TEXTURE2D_USER, SetShaderTexture) are in the places of the brush textures: slot 0 is bb_texture, with
+// its scale and offset in entity vector 5, what it generates in vector 8 and its frame in vector 10 y, and slot i the layer i, with the same
+// in the buffer of layers (vectors 0, 2 and 3 of its four).
+float4 bb_user_slot(int slot, int vector_)
+{
+	if (slot == 0) {
+		return BB_ENTITY(bb_user_instance, (vector_ == 0) ? 5 : ((vector_ == 2) ? 8 : 10));
+	}
+	return BB_LOAD_FLOAT4(bb_layer_data, (int(BB_ENTITY(bb_user_instance, 11).x) + slot - 1) * 4 + vector_);
+}
+
+// The frame of a slot: in y of vector 10 for slot 0, and of the fourth vector of a layer.
+float bb_user_frame(int slot)
+{
+	return bb_user_slot(slot, 3).y;
+}
+
+// The texel of a slot at at (the place on the texture and the frame), at the level of detail lod, or with the level the pixel's own (the
+// fragment shader without a lod; the vertex shader has no pixels and reads the full size then).
+float4 bb_user_texel(int slot, float3 at, float lod, bool level)
+{
+#ifdef BB_FRAGMENT
+	if (!level) {
+		if (slot == 0) return BB_SAMPLE(bb_texture, at);
+		if (slot == 1) return BB_SAMPLE(bb_layer_1, at);
+		if (slot == 2) return BB_SAMPLE(bb_layer_2, at);
+		if (slot == 3) return BB_SAMPLE(bb_layer_3, at);
+		if (slot == 4) return BB_SAMPLE(bb_layer_4, at);
+		if (slot == 5) return BB_SAMPLE(bb_layer_5, at);
+		if (slot == 6) return BB_SAMPLE(bb_layer_6, at);
+		return BB_SAMPLE(bb_layer_7, at);
+	}
+#endif
+	if (slot == 0) return BB_SAMPLE_LOD(bb_texture, at, lod);
+	if (slot == 1) return BB_SAMPLE_LOD(bb_layer_1, at, lod);
+	if (slot == 2) return BB_SAMPLE_LOD(bb_layer_2, at, lod);
+	if (slot == 3) return BB_SAMPLE_LOD(bb_layer_3, at, lod);
+	if (slot == 4) return BB_SAMPLE_LOD(bb_layer_4, at, lod);
+	if (slot == 5) return BB_SAMPLE_LOD(bb_layer_5, at, lod);
+	if (slot == 6) return BB_SAMPLE_LOD(bb_layer_6, at, lod);
+	return BB_SAMPLE_LOD(bb_layer_7, at, lod);
+}
+
+// A slot at the coordinates uv (0 to 1 over the texture; ScaleTexture, PositionTexture and the place of a texture in an atlas apply),
+// filtered by the sampler of the texture (SetTextureSampler).
+float4 bb_user_sample(int slot, float2 uv, float lod, bool level)
+{
+	float4 place = bb_user_slot(slot, 0);
+	return bb_user_texel(slot, float3(uv * place.xy + place.zw, bb_user_frame(slot)), lod, level);
+}
+
+// A slot with a cube map (CreateTexture flag 128) in the direction direction (any length), as a cube texture looks it up: from the sheet
+// of its six faces, with the inset of half a texel of a face that the texture keeps (w of what it generates, 0 for no cube map).
+float4 bb_user_sample_cube(int slot, float3 direction, float lod, bool level)
+{
+	float  inset = bb_user_slot(slot, 2).w;
+	float2 sheet = bb_cube_sheet_uv(float2(0.0, 0.0), float4(direction, inset));
+	return bb_user_texel(slot, float3(sheet, bb_user_frame(slot)), lod, level);
+}
+
+#define bb_sample(name_, uv_) bb_user_sample((name_), (uv_), 0.0, false)
+#define bb_sample_lod(name_, uv_, lod_) bb_user_sample((name_), (uv_), (lod_), true)
+#define bb_sample_cube(name_, direction_) bb_user_sample_cube((name_), (direction_), 0.0, false)
+#define bb_sample_cube_lod(name_, direction_, lod_) bb_user_sample_cube((name_), (direction_), (lod_), true)
+#endif

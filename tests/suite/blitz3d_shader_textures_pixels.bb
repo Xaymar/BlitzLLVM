@@ -4,6 +4,7 @@
 ; Textures of custom shaders: a shader names its slots with BB_TEXTURE2D_USER(name, slot) and reads them with bb_sample(name, uv).
 ; SetShaderTexture on the shader sets the texture of a slot for every instance, on an instance its own. The slots are the places of the
 ; brush textures: a slot the shader has no texture for draws the texture of EntityTexture or BrushTexture with that index.
+; The vertex function reads them too (at the full size), and a slot with a cube map is read by a direction with bb_sample_cube.
 ; Needs a window, so it is skipped without one.
 ; SetShaderTexture GetShaderTexture ClearShaderTexture.
 Include "check.bb"
@@ -111,6 +112,63 @@ SetShaderTexture looks, 0, green
 SetEntityShader leftCube, looks
 RenderWorld
 CheckS "bb_default_fragment draws the shader's texture", Pixel(32, 32), "0,255,0"
+
+; The vertex function reads a texture: red moves the cube to the other side.
+Local moving$ = "BB_TEXTURE2D_USER(push, 2)" + Chr(10)
+moving = moving + "void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + bb_sample_lod(push, v.uv0, 0.0).x * 4.0 + bb_sample(push, v.uv0).y * 8.0; }" + Chr(10)
+moving = moving + "float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 1.0, 1.0, 1.0); }" + Chr(10)
+Local mover = CreateShader(moving)
+CheckTrue "A shader that reads a texture in the vertex function compiles", mover <> 0
+SetShaderTexture mover, 2, red
+SetEntityShader leftCube, mover
+SetEntityShader rightCube, 0
+EntityTexture rightCube, 0
+HideEntity rightCube
+RenderWorld
+CheckS "The texture of the vertex function moved the cube away", Pixel(32, 32), "0,0,0"
+CheckS "...to the other side", Pixel(96, 32), "255,255,255"
+ShowEntity rightCube
+
+; A cube map in a slot, read by a direction: +X is red, up is green, the others blue.
+Local cube = CreateTexture(16, 16, 1 + 128)
+Local face
+For face = 0 To 5
+	SetCubeFace cube, face
+	SetBuffer TextureBuffer(cube)
+	If face = 2 Then
+		ClsColor 255, 0, 0
+	ElseIf face = 4 Then
+		ClsColor 0, 255, 0
+	Else
+		ClsColor 0, 0, 255
+	EndIf
+	Cls
+Next
+SetCubeFace cube, 0
+SetBuffer BackBuffer()
+ClsColor 0, 0, 0
+Local skyCode$ = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
+skyCode = skyCode + "BB_PARAMETERS(P) P(float3, look) BB_END_PARAMETERS" + Chr(10)
+skyCode = skyCode + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample_cube(sky, bb_param(look)).xyz, 1.0); }" + Chr(10)
+Local skyShader = CreateShader(skyCode)
+CheckTrue "A shader with a cube map compiles", skyShader <> 0
+SetShaderTexture skyShader, 1, cube
+SetShaderVector skyShader, "look", 1, 0.2, -0.1
+SetEntityShader leftCube, skyShader
+RenderWorld
+CheckS "bb_sample_cube reads the face of +X", Pixel(32, 32), "255,0,0"
+SetShaderVector skyShader, "look", 0.1, 3, 0.2
+RenderWorld
+CheckS "bb_sample_cube reads the face of up", Pixel(32, 32), "0,255,0"
+Local skyMover$ = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
+skyMover = skyMover + "void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + bb_sample_cube_lod(sky, float3(1.0, 0.0, 0.0), 0.0).x * 4.0; }" + Chr(10)
+Local skyMoving = CreateShader(skyMover)
+SetShaderTexture skyMoving, 1, cube
+SetEntityShader leftCube, skyMoving
+HideEntity rightCube
+RenderWorld
+CheckS "The vertex function reads a cube map", Pixel(32, 32), "0,0,0"
+ShowEntity rightCube
 
 ; With order-independent transparency, instances keep their own textures.
 Local redOne = CreateShaderInstance(plain)
