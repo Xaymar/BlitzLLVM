@@ -752,10 +752,11 @@ trash cans, mailboxes, lamp posts, trees and stones, and west of town a barn wit
 (`tornado_geom.bi`), so the copies are drawn instanced.
 
 A part starts static with a threshold, and becomes dynamic when the push of the wind on it passes that threshold; loose things are
-dynamic from the start. A house whose walls are mostly gone falls in. The wind (`tornado_storm.bi`) is a Rankine vortex with sub-vortex
-gusts, in-flow near the ground, an updraft in the core and out-flow above it; every frame it puts a drag force and a little torque
-on every loose body near the funnel. The funnel is three turning cone layers under a lowered wall cloud, with thousands of dust and
-debris particles swirling in it (moved on the CPU, `look_ms`) and dust kicked up around its base.
+dynamic from the start. A house whose walls are mostly gone falls in. The wind (`tornado_storm.bi`) is a Rankine vortex with
+sub-vortex gusts, in-flow near the ground, an updraft in the core and out-flow above it; every frame it puts a drag force on every
+loose body near the funnel and steers its spin towards a slow tumble (at most about half a turn a second). The funnel is three turning
+cone layers under a lowered wall cloud, with thousands of dust and debris particles swirling in it (moved on the CPU, `look_ms`) and
+dust kicked up around its base.
 
 [source,sh]
 ----

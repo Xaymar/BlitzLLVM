@@ -73,7 +73,7 @@ Function Piece(shape, tpl, x#, y#, z#, a#, b#, c#, mass#, area#, thr#, kind)
 		If PSX <> 1 Or PSY <> 1 Or PSZ <> 1 Then ScaleEntity m, PSX, PSY, PSZ
 		If POffY <> 0 Then PositionEntity m, 0, POffY, 0
 	EndIf
-	If motion = 3 Then PhysicsMass body, mass
+	If motion = 3 Then PhysicsMass body, mass : PhysicsAngularDamping body, 0.3
 	PPitch = 0 : PYaw = 0 : PRoll = 0 : PSX = 1 : PSY = 1 : PSZ = 1 : POffY = 0
 	PieceAdd body, x, y, z, mass, area, thr, kind
 	Return body
@@ -85,6 +85,7 @@ Function PieceRelease(i)
 	e = PcEnt(i)
 	PhysicsBodyMotion e, 3
 	PhysicsMass e, PcMass(i)
+	PhysicsAngularDamping e, 0.3
 	PcState(i) = 1
 	TnReleased = TnReleased + 1
 	h = PcHouse(i)

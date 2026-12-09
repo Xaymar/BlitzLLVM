@@ -160,7 +160,7 @@ Function SegmentUpdate(segment, frame, u#)
 	TorAngle = TorAngle + dt * 120
 	t0 = BenchMicros()
 	stats = (frame Mod 4) = 0
-	TorApply stats
+	TorApply stats, dt
 	t1 = BenchMicros()
 	PhysicsUpdate dt, TnWorld
 	t2 = BenchMicros()

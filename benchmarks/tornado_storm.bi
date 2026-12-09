@@ -8,7 +8,7 @@
 ; the wind gusty.
 ;
 ; The push on a piece is drag: acceleration = PcK * |air - body| * (air - body), with PcK = 0.5 * air density * drag coefficient * area
-; / mass, applied with PhysicsApplyForce (times the mass) and a little torque to make it tumble. A static piece is released when the
+; / mass, applied with PhysicsApplyForce (times the mass); loose pieces are steered towards a slow tumble. A static piece is released when the
 ; push on it at rest passes its threshold.
 
 Const TOR_TOP# = 70, TOR_REACH# = 6.0, TOR_MAXACC# = 80
@@ -58,7 +58,7 @@ Global TorAffected, TorAirborne, TorAwake, TorReleasedNow
 
 ; One frame of the wind on all pieces: releases what breaks off and pushes what is loose. dt is the time of the frame.
 ; With stats, also counts the bodies that are awake and in the air (costs a call per body, so it is not done every frame).
-Function TorApply(stats)
+Function TorApply(stats, dt#)
 	reach# = TorRc * TOR_REACH
 	reach2# = reach * reach
 	TorAffected = 0 : TorReleasedNow = 0
@@ -93,8 +93,16 @@ Function TorApply(stats)
 				If k * sp > 0.5 Then
 					m# = PcMass(i) * k
 					PhysicsApplyForce e, rx * m, ry * m, rz * m, True
-					t# = m * sp * PcSpin(i)
-					PhysicsApplyTorque e, rz * t, t * 0.3, -rx * t, True
+					; Tumbling: the spin is steered towards a slow turn about an axis across the wind (at most about half a turn a
+					; second), instead of a torque that only grows, so pieces turn over as they fly around the funnel.
+					wt# = PcSpin(i) * sp * 0.15
+					If wt > 3.2 Then wt = 3.2
+					If wt < -3.2 Then wt = -3.2
+					al# = Sqr(rx * rx + rz * rz) + 0.001
+					f# = dt * 3 : If f > 1 Then f = 1
+					wx# = GetPhysicsAngularVelocityX(e, True) : wy# = GetPhysicsAngularVelocityY(e, True) : wz# = GetPhysicsAngularVelocityZ(e, True)
+					wx = wx + (rz / al * wt - wx) * f : wy = wy + (wt * 0.3 - wy) * f : wz = wz + (-rx / al * wt - wz) * f
+					PhysicsAngularVelocity e, wx, wy, wz, True
 					TorAffected = TorAffected + 1
 				EndIf
 			EndIf
