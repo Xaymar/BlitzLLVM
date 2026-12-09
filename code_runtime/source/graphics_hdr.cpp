@@ -40,8 +40,8 @@ using blitzllvm::vector4;
 namespace {
 	constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
 
-	int   mode         = -1;    // AutoHDR: -1 until BLITZLLVM_AUTOHDR was read (1 if it is not set).
-	float white_nits   = -1.0f; // SetGraphicsHDR average: the SDR white level, 0 for that of the system. -1 until BLITZLLVM_AUTOHDR_WHITE was read.
+	int   mode         = 1;     // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
+	float white_nits   = 0.0f;  // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
 	float meta_min     = 0.0f;  // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
 	float meta_max     = 0.0f;
 	bool  meta_dirty   = true;
@@ -61,16 +61,6 @@ namespace {
 	{
 		static const char* path = bb_env("BLITZLLVM_TEST_HDR");
 		return (path && path[0]) ? path : nullptr;
-	}
-
-	void read_environment()
-	{
-		if (mode < 0) {
-			mode = std::clamp(bb_env_int("BLITZLLVM_AUTOHDR", 1), 0, 2);
-		}
-		if (white_nits < 0.0f) {
-			white_nits = std::clamp(float(bb_env_double("BLITZLLVM_AUTOHDR_WHITE", 0.0)), 0.0f, 10000.0f);
-		}
 	}
 
 	// What the system says about the window: the SDR white level in nits (0 if it does not say) and the room above it (1 for none).
@@ -300,7 +290,6 @@ namespace {
 namespace bb::gfx {
 	int auto_hdr_mode()
 	{
-		read_environment();
 		return mode;
 	}
 
@@ -320,7 +309,6 @@ namespace bb::gfx {
 	{
 		if (bb_env_bool("BLITZLLVM_AUTOHDR_DEBUG", 0) && (&s == &surface())) {
 			// What AutoHDR knew when the swapchain was made, for finding out why a display is not shown in HDR.
-			read_environment();
 			SDL_Window* window  = surface().window;
 			SDL_PropertiesID wp = window ? SDL_GetWindowProperties(window) : 0;
 			SDL_DisplayID shown = window ? SDL_GetDisplayForWindow(window) : 0;
@@ -363,7 +351,6 @@ namespace bb::gfx {
 		if (!surface().chain.hdr && !hdr_test()) {
 			return &picture;
 		}
-		read_environment();
 		if (!pipeline) {
 			create_resources();
 		}
@@ -496,7 +483,6 @@ extern "C" {
 // white of the system, the peak of the display).
 void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum)
 {
-	read_environment();
 	int level = std::clamp(value, 0, 2);
 	if (level != mode) {
 		bool was = mode > 0;
@@ -515,7 +501,6 @@ void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maxi
 // are the ones of the system when none were set). Arguments that are left out are not written.
 void bb_get_graphics_hdr(int32_t* out_mode, float* out_minimum, float* out_average, float* out_maximum)
 {
-	read_environment();
 	system_levels levels = ask_system();
 	float         white  = effective_white(levels);
 	if (out_mode) {
