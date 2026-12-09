@@ -97,7 +97,7 @@
 		{"match": "^tests/cli/profile\\.", "areas": "graphics"},
 		{"match": "^tests/cli/", "areas": "cli"},
 		{"match": "^tests/(format|tidy)/", "areas": "tools"},
-		{"match": "^code_(format|tidy|tools|lsp)/", "areas": "tools"},
+		{"match": "^code/(format|tidy|tools|lsp)/", "areas": "tools"},
 		{"match": "^tools/(vscode/|generate_vscode_grammar\\.py$)", "areas": "tools"},
 		{"match": "^(code/recompiler/|tests/recompiler/|code/runtime/source/blitz32\\.[ch]$)", "areas": "recompiler"},
 		{"match": "^code/compiler/userlibs/", "areas": "cli"},
