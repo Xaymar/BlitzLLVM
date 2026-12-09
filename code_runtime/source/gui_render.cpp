@@ -1174,11 +1174,13 @@ namespace bb::gui {
 			static thread_local const char* folder = nullptr;
 			static thread_local bool        asked  = false;
 			if (!asked) {
-				asked  = true;
+				asked = true;
+#if defined(BB_TEST_HOOKS)
 				folder = bb_env("BLITZLLVM_TEST_WINDOW_SHOTS");
 				if (folder && !*folder) {
 					folder = nullptr;
 				}
+#endif
 			}
 			return folder;
 		}

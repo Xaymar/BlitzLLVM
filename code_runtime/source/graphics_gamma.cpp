@@ -67,8 +67,12 @@ namespace {
 
 	const char* dump_path()
 	{
+#if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_PRESENT");
 		return (path && path[0]) ? path : nullptr;
+#else
+		return nullptr; // The test hook is only in the runtime of the tests.
+#endif
 	}
 
 	void need_gamma()

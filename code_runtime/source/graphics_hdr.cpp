@@ -59,8 +59,12 @@ namespace {
 
 	const char* test_path()
 	{
+#if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_HDR");
 		return (path && path[0]) ? path : nullptr;
+#else
+		return nullptr; // The test hook is only in the runtime of the tests.
+#endif
 	}
 
 	// What the system says about the window: the SDR white level in nits (0 if it does not say) and the room above it (1 for none).

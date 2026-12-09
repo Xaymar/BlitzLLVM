@@ -203,9 +203,11 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	if (!keep || first) {
 		bb_reset_texture_filters(); // With keep, the filters of the program stay as well.
 	}
+#if defined(BB_TEST_HOOKS)
 	if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
 		test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics_surfaces.cpp).
 	}
+#endif
 	// A device from before there was a window of Graphics (ensure_device) is kept, if it draws with the depth asked for: the
 	// window gets a surface on it. Otherwise the device is made again, for the depth.
 	bool keep_device  = bb::rhi::has_device();
@@ -267,6 +269,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	SDL_StartTextInput(surface().window);
 	bb_apply_pointer(); // A HidePointer from before the window.
 	g.auto_suspend = (mode == 1); // Fullscreen programs are suspended when they are not in front, unless they say not.
+#if defined(BB_TEST_HOOKS)
 	if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
 		// Test hook: the flags SDL gave the window, as a number in the named file.
 		if (FILE* file = fopen(path, "w")) {
@@ -274,6 +277,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 			fclose(file);
 		}
 	}
+#endif
 
 	if (keep_device) {
 		if (!bb::rhi::create_surface(surface().window, surface().surface)) {
@@ -299,6 +303,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	if (remake || !keep_device) {
 		bb_gui_windows_reopen(); // The windows of the GUI went with the old device (destroy_device_objects): they are made again on this one.
 	}
+#if defined(BB_TEST_HOOKS)
 	if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
 		test_lazy_device_finish(path);
 	}
@@ -325,6 +330,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 			fclose(file);
 		}
 	}
+#endif
 }
 
 } // extern "C"

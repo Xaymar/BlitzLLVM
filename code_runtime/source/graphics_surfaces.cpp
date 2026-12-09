@@ -180,6 +180,7 @@ namespace bb::gfx {
 		return true;
 	}
 
+#if defined(BB_TEST_HOOKS)
 	// The test hook BLITZLLVM_TEST_EXTRA_SURFACES=<file> makes Graphics open some more windows, show a color in each, close half
 	// of them, show in the rest, and open and close one a hundred times. What happened is written to the file, one number per line:
 	// windows opened, windows that showed a color, width and height of the first, windows left, and the windows opened and
@@ -253,6 +254,7 @@ namespace bb::gfx {
 			fclose(file);
 		}
 	}
+#endif
 } // namespace bb::gfx
 
 ////////////////////////////////////////////////////////////////////////////////

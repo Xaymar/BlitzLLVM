@@ -14,7 +14,9 @@ extern char** environ;
 
 // The BLITZLLVM_ variables as they were when the program started. A program that changes the environment with SetEnv does
 // not change how the runtime behaves, only what GetEnv and the programs it starts see.
+#if defined(BB_TEST_HOOKS)
 #define LIVE_ENV "BLITZLLVM_TEST_LIVE_ENV" // Read before the snapshot exists, so not through bb_env.
+#endif
 // Static storage: the allocator of the runtime reads its settings through here, so this can't allocate.
 #define SNAPSHOT_MAX_ENTRIES 256
 #define SNAPSHOT_MAX_BYTES   32768
@@ -22,7 +24,9 @@ static const char* snapshot[SNAPSHOT_MAX_ENTRIES];
 static char        snapshot_text[SNAPSHOT_MAX_BYTES];
 static size_t      snapshot_count = 0;
 static int         snapshot_taken = 0;
-static int         snapshot_live  = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
+#if defined(BB_TEST_HOOKS)
+static int snapshot_live = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
+#endif
 
 void bb_env_snapshot(void)
 {
@@ -30,9 +34,11 @@ void bb_env_snapshot(void)
 		return;
 	}
 	snapshot_taken = 1;
+#if defined(BB_TEST_HOOKS)
 	const char* live = getenv(LIVE_ENV);
 	snapshot_live    = live && !strcmp(live, "1");
-	size_t used      = 0;
+#endif
+	size_t used = 0;
 	for (char** entry = environ; entry && *entry; entry++) {
 		if (strncmp(*entry, "BLITZLLVM_", 10)) {
 			continue;
@@ -50,9 +56,11 @@ void bb_env_snapshot(void)
 static const char* snapshot_get(const char* name)
 {
 	bb_env_snapshot();
+#if defined(BB_TEST_HOOKS)
 	if (snapshot_live) {
 		return getenv(name);
 	}
+#endif
 	size_t length = strlen(name);
 	for (size_t index = 0; index < snapshot_count; index++) {
 		if (!strncmp(snapshot[index], name, length) && snapshot[index][length] == '=') {

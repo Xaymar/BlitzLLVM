@@ -40,7 +40,12 @@ static const uint8_t bb_mapped_empty[1] = { 0 };
 // files are small, go through the mapping as well.
 static size_t bb_mapped_min_size(void)
 {
-	return bb_env_bool("BLITZLLVM_TEST_MAP_SMALL_FILES", 0) ? 1 : BB_MAPPED_FILE_MIN_SIZE;
+#if defined(BB_TEST_HOOKS)
+	if (bb_env_bool("BLITZLLVM_TEST_MAP_SMALL_FILES", 0)) {
+		return 1;
+	}
+#endif
+	return BB_MAPPED_FILE_MIN_SIZE;
 }
 
 static void bb_mapped_set_empty(bb_mapped_file* out)

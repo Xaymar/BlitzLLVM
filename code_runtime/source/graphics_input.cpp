@@ -21,7 +21,9 @@
 
 using namespace bb::gfx;
 
+#if defined(BB_TEST_HOOKS)
 extern "C" int bb_test_events_dirty;
+#endif
 
 namespace bb::gfx {
 	static const key_map key_table[] = {
@@ -109,6 +111,7 @@ namespace bb::gfx {
 		return ((mods & SDL_KMOD_SHIFT) ? 1 : 0) | ((mods & SDL_KMOD_CTRL) ? 2 : 0) | ((mods & SDL_KMOD_ALT) ? 4 : 0);
 	}
 
+#if defined(BB_TEST_HOOKS)
 	// Test programs can't press anything, so BLITZLLVM_TEST_EVENTS (set with SetEnv) does it for them the next time events are
 	// looked at: a list separated by commas of kN (key N, a scancode, goes down and up), mN (mouse button N goes down and
 	// up), wN (the wheel turns by N), fN (the wheel turns by N tenths), rX:Y (the mouse moves by X and Y) and tTEXT (TEXT is typed). dN says that the events after it come from the device with the ID N. +mID and -mID plug in and remove the mouse with that ID, +kID and -kID the same for
@@ -126,12 +129,8 @@ namespace bb::gfx {
 		char* copy = SDL_strdup(list);
 #if defined(_WIN32)
 		_putenv_s("BLITZLLVM_TEST_EVENTS", "");
-		_putenv_s("BLITZ_TEST_EVENTS", "");
-		_putenv_s("BLITZ_TEST_EVENTS", "");
 #else
 		unsetenv("BLITZLLVM_TEST_EVENTS");
-		unsetenv("BLITZ_TEST_EVENTS");
-		unsetenv("BLITZ_TEST_EVENTS");
 #endif
 		SDL_WindowID graphics_window = surface().window ? SDL_GetWindowID(surface().window) : 0;
 		SDL_WindowID window          = graphics_window;
@@ -262,6 +261,7 @@ namespace bb::gfx {
 		}
 		SDL_free(copy);
 	}
+#endif
 
 	// The window that an event of the mouse, the keys or typing is from, 0 for the other kinds.
 	static SDL_WindowID input_event_window(SDL_Event const& event)
@@ -340,7 +340,9 @@ namespace bb::gfx {
 	static void drain()
 	{
 		SDL_Event event;
+#if defined(BB_TEST_HOOKS)
 		push_test_events();
+#endif
 		while (bb::wnd::poll_event(&event)) {
 			// What happens to a window besides the one of Graphics is that window's. A window of the GUI tells its gadget; the mouse
 			// and keys in one are the program's as well, at the place of the window on the desktop of the GUI.
@@ -739,7 +741,12 @@ namespace bb::gfx {
 		static Uint64 last      = 0;
 		Uint64        now       = SDL_GetPerformanceCounter();
 		Uint64        threshold = SDL_GetPerformanceFrequency() / 1000;
-		if (last && (now - last < threshold) && !bb_test_events_dirty) {
+#if defined(BB_TEST_HOOKS)
+		bool test_events = bb_test_events_dirty != 0;
+#else
+		bool test_events = false;
+#endif
+		if (last && (now - last < threshold) && !test_events) {
 			return;
 		}
 		last = now;
@@ -1029,6 +1036,7 @@ void bb_apply_pointer(void)
 		return;
 	}
 	bb::wnd::set_cursor_visible(want);
+#if defined(BB_TEST_HOOKS)
 	if (const char* path = bb_env("BLITZLLVM_TEST_POINTER")) {
 		// Test hook: if SDL shows the pointer, and if the thread that changed it owns the windows (on Windows the change is lost
 		// otherwise), as two numbers in the named file.
@@ -1037,6 +1045,7 @@ void bb_apply_pointer(void)
 			fclose(file);
 		}
 	}
+#endif
 }
 
 void bb_hide_pointer(int32_t canvas)
