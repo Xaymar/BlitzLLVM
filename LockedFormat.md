@@ -29,7 +29,7 @@ Says how the pixels of a locked buffer are stored. Lock the buffer first with `L
 
 * Always 4, because every buffer here has four bytes for each pixel (blue first, then green, red and an unused byte). Code that handles the other formats still works, it just never runs.
 * 5 is A2R10G10B10 in 32 bits, which a buffer made by [Graphics3D](Graphics3D) with the depth 30 has, and 6 is A16R16G16B16 in 64 bits, for the depth 64. They are BlitzLLVM additions. See [Color depth](Graphics#color-depth).
-* 7 and up are the formats of [CreateTextureEx](CreateTextureEx), whose [LockedPixels](LockedPixels) bank is the memory of the buffer as it is stored: 7 is RGBA32F, 8 RG32F, 9 R32F, 10 RG16F, 11 R16F, 12 RG16, 13 R16, 14 RG8 and 15 R8 (red first, floats of 4 bytes, half floats of 2 bytes, 16 bit numbers from 0 to 65535). RGBA16F is 6 and RGB10A2 is 5, as for the buffers of Graphics3D.
+* 7 and up are the formats of [CreateTexture](CreateTexture), whose [LockedPixels](LockedPixels) bank is the memory of the buffer as it is stored: 7 is RGBA32F, 8 RG32F, 9 R32F, 10 RG16F, 11 R16F, 12 RG16, 13 R16, 14 RG8 and 15 R8 (red first, floats of 4 bytes, half floats of 2 bytes, 16 bit numbers from 0 to 65535). RGBA16F is 6 and RGB10A2 is 5, as for the buffers of Graphics3D.
 
 ## Examples
 
