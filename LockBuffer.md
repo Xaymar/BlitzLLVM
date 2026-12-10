@@ -12,12 +12,13 @@
 
 
 ```blitzbasic
-LockBuffer:Void buffer:Int32=0
+LockBuffer:Void buffer:Int32=0, readback:Int32=1
 ```
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `buffer` | In | Int32 | `0` | The buffer to lock. Defaults to the current buffer. |
+| `readback` | In | Int32 | `1` | True (the default) to copy the pixels of the buffer into the lock, False to start from black without reading them: for a program that sets every pixel. A BlitzLLVM extension. |
 
 ## Description
 
@@ -43,6 +44,32 @@ Next
 UnlockBuffer BackBuffer()
 Flip
 WaitKey
+```
+
+
+Locking copies the pixels of the buffer back from the graphics card, which has to finish everything it was asked to draw first. A program that sets every pixel anyway, such as one that updates a texture each frame from a simulation, can lock with Readback set to False instead: nothing is read back, so the lock costs nothing. The lock then starts black (opaque for buffers without alpha, such as images and the back buffer; transparent for textures), and on [UnlockBuffer](UnlockBuffer) all of it goes to the buffer, also the pixels the program did not write.
+
+```blitzbasic
+Graphics3D 320, 240, 0, 2
+SetBuffer BackBuffer()
+camera = CreateCamera()
+cube = CreateCube()
+PositionEntity cube, 0, 0, 4
+tex = CreateTexture(64, 64)
+EntityTexture cube, tex
+While Not KeyHit(1)
+	t = MilliSecs() / 20
+	LockBuffer TextureBuffer(tex), False ; No read-back: no wait for the graphics card.
+	For y = 0 To 63
+		For x = 0 To 63
+			WritePixelFast x, y, (((x + t) Xor y) And 63) * $40404, TextureBuffer(tex)
+		Next
+	Next
+	UnlockBuffer TextureBuffer(tex)
+	TurnEntity cube, 0.5, 1, 0
+	RenderWorld
+	Flip
+Wend
 ```
 
 ## Media

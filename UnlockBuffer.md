@@ -21,7 +21,9 @@ UnlockBuffer:Void buffer:Int32=0
 
 ## Description
 
-Ends the lock of [LockBuffer](LockBuffer) and writes the pixels that were changed into the buffer. It does nothing if the buffer is not locked.
+Ends the lock of [LockBuffer](LockBuffer) and writes the pixels that were changed into the buffer (after a lock without read-back, all of them). It does nothing if the buffer is not locked.
+
+The program does not wait for the graphics card here: the pixels are sent together with what is drawn next, in the order the program asked for it.
 
 ## Related Commands
 
