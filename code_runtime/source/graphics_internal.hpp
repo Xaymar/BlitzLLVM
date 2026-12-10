@@ -1681,7 +1681,7 @@ int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const c
 void bb_async_saving(int32_t enabled);
 int32_t bb_saves_pending(void);
 int32_t bb_saves_failed(void);
-void bb_lock_buffer(int32_t buffer);
+void bb_lock_buffer(int32_t buffer, int32_t mode);
 void bb_unlock_buffer(int32_t buffer);
 int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer);
 void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer);
