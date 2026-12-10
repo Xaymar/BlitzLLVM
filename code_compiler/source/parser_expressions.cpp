@@ -670,8 +670,9 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner()
 		auto notations   = _program->short_notations.size();
 		auto type        = parse_type_suffix(token);
 		auto struct_name = _struct_name;
-		if ((_program->short_notations.size() > notations) && is_symbol(tk(), "(")) {
-			// `Left$(s, 1)`: a call has the type of its function, so the character just goes instead of becoming `:String`.
+		if ((_program->short_notations.size() > notations) && is_symbol(tk(), "(") && (word != "samplerandom")) {
+			// `Left$(s, 1)`: a call has the type of its function, so the character just goes instead of becoming `:String`. SampleRandom
+			// gives the type that the call names, so `SampleRandom#(r, 0, 1)` becomes `SampleRandom:Float32(r, 0, 1)` instead.
 			_program->short_notations.back().replacement.clear();
 		}
 		if ((word == "object") && (type == blitz::types::type::STRUCT)) {
