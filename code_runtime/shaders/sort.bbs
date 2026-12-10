@@ -148,8 +148,9 @@ BB_COMPUTE_MAIN(64, 1, 1)
 		}
 	}
 	// A NaN that no texture coordinate has: the vertex shader takes the entity from it (see in_draw in vertex_3d.bbs).
+	// Bit 22: the pixels may read the entity of the draw of the run (see merge_blended).
 	uint entity = asuint(BB_LOAD_FLOAT4(bb_draws, d * BB_DRAW_VECTORS + 5u).w);
-	BB_STORE_UINT(bb_work, v * 8u + 7u, 0xFF800000u | ((entity + 1u) & 0x7FFFFFu));
+	BB_STORE_UINT(bb_work, v * 8u + 7u, 0xFF800000u | (entity & 0x400000u) | (((entity & 0x3FFFFFu) + 1u) & 0x3FFFFFu));
 }
 #endif
 
