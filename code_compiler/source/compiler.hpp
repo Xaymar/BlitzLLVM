@@ -382,6 +382,7 @@ namespace blitz {
 		void         warn_short_notations(std::vector<ast::short_notation> const& notations);
 		void         warn_short_type_names(std::vector<ast::short_type_name> const& names);
 		void         warn_short_conversion(ast::call const* node);
+		std::string  conversion_name(blitz::types::type to) const;
 		void         warn_call_parentheses(std::vector<ast::call_parentheses> const& calls);
 		void         warn_array_suffix(ast::reference const* r, ast::location const& bracket);
 		void         warn_lossy_string(ast::literal const* node);
