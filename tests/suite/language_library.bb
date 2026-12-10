@@ -9,8 +9,8 @@ Include "check.bb"
 
 ; --- function ---
 ; Void functions return no data: they can be called as statements and end with a plain Return.
-Global Counter_function%
-Function Add:Void(amount%)
+Global Counter_function:Int32
+Function Add:Void(amount:Int32)
 	If amount < 0 Then Return
 	Counter_function = Counter_function + amount
 End Function
@@ -75,8 +75,8 @@ Function Test_numeric:Void()
 	CheckS "Long 1e19", Str(Int64(10000000000000000000.0)), "9223372036854775807"
 	CheckS "ULong 1e20", Str(UInt64(100000000000000000000.0)), "18446744073709551615"
 	CheckS "ULong 3e9", Str(UInt64(3000000000.0)), "3000000000"
-	Local d##
-	d## = 0.0
+	Local d:Float64
+	d = 0.0
 	CheckS "Int NaN", Str(Int32(d / d)), "0"
 
 	; Strings are read as numbers.
@@ -130,28 +130,28 @@ Function Test_numeric:Void()
 
 	; Reals.
 	Local h:Float16
-	h:Float16 = Float16(1.5)
+	h = Float16(1.5)
 	Check "Half", h * 2, 3
 	CheckS "Half to string", Str(Float16(2)), "2.0"
 	Check "Half big", Float16(60000.0), 60000, 32
-	Local x##
-	x## = Float64(1) / 3
+	Local x:Float64
+	x = Float64(1) / 3
 	Check "Double", x * 3, 1, 0.000000000001
 	Check "Double of Long", Float64(Int64(5000000000i64)), 5000000000.0, 1
 	CheckS "Double of string", Str(Float64("2.5")), "2.5"
 
 	; The result keeps its type, so it widens the way that type does.
 	Local a:UInt8
-	a:UInt8 = UInt8(250)
+	a = UInt8(250)
 	CheckS "UByte add", Str(a + 10), "260"
 	Local b:Int8
-	b:Int8 = Int8(-6)
+	b = Int8(-6)
 	CheckS "Byte add", Str(b + 1), "-5"
 	Local c:UInt32
-	c:UInt32 = UInt32(4000000000u)
+	c = UInt32(4000000000u)
 	CheckS "UInt add", Str(c + 1), "4000000001"
 	Local big:UInt64
-	big:UInt64 = UInt64(-1)
+	big = UInt64(-1)
 	CheckS "ULong shr", Str(big Shr 60), "15"
 
 	; Abs and Sgn do not see an unsigned number as negative.
@@ -197,8 +197,8 @@ Function Test_numeric:Void()
 	CheckS "PopCount real", Str(PopCount(3.0)), "2"
 
 	; Doubles keep their precision where a Float would not.
-	Local r##
-	r## = Float64(2)
+	Local r:Float64
+	r = Float64(2)
 	Check "Sqr Double", Sqr(r) * Sqr(r), 2, 0.000000000000001
 	Check "Sqr Float", Sqr(2) * Sqr(2), 2, 0.0001
 	CheckTrue "Sqr Float is a float", Abs(Float64(Sqr(2)) - Sqr(r)) > 0.0000000001
@@ -215,8 +215,8 @@ Function Test_numeric:Void()
 	Check "Exp Double", Exp(Float64(1)), 2.718281828459045, 0.000000000000001
 	Check "Log Double", Log(Float64(10)), 2.302585092994046, 0.000000000000001
 	Check "Log10 Double", Log10(Float64(1000)), 3, 0.000000000000001
-	Local p##
-	p## = Float64(1) / 3
+	Local p:Float64
+	p = Float64(1) / 3
 	CheckTrue "Double is kept", Floor(p * 3000000000.0) = 1000000000.0
 	Check "Double stays", Floor(Float64(5000000000.5)), 5000000000.0, 1
 
@@ -248,7 +248,7 @@ Function Test_numeric:Void()
 	Local sized_b:Int8 = 100i8
 	Local sized_ub:UInt8 = 200ui8
 	Local sized_s:Int16 = -300i16
-	Local sized_l%% = 1i64 Shl 40
+	Local sized_l:Int64 = 1i64 Shl 40
 	CheckS "stored Byte", Str(sized_b), "100"
 	CheckS "stored UByte", Str(sized_ub), "200"
 	CheckS "stored Short", Str(sized_s), "-300"
@@ -278,7 +278,7 @@ Function Test_numeric:Void()
 	Check "dot left out fp64", 0.1fp64 * 3, 0.3
 	Check "dotted on a real", 2.5.h * 2, 5.0
 	Check "negative real", -1.5d, -1.5
-	Local hex_int% = 0xFFFFFFFF
+	Local hex_int:Int32 = 0xFFFFFFFF
 	CheckS "0xFFFFFFFF fits an Int32", Str(hex_int), "-1"
 	CheckS "-2147483648 clamps like the original", Str(-2147483648), "-2147483647"
 	CheckS "-2147483648i32 is the smallest Int", Str(-2147483648i32), "-2147483648"
@@ -290,16 +290,16 @@ End Function
 ; --- math ---
 ; Math: Sin Cos Tan ASin ACos ATan ATan2 Sqr Floor Ceil Exp Log Log10 Rnd Rand SeedRnd, plus the operators and the
 ; conversions that the language has (Abs Sgn Mod Int Float).
-Dim seen_math%(5)
-Global bits_bank_math%
-Function Bits%(f#)
+Dim seen_math:Int32(5)
+Global bits_bank_math:Int32
+Function Bits:Int32(f:Float32)
 	PokeFloat bits_bank_math, 0, f
 	Return PeekInt(bits_bank_math, 0)
 End Function
-Function Same#(f#)
+Function Same:Float32(f:Float32)
 	Return f
 End Function
-Function SameD##(d##)
+Function SameD:Float64(d:Float64)
 	Return d
 End Function
 
@@ -376,17 +376,17 @@ Function Test_math:Void()
 
 	; Random numbers: the same seed gives the same numbers, and they stay in range.
 	SeedRnd 1234
-	Local a# = Rnd(0, 1)
-	Local b# = Rnd(0, 1)
+	Local a:Float32 = Rnd(0, 1)
+	Local b:Float32 = Rnd(0, 1)
 	SeedRnd 1234
 	Check "SeedRnd repeats a", Rnd(0, 1), a
 	Check "SeedRnd repeats b", Rnd(0, 1), b
 	Check "SeedRnd differs", (a <> b), 1
-	Local i%
-	Local r#
-	Local n%
+	Local i:Int32
+	Local r:Float32
+	Local n:Int32
 	For i = 1 To 500
-		r# = Rnd(5)
+		r = Rnd(5)
 		If r < 0 Or r >= 5 Then RuntimeError "Rnd(5) out of range: " + r
 		r = Rnd(-2, 3)
 		If r < -2 Or r >= 3 Then RuntimeError "Rnd(-2,3) out of range: " + r
@@ -410,7 +410,7 @@ Function Test_math:Void()
 	CheckTrue "RndSeed after SeedRnd", RndSeed() = 77
 	a = Rand(1, 1000)
 	CheckTrue "RndSeed moves on", RndSeed() <> 77
-	Local state% = RndSeed()
+	Local state:Int32 = RndSeed()
 	b = Rand(1, 1000)
 	SeedRnd state
 	Check "RndSeed repeats", Rand(1, 1000), b
@@ -431,7 +431,7 @@ Function Test_math:Void()
 	; (sse2_rounding), which has to give the bits that the rounding instructions give. Negative zero stays negative, numbers past 2^23 are
 	; whole already, NaN stays NaN.
 	bits_bank_math = CreateBank(4)
-	Local zero# = Same(0)
+	Local zero:Float32 = Same(0)
 	Check "Int var 2.5", Int32(Same(2.5)), 2
 	Check "Int var 3.5", Int32(Same(3.5)), 4
 	Check "Int var -2.5", Int32(Same(-2.5)), -2
@@ -472,17 +472,17 @@ End Function
 Function Test_sin_cos:Void()
 	Section "math_sin_cos"
 	; The multiples of 90 are exact, also far from 0 (sin(pi) of the C library is 1.2e-16, not 0).
-	Local k%
-	Local a#
+	Local k:Int32
+	Local a:Float32
 	For k = -40 To 40
-		a# = k * 90
+		a = k * 90
 		CheckTrue "Sin " + a, Sin(a) = Float32(((k Mod 4) + 4) Mod 4 = 1) - Float32(((k Mod 4) + 4) Mod 4 = 3)
 		CheckTrue "Cos " + a, Cos(a) = Float32(((k Mod 4) + 4) Mod 4 = 0) - Float32(((k Mod 4) + 4) Mod 4 = 2)
 	Next
 
 	; The sign of zero: Sin(-0) is -0, the other zeros are +0 (1 / -0 is -infinity).
-	Local zero# = 0
-	Local negative# = -zero
+	Local zero:Float32 = 0
+	Local negative:Float32 = -zero
 	CheckTrue "Sin -0 is -0", 1 / Sin(negative) < 0
 	CheckTrue "Sin 0 is +0", 1 / Sin(zero) > 0
 	CheckTrue "Cos 90 is +0", 1 / Cos(90) > 0
@@ -501,32 +501,32 @@ Function Test_sin_cos:Void()
 	Check "Cos 1e30", Cos(1000000000000000000000000000000.0), -0.5, 0.0000001
 
 	; Sin and Cos of the same angle agree everywhere: the sum of their squares is 1, and Cos is Sin 90 degrees further on.
-	Local i%
-	Local s#
-	Local c#
+	Local i:Int32
+	Local s:Float32
+	Local c:Float32
 	For i = 0 To 20000
-		a# = (i - 10000) * 0.731
-		s# = Sin(a)
-		c# = Cos(a)
+		a = (i - 10000) * 0.731
+		s = Sin(a)
+		c = Cos(a)
 		Check "Sin^2 + Cos^2 at " + a, s * s + c * c, 1, 0.000001
 		Check "Cos = Sin + 90 at " + a, c, Sin(a + 90), 0.00001 ; a + 90 is rounded to a Float
 	Next
 
 	; Infinity and NaN give NaN (a NaN is not equal to itself).
-	Local big# = 1000000000000000000000000000000.0
-	Local infinite# = big * big
+	Local big:Float32 = 1000000000000000000000000000000.0
+	Local infinite:Float32 = big * big
 	CheckTrue "Sin of infinity is NaN", Sin(infinite) <> Sin(infinite)
 End Function
 
 ; --- generators ---
 ; Random generators of their own, with the engines PCG32, xoshiro128** and Blitz: CreateRandom FreeRandom SeedRandom SampleRandom RandomState SetRandomState.
 ; The numbers of a seed are fixed on every system (PCG32), so the exact values are checked.
-Dim seen_generators%(5)
+Dim seen_generators:Int32(5)
 
 Function Test_generators:Void()
 	Section "random_generators"
 	; The same seed gives the same numbers, which are the ones of PCG32.
-	Local rng% = CreateRandom(0, 12345)
+	Local rng:Int32 = CreateRandom(0, 12345)
 	CheckTrue "CreateRandom gives a handle", rng <> 0
 	CheckS "Dice 1", SampleRandom(rng, 1, 6), "2"
 	CheckS "Dice 2", SampleRandom(rng, 1, 6), "5"
@@ -548,20 +548,20 @@ Function Test_generators:Void()
 
 	; Floats have 24 bits and stay below `to`.
 	SeedRandom rng, 99
-	Check "Float 1", SampleRandom#(rng), 0.0867810845375061, 0.0000001
-	Check "Float 2", SampleRandom#(rng, 0, 1), 0.9653564095497131, 0.0000001
-	Check "Float 3", SampleRandom#(rng), 0.7878966927528381, 0.0000001
-	Check "Float range", SampleRandom#(rng, -5, 5), 2.061467170715332, 0.000001
-	Local i%
-	Local f#
-	Local n%
-	Local d##
+	Check "Float 1", SampleRandom:Float32(rng), 0.0867810845375061, 0.0000001
+	Check "Float 2", SampleRandom:Float32(rng, 0, 1), 0.9653564095497131, 0.0000001
+	Check "Float 3", SampleRandom:Float32(rng), 0.7878966927528381, 0.0000001
+	Check "Float range", SampleRandom:Float32(rng, -5, 5), 2.061467170715332, 0.000001
+	Local i:Int32
+	Local f:Float32
+	Local n:Int32
+	Local d:Float64
 	For i = 1 To 10000
-		f# = SampleRandom#(rng, -2, 3)
+		f = SampleRandom:Float32(rng, -2, 3)
 		If f < -2 Or f >= 3 Then RuntimeError "SampleRandom#(-2, 3) out of range: " + f
 		n = SampleRandom(rng, -3, 3)
 		If n < -3 Or n > 3 Then RuntimeError "SampleRandom(-3, 3) out of range: " + n
-		d## = SampleRandom##(rng, 10, 20)
+		d = SampleRandom:Float64(rng, 10, 20)
 		If d < 10 Or d >= 20 Then RuntimeError "SampleRandom:Double(10, 20) out of range: " + d
 	Next
 	Dim seen_generators(5)
@@ -574,19 +574,19 @@ Function Test_generators:Void()
 
 	; Generators don't share their numbers, and Rnd and Rand are not moved by them.
 	SeedRnd 4660
-	Local a% = CreateRandom(1, 5)
-	Local b% = CreateRandom(1, 5)
-	Local firstA% = SampleRandom(a, 1, 1000000)
-	Local dummy% = SampleRandom(a, 1, 1000000)
+	Local a:Int32 = CreateRandom(1, 5)
+	Local b:Int32 = CreateRandom(1, 5)
+	Local firstA:Int32 = SampleRandom(a, 1, 1000000)
+	Local dummy:Int32 = SampleRandom(a, 1, 1000000)
 	CheckS "Independent of each other", SampleRandom(b, 1, 1000000), firstA
 	CheckS "Rand untouched", Rand(1, 1000), "356"
 
 	; The state can be saved and restored, as text of 16 hexadecimal digits.
 	SeedRandom a, 2024
 	CheckS "RandomState after seed", RandomState(a), "61FB743702AFE8FA"
-	Local saved$ = RandomState(a)
-	Local x% = SampleRandom(a, 1, 1000000)
-	Local y% = SampleRandom(a, 1, 1000000)
+	Local saved:String = RandomState(a)
+	Local x:Int32 = SampleRandom(a, 1, 1000000)
+	Local y:Int32 = SampleRandom(a, 1, 1000000)
 	SetRandomState b, saved
 	CheckS "SetRandomState repeats x", SampleRandom(b, 1, 1000000), x
 	CheckS "SetRandomState repeats y", SampleRandom(b, 1, 1000000), y
@@ -594,13 +594,13 @@ Function Test_generators:Void()
 	CheckS "Lower case state", RandomState(b), saved
 
 	; Seed 0 takes one from the clock, so two generators made at once still differ.
-	Local c% = CreateRandom()
-	Local e% = CreateRandom(1, 0)
+	Local c:Int32 = CreateRandom()
+	Local e:Int32 = CreateRandom(1, 0)
 	CheckTrue "Clock seeds differ", RandomState(c) <> RandomState(e)
 
 	; A freed handle is given out again.
 	FreeRandom e
-	Local g% = CreateRandom(0, 1)
+	Local g:Int32 = CreateRandom(0, 1)
 	CheckS "Handle reused", g, e
 	FreeRandom 0
 
@@ -615,20 +615,20 @@ Function Test_generators:Void()
 	CheckS "xoshiro million 2", SampleRandom(x, 0, 1000000), "336050"
 	SeedRandom x, 2024
 	CheckS "xoshiro state", RandomState(x), "F88EECD59F6D8FEC1511F2D218E430BB"
-	Local xs$ = RandomState(x)
-	Local x1% = SampleRandom(x, 1, 1000000)
+	Local xs:String = RandomState(x)
+	Local x1:Int32 = SampleRandom(x, 1, 1000000)
 	SetRandomState x, xs
 	CheckS "xoshiro state repeats", SampleRandom(x, 1, 1000000), x1
 	FreeRandom x
 
 	; The Blitz engine (3) gives what Rand and Rnd give for the same seed, without moving them.
-	Local z% = CreateRandom(3, 4660)
+	Local z:Int32 = CreateRandom(3, 4660)
 	CheckS "Blitz engine is Rand", SampleRandom(z, 1, 1000), "356"
 	SeedRnd 99
 	SeedRandom z, 99
 	For i = 1 To 100
 		CheckS "Blitz engine Rand " + i, SampleRandom(z, 1, 6), Rand(1, 6)
-		Check "Blitz engine Rnd " + i, SampleRandom#(z, -5, 5), Rnd(-5, 5), 0
+		Check "Blitz engine Rnd " + i, SampleRandom:Float32(z, -5, 5), Rnd(-5, 5), 0
 	Next
 	CheckS "Blitz engine state is RndSeed", RandomState(z), Right(Hex(RndSeed()), 8)
 	SetRandomState z, RandomState(z)
@@ -636,7 +636,7 @@ Function Test_generators:Void()
 
 	; MT19937 (engine 4) is seeded like std::mt19937, so it gives the numbers of C++: 3499211612 first and 4123659995 as the
 	; 10000th for the seed 5489. SampleRandom of every Int gives the bits as they are.
-	Local m% = CreateRandom(4, 5489)
+	Local m:Int32 = CreateRandom(4, 5489)
 	CheckS "MT19937 first", SampleRandom(m, -2147483647 - 1, 2147483647), "-795755684"
 	For i = 2 To 9999
 		dummy = SampleRandom(m, -2147483647 - 1, 2147483647)
@@ -647,25 +647,25 @@ Function Test_generators:Void()
 	CheckS "MT19937 dice 2", SampleRandom(m, 1, 6), "6"
 	CheckS "MT19937 dice 3", SampleRandom(m, 1, 6), "2"
 	CheckS "MT19937 million", SampleRandom(m, 0, 1000000), "130707"
-	Local ms$ = RandomState(m)
+	Local ms:String = RandomState(m)
 	CheckS "MT19937 state length", Len(ms), "5000"
-	Local m1% = SampleRandom(m, 1, 1000000)
-	Local m2% = CreateRandom(4, 1)
+	Local m1:Int32 = SampleRandom(m, 1, 1000000)
+	Local m2:Int32 = CreateRandom(4, 1)
 	SetRandomState m2, ms
 	CheckS "MT19937 state repeats", SampleRandom(m2, 1, 1000000), m1
 	FreeRandom m
 	FreeRandom m2
 
 	; SampleRandom gives the type of its suffix, or without one the type of its bounds.
-	Local t% = CreateRandom(1, 99)
+	Local t:Int32 = CreateRandom(1, 99)
 	SetRandomState b, RandomState(t)
-	Check "No suffix, Float bounds", SampleRandom(t, 0.0, 1.0), SampleRandom#(b, 0, 1), 0
-	Check "No suffix, no bounds is a Float", SampleRandom(t), SampleRandom#(b), 0
-	Local dd##
-	dd## = SampleRandom(t, Float64(0), Float64(1))
-	CheckTrue "Double bounds give a Double", dd = SampleRandom##(b, 0, 1)
-	CheckS "Int bounds give an Int", SampleRandom(t, 1, 6), SampleRandom%(b, 1, 6)
-	CheckS "Int suffix with Float bounds", SampleRandom%(t, 1.0, 6.0), SampleRandom(b, 1, 6)
+	Check "No suffix, Float bounds", SampleRandom(t, 0.0, 1.0), SampleRandom:Float32(b, 0, 1), 0
+	Check "No suffix, no bounds is a Float", SampleRandom(t), SampleRandom:Float32(b), 0
+	Local dd:Float64
+	dd = SampleRandom(t, Float64(0), Float64(1))
+	CheckTrue "Double bounds give a Double", dd = SampleRandom:Float64(b, 0, 1)
+	CheckS "Int bounds give an Int", SampleRandom(t, 1, 6), SampleRandom:Int32(b, 1, 6)
+	CheckS "Int suffix with Float bounds", SampleRandom:Int32(t, 1.0, 6.0), SampleRandom(b, 1, 6)
 	FreeRandom t
 
 	FreeRandom rng
@@ -687,20 +687,20 @@ Function Test_strings:Void()
 	Check "Len spaces", Len("  "), 2
 
 	; Left$ and Right$ take characters from the ends, and never fail for lengths that are too long.
-	CheckS "Left$", Left$("hello", 2), "he"
-	CheckS "Left$ whole", Left$("hello", 10), "hello"
-	CheckS "Left$ zero", Left$("hello", 0), ""
-	CheckS "Right$", Right$("hello", 2), "lo"
-	CheckS "Right$ whole", Right$("hello", 10), "hello"
-	CheckS "Right$ zero", Right$("hello", 0), ""
+	CheckS "Left$", Left("hello", 2), "he"
+	CheckS "Left$ whole", Left("hello", 10), "hello"
+	CheckS "Left$ zero", Left("hello", 0), ""
+	CheckS "Right$", Right("hello", 2), "lo"
+	CheckS "Right$ whole", Right("hello", 10), "hello"
+	CheckS "Right$ zero", Right("hello", 0), ""
 
 	; Mid$ starts at 1, and without a length takes the rest.
-	CheckS "Mid$", Mid$("hello", 2, 3), "ell"
-	CheckS "Mid$ rest", Mid$("hello", 3), "llo"
-	CheckS "Mid$ first", Mid$("hello", 1, 1), "h"
-	CheckS "Mid$ too long", Mid$("hello", 4, 100), "lo"
-	CheckS "Mid$ after the end", Mid$("hello", 6, 2), ""
-	CheckS "Mid$ zero length", Mid$("hello", 2, 0), ""
+	CheckS "Mid$", Mid("hello", 2, 3), "ell"
+	CheckS "Mid$ rest", Mid("hello", 3), "llo"
+	CheckS "Mid$ first", Mid("hello", 1, 1), "h"
+	CheckS "Mid$ too long", Mid("hello", 4, 100), "lo"
+	CheckS "Mid$ after the end", Mid("hello", 6, 2), ""
+	CheckS "Mid$ zero length", Mid("hello", 2, 0), ""
 
 	; Instr is 1 based, 0 for nothing found, and can start somewhere else.
 	Check "Instr", Instr("hello world", "o"), 5
@@ -712,51 +712,51 @@ Function Test_strings:Void()
 	Check "Instr past the end", Instr("hello", "o", 6), 0
 
 	; Replace$ replaces everything, and does not look at what it put in.
-	CheckS "Replace$", Replace$("a-b-c", "-", "+"), "a+b+c"
-	CheckS "Replace$ longer", Replace$("aaa", "a", "bb"), "bbbbbb"
-	CheckS "Replace$ remove", Replace$("a-b-c", "-", ""), "abc"
-	CheckS "Replace$ missing", Replace$("abc", "x", "y"), "abc"
-	CheckS "Replace$ not again", Replace$("aa", "a", "aa"), "aaaa"
+	CheckS "Replace$", Replace("a-b-c", "-", "+"), "a+b+c"
+	CheckS "Replace$ longer", Replace("aaa", "a", "bb"), "bbbbbb"
+	CheckS "Replace$ remove", Replace("a-b-c", "-", ""), "abc"
+	CheckS "Replace$ missing", Replace("abc", "x", "y"), "abc"
+	CheckS "Replace$ not again", Replace("aa", "a", "aa"), "aaaa"
 
 	; Case
-	CheckS "Upper$", Upper$("Hello 1!"), "HELLO 1!"
-	CheckS "Lower$", Lower$("Hello 1!"), "hello 1!"
+	CheckS "Upper$", Upper("Hello 1!"), "HELLO 1!"
+	CheckS "Lower$", Lower("Hello 1!"), "hello 1!"
 
 	; Trim$ takes away what is not visible at the start and the end.
-	CheckS "Trim$", Trim$("  hi there  "), "hi there"
-	CheckS "Trim$ nothing", Trim$("hi"), "hi"
-	CheckS "Trim$ only spaces", Trim$("    "), ""
-	CheckS "Trim$ tabs", Trim$(Chr$(9) + "x" + Chr$(9)), "x"
+	CheckS "Trim$", Trim("  hi there  "), "hi there"
+	CheckS "Trim$ nothing", Trim("hi"), "hi"
+	CheckS "Trim$ only spaces", Trim("    "), ""
+	CheckS "Trim$ tabs", Trim(Chr(9) + "x" + Chr(9)), "x"
 
 	; LSet$ and RSet$ make strings exactly as long as asked, by cutting off or filling with spaces.
-	CheckS "LSet$ fill", LSet$("ab", 5), "ab   "
-	CheckS "LSet$ cut", LSet$("abcdef", 3), "abc"
-	CheckS "LSet$ exact", LSet$("abc", 3), "abc"
-	CheckS "RSet$ fill", RSet$("ab", 5), "   ab"
-	CheckS "RSet$ cut", RSet$("abcdef", 3), "def"
-	CheckS "RSet$ exact", RSet$("abc", 3), "abc"
+	CheckS "LSet$ fill", LSet("ab", 5), "ab   "
+	CheckS "LSet$ cut", LSet("abcdef", 3), "abc"
+	CheckS "LSet$ exact", LSet("abc", 3), "abc"
+	CheckS "RSet$ fill", RSet("ab", 5), "   ab"
+	CheckS "RSet$ cut", RSet("abcdef", 3), "def"
+	CheckS "RSet$ exact", RSet("abc", 3), "abc"
 
 	; String$ repeats.
-	CheckS "String$", String$("ab", 3), "ababab"
-	CheckS "String$ zero", String$("ab", 0), ""
+	CheckS "String$", String("ab", 3), "ababab"
+	CheckS "String$ zero", String("ab", 0), ""
 
 	; Chr$ and Asc
-	CheckS "Chr$", Chr$(65), "A"
-	Check "Chr$ length", Len(Chr$(1)), 1
+	CheckS "Chr$", Chr(65), "A"
+	Check "Chr$ length", Len(Chr(1)), 1
 	; Strings end at the first zero byte here, so Chr$(0) is the same as an empty string.
 	Check "Asc", Asc("A"), 65
 	Check "Asc first only", Asc("BCD"), 66
-	Check "Asc high", Asc(Chr$(200)), 200
-	Check "Asc round trip", Asc(Chr$(97)), 97
+	Check "Asc high", Asc(Chr(200)), 200
+	Check "Asc round trip", Asc(Chr(97)), 97
 	Check "Asc empty", Asc(""), -1
 
 	; Hex$ is always 8 digits and Bin$ 32.
-	CheckS "Hex$", Hex$(255), "000000FF"
-	CheckS "Hex$ zero", Hex$(0), "00000000"
-	CheckS "Hex$ negative", Hex$(-1), "FFFFFFFF"
-	CheckS "Hex$ big", Hex$($DEADBEEF), "DEADBEEF"
-	CheckS "Bin$", Bin$(5), "00000000000000000000000000000101"
-	CheckS "Bin$ negative", Bin$(-1), "11111111111111111111111111111111"
+	CheckS "Hex$", Hex(255), "000000FF"
+	CheckS "Hex$ zero", Hex(0), "00000000"
+	CheckS "Hex$ negative", Hex(-1), "FFFFFFFF"
+	CheckS "Hex$ big", Hex($DEADBEEF), "DEADBEEF"
+	CheckS "Bin$", Bin(5), "00000000000000000000000000000101"
+	CheckS "Bin$ negative", Bin(-1), "11111111111111111111111111111111"
 	Check "Hex literal", $FF, 255
 	Check "Binary literal", %101, 5
 
@@ -778,17 +778,17 @@ Function Test_strings:Void()
 	CheckTrue "Compare case", "A" < "a"
 
 	; Date and time have the shape that the original gives: 03 Jan 2025 and 14:05:09.
-	Local date$ = CurrentDate$()
+	Local date:String = CurrentDate()
 	Check "CurrentDate$ length", Len(date), 11
-	CheckS "CurrentDate$ space 1", Mid$(date, 3, 1), " "
-	CheckS "CurrentDate$ space 2", Mid$(date, 7, 1), " "
-	Check "CurrentDate$ year", Int32(Right$(date, 4)) >= 2024, 1
-	Local time$ = CurrentTime$()
+	CheckS "CurrentDate$ space 1", Mid(date, 3, 1), " "
+	CheckS "CurrentDate$ space 2", Mid(date, 7, 1), " "
+	Check "CurrentDate$ year", Int32(Right(date, 4)) >= 2024, 1
+	Local time:String = CurrentTime()
 	Check "CurrentTime$ length", Len(time), 8
-	CheckS "CurrentTime$ colon 1", Mid$(time, 3, 1), ":"
-	CheckS "CurrentTime$ colon 2", Mid$(time, 6, 1), ":"
-	Check "CurrentTime$ hours", Int32(Left$(time, 2)) < 24, 1
-	Check "CurrentTime$ minutes", Int32(Mid$(time, 4, 2)) < 60, 1
+	CheckS "CurrentTime$ colon 1", Mid(time, 3, 1), ":"
+	CheckS "CurrentTime$ colon 2", Mid(time, 6, 1), ":"
+	Check "CurrentTime$ hours", Int32(Left(time, 2)) < 24, 1
+	Check "CurrentTime$ minutes", Int32(Mid(time, 4, 2)) < 60, 1
 End Function
 
 ; --- 1252_data ---
@@ -799,8 +799,8 @@ End Function
 Function Test_1252_data:Void()
 	Section "strings_1252_data"
 	; A file in Windows-1252, as the original wrote it: "äöü€" and a line break, then a string with its length in front.
-	Local path$ = "suite_strings_1252_data.tmp"
-	Local file% = WriteFile(path)
+	Local path:String = "suite_strings_1252_data.tmp"
+	Local file:Int32 = WriteFile(path)
 	WriteByte file, $E4 : WriteByte file, $F6 : WriteByte file, $FC : WriteByte file, $80
 	WriteByte file, 13 : WriteByte file, 10
 	WriteInt file, 5
@@ -808,8 +808,8 @@ Function Test_1252_data:Void()
 	CloseFile file
 
 	file = ReadFile(path)
-	Local line$ = ReadLine(file)
-	Local text$ = ReadString(file)
+	Local line:String = ReadLine(file)
+	Local text:String = ReadString(file)
 	CloseFile file
 	DeleteFile path
 
@@ -835,13 +835,13 @@ Function Test_1252_data:Void()
 	CheckS "ReadLine of UTF-8", line, "Jürgen €"
 
 	; Bytes through a bank, like a network message: PokeByte Asc(Mid(...)), then back with Chr(PeekByte(...)).
-	Local message$ = "Hä€" + Chr(0) + Chr(255) + Chr(127)
-	Local bank% = CreateBank(Len(message))
-	Local i%
+	Local message:String = "Hä€" + Chr(0) + Chr(255) + Chr(127)
+	Local bank:Int32 = CreateBank(Len(message))
+	Local i:Int32
 	For i = 1 To Len(message)
 		PokeByte bank, i - 1, Asc(Mid(message, i, 1))
 	Next
-	Local back$ = ""
+	Local back:String = ""
 	For i = 0 To BankSize(bank) - 1
 		back = back + Chr(PeekByte(bank, i))
 	Next
@@ -850,8 +850,8 @@ Function Test_1252_data:Void()
 	Check "Bank round trip Len", Len(back), 9
 
 	; Turning every byte around and back, like a simple scrambling of saved text: Chr(255 - Asc(c)), twice.
-	Local secret$ = "Grüße, 5€!"
-	Local turned$ = "", again$ = ""
+	Local secret:String = "Grüße, 5€!"
+	Local turned:String = "", again:String = ""
 	For i = 1 To Len(secret)
 		turned = turned + Chr(255 - Asc(Mid(secret, i, 1)))
 	Next
@@ -878,56 +878,56 @@ End Function
 
 ; --- nul ---
 ; Strings carry their length, so Chr$(0) is a character like any other: the original keeps it in its strings as well.
-Dim list_nul$(2)
+Dim list_nul:String(2)
 Type Holder
-	Field text$
+	Field text:String
 End Type
-Function Twice_nul$(s$)
+Function Twice_nul:String(s:String)
 	Return s + s
 End Function
 
 Function Test_nul:Void()
 	Section "strings_nul"
-	Local nul$ = Chr$(0)
+	Local nul:String = Chr(0)
 	Check "Chr$(0) length", Len(nul), 1
 	Check "Chr$(0) is 0", Asc(nul), 0
 
 	; Joining keeps everything on both sides of the NUL.
-	Local a$ = "ab" + nul + "cd"
+	Local a:String = "ab" + nul + "cd"
 	Check "Len concat", Len(a), 5
-	CheckS "Left$", Left$(a, 3), "ab" + nul
-	CheckS "Right$", Right$(a, 3), nul + "cd"
-	CheckS "Mid$ over NUL", Mid$(a, 2, 3), "b" + nul + "c"
-	Check "Asc at NUL", Asc(Mid$(a, 3, 1)), 0
+	CheckS "Left$", Left(a, 3), "ab" + nul
+	CheckS "Right$", Right(a, 3), nul + "cd"
+	CheckS "Mid$ over NUL", Mid(a, 2, 3), "b" + nul + "c"
+	Check "Asc at NUL", Asc(Mid(a, 3, 1)), 0
 
 	; Comparing looks at everything, not at the first NUL.
-	CheckTrue "equal", a = "ab" + Chr$(0) + "cd"
-	CheckTrue "differ after NUL", a <> "ab" + Chr$(0) + "ce"
-	CheckTrue "less after NUL", a < "ab" + Chr$(0) + "ce"
+	CheckTrue "equal", a = "ab" + Chr(0) + "cd"
+	CheckTrue "differ after NUL", a <> "ab" + Chr(0) + "ce"
+	CheckTrue "less after NUL", a < "ab" + Chr(0) + "ce"
 	CheckTrue "NUL string is not empty", nul <> ""
 	CheckTrue "prefix is less", "ab" < a
-	CheckTrue "NUL sorts before others", "ab" + nul < "ab" + Chr$(1)
+	CheckTrue "NUL sorts before others", "ab" + nul < "ab" + Chr(1)
 
 	; Searching and replacing work across NUL.
 	Check "Instr NUL", Instr(a, nul), 3
 	Check "Instr after NUL", Instr(a, "cd"), 4
 	Check "Instr NUL start", Instr(a, nul, 4), 0
-	CheckS "Replace$ NUL", Replace$(a, nul, "-"), "ab-cd"
-	CheckS "Replace$ with NUL", Replace$("ab-cd", "-", nul), a
-	Check "Len Replace$", Len(Replace$(a, "cd", "")), 3
+	CheckS "Replace$ NUL", Replace(a, nul, "-"), "ab-cd"
+	CheckS "Replace$ with NUL", Replace("ab-cd", "-", nul), a
+	Check "Len Replace$", Len(Replace(a, "cd", "")), 3
 
 	; Case changes, trimming and padding keep the NUL.
-	Check "Upper$", Len(Upper$(a)), 5
-	CheckS "Upper$ text", Mid$(Upper$(a), 4, 2), "CD"
-	Check "Lower$", Len(Lower$(Upper$(a))), 5
-	Check "LSet$", Len(LSet$(a, 8)), 8
-	CheckS "LSet$ text", Left$(LSet$(a, 8), 5), a
-	CheckS "RSet$ text", Right$(RSet$(a, 8), 5), a
-	Check "String$", Len(String$(nul, 4)), 4
-	Check "String$ ab", Len(String$("a" + nul, 3)), 6
+	Check "Upper$", Len(Upper(a)), 5
+	CheckS "Upper$ text", Mid(Upper(a), 4, 2), "CD"
+	Check "Lower$", Len(Lower(Upper(a))), 5
+	Check "LSet$", Len(LSet(a, 8)), 8
+	CheckS "LSet$ text", Left(LSet(a, 8), 5), a
+	CheckS "RSet$ text", Right(RSet(a, 8), 5), a
+	Check "String$", Len(String(nul, 4)), 4
+	Check "String$ ab", Len(String("a" + nul, 3)), 6
 
 	; Variables, arrays and fields hold the whole string.
-	Dim list_nul$(2)
+	Dim list_nul:String(2)
 	list_nul(1) = a
 	Check "Dim", Len(list_nul(1)), 5
 	Local h.Holder = New Holder
@@ -940,17 +940,17 @@ Function Test_nul:Void()
 	Check "Function", Len(Twice_nul(a)), 10
 
 	; Files keep them as well.
-	Local name$ = "suite_tmp_strings_nul.bin"
-	Local file% = WriteFile(name)
+	Local name:String = "suite_tmp_strings_nul.bin"
+	Local file:Int32 = WriteFile(name)
 	WriteString file, a
 	WriteLine file, a
 	WriteString file, nul
 	CloseFile file
 	Check "file size", FileSize(name), 4 + 5 + 5 + 2 + 4 + 1
 	file = ReadFile(name)
-	CheckS "ReadString", ReadString$(file), a
-	CheckS "ReadLine", ReadLine$(file), a
-	CheckS "ReadString NUL", ReadString$(file), nul
+	CheckS "ReadString", ReadString(file), a
+	CheckS "ReadLine", ReadLine(file), a
+	CheckS "ReadString NUL", ReadString(file), nul
 	CloseFile file
 	DeleteFile name
 
@@ -962,12 +962,12 @@ End Function
 ; Strings hold UTF-8. The classic string commands (Len, Left, Right, Mid, Instr, Asc, Chr, LSet, RSet) count bytes like the
 ; original, so programs that use them for sizes keep working; the String commands, Char and CodePoint count characters.
 ; In compatibility mode strings are Windows-1252 like in the original (tests/cli, compatibility).
-Dim part_utf8$(3)
+Dim part_utf8:String(3)
 
 Function Test_utf8:Void()
 	Section "strings_utf8"
 	; 15 characters in 25 bytes: ü, Ж, у, к, о and в take two bytes each, 山 and 田 three.
-	Local s$ = "Jürgen Жуков 山田"
+	Local s:String = "Jürgen Жуков 山田"
 
 	CheckTrue "Len", StringLength(s) = 15
 	CheckTrue "Len empty", StringLength("") = 0
@@ -1000,12 +1000,12 @@ Function Test_utf8:Void()
 
 	; Chr and Asc go both ways for every byte, like in the original: a table of 256 or PokeByte Asc(Mid(...)) keeps working, and
 	; taking a string apart into bytes and putting it together again gives the same string.
-	Local all% = True, n%
+	Local all:Int32 = True, n:Int32
 	For n = 0 To 255
 		If Asc(Chr(n)) <> n Then all = False
 	Next
 	CheckTrue "Asc of Chr for 0 to 255", all
-	Local again$ = ""
+	Local again:String = ""
 	For n = 1 To Len(s)
 		again = again + Chr(Asc(Mid(s, n, 1)))
 	Next
@@ -1030,7 +1030,7 @@ Function Test_utf8:Void()
 
 	; A byte that is not UTF-8 (Chr(128 to 255), text from a file in Windows-1252) is a character of its own, the one Windows-1252
 	; has for it, for the String commands, CodePoint, drawing and the system, and stays that byte.
-	Local raw$ = "a" + Chr($E9) + "b"
+	Local raw:String = "a" + Chr($E9) + "b"
 	CheckTrue "Invalid byte is one character", StringLength(raw) = 3
 	CheckTrue "Invalid byte is one byte", Len(raw) = 3
 	CheckTrue "Invalid byte keeps its value", Asc(Mid(raw, 2, 1)) = $E9
@@ -1052,10 +1052,10 @@ Function Test_utf8:Void()
 
 	; ASCII strings take a faster way (the length knows that every byte is a character); what is made of them with other text has
 	; to count characters again.
-	Local a$
-	a$ = "abc" : a = a + "d"
+	Local a:String
+	a = "abc" : a = a + "d"
 	CheckTrue "ASCII Len", StringLength(a) = 4
-	Local m$ = a + "é" + Str(12)
+	Local m:String = a + "é" + Str(12)
 	CheckTrue "ASCII and not ASCII Len", StringLength(m) = 7
 	CheckS "ASCII and not ASCII Mid", StringMid(m, 5, 2), "é1"
 	CheckTrue "ASCII Instr of what is not ASCII", StringContains(a, "é") = 0
@@ -1065,10 +1065,10 @@ Function Test_utf8:Void()
 	CheckTrue "Len of String", StringLength(String("ab", 3) + "ж") = 7
 	; Long strings that are not ASCII remember where the last character that was asked for is, so walking them is quick. Every way
 	; there has to give the same characters as counting from the start: forwards, backwards, jumps, and after the string changed.
-	Dim part_utf8$(3)
+	Dim part_utf8:String(3)
 	part_utf8(0) = "a" : part_utf8(1) = "é" : part_utf8(2) = "€" : part_utf8(3) = "😀"
-	Local long$ = String(part_utf8(0) + part_utf8(1) + part_utf8(2) + part_utf8(3), 40)
-	Local okf% = True, okb% = True, okj% = True, i%, j%
+	Local long:String = String(part_utf8(0) + part_utf8(1) + part_utf8(2) + part_utf8(3), 40)
+	Local okf:Int32 = True, okb:Int32 = True, okj:Int32 = True, i:Int32, j:Int32
 	For i = 1 To StringLength(long)
 		If StringMid(long, i, 1) <> part_utf8((i - 1) Mod 4) Then okf = False
 	Next
@@ -1092,8 +1092,8 @@ Function Test_utf8:Void()
 	CheckS "Changed string Mid", StringMid(long, 159, 2), "€y"
 	CheckTrue "Changed string Len", StringLength(long) = 160
 	; A byte that is not UTF-8 makes the walk backwards count from the start again, with the same result.
-	Local bad$ = String("ab", 40) + Chr($A9) + String("ü", 40)
-	Local okbad% = True
+	Local bad:String = String("ab", 40) + Chr($A9) + String("ü", 40)
+	Local okbad:Int32 = True
 	For i = StringLength(bad) To 1 Step -1
 		If i <= 80 Then
 			If StringMid(bad, i, 1) <> StringMid("ab", ((i - 1) Mod 2) + 1, 1) Then okbad = False
@@ -1108,11 +1108,11 @@ Function Test_utf8:Void()
 	CheckS "Invalid byte Mid across it", StringMid(bad, 80, 3), "b" + Chr($A9) + "ü"
 	; Long text that is valid UTF-8 is counted many bytes at once (see kernels_utf8.c): every length of character, around the blocks
 	; of 16 and 32 bytes, has to give the characters that counting one at a time gives.
-	Local mixed$ = "", parts$ = "", k%
+	Local mixed:String = "", parts:String = "", k:Int32
 	For k = 1 To 50
 		mixed = mixed + part_utf8(k Mod 4) + String("z", k Mod 7)
 	Next
-	Local total% = 0
+	Local total:Int32 = 0
 	For k = 1 To 50
 		total = total + 1 + (k Mod 7)
 	Next
@@ -1124,21 +1124,21 @@ Function Test_utf8:Void()
 	CheckS "Mixed Mid of many", StringMid(mixed, 3, 6) + StringMid(mixed, 9), StringMid(mixed, 3)
 
 	; ConvertString changes the bytes of a text from one encoding into another.
-	Local w$ = ConvertString("Grüße €", "utf-8", "windows-1252")
+	Local w:String = ConvertString("Grüße €", "utf-8", "windows-1252")
 	CheckTrue "ConvertString to Windows-1252", Len(w) = 7 And Asc(Mid(w, 3, 1)) = $FC And Asc(Mid(w, 7, 1)) = $80
 	CheckS "ConvertString from Windows-1252", ConvertString(w, "Windows-1252", "UTF-8"), "Grüße €"
 	CheckS "ConvertString cp1252 and utf8", ConvertString(ConvertString("ä", "utf8", "cp1252"), "cp1252", "utf8"), "ä"
-	Local u$ = ConvertString("A€" + Chr($1F600), "utf-8", "utf-16le")
+	Local u:String = ConvertString("A€" + Chr($1F600), "utf-8", "utf-16le")
 	CheckTrue "ConvertString to UTF-16LE", Len(u) = 8 And Asc(Mid(u, 1, 1)) = $41 And Asc(Mid(u, 2, 1)) = 0 And Asc(Mid(u, 3, 1)) = $AC And Asc(Mid(u, 4, 1)) = $20 And Asc(Mid(u, 5, 1)) = $3D And Asc(Mid(u, 6, 1)) = $D8
 	CheckS "ConvertString from UTF-16LE", ConvertString(u, "utf-16le", "utf-8"), "A€" + Chr($1F600)
-	Local b$ = ConvertString("A€", "utf-8", "utf-16be")
+	Local b:String = ConvertString("A€", "utf-8", "utf-16be")
 	CheckTrue "ConvertString to UTF-16BE", Len(b) = 4 And Asc(Mid(b, 1, 1)) = 0 And Asc(Mid(b, 2, 1)) = $41 And Asc(Mid(b, 3, 1)) = $20
 	CheckS "ConvertString from UTF-16BE", ConvertString(b, "utf-16be", "utf-8"), "A€"
 	CheckS "ConvertString to Latin-1 loses what it lacks", ConvertString("Жä", "utf-8", "iso-8859-1"), "?" + Chr($E4)
 	CheckTrue "ConvertString keeps a byte that was not UTF-8", Asc(ConvertString(Chr($E9), "utf-8", "windows-1252")) = $E9
 	CheckS "ConvertString of nothing", ConvertString("", "utf-8", "utf-16le"), ""
 	; NormalizeString puts text into a normalization form of Unicode, FoldCase folds its case for comparing.
-	Local nfd$ = "Caf" + Char($65) + Char($301)
+	Local nfd:String = "Caf" + Char($65) + Char($301)
 	CheckS "NormalizeString NFC", NormalizeString(nfd), "Café"
 	CheckTrue "NormalizeString NFC is shorter", Len(NormalizeString(nfd, "nfc")) = 5 And Len(nfd) = 6
 	CheckS "NormalizeString NFD", NormalizeString("Café", "NFD"), nfd
@@ -1151,13 +1151,13 @@ Function Test_utf8:Void()
 	CheckS "FoldCase ASCII", FoldCase("MiXeD"), "mixed"
 
 	; GraphemeLength and GraphemeMid count what a reader sees as one character.
-	Local g$ = "Cafe" + Char($301) + "!" + Char($1F44D) + Char($1F3FD) + Char($1F1E9) + Char($1F1EA)
+	Local g:String = "Cafe" + Char($301) + "!" + Char($1F44D) + Char($1F3FD) + Char($1F1E9) + Char($1F1EA)
 	CheckTrue "GraphemeLength", GraphemeLength(g) = 7 And StringLength(g) = 10
 	CheckS "GraphemeMid accent", GraphemeMid(g, 4, 1), "e" + Char($301)
 	CheckS "GraphemeMid emoji with skin tone", GraphemeMid(g, 6, 1), Char($1F44D) + Char($1F3FD)
 	CheckS "GraphemeMid flag", GraphemeMid(g, 7), Char($1F1E9) + Char($1F1EA)
 	CheckS "GraphemeMid past the end", GraphemeMid(g, 9), ""
-	Local fam$ = Char($1F468) + Char($200D) + Char($1F469) + Char($200D) + Char($1F467)
+	Local fam:String = Char($1F468) + Char($200D) + Char($1F469) + Char($200D) + Char($1F467)
 	CheckTrue "GraphemeLength joined emoji", GraphemeLength(fam) = 1 And GraphemeLength(fam + "x") = 2
 	CheckTrue "GraphemeLength ASCII", GraphemeLength("ab" + Chr(13) + Chr(10) + "c") = 4 And GraphemeLength("") = 0
 	CheckTrue "GraphemeLength byte that was not UTF-8", GraphemeLength("a" + Chr($E9) + Char($301)) = 3
@@ -1166,18 +1166,18 @@ End Function
 ; --- handles ---
 ; Handle and Object.TypeName: converting objects to integer handles and back, with and without parenthesis.
 Type GrdChunk
-	Field x%
+	Field x:Int32
 End Type
 Type my_Mixed_type
-	Field name$
+	Field name:String
 End Type
 Type OtherChunk
-	Field text$
+	Field text:String
 End Type
-Function Chunk_Of.GrdChunk(h%)
+Function Chunk_Of.GrdChunk(h:Int32)
 	Return Object.GrdChunk h
 End Function
-Function Twice_handles%(a%, b%)
+Function Twice_handles:Int32(a:Int32, b:Int32)
 	Return a + b
 End Function
 
@@ -1185,7 +1185,7 @@ Function Test_handles:Void()
 	Section "handles"
 	Local c.GrdChunk = New GrdChunk
 	c\x = 42
-	Local h% = Handle c
+	Local h:Int32 = Handle c
 	CheckTrue "Handle gives a number", h <> 0
 
 	; The reported form: assignment without parenthesis.
@@ -1210,13 +1210,13 @@ Function Test_handles:Void()
 	Check "Handle obj", Handle c, h
 	Check "Handle obj + 1", (Handle c) + 1, h + 1
 	Check "Round trip", Handle Object.GrdChunk Handle c, h
-	Local handle% = 7
+	Local handle:Int32 = 7
 	Check "Handle as a variable", handle + 1, 8
 
 	; Mixed case and underscores in type names.
 	Local m.my_Mixed_type = New my_Mixed_type
 	m\name = "mixed"
-	Local mh% = Handle m
+	Local mh:Int32 = Handle m
 	CheckS "Mixed case type", (Object.my_mixed_TYPE mh)\name, "mixed"
 	Local m2.my_Mixed_type = Object.My_Mixed_Type(mh)
 	CheckTrue "Underscore type", m2 = m
@@ -1232,7 +1232,7 @@ Function Test_handles:Void()
 	; number from a file or from the network can not turn an object into one with other fields.
 	Local o.OtherChunk = New OtherChunk
 	o\text = "text"
-	Local oh% = Handle o
+	Local oh:Int32 = Handle o
 	Local wrong.GrdChunk = Object.GrdChunk oh
 	CheckTrue "Object of the handle of another type", wrong = Null
 	Local right.OtherChunk = Object.OtherChunk oh
@@ -1269,12 +1269,12 @@ Function Test_profile:Void()
 	CheckTrue "a section is found by its key in any case", ProfileValue("SECTION") >= 0
 	CheckTrue "a key that does not exist is 0", ProfileValue("no such item") = 0
 	CheckTrue "the time of the last frame is not negative", ProfileValue("frame") >= 0
-	CheckTrue "there is a name for every item", ProfileItemName$(0) <> "" And ProfileItemName$(ProfileItemCount() - 1) <> ""
-	CheckTrue "no name for an item that does not exist", ProfileItemName$(ProfileItemCount()) = ""
+	CheckTrue "there is a name for every item", ProfileItemName(0) <> "" And ProfileItemName(ProfileItemCount() - 1) <> ""
+	CheckTrue "no name for an item that does not exist", ProfileItemName(ProfileItemCount()) = ""
 
 	; Sampling starts and stops, also twice in a row and without having started.
 	ProfileSample ""
-	Local file$ = SystemProperty$("tempdir") + "blitzllvm_profile_sample.bin"
+	Local file:String = SystemProperty("tempdir") + "blitzllvm_profile_sample.bin"
 	ProfileSample file
 	Delay 50
 	ProfileSample file
@@ -1286,7 +1286,7 @@ Function Test_profile:Void()
 	CheckTrue "ProfileSample starts and stops", True
 
 	; The program goes on as before.
-	Local start% = MilliSecs()
+	Local start:Int32 = MilliSecs()
 	Delay 20
 	CheckTrue "the program runs on", MilliSecs() - start >= 15
 End Function

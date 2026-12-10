@@ -11,14 +11,14 @@ Include "check.bb"
 ; Draw calls of the 3D world, which needs a window and a GPU, so this is skipped without one. Stats3D 1000 to 1003 count
 ; what the draws of what RenderWorld drew cost (calls, pipelines, textures and buffers that were set), which does not
 ; depend on how fast the computer is: this guards against going back to a call and a change of state for everything.
-Function R_batching_pixels%(x%, y%)
+Function R_batching_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Dim copies_batching_pixels%(99)
+Dim copies_batching_pixels:Int32(99)
 
 Function Test_batching_pixels:Void()
 	Section "blitz3d_batching_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_batching_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -27,19 +27,19 @@ Function Test_batching_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	TurnEntity light, 40, 30, 0
 
 	; Copies of one mesh with one texture are one call, and the places they are at still count.
-	Local original% = CreateCube()
+	Local original:Int32 = CreateCube()
 	HideEntity original
-	Local tex% = CreateTexture(4, 4, 1 + 4096)
+	Local tex:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(tex) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer()
 	Dim copies_batching_pixels(99)
-	Local i%
+	Local i:Int32
 	For i = 0 To 99
 		copies_batching_pixels(i) = CopyEntity(original)
 		EntityFX copies_batching_pixels(i), 1
@@ -53,9 +53,9 @@ Function Test_batching_pixels:Void()
 	CheckTrue "One texture", Stats3D(1002) <= 1
 	CheckTrue "One set of buffers", Stats3D(1003) <= 1
 	Check "All of them are drawn", TrisRendered(), 1200, 0
-	Local found% = 0
-	Local y%
-	Local x%
+	Local found:Int32 = 0
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
 			If R_batching_pixels(x, y) > 100 Then found = found + 1
@@ -64,7 +64,7 @@ Function Test_batching_pixels:Void()
 	CheckTrue "Something is drawn for them (" + found + " pixels)", found > 200
 
 	; Different textures are different calls, but the pipeline stays.
-	Local tex2% = CreateTexture(4, 4, 1 + 4096)
+	Local tex2:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(tex2) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer()
 	For i = 0 To 99
 		If (i Mod 2) = 1 Then EntityTexture copies_batching_pixels(i), tex2
@@ -100,7 +100,7 @@ Function Test_batching_pixels:Void()
 	For i = 0 To 99
 		PositionEntity copies_batching_pixels(i), (i Mod 10) - 4.5, (i / 10) - 4.5, 0
 	Next
-	Local sheet% = LoadAnimTexture("../checker.png", 1, 32, 32, 0, 4)
+	Local sheet:Int32 = LoadAnimTexture("../checker.png", 1, 32, 32, 0, 4)
 	For i = 0 To 99
 		EntityTexture copies_batching_pixels(i), sheet, i Mod 4
 	Next
@@ -114,15 +114,15 @@ End Function
 ; Blitz3D has 16 bit indices and crashes in RenderWorld on this. Here a grid of 300 by 260 vertices (78000) is built with
 ; AddVertex and AddTriangle, the vertices from number 65536 on are blue and the ones before are red, so a picture of it
 ; shows if the vertices after the 16 bit boundary are drawn too.
-Function RGB_%(x%, y%)
+Function RGB_:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
-Const COLS_bigmesh_pixels% = 300
-Const ROWS_bigmesh_pixels% = 260
+Const COLS_bigmesh_pixels:Int32 = 300
+Const ROWS_bigmesh_pixels:Int32 = 260
 
 Function Test_bigmesh_pixels:Void()
 	Section "blitz3d_bigmesh_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_bigmesh_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -132,22 +132,22 @@ Function Test_bigmesh_pixels:Void()
 
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -3.2
 
-	Local mesh% = CreateMesh()
-	Local surface% = CreateSurface(mesh)
-	Local y%
-	Local x%
-	Local index%
+	Local mesh:Int32 = CreateMesh()
+	Local surface:Int32 = CreateSurface(mesh)
+	Local y:Int32
+	Local x:Int32
+	Local index:Int32
 	For y = 0 To ROWS_bigmesh_pixels - 1
 		For x = 0 To COLS_bigmesh_pixels - 1
 			index = AddVertex(surface, (x / (COLS_bigmesh_pixels - 1.0) - 0.5) * 4.0, 1.5 - (y / (ROWS_bigmesh_pixels - 1.0)) * 3.0, 0, 0, 0)
 			If index < 65536 Then VertexColor surface, index, 255, 0, 0 Else VertexColor surface, index, 0, 0, 255
 		Next
 	Next
-	Local a%
+	Local a:Int32
 	For y = 0 To ROWS_bigmesh_pixels - 2
 		For x = 0 To COLS_bigmesh_pixels - 2
 			a = y * COLS_bigmesh_pixels + x
@@ -166,9 +166,9 @@ Function Test_bigmesh_pixels:Void()
 	RenderWorld
 	Check "All triangles are drawn", TrisRendered(), (COLS_bigmesh_pixels - 1) * (ROWS_bigmesh_pixels - 1) * 2, 0
 
-	Local red% = 0
-	Local blue% = 0
-	Local c%
+	Local red:Int32 = 0
+	Local blue:Int32 = 0
+	Local c:Int32
 	For y = 0 To 119
 		For x = 0 To 159
 			c = RGB_(x, y)
@@ -186,15 +186,15 @@ Function Test_bigmesh_pixels:Void()
 	CheckTrue "Bottom of the grid is blue", (c And 255) > 200 And (c Shr 16) < 60
 
 	; Triangles that only use vertices beyond the boundary.
-	Local tail% = CreateMesh()
-	Local ts% = CreateSurface(tail)
-	Local i%
+	Local tail:Int32 = CreateMesh()
+	Local ts:Int32 = CreateSurface(tail)
+	Local i:Int32
 	For i = 0 To 65599
 		AddVertex ts, 100, 100, 100, 0, 0
 	Next
-	Local v0% = AddVertex(ts, -1, -1, 0, 0, 0)
-	Local v1% = AddVertex(ts, 1, -1, 0, 0, 0)
-	Local v2% = AddVertex(ts, 0, 1, 0, 0, 0)
+	Local v0:Int32 = AddVertex(ts, -1, -1, 0, 0, 0)
+	Local v1:Int32 = AddVertex(ts, 1, -1, 0, 0, 0)
+	Local v2:Int32 = AddVertex(ts, 0, 1, 0, 0, 0)
 	CheckTrue "Vertices of the triangle are beyond 65535", v0 > 65535
 	For i = v0 To v2
 		VertexColor ts, i, 0, 255, 0
@@ -211,19 +211,19 @@ End Function
 ; --- camera_buffer_pixels ---
 ; SetCameraBuffer makes a camera always draw into its own buffer, whatever SetBuffer says, and GetCameraBuffer gives it back.
 ; It needs a window and a GPU, so this is skipped without one.
-Function Red_camera_buffer_pixels%(buffer%, x%, y%)
+Function Red_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
-Function Green_camera_buffer_pixels%(buffer%, x%, y%)
+Function Green_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 8) And 255
 End Function
-Function Blue_camera_buffer_pixels%(buffer%, x%, y%)
+Function Blue_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return ReadPixel(x, y, buffer) And 255
 End Function
 
 Function Test_camera_buffer_pixels:Void()
 	Section "blitz3d_camera_buffer_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_camera_buffer_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -234,19 +234,19 @@ Function Test_camera_buffer_pixels:Void()
 
 
 
-	Local target% = CreateTexture(64, 64, 1 + 4096)
-	Local tb% = TextureBuffer(target)
+	Local target:Int32 = CreateTexture(64, 64, 1 + 4096)
+	Local tb:Int32 = TextureBuffer(target)
 
 	; The main camera draws a red cube on blue into the back buffer.
-	Local main% = CreateCamera()
+	Local main:Int32 = CreateCamera()
 	CameraClsColor main, 0, 0, 255
 	PositionEntity main, 0, 0, -5
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
 	; The second camera draws the same cube on green, always into the texture.
-	Local other% = CreateCamera()
+	Local other:Int32 = CreateCamera()
 	CameraClsColor other, 0, 255, 0
 	PositionEntity other, 0, 0, -5
 	Check "A new camera draws into the buffer of SetBuffer", GetCameraBuffer(other), 0, 0
@@ -271,7 +271,7 @@ Function Test_camera_buffer_pixels:Void()
 	CameraViewport other, 0, 0, 64, 64
 
 	; RenderWorld into a texture with SetBuffer still sends the other camera to its own buffer.
-	Local other_target% = CreateTexture(64, 64, 1 + 4096)
+	Local other_target:Int32 = CreateTexture(64, 64, 1 + 4096)
 	SetBuffer TextureBuffer(other_target)
 	ClsColor 0, 0, 0 : Cls
 	CameraClsColor other, 0, 255, 0
@@ -307,16 +307,16 @@ End Function
 ; CameraClsColor takes an optional alpha (255 when it is left out): a camera that draws into a texture with an alpha channel can clear it
 ; to see-through, and what it draws writes its own alpha over that (opaque meshes 255, alpha blended ones their alpha, multiplied ones
 ; keep what is there). It needs a window and a GPU, so this is skipped without one.
-Function Alpha%(buffer%, x%, y%)
+Function Alpha:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 24) And 255
 End Function
-Function Red_camera_clear_alpha_pixels%(buffer%, x%, y%)
+Function Red_camera_clear_alpha_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
 
 Function Test_camera_clear_alpha_pixels:Void()
 	Section "blitz3d_camera_clear_alpha_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_camera_clear_alpha_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -327,23 +327,23 @@ Function Test_camera_clear_alpha_pixels:Void()
 
 
 	; A texture with an alpha channel (2) that can be drawn to (4096).
-	Local target% = CreateTexture(64, 64, 1 + 2 + 4096)
-	Local tb% = TextureBuffer(target)
+	Local target:Int32 = CreateTexture(64, 64, 1 + 2 + 4096)
+	Local tb:Int32 = TextureBuffer(target)
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	SetCameraBuffer camera, tb
 
 	; In the middle an opaque cube, left a multiplied one and right one at half alpha.
-	Local opaque% = CreateCube()
+	Local opaque:Int32 = CreateCube()
 	EntityFX opaque, 1
 	EntityColor opaque, 255, 0, 0
-	Local multiplied% = CreateCube()
+	Local multiplied:Int32 = CreateCube()
 	PositionEntity multiplied, -2.2, 0, 0
 	EntityFX multiplied, 1
 	EntityColor multiplied, 128, 128, 128
 	EntityBlend multiplied, 2
-	Local half% = CreateCube()
+	Local half:Int32 = CreateCube()
 	PositionEntity half, 2.2, 0, 0
 	EntityFX half, 1
 	EntityColor half, 255, 0, 0
@@ -385,14 +385,14 @@ End Function
 ; --- camera_clip_planes_pixels ---
 ; SetCameraClipPlane cuts away what is behind a plane in the world, SetCameraClipPlaneEnabled turns a plane on and off, and the Get
 ; commands give both back. It needs a window and a GPU, so this is skipped without one.
-Function Red_camera_clip_planes_pixels%(x%, y%)
+Function Red_camera_clip_planes_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Global left_red_camera_clip_planes_pixels%, right_red_camera_clip_planes_pixels%
+Global left_red_camera_clip_planes_pixels:Int32, right_red_camera_clip_planes_pixels:Int32
 Function CountRow:Void()
 	left_red_camera_clip_planes_pixels = 0
 	right_red_camera_clip_planes_pixels = 0
-	Local x%
+	Local x:Int32
 	For x = 0 To 79
 		If Red_camera_clip_planes_pixels(x, 60) > 128 Then left_red_camera_clip_planes_pixels = left_red_camera_clip_planes_pixels + 1
 	Next
@@ -403,7 +403,7 @@ End Function
 
 Function Test_camera_clip_planes_pixels:Void()
 	Section "blitz3d_camera_clip_planes_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_camera_clip_planes_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -414,11 +414,11 @@ Function Test_camera_clip_planes_pixels:Void()
 
 	; How many red pixels the middle row has left and right of the middle.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 1, 100
 	CameraZoom camera, 2
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	PositionEntity cube, 0, 0, 10
@@ -426,8 +426,8 @@ Function Test_camera_clip_planes_pixels:Void()
 	RenderWorld
 	CountRow
 	CheckTrue "Without a clip plane both halves of the cube are drawn", (left_red_camera_clip_planes_pixels > 10) And (right_red_camera_clip_planes_pixels > 10)
-	Local full_left% = left_red_camera_clip_planes_pixels
-	Local full_right% = right_red_camera_clip_planes_pixels
+	Local full_left:Int32 = left_red_camera_clip_planes_pixels
+	Local full_right:Int32 = right_red_camera_clip_planes_pixels
 
 	; A plane that is set but not enabled does nothing.
 	SetCameraClipPlane camera, 0, 1, 0, 0, 0
@@ -477,13 +477,13 @@ End Function
 ; CameraCulling turns the frustum culling of a camera on and off, and CameraCullingSource lets a camera use the culling of another.
 ; Culled meshes are not drawn at all, which TrisRendered shows (it counts what was given to the GPU). It needs a window and a GPU,
 ; so this is skipped without one.
-Function R_camera_culling_pixels%(x%, y%)
+Function R_camera_culling_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
 
 Function Test_camera_culling_pixels:Void()
 	Section "blitz3d_camera_culling_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_camera_culling_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -492,10 +492,10 @@ Function Test_camera_culling_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
@@ -529,7 +529,7 @@ Function Test_camera_culling_pixels:Void()
 
 	; The culling of another camera: this one looks at the origin, the other at the cube. The other does not draw (projection mode 0), which
 	; does not stop it from being the one that decides.
-	Local other% = CreateCamera()
+	Local other:Int32 = CreateCamera()
 	CameraProjMode other, 0
 	PositionEntity other, 100, 0, -10
 	CameraCullingSource camera, other
@@ -585,10 +585,10 @@ End Function
 ; RenderWorld finds the cameras and lights from lists of them: cameras and lights that are freed, hidden, made again on a freed handle
 ; or made after many other entities must all be found, in the order they were made.
 ; CreateCamera CreateLight FreeEntity HideEntity ShowEntity CameraClsColor CameraViewport RenderWorld
-Function Red_camera_light_lists_pixels%(x%, y%)
+Function Red_camera_light_lists_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function Green_camera_light_lists_pixels%(x%, y%)
+Function Green_camera_light_lists_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
 
@@ -601,14 +601,14 @@ Function Test_camera_light_lists_pixels:Void()
 
 
 	; A camera made first, then many pivots, then a second camera: both draw.
-	Local left% = CreateCamera()
+	Local left:Int32 = CreateCamera()
 	CameraViewport left, 0, 0, 32, 64
 	CameraClsColor left, 255, 0, 0
-	Local i%
+	Local i:Int32
 	For i = 1 To 1000
 		CreatePivot()
 	Next
-	Local right% = CreateCamera()
+	Local right:Int32 = CreateCamera()
 	CameraViewport right, 32, 0, 32, 64
 	CameraClsColor right, 0, 255, 0
 	RenderWorld
@@ -617,7 +617,7 @@ Function Test_camera_light_lists_pixels:Void()
 
 	; The first camera freed, a pivot takes its handle: nothing draws on the left.
 	FreeEntity left
-	Local plain% = CreatePivot()
+	Local plain:Int32 = CreatePivot()
 	Cls
 	RenderWorld
 	Check "A freed camera draws nothing", Red_camera_light_lists_pixels(8, 32), 0
@@ -625,7 +625,7 @@ Function Test_camera_light_lists_pixels:Void()
 
 	; A camera made on a freed handle, below the other one: it draws first, so the one made later is drawn over it.
 	FreeEntity plain
-	Local under% = CreateCamera()
+	Local under:Int32 = CreateCamera()
 	Check "The new camera took the freed handle", under < right, 1
 	CameraClsColor under, 255, 0, 0
 	CameraViewport under, 0, 0, 64, 64
@@ -645,13 +645,13 @@ Function Test_camera_light_lists_pixels:Void()
 
 	; A light lights a sphere, also when made on a freed handle after the first light was freed.
 	PositionEntity under, 0, 0, -3
-	Local spare% = CreatePivot()
-	Local sphere% = CreateSphere(16)
+	Local spare:Int32 = CreatePivot()
+	Local sphere:Int32 = CreateSphere(16)
 	EntityColor sphere, 255, 255, 255
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	Cls
 	RenderWorld
-	Local lit% = Red_camera_light_lists_pixels(32, 32)
+	Local lit:Int32 = Red_camera_light_lists_pixels(32, 32)
 	CheckTrue "A light lights the sphere", lit > 100
 	FreeEntity light
 	Cls
@@ -673,12 +673,12 @@ End Function
 ; --- camera_matrices_pixels ---
 ; SetCameraProjectionMatrix and SetCameraViewMatrix replace the projection and the view of a camera, the Get commands give them back,
 ; and the Reset commands go back to CameraZoom, CameraRange and the camera entity. It needs a window and a GPU, so this is skipped without one.
-Function Red_camera_matrices_pixels%(x%, y%)
+Function Red_camera_matrices_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function Same%(a:FloatMatrix4x4, b:FloatMatrix4x4)
-	Local c%
-	Local r%
+Function Same:Int32(a:FloatMatrix4x4, b:FloatMatrix4x4)
+	Local c:Int32
+	Local r:Int32
 	For c = 0 To 3
 		For r = 0 To 3
 			If Abs(a[c][r] - b[c][r]) > 0.0001 Then Return False
@@ -686,7 +686,7 @@ Function Same%(a:FloatMatrix4x4, b:FloatMatrix4x4)
 	Next
 	Return True
 End Function
-Function Perspective:FloatMatrix4x4(zoom#, aspect#, near#, far#)
+Function Perspective:FloatMatrix4x4(zoom:Float32, aspect:Float32, near:Float32, far:Float32)
 	Local m:FloatMatrix4x4
 	m[0][0] = zoom
 	m[1][1] = zoom * aspect
@@ -698,7 +698,7 @@ End Function
 
 Function Test_camera_matrices_pixels:Void()
 	Section "blitz3d_camera_matrices_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_camera_matrices_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -710,11 +710,11 @@ Function Test_camera_matrices_pixels:Void()
 
 	; A standard perspective matrix: looks down +Z, Y up, depth 0 at the near and 1 at the far plane.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 1, 100
 	CameraZoom camera, 2
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	PositionEntity cube, 0, 0, 10
@@ -724,8 +724,8 @@ Function Test_camera_matrices_pixels:Void()
 	CheckTrue "GetCameraProjectionMatrix of CameraZoom", Same(p, Perspective(2, 160.0 / 120.0, 1, 100))
 
 	RenderWorld
-	Local reference%[159]
-	Local x%
+	Local reference:Int32[159]
+	Local x:Int32
 	For x = 0 To 159
 		reference[x] = Red_camera_matrices_pixels(x, 60)
 	Next
@@ -734,7 +734,7 @@ Function Test_camera_matrices_pixels:Void()
 	SetCameraProjectionMatrix camera, Perspective(2, 160.0 / 120.0, 1, 100)
 	CheckTrue "GetCameraProjectionMatrix gives it back", Same(GetCameraProjectionMatrix(camera), Perspective(2, 160.0 / 120.0, 1, 100))
 	RenderWorld
-	Local different% = 0
+	Local different:Int32 = 0
 	For x = 0 To 159
 		If Abs(Red_camera_matrices_pixels(x, 60) - reference[x]) > 8 Then different = different + 1
 	Next
@@ -743,11 +743,11 @@ Function Test_camera_matrices_pixels:Void()
 	; It replaces CameraZoom: a wider view shows the cube smaller.
 	CameraZoom camera, 8
 	RenderWorld
-	Local width% = 0
+	Local width:Int32 = 0
 	For x = 0 To 159
 		If Red_camera_matrices_pixels(x, 60) > 128 Then width = width + 1
 	Next
-	Local narrow% = 0
+	Local narrow:Int32 = 0
 	For x = 0 To 159
 		If reference[x] > 128 Then narrow = narrow + 1
 	Next
@@ -769,11 +769,11 @@ Function Test_camera_matrices_pixels:Void()
 	tile[2][0] = 1 ; Moves the picture right by one half of the screen, scaled by 2: the left half of the view fills the screen.
 	SetCameraProjectionMatrix camera, tile
 	RenderWorld
-	Local left_edge% = -1
+	Local left_edge:Int32 = -1
 	For x = 0 To 159
 		If (left_edge < 0) And (reference[x] > 128) Then left_edge = x
 	Next
-	Local tile_edge% = -1
+	Local tile_edge:Int32 = -1
 	For x = 0 To 159
 		If (tile_edge < 0) And (Red_camera_matrices_pixels(x, 60) > 128) Then tile_edge = x
 	Next
@@ -792,7 +792,7 @@ Function Test_camera_matrices_pixels:Void()
 	PositionEntity camera, 5, 0, 0
 	ResetCameraViewMatrix camera
 	RenderWorld
-	Local shifted% = 0
+	Local shifted:Int32 = 0
 	For x = 0 To 159
 		If Red_camera_matrices_pixels(x, 60) > 128 Then shifted = shifted + 1
 	Next
@@ -828,27 +828,27 @@ End Function
 ; CaptureWorld remembers the alpha and the color of an entity as well as where it is, and RenderWorld with a tween draws them
 ; between that and what they are now. The panel is a fullbright box in front of a black background, so the red value in the
 ; middle of the picture is 255 times its alpha times its red, and the blue value likewise.
-Function Red_capture_world_pixels%()
+Function Red_capture_world_pixels:Int32()
 	Return (ReadPixel(32, 32, BackBuffer()) Shr 16) And 255
 End Function
-Function Blue_capture_world_pixels%()
+Function Blue_capture_world_pixels:Int32()
 	Return ReadPixel(32, 32, BackBuffer()) And 255
 End Function
 
 Function Test_capture_world_pixels:Void()
 	Section "blitz3d_capture_world_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_capture_world_pixels: skipped, there is no window."
 		Return
 	EndIf
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
 
-	Local panel% = CreateCube()
+	Local panel:Int32 = CreateCube()
 	ScaleEntity panel, 3, 3, 0.1
 	PositionEntity panel, 0, 0, 5
 	EntityFX panel, 1
@@ -894,7 +894,7 @@ End Function
 
 Function Test_culling_pixels:Void()
 	Section "blitz3d_culling_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_culling_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -902,16 +902,16 @@ Function Test_culling_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam1% = CreateCamera()
+	Local cam1:Int32 = CreateCamera()
 	CameraViewport cam1, 0, 0, 80, 120
 	PositionEntity cam1, 0, 0, -10
-	Local cam2% = CreateCamera()
+	Local cam2:Int32 = CreateCamera()
 	CameraViewport cam2, 80, 0, 80, 120
 	PositionEntity cam2, 100, 0, -10
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 
 	; A sprite in view is drawn (2 triangles), one behind the camera or far to the side is not.
-	Local spr% = CreateSprite()
+	Local spr:Int32 = CreateSprite()
 	PositionEntity spr, 0, 0, 0
 	HideEntity cam2
 	RenderWorld
@@ -926,9 +926,9 @@ Function Test_culling_pixels:Void()
 	FreeEntity spr
 
 	; Each camera only draws what it sees: one cube is in front of the first camera, one in front of the second.
-	Local cube1% = CreateCube()
+	Local cube1:Int32 = CreateCube()
 	PositionEntity cube1, 0, 0, 0
-	Local cube2% = CreateCube()
+	Local cube2:Int32 = CreateCube()
 	PositionEntity cube2, 100, 0, 0
 	ShowEntity cam2
 	RenderWorld
@@ -947,7 +947,7 @@ Function Test_culling_pixels:Void()
 	FreeEntity cube1
 	FreeEntity cube2
 	HideEntity cam2
-	Local box% = CreateCube()
+	Local box:Int32 = CreateCube()
 	PositionEntity box, 200, 0, 0
 	RenderWorld
 	Check "Remembered: cube to the side", TrisRendered(), 0, 0
@@ -977,7 +977,7 @@ Function Test_culling_pixels:Void()
 	RenderWorld
 	Check "Remembered: vertices moved out", TrisRendered(), 0, 0
 	RenderWorld
-	Local copy% = CopyEntity(box)
+	Local copy:Int32 = CopyEntity(box)
 	PositionEntity copy, -200, 0, 0
 	RenderWorld
 	Check "Remembered: copy in view through the shared vertices", TrisRendered(), 12, 0
@@ -1024,16 +1024,16 @@ End Function
 ; this is skipped without one: the depth buffer is reversed (1 at the near plane, 0 at the far plane) and a float, so the
 ; precision is even over the whole range of the camera. Two surfaces that are 0.05 apart, 900 away from a camera with the
 ; range 0.1 to 1000, fail to sort with the usual depth buffer (it can only tell about 0.5 apart there) and must not here.
-Function R_depth_pixels%(x%, y%)
+Function R_depth_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G%(x%, y%)
+Function G:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_depth_pixels%
-Function Quad_depth_pixels%(distance#, red%, green%, blue%)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Global camera_depth_pixels:Int32
+Function Quad_depth_pixels:Int32(distance:Float32, red:Int32, green:Int32, blue:Int32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -1, -1, 0
 	AddVertex s, -1, 1, 0
 	AddVertex s, 1, 1, 0
@@ -1049,7 +1049,7 @@ End Function
 
 Function Test_depth_pixels:Void()
 	Section "blitz3d_depth_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_depth_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1065,8 +1065,8 @@ Function Test_depth_pixels:Void()
 	; A flat quad facing the camera, half a unit across per unit of distance so that it fills the middle of the view.
 
 	; The red quad is the nearer one, whichever is made first.
-	Local red% = Quad_depth_pixels(900, 255, 0, 0)
-	Local green% = Quad_depth_pixels(900.05, 0, 255, 0)
+	Local red:Int32 = Quad_depth_pixels(900, 255, 0, 0)
+	Local green:Int32 = Quad_depth_pixels(900.05, 0, 255, 0)
 	RenderWorld
 	CheckTrue "The near surface wins at a distance", R_depth_pixels(80, 60) > 200 And G(80, 60) < 50
 	PositionEntity red, 0, 0, 900.05
@@ -1131,14 +1131,14 @@ End Function
 ; Meshes far away from the origin, which needs a window and a GPU, so this is skipped without one. Vertices are 32-bit
 ; floats, and a model far from the origin has to look the same as it does at the origin: the shape of the cube, the
 ; light on it, and the edge of a mesh whose vertices are all far away.
-Function R_far_pixels%(x%, y%)
+Function R_far_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Global left_far_pixels%, right_far_pixels%, top_far_pixels%, bottom_far_pixels%
+Global left_far_pixels:Int32, right_far_pixels:Int32, top_far_pixels:Int32, bottom_far_pixels:Int32
 Function Extent:Void()
 	left_far_pixels = 9999 : right_far_pixels = -1 : top_far_pixels = 9999 : bottom_far_pixels = -1
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
 			If R_far_pixels(x, y) > 128 Then
@@ -1150,13 +1150,13 @@ Function Extent:Void()
 		Next
 	Next
 End Function
-Function FarQuad%(x#, y#, z#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	Local a% = AddVertex(s, x# - 0.5, y# - 0.5, z#)
-	Local b% = AddVertex(s, x# - 0.5, y# + 0.5, z#)
-	Local c% = AddVertex(s, x# + 0.5, y# + 0.5, z#)
-	Local d% = AddVertex(s, x# + 0.5, y# - 0.5, z#)
+Function FarQuad:Int32(x:Float32, y:Float32, z:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	Local a:Int32 = AddVertex(s, x - 0.5, y - 0.5, z)
+	Local b:Int32 = AddVertex(s, x - 0.5, y + 0.5, z)
+	Local c:Int32 = AddVertex(s, x + 0.5, y + 0.5, z)
+	Local d:Int32 = AddVertex(s, x + 0.5, y - 0.5, z)
 	AddTriangle s, a, b, c
 	AddTriangle s, a, c, d
 	EntityFX m, 1
@@ -1165,7 +1165,7 @@ End Function
 
 Function Test_far_pixels:Void()
 	Section "blitz3d_far_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_far_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1176,11 +1176,11 @@ Function Test_far_pixels:Void()
 
 	; The columns and rows of the first and last pixel that are lit.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; A small turned cube. The vertices are around the middle of the cube, so they are small numbers in the mesh.
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	ScaleEntity cube, 0.3, 0.3, 0.3
 	TurnEntity cube, 10, 20, 30
@@ -1189,29 +1189,29 @@ Function Test_far_pixels:Void()
 	PositionEntity camera, 0, 0, -4
 	RenderWorld
 	Extent()
-	Local ref_left% = left_far_pixels : Local ref_right% = right_far_pixels : Local ref_top% = top_far_pixels : Local ref_bottom% = bottom_far_pixels
+	Local ref_left:Int32 = left_far_pixels : Local ref_right:Int32 = right_far_pixels : Local ref_top:Int32 = top_far_pixels : Local ref_bottom:Int32 = bottom_far_pixels
 	CheckTrue "The cube is on the screen", right_far_pixels > left_far_pixels
 
-	Local k%
-	Local far#
+	Local k:Int32
+	Local far:Float32
 	For k = 1 To 3
-		far# = 7777.7
-		If k = 2 Then far# = 77777.7
-		If k = 3 Then far# = 777777.7
-		PositionEntity cube, far#, 0, 0
-		PositionEntity camera, far#, 0, -4
+		far = 7777.7
+		If k = 2 Then far = 77777.7
+		If k = 3 Then far = 777777.7
+		PositionEntity cube, far, 0, 0
+		PositionEntity camera, far, 0, -4
 		RenderWorld
 		Extent()
-		Check "Cube left " + far#, left_far_pixels, ref_left, 0
-		Check "Cube right " + far#, right_far_pixels, ref_right, 0
-		Check "Cube top " + far#, top_far_pixels, ref_top, 0
-		Check "Cube bottom " + far#, bottom_far_pixels, ref_bottom, 0
+		Check "Cube left " + far, left_far_pixels, ref_left, 0
+		Check "Cube right " + far, right_far_pixels, ref_right, 0
+		Check "Cube top " + far, top_far_pixels, ref_top, 0
+		Check "Cube bottom " + far, bottom_far_pixels, ref_bottom, 0
 	Next
 	FreeEntity cube
 
 	; A mesh whose vertices are far away itself: a quad of 1 by 1 at the far end of the world, with the camera in front.
 
-	Local quad% = FarQuad(0, 0, 0)
+	Local quad:Int32 = FarQuad(0, 0, 0)
 	PositionEntity camera, 0, 0, -2
 	RenderWorld
 	Extent()
@@ -1228,16 +1228,16 @@ Function Test_far_pixels:Void()
 	FreeEntity quad
 
 	; Light: a ball and a light next to it, far from the origin, is lit the same as at the origin.
-	Local ball% = CreateSphere(16)
+	Local ball:Int32 = CreateSphere(16)
 	ScaleEntity ball, 0.5, 0.5, 0.5
-	Local light% = CreateLight(2)
+	Local light:Int32 = CreateLight(2)
 	LightRange light, 10
 	AmbientLight 0, 0, 0
 	PositionEntity ball, 0, 0, 0
 	PositionEntity light, -1, 1, -2
 	PositionEntity camera, 0, 0, -4
 	RenderWorld
-	Local near_left% = R_far_pixels(70, 60) : Local near_right% = R_far_pixels(90, 60)
+	Local near_left:Int32 = R_far_pixels(70, 60) : Local near_right:Int32 = R_far_pixels(90, 60)
 	CheckTrue "The ball is lit", near_left + near_right > 20
 	PositionEntity ball, 777777.7, 0, 0
 	PositionEntity light, 777777.7 - 1, 1, -2
@@ -1252,10 +1252,10 @@ End Function
 ; draws must be the same as without: this moves, hides, frees, copies, scales and parents meshes, and moves the camera, and checks
 ; what is drawn after each (the grid is only used above a few thousand meshes, and after the meshes stayed as they are for a few frames).
 ; Debug programs also compare the grid with a look at every mesh, and stop with an error if it left out one that is in view.
-Const COUNT_grid_pixels% = 5000
-Dim cubes_grid_pixels%(COUNT_grid_pixels - 1)
+Const COUNT_grid_pixels:Int32 = 5000
+Dim cubes_grid_pixels:Int32(COUNT_grid_pixels - 1)
 Function Frames_grid_pixels:Void()
-	Local k%
+	Local k:Int32
 	For k = 1 To 3
 		RenderWorld
 	Next
@@ -1263,7 +1263,7 @@ End Function
 
 Function Test_grid_pixels:Void()
 	Section "blitz3d_grid_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_grid_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1271,13 +1271,13 @@ Function Test_grid_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam% = CreateCamera()
-	Local light% = CreateLight()
+	Local cam:Int32 = CreateCamera()
+	Local light:Int32 = CreateLight()
 
 	; A row of 5000 cubes of 2 by 2 by 2, 10 apart along X and 100 in front of the camera. It sees 100 to either side there, so
 	; the cubes at 5, 15 ... 95 are in view.
 	Dim cubes_grid_pixels(COUNT_grid_pixels - 1)
-	Local i%
+	Local i:Int32
 	For i = 0 To COUNT_grid_pixels - 1
 		cubes_grid_pixels(i) = CreateCube()
 		PositionEntity cubes_grid_pixels(i), i * 10 + 5, 0, 100
@@ -1285,7 +1285,7 @@ Function Test_grid_pixels:Void()
 
 
 	; The grid is made after a few frames of the meshes staying as they are.
-	Local k%
+	Local k:Int32
 	For k = 1 To 8
 		RenderWorld
 	Next
@@ -1336,7 +1336,7 @@ Function Test_grid_pixels:Void()
 	Frames_grid_pixels
 	Check "New mesh in the place of the freed one", TrisRendered(), 120, 0
 	FreeEntity cubes_grid_pixels(4003)
-	Local nc% = CreateCube()
+	Local nc:Int32 = CreateCube()
 	PositionEntity nc, 45, 0, 100
 	Frames_grid_pixels
 	Check "New mesh in view, another was freed far away", TrisRendered(), 132, 0
@@ -1360,7 +1360,7 @@ Function Test_grid_pixels:Void()
 	Check "Vertices moved out", TrisRendered(), 120, 0
 
 	; A mesh with a parent is moved by it.
-	Local pivot% = CreatePivot()
+	Local pivot:Int32 = CreatePivot()
 	EntityParent cubes_grid_pixels(4006), pivot, False
 	Frames_grid_pixels
 	Check "Parented, still far away", TrisRendered(), 120, 0
@@ -1374,7 +1374,7 @@ Function Test_grid_pixels:Void()
 	FreeEntity pivot
 
 	; A copy, which has its own place.
-	Local copy% = CopyEntity(cubes_grid_pixels(0))
+	Local copy:Int32 = CopyEntity(cubes_grid_pixels(0))
 	PositionEntity copy, 35, 0, 100
 	Frames_grid_pixels
 	Check "Copy in view", TrisRendered(), 132, 0
@@ -1445,15 +1445,15 @@ End Function
 ; A hidden entity hides all of its children, grandchildren and so on, at any depth. Every scan of the renderer works out once per
 ; parent whether it and its own parents are shown: this checks that what is drawn follows HideEntity, ShowEntity and EntityParent
 ; of parents high up and low down, of parents that are meshes themselves, and of parents that many meshes share.
-Dim cubes_hidden_parents_pixels%(9)
-Function Drawn%()
+Dim cubes_hidden_parents_pixels:Int32(9)
+Function Drawn:Int32()
 	RenderWorld
 	Return TrisRendered()
 End Function
 
 Function Test_hidden_parents_pixels:Void()
 	Section "blitz3d_hidden_parents_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_hidden_parents_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1461,24 +1461,24 @@ Function Test_hidden_parents_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam% = CreateCamera()
-	Local light% = CreateLight()
+	Local cam:Int32 = CreateCamera()
+	Local light:Int32 = CreateLight()
 
 	; scene - level - 10 cubes, and a cube with a cube on it, all in view. Each cube is 12 triangles.
-	Local scene% = CreatePivot()
-	Local level% = CreatePivot(scene)
+	Local scene:Int32 = CreatePivot()
+	Local level:Int32 = CreatePivot(scene)
 	PositionEntity level, 0, 0, 50
 	Dim cubes_hidden_parents_pixels(9)
-	Local i%
+	Local i:Int32
 	For i = 0 To 9
 		cubes_hidden_parents_pixels(i) = CreateCube(level)
 		PositionEntity cubes_hidden_parents_pixels(i), i * 3 - 14, 0, 0
 	Next
-	Local holder% = CreateCube(scene)
+	Local holder:Int32 = CreateCube(scene)
 	PositionEntity holder, 0, 6, 50
-	Local held% = CreateCube(holder)
+	Local held:Int32 = CreateCube(holder)
 	PositionEntity held, 3, 0, 0
-	Local other% = CreatePivot()
+	Local other:Int32 = CreatePivot()
 
 
 	Check "All shown", Drawn(), 144, 0
@@ -1512,8 +1512,8 @@ Function Test_hidden_parents_pixels:Void()
 	EntityParent cubes_hidden_parents_pixels(0), level
 
 	; Many scans in a row each see the latest state.
-	Local k%
-	Local expected%
+	Local k:Int32
+	Local expected:Int32
 	For k = 1 To 300
 		If k Mod 2 Then HideEntity level Else ShowEntity level
 		If k Mod 2 Then expected = 24 Else expected = 144
@@ -1534,15 +1534,15 @@ Function Test_hidden_parents_pixels:Void()
 	Check "New cubes shown", Drawn(), 144, 0
 
 	; Copies: the copy of a hidden model can be seen (how programs keep templates), a hidden part inside a copied model stays hidden.
-	Local template% = CreatePivot()
+	Local template:Int32 = CreatePivot()
 	PositionEntity template, 0, -6, 50
-	Local part% = CreateCube(template)
-	Local hidden_part% = CreateCube(template)
+	Local part:Int32 = CreateCube(template)
+	Local hidden_part:Int32 = CreateCube(template)
 	PositionEntity hidden_part, 3, 0, 0
 	HideEntity hidden_part
 	HideEntity template
 	Check "Hidden template", Drawn(), 144, 0
-	Local copy% = CopyEntity(template)
+	Local copy:Int32 = CopyEntity(template)
 	Check "Copy of a hidden template", Drawn(), 156, 0
 	HideEntity copy
 	Check "Copy hidden", Drawn(), 144, 0
@@ -1551,11 +1551,11 @@ Function Test_hidden_parents_pixels:Void()
 	FreeEntity template
 
 	; Thousands of meshes under a few pivots, more than the spatial grid needs to be used: hiding their pivot hides them all.
-	Local big% = CreatePivot()
+	Local big:Int32 = CreatePivot()
 	PositionEntity big, 0, 0, 50
-	Local r%
-	Local room%
-	Local c%
+	Local r:Int32
+	Local room:Int32
+	Local c:Int32
 	For r = 0 To 49
 		room = CreatePivot(big)
 		For i = 0 To 99
@@ -1578,15 +1578,15 @@ End Function
 ; Triangles with corners hundreds of thousands of units away, which needs a window and a GPU, so this is skipped without one. Direct3D 7
 ; cuts them to the view before they are drawn, and so do we: a ground that is 524288 units wide with a chess texture has to look the same
 ; as one that is 6000 units wide, where the texture coordinates of the corners are still exact.
-Global tex_huge_triangle_pixels%
-Function Ground%(half#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	Local a% = AddVertex(s, -half#, 0, -half#, -half#, -half#)
-	Local b% = AddVertex(s, half#, 0, -half#, half#, -half#)
-	Local c% = AddVertex(s, -half#, 0, half#, -half#, half#)
-	Local d% = AddVertex(s, half#, 0, half#, half#, half#)
-	Local i%
+Global tex_huge_triangle_pixels:Int32
+Function Ground:Int32(half:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	Local a:Int32 = AddVertex(s, -half, 0, -half, -half, -half)
+	Local b:Int32 = AddVertex(s, half, 0, -half, half, -half)
+	Local c:Int32 = AddVertex(s, -half, 0, half, -half, half)
+	Local d:Int32 = AddVertex(s, half, 0, half, half, half)
+	Local i:Int32
 	For i = 0 To 3
 		VertexNormal s, i, 0, 1, 0
 	Next
@@ -1596,11 +1596,11 @@ Function Ground%(half#)
 	EntityTexture m, tex_huge_triangle_pixels
 	Return m
 End Function
-Dim ref_huge_triangle_pixels%(640 * 480)
+Dim ref_huge_triangle_pixels:Int32(640 * 480)
 
 Function Test_huge_triangle_pixels:Void()
 	Section "blitz3d_huge_triangle_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_huge_triangle_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1612,11 +1612,11 @@ Function Test_huge_triangle_pixels:Void()
 
 	; Two chess squares of 32 by 32 pixels in a 64 by 64 texture, so that one texture coordinate unit is one square of the board.
 	tex_huge_triangle_pixels = CreateTexture(64, 64, 1 + 8)
-	Local buf% = TextureBuffer(tex_huge_triangle_pixels)
+	Local buf:Int32 = TextureBuffer(tex_huge_triangle_pixels)
 	LockBuffer buf
-	Local x%
-	Local y%
-	Local c%
+	Local x:Int32
+	Local y:Int32
+	Local c:Int32
 	For x = 0 To 63
 		For y = 0 To 63
 			c = 0
@@ -1629,14 +1629,14 @@ Function Test_huge_triangle_pixels:Void()
 
 	; A ground made of two triangles, half as wide as the size says on each side, and the texture coordinates are the world coordinates.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 65535
 	PositionEntity camera, 0, 2, 0
 	RotateEntity camera, 30, 20, 0
 
 	Dim ref_huge_triangle_pixels(640 * 480)
-	Local ground%
+	Local ground:Int32
 	ground = Ground(3000.0)
 	RenderWorld
 	For y = 100 To 479 Step 2
@@ -1648,7 +1648,7 @@ Function Test_huge_triangle_pixels:Void()
 
 	ground = Ground(262144.0)
 	RenderWorld
-	Local different% = 0
+	Local different:Int32 = 0
 	For y = 100 To 479 Step 2
 		For x = 0 To 639 Step 2
 			If Abs((ReadPixel(x, y, BackBuffer()) And 255) - ref_huge_triangle_pixels(y * 640 + x)) > 64 Then different = different + 1
@@ -1661,25 +1661,25 @@ Function Test_huge_triangle_pixels:Void()
 	; A ground that VertexCoords makes bigger frame by frame: only the vertices move, so the renderer may skip looking at its triangles while
 	; they cannot have grown long enough to be cut, but once they have, they are cut (more triangles are drawn than the two of the mesh).
 	ground = Ground(1.0)
-	Local s% = GetSurface(ground, 1)
+	Local s:Int32 = GetSurface(ground, 1)
 	RenderWorld
 	Check "A small ground is drawn as it is", TrisRendered(), 2
-	Local half# = 1.0
-	Local stepped%
-	Local i%
-	Local gx#
-	Local gz#
+	Local half:Float32 = 1.0
+	Local stepped:Int32
+	Local i:Int32
+	Local gx:Float32
+	Local gz:Float32
 	For stepped = 1 To 12
-		half# = half# * 2.0
+		half = half * 2.0
 		For i = 0 To 3
-			gx# = Sgn(VertexX(s, i)) * half# : gz# = Sgn(VertexZ(s, i)) * half#
-			VertexCoords s, i, gx#, 0, gz#
-			VertexTexCoords s, i, gx#, gz#
+			gx = Sgn(VertexX(s, i)) * half : gz = Sgn(VertexZ(s, i)) * half
+			VertexCoords s, i, gx, 0, gz
+			VertexTexCoords s, i, gx, gz
 		Next
 		RenderWorld
-		If half# < 16 Then Check "A ground " + Int32(half# * 2) + " wide is drawn as it is", TrisRendered(), 2
+		If half < 16 Then Check "A ground " + Int32(half * 2) + " wide is drawn as it is", TrisRendered(), 2
 	Next
-	CheckTrue "A ground grown to " + Int32(half# * 2) + " wide by VertexCoords is cut to the view (" + TrisRendered() + " triangles)", TrisRendered() > 2
+	CheckTrue "A ground grown to " + Int32(half * 2) + " wide by VertexCoords is cut to the view (" + TrisRendered() + " triangles)", TrisRendered() > 2
 	different = 0
 	For y = 100 To 479 Step 2
 		For x = 0 To 639 Step 2
@@ -1696,32 +1696,32 @@ End Function
 ; frames before. The quad jumps between the left and the right half of the window and changes its color each frame; frames that
 ; are not read pile up for the GPU, so that the buffers are still in use when the surface changes again. It also grows (a buffer
 ; that is too small), changes its triangles, and stops changing for a while (the spare buffers are given back) and starts again.
-Function Place:Void(s%, side%, green_mesh_every_frame_pixels%)
-	Local x0# = -8 + side * 8
-	Local x1# = x0 + 8
+Function Place:Void(s:Int32, side:Int32, green_mesh_every_frame_pixels:Int32)
+	Local x0:Float32 = -8 + side * 8
+	Local x1:Float32 = x0 + 8
 	VertexCoords s, 0, x0, -6, 0
 	VertexCoords s, 1, x0, 6, 0
 	VertexCoords s, 2, x1, 6, 0
 	VertexCoords s, 3, x1, -6, 0
-	Local v%
+	Local v:Int32
 	For v = 0 To CountVertices(s) - 1
 		VertexColor s, v, 255 * (1 - green_mesh_every_frame_pixels), 255 * green_mesh_every_frame_pixels, 0
 	Next
 End Function
-Function Red_mesh_every_frame_pixels%(x%, y%)
+Function Red_mesh_every_frame_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function Green_mesh_every_frame_pixels%(x%, y%)
+Function Green_mesh_every_frame_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function Frame:Void(s%, frame%, what$)
-	Local side% = frame Mod 2
-	Local green_mesh_every_frame_pixels% = (frame / 2) Mod 2
+Function Frame:Void(s:Int32, frame:Int32, what:String)
+	Local side:Int32 = frame Mod 2
+	Local green_mesh_every_frame_pixels:Int32 = (frame / 2) Mod 2
 	Place s, side, green_mesh_every_frame_pixels
 	RenderWorld
 	If (frame Mod 5) = 4 Then
-		Local inside% = 40 + side * 80
-		Local outside% = 120 - side * 80
+		Local inside:Int32 = 40 + side * 80
+		Local outside:Int32 = 120 - side * 80
 		CheckTrue what + " frame " + frame + ": the quad is where it was put", (Red_mesh_every_frame_pixels(inside, 60) + Green_mesh_every_frame_pixels(inside, 60)) > 200
 		CheckTrue what + " frame " + frame + ": and has the color it was given", (green_mesh_every_frame_pixels = 1 And Green_mesh_every_frame_pixels(inside, 60) > 200 And Red_mesh_every_frame_pixels(inside, 60) < 50) Or (green_mesh_every_frame_pixels = 0 And Red_mesh_every_frame_pixels(inside, 60) > 200 And Green_mesh_every_frame_pixels(inside, 60) < 50)
 		CheckTrue what + " frame " + frame + ": the other half is empty", (Red_mesh_every_frame_pixels(outside, 60) + Green_mesh_every_frame_pixels(outside, 60)) < 50
@@ -1731,7 +1731,7 @@ End Function
 
 Function Test_mesh_every_frame_pixels:Void()
 	Section "blitz3d_mesh_every_frame_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_mesh_every_frame_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1739,14 +1739,14 @@ Function Test_mesh_every_frame_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
 
-	Local mesh% = CreateMesh()
+	Local mesh:Int32 = CreateMesh()
 	EntityFX mesh, 1 + 2 + 16
-	Local s% = CreateSurface(mesh)
-	Local i%
+	Local s:Int32 = CreateSurface(mesh)
+	Local i:Int32
 	For i = 0 To 3
 		AddVertex s, 0, 0, 0
 	Next
@@ -1759,7 +1759,7 @@ Function Test_mesh_every_frame_pixels:Void()
 
 	; Draws a frame with the quad there, and reads it back on every fifth frame.
 
-	Local f%
+	Local f:Int32
 	For f = 0 To 59
 		Frame s, f, "Moving"
 	Next
@@ -1799,35 +1799,35 @@ End Function
 ; persist, sprites and transparent surfaces that test against what an earlier call drew, viewports and the order of several
 ; cameras, TrisRendered, one particle buffer that is sorted and updated between calls, and 50 calls per frame.
 ; Skipped without a window.
-Const TOLERANCE_multi_render_original_pixels% = 6
-Global record_multi_render_original_pixels%
-Global out_multi_render_original_pixels%
-Function Px:Void(name$, x%, y%, wr%, wg%, wb%)
-	Local c% = ReadPixel(x, y, BackBuffer())
-	Local r% = (c Shr 16) And 255
-	Local g% = (c Shr 8) And 255
-	Local b% = c And 255
+Const TOLERANCE_multi_render_original_pixels:Int32 = 6
+Global record_multi_render_original_pixels:Int32
+Global out_multi_render_original_pixels:Int32
+Function Px:Void(name:String, x:Int32, y:Int32, wr:Int32, wg:Int32, wb:Int32)
+	Local c:Int32 = ReadPixel(x, y, BackBuffer())
+	Local r:Int32 = (c Shr 16) And 255
+	Local g:Int32 = (c Shr 8) And 255
+	Local b:Int32 = c And 255
 	If record_multi_render_original_pixels Then
-		WriteLine out_multi_render_original_pixels, name$ + " " + r + " " + g + " " + b
+		WriteLine out_multi_render_original_pixels, name + " " + r + " " + g + " " + b
 	Else
-		Check name$ + " red at " + x + "," + y, r, wr, TOLERANCE_multi_render_original_pixels
-		Check name$ + " green at " + x + "," + y, g, wg, TOLERANCE_multi_render_original_pixels
-		Check name$ + " blue at " + x + "," + y, b, wb, TOLERANCE_multi_render_original_pixels
+		Check name + " red at " + x + "," + y, r, wr, TOLERANCE_multi_render_original_pixels
+		Check name + " green at " + x + "," + y, g, wg, TOLERANCE_multi_render_original_pixels
+		Check name + " blue at " + x + "," + y, b, wb, TOLERANCE_multi_render_original_pixels
 	EndIf
 End Function
-Function Shot:Void(name$)
-	If record_multi_render_original_pixels Then SaveBuffer BackBuffer(), name$ + ".bmp"
+Function Shot:Void(name:String)
+	If record_multi_render_original_pixels Then SaveBuffer BackBuffer(), name + ".bmp"
 End Function
-Function Note:Void(name$, value%, want%)
+Function Note:Void(name:String, value:Int32, want:Int32)
 	If record_multi_render_original_pixels Then
-		WriteLine out_multi_render_original_pixels, name$ + " " + value
+		WriteLine out_multi_render_original_pixels, name + " " + value
 	Else
-		Check name$, value, want, 0
+		Check name, value, want, 0
 	EndIf
 End Function
-Function Quad_multi_render_original_pixels%(z#, half#, red%, green%, blue%)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Function Quad_multi_render_original_pixels:Int32(z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -1, -1, 0
 	AddVertex s, -1, 1, 0
 	AddVertex s, 1, 1, 0
@@ -1840,8 +1840,8 @@ Function Quad_multi_render_original_pixels%(z#, half#, red%, green%, blue%)
 	PositionEntity m, 0, 0, z
 	Return m
 End Function
-Global cam_multi_render_original_pixels%
-Function Begin:Void(red%, green%, blue%)
+Global cam_multi_render_original_pixels:Int32
+Function Begin:Void(red:Int32, green:Int32, blue:Int32)
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsColor cam_multi_render_original_pixels, red, green, blue
 	CameraViewport cam_multi_render_original_pixels, 0, 0, 160, 120
@@ -1850,30 +1850,30 @@ End Function
 Function Keep:Void()
 	CameraClsMode cam_multi_render_original_pixels, 0, 0
 End Function
-Const PARTICLES_multi_render_original_pixels% = 1500
-Dim part_x_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), part_y_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), part_z_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), order_multi_render_original_pixels%(PARTICLES_multi_render_original_pixels)
-Dim part_r_multi_render_original_pixels%(PARTICLES_multi_render_original_pixels), part_g_multi_render_original_pixels%(PARTICLES_multi_render_original_pixels), part_b_multi_render_original_pixels%(PARTICLES_multi_render_original_pixels)
-Global seed_multi_render_original_pixels%
-Function Rand#()
+Const PARTICLES_multi_render_original_pixels:Int32 = 1500
+Dim part_x_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), part_y_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), part_z_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), order_multi_render_original_pixels:Int32(PARTICLES_multi_render_original_pixels)
+Dim part_r_multi_render_original_pixels:Int32(PARTICLES_multi_render_original_pixels), part_g_multi_render_original_pixels:Int32(PARTICLES_multi_render_original_pixels), part_b_multi_render_original_pixels:Int32(PARTICLES_multi_render_original_pixels)
+Global seed_multi_render_original_pixels:Int32
+Function Rand:Float32()
 	seed_multi_render_original_pixels = (seed_multi_render_original_pixels * 1103515245 + 12345) And $7FFFFFFF
 	Return ((seed_multi_render_original_pixels Shr 8) And $FFFF) / 65536.0
 End Function
-Function BuildParticles%(from%, upto%, shift#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	Local n%
-	Local i%
-	Local h#
-	Local x#
-	Local y#
-	Local z#
-	Local v%
+Function BuildParticles:Int32(from:Int32, upto:Int32, shift:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	Local n:Int32
+	Local i:Int32
+	Local h:Float32
+	Local x:Float32
+	Local y:Float32
+	Local z:Float32
+	Local v:Int32
 	For n = from To upto
 		i = order_multi_render_original_pixels(n)
-		h# = 0.9
-		x# = part_x_multi_render_original_pixels(i) + shift
-		y# = part_y_multi_render_original_pixels(i)
-		z# = part_z_multi_render_original_pixels(i)
+		h = 0.9
+		x = part_x_multi_render_original_pixels(i) + shift
+		y = part_y_multi_render_original_pixels(i)
+		z = part_z_multi_render_original_pixels(i)
 		v = AddVertex(s, x - h, y - h, z)
 		AddVertex s, x - h, y + h, z
 		AddVertex s, x + h, y + h, z
@@ -1889,37 +1889,37 @@ Function BuildParticles%(from%, upto%, shift#)
 	EntityAlpha m, 0.5
 	Return m
 End Function
-Function ParticleGrid:Void(name$, set%)
+Function ParticleGrid:Void(name:String, set:Int32)
 	If set = 0 Then Restore particles_single_multi_render_original_pixels Else Restore particles_rewritten_multi_render_original_pixels
-	Local line$ = ""
-	Local gy%
-	Local gx%
-	Local x%
-	Local y%
-	Local c%
-	Local want%
+	Local line:String = ""
+	Local gy:Int32
+	Local gx:Int32
+	Local x:Int32
+	Local y:Int32
+	Local c:Int32
+	Local want:Int32
 	For gy = 0 To 5
 		For gx = 0 To 7
 			x = 10 + gx * 20
 			y = 10 + gy * 20
 			c = ReadPixel(x, y, BackBuffer()) And $FFFFFF
 			If record_multi_render_original_pixels Then
-				line$ = line$ + c + ","
+				line = line + c + ","
 			Else
 				Read want
-				Check name$ + " red at " + x + "," + y, (c Shr 16) And 255, (want Shr 16) And 255, TOLERANCE_multi_render_original_pixels
-				Check name$ + " green at " + x + "," + y, (c Shr 8) And 255, (want Shr 8) And 255, TOLERANCE_multi_render_original_pixels
-				Check name$ + " blue at " + x + "," + y, c And 255, want And 255, TOLERANCE_multi_render_original_pixels
+				Check name + " red at " + x + "," + y, (c Shr 16) And 255, (want Shr 16) And 255, TOLERANCE_multi_render_original_pixels
+				Check name + " green at " + x + "," + y, (c Shr 8) And 255, (want Shr 8) And 255, TOLERANCE_multi_render_original_pixels
+				Check name + " blue at " + x + "," + y, c And 255, want And 255, TOLERANCE_multi_render_original_pixels
 			EndIf
 		Next
 	Next
-	If record_multi_render_original_pixels Then WriteLine out_multi_render_original_pixels, "Data " + name$ + " " + line$
+	If record_multi_render_original_pixels Then WriteLine out_multi_render_original_pixels, "Data " + name + " " + line
 End Function
-Dim cell_multi_render_original_pixels%(50)
-Global stress_tris_multi_render_original_pixels%
-Const FRAMES_multi_render_original_pixels% = 20
-Dim wide_multi_render_original_pixels%(150)
-Dim texel_multi_render_original_pixels%(30)
+Dim cell_multi_render_original_pixels:Int32(50)
+Global stress_tris_multi_render_original_pixels:Int32
+Const FRAMES_multi_render_original_pixels:Int32 = 20
+Dim wide_multi_render_original_pixels:Int32(150)
+Dim texel_multi_render_original_pixels:Int32(30)
 .particles_single_multi_render_original_pixels
 Data 11190483,7725231,16091495,12340545,13288553,5555890,10678502,12035238,10865012,8567422,4455805,7515822,10519957,13036427,14178721,8940975,16576333,7891012,14965378,13408947,11254206,14654622,7312963,6701975,15313849,10114535,5593438,13822884,6262514,7816072,13255015,10481561,6015968,9067187,8895068,5036130,6914559,7907136,12482897,7983355,5521770,14067844,14136030,12182649,4412632,7103044,7052472,9798757
 .particles_rewritten_multi_render_original_pixels
@@ -1927,7 +1927,7 @@ Data 11190483,10451045,13668671,10121413,11190483,7725231,16091495,8292839,54260
 
 Function Test_multi_render_original_pixels:Void()
 	Section "blitz3d_multi_render_original_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_multi_render_original_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1936,7 +1936,7 @@ Function Test_multi_render_original_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	record_multi_render_original_pixels = (GetEnv$("MULTI_RECORD") <> "")
+	record_multi_render_original_pixels = (GetEnv("MULTI_RECORD") <> "")
 	If record_multi_render_original_pixels Then out_multi_render_original_pixels = WriteFile("record.txt")
 
 	; Checks the pixel against what the original drew, or writes down what this one draws.
@@ -1960,8 +1960,8 @@ Function Test_multi_render_original_pixels:Void()
 	; A: the color and the depth of the first call stay when the second clears nothing.
 	;==================================================================================================================================
 	Begin 0, 0, 255
-	Local red% = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
-	Local green% = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
+	Local red:Int32 = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
+	Local green:Int32 = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
 	HideEntity green
 	RenderWorld
 	HideEntity red
@@ -2001,7 +2001,7 @@ Function Test_multi_render_original_pixels:Void()
 	Begin 0, 0, 255
 	red = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
 	green = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
-	Local magenta% = Quad_multi_render_original_pixels(5, 1, 255, 0, 255)
+	Local magenta:Int32 = Quad_multi_render_original_pixels(5, 1, 255, 0, 255)
 	HideEntity green
 	HideEntity magenta
 	RenderWorld
@@ -2048,7 +2048,7 @@ Function Test_multi_render_original_pixels:Void()
 	RenderWorld
 	HideEntity red
 	Keep()
-	Local sprite% = CreateSprite()
+	Local sprite:Int32 = CreateSprite()
 	EntityColor sprite, 0, 255, 255
 	ScaleSprite sprite, 6, 6
 	PositionEntity sprite, 0, 0, 15
@@ -2073,7 +2073,7 @@ Function Test_multi_render_original_pixels:Void()
 	Px "E_sprite_in_front_red_around", 100, 60, 255, 0, 0
 	FreeEntity sprite
 
-	Local glass% = Quad_multi_render_original_pixels(15, 20, 255, 255, 255)
+	Local glass:Int32 = Quad_multi_render_original_pixels(15, 20, 255, 255, 255)
 	EntityAlpha glass, 0.5
 	HideEntity glass
 	Begin 0, 0, 255
@@ -2105,7 +2105,7 @@ Function Test_multi_render_original_pixels:Void()
 	; F: viewports, and which camera draws last when two of them overlap (EntityOrder), in one RenderWorld.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local cam2% = CreateCamera()
+	Local cam2:Int32 = CreateCamera()
 	CameraRange cam2, 0.1, 100
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsColor cam_multi_render_original_pixels, 0, 0, 255
@@ -2139,7 +2139,7 @@ Function Test_multi_render_original_pixels:Void()
 	EntityOrder cam2, 0
 	PositionEntity cam2, 3, 0, 0
 	red = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
-	Local far% = Quad_multi_render_original_pixels(20, 20, 255, 255, 0)
+	Local far:Int32 = Quad_multi_render_original_pixels(20, 20, 255, 255, 0)
 	HideEntity far
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsMode cam2, 0, 0
@@ -2199,10 +2199,10 @@ Function Test_multi_render_original_pixels:Void()
 	; G: TrisRendered is what the last RenderWorld drew.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local mesh100% = CreateMesh()
-	Local s% = CreateSurface(mesh100)
-	Local i%
-	Local v%
+	Local mesh100:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(mesh100)
+	Local i:Int32
+	Local v:Int32
 	For i = 0 To 49
 		v = AddVertex(s, -1, -1, 0)
 		AddVertex s, -1, 1, 0
@@ -2214,7 +2214,7 @@ Function Test_multi_render_original_pixels:Void()
 	EntityFX mesh100, 1
 	PositionEntity mesh100, 0, 0, 10
 	ScaleEntity mesh100, 2, 2, 1
-	Local quad2% = Quad_multi_render_original_pixels(10, 1, 0, 255, 0)
+	Local quad2:Int32 = Quad_multi_render_original_pixels(10, 1, 0, 255, 0)
 	HideEntity mesh100
 	HideEntity quad2
 	RenderWorld
@@ -2240,38 +2240,38 @@ Function Test_multi_render_original_pixels:Void()
 	;==================================================================================================================================
 	; H: the parts of a particle buffer.
 	;==================================================================================================================================
-	Dim part_x_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), part_y_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), part_z_multi_render_original_pixels#(PARTICLES_multi_render_original_pixels), order_multi_render_original_pixels(PARTICLES_multi_render_original_pixels)
+	Dim part_x_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), part_y_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), part_z_multi_render_original_pixels:Float32(PARTICLES_multi_render_original_pixels), order_multi_render_original_pixels(PARTICLES_multi_render_original_pixels)
 	Dim part_r_multi_render_original_pixels(PARTICLES_multi_render_original_pixels), part_g_multi_render_original_pixels(PARTICLES_multi_render_original_pixels), part_b_multi_render_original_pixels(PARTICLES_multi_render_original_pixels)
 	seed_multi_render_original_pixels = 12345
 
 	; A generator that is the same everywhere. The original does not call the arguments left to right, so each call is alone.
 
-	Local x#
-	Local y#
-	Local z#
-	Local r#
-	Local g#
-	Local b#
+	Local x:Float32
+	Local y:Float32
+	Local z:Float32
+	Local r:Float32
+	Local g:Float32
+	Local b:Float32
 	For i = 0 To PARTICLES_multi_render_original_pixels - 1
-		x# = Rand()
+		x = Rand()
 		part_x_multi_render_original_pixels(i) = (x - 0.5) * 24
-		y# = Rand()
+		y = Rand()
 		part_y_multi_render_original_pixels(i) = (y - 0.5) * 16
-		z# = Rand()
+		z = Rand()
 		part_z_multi_render_original_pixels(i) = 8 + z * 12
-		r# = Rand()
+		r = Rand()
 		part_r_multi_render_original_pixels(i) = 60 + Int32(r * 195)
-		g# = Rand()
+		g = Rand()
 		part_g_multi_render_original_pixels(i) = 60 + Int32(g * 195)
-		b# = Rand()
+		b = Rand()
 		part_b_multi_render_original_pixels(i) = 60 + Int32(b * 195)
 		order_multi_render_original_pixels(i) = i
 	Next
 
 	; Sorted from far to near, a gap sort.
-	Local gap% = PARTICLES_multi_render_original_pixels
-	Local swapped% = True
-	Local t%
+	Local gap:Int32 = PARTICLES_multi_render_original_pixels
+	Local swapped:Int32 = True
+	Local t:Int32
 	While gap > 1 Or swapped
 		gap = (gap * 10) / 13
 		If gap < 1 Then gap = 1
@@ -2292,7 +2292,7 @@ Function Test_multi_render_original_pixels:Void()
 
 	; One surface of all the particles in one RenderWorld.
 	Begin 10, 10, 30
-	Local whole% = BuildParticles(0, PARTICLES_multi_render_original_pixels - 1, 0)
+	Local whole:Int32 = BuildParticles(0, PARTICLES_multi_render_original_pixels - 1, 0)
 	RenderWorld
 	Shot "h1"
 	Note "H_single_buffer_triangles", TrisRendered(), 3000
@@ -2301,9 +2301,9 @@ Function Test_multi_render_original_pixels:Void()
 
 	; The same particles in three surfaces, far to near, over three calls that clear nothing.
 	Begin 10, 10, 30
-	Local part1% = BuildParticles(0, 499, 0)
-	Local part2% = BuildParticles(500, 999, 0)
-	Local part3% = BuildParticles(1000, PARTICLES_multi_render_original_pixels - 1, 0)
+	Local part1:Int32 = BuildParticles(0, 499, 0)
+	Local part2:Int32 = BuildParticles(500, 999, 0)
+	Local part3:Int32 = BuildParticles(1000, PARTICLES_multi_render_original_pixels - 1, 0)
 	HideEntity part2
 	HideEntity part3
 	RenderWorld
@@ -2326,18 +2326,18 @@ Function Test_multi_render_original_pixels:Void()
 	whole = BuildParticles(0, PARTICLES_multi_render_original_pixels - 1, 0)
 	s = GetSurface(whole, 1)
 	Keep()
-	Local call%
-	Local shift#
-	Local n%
-	Local h#
+	Local call:Int32
+	Local shift:Float32
+	Local n:Int32
+	Local h:Float32
 	For call = 0 To 2
-		shift# = call * 4.0
+		shift = call * 4.0
 		For n = 0 To PARTICLES_multi_render_original_pixels - 1
 			i = order_multi_render_original_pixels(n)
-			h# = 0.9
-			x# = part_x_multi_render_original_pixels(i) + shift
-			y# = part_y_multi_render_original_pixels(i)
-			z# = part_z_multi_render_original_pixels(i)
+			h = 0.9
+			x = part_x_multi_render_original_pixels(i) + shift
+			y = part_y_multi_render_original_pixels(i)
+			z = part_z_multi_render_original_pixels(i)
 			v = n * 4
 			VertexCoords s, v, x - h, y - h, z
 			VertexCoords s, v + 1, x - h, y + h, z
@@ -2355,7 +2355,7 @@ Function Test_multi_render_original_pixels:Void()
 	; I: things that change between two calls of one frame: the colors, a texture and a freed mesh.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local quad_multi_render_original_pixels%
+	Local quad_multi_render_original_pixels:Int32
 	quad_multi_render_original_pixels = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
 	RenderWorld
 	EntityColor quad_multi_render_original_pixels, 0, 255, 0
@@ -2386,7 +2386,7 @@ Function Test_multi_render_original_pixels:Void()
 	FreeEntity quad_multi_render_original_pixels
 
 	; A texture that is written between the calls.
-	Local tex% = CreateTexture(32, 32, 1 + 4096)
+	Local tex:Int32 = CreateTexture(32, 32, 1 + 4096)
 	SetBuffer TextureBuffer(tex)
 	Color 255, 0, 0
 	Rect 0, 0, 32, 32
@@ -2417,7 +2417,7 @@ Function Test_multi_render_original_pixels:Void()
 
 	; Ambient light changed between two calls on lit geometry.
 	Begin 0, 0, 0
-	Local lit% = CreateMesh()
+	Local lit:Int32 = CreateMesh()
 	s = CreateSurface(lit)
 	AddVertex s, -1, -1, 0, 0, 0
 	AddVertex s, -1, 1, 0, 0, 0
@@ -2453,7 +2453,7 @@ Function Test_multi_render_original_pixels:Void()
 		HideEntity cell_multi_render_original_pixels(i)
 	Next
 	stress_tris_multi_render_original_pixels = 0
-	Local frame%
+	Local frame:Int32
 	For frame = 0 To FRAMES_multi_render_original_pixels - 1
 		CameraClsMode cam_multi_render_original_pixels, 1, 1
 		CameraClsColor cam_multi_render_original_pixels, 0, 0, 0
@@ -2472,7 +2472,7 @@ Function Test_multi_render_original_pixels:Void()
 		If frame = 0 Or frame = FRAMES_multi_render_original_pixels - 1 Then
 			Shot "j" + frame
 			For i = 0 To 49
-				z# = 10 + (i Mod 3)
+				z = 10 + (i Mod 3)
 				x = 80 + Int32((-9.0 + (i Mod 10) * 2.0) * 80.0 / z)
 				y = 60 - Int32((-4.0 + (i / 10) * 2.0) * 80.0 / z)
 				Px "J_frame" + frame + "_cell" + i, x, y, (i * 5 + frame * 37) Mod 256, 255 - ((i * 5 + frame * 11) Mod 256), (i * 3 + frame * 23) Mod 256
@@ -2524,7 +2524,7 @@ Function Test_multi_render_original_pixels:Void()
 	; texture that only lived for one call are not to be read by the frame that is still being drawn.
 	;==================================================================================================================================
 	Dim texel_multi_render_original_pixels(30)
-	Local q%
+	Local q:Int32
 	For frame = 0 To 19
 		CameraClsMode cam_multi_render_original_pixels, 1, 1
 		CameraClsColor cam_multi_render_original_pixels, 0, 0, 0
@@ -2575,31 +2575,31 @@ End Function
 ; cache gains entries from it (Vulkan and Direct3D 11 keep files, OpenGL compiles in the driver and keeps nothing), and that a mesh with
 ; two texture layers and an animated mesh still draw right after it. Needs a window, so it is skipped without one.
 ; PreloadShader ShaderCacheFolder Graphics3D EntityTexture RenderWorld.
-Function Entries%(folder$)
-	Local count% = 0
-	Local dir% = ReadDir(folder)
+Function Entries:Int32(folder:String)
+	Local count:Int32 = 0
+	Local dir:Int32 = ReadDir(folder)
 	If dir = 0 Then Return 0
 	Repeat
-		Local name$ = NextFile$(dir)
+		Local name:String = NextFile(dir)
 		If name = "" Then Exit
 		If Lower(Right(name, 4)) = ".bin" Then count = count + 1
 	Forever
 	CloseDir dir
 	Return count
 End Function
-Function Clear:Void(folder$)
-	Local dir% = ReadDir(folder)
+Function Clear:Void(folder:String)
+	Local dir:Int32 = ReadDir(folder)
 	If dir = 0 Then Return
 	Repeat
-		Local name$ = NextFile$(dir)
+		Local name:String = NextFile(dir)
 		If name = "" Then Exit
 		If FileType(folder + name) = 1 Then DeleteFile folder + name
 	Forever
 	CloseDir dir
 	DeleteDir folder
 End Function
-Function Plain%(r%, g%, b%)
-	Local tex% = CreateTexture(8, 8)
+Function Plain:Int32(r:Int32, g:Int32, b:Int32)
+	Local tex:Int32 = CreateTexture(8, 8)
 	SetBuffer TextureBuffer(tex)
 	ClsColor r, g, b
 	Cls
@@ -2609,7 +2609,7 @@ End Function
 
 Function Test_preload_shader_pixels:Void()
 	Section "blitz3d_preload_shader_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_preload_shader_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2625,20 +2625,20 @@ Function Test_preload_shader_pixels:Void()
 	PreloadShader 0, 1
 	CheckTrue "Without graphics it does nothing", True
 
-	Local temp$ = SystemProperty$("tempdir")
+	Local temp:String = SystemProperty("tempdir")
 	If Right(temp, 1) <> "/" And Right(temp, 1) <> "\" Then temp = temp + "/"
-	Local folder$ = temp + "blitzllvm_preload_shader_" + MilliSecs() + "/"
+	Local folder:String = temp + "blitzllvm_preload_shader_" + MilliSecs() + "/"
 	ShaderCacheFolder folder
 
 	Graphics3D 64, 64, 0, 2
 	SetBuffer BackBuffer()
-	Local writes% = (SystemProperty$("renderer") <> "opengl")
-	Local opened% = Entries(folder)
+	Local writes:Int32 = (SystemProperty("renderer") <> "opengl")
+	Local opened:Int32 = Entries(folder)
 
 	PreloadShader 0
-	Local preloaded% = Entries(folder)
+	Local preloaded:Int32 = Entries(folder)
 	PreloadShader 0, 1
-	Local everything% = Entries(folder)
+	Local everything:Int32 = Entries(folder)
 	If writes Then
 		; The compute shaders that pose meshes are not made by Graphics3D.
 		CheckTrue "PreloadShader 0 compiles what Graphics3D did not", preloaded > opened
@@ -2651,18 +2651,18 @@ Function Test_preload_shader_pixels:Void()
 	EndIf
 
 	; A cube with a red first texture and a green second one added to it is yellow, fullbright.
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	PositionEntity cube, 0, 0, 4
 	EntityFX cube, 1
-	Local red% = Plain(255, 0, 0)
-	Local green% = Plain(0, 255, 0)
+	Local red:Int32 = Plain(255, 0, 0)
+	Local green:Int32 = Plain(0, 255, 0)
 	TextureBlend green, 3
 	EntityTexture cube, red, 0, 0
 	EntityTexture cube, green, 0, 1
 	RenderWorld
-	Local pixel% = ReadPixel(32, 32, BackBuffer())
+	Local pixel:Int32 = ReadPixel(32, 32, BackBuffer())
 	CheckTrue "The layered cube is red", ((pixel Shr 16) And 255) = 255
 	CheckTrue "The layered cube is green", ((pixel Shr 8) And 255) = 255
 	CheckTrue "The layered cube is not blue", (pixel And 255) = 0
@@ -2675,19 +2675,19 @@ End Function
 ; --- render_camera_pixels ---
 ; RenderCamera draws the world for one camera only, into its own buffer (SetCameraBuffer) or the current one.
 ; It needs a window and a GPU, so this is skipped without one.
-Function Red_render_camera_pixels%(buffer%, x%, y%)
+Function Red_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
-Function Green_render_camera_pixels%(buffer%, x%, y%)
+Function Green_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 8) And 255
 End Function
-Function Blue_render_camera_pixels%(buffer%, x%, y%)
+Function Blue_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
 	Return ReadPixel(x, y, buffer) And 255
 End Function
 
 Function Test_render_camera_pixels:Void()
 	Section "blitz3d_render_camera_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_render_camera_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2698,16 +2698,16 @@ Function Test_render_camera_pixels:Void()
 
 
 
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
 	; Two cameras on the left and right half of the screen, with different clear colors.
-	Local left_camera% = CreateCamera()
+	Local left_camera:Int32 = CreateCamera()
 	CameraViewport left_camera, 0, 0, 80, 120
 	CameraClsColor left_camera, 0, 0, 255
 	PositionEntity left_camera, 0, 0, -5
-	Local right_camera% = CreateCamera()
+	Local right_camera:Int32 = CreateCamera()
 	CameraViewport right_camera, 80, 0, 80, 120
 	CameraClsColor right_camera, 0, 255, 0
 	PositionEntity right_camera, 0, 0, -5
@@ -2743,7 +2743,7 @@ Function Test_render_camera_pixels:Void()
 	CameraProjMode left_camera, 1
 
 	; Into the buffer of the camera.
-	Local target% = CreateTexture(64, 64, 1 + 4096)
+	Local target:Int32 = CreateTexture(64, 64, 1 + 4096)
 	SetCameraBuffer left_camera, TextureBuffer(target)
 	CameraViewport left_camera, 0, 0, 64, 64
 	Cls
@@ -2766,16 +2766,16 @@ End Function
 ; --- stencil_pixels ---
 ; SetCameraStencil gives a camera a stencil, SetEntityStencil makes entities write and test it, and SetCameraStencilClear says what
 ; it starts as. It needs a window and a GPU, so this is skipped without one.
-Function Blue_stencil_pixels%(x%, y%)
+Function Blue_stencil_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Function Green_stencil_pixels%(x%, y%)
+Function Green_stencil_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
 
 Function Test_stencil_pixels:Void()
 	Section "blitz3d_stencil_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_stencil_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2785,12 +2785,12 @@ Function Test_stencil_pixels:Void()
 
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; The mask is a green cube on the left. Its order draws it before everything else, without depth, so that what comes after is
 	; drawn over it where the stencil lets it.
-	Local mask% = CreateCube()
+	Local mask:Int32 = CreateCube()
 	EntityFX mask, 1
 	EntityColor mask, 0, 255, 0
 	EntityOrder mask, 1
@@ -2798,7 +2798,7 @@ Function Test_stencil_pixels:Void()
 	ScaleEntity mask, 2, 2, 2
 
 	; A blue wall over everything.
-	Local wall% = CreateCube()
+	Local wall:Int32 = CreateCube()
 	EntityFX wall, 1
 	EntityColor wall, 0, 0, 255
 	PositionEntity wall, 0, 0, 20

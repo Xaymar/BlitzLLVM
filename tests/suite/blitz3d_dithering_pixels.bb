@@ -11,69 +11,69 @@ Include "check.bb"
 ; AntiAlias, which needs a window and a GPU, so this is skipped without one. A white triangle on black has an edge that
 ; is a straight line, so how much of each pixel it covers is known. AntiAlias 1 (SMAA) has to bring the edge pixels
 ; close to that, 2 (SMAA T2x) too, 0 has to leave the picture as it is without it, and 2D drawing is never smoothed.
-Const SIZE_antialias_pixels% = 128
-Dim shot_antialias_pixels%(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
-Dim kept_antialias_pixels%(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
-Global ex1_antialias_pixels#, ey1_antialias_pixels#, ex2_antialias_pixels#, ey2_antialias_pixels# ; The edge, in the world at a distance of 10 from the camera.
-Function MakeTriangle%(x1#, y1#, x2#, y2#)
+Const SIZE_antialias_pixels:Int32 = 128
+Dim shot_antialias_pixels:Int32(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
+Dim kept_antialias_pixels:Int32(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
+Global ex1_antialias_pixels:Float32, ey1_antialias_pixels:Float32, ex2_antialias_pixels:Float32, ey2_antialias_pixels:Float32 ; The edge, in the world at a distance of 10 from the camera.
+Function MakeTriangle:Int32(x1:Float32, y1:Float32, x2:Float32, y2:Float32)
 	ex1_antialias_pixels = x1 : ey1_antialias_pixels = y1 : ex2_antialias_pixels = x2 : ey2_antialias_pixels = y2
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	Local a% = AddVertex(s, x1 - (x2 - x1) * 3, y1 - (y2 - y1) * 3, 10)
-	Local b% = AddVertex(s, x2 + (x2 - x1) * 3, y2 + (y2 - y1) * 3, 10)
-	Local c% = AddVertex(s, 0, 60, 10)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	Local a:Int32 = AddVertex(s, x1 - (x2 - x1) * 3, y1 - (y2 - y1) * 3, 10)
+	Local b:Int32 = AddVertex(s, x2 + (x2 - x1) * 3, y2 + (y2 - y1) * 3, 10)
+	Local c:Int32 = AddVertex(s, 0, 60, 10)
 	AddTriangle s, a, c, b
 	EntityFX m, 1 + 16   ; Fullbright, both sides.
 	Return m
 End Function
-Function Coverage#(px%, py%)
-	Local hit% = 0
-	Local j%
-	Local i%
-	Local cx#
-	Local cy#
-	Local wx#
-	Local wy#
+Function Coverage:Float32(px:Int32, py:Int32)
+	Local hit:Int32 = 0
+	Local j:Int32
+	Local i:Int32
+	Local cx:Float32
+	Local cy:Float32
+	Local wx:Float32
+	Local wy:Float32
 	For j = 0 To 7
 		For i = 0 To 7
-			cx# = px + (i + 0.5) / 8.0
-			cy# = py + (j + 0.5) / 8.0
-			wx# = (((cx - 0.5) / SIZE_antialias_pixels) - 0.5) * 2 * 10
-			wy# = -(((cy - 0.5) / SIZE_antialias_pixels) - 0.5) * 2 * 10
+			cx = px + (i + 0.5) / 8.0
+			cy = py + (j + 0.5) / 8.0
+			wx = (((cx - 0.5) / SIZE_antialias_pixels) - 0.5) * 2 * 10
+			wy = -(((cy - 0.5) / SIZE_antialias_pixels) - 0.5) * 2 * 10
 			If (ex2_antialias_pixels - ex1_antialias_pixels) * (wy - ey1_antialias_pixels) - (ey2_antialias_pixels - ey1_antialias_pixels) * (wx - ex1_antialias_pixels) > 0 Then hit = hit + 1
 		Next
 	Next
 	Return hit / 64.0
 End Function
 Function Grab:Void()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE_antialias_pixels - 1
 		For x = 0 To SIZE_antialias_pixels - 1
 			shot_antialias_pixels(y * SIZE_antialias_pixels + x) = ReadPixel(x, y, BackBuffer()) And $FFFFFF
 		Next
 	Next
 End Function
-Function Red%(p%)
+Function Red:Int32(p:Int32)
 	Return (p Shr 16) And 255
 End Function
 Function Draw:Void()
 	RenderWorld
 End Function
-Global edge_pixels_antialias_pixels%, worst_antialias_pixels#, untouched_antialias_pixels%
-Function EdgeError#()
-	Local total# = 0 : edge_pixels_antialias_pixels = 0 : worst_antialias_pixels = 0 : untouched_antialias_pixels = 1
-	Local y%
-	Local x%
-	Local c#
-	Local v#
-	Local e#
+Global edge_pixels_antialias_pixels:Int32, worst_antialias_pixels:Float32, untouched_antialias_pixels:Int32
+Function EdgeError:Float32()
+	Local total:Float32 = 0 : edge_pixels_antialias_pixels = 0 : worst_antialias_pixels = 0 : untouched_antialias_pixels = 1
+	Local y:Int32
+	Local x:Int32
+	Local c:Float32
+	Local v:Float32
+	Local e:Float32
 	For y = 0 To SIZE_antialias_pixels - 1
 		For x = 0 To SIZE_antialias_pixels - 1
-			c# = Coverage(x, y)
-			v# = Red(shot_antialias_pixels(y * SIZE_antialias_pixels + x)) / 255.0
+			c = Coverage(x, y)
+			v = Red(shot_antialias_pixels(y * SIZE_antialias_pixels + x)) / 255.0
 			If c > 0.0 And c < 1.0 Then
-				e# = Abs(v - c)
+				e = Abs(v - c)
 				total = total + e
 				If e > worst_antialias_pixels Then worst_antialias_pixels = e
 				edge_pixels_antialias_pixels = edge_pixels_antialias_pixels + 1
@@ -90,7 +90,7 @@ End Function
 
 Function Test_antialias_pixels:Void()
 	Section "blitz3d_antialias_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_antialias_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -101,7 +101,7 @@ Function Test_antialias_pixels:Void()
 	Dim shot_antialias_pixels(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 	Dim kept_antialias_pixels(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; The triangle that has the line from (x1, y1) to (x2, y2) as one of its sides and is above it.
@@ -115,15 +115,15 @@ Function Test_antialias_pixels:Void()
 	; The mean difference from the coverage over the pixels that the edge goes through, and how many there are.
 
 	; Without AntiAlias the edge is aliased: every pixel is 0 or 255.
-	Local off_error#, one_error#, two_error#, same%, k%, i%, x%, y%, p%, bad%, tex%
-	Local tri% = MakeTriangle(-12, -2.7, 12, 3.9)
+	Local off_error:Float32, one_error:Float32, two_error:Float32, same:Int32, k:Int32, i:Int32, x:Int32, y:Int32, p:Int32, bad:Int32, tex:Int32
+	Local tri:Int32 = MakeTriangle(-12, -2.7, 12, 3.9)
 	AntiAlias 0
 	Draw()
 	Grab()
 	For i = 0 To SIZE_antialias_pixels * SIZE_antialias_pixels - 1
 		kept_antialias_pixels(i) = shot_antialias_pixels(i)
 	Next
-	off_error# = EdgeError()
+	off_error = EdgeError()
 	CheckTrue "The edge is seen", edge_pixels_antialias_pixels > 100
 	Print "AntiAlias 0: mean error " + off_error + " over " + edge_pixels_antialias_pixels + " pixels, worst " + worst_antialias_pixels
 
@@ -131,7 +131,7 @@ Function Test_antialias_pixels:Void()
 	AntiAlias 1
 	Draw()
 	Grab()
-	one_error# = EdgeError()
+	one_error = EdgeError()
 	Print "AntiAlias 1: mean error " + one_error + ", worst " + worst_antialias_pixels
 	CheckTrue "AntiAlias 1 is much closer to the coverage than the aliased edge (" + one_error + " against " + off_error + ")", one_error < off_error * 0.5
 	CheckTrue "AntiAlias 1 is close to the coverage (" + one_error + ")", one_error < 0.08
@@ -143,7 +143,7 @@ Function Test_antialias_pixels:Void()
 		Draw()
 	Next
 	Grab()
-	two_error# = EdgeError()
+	two_error = EdgeError()
 	Print "AntiAlias 2: mean error " + two_error + ", worst " + worst_antialias_pixels
 	CheckTrue "AntiAlias 2 is much closer to the coverage than the aliased edge (" + two_error + " against " + off_error + ")", two_error < off_error * 0.5
 	CheckTrue "AntiAlias 2 is close to the coverage (" + two_error + ")", two_error < 0.1
@@ -208,20 +208,20 @@ End Function
 ; Dither is for the last step, the one that turns what was made into 8 bits. A buffer of 10 bits (Graphics3D depth 30) is not
 ; that step: what the shader makes (lighting, textures, fog) has to land in it as it is, with no noise of 8 bits added, so
 ; a fog gradient is the same with Dither 1 as without. ReadPixel gives the buffer as it is, the red channel in the low 10 bits.
-Const W_dither_deep_pixels% = 128, H_dither_deep_pixels% = 96
-Global camera_dither_deep_pixels%
-Global ground_dither_deep_pixels%
-Dim off_dither_deep_pixels%(H_dither_deep_pixels), plain_dither_deep_pixels%(H_dither_deep_pixels)
-Function Column:Void(level%)
+Const W_dither_deep_pixels:Int32 = 128, H_dither_deep_pixels:Int32 = 96
+Global camera_dither_deep_pixels:Int32
+Global ground_dither_deep_pixels:Int32
+Dim off_dither_deep_pixels:Int32(H_dither_deep_pixels), plain_dither_deep_pixels:Int32(H_dither_deep_pixels)
+Function Column:Void(level:Int32)
 	Dither level
 	RenderWorld
-	Local y%
+	Local y:Int32
 	For y = 0 To H_dither_deep_pixels - 1
 		off_dither_deep_pixels(y) = ReadPixel(W_dither_deep_pixels / 2, y, BackBuffer())
 	Next
 End Function
-Function Differing_dither_deep_pixels%(level%)
-	Local y%, n% = 0
+Function Differing_dither_deep_pixels:Int32(level:Int32)
+	Local y:Int32, n:Int32 = 0
 	Column 0
 	For y = 0 To H_dither_deep_pixels - 1 : plain_dither_deep_pixels(y) = off_dither_deep_pixels(y) : Next
 	Column level
@@ -233,7 +233,7 @@ End Function
 
 Function Test_dither_deep_pixels:Void()
 	Section "blitz3d_dither_deep_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_dither_deep_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -266,46 +266,46 @@ End Function
 ; DitherMode 1 in 3D drawing: a flat surface that ambient light makes 100.39 (200 times 128 of 255) gets the Bayer matrix before
 ; it is rounded to 8 bits, so it is 101 where the threshold of the matrix is 0.61 or more, and 100 elsewhere. Every pixel is
 ; compared with a copy of the function in this file. This needs a window and a GPU, so it is skipped without one.
-Const W_dither_mode_pixels% = 64, H_dither_mode_pixels% = 48
-Global camera_dither_mode_pixels%
-Global wall_dither_mode_pixels%
-Function FMod#(a#, b#)
+Const W_dither_mode_pixels:Int32 = 64, H_dither_mode_pixels:Int32 = 48
+Global camera_dither_mode_pixels:Int32
+Global wall_dither_mode_pixels:Int32
+Function FMod:Float32(a:Float32, b:Float32)
 	Return a - b * Floor(a / b)
 End Function
-Function Bayer#(x%, y%, levels%, frame%)
-	Local sx# = x + (frame Mod levels)
-	Local half% = levels / 2
+Function Bayer:Float32(x:Int32, y:Int32, levels:Int32, frame:Int32)
+	Local sx:Float32 = x + (frame Mod levels)
+	Local half:Int32 = levels / 2
 	If half < 1 Then half = 1
-	Local sy# = y - (frame Mod half)
-	Local value# = 0
-	Local divisor# = 0
-	Local mul# = 1
-	Local level%
-	Local scale#
-	Local bx#
-	Local by#
-	Local x2#
+	Local sy:Float32 = y - (frame Mod half)
+	Local value:Float32 = 0
+	Local divisor:Float32 = 0
+	Local mul:Float32 = 1
+	Local level:Int32
+	Local scale:Float32
+	Local bx:Float32
+	Local by:Float32
+	Local x2:Float32
 	For level = levels To 1 Step -1
 		mul = mul * 4
-		scale# = 2.0 ^ (1 - level)
-		bx# = FMod(Floor(sx * scale), 2)
-		by# = FMod(Floor(sy * scale), 2)
-		x2# = bx * 2
+		scale = 2.0 ^ (1 - level)
+		bx = FMod(Floor(sx * scale), 2)
+		by = FMod(Floor(sy * scale), 2)
+		x2 = bx * 2
 		value = value + (x2 + (3 - x2 - x2) * by) / 3 * mul
 		divisor = divisor + mul
 	Next
-	Local thresh# = value / divisor
-	Local colors# = 4.0 ^ levels
+	Local thresh:Float32 = value / divisor
+	Local colors:Float32 = 4.0 ^ levels
 	; The thresholds are rank / (colors - 1), and the frame moves every pixel to the rank that is frame further, and around.
-	Local rank% = Floor(thresh * (colors - 1) + 0.5)
+	Local rank:Int32 = Floor(thresh * (colors - 1) + 0.5)
 	rank = FMod(rank + (frame Mod Int32(colors)), colors)
 	Return rank / (colors - 1)
 End Function
-Function Wrong%(levels%, frame%)
-	Local count% = 0
-	Local y%
-	Local x%
-	Local expected%
+Function Wrong:Int32(levels:Int32, frame:Int32)
+	Local count:Int32 = 0
+	Local y:Int32
+	Local x:Int32
+	Local expected:Int32
 	For y = 0 To H_dither_mode_pixels - 1
 		For x = 0 To W_dither_mode_pixels - 1
 			expected = 100
@@ -318,7 +318,7 @@ End Function
 
 Function Test_dither_mode_pixels:Void()
 	Section "blitz3d_dither_mode_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_dither_mode_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -354,8 +354,8 @@ Function Test_dither_mode_pixels:Void()
 	Dither True
 	DitherMode 1, 1
 	RenderWorld
-	Local base% = -1
-	Local frame%
+	Local base:Int32 = -1
+	Local frame:Int32
 	For frame = 0 To 3
 		If base < 0 And Wrong(1, frame) = 0 Then base = frame
 	Next
@@ -363,7 +363,7 @@ Function Test_dither_mode_pixels:Void()
 	If base < 0 Then base = 0
 	frame = base
 	; (Not level 4: its thresholds of 1/255 come out on the exact tie of the rounding here.)
-	Local levels%
+	Local levels:Int32
 	For levels = 2 To 5
 		If levels <> 4 Then
 			Flip 2
@@ -398,21 +398,21 @@ End Function
 ; Dither in 3D, which needs a window and a GPU, so this is skipped without one. The shader adds noise of less than half
 ; a step of 8 bits to what it makes (lighting, textures, fog) before it is rounded: a smooth fog gradient then has pixels
 ; that are one step off what it is without Dither, none that are two, and exact colors do not change at all.
-Const W_dither_pixels% = 128, H_dither_pixels% = 96
-Global camera_dither_pixels%
-Global ground_dither_pixels%
-Dim off_dither_pixels%(H_dither_pixels), on_dither_pixels%(H_dither_pixels), again_dither_pixels%(H_dither_pixels)
-Function Render:Void(mode%)
+Const W_dither_pixels:Int32 = 128, H_dither_pixels:Int32 = 96
+Global camera_dither_pixels:Int32
+Global ground_dither_pixels:Int32
+Dim off_dither_pixels:Int32(H_dither_pixels), on_dither_pixels:Int32(H_dither_pixels), again_dither_pixels:Int32(H_dither_pixels)
+Function Render:Void(mode:Int32)
 	Dither mode
 	RenderWorld
 End Function
-Function Channel%(c%, shift%)
+Function Channel:Int32(c:Int32, shift:Int32)
 	Return (c Shr shift) And 255
 End Function
-Dim without_dither_pixels%(W_dither_pixels, H_dither_pixels)
-Function Differing_dither_pixels%(gray%)
+Dim without_dither_pixels:Int32(W_dither_pixels, H_dither_pixels)
+Function Differing_dither_pixels:Int32(gray:Int32)
 	EntityColor ground_dither_pixels, gray, gray, gray
-	Local x%, y%, n% = 0
+	Local x:Int32, y:Int32, n:Int32 = 0
 	Dither 0
 	RenderWorld
 	For y = 0 To H_dither_pixels - 1
@@ -432,7 +432,7 @@ End Function
 
 Function Test_dither_pixels:Void()
 	Section "blitz3d_dither_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_dither_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -460,7 +460,7 @@ Function Test_dither_pixels:Void()
 
 	; Off
 	Render 0
-	Local y%
+	Local y:Int32
 	For y = 0 To H_dither_pixels - 1 : off_dither_pixels(y) = ReadPixel(W_dither_pixels / 2, y, BackBuffer()) And $FFFFFF : Next
 	Render 0
 	For y = 0 To H_dither_pixels - 1 : again_dither_pixels(y) = ReadPixel(W_dither_pixels / 2, y, BackBuffer()) And $FFFFFF : Next
@@ -468,15 +468,15 @@ Function Test_dither_pixels:Void()
 	For y = 0 To H_dither_pixels - 1 : on_dither_pixels(y) = ReadPixel(W_dither_pixels / 2, y, BackBuffer()) And $FFFFFF : Next
 
 
-	Local same% = 1
+	Local same:Int32 = 1
 	For y = 0 To H_dither_pixels - 1
 		If off_dither_pixels(y) <> again_dither_pixels(y) Then same = 0
 	Next
 	CheckTrue "Without Dither two frames are the same", same
 
-	Local changed% = 0 : Local worst% = 0
-	Local shift%
-	Local d%
+	Local changed:Int32 = 0 : Local worst:Int32 = 0
+	Local shift:Int32
+	Local d:Int32
 	For y = 0 To H_dither_pixels - 1
 		For shift = 0 To 16 Step 8
 			d = Abs(Channel(on_dither_pixels(y), shift) - Channel(off_dither_pixels(y), shift))
@@ -500,12 +500,12 @@ End Function
 ; --- dither_temporal_pixels ---
 ; DitherTemporal in 3D, which needs a window and a GPU, so this is skipped without one. The noise of Dither moves with every
 ; picture that is shown, unless DitherTemporal turns that off: then a gradient is the same pattern in every picture.
-Const W_dither_temporal_pixels% = 128, H_dither_temporal_pixels% = 96
-Global camera_dither_temporal_pixels%
-Global ground_dither_temporal_pixels%
-Dim picture_dither_temporal_pixels%(3, H_dither_temporal_pixels * W_dither_temporal_pixels)
-Function Take:Void(n%)
-	Local x%, y%
+Const W_dither_temporal_pixels:Int32 = 128, H_dither_temporal_pixels:Int32 = 96
+Global camera_dither_temporal_pixels:Int32
+Global ground_dither_temporal_pixels:Int32
+Dim picture_dither_temporal_pixels:Int32(3, H_dither_temporal_pixels * W_dither_temporal_pixels)
+Function Take:Void(n:Int32)
+	Local x:Int32, y:Int32
 	RenderWorld
 	For y = 0 To H_dither_temporal_pixels - 1
 		For x = 0 To W_dither_temporal_pixels - 1
@@ -514,8 +514,8 @@ Function Take:Void(n%)
 	Next
 	Flip 2
 End Function
-Function Differing_dither_temporal_pixels%(a%, b%)
-	Local i%, n% = 0
+Function Differing_dither_temporal_pixels:Int32(a:Int32, b:Int32)
+	Local i:Int32, n:Int32 = 0
 	For i = 0 To H_dither_temporal_pixels * W_dither_temporal_pixels - 1
 		If picture_dither_temporal_pixels(a, i) <> picture_dither_temporal_pixels(b, i) Then n = n + 1
 	Next
@@ -524,7 +524,7 @@ End Function
 
 Function Test_dither_temporal_pixels:Void()
 	Section "blitz3d_dither_temporal_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_dither_temporal_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -584,24 +584,24 @@ End Function
 ; 10 units ahead is lit by nothing and fogged to black from 5 to 15 units. With mode 1 every pixel of it has the same
 ; depth and so the same color. With mode 2 it gets darker towards the edges of the picture, where it is further away
 ; from the camera, by the amount a CPU calculation says.
-Global camera_fog_sphere_pixels%
-Function Expected#(distance#)
-	Local amount# = (distance - 5) / 10
+Global camera_fog_sphere_pixels:Int32
+Function Expected:Float32(distance:Float32)
+	Local amount:Float32 = (distance - 5) / 10
 	If amount < 0 Then amount = 0
 	If amount > 1 Then amount = 1
 	Return 255 * (1 - amount)
 End Function
-Function RedAt%(x#, y#)
+Function RedAt:Int32(x:Float32, y:Float32)
 	CameraProject camera_fog_sphere_pixels, x, y, 10
 	Return ReadPixel(ProjectedX(), ProjectedY(), BackBuffer()) And 255
 End Function
-Function Distance#(x#, y#)
+Function Distance:Float32(x:Float32, y:Float32)
 	Return Sqr(x * x + y * y + 100)
 End Function
 
 Function Test_fog_sphere_pixels:Void()
 	Section "blitz3d_fog_sphere_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_fog_sphere_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -614,7 +614,7 @@ Function Test_fog_sphere_pixels:Void()
 	CameraFogColor camera_fog_sphere_pixels, 0, 0, 0
 	CameraFogRange camera_fog_sphere_pixels, 5, 15
 
-	Local wall% = CreateCube()
+	Local wall:Int32 = CreateCube()
 	ScaleEntity wall, 40, 40, 0.5
 	PositionEntity wall, 0, 0, 10.5 ; The front is at z = 10.
 	EntityColor wall, 255, 255, 255

@@ -10,7 +10,7 @@ Include "<entity.bb>"
 Graphics3D 320, 240, 32, 2
 SetBuffer BackBuffer()
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 Check "Camera channels start as all", GetCameraChannels(camera), 15
 Check "Camera depth test starts as less or equal", GetCameraDepthTest(camera), BB_COMPARE_LESS_EQUAL
 Check "Camera depth write starts on", GetCameraDepthWrite(camera), 1
@@ -30,7 +30,7 @@ Check "Camera depth write off", GetCameraDepthWrite(camera), 0
 SetCameraClsDepth camera, 0.25
 Check "Camera clear depth", GetCameraClsDepth(camera), 0.25
 
-Global e% = CreateCube()
+Global e:Int32 = CreateCube()
 Check "Entity depth test unset", GetEntityDepthTest(e), -1
 Check "Entity depth write unset", GetEntityDepthWrite(e), -1
 Check "Entity depth bias unset", GetEntityDepthBias(e), 0
@@ -61,13 +61,13 @@ Check "Entity depth test unset again", GetEntityDepthTest(e), -1
 Check "Other parts stay", GetEntityCull(e), BB_CULL_FRONT
 
 ; Entities share the numbers of equal states: a copy has the same, and changing one leaves the other alone.
-Global copy% = CopyEntity(e)
+Global copy:Int32 = CopyEntity(e)
 Check "Copy has the cull", GetEntityCull(copy), BB_CULL_FRONT
 SetEntityCull copy, BB_CULL_NONE
 Check "Copy changed", GetEntityCull(copy), BB_CULL_NONE
 Check "Original kept", GetEntityCull(e), BB_CULL_FRONT
 
-Global b% = CreateBrush()
+Global b:Int32 = CreateBrush()
 Check "Brush depth test unset", GetBrushDepthTest(b), -1
 Check "Brush depth write unset", GetBrushDepthWrite(b), -1
 Check "Brush cull unset", GetBrushCull(b), -1
@@ -89,9 +89,9 @@ Check "Brush depth bias", GetBrushDepthBias(b), -1
 Check "Brush slope", GetBrushDepthBias(b, True), 0.5
 
 ; A surface painted with the brush keeps the state, and GetSurfaceBrush gives it back.
-Global mesh% = CreateMesh()
-Global s% = CreateSurface(mesh, b)
-Global back% = GetSurfaceBrush(s)
+Global mesh:Int32 = CreateMesh()
+Global s:Int32 = CreateSurface(mesh, b)
+Global back:Int32 = GetSurfaceBrush(s)
 Check "Surface brush depth test", GetBrushDepthTest(back), BB_COMPARE_EQUAL
 Check "FindSurface sees the state", FindSurface(mesh, b), s
 ; PaintEntity puts the brush's state on the entity.

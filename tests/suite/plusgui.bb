@@ -20,7 +20,7 @@
 ; plusgui_pixels.bb, as they need a window.
 Include "check.bb"
 
-Local desk% = Desktop()
+Local desk:Int32 = Desktop()
 CheckTrue "Desktop", desk <> 0
 Check "Desktop is the same every time", Desktop(), desk
 CheckTrue "DesktopBuffer", DesktopBuffer() <> 0
@@ -34,7 +34,7 @@ Check "DesktopBuffer starts black again", ReadPixel(0, 0, DesktopBuffer()) And $
 Check "DesktopBuffer has nothing outside of its pixel", ReadPixel(1, 1, DesktopBuffer()), 0
 
 ; Windows are on the desktop. With style 32, what is asked for is the size of what is inside.
-Local win% = CreateWindow("First", 10, 20, 300, 200, 0, 1 + 2 + 32)
+Local win:Int32 = CreateWindow("First", 10, 20, 300, 200, 0, 1 + 2 + 32)
 Check "CreateWindow group", GadgetGroup(win), desk
 CheckS "CreateWindow text", GadgetText(win), "First"
 Check "CreateWindow x", GadgetX(win), 10
@@ -45,7 +45,7 @@ CheckTrue "CreateWindow is bigger than what is in it", GadgetWidth(win) > 300 An
 Check "ActiveWindow is the one that was made", ActiveWindow(), win
 
 ; Without a frame, a window is as big as asked.
-Local plain% = CreateWindow("Plain", 0, 0, 120, 80, 0, 0)
+Local plain:Int32 = CreateWindow("Plain", 0, 0, 120, 80, 0, 0)
 Check "Plain width", GadgetWidth(plain), 120
 Check "Plain height", GadgetHeight(plain), 80
 Check "ActiveWindow after another", ActiveWindow(), plain
@@ -63,7 +63,7 @@ Check "SetGadgetShape height", GadgetHeight(plain), 100
 CheckTrue "Window follows its shape", ClientWidth(plain) > 150 And ClientWidth(plain) <= 200
 
 ; A window can't be made smaller than its minimum size, by the program or by the person using it.
-Local small% = CreateWindow("Small", 0, 0, 300, 200, 0, 1 + 2)
+Local small:Int32 = CreateWindow("Small", 0, 0, 300, 200, 0, 1 + 2)
 SetMinWindowSize small, 200, 150
 SetGadgetShape small, 10, 20, 100, 50
 Check "Minimum width", GadgetWidth(small), 200
@@ -105,7 +105,7 @@ SetGadgetShape small, 0, 0, 600, 500
 Check "No maximum width", GadgetWidth(small), 600
 Check "No maximum height again", GadgetHeight(small), 500
 ; Windows that were asked for by the size inside are held to the minimum as a whole.
-Local inner% = CreateWindow("Inner", 0, 0, 300, 200, 0, 1 + 2 + 32)
+Local inner:Int32 = CreateWindow("Inner", 0, 0, 300, 200, 0, 1 + 2 + 32)
 SetMinWindowSize inner, 250, 220
 SetGadgetShape inner, 0, 0, 50, 50
 Check "Minimum with the size inside", GadgetWidth(inner), 250
@@ -114,8 +114,8 @@ FreeGadget inner
 FreeGadget small
 
 ; Tool windows have a thinner title than the others, so they are lower by the difference with the same inside.
-Local normal% = CreateWindow("Normal", 0, 0, 300, 200, 0, 1 + 2 + 32)
-Local tool% = CreateWindow("Tool", 0, 0, 300, 200, 0, 1 + 2 + 16 + 32)
+Local normal:Int32 = CreateWindow("Normal", 0, 0, 300, 200, 0, 1 + 2 + 32)
+Local tool:Int32 = CreateWindow("Tool", 0, 0, 300, 200, 0, 1 + 2 + 16 + 32)
 Check "Tool window inside width", ClientWidth(tool), 300
 Check "Tool window inside height", ClientHeight(tool), 200
 CheckTrue "Tool window is thinner", GadgetHeight(tool) < GadgetHeight(normal)
@@ -148,12 +148,12 @@ SetMinWindowSize win
 UpdateWindowMenu win
 
 ; Menus: a window has a root that holds the menus of its bar.
-Local root% = WindowMenu(win)
+Local root:Int32 = WindowMenu(win)
 CheckTrue "WindowMenu", root <> 0
 Check "WindowMenu is the same every time", WindowMenu(win), root
-Local file% = CreateMenu("File", 0, root)
-Local open% = CreateMenu("Open", 10, file)
-Local quit% = CreateMenu("Quit", 11, file)
+Local file:Int32 = CreateMenu("File", 0, root)
+Local open:Int32 = CreateMenu("Open", 10, file)
+Local quit:Int32 = CreateMenu("Quit", 11, file)
 CheckS "MenuText", MenuText(open), "Open"
 SetMenuText open, "Open..."
 CheckS "SetMenuText", MenuText(open), "Open..."
@@ -170,13 +170,13 @@ CheckFalse "UncheckMenu", MenuChecked(quit)
 UpdateWindowMenu win
 
 ; Gadgets of a window.
-Local lbl% = CreateLabel("Name:", 4, 4, 80, 20, win)
+Local lbl:Int32 = CreateLabel("Name:", 4, 4, 80, 20, win)
 Check "CreateLabel group", GadgetGroup(lbl), win
 CheckS "CreateLabel text", GadgetText(lbl), "Name:"
-Local btn% = CreateButton("OK", 4, 30, 80, 24, win)
+Local btn:Int32 = CreateButton("OK", 4, 30, 80, 24, win)
 CheckS "CreateButton text", GadgetText(btn), "OK"
-Local chk% = CreateButton("Check", 4, 60, 80, 20, win, 2)
-Local rad% = CreateButton("Radio", 4, 84, 80, 20, win, 3)
+Local chk:Int32 = CreateButton("Check", 4, 60, 80, 20, win, 2)
+Local rad:Int32 = CreateButton("Radio", 4, 84, 80, 20, win, 3)
 Check "ButtonState at first", ButtonState(chk), 0
 SetButtonState chk, 1
 Check "SetButtonState", ButtonState(chk), 1
@@ -194,7 +194,7 @@ EnableGadget btn
 ActivateGadget btn
 
 ; Text fields hold one line.
-Local tf% = CreateTextField(100, 4, 150, 22, win)
+Local tf:Int32 = CreateTextField(100, 4, 150, 22, win)
 CheckS "TextFieldText at first", TextFieldText(tf), ""
 SetGadgetText tf, "Hello"
 CheckS "SetGadgetText on a text field", TextFieldText(tf), "Hello"
@@ -203,7 +203,7 @@ SetGadgetText tf, "Two" + Chr(13) + "lines"
 CheckS "A text field stops at the end of a line", TextFieldText(tf), "Two"
 
 ; Text areas keep lines that end with Chr(13).
-Local ta% = CreateTextArea(100, 30, 200, 100, win)
+Local ta:Int32 = CreateTextArea(100, 30, 200, 100, win)
 Check "TextAreaLen at first", TextAreaLen(ta), 0
 AddTextAreaText ta, "One" + Chr(10) + "Two"
 CheckS "AddTextAreaText", TextAreaText(ta), "One" + Chr(13) + "Two"
@@ -235,7 +235,7 @@ UnlockTextArea ta
 CheckS "A locked text area can be changed", TextAreaText(ta), "Locked"
 
 ; Lists have items that are counted from 0.
-Local lb% = CreateListBox(4, 110, 90, 60, win)
+Local lb:Int32 = CreateListBox(4, 110, 90, 60, win)
 Check "CountGadgetItems at first", CountGadgetItems(lb), 0
 Check "SelectedGadgetItem at first", SelectedGadgetItem(lb), -1
 AddGadgetItem lb, "a"
@@ -261,13 +261,13 @@ Check "AddGadgetItem with select", SelectedGadgetItem(lb), 1
 ClearGadgetItems lb
 Check "ClearGadgetItems", CountGadgetItems(lb), 0
 
-Local cb% = CreateComboBox(100, 140, 100, 22, win)
+Local cb:Int32 = CreateComboBox(100, 140, 100, 22, win)
 AddGadgetItem cb, "x"
 AddGadgetItem cb, "y"
 SelectGadgetItem cb, 1
 Check "ComboBox selection", SelectedGadgetItem(cb), 1
 
-Local tab% = CreateTabber(4, 180, 200, 100, win)
+Local tab:Int32 = CreateTabber(4, 180, 200, 100, win)
 AddGadgetItem tab, "One"
 AddGadgetItem tab, "Two"
 Check "The first tab is selected", SelectedGadgetItem(tab), 0
@@ -278,14 +278,14 @@ CheckTrue "The client area is smaller", ClientHeight(tab) < GadgetHeight(tab)
 inner = CreateButton("In", 2, 2, 50, 20, tab)
 Check "Gadgets can be in a tabber", GadgetGroup(inner), tab
 
-Local pn% = CreatePanel(220, 180, 100, 60, win, 1)
+Local pn:Int32 = CreatePanel(220, 180, 100, 60, win, 1)
 SetPanelColor pn, 10, 20, 30
-Local inpn% = CreateLabel("L", 1, 1, 20, 10, pn)
+Local inpn:Int32 = CreateLabel("L", 1, 1, 20, 10, pn)
 Check "Gadgets can be in a panel", GadgetGroup(inpn), pn
 Check "ClientWidth of a panel", ClientWidth(pn), 100
 
 ; Sliders go from 0 to what is left of the total when what is seen is taken away.
-Local sl% = CreateSlider(4, 290, 200, 16, win)
+Local sl:Int32 = CreateSlider(4, 290, 200, 16, win)
 SetSliderRange sl, 10, 100
 SetSliderValue sl, 50
 Check "SliderValue", SliderValue(sl), 50
@@ -294,22 +294,22 @@ Check "SliderValue is limited", SliderValue(sl), 90
 SetSliderValue sl, -5
 Check "SliderValue is not below 0", SliderValue(sl), 0
 
-Local pb% = CreateProgBar(4, 310, 200, 16, win)
+Local pb:Int32 = CreateProgBar(4, 310, 200, 16, win)
 UpdateProgBar pb, 0.5
 UpdateProgBar pb, 2.0
 
 ; Tree views have a root that is not shown.
-Local tv% = CreateTreeView(4, 330, 150, 100, win)
-Local tr% = TreeViewRoot(tv)
+Local tv:Int32 = CreateTreeView(4, 330, 150, 100, win)
+Local tr:Int32 = TreeViewRoot(tv)
 CheckTrue "TreeViewRoot", tr <> 0
 Check "TreeViewRoot is the same every time", TreeViewRoot(tv), tr
 Check "SelectedTreeViewNode at first", SelectedTreeViewNode(tv), 0
 Check "CountTreeViewNodes at first", CountTreeViewNodes(tr), 0
-Local n1% = AddTreeViewNode("One", tr)
-Local n2% = AddTreeViewNode("Two", tr)
-Local n11% = AddTreeViewNode("One.One", n1)
-Local n0% = InsertTreeViewNode(0, "Zero", tr)
-Local n15% = InsertTreeViewNode(1, "Inserted", tr)
+Local n1:Int32 = AddTreeViewNode("One", tr)
+Local n2:Int32 = AddTreeViewNode("Two", tr)
+Local n11:Int32 = AddTreeViewNode("One.One", n1)
+Local n0:Int32 = InsertTreeViewNode(0, "Zero", tr)
+Local n15:Int32 = InsertTreeViewNode(1, "Inserted", tr)
 Check "CountTreeViewNodes", CountTreeViewNodes(tr), 4
 Check "CountTreeViewNodes of a child", CountTreeViewNodes(n1), 1
 CheckS "TreeViewNodeText", TreeViewNodeText(n11), "One.One"
@@ -327,7 +327,7 @@ Check "Freeing a node takes it out of its parent", CountTreeViewNodes(tr), 3
 FreeTreeViewNode n1
 
 ; An HTML view keeps the history of the addresses it was sent to, but does not load them.
-Local hv% = CreateHtmlView(4, 380, 100, 50, win)
+Local hv:Int32 = CreateHtmlView(4, 380, 100, 50, win)
 CheckS "HtmlViewCurrentURL before", HtmlViewCurrentURL(hv), ""
 HtmlViewGo hv, "first"
 HtmlViewGo hv, "second"
@@ -349,16 +349,16 @@ HtmlViewRun hv, "alert(1)"
 FreeGadget hv
 
 ; A canvas has a buffer to draw to.
-Local cv% = CreateCanvas(4, 440, 100, 60, win)
+Local cv:Int32 = CreateCanvas(4, 440, 100, 60, win)
 Check "ClientWidth of a canvas", ClientWidth(cv), 100
-Local cvb% = CanvasBuffer(cv)
+Local cvb:Int32 = CanvasBuffer(cv)
 CheckTrue "CanvasBuffer", cvb <> 0
 Check "CanvasBuffer is the same every time", CanvasBuffer(cv), cvb
 FlipCanvas cv
 FlipCanvas cv, 1
 
 ; Fonts and shapes.
-Local fnt% = LoadFont("Arial", 14)
+Local fnt:Int32 = LoadFont("Arial", 14)
 SetGadgetFont lbl, fnt
 Check "GadgetFont", GadgetFont(lbl), fnt
 SetTextAreaFont ta, fnt
@@ -371,7 +371,7 @@ FreeGadget pn
 FreeGadget tab
 FreeGadget plain
 FreeGadget win
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then FreeGadget 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then FreeGadget 0
 
 ; Requesters that have nobody to ask give nothing.
 CheckFalse "RequestColor without a window", RequestColor(10, 20, 30)

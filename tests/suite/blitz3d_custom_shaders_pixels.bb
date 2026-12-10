@@ -9,22 +9,22 @@
 ; LoadShader CreateShader ShaderError FreeShader SetEntityShader GetEntityShader SetBrushShader GetBrushShader GraphicsOrderIndependentTransparency PreloadShader.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_custom_shaders_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; The red, green and blue of the pixel in the middle, as "r,g,b".
-Function Middle$()
-	Local pixel% = ReadPixel(32, 32, BackBuffer())
+Function Middle:String()
+	Local pixel:Int32 = ReadPixel(32, 32, BackBuffer())
 	Return ((pixel Shr 16) And 255) + "," + ((pixel Shr 8) And 255) + "," + (pixel And 255)
 End Function
 
 Graphics3D 64, 64, 0, 2
 SetBuffer BackBuffer()
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Local cube% = CreateCube()
+Local cube:Int32 = CreateCube()
 PositionEntity cube, 0, 0, 4
 EntityFX cube, 1
 
@@ -32,29 +32,29 @@ RenderWorld
 CheckS "The built-in shader draws the cube white", Middle(), "255,255,255"
 
 ; A fragment function alone: the color of every pixel.
-Local red% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 0.0, 0.0, 1.0); }")
+Local red:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 0.0, 0.0, 1.0); }")
 CheckTrue "CreateShader makes a shader", red <> 0
-CheckS "ShaderError$ is empty after one that compiles", ShaderError$(), ""
+CheckS "ShaderError$ is empty after one that compiles", ShaderError(), ""
 SetEntityShader cube, red
 CheckTrue "GetEntityShader gives it back", GetEntityShader(cube) = red
 RenderWorld
 CheckS "The fragment function colors the cube", Middle(), "255,0,0"
 
 ; bb_default_fragment is what the built-in shader draws, which the shader can change; the defines of CreateShader are there too.
-Local tint% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f) * float4(KEEP_RED, 1.0, 0.0, 1.0); }", "KEEP_RED=0.0")
+Local tint:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f) * float4(KEEP_RED, 1.0, 0.0, 1.0); }", "KEEP_RED=0.0")
 SetEntityShader cube, tint
 RenderWorld
 CheckS "bb_default_fragment with a define keeps green", Middle(), "0,255,0"
 
 ; A vertex function alone: moving every vertex far to the side leaves the middle empty, and the built-in fragment shader colors.
-Local away% = CreateShader("void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + 20.0; }")
+Local away:Int32 = CreateShader("void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + 20.0; }")
 SetEntityShader cube, away
 RenderWorld
 CheckS "The vertex function moves the cube away", Middle(), "0,0,0"
 
 ; The shader of a brush is for the surfaces painted with it, where the entity has none; the entity's own wins.
-Local blue% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(0.0, 0.0, 1.0, 1.0); }")
-Local brush% = CreateBrush()
+Local blue:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(0.0, 0.0, 1.0, 1.0); }")
+Local brush:Int32 = CreateBrush()
 SetBrushShader brush, blue
 CheckTrue "GetBrushShader gives it back", GetBrushShader(brush) = blue
 PaintMesh cube, brush
@@ -75,11 +75,11 @@ CheckS "A freed shader draws as the built-in one", Middle(), "255,255,255"
 ; A see-through cube goes through order-independent transparency where the device has it, which has fragment shaders of its own.
 SetEntityShader cube, red
 EntityAlpha cube, 0.5
-Local mode%
+Local mode:Int32
 For mode = 0 To 5
 	GraphicsOrderIndependentTransparency mode
 	RenderWorld
-	Local pixel% = ReadPixel(32, 32, BackBuffer())
+	Local pixel:Int32 = ReadPixel(32, 32, BackBuffer())
 	CheckTrue "GraphicsOrderIndependentTransparency " + mode + ": the shader makes the see-through cube red", (((pixel Shr 16) And 255) > 100) And (((pixel Shr 8) And 255) < 20)
 Next
 GraphicsOrderIndependentTransparency 0
@@ -87,7 +87,7 @@ EntityAlpha cube, 1
 
 ; PreloadShader makes the versions of the pipelines before the first draw: those of the settings now, and with all those of the other
 ; kinds of order-independent transparency too. What is drawn afterwards is the same.
-Local purple% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 0.0, 1.0, 1.0); }")
+Local purple:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 0.0, 1.0, 1.0); }")
 PreloadShader purple
 GraphicsOrderIndependentTransparency 1
 PreloadShader purple, 1
@@ -104,22 +104,22 @@ GraphicsOrderIndependentTransparency 0
 EntityAlpha cube, 1
 
 ; A shader with a mistake gives 0, and ShaderError$ has what the compiler said.
-Local broken% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return not_there; }")
+Local broken:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return not_there; }")
 CheckTrue "A shader that does not compile gives 0", broken = 0
-CheckTrue "ShaderError$ names the mistake", Instr(ShaderError$(), "not_there") > 0
+CheckTrue "ShaderError$ names the mistake", Instr(ShaderError(), "not_there") > 0
 
 ; LoadShader reads a file.
-Local file$ = SystemProperty$("tempdir")
+Local file:String = SystemProperty("tempdir")
 If Right(file, 1) <> "/" And Right(file, 1) <> "\" Then file = file + "/"
 file = file + "blitzllvm_custom_shader_" + MilliSecs() + ".bbs"
-Local out% = WriteFile(file)
+Local out:Int32 = WriteFile(file)
 WriteLine out, "// A shader in a file."
 WriteLine out, "float4 bb_user_fragment(BB_FragmentData f)"
 WriteLine out, "{"
 WriteLine out, "	return float4(1.0, 1.0, 0.0, 1.0);"
 WriteLine out, "}"
 CloseFile out
-Local yellow% = LoadShader(file)
+Local yellow:Int32 = LoadShader(file)
 DeleteFile file
 CheckTrue "LoadShader makes a shader of a file", yellow <> 0
 SetEntityShader cube, yellow

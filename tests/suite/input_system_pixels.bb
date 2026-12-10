@@ -11,15 +11,15 @@ Include "check.bb"
 ; Which devices there are: MouseDeviceCount MouseDeviceName MouseDeviceConnected KeyboardDeviceCount KeyboardDeviceName
 ; KeyboardDeviceConnected JoyDeviceCount JoyDeviceName JoyDeviceConnected. Plugging devices in and out is done with the
 ; +mID -mID +kID -kID +j -j items of BLITZLLVM_TEST_EVENTS, where +j attaches a joystick that isn't real.
-Function FindMouse_devices_pixels%(name$)
-	Local i%
+Function FindMouse_devices_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To MouseDeviceCount() - 1
 		If MouseDeviceName(i) = name Then Return i
 	Next
 	Return -1
 End Function
-Function FindKeyboard_devices_pixels%(name$)
-	Local i%
+Function FindKeyboard_devices_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To KeyboardDeviceCount() - 1
 		If KeyboardDeviceName(i) = name Then Return i
 	Next
@@ -32,8 +32,8 @@ Function Test_devices_pixels:Void()
 	SetBuffer BackBuffer()
 
 	; There is always at least one mouse and one keyboard, and the first is connected and has a name.
-	Local mice% = MouseDeviceCount()
-	Local keyboards% = KeyboardDeviceCount()
+	Local mice:Int32 = MouseDeviceCount()
+	Local keyboards:Int32 = KeyboardDeviceCount()
 	CheckTrue "MouseDeviceCount is at least 1", mice >= 1
 	CheckTrue "KeyboardDeviceCount is at least 1", keyboards >= 1
 	CheckTrue "MouseDeviceConnected 0", MouseDeviceConnected(0)
@@ -54,13 +54,13 @@ Function Test_devices_pixels:Void()
 
 	; A mouse that is plugged in gets the next number, and keeps it when it is removed and plugged in again.
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900"
-	Local m% = FindMouse_devices_pixels("Mouse 900")
+	Local m:Int32 = FindMouse_devices_pixels("Mouse 900")
 	CheckTrue "Plugged in mouse is found", m >= 0
 	CheckTrue "Plugged in mouse is connected", MouseDeviceConnected(m)
 	SetEnv "BLITZLLVM_TEST_EVENTS", "-m900"
 	CheckFalse "Removed mouse is not connected", MouseDeviceConnected(m)
 	CheckS "Removed mouse keeps its name", MouseDeviceName(m), "Mouse 900"
-	Local counted% = MouseDeviceCount()
+	Local counted:Int32 = MouseDeviceCount()
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900"
 	CheckTrue "Mouse plugged in again is connected", MouseDeviceConnected(m)
 	CheckTrue "Mouse plugged in again keeps its number", FindMouse_devices_pixels("Mouse 900") = m
@@ -70,7 +70,7 @@ Function Test_devices_pixels:Void()
 
 	; The same for keyboards.
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+k900"
-	Local k% = FindKeyboard_devices_pixels("Keyboard 900")
+	Local k:Int32 = FindKeyboard_devices_pixels("Keyboard 900")
 	CheckTrue "Plugged in keyboard is found", k >= 0
 	CheckTrue "Plugged in keyboard is connected", KeyboardDeviceConnected(k)
 	SetEnv "BLITZLLVM_TEST_EVENTS", "-k900"
@@ -78,7 +78,7 @@ Function Test_devices_pixels:Void()
 	CheckTrue "Removed keyboard stays counted", KeyboardDeviceCount() > k
 
 	; Joysticks: a virtual one is plugged in, takes a port, and leaves it not connected when removed.
-	Local joys% = JoyDeviceCount()
+	Local joys:Int32 = JoyDeviceCount()
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+j"
 	CheckTrue "Plugged in joystick adds a port", JoyDeviceCount() = joys + 1
 	CheckTrue "Plugged in joystick is connected", JoyDeviceConnected(joys)
@@ -98,15 +98,15 @@ End Function
 ; What each keyboard and mouse did on its own: the Device argument of KeyDown KeyHit MouseDown MouseHit MouseX MouseY
 ; MouseXSpeed MouseYSpeed MouseZ MouseZSpeed FlushKeys and FlushMouse. The events come from BLITZLLVM_TEST_EVENTS, where
 ; +mID +kID plug in a mouse or keyboard and dID says which device the events after it come from.
-Function FindMouse_device_state_pixels%(name$)
-	Local i%
+Function FindMouse_device_state_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To MouseDeviceCount() - 1
 		If MouseDeviceName(i) = name Then Return i
 	Next
 	Return -1
 End Function
-Function FindKeyboard_device_state_pixels%(name$)
-	Local i%
+Function FindKeyboard_device_state_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To KeyboardDeviceCount() - 1
 		If KeyboardDeviceName(i) = name Then Return i
 	Next
@@ -116,13 +116,13 @@ End Function
 Function Test_device_state_pixels:Void()
 	Section "input_device_state_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer% = SetBuffer(BackBuffer())
+	Local buffer:Int32 = SetBuffer(BackBuffer())
 
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900,+m901,+k900,+k901"
-	Local m0% = FindMouse_device_state_pixels("Mouse 900")
-	Local m1% = FindMouse_device_state_pixels("Mouse 901")
-	Local k0% = FindKeyboard_device_state_pixels("Keyboard 900")
-	Local k1% = FindKeyboard_device_state_pixels("Keyboard 901")
+	Local m0:Int32 = FindMouse_device_state_pixels("Mouse 900")
+	Local m1:Int32 = FindMouse_device_state_pixels("Mouse 901")
+	Local k0:Int32 = FindKeyboard_device_state_pixels("Keyboard 900")
+	Local k1:Int32 = FindKeyboard_device_state_pixels("Keyboard 901")
 	CheckTrue "Devices are found", (m0 >= 0) And (m1 >= 0) And (k0 >= 0) And (k1 >= 0)
 	FlushKeys
 	FlushMouse
@@ -198,15 +198,15 @@ End Function
 ; Which device the user used last: MouseChanged KeyboardChanged JoyChanged LastMouseDevice LastKeyboardDevice
 ; LastJoyDevice. The events come from BLITZLLVM_TEST_EVENTS, where +mID +kID +j plug in a device, dID says which device
 ; the events after it come from, jbN presses a button and jaN:V moves an axis of the joystick that isn't real.
-Function FindMouse_device_changed_pixels%(name$)
-	Local i%
+Function FindMouse_device_changed_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To MouseDeviceCount() - 1
 		If MouseDeviceName(i) = name Then Return i
 	Next
 	Return -1
 End Function
-Function FindKeyboard_device_changed_pixels%(name$)
-	Local i%
+Function FindKeyboard_device_changed_pixels:Int32(name:String)
+	Local i:Int32
 	For i = 0 To KeyboardDeviceCount() - 1
 		If KeyboardDeviceName(i) = name Then Return i
 	Next
@@ -216,14 +216,14 @@ End Function
 Function Test_device_changed_pixels:Void()
 	Section "input_device_changed_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer% = SetBuffer(BackBuffer())
+	Local buffer:Int32 = SetBuffer(BackBuffer())
 
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900,+m901,+k900,+k901,+j"
-	Local m0% = FindMouse_device_changed_pixels("Mouse 900")
-	Local m1% = FindMouse_device_changed_pixels("Mouse 901")
-	Local k0% = FindKeyboard_device_changed_pixels("Keyboard 900")
-	Local k1% = FindKeyboard_device_changed_pixels("Keyboard 901")
-	Local j0% = JoyDeviceCount() - 1
+	Local m0:Int32 = FindMouse_device_changed_pixels("Mouse 900")
+	Local m1:Int32 = FindMouse_device_changed_pixels("Mouse 901")
+	Local k0:Int32 = FindKeyboard_device_changed_pixels("Keyboard 900")
+	Local k1:Int32 = FindKeyboard_device_changed_pixels("Keyboard 901")
+	Local j0:Int32 = JoyDeviceCount() - 1
 
 	; A device that was just plugged in counts as used once.
 	CheckTrue "New mouse counts as used", MouseChanged(m0)
@@ -288,12 +288,12 @@ End Function
 ; Scancodes: KeyHit with the codes of the keys that the original has (DirectInput), VKeyHit with the SDL scancodes, and with one
 ; keyboard. BLITZLLVM_TEST_EVENTS presses kN, which presses and releases the key with code N (256 plus the SDL scancode for
 ; keys that DirectInput has no code for).
-Dim codes_scancodes_pixels%(19)
+Dim codes_scancodes_pixels:Int32(19)
 
 Function Test_scancodes_pixels:Void()
 	Section "input_scancodes_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer% = SetBuffer(BackBuffer())
+	Local buffer:Int32 = SetBuffer(BackBuffer())
 
 	; Keys that already worked keep their code.
 	SetEnv "BLITZLLVM_TEST_EVENTS", "k1,k30,k57,k200,k211"
@@ -312,7 +312,7 @@ Function Test_scancodes_pixels:Void()
 	codes_scancodes_pixels(5)  = 219 : codes_scancodes_pixels(6)  = 220 : codes_scancodes_pixels(7)  = 221 : codes_scancodes_pixels(8)  = 86  : codes_scancodes_pixels(9)  = 141
 	codes_scancodes_pixels(10) = 179 : codes_scancodes_pixels(11) = 160 : codes_scancodes_pixels(12) = 174 : codes_scancodes_pixels(13) = 176 : codes_scancodes_pixels(14) = 162
 	codes_scancodes_pixels(15) = 164 : codes_scancodes_pixels(16) = 144 : codes_scancodes_pixels(17) = 153 : codes_scancodes_pixels(18) = 112 : codes_scancodes_pixels(19) = 125
-	Local i%
+	Local i:Int32
 	For i = 0 To 19
 		Check "DirectInput key " + codes_scancodes_pixels(i), KeyHit(codes_scancodes_pixels(i)), 1
 	Next
@@ -349,8 +349,8 @@ Function Test_scancodes_pixels:Void()
 
 	; Both work per keyboard as well.
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+k900,+k901"
-	Local k0% = KeyboardDeviceCount() - 2
-	Local k1% = KeyboardDeviceCount() - 1
+	Local k0:Int32 = KeyboardDeviceCount() - 2
+	Local k1:Int32 = KeyboardDeviceCount() - 1
 	SetEnv "BLITZLLVM_TEST_EVENTS", "d900,k363,k100"
 	Check "VKeyHit F16 on the first keyboard", VKeyHit(107, k0), 1
 	Check "VKeyHit F16 on the second keyboard", VKeyHit(107, k1), 0

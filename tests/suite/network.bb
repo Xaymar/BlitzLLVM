@@ -9,21 +9,21 @@
 Include "check.bb"
 
 ; Addresses are numbers with the udp_a part in the highest byte.
-CheckS "DottedIP$", DottedIP$($7F000001), "127.0.0.1"
-CheckS "DottedIP$ zero", DottedIP$(0), "0.0.0.0"
-CheckS "DottedIP$ all", DottedIP$($C0A80164), "192.168.1.100"
+CheckS "DottedIP$", DottedIP($7F000001), "127.0.0.1"
+CheckS "DottedIP$ zero", DottedIP(0), "0.0.0.0"
+CheckS "DottedIP$ all", DottedIP($C0A80164), "192.168.1.100"
 
 ; The addresses of a computer.
-Local count% = CountHostIPs("localhost")
+Local count:Int32 = CountHostIPs("localhost")
 CheckTrue "CountHostIPs", count >= 1
-Local ip% = HostIP(1)
+Local ip:Int32 = HostIP(1)
 CheckTrue "HostIP", ip <> 0
-CheckS "HostIP is an address", Left$(DottedIP$(ip), 3), "127"
+CheckS "HostIP is an address", Left(DottedIP(ip), 3), "127"
 
 ; The addresses of this computer are the ones of its network interfaces, and the ones other computers reach it by come first.
 count = CountHostIPs("")
 CheckTrue "CountHostIPs of this computer", count >= 1
-Local i%
+Local i:Int32
 For i = 1 To count
 	CheckTrue "HostIP " + i + " is an address", HostIP(i) <> 0
 Next
@@ -37,12 +37,12 @@ Check "HostIP of an address", HostIP(1), $7F000001
 
 ; TCP: a server, a client that connects, and the stream that the server accepts.
 TCPTimeouts 1000, 1000
-Local port% = 40731
-Local server% = CreateTCPServer(port)
+Local port:Int32 = 40731
+Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
-Local client% = OpenTCPStream("127.0.0.1", port)
+Local client:Int32 = OpenTCPStream("127.0.0.1", port)
 CheckTrue "OpenTCPStream", client <> 0
-Local accepted% = 0
+Local accepted:Int32 = 0
 For i = 1 To 50
 	accepted = AcceptTCPStream(server)
 	If accepted <> 0 Then Exit
@@ -50,8 +50,8 @@ For i = 1 To 50
 Next
 CheckTrue "AcceptTCPStream", accepted <> 0
 Check "TCPStreamPort of the client", TCPStreamPort(client), port
-CheckS "TCPStreamIP of the client", DottedIP$(TCPStreamIP(client)), "127.0.0.1"
-CheckS "TCPStreamIP of the accepted stream", DottedIP$(TCPStreamIP(accepted)), "127.0.0.1"
+CheckS "TCPStreamIP of the client", DottedIP(TCPStreamIP(client)), "127.0.0.1"
+CheckS "TCPStreamIP of the accepted stream", DottedIP(TCPStreamIP(accepted)), "127.0.0.1"
 
 ; What one side writes, the other side reads.
 WriteInt client, 987654
@@ -59,14 +59,14 @@ WriteString client, "hello server"
 WriteLine client, "a line"
 WriteByte client, 7
 WriteFloat client, 2.5
-Local waited% = 0
+Local waited:Int32 = 0
 While ReadAvail(accepted) < 4 + 4 + 12 + 8 + 1 + 4 And waited < 100
 	Delay 10
 	waited = waited + 1
 Wend
 Check "ReadInt over TCP", ReadInt(accepted), 987654
-CheckS "ReadString$ over TCP", ReadString$(accepted), "hello server"
-CheckS "ReadLine$ over TCP", ReadLine$(accepted), "a line"
+CheckS "ReadString$ over TCP", ReadString(accepted), "hello server"
+CheckS "ReadLine$ over TCP", ReadLine(accepted), "a line"
 Check "ReadByte over TCP", ReadByte(accepted), 7
 Check "ReadFloat over TCP", ReadFloat(accepted), 2.5
 Check "Nothing is left", ReadAvail(accepted), 0
@@ -86,16 +86,16 @@ CloseTCPStream accepted
 CloseTCPServer server
 
 ; Nothing listens on that port now.
-Local failed% = OpenTCPStream("127.0.0.1", port)
+Local failed:Int32 = OpenTCPStream("127.0.0.1", port)
 Check "OpenTCPStream without a server", failed, 0
 
 ; UDP: messages are kept together, and say where they came from.
-Local udp_a% = CreateUDPStream(40732)
-Local udp_b% = CreateUDPStream(40733)
+Local udp_a:Int32 = CreateUDPStream(40732)
+Local udp_b:Int32 = CreateUDPStream(40733)
 CheckTrue "CreateUDPStream", udp_a <> 0
 Check "UDPStreamPort", UDPStreamPort(udp_a), 40732
 Check "UDPStreamPort other", UDPStreamPort(udp_b), 40733
-Local any% = CreateUDPStream()
+Local any:Int32 = CreateUDPStream()
 CheckTrue "CreateUDPStream without a port", UDPStreamPort(any) > 0
 CloseUDPStream any
 
@@ -103,17 +103,17 @@ Check "RecvUDPMsg without a message", RecvUDPMsg(udp_b), 0
 WriteInt udp_a, 4242
 WriteString udp_a, "datagram"
 SendUDPMsg udp_a, $7F000001, 40733
-Local size% = 0
+Local size:Int32 = 0
 For i = 1 To 50
 	size = RecvUDPMsg(udp_b)
 	If size <> 0 Then Exit
 	Delay 10
 Next
 CheckTrue "RecvUDPMsg", size > 0
-CheckS "UDPMsgIP", DottedIP$(UDPMsgIP(udp_b)), "127.0.0.1"
+CheckS "UDPMsgIP", DottedIP(UDPMsgIP(udp_b)), "127.0.0.1"
 Check "UDPMsgPort", UDPMsgPort(udp_b), 40732
 Check "UDP int", ReadInt(udp_b), 4242
-CheckS "UDP string", ReadString$(udp_b), "datagram"
+CheckS "UDP string", ReadString(udp_b), "datagram"
 
 ; Replies go back to where the message came from.
 WriteInt udp_b, 77
@@ -127,8 +127,8 @@ Next
 CheckTrue "UDP reply", size > 0
 Check "UDP reply content", ReadInt(udp_a), 77
 ; The stream receives on this computer, so its address is one of the addresses of this computer.
-Local streamip% = UDPStreamIP(udp_a)
-Local found% = False
+Local streamip:Int32 = UDPStreamIP(udp_a)
+Local found:Int32 = False
 count = CountHostIPs("")
 For i = 1 To count
 	If HostIP(i) = streamip Then found = True
@@ -137,7 +137,7 @@ CheckTrue "UDPStreamIP is an address of this computer", found
 
 ; With a timeout, RecvUDPMsg waits for a message that is not there yet.
 UDPTimeouts 200
-Local start% = MilliSecs()
+Local start:Int32 = MilliSecs()
 Check "RecvUDPMsg waits", RecvUDPMsg(udp_b), 0
 CheckTrue "UDPTimeouts waited", MilliSecs() - start >= 150
 UDPTimeouts 0

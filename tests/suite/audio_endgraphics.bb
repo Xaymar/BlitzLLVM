@@ -7,12 +7,12 @@
 ; plays, which only leaves the part about the crash at the end of the program to be tested on a computer that has one.
 Include "check.bb"
 
-Local folder$ = "suite_tmp_audio_endgraphics"
+Local folder:String = "suite_tmp_audio_endgraphics"
 CreateDir folder
-Local name$ = folder + "/tone.wav"
-Local rate% = 22050
-Local samples% = rate / 10
-Local file% = WriteFile(name)
+Local name:String = folder + "/tone.wav"
+Local rate:Int32 = 22050
+Local samples:Int32 = rate / 10
+Local file:Int32 = WriteFile(name)
 WriteByte file, Asc("R") : WriteByte file, Asc("I") : WriteByte file, Asc("F") : WriteByte file, Asc("F")
 WriteInt file, 36 + samples * 2
 WriteByte file, Asc("W") : WriteByte file, Asc("A") : WriteByte file, Asc("V") : WriteByte file, Asc("E")
@@ -26,16 +26,16 @@ WriteShort file, 2
 WriteShort file, 16
 WriteByte file, Asc("d") : WriteByte file, Asc("a") : WriteByte file, Asc("t") : WriteByte file, Asc("a")
 WriteInt file, samples * 2
-Local i%
+Local i:Int32
 For i = 0 To samples - 1
 	WriteShort file, Sin(Float32(i) * 360.0 * 440.0 / rate) * 8000
 Next
 CloseFile file
 
-Local sound% = LoadSound(name)
+Local sound:Int32 = LoadSound(name)
 CheckTrue "LoadSound", sound <> 0
 Graphics3D 64, 64, 0, 2
-Local channel% = PlaySound(sound)
+Local channel:Int32 = PlaySound(sound)
 EndGraphics
 ; The sound system is still there: the same sound plays again.
 channel = PlaySound(sound)

@@ -8,37 +8,37 @@
 ; the pipelines of the new kind, which were never made (SIGFPE on OpenGL, SIGSEGV on Vulkan).
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_oit_switch_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 64, KINDS% = 6
+Const W:Int32 = 64, H:Int32 = 64, KINDS:Int32 = 6
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A square across the whole view at the distance z.
-Function Layer%(z#, r%, g%, b%, alpha#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	AddVertex s, -20, -20, z# : AddVertex s, 20, -20, z# : AddVertex s, 20, 20, z# : AddVertex s, -20, 20, z#
+Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	AddVertex s, -20, -20, z : AddVertex s, 20, -20, z : AddVertex s, 20, 20, z : AddVertex s, -20, 20, z
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
 	EntityFX m, 1 + 16 ; Not lit, and both sides.
 	EntityColor m, r, g, b
-	EntityAlpha m, alpha#
+	EntityAlpha m, alpha
 	Return m
 End Function
 
-Function Center%()
+Function Center:Int32()
 	Return ReadPixel(W / 2, H / 2, BackBuffer()) And $FFFFFF
 End Function
 
-Function Near%(a%, b%)
-	Local i%
+Function Near:Int32(a:Int32, b:Int32)
+	Local i:Int32
 	For i = 0 To 16 Step 8
 		If Abs(((a Shr i) And 255) - ((b Shr i) And 255)) > 2 Then Return False
 	Next
@@ -50,8 +50,8 @@ Layer 8, 0, 255, 0, 0.5
 Layer 11, 0, 0, 255, 0.5
 
 ; What each kind draws when it is set between pictures, which always worked.
-Dim reference%(KINDS - 1)
-Local a%, b%, c%
+Dim reference:Int32(KINDS - 1)
+Local a:Int32, b:Int32, c:Int32
 For a = 0 To KINDS - 1
 	GraphicsOrderIndependentTransparency a
 	RenderWorld

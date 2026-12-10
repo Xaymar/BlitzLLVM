@@ -9,38 +9,38 @@
 ; GraphicsDepth GraphicsWidth Graphics3D ReadPixel WritePixel Plot Rect CopyRect GrabImage DrawImage TextureBuffer.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_depth_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; The 8 bits of each channel that a pixel has, from the Float16 channels of ReadPixel64, which is the same for every depth.
-Function Channel%(x%, y%, which%)
+Function Channel:Int32(x:Int32, y:Int32, which:Int32)
 	Local r:Float16, g:Float16, b:Float16, a:Float16
 	ReadPixel64 x, y, BackBuffer(), r, g, b, a
 	If which = 0 Then Return Int32(Float32(r) * 255 + 0.5)
 	If which = 1 Then Return Int32(Float32(g) * 255 + 0.5)
 	Return Int32(Float32(b) * 255 + 0.5)
 End Function
-Function R%(x%, y%)
+Function R:Int32(x:Int32, y:Int32)
 	Return Channel(x, y, 0)
 End Function
-Function G%(x%, y%)
+Function G:Int32(x:Int32, y:Int32)
 	Return Channel(x, y, 1)
 End Function
-Function B%(x%, y%)
+Function B:Int32(x:Int32, y:Int32)
 	Return Channel(x, y, 2)
 End Function
 
 ; The Int that WritePixel takes for a color with 8 bits for each channel: A2R10G10B10 for 30 bits, ARGB otherwise.
-Function Native%(depth%, r%, g%, b%)
+Function Native:Int32(depth:Int32, r:Int32, g:Int32, b:Int32)
 	If depth = 30 Then Return (3 Shl 30) Or ((r * 1023 / 255) Shl 20) Or ((g * 1023 / 255) Shl 10) Or (b * 1023 / 255)
 	Return $FF000000 Or (r Shl 16) Or (g Shl 8) Or b
 End Function
 
 ; Draws one depth through everything that touches the buffer.
-Function TryDepth:Void(depth%, deep%)
-	Local name$ = "Depth " + depth + ": "
+Function TryDepth:Void(depth:Int32, deep:Int32)
+	Local name:String = "Depth " + depth + ": "
 	Graphics3D 64, 64, depth, 2
 	SetBuffer BackBuffer()
 	Check name + "GraphicsDepth", GraphicsDepth(), depth
@@ -62,13 +62,13 @@ Function TryDepth:Void(depth%, deep%)
 	Check name + "WritePixel blue", B(40, 40), $C0, 1
 
 	; Copies to an image and back, and to the buffer of a texture and back, which are RGBA8 whatever the depth is.
-	Local img% = CreateImage(20, 20)
+	Local img:Int32 = CreateImage(20, 20)
 	GrabImage img, 10, 10
 	Cls
 	DrawBlock img, 30, 30
 	Check name + "GrabImage red", R(35, 35), 255, 1
 	Check name + "GrabImage green", G(35, 35), 128, 1
-	Local tex% = CreateTexture(32, 32, 4096)
+	Local tex:Int32 = CreateTexture(32, 32, 4096)
 	SetBuffer TextureBuffer(tex)
 	ClsColor 10, 20, 30
 	Cls
@@ -85,9 +85,9 @@ Function TryDepth:Void(depth%, deep%)
 
 	; What ReadPixel and WritePixel have is what the buffer stores: A2R10G10B10 for 30 bits, and ARGB with 8 bits each otherwise.
 	; ReadPixel64 and WritePixel64 have the channels as Float16, and ReadPixel64 gives the memory of the pixel as a Long.
-	Local word% = (3 Shl 30) Or (1000 Shl 20) Or (500 Shl 10) Or 123 ; red 1000, green 500, blue 123
+	Local word:Int32 = (3 Shl 30) Or (1000 Shl 20) Or (500 Shl 10) Or 123 ; red 1000, green 500, blue 123
 	Local r:Float16, g:Float16, b:Float16, a:Float16
-	Local stored%%
+	Local stored:Int64
 	If depth = 30
 		WritePixel 50, 50, word
 		CheckTrue name + "30 bits keep the word", ReadPixel(50, 50) = word
@@ -144,10 +144,10 @@ Function TryDepth:Void(depth%, deep%)
 	Flip 2
 
 	; 3D: a cube in the middle with its own color.
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	RenderWorld
@@ -156,8 +156,8 @@ Function TryDepth:Void(depth%, deep%)
 	FreeEntity cube
 
 	; 100 layers that add 0.5 of one step of 8 bits each: 8 bits lose them or double them, deeper ones keep them.
-	Local i%
-	Local layer%
+	Local i:Int32
+	Local layer:Int32
 	For i = 1 To 100
 		layer = CreateCube()
 		EntityFX layer, 1
@@ -167,7 +167,7 @@ Function TryDepth:Void(depth%, deep%)
 	Next
 	CameraClsColor camera, 0, 0, 0
 	RenderWorld
-	Local got% = R(32, 32)
+	Local got:Int32 = R(32, 32)
 	DebugLog name + "100 layers of half a step give " + got
 	If deep Then Check name + "Layers", got, 51, 3 Else CheckTrue name + "Layers are lost or doubled", (got < 3) Or (got > 97)
 	FreeEntity camera

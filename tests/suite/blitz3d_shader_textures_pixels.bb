@@ -10,21 +10,21 @@
 ; SetShaderTexture GetShaderTexture ClearShaderTexture.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_shader_textures_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; The red, green and blue of a pixel of the back buffer, as "r,g,b".
-Function Pixel$(x%, y%)
-	Local pixel% = ReadPixel(x, y, BackBuffer())
+Function Pixel:String(x:Int32, y:Int32)
+	Local pixel:Int32 = ReadPixel(x, y, BackBuffer())
 	Return ((pixel Shr 16) And 255) + "," + ((pixel Shr 8) And 255) + "," + (pixel And 255)
 End Function
 
 ; A texture of one color (in every frame of it, frame by frame from the colors given).
-Function Filled%(r%, g%, b%, frames% = 1, r2% = 0, g2% = 0, b2% = 0)
-	Local t% = CreateTexture(8, 8, 1, frames)
-	Local frame%
+Function Filled:Int32(r:Int32, g:Int32, b:Int32, frames:Int32 = 1, r2:Int32 = 0, g2:Int32 = 0, b2:Int32 = 0)
+	Local t:Int32 = CreateTexture(8, 8, 1, frames)
+	Local frame:Int32
 	For frame = 0 To frames - 1
 		SetBuffer TextureBuffer(t, frame)
 		If frame = 0 Then ClsColor r, g, b Else ClsColor r2, g2, b2
@@ -37,24 +37,24 @@ End Function
 
 Graphics3D 128, 64, 0, 2
 SetBuffer BackBuffer()
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 ; Two cubes, one on each side: the middle of the left one is at 32, 32 and of the right one at 96, 32.
-Local leftCube% = CreateCube()
+Local leftCube:Int32 = CreateCube()
 PositionEntity leftCube, -2, 0, 4
 EntityFX leftCube, 1
-Local rightCube% = CreateCube()
+Local rightCube:Int32 = CreateCube()
 PositionEntity rightCube, 2, 0, 4
 EntityFX rightCube, 1
 
-Local red% = Filled(255, 0, 0)
-Local green% = Filled(0, 255, 0)
-Local blue% = Filled(0, 0, 255)
-Local twoFrames% = Filled(255, 0, 0, 2, 0, 255, 0)
+Local red:Int32 = Filled(255, 0, 0)
+Local green:Int32 = Filled(0, 255, 0)
+Local blue:Int32 = Filled(0, 0, 255)
+Local twoFrames:Int32 = Filled(255, 0, 0, 2, 0, 255, 0)
 
-Local code$ = "BB_TEXTURE2D_USER(albedo, 0)" + Chr(10)
+Local code:String = "BB_TEXTURE2D_USER(albedo, 0)" + Chr(10)
 code = code + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample(albedo, f.uv0).xyz, 1.0); }" + Chr(10)
-Local plain% = CreateShader(code)
+Local plain:Int32 = CreateShader(code)
 CheckTrue "A shader that reads a texture compiles", plain <> 0
 
 ; The default of the shader.
@@ -68,7 +68,7 @@ CheckTrue "GetShaderTexture gives the texture", GetShaderTexture(plain, 0) = red
 CheckTrue "GetShaderTexture of an empty slot is 0", GetShaderTexture(plain, 5) = 0
 
 ; An instance with a texture of its own.
-Local own% = CreateShaderInstance(plain)
+Local own:Int32 = CreateShaderInstance(plain)
 CheckTrue "An instance reads the shader's texture where it has none", GetShaderTexture(own, 0) = red
 SetShaderTexture own, 0, blue
 SetEntityShader rightCube, own
@@ -76,7 +76,7 @@ RenderWorld
 CheckS "The shader's texture stays on the left cube", Pixel(32, 32), "255,0,0"
 CheckS "The instance's own texture on the right cube", Pixel(96, 32), "0,0,255"
 CheckTrue "GetShaderTexture of the instance", GetShaderTexture(own, 0) = blue
-Local copy% = CopyShaderInstance(own)
+Local copy:Int32 = CopyShaderInstance(own)
 CheckTrue "CopyShaderInstance keeps the textures", GetShaderTexture(copy, 0) = blue
 ClearShaderTexture own, 0
 RenderWorld
@@ -95,10 +95,10 @@ CheckS "An empty slot of the shader draws the texture of EntityTexture", Pixel(3
 EntityTexture leftCube, 0
 
 ; A slot after empty ones, and the brush texture in slot 0 next to it.
-Local both$ = "BB_TEXTURE2D_USER(base, 0)" + Chr(10)
+Local both:String = "BB_TEXTURE2D_USER(base, 0)" + Chr(10)
 both = both + "BB_TEXTURE2D_USER(glow, 3)" + Chr(10)
 both = both + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample(base, f.uv0).xyz + bb_sample(glow, f.uv1).xyz, 1.0); }" + Chr(10)
-Local layered% = CreateShader(both)
+Local layered:Int32 = CreateShader(both)
 CheckTrue "A shader with two slots compiles", layered <> 0
 SetShaderTexture layered, 3, green
 SetEntityShader leftCube, layered
@@ -108,17 +108,17 @@ CheckS "Slot 3 of the shader and the brush texture of slot 0", Pixel(32, 32), "2
 EntityTexture leftCube, 0
 
 ; bb_default_fragment draws the texture of slot 0 as the brush texture.
-Local looks% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f); }")
+Local looks:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return bb_default_fragment(f); }")
 SetShaderTexture looks, 0, green
 SetEntityShader leftCube, looks
 RenderWorld
 CheckS "bb_default_fragment draws the shader's texture", Pixel(32, 32), "0,255,0"
 
 ; The vertex function reads a texture: red moves the cube to the other side.
-Local moving$ = "BB_TEXTURE2D_USER(push, 2)" + Chr(10)
+Local moving:String = "BB_TEXTURE2D_USER(push, 2)" + Chr(10)
 moving = moving + "void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + bb_sample_lod(push, v.uv0, 0.0).x * 4.0 + bb_sample(push, v.uv0).y * 8.0; }" + Chr(10)
 moving = moving + "float4 bb_user_fragment(BB_FragmentData f) { return float4(1.0, 1.0, 1.0, 1.0); }" + Chr(10)
-Local mover% = CreateShader(moving)
+Local mover:Int32 = CreateShader(moving)
 CheckTrue "A shader that reads a texture in the vertex function compiles", mover <> 0
 SetShaderTexture mover, 2, red
 SetEntityShader leftCube, mover
@@ -131,8 +131,8 @@ CheckS "...to the other side", Pixel(96, 32), "255,255,255"
 ShowEntity rightCube
 
 ; A cube map in a slot, read by a direction: +X is red, up is green, the others blue.
-Local cube% = CreateTexture(16, 16, 1 + 128)
-Local face%
+Local cube:Int32 = CreateTexture(16, 16, 1 + 128)
+Local face:Int32
 For face = 0 To 5
 	SetCubeFace cube, face
 	SetBuffer TextureBuffer(cube)
@@ -148,10 +148,10 @@ Next
 SetCubeFace cube, 0
 SetBuffer BackBuffer()
 ClsColor 0, 0, 0
-Local skyCode$ = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
+Local skyCode:String = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
 skyCode = skyCode + "BB_PARAMETERS(P) P(float3, look) BB_END_PARAMETERS" + Chr(10)
 skyCode = skyCode + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample_cube(sky, bb_param(look)).xyz, 1.0); }" + Chr(10)
-Local skyShader% = CreateShader(skyCode)
+Local skyShader:Int32 = CreateShader(skyCode)
 CheckTrue "A shader with a cube map compiles", skyShader <> 0
 SetShaderTexture skyShader, 1, cube
 SetShaderVector skyShader, "look", 1, 0.2, -0.1
@@ -161,9 +161,9 @@ CheckS "bb_sample_cube reads the face of +X", Pixel(32, 32), "255,0,0"
 SetShaderVector skyShader, "look", 0.1, 3, 0.2
 RenderWorld
 CheckS "bb_sample_cube reads the face of up", Pixel(32, 32), "0,255,0"
-Local skyMover$ = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
+Local skyMover:String = "BB_TEXTURECUBE_USER(sky, 1)" + Chr(10)
 skyMover = skyMover + "void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + bb_sample_cube_lod(sky, float3(1.0, 0.0, 0.0), 0.0).x * 4.0; }" + Chr(10)
-Local skyMoving% = CreateShader(skyMover)
+Local skyMoving:Int32 = CreateShader(skyMover)
 SetShaderTexture skyMoving, 1, cube
 SetEntityShader leftCube, skyMoving
 HideEntity rightCube
@@ -172,9 +172,9 @@ CheckS "The vertex function reads a cube map", Pixel(32, 32), "0,0,0"
 ShowEntity rightCube
 
 ; With order-independent transparency, instances keep their own textures.
-Local redOne% = CreateShaderInstance(plain)
+Local redOne:Int32 = CreateShaderInstance(plain)
 SetShaderTexture redOne, 0, red
-Local greenOne% = CreateShaderInstance(plain)
+Local greenOne:Int32 = CreateShaderInstance(plain)
 SetShaderTexture greenOne, 0, green
 SetEntityShader leftCube, redOne
 SetEntityShader rightCube, greenOne
@@ -182,8 +182,8 @@ EntityAlpha leftCube, 0.5
 EntityAlpha rightCube, 0.5
 GraphicsOrderIndependentTransparency 1
 RenderWorld
-Local l% = ReadPixel(32, 32, BackBuffer())
-Local r% = ReadPixel(96, 32, BackBuffer())
+Local l:Int32 = ReadPixel(32, 32, BackBuffer())
+Local r:Int32 = ReadPixel(96, 32, BackBuffer())
 CheckTrue "Order-independent transparency: the left instance is red", (((l Shr 16) And 255) > 100) And (((l Shr 8) And 255) < 20)
 CheckTrue "Order-independent transparency: the right instance is green", (((r Shr 8) And 255) > 100) And (((r Shr 16) And 255) < 20)
 GraphicsOrderIndependentTransparency 0

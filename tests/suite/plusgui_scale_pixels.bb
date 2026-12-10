@@ -8,12 +8,12 @@
 ; of a canvas is enlarged with the window. This needs a window and a GPU, so it is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_scale_pixels: skipped, there is no window."
 	End
 EndIf
 
-Global folder$ = "suite_tmp_scale"
+Global folder:String = "suite_tmp_scale"
 CreateDir folder
 SetEnv "BLITZLLVM_TEST_WINDOW_SHOTS", folder
 SetEnv "BLITZLLVM_GUI_SCALE", "2"
@@ -21,23 +21,23 @@ Graphics 320, 240, 32, 2
 SetBuffer BackBuffer()
 AutoSuspend False
 
-Const RED% = $FF0000, GREEN% = $00FF00, BLUE% = $0000FF, WHITE% = $FFFFFF, BLACK% = 0, FACE% = $D4D0C8
+Const RED:Int32 = $FF0000, GREEN:Int32 = $00FF00, BLUE:Int32 = $0000FF, WHITE:Int32 = $FFFFFF, BLACK:Int32 = 0, FACE:Int32 = $D4D0C8
 
 ; The picture of a window as the runtime saved it when the window was drawn last, for Px: it has every pixel of the window.
-Global shot% = 0
-Function Show:Void(win%)
+Global shot:Int32 = 0
+Function Show:Void(win:Int32)
 	If shot Then FreeImage shot
 	shot = LoadImage(folder + "/window_" + QueryObject(win, 1) + ".bmp")
 	If shot = 0 Then RuntimeError "The picture of the window was not saved."
 End Function
 
-Function Px%(x%, y%)
+Function Px:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, ImageBuffer(shot)) And $FFFFFF
 End Function
 
 ; Lets the windows tell what happened to them, and draws what changed.
 Function Pump:Void()
-	Local i%
+	Local i:Int32
 	For i = 1 To 3
 		PeekEvent()
 		Delay 20
@@ -45,9 +45,9 @@ Function Pump:Void()
 End Function
 
 ; A window with a button and a canvas, in the units of the program.
-Local win% = CreateWindow("Scaled", 20, 20, 400, 300, 0, 0)
-Local button% = CreateButton("Press", 10, 10, 80, 24, win)
-Local canvas% = CreateCanvas(10, 50, 100, 80, win)
+Local win:Int32 = CreateWindow("Scaled", 20, 20, 400, 300, 0, 0)
+Local button:Int32 = CreateButton("Press", 10, 10, 80, 24, win)
+Local canvas:Int32 = CreateCanvas(10, 50, 100, 80, win)
 Pump()
 
 ; The program's view of the window is what it asked for.
@@ -83,9 +83,9 @@ Check "Past the canvas is the window", Px(2 * 10 + 200, 2 * 50 + 160), FACE
 
 ; The mouse is in the units of the program: a press at the middle of the button presses the button.
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + win + ",p50:22,m1"
-Local pressed% = 0
-Local i%
-Local id%
+Local pressed:Int32 = 0
+Local i:Int32
+Local id:Int32
 For i = 1 To 20
 	id = PeekEvent()
 	If id = 0 Then
@@ -101,7 +101,7 @@ Check "A press at the button in the units of the program presses it", pressed, 1
 ; the windows with $805, WindowScaling 1 scales again.
 Check "WindowScale is the scale of the display", WindowScale(win), 2.0
 WindowScaling 0
-Local told% = 0
+Local told:Int32 = 0
 For i = 1 To 20
 	id = PeekEvent()
 	If id = 0 Then

@@ -6,16 +6,16 @@
 ; the way they do with a window, so a tool that generates pictures needs no window.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_save_nowindow_pixels: skipped, there is no window."
 	End
 EndIf
 
 SeedRnd MilliSecs()
-Local unique$ = "suite_nowin_" + Rand(1, 1000000000) + "_"
+Local unique:String = "suite_nowin_" + Rand(1, 1000000000) + "_"
 
 ; An image drawn to by the pixel commands and by the drawing commands.
-Local img% = CreateImage(16, 8)
+Local img:Int32 = CreateImage(16, 8)
 CheckTrue "CreateImage works without Graphics", img <> 0
 SetBuffer ImageBuffer(img)
 Color 0, 0, 0
@@ -31,14 +31,14 @@ CheckTrue "SaveImage made the file", FileSize(unique + "image.bmp") > 0
 CheckTrue "SaveBuffer works without Graphics", SaveBuffer(ImageBuffer(img), unique + "buffer.png")
 CheckTrue "SaveBuffer made the file", FileSize(unique + "buffer.png") > 0
 
-Local back% = LoadImage(unique + "image.bmp")
+Local back:Int32 = LoadImage(unique + "image.bmp")
 CheckTrue "The saved file loads", back <> 0
 Check "The width is kept", ImageWidth(back), 16
 Check "The saved drawn color", ReadPixel(2, 2, ImageBuffer(back)) And $FFFFFF, $FF0000
 Check "The saved written pixel", ReadPixel(12, 4, ImageBuffer(back)) And $FFFFFF, $1020FF
 
 ; A texture.
-Local tex% = CreateTexture(8, 8)
+Local tex:Int32 = CreateTexture(8, 8)
 CheckTrue "CreateTexture works without Graphics", tex <> 0
 WritePixel 3, 3, $FF00FF00, TextureBuffer(tex)
 CheckTrue "SaveTexture works without Graphics", SaveTexture(tex, unique + "texture.bmp")
@@ -47,10 +47,10 @@ CheckTrue "SaveTexture made the file", FileSize(unique + "texture.bmp") > 0
 FreeImage img
 FreeImage back
 FreeTexture tex
-Local dir% = ReadDir(".")
-Local file$
+Local dir:Int32 = ReadDir(".")
+Local file:String
 Repeat
-	file$ = NextFile$(dir)
+	file = NextFile(dir)
 	If file = "" Then Exit
 	If Left(file, Len(unique)) = unique Then DeleteFile file
 Forever

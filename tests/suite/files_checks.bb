@@ -13,7 +13,7 @@ Include "check.bb"
 
 Function Test_files:Void()
 	Section "files"
-	Local folder$ = "suite_tmp_files"
+	Local folder:String = "suite_tmp_files"
 	CreateDir folder
 	Check "CreateDir", FileType(folder), 2
 	CreateDir folder
@@ -21,8 +21,8 @@ Function Test_files:Void()
 	Check "FileType missing", FileType("suite_does_not_exist"), 0
 
 	; WriteFile makes a new file, or empties an old one.
-	Local name$ = folder + "/one.txt"
-	Local file% = WriteFile(name)
+	Local name:String = folder + "/one.txt"
+	Local file:Int32 = WriteFile(name)
 	CheckTrue "WriteFile", file <> 0
 	WriteString file, "hello"
 	CloseFile file
@@ -35,7 +35,7 @@ Function Test_files:Void()
 	; ReadFile only opens what exists.
 	Check "ReadFile missing", ReadFile(folder + "/missing.txt"), 0
 	file = WriteFile(name)
-	Local i%
+	Local i:Int32
 	For i = 1 To 10
 		WriteByte file, i
 	Next
@@ -74,7 +74,7 @@ Function Test_files:Void()
 	Check "OpenFile missing", OpenFile(folder + "/missing.txt"), 0
 
 	; CopyFile and DeleteFile
-	Local copy$ = folder + "/two.txt"
+	Local copy:String = folder + "/two.txt"
 	CopyFile name, copy
 	Check "CopyFile type", FileType(copy), 1
 	Check "CopyFile size", FileSize(copy), 10
@@ -92,15 +92,15 @@ Function Test_files:Void()
 	file = WriteFile(folder + "/b.txt")
 	CloseFile file
 	CreateDir folder + "/inner"
-	Local directory% = ReadDir(folder)
+	Local directory:Int32 = ReadDir(folder)
 	CheckTrue "ReadDir", directory <> 0
-	Local foundA% = 0
-	Local foundB% = 0
-	Local foundInner% = 0
-	Local count% = 0
-	Local entry$
+	Local foundA:Int32 = 0
+	Local foundB:Int32 = 0
+	Local foundInner:Int32 = 0
+	Local count:Int32 = 0
+	Local entry:String
 	Repeat
-		entry$ = NextFile$(directory)
+		entry = NextFile(directory)
 		If entry = "" Then Exit
 		count = count + 1
 		If entry = "a.txt" Then foundA = 1
@@ -116,37 +116,37 @@ Function Test_files:Void()
 
 	; MoreFiles says whether NextFile$ has another name, without taking it.
 	directory = ReadDir(folder)
-	Local total% = 0
+	Local total:Int32 = 0
 	Repeat
 		total = total + 1
 		If MoreFiles(directory) = 0 Then Exit
 		CheckTrue "MoreFiles again does not take the name", MoreFiles(directory)
-		entry$ = NextFile$(directory)
+		entry = NextFile(directory)
 		CheckTrue "NextFile$ gives the name that MoreFiles saw", entry <> ""
 	Forever
 	Check "MoreFiles at the end", MoreFiles(directory), 0
-	CheckS "NextFile$ at the end", NextFile$(directory), ""
+	CheckS "NextFile$ at the end", NextFile(directory), ""
 	CloseDir directory
 	Check "MoreFiles and NextFile$ see the same names", total - 1, count
 	directory = ReadDir(folder)
 	Check "MoreFiles does not change the first name", MoreFiles(directory), 1
-	Local names% = 0
+	Local names:Int32 = 0
 	While MoreFiles(directory)
-		entry$ = NextFile$(directory)
+		entry = NextFile(directory)
 		names = names + 1
 	Wend
 	Check "MoreFiles with While", names, count
 	CloseDir directory
 
 	; ChangeDir goes into a folder and CurrentDir$ says where that is.
-	Local start$ = CurrentDir$()
+	Local start:String = CurrentDir()
 	CheckTrue "CurrentDir$", Len(start) > 0
 	ChangeDir folder
 	Check "ChangeDir", FileType("one.txt"), 1
-	CheckTrue "CurrentDir$ changed", CurrentDir$() <> start
+	CheckTrue "CurrentDir$ changed", CurrentDir() <> start
 	ChangeDir start
 	Check "ChangeDir back", FileType(folder), 2
-	CheckS "CurrentDir$ restored", CurrentDir$(), start
+	CheckS "CurrentDir$ restored", CurrentDir(), start
 
 	; Clean up what can be cleaned.
 	DeleteFile folder + "/one.txt"
@@ -155,7 +155,7 @@ Function Test_files:Void()
 	Check "Cleaned up", FileType(folder + "/one.txt"), 0
 
 	; DeleteDir removes an empty folder, and leaves one that has files in it.
-	Local inner$ = folder + "/inner"
+	Local inner:String = folder + "/inner"
 	CreateDir inner
 	Check "inner exists", FileType(inner), 2
 	DeleteDir inner
@@ -164,12 +164,12 @@ Function Test_files:Void()
 	Check "DeleteDir missing", FileType("suite_does_not_exist"), 0
 
 	; FlushFile puts what was written into the file while it stays open, so another stream (or another program) reads it (#916).
-	Local log$ = "suite_tmp_files_flush.txt"
-	Local out% = WriteFile(log)
+	Local log:String = "suite_tmp_files_flush.txt"
+	Local out:Int32 = WriteFile(log)
 	WriteLine out, "first line"
 	FlushFile out
 	Check "FlushFile: the file has the line", FileSize(log), 12
-	Local in% = ReadFile(log)
+	Local in:Int32 = ReadFile(log)
 	CheckS "FlushFile: another stream reads it", ReadLine(in), "first line"
 	CloseFile in
 	WriteLine out, "second"
@@ -178,7 +178,7 @@ Function Test_files:Void()
 	CloseFile out
 	DeleteFile log
 	; Streams without a buffer of their own have nothing to flush.
-	Local std% = WriteFile("std:err")
+	Local std:Int32 = WriteFile("std:err")
 	FlushFile std
 	CloseFile std
 	CheckTrue "FlushFile on std:err", True
@@ -192,11 +192,11 @@ Function Test_case:Void()
 	Section "files_case"
 	Graphics3D 64, 64, 32, 2
 
-	Local folder$ = "suite_tmp_case"
+	Local folder:String = "suite_tmp_case"
 	CreateDir folder
 	CreateDir folder + "/Inner"
-	Local name$ = folder + "/Inner/Data.Txt"
-	Local file% = WriteFile(name)
+	Local name:String = folder + "/Inner/Data.Txt"
+	Local file:Int32 = WriteFile(name)
 	WriteLine file, "case"
 	CloseFile file
 
@@ -219,7 +219,7 @@ Function Test_case:Void()
 	Check "WriteFile finds the file", FileSize(name), 8
 
 	; Models, in another case and with backslashes.
-	Local mesh% = LoadMesh("MODELS\QUAD.3DS")
+	Local mesh:Int32 = LoadMesh("MODELS\QUAD.3DS")
 	CheckTrue "LoadMesh in another case", mesh <> 0
 	Check "LoadMesh of what is not there in any case", LoadMesh("models/nothing.3ds"), 0
 
@@ -233,8 +233,8 @@ End Function
 
 Function Test_create_dir_recursive:Void()
 	Section "files_create_dir_recursive"
-	Local root$ = "suite_tmp_create_dir"
-	Local deep$ = root + "/one/two/three"
+	Local root:String = "suite_tmp_create_dir"
+	Local deep:String = root + "/one/two/three"
 
 	; Like the original: without recursive nothing happens when a parent is missing.
 	CreateDir deep
@@ -259,7 +259,7 @@ Function Test_create_dir_recursive:Void()
 	Check "CreateDir recursive doubled separators", FileType(root + "/five/six"), 2
 
 	; A file in the way stops it, and nothing is created below it.
-	Local file% = WriteFile(root + "/file")
+	Local file:Int32 = WriteFile(root + "/file")
 	CloseFile file
 	CreateDir root + "/file/seven", True
 	Check "CreateDir recursive through a file", FileType(root + "/file/seven"), 0
@@ -284,30 +284,30 @@ End Function
 
 Function Test_mapped_large:Void()
 	Section "files_mapped_large"
-	Local folder$ = "suite_tmp_mapped"
+	Local folder:String = "suite_tmp_mapped"
 	CreateDir folder
 
 	; A file of 1 MiB and a few bytes, so that its end is not on a page boundary.
-	Local size% = 1048576 + 13
-	Local bank% = CreateBank(size)
-	Local i%
+	Local size:Int32 = 1048576 + 13
+	Local bank:Int32 = CreateBank(size)
+	Local i:Int32
 	For i = 0 To size - 1
 		PokeByte bank, i, (i * 7 + (i Shr 9)) And 255
 	Next
-	Local name$ = folder + "/big.bin"
-	Local file% = WriteFile(name)
+	Local name:String = folder + "/big.bin"
+	Local file:Int32 = WriteFile(name)
 	WriteBytes bank, file, 0, size
 	CloseFile file
 	Check "FileSize written", FileSize(name), size
 
-	Local copy$ = folder + "/copy.bin"
+	Local copy:String = folder + "/copy.bin"
 	CopyFile name, copy
 	Check "CopyFile size", FileSize(copy), size
-	Local back% = CreateBank(size)
+	Local back:Int32 = CreateBank(size)
 	file = ReadFile(copy)
 	ReadBytes back, file, 0, size
 	CloseFile file
-	Local same% = True
+	Local same:Int32 = True
 	For i = 0 To size - 1
 		If PeekByte(back, i) <> PeekByte(bank, i) Then same = False : Exit
 	Next
@@ -326,7 +326,7 @@ Function Test_mapped_large:Void()
 	CloseFile file
 
 	; A small file is copied the same way.
-	Local small$ = folder + "/small.bin"
+	Local small:String = folder + "/small.bin"
 	file = WriteFile(small)
 	WriteInt file, $12345678
 	CloseFile file
@@ -336,7 +336,7 @@ Function Test_mapped_large:Void()
 	CloseFile file
 
 	; An empty file is copied as an empty file.
-	Local empty$ = folder + "/empty.bin"
+	Local empty:String = folder + "/empty.bin"
 	CloseFile WriteFile(empty)
 	CopyFile empty, folder + "/empty_copy.bin"
 	Check "CopyFile empty", FileType(folder + "/empty_copy.bin"), 1
@@ -358,12 +358,12 @@ End Function
 
 Function Test_names_1252:Void()
 	Section "files_names_1252"
-	Local folder$ = "suite_tmp_" + Char(233) + Char(8364)
+	Local folder:String = "suite_tmp_" + Char(233) + Char(8364)
 	CreateDir folder
 	Check "CreateDir", FileType(folder), 2
 
-	Local name$ = "caf" + Char(233) + Char($160) + ".txt" ; café plus Š.
-	Local file% = WriteFile(folder + "/" + name)
+	Local name:String = "caf" + Char(233) + Char($160) + ".txt" ; café plus Š.
+	Local file:Int32 = WriteFile(folder + "/" + name)
 	CheckTrue "WriteFile", file <> 0
 	WriteByte file, 42
 	CloseFile file
@@ -371,17 +371,17 @@ Function Test_names_1252:Void()
 	Check "FileSize", FileSize(folder + "/" + name), 1
 
 	; ReadDir gives the name back as it was written.
-	Local found% = 0
-	Local directory% = ReadDir(folder)
+	Local found:Int32 = 0
+	Local directory:Int32 = ReadDir(folder)
 	CheckTrue "ReadDir", directory <> 0
 	While MoreFiles(directory)
-		If NextFile$(directory) = name Then found = found + 1
+		If NextFile(directory) = name Then found = found + 1
 	Wend
 	CloseDir directory
 	Check "NextFile$", found, 1
 
 	; The case of letters outside of ASCII does not matter either, as on Windows: É is é and š is Š.
-	Local other$ = "CAF" + Char(201) + Char($161) + ".TXT"
+	Local other:String = "CAF" + Char(201) + Char($161) + ".TXT"
 	Check "FileType other case", FileType(folder + "/" + other), 1
 	file = ReadFile(folder + "/" + other)
 	CheckTrue "ReadFile other case", file <> 0
@@ -391,19 +391,19 @@ Function Test_names_1252:Void()
 	; CopyFile and CurrentDir$ in such a folder.
 	CopyFile folder + "/" + name, folder + "/" + Char(8364) + ".bin"
 	Check "CopyFile", FileSize(folder + "/" + Char(8364) + ".bin"), 1
-	Local start$ = CurrentDir$()
+	Local start:String = CurrentDir()
 	ChangeDir folder
-	Local here$ = CurrentDir$()
+	Local here:String = CurrentDir()
 	CheckS "CurrentDir$", Left(Right(here, Len(folder) + 1), Len(folder)), folder
 	Check "ChangeDir", FileType(name), 1
 	ChangeDir start
-	CheckS "CurrentDir$ back", CurrentDir$(), start
+	CheckS "CurrentDir$ back", CurrentDir(), start
 
 	; German and French letters in a folder inside the folder and in the name of a file in it: äöüÄÖÜß and âêîôû. On Windows these
 	; broke where the code page of the system is UTF-8 (the option in the region settings), as the bytes of the string went to it as they were.
-	Local letters$ = Char(228) + Char(246) + Char(252) + Char(196) + Char(214) + Char(220) + Char(223)
-	Local accents$ = Char(226) + Char(234) + Char(238) + Char(244) + Char(251)
-	Local inner$ = folder + "/" + letters
+	Local letters:String = Char(228) + Char(246) + Char(252) + Char(196) + Char(214) + Char(220) + Char(223)
+	Local accents:String = Char(226) + Char(234) + Char(238) + Char(244) + Char(251)
+	Local inner:String = folder + "/" + letters
 	CreateDir inner
 	Check "CreateDir letters", FileType(inner), 2
 	file = WriteFile(inner + "/" + accents + ".txt")
@@ -417,19 +417,19 @@ Function Test_names_1252:Void()
 	found = 0
 	directory = ReadDir(inner)
 	While MoreFiles(directory)
-		If NextFile$(directory) = accents + ".txt" Then found = found + 1
+		If NextFile(directory) = accents + ".txt" Then found = found + 1
 	Wend
 	CloseDir directory
 	Check "NextFile$ accents", found, 1
 	ChangeDir inner
-	CheckS "CurrentDir$ letters", Left(Right(CurrentDir$(), Len(letters) + 1), Len(letters)), letters
+	CheckS "CurrentDir$ letters", Left(Right(CurrentDir(), Len(letters) + 1), Len(letters)), letters
 	ChangeDir start
 	DeleteFile inner + "/" + accents + ".txt"
 	DeleteDir inner
 	Check "DeleteDir letters", FileType(inner), 0
 
 	; Names with letters that Windows-1252 doesn't have work too.
-	Local russian$ = folder + "/" + "Жуков 山田.txt"
+	Local russian:String = folder + "/" + "Жуков 山田.txt"
 	file = WriteFile(russian)
 	CheckTrue "WriteFile Cyrillic", file <> 0
 	CloseFile file
@@ -451,10 +451,10 @@ End Function
 Function Test_banks:Void()
 	Section "banks"
 	; A new bank is all zeros.
-	Local bank% = CreateBank(16)
+	Local bank:Int32 = CreateBank(16)
 	CheckTrue "CreateBank", bank <> 0
 	Check "BankSize", BankSize(bank), 16
-	Local i%
+	Local i:Int32
 	For i = 0 To 15
 		Check "zero " + i, PeekByte(bank, i), 0
 	Next
@@ -506,8 +506,8 @@ Function Test_banks:Void()
 	Check "ResizeBank smaller keeps", PeekInt(bank, 0), 12345678
 
 	; CopyBank copies between banks, and inside one bank even if the parts overlap.
-	Local source% = CreateBank(8)
-	Local destination% = CreateBank(8)
+	Local source:Int32 = CreateBank(8)
+	Local destination:Int32 = CreateBank(8)
 	For i = 0 To 7
 		PokeByte source, i, i + 1
 	Next
@@ -524,28 +524,28 @@ Function Test_banks:Void()
 	FreeBank source
 	FreeBank destination
 	FreeBank bank
-	Local bank2% = CreateBank(1)
+	Local bank2:Int32 = CreateBank(1)
 	CheckTrue "Banks can be created after others are freed", BankSize(bank2) = 1
 	FreeBank bank2
 
 	; Empty banks are fine.
-	Local empty% = CreateBank(0)
+	Local empty:Int32 = CreateBank(0)
 	Check "Empty bank", BankSize(empty), 0
 	ResizeBank empty, 4
 	Check "Empty bank can grow", BankSize(empty), 4
 	FreeBank empty
 
 	; Banks go to and from files in pieces.
-	Local path$ = "suite_banks.tmp"
+	Local path:String = "suite_banks.tmp"
 	source = CreateBank(8)
 	For i = 0 To 7
 		PokeByte source, i, 10 + i
 	Next
-	Local file% = WriteFile(path)
+	Local file:Int32 = WriteFile(path)
 	Check "WriteBytes", WriteBytes(source, file, 2, 5), 5
 	CloseFile file
 	Check "WriteBytes size", FileSize(path), 5
-	Local target% = CreateBank(8)
+	Local target:Int32 = CreateBank(8)
 	file = ReadFile(path)
 	Check "ReadBytes", ReadBytes(target, file, 1, 5), 5
 	CloseFile file
@@ -563,7 +563,7 @@ Function Test_banks:Void()
 	; a function that ignores what it gets (the id of the process) is used to see that the call goes through, on every
 	; platform, so that the part makes the same checks everywhere (files_checks.out).
 	Check "CallDLL missing library", CallDLL("suite_no_such_library", "Nothing"), 0
-	Local dll_library$ = "", dll_function$ = ""
+	Local dll_library:String = "", dll_function:String = ""
 	If FileType("C:/Windows/System32/kernel32.dll") = 1
 		dll_library = "kernel32" : dll_function = "GetCurrentProcessId"
 	ElseIf CallDLL("libc.so.6", "getpid") > 0
@@ -576,7 +576,7 @@ Function Test_banks:Void()
 	CheckTrue "CallDLL with banks", CallDLL(dll_library, dll_function, source, target) > 0
 
 	; The first and last valid offsets, which the inline access has to accept.
-	Local edge% = CreateBank(8)
+	Local edge:Int32 = CreateBank(8)
 	PokeInt edge, 4, $0A0B0C0D
 	Check "PokeInt at the end", PeekInt(edge, 4), $0A0B0C0D
 	PokeByte edge, 7, 77
@@ -591,18 +591,18 @@ End Function
 ; --- compress ---
 ; Banks: CompressBank DecompressBank, with every format (0 zlib, 1 LZ4, 2 zstd, 3 brotli): round trips, empty data, parts of banks, and broken or
 ; hostile data, which has to give 0 instead of a bank.
-Function SameBank%(a%, b%)
+Function SameBank:Int32(a:Int32, b:Int32)
 	If BankSize(a) <> BankSize(b) Then Return False
-	Local i%
+	Local i:Int32
 	For i = 0 To BankSize(a) - 1
 		If PeekByte(a, i) <> PeekByte(b, i) Then Return False
 	Next
 	Return True
 End Function
-Function RoundTrip:Void(name$, bank%, format%)
-	Local level%
-	Local packed%
-	Local unpacked%
+Function RoundTrip:Void(name:String, bank:Int32, format:Int32)
+	Local level:Int32
+	Local packed:Int32
+	Local unpacked:Int32
 	For level = 0 To 9
 		packed = CompressBank(bank, 0, -1, level, format)
 		CheckTrue name + " level " + level + " made a bank", packed <> 0
@@ -616,9 +616,9 @@ Function RoundTrip:Void(name$, bank%, format%)
 		FreeBank packed
 	Next
 End Function
-Function RoundTripZstd:Void(name$, bank%, level%)
-	Local packed% = CompressBank(bank, 0, -1, level, 2)
-	Local unpacked% = DecompressBank(packed, 0, -1, 2)
+Function RoundTripZstd:Void(name:String, bank:Int32, level:Int32)
+	Local packed:Int32 = CompressBank(bank, 0, -1, level, 2)
+	Local unpacked:Int32 = DecompressBank(packed, 0, -1, 2)
 	CheckTrue name + " zstd level " + level + " unpacked", unpacked <> 0
 	If unpacked
 		CheckTrue name + " zstd level " + level + " same bytes", SameBank(bank, unpacked)
@@ -626,10 +626,10 @@ Function RoundTripZstd:Void(name$, bank%, level%)
 	EndIf
 	FreeBank packed
 End Function
-Dim zstd_levels_compress%(5)
-Function RoundTripBrotli:Void(name$, bank%, level%)
-	Local packed% = CompressBank(bank, 0, -1, level, 3)
-	Local unpacked% = DecompressBank(packed, 0, -1, 3)
+Dim zstd_levels_compress:Int32(5)
+Function RoundTripBrotli:Void(name:String, bank:Int32, level:Int32)
+	Local packed:Int32 = CompressBank(bank, 0, -1, level, 3)
+	Local unpacked:Int32 = DecompressBank(packed, 0, -1, 3)
 	CheckTrue name + " brotli level " + level + " unpacked", unpacked <> 0
 	If unpacked
 		CheckTrue name + " brotli level " + level + " same bytes", SameBank(bank, unpacked)
@@ -637,9 +637,9 @@ Function RoundTripBrotli:Void(name$, bank%, level%)
 	EndIf
 	FreeBank packed
 End Function
-Function RoundTripLz4:Void(name$, bank%, level%)
-	Local packed% = CompressBank(bank, 0, -1, level, 1)
-	Local unpacked% = DecompressBank(packed, 0, -1, 1)
+Function RoundTripLz4:Void(name:String, bank:Int32, level:Int32)
+	Local packed:Int32 = CompressBank(bank, 0, -1, level, 1)
+	Local unpacked:Int32 = DecompressBank(packed, 0, -1, 1)
 	CheckTrue name + " LZ4 level " + level + " unpacked", unpacked <> 0
 	If unpacked
 		CheckTrue name + " LZ4 level " + level + " same bytes", SameBank(bank, unpacked)
@@ -647,7 +647,7 @@ Function RoundTripLz4:Void(name$, bank%, level%)
 	EndIf
 	FreeBank packed
 End Function
-Dim lz4_levels_compress%(4)
+Dim lz4_levels_compress:Int32(4)
 
 Function Test_compress:Void()
 	Section "banks_compress"
@@ -657,30 +657,30 @@ Function Test_compress:Void()
 
 	; Data that repeats, data with long runs, data that does not compress at all, and short data.
 	SeedRnd 1234
-	Local text% = CreateBank(20000)
-	Local words$ = "the quick brown fox jumps over the lazy dog and the map of the island grows with every tree "
-	Local i%
+	Local text:Int32 = CreateBank(20000)
+	Local words:String = "the quick brown fox jumps over the lazy dog and the map of the island grows with every tree "
+	Local i:Int32
 	For i = 0 To BankSize(text) - 1
 		PokeByte text, i, Asc(Mid(words, (i Mod Len(words)) + 1, 1))
 	Next
-	Local runs% = CreateBank(5000)
+	Local runs:Int32 = CreateBank(5000)
 	For i = 0 To BankSize(runs) - 1
 		PokeByte runs, i, (i / 700) * 3
 	Next
-	Local noise% = CreateBank(3000)
+	Local noise:Int32 = CreateBank(3000)
 	For i = 0 To BankSize(noise) - 1
 		PokeByte noise, i, Rand(0, 255)
 	Next
-	Local pattern% = CreateBank(1000) ; "ab" over and over: the LZ4 decoder copies overlapping matches.
+	Local pattern:Int32 = CreateBank(1000) ; "ab" over and over: the LZ4 decoder copies overlapping matches.
 	For i = 0 To BankSize(pattern) - 1
 		PokeByte pattern, i, 97 + (i And 1)
 	Next
-	Local tiny% = CreateBank(3)
+	Local tiny:Int32 = CreateBank(3)
 	PokeByte tiny, 0, 1
 	PokeByte tiny, 1, 2
 	PokeByte tiny, 2, 3
 
-	Local format%
+	Local format:Int32
 	For format = 0 To 3
 		RoundTrip "text format " + format, text, format
 		RoundTrip "runs format " + format, runs, format
@@ -699,7 +699,7 @@ Function Test_compress:Void()
 	Next
 
 	; brotli takes its own levels too: 0 to 11, where 10 and 11 are its slow, small ones.
-	Local level%
+	Local level:Int32
 	For level = 10 To 11
 		RoundTripBrotli "text", text, level
 		RoundTripBrotli "noise", noise, level
@@ -715,14 +715,14 @@ Function Test_compress:Void()
 		RoundTripLz4 "pattern", pattern, lz4_levels_compress(i)
 	Next
 	; The high compression levels pack smaller than the fast one.
-	Local fast% = CompressBank(text, 0, -1, 1, 1)
-	Local slow% = CompressBank(text, 0, -1, 12, 1)
+	Local fast:Int32 = CompressBank(text, 0, -1, 1, 1)
+	Local slow:Int32 = CompressBank(text, 0, -1, 12, 1)
 	CheckTrue "LZ4 level 12 smaller than level 1", BankSize(slow) < BankSize(fast)
 	FreeBank fast
 	FreeBank slow
 
 	; Data that repeats gets much smaller. The defaults are level 6 and zlib.
-	Local packed% = CompressBank(text)
+	Local packed:Int32 = CompressBank(text)
 	CheckTrue "zlib compresses", BankSize(packed) < BankSize(text) / 10
 	Check "zlib stream after the header", PeekByte(packed, 4), $78
 	FreeBank packed
@@ -738,8 +738,8 @@ Function Test_compress:Void()
 	FreeBank packed
 
 	; An empty bank (or a count of 0) packs to a header and an empty stream, which unpacks to an empty bank.
-	Local empty% = CreateBank(0)
-	Local unpacked%
+	Local empty:Int32 = CreateBank(0)
+	Local unpacked:Int32
 	For format = 0 To 3
 		packed = CompressBank(empty, 0, -1, 6, format)
 		Check "empty format " + format + " size header", PeekInt(packed, 0), 0
@@ -757,12 +757,12 @@ Function Test_compress:Void()
 	; A part of a bank, and a stream in the middle of a bank (like a message with a header of its own).
 	packed = CompressBank(text, 1000, 500)
 	Check "part size header", PeekInt(packed, 0), 500
-	Local message% = CreateBank(BankSize(packed) + 10)
+	Local message:Int32 = CreateBank(BankSize(packed) + 10)
 	CopyBank packed, 0, message, 6, BankSize(packed)
 	unpacked = DecompressBank(message, 6, BankSize(packed))
 	CheckTrue "stream inside a bank", unpacked <> 0
 	Check "stream inside a bank size", BankSize(unpacked), 500
-	Local same% = True
+	Local same:Int32 = True
 	For i = 0 To 499
 		If PeekByte(unpacked, i) <> PeekByte(text, 1000 + i) Then same = False
 	Next
@@ -774,7 +774,7 @@ Function Test_compress:Void()
 	FreeBank packed
 
 	; Broken and hostile data gives 0, for every format.
-	Local size%
+	Local size:Int32
 	For format = 0 To 3
 		packed = CompressBank(text, 0, -1, 6, format)
 		size = BankSize(packed)
@@ -849,7 +849,7 @@ Function Test_compress:Void()
 	; LZ4 blocks with a match that reaches back before the start are refused. A distance of 0 is broken data too, but liblz4 does not refuse it: it
 	; fills that match with zeros, so no old memory comes through. The block follows the end rules of LZ4: the last
 	; five bytes are literals, and the last match starts at least 12 bytes before the end.
-	Local lz% = CreateBank(4 + 17)
+	Local lz:Int32 = CreateBank(4 + 17)
 	PokeInt lz, 0, 17
 	PokeByte lz, 4, $10 ; One literal, then a match of 4.
 	PokeByte lz, 5, 65
@@ -891,12 +891,12 @@ End Function
 
 Function Test_streams:Void()
 	Section "streams"
-	Local folder$ = "suite_tmp_streams"
+	Local folder:String = "suite_tmp_streams"
 	CreateDir folder
-	Local name$ = folder + "/data.bin"
+	Local name:String = folder + "/data.bin"
 
 	; Everything that is written can be read back, in the same order.
-	Local file% = WriteFile(name)
+	Local file:Int32 = WriteFile(name)
 	WriteByte file, 200
 	WriteByte file, -1
 	WriteShort file, 65000
@@ -921,12 +921,12 @@ Function Test_streams:Void()
 	Check "ReadInt negative", ReadInt(file), -42
 	Check "ReadFloat", ReadFloat(file), 3.25
 	Check "ReadFloat negative", ReadFloat(file), -0.5
-	CheckS "ReadString$", ReadString$(file), "Hello"
-	CheckS "ReadString$ empty", ReadString$(file), ""
-	CheckS "ReadLine$", ReadLine$(file), "first line"
-	CheckS "ReadLine$ empty", ReadLine$(file), ""
+	CheckS "ReadString$", ReadString(file), "Hello"
+	CheckS "ReadString$ empty", ReadString(file), ""
+	CheckS "ReadLine$", ReadLine(file), "first line"
+	CheckS "ReadLine$ empty", ReadLine(file), ""
 	CheckFalse "Eof before the last line", Eof(file)
-	CheckS "ReadLine$ last", ReadLine$(file), "last"
+	CheckS "ReadLine$ last", ReadLine(file), "last"
 	CheckTrue "Eof", Eof(file)
 	CloseFile file
 
@@ -960,9 +960,9 @@ Function Test_streams:Void()
 	WriteByte file, Asc("c")
 	CloseFile file
 	file = ReadFile(name)
-	CheckS "unix line", ReadLine$(file), "a"
-	CheckS "windows line", ReadLine$(file), "b"
-	CheckS "line without ending", ReadLine$(file), "c"
+	CheckS "unix line", ReadLine(file), "a"
+	CheckS "windows line", ReadLine(file), "b"
+	CheckS "line without ending", ReadLine(file), "c"
 	CheckTrue "Eof after the last line", Eof(file)
 	CloseFile file
 
@@ -972,15 +972,15 @@ Function Test_streams:Void()
 	CloseFile file
 
 	; CopyStream copies until the source runs out, in pieces of the size that is given.
-	Local source% = WriteFile(name)
-	Local i%
+	Local source:Int32 = WriteFile(name)
+	Local i:Int32
 	For i = 1 To 1000
 		WriteInt source, i
 	Next
 	CloseFile source
-	Local copy$ = folder + "/copy.bin"
+	Local copy:String = folder + "/copy.bin"
 	source = ReadFile(name)
-	Local target% = WriteFile(copy)
+	Local target:Int32 = WriteFile(copy)
 	CopyStream source, target
 	CloseFile source
 	CloseFile target
@@ -1009,18 +1009,18 @@ Function Test_limits:Void()
 	Section "streams_limits"
 	Graphics3D 64, 64, 32, 2
 
-	Local folder$ = "suite_tmp_limits"
+	Local folder:String = "suite_tmp_limits"
 	CreateDir folder
-	Local name$ = folder + "/broken.bin"
+	Local name:String = folder + "/broken.bin"
 
 	; A string of two billion bytes in a file of a few.
-	Local file% = WriteFile(name)
+	Local file:Int32 = WriteFile(name)
 	WriteInt file, $7FFFFFFF
 	WriteByte file, Asc("a")
 	WriteByte file, Asc("b")
 	CloseFile file
 	file = ReadFile(name)
-	Local text$ = ReadString$(file)
+	Local text:String = ReadString(file)
 	CheckS "A length that is too long gives what is there", text, "ab"
 	CheckTrue "That is the end", Eof(file)
 	CloseFile file
@@ -1031,7 +1031,7 @@ Function Test_limits:Void()
 	WriteByte file, Asc("x")
 	CloseFile file
 	file = ReadFile(name)
-	CheckS "A negative length is an empty string", ReadString$(file), ""
+	CheckS "A negative length is an empty string", ReadString(file), ""
 	CloseFile file
 
 	; A model that is only text, and a folder, are not models.

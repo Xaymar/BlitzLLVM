@@ -9,23 +9,23 @@
 Include "check.bb"
 Include "<entity.bb>"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_render_state_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 64, MX% = 42, MY% = 32
+Const W:Int32 = 64, H:Int32 = 64, MX:Int32 = 42, MY:Int32 = 32
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A square facing the camera, size wide and high, at the distance z.
-Function Square%(z#, size#, r%, g%, b%)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Function Square:Int32(z:Float32, size:Float32, r:Int32, g:Int32, b:Int32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -size, -size, 0 : AddVertex s, size, -size, 0 : AddVertex s, size, size, 0 : AddVertex s, -size, size, 0
 	AddTriangle s, 0, 2, 1 : AddTriangle s, 0, 3, 2
 	EntityFX m, 1 ; Not lit.
@@ -35,15 +35,15 @@ Function Square%(z#, size#, r%, g%, b%)
 End Function
 
 ; Checks a pixel against a color, within 2.
-Function Expect:Void(name$, x%, y%, r%, g%, b%)
-	Local rgb% = ReadPixel(x, y, BackBuffer())
+Function Expect:Void(name:String, x:Int32, y:Int32, r:Int32, g:Int32, b:Int32)
+	Local rgb:Int32 = ReadPixel(x, y, BackBuffer())
 	Check name + ", red", (rgb Shr 16) And 255, r, 2
 	Check name + ", green", (rgb Shr 8) And 255, g, 2
 	Check name + ", blue", rgb And 255, b, 2
 End Function
 
-Global wall% = Square(10, 2, 255, 0, 0)
-Global back% = Square(20, 8, 0, 255, 0)
+Global wall:Int32 = Square(10, 2, 255, 0, 0)
+Global back:Int32 = Square(20, 8, 0, 255, 0)
 
 RenderWorld
 Expect "Default: the red wall is in front", W / 2, H / 2, 255, 0, 0
@@ -76,7 +76,7 @@ SetEntityFill wall, BB_FILL_SOLID
 RenderWorld
 Expect "Solid entity", 35, 35, 255, 0, 0
 ; The brush of the surface, which the entity's own wins over.
-Global wire_brush% = CreateBrush()
+Global wire_brush:Int32 = CreateBrush()
 SetBrushFill wire_brush, BB_FILL_WIRE
 PaintSurface GetSurface(wall, 1), wire_brush
 RenderWorld
@@ -130,7 +130,7 @@ SetEntityDepthWrite wall, -1
 SetCameraDepthWrite camera, True
 
 ; The brush of the surface, which the entity's own wins over.
-Global brush% = CreateBrush()
+Global brush:Int32 = CreateBrush()
 SetBrushDepthTest brush, BB_COMPARE_ALWAYS
 PaintSurface GetSurface(back, 1), brush
 EntityColor back, 0, 255, 0
@@ -146,7 +146,7 @@ EntityOrder back, 0
 SetEntityDepthTest back, -1
 
 ; Depth bias: a blue square where the red one is, drawn after it. With the camera's test at less, being as near is not enough.
-Global top% = Square(10, 2, 0, 0, 255)
+Global top:Int32 = Square(10, 2, 0, 0, 255)
 EntityOrder top, -1
 SetEntityDepthTest top, BB_COMPARE_LESS_EQUAL
 RenderWorld

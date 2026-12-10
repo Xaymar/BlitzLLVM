@@ -8,7 +8,7 @@
 ; This needs a window and a GPU, so it is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_lazy_device_pixels: skipped, there is no window."
 	End
 EndIf
@@ -17,12 +17,12 @@ SetEnv "BLITZLLVM_TEST_LAZY_DEVICE", "lazy_device.tmp"
 Graphics 320, 240, 32, 2
 AutoSuspend False ; Other windows of tests that run at the same time must not stop this one.
 
-Local f% = ReadFile("lazy_device.tmp")
+Local f:Int32 = ReadFile("lazy_device.tmp")
 If f = 0 Then RuntimeError "The result was not written."
-Local made% = Int32(ReadLine$(f))
-Local opened% = Int32(ReadLine$(f))
-Local shown% = Int32(ReadLine$(f))
-Local kept% = Int32(ReadLine$(f))
+Local made:Int32 = Int32(ReadLine(f))
+Local opened:Int32 = Int32(ReadLine(f))
+Local shown:Int32 = Int32(ReadLine(f))
+Local kept:Int32 = Int32(ReadLine(f))
 CloseFile f
 DeleteFile "lazy_device.tmp"
 
@@ -45,10 +45,10 @@ Graphics 320, 240, 64, 2
 AutoSuspend False
 f = ReadFile("lazy_device2.tmp")
 If f = 0 Then RuntimeError "The second result was not written."
-made = Int32(ReadLine$(f))
-opened = Int32(ReadLine$(f))
-shown = Int32(ReadLine$(f))
-kept = Int32(ReadLine$(f))
+made = Int32(ReadLine(f))
+opened = Int32(ReadLine(f))
+shown = Int32(ReadLine(f))
+kept = Int32(ReadLine(f))
 CloseFile f
 DeleteFile "lazy_device2.tmp"
 Check "Device made again without a window", made, 1

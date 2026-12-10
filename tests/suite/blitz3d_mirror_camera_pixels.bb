@@ -8,7 +8,7 @@
 ; It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_mirror_camera_pixels: skipped, there is no window."
 	End
 EndIf
@@ -16,21 +16,21 @@ EndIf
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Function R%(x%, y%)
+Function R:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G%(x%, y%)
+Function G:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 PositionEntity camera, 0, 0, -10
 CameraClsColor camera, 10, 10, 10
-Local mirror% = CreateMirror()
+Local mirror:Int32 = CreateMirror()
 PositionEntity mirror, 0, -1.5, 0
 
 ; Above the mirror: shown again below it.
-Local cube% = CreateCube()
+Local cube:Int32 = CreateCube()
 EntityFX cube, 1
 EntityColor cube, 255, 0, 0
 RenderWorld
@@ -47,7 +47,7 @@ PositionEntity cube, 0, 0, 0
 ; What the mirror shows is not in the depth of the world: a thing below the mirror and far away is drawn over the picture
 ; of a thing near the camera.
 PositionEntity cube, 0, 0, -5
-Local far% = CreateCube()
+Local far:Int32 = CreateCube()
 EntityFX far, 1
 EntityColor far, 0, 255, 0
 ScaleEntity far, 4, 4, 4

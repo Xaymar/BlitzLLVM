@@ -9,35 +9,35 @@
 ; of gadget N, pX:Y puts the mouse there, mN presses a button, kN presses a key.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_canvas_pixels: skipped, there is no window."
 	End
 EndIf
 
-Global folder$ = "suite_tmp_canvas"
+Global folder:String = "suite_tmp_canvas"
 CreateDir folder
 SetEnv "BLITZLLVM_TEST_WINDOW_SHOTS", folder
 Graphics 320, 240, 32, 2
 SetBuffer BackBuffer()
 AutoSuspend False
 
-Const RED% = $FF0000, GREEN% = $00FF00, BLUE% = $0000FF, WHITE% = $FFFFFF, BLACK% = 0
+Const RED:Int32 = $FF0000, GREEN:Int32 = $00FF00, BLUE:Int32 = $0000FF, WHITE:Int32 = $FFFFFF, BLACK:Int32 = 0
 
 ; The picture of a window as the runtime saved it when the window was drawn last, for Px.
-Global shot% = 0
-Function Show:Void(win%)
+Global shot:Int32 = 0
+Function Show:Void(win:Int32)
 	If shot Then FreeImage shot
 	shot = LoadImage(folder + "/window_" + QueryObject(win, 1) + ".bmp")
 	If shot = 0 Then RuntimeError "The picture of the window was not saved."
 End Function
 
-Function Px%(x%, y%)
+Function Px:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, ImageBuffer(shot)) And $FFFFFF
 End Function
 
 ; Lets the windows tell what happened to them, and draws what changed.
 Function Pump:Void()
-	Local i%
+	Local i:Int32
 	For i = 1 To 3
 		PeekEvent()
 		Delay 20
@@ -45,15 +45,15 @@ Function Pump:Void()
 End Function
 
 ; Two windows with a canvas each, next to each other on the desktop.
-Local a% = CreateWindow("A", 20, 20, 400, 300, 0, 0)
-Local ca% = CreateCanvas(10, 10, 100, 80, a)
-Local b% = CreateWindow("B", 440, 20, 200, 150, 0, 0)
-Local cb% = CreateCanvas(10, 10, 100, 80, b)
+Local a:Int32 = CreateWindow("A", 20, 20, 400, 300, 0, 0)
+Local ca:Int32 = CreateCanvas(10, 10, 100, 80, a)
+Local b:Int32 = CreateWindow("B", 440, 20, 200, 150, 0, 0)
+Local cb:Int32 = CreateCanvas(10, 10, 100, 80, b)
 CheckTrue "Two windows of the computer", QueryObject(a, 1) <> QueryObject(b, 1)
 Pump()
 
 ; The buffer of a canvas is the same every time it is asked for.
-Local cab% = CanvasBuffer(ca)
+Local cab:Int32 = CanvasBuffer(ca)
 CheckTrue "CanvasBuffer", cab <> 0
 Check "CanvasBuffer keeps its handle", CanvasBuffer(ca), cab
 
@@ -92,7 +92,7 @@ Origin 0, 0
 ; Flip shows the window of Graphics and has nothing to do with canvases: what was drawn to one stays unseen until FlipCanvas.
 Rect 0, 0, 100, 80, 1
 SetBuffer BackBuffer()
-Local i%
+Local i:Int32
 For i = 1 To 3
 	Flip 0
 Next

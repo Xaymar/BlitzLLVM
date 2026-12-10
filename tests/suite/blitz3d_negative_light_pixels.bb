@@ -8,25 +8,25 @@
 ; Graphics3D AmbientLight CreateLight LightColor EntityFX ReadPixel64 GraphicsDepth.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_negative_light_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; Depth 32 (8 bits) shows black, and depth 64 keeps what the lights add up to: the ambient light 0.5 and the light -1.0 give -0.5 for white.
-Function TryDepth:Void(depth%)
-	Local name$ = "Depth " + depth + ": "
+Function TryDepth:Void(depth:Int32)
+	Local name:String = "Depth " + depth + ": "
 	Local r:Float16, g:Float16, b:Float16, a:Float16
 	Graphics3D 64, 64, depth, 2
 	SetBuffer BackBuffer()
 	Check name + "GraphicsDepth", GraphicsDepth(), depth
 	AmbientLight 128, 128, 128
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
-	Local light% = CreateLight(1)
+	Local light:Int32 = CreateLight(1)
 	LightColor light, -255, -255, -255
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityColor cube, 255, 255, 255
 	RenderWorld
 	ReadPixel64 32, 32, BackBuffer(), r, g, b, a

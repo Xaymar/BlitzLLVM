@@ -8,7 +8,7 @@
 ; the cooldown (BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS) is over between them. This needs a window and a GPU, so it is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_device_lost_files_pixels: skipped, there is no window."
 	End
 EndIf
@@ -18,12 +18,12 @@ SetEnv "BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS", "0"
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Const SIZE% = 8
+Const SIZE:Int32 = 8
 
-Function Fill:Void(buffer%, seed%)
+Function Fill:Void(buffer:Int32, seed:Int32)
 	LockBuffer buffer
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			WritePixelFast x, y, $FF000000 Or (((x * 28 + seed) And 255) Shl 16) Or (((y * 28 + seed * 3) And 255) Shl 8) Or ((x + y) * 9 + 40), buffer
@@ -32,10 +32,10 @@ Function Fill:Void(buffer%, seed%)
 	UnlockBuffer buffer
 End Function
 
-Function Hash%(buffer%)
-	Local h% = 0
-	Local y%
-	Local x%
+Function Hash:Int32(buffer:Int32)
+	Local h:Int32 = 0
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			h = (h * 31 + (ReadPixel(x, y, buffer) And $FFFFFF)) And $7FFFFFFF
@@ -44,9 +44,9 @@ Function Hash%(buffer%)
 	Return h
 End Function
 
-Function LoseDevice%()
+Function LoseDevice:Int32()
 	; Flip until GraphicsLost says that the device was lost.
-	Local i%
+	Local i:Int32
 	For i = 1 To 3
 		Flip
 		If GraphicsLost() Then Return True
@@ -54,14 +54,14 @@ Function LoseDevice%()
 	Return False
 End Function
 
-Global source% = CreateTexture(SIZE, SIZE, 1)
+Global source:Int32 = CreateTexture(SIZE, SIZE, 1)
 Fill TextureBuffer(source), 10
-Global hash_source% = Hash(TextureBuffer(source))
+Global hash_source:Int32 = Hash(TextureBuffer(source))
 SaveBuffer TextureBuffer(source), "suite_tmp_lost_a.bmp"
 SaveBuffer TextureBuffer(source), "suite_tmp_lost_b.bmp"
 
-Global kept% = LoadTexture("suite_tmp_lost_a.bmp", 1)
-Global gone% = LoadTexture("suite_tmp_lost_b.bmp", 1)
+Global kept:Int32 = LoadTexture("suite_tmp_lost_a.bmp", 1)
+Global gone:Int32 = LoadTexture("suite_tmp_lost_b.bmp", 1)
 Check "The loaded texture has the file", Hash(TextureBuffer(kept)), hash_source
 
 ; 1st loss: the file is read again.
@@ -72,7 +72,7 @@ Check "Read again from the file", Hash(TextureBuffer(kept)), hash_source
 
 ; Written to, the texture has what was written (and no longer what the file has).
 Fill TextureBuffer(kept), 77
-Global hash_written% = Hash(TextureBuffer(kept))
+Global hash_written:Int32 = Hash(TextureBuffer(kept))
 CheckTrue "The write changed the texture", hash_written <> hash_source
 CheckTrue "2nd loss", LoseDevice()
 Check "Written texture after the 2nd loss", Hash(TextureBuffer(kept)), hash_written

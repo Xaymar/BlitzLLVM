@@ -9,8 +9,8 @@ Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
 
-Local mesh% = CreateMesh()
-Local surf% = CreateSurface(mesh)
+Local mesh:Int32 = CreateMesh()
+Local surf:Int32 = CreateSurface(mesh)
 AddVertex surf, 0, 0, 0
 AddVertex surf, 1, 0, 0
 AddVertex surf, 0, 1, 0
@@ -19,8 +19,8 @@ VertexNormal surf, 1, 0, 0, -1
 
 Check "No shapes", CountBlendShapes(surf), 0
 Check "FindBlendShape without shapes", FindBlendShape(surf, "smile"), -1
-Local smile% = AddBlendShape(surf, "Smile")
-Local frown% = AddBlendShape(surf, "frown")
+Local smile:Int32 = AddBlendShape(surf, "Smile")
+Local frown:Int32 = AddBlendShape(surf, "frown")
 Check "First shape", smile, 0
 Check "Second shape", frown, 1
 Check "AddBlendShape of a name it has gives that shape", AddBlendShape(surf, "SMILE"), 0
@@ -74,8 +74,8 @@ SetBlendShapeVertex surf, smile, 1, 1, 6, 0
 Check "Changing a shape that is mixed in", VertexY(surf, 1), 6
 
 ; A copy shares the shapes and has its own weights.
-Local copy% = CopyEntity(mesh)
-Local csurf% = GetSurface(copy, 1)
+Local copy:Int32 = CopyEntity(mesh)
+Local csurf:Int32 = GetSurface(copy, 1)
 Check "The copy starts with the weight", GetBlendShapeWeight(copy, "smile"), 1
 Check "The copy starts mixed", VertexY(csurf, 1), 6
 SetBlendShapeWeight copy, "smile", 0
@@ -96,11 +96,11 @@ AddVertex surf, 0, 0, 0
 AddVertex surf, 1, 0, 0
 AddVertex surf, 0, 1, 0
 AddTriangle surf, 0, 1, 2
-Local up% = AddBlendShape(surf, "up")
+Local up:Int32 = AddBlendShape(surf, "up")
 SetBlendShapeVertex surf, up, 0, 0, 0, 10
 SetBlendShapeWeight mesh, "up", 1
 UpdateWorld
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 RenderWorld
 Check "Mixed by RenderWorld", VertexZ(surf, 0), 10
 ClearSurface surf
@@ -108,13 +108,13 @@ Check "ClearSurface drops the shapes", CountBlendShapes(surf), 0
 FreeEntity mesh
 
 ; SetAnimKey with its weight key keys the weights of the blend shapes, which AddAnimSeq makes an animation of.
-Local keyed% = CreateMesh()
+Local keyed:Int32 = CreateMesh()
 surf = CreateSurface(keyed)
 AddVertex surf, 0, 0, 0
 AddVertex surf, 1, 0, 0
 AddVertex surf, 0, 1, 0
 AddTriangle surf, 0, 1, 2
-Local open% = AddBlendShape(surf, "open")
+Local open:Int32 = AddBlendShape(surf, "open")
 SetBlendShapeVertex surf, open, 2, 0, 5, 0
 SetBlendShapeWeight keyed, "open", 0
 SetAnimKey keyed, 0, False, False, False, True
@@ -142,29 +142,29 @@ Check "Second sequence at its end", GetBlendShapeWeight(keyed, "open"), 0.4
 FreeEntity keyed
 
 ; A skinned model: the shapes move the bind pose, and the bones move what they made. The bone moves its vertex 10 along x.
-Function WriteVertex:Void(file%, x#, y#, z#)
+Function WriteVertex:Void(file:Int32, x:Float32, y:Float32, z:Float32)
 	WriteFloat file, x : WriteFloat file, y : WriteFloat file, z
 End Function
 
-Function BeginChunk%(file%, tag$)
-	Local i%
+Function BeginChunk:Int32(file:Int32, tag:String)
+	Local i:Int32
 	For i = 1 To 4
-		WriteByte file, Asc(Mid$(tag, i, 1))
+		WriteByte file, Asc(Mid(tag, i, 1))
 	Next
-	Local at% = FilePos(file)
+	Local at:Int32 = FilePos(file)
 	WriteInt file, 0
 	Return at
 End Function
 
-Function EndChunk:Void(file%, at%)
-	Local here% = FilePos(file)
+Function EndChunk:Void(file:Int32, at:Int32)
+	Local here:Int32 = FilePos(file)
 	SeekFile file, at
 	WriteInt file, here - at - 4
 	SeekFile file, here
 End Function
 
-Function BeginNode%(file%, name$)
-	Local at% = BeginChunk(file, "NODE")
+Function BeginNode:Int32(file:Int32, name:String)
+	Local at:Int32 = BeginChunk(file, "NODE")
 	WriteByte file, Asc(name) : WriteByte file, 0
 	WriteVertex file, 0, 0, 0
 	WriteVertex file, 1, 1, 1
@@ -172,22 +172,22 @@ Function BeginNode%(file%, name$)
 	Return at
 End Function
 
-Local folder$ = "suite_tmp_blend_shapes"
+Local folder:String = "suite_tmp_blend_shapes"
 CreateDir folder
-Local name$ = folder + "/skinned.b3d"
-Local file% = WriteFile(name)
-Local top% = BeginChunk(file, "BB3D")
+Local name:String = folder + "/skinned.b3d"
+Local file:Int32 = WriteFile(name)
+Local top:Int32 = BeginChunk(file, "BB3D")
 WriteInt file, 1
-Local root% = BeginNode(file, "m")
-Local chunk% = BeginChunk(file, "MESH")
+Local root:Int32 = BeginNode(file, "m")
+Local chunk:Int32 = BeginChunk(file, "MESH")
 WriteInt file, -1
-Local vrts% = BeginChunk(file, "VRTS")
+Local vrts:Int32 = BeginChunk(file, "VRTS")
 WriteInt file, 0 : WriteInt file, 0 : WriteInt file, 0
 WriteVertex file, 1, 0, 0
 WriteVertex file, 0, 1, 0
 WriteVertex file, 0, 0, 1
 EndChunk file, vrts
-Local tris% = BeginChunk(file, "TRIS")
+Local tris:Int32 = BeginChunk(file, "TRIS")
 WriteInt file, -1
 WriteInt file, 0 : WriteInt file, 1 : WriteInt file, 2
 EndChunk file, tris
@@ -195,7 +195,7 @@ EndChunk file, chunk
 chunk = BeginChunk(file, "ANIM")
 WriteInt file, 0 : WriteInt file, 1 : WriteFloat file, 1
 EndChunk file, chunk
-Local node% = BeginNode(file, "b")
+Local node:Int32 = BeginNode(file, "b")
 chunk = BeginChunk(file, "BONE")
 WriteInt file, 0 : WriteFloat file, 1
 EndChunk file, chunk
@@ -208,10 +208,10 @@ EndChunk file, root
 EndChunk file, top
 CloseFile file
 
-Local model% = LoadAnimMesh(name)
+Local model:Int32 = LoadAnimMesh(name)
 CheckTrue "LoadAnimMesh of the skinned fixture", model <> 0
 surf = GetSurface(model, 1)
-Local lift% = AddBlendShape(surf, "lift")
+Local lift:Int32 = AddBlendShape(surf, "lift")
 SetBlendShapeVertex surf, lift, 0, 1, 2, 0
 SetBlendShapeWeight model, "lift", 1
 Check "Before posing the shape moves the vertex", VertexY(surf, 0), 2
@@ -227,8 +227,8 @@ UpdateWorld
 Check "Posed again y", VertexY(surf, 0), 0.5
 Check "A vertex no shape moves stays", VertexZ(surf, 2), 1
 
-Local twin% = CopyEntity(model)
-Local tsurf% = GetSurface(twin, 1)
+Local twin:Int32 = CopyEntity(model)
+Local tsurf:Int32 = GetSurface(twin, 1)
 SetBlendShapeWeight twin, "lift", 1
 SetAnimTime twin, 0
 Check "A skinned copy mixes its own weight", VertexY(tsurf, 0), 2

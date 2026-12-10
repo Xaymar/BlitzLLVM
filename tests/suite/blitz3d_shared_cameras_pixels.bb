@@ -9,22 +9,22 @@
 ; It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_shared_cameras_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 160, H% = 120
+Const W:Int32 = 160, H:Int32 = 120
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 AmbientLight 40, 40, 40
 
 ; Two eyes a little apart, on the left and the right half of the buffer.
-Local left_eye% = CreateCamera()
+Local left_eye:Int32 = CreateCamera()
 CameraViewport left_eye, 0, 0, W / 2, H
 CameraClsColor left_eye, 20, 20, 60
 PositionEntity left_eye, -0.2, 1, -8
-Local right_eye% = CreateCamera()
+Local right_eye:Int32 = CreateCamera()
 CameraViewport right_eye, W / 2, 0, W / 2, H
 CameraClsColor right_eye, 60, 20, 20
 PositionEntity right_eye, 0.2, 1, -8
@@ -37,13 +37,13 @@ CameraFogMode right_eye, 2
 CameraFogRange right_eye, 2, 14
 CameraFogColor right_eye, 0, 90, 0
 
-Local light% = CreateLight(2)
+Local light:Int32 = CreateLight(2)
 PositionEntity light, 2, 4, -3
 LightRange light, 10
 
 ; Solid things, shared by both cameras.
-Local i%
-Local cube%
+Local i:Int32
+Local cube:Int32
 For i = 0 To 11
 	cube = CreateCube()
 	PositionEntity cube, (i Mod 4) * 2.5 - 3.75, (i / 4) * 2 - 1, (i Mod 3) * 3
@@ -51,32 +51,32 @@ For i = 0 To 11
 	EntityColor cube, 60 + i * 15, 200 - i * 10, 120
 	EntityShininess cube, 0.6
 Next
-Local ground% = CreatePlane(4)
+Local ground:Int32 = CreatePlane(4)
 PositionEntity ground, 0, -2.5, 0
 EntityColor ground, 100, 160, 100
 
 ; Things that each camera draws for itself.
-Local sprite% = CreateSprite()
+Local sprite:Int32 = CreateSprite()
 PositionEntity sprite, 0.5, 2.5, 1
 SpriteViewMode sprite, 1
 EntityColor sprite, 255, 200, 0
-Local glass% = CreateSphere(12)
+Local glass:Int32 = CreateSphere(12)
 PositionEntity glass, -1, 0.5, -3
 EntityAlpha glass, 0.5
 EntityColor glass, 80, 80, 255
-Local faded% = CreateCylinder(12)
+Local faded:Int32 = CreateCylinder(12)
 PositionEntity faded, 2, 0, 4
 EntityAutoFade faded, 9, 13
 
 ; The picture of each camera on its own.
-Dim alone%(W - 1, H - 1)
+Dim alone:Int32(W - 1, H - 1)
 ClsColor 0, 0, 0 : Cls
 RenderCamera left_eye
 RenderCamera right_eye
-Local tris_alone% = TrisRendered()
+Local tris_alone:Int32 = TrisRendered()
 LockBuffer BackBuffer()
-Local y%
-Local x%
+Local y:Int32
+Local x:Int32
 For y = 0 To H - 1
 	For x = 0 To W - 1
 		alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
@@ -89,13 +89,13 @@ Flip
 Cls
 RenderWorld
 Check "Both cameras draw as many triangles as on their own", TrisRendered(), tris_alone, 0
-Local different% = 0
-Local worst% = 0
+Local different:Int32 = 0
+Local worst:Int32 = 0
 LockBuffer BackBuffer()
-Local pixel%
-Local d%
-Local shift%
-Local c%
+Local pixel:Int32
+Local d:Int32
+Local shift:Int32
+Local c:Int32
 For y = 0 To H - 1
 	For x = 0 To W - 1
 		pixel = ReadPixelFast(x, y) And $FFFFFF

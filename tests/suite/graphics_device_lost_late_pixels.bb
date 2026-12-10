@@ -8,7 +8,7 @@
 ; BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE the loss is only noticed after the 3rd Flip.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_device_lost_late_pixels: skipped, there is no window."
 	End
 EndIf
@@ -18,12 +18,12 @@ SetEnv "BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE", "1"
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Const SIZE% = 8
+Const SIZE:Int32 = 8
 
-Function Fill:Void(buffer%, seed%)
+Function Fill:Void(buffer:Int32, seed:Int32)
 	LockBuffer buffer
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			WritePixelFast x, y, $FF000000 Or (((x * 28 + seed) And 255) Shl 16) Or (((y * 28 + seed * 3) And 255) Shl 8) Or ((x + y) * 9 + 40), buffer
@@ -32,10 +32,10 @@ Function Fill:Void(buffer%, seed%)
 	UnlockBuffer buffer
 End Function
 
-Function Hash%(buffer%)
-	Local h% = 0
-	Local y%
-	Local x%
+Function Hash:Int32(buffer:Int32)
+	Local h:Int32 = 0
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			h = (h * 31 + (ReadPixel(x, y, buffer) And $FFFFFF)) And $7FFFFFFF
@@ -44,9 +44,9 @@ Function Hash%(buffer%)
 	Return h
 End Function
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Global cube% = CreateCube()
+Global cube:Int32 = CreateCube()
 EntityFX cube, 1
 PositionEntity cube, 0, 0, 3
 
@@ -55,9 +55,9 @@ Flip
 Flip
 
 ; The device is lost now, and the program does not know. All of it has to go on without an error.
-Global tex% = CreateTexture(SIZE, SIZE, 1)
+Global tex:Int32 = CreateTexture(SIZE, SIZE, 1)
 Fill TextureBuffer(tex), 11
-Global img% = CreateImage(SIZE, SIZE)
+Global img:Int32 = CreateImage(SIZE, SIZE)
 Fill ImageBuffer(img), 22
 EntityTexture cube, tex
 Cls
@@ -66,8 +66,8 @@ DrawBlock img, 3, 4
 Color 10, 200, 30
 Rect 40, 40, 30, 30, 1
 Text 5, 60, "lost"
-Local tri% = CreateMesh()
-Local sf% = CreateSurface(tri)
+Local tri:Int32 = CreateMesh()
+Local sf:Int32 = CreateSurface(tri)
 AddVertex sf, 0, 0, 0 : AddVertex sf, 1, 0, 0 : AddVertex sf, 0, 1, 0
 AddTriangle sf, 0, 1, 2
 UpdateNormals tri
@@ -78,7 +78,7 @@ Flip
 CheckTrue "GraphicsLost says that the device was lost", GraphicsLost()
 CheckFalse "GraphicsLost says it once", GraphicsLost()
 Fill TextureBuffer(tex), 11
-Local want% = Hash(TextureBuffer(tex))
+Local want:Int32 = Hash(TextureBuffer(tex))
 Check "A texture made while the device was lost", Hash(TextureBuffer(tex)), want
 Check "An image made while the device was lost", ReadPixel(2, 2, ImageBuffer(img)) And $FF0000, ((2 * 28 + 22) And 255) Shl 16
 

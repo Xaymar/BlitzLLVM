@@ -11,11 +11,11 @@ Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
 
-Local model% = LoadAnimMesh("models/gltf_morph.gltf")
+Local model:Int32 = LoadAnimMesh("models/gltf_morph.gltf")
 CheckTrue "LoadAnimMesh", model <> 0
-Local face% = FindChild(model, "face")
+Local face:Int32 = FindChild(model, "face")
 CheckTrue "The node with the mesh", face <> 0
-Local s% = GetSurface(face, 1)
+Local s:Int32 = GetSurface(face, 1)
 Check "Two shapes", CountBlendShapes(s), 2
 CheckS "First is named by targetNames", BlendShapeName(s, 0), "lift"
 CheckS "Second is named by targetNames", BlendShapeName(s, 1), "wide"
@@ -39,8 +39,8 @@ UpdateWorld
 CheckTrue "Playing moves the weights", GetBlendShapeWeight(face, "lift") < 0.1
 
 ; A copy plays its own weights.
-Local twin% = CopyEntity(model)
-Local tface% = FindChild(twin, "face")
+Local twin:Int32 = CopyEntity(model)
+Local tface:Int32 = FindChild(twin, "face")
 SetAnimTime twin, 60
 SetAnimTime model, 0
 Check "The copy has its own weights", GetBlendShapeWeight(tface, "lift"), 1
@@ -66,7 +66,7 @@ Check "The first sequence keeps its last key", GetBlendShapeWeight(face, "lift")
 FreeEntity model
 
 ; LoadMesh keeps the shapes in the one mesh, with the weights of the node.
-Local flat% = LoadMesh("models/gltf_morph.gltf")
+Local flat:Int32 = LoadMesh("models/gltf_morph.gltf")
 CheckTrue "LoadMesh", flat <> 0
 s = GetSurface(flat, 1)
 Check "LoadMesh keeps the shapes", CountBlendShapes(s), 2

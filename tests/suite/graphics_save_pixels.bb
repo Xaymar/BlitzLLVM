@@ -7,7 +7,7 @@
 ; BMP, PNG, JPEG, WebP, JPEG XL and TGA files, their settings, and the metadata that says which program made the file.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_save_pixels: skipped, there is no window."
 	End
 EndIf
@@ -17,14 +17,14 @@ SetBuffer BackBuffer()
 
 ; The files this test makes have a name of their own, because the release and debug runs of it can be at the same time.
 SeedRnd MilliSecs()
-Local unique$ = "suite_save_" + Rand(1, 1000000000) + "_"
+Local unique:String = "suite_save_" + Rand(1, 1000000000) + "_"
 
-Const W% = 96, H% = 64
+Const W:Int32 = 96, H:Int32 = 64
 
 ; What is drawn: a gradient, shapes and a flat area, so that both smooth and sharp parts have to be written.
 Function Draw:Void()
 	Cls
-	Local y%
+	Local y:Int32
 	For y = 0 To H - 1
 		Color y * 4, 255 - y * 4, (y * 9) Mod 256
 		Line 0, y, W - 1, y
@@ -38,10 +38,10 @@ Function Draw:Void()
 End Function
 
 ; The file as bytes.
-Function FileBank%(name$)
-	Local size% = FileSize(name)
-	Local bank% = CreateBank(size)
-	Local f% = ReadFile(name)
+Function FileBank:Int32(name:String)
+	Local size:Int32 = FileSize(name)
+	Local bank:Int32 = CreateBank(size)
+	Local f:Int32 = ReadFile(name)
 	If f <> 0 Then
 		ReadBytes bank, f, 0, size
 		CloseFile f
@@ -50,14 +50,14 @@ Function FileBank%(name$)
 End Function
 
 ; Whether the text is somewhere in the file.
-Function Contains%(name$, text$)
-	Local bank% = FileBank(name)
-	Local n% = BankSize(bank)
-	Local t% = Len(text)
-	Local found% = False
-	Local i%
-	Local ok%
-	Local k%
+Function Contains:Int32(name:String, text:String)
+	Local bank:Int32 = FileBank(name)
+	Local n:Int32 = BankSize(bank)
+	Local t:Int32 = Len(text)
+	Local found:Int32 = False
+	Local i:Int32
+	Local ok:Int32
+	Local k:Int32
 	For i = 0 To n - t
 		If PeekByte(bank, i) = Asc(Left(text, 1)) Then
 			ok = True
@@ -72,10 +72,10 @@ Function Contains%(name$, text$)
 End Function
 
 ; The offset of a two byte marker (FF xx) in a JPEG file, or -1.
-Function Marker%(name$, kind%)
-	Local bank% = FileBank(name)
-	Local at% = -1
-	Local i%
+Function Marker:Int32(name:String, kind:Int32)
+	Local bank:Int32 = FileBank(name)
+	Local at:Int32 = -1
+	Local i:Int32
 	For i = 0 To BankSize(bank) - 2
 		If PeekByte(bank, i) = $FF And PeekByte(bank, i + 1) = kind Then at = i : Exit
 	Next
@@ -84,29 +84,29 @@ Function Marker%(name$, kind%)
 End Function
 
 ; The sampling factors of the first component of a JPEG file: 17 (1x1), 33 (2x1) or 34 (2x2).
-Function Sampling%(name$)
-	Local bank% = FileBank(name)
-	Local at% = -1
-	Local i%
+Function Sampling:Int32(name:String)
+	Local bank:Int32 = FileBank(name)
+	Local at:Int32 = -1
+	Local i:Int32
 	For i = 0 To BankSize(bank) - 2
 		If PeekByte(bank, i) = $FF And (PeekByte(bank, i + 1) = $C0 Or PeekByte(bank, i + 1) = $C2) Then at = i : Exit
 	Next
-	Local result% = 0
+	Local result:Int32 = 0
 	If at >= 0 Then result = PeekByte(bank, at + 11)
 	FreeBank bank
 	Return result
 End Function
 
 ; How far the picture in a file is from the front buffer, in the average of a color channel over a grid of pixels.
-Function Error#(name$)
-	Local img% = LoadImage(name)
+Function Error:Float32(name:String)
+	Local img:Int32 = LoadImage(name)
 	If img = 0 Then Return 1000
-	Local total# = 0
-	Local count% = 0
-	Local y%
-	Local x%
-	Local a%
-	Local b%
+	Local total:Float32 = 0
+	Local count:Int32 = 0
+	Local y:Int32
+	Local x:Int32
+	Local a:Int32
+	Local b:Int32
 	For y = 0 To H - 1 Step 3
 		For x = 0 To W - 1 Step 3
 			a = ReadPixel(x, y, ImageBuffer(img))
@@ -123,7 +123,7 @@ Draw
 Flip 2
 
 ; Every format: the call works, the file is made, and it holds the picture (exactly for what has no loss).
-Dim names$(6)
+Dim names:String(6)
 names(0) = unique + "a.bmp"
 names(1) = unique + "a.png"
 names(2) = unique + "a.tga"
@@ -131,7 +131,7 @@ names(3) = unique + "b.webp"
 names(4) = unique + "b.jxl"
 names(5) = unique + "b.jpg"
 names(6) = unique + "c.jpeg"
-Local i%
+Local i:Int32
 For i = 0 To 6
 	Check "SaveBuffer " + names(i), SaveBuffer(FrontBuffer(), names(i)), 1
 	CheckTrue "The file of " + names(i), FileSize(names(i)) > 100
@@ -196,7 +196,7 @@ CheckTrue "A bare setting is on", Marker(unique + "x.jpg", $C2) >= 0
 Check "AVIF is not written", SaveBuffer(FrontBuffer(), unique + "n.avif"), 0
 CheckFalse "No AVIF file is left", FileSize(unique + "n.avif") > 0
 Check "Other extension", SaveBuffer(FrontBuffer(), unique + "o.dat"), 1
-Local bank% = FileBank(unique + "o.dat")
+Local bank:Int32 = FileBank(unique + "o.dat")
 Check "An unknown extension is a BMP", PeekByte(bank, 0) * 256 + PeekByte(bank, 1), Asc("B") * 256 + Asc("M")
 FreeBank bank
 Check "No extension", SaveBuffer(FrontBuffer(), unique + "noext"), 1
@@ -204,7 +204,7 @@ Check "A folder that does not exist", SaveBuffer(FrontBuffer(), unique + "nodir/
 Check "A bad buffer", SaveBuffer(0, unique + "z.png"), 0
 
 ; SaveImage and SaveTexture.
-Local img% = CreateImage(W, H)
+Local img:Int32 = CreateImage(W, H)
 CopyRect 0, 0, W, H, 0, 0, FrontBuffer(), ImageBuffer(img)
 Check "SaveImage as PNG", SaveImage(img, unique + "i.png"), 1
 Check "SaveImage frame 0", SaveImage(img, unique + "i2.png", 0), 1
@@ -213,7 +213,7 @@ Check "SaveImage has no loss in PNG", Error(unique + "i.png"), 0
 Check "SaveImage frame that does not exist", SaveImage(img, unique + "i3.png", 5), 0
 Check "SaveImage JPEG", Error(unique + "i.jpg"), 5, 5
 Check "SaveImage the same as SaveBuffer", FileSize(unique + "i.png"), FileSize(unique + "a.png"), 200
-Local tex% = CreateTexture(W, H)
+Local tex:Int32 = CreateTexture(W, H)
 CopyRect 0, 0, W, H, 0, 0, FrontBuffer(), TextureBuffer(tex)
 Check "SaveTexture as PNG", SaveTexture(tex, unique + "t.png"), 1
 Check "SaveTexture with settings", SaveTexture(tex, unique + "t.webp", 0, "lossless=1"), 1
@@ -222,28 +222,28 @@ Check "SaveTexture has no loss in lossless WebP", Error(unique + "t.webp"), 0
 Check "SaveTexture frame that does not exist", SaveTexture(tex, unique + "t2.png", 3), 0
 
 ; A picture with see-through pixels (a 32 bit TGA made here, as a picture can only get its alpha from a file) keeps them.
-Local f% = WriteFile(unique + "alpha.tga")
+Local f:Int32 = WriteFile(unique + "alpha.tga")
 WriteByte f, 0 : WriteByte f, 0 : WriteByte f, 2
 WriteShort f, 0 : WriteShort f, 0 : WriteByte f, 0
 WriteShort f, 0 : WriteShort f, 0 : WriteShort f, 16 : WriteShort f, 16
 WriteByte f, 32 : WriteByte f, 40
-Local y%
-Local x%
+Local y:Int32
+Local x:Int32
 For y = 0 To 15
 	For x = 0 To 15
 		WriteByte f, 0 : WriteByte f, 100 : WriteByte f, 200 : WriteByte f, 16 * x + 8 ; B, G, R, A
 	Next
 Next
 CloseFile f
-Local src% = LoadImage(unique + "alpha.tga")
+Local src:Int32 = LoadImage(unique + "alpha.tga")
 CheckTrue "The image with alpha loads", src <> 0
 Check "The alpha of the image", ReadPixel(0, 0, ImageBuffer(src)) Shr 24 And 255, 8
-Dim out$(3)
+Dim out:String(3)
 out(0) = unique + "alpha_out.png"
 out(1) = unique + "alpha_out.tga"
 out(2) = unique + "alpha_out.bmp"
 out(3) = unique + "alpha_out.webp"
-Local copy%
+Local copy:Int32
 For i = 0 To 3
 	Check "SaveImage with alpha " + out(i), SaveImage(src, out(i), 0, "lossless=1"), 1
 	copy = LoadImage(out(i))
@@ -264,18 +264,18 @@ CheckTrue "A JPEG of a picture with alpha loads", LoadImage(unique + "alpha.jpg"
 Check "SaveBuffer for the metadata", SaveBuffer(FrontBuffer(), unique + "m1.png"), 1
 CheckTrue "The default title in a PNG", Contains(unique + "m1.png", "Generated by BlitzLLVM")
 AppTitle "Save Test"
-Dim exts$(3)
+Dim exts:String(3)
 exts(0) = "png" : exts(1) = "jpg" : exts(2) = "webp" : exts(3) = "jxl"
-Local ext$
-Local name$
-Local name2$
+Local ext:String
+Local name:String
+Local name2:String
 For i = 0 To 3
-	ext$ = exts(i)
-	name$ = unique + "m2." + ext
+	ext = exts(i)
+	name = unique + "m2." + ext
 	Check "SaveBuffer " + ext + " with a title", SaveBuffer(FrontBuffer(), name), 1
 	CheckTrue "The title of AppTitle is in " + ext, Contains(name, "Generated by Save Test")
 	CheckFalse "The default title is gone from " + ext, Contains(name, "BlitzLLVM")
-	name2$ = unique + "m3." + ext
+	name2 = unique + "m3." + ext
 	SaveBuffer FrontBuffer(), name2, "metadata=0"
 	CheckFalse "No metadata in " + ext, Contains(name2, "Generated by")
 Next
@@ -289,10 +289,10 @@ CheckTrue "A JPEG XL has the Exif box", Contains(unique + "m2.jxl", "Exif")
 Check "Pictures with metadata load", Error(unique + "m2.png"), 0
 
 ; Clean up what was made.
-Local dir% = ReadDir(".")
-Local file$
+Local dir:Int32 = ReadDir(".")
+Local file:String
 Repeat
-	file$ = NextFile$(dir)
+	file = NextFile(dir)
 	If file = "" Then Exit
 	If Left(file, Len(unique)) = unique Then DeleteFile file
 Forever

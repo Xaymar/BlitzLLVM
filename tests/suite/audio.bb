@@ -11,12 +11,12 @@ Include "check.bb"
 Include "<audio.bb>"
 
 ; A short sound is made here, a 440 Hz tone of a tenth of a second as a WAV file.
-Local folder$ = "suite_tmp_audio"
+Local folder:String = "suite_tmp_audio"
 CreateDir folder
-Local name$ = folder + "/tone.wav"
-Local rate% = 22050
-Local samples% = rate / 10
-Local file% = WriteFile(name)
+Local name:String = folder + "/tone.wav"
+Local rate:Int32 = 22050
+Local samples:Int32 = rate / 10
+Local file:Int32 = WriteFile(name)
 WriteByte file, Asc("R") : WriteByte file, Asc("I") : WriteByte file, Asc("F") : WriteByte file, Asc("F")
 WriteInt file, 36 + samples * 2
 WriteByte file, Asc("W") : WriteByte file, Asc("A") : WriteByte file, Asc("V") : WriteByte file, Asc("E")
@@ -30,17 +30,17 @@ WriteShort file, 2
 WriteShort file, 16
 WriteByte file, Asc("d") : WriteByte file, Asc("a") : WriteByte file, Asc("t") : WriteByte file, Asc("a")
 WriteInt file, samples * 2
-Local i%
+Local i:Int32
 For i = 0 To samples - 1
 	WriteShort file, Sin(Float32(i) * 360.0 * 440.0 / rate) * 8000
 Next
 CloseFile file
 
 ; Loading
-Local sound% = LoadSound(name)
+Local sound:Int32 = LoadSound(name)
 CheckTrue "LoadSound", sound <> 0
 Check "LoadSound missing", LoadSound(folder + "/missing.wav"), 0
-Local sound3d% = Load3DSound(name)
+Local sound3d:Int32 = Load3DSound(name)
 CheckTrue "Load3DSound", sound3d <> 0
 Check "Load3DSound missing", Load3DSound(folder + "/missing.wav"), 0
 CheckTrue "Sounds are different", sound <> sound3d
@@ -58,7 +58,7 @@ SoundPan sound, 1
 suite_checks = suite_checks + 7
 
 ; The 0 of a sound that failed to load does nothing, in every build. PlaySound gives no channel for it.
-Local bad% = LoadSound(folder + "/missing.wav")
+Local bad:Int32 = LoadSound(folder + "/missing.wav")
 LoopSound bad
 SoundPitch bad, 44100
 SoundVolume bad, 0.5
@@ -68,7 +68,7 @@ FreeSound bad
 suite_checks = suite_checks + 1
 
 ; Playing gives a channel, 0 if there is no sound device.
-Local channel% = PlaySound(sound)
+Local channel:Int32 = PlaySound(sound)
 If channel <> 0 Then
 	CheckTrue "ChannelPlaying", ChannelPlaying(channel)
 	ChannelVolume channel, 0.25
@@ -94,7 +94,7 @@ EndIf
 
 ; Music plays like a sound, from any file. A file that is not there gives no channel, and neither does a CD that is not there.
 Check "PlayMusic missing", PlayMusic(folder + "/missing.wav"), 0
-Local music% = PlayMusic(name)
+Local music:Int32 = PlayMusic(name)
 If music <> 0
 	CheckTrue "PlayMusic plays", ChannelPlaying(music)
 	StopChannel music
@@ -166,7 +166,7 @@ SpeedOfSound 1500
 Check "SpeedOfSound", GetSpeedOfSound(), 1500
 ; A fade starts from where the value is and ends at the new one.
 ListenerDoppler 1.5, 400
-Local fading# = GetListenerDoppler()
+Local fading:Float32 = GetListenerDoppler()
 CheckTrue "ListenerDoppler fades", fading >= 0.5 And fading < 1.5
 SpeedOfSound 340, 400
 Delay 600
@@ -236,9 +236,9 @@ Check "GetChannelRangeFar without a channel", GetChannelRangeFar(0), 0
 ; Buses (BlitzLLVM). Bus 0 is the master bus, which everything plays on until it is moved. Buses feed other buses, and work without a
 ; sound device too: only what plays on them is silent then.
 Check "GetAudioBusVolume of master", GetAudioBusVolume(0), 1
-Local world% = CreateAudioBus()
+Local world:Int32 = CreateAudioBus()
 CheckTrue "CreateAudioBus", world > 0
-Local cave% = CreateAudioBus(world)
+Local cave:Int32 = CreateAudioBus(world)
 CheckTrue "CreateAudioBus with a parent", cave > 0 And cave <> world
 Check "GetAudioBusParent", GetAudioBusParent(cave), world
 Check "GetAudioBusParent of a new bus", GetAudioBusParent(world), 0
@@ -248,12 +248,12 @@ Check "AudioBusVolume", GetAudioBusVolume(cave), 0.5
 AudioBusVolume cave, 2
 Check "AudioBusVolume above 1", GetAudioBusVolume(cave), 2
 AudioBusVolume world, 0, 400
-fading# = GetAudioBusVolume(world)
+fading = GetAudioBusVolume(world)
 CheckTrue "AudioBusVolume fades", fading > 0 And fading <= 1
 Delay 600
 Check "AudioBusVolume faded", GetAudioBusVolume(world), 0
 AudioBusVolume world, 1
-Local other% = CreateAudioBus()
+Local other:Int32 = CreateAudioBus()
 AudioBusParent cave, other
 Check "AudioBusParent", GetAudioBusParent(cave), other
 AudioBusParent cave, world
@@ -261,7 +261,7 @@ AudioBusParent cave, world
 FreeAudioBus world
 Check "FreeAudioBus moves the children", GetAudioBusParent(cave), 0
 FreeAudioBus 0
-Local again% = CreateAudioBus()
+Local again:Int32 = CreateAudioBus()
 CheckTrue "CreateAudioBus reuses a freed handle", again > 0
 
 SoundBus sound, cave
@@ -310,7 +310,7 @@ SoundBus sound, 0
 ; Audio scenes (BlitzLLVM) hold bus volumes and listener settings, and set only what they hold when applied.
 world = CreateAudioBus()
 music = CreateAudioBus()
-Local paused% = CreateAudioScene()
+Local paused:Int32 = CreateAudioScene()
 CheckTrue "CreateAudioScene", paused > 0
 AudioSceneVolume paused, world, 0.25
 AudioSceneListener paused, BB_LISTENER_DOPPLER, 0
@@ -320,7 +320,7 @@ Check "ApplyAudioScene sets a bus", GetAudioBusVolume(world), 0.25
 Check "ApplyAudioScene sets the listener", GetListenerDoppler(), 0
 Check "ApplyAudioScene leaves the rest", GetAudioBusVolume(music), 0.75
 ; Capture and apply gives back every value.
-Local normal% = CreateAudioScene()
+Local normal:Int32 = CreateAudioScene()
 AudioBusVolume world, 1
 ListenerDoppler 1
 SpeedOfSound 500
@@ -328,7 +328,7 @@ CaptureAudioScene normal
 ApplyAudioScene paused
 SpeedOfSound 340
 ApplyAudioScene normal, 300
-fading# = GetAudioBusVolume(world)
+fading = GetAudioBusVolume(world)
 CheckTrue "ApplyAudioScene fades", fading >= 0.25 And fading < 1
 Delay 500
 Check "CaptureAudioScene bus", GetAudioBusVolume(world), 1
@@ -351,7 +351,7 @@ Check "BlendAudioScene with the default of a bus", GetAudioBusVolume(world), 0.6
 Check "BlendAudioScene with the default of the other", GetAudioBusVolume(music), 0.75
 Check "BlendAudioScene with the default of the listener", GetListenerDoppler(), 0.5
 ; Copy, clear, and a freed bus drops out of every scene.
-Local copy% = CopyAudioScene(paused)
+Local copy:Int32 = CopyAudioScene(paused)
 ClearAudioScene copy, world
 AudioBusVolume world, 1
 ApplyAudioScene copy
@@ -376,55 +376,55 @@ FreeAudioBus music
 
 ; Effects (BlitzLLVM) sit in the chain of a bus. Their parameters start at the defaults of their type and can be set and faded.
 world = CreateAudioBus()
-Local lowpass% = AddAudioEffect(world, BB_EFFECT_LOWPASS)
+Local lowpass:Int32 = AddAudioEffect(world, BB_EFFECT_LOWPASS)
 CheckTrue "AddAudioEffect", lowpass <> 0
 Check "AddAudioEffect frequency", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 20000
 Check "AddAudioEffect mix", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_MIX), 1
-Local echo% = AddAudioEffect(world, BB_EFFECT_ECHO, 0)
+Local echo:Int32 = AddAudioEffect(world, BB_EFFECT_ECHO, 0)
 Check "AddAudioEffect echo delay", GetAudioEffectParam(echo, BB_EFFECTPARAM_DELAY), 0.3
 Check "AddAudioEffect echo mix", GetAudioEffectParam(echo, BB_EFFECTPARAM_MIX), 0.5
-Local reverb% = AddAudioEffect(BB_MASTER_BUS, BB_EFFECT_REVERB)
+Local reverb:Int32 = AddAudioEffect(BB_MASTER_BUS, BB_EFFECT_REVERB)
 CheckTrue "AddAudioEffect handles", lowpass <> echo And echo <> reverb And lowpass <> world
 Check "AddAudioEffect reverb mix", GetAudioEffectParam(reverb, BB_EFFECTPARAM_MIX), 0.3
 Check "AddAudioEffect reverb width", GetAudioEffectParam(reverb, BB_EFFECTPARAM_WIDTH), 1
 AudioEffectParam lowpass, BB_EFFECTPARAM_FREQUENCY, 800
 Check "AudioEffectParam", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 800
 AudioEffectParam lowpass, BB_EFFECTPARAM_FREQUENCY, 20000, 300
-fading# = GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY)
+fading = GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY)
 CheckTrue "AudioEffectParam fades", fading >= 800 And fading < 20000
 Delay 400
 Check "AudioEffectParam faded", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 20000
 AudioEffectBypass echo, True
 AudioEffectBypass echo, False
 ; Every type, with the parameters it has.
-Local kind%
-Local effect%
+Local kind:Int32
+Local effect:Int32
 For kind = BB_EFFECT_LOWPASS To BB_EFFECT_LOFI
 	effect = AddAudioEffect(world, kind)
 	CheckTrue "AddAudioEffect type " + kind, effect <> 0
 	FreeAudioEffect effect
 Next
-Local compressor% = AddAudioEffect(world, BB_EFFECT_COMPRESSOR)
+Local compressor:Int32 = AddAudioEffect(world, BB_EFFECT_COMPRESSOR)
 Check "Compressor threshold", GetAudioEffectParam(compressor, BB_EFFECTPARAM_THRESHOLD), -12
 Check "Compressor ratio", GetAudioEffectParam(compressor, BB_EFFECTPARAM_RATIO), 4
 Check "Compressor attack", GetAudioEffectParam(compressor, BB_EFFECTPARAM_ATTACK), 0.01
 Check "Compressor release", GetAudioEffectParam(compressor, BB_EFFECTPARAM_RELEASE), 0.2
-Local limiter% = AddAudioEffect(world, BB_EFFECT_LIMITER)
+Local limiter:Int32 = AddAudioEffect(world, BB_EFFECT_LIMITER)
 Check "Limiter ceiling", GetAudioEffectParam(limiter, BB_EFFECTPARAM_CEILING), -0.3
-Local lofi% = AddAudioEffect(world, BB_EFFECT_LOFI)
+Local lofi:Int32 = AddAudioEffect(world, BB_EFFECT_LOFI)
 Check "Lo-fi rate", GetAudioEffectParam(lofi, BB_EFFECTPARAM_RATE), 8000
 Check "Lo-fi bits", GetAudioEffectParam(lofi, BB_EFFECTPARAM_BITS), 8
 FreeAudioEffect compressor
 FreeAudioEffect limiter
 FreeAudioEffect lofi
 ; Scenes hold parameters and the bypass of bus effects.
-Local under% = CreateAudioScene()
+Local under:Int32 = CreateAudioScene()
 AudioSceneParam under, lowpass, BB_EFFECTPARAM_FREQUENCY, 500
 AudioSceneBypass under, echo, True
 ApplyAudioScene under
 Check "AudioSceneParam", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 500
 Check "ApplyAudioScene leaves other parameters", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_RESONANCE), 0.707107
-Local captured% = CreateAudioScene()
+Local captured:Int32 = CreateAudioScene()
 AudioEffectParam lowpass, BB_EFFECTPARAM_FREQUENCY, 1000
 CaptureAudioScene captured
 AudioEffectParam lowpass, BB_EFFECTPARAM_FREQUENCY, 3000
@@ -432,7 +432,7 @@ AudioEffectParam echo, BB_EFFECTPARAM_FEEDBACK, 0.8
 ApplyAudioScene captured
 Check "CaptureAudioScene effect parameter", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 1000
 Check "CaptureAudioScene other effect", GetAudioEffectParam(echo, BB_EFFECTPARAM_FEEDBACK), 0.4
-Local empty% = CreateAudioScene()
+Local empty:Int32 = CreateAudioScene()
 BlendAudioScene under, empty, 0.5
 Check "BlendAudioScene with the default of an effect", GetAudioEffectParam(lowpass, BB_EFFECTPARAM_FREQUENCY), 10250
 ClearAudioScene under, lowpass
@@ -452,15 +452,15 @@ FreeAudioEffect 0
 ; Effects on channels (BlitzLLVM) take the same commands as effects on buses. Without a sound device there is no channel, and an effect
 ; on none still takes its commands, which then change nothing, like the commands of a channel that ended.
 channel = PlaySound(sound)
-Local wall% = AddChannelEffect(channel, BB_EFFECT_LOWPASS)
+Local wall:Int32 = AddChannelEffect(channel, BB_EFFECT_LOWPASS)
 CheckTrue "AddChannelEffect", wall >= 65536
 Check "AddChannelEffect frequency", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 20000
 AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 800
 Check "AudioEffectParam on a channel effect", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 800
 AudioEffectBypass wall, True
-Local front% = AddChannelEffect(channel, BB_EFFECT_PEAK, 0)
+Local front:Int32 = AddChannelEffect(channel, BB_EFFECT_PEAK, 0)
 CheckTrue "AddChannelEffect handles", front <> wall
-Local held% = CreateAudioScene()
+Local held:Int32 = CreateAudioScene()
 CaptureAudioScene held
 AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 900
 ApplyAudioScene held

@@ -6,15 +6,15 @@
 ; runtime behaves, GetEnv$ and SetEnv still work on the real environment. This test runs without BLITZLLVM_TEST_LIVE_ENV.
 Include "check.bb"
 
-Const GAME$ = "startup game"
-Const PORT% = 40613
+Const GAME:String = "startup game"
+Const PORT:Int32 = 40613
 
-SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str$(PORT)
-CheckS "SetEnv is seen by GetEnv$", GetEnv$("BLITZLLVM_TEST_NETGAME_PORT"), Str$(PORT)
+SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str(PORT)
+CheckS "SetEnv is seen by GetEnv$", GetEnv("BLITZLLVM_TEST_NETGAME_PORT"), Str(PORT)
 Check "HostNetGame", HostNetGame(GAME), 2
 
 ; The host listens on the port from the start of the program (the default one), not on the one that was set afterwards.
-Local stream% = OpenTCPStream("127.0.0.1", PORT)
+Local stream:Int32 = OpenTCPStream("127.0.0.1", PORT)
 CheckFalse "The changed port is not listened on", stream <> 0
 If stream <> 0 Then CloseTCPStream stream
 stream = OpenTCPStream("127.0.0.1", 40500)

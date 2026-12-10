@@ -11,7 +11,7 @@
 ; CreateTexture TextureBuffer TextureFilter.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_pixels: skipped, there is no window."
 	End
 EndIf
@@ -20,20 +20,20 @@ Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
 ; The red, green and blue of a pixel, one at a time.
-Function R%(x%, y%)
+Function R:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G%(x%, y%)
+Function G:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B%(x%, y%)
+Function B:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 PositionEntity camera, 0, 0, -5
 CameraClsColor camera, 10, 20, 30
-Local cube% = CreateCube()
+Local cube:Int32 = CreateCube()
 EntityFX cube, 1
 EntityColor cube, 255, 0, 0
 
@@ -91,14 +91,14 @@ EntityBlend cube, 1
 EntityFX cube, 0
 EntityColor cube, 255, 255, 255
 AmbientLight 0, 0, 0
-Local light% = CreateLight()
+Local light:Int32 = CreateLight()
 RotateEntity light, 0, 0, 0
 LightColor light, 255, 255, 255
 RenderWorld
-Local facing% = R(80, 60)
+Local facing:Int32 = R(80, 60)
 RotateEntity light, 0, 90, 0
 RenderWorld
-Local sideways% = R(80, 60)
+Local sideways:Int32 = R(80, 60)
 CheckTrue "A light changes the brightness (" + facing + " against " + sideways + ")", facing <> sideways
 AmbientLight 255, 255, 255
 LightColor light, 0, 0, 0
@@ -123,7 +123,7 @@ RenderWorld
 Check "Without fog", B(80, 60), 0, 3
 
 ; Orders: what is in front is drawn over, whatever the distance.
-Local back% = CreateCube()
+Local back:Int32 = CreateCube()
 EntityFX back, 1
 EntityColor back, 0, 0, 255
 PositionEntity back, 0, 0, -3
@@ -136,7 +136,7 @@ EntityOrder back, 0
 FreeEntity back
 
 ; Textures and painting
-Local texture% = CreateTexture(2, 2, 1 + 4096)
+Local texture:Int32 = CreateTexture(2, 2, 1 + 4096)
 SetBuffer TextureBuffer(texture)
 Color 0, 255, 0
 Rect 0, 0, 2, 2, True
@@ -148,7 +148,7 @@ Check "EntityTexture", G(80, 60), 255, 6
 Check "EntityTexture red", R(80, 60), 0, 6
 EntityTexture cube, 0
 ; A brush replaces everything about how the entity looks, so it says that it is fullbright too.
-Local brush% = CreateBrush(0, 0, 255)
+Local brush:Int32 = CreateBrush(0, 0, 255)
 BrushFX brush, 1
 PaintEntity cube, brush
 RenderWorld
@@ -157,7 +157,7 @@ FreeBrush brush
 
 ; RotateTexture turns the coordinates around their origin, so a quarter turn puts a different quarter of the picture
 ; in the same place, and a full turn puts it back.
-Local quarters% = CreateTexture(2, 2, 1 + 4096)
+Local quarters:Int32 = CreateTexture(2, 2, 1 + 4096)
 SetBuffer TextureBuffer(quarters)
 Color 255, 0, 0
 Plot 0, 0
@@ -170,10 +170,10 @@ Plot 1, 1
 SetBuffer BackBuffer()
 EntityTexture cube, quarters
 RenderWorld
-Local quarter0% = ReadPixel(88, 52, BackBuffer()) And $FFFFFF
+Local quarter0:Int32 = ReadPixel(88, 52, BackBuffer()) And $FFFFFF
 RotateTexture quarters, 90
 RenderWorld
-Local quarter1% = ReadPixel(88, 52, BackBuffer()) And $FFFFFF
+Local quarter1:Int32 = ReadPixel(88, 52, BackBuffer()) And $FFFFFF
 CheckTrue "RotateTexture 90 shows another quarter (" + Hex(quarter0) + " " + Hex(quarter1) + ")", quarter0 <> quarter1
 RotateTexture quarters, 360
 RenderWorld
@@ -182,18 +182,18 @@ FreeTexture quarters
 EntityTexture cube, 0
 
 ; More layers of textures change what is there: twice the multiplication of the first texture and the second.
-Local base_tex% = CreateTexture(2, 2, 1 + 4096)
+Local base_tex:Int32 = CreateTexture(2, 2, 1 + 4096)
 SetBuffer TextureBuffer(base_tex)
 Color 100, 100, 100
 Rect 0, 0, 2, 2, True
 SetBuffer BackBuffer()
-Local detail_tex% = CreateTexture(2, 2, 1 + 4096)
+Local detail_tex:Int32 = CreateTexture(2, 2, 1 + 4096)
 SetBuffer TextureBuffer(detail_tex)
 Color 128, 128, 128
 Rect 0, 0, 2, 2, True
 SetBuffer BackBuffer()
 TextureBlend detail_tex, 5
-Local layered% = CreateCube()
+Local layered:Int32 = CreateCube()
 EntityFX layered, 1
 EntityTexture layered, base_tex
 RenderWorld
@@ -211,7 +211,7 @@ HideEntity cube
 
 ; Copies and sprites show.
 FreeEntity cube
-Local sprite% = CreateSprite()
+Local sprite:Int32 = CreateSprite()
 EntityFX sprite, 1
 EntityColor sprite, 255, 255, 0
 ScaleSprite sprite, 1, 1
@@ -226,19 +226,19 @@ FreeEntity sprite
 
 ; A model can have a solid surface and a see-through one, like a tree has a trunk and leaves. What is solid still hides
 ; what is behind it, even if the see-through part of the same model is drawn later.
-Local mixed% = CreateMesh()
-Local solid% = CreateSurface(mixed)
-Local v0% = AddVertex(solid, -2, -2, 0) : Local v1% = AddVertex(solid, -2, 2, 0) : Local v2% = AddVertex(solid, 2, 2, 0) : Local v3% = AddVertex(solid, 2, -2, 0)
+Local mixed:Int32 = CreateMesh()
+Local solid:Int32 = CreateSurface(mixed)
+Local v0:Int32 = AddVertex(solid, -2, -2, 0) : Local v1:Int32 = AddVertex(solid, -2, 2, 0) : Local v2:Int32 = AddVertex(solid, 2, 2, 0) : Local v3:Int32 = AddVertex(solid, 2, -2, 0)
 AddTriangle solid, v0, v1, v2
 AddTriangle solid, v0, v2, v3
-Local glass% = CreateSurface(mixed)
-Local g0% = AddVertex(glass, -2, -2, 2) : Local g1% = AddVertex(glass, -2, 2, 2) : Local g2% = AddVertex(glass, 2, 2, 2) : Local g3% = AddVertex(glass, 2, -2, 2)
+Local glass:Int32 = CreateSurface(mixed)
+Local g0:Int32 = AddVertex(glass, -2, -2, 2) : Local g1:Int32 = AddVertex(glass, -2, 2, 2) : Local g2:Int32 = AddVertex(glass, 2, 2, 2) : Local g3:Int32 = AddVertex(glass, 2, -2, 2)
 AddTriangle glass, g0, g1, g2
 AddTriangle glass, g0, g2, g3
-Local solid_brush% = CreateBrush(0, 0, 255)
+Local solid_brush:Int32 = CreateBrush(0, 0, 255)
 BrushFX solid_brush, 1
 PaintSurface solid, solid_brush
-Local glass_brush% = CreateBrush(255, 0, 0)
+Local glass_brush:Int32 = CreateBrush(255, 0, 0)
 BrushFX glass_brush, 1
 BrushAlpha glass_brush, 0.5
 PaintSurface glass, glass_brush
@@ -282,7 +282,7 @@ Wireframe False
 
 ; CaptureWorld remembers where things are, and RenderWorld with a tween draws them between there and where they are.
 HideEntity cube
-Local mover% = CreateCube()
+Local mover:Int32 = CreateCube()
 EntityFX mover, 1
 EntityColor mover, 255, 0, 0
 CaptureWorld
@@ -302,7 +302,7 @@ Check "RenderWorld without a tween is where it is", R(112, 60), 255, 3
 FreeEntity mover
 
 ; HandleSprite moves where a sprite hangs from: the middle of it is 0, 0, and 1 is half of the sprite.
-Local held% = CreateSprite()
+Local held:Int32 = CreateSprite()
 EntityFX held, 1
 EntityColor held, 255, 255, 0
 ScaleSprite held, 1, 1
@@ -323,10 +323,10 @@ FreeEntity cube
 
 ; A quad that faces the camera, which covers the pixels from 48 to 112 across and 28 to 92 down. The pixels at 55, 35 and
 ; at 75, 45 are inside its first triangle.
-Function Quad%()
-	Local quad% = CreateMesh()
-	Local quad_surface% = CreateSurface(quad)
-	Local v0% = AddVertex(quad_surface, -2, -2, 0) : Local v1% = AddVertex(quad_surface, -2, 2, 0) : Local v2% = AddVertex(quad_surface, 2, 2, 0) : Local v3% = AddVertex(quad_surface, 2, -2, 0)
+Function Quad:Int32()
+	Local quad:Int32 = CreateMesh()
+	Local quad_surface:Int32 = CreateSurface(quad)
+	Local v0:Int32 = AddVertex(quad_surface, -2, -2, 0) : Local v1:Int32 = AddVertex(quad_surface, -2, 2, 0) : Local v2:Int32 = AddVertex(quad_surface, 2, 2, 0) : Local v3:Int32 = AddVertex(quad_surface, 2, -2, 0)
 	AddTriangle quad_surface, v0, v1, v2
 	AddTriangle quad_surface, v0, v2, v3
 	Return quad
@@ -334,18 +334,18 @@ End Function
 
 ; A texture that is freed while something is drawn with it, still draws.
 CameraClsColor camera, 10, 20, 30
-Local kept_cube% = CreateCube()
+Local kept_cube:Int32 = CreateCube()
 EntityFX kept_cube, 1
-Local kept_texture% = CreateTexture(2, 2, 1 + 4096)
+Local kept_texture:Int32 = CreateTexture(2, 2, 1 + 4096)
 SetBuffer TextureBuffer(kept_texture)
 Color 0, 255, 0
 Rect 0, 0, 2, 2, True
 SetBuffer BackBuffer()
 EntityTexture kept_cube, kept_texture
-Local kept_brush% = CreateBrush()
+Local kept_brush:Int32 = CreateBrush()
 BrushFX kept_brush, 1
 BrushTexture kept_brush, kept_texture
-Local kept_other% = CreateCube()
+Local kept_other:Int32 = CreateCube()
 PositionEntity kept_other, 0, 0, 0
 HideEntity kept_other
 FreeTexture kept_texture
@@ -363,9 +363,9 @@ FreeEntity kept_other
 FreeBrush kept_brush
 
 ; The colors of vertices count only with the vertex color flag.
-Local colored% = Quad()
-Local colored_surface% = GetSurface(colored, 1)
-Local i%
+Local colored:Int32 = Quad()
+Local colored_surface:Int32 = GetSurface(colored, 1)
+Local i:Int32
 For i = 0 To 3
 	VertexColor colored_surface, i, 255, 0, 0
 Next
@@ -381,7 +381,7 @@ Check "With the flag the color of the vertices is used: red", R(80, 60), 255, 6
 Check "With the flag the color of the vertices is used: blue", B(80, 60), 0, 6
 ; A brush says it too.
 EntityFX colored, 0
-Local vertex_brush% = CreateBrush()
+Local vertex_brush:Int32 = CreateBrush()
 BrushFX vertex_brush, 1 + 16
 PaintMesh colored, vertex_brush
 RenderWorld
@@ -395,8 +395,8 @@ FreeBrush vertex_brush
 FreeEntity colored
 
 ; Flat shading gives a triangle the shade of its first vertex, where smooth shading goes from one corner to the others.
-Local shaded% = Quad()
-Local shaded_surface% = GetSurface(shaded, 1)
+Local shaded:Int32 = Quad()
+Local shaded_surface:Int32 = GetSurface(shaded, 1)
 VertexNormal shaded_surface, 0, 0, 0, -1
 VertexNormal shaded_surface, 1, 0.8, 0, -0.6
 VertexNormal shaded_surface, 2, -0.8, 0, -0.6
@@ -406,8 +406,8 @@ light = CreateLight()
 LightColor light, 255, 255, 255
 EntityFX shaded, 16
 RenderWorld
-Local smooth_near% = R(55, 35)
-Local smooth_far% = R(75, 45)
+Local smooth_near:Int32 = R(55, 35)
+Local smooth_far:Int32 = R(75, 45)
 CheckTrue "Smooth shading changes across a triangle (" + smooth_near + " and " + smooth_far + ")", Abs(smooth_near - smooth_far) > 8
 EntityFX shaded, 4 + 16
 RenderWorld
@@ -418,7 +418,7 @@ FreeEntity shaded
 AmbientLight 255, 255, 255
 
 ; Fog does not touch what has no fog.
-Local fogged% = CreateCube()
+Local fogged:Int32 = CreateCube()
 EntityFX fogged, 1
 EntityColor fogged, 255, 0, 0
 CameraFogMode camera, 1
@@ -444,7 +444,7 @@ CameraFogMode camera, 0
 FreeEntity fogged
 
 ; The frames of a texture are drawn on separately and used separately.
-Local frame_texture% = CreateTexture(2, 2, 1 + 4096, 2)
+Local frame_texture:Int32 = CreateTexture(2, 2, 1 + 4096, 2)
 SetBuffer TextureBuffer(frame_texture, 0)
 Color 255, 0, 0
 Rect 0, 0, 2, 2, True
@@ -452,7 +452,7 @@ SetBuffer TextureBuffer(frame_texture, 1)
 Color 0, 0, 255
 Rect 0, 0, 2, 2, True
 SetBuffer BackBuffer()
-Local framed% = CreateCube()
+Local framed:Int32 = CreateCube()
 EntityFX framed, 1
 EntityTexture framed, frame_texture, 0
 RenderWorld
@@ -467,7 +467,7 @@ FreeTexture frame_texture
 
 ; Textures get color from the default filter, which is back after Graphics3D even if the filters were cleared. A picture
 ; without alpha that is asked for with only alpha is white where it is not see-through, unless the filter adds color.
-Local file% = WriteFile("suite_filter.bmp")
+Local file:Int32 = WriteFile("suite_filter.bmp")
 WriteByte file, 66 : WriteByte file, 77
 WriteInt file, 70
 WriteInt file, 0
@@ -479,8 +479,8 @@ WriteInt file, 0
 WriteInt file, 16
 WriteInt file, 2835 : WriteInt file, 2835
 WriteInt file, 0 : WriteInt file, 0
-Local row%
-Local column%
+Local row:Int32
+Local column:Int32
 For row = 1 To 2
 	For column = 1 To 2
 		WriteByte file, 0 : WriteByte file, 0 : WriteByte file, 255
@@ -490,13 +490,13 @@ Next
 CloseFile file
 
 CameraClsColor camera, 0, 0, 0
-Function FilterGreen%()
-	Local cube% = CreateCube()
+Function FilterGreen:Int32()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
-	Local texture% = LoadTexture("suite_filter.bmp", 2)
+	Local texture:Int32 = LoadTexture("suite_filter.bmp", 2)
 	EntityTexture cube, texture
 	RenderWorld
-	Local green% = G(80, 60)
+	Local green:Int32 = G(80, 60)
 	FreeEntity cube
 	FreeTexture texture
 	Return green

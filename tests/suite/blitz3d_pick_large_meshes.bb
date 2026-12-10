@@ -12,14 +12,14 @@ SetBuffer BackBuffer()
 
 ; Two spheres of radius 1 on the x axis, with 32 segments each (about 2000 polygons). The lines are not on the axis, as a line through
 ; an edge of two polygons can be a miss to one and a hit to the other.
-Local a% = CreateSphere(32)
+Local a:Int32 = CreateSphere(32)
 PositionEntity a, 10, 0, 0
 EntityPickMode a, 2
-Local b% = CreateSphere(32)
+Local b:Int32 = CreateSphere(32)
 PositionEntity b, 20, 0, 0
 EntityPickMode b, 2
 
-Function Along%(x#)
+Function Along:Int32(x:Float32)
 	Return LinePick(x, 0.1, 0.07, 40, 0, 0)
 End Function
 
@@ -61,7 +61,7 @@ Check "Pickable again", Along(0), a
 
 ; EntityPick and EntityVisible.
 Check "Nothing between them", EntityVisible(a, b), 1
-Local c% = CreateSphere(32)
+Local c:Int32 = CreateSphere(32)
 PositionEntity c, 15, 0.1, 0.07
 EntityPickMode c, 2, True
 CheckFalse "A sphere between them", EntityVisible(a, b)

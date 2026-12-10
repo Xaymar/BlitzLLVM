@@ -8,39 +8,39 @@
 ; blends along the edge. Dither has to reach those: with it on, some of them differ from the picture without it by one step, the
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_antialias_dither_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const SIZE% = 128
+Const SIZE:Int32 = 128
 
 Graphics3D SIZE, SIZE, 32, 2
 SetBuffer BackBuffer()
 
-Dim plain%(SIZE * SIZE - 1)
-Global changed%, biggest%, total_change%, far_changed%
+Dim plain:Int32(SIZE * SIZE - 1)
+Global changed:Int32, biggest:Int32, total_change:Int32, far_changed:Int32
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 
-Local m% = CreateMesh()
-Local s% = CreateSurface(m)
-Local a% = AddVertex(s, -48, -8.1, 10)
-Local b% = AddVertex(s, 48, 11.7, 10)
-Local c% = AddVertex(s, 0, 60, 10)
+Local m:Int32 = CreateMesh()
+Local s:Int32 = CreateSurface(m)
+Local a:Int32 = AddVertex(s, -48, -8.1, 10)
+Local b:Int32 = AddVertex(s, 48, 11.7, 10)
+Local c:Int32 = AddVertex(s, 0, 60, 10)
 AddTriangle s, a, c, b
 EntityFX m, 1 + 16   ; Fullbright, both sides.
 EntityColor m, 127, 127, 127
 
-Function Red%(p%)
+Function Red:Int32(p:Int32)
 	Return (p Shr 16) And 255
 End Function
 
 ; Draws the picture `pictures` times (T2x needs the one before) and keeps the red of every pixel in plain() when `keep` is set,
 ; or compares with it.
-Function Picture:Void(pictures%, keep%)
-	Local k%, x%, y%, v%, d%
+Function Picture:Void(pictures:Int32, keep:Int32)
+	Local k:Int32, x:Int32, y:Int32, v:Int32, d:Int32
 	For k = 1 To pictures
 		RenderWorld
 	Next
@@ -68,7 +68,7 @@ Function Picture:Void(pictures%, keep%)
 	Next
 End Function
 
-Function Run:Void(mode%, pictures%, label$)
+Function Run:Void(mode:Int32, pictures:Int32, label:String)
 	; A software GPU (llvmpipe) filters 8 bit textures in 8 bit fixed point, so the blend of AntiAlias 1 is whole steps there and has nothing to dither; the mix
 	; of AntiAlias 2 with the picture before is halves of steps on every GPU.
 	Dither 0
@@ -94,7 +94,7 @@ Run 2, 4, "AntiAlias 2 with Bayer"
 ; Dither 2 is Dither 1: a blended triangle is the same picture.
 DitherMode 0, 1
 EntityAlpha m, 0.5
-Local same%, i%
+Local same:Int32, i:Int32
 Dither 1
 AntiAlias 1
 Picture 1, True

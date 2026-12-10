@@ -12,10 +12,10 @@ Graphics3D 320, 240, 32, 2
 SetBuffer BackBuffer()
 
 ; A flat field of 40 by 40 squares at y = 0, x and z from -20 to 20.
-Local grid% = 40
-Global ground% = CreateMesh()
-Global surf% = CreateSurface(ground)
-Local x%, z%, i%
+Local grid:Int32 = 40
+Global ground:Int32 = CreateMesh()
+Global surf:Int32 = CreateSurface(ground)
+Local x:Int32, z:Int32, i:Int32
 For z = 0 To grid
 	For x = 0 To grid
 		AddVertex surf, x - 20, 0, z - 20
@@ -31,12 +31,12 @@ Next
 UpdateNormals ground
 EntityType ground, 2
 
-Global ball% = CreateSphere(8)
+Global ball:Int32 = CreateSphere(8)
 EntityType ball, 1
 EntityRadius ball, 1
 Collisions 1, 2, 2, 2
 
-Function Drop:Void(height#, ax#, az#)
+Function Drop:Void(height:Float32, ax:Float32, az:Float32)
 	PositionEntity ball, ax, height, az
 	UpdateWorld
 	TranslateEntity ball, 0, -(height + 5), 0

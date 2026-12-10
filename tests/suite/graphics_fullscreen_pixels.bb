@@ -9,46 +9,46 @@
 ; window, where the buffer is shown in it, and the buffer coordinates of the window corners and center.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_fullscreen_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const BORDERLESS% = $10
+Const BORDERLESS:Int32 = $10
 
-Function Flags%()
-	Local f% = ReadFile("fullscreen_flags.tmp")
+Function Flags:Int32()
+	Local f:Int32 = ReadFile("fullscreen_flags.tmp")
 	If f = 0 Then RuntimeError "The window flags were not written."
-	Local r% = Int32(ReadLine$(f))
+	Local r:Int32 = Int32(ReadLine(f))
 	CloseFile f
 	DeleteFile "fullscreen_flags.tmp"
 	Return r
 End Function
 
 ; Checks the layout the last Graphics or Graphics3D wrote for a buffer of the given size.
-Function CheckLayout:Void(name$, bw%, bh%)
-	Local f% = ReadFile("fullscreen_layout.tmp")
+Function CheckLayout:Void(name:String, bw:Int32, bh:Int32)
+	Local f:Int32 = ReadFile("fullscreen_layout.tmp")
 	If f = 0 Then RuntimeError "The layout was not written."
-	Local ww% = Int32(ReadLine$(f)) : Local wh% = Int32(ReadLine$(f))
-	Local ax% = Int32(ReadLine$(f)) : Local ay% = Int32(ReadLine$(f)) : Local aw% = Int32(ReadLine$(f)) : Local ah% = Int32(ReadLine$(f))
-	Local x0% = Int32(ReadLine$(f)) : Local y0% = Int32(ReadLine$(f))
-	Local xc% = Int32(ReadLine$(f)) : Local yc% = Int32(ReadLine$(f))
-	Local x1% = Int32(ReadLine$(f)) : Local y1% = Int32(ReadLine$(f))
+	Local ww:Int32 = Int32(ReadLine(f)) : Local wh:Int32 = Int32(ReadLine(f))
+	Local ax:Int32 = Int32(ReadLine(f)) : Local ay:Int32 = Int32(ReadLine(f)) : Local aw:Int32 = Int32(ReadLine(f)) : Local ah:Int32 = Int32(ReadLine(f))
+	Local x0:Int32 = Int32(ReadLine(f)) : Local y0:Int32 = Int32(ReadLine(f))
+	Local xc:Int32 = Int32(ReadLine(f)) : Local yc:Int32 = Int32(ReadLine(f))
+	Local x1:Int32 = Int32(ReadLine(f)) : Local y1:Int32 = Int32(ReadLine(f))
 	CloseFile f
 	DeleteFile "fullscreen_layout.tmp"
 
 	; The aspect ratio is kept (to a pixel), the buffer is inside the window and centered, and one side touches it.
-	CheckTrue name$ + " keeps the aspect ratio", Abs(aw * bh - ah * bw) <= Max(bw, bh)
-	CheckTrue name$ + " is inside the window", (ax >= 0) And (ay >= 0) And (ax + aw <= ww) And (ay + ah <= wh)
-	CheckTrue name$ + " is centered", (Abs(ax - (ww - ax - aw)) <= 1) And (Abs(ay - (wh - ay - ah)) <= 1)
-	CheckTrue name$ + " fills one side", ((aw = ww) Or (ah = wh))
+	CheckTrue name + " keeps the aspect ratio", Abs(aw * bh - ah * bw) <= Max(bw, bh)
+	CheckTrue name + " is inside the window", (ax >= 0) And (ay >= 0) And (ax + aw <= ww) And (ay + ah <= wh)
+	CheckTrue name + " is centered", (Abs(ax - (ww - ax - aw)) <= 1) And (Abs(ay - (wh - ay - ah)) <= 1)
+	CheckTrue name + " fills one side", ((aw = ww) Or (ah = wh))
 	; The corners of the window are the corners of the buffer, the center is the center.
-	Check name$ + " top left x", x0, 0
-	Check name$ + " top left y", y0, 0
-	Check name$ + " center x", xc, bw / 2
-	Check name$ + " center y", yc, bh / 2
-	Check name$ + " bottom right x", x1, bw - 1
-	Check name$ + " bottom right y", y1, bh - 1
+	Check name + " top left x", x0, 0
+	Check name + " top left y", y0, 0
+	Check name + " center x", xc, bw / 2
+	Check name + " center y", yc, bh / 2
+	Check name + " bottom right x", x1, bw - 1
+	Check name + " bottom right y", y1, bh - 1
 End Function
 
 SetEnv "BLITZLLVM_TEST_WINDOW_FLAGS", "fullscreen_flags.tmp"
@@ -57,7 +57,7 @@ SetEnv "BLITZLLVM_TEST_LAYOUT", "fullscreen_layout.tmp"
 ; Fullscreen is borderless and fullscreen, and the program sees the size it asked for.
 Graphics 640, 480, 32, 1
 AutoSuspend False ; Other windows of tests that run at the same time must not stop this one.
-Local fl% = Flags()
+Local fl:Int32 = Flags()
 CheckTrue "Graphics mode 1 is a window", fl And BORDERLESS
 CheckTrue "Graphics mode 1 is borderless", fl And BORDERLESS
 Check "Graphics mode 1 width", GraphicsWidth(), 640
@@ -85,7 +85,7 @@ fl = Flags()
 CheckTrue "Graphics3D mode 1 is borderless", fl And BORDERLESS
 CheckLayout "Graphics3D 800x600", 800, 600
 SetBuffer BackBuffer()
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 255
 RenderWorld
 Check "Graphics3D mode 1 renders", ReadPixel(400, 300) And $FFFFFF, $0000FF
@@ -94,8 +94,8 @@ Check "Graphics3D mode 1 renders", ReadPixel(400, 300) And $FFFFFF, $0000FF
 Graphics 640, 480, 32, 2
 fl = Flags()
 CheckFalse "mode 2 has a border", fl And BORDERLESS
-Local f% = ReadFile("fullscreen_layout.tmp")
-Local ww% = Int32(ReadLine$(f)) : Local wh% = Int32(ReadLine$(f)) : Local ax% = Int32(ReadLine$(f)) : Local ay% = Int32(ReadLine$(f)) : Local aw% = Int32(ReadLine$(f)) : Local ah% = Int32(ReadLine$(f))
+Local f:Int32 = ReadFile("fullscreen_layout.tmp")
+Local ww:Int32 = Int32(ReadLine(f)) : Local wh:Int32 = Int32(ReadLine(f)) : Local ax:Int32 = Int32(ReadLine(f)) : Local ay:Int32 = Int32(ReadLine(f)) : Local aw:Int32 = Int32(ReadLine(f)) : Local ah:Int32 = Int32(ReadLine(f))
 CloseFile f
 DeleteFile "fullscreen_layout.tmp"
 CheckTrue "mode 2 shows all of the buffer", (ax = 0) And (ay = 0) And (aw = ww) And (ah = wh)

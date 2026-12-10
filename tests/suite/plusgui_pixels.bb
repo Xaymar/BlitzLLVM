@@ -13,24 +13,24 @@
 ; nothing of the GUI is drawn there.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_pixels: skipped, there is no window."
 	End
 EndIf
 
-Global folder$ = "suite_tmp_gui"
+Global folder:String = "suite_tmp_gui"
 CreateDir folder
 SetEnv "BLITZLLVM_TEST_WINDOW_SHOTS", folder
 Graphics 320, 240, 32, 2
 SetBuffer BackBuffer()
 AutoSuspend False ; Other windows of tests that run at the same time must not stop this one.
 
-Const PROGRAM% = $123456, RED% = $FF0000, GREEN% = $00FF00, BLUE% = $0000FF, WHITE% = $FFFFFF, BLACK% = 0
+Const PROGRAM:Int32 = $123456, RED:Int32 = $FF0000, GREEN:Int32 = $00FF00, BLUE:Int32 = $0000FF, WHITE:Int32 = $FFFFFF, BLACK:Int32 = 0
 
 ; What the GUI drew is shown when the program asks for events. The picture of a window is then in its file, which is loaded for
 ; Px: the positions are those in the window, whose frame and title are the computer's and not in the picture.
-Global shot% = 0
-Function Show:Void(win% = 0)
+Global shot:Int32 = 0
+Function Show:Void(win:Int32 = 0)
 	PeekEvent()
 	If shot Then FreeImage shot
 	shot = 0
@@ -40,19 +40,19 @@ Function Show:Void(win% = 0)
 	EndIf
 End Function
 
-Function Px%(x%, y%)
+Function Px:Int32(x:Int32, y:Int32)
 	If shot = 0 Then RuntimeError "Px: no window was shown."
 	Return ReadPixel(x, y, ImageBuffer(shot)) And $FFFFFF
 End Function
 
 ; A pixel of the window of Graphics, which has what the program drew.
-Function Dx%(x%, y%)
+Function Dx:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
 
 ; Icons are in a file: squares next to each other, the first pixel is the color that is not drawn, and an icon that is
 ; all of that color is the space between buttons.
-Local strip% = CreateImage(48, 16)
+Local strip:Int32 = CreateImage(48, 16)
 SetBuffer ImageBuffer(strip)
 Color 255, 0, 255
 Rect 0, 0, 48, 16, 1
@@ -72,11 +72,11 @@ Show()
 Check "The desktop is not drawn in the window of Graphics", Dx(300, 220), PROGRAM
 
 ; A window without a frame has a panel in it that has a color. The window is one of the computer, so its picture is its client area.
-Local win% = CreateWindow("W", 40, 30, 200, 150, 0, 0)
+Local win:Int32 = CreateWindow("W", 40, 30, 200, 150, 0, 0)
 CheckTrue "A window is a window of the computer", QueryObject(win, 1) <> 0
 Check "A window has no frame of its own", ClientWidth(win), 200
 Check "A window has no title of its own", ClientHeight(win), 150
-Local pn% = CreatePanel(0, 0, 100, 60, win)
+Local pn:Int32 = CreatePanel(0, 0, 100, 60, win)
 SetPanelColor pn, 255, 0, 0
 Show(win)
 Check "A window is drawn into its picture", Px(20, 20), RED
@@ -101,7 +101,7 @@ Check "GadgetY of a window that moved", GadgetY(win), 80
 SetGadgetShape win, 40, 30, 200, 150
 
 ; Progress bars are filled as far as they are.
-Local pb% = CreateProgBar(10, 100, 100, 16, win)
+Local pb:Int32 = CreateProgBar(10, 100, 100, 16, win)
 UpdateProgBar pb, 0.5
 Show(win)
 Check "The filled part of a progress bar", Px(10 + 20, 100 + 8), $0A246A
@@ -109,7 +109,7 @@ Check "The rest of a progress bar", Px(10 + 80, 100 + 8), $D4D0C8
 HideGadget pb
 
 ; A canvas shows what was drawn to its buffer when it is flipped.
-Local cv% = CreateCanvas(0, 0, 60, 40, win)
+Local cv:Int32 = CreateCanvas(0, 0, 60, 40, win)
 SetBuffer CanvasBuffer(cv)
 Color 0, 255, 0
 Rect 0, 0, 60, 40, 1
@@ -122,7 +122,7 @@ Check "FlipCanvas", Px(20, 20), GREEN
 HideGadget cv
 
 ; Toolbars have buttons from a file of icons, and the gap between them is not a button.
-Local tb% = CreateToolBar(folder + "/strip.bmp", 0, 100, 100, 24, win)
+Local tb:Int32 = CreateToolBar(folder + "/strip.bmp", 0, 100, 100, 24, win)
 SetToolBarTips tb, "Red,Green"
 Show(win)
 ; The icon starts 6 pixels into the toolbar, and its square is 4 pixels in.
@@ -131,8 +131,8 @@ Check "ToolBar icon background is not drawn", Px(6 + 1, 100 + 5), $D4D0C8
 ; A disabled button is dimmed: some of its rows are the color of the bar.
 DisableToolBarItem tb, 0
 Show(win)
-Local dimmed% = 0
-Local y%
+Local dimmed:Int32 = 0
+Local y:Int32
 For y = 100 + 4 To 100 + 4 + 15
 	If Px(6 + 8, y) <> RED Then dimmed = dimmed + 1
 Next
@@ -145,9 +145,9 @@ Check "EnableToolBarItem", Px(6 + 8, 100 + 12), RED
 ; of the X server, which the window hears of as well, so the mouse is put there again if nothing happened for a while, and a
 ; slow machine gets plenty of time.
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + tb + ",p" + (6 + 8) + ":" + (100 + 12)
-Local tip_seen% = False
-Local started% = MilliSecs()
-Local moved% = started
+Local tip_seen:Int32 = False
+Local started:Int32 = MilliSecs()
+Local moved:Int32 = started
 While (MilliSecs() - started < 20000) And (tip_seen = False)
 	Delay 50
 	Show(win)
@@ -174,10 +174,10 @@ CheckFalse "The tip goes when the mouse leaves", tip_seen
 HideGadget tb
 
 ; Icon strips are in lists, in front of the items.
-Local ic% = LoadIconStrip(folder + "/strip.bmp")
+Local ic:Int32 = LoadIconStrip(folder + "/strip.bmp")
 CheckTrue "LoadIconStrip", ic <> 0
 Check "LoadIconStrip missing", LoadIconStrip(folder + "/missing.bmp"), 0
-Local lb% = CreateListBox(0, 0, 100, 60, win)
+Local lb:Int32 = CreateListBox(0, 0, 100, 60, win)
 SetGadgetIconStrip lb, ic
 AddGadgetItem lb, "A", 0, 0
 Show(win)
@@ -194,7 +194,7 @@ Show(win)
 Check "RestoreWindow", Px(150, 120), $D4D0C8
 
 ; A window that was freed is closed: its picture is not saved again.
-Local number% = QueryObject(win, 1)
+Local number:Int32 = QueryObject(win, 1)
 FreeGadget win
 DeleteFile folder + "/window_" + number + ".bmp"
 Show()
@@ -210,7 +210,7 @@ Delay 50
 Show()
 Check "Drawing on the desktop shows nothing", Dx(10, 10), PROGRAM
 Check "The rest of the window of Graphics is as it was", Dx(100, 10), PROGRAM
-Local cover% = CreateWindow("Cover", 0, 0, 60, 60, 0, 0)
+Local cover:Int32 = CreateWindow("Cover", 0, 0, 60, 60, 0, 0)
 Show(cover)
 Check "A window is drawn, not the desktop", Px(10, 10), $D4D0C8
 Check "The window of Graphics is not changed by a window", Dx(10, 10), PROGRAM
@@ -223,8 +223,8 @@ Check "GadgetWidth of the desktop", GadgetWidth(Desktop()), ClientWidth(Desktop(
 Check "GadgetHeight of the desktop", GadgetHeight(Desktop()), ClientHeight(Desktop())
 
 ; The system has a handle for every window, the same for every gadget in it, and the desktop is the window of Graphics.
-Local qwin% = CreateWindow("Query", 0, 0, 100, 60, 0, 0)
-Local qbtn% = CreateButton("B", 0, 0, 40, 20, qwin)
+Local qwin:Int32 = CreateWindow("Query", 0, 0, 100, 60, 0, 0)
+Local qbtn:Int32 = CreateButton("B", 0, 0, 40, 20, qwin)
 CheckTrue "QueryObject of a window", QueryObject(qwin, 1) <> 0
 Check "QueryObject of the client of a window", QueryObject(qwin, 2), QueryObject(qwin, 1)
 Check "QueryObject of a gadget in a window", QueryObject(qbtn, 1), QueryObject(qwin, 1)
@@ -236,36 +236,36 @@ FreeGadget qwin
 Check "QueryObject of a gadget that was freed", QueryObject(qwin, 1), 0
 
 ; Windows with a title have the title of the computer, so the whole of the window is the client area, for tool windows too.
-Local tool% = CreateWindow("Tool", 40, 30, 200, 150, 0, 1 + 16)
+Local tool:Int32 = CreateWindow("Tool", 40, 30, 200, 150, 0, 1 + 16)
 Show(tool)
 Check "A tool window has the title of the computer", Px(100, 10), $D4D0C8
 Check "A tool window is all client area", ClientHeight(tool), 150
 FreeGadget tool
-Local normal% = CreateWindow("Normal", 40, 30, 200, 150, 0, 1 + 2)
+Local normal:Int32 = CreateWindow("Normal", 40, 30, 200, 150, 0, 1 + 2)
 Show(normal)
 Check "A window has the title of the computer", Px(100, 10), $D4D0C8
 Check "A window is all client area", ClientHeight(normal), 150
 FreeGadget normal
-Local client% = CreateWindow("Client", 0, 0, 120, 80, 0, 32)
+Local client:Int32 = CreateWindow("Client", 0, 0, 120, 80, 0, 32)
 Check "A window with a client size has it", ClientWidth(client), 120
 FreeGadget client
 
 ; A menu bar is there when the window is made for one, even with no menus in it.
-Local bar% = CreateWindow("Bar", 40, 30, 200, 150, 0, 4)
+Local bar:Int32 = CreateWindow("Bar", 40, 30, 200, 150, 0, 4)
 Show(bar)
 Check "The line under an empty menu bar", Px(60, 22 - 2), $808080
 Check "The empty menu bar", Px(60, 10), $D4D0C8
 Check "Under the menu bar", Px(60, 22 + 5), $D4D0C8
 Check "The menu bar is above the client area", ClientHeight(bar), 150 - 22
 FreeGadget bar
-Local plain% = CreateWindow("Plain", 40, 30, 200, 150, 0, 0)
+Local plain:Int32 = CreateWindow("Plain", 40, 30, 200, 150, 0, 0)
 Show(plain)
 Check "A window without a menu bar has no line", Px(60, 22 - 2), $D4D0C8
 FreeGadget plain
 
 ; A text area that does not wrap gets a bar along the bottom once a line does not fit, and a short text has none.
-Local barwin% = CreateWindow("Bars", 40, 30, 200, 150, 0, 0)
-Local ta% = CreateTextArea(10, 10, 100, 60, barwin)
+Local barwin:Int32 = CreateWindow("Bars", 40, 30, 200, 150, 0, 0)
+Local ta:Int32 = CreateTextArea(10, 10, 100, 60, barwin)
 SetTextAreaText ta, "short"
 Show(barwin)
 Check "A short text has no bar along the bottom", Px(10 + 10, 10 + 60 - 10), WHITE
@@ -277,9 +277,9 @@ FreeGadget barwin
 
 ; Text in gadgets is drawn with the font of the gadget, in the widths of that font. The font here has a block for the letter A that
 ; is 10 pixels wide at this size, with 2 pixels before it.
-Local fontwin% = CreateWindow("Fonts", 40, 30, 200, 150, 0, 0)
-Local fixture% = LoadFont("images/fixture.ttf", 20)
-Local lbl% = CreateLabel("A", 10, 10, 100, 30, fontwin)
+Local fontwin:Int32 = CreateWindow("Fonts", 40, 30, 200, 150, 0, 0)
+Local fixture:Int32 = LoadFont("images/fixture.ttf", 20)
+Local lbl:Int32 = CreateLabel("A", 10, 10, 100, 30, fontwin)
 SetGadgetFont lbl, fixture
 Show(fontwin)
 Check "A label is drawn in its font", Px(10 + 3 + 2 + 5, 10 + 3 + 8), BLACK

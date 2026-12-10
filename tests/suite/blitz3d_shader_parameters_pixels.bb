@@ -10,30 +10,30 @@
 ; SetShaderVector SetShaderMatrix ClearShaderParameter GetShaderFloat GetShaderInt.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_shader_parameters_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; The red, green and blue of a pixel of the back buffer, as "r,g,b".
-Function Pixel$(x%, y%)
-	Local pixel% = ReadPixel(x, y, BackBuffer())
+Function Pixel:String(x:Int32, y:Int32)
+	Local pixel:Int32 = ReadPixel(x, y, BackBuffer())
 	Return ((pixel Shr 16) And 255) + "," + ((pixel Shr 8) And 255) + "," + (pixel And 255)
 End Function
 
 Graphics3D 128, 64, 0, 2
 SetBuffer BackBuffer()
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 ; Two cubes, one on each side: the middle of the left one is at 32, 32 and of the right one at 96, 32.
-Local leftCube% = CreateCube()
+Local leftCube:Int32 = CreateCube()
 PositionEntity leftCube, -2, 0, 4
 EntityFX leftCube, 1
-Local rightCube% = CreateCube()
+Local rightCube:Int32 = CreateCube()
 PositionEntity rightCube, 2, 0, 4
 EntityFX rightCube, 1
 
-Local code$ = "BB_PARAMETERS(P)" + Chr(10)
+Local code:String = "BB_PARAMETERS(P)" + Chr(10)
 code = code + "    P(float4, tint)" + Chr(10)
 code = code + "    P(float, brightness)" + Chr(10)
 code = code + "    P(int, channel)" + Chr(10)
@@ -43,7 +43,7 @@ code = code + "    float4 c = bb_param(tint) * bb_param(brightness);" + Chr(10)
 code = code + "    if (bb_param(channel) == 1) { c = float4(0.0, c.y, 0.0, 1.0); }" + Chr(10)
 code = code + "    return float4(c.xyz, 1.0);" + Chr(10)
 code = code + "}" + Chr(10)
-Local tinted% = CreateShader(code)
+Local tinted:Int32 = CreateShader(code)
 CheckTrue "A shader with parameters compiles", tinted <> 0
 CheckTrue "ShaderParameterExists finds tint", ShaderParameterExists(tinted, "tint") = 1
 CheckTrue "ShaderParameterExists does not find what is not listed", ShaderParameterExists(tinted, "missing") = 0
@@ -59,7 +59,7 @@ CheckS "The default tint colors the right cube", Pixel(96, 32), "255,0,0"
 CheckTrue "GetShaderFloat reads a component of a vector", GetShaderFloat(tinted, "tint", 0) = 1 And GetShaderFloat(tinted, "tint", 1) = 0
 
 ; An instance with a tint of its own: one shader, two looks.
-Local blue% = CreateShaderInstance(tinted)
+Local blue:Int32 = CreateShaderInstance(tinted)
 CheckTrue "CreateShaderInstance makes an instance", blue <> 0 And blue <> tinted
 CheckTrue "GetShaderInstanceShader gives its shader", GetShaderInstanceShader(blue) = tinted
 CheckTrue "An instance reads the shader's default where it has none", GetShaderFloat(blue, "tint", 0) = 1
@@ -86,7 +86,7 @@ CheckTrue "GetShaderInt reads it back", GetShaderInt(blue, "channel") = 1
 CheckTrue "GetShaderInt of the shader is its default", GetShaderInt(tinted, "channel") = 0
 
 ; CopyShaderInstance, ClearShaderParameter and FreeShaderInstance.
-Local copy% = CopyShaderInstance(blue)
+Local copy:Int32 = CopyShaderInstance(blue)
 CheckTrue "CopyShaderInstance keeps the values", GetShaderInt(copy, "channel") = 1 And GetShaderInstanceShader(copy) = tinted
 ClearShaderParameter blue, "channel"
 ClearShaderParameter blue, "tint"
@@ -99,13 +99,13 @@ RenderWorld
 CheckS "A freed instance draws with the defaults of its shader", Pixel(96, 32), "255,0,0"
 
 ; The vertex function reads parameters too, and a float4x4 multiplies like BB_MUL(m, v) with the rows that SetShaderMatrix sets.
-Local mcode$ = "BB_PARAMETERS(Q)" + Chr(10)
+Local mcode:String = "BB_PARAMETERS(Q)" + Chr(10)
 mcode = mcode + "    Q(float, shift)" + Chr(10)
 mcode = mcode + "    Q(float4x4, blend)" + Chr(10)
 mcode = mcode + "BB_END_PARAMETERS" + Chr(10)
 mcode = mcode + "void bb_user_vertex(inout BB_VertexData v) { v.position.x = v.position.x + bb_param(shift); }" + Chr(10)
 mcode = mcode + "float4 bb_user_fragment(BB_FragmentData f) { return float4(BB_MUL(bb_param(blend), float4(1.0, 0.0, 0.0, 0.0)).xyz, 1.0); }" + Chr(10)
-Local mixed% = CreateShader(mcode)
+Local mixed:Int32 = CreateShader(mcode)
 CheckTrue "A shader with a float4x4 compiles", mixed <> 0
 ; The first column of the matrix is what it makes of (1, 0, 0, 0): rows (0, ...), (1, ...), (0, ...) give green.
 SetShaderMatrix mixed, "blend", 0, 0, 0, 0, 0
@@ -124,9 +124,9 @@ CheckS "...to the other side", Pixel(96, 32), "0,255,0"
 SetShaderFloat mixed, "shift", 0
 
 ; With order-independent transparency, instances keep their own values.
-Local red% = CreateShaderInstance(tinted)
+Local red:Int32 = CreateShaderInstance(tinted)
 SetShaderVector red, "tint", 1, 0, 0, 1
-Local green% = CreateShaderInstance(tinted)
+Local green:Int32 = CreateShaderInstance(tinted)
 SetShaderVector green, "tint", 0, 1, 0, 1
 SetEntityShader leftCube, red
 SetEntityShader rightCube, green
@@ -134,24 +134,24 @@ EntityAlpha leftCube, 0.5
 EntityAlpha rightCube, 0.5
 GraphicsOrderIndependentTransparency 1
 RenderWorld
-Local l% = ReadPixel(32, 32, BackBuffer())
-Local r% = ReadPixel(96, 32, BackBuffer())
+Local l:Int32 = ReadPixel(32, 32, BackBuffer())
+Local r:Int32 = ReadPixel(96, 32, BackBuffer())
 CheckTrue "Order-independent transparency: the left instance is red", (((l Shr 16) And 255) > 100) And (((l Shr 8) And 255) < 20)
 CheckTrue "Order-independent transparency: the right instance is green", (((r Shr 8) And 255) > 100) And (((r Shr 16) And 255) < 20)
 GraphicsOrderIndependentTransparency 0
 
 ; A list that is wrong gives 0, and ShaderError$ says why.
-Local broken% = CreateShader("BB_PARAMETERS(P)" + Chr(10) + "P(double, wrong)" + Chr(10) + "BB_END_PARAMETERS" + Chr(10) + "float4 bb_user_fragment(BB_FragmentData f) { return f.color; }")
+Local broken:Int32 = CreateShader("BB_PARAMETERS(P)" + Chr(10) + "P(double, wrong)" + Chr(10) + "BB_END_PARAMETERS" + Chr(10) + "float4 bb_user_fragment(BB_FragmentData f) { return f.color; }")
 CheckTrue "An unknown type gives 0", broken = 0
-CheckTrue "ShaderError$ names the type", Instr(ShaderError$(), "double") > 0
-Local big$ = "BB_PARAMETERS(P)" + Chr(10)
-Local k%
+CheckTrue "ShaderError$ names the type", Instr(ShaderError(), "double") > 0
+Local big:String = "BB_PARAMETERS(P)" + Chr(10)
+Local k:Int32
 For k = 1 To 5
 	big = big + "P(float4x4, m" + k + ")" + Chr(10)
 Next
 big = big + "BB_END_PARAMETERS" + Chr(10) + "float4 bb_user_fragment(BB_FragmentData f) { return f.color; }"
 CheckTrue "More than 256 bytes of parameters give 0", CreateShader(big) = 0
-CheckTrue "ShaderError$ says how many bytes fit", Instr(ShaderError$(), "256") > 0
+CheckTrue "ShaderError$ says how many bytes fit", Instr(ShaderError(), "256") > 0
 Flip
 
 EndGraphics

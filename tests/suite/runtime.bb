@@ -11,10 +11,10 @@
 Include "check.bb"
 
 ; MilliSecs only goes forward, and Delay waits at least as long as asked.
-Local start% = MilliSecs()
+Local start:Int32 = MilliSecs()
 CheckTrue "MilliSecs is positive", start >= 0
 Delay 60
-Local elapsed% = MilliSecs() - start
+Local elapsed:Int32 = MilliSecs() - start
 CheckTrue "Delay waits (" + elapsed + " ms)", elapsed >= 55
 CheckTrue "Delay does not wait much longer (" + elapsed + " ms)", elapsed < 1000
 Delay 0
@@ -22,114 +22,114 @@ Delay 1
 CheckTrue "MilliSecs goes on", MilliSecs() >= start + elapsed
 
 ; The command line is a string, which is empty when the program is started without arguments.
-Local command$ = CommandLine$()
+Local command:String = CommandLine()
 CheckTrue "CommandLine$ is a string", Len(command) >= 0
 
 ; Some of the properties of the system are paths.
-CheckTrue "SystemProperty$ tempdir", Len(SystemProperty$("tempdir")) > 0
-CheckTrue "SystemProperty$ appdir", Len(SystemProperty$("appdir")) > 0
-CheckTrue "SystemProperty$ windowsdir", Len(SystemProperty$("windowsdir")) > 0
-CheckTrue "SystemProperty$ systemdir", Len(SystemProperty$("systemdir")) > 0
+CheckTrue "SystemProperty$ tempdir", Len(SystemProperty("tempdir")) > 0
+CheckTrue "SystemProperty$ appdir", Len(SystemProperty("appdir")) > 0
+CheckTrue "SystemProperty$ windowsdir", Len(SystemProperty("windowsdir")) > 0
+CheckTrue "SystemProperty$ systemdir", Len(SystemProperty("systemdir")) > 0
 
 ; appdir is where the program is, not where it was started from, and ends with a separator.
-Local appdir$ = SystemProperty$("appdir")
-CheckTrue "appdir ends with a separator", Right$(appdir, 1) = "/" Or Right$(appdir, 1) = "\"
-Local program$ = GetEnv$("BLITZLLVM_TEST_PROGRAM")
-Local slash%
-Local i%
+Local appdir:String = SystemProperty("appdir")
+CheckTrue "appdir ends with a separator", Right(appdir, 1) = "/" Or Right(appdir, 1) = "\"
+Local program:String = GetEnv("BLITZLLVM_TEST_PROGRAM")
+Local slash:Int32
+Local i:Int32
 If Len(program) > 0
 	; The test is started from tests/suite, the program is in the build folder.
 	slash = 0
 	For i = 1 To Len(program)
-		If Mid$(program, i, 1) = "/" Or Mid$(program, i, 1) = "\" Then slash = i
+		If Mid(program, i, 1) = "/" Or Mid(program, i, 1) = "\" Then slash = i
 	Next
-	CheckS "appdir is the folder of the program", Lower$(appdir), Lower$(Left$(program, slash))
+	CheckS "appdir is the folder of the program", Lower(appdir), Lower(Left(program, slash))
 EndIf
 
 ; appfile is the executable of the program, in appdir (#915).
-Local appfile$ = SystemProperty$("appfile")
-CheckS "appfile is in appdir", Left$(appfile, Len(appdir)), appdir
+Local appfile:String = SystemProperty("appfile")
+CheckS "appfile is in appdir", Left(appfile, Len(appdir)), appdir
 CheckTrue "appfile has a name after appdir", Len(appfile) > Len(appdir)
-CheckS "APPFILE is the same", SystemProperty$("APPFILE"), appfile
+CheckS "APPFILE is the same", SystemProperty("APPFILE"), appfile
 If Len(program) > 0
-	CheckS "appfile is the program", Lower$(appfile), Lower$(program)
+	CheckS "appfile is the program", Lower(appfile), Lower(program)
 EndIf
 
 ; cpu, os and ram describe the machine. ram is the total physical memory in bytes, as digits.
-CheckTrue "SystemProperty$ cpu", Len(SystemProperty$("cpu")) > 0
-CheckTrue "SystemProperty$ os", Len(SystemProperty$("os")) > 0
-Local ram$ = SystemProperty$("ram")
-Local digits% = 1
-Local c%
+CheckTrue "SystemProperty$ cpu", Len(SystemProperty("cpu")) > 0
+CheckTrue "SystemProperty$ os", Len(SystemProperty("os")) > 0
+Local ram:String = SystemProperty("ram")
+Local digits:Int32 = 1
+Local c:Int32
 For i = 1 To Len(ram)
-	c = Asc(Mid$(ram, i, 1))
+	c = Asc(Mid(ram, i, 1))
 	If c < 48 Or c > 57 Then digits = 0
 Next
 CheckTrue "SystemProperty$ ram is digits", digits = 1 And Len(ram) > 0
 CheckTrue "SystemProperty$ ram is at least 64 MiB", Len(ram) >= 9
 
 ; runtime is the version (and the commit), timestamp the time the program was compiled in UTC as 2026-11-05T11:00:05Z.
-CheckTrue "SystemProperty$ runtime", Len(SystemProperty$("runtime")) > 0
-CheckTrue "SystemProperty$ runtime starts with a year", Int32(Left$(SystemProperty$("runtime"), 4)) >= 2026
-Local stamp$ = SystemProperty$("timestamp")
-CheckTrue "SystemProperty$ timestamp format", Len(stamp) = 20 And Mid$(stamp, 5, 1) = "-" And Mid$(stamp, 11, 1) = "T" And Right$(stamp, 1) = "Z"
-CheckTrue "SystemProperty$ timestamp year", Int32(Left$(stamp, 4)) >= 2026
+CheckTrue "SystemProperty$ runtime", Len(SystemProperty("runtime")) > 0
+CheckTrue "SystemProperty$ runtime starts with a year", Int32(Left(SystemProperty("runtime"), 4)) >= 2026
+Local stamp:String = SystemProperty("timestamp")
+CheckTrue "SystemProperty$ timestamp format", Len(stamp) = 20 And Mid(stamp, 5, 1) = "-" And Mid(stamp, 11, 1) = "T" And Right(stamp, 1) = "Z"
+CheckTrue "SystemProperty$ timestamp year", Int32(Left(stamp, 4)) >= 2026
 ; renderer is what draws: vulkan, d3d11 or opengl. It is known without Graphics.
-Local renderer$ = SystemProperty$("renderer")
+Local renderer:String = SystemProperty("renderer")
 CheckTrue "SystemProperty$ renderer", renderer = "vulkan" Or renderer = "d3d11" Or renderer = "opengl"
-CheckS "SystemProperty$ names are not case sensitive", SystemProperty$("RAM"), ram
-CheckS "SystemProperty$ unknown", SystemProperty$("this property does not exist"), ""
+CheckS "SystemProperty$ names are not case sensitive", SystemProperty("RAM"), ram
+CheckS "SystemProperty$ unknown", SystemProperty("this property does not exist"), ""
 
 ; homedir, configdir, datadir and cachedir are the folders of the user. Each one ends with a separator, also on Windows.
-Local property$
-Local folder$
+Local property:String
+Local folder:String
 For i = 1 To 4
 	Select i
-		Case 1 property$ = "homedir"
-		Case 2 property$ = "configdir"
-		Case 3 property$ = "datadir"
-		Case 4 property$ = "cachedir"
+		Case 1 property = "homedir"
+		Case 2 property = "configdir"
+		Case 3 property = "datadir"
+		Case 4 property = "cachedir"
 	End Select
-	folder$ = SystemProperty$(property)
+	folder = SystemProperty(property)
 	CheckTrue "SystemProperty$ " + property, Len(folder) > 1
-	CheckTrue "SystemProperty$ " + property + " ends with a separator", Right$(folder, 1) = "/" Or Right$(folder, 1) = "\"
-	CheckS "SystemProperty$ " + property + " is not case sensitive", SystemProperty$(Upper$(property)), folder
+	CheckTrue "SystemProperty$ " + property + " ends with a separator", Right(folder, 1) = "/" Or Right(folder, 1) = "\"
+	CheckS "SystemProperty$ " + property + " is not case sensitive", SystemProperty(Upper(property)), folder
 Next
-Local os$ = SystemProperty$("os")
-Local saved$
-If Left$(os, 7) <> "Windows" And Left$(os, 5) <> "macOS"
+Local os:String = SystemProperty("os")
+Local saved:String
+If Left(os, 7) <> "Windows" And Left(os, 5) <> "macOS"
 	; Elsewhere they follow the XDG base directories: an absolute XDG_* path wins, a relative one is ignored.
-	saved$ = GetEnv$("XDG_CONFIG_HOME")
+	saved = GetEnv("XDG_CONFIG_HOME")
 	SetEnv "XDG_CONFIG_HOME", "/blitzllvm-config-test"
-	CheckS "configdir follows XDG_CONFIG_HOME", SystemProperty$("configdir"), "/blitzllvm-config-test/"
+	CheckS "configdir follows XDG_CONFIG_HOME", SystemProperty("configdir"), "/blitzllvm-config-test/"
 	SetEnv "XDG_CONFIG_HOME", "relative/config"
-	CheckS "configdir ignores a relative XDG_CONFIG_HOME", SystemProperty$("configdir"), SystemProperty$("homedir") + ".config/"
+	CheckS "configdir ignores a relative XDG_CONFIG_HOME", SystemProperty("configdir"), SystemProperty("homedir") + ".config/"
 	SetEnv "XDG_CONFIG_HOME", ""
-	CheckS "configdir defaults to ~/.config/", SystemProperty$("configdir"), SystemProperty$("homedir") + ".config/"
+	CheckS "configdir defaults to ~/.config/", SystemProperty("configdir"), SystemProperty("homedir") + ".config/"
 	SetEnv "XDG_CONFIG_HOME", saved
-	saved$ = GetEnv$("XDG_CACHE_HOME")
+	saved = GetEnv("XDG_CACHE_HOME")
 	SetEnv "XDG_CACHE_HOME", "/blitzllvm-cache-test/"
-	CheckS "cachedir follows XDG_CACHE_HOME", SystemProperty$("cachedir"), "/blitzllvm-cache-test/"
+	CheckS "cachedir follows XDG_CACHE_HOME", SystemProperty("cachedir"), "/blitzllvm-cache-test/"
 	SetEnv "XDG_CACHE_HOME", saved
-	saved$ = GetEnv$("XDG_DATA_HOME")
+	saved = GetEnv("XDG_DATA_HOME")
 	SetEnv "XDG_DATA_HOME", ""
-	CheckS "datadir defaults to ~/.local/share/", SystemProperty$("datadir"), SystemProperty$("homedir") + ".local/share/"
+	CheckS "datadir defaults to ~/.local/share/", SystemProperty("datadir"), SystemProperty("homedir") + ".local/share/"
 	SetEnv "XDG_DATA_HOME", saved
 EndIf
 
 ; Environment variables
-CheckS "GetEnv$ without it", GetEnv$("BLITZLLVM_TEST_UNSET_VARIABLE"), ""
+CheckS "GetEnv$ without it", GetEnv("BLITZLLVM_TEST_UNSET_VARIABLE"), ""
 SetEnv "BLITZLLVM_TEST_VARIABLE", "some value"
-CheckS "SetEnv", GetEnv$("BLITZLLVM_TEST_VARIABLE"), "some value"
+CheckS "SetEnv", GetEnv("BLITZLLVM_TEST_VARIABLE"), "some value"
 SetEnv "BLITZLLVM_TEST_VARIABLE", "changed"
-CheckS "SetEnv again", GetEnv$("BLITZLLVM_TEST_VARIABLE"), "changed"
-CheckTrue "GetEnv$ of what the system has", Len(GetEnv$("PATH")) > 0
+CheckS "SetEnv again", GetEnv("BLITZLLVM_TEST_VARIABLE"), "changed"
+CheckTrue "GetEnv$ of what the system has", Len(GetEnv("PATH")) > 0
 
 ; ExecFile starts a program and tells whether that worked.
 CheckFalse "ExecFile of something that is not there", ExecFile("suite_does_not_exist.exe")
 
 ; Stop does nothing in a build that is not a debug build, where it is a breakpoint (tests/cli/stop.bb has that one).
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then Stop
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then Stop
 suite_checks = suite_checks + 1
 
 ; These do not give anything back, so all that can be checked is that they work.
@@ -140,11 +140,11 @@ DebugLog ""
 suite_checks = suite_checks + 3
 
 ; Timers tick at their frequency, and WaitTimer says how many ticks went by since it was last asked.
-Local timer% = CreateTimer(50)
+Local timer:Int32 = CreateTimer(50)
 CheckTrue "CreateTimer", timer <> 0
 start = MilliSecs()
-Local total% = 0
-Local n%
+Local total:Int32 = 0
+Local n:Int32
 For i = 1 To 10
 	n = WaitTimer(timer)
 	CheckTrue "WaitTimer gives at least one tick", n >= 1
@@ -157,7 +157,7 @@ Check "WaitTimer counted what TimerTicks says", TimerTicks(timer), total, 1
 
 ; A paused timer stands still, and goes on when resumed.
 PauseTimer timer
-Local ticks% = TimerTicks(timer)
+Local ticks:Int32 = TimerTicks(timer)
 Delay 100
 Check "PauseTimer", TimerTicks(timer), ticks
 ResumeTimer timer
@@ -168,8 +168,8 @@ CheckTrue "ResumeTimer", TimerTicks(timer) > ticks
 ResetTimer timer
 CheckTrue "ResetTimer", TimerTicks(timer) <= 1
 FreeTimer timer
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then FreeTimer 0
-Local slow% = CreateTimer(2)
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then FreeTimer 0
+Local slow:Int32 = CreateTimer(2)
 Delay 600
 Check "Slow timer ticks", WaitTimer(slow), 1
 FreeTimer slow
@@ -183,7 +183,7 @@ Check "PeekEvent without events", PeekEvent(), 0
 Check "WaitEvent without events", WaitEvent(0), 0
 Check "EventID without an event", EventID(), 0
 timer = CreateTimer(100)
-Local kind% = WaitEvent(1000)
+Local kind:Int32 = WaitEvent(1000)
 Check "WaitEvent gives the tick of a timer", kind, $4001
 Check "EventID", EventID(), $4001
 Check "EventSource is the timer", EventSource(), timer
@@ -215,7 +215,7 @@ PauseTimer timer
 FlushEvents $4001
 Check "FlushEvents of a kind", PeekEvent(), 0
 ResumeTimer timer
-Local other_timer% = CreateTimer(100)
+Local other_timer:Int32 = CreateTimer(100)
 Delay 150
 Check "Two timers make events", PeekEvent(), $4001
 PauseTimer timer
@@ -231,16 +231,16 @@ HotKeyEvent 30, 2, $1235, 7, 1, 2, 3
 suite_checks = suite_checks + 1
 
 ; Things the program has made are counted.
-Local baseline% = ActiveObjects()
-Local bank% = CreateBank(8)
+Local baseline:Int32 = ActiveObjects()
+Local bank:Int32 = CreateBank(8)
 Check "ActiveObjects counts a bank", ActiveObjects(), baseline + 1
-Local counted_timer% = CreateTimer(10)
+Local counted_timer:Int32 = CreateTimer(10)
 Check "ActiveObjects counts a timer", ActiveObjects(), baseline + 2
 FreeTimer counted_timer
 FreeBank bank
 Check "ActiveObjects after freeing", ActiveObjects(), baseline
 Type SuiteThing
-	Field value%
+	Field value:Int32
 End Type
 Local thing.SuiteThing = New SuiteThing
 Check "ActiveObjects counts an object", ActiveObjects(), baseline + 1
@@ -250,11 +250,11 @@ DebugObjects
 Check "QueryObject", QueryObject(0, 1), 0
 
 ; Other programs are started and not waited for. What a program writes shows that it ran.
-Local output$ = "suite_process.txt"
+Local output:String = "suite_process.txt"
 DeleteFile output
 CheckFalse "CreateProcess without a command", CreateProcess("")
-Local process%
-If GetEnv$("OS") = "Windows_NT"
+Local process:Int32
+If GetEnv("OS") = "Windows_NT"
 	process = CreateProcess("cmd /c echo started> " + output)
 	CheckFalse "CreateProcess of something that is not there", CreateProcess("suite_no_such_program_xyz.exe")
 Else
@@ -271,8 +271,8 @@ Check "The other program ran", FileType(output), 1
 DeleteFile output
 
 ; What a program writes comes out of the stream. Waiting is for the program to get there, as it runs on its own.
-Function WaitForProcess%(stream%)
-	Local i%
+Function WaitForProcess:Int32(stream:Int32)
+	Local i:Int32
 	For i = 1 To 200
 		If ReadAvail(stream) > 0 Or Eof(stream) Then Return True
 		Delay 25
@@ -280,15 +280,15 @@ Function WaitForProcess%(stream%)
 	Return False
 End Function
 
-If GetEnv$("OS") = "Windows_NT"
+If GetEnv("OS") = "Windows_NT"
 	process = CreateProcess("cmd /c echo hello from the process")
 Else
 	process = CreateProcess("echo hello from the process")
 EndIf
 CheckTrue "The program writes", WaitForProcess(process)
 CheckFalse "Eof while there is something to read", Eof(process)
-Local line$ = ReadLine$(process)
-CheckS "ReadLine of what the program wrote", Replace$(line, Chr$(13), ""), "hello from the process"
+Local line:String = ReadLine(process)
+CheckS "ReadLine of what the program wrote", Replace(line, Chr(13), ""), "hello from the process"
 For i = 1 To 200
 	If Eof(process) Then Exit
 	Delay 25
@@ -297,12 +297,12 @@ CheckTrue "Eof when the program is done and everything was read", Eof(process)
 CloseFile process
 
 ; What is written to the stream is what the program reads, and what it answers comes back.
-If GetEnv$("OS") <> "Windows_NT"
+If GetEnv("OS") <> "Windows_NT"
 	process = CreateProcess("cat")
 	CheckTrue "CreateProcess of a program that reads", process <> 0
 	WriteLine process, "ping"
 	CheckTrue "The program answers", WaitForProcess(process)
-	CheckS "WriteLine to the program", ReadLine$(process), "ping"
+	CheckS "WriteLine to the program", ReadLine(process), "ping"
 	WriteInt process, 305419896
 	For i = 1 To 200
 		If ReadAvail(process) >= 4 Then Exit
@@ -326,7 +326,7 @@ Else
 EndIf
 
 ; Questions have no one to answer them without a window: nothing is asked, and the safe answer is given.
-If GetEnv$("BLITZLLVM_HEADLESS") <> ""
+If GetEnv("BLITZLLVM_HEADLESS") <> ""
 	Notify "Nobody sees this."
 	Notify "Nor this.", True
 	Check "Confirm without a window", Confirm("Nobody sees this."), 0
@@ -339,10 +339,10 @@ EndIf
 
 ; Microseconds is the first command that returns a UInt64.
 Local a:UInt64
-a:UInt64 = Microseconds()
+a = Microseconds()
 Delay 20
 Local b:UInt64
-b:UInt64 = Microseconds()
+b = Microseconds()
 CheckTrue "Microseconds grows", b > a
 CheckTrue "Microseconds counts at least what was waited", b - a >= 15000
 CheckTrue "Microseconds counts from the start of the program", Microseconds() < 86400000000u

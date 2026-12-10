@@ -8,33 +8,33 @@
 ; follows to the window of gadget N, pX:Y puts the mouse there, mN presses a button.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_only_pixels: skipped, there is no window."
 	End
 EndIf
 
-Global folder$ = "suite_tmp_only"
+Global folder:String = "suite_tmp_only"
 CreateDir folder
 SetEnv "BLITZLLVM_TEST_WINDOW_SHOTS", folder
 
-Const RED% = $FF0000, GREEN% = $00FF00, BLACK% = 0
+Const RED:Int32 = $FF0000, GREEN:Int32 = $00FF00, BLACK:Int32 = 0
 
-Global shot% = 0
-Function Show:Void(win%)
+Global shot:Int32 = 0
+Function Show:Void(win:Int32)
 	If shot Then FreeImage shot
 	shot = LoadImage(folder + "/window_" + QueryObject(win, 1) + ".bmp")
 	If shot = 0 Then RuntimeError "The picture of the window was not saved."
 End Function
 
-Function Px%(x%, y%)
+Function Px:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, ImageBuffer(shot)) And $FFFFFF
 End Function
 
 ; Waits until nothing comes any more, and tells how many actions a gadget had.
-Function Actions%(gadget%)
-	Local count% = 0
-	Local quiet% = 0
-	Local e%
+Function Actions:Int32(gadget:Int32)
+	Local count:Int32 = 0
+	Local quiet:Int32 = 0
+	Local e:Int32
 	While quiet < 6
 		e = WaitEvent(50)
 		If e = 0 Then
@@ -52,11 +52,11 @@ CheckTrue "The desktop is as wide as the display", ClientWidth(Desktop()) >= 640
 CheckTrue "The desktop is as high as the display", ClientHeight(Desktop()) >= 480
 
 ; A window with a button and a canvas, without Graphics.
-Local win% = CreateWindow("Only", 30, 30, 200, 150, 0, 0)
-Local number% = QueryObject(win, 1)
+Local win:Int32 = CreateWindow("Only", 30, 30, 200, 150, 0, 0)
+Local number:Int32 = QueryObject(win, 1)
 CheckTrue "A window without Graphics is a window of the computer", number <> 0
-Local btn% = CreateButton("Press", 10, 10, 80, 24, win)
-Local cv% = CreateCanvas(0, 50, 200, 100, win)
+Local btn:Int32 = CreateButton("Press", 10, 10, 80, 24, win)
+Local cv:Int32 = CreateCanvas(0, 50, 200, 100, win)
 Actions(0)
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + btn + ",p20:20,m1"
 Check "A press in the window presses its button", Actions(btn), 1

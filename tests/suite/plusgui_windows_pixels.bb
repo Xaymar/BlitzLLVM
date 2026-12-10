@@ -9,7 +9,7 @@
 ; is skipped without one. Test events: @N sends what follows to the window of gadget N, pX:Y puts the mouse there.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_windows_pixels: skipped, there is no window."
 	End
 EndIf
@@ -18,11 +18,11 @@ Graphics 320, 240, 32, 2
 AutoSuspend False
 
 ; Waits until nothing comes any more, and tells how many actions a gadget had. The last press of a mouse button in a canvas is kept.
-Global hit_source% = 0, hit_x% = 0, hit_y% = 0
-Function Actions%(gadget%)
-	Local count% = 0
-	Local quiet% = 0
-	Local e%
+Global hit_source:Int32 = 0, hit_x:Int32 = 0, hit_y:Int32 = 0
+Function Actions:Int32(gadget:Int32)
+	Local count:Int32 = 0
+	Local quiet:Int32 = 0
+	Local e:Int32
 	While quiet < 6
 		e = WaitEvent(50)
 		If e = 0 Then
@@ -41,12 +41,12 @@ Function Actions%(gadget%)
 End Function
 
 ; Each window has a button at the top and a canvas below it; B lies over the lower part of A on the desktop.
-Local a% = CreateWindow("A", 20, 20, 200, 150, 0, 0)
-Local ba% = CreateButton("A", 10, 10, 80, 24, a)
-Local ca% = CreateCanvas(0, 50, 200, 100, a)
-Local b% = CreateWindow("B", 60, 60, 200, 150, 0, 0)
-Local bb% = CreateButton("B", 10, 10, 80, 24, b)
-Local cb% = CreateCanvas(0, 50, 200, 100, b)
+Local a:Int32 = CreateWindow("A", 20, 20, 200, 150, 0, 0)
+Local ba:Int32 = CreateButton("A", 10, 10, 80, 24, a)
+Local ca:Int32 = CreateCanvas(0, 50, 200, 100, a)
+Local b:Int32 = CreateWindow("B", 60, 60, 200, 150, 0, 0)
+Local bb:Int32 = CreateButton("B", 10, 10, 80, 24, b)
+Local cb:Int32 = CreateCanvas(0, 50, 200, 100, b)
 CheckTrue "Two windows are two windows of the computer", QueryObject(a, 1) <> QueryObject(b, 1)
 Actions(0)
 
@@ -70,7 +70,7 @@ Check "EventX of a press in the other canvas", hit_x, 140
 Check "EventY of a press in the other canvas", hit_y, 140 - 50
 
 ; Typing goes to the window that the keys are pressed in: a text field there is given the focus by a press and then the keys.
-Local tf% = CreateTextField(100, 10, 90, 24, b)
+Local tf:Int32 = CreateTextField(100, 10, 90, 24, b)
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + tf + ",p150:22,m1,tabc"
 Actions(0)
 CheckS "Keys in a window go to its text field", TextFieldText(tf), "abc"

@@ -9,7 +9,7 @@
 ; and tTEXT types TEXT, all separated by commas.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "input_pixels: skipped, there is no window."
 	End
 EndIf
@@ -81,10 +81,10 @@ Check "GetKey after it", GetKey(), Asc("z")
 Check "GetKey is empty after typing", GetKey(), 0
 
 ; Input shows the prompt and what is typed in the window, and the line goes on below.
-Function Lit%(x%, y%, w%, h%)
-	Local n% = 0
-	Local yy%
-	Local xx%
+Function Lit:Int32(x:Int32, y:Int32, w:Int32, h:Int32)
+	Local n:Int32 = 0
+	Local yy:Int32
+	Local xx:Int32
 	For yy = y To y + h - 1
 		For xx = x To x + w - 1
 			If (ReadPixel(xx, yy) And $FFFFFF) = $FFFFFF Then n = n + 1
@@ -100,9 +100,9 @@ Color 255, 255, 255
 Locate 0, 8
 FlushKeys
 SetEnv "BLITZLLVM_TEST_EVENTS", "tabc,k28"
-Local line$ = Input$(">")
-CheckS "Input returns what was typed", line$, "abc"
-Local h% = FontHeight()
+Local line:String = Input(">")
+CheckS "Input returns what was typed", line, "abc"
+Local h:Int32 = FontHeight()
 CheckTrue "Input draws the prompt in the window", Lit(0, 8, 8, h) > 3
 CheckTrue "Input draws the text in the window", Lit(8, 8, 24, h) > 10
 Check "Input leaves the line above", Lit(0, 0, 160, 8), 0
@@ -112,20 +112,20 @@ CheckTrue "Print goes on below the input", Lit(0, 8 + h, 8, h) > 3
 
 ; The cursor keys, Home, End, Backspace, Delete and Escape edit the line.
 SetEnv "BLITZLLVM_TEST_EVENTS", "tabcd,k203,k203,tX,k14,k211,k28"
-CheckS "Input edits in the middle", Input$(""), "abd"
+CheckS "Input edits in the middle", Input(""), "abd"
 SetEnv "BLITZLLVM_TEST_EVENTS", "tbcd,k199,ta,k207,te,k205,k28"
-CheckS "Input Home and End", Input$(""), "abcde"
+CheckS "Input Home and End", Input(""), "abcde"
 SetEnv "BLITZLLVM_TEST_EVENTS", "ttypo,k1,tword,k28"
-CheckS "Input Escape clears the line", Input$(""), "word"
+CheckS "Input Escape clears the line", Input(""), "word"
 SetEnv "BLITZLLVM_TEST_EVENTS", "k28"
-CheckS "Input of nothing", Input$("Name? "), ""
+CheckS "Input of nothing", Input("Name? "), ""
 
 ; Input scrolls the window like Print when the line is at the bottom, and Print after it scrolls once more.
 ClsColor 0, 0, 0
 Cls
 Locate 0, 112
 SetEnv "BLITZLLVM_TEST_EVENTS", "tX,k28"
-CheckS "Input at the bottom", Input$(""), "X"
+CheckS "Input at the bottom", Input(""), "X"
 Print "Y"
 CheckTrue "Input at the bottom keeps its line", Lit(0, GraphicsHeight() - 2 * h, 8, h) > 3
 SetBuffer BackBuffer()
@@ -142,7 +142,7 @@ If HWRawInput()
 	Check "Raw speed x is used up", MouseXSpeed(), 0
 EndIf
 ; The wheel adds up its fractions, and a whole step is seen once they make one.
-Local z%
+Local z:Int32
 If HWRawInput()
 	z = MouseZ()
 	SetEnv "BLITZLLVM_TEST_EVENTS", "f4,f4"

@@ -7,18 +7,18 @@
 ; skipped without one. BLITZLLVM_TEST_WINDOW_FLAGS makes the runtime write the SDL window flags to a file.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_borderless_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const BORDERLESS% = $10, RESIZABLE% = $20
+Const BORDERLESS:Int32 = $10, RESIZABLE:Int32 = $20
 
 ; The flags of the window the last Graphics or Graphics3D opened.
-Function WindowFlags%()
-	Local f% = ReadFile("window_flags.tmp")
+Function WindowFlags:Int32()
+	Local f:Int32 = ReadFile("window_flags.tmp")
 	If f = 0 Then RuntimeError "The window flags were not written."
-	Local flags% = Int32(ReadLine$(f))
+	Local flags:Int32 = Int32(ReadLine(f))
 	CloseFile f
 	DeleteFile "window_flags.tmp"
 	Return flags
@@ -28,7 +28,7 @@ SetEnv "BLITZLLVM_TEST_WINDOW_FLAGS", "window_flags.tmp"
 
 ; A window with a border has neither flag.
 Graphics 160, 120, 32, 2
-Local flags% = WindowFlags()
+Local flags:Int32 = WindowFlags()
 CheckFalse "mode 2 has a border", flags And BORDERLESS
 
 ; Mode 4 has no border, is not resizable and has the size that was asked for.
@@ -64,7 +64,7 @@ CheckTrue "Graphics3D mode 4 is borderless", flags And BORDERLESS
 CheckFalse "Graphics3D mode 4 is not resizable", flags And RESIZABLE
 Check "Graphics3D mode 4 width", GraphicsWidth(), 160
 SetBuffer BackBuffer()
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 255
 RenderWorld
 Check "Graphics3D mode 4 renders", ReadPixel(80, 60) And $FFFFFF, $0000FF

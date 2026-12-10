@@ -8,32 +8,32 @@
 ; to a file after every present.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_gamma_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48
+Const W:Int32 = 64, H:Int32 = 48
 
 ; The color the window showed at a point, from the picture the runtime wrote.
-Function Shown%(x%, y%)
-	Local f% = ReadFile("present.tmp")
+Function Shown:Int32(x:Int32, y:Int32)
+	Local f:Int32 = ReadFile("present.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local skip% = 0
-	Local line%
+	Local skip:Int32 = 0
+	Local line:Int32
 	For line = 1 To 3
-		skip = skip + Len(ReadLine$(f)) + 1
+		skip = skip + Len(ReadLine(f)) + 1
 	Next
 	SeekFile f, skip + (y * W + x) * 3
-	Local r% = ReadByte(f)
-	Local g% = ReadByte(f)
-	Local b% = ReadByte(f)
+	Local r:Int32 = ReadByte(f)
+	Local g:Int32 = ReadByte(f)
+	Local b:Int32 = ReadByte(f)
 	CloseFile f
 	Return (r Shl 16) Or (g Shl 8) Or b
 End Function
 
 Function ResetGamma:Void()
-	Local i%
+	Local i:Int32
 	For i = 0 To 255
 		SetGamma i, i, i, i, i, i
 	Next
@@ -70,7 +70,7 @@ Flip 2
 Check "other colors are not changed", Shown(25, 25), $070809
 
 ; Every step can be set: this turns the picture into its negative.
-Local i%
+Local i:Int32
 For i = 0 To 255
 	SetGamma i, i, i, 255 - i, 255 - i, 255 - i
 Next
@@ -104,17 +104,17 @@ ResetGamma
 
 ; Dither adds noise of up to half a step to what is shown, so a value the picture can't show is a mix of its two
 ; neighbors in the right amounts, and one it can show stays as it is.
-Function CountShown%(value%)
-	Local f% = ReadFile("present.tmp")
+Function CountShown:Int32(value:Int32)
+	Local f:Int32 = ReadFile("present.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local line%
+	Local line:Int32
 	For line = 1 To 3
-		ReadLine$(f)
+		ReadLine(f)
 	Next
-	Local same% = 0
-	Local other% = 0
-	Local i%
-	Local r%
+	Local same:Int32 = 0
+	Local other:Int32 = 0
+	Local i:Int32
+	Local r:Int32
 	For i = 1 To W * H
 		r = ReadByte(f)
 		ReadByte(f)
@@ -137,29 +137,29 @@ Check "without Dither a fraction is rounded", CountShown(100), 0
 
 Dither True
 Flip 2
-Local other% = CountShown(100)
+Local other:Int32 = CountShown(100)
 Check "with Dither the fraction is spread, not rounded away", other > (W * H) / 8 And other < (W * H) * 3 / 8, True
 
 ; The pattern moves every frame.
-Function Pattern$()
-	Local f% = ReadFile("present.tmp")
-	Local line%
+Function Pattern:String()
+	Local f:Int32 = ReadFile("present.tmp")
+	Local line:Int32
 	For line = 1 To 3
-		ReadLine$(f)
+		ReadLine(f)
 	Next
-	Local p$ = ""
-	Local i%
+	Local p:String = ""
+	Local i:Int32
 	For i = 1 To 64
-		p$ = p$ + Chr$(ReadByte(f))
+		p = p + Chr(ReadByte(f))
 		ReadByte(f)
 		ReadByte(f)
 	Next
 	CloseFile f
-	Return p$
+	Return p
 End Function
-Local earlier$ = Pattern$()
+Local earlier:String = Pattern()
 Flip 2
-Check "the noise moves from frame to frame", earlier$ <> Pattern$(), True
+Check "the noise moves from frame to frame", earlier <> Pattern(), True
 
 Dither False
 Flip 2

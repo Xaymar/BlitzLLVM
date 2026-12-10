@@ -8,19 +8,19 @@
 ; It needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_camera_view_of_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 128, H% = 64
+Const W:Int32 = 128, H:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Local cam_a% = CreateCamera()
+Local cam_a:Int32 = CreateCamera()
 CameraViewport cam_a, 0, 0, W / 2, H
 CameraClsColor cam_a, 0, 0, 255
-Local cam_b% = CreateCamera()
+Local cam_b:Int32 = CreateCamera()
 CameraViewport cam_b, W / 2, 0, W / 2, H
 CameraClsColor cam_b, 0, 255, 0
 
@@ -34,7 +34,7 @@ SetCameraViewOf cam_b, 0
 Check "0 ends it", GetCameraViewOf(cam_b), 0
 
 ; A camera over the whole buffer that RenderWorld draws between the two (EntityOrder: the highest cam_a).
-Local cover% = CreateCamera()
+Local cover:Int32 = CreateCamera()
 CameraClsColor cover, 255, 0, 0
 EntityOrder cam_a, 2
 EntityOrder cover, 1
@@ -50,9 +50,9 @@ FreeEntity cover
 PositionEntity cam_a, 0, 0, -6
 PositionEntity cam_b, 400, 0, 0
 TurnEntity cam_b, 0, 90, 0
-Local i%
-Local cube%
-Local copy%
+Local i:Int32
+Local cube:Int32
+Local copy:Int32
 For i = 0 To 7
 	cube = CreateCube()
 	PositionEntity cube, i * 1.5 - 5, Sin(i * 40), 0
@@ -60,17 +60,17 @@ For i = 0 To 7
 	copy = CopyEntity(cube)
 	PositionEntity copy, 406, Cos(i * 40), i * 1.5 - 5
 Next
-Local light% = CreateLight()
+Local light:Int32 = CreateLight()
 TurnEntity light, 30, 40, 0
 
-Dim alone%(W - 1, H - 1)
+Dim alone:Int32(W - 1, H - 1)
 Cls
 RenderCamera cam_a
 RenderCamera cam_b
-Local tris_alone% = TrisRendered()
+Local tris_alone:Int32 = TrisRendered()
 LockBuffer BackBuffer()
-Local y%
-Local x%
+Local y:Int32
+Local x:Int32
 For y = 0 To H - 1
 	For x = 0 To W - 1
 		alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
@@ -82,12 +82,12 @@ Flip
 Cls
 RenderWorld
 Check "Both draw as many triangles as on their own", TrisRendered(), tris_alone, 0
-Local different% = 0
+Local different:Int32 = 0
 LockBuffer BackBuffer()
-Local pixel%
-Local d%
-Local shift%
-Local c%
+Local pixel:Int32
+Local d:Int32
+Local shift:Int32
+Local c:Int32
 For y = 0 To H - 1
 	For x = 0 To W - 1
 		pixel = ReadPixelFast(x, y) And $FFFFFF
