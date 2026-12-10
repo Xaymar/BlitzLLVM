@@ -393,16 +393,22 @@ namespace bb::gfx {
 
 extern "C" {
 
-// CreateTexture(width, height, flags, frames): an empty texture to draw on, with TextureBuffer.
-int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames)
+// The texture table keeps the entry in the first free place, and the handle is that place plus one.
+static int32_t store_texture(texture_entry const& entry)
 {
-	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-	if ((width <= 0) || (height <= 0)) {
-		bb_runtime_error("CreateTexture: needs a size.");
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (!texture_table[i].used) {
+			texture_table[i] = entry;
+			return int32_t(i) + 1;
+		}
 	}
-	if (frames <= 0) {
-		bb_runtime_error("CreateTexture: Illegal number of texture frames.");
-	}
+	texture_table.push(entry);
+	return int32_t(texture_table.size);
+}
+
+// An empty texture of RGBA8 (CreateTexture), stored as sRGB for CreateTextureEx with "RGBA8_SRGB".
+static int32_t create_rgba8_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, bool srgb)
+{
 	flags = texture_implied_flags(flags); // 8192 only marks the texture: the program draws premultiplied pixels into it itself.
 	// Every frame is a layer of the one image, which has its own mip levels and is filtered and wrapped by itself.
 	texture_entry entry;
@@ -422,17 +428,103 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 		}
 		entry.image.array_sets = true;
 		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, false, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
+		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, srgb, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
 		bb_free(pixels);
 	}
-	for (uint32_t i = 0; i < texture_table.size; i++) {
-		if (!texture_table[i].used) {
-			texture_table[i] = entry;
-			return int32_t(i) + 1;
-		}
+	return store_texture(entry);
+}
+
+// CreateTexture(width, height, flags, frames): an empty texture to draw on, with TextureBuffer.
+int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames)
+{
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	if ((width <= 0) || (height <= 0)) {
+		bb_runtime_error("CreateTexture: needs a size.");
 	}
-	texture_table.push(entry);
-	return int32_t(texture_table.size);
+	if (frames <= 0) {
+		bb_runtime_error("CreateTexture: Illegal number of texture frames.");
+	}
+	return create_rgba8_texture(width, height, flags, frames, false);
+}
+
+// The formats of CreateTextureEx, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
+static const struct {
+	const char*     name;
+	bb::rhi::format format;
+} texture_ex_formats[] = {
+	{ "RGBA8", bb::rhi::format::rgba8 },           // 0
+	{ "RGBA8_SRGB", bb::rhi::format::rgba8_srgb }, // 1
+	{ "RGB10A2", bb::rhi::format::a2bgr10 },       // 2
+	{ "RGBA16F", bb::rhi::format::rgba16f },       // 3
+	{ "RGBA32F", bb::rhi::format::rgba32f },       // 4
+	{ "RG8", bb::rhi::format::rg8 },               // 5
+	{ "R8", bb::rhi::format::r8 },                 // 6
+	{ "RG16", bb::rhi::format::rg16 },             // 7
+	{ "R16", bb::rhi::format::r16 },               // 8
+	{ "RG16F", bb::rhi::format::rg16f },           // 9
+	{ "R16F", bb::rhi::format::r16f },             // 10
+	{ "RG32F", bb::rhi::format::rg32f },           // 11
+	{ "R32F", bb::rhi::format::r32f },             // 12
+};
+
+// CreateTextureEx(width, height, depth, format, flags): CreateTexture with a format chosen by its number. Depth is the number of frames (layers), as in
+// CreateTexture. 0 (RGBA8) is exactly CreateTexture; the other formats are made by create_format_texture.
+int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, int32_t format, int32_t flags)
+{
+	ensure_offscreen();
+	if ((width <= 0) || (height <= 0)) {
+		bb_runtime_error("CreateTextureEx: needs a size.");
+	}
+	constexpr int32_t format_count = int32_t(sizeof(texture_ex_formats) / sizeof(texture_ex_formats[0]));
+	if ((format < 0) || (format >= format_count)) {
+		std::string message = "CreateTextureEx: unknown format " + std::to_string(format) + ". The formats are";
+		for (int32_t i = 0; i < format_count; i++) {
+			message += std::string(i ? ", " : " ") + std::to_string(i) + " " + texture_ex_formats[i].name;
+		}
+		message += " (the BB_FORMAT_ constants of texture.bb).";
+		bb_runtime_error(message.c_str());
+	}
+	const bb::rhi::format chosen = texture_ex_formats[format].format;
+	if (flags & 32768) {
+		bb_runtime_error("CreateTextureEx: 3D textures (flag 32768) are not there yet.");
+	}
+	if ((flags & 128) && (flags & 64)) {
+		bb_runtime_error("CreateTextureEx: a texture is either a sphere map (64) or a cube map (128), not both.");
+	}
+	if (flags & 128) {
+		if (chosen != bb::rhi::format::rgba8) {
+			bb_runtime_error("CreateTextureEx: cube maps (flag 128) are RGBA8 for now.");
+		}
+		depth = 1; // A cube map always has its six sides, whatever depth says.
+	}
+	if (depth <= 0) {
+		bb_runtime_error("CreateTextureEx: the depth (number of frames) has to be 1 or more.");
+	}
+	if ((chosen == bb::rhi::format::rgba8) || (chosen == bb::rhi::format::rgba8_srgb)) {
+		return create_rgba8_texture(width, height, flags, depth, chosen == bb::rhi::format::rgba8_srgb);
+	}
+
+	flags = texture_implied_flags(flags);
+	texture_entry entry;
+	entry.used   = true;
+	entry.flags  = flags;
+	entry.width  = width;
+	entry.height = height;
+	entry.frames = depth;
+	if (active()) {
+		const uint32_t features = bb::rhi::format_features(chosen);
+		if ((features & (bb::rhi::format_sampled | bb::rhi::format_target)) != (bb::rhi::format_sampled | bb::rhi::format_target)) {
+			char message[160];
+			snprintf(message, sizeof(message), "CreateTextureEx: the graphics card can not draw to and sample textures of the format %s.", texture_ex_formats[format].name);
+			bb_runtime_error(message);
+		}
+		// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
+		const int sampled_as = (features & bb::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
+		entry.image.array_sets = true;
+		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
+		create_format_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, uint32_t(depth));
+	}
+	return store_texture(entry);
 }
 
 // A texture from pixels that are already in memory (4 bytes each, red first), for what the runtime builds itself, such as the

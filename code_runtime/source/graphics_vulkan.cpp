@@ -319,6 +319,11 @@ namespace bb::gfx {
 		{ bb::rhi::format::bc7_srgb, VK_FORMAT_BC7_SRGB_BLOCK },
 		{ bb::rhi::format::d32f_s8, VK_FORMAT_D32_SFLOAT_S8_UINT },
 		{ bb::rhi::format::d24s8, VK_FORMAT_D24_UNORM_S8_UINT },
+		{ bb::rhi::format::rg16f, VK_FORMAT_R16G16_SFLOAT },
+		{ bb::rhi::format::r16f, VK_FORMAT_R16_SFLOAT },
+		{ bb::rhi::format::rg32f, VK_FORMAT_R32G32_SFLOAT },
+		{ bb::rhi::format::r16, VK_FORMAT_R16_UNORM },
+		{ bb::rhi::format::rg16, VK_FORMAT_R16G16_UNORM },
 	};
 
 	VkFormat vk_format(bb::rhi::format format)
@@ -736,7 +741,7 @@ namespace bb::gfx {
 	static const built_pipeline& vk_built_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format, bool stencil, uint8_t mask = 15)
 	{
 		pipeline_object& object = pipeline_objects[pipeline.id - 1];
-		bb::rhi::format  target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
+		bb::rhi::format  target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
 		// A pipeline that has nothing to do with depth is the same in a pass with stencil, and is not made again (its shaders may be gone).
 		stencil                 = stencil && (!object.depth_known || object.has_depth);
 		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
@@ -925,7 +930,8 @@ namespace bb::gfx {
 		for (uint32_t i = 0; i < desc.attachment_count; i++) {
 			const bb::rhi::attachment_desc& a = desc.attachments[i];
 			formats[i]                        = vk_format(a.fmt);
-			blend[i].blendEnable              = a.blend.enable ? VK_TRUE : VK_FALSE;
+			// A format that can't be blended (32 bit floats need not be, a texture of CreateTextureEx) is drawn to without blending instead of failing.
+			blend[i].blendEnable              = (a.blend.enable && (bb::rhi::vulkan::format_features(a.fmt) & bb::rhi::format_blend)) ? VK_TRUE : VK_FALSE;
 			blend[i].srcColorBlendFactor      = vk_blend_factor(a.blend.src_color);
 			blend[i].dstColorBlendFactor      = vk_blend_factor(a.blend.dst_color);
 			blend[i].colorBlendOp             = vk_blend_op(a.blend.color_op);
@@ -1019,6 +1025,8 @@ namespace bb::gfx {
 			level_barrier(VkImage(image.image), 1, image.mips - 1, from, bb::rhi::image_state::copy_dst);
 		}
 		int32_t w = int32_t(image.width), h = int32_t(image.height);
+		// A format without a linear filter (32 bit floats need not have one) takes the nearest texel instead.
+		const bb::rhi::filter scale = (bb::rhi::vulkan::format_features(image.format) & bb::rhi::format_linear) ? bb::rhi::filter::linear : bb::rhi::filter::nearest;
 		for (uint32_t level = 1; level < image.mips; level++) {
 			int32_t     next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
 			bb::rhi::image_blit blit;
@@ -1030,7 +1038,7 @@ namespace bb::gfx {
 			blit.dst[2]  = next_w;
 			blit.dst[3]  = next_h;
 			if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
-				bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+				bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, scale);
 			}
 			level_barrier(VkImage(image.image), level, 1, bb::rhi::image_state::copy_dst, bb::rhi::image_state::copy_src);
 			w = next_w;
@@ -3066,6 +3074,24 @@ namespace bb::rhi::vulkan {
 		VkFormatProperties properties;
 		vkGetPhysicalDeviceFormatProperties(gfx::vkd.physical, gfx::vk_format(f), &properties);
 		return (properties.optimalTilingFeatures & needed) == needed;
+	}
+
+	uint32_t format_features(format f)
+	{
+		VkFormat vk = gfx::vk_format(f);
+		if (vk == VK_FORMAT_UNDEFINED) {
+			return 0;
+		}
+		VkFormatProperties properties;
+		vkGetPhysicalDeviceFormatProperties(gfx::vkd.physical, vk, &properties);
+		const VkFormatFeatureFlags has = properties.optimalTilingFeatures;
+		uint32_t                   out = 0;
+		out |= (has & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) ? format_sampled : 0;
+		// Linear filtering also has to work for the scaling of mip maps (vkCmdBlitImage with a linear filter).
+		out |= ((has & (VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT)) == (VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT)) ? format_linear : 0;
+		out |= ((has & (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT)) == (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT)) ? format_target : 0;
+		out |= (has & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) ? format_blend : 0;
+		return out;
 	}
 
 	void forget_backend_state()

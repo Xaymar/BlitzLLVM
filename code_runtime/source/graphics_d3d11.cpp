@@ -374,6 +374,11 @@ namespace bb::gfx {
 			// Depth with stencil: the depth is sampled, the stencil is not.
 			{ bb::rhi::format::d32f_s8, DXGI_FORMAT_R32G8X24_TYPELESS, DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS, DXGI_FORMAT_D32_FLOAT_S8X24_UINT, 8, false, true },
 			{ bb::rhi::format::d24s8, DXGI_FORMAT_R24G8_TYPELESS, DXGI_FORMAT_R24_UNORM_X8_TYPELESS, DXGI_FORMAT_D24_UNORM_S8_UINT, 4, false, true },
+			{ bb::rhi::format::rg16f, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16G16_FLOAT, 4, false, true },
+			{ bb::rhi::format::r16f, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, 2, false, true },
+			{ bb::rhi::format::rg32f, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, 8, false, true },
+			{ bb::rhi::format::r16, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, 2, false, true },
+			{ bb::rhi::format::rg16, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, 4, false, true },
 		};
 
 		const format_info* info_of(bb::rhi::format format)
@@ -1265,7 +1270,7 @@ namespace bb::gfx {
 		{
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
+			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
 			auto            found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;
@@ -3409,6 +3414,23 @@ namespace bb::rhi::d3d11 {
 	{
 		const format_info* info = info_of(f);
 		return info && info->supported && !info->block && !is_depth(f);
+	}
+
+	uint32_t format_features(format f)
+	{
+		const format_info* info = info_of(f);
+		if (!info || !info->supported || info->block || is_depth(f) || !dx.device) {
+			return 0;
+		}
+		UINT support = 0;
+		if (FAILED(dx.device->CheckFormatSupport(info->texture, &support))) {
+			return 0;
+		}
+		uint32_t out = 0;
+		out |= (support & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE) ? format_sampled | format_linear : 0; // Sampling in Direct3D 11 includes the linear filter.
+		out |= (support & D3D11_FORMAT_SUPPORT_RENDER_TARGET) ? format_target : 0;
+		out |= (support & D3D11_FORMAT_SUPPORT_BLENDABLE) ? format_blend : 0;
+		return out;
 	}
 
 	void forget_backend_state()

@@ -363,6 +363,11 @@ namespace bb::gfx {
 			{ bb::rhi::format::d32f, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 4 },
 			{ bb::rhi::format::d32f_s8, GL_DEPTH32F_STENCIL8, GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV, 8 },
 			{ bb::rhi::format::d24s8, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4 },
+			{ bb::rhi::format::rg16f, GL_RG16F, GL_RG, GL_HALF_FLOAT, 4 },
+			{ bb::rhi::format::r16f, GL_R16F, GL_RED, GL_HALF_FLOAT, 2 },
+			{ bb::rhi::format::rg32f, GL_RG32F, GL_RG, GL_FLOAT, 8 },
+			{ bb::rhi::format::r16, GL_R16, GL_RED, GL_UNSIGNED_SHORT, 2 },
+			{ bb::rhi::format::rg16, GL_RG16, GL_RG, GL_UNSIGNED_SHORT, 4 },
 			{ bb::rhi::format::r5g6b5, GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 2 },
 			{ bb::rhi::format::a1r5g5b5, GL_RGB5_A1, GL_BGRA, GL_UNSIGNED_SHORT_1_5_5_5_REV, 2 },
 			{ bb::rhi::format::r5g5b5a1, GL_RGB5_A1, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, 2 },
@@ -779,7 +784,7 @@ namespace bb::gfx {
 		{
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) && (format != bb::rhi::format::rgba8)) ? format : bb::rhi::format::rgba8);
+			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
 			auto            found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;
@@ -2456,6 +2461,13 @@ namespace bb::rhi::opengl {
 	{
 		const format_info* info = info_of(f);
 		return info && (info->type != 0) && !is_depth(f);
+	}
+
+	uint32_t format_features(format f)
+	{
+		// OpenGL 4.3 has every color format of the table as a texture that is filtered, drawn to and blended (the required formats of the core profile).
+		const format_info* info = info_of(f);
+		return (info && (info->type != 0) && !is_depth(f)) ? uint32_t(format_sampled | format_linear | format_target | format_blend) : 0u;
 	}
 
 	void forget_backend_state()
