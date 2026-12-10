@@ -108,18 +108,22 @@ int bb_user_instance = 0;
 #define BB_TEXTURECUBE_USER(name_, slot_) BB_TEXTURE2D_USER(name_, slot_)
 #endif
 
-// From the vertex to the fragment shader: five locations, which every device has room for next to what a custom shader adds.
+// From the vertex to the fragment shader: seven locations, which every device has room for next to what a custom shader adds.
 #define BB_VARYINGS(X) \
 	BB_IO_##X(float4, v_color, 0)   \
 	BB_IO_##X(float4, v_world, 1)   \
 	BB_IO_##X(float4, v_normal, 2)  \
 	BB_IO_##X(float4, v_uvs, 3)     \
-	BB_FLAT_##X(uint4, v_flat, 4)
+	BB_FLAT_##X(uint4, v_flat, 4)   \
+	BB_IO_##X(float2, v_uv, 5)      \
+	BB_FLAT_##X(uint4, v_draw, 6)
 // v_color: the lit color. v_world: the world position (xyz) and the depth along the view axis (w), for the fog. v_normal: the normal
 // (xyz), for the lights of EntityLighting 1 and for sphere and cube maps, and the highlight (w), which is white. v_uvs: both sets of
 // coordinates as the mesh has them, which every texture makes its own coordinates from. v_flat, the same for the whole triangle: x the
 // place of the draw in bb_entities, where the fragment shader reads what is the same for the whole entity; for flat shading the color of
-// the first vertex as halves (y red and green, z blue and alpha) and its highlight (w, the bits of the float).
+// the first vertex as halves (y red and green, z blue and alpha) and its highlight (w, the bits of the float). v_uv: the plain
+// coordinates of the first texture (see bb_plain_coordinates), which are the same made in the vertex shader. v_draw, also the same for the
+// whole triangle: what every pixel needs of the entity vectors, so that most pixels read none of them (see bb_draw_switches).
 
 // A vertex as a custom shader (LoadShader) sees it in bb_user_vertex, which can change any of it: the vertex shader of the 3D world then
 // places, lights and colors the changed vertex as it would the one of the mesh.
@@ -218,14 +222,21 @@ float3 bb_to_camera(float3 v)
 // The coordinates one texture is read at: the plain ones (the second set if extra.x says so, turned by RotateTexture, then scaled and
 // moved), or the ones of a sphere map. look gets where a cube map looks, and the inset of a face (0 if the texture is no cube map).
 // uv_place, extra and texgen are entity vectors 5, 7 and 8 (or the layer's own), n the normal in the world (length 1), world the place.
-float2 bb_texture_coordinates(float2 first_uv, float2 second_uv, float4 uv_place, float4 extra, float4 texgen, float3 n, float3 world, float3 eye, out float4 look)
+// The plain coordinates of a texture: the second set if extra.x says so, turned by RotateTexture, then scaled and moved. They are a linear
+// function of the coordinates of the mesh, so the vertex shader makes them for the first texture (v_uv) and the pixels get the same.
+float2 bb_plain_coordinates(float2 first_uv, float2 second_uv, float4 uv_place, float4 extra)
 {
 	float2 chosen = first_uv + (second_uv - first_uv) * extra.x;
 	// RotateTexture: extra.y is the sine and extra.z the cosine minus one, so that a texture that is not turned has zeros.
 	float sine   = extra.y;
 	float cosine = extra.z + 1.0;
 	chosen       = float2(cosine * chosen.x + sine * chosen.y, cosine * chosen.y - sine * chosen.x);
-	float2 plain = chosen * uv_place.xy + uv_place.zw;
+	return chosen * uv_place.xy + uv_place.zw;
+}
+
+float2 bb_texture_coordinates(float2 first_uv, float2 second_uv, float4 uv_place, float4 extra, float4 texgen, float3 n, float3 world, float3 eye, out float4 look)
+{
+	float2 plain = bb_plain_coordinates(first_uv, second_uv, uv_place, extra);
 	look         = float4(0.0, 0.0, 0.0, 0.0);
 	// Environment maps make their own coordinates, as the fixed function pipeline of the original does. Most textures are none, and
 	// texgen is the same for the whole draw, so the pixels of plain textures skip all of it.
@@ -339,3 +350,27 @@ float4 bb_user_sample_cube(int slot, float3 direction, float lod, bool level)
 #define bb_sample_cube(name_, direction_) bb_user_sample_cube((name_), (direction_), 0.0, false)
 #define bb_sample_cube_lod(name_, direction_, lod_) bb_user_sample_cube((name_), (direction_), (lod_), true)
 #endif
+
+// What v_draw.w says about the draw, one bit each, worked out by the vertex shader from the entity vectors: a sphere or cube map on the
+// first texture (8.x), EntityLighting 1 (7.w), flat shading (6.z), no fog (6.y), EntityCrossFade (11.z), SpriteDepthFade (10.x) and
+// texture layers after the first (11.y). v_draw.x is the cut-out threshold (6.x, the bits of the float), y the code of the first texture
+// (6.w) and z its layer (10.y).
+#define BB_DRAW_TEXGEN 1u
+#define BB_DRAW_LIT 2u
+#define BB_DRAW_FLAT 4u
+#define BB_DRAW_NO_FOG 8u
+#define BB_DRAW_CROSSFADE 16u
+#define BB_DRAW_DEPTH_FADE 32u
+#define BB_DRAW_LAYERS 64u
+uint4 bb_draw_switches(float4 mask, float4 extra, float4 texgen, float4 soft, float4 layers)
+{
+	uint bits = 0u;
+	bits |= (texgen.x > 0.5) ? BB_DRAW_TEXGEN : 0u;
+	bits |= (extra.w > 0.5) ? BB_DRAW_LIT : 0u;
+	bits |= (mask.z > 0.5) ? BB_DRAW_FLAT : 0u;
+	bits |= (mask.y > 0.5) ? BB_DRAW_NO_FOG : 0u;
+	bits |= (layers.z != 0.0) ? BB_DRAW_CROSSFADE : 0u;
+	bits |= (soft.x > 1e-4) ? BB_DRAW_DEPTH_FADE : 0u;
+	bits |= (layers.y > 0.5) ? BB_DRAW_LAYERS : 0u;
+	return uint4(asuint(mask.x), uint(mask.w + 0.5), uint(max(soft.y, 0.0) + 0.5), bits);
+}
