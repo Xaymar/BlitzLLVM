@@ -61,10 +61,10 @@ A second run over the result changes nothing. The fixes are made so that the pro
 
 | Rule | Default | Fix | Needs `unsafe` |
 | --- | --- | --- | --- |
-| `implicit-lossy-int-to-int` | fix | `Byte(value)`, `UShort(value)`, `UInt(value)` ... | |
-| `implicit-lossy-real-to-int` | fix | `Int(value)`, `Byte(value)` ... | |
+| `implicit-lossy-int-to-int` | fix | `Int8(value)`, `UInt16(value)`, `UInt32(value)` ... | |
+| `implicit-lossy-real-to-int` | fix | `Int32(value)`, `Int8(value)` ... | |
 | `implicit-lossy-real-to-real` | fix | `Float(value)`, `Half(value)` | |
-| `implicit-string-to-number` | fix | `Int(value)`, `Float(value)` ... | |
+| `implicit-string-to-number` | fix | `Int32(value)`, `Float32(value)` ... | |
 | `implicit-lossy-int-to-real` | fix | `Float(value)`, `Double(value)`, `Half(value)` | |
 | `implicit-number-to-string` | fix | `Str(value)` | |
 | `typeless-declaration` | fix | `Local x` becomes `Local x:Int32` (also `Global`, `Const`). A `Function` without a type gets the one its `Return` statements give: `:Int32` if all give an Int (or no value). A function whose `Return` statements all give a Float or all a String becomes `:Float32` or `:String`. When the `Return` statements disagree (or give an object, or a type that is not one of these) it is left alone. | The function types `:Float32` and `:String`: the function returns an Int now, so the callers get another value once it has the type. `:Int32` is safe. `:Void` is never added: a function that returns no value is only reported, as writing `:Void` changes what the function is. |
@@ -75,7 +75,7 @@ A second run over the result changes nothing. The fixes are made so that the pro
 | `implicit-variable` | fix | `Local x:Int32` (or the type the name has) in front of the statement of the function that uses the variable first | Variables of the main program, which an `Include` can declare elsewhere. Not fixed at all in code with labels, as a jump back would run the declaration again. |
 | `unreachable-code` | report | None: code after `Return`, `End`, `Goto` or `Exit` can be there on purpose, for example to debug a problem, so it is only reported. | |
 | `unused-variable` | fix | Removes a `Local` of a function that is never mentioned again | `Local` of the main program and `Global`, which other files can use. A variable that is written to is left alone. |
-| `short-type-name` | fix | Writes the type name with its size: `x:Int` becomes `x:Int32`, `x:Float` `x:Float32`, `x:Double` `x:Float64`, `x:Byte` `x:Int8`, and the conversions named after them too: `Int(x)` becomes `Int32(x)`, `Byte(x)` `Int8(x)`, `SatInt(x)` `SatInt32(x)`. `Str(x)` stays. [Modern Mode](Modern-Mode) only takes the sized names. | Nothing. Turn it off (`short-type-name = off`) for a program that has to build in the original Blitz3D, which doesn't know the sized names. |
+| `short-type-name` | fix | Writes the type name with its size: `x:Int` becomes `x:Int32`, `x:Float` `x:Float32`, `x:Double` `x:Float64`, `x:Byte` `x:Int8`, and the conversions named after them too: `Int(x)` becomes `Int32(x)`, `Byte(x)` `Int8(x)`, `SatInt(x)` `SatInt32(x)`. `Str(x)` stays. [Modern Mode](Modern-Mode) only takes the sized names. The sized names are also what the other fixes write (`Int32(x)` for an implicit conversion); with this rule turned off they write the original ones (`Int(x)`) instead. | Nothing. Turn it off (`short-type-name = off`) for a program that has to build in the original Blitz3D, which doesn't know the sized names. |
 | `unused-function` | fix | Removes the function, if its name is not mentioned again | Always: other files can call it. |
 | `unused-result` | report | None: dropping a call can drop what it does. | |
 
