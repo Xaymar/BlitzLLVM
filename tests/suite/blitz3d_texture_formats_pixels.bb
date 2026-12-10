@@ -58,6 +58,7 @@ Roundtrip "RG16F", BB_FORMAT_RG16F, $FF336600
 Roundtrip "R16F", BB_FORMAT_R16F, $FF330000
 Roundtrip "RG32F", BB_FORMAT_RG32F, $FF336600
 Roundtrip "R32F", BB_FORMAT_R32F, $FF330000
+Roundtrip "RGBA16", BB_FORMAT_RGBA16, $80336699
 
 ; A new texture is opaque black, like one of CreateTexture.
 Local fresh:Int32 = CreateTexture(4, 4, 1 + 2, 1, BB_FORMAT_RGBA16F)
@@ -93,6 +94,19 @@ UnlockBuffer TextureBuffer(single)
 ReadPixel64 1, 1, TextureBuffer(single), r, g, b, a
 Check "A float poked into the bank", r, 12.5
 FreeTexture single
+
+; RGBA16: four channels of 16 bits from 0 to 65535, red first.
+Local deep:Int32 = CreateTexture(2, 1, 1 + 4096, 1, BB_FORMAT_RGBA16)
+LockBuffer TextureBuffer(deep)
+CheckTrue "LockedFormat of RGBA16 is 16", LockedFormat(TextureBuffer(deep)) = 16
+CheckTrue "LockedPitch of RGBA16 is 16", LockedPitch(TextureBuffer(deep)) = 16
+bank = LockedPixels(TextureBuffer(deep))
+CheckTrue "The bank of RGBA16 has 16 bytes", BankSize(bank) = 16
+CheckTrue "RGBA16 starts opaque", PeekShort(bank, 6) = 65535
+PokeShort bank, 8, 32896 ; Red of x 1 is $8080.
+UnlockBuffer TextureBuffer(deep)
+CheckS "A 16 bit value poked into the bank", Hex(ReadPixel(1, 0, TextureBuffer(deep))), "FF800000"
+FreeTexture deep
 
 ; Frames are layers, each with its own buffer.
 Local frames:Int32 = CreateTexture(4, 4, 1 + 4096, 3, BB_FORMAT_RG16F)

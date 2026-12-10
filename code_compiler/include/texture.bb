@@ -34,6 +34,7 @@ Const BB_FORMAT_RG16F:Int32 = 9
 Const BB_FORMAT_R16F:Int32 = 10
 Const BB_FORMAT_RG32F:Int32 = 11
 Const BB_FORMAT_R32F:Int32 = 12
+Const BB_FORMAT_RGBA16:Int32 = 13           ; What LoadTexture makes of files with more than 8 bits per channel
 
 ; The modes of TextureBlend.
 Const BB_TEXBLEND_NONE:Int32 = 0

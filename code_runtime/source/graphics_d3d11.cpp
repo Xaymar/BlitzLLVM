@@ -379,6 +379,7 @@ namespace bb::gfx {
 			{ bb::rhi::format::rg32f, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, 8, false, true },
 			{ bb::rhi::format::r16, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, 2, false, true },
 			{ bb::rhi::format::rg16, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, 4, false, true },
+			{ bb::rhi::format::rgba16, DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM, 8, false, true },
 		};
 
 		const format_info* info_of(bb::rhi::format format)

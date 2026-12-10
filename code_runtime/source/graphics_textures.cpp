@@ -452,6 +452,7 @@ static const struct {
 	{ "R16F", bb::rhi::format::r16f },             // 10
 	{ "RG32F", bb::rhi::format::rg32f },           // 11
 	{ "R32F", bb::rhi::format::r32f },             // 12
+	{ "RGBA16", bb::rhi::format::rgba16 },         // 13
 };
 
 // CreateTexture(width, height, flags, frames, format): an empty texture to draw on, with TextureBuffer. The format is chosen by its number

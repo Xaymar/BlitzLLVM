@@ -324,6 +324,7 @@ namespace bb::gfx {
 		{ bb::rhi::format::rg32f, VK_FORMAT_R32G32_SFLOAT },
 		{ bb::rhi::format::r16, VK_FORMAT_R16_UNORM },
 		{ bb::rhi::format::rg16, VK_FORMAT_R16G16_UNORM },
+		{ bb::rhi::format::rgba16, VK_FORMAT_R16G16B16A16_UNORM },
 	};
 
 	VkFormat vk_format(bb::rhi::format format)

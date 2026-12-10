@@ -47,6 +47,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r8: return 1;
 		case bb::rhi::format::r16f: return 2;
 		case bb::rhi::format::r16: return 2;
+		case bb::rhi::format::rgba16: return 8;
 		default: return 4; // RGBA8, R32F, RG16F, RG16, A2B10G10R10 (and the packed 16 bit buffers, which are read as RGBA8).
 		}
 	}
@@ -59,6 +60,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r32f:
 		case bb::rhi::format::rg16f:
 		case bb::rhi::format::r16f:
+		case bb::rhi::format::rgba16:
 		case bb::rhi::format::rg16:
 		case bb::rhi::format::r16:
 		case bb::rhi::format::rg8:
@@ -89,6 +91,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r32f: channels = 1, kind = 4; break;
 		case bb::rhi::format::rg16f: channels = 2, kind = 3; break;
 		case bb::rhi::format::r16f: channels = 1, kind = 3; break;
+		case bb::rhi::format::rgba16: channels = 4, kind = 2; break;
 		case bb::rhi::format::rg16: channels = 2, kind = 2; break;
 		case bb::rhi::format::r16: channels = 1, kind = 2; break;
 		case bb::rhi::format::rg8: channels = 2, kind = 1; break;
