@@ -149,7 +149,7 @@ namespace bb::gfx {
 
 
 
-	enum op_kind { OP_CLEAR, OP_TRIANGLES, OP_LINES, OP_SCENE, OP_COPY, OP_ANTIALIAS };
+	enum op_kind { OP_CLEAR, OP_TRIANGLES, OP_LINES, OP_SCENE, OP_COPY, OP_ANTIALIAS, OP_UPLOAD };
 
 	enum texture_id { TEXTURE_WHITE, TEXTURE_FONT, TEXTURE_WHITE_3D, TEXTURES }; // The last is white again, as the array that 3D samples.
 
@@ -731,6 +731,16 @@ namespace bb::gfx {
 
 
 	// Two parts of buffers that wait to be copied.
+	// Pixels that UnlockBuffer sends to an image: they wait in a staging buffer until the operations are recorded, so that
+	// the program does not wait for the GPU. The staging buffer is in the graveyard from the start, which frees it once that is done.
+	struct upload_record {
+		int          buffer;    // What the operation draws to, for the order and to find the image again.
+		uint64_t     image;     // The image it was for: one that was made again in the meantime (device lost) has it from its recipe.
+		int32_rect_t area;      // In the image.
+		uint32_t     layer, level;
+		uint64_t     staging;   // The backend's handle of the staging buffer.
+	};
+
 	struct copy_record {
 		int             source, destination;
 		int32_rect_t    area; // The part of the source that is copied.
@@ -859,6 +869,7 @@ namespace bb::gfx {
 	extern bb::buffer<scene_record> scenes;
 	extern bb::buffer<scene_view_record> scene_views;
 	extern bb::buffer<copy_record>  copies;
+	extern bb::buffer<upload_record> uploads;
 	extern bb::buffer<antialias_record> antialiases;
 
 	// Shared functions
@@ -1185,6 +1196,8 @@ namespace bb::gfx {
 	void flush();
 	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image = 0, const float* mask = nullptr);
 	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image = 0, const float* mask = nullptr);
+	// An OP_UPLOAD to the buffer, whose upload_record is uploads[index].
+	void add_upload_operation(int buffer, uint32_t index);
 	void set_vertex(vertex& v, float x, float y, float u, float vv);
 	void add_rect(float x, float y, float w, float h);
 	void pump();
@@ -1269,6 +1282,7 @@ namespace bb::gfx {
 	uint32_t frame_slot_index();
 	void record_scene(uint32_t index, int target_handle);
 	void record_copy(uint32_t index);
+	void record_upload(uint32_t index);
 	/** The depth of 3D drawing to a target of that size. */
 	gpu_image& depth_for(uint32_t width, uint32_t height);
 	/** Makes the depth buffer of that size one with stencil (SetCameraStencil), for every camera that draws to a target of the size from now on. */
@@ -1334,6 +1348,8 @@ namespace bb::gfx {
 	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0, uint32_t level = 0);
 	/** With remember the pixels also go into the recipe of the image, to be there after a lost device; what is rewritten every frame (a movie) does not need that. */
 	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native = false, bool remember = true, uint32_t layer = 0, uint32_t level = 0);
+	// Like write_pixels, but the copy waits with the other operations of the buffer (OP_UPLOAD) instead of being sent at once.
+	void queue_pixels(int buffer, gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level);
 	/** Notes that a mip level of an image was written or drawn to: the levels below it are out of date, and a level below the first is the program's own from now on (written_mips). */
 	void mark_level_written(gpu_image& img, uint32_t level);
 	/** Before a level below the first is read or drawn to: makes the levels again if what was drawn to the ones above is not in them yet (records and sends its own commands, which waits for the GPU). */
@@ -1665,7 +1681,7 @@ int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const c
 void bb_async_saving(int32_t enabled);
 int32_t bb_saves_pending(void);
 int32_t bb_saves_failed(void);
-void bb_lock_buffer(int32_t buffer);
+void bb_lock_buffer(int32_t buffer, int32_t readback);
 void bb_unlock_buffer(int32_t buffer);
 int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer);
 void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer);

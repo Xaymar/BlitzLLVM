@@ -680,6 +680,10 @@ namespace bb::gfx {
 				record_copy(op.first);
 				profile_gpu_mark(2);
 				i++;
+			} else if (op.kind == OP_UPLOAD) {
+				record_upload(op.first);
+				profile_gpu_mark(2);
+				i++;
 			} else if (op.kind == OP_ANTIALIAS) {
 				record_antialias(op.first, op.target);
 				profile_gpu_mark(0);
@@ -887,6 +891,27 @@ namespace bb::gfx {
 		op.count      = vertices;
 		g.vertex_count += vertices;
 		return op;
+	}
+
+	void add_upload_operation(int buffer, uint32_t index)
+	{
+		if (buffer == front_buffer) {
+			g.front_touched = true;
+		}
+		image_generation++;
+		if (g.op_count == g.op_cap) {
+			g.op_cap = g.op_cap ? g.op_cap * 2 : 256;
+			g.ops    = static_cast<operation*>(bb_realloc(g.ops, g.op_cap * sizeof(operation)));
+			if (!g.ops) {
+				fail("Out of memory.");
+			}
+		}
+		operation& op = g.ops[g.op_count++];
+		op            = operation();
+		op.kind       = OP_UPLOAD;
+		op.target     = buffer;
+		op.clip       = { 0, 0, -1, 0 };
+		op.first      = index;
 	}
 
 	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image, const float* mask)

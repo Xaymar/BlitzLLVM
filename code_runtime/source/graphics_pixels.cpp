@@ -167,7 +167,7 @@ namespace bb::gfx {
 
 extern "C" {
 
-void bb_lock_buffer(int32_t buffer)
+void bb_lock_buffer(int32_t buffer, int32_t readback)
 {
 	if (!usable(buffer)) {
 		return;
@@ -190,11 +190,31 @@ void bb_lock_buffer(int32_t buffer)
 	if (!slot) {
 		bb_runtime_error("LockBuffer: too many buffers are locked.");
 	}
-	flush();
 	slot->used    = true;
 	slot->buffer  = buffer;
 	slot->region  = target;
 	slot->format  = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+	if (!readback) {
+		// Without the read-back (write only): the program sets the pixels, so what the buffer has is not read back, which would wait for the GPU.
+		// The lock starts as black, opaque where the buffer has no alpha, and all of it goes to the buffer on UnlockBuffer.
+		size_t count  = size_t(target.area.w) * size_t(target.area.h);
+		size_t bytes  = pixel_bytes(slot->format);
+		slot->pixels  = static_cast<uint8_t*>(bb_calloc(count, bytes));
+		if (!slot->pixels) {
+			*slot = locked_buffer();
+			bb_runtime_error("LockBuffer: out of memory.");
+		}
+		if (!buffer_has_alpha(buffer)) {
+			uint8_t black[16];
+			canonical_to_raw(slot->format, black, canonical_opaque);
+			for (size_t i = 0; i < count; i++) {
+				memcpy(slot->pixels + i * bytes, black, bytes);
+			}
+		}
+		slot->changed = true;
+		return;
+	}
+	flush();
 	slot->pixels  = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer, target.level);
 	slot->changed = false;
 }
@@ -250,10 +270,10 @@ void bb_unlock_buffer(int32_t buffer)
 		l->changed = true;
 	}
 	if (l->changed) {
-		flush();
+		// The copy waits with what is drawn to the buffer, so the program does not wait for the GPU here.
 		target_ref target = resolve_target(buffer);
 		if (target.image) {
-			write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), true, target.layer, target.level);
+			queue_pixels(buffer, *target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), target.layer, target.level);
 		}
 	}
 	if (texture_buffer_parts parts; texture_buffer_of(buffer, parts) && (parts.level == 0)) {

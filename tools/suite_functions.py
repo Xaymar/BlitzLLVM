@@ -87,6 +87,7 @@ EXTENDED = {
     "texturebuffer": ("blitz3d", "TextureBuffer:Int32(texture:Int32, frame:Int32 = 0, level:Int32 = 0)"),
     "texturewidth": ("blitz3d", "TextureWidth:Int32(texture:Int32, level:Int32 = 0)"),
     "textureheight": ("blitz3d", "TextureHeight:Int32(texture:Int32, level:Int32 = 0)"),
+    "lockbuffer": ("graphics", "LockBuffer(buffer:Int32 = 0, readback:Int32 = 1)"),
 }
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).

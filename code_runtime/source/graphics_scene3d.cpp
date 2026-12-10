@@ -1680,6 +1680,7 @@ namespace bb::gfx {
 		scene_views.clear();
 		antialiases.clear();
 		copies.clear();
+		uploads.clear();
 	}
 
 	// What TextureBlend asks of a texture, as the shaders say it: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none, 6 and 7 a normal map.
