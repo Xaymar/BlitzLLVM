@@ -546,6 +546,28 @@ uint64_t blitz::compiler::array_element_size(blitz::types::type t)
 	return is_number(t) ? std::max<unsigned>(blitz::types::bits(t) / 8, 1) : 8;
 }
 
+// A variable named like a function: a bare name without parentheses is then the variable or a call of the function, depending on
+// whether the variable is known there, which is easily a mistake. The original allows it.
+void blitz::compiler::warn_name_collision(ast::location const& where, std::string const& name)
+{
+	if (!where.line) {
+		return;
+	}
+	auto        key = lower(name);
+	std::string what;
+	if (auto fn = _functions.find(key); fn != _functions.end()) {
+		what = "the Function '" + fn->second.declaration->name + "'";
+	} else if (auto lib = find_userlib(key)) {
+		what = "the userlib function '" + lib->name + "'";
+	} else if (auto entry = find_builtin(key)) {
+		what = "the command '" + std::string(entry->name) + "'";
+	} else {
+		return;
+	}
+	warn(where, "name-collision", "'" + name + "' has the name of " + what + ", so a use of the name without parentheses may be read as the other one.",
+	     "Give the variable another name, or turn this off with -Wno-name-collision.");
+}
+
 // A variable that hides another one of the same name: the other one can't be reached until the name is free again.
 void blitz::compiler::warn_shadowed(ast::location const& where, std::string const& name, std::string const& hidden)
 {
@@ -570,6 +592,7 @@ blitz::compiler::variable blitz::compiler::create_local(std::string const& name,
 			warn_shadowed(where, name, global->second.constant ? "Const" : "Global");
 		}
 	}
+	warn_name_collision(where, name);
 
 	// Allocas live in the entry block, so that loops don't grow the stack.
 	auto ptr  = "%v" + std::to_string(_counter++);
@@ -621,6 +644,7 @@ blitz::compiler::variable& blitz::compiler::lookup(std::string const& name, type
 	}
 	refuse_array(name, where);
 	warn_implicit(where, name, declaration_suffix(hint, sname));
+	warn_name_collision(where, name);
 	// Variables that were not declared are automatically declared as local.
 	if (hint == type::STRUCT) {
 		need_type(sname, where);
@@ -882,6 +906,7 @@ void blitz::compiler::collect_globals(ast::block const& block)
 				if (_global_variables.count(key) || _arrays.count(key)) {
 					throw err(decl.where, "'" + decl.name + "' has already been declared.");
 				}
+				warn_name_collision(decl.where, decl.name);
 				type t = decl.type;
 				if (t == type::STRUCT) {
 					_struct_uses.emplace_back(decl.struct_name, decl.where);

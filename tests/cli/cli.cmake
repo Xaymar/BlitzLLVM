@@ -2658,6 +2658,25 @@ elseif(CASE STREQUAL "warnings")
 	expect_err("w.bb:11:1: notice: The result of 'Foo' is not used. [-Wunused-result]")
 	expect_err("w.bb:4:7: warning: 't' has no type, it is an Int. [-Wtypeless-declaration]")
 
+	# A variable named like a Function, a userlib function or a command warns with name-collision (level 2, on by default), like the
+	# original it compiles. Declared, implicit, Global, Const and parameter names count; a name used with parentheses is the function.
+	file(WRITE "${WORK}/collision.bb" "Function Foo%()\n\tReturn 1\nEnd Function\nfoo = 1\nLocal text$ = \"a\"\nGlobal Rand% = 2\nConst MILLISECS = 3\nFunction Bar(foo)\n\tReturn foo\nEnd Function\nLocal unique% = 4\nPrint foo + Foo() + Bar(1) + text + Rand + MILLISECS + unique\n")
+	blitzcc(-c "${WORK}/collision.bb")
+	expect_ok()
+	expect_err("collision.bb:4:1: warning: 'foo' has the name of the Function 'Foo', so a use of the name without parentheses may be read as the other one. [-Wname-collision]")
+	expect_err("collision.bb:5:7: warning: 'text' has the name of the command 'Text', so a use of the name without parentheses may be read as the other one. [-Wname-collision]")
+	expect_err("collision.bb:6:8: warning: 'Rand' has the name of the command 'Rand',")
+	expect_err("collision.bb:7:7: warning: 'MILLISECS' has the name of the command 'MilliSecs',")
+	expect_err("collision.bb:8:14: warning: 'foo' has the name of the Function 'Foo',")
+	expect_err("notice: Give the variable another name, or turn this off with -Wno-name-collision.")
+	expect_no_err("'unique'")
+	blitzcc(-c -Wno-name-collision "${WORK}/collision.bb")
+	expect_ok()
+	expect_no_err("[-Wname-collision]")
+	blitzcc(-c -W1 "${WORK}/collision.bb")
+	expect_ok()
+	expect_no_err("[-Wname-collision]")
+
 	# A Field with a default value compiles like in the original, which never uses the value (level 2, on by default).
 	file(WRITE "${WORK}/fielddefault.bb"
 		"Type Thing\n"
