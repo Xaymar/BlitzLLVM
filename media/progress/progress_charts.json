@@ -46,6 +46,38 @@
         "2026.10.28.19245": "rendered incorrectly",
         "2026.10.28.34905": "rendered incorrectly"
       }
+    },
+    {
+      "output": "rpg-6600m.svg",
+      "title": "RPG journey score, 1920x1080",
+      "machine": "shibela",
+      "machine_name": "Shibela, RX 6600M",
+      "benchmark": "rpg",
+      "metric": "score_ms"
+    },
+    {
+      "output": "space-6600m.svg",
+      "title": "Space journey score, 1920x1080",
+      "machine": "shibela",
+      "machine_name": "Shibela, RX 6600M",
+      "benchmark": "space",
+      "metric": "score_ms"
+    },
+    {
+      "output": "tornado-6600m.svg",
+      "title": "Tornado score, 1920x1080",
+      "machine": "shibela",
+      "machine_name": "Shibela, RX 6600M",
+      "benchmark": "tornado",
+      "metric": "score_ms"
+    },
+    {
+      "output": "tornado-vega.svg",
+      "title": "Tornado score, 1920x1080",
+      "machine": "shibela/vega",
+      "machine_name": "Shibela, Vega 8 iGPU",
+      "benchmark": "tornado",
+      "metric": "score_ms"
     }
   ]
 }
