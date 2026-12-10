@@ -526,7 +526,7 @@ static bool each_body_calls(std::string const& code, size_t offset)
 void blitz::compiler::gen_for_each(ast::for_statement const* node)
 {
 	auto& info = need_type(node->each_type, node->where);
-	auto& var  = lookup(node->variable->name, type::STRUCT, node->variable->where, node->each_type);
+	auto  var  = lookup(node->variable->name, type::STRUCT, node->variable->where, node->each_type);
 	if ((var.type != type::STRUCT) || (var.sname != lower(info.name))) {
 		throw err(node->where, "The variable of 'For Each " + info.name + "' has to be of that type.");
 	}

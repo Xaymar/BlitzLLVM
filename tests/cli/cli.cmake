@@ -885,6 +885,26 @@ elseif(CASE STREQUAL "pragmas")
 		expect_err("${_WANT}")
 	endforeach()
 
+	# A variable that hides another of the same name warns with shadowed-variable (level 2, on by default): a For Local counter over a
+	# Local, parameter, outer counter or (main program) Global, and a Local or parameter of a Function over a Global or Const.
+	file(WRITE "${WORK}/shadowed.bb" ";#pragma modern no-forbid-function-globals\nGlobal g:Int32 = 1\nConst LIMIT:Int32 = 3\nFunction F:Int32(g:Int32)\n\tLocal LIMIT:Int32 = 2\n\tFor Local g:Int32 = 1 To 2\n\tNext\n\tReturn g + LIMIT\nEnd Function\nLocal i:Int32 = 5\nFor Local i:Int32 = 0 To 5\n\tFor Local i:Int32 = 0 To 1\n\tNext\nNext\nFor Local g:Int32 = 1 To 2\nNext\nPrint i + F(1)\n")
+	blitzcc(-c "${WORK}/shadowed.bb")
+	expect_ok()
+	expect_err("shadowed.bb:4:18: warning: 'g' hides the Global of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("shadowed.bb:5:8: warning: 'LIMIT' hides the Const of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("shadowed.bb:6:12: warning: 'g' hides the Local or parameter of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("shadowed.bb:11:11: warning: 'i' hides the Local of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("shadowed.bb:12:12: warning: 'i' hides the Local of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("shadowed.bb:15:11: warning: 'g' hides the Global of the same name, which can't be used while it is there. [-Wshadowed-variable]")
+	expect_err("notice: Give one of them another name, or turn this off with -Wno-shadowed-variable.")
+	blitzcc(-c -W1 "${WORK}/shadowed.bb")
+	expect_ok()
+	expect_no_err("[-Wshadowed-variable]")
+	blitzcc(-c -Werror=shadowed-variable "${WORK}/shadowed.bb")
+	if(RC EQUAL 0)
+		message(FATAL_ERROR "shadowed.bb compiled with -Werror=shadowed-variable.")
+	endif()
+
 	# forbid-short-type-names (in modern) makes every type name without its size an error, also the conversions named after one, no
 	# matter the warning settings; without it, it stays the warning short-type-name (level 3). The notice names the sized one.
 	set(_SHORT_NAMES "Global count:Int = Int(2.5)\nLocal ratio:Float = Float(1), small:Byte = SatByte(300), big:Double\nFunction Twice:Long(v:Single)\n\tReturn Long(v * 2)\nEnd Function\nPrint count + ratio + small + big + Twice(1.5) + Str(3)\n")

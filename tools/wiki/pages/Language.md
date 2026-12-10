@@ -145,7 +145,7 @@ An `If` on one line has its statements after `Then` and `Else` on the same line:
 
 `For Local i% = 1 To 10` declares the counter in the loop itself. It is a new `Local` that only the loop knows: after `Next` the name is free again, so the next loop can declare `i` once more. It is set to 0 before the start, end and step are worked out, like `Local i% = i`. It works the same way for objects, `For Local p.Point = Each Point`, which needs the type after the name.
 
-The name can't be one that is already a `Local` or parameter, just like a second `Local` of that name. Inside a `Function` the counter hides a `Global` of the same name, in the main program a `Global` of that name is an error. `For Global` doesn't exist. Modern mode treats it like any declaration: the counter needs a type, and it can't be a real number. Code that needs the counter after the loop keeps declaring it before the loop. This is a BlitzLLVM extension, so it is an error in compatibility mode.
+If the name is already a `Local`, a parameter, the counter of an outer loop or a `Global`, the counter hides it until `Next`: the loop counts with its own variable, and the other one keeps its value and is back after the loop. That is easily a mistake, so it warns with `shadowed-variable`. `For Global` doesn't exist. Modern mode treats it like any declaration: the counter needs a type, and it can't be a real number. Code that needs the counter after the loop keeps declaring it before the loop. This is a BlitzLLVM extension, so it is an error in compatibility mode.
 
 ```blitzbasic
 ;run
