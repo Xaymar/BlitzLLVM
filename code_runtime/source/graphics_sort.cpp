@@ -31,7 +31,7 @@
 // The work buffer of a frame slot, in this order (each part at a cache line):
 //   the merged vertices (bb::vertex3d), their second set of texture coordinates (if one draw has it), the triangles (3 words), the keys
 //   twice (2 words: the distance as a key and the low byte of the run, the triangle; 3 with more than 256 runs, the rest of the run in the
-//   middle), the counts of the tiles (256 per tile and byte), the index buffer, and the vertices (with their second set) and triangles that
+//   middle), the counts of the tiles (256 per tile and byte) and the 256 totals, the index buffer, and the vertices (with their second set) and triangles that
 //   more draws use.
 
 #include "graphics_internal.hpp"
@@ -227,7 +227,7 @@ namespace bb::gfx {
 		const uint64_t keys_a         = line(triangles + uint64_t(T) * 12);
 		const uint64_t keys_b         = line(keys_a + uint64_t(T) * stride * 4);
 		const uint64_t counts         = line(keys_b + uint64_t(T) * stride * 4);
-		const uint64_t indices        = line(counts + uint64_t(tiles) * 256 * 4);
+		const uint64_t indices        = line(counts + (uint64_t(tiles) + 1) * 256 * 4);
 		const uint64_t shared_v       = line(indices + uint64_t(T) * 12);
 		const uint64_t shared_second  = line(shared_v + uint64_t(shared_vertex_count) * sizeof(bb::vertex3d));
 		const uint64_t shared_t       = line(shared_second + (any_second ? uint64_t(shared_vertex_count) * sizeof(bb::vertex3d_second) : 0));
@@ -362,7 +362,7 @@ namespace bb::gfx {
 			rhi::sync_compute_writes();
 			run_kernel(SCAN);
 			push(words);
-			rhi::dispatch(1, 1, 1);
+			rhi::dispatch(256, 1, 1);
 			rhi::sync_compute_writes();
 			run_kernel(SCATTER);
 			push(words);
