@@ -49,6 +49,6 @@ WaitKey
 @param height  Height in pixels.
 @param depth   Number of frames, as for CreateTexture: each is a layer of the texture with its own [TextureBuffer](TextureBuffer). Ignored for cube maps (128). Defaults to 1.
 @param format  One of the `BB_FORMAT_` constants, see the table. Defaults to 0, `BB_FORMAT_RGBA8`. Another number stops the program with an error.
-@param flags   The flags of [CreateTexture](CreateTexture). Cube maps (128) are RGBA8 only for now. Defaults to 1.
+@param flags   The flags of [CreateTexture](CreateTexture), the `BB_TEXTURE_` constants of `texture.bb`. Cube maps (128) are RGBA8 only for now, and 3D textures (32768) stop the program with an error until they are there. sRGB is chosen with `BB_FORMAT_RGBA8_SRGB`, not with flag 2048. A format that the graphics card can't filter gets 1024 (nearest texel) added. Defaults to 1.
 @returns A texture handle.
 @gap Not in the originals, whose textures are always 8 bits per channel or less.
