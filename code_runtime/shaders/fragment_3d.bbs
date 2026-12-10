@@ -199,8 +199,8 @@ BB_FragmentData bb_fragment_data()
 	f.normal     = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
 	f.color      = v_color;
 	f.specular   = v_normal.w;
-	// The third value of the mask asks for flat shading: the color and the highlight of the first vertex of the triangle.
-	if (BB_ENTITY(f.instance, 6).z > 0.5) {
+	// Flat shading: the color and the highlight of the first vertex of the triangle.
+	if ((v_draw.w & BB_DRAW_FLAT) != 0u) {
 		f.color    = float4(BB_UNPACK_HALF2(v_flat.y), BB_UNPACK_HALF2(v_flat.z));
 		f.specular = asfloat(v_flat.w);
 	}
@@ -218,25 +218,27 @@ float4 bb_default_fragment(BB_FragmentData f)
 {
 	float3 lows  = float3(bb_color_low, bb_color_low, bb_color_low);
 	float3 highs = float3(bb_color_high, bb_color_high, bb_color_high);
-	// What is the same for the whole entity (see scene_3d.bbs). Only what every pixel needs is read here; the lights (4, 9) and the
-	// texture layers (11) are read where they are used, so that most pixels load fewer of them.
+	// What is the same for the whole entity (see scene_3d.bbs). What every pixel needs comes with v_draw; the entity vectors are only read
+	// where a part that needs them is used (sphere and cube maps 5, 7, 8; the lights 4, 9; the texture layers 11), so that most pixels
+	// read none.
 	int    instance = f.instance;
-	float4 uv_place = BB_ENTITY(instance, 5);
-	float4 mask     = BB_ENTITY(instance, 6);
-	float4 extra    = BB_ENTITY(instance, 7);
-	float4 texgen   = BB_ENTITY(instance, 8);
-	float4 soft     = BB_ENTITY(instance, 10);
+	uint   switches = v_draw.w;
+	float4 mask     = float4(asfloat(v_draw.x), ((switches & BB_DRAW_NO_FOG) != 0u) ? 1.0 : 0.0, ((switches & BB_DRAW_FLAT) != 0u) ? 1.0 : 0.0, float(v_draw.y));
+	float  layer    = float(v_draw.z);
 	float4 uvs      = float4(f.uv0, f.uv1);
 
-	// The coordinates of the first texture are made here, like those of the layers after it: from both sets, and for sphere and cube maps
-	// from the normal of the pixel.
+	// The plain coordinates of the first texture come from the vertex shader; sphere and cube maps make theirs here, from the normal of
+	// the pixel.
 	float3 world = f.world;
 	float3 eye   = scene_eye[bb_view].xyz;
 	float3 unit  = f.normal;
-	float4 look;
-	float2 uv = bb_texture_coordinates(uvs.xy, uvs.zw, uv_place, extra, texgen, unit, world, eye, look);
-	uv        = bb_cube_sheet_uv(uv, look);
-	float4 t  = BB_SAMPLE(bb_texture, float3(uv, soft.y));
+	float2 uv    = v_uv;
+	if ((switches & BB_DRAW_TEXGEN) != 0u) {
+		float4 look;
+		uv = bb_texture_coordinates(uvs.xy, uvs.zw, BB_ENTITY(instance, 5), BB_ENTITY(instance, 7), BB_ENTITY(instance, 8), unit, world, eye, look);
+		uv = bb_cube_sheet_uv(uv, look);
+	}
+	float4 t = BB_SAMPLE(bb_texture, float3(uv, layer));
 	// A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
 	// color is divided by the alpha again right after it was filtered, so everything after this sees the color as it is in any other
 	// texture, and filtering averaged premultiplied texels, so no dark fringes come from it.
@@ -281,7 +283,7 @@ float4 bb_default_fragment(BB_FragmentData f)
 	// are lit by their first vertex as before). The color is limited as the vertex shader does it.
 	float3 pixel_light = float3(1.0, 1.0, 1.0);
 	float  pixel_spec  = 0.0;
-	if ((extra.w > 0.5) && (flat_shaded < 0.5)) {
+	if (((switches & BB_DRAW_LIT) != 0u) && (flat_shaded < 0.5)) {
 		bb_light(world, bent_unit, eye, BB_ENTITY(instance, 4), BB_ENTITY(instance, 9), pixel_light, pixel_spec);
 	}
 	color    = float4(clamp(color.xyz * pixel_light, lows, highs), color.w);
@@ -329,7 +331,7 @@ float4 bb_default_fragment(BB_FragmentData f)
 	}
 
 	// The textures after the first: layers.x is the place of the first in the buffer of layers and layers.y how many there are.
-	if (bb_layers_on) {
+	if (bb_layers_on && ((switches & BB_DRAW_LAYERS) != 0u)) {
 		float4 layers = BB_ENTITY(instance, 11);
 		int    first  = int(layers.x);
 		float  count  = layers.y;
@@ -367,18 +369,17 @@ BB_MAIN
 	float3 rgb      = shaded.xyz;
 	float  alpha    = shaded.w;
 	int    instance = f.instance;
-	float4 mask     = BB_ENTITY(instance, 6);
-	float4 soft     = BB_ENTITY(instance, 10);
+	uint   switches = v_draw.w;
 
 #if BB_CUTOUT
 	// Pixels that are less solid than the first value of the mask are not drawn at all, which is what makes leaves and fences work with depth.
-	if (alpha < mask.x) {
+	if (alpha < asfloat(v_draw.x)) {
 		discard;
 	}
 	// EntityCrossFade: two linked entities share a 4 x 4 Bayer pattern on the screen. The first keeps the pixels whose threshold is at least
 	// t (layers.z = t), the second the others (layers.z = -t), so every pixel is drawn by exactly one of them; 0 is no crossfade.
-	float crossfade = BB_ENTITY(instance, 11).z;
-	if (crossfade != 0.0) {
+	if ((switches & BB_DRAW_CROSSFADE) != 0u) {
+		float  crossfade = BB_ENTITY(instance, 11).z;
 		float2 p         = floor(BB_FRAG_COORD.xy);
 		float2 lo        = p - 2.0 * floor(p * 0.5);
 		float2 hi        = floor(p * 0.5);
@@ -393,10 +394,11 @@ BB_MAIN
 	// SpriteDepthFade (blended sprites, so never in the solid shader): they fade out where they get close to what is behind them, the
 	// distance between the depth buffer (what was drawn before the sprites) and the sprite, as a part of the distance asked for (soft.x).
 	float fade = 1.0;
-	if (soft.x > 1e-4) {
+	if ((switches & BB_DRAW_DEPTH_FADE) != 0u) {
+		float fade_reach  = BB_ENTITY(instance, 10).x;
 		int2  pixel       = int2(int(BB_FRAG_COORD.x), int(BB_FRAG_COORD.y));
 		float scene_depth = BB_FETCH(bb_scene_depth, pixel, 0).x;
-		fade              = clamp((bb_linear_depth(scene_depth) - bb_linear_depth(BB_FRAG_COORD.z)) / soft.x, 0.0, 1.0);
+		fade              = clamp((bb_linear_depth(scene_depth) - bb_linear_depth(BB_FRAG_COORD.z)) / fade_reach, 0.0, 1.0);
 	}
 	alpha = alpha * fade;
 #endif
@@ -406,7 +408,7 @@ BB_MAIN
 	// value of the mask turns the fog off for what is drawn on top of what already has it.
 	// Both switches are the same for the whole draw, so what has no fog skips it.
 	float4 fog    = scene_fog[bb_view];
-	float  fogged = fog.z * (1.0 - mask.y);
+	float  fogged = ((switches & BB_DRAW_NO_FOG) != 0u) ? 0.0 : fog.z;
 	if (fogged != 0.0) {
 		float span         = max(fog.y - fog.x, 1e-4);
 		float planar       = v_world.w;
@@ -425,7 +427,7 @@ BB_MAIN
 	}
 	float along_s = BB_FRAG_COORD.x * 0.06711056 + BB_FRAG_COORD.y * 0.00583715;
 	float noise_s = frac(52.9829189 * frac(along_s));
-	float rank_s  = bb_transparent_rank(instance, soft, v_world.w);
+	float rank_s  = bb_transparent_rank(instance, BB_ENTITY(instance, 10), v_world.w);
 	float pick    = frac(noise_s + rank_s * 271.3);
 	int   slot    = int(floor(pick * float(BB_SLOTS)));
 	BB_SAMPLE_MASK = 1 << slot;
@@ -515,7 +517,7 @@ BB_MAIN
 	// min(1, 4 * alpha)^3. Blending by the fixed function limits the color and alpha that are drawn to 0 .. 1, which a float target does not.
 	float3 rgb_o      = clamp(rgb, 0.0, 1.0);
 	float  a_o        = clamp(alpha, 0.0, 1.0);
-	float  rank_o     = clamp(bb_transparent_rank(instance, soft, v_world.w), 0.0, 1.1);
+	float  rank_o     = clamp(bb_transparent_rank(instance, BB_ENTITY(instance, 10), v_world.w), 0.0, 1.1);
 	float  steep      = min(a_o * 4.0, 1.0);
 	rank_o            = rank_o * (steep * (steep * steep));
 	float  weighted   = a_o * exp2((rank_o - 1.0) * 11.0);
