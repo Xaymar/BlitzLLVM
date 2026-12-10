@@ -731,11 +731,12 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 }
 
 // The function that converts to a type, as the notices and fixes name it: the sized ones (Int32, Float32, Int8, ...), the safe and
-// correct notation that modern mode requires and the warning short-type-name asks for; Str for String. Only compatibility mode names
-// the original ones (Int, Float), as the original knows no others.
+// correct notation that modern mode requires and the warning short-type-name asks for; Str for String. Compatibility mode names the
+// original ones (Int, Float), as the original knows no others, and so does sized_conversion_names = false (blitz-tidy with the rule
+// short-type-name turned off), unless modern mode forbids them.
 std::string blitz::compiler::conversion_name(type to) const
 {
-	if ((to != type::STRING) && !compatibility) {
+	if ((to != type::STRING) && !compatibility && (sized_conversion_names || forbid_short_type_names)) {
 		return blitz::types::long_name(to);
 	}
 	return blitz::types::converter(to);
