@@ -5,7 +5,7 @@
 ; In compatibility mode a sprite with a round texture is drawn with the whole square (2 triangles) like the original, and not
 ; with the smaller shape that its texture is visible in (an octagon, 6 triangles, see blitz3d_sprite_hull_pixels). It needs a
 ; window and a GPU, so this is skipped without one.
-Include "check.bb"
+Include "check_compat.bb"
 suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then

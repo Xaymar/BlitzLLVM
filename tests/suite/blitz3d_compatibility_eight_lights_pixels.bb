@@ -5,7 +5,7 @@
 ; In compatibility mode only the first eight lights light anything, like the eight hardware lights of the original: here the
 ; ninth light, a red one, does nothing until one of the first eight is hidden. The original takes the lights in the order of the
 ; tree of entities, as does this mode. It needs a window and a GPU, so this is skipped without one.
-Include "check.bb"
+Include "check_compat.bb"
 suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then

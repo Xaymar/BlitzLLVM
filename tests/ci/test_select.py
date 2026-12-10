@@ -18,7 +18,7 @@ def suite_names():
     names = ["suite-coverage", "lex-test", "tools-library"]
     for path in glob.glob(os.path.join(ROOT, "tests", "suite", "**", "*.bb"), recursive=True):
         rel = os.path.relpath(path, os.path.join(ROOT, "tests", "suite")).replace(os.sep, "/")
-        if rel == "check.bb":
+        if rel in ("check.bb", "check_compat.bb"):
             continue
         base = rel[:-3].replace("/", "-")
         for prefix in ("suite", "suite-debug"):
