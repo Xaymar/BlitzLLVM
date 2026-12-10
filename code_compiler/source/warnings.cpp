@@ -36,6 +36,7 @@ std::vector<blitz::warning_info> const& blitz::all_warnings()
 		{ "implicit-lossy-int-to-real", 2, false, "An integer is turned into a real number that can't hold all of its values." },
 		{ "shadowed-variable", 2, false, "A Local, parameter or For Local counter has the name of a Global, Const or a variable of an outer loop, which it hides." },
 		{ "field-default-ignored", 2, false, "A Field has a default value (Field x% = 5), which is never used: like in the original, New sets the field to 0, 0.0, \"\" or Null (--field-defaults uses it)." },
+		{ "name-collision", 2, false, "A variable has the name of a Function, a userlib function or a command, so a use of the name without parentheses may be read as the other one." },
 		{ "implicit-variable", 2, false, "A variable that was never declared is used and becomes a local one." },
 		{ "return-missing-value", 2, false, "Return has no value in a function that was declared with a type." },
 		{ "return-type-mismatch", 2, false, "Return gives back a value of another type than the function was declared with." },
