@@ -40,6 +40,7 @@ std::vector<blitz::tidy::rule> const& blitz::tidy::all_rules()
 		{ "implicit-number-to-string", true, mode::FIX, "Converts on purpose: Str(value)", "" },
 		{ "unreachable-code", false, mode::REPORT, "", "" },
 		{ "unused-variable", true, mode::FIX, "Removes a Local of a function that is not mentioned anywhere else.", "Locals of the main program and Globals: an Include can use them." },
+		{ "short-type-name", true, mode::FIX, "Writes the type name with its size: x:Int becomes x:Int32, x:Double x:Float64, Byte(value) Int8(value), SatInt(value) SatInt32(value).", "" },
 		{ "typeless-declaration", true, mode::FIX, "Gives the variable the type it has anyway: Local x:Int32. A function gets the type its Return statements give: Int32, Float32 or String if all give that (Void is only suggested, never added).", "A function whose Returns give a Float32 or a String: it returns an Int now, and the callers get something else once it has the type." },
 		{ "unused-function", true, mode::FIX, "Removes the function, if its name is not mentioned anywhere else.", "Always: another file can call the function." },
 	};
