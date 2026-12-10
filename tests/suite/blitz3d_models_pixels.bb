@@ -10,19 +10,19 @@ Include "check.bb"
 ; --- 3ds_pixels ---
 ; How models from .3ds files look, which needs a window and a GPU, so this is skipped without one: which side of a face is its
 ; front, the colors, see-through, two-sided and self-lit materials, and a picture that is tiled across a face.
-Function R_3ds_pixels%(x%, y%)
+Function R_3ds_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_3ds_pixels%(x%, y%)
+Function G_3ds_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_3ds_pixels%(x%, y%)
+Function B_3ds_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
 Function Test_3ds_pixels:Void()
 	Section "blitz3d_3ds_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_3ds_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -31,15 +31,15 @@ Function Test_3ds_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 0, 0, 0
 	; A light that shines down on the squares.
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	TurnEntity light, 90, 0, 0
 
 	; Four squares in a row, 2 wide, with the middle of the picture at 80 for 8 pixels to the unit when the camera is 10 above them.
-	Local materials% = LoadMesh("models/materials.3ds")
+	Local materials:Int32 = LoadMesh("models/materials.3ds")
 	CheckTrue "LoadMesh of the materials", materials <> 0
 	PositionEntity camera, 0, 10, 0
 	RotateEntity camera, 90, 0, 0
@@ -69,7 +69,7 @@ Function Test_3ds_pixels:Void()
 	FreeEntity materials
 
 	; A picture that is tiled twice across: red, blue, red, blue.
-	Local picture% = LoadMesh("models/textured.3ds")
+	Local picture:Int32 = LoadMesh("models/textured.3ds")
 	PositionEntity camera, 0, 3, 0
 	RotateEntity camera, 90, 0, 0
 	RenderWorld
@@ -82,7 +82,7 @@ Function Test_3ds_pixels:Void()
 	FreeEntity picture
 
 	; The same picture on a green material is not tinted green (like Blitz3D, which paints a material with a picture white).
-	Local tinted% = LoadMesh("models/textured_green.3ds")
+	Local tinted:Int32 = LoadMesh("models/textured_green.3ds")
 	RenderWorld
 	Check "Tinted material, first quarter red", R_3ds_pixels(60, 60), 255, 12
 	Check "Tinted material, first quarter is not green", G_3ds_pixels(60, 60), 0, 12
@@ -101,17 +101,17 @@ Function Test_async_load_pixels:Void()
 
 	; The files this test makes have a name of their own, because the release and debug runs of it can be at the same time.
 	SeedRnd MilliSecs()
-	Local unique$ = "suite_async_" + Rand(1, 1000000000)
-	Local copy_name$ = unique$ + ".png"
-	Local junk_name$ = unique$ + ".junk.png"
+	Local unique:String = "suite_async_" + Rand(1, 1000000000)
+	Local copy_name:String = unique + ".png"
+	Local junk_name:String = unique + ".junk.png"
 
 	; Blocking loads, to compare with.
 	AsyncLoading False
-	Local blocking% = LoadTexture("../checker.png", 1 + 8)
-	Local blocking_image% = LoadImage("../checker.png")
+	Local blocking:Int32 = LoadTexture("../checker.png", 1 + 8)
+	Local blocking_image:Int32 = LoadImage("../checker.png")
 
 	AsyncLoading True
-	Local async% = LoadTexture("../checker.png", 1 + 8)
+	Local async:Int32 = LoadTexture("../checker.png", 1 + 8)
 	CheckTrue "Async LoadTexture gives a texture", async <> 0
 	CheckTrue "Async LoadTexture gives another handle", async <> blocking
 	Check "Async LoadTexture missing", LoadTexture("suite_does_not_exist.png"), 0
@@ -121,9 +121,9 @@ Function Test_async_load_pixels:Void()
 	Check "TextureReady of what is no texture", TextureReady(0), 0
 
 	; The pixels are the ones of the blocking load.
-	Local same% = True
-	Local y%
-	Local x%
+	Local same:Int32 = True
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 63 Step 5
 		For x = 0 To 63 Step 5
 			If ReadPixel(x, y, TextureBuffer(async)) <> ReadPixel(x, y, TextureBuffer(blocking)) Then same = False
@@ -132,53 +132,53 @@ Function Test_async_load_pixels:Void()
 	CheckTrue "Async and blocking textures have the same pixels", same
 
 	; The file is read when LoadTexture is called, so it can be gone at once.
-	CopyFile "../checker.png", copy_name$
-	Local moved% = LoadTexture(copy_name$)
-	DeleteFile copy_name$
+	CopyFile "../checker.png", copy_name
+	Local moved:Int32 = LoadTexture(copy_name)
+	DeleteFile copy_name
 	CheckTrue "A texture of a deleted file", moved <> 0
 	Check "The width of a texture of a deleted file", TextureWidth(moved), 64
 
 	; A file that is no picture gives 0 at once, as it does without threads.
-	Local f% = WriteFile(junk_name$)
+	Local f:Int32 = WriteFile(junk_name)
 	WriteLine f, "this is no picture"
 	CloseFile f
-	Check "Async LoadTexture of a file that is no picture", LoadTexture(junk_name$), 0
-	Check "Async LoadImage of a file that is no picture", LoadImage(junk_name$), 0
-	DeleteFile junk_name$
+	Check "Async LoadTexture of a file that is no picture", LoadTexture(junk_name), 0
+	Check "Async LoadImage of a file that is no picture", LoadImage(junk_name), 0
+	DeleteFile junk_name
 
 	; Freeing a texture that is still loading is fine.
-	Local for_free% = LoadTexture("../checker.png")
+	Local for_free:Int32 = LoadTexture("../checker.png")
 	FreeTexture for_free
 	suite_checks = suite_checks + 1
 
 	; Entities draw with a texture that was loaded this way.
-	Local cam% = CreateCamera()
+	Local cam:Int32 = CreateCamera()
 	PositionEntity cam, 0, 0, -3
-	Local cube% = CreateCube()
-	Local late% = LoadTexture("../checker.png")
+	Local cube:Int32 = CreateCube()
+	Local late:Int32 = LoadTexture("../checker.png")
 	EntityTexture cube, late
 	RenderWorld
 	Flip 2
 	Check "A texture is ready once it was drawn", TextureReady(late), 1
 
 	; Images.
-	Local image% = LoadImage("../checker.png")
+	Local image:Int32 = LoadImage("../checker.png")
 	CheckTrue "Async LoadImage", image <> 0
 	Check "ImageWidth of an async image", ImageWidth(image), 64
 	Check "ImageHeight of an async image", ImageHeight(image), 64
 	Check "ImageReady", ImageReady(image), 1
 	Check "ImageReady of what is no image", ImageReady(0), 0
-	Local other% = LoadImage("../checker.png")
+	Local other:Int32 = LoadImage("../checker.png")
 	SetBuffer ImageBuffer(other)
-	Local a% = ReadPixel(10, 10)
+	Local a:Int32 = ReadPixel(10, 10)
 	SetBuffer ImageBuffer(blocking_image)
-	Local b% = ReadPixel(10, 10)
+	Local b:Int32 = ReadPixel(10, 10)
 	SetBuffer BackBuffer()
 	Check "Async and blocking images have the same pixels", a, b
 
 	; TextureReady gets to 1 without anything asking for the texture.
-	Local wait% = LoadTexture("../checker.png")
-	Local start% = MilliSecs()
+	Local wait:Int32 = LoadTexture("../checker.png")
+	Local start:Int32 = MilliSecs()
 	While TextureReady(wait) = 0 And MilliSecs() - start < 5000
 		Delay 1
 	Wend
@@ -190,34 +190,34 @@ End Function
 ; --- async_mesh_pixels ---
 ; Models that are parsed on other threads: AsyncLoading with LoadMesh and LoadAnimMesh, and EntityReady. A model has to be the
 ; same as when it is loaded without threads, a file that is no model still gives 0, and the file can go right after loading.
-Dim many_async_mesh_pixels%(15)
+Dim many_async_mesh_pixels:Int32(15)
 
 Function Test_async_mesh_pixels:Void()
 	Section "blitz3d_async_mesh_pixels"
 	Graphics3D 320, 240, 32, 2
 
-	Local unique$ = "suite_async_mesh_" + MilliSecs()
-	Local copy_name$ = unique$ + ".3ds"
-	Local junk_name$ = unique$ + ".junk.3ds"
+	Local unique:String = "suite_async_mesh_" + MilliSecs()
+	Local copy_name:String = unique + ".3ds"
+	Local junk_name:String = unique + ".junk.3ds"
 
 	; Without threads every entity is ready.
 	AsyncLoading False
-	Local blocking_mesh% = LoadMesh("models/textured.3ds")
-	Local blocking_anim% = LoadAnimMesh("models/anim.3ds")
+	Local blocking_mesh:Int32 = LoadMesh("models/textured.3ds")
+	Local blocking_anim:Int32 = LoadAnimMesh("models/anim.3ds")
 	Check "EntityReady of a model without threads", EntityReady(blocking_mesh), 1
 	Check "EntityReady of a pivot", EntityReady(CreatePivot()), 1
 	Check "EntityReady of no entity", EntityReady(0), 0
 
 	AsyncLoading True
-	Local mesh% = LoadMesh("models/textured.3ds")
+	Local mesh:Int32 = LoadMesh("models/textured.3ds")
 	CheckTrue "Async LoadMesh gives an entity", mesh <> 0
 	Check "Async LoadMesh missing", LoadMesh("suite_does_not_exist.3ds"), 0
 	Check "Async LoadAnimMesh missing", LoadAnimMesh("suite_does_not_exist.3ds"), 0
 
 	; Anything that asks for the model gets it finished.
 	Check "Surfaces of an async mesh", CountSurfaces(mesh), CountSurfaces(blocking_mesh)
-	Local s% = GetSurface(mesh, 1)
-	Local b% = GetSurface(blocking_mesh, 1)
+	Local s:Int32 = GetSurface(mesh, 1)
+	Local b:Int32 = GetSurface(blocking_mesh, 1)
 	Check "Vertices of an async mesh", CountVertices(s), CountVertices(b)
 	Check "Triangles of an async mesh", CountTriangles(s), CountTriangles(b)
 	Check "Corner of an async mesh", VertexX(s, 1), VertexX(b, 1)
@@ -227,16 +227,16 @@ Function Test_async_mesh_pixels:Void()
 	Check "Size of an async mesh", MeshWidth(mesh), MeshWidth(blocking_mesh)
 
 	; A model with a hierarchy.
-	Local anim% = LoadAnimMesh("models/anim.3ds")
+	Local anim:Int32 = LoadAnimMesh("models/anim.3ds")
 	CheckTrue "Async LoadAnimMesh gives an entity", anim <> 0
 	Check "Children of an async model", CountChildren(anim), CountChildren(blocking_anim)
 	Check "Length of an async model", AnimLength(anim), AnimLength(blocking_anim)
 	CheckS "Name of a child of an async model", EntityName(GetChild(anim, 1)), EntityName(GetChild(blocking_anim, 1))
 
 	; Placing it before anything else asks for it works, and so does a parent.
-	Local pivot% = CreatePivot()
+	Local pivot:Int32 = CreatePivot()
 	PositionEntity pivot, 5, 6, 7
-	Local child% = LoadMesh("models/quad.3ds", pivot)
+	Local child:Int32 = LoadMesh("models/quad.3ds", pivot)
 	Check "The parent of an async model", GetParent(child), pivot
 	Check "Surface of a child made async", CountSurfaces(child), 1
 	Check "Width of a child made async", MeshWidth(child), 2
@@ -244,30 +244,30 @@ Function Test_async_mesh_pixels:Void()
 	Check "A model that was moved", EntityX(child, True), 6
 
 	; The file is read when LoadMesh is called, so it can be gone at once.
-	CopyFile "models/quad.3ds", copy_name$
-	Local moved% = LoadMesh(copy_name$)
-	DeleteFile copy_name$
+	CopyFile "models/quad.3ds", copy_name
+	Local moved:Int32 = LoadMesh(copy_name)
+	DeleteFile copy_name
 	CheckTrue "A model of a deleted file", moved <> 0
 	Check "A model of a deleted file has its surface", CountSurfaces(moved), 1
 
 	; A file that is no model gives 0 at once, as it does without threads.
-	Local f% = WriteFile(junk_name$)
+	Local f:Int32 = WriteFile(junk_name)
 	WriteLine f, "this is no model"
 	CloseFile f
-	Check "Async LoadMesh of a file that is no model", LoadMesh(junk_name$), 0
-	Check "Async LoadAnimMesh of a file that is no model", LoadAnimMesh(junk_name$), 0
-	DeleteFile junk_name$
+	Check "Async LoadMesh of a file that is no model", LoadMesh(junk_name), 0
+	Check "Async LoadAnimMesh of a file that is no model", LoadAnimMesh(junk_name), 0
+	DeleteFile junk_name
 
 	; DirectX models are parsed by a thread too, and are the same as when loaded at once.
 	AsyncLoading False
-	Local blocking_x% = LoadMesh("models/x_text.x")
+	Local blocking_x:Int32 = LoadMesh("models/x_text.x")
 	AsyncLoading True
-	Local x% = LoadMesh("models/x_text.x")
+	Local x:Int32 = LoadMesh("models/x_text.x")
 	CheckTrue "A .x model", x <> 0
 	Check "Surfaces of an async .x model", CountSurfaces(x), CountSurfaces(blocking_x)
 	Check "Vertices of an async .x model", CountVertices(GetSurface(x, 1)), CountVertices(GetSurface(blocking_x, 1))
 	; Its picture is loaded by a thread as well, so it may take a moment after the model was used.
-	Local waited% = 0
+	Local waited:Int32 = 0
 	While (EntityReady(x) = 0) And (waited < 5000)
 		Delay 10
 		waited = waited + 10
@@ -276,18 +276,18 @@ Function Test_async_mesh_pixels:Void()
 
 	; Many at once, used afterwards.
 	Dim many_async_mesh_pixels(15)
-	Local i%
+	Local i:Int32
 	For i = 0 To 15
 		many_async_mesh_pixels(i) = LoadMesh("models/quad.3ds")
 	Next
-	Local total% = 0
+	Local total:Int32 = 0
 	For i = 0 To 15
 		total = total + CountSurfaces(many_async_mesh_pixels(i))
 	Next
 	Check "Sixteen models loaded and used afterwards", total, 16
 
 	; Waiting for EntityReady alone finishes the model.
-	Local late% = LoadAnimMesh("models/anim.3ds")
+	Local late:Int32 = LoadAnimMesh("models/anim.3ds")
 	waited = 0
 	While EntityReady(late) = 0 And waited < 5000
 		Delay 1
@@ -297,11 +297,11 @@ Function Test_async_mesh_pixels:Void()
 	Check "A model that was waited for", CountChildren(late), CountChildren(blocking_anim)
 
 	; Freeing a model that is still being parsed is fine, and a copy of one is a full copy.
-	Local for_free% = LoadMesh("models/quad.3ds")
+	Local for_free:Int32 = LoadMesh("models/quad.3ds")
 	FreeEntity for_free
 	suite_checks = suite_checks + 1
-	Local original% = LoadMesh("models/quad.3ds")
-	Local copy% = CopyEntity(original)
+	Local original:Int32 = LoadMesh("models/quad.3ds")
+	Local copy:Int32 = CopyEntity(original)
 	Check "A copy of an async mesh", CountSurfaces(copy), 1
 	; Both own their bookkeeping: freeing one must not free the other's.
 	FreeEntity copy
@@ -310,7 +310,7 @@ Function Test_async_mesh_pixels:Void()
 	suite_checks = suite_checks + 1
 
 	; Flip finishes models that are done.
-	Local flipped% = LoadMesh("models/quad.3ds")
+	Local flipped:Int32 = LoadMesh("models/quad.3ds")
 	For i = 1 To 200
 		Flip 2
 		If EntityReady(flipped) Then Exit
@@ -324,32 +324,32 @@ End Function
 ; --- bsp_lights_pixels ---
 ; The light entities of a Quake 3 level become point lights that are children of the level: LoadBSP BSPLighting. Needs a
 ; window and a GPU, so this is skipped without one. The level is made here: one wall and an entities lump with two lights.
-Function R_bsp_lights_pixels%(x%, y%)
+Function R_bsp_lights_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_bsp_lights_pixels%(x%, y%)
+Function G_bsp_lights_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_bsp_lights_pixels%(x%, y%)
+Function B_bsp_lights_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Function WriteVertex_bsp_lights_pixels:Void(file%, y#, z#)
+Function WriteVertex_bsp_lights_pixels:Void(file:Int32, y:Float32, z:Float32)
 	WriteFloat file, 100 : WriteFloat file, y : WriteFloat file, z
 	WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0
 	WriteFloat file, -1 : WriteFloat file, 0 : WriteFloat file, 0
 	WriteByte file, 100 : WriteByte file, 100 : WriteByte file, 100 : WriteByte file, 255
 End Function
-Function WriteLevel:Void(name$, entities$)
+Function WriteLevel:Void(name:String, entities:String)
 	; A tessellated wall, so that the light of a vertex can be seen in the middle: 9 by 9 vertices.
-	Local count% = 81
-	Local length% = Len(entities) + 1
-	Local vertices% = 144 + length
-	Local meshverts% = vertices + count * 44
-	Local faces% = meshverts + 8 * 8 * 6 * 4
-	Local file% = WriteFile(name)
+	Local count:Int32 = 81
+	Local length:Int32 = Len(entities) + 1
+	Local vertices:Int32 = 144 + length
+	Local meshverts:Int32 = vertices + count * 44
+	Local faces:Int32 = meshverts + 8 * 8 * 6 * 4
+	Local file:Int32 = WriteFile(name)
 	WriteInt file, $50534249
 	WriteInt file, 46
-	Local lump%
+	Local lump:Int32
 	For lump = 0 To 16
 		If lump = 0 Then WriteInt file, 144 : WriteInt file, length
 		If lump = 10 Then WriteInt file, vertices : WriteInt file, count * 44
@@ -357,19 +357,19 @@ Function WriteLevel:Void(name$, entities$)
 		If lump = 13 Then WriteInt file, faces : WriteInt file, 104
 		If lump <> 0 And lump <> 10 And lump <> 11 And lump <> 13 Then WriteInt file, faces + 104 : WriteInt file, 0
 	Next
-	Local i%
+	Local i:Int32
 	For i = 1 To Len(entities)
 		WriteByte file, Asc(Mid(entities, i, 1))
 	Next
 	WriteByte file, 0
-	Local y%
-	Local z%
+	Local y:Int32
+	Local z:Int32
 	For y = 0 To 8
 		For z = 0 To 8
 			WriteVertex_bsp_lights_pixels file, -80 + y * 20, -80 + z * 20
 		Next
 	Next
-	Local a%
+	Local a:Int32
 	For y = 0 To 7
 		For z = 0 To 7
 			a = y * 9 + z
@@ -391,7 +391,7 @@ End Function
 
 Function Test_bsp_lights_pixels:Void()
 	Section "blitz3d_bsp_lights_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_bsp_lights_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -403,26 +403,26 @@ Function Test_bsp_lights_pixels:Void()
 	; The coordinates of Quake are turned: x is z, y is -x and z is y. The wall is at x = 100 and faces back to the camera.
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 90
 	AmbientLight 0, 0, 0
 
 	; One light 40 units in front of the wall's middle, in red, and one that is not a light.
-	Local entities$ = Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "worldspawn" + Chr(34) + Chr(10)
-	entities$ = "{" + Chr(10) + entities + "}" + Chr(10)
-	entities$ = entities + "{" + Chr(10) + Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "light" + Chr(34) + Chr(10)
-	entities$ = entities + Chr(34) + "origin" + Chr(34) + " " + Chr(34) + "60 0 0" + Chr(34) + Chr(10)
-	entities$ = entities + Chr(34) + "light" + Chr(34) + " " + Chr(34) + "40" + Chr(34) + Chr(10)
-	entities$ = entities + Chr(34) + "_color" + Chr(34) + " " + Chr(34) + "1 0.5 0" + Chr(34) + Chr(10) + "}" + Chr(10)
-	entities$ = entities + "{" + Chr(10) + Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "info_player_deathmatch" + Chr(34) + Chr(10)
-	entities$ = entities + Chr(34) + "origin" + Chr(34) + " " + Chr(34) + "0 0 0" + Chr(34) + Chr(10) + "}" + Chr(10)
+	Local entities:String = Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "worldspawn" + Chr(34) + Chr(10)
+	entities = "{" + Chr(10) + entities + "}" + Chr(10)
+	entities = entities + "{" + Chr(10) + Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "light" + Chr(34) + Chr(10)
+	entities = entities + Chr(34) + "origin" + Chr(34) + " " + Chr(34) + "60 0 0" + Chr(34) + Chr(10)
+	entities = entities + Chr(34) + "light" + Chr(34) + " " + Chr(34) + "40" + Chr(34) + Chr(10)
+	entities = entities + Chr(34) + "_color" + Chr(34) + " " + Chr(34) + "1 0.5 0" + Chr(34) + Chr(10) + "}" + Chr(10)
+	entities = entities + "{" + Chr(10) + Chr(34) + "classname" + Chr(34) + " " + Chr(34) + "info_player_deathmatch" + Chr(34) + Chr(10)
+	entities = entities + Chr(34) + "origin" + Chr(34) + " " + Chr(34) + "0 0 0" + Chr(34) + Chr(10) + "}" + Chr(10)
 
 	WriteLevel "suite_bsp_lights.bsp", entities
-	Local level% = LoadBSP("suite_bsp_lights.bsp")
+	Local level:Int32 = LoadBSP("suite_bsp_lights.bsp")
 	CheckTrue "LoadBSP of a level with lights", level <> 0
 	Check "Only the light entity became a light", CountChildren(level), 1
-	Local light% = GetChild(level, 1)
-	CheckS "The light is a light", EntityClass$(light), "Light"
+	Local light:Int32 = GetChild(level, 1)
+	CheckS "The light is a light", EntityClass(light), "Light"
 	; Quake's 60, 0, 0 is 0, 0, 60 here.
 	Check "The light is where the map says, x", EntityX(light), 0, 0.01
 	Check "The light is where the map says, z", EntityZ(light), 60, 0.01
@@ -441,7 +441,7 @@ Function Test_bsp_lights_pixels:Void()
 	CheckTrue "Farther from the light is darker", R_bsp_lights_pixels(80, 60) > R_bsp_lights_pixels(20, 60)
 
 	; The light is an ordinary entity: moving it away darkens the level, and hiding it turns it off.
-	Local near% = R_bsp_lights_pixels(80, 60)
+	Local near:Int32 = R_bsp_lights_pixels(80, 60)
 	PositionEntity light, 0, 0, -400
 	RenderWorld
 	CheckTrue "A moved light changes the level", R_bsp_lights_pixels(80, 60) < near
@@ -459,18 +459,18 @@ Function Test_bsp_lights_pixels:Void()
 
 	; A light with a target is a spot light that points at it. Both are 40 units in front of the wall's middle with a cone of
 	; about 100 degrees: one points at the wall, the other along it, where it lights nothing of the wall.
-	Local aim%
-	Local q$
-	Local e$
-	Local target$
-	Local spot%
+	Local aim:Int32
+	Local q:String
+	Local e:String
+	Local target:String
+	Local spot:Int32
 	For aim = 0 To 1
-		q$ = Chr(34)
-		e$ = "{" + Chr(10) + q + "classname" + q + " " + q + "light" + q + Chr(10) + q + "origin" + q + " " + q + "60 0 0" + q + Chr(10)
-		e$ = e$ + q + "light" + q + " " + q + "40" + q + Chr(10) + q + "radius" + q + " " + q + "48" + q + Chr(10) + q + "target" + q + " " + q + "t1" + q + Chr(10) + "}" + Chr(10)
-		If aim = 0 Then target$ = "100 0 0" Else target$ = "60 300 0"
-		e$ = e$ + "{" + Chr(10) + q + "classname" + q + " " + q + "info_null" + q + Chr(10) + q + "targetname" + q + " " + q + "t1" + q + Chr(10) + q + "origin" + q + " " + q + target + q + Chr(10) + "}" + Chr(10)
-		WriteLevel "suite_bsp_spot.bsp", e$
+		q = Chr(34)
+		e = "{" + Chr(10) + q + "classname" + q + " " + q + "light" + q + Chr(10) + q + "origin" + q + " " + q + "60 0 0" + q + Chr(10)
+		e = e + q + "light" + q + " " + q + "40" + q + Chr(10) + q + "radius" + q + " " + q + "48" + q + Chr(10) + q + "target" + q + " " + q + "t1" + q + Chr(10) + "}" + Chr(10)
+		If aim = 0 Then target = "100 0 0" Else target = "60 300 0"
+		e = e + "{" + Chr(10) + q + "classname" + q + " " + q + "info_null" + q + Chr(10) + q + "targetname" + q + " " + q + "t1" + q + Chr(10) + q + "origin" + q + " " + q + target + q + Chr(10) + "}" + Chr(10)
+		WriteLevel "suite_bsp_spot.bsp", e
 		spot = LoadBSP("suite_bsp_spot.bsp")
 		Check "A target makes one light", CountChildren(spot), 1
 		BSPLighting spot, False
@@ -485,19 +485,19 @@ End Function
 ; --- directx_pixels ---
 ; How a model from a .x file looks, which needs a window and a GPU, so this is skipped without one: the color of the material,
 ; which side of a triangle is its front, and that the frame of the model puts it where it is.
-Function R_directx_pixels%(x%, y%)
+Function R_directx_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_directx_pixels%(x%, y%)
+Function G_directx_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_directx_pixels%(x%, y%)
+Function B_directx_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
 Function Test_directx_pixels:Void()
 	Section "blitz3d_directx_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_directx_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -506,13 +506,13 @@ Function Test_directx_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 255, 255, 255
 
 	; The square is at x 0 to 2, y 1 to 3 and z 3. Its triangles are clockwise when seen from the other side of z, where the
 	; camera is, which is why it is turned around. The red triangle has the corners (0, 1), (2, 1) and (2, 3).
-	Local mesh% = LoadMesh("models/x_text.x")
+	Local mesh:Int32 = LoadMesh("models/x_text.x")
 	CheckTrue "LoadMesh of the square", mesh <> 0
 	PositionEntity camera, 1, 2, 10
 	RotateEntity camera, 0, 180, 0
@@ -537,25 +537,25 @@ End Function
 ; quad that is only four vertices big: lit per vertex the middle is as dark as the corners blend, lit per pixel it is bright.
 ; A directional light is the same either way, flat shaded entities keep the lighting of their first vertex, and turning the
 ; mode off again gives the first picture back.
-Const W_entity_lighting_pixels% = 64, H_entity_lighting_pixels% = 64
-Global camera_entity_lighting_pixels%
-Global mesh_entity_lighting_pixels%
-Global surf_entity_lighting_pixels%
-Global light_entity_lighting_pixels%
-Function Grey%(x%, y%)
+Const W_entity_lighting_pixels:Int32 = 64, H_entity_lighting_pixels:Int32 = 64
+Global camera_entity_lighting_pixels:Int32
+Global mesh_entity_lighting_pixels:Int32
+Global surf_entity_lighting_pixels:Int32
+Global light_entity_lighting_pixels:Int32
+Function Grey:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 Function Render:Void()
 	RenderWorld
 End Function
-Global second_entity_lighting_pixels%
-Global third_entity_lighting_pixels%
-Global surf3_entity_lighting_pixels%
-Global fourth_entity_lighting_pixels%
+Global second_entity_lighting_pixels:Int32
+Global third_entity_lighting_pixels:Int32
+Global surf3_entity_lighting_pixels:Int32
+Global fourth_entity_lighting_pixels:Int32
 
 Function Test_entity_lighting_pixels:Void()
 	Section "blitz3d_entity_lighting_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_entity_lighting_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -572,7 +572,7 @@ Function Test_entity_lighting_pixels:Void()
 	; A single quad of two triangles, 6 by 6 units, facing the camera.
 	mesh_entity_lighting_pixels = CreateMesh()
 	surf_entity_lighting_pixels = CreateSurface(mesh_entity_lighting_pixels)
-	Local v0% = AddVertex(surf_entity_lighting_pixels, -3, -3, 0) : Local v1% = AddVertex(surf_entity_lighting_pixels, -3, 3, 0) : Local v2% = AddVertex(surf_entity_lighting_pixels, 3, 3, 0) : Local v3% = AddVertex(surf_entity_lighting_pixels, 3, -3, 0)
+	Local v0:Int32 = AddVertex(surf_entity_lighting_pixels, -3, -3, 0) : Local v1:Int32 = AddVertex(surf_entity_lighting_pixels, -3, 3, 0) : Local v2:Int32 = AddVertex(surf_entity_lighting_pixels, 3, 3, 0) : Local v3:Int32 = AddVertex(surf_entity_lighting_pixels, 3, -3, 0)
 	VertexNormal surf_entity_lighting_pixels, v0, 0, 0, -1 : VertexNormal surf_entity_lighting_pixels, v1, 0, 0, -1 : VertexNormal surf_entity_lighting_pixels, v2, 0, 0, -1 : VertexNormal surf_entity_lighting_pixels, v3, 0, 0, -1
 	AddTriangle surf_entity_lighting_pixels, v0, v1, v2
 	AddTriangle surf_entity_lighting_pixels, v0, v2, v3
@@ -586,12 +586,12 @@ Function Test_entity_lighting_pixels:Void()
 
 	EntityLighting mesh_entity_lighting_pixels, 0
 	Render
-	Local vertexMid% = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
-	Local cornerBefore% = Grey(W_entity_lighting_pixels / 2 - 22, H_entity_lighting_pixels / 2 - 22)
+	Local vertexMid:Int32 = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
+	Local cornerBefore:Int32 = Grey(W_entity_lighting_pixels / 2 - 22, H_entity_lighting_pixels / 2 - 22)
 
 	EntityLighting mesh_entity_lighting_pixels, 1
 	Render
-	Local pixelMid% = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
+	Local pixelMid:Int32 = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
 	CheckTrue "A point light in the middle of a quad lights the middle per pixel", pixelMid > vertexMid + 80
 	CheckTrue "It is bright there (the light is 1 unit from the surface)", pixelMid > 200
 
@@ -610,13 +610,13 @@ Function Test_entity_lighting_pixels:Void()
 	LightColor light_entity_lighting_pixels, 200, 180, 160
 	EntityLighting mesh_entity_lighting_pixels, 0
 	Render
-	Local vertexLit% = ReadPixel(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2, BackBuffer()) And $FFFFFF
-	Local vertexLit2% = ReadPixel(W_entity_lighting_pixels / 2 + 15, H_entity_lighting_pixels / 2 - 10, BackBuffer()) And $FFFFFF
+	Local vertexLit:Int32 = ReadPixel(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2, BackBuffer()) And $FFFFFF
+	Local vertexLit2:Int32 = ReadPixel(W_entity_lighting_pixels / 2 + 15, H_entity_lighting_pixels / 2 - 10, BackBuffer()) And $FFFFFF
 	EntityLighting mesh_entity_lighting_pixels, 1
 	Render
-	Local pixelLit% = ReadPixel(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2, BackBuffer()) And $FFFFFF
-	Local pixelLit2% = ReadPixel(W_entity_lighting_pixels / 2 + 15, H_entity_lighting_pixels / 2 - 10, BackBuffer()) And $FFFFFF
-	Local shift%
+	Local pixelLit:Int32 = ReadPixel(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2, BackBuffer()) And $FFFFFF
+	Local pixelLit2:Int32 = ReadPixel(W_entity_lighting_pixels / 2 + 15, H_entity_lighting_pixels / 2 - 10, BackBuffer()) And $FFFFFF
+	Local shift:Int32
 	For shift = 0 To 16 Step 8
 		Check "A directional light is the same (middle)", (pixelLit Shr shift) And 255, (vertexLit Shr shift) And 255, 2
 		Check "A directional light is the same (off centre)", (pixelLit2 Shr shift) And 255, (vertexLit2 Shr shift) And 255, 2
@@ -630,7 +630,7 @@ Function Test_entity_lighting_pixels:Void()
 	EntityFX mesh_entity_lighting_pixels, 4
 	EntityLighting mesh_entity_lighting_pixels, 0
 	Render
-	Local flatOff% = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
+	Local flatOff:Int32 = Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2)
 	EntityLighting mesh_entity_lighting_pixels, 1
 	Render
 	Check "Flat shaded entities are lit by their first vertex", Grey(W_entity_lighting_pixels / 2, H_entity_lighting_pixels / 2), flatOff, 0
@@ -673,14 +673,14 @@ Function Test_entity_lighting_pixels:Void()
 	EntityLighting mesh_entity_lighting_pixels, 0
 	Check "GetDefaultEntityLighting starts as 0", GetDefaultEntityLighting(), 0
 	Render
-	Local defaultOff% = Grey(W_entity_lighting_pixels / 2 + 5, H_entity_lighting_pixels / 2)
-	Local explicitOff% = Grey(W_entity_lighting_pixels / 2 - 5, H_entity_lighting_pixels / 2)
+	Local defaultOff:Int32 = Grey(W_entity_lighting_pixels / 2 + 5, H_entity_lighting_pixels / 2)
+	Local explicitOff:Int32 = Grey(W_entity_lighting_pixels / 2 - 5, H_entity_lighting_pixels / 2)
 	DefaultEntityLighting 1
 	Check "GetDefaultEntityLighting returns what DefaultEntityLighting set", GetDefaultEntityLighting(), 1
 	Render
 	CheckTrue "DefaultEntityLighting 1 lights an entity without a mode per pixel", Grey(W_entity_lighting_pixels / 2 + 5, H_entity_lighting_pixels / 2) > defaultOff + 40
 	Check "An entity that was given mode 0 keeps it", Grey(W_entity_lighting_pixels / 2 - 5, H_entity_lighting_pixels / 2), explicitOff, 0
-	Local defaultOn% = Grey(W_entity_lighting_pixels / 2 + 5, H_entity_lighting_pixels / 2)
+	Local defaultOn:Int32 = Grey(W_entity_lighting_pixels / 2 + 5, H_entity_lighting_pixels / 2)
 	HideEntity third_entity_lighting_pixels
 	ShowEntity fourth_entity_lighting_pixels
 	Render
@@ -697,30 +697,30 @@ End Function
 ; is what is drawn, and the one that LoadMesh found for the model (or PaintMesh put on it) only shows on layers the entity
 ; has nothing on. The same goes for the blend mode. A masked texture of the entity therefore cuts out its black parts even when the model has an unmasked
 ; texture of the same picture.
-Function R_entity_texture_over_mesh_pixels%(x%, y%)
+Function R_entity_texture_over_mesh_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_entity_texture_over_mesh_pixels%(x%, y%)
+Function G_entity_texture_over_mesh_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_entity_texture_over_mesh_pixels%(x%, y%)
+Function B_entity_texture_over_mesh_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Function SavePicture:Void(file$, a%, b_entity_texture_over_mesh_pixels%)
-	Local t% = CreateTexture(16, 16, 1 + 4096)
+Function SavePicture:Void(file:String, a:Int32, b_entity_texture_over_mesh_pixels:Int32)
+	Local t:Int32 = CreateTexture(16, 16, 1 + 4096)
 	SetBuffer TextureBuffer(t)
 	ClsColor (a Shr 16) And 255, (a Shr 8) And 255, a And 255
 	Cls
 	Color (b_entity_texture_over_mesh_pixels Shr 16) And 255, (b_entity_texture_over_mesh_pixels Shr 8) And 255, b_entity_texture_over_mesh_pixels And 255
 	Rect 8, 0, 8, 16
 	SetBuffer BackBuffer()
-	SaveBuffer TextureBuffer(t), file$
+	SaveBuffer TextureBuffer(t), file
 	FreeTexture t
 End Function
 
 Function Test_entity_texture_over_mesh_pixels:Void()
 	Section "blitz3d_entity_texture_over_mesh_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_entity_texture_over_mesh_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -738,7 +738,7 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	SavePicture "suite_entity_texture_mask.bmp", $000000, $FFFFFF
 
 	; A square from -1 to 1 with the texture of the model on it, u going from 0 on the left to 1 on the right.
-	Local file% = WriteFile("suite_entity_texture.x")
+	Local file:Int32 = WriteFile("suite_entity_texture.x")
 	WriteLine file, "xof 0302txt 0032"
 	WriteLine file, "Material Model {"
 	WriteLine file, "  1.0;1.0;1.0;1.0;;"
@@ -757,10 +757,10 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	WriteLine file, "}"
 	CloseFile file
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 
-	Local mesh% = LoadMesh("suite_entity_texture.x")
+	Local mesh:Int32 = LoadMesh("suite_entity_texture.x")
 	CheckTrue "LoadMesh of the square", mesh <> 0
 	EntityFX mesh, 1 + 16
 	PositionEntity mesh, 0, 0, 3
@@ -772,7 +772,7 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 
 	; EntityTexture with a masked texture: its black half is cut out and its white half is drawn, the red of the model does not
 	; show anywhere.
-	Local mask% = LoadTexture("suite_entity_texture_mask.bmp", 4)
+	Local mask:Int32 = LoadTexture("suite_entity_texture_mask.bmp", 4)
 	CheckTrue "LoadTexture of the mask", mask <> 0
 	EntityTexture mesh, mask
 	RenderWorld
@@ -789,12 +789,12 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	Check "Texture of the model once EntityTexture 0 (blue)", B_entity_texture_over_mesh_pixels(60, 60), 0, 8
 
 	; PaintMesh puts a brush on the surfaces, which the texture of the entity is drawn over all the same.
-	Local green% = CreateTexture(4, 4)
+	Local green:Int32 = CreateTexture(4, 4)
 	SetBuffer TextureBuffer(green)
 	ClsColor 0, 255, 0
 	Cls
 	SetBuffer BackBuffer()
-	Local brush% = CreateBrush()
+	Local brush:Int32 = CreateBrush()
 	BrushTexture brush, green
 	PaintMesh mesh, brush
 	RenderWorld
@@ -806,7 +806,7 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	Check "Entity texture over PaintMesh: white", R_entity_texture_over_mesh_pixels(100, 60), 255, 8
 
 	; The blend works the same way: one that the surfaces have is used until EntityBlend gives the entity one.
-	Local added% = CreateBrush()
+	Local added:Int32 = CreateBrush()
 	BrushTexture added, green
 	BrushBlend added, 3
 	PaintMesh mesh, added
@@ -828,19 +828,19 @@ End Function
 ; --- gltf_pixels ---
 ; How models from glTF files look, which needs a window and a GPU, so this is skipped without one: the front of a face (which stays the
 ; front when x is mirrored), colors, see-through, two-sided and unlit materials, and the picture inside a .glb file.
-Function R_gltf_pixels%(x%, y%)
+Function R_gltf_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_gltf_pixels%(x%, y%)
+Function G_gltf_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_gltf_pixels%(x%, y%)
+Function B_gltf_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
 Function Test_gltf_pixels:Void()
 	Section "blitz3d_gltf_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_gltf_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -849,15 +849,15 @@ Function Test_gltf_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 0, 0, 0
 	; The fronts of glTF look to +z, so the light shines to -z, and the camera is in front of them and looks back.
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	RotateEntity light, 0, 180, 0
 
 	; Four squares in a row, 2 apart, which are 8 pixels to the unit at 10 away. Seen from the front, the first (red) is on the left.
-	Local row% = LoadMesh("models/gltf_materials.glb")
+	Local row:Int32 = LoadMesh("models/gltf_materials.glb")
 	CheckTrue "LoadMesh of the materials", row <> 0
 	Check "Four surfaces, one for each material", CountSurfaces(row), 4
 	PositionEntity camera, 0, 0, 10
@@ -891,11 +891,11 @@ End Function
 ; Animated models are posed on the GPU for drawing (#959) and on the CPU for VertexX, picks and collisions. Both have to look the same:
 ; a skinned model and a model of Quake 2 are drawn, then a mesh made from the vertices the CPU posed is drawn in the same place, and
 ; the two pictures have to match, also with blend shapes. Needs a window and a GPU, so this is skipped without one.
-Const WIDTH_gpu_posing_pixels% = 160, HEIGHT_gpu_posing_pixels% = 120
-Function Grab:Void(bank%)
+Const WIDTH_gpu_posing_pixels:Int32 = 160, HEIGHT_gpu_posing_pixels:Int32 = 120
+Function Grab:Void(bank:Int32)
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To HEIGHT_gpu_posing_pixels - 1
 		For x = 0 To WIDTH_gpu_posing_pixels - 1
 			PokeInt bank, (y * WIDTH_gpu_posing_pixels + x) * 4, ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
@@ -903,12 +903,12 @@ Function Grab:Void(bank%)
 	Next
 	UnlockBuffer BackBuffer()
 End Function
-Function Differ%(a%, b%)
-	Local count% = 0
-	Local i%
-	Local p%
-	Local q%
-	Local shift%
+Function Differ:Int32(a:Int32, b:Int32)
+	Local count:Int32 = 0
+	Local i:Int32
+	Local p:Int32
+	Local q:Int32
+	Local shift:Int32
 	For i = 0 To WIDTH_gpu_posing_pixels * HEIGHT_gpu_posing_pixels - 1
 		p = PeekInt(a, i * 4)
 		q = PeekInt(b, i * 4)
@@ -918,24 +918,24 @@ Function Differ%(a%, b%)
 	Next
 	Return count
 End Function
-Function Covered%(a%)
-	Local count% = 0
-	Local i%
+Function Covered:Int32(a:Int32)
+	Local count:Int32 = 0
+	Local i:Int32
 	For i = 0 To WIDTH_gpu_posing_pixels * HEIGHT_gpu_posing_pixels - 1
 		If PeekInt(a, i * 4) <> $0A141E Then count = count + 1
 	Next
 	Return count
 End Function
-Function CopyOfPose%(entity%, surf%)
-	Local copy% = CreateMesh()
-	Local target% = CreateSurface(copy)
-	Local v%
+Function CopyOfPose:Int32(entity:Int32, surf:Int32)
+	Local copy:Int32 = CreateMesh()
+	Local target:Int32 = CreateSurface(copy)
+	Local v:Int32
 	For v = 0 To CountVertices(surf) - 1
 		AddVertex target, VertexX(surf, v), VertexY(surf, v), VertexZ(surf, v), VertexU(surf, v), VertexV(surf, v)
 		VertexNormal target, v, VertexNX(surf, v), VertexNY(surf, v), VertexNZ(surf, v)
 		VertexColor target, v, VertexRed(surf, v), VertexGreen(surf, v), VertexBlue(surf, v), VertexAlpha(surf, v)
 	Next
-	Local t%
+	Local t:Int32
 	For t = 0 To CountTriangles(surf) - 1
 		AddTriangle target, TriangleVertex(surf, t, 0), TriangleVertex(surf, t, 1), TriangleVertex(surf, t, 2)
 	Next
@@ -945,15 +945,15 @@ Function CopyOfPose%(entity%, surf%)
 	EntityFX copy, 2
 	Return copy
 End Function
-Global posed_gpu_posing_pixels%
-Global copied_gpu_posing_pixels%
-Global at_rest_gpu_posing_pixels%
-Function Compare:Void(name$, model%, surf%)
+Global posed_gpu_posing_pixels:Int32
+Global copied_gpu_posing_pixels:Int32
+Global at_rest_gpu_posing_pixels:Int32
+Function Compare:Void(name:String, model:Int32, surf:Int32)
 	ShowEntity model
 	RenderWorld
 	Grab posed_gpu_posing_pixels
 	CheckTrue name + ": the model can be seen", Covered(posed_gpu_posing_pixels) > 400
-	Local copy% = CopyOfPose(model, surf)
+	Local copy:Int32 = CopyOfPose(model, surf)
 	HideEntity model
 	RenderWorld
 	Grab copied_gpu_posing_pixels
@@ -961,26 +961,26 @@ Function Compare:Void(name$, model%, surf%)
 	ShowEntity model
 	Check name + ": pixels that differ from the CPU pose", Differ(posed_gpu_posing_pixels, copied_gpu_posing_pixels), 0, 4
 End Function
-Function WriteVertex_gpu_posing_pixels:Void(file%, x#, y#, z#)
+Function WriteVertex_gpu_posing_pixels:Void(file:Int32, x:Float32, y:Float32, z:Float32)
 	WriteFloat file, x : WriteFloat file, y : WriteFloat file, z
 End Function
-Function BeginChunk%(file%, tag$)
-	Local i%
+Function BeginChunk:Int32(file:Int32, tag:String)
+	Local i:Int32
 	For i = 1 To 4
-		WriteByte file, Asc(Mid$(tag, i, 1))
+		WriteByte file, Asc(Mid(tag, i, 1))
 	Next
-	Local at% = FilePos(file)
+	Local at:Int32 = FilePos(file)
 	WriteInt file, 0
 	Return at
 End Function
-Function EndChunk:Void(file%, at%)
-	Local here% = FilePos(file)
+Function EndChunk:Void(file:Int32, at:Int32)
+	Local here:Int32 = FilePos(file)
 	SeekFile file, at
 	WriteInt file, here - at - 4
 	SeekFile file, here
 End Function
-Function BeginNode%(file%, name$)
-	Local at% = BeginChunk(file, "NODE")
+Function BeginNode:Int32(file:Int32, name:String)
+	Local at:Int32 = BeginChunk(file, "NODE")
 	WriteByte file, Asc(name) : WriteByte file, 0
 	WriteVertex_gpu_posing_pixels file, 0, 0, 0
 	WriteVertex_gpu_posing_pixels file, 1, 1, 1
@@ -990,7 +990,7 @@ End Function
 
 Function Test_gpu_posing_pixels:Void()
 	Section "blitz3d_gpu_posing_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_gpu_posing_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -998,11 +998,11 @@ Function Test_gpu_posing_pixels:Void()
 	Graphics3D WIDTH_gpu_posing_pixels, HEIGHT_gpu_posing_pixels, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	PositionEntity camera, 0, 0, -7
 	AmbientLight 40, 40, 40
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	TurnEntity light, 30, 40, 0
 
 	; The picture of the back buffer, 4 bytes for each pixel.
@@ -1026,19 +1026,19 @@ Function Test_gpu_posing_pixels:Void()
 
 	; A skinned strip of 8 squares from x -4 to 4 with colored vertices. Bone a holds the left end, bone b turns the right end 40 degrees
 	; around z by frame 10, and bone c lifts the top row a unit, so the top vertices have three bones and the others two.
-	Local folder$ = "suite_tmp_gpu_posing"
+	Local folder:String = "suite_tmp_gpu_posing"
 	CreateDir folder
-	Local name$ = folder + "/strip.b3d"
-	Local file% = WriteFile(name)
-	Local top% = BeginChunk(file, "BB3D")
+	Local name:String = folder + "/strip.b3d"
+	Local file:Int32 = WriteFile(name)
+	Local top:Int32 = BeginChunk(file, "BB3D")
 	WriteInt file, 1
-	Local root% = BeginNode(file, "m")
-	Local mesh% = BeginChunk(file, "MESH")
+	Local root:Int32 = BeginNode(file, "m")
+	Local mesh:Int32 = BeginChunk(file, "MESH")
 	WriteInt file, -1
-	Local chunk% = BeginChunk(file, "VRTS")
+	Local chunk:Int32 = BeginChunk(file, "VRTS")
 	WriteInt file, 3 : WriteInt file, 0 : WriteInt file, 0
-	Local column%
-	Local row%
+	Local column:Int32
+	Local row:Int32
 	For column = 0 To 8
 		For row = 0 To 1
 			WriteVertex_gpu_posing_pixels file, column - 4, row - 0.5, 0
@@ -1049,7 +1049,7 @@ Function Test_gpu_posing_pixels:Void()
 	EndChunk file, chunk
 	chunk = BeginChunk(file, "TRIS")
 	WriteInt file, -1
-	Local v%
+	Local v:Int32
 	For column = 0 To 7
 		v = column * 2
 		WriteInt file, v : WriteInt file, v + 1 : WriteInt file, v + 3
@@ -1060,17 +1060,17 @@ Function Test_gpu_posing_pixels:Void()
 	chunk = BeginChunk(file, "ANIM")
 	WriteInt file, 0 : WriteInt file, 11 : WriteFloat file, 30
 	EndChunk file, chunk
-	Local bone%
-	Local node%
-	Local t#
-	Local share#
+	Local bone:Int32
+	Local node:Int32
+	Local t:Float32
+	Local share:Float32
 	For bone = 0 To 2
 		node = BeginNode(file, Chr(Asc("a") + bone))
 		chunk = BeginChunk(file, "BONE")
 		For column = 0 To 8
 			For row = 0 To 1
-				t# = column / 8.0
-				share# = 1
+				t = column / 8.0
+				share = 1
 				If row = 1 Then share = 0.75
 				If bone = 0 Then WriteInt file, column * 2 + row : WriteFloat file, (1 - t) * share
 				If bone = 1 Then WriteInt file, column * 2 + row : WriteFloat file, t * share
@@ -1098,10 +1098,10 @@ Function Test_gpu_posing_pixels:Void()
 	EndChunk file, top
 	CloseFile file
 
-	Local model% = LoadAnimMesh(name)
+	Local model:Int32 = LoadAnimMesh(name)
 	CheckTrue "LoadAnimMesh of the strip", model <> 0
 	EntityFX model, 2
-	Local surf% = GetSurface(model, 1)
+	Local surf:Int32 = GetSurface(model, 1)
 
 	SetAnimTime model, 0
 	RenderWorld
@@ -1123,7 +1123,7 @@ Function Test_gpu_posing_pixels:Void()
 
 	; Blend shapes move the rest pose that the GPU poses from (#1043): a shape lifts the middle of the strip and pulls it towards the camera,
 	; with normals that lean to the side.
-	Local bulge% = AddBlendShape(surf, "bulge")
+	Local bulge:Int32 = AddBlendShape(surf, "bulge")
 	For v = 6 To 11
 		SetBlendShapeVertex surf, bulge, v, v / 2 - 4, (v Mod 2) + 0.1, -1.5
 		SetBlendShapeNormal surf, bulge, v, 0.6, 0, -0.8
@@ -1139,7 +1139,7 @@ Function Test_gpu_posing_pixels:Void()
 	SetAnimTime model, 9
 
 	; Two copies of the model in different poses.
-	Local twin% = CopyEntity(model)
+	Local twin:Int32 = CopyEntity(model)
 	PositionEntity twin, 0, 2, 0
 	SetAnimTime twin, 1
 	Compare "First of two skinned strips", model, surf
@@ -1150,7 +1150,7 @@ Function Test_gpu_posing_pixels:Void()
 	DeleteFile name
 
 	; A model of Quake 2 of two squares in two frames: the second is twice as wide, moved up and folded along its middle.
-	name$ = folder + "/model.md2"
+	name = folder + "/model.md2"
 	file = WriteFile(name)
 	WriteInt file, $32504449 ; IDP2
 	WriteInt file, 8
@@ -1172,7 +1172,7 @@ Function Test_gpu_posing_pixels:Void()
 	For v = 0 To 5
 		WriteShort file, (v / 2) * 16 : WriteShort file, (v Mod 2) * 32
 	Next
-	Local square%
+	Local square:Int32
 	For square = 0 To 1
 		v = square * 2
 		WriteShort file, v : WriteShort file, v + 1 : WriteShort file, v + 3
@@ -1180,9 +1180,9 @@ Function Test_gpu_posing_pixels:Void()
 		WriteShort file, v : WriteShort file, v + 3 : WriteShort file, v + 2
 		WriteShort file, v : WriteShort file, v + 3 : WriteShort file, v + 2
 	Next
-	Local frame%
-	Local i%
-	Local z%
+	Local frame:Int32
+	Local i:Int32
+	Local z:Int32
 	For frame = 0 To 1
 		WriteFloat file, 0.1 * (frame + 1) : WriteFloat file, 0.1 : WriteFloat file, 0.1
 		WriteFloat file, -2 * (frame + 1) : WriteFloat file, frame - 1 : WriteFloat file, 0
@@ -1197,7 +1197,7 @@ Function Test_gpu_posing_pixels:Void()
 	Next
 	CloseFile file
 
-	Local md2% = LoadMD2(name)
+	Local md2:Int32 = LoadMD2(name)
 	CheckTrue "LoadMD2", md2 <> 0
 	EntityFX md2, 2
 	surf = GetSurface(md2, 1)
@@ -1215,10 +1215,10 @@ Function Test_gpu_posing_pixels:Void()
 	DeleteFile name
 
 	; A skinned strip that the program built itself (CreateAnimMesh, #992) is posed on the GPU the same way.
-	Local built% = CreateAnimMesh()
+	Local built:Int32 = CreateAnimMesh()
 	EntityFX built, 2
-	Local lower% = CreateBone(built)
-	Local upper% = CreateBone(lower)
+	Local lower:Int32 = CreateBone(built)
+	Local upper:Int32 = CreateBone(lower)
 	PositionEntity upper, 0, 1.5, 0
 	PositionEntity built, 0, -1.5, 0
 	surf = CreateSurface(built)
@@ -1240,7 +1240,7 @@ Function Test_gpu_posing_pixels:Void()
 	RotateEntity upper, 0, 0, 0 : SetAnimKey upper, 0
 	RotateEntity upper, 0, 0, 60 : SetAnimKey upper, 10
 	RotateEntity upper, 0, 0, 0
-	Local built_seq% = AddAnimSeq(built, 10)
+	Local built_seq:Int32 = AddAnimSeq(built, 10)
 	SetAnimTime built, 7, built_seq
 	Compare "Built skinned strip", built, surf
 	; The rest pose taken again with other weights (as many vertices as before): the GPU has to get the new rest pose and weights.
@@ -1260,13 +1260,13 @@ End Function
 ; --- light_channels_pixels ---
 ; Which lights light which entities (EntityLightChannel), which needs a window and a GPU, so this is
 ; skipped without one.
-Function R_light_channels_pixels%(x%, y%)
+Function R_light_channels_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
 
 Function Test_light_channels_pixels:Void()
 	Section "blitz3d_light_channels_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_light_channels_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1275,14 +1275,14 @@ Function Test_light_channels_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
 
 	; A light that shines the way the camera looks, on a sphere that has a corner in the middle of the picture.
 	AmbientLight 0, 0, 0
-	Local light% = CreateLight()
-	Local sphere% = CreateSphere(32)
+	Local light:Int32 = CreateLight()
+	Local sphere:Int32 = CreateSphere(32)
 	EntityColor sphere, 30, 30, 30
 
 	RenderWorld
@@ -1306,8 +1306,8 @@ Function Test_light_channels_pixels:Void()
 	Check "An entity in no channel is not lit", R_light_channels_pixels(80, 60), 0, 3
 
 	; The channels are a UInt64, so the highest one works too.
-	Local top:ULong = "$8000000000000000"
-	Local rest:ULong = "$7FFFFFFFFFFFFFFF"
+	Local top:UInt64 = "$8000000000000000"
+	Local rest:UInt64 = "$7FFFFFFFFFFFFFFF"
 	EntityLightChannel light, top
 	EntityLightChannel sphere, top
 	RenderWorld
@@ -1321,8 +1321,8 @@ Function Test_light_channels_pixels:Void()
 	; Lights that do not share a channel with the entity do not count towards the eight that light it. Eight bright lights of
 	; channel 2 come before a dim one of channel 1, which would be left out if the channels were not looked at first.
 	FreeEntity light
-	Local i%
-	Local bright%
+	Local i:Int32
+	Local bright:Int32
 	For i = 1 To 8
 		bright = CreateLight()
 		LightColor bright, 0, 255, 255
@@ -1350,36 +1350,36 @@ End Function
 ; Wine) with tests/lighting_compare/probe.bb and terrain.bb, and every one has to be within 8 levels (3%). It covers the
 ; attenuation of point and spot lights (range / distance, not clamped), EntityShininess and UpdateNormals on irregular terrain.
 ; Skipped without a window.
-Function R_lighting_original_pixels%(x%, y%)
+Function R_lighting_original_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_lighting_original_pixels%(x%, y%)
+Function G_lighting_original_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_lighting_original_pixels%(x%, y%)
+Function B_lighting_original_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Const TOLERANCE_lighting_original_pixels% = 8
-Function CheckPixel:Void(name$, x%, y%, wr%, wg%, wb%)
-	Check name$ + " red at " + x + "," + y, R_lighting_original_pixels(x, y), wr, TOLERANCE_lighting_original_pixels
-	Check name$ + " green at " + x + "," + y, G_lighting_original_pixels(x, y), wg, TOLERANCE_lighting_original_pixels
-	Check name$ + " blue at " + x + "," + y, B_lighting_original_pixels(x, y), wb, TOLERANCE_lighting_original_pixels
+Const TOLERANCE_lighting_original_pixels:Int32 = 8
+Function CheckPixel:Void(name:String, x:Int32, y:Int32, wr:Int32, wg:Int32, wb:Int32)
+	Check name + " red at " + x + "," + y, R_lighting_original_pixels(x, y), wr, TOLERANCE_lighting_original_pixels
+	Check name + " green at " + x + "," + y, G_lighting_original_pixels(x, y), wg, TOLERANCE_lighting_original_pixels
+	Check name + " blue at " + x + "," + y, B_lighting_original_pixels(x, y), wb, TOLERANCE_lighting_original_pixels
 End Function
-Function CheckRow:Void(name$, a%, b_lighting_original_pixels%, c%, d%, e%, f%)
-	CheckPixel name$, 34, 60, a, a, a
-	CheckPixel name$, 52, 60, b_lighting_original_pixels, b_lighting_original_pixels, b_lighting_original_pixels
-	CheckPixel name$, 70, 60, c, c, c
-	CheckPixel name$, 88, 60, d, d, d
-	CheckPixel name$, 106, 60, e, e, e
-	CheckPixel name$, 124, 60, f, f, f
+Function CheckRow:Void(name:String, a:Int32, b_lighting_original_pixels:Int32, c:Int32, d:Int32, e:Int32, f:Int32)
+	CheckPixel name, 34, 60, a, a, a
+	CheckPixel name, 52, 60, b_lighting_original_pixels, b_lighting_original_pixels, b_lighting_original_pixels
+	CheckPixel name, 70, 60, c, c, c
+	CheckPixel name, 88, 60, d, d, d
+	CheckPixel name, 106, 60, e, e, e
+	CheckPixel name, 124, 60, f, f, f
 End Function
-Function Height_lighting_original_pixels#(x#, z#)
+Function Height_lighting_original_pixels:Float32(x:Float32, z:Float32)
 	Return 1.5 * Sin(x * 9) * Cos(z * 7) + 0.4 * x
 End Function
 
 Function Test_lighting_original_pixels:Void()
 	Section "blitz3d_lighting_original_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_lighting_original_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1392,24 +1392,24 @@ Function Test_lighting_original_pixels:Void()
 
 	; Grey values of a row of the quad at x = 34, 52, 70, 88, 106 and 124 (y = 60).
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
 
 	; 16 x 16 quads, 6 wide, facing the camera.
-	Local quad% = CreateMesh()
-	Local s% = CreateSurface(quad)
-	Local iy%
-	Local ix%
-	Local v%
+	Local quad:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(quad)
+	Local iy:Int32
+	Local ix:Int32
+	Local v:Int32
 	For iy = 0 To 16
 	For ix = 0 To 16
 		v = AddVertex(s, -3 + ix * 6.0 / 16, 3 - iy * 6.0 / 16, 0)
 		VertexNormal s, v, 0, 0, -1
 	Next
 	Next
-	Local a%
+	Local a:Int32
 	For iy = 0 To 15
 	For ix = 0 To 15
 		a = iy * 17 + ix
@@ -1420,7 +1420,7 @@ Function Test_lighting_original_pixels:Void()
 
 	AmbientLight 0, 0, 0
 	EntityColor quad, 100, 100, 100
-	Local light% = CreateLight(2)
+	Local light:Int32 = CreateLight(2)
 	PositionEntity light, 0, 0, -3
 
 	; The factor is range / distance: 10 / 3 at the middle is above one, and 5 / 3 is not.
@@ -1466,7 +1466,7 @@ Function Test_lighting_original_pixels:Void()
 	FreeEntity light
 	light = CreateLight()
 	RotateEntity light, 30, 20, 0
-	Local l2% = CreateLight(2)
+	Local l2:Int32 = CreateLight(2)
 	PositionEntity l2, -1, 0, -2
 	LightRange l2, 8
 	LightColor l2, 0, 200, 255
@@ -1484,15 +1484,15 @@ Function Test_lighting_original_pixels:Void()
 	FreeEntity quad
 	FreeEntity light
 	FreeEntity l2
-	Local m% = CreateMesh()
+	Local m:Int32 = CreateMesh()
 	s = CreateSurface(m)
-	Local iz%
-	Local x#
-	Local z#
+	Local iz:Int32
+	Local x:Float32
+	Local z:Float32
 	For iz = 0 To 24
 		For ix = 0 To 24
-			x# = ix - 12
-			z# = iz - 12
+			x = ix - 12
+			z = iz - 12
 			AddVertex s, x, Height_lighting_original_pixels(x, z), z
 			VertexColor s, iz * 25 + ix, 55 + ix * 6, 115 + iz * 3, 45 + (ix + iz) * 2
 		Next
@@ -1531,24 +1531,24 @@ End Function
 ; How 3D is lit and projected, which needs a window and a GPU, so this is skipped without one: EntityShininess (the
 ; highlight of lights), spot lights, negative lights, the effects of EntityFX (vertex colors, flat shading, no fog and
 ; vertex alpha), orthographic cameras and the plane that has no end.
-Function R_lighting_pixels%(x%, y%)
+Function R_lighting_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_lighting_pixels%(x%, y%)
+Function G_lighting_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_lighting_pixels%(x%, y%)
+Function B_lighting_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Function Peak%()
-	Local m% = R_lighting_pixels(79, 59)
+Function Peak:Int32()
+	Local m:Int32 = R_lighting_pixels(79, 59)
 	If R_lighting_pixels(80, 59) > m Then m = R_lighting_pixels(80, 59)
 	If R_lighting_pixels(79, 60) > m Then m = R_lighting_pixels(79, 60)
 	If R_lighting_pixels(80, 60) > m Then m = R_lighting_pixels(80, 60)
 	Return m
 End Function
-Function HalvesTexture%(flags%)
-	Local texture% = CreateTexture(4, 4, flags + 4096)
+Function HalvesTexture:Int32(flags:Int32)
+	Local texture:Int32 = CreateTexture(4, 4, flags + 4096)
 	SetBuffer TextureBuffer(texture)
 	Color 0, 0, 0
 	Rect 0, 0, 4, 4, True
@@ -1560,7 +1560,7 @@ End Function
 
 Function Test_lighting_pixels:Void()
 	Section "blitz3d_lighting_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_lighting_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1570,7 +1570,7 @@ Function Test_lighting_pixels:Void()
 
 	; The red, green and blue of a pixel, one at a time.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
 
@@ -1579,8 +1579,8 @@ Function Test_lighting_pixels:Void()
 
 	; A light that shines the way the camera looks, on a sphere that has a corner in the middle of the picture.
 	AmbientLight 0, 0, 0
-	Local light% = CreateLight()
-	Local sphere% = CreateSphere(32)
+	Local light:Int32 = CreateLight()
+	Local sphere:Int32 = CreateSphere(32)
 	EntityColor sphere, 30, 30, 30
 
 	RenderWorld
@@ -1622,10 +1622,10 @@ Function Test_lighting_pixels:Void()
 	AmbientLight 0, 0, 0
 
 	; EntityFX 2 uses the colors of the vertices instead of the color of the entity.
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
-	Local surface% = GetSurface(cube, 1)
-	Local i%
+	Local surface:Int32 = GetSurface(cube, 1)
+	Local i:Int32
 	For i = 0 To CountVertices(surface) - 1
 		VertexColor surface, i, 255, 0, 0, 1
 	Next
@@ -1666,11 +1666,11 @@ Function Test_lighting_pixels:Void()
 
 	; EntityFX 4 gives a triangle the color of its first corner. This one has the light on the corner at the bottom left
 	; and none on the other two, so without it the right side of the triangle is dark.
-	Local tri% = CreateMesh()
-	Local face% = CreateSurface(tri)
-	Local v0% = AddVertex(face, -1, -1, 0)
-	Local v1% = AddVertex(face, 1, -1, 0)
-	Local v2% = AddVertex(face, 0, 1, 0)
+	Local tri:Int32 = CreateMesh()
+	Local face:Int32 = CreateSurface(tri)
+	Local v0:Int32 = AddVertex(face, -1, -1, 0)
+	Local v1:Int32 = AddVertex(face, 1, -1, 0)
+	Local v2:Int32 = AddVertex(face, 0, 1, 0)
 	VertexNormal face, v0, 0, 0, -1
 	VertexNormal face, v1, 0, 0, 1
 	VertexNormal face, v2, 0, 0, 1
@@ -1712,7 +1712,7 @@ Function Test_lighting_pixels:Void()
 	PositionEntity camera, 0, 10, 0
 	RotateEntity camera, 90, 0, 0
 	FreeEntity light
-	Local plane% = CreatePlane(20)
+	Local plane:Int32 = CreatePlane(20)
 	EntityColor plane, 255, 255, 255
 	light = CreateLight(2)
 	PositionEntity light, 0, 3, 0
@@ -1749,7 +1749,7 @@ Function Test_lighting_pixels:Void()
 	FreeEntity plane
 
 	; The segments of a plane have no upper limit (the original 1.118 stops at 16), and 0 or less is 1.
-	Local segments%
+	Local segments:Int32
 	For segments = -3 To 200 Step 101
 		plane = CreatePlane(segments)
 		EntityFX plane, 1
@@ -1766,7 +1766,7 @@ Function Test_lighting_pixels:Void()
 	; original (its Color makes every drawn pixel solid, and only loading a file turns black see-through). Black that is drawn stays black.
 	PositionEntity camera, 0, 0, -5
 	RotateEntity camera, 0, 0, 0
-	Local masked% = CreateTexture(4, 4, 1 + 4 + 4096)
+	Local masked:Int32 = CreateTexture(4, 4, 1 + 4 + 4096)
 	SetBuffer TextureBuffer(masked)
 	Color 0, 0, 0
 	Rect 0, 0, 4, 4, True
@@ -1784,7 +1784,7 @@ Function Test_lighting_pixels:Void()
 	FreeTexture masked
 
 	; Textures that ask for the second set of coordinates (flag 65536) use it instead of the first.
-	Local quad% = CreateMesh()
+	Local quad:Int32 = CreateMesh()
 	face = CreateSurface(quad)
 	For i = 0 To 3
 		AddVertex face, -1 + (i Mod 2) * 2, -1 + (i / 2) * 2, 0
@@ -1794,8 +1794,8 @@ Function Test_lighting_pixels:Void()
 	AddTriangle face, 0, 3, 1
 	AddTriangle face, 0, 2, 3
 	EntityFX quad, 1
-	Local plain% = HalvesTexture(1)
-	Local second% = HalvesTexture(1 + 65536)
+	Local plain:Int32 = HalvesTexture(1)
+	Local second:Int32 = HalvesTexture(1 + 65536)
 	EntityTexture quad, plain
 	RenderWorld
 	Check "The first set of coordinates", G_lighting_pixels(80, 60), 0, 3
@@ -1821,7 +1821,7 @@ Function Test_lighting_pixels:Void()
 	RenderWorld
 	Check "The cube", R_lighting_pixels(80, 60), 255, 3
 	Check "There is nothing below the cube without a mirror", R_lighting_pixels(80, 84), 10, 3
-	Local mirror% = CreateMirror()
+	Local mirror:Int32 = CreateMirror()
 	PositionEntity mirror, 0, -1.5, 0
 	RenderWorld
 	Check "The cube is still where it was", R_lighting_pixels(80, 60), 255, 3
@@ -1831,11 +1831,11 @@ Function Test_lighting_pixels:Void()
 	RenderWorld
 	Check "A hidden mirror shows nothing", R_lighting_pixels(80, 84), 10, 3
 	; Mirrors are listed as they come and go, so a copy is one and a freed one (also with its parent) is not.
-	Local twin% = CopyEntity(mirror)
+	Local twin:Int32 = CopyEntity(mirror)
 	FreeEntity mirror
 	RenderWorld
 	Check "A copy of a mirror shows the cube below", R_lighting_pixels(80, 84), 255, 3
-	Local holder% = CreatePivot()
+	Local holder:Int32 = CreatePivot()
 	EntityParent twin, holder
 	HideEntity holder
 	RenderWorld
@@ -1868,7 +1868,7 @@ Function Test_lighting_pixels:Void()
 	FreeEntity tri
 
 	; A sprite faces the camera, which the mirror sees from below: it must not turn its back to it.
-	Local spr% = CreateSprite()
+	Local spr:Int32 = CreateSprite()
 	EntityFX spr, 1
 	EntityColor spr, 255, 0, 0
 	RenderWorld

@@ -7,12 +7,12 @@
 ; and write what it made (see graphics_autohdr_pixels). Needs a window and a GPU.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_autohdr_dither_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48
+Const W:Int32 = 64, H:Int32 = 48
 
 ; The dump is written when a picture is shown, and the first picture of a new window or mode can still be the one before it, so two flips
 ; (as graphics_autohdr_pixels does).
@@ -22,16 +22,16 @@ Function Show:Void()
 End Function
 
 ; One channel (0 red, 1 green, 2 blue) of the pixel the HDR pass made at a point.
-Function Shown#(x%, y%, channel%)
-	Local f% = ReadFile("hdr_dither.tmp")
+Function Shown:Float32(x:Int32, y:Int32, channel:Int32)
+	Local f:Int32 = ReadFile("hdr_dither.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local skip% = 0
-	Local line%
+	Local skip:Int32 = 0
+	Local line:Int32
 	For line = 1 To 2
-		skip = skip + Len(ReadLine$(f)) + 1
+		skip = skip + Len(ReadLine(f)) + 1
 	Next
 	SeekFile f, skip + ((y * W + x) * 3 + channel) * 4
-	Local v# = ReadFloat(f)
+	Local v:Float32 = ReadFloat(f)
 	CloseFile f
 	Return v
 End Function
@@ -76,39 +76,39 @@ Color 128, 128, 128
 Rect 0, 0, W, H, 1
 DeleteFile "hdr_dither.tmp" ; The runtime writes a file with a name that exists with rename, which does not replace it on Windows: this one has to be new.
 Show
-Local low# = 9.0
-Local high# = -9.0
-Local sum# = 0
-Local y%
-Local x%
-Local v#
+Local low:Float32 = 9.0
+Local high:Float32 = -9.0
+Local sum:Float32 = 0
+Local y:Int32
+Local x:Int32
+Local v:Float32
 For y = 0 To H - 1
 	For x = 0 To W - 1
-		v# = Shown(x, y, 1)
+		v = Shown(x, y, 1)
 		If v < low Then low = v
 		If v > high Then high = v
 		sum = sum + v
 	Next
 Next
-Local low2#
-Local high2#
-Local info$
-Local f%
+Local low2:Float32
+Local high2:Float32
+Local info:String
+Local f:Int32
 If (high - low) <= 0.02 Then
 	; Not the noise that was expected: find out which part is missing.
 	Dither 1
 	Show
-	low2# = 9.0
-	high2# = -9.0
+	low2 = 9.0
+	high2 = -9.0
 	For x = 0 To W - 1
-		v# = Shown(x, 3, 1)
+		v = Shown(x, 3, 1)
 		If v < low2 Then low2 = v
 		If v > high2 Then high2 = v
 	Next
-	info$ = ""
+	info = ""
 	f = ReadFile("hdr_dither.tmp.info")
-	If f <> 0 Then info = ReadLine$(f) : CloseFile f
-	RuntimeError "Dither 1 in HDR with 6 bits makes noise (" + info + ", renderer " + SystemProperty$("renderer") + "): low " + low + " high " + high + " env '" + GetEnv$("BLITZLLVM_TEST_AUTOHDR_BITS") + "' dither again: low " + low2 + " high " + high2
+	If f <> 0 Then info = ReadLine(f) : CloseFile f
+	RuntimeError "Dither 1 in HDR with 6 bits makes noise (" + info + ", renderer " + SystemProperty("renderer") + "): low " + low + " high " + high + " env '" + GetEnv("BLITZLLVM_TEST_AUTOHDR_BITS") + "' dither again: low " + low2 + " high " + high2
 EndIf
 CheckTrue "the noise of Dither 1 in HDR stays within a few steps", (high - low) < 0.25
 Check "the noise of Dither 1 in HDR keeps the grey", sum / (W * H), 0.4316, 0.02

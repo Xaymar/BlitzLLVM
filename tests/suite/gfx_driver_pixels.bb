@@ -7,22 +7,22 @@
 ; opens a window and is the one in use, and choosing another driver once the window exists changes nothing.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "gfx_driver_pixels: skipped, there is no window."
 	End
 EndIf
 
-Local count% = CountGfxDrivers()
+Local count:Int32 = CountGfxDrivers()
 CheckTrue "CountGfxDrivers", count >= 1
 ; Before the window the driver is the first one, which is the one that is used without SetGfxDriver.
 Check "GfxDriver default", GfxDriver(), 1
-Local d%
+Local d:Int32
 For d = 1 To count
-	CheckTrue "GfxDriverName " + d, Len(GfxDriverName$(d)) > 0
+	CheckTrue "GfxDriverName " + d, Len(GfxDriverName(d)) > 0
 Next
 
 ; Every driver that can draw 3D has to work with a window of its own.
-Local tested% = 0
+Local tested:Int32 = 0
 For d = 1 To count
 	If GfxDriver3D(d) Then
 		SetGfxDriver d

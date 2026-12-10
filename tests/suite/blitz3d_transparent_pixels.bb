@@ -12,21 +12,21 @@ Include "check.bb"
 ; one 4 x 4 pattern on the screen: the red one keeps the pixels whose threshold is t or more, the blue one the others, so every pixel of
 ; the square is red or blue, never the background and never both, and the share of blue is t. The blue one is bigger, so that it covers
 ; all of the red one although it is farther away.
-Const W_entity_cross_fade_pixels% = 64, H_entity_cross_fade_pixels% = 64
-Global camera_entity_cross_fade_pixels%
-Global model_entity_cross_fade_pixels%
-Global red_entity_cross_fade_pixels%
-Global blue_entity_cross_fade_pixels%
-Global redCount_entity_cross_fade_pixels%, blueCount_entity_cross_fade_pixels%, otherCount_entity_cross_fade_pixels%
+Const W_entity_cross_fade_pixels:Int32 = 64, H_entity_cross_fade_pixels:Int32 = 64
+Global camera_entity_cross_fade_pixels:Int32
+Global model_entity_cross_fade_pixels:Int32
+Global red_entity_cross_fade_pixels:Int32
+Global blue_entity_cross_fade_pixels:Int32
+Global redCount_entity_cross_fade_pixels:Int32, blueCount_entity_cross_fade_pixels:Int32, otherCount_entity_cross_fade_pixels:Int32
 Function Measure:Void()
 	RenderWorld
 	redCount_entity_cross_fade_pixels = 0 : blueCount_entity_cross_fade_pixels = 0 : otherCount_entity_cross_fade_pixels = 0
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 20 To 43
 		For x = 20 To 43
-			Local rgb% = ReadPixelFast(x, y) And $FFFFFF
+			Local rgb:Int32 = ReadPixelFast(x, y) And $FFFFFF
 			If rgb = $FF0000 Then
 				redCount_entity_cross_fade_pixels = redCount_entity_cross_fade_pixels + 1
 			ElseIf rgb = $0000FF Then
@@ -41,7 +41,7 @@ End Function
 
 Function Test_entity_cross_fade_pixels:Void()
 	Section "blitz3d_entity_cross_fade_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_entity_cross_fade_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -69,10 +69,10 @@ Function Test_entity_cross_fade_pixels:Void()
 	Measure()
 	Check "Without a link the red square hides the blue one", redCount_entity_cross_fade_pixels, 576, 0
 
-	Local k%
-	Local t#
+	Local k:Int32
+	Local t:Float32
 	For k = 1 To 3
-		t# = k * 0.25
+		t = k * 0.25
 		EntityCrossFade model_entity_cross_fade_pixels, blue_entity_cross_fade_pixels, t
 		Measure()
 		Check "t " + t + ": no pixel is left out or mixed", otherCount_entity_cross_fade_pixels, 0, 0
@@ -111,30 +111,30 @@ End Function
 ; EntityDepthFade: a see-through mesh fades out as it gets close to a solid wall behind it, like a sprite with SpriteDepthFade.
 ; The wall is black and 10 units from the camera, the panel is a thin white box with an alpha of 0.9, so the red value in the
 ; middle of the picture is 255 times the alpha that is left of the panel.
-Function Centre_entity_depth_fade_pixels%()
+Function Centre_entity_depth_fade_pixels:Int32()
 	RenderWorld
 	Return ReadPixel(32, 32, BackBuffer()) And 255
 End Function
 
 Function Test_entity_depth_fade_pixels:Void()
 	Section "blitz3d_entity_depth_fade_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_entity_depth_fade_pixels: skipped, there is no window."
 		Return
 	EndIf
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
-	Local wall% = CreateCube()
+	Local wall:Int32 = CreateCube()
 	ScaleEntity wall, 30, 30, 1
 	PositionEntity wall, 0, 0, 11 ; The front is at z = 10.
 	EntityColor wall, 0, 0, 0
 	EntityFX wall, 1
 
-	Local panel% = CreateCube()
+	Local panel:Int32 = CreateCube()
 	ScaleEntity panel, 3, 3, 0.01 ; The front is at z - 0.01.
 	EntityColor panel, 255, 255, 255
 	EntityFX panel, 1
@@ -181,7 +181,7 @@ Function Test_entity_depth_fade_pixels:Void()
 
 	; The copy of an entity has the depth fade of the original.
 	HideEntity panel
-	Local copy% = CopyEntity(panel)
+	Local copy:Int32 = CopyEntity(panel)
 	ShowEntity copy
 	PositionEntity copy, 0, 0, 9.51
 	Check "A copy keeps the depth fade", Centre_entity_depth_fade_pixels(), 115, 6
@@ -194,53 +194,53 @@ End Function
 ; squares whose entities sit in the same place (so that sorting them by distance can't tell them apart) are drawn in both orders
 ; of creation. Sorted by distance, the order they were made in is the order they are blended in and the picture differs; added up
 ; without an order, both orders give the same picture. Multiply and add are checked against what they have to be.
-Const W_oit_pixels% = 64, H_oit_pixels% = 64
-Global camera_oit_pixels%
-Function Layer%(z#, r%, g%, b%, alpha#, blend%)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	AddVertex s, -20, -20, z# : AddVertex s, 20, -20, z# : AddVertex s, 20, 20, z# : AddVertex s, -20, 20, z#
+Const W_oit_pixels:Int32 = 64, H_oit_pixels:Int32 = 64
+Global camera_oit_pixels:Int32
+Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32, blend:Int32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	AddVertex s, -20, -20, z : AddVertex s, 20, -20, z : AddVertex s, 20, 20, z : AddVertex s, -20, 20, z
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
 	EntityFX m, 1 + 16 ; Not lit, and both sides.
 	EntityColor m, r, g, b
-	EntityAlpha m, alpha#
+	EntityAlpha m, alpha
 	EntityBlend m, blend
 	Return m
 End Function
-Function SmallSquare%(x#, z#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Function SmallSquare:Int32(x:Float32, z:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -0.5, -0.5, 0 : AddVertex s, 0.5, -0.5, 0 : AddVertex s, 0.5, 0.5, 0 : AddVertex s, -0.5, 0.5, 0
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
 	EntityFX m, 1 + 16
 	EntityAlpha m, 0.5
-	PositionEntity m, x#, 0, z#
+	PositionEntity m, x, 0, z
 	Return m
 End Function
-Function Center%()
+Function Center:Int32()
 	Return ReadPixel(W_oit_pixels / 2, H_oit_pixels / 2, BackBuffer())
 End Function
-Function Red_oit_pixels%(c%) : Return (c Shr 16) And 255 : End Function
-Function Green%(c%) : Return (c Shr 8) And 255 : End Function
-Function Blue_oit_pixels%(c%) : Return c And 255 : End Function
+Function Red_oit_pixels:Int32(c:Int32) : Return (c Shr 16) And 255 : End Function
+Function Green:Int32(c:Int32) : Return (c Shr 8) And 255 : End Function
+Function Blue_oit_pixels:Int32(c:Int32) : Return c And 255 : End Function
 
 ; Draws red at 5 and green at 8, made in the order given, and gives the middle pixel.
-Function TwoLayers%(redFirst%)
-	Local a%, b%
+Function TwoLayers:Int32(redFirst:Int32)
+	Local a:Int32, b:Int32
 	If redFirst Then
 		a = Layer(5, 255, 0, 0, 0.5, 1) : b = Layer(8, 0, 255, 0, 0.5, 1)
 	Else
 		b = Layer(8, 0, 255, 0, 0.5, 1) : a = Layer(5, 255, 0, 0, 0.5, 1)
 	EndIf
 	RenderWorld
-	Local c% = Center()
+	Local c:Int32 = Center()
 	FreeEntity a : FreeEntity b
 	Return c
 End Function
 
 Function Test_oit_pixels:Void()
 	Section "blitz3d_oit_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_oit_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -250,7 +250,7 @@ Function Test_oit_pixels:Void()
 	CheckTrue "HWOrderIndependentTransparency is 1 or 0", HWOrderIndependentTransparency() = 1 Or HWOrderIndependentTransparency() = 0
 
 	camera_oit_pixels = CreateCamera()
-	Local c1%, c2%, d1%, d2%, a%, b%, back%, kind%
+	Local c1:Int32, c2:Int32, d1:Int32, d2:Int32, a:Int32, b:Int32, back:Int32, kind:Int32
 	CameraRange camera_oit_pixels, 0.1, 100
 	CameraClsColor camera_oit_pixels, 0, 0, 0
 
@@ -332,30 +332,30 @@ End Function
 ; SpriteDepthFade: a see-through sprite fades out as it gets close to a solid wall behind it. The wall is black and 10 units
 ; from the camera, the sprites are white with an alpha of 0.9 and look at the camera, so the red value in the middle of the picture
 ; is 255 times the alpha that is left of the sprite.
-Function Centre_sprite_depth_fade_pixels%()
+Function Centre_sprite_depth_fade_pixels:Int32()
 	RenderWorld
 	Return ReadPixel(32, 32, BackBuffer()) And 255
 End Function
 
 Function Test_sprite_depth_fade_pixels:Void()
 	Section "blitz3d_sprite_depth_fade_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_sprite_depth_fade_pixels: skipped, there is no window."
 		Return
 	EndIf
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
-	Local wall% = CreateCube()
+	Local wall:Int32 = CreateCube()
 	ScaleEntity wall, 30, 30, 1
 	PositionEntity wall, 0, 0, 11 ; The front is at z = 10.
 	EntityColor wall, 0, 0, 0
 	EntityFX wall, 1
 
-	Local sprite% = CreateSprite()
+	Local sprite:Int32 = CreateSprite()
 	ScaleSprite sprite, 3, 3
 	EntityColor sprite, 255, 255, 255
 	EntityAlpha sprite, 0.9
@@ -390,7 +390,7 @@ Function Test_sprite_depth_fade_pixels:Void()
 	; A solid sprite is solid like the wall: a sprite with a depth fade in front of it fades against it.
 	CameraProjMode camera, 1
 	CameraZoom camera, 1
-	Local solid% = CreateSprite()
+	Local solid:Int32 = CreateSprite()
 	ScaleSprite solid, 6, 6
 	EntityColor solid, 0, 0, 0
 	EntityFX solid, 1
@@ -407,31 +407,31 @@ End Function
 ; A sprite with a round texture is drawn with the shape that the texture is visible in (an octagon, 6 triangles) and not with the
 ; whole square (2 triangles), and looks the same: no pixel is more than 2 levels different from the square. A texture that
 ; fills the square, one that was drawn to, and one with a visible pixel in every corner keep the square.
-Function MakePuff%()
-	Local t% = CreateTexture(32, 32, 3 + 4096)
+Function MakePuff:Int32()
+	Local t:Int32 = CreateTexture(32, 32, 3 + 4096)
 	LockBuffer TextureBuffer(t)
-	Local y%
-	Local x%
-	Local dx#
-	Local dy#
-	Local a#
+	Local y:Int32
+	Local x:Int32
+	Local dx:Float32
+	Local dy:Float32
+	Local a:Float32
 	For y = 0 To 31
 		For x = 0 To 31
-			dx# = (x - 15.5) / 15.5
-			dy# = (y - 15.5) / 15.5
-			a# = 1 - Sqr(dx * dx + dy * dy)
+			dx = (x - 15.5) / 15.5
+			dy = (y - 15.5) / 15.5
+			a = 1 - Sqr(dx * dx + dy * dy)
 			If a < 0 Then a = 0
-			WritePixelFast x, y, (Int(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
+			WritePixelFast x, y, (Int32(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
 		Next
 	Next
 	UnlockBuffer TextureBuffer(t)
 	Return t
 End Function
-Dim hulled_sprite_hull_pixels%(159, 159)
+Dim hulled_sprite_hull_pixels:Int32(159, 159)
 
 Function Test_sprite_hull_pixels:Void()
 	Section "blitz3d_sprite_hull_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_sprite_hull_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -441,15 +441,15 @@ Function Test_sprite_hull_pixels:Void()
 
 	; Soft round puff, see-through at the edge. Drawn with LockBuffer, which is when the hull is made.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 20, 40, 80
-	Local sprite% = CreateSprite()
+	Local sprite:Int32 = CreateSprite()
 	PositionEntity sprite, 0, 0, 3
 	EntityBlend sprite, 1
 	ScaleSprite sprite, 1.4, 1.4
 	EntityColor sprite, 255, 200, 120
 
-	Local puff% = MakePuff()
+	Local puff:Int32 = MakePuff()
 	EntityTexture sprite, puff
 	RenderWorld
 	CheckS "A round texture is drawn as an octagon", "" + TrisRendered(), "6"
@@ -457,8 +457,8 @@ Function Test_sprite_hull_pixels:Void()
 	; The picture of the square: one more visible pixel in each corner, which is as good as invisible, takes the hull away.
 	Dim hulled_sprite_hull_pixels(159, 159)
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 159
 		For x = 0 To 159
 			hulled_sprite_hull_pixels(x, y) = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
@@ -467,7 +467,7 @@ Function Test_sprite_hull_pixels:Void()
 	UnlockBuffer BackBuffer()
 
 	LockBuffer TextureBuffer(puff)
-	Local corner%
+	Local corner:Int32
 	For corner = 0 To 3
 		WritePixelFast (corner And 1) * 31, (corner Shr 1) * 31, (1 Shl 24) Or $FFFFFF, TextureBuffer(puff)
 	Next
@@ -475,14 +475,14 @@ Function Test_sprite_hull_pixels:Void()
 	RenderWorld
 	CheckS "A texture with a pixel in each corner is drawn as a square", "" + TrisRendered(), "2"
 
-	Local worst% = 0
-	Local differing% = 0
+	Local worst:Int32 = 0
+	Local differing:Int32 = 0
 	LockBuffer BackBuffer()
-	Local got%
-	Local want%
-	Local d%
-	Local d2%
-	Local d3%
+	Local got:Int32
+	Local want:Int32
+	Local d:Int32
+	Local d2:Int32
+	Local d3:Int32
 	For y = 0 To 159
 		For x = 0 To 159
 			got = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
@@ -500,7 +500,7 @@ Function Test_sprite_hull_pixels:Void()
 	CheckTrue "The octagon looks like the square (largest difference " + worst + " of 255, " + differing + " pixels differ)", worst <= 2
 
 	; Drawing to the texture takes the hull away until the next UnlockBuffer, and a texture without alpha never has one.
-	Local puff2% = MakePuff()
+	Local puff2:Int32 = MakePuff()
 	EntityTexture sprite, puff2
 	RenderWorld
 	CheckS "A new round texture has the octagon again", "" + TrisRendered(), "6"
@@ -511,13 +511,13 @@ Function Test_sprite_hull_pixels:Void()
 	RenderWorld
 	CheckS "A texture that was drawn to has the square", "" + TrisRendered(), "2"
 
-	Local solid% = CreateTexture(8, 8, 1)
+	Local solid:Int32 = CreateTexture(8, 8, 1)
 	EntityTexture sprite, solid
 	RenderWorld
 	CheckS "A texture without alpha has the square", "" + TrisRendered(), "2"
 
 	; A sprite that covers few pixels keeps the square, which fills a block of the GPU with fewer triangles (and has no halo cut off).
-	Local puff4% = MakePuff()
+	Local puff4:Int32 = MakePuff()
 	EntityTexture sprite, puff4
 	ScaleSprite sprite, 0.05, 0.05
 	RenderWorld
@@ -528,17 +528,17 @@ Function Test_sprite_hull_pixels:Void()
 	ScaleSprite sprite, 1.4, 1.4
 
 	; A texture from a file gets its hull when it is loaded, on the loader thread too.
-	Local loaded% = LoadTexture("images/sprite_hull_puff.png", 3)
+	Local loaded:Int32 = LoadTexture("images/sprite_hull_puff.png", 3)
 	EntityTexture sprite, loaded
 	RenderWorld
 	CheckS "A round texture from a file has the octagon", "" + TrisRendered(), "6"
 	; Blocks that stay compressed on the GPU are decoded on the side for their hull.
-	Local dds% = LoadTexture("images/sprite_hull_puff.dds", 3)
+	Local dds:Int32 = LoadTexture("images/sprite_hull_puff.dds", 3)
 	EntityTexture sprite, dds
 	RenderWorld
 	CheckS "A round DDS texture has the octagon", "" + TrisRendered(), "6"
 	AsyncLoading 1
-	Local loaded2% = LoadTexture("images/sprite_hull_puff.png", 3)
+	Local loaded2:Int32 = LoadTexture("images/sprite_hull_puff.png", 3)
 	While TextureReady(loaded2) = 0
 		Delay 1
 	Wend
@@ -552,14 +552,14 @@ End Function
 ; --- transparency_batching_pixels ---
 ; See-through sprites that do not cover each other are drawn together even if their textures alternate, and the ones that do
 ; cover each other keep the order of their distance. Needs a window and a GPU, so this is skipped without one.
-Function Chan%(x%, y%, shift%)
+Function Chan:Int32(x:Int32, y:Int32, shift:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr shift) And 255
 End Function
-Dim row_transparency_batching_pixels%(15)
+Dim row_transparency_batching_pixels:Int32(15)
 
 Function Test_transparency_batching_pixels:Void()
 	Section "blitz3d_transparency_batching_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_transparency_batching_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -568,21 +568,21 @@ Function Test_transparency_batching_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, 0
 
-	Local red% = CreateTexture(4, 4, 1 + 4096)
+	Local red:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(red) : ClsColor 255, 0, 0 : Cls : SetBuffer BackBuffer()
-	Local green% = CreateTexture(4, 4, 1 + 4096)
+	Local green:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(green) : ClsColor 0, 255, 0 : Cls : SetBuffer BackBuffer()
 
 	; A row of sprites next to each other, of two textures in turn, at distances that make them alternate in the sort too.
 	; Copies of one sprite share its mesh, which is what lets them be one call.
-	Local template% = CreateSprite()
+	Local template:Int32 = CreateSprite()
 	HideEntity template
 	Dim row_transparency_batching_pixels(15)
-	Local i%
+	Local i:Int32
 	For i = 0 To 15
 		row_transparency_batching_pixels(i) = CopyEntity(template)
 		If (i Mod 2) = 0 Then EntityTexture row_transparency_batching_pixels(i), red Else EntityTexture row_transparency_batching_pixels(i), green
@@ -598,33 +598,33 @@ Function Test_transparency_batching_pixels:Void()
 	For i = 0 To 15
 		HideEntity row_transparency_batching_pixels(i)
 	Next
-	Local far%
+	Local far:Int32
 	far = CopyEntity(template) : ShowEntity far : EntityTexture far, red : EntityAlpha far, 0.5 : ScaleSprite far, 2, 2 : PositionEntity far, 0, 0, 12
-	Local mid%
+	Local mid:Int32
 	mid = CopyEntity(template) : ShowEntity mid : EntityTexture mid, green : EntityAlpha mid, 0.5 : ScaleSprite mid, 2, 2 : PositionEntity mid, 0, 0, 10
-	Local nearest%
+	Local nearest:Int32
 	nearest = CopyEntity(template) : ShowEntity nearest : EntityTexture nearest, red : EntityAlpha nearest, 0.5 : ScaleSprite nearest, 2, 2 : PositionEntity nearest, 0, 0, 8
 	RenderWorld
 	CheckTrue "Sprites that cover each other stay in order (" + Stats3D(1000) + " calls)", Stats3D(1000) = 3
 	; Red over green over red over black: about 159 red and 63 green. In the wrong order it is 79 red and 127 green.
-	Check "Near sprite shows its red", Float(Chan(80, 60, 16)), 159, 12
-	Check "Middle sprite shows its green", Float(Chan(80, 60, 8)), 63, 12
+	Check "Near sprite shows its red", Float32(Chan(80, 60, 16)), 159, 12
+	Check "Middle sprite shows its green", Float32(Chan(80, 60, 8)), 63, 12
 End Function
 
 ; --- transparency_depth_pixels ---
 ; see-through things do not write to the depth buffer as Blitz3D draws them with the depth only compared, also when the
 ; texture is masked: what is drawn second shows over what is drawn first, whichever is nearer.
-Function R_transparency_depth_pixels%(x%, y%)
+Function R_transparency_depth_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_transparency_depth_pixels%(x%, y%)
+Function G_transparency_depth_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_transparency_depth_pixels%
+Global camera_transparency_depth_pixels:Int32
 
 Function Test_transparency_depth_pixels:Void()
 	Section "blitz3d_transparency_depth_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_transparency_depth_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -638,19 +638,19 @@ Function Test_transparency_depth_pixels:Void()
 	CameraRange camera_transparency_depth_pixels, 0.1, 1000
 
 	; one that is drawn first even though it is farther away. One entity alpha makes the surface see-through.
-	Local mask% = CreateTexture(4, 4, 4 + 4096)
+	Local mask:Int32 = CreateTexture(4, 4, 4 + 4096)
 	SetBuffer TextureBuffer(mask) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer()
-	Local m% = CreateMesh()
+	Local m:Int32 = CreateMesh()
 	; The surfaces are drawn from the last one to the first one: the far green one is drawn after the near red one.
-	Local far% = CreateSurface(m)
+	Local far:Int32 = CreateSurface(m)
 	AddVertex far, -4, -4, 8 : AddVertex far, -4, 4, 8 : AddVertex far, 4, 4, 8
 	AddTriangle far, 0, 1, 2
-	Local near% = CreateSurface(m)
+	Local near:Int32 = CreateSurface(m)
 	AddVertex near, -2, -2, 4 : AddVertex near, -2, 2, 4 : AddVertex near, 2, 2, 4
 	AddTriangle near, 0, 1, 2
-	Local b1%
+	Local b1:Int32
 	b1 = CreateBrush(0, 255, 0) : BrushTexture b1, mask : BrushAlpha b1, 0.5 : BrushFX b1, 1
-	Local b2%
+	Local b2:Int32
 	b2 = CreateBrush(255, 0, 0) : BrushTexture b2, mask : BrushAlpha b2, 0.5 : BrushFX b2, 1
 	PaintSurface far, b1 : PaintSurface near, b2
 	; The far triangle is twice as big and twice as far, so that both cover the same pixels.
@@ -665,16 +665,16 @@ End Function
 ; see-through things are drawn like Blitz3D draws them: after everything solid, one entity after the other from the one whose
 ; origin is the farthest from the camera (the distance in space, not the one in front of the camera), also when things are
 ; about as far as each other: the order is never changed to make fewer calls.
-Function R_transparency_pixels%(x%, y%)
+Function R_transparency_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_transparency_pixels%(x%, y%)
+Function G_transparency_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_transparency_pixels%
-Function Quad%(x#, z#, half#, red%, green%, blue%, alpha#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Global camera_transparency_pixels:Int32
+Function Quad:Int32(x:Float32, z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32, alpha:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -half, -half, 0
 	AddVertex s, -half, half, 0
 	AddVertex s, half, half, 0
@@ -690,7 +690,7 @@ End Function
 
 Function Test_transparency_pixels:Void()
 	Section "blitz3d_transparency_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_transparency_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -706,8 +706,8 @@ Function Test_transparency_pixels:Void()
 	; A flat quad facing the camera, half as wide as given, with half the see-through there is in alpha.
 
 	; Two quads that are 2% apart, whichever is made lower: the nearer one is drawn over the other, one half of each.
-	Local red% = Quad(0, 10, 4, 255, 0, 0, 0.5)
-	Local green% = Quad(0, 10.2, 4, 0, 255, 0, 0.5)
+	Local red:Int32 = Quad(0, 10, 4, 255, 0, 0, 0.5)
+	Local green:Int32 = Quad(0, 10.2, 4, 0, 255, 0, 0.5)
 	RenderWorld
 	Check "Near red over far green: red", R_transparency_pixels(80, 60), 128, 6
 	Check "Near red over far green: green", G_transparency_pixels(80, 60), 64, 6
@@ -740,16 +740,16 @@ Function Test_transparency_pixels:Void()
 
 	; The surfaces of one entity are drawn from the last one to the lower one: the red surface is the last one, so it is drawn lower
 	; and the green one over it, although the red one is the one that is made lower.
-	Local m% = CreateMesh()
-	Local lower% = CreateSurface(m)
+	Local m:Int32 = CreateMesh()
+	Local lower:Int32 = CreateSurface(m)
 	AddVertex lower, -4, -4, 10 : AddVertex lower, -4, 4, 10 : AddVertex lower, 4, 4, 10
 	AddTriangle lower, 0, 1, 2
-	Local upper% = CreateSurface(m)
+	Local upper:Int32 = CreateSurface(m)
 	AddVertex upper, -4, -4, 10 : AddVertex upper, -4, 4, 10 : AddVertex upper, 4, 4, 10
 	AddTriangle upper, 0, 1, 2
-	Local b1%
+	Local b1:Int32
 	b1 = CreateBrush(255, 0, 0) : BrushAlpha b1, 0.5 : BrushFX b1, 1
-	Local b2%
+	Local b2:Int32
 	b2 = CreateBrush(0, 255, 0) : BrushAlpha b2, 0.5 : BrushFX b2, 1
 	PaintSurface lower, b1 : PaintSurface upper, b2
 	RenderWorld
@@ -759,7 +759,7 @@ Function Test_transparency_pixels:Void()
 
 	; With vertex colors Direct3D takes the alpha from the vertices too, so EntityAlpha does nothing to the triangle: it is opaque.
 	m = CreateMesh()
-	Local s% = CreateSurface(m)
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -2, -2, 4 : VertexColor s, 0, 255, 0, 0
 	AddVertex s, -2, 2, 4 : VertexColor s, 1, 255, 0, 0
 	AddVertex s, 2, 2, 4 : VertexColor s, 2, 255, 0, 0
@@ -779,21 +779,21 @@ End Function
 ; right of the picture. The blue one is in front (nearer along the view axis) but its center is far to the side, so by the distance
 ; in space it is the farther one. The original orders by the distance in space and draws it first, so the red one covers it; along
 ; the view axis the blue one is on top.
-Const W_transparency_sort_pixels% = 64, H_transparency_sort_pixels% = 64
-Global camera_transparency_sort_pixels%
-Global far_one_transparency_sort_pixels%
-Global near_one_transparency_sort_pixels%
-Function Look%(name$)
+Const W_transparency_sort_pixels:Int32 = 64, H_transparency_sort_pixels:Int32 = 64
+Global camera_transparency_sort_pixels:Int32
+Global far_one_transparency_sort_pixels:Int32
+Global near_one_transparency_sort_pixels:Int32
+Function Look:Int32(name:String)
 	RenderWorld
-	Local pixel% = ReadPixel(W_transparency_sort_pixels * 3 / 4, H_transparency_sort_pixels / 2, BackBuffer()) And $FFFFFF
-	Local red% = (pixel Shr 16) And 255
-	Local blue% = pixel And 255
+	Local pixel:Int32 = ReadPixel(W_transparency_sort_pixels * 3 / 4, H_transparency_sort_pixels / 2, BackBuffer()) And $FFFFFF
+	Local red:Int32 = (pixel Shr 16) And 255
+	Local blue:Int32 = pixel And 255
 	Return red - blue
 End Function
 
 Function Test_transparency_sort_pixels:Void()
 	Section "blitz3d_transparency_sort_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_transparency_sort_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -835,30 +835,30 @@ End Function
 ; pixels are within 8 (of a pixel next to it) of the picture the original draws (images/transparency_sprites_original.png, made by the original under
 ; Wine with BLITZLLVM_TEST_WRITE_REFERENCE=<file.bmp> set and converted to PNG). The wall and the camera are plain, the water is 400
 ; sprites from a fixed generator, so the order they are drawn in decides the picture.
-Global seed_transparency_sprites_pixels%
-Function Nxt#()
+Global seed_transparency_sprites_pixels:Int32
+Function Nxt:Float32()
 	seed_transparency_sprites_pixels = (seed_transparency_sprites_pixels * 75 + 74) Mod 65537
 	Return seed_transparency_sprites_pixels / 65537.0
 End Function
-Function BuildScene%()
-	Local camera% = CreateCamera()
+Function BuildScene:Int32()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 150, 190, 230
 	CameraRange camera, 0.1, 200
 	PositionEntity camera, 0, 2, -12
-	Local light% = CreateLight()
+	Local light:Int32 = CreateLight()
 	RotateEntity light, 50, -30, 0
 	AmbientLight 90, 90, 90
-	Local wall% = CreateCube()
+	Local wall:Int32 = CreateCube()
 	ScaleEntity wall, 12, 6, 0.2
 	PositionEntity wall, 0, 2, 12
 	EntityColor wall, 110, 130, 90
 	EntityFX wall, 1
-	Local i%
-	Local s%
-	Local kind%
-	Local px#
-	Local py#
-	Local pz#
+	Local i:Int32
+	Local s:Int32
+	Local kind:Int32
+	Local px:Float32
+	Local py:Float32
+	Local pz:Float32
 	For i = 0 To 399
 		s = CreateSprite()
 		kind = i Mod 3
@@ -870,18 +870,18 @@ Function BuildScene%()
 			EntityColor s, 245, 250, 255 : EntityAlpha s, 0.25 : ScaleSprite s, 0.8, 0.8
 		EndIf
 		; One value at a time, as the order the arguments are worked out in is not the same in the two compilers.
-		px# = (Nxt() - 0.5) * 14
-		py# = Nxt() * 5 - 0.5
-		pz# = Nxt() * 16 - 2
+		px = (Nxt() - 0.5) * 14
+		py = Nxt() * 5 - 0.5
+		pz = Nxt() * 16 - 2
 		PositionEntity s, px, py, pz
 	Next
 	Return camera
 End Function
-Dim wanted_transparency_sprites_pixels%(319, 179)
+Dim wanted_transparency_sprites_pixels:Int32(319, 179)
 
 Function Test_transparency_sprites_pixels:Void()
 	Section "blitz3d_transparency_sprites_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_transparency_sprites_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -894,21 +894,21 @@ Function Test_transparency_sprites_pixels:Void()
 	seed_transparency_sprites_pixels = 12345
 
 
-	Local camera% = BuildScene()
+	Local camera:Int32 = BuildScene()
 	RenderWorld
-	If GetEnv$("BLITZLLVM_TEST_WRITE_REFERENCE") <> "" Then
-		SaveBuffer BackBuffer(), GetEnv$("BLITZLLVM_TEST_WRITE_REFERENCE")
+	If GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE") <> "" Then
+		SaveBuffer BackBuffer(), GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE")
 		Return
 	EndIf
 
-	Local reference% = LoadImage("images/transparency_sprites_original.png")
+	Local reference:Int32 = LoadImage("images/transparency_sprites_original.png")
 	CheckTrue "The picture of the original is there", reference <> 0
-	Local same% = 0
-	Local total% = 320 * 180
+	Local same:Int32 = 0
+	Local total:Int32 = 320 * 180
 	SetBuffer ImageBuffer(reference)
 	Dim wanted_transparency_sprites_pixels(319, 179)
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 179
 		For x = 0 To 319
 			wanted_transparency_sprites_pixels(x, y) = ReadPixel(x, y) And $FFFFFF
@@ -917,11 +917,11 @@ Function Test_transparency_sprites_pixels:Void()
 	SetBuffer BackBuffer()
 	; The edges of sprites are about half a pixel apart in the two (Direct3D 7 and Vulkan place pixels differently), so a pixel is the
 	; same when it is like one of the nine pixels around it in the picture of the original.
-	Local got%
-	Local found%
-	Local ny%
-	Local nx%
-	Local want%
+	Local got:Int32
+	Local found:Int32
+	Local ny:Int32
+	Local nx:Int32
+	Local want:Int32
 	For y = 0 To 179
 		For x = 0 To 319
 			got = ReadPixel(x, y, BackBuffer()) And $FFFFFF

@@ -7,7 +7,7 @@
 ; the 3D hardware of its time) lit everything with the first eight. Needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_many_lights_pixels: skipped, there is no window."
 	End
 EndIf
@@ -15,18 +15,18 @@ EndIf
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Function R%(x%, y%)
+Function R:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 AmbientLight 0, 0, 0
 
 ; Twelve small spheres, far apart, with a light each (light fades with distance, so far that the others add nothing).
-Dim spheres%(12)
-Dim lights%(12)
-Local i%
+Dim spheres:Int32(12)
+Dim lights:Int32(12)
+Local i:Int32
 For i = 0 To 11
 	spheres(i) = CreateSphere(16)
 	PositionEntity spheres(i), i * 2000, 0, 0
@@ -36,7 +36,7 @@ For i = 0 To 11
 	PositionEntity lights(i), i * 2000, 0, -4
 Next
 ; And a sphere that none of the lights reach.
-Local dark% = CreateSphere(16)
+Local dark:Int32 = CreateSphere(16)
 PositionEntity dark, 40000, 0, 0
 EntityColor dark, 255, 255, 255
 
@@ -56,7 +56,7 @@ For i = 0 To 11
 	FreeEntity lights(i)
 Next
 FreeEntity dark
-Dim lamps%(10)
+Dim lamps:Int32(10)
 For i = 0 To 9
 	lamps(i) = CreateLight(2)
 	LightRange lamps(i), 5
@@ -74,13 +74,13 @@ For i = 1 To 9
 	HideEntity lamps(i)
 Next
 RenderWorld
-Local one% = R(80, 60)
+Local one:Int32 = R(80, 60)
 CheckTrue "One dim light is visible (" + one + ")", one > 6
 For i = 1 To 7
 	ShowEntity lamps(i)
 Next
 RenderWorld
-Local eight% = R(80, 60)
+Local eight:Int32 = R(80, 60)
 Check "Eight lights are eight times one", eight, one * 8, 12
 For i = 8 To 9
 	ShowEntity lamps(i)
@@ -89,7 +89,7 @@ RenderWorld
 Check "The ninth and tenth light add nothing", R(80, 60), eight, 2
 
 ; The eight are those that do the most, not only the nearest: a bright light that is further away wins over dim ones.
-Local bright% = CreateLight(2)
+Local bright:Int32 = CreateLight(2)
 LightRange bright, 5
 LightColor bright, 255, 255, 255
 PositionEntity bright, 0, 0, -8
@@ -98,7 +98,7 @@ CheckTrue "A bright light beats dim ones (" + R(80, 60) + ")", R(80, 60) > eight
 
 ; A negative light darkens, and counts by its strength: a strong one takes a place from the dim lights.
 HideEntity bright
-Local dark_light% = CreateLight(2)
+Local dark_light:Int32 = CreateLight(2)
 LightRange dark_light, 5
 LightColor dark_light, -255, -255, -255
 PositionEntity dark_light, 0, 0, -8
@@ -114,29 +114,29 @@ For i = 0 To 9
 	HideEntity lamps(i)
 Next
 HideEntity spheres(0)
-Global seed% = 4711
-Function Rand01#()
+Global seed:Int32 = 4711
+Function Rand01:Float32()
 	seed = (seed * 16807) Mod 2147483647
-	Return Float(seed) / 2147483647.0
+	Return Float32(seed) / 2147483647.0
 End Function
-Local cube%
+Local cube:Int32
 For i = 1 To 150
 	cube = CreateCube()
 	ScaleEntity cube, 0.5 + Rand01() * 1.5, 0.5 + Rand01() * 1.5, 0.5 + Rand01() * 1.5
 	PositionEntity cube, Rand01() * 120 - 60, 0, Rand01() * 120 - 60
 Next
-Dim torches%(90)
-Local scale#
+Dim torches:Int32(90)
+Local scale:Float32
 For i = 1 To 90
 	torches(i) = CreateLight(2)
 	LightRange torches(i), 3 + Rand01() * 9
-	scale# = 40 + Rand01() * 215
+	scale = 40 + Rand01() * 215
 	If i Mod 5 = 0 Then scale = -scale
 	LightColor torches(i), scale, scale * Rand01(), scale * Rand01()
 	PositionEntity torches(i), Rand01() * 120 - 60, 1 + Rand01() * 3, Rand01() * 120 - 60
 Next
 CameraRange camera, 0.5, 300
-Local view%
+Local view:Int32
 For view = 0 To 5
 	PositionEntity camera, view * 8 - 20, 8 + view * 3, -70 + view * 10
 	RotateEntity camera, 15 + view * 3, view * 7 - 15, 0

@@ -13,21 +13,21 @@ Graphics3D 320, 240, 32, 2
 SetBuffer BackBuffer()
 
 ; Textures made empty, with the size they were given.
-Local texture% = CreateTexture(64, 32)
+Local texture:Int32 = CreateTexture(64, 32)
 CheckTrue "CreateTexture", texture <> 0
 Check "TextureWidth", TextureWidth(texture), 64
 Check "TextureHeight", TextureHeight(texture), 32
-Local other% = CreateTexture(16, 16, 1 + 2, 1)
+Local other:Int32 = CreateTexture(16, 16, 1 + 2, 1)
 CheckTrue "CreateTexture with flags", other <> 0 And other <> texture
 Check "TextureWidth of the other", TextureWidth(other), 16
 
 ; Textures can have frames, which are the size that the texture was given and have a buffer each.
-Local sheet% = CreateTexture(16, 8, 1, 3)
+Local sheet:Int32 = CreateTexture(16, 8, 1, 3)
 Check "A texture with frames is as wide as a frame", TextureWidth(sheet), 16
 Check "A texture with frames is as high as a frame", TextureHeight(sheet), 8
-Local frame_0% = TextureBuffer(sheet, 0)
-Local frame_1% = TextureBuffer(sheet, 1)
-Local frame_2% = TextureBuffer(sheet, 2)
+Local frame_0:Int32 = TextureBuffer(sheet, 0)
+Local frame_1:Int32 = TextureBuffer(sheet, 1)
+Local frame_2:Int32 = TextureBuffer(sheet, 2)
 CheckTrue "A texture with frames has a buffer for each", frame_0 <> 0 And frame_1 <> 0 And frame_2 <> 0
 CheckTrue "The buffers of frames are different", frame_0 <> frame_1 And frame_1 <> frame_2 And frame_0 <> frame_2
 Check "The buffer of a frame stays", TextureBuffer(sheet, 1), frame_1
@@ -38,12 +38,12 @@ CheckTrue "A texture without frames has a first frame", TextureBuffer(other) <> 
 FreeTexture sheet
 
 ; Textures from files, which are a picture of 64 by 64 here.
-Local loaded% = LoadTexture("../checker.png")
+Local loaded:Int32 = LoadTexture("../checker.png")
 CheckTrue "LoadTexture", loaded <> 0
 Check "LoadTexture width", TextureWidth(loaded), 64
 Check "LoadTexture height", TextureHeight(loaded), 64
 Check "LoadTexture missing", LoadTexture("suite_does_not_exist.png"), 0
-Local flagged% = LoadTexture("../checker.png", 1 + 4 + 16 + 32)
+Local flagged:Int32 = LoadTexture("../checker.png", 1 + 4 + 16 + 32)
 CheckTrue "LoadTexture with flags", flagged <> 0
 Check "LoadTexture with flags keeps the size", TextureWidth(flagged), 64
 
@@ -59,7 +59,7 @@ Check "ScaleTexture does not change the size", TextureWidth(texture), 64
 suite_checks = suite_checks + 6
 
 ; Drawing on a texture goes through its buffer.
-Local buffer% = TextureBuffer(texture)
+Local buffer:Int32 = TextureBuffer(texture)
 CheckTrue "TextureBuffer", buffer <> 0
 CheckTrue "TextureBuffer of another texture is another buffer", TextureBuffer(other) <> buffer
 Check "TextureBuffer stays", TextureBuffer(texture), buffer
@@ -68,7 +68,7 @@ SetCubeFace texture, 3
 suite_checks = suite_checks + 2
 
 ; The textures that are used.
-Local used% = ActiveTextures()
+Local used:Int32 = ActiveTextures()
 CheckTrue "ActiveTextures", used >= 0
 FreeTexture other
 FreeTexture flagged
@@ -77,7 +77,7 @@ FreeTexture texture
 suite_checks = suite_checks + 4
 
 ; Brushes are the way that looks are given to what it has no entity for.
-Local brush% = CreateBrush()
+Local brush:Int32 = CreateBrush()
 CheckTrue "CreateBrush", brush <> 0
 other = CreateBrush(10, 20, 30)
 CheckTrue "CreateBrush with a color", other <> 0 And other <> brush
@@ -89,11 +89,11 @@ BrushFX brush, 1 + 16
 suite_checks = suite_checks + 5
 
 ; A brush keeps the textures that were put on it, by number.
-Local tex_a% = CreateTexture(8, 8)
-Local tex_b% = CreateTexture(4, 4)
+Local tex_a:Int32 = CreateTexture(8, 8)
+Local tex_b:Int32 = CreateTexture(4, 4)
 Check "A brush has no texture to begin with", GetBrushTexture(brush), 0
 BrushTexture brush, tex_a
-Local got% = GetBrushTexture(brush)
+Local got:Int32 = GetBrushTexture(brush)
 CheckTrue "BrushTexture", got <> 0
 ; GetBrushTexture gives a handle of its own, which is the same texture and has to be freed by the one that asked.
 CheckTrue "GetBrushTexture gives a new handle", got <> tex_a
@@ -114,9 +114,9 @@ FreeTexture got
 Check "The other brush is not changed", GetBrushTexture(other), 0
 
 ; Brushes on meshes
-Local cube% = CreateCube()
+Local cube:Int32 = CreateCube()
 PaintMesh cube, brush
-Local surfaceBrush% = GetSurfaceBrush(GetSurface(cube, 1))
+Local surfaceBrush:Int32 = GetSurfaceBrush(GetSurface(cube, 1))
 CheckTrue "A painted mesh has a brush", surfaceBrush <> 0
 got = GetBrushTexture(surfaceBrush)
 Check "The brush of a surface has the texture", TextureWidth(got), 8
@@ -125,20 +125,20 @@ FreeBrush surfaceBrush
 FreeEntity cube
 
 ; A brush that has how an entity looks, which finds the surface that is painted with it.
-Local looks% = CreateCube()
+Local looks:Int32 = CreateCube()
 EntityTexture looks, tex_a
 EntityColor looks, 255, 0, 0
-Local from_entity% = GetEntityBrush(looks)
+Local from_entity:Int32 = GetEntityBrush(looks)
 CheckTrue "GetEntityBrush", from_entity <> 0
 got = GetBrushTexture(from_entity, 0)
 Check "GetEntityBrush texture", TextureWidth(got), 8
 FreeTexture got
-Local twin% = CreateCube()
+Local twin:Int32 = CreateCube()
 PaintMesh twin, from_entity
 Check "FindSurface", FindSurface(twin, from_entity), GetSurface(twin, 1)
 Check "FindSurface another brush", FindSurface(twin, other), 0
-Local plain% = CreateCube()
-Local plain_brush% = CreateBrush()
+Local plain:Int32 = CreateCube()
+Local plain_brush:Int32 = CreateBrush()
 Check "FindSurface of an unpainted mesh", FindSurface(plain, plain_brush), GetSurface(plain, 1)
 Check "FindSurface of another brush on it", FindSurface(plain, from_entity), 0
 FreeBrush from_entity
@@ -148,43 +148,43 @@ FreeEntity twin
 FreeEntity plain
 
 ; A brush from a file.
-Local from_file% = LoadBrush("../checker.png")
+Local from_file:Int32 = LoadBrush("../checker.png")
 CheckTrue "LoadBrush", from_file <> 0
-Local file_texture% = GetBrushTexture(from_file)
+Local file_texture:Int32 = GetBrushTexture(from_file)
 CheckTrue "LoadBrush has a texture", file_texture <> 0
 Check "LoadBrush texture width", TextureWidth(file_texture), 64
 Check "LoadBrush missing", LoadBrush("suite_does_not_exist.png"), 0
-Local scaled_brush% = LoadBrush("../checker.png", 1, 2, 2)
+Local scaled_brush:Int32 = LoadBrush("../checker.png", 1, 2, 2)
 CheckTrue "LoadBrush scaled", scaled_brush <> 0
 FreeBrush from_file
 FreeBrush scaled_brush
 
 ; Textures with frames are a sheet of cells, and say where they came from.
-Local frames% = LoadAnimTexture("../checker.png", 1, 32, 32, 0, 4)
+Local frames:Int32 = LoadAnimTexture("../checker.png", 1, 32, 32, 0, 4)
 CheckTrue "LoadAnimTexture", frames <> 0
 Check "LoadAnimTexture width is a frame", TextureWidth(frames), 32
 Check "LoadAnimTexture height is a frame", TextureHeight(frames), 32
 ; The name is the full path, where nothing like ../ is left.
-Local name$ = TextureName$(frames)
+Local name:String = TextureName(frames)
 CheckTrue "TextureName is not the path as given", name <> "../checker.png"
-CheckS "TextureName is the file", Right$(name, 12), "/checker.png"
-CheckTrue "TextureName is not relative", Left$(name, 1) = "/" Or Left$(name, 1) = "\" Or Mid$(name, 2, 1) = ":"
+CheckS "TextureName is the file", Right(name, 12), "/checker.png"
+CheckTrue "TextureName is not relative", Left(name, 1) = "/" Or Left(name, 1) = "\" Or Mid(name, 2, 1) = ":"
 CheckTrue "TextureName has no ..", Instr(name, "..") = 0
-CheckS "TextureName of the same file by another way", TextureName$(LoadTexture("../suite/../checker.png")), name
-CheckS "TextureName of a made texture", TextureName$(tex_a), ""
+CheckS "TextureName of the same file by another way", TextureName(LoadTexture("../suite/../checker.png")), name
+CheckS "TextureName of a made texture", TextureName(tex_a), ""
 Check "LoadAnimTexture missing", LoadAnimTexture("suite_does_not_exist.png", 1, 32, 32, 0, 4), 0
 ; Frames that are not in the picture give 0, and don't stop the program.
 Check "LoadAnimTexture with too many frames", LoadAnimTexture("../checker.png", 1, 32, 32, 0, 5), 0
 Check "LoadAnimTexture with too late a first frame", LoadAnimTexture("../checker.png", 1, 32, 32, 3, 2), 0
 Check "LoadAnimTexture with bigger frames than the picture", LoadAnimTexture("../checker.png", 1, 128, 128, 0, 1), 0
-Local last_frames% = LoadAnimTexture("../checker.png", 1, 32, 32, 3, 1)
+Local last_frames:Int32 = LoadAnimTexture("../checker.png", 1, 32, 32, 3, 1)
 CheckTrue "LoadAnimTexture with the last frame", last_frames <> 0
 Check "LoadAnimTexture buffer of its frame", TextureBuffer(last_frames, 0) <> 0, 1
 Check "LoadAnimTexture has no second frame", TextureBuffer(last_frames, 1), 0
 FreeTexture last_frames
-Local frame_cube% = CreateCube()
+Local frame_cube:Int32 = CreateCube()
 EntityTexture frame_cube, frames, 3
-Local frame_brush% = GetEntityBrush(frame_cube)
+Local frame_brush:Int32 = GetEntityBrush(frame_cube)
 got = GetBrushTexture(frame_brush)
 Check "GetBrushTexture keeps the texture of a frame", TextureWidth(got), 32
 FreeTexture got
@@ -206,18 +206,18 @@ FreeTexture tex_a
 FreeTexture tex_b
 
 ; A texture that is freed while something uses it stays for that, and is gone when nothing uses it.
-Local kept% = CreateTexture(16, 16)
-Local kept_cube% = CreateCube()
+Local kept:Int32 = CreateTexture(16, 16)
+Local kept_cube:Int32 = CreateCube()
 EntityTexture kept_cube, kept
-Local kept_brush% = CreateBrush()
+Local kept_brush:Int32 = CreateBrush()
 BrushTexture kept_brush, kept
-Local active_before% = ActiveTextures()
+Local active_before:Int32 = ActiveTextures()
 FreeTexture kept
 Check "FreeTexture keeps what is used", ActiveTextures(), active_before
 got = GetBrushTexture(kept_brush)
 Check "The brush still has the texture", TextureWidth(got), 16
 FreeTexture got
-Local kept_look% = GetEntityBrush(kept_cube)
+Local kept_look:Int32 = GetEntityBrush(kept_cube)
 got = GetBrushTexture(kept_look)
 Check "The entity still has the texture", TextureWidth(got), 16
 FreeTexture got
@@ -226,7 +226,7 @@ FreeEntity kept_cube
 Check "The brush keeps it after the entity is gone", ActiveTextures(), active_before
 FreeBrush kept_brush
 Check "FreeTexture lets go of what is not used", ActiveTextures(), active_before - 1
-Local unused% = CreateTexture(16, 16)
+Local unused:Int32 = CreateTexture(16, 16)
 active_before = ActiveTextures()
 FreeTexture unused
 Check "FreeTexture of what is not used", ActiveTextures(), active_before - 1

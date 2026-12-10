@@ -7,7 +7,7 @@
 ; red for a second, then green, then blue (see graphics_movies.bb).
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_movies_pixels: skipped, there is no window."
 	End
 EndIf
@@ -16,27 +16,27 @@ Graphics 320, 240, 32, 2
 SetBuffer BackBuffer()
 
 ; The color at a pixel, which is not exact for movies: they are compressed and their colors are not RGB.
-Function Near:Void(name$, x%, y%, r%, g%, b%)
-	Local p% = ReadPixel(x, y) And $FFFFFF
-	Local pr% = (p Shr 16) And 255
-	Local pg% = (p Shr 8) And 255
-	Local pb% = p And 255
+Function Near:Void(name:String, x:Int32, y:Int32, r:Int32, g:Int32, b:Int32)
+	Local p:Int32 = ReadPixel(x, y) And $FFFFFF
+	Local pr:Int32 = (p Shr 16) And 255
+	Local pg:Int32 = (p Shr 8) And 255
+	Local pb:Int32 = p And 255
 	If Abs(pr - r) > 40 Or Abs(pg - g) > 40 Or Abs(pb - b) > 40 Then RuntimeError name + ": got " + pr + "," + pg + "," + pb + ", expected " + r + "," + g + "," + b
 	suite_checks = suite_checks + 1
 End Function
 
-Dim files$(2)
+Dim files:String(2)
 files(0) = "movies/colors.mpg"
 files(1) = "movies/colors.avi"
 files(2) = "movies/colors.mp4"
 
-Local i%
-Local movie%
-Local started%
-Local t%
-Local seen_red%
-Local seen_green%
-Local seen_blue%
+Local i:Int32
+Local movie:Int32
+Local started:Int32
+Local t:Int32
+Local seen_red:Int32
+Local seen_green:Int32
+Local seen_blue:Int32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	CheckTrue "OpenMovie of " + files(i), movie <> 0
@@ -86,9 +86,9 @@ For i = 0 To 2
 Next
 
 ; SeekMovie shows the picture of the position it was given, not the pictures before it.
-Dim seeks#(2)
+Dim seeks:Float32(2)
 seeks(0) = 2.0 : seeks(1) = 1.0 : seeks(2) = 0.2
-Local j%
+Local j:Int32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	For j = 0 To 2

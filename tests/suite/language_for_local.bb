@@ -7,64 +7,64 @@
 Include "check.bb"
 
 Type Enemy
-	Field hp%
+	Field hp:Int32
 End Type
 
-Global shared% = 7
+Global shared:Int32 = 7
 
 ; Counts with a declared counter and gives back the sum.
-Function SumTo%(n%)
-	Local total% = 0
-	For Local i% = 1 To n
+Function SumTo:Int32(n:Int32)
+	Local total:Int32 = 0
+	For Local i:Int32 = 1 To n
 		total = total + i
 	Next
 	; A second loop of the same function declares the same name again.
-	For Local i% = n To 1 Step -1
+	For Local i:Int32 = n To 1 Step -1
 		total = total + i
 	Next
 	Return total
 End Function
 
 ; A Global of the same name is hidden inside the loop and left alone.
-Function HideGlobal%()
-	Local seen% = 0
-	For Local shared% = 1 To 3
+Function HideGlobal:Int32()
+	Local seen:Int32 = 0
+	For Local shared:Int32 = 1 To 3
 		seen = shared
 	Next
 	Return seen
 End Function
 
 ; Main program
-Local sum% = 0
-For Local i% = 1 To 10
+Local sum:Int32 = 0
+For Local i:Int32 = 1 To 10
 	sum = sum + i
 Next
 Check "counts like For", sum, 55
 
 sum = 0
-For Local i% = 10 To 1 Step -2
+For Local i:Int32 = 10 To 1 Step -2
 	sum = sum + i
 Next
 Check "the name can be declared again by the next loop", sum, 30
 
 sum = 0
-For Local outer% = 1 To 3
-	For Local inner% = 1 To outer
+For Local outer:Int32 = 1 To 3
+	For Local inner:Int32 = 1 To outer
 		sum = sum + 1
 	Next
 Next
 Check "nested loops", sum, 6
 
 sum = 0
-For Local k%% = 5 To 7
-	sum = sum + Int(k)
+For Local k:Int64 = 5 To 7
+	sum = sum + Int32(k)
 Next
 Check "a counter with a type name", sum, 18
 
 ; The counter starts at its start value on every run of the loop, like any For.
 sum = 0
-For Local run% = 1 To 2
-	For Local j% = 1 To 3
+For Local run:Int32 = 1 To 2
+	For Local j:Int32 = 1 To 3
 		sum = sum + j
 	Next
 Next
@@ -72,15 +72,15 @@ Check "a declared counter is set again on every run", sum, 12
 
 ; The counter is 0 while the start is worked out, also when an outer loop reaches the loop again (like `Local i% = i`).
 sum = 0
-For Local run% = 1 To 2
-	For Local j% = j To 1
+For Local run:Int32 = 1 To 2
+	For Local j:Int32 = j To 1
 		sum = sum + 1
 	Next
 Next
 Check "the counter is 0 before the start", sum, 4
 
 ; Exit leaves the loop, the next loop declares the name again.
-For Local i% = 1 To 100
+For Local i:Int32 = 1 To 100
 	If i = 5 Then Exit
 	sum = i
 Next
@@ -90,11 +90,11 @@ Check "two loops in one function", SumTo(4), 20
 Check "the Global is hidden in the loop", HideGlobal(), 3
 Check "and keeps its value", shared, 7
 
-For Local n% = 1 To 3
+For Local n:Int32 = 1 To 3
 	Local e.Enemy = New Enemy
 	e\hp = n * 10
 Next
-Local hp% = 0
+Local hp:Int32 = 0
 For Local foe.Enemy = Each Enemy
 	hp = hp + foe\hp
 Next

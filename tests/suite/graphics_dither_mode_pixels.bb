@@ -9,23 +9,23 @@
 ; is skipped without one. BLITZLLVM_TEST_PRESENT makes the runtime write what it showed to a file after every present.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_dither_mode_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48
+Const W:Int32 = 64, H:Int32 = 48
 
 ; The values of the red channel of the picture the runtime wrote.
-Dim shown%(W * H)
+Dim shown:Int32(W * H)
 Function ReadShown:Void()
-	Local f% = ReadFile("present.tmp")
+	Local f:Int32 = ReadFile("present.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local line%
+	Local line:Int32
 	For line = 1 To 3
-		ReadLine$(f)
+		ReadLine(f)
 	Next
-	Local i%
+	Local i:Int32
 	For i = 0 To W * H - 1
 		shown(i) = ReadByte(f)
 		ReadByte(f)
@@ -35,49 +35,49 @@ Function ReadShown:Void()
 End Function
 
 ; a - b * floor(a / b), which is what mod is in GLSL.
-Function FMod#(a#, b#)
+Function FMod:Float32(a:Float32, b:Float32)
 	Return a - b * Floor(a / b)
 End Function
 
 ; The threshold of the Bayer matrix of a pixel, the same as the function that DitherMode follows, with the frame of the picture
 ; (0 if it does not move): the pattern moves by frame mod levels in x and frame mod (levels / 2) in y, and its thresholds rise.
-Function Bayer#(x%, y%, levels%, frame%)
-	Local sx# = x + (frame Mod levels)
-	Local half% = levels / 2
+Function Bayer:Float32(x:Int32, y:Int32, levels:Int32, frame:Int32)
+	Local sx:Float32 = x + (frame Mod levels)
+	Local half:Int32 = levels / 2
 	If half < 1 Then half = 1
-	Local sy# = y - (frame Mod half)
-	Local value# = 0
-	Local divisor# = 0
-	Local mul# = 1
-	Local level%
-	Local scale#
-	Local bx#
-	Local by#
-	Local x2#
+	Local sy:Float32 = y - (frame Mod half)
+	Local value:Float32 = 0
+	Local divisor:Float32 = 0
+	Local mul:Float32 = 1
+	Local level:Int32
+	Local scale:Float32
+	Local bx:Float32
+	Local by:Float32
+	Local x2:Float32
 	For level = levels To 1 Step -1
 		mul = mul * 4
-		scale# = 2.0 ^ (1 - level)
-		bx# = FMod(Floor(sx * scale), 2)
-		by# = FMod(Floor(sy * scale), 2)
-		x2# = bx * 2
+		scale = 2.0 ^ (1 - level)
+		bx = FMod(Floor(sx * scale), 2)
+		by = FMod(Floor(sy * scale), 2)
+		x2 = bx * 2
 		value = value + (x2 + (3 - x2 - x2) * by) / 3 * mul
 		divisor = divisor + mul
 	Next
-	Local thresh# = value / divisor
-	Local colors# = 4.0 ^ levels
+	Local thresh:Float32 = value / divisor
+	Local colors:Float32 = 4.0 ^ levels
 	; The thresholds are rank / (colors - 1), and the frame moves every pixel to the rank that is frame further, and around.
-	Local rank% = Floor(thresh * (colors - 1) + 0.5)
-	rank = FMod(rank + (frame Mod Int(colors)), colors)
+	Local rank:Int32 = Floor(thresh * (colors - 1) + 0.5)
+	rank = FMod(rank + (frame Mod Int32(colors)), colors)
 	Return rank / (colors - 1)
 End Function
 
 ; How many pixels of the picture differ from what the function says for a fraction of 0.3 above 100.
-Function Wrong%(levels%, frame%)
+Function Wrong:Int32(levels:Int32, frame:Int32)
 	ReadShown()
-	Local count% = 0
-	Local y%
-	Local x%
-	Local expected%
+	Local count:Int32 = 0
+	Local y:Int32
+	Local x:Int32
+	Local expected:Int32
 	For y = 0 To H - 1
 		For x = 0 To W - 1
 			expected = 100
@@ -101,8 +101,8 @@ UpdateGamma
 Dither True
 DitherMode 1, 1
 Flip 2
-Local base% = -1
-Local frame%
+Local base:Int32 = -1
+Local frame:Int32
 For frame = 0 To 3
 	If base < 0 And Wrong(1, frame) = 0 Then base = frame
 Next
@@ -111,7 +111,7 @@ If base < 0 Then base = 0
 Flip 2
 Check "the matrix of the next picture is moved", Wrong(1, base + 1), 0
 frame = base + 2
-Local levels%
+Local levels:Int32
 For levels = 2 To 4
 	DitherMode 1, levels
 	Flip 2
@@ -124,8 +124,8 @@ DitherMode 1, 3
 Flip 2
 frame = frame + 1
 ReadShown()
-Local other% = 0
-Local i%
+Local other:Int32 = 0
+Local i:Int32
 For i = 0 To W * H - 1
 	If shown(i) = 101 Then other = other + 1
 Next

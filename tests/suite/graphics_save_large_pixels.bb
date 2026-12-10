@@ -9,15 +9,15 @@ Include "check.bb"
 
 Graphics 320, 240, 32, 2
 
-Local folder$ = "suite_tmp_save_large"
+Local folder:String = "suite_tmp_save_large"
 CreateDir folder
 
 ; A picture of 512 x 512 as a bitmap is 768 KiB: written and read again through mappings.
-Local image% = CreateImage(512, 512)
+Local image:Int32 = CreateImage(512, 512)
 SetBuffer ImageBuffer(image)
 LockBuffer
-Local y%
-Local x%
+Local y:Int32
+Local x:Int32
 For y = 0 To 511
 	For x = 0 To 511
 		WritePixelFast x, y, $FF000000 Or (x Shl 16) Or (y Shl 8) Or ((x + y) And 255)
@@ -25,10 +25,10 @@ For y = 0 To 511
 Next
 UnlockBuffer
 SetBuffer BackBuffer()
-Local picture$ = folder + "/big.bmp"
+Local picture:String = folder + "/big.bmp"
 CheckTrue "SaveImage", SaveImage(image, picture)
 CheckTrue "SaveImage size", FileSize(picture) > 524288
-Local loaded% = LoadImage(picture)
+Local loaded:Int32 = LoadImage(picture)
 CheckTrue "LoadImage", loaded <> 0
 Check "LoadImage width", ImageWidth(loaded), 512
 LockBuffer ImageBuffer(loaded)

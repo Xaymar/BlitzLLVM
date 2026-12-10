@@ -10,7 +10,7 @@
 ; converted to PNG; at least 99% of the pixels are within 8 of a pixel next to them.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_sprite_modes_pixels: skipped, there is no window."
 	End
 EndIf
@@ -19,18 +19,18 @@ Graphics3D 400, 300, 32, 2
 SetBuffer BackBuffer()
 
 ; Asymmetric texture: a red block top left, a green stripe at the bottom and an F.
-Local tex% = LoadTexture("images/sprite_f.png", 1)
+Local tex:Int32 = LoadTexture("images/sprite_f.png", 1)
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 30, 30, 30
 CameraRange camera, 0.1, 100
-Local light% = CreateLight()
+Local light:Int32 = CreateLight()
 RotateEntity light, 50, -30, 0
 AmbientLight 60, 60, 60
 
-Dim s%(20)
+Dim s:Int32(20)
 ; scene 0: plain camera. grid 5 x 3 at z=12, spacing 3
-Local i%
+Local i:Int32
 For i = 0 To 14
 	s(i) = CreateSprite()
 	PositionEntity s(i), (i Mod 5) * 3 - 6, 3 - (i / 5) * 3, 12
@@ -61,24 +61,24 @@ EntityColor s(11), 200, 200, 255
 ScaleEntity s(12), 2, 0.5, 1
 RotateSprite s(12), 45
 SpriteViewMode s(13), 2 : ScaleEntity s(13), 1.5, 0.6, 1 : RotateEntity s(13), 0, 20, 40
-Local c%
+Local c:Int32
 c = CopyEntity(s(1)) : PositionEntity c, 0, -3, 6 : ScaleSprite c, 0.5, 0.5
-Local pv%
+Local pv:Int32
 pv = CreatePivot() : PositionEntity pv, 4, -4, 8 : ScaleEntity pv, 2, 1, 1 : RotateEntity pv, 0, 0, 20
-Local p%
+Local p:Int32
 p = CreateSprite(pv) : EntityTexture p, tex
 SpriteViewMode s(14), 3 : ScaleSprite s(14), 1.2, 1.2
-Dim wanted%(399, 299)
-Local k%
-Local reference%
-Local y%
-Local x%
-Local same%
-Local got%
-Local found%
-Local ny%
-Local nx%
-Local want%
+Dim wanted:Int32(399, 299)
+Local k:Int32
+Local reference:Int32
+Local y:Int32
+Local x:Int32
+Local same:Int32
+Local got:Int32
+Local found:Int32
+Local ny:Int32
+Local nx:Int32
+Local want:Int32
 For k = 1 To 2
 	Select k
 	Case 0 : PositionEntity camera, 0, 0, 0 : RotateEntity camera, 0, 0, 0
@@ -87,8 +87,8 @@ For k = 1 To 2
 	Case 3 : PositionEntity camera, 5, 0, 20 : RotateEntity camera, 0, 200, 0
 	End Select
 	RenderWorld
-	If GetEnv$("BLITZLLVM_TEST_WRITE_REFERENCE") <> "" Then
-		SaveBuffer BackBuffer(), GetEnv$("BLITZLLVM_TEST_WRITE_REFERENCE") + k + ".bmp"
+	If GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE") <> "" Then
+		SaveBuffer BackBuffer(), GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE") + k + ".bmp"
 	Else
 		reference = LoadImage("images/sprite_modes_original_" + k + ".png")
 		CheckTrue "The picture of the original is there (" + k + ")", reference <> 0

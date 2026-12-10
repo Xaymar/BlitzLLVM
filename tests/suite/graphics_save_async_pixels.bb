@@ -8,7 +8,7 @@
 ; Debug: a debug build saves on the spot, even with AsyncSaving True.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_save_async_pixels: skipped, there is no window."
 	End
 EndIf
@@ -17,12 +17,12 @@ Graphics 160, 120, 32, 2
 SetBuffer BackBuffer()
 
 SeedRnd MilliSecs()
-Local unique$ = "suite_save_async_" + Rand(1, 1000000000) + "_"
-Const TIMEOUT% = 20000
+Local unique:String = "suite_save_async_" + Rand(1, 1000000000) + "_"
+Const TIMEOUT:Int32 = 20000
 
 Function Draw:Void()
 	Cls
-	Local y%
+	Local y:Int32
 	For y = 0 To 119
 		Color y * 2, 255 - y * 2, (y * 7) Mod 256
 		Line 0, y, 159, y
@@ -33,7 +33,7 @@ End Function
 
 ; Waits until no save is going on.
 Function Settle:Void()
-	Local start% = MilliSecs()
+	Local start:Int32 = MilliSecs()
 	While SavesPending() > 0
 		If MilliSecs() - start > TIMEOUT Then RuntimeError "Saves did not finish."
 		Delay 5
@@ -41,14 +41,14 @@ Function Settle:Void()
 End Function
 
 ; The pixels of a file against the front buffer, as the sum of the differences of the colors of a grid: 0 if they are the same.
-Function Differs%(name$)
-	Local img% = LoadImage(name)
+Function Differs:Int32(name:String)
+	Local img:Int32 = LoadImage(name)
 	If img = 0 Then Return 1000000
-	Local total% = 0
-	Local y%
-	Local x%
-	Local a%
-	Local b%
+	Local total:Int32 = 0
+	Local y:Int32
+	Local x:Int32
+	Local a:Int32
+	Local b:Int32
 	For y = 0 To 119 Step 3
 		For x = 0 To 159 Step 3
 			a = ReadPixel(x, y, ImageBuffer(img))
@@ -64,13 +64,13 @@ Draw
 Flip 2
 
 ; The child program: it saves on other threads and ends at once, the files still have to be written.
-Local i%
-If Instr(CommandLine$(), "child") > 0
+Local i:Int32
+If Instr(CommandLine(), "child") > 0
 	AsyncSaving True
 	For i = 0 To 3
-		SaveBuffer FrontBuffer(), GetEnv$("BLITZLLVM_TEST_SAVE_PREFIX") + i + ".png", "compression=9"
+		SaveBuffer FrontBuffer(), GetEnv("BLITZLLVM_TEST_SAVE_PREFIX") + i + ".png", "compression=9"
 	Next
-	SaveBuffer FrontBuffer(), GetEnv$("BLITZLLVM_TEST_SAVE_PREFIX") + "j.jxl", "lossless=1,effort=7"
+	SaveBuffer FrontBuffer(), GetEnv("BLITZLLVM_TEST_SAVE_PREFIX") + "j.jxl", "lossless=1,effort=7"
 	End
 EndIf
 
@@ -82,7 +82,7 @@ Check "Saving without threads is done at once", SavesPending(), 0
 Check "The file is there at once", Differs(unique + "sync.png"), 0
 
 ; A debug build ignores AsyncSaving and saves on the spot, so that a failing save is reported by the call that asked for it.
-If GetEnv$("BLITZLLVM_TEST_DEBUG") <> "" Then
+If GetEnv("BLITZLLVM_TEST_DEBUG") <> "" Then
 	AsyncSaving True
 	Check "A debug build saves on the spot", SaveBuffer(FrontBuffer(), unique + "debug.png"), 1
 	Check "A debug build has nothing pending", SavesPending(), 0
@@ -95,7 +95,7 @@ If GetEnv$("BLITZLLVM_TEST_DEBUG") <> "" Then
 EndIf
 
 AsyncSaving True
-Dim names$(5)
+Dim names:String(5)
 names(0) = unique + "0.png" : names(1) = unique + "1.jpg" : names(2) = unique + "2.webp"
 names(3) = unique + "3.jxl" : names(4) = unique + "4.tga" : names(5) = unique + "5.bmp"
 For i = 0 To 5
@@ -111,13 +111,13 @@ CheckTrue "The async JPEG", Differs(names(1)) < 54 * 40 * 3 * 8
 
 ; The pixels are copied when the command is called, so what is drawn afterwards is not in the file.
 Draw
-Local expected% = ReadPixel(50, 100, BackBuffer()) And $FFFFFF
+Local expected:Int32 = ReadPixel(50, 100, BackBuffer()) And $FFFFFF
 SaveBuffer BackBuffer(), unique + "copy.png"
 Color 255, 0, 0
 Rect 0, 0, 160, 120, 1
 Flip 2
 Settle
-Local img% = LoadImage(unique + "copy.png")
+Local img:Int32 = LoadImage(unique + "copy.png")
 CheckTrue "The save of a buffer that was drawn over loads", img <> 0
 Check "A save has the picture of its call", ReadPixel(50, 100, ImageBuffer(img)) And $FFFFFF, expected
 FreeImage img
@@ -154,7 +154,7 @@ Check "Refused saves are not counted as failed", SavesFailed(), 1
 ; SaveImage and SaveTexture on other threads.
 img = CreateImage(160, 120)
 CopyRect 0, 0, 160, 120, 0, 0, FrontBuffer(), ImageBuffer(img)
-Local tex% = CreateTexture(160, 120)
+Local tex:Int32 = CreateTexture(160, 120)
 CopyRect 0, 0, 160, 120, 0, 0, FrontBuffer(), TextureBuffer(tex)
 Check "Async SaveImage", SaveImage(img, unique + "image.png"), 1
 Check "Async SaveTexture", SaveTexture(tex, unique + "texture.webp", 0, "lossless=1"), 1
@@ -168,15 +168,15 @@ Check "Saving without threads again", SaveBuffer(FrontBuffer(), unique + "sync2.
 Check "Nothing is pending after a save without threads", SavesPending(), 0
 
 ; A program that ends with saves going on still has its files: the other program saves and ends at once.
-Local program$ = GetEnv$("BLITZLLVM_TEST_PROGRAM")
-Local start%
-Local missing%
+Local program:String = GetEnv("BLITZLLVM_TEST_PROGRAM")
+Local start:Int32
+Local missing:Int32
 If program = "" Then
 	Print "graphics_save_async_pixels: the program is not known, so the ending was not tested."
 	suite_checks = suite_checks + 1
 Else
 	SetEnv "BLITZLLVM_TEST_SAVE_PREFIX", unique + "child_"
-	CheckTrue "Starting the other program", CreateProcess(Chr$(34) + program + Chr$(34) + " child")
+	CheckTrue "Starting the other program", CreateProcess(Chr(34) + program + Chr(34) + " child")
 	start = MilliSecs()
 	missing = 5
 	While missing > 0 And MilliSecs() - start < TIMEOUT
@@ -191,10 +191,10 @@ Else
 EndIf
 
 ; Clean up what was made.
-Local dir% = ReadDir(".")
-Local file$
+Local dir:Int32 = ReadDir(".")
+Local file:String
 Repeat
-	file$ = NextFile$(dir)
+	file = NextFile(dir)
 	If file = "" Then Exit
 	If Left(file, Len(unique)) = unique Then DeleteFile file
 Forever

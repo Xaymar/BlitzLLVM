@@ -8,23 +8,23 @@
 Include "check.bb"
 Include "<entity.bb>"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_blend_custom_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 64
+Const W:Int32 = 64, H:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 100, 150, 200
 
 ; A square across the whole view at the distance z (the entity is there, so that see-through squares are sorted by it).
-Function Layer%(z#, r%, g%, b%)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
+Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -20, -20, 0 : AddVertex s, 20, -20, 0 : AddVertex s, 20, 20, 0 : AddVertex s, -20, 20, 0
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
 	EntityFX m, 1 + 16 ; Not lit, and both sides.
@@ -33,12 +33,12 @@ Function Layer%(z#, r%, g%, b%)
 	Return m
 End Function
 
-Global square% = Layer(5, 200, 100, 50)
+Global square:Int32 = Layer(5, 200, 100, 50)
 
 ; Draws, and checks the middle pixel against the color, within 2 (the blender of 8 bits rounds).
-Function Expect:Void(name$, r#, g#, b#)
+Function Expect:Void(name:String, r:Float32, g:Float32, b:Float32)
 	RenderWorld
-	Local rgb% = ReadPixel(W / 2, H / 2, BackBuffer())
+	Local rgb:Int32 = ReadPixel(W / 2, H / 2, BackBuffer())
 	Check name + ", red", (rgb Shr 16) And 255, r, 2
 	Check name + ", green", (rgb Shr 8) And 255, g, 2
 	Check name + ", blue", rgb And 255, b, 2
@@ -78,7 +78,7 @@ Expect "Another blend color", 200, 150, (50 * 128 + 200 * 127) / 255.0
 
 ; Separate factors for the alpha: the square writes the color as it is and an alpha of 0, which a square in front of it reads
 ; as the destination alpha. With the alpha factors of the color, the alpha would stay 1.
-Global front% = Layer(3, 255, 255, 255)
+Global front:Int32 = Layer(3, 255, 255, 255)
 SetEntityBlend front, BB_BLEND_FACTOR_DEST_ALPHA, BB_BLEND_FACTOR_INV_DEST_ALPHA, BB_BLEND_OP_ADD
 SetEntityBlend square, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_ZERO, BB_BLEND_OP_ADD
 Expect "Alpha of the color factors", 255, 255, 255
@@ -95,7 +95,7 @@ EntityBlend square, 1
 Expect "EntityBlend after it", 200, 100, 50
 
 ; A brush with a custom blend and a blend color, put on the entity.
-Global brush% = CreateBrush(200, 100, 50)
+Global brush:Int32 = CreateBrush(200, 100, 50)
 BrushFX brush, 1 + 16
 SetBrushBlend brush, BB_BLEND_FACTOR_ONE, BB_BLEND_FACTOR_INV_SRC_COLOR, BB_BLEND_OP_ADD
 PaintEntity square, brush
@@ -110,7 +110,7 @@ PaintEntity square, brush
 ; The entity wins over the brush of a surface, and what it was not given comes from that brush: a surface painted with the brush
 ; of the blend color blends with the brush's color, until the entity gets a blend color of its own, and then a custom blend.
 HideEntity square
-Global painted% = Layer(5, 255, 255, 255) ; White, so that the color of the brush is the color of the surface.
+Global painted:Int32 = Layer(5, 255, 255, 255) ; White, so that the color of the brush is the color of the surface.
 SetBrushBlend brush, BB_BLEND_FACTOR_BLEND_COLOR, BB_BLEND_FACTOR_INV_BLEND_COLOR, BB_BLEND_OP_ADD
 PaintSurface GetSurface(painted, 1), brush
 Expect "Blend color of the surface's brush", (200 * 64 + 100 * 191) / 255.0, (100 * 128 + 150 * 127) / 255.0, 50
@@ -124,9 +124,9 @@ FreeEntity painted
 ShowEntity square
 
 ; With order-independent transparency, a custom blend is drawn in its sorted place: over the half see-through blue square behind it.
-Global behind% = Layer(10, 0, 0, 255)
+Global behind:Int32 = Layer(10, 0, 0, 255)
 EntityAlpha behind, 0.5
-Local kind%
+Local kind:Int32
 For kind = 0 To 5
 	GraphicsOrderIndependentTransparency kind
 	Expect "Screen over alpha, transparency kind " + kind, 200 + 50 * 55 / 255.0, 100 + 75 * 155 / 255.0, 50 + 227.5 * 205 / 255.0

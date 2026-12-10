@@ -15,32 +15,32 @@ Include "check.bb"
 
 Function Test_displays:Void()
 	Section "displays"
-	Local displays% = CountDisplays()
+	Local displays:Int32 = CountDisplays()
 	CheckTrue "CountDisplays", displays >= 1
 	Check "CountDisplays again", CountDisplays(), displays
-	Local primary% = PrimaryDisplay()
+	Local primary:Int32 = PrimaryDisplay()
 	CheckTrue "PrimaryDisplay", primary >= 1 And primary <= displays
 
-	Local display%
-	Local w%
-	Local h%
-	Local d%
-	Local r%
-	Local modes%
-	Local found%
-	Local mode%
-	Local mw%
-	Local mh%
-	Local md%
-	Local mr%
-	Local pw%
-	Local ph%
-	Local pd%
-	Local pr%
-	Local ordered%
-	Local rates%
-	Local has%
-	Local rate%
+	Local display:Int32
+	Local w:Int32
+	Local h:Int32
+	Local d:Int32
+	Local r:Int32
+	Local modes:Int32
+	Local found:Int32
+	Local mode:Int32
+	Local mw:Int32
+	Local mh:Int32
+	Local md:Int32
+	Local mr:Int32
+	Local pw:Int32
+	Local ph:Int32
+	Local pd:Int32
+	Local pr:Int32
+	Local ordered:Int32
+	Local rates:Int32
+	Local has:Int32
+	Local rate:Int32
 	For display = 1 To displays
 		CheckTrue "DisplayName " + display, Len(DisplayName(display)) > 0
 		CheckTrue "DisplayScale " + display, DisplayScale(display) > 0
@@ -122,7 +122,7 @@ Function Test_input:Void()
 	SetBuffer BackBuffer()
 
 	; Keys. There are 255 scancodes, and none is down.
-	Local code%
+	Local code:Int32
 	For code = 1 To 255 Step 17
 		CheckFalse "KeyDown " + code, KeyDown(code)
 		Check "KeyHit " + code, KeyHit(code), 0
@@ -133,7 +133,7 @@ Function Test_input:Void()
 	CheckFalse "KeyDown 1 after FlushKeys", KeyDown(1)
 
 	; The mouse buttons are 1 to 5.
-	Local button%
+	Local button:Int32
 	For button = 1 To 5
 		CheckFalse "MouseDown " + button, MouseDown(button)
 		Check "MouseHit " + button, MouseHit(button), 0
@@ -143,9 +143,9 @@ Function Test_input:Void()
 	Check "GetMouse after FlushMouse", GetMouse(), 0
 
 	; Position and movement are numbers that do not change when nothing moves.
-	Local x% = MouseX()
-	Local y% = MouseY()
-	Local z% = MouseZ()
+	Local x:Int32 = MouseX()
+	Local y:Int32 = MouseY()
+	Local z:Int32 = MouseZ()
 	CheckTrue "MouseX is a number", x >= 0 Or x < 0
 	CheckTrue "MouseY is a number", y >= 0 Or y < 0
 	Check "MouseZ", MouseZ(), z
@@ -185,7 +185,7 @@ Function Test_input:Void()
 	Check "GetJoy after FlushJoy", GetJoy(0), 0
 
 	; WaitKey waits for a key and gives its code. There is none here, so it is not called.
-	Local key%
+	Local key:Int32
 	If KeyDown(255) And KeyDown(254) Then key = WaitKey()
 	suite_checks = suite_checks + 1
 
@@ -240,7 +240,7 @@ Function Test_input:Void()
 	Check "WaitJoy port 9", WaitJoy(9), 0
 
 	; The shape of the pointer can be set, and the pointer hidden.
-	Local pointer%
+	Local pointer:Int32
 	For pointer = 0 To 6
 		SetPointer pointer
 	Next
@@ -270,9 +270,9 @@ Function Test_input:Void()
 	CheckS "GetClipboardData", GetClipboardData(1), "from Blitz"
 	; Strings are UTF-8 like the clipboard of the system: every character comes back as it was, also control characters and
 	; letters that Windows-1252 doesn't have.
-	Local special$ = "Gr" + Char(246) + Char(223) + "e " + Char(128) + Char(129) + Char(141) + Char(159) + Char(255) + " Жуков 山田 " + Char($1F600)
-	SetClipboardData 1, special$
-	CheckS "GetClipboardData with characters outside of ASCII", GetClipboardData(1), special$
+	Local special:String = "Gr" + Char(246) + Char(223) + "e " + Char(128) + Char(129) + Char(141) + Char(159) + Char(255) + " Жуков 山田 " + Char($1F600)
+	SetClipboardData 1, special
+	CheckS "GetClipboardData with characters outside of ASCII", GetClipboardData(1), special
 	CloseClipboard
 
 	EndGraphics
@@ -286,7 +286,7 @@ Function Test_clipboard:Void()
 	Section "clipboard"
 	Check "SetClipboardData", SetClipboardData("from Blitz"), 1
 	CheckS "GetClipboardData", GetClipboardData(), "from Blitz"
-	CheckS "GetClipboardData again", GetClipboardData$(), "from Blitz"
+	CheckS "GetClipboardData again", GetClipboardData(), "from Blitz"
 
 	; Setting it again replaces the text, and other characters than letters come back as they were.
 	SetClipboardData "line 1" + Chr(13) + Chr(10) + "line 2" + Chr(9) + "tab"

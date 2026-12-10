@@ -11,31 +11,31 @@ Include "check.bb"
 ; The frames of an animated texture (LoadAnimTexture, and CreateTexture with frames), which needs a window and a GPU, so this is skipped
 ; without one. Every frame is a texture of its own like in the original: filtering, wrapping and mip maps stay inside the frame, and frames
 ; of one texture are still one call.
-Const W_anim_texture_pixels% = 128, H_anim_texture_pixels% = 128
-Global camera_anim_texture_pixels%
-Function MakeSquare%(u#)
-	Local m% = CreateMesh()
-	Local s% = CreateSurface(m)
-	AddVertex s, -1, 1, 0, 0, 0 : AddVertex s, 1, 1, 0, u#, 0
-	AddVertex s, 1, -1, 0, u#, u# : AddVertex s, -1, -1, 0, 0, u#
+Const W_anim_texture_pixels:Int32 = 128, H_anim_texture_pixels:Int32 = 128
+Global camera_anim_texture_pixels:Int32
+Function MakeSquare:Int32(u:Float32)
+	Local m:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(m)
+	AddVertex s, -1, 1, 0, 0, 0 : AddVertex s, 1, 1, 0, u, 0
+	AddVertex s, 1, -1, 0, u, u : AddVertex s, -1, -1, 0, 0, u
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
 	EntityFX m, 1
 	Return m
 End Function
-Function FrameRed%(f%)
+Function FrameRed:Int32(f:Int32)
 	If f = 0 Or f = 3 Then Return 255
 	Return 0
 End Function
-Function FrameGreen%(f%)
+Function FrameGreen:Int32(f:Int32)
 	If f = 1 Or f = 3 Then Return 255
 	Return 0
 End Function
-Function FrameBlue%(f%)
+Function FrameBlue:Int32(f:Int32)
 	If f = 2 Then Return 255
 	Return 0
 End Function
-Function FrameIsPure%(f%)
-	Local x%, y%, c%
+Function FrameIsPure:Int32(f:Int32)
+	Local x:Int32, y:Int32, c:Int32
 	For y = 32 To 95 Step 3
 		For x = 28 To 99 Step 3
 			c = ReadPixel(x, y, BackBuffer()) And $FFFFFF
@@ -44,16 +44,16 @@ Function FrameIsPure%(f%)
 	Next
 	Return True
 End Function
-Function Show_anim_texture_pixels:Void(m%, tex%, f%)
+Function Show_anim_texture_pixels:Void(m:Int32, tex:Int32, f:Int32)
 	EntityTexture m, tex, f
 	RenderWorld
 End Function
-Dim copies_anim_texture_pixels%(15)
-Dim seen_anim_texture_pixels%(3)
+Dim copies_anim_texture_pixels:Int32(15)
+Dim seen_anim_texture_pixels:Int32(3)
 
 Function Test_anim_texture_pixels:Void()
 	Section "blitz3d_anim_texture_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_anim_texture_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -73,8 +73,8 @@ Function Test_anim_texture_pixels:Void()
 
 
 	; Frames made by CreateTexture are drawn to one at a time.
-	Local frames% = CreateTexture(8, 8, 1 + 4096, 4)
-	Local f%
+	Local frames:Int32 = CreateTexture(8, 8, 1 + 4096, 4)
+	Local f:Int32
 	For f = 0 To 3
 		SetBuffer TextureBuffer(frames, f)
 		ClsColor FrameRed(f), FrameGreen(f), FrameBlue(f)
@@ -86,7 +86,7 @@ Function Test_anim_texture_pixels:Void()
 	Check "CreateTexture frames", TextureFrames(frames), 4
 
 	; Reading a frame gives its own color, and nothing leaked into the others.
-	Local c%
+	Local c:Int32
 	For f = 0 To 3
 		SetBuffer TextureBuffer(frames, f)
 		c = ReadPixel(4, 4) And $FFFFFF
@@ -94,7 +94,7 @@ Function Test_anim_texture_pixels:Void()
 	Next
 	SetBuffer BackBuffer()
 
-	Local m% = MakeSquare(1)
+	Local m:Int32 = MakeSquare(1)
 	For f = 0 To 3
 		Show_anim_texture_pixels m, frames, f
 		CheckTrue "Frame " + f + " is only its own color, up to the edges, with linear filtering", FrameIsPure(f)
@@ -110,7 +110,7 @@ Function Test_anim_texture_pixels:Void()
 	FreeEntity m
 
 	; A picture of frames that is loaded behaves the same. It is made here: 2 by 2 cells of 16 pixels.
-	Local sheet% = CreateTexture(32, 32, 1 + 4096)
+	Local sheet:Int32 = CreateTexture(32, 32, 1 + 4096)
 	SetBuffer TextureBuffer(sheet)
 	For f = 0 To 3
 		Color FrameRed(f), FrameGreen(f), FrameBlue(f)
@@ -120,7 +120,7 @@ Function Test_anim_texture_pixels:Void()
 	SetBuffer BackBuffer()
 	FreeTexture sheet
 
-	Local loaded% = LoadAnimTexture("anim_texture_sheet.bmp", 1 + 8, 16, 16, 0, 4)
+	Local loaded:Int32 = LoadAnimTexture("anim_texture_sheet.bmp", 1 + 8, 16, 16, 0, 4)
 	CheckTrue "LoadAnimTexture", loaded <> 0
 	Check "LoadAnimTexture frame width", TextureWidth(loaded), 16
 	Check "LoadAnimTexture frames", TextureFrames(loaded), 4
@@ -138,7 +138,7 @@ Function Test_anim_texture_pixels:Void()
 	FreeEntity m
 
 	; A frame that starts later in the picture.
-	Local second% = LoadAnimTexture("anim_texture_sheet.bmp", 1, 16, 16, 2, 2)
+	Local second:Int32 = LoadAnimTexture("anim_texture_sheet.bmp", 1, 16, 16, 2, 2)
 	m = MakeSquare(1)
 	Show_anim_texture_pixels m, second, 0
 	CheckTrue "The first frame is the third cell", FrameIsPure(2)
@@ -147,7 +147,7 @@ Function Test_anim_texture_pixels:Void()
 	FreeEntity m
 
 	; Frames that are far away, with mip maps, still do not mix: the smaller levels belong to the frame too.
-	Local far% = LoadAnimTexture("anim_texture_sheet.bmp", 1 + 8, 16, 16, 0, 4)
+	Local far:Int32 = LoadAnimTexture("anim_texture_sheet.bmp", 1 + 8, 16, 16, 0, 4)
 	m = MakeSquare(1)
 	ScaleEntity m, 0.1, 0.1, 1
 	For f = 0 To 3
@@ -158,10 +158,10 @@ Function Test_anim_texture_pixels:Void()
 	FreeEntity m
 
 	; Entities that show different frames of one texture are drawn together.
-	Local original% = CreateCube()
+	Local original:Int32 = CreateCube()
 	HideEntity original
 	Dim copies_anim_texture_pixels(15)
-	Local i%
+	Local i:Int32
 	For i = 0 To 15
 		copies_anim_texture_pixels(i) = CopyEntity(original)
 		EntityFX copies_anim_texture_pixels(i), 1
@@ -174,8 +174,8 @@ Function Test_anim_texture_pixels:Void()
 	CheckTrue "One texture is set (" + Stats3D(1002) + ")", Stats3D(1002) <= 1
 	; Each of them shows its own frame: all four colors are in the picture.
 	Dim seen_anim_texture_pixels(3)
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To H_anim_texture_pixels - 1
 		For x = 0 To W_anim_texture_pixels - 1
 			c = ReadPixel(x, y, BackBuffer()) And $FFFFFF
@@ -196,14 +196,14 @@ End Function
 ; --- animated_pictures_pixels ---
 ; Animated pictures on the graphics card: the frames of images/anim.gif (red, green, blue, yellow, 16 by 8) come out as the
 ; right frames of an image and of a texture.
-Function Rgb_animated_pictures_pixels%(x%, y%)
+Function Rgb_animated_pictures_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
-Dim want_animated_pictures_pixels%(3)
+Dim want_animated_pictures_pixels:Int32(3)
 
 Function Test_animated_pictures_pixels:Void()
 	Section "blitz3d_animated_pictures_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_animated_pictures_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -218,8 +218,8 @@ Function Test_animated_pictures_pixels:Void()
 	want_animated_pictures_pixels(2) = $0000FF
 	want_animated_pictures_pixels(3) = $FFFF00
 
-	Local img% = LoadAnimImage("images/anim.gif", 0, 0, 0, 0)
-	Local f%
+	Local img:Int32 = LoadAnimImage("images/anim.gif", 0, 0, 0, 0)
+	Local f:Int32
 	For f = 0 To 3
 		Cls
 		DrawImage img, 10, 10, f
@@ -227,13 +227,13 @@ Function Test_animated_pictures_pixels:Void()
 		Check "Frame " + f + " of the image, last pixel", Rgb_animated_pictures_pixels(25, 17), want_animated_pictures_pixels(f)
 	Next
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
 	PositionEntity cube, 0, 0, 3
 	ClearTextureFilters
-	Local tex% = LoadAnimTexture("images/anim.gif", 1, 0, 0, 0, 0)
+	Local tex:Int32 = LoadAnimTexture("images/anim.gif", 1, 0, 0, 0, 0)
 	For f = 0 To 3
 		EntityTexture cube, tex, f
 		RenderWorld
@@ -247,18 +247,18 @@ End Function
 ; LoadAtlas and AtlasTexture, which need a window and a GPU, so this is skipped without one. A picture of four colored
 ; tiles is loaded once, and a view of each tile is shown fullbright on a cube that is magnified, where linear filtering would
 ; mix in the neighbouring tile at every edge if the views did not keep half a texel away from it.
-Global camera_atlas_pixels%
-Global cube_atlas_pixels%
-Function Rgb_atlas_pixels%(x%, y%)
+Global camera_atlas_pixels:Int32
+Global cube_atlas_pixels:Int32
+Function Rgb_atlas_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
-Global x0_atlas_pixels%, x1_atlas_pixels%, y0_atlas_pixels%, y1_atlas_pixels%
+Global x0_atlas_pixels:Int32, x1_atlas_pixels:Int32, y0_atlas_pixels:Int32, y1_atlas_pixels:Int32
 Function Bounds:Void()
 	EntityTexture cube_atlas_pixels, 0
 	RenderWorld
 	x0_atlas_pixels = 1000 : x1_atlas_pixels = -1 : y0_atlas_pixels = 1000 : y1_atlas_pixels = -1
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
 			If ReadPixel(x, y, BackBuffer()) And $FFFFFF Then
@@ -270,13 +270,13 @@ Function Bounds:Void()
 		Next
 	Next
 End Function
-Function Wrong%(texture%, r%, g%, b%)
+Function Wrong:Int32(texture:Int32, r:Int32, g:Int32, b:Int32)
 	EntityTexture cube_atlas_pixels, texture
 	RenderWorld
-	Local bad% = 0
-	Local y%
-	Local x%
-	Local c%
+	Local bad:Int32 = 0
+	Local y:Int32
+	Local x:Int32
+	Local c:Int32
 	For y = y0_atlas_pixels To y1_atlas_pixels
 		For x = x0_atlas_pixels To x1_atlas_pixels
 			c = ReadPixel(x, y, BackBuffer())
@@ -288,7 +288,7 @@ End Function
 
 Function Test_atlas_pixels:Void()
 	Section "blitz3d_atlas_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_atlas_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -305,7 +305,7 @@ Function Test_atlas_pixels:Void()
 	ClearTextureFilters
 
 	; Four tiles of 32 pixels: red, green, blue and yellow.
-	Local sheet% = CreateTexture(64, 64, 1 + 4096)
+	Local sheet:Int32 = CreateTexture(64, 64, 1 + 4096)
 	SetBuffer TextureBuffer(sheet)
 	Color 255, 0, 0 : Rect 0, 0, 32, 32, 1
 	Color 0, 255, 0 : Rect 32, 0, 32, 32, 1
@@ -322,12 +322,12 @@ Function Test_atlas_pixels:Void()
 
 	; How many pixels of the front of the cube are not this color.
 
-	Local mips%
-	Local atlas%
-	Local red%
-	Local green%
-	Local blue%
-	Local yellow%
+	Local mips:Int32
+	Local atlas:Int32
+	Local red:Int32
+	Local green:Int32
+	Local blue:Int32
+	Local yellow:Int32
 	For mips = 0 To 8 Step 8
 		atlas = LoadAtlas("suite_atlas.bmp", 1 + mips)
 		CheckTrue "LoadAtlas", atlas <> 0
@@ -352,7 +352,7 @@ Function Test_atlas_pixels:Void()
 
 		; The atlas can go while its views are still used, which keep the picture.
 		FreeTexture atlas
-		If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then Check "A freed atlas has no width", TextureWidth(atlas), 0
+		If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then Check "A freed atlas has no width", TextureWidth(atlas), 0
 		Check "A view outlives its atlas", Wrong(green, 0, 255, 0), 0
 		Check "The width of a view outlives its atlas", TextureWidth(green), 32
 		FreeTexture red
@@ -363,7 +363,7 @@ Function Test_atlas_pixels:Void()
 
 	; A view can be any rectangle: the top half of the picture shows red and green next to each other.
 	atlas = LoadAtlas("suite_atlas.bmp", 1)
-	Local half% = AtlasTexture(atlas, 0, 0, 64, 32)
+	Local half:Int32 = AtlasTexture(atlas, 0, 0, 64, 32)
 	EntityTexture cube_atlas_pixels, half
 	RenderWorld
 	CheckTrue "The top half shows red on the left", Abs(((Rgb_atlas_pixels(60, 60) Shr 16) And 255) - 255) < 12 And (Rgb_atlas_pixels(60, 60) And $FF00) < $0C00
@@ -401,19 +401,19 @@ End Function
 ; Sphere maps (texture flag 64) and cube maps (flag 128), which need a window and a GPU, so this is skipped without
 ; one. A sphere map takes its coordinates from the normal in the view, so the left and right of a ball show different
 ; halves of the picture. A cube map shows the face that the reflection, the normal or the position points to.
-Function R_envmaps_pixels%(x%, y%)
+Function R_envmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_envmaps_pixels%(x%, y%)
+Function G_envmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_envmaps_pixels%(x%, y%)
+Function B_envmaps_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
 Function Test_envmaps_pixels:Void()
 	Section "blitz3d_envmaps_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_envmaps_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -422,14 +422,14 @@ Function Test_envmaps_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
-	Local ball% = CreateSphere(24)
+	Local ball:Int32 = CreateSphere(24)
 	EntityFX ball, 1
 
 	; A sphere map: red on the left half of the picture and green on the right half.
-	Local halves% = CreateTexture(4, 4, 1 + 64 + 4096)
+	Local halves:Int32 = CreateTexture(4, 4, 1 + 64 + 4096)
 	SetBuffer TextureBuffer(halves)
 	Color 255, 0, 0
 	Rect 0, 0, 2, 4, True
@@ -446,8 +446,8 @@ Function Test_envmaps_pixels:Void()
 	FreeTexture halves
 
 	; A cube map with a color on every face: -X red, +Z green, +X blue, -Z yellow, +Y cyan, -Y magenta.
-	Local cube% = CreateTexture(16, 16, 1 + 128 + 4096)
-	Local face%
+	Local cube:Int32 = CreateTexture(16, 16, 1 + 128 + 4096)
+	Local face:Int32
 	For face = 0 To 5
 		SetCubeFace cube, face
 		SetBuffer TextureBuffer(cube)
@@ -488,7 +488,7 @@ Function Test_envmaps_pixels:Void()
 	; A face can be drawn by a camera.
 	SetCubeFace cube, 3
 	SetBuffer TextureBuffer(cube)
-	Local spy% = CreateCamera()
+	Local spy:Int32 = CreateCamera()
 	PositionEntity spy, 0, 100, 0
 	CameraClsColor spy, 255, 128, 0
 	CameraViewport spy, 0, 0, 16, 16
@@ -510,7 +510,7 @@ Function Test_envmaps_pixels:Void()
 	SetBuffer TextureBuffer(cube)
 	Color 0, 0, 255
 	Rect 0, 0, 16, 16, True
-	Local white% = CreateTexture(4, 4, 1 + 4096)
+	Local white:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(white)
 	Color 255, 255, 255
 	Rect 0, 0, 4, 4, True
@@ -529,7 +529,7 @@ Function Test_envmaps_pixels:Void()
 	FreeTexture cube
 
 	; A cube map is loaded from a picture with the six faces next to each other.
-	Local strip% = CreateTexture(96, 16, 1 + 4096)
+	Local strip:Int32 = CreateTexture(96, 16, 1 + 4096)
 	SetBuffer TextureBuffer(strip)
 	For face = 0 To 5
 		Color face * 40 + 20, 255 - face * 40, 128
@@ -538,7 +538,7 @@ Function Test_envmaps_pixels:Void()
 	SetBuffer BackBuffer()
 	SaveBuffer TextureBuffer(strip), "suite_envmap_strip.bmp"
 	FreeTexture strip
-	Local loaded% = LoadTexture("suite_envmap_strip.bmp", 1 + 128)
+	Local loaded:Int32 = LoadTexture("suite_envmap_strip.bmp", 1 + 128)
 	CheckTrue "A cube map loads from a strip", loaded <> 0
 	Check "A loaded cube map has the size of a face", TextureWidth(loaded), 16
 	SetCubeMode loaded, 2
@@ -557,34 +557,34 @@ End Function
 ; --- lightmaps_pixels ---
 ; The lightmaps of a Quake 3 level, which needs a window and a GPU, so this is skipped without one: LoadBSP BSPLighting
 ; BSPLightmapColor BSPAmbientLight. The level is made here: two quads with a lightmap each and one without.
-Function Px%(x%, y%)
+Function Px:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
-Function R_lightmaps_pixels%(x%, y%)
+Function R_lightmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (Px(x, y) Shr 16) And 255
 End Function
-Function G_lightmaps_pixels%(x%, y%)
+Function G_lightmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (Px(x, y) Shr 8) And 255
 End Function
-Function B_lightmaps_pixels%(x%, y%)
+Function B_lightmaps_pixels:Int32(x:Int32, y:Int32)
 	Return Px(x, y) And 255
 End Function
-Function WriteVertex:Void(file%, x#, y#, z#, r_lightmaps_pixels%, g_lightmaps_pixels%, b_lightmaps_pixels%)
+Function WriteVertex:Void(file:Int32, x:Float32, y:Float32, z:Float32, r_lightmaps_pixels:Int32, g_lightmaps_pixels:Int32, b_lightmaps_pixels:Int32)
 	WriteFloat file, x : WriteFloat file, y : WriteFloat file, z
 	WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 0.5 : WriteFloat file, 0.5
 	WriteFloat file, 0 : WriteFloat file, 0 : WriteFloat file, 1
 	WriteByte file, r_lightmaps_pixels : WriteByte file, g_lightmaps_pixels : WriteByte file, b_lightmaps_pixels : WriteByte file, 255
 End Function
-Function WriteQuad:Void(file%, y0%, y1%, z0%, z1%, r_lightmaps_pixels%, g_lightmaps_pixels%, b_lightmaps_pixels%)
+Function WriteQuad:Void(file:Int32, y0:Int32, y1:Int32, z0:Int32, z1:Int32, r_lightmaps_pixels:Int32, g_lightmaps_pixels:Int32, b_lightmaps_pixels:Int32)
 	WriteVertex file, 100, y0, z0, r_lightmaps_pixels, g_lightmaps_pixels, b_lightmaps_pixels
 	WriteVertex file, 100, y1, z0, r_lightmaps_pixels, g_lightmaps_pixels, b_lightmaps_pixels
 	WriteVertex file, 100, y1, z1, r_lightmaps_pixels, g_lightmaps_pixels, b_lightmaps_pixels
 	WriteVertex file, 100, y0, z1, r_lightmaps_pixels, g_lightmaps_pixels, b_lightmaps_pixels
 End Function
-Function WriteFace:Void(file%, vertex%, lightmap%)
+Function WriteFace:Void(file:Int32, vertex:Int32, lightmap:Int32)
 	WriteInt file, -1 : WriteInt file, -1 : WriteInt file, 3 : WriteInt file, vertex : WriteInt file, 4
 	WriteInt file, vertex / 4 * 6 : WriteInt file, 6 : WriteInt file, lightmap
-	Local i%
+	Local i:Int32
 	For i = 1 To 4
 		WriteInt file, 0
 	Next
@@ -593,11 +593,11 @@ Function WriteFace:Void(file%, vertex%, lightmap%)
 	Next
 	WriteInt file, 0 : WriteInt file, 0
 End Function
-Function WriteLevel:Void(name$)
-	Local file% = WriteFile(name)
+Function WriteLevel:Void(name:String)
+	Local file:Int32 = WriteFile(name)
 	WriteInt file, $50534249
 	WriteInt file, 46
-	Local lump%
+	Local lump:Int32
 	For lump = 0 To 16
 		If lump = 10 Then WriteInt file, 144 : WriteInt file, 528
 		If lump = 11 Then WriteInt file, 672 : WriteInt file, 72
@@ -609,7 +609,7 @@ Function WriteLevel:Void(name$)
 	WriteQuad file, -90, -10, -30, 30, 255, 0, 0
 	WriteQuad file, 10, 90, -30, 30, 255, 0, 0
 	WriteQuad file, -40, 40, -70, -40, 0, 255, 0
-	Local i%
+	Local i:Int32
 	For i = 0 To 2
 		WriteInt file, 0 : WriteInt file, 1 : WriteInt file, 2
 		WriteInt file, 0 : WriteInt file, 2 : WriteInt file, 3
@@ -629,7 +629,7 @@ End Function
 
 Function Test_lightmaps_pixels:Void()
 	Section "blitz3d_lightmaps_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_lightmaps_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -643,11 +643,11 @@ Function Test_lightmaps_pixels:Void()
 
 	; Header 144 bytes, 12 vertices of 44, 18 mesh vertices of 4, 3 faces of 104 and 2 lightmaps of 128 by 128 pixels.
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 90
 
 	WriteLevel "suite_lightmaps.bsp"
-	Local level% = LoadBSP("suite_lightmaps.bsp")
+	Local level:Int32 = LoadBSP("suite_lightmaps.bsp")
 	EntityFX level, 1 + 16
 	CheckTrue "LoadBSP of a level with lightmaps", level <> 0
 	Check "A surface for each lightmap", CountSurfaces(level), 3
@@ -727,11 +727,11 @@ End Function
 ; and once the first pool is full more pools are added, so any number of textures works. Before, the 8194th texture stopped the
 ; program with "vkAllocateDescriptorSets (too many textures?) failed". Textures of a pool that was added are freed and made again
 ; (their room is used again), and each one still shows its own color when it is drawn. Skipped without a window.
-Global camera_many_textures_pixels%
-Const COUNT_many_textures_pixels% = 10500
-Dim tex_many_textures_pixels%(COUNT_many_textures_pixels - 1)
-Function MakeTexture%(i%)
-	Local t% = CreateTexture(4, 4)
+Global camera_many_textures_pixels:Int32
+Const COUNT_many_textures_pixels:Int32 = 10500
+Dim tex_many_textures_pixels:Int32(COUNT_many_textures_pixels - 1)
+Function MakeTexture:Int32(i:Int32)
+	Local t:Int32 = CreateTexture(4, 4)
 	If Not Checked(i) Then Return t
 	SetBuffer TextureBuffer(t)
 	Color (i * 37) And 255, (i * 91) And 255, 200
@@ -739,35 +739,35 @@ Function MakeTexture%(i%)
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Function ShowTexture%(i%)
-	Local q% = CreateCube()
+Function ShowTexture:Int32(i:Int32)
+	Local q:Int32 = CreateCube()
 	EntityFX q, 1
 	EntityTexture q, tex_many_textures_pixels(i)
 	RenderWorld
 	FreeEntity q
 	Return ReadPixel(80, 60, BackBuffer()) And $FFFFFF
 End Function
-Function Checked%(i%)
+Function Checked:Int32(i:Int32)
 	Select i
 	Case 0, 5050, 8100, 8192, 8193, 9500, COUNT_many_textures_pixels - 1
 		Return True
 	End Select
 	Return False
 End Function
-Function Expected%(i%)
+Function Expected:Int32(i:Int32)
 	Return (((i * 37) And 255) Shl 16) Or (((i * 91) And 255) Shl 8) Or 200
 End Function
-Function CheckTexture:Void(what$, i%)
-	Local c% = ShowTexture(i)
-	Check what$ + " " + i + ": red", (c Shr 16) And 255, (Expected(i) Shr 16) And 255, 8
-	Check what$ + " " + i + ": green", (c Shr 8) And 255, (Expected(i) Shr 8) And 255, 8
-	Check what$ + " " + i + ": blue", c And 255, 200, 8
+Function CheckTexture:Void(what:String, i:Int32)
+	Local c:Int32 = ShowTexture(i)
+	Check what + " " + i + ": red", (c Shr 16) And 255, (Expected(i) Shr 16) And 255, 8
+	Check what + " " + i + ": green", (c Shr 8) And 255, (Expected(i) Shr 8) And 255, 8
+	Check what + " " + i + ": blue", c And 255, 200, 8
 End Function
-Dim cube_many_textures_pixels%(COUNT_many_textures_pixels - 1)
+Dim cube_many_textures_pixels:Int32(COUNT_many_textures_pixels - 1)
 
 Function Test_many_textures_pixels:Void()
 	Section "blitz3d_many_textures_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_many_textures_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -789,7 +789,7 @@ Function Test_many_textures_pixels:Void()
 
 
 
-	Local i%
+	Local i:Int32
 	For i = 0 To COUNT_many_textures_pixels - 1
 		tex_many_textures_pixels(i) = MakeTexture(i)
 	Next
@@ -810,9 +810,9 @@ Function Test_many_textures_pixels:Void()
 
 	; Many textured cubes in one RenderWorld, as in the microbenchmark render/renderworld-10000-cubes-textured. Cube 5050 is in the
 	; middle of the picture.
-	Local side% = 100
+	Local side:Int32 = 100
 	Dim cube_many_textures_pixels(COUNT_many_textures_pixels - 1)
-	Local c%
+	Local c:Int32
 	For i = 0 To COUNT_many_textures_pixels - 1
 		cube_many_textures_pixels(i) = CreateCube()
 		c = cube_many_textures_pixels(i)
@@ -838,16 +838,16 @@ End Function
 ; into a CreateTexture texture, and drawn over the texels of a loaded one. Seen from afar, about three in ten of the pixels of the
 ; square are still drawn, in full green; with plain averages the alpha is about 77, which the cut leaves out, and the square
 ; vanishes. Needs a window and a GPU, so this is skipped without one.
-Global square_masked_drawn_mip_coverage_pixels%
-Global greenCount_masked_drawn_mip_coverage_pixels%, darkest_masked_drawn_mip_coverage_pixels%
+Global square_masked_drawn_mip_coverage_pixels:Int32
+Global greenCount_masked_drawn_mip_coverage_pixels:Int32, darkest_masked_drawn_mip_coverage_pixels:Int32
 Function Measure_masked_drawn_mip_coverage_pixels:Void()
 	greenCount_masked_drawn_mip_coverage_pixels = 0
 	darkest_masked_drawn_mip_coverage_pixels = 255
 	LockBuffer BackBuffer()
-	Local x%, y%
+	Local x:Int32, y:Int32
 	For y = 0 To 119
 		For x = 0 To 159
-			Local g% = (ReadPixelFast(x, y) Shr 8) And 255
+			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
 			If g > 16 Then
 				greenCount_masked_drawn_mip_coverage_pixels = greenCount_masked_drawn_mip_coverage_pixels + 1
 				If g < darkest_masked_drawn_mip_coverage_pixels Then darkest_masked_drawn_mip_coverage_pixels = g
@@ -856,10 +856,10 @@ Function Measure_masked_drawn_mip_coverage_pixels:Void()
 	Next
 	UnlockBuffer BackBuffer()
 End Function
-Function Scatter:Void(tex%)
+Function Scatter:Void(tex:Int32)
 	SeedRnd 940
 	LockBuffer TextureBuffer(tex)
-	Local x%, y%
+	Local x:Int32, y:Int32
 	For y = 0 To 63
 		For x = 0 To 63
 			If Rnd(1) < 0.3 Then
@@ -871,7 +871,7 @@ Function Scatter:Void(tex%)
 	Next
 	UnlockBuffer TextureBuffer(tex)
 End Function
-Function CheckFar:Void(what$)
+Function CheckFar:Void(what:String)
 	RenderWorld
 	Measure_masked_drawn_mip_coverage_pixels()
 	CheckTrue what + ": far away, about three in ten pixels of the square are drawn (" + greenCount_masked_drawn_mip_coverage_pixels + ")", greenCount_masked_drawn_mip_coverage_pixels >= 40
@@ -881,7 +881,7 @@ End Function
 
 Function Test_masked_drawn_mip_coverage_pixels:Void()
 	Section "blitz3d_masked_drawn_mip_coverage_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_masked_drawn_mip_coverage_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -889,7 +889,7 @@ Function Test_masked_drawn_mip_coverage_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 255, 0, 0
 
 	; A square far enough away that it is drawn from the smaller mip levels (16 by 16 pixels, a quarter of the texels on a side).
@@ -903,22 +903,22 @@ Function Test_masked_drawn_mip_coverage_pixels:Void()
 
 
 	; A texture made with CreateTexture and written to.
-	Local made% = CreateTexture(64, 64, 1 + 2 + 4 + 8)
+	Local made:Int32 = CreateTexture(64, 64, 1 + 2 + 4 + 8)
 	Scatter(made)
 	EntityTexture square_masked_drawn_mip_coverage_pixels, made
 	CheckFar("CreateTexture")
 
 	; A loaded masked texture (all solid white) that is written over after loading.
-	Local file$ = "blitz3d_masked_drawn_mip_coverage_pixels.bmp"
-	Local img% = CreateImage(64, 64)
+	Local file:String = "blitz3d_masked_drawn_mip_coverage_pixels.bmp"
+	Local img:Int32 = CreateImage(64, 64)
 	SetBuffer ImageBuffer(img)
 	ClsColor 255, 255, 255
 	Cls
 	SetBuffer BackBuffer()
-	SaveImage img, file$
+	SaveImage img, file
 	FreeImage img
-	Local loaded% = LoadTexture(file$, 4 + 8)
-	DeleteFile file$
+	Local loaded:Int32 = LoadTexture(file, 4 + 8)
+	DeleteFile file
 	EntityTexture square_masked_drawn_mip_coverage_pixels, loaded
 	RenderWorld ; Its levels are used once before it is written to.
 	Scatter(loaded)
@@ -931,13 +931,13 @@ End Function
 ; not drawn, the black stripe is (black is a color there), and the green next to the cut is not lightened by the white that the
 ; cut texels have in the file. With flag 4 alone black is not there, as in the original: the stripe is cut and the right half is
 ; drawn white. Needs a window and a GPU, so this is skipped without one.
-Function PixelAt%(x%, y%)
+Function PixelAt:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
 
 Function Test_masked_file_alpha_pixels:Void()
 	Section "blitz3d_masked_file_alpha_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_masked_file_alpha_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -946,9 +946,9 @@ Function Test_masked_file_alpha_pixels:Void()
 	SetBuffer BackBuffer()
 
 	; The file: a PNG with alpha, saved from a texture with an alpha channel.
-	Local file$ = "blitz3d_masked_file_alpha_pixels.png"
-	Local src% = CreateTexture(64, 64, 1 + 2)
-	Local x%, y%
+	Local file:String = "blitz3d_masked_file_alpha_pixels.png"
+	Local src:Int32 = CreateTexture(64, 64, 1 + 2)
+	Local x:Int32, y:Int32
 	LockBuffer TextureBuffer(src)
 	For y = 0 To 63
 		For x = 0 To 63
@@ -962,30 +962,30 @@ Function Test_masked_file_alpha_pixels:Void()
 		Next
 	Next
 	UnlockBuffer TextureBuffer(src)
-	SaveBuffer TextureBuffer(src), file$
+	SaveBuffer TextureBuffer(src), file
 	FreeTexture src
-	Local byAlpha% = LoadTexture(file$, 1 + 2 + 4)
-	Local byBlack% = LoadTexture(file$, 1 + 4)
-	DeleteFile file$
+	Local byAlpha:Int32 = LoadTexture(file, 1 + 2 + 4)
+	Local byBlack:Int32 = LoadTexture(file, 1 + 4)
+	DeleteFile file
 
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 255, 0, 0
 
 	; A sprite that is as wide as the screen: 2.5 pixels for each texel.
-	Local sprite% = CreateSprite()
+	Local sprite:Int32 = CreateSprite()
 	EntityFX sprite, 1
 	PositionEntity sprite, 0, 0, 1
 
 
 	EntityTexture sprite, byAlpha
 	RenderWorld
-	CheckS "2 + 4: the solid green is drawn", Hex$(PixelAt(50, 60)), Hex$($00C800)
-	CheckS "2 + 4: the black stripe is drawn, as the alpha says it is there", Hex$(PixelAt(25, 60)), Hex$(0)
-	CheckS "2 + 4: the half with alpha 0 is cut", Hex$(PixelAt(120, 60)), Hex$($FF0000)
+	CheckS "2 + 4: the solid green is drawn", Hex(PixelAt(50, 60)), Hex($00C800)
+	CheckS "2 + 4: the black stripe is drawn, as the alpha says it is there", Hex(PixelAt(25, 60)), Hex(0)
+	CheckS "2 + 4: the half with alpha 0 is cut", Hex(PixelAt(120, 60)), Hex($FF0000)
 	; The last green pixels before the cut: filtering blends them with the texels behind the cut, which have the green spread into them.
-	Local lightest% = 0
+	Local lightest:Int32 = 0
 	For x = 70 To 79
-		Local c% = PixelAt(x, 60)
+		Local c:Int32 = PixelAt(x, 60)
 		If c <> $FF0000 Then
 			If ((c Shr 16) And 255) > lightest Then lightest = (c Shr 16) And 255
 		EndIf
@@ -994,9 +994,9 @@ Function Test_masked_file_alpha_pixels:Void()
 
 	EntityTexture sprite, byBlack
 	RenderWorld
-	CheckS "4: the solid green is drawn", Hex$(PixelAt(50, 60)), Hex$($00C800)
-	CheckS "4: black is not there", Hex$(PixelAt(25, 60)), Hex$($FF0000)
-	CheckS "4: the alpha of the file is not used, the white half is drawn", Hex$(PixelAt(120, 60)), Hex$($FFFFFF)
+	CheckS "4: the solid green is drawn", Hex(PixelAt(50, 60)), Hex($00C800)
+	CheckS "4: black is not there", Hex(PixelAt(25, 60)), Hex($FF0000)
+	CheckS "4: the alpha of the file is not used, the white half is drawn", Hex(PixelAt(120, 60)), Hex($FFFFFF)
 End Function
 
 ; --- masked_mip_coverage_pixels ---
@@ -1005,18 +1005,18 @@ End Function
 ; about 30% there (alpha 77), which the cut of masked textures leaves out, so the square vanishes in the distance. With the coverage kept,
 ; about three in ten of its pixels are still drawn, and in full green, as the colors are averaged by their alpha and the black that is
 ; not there does not darken them.
-Global camera_masked_mip_coverage_pixels%
-Global square_masked_mip_coverage_pixels%
-Global greenCount_masked_mip_coverage_pixels%, darkest_masked_mip_coverage_pixels%
+Global camera_masked_mip_coverage_pixels:Int32
+Global square_masked_mip_coverage_pixels:Int32
+Global greenCount_masked_mip_coverage_pixels:Int32, darkest_masked_mip_coverage_pixels:Int32
 Function Measure_masked_mip_coverage_pixels:Void()
 	greenCount_masked_mip_coverage_pixels = 0
 	darkest_masked_mip_coverage_pixels = 255
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
-			Local g% = (ReadPixelFast(x, y) Shr 8) And 255
+			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
 			If g > 16 Then
 				greenCount_masked_mip_coverage_pixels = greenCount_masked_mip_coverage_pixels + 1
 				If g < darkest_masked_mip_coverage_pixels Then darkest_masked_mip_coverage_pixels = g
@@ -1028,7 +1028,7 @@ End Function
 
 Function Test_masked_mip_coverage_pixels:Void()
 	Section "blitz3d_masked_mip_coverage_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_masked_mip_coverage_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1037,24 +1037,24 @@ Function Test_masked_mip_coverage_pixels:Void()
 	SetBuffer BackBuffer()
 
 	; The stripes are loaded from a file, as masking (black is not there) happens when a texture is loaded.
-	Local file$ = "blitz3d_masked_mip_coverage_pixels.bmp"
-	Local img% = CreateImage(64, 64)
+	Local file:String = "blitz3d_masked_mip_coverage_pixels.bmp"
+	Local img:Int32 = CreateImage(64, 64)
 	SetBuffer ImageBuffer(img)
 	ClsColor 0, 0, 0
 	Cls
 	SeedRnd 933
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 63
 		For x = 0 To 63
 			If Rnd(1) < 0.3 Then WritePixel x, y, $FF00FF00
 		Next
 	Next
 	SetBuffer BackBuffer()
-	SaveImage img, file$
+	SaveImage img, file
 	FreeImage img
-	Local tex% = LoadTexture(file$, 4 + 8)
-	DeleteFile file$
+	Local tex:Int32 = LoadTexture(file, 4 + 8)
+	DeleteFile file
 
 	camera_masked_mip_coverage_pixels = CreateCamera()
 	CameraClsColor camera_masked_mip_coverage_pixels, 255, 0, 0
@@ -1087,12 +1087,12 @@ End Function
 ; texture only where its alpha is greater than 128 (times the alpha of the entity). Stripes of green and black one texel wide make every
 ; mip level after the first half green and half black, with an alpha of 128: the original leaves those out. BlitzLLVM keeps the alpha
 ; coverage of masked textures in their mip levels (#940), so they are drawn, and in full green, never as dark green.
-Global camera_masked_mipmap_pixels%
-Function NotRed%()
-	Local count% = 0
+Global camera_masked_mipmap_pixels:Int32
+Function NotRed:Int32()
+	Local count:Int32 = 0
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
 			If ((ReadPixelFast(x, y) Shr 8) And 255) > 16 Then count = count + 1
@@ -1101,14 +1101,14 @@ Function NotRed%()
 	UnlockBuffer BackBuffer()
 	Return count
 End Function
-Function DarkestGreen%()
-	Local darkest% = 255
+Function DarkestGreen:Int32()
+	Local darkest:Int32 = 255
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
-			Local g% = (ReadPixelFast(x, y) Shr 8) And 255
+			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
 			If g > 16 And g < darkest Then darkest = g
 		Next
 	Next
@@ -1118,7 +1118,7 @@ End Function
 
 Function Test_masked_mipmap_pixels:Void()
 	Section "blitz3d_masked_mipmap_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_masked_mipmap_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1127,27 +1127,27 @@ Function Test_masked_mipmap_pixels:Void()
 	SetBuffer BackBuffer()
 
 	; The stripes are loaded from a file, as masking happens when a texture is loaded.
-	Local file$ = "blitz3d_masked_mipmap_pixels.bmp"
-	Local img% = CreateImage(64, 64)
+	Local file:String = "blitz3d_masked_mipmap_pixels.bmp"
+	Local img:Int32 = CreateImage(64, 64)
 	SetBuffer ImageBuffer(img)
 	ClsColor 0, 0, 0
 	Cls
 	Color 0, 255, 0
-	Local x%
+	Local x:Int32
 	For x = 0 To 63 Step 2
 		Rect x, 0, 1, 64
 	Next
 	SetBuffer BackBuffer()
-	SaveImage img, file$
+	SaveImage img, file
 	FreeImage img
-	Local tex% = LoadTexture(file$, 4 + 8)
-	DeleteFile file$
+	Local tex:Int32 = LoadTexture(file, 4 + 8)
+	DeleteFile file
 
 	camera_masked_mipmap_pixels = CreateCamera()
 	CameraClsColor camera_masked_mipmap_pixels, 255, 0, 0
 
 	; A square far enough away that it is drawn from the smaller mip levels.
-	Local square% = CreateSprite()
+	Local square:Int32 = CreateSprite()
 	EntityTexture square, tex
 	EntityFX square, 1
 	PositionEntity square, 0, 0, 20
@@ -1181,23 +1181,23 @@ End Function
 ; or 4 pixels wide shows the mip level that is 1, 2 or 4 times smaller than the texture, which has 16 texels. The DDS files
 ; have a level of their own color for each: red, green, blue, yellow and white, and the colors that are drawn to a texture
 ; have to reach the levels below as well.
-Function R_mipmaps_pixels%(x%, y%)
+Function R_mipmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_mipmaps_pixels%(x%, y%)
+Function G_mipmaps_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_mipmaps_pixels%(x%, y%)
+Function B_mipmaps_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Global camera_mipmaps_pixels%
-Global cube_mipmaps_pixels%
-Function Show_mipmaps_pixels:Void(texture%, distance%)
+Global camera_mipmaps_pixels:Int32
+Global cube_mipmaps_pixels:Int32
+Function Show_mipmaps_pixels:Void(texture:Int32, distance:Int32)
 	EntityTexture cube_mipmaps_pixels, texture
 	PositionEntity cube_mipmaps_pixels, 0, 0, distance + 1
 	RenderWorld
 End Function
-Function CheckLevel:Void(name$, texture%, distance%, red%, green%, blue%)
+Function CheckLevel:Void(name:String, texture:Int32, distance:Int32, red:Int32, green:Int32, blue:Int32)
 	Show_mipmaps_pixels texture, distance
 	Check name + " red", R_mipmaps_pixels(80, 60), red, 40
 	Check name + " green", G_mipmaps_pixels(80, 60), green, 40
@@ -1206,7 +1206,7 @@ End Function
 
 Function Test_mipmaps_pixels:Void()
 	Section "blitz3d_mipmaps_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_mipmaps_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1225,13 +1225,13 @@ Function Test_mipmaps_pixels:Void()
 	; What the level is that shows: red is the first, green the second, blue the third.
 
 	; Graphics3D starts out with the filter that gives every texture color and mip maps, like the original.
-	Local fallback% = LoadTexture("images/dxt1_mips.dds")
+	Local fallback:Int32 = LoadTexture("images/dxt1_mips.dds")
 	CheckLevel "Mip maps from the default filter", fallback, 20, 0, 255, 0
 	FreeTexture fallback
 	ClearTextureFilters
 
 	; Stored levels are used as they are.
-	Local mipped% = LoadTexture("images/dxt1_mips.dds", 1 + 8 + 4096)
+	Local mipped:Int32 = LoadTexture("images/dxt1_mips.dds", 1 + 8 + 4096)
 	CheckTrue "LoadTexture with mip maps", mipped <> 0
 	Check "A texture with mip maps keeps its size", TextureWidth(mipped), 16
 	CheckLevel "Stored level 0", mipped, 10, 255, 0, 0
@@ -1239,29 +1239,29 @@ Function Test_mipmaps_pixels:Void()
 	CheckLevel "Stored level 2", mipped, 40, 0, 0, 255
 
 	; Without flag 8 only the first level is used.
-	Local flat% = LoadTexture("images/dxt1_mips.dds", 1)
+	Local flat:Int32 = LoadTexture("images/dxt1_mips.dds", 1)
 	CheckLevel "Flag 8 missing, far", flat, 40, 255, 0, 0
 	CheckLevel "Flag 8 missing, near", flat, 10, 255, 0, 0
 
 	; Levels that are smaller than a block, and that are not square.
-	Local wide% = LoadTexture("images/dxt1_wide_mips.dds", 1 + 8)
+	Local wide:Int32 = LoadTexture("images/dxt1_wide_mips.dds", 1 + 8)
 	CheckTrue "LoadTexture with wide mip maps", wide <> 0
 	Check "A wide texture keeps its width", TextureWidth(wide), 16
 	Check "A wide texture keeps its height", TextureHeight(wide), 4
 	CheckLevel "Wide level 0", wide, 10, 255, 0, 0
 
 	; A file that ends in the middle of a level keeps the levels before it, and the last one is used for what is further away.
-	Local source% = ReadFile("images/dxt1_mips.dds")
-	Local folder$ = "suite_tmp_mips"
+	Local source:Int32 = ReadFile("images/dxt1_mips.dds")
+	Local folder:String = "suite_tmp_mips"
 	CreateDir folder
-	Local cut% = WriteFile(folder + "/cut.dds")
-	Local i%
+	Local cut:Int32 = WriteFile(folder + "/cut.dds")
+	Local i:Int32
 	For i = 1 To 128 + 128 + 32 + 4
 		WriteByte cut, ReadByte(source)
 	Next
 	CloseFile cut
 	CloseFile source
-	Local short% = LoadTexture(folder + "/cut.dds", 1 + 8)
+	Local short:Int32 = LoadTexture(folder + "/cut.dds", 1 + 8)
 	CheckTrue "LoadTexture with a cut chain", short <> 0
 	CheckLevel "Cut chain, level 1", short, 20, 0, 255, 0
 	CheckLevel "Cut chain, last level far away", short, 40, 0, 255, 0
@@ -1270,19 +1270,19 @@ Function Test_mipmaps_pixels:Void()
 	DeleteDir folder
 
 	; Textures that the file has no levels for get them made, and so do the ones with colors that were converted.
-	Local single% = LoadTexture("images/dxt5.dds", 1 + 2 + 8)
+	Local single:Int32 = LoadTexture("images/dxt5.dds", 1 + 2 + 8)
 	CheckTrue "LoadTexture with mip maps made from a single level", single <> 0
 	Check "A texture made into levels keeps its size", TextureWidth(single), 8
 	FreeTexture single
 
 	; Drawn on: the average of the pixels is what shows from afar. Every other pixel is white, so any level below the first is grey.
-	Local checker% = CreateTexture(64, 64, 1 + 8 + 4096)
+	Local checker:Int32 = CreateTexture(64, 64, 1 + 8 + 4096)
 	SetBuffer TextureBuffer(checker)
 	Color 0, 0, 0
 	Rect 0, 0, 64, 64, True
 	Color 255, 255, 255
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 63
 		For x = 0 To 63
 			If ((x + y) Mod 2) = 0 Then Plot x, y
@@ -1320,7 +1320,7 @@ Function Test_mipmaps_pixels:Void()
 
 	; Textures without any flags, or with only clamping, show the first level.
 	FreeTexture checker
-	Local plain% = CreateTexture(64, 64, 1 + 4096)
+	Local plain:Int32 = CreateTexture(64, 64, 1 + 4096)
 	SetBuffer TextureBuffer(plain)
 	Color 0, 0, 255
 	Rect 0, 0, 64, 64, True
@@ -1339,43 +1339,43 @@ End Function
 ; the surface does, and the same goes for up and down with the green channel (6: green is up in the picture, 7: down). A color texture on the
 ; second layer multiplies the result. A sphere map on the second layer reflects with the bent normal of a normal map or a dot3 texture on the
 ; first (#1055).
-Const W_normal_map_pixels% = 64, H_normal_map_pixels% = 64
-Global camera_normal_map_pixels%
-Global mesh_normal_map_pixels%
-Global surf_normal_map_pixels%
-Global light_normal_map_pixels%
-Function MapTexture%(r%, g%, b%)
-	Local t% = CreateTexture(4, 4, 1 + 4096)
+Const W_normal_map_pixels:Int32 = 64, H_normal_map_pixels:Int32 = 64
+Global camera_normal_map_pixels:Int32
+Global mesh_normal_map_pixels:Int32
+Global surf_normal_map_pixels:Int32
+Global light_normal_map_pixels:Int32
+Function MapTexture:Int32(r:Int32, g:Int32, b:Int32)
+	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
 	ClsColor r, g, b
 	Cls
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Function Pixel%()
+Function Pixel:Int32()
 	Return ReadPixel(W_normal_map_pixels / 2, H_normal_map_pixels / 2, BackBuffer()) And $FFFFFF
 End Function
-Function Grey%()
+Function Grey:Int32()
 	Return Pixel() And 255
 End Function
-Function Lit%(r%, g%, b%, blend%)
-	Local t% = MapTexture(r, g, b)
+Function Lit:Int32(r:Int32, g:Int32, b:Int32, blend:Int32)
+	Local t:Int32 = MapTexture(r, g, b)
 	TextureBlend t, blend
 	EntityTexture mesh_normal_map_pixels, t
 	RenderWorld
-	Local value% = Grey()
+	Local value:Int32 = Grey()
 	EntityTexture mesh_normal_map_pixels, 0
 	FreeTexture t
 	Return value
 End Function
-Global sphere_normal_map_pixels%
-Function Reflected%(r%, g%, b%, blend%)
-	Local t% = MapTexture(r, g, b)
+Global sphere_normal_map_pixels:Int32
+Function Reflected:Int32(r:Int32, g:Int32, b:Int32, blend:Int32)
+	Local t:Int32 = MapTexture(r, g, b)
 	TextureBlend t, blend
 	EntityTexture mesh_normal_map_pixels, t, 0, 0
 	EntityTexture mesh_normal_map_pixels, sphere_normal_map_pixels, 0, 1
 	RenderWorld
-	Local value% = (Pixel() Shr 16) And 255
+	Local value:Int32 = (Pixel() Shr 16) And 255
 	EntityTexture mesh_normal_map_pixels, 0, 0, 1
 	EntityTexture mesh_normal_map_pixels, 0, 0, 0
 	FreeTexture t
@@ -1384,7 +1384,7 @@ End Function
 
 Function Test_normal_map_pixels:Void()
 	Section "blitz3d_normal_map_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_normal_map_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1400,7 +1400,7 @@ Function Test_normal_map_pixels:Void()
 
 	mesh_normal_map_pixels = CreateMesh()
 	surf_normal_map_pixels = CreateSurface(mesh_normal_map_pixels)
-	Local v0% = AddVertex(surf_normal_map_pixels, -3, -3, 0, 0, 1) : Local v1% = AddVertex(surf_normal_map_pixels, -3, 3, 0, 0, 0) : Local v2% = AddVertex(surf_normal_map_pixels, 3, 3, 0, 1, 0) : Local v3% = AddVertex(surf_normal_map_pixels, 3, -3, 0, 1, 1)
+	Local v0:Int32 = AddVertex(surf_normal_map_pixels, -3, -3, 0, 0, 1) : Local v1:Int32 = AddVertex(surf_normal_map_pixels, -3, 3, 0, 0, 0) : Local v2:Int32 = AddVertex(surf_normal_map_pixels, 3, 3, 0, 1, 0) : Local v3:Int32 = AddVertex(surf_normal_map_pixels, 3, -3, 0, 1, 1)
 	VertexNormal surf_normal_map_pixels, v0, 0, 0, -1 : VertexNormal surf_normal_map_pixels, v1, 0, 0, -1 : VertexNormal surf_normal_map_pixels, v2, 0, 0, -1 : VertexNormal surf_normal_map_pixels, v3, 0, 0, -1
 	AddTriangle surf_normal_map_pixels, v0, v1, v2
 	AddTriangle surf_normal_map_pixels, v0, v2, v3
@@ -1417,41 +1417,41 @@ Function Test_normal_map_pixels:Void()
 	EntityLighting mesh_normal_map_pixels, 1
 	RotateEntity light_normal_map_pixels, 0, 45, 0
 	RenderWorld
-	Local plain% = Grey()
+	Local plain:Int32 = Grey()
 
-	Local flat% = Lit(128, 128, 255, 6)
-	Local right% = Lit(230, 128, 200, 6)
-	Local left% = Lit(26, 128, 200, 6)
+	Local flat:Int32 = Lit(128, 128, 255, 6)
+	Local right:Int32 = Lit(230, 128, 200, 6)
+	Local left:Int32 = Lit(26, 128, 200, 6)
 
 	; Light that comes from above.
 	RotateEntity light_normal_map_pixels, 45, 0, 0
-	Local plainTop% = Lit(128, 128, 255, 6)
-	Local up% = Lit(128, 230, 200, 6)
-	Local down% = Lit(128, 26, 200, 6)
-	Local up7% = Lit(128, 230, 200, 7)
-	Local down7% = Lit(128, 26, 200, 7)
+	Local plainTop:Int32 = Lit(128, 128, 255, 6)
+	Local up:Int32 = Lit(128, 230, 200, 6)
+	Local down:Int32 = Lit(128, 26, 200, 6)
+	Local up7:Int32 = Lit(128, 230, 200, 7)
+	Local down7:Int32 = Lit(128, 26, 200, 7)
 
-	Local values$ = "plain " + plain + ", flat " + flat + ", right " + right + ", left " + left + ", plainTop " + plainTop + ", up " + up + ", down " + down + ", up7 " + up7 + ", down7 " + down7
-	CheckTrue "The surface is lit by the light (" + values$ + ")", plain > 100
-	Check "A flat normal map lights like the surface (" + values$ + ")", flat, plain, 4
+	Local values:String = "plain " + plain + ", flat " + flat + ", right " + right + ", left " + left + ", plainTop " + plainTop + ", up " + up + ", down " + down + ", up7 " + up7 + ", down7 " + down7
+	CheckTrue "The surface is lit by the light (" + values + ")", plain > 100
+	Check "A flat normal map lights like the surface (" + values + ")", flat, plain, 4
 	; The light comes from the right: a positive yaw shines it towards -X in the picture.
-	CheckTrue "A map that leans to the right is brighter than a flat one (" + values$ + ")", right > flat + 20
-	CheckTrue "A map that leans to the left is darker than a flat one (" + values$ + ")", left < flat - 20
-	CheckTrue "With green up, a map that leans up is brighter in light from above (" + values$ + ")", up > plainTop + 20
-	CheckTrue "With green up, a map that leans down is darker in light from above (" + values$ + ")", down < plainTop - 20
+	CheckTrue "A map that leans to the right is brighter than a flat one (" + values + ")", right > flat + 20
+	CheckTrue "A map that leans to the left is darker than a flat one (" + values + ")", left < flat - 20
+	CheckTrue "With green up, a map that leans up is brighter in light from above (" + values + ")", up > plainTop + 20
+	CheckTrue "With green up, a map that leans down is darker in light from above (" + values + ")", down < plainTop - 20
 	; Mode 7 has the green channel the other way round.
-	Check "Mode 7 mirrors the green channel (up) (" + values$ + ")", up7, down, 3
-	Check "Mode 7 mirrors the green channel (down) (" + values$ + ")", down7, up, 3
+	Check "Mode 7 mirrors the green channel (up) (" + values + ")", up7, down, 3
+	Check "Mode 7 mirrors the green channel (down) (" + values + ")", down7, up, 3
 
 	; The map is no color of its own: a color texture on the next layer multiplies the lit result, here red.
 	RotateEntity light_normal_map_pixels, 0, 45, 0
-	Local map% = MapTexture(230, 128, 200)
+	Local map:Int32 = MapTexture(230, 128, 200)
 	TextureBlend map, 6
-	Local red% = MapTexture(255, 0, 0)
+	Local red:Int32 = MapTexture(255, 0, 0)
 	EntityTexture mesh_normal_map_pixels, map, 0, 0
 	EntityTexture mesh_normal_map_pixels, red, 0, 1
 	RenderWorld
-	Local c% = Pixel()
+	Local c:Int32 = Pixel()
 	CheckTrue "A color texture on the second layer tints the lit surface", ((c Shr 16) And 255) > 100
 	Check "The blue channel is gone", c And 255, 0, 2
 	Check "The green channel is gone", (c Shr 8) And 255, 0, 2
@@ -1466,7 +1466,7 @@ Function Test_normal_map_pixels:Void()
 	EntityFX mesh_normal_map_pixels, 1
 	sphere_normal_map_pixels = CreateTexture(64, 4, 1 + 64)
 	SetBuffer TextureBuffer(sphere_normal_map_pixels)
-	Local x%
+	Local x:Int32
 	For x = 0 To 63
 		Color x * 4, 0, 0
 		Rect x, 0, 1, 4, 1
@@ -1476,17 +1476,17 @@ Function Test_normal_map_pixels:Void()
 	; Renders the quad with a map of the given blend mode and color on the first layer and the sphere map on the second, and returns the red of
 	; its middle.
 
-	Local flatReflect% = Reflected(128, 128, 255, 6)
-	Local rightReflect% = Reflected(230, 128, 200, 6)
-	Local leftReflect% = Reflected(26, 128, 200, 6)
-	Local dot3Flat% = Reflected(128, 128, 255, 4)
-	Local dot3Right% = Reflected(230, 128, 200, 4)
-	Local reflects$ = "flat " + flatReflect + ", right " + rightReflect + ", left " + leftReflect + ", dot3 flat " + dot3Flat + ", dot3 right " + dot3Right
-	Check "A flat normal map reflects the middle of the sphere map (" + reflects$ + ")", flatReflect, 128, 12
-	CheckTrue "A normal map that leans to the right reflects to the right (" + reflects$ + ")", rightReflect > flatReflect + 40
-	CheckTrue "A normal map that leans to the left reflects to the left (" + reflects$ + ")", leftReflect < flatReflect - 40
-	Check "A flat dot3 texture reflects like a flat normal map (" + reflects$ + ")", dot3Flat, flatReflect, 6
-	CheckTrue "A dot3 texture that leans to the right reflects to the right (" + reflects$ + ")", dot3Right > dot3Flat + 40
+	Local flatReflect:Int32 = Reflected(128, 128, 255, 6)
+	Local rightReflect:Int32 = Reflected(230, 128, 200, 6)
+	Local leftReflect:Int32 = Reflected(26, 128, 200, 6)
+	Local dot3Flat:Int32 = Reflected(128, 128, 255, 4)
+	Local dot3Right:Int32 = Reflected(230, 128, 200, 4)
+	Local reflects:String = "flat " + flatReflect + ", right " + rightReflect + ", left " + leftReflect + ", dot3 flat " + dot3Flat + ", dot3 right " + dot3Right
+	Check "A flat normal map reflects the middle of the sphere map (" + reflects + ")", flatReflect, 128, 12
+	CheckTrue "A normal map that leans to the right reflects to the right (" + reflects + ")", rightReflect > flatReflect + 40
+	CheckTrue "A normal map that leans to the left reflects to the left (" + reflects + ")", leftReflect < flatReflect - 40
+	Check "A flat dot3 texture reflects like a flat normal map (" + reflects + ")", dot3Flat, flatReflect, 6
+	CheckTrue "A dot3 texture that leans to the right reflects to the right (" + reflects + ")", dot3Right > dot3Flat + 40
 End Function
 
 ; --- samplers_pixels ---
@@ -1496,24 +1496,24 @@ End Function
 ; A texture of two texels, red and blue, is shown on a cube face that is 80 pixels wide, scaled so that its
 ; coordinates go from 0 to 2: the sampler decides what is seen past the first repeat, and between the texels. The DDS
 ; file has a level of its own color for each level (red, green, blue) for the lod settings.
-Function R_samplers_pixels%(x%, y%)
+Function R_samplers_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Function G_samplers_pixels%(x%, y%)
+Function G_samplers_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Function B_samplers_pixels%(x%, y%)
+Function B_samplers_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Global camera_samplers_pixels%
-Global cube_samplers_pixels%
-Function Show_samplers_pixels:Void(texture%, distance%)
+Global camera_samplers_pixels:Int32
+Global cube_samplers_pixels:Int32
+Function Show_samplers_pixels:Void(texture:Int32, distance:Int32)
 	EntityTexture cube_samplers_pixels, texture
 	PositionEntity cube_samplers_pixels, 0, 0, distance + 1
 	RenderWorld
 End Function
-Function MakeStrip%(flags%)
-	Local t% = CreateTexture(2, 1, flags + 4096)
+Function MakeStrip:Int32(flags:Int32)
+	Local t:Int32 = CreateTexture(2, 1, flags + 4096)
 	SetBuffer TextureBuffer(t)
 	WritePixel 0, 0, $FFFF0000
 	WritePixel 1, 0, $FF0000FF
@@ -1523,7 +1523,7 @@ End Function
 
 Function Test_samplers_pixels:Void()
 	Section "blitz3d_samplers_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_samplers_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1544,7 +1544,7 @@ Function Test_samplers_pixels:Void()
 	; Two texels, red and blue.
 
 	; Without a sampler the texture repeats and blends its texels.
-	Local strip% = MakeStrip(1)
+	Local strip:Int32 = MakeStrip(1)
 	ScaleTexture strip, 0.5, 1
 	Show_samplers_pixels strip, 2
 	Check "Default repeat, red", R_samplers_pixels(90, 60), 255, 40
@@ -1552,7 +1552,7 @@ Function Test_samplers_pixels:Void()
 	Check "Default linear magnification", B_samplers_pixels(65, 60), 191, 40
 
 	; Filters: nearest keeps the texels apart, linear blends them.
-	Local sampler% = CreateSampler()
+	Local sampler:Int32 = CreateSampler()
 	CheckTrue "CreateSampler", sampler <> 0
 	SetSamplerFilterMin sampler, 0
 	SetSamplerFilterMag sampler, 0
@@ -1613,8 +1613,8 @@ Function Test_samplers_pixels:Void()
 	Check "FreeSampler goes back to linear", B_samplers_pixels(65, 60), 191, 40
 
 	; Levels: dxt1_mips.dds is red, green, blue from the biggest level.
-	Local mipped% = LoadTexture("images/dxt1_mips.dds", 1 + 8)
-	Local levels% = CreateSampler()
+	Local mipped:Int32 = LoadTexture("images/dxt1_mips.dds", 1 + 8)
+	Local levels:Int32 = CreateSampler()
 	SetTextureSampler mipped, levels
 	Show_samplers_pixels mipped, 10
 	Check "Level 0 at 10", R_samplers_pixels(80, 60), 255, 40
@@ -1652,25 +1652,25 @@ End Function
 ; is (the original does the same, see /mnt/project-files/texture-alpha), and 2D drawing leaves a texture opaque. Black that is
 ; drawn on a masked texture stays as well: the original only masks pictures it loads, and so do we.
 ; Skipped without a window.
-Global camera_texture_alpha_pixels%
-Function Show_texture_alpha_pixels:Void(tex%)
-	Local q% = CreateCube()
+Global camera_texture_alpha_pixels:Int32
+Function Show_texture_alpha_pixels:Void(tex:Int32)
+	Local q:Int32 = CreateCube()
 	ScaleEntity q, 1, 1, 0.01
 	EntityFX q, 1
 	EntityTexture q, tex
 	RenderWorld
 	FreeEntity q
 End Function
-Function Blue_texture_alpha_pixels%(x%, y%)
+Function Blue_texture_alpha_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Function Red_texture_alpha_pixels%(x%, y%)
+Function Red_texture_alpha_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
 
 Function Test_texture_alpha_pixels:Void()
 	Section "blitz3d_texture_alpha_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_alpha_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1687,10 +1687,10 @@ Function Test_texture_alpha_pixels:Void()
 
 
 	; Flag 3 and flag 2: white with alpha 255 on the left to 0 on the right.
-	Local flags%
-	Local tex%
-	Local x%
-	Local y%
+	Local flags:Int32
+	Local tex:Int32
+	Local x:Int32
+	Local y:Int32
 	For flags = 2 To 3
 		tex = CreateTexture(64, 16, flags + 4096)
 		SetBuffer TextureBuffer(tex)
@@ -1739,35 +1739,35 @@ End Function
 ; TextureBlend of 0, so the layers after them move up (and one of them can become the base stage), and Dot3 on a stage after the base
 ; is the dot product of the texture and what the stages before it made (the fragment shader blends all the layers, so this needs no
 ; reading of the target). Skipped without a window.
-Global camera_texture_blend_layers_pixels%
-Global quad_texture_blend_layers_pixels%
-Function Flat_texture_blend_layers_pixels%(r%, g%, b_texture_blend_layers_pixels%)
-	Local t% = CreateTexture(4, 4, 1 + 4096)
+Global camera_texture_blend_layers_pixels:Int32
+Global quad_texture_blend_layers_pixels:Int32
+Function Flat_texture_blend_layers_pixels:Int32(r:Int32, g:Int32, b_texture_blend_layers_pixels:Int32)
+	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
 	Color r, g, b_texture_blend_layers_pixels
 	Rect 0, 0, 4, 4, 1
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Global a_texture_blend_layers_pixels%
-Global b_texture_blend_layers_pixels%
-Global c_texture_blend_layers_pixels%
-Function Center_texture_blend_layers_pixels%()
+Global a_texture_blend_layers_pixels:Int32
+Global b_texture_blend_layers_pixels:Int32
+Global c_texture_blend_layers_pixels:Int32
+Function Center_texture_blend_layers_pixels:Int32()
 	RenderWorld
 	Return ReadPixel(80, 60, BackBuffer()) And $FFFFFF
 End Function
-Function Channel_texture_blend_layers_pixels%(p%, shift%)
+Function Channel_texture_blend_layers_pixels:Int32(p:Int32, shift:Int32)
 	Return (p Shr shift) And 255
 End Function
-Function CheckPixel_texture_blend_layers_pixels:Void(name$, p%, r%, g%, b_texture_blend_layers_pixels%, tolerance%)
-	Check name + " red", Float(Channel_texture_blend_layers_pixels(p, 16)), Float(r), Float(tolerance)
-	Check name + " green", Float(Channel_texture_blend_layers_pixels(p, 8)), Float(g), Float(tolerance)
-	Check name + " blue", Float(Channel_texture_blend_layers_pixels(p, 0)), Float(b_texture_blend_layers_pixels), Float(tolerance)
+Function CheckPixel_texture_blend_layers_pixels:Void(name:String, p:Int32, r:Int32, g:Int32, b_texture_blend_layers_pixels:Int32, tolerance:Int32)
+	Check name + " red", Float32(Channel_texture_blend_layers_pixels(p, 16)), Float32(r), Float32(tolerance)
+	Check name + " green", Float32(Channel_texture_blend_layers_pixels(p, 8)), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(Channel_texture_blend_layers_pixels(p, 0)), Float32(b_texture_blend_layers_pixels), Float32(tolerance)
 End Function
 
 Function Test_texture_blend_layers_pixels:Void()
 	Section "blitz3d_texture_blend_layers_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_blend_layers_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1778,8 +1778,8 @@ Function Test_texture_blend_layers_pixels:Void()
 	PositionEntity camera_texture_blend_layers_pixels, 0, 0, -3
 	CameraClsColor camera_texture_blend_layers_pixels, 0, 0, 0
 	quad_texture_blend_layers_pixels = CreateMesh()
-	Local s% = CreateSurface(quad_texture_blend_layers_pixels)
-	Local v%
+	Local s:Int32 = CreateSurface(quad_texture_blend_layers_pixels)
+	Local v:Int32
 	v = AddVertex(s, -4, 4, 0, 0, 0)  : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, 4, 0, 1, 0)   : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, -4, 0, 1, 1)  : VertexNormal s, v, 0, 0, -1
@@ -1803,19 +1803,19 @@ Function Test_texture_blend_layers_pixels:Void()
 	EntityTexture quad_texture_blend_layers_pixels, a_texture_blend_layers_pixels, 0, 0
 	EntityTexture quad_texture_blend_layers_pixels, b_texture_blend_layers_pixels, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, c_texture_blend_layers_pixels, 0, 2
-	Local skipped% = Center_texture_blend_layers_pixels()
+	Local skipped:Int32 = Center_texture_blend_layers_pixels()
 	EntityTexture quad_texture_blend_layers_pixels, a_texture_blend_layers_pixels, 0, 0
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 2
 	EntityTexture quad_texture_blend_layers_pixels, c_texture_blend_layers_pixels, 0, 1
-	Local without% = Center_texture_blend_layers_pixels()
+	Local without:Int32 = Center_texture_blend_layers_pixels()
 	CheckPixel_texture_blend_layers_pixels "blend 0 layer is left out", skipped, Channel_texture_blend_layers_pixels(without, 16), Channel_texture_blend_layers_pixels(without, 8), Channel_texture_blend_layers_pixels(without, 0), 2
 	; And it is not the same as when the layer in the middle counted.
 	TextureBlend b_texture_blend_layers_pixels, 2
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, b_texture_blend_layers_pixels, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, c_texture_blend_layers_pixels, 0, 2
-	Local counted% = Center_texture_blend_layers_pixels()
+	Local counted:Int32 = Center_texture_blend_layers_pixels()
 	CheckTrue "blend 2 layer counts", Abs(Channel_texture_blend_layers_pixels(counted, 16) - Channel_texture_blend_layers_pixels(without, 16)) > 8
 
 	; The base layer being empty or TextureBlend 0 makes the next one the first stage, which blends with the color of the entity.
@@ -1825,10 +1825,10 @@ Function Test_texture_blend_layers_pixels:Void()
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 2
 	EntityTexture quad_texture_blend_layers_pixels, c_texture_blend_layers_pixels, 0, 0
 	EntityColor quad_texture_blend_layers_pixels, 100, 100, 100
-	Local base% = Center_texture_blend_layers_pixels()
+	Local base:Int32 = Center_texture_blend_layers_pixels()
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 0
 	EntityTexture quad_texture_blend_layers_pixels, c_texture_blend_layers_pixels, 0, 1
-	Local shifted% = Center_texture_blend_layers_pixels()
+	Local shifted:Int32 = Center_texture_blend_layers_pixels()
 	CheckPixel_texture_blend_layers_pixels "empty base layer", shifted, Channel_texture_blend_layers_pixels(base, 16), Channel_texture_blend_layers_pixels(base, 8), Channel_texture_blend_layers_pixels(base, 0), 2
 	TextureBlend a_texture_blend_layers_pixels, 0
 	EntityTexture quad_texture_blend_layers_pixels, a_texture_blend_layers_pixels, 0, 0
@@ -1842,15 +1842,15 @@ Function Test_texture_blend_layers_pixels:Void()
 	EntityTexture quad_texture_blend_layers_pixels, a_texture_blend_layers_pixels, 0, 0
 	EntityTexture quad_texture_blend_layers_pixels, b_texture_blend_layers_pixels, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 2
-	Local dotted% = Center_texture_blend_layers_pixels()
-	Local d# = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
+	Local dotted:Int32 = Center_texture_blend_layers_pixels()
+	Local d:Float32 = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
 	If d < 0.0 Then d = 0.0
 	If d > 1.0 Then d = 1.0
-	Local level% = Int(d * 255.0 + 0.5)
+	Local level:Int32 = Int32(d * 255.0 + 0.5)
 	CheckPixel_texture_blend_layers_pixels "dot3 second layer", dotted, level, level, level, 3
 
 	; The colors of the vertices count once, in the first stage: a later layer does not multiply them in again, whatever its TextureBlend.
-	Local vertex%
+	Local vertex:Int32
 	For vertex = 0 To 3
 		VertexColor s, vertex, 200, 100, 50
 	Next
@@ -1858,18 +1858,18 @@ Function Test_texture_blend_layers_pixels:Void()
 	TextureBlend a_texture_blend_layers_pixels, 2
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 1
 	EntityTexture quad_texture_blend_layers_pixels, 0, 0, 0
-	Local white% = Flat_texture_blend_layers_pixels(255, 255, 255)
+	Local white:Int32 = Flat_texture_blend_layers_pixels(255, 255, 255)
 	TextureBlend white, 2
 	EntityTexture quad_texture_blend_layers_pixels, white, 0, 0
 	TextureBlend b_texture_blend_layers_pixels, 4
 	EntityTexture quad_texture_blend_layers_pixels, b_texture_blend_layers_pixels, 0, 1
 	dotted = Center_texture_blend_layers_pixels()
-	d# = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
+	d = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
 	If d < 0.0 Then d = 0.0
-	level = Int(d * 255.0 + 0.5)
+	level = Int32(d * 255.0 + 0.5)
 	CheckPixel_texture_blend_layers_pixels "dot3 second layer with vertex colors", dotted, level, level, level, 3
 	TextureBlend b_texture_blend_layers_pixels, 2
-	Local shown% = Center_texture_blend_layers_pixels()
+	Local shown:Int32 = Center_texture_blend_layers_pixels()
 	CheckPixel_texture_blend_layers_pixels "multiply second layer with vertex colors", shown, 200 * 180 / 255, 100 * 90 / 255, 50 * 140 / 255, 3
 End Function
 
@@ -1877,18 +1877,18 @@ End Function
 ; TextureBlend 0 to 5 of the first texture, with and without an alpha channel and vertex colors, against pixels read from the
 ; original Blitz3D 1.118 (Direct3D 7 through Wine) with tests/lighting_compare/texblend.bb. Every channel has to be within 8 levels.
 ; Skipped without a window.
-Global camera_texture_blend_original_pixels%
-Global quad_texture_blend_original_pixels%
-Global tex_texture_blend_original_pixels%
-Global light_texture_blend_original_pixels%
-Function CheckRow_texture_blend_original_pixels:Void(name$, r1%, g1%, b1%, r2%, g2%, b2%, r3%, g3%, b3%, r4%, g4%, b4%, r5%, g5%, b5%, r6%, g6%, b6%)
+Global camera_texture_blend_original_pixels:Int32
+Global quad_texture_blend_original_pixels:Int32
+Global tex_texture_blend_original_pixels:Int32
+Global light_texture_blend_original_pixels:Int32
+Function CheckRow_texture_blend_original_pixels:Void(name:String, r1:Int32, g1:Int32, b1:Int32, r2:Int32, g2:Int32, b2:Int32, r3:Int32, g3:Int32, b3:Int32, r4:Int32, g4:Int32, b4:Int32, r5:Int32, g5:Int32, b5:Int32, r6:Int32, g6:Int32, b6:Int32)
 	RenderWorld
-	Local x%
-	Local i%
-	Local p%
-	Local wr%
-	Local wg%
-	Local wb%
+	Local x:Int32
+	Local i:Int32
+	Local p:Int32
+	Local wr:Int32
+	Local wg:Int32
+	Local wb:Int32
 	For i = 0 To 5
 		x = 34 + i * 18
 		p = ReadPixel(x, 60, BackBuffer())
@@ -1900,16 +1900,16 @@ Function CheckRow_texture_blend_original_pixels:Void(name$, r1%, g1%, b1%, r2%, 
 			Case 4 : wr = r5 : wg = g5 : wb = b5
 			Case 5 : wr = r6 : wg = g6 : wb = b6
 		End Select
-		Check name$ + " red at " + x, (p Shr 16) And 255, wr, 8
-		Check name$ + " green at " + x, (p Shr 8) And 255, wg, 8
-		Check name$ + " blue at " + x, p And 255, wb, 8
+		Check name + " red at " + x, (p Shr 16) And 255, wr, 8
+		Check name + " green at " + x, (p Shr 8) And 255, wg, 8
+		Check name + " blue at " + x, p And 255, wb, 8
 	Next
 End Function
-Global tex2_texture_blend_original_pixels%
+Global tex2_texture_blend_original_pixels:Int32
 
 Function Test_texture_blend_original_pixels:Void()
 	Section "blitz3d_texture_blend_original_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_blend_original_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -1922,10 +1922,10 @@ Function Test_texture_blend_original_pixels:Void()
 	CameraRange camera_texture_blend_original_pixels, 0.1, 100
 
 	quad_texture_blend_original_pixels = CreateMesh()
-	Local s% = CreateSurface(quad_texture_blend_original_pixels)
-	Local iy%
-	Local ix%
-	Local v%
+	Local s:Int32 = CreateSurface(quad_texture_blend_original_pixels)
+	Local iy:Int32
+	Local ix:Int32
+	Local v:Int32
 	For iy = 0 To 8
 	For ix = 0 To 16
 		v = AddVertex(s, -3 + ix * 6.0 / 16, 1.5 - iy * 3.0 / 8, ix * 0.5, ix / 16.0, iy / 8.0)
@@ -1933,7 +1933,7 @@ Function Test_texture_blend_original_pixels:Void()
 		VertexColor s, v, 255 - ix * 12, 60 + iy * 12, 128 + ix * 4 - iy * 4, 1.0 - ix / 40.0
 	Next
 	Next
-	Local a%
+	Local a:Int32
 	For iy = 0 To 7
 	For ix = 0 To 15
 		a = iy * 17 + ix
@@ -1944,8 +1944,8 @@ Function Test_texture_blend_original_pixels:Void()
 
 	tex_texture_blend_original_pixels = CreateTexture(32, 32, 3 + 4096)
 	SetBuffer TextureBuffer(tex_texture_blend_original_pixels)
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 31
 	For x = 0 To 31
 		WritePixel x, y, ((100 + x * 4) Shl 24) Or ((50 + x * 6) Shl 16) Or ((200 - y * 5) Shl 8) Or (80 + y * 5)
@@ -2095,20 +2095,20 @@ End Function
 ; this is skipped without one: LoadTexture flag 2048 (sRGB) and CreateTexture/LoadTexture flag 4096 (render target).
 ; A file with a grey of 128 is shown fullbright on a cube: the bytes of the file are sRGB, so with flag 2048 the texture
 ; holds linear values, 55 for this grey, while ReadPixel on the texture still returns the bytes of the file.
-Function R_texture_flags_pixels%(x%, y%)
+Function R_texture_flags_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Global camera_texture_flags_pixels%
-Global cube_texture_flags_pixels%
-Function Show_texture_flags_pixels:Void(texture%)
+Global camera_texture_flags_pixels:Int32
+Global cube_texture_flags_pixels:Int32
+Function Show_texture_flags_pixels:Void(texture:Int32)
 	EntityTexture cube_texture_flags_pixels, texture
 	RenderWorld
 End Function
-Global plain_buffer_texture_flags_pixels%
+Global plain_buffer_texture_flags_pixels:Int32
 
 Function Test_texture_flags_pixels:Void()
 	Section "blitz3d_texture_flags_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_flags_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2127,7 +2127,7 @@ Function Test_texture_flags_pixels:Void()
 
 
 	; Render target: only rendering the world into a texture needs flag 4096, drawing and reading and writing its pixels do not.
-	Local plain% = CreateTexture(4, 4, 1)
+	Local plain:Int32 = CreateTexture(4, 4, 1)
 	plain_buffer_texture_flags_pixels = TextureBuffer(plain)
 	CheckTrue "A texture without flag 4096 has a buffer", plain_buffer_texture_flags_pixels <> 0
 	LockBuffer plain_buffer_texture_flags_pixels
@@ -2150,7 +2150,7 @@ Function Test_texture_flags_pixels:Void()
 	Show_texture_flags_pixels plain
 	Check "A texture drawn to without flag 4096 is shown", R_texture_flags_pixels(80, 60), 250, 3
 
-	Local target% = CreateTexture(4, 4, 1 + 4096)
+	Local target:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(target)
 	ClsColor 200, 100, 50
 	Cls
@@ -2160,7 +2160,7 @@ Function Test_texture_flags_pixels:Void()
 	Check "A render target is shown", R_texture_flags_pixels(80, 60), 200, 3
 
 	; sRGB: the file is made with a grey of 128.
-	Local grey% = CreateTexture(4, 4, 1 + 4096)
+	Local grey:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(grey)
 	ClsColor 128, 128, 128
 	Cls
@@ -2171,14 +2171,14 @@ Function Test_texture_flags_pixels:Void()
 	Show_texture_flags_pixels plain
 	Check "Without flag 2048 the grey is shown as it is", R_texture_flags_pixels(80, 60), 128, 3
 
-	Local srgb% = LoadTexture("suite_srgb.bmp", 1 + 2048)
+	Local srgb:Int32 = LoadTexture("suite_srgb.bmp", 1 + 2048)
 	CheckTrue "LoadTexture with flag 2048", srgb <> 0
 	Show_texture_flags_pixels srgb
 	Check "With flag 2048 the grey is linear", R_texture_flags_pixels(80, 60), 55, 3
 	Check "ReadPixel on an sRGB texture returns the bytes of the file", ReadPixel(1, 1, TextureBuffer(srgb)) And $FF, 128
 
 	; An sRGB texture that can be drawn to keeps the bytes that are written, which are converted when it is sampled.
-	Local both% = LoadTexture("suite_srgb.bmp", 1 + 2048 + 4096)
+	Local both:Int32 = LoadTexture("suite_srgb.bmp", 1 + 2048 + 4096)
 	SetBuffer TextureBuffer(both)
 	ClsColor 255, 255, 255
 	Cls
@@ -2190,13 +2190,13 @@ Function Test_texture_flags_pixels:Void()
 	Check "An sRGB render target is converted when it is sampled", R_texture_flags_pixels(80, 60), 128, 3
 
 	; 255 and 0 do not change.
-	Local white% = CreateTexture(4, 4, 1 + 4096)
+	Local white:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(white)
 	ClsColor 255, 255, 255
 	Cls
 	SaveBuffer TextureBuffer(white), "suite_srgb_white.bmp"
 	SetBuffer BackBuffer()
-	Local whites% = LoadTexture("suite_srgb_white.bmp", 1 + 2048)
+	Local whites:Int32 = LoadTexture("suite_srgb_white.bmp", 1 + 2048)
 	Show_texture_flags_pixels whites
 	Check "White stays white", R_texture_flags_pixels(80, 60), 255, 1
 
@@ -2209,17 +2209,17 @@ End Function
 ; kept as 10 bits per channel when the texture has no partial alpha. A gray ramp that rises by a bit more than a third of a step of
 ; 8 bits per texel is shown at a quarter of its size with mip maps, which for 10 bits are made on the CPU from the 16 bits. The
 ; pictures also have to keep their colors and their mask, and still show after their pixels were read.
-Global camera_texture_formats_pixels%
-Global quad_texture_formats_pixels%
-Function RampError#(texture%)
+Global camera_texture_formats_pixels:Int32
+Global quad_texture_formats_pixels:Int32
+Function RampError:Float32(texture:Int32)
 	EntityTexture quad_texture_formats_pixels, texture
 	RenderWorld
-	Local worst# = 0
-	Local x%
-	Local want#
-	Local got%
+	Local worst:Float32 = 0
+	Local x:Int32
+	Local want:Float32
+	Local got:Int32
 	For x = 1 To 14
-		want# = (4.0 * x + 1.5) * 100.0 / 257.0
+		want = (4.0 * x + 1.5) * 100.0 / 257.0
 		got = ReadPixel(x, 4, BackBuffer()) And 255
 		If Abs(got - want) > worst Then worst = Abs(got - want)
 	Next
@@ -2228,7 +2228,7 @@ End Function
 
 Function Test_texture_formats_pixels:Void()
 	Section "blitz3d_texture_formats_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_formats_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2240,7 +2240,7 @@ Function Test_texture_formats_pixels:Void()
 	CameraClsColor camera_texture_formats_pixels, 0, 0, 0
 	PositionEntity camera_texture_formats_pixels, 0, 0, -1
 	quad_texture_formats_pixels = CreateMesh()
-	Local s% = CreateSurface(quad_texture_formats_pixels)
+	Local s:Int32 = CreateSurface(quad_texture_formats_pixels)
 	AddVertex s, -1, -1, 0, 0, 1
 	AddVertex s, -1, 1, 0, 0, 0
 	AddVertex s, 1, 1, 0, 1, 0
@@ -2255,13 +2255,13 @@ Function Test_texture_formats_pixels:Void()
 	; by 100 out of 65535 each. The picture is not more exact on every driver (llvmpipe filters 10 bits with less precision than 8),
 	; so this only asks for a pixel of tolerance, like the picture that was rounded to 8 bits is held to.
 
-	Local wide% = LoadTexture("images/gradient16.png", 1 + 8)
-	Local narrow% = LoadTexture("images/gradient8.png", 1 + 8)
+	Local wide:Int32 = LoadTexture("images/gradient16.png", 1 + 8)
+	Local narrow:Int32 = LoadTexture("images/gradient8.png", 1 + 8)
 	Check "The 16 bit ramp is as wide as the file", TextureWidth(wide), 64
 	Check "The 8 bit ramp is as wide as the file", TextureWidth(narrow), 64
 
-	Local error10# = RampError(wide)
-	Local error8# = RampError(narrow)
+	Local error10:Float32 = RampError(wide)
+	Local error8:Float32 = RampError(narrow)
 	; The 8 bit ramp is rounded once in the file and again in each of the two mip levels the GPU makes from it, and the picture once
 	; more: lavapipe 26 (Windows tests) is 2.04 off at worst, as each of those can be half a step.
 	CheckTrue "The 8 bit ramp follows the exact average within two pixels and a half (" + error8 + ")", error8 < 2.5
@@ -2270,13 +2270,13 @@ Function Test_texture_formats_pixels:Void()
 	; Reading it gives the colors of the file, and turns it into pixels of 8 bits without changing what it shows.
 	Check "The ramp is gray in the texture buffer", ReadPixel(50, 1, TextureBuffer(wide)) And $FFFFFF, 19 * $010101, 0
 	Check "The alpha of a texture without alpha is 255", (ReadPixel(50, 1, TextureBuffer(wide)) Shr 24) And 255, 255
-	Local error10b# = RampError(wide)
+	Local error10b:Float32 = RampError(wide)
 	; Read, the texture holds 8 bits, so it is held to what the 8 bit ramp is.
 	CheckTrue "The ramp still shows after the texture was read (" + error10b + ")", error10b < 2.5
 
 	; Mask: black is not there, and the colors are the ones of the file.
-	Local masked% = LoadTexture("images/mask16.png", 1 + 2 + 4)
-	Local buf% = TextureBuffer(masked)
+	Local masked:Int32 = LoadTexture("images/mask16.png", 1 + 2 + 4)
+	Local buf:Int32 = TextureBuffer(masked)
 	Check "Black is see-through with a mask", (ReadPixel(0, 0, buf) Shr 24) And 255, 0
 	Check "Colors are solid with a mask", (ReadPixel(1, 0, buf) Shr 24) And 255, 255
 	Check "Almost black is solid with a mask", (ReadPixel(2, 0, buf) Shr 24) And 255, 255
@@ -2286,7 +2286,7 @@ Function Test_texture_formats_pixels:Void()
 	Check "White stays white", ReadPixel(3, 0, buf) And $FFFFFF, $FFFFFF, 0
 
 	; With alpha it keeps the 8 bits of alpha, so this is the plain path.
-	Local plain% = LoadTexture("images/mask16.png", 1 + 2)
+	Local plain:Int32 = LoadTexture("images/mask16.png", 1 + 2)
 	Check "Colors of a texture with alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 16) And 255, 233.5, 1
 
 	Print "blitz3d_texture_formats_pixels: " + suite_checks + " checks passed."
@@ -2295,32 +2295,32 @@ End Function
 ; --- texture_layers_mipmaps_pixels ---
 ; Texture layers that have mipmaps and were drawn to with the drawing commands: the layers after the first need their smaller levels as
 ; much as the first texture does. The quad repeats the textures many times, so that the smaller levels are sampled. Skipped without a window.
-Global camera_texture_layers_mipmaps_pixels%
-Global quad_texture_layers_mipmaps_pixels%
-Function Flat_texture_layers_mipmaps_pixels%(r%, g%, b_texture_layers_mipmaps_pixels%)
-	Local t% = CreateTexture(32, 32, 1 + 8 + 4096)
+Global camera_texture_layers_mipmaps_pixels:Int32
+Global quad_texture_layers_mipmaps_pixels:Int32
+Function Flat_texture_layers_mipmaps_pixels:Int32(r:Int32, g:Int32, b_texture_layers_mipmaps_pixels:Int32)
+	Local t:Int32 = CreateTexture(32, 32, 1 + 8 + 4096)
 	SetBuffer TextureBuffer(t)
 	Color r, g, b_texture_layers_mipmaps_pixels
 	Rect 0, 0, 32, 32, 1
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Function Center_texture_layers_mipmaps_pixels%()
+Function Center_texture_layers_mipmaps_pixels:Int32()
 	RenderWorld
 	Return ReadPixel(80, 60, BackBuffer()) And $FFFFFF
 End Function
-Function CheckPixel_texture_layers_mipmaps_pixels:Void(name$, p%, r%, g%, b_texture_layers_mipmaps_pixels%, tolerance%)
-	Check name + " red", Float((p Shr 16) And 255), Float(r), Float(tolerance)
-	Check name + " green", Float((p Shr 8) And 255), Float(g), Float(tolerance)
-	Check name + " blue", Float(p And 255), Float(b_texture_layers_mipmaps_pixels), Float(tolerance)
+Function CheckPixel_texture_layers_mipmaps_pixels:Void(name:String, p:Int32, r:Int32, g:Int32, b_texture_layers_mipmaps_pixels:Int32, tolerance:Int32)
+	Check name + " red", Float32((p Shr 16) And 255), Float32(r), Float32(tolerance)
+	Check name + " green", Float32((p Shr 8) And 255), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(p And 255), Float32(b_texture_layers_mipmaps_pixels), Float32(tolerance)
 End Function
-Global a_texture_layers_mipmaps_pixels%
-Global b_texture_layers_mipmaps_pixels%
-Global c_texture_layers_mipmaps_pixels%
+Global a_texture_layers_mipmaps_pixels:Int32
+Global b_texture_layers_mipmaps_pixels:Int32
+Global c_texture_layers_mipmaps_pixels:Int32
 
 Function Test_texture_layers_mipmaps_pixels:Void()
 	Section "blitz3d_texture_layers_mipmaps_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_layers_mipmaps_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2331,8 +2331,8 @@ Function Test_texture_layers_mipmaps_pixels:Void()
 	PositionEntity camera_texture_layers_mipmaps_pixels, 0, 0, -3
 	CameraClsColor camera_texture_layers_mipmaps_pixels, 0, 0, 0
 	quad_texture_layers_mipmaps_pixels = CreateMesh()
-	Local s% = CreateSurface(quad_texture_layers_mipmaps_pixels)
-	Local v%
+	Local s:Int32 = CreateSurface(quad_texture_layers_mipmaps_pixels)
+	Local v:Int32
 	v = AddVertex(s, -4, 4, 0, 0, 0)    : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, 4, 0, 32, 0)    : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, -4, 0, 32, 32)  : VertexNormal s, v, 0, 0, -1
@@ -2371,18 +2371,18 @@ End Function
 ; --- texture_layers_shader_pixels ---
 ; The texture layers of an entity are blended by the fragment shader, in one draw: every TextureBlend on a layer after the first, more than
 ; two layers in a row, a layer with its own coordinates and on something that is see-through. Skipped without a window.
-Global camera_texture_layers_shader_pixels%
-Global quad_texture_layers_shader_pixels%
-Function Flat_texture_layers_shader_pixels%(r%, g%, b_texture_layers_shader_pixels%)
-	Local t% = CreateTexture(4, 4, 1 + 4096)
+Global camera_texture_layers_shader_pixels:Int32
+Global quad_texture_layers_shader_pixels:Int32
+Function Flat_texture_layers_shader_pixels:Int32(r:Int32, g:Int32, b_texture_layers_shader_pixels:Int32)
+	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
 	Color r, g, b_texture_layers_shader_pixels
 	Rect 0, 0, 4, 4, 1
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Function Halves%()
-	Local t% = CreateTexture(4, 4, 1 + 4096)
+Function Halves:Int32()
+	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
 	Color 255, 0, 0
 	Rect 0, 0, 2, 4, 1
@@ -2391,30 +2391,30 @@ Function Halves%()
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Global a_texture_layers_shader_pixels%
-Global b_texture_layers_shader_pixels%
-Global c_texture_layers_shader_pixels%
-Function Center_texture_layers_shader_pixels%()
+Global a_texture_layers_shader_pixels:Int32
+Global b_texture_layers_shader_pixels:Int32
+Global c_texture_layers_shader_pixels:Int32
+Function Center_texture_layers_shader_pixels:Int32()
 	RenderWorld
 	Return ReadPixel(80, 60, BackBuffer()) And $FFFFFF
 End Function
-Function Channel_texture_layers_shader_pixels%(p%, shift%)
+Function Channel_texture_layers_shader_pixels:Int32(p:Int32, shift:Int32)
 	Return (p Shr shift) And 255
 End Function
-Function CheckPixel_texture_layers_shader_pixels:Void(name$, p%, r%, g%, b_texture_layers_shader_pixels%, tolerance%)
-	Check name + " red", Float(Channel_texture_layers_shader_pixels(p, 16)), Float(r), Float(tolerance)
-	Check name + " green", Float(Channel_texture_layers_shader_pixels(p, 8)), Float(g), Float(tolerance)
-	Check name + " blue", Float(Channel_texture_layers_shader_pixels(p, 0)), Float(b_texture_layers_shader_pixels), Float(tolerance)
+Function CheckPixel_texture_layers_shader_pixels:Void(name:String, p:Int32, r:Int32, g:Int32, b_texture_layers_shader_pixels:Int32, tolerance:Int32)
+	Check name + " red", Float32(Channel_texture_layers_shader_pixels(p, 16)), Float32(r), Float32(tolerance)
+	Check name + " green", Float32(Channel_texture_layers_shader_pixels(p, 8)), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(Channel_texture_layers_shader_pixels(p, 0)), Float32(b_texture_layers_shader_pixels), Float32(tolerance)
 End Function
-Function Clamp255%(x#)
+Function Clamp255:Int32(x:Float32)
 	If x < 0 Then x = 0
 	If x > 255 Then x = 255
-	Return Int(x + 0.5)
+	Return Int32(x + 0.5)
 End Function
 
 Function Test_texture_layers_shader_pixels:Void()
 	Section "blitz3d_texture_layers_shader_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_layers_shader_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2425,8 +2425,8 @@ Function Test_texture_layers_shader_pixels:Void()
 	PositionEntity camera_texture_layers_shader_pixels, 0, 0, -3
 	CameraClsColor camera_texture_layers_shader_pixels, 0, 0, 0
 	quad_texture_layers_shader_pixels = CreateMesh()
-	Local s% = CreateSurface(quad_texture_layers_shader_pixels)
-	Local v%
+	Local s:Int32 = CreateSurface(quad_texture_layers_shader_pixels)
+	Local v:Int32
 	v = AddVertex(s, -4, 4, 0, 0, 0)  : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, 4, 0, 1, 0)   : VertexNormal s, v, 0, 0, -1
 	v = AddVertex(s, 4, -4, 0, 1, 1)  : VertexNormal s, v, 0, 0, -1
@@ -2475,7 +2475,7 @@ Function Test_texture_layers_shader_pixels:Void()
 	CheckPixel_texture_layers_shader_pixels "three layers", Center_texture_layers_shader_pixels(), Clamp255(200 * 180 / 255.0 + 60), Clamp255(100 * 90 / 255.0 + 120), Clamp255(50 * 140 / 255.0 + 30), 2
 
 	; Four layers: ... then multiplied by the fourth.
-	Local d% = Flat_texture_layers_shader_pixels(128, 255, 64)
+	Local d:Int32 = Flat_texture_layers_shader_pixels(128, 255, 64)
 	TextureBlend d, 2
 	EntityTexture quad_texture_layers_shader_pixels, d, 0, 3
 	CheckPixel_texture_layers_shader_pixels "four layers", Center_texture_layers_shader_pixels(), Clamp255((200 * 180 / 255.0 + 60) * 128 / 255.0), Clamp255((100 * 90 / 255.0 + 120) * 255 / 255.0), Clamp255((50 * 140 / 255.0 + 30) * 64 / 255.0), 2
@@ -2485,7 +2485,7 @@ Function Test_texture_layers_shader_pixels:Void()
 	; A layer has coordinates of its own: scaled by 2 the middle of the quad is in the left half of the texture (red). PositionTexture moves the
 	; picture like the original, which takes the offset from the coordinates: moved right by a quarter the left half (red) reaches the middle,
 	; moved left by a quarter the right half (green) does.
-	Local h% = Halves()
+	Local h:Int32 = Halves()
 	TextureBlend h, 2
 	EntityTexture quad_texture_layers_shader_pixels, Flat_texture_layers_shader_pixels(255, 255, 255), 0, 0
 	EntityTexture quad_texture_layers_shader_pixels, h, 0, 1
@@ -2504,8 +2504,8 @@ Function Test_texture_layers_shader_pixels:Void()
 	EntityTexture quad_texture_layers_shader_pixels, b_texture_layers_shader_pixels, 0, 1
 	EntityTexture quad_texture_layers_shader_pixels, 0, 0, 2
 	EntityAlpha quad_texture_layers_shader_pixels, 0.5
-	Local shown% = Center_texture_layers_shader_pixels()
-	CheckPixel_texture_layers_shader_pixels "layers on something see-through", shown, Int(200 * 180 / 255.0 * 0.5), Int(100 * 90 / 255.0 * 0.5), Int(50 * 140 / 255.0 * 0.5), 3
+	Local shown:Int32 = Center_texture_layers_shader_pixels()
+	CheckPixel_texture_layers_shader_pixels "layers on something see-through", shown, Int32(200 * 180 / 255.0 * 0.5), Int32(100 * 90 / 255.0 * 0.5), Int32(50 * 140 / 255.0 * 0.5), 3
 	EntityAlpha quad_texture_layers_shader_pixels, 1.0
 End Function
 
@@ -2513,22 +2513,22 @@ End Function
 ; Needs a window and a GPU, and is skipped without one: the mip levels of a texture have buffers of their own (TextureBuffer with a
 ; level), which the pixel commands read and write, 2D draws on, a camera renders into and CopyRect copies from. A level that the
 ; program wrote itself is kept when the levels are made again, and the ones below it are made from it.
-Function Red_texture_levels_pixels%(argb%)
+Function Red_texture_levels_pixels:Int32(argb:Int32)
 	Return (argb Shr 16) And 255
 End Function
-Function Green%(argb%)
+Function Green:Int32(argb:Int32)
 	Return (argb Shr 8) And 255
 End Function
-Function Blue_texture_levels_pixels%(argb%)
+Function Blue_texture_levels_pixels:Int32(argb:Int32)
 	Return argb And 255
 End Function
-Function CheckColor:Void(name$, buffer%, x%, y%, red_texture_levels_pixels%, green%, blue_texture_levels_pixels%)
-	Local argb% = ReadPixel(x, y, buffer)
+Function CheckColor:Void(name:String, buffer:Int32, x:Int32, y:Int32, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
+	Local argb:Int32 = ReadPixel(x, y, buffer)
 	Check name + " red", Red_texture_levels_pixels(argb), red_texture_levels_pixels, 4
 	Check name + " green", Green(argb), green, 4
 	Check name + " blue", Blue_texture_levels_pixels(argb), blue_texture_levels_pixels, 4
 End Function
-Function Fill:Void(buffer%, red_texture_levels_pixels%, green%, blue_texture_levels_pixels%)
+Function Fill:Void(buffer:Int32, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
 	SetBuffer buffer
 	Color red_texture_levels_pixels, green, blue_texture_levels_pixels
 	Rect 0, 0, 4096, 4096, True
@@ -2537,7 +2537,7 @@ End Function
 
 Function Test_texture_levels_pixels:Void()
 	Section "blitz3d_texture_levels_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_levels_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2551,7 +2551,7 @@ Function Test_texture_levels_pixels:Void()
 
 
 	; How many levels there are, and their sizes.
-	Local tex% = CreateTexture(64, 32, 1 + 8 + 4096)
+	Local tex:Int32 = CreateTexture(64, 32, 1 + 8 + 4096)
 	Check "A 64x32 texture with mip maps has 7 levels", TextureLevels(tex), 7
 	Check "Level 0 width", TextureWidth(tex, 0), 64
 	Check "Level 0 height", TextureHeight(tex, 0), 32
@@ -2561,7 +2561,7 @@ Function Test_texture_levels_pixels:Void()
 	Check "Level 6 width", TextureWidth(tex, 6), 1
 	Check "Level 6 height stays 1", TextureHeight(tex, 6), 1
 	Check "A level the texture does not have has no width", TextureWidth(tex, 7), 0
-	Local flat% = CreateTexture(16, 16, 1)
+	Local flat:Int32 = CreateTexture(16, 16, 1)
 	Check "Without flag 8 there is one level", TextureLevels(flat), 1
 	Check "Without flag 8 the first level has a buffer", TextureBuffer(flat, 0, 0) <> 0, 1
 	CheckTrue "Level 0 is the buffer of the texture", TextureBuffer(tex, 0, 0) = TextureBuffer(tex)
@@ -2593,18 +2593,18 @@ Function Test_texture_levels_pixels:Void()
 	CheckColor "WritePixel leaves the rest of level 2", TextureBuffer(tex, 0, 2), 2, 1, 0, 255, 0
 	LockBuffer TextureBuffer(tex, 0, 3)
 	WritePixelFast 0, 0, $FFFF00FF, TextureBuffer(tex, 0, 3)
-	Local argb% = ReadPixelFast(0, 0, TextureBuffer(tex, 0, 3))
+	Local argb:Int32 = ReadPixelFast(0, 0, TextureBuffer(tex, 0, 3))
 	UnlockBuffer TextureBuffer(tex, 0, 3)
 	Check "WritePixelFast on level 3, red", Red_texture_levels_pixels(argb), 255, 4
 	Check "WritePixelFast on level 3, blue", Blue_texture_levels_pixels(argb), 255, 4
 	CheckColor "UnlockBuffer wrote level 3", TextureBuffer(tex, 0, 3), 0, 0, 255, 0, 255
 
 	; Sampled: a face of the cube that is as wide as level 2 shows it, one as wide as the texture shows level 0.
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityFX cube, 1
-	Local square% = CreateTexture(64, 64, 1 + 8 + 4096)
+	Local square:Int32 = CreateTexture(64, 64, 1 + 8 + 4096)
 	Fill TextureBuffer(square), 0, 0, 255
 	Fill TextureBuffer(square, 0, 2), 0, 255, 0
 	EntityTexture cube, square
@@ -2616,7 +2616,7 @@ Function Test_texture_levels_pixels:Void()
 	CheckColor "Rendered bigger than level 0", BackBuffer(), 80, 60, 0, 0, 255
 
 	; A camera renders into a level: the first level stays as it was, and the level has the size of the level.
-	Local target% = CreateTexture(64, 64, 1 + 8 + 4096)
+	Local target:Int32 = CreateTexture(64, 64, 1 + 8 + 4096)
 	Fill TextureBuffer(target), 0, 0, 0
 	HideEntity cube
 	CameraClsColor camera, 255, 255, 0
@@ -2640,7 +2640,7 @@ Function Test_texture_levels_pixels:Void()
 	CheckColor "CopyRect into level 2 leaves the rest", TextureBuffer(target, 0, 2), 1, 1, 255, 255, 0
 
 	; The frames of a texture with layers have levels each.
-	Local layered% = CreateTexture(16, 16, 1 + 8 + 4096, 2)
+	Local layered:Int32 = CreateTexture(16, 16, 1 + 8 + 4096, 2)
 	Fill TextureBuffer(layered, 0), 255, 0, 0
 	Fill TextureBuffer(layered, 1), 0, 255, 0
 	Fill TextureBuffer(layered, 1, 1), 0, 0, 255
@@ -2656,24 +2656,24 @@ End Function
 ; tests/lighting_compare/pointflag.bb: a texture of two texels, red and blue, magnified over a cube face. With the flag
 ; the texels stay apart, without it they blend. A sampler set with SetTextureSampler overrides the flag.
 ; Skipped without a window.
-Global camera_texture_point_original_pixels%
-Global cube_texture_point_original_pixels%
-Function Strip%(flags%)
-	Local t% = CreateTexture(2, 1, flags + 4096)
+Global camera_texture_point_original_pixels:Int32
+Global cube_texture_point_original_pixels:Int32
+Function Strip:Int32(flags:Int32)
+	Local t:Int32 = CreateTexture(2, 1, flags + 4096)
 	SetBuffer TextureBuffer(t)
 	WritePixel 0, 0, $FFFF0000
 	WritePixel 1, 0, $FF0000FF
 	SetBuffer BackBuffer()
 	Return t
 End Function
-Function Show_texture_point_original_pixels:Void(t%)
+Function Show_texture_point_original_pixels:Void(t:Int32)
 	EntityTexture cube_texture_point_original_pixels, t
 	PositionEntity cube_texture_point_original_pixels, 0, 0, 3
 	RenderWorld
 End Function
-Function CheckRow_texture_point_original_pixels:Void(name$, r0%, b0%, r1%, b1%, r2%, b2%, r3%, b3%, r4%, b4%, r5%, b5%, r6%, b6%, r7%, b7%, r8%, b8%, r9%, b9%)
-	Local x%, p%, wr%, wb%
-	Local i%
+Function CheckRow_texture_point_original_pixels:Void(name:String, r0:Int32, b0:Int32, r1:Int32, b1:Int32, r2:Int32, b2:Int32, r3:Int32, b3:Int32, r4:Int32, b4:Int32, r5:Int32, b5:Int32, r6:Int32, b6:Int32, r7:Int32, b7:Int32, r8:Int32, b8:Int32, r9:Int32, b9:Int32)
+	Local x:Int32, p:Int32, wr:Int32, wb:Int32
+	Local i:Int32
 	For i = 0 To 9
 		x = 40 + i * 8
 		p = ReadPixel(x, 60, BackBuffer())
@@ -2689,15 +2689,15 @@ Function CheckRow_texture_point_original_pixels:Void(name$, r0%, b0%, r1%, b1%, 
 			Case 8 : wr = r8 : wb = b8
 			Case 9 : wr = r9 : wb = b9
 		End Select
-		Check name$ + " red at " + x, (p Shr 16) And 255, wr, 8
-		Check name$ + " green at " + x, (p Shr 8) And 255, 0, 8
-		Check name$ + " blue at " + x, p And 255, wb, 8
+		Check name + " red at " + x, (p Shr 16) And 255, wr, 8
+		Check name + " green at " + x, (p Shr 8) And 255, 0, 8
+		Check name + " blue at " + x, p And 255, wb, 8
 	Next
 End Function
 
 Function Test_texture_point_original_pixels:Void()
 	Section "blitz3d_texture_point_original_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_point_original_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2729,10 +2729,10 @@ Function Test_texture_point_original_pixels:Void()
 	CheckRow_texture_point_original_pixels "Point with the color flag", 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 255
 
 	; A sampler overrides the flag, and taking it away brings the flag back.
-	Local sampler% = CreateSampler()
+	Local sampler:Int32 = CreateSampler()
 	SetSamplerFilterMin sampler, 1
 	SetSamplerFilterMag sampler, 1
-	Local point% = Strip(1024)
+	Local point:Int32 = Strip(1024)
 	SetTextureSampler point, sampler
 	Show_texture_point_original_pixels point
 	CheckRow_texture_point_original_pixels "Linear sampler on a point texture", 128, 128, 178, 77, 229, 26, 229, 26, 178, 77, 128, 128, 77, 178, 26, 229, 26, 229, 77, 178
@@ -2749,11 +2749,11 @@ End Function
 ; for 8192) the see-through texels have no color. Far away the smaller mip levels average the two: with straight alpha the white of the
 ; see-through texels is part of that average, so the square turns pale (red and blue show over the black background). With premultiplied
 ; alpha a see-through texel adds no color, so the square stays pure green, only half there.
-Function WriteChecker:Void(file$, clear%)
-	Local src% = CreateTexture(64, 64, 1 + 2)
+Function WriteChecker:Void(file:String, clear:Int32)
+	Local src:Int32 = CreateTexture(64, 64, 1 + 2)
 	LockBuffer TextureBuffer(src)
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 63
 		For x = 0 To 63
 			If ((x + y) And 1) = 0 Then
@@ -2765,23 +2765,23 @@ Function WriteChecker:Void(file$, clear%)
 	Next
 	WritePixelFast 2, 0, $80008000, TextureBuffer(src)
 	UnlockBuffer TextureBuffer(src)
-	SaveTexture src, file$
+	SaveTexture src, file
 	FreeTexture src
 End Function
-Global camera_texture_premultiplied_pixels%
-Global square_texture_premultiplied_pixels%
-Global greenest_texture_premultiplied_pixels%, palest_texture_premultiplied_pixels%, drawn_texture_premultiplied_pixels%
+Global camera_texture_premultiplied_pixels:Int32
+Global square_texture_premultiplied_pixels:Int32
+Global greenest_texture_premultiplied_pixels:Int32, palest_texture_premultiplied_pixels:Int32, drawn_texture_premultiplied_pixels:Int32
 Function Measure_texture_premultiplied_pixels:Void()
 	greenest_texture_premultiplied_pixels = 0
 	palest_texture_premultiplied_pixels = 0
 	drawn_texture_premultiplied_pixels = 0
 	LockBuffer BackBuffer()
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To 119
 		For x = 0 To 159
-			Local argb% = ReadPixelFast(x, y)
-			Local r% = (argb Shr 16) And 255, g% = (argb Shr 8) And 255, b% = argb And 255
+			Local argb:Int32 = ReadPixelFast(x, y)
+			Local r:Int32 = (argb Shr 16) And 255, g:Int32 = (argb Shr 8) And 255, b:Int32 = argb And 255
 			If g > 16 Then
 				drawn_texture_premultiplied_pixels = drawn_texture_premultiplied_pixels + 1
 				If g > greenest_texture_premultiplied_pixels Then greenest_texture_premultiplied_pixels = g
@@ -2795,7 +2795,7 @@ End Function
 
 Function Test_texture_premultiplied_pixels:Void()
 	Section "blitz3d_texture_premultiplied_pixels"
-	If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 		Print "blitz3d_texture_premultiplied_pixels: skipped, there is no window."
 		Return
 	EndIf
@@ -2806,23 +2806,23 @@ Function Test_texture_premultiplied_pixels:Void()
 	; Writes the checker with alpha to a PNG, which keeps it. clear is the color of the see-through texels. One texel is half there, with
 	; half its green, as a premultiplied file has it.
 
-	Local straightFile$ = "blitz3d_texture_premultiplied_straight.png"
-	Local premultipliedFile$ = "blitz3d_texture_premultiplied_pixels.png"
-	WriteChecker(straightFile$, $00FFFFFF)
-	WriteChecker(premultipliedFile$, 0)
-	Local straight% = LoadTexture(straightFile$, 1 + 2 + 8)
-	Local premultiplied% = LoadTexture(premultipliedFile$, 1 + 2 + 8 + 8192)
+	Local straightFile:String = "blitz3d_texture_premultiplied_straight.png"
+	Local premultipliedFile:String = "blitz3d_texture_premultiplied_pixels.png"
+	WriteChecker(straightFile, $00FFFFFF)
+	WriteChecker(premultipliedFile, 0)
+	Local straight:Int32 = LoadTexture(straightFile, 1 + 2 + 8)
+	Local premultiplied:Int32 = LoadTexture(premultipliedFile, 1 + 2 + 8 + 8192)
 	; Masked by the alpha of the file (2 + 4) with mip maps keeps the coverage on the CPU, which has to scale the color with the alpha.
-	Local masked% = LoadTexture(premultipliedFile$, 1 + 2 + 4 + 8 + 8192)
-	DeleteFile straightFile$
-	DeleteFile premultipliedFile$
+	Local masked:Int32 = LoadTexture(premultipliedFile, 1 + 2 + 4 + 8 + 8192)
+	DeleteFile straightFile
+	DeleteFile premultipliedFile
 	CheckTrue "The textures load", straight <> 0 And premultiplied <> 0 And masked <> 0
 
 	; The file is used as it is: the pixel commands see its bytes, which loading did not multiply again.
 	LockBuffer TextureBuffer(premultiplied)
 	Check "A see-through texel has no color", ReadPixelFast(1, 0, TextureBuffer(premultiplied)), 0
 	Check "A solid texel keeps its color", ReadPixelFast(0, 0, TextureBuffer(premultiplied)), $FF00FF00
-	Local half% = ReadPixelFast(2, 0, TextureBuffer(premultiplied))
+	Local half:Int32 = ReadPixelFast(2, 0, TextureBuffer(premultiplied))
 	Check "A half texel keeps its alpha", (half Shr 24) And 255, 128
 	Check "A half texel keeps its green, not multiplied again", (half Shr 8) And 255, 128
 	UnlockBuffer TextureBuffer(premultiplied)

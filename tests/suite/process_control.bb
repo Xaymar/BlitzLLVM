@@ -8,26 +8,26 @@
 Include "check.bb"
 Include "<process.bb>"
 
-Local windows% = (GetEnv$("OS") = "Windows_NT")
-Local exit_three$
-Local long$
+Local windows:Int32 = (GetEnv("OS") = "Windows_NT")
+Local exit_three:String
+Local long:String
 If windows
-	exit_three$ = "cmd /c exit 3"
-	long$ = "ping -n 60 127.0.0.1"
+	exit_three = "cmd /c exit 3"
+	long = "ping -n 60 127.0.0.1"
 Else
-	exit_three$ = "sh -c 'exit 3'"
-	long$ = "sleep 60"
+	exit_three = "sh -c 'exit 3'"
+	long = "sleep 60"
 EndIf
 
 ; Started as the parent in the test of BB_PROCESS_TIED below ("parent <flags> <name>"): starts this program again as a
 ; heartbeat with the flags it is given, writes its id and waits to be killed.
-Local rest$
-Local space%
-Local child%
-If Left$(CommandLine$(), 7) = "parent "
-	rest$ = Mid$(CommandLine$(), 8)
+Local rest:String
+Local space:Int32
+Local child:Int32
+If Left(CommandLine(), 7) = "parent "
+	rest = Mid(CommandLine(), 8)
 	space = Instr(rest, " ")
-	child = CreateProcess(Chr(34) + GetEnv$("BLITZLLVM_TEST_PROGRAM") + Chr(34) + " beat " + Mid$(rest, space + 1), Int(Left$(rest, space - 1)))
+	child = CreateProcess(Chr(34) + GetEnv("BLITZLLVM_TEST_PROGRAM") + Chr(34) + " beat " + Mid(rest, space + 1), Int32(Left(rest, space - 1)))
 	Print ProcessID(child)
 	Delay 60000
 	End
@@ -35,11 +35,11 @@ EndIf
 
 ; Started as the heartbeat ("beat <name>"): writes the time to the file of the name until it is ended, for at most
 ; 30 seconds. That it keeps changing shows that it runs, without asking the system.
-Local beat$
-Local start%
-Local file%
-If Left$(CommandLine$(), 5) = "beat "
-	beat$ = Mid$(CommandLine$(), 6)
+Local beat:String
+Local start:Int32
+Local file:Int32
+If Left(CommandLine(), 5) = "beat "
+	beat = Mid(CommandLine(), 6)
 	start = MilliSecs()
 	While MilliSecs() - start < 30000
 		file = WriteFile(beat)
@@ -50,9 +50,9 @@ If Left$(CommandLine$(), 5) = "beat "
 EndIf
 
 ; Closing the stream does not end the program, as before.
-Local output$ = "suite_process_control.txt"
+Local output:String = "suite_process_control.txt"
 DeleteFile output
-Local process%
+Local process:Int32
 If windows
 	process = CreateProcess("cmd /c ping -n 2 127.0.0.1 > nul & echo late> " + output)
 Else
@@ -60,7 +60,7 @@ Else
 EndIf
 CheckTrue "CreateProcess gives a stream", process <> 0
 CloseFile process
-Local i%
+Local i:Int32
 For i = 1 To 400
 	If FileType(output) = 1 And FileSize(output) > 0 Then Exit
 	Delay 25
@@ -101,7 +101,7 @@ CheckTrue "ProcessRunning while it runs", ProcessRunning(process)
 Check "ProcessExitCode while it runs", ProcessExitCode(process), -1
 start = MilliSecs()
 CheckFalse "WaitProcess gives 0 when the time is up", WaitProcess(process, 100)
-Local waited% = MilliSecs() - start
+Local waited:Int32 = MilliSecs() - start
 CheckTrue "WaitProcess waits for the timeout (" + waited + " ms)", waited >= 90
 CheckTrue "WaitProcess does not wait much longer (" + waited + " ms)", waited < 5000
 KillProcess process
@@ -126,7 +126,7 @@ CloseFile process
 If Not windows
 	process = CreateProcess("sh -c 'echo $$'")
 	CheckTrue "WaitProcess for a program that writes its id", WaitProcess(process, 20000)
-	CheckS "ProcessID is what the program says it is", ReadLine$(process), Str(ProcessID(process))
+	CheckS "ProcessID is what the program says it is", ReadLine(process), Str(ProcessID(process))
 	CloseFile process
 EndIf
 
@@ -140,9 +140,9 @@ For i = 1 To 800
 	If ReadAvail(process) >= 2 Then Exit
 	Delay 25
 Next
-Local bank% = CreateBank(100)
+Local bank:Int32 = CreateBank(100)
 start = MilliSecs()
-Local got% = ReadBytes(bank, process, 0, 100)
+Local got:Int32 = ReadBytes(bank, process, 0, 100)
 CheckTrue "ReadBytes gives what is there (" + got + " bytes)", got >= 2 And got < 100
 CheckTrue "ReadBytes does not wait for the rest (" + (MilliSecs() - start) + " ms)", MilliSecs() - start < 1500
 FreeBank bank
@@ -150,8 +150,8 @@ KillProcess process, True
 CloseFile process
 
 ; Waits until the stream has something to read or ends.
-Function WaitForData%(stream%)
-	Local i%
+Function WaitForData:Int32(stream:Int32)
+	Local i:Int32
 	For i = 1 To 800
 		If ReadAvail(stream) > 0 Or Eof(stream) Then Return True
 		Delay 25
@@ -167,9 +167,9 @@ Else
 EndIf
 Check "ReadProcessStream std:err without BB_PROCESS_ERRORS", ReadProcessStream(process, "std:err"), 0
 WaitProcess process, 20000
-Local lines$ = ""
+Local lines:String = ""
 While Not Eof(process)
-	If WaitForData(process) And ReadAvail(process) > 0 Then lines = lines + Trim$(ReadLine$(process)) + "|"
+	If WaitForData(process) And ReadAvail(process) > 0 Then lines = lines + Trim(ReadLine(process)) + "|"
 Wend
 CheckTrue "Output and errors come out of the stream (" + lines + ")", Instr(lines, "out|") > 0 And Instr(lines, "err|") > 0
 CloseFile process
@@ -180,21 +180,21 @@ If windows
 Else
 	process = CreateProcess("sh -c 'echo out; echo err >&2; read x; echo got $x'", BB_PROCESS_ERRORS)
 EndIf
-Local out% = ReadProcessStream(process, "std:out")
-Local err% = ReadProcessStream(process, "STD:Err")
-Local in% = WriteProcessStream(process, "std:in")
+Local out:Int32 = ReadProcessStream(process, "std:out")
+Local err:Int32 = ReadProcessStream(process, "STD:Err")
+Local in:Int32 = WriteProcessStream(process, "std:in")
 CheckTrue "ReadProcessStream std:out gives a stream", out <> 0
 CheckTrue "ReadProcessStream std:err gives a stream", err <> 0
 CheckTrue "WriteProcessStream std:in gives a stream", in <> 0
 CheckTrue "Each call gives a new stream", out <> process And out <> err And ReadProcessStream(process, "std:out") <> out
 CheckTrue "std:out has the output", WaitForData(out)
-CheckS "The output on std:out", Trim$(ReadLine$(out)), "out"
+CheckS "The output on std:out", Trim(ReadLine(out)), "out"
 CheckTrue "std:err has the errors", WaitForData(err)
-CheckS "The errors on std:err", Trim$(ReadLine$(err)), "err"
+CheckS "The errors on std:err", Trim(ReadLine(err)), "err"
 WriteLine in, "hi"
 CloseFile in
 CheckTrue "The program answers on std:out", WaitForData(out)
-CheckS "What was written to std:in", Trim$(ReadLine$(out)), "got hi"
+CheckS "What was written to std:in", Trim(ReadLine(out)), "got hi"
 ; The program's own stream can be closed first; the other streams on its pipes stay open.
 CloseFile process
 For i = 1 To 800
@@ -206,22 +206,22 @@ CloseFile out
 CloseFile err
 
 ; What the heartbeat of the name wrote last, or "" while it can't be read.
-Function Beat$(name$)
+Function Beat:String(name:String)
 	If FileType(name) <> 1 Then Return ""
-	Local file% = ReadFile(name)
+	Local file:Int32 = ReadFile(name)
 	If file = 0 Then Return ""
-	Local line$ = ReadLine$(file)
+	Local line:String = ReadLine(file)
 	CloseFile file
 	Return line
 End Function
 
 ; Whether the heartbeat of the name still runs: what it wrote changes within a while.
-Function Alive%(name$)
-	Local seen$ = ""
-	Local i%
-	Local now$
+Function Alive:Int32(name:String)
+	Local seen:String = ""
+	Local i:Int32
+	Local now:String
 	For i = 1 To 50
-		now$ = Beat(name)
+		now = Beat(name)
 		If seen = "" Then
 			seen = now
 		ElseIf now <> "" And now <> seen
@@ -233,19 +233,19 @@ Function Alive%(name$)
 End Function
 
 ; A tied program ends with its parent, even when the parent is killed; a program that is not tied goes on as before.
-Local program$ = GetEnv$("BLITZLLVM_TEST_PROGRAM")
-Local tied%
-Local flags%
-Local name$
-Local parent%
-Local id%
-Local gone%
-Local cleanup%
+Local program:String = GetEnv("BLITZLLVM_TEST_PROGRAM")
+Local tied:Int32
+Local flags:Int32
+Local name:String
+Local parent:Int32
+Local id:Int32
+Local gone:Int32
+Local cleanup:Int32
 If Len(program) > 0
 	For tied = 0 To 1
 		flags = 0
 		If tied Then flags = BB_PROCESS_TIED
-		name$ = "suite_process_beat_" + tied + ".txt"
+		name = "suite_process_beat_" + tied + ".txt"
 		DeleteFile name
 		parent = CreateProcess(Chr(34) + program + Chr(34) + " parent " + flags + " " + name)
 		CheckTrue "CreateProcess of the parent", parent <> 0
@@ -253,7 +253,7 @@ If Len(program) > 0
 			If ReadAvail(parent) > 0 Or Eof(parent) Then Exit
 			Delay 25
 		Next
-		id = Int(ReadLine$(parent))
+		id = Int32(ReadLine(parent))
 		CheckTrue "The parent started a program (tied " + tied + ")", id > 0
 		For i = 1 To 400
 			If Alive(name) Then Exit

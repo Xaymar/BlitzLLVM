@@ -7,18 +7,18 @@
 ; has to be the picture without them, a half that is set to 1 the picture with them, whatever Dither and AntiAlias say.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_camera_dither_antialias_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 128, H% = 96, HALF% = 64
+Const W:Int32 = 128, H:Int32 = 96, HALF:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 DitherTemporal 0 ; The same noise in every picture, so that pictures can be compared.
 
-Function MakeCamera%(x%)
-	Local c% = CreateCamera()
+Function MakeCamera:Int32(x:Int32)
+	Local c:Int32 = CreateCamera()
 	CameraViewport c, x, 0, HALF, H
 	PositionEntity c, 0, 2, -3
 	RotateEntity c, 25, 0, 0
@@ -30,27 +30,27 @@ Function MakeCamera%(x%)
 	Return c
 End Function
 
-Global left_cam% = MakeCamera(0)
-Global right_cam% = MakeCamera(HALF)
+Global left_cam:Int32 = MakeCamera(0)
+Global right_cam:Int32 = MakeCamera(HALF)
 
 ; A floor that fades into the fog (a gradient for Dither), and a tilted, fullbright triangle in front (hard edges for AntiAlias).
-Global ground% = CreatePlane()
+Global ground:Int32 = CreatePlane()
 EntityFX ground, 1
 EntityColor ground, 40, 40, 40
-Global tri% = CreateMesh()
-Local s% = CreateSurface(tri)
-Local a% = AddVertex(s, -1.5, -0.3, 0)
-Local b% = AddVertex(s, 1.4, 0.4, 0)
-Local c% = AddVertex(s, 0.1, 1.9, 0)
+Global tri:Int32 = CreateMesh()
+Local s:Int32 = CreateSurface(tri)
+Local a:Int32 = AddVertex(s, -1.5, -0.3, 0)
+Local b:Int32 = AddVertex(s, 1.4, 0.4, 0)
+Local c:Int32 = AddVertex(s, 0.1, 1.9, 0)
 AddTriangle s, a, c, b
 EntityFX tri, 1 + 16
 EntityColor tri, 255, 255, 255
 PositionEntity tri, 0, 1, 1
 
-Dim plain%(W, H), with_dither%(W, H), with_aa%(W, H), now%(W, H)
+Dim plain:Int32(W, H), with_dither:Int32(W, H), with_aa:Int32(W, H), now:Int32(W, H)
 
 Function Grab:Void()
-	Local x%, y%
+	Local x:Int32, y:Int32
 	RenderWorld
 	For y = 0 To H - 1
 		For x = 0 To W - 1
@@ -60,8 +60,8 @@ Function Grab:Void()
 End Function
 
 ; Counts the pixels of a side (0 left, 1 right) that differ from the picture of that mode (0 plain, 1 dithered, 2 smoothed).
-Function Differ%(side%, which%)
-	Local x%, y%, n% = 0, want%
+Function Differ:Int32(side:Int32, which:Int32)
+	Local x:Int32, y:Int32, n:Int32 = 0, want:Int32
 	For y = 0 To H - 1
 		For x = side * HALF To side * HALF + HALF - 1
 			Select which
@@ -75,8 +75,8 @@ Function Differ%(side%, which%)
 	Return n
 End Function
 
-Function Keep:Void(which%)
-	Local x%, y%
+Function Keep:Void(which:Int32)
+	Local x:Int32, y:Int32
 	For y = 0 To H - 1
 		For x = 0 To W - 1
 			Select which

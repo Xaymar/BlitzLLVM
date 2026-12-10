@@ -11,38 +11,38 @@
 ; Test events: @N sends what follows to the window of gadget N, pX:Y puts the mouse there.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "plusgui_graphics_untouched_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48, RED% = $FF0000, GREEN% = $00FF00
+Const W:Int32 = 64, H:Int32 = 48, RED:Int32 = $FF0000, GREEN:Int32 = $00FF00
 
 ; The color the window of Graphics showed at a point, from the picture the runtime wrote.
-Function Shown%(x%, y%)
-	Local f% = ReadFile("present.tmp")
+Function Shown:Int32(x:Int32, y:Int32)
+	Local f:Int32 = ReadFile("present.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local skip% = 0
-	Local line%
+	Local skip:Int32 = 0
+	Local line:Int32
 	For line = 1 To 3
-		skip = skip + Len(ReadLine$(f)) + 1
+		skip = skip + Len(ReadLine(f)) + 1
 	Next
 	SeekFile f, skip + (y * W + x) * 3
-	Local r% = ReadByte(f)
-	Local g% = ReadByte(f)
-	Local b% = ReadByte(f)
+	Local r:Int32 = ReadByte(f)
+	Local g:Int32 = ReadByte(f)
+	Local b:Int32 = ReadByte(f)
 	CloseFile f
 	Return (r Shl 16) Or (g Shl 8) Or b
 End Function
 
 ; True when the window of Graphics presented something since the file was deleted.
-Function Presented%()
+Function Presented:Int32()
 	Return FileType("present.tmp") = 1
 End Function
 
 ; Lets the GUI handle everything that came and draw itself again.
 Function Settle:Void()
-	Local i%
+	Local i:Int32
 	For i = 1 To 6
 		WaitEvent(50)
 	Next
@@ -66,8 +66,8 @@ Check "RequestColor without a GUI window, OK pressed", RequestColor(10, 20, 30),
 Check "RequestedGreen", RequestedGreen(), 20
 CheckTrue "The requester shows nothing in the window of Graphics", Not Presented()
 
-Local win% = CreateWindow("GUI", 100, 100, 200, 150, 0, 1)
-Local btn% = CreateButton("Button", 10, 10, 80, 24, win)
+Local win:Int32 = CreateWindow("GUI", 100, 100, 200, 150, 0, 1)
+Local btn:Int32 = CreateButton("Button", 10, 10, 80, 24, win)
 CheckTrue "The GUI window is a window of the computer", QueryObject(win, 1) <> 0
 Settle()
 

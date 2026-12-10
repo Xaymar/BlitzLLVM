@@ -9,18 +9,18 @@
 ; ShaderCacheFolder Graphics EndGraphics ReadDir NextFile.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_shader_cache_folder_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; How many cache entries (.bin files) the folder holds.
-Function Entries%(folder$)
-	Local count% = 0
-	Local dir% = ReadDir(folder)
+Function Entries:Int32(folder:String)
+	Local count:Int32 = 0
+	Local dir:Int32 = ReadDir(folder)
 	If dir = 0 Then Return 0
 	Repeat
-		Local name$ = NextFile$(dir)
+		Local name:String = NextFile(dir)
 		If name = "" Then Exit
 		If Lower(Right(name, 4)) = ".bin" Then count = count + 1
 	Forever
@@ -29,11 +29,11 @@ Function Entries%(folder$)
 End Function
 
 ; Deletes the entries and the folder.
-Function Clear:Void(folder$)
-	Local dir% = ReadDir(folder)
+Function Clear:Void(folder:String)
+	Local dir:Int32 = ReadDir(folder)
 	If dir = 0 Then Return
 	Repeat
-		Local name$ = NextFile$(dir)
+		Local name:String = NextFile(dir)
 		If name = "" Then Exit
 		If FileType(folder + name) = 1 Then DeleteFile folder + name
 	Forever
@@ -41,11 +41,11 @@ Function Clear:Void(folder$)
 	DeleteDir folder
 End Function
 
-Local temp$ = SystemProperty$("tempdir")
+Local temp:String = SystemProperty("tempdir")
 If Right(temp, 1) <> "/" And Right(temp, 1) <> "\" Then temp = temp + "/"
-Local tag$ = "blitzllvm_shader_cache_" + MilliSecs()
-Local absolute$ = temp + tag + "_absolute/"
-Local relative$ = tag + "_relative"
+Local tag:String = "blitzllvm_shader_cache_" + MilliSecs()
+Local absolute:String = temp + tag + "_absolute/"
+Local relative:String = tag + "_relative"
 
 ; An absolute path.
 ShaderCacheFolder absolute
@@ -54,8 +54,8 @@ SetBuffer BackBuffer()
 Cls
 Rect 8, 8, 16, 16
 Flip
-Local renderer$ = SystemProperty$("renderer")
-Local writes% = (renderer <> "opengl")
+Local renderer:String = SystemProperty("renderer")
+Local writes:Int32 = (renderer <> "opengl")
 EndGraphics
 If writes Then
 	CheckTrue "An absolute folder gets the shaders", Entries(absolute) > 0
@@ -65,7 +65,7 @@ EndIf
 
 ; A relative path counts from the current folder at the time of the call. A renderer may keep the shaders it already compiled for the
 ; next Graphics (Direct3D 11 does), so this one opens a depth of 8, whose palette pass the program has not compiled yet.
-Local here$ = CurrentDir$()
+Local here:String = CurrentDir()
 ChangeDir temp
 ShaderCacheFolder relative
 ChangeDir here

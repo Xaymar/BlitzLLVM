@@ -6,7 +6,7 @@
 ; a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_brush_stencil_pixels: skipped, there is no window."
 	End
 EndIf
@@ -14,32 +14,32 @@ EndIf
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Function Blue%(x%, y%)
+Function Blue:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 SetCameraStencil camera, True
 
 ; The mask is a green cube on the left, drawn first without depth; its brush marks its pixels with 1.
-Local mask% = CreateCube()
+Local mask:Int32 = CreateCube()
 EntityFX mask, 1
 EntityColor mask, 0, 255, 0
 EntityOrder mask, 1
 PositionEntity mask, -3, 0, 10
 ScaleEntity mask, 2, 2, 2
-Local marker% = CreateBrush()
+Local marker:Int32 = CreateBrush()
 SetBrushStencil marker, 7, 1, 255, 255, 0, 0, 2
 PaintSurface GetSurface(mask, 1), marker
 EntityColor mask, 0, 255, 0
 
 ; A blue wall over everything, whose brush only lets it through where the stencil is 1.
-Local wall% = CreateCube()
+Local wall:Int32 = CreateCube()
 EntityFX wall, 1
 PositionEntity wall, 0, 0, 20
 ScaleEntity wall, 30, 30, 1
-Local only% = CreateBrush()
+Local only:Int32 = CreateBrush()
 SetBrushStencil only, 2, 1
 PaintSurface GetSurface(wall, 1), only
 EntityColor wall, 0, 0, 255

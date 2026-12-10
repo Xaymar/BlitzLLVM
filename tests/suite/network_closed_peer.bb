@@ -8,13 +8,13 @@
 Include "check.bb"
 
 TCPTimeouts 1000, 1000
-Local port% = 40733
-Local server% = CreateTCPServer(port)
+Local port:Int32 = 40733
+Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
-Local client% = OpenTCPStream("127.0.0.1", port)
+Local client:Int32 = OpenTCPStream("127.0.0.1", port)
 CheckTrue "OpenTCPStream", client <> 0
-Local accepted% = 0
-Local i%
+Local accepted:Int32 = 0
+Local i:Int32
 For i = 1 To 50
 	accepted = AcceptTCPStream(server)
 	If accepted <> 0 Then Exit

@@ -13,8 +13,8 @@ Graphics3D 320, 240, 32, 2
 SetBuffer BackBuffer()
 
 ; A flat grid of 8 x 8 cells (128 triangles) at height y, its corner at x, z.
-Function Grid%(x#, y#, z#, parent% = 0)
-	Local m% = CreateMesh(parent), s% = CreateSurface(m), i%, j%
+Function Grid:Int32(x:Float32, y:Float32, z:Float32, parent:Int32 = 0)
+	Local m:Int32 = CreateMesh(parent), s:Int32 = CreateSurface(m), i:Int32, j:Int32
 	For j = 0 To 8
 		For i = 0 To 8
 			AddVertex s, i, 0, j
@@ -32,13 +32,13 @@ Function Grid%(x#, y#, z#, parent% = 0)
 End Function
 
 ; Straight down at x, z.
-Function Down%(x#, z#)
+Function Down:Int32(x:Float32, z:Float32)
 	Return LinePick(x, 500, z, 0, -1000, 0)
 End Function
 
 ; 40 grids side by side at height 0.
-Dim ground%(40)
-Local i%
+Dim ground:Int32(40)
+Local i:Int32
 For i = 1 To 40
 	ground(i) = Grid((i - 1) * 10, 0, 0)
 Next
@@ -46,19 +46,19 @@ Check "The first grid", Down(4.3, 4.6), ground(1)
 Check "The last grid", Down(394.3, 4.6), ground(40)
 
 ; Reading what was picked between picks changes nothing.
-Local sink# = 0
+Local sink:Float32 = 0
 For i = 1 To 200
-	Local x# = ((i * 37) Mod 40) * 10 + 4.3
-	Local hit% = Down(x, 4.6)
-	If hit <> ground(Int(x / 10) + 1) Then Check "Pick " + i + " after reads", hit, ground(Int(x / 10) + 1)
-	sink# = sink + EntityX(hit) + EntityY(hit, True)
+	Local x:Float32 = ((i * 37) Mod 40) * 10 + 4.3
+	Local hit:Int32 = Down(x, 4.6)
+	If hit <> ground(Int32(x / 10) + 1) Then Check "Pick " + i + " after reads", hit, ground(Int32(x / 10) + 1)
+	sink = sink + EntityX(hit) + EntityY(hit, True)
 Next
 CheckTrue "Reads did not move anything", sink > 0
 
 ; A grid that is the grandchild of a pivot, above where the picks start: only the grandparent is touched, so the pick has to follow it down.
-Local top% = CreatePivot()
-Local middle% = CreatePivot(top)
-Local high% = Grid(0, 0, 20, middle)
+Local top:Int32 = CreatePivot()
+Local middle:Int32 = CreatePivot(top)
+Local high:Int32 = Grid(0, 0, 20, middle)
 PositionEntity top, 0, 1000, 0
 Check "Grandchild far above", Down(4.3, 24.6), 0
 PositionEntity top, 0, 10, 0
@@ -73,7 +73,7 @@ Check "Its height after the parent moved", Down(4.3, 24.6), high
 Check "The new height", PickedY(), 15, 0.01
 
 ; A grid above the ground that is made between picks (past the end of all entities there were), then freed.
-Local over% = Grid(100, 20, 0)
+Local over:Int32 = Grid(100, 20, 0)
 Check "A new grid above the ground", Down(104.3, 4.6), over
 FreeEntity over
 Check "The new grid freed", Down(104.3, 4.6), ground(11)

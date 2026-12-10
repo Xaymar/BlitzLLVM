@@ -8,25 +8,25 @@
 ; window and a GPU, so it is skipped without one. BLITZLLVM_TEST_PRESENT makes the runtime write what it showed to a file.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_dither_deep_present_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48
+Const W:Int32 = 64, H:Int32 = 48
 
 ; How many pixels of the picture that was shown are value + 1, with all the others value (anything else stops the test).
-Function CountShown%(value%)
-	Local f% = ReadFile("present.tmp")
+Function CountShown:Int32(value:Int32)
+	Local f:Int32 = ReadFile("present.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local line%
+	Local line:Int32
 	For line = 1 To 3
-		ReadLine$(f)
+		ReadLine(f)
 	Next
-	Local same% = 0
-	Local other% = 0
-	Local i%
-	Local r%
+	Local same:Int32 = 0
+	Local other:Int32 = 0
+	Local i:Int32
+	Local r:Int32
 	For i = 1 To W * H
 		r = ReadByte(f)
 		ReadByte(f)
@@ -39,9 +39,9 @@ Function CountShown%(value%)
 	Return other
 End Function
 
-Function Fill:Void(gray#)
-	Local y%
-	Local x%
+Function Fill:Void(gray:Float32)
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To H - 1
 		For x = 0 To W - 1
 			WritePixel64 x, y, 0, gray, gray, gray, 1.0
@@ -61,7 +61,7 @@ Check "without Dither the middle is rounded to one neighbor", CountShown(100) = 
 
 Dither True
 Flip 2
-Local other% = CountShown(100)
+Local other:Int32 = CountShown(100)
 Check "with Dither the middle is spread over both neighbors", other > (W * H) / 4 And other < (W * H) * 3 / 4, True
 
 ; A quarter above 100 is a quarter of the pixels at 101.

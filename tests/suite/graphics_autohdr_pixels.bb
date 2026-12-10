@@ -7,24 +7,24 @@
 ; every pixel as 32 bit floats. This needs a window and a GPU, so it is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_autohdr_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 48
+Const W:Int32 = 64, H:Int32 = 48
 
 ; One channel (0 red, 1 green, 2 blue) of the pixel the HDR pass made at a point.
-Function Shown#(x%, y%, channel%)
-	Local f% = ReadFile("hdr_pixels.tmp")
+Function Shown:Float32(x:Int32, y:Int32, channel:Int32)
+	Local f:Int32 = ReadFile("hdr_pixels.tmp")
 	If f = 0 Then RuntimeError "Nothing was presented."
-	Local skip% = 0
-	Local line%
+	Local skip:Int32 = 0
+	Local line:Int32
 	For line = 1 To 2
-		skip = skip + Len(ReadLine$(f)) + 1
+		skip = skip + Len(ReadLine(f)) + 1
 	Next
 	SeekFile f, skip + ((y * W + x) * 3 + channel) * 4
-	Local v# = ReadFloat(f)
+	Local v:Float32 = ReadFloat(f)
 	CloseFile f
 	Return v
 End Function
@@ -36,7 +36,7 @@ Function Show:Void()
 	Flip 2
 End Function
 
-Function Fill:Void(r%, g%, b%)
+Function Fill:Void(r:Int32, g:Int32, b:Int32)
 	Color r, g, b
 	Rect 0, 0, W, H, 1
 End Function
@@ -98,11 +98,11 @@ Show
 
 ; GetGraphicsHDR gives back what is in use.
 SetGraphicsHDR 2, 0.5, 160, 800
-Local m%
-Local lo#
-Local av#
-Local hi#
-GetGraphicsHDR m, lo#, av#, hi#
+Local m:Int32
+Local lo:Float32
+Local av:Float32
+Local hi:Float32
+GetGraphicsHDR m, lo, av, hi
 Check "the mode", m, 2
 Check "the black level", lo, 0.5, 0.001
 Check "the SDR white", av, 160, 0.001

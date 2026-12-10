@@ -5,7 +5,7 @@
 ; In compatibility mode a mirror draws all of the world again over the whole view, like the original: also what is behind
 ; the mirror, and also from behind it (see blitz3d_mirror_camera_pixels for the default).
 ; It needs a window and a GPU, so this is skipped without one.
-Include "check.bb"
+Include "check_compat.bb"
 suite_print_lines = True ; No std:out in compatibility mode (see check.bb).
 
 If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then

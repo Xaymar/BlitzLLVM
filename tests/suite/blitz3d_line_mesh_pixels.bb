@@ -7,23 +7,23 @@
 ; with a custom shader, and two wide lines that share a vertex meet in a miter, or a bevel if the corner is sharp. They need a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_line_mesh_pixels: skipped, there is no window."
 	End
 EndIf
 
-Const W% = 64, H% = 64
+Const W:Int32 = 64, H:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A level line across the view from left to right and a standing one from top to bottom, a bit off the middle, so that each crosses
 ; columns or rows of pixels at their middle.
-Global wires% = CreateMesh()
-Global s% = CreateSurface(wires)
+Global wires:Int32 = CreateMesh()
+Global s:Int32 = CreateSurface(wires)
 AddVertex s, -20, 0.15, 10 : AddVertex s, 20, 0.15, 10
 AddVertex s, -0.15, -20, 10 : AddVertex s, -0.15, 20, 10
 AddLine s, 0, 1
@@ -32,8 +32,8 @@ EntityFX wires, 1
 EntityColor wires, 255, 0, 0
 
 ; The brightest red of the rows (or columns) around one, so that where a line falls between two of them does not matter.
-Function RedAround%(x%, y%, along_x%)
-	Local best% = 0, k%, rgb%, red%
+Function RedAround:Int32(x:Int32, y:Int32, along_x:Int32)
+	Local best:Int32 = 0, k:Int32, rgb:Int32, red:Int32
 	For k = -2 To 2
 		If along_x Then rgb = ReadPixel(x + k, y, BackBuffer()) Else rgb = ReadPixel(x, y + k, BackBuffer())
 		red = (rgb Shr 16) And 255
@@ -49,8 +49,8 @@ Check "Nothing between the lines", (ReadPixel(10, 10, BackBuffer()) Shr 16) And 
 Check "No triangles counted", TrisRendered(), 0
 
 ; See-through lines are drawn over what is behind them.
-Global back% = CreateMesh()
-Global bs% = CreateSurface(back)
+Global back:Int32 = CreateMesh()
+Global bs:Int32 = CreateSurface(back)
 AddVertex bs, -40, -40, 20 : AddVertex bs, 40, -40, 20 : AddVertex bs, 40, 40, 20 : AddVertex bs, -40, 40, 20
 AddTriangle bs, 0, 2, 1 : AddTriangle bs, 0, 3, 2
 EntityFX back, 1
@@ -68,8 +68,8 @@ WireFrame False
 Check "Lines in WireFrame", RedAround(10, H / 2, False), 255, 2
 
 ; How many pixels of a column (x) are red around the middle row: the width of the level line.
-Function RedRows%(x%)
-	Local count% = 0, y%
+Function RedRows:Int32(x:Int32)
+	Local count:Int32 = 0, y:Int32
 	For y = H / 2 - 12 To H / 2 + 12
 		If ((ReadPixel(x, y, BackBuffer()) Shr 16) And 255) > 128 Then count = count + 1
 	Next
@@ -82,7 +82,7 @@ Check "One pixel wide", RedRows(10), 1
 SetEntityLineWidth wires, 7
 RenderWorld
 Check "SetEntityLineWidth 7", RedRows(10), 7, 1
-Local wide_x% = 0, x%
+Local wide_x:Int32 = 0, x:Int32
 For x = W / 2 - 12 To W / 2 + 12
 	If ((ReadPixel(x, 10, BackBuffer()) Shr 16) And 255) > 128 Then wide_x = wide_x + 1
 Next
@@ -93,7 +93,7 @@ RenderWorld
 Check "SetEntityLineWidth 1", RedRows(10), 1
 
 ; The brush of the surface has a width too, which the entity's wins over once it is set.
-Global thick% = CreateBrush()
+Global thick:Int32 = CreateBrush()
 BrushFX thick, 1
 BrushColor thick, 255, 0, 0
 SetBrushLineWidth thick, 5
@@ -107,11 +107,11 @@ Check "The entity's 3 wins", RedRows(10), 3, 1
 SetEntityLineWidth wires, -1
 
 ; A custom shader draws wide lines too.
-Global green% = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(0.0, 1.0, 0.0, 1.0); }")
+Global green:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(0.0, 1.0, 0.0, 1.0); }")
 SetEntityShader wires, green
 RenderWorld
 Check "Wide line with a custom shader", (ReadPixel(10, H / 2, BackBuffer()) Shr 8) And 255, 255, 2
-Local wide_green% = 0, y%
+Local wide_green:Int32 = 0, y:Int32
 For y = H / 2 - 12 To H / 2 + 12
 	If ((ReadPixel(10, y, BackBuffer()) Shr 8) And 255) > 128 Then wide_green = wide_green + 1
 Next
@@ -120,8 +120,8 @@ Check "As wide as the brush says", wide_green, 5, 1
 ; Two wide lines that share a vertex meet at the corner (no notch on the outside of it), while an end that no other line shares stays
 ; where it is. The corner is in the middle of the view, the level line comes from the left and the standing one goes down.
 HideEntity wires
-Global corner% = CreateMesh()
-Global cs% = CreateSurface(corner)
+Global corner:Int32 = CreateMesh()
+Global cs:Int32 = CreateSurface(corner)
 AddVertex cs, -5, 0, 10 : AddVertex cs, 0, 0, 10 : AddVertex cs, 0, -20, 10
 AddLine cs, 0, 1
 AddLine cs, 1, 2
@@ -143,8 +143,8 @@ EntityAlpha corner, 1
 
 ; Two lines that go on straight through the point they share keep their width there.
 HideEntity corner
-Global straight% = CreateMesh()
-Global ss% = CreateSurface(straight)
+Global straight:Int32 = CreateMesh()
+Global ss:Int32 = CreateSurface(straight)
 AddVertex ss, -20, 0.15, 10 : AddVertex ss, 0, 0.15, 10 : AddVertex ss, 20, 0.15, 10
 AddLine ss, 0, 1
 AddLine ss, 1, 2
@@ -158,8 +158,8 @@ Check "Beside it", RedRows(10), 7, 1
 ; A corner too sharp for a miter is cut off (a bevel) and both lines keep their width up to it: here a narrow upside-down V with its
 ; point in the middle of the view.
 HideEntity straight
-Global sharp% = CreateMesh()
-Global hs% = CreateSurface(sharp)
+Global sharp:Int32 = CreateMesh()
+Global hs:Int32 = CreateSurface(sharp)
 AddVertex hs, -1.5, -20, 10 : AddVertex hs, 0, 0, 10 : AddVertex hs, 1.5, -20, 10
 AddLine hs, 0, 1
 AddLine hs, 1, 2

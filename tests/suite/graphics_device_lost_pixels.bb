@@ -8,7 +8,7 @@
 ; at those calls of Flip by making all of it again, which is what the runtime does after a real loss.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_device_lost_pixels: skipped, there is no window."
 	End
 EndIf
@@ -19,13 +19,13 @@ SetBuffer BackBuffer()
 
 CheckFalse "GraphicsLost is 0 before anything was lost", GraphicsLost()
 
-Const SIZE% = 8
+Const SIZE:Int32 = 8
 
 ; A picture of 8 by 8 pixels whose colors say where they are, shifted by 'seed' so that two of them differ.
-Function Fill:Void(buffer%, seed%)
+Function Fill:Void(buffer:Int32, seed:Int32)
 	LockBuffer buffer
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			WritePixelFast x, y, $FF000000 Or (((x * 28 + seed) And 255) Shl 16) Or (((y * 28 + seed * 3) And 255) Shl 8) Or ((x + y) * 9 + 40), buffer
@@ -35,10 +35,10 @@ Function Fill:Void(buffer%, seed%)
 End Function
 
 ; One number for all the pixels of a buffer of 8 by 8.
-Function Hash%(buffer%)
-	Local h% = 0
-	Local y%
-	Local x%
+Function Hash:Int32(buffer:Int32)
+	Local h:Int32 = 0
+	Local y:Int32
+	Local x:Int32
 	For y = 0 To SIZE - 1
 		For x = 0 To SIZE - 1
 			h = (h * 31 + (ReadPixel(x, y, buffer) And $FFFFFF)) And $7FFFFFFF
@@ -47,53 +47,53 @@ Function Hash%(buffer%)
 	Return h
 End Function
 
-Global tex% = CreateTexture(SIZE, SIZE, 1)
-Global mipped% = CreateTexture(SIZE * 2, SIZE * 2, 1 + 8)
-Global img% = CreateImage(SIZE, SIZE)
+Global tex:Int32 = CreateTexture(SIZE, SIZE, 1)
+Global mipped:Int32 = CreateTexture(SIZE * 2, SIZE * 2, 1 + 8)
+Global img:Int32 = CreateImage(SIZE, SIZE)
 Fill TextureBuffer(tex), 10
 Fill TextureBuffer(mipped), 20
 Fill ImageBuffer(img), 30
 
 ; A texture and an image that were loaded from a file, and one that was freed (its handle is used again).
 SaveBuffer TextureBuffer(tex), "suite_tmp_lost.bmp"
-Global loaded% = LoadTexture("suite_tmp_lost.bmp", 1)
-Global loaded_img% = LoadImage("suite_tmp_lost.bmp")
-Local gone% = CreateTexture(4, 4, 1)
+Global loaded:Int32 = LoadTexture("suite_tmp_lost.bmp", 1)
+Global loaded_img:Int32 = LoadImage("suite_tmp_lost.bmp")
+Local gone:Int32 = CreateTexture(4, 4, 1)
 FreeTexture gone
 
-Global camera% = CreateCamera()
+Global camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Global cube% = CreateCube()
+Global cube:Int32 = CreateCube()
 EntityFX cube, 1
 PositionEntity cube, 0, 0, 3
 
 ; What is on screen, in a few places: the cube with the texture (3D) and the image (2D).
-Function Scene3D%()
+Function Scene3D:Int32()
 	EntityTexture cube, tex
 	Cls
 	RenderWorld
 	Return ReadPixel(70, 50, BackBuffer()) And $FFFFFF
 End Function
 
-Function Scene2D%()
+Function Scene2D:Int32()
 	Cls
 	DrawBlock img, 3, 4
 	Return ReadPixel(3 + 2, 4 + 5, BackBuffer()) And $FFFFFF
 End Function
 
-Global hash_tex% = Hash(TextureBuffer(tex))
-Global hash_mipped% = Hash(TextureBuffer(mipped))
-Global hash_img% = Hash(ImageBuffer(img))
-Global hash_loaded% = Hash(TextureBuffer(loaded))
-Global hash_loaded_img% = Hash(ImageBuffer(loaded_img))
-Global shown3d% = Scene3D()
-Global shown2d% = Scene2D()
+Global hash_tex:Int32 = Hash(TextureBuffer(tex))
+Global hash_mipped:Int32 = Hash(TextureBuffer(mipped))
+Global hash_img:Int32 = Hash(ImageBuffer(img))
+Global hash_loaded:Int32 = Hash(TextureBuffer(loaded))
+Global hash_loaded_img:Int32 = Hash(ImageBuffer(loaded_img))
+Global shown3d:Int32 = Scene3D()
+Global shown2d:Int32 = Scene2D()
 CheckTrue "The cube shows the texture", shown3d <> 0
 CheckTrue "The image shows", shown2d <> 0
 Check "A loaded texture has what was saved", hash_loaded, hash_tex
 Check "A loaded image has what was saved", hash_loaded_img, hash_tex
 
-Function CheckAll:Void(what$)
+Function CheckAll:Void(what:String)
 	Check what + ": texture", Hash(TextureBuffer(tex)), hash_tex
 	Check what + ": texture with mip maps", Hash(TextureBuffer(mipped)), hash_mipped
 	Check what + ": image", Hash(ImageBuffer(img)), hash_img
@@ -104,7 +104,7 @@ Function CheckAll:Void(what$)
 End Function
 
 ; The 4th Flip loses the device.
-Local i%
+Local i:Int32
 For i = 1 To 3
 	Flip
 	CheckFalse "No loss before the 4th Flip", GraphicsLost()
@@ -118,9 +118,9 @@ CheckAll "After the first loss"
 Fill TextureBuffer(tex), 55
 hash_tex = Hash(TextureBuffer(tex))
 shown3d = Scene3D()
-Local extra% = CreateTexture(SIZE, SIZE, 1)
+Local extra:Int32 = CreateTexture(SIZE, SIZE, 1)
 Fill TextureBuffer(extra), 77
-Local hash_extra% = Hash(TextureBuffer(extra))
+Local hash_extra:Int32 = Hash(TextureBuffer(extra))
 For i = 5 To 8
 	Flip
 	CheckFalse "No loss before the 9th Flip", GraphicsLost()

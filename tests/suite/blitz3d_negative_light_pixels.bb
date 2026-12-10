@@ -8,36 +8,36 @@
 ; Graphics3D AmbientLight CreateLight LightColor EntityFX ReadPixel64 GraphicsDepth.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "blitz3d_negative_light_pixels: skipped, there is no window."
 	End
 EndIf
 
 ; Depth 32 (8 bits) shows black, and depth 64 keeps what the lights add up to: the ambient light 0.5 and the light -1.0 give -0.5 for white.
-Function TryDepth:Void(depth%)
-	Local name$ = "Depth " + depth + ": "
+Function TryDepth:Void(depth:Int32)
+	Local name:String = "Depth " + depth + ": "
 	Local r:Float16, g:Float16, b:Float16, a:Float16
 	Graphics3D 64, 64, depth, 2
 	SetBuffer BackBuffer()
 	Check name + "GraphicsDepth", GraphicsDepth(), depth
 	AmbientLight 128, 128, 128
-	Local camera% = CreateCamera()
+	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
-	Local light% = CreateLight(1)
+	Local light:Int32 = CreateLight(1)
 	LightColor light, -255, -255, -255
-	Local cube% = CreateCube()
+	Local cube:Int32 = CreateCube()
 	EntityColor cube, 255, 255, 255
 	RenderWorld
 	ReadPixel64 32, 32, BackBuffer(), r, g, b, a
 	If depth = 64
-		Check name + "red is negative", Float(r), -0.5, 0.02
-		Check name + "green is negative", Float(g), -0.5, 0.02
-		Check name + "blue is negative", Float(b), -0.5, 0.02
-		Check name + "alpha", Float(a), 1.0, 0.001
+		Check name + "red is negative", Float32(r), -0.5, 0.02
+		Check name + "green is negative", Float32(g), -0.5, 0.02
+		Check name + "blue is negative", Float32(b), -0.5, 0.02
+		Check name + "alpha", Float32(a), 1.0, 0.001
 	Else
-		Check name + "red is black", Float(r), 0.0, 0.001
-		Check name + "blue is black", Float(b), 0.0, 0.001
+		Check name + "red is black", Float32(r), 0.0, 0.001
+		Check name + "blue is black", Float32(b), 0.0, 0.001
 	EndIf
 
 	; A light that is not enough to get below black is the same as before, and a light that is brighter than white keeps being brighter.
@@ -45,11 +45,11 @@ Function TryDepth:Void(depth%)
 	AmbientLight 255, 255, 255
 	RenderWorld
 	ReadPixel64 32, 32, BackBuffer(), r, g, b, a
-	Check name + "white", Float(r), 1.0, 0.01
+	Check name + "white", Float32(r), 1.0, 0.01
 	LightColor light, 255, 255, 255
 	RenderWorld
 	ReadPixel64 32, 32, BackBuffer(), r, g, b, a
-	If depth = 64 Then Check name + "brighter than white", Float(r), 2.0, 0.02 Else Check name + "white is the most", Float(r), 1.0, 0.01
+	If depth = 64 Then Check name + "brighter than white", Float32(r), 2.0, 0.02 Else Check name + "white is the most", Float32(r), 1.0, 0.01
 	ClearWorld
 End Function
 

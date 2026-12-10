@@ -11,15 +11,15 @@ Include "check.bb"
 
 ; Without the libraries of FFmpeg next to the program there are no movies at all, which is the same as a movie that can't be played.
 ; blitzcc copies them there for programs that use OpenMovie, so here they are.
-Dim files$(2)
+Dim files:String(2)
 files(0) = "movies/colors.mpg"
 files(1) = "movies/colors.avi"
 files(2) = "movies/colors.mp4"
 
-Local i%
-Local movie%
-Local started%
-Local elapsed%
+Local i:Int32
+Local movie:Int32
+Local started:Int32
+Local elapsed:Int32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	CheckTrue "OpenMovie of " + files(i), movie <> 0
@@ -38,7 +38,7 @@ For i = 0 To 2
 
 	CloseMovie movie
 	; A debug build (-d) stops the program at a command that is given a movie that is closed, see tests/suite/fail.
-	If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then
+	If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then
 		Check "MoviePlaying after CloseMovie of " + files(i), MoviePlaying(movie), 0
 		Check "MovieWidth after CloseMovie of " + files(i), MovieWidth(movie), 0
 	EndIf
@@ -67,12 +67,12 @@ For i = 0 To 2
 	Check "A movie plays for 3 s of the time that it is not paused for " + files(i) + " (" + elapsed + " ms)", elapsed, 4500, 900
 	CloseMovie movie
 Next
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then PauseMovie 0
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then PlayMovie 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then PauseMovie 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then PlayMovie 0
 
 ; MovieLength says how long the movie is, and MoviePosition where it is: it counts the time that the movie plays, stands still while
 ; it is paused and stops at the end.
-Local position#
+Local position:Float32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	Check "MovieLength of " + files(i), MovieLength(movie), 3.0, 0.6
@@ -81,9 +81,9 @@ For i = 0 To 2
 	Check "MoviePosition after 1 s of " + files(i), MoviePosition(movie), 1.0, 0.4
 	PauseMovie movie
 	Delay 20
-	position# = MoviePosition(movie)
+	position = MoviePosition(movie)
 	Delay 700
-	Check "MoviePosition stands still while " + files(i) + " is paused", MoviePosition(movie), position#, 0.05
+	Check "MoviePosition stands still while " + files(i) + " is paused", MoviePosition(movie), position, 0.05
 	PlayMovie movie
 	While MoviePlaying(movie)
 		Delay 20
@@ -120,7 +120,7 @@ For i = 0 To 2
 	Check "SeekMovie after the end of " + files(i), MoviePlaying(movie), 0
 	CloseMovie movie
 Next
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then SeekMovie 0, 1.0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then SeekMovie 0, 1.0
 
 ; StopMovie ends the playback and goes back to the start: MoviePlaying is 0 and the position stays at the start until PlayMovie, which
 ; plays the movie from its start again. A movie that has ended is played again by PlayMovie as well.
@@ -146,15 +146,15 @@ For i = 0 To 2
 	Check "MoviePosition after PlayMovie after the end of " + files(i), MoviePosition(movie), 0.0, 0.3
 	CloseMovie movie
 Next
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then StopMovie 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then StopMovie 0
 
 ; LoopMovie makes a movie begin again where it ends, until it is turned off (LoopMovie movie, False) and then it ends.
-Local maxposition#
+Local maxposition:Float32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	LoopMovie movie
 	started = MilliSecs()
-	maxposition# = 0
+	maxposition = 0
 	While MilliSecs() - started < 7000
 		If MoviePosition(movie) > maxposition Then maxposition = MoviePosition(movie)
 		Check "MoviePlaying while " + files(i) + " loops", MoviePlaying(movie), 1
@@ -171,10 +171,10 @@ For i = 0 To 2
 	CheckTrue "A movie that does not loop ends within its length for " + files(i) + " (" + elapsed + " ms)", elapsed < 3500
 	CloseMovie movie
 Next
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then LoopMovie 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then LoopMovie 0
 
 ; A debug build (-d) stops the program at a command that is given the 0 of a movie that could not be opened, see tests/suite/fail.
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then
 	Check "MovieLength of no movie", MovieLength(0), 0.0, 0.0001
 	Check "MoviePosition of no movie", MoviePosition(0), 0.0, 0.0001
 EndIf
@@ -186,14 +186,14 @@ MovieVolume movie, 7.0
 MovieVolume movie, -1.0
 Check "MoviePlaying after MovieVolume", MoviePlaying(movie), 1
 CloseMovie movie
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then MovieVolume 0, 1.0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then MovieVolume 0, 1.0
 
 ; The sound of a movie plays on a channel (BlitzLLVM), 0 without a sound device. Its bus comes from MovieBus, and EmitMovie puts it in
 ; the world; the movie plays on either way.
-Local bus% = CreateAudioBus()
+Local bus:Int32 = CreateAudioBus()
 MovieBus bus
 movie = OpenMovie("movies/colors.mp4")
-Local channel% = MovieChannel(movie)
+Local channel:Int32 = MovieChannel(movie)
 If channel <> 0
 	Check "MovieBus", GetChannelBus(channel), bus
 	ChannelVolume channel, 0.5
@@ -201,7 +201,7 @@ If channel <> 0
 Else
 	suite_checks = suite_checks + 1
 EndIf
-Local pivot% = CreatePivot()
+Local pivot:Int32 = CreatePivot()
 EmitMovie movie, pivot
 EmitMovie movie, 0
 Check "MoviePlaying after EmitMovie", MoviePlaying(movie), 1
@@ -211,11 +211,11 @@ MovieBus 0
 FreeAudioBus bus
 
 ; Handles can be used again.
-Local a% = OpenMovie("movies/colors.mpg")
-Local b% = OpenMovie("movies/colors.mp4")
+Local a:Int32 = OpenMovie("movies/colors.mpg")
+Local b:Int32 = OpenMovie("movies/colors.mp4")
 CheckTrue "Two movies at once", (a <> 0) And (b <> 0) And (a <> b)
 CloseMovie a
-Local c% = OpenMovie("movies/colors.avi")
+Local c:Int32 = OpenMovie("movies/colors.avi")
 CheckTrue "A handle that was closed is used again", c = a
 CloseMovie b
 CloseMovie c
@@ -224,7 +224,7 @@ CloseMovie c
 Check "OpenMovie of a file that does not exist", OpenMovie("movies/does_not_exist.mpg"), 0
 Check "OpenMovie of a file that is not a movie", OpenMovie("check.bb"), 0
 Check "OpenMovie of nothing", OpenMovie(""), 0
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then
 	Check "MovieWidth of no movie", MovieWidth(0), 0
 	Check "MoviePlaying of no movie", MoviePlaying(0), 0
 	CloseMovie 0

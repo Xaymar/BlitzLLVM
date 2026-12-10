@@ -10,13 +10,13 @@ Include "check.bb"
 ; --- dds ---
 ; LoadImage and LoadTexture with DDS files. images/ has them 8 pixels wide and 4 high, in the compressed formats DXT1, DXT3,
 ; DXT5, BC4 and BC7 (with a DX10 header) and in the uncompressed formats BGRA, 24 bit RGB and 5 6 5 bit RGB.
-Function CheckDDS:Void(name$, file$)
-	Local image% = LoadImage(file)
+Function CheckDDS:Void(name:String, file:String)
+	Local image:Int32 = LoadImage(file)
 	CheckTrue name + " LoadImage", image <> 0
 	Check name + " image width", ImageWidth(image), 8
 	Check name + " image height", ImageHeight(image), 4
 	FreeImage image
-	Local texture% = LoadTexture(file)
+	Local texture:Int32 = LoadTexture(file)
 	CheckTrue name + " LoadTexture", texture <> 0
 	Check name + " texture width", TextureWidth(texture), 8
 	Check name + " texture height", TextureHeight(texture), 4
@@ -42,11 +42,11 @@ Function Test_dds:Void()
 	Check "LoadImage missing DDS", LoadImage("images/missing.dds"), 0
 	Check "LoadTexture missing DDS", LoadTexture("images/missing.dds"), 0
 
-	Local folder$ = "suite_tmp_dds"
+	Local folder:String = "suite_tmp_dds"
 	CreateDir folder
-	Local source% = ReadFile("images/dxt5.dds")
-	Local cut% = WriteFile(folder + "/cut.dds")
-	Local i%
+	Local source:Int32 = ReadFile("images/dxt5.dds")
+	Local cut:Int32 = WriteFile(folder + "/cut.dds")
+	Local i:Int32
 	For i = 1 To 140
 		WriteByte cut, ReadByte(source)
 	Next
@@ -68,7 +68,7 @@ Function Test_dds:Void()
 	Check "LoadTexture with a DX10 DDS that ends inside the DX10 header", LoadTexture(folder + "/cut_dx10.dds"), 0
 	DeleteFile folder + "/cut_dx10.dds"
 
-	Local junk% = WriteFile(folder + "/junk.dds")
+	Local junk:Int32 = WriteFile(folder + "/junk.dds")
 	WriteInt junk, $20534444
 	For i = 1 To 40
 		WriteInt junk, 0
@@ -92,7 +92,7 @@ Function Test_fonts_limits:Void()
 	Graphics 320, 240, 32, 2
 
 	; The letter A is 1000 pixels wide for each pixel of height, so 64000 wide at this height, and is left out. The font works otherwise.
-	Local font% = LoadFont("images/huge_glyph.ttf", 64)
+	Local font:Int32 = LoadFont("images/huge_glyph.ttf", 64)
 	CheckTrue "LoadFont with a huge glyph", font <> 0
 	SetFont font
 	Check "FontHeight", FontHeight(), 64
@@ -101,10 +101,10 @@ Function Test_fonts_limits:Void()
 	FreeFont font
 
 	; The same file with the end cut off: the tables are not all there.
-	Local size% = FileSize("images/huge_glyph.ttf")
+	Local size:Int32 = FileSize("images/huge_glyph.ttf")
 	CheckTrue "Fixture", size > 200
-	Local bank% = CreateBank(size)
-	Local file% = ReadFile("images/huge_glyph.ttf")
+	Local bank:Int32 = CreateBank(size)
+	Local file:Int32 = ReadFile("images/huge_glyph.ttf")
 	ReadBytes bank, file, 0, size
 	CloseFile file
 	file = WriteFile("suite_tmp_cut.ttf")
@@ -141,27 +141,27 @@ Function Test_formats:Void()
 	Graphics 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local webp% = LoadImage("images/pixels.webp")
+	Local webp:Int32 = LoadImage("images/pixels.webp")
 	CheckTrue "LoadImage WebP", webp <> 0
 	Check "WebP width", ImageWidth(webp), 16
 	Check "WebP height", ImageHeight(webp), 8
 
-	Local avif% = LoadImage("images/pixels.avif")
+	Local avif:Int32 = LoadImage("images/pixels.avif")
 	CheckTrue "LoadImage AVIF", avif <> 0
 	Check "AVIF width", ImageWidth(avif), 24
 	Check "AVIF height", ImageHeight(avif), 8
 
-	Local jxl% = LoadImage("images/pixels.jxl")
+	Local jxl:Int32 = LoadImage("images/pixels.jxl")
 	CheckTrue "LoadImage JPEG XL", jxl <> 0
 	Check "JPEG XL width", ImageWidth(jxl), 32
 	Check "JPEG XL height", ImageHeight(jxl), 8
 
-	Local n%
-	Local file$
-	Local tga%
-	Local tex%
+	Local n:Int32
+	Local file:String
+	Local tga:Int32
+	Local tex:Int32
 	For n = 1 To 2
-		If n = 1 Then file$ = "images/pixels.tga" Else file$ = "images/pixels_rle.tga"
+		If n = 1 Then file = "images/pixels.tga" Else file = "images/pixels_rle.tga"
 		tga = LoadImage(file)
 		CheckTrue "LoadImage " + file, tga <> 0
 		Check file + " width", ImageWidth(tga), 8
@@ -173,9 +173,9 @@ Function Test_formats:Void()
 		FreeTexture tex
 	Next
 
-	Local tif%
+	Local tif:Int32
 	For n = 1 To 2
-		If n = 1 Then file$ = "images/pixels.tif" Else file$ = "images/pixels_packbits.tif"
+		If n = 1 Then file = "images/pixels.tif" Else file = "images/pixels_packbits.tif"
 		tif = LoadImage(file)
 		CheckTrue "LoadImage " + file, tif <> 0
 		Check file + " width", ImageWidth(tif), 8
@@ -195,7 +195,7 @@ End Function
 ; Without a window (BLITZLLVM_HEADLESS=1, as the suite runs) images and textures keep their pixels in memory, so the pixel commands
 ; read what was loaded and written (#896): LockBuffer UnlockBuffer ReadPixel WritePixel ReadPixelFast WritePixelFast CopyPixel CopyRect
 ; LoadImage LoadTexture CopyImage ResizeImage. With a window the same program reads the same values from the GPU.
-Dim pixels_headless%(3, 3)
+Dim pixels_headless:Int32(3, 3)
 
 Function Test_headless:Void()
 	Section "graphics_headless"
@@ -207,8 +207,8 @@ Function Test_headless:Void()
 	pixels_headless(3, 0) = $00FF00
 	pixels_headless(1, 2) = $123456
 	pixels_headless(3, 3) = $FFFFFF
-	Local name$ = "suite_tmp_headless.bmp"
-	Local file% = WriteFile(name)
+	Local name:String = "suite_tmp_headless.bmp"
+	Local file:Int32 = WriteFile(name)
 	WriteByte file, Asc("B") : WriteByte file, Asc("M")
 	WriteInt file, 54 + 48
 	WriteInt file, 0
@@ -224,8 +224,8 @@ Function Test_headless:Void()
 	WriteInt file, 2835
 	WriteInt file, 0
 	WriteInt file, 0
-	Local y%
-	Local x%
+	Local y:Int32
+	Local x:Int32
 	For y = 3 To 0 Step -1
 		For x = 0 To 3
 			WriteByte file, pixels_headless(x, y) And 255
@@ -236,7 +236,7 @@ Function Test_headless:Void()
 	CloseFile file
 
 	; Images: made, written and read back, locked and not.
-	Local img% = CreateImage(96, 72)
+	Local img:Int32 = CreateImage(96, 72)
 	SetBuffer ImageBuffer(img)
 	LockBuffer ImageBuffer(img)
 	WritePixelFast 5, 5, $FF454617
@@ -248,12 +248,12 @@ Function Test_headless:Void()
 	CopyPixel 5, 5, ImageBuffer(img), 7, 7, ImageBuffer(img)
 	Check "CopyPixel", ReadPixel(7, 7, ImageBuffer(img)), $FF454617
 
-	Local loaded% = LoadImage(name)
+	Local loaded:Int32 = LoadImage(name)
 	Check "LoadImage keeps the pixels", ReadPixel(1, 2, ImageBuffer(loaded)) And $FFFFFF, $123456
 	Check "LoadImage keeps the pixels, corner", ReadPixel(3, 0, ImageBuffer(loaded)) And $FFFFFF, $00FF00
-	Local copied% = CopyImage(loaded)
+	Local copied:Int32 = CopyImage(loaded)
 	Check "CopyImage copies them", ReadPixel(1, 2, ImageBuffer(copied)) And $FFFFFF, $123456
-	Local plain% = CreateImage(4, 4)
+	Local plain:Int32 = CreateImage(4, 4)
 	For y = 0 To 3
 		For x = 0 To 3
 			WritePixel x, y, $FF336699, ImageBuffer(plain)
@@ -264,7 +264,7 @@ Function Test_headless:Void()
 	Check "ResizeImage keeps the pixels", ReadPixel(4, 4, ImageBuffer(plain)) And $FFFFFF, $336699
 
 	; Textures: made with frames, written and read back.
-	Local tex% = CreateTexture(128, 128, 256 + 4096)
+	Local tex:Int32 = CreateTexture(128, 128, 256 + 4096)
 	SetBuffer TextureBuffer(tex)
 	LockBuffer TextureBuffer(tex)
 	WritePixelFast 3, 3, $FFE2E494
@@ -274,12 +274,12 @@ Function Test_headless:Void()
 	WritePixel 4, 3, $80102030, TextureBuffer(tex)
 	Check "A texture keeps its alpha", ReadPixel(4, 3, TextureBuffer(tex)), $80102030
 
-	Local frames% = CreateTexture(16, 16, 1, 3)
+	Local frames:Int32 = CreateTexture(16, 16, 1, 3)
 	WritePixel 1, 1, $FF0000FF, TextureBuffer(frames, 2)
 	Check "The frames of a texture are apart", ReadPixel(1, 1, TextureBuffer(frames, 2)), $FF0000FF
 	Check "The frames of a texture are apart, first", ReadPixel(1, 1, TextureBuffer(frames, 0)), $FF000000
 
-	Local loaded_tex% = LoadTexture(name)
+	Local loaded_tex:Int32 = LoadTexture(name)
 	Check "LoadTexture keeps the pixels", ReadPixel(1, 2, TextureBuffer(loaded_tex)) And $FFFFFF, $123456
 	Check "LoadTexture keeps the pixels, corner", ReadPixel(3, 3, TextureBuffer(loaded_tex)) And $FFFFFF, $FFFFFF
 
@@ -296,7 +296,7 @@ Function Test_headless:Void()
 	CheckTrue "The back buffer does not stop the program", True
 
 	FreeImage img
-	Local img2% = CreateImage(96, 72)
+	Local img2:Int32 = CreateImage(96, 72)
 	Check "A new image in the same place is blank", ReadPixel(5, 5, ImageBuffer(img2)) And $FFFFFF, 0
 
 	DeleteFile name

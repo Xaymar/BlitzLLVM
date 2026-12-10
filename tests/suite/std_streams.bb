@@ -6,14 +6,14 @@
 ; streams. The test starts itself again as the child, which talks to it over the pipes of CreateProcess.
 Include "check.bb"
 
-Local in%
-Local out%
-Local err%
-Local start%
-Local ready%
-Local line$
-Local file%
-If CommandLine$() = "child"
+Local in:Int32
+Local out:Int32
+Local err:Int32
+Local start:Int32
+Local ready:Int32
+Local line:String
+Local file:Int32
+If CommandLine() = "child"
 	; First says what ReadAvail gave before anything came, and how long it took. Then answers every line with the line in
 	; upper case, on the output, and says on the error output that it did. The end of the input ends it, after it left a
 	; file to say so.
@@ -25,8 +25,8 @@ If CommandLine$() = "child"
 	WriteLine out, ready + " " + (MilliSecs() - start)
 	While Not Eof(in)
 		If ReadAvail(in) > 0
-			line$ = ReadLine$(in)
-			WriteLine out, Upper$(line)
+			line = ReadLine(in)
+			WriteLine out, Upper(line)
 			WriteLine err, "answered " + line
 		Else
 			Delay 5
@@ -47,7 +47,7 @@ CheckTrue "ReadFile std:in gives a stream", in <> 0
 CheckTrue "WriteFile std:out gives a stream", out <> 0
 CheckTrue "WriteFile STD:Err gives a stream", err <> 0
 CheckTrue "The three are different streams", in <> out And out <> err And in <> err
-Local again% = OpenFile("std:out")
+Local again:Int32 = OpenFile("std:out")
 CheckTrue "OpenFile std:out gives another stream", again <> 0 And again <> out
 WriteLine out, "std_streams: a line on std:out"
 WriteLine err, "std_streams: a line on std:err"
@@ -61,8 +61,8 @@ CloseFile out
 CloseFile err
 CloseFile in
 
-Function WaitForLine%(stream%)
-	Local i%
+Function WaitForLine:Int32(stream:Int32)
+	Local i:Int32
 	For i = 1 To 800
 		If ReadAvail(stream) > 0 Or Eof(stream) Then Return True
 		Delay 25
@@ -70,33 +70,33 @@ Function WaitForLine%(stream%)
 	Return False
 End Function
 
-Local program$ = GetEnv$("BLITZLLVM_TEST_PROGRAM")
-Local output$
-Local child%
-Local answer$
-Local space%
-Local i%
-Local bank%
-Local got%
+Local program:String = GetEnv("BLITZLLVM_TEST_PROGRAM")
+Local output:String
+Local child:Int32
+Local answer:String
+Local space:Int32
+Local i:Int32
+Local bank:Int32
+Local got:Int32
 If Len(program) > 0
-	output$ = "suite_std_streams_eof.txt"
+	output = "suite_std_streams_eof.txt"
 	DeleteFile output
 	child = CreateProcess(Chr(34) + program + Chr(34) + " child")
 	CheckTrue "CreateProcess of the child", child <> 0
 
 	; ReadAvail of an input that has nothing yet does not wait.
 	CheckTrue "The child starts", WaitForLine(child)
-	answer$ = ReadLine$(child)
+	answer = ReadLine(child)
 	space = Instr(answer, " ")
-	Check "ReadAvail of std:in with nothing in it", Int(Left$(answer, space - 1)), 0
-	CheckTrue "ReadAvail of std:in does not wait (" + Mid$(answer, space + 1) + " ms)", Int(Mid$(answer, space + 1)) < 1000
+	Check "ReadAvail of std:in with nothing in it", Int32(Left(answer, space - 1)), 0
+	CheckTrue "ReadAvail of std:in does not wait (" + Mid(answer, space + 1) + " ms)", Int32(Mid(answer, space + 1)) < 1000
 
 	; A round trip: a line in, a line out on std:out and one on std:err, which CreateProcess both gives to this stream.
 	WriteLine child, "hello"
 	CheckTrue "The child answers hello", WaitForLine(child)
-	CheckS "The answer on std:out", ReadLine$(child), "HELLO"
+	CheckS "The answer on std:out", ReadLine(child), "HELLO"
 	CheckTrue "The child writes on std:err", WaitForLine(child)
-	CheckS "The answer on std:err", ReadLine$(child), "answered hello"
+	CheckS "The answer on std:err", ReadLine(child), "answered hello"
 
 	; Reading more than is there gives what is there and does not wait for the rest.
 	WriteLine child, "ab"

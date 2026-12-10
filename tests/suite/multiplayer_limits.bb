@@ -7,15 +7,15 @@
 ; a program that said hello can have a number of players, not as many as it likes. The programs are made here with streams, by hand.
 Include "check.bb"
 
-Const GAME$ = "limits game"
-Const PORT% = 40612
+Const GAME:String = "limits game"
+Const PORT:Int32 = 40612
 
-SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str$(PORT)
+SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str(PORT)
 Check "HostNetGame", HostNetGame(GAME), 2
 
 ; Lets the host take in what arrived.
-Function Pump:Void(rounds%)
-	Local i%
+Function Pump:Void(rounds:Int32)
+	Local i:Int32
 	For i = 1 To rounds
 		While RecvNetMsg() : Wend
 		Delay 10
@@ -23,23 +23,23 @@ Function Pump:Void(rounds%)
 End Function
 
 ; A frame is its length (the kind and what follows it), the kind, and what follows.
-Function WriteFrameHead:Void(stream%, kind%, size%)
+Function WriteFrameHead:Void(stream:Int32, kind:Int32, size:Int32)
 	WriteInt stream, size + 1
 	WriteByte stream, kind
 End Function
 
 ; A program that says it has a frame of a million bytes and sends some of it is dropped before the rest comes.
-Local junk% = OpenTCPStream("127.0.0.1", PORT)
+Local junk:Int32 = OpenTCPStream("127.0.0.1", PORT)
 CheckTrue "OpenTCPStream for the junk", junk <> 0
 WriteFrameHead junk, 1, 1000000
-Local i%
+Local i:Int32
 For i = 1 To 1500 : WriteInt junk, 0 : Next
 Pump 50
 CheckTrue "A frame that is too big for a hello closes the connection", Eof(junk)
 CloseTCPStream junk
 
 ; A program that says hello and then asks for 70 players gets 64.
-Local client% = OpenTCPStream("127.0.0.1", PORT)
+Local client:Int32 = OpenTCPStream("127.0.0.1", PORT)
 CheckTrue "OpenTCPStream for the player", client <> 0
 WriteFrameHead client, 1, Len(GAME)
 WriteLineless client, GAME
@@ -52,7 +52,7 @@ For i = 1 To 70
 	WriteByte client, Asc("p")
 Next
 Pump 50
-Local made% = 0
+Local made:Int32 = 0
 For i = 1 To 70
 	If ReadAvail(client) < 9 Then Exit
 	ReadInt client
@@ -67,9 +67,9 @@ StopNetGame
 Done "multiplayer_limits"
 
 ; The bytes of a text and nothing after them.
-Function WriteLineless:Void(stream%, text$)
-	Local i%
+Function WriteLineless:Void(stream:Int32, text:String)
+	Local i:Int32
 	For i = 1 To Len(text)
-		WriteByte stream, Asc(Mid$(text, i, 1))
+		WriteByte stream, Asc(Mid(text, i, 1))
 	Next
 End Function

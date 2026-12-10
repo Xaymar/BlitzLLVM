@@ -8,9 +8,9 @@
 Include "check.bb"
 
 ; Use up the low numbers of file descriptors, as a server that serves a lot of clients does.
-Dim files%(1199)
-Local used% = 0
-Local i%
+Dim files:Int32(1199)
+Local used:Int32 = 0
+Local i:Int32
 For i = 0 To 1199
 	files(i) = ReadFile("check.bb")
 	If files(i) = 0 Then Exit
@@ -18,12 +18,12 @@ For i = 0 To 1199
 Next
 
 TCPTimeouts 1000, 1000
-Local port% = 40732
-Local server% = CreateTCPServer(port)
+Local port:Int32 = 40732
+Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
-Local client% = OpenTCPStream("127.0.0.1", port)
+Local client:Int32 = OpenTCPStream("127.0.0.1", port)
 CheckTrue "OpenTCPStream", client <> 0
-Local accepted% = 0
+Local accepted:Int32 = 0
 For i = 1 To 50
 	accepted = AcceptTCPStream(server)
 	If accepted <> 0 Then Exit

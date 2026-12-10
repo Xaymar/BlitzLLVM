@@ -7,7 +7,7 @@
 ; red for a second, then green, then blue (see graphics_movies.bb), and the texture follows them while the world is rendered.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_movies_texture_pixels: skipped, there is no window."
 	End
 EndIf
@@ -15,22 +15,22 @@ EndIf
 Graphics3D 160, 120, 32, 2
 SetBuffer BackBuffer()
 
-Function Near:Void(name$, red%, green%, blue%)
-	Local p% = ReadPixel(80, 60, BackBuffer()) And $FFFFFF
-	Local pr% = (p Shr 16) And 255
-	Local pg% = (p Shr 8) And 255
-	Local pb% = p And 255
+Function Near:Void(name:String, red:Int32, green:Int32, blue:Int32)
+	Local p:Int32 = ReadPixel(80, 60, BackBuffer()) And $FFFFFF
+	Local pr:Int32 = (p Shr 16) And 255
+	Local pg:Int32 = (p Shr 8) And 255
+	Local pb:Int32 = p And 255
 	If Abs(pr - red) > 40 Or Abs(pg - green) > 40 Or Abs(pb - blue) > 40 Then RuntimeError name + ": got " + pr + "," + pg + "," + pb + ", expected " + red + "," + green + "," + blue
 	suite_checks = suite_checks + 1
 End Function
 
-Local camera% = CreateCamera()
+Local camera:Int32 = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 PositionEntity camera, 0, 0, -3
 
 ; A quad that fills the middle of the view and shows the whole texture.
-Local quad% = CreateMesh()
-Local s% = CreateSurface(quad)
+Local quad:Int32 = CreateMesh()
+Local s:Int32 = CreateSurface(quad)
 AddVertex s, -1, -1, 0, 0, 1
 AddVertex s, -1, 1, 0, 0, 0
 AddVertex s, 1, 1, 0, 1, 0
@@ -39,19 +39,19 @@ AddTriangle s, 0, 1, 2
 AddTriangle s, 0, 2, 3
 EntityFX quad, 1
 
-Dim files$(2)
+Dim files:String(2)
 files(0) = "movies/colors.mpg"
 files(1) = "movies/colors.avi"
 files(2) = "movies/colors.mp4"
 
-Local i%
-Local movie%
-Local texture%
-Local started%
-Local t%
-Local seen_red%
-Local seen_green%
-Local seen_blue%
+Local i:Int32
+Local movie:Int32
+Local texture:Int32
+Local started:Int32
+Local t:Int32
+Local seen_red:Int32
+Local seen_green:Int32
+Local seen_blue:Int32
 For i = 0 To 2
 	movie = OpenMovie(files(i))
 	texture = GetMovieTexture(movie)
@@ -82,6 +82,6 @@ For i = 0 To 2
 	CloseMovie movie
 Next
 
-If GetEnv$("BLITZLLVM_TEST_DEBUG") = "" Then Check "GetMovieTexture of no movie", GetMovieTexture(0), 0
+If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then Check "GetMovieTexture of no movie", GetMovieTexture(0), 0
 
 Print "graphics_movies_texture_pixels: " + suite_checks + " checks passed."

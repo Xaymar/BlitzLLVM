@@ -7,25 +7,25 @@
 ; Vulkan finds no driver and OpenGL has to draw. Needs a window and a GPU, so this is skipped without one.
 Include "check.bb"
 
-If GetEnv$("BLITZLLVM_HEADLESS") <> "" Then
+If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
 	Print "graphics_renderer_auto_pixels: skipped, there is no window."
 	End
 EndIf
 
-Local wanted$ = Lower$(GetEnv$("BLITZLLVM_RENDERER"))
+Local wanted:String = Lower(GetEnv("BLITZLLVM_RENDERER"))
 If wanted = "auto" Then wanted = ""
 If wanted = "" Then
 	wanted = "vulkan"
-	If GetEnv$("VK_DRIVER_FILES") = "/nonexistent" Then wanted = "opengl"
+	If GetEnv("VK_DRIVER_FILES") = "/nonexistent" Then wanted = "opengl"
 EndIf
 
 ; The answer is the same before and after Graphics, and the list of drivers is the one of that renderer.
-CheckS "renderer before Graphics", SystemProperty$("renderer"), wanted
+CheckS "renderer before Graphics", SystemProperty("renderer"), wanted
 CheckTrue "CountGfxDrivers", CountGfxDrivers() >= 1
 
 Graphics 64, 48, 32, 2
 SetBuffer BackBuffer()
-CheckS "renderer after Graphics", SystemProperty$("renderer"), wanted
+CheckS "renderer after Graphics", SystemProperty("renderer"), wanted
 
 ; It draws.
 ClsColor 0, 0, 0
