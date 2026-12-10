@@ -56,7 +56,7 @@ namespace bb::gfx {
 			uint32_t first_triangle, triangles, first_vertex, vertices;
 			vector4  base;  // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
 			                // shared ones, or all bits set when they are copied to their place (as bits, set in record_sorts); w: the run, as its bits.
-			vector4  ahead; // w: the entity, as its bits.
+			vector4  ahead; // w: the entity, as its bits, with bit 22 set when the pixels may read the entity of the first draw of the run.
 			uint64_t vertex_buffer, second, index_buffer;
 			int32_t  base_vertex;
 		};
@@ -94,6 +94,20 @@ namespace bb::gfx {
 				&& !(pushes[d.push_index].soft[0] > 0) && d.vertex_buffer && d.index_buffer;
 		}
 
+		// Whether the pixels of a draw of a run can read the data of the first draw of the run instead of their own (bit 22 of the draw in the
+		// vertex, see vertex_3d.bbs): everything that the built-in fragment shader reads of an entity is the same. The pixels of one merged draw
+		// then share one entity, and do not load the data of many entities next to each other. A custom shader may read anything of its entity.
+		bool same_pixel_data(draw_record const& head, entity_push const& a, entity_push const& b)
+		{
+			if (head.shader != 0) {
+				return false;
+			}
+			auto same = [](vector4 const& x, vector4 const& y) { return memcmp(&x, &y, sizeof(vector4)) == 0; };
+			bool pixel_lights = a.extra[3] > 0.5f; // EntityLighting 1: the fragment shader lights it.
+			return same(a.uv, b.uv) && same(a.mask, b.mask) && same(a.extra, b.extra) && same(a.texgen, b.texgen) && same(a.layers, b.layers)
+				&& (a.soft[0] == b.soft[0]) && (a.soft[1] == b.soft[1]) && (!pixel_lights || (same(a.params, b.params) && same(a.lights, b.lights)));
+		}
+
 		// Whether two draws can be in one run: everything but their geometry and data is the same.
 		bool same_state(draw_record const& a, draw_record const& b)
 		{
@@ -123,6 +137,11 @@ namespace bb::gfx {
 			}
 			const uint32_t run = uint32_t(runs.size());
 			runs.push_back({ i, merged_triangles, uint32_t(triangles) });
+			bool               shared_pixels = end < (1u << 22); // The draw has 22 bits in the vertex.
+			entity_push const& head_push     = pushes[draws[i].push_index];
+			for (uint32_t k = i + 1; shared_pixels && (k < end); k++) {
+				shared_pixels = same_pixel_data(draws[i], head_push, pushes[draws[k].push_index]);
+			}
 			for (uint32_t k = i; k < end; k++) {
 				draw_record&       d    = draws[k];
 				entity_push const& push = pushes[d.push_index];
@@ -136,7 +155,7 @@ namespace bb::gfx {
 				const float x = push.model[0][3], y = push.model[1][3], z = push.model[2][3];
 				const float base = by_axis ? (x * ahead[0] + y * ahead[1] + z * ahead[2]) : sqrtf(x * x + y * y + z * z);
 				m.base           = { base, 0, 0, std::bit_cast<float>(run) };
-				m.ahead          = { ahead[0], ahead[1], ahead[2], std::bit_cast<float>(k) };
+				m.ahead          = { ahead[0], ahead[1], ahead[2], std::bit_cast<float>(k | (shared_pixels ? (1u << 22) : 0u)) };
 				m.vertex_buffer  = d.vertex_buffer;
 				m.second         = d.vertex_second;
 				m.index_buffer   = d.index_buffer;
