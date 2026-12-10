@@ -14,8 +14,8 @@ Local c$ = Str(whole + 1)
 Local d% = Int32(text)
 Local e# = Float32(text)
 Local f# = Float32(big)
-Local g:Byte = Int8(300)
-Local h:UByte = UInt8(whole * 40)
+Local g:Int8 = Int8(300)
+Local h:UInt8 = UInt8(whole * 40)
 
 Print a
 Print b
