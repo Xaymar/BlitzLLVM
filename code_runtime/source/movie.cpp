@@ -894,7 +894,7 @@ int32_t bb_get_movie_texture(int32_t handle)
 	if (!m->texture) {
 		{
 			offscreen_hold hold;
-			m->texture = bb_create_texture(m->width, m->height, 1, 1);
+			m->texture = bb_create_texture(m->width, m->height, 1, 1, 0);
 		}
 		m->texture_changed = true;
 	}

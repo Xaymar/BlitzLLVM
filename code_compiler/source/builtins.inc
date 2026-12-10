@@ -1087,8 +1087,7 @@
 		{ "AsyncSaving", "bb_async_saving", 'v', "i", 1, {}, false, "enable" },
 		{ "SavesPending", "bb_saves_pending", 'i', "", 0, {}, false, "" },
 		{ "SavesFailed", "bb_saves_failed", 'i', "", 0, {}, false, "" },
-		{ "CreateTexture", "bb_create_texture", 'i', "iiii", 2, { 0, 0, 1, 1 }, false, "width,height,flags,frames" },
-		{ "CreateTextureEx", "bb_create_texture_ex", 'i', "iiiii", 2, { 0, 0, 1, 0, 1 }, false, "width,height,depth,format,flags" },
+		{ "CreateTexture", "bb_create_texture", 'i', "iiiii", 2, { 0, 0, 1, 1, 0 }, false, "width,height,flags,frames,format" },
 		// Pixels
 		{ "LockBuffer", "bb_lock_buffer", 'v', "i", 0, { 0 }, false, "buffer" },
 		{ "UnlockBuffer", "bb_unlock_buffer", 'v', "i", 0, { 0 }, false, "buffer" },

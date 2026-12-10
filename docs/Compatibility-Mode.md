@@ -96,7 +96,7 @@ A call of a command that the original doesn't have is an error at the call:
 game.bb:12:1: error: 'CreatePhysicsBody' is a BlitzLLVM extension, the original Blitz3D doesn't have it (compatibility mode).
 ```
 
-That covers physics, audio buses and effects, OIT, `CreateTextureEx` and samplers, the new camera and rendering
+That covers physics, audio buses and effects, OIT, the formats of `CreateTexture` and samplers, the new camera and rendering
 commands, process control, async loading and saving, displays and input devices, movies, the new math, random and time
 commands, profiling, the new network and clipboard commands, bank compression and the 64-bit pixel commands.
 

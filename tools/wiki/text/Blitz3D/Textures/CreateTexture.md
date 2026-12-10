@@ -61,11 +61,55 @@ WaitKey
 ```
 
 ![CreateTexture](media/textures/createtexture.webp)
+## Formats
+
+The last parameter picks the format, one of the `BB_FORMAT_` constants of `texture.bb` (`Include "<texture.bb>"`) or its number. Formats other than RGBA8 are a BlitzLLVM extension, mainly for [custom shaders](SetShaderTexture): fewer channels, 16 bits per channel, or floats that keep values below 0 and above 1, as data textures and simulations on the GPU (heights and velocities of water, a heat map) need. The shader samples the values as they are stored. A new texture of such a format is opaque black.
+
+| Constant | Number | Channels | Each channel |
+|---|---|---|---|
+| `BB_FORMAT_RGBA8` | 0 | red, green, blue, alpha | 8 bits, 0 to 1. The default, as in the original. |
+| `BB_FORMAT_RGBA8_SRGB` | 1 | red, green, blue, alpha | 8 bits stored as sRGB: shaders read linear values. |
+| `BB_FORMAT_RGB10A2` | 2 | red, green, blue, alpha | 10 bits, alpha 2 bits. |
+| `BB_FORMAT_RGBA16F` | 3 | red, green, blue, alpha | Half float (about 3 digits, up to 65504). |
+| `BB_FORMAT_RGBA32F` | 4 | red, green, blue, alpha | Float. |
+| `BB_FORMAT_RG8`, `BB_FORMAT_R8` | 5, 6 | red and green, or red | 8 bits, 0 to 1. |
+| `BB_FORMAT_RG16`, `BB_FORMAT_R16` | 7, 8 | red and green, or red | 16 bits, 0 to 1. |
+| `BB_FORMAT_RG16F`, `BB_FORMAT_R16F` | 9, 10 | red and green, or red | Half float. |
+| `BB_FORMAT_RG32F`, `BB_FORMAT_R32F` | 11, 12 | red and green, or red | Float. |
+
+A channel that the format does not have reads as 0, and alpha as 1, both in shaders and with the pixel commands. Floats of 32 bits may not be filtered on every graphics card: there they are sampled with the nearest texel, as flag 1024 does, and drawn without blending. A format the graphics card can't draw to or sample stops the program with an error, and so do sphere maps (64), cube maps (128) and 3D textures (32768) of a format other than RGBA8, for now. sRGB is chosen with `BB_FORMAT_RGBA8_SRGB`, not with flag 2048.
+
+The pixel commands work on every format:
+- [ReadPixel](ReadPixel), [WritePixel](WritePixel) and their Fast versions use 8 bits per channel, so values outside 0 to 1 are limited to it.
+- [ReadPixel64](ReadPixel64) and [WritePixel64](WritePixel64) use half floats, which keep values outside 0 to 1 for the float formats.
+- [LockedPixels](LockedPixels) gives the memory of the buffer as it is stored (for `BB_FORMAT_R32F` one float of 4 bytes per pixel, red first), and [LockedFormat](LockedFormat) says which format that is. This is the fastest way to read or write every pixel.
+
+```blitzbasic
+Include "<texture.bb>"
+Graphics3D 320, 240, 0, 2
+SetBuffer BackBuffer()
+; One float per cell, for a height field.
+heights = CreateTexture(256, 256, 1 + 4096, 1, BB_FORMAT_R32F)
+LockBuffer TextureBuffer(heights)
+bank = LockedPixels(TextureBuffer(heights))
+For y = 0 To 255
+	For x = 0 To 255
+		PokeFloat bank, (y * 256 + x) * 4, Sin(x * 4) * Cos(y * 4) * 3.0
+	Next
+Next
+UnlockBuffer TextureBuffer(heights)
+Local r:Float16, g:Float16, b:Float16, a:Float16
+ReadPixel64 10, 20, TextureBuffer(heights), r, g, b, a
+Print "Height at 10, 20: " + r
+WaitKey
+```
 @param width   Width in pixels.
 @param height  Height in pixels.
 @param flags   Sum of the flags above. Defaults to 1.
-@param frames  Number of animation frames. Defaults to 1.
+@param frames  Number of animation frames: each is a layer of the texture with its own [TextureBuffer](TextureBuffer). Defaults to 1.
+@param format  One of the `BB_FORMAT_` constants, see Formats. Defaults to 0, `BB_FORMAT_RGBA8`. Another number stops the program with an error. A BlitzLLVM extension.
 @returns A texture handle.
 @gap Flag 4096 (render target) is new. It is only needed to render the world into the texture; a program that is compiled with `-d` stops with an error when `RenderWorld` draws into a texture without it. 2D drawing needs no flag, like in the original.
 @gap Flag 8192 (premultiplied alpha) is new.
 @gap Only flags 2, 4, 8, 16, 32, 1024, 8192 and 65536 change how the texture looks. High color (512) is always in effect, so the flag changes nothing; video memory (256) only matters when video memory is full, see the table. A sphere map (64) takes its coordinates from the normal of the surface in the view, and ScaleTexture, PositionTexture and RotateTexture do not change them. A cube map (128) has six faces of the size you give, chosen with SetCubeFace and shown as SetCubeMode says; it does not have mip maps. A texture with both flags is drawn as a plain one. Without flag 8 it has no mip maps.
+@gap The format parameter is new: the original's textures are always 8 bits per channel or less.

@@ -1065,7 +1065,7 @@ namespace bb::gfx {
 	void images_release();
 	void images_rebuild();
 	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool ten = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
-	/** An empty texture of the format (CreateTextureEx): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
+	/** An empty texture of the format (CreateTexture with a format): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
 	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
@@ -1307,14 +1307,14 @@ namespace bb::gfx {
 	}
 
 	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, 8 for R16G16B16A16 (half precision floats), and what the
-	    formats of CreateTextureEx take (1 for R8 up to 16 for RGBA32F). */
+	    formats of CreateTexture with a format take (1 for R8 up to 16 for RGBA32F). */
 	uint32_t pixel_bytes(bb::rhi::format format);
-	/** The formats that only CreateTextureEx makes: fewer than four channels, or floats of 32 bits. Their pixels go through texel_to_float4 and float4_to_texel. */
+	/** The formats that only CreateTexture with a format makes: fewer than four channels, or floats of 32 bits. Their pixels go through texel_to_float4 and float4_to_texel. */
 	bool is_ex_format(bb::rhi::format format);
 	/** Whether the channels of the format are floats (half or full precision), which are not limited to 0 to 1. */
 	bool is_float_format(bb::rhi::format format);
 	/** Whether pipelines are made for targets of the format itself: the buffers of Graphics (deeper or packed ones are only made for the format of the
-	    buffers that are open) and the formats of CreateTextureEx. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
+	    buffers that are open) and the formats of CreateTexture with a format. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
 	inline bool has_own_pipelines(bb::rhi::format format)
 	{
 		return is_ex_format(format) || (format == bb::rhi::format::rgba16f) || (format == bb::rhi::format::a2bgr10);
@@ -1542,8 +1542,7 @@ int32_t bb_string_width(const char* s);
 int32_t bb_string_height(const char* s);
 void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t center_y);
 int32_t bb_color_blue(void);
-int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames);
-int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, int32_t format, int32_t flags);
+int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, int32_t format);
 int32_t bb_filter_texture_flags(const char* file, int32_t flags);
 void bb_reset_texture_filters(void);
 int32_t bb_texture_alias(int32_t handle);
