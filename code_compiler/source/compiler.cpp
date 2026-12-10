@@ -718,7 +718,15 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 		if (where.file && (where.line != 0)) {
 			edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + where.length }, notation.replacement });
 		}
-		warn(where, "short-type-notation", "The type is written in the short form.", "Write the long form instead: '" + notation.replacement + "'.", std::move(edits));
+		// A call has the type of its function, so its character just goes; a declaration or variable gets the long form instead.
+		std::string notice = notation.replacement.empty() ? std::string("Leave out the character: the function already has that type.")
+		                                                  : "Write the long form instead: '" + notation.replacement + "'.";
+		if (forbid_type_suffixes) {
+			forbid(where, "short-type-notation", "forbid-type-suffixes", "The type is written as a character behind the name, which modern mode forbids.",
+			       notice + " Or turn this off with ;#pragma no-forbid-type-suffixes.", std::move(edits));
+			continue;
+		}
+		warn(where, "short-type-notation", "The type is written in the short form.", notice, std::move(edits));
 	}
 }
 
@@ -955,6 +963,7 @@ namespace {
 		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
 		{ "forbid-typeless-declarations", &blitz::compiler::forbid_typeless_declarations, "forbids declarations without a type", "makes a declaration without a type an Int like the original" },
 		{ "forbid-short-type-names", &blitz::compiler::forbid_short_type_names, "forbids type names without their size, such as Int and Float", "allows type names without their size, such as Int and Float" },
+		{ "forbid-type-suffixes", &blitz::compiler::forbid_type_suffixes, "forbids the type characters %, %%, #, ## and $ behind names", "allows the type characters %, # and $ behind names like the original" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },

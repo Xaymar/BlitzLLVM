@@ -315,6 +315,9 @@ namespace blitz {
 		/** A type name without its size (`Int`, `Float`, `Byte`, `Single`, `Double`, `Real`, ...) is an error, instead of the warning
 		 * short-type-name; so is a conversion with such a name (`Int(x)`, `Byte(x)`, `SatInt(x)`). Int32, Float32, Int8, ... instead. */
 		bool forbid_short_type_names = false;
+		/** A type character behind a name (`x%`, `x%%`, `x#`, `x##`, `x$`, also `Str$(x)` and `Left$(s, 1)`) is an error, instead of the
+		 * warning short-type-notation. */
+		bool forbid_type_suffixes = false;
 
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.

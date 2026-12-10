@@ -454,12 +454,12 @@ elseif(CASE STREQUAL "sane_evaluation_order")
 		message(FATAL_ERROR "Expected left to right, got:\n${OUT}")
 	endif()
 	# --modern turns it on too, --no-sane-evaluation-order off again; the last option wins.
-	blitzcc(+q --modern "${TESTS}/cli/sane_evaluation_order.bb")
+	blitzcc(+q --modern --no-forbid-type-suffixes "${TESTS}/cli/sane_evaluation_order.bb")
 	expect_ok()
 	if(NOT OUT STREQUAL "123456789\n")
 		message(FATAL_ERROR "Expected left to right with --modern, got:\n${OUT}")
 	endif()
-	blitzcc(+q --modern --no-sane-evaluation-order "${TESTS}/cli/sane_evaluation_order.bb")
+	blitzcc(+q --modern --no-sane-evaluation-order --no-forbid-type-suffixes "${TESTS}/cli/sane_evaluation_order.bb")
 	expect_ok()
 	if(NOT OUT STREQUAL "231564879\n")
 		message(FATAL_ERROR "Expected the order of the original with --no-sane-evaluation-order, got:\n${OUT}")
@@ -485,7 +485,10 @@ elseif(CASE STREQUAL "pragmas")
 			message(FATAL_ERROR "Expected ${WHAT} ('${TEXT}'), got:\n${OUT}\n${ERR}")
 		endif()
 	endmacro()
+	# sane_evaluation_order.bb is also built in compatibility mode, so it keeps the type characters. _ORDER_LONG is the same program with
+	# the long type names, for the modern programs (forbid-type-suffixes).
 	file(READ "${TESTS}/cli/sane_evaluation_order.bb" _ORDER)
+	set(_ORDER_LONG "Global log:String = \"\"\nFunction T:Int32(n:Int32)\n\tlog = log + n\n\tReturn n\nEnd Function\nFunction F3:Int32(a:Int32, b:Int32, c:Int32)\n\tReturn a\nEnd Function\nDim a:Int32(9, 9)\n\nLocal r:Int32 = F3(T(1), T(2), T(3))\nr = T(4) + T(5) * T(6)\na(T(7), T(8)) = T(9)\nPrint log\n")
 	file(READ "${TESTS}/cli/field_defaults.bb" _FIELDS)
 	set(_ORIGINAL_ORDER "231564879")
 	set(_LEFT_TO_RIGHT "123456789")
@@ -493,7 +496,7 @@ elseif(CASE STREQUAL "pragmas")
 	set(_APPLIED "3 2.5 n3 0 1 1 3 2")
 
 	# modern turns on every feature, after other comments; the names are not case sensitive.
-	file(WRITE "${WORK}/modern.bb" "; A program.\n\n;#PRAGMA Modern ; written for BlitzLLVM\n${_ORDER}")
+	file(WRITE "${WORK}/modern.bb" "; A program.\n\n;#PRAGMA Modern ; written for BlitzLLVM\n${_ORDER_LONG}")
 	blitzcc(+q "${WORK}/modern.bb")
 	expect_output("${_LEFT_TO_RIGHT}" "left to right order")
 	file(WRITE "${WORK}/modern_fields.bb" ";#pragma modern\n${_FIELDS}")
@@ -525,7 +528,7 @@ elseif(CASE STREQUAL "pragmas")
 	expect_err("late.bb:2:10: warning: The pragma 'modern' comes after the first statement of the file, so it does nothing. [-Wpragma-misplaced]")
 
 	# Unknown names warn and do nothing, other ;# comments are comments.
-	file(WRITE "${WORK}/unknown.bb" ";#pragma bogus modern\n;#Region\n;#pragmatic\n;# pragma bogus2\n; #pragma bogus3\n${_ORDER}")
+	file(WRITE "${WORK}/unknown.bb" ";#pragma bogus modern\n;#Region\n;#pragmatic\n;# pragma bogus2\n; #pragma bogus3\n${_ORDER_LONG}")
 	blitzcc(-c "${WORK}/unknown.bb")
 	expect_ok()
 	expect_err("unknown.bb:1:10: warning: 'bogus' is not a pragma that this BlitzLLVM knows, it does nothing. [-Wpragma-unknown]")
@@ -545,7 +548,7 @@ elseif(CASE STREQUAL "pragmas")
 	file(WRITE "${WORK}/lib_old.bb" ";#pragma no-sane-evaluation-order\nFunction LibOld:Void()\nEnd Function\n")
 	file(WRITE "${WORK}/lib_plain.bb" "Function LibPlain:Void()\nEnd Function\n")
 	file(WRITE "${WORK}/lib_late.bb" "Function LibLate:Void()\nEnd Function\n;#pragma modern\n")
-	file(WRITE "${WORK}/uses_libs.bb" "Include \"lib_modern.bb\"\nInclude \"lib_plain.bb\"\nInclude \"lib_late.bb\"\n${_ORDER}")
+	file(WRITE "${WORK}/uses_libs.bb" "Include \"lib_modern.bb\"\nInclude \"lib_plain.bb\"\nInclude \"lib_late.bb\"\n${_ORDER_LONG}")
 	blitzcc(+q "${WORK}/uses_libs.bb")
 	expect_output("${_ORIGINAL_ORDER}" "the order of the original")
 	blitzcc(-c "${WORK}/uses_libs.bb")
@@ -556,7 +559,7 @@ elseif(CASE STREQUAL "pragmas")
 	expect_err("lib_late.bb:3:10: warning: The pragma 'modern' comes after the first statement of the file, so it does nothing. [-Wpragma-misplaced]")
 	expect_no_err("lib_plain.bb")
 	expect_no_err("'lib_late.bb' was written")
-	file(WRITE "${WORK}/modern_uses_libs.bb" ";#pragma modern\nInclude \"lib_modern.bb\"\nInclude \"lib_old.bb\"\nInclude \"lib_plain.bb\"\n${_ORDER}")
+	file(WRITE "${WORK}/modern_uses_libs.bb" ";#pragma modern\nInclude \"lib_modern.bb\"\nInclude \"lib_old.bb\"\nInclude \"lib_plain.bb\"\n${_ORDER_LONG}")
 	blitzcc(+q "${WORK}/modern_uses_libs.bb")
 	expect_output("${_LEFT_TO_RIGHT}" "left to right order")
 	blitzcc(-c "${WORK}/modern_uses_libs.bb")
@@ -700,10 +703,10 @@ elseif(CASE STREQUAL "pragmas")
 	endforeach()
 
 	# forbid-loop-goto (in modern) makes a Goto into or out of a loop an error; a Goto that stays in the same loops is fine.
-	file(WRITE "${WORK}/goto_out.bb" "Local i%\nFor i = 1 To 3\n\tIf i = 2 Then Goto done\nNext\n.done\nPrint 1\n")
+	file(WRITE "${WORK}/goto_out.bb" "Local i:Int32\nFor i = 1 To 3\n\tIf i = 2 Then Goto done\nNext\n.done\nPrint 1\n")
 	file(WRITE "${WORK}/goto_in.bb" "Goto inside\nWhile True\n.inside\n\tExit\nWend\nPrint 1\n")
-	file(WRITE "${WORK}/goto_across.bb" "Local i%\nFor i = 1 To 2\n\tGoto other\nNext\nRepeat\n.other\n\tExit\nForever\n")
-	file(WRITE "${WORK}/goto_same.bb" "Local i%, j%\nFor i = 1 To 3\n.again\n\tj = j + 1\n\tIf j < 5 Then Goto again\nNext\nGoto finish\n.finish\nPrint j\n")
+	file(WRITE "${WORK}/goto_across.bb" "Local i:Int32\nFor i = 1 To 2\n\tGoto other\nNext\nRepeat\n.other\n\tExit\nForever\n")
+	file(WRITE "${WORK}/goto_same.bb" "Local i:Int32, j:Int32\nFor i = 1 To 3\n.again\n\tj = j + 1\n\tIf j < 5 Then Goto again\nNext\nGoto finish\n.finish\nPrint j\n")
 	foreach(_CASE IN ITEMS "goto_out|out of a loop|--modern" "goto_in|into a loop|--forbid-loop-goto" "goto_across|out of a loop and into another one|--modern"
 	                       "goto_out||" "goto_in||--modern;--no-forbid-loop-goto" "goto_same||--modern")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
@@ -723,7 +726,7 @@ elseif(CASE STREQUAL "pragmas")
 
 	# forbid-function-globals (in modern) warns that a Function uses or declares a Global variable: deprecated, an error in a later
 	# release; so does a Dim array, which is global too. Consts, parameters and Locals named like a Global are fine, and so is the main program.
-	file(WRITE "${WORK}/fn_globals.bb" "Global score% = 1\nConst MAXV% = 10\nDim grid%(3)\nFunction Add:Void(p%)\n\tscore = score + p\nEnd Function\nFunction Fine:Void(score%)\n\tLocal x% = MAXV + score\n\tgrid(1) = x\nEnd Function\nFunction Decl:Void()\n\tGlobal inner% = 3\n\tDim grid%(5)\nEnd Function\nAdd(1)\nFine(2)\nDecl()\nPrint score\n")
+	file(WRITE "${WORK}/fn_globals.bb" "Global score:Int32 = 1\nConst MAXV:Int32 = 10\nDim grid:Int32(3)\nFunction Add:Void(p:Int32)\n\tscore = score + p\nEnd Function\nFunction Fine:Void(score:Int32)\n\tLocal x:Int32 = MAXV + score\n\tgrid(1) = x\nEnd Function\nFunction Decl:Void()\n\tGlobal inner:Int32 = 3\n\tDim grid:Int32(5)\nEnd Function\nAdd(1)\nFine(2)\nDecl()\nPrint score\n")
 	foreach(_ARGS IN ITEMS "--modern" "--forbid-function-globals")
 		blitzcc(-c ${_ARGS} "${WORK}/fn_globals.bb")
 		expect_ok()
@@ -743,7 +746,7 @@ elseif(CASE STREQUAL "pragmas")
 		expect_ok()
 		expect_no_err("[-Wdeprecated-function-global]")
 	endforeach()
-	file(WRITE "${WORK}/fn_globals_pragma.bb" ";#pragma modern\nGlobal g% = 1\nFunction F:Void()\n\tPrint g\nEnd Function\n;#pragma Wno-deprecated-function-global\nFunction G:Void()\n\tPrint g\nEnd Function\nF()\nG()\n")
+	file(WRITE "${WORK}/fn_globals_pragma.bb" ";#pragma modern\nGlobal g:Int32 = 1\nFunction F:Void()\n\tPrint g\nEnd Function\n;#pragma Wno-deprecated-function-global\nFunction G:Void()\n\tPrint g\nEnd Function\nF()\nG()\n")
 	blitzcc(-c "${WORK}/fn_globals_pragma.bb")
 	expect_ok()
 	expect_err("fn_globals_pragma.bb:4:8: warning: The Function uses the Global variable 'g'")
@@ -807,11 +810,11 @@ elseif(CASE STREQUAL "pragmas")
 
 	# forbid-implicit-variables (in modern) makes every use of a variable that was never declared an error (the first use of each name), no
 	# matter the warning settings; without it, it stays the warning implicit-variable and the variable is a new Local.
-	set(_IMPLICIT "Function F%(p%)\n\tx = p + 1\n\tReturn x\nEnd Function\nLocal i%\nFor i = 1 To 2\n\ttotal = total + F(i)\nNext\nPrint total\n")
+	set(_IMPLICIT "Function F:Int32(p:Int32)\n\tx = p + 1\n\tReturn x\nEnd Function\nLocal i:Int32\nFor i = 1 To 2\n\ttotal = total + F(i)\nNext\nPrint total\n")
 	file(WRITE "${WORK}/implicit.bb" "${_IMPLICIT}")
 	file(WRITE "${WORK}/implicit_modern.bb" ";#pragma modern\n${_IMPLICIT}")
 	file(WRITE "${WORK}/implicit_allowed.bb" ";#pragma modern no-forbid-implicit-variables\n${_IMPLICIT}")
-	file(WRITE "${WORK}/declared_modern.bb" ";#pragma modern\nGlobal total% = 0\nFunction F%(p%)\n\tLocal x% = p + 1\n\tReturn x\nEnd Function\nLocal i%\nFor i = 1 To 2\n\ttotal = total + F(i)\nNext\nPrint total\n")
+	file(WRITE "${WORK}/declared_modern.bb" ";#pragma modern\nGlobal total:Int32 = 0\nFunction F:Int32(p:Int32)\n\tLocal x:Int32 = p + 1\n\tReturn x\nEnd Function\nLocal i:Int32\nFor i = 1 To 2\n\ttotal = total + F(i)\nNext\nPrint total\n")
 	foreach(_CASE IN ITEMS "implicit_modern|1|" "implicit|1|--forbid-implicit-variables" "implicit|1|--modern;-w0" "implicit|1|--modern;-Wno-implicit-variable"
 	                       "implicit|0|" "implicit_allowed|0|" "implicit|0|--modern;--no-forbid-implicit-variables" "declared_modern|0|")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
@@ -838,7 +841,7 @@ elseif(CASE STREQUAL "pragmas")
 	file(WRITE "${WORK}/typeless.bb" "${_TYPELESS}")
 	file(WRITE "${WORK}/typeless_modern.bb" ";#pragma modern\n${_TYPELESS}")
 	file(WRITE "${WORK}/typeless_allowed.bb" ";#pragma modern no-forbid-typeless-declarations\n${_TYPELESS}")
-	file(WRITE "${WORK}/typed_modern.bb" ";#pragma modern\nType Thing\n\tField size:Int32\nEnd Type\nGlobal count% = 0\nConst LIMIT:Int32 = 3\nDim grid:Float32(2)\nFunction Twice:Int32(v:Int32)\n\tReturn v * 2\nEnd Function\nFunction Show:Void(t.Thing)\n\tPrint t\\size\nEnd Function\nLocal x% = Twice(LIMIT)\nPrint x\n")
+	file(WRITE "${WORK}/typed_modern.bb" ";#pragma modern\nType Thing\n\tField size:Int32\nEnd Type\nGlobal count:Int32 = 0\nConst LIMIT:Int32 = 3\nDim grid:Float32(2)\nFunction Twice:Int32(v:Int32)\n\tReturn v * 2\nEnd Function\nFunction Show:Void(t.Thing)\n\tPrint t\\size\nEnd Function\nLocal x:Int32 = Twice(LIMIT)\nPrint x\n")
 	foreach(_CASE IN ITEMS "typeless_modern|1|" "typeless|1|--forbid-typeless-declarations" "typeless|1|--modern;-w0" "typeless|1|--modern;-Wno-typeless-declaration"
 	                       "typeless|0|" "typeless_allowed|0|" "typeless|0|--modern;--no-forbid-typeless-declarations" "typed_modern|0|")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
@@ -862,14 +865,14 @@ elseif(CASE STREQUAL "pragmas")
 
 	# `For Local i% = ...` (#1124) declares the counter for the loop alone. Modern mode takes it as the declaration, and its rules for
 	# declarations and For loops apply to it like to a `Local` before the loop. After Next the name is free, so a use is undeclared again.
-	file(WRITE "${WORK}/for_local_ok.bb" ";#pragma modern\nLocal total% = 0\nFor Local i% = 1 To 3\n\ttotal = total + i\nNext\nFor Local i% = 1 To 2\n\ttotal = total + i\nNext\nPrint total\n")
+	file(WRITE "${WORK}/for_local_ok.bb" ";#pragma modern\nLocal total:Int32 = 0\nFor Local i:Int32 = 1 To 3\n\ttotal = total + i\nNext\nFor Local i:Int32 = 1 To 2\n\ttotal = total + i\nNext\nPrint total\n")
 	blitzcc(-q -c "${WORK}/for_local_ok.bb")
 	expect_ok()
 	foreach(_CASE IN ITEMS
 			"typeless|For Local i = 1 To 3\nNext|'i' has no type, and every declaration needs one in modern mode. [forbid-typeless-declarations]"
-			"real|For Local f# = 1 To 3\nNext|'f' is Float, and a For loop can't count with a real number in modern mode."
-			"mismatch|For Local i% = 1 To 2.5\nNext|The End of the For loop is Float, but 'i' is Int, and they have to have the same type in modern mode."
-			"after|For Local i% = 1 To 3\nNext\nPrint i|'i' was not declared, and every variable has to be declared in modern mode. [forbid-implicit-variables]")
+			"real|For Local f:Float32 = 1 To 3\nNext|'f' is Float, and a For loop can't count with a real number in modern mode."
+			"mismatch|For Local i:Int32 = 1 To 2.5\nNext|The End of the For loop is Float, but 'i' is Int, and they have to have the same type in modern mode."
+			"after|For Local i:Int32 = 1 To 3\nNext\nPrint i|'i' was not declared, and every variable has to be declared in modern mode. [forbid-implicit-variables]")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
 		list(GET _PARTS 0 _NAME)
 		list(GET _PARTS 1 _SOURCE)
@@ -918,6 +921,36 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# forbid-type-suffixes (in modern) makes every type character behind a name an error, no matter the warning settings; without it, it
+	# stays the warning short-type-notation (level 3). A call loses its character, everything else gets the long form.
+	set(_SUFFIXES "Global g% = 1\nLocal big##, wide%%, name$\nFunction Add$(a%, b:Float32)\n\tReturn Str$(a + b)\nEnd Function\nPrint Add$(g, 2) + name + big + wide + Left$(\"ab\", 1)\nLocal r:Int32 = CreateRandom()\nPrint SampleRandom#(r, 0, 1)\n")
+	file(WRITE "${WORK}/suffixes.bb" "${_SUFFIXES}")
+	file(WRITE "${WORK}/suffixes_modern.bb" ";#pragma modern\n${_SUFFIXES}")
+	file(WRITE "${WORK}/suffixes_allowed.bb" ";#pragma modern no-forbid-type-suffixes\n${_SUFFIXES}")
+	file(WRITE "${WORK}/suffixes_long.bb" ";#pragma modern\nGlobal g:Int32 = 1\nLocal big:Float64, wide:Int64, name:String\nFunction Add:String(a:Int32, b:Float32)\n\tReturn Str(a + b)\nEnd Function\nPrint Add(g, 2) + name + big + wide + Left(\"ab\", 1) + $FF + %101\nLocal r:Int32 = CreateRandom()\nPrint SampleRandom:Float32(r, 0, 1)\n")
+	foreach(_CASE IN ITEMS "suffixes_modern|1|" "suffixes|1|--forbid-type-suffixes" "suffixes|1|--modern;-w0" "suffixes|1|--modern;-Wno-short-type-notation"
+	                       "suffixes|0|" "suffixes_allowed|0|" "suffixes|0|--modern;--no-forbid-type-suffixes" "suffixes_long|0|")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed a type character behind a name.")
+			endif()
+			expect_err(": error: The type is written as a character behind the name, which modern mode forbids. [forbid-type-suffixes]")
+			foreach(_LONG IN ITEMS ":Int32" ":Float64" ":Int64" ":String" ":Float32")
+				expect_err("notice: Write the long form instead: '${_LONG}'. Or turn this off with ;#pragma no-forbid-type-suffixes.")
+			endforeach()
+			expect_err("notice: Leave out the character: the function already has that type. Or turn this off with ;#pragma no-forbid-type-suffixes.")
+			# g% name$ Add$ a% big## wide%% Str$ Add$ Left$ SampleRandom# (which keeps the type, :Float32)
+			expect_err("error: 10 error(s) of modern mode.")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
 	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.
@@ -947,7 +980,7 @@ elseif(CASE STREQUAL "compatibility")
 	expect_ok()
 	blitzcc(-c --compatibility --modern --no-modern "${WORK}/plain.bb")
 	expect_ok()
-	blitzcc(-c --compatibility --no-compatibility --modern "${WORK}/plain.bb")
+	blitzcc(-c --compatibility --no-compatibility --modern --no-forbid-type-suffixes "${WORK}/plain.bb")
 	expect_ok()
 
 	# It must be the first pragma of the main file, before its first statement, and it can't be turned off by a pragma.
@@ -1131,7 +1164,7 @@ elseif(CASE STREQUAL "process_stream_deprecation")
 	# forbid-direct-process-streams (in modern) warns once at run time, and only in a debug build, when the stream of
 	# CreateProcess itself is read or written. The streams of ReadProcessStream and WriteProcessStream don't warn, and a
 	# release build never does, as it must not tell anything about how the program was written.
-	file(WRITE "${WORK}/process_direct.bb" "Local p%, out%\nIf GetEnv$(\"OS\") = \"Windows_NT\"\n\tp = CreateProcess(\"cmd /c echo hi\")\nElse\n\tp = CreateProcess(\"sh -c 'echo hi'\")\nEndIf\nout = ReadProcessStream(p, \"std:out\")\nWaitProcess p, 20000\nPrint ReadLine$(out)\nIf Len(CommandLine$()) > 0\n\tPrint ReadAvail(p)\n\tPrint Eof(p)\nEndIf\n")
+	file(WRITE "${WORK}/process_direct.bb" "Local p:Int32, out:Int32\nIf GetEnv(\"OS\") = \"Windows_NT\"\n\tp = CreateProcess(\"cmd /c echo hi\")\nElse\n\tp = CreateProcess(\"sh -c 'echo hi'\")\nEndIf\nout = ReadProcessStream(p, \"std:out\")\nWaitProcess p, 20000\nPrint ReadLine(out)\nIf Len(CommandLine()) > 0\n\tPrint ReadAvail(p)\n\tPrint Eof(p)\nEndIf\n")
 	set(_WARNING "warning: Reading or writing the stream of CreateProcess itself is deprecated in modern mode (forbid-direct-process-streams)")
 	foreach(_CASE IN ITEMS "-d,--modern|direct|1" "-d,--forbid-direct-process-streams|direct|1" "-d,--modern||0" "--modern|direct|0" "-d|direct|0" "-d,--modern,--no-forbid-direct-process-streams|direct|0")
 		string(REPLACE "|" ";" _PARTS "${_CASE}")
