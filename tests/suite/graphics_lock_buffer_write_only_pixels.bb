@@ -111,7 +111,7 @@ CheckS "From the bank, not poked: black with the alpha the bank showed", Hex(Rea
 
 If drawn Then
 	; A float texture written every frame, the way a simulation does, and drawn in between.
-	Local heights:Int32 = CreateTextureEx(32, 32, 1, BB_FORMAT_R32F, 1 + 4096)
+	Local heights:Int32 = CreateTexture(32, 32, 1 + 4096, 1, BB_FORMAT_R32F)
 	Local frame:Int32
 	For frame = 1 To 20
 		LockBuffer TextureBuffer(heights), False
