@@ -61,10 +61,10 @@ A second run over the result changes nothing. The fixes are made so that the pro
 
 | Rule | Default | Fix | Needs `unsafe` |
 | --- | --- | --- | --- |
-| `implicit-lossy-int-to-int` | fix | `Byte(value)`, `UShort(value)`, `UInt(value)` ... | |
-| `implicit-lossy-real-to-int` | fix | `Int(value)`, `Byte(value)` ... | |
+| `implicit-lossy-int-to-int` | fix | `Int8(value)`, `UInt16(value)`, `UInt32(value)` ... | |
+| `implicit-lossy-real-to-int` | fix | `Int32(value)`, `Int8(value)` ... | |
 | `implicit-lossy-real-to-real` | fix | `Float(value)`, `Half(value)` | |
-| `implicit-string-to-number` | fix | `Int(value)`, `Float(value)` ... | |
+| `implicit-string-to-number` | fix | `Int32(value)`, `Float32(value)` ... | |
 | `implicit-lossy-int-to-real` | fix | `Float(value)`, `Double(value)`, `Half(value)` | |
 | `implicit-number-to-string` | fix | `Str(value)` | |
 | `typeless-declaration` | fix | `Local x` becomes `Local x:Int32` (also `Global`, `Const`). A `Function` without a type gets the one its `Return` statements give: `:Int32` if all give an Int (or no value). A function whose `Return` statements all give a Float or all a String becomes `:Float32` or `:String`. When the `Return` statements disagree (or give an object, or a type that is not one of these) it is left alone. | The function types `:Float32` and `:String`: the function returns an Int now, so the callers get another value once it has the type. `:Int32` is safe. `:Void` is never added: a function that returns no value is only reported, as writing `:Void` changes what the function is. |
