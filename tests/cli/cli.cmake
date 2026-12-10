@@ -950,6 +950,16 @@ elseif(CASE STREQUAL "pragmas")
 			expect_ok()
 		endif()
 	endforeach()
+	# The notices and fixes of the implicit conversions name the sized conversions in modern mode, the only ones it allows.
+	file(WRITE "${WORK}/lossy_modern.bb" ";#pragma modern\nLocal f:Float32 = 2.5\nLocal i:Int32 = f\nLocal s:String = \"7\"\nLocal j:Int32 = s\nPrint i + j\n")
+	blitzcc(-c "${WORK}/lossy_modern.bb")
+	expect_ok()
+	expect_err("notice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits of Int32.")
+	expect_err("notice: Use Int32(value) to convert on purpose.")
+	expect_no_err("Use Int(value)")
+	file(WRITE "${WORK}/lossy_short.bb" ";#pragma modern no-forbid-short-type-names\nLocal f:Float32 = 2.5\nLocal i:Int32 = f\nPrint i\n")
+	blitzcc(-c "${WORK}/lossy_short.bb")
+	expect_err("notice: Use Int(value) to convert on purpose, or SatInt(value) to stop at the limits of Int32.")
 
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
