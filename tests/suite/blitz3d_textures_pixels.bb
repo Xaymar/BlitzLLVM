@@ -1760,9 +1760,9 @@ Function Channel_texture_blend_layers_pixels%(p%, shift%)
 	Return (p Shr shift) And 255
 End Function
 Function CheckPixel_texture_blend_layers_pixels:Void(name$, p%, r%, g%, b_texture_blend_layers_pixels%, tolerance%)
-	Check name + " red", Float(Channel_texture_blend_layers_pixels(p, 16)), Float(r), Float(tolerance)
-	Check name + " green", Float(Channel_texture_blend_layers_pixels(p, 8)), Float(g), Float(tolerance)
-	Check name + " blue", Float(Channel_texture_blend_layers_pixels(p, 0)), Float(b_texture_blend_layers_pixels), Float(tolerance)
+	Check name + " red", Float32(Channel_texture_blend_layers_pixels(p, 16)), Float32(r), Float32(tolerance)
+	Check name + " green", Float32(Channel_texture_blend_layers_pixels(p, 8)), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(Channel_texture_blend_layers_pixels(p, 0)), Float32(b_texture_blend_layers_pixels), Float32(tolerance)
 End Function
 
 Function Test_texture_blend_layers_pixels:Void()
@@ -1846,7 +1846,7 @@ Function Test_texture_blend_layers_pixels:Void()
 	Local d# = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
 	If d < 0.0 Then d = 0.0
 	If d > 1.0 Then d = 1.0
-	Local level% = Int(d * 255.0 + 0.5)
+	Local level% = Int32(d * 255.0 + 0.5)
 	CheckPixel_texture_blend_layers_pixels "dot3 second layer", dotted, level, level, level, 3
 
 	; The colors of the vertices count once, in the first stage: a later layer does not multiply them in again, whatever its TextureBlend.
@@ -1866,7 +1866,7 @@ Function Test_texture_blend_layers_pixels:Void()
 	dotted = Center_texture_blend_layers_pixels()
 	d# = 4.0 * ((180 / 255.0 - 0.5) * (200 / 255.0 - 0.5) + (90 / 255.0 - 0.5) * (100 / 255.0 - 0.5) + (140 / 255.0 - 0.5) * (50 / 255.0 - 0.5))
 	If d < 0.0 Then d = 0.0
-	level = Int(d * 255.0 + 0.5)
+	level = Int32(d * 255.0 + 0.5)
 	CheckPixel_texture_blend_layers_pixels "dot3 second layer with vertex colors", dotted, level, level, level, 3
 	TextureBlend b_texture_blend_layers_pixels, 2
 	Local shown% = Center_texture_blend_layers_pixels()
@@ -2310,9 +2310,9 @@ Function Center_texture_layers_mipmaps_pixels%()
 	Return ReadPixel(80, 60, BackBuffer()) And $FFFFFF
 End Function
 Function CheckPixel_texture_layers_mipmaps_pixels:Void(name$, p%, r%, g%, b_texture_layers_mipmaps_pixels%, tolerance%)
-	Check name + " red", Float((p Shr 16) And 255), Float(r), Float(tolerance)
-	Check name + " green", Float((p Shr 8) And 255), Float(g), Float(tolerance)
-	Check name + " blue", Float(p And 255), Float(b_texture_layers_mipmaps_pixels), Float(tolerance)
+	Check name + " red", Float32((p Shr 16) And 255), Float32(r), Float32(tolerance)
+	Check name + " green", Float32((p Shr 8) And 255), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(p And 255), Float32(b_texture_layers_mipmaps_pixels), Float32(tolerance)
 End Function
 Global a_texture_layers_mipmaps_pixels%
 Global b_texture_layers_mipmaps_pixels%
@@ -2402,14 +2402,14 @@ Function Channel_texture_layers_shader_pixels%(p%, shift%)
 	Return (p Shr shift) And 255
 End Function
 Function CheckPixel_texture_layers_shader_pixels:Void(name$, p%, r%, g%, b_texture_layers_shader_pixels%, tolerance%)
-	Check name + " red", Float(Channel_texture_layers_shader_pixels(p, 16)), Float(r), Float(tolerance)
-	Check name + " green", Float(Channel_texture_layers_shader_pixels(p, 8)), Float(g), Float(tolerance)
-	Check name + " blue", Float(Channel_texture_layers_shader_pixels(p, 0)), Float(b_texture_layers_shader_pixels), Float(tolerance)
+	Check name + " red", Float32(Channel_texture_layers_shader_pixels(p, 16)), Float32(r), Float32(tolerance)
+	Check name + " green", Float32(Channel_texture_layers_shader_pixels(p, 8)), Float32(g), Float32(tolerance)
+	Check name + " blue", Float32(Channel_texture_layers_shader_pixels(p, 0)), Float32(b_texture_layers_shader_pixels), Float32(tolerance)
 End Function
 Function Clamp255%(x#)
 	If x < 0 Then x = 0
 	If x > 255 Then x = 255
-	Return Int(x + 0.5)
+	Return Int32(x + 0.5)
 End Function
 
 Function Test_texture_layers_shader_pixels:Void()
@@ -2505,7 +2505,7 @@ Function Test_texture_layers_shader_pixels:Void()
 	EntityTexture quad_texture_layers_shader_pixels, 0, 0, 2
 	EntityAlpha quad_texture_layers_shader_pixels, 0.5
 	Local shown% = Center_texture_layers_shader_pixels()
-	CheckPixel_texture_layers_shader_pixels "layers on something see-through", shown, Int(200 * 180 / 255.0 * 0.5), Int(100 * 90 / 255.0 * 0.5), Int(50 * 140 / 255.0 * 0.5), 3
+	CheckPixel_texture_layers_shader_pixels "layers on something see-through", shown, Int32(200 * 180 / 255.0 * 0.5), Int32(100 * 90 / 255.0 * 0.5), Int32(50 * 140 / 255.0 * 0.5), 3
 	EntityAlpha quad_texture_layers_shader_pixels, 1.0
 End Function
 

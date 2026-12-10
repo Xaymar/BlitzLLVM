@@ -70,10 +70,10 @@ CheckTrue "SystemProperty$ ram is at least 64 MiB", Len(ram) >= 9
 
 ; runtime is the version (and the commit), timestamp the time the program was compiled in UTC as 2026-11-05T11:00:05Z.
 CheckTrue "SystemProperty$ runtime", Len(SystemProperty$("runtime")) > 0
-CheckTrue "SystemProperty$ runtime starts with a year", Int(Left$(SystemProperty$("runtime"), 4)) >= 2026
+CheckTrue "SystemProperty$ runtime starts with a year", Int32(Left$(SystemProperty$("runtime"), 4)) >= 2026
 Local stamp$ = SystemProperty$("timestamp")
 CheckTrue "SystemProperty$ timestamp format", Len(stamp) = 20 And Mid$(stamp, 5, 1) = "-" And Mid$(stamp, 11, 1) = "T" And Right$(stamp, 1) = "Z"
-CheckTrue "SystemProperty$ timestamp year", Int(Left$(stamp, 4)) >= 2026
+CheckTrue "SystemProperty$ timestamp year", Int32(Left$(stamp, 4)) >= 2026
 ; renderer is what draws: vulkan, d3d11 or opengl. It is known without Graphics.
 Local renderer$ = SystemProperty$("renderer")
 CheckTrue "SystemProperty$ renderer", renderer = "vulkan" Or renderer = "d3d11" Or renderer = "opengl"
@@ -349,7 +349,7 @@ CheckTrue "Microseconds counts from the start of the program", Microseconds() < 
 CheckTrue "Microseconds is not the system time", Microseconds() < 1000000000000u
 CheckTrue "Str of Microseconds has every digit", Len(Str(Microseconds())) >= 5
 CheckS "Str of Microseconds matches the number", Str(a), Str(a + 0)
-Check "Int of a UInt64", Int(b - a), 20000, 15000
-Check "Float of a UInt64", Float(b - a), 20000, 15000
+Check "Int of a UInt64", Int32(b - a), 20000, 15000
+Check "Float of a UInt64", Float32(b - a), 20000, 15000
 
 Done "runtime"

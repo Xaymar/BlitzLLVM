@@ -1677,9 +1677,9 @@ Function Test_huge_triangle_pixels:Void()
 			VertexTexCoords s, i, gx#, gz#
 		Next
 		RenderWorld
-		If half# < 16 Then Check "A ground " + Int(half# * 2) + " wide is drawn as it is", TrisRendered(), 2
+		If half# < 16 Then Check "A ground " + Int32(half# * 2) + " wide is drawn as it is", TrisRendered(), 2
 	Next
-	CheckTrue "A ground grown to " + Int(half# * 2) + " wide by VertexCoords is cut to the view (" + TrisRendered() + " triangles)", TrisRendered() > 2
+	CheckTrue "A ground grown to " + Int32(half# * 2) + " wide by VertexCoords is cut to the view (" + TrisRendered() + " triangles)", TrisRendered() > 2
 	different = 0
 	For y = 100 To 479 Step 2
 		For x = 0 To 639 Step 2
@@ -2260,11 +2260,11 @@ Function Test_multi_render_original_pixels:Void()
 		z# = Rand()
 		part_z_multi_render_original_pixels(i) = 8 + z * 12
 		r# = Rand()
-		part_r_multi_render_original_pixels(i) = 60 + Int(r * 195)
+		part_r_multi_render_original_pixels(i) = 60 + Int32(r * 195)
 		g# = Rand()
-		part_g_multi_render_original_pixels(i) = 60 + Int(g * 195)
+		part_g_multi_render_original_pixels(i) = 60 + Int32(g * 195)
 		b# = Rand()
-		part_b_multi_render_original_pixels(i) = 60 + Int(b * 195)
+		part_b_multi_render_original_pixels(i) = 60 + Int32(b * 195)
 		order_multi_render_original_pixels(i) = i
 	Next
 
@@ -2473,8 +2473,8 @@ Function Test_multi_render_original_pixels:Void()
 			Shot "j" + frame
 			For i = 0 To 49
 				z# = 10 + (i Mod 3)
-				x = 80 + Int((-9.0 + (i Mod 10) * 2.0) * 80.0 / z)
-				y = 60 - Int((-4.0 + (i / 10) * 2.0) * 80.0 / z)
+				x = 80 + Int32((-9.0 + (i Mod 10) * 2.0) * 80.0 / z)
+				y = 60 - Int32((-4.0 + (i / 10) * 2.0) * 80.0 / z)
 				Px "J_frame" + frame + "_cell" + i, x, y, (i * 5 + frame * 37) Mod 256, 255 - ((i * 5 + frame * 11) Mod 256), (i * 3 + frame * 23) Mod 256
 			Next
 		EndIf
@@ -2508,8 +2508,8 @@ Function Test_multi_render_original_pixels:Void()
 		If frame = 4 Then
 			Shot "k"
 			For i = 0 To 149
-				x = 80 + Int((-8.4 + (i Mod 15) * 1.2) * 8.0)
-				y = 60 - Int((-6.3 + (i / 15) * 1.4) * 8.0)
+				x = 80 + Int32((-8.4 + (i Mod 15) * 1.2) * 8.0)
+				y = 60 - Int32((-6.3 + (i / 15) * 1.4) * 8.0)
 				Px "K_cell" + i, x, y, (i * 7 + frame * 41) Mod 256, 255 - ((i * 3 + frame * 17) Mod 256), (i * 11 + frame * 29) Mod 256
 			Next
 		EndIf
@@ -2550,8 +2550,8 @@ Function Test_multi_render_original_pixels:Void()
 		If frame = 0 Or frame = 19 Then
 			Shot "l" + frame
 			For i = 0 To 29
-				x = 80 + Int((-8.4 + (i Mod 10) * 1.8) * 8.0)
-				y = 60 - Int((-4.0 + (i / 10) * 3.0) * 8.0)
+				x = 80 + Int32((-8.4 + (i Mod 10) * 1.8) * 8.0)
+				y = 60 - Int32((-4.0 + (i / 10) * 3.0) * 8.0)
 				Px "L_frame" + frame + "_cell" + i, x, y, (i * 8 + frame * 13) Mod 256, 255 - ((i * 5 + frame * 7) Mod 256), (i * 3 + frame * 19) Mod 256
 			Next
 		EndIf

@@ -67,7 +67,7 @@ Function Bayer#(x%, y%, levels%, frame%)
 	Local colors# = 4.0 ^ levels
 	; The thresholds are rank / (colors - 1), and the frame moves every pixel to the rank that is frame further, and around.
 	Local rank% = Floor(thresh * (colors - 1) + 0.5)
-	rank = FMod(rank + (frame Mod Int(colors)), colors)
+	rank = FMod(rank + (frame Mod Int32(colors)), colors)
 	Return rank / (colors - 1)
 End Function
 

@@ -28,7 +28,7 @@ WriteByte file, Asc("d") : WriteByte file, Asc("a") : WriteByte file, Asc("t") :
 WriteInt file, samples * 2
 Local i%
 For i = 0 To samples - 1
-	WriteShort file, Sin(Float(i) * 360.0 * 440.0 / rate) * 8000
+	WriteShort file, Sin(Float32(i) * 360.0 * 440.0 / rate) * 8000
 Next
 CloseFile file
 

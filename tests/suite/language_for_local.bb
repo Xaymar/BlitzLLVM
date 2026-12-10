@@ -57,7 +57,7 @@ Check "nested loops", sum, 6
 
 sum = 0
 For Local k%% = 5 To 7
-	sum = sum + Int(k)
+	sum = sum + Int32(k)
 Next
 Check "a counter with a type name", sum, 18
 

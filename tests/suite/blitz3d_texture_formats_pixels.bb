@@ -67,14 +67,14 @@ FreeTexture fresh
 ; Floats keep what 8 bits can't: below 0 and above 1.
 Local r:Float16, g:Float16, b:Float16, a:Float16
 Local wide:Int32 = CreateTextureEx(8, 8, 1, BB_FORMAT_RGBA32F, 1 + 2 + 4096)
-WritePixel64 1, 1, TextureBuffer(wide), Half(3.5), Half(-2.0), Half(0.25), Half(1.0)
+WritePixel64 1, 1, TextureBuffer(wide), Float16(3.5), Float16(-2.0), Float16(0.25), Float16(1.0)
 ReadPixel64 1, 1, TextureBuffer(wide), r, g, b, a
 Check "RGBA32F keeps more than 1", r, 3.5
 Check "RGBA32F keeps less than 0", g, -2.0
 Check "RGBA32F blue", b, 0.25
 CheckS "ReadPixel limits it to 8 bits", Hex(ReadPixel(1, 1, TextureBuffer(wide))), "FFFF0040"
 Local unorm:Int32 = CreateTextureEx(8, 8, 1, BB_FORMAT_RG16, 1 + 2 + 4096)
-WritePixel64 1, 1, TextureBuffer(unorm), Half(3.5), Half(-2.0), Half(0.25), Half(1.0)
+WritePixel64 1, 1, TextureBuffer(unorm), Float16(3.5), Float16(-2.0), Float16(0.25), Float16(1.0)
 ReadPixel64 1, 1, TextureBuffer(unorm), r, g, b, a
 Check "RG16 is limited to 1", r, 1.0
 Check "RG16 is limited to 0", g, 0.0
@@ -127,7 +127,7 @@ Local values:Int32 = CreateTextureEx(4, 4, 1, BB_FORMAT_R32F, 1 + 1024)
 Local y:Int32, x:Int32
 For y = 0 To 3
 	For x = 0 To 3
-		WritePixel64 x, y, TextureBuffer(values), Half(3.5), Half(0.0), Half(0.0), Half(1.0)
+		WritePixel64 x, y, TextureBuffer(values), Float16(3.5), Float16(0.0), Float16(0.0), Float16(1.0)
 	Next
 Next
 SetShaderTexture shader, 0, values

@@ -117,7 +117,7 @@ HideEntity spheres(0)
 Global seed% = 4711
 Function Rand01#()
 	seed = (seed * 16807) Mod 2147483647
-	Return Float(seed) / 2147483647.0
+	Return Float32(seed) / 2147483647.0
 End Function
 Local cube%
 For i = 1 To 150

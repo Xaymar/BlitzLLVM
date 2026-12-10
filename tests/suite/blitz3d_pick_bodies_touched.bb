@@ -50,7 +50,7 @@ Local sink# = 0
 For i = 1 To 200
 	Local x# = ((i * 37) Mod 40) * 10 + 4.3
 	Local hit% = Down(x, 4.6)
-	If hit <> ground(Int(x / 10) + 1) Then Check "Pick " + i + " after reads", hit, ground(Int(x / 10) + 1)
+	If hit <> ground(Int32(x / 10) + 1) Then Check "Pick " + i + " after reads", hit, ground(Int32(x / 10) + 1)
 	sink# = sink + EntityX(hit) + EntityY(hit, True)
 Next
 CheckTrue "Reads did not move anything", sink > 0

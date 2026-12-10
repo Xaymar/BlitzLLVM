@@ -88,8 +88,8 @@ If Len(program) > 0
 	CheckTrue "The child starts", WaitForLine(child)
 	answer$ = ReadLine$(child)
 	space = Instr(answer, " ")
-	Check "ReadAvail of std:in with nothing in it", Int(Left$(answer, space - 1)), 0
-	CheckTrue "ReadAvail of std:in does not wait (" + Mid$(answer, space + 1) + " ms)", Int(Mid$(answer, space + 1)) < 1000
+	Check "ReadAvail of std:in with nothing in it", Int32(Left$(answer, space - 1)), 0
+	CheckTrue "ReadAvail of std:in does not wait (" + Mid$(answer, space + 1) + " ms)", Int32(Mid$(answer, space + 1)) < 1000
 
 	; A round trip: a line in, a line out on std:out and one on std:err, which CreateProcess both gives to this stream.
 	WriteLine child, "hello"

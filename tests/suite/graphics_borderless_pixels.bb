@@ -18,7 +18,7 @@ Const BORDERLESS% = $10, RESIZABLE% = $20
 Function WindowFlags%()
 	Local f% = ReadFile("window_flags.tmp")
 	If f = 0 Then RuntimeError "The window flags were not written."
-	Local flags% = Int(ReadLine$(f))
+	Local flags% = Int32(ReadLine$(f))
 	CloseFile f
 	DeleteFile "window_flags.tmp"
 	Return flags

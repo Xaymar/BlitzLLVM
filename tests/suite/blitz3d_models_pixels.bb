@@ -1306,8 +1306,8 @@ Function Test_light_channels_pixels:Void()
 	Check "An entity in no channel is not lit", R_light_channels_pixels(80, 60), 0, 3
 
 	; The channels are a UInt64, so the highest one works too.
-	Local top:ULong = "$8000000000000000"
-	Local rest:ULong = "$7FFFFFFFFFFFFFFF"
+	Local top:UInt64 = "$8000000000000000"
+	Local rest:UInt64 = "$7FFFFFFFFFFFFFFF"
 	EntityLightChannel light, top
 	EntityLightChannel sphere, top
 	RenderWorld

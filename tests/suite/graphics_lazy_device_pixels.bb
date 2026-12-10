@@ -19,10 +19,10 @@ AutoSuspend False ; Other windows of tests that run at the same time must not st
 
 Local f% = ReadFile("lazy_device.tmp")
 If f = 0 Then RuntimeError "The result was not written."
-Local made% = Int(ReadLine$(f))
-Local opened% = Int(ReadLine$(f))
-Local shown% = Int(ReadLine$(f))
-Local kept% = Int(ReadLine$(f))
+Local made% = Int32(ReadLine$(f))
+Local opened% = Int32(ReadLine$(f))
+Local shown% = Int32(ReadLine$(f))
+Local kept% = Int32(ReadLine$(f))
 CloseFile f
 DeleteFile "lazy_device.tmp"
 
@@ -45,10 +45,10 @@ Graphics 320, 240, 64, 2
 AutoSuspend False
 f = ReadFile("lazy_device2.tmp")
 If f = 0 Then RuntimeError "The second result was not written."
-made = Int(ReadLine$(f))
-opened = Int(ReadLine$(f))
-shown = Int(ReadLine$(f))
-kept = Int(ReadLine$(f))
+made = Int32(ReadLine$(f))
+opened = Int32(ReadLine$(f))
+shown = Int32(ReadLine$(f))
+kept = Int32(ReadLine$(f))
 CloseFile f
 DeleteFile "lazy_device2.tmp"
 Check "Device made again without a window", made, 1

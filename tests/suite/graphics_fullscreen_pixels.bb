@@ -19,7 +19,7 @@ Const BORDERLESS% = $10
 Function Flags%()
 	Local f% = ReadFile("fullscreen_flags.tmp")
 	If f = 0 Then RuntimeError "The window flags were not written."
-	Local r% = Int(ReadLine$(f))
+	Local r% = Int32(ReadLine$(f))
 	CloseFile f
 	DeleteFile "fullscreen_flags.tmp"
 	Return r
@@ -29,11 +29,11 @@ End Function
 Function CheckLayout:Void(name$, bw%, bh%)
 	Local f% = ReadFile("fullscreen_layout.tmp")
 	If f = 0 Then RuntimeError "The layout was not written."
-	Local ww% = Int(ReadLine$(f)) : Local wh% = Int(ReadLine$(f))
-	Local ax% = Int(ReadLine$(f)) : Local ay% = Int(ReadLine$(f)) : Local aw% = Int(ReadLine$(f)) : Local ah% = Int(ReadLine$(f))
-	Local x0% = Int(ReadLine$(f)) : Local y0% = Int(ReadLine$(f))
-	Local xc% = Int(ReadLine$(f)) : Local yc% = Int(ReadLine$(f))
-	Local x1% = Int(ReadLine$(f)) : Local y1% = Int(ReadLine$(f))
+	Local ww% = Int32(ReadLine$(f)) : Local wh% = Int32(ReadLine$(f))
+	Local ax% = Int32(ReadLine$(f)) : Local ay% = Int32(ReadLine$(f)) : Local aw% = Int32(ReadLine$(f)) : Local ah% = Int32(ReadLine$(f))
+	Local x0% = Int32(ReadLine$(f)) : Local y0% = Int32(ReadLine$(f))
+	Local xc% = Int32(ReadLine$(f)) : Local yc% = Int32(ReadLine$(f))
+	Local x1% = Int32(ReadLine$(f)) : Local y1% = Int32(ReadLine$(f))
 	CloseFile f
 	DeleteFile "fullscreen_layout.tmp"
 
@@ -95,7 +95,7 @@ Graphics 640, 480, 32, 2
 fl = Flags()
 CheckFalse "mode 2 has a border", fl And BORDERLESS
 Local f% = ReadFile("fullscreen_layout.tmp")
-Local ww% = Int(ReadLine$(f)) : Local wh% = Int(ReadLine$(f)) : Local ax% = Int(ReadLine$(f)) : Local ay% = Int(ReadLine$(f)) : Local aw% = Int(ReadLine$(f)) : Local ah% = Int(ReadLine$(f))
+Local ww% = Int32(ReadLine$(f)) : Local wh% = Int32(ReadLine$(f)) : Local ax% = Int32(ReadLine$(f)) : Local ay% = Int32(ReadLine$(f)) : Local aw% = Int32(ReadLine$(f)) : Local ah% = Int32(ReadLine$(f))
 CloseFile f
 DeleteFile "fullscreen_layout.tmp"
 CheckTrue "mode 2 shows all of the buffer", (ax = 0) And (ay = 0) And (aw = ww) And (ah = wh)

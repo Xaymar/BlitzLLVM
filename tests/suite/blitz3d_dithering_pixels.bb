@@ -201,7 +201,7 @@ Function Test_antialias_pixels:Void()
 			If p <> 0 And p <> 255 And y > 60 And x < 75 And Coverage(x, y) = 0 Then bad = bad + 1
 		Next
 	Next
-	Check "2D drawing keeps its pixels", Float(bad), 0.0, 0.0
+	Check "2D drawing keeps its pixels", Float32(bad), 0.0, 0.0
 End Function
 
 ; --- dither_deep_pixels ---
@@ -298,7 +298,7 @@ Function Bayer#(x%, y%, levels%, frame%)
 	Local colors# = 4.0 ^ levels
 	; The thresholds are rank / (colors - 1), and the frame moves every pixel to the rank that is frame further, and around.
 	Local rank% = Floor(thresh * (colors - 1) + 0.5)
-	rank = FMod(rank + (frame Mod Int(colors)), colors)
+	rank = FMod(rank + (frame Mod Int32(colors)), colors)
 	Return rank / (colors - 1)
 End Function
 Function Wrong%(levels%, frame%)

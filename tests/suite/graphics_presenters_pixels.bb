@@ -20,16 +20,16 @@ AutoSuspend False ; Other windows of tests that run at the same time must not st
 
 Local f% = ReadFile("presenters.tmp")
 If f = 0 Then RuntimeError "The result was not written."
-Local frames_a% = Int(ReadLine$(f))
+Local frames_a% = Int32(ReadLine$(f))
 If Eof(f) Then RuntimeError "The windows or their threads could not be made."
-Local shown_a% = Int(ReadLine$(f))
-Local frames_b% = Int(ReadLine$(f))
-Local shown_b% = Int(ReadLine$(f))
-Local idle% = Int(ReadLine$(f))
-Local waited% = Int(ReadLine$(f))
-Local width% = Int(ReadLine$(f))
-Local shown_resized% = Int(ReadLine$(f))
-Local shown_alone% = Int(ReadLine$(f))
+Local shown_a% = Int32(ReadLine$(f))
+Local frames_b% = Int32(ReadLine$(f))
+Local shown_b% = Int32(ReadLine$(f))
+Local idle% = Int32(ReadLine$(f))
+Local waited% = Int32(ReadLine$(f))
+Local width% = Int32(ReadLine$(f))
+Local shown_resized% = Int32(ReadLine$(f))
+Local shown_alone% = Int32(ReadLine$(f))
 CloseFile f
 DeleteFile "presenters.tmp"
 

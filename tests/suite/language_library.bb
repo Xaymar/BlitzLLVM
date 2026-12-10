@@ -41,70 +41,70 @@ End Function
 Function Test_numeric:Void()
 	Section "numeric"
 	; Integers wrap around, which keeps the lowest bits.
-	CheckS "Byte 127", Str(Byte(127)), "127"
-	CheckS "Byte 128", Str(Byte(128)), "-128"
-	CheckS "Byte 300", Str(Byte(300)), "44"
-	CheckS "Byte -1", Str(Byte(-1)), "-1"
-	CheckS "UByte 255", Str(UByte(255)), "255"
-	CheckS "UByte 256", Str(UByte(256)), "0"
-	CheckS "UByte -1", Str(UByte(-1)), "255"
-	CheckS "Short 40000", Str(Short(40000)), "-25536"
-	CheckS "UShort -1", Str(UShort(-1)), "65535"
-	CheckS "UShort 65536", Str(UShort(65536)), "0"
-	CheckS "UInt -1", Str(UInt(-1)), "4294967295"
-	CheckS "Int of UInt", Str(Int(UInt(-1))), "-1"
-	CheckS "Long of Int", Str(Long(-5)), "-5"
-	CheckS "Long of UInt", Str(Long(UInt(-1))), "4294967295"
-	CheckS "ULong -1", Str(ULong(-1)), "18446744073709551615"
-	CheckS "Long of ULong", Str(Long(ULong(-1))), "-1"
-	CheckS "Long big", Str(Long(5000000000i64)), "5000000000"
-	CheckS "Int of Long", Str(Int(Long(4294967297i64))), "1"
+	CheckS "Byte 127", Str(Int8(127)), "127"
+	CheckS "Byte 128", Str(Int8(128)), "-128"
+	CheckS "Byte 300", Str(Int8(300)), "44"
+	CheckS "Byte -1", Str(Int8(-1)), "-1"
+	CheckS "UByte 255", Str(UInt8(255)), "255"
+	CheckS "UByte 256", Str(UInt8(256)), "0"
+	CheckS "UByte -1", Str(UInt8(-1)), "255"
+	CheckS "Short 40000", Str(Int16(40000)), "-25536"
+	CheckS "UShort -1", Str(UInt16(-1)), "65535"
+	CheckS "UShort 65536", Str(UInt16(65536)), "0"
+	CheckS "UInt -1", Str(UInt32(-1)), "4294967295"
+	CheckS "Int of UInt", Str(Int32(UInt32(-1))), "-1"
+	CheckS "Long of Int", Str(Int64(-5)), "-5"
+	CheckS "Long of UInt", Str(Int64(UInt32(-1))), "4294967295"
+	CheckS "ULong -1", Str(UInt64(-1)), "18446744073709551615"
+	CheckS "Long of ULong", Str(Int64(UInt64(-1))), "-1"
+	CheckS "Long big", Str(Int64(5000000000i64)), "5000000000"
+	CheckS "Int of Long", Str(Int32(Int64(4294967297i64))), "1"
 
 	; Reals are rounded to the nearest whole number, halves to the even one. What does not fit stops at the largest number.
-	CheckS "Byte 2.5", Str(Byte(2.5)), "2"
-	CheckS "Byte 3.5", Str(Byte(3.5)), "4"
-	CheckS "Byte -2.6", Str(Byte(-2.6)), "-3"
-	CheckS "Byte 1000.0", Str(Byte(1000.0)), "127"
-	CheckS "Byte -1000.0", Str(Byte(-1000.0)), "-128"
-	CheckS "UByte -3.0", Str(UByte(-3.0)), "0"
-	CheckS "UByte 300.0", Str(UByte(300.0)), "255"
-	CheckS "Short 1e5", Str(Short(100000.0)), "32767"
-	CheckS "UInt 5e9", Str(UInt(5000000000.0)), "4294967295"
-	CheckS "Int 1e10", Str(Int(10000000000.0)), "2147483647"
-	CheckS "Int -1e10", Str(Int(-10000000000.0)), "-2147483648"
-	CheckS "Long 1e19", Str(Long(10000000000000000000.0)), "9223372036854775807"
-	CheckS "ULong 1e20", Str(ULong(100000000000000000000.0)), "18446744073709551615"
-	CheckS "ULong 3e9", Str(ULong(3000000000.0)), "3000000000"
+	CheckS "Byte 2.5", Str(Int8(2.5)), "2"
+	CheckS "Byte 3.5", Str(Int8(3.5)), "4"
+	CheckS "Byte -2.6", Str(Int8(-2.6)), "-3"
+	CheckS "Byte 1000.0", Str(Int8(1000.0)), "127"
+	CheckS "Byte -1000.0", Str(Int8(-1000.0)), "-128"
+	CheckS "UByte -3.0", Str(UInt8(-3.0)), "0"
+	CheckS "UByte 300.0", Str(UInt8(300.0)), "255"
+	CheckS "Short 1e5", Str(Int16(100000.0)), "32767"
+	CheckS "UInt 5e9", Str(UInt32(5000000000.0)), "4294967295"
+	CheckS "Int 1e10", Str(Int32(10000000000.0)), "2147483647"
+	CheckS "Int -1e10", Str(Int32(-10000000000.0)), "-2147483648"
+	CheckS "Long 1e19", Str(Int64(10000000000000000000.0)), "9223372036854775807"
+	CheckS "ULong 1e20", Str(UInt64(100000000000000000000.0)), "18446744073709551615"
+	CheckS "ULong 3e9", Str(UInt64(3000000000.0)), "3000000000"
 	Local d##
 	d## = 0.0
-	CheckS "Int NaN", Str(Int(d / d)), "0"
+	CheckS "Int NaN", Str(Int32(d / d)), "0"
 
 	; Strings are read as numbers.
-	CheckS "Byte string", Str(Byte("200")), "-56"
-	CheckS "Long string", Str(Long("9000000000")), "9000000000"
-	CheckS "UInt string", Str(UInt("12")), "12"
+	CheckS "Byte string", Str(Int8("200")), "-56"
+	CheckS "Long string", Str(Int64("9000000000")), "9000000000"
+	CheckS "UInt string", Str(UInt32("12")), "12"
 
 	; The Sat versions stop at the smallest and largest number of the type.
-	CheckS "SatByte 100", Str(SatByte(100)), "100"
-	CheckS "SatByte 200", Str(SatByte(200)), "127"
-	CheckS "SatByte -200", Str(SatByte(-200)), "-128"
-	CheckS "SatUByte 300", Str(SatUByte(300)), "255"
-	CheckS "SatUByte -5", Str(SatUByte(-5)), "0"
-	CheckS "SatShort 70000", Str(SatShort(70000)), "32767"
-	CheckS "SatShort -70000", Str(SatShort(-70000)), "-32768"
-	CheckS "SatUShort 70000", Str(SatUShort(70000)), "65535"
-	CheckS "SatUShort -1", Str(SatUShort(-1)), "0"
-	CheckS "SatInt big", Str(SatInt(Long(5000000000i64))), "2147483647"
-	CheckS "SatInt small", Str(SatInt(Long(-5000000000i64))), "-2147483648"
-	CheckS "SatInt fits", Str(SatInt(Long(-7))), "-7"
-	CheckS "SatUInt -1", Str(SatUInt(-1)), "0"
-	CheckS "SatUInt big", Str(SatUInt(Long(5000000000i64))), "4294967295"
-	CheckS "SatLong of ULong", Str(SatLong(ULong(-1))), "9223372036854775807"
-	CheckS "SatLong fits", Str(SatLong(ULong(7))), "7"
-	CheckS "SatULong -1", Str(SatULong(-1)), "0"
-	CheckS "SatULong of Long", Str(SatULong(Long(9000000000i64))), "9000000000"
-	CheckS "SatByte real", Str(SatByte(500.5)), "127"
-	CheckS "SatInt string", Str(SatInt("99999999999")), "2147483647"
+	CheckS "SatByte 100", Str(SatInt8(100)), "100"
+	CheckS "SatByte 200", Str(SatInt8(200)), "127"
+	CheckS "SatByte -200", Str(SatInt8(-200)), "-128"
+	CheckS "SatUByte 300", Str(SatUInt8(300)), "255"
+	CheckS "SatUByte -5", Str(SatUInt8(-5)), "0"
+	CheckS "SatShort 70000", Str(SatInt16(70000)), "32767"
+	CheckS "SatShort -70000", Str(SatInt16(-70000)), "-32768"
+	CheckS "SatUShort 70000", Str(SatUInt16(70000)), "65535"
+	CheckS "SatUShort -1", Str(SatUInt16(-1)), "0"
+	CheckS "SatInt big", Str(SatInt32(Int64(5000000000i64))), "2147483647"
+	CheckS "SatInt small", Str(SatInt32(Int64(-5000000000i64))), "-2147483648"
+	CheckS "SatInt fits", Str(SatInt32(Int64(-7))), "-7"
+	CheckS "SatUInt -1", Str(SatUInt32(-1)), "0"
+	CheckS "SatUInt big", Str(SatUInt32(Int64(5000000000i64))), "4294967295"
+	CheckS "SatLong of ULong", Str(SatInt64(UInt64(-1))), "9223372036854775807"
+	CheckS "SatLong fits", Str(SatInt64(UInt64(7))), "7"
+	CheckS "SatULong -1", Str(SatUInt64(-1)), "0"
+	CheckS "SatULong of Long", Str(SatUInt64(Int64(9000000000i64))), "9000000000"
+	CheckS "SatByte real", Str(SatInt8(500.5)), "127"
+	CheckS "SatInt string", Str(SatInt32("99999999999")), "2147483647"
 
 	; The sized names do the same as the short ones.
 	CheckS "Int8 200", Str(Int8(200)), "-56"
@@ -130,95 +130,95 @@ Function Test_numeric:Void()
 
 	; Reals.
 	Local h:Float16
-	h:Half = Half(1.5)
+	h:Float16 = Float16(1.5)
 	Check "Half", h * 2, 3
-	CheckS "Half to string", Str(Half(2)), "2.0"
-	Check "Half big", Half(60000.0), 60000, 32
+	CheckS "Half to string", Str(Float16(2)), "2.0"
+	Check "Half big", Float16(60000.0), 60000, 32
 	Local x##
-	x## = Double(1) / 3
+	x## = Float64(1) / 3
 	Check "Double", x * 3, 1, 0.000000000001
-	Check "Double of Long", Double(Long(5000000000i64)), 5000000000.0, 1
-	CheckS "Double of string", Str(Double("2.5")), "2.5"
+	Check "Double of Long", Float64(Int64(5000000000i64)), 5000000000.0, 1
+	CheckS "Double of string", Str(Float64("2.5")), "2.5"
 
 	; The result keeps its type, so it widens the way that type does.
 	Local a:UInt8
-	a:UByte = UByte(250)
+	a:UInt8 = UInt8(250)
 	CheckS "UByte add", Str(a + 10), "260"
 	Local b:Int8
-	b:Byte = Byte(-6)
+	b:Int8 = Int8(-6)
 	CheckS "Byte add", Str(b + 1), "-5"
 	Local c:UInt32
-	c:UInt = UInt(4000000000u)
+	c:UInt32 = UInt32(4000000000u)
 	CheckS "UInt add", Str(c + 1), "4000000001"
 	Local big:UInt64
-	big:ULong = ULong(-1)
+	big:UInt64 = UInt64(-1)
 	CheckS "ULong shr", Str(big Shr 60), "15"
 
 	; Abs and Sgn do not see an unsigned number as negative.
-	CheckS "Abs UInt", Str(Abs(UInt(-1))), "4294967295"
-	CheckS "Abs ULong", Str(Abs(ULong(-1))), "18446744073709551615"
-	CheckS "Abs UByte", Str(Abs(UByte(200))), "200"
-	CheckS "Sgn UInt", Str(Sgn(UInt(-1))), "1"
-	CheckS "Sgn UInt 0", Str(Sgn(UInt(0))), "0"
-	CheckS "Sgn ULong", Str(Sgn(ULong(-1))), "1"
-	CheckS "Abs Byte", Str(Abs(Byte(-100))), "100"
-	CheckS "Sgn Short", Str(Sgn(Short(-9))), "-1"
-	CheckS "Abs Long", Str(Abs(Long(-5000000000i64))), "5000000000"
-	CheckS "Sgn Long", Str(Sgn(Long(-5000000000i64))), "-1"
-	CheckS "Min ULong", Str(Min(ULong(-1), ULong(5))), "5"
-	CheckS "Max ULong", Str(Max(ULong(-1), ULong(5))), "18446744073709551615"
-	CheckS "Max UInt", Str(Max(UInt(-1), UInt(5))), "4294967295"
+	CheckS "Abs UInt", Str(Abs(UInt32(-1))), "4294967295"
+	CheckS "Abs ULong", Str(Abs(UInt64(-1))), "18446744073709551615"
+	CheckS "Abs UByte", Str(Abs(UInt8(200))), "200"
+	CheckS "Sgn UInt", Str(Sgn(UInt32(-1))), "1"
+	CheckS "Sgn UInt 0", Str(Sgn(UInt32(0))), "0"
+	CheckS "Sgn ULong", Str(Sgn(UInt64(-1))), "1"
+	CheckS "Abs Byte", Str(Abs(Int8(-100))), "100"
+	CheckS "Sgn Short", Str(Sgn(Int16(-9))), "-1"
+	CheckS "Abs Long", Str(Abs(Int64(-5000000000i64))), "5000000000"
+	CheckS "Sgn Long", Str(Sgn(Int64(-5000000000i64))), "-1"
+	CheckS "Min ULong", Str(Min(UInt64(-1), UInt64(5))), "5"
+	CheckS "Max ULong", Str(Max(UInt64(-1), UInt64(5))), "18446744073709551615"
+	CheckS "Max UInt", Str(Max(UInt32(-1), UInt32(5))), "4294967295"
 
 	; Bits keep the width of the number: the Byte -1 has 8 bits set and the Int -1 has 32.
-	CheckS "PopCount Byte", Str(PopCount(Byte(-1))), "8"
+	CheckS "PopCount Byte", Str(PopCount(Int8(-1))), "8"
 	CheckS "PopCount Int", Str(PopCount(-1)), "32"
-	CheckS "PopCount ULong", Str(PopCount(ULong(-1))), "64"
+	CheckS "PopCount ULong", Str(PopCount(UInt64(-1))), "64"
 	CheckS "PopCount 0", Str(PopCount(0)), "0"
 	CheckS "PopCount 255", Str(PopCount(255)), "8"
 	CheckS "LeadingZeros 1", Str(LeadingZeros(1)), "31"
-	CheckS "LeadingZeros UByte", Str(LeadingZeros(UByte(1))), "7"
-	CheckS "LeadingZeros Long", Str(LeadingZeros(Long(1))), "63"
+	CheckS "LeadingZeros UByte", Str(LeadingZeros(UInt8(1))), "7"
+	CheckS "LeadingZeros Long", Str(LeadingZeros(Int64(1))), "63"
 	CheckS "LeadingZeros 0", Str(LeadingZeros(0)), "32"
 	CheckS "LeadingZeros -1", Str(LeadingZeros(-1)), "0"
 	CheckS "TrailingZeros 8", Str(TrailingZeros(8)), "3"
-	CheckS "TrailingZeros Short", Str(TrailingZeros(Short(0))), "16"
-	CheckS "TrailingZeros ULong", Str(TrailingZeros(ULong(1) Shl 40)), "40"
-	CheckS "RotL UByte", Str(RotL(UByte($81), 1)), "3"
-	CheckS "RotR UByte", Str(RotR(UByte($81), 1)), "192"
+	CheckS "TrailingZeros Short", Str(TrailingZeros(Int16(0))), "16"
+	CheckS "TrailingZeros ULong", Str(TrailingZeros(UInt64(1) Shl 40)), "40"
+	CheckS "RotL UByte", Str(RotL(UInt8($81), 1)), "3"
+	CheckS "RotR UByte", Str(RotR(UInt8($81), 1)), "192"
 	CheckS "RotL Int", Str(RotL($80000001, 4)), "24"
 	CheckS "RotR Int", Str(RotR(1, 1)), "-2147483648"
 	CheckS "RotL 32", Str(RotL(5, 32)), "5"
 	CheckS "RotL negative", Str(RotL(1, -1)), "-2147483648"
-	CheckS "RotL ULong", Str(RotL(ULong(1) Shl 63, 1)), "1"
-	CheckS "ByteSwap Short", Str(ByteSwap(UShort($1234))), "13330"
+	CheckS "RotL ULong", Str(RotL(UInt64(1) Shl 63, 1)), "1"
+	CheckS "ByteSwap Short", Str(ByteSwap(UInt16($1234))), "13330"
 	CheckS "ByteSwap Int", Hex(ByteSwap($12345678)), "78563412"
-	CheckS "ByteSwap UByte", Str(ByteSwap(UByte(7))), "7"
-	CheckS "ByteSwap ULong", Str(ByteSwap(ULong(1))), "72057594037927936"
+	CheckS "ByteSwap UByte", Str(ByteSwap(UInt8(7))), "7"
+	CheckS "ByteSwap ULong", Str(ByteSwap(UInt64(1))), "72057594037927936"
 	CheckS "PopCount real", Str(PopCount(3.0)), "2"
 
 	; Doubles keep their precision where a Float would not.
 	Local r##
-	r## = Double(2)
+	r## = Float64(2)
 	Check "Sqr Double", Sqr(r) * Sqr(r), 2, 0.000000000000001
 	Check "Sqr Float", Sqr(2) * Sqr(2), 2, 0.0001
-	CheckTrue "Sqr Float is a float", Abs(Double(Sqr(2)) - Sqr(r)) > 0.0000000001
-	Check "Sin Double", Sin(Double(30)), 0.5, 0.000000000000001
-	Check "Cos Double", Cos(Double(60)), 0.5, 0.000000000000001
-	Check "Tan Double", Tan(Double(45)), 1, 0.000000000000001
-	Check "ASin Double", ASin(Double(1)), 90, 0.000000000000001
-	Check "ACos Double", ACos(Double(0)), 90, 0.000000000000001
-	Check "ATan Double", ATan(Double(1)), 45, 0.000000000000001
-	Check "ATan2 Double", ATan2(Double(1), 1), 45, 0.000000000000001
-	Check "ATan2 Double second", ATan2(1, Double(-1)), 135, 0.000000000000001
-	Check "Floor Double", Floor(Double(-2.5)), -3
-	Check "Ceil Double", Ceil(Double(-2.5)), -2
-	Check "Exp Double", Exp(Double(1)), 2.718281828459045, 0.000000000000001
-	Check "Log Double", Log(Double(10)), 2.302585092994046, 0.000000000000001
-	Check "Log10 Double", Log10(Double(1000)), 3, 0.000000000000001
+	CheckTrue "Sqr Float is a float", Abs(Float64(Sqr(2)) - Sqr(r)) > 0.0000000001
+	Check "Sin Double", Sin(Float64(30)), 0.5, 0.000000000000001
+	Check "Cos Double", Cos(Float64(60)), 0.5, 0.000000000000001
+	Check "Tan Double", Tan(Float64(45)), 1, 0.000000000000001
+	Check "ASin Double", ASin(Float64(1)), 90, 0.000000000000001
+	Check "ACos Double", ACos(Float64(0)), 90, 0.000000000000001
+	Check "ATan Double", ATan(Float64(1)), 45, 0.000000000000001
+	Check "ATan2 Double", ATan2(Float64(1), 1), 45, 0.000000000000001
+	Check "ATan2 Double second", ATan2(1, Float64(-1)), 135, 0.000000000000001
+	Check "Floor Double", Floor(Float64(-2.5)), -3
+	Check "Ceil Double", Ceil(Float64(-2.5)), -2
+	Check "Exp Double", Exp(Float64(1)), 2.718281828459045, 0.000000000000001
+	Check "Log Double", Log(Float64(10)), 2.302585092994046, 0.000000000000001
+	Check "Log10 Double", Log10(Float64(1000)), 3, 0.000000000000001
 	Local p##
-	p## = Double(1) / 3
+	p## = Float64(1) / 3
 	CheckTrue "Double is kept", Floor(p * 3000000000.0) = 1000000000.0
-	Check "Double stays", Floor(Double(5000000000.5)), 5000000000.0, 1
+	Check "Double stays", Floor(Float64(5000000000.5)), 5000000000.0, 1
 
 
 	; Literal suffixes name the exact type of a number.
@@ -244,10 +244,10 @@ Function Test_numeric:Void()
 	CheckS "hex u still works", Str(0xFFFFFFFFu), "4294967295"
 	CheckS "hex 32 bits is an Int", Str(0xFFFFFFFF), "-1"
 	; Sums of the sized types are Int, so the type is seen from what wraps.
-	CheckS "ui8 wraps when stored", Str(UByte(250ui8 + 10)), "4"
-	Local sized_b:Byte = 100i8
-	Local sized_ub:UByte = 200ui8
-	Local sized_s:Short = -300i16
+	CheckS "ui8 wraps when stored", Str(UInt8(250ui8 + 10)), "4"
+	Local sized_b:Int8 = 100i8
+	Local sized_ub:UInt8 = 200ui8
+	Local sized_s:Int16 = -300i16
 	Local sized_l%% = 1i64 Shl 40
 	CheckS "stored Byte", Str(sized_b), "100"
 	CheckS "stored UByte", Str(sized_ub), "200"
@@ -255,25 +255,25 @@ Function Test_numeric:Void()
 	CheckS "stored Long", Str(sized_l), "1099511627776"
 	Check "1f is a Float", 1.f / 3, 0.3333333, 0.000001
 	Check "fp32", 1.5.fp32, 1.5
-	Check "1d is a Double", Double(1.d) / 3.d, 0.3333333333333333, 0.0000000000001
+	Check "1d is a Double", Float64(1.d) / 3.d, 0.3333333333333333, 0.0000000000001
 	Check "fp64", 0.1.fp64 * 3, 0.3
 	Check "h", 1.5.h * 2, 3.0
 	Check "fp16", 2.fp16 + 1, 3.0
-	Check "h rounds", Double(0.1.h), 0.0999755859375, 0.0000000001
-	Check "h max", Double(65504.h), 65504.0
+	Check "h rounds", Float64(0.1.h), 0.0999755859375, 0.0000000001
+	Check "h max", Float64(65504.h), 65504.0
 	Check "neg real", -2.5.d, -2.5
-	Check "d keeps precision", Double(0.1.d), 0.1, 0.0000000000000001
+	Check "d keeps precision", Float64(0.1.d), 0.1, 0.0000000000000001
 	Check "binary f", 0b101.f, 5.0
-	Check "binary d", Double(0b11.d), 3.0
-	Check "binary h", Double(0b100.h), 4.0
-	Check "binary fp64", Double(0b1000.fp64), 8.0
+	Check "binary d", Float64(0b11.d), 3.0
+	Check "binary h", Float64(0b100.h), 4.0
+	Check "binary fp64", Float64(0b1000.fp64), 8.0
 	Check "hex f", 0xFF.f, 255.0
-	Check "hex h", Double(0x10.h), 16.0
-	Check "hex d is still a digit", Double(0x1D.d), 29.0
-	Check "dot left out h", Double(1.5h) * 2, 3.0
+	Check "hex h", Float64(0x10.h), 16.0
+	Check "hex d is still a digit", Float64(0x1D.d), 29.0
+	Check "dot left out h", Float64(1.5h) * 2, 3.0
 	Check "dot left out f", 1.5f * 2, 3.0
-	Check "dot left out d", Double(0.1d), 0.1, 0.0000000000000001
-	Check "dot left out fp16", Double(2.5fp16), 2.5
+	Check "dot left out d", Float64(0.1d), 0.1, 0.0000000000000001
+	Check "dot left out fp16", Float64(2.5fp16), 2.5
 	Check "dot left out fp32", 0.25fp32 * 2, 0.5
 	Check "dot left out fp64", 0.1fp64 * 3, 0.3
 	Check "dotted on a real", 2.5.h * 2, 5.0
@@ -356,12 +356,12 @@ Function Test_math:Void()
 	Check "Mod -10,3", -10 Mod 3, -1
 	Check "Mod 7.5,2", 7.5 Mod 2, 1.5
 	; The original rounds to the nearest whole number, and halves go to the even one.
-	Check "Int 2.5", Int(2.5), 2
-	Check "Int 3.5", Int(3.5), 4
-	Check "Int 2.4", Int(2.4), 2
-	Check "Int -2.5", Int(-2.5), -2
-	Check "Int -2.6", Int(-2.6), -3
-	Check "Float 3", Float(3) / 2, 1.5
+	Check "Int 2.5", Int32(2.5), 2
+	Check "Int 3.5", Int32(3.5), 4
+	Check "Int 2.4", Int32(2.4), 2
+	Check "Int -2.5", Int32(-2.5), -2
+	Check "Int -2.6", Int32(-2.6), -3
+	Check "Float 3", Float32(3) / 2, 1.5
 	Check "Power", 2 ^ 10, 1024
 	Check "Power fraction", 4 ^ 0.5, 2, 0.0001
 	Check "Shl", 1 Shl 4, 16
@@ -432,13 +432,13 @@ Function Test_math:Void()
 	; whole already, NaN stays NaN.
 	bits_bank_math = CreateBank(4)
 	Local zero# = Same(0)
-	Check "Int var 2.5", Int(Same(2.5)), 2
-	Check "Int var 3.5", Int(Same(3.5)), 4
-	Check "Int var -2.5", Int(Same(-2.5)), -2
-	Check "Int var -0.5", Int(Same(-0.5)), 0
-	Check "Int var 8388607.5", Int(Same(8388607.5)), 8388608
-	Check "Int var -8388607.5", Int(Same(-8388607.5)), -8388608
-	Check "Int var 16777216", Int(Same(16777216.0)), 16777216
+	Check "Int var 2.5", Int32(Same(2.5)), 2
+	Check "Int var 3.5", Int32(Same(3.5)), 4
+	Check "Int var -2.5", Int32(Same(-2.5)), -2
+	Check "Int var -0.5", Int32(Same(-0.5)), 0
+	Check "Int var 8388607.5", Int32(Same(8388607.5)), 8388608
+	Check "Int var -8388607.5", Int32(Same(-8388607.5)), -8388608
+	Check "Int var 16777216", Int32(Same(16777216.0)), 16777216
 	i = Same(3000000000.0)
 	Check "Int var too large", i, -2147483648
 	i = zero / zero
@@ -476,8 +476,8 @@ Function Test_sin_cos:Void()
 	Local a#
 	For k = -40 To 40
 		a# = k * 90
-		CheckTrue "Sin " + a, Sin(a) = Float(((k Mod 4) + 4) Mod 4 = 1) - Float(((k Mod 4) + 4) Mod 4 = 3)
-		CheckTrue "Cos " + a, Cos(a) = Float(((k Mod 4) + 4) Mod 4 = 0) - Float(((k Mod 4) + 4) Mod 4 = 2)
+		CheckTrue "Sin " + a, Sin(a) = Float32(((k Mod 4) + 4) Mod 4 = 1) - Float32(((k Mod 4) + 4) Mod 4 = 3)
+		CheckTrue "Cos " + a, Cos(a) = Float32(((k Mod 4) + 4) Mod 4 = 0) - Float32(((k Mod 4) + 4) Mod 4 = 2)
 	Next
 
 	; The sign of zero: Sin(-0) is -0, the other zeros are +0 (1 / -0 is -infinity).
@@ -662,7 +662,7 @@ Function Test_generators:Void()
 	Check "No suffix, Float bounds", SampleRandom(t, 0.0, 1.0), SampleRandom#(b, 0, 1), 0
 	Check "No suffix, no bounds is a Float", SampleRandom(t), SampleRandom#(b), 0
 	Local dd##
-	dd## = SampleRandom(t, Double(0), Double(1))
+	dd## = SampleRandom(t, Float64(0), Float64(1))
 	CheckTrue "Double bounds give a Double", dd = SampleRandom##(b, 0, 1)
 	CheckS "Int bounds give an Int", SampleRandom(t, 1, 6), SampleRandom%(b, 1, 6)
 	CheckS "Int suffix with Float bounds", SampleRandom%(t, 1.0, 6.0), SampleRandom(b, 1, 6)
@@ -765,10 +765,10 @@ Function Test_strings:Void()
 	CheckS "Str negative", Str(-7), "-7"
 	CheckS "Str float", Str(1.5), "1.5"
 	CheckS "Str whole float", Str(2.0), "2.0"
-	Check "String to int", Int("123"), 123
-	Check "String to int with text", Int("12abc"), 12
-	Check "String to float", Float("2.5"), 2.5
-	Check "String to int, not a number", Int("abc"), 0
+	Check "String to int", Int32("123"), 123
+	Check "String to int with text", Int32("12abc"), 12
+	Check "String to float", Float32("2.5"), 2.5
+	Check "String to int, not a number", Int32("abc"), 0
 	CheckS "Concatenate numbers", "a" + 1 + 2, "a12"
 	CheckS "Concatenate float", "x" + 0.5, "x0.5"
 	CheckTrue "Compare equal", "abc" = "abc"
@@ -782,13 +782,13 @@ Function Test_strings:Void()
 	Check "CurrentDate$ length", Len(date), 11
 	CheckS "CurrentDate$ space 1", Mid$(date, 3, 1), " "
 	CheckS "CurrentDate$ space 2", Mid$(date, 7, 1), " "
-	Check "CurrentDate$ year", Int(Right$(date, 4)) >= 2024, 1
+	Check "CurrentDate$ year", Int32(Right$(date, 4)) >= 2024, 1
 	Local time$ = CurrentTime$()
 	Check "CurrentTime$ length", Len(time), 8
 	CheckS "CurrentTime$ colon 1", Mid$(time, 3, 1), ":"
 	CheckS "CurrentTime$ colon 2", Mid$(time, 6, 1), ":"
-	Check "CurrentTime$ hours", Int(Left$(time, 2)) < 24, 1
-	Check "CurrentTime$ minutes", Int(Mid$(time, 4, 2)) < 60, 1
+	Check "CurrentTime$ hours", Int32(Left$(time, 2)) < 24, 1
+	Check "CurrentTime$ minutes", Int32(Mid$(time, 4, 2)) < 60, 1
 End Function
 
 ; --- 1252_data ---

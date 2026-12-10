@@ -421,7 +421,7 @@ Function MakePuff%()
 			dy# = (y - 15.5) / 15.5
 			a# = 1 - Sqr(dx * dx + dy * dy)
 			If a < 0 Then a = 0
-			WritePixelFast x, y, (Int(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
+			WritePixelFast x, y, (Int32(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
 		Next
 	Next
 	UnlockBuffer TextureBuffer(t)
@@ -607,8 +607,8 @@ Function Test_transparency_batching_pixels:Void()
 	RenderWorld
 	CheckTrue "Sprites that cover each other stay in order (" + Stats3D(1000) + " calls)", Stats3D(1000) = 3
 	; Red over green over red over black: about 159 red and 63 green. In the wrong order it is 79 red and 127 green.
-	Check "Near sprite shows its red", Float(Chan(80, 60, 16)), 159, 12
-	Check "Middle sprite shows its green", Float(Chan(80, 60, 8)), 63, 12
+	Check "Near sprite shows its red", Float32(Chan(80, 60, 16)), 159, 12
+	Check "Middle sprite shows its green", Float32(Chan(80, 60, 8)), 63, 12
 End Function
 
 ; --- transparency_depth_pixels ---

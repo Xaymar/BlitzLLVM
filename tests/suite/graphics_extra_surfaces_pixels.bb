@@ -19,12 +19,12 @@ AutoSuspend False ; Other windows of tests that run at the same time must not st
 
 Local f% = ReadFile("extra_surfaces.tmp")
 If f = 0 Then RuntimeError "The result was not written."
-Local opened% = Int(ReadLine$(f))
-Local shown% = Int(ReadLine$(f))
-Local w% = Int(ReadLine$(f))
-Local h% = Int(ReadLine$(f))
-Local left% = Int(ReadLine$(f))
-Local loops% = Int(ReadLine$(f))
+Local opened% = Int32(ReadLine$(f))
+Local shown% = Int32(ReadLine$(f))
+Local w% = Int32(ReadLine$(f))
+Local h% = Int32(ReadLine$(f))
+Local left% = Int32(ReadLine$(f))
+Local loops% = Int32(ReadLine$(f))
 CloseFile f
 DeleteFile "extra_surfaces.tmp"
 

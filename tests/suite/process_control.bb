@@ -27,7 +27,7 @@ Local child%
 If Left$(CommandLine$(), 7) = "parent "
 	rest$ = Mid$(CommandLine$(), 8)
 	space = Instr(rest, " ")
-	child = CreateProcess(Chr(34) + GetEnv$("BLITZLLVM_TEST_PROGRAM") + Chr(34) + " beat " + Mid$(rest, space + 1), Int(Left$(rest, space - 1)))
+	child = CreateProcess(Chr(34) + GetEnv$("BLITZLLVM_TEST_PROGRAM") + Chr(34) + " beat " + Mid$(rest, space + 1), Int32(Left$(rest, space - 1)))
 	Print ProcessID(child)
 	Delay 60000
 	End
@@ -253,7 +253,7 @@ If Len(program) > 0
 			If ReadAvail(parent) > 0 Or Eof(parent) Then Exit
 			Delay 25
 		Next
-		id = Int(ReadLine$(parent))
+		id = Int32(ReadLine$(parent))
 		CheckTrue "The parent started a program (tied " + tied + ")", id > 0
 		For i = 1 To 400
 			If Alive(name) Then Exit
