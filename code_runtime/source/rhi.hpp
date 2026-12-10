@@ -94,7 +94,7 @@ namespace bb::rhi {
 		bc7_srgb,
 		d32f_s8, // Depth with stencil (opt-in per camera, SetCameraStencil): 32 bit float depth and 8 bit stencil.
 		d24s8,   // The same with 24 bit depth, for Vulkan devices that have no D32_SFLOAT_S8_UINT.
-		rg16f,   // The formats that only CreateTextureEx asks for: two or one channels of half floats, floats or 16 bit numbers from 0 to 1.
+		rg16f,   // The formats that only CreateTexture with a format asks for: two or one channels of half floats, floats or 16 bit numbers from 0 to 1.
 		r16f,
 		rg32f,
 		r16,
@@ -299,7 +299,7 @@ namespace bb::rhi {
 	void prebuild_pipeline(pipeline p, format target);
 	/** Whether images of the format can be the buffers of Graphics: drawn to with blending, sampled with a linear filter, copied and scaled from and to. */
 	bool format_fits_buffers(format f);
-	/** What images of a format can do on the device (any of format_feature together): CreateTextureEx asks before it makes a texture. */
+	/** What images of a format can do on the device (any of format_feature together): CreateTexture with a format asks before it makes a texture. */
 	enum format_feature : uint32_t {
 		format_sampled = 1, // Sampled by shaders.
 		format_linear  = 2, // Sampled with a linear filter (and scaled with one, which making mip maps does).

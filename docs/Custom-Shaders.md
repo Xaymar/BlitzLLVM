@@ -23,7 +23,7 @@ Blitz3D has none of these commands, so nothing changes for existing programs.
   with `D3DCompile` from System32, with the shader cache (`ShaderCacheFolder`) for compiled code. The 3D shaders are
   `vertex_3d.bbs` and `fragment_3d.bbs` around `scene_3d.bbs`. User shaders use exactly the same dialect and the same compilers, so no
   backend needs extra machinery.
-- **Custom textures** (`/mnt/project-files/custom-textures/design.md`): `CreateTextureEx` with formats like `RGBA16F` and `R32F`, 3D
+- **Custom textures** (`/mnt/project-files/custom-textures/design.md`): the format of `CreateTexture`, such as `RGBA16F` and `R32F`, 3D
   textures, depth textures. MRT targets and depth targets need it; it is not implemented yet. Shader textures work with ordinary textures
   without it.
 - **Cameras**: `SetCameraBuffer`, `RenderCamera`, the camera view and projection matrices, clip planes and stencil, all merged.
@@ -223,7 +223,7 @@ Each texture is sampled with its own sampler (`SetTextureSampler`), as layers ar
 with different textures do not merge into one call; that is the same rule as for brush textures today. Instances that differ only in
 parameters do merge. (Merging across textures would need bindless textures or texture arrays, a possible later step.)
 
-Not yet: `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for `CreateTextureEx`).
+Not yet: `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for a depth format of `CreateTexture`).
 
 A texture that is also a target of the camera that is drawing (reading and writing the same image) is a runtime error in debug builds and
 draws undefined pixels otherwise, which is what every backend does.
@@ -355,7 +355,7 @@ screen position, distorted by its normal.
 |---|---|
 | `SetCameraBuffer camera, buffer, target=0` | The existing command with a third parameter: target 0 is what it sets today; 1 to 3 add more colour targets. Buffer 0 removes a target. |
 | `GetCameraBuffer%(camera, target=0)` | |
-| `SetCameraDepthBuffer camera, buffer` | A depth texture (`CreateTextureEx` with `D32F`) used as the depth buffer of the camera, so a later pass can sample it. 0 is the built-in depth buffer. |
+| `SetCameraDepthBuffer camera, buffer` | A depth texture (`CreateTexture` with a `D32F` format) used as the depth buffer of the camera, so a later pass can sample it. 0 is the built-in depth buffer. |
 | `CameraClsColor camera, r, g, b, target=0` (new optional parameter) | The clear colour of each target; targets 1 to 3 clear to 0, 0, 0, 0 by default. |
 
 - All targets must have the same size, which is a runtime error otherwise (all three backends need that; Vulkan with dynamic rendering
@@ -366,7 +366,7 @@ screen position, distorted by its normal.
   draw). So a G-buffer camera can still draw ordinary entities without them scribbling over normals.
 - OIT, dither, palette and antialiasing (SMAA) act on target 0 only. Blended draws with OIT 1 to 5 write only target 0, since the extra
   targets cannot be composited in a meaningful way. OIT 0 blended draws blend every target with the same blend mode.
-- Targets can be any colour format of `CreateTextureEx`, including float formats, so `RGBA16F` normals and `R32F` depth both work.
+- Targets can be any colour format of `CreateTexture`, including float formats, so `RGBA16F` normals and `R32F` depth both work.
 
 ### Screen passes
 
@@ -452,7 +452,7 @@ run on a Windows machine, since CI does not draw with D3D11.
 
 ## Delivery plan
 
-The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits for `CreateTextureEx`. Each its own PR:
+The shader migration is done, so steps 1 to 4 and 6 can start now; step 5 waits for the formats of `CreateTexture`. Each its own PR:
 
 0. `PreloadShader 0` for the built-in shaders. It does not need anything else of this design, so it can come first and on its own.
 1. Shader objects: `LoadShader`, `CreateShader`, `ShaderError$`, `FreeShader`, `PreloadShader` for them; the runtime entry points around

@@ -72,7 +72,7 @@ namespace bb::gfx {
 	//    precision floats of R16G16B16A16 are clamped to 0 to 1 and rounded to the nearest 16 bit value, and back to the nearest half).
 	//  - The Int has the alpha on top, then red, green and blue: 8 bits for each for RGBA8 and for R16G16B16A16 (which loses the
 	//    lower 8), and A2R10G10B10 for R10G10B10A2, which is the stored word with red and blue swapped.
-	// The formats of CreateTextureEx (is_ex_format) are read and written natively too, and turned into the canonical value through floats: limited to 0 to 1.
+	// The formats of CreateTexture with a format (is_ex_format) are read and written natively too, and turned into the canonical value through floats: limited to 0 to 1.
 	static bool is_deep(bb::rhi::format format)
 	{
 		return (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::rgba16f) || is_ex_format(format);
@@ -493,7 +493,7 @@ static void raw_to_halves(bb::rhi::format format, const uint8_t* raw, uint16_t (
 		return;
 	}
 	if (is_ex_format(format) && is_float_format(format)) {
-		// The floats of CreateTextureEx as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
+		// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
 		float f[4];
 		texel_to_float4(format, raw, f);
 		for (int c = 0; c < 4; c++) {
@@ -570,7 +570,7 @@ static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, 
 		*alpha = halves[3];
 	}
 	int64_t value;
-	// The formats of CreateTextureEx give the four channels as half floats, as a buffer with the depth 64 stores them.
+	// The formats of CreateTexture with a format give the four channels as half floats, as a buffer with the depth 64 stores them.
 	memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves) : static_cast<const void*>(raw), sizeof(value));
 	return value;
 }
@@ -778,7 +778,7 @@ int32_t bb_locked_pixels(int32_t buffer)
 			// What a program reads is the Int of the pixel for 30 bits, and the 64 bits (A, R, G, B from the top) for 64.
 			uint64_t canonical = raw_to_canonical(l->format, l->pixels + i * bytes);
 			if ((l->format == bb::rhi::format::rgba16f) || is_ex_format(l->format)) {
-				memcpy(data + i * bytes, l->pixels + i * bytes, bytes); // The memory of the buffer: R, G, B, A as half floats, or the channels of a format of CreateTextureEx.
+				memcpy(data + i * bytes, l->pixels + i * bytes, bytes); // The memory of the buffer: R, G, B, A as half floats, or the channels of a format of CreateTexture with a format.
 			} else {
 				int32_t word = canonical_to_int(l->format, canonical);
 				memcpy(data + i * 4, &word, 4);
@@ -805,7 +805,7 @@ int32_t bb_locked_pitch(int32_t buffer)
 }
 
 // 4 is what BlitzPlus calls 32 bits with nothing in the last byte. 5 (A2R10G10B10) and 6 (R16G16B16A16 as half precision floats, the memory of the buffer) are for the buffers that
-// Graphics3D made with the depth 30 and 64. 7 and up are the formats of CreateTextureEx, whose bank is the memory of the buffer as well (see locked_format_codes).
+// Graphics3D made with the depth 30 and 64. 7 and up are the formats of CreateTexture with a format, whose bank is the memory of the buffer as well (see locked_format_codes).
 int32_t bb_locked_format(int32_t buffer)
 {
 	if (!usable(buffer)) {

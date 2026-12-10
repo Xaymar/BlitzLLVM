@@ -20,7 +20,7 @@ Const BB_TEXTURE_RENDER_TARGET:Int32 = 4096 ; RenderWorld can draw into it
 Const BB_TEXTURE_PREMULTIPLIED:Int32 = 8192 ; The file is premultiplied (color times alpha); adds 2
 Const BB_TEXTURE_SECOND_UV:Int32 = 65536    ; Use the second set of texture coordinates
 
-; The formats of CreateTextureEx (BlitzLLVM only): channels and bits of each. F is a float, which keeps values below 0 and above 1.
+; The formats of CreateTexture (its last parameter, BlitzLLVM only): channels and bits of each. F is a float, which keeps values below 0 and above 1.
 Const BB_FORMAT_RGBA8:Int32 = 0             ; What CreateTexture makes
 Const BB_FORMAT_RGBA8_SRGB:Int32 = 1        ; Stored as sRGB, shaders read linear values
 Const BB_FORMAT_RGB10A2:Int32 = 2

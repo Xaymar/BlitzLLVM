@@ -143,7 +143,7 @@ namespace bb::gfx {
 		}
 	}
 
-	// A pixel of the formats of CreateTextureEx as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
+	// A pixel of the formats of CreateTexture with a format as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
 	static void ex_to_rgba8(bb::rhi::format format, const uint8_t* texel, uint8_t* rgba)
 	{
 		float f[4];

@@ -100,7 +100,7 @@ the file is generated from it so the two can't drift apart.
 | `mouse.bb` | `MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE` (and the side buttons if the runtime reports them) |
 | `joystick.bb` | `JOYTYPE_NONE/GAMEPAD/JOYSTICK` for `JoyType`, `JOYHAT_*` directions for `JoyHat` (-1, 0, 45, ... 315) |
 | `graphics.bb` | `Graphics`/`Graphics3D` window modes and `GfxModeExists`-style values |
-| `texture.bb` | `TEXTURE_*` flags of `LoadTexture`/`CreateTexture`/`CreateTextureEx` (including 3D 32768), `BB_FORMAT_*` formats of `CreateTextureEx`, `TextureBlend` modes, `TextureCoords` |
+| `texture.bb` | `TEXTURE_*` flags of `LoadTexture`/`CreateTexture` (including 3D 32768), `BB_FORMAT_*` formats of `CreateTexture`, `TextureBlend` modes, `TextureCoords` |
 | `entity.bb` | `FX_*` for `EntityFX`/`BrushFX`, `BLEND_*` for `EntityBlend`, `PICK_*` for `EntityPickMode`, `COLLIDE_*` methods and responses, sprite view modes, `CameraClsMode`/`CameraProjMode` values, light types |
 | `physics.bb` | Body kinds, shape kinds and flags of the physics commands |
 | `audio.bb` | Flags of the sound and channel commands where there are any |

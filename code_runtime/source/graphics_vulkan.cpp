@@ -930,7 +930,7 @@ namespace bb::gfx {
 		for (uint32_t i = 0; i < desc.attachment_count; i++) {
 			const bb::rhi::attachment_desc& a = desc.attachments[i];
 			formats[i]                        = vk_format(a.fmt);
-			// A format that can't be blended (32 bit floats need not be, a texture of CreateTextureEx) is drawn to without blending instead of failing.
+			// A format that can't be blended (32 bit floats need not be, a texture of CreateTexture with a format) is drawn to without blending instead of failing.
 			blend[i].blendEnable              = (a.blend.enable && (bb::rhi::vulkan::format_features(a.fmt) & bb::rhi::format_blend)) ? VK_TRUE : VK_FALSE;
 			blend[i].srcColorBlendFactor      = vk_blend_factor(a.blend.src_color);
 			blend[i].dstColorBlendFactor      = vk_blend_factor(a.blend.dst_color);

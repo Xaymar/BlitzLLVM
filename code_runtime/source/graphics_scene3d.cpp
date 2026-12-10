@@ -752,7 +752,7 @@ namespace bb::gfx {
 		static const float factors[6][5] = { { 1, 0, 1, 0, 0 }, { 1, 0, 1, -1, 0 }, { 0, 1, 0, 0, 0 }, { 1, 0, 1, 0, 0 }, { 0, 1, 0, 0, 1 }, { 0, 1, 0, 0, 0 } };
 		// A target of half precision floats keeps colors below 0 (negative lights) and above 1, so nothing limits them for it: the limits
 		// are constants of the vertex shader (0 and 1) and of the fragment shader (6 and 7), and the largest half float for such a target.
-		// The float targets of CreateTextureEx are not limited either: half floats to the largest half float, floats of 32 bits to a large float.
+		// The float targets of CreateTexture with a format are not limited either: half floats to the largest half float, floats of 32 bits to a large float.
 		const bool    wide   = is_float_format(color_format);
 		const float   most   = ((color_format == bb::rhi::format::rgba16f) || (color_format == bb::rhi::format::rg16f) || (color_format == bb::rhi::format::r16f)) ? 65504.0f : 1.0e30f;
 		const vector2 limits = { wide ? -most : 0.0f, wide ? most : 1.0f };
