@@ -1,5 +1,5 @@
 void_function: 0 checks passed.
-numeric: 179 checks passed.
+numeric: 199 checks passed.
 math: 108 checks passed.
 math_sin_cos: 40177 checks passed.
 random_generators: 255 checks passed.
@@ -9,4 +9,4 @@ strings_nul: 36 checks passed.
 strings_utf8: 115 checks passed.
 handles: 22 checks passed.
 runtime_profile: 9 checks passed.
-language_library: 40999 checks passed.
+language_library: 41019 checks passed.

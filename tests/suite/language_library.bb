@@ -31,7 +31,9 @@ End Function
 
 ; --- numeric ---
 ; Numbers of the sized types: Byte UByte Short UShort UInt Long ULong Half Double (convert between them), SatByte SatUByte
-; SatShort SatUShort SatInt SatUInt SatLong SatULong (convert and stop at the largest number), PopCount LeadingZeros
+; SatShort SatUShort SatInt SatUInt SatLong SatULong (convert and stop at the largest number), the same with the sized names
+; Int8 UInt8 Int16 UInt16 Int32 UInt32 Int64 UInt64 Float16 Float32 Float64 SatInt8 SatUInt8 SatInt16 SatUInt16 SatInt32
+; SatUInt32 SatInt64 SatUInt64, PopCount LeadingZeros
 ; TrailingZeros RotL RotR ByteSwap (bits), and Abs Sgn Sqr Sin Cos Tan ASin ACos ATan ATan2 Floor Ceil Exp Log Log10 for
 ; the types that are not Int and Float.
 
@@ -101,6 +103,28 @@ Function Test_numeric()
 	CheckS "SatULong of Long", Str(SatULong(Long(9000000000i64))), "9000000000"
 	CheckS "SatByte real", Str(SatByte(500.5)), "127"
 	CheckS "SatInt string", Str(SatInt("99999999999")), "2147483647"
+
+	; The sized names do the same as the short ones.
+	CheckS "Int8 200", Str(Int8(200)), "-56"
+	CheckS "UInt8 -1", Str(UInt8(-1)), "255"
+	CheckS "Int16 1e5", Str(Int16(100000.0)), "32767"
+	CheckS "UInt16 70000", Str(UInt16(70000)), "4464"
+	CheckS "Int32 2.5", Str(Int32(2.5)), "2"
+	CheckS "Int32 string", Str(Int32("$FF")), "255"
+	CheckS "UInt32 -1", Str(UInt32(-1)), "4294967295"
+	CheckS "Int64 string", Str(Int64("9000000000")), "9000000000"
+	CheckS "UInt64 3e9", Str(UInt64(3000000000.0)), "3000000000"
+	CheckS "Float16", Str(Float16(2)), "2.0"
+	CheckS "Float32", Str(Float32(7) / 2), "3.5"
+	CheckS "Float64", Str(Float64(1) / 4), "0.25"
+	CheckS "SatInt8 200", Str(SatInt8(200)), "127"
+	CheckS "SatUInt8 -5", Str(SatUInt8(-5)), "0"
+	CheckS "SatInt16 -70000", Str(SatInt16(-70000)), "-32768"
+	CheckS "SatUInt16 70000", Str(SatUInt16(70000)), "65535"
+	CheckS "SatInt32 big", Str(SatInt32(Int64(5000000000i64))), "2147483647"
+	CheckS "SatUInt32 -1", Str(SatUInt32(-1)), "0"
+	CheckS "SatInt64 of UInt64", Str(SatInt64(UInt64(-1))), "9223372036854775807"
+	CheckS "SatUInt64 -1", Str(SatUInt64(-1)), "0"
 
 	; Reals.
 	h:Half = Half(1.5)

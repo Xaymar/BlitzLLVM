@@ -312,6 +312,10 @@ namespace blitz {
 		 * typeless-declaration. */
 		bool forbid_typeless_declarations = false;
 
+		/** A type name without its size (`Int`, `Float`, `Byte`, `Single`, `Double`, `Real`, ...) is an error, instead of the warning
+		 * short-type-name; so is a conversion with such a name (`Int(x)`, `Byte(x)`, `SatInt(x)`). Int32, Float32, Int8, ... instead. */
+		bool forbid_short_type_names = false;
+
 		/** Compatibility mode (--compatibility, or ;#pragma compatibility as the first pragma of the main file): the program is built like
 		 * the original would build it. It can't be combined with any modern feature, and every other feature pragma is an error in it.
 		 * See docs/Compatibility-Mode.md. */
@@ -376,12 +380,15 @@ namespace blitz {
 		void               refuse_array(std::string const& name, ast::location const& where);
 		static std::string declaration_suffix(blitz::types::type t, std::string const& sname);
 		void         warn_short_notations(std::vector<ast::short_notation> const& notations);
+		void         warn_short_type_names(std::vector<ast::short_type_name> const& names);
+		void         warn_short_conversion(ast::call const* node);
 		void         warn_call_parentheses(std::vector<ast::call_parentheses> const& calls);
 		void         warn_array_suffix(ast::reference const* r, ast::location const& bracket);
 		void         warn_lossy_string(ast::literal const* node);
 		void         warn_function_global(std::string const& name, variable const* var, ast::location const& where);
 		void         warn_function_dim(std::string const& name, ast::location const& where, bool declares);
 		std::set<std::string> _function_globals; // Where deprecated-function-global was reported, as file:line:column.
+		std::set<std::string> _short_conversions; // Where short-type-name was reported for a conversion, as file:line:column.
 		std::set<ast::literal const*> _lossy_strings; // The strings that lossy-string-literal was reported for, once each.
 		std::set<std::string> _array_suffixes; // Where compatibility-blitz-array-suffix was reported, as file:line:column.
 		void         apply_pragmas(ast::program const& program);

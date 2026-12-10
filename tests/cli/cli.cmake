@@ -882,6 +882,42 @@ elseif(CASE STREQUAL "pragmas")
 		expect_err("${_WANT}")
 	endforeach()
 
+	# forbid-short-type-names (in modern) makes every type name without its size an error, also the conversions named after one, no
+	# matter the warning settings; without it, it stays the warning short-type-name (level 3). The notice names the sized one.
+	set(_SHORT_NAMES "Global count:Int = Int(2.5)\nLocal ratio:Float = Float(1), small:Byte = SatByte(300), big:Double\nFunction Twice:Long(v:Single)\n\tReturn Long(v * 2)\nEnd Function\nPrint count + ratio + small + big + Twice(1.5) + Str(3)\n")
+	file(WRITE "${WORK}/short_names.bb" "${_SHORT_NAMES}")
+	file(WRITE "${WORK}/short_names_modern.bb" ";#pragma modern\n${_SHORT_NAMES}")
+	file(WRITE "${WORK}/short_names_allowed.bb" ";#pragma modern no-forbid-short-type-names\n${_SHORT_NAMES}")
+	file(WRITE "${WORK}/sized_names.bb" ";#pragma modern\nGlobal count:Int32 = Int32(2.5)\nLocal ratio:Float32 = Float32(1), small:Int8 = SatInt8(300), big:Float64, text:String\nFunction Twice:Int64(v:Float32)\n\tReturn Int64(v * 2)\nEnd Function\nPrint count + ratio + small + big + Twice(1.5) + Str(3) + text\n")
+	foreach(_CASE IN ITEMS "short_names_modern|1|" "short_names|1|--forbid-short-type-names" "short_names|1|--modern;-w0" "short_names|1|--modern;-Wno-short-type-name"
+	                       "short_names|0|" "short_names_allowed|0|" "short_names|0|--modern;--no-forbid-short-type-names" "sized_names|0|")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-q -c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed a type name without its size.")
+			endif()
+			expect_err(": error: The type name doesn't say its size, which modern mode forbids. [forbid-short-type-names]")
+			foreach(_SIZED IN ITEMS "Int32" "Float32" "Int8" "Float64" "Int64")
+				expect_err("notice: Write the name with its size instead: '${_SIZED}'. Or turn this off with ;#pragma no-forbid-short-type-names.")
+			endforeach()
+			foreach(_CALL IN ITEMS "Int|Int32" "Float|Float32" "SatByte|SatInt8" "Long|Int64")
+				string(REPLACE "|" ";" _NAMES "${_CALL}")
+				list(GET _NAMES 0 _SHORT)
+				list(GET _NAMES 1 _SIZED)
+				expect_err(": error: '${_SHORT}' is named after a type name without its size, which modern mode forbids. [forbid-short-type-names]")
+				expect_err("notice: Call the one with the size of the type instead: '${_SIZED}'. Or turn this off with ;#pragma no-forbid-short-type-names.")
+			endforeach()
+			# :Int :Float :Byte :Double :Long :Single, and Int( Float( SatByte( Long(
+			expect_err("error: 10 error(s) of modern mode.")
+		else()
+			expect_ok()
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
 	# the first pragma of the main file. Other feature pragmas and the modern features are errors in it, warning pragmas still work.
@@ -2523,7 +2559,7 @@ elseif(CASE STREQUAL "warnings")
 	set(_WARNINGS
 		"implicit-lossy-int-to-int:1" "loop-iterator-type-unsafe:1" "loop-type-mismatch:1" "implicit-lossy-real-to-int:1" "implicit-lossy-real-to-real:1" "implicit-string-to-number:1"
 		"implicit-lossy-int-to-real:2" "implicit-variable:2" "return-missing-value:2" "return-type-mismatch:2"
-		"implicit-number-to-string:3" "inout-parameter-unwritten:3" "short-type-notation:3" "unreachable-code:3" "unused-variable:3"
+		"implicit-number-to-string:3" "inout-parameter-unwritten:3" "short-type-name:3" "short-type-notation:3" "unreachable-code:3" "unused-variable:3"
 		"typeless-declaration:4" "unused-result:4" "unused-function:4" "loop-unroll-requires-constant:4")
 	foreach(_LEVEL RANGE 0 4)
 		blitzcc(-c -W${_LEVEL} "${WORK}/w.bb")
@@ -2843,7 +2879,7 @@ elseif(CASE STREQUAL "warnings")
 	expect_no_err("[-Wshort-type-notation]")
 
 	# A number that is written in the program and fits is fine.
-	file(WRITE "${WORK}/fits.bb" "Local b:byte = 100\nLocal f:Float32 = 1000\nPrint b + f\n")
+	file(WRITE "${WORK}/fits.bb" "Local b:Int8 = 100\nLocal f:Float32 = 1000\nPrint b + f\n")
 	blitzcc(-c -W4 "${WORK}/fits.bb")
 	expect_ok()
 	if(NOT ERR STREQUAL "")

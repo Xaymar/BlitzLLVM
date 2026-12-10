@@ -38,6 +38,14 @@ namespace {
 		{ "satbyte", { type::INT8, true } },   { "satubyte", { type::UINT8, true } }, { "satshort", { type::INT16, true } },
 		{ "satushort", { type::UINT16, true } }, { "satint", { type::INT32, true } }, { "satuint", { type::UINT32, true } },
 		{ "satlong", { type::INT64, true } },  { "satulong", { type::UINT64, true } },
+		// The same with the sized names of the types. Int32 and Float32 do what Int and Float do.
+		{ "int8", { type::INT8, false } },     { "uint8", { type::UINT8, false } },   { "int16", { type::INT16, false } },
+		{ "uint16", { type::UINT16, false } }, { "int32", { type::INT32, false } },   { "uint32", { type::UINT32, false } },
+		{ "int64", { type::INT64, false } },   { "uint64", { type::UINT64, false } }, { "float16", { type::FLOAT16, false } },
+		{ "float32", { type::FLOAT32, false } }, { "float64", { type::FLOAT64, false } },
+		{ "satint8", { type::INT8, true } },   { "satuint8", { type::UINT8, true } }, { "satint16", { type::INT16, true } },
+		{ "satuint16", { type::UINT16, true } }, { "satint32", { type::INT32, true } }, { "satuint32", { type::UINT32, true } },
+		{ "satint64", { type::INT64, true } }, { "satuint64", { type::UINT64, true } },
 	};
 
 	const std::map<std::string, const char*> bit_functions = {
