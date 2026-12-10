@@ -282,7 +282,6 @@ namespace bb::gfx {
 		for (uint32_t k = 0; k < n; k++) {
 			memcpy(static_cast<uint8_t*>(table.mapped) + uint64_t(k) * draw_vectors * 16, &merged[k], draw_vectors * 16);
 		}
-		rhi::buffer_written(table);
 
 		// What the draws before in this slot read from the work buffer is read before it is written again.
 		rhi::sync_copy_writes();
