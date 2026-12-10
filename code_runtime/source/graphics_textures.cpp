@@ -713,11 +713,13 @@ namespace bb::gfx {
 				return true;
 			}
 
-			SDL_Surface* loaded = picture_surface(source);
+			// Whether the file has alpha is what the loader found in it: 16 bit PNG files are decoded to RGBA64 also without alpha.
+			const bool   file_alpha = source.has_alpha;
+			SDL_Surface* loaded     = picture_surface(source);
 			if (!loaded) {
 				return false;
 			}
-			bool         has_alpha = SDL_ISPIXELFORMAT_ALPHA(loaded->format);
+			bool         has_alpha = file_alpha && SDL_ISPIXELFORMAT_ALPHA(loaded->format);
 			// Pictures with more than 8 bits per channel keep them as 10 bits, if the alpha is not between see-through and solid: the
 			// 2 bits of alpha are enough for none and for a mask. Pictures of 8 bits get nothing from it, so they stay RGBA8.
 			SDL_Surface*                  wide    = nullptr;

@@ -2285,9 +2285,10 @@ Function Test_texture_formats_pixels:Void()
 	Check "Blue of a 16 bit color", ReadPixel(1, 0, buf) And 255, 77.5, 1
 	Check "White stays white", ReadPixel(3, 0, buf) And $FFFFFF, $FFFFFF, 0
 
-	; With alpha it keeps the 8 bits of alpha, so this is the plain path.
+	; Alpha (2) on a file without alpha: the alpha is how bright the color is, also for a 16 bit PNG, which is decoded with alpha.
 	Local plain:Int32 = LoadTexture("images/mask16.png", 1 + 2)
 	Check "Colors of a texture with alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 16) And 255, 233.5, 1
+	Check "Alpha from the brightness of a file without alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 24) And 255, 155.6, 1
 
 	Print "blitz3d_texture_formats_pixels: " + suite_checks + " checks passed."
 End Function
