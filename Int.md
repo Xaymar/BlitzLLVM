@@ -14,11 +14,12 @@
 ```blitzbasic
 Int(value)
 Int:Int32(value)
+Int32:Int32(value)
 ```
 
 ## Description
 
-Converts a number or a text to an integer. A float is rounded to the nearest whole number, with halves going to the even one, so `Int(2.5)` is 2 and `Int(3.5)` is 4. A text is read from its start and ends at the first character that is not part of a number, which gives 0 when the text does not start with one. A text can also start with `$` or `0x` for hexadecimal digits and `%` or `0b` for binary digits, so `Int("$FF")` is 255, and `Int("-0b101")` is -5. Those are bit patterns: too many digits wrap around, so `Int("$FFFFFFFF")` is -1, and a prefix without digits is 0.
+Converts a number or a text to an integer. A float is rounded to the nearest whole number, with halves going to the even one, so `Int(2.5)` is 2 and `Int(3.5)` is 4. A text is read from its start and ends at the first character that is not part of a number, which gives 0 when the text does not start with one. A text can also start with `$` or `0x` for hexadecimal digits and `%` or `0b` for binary digits, so `Int("$FF")` is 255, and `Int("-0b101")` is -5. Those are bit patterns: too many digits wrap around, so `Int("$FFFFFFFF")` is -1, and a prefix without digits is 0. `Int32(value)` is the same function, named after the size of the type.
 
 ## Differences
 

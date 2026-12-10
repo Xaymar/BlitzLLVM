@@ -14,11 +14,12 @@
 ```blitzbasic
 Float(value)
 Float:Float32(value)
+Float32:Float32(value)
 ```
 
 ## Description
 
-Converts a number or a text to a float. Integers are not divided with a fraction (`7 / 2` is 3), so convert one side first.
+Converts a number or a text to a float. Integers are not divided with a fraction (`7 / 2` is 3), so convert one side first. `Float32(value)` is the same function, named after the size of the type.
 
 ## Examples
 

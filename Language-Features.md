@@ -12,7 +12,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Functions](Language-Features-Functions) (5): Declaring functions and jumping to labels with Goto and Gosub.
 * [Keywords](Language-Features-Keywords) (6): Declaring variables and constants, including other files, and ending the program.
 * [Loops](Language-Features-Loops) (10): Repeating code with For, While and Repeat.
-* [Math](Language-Features-Math) (31): Trigonometry, rounding, bit functions and other numeric helpers.
+* [Math](Language-Features-Math) (50): Trigonometry, rounding, bit functions and other numeric helpers.
 * [Other](Language-Features-Other) (21): Program information, the environment, debugging and calling libraries.
 * [Randomization](Language-Features-Randomization) (10): Random numbers, their seed, and generators of their own.
 * [Strings](Language-Features-Strings) (29): Searching, slicing, converting and formatting text.
