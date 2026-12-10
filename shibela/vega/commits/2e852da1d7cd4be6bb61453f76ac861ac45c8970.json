@@ -363,6 +363,141 @@
     "BENCH_GPU": "2",
     "BENCH_DEPTH": "0"
    }
+  },
+  "rpg": {
+   "error": "journey failed (exit 1): Building the benchmark failed (exit code 1):\nParsing...\nGenerating...\nC:/Users/Xaymar/AppData/Local/Temp/tmpcn6zn2qo/rpg_hut.bi:167:4: error: 1 functions don't exist: EntityCrossFade.\n\t\t\tEntityCrossFade b\\lod[0], b\\lod[1], (d - 2) / 0.8\n\t\t\t^------------------------------------------------ HERE"
+  },
+  "space": {
+   "error": "journey failed (exit 1): Running all segments at scale 1, detail 1, 3000 frames, 1920x1080, build -O3\nThe benchmark failed (exit code 1):\nRuntime Error: Graphics: out of video memory: a mesh buffer needs 0.1 MB, but only 0.0 of 486.4 MB are free. Use fewer or smaller textures, or a lower resolution."
+  },
+  "tornado": {
+   "score_ms": {
+    "value": 46.68666666666667,
+    "stdev": 0.0208605688640869,
+    "runs": [
+     46.7079,
+     46.6859,
+     46.6662
+    ],
+    "min": 46.6662,
+    "max": 46.7079,
+    "n": 3
+   },
+   "load_ms": {
+    "value": 854.9893333333333,
+    "stdev": 256.80522104570485,
+    "runs": [
+     998.573,
+     558.505,
+     1007.89
+    ],
+    "min": 558.505,
+    "max": 1007.89,
+    "n": 3
+   },
+   "approach_ms_avg": {
+    "value": 37.8384,
+    "stdev": 0.03159287894447028,
+    "runs": [
+     37.8059,
+     37.869,
+     37.8403
+    ],
+    "min": 37.8059,
+    "max": 37.869,
+    "n": 3
+   },
+   "approach_ms_low1": {
+    "value": 58.47683333333333,
+    "stdev": 0.1773984310340254,
+    "runs": [
+     58.3993,
+     58.3514,
+     58.6798
+    ],
+    "min": 58.3514,
+    "max": 58.6798,
+    "n": 3
+   },
+   "impact_ms_avg": {
+    "value": 49.957300000000004,
+    "stdev": 0.051100293541231114,
+    "runs": [
+     49.9285,
+     50.0163,
+     49.9271
+    ],
+    "min": 49.9271,
+    "max": 50.0163,
+    "n": 3
+   },
+   "impact_ms_low1": {
+    "value": 54.0759,
+    "stdev": 0.12233727968203348,
+    "runs": [
+     54.0615,
+     54.2048,
+     53.9614
+    ],
+    "min": 53.9614,
+    "max": 54.2048,
+    "n": 3
+   },
+   "peak_ms_avg": {
+    "value": 63.85463333333333,
+    "stdev": 0.15179727709459367,
+    "runs": [
+     64.0107,
+     63.8457,
+     63.7075
+    ],
+    "min": 63.7075,
+    "max": 64.0107,
+    "n": 3
+   },
+   "peak_ms_low1": {
+    "value": 74.03359999999999,
+    "stdev": 0.3794239976596079,
+    "runs": [
+     74.1512,
+     74.3403,
+     73.6093
+    ],
+    "min": 73.6093,
+    "max": 74.3403,
+    "n": 3
+   },
+   "aftermath_ms_avg": {
+    "value": 39.3594,
+    "stdev": 0.06547358245888084,
+    "runs": [
+     39.3912,
+     39.2841,
+     39.4029
+    ],
+    "min": 39.2841,
+    "max": 39.4029,
+    "n": 3
+   },
+   "aftermath_ms_low1": {
+    "value": 53.97643333333334,
+    "stdev": 1.2345865880258626,
+    "runs": [
+     52.983,
+     55.3586,
+     53.5877
+    ],
+    "min": 52.983,
+    "max": 55.3586,
+    "n": 3
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_GPU": "2",
+    "BENCH_DEPTH": "0",
+    "segments": "approach,impact,peak,aftermath"
+   }
   }
  }
 }
