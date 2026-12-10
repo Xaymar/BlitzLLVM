@@ -26,10 +26,10 @@ bool blitz::tidy::parse_mode(std::string const& text, mode& out)
 std::vector<blitz::tidy::rule> const& blitz::tidy::all_rules()
 {
 	static const std::vector<rule> list{
-		{ "implicit-lossy-int-to-int", true, mode::FIX, "Converts on purpose: Byte(value), UShort(value), UInt(value), ...", "" },
-		{ "implicit-lossy-real-to-int", true, mode::FIX, "Converts on purpose: Int(value), Byte(value), ...", "" },
+		{ "implicit-lossy-int-to-int", true, mode::FIX, "Converts on purpose: Int8(value), UInt16(value), UInt32(value), ...", "" },
+		{ "implicit-lossy-real-to-int", true, mode::FIX, "Converts on purpose: Int32(value), Int8(value), ...", "" },
 		{ "implicit-lossy-real-to-real", true, mode::FIX, "Converts on purpose: Float(value), Half(value)", "" },
-		{ "implicit-string-to-number", true, mode::FIX, "Converts on purpose: Int(value), Float(value), ...", "" },
+		{ "implicit-string-to-number", true, mode::FIX, "Converts on purpose: Int32(value), Float32(value), ...", "" },
 		{ "implicit-lossy-int-to-real", true, mode::FIX, "Converts on purpose: Float(value), Double(value), Half(value)", "" },
 		{ "one-declare-per-variable", true, mode::OFF, "Local a, b = 1 becomes one Local (or Global) per line.", "", "A Local or Global declares more than one variable." },
 		{ "parentheses-around-arguments", true, mode::OFF, "Foo 1, 2 becomes Foo(1, 2) for a command or function that is called as a statement.", "", "The arguments of a call that is a statement are not in parentheses." },

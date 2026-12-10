@@ -387,11 +387,11 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	if (warn_lossy && ((from_int && to_int) || (from_int && to_real) || (from_real && to_real)) && is_lossy(from.type, to, from.repr, from.source)) {
 		const char* name = (from_int && to_int) ? "implicit-lossy-int-to-int" : (from_int ? "implicit-lossy-int-to-real" : "implicit-lossy-real-to-real");
 		// Whole numbers can also be converted so that they stop at the limits of the target.
-		std::string notice = "Use " + t::converter(to) + "(value) to convert on purpose";
+		std::string notice = "Use " + conversion_name(to) + "(value) to convert on purpose";
 		if (from_int && to_int) {
-			notice += ", or Sat" + t::converter(to) + "(value) to stop at the limits instead of wrapping around";
+			notice += ", or Sat" + conversion_name(to) + "(value) to stop at the limits instead of wrapping around";
 		}
-		warn(where, name, "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + " can change the value.", notice + ".", wrap_in(where, covers, t::converter(to)));
+		warn(where, name, "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + " can change the value.", notice + ".", wrap_in(where, covers, conversion_name(to)));
 	}
 	if (from_int && to_int) {
 		auto bf = t::bits(from.type), bt = t::bits(to);
@@ -411,7 +411,7 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		return { r, to };
 	} else if (from_real && to_int) {
 		if (warn_lossy) {
-			warn(where, "implicit-lossy-real-to-int", "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + ", the fractional part is lost.", "Use " + t::converter(to) + "(value) to convert on purpose, or Sat" + t::converter(to) + "(value) to stop at the limits of " + t::long_name(to) + ".", wrap_in(where, covers, t::converter(to)));
+			warn(where, "implicit-lossy-real-to-int", "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + ", the fractional part is lost.", "Use " + conversion_name(to) + "(value) to convert on purpose, or Sat" + conversion_name(to) + "(value) to stop at the limits of " + t::long_name(to) + ".", wrap_in(where, covers, conversion_name(to)));
 		}
 		// Blitz rounds to the nearest whole number (halves go to the even one) instead of cutting off the fraction. What does not fit
 		// (and NaN) becomes the smallest Int/Int64, like in the original, as a plain conversion of LLVM is undefined for them.
@@ -441,7 +441,7 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		return { r, type::STRING };
 	} else if (from_str && (to_int || to_real)) {
 		if (warn_lossy) {
-			warn(where, "implicit-string-to-number", "Implicit conversion from String to " + t::long_name(to) + ".", "Use " + t::converter(to) + "(value) to convert on purpose.", wrap_in(where, covers, t::converter(to)));
+			warn(where, "implicit-string-to-number", "Implicit conversion from String to " + t::long_name(to) + ".", "Use " + conversion_name(to) + "(value) to convert on purpose.", wrap_in(where, covers, conversion_name(to)));
 		}
 		if (to_int) {
 			// Like atoi: what does not fit stops at the largest number, and 64 bit targets get more room. Unsigned targets
@@ -728,6 +728,18 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 		}
 		warn(where, "short-type-notation", "The type is written in the short form.", notice, std::move(edits));
 	}
+}
+
+// The function that converts to a type, as the notices and fixes name it: the sized ones (Int32, Float32, Int8, ...), the safe and
+// correct notation that modern mode requires and the warning short-type-name asks for; Str for String. Compatibility mode names the
+// original ones (Int, Float), as the original knows no others, and so does sized_conversion_names = false (blitz-tidy with the rule
+// short-type-name turned off), unless modern mode forbids them.
+std::string blitz::compiler::conversion_name(type to) const
+{
+	if ((to != type::STRING) && !compatibility && (sized_conversion_names || forbid_short_type_names)) {
+		return blitz::types::long_name(to);
+	}
+	return blitz::types::converter(to);
 }
 
 // `x:Int`, `x:Float`, `x:Byte`: a type name that doesn't say its size. Modern mode wants the sized one, which says what the type holds.

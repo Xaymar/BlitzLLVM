@@ -833,10 +833,8 @@ void blitz::compiler::gen_return(ast::return_statement const* node)
 		if (report && warnings_at(node->where).enabled("return-type-mismatch")) {
 			namespace t = blitz::types;
 			std::string fix;
-			if (_return_type == type::INT32) {
-				fix = "Int(value)";
-			} else if (_return_type == type::FLOAT32) {
-				fix = "Float(value)";
+			if ((_return_type == type::INT32) || (_return_type == type::FLOAT32)) {
+				fix = conversion_name(_return_type) + "(value)";
 			} else if (_return_type == type::STRING) {
 				fix = "Str(value)";
 			}

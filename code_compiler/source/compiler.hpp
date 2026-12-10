@@ -324,6 +324,12 @@ namespace blitz {
 		 * See docs/Compatibility-Mode.md. */
 		bool compatibility = false;
 
+		/** The conversions that notices suggest and fixes write: true (the default) gives the sized ones (`Int32(x)`, `Float32(x)`,
+		 * `SatInt32(x)`), the safe and correct notation; false the original ones (`Int(x)`, `Float(x)`, `SatInt(x)`). Compatibility
+		 * mode always gives the original ones and forbid-short-type-names always the sized ones. blitz-tidy turns it off when the
+		 * configuration turns its rule short-type-name off. */
+		bool sized_conversion_names = true;
+
 		/** Functions of the userlibs that the program may call, set before generating. */
 		std::vector<blitz::keywords::user_function> userlibs;
 
@@ -385,6 +391,7 @@ namespace blitz {
 		void         warn_short_notations(std::vector<ast::short_notation> const& notations);
 		void         warn_short_type_names(std::vector<ast::short_type_name> const& names);
 		void         warn_short_conversion(ast::call const* node);
+		std::string  conversion_name(blitz::types::type to) const;
 		void         warn_call_parentheses(std::vector<ast::call_parentheses> const& calls);
 		void         warn_array_suffix(ast::reference const* r, ast::location const& bracket);
 		void         warn_lossy_string(ast::literal const* node);

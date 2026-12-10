@@ -10,7 +10,7 @@
 program.bb:1:12: warning: Implicit conversion from Float32 to Int32, the fractional part is lost. [-Wimplicit-lossy-real-to-int]
 Local i% = 2.5
            ^^^ HERE
-notice: Use Int(value) to convert on purpose, or SatInt(value) to stop at the limits of Int32.
+notice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits of Int32.
 ```
 
 The carets under the line cover the part of the code the message is about (a single one when it is a point), and the dashes after them reach to the end of the line. A *notice* is also a warning that is only a hint, such as a variable that is never used; its first line says `notice:` instead of `warning:`.
