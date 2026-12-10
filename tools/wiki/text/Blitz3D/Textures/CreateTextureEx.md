@@ -5,30 +5,33 @@ Makes an empty texture like [CreateTexture](CreateTexture), but in a format you 
 
 The texture is used like any other: draw into it with `SetBuffer TextureBuffer(texture)` (flag 4096 for [RenderWorld](RenderWorld)), put it on an entity, or give it to a custom shader with [SetShaderTexture](SetShaderTexture), which samples the values as they are stored. A new texture is opaque black.
 
-| Format$ | Channels | Each channel |
-|---|---|---|
-| `""` or `"RGBA8"` | red, green, blue, alpha | 8 bits, 0 to 1. Exactly [CreateTexture](CreateTexture). |
-| `"RGBA8_SRGB"` | red, green, blue, alpha | 8 bits stored as sRGB: shaders read linear values. |
-| `"RGB10A2"` | red, green, blue, alpha | 10 bits, alpha 2 bits. |
-| `"RGBA16F"` | red, green, blue, alpha | Half float (about 3 digits, up to 65504). |
-| `"RGBA32F"` | red, green, blue, alpha | Float. |
-| `"RG8"`, `"R8"` | red and green, or red | 8 bits, 0 to 1. |
-| `"RG16"`, `"R16"` | red and green, or red | 16 bits, 0 to 1. |
-| `"RG16F"`, `"R16F"` | red and green, or red | Half float. |
-| `"RG32F"`, `"R32F"` | red and green, or red | Float. |
+Pass one of the `BB_FORMAT_` constants of `texture.bb` (`Include "<texture.bb>"`), or its number:
 
-The name can be written in any case. A channel that the format does not have reads as 0, and alpha as 1, both in shaders and with the pixel commands. Floats of 32 bits may not be filtered on every graphics card: there they are sampled with the nearest texel, as flag 1024 does, and drawn without blending. A format the graphics card can't draw to or sample stops the program with an error.
+| Constant | Number | Channels | Each channel |
+|---|---|---|---|
+| `BB_FORMAT_RGBA8` | 0 | red, green, blue, alpha | 8 bits, 0 to 1. Exactly [CreateTexture](CreateTexture). |
+| `BB_FORMAT_RGBA8_SRGB` | 1 | red, green, blue, alpha | 8 bits stored as sRGB: shaders read linear values. |
+| `BB_FORMAT_RGB10A2` | 2 | red, green, blue, alpha | 10 bits, alpha 2 bits. |
+| `BB_FORMAT_RGBA16F` | 3 | red, green, blue, alpha | Half float (about 3 digits, up to 65504). |
+| `BB_FORMAT_RGBA32F` | 4 | red, green, blue, alpha | Float. |
+| `BB_FORMAT_RG8`, `BB_FORMAT_R8` | 5, 6 | red and green, or red | 8 bits, 0 to 1. |
+| `BB_FORMAT_RG16`, `BB_FORMAT_R16` | 7, 8 | red and green, or red | 16 bits, 0 to 1. |
+| `BB_FORMAT_RG16F`, `BB_FORMAT_R16F` | 9, 10 | red and green, or red | Half float. |
+| `BB_FORMAT_RG32F`, `BB_FORMAT_R32F` | 11, 12 | red and green, or red | Float. |
+
+A channel that the format does not have reads as 0, and alpha as 1, both in shaders and with the pixel commands. Floats of 32 bits may not be filtered on every graphics card: there they are sampled with the nearest texel, as flag 1024 does, and drawn without blending. A format the graphics card can't draw to or sample stops the program with an error.
 
 The pixel commands work on every format:
 - [ReadPixel](ReadPixel), [WritePixel](WritePixel) and their Fast versions use 8 bits per channel, so values outside 0 to 1 are limited to it.
 - [ReadPixel64](ReadPixel64) and [WritePixel64](WritePixel64) use half floats, which keep values outside 0 to 1 for the float formats.
-- [LockedPixels](LockedPixels) gives the memory of the buffer as it is stored (for `"R32F"` one float of 4 bytes per pixel, red first), and [LockedFormat](LockedFormat) says which format that is. This is the fastest way to read or write every pixel.
+- [LockedPixels](LockedPixels) gives the memory of the buffer as it is stored (for `BB_FORMAT_R32F` one float of 4 bytes per pixel, red first), and [LockedFormat](LockedFormat) says which format that is. This is the fastest way to read or write every pixel.
 
 ```blitzbasic
+Include "<texture.bb>"
 Graphics3D 320, 240, 0, 2
 SetBuffer BackBuffer()
 ; One float per cell, for a height field.
-heights = CreateTextureEx(256, 256, 1, "R32F", 1 + 4096)
+heights = CreateTextureEx(256, 256, 1, BB_FORMAT_R32F, 1 + 4096)
 LockBuffer TextureBuffer(heights)
 bank = LockedPixels(TextureBuffer(heights))
 For y = 0 To 255
@@ -45,7 +48,7 @@ WaitKey
 @param width   Width in pixels.
 @param height  Height in pixels.
 @param depth   Number of frames, as for CreateTexture: each is a layer of the texture with its own [TextureBuffer](TextureBuffer). Ignored for cube maps (128). Defaults to 1.
-@param format  The format, see the table. Defaults to `""`, which is RGBA8.
+@param format  One of the `BB_FORMAT_` constants, see the table. Defaults to 0, `BB_FORMAT_RGBA8`. Another number stops the program with an error.
 @param flags   The flags of [CreateTexture](CreateTexture). Cube maps (128) are RGBA8 only for now. Defaults to 1.
 @returns A texture handle.
 @gap Not in the originals, whose textures are always 8 bits per channel or less.

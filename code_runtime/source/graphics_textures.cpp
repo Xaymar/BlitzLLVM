@@ -447,51 +447,44 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 	return create_rgba8_texture(width, height, flags, frames, false);
 }
 
-// The names of Format$ in CreateTextureEx, by channels and bits, as the graphics APIs name them.
+// The formats of CreateTextureEx, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
 static const struct {
 	const char*     name;
 	bb::rhi::format format;
 } texture_ex_formats[] = {
-	{ "RGBA8", bb::rhi::format::rgba8 },
-	{ "RGBA8_SRGB", bb::rhi::format::rgba8_srgb },
-	{ "RGB10A2", bb::rhi::format::a2bgr10 },
-	{ "RGBA16F", bb::rhi::format::rgba16f },
-	{ "RGBA32F", bb::rhi::format::rgba32f },
-	{ "RG8", bb::rhi::format::rg8 },
-	{ "R8", bb::rhi::format::r8 },
-	{ "RG16", bb::rhi::format::rg16 },
-	{ "R16", bb::rhi::format::r16 },
-	{ "RG16F", bb::rhi::format::rg16f },
-	{ "R16F", bb::rhi::format::r16f },
-	{ "RG32F", bb::rhi::format::rg32f },
-	{ "R32F", bb::rhi::format::r32f },
+	{ "RGBA8", bb::rhi::format::rgba8 },           // 0
+	{ "RGBA8_SRGB", bb::rhi::format::rgba8_srgb }, // 1
+	{ "RGB10A2", bb::rhi::format::a2bgr10 },       // 2
+	{ "RGBA16F", bb::rhi::format::rgba16f },       // 3
+	{ "RGBA32F", bb::rhi::format::rgba32f },       // 4
+	{ "RG8", bb::rhi::format::rg8 },               // 5
+	{ "R8", bb::rhi::format::r8 },                 // 6
+	{ "RG16", bb::rhi::format::rg16 },             // 7
+	{ "R16", bb::rhi::format::r16 },               // 8
+	{ "RG16F", bb::rhi::format::rg16f },           // 9
+	{ "R16F", bb::rhi::format::r16f },             // 10
+	{ "RG32F", bb::rhi::format::rg32f },           // 11
+	{ "R32F", bb::rhi::format::r32f },             // 12
 };
 
-// CreateTextureEx(width, height, depth, format$, flags): CreateTexture with a format chosen by name. Depth is the number of frames (layers), as in
-// CreateTexture. "" and "RGBA8" are exactly CreateTexture; the other formats are made by create_format_texture.
-int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, const char* format, int32_t flags)
+// CreateTextureEx(width, height, depth, format, flags): CreateTexture with a format chosen by its number. Depth is the number of frames (layers), as in
+// CreateTexture. 0 (RGBA8) is exactly CreateTexture; the other formats are made by create_format_texture.
+int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, int32_t format, int32_t flags)
 {
 	ensure_offscreen();
 	if ((width <= 0) || (height <= 0)) {
 		bb_runtime_error("CreateTextureEx: needs a size.");
 	}
-	bb::rhi::format chosen = bb::rhi::format::undefined;
-	if (!format || !format[0]) {
-		chosen = bb::rhi::format::rgba8;
-	}
-	for (const auto& f : texture_ex_formats) {
-		if (format && SDL_strcasecmp(format, f.name) == 0) {
-			chosen = f.format;
+	constexpr int32_t format_count = int32_t(sizeof(texture_ex_formats) / sizeof(texture_ex_formats[0]));
+	if ((format < 0) || (format >= format_count)) {
+		std::string message = "CreateTextureEx: unknown format " + std::to_string(format) + ". The formats are";
+		for (int32_t i = 0; i < format_count; i++) {
+			message += std::string(i ? ", " : " ") + std::to_string(i) + " " + texture_ex_formats[i].name;
 		}
-	}
-	if (chosen == bb::rhi::format::undefined) {
-		std::string message = std::string("CreateTextureEx: unknown format \"") + format + "\". The formats are";
-		for (const auto& f : texture_ex_formats) {
-			message += std::string(" ") + f.name;
-		}
-		message += ".";
+		message += " (the BB_FORMAT_ constants of texture.bb).";
 		bb_runtime_error(message.c_str());
 	}
+	const bb::rhi::format chosen = texture_ex_formats[format].format;
 	if (flags & 32768) {
 		bb_runtime_error("CreateTextureEx: 3D textures (flag 32768) are not there yet.");
 	}
@@ -522,7 +515,7 @@ int32_t bb_create_texture_ex(int32_t width, int32_t height, int32_t depth, const
 		const uint32_t features = bb::rhi::format_features(chosen);
 		if ((features & (bb::rhi::format_sampled | bb::rhi::format_target)) != (bb::rhi::format_sampled | bb::rhi::format_target)) {
 			char message[160];
-			snprintf(message, sizeof(message), "CreateTextureEx: the graphics card can not draw to and sample textures of the format %s.", format);
+			snprintf(message, sizeof(message), "CreateTextureEx: the graphics card can not draw to and sample textures of the format %s.", texture_ex_formats[format].name);
 			bb_runtime_error(message);
 		}
 		// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.

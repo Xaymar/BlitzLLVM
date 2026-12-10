@@ -89,7 +89,7 @@ EXTENDED = {
 
 # Functions BlitzLLVM adds on top of the originals: name, module and signature (see the top of this file).
 EXTENSIONS = {
-    "createtextureex": ("blitz3d", "CreateTextureEx:Int32(width:Int32, height:Int32, depth:Int32 = 1, format:String = \"\", flags:Int32 = 1)"),
+    "createtextureex": ("blitz3d", "CreateTextureEx:Int32(width:Int32, height:Int32, depth:Int32 = 1, format:Int32 = 0, flags:Int32 = 1)"),
     "cameradither": ("blitz3d", "CameraDither(camera:Int32, mode:Int32)"),
     "cameraantialias": ("blitz3d", "CameraAntiAlias(camera:Int32, mode:Int32)"),
     "setgraphicsrefreshrate": ("graphics", "SetGraphicsRefreshRate(rate:Float32)"),
