@@ -22,7 +22,7 @@ WaitKey
 
 ![LockBuffer](media/buffers/lockbuffer.webp)
 
-Locking copies the pixels of the buffer back from the graphics card, which has to finish everything it was asked to draw first. A program that sets every pixel anyway, such as one that updates a texture each frame from a simulation, can lock with mode 1 instead: nothing is read back, so the lock costs nothing. The lock then starts black (opaque for buffers without alpha, such as images and the back buffer; transparent for textures), and on [UnlockBuffer](UnlockBuffer) all of it goes to the buffer, also the pixels the program did not write.
+Locking copies the pixels of the buffer back from the graphics card, which has to finish everything it was asked to draw first. A program that sets every pixel anyway, such as one that updates a texture each frame from a simulation, can lock with Readback set to False instead: nothing is read back, so the lock costs nothing. The lock then starts black (opaque for buffers without alpha, such as images and the back buffer; transparent for textures), and on [UnlockBuffer](UnlockBuffer) all of it goes to the buffer, also the pixels the program did not write.
 
 ```blitzbasic
 Graphics3D 320, 240, 0, 2
@@ -34,7 +34,7 @@ tex = CreateTexture(64, 64)
 EntityTexture cube, tex
 While Not KeyHit(1)
 	t = MilliSecs() / 20
-	LockBuffer TextureBuffer(tex), 1 ; Write only: no wait for the graphics card.
+	LockBuffer TextureBuffer(tex), False ; No read-back: no wait for the graphics card.
 	For y = 0 To 63
 		For x = 0 To 63
 			WritePixelFast x, y, (((x + t) Xor y) And 63) * $40404, TextureBuffer(tex)
@@ -47,6 +47,6 @@ While Not KeyHit(1)
 Wend
 ```
 @param buffer  The buffer to lock. Defaults to the current buffer.
-@param mode    0 (the default) to read and write, 1 to only write: the pixels are not read back and start black. A BlitzLLVM extension.
+@param readback True (the default) to copy the pixels of the buffer into the lock, False to start from black without reading them: for a program that sets every pixel. A BlitzLLVM extension.
 @gap Up to 8 buffers can be locked at the same time.
 @gap The lock works on a copy: drawing commands and [ReadPixel](ReadPixel) do not see what was written until the buffer is unlocked, and when pixels were written, the whole copy replaces the buffer on unlocking, which discards anything that drawing commands drew meanwhile.

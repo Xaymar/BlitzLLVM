@@ -1090,7 +1090,7 @@
 		{ "CreateTexture", "bb_create_texture", 'i', "iiii", 2, { 0, 0, 1, 1 }, false, "width,height,flags,frames" },
 		{ "CreateTextureEx", "bb_create_texture_ex", 'i', "iiiii", 2, { 0, 0, 1, 0, 1 }, false, "width,height,depth,format,flags" },
 		// Pixels
-		{ "LockBuffer", "bb_lock_buffer", 'v', "ii", 0, { 0, 0 }, false, "buffer,mode" },
+		{ "LockBuffer", "bb_lock_buffer", 'v', "ii", 0, { 0, 1 }, false, "buffer,readback" },
 		{ "UnlockBuffer", "bb_unlock_buffer", 'v', "i", 0, { 0 }, false, "buffer" },
 		{ "ReadPixel", "bb_read_pixel", 'i', "iii", 2, { 0, 0, 0 }, false, "x,y,buffer" },
 		{ "WritePixel", "bb_write_pixel", 'v', "iiii", 3, { 0, 0, 0, 0 }, false, "x,y,argb,buffer" },

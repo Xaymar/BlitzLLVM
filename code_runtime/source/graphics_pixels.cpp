@@ -167,11 +167,8 @@ namespace bb::gfx {
 
 extern "C" {
 
-void bb_lock_buffer(int32_t buffer, int32_t mode)
+void bb_lock_buffer(int32_t buffer, int32_t readback)
 {
-	if ((mode != 0) && (mode != 1)) {
-		bb_runtime_error("LockBuffer: the mode is 0 (read and write) or 1 (write only).");
-	}
 	if (!usable(buffer)) {
 		return;
 	}
@@ -197,8 +194,8 @@ void bb_lock_buffer(int32_t buffer, int32_t mode)
 	slot->buffer  = buffer;
 	slot->region  = target;
 	slot->format  = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if (mode == 1) {
-		// Write only: the program sets the pixels, so what the buffer has is not read back, which would wait for the GPU.
+	if (!readback) {
+		// Without the read-back (write only): the program sets the pixels, so what the buffer has is not read back, which would wait for the GPU.
 		// The lock starts as black, opaque where the buffer has no alpha, and all of it goes to the buffer on UnlockBuffer.
 		size_t count  = size_t(target.area.w) * size_t(target.area.h);
 		size_t bytes  = pixel_bytes(slot->format);
