@@ -1139,24 +1139,6 @@ namespace bb::gfx {
 	}
 	} // namespace vulkan
 
-	// Whether images of A2B10G10R10 can be sampled and filtered, which is all they need: their mip maps are made on the CPU.
-	namespace vulkan {
-	bool ten_bit_supported()
-	{
-		static int known = -1;
-		if (known < 0) {
-			known = 0;
-			if (vkd.device && vkd.physical) {
-				VkFormatProperties properties;
-				vkGetPhysicalDeviceFormatProperties(vkd.physical, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &properties);
-				VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
-				known                       = ((properties.optimalTilingFeatures & needed) == needed) ? 1 : 0;
-			}
-		}
-		return known == 1;
-	}
-	} // namespace vulkan
-
 	// Loads the Vulkan library and the functions that need no instance. False without a Vulkan driver. SDL loads the library (it knows
 	// where to look, and SDL_VULKAN_LIBRARY picks another one); volk takes its vkGetInstanceProcAddr and loads every other function.
 	bool load_vulkan()

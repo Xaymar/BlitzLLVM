@@ -285,7 +285,7 @@ namespace bb::gfx {
 	// What the program wrote is part of the recipe of the image, so that the image has it again after the device was lost.
 	static void remember_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer)
 	{
-		if (!img.recipe || native || img.ten || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != bb::rhi::format::rgba8 && img.format != bb::rhi::format::rgba8_srgb)) {
+		if (!img.recipe || native || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != bb::rhi::format::rgba8 && img.format != bb::rhi::format::rgba8_srgb)) {
 			return;
 		}
 		image_recipe& recipe = *img.recipe;

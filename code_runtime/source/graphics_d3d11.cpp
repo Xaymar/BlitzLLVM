@@ -1605,11 +1605,6 @@ namespace bb::gfx {
 			return (format != block_format::none) && dx.device; // Every feature level of Direct3D 11 has the block formats.
 		}
 
-		bool ten_bit_supported()
-		{
-			return dx.device != nullptr;
-		}
-
 		namespace {
 			std::vector<uint32_t> adapter_of_gpu; // The index of the adapter of DXGI for each entry of gpus.
 		}

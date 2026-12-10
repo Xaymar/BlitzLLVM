@@ -1150,11 +1150,6 @@ namespace bb::gfx {
 			return glc.s3tc || (format == block_format::bc4) || (format == block_format::bc5) || (format == block_format::bc7);
 		}
 
-		bool ten_bit_supported()
-		{
-			return glc.context != nullptr;
-		}
-
 		// OpenGL draws with the GPU that the window system gives it, so there is one driver and it has no name before there is a context.
 		void list_gpus()
 		{

@@ -266,7 +266,7 @@ namespace bb::gfx {
 		if (!bb::rhi::has_device() || !t.set || t.pending || t.cube || t.atlas || (t.frames < 2) || (t.frame_size.x <= 0) || (t.frame_size.y <= 0) || !t.image.image) {
 			return;
 		}
-		if ((t.image.block != block_format::none) || t.image.ten || (t.image.format != bb::rhi::format::rgba8 && t.image.format != bb::rhi::format::rgba8_srgb)) {
+		if ((t.image.block != block_format::none) || (t.image.format != bb::rhi::format::rgba8 && t.image.format != bb::rhi::format::rgba8_srgb)) {
 			return;
 		}
 		flush();
@@ -575,7 +575,7 @@ namespace bb::gfx {
 			bool         compressed = false;
 			SDL_Surface* rgba       = nullptr;
 			sprite_hull  hull;      // Where sprites with this texture can be seen, found with the pixels so that the loader threads do it.
-			uint32_t*    ten        = nullptr; // malloc'ed: A2B10G10R10 pixels of rgba, for a picture of more than 8 bits per channel that needs no partial alpha.
+			uint16_t*    wide       = nullptr; // malloc'ed: RGBA16 pixels of rgba with every mip level, for a picture of more than 8 bits per channel.
 		};
 
 		// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
@@ -695,7 +695,7 @@ namespace bb::gfx {
 
 		// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
 		// are depends on the device, so the caller says (block_ok) instead of this asking the device.
-		bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool ten_ok, prepared_texture& out)
+		bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out)
 		{
 			flags = texture_implied_flags(flags);
 			// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
@@ -720,11 +720,12 @@ namespace bb::gfx {
 				return false;
 			}
 			bool         has_alpha = file_alpha && SDL_ISPIXELFORMAT_ALPHA(loaded->format);
-			// Pictures with more than 8 bits per channel keep them as 10 bits, if the alpha is not between see-through and solid: the
-			// 2 bits of alpha are enough for none and for a mask. Pictures of 8 bits get nothing from it, so they stay RGBA8.
+			// Pictures with more than 8 bits per channel (16 bit PNG and TIFF, 10 and 12 bit AVIF) keep 16 bits in RGBA16, alpha included.
+			// Pictures of 8 bits get nothing from it, so they stay RGBA8. So do cube maps (128, RGBA8 only), sRGB (2048, which RGBA16 has
+			// no variant of) and masks with mip maps, whose levels keep the coverage of the picture in RGBA8 (keep_coverage).
 			SDL_Surface*                  wide    = nullptr;
 			SDL_PixelFormatDetails const* details = SDL_GetPixelFormatDetails(loaded->format);
-			if (gpu && ten_ok && !(flags & (128 | TEXTURE_SRGB | TEXTURE_TARGET)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && (!(flags & TEXTURE_ALPHA) || ((flags & TEXTURE_MASKED) && !(flags & TEXTURE_MIPMAPS)))) {
+			if (gpu && wide_ok && !(flags & (128 | TEXTURE_SRGB)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && !((flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS))) {
 				wide = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA64);
 			}
 			SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
@@ -757,10 +758,6 @@ namespace bb::gfx {
 				if (!(flags & TEXTURE_PREMULTIPLIED)) {
 					spread_colors(rgba);
 				}
-				if (wide) {
-					SDL_DestroySurface(wide); // The 2 bits of alpha could cut, but the colors next to the cut would not be the spread ones.
-					wide = nullptr;
-				}
 			}
 			bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
 			for (int y = 0; y < rgba->h && !file_cut; y++) {
@@ -784,35 +781,45 @@ namespace bb::gfx {
 				sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, size_t(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
 			}
 			if (wide) {
-				// Every mip level is made here from the 16 bits, not by the GPU, whose blits are not exact for 10 bits on all drivers.
-				bool                  mips   = (flags & TEXTURE_MIPMAPS) != 0;
-				uint32_t              levels = mips ? mip_count(uint32_t(rgba->w), uint32_t(rgba->h)) : 1;
-				size_t                total  = 0;
+				// The first level is the 16 bits of the file with what the flags make of its alpha, as for the 8 bit pixels above, which
+				// the decisions come from: a mask cuts where those are black, and a cut by the file's alpha takes the spread colors
+				// where it cuts. Every mip level is made here from the 16 bits, like the levels of masks (keep_coverage).
+				bool     mips   = (flags & TEXTURE_MIPMAPS) != 0;
+				uint32_t levels = mips ? mip_count(uint32_t(rgba->w), uint32_t(rgba->h)) : 1;
+				size_t   total  = 0;
 				for (uint32_t level = 0; level < levels; level++) {
 					total += size_t((rgba->w >> level) ? (rgba->w >> level) : 1) * size_t((rgba->h >> level) ? (rgba->h >> level) : 1);
 				}
-				out.ten = static_cast<uint32_t*>(bb_malloc(total * 4));
-				std::vector<uint16_t> current(size_t(rgba->w) * size_t(rgba->h) * 4), next;
-				for (int y = 0; y < rgba->h; y++) {
-					memcpy(current.data() + size_t(y) * size_t(rgba->w) * 4, static_cast<const uint8_t*>(wide->pixels) + size_t(y) * size_t(wide->pitch), size_t(rgba->w) * 8);
-				}
-				uint32_t* to = out.ten;
-				int       w = rgba->w, h = rgba->h;
-				for (uint32_t level = 0; out.ten && (level < levels); level++) {
-					for (int y = 0; y < h; y++) {
-						for (int x = 0; x < w; x++) {
-							const uint16_t* c = current.data() + (size_t(y) * size_t(w) + size_t(x)) * 4;
-							uint32_t        r = (uint32_t(c[0]) * 1023 + 32767) / 65535;
-							uint32_t        g = (uint32_t(c[1]) * 1023 + 32767) / 65535;
-							uint32_t        b = (uint32_t(c[2]) * 1023 + 32767) / 65535;
-							// Without alpha it is solid. With a mask it is what the 8 bit pixels say, which only the first level is.
-							uint32_t a = (flags & TEXTURE_ALPHA) ? ((static_cast<const uint8_t*>(rgba->pixels)[size_t(y) * size_t(rgba->pitch) + size_t(x) * 4 + 3] >= 128) ? 3u : 0u) : 3u;
-							*to++      = r | (g << 10) | (b << 20) | (a << 30);
+				out.wide = static_cast<uint16_t*>(bb_malloc(total * 8));
+				if (out.wide) {
+					for (int y = 0; y < rgba->h; y++) {
+						const uint16_t* from  = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + size_t(y) * size_t(wide->pitch));
+						const uint8_t*  eight = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+						uint16_t*       to    = out.wide + size_t(y) * size_t(rgba->w) * 4;
+						for (int x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
+							uint16_t r = from[0], g = from[1], b = from[2], a = from[3];
+							if (file_cut) {
+								if (eight[3] <= 128) { // Cut: the color that spread_colors gave it.
+									r = uint16_t(eight[0] * 257), g = uint16_t(eight[1] * 257), b = uint16_t(eight[2] * 257);
+								}
+							} else if (!(flags & TEXTURE_ALPHA)) {
+								a = 65535;
+							} else if (flags & TEXTURE_MASKED) {
+								a = eight[3] ? 65535 : 0;
+							} else if (!has_alpha) {
+								a = uint16_t((uint32_t(r) + g + b) / 3);
+								if (whiten) {
+									r = g = b = 65535;
+								}
+							}
+							to[0] = r, to[1] = g, to[2] = b, to[3] = a;
 						}
 					}
-					if (level + 1 < levels) {
+					const uint16_t* current = out.wide;
+					uint16_t*       next    = out.wide + size_t(rgba->w) * size_t(rgba->h) * 4;
+					int             w = rgba->w, h = rgba->h;
+					for (uint32_t level = 1; level < levels; level++) {
 						int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
-						next.assign(size_t(nw) * size_t(nh) * 4, 0);
 						for (int y = 0; y < nh; y++) {
 							for (int x = 0; x < nw; x++) {
 								for (int k = 0; k < 4; k++) {
@@ -829,7 +836,8 @@ namespace bb::gfx {
 								}
 							}
 						}
-						current.swap(next);
+						current = next;
+						next += size_t(nw) * size_t(nh) * 4;
 						w = nw;
 						h = nh;
 					}
@@ -846,7 +854,7 @@ namespace bb::gfx {
 			std::string       name;
 			int               flags = 0;
 			bool              block_ok[7] = {};
-			bool              ten_ok      = false;
+			bool              wide_ok     = false;
 			prepared_texture  out;
 
 			~texture_job() override
@@ -856,7 +864,7 @@ namespace bb::gfx {
 				if (out.rgba) {
 					SDL_DestroySurface(out.rgba);
 				}
-				bb_free(out.ten);
+				bb_free(out.wide);
 			}
 
 			void run() override
@@ -866,7 +874,7 @@ namespace bb::gfx {
 					return;
 				}
 				bb_unmap_file(&file);
-				ok   = prepare_texture(source, flags, true, block_ok[int(source.block)], ten_ok, out);
+				ok   = prepare_texture(source, flags, true, block_ok[int(source.block)], wide_ok, out);
 				free_picture(source);
 			}
 		};
@@ -888,14 +896,14 @@ namespace bb::gfx {
 				entry.height = p.rgba->h;
 				entry.hull   = p.hull;
 				p.hull       = sprite_hull();
-				bool ten = p.ten != nullptr;
+				bool wide = p.wide != nullptr;
 				entry.image.array_sets = true;
 				image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), ten ? reinterpret_cast<const uint8_t*>(p.ten) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, ten, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
+				upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), wide ? reinterpret_cast<const uint8_t*>(p.wide) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, wide, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
 				SDL_DestroySurface(p.rgba);
 				p.rgba = nullptr;
-				bb_free(p.ten);
-				p.ten = nullptr;
+				bb_free(p.wide);
+				p.wide = nullptr;
 			}
 			// What the file has is not kept in memory too: after a lost device the file is read again.
 			image_recipe* recipe = entry.image.recipe;
@@ -912,6 +920,12 @@ namespace bb::gfx {
 		}
 	} // namespace
 
+	bool wide_supported()
+	{
+		const uint32_t needed = bb::rhi::format_sampled | bb::rhi::format_linear | bb::rhi::format_target;
+		return bb::rhi::has_device() && ((bb::rhi::format_features(bb::rhi::format::rgba16) & needed) == needed);
+	}
+
 	void reload_recipe_file(image_recipe& recipe)
 	{
 		const char* problem = nullptr;
@@ -923,24 +937,24 @@ namespace bb::gfx {
 			problem = "the file is gone";
 		} else if (!load_picture(recipe.file.c_str(), source)) {
 			problem = "the file can't be read as a picture";
-		} else if (!prepare_texture(source, recipe.file_flags, true, recipe.kind == image_recipe::content::blocks && compressed_supported(recipe.block), ten_bit_supported(), prepared)) {
+		} else if (!prepare_texture(source, recipe.file_flags, true, recipe.kind == image_recipe::content::blocks && compressed_supported(recipe.block), wide_supported(), prepared)) {
 			free_picture(source);
 			problem = "the file can't be decoded";
 		} else {
 			free_picture(source);
 			int w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
 			int h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
-			if ((uint32_t(w) != recipe.width) || (uint32_t(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.ten != nullptr) != recipe.ten)) {
+			if ((uint32_t(w) != recipe.width) || (uint32_t(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
 				problem = "the picture in the file has another size or format now";
 			} else if (prepared.compressed) {
 				recipe.data.assign(prepared.source.blocks, prepared.source.blocks + prepared.source.size);
-			} else if (prepared.ten) {
+			} else if (prepared.wide) {
 				uint32_t levels = recipe.mipmaps ? mip_count(recipe.width, recipe.height) : 1;
 				size_t   total  = 0;
 				for (uint32_t level = 0; level < levels; level++) {
 					total += size_t((recipe.width >> level) ? (recipe.width >> level) : 1) * size_t((recipe.height >> level) ? (recipe.height >> level) : 1);
 				}
-				recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.ten), reinterpret_cast<uint8_t*>(prepared.ten) + total * 4);
+				recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.wide), reinterpret_cast<uint8_t*>(prepared.wide) + total * 8);
 			} else {
 				recipe.data.resize(size_t(w) * size_t(h) * 4);
 				for (int y = 0; y < h; y++) {
@@ -956,13 +970,13 @@ namespace bb::gfx {
 			if (prepared.rgba) {
 				SDL_DestroySurface(prepared.rgba);
 			}
-			bb_free(prepared.ten);
+			bb_free(prepared.wide);
 		}
 		if (problem) {
 			fprintf(stderr, "warning: the texture from '%s' can't be had back after the lost graphics device (%s), it is magenta now.\n", recipe.file.c_str(), problem);
 			recipe.kind       = image_recipe::content::pixels;
 			recipe.block      = block_format::none;
-			recipe.ten        = false;
+			recipe.wide       = false;
 			recipe.from_file  = false;
 			recipe.data.resize(size_t(recipe.width) * size_t(recipe.height) * 4);
 			for (size_t i = 0; i < recipe.data.size(); i += 4) {
@@ -1042,7 +1056,7 @@ extern "C++" namespace bb::gfx {
 					}
 					SDL_DestroySurface(rgba);
 				}
-				bb_free(prepared.ten);
+				bb_free(prepared.wide);
 				free_picture(source);
 			}
 		}
@@ -1094,7 +1108,7 @@ int32_t bb_load_texture_flags(const char* file, int32_t flags)
 			job->name        = file;
 			job->flags       = flags;
 			memcpy(job->block_ok, async_block_support(), sizeof(job->block_ok));
-			job->ten_ok = ten_bit_supported();
+			job->wide_ok = wide_supported();
 			texture_entry entry;
 			entry.used    = true;
 			entry.flags   = flags;
@@ -1118,7 +1132,7 @@ static int32_t texture_from_picture(const char* file, int32_t flags, picture& so
 {
 	flags = texture_implied_flags(flags);
 	prepared_texture prepared;
-	if (!prepare_texture(source, flags, active(), active() && compressed_supported(source.block), active() && ten_bit_supported(), prepared)) {
+	if (!prepare_texture(source, flags, active(), active() && compressed_supported(source.block), active() && wide_supported(), prepared)) {
 		free_picture(source);
 		return 0;
 	}
