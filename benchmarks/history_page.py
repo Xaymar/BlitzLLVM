@@ -192,7 +192,9 @@ def metric_table(revs, machine_results, bench, metrics, only_changes=False):
             st = stats(m)
             cell = "**%s**" % fmt(st["mean"], unit)
             if st["spread"] > 0:
-                cell += " ±%s" % fmt(st["spread"], unit).replace(" ms", "").replace(" KB", "").replace(" MB", "").replace(" s", "")
+                # The spread in the unit of the mean: a mean of seconds (1000 ms and more) gets its spread in seconds as well.
+                spread = ("%.2f" % (st["spread"] / 1000)) if unit == "ms" and st["mean"] >= 1000 else fmt(st["spread"], unit)
+                cell += " ±%s" % spread.replace(" ms", "").replace(" KB", "").replace(" MB", "").replace(" s", "")
             if key in prev:
                 pct, sym = verdict(prev[key], st, "lower")
                 if pct is not None:
