@@ -26,7 +26,7 @@ Blitz3D (--wine runs the original Blitz3D 1.118 under Wine, tools/original_blitz
     forest_full          benchmarks/forest.bb at 640x360 and 3000 frames                 (Forest)
     spacebattle          benchmarks/spacebattle.bb at 640x360 and 3000 frames, no physics (Space battle)
     spacebattle_physics  the same with physics, only builds with the physics commands    (Space battle)
-    rpg, space, tornado  the journeys (benchmarks/rpg.py, space.py, tornado.py) at their own size, 1000 frames a segment (Journeys)
+    rpg, space, tornado  the journeys (benchmarks/rpg.py, space.py, tornado.py) at 1920x1080, $BENCH_FRAMES frames a segment (Journeys)
 
 --set quick (or --quick) is the short set for every commit on the Linux container, --set real is forest_full, the space battles and the
 journeys, the set of the page of a physical machine. --gpu and --depth are passed to every scene benchmark as BENCH_GPU and BENCH_DEPTH: give the
@@ -90,7 +90,7 @@ SETS = {
     "real": "forest_full,spacebattle,spacebattle_physics,rpg,space,tornado",
 }
 # The journeys (benchmarks/journey.py): scripted playthroughs that their own runner (rpg.py, ...) builds and runs at its own size (1920x1080),
-# scale and detail, 1000 timed frames a segment. They load glTF models, so only BlitzLLVM builds from 2.0 on can build them at all (rpg
+# scale and detail, $BENCH_FRAMES (or --frames, default 1000) timed frames a segment; the physical machines run 3000. They load glTF models, so only BlitzLLVM builds from 2.0 on can build them at all (rpg
 # needs EntityCrossFade, from 2.1). Kept: the score (geometric mean of the segments), the loading screens and every segment's average and 1% low.
 JOURNEYS = {
     "rpg": ("hut", "forest", "city", "sewer", "dungeon"),
@@ -290,18 +290,20 @@ def bench_journey(compiler, name, runs):
             cmd = [sys.executable, os.path.join(HERE, name + ".py"), "--blitzcc", compiler.path, "--gpu", GPU, "--depth", DEPTH, "--seed", "1",
                    "--no-save", "--json", out] + (["--frames", str(FRAMES)] if FRAMES else [])
             # The slowest machine (a laptop's integrated GPU) takes minutes a segment: FRAME_TIMEOUT seconds per timed frame are allowed.
-            timeout = max(1800, int(1000 * len(JOURNEYS[name]) * FRAME_TIMEOUT))
+            frames_wanted = FRAMES or int(os.environ.get("BENCH_FRAMES", 1000))
+            timeout = max(1800, int(frames_wanted * len(JOURNEYS[name]) * FRAME_TIMEOUT))
             try:
                 r = procutil.run(cmd, capture_output=True, text=True, timeout=timeout, env=compiler.env, stdin=subprocess.DEVNULL)
             except procutil.TimeoutExpired:
-                raise TooSlow(1000 * len(JOURNEYS[name]), timeout)
+                raise TooSlow(frames_wanted * len(JOURNEYS[name]), timeout)
             if r.returncode != 0 or not os.path.isfile(out):
                 raise RuntimeError("journey failed (exit %s): %s" % (r.returncode, (r.stdout + r.stderr).strip()[-400:]))
             values = json.load(open(out))["result"]
+            frames = int(values.get("frames", 0))
             results.append({k: values[k] for k in keys if k in values})
     summary = summarize(results)
     summary["_timer"] = "microseconds"
-    summary["_settings"] = {"BENCH_FRAMES": str(FRAMES or 1000), "BENCH_GPU": GPU, "BENCH_DEPTH": DEPTH, "segments": ",".join(JOURNEYS[name])}
+    summary["_settings"] = {"BENCH_FRAMES": str(frames), "BENCH_GPU": GPU, "BENCH_DEPTH": DEPTH, "segments": ",".join(JOURNEYS[name])}
     return summary
 
 
