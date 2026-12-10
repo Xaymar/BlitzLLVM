@@ -86,11 +86,12 @@ namespace bb::gfx {
 		}
 
 		// Whether a draw can be in a run: one draw of its surface (no layers drawn over it), triangles, blended in its place among the sorted ones,
-		// not reading the depth behind it (SpriteDepthFade, which comes after everything that writes depth).
+		// not reading the depth behind it (SpriteDepthFade, which comes after everything that writes depth), with the built-in shader (whose
+		// merged version of its pipeline reads the entity of each vertex, see merged_pipeline_of).
 		bool can_merge(uint32_t i, uint32_t last, entity_push const* pushes)
 		{
 			draw_record const& d = draws[i];
-			return !d.oit && d.unit_start && ((i + 1 == last) || draws[i + 1].unit_start) && d.triangles && (d.index_count >= 3) && (d.vertex_count > 0)
+			return !d.oit && !d.shader && d.unit_start && ((i + 1 == last) || draws[i + 1].unit_start) && d.triangles && (d.index_count >= 3) && (d.vertex_count > 0)
 				&& !(pushes[d.push_index].soft[0] > 0) && d.vertex_buffer && d.index_buffer;
 		}
 

@@ -40,6 +40,9 @@ BB_CONSTANTS_BLOCK
 	BB_CONSTANT(float, bb_color_low, 0, 0.0)
 	BB_CONSTANT(float, bb_color_high, 1, 1.0)
 BB_END_CONSTANTS
+// Whether the draw is one of see-through draws merged into one, whose vertices each name their entity (graphics_sort.cpp): only those
+// pipelines read it, so that the entity of every other draw is the same for all its vertices, which the GPU can load once for them.
+BB_SWITCH(bb_merged, 22, false)
 
 // The normal of a vertex, which is kept octahedral in two 16-bit integers (bb::normal_encode in scene.hpp): a first number of -32768 is no
 // normal (0, 0, 0). Its length is not 1 yet: that comes after it is turned.
@@ -77,7 +80,7 @@ BB_MAIN
 	// the draw of the run, which all pixels of the draw share, and not from many entities next to each other.
 	int    pixel_instance = instance;
 #ifndef BB_WIDE_LINES // Lines are never merged.
-	if (((in_draw & 0xFF800000u) == 0xFF800000u) && ((in_draw & 0x3FFFFFu) != 0u)) {
+	if (bb_merged && ((in_draw & 0xFF800000u) == 0xFF800000u) && ((in_draw & 0x3FFFFFu) != 0u)) {
 		instance = int(in_draw & 0x3FFFFFu) - 1;
 		if ((in_draw & 0x400000u) == 0u) {
 			pixel_instance = instance;

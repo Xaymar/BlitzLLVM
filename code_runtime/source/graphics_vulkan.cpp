@@ -828,10 +828,11 @@ namespace bb::gfx {
 			float    bayer_levels;
 			float    multiply;
 			VkBool32 layers;
+			VkBool32 merged;
 		} constants = {};
 		VkSpecializationMapEntry entries[15];
 		VkSpecializationInfo     specialization        = {};
-		VkSpecializationMapEntry vertex_entries[2];
+		VkSpecializationMapEntry vertex_entries[3];
 		VkSpecializationInfo     vertex_specialization = {};
 		if (desc.has_constants) {
 			const bb::rhi::shader_constants& k = desc.constants;
@@ -843,6 +844,7 @@ namespace bb::gfx {
 			constants.bayer_levels = k.bayer_levels;
 			constants.multiply     = k.multiply;
 			constants.layers       = k.layers ? VK_TRUE : VK_FALSE;
+			constants.merged       = k.merged ? VK_TRUE : VK_FALSE;
 			entries[0]             = { 0, offsetof(decltype(constants), dither), sizeof(VkBool32) };
 			for (uint32_t i = 0; i < 5; i++) {
 				entries[1 + i] = { 1 + i, uint32_t(offsetof(decltype(constants), factor) + i * sizeof(float)), sizeof(float) };
@@ -860,7 +862,8 @@ namespace bb::gfx {
 			stages[1].pSpecializationInfo = &specialization;
 			vertex_entries[0]             = { 0, uint32_t(offsetof(decltype(constants), limit)), sizeof(float) };
 			vertex_entries[1]             = { 1, uint32_t(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float) };
-			vertex_specialization         = { 2u, vertex_entries, sizeof(constants), &constants };
+			vertex_entries[2]             = { 22, uint32_t(offsetof(decltype(constants), merged)), sizeof(VkBool32) };
+			vertex_specialization         = { 3u, vertex_entries, sizeof(constants), &constants };
 			stages[0].pSpecializationInfo = &vertex_specialization;
 		}
 

@@ -1096,7 +1096,7 @@ namespace bb::gfx {
 		{
 			auto bits_f = [](float f) { return std::bit_cast<uint32_t>(f); };
 			if (!fragment) {
-				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : fallback);
+				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : ((id == 22) ? (k.merged ? 1u : 0u) : fallback));
 			}
 			if (id == 0) return k.dither ? 1u : 0u;
 			if ((id >= 1) && (id <= 5)) return bits_f(k.factor[id - 1]);

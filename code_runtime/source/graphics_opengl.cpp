@@ -712,6 +712,7 @@ namespace bb::gfx {
 			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 			add_define(defines[0], 0, constants.limit[0]);
 			add_define(defines[0], 1, constants.limit[1]);
+			add_define(defines[0], 22, constants.merged);
 			add_define(defines[1], 0, constants.dither);
 			for (uint32_t i = 0; i < 5; i++) {
 				add_define(defines[1], 1 + i, constants.factor[i]);
@@ -734,7 +735,7 @@ namespace bb::gfx {
 			if (constants) {
 				constant_defines(*constants, defines);
 			}
-			std::string key = std::to_string(first.id) + "," + std::to_string(second.id) + "\n" + defines[1];
+			std::string key = std::to_string(first.id) + "," + std::to_string(second.id) + "\n" + defines[0] + defines[1];
 			auto found = programs.find(key);
 			if (found != programs.end()) {
 				return found->second;

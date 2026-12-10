@@ -208,6 +208,7 @@ namespace bb::rhi {
 		float bayer_levels = 0;
 		float multiply     = 1;
 		bool  layers       = false;
+		bool  merged       = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics_sort.cpp).
 	};
 
 	/** A compiled shader stage. Made from a source of code_runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */

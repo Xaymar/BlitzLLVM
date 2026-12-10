@@ -739,7 +739,7 @@ namespace bb::gfx {
 
 	/** What a 3D pipeline is, for a target of that format. */
 	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
-	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0)
+	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false)
 	{
 		using namespace bb::rhi;
 		const bb::rhi::format color_format = target;
@@ -769,6 +769,7 @@ namespace bb::gfx {
 		k.bayer_levels = float(bayer_levels());
 		k.multiply     = (mode == 4) ? 2.0f : 1.0f; // Order-independent transparency: what the multiplied color is scaled by (2 for multiply twice).
 		k.layers       = layers;
+		k.merged       = merged;
 		memcpy(k.factor, factors[mode], sizeof(k.factor));
 		memcpy(k.limit.data(), limits.data(), sizeof(limits));
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
@@ -888,6 +889,7 @@ namespace bb::gfx {
 	}
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
+	static std::map<std::pair<bb::rhi::pipeline, bool>, bb::rhi::pipeline> merged_pipelines; // By the pipeline and whether it has layers.
 
 	/** Builds a pipeline for the targets that are drawn to before the first draw, so that nothing is compiled in the middle of a frame. */
 	static bb::rhi::pipeline prebuilt(bb::rhi::pipeline pipeline)
@@ -957,6 +959,29 @@ namespace bb::gfx {
 		}));
 		layered_pipelines[base]       = layered;
 		return layered;
+	}
+
+	/** The pipeline of a merged draw of see-through draws (graphics_sort.cpp) with the state of the pipeline: its vertex shader reads the
+	    entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
+	static bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered)
+	{
+		auto made = merged_pipelines.find({ base, layered });
+		if (made != merged_pipelines.end()) {
+			return made->second;
+		}
+		auto source = layered_sources.find(base);
+		if (source == layered_sources.end()) {
+			return layered ? layered_pipeline_of(base) : base;
+		}
+		layered_source const& from   = source->second;
+		layered_source        copy   = from;
+		bb::rhi::pipeline     merged = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, layered, copy.custom, true);
+			desc.primitives             = copy.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+			return desc;
+		}));
+		merged_pipelines[{ base, layered }] = merged;
+		return merged;
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -1484,6 +1509,7 @@ namespace bb::gfx {
 	{
 		masked_clears.clear();
 		layered_pipelines.clear();
+		merged_pipelines.clear();
 		layered_sources.clear();
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
@@ -1500,6 +1526,10 @@ namespace bb::gfx {
 			bb::rhi::destroy_pipeline(made.second);
 		}
 		layered_pipelines.clear();
+		for (auto& made : merged_pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		merged_pipelines.clear();
 		std::set<bb::rhi::shader> modules;
 		for (auto& source : layered_sources) {
 			modules.insert(source.second.vs);
@@ -2234,6 +2264,9 @@ namespace bb::gfx {
 			// Draws with texture layers have a pipeline of their own (the shader of the others does not have the layers). A custom shader has
 			// its own version of each.
 			bb::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
+			if (d.merged == 1) {
+				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics_sort.cpp).
+			}
 			if (d.oit) {
 				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)]);
 			}
