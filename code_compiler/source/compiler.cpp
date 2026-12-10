@@ -722,11 +722,12 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 	}
 }
 
-// The function that converts to a type, as the notices and fixes name it: Int, Float, Byte, ... and Str, or in modern mode
-// (forbid-short-type-names) the sized ones, Int32, Float32, Int8, ..., which are the only ones it allows.
+// The function that converts to a type, as the notices and fixes name it: the sized ones (Int32, Float32, Int8, ...), the safe and
+// correct notation that modern mode requires and the warning short-type-name asks for; Str for String. Only compatibility mode names
+// the original ones (Int, Float), as the original knows no others.
 std::string blitz::compiler::conversion_name(type to) const
 {
-	if (forbid_short_type_names && (to != type::STRING)) {
+	if ((to != type::STRING) && !compatibility) {
 		return blitz::types::long_name(to);
 	}
 	return blitz::types::converter(to);

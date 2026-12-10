@@ -918,16 +918,22 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
-	# The notices and fixes of the implicit conversions name the sized conversions in modern mode, the only ones it allows.
+	# The notices and fixes of the implicit conversions name the sized conversions, the only ones modern mode allows.
 	file(WRITE "${WORK}/lossy_modern.bb" ";#pragma modern\nLocal f:Float32 = 2.5\nLocal i:Int32 = f\nLocal s:String = \"7\"\nLocal j:Int32 = s\nPrint i + j\n")
 	blitzcc(-c "${WORK}/lossy_modern.bb")
 	expect_ok()
 	expect_err("notice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits of Int32.")
 	expect_err("notice: Use Int32(value) to convert on purpose.")
 	expect_no_err("Use Int(value)")
+	# Outside modern mode as well: Int() would only get the warning short-type-name. Only compatibility mode, where the original names
+	# are the only ones, names Int() and SatInt().
 	file(WRITE "${WORK}/lossy_short.bb" ";#pragma modern no-forbid-short-type-names\nLocal f:Float32 = 2.5\nLocal i:Int32 = f\nPrint i\n")
 	blitzcc(-c "${WORK}/lossy_short.bb")
-	expect_err("notice: Use Int(value) to convert on purpose, or SatInt(value) to stop at the limits of Int32.")
+	expect_err("notice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits of Int32.")
+	file(WRITE "${WORK}/lossy_compat.bb" ";#pragma compatibility\nLocal f# = 2.5\nLocal i% = f\nPrint i\n")
+	blitzcc(-c "${WORK}/lossy_compat.bb")
+	expect_err("notice: Use Int(value) to convert on purpose")
+	expect_no_err("Int32(value)")
 
 elseif(CASE STREQUAL "compatibility")
 	# Compatibility mode builds the program like the original (docs/Compatibility-Mode.md): --compatibility, or ;#pragma compatibility as
@@ -2592,7 +2598,7 @@ elseif(CASE STREQUAL "warnings")
 
 	# Messages: the kind, the span, and a suggestion.
 	blitzcc(-c -W4 "${WORK}/w.bb")
-	expect_err("w.bb:1:12: warning: Implicit conversion from Float32 to Int32, the fractional part is lost. [-Wimplicit-lossy-real-to-int]\nLocal i% = 2.5\n           ^^^ HERE\nnotice: Use Int(value) to convert on purpose, or SatInt(value) to stop at the limits of Int32.")
+	expect_err("w.bb:1:12: warning: Implicit conversion from Float32 to Int32, the fractional part is lost. [-Wimplicit-lossy-real-to-int]\nLocal i% = 2.5\n           ^^^ HERE\nnotice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits of Int32.")
 	expect_err("w.bb:13:1: notice: This statement can never run. [-Wunreachable-code]")
 	expect_err("notice: 'unused' is never read, it is optimized away. [-Wunused-variable]")
 	expect_err("notice: Function 'Bar' is never called, it is optimized away. [-Wunused-function]")
@@ -2759,8 +2765,8 @@ elseif(CASE STREQUAL "warnings")
 	file(WRITE "${WORK}/conv.bb" "Local i% = Long(5000000000i64)\nLocal f# = Long(5)\nLocal s$ = 5\nLocal n% = \"12\"\nLocal d# = Double(3)\nPrint i + f + d + n + s\n")
 	blitzcc(-c -W4 "${WORK}/conv.bb")
 	expect_err("warning: Implicit conversion from Int64 to Int32 can change the value. [-Wimplicit-lossy-int-to-int]")
-	expect_err("\nnotice: Use Int(value) to convert on purpose, or SatInt(value) to stop at the limits instead of wrapping around.")
-	expect_err("warning: Implicit conversion from Int64 to Float32 can change the value. [-Wimplicit-lossy-int-to-real]\nLocal f# = Long(5)\n           ^^^^--- HERE\nnotice: Use Float(value) to convert on purpose.")
+	expect_err("\nnotice: Use Int32(value) to convert on purpose, or SatInt32(value) to stop at the limits instead of wrapping around.")
+	expect_err("warning: Implicit conversion from Int64 to Float32 can change the value. [-Wimplicit-lossy-int-to-real]\nLocal f# = Long(5)\n           ^^^^--- HERE\nnotice: Use Float32(value) to convert on purpose.")
 	expect_err("warning: Implicit conversion from Int32 to String. [-Wimplicit-number-to-string]")
 	expect_err("\nnotice: Use Str(value) to convert on purpose.")
 	expect_err("warning: Implicit conversion from String to Int32. [-Wimplicit-string-to-number]")
@@ -2790,7 +2796,7 @@ elseif(CASE STREQUAL "warnings")
 	# Return with another type than the function has: both types, and the function that fixes it.
 	blitzcc(-c "${WORK}/w.bb")
 	expect_err("w.bb:23:9: warning: Return gives String, but the function returns Int. [-Wreturn-type-mismatch]")
-	expect_err("notice: Use Int(value) to convert on purpose.")
+	expect_err("notice: Use Int32(value) to convert on purpose.")
 	file(WRITE "${WORK}/ret.bb"
 		"Print Zero#()\nPrint Same#(1.5)\nPrint Wide#(1)\nLocal d:double = 1.5\nPrint Narrow#(d)\nPrint Text$(1)\nPrint Byt:byte(1)\n"
 		"Function Zero#()\n\tReturn 0\nEnd Function\n"
@@ -2802,7 +2808,7 @@ elseif(CASE STREQUAL "warnings")
 	blitzcc(-c "${WORK}/ret.bb")
 	expect_err("Return gives Int, but the function returns Float. [-Wreturn-type-mismatch]")
 	expect_err("Return gives Double, but the function returns Float. [-Wreturn-type-mismatch]\n")
-	expect_err("notice: Use Float(value) to convert on purpose.")
+	expect_err("notice: Use Float32(value) to convert on purpose.")
 	expect_err("Return gives Int, but the function returns String. [-Wreturn-type-mismatch]")
 	expect_err("notice: Use Str(value) to convert on purpose.")
 	expect_err("Return gives Int, but the function returns Byte. [-Wreturn-type-mismatch]")
