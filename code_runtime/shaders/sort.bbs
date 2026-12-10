@@ -6,7 +6,7 @@
 //   BB_STAMP     the draw of every merged vertex in its w (which nothing else reads), for the vertex shader, and the vertices that more
 //                draws use, copied from the shared ones,
 //   BB_HISTOGRAM how many keys of a tile have each value of one byte of the key,
-//   BB_SCAN      where the keys of each value of each tile go,
+//   BB_SCAN      where the keys of each value of each tile go among those of that value, and how many have each value,
 //   BB_SCATTER   the keys put there, in the order they had in their tile (a stable sort),
 //   BB_EMIT      the triangles in the order of their keys, as the index buffer that is drawn.
 // The sort is a radix sort of a byte at a time from the lowest, which keeps the order of keys that are the same.
@@ -158,7 +158,7 @@ BB_PUSH_CONSTANTS
 	uint bb_count;  // Keys.
 	uint bb_from;   // The first word of the keys that are read.
 	uint bb_to;     // The first word of the keys that are written.
-	uint bb_counts; // The first word of the counts: for each value of the byte, one for each tile.
+	uint bb_counts; // The first word of the counts: for each value of the byte, one for each tile; then the 256 totals of the values.
 	uint bb_word;   // Which word of a key is sorted by: 0 the distance, 1 the run.
 	uint bb_shift;  // Where the byte is in it.
 	uint bb_tiles;
@@ -214,27 +214,44 @@ BB_COMPUTE_MAIN(256, 1, 1)
 #endif
 
 #ifdef BB_SCAN
-// One group: each thread adds up the counts of one value over all tiles, and then writes where the keys of that value of each tile start.
+// A group for each value of the byte: where the keys of that value of each tile start among the keys of that value (a scan of the counts
+// of the tiles, which are next to each other), and how many keys have that value (the totals, after the counts). BB_SCATTER adds where
+// the value starts, from the totals. The counts of a value are scanned 1024 at a time, by all threads, so that a long row of tiles
+// does not wait on one thread.
 BB_COMPUTE_MAIN(256, 1, 1)
 {
 	uint id    = BB_LOCAL_ID.x;
-	uint first = bb_counts + id * bb_tiles;
-	uint total = 0u;
-	for (uint t = 0u; t < bb_tiles; t++) {
-		total += BB_LOAD_UINT(bb_work, first + t);
+	uint value = BB_GROUP_ID.x;
+	uint first = bb_counts + value * bb_tiles;
+	uint carry = 0u;
+	for (uint chunk = 0u; chunk < bb_tiles; chunk += BB_TILE) {
+		uint counts[4];
+		uint sum = 0u;
+		for (uint k = 0u; k < 4u; k++) {
+			uint t    = chunk + id * 4u + k;
+			counts[k] = (t < bb_tiles) ? BB_LOAD_UINT(bb_work, first + t) : 0u;
+			sum += counts[k];
+		}
+		uint everything;
+		uint at = carry + bb_sum_before(id, sum, everything);
+		for (uint k = 0u; k < 4u; k++) {
+			uint t = chunk + id * 4u + k;
+			if (t < bb_tiles) {
+				BB_STORE_UINT(bb_work, first + t, at);
+			}
+			at += counts[k];
+		}
+		carry += everything;
 	}
-	uint everything;
-	uint at = bb_sum_before(id, total, everything);
-	for (uint t = 0u; t < bb_tiles; t++) {
-		uint count = BB_LOAD_UINT(bb_work, first + t);
-		BB_STORE_UINT(bb_work, first + t, at);
-		at += count;
+	if (id == 0u) {
+		BB_STORE_UINT(bb_work, bb_counts + 256u * bb_tiles + value, carry);
 	}
 }
 #endif
 
 #ifdef BB_SCATTER
 BB_GROUP_SHARED uint bb_order[BB_TILE]; // The value of the byte times 1024 plus the place in the tile, sorted by the value.
+BB_GROUP_SHARED uint bb_base[256];      // Where the keys of each value start among all keys.
 
 BB_COMPUTE_MAIN(256, 1, 1)
 {
@@ -275,10 +292,12 @@ BB_COMPUTE_MAIN(256, 1, 1)
 		}
 		BB_GROUP_BARRIER;
 	}
-	// Where each value starts in the sorted tile.
+	// Where each value starts in the sorted tile, and among all keys (the totals of the values before it, see BB_SCAN).
 	uint everything;
 	uint start = bb_sum_before(id, bb_bins[id], everything);
 	bb_bins[id] = start;
+	uint base   = bb_sum_before(id, BB_LOAD_UINT(bb_work, bb_counts + 256u * bb_tiles + id), everything);
+	bb_base[id] = base;
 	BB_GROUP_BARRIER;
 	for (uint k = 0u; k < 4u; k++) {
 		uint sorted = id * 4u + k;
@@ -286,7 +305,7 @@ BB_COMPUTE_MAIN(256, 1, 1)
 		uint place  = mine[k] & 1023u;
 		uint key    = tile * BB_TILE + place;
 		if (key < bb_count) {
-			uint to   = BB_LOAD_UINT(bb_work, bb_counts + value * bb_tiles + tile) + sorted - bb_bins[value];
+			uint to   = bb_base[value] + BB_LOAD_UINT(bb_work, bb_counts + value * bb_tiles + tile) + sorted - bb_bins[value];
 			uint from = bb_from + key * bb_stride;
 			uint into = bb_to + to * bb_stride;
 			for (uint w = 0u; w < bb_stride; w++) {
