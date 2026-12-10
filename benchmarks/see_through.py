@@ -14,6 +14,8 @@ too (--blitzcc, see flythrough.py), and sorts by entity only. "pixels" is a hash
 Without a display the program runs under xvfb-run, which with Mesa means llvmpipe: the times are then mostly the CPU rasterizing
 and only a smoke test. --profile adds the GPU time of the passes per frame (read with ProfileValue).
 """
+import os
+
 import benchutil
 
 
@@ -22,15 +24,19 @@ def main():
     p = runner.parser
     p.add_argument("--trees", type=int, default=300, help="trees (default %(default)s)")
     p.add_argument("--leaves", type=int, default=200, help="leaves per tree, 2 triangles each (default %(default)s)")
+    p.add_argument("--sort", type=int, help="1 sorts the see-through triangles on the GPU (TransparencyDistanceSortMode 2), 0 by entity (default: BENCH_SORT, else 1)")
     args = runner.parse()
     if args.quick:
         args.trees, args.leaves = 30, 50
     env = {"BENCH_TREES": args.trees, "BENCH_LEAVES": args.leaves}
-    what = "%d trees of %d leaves" % (args.trees, args.leaves)
+    if args.sort is not None:
+        env["BENCH_SORT"] = args.sort
+    sort = args.sort if args.sort is not None else int(os.environ.get("BENCH_SORT", 1))
+    what = "%d trees of %d leaves%s" % (args.trees, args.leaves, ", sorted triangles" if sort else "")
     values = runner.run(env, what)
     runner.report(["grove       %d trees of %d leaves (%d see-through triangles)" % (args.trees, args.leaves, args.trees * args.leaves * 2),
                    "picture     hash %d" % values.get("pixels", 0)])
-    runner.save("%dx%d" % (args.trees, args.leaves), ("trees", "leaves", "pixels"))
+    runner.save("%dx%d%s" % (args.trees, args.leaves, "" if sort else "-unsorted"), ("trees", "leaves", "pixels"))
 
 
 if __name__ == "__main__":

@@ -532,7 +532,7 @@ same rules as for the other benchmarks apply: windowed, at most 2048 in each dir
 `see_through.bb` builds a grove of trees (300 by default) whose crowns are balls of see-through leaves (200 each, 2 triangles a leaf, all with
 one texture that has alpha) and flies the camera in a circle over it, looking across the crowns. The leaves of one crown and of crowns next
 to each other reach into each other, which is what sorting see-through triangles on the GPU (#957) is for: BlitzLLVM draws them far to near
-by triangle, the original Blitz3D by entity. It measures what that sort costs on top of drawing the blended leaves.
+by triangle (`TransparencyDistanceSortMode 2`), the original Blitz3D by entity. It measures what that sort costs on top of drawing the blended leaves.
 
 [source,sh]
 ----
@@ -541,7 +541,10 @@ python3 benchmarks/see_through.py --profile               # 300 trees of 200 lea
 python3 benchmarks/see_through.py --trees 1000 --leaves 500 --profile   # a million see-through triangles
 ----
 
-For the cost of the sort alone, compare two builds with `ab.py` (the commit with the sort against the one before). "pixels" is a hash of
+The triangles are sorted with `TransparencyDistanceSortMode 2`; `--sort 0` (or BENCH_SORT=0) draws them by entity as mode 0 does.
+For the cost of the sort, compare both in one build with `ab.py`:
+`python3 benchmarks/ab.py --a X/blitzcc --b X/blitzcc --env-a BENCH_SORT=0 --env-b BENCH_SORT=1 see_through --profile`. `waterfall.py`
+takes `--sort 1` too. "pixels" is a hash of
 the last picture. The original Blitz3D works too (`--blitzcc`); every crown is one surface of at most 65535 vertices there, so `--leaves`
 is at most 16383 with it.
 
