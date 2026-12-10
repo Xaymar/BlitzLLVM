@@ -10,9 +10,9 @@ BlitzLLVM builds programs the way the original does, quirks included, so that ol
 ```blitzbasic
 ;#pragma modern
 Type Player
-	Field lives% = 3
+	Field lives:Int32 = 3
 End Type
-p.Player = New Player
+Local p.Player = New Player
 Print p\lives ; 3 in modern mode, 0 in the original.
 ```
 
@@ -24,7 +24,7 @@ The original Blitz3D and BlitzPlus see a comment and build the program as always
 | --- | --- | --- |
 | `modern` | `--modern` | All of the features below. |
 | `sane-evaluation-order` | `--sane-evaluation-order` | Arguments, operators, array indices and stores are evaluated from left to right, see [Language Quirks](Language-Quirks#left-to-right). |
-| `field-defaults` | `--field-defaults` | `New` sets fields to their default values (`Field lives% = 3`), see [Language Quirks](Language-Quirks#default-values-of-fields). |
+| `field-defaults` | `--field-defaults` | `New` sets fields to their default values (`Field lives:Int32 = 3`), see [Language Quirks](Language-Quirks#default-values-of-fields). |
 | `entity-overrides` | `--entity-overrides` | `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityShininess` and `PaintEntity` replace what the brushes of a model say, instead of being combined with them (colors and alphas multiplied, FX OR'd, shininess added). Only what the program set on the entity counts. |
 | `forbid-gosub` | `--forbid-gosub` | [Gosub](Gosub) is an error. A subroutine is a [Function](Function) instead, which has its own Locals, can take parameters and give back a result, and can't be entered by falling into its label. |
 | `forbid-main-return` | `--forbid-main-return` | [Return](Return) outside of a [Function](Function) is an error, instead of ending the main program (or going back from a [Gosub](Gosub)). The main program ends with [End](End) or at its last line. |
@@ -35,8 +35,9 @@ The original Blitz3D and BlitzPlus see a comment and build the program as always
 | `forbid-real-loop-counters` | `--forbid-real-loop-counters` | A [For](For) loop that counts with a real number (`Float16`, `Float32`, `Float64`) is an error, whatever the warning settings say. A real number doesn't count exactly, so such a loop can run once more or less than expected, or never end. Count with an integer and calculate the real number from it (`For i = 0 To 10` and `f = i * 0.1`). Without the feature it is the warning `loop-iterator-type-unsafe`. |
 | `forbid-loop-type-mismatch` | `--forbid-loop-type-mismatch` | The start, end and step of a [For](For) loop have to have the same type as its counter, whatever the warning settings say: `For b:Int8 = 0 To n` with an `Int32` `n` is an error, and so is an `Int16` start for an `Int32` counter. Values are turned into the type of the counter, so a value that doesn't fit can never be reached and the loop may never end, and a real number is rounded for an integer counter. A constant that fits into the counter is fine (`For b:Int8 = 0 To 10`). Convert the others with the function of the type, `For b:Int8 = 0 To Int8(n)`, or give the counter the type of the end. Without the feature it is the warning `loop-type-mismatch`. |
 | `forbid-implicit-variables` | `--forbid-implicit-variables` | Every variable has to be declared before it is used, with [Local](Local), [Global](Global), `Dim` or as a parameter, whatever the warning settings say. Without the feature a name that was never declared is a new `Local` that is 0 (the warning `implicit-variable`), so a typo in a name quietly makes a new variable. [Blitz-Tidy](Blitz-Tidy) adds the missing `Local` lines (`implicit-variable = fix`). |
-| `forbid-typeless-declarations` | `--forbid-typeless-declarations` | Every declaration says its type, whatever the warning settings say: [Local](Local), [Global](Global), [Const](Const), `Dim`, `Field`, every parameter, and the result of every [Function](Function) (`Local x:Int32`, `Field name$`, `Function Area:Float32(w:Float32, h:Float32)`). A Function that gives no value is `:Void` (`Function Show:Void()`). Without the feature a declaration without a type is an Int (the warning `typeless-declaration`). [Blitz-Tidy](Blitz-Tidy) adds the types it is sure about (`typeless-declaration = fix`). |
+| `forbid-typeless-declarations` | `--forbid-typeless-declarations` | Every declaration says its type, whatever the warning settings say: [Local](Local), [Global](Global), [Const](Const), `Dim`, `Field`, every parameter, and the result of every [Function](Function) (`Local x:Int32`, `Field name:String`, `Function Area:Float32(w:Float32, h:Float32)`). A Function that gives no value is `:Void` (`Function Show:Void()`). Without the feature a declaration without a type is an Int (the warning `typeless-declaration`). [Blitz-Tidy](Blitz-Tidy) adds the types it is sure about (`typeless-declaration = fix`). |
 | `forbid-short-type-names` | `--forbid-short-type-names` | A type is written with the name that says its size, whatever the warning settings say: `Int8`, `UInt8`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64`, `Float16`, `Float32`, `Float64` and `String`. `Byte`, `UByte`, `Short`, `UShort`, `Int`, `UInt`, `Long`, `ULong`, `Half`, `Float`, `Single`, `Real`, `Real16`, `Real32`, `Real64` and `Double` are errors (`x:Int` is `x:Int32`, `x:Double` is `x:Float64`), and so are the conversions named after them: `Int32(x)` instead of `Int(x)`, `Float32(x)` instead of `Float(x)`, `Int8(x)` instead of `Byte(x)`, `SatInt32(x)` instead of `SatInt(x)`. `Str(x)` stays. Without the feature it is the warning `short-type-name`. [Blitz-Tidy](Blitz-Tidy) rewrites them (`short-type-name = fix`). |
+| `forbid-type-suffixes` | `--forbid-type-suffixes` | A type is written as a name behind a colon, never as a character behind the name, whatever the warning settings say: `x:Int32` instead of `x%`, `x:Int64` instead of `x%%`, `x:Float32` instead of `x#`, `x:Float64` instead of `x##` and `x:String` instead of `x$`. A call leaves the character out, as the function already has its type: `Left(s, 1)` instead of `Left$(s, 1)`, `Str(n)` instead of `Str$(n)`. Hexadecimal (`$FF`) and binary (`%1010`) numbers are not type characters and stay. Without the feature it is the warning `short-type-notation`. [Blitz-Tidy](Blitz-Tidy) rewrites them (`type-notation = long`, the default). |
 
 `modern` always means every feature of the BlitzLLVM that builds the program, so a newer BlitzLLVM can add more. A program that has to stay the same lists the features it wants instead of `modern`. `no-` in front of a name turns a feature off again, and the last pragma for a feature wins:
 
@@ -53,8 +54,8 @@ In 2.1 this is a warning, so a modern program still builds. Moving the Globals i
 ```blitzbasic
 ;#pragma modern
 ; Before: Add uses the Global score, which warns deprecated-function-global.
-Global score% = 0
-Function Add(points%)
+Global score:Int32 = 0
+Function Add:Void(points:Int32)
 	score = score + points
 End Function
 Add(5)
@@ -64,10 +65,10 @@ Print score
 ```blitzbasic
 ;#pragma modern
 ; After: the Function gets the score as an InOut parameter, which it can change.
-Function Add(InOut score%, points%)
+Function Add:Void(InOut score:Int32, points:Int32)
 	score = score + points
 End Function
-Local score% = 0
+Local score:Int32 = 0
 Add(score, 5)
 Print score
 ```
