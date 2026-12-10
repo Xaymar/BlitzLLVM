@@ -2649,11 +2649,17 @@ namespace bb::gfx {
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
 
-	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode) and not by distance in space.
+	// TransparencyDistanceSortMode: bit 0, whether see-through draws are ordered along the view axis and not by distance in space; bit 1,
+	// whether the triangles of see-through draws of the same state are sorted on the GPU too (graphics_sort.cpp).
 	static int sort_view = 0;
 	static bool transparency_distance_sort_mode()
 	{
-		return sort_view != 0;
+		return (sort_view & 1) != 0;
+	}
+
+	static bool sort_triangles()
+	{
+		return (sort_view & 2) != 0;
 	}
 
 	static void collect_mesh(int handle, bb::entity& mesh, void* user)
@@ -5244,7 +5250,7 @@ namespace bb::gfx {
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			group_blended(blended_first, draws.size);
 		}
-		{
+		if (sort_triangles()) {
 			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics_sort.cpp).
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			vector3 ahead  = { 0, 0, 1 };
@@ -6208,11 +6214,12 @@ int32_t bb_draw_stats(int32_t which)
 
 // Draw only the edges of everything, if the GPU can.
 // A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
-// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance. It applies from the next
-// RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
+// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
+// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics_sort.cpp). It
+// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
 void bb_transparency_distance_sort_mode(int32_t mode)
 {
-	sort_view = (mode == 1) ? 1 : 0;
+	sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
 }
 
 void bb_wire_frame(int32_t on)

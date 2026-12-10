@@ -263,12 +263,17 @@ Function Test_oit_pixels:Void()
 	GraphicsOrderIndependentTransparency 0
 	c1 = TwoLayers(True)
 	c2 = TwoLayers(False)
-	; The entities are at the same place, but their triangles are sorted by their own distance (#957): the nearer red layer is on top of the
-	; green one whichever was made first (the original draws the one made first first, as the entities are equally far).
-	CheckTrue "sorted by distance the order of creation does not change the picture", (Red_oit_pixels(c1) = Red_oit_pixels(c2)) And (Green(c1) = Green(c2))
-	Check "sorted by distance the near red layer is on top: red", Red_oit_pixels(c1), 127, 3
-	Check "sorted by distance the near red layer is on top: green", Green(c1), 64, 3
-	Local sorted_c = c1
+	CheckTrue "sorted by distance the order of creation changes the picture", Red_oit_pixels(c1) <> Red_oit_pixels(c2) Or Green(c1) <> Green(c2)
+	; With TransparencyDistanceSortMode 2 the entities are at the same place, but their triangles are sorted by their own distance (#957):
+	; the nearer red layer is on top of the green one whichever was made first (the original draws the one made first first, as the
+	; entities are equally far).
+	TransparencyDistanceSortMode 2
+	c1 = TwoLayers(True)
+	c2 = TwoLayers(False)
+	CheckTrue "with sorted triangles the order of creation does not change the picture", (Red_oit_pixels(c1) = Red_oit_pixels(c2)) And (Green(c1) = Green(c2))
+	Check "with sorted triangles the near red layer is on top: red", Red_oit_pixels(c1), 127, 3
+	Check "with sorted triangles the near red layer is on top: green", Green(c1), 64, 3
+	TransparencyDistanceSortMode 0
 
 	If HWOrderIndependentTransparency() Then
 		; 1 is weighted blended, 2 is moment based.
@@ -329,7 +334,7 @@ Function Test_oit_pixels:Void()
 		GraphicsOrderIndependentTransparency 0
 		d1 = TwoLayers(True)
 		d2 = TwoLayers(False)
-		CheckTrue "turning it off sorts by distance again", (d1 = sorted_c) And (d2 = sorted_c)
+		CheckTrue "turning it off sorts by distance again", Red_oit_pixels(d1) <> Red_oit_pixels(d2) Or Green(d1) <> Green(d2)
 	EndIf
 End Function
 
@@ -948,8 +953,9 @@ Function Test_transparency_sprites_pixels:Void()
 End Function
 
 ; --- sorted_triangles_pixels ---
-; See-through triangles are drawn far to near (#957): those of one mesh, and those of meshes of the same state that come one after the
-; other among the sorted draws, which become one draw whose triangles the GPU sorts. The original only sorts entities, by their origin.
+; With TransparencyDistanceSortMode 2 or 3 see-through triangles are drawn far to near (#957): those of one mesh, and those of meshes of
+; the same state that come one after the other among the sorted draws, which become one draw whose triangles the GPU sorts. The original
+; only sorts entities, by their origin, and so do modes 0 and 1.
 Const W_sorted_triangles_pixels = 64, H_sorted_triangles_pixels = 64
 Const SQUARES_sorted_triangles_pixels = 3000
 Dim depth_sorted_triangles_pixels#(SQUARES_sorted_triangles_pixels), x_sorted_triangles_pixels#(SQUARES_sorted_triangles_pixels)
@@ -1008,6 +1014,10 @@ Function Test_sorted_triangles_pixels()
 	SortedSeeThrough one
 	RenderWorld
 	Local c = SortedCenter()
+	CheckTrue "with mode 0 the triangles of one mesh keep their order (" + Hex(c) + ")", Not SortedNear(c, expected)
+	TransparencyDistanceSortMode 2
+	RenderWorld
+	c = SortedCenter()
 	CheckTrue "the triangles of one mesh are drawn far to near (" + Hex(c) + ")", SortedNear(c, expected)
 	FreeEntity one
 
@@ -1055,7 +1065,7 @@ Function Test_sorted_triangles_pixels()
 	; Thousands of squares of their own color at depths in a shuffled order, in one mesh, sorted along the view: their vertices are
 	; not see-through (the entity is blended), so at every pixel the nearest square that covers it is what shows, if they are drawn far to
 	; near. Pixels near an edge of that square are not checked.
-	TransparencyDistanceSortMode 1
+	TransparencyDistanceSortMode 3
 	SeedRnd 1234
 	Local many = CreateMesh(), i, x, y, n = SQUARES_sorted_triangles_pixels
 	s = CreateSurface(many)
