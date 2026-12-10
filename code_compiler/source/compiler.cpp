@@ -546,15 +546,29 @@ uint64_t blitz::compiler::array_element_size(blitz::types::type t)
 	return is_number(t) ? std::max<unsigned>(blitz::types::bits(t) / 8, 1) : 8;
 }
 
-blitz::compiler::variable blitz::compiler::create_local(std::string const& name, type t, bool is_constant, ast::location const& where, std::string const& sname, uint32_t count, shape_t const& shape)
+// A variable that hides another one of the same name: the other one can't be reached until the name is free again.
+void blitz::compiler::warn_shadowed(ast::location const& where, std::string const& name, std::string const& hidden)
+{
+	warn(where, "shadowed-variable", "'" + name + "' hides the " + hidden + " of the same name, which can't be used while it is there.",
+	     "Give one of them another name, or turn this off with -Wno-shadowed-variable.");
+}
+
+blitz::compiler::variable blitz::compiler::create_local(std::string const& name, type t, bool is_constant, ast::location const& where, std::string const& sname, uint32_t count, shape_t const& shape, bool shadows)
 {
 	auto key = lower(name);
 	if (t == type::STRUCT) {
 		need_type(sname, where);
 	}
-	if (_locals.count(key) || (_in_main && _global_variables.count(key))) {
-		// Functions can have locals that are named like a global, but the main program can't.
+	if (_locals.count(key) || (_in_main && !shadows && _global_variables.count(key))) {
+		// Functions can have locals that are named like a global, but the main program can't (the counter of For Local can).
 		throw err(where, "'" + name + "' has already been declared.");
+	}
+	if (!_in_main && !shadows && where.line) {
+		// Like in the original a Local or parameter of a Function may hide a Global or Const of the same name, which is easily a mistake.
+		auto global = _global_variables.find(key);
+		if (global != _global_variables.end()) {
+			warn_shadowed(where, name, global->second.constant ? "Const" : "Global");
+		}
 	}
 
 	// Allocas live in the entry block, so that loops don't grow the stack.

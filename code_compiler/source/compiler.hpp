@@ -475,7 +475,9 @@ namespace blitz {
 		// Variables
 		variable&   lookup(std::string const& name, blitz::types::type hint, ast::location const& where, std::string const& sname = std::string());
 		variable*   find(std::string const& name);
-		variable    create_local(std::string const& name, blitz::types::type type, bool constant, ast::location const& where, std::string const& sname = std::string(), uint32_t count = 0, shape_t const& shape = shape_t());
+		void        warn_shadowed(ast::location const& where, std::string const& name, std::string const& hidden);
+		// shadows: the variable may hide a Global in the main program too, and the caller already warned about what it hides (For Local).
+		variable    create_local(std::string const& name, blitz::types::type type, bool constant, ast::location const& where, std::string const& sname = std::string(), uint32_t count = 0, shape_t const& shape = shape_t(), bool shadows = false);
 		variable*   find_dim(std::string const& name);
 		address     gen_dim_address(ast::call const* node);
 		uint32_t    array_count(ast::expression const* size, ast::location const& where);
