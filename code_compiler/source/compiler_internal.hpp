@@ -199,4 +199,8 @@ namespace blitz::compiler_detail {
 		}
 		return repr != "0" && repr != "-0";
 	}
+
+	// True for the functions that turn a value into one of the sized types, such as Int8, Float32, SatInt32, Byte or Double
+	// (name in lower case). See compiler_numeric.cpp.
+	bool is_numeric_conversion(std::string const& key);
 } // namespace blitz::compiler_detail

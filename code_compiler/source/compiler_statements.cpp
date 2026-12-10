@@ -205,7 +205,9 @@ bool blitz::compiler::is_constant_expression(ast::expression const* expr, std::s
 		return is_constant_expression(b->lhs.get(), visiting) && is_constant_expression(b->rhs.get(), visiting);
 	} else if (auto c = dynamic_cast<ast::call const*>(expr)) {
 		auto key = lower(c->name);
-		if (((key == "int") || (key == "float") || (key == "str")) && (c->arguments.size() == 1) && !_functions.count(key)) {
+		// The sized conversions (Int32, Float32, SatInt8, Double, ...) are as constant as Int and Float.
+		bool conversion = (key == "int") || (key == "float") || (key == "str") || is_numeric_conversion(key);
+		if (conversion && (c->arguments.size() == 1) && !_functions.count(key)) {
 			return is_constant_expression(c->arguments[0].get(), visiting);
 		}
 	}

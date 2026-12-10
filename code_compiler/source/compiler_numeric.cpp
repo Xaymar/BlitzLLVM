@@ -73,6 +73,11 @@ namespace {
 	}
 } // namespace
 
+bool blitz::compiler_detail::is_numeric_conversion(std::string const& key)
+{
+	return conversions.count(key) != 0;
+}
+
 // x (a Float or Float64) rounded the way `how` says: nearbyint (to the nearest whole number, halves to the even one), floor or ceil.
 // With sse2_rounding that is done with additions: adding and taking away 2^23 (2^52 for a Float64) leaves the nearest whole number,
 // rounded by the processor like any other addition, as long as x is smaller than that (larger ones are whole already, as is NaN).
