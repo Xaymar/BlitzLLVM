@@ -296,6 +296,7 @@ namespace bb::gfx {
 			// The data comes from the file, which is not what the texture will be with this write: take it from the texture.
 			recipe.from_file = false;
 			if (img.image && !device_lost()) {
+				flush(); // What waits to be drawn or copied to it is part of it.
 				size_t   layer_bytes = size_t(recipe.width) * recipe.height * 4;
 				recipe.data.resize(layer_bytes * recipe.layers);
 				for (uint32_t each = 0; each < recipe.layers; each++) {
@@ -330,24 +331,13 @@ namespace bb::gfx {
 	}
 
 
-	// The other way around.
-	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer, uint32_t level)
+	// Puts the pixels into a new staging buffer in the format of the image.
+	static rhi::gpu_buffer stage_pixels(gpu_image& img, int w, int h, const uint8_t* rgba, bool native)
 	{
-		image_generation++;
-		if (img.cpu) {
-			cpu_rect(img, x, y, w, h, layer, const_cast<uint8_t*>(rgba), true);
-			return;
-		}
-		refresh_for_level(img, level); // A write to part of the level keeps the rest of it up to date.
-		mark_level_written(img, level);
-		if (remember && (level == 0)) { // Only the first level is kept: after a lost device the others are made from it again.
-			remember_pixels(img, x, y, w, h, rgba, native, layer);
-		}
 		uint64_t   size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
 		rhi::gpu_buffer staging;
-		void* mapped;
 		rhi::create_buffer(staging, size, rhi::transfer_source, rhi::memory::mapped);
-		mapped = staging.mapped;
+		void* mapped = staging.mapped;
 		size_t count = size_t(w) * size_t(h);
 		if (native) {
 			memcpy(mapped, rgba, count * pixel_bytes(img.format));
@@ -381,6 +371,24 @@ namespace bb::gfx {
 			memcpy(mapped, rgba, count * 4);
 		}
 
+		return staging;
+	}
+
+	// The other way around.
+	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer, uint32_t level)
+	{
+		image_generation++;
+		if (img.cpu) {
+			cpu_rect(img, x, y, w, h, layer, const_cast<uint8_t*>(rgba), true);
+			return;
+		}
+		refresh_for_level(img, level); // A write to part of the level keeps the rest of it up to date.
+		mark_level_written(img, level);
+		if (remember && (level == 0)) { // Only the first level is kept: after a lost device the others are made from it again.
+			remember_pixels(img, x, y, w, h, rgba, native, layer);
+		}
+		rhi::gpu_buffer staging = stage_pixels(img, w, h, rgba, native);
+
 		begin_commands();
 		bb::rhi::image_state previous = img.layout;
 		transition(img, bb::rhi::image_state::copy_dst);
@@ -396,6 +404,54 @@ namespace bb::gfx {
 		submit_commands();
 
 		rhi::destroy_buffer(staging);
+	}
+
+	bb::buffer<upload_record> uploads;
+
+	void queue_pixels(int buffer, gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level)
+	{
+		if (img.cpu || !img.image) {
+			write_pixels(img, x, y, w, h, rgba, native, true, layer, level);
+			return;
+		}
+		image_generation++;
+		if (level == 0) {
+			remember_pixels(img, x, y, w, h, rgba, native, layer);
+		}
+		rhi::gpu_buffer staging = stage_pixels(img, w, h, rgba, native);
+		graveyard.push({ staging.vk, staging.allocation }); // Freed once the flush that records the copy is done on the GPU.
+		upload_record u;
+		u.buffer  = buffer;
+		u.image   = uint64_t(img.image);
+		u.area    = { x, y, w, h };
+		u.layer   = layer;
+		u.level   = level;
+		u.staging = uint64_t(staging.vk);
+		add_upload_operation(buffer, uploads.size);
+		uploads.push(u);
+	}
+
+	void record_upload(uint32_t index)
+	{
+		upload_record& u = uploads[index];
+		target_ref     t = resolve_target(u.buffer);
+		if (!t.image || (uint64_t(t.image->image) != u.image)) {
+			return; // Freed or made again since.
+		}
+		gpu_image& img = *t.image;
+		refresh_for_level_recorded(img, u.level); // A write to part of the level keeps the rest of it up to date.
+		mark_level_written(img, u.level);
+		bb::rhi::image_state previous = img.layout;
+		transition(img, bb::rhi::image_state::copy_dst);
+		bb::rhi::buffer_image_copy copy;
+		copy.image.mip   = u.level;
+		copy.image.layer = u.layer;
+		copy.image.x     = u.area.x;
+		copy.image.y     = u.area.y;
+		copy.w           = uint32_t(u.area.w);
+		copy.h           = uint32_t(u.area.h);
+		bb::rhi::copy_buffer_to_image(u.staging, uint64_t(img.image), &copy, 1);
+		transition(img, previous);
 	}
 
 	static int32_t add_image(image_entry const& entry)

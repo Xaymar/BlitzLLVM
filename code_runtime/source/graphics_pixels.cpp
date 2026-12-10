@@ -250,10 +250,10 @@ void bb_unlock_buffer(int32_t buffer)
 		l->changed = true;
 	}
 	if (l->changed) {
-		flush();
+		// The copy waits with what is drawn to the buffer, so the program does not wait for the GPU here.
 		target_ref target = resolve_target(buffer);
 		if (target.image) {
-			write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), true, target.layer, target.level);
+			queue_pixels(buffer, *target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), target.layer, target.level);
 		}
 	}
 	if (texture_buffer_parts parts; texture_buffer_of(buffer, parts) && (parts.level == 0)) {
