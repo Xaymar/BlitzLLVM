@@ -359,6 +359,7 @@ namespace bb::gfx {
 			rhi::dispatch(vx, (v_groups + vx - 1) / vx, 1);
 			rhi::sync_compute_writes();
 		}
+		profile_gpu_mark(2); // DIAGNOSTIC ONLY: gpu_copy_ms = the copies, PREPARE and STAMP.
 
 		// The sort, a byte at a time from the lowest: the three bytes of the distance, then the run (the high byte of the first word, then the
 		// bytes of the middle word), as far as there is more than one run. Each pass is a stable sort of its own.
@@ -400,6 +401,7 @@ namespace bb::gfx {
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 			rhi::sync_compute_writes();
 		}
+		profile_gpu_mark(3); // DIAGNOSTIC ONLY: gpu_present_ms = the sort passes and EMIT, plus the present.
 
 		for (merged_run const& run : runs) {
 			draw_record& d  = draws[run.head];
