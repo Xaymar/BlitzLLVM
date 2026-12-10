@@ -4,8 +4,8 @@
 ; BlitzLLVM side of the bigmesh benchmark: the setting of CameraCulling. The timer, the flip and
 ; the counters every benchmark has are in bench_llvm.bi.
 
-Function BenchCulling(camera)
-	mode$ = GetEnv$("BENCH_CULL")
+Function BenchCulling%(camera%)
+	Local mode$ = GetEnv$("BENCH_CULL")
 	If mode$ = "" Then mode$ = "1"
 	CameraCulling camera, Int(mode$)
 	Return Int(mode$)

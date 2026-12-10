@@ -6,9 +6,9 @@
 
 ; Every texture is read through one sampler with 16 times anisotropic filtering, which keeps the textures on slanted ground and on thin branches from shimmering
 ; where the mip levels change (BlitzLLVM only). A texture whose flags have mip maps (8) uses them; the sampler decides how they are read.
-Global BenchSampler = 0
+Global BenchSampler% = 0
 
-Function BenchFilter(t)
+Function BenchFilter%(t%)
 	If BenchSampler = 0 Then
 		BenchSampler = CreateSampler()
 		SetSamplerAnisotropy BenchSampler, 16

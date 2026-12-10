@@ -6,7 +6,7 @@
 ; so every timed frame counts and a short run has numbers too. The GPU times come back a frame or two late, so
 ; the first frames read 0 and are left out. The runners copy it (or bench_profile_off.bi) next to the benchmark as bench_profile.bi.
 
-Function BenchProfiling()
+Function BenchProfiling%()
 	Return 1
 End Function
 

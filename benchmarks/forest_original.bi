@@ -4,5 +4,5 @@
 ; Original Blitz3D side of the forest benchmark. The timer, the flip and the counters every benchmark has are in bench_original.bi.
 
 ; The original has no samplers: textures are read with what their flags say.
-Function BenchFilter(t)
+Function BenchFilter%(t%)
 End Function
