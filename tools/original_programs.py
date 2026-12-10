@@ -173,7 +173,7 @@ def main(argv):
             results = list(pool.map(lambda p: check_compatibility(os.path.abspath(argv[2]), p), programs()))
         problems = 0
         for program, ok, text in results:
-            expected = program not in COMPATIBILITY_FAILURES
+            expected = program.replace("\\", "/") not in COMPATIBILITY_FAILURES
             if ok != expected:
                 problems += 1
                 lines = [l for l in text.splitlines() if "error" in l]
