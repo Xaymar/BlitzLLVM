@@ -1,11 +1,11 @@
 name: Nightly
 
 on:
-  # Once a day at 00:00 UTC (the version is the UTC date of the commit). GitHub starts scheduled runs late when it is busy, often by a few
-  # minutes and sometimes by more. The run only builds when root changed something that goes into the binaries since the last nightly
-  # (the job 'changes').
+  # Once a day at 03:33 UTC (the version is the UTC date of the commit). GitHub starts
+  # scheduled runs late when it is busy, most of all at the full hour (00:00 UTC once started 14 hours late), so the time is off the
+  # hour. The run only builds when root changed something that goes into the binaries since the last nightly (the job 'changes').
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '33 3 * * *'
   # By hand, for a commit that no nightly built (one that only changed documentation), so that it can be released. Only a run on
   # root replaces the nightly release. A run by hand always builds.
   workflow_dispatch:

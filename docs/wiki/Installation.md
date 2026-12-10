@@ -6,7 +6,7 @@
 
 ## Nightly builds
 
-Once a day, at 00:00 UTC (GitHub sometimes starts it a few minutes late), the `root` branch is built for Windows (x64 and arm64), Linux (x64 and arm64) and macOS (arm64) and published as the `nightly` release, if something that goes into the binaries changed since the last one: https://github.com/Xaymar/BlitzLLVM/releases/tag/nightly
+Once a day, at 03:33 UTC (GitHub sometimes starts it late), the `root` branch is built for Windows (x64 and arm64), Linux (x64 and arm64) and macOS (arm64) and published as the `nightly` release, if something that goes into the binaries changed since the last one: https://github.com/Xaymar/BlitzLLVM/releases/tag/nightly
 
 * Linux:
   * The self-installing script `blitzllvm-<version>-<commit>-linux-installer.sh`, one for x86_64 and ARM alike: `sh blitzllvm-...-installer.sh --install-clang` puts BlitzLLVM into `~/.local/opt/blitzllvm` with the commands in `~/.local/bin` (those of your computer), and installs clang 21 or newer and lld with the distribution's package manager (apt, with apt.llvm.org on older Ubuntu; dnf; pacman; zypper). Leave out `--install-clang` if you have clang already; `--arch x86_64`, `--arch arm64` or `--arch all` picks which runtimes (the architectures that blitzcc builds programs for) get installed, which the script asks when run in a terminal (all of them when you just press Enter; building for the other architecture also needs its sysroot), `--prefix <dir>` installs elsewhere, `--uninstall` removes it, `--help` lists the options. The same files come per architecture as `blitzllvm-...-linux-x64.tar.gz` and `...-linux-arm64.tar.gz` to unpack anywhere. Both need glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
