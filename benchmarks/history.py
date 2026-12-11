@@ -26,9 +26,10 @@ Blitz3D (--wine runs the original Blitz3D 1.118 under Wine, tools/original_blitz
     forest_full          benchmarks/forest.bb at 640x360 and 3000 frames                 (Forest)
     spacebattle          benchmarks/spacebattle.bb at 640x360 and 3000 frames, no physics (Space battle)
     spacebattle_physics  the same with physics, only builds with the physics commands    (Space battle)
+    rpg, space, tornado  the journeys (benchmarks/rpg.py, space.py, tornado.py) at 1920x1080, $BENCH_FRAMES frames a segment (Journeys)
 
---set quick (or --quick) is the short set for every commit on the Linux container, --set real is forest_full and the space battles,
-the set of the page of a physical machine. --gpu and --depth are passed to every scene benchmark as BENCH_GPU and BENCH_DEPTH: give the
+--set quick (or --quick) is the short set for every commit on the Linux container, --set real is forest_full, the space battles and the
+journeys, the set of the page of a physical machine. --gpu and --depth are passed to every scene benchmark as BENCH_GPU and BENCH_DEPTH: give the
 GPU explicitly on a machine with more than one (a laptop picks the integrated one otherwise).
 
 Without a display the programs run under xvfb-run, which with Mesa means llvmpipe, a software rasterizer: the milliseconds are then
@@ -86,7 +87,15 @@ SCENES = {
 }
 SETS = {
     "quick": "compile,emitted,flythrough,waterfall,dungeon,forest",
-    "real": "forest_full,spacebattle,spacebattle_physics",
+    "real": "forest_full,spacebattle,spacebattle_physics,rpg,space,tornado",
+}
+# The journeys (benchmarks/journey.py): scripted playthroughs that their own runner (rpg.py, ...) builds and runs at its own size (1920x1080),
+# scale and detail, $BENCH_FRAMES (or --frames, default 1000) timed frames a segment; the physical machines run 3000. They load glTF models, so only BlitzLLVM builds from 2.0 on can build them at all (rpg
+# needs EntityCrossFade, from 2.1). Kept: the score (geometric mean of the segments), the loading screens and every segment's average and 1% low.
+JOURNEYS = {
+    "rpg": ("hut", "forest", "city", "sewer", "dungeon"),
+    "space": ("galaxy", "system", "battle", "approach", "landing", "flyover", "city"),
+    "tornado": ("approach", "impact", "peak", "aftermath"),
 }
 WRAPPER = ""  # --wrapper: a folder of files that are put next to every program while it runs
 FRAME_TIMEOUT = 1.0  # --frame-timeout: seconds per frame a scene benchmark may take
@@ -264,6 +273,38 @@ def bench_scene(compiler, name, runs):
         summary["_timer"] = "microseconds" if variant == "llvm" else "milliseconds"
         summary["_settings"] = dict(cfg["env"], **{k: env[k] for k in ("BENCH_FRAMES", "BENCH_GPU", "BENCH_DEPTH")})
         return summary
+
+
+def bench_journey(compiler, name, runs):
+    """Runs the journey benchmarks/<name>.py with this compiler runs times (it builds the program every time) and keeps the score and the
+    times of every segment."""
+    if not compiler.llvm:
+        raise RuntimeError("needs BlitzLLVM (the journeys load glTF models)")
+    keys = ["score_ms", "load_ms"] + ["%s_%s" % (s, k) for s in JOURNEYS[name] for k in ("ms_avg", "ms_low1")]
+    results = []
+    with tempfile.TemporaryDirectory() as d:
+        for i in range(runs):
+            out = os.path.join(d, "result.json")
+            if os.path.exists(out):
+                os.remove(out)
+            cmd = [sys.executable, os.path.join(HERE, name + ".py"), "--blitzcc", compiler.path, "--gpu", GPU, "--depth", DEPTH, "--seed", "1",
+                   "--no-save", "--json", out] + (["--frames", str(FRAMES)] if FRAMES else [])
+            # The slowest machine (a laptop's integrated GPU) takes minutes a segment: FRAME_TIMEOUT seconds per timed frame are allowed.
+            frames_wanted = FRAMES or int(os.environ.get("BENCH_FRAMES", 1000))
+            timeout = max(1800, int(frames_wanted * len(JOURNEYS[name]) * FRAME_TIMEOUT))
+            try:
+                r = procutil.run(cmd, capture_output=True, text=True, timeout=timeout, env=compiler.env, stdin=subprocess.DEVNULL)
+            except procutil.TimeoutExpired:
+                raise TooSlow(frames_wanted * len(JOURNEYS[name]), timeout)
+            if r.returncode != 0 or not os.path.isfile(out):
+                raise RuntimeError("journey failed (exit %s): %s" % (r.returncode, (r.stdout + r.stderr).strip()[-400:]))
+            values = json.load(open(out))["result"]
+            frames = int(values.get("frames", 0))
+            results.append({k: values[k] for k in keys if k in values})
+    summary = summarize(results)
+    summary["_timer"] = "microseconds"
+    summary["_settings"] = {"BENCH_FRAMES": str(frames), "BENCH_GPU": GPU, "BENCH_DEPTH": DEPTH, "segments": ",".join(JOURNEYS[name])}
+    return summary
 
 
 def make_png(path, size, seed):
@@ -536,6 +577,9 @@ BENCHMARKS = {
     "forest_full": lambda c, n: bench_scene(c, "forest_full", n),
     "spacebattle": lambda c, n: bench_scene(c, "spacebattle", n),
     "spacebattle_physics": lambda c, n: bench_scene(c, "spacebattle_physics", n),
+    "rpg": lambda c, n: bench_journey(c, "rpg", n),
+    "space": lambda c, n: bench_journey(c, "space", n),
+    "tornado": lambda c, n: bench_journey(c, "tornado", n),
     "loading": bench_loading,
     "lights": bench_lights,
     "gpu": bench_gpu,
@@ -554,7 +598,7 @@ def main():
     parser.add_argument("--only", default=",".join(BENCHMARKS))
     parser.add_argument("--quick", action="store_true", help="the short set for every commit: compile, emitted, flythrough, waterfall, dungeon (--set quick)")
     parser.add_argument("--set", choices=sorted(SETS), help="a set of benchmarks instead of --only: quick (as --quick) or real (forest and the space battle "
-                        "at 640x360 and 3000 frames, for a physical machine)")
+                        "at 640x360 and 3000 frames and the journeys, for a physical machine)")
     parser.add_argument("--frames", type=int, default=0, help="frames of every scene benchmark instead of its own number")
     parser.add_argument("--gpu", default=GPU, help="the graphics driver of every scene benchmark (SetGfxDriver, $BENCH_GPU, 0 is the default one)")
     parser.add_argument("--depth", default=DEPTH, help="the graphics depth of every scene benchmark ($BENCH_DEPTH, 0 is what the program picks)")

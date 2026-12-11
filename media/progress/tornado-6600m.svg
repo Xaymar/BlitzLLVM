@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="550" height="200" viewBox="0 0 550 200" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif">
+<style>.t{fill:#191919}.m{fill:#666666}.g{stroke:#d4d4d4}.a{stroke:#9c9c9c}.so{stop-color:#8a8a8a}.sl{stop-color:#257de0}.do{stroke:#8a8a8a}.dl{stroke:#257de0}.oh{stop-color:#a6a6a6}.ol{stop-color:#6e6e6e}.lh{stop-color:#549df0}.ll{stop-color:#1a62b6}.o{fill:#8a8a8a}.l{fill:#257de0}.w{fill:#ffffff}@media (prefers-color-scheme: dark){.t{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#3a3a3a}.a{stroke:#666666}.so{stop-color:#7a7a7a}.sl{stop-color:#338ced}.do{stroke:#7a7a7a}.dl{stroke:#338ced}.oh{stop-color:#9a9a9a}.ol{stop-color:#5e5e5e}.lh{stop-color:#66abf6}.ll{stop-color:#226fc6}.o{fill:#7a7a7a}.l{fill:#338ced}.w{fill:#ffffff}}</style>
+<defs><linearGradient id="bar_o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="oh"/><stop offset="1" class="ol"/></linearGradient><linearGradient id="bar_l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lh"/><stop offset="1" class="ll"/></linearGradient></defs>
+<title>Tornado score, 1920x1080, milliseconds per frame on Shibela, RX 6600M</title>
+<desc>2026.11.27.28792 29.1 ms; 2026.12.4.25447 20.4 ms</desc>
+<line class="g" x1="30" x2="546" y1="153.0" y2="153.0" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="110.0" y2="110.0" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="67.0" y2="67.0" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="24.0" y2="24.0" stroke-width="1" stroke-dasharray="2 3"/>
+<text class="m" x="26" y="196.0" font-size="9" text-anchor="end" dominant-baseline="central">0</text>
+<text class="m" x="26" y="12" font-size="9" text-anchor="end">ms</text>
+<text class="t" x="546" y="11" font-size="11" text-anchor="end" font-weight="600">Tornado score, 1920x1080<tspan class="m" font-weight="400"> · ms per frame, lower is better · Shibela, RX 6600M</tspan></text>
+<path fill="url(#bar_l)" d="M139.0,196 V74.0 Q139.0,71.0 142.0,71.0 H176.0 Q179.0,71.0 179.0,74.0 V196 Z"><title>2026.11.27.28792: 29.1 ms</title></path>
+<text class="t" x="159.0" y="68.0" font-size="8.5" text-anchor="middle">29.1</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(159.0,192) rotate(-90)">2026.11.27.28792</text>
+<path fill="url(#bar_l)" d="M397.0,196 V111.2 Q397.0,108.2 400.0,108.2 H434.0 Q437.0,108.2 437.0,111.2 V196 Z"><title>2026.12.4.25447: 20.4 ms</title></path>
+<text class="t" x="417.0" y="105.2" font-size="8.5" text-anchor="middle">20.4</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(417.0,94.2) rotate(-90)">2026.12.4.25447</text>
+<line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
+</svg>

@@ -40,6 +40,15 @@ TABLES = [
      "spacebattle_physics",
      [("ms_avg", "Per frame", "ms"), ("ms_p95", "95th percentile", "ms"), ("physics_ms", "Physics", "ms"), ("collide_ms", "Collisions", "ms"),
       ("render_ms", "Rendering", "ms")]),
+    ("Game Benchmarks", "RPG journey (`rpg.py`, 1920x1080, 3000 frames a segment, per frame): hut, forest, city, sewer, dungeon; BlitzLLVM 2.1 and newer",
+     "rpg", [("score_ms", "Score", "ms"), ("hut_ms_avg", "Hut", "ms"), ("forest_ms_avg", "Forest", "ms"), ("city_ms_avg", "City", "ms"),
+             ("sewer_ms_avg", "Sewer", "ms"), ("dungeon_ms_avg", "Dungeon", "ms"), ("load_ms", "Loading screens", "ms")]),
+    ("Game Benchmarks", "Space journey (`space.py`, 1920x1080, 3000 frames a segment, per frame): galaxy to a city on a planet; BlitzLLVM 2.0 and newer",
+     "space", [("score_ms", "Score", "ms"), ("galaxy_ms_avg", "Galaxy", "ms"), ("system_ms_avg", "System", "ms"), ("battle_ms_avg", "Battle", "ms"),
+               ("approach_ms_avg", "Approach", "ms"), ("landing_ms_avg", "Landing", "ms"), ("flyover_ms_avg", "Flyover", "ms"), ("city_ms_avg", "City", "ms")]),
+    ("Game Benchmarks", "Tornado (`tornado.py`, 1920x1080, 3000 frames a segment, per frame): physics debris through a town; BlitzLLVM 2.0 and newer",
+     "tornado", [("score_ms", "Score", "ms"), ("approach_ms_avg", "Approach", "ms"), ("impact_ms_avg", "Impact", "ms"), ("peak_ms_avg", "Peak", "ms"),
+                 ("aftermath_ms_avg", "Aftermath", "ms")]),
     ("Real World Applications", "Stranded II (map Survival Guide, 640x480, 300 frames)", "stranded2",
      [("ms_avg", "Per frame", "ms")]),
     ("Benchmarks", "Emitted code (`emitted.bb`)", "emitted",
@@ -183,7 +192,9 @@ def metric_table(revs, machine_results, bench, metrics, only_changes=False):
             st = stats(m)
             cell = "**%s**" % fmt(st["mean"], unit)
             if st["spread"] > 0:
-                cell += " ±%s" % fmt(st["spread"], unit).replace(" ms", "").replace(" KB", "").replace(" MB", "").replace(" s", "")
+                # The spread in the unit of the mean: a mean of seconds (1000 ms and more) gets its spread in seconds as well.
+                spread = ("%.2f" % (st["spread"] / 1000)) if unit == "ms" and st["mean"] >= 1000 else fmt(st["spread"], unit)
+                cell += " ±%s" % spread.replace(" ms", "").replace(" KB", "").replace(" MB", "").replace(" s", "")
             if key in prev:
                 pct, sym = verdict(prev[key], st, "lower")
                 if pct is not None:
