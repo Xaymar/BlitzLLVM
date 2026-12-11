@@ -1096,7 +1096,7 @@ namespace bb::gfx {
 		{
 			auto bits_f = [](float f) { return std::bit_cast<uint32_t>(f); };
 			if (!fragment) {
-				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : fallback);
+				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : ((id == 22) ? (k.merged ? 1u : 0u) : fallback));
 			}
 			if (id == 0) return k.dither ? 1u : 0u;
 			if ((id >= 1) && (id <= 5)) return bits_f(k.factor[id - 1]);
@@ -1195,6 +1195,8 @@ namespace bb::gfx {
 						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, previous));
 						add("TEXCOORD", 6, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, next));
 						add("TEXCOORD", 7, DXGI_FORMAT_R32_FLOAT, offsetof(bb::vertex3d, w));
+					} else {
+						add("TEXCOORD", 5, DXGI_FORMAT_R32_UINT, offsetof(bb::vertex3d, w)); // The draw of a merged vertex, see graphics_sort.cpp.
 					}
 				}
 				if (p.vsi->uses_instance) {

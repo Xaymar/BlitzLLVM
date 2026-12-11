@@ -712,6 +712,7 @@ namespace bb::gfx {
 			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 			add_define(defines[0], 0, constants.limit[0]);
 			add_define(defines[0], 1, constants.limit[1]);
+			add_define(defines[0], 22, constants.merged);
 			add_define(defines[1], 0, constants.dither);
 			for (uint32_t i = 0; i < 5; i++) {
 				add_define(defines[1], 1 + i, constants.factor[i]);
@@ -734,7 +735,7 @@ namespace bb::gfx {
 			if (constants) {
 				constant_defines(*constants, defines);
 			}
-			std::string key = std::to_string(first.id) + "," + std::to_string(second.id) + "\n" + defines[1];
+			std::string key = std::to_string(first.id) + "," + std::to_string(second.id) + "\n" + defines[0] + defines[1];
 			auto found = programs.find(key);
 			if (found != programs.end()) {
 				return found->second;
@@ -1634,7 +1635,7 @@ namespace bb::rhi::opengl {
 	// What the shaders wrote to storage buffers is read as vertices and by the shaders of the draws that follow.
 	void sync_compute_writes()
 	{
-		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
+		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT);
 	}
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
@@ -2415,6 +2416,10 @@ namespace bb::rhi::opengl {
 				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, previous));
 				attribute(6, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, next));
 				attribute(7, 1, GL_FLOAT, false, offsetof(bb::vertex3d, w));
+			} else {
+				gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics_sort.cpp.
+				gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(bb::vertex3d, w)));
+				gl::VertexAttribBinding(5, 0);
 			}
 		}
 		gl::BindVertexArray(glc.vaos[0]);

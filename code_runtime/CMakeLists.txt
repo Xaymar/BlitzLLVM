@@ -156,6 +156,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics_oit.cpp"
 	"source/graphics_pose.cpp"
 	"source/graphics_shaders.cpp"
+	"source/graphics_sort.cpp"
 	"source/graphics_smaa.cpp"
 	"source/graphics_displays.cpp"
 	"source/graphics_joystick.cpp"
