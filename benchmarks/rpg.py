@@ -14,8 +14,11 @@ The headline is score_ms, the geometric mean of the average frame times of the s
 whatever its frame rate. For ab.py it is the default metric (ms_avg is score_ms here); a single segment is --metric forest_ms_avg and
 so on. load_ms is the time of the loading screens, which is not part of any frame.
 
-It needs BlitzLLVM: the people, animals and props are glTF models from benchmarks/assets/journey (see journey_assets.py and CREDITS.md
-there), which the original Blitz3D cannot load. The journeys are for finding the weak spots of BlitzLLVM.
+The people, animals and props are glTF models from benchmarks/assets/journey (see journey_assets.py and CREDITS.md there). The
+journeys are for finding the weak spots of BlitzLLVM; the original Blitz3D (--blitzcc .../bin/blitzcc.exe) runs them for a comparison
+only, with .b3d copies of the models (journey_b3d.py) and stand-ins for what it does not have (journey_original.bi): no
+post-processing, no audio effects, a simple stand-in for the physics (Jolt in BlitzLLVM) and the sky of the sewer copied into its
+texture. Compare it with BlitzLLVM run with --no-post.
 
 Without a display the program runs under xvfb-run, which with Mesa means llvmpipe: the times are then mostly the CPU rasterizing and
 only a smoke test.

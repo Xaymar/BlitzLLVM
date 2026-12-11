@@ -177,7 +177,7 @@ Function JourneyMaterial(kind, size)
 		Next
 	Next
 	UnlockBuffer bn : UnlockBuffer ba
-	TextureBlend nm, 6
+	JourneyNormalBlend nm
 	JourneyMatTex(kind, 0) = nm
 	JourneyMatTex(kind, 1) = JourneyTexture(kind, size)
 	JourneyMatTex(kind, 2) = ao
@@ -256,8 +256,10 @@ Function JourneyScan(name$, size#)
 End Function
 
 Function JourneyModel(name$, animated)
-	If animated Then m = LoadAnimMesh(JourneyAssets$ + name$) Else m = LoadMesh(JourneyAssets$ + name$)
-	If m = 0 Then RuntimeError "Could not load " + JourneyAssets$ + name$
+	file$ = JourneyAssets$ + JourneyModelFile$(name$)
+	If animated Then m = LoadAnimMesh(file$) Else m = LoadMesh(file$)
+	If m = 0 Then RuntimeError "Could not load " + file$
+	If animated Then JourneyModelSequences m, file$
 	HideEntity m
 	Return m
 End Function
@@ -441,6 +443,13 @@ Function JourneyFreeCommon()
 	Next
 End Function
 
+; surf, or a new surface of mesh when verts more vertices or tris more triangles would not fit into surf (JourneySurfaceMax).
+Function JourneySurfaceRoom(mesh, surf, verts, tris)
+	max = JourneySurfaceMax()
+	If CountVertices(surf) + verts > max Or CountTriangles(surf) + tris > max Then Return CreateSurface(mesh)
+	Return surf
+End Function
+
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Particle systems that are one mesh each, the way games did it in Blitz3D: every particle is a quad of the one surface, and every frame
 ; the CPU moves the particles and writes the four corners of every quad, turned to the camera, with VertexCoords and fades it with
@@ -454,6 +463,7 @@ Global JourneyPsUsed = 0
 
 Type JourneyPs
 	Field mesh, surf
+	Field quads                        ; quads per surface (all in one unless JourneySurfaceMax says otherwise)
 	Field base, cap, nextfree
 	Field life, size#, grow#, gravity#
 	Field r, g, b
@@ -473,16 +483,20 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	ps\r = r : ps\g = g : ps\b = b
 	ps\alpha = 1
 	ps\mesh = CreateMesh(JourneyScene)
-	ps\surf = CreateSurface(ps\mesh)
+	ps\quads = JourneySurfaceMax() / 4
+	If ps\quads > cap Then ps\quads = cap
+	If ps\quads < 1 Then ps\quads = 1
 	For i = 0 To cap - 1
-		v = AddVertex(ps\surf, 0, 0, 0, 0, 0)
-		AddVertex ps\surf, 0, 0, 0, 1, 0
-		AddVertex ps\surf, 0, 0, 0, 1, 1
-		AddVertex ps\surf, 0, 0, 0, 0, 1
-		AddTriangle ps\surf, v, v + 1, v + 2
-		AddTriangle ps\surf, v, v + 2, v + 3
+		If i Mod ps\quads = 0 Then surf = CreateSurface(ps\mesh)
+		v = AddVertex(surf, 0, 0, 0, 0, 0)
+		AddVertex surf, 0, 0, 0, 1, 0
+		AddVertex surf, 0, 0, 0, 1, 1
+		AddVertex surf, 0, 0, 0, 0, 1
+		AddTriangle surf, v, v + 1, v + 2
+		AddTriangle surf, v, v + 2, v + 3
 		JourneyPlife(ps\base + i) = 0
 	Next
+	ps\surf = GetSurface(ps\mesh, 1)
 	EntityTexture ps\mesh, tex
 	EntityFX ps\mesh, 1 + 2 + 16 + 32
 	EntityBlend ps\mesh, blend
@@ -546,9 +560,11 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 	ox# = ps\cx : oy# = ps\cy : oz# = ps\cz
 	sx# = 0 : sy# = 0 : sz# = 0
 	alive = 0
+	v = -4
 	For n = 0 To ps\cap - 1
 		i = ps\base + n
-		v = n * 4
+		v = v + 4
+		If v >= ps\quads * 4 Then surf = GetSurface(ps\mesh, n / ps\quads + 1) : v = 0
 		If JourneyPlife(i) > 0 Then
 			alive = alive + 1
 			JourneyPlife(i) = JourneyPlife(i) - 1

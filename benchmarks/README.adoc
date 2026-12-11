@@ -673,8 +673,27 @@ The random numbers come from `BenchRnd` (seeded per segment) and every step is o
 same counts. Footsteps are the exception: they are spaced in real time and not counted.
 
 The people, foxes, furniture, stalls, props and the scanned plants are glTF models in `assets/journey/`, made by
-`journey_assets.py` from CC0 and CC-BY sources (the scans from Poly Haven) (credits in `assets/journey/CREDITS.md`). The journeys therefore need BlitzLLVM: they are for finding its weak spots, not for
-comparing it with the original Blitz3D.
+`journey_assets.py` from CC0 and CC-BY sources (the scans from Poly Haven) (credits in `assets/journey/CREDITS.md`). The journeys are
+for finding the weak spots of BlitzLLVM, but the original Blitz3D runs them too, for a comparison (`--blitzcc` set to its
+`bin/blitzcc.exe`). It cannot load glTF, so `journey_b3d.py` converts the models into `.b3d` files in `assets/journey_b3d/` first (it
+runs by itself, and only for models that changed); they look the same in BlitzLLVM, but have no normal maps. What the original does
+not have gets a stand-in (`journey_original.bi`): no post-processing (it has no render targets: the runner turns it off), no audio
+effects, the sky of the sewer drawn into the back buffer and copied into its texture, cameras that draw into a texture (the cube map
+of the ship, the warm-up camera of `space.bb`) draw into the back buffer under the frame, physics bodies that fall and stop on boxes
+(no Jolt) and `EntityCrossFade` as an alpha fade. Surfaces are split at 65535 vertices or triangles (the original's limit).
+Compare it with BlitzLLVM run with `--no-post`. Limits of the original: it is a 32-bit program and runs out of memory in the rpg forest
+above `--detail 0.25` (0.1 through DxWrapper), and with all rpg segments in one run, so run it one `--segments` at a time; the 1.118
+SoLoud runtime hangs in `ChannelPitch` in space, so the runner turns audio off there (compare with BlitzLLVM `--no-audio`). The
+original is far slower at the full size, so `--frames`, `--warmup`, `--scale` and `--detail` are worth turning down:
+
+[source,sh]
+----
+python3 benchmarks/rpg.py --blitzcc /path/to/Blitz3D/bin/blitzcc.exe --frames 30 --warmup 5 --size 1280x720
+python3 benchmarks/rpg.py --frames 30 --warmup 5 --size 1280x720 --no-post   # BlitzLLVM with the same work
+----
+
+`--as-original` runs BlitzLLVM with exactly what the original runs (`journey_original.bi`, the `.b3d` models, the split surfaces, no
+post-processing, space without audio), so that the two can be compared evenly.
 
 == space: one seamless flight from a galaxy down to a city
 
@@ -739,7 +758,7 @@ python3 benchmarks/space.py --segments flyover,city --profile --hide near-trees 
 
 It takes the options of `rpg.py`, and `--hide` leaves parts out (`smog`, `search`, `walkers`, `cars`, `signs`, `near`, `city`,
 `near-trees` (the trees of the finest level, modelled or as cards), `bushes` (and rocks), `far-forest` (the tree cards farther out), `grass`, `clouds`,
-`sea`, `trails`) to find out what a slow frame is spending its time on. A segment that follows the one before it in the run gets no warmup, as the flight goes on
+`sea`, `trails`) to find out what a slow frame is spending its time on. The original Blitz3D runs it as it runs the RPG (see there). A segment that follows the one before it in the run gets no warmup, as the flight goes on
 seamlessly; one that does not (the first, or `--segments battle,city`) starts from a fresh world and the state the segments before
 it would have left. The factors of the segments are `GA_CPU`, `GA_GPU`, `SY_*`, `FI_*`, `BA_*`, `OR_GPU`, `TE_*`, `CT_*` and `TR_CPU` (dust).
 
