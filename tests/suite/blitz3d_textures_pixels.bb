@@ -2206,9 +2206,9 @@ End Function
 
 ; --- texture_formats_pixels ---
 ; this is skipped without one: PNG files of 16 bits per channel (images/gradient16.png) are read with all of their bits, and are
-; kept as 10 bits per channel when the texture has no partial alpha. A gray ramp that rises by a bit more than a third of a step of
-; 8 bits per texel is shown at a quarter of its size with mip maps, which for 10 bits are made on the CPU from the 16 bits. The
-; pictures also have to keep their colors and their mask, and still show after their pixels were read.
+; kept as RGBA16, alpha included. A gray ramp that rises by a bit more than a third of a step of 8 bits per texel is shown at a
+; quarter of its size with mip maps, which are made on the CPU from the 16 bits. The pictures also have to keep their colors and
+; their mask, and still show after their pixels were read.
 Global camera_texture_formats_pixels:Int32
 Global quad_texture_formats_pixels:Int32
 Function RampError:Float32(texture:Int32)
@@ -2252,7 +2252,7 @@ Function Test_texture_formats_pixels:Void()
 	ClearTextureFilters
 
 	; How far the row is from the exact average, at worst: pixel x shows the four texels 4 * x to 4 * x + 3 of the ramp, which rise
-	; by 100 out of 65535 each. The picture is not more exact on every driver (llvmpipe filters 10 bits with less precision than 8),
+	; by 100 out of 65535 each. The picture is not more exact on every driver (llvmpipe may filter with less precision than 16 bits),
 	; so this only asks for a pixel of tolerance, like the picture that was rounded to 8 bits is held to.
 
 	Local wide:Int32 = LoadTexture("images/gradient16.png", 1 + 8)
@@ -2267,12 +2267,15 @@ Function Test_texture_formats_pixels:Void()
 	CheckTrue "The 8 bit ramp follows the exact average within two pixels and a half (" + error8 + ")", error8 < 2.5
 	CheckTrue "The 16 bit ramp follows the exact average within a pixel and a half (" + error10 + ")", error10 < 1.5
 
-	; Reading it gives the colors of the file, and turns it into pixels of 8 bits without changing what it shows.
+	; Reading it gives the colors of the file, and the texture stays RGBA16.
 	Check "The ramp is gray in the texture buffer", ReadPixel(50, 1, TextureBuffer(wide)) And $FFFFFF, 19 * $010101, 0
 	Check "The alpha of a texture without alpha is 255", (ReadPixel(50, 1, TextureBuffer(wide)) Shr 24) And 255, 255
+	LockBuffer TextureBuffer(wide)
+	Check "A 16 bit file is RGBA16", LockedFormat(TextureBuffer(wide)), 16
+	Check "Texel 50 of the ramp keeps its 16 bits", PeekShort(LockedPixels(TextureBuffer(wide)), 50 * 8), 5000
+	UnlockBuffer TextureBuffer(wide)
 	Local error10b:Float32 = RampError(wide)
-	; Read, the texture holds 8 bits, so it is held to what the 8 bit ramp is.
-	CheckTrue "The ramp still shows after the texture was read (" + error10b + ")", error10b < 2.5
+	CheckTrue "The ramp still shows after the texture was read (" + error10b + ")", error10b < 1.5
 
 	; Mask: black is not there, and the colors are the ones of the file.
 	Local masked:Int32 = LoadTexture("images/mask16.png", 1 + 2 + 4)
@@ -2285,9 +2288,28 @@ Function Test_texture_formats_pixels:Void()
 	Check "Blue of a 16 bit color", ReadPixel(1, 0, buf) And 255, 77.5, 1
 	Check "White stays white", ReadPixel(3, 0, buf) And $FFFFFF, $FFFFFF, 0
 
-	; With alpha it keeps the 8 bits of alpha, so this is the plain path.
+	; Alpha (2) on a file without alpha: the alpha is how bright the color is, also for a 16 bit PNG, which is decoded with alpha.
 	Local plain:Int32 = LoadTexture("images/mask16.png", 1 + 2)
 	Check "Colors of a texture with alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 16) And 255, 233.5, 1
+	Check "Alpha from the brightness of a file without alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 24) And 255, 155.6, 1
+	LockBuffer TextureBuffer(plain)
+	Check "Alpha from brightness is RGBA16", LockedFormat(TextureBuffer(plain)), 16
+	Check "Alpha from the brightness of 16 bits", PeekShort(LockedPixels(TextureBuffer(plain)), 8 + 6), (60000 + 40000 + 20000) / 3
+	UnlockBuffer TextureBuffer(plain)
+
+	; A file with 16 bits of alpha keeps all of them, and the colors too.
+	Local deep:Int32 = LoadTexture("images/alpha16.png", 1 + 2)
+	buf = TextureBuffer(deep)
+	LockBuffer buf
+	Local bank:Int32 = LockedPixels(buf)
+	Check "16 bits of alpha are RGBA16", LockedFormat(buf), 16
+	Check "Red of the file", PeekShort(bank, 0), $1234
+	Check "Green of the file", PeekShort(bank, 2), $5678
+	Check "Blue of the file", PeekShort(bank, 4), $9ABC
+	Check "Alpha of the file", PeekShort(bank, 6), $8081
+	Check "Alpha that 8 bits would make 0", PeekShort(bank, 8 + 6), $00FF
+	Check "Green of 1 out of 65535", PeekShort(bank, 8 + 2), 1
+	UnlockBuffer buf
 
 	Print "blitz3d_texture_formats_pixels: " + suite_checks + " checks passed."
 End Function

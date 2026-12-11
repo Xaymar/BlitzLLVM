@@ -324,6 +324,7 @@ namespace bb::gfx {
 		{ bb::rhi::format::rg32f, VK_FORMAT_R32G32_SFLOAT },
 		{ bb::rhi::format::r16, VK_FORMAT_R16_UNORM },
 		{ bb::rhi::format::rg16, VK_FORMAT_R16G16_UNORM },
+		{ bb::rhi::format::rgba16, VK_FORMAT_R16G16B16A16_UNORM },
 	};
 
 	VkFormat vk_format(bb::rhi::format format)
@@ -1135,24 +1136,6 @@ namespace bb::gfx {
 		vkGetPhysicalDeviceFormatProperties(vkd.physical, vk_format(block_image_format(format, false)), &properties);
 		VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
 		return (properties.optimalTilingFeatures & needed) == needed;
-	}
-	} // namespace vulkan
-
-	// Whether images of A2B10G10R10 can be sampled and filtered, which is all they need: their mip maps are made on the CPU.
-	namespace vulkan {
-	bool ten_bit_supported()
-	{
-		static int known = -1;
-		if (known < 0) {
-			known = 0;
-			if (vkd.device && vkd.physical) {
-				VkFormatProperties properties;
-				vkGetPhysicalDeviceFormatProperties(vkd.physical, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &properties);
-				VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
-				known                       = ((properties.optimalTilingFeatures & needed) == needed) ? 1 : 0;
-			}
-		}
-		return known == 1;
 	}
 	} // namespace vulkan
 

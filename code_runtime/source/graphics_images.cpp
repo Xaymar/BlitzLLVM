@@ -47,6 +47,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r8: return 1;
 		case bb::rhi::format::r16f: return 2;
 		case bb::rhi::format::r16: return 2;
+		case bb::rhi::format::rgba16: return 8;
 		default: return 4; // RGBA8, R32F, RG16F, RG16, A2B10G10R10 (and the packed 16 bit buffers, which are read as RGBA8).
 		}
 	}
@@ -59,6 +60,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r32f:
 		case bb::rhi::format::rg16f:
 		case bb::rhi::format::r16f:
+		case bb::rhi::format::rgba16:
 		case bb::rhi::format::rg16:
 		case bb::rhi::format::r16:
 		case bb::rhi::format::rg8:
@@ -89,6 +91,7 @@ namespace bb::gfx {
 		case bb::rhi::format::r32f: channels = 1, kind = 4; break;
 		case bb::rhi::format::rg16f: channels = 2, kind = 3; break;
 		case bb::rhi::format::r16f: channels = 1, kind = 3; break;
+		case bb::rhi::format::rgba16: channels = 4, kind = 2; break;
 		case bb::rhi::format::rg16: channels = 2, kind = 2; break;
 		case bb::rhi::format::r16: channels = 1, kind = 2; break;
 		case bb::rhi::format::rg8: channels = 2, kind = 1; break;
@@ -282,7 +285,7 @@ namespace bb::gfx {
 	// What the program wrote is part of the recipe of the image, so that the image has it again after the device was lost.
 	static void remember_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer)
 	{
-		if (!img.recipe || native || img.ten || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != bb::rhi::format::rgba8 && img.format != bb::rhi::format::rgba8_srgb)) {
+		if (!img.recipe || native || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != bb::rhi::format::rgba8 && img.format != bb::rhi::format::rgba8_srgb)) {
 			return;
 		}
 		image_recipe& recipe = *img.recipe;

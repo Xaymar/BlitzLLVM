@@ -76,6 +76,7 @@ The last parameter picks the format, one of the `BB_FORMAT_` constants of `textu
 | `BB_FORMAT_RG16`, `BB_FORMAT_R16` | 7, 8 | red and green, or red | 16 bits, 0 to 1. |
 | `BB_FORMAT_RG16F`, `BB_FORMAT_R16F` | 9, 10 | red and green, or red | Half float. |
 | `BB_FORMAT_RG32F`, `BB_FORMAT_R32F` | 11, 12 | red and green, or red | Float. |
+| `BB_FORMAT_RGBA16` | 13 | red, green, blue, alpha | 16 bits, 0 to 1. What [LoadTexture](LoadTexture) makes of a file with more than 8 bits per channel. |
 
 A channel that the format does not have reads as 0, and alpha as 1, both in shaders and with the pixel commands. Floats of 32 bits may not be filtered on every graphics card: there they are sampled with the nearest texel, as flag 1024 does, and drawn without blending. A format the graphics card can't draw to or sample stops the program with an error, and so do sphere maps (64), cube maps (128) and 3D textures (32768) of a format other than RGBA8, for now. sRGB is chosen with `BB_FORMAT_RGBA8_SRGB`, not with flag 2048.
 

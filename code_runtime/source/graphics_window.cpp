@@ -113,7 +113,7 @@ static void keep_pixels(gpu_image& image, bb::rhi::binding_group set)
 		return;
 	}
 	image_recipe& recipe = *image.recipe;
-	if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != bb::rhi::format::rgba8) || recipe.ten || recipe.srgb) {
+	if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != bb::rhi::format::rgba8) || recipe.wide || recipe.srgb) {
 		return; // Kept as it was made.
 	}
 	ensure_color_image(image, set);

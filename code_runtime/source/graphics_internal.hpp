@@ -101,12 +101,12 @@ namespace bb::gfx {
 		uint32_t           drop = 0;                   // Texture streaming: how many of the biggest mip levels are not in video memory. The image holds the smaller ones; the data here is still the whole picture. width and height stay those of the whole picture.
 		bool               gpu_written = false;        // The GPU drew to the image, so the data here is not what it holds: it can not be made smaller (or again).
 		content            kind = content::blank;
-		bool               mipmaps = false, srgb = false, ten = false, opaque = false;
+		bool               mipmaps = false, srgb = false, wide = false, opaque = false; // wide: pixels of RGBA16 (LoadTexture of a file with more than 8 bits per channel).
 		bool               coverage = false;           // pixels: the mip levels are made on the CPU with the alpha coverage of the first (masked textures, see keep_coverage).
 		bool               premultiplied = false;      // pixels: the color is times the alpha (texture flag 8192), which the levels that are made on the CPU keep.
 		block_format       block = block_format::none;
 		int                block_mips = 1;             // blocks: how many levels the data has.
-		std::vector<uint8_t> data;                     // pixels: RGBA8 rows (or all levels of 10 bit pixels); blocks: all levels of blocks.
+		std::vector<uint8_t> data;                     // pixels: RGBA8 rows (or all levels of RGBA16 pixels when wide); blocks: all levels of blocks.
 		// A texture that was loaded from a file keeps no data: it reads the file again (reload_recipe_file). The first write to it makes data from what it has.
 		bool               from_file = false;
 		std::string        file;
@@ -121,7 +121,6 @@ namespace bb::gfx {
 		image_recipe*  recipe = nullptr;               // Owned by the image that made it, copies of an image (atlas views, the image of a cube map) only look. destroy_image deletes it.
 		block_format   block   = block_format::none; // Not none if the image holds compressed blocks, which can be sampled but not drawn to.
 		bool           srgb    = false;              // Stored as sRGB: sampling gives linear values, while the bytes that are read and written are the encoded ones.
-		bool           ten     = false;              // Holds A2B10G10R10 instead of RGBA8: a texture with more than 8 bits per channel and no partial alpha. Drawing to it turns it into RGBA8 first.
 		bool           opaque  = false;              // Compressed: whether the alpha is forced to 1, which it is when the texture has no alpha flag.
 		bb::rhi::sampler      sampler;     // Compressed: what the descriptor set of the image uses, for when it is turned into RGBA.
 		bb::rhi::format       format = bb::rhi::format::rgba8; // What the image was created with.
@@ -913,7 +912,7 @@ namespace bb::gfx {
 	/** Texture streaming (graphics_streaming.cpp). Drops the biggest mip level of textures that may use system memory, least recently drawn first, one level of each at a time, until 'needed' bytes are freed or none can be made smaller. Returns what was freed. Cheaper for the picture than textures_evict, so it comes first. */
 	uint64_t textures_drop_mips(uint64_t needed);
 	/** For a texture that is made while video memory is short, or that is bigger than one frame of uploads on a backend that has to send them in pieces: how many of the biggest levels to leave out at first, 0 if it fits or may not be made smaller. */
-	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool ten, bool mipmaps, uint64_t full_bytes);
+	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes);
 	/** Called once for every Flip: sends the next piece of a level that a drawn texture is getting back, starts that for another texture while there is room to spare, and drops levels where the budget is over. */
 	void textures_stream_frame();
 	/** The number of the current streaming frame, to mark textures as used. */
@@ -1075,7 +1074,7 @@ namespace bb::gfx {
 	void textures_rebuild();
 	void images_release();
 	void images_rebuild();
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool ten = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
+	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool wide = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
 	/** An empty texture of the format (CreateTexture with a format): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
 	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
 	void create_buffers(uint32_t width, uint32_t height);
@@ -1464,7 +1463,8 @@ namespace bb::gfx {
 	/** What a new device starts out with, whatever the backend: samplers, the 2D pipelines, the white and font textures, the 2D vertex buffers and the 3D parts. The backend calls it once its device is made. */
 	void create_device_resources();
 	/** Turns a compressed image into an RGBA one, which can be drawn to. Does nothing for the others. */
-	bool ten_bit_supported();
+	/** Whether textures of RGBA16 can be sampled, filtered and drawn to, which LoadTexture of a file with more than 8 bits per channel needs. */
+	bool wide_supported();
 	void ensure_color_image(gpu_image& image, bb::rhi::binding_group set);
 // What one keyboard or mouse did, kept next to the combined state of all of them in g.
 struct device_input {

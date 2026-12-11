@@ -456,7 +456,7 @@ namespace bb::gfx {
 	bool refresh_coverage_image(gpu_image& image)
 	{
 		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
-		if (image.cpu || !image.image || image.ten || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
+		if (image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
 			return false;
 		}
 		const bool was_stale = image.mips_stale;
@@ -602,10 +602,11 @@ namespace bb::gfx {
 	// Uploads RGBA pixels into a new image that can be sampled and drawn to, with all of its mip levels if asked for.
 	// With remember the recipe of the image keeps the pixels, so that the image can be made again (rebuild_image does not want that: it has the pixels).
 	// With coverage (masked textures with mip maps), every level is made on the CPU so that its alpha keeps the coverage of the picture (keep_coverage).
-	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool ten = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0, bool coverage = false, bool premultiplied = false)
+	// Wide pixels are RGBA16 (8 bytes each) with every mip level one after the other, made on the CPU from the 16 bits of the file.
+	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool wide = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0, bool coverage = false, bool premultiplied = false)
 	{
 		// Compatibility mode makes the levels by averaging like the original (ddUtil::buildMipMaps), so far masked texels fade out.
-		coverage = coverage && mipmaps && !ten && !bb_compatibility();
+		coverage = coverage && mipmaps && !wide && !bb_compatibility();
 		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics_streaming.cpp).
 		const uint32_t whole_width = width, whole_height = height;
 		const uint8_t* whole_pixels = pixels;
@@ -622,11 +623,11 @@ namespace bb::gfx {
 			height  = (height >> drop) ? (height >> drop) : 1;
 			pixels  = reduced.data();
 		}
-		// Pixels of 10 bits hold every mip level one after the other, as the picture was made on the CPU (see mip_chain_ten).
-		uint32_t     levels = ((ten || coverage) && mipmaps) ? mip_count(width, height) : 1;
-		uint64_t size   = 0;
+		uint32_t       levels = ((wide || coverage) && mipmaps) ? mip_count(width, height) : 1;
+		const uint32_t texel  = wide ? 8 : 4;
+		uint64_t       size   = 0;
 		for (uint32_t level = 0; level < levels; level++) {
-			size += uint64_t((width >> level) ? (width >> level) : 1) * ((height >> level) ? (height >> level) : 1) * 4;
+			size += uint64_t((width >> level) ? (width >> level) : 1) * ((height >> level) ? (height >> level) : 1) * texel;
 		}
 		size *= layers; // The layers one after the other.
 		rhi::gpu_buffer staging;
@@ -635,12 +636,10 @@ namespace bb::gfx {
 		mapped = staging.mapped;
 		memcpy(mapped, pixels, size_t(size));
 
-		// Pixels of 10 bits per channel are never drawn to as they are, so they are not a color attachment.
-		bb::rhi::image_usage usage = bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | (ten ? bb::rhi::image_usage(0) : bb::rhi::image_color_target);
+		bb::rhi::image_usage usage = bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target;
 		bool arrays             = image.array_sets;
-		image                   = create_image(width, height, usage, ten ? bb::rhi::format::a2bgr10 : (srgb ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8), nullptr, mipmaps ? mip_count(width, height) : 1, layers);
+		image                   = create_image(width, height, usage, wide ? bb::rhi::format::rgba16 : (srgb ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8), nullptr, mipmaps ? mip_count(width, height) : 1, layers);
 		image.array_sets        = arrays;
-		image.ten               = ten;
 		image.srgb              = srgb;
 		image.coverage          = coverage;
 		image.premultiplied     = premultiplied;
@@ -649,7 +648,7 @@ namespace bb::gfx {
 			recipe.kind          = image_recipe::content::pixels;
 			recipe.mipmaps       = mipmaps;
 			recipe.srgb          = srgb;
-			recipe.ten           = ten;
+			recipe.wide          = wide;
 			recipe.coverage      = coverage;
 			recipe.premultiplied = premultiplied;
 			recipe.data.assign(whole_pixels, whole_pixels + ((drop || coverage) ? size_t(whole_width) * whole_height * 4 * layers : size_t(size)));
@@ -671,7 +670,7 @@ namespace bb::gfx {
 		copy.w            = width;
 		copy.h            = height;
 		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
-		if (ten && (image.mips > 1)) {
+		if (wide && (image.mips > 1)) {
 			std::vector<bb::rhi::buffer_image_copy> copies(levels);
 			uint64_t                            offset = 0;
 			for (uint32_t level = 0; level < levels; level++) {
@@ -680,7 +679,7 @@ namespace bb::gfx {
 				copies[level].image.mip     = level;
 				copies[level].w             = w;
 				copies[level].h             = h;
-				offset += uint64_t(w) * h * 4;
+				offset += uint64_t(w) * h * texel;
 			}
 			// The first copy above only covered level 0; the others come from the rest of the buffer.
 			bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
@@ -721,11 +720,11 @@ namespace bb::gfx {
 	}
 
 	// Uploads RGBA pixels into a new image, and creates a descriptor set that samples it.
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps, bool srgb, bool ten, uint32_t layers, bool streamable, bool coverage, bool premultiplied)
+	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps, bool srgb, bool wide, uint32_t layers, bool streamable, bool coverage, bool premultiplied)
 	{
 		// Streaming: where video memory is short, or one frame can not take the whole picture, the biggest levels wait (textures_stream_frame).
-		uint32_t drop = streamable ? streaming_initial_drop(width, height, layers, ten, mipmaps, uint64_t(width) * height * 4 * layers) : 0;
-		upload_pixels(image, width, height, pixels, mipmaps, srgb, ten, true, layers, drop, coverage, premultiplied);
+		uint32_t drop = streamable ? streaming_initial_drop(width, height, layers, wide, mipmaps, uint64_t(width) * height * 4 * layers) : 0;
+		upload_pixels(image, width, height, pixels, mipmaps, srgb, wide, true, layers, drop, coverage, premultiplied);
 		image.sampler = sampler;
 		allocate_descriptor(set);
 		describe_image(set, image, sampler);
@@ -910,7 +909,7 @@ namespace bb::gfx {
 		}
 		switch (recipe->kind) {
 		case image_recipe::content::pixels:
-			upload_pixels(fresh, recipe->width, recipe->height, recipe->data.data(), recipe->mipmaps, recipe->srgb, recipe->ten, false, recipe->layers, recipe->drop, recipe->coverage, recipe->premultiplied);
+			upload_pixels(fresh, recipe->width, recipe->height, recipe->data.data(), recipe->mipmaps, recipe->srgb, recipe->wide, false, recipe->layers, recipe->drop, recipe->coverage, recipe->premultiplied);
 			break;
 		case image_recipe::content::blocks: {
 			picture p;
@@ -950,7 +949,6 @@ namespace bb::gfx {
 		fresh.block   = placeholder ? block_format::none : img.block;
 		fresh.opaque  = img.opaque;
 		fresh.sampler = sampler;
-		fresh.ten     = placeholder ? false : img.ten;
 		fresh.srgb    = img.srgb;
 		fresh.array_sets = img.array_sets;
 		fresh.width   = width;
@@ -964,56 +962,10 @@ namespace bb::gfx {
 	}
 
 	// Turns an image of 10 bits per channel into RGBA8, for what draws to it or reads it as bytes.
-	static void ten_to_rgba(gpu_image& image, bb::rhi::binding_group set)
-	{
-		flush();
-		uint64_t  size = uint64_t(image.width) * image.height * 4;
-		rhi::gpu_buffer staging;
-		void* mapped;
-		rhi::create_buffer(staging, size, rhi::transfer_destination, rhi::memory::mapped);
-		mapped = staging.mapped;
-
-		begin_commands();
-		transition(image, bb::rhi::image_state::copy_src);
-		bb::rhi::buffer_image_copy copy;
-		copy.w = image.width;
-		copy.h = image.height;
-		bb::rhi::copy_image_to_buffer(uint64_t(image.image), uint64_t(staging.vk), &copy, 1);
-		submit_commands();
-
-		uint8_t*        pixels = static_cast<uint8_t*>(bb_malloc(size_t(size)));
-		const uint32_t* packed = static_cast<const uint32_t*>(mapped);
-		for (size_t i = 0; i < size_t(image.width) * image.height; i++) {
-			uint32_t v = packed[i];
-			pixels[i * 4 + 0] = uint8_t(((v & 1023) * 255 + 511) / 1023);
-			pixels[i * 4 + 1] = uint8_t((((v >> 10) & 1023) * 255 + 511) / 1023);
-			pixels[i * 4 + 2] = uint8_t((((v >> 20) & 1023) * 255 + 511) / 1023);
-			pixels[i * 4 + 3] = uint8_t((v >> 30) * 85);
-		}
-		rhi::destroy_buffer(staging);
-
-		bb::rhi::sampler sampler = image.sampler;
-		uint32_t  width = image.width, height = image.height;
-		bool      mipmaps = image.mips > 1;
-		gpu_image old     = image;
-		bool      old_array_sets = image.array_sets;
-		gpu_idle();
-		upload_pixels(image, width, height, pixels, mipmaps);
-		destroy_image(old);
-		bb_free(pixels);
-		image.sampler    = sampler;
-		image.array_sets = old_array_sets;
-		describe_image(set, image, sampler);
-	}
-
 	void ensure_color_image(gpu_image& image, bb::rhi::binding_group set)
 	{
 		if (image.recipe && image.recipe->drop) {
 			restore_resident(image, set); // Streaming left levels out: what reads or draws to the image needs all of it.
-		}
-		if (image.ten && image.image) {
-			ten_to_rgba(image, set);
-			return;
 		}
 		if ((image.block == block_format::none) || !image.image) {
 			return;

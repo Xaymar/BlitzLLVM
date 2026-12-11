@@ -15,10 +15,10 @@ blitz3d_texture_alpha_pixels: 10 checks passed.
 blitz3d_texture_blend_layers_pixels: 19 checks passed.
 blitz3d_texture_blend_original_pixels: 432 checks passed.
 blitz3d_texture_flags_pixels: 16 checks passed.
-blitz3d_texture_formats_pixels: 15 checks passed.
+blitz3d_texture_formats_pixels: 27 checks passed.
 blitz3d_texture_layers_mipmaps_pixels: 12 checks passed.
 blitz3d_texture_layers_shader_pixels: 30 checks passed.
 blitz3d_texture_levels_pixels: 88 checks passed.
 blitz3d_texture_point_original_pixels: 153 checks passed.
 blitz3d_texture_premultiplied_pixels: 13 checks passed.
-blitz3d_textures_pixels: 1069 checks passed.
+blitz3d_textures_pixels: 1081 checks passed.

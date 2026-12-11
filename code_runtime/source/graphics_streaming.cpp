@@ -108,7 +108,7 @@ namespace bb::gfx {
 			return false;
 		}
 		image_recipe const* r = t.image.recipe;
-		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->ten) {
+		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->wide) {
 			return false;
 		}
 		if (r->kind == image_recipe::content::pixels) {
@@ -228,9 +228,9 @@ namespace bb::gfx {
 		}
 	}
 
-	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool ten, bool mipmaps, uint64_t full_bytes)
+	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes)
 	{
-		if (!mipmaps || ten || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
+		if (!mipmaps || wide || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
 			return 0;
 		}
 		uint32_t most = droppable(width, height);
@@ -343,7 +343,6 @@ namespace bb::gfx {
 		fresh.block       = t.image.block;
 		fresh.opaque      = t.image.opaque;
 		fresh.sampler     = sampler;
-		fresh.ten         = false;
 		fresh.coverage    = t.image.coverage;
 		fresh.premultiplied = t.image.premultiplied;
 		fresh.srgb        = t.image.srgb;

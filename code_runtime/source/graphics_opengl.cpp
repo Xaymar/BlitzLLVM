@@ -368,6 +368,7 @@ namespace bb::gfx {
 			{ bb::rhi::format::rg32f, GL_RG32F, GL_RG, GL_FLOAT, 8 },
 			{ bb::rhi::format::r16, GL_R16, GL_RED, GL_UNSIGNED_SHORT, 2 },
 			{ bb::rhi::format::rg16, GL_RG16, GL_RG, GL_UNSIGNED_SHORT, 4 },
+			{ bb::rhi::format::rgba16, GL_RGBA16, GL_RGBA, GL_UNSIGNED_SHORT, 8 },
 			{ bb::rhi::format::r5g6b5, GL_RGB565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 2 },
 			{ bb::rhi::format::a1r5g5b5, GL_RGB5_A1, GL_BGRA, GL_UNSIGNED_SHORT_1_5_5_5_REV, 2 },
 			{ bb::rhi::format::r5g5b5a1, GL_RGB5_A1, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, 2 },
@@ -1147,11 +1148,6 @@ namespace bb::gfx {
 				return false;
 			}
 			return glc.s3tc || (format == block_format::bc4) || (format == block_format::bc5) || (format == block_format::bc7);
-		}
-
-		bool ten_bit_supported()
-		{
-			return glc.context != nullptr;
 		}
 
 		// OpenGL draws with the GPU that the window system gives it, so there is one driver and it has no name before there is a context.

@@ -99,6 +99,7 @@ namespace bb::rhi {
 		rg32f,
 		r16,
 		rg16,
+		rgba16, // Four channels of 16 bit numbers from 0 to 1: CreateTexture with a format, and LoadTexture of files with more than 8 bits per channel.
 	};
 
 	/** Whether images of the format are depth images (drawn to as the depth attachment), and whether they have stencil as well. */

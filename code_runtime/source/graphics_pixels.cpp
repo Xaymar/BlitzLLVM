@@ -816,7 +816,7 @@ int32_t bb_locked_format(int32_t buffer)
 		bb_runtime_error("Buffer is not locked");
 	}
 	static const bb::rhi::format locked_format_codes[] = { bb::rhi::format::rgba32f, bb::rhi::format::rg32f, bb::rhi::format::r32f, bb::rhi::format::rg16f, bb::rhi::format::r16f,
-		bb::rhi::format::rg16, bb::rhi::format::r16, bb::rhi::format::rg8, bb::rhi::format::r8 };
+		bb::rhi::format::rg16, bb::rhi::format::r16, bb::rhi::format::rg8, bb::rhi::format::r8, bb::rhi::format::rgba16 };
 	for (int32_t i = 0; i < int32_t(sizeof(locked_format_codes) / sizeof(locked_format_codes[0])); i++) {
 		if (l->format == locked_format_codes[i]) {
 			return 7 + i;
