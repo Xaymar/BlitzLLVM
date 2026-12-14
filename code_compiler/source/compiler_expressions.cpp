@@ -326,6 +326,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 	if (compatibility && !find_userlib(key)) {
 		check_original_command(node->where, entry->name, args);
 	}
+	warn_deprecated_command(node->where, entry->name);
 
 	size_t total = strlen(entry->params);
 	need(size_t(entry->required), total);

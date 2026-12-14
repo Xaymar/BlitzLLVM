@@ -129,6 +129,7 @@ namespace {
 		bool                               forbid_direct_process_streams = false; // --forbid-direct-process-streams
 		bool                               forbid_real_loop_counters = false; // --forbid-real-loop-counters
 		bool                               forbid_loop_type_mismatch = false; // --forbid-loop-type-mismatch
+		bool                               forbid_deprecated_commands = false; // --forbid-deprecated-commands
 		bool                               forbid_implicit_variables = false; // --forbid-implicit-variables
 		bool                               forbid_typeless_declarations = false; // --forbid-typeless-declarations
 		bool                               forbid_short_type_names = false; // --forbid-short-type-names
@@ -212,6 +213,9 @@ namespace {
 				  << "  --forbid-loop-type-mismatch\n"
 				  << "                        Make a For loop whose start, end or step has another type than its counter an error (a\n"
 				  << "                        constant that fits into the counter is fine).\n"
+				  << "  --forbid-deprecated-commands\n"
+				  << "                        Make a call of a deprecated command (CameraCulling) an error, instead of the warning\n"
+				  << "                        deprecated-command.\n"
 				  << "  --forbid-implicit-variables\n"
 				  << "                        Make a variable that was never declared (Local, Global, Dim) an error, instead of a new Local.\n"
 				  << "  --forbid-typeless-declarations\n"
@@ -727,6 +731,8 @@ namespace {
 				opt.forbid_real_loop_counters = (arg[2] != 'n');
 			} else if ((arg == "--forbid-loop-type-mismatch") || (arg == "--no-forbid-loop-type-mismatch")) {
 				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
+			} else if ((arg == "--forbid-deprecated-commands") || (arg == "--no-forbid-deprecated-commands")) {
+				opt.forbid_deprecated_commands = (arg[2] != 'n');
 			} else if ((arg == "--forbid-implicit-variables") || (arg == "--no-forbid-implicit-variables")) {
 				opt.forbid_implicit_variables = (arg[2] != 'n');
 			} else if ((arg == "--forbid-typeless-declarations") || (arg == "--no-forbid-typeless-declarations")) {
@@ -749,6 +755,7 @@ namespace {
 				opt.forbid_direct_process_streams = (arg[2] != 'n');
 				opt.forbid_real_loop_counters = (arg[2] != 'n');
 				opt.forbid_loop_type_mismatch = (arg[2] != 'n');
+				opt.forbid_deprecated_commands = (arg[2] != 'n');
 				opt.forbid_implicit_variables = (arg[2] != 'n');
 				opt.forbid_typeless_declarations = (arg[2] != 'n');
 				opt.forbid_short_type_names = (arg[2] != 'n');
@@ -915,6 +922,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_direct_process_streams, "--forbid-direct-process-streams" },
 				{ opt.forbid_real_loop_counters, "--forbid-real-loop-counters" },
 				{ opt.forbid_loop_type_mismatch, "--forbid-loop-type-mismatch" },
+				{ opt.forbid_deprecated_commands, "--forbid-deprecated-commands" },
 				{ opt.forbid_implicit_variables, "--forbid-implicit-variables" },
 				{ opt.forbid_typeless_declarations, "--forbid-typeless-declarations" },
 				{ opt.forbid_short_type_names, "--forbid-short-type-names" },
@@ -1005,6 +1013,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_direct_process_streams = opt.forbid_direct_process_streams;
 			compiler.forbid_real_loop_counters = opt.forbid_real_loop_counters;
 			compiler.forbid_loop_type_mismatch = opt.forbid_loop_type_mismatch;
+			compiler.forbid_deprecated_commands = opt.forbid_deprecated_commands;
 			compiler.forbid_implicit_variables = opt.forbid_implicit_variables;
 			compiler.forbid_typeless_declarations = opt.forbid_typeless_declarations;
 			compiler.forbid_short_type_names = opt.forbid_short_type_names;

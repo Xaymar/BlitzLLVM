@@ -23,6 +23,7 @@ std::vector<blitz::warning_info> const& blitz::all_warnings()
 		{ "pragma-misplaced", 1, false, "A ;#pragma that changes how the program is compiled comes after the first statement of its file, where it does nothing." },
 		{ "pragma-pop-unmatched", 1, false, "A ;#pragma warning(pop) has no warning(push) before it, so there are no warning settings to go back to." },
 		{ "pragma-mismatch", 1, false, "An Include'd file asks for a feature (;#pragma) differently than the program, whose main file decides." },
+		{ "deprecated-command", 1, false, "A command that is deprecated is called, such as CameraCulling, which does nothing anymore and will be removed (forbid-deprecated-commands makes it an error)." },
 		{ "deprecated-function-global", 1, false, "A Function uses or declares a Global variable or Dim array in modern mode (forbid-function-globals), which will be an error in BlitzLLVM 2.2." },
 		{ "literal-out-of-range", 1, false, "A whole number without a suffix does not fit into an Int, so it is clamped to the Int range like in the original." },
 		{ "lossy-string-literal", 1, false, "In compatibility mode, a string has characters that a String (Windows-1252 there) can't hold, which become '?'." },

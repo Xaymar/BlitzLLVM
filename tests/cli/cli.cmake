@@ -808,6 +808,31 @@ elseif(CASE STREQUAL "pragmas")
 		endif()
 	endforeach()
 
+	# A deprecated command (CameraCulling, #1165) warns deprecated-command and still compiles; forbid-deprecated-commands (in modern) makes
+	# it an error, whatever the warning settings.
+	set(_DEPRECATED "Local c:Int32 = 0\nIf c Then CameraCulling c, 0\n")
+	file(WRITE "${WORK}/deprecated.bb" "${_DEPRECATED}")
+	file(WRITE "${WORK}/deprecated_modern.bb" ";#pragma modern\n${_DEPRECATED}")
+	file(WRITE "${WORK}/deprecated_allowed.bb" ";#pragma modern no-forbid-deprecated-commands\n${_DEPRECATED}")
+	foreach(_CASE IN ITEMS "deprecated_modern|1|" "deprecated|1|--forbid-deprecated-commands" "deprecated|1|--modern;-Wno-deprecated-command"
+	                       "deprecated|0|" "deprecated_allowed|0|" "deprecated|0|--modern;--no-forbid-deprecated-commands")
+		string(REPLACE "|" ";" _PARTS "${_CASE}")
+		list(GET _PARTS 0 _NAME)
+		list(GET _PARTS 1 _WANT)
+		list(SUBLIST _PARTS 2 -1 _ARGS)
+		blitzcc(-c ${_ARGS} "${WORK}/${_NAME}.bb")
+		if(_WANT)
+			if(RC EQUAL 0)
+				message(FATAL_ERROR "${_NAME}.bb ${_ARGS} allowed the deprecated CameraCulling.")
+			endif()
+			expect_err(": error: 'CameraCulling' is deprecated and does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything. [forbid-deprecated-commands]")
+			expect_err("notice: Remove the call, or turn this off with ;#pragma no-forbid-deprecated-commands.")
+		else()
+			expect_ok()
+			expect_err(": warning: 'CameraCulling' is deprecated and does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything. [-Wdeprecated-command]")
+		endif()
+	endforeach()
+
 	# forbid-implicit-variables (in modern) makes every use of a variable that was never declared an error (the first use of each name), no
 	# matter the warning settings; without it, it stays the warning implicit-variable and the variable is a new Local.
 	set(_IMPLICIT "Function F:Int32(p:Int32)\n\tx = p + 1\n\tReturn x\nEnd Function\nLocal i:Int32\nFor i = 1 To 2\n\ttotal = total + F(i)\nNext\nPrint total\n")

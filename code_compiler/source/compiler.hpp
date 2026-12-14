@@ -300,6 +300,9 @@ namespace blitz {
 		/** The start, end or step of a For loop that has another type than the counter is an error, instead of the warning loop-type-mismatch.
 		 * A constant that fits into the counter is still fine. */
 		bool forbid_loop_type_mismatch = false;
+
+		/** A call of a deprecated command (such as CameraCulling) is an error, instead of the warning deprecated-command. */
+		bool forbid_deprecated_commands = false;
 		/** The rest pose of a mesh of CreateAnimMesh is only taken by CaptureRestPose: SetAnimKey, AddAnimSeq, Animate or SetAnimTime on
 		 * one whose rest pose was not taken is a runtime error, instead of taking it. A runtime behaviour: the program tells the runtime when
 		 * it starts. */
@@ -395,6 +398,7 @@ namespace blitz {
 		void         warn_call_parentheses(std::vector<ast::call_parentheses> const& calls);
 		void         warn_array_suffix(ast::reference const* r, ast::location const& bracket);
 		void         warn_lossy_string(ast::literal const* node);
+		void         warn_deprecated_command(ast::location const& where, std::string const& name);
 		void         warn_function_global(std::string const& name, variable const* var, ast::location const& where);
 		void         warn_function_dim(std::string const& name, ast::location const& where, bool declares);
 		std::set<std::string> _function_globals; // Where deprecated-function-global was reported, as file:line:column.
