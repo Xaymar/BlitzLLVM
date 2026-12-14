@@ -3,7 +3,7 @@ blitz3d_bigmesh_pixels: 12 checks passed.
 blitz3d_camera_buffer_pixels: 17 checks passed.
 blitz3d_camera_clear_alpha_pixels: 11 checks passed.
 blitz3d_camera_clip_planes_pixels: 12 checks passed.
-blitz3d_camera_culling_pixels: 13 checks passed.
+blitz3d_camera_culling_pixels: 14 checks passed.
 blitz3d_camera_light_lists_pixels: 14 checks passed.
 blitz3d_camera_matrices_pixels: 17 checks passed.
 blitz3d_capture_world_pixels: 10 checks passed.
@@ -18,4 +18,4 @@ blitz3d_multi_render_original_pixels: 1543 checks passed.
 blitz3d_preload_shader_pixels: 6 checks passed.
 blitz3d_render_camera_pixels: 15 checks passed.
 blitz3d_stencil_pixels: 21 checks passed.
-blitz3d_rendering_pixels: 1945 checks passed.
+blitz3d_rendering_pixels: 1946 checks passed.
