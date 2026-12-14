@@ -264,6 +264,16 @@ Function Test_oit_pixels:Void()
 	c1 = TwoLayers(True)
 	c2 = TwoLayers(False)
 	CheckTrue "sorted by distance the order of creation changes the picture", Red_oit_pixels(c1) <> Red_oit_pixels(c2) Or Green(c1) <> Green(c2)
+	; With TransparencyDistanceSortMode 2 the entities are at the same place, but their triangles are sorted by their own distance (#957):
+	; the nearer red layer is on top of the green one whichever was made first (the original draws the one made first first, as the
+	; entities are equally far).
+	TransparencyDistanceSortMode 2
+	c1 = TwoLayers(True)
+	c2 = TwoLayers(False)
+	CheckTrue "with sorted triangles the order of creation does not change the picture", (Red_oit_pixels(c1) = Red_oit_pixels(c2)) And (Green(c1) = Green(c2))
+	Check "with sorted triangles the near red layer is on top: red", Red_oit_pixels(c1), 127, 3
+	Check "with sorted triangles the near red layer is on top: green", Green(c1), 64, 3
+	TransparencyDistanceSortMode 0
 
 	If HWOrderIndependentTransparency() Then
 		; 1 is weighted blended, 2 is moment based.
@@ -942,6 +952,192 @@ Function Test_transparency_sprites_pixels:Void()
 	Return
 End Function
 
+; --- sorted_triangles_pixels ---
+; With TransparencyDistanceSortMode 2 or 3 see-through triangles are drawn far to near (#957): those of one mesh, and those of meshes of
+; the same state that come one after the other among the sorted draws, which become one draw whose triangles the GPU sorts. The original
+; only sorts entities, by their origin, and so do modes 0 and 1.
+Const W_sorted_triangles_pixels:Int32 = 64, H_sorted_triangles_pixels:Int32 = 64
+Const SQUARES_sorted_triangles_pixels:Int32 = 3000
+Dim depth_sorted_triangles_pixels:Float32(SQUARES_sorted_triangles_pixels), x_sorted_triangles_pixels:Float32(SQUARES_sorted_triangles_pixels)
+Dim y_sorted_triangles_pixels:Float32(SQUARES_sorted_triangles_pixels), color_sorted_triangles_pixels:Int32(SQUARES_sorted_triangles_pixels)
+
+; A square across the view at the distance z, added to the surface s, in the color of its vertices (alpha 0.5).
+Function SortedSquare:Void(s:Int32, z:Float32, r:Int32, g:Int32, b:Int32, size:Float32 = 20, x:Float32 = 0, y:Float32 = 0, alpha:Float32 = 0.5)
+	Local v:Int32 = CountVertices(s)
+	AddVertex s, x - size, y - size, z : AddVertex s, x + size, y - size, z : AddVertex s, x + size, y + size, z : AddVertex s, x - size, y + size, z
+	Local k:Int32
+	For k = 0 To 3
+		VertexColor s, v + k, Float32(r), Float32(g), Float32(b), alpha
+	Next
+	AddTriangle s, v, v + 1, v + 2 : AddTriangle s, v, v + 2, v + 3
+End Function
+
+; Not lit, the colors of the vertices, both sides, and blended.
+Function SortedSeeThrough:Void(m:Int32)
+	EntityFX m, 1 + 2 + 16
+	EntityAlpha m, 0.5
+End Function
+
+Function SortedNear:Int32(a:Int32, b:Int32)
+	Local i:Int32
+	For i = 0 To 16 Step 8
+		If Abs(((a Shr i) And 255) - ((b Shr i) And 255)) > 3 Then Return False
+	Next
+	Return True
+End Function
+
+Function SortedCenter:Int32()
+	Return ReadPixel(W_sorted_triangles_pixels / 2, H_sorted_triangles_pixels / 2, BackBuffer()) And $FFFFFF
+End Function
+
+Function Test_sorted_triangles_pixels:Void()
+	Section "blitz3d_sorted_triangles_pixels"
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
+		Print "blitz3d_sorted_triangles_pixels: skipped, there is no window."
+		Return
+	EndIf
+
+	Graphics3D W_sorted_triangles_pixels, H_sorted_triangles_pixels, 32, 2
+	SetBuffer BackBuffer()
+	Local camera:Int32 = CreateCamera()
+	CameraRange camera, 0.1, 1000
+	CameraClsColor camera, 0, 0, 0
+	; Blue, then green, then red over black, each half see-through: what painter's order gives.
+	Local expected:Int32 = (127 Shl 16) Or (63 Shl 8) Or 31
+
+	; One mesh whose squares were made from the nearest to the farthest, the worst order to draw them in.
+	Local one:Int32 = CreateMesh()
+	Local s:Int32 = CreateSurface(one)
+	SortedSquare s, 5, 255, 0, 0
+	SortedSquare s, 8, 0, 255, 0
+	SortedSquare s, 11, 0, 0, 255
+	SortedSeeThrough one
+	RenderWorld
+	Local c:Int32 = SortedCenter()
+	CheckTrue "with mode 0 the triangles of one mesh keep their order (" + Hex(c) + ")", Not SortedNear(c, expected)
+	TransparencyDistanceSortMode 2
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "the triangles of one mesh are drawn far to near (" + Hex(c) + ")", SortedNear(c, expected)
+	FreeEntity one
+
+	; Two meshes that reach into each other: the green square of the second is between the two of the first, and its origin is nearer.
+	Local a:Int32 = CreateMesh()
+	s = CreateSurface(a)
+	SortedSquare s, -3, 255, 0, 0
+	SortedSquare s, 3, 0, 0, 255
+	PositionEntity a, 0, 0, 8
+	SortedSeeThrough a
+	Local b:Int32 = CreateMesh()
+	s = CreateSurface(b)
+	SortedSquare s, 0, 0, 255, 0
+	PositionEntity b, 0, 0, 7.5
+	SortedSeeThrough b
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "the triangles of two meshes are drawn far to near together (" + Hex(c) + ")", SortedNear(c, expected)
+	; A mesh of another state (a texture) between them in the order of the entities keeps them apart: the entities are sorted, the
+	; triangles of each by themselves.
+	Local tex:Int32 = CreateTexture(4, 4)
+	SetBuffer TextureBuffer(tex) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer() : ClsColor 0, 0, 0
+	EntityTexture b, tex
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "meshes of another state stay in the order of the entities (" + Hex(c) + ")", Not SortedNear(c, expected)
+	FreeEntity a : FreeEntity b : FreeTexture tex
+
+	; Two copies of one mesh (they share its vertices and triangles, which are copied once and then for each copy) that reach into each
+	; other, each in its own color: the squares of both are drawn far to near, blue (11.5), red (11), blue (5.5), red (5).
+	Local shape:Int32 = CreateMesh()
+	s = CreateSurface(shape)
+	SortedSquare s, -3, 255, 255, 255
+	SortedSquare s, 3, 255, 255, 255
+	EntityFX shape, 1 + 16
+	EntityAlpha shape, 0.5
+	HideEntity shape
+	a = CopyEntity(shape) : EntityColor a, 255, 0, 0 : PositionEntity a, 0, 0, 8
+	b = CopyEntity(shape) : EntityColor b, 0, 0, 255 : PositionEntity b, 0, 0, 8.5
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "the triangles of two copies of one mesh are drawn far to near together (" + Hex(c) + ")", SortedNear(c, (158 Shl 16) Or 79)
+	FreeEntity a : FreeEntity b : FreeEntity shape
+
+	; Thousands of squares of their own color at depths in a shuffled order, in one mesh, sorted along the view: their vertices are
+	; not see-through (the entity is blended), so at every pixel the nearest square that covers it is what shows, if they are drawn far to
+	; near. Pixels near an edge of that square are not checked.
+	TransparencyDistanceSortMode 3
+	SeedRnd 1234
+	Local many:Int32 = CreateMesh(), i:Int32, x:Int32, y:Int32, n:Int32 = SQUARES_sorted_triangles_pixels
+	s = CreateSurface(many)
+	For i = 0 To n - 1
+		depth_sorted_triangles_pixels(i) = 10 + ((i * 7919) Mod n) * 0.05
+		x_sorted_triangles_pixels(i) = Rnd(-6, 6) : y_sorted_triangles_pixels(i) = Rnd(-6, 6)
+		color_sorted_triangles_pixels(i) = (((i * 37) And 255) Shl 16) Or (((i * 91) And 255) Shl 8) Or ((i * 13) And 255)
+		c = color_sorted_triangles_pixels(i)
+		SortedSquare s, depth_sorted_triangles_pixels(i), (c Shr 16) And 255, (c Shr 8) And 255, c And 255, 0.3 * depth_sorted_triangles_pixels(i), x_sorted_triangles_pixels(i), y_sorted_triangles_pixels(i), 1.0
+	Next
+	SortedSeeThrough many
+	RenderWorld
+	Local wrong:Int32 = 0, checked:Int32 = 0
+	For y = 2 To H_sorted_triangles_pixels - 3 Step 5
+		For x = 2 To W_sorted_triangles_pixels - 3 Step 5
+			Local best:Int32 = -1, px:Float32, py:Float32, half:Float32, margin:Float32
+			For i = 0 To n - 1
+				px = depth_sorted_triangles_pixels(i) * ((x + 0.5) - W_sorted_triangles_pixels / 2.0) / (W_sorted_triangles_pixels / 2.0)
+				py = depth_sorted_triangles_pixels(i) * (H_sorted_triangles_pixels / 2.0 - (y + 0.5)) / (H_sorted_triangles_pixels / 2.0)
+				half = 0.3 * depth_sorted_triangles_pixels(i) : margin = 0.04 * depth_sorted_triangles_pixels(i)
+				If Abs(px - x_sorted_triangles_pixels(i)) < half + margin And Abs(py - y_sorted_triangles_pixels(i)) < half + margin Then
+					If best < 0 Then
+						best = i
+					ElseIf depth_sorted_triangles_pixels(i) < depth_sorted_triangles_pixels(best) Then
+						best = i
+					EndIf
+				EndIf
+			Next
+			If best >= 0 Then
+				px = depth_sorted_triangles_pixels(best) * ((x + 0.5) - W_sorted_triangles_pixels / 2.0) / (W_sorted_triangles_pixels / 2.0)
+				py = depth_sorted_triangles_pixels(best) * (H_sorted_triangles_pixels / 2.0 - (y + 0.5)) / (H_sorted_triangles_pixels / 2.0)
+				half = 0.3 * depth_sorted_triangles_pixels(best) : margin = 0.04 * depth_sorted_triangles_pixels(best)
+				If Abs(px - x_sorted_triangles_pixels(best)) < half - margin And Abs(py - y_sorted_triangles_pixels(best)) < half - margin Then
+					checked = checked + 1
+					If (ReadPixel(x, y, BackBuffer()) And $FFFFFF) <> color_sorted_triangles_pixels(best) Then wrong = wrong + 1
+				EndIf
+			EndIf
+		Next
+	Next
+	CheckTrue "enough pixels were checked (" + checked + ")", checked > 30
+	CheckTrue "the nearest of " + n + " squares is in front at every pixel (" + wrong + " wrong)", wrong = 0
+	FreeEntity many
+
+	; More runs than a byte can count: 300 meshes of two squares each, every other one with another white texture (another state), so no
+	; two that follow each other are one run. Each mesh has its near square made first, its far one last; the farthest mesh is drawn first.
+	Local white:Int32[1]
+	For i = 0 To 1
+		white[i] = CreateTexture(4, 4)
+		SetBuffer TextureBuffer(white[i]) : ClsColor 255, 255, 255 : Cls
+	Next
+	SetBuffer BackBuffer() : ClsColor 0, 0, 0
+	Local meshes:Int32[299]
+	For i = 0 To 299
+		meshes[i] = CreateMesh()
+		s = CreateSurface(meshes[i])
+		c = ((i * 53) And 255) Shl 16 Or ((i * 97) And 255) Shl 8 Or 255
+		SortedSquare s, -0.01, (c Shr 16) And 255, (c Shr 8) And 255, c And 255, 20, 0, 0, 1.0
+		SortedSquare s, 0.01, 255 - (i And 255), 0, 0, 20, 0, 0, 1.0
+		SortedSeeThrough meshes[i]
+		EntityTexture meshes[i], white[i And 1]
+		PositionEntity meshes[i], 0, 0, 10 + i * 0.1
+	Next
+	RenderWorld
+	c = SortedCenter()
+	CheckTrue "the near square of the nearest of 300 meshes is in front (" + Hex(c) + ")", c = (((0 * 53) And 255) Shl 16 Or ((0 * 97) And 255) Shl 8 Or 255)
+	For i = 0 To 299
+		FreeEntity meshes[i]
+	Next
+	FreeTexture white[0] : FreeTexture white[1]
+	TransparencyDistanceSortMode 0
+End Function
+
 Test_entity_cross_fade_pixels()
 Test_entity_depth_fade_pixels()
 Test_oit_pixels()
@@ -952,4 +1148,5 @@ Test_transparency_depth_pixels()
 Test_transparency_pixels()
 Test_transparency_sort_pixels()
 Test_transparency_sprites_pixels()
+Test_sorted_triangles_pixels()
 Done("blitz3d_transparent_pixels")

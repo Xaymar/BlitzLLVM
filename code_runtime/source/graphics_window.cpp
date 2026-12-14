@@ -354,6 +354,7 @@ void bb::gfx::destroy_device_objects()
 	empty_graveyard();
 	destroy_surface_buffers();
 	destroy_poses();
+	destroy_sorts();
 	destroy_antialias();
 	destroy_gamma();
 	destroy_hdr();

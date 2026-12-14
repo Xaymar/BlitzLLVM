@@ -32,13 +32,17 @@ def main():
     runner = benchutil.Runner("waterfall", __doc__, frames=300)
     runner.parser.add_argument("--sprites", type=int, default=int(os.environ.get("BENCH_SPRITES", 5000)))
     runner.parser.add_argument("--static", action="store_true", help="the water stays where it starts, only the camera moves")
+    runner.parser.add_argument("--sort", type=int, help="1 sorts the see-through triangles on the GPU (TransparencyDistanceSortMode 2, BlitzLLVM only; default: BENCH_SORT, else 0)")
     args = runner.parse()
     if args.quick:
         args.sprites = 500
     runner.original_limit(args.sprites > ORIGINAL_MAX_SPRITES,
                           "The original Blitz3D can draw only %d water sprites (they share one vertex buffer of 4 vertices each that grows 256 "
                           "sprites at a time, Direct3D 7 buffers have at most 65535 vertices, and 3 more sprites are templates); use --sprites %d or less with it, or BlitzLLVM for more." % (ORIGINAL_MAX_SPRITES, ORIGINAL_MAX_SPRITES))
-    v = runner.run({"BENCH_SPRITES": args.sprites, "BENCH_STATIC": 1 if args.static else 0}, "%d sprites" % args.sprites)
+    env = {"BENCH_SPRITES": args.sprites, "BENCH_STATIC": 1 if args.static else 0}
+    if args.sort is not None:
+        env["BENCH_SORT"] = args.sort
+    v = runner.run(env, "%d sprites" % args.sprites)
     runner.report(["sprites     %12d%s" % (v["sprites"], " (static)" if args.static else "")], update="moving the sprites")
     runner.save(str(args.sprites), ("sprites", "static"))
 

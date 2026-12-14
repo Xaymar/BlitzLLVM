@@ -527,6 +527,27 @@ little about a real GPU; run it on one and alternate the settings a few times.
 The original Blitz3D works too (`--blitzcc`), without the setting, as every surface has at most 65535 vertices (`--grid 255` is the most). The
 same rules as for the other benchmarks apply: windowed, at most 2048 in each direction.
 
+== see_through: a grove of see-through leaves
+
+`see_through.bb` builds a grove of trees (300 by default) whose crowns are balls of see-through leaves (200 each, 2 triangles a leaf, all with
+one texture that has alpha) and flies the camera in a circle over it, looking across the crowns. The leaves of one crown and of crowns next
+to each other reach into each other, which is what sorting see-through triangles on the GPU (#957) is for: BlitzLLVM draws them far to near
+by triangle (`TransparencyDistanceSortMode 2`), the original Blitz3D by entity. It measures what that sort costs on top of drawing the blended leaves.
+
+[source,sh]
+----
+python3 benchmarks/see_through.py --quick                 # 30 trees of 50 leaves, 20 frames: does it work?
+python3 benchmarks/see_through.py --profile               # 300 trees of 200 leaves (120,000 see-through triangles), with the GPU time
+python3 benchmarks/see_through.py --trees 1000 --leaves 500 --profile   # a million see-through triangles
+----
+
+The triangles are sorted with `TransparencyDistanceSortMode 2`; `--sort 0` (or BENCH_SORT=0) draws them by entity as mode 0 does.
+For the cost of the sort, compare both in one build with `ab.py`:
+`python3 benchmarks/ab.py --a X/blitzcc --b X/blitzcc --env-a BENCH_SORT=0 --env-b BENCH_SORT=1 see_through --profile`. `waterfall.py`
+takes `--sort 1` too. "pixels" is a hash of
+the last picture. The original Blitz3D works too (`--blitzcc`); every crown is one surface of at most 65535 vertices there, so `--leaves`
+is at most 16383 with it.
+
 == mirror: a floor mirror and a wall mirror
 
 `mirror.bb` puts a field of lit cubes on a see-through floor, round lamps high above it and a cellar of rocks below it, and turns a

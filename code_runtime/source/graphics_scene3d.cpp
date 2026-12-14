@@ -149,6 +149,7 @@ namespace bb::gfx {
 	// Makes a vertex or index buffer of a surface on the thread of the program.
 	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage)
 	{
+		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics_sort.cpp).
 		if (rhi::mesh_staging()) {
 			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
 		} else {
@@ -276,7 +277,7 @@ namespace bb::gfx {
 				gpu->wide = nullptr;
 			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
-			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = 0;
+			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = gpu->vertex_count = 0;
 			gpu->used_by_flush  = 0xFFFFFFFFu;
 		}
 	}
@@ -305,8 +306,8 @@ namespace bb::gfx {
 		gpu->vertex_capacity = vertex_count + vertex_count / 4 + 16;
 		gpu->index_capacity  = index_count + index_count / 4 + 48;
 		uint64_t vertex_bytes = vertex_buffer_size(gpu->vertex_capacity, second != nullptr, gpu->second_offset);
-		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::vertex_data, rhi::memory::mesh)
-			|| !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh)) {
+		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::buffer_usage(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh)
+			|| !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::buffer_usage(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
 			rhi::destroy_buffer_any_thread(gpu->vertex_buffer);
 			delete gpu;
 			return nullptr;
@@ -317,6 +318,7 @@ namespace bb::gfx {
 		}
 		memcpy(gpu->index_buffer.mapped, indices, size_t(index_count) * sizeof(uint32_t));
 		gpu->index_count = index_count;
+		gpu->vertex_count = vertex_count;
 
 		std::lock_guard<std::mutex> guard(prebuilt_lock);
 		gpu->next = prebuilt_list;
@@ -478,6 +480,7 @@ namespace bb::gfx {
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
 		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
 		gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 		gpu->uploaded_geometry       = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		return gpu;
@@ -518,6 +521,7 @@ namespace bb::gfx {
 				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
 			gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 			gpu->uploaded_geometry       = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
@@ -555,6 +559,7 @@ namespace bb::gfx {
 		}
 
 		gpu->index_count             = s.indices.size;
+		gpu->vertex_count            = s.vertices.size;
 		gpu->uploaded_geometry       = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		s.gpu                        = gpu;
@@ -734,7 +739,7 @@ namespace bb::gfx {
 
 	/** What a 3D pipeline is, for a target of that format. */
 	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
-	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0)
+	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false)
 	{
 		using namespace bb::rhi;
 		const bb::rhi::format color_format = target;
@@ -764,6 +769,7 @@ namespace bb::gfx {
 		k.bayer_levels = float(bayer_levels());
 		k.multiply     = (mode == 4) ? 2.0f : 1.0f; // Order-independent transparency: what the multiplied color is scaled by (2 for multiply twice).
 		k.layers       = layers;
+		k.merged       = merged;
 		memcpy(k.factor, factors[mode], sizeof(k.factor));
 		memcpy(k.limit.data(), limits.data(), sizeof(limits));
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
@@ -883,6 +889,7 @@ namespace bb::gfx {
 	}
 	static std::map<bb::rhi::pipeline, layered_source>      layered_sources;
 	static std::map<bb::rhi::pipeline, bb::rhi::pipeline>   layered_pipelines;
+	static std::map<std::pair<bb::rhi::pipeline, bool>, bb::rhi::pipeline> merged_pipelines; // By the pipeline and whether it has layers.
 
 	/** Builds a pipeline for the targets that are drawn to before the first draw, so that nothing is compiled in the middle of a frame. */
 	static bb::rhi::pipeline prebuilt(bb::rhi::pipeline pipeline)
@@ -952,6 +959,29 @@ namespace bb::gfx {
 		}));
 		layered_pipelines[base]       = layered;
 		return layered;
+	}
+
+	/** The pipeline of a merged draw of see-through draws (graphics_sort.cpp) with the state of the pipeline: its vertex shader reads the
+	    entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
+	static bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered)
+	{
+		auto made = merged_pipelines.find({ base, layered });
+		if (made != merged_pipelines.end()) {
+			return made->second;
+		}
+		auto source = layered_sources.find(base);
+		if (source == layered_sources.end()) {
+			return layered ? layered_pipeline_of(base) : base;
+		}
+		layered_source const& from   = source->second;
+		layered_source        copy   = from;
+		bb::rhi::pipeline     merged = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, layered, copy.custom, true);
+			desc.primitives             = copy.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+			return desc;
+		}));
+		merged_pipelines[{ base, layered }] = merged;
+		return merged;
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -1479,6 +1509,7 @@ namespace bb::gfx {
 	{
 		masked_clears.clear();
 		layered_pipelines.clear();
+		merged_pipelines.clear();
 		layered_sources.clear();
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
@@ -1495,6 +1526,10 @@ namespace bb::gfx {
 			bb::rhi::destroy_pipeline(made.second);
 		}
 		layered_pipelines.clear();
+		for (auto& made : merged_pipelines) {
+			bb::rhi::destroy_pipeline(made.second);
+		}
+		merged_pipelines.clear();
 		std::set<bb::rhi::shader> modules;
 		for (auto& source : layered_sources) {
 			modules.insert(source.second.vs);
@@ -1671,6 +1706,7 @@ namespace bb::gfx {
 		draws.clear();
 		pushes.clear();
 		pose_forget_recorded();
+		sort_forget_recorded();
 		layer_pushes.clear();
 		parameter_pushes.clear();
 		parameter_blocks.clear();
@@ -1726,7 +1762,7 @@ namespace bb::gfx {
 	{
 		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
 			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
-			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader);
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader) && (a.first_index == b.first_index) && !a.merged && !b.merged;
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -2102,6 +2138,10 @@ namespace bb::gfx {
 				forget_state();
 			}
 			draw_record& d = draws[scene.first_draw + i];
+			if (d.merged == 2) {
+				i++; // Drawn by the first draw of its run, with the triangles sorted (graphics_sort.cpp).
+				continue;
+			}
 
 			uint32_t instances = 1;
 			while ((i + instances < scene.draw_count) && (i + instances != soft_first) && same_draw_state(d, draws[scene.first_draw + i + instances])) {
@@ -2224,6 +2264,9 @@ namespace bb::gfx {
 			// Draws with texture layers have a pipeline of their own (the shader of the others does not have the layers). A custom shader has
 			// its own version of each.
 			bb::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
+			if (d.merged == 1) {
+				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics_sort.cpp).
+			}
 			if (d.oit) {
 				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)]);
 			}
@@ -2286,7 +2329,7 @@ namespace bb::gfx {
 				stats3d.buffers++;
 			}
 			// The instances of a draw to several views take turns between them (shaders/vertex_3d.bbs): instance / views is the draw.
-			bb::rhi::draw_indexed(d.index_count, instances * views, 0, d.base_vertex, (scene.first_draw + i) * views);
+			bb::rhi::draw_indexed(d.index_count, instances * views, d.first_index, d.base_vertex, (scene.first_draw + i) * views);
 			stats3d.draws++;
 			i += instances;
 		}
@@ -2606,11 +2649,17 @@ namespace bb::gfx {
 
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
 
-	// Whether see-through draws are ordered along the view axis (TransparencyDistanceSortMode) and not by distance in space.
+	// TransparencyDistanceSortMode: bit 0, whether see-through draws are ordered along the view axis and not by distance in space; bit 1,
+	// whether the triangles of see-through draws of the same state are sorted on the GPU too (graphics_sort.cpp).
 	static int sort_view = 0;
 	static bool transparency_distance_sort_mode()
 	{
-		return sort_view != 0;
+		return (sort_view & 1) != 0;
+	}
+
+	static bool sort_triangles()
+	{
+		return (sort_view & 2) != 0;
 	}
 
 	static void collect_mesh(int handle, bb::entity& mesh, void* user)
@@ -4355,6 +4404,7 @@ namespace bb::gfx {
 			record.base_vertex   = from_block ? posed.base_vertex : 0;
 			record.index_buffer = shape->index_buffer.vk;
 			record.index_count  = shape->index_count;
+			record.vertex_count = shape->vertex_count;
 			record.texture      = (texture && texture->set) ? texture_handle : 0;
 			record.texture_set  = texture_set_of(record.texture);
 			// SetEntityFill / SetBrushFill 1 (the entity wins) draws the edges only, as WireFrame 1 does for everything. Without the wireframe
@@ -4385,6 +4435,7 @@ namespace bb::gfx {
 					record.pipeline = line_pipeline_of(record.pipeline);
 				}
 			}
+			record.triangles    = !lines;
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
 			record.cull          = (lines || two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
@@ -5198,6 +5249,16 @@ namespace bb::gfx {
 		{
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			group_blended(blended_first, draws.size);
+		}
+		if (sort_triangles()) {
+			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics_sort.cpp).
+			bb::profile_scope timer(bb::PROFILE_GROUP);
+			vector3 ahead  = { 0, 0, 1 };
+			float   length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
+			if (length > 0) {
+				ahead = { current_camera[8] / length, current_camera[9] / length, current_camera[10] / length };
+			}
+			merge_blended(blended_first, draws.size, pushes.data, ahead, transparency_distance_sort_mode());
 		}
 		for (uint32_t i = 0; i < list.front.size; i++) {
 			draw_entity(list.front[i], 2, false);
@@ -6034,6 +6095,7 @@ void bb_preload_shader(int32_t shader, int32_t all)
 	bb::gfx::preload_oit(every);
 	bb::gfx::preload_antialias(every);
 	bb::gfx::preload_pose();
+	bb::gfx::preload_sort();
 }
 
 // DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
@@ -6152,11 +6214,12 @@ int32_t bb_draw_stats(int32_t which)
 
 // Draw only the edges of everything, if the GPU can.
 // A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
-// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance. It applies from the next
-// RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
+// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
+// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics_sort.cpp). It
+// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
 void bb_transparency_distance_sort_mode(int32_t mode)
 {
-	sort_view = (mode == 1) ? 1 : 0;
+	sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
 }
 
 void bb_wire_frame(int32_t on)

@@ -134,7 +134,7 @@ namespace bb::gfx {
 		{
 			pose_block* b = new pose_block();
 			b->size       = at_least > block_size ? aligned(at_least) : block_size;
-			rhi::create_buffer(b->buffer, b->size, rhi::buffer_usage(rhi::vertex_data | rhi::storage_data | rhi::transfer_destination), rhi::memory::device);
+			rhi::create_buffer(b->buffer, b->size, rhi::buffer_usage(rhi::vertex_data | rhi::storage_data | rhi::transfer_source | rhi::transfer_destination), rhi::memory::device);
 			b->free.push_back({ 0, b->size });
 			blocks.push_back(b);
 			return uint32_t(blocks.size() - 1);

@@ -12,6 +12,7 @@
 ; Environment variables:
 ;   BENCH_SPRITES  how many water sprites are made (default 5000; 50000 is a heavy fall)
 ;   BENCH_DITHER   the Dither level (default 0; 2 needs BlitzLLVM, the original only knows on and off)
+;   BENCH_SORT     1 sorts the see-through triangles on the GPU (TransparencyDistanceSortMode 2, BlitzLLVM only; default 0)
 ;   BENCH_STATIC   1 places the sprites once (frame 0), so only the camera moves (default 0: the water flows)
 ;   BENCH_RAW      file to write the last frame to as raw 16-bit halves (red, green, blue of every pixel, from the top left), from a buffer of depth 64 (BlitzLLVM only)
 ;   and the ones of every benchmark (frames, warmup, seed, window, depth, GPU, files), see bench_begin.bi. BENCH_DEPTH 30 and 64 have more
@@ -26,6 +27,8 @@
 Include "bench_compiler.bi"
 Include "waterfall_compiler.bi"
 Include "bench_begin.bi"
+
+BenchSortTriangles Int(Env$("BENCH_SORT", 0))
 
 Const PLATEAU# = 30.0
 Const SPREAD# = 3.4
