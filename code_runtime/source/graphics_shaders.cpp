@@ -68,10 +68,13 @@ namespace bb::gfx {
 			return lines;
 		}
 
-		// Makes a shader of the code and compiles it: its handle, or 0 with the messages in last_error.
+		// Makes a shader of the code and compiles it: its handle, or 0 with the messages in last_error. Headless (BLITZLLVM_HEADLESS) there
+		// is no device to compile for, so after Graphics3D the shader is made without being compiled: its parameters and textures work, and
+		// nothing is ever drawn with it (issue #1257). Mistakes of the compiler only show where there is a device.
 		int32_t make_shader(const char* what, std::string name, std::string code, const char* defines)
 		{
-			if (!bb::rhi::has_device()) {
+			const bool headless = g.created && g.headless;
+			if (!headless && !bb::rhi::has_device()) {
 				char message[128];
 				snprintf(message, sizeof(message), "%s: Graphics3D has to come first, the shader is compiled for the device.", what);
 				bb_runtime_error(message);
@@ -93,7 +96,7 @@ namespace bb::gfx {
 				return 0;
 			}
 			made.values.assign(bb::shader_text::parameter_block_vectors, vector4{});
-			if (!make_user_shader(made, log)) {
+			if (!headless && !make_user_shader(made, log)) {
 				last_error = made.name + " does not compile:\n" + log;
 				if (bb_is_debug()) {
 					std::string message = std::string(what) + ": " + last_error;
