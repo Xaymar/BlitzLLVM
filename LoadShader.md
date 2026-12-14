@@ -32,7 +32,7 @@ Loads a custom shader from a `.bbs` file and compiles it for the 3D shaders. The
 
 The shader is compiled right away for the graphics settings of the moment, so a mistake shows at once: the command gives 0 and [ShaderError$](ShaderError) has what the compiler said, with the lines of the file. In a debug build (`-d`) it is a runtime error instead. The versions for other settings (order-independent transparency, texture layers, blend modes) are compiled the first time something is drawn with them, through the shader cache.
 
-[Graphics3D](Graphics3D) has to come first, as the shader is compiled for the graphics device. `#include` in a shader file is not supported yet.
+[Graphics3D](Graphics3D) has to come first, as the shader is compiled for the graphics device. In [headless mode](Headless-Mode) there is no device: the shader is made without being compiled, so its parameters and textures work but a mistake in its code does not show. `#include` in a shader file is not supported yet.
 
 ## Examples
 
