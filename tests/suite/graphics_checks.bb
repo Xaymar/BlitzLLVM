@@ -303,8 +303,72 @@ Function Test_headless:Void()
 	EndGraphics
 End Function
 
+; --- headless shaders ---
+; Without a window (BLITZLLVM_HEADLESS=1, as the suite runs) there is no device to compile a custom shader for, so LoadShader and
+; CreateShader make it without compiling it (#1257): a game that runs as its own server needs no check around them. Its parameters,
+; textures and instances work, and SetEntityShader, SetBrushShader and PreloadShader take it. With a window the same program gets a
+; compiled shader and the same values. LoadShader CreateShader ShaderError FreeShader SetEntityShader GetEntityShader SetBrushShader
+; GetBrushShader PreloadShader CreateShaderInstance SetShaderFloat GetShaderFloat SetShaderTexture GetShaderTexture.
+Function Test_headless_shaders:Void()
+	Section "graphics_headless_shaders"
+	Graphics3D 320, 240, 32, 2
+
+	Local name:String = "suite_tmp_headless_shader.bbs"
+	Local file:Int32 = WriteFile(name)
+	WriteLine file, "float4 bb_user_fragment(BB_FragmentData f)"
+	WriteLine file, "{"
+	WriteLine file, "	return f.color;"
+	WriteLine file, "}"
+	CloseFile file
+	Local loaded:Int32 = LoadShader(name)
+	CheckTrue "LoadShader gives a shader", loaded <> 0
+	CheckS "ShaderError$ is empty after LoadShader", ShaderError(), ""
+	DeleteFile name
+
+	Local code:String = "BB_PARAMETERS(P)" + Chr(10)
+	code = code + "    P(float4, tint)" + Chr(10)
+	code = code + "BB_END_PARAMETERS" + Chr(10)
+	code = code + "float4 bb_user_fragment(BB_FragmentData f)" + Chr(10)
+	code = code + "{" + Chr(10)
+	code = code + "    return f.color * bb_param(tint);" + Chr(10)
+	code = code + "}" + Chr(10)
+	Local made:Int32 = CreateShader(code)
+	CheckTrue "CreateShader gives a shader", made <> 0
+	CheckTrue "CreateShader gives another handle", made <> loaded
+	CheckTrue "The parameter is there", ShaderParameterExists(made, "tint")
+	SetShaderVector made, "tint", 0.25, 0.5, 0.75, 1
+	Check "SetShaderVector keeps the default", GetShaderFloat(made, "tint", 1), 0.5
+	Local instance:Int32 = CreateShaderInstance(made)
+	CheckTrue "CreateShaderInstance gives an instance", instance <> 0
+	SetShaderFloat instance, "tint", 2
+	Check "The instance has its own value", GetShaderFloat(instance, "tint", 0), 2
+	Check "The shader keeps its default", GetShaderFloat(made, "tint", 0), 0.25
+	Local texture:Int32 = CreateTexture(4, 4)
+	SetShaderTexture made, 0, texture, 0
+	Check "SetShaderTexture", GetShaderTexture(made, 0), texture
+
+	Local camera:Int32 = CreateCamera()
+	Local cube:Int32 = CreateCube()
+	SetEntityShader cube, instance
+	Check "SetEntityShader", GetEntityShader(cube), instance
+	Local brush:Int32 = CreateBrush()
+	SetBrushShader brush, loaded
+	Check "SetBrushShader", GetBrushShader(brush), loaded
+	PreloadShader made, 1
+	RenderWorld
+	CheckTrue "RenderWorld with a shader does not stop the program", True
+
+	FreeShaderInstance instance
+	FreeShader made
+	FreeShader loaded
+	FreeBrush brush
+	FreeTexture texture
+	EndGraphics
+End Function
+
 Test_dds()
 Test_fonts_limits()
 Test_formats()
 Test_headless()
+Test_headless_shaders()
 Done("graphics_checks")
