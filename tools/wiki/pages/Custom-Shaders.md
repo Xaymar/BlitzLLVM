@@ -150,6 +150,8 @@ Blending, the depth test and depth writes, culling and the stencil of the entity
 
 The shader is compiled when it is made, so a mistake shows at once: [ShaderError$](ShaderError) has the messages of the compiler, with the lines of the shader's own code. In a debug build that is a runtime error. The versions for other settings (order-independent transparency, texture layers, blend modes, wireframe) are compiled the first time something is drawn with them, and kept in the shader cache, so the next start of the program is quick. [PreloadShader](PreloadShader) `shader` makes them before that, for example on a loading screen, so the first frames do not stutter: the versions of the current settings, and with `all` 1 also those of the other kinds of order-independent transparency.
 
+In [headless mode](Headless-Mode) nothing is compiled, as there is no graphics device: [LoadShader](LoadShader) and [CreateShader](CreateShader) still give a shader, with its parameters and textures, so a game that runs as its own server needs no check around them. Only a mistake in the shader's [BB_PARAMETERS](#parameters-and-shader-instances) list makes them give 0 there.
+
 ## Not there yet
 
 3D textures of the shader's own, vertex attributes of the shader's own, values passed from the vertex to the fragment function, reading the picture behind a see-through entity (refraction), several render targets, passes over the whole screen (post processing) and `#include` in shader files come later.
