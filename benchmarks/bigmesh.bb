@@ -10,14 +10,11 @@
 ;   BENCH_SURFACES  surfaces per side of the terrain (default 6)
 ;   BENCH_GRID      squares per side of a surface (default 128, 2 triangles each; a surface has (GRID + 1)^2 vertices, at most 65535)
 ;   BENCH_CAMERA    circle (default, sees a small part) or above (sees all of it)
-;   BENCH_CULL      CameraCulling flags of BlitzLLVM (default 1, the default of cameras; 0 turns frustum culling off), ignored by the original
 ;   and the ones of every benchmark (frames, warmup, seed, window, depth, GPU, files), see bench_begin.bi.
 ;
-; Runs with BlitzLLVM and with the original Blitz3D: what differs between them is in bench_llvm.bi and bench_original.bi (and for this
-; benchmark in bigmesh_llvm.bi and bigmesh_original.bi), python3 benchmarks/bigmesh.py copies the right ones next to this file as
-; bench_compiler.bi and bigmesh_compiler.bi.
+; Runs with BlitzLLVM and with the original Blitz3D: what differs between them is in bench_llvm.bi and bench_original.bi, python3
+; benchmarks/bigmesh.py copies the right one next to this file as bench_compiler.bi.
 Include "bench_compiler.bi"
-Include "bigmesh_compiler.bi"
 Include "bench_begin.bi"
 
 Global sides% = Int(Env$("BENCH_SURFACES", 6))
@@ -61,7 +58,6 @@ EntityFX mesh, 1 + 2
 Global camera% = CreateCamera()
 CameraRange camera, 0.1, 300
 CameraClsColor camera, 10, 20, 30
-Global cull% = BenchCulling(camera)
 
 Global middle# = sides * grid * 0.25
 Global above% = (Env$("BENCH_CAMERA", "circle") = "above")
@@ -99,7 +95,7 @@ Function BenchFinish%()
 		RenderWorld
 		BenchFlip()
 	Next
-	; A number for the last picture, so that runs with different culling can be told to draw the same.
+	; A number for the last picture, so that runs can be told to draw the same.
 	LockBuffer BackBuffer()
 	Local j%
 	For j = 0 To 17
@@ -111,5 +107,5 @@ Function BenchFinish%()
 End Function
 
 Function BenchResult$()
-	Return " surfaces=" + sides + " grid=" + grid + " cull=" + cull + " pixels=" + pixels
+	Return " surfaces=" + sides + " grid=" + grid + " pixels=" + pixels
 End Function

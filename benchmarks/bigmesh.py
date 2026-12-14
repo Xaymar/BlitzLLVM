@@ -6,12 +6,10 @@
 Builds benchmarks/bigmesh.bb with blitzcc, runs it and prints the frame times: a camera over one terrain mesh of over a million
 triangles, of which the camera sees a small part.
 
-    python3 benchmarks/bigmesh.py [--cull FLAGS] [--surfaces N] [--grid N] [--camera circle|above] [common options, see --help]
+    python3 benchmarks/bigmesh.py [--surfaces N] [--grid N] [--camera circle|above] [common options, see --help]
 
---cull is the CameraCulling flags of BlitzLLVM (1 by default, the default of cameras; 0 turns frustum culling off) and is ignored by
-the original Blitz3D, which can also be used with --blitzcc (see flythrough.py). A surface of the
-original has at most 65535 vertices, so --grid is at most 255 with it. "pixels" is a hash of the last picture, so that runs with
-different culling can be told to draw the same.
+The original Blitz3D can also be used with --blitzcc (see flythrough.py). A surface of the original has at most 65535 vertices, so
+--grid is at most 255 with it. "pixels" is a hash of the last picture, so that runs can be told to draw the same.
 
 Without a display the program runs under xvfb-run, which with Mesa means llvmpipe: the times are then mostly the CPU rasterizing
 and only a smoke test. Run each setting a few times and alternate them. --profile adds the GPU time of the passes per frame
@@ -23,7 +21,6 @@ import benchutil
 def main():
     runner = benchutil.Runner("bigmesh", __doc__, frames=60, quick_frames=10, warmup=3)
     p = runner.parser
-    p.add_argument("--cull", default="1", help="CameraCulling flags of BlitzLLVM (default %(default)s)")
     p.add_argument("--surfaces", type=int, default=6, help="surfaces per side of the terrain (default %(default)s)")
     p.add_argument("--grid", type=int, default=128, help="squares per side of a surface (default %(default)s)")
     p.add_argument("--camera", default="circle", choices=("circle", "above"), help="above: the whole mesh is in view")
@@ -31,14 +28,12 @@ def main():
     if args.quick:
         args.surfaces, args.grid = 2, 32
     runner.original_limit(args.grid > 255, "A surface of the original Blitz3D has at most 65535 vertices: use --grid 255 or less.")
-    env = {"BENCH_SURFACES": args.surfaces, "BENCH_GRID": args.grid, "BENCH_CULL": args.cull, "BENCH_CAMERA": args.camera}
-    what = "%dx%d surfaces of %dx%d squares, camera %s, CameraCulling %s" % (args.surfaces, args.surfaces, args.grid, args.grid, args.camera,
-                                                                          args.cull if runner.llvm else "n/a")
+    env = {"BENCH_SURFACES": args.surfaces, "BENCH_GRID": args.grid, "BENCH_CAMERA": args.camera}
+    what = "%dx%d surfaces of %dx%d squares, camera %s" % (args.surfaces, args.surfaces, args.grid, args.grid, args.camera)
     values = runner.run(env, what)
     runner.report(["terrain     %dx%d surfaces of %dx%d squares, camera %s" % (args.surfaces, args.surfaces, args.grid, args.grid, args.camera),
-                   "culling     %s" % (args.cull if runner.llvm else "n/a"),
                    "picture     hash %d" % values.get("pixels", 0)])
-    runner.save("%s-%dx%d-cull%s" % (args.camera, args.surfaces, args.grid, args.cull), ("surfaces", "grid", "cull", "pixels"))
+    runner.save("%s-%dx%d" % (args.camera, args.surfaces, args.grid), ("surfaces", "grid", "pixels"))
 
 
 if __name__ == "__main__":
