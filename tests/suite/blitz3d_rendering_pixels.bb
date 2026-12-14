@@ -474,7 +474,7 @@ Function Test_camera_clip_planes_pixels:Void()
 End Function
 
 ; --- camera_culling_pixels ---
-; CameraCulling turns the frustum culling of a camera on and off, and CameraCullingSource lets a camera use the culling of another.
+; Frustum culling is always on, and CameraCullingSource lets a camera use the culling of another.
 ; Culled meshes are not drawn at all, which TrisRendered shows (it counts what was given to the GPU). It needs a window and a GPU,
 ; so this is skipped without one.
 Function R_camera_culling_pixels:Int32(x:Int32, y:Int32)
@@ -509,24 +509,6 @@ Function Test_camera_culling_pixels:Void()
 	RenderWorld
 	Check "A cube out of view is culled", TrisRendered(), 0, 0
 
-	; Without culling it is given to the GPU, and still nobody sees it.
-	CameraCulling camera, 0
-	RenderWorld
-	Check "Without culling it is drawn", TrisRendered(), 12, 0
-	CheckTrue "It is not seen anyway", R_camera_culling_pixels(80, 60) < 20
-	CameraCulling camera, 1
-	RenderWorld
-	Check "Frustum culling again", TrisRendered(), 0, 0
-
-	; Only bit 1 counts: the other bits (the GPU culling of 2.0 and earlier) are ignored.
-	CameraCulling camera, 2
-	RenderWorld
-	Check "Bit 2 alone does not cull", TrisRendered(), 12, 0
-	CameraCulling camera, 7
-	RenderWorld
-	Check "Bit 1 with the others culls", TrisRendered(), 0, 0
-	CameraCulling camera, 1
-
 	; The culling of another camera: this one looks at the origin, the other at the cube. The other does not draw (projection mode 0), which
 	; does not stop it from being the one that decides.
 	Local other:Int32 = CreateCamera()
@@ -542,13 +524,6 @@ Function Test_camera_culling_pixels:Void()
 	RenderWorld
 	Check "The cube is not in view of the other camera", TrisRendered(), 0, 0
 	CheckTrue "It is not drawn though this camera looks at it", R_camera_culling_pixels(80, 60) < 20
-
-	; The other camera's setting counts: without culling there, everything is drawn.
-	CameraCulling other, 0
-	PositionEntity cube, 100, 0, 0
-	RenderWorld
-	Check "The culling of the other camera is off", TrisRendered(), 12, 0
-	CameraCulling other, 1
 
 	; A camera that follows another follows where it is now.
 	PositionEntity other, 0, 0, -10
