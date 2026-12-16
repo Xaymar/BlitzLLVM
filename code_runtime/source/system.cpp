@@ -55,6 +55,8 @@ extern "C" {
 
 extern "C" {
 void    bb_log_text(const char* text);
+uint16_t* bb_text_to_utf16(const char* text, size_t length);
+int32_t   bb_is_debug(void);
 void    bb_console_write(FILE* stream, const char* text, size_t length);
 int32_t bb_live_banks(void);
 int32_t bb_live_streams(void);
@@ -152,6 +154,31 @@ int32_t bb_ask_net_game(void)
 	static const char* const labels[] = { "Host", "Join", "Cancel" };
 	int                      pressed  = ask("Multiplayer", "Host a game, or join one?", false, labels, 3);
 	return pressed == 0 ? 2 : (pressed == 1 ? 1 : 0);
+}
+
+// Shows a runtime error of a debug build (-d) in a message box, like the debugger of the originals: a program of the GUI subsystem (the
+// default) has its error output in a terminal or in the output of an IDE at best, behind its own window, so the box is shown whether
+// there is one or not. A release build, a console program (--console) and a program without a window (BLITZLLVM_HEADLESS) only write
+// it to the error output, and so do the tests (BB_TEST_HOOKS), which must never wait for a person. Called after the runtime is shut
+// down, so no window of the program covers it.
+void bb_show_runtime_error(const char* text)
+{
+#if defined(_WIN32) && !defined(BB_TEST_HOOKS)
+	if (!bb_is_debug() || !can_ask()) {
+		return;
+	}
+	auto const* image = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+	auto const* dos   = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+	auto const* nt    = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
+	if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+		return;
+	}
+	uint16_t* wide = bb_text_to_utf16(text, strlen(text));
+	MessageBoxW(nullptr, reinterpret_cast<const wchar_t*>(wide), L"Runtime Error", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+	bb_free(wide);
+#else
+	(void)text;
+#endif
 }
 
 // What a program that was started with CreateProcess is to the stream: what it writes comes out of the stream, and what
