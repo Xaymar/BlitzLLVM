@@ -152,15 +152,22 @@ by indexing a table (cheap), buffers by decoding the number (back buffer, image 
   frame (and level), made on first use and freed with the image or texture. A buffer's lock lives in its object, so
   `LockBuffer`, `Lock Buffer` (#1236) and the pixel commands find it without searching.
 
-### Freed handles
+### Freed handles: reference counting
 
-A pointer to an object that was freed (`FreeEntity e`, then `PositionEntity e, ...`) can't be told apart from a live one
-by looking at it. Proposal: every handle object starts with a small header (its kind and whether it is alive).
+Decided by Xaymar on 17 Dec 2026: handle objects are reference counted, the same way objects of Types already are (#410).
 
-- Debug builds: freeing marks the object dead and keeps its memory, so every later use is the runtime error "the entity was
-  freed" at that line, as the number handles give today. Kept memory is the price of the check, debug only.
-- Release builds: the memory is freed, a later use is undefined like in C (usually a crash).
-- #923 (Free and Close set the variable to `Null` in modern) catches the common case at the variable itself.
+- Every handle object starts with the header of Type objects (`{ ptr, ptr, i32, i32 }`): the kind of handle where an
+  object has its handle number, and the flags word with bit 0 "freed" and the holder count from bit 2. The code that the
+  compiler emits for storing an object into a variable, field, array element or parameter counts holders of handles the
+  same way.
+- `FreeEntity e` (and every other Free/Close) marks the object freed and lets go of what it holds right away: the entity
+  leaves the scene, the image's pixels and GPU memory are freed, the stream is closed. The object itself stays until the
+  last variable lets go of it, then the runtime frees its memory (`bb_handle_unheld`).
+- Using a freed handle is a runtime error ("the entity was freed") in release builds too, like using a deleted object.
+  The check is one load and a branch in each `_p` entry point, instead of the lookup that number handles need.
+- An object that was never freed is never freed by losing its holders: `CreateCamera()` without keeping the result still
+  makes a camera, as today.
+- #923 (Free and Close set the variable to `Null` in modern) works on top of it: the variable lets go at once.
 
 ### What else changes
 
@@ -189,8 +196,6 @@ names. This is a first step towards the structured parameter lists of #782, not 
 
 ## Open questions
 
-- **Freed handles:** the debug-only header check above, or something else (generation counters, reference counting like
-  Struct #1242)?
 - **Going down the tree:** `LoadAnimMesh`, `GetChild`, `FindChild`, `PickedEntity` return `:Entity`, but programs often
   need a mesh from them (`GetSurface(FindChild(model, "head"), 1)`). Proposal: checked conversions named after the type,
   `MeshEntity(e)`, which give `Null` if the entity is no mesh, like `Int32()` for numbers.
@@ -210,4 +215,6 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - `:Stream` is both a `:ReadStream` and a `:WriteStream` (Xaymar, 3 Dec 2026, #917).
 - Typed handles come before `Lock Buffer` (Xaymar, 10 Dec 2026, #1236).
 - Modern handles are pointers to the runtime's objects from the start, not compile-time checks on numbers first (Xaymar,
+  17 Dec 2026).
+- Freed handles: reference counting like objects of Types, not a debug-only check or generation counters (Xaymar,
   17 Dec 2026).
