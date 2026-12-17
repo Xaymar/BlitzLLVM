@@ -33,10 +33,10 @@ Graphics 320, 240, 0, 2
 Check "GraphicsDepth of 0 asked", GraphicsDepth(), 32
 Graphics 320, 240, 32, 2
 SetBuffer BackBuffer()
-CheckTrue "BackBuffer", BackBuffer() <> 0
-CheckTrue "FrontBuffer", FrontBuffer() <> 0
+CheckTrue "BackBuffer", BackBuffer() <> Null
+CheckTrue "FrontBuffer", FrontBuffer() <> Null
 CheckTrue "The buffers are different", BackBuffer() <> FrontBuffer()
-Check "BackBuffer stays the same", BackBuffer(), BackBuffer()
+CheckTrue "BackBuffer stays the same", BackBuffer() = BackBuffer()
 Flip
 Flip False
 Flip 2
@@ -101,11 +101,11 @@ Local image:Int32 = CreateImage(32, 16)
 CheckTrue "CreateImage", image <> 0
 Check "ImageWidth", ImageWidth(image), 32
 Check "ImageHeight", ImageHeight(image), 16
-Check "ImageBuffer", ImageBuffer(image) <> 0, 1
+CheckTrue "ImageBuffer", ImageBuffer(image) <> Null = 1
 Local frames:Int32 = CreateImage(8, 8, 4)
 Check "CreateImage with frames width", ImageWidth(frames), 8
 Check "CreateImage with frames height", ImageHeight(frames), 8
-CheckTrue "ImageBuffer of a frame", ImageBuffer(frames, 3) <> 0
+CheckTrue "ImageBuffer of a frame", ImageBuffer(frames, 3) <> Null
 CheckTrue "ImageBuffer of frames differ", ImageBuffer(frames, 0) <> ImageBuffer(frames, 3)
 
 ; Handles are where the picture is held when it is drawn.
@@ -132,8 +132,8 @@ If GetEnv("BLITZLLVM_HEADLESS") = "" Then
 	SetBuffer ImageBuffer(frames, 0)
 	Cls
 	; BlitzPlus gives back the buffer that was set before.
-	Check "SetBuffer gives the old buffer", SetBuffer(BackBuffer()), ImageBuffer(frames, 0)
-	Check "SetBuffer gives the old buffer again", SetBuffer(BackBuffer()), BackBuffer()
+	CheckTrue "SetBuffer gives the old buffer", SetBuffer(BackBuffer()) = ImageBuffer(frames, 0)
+	CheckTrue "SetBuffer gives the old buffer again", SetBuffer(BackBuffer()) = BackBuffer()
 	SaveImage frames, folder + "/frames.bmp", 0
 	loaded = LoadImage(folder + "/frames.bmp")
 	CheckTrue "LoadImage", loaded <> 0
@@ -147,7 +147,7 @@ If GetEnv("BLITZLLVM_HEADLESS") = "" Then
 	Check "LoadAnimImage width", ImageWidth(animated), 8
 	Check "LoadAnimImage height", ImageHeight(animated), 8
 	Check "LoadAnimImage missing", LoadAnimImage(folder + "/missing.bmp", 8, 8, 0, 4), 0
-	CheckTrue "LoadAnimImage frames", ImageBuffer(animated, 3) <> 0
+	CheckTrue "LoadAnimImage frames", ImageBuffer(animated, 3) <> Null
 
 	FreeImage loaded
 	FreeImage animated
@@ -308,9 +308,9 @@ Check "GraphicsLost", GraphicsLost(), 0
 Check "ScanLine", ScanLine(), 0
 CheckTrue "GraphicsFormat", GraphicsFormat() > 0
 SetBuffer BackBuffer()
-Check "GraphicsBuffer", GraphicsBuffer(), BackBuffer()
+CheckTrue "GraphicsBuffer", GraphicsBuffer() = BackBuffer()
 SetBuffer FrontBuffer()
-Check "GraphicsBuffer front", GraphicsBuffer(), FrontBuffer()
+CheckTrue "GraphicsBuffer front", GraphicsBuffer() = FrontBuffer()
 SetBuffer BackBuffer()
 BufferDirty BackBuffer()
 suite_checks = suite_checks + 1

@@ -46,6 +46,144 @@ const std::pair<const char*, blitz::types::type> _map_to[] = {
 };
 
 namespace {
+	// A handle type and the types it goes in place of, see docs/Typed-Handles.md.
+	struct handle_type {
+		const char* name;
+		const char* parents; // Separated by commas, empty for a type of its own.
+	};
+
+	// The handle types of modern programs (docs/Typed-Handles.md) and their parents. A trait (the streams) is a parent that
+	// nothing is created as; a type can have several.
+	const handle_type _handles[] = {
+		{ "ReadableStream", "" },
+		{ "WritableStream", "" },
+		{ "SeekableStream", "" },
+		{ "FileReader", "ReadableStream,SeekableStream" },
+		{ "FileWriter", "WritableStream,SeekableStream" },
+		{ "File", "ReadableStream,WritableStream,SeekableStream" },
+		{ "Clipboard", "ReadableStream,WritableStream" },
+		{ "TCPSocket", "ReadableStream,WritableStream" },
+		{ "UDPSocket", "ReadableStream,WritableStream" },
+		{ "TCPServer", "" },
+		{ "Process", "" },
+		{ "Directory", "" },
+		{ "Bank", "" },
+		{ "Timer", "" },
+		{ "Random", "" },
+		{ "Entity", "" },
+		{ "CameraEntity", "Entity" },
+		{ "LightEntity", "Entity" },
+		{ "MeshEntity", "Entity" },
+		{ "SpriteEntity", "Entity" },
+		{ "TerrainEntity", "Entity" },
+		{ "MD2Entity", "Entity" },
+		{ "BSPEntity", "Entity" },
+		{ "Surface", "" },
+		{ "Brush", "" },
+		{ "Texture", "" },
+		{ "Image", "" },
+		{ "Buffer", "" },
+		{ "Font", "" },
+		{ "Movie", "" },
+		{ "Sound", "" },
+		{ "Channel", "" },
+		{ "AudioBus", "" },
+		{ "AudioEffect", "" },
+		{ "AudioScene", "" },
+		{ "Shader", "" },
+		{ "ShaderInstance", "" },
+		{ "Sampler", "" },
+		{ "Atlas", "" },
+		{ "PhysicsWorld", "" },
+		{ "PhysicsBody", "" },
+		{ "PhysicsConstraint", "" },
+		{ "Gadget", "" },
+		{ "WindowGadget", "Gadget" },
+		{ "ButtonGadget", "Gadget" },
+		{ "CanvasGadget", "Gadget" },
+		{ "PanelGadget", "Gadget" },
+		{ "LabelGadget", "Gadget" },
+		{ "TextFieldGadget", "Gadget" },
+		{ "TextAreaGadget", "Gadget" },
+		{ "ListBoxGadget", "Gadget" },
+		{ "ComboBoxGadget", "Gadget" },
+		{ "TabberGadget", "Gadget" },
+		{ "TreeViewGadget", "Gadget" },
+		{ "ToolBarGadget", "Gadget" },
+		{ "SliderGadget", "Gadget" },
+		{ "ProgBarGadget", "Gadget" },
+		{ "HtmlViewGadget", "Gadget" },
+		{ "DesktopGadget", "Gadget" },
+		{ "Menu", "" },
+		{ "IconStrip", "" },
+		{ "TreeViewNode", "" },
+	};
+
+	std::string lower_ascii(std::string text)
+	{
+		std::transform(text.begin(), text.end(), text.begin(), [](char c) { return (c & 0b10000000) ? c : (char)std::tolower(c); });
+		return text;
+	}
+
+	handle_type const* find_handle(std::string const& text)
+	{
+		auto key = lower_ascii(text);
+		for (auto const& h : _handles) {
+			if (lower_ascii(h.name) == key) {
+				return &h;
+			}
+		}
+		return nullptr;
+	}
+
+	// Whether `given` is `wanted` or one of its children, following every parent.
+	bool descends(handle_type const* given, std::string const& wanted)
+	{
+		if (!given) {
+			return false;
+		}
+		if (lower_ascii(given->name) == wanted) {
+			return true;
+		}
+		std::string parents = given->parents;
+		size_t      start   = 0;
+		while (start < parents.size()) {
+			auto end = parents.find(',', start);
+			if (end == std::string::npos) {
+				end = parents.size();
+			}
+			if (descends(find_handle(parents.substr(start, end - start)), wanted)) {
+				return true;
+			}
+			start = end + 1;
+		}
+		return false;
+	}
+} // namespace
+
+std::string blitz::types::handle_name(std::string const& text)
+{
+	auto h = find_handle(text);
+	return h ? h->name : std::string();
+}
+
+std::string blitz::types::a_handle(std::string const& text)
+{
+	auto name = handle_name(text);
+	return ((!name.empty() && std::string("AEIOU").find(name[0]) != std::string::npos) ? "an " : "a ") + name;
+}
+
+bool blitz::types::handle_accepts(std::string const& wanted, std::string const& given)
+{
+	return find_handle(wanted) && descends(find_handle(given), lower_ascii(wanted));
+}
+
+bool blitz::types::handles_related(std::string const& a, std::string const& b)
+{
+	return handle_accepts(a, b) || handle_accepts(b, a);
+}
+
+namespace {
 	std::string lower_long_name(blitz::types::type type)
 	{
 		std::string name = blitz::types::long_name(type);
@@ -58,6 +196,8 @@ std::string blitz::types::to_string(blitz::types::type type)
 {
 	if (type == type::STRUCT) {
 		return "struct";
+	} else if (type == type::HANDLE) {
+		return "handle";
 	}
 
 	for (auto kv : _map_to) {
@@ -216,6 +356,7 @@ unsigned blitz::types::bits(blitz::types::type type)
 	case type::INT64:
 	case type::UINT64:
 	case type::FLOAT64:
+	case type::HANDLE:
 		return 64;
 	default:
 		return 0;
@@ -233,6 +374,7 @@ std::string blitz::types::to_llvm(blitz::types::type type)
 		return "double";
 	case type::STRING:
 	case type::STRUCT:
+	case type::HANDLE:
 		return "ptr";
 	case type::UNKNOWN:
 		return "void";

@@ -398,6 +398,21 @@ void blitz::parser::parse_file(std::filesystem::path file, ast::block& into)
 	auto saved_pos    = _pos;
 
 	load(file);
+	if (_include_stack.size() == 1) {
+		// The main file decides about the features before its first statement, which are all known now that it is read. Like the
+		// compiler (apply_pragmas), each later name wins, and compatibility mode has none of the modern features.
+		_typed_handles = typed_handles;
+		for (auto const& p : _program->pragmas) {
+			if (!p.main_file || !p.before_code) {
+				continue;
+			}
+			if ((p.name == "modern") || (p.name == "typed-handles")) {
+				_typed_handles = p.on;
+			} else if (p.name == "compatibility") {
+				_typed_handles = false;
+			}
+		}
+	}
 	while (true) {
 		skip_empty();
 		if (tk().type == blitz::token::variant::ENDOFFILE) {

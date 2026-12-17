@@ -14,6 +14,7 @@
 // What the parts of the graphics code share: the state of the window and of drawing, and the helpers
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
+#include "handles.h"
 #include "load_pool.hpp"
 #include "mapped_file.h"
 #include "profile.hpp"
@@ -845,6 +846,20 @@ namespace bb::gfx {
 		bb::rhi::format   format  = bb::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
+	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics_buffer_objects.cpp).
+	struct buffer_object {
+		bb_handle_header header{};
+		int32_t          buffer = 0;       // The number of the buffer.
+		locked_buffer*   lock   = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics_pixels.cpp).
+	};
+	/** The object of a buffer number, made the first time it is asked for. Null for 0. */
+	buffer_object* buffer_object_for(int32_t buffer);
+	/** The number of the buffer of an object, 0 for Null; a runtime error if it was freed. `what` is the command. */
+	int32_t buffer_number(buffer_object* object, const char* what);
+	/** Freeing an image or texture frees the objects of its buffers. */
+	void buffer_objects_image_freed(int image);
+	void buffer_objects_texture_freed(int texture);
+
 	// Shared state
 	extern constinit thread_local state g; // Belongs to the thread that runs the program; the other threads (the GPU submission thread, the loaders) are handed what they need.
 
@@ -1647,6 +1662,12 @@ int32_t bb_front_buffer(void);
 int32_t bb_back_buffer(void);
 int32_t bb_set_buffer(int32_t buffer);
 int32_t bb_graphics_buffer(void);
+int32_t bb_load_buffer(int32_t buffer, const char* file);
+void bb_buffer_dirty(int32_t buffer);
+int32_t bb_canvas_buffer(int32_t handle);
+int32_t bb_desktop_buffer(void);
+void bb_set_camera_buffer(int32_t camera, int32_t buffer);
+int32_t bb_get_camera_buffer(int32_t camera);
 void bb_app_title(const char* title, const char* close_prompt);
 void bb_flip(int32_t vwait);
 void bb_set_graphics_refresh_rate(float rate);

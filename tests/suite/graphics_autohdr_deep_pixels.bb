@@ -37,16 +37,16 @@ Graphics3D W, H, 64, 2
 SetBuffer BackBuffer()
 
 ; A value between two steps of 8 bits keeps its place: 0.25 is 63.75 of 255, the 8 bit picture would round it to 64.
-WritePixel64 10, 10, 0, 0.25, 0.25, 0.25, 1.0
+WritePixel64 10, 10, Null, 0.25, 0.25, 0.25, 1.0
 Flip 2
 Check "precision is kept", Shown(10, 10, 1), 0.101752, 0.0003
 
 ; Above 1 is brighter than SDR white, up to the peak (1000 nits is 12.5 when the system does not say).
-WritePixel64 10, 10, 0, 2.0, 0.5, 2.0, 1.0
+WritePixel64 10, 10, Null, 2.0, 0.5, 2.0, 1.0
 Flip 2
 Check "above white is brighter", Shown(10, 10, 0), 9.90769, 0.02
 Check "the others stay", Shown(10, 10, 1), 0.428, 0.005
-WritePixel64 10, 10, 0, 3.0, 0.0, 0.0, 1.0
+WritePixel64 10, 10, Null, 3.0, 0.0, 0.0, 1.0
 Flip 2
 Check "cut at the peak", Shown(10, 10, 0), 12.5, 0.02
 
@@ -58,12 +58,12 @@ Check "cut at the maximum that was set", Shown(10, 10, 0), 5, 0.02
 
 ; Mode 1 goes through the gamma pass, which in HDR is in 16 bit floating point: the precision is kept, but 1.0 is the most it has.
 SetGraphicsHDR 1, 0, 160
-WritePixel64 10, 10, 0, 0.25, 0.25, 0.25, 1.0
+WritePixel64 10, 10, Null, 0.25, 0.25, 0.25, 1.0
 Flip 2
 Flip 2
 Check "mode 1 keeps the precision", Shown(10, 10, 1), 0.101752, 0.0003
 SetGraphicsHDR 1, 0, 160
-WritePixel64 10, 10, 0, 2.0, 0.0, 0.0, 1.0
+WritePixel64 10, 10, Null, 2.0, 0.0, 0.0, 1.0
 Flip 2
 Check "mode 1 stops at white", Shown(10, 10, 0), 2, 0.005
 

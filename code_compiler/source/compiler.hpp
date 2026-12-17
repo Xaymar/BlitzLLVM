@@ -190,6 +190,7 @@ namespace blitz {
 			std::string pointer;
 			uint32_t    count;
 			std::string sname;
+			bool        handle = false; // A handle of a modern program, see handles.h of the runtime.
 		};
 		std::vector<object_local>                        _object_locals;      // Where objects are held that are let go when the function ends.
 		std::vector<std::pair<std::string, uint32_t>>    _string_locals;      // Where strings live that are freed when the function ends.
@@ -307,6 +308,9 @@ namespace blitz {
 		 * one whose rest pose was not taken is a runtime error, instead of taking it. A runtime behaviour: the program tells the runtime when
 		 * it starts. */
 		bool forbid_implicit_rest_pose = false;
+		/** Handles have types of their own (:Entity, :Image, ...) that are checked, instead of being Int32. The parser has to be told the
+		 * same (parser::typed_handles), as it decides what `:Entity` means. See docs/Typed-Handles.md. */
+		bool typed_handles = false;
 
 		/** Using a variable that was never declared (Local, Global, Dim, parameter) is an error, instead of the warning implicit-variable. */
 		bool forbid_implicit_variables = false;
@@ -466,6 +470,8 @@ namespace blitz {
 		value       zero(blitz::types::type type);
 		value       constant(blitz::types::type type, double number);
 		value       convert(value from, blitz::types::type to, ast::location const& where, bool warn, std::string const& to_sname = std::string(), ast::range const* covers = nullptr);
+		value       convert_handle(value from, blitz::types::type to, ast::location const& where, std::string const& to_sname);
+		static std::string describe_type(blitz::types::type t, std::string const& sname);
 		value       call_runtime(const char* symbol, blitz::types::type ret, std::vector<value> const& args);
 		std::string stack_string(uint32_t size);
 		std::string stack_string_alloca();

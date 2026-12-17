@@ -179,7 +179,7 @@ std::string blitz::compiler::string_constant(std::string const& text)
 ////////////////////////////////////////////////////////////////////////////////
 blitz::compiler::value blitz::compiler::zero(type t)
 {
-	if ((t == type::STRING) || (t == type::STRUCT)) {
+	if ((t == type::STRING) || (t == type::STRUCT) || (t == type::HANDLE)) {
 		return { "null", t };
 	} else if (blitz::types::is_real(t)) {
 		return { "0.0", t };
@@ -357,6 +357,8 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	}
 	if (from.type == type::UNKNOWN) {
 		throw err(where, "Expression does not return a value.");
+	} else if ((from.type == type::HANDLE) || (to == type::HANDLE)) {
+		return convert_handle(from, to, where, to_sname);
 	} else if (from.type == to) {
 		if (to == type::STRUCT) {
 			std::string wanted = lower(to_sname);
@@ -462,6 +464,43 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	throw err(where, "Can't convert from " + t::to_string(from.type) + " to " + t::to_string(to) + ".");
 }
 
+// With typed handles a handle only goes where its type or one of its parents is expected, and Null goes everywhere. Nothing else
+// converts to or from a handle: it is not a number.
+blitz::compiler::value blitz::compiler::convert_handle(value from, type to, ast::location const& where, std::string const& to_sname)
+{
+	auto wanted = lower(to_sname);
+	if ((from.type == type::STRUCT) && from.sname.empty() && (from.repr == "null")) {
+		return { "null", type::HANDLE, wanted };
+	}
+	if ((from.type == type::HANDLE) && (to == type::HANDLE)) {
+		if (!wanted.empty() && !blitz::types::handle_accepts(wanted, from.sname)) {
+			throw err(where, "Type mismatch: " + blitz::types::a_handle(from.sname) + " is not " + blitz::types::a_handle(wanted) + ".");
+		}
+		if (!wanted.empty()) {
+			from.sname = wanted;
+		}
+		return from;
+	}
+	if (from.type == type::HANDLE) {
+		throw err(where, "The value is " + blitz::types::a_handle(from.sname) + ", a handle, not a number: it can't be used where " + describe_type(to, to_sname) +
+		                     " is needed. Handles only go into variables, parameters and fields of their own type (typed-handles, part of modern).");
+	}
+	throw err(where, describe_type(from.type, from.sname) + " can't be used where " + blitz::types::a_handle(wanted) +
+	                     " is needed: only a handle of that type, or Null, can (typed-handles, part of modern).");
+}
+
+// What an error message calls a type: "a Float32", "a String", "an object of type 'enemy'", "a CameraEntity".
+std::string blitz::compiler::describe_type(type t, std::string const& sname)
+{
+	if (t == type::HANDLE) {
+		return blitz::types::a_handle(sname);
+	} else if (t == type::STRUCT) {
+		return sname.empty() ? std::string("Null") : "an object of type '" + sname + "'";
+	}
+	auto name = blitz::types::long_name(t);
+	return ((!name.empty() && (name[0] == 'I' || name[0] == 'U')) ? "an " : "a ") + name;
+}
+
 type blitz::compiler::common_type(type lhs, type rhs, ast::location const& where)
 {
 	namespace t = blitz::types;
@@ -501,6 +540,9 @@ std::string blitz::compiler::truthy(value v, ast::location const& where)
 		auto num = convert(v, type::INT32, where, false);
 		emit(r + " = icmp ne i32 " + num.repr + ", 0");
 	} else if (v.type == type::STRUCT) {
+		emit(r + " = icmp ne ptr " + v.repr + ", null");
+	} else if (v.type == type::HANDLE) {
+		// Like an object: true unless it is Null.
 		emit(r + " = icmp ne ptr " + v.repr + ", null");
 	} else {
 		throw err(where, "Expression does not return a value.");
@@ -631,6 +673,8 @@ blitz::compiler::variable blitz::compiler::create_local(std::string const& name,
 	}
 	if ((t == type::STRUCT) && !sname.empty() && !_in_main) {
 		_object_locals.push_back({ ptr, count, lower(sname) });
+	} else if ((t == type::HANDLE) && !_in_main) {
+		_object_locals.push_back({ ptr, count, lower(sname), true });
 	}
 	return var;
 }
@@ -706,6 +750,7 @@ std::string blitz::compiler::declaration_suffix(type t, std::string const& sname
 	switch (t) {
 	case type::UNKNOWN: return ":" + blitz::types::long_name(type::INT32);
 	case type::STRUCT: return "." + sname;
+	case type::HANDLE: return ":" + blitz::types::handle_name(sname);
 	default: return ":" + blitz::types::long_name(t);
 	}
 }
@@ -1018,6 +1063,7 @@ namespace {
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-deprecated-commands", &blitz::compiler::forbid_deprecated_commands, "forbids commands that are deprecated, such as CameraCulling", "allows commands that are deprecated, with the warning deprecated-command" },
 		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
+		{ "typed-handles", &blitz::compiler::typed_handles, "gives handles types of their own (:Entity, :Image, ...) that are checked", "treats handles as Int32 like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 

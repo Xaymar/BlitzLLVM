@@ -102,11 +102,12 @@ void blitz::compiler::scope_end(scope& sc)
 // one it held before let go.
 void blitz::compiler::store_value(address const& target, value const& v)
 {
-	if ((target.type == type::STRUCT) && !target.sname.empty()) {
+	if (((target.type == type::STRUCT) && !target.sname.empty()) || (target.type == type::HANDLE)) {
 		// The counting is part of the program: the new object gets a holder, the old one loses its, and the runtime is only called
 		// when that was the last holder of a deleted object. The count is in flags (see bb_object): bit 0 deleted, holders from bit 2.
 		auto const tbaa = std::string(target.element ? ", !tbaa !900004" : "");
-		auto        list = need_type(target.sname, {}).list;
+		bool        handle = (target.type == type::HANDLE); // The handles of a modern program have the same header (handles.h).
+		auto        list   = handle ? std::string() : need_type(target.sname, {}).list;
 		auto        old = tmp();
 		emit(old + " = load ptr, ptr " + target.pointer + tbaa);
 		auto same = tmp();
@@ -142,8 +143,13 @@ void blitz::compiler::store_value(address const& target, value const& v)
 		emit(last + " = icmp eq i32 " + old_n + ", 1");
 		emit_terminator("br i1 " + last + ", label %" + free_l + ", label %" + done_l + "_store");
 		begin_label(free_l);
-		declare("bb_object_unheld", "declare void @bb_object_unheld(ptr, ptr)");
-		emit("call void @bb_object_unheld(ptr " + old + ", ptr " + list + ")");
+		if (handle) {
+			declare("bb_handle_unheld", "declare void @bb_handle_unheld(ptr)");
+			emit("call void @bb_handle_unheld(ptr " + old + ")");
+		} else {
+			declare("bb_object_unheld", "declare void @bb_object_unheld(ptr, ptr)");
+			emit("call void @bb_object_unheld(ptr " + old + ", ptr " + list + ")");
+		}
 		emit_terminator("br label %" + done_l + "_store");
 		begin_label(done_l + "_store");
 		emit("store ptr " + v.repr + ", ptr " + target.pointer + tbaa);
@@ -658,7 +664,7 @@ void blitz::compiler::gen_function(ast::function const& fn)
 			auto copy = tmp();
 			emit(copy + " = call ptr @bb_str_dup(ptr %a" + std::to_string(idx) + ")");
 			emit("store ptr " + copy + ", ptr " + var.pointer);
-		} else if ((param.type == type::STRUCT) && !param.struct_name.empty()) {
+		} else if (((param.type == type::STRUCT) && !param.struct_name.empty()) || (param.type == type::HANDLE)) {
 			// The function holds what it was given, so that it stays while the function runs.
 			store_value({ var.pointer, param.type, lower(param.struct_name), 0, false }, value{ "%a" + std::to_string(idx), param.type, lower(param.struct_name) });
 		} else {
@@ -694,8 +700,27 @@ void blitz::compiler::gen_function(ast::function const& fn)
 		emit(held + " = load ptr, ptr " + _ret_slot);
 		emit(alive + " = call ptr @bb_object_alive(ptr " + held + ")");
 		emit("store ptr " + alive + ", ptr " + _ret_slot);
+	} else if (!fn.is_void && (fn.type == type::HANDLE)) {
+		// The same for a handle that was freed (typed handles).
+		auto held = tmp(), alive = tmp();
+		declare("bb_handle_alive", "declare ptr @bb_handle_alive(ptr)");
+		emit(held + " = load ptr, ptr " + _ret_slot);
+		emit(alive + " = call ptr @bb_handle_alive(ptr " + held + ")");
+		emit("store ptr " + alive + ", ptr " + _ret_slot);
 	}
 	for (auto const& local : _object_locals) {
+		if (local.handle) {
+			if (local.count) {
+				declare("bb_handle_drop_array", "declare void @bb_handle_drop_array(ptr, i64)");
+				emit("call void @bb_handle_drop_array(ptr " + local.pointer + ", i64 " + std::to_string(local.count) + ")");
+			} else {
+				declare("bb_handle_drop", "declare void @bb_handle_drop(ptr)");
+				auto held = tmp();
+				emit(held + " = load ptr, ptr " + local.pointer);
+				emit("call void @bb_handle_drop(ptr " + held + ")");
+			}
+			continue;
+		}
 		if (local.count) {
 			declare("bb_object_drop_array", "declare void @bb_object_drop_array(ptr, i64, ptr)");
 			emit("call void @bb_object_drop_array(ptr " + local.pointer + ", i64 " + std::to_string(local.count) + ", ptr " + need_type(local.sname, {}).list + ")");
@@ -761,7 +786,7 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const& param, varia
 			v = { copy, type::STRING };
 			_uses_strings = true;
 		}
-		if ((param.type == type::STRUCT) && !param.struct_name.empty()) {
+		if (((param.type == type::STRUCT) && !param.struct_name.empty()) || (param.type == type::HANDLE)) {
 			store_value({ var.pointer, param.type, lower(param.struct_name), 0, false }, { v.repr, param.type, lower(param.struct_name) });
 			return;
 		}
@@ -783,7 +808,7 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const& param, varia
 				held = copy;
 				_uses_strings = true;
 			}
-			if ((param.type == type::STRUCT) && !param.struct_name.empty()) {
+			if (((param.type == type::STRUCT) && !param.struct_name.empty()) || (param.type == type::HANDLE)) {
 				store_value({ var.pointer, param.type, lower(param.struct_name), 0, false }, { held, param.type, lower(param.struct_name) });
 				return;
 			}

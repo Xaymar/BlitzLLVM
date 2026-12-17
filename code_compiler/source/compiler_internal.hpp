@@ -42,7 +42,34 @@ namespace blitz::compiler_detail {
 		double      defaults[16]; // Defaults for the parameters that were not provided.
 		bool        lead; // If only one argument is provided for two parameters, it is the second one (Rand(10) == Rand(1, 10)).
 		const char* names; // The names of the parameters in lowerCamelCase (see builtins.inc), separated by commas, such as "file,flags".
+		const char* handles = nullptr; // The handle types of the result and the parameters (see builtins.inc), such as "CameraEntity|Entity".
 	};
+
+	// The handle type of the result (index -1) or of a parameter of a builtin, empty for a plain number. See builtins.inc.
+	inline std::string builtin_handle(builtin const* entry, int index)
+	{
+		if (!entry->handles) {
+			return std::string();
+		}
+		std::string text = entry->handles;
+		auto        bar  = text.find('|');
+		if (index < 0) {
+			return text.substr(0, bar);
+		}
+		if (bar == std::string::npos) {
+			return std::string();
+		}
+		size_t start = bar + 1;
+		for (int idx = 0; idx < index; idx++) {
+			start = text.find(',', start);
+			if (start == std::string::npos) {
+				return std::string();
+			}
+			start++;
+		}
+		auto end = text.find(',', start);
+		return text.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+	}
 
 	inline const builtin builtins[] = {
 #include "builtins.inc"

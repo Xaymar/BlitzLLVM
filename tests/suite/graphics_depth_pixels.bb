@@ -91,7 +91,7 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 	If depth = 30
 		WritePixel 50, 50, word
 		CheckTrue name + "30 bits keep the word", ReadPixel(50, 50) = word
-		stored = ReadPixel64(50, 50, 0, r, g, b, a)
+		stored = ReadPixel64(50, 50, Null, r, g, b, a)
 		Check name + "30 bits in 64, red", Float32(r), 1000.0 / 1023.0, 0.001
 		Check name + "30 bits in 64, alpha", Float32(a), 1.0, 0.001
 		LockBuffer BackBuffer()
@@ -105,8 +105,8 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 		CheckTrue name + "Unlocked word", ReadPixel(52, 50) = word
 	ElseIf depth = 64
 		; Half floats are kept exactly, and values above 1 stay (the Long is the memory: R lowest, then G, B and A, each the bits of a half).
-		WritePixel64 50, 50, 0, 0.5, 0.25, 2.0, 1.0
-		stored = ReadPixel64(50, 50, 0, r, g, b, a)
+		WritePixel64 50, 50, Null, 0.5, 0.25, 2.0, 1.0
+		stored = ReadPixel64(50, 50, Null, r, g, b, a)
 		Check name + "64 bits, red", Float32(r), 0.5, 0
 		Check name + "64 bits, green", Float32(g), 0.25, 0
 		Check name + "64 bits, blue above 1", Float32(b), 2.0, 0
@@ -116,19 +116,19 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 		Check name + "ReadPixel clamps blue", ReadPixel(50, 50) And 255, 255, 0
 		LockBuffer BackBuffer()
 		CheckTrue name + "Locked 64 bits", ReadPixelFast64(50, 50) = stored
-		CheckTrue name + "Locked 64 bits with channels", ReadPixelFast64(50, 50, 0, r, g, b, a) = stored
+		CheckTrue name + "Locked 64 bits with channels", ReadPixelFast64(50, 50, Null, r, g, b, a) = stored
 		Check name + "Locked 64 bits, blue above 1", Float32(b), 2.0, 0
 		Check name + "LockedFormat", LockedFormat(), 6
 		Check name + "LockedPitch", LockedPitch(), 64 * 8
-		WritePixelFast64 51, 50, 0, r, g, b, a
+		WritePixelFast64 51, 50, Null, r, g, b, a
 		CopyPixelFast 51, 50, BackBuffer(), 52, 50, BackBuffer()
 		CheckTrue name + "CopyPixelFast keeps all of it", ReadPixelFast64(52, 50) = stored
 		UnlockBuffer BackBuffer()
 		CheckTrue name + "Unlocked 64 bits", ReadPixel64(52, 50) = stored
 	Else
 		; Not made of floats: the channels are the value from 0 to 1 that the stored bits mean, and writing clamps to 0 to 1.
-		WritePixel64 50, 50, 0, 0.5, 0.25, 2.0, 1.0
-		ReadPixel64 50, 50, 0, r, g, b, a
+		WritePixel64 50, 50, Null, 0.5, 0.25, 2.0, 1.0
+		ReadPixel64 50, 50, Null, r, g, b, a
 		Check name + "8 bits in 64, red", Float32(r), 0.5, 0.01
 		Check name + "8 bits in 64, green", Float32(g), 0.25, 0.01
 		Check name + "8 bits in 64, blue is clamped", Float32(b), 1.0, 0.001

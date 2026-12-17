@@ -201,7 +201,7 @@ Check "An unknown extension is a BMP", PeekByte(bank, 0) * 256 + PeekByte(bank, 
 FreeBank bank
 Check "No extension", SaveBuffer(FrontBuffer(), unique + "noext"), 1
 Check "A folder that does not exist", SaveBuffer(FrontBuffer(), unique + "nodir/x.png"), 0
-Check "A bad buffer", SaveBuffer(0, unique + "z.png"), 0
+Check "A bad buffer", SaveBuffer(Null, unique + "z.png"), 0
 
 ; SaveImage and SaveTexture.
 Local img:Int32 = CreateImage(W, H)

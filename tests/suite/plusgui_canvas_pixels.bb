@@ -53,9 +53,9 @@ CheckTrue "Two windows of the computer", QueryObject(a, 1) <> QueryObject(b, 1)
 Pump()
 
 ; The buffer of a canvas is the same every time it is asked for.
-Local cab:Int32 = CanvasBuffer(ca)
-CheckTrue "CanvasBuffer", cab <> 0
-Check "CanvasBuffer keeps its handle", CanvasBuffer(ca), cab
+Local cab:Buffer = CanvasBuffer(ca)
+CheckTrue "CanvasBuffer", cab <> Null
+CheckTrue "CanvasBuffer keeps its handle", CanvasBuffer(ca) = cab
 
 ; What is drawn to a canvas is seen when the canvas is flipped, and in its window only.
 SetBuffer CanvasBuffer(ca)
@@ -84,7 +84,7 @@ SetBuffer CanvasBuffer(ca)
 Color 0, 255, 0
 Origin 5, 7
 FlipCanvas ca
-Check "FlipCanvas keeps the buffer", GraphicsBuffer(), cab
+CheckTrue "FlipCanvas keeps the buffer", GraphicsBuffer() = cab
 Check "FlipCanvas keeps the color", ColorGreen(), 255
 Check "FlipCanvas keeps the color's red", ColorRed(), 0
 Origin 0, 0

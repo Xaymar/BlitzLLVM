@@ -53,6 +53,9 @@ namespace blitz {
 			STRING,
 			// User-defined Struct
 			STRUCT,
+			// A handle of the runtime (:Entity, :Image, ...) with typed handles (modern): a pointer to the runtime's object. Its name
+			// goes where a Struct has the name of its Type. Without typed handles the names are just Int32. See docs/Typed-Handles.md.
+			HANDLE,
 		};
 
 		/** The largest size that a vector, or one axis of a matrix, can have. */
@@ -83,6 +86,18 @@ namespace blitz {
 		bool     is_real(blitz::types::type type);
 		bool     is_signed(blitz::types::type type);
 		unsigned bits(blitz::types::type type);
+
+		/** The name of a handle type as it is written (CameraEntity) for its name in any case, empty if it isn't one. */
+		std::string handle_name(std::string const& text);
+
+		/** The name of a handle type with "a" or "an" in front: "an Entity", "a Buffer". */
+		std::string a_handle(std::string const& text);
+
+		/** If a handle of type `given` can go where `wanted` is expected: the same type or one of its children. Names in any case. */
+		bool handle_accepts(std::string const& wanted, std::string const& given);
+
+		/** If two handle types can be compared: one of them is the other one or one of its children. Names in any case. */
+		bool handles_related(std::string const& a, std::string const& b);
 
 		/** LLVM IR type name for the given type. */
 		std::string to_llvm(blitz::types::type type);

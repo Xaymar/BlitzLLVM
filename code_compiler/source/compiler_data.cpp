@@ -145,6 +145,9 @@ void blitz::compiler::gen_dim(ast::dim_statement const* node)
 			// What the strings of the old array owned is freed before it is made again.
 			call_runtime("bb_dim_free_strings", type::UNKNOWN, { { var->pointer, type::STRUCT } });
 		}
+		if (var->type == type::HANDLE) {
+			call_runtime("bb_dim_drop_handles", type::UNKNOWN, { { var->pointer, type::STRUCT } });
+		}
 		if ((var->type == type::STRUCT) && !var->sname.empty()) {
 			// The objects of the old array are let go before it is made again.
 			call_runtime("bb_dim_drop_objects", type::UNKNOWN, { { var->pointer, type::STRUCT }, { need_type(var->sname, decl.where).list, type::STRUCT } });
