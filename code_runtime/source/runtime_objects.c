@@ -30,6 +30,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #endif
 
 #include "runtime_internal.h"
+#include "handles.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Objects (Types)
@@ -88,6 +89,9 @@ typedef struct bb_list {
 	int64_t            iterating; // How many For Each loops over this type are running.
 	const bb_objfield* objects;   // The fields that hold objects.
 } bb_list;
+
+// Stands in for the list of a field that holds handles of a modern program (typed handles), which deleting the object lets go of.
+bb_list bb_handle_fields;
 
 // Handles are numbers that stand in for objects. Index 0 is never used.
 static bb_object** bb_handles     = NULL;
@@ -322,6 +326,10 @@ void bb_object_delete(bb_object* object, bb_list* list)
 		// The objects it held are let go, a chain of deleted objects follows.
 		for (const bb_objfield* field = list->objects; field->list; field++) {
 			bb_object** slot = (bb_object**)((char*)object + field->offset);
+			if (field->list == &bb_handle_fields) {
+				bb_handle_drop_array((bb_handle_header**)slot, field->count ? field->count : 1); // Handles of a modern program.
+				continue;
+			}
 			bb_object_drop_array(slot, field->count ? field->count : 1, field->list);
 		}
 	}
@@ -489,6 +497,21 @@ void bb_dim_drop_objects(bb_array* array, bb_list* list)
 		}
 	}
 	bb_object_drop_array((bb_object**)array->data, total, list);
+}
+
+// The same for an array of handles of a modern program.
+void bb_dim_drop_handles(bb_array* array)
+{
+	if (!array->data) {
+		return;
+	}
+	int64_t total = array->pitch;
+	for (int32_t i = 1; i < 4; i++) {
+		if (array->size[i]) {
+			total *= array->size[i];
+		}
+	}
+	bb_handle_drop_array((bb_handle_header**)array->data, total);
 }
 
 void bb_dim(bb_array* array, int64_t element_size, int32_t dimensions, int32_t b0, int32_t b1, int32_t b2, int32_t b3)

@@ -92,6 +92,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/runtime.c"
 	"source/affinity.h"
 	"source/runtime_objects.c"
+	"source/handles.c"
+	"source/handles.h"
 	"source/blitz32.c"
 	"source/blitz32.h"
 	"source/runtime_strings.c"
