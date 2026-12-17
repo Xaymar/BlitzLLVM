@@ -31,6 +31,7 @@ Global MicroBrush% = CreateBrush(255, 128, 64)
 
 ; 4096 pivots in a row, for the cases that walk over many entities (entity memory layout, #744).
 Dim MicroPivots%(65535)
+Dim MicroOrder%(65535) ; The same pivots in a shuffled order, see Stride_RandomEntityX.
 Global MicroPivotCount% = 4096
 Dim MicroGrid%(99)
 Dim MicroBalls%(99)
@@ -83,6 +84,8 @@ Stride_Turn(4096)
 Stride_EntityX(65536)
 Stride_Position(65536)
 Stride_Turn(65536)
+; EntityX of the 65536 pivots in a random order, which no prefetcher follows: each one costs the misses of finding the entity.
+Stride_RandomEntityX(65536)
 MicroPivotsTo(4096)
 
 ; Transforms
@@ -546,6 +549,33 @@ Function Stride_EntityX%(count%)
 	While MicroRun()
 		For i = 1 To MicroN
 			s = s + EntityX(MicroPivots(i And mask), True)
+		Next
+	Wend
+	MicroSinkF = MicroSinkF + s
+End Function
+
+Function Stride_RandomEntityX%(count%)
+	If Not MicroCase(MicroPivotsName$("random-entityx", count)) Then Return
+	MicroPivotsTo count
+	; The handles in a shuffled order, the same every run.
+	Local i%
+	For i = 0 To count - 1
+		MicroOrder(i) = MicroPivots(i)
+	Next
+	SeedRnd 1263
+	Local j%
+	Local t%
+	For i = count - 1 To 1 Step -1
+		j = Rand(0, i)
+		t = MicroOrder(i)
+		MicroOrder(i) = MicroOrder(j)
+		MicroOrder(j) = t
+	Next
+	Local mask% = count - 1
+	Local s# = 0
+	While MicroRun()
+		For i = 1 To MicroN
+			s = s + EntityX(MicroOrder(i And mask), True)
 		Next
 	Wend
 	MicroSinkF = MicroSinkF + s
