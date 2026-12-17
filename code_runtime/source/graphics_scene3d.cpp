@@ -3471,7 +3471,6 @@ namespace bb::gfx {
 		pack_lights(out, places);
 	}
 	static vector4 current_planes[6]; // The planes of what the camera sees, see mesh_collector.
-	static bool  have_planes;
 	static vector2 current_pixels;  // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
 	static vector3 current_view;    // Zoom, far plane and height divided by width of the camera, for planes.
 	static float current_near = 0.1f;          // The near plane of the camera.
@@ -4121,7 +4120,7 @@ namespace bb::gfx {
 				// Held somewhere else than in the middle, it hangs from there.
 				m[12 + axis] = position[axis] - e->sprite_handle[0] * m[0 + axis] - e->sprite_handle[1] * m[4 + axis];
 			}
-			if (have_planes && mesh_outside_view(*e, m, current_origin, current_planes)) {
+			if (mesh_outside_view(*e, m, current_origin, current_planes)) {
 				return;
 			}
 		}
@@ -4758,9 +4757,8 @@ namespace bb::gfx {
 		}
 	}
 
-	// What a camera culls by: the settings of CameraCulling, and the view that CameraCullingSource names, if it does.
+	// What a camera culls by: its own view, or the view that CameraCullingSource names. Frustum culling is always on.
 	struct culling_choice {
-		int   flags      = 1;     // 1 = frustum culling, 2 = culling on the GPU.
 		bool  has_source = false; // Whether the planes are the ones of another camera.
 		vector4 planes[6] = {}; // Of that camera, for positions relative to 'origin'.
 		vector3 origin = {};
@@ -4805,7 +4803,6 @@ namespace bb::gfx {
 			current = next;
 			e       = n;
 		}
-		choice.flags = e->cam->cam_cull_flags;
 		if (current != handle) {
 			choice.has_source = true;
 			culling_planes_of(*e, current, target_w, target_h, choice.planes, choice.origin);
@@ -5093,7 +5090,6 @@ namespace bb::gfx {
 			}
 		}
 		memcpy(current_planes, planes, sizeof(current_planes));
-		have_planes = (culling.flags & 1) != 0;
 		float camera_norm = 0;
 		for (int i = 0; i < 12; i++) {
 			if ((i & 3) != 3) {
@@ -5309,7 +5305,7 @@ namespace bb::gfx {
 
 		draw_list list;
 		plane_lanes    lanes     = planes_by_lane(planes);
-		mesh_collector collector = { &list, &view, &current_origin, have_planes ? planes : nullptr, &lanes, camera_growth };
+		mesh_collector collector = { &list, &view, &current_origin, planes, &lanes, camera_growth };
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
@@ -5444,7 +5440,7 @@ namespace bb::gfx {
 
 	static bool invert_matrix(matrix4x4 const& m, double* out);
 
-	// Whether a camera can be part of a shared pass, and what it sees. Cameras that take their culling from another or do not cull, and
+	// Whether a camera can be part of a shared pass, and what it sees. Cameras that take their culling from another, and
 	// matrices whose frustum has no far end, can not. Neither can cameras with render state of their own (SetCameraChannels,
 	// SetCameraDepthTest, SetCameraDepthWrite, SetCameraClsDepth): the draws that are shared carry the depth state of the camera that made them.
 	static bool group_member(int handle, bb::entity& cam, target_ref const& target, group_view& out)
@@ -5453,7 +5449,7 @@ namespace bb::gfx {
 		if ((c.cam_channels != 15) || (c.cam_depth_test != 3) || !c.cam_depth_write || (c.cam_cls_depth != 1.0f)) {
 			return false;
 		}
-		if (cam.cam->cam_cull_source || !(cam.cam->cam_cull_flags & 1) || !camera_viewport(cam, target.area.w, target.area.h, out.viewport)) {
+		if (cam.cam->cam_cull_source || !camera_viewport(cam, target.area.w, target.area.h, out.viewport)) {
 			return false;
 		}
 		out.handle = handle;
@@ -5880,7 +5876,7 @@ namespace bb::gfx {
 			const vector3 eye = { view.world[12], view.world[13], view.world[14] };
 			draw_list      list;
 			plane_lanes    lanes     = planes_by_lane(view_planes_);
-			mesh_collector collector = { &list, &view.view, &current_origin, have_planes ? view_planes_ : nullptr, &lanes, camera_growth, &eye };
+			mesh_collector collector = { &list, &view.view, &current_origin, view_planes_, &lanes, camera_growth, &eye };
 			{
 				bb::profile_scope timer(bb::PROFILE_COLLECT);
 				collect_view(group_candidates, collector);

@@ -541,7 +541,6 @@ namespace bb {
 		int8_t  cam_antialias       = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
 		int32_rect_t cam_viewport = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
 		int   cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
-		int   cam_cull_flags = 1; // CameraCulling: 1 = frustum culling, 0 = none. Default 1. The other bits are ignored.
 		int   cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
 		int   cam_buffer = 0;      // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
 		int   cam_view_of = 0;     // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.

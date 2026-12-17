@@ -1016,6 +1016,7 @@ namespace {
 		{ "forbid-short-type-names", &blitz::compiler::forbid_short_type_names, "forbids type names without their size, such as Int and Float", "allows type names without their size, such as Int and Float" },
 		{ "forbid-type-suffixes", &blitz::compiler::forbid_type_suffixes, "forbids the type characters %, %%, #, ## and $ behind names", "allows the type characters %, # and $ behind names like the original" },
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
+		{ "forbid-deprecated-commands", &blitz::compiler::forbid_deprecated_commands, "forbids commands that are deprecated, such as CameraCulling", "allows commands that are deprecated, with the warning deprecated-command" },
 		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
@@ -1272,6 +1273,38 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 		}
 	}
 	return true;
+}
+
+namespace {
+	// A command that is deprecated: it still compiles (with the warning deprecated-command, an error with forbid-deprecated-commands),
+	// and why, for the message.
+	struct deprecated_command {
+		const char* name; // In lower case.
+		const char* reason;
+	};
+
+	deprecated_command const deprecated_commands[] = {
+		{ "cameraculling", "does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything" },
+	};
+} // namespace
+
+// A call of a deprecated command. It still does what it does now (often nothing), but will be removed.
+void blitz::compiler::warn_deprecated_command(ast::location const& where, std::string const& name)
+{
+	auto key = lower(name);
+	for (auto const& entry : deprecated_commands) {
+		if (key != entry.name) {
+			continue;
+		}
+		std::string reason = "'" + name + "' is deprecated and " + entry.reason + ".";
+		std::string notice = "Remove the call";
+		if (forbid_deprecated_commands) {
+			forbid(where, "deprecated-command", "forbid-deprecated-commands", reason, notice + ", or turn this off with ;#pragma no-forbid-deprecated-commands.");
+		} else {
+			warn(where, "deprecated-command", reason, notice + ", or turn this off with -Wno-deprecated-command.");
+		}
+		return;
+	}
 }
 
 // In compatibility mode the language is the original's: the parser collected what only BlitzLLVM has, and the first one is the error.

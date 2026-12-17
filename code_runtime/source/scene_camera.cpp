@@ -67,9 +67,12 @@ void bb_camera_proj_mode(int32_t handle, int32_t mode)
 	need_kind(handle, CAMERA, "CameraProjMode")->cam->cam_projection = mode == 0 ? 0 : (mode == 2 ? 2 : 1);
 }
 
+// CameraCulling is deprecated since 2.2 and does nothing: frustum culling is always on, as it was never slower than drawing everything.
+// It still checks the camera, so a program that passes something else fails like before.
 void bb_camera_culling(int32_t handle, int32_t flags)
 {
-	need_kind(handle, CAMERA, "CameraCulling")->cam->cam_cull_flags = flags & 1;
+	(void)flags;
+	need_kind(handle, CAMERA, "CameraCulling");
 }
 
 void bb_camera_culling_source(int32_t handle, int32_t source)
