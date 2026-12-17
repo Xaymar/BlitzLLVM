@@ -2104,7 +2104,7 @@ Function Show_texture_flags_pixels:Void(texture:Int32)
 	EntityTexture cube_texture_flags_pixels, texture
 	RenderWorld
 End Function
-Global plain_buffer_texture_flags_pixels:Int32
+Global plain_buffer_texture_flags_pixels:Buffer
 
 Function Test_texture_flags_pixels:Void()
 	Section "blitz3d_texture_flags_pixels"
@@ -2129,7 +2129,7 @@ Function Test_texture_flags_pixels:Void()
 	; Render target: only rendering the world into a texture needs flag 4096, drawing and reading and writing its pixels do not.
 	Local plain:Int32 = CreateTexture(4, 4, 1)
 	plain_buffer_texture_flags_pixels = TextureBuffer(plain)
-	CheckTrue "A texture without flag 4096 has a buffer", plain_buffer_texture_flags_pixels <> 0
+	CheckTrue "A texture without flag 4096 has a buffer", plain_buffer_texture_flags_pixels <> Null
 	LockBuffer plain_buffer_texture_flags_pixels
 	WritePixelFast 1, 1, $FF336699, plain_buffer_texture_flags_pixels
 	Check "WritePixelFast and ReadPixelFast without flag 4096", ReadPixelFast(1, 1, plain_buffer_texture_flags_pixels) And $FFFFFF, $336699
@@ -2279,7 +2279,7 @@ Function Test_texture_formats_pixels:Void()
 
 	; Mask: black is not there, and the colors are the ones of the file.
 	Local masked:Int32 = LoadTexture("images/mask16.png", 1 + 2 + 4)
-	Local buf:Int32 = TextureBuffer(masked)
+	Local buf:Buffer = TextureBuffer(masked)
 	Check "Black is see-through with a mask", (ReadPixel(0, 0, buf) Shr 24) And 255, 0
 	Check "Colors are solid with a mask", (ReadPixel(1, 0, buf) Shr 24) And 255, 255
 	Check "Almost black is solid with a mask", (ReadPixel(2, 0, buf) Shr 24) And 255, 255
@@ -2544,13 +2544,13 @@ End Function
 Function Blue_texture_levels_pixels:Int32(argb:Int32)
 	Return argb And 255
 End Function
-Function CheckColor:Void(name:String, buffer:Int32, x:Int32, y:Int32, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
+Function CheckColor:Void(name:String, buffer:Buffer, x:Int32, y:Int32, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
 	Local argb:Int32 = ReadPixel(x, y, buffer)
 	Check name + " red", Red_texture_levels_pixels(argb), red_texture_levels_pixels, 4
 	Check name + " green", Green(argb), green, 4
 	Check name + " blue", Blue_texture_levels_pixels(argb), blue_texture_levels_pixels, 4
 End Function
-Function Fill:Void(buffer:Int32, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
+Function Fill:Void(buffer:Buffer, red_texture_levels_pixels:Int32, green:Int32, blue_texture_levels_pixels:Int32)
 	SetBuffer buffer
 	Color red_texture_levels_pixels, green, blue_texture_levels_pixels
 	Rect 0, 0, 4096, 4096, True
@@ -2585,7 +2585,7 @@ Function Test_texture_levels_pixels:Void()
 	Check "A level the texture does not have has no width", TextureWidth(tex, 7), 0
 	Local flat:Int32 = CreateTexture(16, 16, 1)
 	Check "Without flag 8 there is one level", TextureLevels(flat), 1
-	Check "Without flag 8 the first level has a buffer", TextureBuffer(flat, 0, 0) <> 0, 1
+	CheckTrue "Without flag 8 the first level has a buffer", TextureBuffer(flat, 0, 0) <> Null = 1
 	CheckTrue "Level 0 is the buffer of the texture", TextureBuffer(tex, 0, 0) = TextureBuffer(tex)
 	CheckTrue "Level 1 has its own buffer", TextureBuffer(tex, 0, 1) <> TextureBuffer(tex)
 	CheckTrue "The same level gives the same buffer", TextureBuffer(tex, 0, 2) = TextureBuffer(tex, 0, 2)
@@ -2644,7 +2644,7 @@ Function Test_texture_levels_pixels:Void()
 	CameraClsColor camera, 255, 255, 0
 	SetCameraBuffer camera, TextureBuffer(target, 0, 1)
 	RenderWorld
-	SetCameraBuffer camera, 0
+	SetCameraBuffer camera, Null
 	CheckColor "RenderWorld into level 1", TextureBuffer(target, 0, 1), 31, 31, 255, 255, 0
 	CheckColor "RenderWorld into level 1 leaves level 0", TextureBuffer(target), 40, 40, 0, 0, 0
 	CheckColor "The level below the rendered one is made from it", TextureBuffer(target, 0, 2), 3, 3, 255, 255, 0

@@ -25,16 +25,16 @@ Check "TextureWidth of the other", TextureWidth(other), 16
 Local sheet:Int32 = CreateTexture(16, 8, 1, 3)
 Check "A texture with frames is as wide as a frame", TextureWidth(sheet), 16
 Check "A texture with frames is as high as a frame", TextureHeight(sheet), 8
-Local frame_0:Int32 = TextureBuffer(sheet, 0)
-Local frame_1:Int32 = TextureBuffer(sheet, 1)
-Local frame_2:Int32 = TextureBuffer(sheet, 2)
-CheckTrue "A texture with frames has a buffer for each", frame_0 <> 0 And frame_1 <> 0 And frame_2 <> 0
+Local frame_0:Buffer = TextureBuffer(sheet, 0)
+Local frame_1:Buffer = TextureBuffer(sheet, 1)
+Local frame_2:Buffer = TextureBuffer(sheet, 2)
+CheckTrue "A texture with frames has a buffer for each", frame_0 <> Null And frame_1 <> Null And frame_2 <> Null
 CheckTrue "The buffers of frames are different", frame_0 <> frame_1 And frame_1 <> frame_2 And frame_0 <> frame_2
-Check "The buffer of a frame stays", TextureBuffer(sheet, 1), frame_1
-Check "A texture has no buffer for a frame it doesn't have", TextureBuffer(sheet, 3), 0
-Check "A texture has no buffer for a negative frame", TextureBuffer(sheet, -1), 0
-Check "A texture without frames has no second frame", TextureBuffer(other, 1), 0
-CheckTrue "A texture without frames has a first frame", TextureBuffer(other) <> 0
+CheckTrue "The buffer of a frame stays", TextureBuffer(sheet, 1) = frame_1
+CheckTrue "A texture has no buffer for a frame it doesn't have", TextureBuffer(sheet, 3) = Null
+CheckTrue "A texture has no buffer for a negative frame", TextureBuffer(sheet, -1) = Null
+CheckTrue "A texture without frames has no second frame", TextureBuffer(other, 1) = Null
+CheckTrue "A texture without frames has a first frame", TextureBuffer(other) <> Null
 FreeTexture sheet
 
 ; Textures from files, which are a picture of 64 by 64 here.
@@ -59,10 +59,10 @@ Check "ScaleTexture does not change the size", TextureWidth(texture), 64
 suite_checks = suite_checks + 6
 
 ; Drawing on a texture goes through its buffer.
-Local buffer:Int32 = TextureBuffer(texture)
-CheckTrue "TextureBuffer", buffer <> 0
+Local buffer:Buffer = TextureBuffer(texture)
+CheckTrue "TextureBuffer", buffer <> Null
 CheckTrue "TextureBuffer of another texture is another buffer", TextureBuffer(other) <> buffer
-Check "TextureBuffer stays", TextureBuffer(texture), buffer
+CheckTrue "TextureBuffer stays", TextureBuffer(texture) = buffer
 SetCubeFace texture, 0
 SetCubeFace texture, 3
 suite_checks = suite_checks + 2
@@ -179,8 +179,8 @@ Check "LoadAnimTexture with too late a first frame", LoadAnimTexture("../checker
 Check "LoadAnimTexture with bigger frames than the picture", LoadAnimTexture("../checker.png", 1, 128, 128, 0, 1), 0
 Local last_frames:Int32 = LoadAnimTexture("../checker.png", 1, 32, 32, 3, 1)
 CheckTrue "LoadAnimTexture with the last frame", last_frames <> 0
-Check "LoadAnimTexture buffer of its frame", TextureBuffer(last_frames, 0) <> 0, 1
-Check "LoadAnimTexture has no second frame", TextureBuffer(last_frames, 1), 0
+CheckTrue "LoadAnimTexture buffer of its frame", TextureBuffer(last_frames, 0) <> Null = 1
+CheckTrue "LoadAnimTexture has no second frame", TextureBuffer(last_frames, 1) = Null
 FreeTexture last_frames
 Local frame_cube:Int32 = CreateCube()
 EntityTexture frame_cube, frames, 3

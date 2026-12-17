@@ -367,11 +367,15 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 		given[idx + offset] = true;
 	}
+	// With typed handles the parameters and results that are handles have their handle types (typed-handles).
+	auto handle_of = [&](int index) { return typed_handles ? lower(builtin_handle(entry, index)) : std::string(); };
 	for (size_t idx = 0; idx < total; idx++) {
 		if (!given[idx]) {
 			auto want = builtin_type(entry->params[idx]);
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{ "null", type::STRUCT };
+			} else if (auto handle = handle_of(int(idx)); !handle.empty()) {
+				operands[idx].v = value{ "null", type::HANDLE, handle }; // Null, where the number commands take 0.
 			} else {
 				operands[idx].v = (want == type::STRING) ? zero(want) : constant(want, entry->defaults[idx]);
 			}
@@ -392,6 +396,28 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 				throw err(node->arguments[idx]->where, "Parameter " + std::to_string(idx + offset + 1) + " of '" + node->name + "' needs a " + shape_name(want, want_shape) + ", not " + (v.shape.empty() ? std::string("a single number") : "a " + shape_name(v.type, v.shape)) + ".");
 			}
 			values[idx + offset] = value{ convert_aggregate(v, want, node->arguments[idx]->where, &node->arguments[idx]->covers).repr, type::STRUCT };
+			continue;
+		}
+		if (auto handle = handle_of(int(idx + offset)); !handle.empty()) {
+			auto const& v       = operands[idx + offset].v;
+			bool        is_null = (v.type == type::STRUCT) && v.sname.empty() && (v.repr == "null");
+			if (!is_null && ((v.type != type::HANDLE) || !blitz::types::handle_accepts(handle, v.sname))) {
+				std::string names = entry->names, name;
+				for (size_t field = 0, start = 0; start <= names.size(); field++) {
+					auto end = names.find(',', start);
+					if (field == idx + offset) {
+						name = names.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+						break;
+					}
+					if (end == std::string::npos) {
+						break;
+					}
+					start = end + 1;
+				}
+				throw err(node->arguments[idx]->where, "The " + (name.empty() ? "parameter " + std::to_string(idx + offset + 1) : "'" + name + "'") + " of '" + entry->name + "' has to be " +
+				                                           blitz::types::a_handle(handle) + ", not " + describe_type(v.type, v.sname) + " (typed-handles, part of modern).");
+			}
+			values[idx + offset] = convert(v, type::HANDLE, node->arguments[idx]->where, false, handle);
 			continue;
 		}
 		// Anything can be turned into a string without it being surprising, so only warn for the other direction.
@@ -424,14 +450,26 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		made.need  = chain;
 		return made;
 	}
-	bool inlined = false;
-	auto fast    = inline_builtin(entry->symbol, values, inlined);
+	// With typed handles the commands that take or give handles have their own entry points, which take and give the runtime's
+	// objects themselves: the name with _p behind it (see handles.h of the runtime).
+	std::string symbol  = (typed_handles && entry->handles) ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
+	bool        inlined = false;
+	auto        fast    = inline_builtin(symbol.c_str(), values, inlined);
+	auto        result  = handle_of(-1);
 	if (inlined) {
 		fast.need = chain;
+		if (!result.empty()) {
+			fast.type  = type::HANDLE;
+			fast.sname = result;
+		}
 		return fast;
 	}
-	auto called = call_runtime(entry->symbol, builtin_type(entry->ret), values);
+	auto called = call_runtime(symbol.c_str(), result.empty() ? builtin_type(entry->ret) : type::HANDLE, values);
 	called.need = chain;
+	if (!result.empty()) {
+		called.type  = type::HANDLE;
+		called.sname = result;
+	}
 	return called;
 }
 
@@ -843,6 +881,26 @@ std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs,
 	}
 
 	auto r = tmp();
+	if ((lhs.type == type::HANDLE) || (rhs.type == type::HANDLE)) {
+		// Handles of one family (one is the other or one of its children), or a handle and Null, can be equal or not.
+		auto is_null = [](value const& v) { return (v.type == type::STRUCT) && v.sname.empty() && (v.repr == "null"); };
+		if (is_null(lhs)) {
+			lhs = { "null", type::HANDLE, rhs.sname };
+		} else if (is_null(rhs)) {
+			rhs = { "null", type::HANDLE, lhs.sname };
+		}
+		if ((lhs.type != type::HANDLE) || (rhs.type != type::HANDLE)) {
+			throw err(where, "A handle can only be compared with a handle of its kind or with Null, not with " + describe_type((lhs.type == type::HANDLE) ? rhs.type : lhs.type, (lhs.type == type::HANDLE) ? rhs.sname : lhs.sname) + ".");
+		}
+		if (!blitz::types::handles_related(lhs.sname, rhs.sname)) {
+			throw err(where, "Type mismatch: " + blitz::types::a_handle(lhs.sname) + " can't be compared with " + blitz::types::a_handle(rhs.sname) + ".");
+		}
+		if ((kind != op::EQUAL) && (kind != op::NOT_EQUAL)) {
+			throw err(where, "Handles can only be checked for being equal or not.");
+		}
+		emit(r + " = icmp " + pred_s + " ptr " + lhs.repr + ", " + rhs.repr);
+		return r;
+	}
 	if ((lhs.type == type::STRUCT) || (rhs.type == type::STRUCT)) {
 		if ((lhs.type != type::STRUCT) || (rhs.type != type::STRUCT)) {
 			throw err(where, "Objects can only be compared with objects and Null.");

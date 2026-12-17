@@ -142,14 +142,14 @@ void blitz::compiler::register_types(ast::program const& program)
 				field.count = uint32_t(size) + 1; // Like Dim, the upper bound is included.
 			}
 			if (!f.shape.empty()) {
-				if (f.array_size || (f.type == type::STRING) || (f.type == type::STRUCT)) {
+				if (f.array_size || (f.type == type::STRING) || (f.type == type::STRUCT) || (f.type == type::HANDLE)) {
 					throw err(f.where, "The size of a vector or matrix can only be given for numbers.");
 				}
 				field.shape = f.shape;
 			}
 			{
 				// The size of the object, as LLVM lays it out: every member aligned to its own size.
-				uint64_t one   = ((f.type == type::STRING) || (f.type == type::STRUCT)) ? 8 : std::max<uint64_t>(1, blitz::types::bits(f.type) / 8);
+				uint64_t one   = ((f.type == type::STRING) || (f.type == type::STRUCT) || (f.type == type::HANDLE)) ? 8 : std::max<uint64_t>(1, blitz::types::bits(f.type) / 8);
 				uint64_t many  = !field.shape.empty() ? shape_total(field.shape) : (field.count ? field.count : 1);
 				info.bytes     = (info.bytes + one - 1) / one * one + one * many;
 			}
@@ -176,8 +176,13 @@ void blitz::compiler::register_types(ast::program const& program)
 		std::string object_entries;
 		size_t      object_fields = 0;
 		for (auto const& field : info.fields) {
-			if (field.type == type::STRUCT) {
-				object_entries += (object_fields ? ", " : "") + std::string("{ i32, i32, ptr } { i32 ptrtoint (ptr getelementptr (") + info.llvm + ", ptr null, i32 0, i32 " + std::to_string(field.index) + ") to i32), i32 " + std::to_string(field.count) + ", ptr " + _types[field.sname].list + " }";
+			if ((field.type == type::STRUCT) || (field.type == type::HANDLE)) {
+				// Fields that hold handles of a modern program name bb_handle_fields of the runtime in place of a list.
+				std::string list = (field.type == type::HANDLE) ? std::string("@bb_handle_fields") : _types[field.sname].list;
+				if (field.type == type::HANDLE) {
+					declare("bb_handle_fields", "@bb_handle_fields = external global { ptr, ptr, ptr, ptr, i64, ptr }");
+				}
+				object_entries += (object_fields ? ", " : "") + std::string("{ i32, i32, ptr } { i32 ptrtoint (ptr getelementptr (") + info.llvm + ", ptr null, i32 0, i32 " + std::to_string(field.index) + ") to i32), i32 " + std::to_string(field.count) + ", ptr " + list + " }";
 				object_fields++;
 			}
 		}

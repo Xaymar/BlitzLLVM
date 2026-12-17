@@ -20,7 +20,7 @@ SetBuffer BackBuffer()
 
 Const SIZE:Int32 = 8
 
-Function Fill:Void(buffer:Int32, seed:Int32)
+Function Fill:Void(buffer:Buffer, seed:Int32)
 	LockBuffer buffer
 	Local y:Int32
 	Local x:Int32
@@ -32,7 +32,7 @@ Function Fill:Void(buffer:Int32, seed:Int32)
 	UnlockBuffer buffer
 End Function
 
-Function Hash:Int32(buffer:Int32)
+Function Hash:Int32(buffer:Buffer)
 	Local h:Int32 = 0
 	Local y:Int32
 	Local x:Int32

@@ -116,7 +116,7 @@ End Function
 Function Test_device_state_pixels:Void()
 	Section "input_device_state_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer:Int32 = SetBuffer(BackBuffer())
+	Local buffer:Buffer = SetBuffer(BackBuffer())
 
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900,+m901,+k900,+k901"
 	Local m0:Int32 = FindMouse_device_state_pixels("Mouse 900")
@@ -216,7 +216,7 @@ End Function
 Function Test_device_changed_pixels:Void()
 	Section "input_device_changed_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer:Int32 = SetBuffer(BackBuffer())
+	Local buffer:Buffer = SetBuffer(BackBuffer())
 
 	SetEnv "BLITZLLVM_TEST_EVENTS", "+m900,+m901,+k900,+k901,+j"
 	Local m0:Int32 = FindMouse_device_changed_pixels("Mouse 900")
@@ -293,7 +293,7 @@ Dim codes_scancodes_pixels:Int32(19)
 Function Test_scancodes_pixels:Void()
 	Section "input_scancodes_pixels"
 	Graphics 160, 120, 32, 2
-	Local buffer:Int32 = SetBuffer(BackBuffer())
+	Local buffer:Buffer = SetBuffer(BackBuffer())
 
 	; Keys that already worked keep their code.
 	SetEnv "BLITZLLVM_TEST_EVENTS", "k1,k30,k57,k200,k211"

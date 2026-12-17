@@ -776,8 +776,9 @@ def implemented():
     return {name.lower() for name in re.findall(r'\{\s*"([A-Za-z0-9_]+)"', text)} | BY_COMPILER
 
 
-# The name and the names of the parameters of one row of builtins.inc: its first and its last string.
-BUILTIN_ROW = re.compile(r'^\s*\{\s*"([A-Za-z0-9_]+)",.*"([A-Za-z0-9_,]*)"\s*\},?\s*$', re.M)
+# The name and the names of the parameters of one row of builtins.inc: its first string, and its last one or the one before
+# a last one with a '|' (the handle types of typed handles, Ret|p1,p2).
+BUILTIN_ROW = re.compile(r'^\s*\{\s*"([A-Za-z0-9_]+)",.*?"([A-Za-z0-9_,]*)"(?:\s*,\s*"[^"|]*\|[^"]*")?\s*\},?\s*$', re.M)
 
 
 def parameter_names():

@@ -113,6 +113,17 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const& name, bo
 				advance();
 				return type;
 			}
+			if (auto handle = blitz::types::handle_name(type_tk.text); !handle.empty()) {
+				// A handle type: its own type with typed handles (modern), else just another name for Int32.
+				_program->language_extensions.push_back({ here(next), "The handle type ':" + handle + "'" });
+				advance();
+				advance();
+				if (!_typed_handles) {
+					return blitz::types::type::INT32;
+				}
+				_struct_name = handle;
+				return blitz::types::type::HANDLE;
+			}
 			std::vector<uint32_t> dims;
 			if (shaped && blitz::types::from_shape_name(type_tk.text, type, dims)) {
 				for (auto size : dims) {

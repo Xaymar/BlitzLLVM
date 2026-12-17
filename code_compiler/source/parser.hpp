@@ -31,6 +31,7 @@ namespace blitz {
 		int                                _depth; // Block nesting depth, functions may only exist at depth 0.
 		std::string                        _struct_name; // Type name found by the last parse_type_suffix, for `Name.TypeName`.
 		std::vector<uint32_t>              _shape;       // Sizes found by the last parse_type_suffix(.., true), for `Name:Float4x3`.
+		bool                               _typed_handles = false; // typed_handles with the pragmas of the main file applied.
 
 		// A type suffix on a use of a name (`msg$`) has to match the Local, Global, parameter or function it refers to. Like in the
 		// original, a name declared without a type is an Int and is never given the type of a later use.
@@ -61,6 +62,10 @@ namespace blitz {
 		std::unique_ptr<blitz::error> _suffix_error; // The first suffix that contradicts a declaration, reported once everything is parsed.
 
 		public:
+		/** --typed-handles (or --modern) on the command line. The pragmas of the main file decide over it, as for the compiler:
+		 * with typed handles `:Entity` is a handle type of its own, without it is another name for Int32. */
+		bool typed_handles = false;
+
 		/** Where `Include "<name>"` looks for the files shipped with BlitzLLVM, in order. Starts as default_include_dirs. */
 		std::vector<std::filesystem::path> include_dirs;
 

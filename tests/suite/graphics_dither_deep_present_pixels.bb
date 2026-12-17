@@ -44,7 +44,7 @@ Function Fill:Void(gray:Float32)
 	Local x:Int32
 	For y = 0 To H - 1
 		For x = 0 To W - 1
-			WritePixel64 x, y, 0, gray, gray, gray, 1.0
+			WritePixel64 x, y, Null, gray, gray, gray, 1.0
 		Next
 	Next
 End Function

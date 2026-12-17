@@ -23,7 +23,7 @@ Include "check.bb"
 Local desk:Int32 = Desktop()
 CheckTrue "Desktop", desk <> 0
 Check "Desktop is the same every time", Desktop(), desk
-CheckTrue "DesktopBuffer", DesktopBuffer() <> 0
+CheckTrue "DesktopBuffer", DesktopBuffer() <> Null
 
 ; Nothing is drawn on or read from the desktop: the buffer is one black pixel that starts over every time.
 SetBuffer DesktopBuffer()
@@ -351,9 +351,9 @@ FreeGadget hv
 ; A canvas has a buffer to draw to.
 Local cv:Int32 = CreateCanvas(4, 440, 100, 60, win)
 Check "ClientWidth of a canvas", ClientWidth(cv), 100
-Local cvb:Int32 = CanvasBuffer(cv)
-CheckTrue "CanvasBuffer", cvb <> 0
-Check "CanvasBuffer is the same every time", CanvasBuffer(cv), cvb
+Local cvb:Buffer = CanvasBuffer(cv)
+CheckTrue "CanvasBuffer", cvb <> Null
+CheckTrue "CanvasBuffer is the same every time", CanvasBuffer(cv) = cvb
 FlipCanvas cv
 FlipCanvas cv, 1
 

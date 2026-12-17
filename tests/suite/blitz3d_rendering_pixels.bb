@@ -211,13 +211,13 @@ End Function
 ; --- camera_buffer_pixels ---
 ; SetCameraBuffer makes a camera always draw into its own buffer, whatever SetBuffer says, and GetCameraBuffer gives it back.
 ; It needs a window and a GPU, so this is skipped without one.
-Function Red_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Red_camera_buffer_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
-Function Green_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Green_camera_buffer_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 8) And 255
 End Function
-Function Blue_camera_buffer_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Blue_camera_buffer_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return ReadPixel(x, y, buffer) And 255
 End Function
 
@@ -235,7 +235,7 @@ Function Test_camera_buffer_pixels:Void()
 
 
 	Local target:Int32 = CreateTexture(64, 64, 1 + 4096)
-	Local tb:Int32 = TextureBuffer(target)
+	Local tb:Buffer = TextureBuffer(target)
 
 	; The main camera draws a red cube on blue into the back buffer.
 	Local main:Int32 = CreateCamera()
@@ -249,7 +249,7 @@ Function Test_camera_buffer_pixels:Void()
 	Local other:Int32 = CreateCamera()
 	CameraClsColor other, 0, 255, 0
 	PositionEntity other, 0, 0, -5
-	Check "A new camera draws into the buffer of SetBuffer", GetCameraBuffer(other), 0, 0
+	CheckTrue "A new camera draws into the buffer of SetBuffer", GetCameraBuffer(other) = Null
 	SetCameraBuffer other, tb
 	CheckTrue "GetCameraBuffer gives the buffer", GetCameraBuffer(other) = tb
 
@@ -282,15 +282,15 @@ Function Test_camera_buffer_pixels:Void()
 	CheckTrue "The other camera still draws into its texture", Green_camera_buffer_pixels(tb, 1, 1) > 200
 
 	; 0 sends the camera back to the buffer of SetBuffer, where it draws after the main camera (same order, made later).
-	SetCameraBuffer other, 0
-	Check "0 is no buffer of its own", GetCameraBuffer(other), 0, 0
+	SetCameraBuffer other, Null
+	CheckTrue "0 is no buffer of its own", GetCameraBuffer(other) = Null
 	RenderWorld
 	CheckTrue "It draws into the back buffer again", Green_camera_buffer_pixels(BackBuffer(), 2, 2) > 200
 
 	; A freed texture is not drawn to any more: the camera goes back to the buffer of SetBuffer.
 	SetCameraBuffer other, tb
 	FreeTexture target
-	Check "A freed texture is no buffer", GetCameraBuffer(other), 0, 0
+	CheckTrue "A freed texture is no buffer", GetCameraBuffer(other) = Null
 	RenderWorld
 	CheckTrue "The camera draws into the back buffer", Green_camera_buffer_pixels(BackBuffer(), 2, 2) > 200
 
@@ -307,10 +307,10 @@ End Function
 ; CameraClsColor takes an optional alpha (255 when it is left out): a camera that draws into a texture with an alpha channel can clear it
 ; to see-through, and what it draws writes its own alpha over that (opaque meshes 255, alpha blended ones their alpha, multiplied ones
 ; keep what is there). It needs a window and a GPU, so this is skipped without one.
-Function Alpha:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Alpha:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 24) And 255
 End Function
-Function Red_camera_clear_alpha_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Red_camera_clear_alpha_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
 
@@ -328,7 +328,7 @@ Function Test_camera_clear_alpha_pixels:Void()
 
 	; A texture with an alpha channel (2) that can be drawn to (4096).
 	Local target:Int32 = CreateTexture(64, 64, 1 + 2 + 4096)
-	Local tb:Int32 = TextureBuffer(target)
+	Local tb:Buffer = TextureBuffer(target)
 
 	Local camera:Int32 = CreateCamera()
 	PositionEntity camera, 0, 0, -5
@@ -376,7 +376,7 @@ Function Test_camera_clear_alpha_pixels:Void()
 	Check "Below 0 is 0", Alpha(tb, 1, 1), 0
 
 	; The back buffer takes the alpha as well and still shows the picture.
-	SetCameraBuffer camera, 0
+	SetCameraBuffer camera, Null
 	CameraClsColor camera, 0, 0, 255, 0
 	RenderWorld
 	CheckTrue "The back buffer still has the cube", Red_camera_clear_alpha_pixels(BackBuffer(), 80, 60) > 200
@@ -1612,7 +1612,7 @@ Function Test_huge_triangle_pixels:Void()
 
 	; Two chess squares of 32 by 32 pixels in a 64 by 64 texture, so that one texture coordinate unit is one square of the board.
 	tex_huge_triangle_pixels = CreateTexture(64, 64, 1 + 8)
-	Local buf:Int32 = TextureBuffer(tex_huge_triangle_pixels)
+	Local buf:Buffer = TextureBuffer(tex_huge_triangle_pixels)
 	LockBuffer buf
 	Local x:Int32
 	Local y:Int32
@@ -2675,13 +2675,13 @@ End Function
 ; --- render_camera_pixels ---
 ; RenderCamera draws the world for one camera only, into its own buffer (SetCameraBuffer) or the current one.
 ; It needs a window and a GPU, so this is skipped without one.
-Function Red_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Red_render_camera_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 16) And 255
 End Function
-Function Green_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Green_render_camera_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return (ReadPixel(x, y, buffer) Shr 8) And 255
 End Function
-Function Blue_render_camera_pixels:Int32(buffer:Int32, x:Int32, y:Int32)
+Function Blue_render_camera_pixels:Int32(buffer:Buffer, x:Int32, y:Int32)
 	Return ReadPixel(x, y, buffer) And 255
 End Function
 
@@ -2752,7 +2752,7 @@ Function Test_render_camera_pixels:Void()
 	CheckTrue "Not into the back buffer", Blue_render_camera_pixels(BackBuffer(), 2, 2) < 20
 
 	; The tween is that of RenderWorld: 0 shows what CaptureWorld saw.
-	SetCameraBuffer left_camera, 0
+	SetCameraBuffer left_camera, Null
 	CameraViewport left_camera, 0, 0, 80, 120
 	CaptureWorld
 	PositionEntity cube, 100, 0, 0
