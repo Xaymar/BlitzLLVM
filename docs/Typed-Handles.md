@@ -61,7 +61,7 @@ If cube <> Null Then FreeEntity cube
   parameters (`CreateCamera(parent)`, `WritePixelFast x, y, argb, buffer`) default to `Null`, which means what `0` meant.
 - **Comparison:** `=` and `<>` between two handles of the same family (one is the parent of the other, or they are the
   same type), or with `Null`. `<`, `>` and the rest are errors.
-- **Truth:** `If e`, `While e`, `Not e` test for `Null`, like `If e <> Null`. *(Open, see below.)*
+- **Truth:** `If e`, `While e`, `Not e` test for `Null`, like `If e <> Null` (Xaymar, 17 Dec 2026).
 - **Commands that return "any entity"** (`GetParent`, `GetChild`, `PickedEntity`, `CollisionEntity`, `FindChild`,
   `LoadAnimMesh`) return `:Entity`. `CopyEntity(e)` returns the type of its argument.
 - **Free/Close** keep their current argument types. Together with #923 they later set the variable to `Null`.
@@ -117,7 +117,23 @@ on any stream (`CloseFile`, `CloseStream`) take either family.
 | `:PhysicsWorld` | `CreatePhysicsWorld` |
 | `:PhysicsBody` | `CreatePhysicsBody`, `CreatePhysicsBodyFromEntity` |
 | `:PhysicsConstraint` | `CreatePhysics...Constraint` |
-| `:Gadget` | BlitzPlus: `CreateButton`, ... (children `:WindowGadget`, `:CanvasGadget`, ... as needed) |
+| `:Gadget` | BlitzPlus: the parent of every gadget kind |
+| &nbsp;&nbsp;`:WindowGadget` | `CreateWindow` |
+| &nbsp;&nbsp;`:ButtonGadget` | `CreateButton` |
+| &nbsp;&nbsp;`:CanvasGadget` | `CreateCanvas` |
+| &nbsp;&nbsp;`:PanelGadget` | `CreatePanel` |
+| &nbsp;&nbsp;`:LabelGadget` | `CreateLabel` |
+| &nbsp;&nbsp;`:TextFieldGadget` | `CreateTextField` |
+| &nbsp;&nbsp;`:TextAreaGadget` | `CreateTextArea` |
+| &nbsp;&nbsp;`:ListBoxGadget` | `CreateListBox` |
+| &nbsp;&nbsp;`:ComboBoxGadget` | `CreateComboBox` |
+| &nbsp;&nbsp;`:TabberGadget` | `CreateTabber` |
+| &nbsp;&nbsp;`:TreeViewGadget` | `CreateTreeView` |
+| &nbsp;&nbsp;`:ToolBarGadget` | `CreateToolBar` |
+| &nbsp;&nbsp;`:SliderGadget` | `CreateSlider` |
+| &nbsp;&nbsp;`:ProgBarGadget` | `CreateProgBar` |
+| &nbsp;&nbsp;`:HtmlViewGadget` | `CreateHtmlView` |
+| &nbsp;&nbsp;`:DesktopGadget` | `Desktop` |
 | `:Menu` | `CreateMenu` |
 | `:IconStrip` | `LoadIconStrip` |
 | `:TreeViewNode` | `AddTreeViewNode` |
@@ -199,10 +215,10 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - **Going down the tree:** `LoadAnimMesh`, `GetChild`, `FindChild`, `PickedEntity` return `:Entity`, but programs often
   need a mesh from them (`GetSurface(FindChild(model, "head"), 1)`). Proposal: checked conversions named after the type,
   `MeshEntity(e)`, which give `Null` if the entity is no mesh, like `Int32()` for numbers.
-- **Truth test:** should `If e` (without `<> Null`) be allowed in modern for handles? Objects of Types allow it today.
-- **Entity children:** is the list above the right cut (for example, does `:PlaneEntity` need its own type, or is it an
-  `:Entity`)? Every child type needs the commands that only work on it to take it.
-- **BlitzPlus gadgets:** one `:Gadget` for all, or a child per kind (`:WindowGadget`, `:CanvasGadget`, ...)?
+- **Entity children:** the list above is not right yet (Xaymar, 17 Dec 2026). The runtime has four kinds (pivot, camera,
+  light, mesh); sprites, terrains, planes, mirrors, MD2 and BSP models are meshes or pivots underneath. Asked: is
+  `:PivotEntity`/`:CameraEntity`/`:LightEntity`/`:MeshEntity` with the special meshes below `:MeshEntity` and
+  `:ListenerEntity`/`:BoneEntity` below `:PivotEntity` the right cut?
 - **User Types named like a handle type** (`Type Entity`): user types are written `.Entity`, so `:Entity` is always the
   handle. Struct (#1242) may want `:Name` later; then a user type with a handle type's name is an error in modern.
 
@@ -216,5 +232,7 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - Typed handles come before `Lock Buffer` (Xaymar, 10 Dec 2026, #1236).
 - Modern handles are pointers to the runtime's objects from the start, not compile-time checks on numbers first (Xaymar,
   17 Dec 2026).
+- `If e` on a handle is a Null test (Xaymar, 17 Dec 2026).
+- BlitzPlus: one `:Gadget` parent, one child type per gadget kind (Xaymar, 17 Dec 2026).
 - Freed handles: reference counting like objects of Types, not a debug-only check or generation counters (Xaymar,
   17 Dec 2026).
