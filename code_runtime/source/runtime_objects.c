@@ -157,8 +157,9 @@ static void bb_list_unlink(bb_list* list, bb_object* object)
 	}
 }
 
-static int32_t bb_objects_live    = 0; // Objects that were made and not deleted.
-static int32_t bb_objects_deleted = 0; // Objects that were deleted, but whose memory stays because programs may still hold them.
+// In 64 bits: a program can hold more than 2^31 objects at once on a machine with the memory for them.
+static int64_t bb_objects_live    = 0; // Objects that were made and not deleted.
+static int64_t bb_objects_deleted = 0; // Objects that were deleted, but whose memory stays because programs may still hold them.
 
 void* bb_object_new(int64_t size, bb_list* list)
 {
@@ -654,13 +655,13 @@ const char* bb_data_string(const bb_data_item* table, int32_t count, int32_t* po
 void bb_runtime_stats(void)
 {
 	char line[96];
-	snprintf(line, sizeof(line), "Active objects :%d", (int)bb_objects_live);
+	snprintf(line, sizeof(line), "Active objects :%lld", (long long)bb_objects_live);
 	bb_log_text(line);
-	snprintf(line, sizeof(line), "Unreleased objs:%d", (int)bb_objects_deleted);
+	snprintf(line, sizeof(line), "Unreleased objs:%lld", (long long)bb_objects_deleted);
 	bb_log_text(line);
 }
 
 int32_t bb_live_objects(void)
 {
-	return bb_objects_live;
+	return bb_objects_live > INT32_MAX ? INT32_MAX : (int32_t)bb_objects_live;
 }
