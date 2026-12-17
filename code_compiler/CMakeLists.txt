@@ -869,6 +869,10 @@ if(BLITZ_HAS_FLOAT16)
 	add_test(NAME half-conversions COMMAND half_test)
 	set_tests_properties(half-conversions PROPERTIES LABELS "cpu")
 endif()
+# Handle and Object.Type over all 32 bits (runtime_objects.c, included by the test so that it can start near the limits).
+add_executable(handles_test "${TEST_DIRECTORY}/objects/handles_test.c")
+target_include_directories(handles_test PRIVATE "${PROJECT_SOURCE_DIR}/../code_runtime/source")
+add_test(NAME object-handles COMMAND handles_test)
 
 # blitz-recompiler: the user libraries that a recompiled program calls. Each case is in tests/recompiler/recompiler.cmake.
 foreach(_CASE IN ITEMS userlib userlib_missing_declaration userlib_wide_parameter compatibility)
