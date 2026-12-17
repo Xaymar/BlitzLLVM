@@ -36,7 +36,6 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 __declspec(dllimport) int __stdcall SetConsoleCP(unsigned int);
 __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long);
 __declspec(dllimport) int __stdcall AttachConsole(unsigned long);
-__declspec(dllimport) int __stdcall MessageBoxW(void*, const uint16_t*, const uint16_t*, unsigned int);
 __declspec(dllimport) int __stdcall IsDebuggerPresent(void);
 __declspec(dllimport) void __stdcall DebugBreak(void);
 #else
@@ -262,7 +261,7 @@ extern void bb_set_arguments(int32_t argc, char** argv);
 #if defined(_WIN32)
 // Programs are built for the GUI subsystem, which has no console of its own and so no standard handles. If the program was
 // started from a terminal, use that console for the handles that were not redirected; if it was not, there is none and
-// Print, DebugLog and friends go nowhere, like in the originals. Returns whether the standard error output is usable.
+// Print, DebugLog and friends go nowhere, like in the originals.
 static int bb_valid_handle(unsigned long which)
 {
 	void* handle = GetStdHandle(which);
@@ -289,10 +288,6 @@ static void bb_attach_console(void)
 	}
 }
 
-int bb_has_stderr(void)
-{
-	return bb_valid_handle((unsigned long)-12);
-}
 #endif
 
 static int32_t bb_debug_build = 0;
@@ -437,6 +432,8 @@ static void bb_debug_break(void)
 #endif
 }
 
+void bb_show_runtime_error(const char* text); // system.cpp
+
 // Set by programs built with -d before every statement, to "file:line" of the statement that is about to run.
 const char* bb_source_location = NULL;
 
@@ -453,17 +450,10 @@ __attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
 		fprintf(stderr, "    at %s\n", bb_s(bb_source_location));
 	}
 	bb_debug_break();
-#if defined(_WIN32)
-	if (!bb_has_stderr()) { // No console to read it from, so show it like the originals do.
-		char text[1024];
-		snprintf(text, sizeof(text), "%s%s%s", bb_s(message), bb_source_location ? "\n\nat " : "", bb_source_location ? bb_s(bb_source_location) : "");
-		uint16_t*             wide    = bb_text_to_utf16(text, strlen(text));
-		static const uint16_t title[] = { 'R', 'u', 'n', 't', 'i', 'm', 'e', ' ', 'E', 'r', 'r', 'o', 'r', 0 };
-		MessageBoxW(NULL, wide, title, 0x10); // MB_ICONERROR
-		bb_free(wide);
-	}
-#endif
+	char text[1024];
+	snprintf(text, sizeof(text), "%s%s%s", bb_s(message), bb_source_location ? "\n\nat " : "", bb_source_location ? bb_s(bb_source_location) : "");
 	bb_shutdown();
+	bb_show_runtime_error(text);
 	exit(1);
 }
 
