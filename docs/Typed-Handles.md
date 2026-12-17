@@ -69,35 +69,30 @@ If cube <> Null Then FreeEntity cube
 
 ## The handle types
 
-Proposed list, built from what the builtins return today. Indented types are children of the line above.
-`:Stream` is a child of both `:ReadStream` and `:WriteStream` (it goes where either is expected). Commands that work
-on any stream (`CloseFile`, `CloseStream`) take either family.
+Proposed list, built from what the builtins return today. Indented types are children of the line above. Rule (Xaymar, 17 Dec 2026): each family has one parent type, and a
+child type only for a kind that has commands of its own (in brackets). Kinds without commands of their own (pivots,
+listeners, planes, mirrors, bones; process and clipboard streams) are just the parent type.
 
 | Type | Returned by (examples) |
 | --- | --- |
-| `:ReadStream` | `ReadFile`, `ReadProcessStream` |
-| `:WriteStream` | `WriteFile`, `WriteProcessStream` |
-| &nbsp;&nbsp;`:Stream` (child of both) | `OpenFile`, `OpenClipboard` |
-| &nbsp;&nbsp;&nbsp;&nbsp;`:TCPStream` | `OpenTCPStream`, `AcceptTCPStream` |
-| &nbsp;&nbsp;&nbsp;&nbsp;`:UDPStream` | `CreateUDPStream` |
+| `:Stream` | `ReadProcessStream`, `WriteProcessStream`, `OpenClipboard`; every stream command (`ReadLine`, `WriteInt`, `Eof`, `CloseFile`, ...) |
+| &nbsp;&nbsp;`:FileStream` | `ReadFile`, `WriteFile`, `OpenFile` (`SeekFile`, `FilePos`) |
+| &nbsp;&nbsp;`:TCPStream` | `OpenTCPStream`, `AcceptTCPStream` (`TCPStreamIP`, `TCPStreamPort`, ...) |
+| &nbsp;&nbsp;`:UDPStream` | `CreateUDPStream` (`SendUDPMsg`, `RecvUDPMsg`, ...) |
 | `:TCPServer` | `CreateTCPServer` |
 | `:Process` | `CreateProcess` (not a stream; closed by a new `CloseProcess`, Xaymar 3 Dec) |
 | `:Directory` | `ReadDir` |
 | `:Bank` | `CreateBank` |
 | `:Timer` | `CreateTimer` |
 | `:Random` | `CreateRandom` |
-| `:Entity` | `CreatePivot`, `GetParent`, `GetChild`, `PickedEntity`, `LoadAnimMesh` |
-| &nbsp;&nbsp;`:CameraEntity` | `CreateCamera` |
-| &nbsp;&nbsp;`:LightEntity` | `CreateLight` |
-| &nbsp;&nbsp;`:ListenerEntity` | `CreateListener` |
-| &nbsp;&nbsp;`:MeshEntity` | `CreateMesh`, `CreateCube`, `LoadMesh`, `CopyMesh`, `CreateAnimMesh` |
-| &nbsp;&nbsp;`:SpriteEntity` | `CreateSprite`, `LoadSprite` |
-| &nbsp;&nbsp;`:TerrainEntity` | `CreateTerrain`, `LoadTerrain` |
-| &nbsp;&nbsp;`:PlaneEntity` | `CreatePlane` |
-| &nbsp;&nbsp;`:MirrorEntity` | `CreateMirror` |
-| &nbsp;&nbsp;`:BoneEntity` | `CreateBone` |
-| &nbsp;&nbsp;`:MD2Entity` | `LoadMD2` |
-| &nbsp;&nbsp;`:BSPEntity` | `LoadBSP` |
+| `:Entity` | `CreatePivot`, `CreateListener`, `CreatePlane`, `CreateMirror`, `CreateBone`, `GetParent`, `GetChild`, `PickedEntity`, `LoadAnimMesh` |
+| &nbsp;&nbsp;`:CameraEntity` | `CreateCamera` (`CameraZoom`, `CameraViewport`, ...) |
+| &nbsp;&nbsp;`:LightEntity` | `CreateLight` (`LightColor`, `LightRange`, `LightConeAngles`) |
+| &nbsp;&nbsp;`:MeshEntity` | `CreateMesh`, `CreateCube`, `LoadMesh`, `CopyMesh`, `CreateAnimMesh` (`GetSurface`, `CountSurfaces`, ...) |
+| &nbsp;&nbsp;`:SpriteEntity` | `CreateSprite`, `LoadSprite` (`RotateSprite`, `SpriteViewMode`, ...) |
+| &nbsp;&nbsp;`:TerrainEntity` | `CreateTerrain`, `LoadTerrain` (`ModifyTerrain`, `TerrainHeight`, ...) |
+| &nbsp;&nbsp;`:MD2Entity` | `LoadMD2` (`AnimateMD2`, `MD2AnimTime`, ...) |
+| &nbsp;&nbsp;`:BSPEntity` | `LoadBSP` (`BSPLighting`, `BSPAmbientLight`, `BSPLightmapColor`) |
 | `:Surface` | `CreateSurface`, `GetSurface`, `FindSurface` |
 | `:Brush` | `CreateBrush`, `LoadBrush`, `GetEntityBrush` |
 | `:Texture` | `CreateTexture`, `LoadTexture`, `LoadAnimTexture`, `GetBrushTexture`, `GetMovieTexture` |
@@ -195,7 +190,7 @@ Decided by Xaymar on 17 Dec 2026: handle objects are reference counted, the same
 
 Each typed row gets one more string at the end: the handle type of the result, then `|`, then the handle type of each
 parameter, separated by commas and empty for plain numbers, for example `"CameraEntity|Entity"` for `CreateCamera(parent)`
-and `"|ReadStream/WriteStream"` for `CloseFile(stream)` (`/` = either). Rows without handles leave it out. The one-letter
+and `"FileStream|"` for `ReadFile(file)`. Rows without handles leave it out. The one-letter
 codes stay as they are, so `-k`/`+k`, `--dump-keywords`, the wiki and the LSP keep working until they learn to show the
 names. This is a first step towards the structured parameter lists of #782, not the whole of it.
 
@@ -215,10 +210,6 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - **Going down the tree:** `LoadAnimMesh`, `GetChild`, `FindChild`, `PickedEntity` return `:Entity`, but programs often
   need a mesh from them (`GetSurface(FindChild(model, "head"), 1)`). Proposal: checked conversions named after the type,
   `MeshEntity(e)`, which give `Null` if the entity is no mesh, like `Int32()` for numbers.
-- **Entity children:** the list above is not right yet (Xaymar, 17 Dec 2026). The runtime has four kinds (pivot, camera,
-  light, mesh); sprites, terrains, planes, mirrors, MD2 and BSP models are meshes or pivots underneath. Asked: is
-  `:PivotEntity`/`:CameraEntity`/`:LightEntity`/`:MeshEntity` with the special meshes below `:MeshEntity` and
-  `:ListenerEntity`/`:BoneEntity` below `:PivotEntity` the right cut?
 - **User Types named like a handle type** (`Type Entity`): user types are written `.Entity`, so `:Entity` is always the
   handle. Struct (#1242) may want `:Name` later; then a user type with a handle type's name is an error in modern.
 
@@ -228,7 +219,8 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - Modern: no conversion between a handle and a number, either way (Xaymar, 3 Dec 2026, #917).
 - `:Process` is not a `:Stream`; `CloseProcess` closes it; classic `CloseStream` on a process keeps working (Xaymar,
   3 Dec 2026, #917).
-- `:Stream` is both a `:ReadStream` and a `:WriteStream` (Xaymar, 3 Dec 2026, #917).
+- One parent per family (`:Entity`, `:Stream`, `:Gadget`, ...), a child type only for a kind with commands of its own
+  (Xaymar, 17 Dec 2026). This replaces the `:ReadStream`/`:WriteStream` split proposed in #917.
 - Typed handles come before `Lock Buffer` (Xaymar, 10 Dec 2026, #1236).
 - Modern handles are pointers to the runtime's objects from the start, not compile-time checks on numbers first (Xaymar,
   17 Dec 2026).
