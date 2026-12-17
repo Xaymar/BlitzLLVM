@@ -8,6 +8,7 @@ milestone 2.3, after the custom shader work ([#675](https://github.com/Xaymar/Bl
 
 Decided (Xaymar, 9 Dec 2026): algorithm A (occluder volumes on the CPU) first, B only later if needed; milestone 2.3;
 `EntityOccluded` is part of it; occlusion is always on, with no camera command and no environment variable of its own.
+Decided (Xaymar, 17 Dec 2026): feedback from last frame's depth with a grace window (E) is a later step.
 
 ## Why
 
@@ -149,15 +150,34 @@ it would be ours to keep); resolution decides quality.
 
 * **GPU-driven**: build hi-Z on the GPU, cull in a compute shader, draw indirect. Needs the GPU-driven draw path that
   was removed in #815/#816 because the CPU path with instanced merges beat it. Rejected.
-* **Read back last frame's depth** (small, async) and reproject it on the CPU (a "coverage buffer"). Automatic, no
-  occluders needed. But the depth is 1 to 3 frames old: when the camera turns fast or a door opens, things appear a
-  frame or more late. That changes the picture, which culling in BlitzLLVM never does. It also adds a readback on
-  three backends, after all the work to remove GPU waits. Rejected.
+* **A second, low-resolution pass of the whole scene** (what some engines do) to find what is hidden next frame.
+  Rejected: a lower resolution only makes the pixels cheaper. Collecting the meshes, building the draws and the
+  vertex work cost the same as in the full pass, and those are what our frames are limited by.
+* **Last frame's depth** (option E below): the full-resolution depth that the camera already drew, shrunk on the GPU
+  and read back without waiting. Accepted as a later step, on top of the occluders.
 
 ### D: hardware occlusion queries / conditional rendering
 
 One query per mesh breaks instancing (the draw merges are where most of our speed comes from), and results arrive a
 frame late. Rejected.
+
+### E: feedback from last frame's depth (later step)
+
+Decided by Xaymar on 17 Dec 2026: a later step, on top of the occluders. It needs no occluders and no second pass:
+
+* After a camera's pass, its depth buffer is shrunk on the GPU to a small max-depth pyramid (about 256 x 144; each
+  texel keeps the farthest depth under it) and copied to memory the CPU can read, without waiting for it.
+* A later frame reads the newest copy that is done (1 to 2 frames old) and tests each mesh's bounds against it, using
+  the view of the frame that drew it. The bounds are grown by a **grace window of about 5 degrees** of camera turn, so
+  turning the camera does not make things appear late.
+* Meshes that were hidden come back as soon as the copy shows them. What is new in the view (outside of the old
+  view, or within the grace window) is always drawn.
+
+The catch: the depth is old. Moving fast, opening a door or moving objects can show something 1 to 2 frames late,
+which changes the picture. That is accepted for this mode; the occluders stay the exact path. It needs a readback on
+each backend (Vulkan, Direct3D 11, OpenGL), mirrors and multi-view groups use the depth of their own pass, and what is
+drawn without the depth test (EntityOrder, render state) is never culled by it, like with the occluders. How a program
+turns it on or off, if at all, is decided when the step starts (no environment variable).
 
 ### Recommendation
 
@@ -239,6 +259,8 @@ and a count test (`Stats3D`, `TrisRendered`).
 4. Per-view volumes in the multi-view groups (after #1101 merges).
 5. A benchmark (a town or a building with storeys and walls carrying occluders), run on a physical machine before step
    1 is marked ready.
+
+6. Feedback from last frame's depth (E), with the grace window.
 
 Later, only if needed: B behind the same commands, with mesh occluders.
 
