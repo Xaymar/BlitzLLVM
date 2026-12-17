@@ -69,16 +69,23 @@ If cube <> Null Then FreeEntity cube
 
 ## The handle types
 
-Proposed list, built from what the builtins return today. Indented types are children of the line above. Rule (Xaymar, 17 Dec 2026): each family has one parent type, and a
-child type only for a kind that has commands of its own (in brackets). Kinds without commands of their own (pivots,
-listeners, planes, mirrors, bones; process and clipboard streams) are just the parent type.
+Proposed list, built from what the builtins return today. Indented types are children of the line above. Rules (Xaymar, 17 Dec 2026): each family has one parent type, and a
+child type only for a kind that has commands of its own (in brackets); kinds without commands of their own (pivots,
+listeners, planes, mirrors, bones) are just the parent type. What cuts across families is a *trait* instead of a parent,
+and traits are used wherever possible: a type has any number of traits, and a parameter or variable typed with a trait
+takes every type that has it. `CloseFile` takes anything with a stream trait, `CopyStream` one readable and one writable.
 
 | Type | Returned by (examples) |
 | --- | --- |
-| `:Stream` | `ReadProcessStream`, `WriteProcessStream`, `OpenClipboard`; every stream command (`ReadLine`, `WriteInt`, `Eof`, `CloseFile`, ...) |
-| &nbsp;&nbsp;`:FileStream` | `ReadFile`, `WriteFile`, `OpenFile` (`SeekFile`, `FilePos`) |
-| &nbsp;&nbsp;`:TCPStream` | `OpenTCPStream`, `AcceptTCPStream` (`TCPStreamIP`, `TCPStreamPort`, ...) |
-| &nbsp;&nbsp;`:UDPStream` | `CreateUDPStream` (`SendUDPMsg`, `RecvUDPMsg`, ...) |
+| `:ReadableStream` *(trait)* | what every stream that can be read has: `Read*`, `Eof`, `ReadAvail`; `ReadProcessStream` gives a plain one |
+| `:WritableStream` *(trait)* | what every stream that can be written has: `Write*`, `FlushFile`; `WriteProcessStream` gives a plain one |
+| `:SeekableStream` *(trait)* | what every stream with a position has: `SeekFile`, `FilePos` |
+| `:FileReader` | `ReadFile`: readable, seekable |
+| `:FileWriter` | `WriteFile`: writable, seekable |
+| `:File` | `OpenFile`: readable, writable, seekable |
+| `:Clipboard` | `OpenClipboard`: readable, writable |
+| `:TCPSocket` | `OpenTCPStream`, `AcceptTCPStream`: readable, writable (`TCPStreamIP`, `TCPStreamPort`, ...) |
+| `:UDPSocket` | `CreateUDPStream`: readable, writable (`SendUDPMsg`, `RecvUDPMsg`, ...) |
 | `:TCPServer` | `CreateTCPServer` |
 | `:Process` | `CreateProcess` (not a stream; closed by a new `CloseProcess`, Xaymar 3 Dec) |
 | `:Directory` | `ReadDir` |
@@ -190,7 +197,7 @@ Decided by Xaymar on 17 Dec 2026: handle objects are reference counted, the same
 
 Each typed row gets one more string at the end: the handle type of the result, then `|`, then the handle type of each
 parameter, separated by commas and empty for plain numbers, for example `"CameraEntity|Entity"` for `CreateCamera(parent)`
-and `"FileStream|"` for `ReadFile(file)`. Rows without handles leave it out. The one-letter
+and `"FileReader|"` for `ReadFile(file)`. Rows without handles leave it out. The one-letter
 codes stay as they are, so `-k`/`+k`, `--dump-keywords`, the wiki and the LSP keep working until they learn to show the
 names. This is a first step towards the structured parameter lists of #782, not the whole of it.
 
@@ -221,6 +228,8 @@ names. This is a first step towards the structured parameter lists of #782, not 
   3 Dec 2026, #917).
 - One parent per family (`:Entity`, `:Stream`, `:Gadget`, ...), a child type only for a kind with commands of its own
   (Xaymar, 17 Dec 2026). This replaces the `:ReadStream`/`:WriteStream` split proposed in #917.
+- Traits wherever possible: streams are the traits `:ReadableStream`, `:WritableStream`, `:SeekableStream`, and TCP and
+  UDP are sockets, not streams (`:TCPSocket`, `:UDPSocket` with the stream traits) (Xaymar, 17 Dec 2026).
 - Typed handles come before `Lock Buffer` (Xaymar, 10 Dec 2026, #1236).
 - Modern handles are pointers to the runtime's objects from the start, not compile-time checks on numbers first (Xaymar,
   17 Dec 2026).
