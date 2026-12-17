@@ -214,9 +214,6 @@ names. This is a first step towards the structured parameter lists of #782, not 
 
 ## Open questions
 
-- **Going down the tree:** `LoadAnimMesh`, `GetChild`, `FindChild`, `PickedEntity` return `:Entity`, but programs often
-  need a mesh from them (`GetSurface(FindChild(model, "head"), 1)`). Proposal: checked conversions named after the type,
-  `MeshEntity(e)`, which give `Null` if the entity is no mesh, like `Int32()` for numbers.
 - **User Types named like a handle type** (`Type Entity`): user types are written `.Entity`, so `:Entity` is always the
   handle. Struct (#1242) may want `:Name` later; then a user type with a handle type's name is an error in modern.
 
@@ -237,3 +234,7 @@ names. This is a first step towards the structured parameter lists of #782, not 
 - BlitzPlus: one `:Gadget` parent, one child type per gadget kind (Xaymar, 17 Dec 2026).
 - Freed handles: reference counting like objects of Types, not a debug-only check or generation counters (Xaymar,
   17 Dec 2026).
+- Going down the tree: `LoadAnimMesh`, `GetChild`, `FindChild`, `PickedEntity` return `:Entity`, since what they find is
+  only known at run time. A checked conversion named after the type, `MeshEntity(e)`, gives the `:MeshEntity` or `Null`
+  if the entity is no mesh. That is the one run-time check, written where it happens; after it everything is checked at
+  compile time again (Xaymar, 17 Dec 2026).
