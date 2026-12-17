@@ -953,3 +953,50 @@ int32_t bb_locked_format_p(buffer_object* buffer)
 }
 
 } // extern "C"
+
+// The block `Lock Buffer ... End Lock` (lock-blocks, #1236). It locks the buffer that is current when the block starts, gives back the
+// buffer it locked so that End Lock unlocks that one even after a SetBuffer, and stops the program if the buffer is locked already: by
+// an outer block, or by LockBuffer (lock-blocks only turns LockBuffer off in the main file's code).
+extern "C" {
+
+int32_t bb_lock_block(int32_t buffer, int32_t readback)
+{
+	buffer = buffer_or_current(buffer);
+	if (find_lock(buffer)) {
+		bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
+	}
+	bb_lock_buffer(buffer, readback);
+	return buffer;
+}
+
+void bb_unlock_block(int32_t buffer)
+{
+	bb_unlock_buffer(buffer);
+}
+
+buffer_object* bb_lock_block_p(buffer_object* buffer, int32_t readback)
+{
+	if (!buffer) {
+		buffer = buffer_object_for(buffer_or_current(0));
+	}
+	bb_handle_need(&buffer->header, "Lock Buffer", "buffer");
+	if (find_lock(buffer->buffer)) {
+		bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
+	}
+	bb_lock_buffer_p(buffer, readback);
+	bb_handle_hold(&buffer->header); // The block holds the buffer until End Lock, even if its image is freed in it.
+	return buffer;
+}
+
+void bb_unlock_block_p(buffer_object* buffer)
+{
+	if (!buffer) {
+		return;
+	}
+	if (!(buffer->header.flags & BB_HANDLE_FREED)) {
+		bb_unlock_buffer_p(buffer);
+	}
+	bb_handle_drop(&buffer->header);
+}
+
+} // extern "C"

@@ -843,33 +843,33 @@ Global greenCount_masked_drawn_mip_coverage_pixels:Int32, darkest_masked_drawn_m
 Function Measure_masked_drawn_mip_coverage_pixels:Void()
 	greenCount_masked_drawn_mip_coverage_pixels = 0
 	darkest_masked_drawn_mip_coverage_pixels = 255
-	LockBuffer BackBuffer()
-	Local x:Int32, y:Int32
-	For y = 0 To 119
-		For x = 0 To 159
-			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
-			If g > 16 Then
-				greenCount_masked_drawn_mip_coverage_pixels = greenCount_masked_drawn_mip_coverage_pixels + 1
-				If g < darkest_masked_drawn_mip_coverage_pixels Then darkest_masked_drawn_mip_coverage_pixels = g
-			EndIf
+	Lock Buffer BackBuffer()
+		Local x:Int32, y:Int32
+		For y = 0 To 119
+			For x = 0 To 159
+				Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
+				If g > 16 Then
+					greenCount_masked_drawn_mip_coverage_pixels = greenCount_masked_drawn_mip_coverage_pixels + 1
+					If g < darkest_masked_drawn_mip_coverage_pixels Then darkest_masked_drawn_mip_coverage_pixels = g
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 End Function
 Function Scatter:Void(tex:Int32)
 	SeedRnd 940
-	LockBuffer TextureBuffer(tex)
-	Local x:Int32, y:Int32
-	For y = 0 To 63
-		For x = 0 To 63
-			If Rnd(1) < 0.3 Then
-				WritePixelFast x, y, $FF00FF00, TextureBuffer(tex)
-			Else
-				WritePixelFast x, y, 0, TextureBuffer(tex)
-			EndIf
+	Lock Buffer TextureBuffer(tex)
+		Local x:Int32, y:Int32
+		For y = 0 To 63
+			For x = 0 To 63
+				If Rnd(1) < 0.3 Then
+					WritePixelFast x, y, $FF00FF00, TextureBuffer(tex)
+				Else
+					WritePixelFast x, y, 0, TextureBuffer(tex)
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer TextureBuffer(tex)
+	End Lock
 End Function
 Function CheckFar:Void(what:String)
 	RenderWorld
@@ -949,19 +949,19 @@ Function Test_masked_file_alpha_pixels:Void()
 	Local file:String = "blitz3d_masked_file_alpha_pixels.png"
 	Local src:Int32 = CreateTexture(64, 64, 1 + 2)
 	Local x:Int32, y:Int32
-	LockBuffer TextureBuffer(src)
-	For y = 0 To 63
-		For x = 0 To 63
-			If x >= 32 Then
-				WritePixelFast x, y, $00FFFFFF, TextureBuffer(src)
-			ElseIf x >= 8 And x < 12 Then
-				WritePixelFast x, y, $FF000000, TextureBuffer(src)
-			Else
-				WritePixelFast x, y, $FF00C800, TextureBuffer(src)
-			EndIf
+	Lock Buffer TextureBuffer(src)
+		For y = 0 To 63
+			For x = 0 To 63
+				If x >= 32 Then
+					WritePixelFast x, y, $00FFFFFF, TextureBuffer(src)
+				ElseIf x >= 8 And x < 12 Then
+					WritePixelFast x, y, $FF000000, TextureBuffer(src)
+				Else
+					WritePixelFast x, y, $FF00C800, TextureBuffer(src)
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer TextureBuffer(src)
+	End Lock
 	SaveBuffer TextureBuffer(src), file
 	FreeTexture src
 	Local byAlpha:Int32 = LoadTexture(file, 1 + 2 + 4)
@@ -1011,19 +1011,19 @@ Global greenCount_masked_mip_coverage_pixels:Int32, darkest_masked_mip_coverage_
 Function Measure_masked_mip_coverage_pixels:Void()
 	greenCount_masked_mip_coverage_pixels = 0
 	darkest_masked_mip_coverage_pixels = 255
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 119
-		For x = 0 To 159
-			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
-			If g > 16 Then
-				greenCount_masked_mip_coverage_pixels = greenCount_masked_mip_coverage_pixels + 1
-				If g < darkest_masked_mip_coverage_pixels Then darkest_masked_mip_coverage_pixels = g
-			EndIf
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 119
+			For x = 0 To 159
+				Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
+				If g > 16 Then
+					greenCount_masked_mip_coverage_pixels = greenCount_masked_mip_coverage_pixels + 1
+					If g < darkest_masked_mip_coverage_pixels Then darkest_masked_mip_coverage_pixels = g
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 End Function
 
 Function Test_masked_mip_coverage_pixels:Void()
@@ -1090,29 +1090,29 @@ End Function
 Global camera_masked_mipmap_pixels:Int32
 Function NotRed:Int32()
 	Local count:Int32 = 0
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 119
-		For x = 0 To 159
-			If ((ReadPixelFast(x, y) Shr 8) And 255) > 16 Then count = count + 1
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 119
+			For x = 0 To 159
+				If ((ReadPixelFast(x, y) Shr 8) And 255) > 16 Then count = count + 1
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 	Return count
 End Function
 Function DarkestGreen:Int32()
 	Local darkest:Int32 = 255
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 119
-		For x = 0 To 159
-			Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
-			If g > 16 And g < darkest Then darkest = g
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 119
+			For x = 0 To 159
+				Local g:Int32 = (ReadPixelFast(x, y) Shr 8) And 255
+				If g > 16 And g < darkest Then darkest = g
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 	Return darkest
 End Function
 
@@ -2130,10 +2130,10 @@ Function Test_texture_flags_pixels:Void()
 	Local plain:Int32 = CreateTexture(4, 4, 1)
 	plain_buffer_texture_flags_pixels = TextureBuffer(plain)
 	CheckTrue "A texture without flag 4096 has a buffer", plain_buffer_texture_flags_pixels <> Null
-	LockBuffer plain_buffer_texture_flags_pixels
-	WritePixelFast 1, 1, $FF336699, plain_buffer_texture_flags_pixels
-	Check "WritePixelFast and ReadPixelFast without flag 4096", ReadPixelFast(1, 1, plain_buffer_texture_flags_pixels) And $FFFFFF, $336699
-	UnlockBuffer plain_buffer_texture_flags_pixels
+	Lock Buffer plain_buffer_texture_flags_pixels
+		WritePixelFast 1, 1, $FF336699, plain_buffer_texture_flags_pixels
+		Check "WritePixelFast and ReadPixelFast without flag 4096", ReadPixelFast(1, 1, plain_buffer_texture_flags_pixels) And $FFFFFF, $336699
+	End Lock
 	Check "ReadPixel without flag 4096", ReadPixel(1, 1, plain_buffer_texture_flags_pixels) And $FFFFFF, $336699
 	WritePixel 2, 2, $FF112233, plain_buffer_texture_flags_pixels
 	Check "WritePixel without flag 4096", ReadPixel(2, 2, plain_buffer_texture_flags_pixels) And $FFFFFF, $112233
@@ -2270,10 +2270,10 @@ Function Test_texture_formats_pixels:Void()
 	; Reading it gives the colors of the file, and the texture stays RGBA16.
 	Check "The ramp is gray in the texture buffer", ReadPixel(50, 1, TextureBuffer(wide)) And $FFFFFF, 19 * $010101, 0
 	Check "The alpha of a texture without alpha is 255", (ReadPixel(50, 1, TextureBuffer(wide)) Shr 24) And 255, 255
-	LockBuffer TextureBuffer(wide)
-	Check "A 16 bit file is RGBA16", LockedFormat(TextureBuffer(wide)), 16
-	Check "Texel 50 of the ramp keeps its 16 bits", PeekShort(LockedPixels(TextureBuffer(wide)), 50 * 8), 5000
-	UnlockBuffer TextureBuffer(wide)
+	Lock Buffer TextureBuffer(wide)
+		Check "A 16 bit file is RGBA16", LockedFormat(TextureBuffer(wide)), 16
+		Check "Texel 50 of the ramp keeps its 16 bits", PeekShort(LockedPixels(TextureBuffer(wide)), 50 * 8), 5000
+	End Lock
 	Local error10b:Float32 = RampError(wide)
 	CheckTrue "The ramp still shows after the texture was read (" + error10b + ")", error10b < 1.5
 
@@ -2292,24 +2292,24 @@ Function Test_texture_formats_pixels:Void()
 	Local plain:Int32 = LoadTexture("images/mask16.png", 1 + 2)
 	Check "Colors of a texture with alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 16) And 255, 233.5, 1
 	Check "Alpha from the brightness of a file without alpha", (ReadPixel(1, 0, TextureBuffer(plain)) Shr 24) And 255, 155.6, 1
-	LockBuffer TextureBuffer(plain)
-	Check "Alpha from brightness is RGBA16", LockedFormat(TextureBuffer(plain)), 16
-	Check "Alpha from the brightness of 16 bits", PeekShort(LockedPixels(TextureBuffer(plain)), 8 + 6), (60000 + 40000 + 20000) / 3
-	UnlockBuffer TextureBuffer(plain)
+	Lock Buffer TextureBuffer(plain)
+		Check "Alpha from brightness is RGBA16", LockedFormat(TextureBuffer(plain)), 16
+		Check "Alpha from the brightness of 16 bits", PeekShort(LockedPixels(TextureBuffer(plain)), 8 + 6), (60000 + 40000 + 20000) / 3
+	End Lock
 
 	; A file with 16 bits of alpha keeps all of them, and the colors too.
 	Local deep:Int32 = LoadTexture("images/alpha16.png", 1 + 2)
 	buf = TextureBuffer(deep)
-	LockBuffer buf
-	Local bank:Int32 = LockedPixels(buf)
-	Check "16 bits of alpha are RGBA16", LockedFormat(buf), 16
-	Check "Red of the file", PeekShort(bank, 0), $1234
-	Check "Green of the file", PeekShort(bank, 2), $5678
-	Check "Blue of the file", PeekShort(bank, 4), $9ABC
-	Check "Alpha of the file", PeekShort(bank, 6), $8081
-	Check "Alpha that 8 bits would make 0", PeekShort(bank, 8 + 6), $00FF
-	Check "Green of 1 out of 65535", PeekShort(bank, 8 + 2), 1
-	UnlockBuffer buf
+	Lock Buffer buf
+		Local bank:Int32 = LockedPixels(buf)
+		Check "16 bits of alpha are RGBA16", LockedFormat(buf), 16
+		Check "Red of the file", PeekShort(bank, 0), $1234
+		Check "Green of the file", PeekShort(bank, 2), $5678
+		Check "Blue of the file", PeekShort(bank, 4), $9ABC
+		Check "Alpha of the file", PeekShort(bank, 6), $8081
+		Check "Alpha that 8 bits would make 0", PeekShort(bank, 8 + 6), $00FF
+		Check "Green of 1 out of 65535", PeekShort(bank, 8 + 2), 1
+	End Lock
 
 	Print "blitz3d_texture_formats_pixels: " + suite_checks + " checks passed."
 End Function
@@ -2613,10 +2613,10 @@ Function Test_texture_levels_pixels:Void()
 	WritePixel 1, 1, $FFFFFF00, TextureBuffer(tex, 0, 2)
 	CheckColor "WritePixel on level 2", TextureBuffer(tex, 0, 2), 1, 1, 255, 255, 0
 	CheckColor "WritePixel leaves the rest of level 2", TextureBuffer(tex, 0, 2), 2, 1, 0, 255, 0
-	LockBuffer TextureBuffer(tex, 0, 3)
-	WritePixelFast 0, 0, $FFFF00FF, TextureBuffer(tex, 0, 3)
-	Local argb:Int32 = ReadPixelFast(0, 0, TextureBuffer(tex, 0, 3))
-	UnlockBuffer TextureBuffer(tex, 0, 3)
+	Lock Buffer TextureBuffer(tex, 0, 3)
+		WritePixelFast 0, 0, $FFFF00FF, TextureBuffer(tex, 0, 3)
+		Local argb:Int32 = ReadPixelFast(0, 0, TextureBuffer(tex, 0, 3))
+	End Lock
 	Check "WritePixelFast on level 3, red", Red_texture_levels_pixels(argb), 255, 4
 	Check "WritePixelFast on level 3, blue", Blue_texture_levels_pixels(argb), 255, 4
 	CheckColor "UnlockBuffer wrote level 3", TextureBuffer(tex, 0, 3), 0, 0, 255, 0, 255
@@ -2773,20 +2773,20 @@ End Function
 ; alpha a see-through texel adds no color, so the square stays pure green, only half there.
 Function WriteChecker:Void(file:String, clear:Int32)
 	Local src:Int32 = CreateTexture(64, 64, 1 + 2)
-	LockBuffer TextureBuffer(src)
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 63
-		For x = 0 To 63
-			If ((x + y) And 1) = 0 Then
-				WritePixelFast x, y, $FF00FF00, TextureBuffer(src)
-			Else
-				WritePixelFast x, y, clear, TextureBuffer(src)
-			EndIf
+	Lock Buffer TextureBuffer(src)
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 63
+			For x = 0 To 63
+				If ((x + y) And 1) = 0 Then
+					WritePixelFast x, y, $FF00FF00, TextureBuffer(src)
+				Else
+					WritePixelFast x, y, clear, TextureBuffer(src)
+				EndIf
+			Next
 		Next
-	Next
-	WritePixelFast 2, 0, $80008000, TextureBuffer(src)
-	UnlockBuffer TextureBuffer(src)
+		WritePixelFast 2, 0, $80008000, TextureBuffer(src)
+	End Lock
 	SaveTexture src, file
 	FreeTexture src
 End Function
@@ -2797,22 +2797,22 @@ Function Measure_texture_premultiplied_pixels:Void()
 	greenest_texture_premultiplied_pixels = 0
 	palest_texture_premultiplied_pixels = 0
 	drawn_texture_premultiplied_pixels = 0
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 119
-		For x = 0 To 159
-			Local argb:Int32 = ReadPixelFast(x, y)
-			Local r:Int32 = (argb Shr 16) And 255, g:Int32 = (argb Shr 8) And 255, b:Int32 = argb And 255
-			If g > 16 Then
-				drawn_texture_premultiplied_pixels = drawn_texture_premultiplied_pixels + 1
-				If g > greenest_texture_premultiplied_pixels Then greenest_texture_premultiplied_pixels = g
-				If r > palest_texture_premultiplied_pixels Then palest_texture_premultiplied_pixels = r
-				If b > palest_texture_premultiplied_pixels Then palest_texture_premultiplied_pixels = b
-			EndIf
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 119
+			For x = 0 To 159
+				Local argb:Int32 = ReadPixelFast(x, y)
+				Local r:Int32 = (argb Shr 16) And 255, g:Int32 = (argb Shr 8) And 255, b:Int32 = argb And 255
+				If g > 16 Then
+					drawn_texture_premultiplied_pixels = drawn_texture_premultiplied_pixels + 1
+					If g > greenest_texture_premultiplied_pixels Then greenest_texture_premultiplied_pixels = g
+					If r > palest_texture_premultiplied_pixels Then palest_texture_premultiplied_pixels = r
+					If b > palest_texture_premultiplied_pixels Then palest_texture_premultiplied_pixels = b
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 End Function
 
 Function Test_texture_premultiplied_pixels:Void()
@@ -2841,13 +2841,13 @@ Function Test_texture_premultiplied_pixels:Void()
 	CheckTrue "The textures load", straight <> 0 And premultiplied <> 0 And masked <> 0
 
 	; The file is used as it is: the pixel commands see its bytes, which loading did not multiply again.
-	LockBuffer TextureBuffer(premultiplied)
-	Check "A see-through texel has no color", ReadPixelFast(1, 0, TextureBuffer(premultiplied)), 0
-	Check "A solid texel keeps its color", ReadPixelFast(0, 0, TextureBuffer(premultiplied)), $FF00FF00
-	Local half:Int32 = ReadPixelFast(2, 0, TextureBuffer(premultiplied))
-	Check "A half texel keeps its alpha", (half Shr 24) And 255, 128
-	Check "A half texel keeps its green, not multiplied again", (half Shr 8) And 255, 128
-	UnlockBuffer TextureBuffer(premultiplied)
+	Lock Buffer TextureBuffer(premultiplied)
+		Check "A see-through texel has no color", ReadPixelFast(1, 0, TextureBuffer(premultiplied)), 0
+		Check "A solid texel keeps its color", ReadPixelFast(0, 0, TextureBuffer(premultiplied)), $FF00FF00
+		Local half:Int32 = ReadPixelFast(2, 0, TextureBuffer(premultiplied))
+		Check "A half texel keeps its alpha", (half Shr 24) And 255, 128
+		Check "A half texel keeps its green, not multiplied again", (half Shr 8) And 255, 128
+	End Lock
 
 	camera_texture_premultiplied_pixels = CreateCamera()
 	CameraClsColor camera_texture_premultiplied_pixels, 0, 0, 0

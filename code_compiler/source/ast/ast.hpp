@@ -249,6 +249,14 @@ namespace blitz {
 			block          body;
 		};
 
+		/** `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks, modern): the buffer is locked for the body and unlocked on every
+		 * way out of it (End Lock, Exit, Return). No buffer is the current buffer, as it is when the block starts. */
+		struct lock_statement : public statement {
+			expression_ptr buffer;
+			expression_ptr readback;
+			block          body;
+		};
+
 		/** `Repeat ... Until Cond` or `Repeat ... Forever` (no condition). */
 		struct repeat_statement : public statement {
 			expression_ptr condition;

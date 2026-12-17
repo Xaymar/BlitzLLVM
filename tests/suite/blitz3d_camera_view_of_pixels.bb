@@ -68,40 +68,40 @@ Cls
 RenderCamera cam_a
 RenderCamera cam_b
 Local tris_alone:Int32 = TrisRendered()
-LockBuffer BackBuffer()
-Local y:Int32
-Local x:Int32
-For y = 0 To H - 1
-	For x = 0 To W - 1
-		alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
+Lock Buffer BackBuffer()
+	Local y:Int32
+	Local x:Int32
+	For y = 0 To H - 1
+		For x = 0 To W - 1
+			alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
+		Next
 	Next
-Next
-UnlockBuffer BackBuffer()
+End Lock
 Flip
 
 Cls
 RenderWorld
 Check "Both draw as many triangles as on their own", TrisRendered(), tris_alone, 0
 Local different:Int32 = 0
-LockBuffer BackBuffer()
-Local pixel:Int32
-Local d:Int32
-Local shift:Int32
-Local c:Int32
-For y = 0 To H - 1
-	For x = 0 To W - 1
-		pixel = ReadPixelFast(x, y) And $FFFFFF
-		If pixel <> alone(x, y)
-			d = 0
-			For shift = 0 To 16 Step 8
-				c = Abs(((pixel Shr shift) And 255) - ((alone(x, y) Shr shift) And 255))
-				If c > d Then d = c
-			Next
-			If d > 2 Then different = different + 1
-		EndIf
+Lock Buffer BackBuffer()
+	Local pixel:Int32
+	Local d:Int32
+	Local shift:Int32
+	Local c:Int32
+	For y = 0 To H - 1
+		For x = 0 To W - 1
+			pixel = ReadPixelFast(x, y) And $FFFFFF
+			If pixel <> alone(x, y)
+				d = 0
+				For shift = 0 To 16 Step 8
+					c = Abs(((pixel Shr shift) And 255) - ((alone(x, y) Shr shift) And 255))
+					If c > d Then d = c
+				Next
+				If d > 2 Then different = different + 1
+			EndIf
+		Next
 	Next
-Next
-UnlockBuffer BackBuffer()
+End Lock
 CheckTrue "Tied cameras draw the pictures they draw alone (" + different + " pixels differ)", different <= 8
 
 Done("blitz3d_camera_view_of_pixels")

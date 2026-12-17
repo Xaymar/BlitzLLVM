@@ -893,15 +893,15 @@ End Function
 ; the two pictures have to match, also with blend shapes. Needs a window and a GPU, so this is skipped without one.
 Const WIDTH_gpu_posing_pixels:Int32 = 160, HEIGHT_gpu_posing_pixels:Int32 = 120
 Function Grab:Void(bank:Int32)
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To HEIGHT_gpu_posing_pixels - 1
-		For x = 0 To WIDTH_gpu_posing_pixels - 1
-			PokeInt bank, (y * WIDTH_gpu_posing_pixels + x) * 4, ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To HEIGHT_gpu_posing_pixels - 1
+			For x = 0 To WIDTH_gpu_posing_pixels - 1
+				PokeInt bank, (y * WIDTH_gpu_posing_pixels + x) * 4, ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 End Function
 Function Differ:Int32(a:Int32, b:Int32)
 	Local count:Int32 = 0

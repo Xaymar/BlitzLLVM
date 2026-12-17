@@ -927,6 +927,8 @@ void blitz::compiler::collect_constants(ast::block const& block)
 			}
 		} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
 			collect_constants(w->body);
+		} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+			collect_constants(l->body);
 		} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
 			collect_constants(r->body);
 		} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {
@@ -1018,6 +1020,8 @@ void blitz::compiler::collect_globals(ast::block const& block)
 			}
 		} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
 			collect_globals(w->body);
+		} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+			collect_globals(l->body);
 		} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
 			collect_globals(r->body);
 		} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {
@@ -1063,6 +1067,7 @@ namespace {
 		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
 		{ "forbid-deprecated-commands", &blitz::compiler::forbid_deprecated_commands, "forbids commands that are deprecated, such as CameraCulling", "allows commands that are deprecated, with the warning deprecated-command" },
 		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
+		{ "lock-blocks", &blitz::compiler::lock_blocks, "replaces LockBuffer and UnlockBuffer with the block Lock Buffer ... End Lock", "has LockBuffer and UnlockBuffer like the original" },
 		{ "typed-handles", &blitz::compiler::typed_handles, "gives handles types of their own (:Entity, :Image, ...) that are checked", "treats handles as Int32 like the original" },
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};

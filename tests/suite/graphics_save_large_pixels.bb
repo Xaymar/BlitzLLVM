@@ -15,15 +15,15 @@ CreateDir folder
 ; A picture of 512 x 512 as a bitmap is 768 KiB: written and read again through mappings.
 Local image:Int32 = CreateImage(512, 512)
 SetBuffer ImageBuffer(image)
-LockBuffer
-Local y:Int32
-Local x:Int32
-For y = 0 To 511
-	For x = 0 To 511
-		WritePixelFast x, y, $FF000000 Or (x Shl 16) Or (y Shl 8) Or ((x + y) And 255)
+Lock Buffer
+	Local y:Int32
+	Local x:Int32
+	For y = 0 To 511
+		For x = 0 To 511
+			WritePixelFast x, y, $FF000000 Or (x Shl 16) Or (y Shl 8) Or ((x + y) And 255)
+		Next
 	Next
-Next
-UnlockBuffer
+End Lock
 SetBuffer BackBuffer()
 Local picture:String = folder + "/big.bmp"
 CheckTrue "SaveImage", SaveImage(image, picture)
@@ -31,10 +31,10 @@ CheckTrue "SaveImage size", FileSize(picture) > 524288
 Local loaded:Int32 = LoadImage(picture)
 CheckTrue "LoadImage", loaded <> 0
 Check "LoadImage width", ImageWidth(loaded), 512
-LockBuffer ImageBuffer(loaded)
-Check "LoadImage pixel", ReadPixelFast(300, 200, ImageBuffer(loaded)) And $FFFFFF, (((300 Shl 16) Or (200 Shl 8) Or (500 And 255)) And $FFFFFF)
-Check "LoadImage last pixel", ReadPixelFast(511, 511, ImageBuffer(loaded)) And $FFFFFF, (((511 And 255) Shl 16) Or ((511 And 255) Shl 8) Or ((511 + 511) And 255))
-UnlockBuffer ImageBuffer(loaded)
+Lock Buffer ImageBuffer(loaded)
+	Check "LoadImage pixel", ReadPixelFast(300, 200, ImageBuffer(loaded)) And $FFFFFF, (((300 Shl 16) Or (200 Shl 8) Or (500 And 255)) And $FFFFFF)
+	Check "LoadImage last pixel", ReadPixelFast(511, 511, ImageBuffer(loaded)) And $FFFFFF, (((511 And 255) Shl 16) Or ((511 And 255) Shl 8) Or ((511 + 511) And 255))
+End Lock
 
 DeleteFile picture
 DeleteDir folder

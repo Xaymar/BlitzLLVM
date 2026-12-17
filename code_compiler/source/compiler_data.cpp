@@ -322,6 +322,8 @@ void blitz::compiler::collect_data(std::string const& scope, ast::block const& b
 			}
 		} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
 			collect_data(scope, w->body);
+		} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+			collect_data(scope, l->body);
 		} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
 			collect_data(scope, r->body);
 		} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {

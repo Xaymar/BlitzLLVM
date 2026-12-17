@@ -168,6 +168,13 @@ namespace blitz {
 		std::ostringstream              _allocas;
 		std::map<std::string, variable> _locals;
 		std::vector<std::string>        _exits;
+		struct active_lock {
+			std::string slot;   // The alloca that holds the locked buffer.
+			bool        handle; // A :Buffer (typed-handles) or a number.
+			size_t      exits;  // _exits.size() when the block started: Exit leaves the blocks that started inside of the innermost loop.
+		};
+		std::vector<active_lock>        _locks; // The Lock Buffer blocks around the statement, outermost first.
+		int                             _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
 		std::vector<std::pair<std::string, std::string>> _each_flags; // Per For Each in the function: the flag of its claim and the list.
 		blitz::types::type              _return_type;
 		bool                            _in_main;
@@ -311,6 +318,9 @@ namespace blitz {
 		/** Handles have types of their own (:Entity, :Image, ...) that are checked, instead of being Int32. The parser has to be told the
 		 * same (parser::typed_handles), as it decides what `:Entity` means. See docs/Typed-Handles.md. */
 		bool typed_handles = false;
+		/** `Lock Buffer ... End Lock` blocks, and LockBuffer/UnlockBuffer are an error (#1236). The parser has to be told the same
+		 * (parser::lock_blocks), as it decides what `Lock Buffer` is. */
+		bool lock_blocks = false;
 
 		/** Using a variable that was never declared (Local, Global, Dim, parameter) is an error, instead of the warning implicit-variable. */
 		bool forbid_implicit_variables = false;
@@ -592,6 +602,8 @@ namespace blitz {
 		ast::expression const* compound_target_effect(ast::expression const* expr);
 		void gen_if(ast::if_statement const* node);
 		void gen_while(ast::while_statement const* node);
+		void gen_lock(ast::lock_statement const* node);
+		void unlock_blocks(size_t from);
 		void gen_repeat(ast::repeat_statement const* node);
 		void warn_loop_type(ast::expression const* expr, std::string const& name, blitz::types::type counter, const char* part, blitz::types::type given);
 		void gen_for(ast::for_statement const* node);

@@ -327,6 +327,10 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		check_original_command(node->where, entry->name, args);
 	}
 	warn_deprecated_command(node->where, entry->name);
+	if (lock_blocks && ((key == "lockbuffer") || (key == "unlockbuffer"))) {
+		forbid(node->where, "lock-blocks", "lock-blocks", "'" + std::string(entry->name) + "' is replaced by the block 'Lock Buffer ... End Lock' in modern mode, which can't forget to unlock.",
+		       "Write 'Lock Buffer buffer' before the pixel commands and 'End Lock' after them, or turn this off with ;#pragma no-lock-blocks.");
+	}
 
 	size_t total = strlen(entry->params);
 	need(size_t(entry->required), total);

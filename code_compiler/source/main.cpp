@@ -136,6 +136,7 @@ namespace {
 		bool                               forbid_type_suffixes = false; // --forbid-type-suffixes
 		bool                               forbid_implicit_rest_pose     = false; // --forbid-implicit-rest-pose
 		bool                               typed_handles                 = false; // --typed-handles
+		bool                               lock_blocks                   = false; // --lock-blocks
 		bool                               compatibility = false; // --compatibility
 		bool                     dump_keys    = false; // -k
 		bool                     dump_syntax  = false; // +k
@@ -233,6 +234,8 @@ namespace {
 				  << "                        whose rest pose CaptureRestPose did not take, instead of taking it then.\n"
 				  << "  --typed-handles       Give handles types of their own (:Entity, :Image, :ReadableStream, ...) that are checked, instead of\n"
 				  << "                        Int32: no arithmetic, no conversion to or from numbers, and every command checks what it is given.\n"
+				  << "  --lock-blocks         Lock a buffer with the block Lock Buffer ... End Lock, which unlocks on every way out of it;\n"
+				  << "                        LockBuffer and UnlockBuffer become an error.\n"
 				  << "  --modern              All of the above (the modern features), like ;#pragma modern. --no-<name> turns one off again\n"
 				  << "                        (--no-field-defaults), the last option for a feature wins. A ;#pragma in the main file wins over\n"
 				  << "                        these options, see Modern-Mode in the wiki.\n"
@@ -748,6 +751,8 @@ namespace {
 				opt.forbid_implicit_rest_pose = (arg[2] != 'n');
 			} else if ((arg == "--typed-handles") || (arg == "--no-typed-handles")) {
 				opt.typed_handles = (arg[2] != 'n');
+			} else if ((arg == "--lock-blocks") || (arg == "--no-lock-blocks")) {
+				opt.lock_blocks = (arg[2] != 'n');
 			} else if ((arg == "--modern") || (arg == "--no-modern")) {
 				// Every feature of ;#pragma modern, in the order of the command line like the others.
 				opt.sane_order     = (arg[2] != 'n');
@@ -767,6 +772,7 @@ namespace {
 				opt.forbid_type_suffixes = (arg[2] != 'n');
 				opt.forbid_implicit_rest_pose     = (arg[2] != 'n');
 				opt.typed_handles                 = (arg[2] != 'n');
+				opt.lock_blocks                   = (arg[2] != 'n');
 			} else if ((arg == "--compatibility") || (arg == "--no-compatibility")) {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--source-encoding") {
@@ -935,6 +941,7 @@ static int compiler_main(int argc, char** argv)
 				{ opt.forbid_type_suffixes, "--forbid-type-suffixes" },
 				{ opt.forbid_implicit_rest_pose, "--forbid-implicit-rest-pose" },
 				{ opt.typed_handles, "--typed-handles" },
+				{ opt.lock_blocks, "--lock-blocks" },
 			};
 			for (auto const& [on, name] : modern) {
 				if (on) {
@@ -999,6 +1006,7 @@ static int compiler_main(int argc, char** argv)
 			blitz::parser   parser;
 			parser.include_dirs = opt.include_dirs;
 			parser.typed_handles = opt.typed_handles;
+			parser.lock_blocks   = opt.lock_blocks;
 			if (auto installed = blitz::parser::installed_include_dir(executable_path().parent_path()); !installed.empty()) {
 				parser.include_dirs.push_back(installed);
 			}
@@ -1028,6 +1036,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.forbid_type_suffixes = opt.forbid_type_suffixes;
 			compiler.forbid_implicit_rest_pose     = opt.forbid_implicit_rest_pose;
 			compiler.typed_handles                 = opt.typed_handles;
+			compiler.lock_blocks                   = opt.lock_blocks;
 			compiler.compatibility         = opt.compatibility;
 			compiler.fast_math  = (opt.fast_math == "full") ? "fast" : ((opt.fast_math == "safe") ? "reassoc nsz arcp contract afn" : "");
 			compiler.codeview   = windows_target;

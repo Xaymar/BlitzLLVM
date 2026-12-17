@@ -402,14 +402,21 @@ void blitz::parser::parse_file(std::filesystem::path file, ast::block& into)
 		// The main file decides about the features before its first statement, which are all known now that it is read. Like the
 		// compiler (apply_pragmas), each later name wins, and compatibility mode has none of the modern features.
 		_typed_handles = typed_handles;
+		_lock_blocks   = lock_blocks;
 		for (auto const& p : _program->pragmas) {
 			if (!p.main_file || !p.before_code) {
 				continue;
 			}
-			if ((p.name == "modern") || (p.name == "typed-handles")) {
+			if (p.name == "modern") {
 				_typed_handles = p.on;
+				_lock_blocks   = p.on;
+			} else if (p.name == "typed-handles") {
+				_typed_handles = p.on;
+			} else if (p.name == "lock-blocks") {
+				_lock_blocks = p.on;
 			} else if (p.name == "compatibility") {
 				_typed_handles = false;
+				_lock_blocks   = false;
 			}
 		}
 	}
