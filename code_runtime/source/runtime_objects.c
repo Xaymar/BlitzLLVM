@@ -56,7 +56,7 @@ extern int32_t bb_is_debug(void);
 typedef struct bb_object {
 	struct bb_object* next;
 	struct bb_object* prev;
-	int32_t           handle;
+	uint32_t          handle; // 0 until Handle is asked for one; Int32 to the program, so one past 2^31 reads as negative.
 	int32_t           flags;
 } bb_object;
 
@@ -93,11 +93,42 @@ typedef struct bb_list {
 // Stands in for the list of a field that holds handles of a modern program (typed handles), which deleting the object lets go of.
 bb_list bb_handle_fields;
 
-// Handles are numbers that stand in for objects. Index 0 is never used.
-static bb_object** bb_handles     = NULL;
-static int32_t     bb_handle_count = 1;
-static int32_t     bb_handle_cap   = 0;
-static const bb_list** bb_handle_lists = NULL; // The list of the type of each handle.
+// Handles are numbers that stand in for objects. Like in the original, every Handle gives a new number and a number is never
+// given again: a handle kept after its object was deleted finds nothing instead of some other object. So the numbers keep rising for
+// as long as the program runs, up to all 4294967295 of 32 bits (0 is never one), the ones past 2^31 being negative as Int32.
+// They are kept in pages of BB_HANDLE_PAGE_SIZE: a page whose numbers were all given out and whose objects are all deleted is freed,
+// so the memory follows the handles still in use and not every handle ever made.
+#define BB_HANDLE_PAGE_BITS 14
+#define BB_HANDLE_PAGE_SIZE (1u << BB_HANDLE_PAGE_BITS)
+#define BB_HANDLE_PAGES     (1u << (32 - BB_HANDLE_PAGE_BITS))
+
+typedef struct bb_handle_page {
+	bb_object*     objects[BB_HANDLE_PAGE_SIZE];
+	const struct bb_list* lists[BB_HANDLE_PAGE_SIZE]; // The list of the type of each handle.
+	uint32_t       live; // Handles of the page that still have their object.
+} bb_handle_page;
+
+// Zero until used, so only the parts of it that pages were put in take memory. A number that was not given out yet finds a missing
+// page, or an empty place in the page that gives out numbers now, so a lookup needs no other check.
+static bb_handle_page*  bb_handle_pages[BB_HANDLE_PAGES];
+static uint32_t         bb_handle_next  = 1;    // The next number to give out; 0 once all of them were.
+static int              bb_handles_used_up = 0;
+
+// The object of a handle was deleted: the number finds nothing from now on.
+static void bb_handle_forget(uint32_t handle)
+{
+	uint32_t        index = handle >> BB_HANDLE_PAGE_BITS;
+	bb_handle_page* page  = bb_handle_pages[index];
+	page->objects[handle & (BB_HANDLE_PAGE_SIZE - 1)] = NULL;
+	page->lists[handle & (BB_HANDLE_PAGE_SIZE - 1)]   = NULL;
+	page->live--;
+	// A page none of whose numbers can be given out any more, and with no object left, is not needed again.
+	const int given_out = bb_handles_used_up || (index < (bb_handle_next >> BB_HANDLE_PAGE_BITS));
+	if (!page->live && given_out) {
+		bb_free(page);
+		bb_handle_pages[index] = NULL;
+	}
+}
 
 static void bb_list_append(bb_list* list, bb_object* object)
 {
@@ -333,10 +364,9 @@ void bb_object_delete(bb_object* object, bb_list* list)
 			bb_object_drop_array(slot, field->count ? field->count : 1, field->list);
 		}
 	}
-	if (object->handle > 0) {
-		bb_handles[object->handle] = NULL;
-	}
-	if (object->flags == BB_OBJECT_DELETED) {
+	if (object->handle) {
+		bb_handle_forget(object->handle);
+	}	if (object->flags == BB_OBJECT_DELETED) {
 		bb_object_retire(object, list);
 	}
 }
@@ -420,34 +450,38 @@ int32_t bb_handle(bb_object* object, const bb_list* list)
 		return 0;
 	}
 	if (object->handle == 0) {
-		if (bb_handle_count >= bb_handle_cap) {
-			int32_t cap = bb_handle_cap ? bb_handle_cap * 2 : 1024;
-			void*   handles = bb_realloc(bb_handles, (size_t)cap * sizeof(bb_object*));
-			if (!handles) {
-				bb_runtime_error("Out of memory.");
-			}
-			bb_handles = (bb_object**)handles;
-			void* lists = bb_realloc(bb_handle_lists, (size_t)cap * sizeof(bb_list*));
-			if (!lists) {
-				bb_runtime_error("Out of memory.");
-			}
-			bb_handle_lists = (const bb_list**)lists;
-			bb_handle_cap   = cap;
+		if (bb_handles_used_up) {
+			bb_runtime_error("Handle: all 4294967295 handles have been used; a handle is never given out twice.");
 		}
-		object->handle                   = bb_handle_count;
-		bb_handles[bb_handle_count]      = object;
-		bb_handle_lists[bb_handle_count] = list;
-		bb_handle_count++;
+		uint32_t        handle = bb_handle_next;
+		bb_handle_page* page   = bb_handle_pages[handle >> BB_HANDLE_PAGE_BITS];
+		if (!page) {
+			page = (bb_handle_page*)bb_calloc(1, sizeof(bb_handle_page));
+			if (!page) {
+				bb_runtime_error("Out of memory.");
+			}
+			bb_handle_pages[handle >> BB_HANDLE_PAGE_BITS] = page;
+		}
+		page->objects[handle & (BB_HANDLE_PAGE_SIZE - 1)] = object;
+		page->lists[handle & (BB_HANDLE_PAGE_SIZE - 1)]   = list;
+		page->live++;
+		object->handle = handle;
+		bb_handle_next = handle + 1;
+		if (bb_handle_next == 0) {
+			bb_handles_used_up = 1;
+		}
 	}
-	return object->handle;
+	return (int32_t)object->handle;
 }
 
 bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
 {
-	if ((handle <= 0) || (handle >= bb_handle_count) || (bb_handle_lists[handle] != list)) {
+	uint32_t        number = (uint32_t)handle; // 0 is never given out: its place stays empty.
+	bb_handle_page* page   = bb_handle_pages[number >> BB_HANDLE_PAGE_BITS];
+	if (!page || (page->lists[number & (BB_HANDLE_PAGE_SIZE - 1)] != list)) {
 		return NULL;
 	}
-	return bb_handles[handle];
+	return page->objects[number & (BB_HANDLE_PAGE_SIZE - 1)];
 }
 
 void bb_check_index(int32_t index, int32_t count)
