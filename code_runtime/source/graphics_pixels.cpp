@@ -353,16 +353,9 @@ static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canon
 	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 }
 
-// The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
-int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer)
+// The pixel of a locked buffer, for ReadPixelFast.
+static inline int32_t read_fast_locked(locked_buffer* l, int32_t x, int32_t y)
 {
-	if (!usable(buffer)) {
-		return 0;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		return fast_without_lock("ReadPixelFast");
-	}
 	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 		return 0;
 	}
@@ -377,16 +370,9 @@ int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer)
 	return pack_pixel(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4);
 }
 
-void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
+// The pixel of a locked buffer, for WritePixelFast.
+static inline void write_fast_locked(locked_buffer* l, int32_t x, int32_t y, int32_t argb, int32_t buffer)
 {
-	if (!usable(buffer)) {
-		return;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		fast_without_lock("WritePixelFast");
-		return;
-	}
 	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 		return;
 	}
@@ -409,6 +395,32 @@ void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
 		pixel[3] = 255;
 	}
 	l->changed = true;
+}
+
+// The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
+int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer)
+{
+	if (!usable(buffer)) {
+		return 0;
+	}
+	locked_buffer* l = find_lock(buffer_or_current(buffer));
+	if (!l) {
+		return fast_without_lock("ReadPixelFast");
+	}
+	return read_fast_locked(l, x, y);
+}
+
+void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
+{
+	if (!usable(buffer)) {
+		return;
+	}
+	locked_buffer* l = find_lock(buffer_or_current(buffer));
+	if (!l) {
+		fast_without_lock("WritePixelFast");
+		return;
+	}
+	write_fast_locked(l, x, y, argb, buffer);
 }
 
 // Without a lock this is slow, as the buffer has to be asked for every time.
@@ -825,3 +837,119 @@ int32_t bb_locked_format(int32_t buffer)
 	return l->format == bb::rhi::format::a2bgr10 ? 5 : (l->format == bb::rhi::format::rgba16f ? 6 : 4);
 }
 }
+
+// The pixel commands of modern programs, which hold buffer objects (typed handles, graphics_buffer_objects.cpp). Null is the current
+// buffer, like 0. The object remembers its lock, so the fast commands find it without searching the locks.
+static locked_buffer* lock_of(buffer_object* object)
+{
+	locked_buffer* l = object->lock;
+	if (l && l->used && (l->buffer == object->buffer)) {
+		return l;
+	}
+	l            = find_lock(object->buffer);
+	object->lock = l;
+	return l;
+}
+
+extern "C" {
+
+void bb_lock_buffer_p(buffer_object* buffer, int32_t readback)
+{
+	bb_lock_buffer(buffer_number(buffer, "LockBuffer"), readback);
+	if (buffer) {
+		buffer->lock = find_lock(buffer->buffer);
+	}
+}
+
+void bb_unlock_buffer_p(buffer_object* buffer)
+{
+	bb_unlock_buffer(buffer_number(buffer, "UnlockBuffer"));
+	if (buffer) {
+		buffer->lock = nullptr;
+	}
+}
+
+int32_t bb_read_pixel_fast_p(int32_t x, int32_t y, buffer_object* buffer)
+{
+	if (!buffer) {
+		return bb_read_pixel_fast(x, y, 0);
+	}
+	bb_handle_need(&buffer->header, "ReadPixelFast", "buffer");
+	locked_buffer* l = lock_of(buffer);
+	if (!l) {
+		return bb_read_pixel_fast(x, y, buffer->buffer); // Not locked: what the number command does then.
+	}
+	return read_fast_locked(l, x, y);
+}
+
+void bb_write_pixel_fast_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer)
+{
+	if (!buffer) {
+		bb_write_pixel_fast(x, y, argb, 0);
+		return;
+	}
+	bb_handle_need(&buffer->header, "WritePixelFast", "buffer");
+	locked_buffer* l = lock_of(buffer);
+	if (!l) {
+		bb_write_pixel_fast(x, y, argb, buffer->buffer);
+		return;
+	}
+	write_fast_locked(l, x, y, argb, buffer->buffer);
+}
+
+int32_t bb_read_pixel_p(int32_t x, int32_t y, buffer_object* buffer)
+{
+	return bb_read_pixel(x, y, buffer_number(buffer, "ReadPixel"));
+}
+
+void bb_write_pixel_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer)
+{
+	bb_write_pixel(x, y, argb, buffer_number(buffer, "WritePixel"));
+}
+
+int64_t bb_read_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
+{
+	return bb_read_pixel64(x, y, buffer_number(buffer, "ReadPixel64"), red, green, blue, alpha);
+}
+
+void bb_write_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
+{
+	bb_write_pixel64(x, y, buffer_number(buffer, "WritePixel64"), red, green, blue, alpha);
+}
+
+int64_t bb_read_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
+{
+	return bb_read_pixel_fast64(x, y, buffer_number(buffer, "ReadPixelFast64"), red, green, blue, alpha);
+}
+
+void bb_write_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
+{
+	bb_write_pixel_fast64(x, y, buffer_number(buffer, "WritePixelFast64"), red, green, blue, alpha);
+}
+
+void bb_copy_pixel_fast_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination)
+{
+	bb_copy_pixel_fast(sx, sy, buffer_number(source, "CopyPixelFast"), dx, dy, buffer_number(destination, "CopyPixelFast"));
+}
+
+void bb_copy_pixel_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination)
+{
+	bb_copy_pixel(sx, sy, buffer_number(source, "CopyPixel"), dx, dy, buffer_number(destination, "CopyPixel"));
+}
+
+int32_t bb_locked_pixels_p(buffer_object* buffer)
+{
+	return bb_locked_pixels(buffer_number(buffer, "LockedPixels"));
+}
+
+int32_t bb_locked_pitch_p(buffer_object* buffer)
+{
+	return bb_locked_pitch(buffer_number(buffer, "LockedPitch"));
+}
+
+int32_t bb_locked_format_p(buffer_object* buffer)
+{
+	return bb_locked_format(buffer_number(buffer, "LockedFormat"));
+}
+
+} // extern "C"

@@ -133,6 +133,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/path.h"
 	"source/graphics_backend.cpp"
 	"source/graphics_resources.cpp"
+	"source/graphics_buffer_objects.cpp"
 	"source/graphics_vulkan.cpp"
 	"source/graphics_volk.c"
 	"source/shader_cache.hpp"

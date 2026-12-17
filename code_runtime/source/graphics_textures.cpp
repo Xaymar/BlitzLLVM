@@ -149,6 +149,7 @@ namespace bb::gfx {
 
 	void free_image(image_entry& e)
 	{
+		buffer_objects_image_freed(int(&e - image_table.data) + 1); // A modern program that still holds one of its buffers gets an error.
 		if (e.pending) {
 			async_discard(e.pending);
 			e.pending = nullptr;
@@ -167,6 +168,7 @@ namespace bb::gfx {
 
 	void free_texture(texture_entry& t)
 	{
+		buffer_objects_texture_freed(int(&t - texture_table.data) + 1);
 		camera_buffers_forget(int(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
 		if (t.pending) {
 			async_discard(t.pending);
@@ -1253,6 +1255,7 @@ void bb_free_texture(int32_t handle)
 	}
 	texture_entry& t = texture_table[uint32_t(handle & bb::texture_handle_mask) - 1];
 	t.freed          = true;
+	buffer_objects_texture_freed(int(handle & bb::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
 	bb_collect_textures();
 }
 
