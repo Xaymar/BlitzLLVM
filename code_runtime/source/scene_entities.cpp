@@ -17,7 +17,13 @@
 #include <initializer_list>
 #include <unordered_map>
 #include <vector>
+#include <new>
 #include <stddef.h>
+#if defined(_WIN32)
+extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
+#else
+#include <sys/mman.h>
+#endif
 #include "memory.h"
 #include "animation_internal.hpp"
 #include "scene_internal.hpp"
@@ -70,13 +76,14 @@ namespace bb {
 	bool  rendering_world = false;
 }
 
+bb::entity_slot_range bb::entity_slots;
+
 namespace bb::scene {
 
-	static uint32_t         first_free = 0; // No slot of entities below this is free.
-	static buffer<entity*>  entities; // Handle - 1, null if freed.
+	static uint32_t         first_free = 0; // No slot below this is free.
 	static buffer<cull_record> cull_records; // What the renderer remembers of each entity to cull it, see cull_record.
-	static buffer<uint8_t>  entity_kinds; // The kind of each entity (as in entities), plus 1; 0 if the slot is free. A scan for one kind reads this and not the entities.
-	// The parent of each entity (as in entities) times two, plus 1 if the entity is hidden (or the slot is free). A scan for the visible
+	static buffer<uint8_t>  entity_kinds; // The kind of each entity (by handle - 1), plus 1; 0 if the slot is free. A scan for one kind reads this and not the entities.
+	// The parent of each entity (by handle - 1) times two, plus 1 if the entity is hidden (or the slot is free). A scan for the visible
 	// entities reads this and not the entities, so a hidden scene branch costs it four bytes per entity in one array and not the
 	// lines of every entity in it, which lie far apart in memory. Kept by link_state_changed wherever parent or hidden change.
 	static buffer<uint32_t> entity_links;
@@ -88,7 +95,7 @@ namespace bb::scene {
 
 	static void link_state_changed(int handle)
 	{
-		entity_links[uint32_t(handle) - 1] = link_of(*entities[uint32_t(handle) - 1]);
+		entity_links[uint32_t(handle) - 1] = link_of(*entity_slot(uint32_t(handle) - 1));
 	}
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
 	// among many other entities, so it reads these lists and not entity_kinds.
@@ -198,44 +205,104 @@ namespace bb::scene {
 		return s;
 	}
 
+	// How many slots the range of entity_slots has room for, and how many of them have memory (committed) to be written to.
+	static size_t slots_reserved  = 0;
+	static size_t slots_committed = 0;
+	// Slots are committed this many at a time: 640 KiB with slots of 640 bytes, a multiple of the 64 KiB that Windows reserves in.
+	constexpr size_t slots_per_commit = 1024;
+
+	static void reserve_slots()
+	{
+		// As many slots as there can be handles first, then less where the system does not give that much address space. Only
+		// addresses are reserved (no memory, nothing counted against overcommit limits), see commit_slots.
+		for (size_t slots : { size_t(INT32_MAX), size_t(1) << 28, size_t(1) << 26, size_t(1) << 24, size_t(1) << 22, size_t(1) << 20 }) {
+			size_t bytes = ((slots + slots_per_commit - 1) / slots_per_commit) * slots_per_commit * entity_stride;
+#if defined(_WIN32)
+			void* p = VirtualAlloc(nullptr, bytes, 0x2000 /*MEM_RESERVE*/, 1 /*PAGE_NOACCESS*/);
+			if (p) {
+#else
+			int flags = MAP_PRIVATE | MAP_ANONYMOUS;
+#if defined(MAP_NORESERVE)
+			flags |= MAP_NORESERVE;
+#endif
+			void* p = mmap(nullptr, bytes, PROT_NONE, flags, -1, 0);
+			if (p != MAP_FAILED) {
+#endif
+				entity_slots.base = static_cast<char*>(p);
+				slots_reserved    = slots;
+				return;
+			}
+		}
+		bb_runtime_error("Out of memory: no address space for entities.");
+		exit(1);
+	}
+
+	// Gives the next slots_per_commit slots memory.
+	static void commit_slots()
+	{
+		char*  at    = entity_slots.base + slots_committed * entity_stride;
+		size_t bytes = slots_per_commit * entity_stride;
+#if defined(_WIN32)
+		const bool ok = VirtualAlloc(at, bytes, 0x1000 /*MEM_COMMIT*/, 4 /*PAGE_READWRITE*/) != nullptr;
+#else
+		const bool ok = mprotect(at, bytes, PROT_READ | PROT_WRITE) == 0;
+#endif
+		if (!ok) {
+			bb_runtime_error("Out of memory.");
+			exit(1);
+		}
+		slots_committed += slots_per_commit;
+	}
+
+	// A new slot at the end, for add_entity, which makes the entity in it right away. The arrays of the slot start as they are for
+	// a new entity.
+	static void add_slot()
+	{
+		if (!entity_slots.base) {
+			reserve_slots();
+		}
+		if (entity_slots.count >= slots_reserved) {
+			bb_runtime_error("Too many entities: 2147483647 are alive at once, the most that handles can name.");
+			exit(1);
+		}
+		if (entity_slots.count >= slots_committed) {
+			commit_slots();
+		}
+		entity_slots.count++;
+		entity_kinds.push(0);
+		entity_links.push(1);
+		cull_records.push(cull_record{});
+		transforms.push(transform_cache{});
+	}
+
 	int add_entity(int kind, int parent)
 	{
-		entity* e = new entity();
+		if (parent) {
+			need(parent, "CreateEntity");
+		}
+		// Every slot below first_free is taken, so a program that makes a million entities does not walk over them all each time.
+		uint32_t index = first_free;
+		while ((index < entity_slots.count) && entity_kinds[index]) {
+			index++;
+		}
+		if (index == entity_slots.count) {
+			add_slot();
+		} else {
+			cull_records[index].epoch = 0;
+			transforms[index]         = transform_cache{};
+		}
+		first_free = index + 1;
+		entity* e  = new (entity_slot(index)) entity();
 		e->kind   = kind;
+		e->parent = parent;
 		if (kind == CAMERA) {
 			e->cam = new camera_data();
 		}
-		if (parent) {
-			need(parent, "CreateEntity");
-			e->parent = parent;
-		}
-		int handle = 0;
-		// Every slot below first_free is taken, so a program that makes a million entities does not walk over them all each time.
-		for (uint32_t i = first_free; i < entities.size; i++) {
-			if (!entities[i]) {
-				entities[i]     = e;
-				entity_kinds[i] = uint8_t(kind + 1);
-				entity_links[i] = link_of(*e);
-				cull_records[i].epoch = 0;
-				transforms[i]   = transform_cache{};
-				first_free      = i + 1;
-				grid_entity_added(int(i) + 1, kind);
-				pick_touched(int(i) + 1);
-				handle = int(i) + 1;
-				break;
-			}
-		}
-		if (!handle) {
-			first_free = entities.size + 1;
-			entities.push(e);
-			entity_kinds.push(uint8_t(kind + 1));
-			entity_links.push(link_of(*e));
-			cull_records.push(cull_record{});
-			transforms.push(transform_cache{});
-			grid_entity_added(int(entities.size), kind);
-			pick_touched(int(entities.size));
-			handle = int(entities.size);
-		}
+		const int handle = int(index) + 1;
+		entity_kinds[index]       = uint8_t(kind + 1);
+		entity_links[index]       = link_of(*e);
+		grid_entity_added(handle, kind);
+		pick_touched(handle);
 		kind_list_add(handle, kind);
 		if (parent) {
 			link_child(handle);
@@ -374,8 +441,8 @@ namespace bb::scene {
 		grid_entity_removed(handle, e->kind);
 		kind_list_remove(handle, e->kind);
 		pick_touched(handle);
-		delete e;
-		entities[uint32_t(handle) - 1]     = nullptr;
+		// The slot keeps the entity with only its kind changed, which get_entity_raw tells to be free by.
+		e->kind = entity_free;
 		entity_kinds[uint32_t(handle) - 1] = 0;
 		entity_links[uint32_t(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
 		cull_records[uint32_t(handle) - 1].epoch = 0;
@@ -631,20 +698,12 @@ void bb::children_of(int handle, buffer<int>& out)
 
 int bb::entity_count()
 {
-	return int(entities.size);
-}
-
-bb::entity* bb::get_entity_raw(int handle)
-{
-	if ((handle < 1) || (uint32_t(handle) > entities.size)) {
-		return nullptr;
-	}
-	return entities[uint32_t(handle) - 1];
+	return int(entity_slots.count);
 }
 
 // What get_entity does for an entity that is still loading or is a lazy node of an animation: out of line, so that the common case
 // (nearly every call, many times per entity in a frame) needs no stack frame.
-[[gnu::noinline, gnu::cold]] static bb::entity* get_entity_finish(int handle, bb::entity* e)
+[[gnu::noinline, gnu::cold]] bb::entity* bb::get_entity_finish(int handle, bb::entity* e)
 {
 	if (e->unresolved) {
 		bb::resolve_model(handle, *e);
@@ -655,28 +714,15 @@ bb::entity* bb::get_entity_raw(int handle)
 	return e;
 }
 
-bb::entity* bb::get_entity(int handle)
-{
-	entity* e = get_entity_raw(handle);
-	if (e) {
-		uint16_t pending; // unresolved and pose_linked, which follow each other.
-		memcpy(&pending, &e->unresolved, sizeof(pending));
-		if (pending) [[unlikely]] {
-			return get_entity_finish(handle, e);
-		}
-	}
-	return e;
-}
-
 void bb::set_entity_kind(int handle, int kind)
 {
-	if (entities[uint32_t(handle) - 1]->pose_linked) {
+	if (entity_slot(uint32_t(handle) - 1)->pose_linked) {
 		pose_link_epoch++; // Only pivots are linked.
 	}
-	grid_kind_changed(handle, entities[uint32_t(handle) - 1]->kind, kind);
-	kind_list_remove(handle, entities[uint32_t(handle) - 1]->kind);
+	grid_kind_changed(handle, entity_slot(uint32_t(handle) - 1)->kind, kind);
+	kind_list_remove(handle, entity_slot(uint32_t(handle) - 1)->kind);
 	kind_list_add(handle, kind);
-	entities[uint32_t(handle) - 1]->kind     = kind;
+	entity_slot(uint32_t(handle) - 1)->kind     = kind;
 	entity_kinds[uint32_t(handle) - 1]       = uint8_t(kind + 1);
 }
 
@@ -807,7 +853,7 @@ namespace {
 		for (int p = parent; p;) {
 			if (uint32_t(p) > shown_marks.size) { // Entities made since the last scan (a model resolved while scanning, too).
 				const uint32_t old = shown_marks.size;
-				shown_marks.reserve(entities.size > uint32_t(p) ? entities.size : uint32_t(p));
+				shown_marks.reserve(entity_slots.count > uint32_t(p) ? entity_slots.count : uint32_t(p));
 				shown_marks.size = shown_marks.cap;
 				memset(shown_marks.data + old, 0, size_t(shown_marks.size - old) * sizeof(uint32_t));
 			}
@@ -863,7 +909,7 @@ namespace {
 
 void bb::set_entity_hidden(int handle, bool hidden)
 {
-	entities[uint32_t(handle) - 1]->hidden = hidden;
+	entity_slot(uint32_t(handle) - 1)->hidden = hidden;
 	link_state_changed(handle);
 }
 
@@ -890,7 +936,7 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 		for (uint32_t i = 0; i < list->size; i++) {
 			int handle = (*list)[i];
 			if (links_shown(uint32_t(handle) - 1, scan)) {
-				entity* e = entities[uint32_t(handle) - 1];
+				entity* e = entity_slot(uint32_t(handle) - 1);
 				verify_link(check, handle, *e);
 				visit(handle, *e, user);
 			}
@@ -901,20 +947,20 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 	const uint32_t prefetch_distance = 8; // A power of two: shown is a ring of that many.
 	// Whether the entity (i) is of the kind and can be seen, worked out when it was prefetch_distance ahead.
 	bool shown[prefetch_distance] = {};
-	for (uint32_t i = 0; i < prefetch_distance && i < entities.size; i++) {
+	for (uint32_t i = 0; i < prefetch_distance && i < entity_slots.count; i++) {
 		shown[i] = (entity_kinds[i] == wanted) && links_shown(i, scan);
 	}
-	for (uint32_t i = 0; i < entities.size; i++) {
+	for (uint32_t i = 0; i < entity_slots.count; i++) {
 		const bool now = shown[i & (prefetch_distance - 1)];
 		// An entity is spread over nine cache lines of which a scan reads the ones with its place, look, fade and surfaces. They
 		// are far apart from each other and from the previous entity, so they are asked for a few entities before they are used, if
 		// they will be: an entity in a hidden branch is passed over by its kind and link alone, without reading any of its lines.
-		if (i + prefetch_distance < entities.size) {
+		if (i + prefetch_distance < entity_slots.count) {
 			const uint32_t later = i + prefetch_distance;
 			const bool     will  = (entity_kinds[later] == wanted) && links_shown(later, scan);
 			shown[later & (prefetch_distance - 1)] = will;
 			if (will) {
-				const char* ahead = reinterpret_cast<const char*>(entities[later]);
+				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
 				bb::prefetch(ahead);
 				if (kind == MESH) { // The other kinds are few, and are found by their first line.
 					for (size_t line : { size_t(1), size_t(4), size_t(5), size_t(6) }) {
@@ -926,7 +972,7 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 		if (!now) {
 			continue;
 		}
-		entity* e = entities[i];
+		entity* e = entity_slot(i);
 		verify_link(check, int(i) + 1, *e);
 		visit(int(i) + 1, *e, user);
 	}
@@ -966,23 +1012,23 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 		std::vector<placed> found;
 		for (uint32_t i = 0; i < list->size; i++) {
 			int     handle = (*list)[i];
-			entity* e      = entities[uint32_t(handle) - 1];
+			entity* e      = entity_slot(uint32_t(handle) - 1);
 			bool    open   = !e->hidden;
-			for (int p = e->parent; p && open; p = entities[uint32_t(p) - 1]->parent) {
-				open = !entities[uint32_t(p) - 1]->hidden;
+			for (int p = e->parent; p && open; p = entity_slot(uint32_t(p) - 1)->parent) {
+				open = !entity_slot(uint32_t(p) - 1)->hidden;
 			}
 			if (!open) {
 				continue;
 			}
 			placed item = { handle, {} };
 			int    h    = handle;
-			while (entities[uint32_t(h) - 1]->parent) {
+			while (entity_slot(uint32_t(h) - 1)->parent) {
 				int before = 0;
-				for (int s = entities[uint32_t(h) - 1]->prev_sibling; s; s = entities[uint32_t(s) - 1]->prev_sibling) {
+				for (int s = entity_slot(uint32_t(h) - 1)->prev_sibling; s; s = entity_slot(uint32_t(s) - 1)->prev_sibling) {
 					before++;
 				}
 				item.place.push_back(before);
-				h = entities[uint32_t(h) - 1]->parent;
+				h = entity_slot(uint32_t(h) - 1)->parent;
 			}
 			item.place.push_back(h);
 			std::reverse(item.place.begin(), item.place.end());
@@ -991,12 +1037,12 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 		// A parent comes before what is below it, which the shorter place does when the two start the same.
 		std::sort(found.begin(), found.end(), [](placed const& a, placed const& b) { return a.place < b.place; });
 		for (placed const& item : found) {
-			visit(item.handle, *entities[uint32_t(item.handle) - 1], user);
+			visit(item.handle, *entity_slot(uint32_t(item.handle) - 1), user);
 		}
 		return;
 	}
-	for (uint32_t i = 0; i < entities.size; i++) {
-		if (!entities[i] || entities[i]->parent) {
+	for (uint32_t i = 0; i < entity_slots.count; i++) {
+		if (!entity_kinds[i] || entity_slot(i)->parent) {
 			continue;
 		}
 		// Depth first through the lists of children, without recursion: down to the first child, else on to the next sibling of the
@@ -1004,7 +1050,7 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 		const int root   = int(i) + 1;
 		int       handle = root;
 		while (handle) {
-			entity* e    = entities[uint32_t(handle) - 1];
+			entity* e    = entity_slot(uint32_t(handle) - 1);
 			bool    open = !e->hidden;
 			if (open && (e->kind == kind)) {
 				visit(handle, *e, user);
@@ -1013,10 +1059,10 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 				handle = e->first_child;
 				continue;
 			}
-			while ((handle != root) && !entities[uint32_t(handle) - 1]->next_sibling) {
-				handle = entities[uint32_t(handle) - 1]->parent;
+			while ((handle != root) && !entity_slot(uint32_t(handle) - 1)->next_sibling) {
+				handle = entity_slot(uint32_t(handle) - 1)->parent;
 			}
-			handle = (handle == root) ? 0 : entities[uint32_t(handle) - 1]->next_sibling;
+			handle = (handle == root) ? 0 : entity_slot(uint32_t(handle) - 1)->next_sibling;
 		}
 	}
 }

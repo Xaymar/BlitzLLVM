@@ -15,6 +15,7 @@
 #include <atomic>
 #include <bit>
 #include <stdint.h>
+#include <type_traits>
 #include "memory.h"
 #include "half.h"
 #include <stdlib.h>
@@ -690,10 +691,56 @@ namespace bb {
 
 	/** Highest entity handle in use. Handles start at 1. */
 	int          entity_count();
+	// Every entity lives in one range of addresses that is reserved when the first one is made, in a slot of entity_stride bytes:
+	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
+	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
+	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the kind entity_free.
+	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
+	constexpr size_t entity_stride = (sizeof(entity) + 63) & ~size_t(63);
+	constexpr int    entity_free   = -1;
+	// An entity is never destroyed: freeing it only sets its kind, and a new entity is made over it. So nothing may be left for a
+	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
+	static_assert(std::is_trivially_destructible_v<entity>, "entity slots are reused without destructors");
+	// Where the slots are and how many there are, together so that a lookup reads both from one line.
+	struct entity_slot_range {
+		char*    base  = nullptr; // The first slot, null until the first entity is made.
+		uint32_t count = 0;       // The slots in use or free again: the highest handle there was.
+	};
+	extern entity_slot_range entity_slots;
+
+	/** The slot of handle index + 1, whether or not it holds an entity. index must be below entity_slots.count. */
+	inline entity* entity_slot(uint32_t index)
+	{
+		return reinterpret_cast<entity*>(entity_slots.base + size_t(index) * entity_stride);
+	}
+
+	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
+	inline entity* get_entity_raw(int handle)
+	{
+		const uint32_t index = uint32_t(handle) - 1; // 0 and negative handles wrap past every slot.
+		if (index >= entity_slots.count) {
+			return nullptr;
+		}
+		entity* e = entity_slot(index);
+		return (e->kind != entity_free) ? e : nullptr;
+	}
+
+	/** What get_entity does for an entity that is still loading or is a lazy node of an animation. */
+	entity* get_entity_finish(int handle, entity* e);
+
 	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
-	entity*      get_entity(int handle);
-	/** The same without finishing the model, for what only asks whether it is there. */
-	entity*      get_entity_raw(int handle);
+	inline entity* get_entity(int handle)
+	{
+		entity* e = get_entity_raw(handle);
+		if (e) {
+			uint16_t pending; // unresolved and pose_linked, which follow each other.
+			memcpy(&pending, &e->unresolved, sizeof(pending));
+			if (pending) [[unlikely]] {
+				return get_entity_finish(handle, e);
+			}
+		}
+		return e;
+	}
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (b3d.cpp). */
 	void         resolve_model(int handle, entity& e);
 	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (animation.cpp). */
