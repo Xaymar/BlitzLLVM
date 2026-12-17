@@ -1596,19 +1596,19 @@ Function Test_huge_triangle_pixels:Void()
 	; Two chess squares of 32 by 32 pixels in a 64 by 64 texture, so that one texture coordinate unit is one square of the board.
 	tex_huge_triangle_pixels = CreateTexture(64, 64, 1 + 8)
 	Local buf:Buffer = TextureBuffer(tex_huge_triangle_pixels)
-	LockBuffer buf
-	Local x:Int32
-	Local y:Int32
-	Local c:Int32
-	For x = 0 To 63
-		For y = 0 To 63
-			c = 0
-			If x <= 31 And y <= 31 Then c = $FFFFFFFF
-			If x >= 32 And y >= 32 Then c = $FFFFFFFF
-			WritePixelFast x, y, c, buf
+	Lock Buffer buf
+		Local x:Int32
+		Local y:Int32
+		Local c:Int32
+		For x = 0 To 63
+			For y = 0 To 63
+				c = 0
+				If x <= 31 And y <= 31 Then c = $FFFFFFFF
+				If x >= 32 And y >= 32 Then c = $FFFFFFFF
+				WritePixelFast x, y, c, buf
+			Next
 		Next
-	Next
-	UnlockBuffer buf
+	End Lock
 
 	; A ground made of two triangles, half as wide as the size says on each side, and the texture coordinates are the world coordinates.
 

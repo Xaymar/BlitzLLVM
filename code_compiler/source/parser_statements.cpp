@@ -51,9 +51,9 @@ bool blitz::parser::at_block_end() const
 	}
 	if (is_keyword(t, "end")) {
 		auto const& n = tk(1);
-		return is_keyword(n, "if") || is_keyword(n, "select") || is_keyword(n, "function");
+		return is_keyword(n, "if") || is_keyword(n, "select") || is_keyword(n, "function") || (_lock_blocks && is_keyword(n, "lock"));
 	}
-	return false;
+	return _lock_blocks && is_keyword(t, "endlock");
 }
 
 void blitz::parser::expect_block_end(const char* single, const char* first, const char* second)
@@ -217,6 +217,8 @@ void blitz::parser::parse_statement_inner(ast::block& into)
 		parse_if(into);
 	} else if (word == "while") {
 		parse_while(into);
+	} else if (_lock_blocks && (word == "lock") && is_keyword(tk(1), "buffer")) {
+		parse_lock(into);
 	} else if (word == "repeat") {
 		parse_repeat(into);
 	} else if (word == "for") {
@@ -418,6 +420,31 @@ void blitz::parser::parse_while(ast::block& into)
 	node->condition = parse_expression();
 	parse_block(node->body);
 	expect_keyword("wend");
+	into.push_back(std::move(node));
+}
+
+// `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks): what LockBuffer takes, then the body, which the compiler unlocks on
+// every way out of. `EndLock` works like `EndIf`.
+void blitz::parser::parse_lock(ast::block& into)
+{
+	auto first = tk();
+	advance(); // Lock
+	advance(); // Buffer
+
+	auto node   = std::make_unique<ast::lock_statement>();
+	node->where = here(first);
+	if (!is_terminator(tk())) {
+		node->buffer = parse_expression();
+		if (is_symbol(tk(), ",")) {
+			advance();
+			node->readback = parse_expression();
+		}
+	}
+	parse_block(node->body);
+	if (!is_keyword(tk(), "endlock") && !(is_keyword(tk(), "end") && is_keyword(tk(1), "lock"))) {
+		throw error(first, blitz::format("This Lock Buffer has no End Lock: found %s instead.", tk().to_string().c_str()));
+	}
+	expect_block_end("endlock", "end", "lock");
 	into.push_back(std::move(node));
 }
 

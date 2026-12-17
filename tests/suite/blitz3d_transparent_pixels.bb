@@ -21,22 +21,22 @@ Global redCount_entity_cross_fade_pixels:Int32, blueCount_entity_cross_fade_pixe
 Function Measure:Void()
 	RenderWorld
 	redCount_entity_cross_fade_pixels = 0 : blueCount_entity_cross_fade_pixels = 0 : otherCount_entity_cross_fade_pixels = 0
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 20 To 43
-		For x = 20 To 43
-			Local rgb:Int32 = ReadPixelFast(x, y) And $FFFFFF
-			If rgb = $FF0000 Then
-				redCount_entity_cross_fade_pixels = redCount_entity_cross_fade_pixels + 1
-			ElseIf rgb = $0000FF Then
-				blueCount_entity_cross_fade_pixels = blueCount_entity_cross_fade_pixels + 1
-			Else
-				otherCount_entity_cross_fade_pixels = otherCount_entity_cross_fade_pixels + 1
-			EndIf
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 20 To 43
+			For x = 20 To 43
+				Local rgb:Int32 = ReadPixelFast(x, y) And $FFFFFF
+				If rgb = $FF0000 Then
+					redCount_entity_cross_fade_pixels = redCount_entity_cross_fade_pixels + 1
+				ElseIf rgb = $0000FF Then
+					blueCount_entity_cross_fade_pixels = blueCount_entity_cross_fade_pixels + 1
+				Else
+					otherCount_entity_cross_fade_pixels = otherCount_entity_cross_fade_pixels + 1
+				EndIf
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 End Function
 
 Function Test_entity_cross_fade_pixels:Void()
@@ -419,22 +419,22 @@ End Function
 ; fills the square, one that was drawn to, and one with a visible pixel in every corner keep the square.
 Function MakePuff:Int32()
 	Local t:Int32 = CreateTexture(32, 32, 3 + 4096)
-	LockBuffer TextureBuffer(t)
-	Local y:Int32
-	Local x:Int32
-	Local dx:Float32
-	Local dy:Float32
-	Local a:Float32
-	For y = 0 To 31
-		For x = 0 To 31
-			dx = (x - 15.5) / 15.5
-			dy = (y - 15.5) / 15.5
-			a = 1 - Sqr(dx * dx + dy * dy)
-			If a < 0 Then a = 0
-			WritePixelFast x, y, (Int32(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
+	Lock Buffer TextureBuffer(t)
+		Local y:Int32
+		Local x:Int32
+		Local dx:Float32
+		Local dy:Float32
+		Local a:Float32
+		For y = 0 To 31
+			For x = 0 To 31
+				dx = (x - 15.5) / 15.5
+				dy = (y - 15.5) / 15.5
+				a = 1 - Sqr(dx * dx + dy * dy)
+				If a < 0 Then a = 0
+				WritePixelFast x, y, (Int32(a * 255) Shl 24) Or $FFFFFF, TextureBuffer(t)
+			Next
 		Next
-	Next
-	UnlockBuffer TextureBuffer(t)
+	End Lock
 	Return t
 End Function
 Dim hulled_sprite_hull_pixels:Int32(159, 159)
@@ -466,47 +466,47 @@ Function Test_sprite_hull_pixels:Void()
 
 	; The picture of the square: one more visible pixel in each corner, which is as good as invisible, takes the hull away.
 	Dim hulled_sprite_hull_pixels(159, 159)
-	LockBuffer BackBuffer()
-	Local y:Int32
-	Local x:Int32
-	For y = 0 To 159
-		For x = 0 To 159
-			hulled_sprite_hull_pixels(x, y) = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
+	Lock Buffer BackBuffer()
+		Local y:Int32
+		Local x:Int32
+		For y = 0 To 159
+			For x = 0 To 159
+				hulled_sprite_hull_pixels(x, y) = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 
-	LockBuffer TextureBuffer(puff)
-	Local corner:Int32
-	For corner = 0 To 3
-		WritePixelFast (corner And 1) * 31, (corner Shr 1) * 31, (1 Shl 24) Or $FFFFFF, TextureBuffer(puff)
-	Next
-	UnlockBuffer TextureBuffer(puff)
+	Lock Buffer TextureBuffer(puff)
+		Local corner:Int32
+		For corner = 0 To 3
+			WritePixelFast (corner And 1) * 31, (corner Shr 1) * 31, (1 Shl 24) Or $FFFFFF, TextureBuffer(puff)
+		Next
+	End Lock
 	RenderWorld
 	CheckS "A texture with a pixel in each corner is drawn as a square", "" + TrisRendered(), "2"
 
 	Local worst:Int32 = 0
 	Local differing:Int32 = 0
-	LockBuffer BackBuffer()
-	Local got:Int32
-	Local want:Int32
-	Local d:Int32
-	Local d2:Int32
-	Local d3:Int32
-	For y = 0 To 159
-		For x = 0 To 159
-			got = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
-			want = hulled_sprite_hull_pixels(x, y)
-			d = Abs(((got Shr 16) And 255) - ((want Shr 16) And 255))
-			d2 = Abs(((got Shr 8) And 255) - ((want Shr 8) And 255))
-			d3 = Abs((got And 255) - (want And 255))
-			If d2 > d Then d = d2
-			If d3 > d Then d = d3
-			If d > worst Then worst = d
-			If d > 0 Then differing = differing + 1
+	Lock Buffer BackBuffer()
+		Local got:Int32
+		Local want:Int32
+		Local d:Int32
+		Local d2:Int32
+		Local d3:Int32
+		For y = 0 To 159
+			For x = 0 To 159
+				got = ReadPixelFast(x, y, BackBuffer()) And $FFFFFF
+				want = hulled_sprite_hull_pixels(x, y)
+				d = Abs(((got Shr 16) And 255) - ((want Shr 16) And 255))
+				d2 = Abs(((got Shr 8) And 255) - ((want Shr 8) And 255))
+				d3 = Abs((got And 255) - (want And 255))
+				If d2 > d Then d = d2
+				If d3 > d Then d = d3
+				If d > worst Then worst = d
+				If d > 0 Then differing = differing + 1
+			Next
 		Next
-	Next
-	UnlockBuffer BackBuffer()
+	End Lock
 	CheckTrue "The octagon looks like the square (largest difference " + worst + " of 255, " + differing + " pixels differ)", worst <= 2
 
 	; Drawing to the texture takes the hull away until the next UnlockBuffer, and a texture without alpha never has one.

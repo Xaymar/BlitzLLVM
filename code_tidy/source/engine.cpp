@@ -255,6 +255,8 @@ namespace {
 				}
 			} else if (auto s = dynamic_cast<ast::while_statement*>(stmt.get())) {
 				gather(s->body, in_function, top, out);
+			} else if (auto s = dynamic_cast<ast::lock_statement*>(stmt.get())) {
+				gather(s->body, in_function, top, out);
 			} else if (auto s = dynamic_cast<ast::repeat_statement*>(stmt.get())) {
 				gather(s->body, in_function, top, out);
 			} else if (auto s = dynamic_cast<ast::for_statement*>(stmt.get())) {

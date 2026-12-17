@@ -94,14 +94,14 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 		stored = ReadPixel64(50, 50, Null, r, g, b, a)
 		Check name + "30 bits in 64, red", Float32(r), 1000.0 / 1023.0, 0.001
 		Check name + "30 bits in 64, alpha", Float32(a), 1.0, 0.001
-		LockBuffer BackBuffer()
-		CheckTrue name + "Locked word", ReadPixelFast(50, 50) = word
-		Check name + "LockedFormat", LockedFormat(), 5
-		Check name + "LockedPitch", LockedPitch(), 64 * 4
-		WritePixelFast 51, 50, word
-		CopyPixelFast 51, 50, BackBuffer(), 52, 50, BackBuffer()
-		CheckTrue name + "CopyPixelFast", ReadPixelFast(52, 50) = word
-		UnlockBuffer BackBuffer()
+		Lock Buffer BackBuffer()
+			CheckTrue name + "Locked word", ReadPixelFast(50, 50) = word
+			Check name + "LockedFormat", LockedFormat(), 5
+			Check name + "LockedPitch", LockedPitch(), 64 * 4
+			WritePixelFast 51, 50, word
+			CopyPixelFast 51, 50, BackBuffer(), 52, 50, BackBuffer()
+			CheckTrue name + "CopyPixelFast", ReadPixelFast(52, 50) = word
+		End Lock
 		CheckTrue name + "Unlocked word", ReadPixel(52, 50) = word
 	ElseIf depth = 64
 		; Half floats are kept exactly, and values above 1 stay (the Long is the memory: R lowest, then G, B and A, each the bits of a half).
@@ -114,16 +114,16 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 		CheckTrue name + "64 bits, the Long is the memory", stored = ($3C00 Shl 48) Or ($4000 Shl 32) Or ($3400 Shl 16) Or $3800
 		Check name + "ReadPixel has the top 8 bits, red", (ReadPixel(50, 50) Shr 16) And 255, 128, 1
 		Check name + "ReadPixel clamps blue", ReadPixel(50, 50) And 255, 255, 0
-		LockBuffer BackBuffer()
-		CheckTrue name + "Locked 64 bits", ReadPixelFast64(50, 50) = stored
-		CheckTrue name + "Locked 64 bits with channels", ReadPixelFast64(50, 50, Null, r, g, b, a) = stored
-		Check name + "Locked 64 bits, blue above 1", Float32(b), 2.0, 0
-		Check name + "LockedFormat", LockedFormat(), 6
-		Check name + "LockedPitch", LockedPitch(), 64 * 8
-		WritePixelFast64 51, 50, Null, r, g, b, a
-		CopyPixelFast 51, 50, BackBuffer(), 52, 50, BackBuffer()
-		CheckTrue name + "CopyPixelFast keeps all of it", ReadPixelFast64(52, 50) = stored
-		UnlockBuffer BackBuffer()
+		Lock Buffer BackBuffer()
+			CheckTrue name + "Locked 64 bits", ReadPixelFast64(50, 50) = stored
+			CheckTrue name + "Locked 64 bits with channels", ReadPixelFast64(50, 50, Null, r, g, b, a) = stored
+			Check name + "Locked 64 bits, blue above 1", Float32(b), 2.0, 0
+			Check name + "LockedFormat", LockedFormat(), 6
+			Check name + "LockedPitch", LockedPitch(), 64 * 8
+			WritePixelFast64 51, 50, Null, r, g, b, a
+			CopyPixelFast 51, 50, BackBuffer(), 52, 50, BackBuffer()
+			CheckTrue name + "CopyPixelFast keeps all of it", ReadPixelFast64(52, 50) = stored
+		End Lock
 		CheckTrue name + "Unlocked 64 bits", ReadPixel64(52, 50) = stored
 	Else
 		; Not made of floats: the channels are the value from 0 to 1 that the stored bits mean, and writing clamps to 0 to 1.
@@ -133,9 +133,9 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 		Check name + "8 bits in 64, green", Float32(g), 0.25, 0.01
 		Check name + "8 bits in 64, blue is clamped", Float32(b), 1.0, 0.001
 		Check name + "8 bits ReadPixel", ReadPixel(50, 50) And $FFFFFF, $8040FF, 0
-		LockBuffer BackBuffer()
-		Check name + "LockedFormat", LockedFormat(), 4
-		UnlockBuffer BackBuffer()
+		Lock Buffer BackBuffer()
+			Check name + "LockedFormat", LockedFormat(), 4
+		End Lock
 	EndIf
 	; What is shown on the screen is RGBA8 whatever the depth is, with or without Dither.
 	Dither True

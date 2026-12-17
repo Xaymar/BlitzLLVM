@@ -84,27 +84,27 @@ FreeTexture unorm
 
 ; The bank of a locked buffer is its memory: one float per pixel for R32F.
 Local single:Int32 = CreateTexture(4, 2, 1 + 4096, 1, BB_FORMAT_R32F)
-LockBuffer TextureBuffer(single)
-CheckTrue "LockedFormat of R32F is 9", LockedFormat(TextureBuffer(single)) = 9
-CheckTrue "LockedPitch of R32F is 16", LockedPitch(TextureBuffer(single)) = 16
-Local bank:Int32 = LockedPixels(TextureBuffer(single))
-CheckTrue "The bank of R32F has 32 bytes", BankSize(bank) = 32
-PokeFloat bank, 4 * 5, 12.5 ; x 1, y 1
-UnlockBuffer TextureBuffer(single)
+Lock Buffer TextureBuffer(single)
+	CheckTrue "LockedFormat of R32F is 9", LockedFormat(TextureBuffer(single)) = 9
+	CheckTrue "LockedPitch of R32F is 16", LockedPitch(TextureBuffer(single)) = 16
+	Local bank:Int32 = LockedPixels(TextureBuffer(single))
+	CheckTrue "The bank of R32F has 32 bytes", BankSize(bank) = 32
+	PokeFloat bank, 4 * 5, 12.5 ; x 1, y 1
+End Lock
 ReadPixel64 1, 1, TextureBuffer(single), r, g, b, a
 Check "A float poked into the bank", r, 12.5
 FreeTexture single
 
 ; RGBA16: four channels of 16 bits from 0 to 65535, red first.
 Local deep:Int32 = CreateTexture(2, 1, 1 + 4096, 1, BB_FORMAT_RGBA16)
-LockBuffer TextureBuffer(deep)
-CheckTrue "LockedFormat of RGBA16 is 16", LockedFormat(TextureBuffer(deep)) = 16
-CheckTrue "LockedPitch of RGBA16 is 16", LockedPitch(TextureBuffer(deep)) = 16
-bank = LockedPixels(TextureBuffer(deep))
-CheckTrue "The bank of RGBA16 has 16 bytes", BankSize(bank) = 16
-CheckTrue "RGBA16 starts opaque", PeekShort(bank, 6) = 65535
-PokeShort bank, 8, 32896 ; Red of x 1 is $8080.
-UnlockBuffer TextureBuffer(deep)
+Lock Buffer TextureBuffer(deep)
+	CheckTrue "LockedFormat of RGBA16 is 16", LockedFormat(TextureBuffer(deep)) = 16
+	CheckTrue "LockedPitch of RGBA16 is 16", LockedPitch(TextureBuffer(deep)) = 16
+	bank = LockedPixels(TextureBuffer(deep))
+	CheckTrue "The bank of RGBA16 has 16 bytes", BankSize(bank) = 16
+	CheckTrue "RGBA16 starts opaque", PeekShort(bank, 6) = 65535
+	PokeShort bank, 8, 32896 ; Red of x 1 is $8080.
+End Lock
 CheckS "A 16 bit value poked into the bank", Hex(ReadPixel(1, 0, TextureBuffer(deep))), "FF800000"
 FreeTexture deep
 

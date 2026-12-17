@@ -74,15 +74,15 @@ ClsColor 0, 0, 0 : Cls
 RenderCamera left_eye
 RenderCamera right_eye
 Local tris_alone:Int32 = TrisRendered()
-LockBuffer BackBuffer()
-Local y:Int32
-Local x:Int32
-For y = 0 To H - 1
-	For x = 0 To W - 1
-		alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
+Lock Buffer BackBuffer()
+	Local y:Int32
+	Local x:Int32
+	For y = 0 To H - 1
+		For x = 0 To W - 1
+			alone(x, y) = ReadPixelFast(x, y) And $FFFFFF
+		Next
 	Next
-Next
-UnlockBuffer BackBuffer()
+End Lock
 Flip
 
 ; The same with the pass they share.
@@ -91,26 +91,26 @@ RenderWorld
 Check "Both cameras draw as many triangles as on their own", TrisRendered(), tris_alone, 0
 Local different:Int32 = 0
 Local worst:Int32 = 0
-LockBuffer BackBuffer()
-Local pixel:Int32
-Local d:Int32
-Local shift:Int32
-Local c:Int32
-For y = 0 To H - 1
-	For x = 0 To W - 1
-		pixel = ReadPixelFast(x, y) And $FFFFFF
-		If pixel <> alone(x, y)
-			d = 0
-			For shift = 0 To 16 Step 8
-				c = Abs(((pixel Shr shift) And 255) - ((alone(x, y) Shr shift) And 255))
-				If c > d Then d = c
-			Next
-			If d > worst Then worst = d
-			If d > 2 Then different = different + 1
-		EndIf
+Lock Buffer BackBuffer()
+	Local pixel:Int32
+	Local d:Int32
+	Local shift:Int32
+	Local c:Int32
+	For y = 0 To H - 1
+		For x = 0 To W - 1
+			pixel = ReadPixelFast(x, y) And $FFFFFF
+			If pixel <> alone(x, y)
+				d = 0
+				For shift = 0 To 16 Step 8
+					c = Abs(((pixel Shr shift) And 255) - ((alone(x, y) Shr shift) And 255))
+					If c > d Then d = c
+				Next
+				If d > worst Then worst = d
+				If d > 2 Then different = different + 1
+			EndIf
+		Next
 	Next
-Next
-UnlockBuffer BackBuffer()
+End Lock
 ; The positions of the second camera are relative to the first one in the shared pass, which can round an edge the other way.
 CheckTrue "The shared pass draws the pictures of the cameras (" + different + " pixels differ, by up to " + worst + ")", different <= 8
 

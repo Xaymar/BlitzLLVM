@@ -84,6 +84,10 @@ static bool returns_value(blitz::ast::block const& body)
 			if (returns_value(n->body)) {
 				return true;
 			}
+		} else if (auto n = dynamic_cast<ast::lock_statement const*>(node)) {
+			if (returns_value(n->body)) {
+				return true;
+			}
 		} else if (auto n = dynamic_cast<ast::repeat_statement const*>(node)) {
 			if (returns_value(n->body)) {
 				return true;
@@ -124,6 +128,8 @@ void blitz::compiler::gen_statement_inner(ast::statement const* node)
 		gen_if(n);
 	} else if (auto n = dynamic_cast<ast::while_statement const*>(node)) {
 		gen_while(n);
+	} else if (auto n = dynamic_cast<ast::lock_statement const*>(node)) {
+		gen_lock(n);
 	} else if (auto n = dynamic_cast<ast::repeat_statement const*>(node)) {
 		gen_repeat(n);
 	} else if (auto n = dynamic_cast<ast::for_statement const*>(node)) {
@@ -154,6 +160,12 @@ void blitz::compiler::gen_statement_inner(ast::statement const* node)
 		if (_exits.empty()) {
 			throw err(node->where, "Exit can only be used inside of a loop.");
 		}
+		// The Lock Buffer blocks inside of the loop that Exit leaves unlock their buffers.
+		size_t from = _locks.size();
+		while ((from > 0) && (_locks[from - 1].exits >= _exits.size())) {
+			from--;
+		}
+		unlock_blocks(from);
 		emit_terminator("br label %" + _exits.back());
 	} else if (dynamic_cast<ast::stop_statement const*>(node)) {
 		// Stop is for the debugger: a debug build breaks here, any other build carries on.
@@ -532,6 +544,50 @@ void blitz::compiler::gen_while(ast::while_statement const* node)
 	begin_label(end_l);
 }
 
+// `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks, #1236): locks the buffer (the current one without an argument, as
+// it is now) for the body. The runtime stops the program if the buffer is locked already, such as by an outer block. Reaching End
+// Lock, Exit and Return unlock it; Goto can't leave the block (prepare_flow), and a runtime error ends the program anyway.
+void blitz::compiler::gen_lock(ast::lock_statement const* node)
+{
+	bool  handle = typed_handles;
+	value buffer = handle ? value{ "null", type::HANDLE } : value{ "0", type::INT32 };
+	value readback{ "1", type::INT32 };
+	{
+		scope sc;
+		scope_begin(sc);
+		if (node->buffer) {
+			buffer = handle ? convert(gen(node->buffer.get()), type::HANDLE, node->buffer->where, true, "Buffer", &node->buffer->covers)
+			                : convert(gen(node->buffer.get()), type::INT32, node->buffer->where, true, std::string(), &node->buffer->covers);
+		}
+		if (node->readback) {
+			readback = convert(gen(node->readback.get()), type::INT32, node->readback->where, true, std::string(), &node->readback->covers);
+		}
+		buffer = call_runtime(handle ? "bb_lock_block_p" : "bb_lock_block", handle ? type::HANDLE : type::INT32, { buffer, readback });
+		scope_end(sc);
+	}
+	auto slot = "%lock." + std::to_string(_lock_count++);
+	_allocas << "  " << slot << " = alloca " << (handle ? "ptr" : "i32") << "\n";
+	emit("store " + std::string(handle ? "ptr " : "i32 ") + buffer.repr + ", ptr " + slot);
+	_locks.push_back({ slot, handle, _exits.size() });
+	gen_block(node->body);
+	if (!_terminated) {
+		unlock_blocks(_locks.size() - 1);
+	}
+	_locks.pop_back();
+}
+
+// Unlocks the Lock Buffer blocks from `from` on, innermost first, for a way out of them. The blocks stay on _locks: the code after
+// a Return or Exit is another way out of the same blocks.
+void blitz::compiler::unlock_blocks(size_t from)
+{
+	for (size_t idx = _locks.size(); idx > from; idx--) {
+		auto const& lock = _locks[idx - 1];
+		auto        held = tmp();
+		emit(held + " = load " + (lock.handle ? "ptr" : "i32") + ", ptr " + lock.slot);
+		call_runtime(lock.handle ? "bb_unlock_block_p" : "bb_unlock_block", type::UNKNOWN, { { held, lock.handle ? type::HANDLE : type::INT32 } });
+	}
+}
+
 void blitz::compiler::gen_repeat(ast::repeat_statement const* node)
 {
 	auto body_l = label("repeat.body"), end_l = label("repeat.end");
@@ -812,6 +868,7 @@ void blitz::compiler::gen_return(ast::return_statement const* node)
 		if (node->value) {
 			throw err(node->value->where, "Return can't give a value in a function that returns Void.");
 		}
+		unlock_blocks(0); // Every Lock Buffer block of the function ends.
 		emit_terminator("br label %" + _exit_label);
 		return;
 	}
@@ -827,6 +884,7 @@ void blitz::compiler::gen_return(ast::return_statement const* node)
 			warn(node->where, "return-missing-value", "Return has no value, but the function returns " + shape_name(_return_type, _return_shape) + ".", "Return a value, such as 'Return " + blitz::types::display(_return_type) + std::to_string(shape_total(_return_shape)) + "(0)'.");
 			emit(zero_memory(_ret_slot, shape_llvm(_return_type, _return_shape)));
 		}
+		unlock_blocks(0); // Every Lock Buffer block of the function ends.
 		emit_terminator("br label %" + _exit_label);
 		return;
 	}
@@ -870,5 +928,6 @@ void blitz::compiler::gen_return(ast::return_statement const* node)
 		_uses_strings = true;
 	}
 	emit("store " + llvm + " " + v.repr + ", ptr " + _ret_slot);
+	unlock_blocks(0); // Every Lock Buffer block of the function ends.
 	emit_terminator("br label %" + _exit_label);
 }

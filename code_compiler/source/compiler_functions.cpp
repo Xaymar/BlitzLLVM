@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ctime>
 #include <iostream>
+#include <set>
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
@@ -31,6 +32,7 @@ void blitz::compiler::begin_function()
 	_allocas.str("");
 	_locals.clear();
 	_exits.clear();
+	_locks.clear();
 	_each_flags.clear();
 	_labels.clear();
 	_label_loops.clear();
@@ -177,6 +179,7 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 	std::vector<ast::statement const*>                                              all_loops;
 	std::map<std::string, std::vector<ast::statement const*>>                       label_all_loops;
 	std::vector<std::pair<ast::goto_statement const*, std::vector<ast::statement const*>>> gotos;
+	std::set<ast::statement const*>                                                 lock_blocks;
 	std::function<void(ast::block const&)> walk = [&](ast::block const& statements) {
 		for (auto const& stmt : statements) {
 			if (auto label = dynamic_cast<ast::label_statement const*>(stmt.get())) {
@@ -201,6 +204,12 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 			} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
 				all_loops.push_back(w);
 				walk(w->body);
+				all_loops.pop_back();
+			} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+				// A Lock block counts like a loop for Goto, but always: a Goto into it would skip the lock, one out of it the unlock.
+				all_loops.push_back(l);
+				lock_blocks.insert(l);
+				walk(l->body);
 				all_loops.pop_back();
 			} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
 				all_loops.push_back(r);
@@ -228,6 +237,25 @@ void blitz::compiler::prepare_flow(ast::block const& block)
 
 	// Labels belong to one Function (or the main program) already, so a Goto can't leave or enter one. In modern mode it can't leave
 	// or enter a loop either: the label has to be inside of exactly the loops that the Goto is inside of.
+	for (auto const& [jump, around] : gotos) {
+		auto target = label_all_loops.find(lower(jump->label));
+		if ((target == label_all_loops.end()) || (target->second == around)) {
+			continue;
+		}
+		// Whatever forbid-loop-goto says: a Goto may not jump into or out of a Lock Buffer block.
+		auto differs = [&](std::vector<ast::statement const*> const& a, std::vector<ast::statement const*> const& b) {
+			for (auto const* s : a) {
+				if (lock_blocks.count(s) && (std::find(b.begin(), b.end(), s) == b.end())) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if (differs(around, target->second) || differs(target->second, around)) {
+			throw err(jump->where, "Goto '" + jump->label + "' jumps into or out of a Lock Buffer block, which would skip its lock or unlock. Use Exit or Return "
+			                       "to leave it, or move the label.");
+		}
+	}
 	if (forbid_loop_goto) {
 		for (auto const& [jump, around] : gotos) {
 			auto target = label_all_loops.find(lower(jump->label));
@@ -328,6 +356,8 @@ void blitz::compiler::resolve_gosub_returns(ast::block const& block)
 				int first = walk(body, self);
 				exits.pop_back();
 				next_of[size_t(self)].push_back(first);
+			} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt)) {
+				self = add({ walk(l->body, next) });
 			} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt)) {
 				// The body first, then Until (or Forever): back into the body, or past the loop.
 				int until = add({ next });
@@ -963,6 +993,11 @@ void blitz::compiler::check_written(ast::function const& fn)
 					for (int e : exits.back()) after = merge(after, e);
 					exits.pop_back();
 					state = after;
+				} else if (auto lk = dynamic_cast<ast::lock_statement const*>(raw)) {
+					if (expr_writes(lk->buffer.get()) || expr_writes(lk->readback.get())) {
+						state = WRITTEN;
+					}
+					state = flow(lk->body, state);
 				} else if (auto rp = dynamic_cast<ast::repeat_statement const*>(raw)) {
 					exits.emplace_back();
 					int end = flow(rp->body, state);

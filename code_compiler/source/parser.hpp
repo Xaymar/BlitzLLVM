@@ -32,6 +32,7 @@ namespace blitz {
 		std::string                        _struct_name; // Type name found by the last parse_type_suffix, for `Name.TypeName`.
 		std::vector<uint32_t>              _shape;       // Sizes found by the last parse_type_suffix(.., true), for `Name:Float4x3`.
 		bool                               _typed_handles = false; // typed_handles with the pragmas of the main file applied.
+		bool                               _lock_blocks   = false; // lock_blocks with the pragmas of the main file applied.
 
 		// A type suffix on a use of a name (`msg$`) has to match the Local, Global, parameter or function it refers to. Like in the
 		// original, a name declared without a type is an Int and is never given the type of a later use.
@@ -65,6 +66,8 @@ namespace blitz {
 		/** --typed-handles (or --modern) on the command line. The pragmas of the main file decide over it, as for the compiler:
 		 * with typed handles `:Entity` is a handle type of its own, without it is another name for Int32. */
 		bool typed_handles = false;
+		/** The feature lock-blocks (modern): `Lock Buffer ... End Lock`. Like typed_handles, the main file's pragmas decide. */
+		bool lock_blocks = false;
 
 		/** Where `Include "<name>"` looks for the files shipped with BlitzLLVM, in order. Starts as default_include_dirs. */
 		std::vector<std::filesystem::path> include_dirs;
@@ -125,6 +128,7 @@ namespace blitz {
 		void parse_declare(ast::block& into);
 		void parse_if(ast::block& into);
 		void parse_while(ast::block& into);
+		void parse_lock(ast::block& into);
 		void parse_repeat(ast::block& into);
 		void parse_for(ast::block& into);
 		void parse_select(ast::block& into);
