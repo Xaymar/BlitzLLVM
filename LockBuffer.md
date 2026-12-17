@@ -72,6 +72,23 @@ While Not KeyHit(1)
 Wend
 ```
 
+In [Modern Mode](Modern-Mode) a buffer is locked with the block `Lock Buffer ... End Lock` instead, and `LockBuffer` and `UnlockBuffer` are an error there. The block takes the same buffer and Readback (no buffer is the current one), and unlocks the buffer on every way out of it: at `End Lock`, and on `Exit` and `Return` inside of it, so the unlock can't be forgotten. A `Goto` can't jump into or out of it, and locking a buffer that an outer block holds already stops the program. `EndLock` works too.
+
+```blitzbasic
+;#pragma modern
+Graphics3D 320, 240, 0, 2
+Local tex:Int32 = CreateTexture(64, 64)
+Local b:Buffer = TextureBuffer(tex)
+Local x:Int32, y:Int32
+Lock Buffer b, False
+	For y = 0 To 63
+		For x = 0 To 63
+			WritePixelFast x, y, ((x Xor y) And 63) * $40404, b
+		Next
+	Next
+End Lock
+```
+
 ## Media
 
 ![LockBuffer](media/buffers/lockbuffer.webp)
