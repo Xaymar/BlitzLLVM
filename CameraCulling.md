@@ -18,21 +18,15 @@ CameraCulling:Void camera:Int32, flags:Int32
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
 | `camera` | In | Int32 | required | Camera handle. |
-| `flags` | In | Int32 | required | 1 = frustum culling (default), 0 = none. Other bits are ignored. |
+| `flags` | In | Int32 | required | Ignored. |
 
 ## Description
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Chooses what is left out of the picture of a camera before it is given to the GPU. `flags` is a set of bits (the default is 1):
+**Deprecated since BlitzLLVM 2.2: it does nothing.** Frustum culling is always on, as it was never slower than drawing everything. Remove the call. Programs that call it still compile and run, with the warning `deprecated-command`; in [Modern Mode](Modern-Mode) (`forbid-deprecated-commands`) it is an error. A later version may remove it.
 
-* 1 is frustum culling. Meshes that are completely outside of what the camera sees are not drawn at all. On by default.
-
-Other bits are ignored. Bits 2 and 4 asked for culling of the faces of big meshes on the GPU up to BlitzLLVM 2.1, which is gone; programs that set them still compile and run.
-
-The flags are only an optimization and never change the picture. See [GPU optimizations](GPU-Optimizations#culling) for how they work and when they help. This is a BlitzLLVM extension: the originals leave this to Direct3D.
-
-`CameraCulling camera, 0` draws everything, which is useful to measure what culling saves. Cameras that take their culling from this camera with `CameraCullingSource` use this setting.
+Up to BlitzLLVM 2.1 it chose what is left out of the picture of a camera before it is given to the GPU: bit 1 turned frustum culling on (the default) and off, bits 2 and 4 asked for culling of the faces of big meshes on the GPU. None of it ever changed the picture. See [GPU optimizations](GPU-Optimizations#culling) for how culling works now, and [CameraCullingSource](CameraCullingSource) to see what a camera leaves out. This is a BlitzLLVM extension.
 
 ## Examples
 
@@ -44,10 +38,7 @@ PositionEntity camera, 0, 0, -10
 cube = CreateCube()
 PositionEntity cube, 100, 0, 0        ; Far outside of the view.
 RenderWorld
-Print TrisRendered()                  ; 0: not given to the GPU
-CameraCulling camera, 0
-RenderWorld
-Print TrisRendered()                  ; 12: given to the GPU, which finds nothing to draw
+Print TrisRendered()                  ; 0: culled, not given to the GPU
 ```
 
 ## Related Commands

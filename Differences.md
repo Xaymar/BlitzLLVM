@@ -19,7 +19,7 @@ Differences that are not caused by one command.
 * [Custom Shaders](Custom-Shaders): Extension: `LoadShader`, `CreateShader`, `SetEntityShader` and `SetBrushShader` give entities and surfaces shaders that the program writes; the original has only the fixed function look of Direct3D 7.
 * [Debug handle checks](Debug-Handle-Checks): Extension: a program compiled with `-d` stops with an error when a command is given a handle that names nothing, and always loads and saves on the spot.
 * [Debug handle checks: Runtime errors as breakpoints](Debug-Handle-Checks#runtime-errors-as-breakpoints): Extension: in a program compiled with `-d`, a runtime error stops in an attached debugger like a breakpoint.
-* [GPU optimizations](GPU-Optimizations): Extension: `CameraCulling` chooses what is left out of the picture before it is drawn, and `CameraCullingSource` shows what a camera leaves out. The picture is the same.
+* [GPU optimizations](GPU-Optimizations): Extension: `CameraCullingSource` shows what a camera leaves out of the picture before it is drawn. The picture is the same.
 * [GPU optimizations: Sprite shapes](GPU-Optimizations#sprite-shapes): Sprites with a round or cut-out texture are drawn as the smallest octagon that the texture can be seen in, not as a square; the picture is the same within one level of a color.
 * [Headless mode](Headless-Mode): Extension: with `BLITZLLVM_HEADLESS=1` a program runs without a window, a GPU or sound, for game servers, tools and automated tests.
 * [Image formats](Image-Formats): Picture files: JPEG 2000 is not read, TIFF only without Deflate or JPEG compression, but WebP, AVIF, JPEG XL, DDS and several other formats are.

@@ -30,7 +30,7 @@ Makes `camera` one more view of `primary`: `RenderWorld` draws it right after `p
 
 Each camera keeps everything of its own: where it is, its viewport, range, zoom, projection, fog, clear color and clip planes. The meshes that any of them can see are found with one walk over the scene, and solid meshes are made ready for drawing once. The pictures and `TrisRendered` are the same as when every camera draws alone.
 
-A camera only shares the pass when it draws into the same buffer as `primary`, culls by itself (no `CameraCullingSource`, `CameraCulling` not 0) and there are no mirrors; otherwise it draws on its own, still right after `primary`. A hidden `primary` draws nothing, and its views draw where `RenderWorld` puts them by their `EntityOrder`. `RenderCamera` draws one camera only.
+A camera only shares the pass when it draws into the same buffer as `primary`, culls by itself (no `CameraCullingSource`) and there are no mirrors; otherwise it draws on its own, still right after `primary`. A hidden `primary` draws nothing, and its views draw where `RenderWorld` puts them by their `EntityOrder`. `RenderCamera` draws one camera only.
 
 ## Examples
 

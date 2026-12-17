@@ -24,7 +24,7 @@ CameraCullingSource:Void cameraA:Int32, cameraB:Int32=0
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Lets `cameraA` draw what `cameraB` would draw. `cameraA` then does not cull by itself: it uses the view and the [CameraCulling](CameraCulling) setting of `cameraB`. Giving 0 as `cameraB` (the default) makes `cameraA` cull for itself again. This is a BlitzLLVM extension.
+Lets `cameraA` draw what `cameraB` would draw. `cameraA` then does not cull by itself: it uses the view of `cameraB`. Giving 0 as `cameraB` (the default) makes `cameraA` cull for itself again. This is a BlitzLLVM extension.
 
 It is meant for debugging culling. Make a second camera take its culling from the main camera and move the second camera away: it shows what the main camera leaves out, and what it draws that is not in view.
 
