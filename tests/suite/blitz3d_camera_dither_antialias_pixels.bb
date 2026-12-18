@@ -17,8 +17,8 @@ Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 DitherTemporal 0 ; The same noise in every picture, so that pictures can be compared.
 
-Function MakeCamera:Int32(x:Int32)
-	Local c:Int32 = CreateCamera()
+Function MakeCamera:CameraEntity(x:Int32)
+	Local c:CameraEntity = CreateCamera()
 	CameraViewport c, x, 0, HALF, H
 	PositionEntity c, 0, 2, -3
 	RotateEntity c, 25, 0, 0
@@ -30,14 +30,14 @@ Function MakeCamera:Int32(x:Int32)
 	Return c
 End Function
 
-Global left_cam:Int32 = MakeCamera(0)
-Global right_cam:Int32 = MakeCamera(HALF)
+Global left_cam:CameraEntity = MakeCamera(0)
+Global right_cam:CameraEntity = MakeCamera(HALF)
 
 ; A floor that fades into the fog (a gradient for Dither), and a tilted, fullbright triangle in front (hard edges for AntiAlias).
-Global ground:Int32 = CreatePlane()
+Global ground:Entity = CreatePlane()
 EntityFX ground, 1
 EntityColor ground, 40, 40, 40
-Global tri:Int32 = CreateMesh()
+Global tri:MeshEntity = CreateMesh()
 Local s:Int32 = CreateSurface(tri)
 Local a:Int32 = AddVertex(s, -1.5, -0.3, 0)
 Local b:Int32 = AddVertex(s, 1.4, 0.4, 0)

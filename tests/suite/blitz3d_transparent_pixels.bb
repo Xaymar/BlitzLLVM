@@ -13,10 +13,10 @@ Include "check.bb"
 ; the square is red or blue, never the background and never both, and the share of blue is t. The blue one is bigger, so that it covers
 ; all of the red one although it is farther away.
 Const W_entity_cross_fade_pixels:Int32 = 64, H_entity_cross_fade_pixels:Int32 = 64
-Global camera_entity_cross_fade_pixels:Int32
-Global model_entity_cross_fade_pixels:Int32
-Global red_entity_cross_fade_pixels:Int32
-Global blue_entity_cross_fade_pixels:Int32
+Global camera_entity_cross_fade_pixels:CameraEntity
+Global model_entity_cross_fade_pixels:Entity
+Global red_entity_cross_fade_pixels:MeshEntity
+Global blue_entity_cross_fade_pixels:MeshEntity
 Global redCount_entity_cross_fade_pixels:Int32, blueCount_entity_cross_fade_pixels:Int32, otherCount_entity_cross_fade_pixels:Int32
 Function Measure:Void()
 	RenderWorld
@@ -91,7 +91,7 @@ Function Test_entity_cross_fade_pixels:Void()
 	Check "t above 1 is 1", blueCount_entity_cross_fade_pixels, 576, 0
 
 	; Ending the link draws both as usual again.
-	EntityCrossFade model_entity_cross_fade_pixels, 0, 0
+	EntityCrossFade model_entity_cross_fade_pixels, Null, 0
 	Measure()
 	Check "After the link ends the red square hides the blue one again", redCount_entity_cross_fade_pixels, 576, 0
 
@@ -125,16 +125,16 @@ Function Test_entity_depth_fade_pixels:Void()
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 30, 30, 1
 	PositionEntity wall, 0, 0, 11 ; The front is at z = 10.
 	EntityColor wall, 0, 0, 0
 	EntityFX wall, 1
 
-	Local panel:Int32 = CreateCube()
+	Local panel:MeshEntity = CreateCube()
 	ScaleEntity panel, 3, 3, 0.01 ; The front is at z - 0.01.
 	EntityColor panel, 255, 255, 255
 	EntityFX panel, 1
@@ -181,7 +181,7 @@ Function Test_entity_depth_fade_pixels:Void()
 
 	; The copy of an entity has the depth fade of the original.
 	HideEntity panel
-	Local copy:Int32 = CopyEntity(panel)
+	Local copy:MeshEntity = CopyEntity(panel)
 	ShowEntity copy
 	PositionEntity copy, 0, 0, 9.51
 	Check "A copy keeps the depth fade", Centre_entity_depth_fade_pixels(), 115, 6
@@ -195,9 +195,9 @@ End Function
 ; of creation. Sorted by distance, the order they were made in is the order they are blended in and the picture differs; added up
 ; without an order, both orders give the same picture. Multiply and add are checked against what they have to be.
 Const W_oit_pixels:Int32 = 64, H_oit_pixels:Int32 = 64
-Global camera_oit_pixels:Int32
-Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32, blend:Int32)
-	Local m:Int32 = CreateMesh()
+Global camera_oit_pixels:CameraEntity
+Function Layer:MeshEntity(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32, blend:Int32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -20, -20, z : AddVertex s, 20, -20, z : AddVertex s, 20, 20, z : AddVertex s, -20, 20, z
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
@@ -207,8 +207,8 @@ Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32, blend:
 	EntityBlend m, blend
 	Return m
 End Function
-Function SmallSquare:Int32(x:Float32, z:Float32)
-	Local m:Int32 = CreateMesh()
+Function SmallSquare:MeshEntity(x:Float32, z:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -0.5, -0.5, 0 : AddVertex s, 0.5, -0.5, 0 : AddVertex s, 0.5, 0.5, 0 : AddVertex s, -0.5, 0.5, 0
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3
@@ -226,7 +226,7 @@ Function Blue_oit_pixels:Int32(c:Int32) : Return c And 255 : End Function
 
 ; Draws red at 5 and green at 8, made in the order given, and gives the middle pixel.
 Function TwoLayers:Int32(redFirst:Int32)
-	Local a:Int32, b:Int32
+	Local a:MeshEntity, b:MeshEntity
 	If redFirst Then
 		a = Layer(5, 255, 0, 0, 0.5, 1) : b = Layer(8, 0, 255, 0, 0.5, 1)
 	Else
@@ -250,7 +250,7 @@ Function Test_oit_pixels:Void()
 	CheckTrue "HWOrderIndependentTransparency is 1 or 0", HWOrderIndependentTransparency() = 1 Or HWOrderIndependentTransparency() = 0
 
 	camera_oit_pixels = CreateCamera()
-	Local c1:Int32, c2:Int32, d1:Int32, d2:Int32, a:Int32, b:Int32, back:Int32, kind:Int32
+	Local c1:Int32, c2:Int32, d1:Int32, d2:Int32, a:MeshEntity, b:MeshEntity, back:MeshEntity, kind:Int32
 	CameraRange camera_oit_pixels, 0.1, 100
 	CameraClsColor camera_oit_pixels, 0, 0, 0
 
@@ -356,16 +356,16 @@ Function Test_sprite_depth_fade_pixels:Void()
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 30, 30, 1
 	PositionEntity wall, 0, 0, 11 ; The front is at z = 10.
 	EntityColor wall, 0, 0, 0
 	EntityFX wall, 1
 
-	Local sprite:Int32 = CreateSprite()
+	Local sprite:SpriteEntity = CreateSprite()
 	ScaleSprite sprite, 3, 3
 	EntityColor sprite, 255, 255, 255
 	EntityAlpha sprite, 0.9
@@ -400,7 +400,7 @@ Function Test_sprite_depth_fade_pixels:Void()
 	; A solid sprite is solid like the wall: a sprite with a depth fade in front of it fades against it.
 	CameraProjMode camera, 1
 	CameraZoom camera, 1
-	Local solid:Int32 = CreateSprite()
+	Local solid:SpriteEntity = CreateSprite()
 	ScaleSprite solid, 6, 6
 	EntityColor solid, 0, 0, 0
 	EntityFX solid, 1
@@ -451,9 +451,9 @@ Function Test_sprite_hull_pixels:Void()
 
 	; Soft round puff, see-through at the edge. Drawn with LockBuffer, which is when the hull is made.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 20, 40, 80
-	Local sprite:Int32 = CreateSprite()
+	Local sprite:SpriteEntity = CreateSprite()
 	PositionEntity sprite, 0, 0, 3
 	EntityBlend sprite, 1
 	ScaleSprite sprite, 1.4, 1.4
@@ -565,7 +565,7 @@ End Function
 Function Chan:Int32(x:Int32, y:Int32, shift:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr shift) And 255
 End Function
-Dim row_transparency_batching_pixels:Int32(15)
+Dim row_transparency_batching_pixels:SpriteEntity(15)
 
 Function Test_transparency_batching_pixels:Void()
 	Section "blitz3d_transparency_batching_pixels"
@@ -578,7 +578,7 @@ Function Test_transparency_batching_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, 0
 
@@ -589,7 +589,7 @@ Function Test_transparency_batching_pixels:Void()
 
 	; A row of sprites next to each other, of two textures in turn, at distances that make them alternate in the sort too.
 	; Copies of one sprite share its mesh, which is what lets them be one call.
-	Local template:Int32 = CreateSprite()
+	Local template:SpriteEntity = CreateSprite()
 	HideEntity template
 	Dim row_transparency_batching_pixels(15)
 	Local i:Int32
@@ -608,11 +608,11 @@ Function Test_transparency_batching_pixels:Void()
 	For i = 0 To 15
 		HideEntity row_transparency_batching_pixels(i)
 	Next
-	Local far:Int32
+	Local far:SpriteEntity
 	far = CopyEntity(template) : ShowEntity far : EntityTexture far, red : EntityAlpha far, 0.5 : ScaleSprite far, 2, 2 : PositionEntity far, 0, 0, 12
-	Local mid:Int32
+	Local mid:SpriteEntity
 	mid = CopyEntity(template) : ShowEntity mid : EntityTexture mid, green : EntityAlpha mid, 0.5 : ScaleSprite mid, 2, 2 : PositionEntity mid, 0, 0, 10
-	Local nearest:Int32
+	Local nearest:SpriteEntity
 	nearest = CopyEntity(template) : ShowEntity nearest : EntityTexture nearest, red : EntityAlpha nearest, 0.5 : ScaleSprite nearest, 2, 2 : PositionEntity nearest, 0, 0, 8
 	RenderWorld
 	CheckTrue "Sprites that cover each other stay in order (" + Stats3D(1000) + " calls)", Stats3D(1000) = 3
@@ -630,7 +630,7 @@ End Function
 Function G_transparency_depth_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_transparency_depth_pixels:Int32
+Global camera_transparency_depth_pixels:CameraEntity
 
 Function Test_transparency_depth_pixels:Void()
 	Section "blitz3d_transparency_depth_pixels"
@@ -650,7 +650,7 @@ Function Test_transparency_depth_pixels:Void()
 	; one that is drawn first even though it is farther away. One entity alpha makes the surface see-through.
 	Local mask:Int32 = CreateTexture(4, 4, 4 + 4096)
 	SetBuffer TextureBuffer(mask) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer()
-	Local m:Int32 = CreateMesh()
+	Local m:MeshEntity = CreateMesh()
 	; The surfaces are drawn from the last one to the first one: the far green one is drawn after the near red one.
 	Local far:Int32 = CreateSurface(m)
 	AddVertex far, -4, -4, 8 : AddVertex far, -4, 4, 8 : AddVertex far, 4, 4, 8
@@ -681,9 +681,9 @@ End Function
 Function G_transparency_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_transparency_pixels:Int32
-Function Quad:Int32(x:Float32, z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32, alpha:Float32)
-	Local m:Int32 = CreateMesh()
+Global camera_transparency_pixels:CameraEntity
+Function Quad:MeshEntity(x:Float32, z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32, alpha:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -half, -half, 0
 	AddVertex s, -half, half, 0
@@ -716,8 +716,8 @@ Function Test_transparency_pixels:Void()
 	; A flat quad facing the camera, half as wide as given, with half the see-through there is in alpha.
 
 	; Two quads that are 2% apart, whichever is made lower: the nearer one is drawn over the other, one half of each.
-	Local red:Int32 = Quad(0, 10, 4, 255, 0, 0, 0.5)
-	Local green:Int32 = Quad(0, 10.2, 4, 0, 255, 0, 0.5)
+	Local red:MeshEntity = Quad(0, 10, 4, 255, 0, 0, 0.5)
+	Local green:MeshEntity = Quad(0, 10.2, 4, 0, 255, 0, 0.5)
 	RenderWorld
 	Check "Near red over far green: red", R_transparency_pixels(80, 60), 128, 6
 	Check "Near red over far green: green", G_transparency_pixels(80, 60), 64, 6
@@ -750,7 +750,7 @@ Function Test_transparency_pixels:Void()
 
 	; The surfaces of one entity are drawn from the last one to the lower one: the red surface is the last one, so it is drawn lower
 	; and the green one over it, although the red one is the one that is made lower.
-	Local m:Int32 = CreateMesh()
+	Local m:MeshEntity = CreateMesh()
 	Local lower:Int32 = CreateSurface(m)
 	AddVertex lower, -4, -4, 10 : AddVertex lower, -4, 4, 10 : AddVertex lower, 4, 4, 10
 	AddTriangle lower, 0, 1, 2
@@ -790,9 +790,9 @@ End Function
 ; in space it is the farther one. The original orders by the distance in space and draws it first, so the red one covers it; along
 ; the view axis the blue one is on top.
 Const W_transparency_sort_pixels:Int32 = 64, H_transparency_sort_pixels:Int32 = 64
-Global camera_transparency_sort_pixels:Int32
-Global far_one_transparency_sort_pixels:Int32
-Global near_one_transparency_sort_pixels:Int32
+Global camera_transparency_sort_pixels:CameraEntity
+Global far_one_transparency_sort_pixels:SpriteEntity
+Global near_one_transparency_sort_pixels:SpriteEntity
 Function Look:Int32(name:String)
 	RenderWorld
 	Local pixel:Int32 = ReadPixel(W_transparency_sort_pixels * 3 / 4, H_transparency_sort_pixels / 2, BackBuffer()) And $FFFFFF
@@ -850,21 +850,21 @@ Function Nxt:Float32()
 	seed_transparency_sprites_pixels = (seed_transparency_sprites_pixels * 75 + 74) Mod 65537
 	Return seed_transparency_sprites_pixels / 65537.0
 End Function
-Function BuildScene:Int32()
-	Local camera:Int32 = CreateCamera()
+Function BuildScene:CameraEntity()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 150, 190, 230
 	CameraRange camera, 0.1, 200
 	PositionEntity camera, 0, 2, -12
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	RotateEntity light, 50, -30, 0
 	AmbientLight 90, 90, 90
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 12, 6, 0.2
 	PositionEntity wall, 0, 2, 12
 	EntityColor wall, 110, 130, 90
 	EntityFX wall, 1
 	Local i:Int32
-	Local s:Int32
+	Local s:SpriteEntity
 	Local kind:Int32
 	Local px:Float32
 	Local py:Float32
@@ -904,7 +904,7 @@ Function Test_transparency_sprites_pixels:Void()
 	seed_transparency_sprites_pixels = 12345
 
 
-	Local camera:Int32 = BuildScene()
+	Local camera:CameraEntity = BuildScene()
 	RenderWorld
 	If GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE") <> "" Then
 		SaveBuffer BackBuffer(), GetEnv("BLITZLLVM_TEST_WRITE_REFERENCE")
@@ -973,7 +973,7 @@ Function SortedSquare:Void(s:Int32, z:Float32, r:Int32, g:Int32, b:Int32, size:F
 End Function
 
 ; Not lit, the colors of the vertices, both sides, and blended.
-Function SortedSeeThrough:Void(m:Int32)
+Function SortedSeeThrough:Void(m:Entity)
 	EntityFX m, 1 + 2 + 16
 	EntityAlpha m, 0.5
 End Function
@@ -999,14 +999,14 @@ Function Test_sorted_triangles_pixels:Void()
 
 	Graphics3D W_sorted_triangles_pixels, H_sorted_triangles_pixels, 32, 2
 	SetBuffer BackBuffer()
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraRange camera, 0.1, 1000
 	CameraClsColor camera, 0, 0, 0
 	; Blue, then green, then red over black, each half see-through: what painter's order gives.
 	Local expected:Int32 = (127 Shl 16) Or (63 Shl 8) Or 31
 
 	; One mesh whose squares were made from the nearest to the farthest, the worst order to draw them in.
-	Local one:Int32 = CreateMesh()
+	Local one:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(one)
 	SortedSquare s, 5, 255, 0, 0
 	SortedSquare s, 8, 0, 255, 0
@@ -1022,13 +1022,13 @@ Function Test_sorted_triangles_pixels:Void()
 	FreeEntity one
 
 	; Two meshes that reach into each other: the green square of the second is between the two of the first, and its origin is nearer.
-	Local a:Int32 = CreateMesh()
+	Local a:MeshEntity = CreateMesh()
 	s = CreateSurface(a)
 	SortedSquare s, -3, 255, 0, 0
 	SortedSquare s, 3, 0, 0, 255
 	PositionEntity a, 0, 0, 8
 	SortedSeeThrough a
-	Local b:Int32 = CreateMesh()
+	Local b:MeshEntity = CreateMesh()
 	s = CreateSurface(b)
 	SortedSquare s, 0, 0, 255, 0
 	PositionEntity b, 0, 0, 7.5
@@ -1048,7 +1048,7 @@ Function Test_sorted_triangles_pixels:Void()
 
 	; Two copies of one mesh (they share its vertices and triangles, which are copied once and then for each copy) that reach into each
 	; other, each in its own color: the squares of both are drawn far to near, blue (11.5), red (11), blue (5.5), red (5).
-	Local shape:Int32 = CreateMesh()
+	Local shape:MeshEntity = CreateMesh()
 	s = CreateSurface(shape)
 	SortedSquare s, -3, 255, 255, 255
 	SortedSquare s, 3, 255, 255, 255
@@ -1067,7 +1067,7 @@ Function Test_sorted_triangles_pixels:Void()
 	; near. Pixels near an edge of that square are not checked.
 	TransparencyDistanceSortMode 3
 	SeedRnd 1234
-	Local many:Int32 = CreateMesh(), i:Int32, x:Int32, y:Int32, n:Int32 = SQUARES_sorted_triangles_pixels
+	Local many:MeshEntity = CreateMesh(), i:Int32, x:Int32, y:Int32, n:Int32 = SQUARES_sorted_triangles_pixels
 	s = CreateSurface(many)
 	For i = 0 To n - 1
 		depth_sorted_triangles_pixels(i) = 10 + ((i * 7919) Mod n) * 0.05
@@ -1117,7 +1117,7 @@ Function Test_sorted_triangles_pixels:Void()
 		SetBuffer TextureBuffer(white[i]) : ClsColor 255, 255, 255 : Cls
 	Next
 	SetBuffer BackBuffer() : ClsColor 0, 0, 0
-	Local meshes:Int32[299]
+	Local meshes:MeshEntity[299]
 	For i = 0 To 299
 		meshes[i] = CreateMesh()
 		s = CreateSurface(meshes[i])

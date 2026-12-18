@@ -810,7 +810,7 @@ elseif(CASE STREQUAL "pragmas")
 
 	# A deprecated command (CameraCulling, #1165) warns deprecated-command and still compiles; forbid-deprecated-commands (in modern) makes
 	# it an error, whatever the warning settings.
-	set(_DEPRECATED "Local c:Int32 = 0\nIf c Then CameraCulling c, 0\n")
+	set(_DEPRECATED "Local c:CameraEntity\nIf c Then CameraCulling c, 0\n")
 	file(WRITE "${WORK}/deprecated.bb" "${_DEPRECATED}")
 	file(WRITE "${WORK}/deprecated_modern.bb" ";#pragma modern\n${_DEPRECATED}")
 	file(WRITE "${WORK}/deprecated_allowed.bb" ";#pragma modern no-forbid-deprecated-commands\n${_DEPRECATED}")

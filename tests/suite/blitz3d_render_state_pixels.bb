@@ -18,13 +18,13 @@ Const W:Int32 = 64, H:Int32 = 64, MX:Int32 = 42, MY:Int32 = 32
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera:Int32 = CreateCamera()
+Global camera:CameraEntity = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A square facing the camera, size wide and high, at the distance z.
-Function Square:Int32(z:Float32, size:Float32, r:Int32, g:Int32, b:Int32)
-	Local m:Int32 = CreateMesh()
+Function Square:MeshEntity(z:Float32, size:Float32, r:Int32, g:Int32, b:Int32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -size, -size, 0 : AddVertex s, size, -size, 0 : AddVertex s, size, size, 0 : AddVertex s, -size, size, 0
 	AddTriangle s, 0, 2, 1 : AddTriangle s, 0, 3, 2
@@ -42,8 +42,8 @@ Function Expect:Void(name:String, x:Int32, y:Int32, r:Int32, g:Int32, b:Int32)
 	Check name + ", blue", rgb And 255, b, 2
 End Function
 
-Global wall:Int32 = Square(10, 2, 255, 0, 0)
-Global back:Int32 = Square(20, 8, 0, 255, 0)
+Global wall:MeshEntity = Square(10, 2, 255, 0, 0)
+Global back:MeshEntity = Square(20, 8, 0, 255, 0)
 
 RenderWorld
 Expect "Default: the red wall is in front", W / 2, H / 2, 255, 0, 0
@@ -146,7 +146,7 @@ EntityOrder back, 0
 SetEntityDepthTest back, -1
 
 ; Depth bias: a blue square where the red one is, drawn after it. With the camera's test at less, being as near is not enough.
-Global top:Int32 = Square(10, 2, 0, 0, 255)
+Global top:MeshEntity = Square(10, 2, 0, 0, 255)
 EntityOrder top, -1
 SetEntityDepthTest top, BB_COMPARE_LESS_EQUAL
 RenderWorld

@@ -14,7 +14,7 @@ Include "check.bb"
 Function R_batching_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Dim copies_batching_pixels:Int32(99)
+Dim copies_batching_pixels:MeshEntity(99)
 
 Function Test_batching_pixels:Void()
 	Section "blitz3d_batching_pixels"
@@ -27,14 +27,14 @@ Function Test_batching_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	TurnEntity light, 40, 30, 0
 
 	; Copies of one mesh with one texture are one call, and the places they are at still count.
-	Local original:Int32 = CreateCube()
+	Local original:MeshEntity = CreateCube()
 	HideEntity original
 	Local tex:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(tex) : ClsColor 255, 255, 255 : Cls : SetBuffer BackBuffer()
@@ -132,11 +132,11 @@ Function Test_bigmesh_pixels:Void()
 
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -3.2
 
-	Local mesh:Int32 = CreateMesh()
+	Local mesh:MeshEntity = CreateMesh()
 	Local surface:Int32 = CreateSurface(mesh)
 	Local y:Int32
 	Local x:Int32
@@ -186,7 +186,7 @@ Function Test_bigmesh_pixels:Void()
 	CheckTrue "Bottom of the grid is blue", (c And 255) > 200 And (c Shr 16) < 60
 
 	; Triangles that only use vertices beyond the boundary.
-	Local tail:Int32 = CreateMesh()
+	Local tail:MeshEntity = CreateMesh()
 	Local ts:Int32 = CreateSurface(tail)
 	Local i:Int32
 	For i = 0 To 65599
@@ -238,15 +238,15 @@ Function Test_camera_buffer_pixels:Void()
 	Local tb:Buffer = TextureBuffer(target)
 
 	; The main camera draws a red cube on blue into the back buffer.
-	Local main:Int32 = CreateCamera()
+	Local main:CameraEntity = CreateCamera()
 	CameraClsColor main, 0, 0, 255
 	PositionEntity main, 0, 0, -5
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
 	; The second camera draws the same cube on green, always into the texture.
-	Local other:Int32 = CreateCamera()
+	Local other:CameraEntity = CreateCamera()
 	CameraClsColor other, 0, 255, 0
 	PositionEntity other, 0, 0, -5
 	CheckTrue "A new camera draws into the buffer of SetBuffer", GetCameraBuffer(other) = Null
@@ -408,20 +408,20 @@ Function Test_camera_clear_alpha_pixels:Void()
 	Local target:Int32 = CreateTexture(64, 64, 1 + 2 + 4096)
 	Local tb:Buffer = TextureBuffer(target)
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	SetCameraBuffer camera, tb
 
 	; In the middle an opaque cube, left a multiplied one and right one at half alpha.
-	Local opaque:Int32 = CreateCube()
+	Local opaque:MeshEntity = CreateCube()
 	EntityFX opaque, 1
 	EntityColor opaque, 255, 0, 0
-	Local multiplied:Int32 = CreateCube()
+	Local multiplied:MeshEntity = CreateCube()
 	PositionEntity multiplied, -2.2, 0, 0
 	EntityFX multiplied, 1
 	EntityColor multiplied, 128, 128, 128
 	EntityBlend multiplied, 2
-	Local half:Int32 = CreateCube()
+	Local half:MeshEntity = CreateCube()
 	PositionEntity half, 2.2, 0, 0
 	EntityFX half, 1
 	EntityColor half, 255, 0, 0
@@ -492,11 +492,11 @@ Function Test_camera_clip_planes_pixels:Void()
 
 	; How many red pixels the middle row has left and right of the middle.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 1, 100
 	CameraZoom camera, 2
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	PositionEntity cube, 0, 0, 10
@@ -570,10 +570,10 @@ Function Test_camera_culling_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
@@ -597,7 +597,7 @@ Function Test_camera_culling_pixels:Void()
 
 	; The culling of another camera: this one looks at the origin, the other at the cube. The other does not draw (projection mode 0), which
 	; does not stop it from being the one that decides.
-	Local other:Int32 = CreateCamera()
+	Local other:CameraEntity = CreateCamera()
 	CameraProjMode other, 0
 	PositionEntity other, 100, 0, -10
 	CameraCullingSource camera, other
@@ -620,7 +620,7 @@ Function Test_camera_culling_pixels:Void()
 
 	; 0 makes the camera cull for itself again.
 	PositionEntity cube, 100, 0, 0
-	CameraCullingSource camera, 0
+	CameraCullingSource camera, Null
 	RenderWorld
 	Check "Own culling again", TrisRendered(), 0, 0
 
@@ -631,7 +631,7 @@ Function Test_camera_culling_pixels:Void()
 	RenderWorld
 	CheckTrue "A loop of cameras draws what is in view", R_camera_culling_pixels(80, 60) > 200
 	CameraCullingSource camera, camera
-	CameraCullingSource other, 0
+	CameraCullingSource other, Null
 	RenderWorld
 	CheckTrue "A camera can not be its own source", R_camera_culling_pixels(80, 60) > 200
 
@@ -662,23 +662,25 @@ Function Test_camera_light_lists_pixels:Void()
 
 
 	; A camera made first, then many pivots, then a second camera: both draw.
-	Local left:Int32 = CreateCamera()
+	Local left:CameraEntity = CreateCamera()
 	CameraViewport left, 0, 0, 32, 64
 	CameraClsColor left, 255, 0, 0
 	Local i:Int32
 	For i = 1 To 1000
 		CreatePivot()
 	Next
-	Local right:Int32 = CreateCamera()
+	Local right:CameraEntity = CreateCamera()
 	CameraViewport right, 32, 0, 32, 64
 	CameraClsColor right, 0, 255, 0
 	RenderWorld
 	Check "The first camera draws", Red_camera_light_lists_pixels(8, 32), 255
 	Check "A camera made after many pivots draws", Green_camera_light_lists_pixels(48, 32), 255
 
-	; The first camera freed, a pivot takes its handle: nothing draws on the left.
+	; The first camera freed, a pivot takes its handle: nothing draws on the left. The slot is only free once nothing holds the
+	; freed camera any more (typed handles), so the variable lets go of it too.
 	FreeEntity left
-	Local plain:Int32 = CreatePivot()
+	left = Null
+	Local plain:Entity = CreatePivot()
 	Cls
 	RenderWorld
 	Check "A freed camera draws nothing", Red_camera_light_lists_pixels(8, 32), 0
@@ -686,8 +688,8 @@ Function Test_camera_light_lists_pixels:Void()
 
 	; A camera made on a freed handle, below the other one: it draws first, so the one made later is drawn over it.
 	FreeEntity plain
-	Local under:Int32 = CreateCamera()
-	Check "The new camera took the freed handle", under < right, 1
+	plain = Null
+	Local under:CameraEntity = CreateCamera()
 	CameraClsColor under, 255, 0, 0
 	CameraViewport under, 0, 0, 64, 64
 	RenderWorld
@@ -706,10 +708,10 @@ Function Test_camera_light_lists_pixels:Void()
 
 	; A light lights a sphere, also when made on a freed handle after the first light was freed.
 	PositionEntity under, 0, 0, -3
-	Local spare:Int32 = CreatePivot()
-	Local sphere:Int32 = CreateSphere(16)
+	Local spare:Entity = CreatePivot()
+	Local sphere:MeshEntity = CreateSphere(16)
 	EntityColor sphere, 255, 255, 255
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	Cls
 	RenderWorld
 	Local lit:Int32 = Red_camera_light_lists_pixels(32, 32)
@@ -718,9 +720,11 @@ Function Test_camera_light_lists_pixels:Void()
 	Cls
 	RenderWorld
 	Check "Without a light the sphere is dark", Red_camera_light_lists_pixels(32, 32), 0
+	; A slot is only free once nothing holds the freed entity any more (typed handles), so the variables let go of them too.
 	FreeEntity spare
+	spare = Null
+	light = Null
 	light = CreateLight()
-	Check "The new light took a freed handle", light < sphere, 1
 	Cls
 	RenderWorld
 	Check "A light on a freed handle lights the sphere", Red_camera_light_lists_pixels(32, 32), lit, 2
@@ -771,11 +775,11 @@ Function Test_camera_matrices_pixels:Void()
 
 	; A standard perspective matrix: looks down +Z, Y up, depth 0 at the near and 1 at the far plane.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 1, 100
 	CameraZoom camera, 2
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	PositionEntity cube, 0, 0, 10
@@ -880,9 +884,9 @@ Function Test_camera_matrices_pixels:Void()
 	; CameraPick follows the matrices.
 	CameraProjMode camera, 1
 	EntityPickMode cube, 2
-	Check "CameraPick through the matrix", CameraPick(camera, 80, 60), cube, 0
+	CheckTrue "CameraPick through the matrix", CameraPick(camera, 80, 60) = cube
 	SetCameraViewMatrix camera, moved
-	Check "CameraPick from the view of the matrix misses", CameraPick(camera, 80, 60), 0, 0
+	CheckTrue "CameraPick from the view of the matrix misses", CameraPick(camera, 80, 60) = Null
 End Function
 
 ; --- capture_world_pixels ---
@@ -905,11 +909,11 @@ Function Test_capture_world_pixels:Void()
 
 	Graphics3D 64, 64, 32, 2
 	SetBuffer BackBuffer()
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
 
-	Local panel:Int32 = CreateCube()
+	Local panel:MeshEntity = CreateCube()
 	ScaleEntity panel, 3, 3, 0.1
 	PositionEntity panel, 0, 0, 5
 	EntityFX panel, 1
@@ -963,16 +967,16 @@ Function Test_culling_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam1:Int32 = CreateCamera()
+	Local cam1:CameraEntity = CreateCamera()
 	CameraViewport cam1, 0, 0, 80, 120
 	PositionEntity cam1, 0, 0, -10
-	Local cam2:Int32 = CreateCamera()
+	Local cam2:CameraEntity = CreateCamera()
 	CameraViewport cam2, 80, 0, 80, 120
 	PositionEntity cam2, 100, 0, -10
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 
 	; A sprite in view is drawn (2 triangles), one behind the camera or far to the side is not.
-	Local spr:Int32 = CreateSprite()
+	Local spr:SpriteEntity = CreateSprite()
 	PositionEntity spr, 0, 0, 0
 	HideEntity cam2
 	RenderWorld
@@ -987,9 +991,9 @@ Function Test_culling_pixels:Void()
 	FreeEntity spr
 
 	; Each camera only draws what it sees: one cube is in front of the first camera, one in front of the second.
-	Local cube1:Int32 = CreateCube()
+	Local cube1:MeshEntity = CreateCube()
 	PositionEntity cube1, 0, 0, 0
-	Local cube2:Int32 = CreateCube()
+	Local cube2:MeshEntity = CreateCube()
 	PositionEntity cube2, 100, 0, 0
 	ShowEntity cam2
 	RenderWorld
@@ -1008,7 +1012,7 @@ Function Test_culling_pixels:Void()
 	FreeEntity cube1
 	FreeEntity cube2
 	HideEntity cam2
-	Local box:Int32 = CreateCube()
+	Local box:MeshEntity = CreateCube()
 	PositionEntity box, 200, 0, 0
 	RenderWorld
 	Check "Remembered: cube to the side", TrisRendered(), 0, 0
@@ -1038,7 +1042,7 @@ Function Test_culling_pixels:Void()
 	RenderWorld
 	Check "Remembered: vertices moved out", TrisRendered(), 0, 0
 	RenderWorld
-	Local copy:Int32 = CopyEntity(box)
+	Local copy:MeshEntity = CopyEntity(box)
 	PositionEntity copy, -200, 0, 0
 	RenderWorld
 	Check "Remembered: copy in view through the shared vertices", TrisRendered(), 12, 0
@@ -1091,9 +1095,9 @@ End Function
 Function G:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
-Global camera_depth_pixels:Int32
-Function Quad_depth_pixels:Int32(distance:Float32, red:Int32, green:Int32, blue:Int32)
-	Local m:Int32 = CreateMesh()
+Global camera_depth_pixels:CameraEntity
+Function Quad_depth_pixels:MeshEntity(distance:Float32, red:Int32, green:Int32, blue:Int32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -1, -1, 0
 	AddVertex s, -1, 1, 0
@@ -1126,8 +1130,8 @@ Function Test_depth_pixels:Void()
 	; A flat quad facing the camera, half a unit across per unit of distance so that it fills the middle of the view.
 
 	; The red quad is the nearer one, whichever is made first.
-	Local red:Int32 = Quad_depth_pixels(900, 255, 0, 0)
-	Local green:Int32 = Quad_depth_pixels(900.05, 0, 255, 0)
+	Local red:MeshEntity = Quad_depth_pixels(900, 255, 0, 0)
+	Local green:MeshEntity = Quad_depth_pixels(900.05, 0, 255, 0)
 	RenderWorld
 	CheckTrue "The near surface wins at a distance", R_depth_pixels(80, 60) > 200 And G(80, 60) < 50
 	PositionEntity red, 0, 0, 900.05
@@ -1211,8 +1215,8 @@ Function Extent:Void()
 		Next
 	Next
 End Function
-Function FarQuad:Int32(x:Float32, y:Float32, z:Float32)
-	Local m:Int32 = CreateMesh()
+Function FarQuad:MeshEntity(x:Float32, y:Float32, z:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	Local a:Int32 = AddVertex(s, x - 0.5, y - 0.5, z)
 	Local b:Int32 = AddVertex(s, x - 0.5, y + 0.5, z)
@@ -1237,11 +1241,11 @@ Function Test_far_pixels:Void()
 
 	; The columns and rows of the first and last pixel that are lit.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; A small turned cube. The vertices are around the middle of the cube, so they are small numbers in the mesh.
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	ScaleEntity cube, 0.3, 0.3, 0.3
 	TurnEntity cube, 10, 20, 30
@@ -1272,7 +1276,7 @@ Function Test_far_pixels:Void()
 
 	; A mesh whose vertices are far away itself: a quad of 1 by 1 at the far end of the world, with the camera in front.
 
-	Local quad:Int32 = FarQuad(0, 0, 0)
+	Local quad:MeshEntity = FarQuad(0, 0, 0)
 	PositionEntity camera, 0, 0, -2
 	RenderWorld
 	Extent()
@@ -1289,9 +1293,9 @@ Function Test_far_pixels:Void()
 	FreeEntity quad
 
 	; Light: a ball and a light next to it, far from the origin, is lit the same as at the origin.
-	Local ball:Int32 = CreateSphere(16)
+	Local ball:MeshEntity = CreateSphere(16)
 	ScaleEntity ball, 0.5, 0.5, 0.5
-	Local light:Int32 = CreateLight(2)
+	Local light:LightEntity = CreateLight(2)
 	LightRange light, 10
 	AmbientLight 0, 0, 0
 	PositionEntity ball, 0, 0, 0
@@ -1314,7 +1318,7 @@ End Function
 ; what is drawn after each (the grid is only used above a few thousand meshes, and after the meshes stayed as they are for a few frames).
 ; Debug programs also compare the grid with a look at every mesh, and stop with an error if it left out one that is in view.
 Const COUNT_grid_pixels:Int32 = 5000
-Dim cubes_grid_pixels:Int32(COUNT_grid_pixels - 1)
+Dim cubes_grid_pixels:MeshEntity(COUNT_grid_pixels - 1)
 Function Frames_grid_pixels:Void()
 	Local k:Int32
 	For k = 1 To 3
@@ -1332,8 +1336,8 @@ Function Test_grid_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam:Int32 = CreateCamera()
-	Local light:Int32 = CreateLight()
+	Local cam:CameraEntity = CreateCamera()
+	Local light:LightEntity = CreateLight()
 
 	; A row of 5000 cubes of 2 by 2 by 2, 10 apart along X and 100 in front of the camera. It sees 100 to either side there, so
 	; the cubes at 5, 15 ... 95 are in view.
@@ -1397,7 +1401,7 @@ Function Test_grid_pixels:Void()
 	Frames_grid_pixels
 	Check "New mesh in the place of the freed one", TrisRendered(), 120, 0
 	FreeEntity cubes_grid_pixels(4003)
-	Local nc:Int32 = CreateCube()
+	Local nc:MeshEntity = CreateCube()
 	PositionEntity nc, 45, 0, 100
 	Frames_grid_pixels
 	Check "New mesh in view, another was freed far away", TrisRendered(), 132, 0
@@ -1421,7 +1425,7 @@ Function Test_grid_pixels:Void()
 	Check "Vertices moved out", TrisRendered(), 120, 0
 
 	; A mesh with a parent is moved by it.
-	Local pivot:Int32 = CreatePivot()
+	Local pivot:Entity = CreatePivot()
 	EntityParent cubes_grid_pixels(4006), pivot, False
 	Frames_grid_pixels
 	Check "Parented, still far away", TrisRendered(), 120, 0
@@ -1431,11 +1435,11 @@ Function Test_grid_pixels:Void()
 	PositionEntity pivot, 0, 0, 0
 	Frames_grid_pixels
 	Check "Parent moved the child out", TrisRendered(), 120, 0
-	EntityParent cubes_grid_pixels(4006), 0, True
+	EntityParent cubes_grid_pixels(4006), Null, True
 	FreeEntity pivot
 
 	; A copy, which has its own place.
-	Local copy:Int32 = CopyEntity(cubes_grid_pixels(0))
+	Local copy:MeshEntity = CopyEntity(cubes_grid_pixels(0))
 	PositionEntity copy, 35, 0, 100
 	Frames_grid_pixels
 	Check "Copy in view", TrisRendered(), 132, 0
@@ -1506,7 +1510,7 @@ End Function
 ; A hidden entity hides all of its children, grandchildren and so on, at any depth. Every scan of the renderer works out once per
 ; parent whether it and its own parents are shown: this checks that what is drawn follows HideEntity, ShowEntity and EntityParent
 ; of parents high up and low down, of parents that are meshes themselves, and of parents that many meshes share.
-Dim cubes_hidden_parents_pixels:Int32(9)
+Dim cubes_hidden_parents_pixels:MeshEntity(9)
 Function Drawn:Int32()
 	RenderWorld
 	Return TrisRendered()
@@ -1522,12 +1526,12 @@ Function Test_hidden_parents_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local cam:Int32 = CreateCamera()
-	Local light:Int32 = CreateLight()
+	Local cam:CameraEntity = CreateCamera()
+	Local light:LightEntity = CreateLight()
 
 	; scene - level - 10 cubes, and a cube with a cube on it, all in view. Each cube is 12 triangles.
-	Local scene:Int32 = CreatePivot()
-	Local level:Int32 = CreatePivot(scene)
+	Local scene:Entity = CreatePivot()
+	Local level:Entity = CreatePivot(scene)
 	PositionEntity level, 0, 0, 50
 	Dim cubes_hidden_parents_pixels(9)
 	Local i:Int32
@@ -1535,11 +1539,11 @@ Function Test_hidden_parents_pixels:Void()
 		cubes_hidden_parents_pixels(i) = CreateCube(level)
 		PositionEntity cubes_hidden_parents_pixels(i), i * 3 - 14, 0, 0
 	Next
-	Local holder:Int32 = CreateCube(scene)
+	Local holder:MeshEntity = CreateCube(scene)
 	PositionEntity holder, 0, 6, 50
-	Local held:Int32 = CreateCube(holder)
+	Local held:MeshEntity = CreateCube(holder)
 	PositionEntity held, 3, 0, 0
-	Local other:Int32 = CreatePivot()
+	Local other:Entity = CreatePivot()
 
 
 	Check "All shown", Drawn(), 144, 0
@@ -1569,7 +1573,7 @@ Function Test_hidden_parents_pixels:Void()
 	Check "Hidden parent under a shown one", Drawn(), 36, 0
 	ShowEntity level
 	Check "Everything under shown parents", Drawn(), 144, 0
-	EntityParent level, 0
+	EntityParent level, Null
 	EntityParent cubes_hidden_parents_pixels(0), level
 
 	; Many scans in a row each see the latest state.
@@ -1595,15 +1599,15 @@ Function Test_hidden_parents_pixels:Void()
 	Check "New cubes shown", Drawn(), 144, 0
 
 	; Copies: the copy of a hidden model can be seen (how programs keep templates), a hidden part inside a copied model stays hidden.
-	Local template:Int32 = CreatePivot()
+	Local template:Entity = CreatePivot()
 	PositionEntity template, 0, -6, 50
-	Local part:Int32 = CreateCube(template)
-	Local hidden_part:Int32 = CreateCube(template)
+	Local part:MeshEntity = CreateCube(template)
+	Local hidden_part:MeshEntity = CreateCube(template)
 	PositionEntity hidden_part, 3, 0, 0
 	HideEntity hidden_part
 	HideEntity template
 	Check "Hidden template", Drawn(), 144, 0
-	Local copy:Int32 = CopyEntity(template)
+	Local copy:Entity = CopyEntity(template)
 	Check "Copy of a hidden template", Drawn(), 156, 0
 	HideEntity copy
 	Check "Copy hidden", Drawn(), 144, 0
@@ -1612,11 +1616,11 @@ Function Test_hidden_parents_pixels:Void()
 	FreeEntity template
 
 	; Thousands of meshes under a few pivots, more than the spatial grid needs to be used: hiding their pivot hides them all.
-	Local big:Int32 = CreatePivot()
+	Local big:Entity = CreatePivot()
 	PositionEntity big, 0, 0, 50
 	Local r:Int32
-	Local room:Int32
-	Local c:Int32
+	Local room:Entity
+	Local c:MeshEntity
 	For r = 0 To 49
 		room = CreatePivot(big)
 		For i = 0 To 99
@@ -1640,8 +1644,8 @@ End Function
 ; cuts them to the view before they are drawn, and so do we: a ground that is 524288 units wide with a chess texture has to look the same
 ; as one that is 6000 units wide, where the texture coordinates of the corners are still exact.
 Global tex_huge_triangle_pixels:Int32
-Function Ground:Int32(half:Float32)
-	Local m:Int32 = CreateMesh()
+Function Ground:MeshEntity(half:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	Local a:Int32 = AddVertex(s, -half, 0, -half, -half, -half)
 	Local b:Int32 = AddVertex(s, half, 0, -half, half, -half)
@@ -1690,14 +1694,14 @@ Function Test_huge_triangle_pixels:Void()
 
 	; A ground made of two triangles, half as wide as the size says on each side, and the texture coordinates are the world coordinates.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 65535
 	PositionEntity camera, 0, 2, 0
 	RotateEntity camera, 30, 20, 0
 
 	Dim ref_huge_triangle_pixels(640 * 480)
-	Local ground:Int32
+	Local ground:MeshEntity
 	ground = Ground(3000.0)
 	RenderWorld
 	For y = 100 To 479 Step 2
@@ -1800,11 +1804,11 @@ Function Test_mesh_every_frame_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 	PositionEntity camera, 0, 0, -10
 
-	Local mesh:Int32 = CreateMesh()
+	Local mesh:MeshEntity = CreateMesh()
 	EntityFX mesh, 1 + 2 + 16
 	Local s:Int32 = CreateSurface(mesh)
 	Local i:Int32
@@ -1886,8 +1890,8 @@ Function Note:Void(name:String, value:Int32, want:Int32)
 		Check name, value, want, 0
 	EndIf
 End Function
-Function Quad_multi_render_original_pixels:Int32(z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32)
-	Local m:Int32 = CreateMesh()
+Function Quad_multi_render_original_pixels:MeshEntity(z:Float32, half:Float32, red:Int32, green:Int32, blue:Int32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -1, -1, 0
 	AddVertex s, -1, 1, 0
@@ -1901,7 +1905,7 @@ Function Quad_multi_render_original_pixels:Int32(z:Float32, half:Float32, red:In
 	PositionEntity m, 0, 0, z
 	Return m
 End Function
-Global cam_multi_render_original_pixels:Int32
+Global cam_multi_render_original_pixels:CameraEntity
 Function Begin:Void(red:Int32, green:Int32, blue:Int32)
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsColor cam_multi_render_original_pixels, red, green, blue
@@ -1919,8 +1923,8 @@ Function Rand:Float32()
 	seed_multi_render_original_pixels = (seed_multi_render_original_pixels * 1103515245 + 12345) And $7FFFFFFF
 	Return ((seed_multi_render_original_pixels Shr 8) And $FFFF) / 65536.0
 End Function
-Function BuildParticles:Int32(from:Int32, upto:Int32, shift:Float32)
-	Local m:Int32 = CreateMesh()
+Function BuildParticles:MeshEntity(from:Int32, upto:Int32, shift:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	Local n:Int32
 	Local i:Int32
@@ -1976,10 +1980,10 @@ Function ParticleGrid:Void(name:String, set:Int32)
 	Next
 	If record_multi_render_original_pixels Then WriteLine out_multi_render_original_pixels, "Data " + name + " " + line
 End Function
-Dim cell_multi_render_original_pixels:Int32(50)
+Dim cell_multi_render_original_pixels:MeshEntity(50)
 Global stress_tris_multi_render_original_pixels:Int32
 Const FRAMES_multi_render_original_pixels:Int32 = 20
-Dim wide_multi_render_original_pixels:Int32(150)
+Dim wide_multi_render_original_pixels:MeshEntity(150)
 Dim texel_multi_render_original_pixels:Int32(30)
 .particles_single_multi_render_original_pixels
 Data 11190483,7725231,16091495,12340545,13288553,5555890,10678502,12035238,10865012,8567422,4455805,7515822,10519957,13036427,14178721,8940975,16576333,7891012,14965378,13408947,11254206,14654622,7312963,6701975,15313849,10114535,5593438,13822884,6262514,7816072,13255015,10481561,6015968,9067187,8895068,5036130,6914559,7907136,12482897,7983355,5521770,14067844,14136030,12182649,4412632,7103044,7052472,9798757
@@ -2021,8 +2025,8 @@ Function Test_multi_render_original_pixels:Void()
 	; A: the color and the depth of the first call stay when the second clears nothing.
 	;==================================================================================================================================
 	Begin 0, 0, 255
-	Local red:Int32 = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
-	Local green:Int32 = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
+	Local red:MeshEntity = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
+	Local green:MeshEntity = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
 	HideEntity green
 	RenderWorld
 	HideEntity red
@@ -2062,7 +2066,7 @@ Function Test_multi_render_original_pixels:Void()
 	Begin 0, 0, 255
 	red = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
 	green = Quad_multi_render_original_pixels(20, 20, 0, 255, 0)
-	Local magenta:Int32 = Quad_multi_render_original_pixels(5, 1, 255, 0, 255)
+	Local magenta:MeshEntity = Quad_multi_render_original_pixels(5, 1, 255, 0, 255)
 	HideEntity green
 	HideEntity magenta
 	RenderWorld
@@ -2109,7 +2113,7 @@ Function Test_multi_render_original_pixels:Void()
 	RenderWorld
 	HideEntity red
 	Keep()
-	Local sprite:Int32 = CreateSprite()
+	Local sprite:SpriteEntity = CreateSprite()
 	EntityColor sprite, 0, 255, 255
 	ScaleSprite sprite, 6, 6
 	PositionEntity sprite, 0, 0, 15
@@ -2134,7 +2138,7 @@ Function Test_multi_render_original_pixels:Void()
 	Px "E_sprite_in_front_red_around", 100, 60, 255, 0, 0
 	FreeEntity sprite
 
-	Local glass:Int32 = Quad_multi_render_original_pixels(15, 20, 255, 255, 255)
+	Local glass:MeshEntity = Quad_multi_render_original_pixels(15, 20, 255, 255, 255)
 	EntityAlpha glass, 0.5
 	HideEntity glass
 	Begin 0, 0, 255
@@ -2166,7 +2170,7 @@ Function Test_multi_render_original_pixels:Void()
 	; F: viewports, and which camera draws last when two of them overlap (EntityOrder), in one RenderWorld.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local cam2:Int32 = CreateCamera()
+	Local cam2:CameraEntity = CreateCamera()
 	CameraRange cam2, 0.1, 100
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsColor cam_multi_render_original_pixels, 0, 0, 255
@@ -2200,7 +2204,7 @@ Function Test_multi_render_original_pixels:Void()
 	EntityOrder cam2, 0
 	PositionEntity cam2, 3, 0, 0
 	red = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
-	Local far:Int32 = Quad_multi_render_original_pixels(20, 20, 255, 255, 0)
+	Local far:MeshEntity = Quad_multi_render_original_pixels(20, 20, 255, 255, 0)
 	HideEntity far
 	CameraClsMode cam_multi_render_original_pixels, 1, 1
 	CameraClsMode cam2, 0, 0
@@ -2260,7 +2264,7 @@ Function Test_multi_render_original_pixels:Void()
 	; G: TrisRendered is what the last RenderWorld drew.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local mesh100:Int32 = CreateMesh()
+	Local mesh100:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(mesh100)
 	Local i:Int32
 	Local v:Int32
@@ -2275,7 +2279,7 @@ Function Test_multi_render_original_pixels:Void()
 	EntityFX mesh100, 1
 	PositionEntity mesh100, 0, 0, 10
 	ScaleEntity mesh100, 2, 2, 1
-	Local quad2:Int32 = Quad_multi_render_original_pixels(10, 1, 0, 255, 0)
+	Local quad2:MeshEntity = Quad_multi_render_original_pixels(10, 1, 0, 255, 0)
 	HideEntity mesh100
 	HideEntity quad2
 	RenderWorld
@@ -2353,7 +2357,7 @@ Function Test_multi_render_original_pixels:Void()
 
 	; One surface of all the particles in one RenderWorld.
 	Begin 10, 10, 30
-	Local whole:Int32 = BuildParticles(0, PARTICLES_multi_render_original_pixels - 1, 0)
+	Local whole:MeshEntity = BuildParticles(0, PARTICLES_multi_render_original_pixels - 1, 0)
 	RenderWorld
 	Shot "h1"
 	Note "H_single_buffer_triangles", TrisRendered(), 3000
@@ -2362,9 +2366,9 @@ Function Test_multi_render_original_pixels:Void()
 
 	; The same particles in three surfaces, far to near, over three calls that clear nothing.
 	Begin 10, 10, 30
-	Local part1:Int32 = BuildParticles(0, 499, 0)
-	Local part2:Int32 = BuildParticles(500, 999, 0)
-	Local part3:Int32 = BuildParticles(1000, PARTICLES_multi_render_original_pixels - 1, 0)
+	Local part1:MeshEntity = BuildParticles(0, 499, 0)
+	Local part2:MeshEntity = BuildParticles(500, 999, 0)
+	Local part3:MeshEntity = BuildParticles(1000, PARTICLES_multi_render_original_pixels - 1, 0)
 	HideEntity part2
 	HideEntity part3
 	RenderWorld
@@ -2416,7 +2420,7 @@ Function Test_multi_render_original_pixels:Void()
 	; I: things that change between two calls of one frame: the colors, a texture and a freed mesh.
 	;==================================================================================================================================
 	Begin 0, 0, 0
-	Local quad_multi_render_original_pixels:Int32
+	Local quad_multi_render_original_pixels:MeshEntity
 	quad_multi_render_original_pixels = Quad_multi_render_original_pixels(10, 3, 255, 0, 0)
 	RenderWorld
 	EntityColor quad_multi_render_original_pixels, 0, 255, 0
@@ -2478,7 +2482,7 @@ Function Test_multi_render_original_pixels:Void()
 
 	; Ambient light changed between two calls on lit geometry.
 	Begin 0, 0, 0
-	Local lit:Int32 = CreateMesh()
+	Local lit:MeshEntity = CreateMesh()
 	s = CreateSurface(lit)
 	AddVertex s, -1, -1, 0, 0, 0
 	AddVertex s, -1, 1, 0, 0, 0
@@ -2585,7 +2589,7 @@ Function Test_multi_render_original_pixels:Void()
 	; texture that only lived for one call are not to be read by the frame that is still being drawn.
 	;==================================================================================================================================
 	Dim texel_multi_render_original_pixels(30)
-	Local q:Int32
+	Local q:MeshEntity
 	For frame = 0 To 19
 		CameraClsMode cam_multi_render_original_pixels, 1, 1
 		CameraClsColor cam_multi_render_original_pixels, 0, 0, 0
@@ -2712,9 +2716,9 @@ Function Test_preload_shader_pixels:Void()
 	EndIf
 
 	; A cube with a red first texture and a green second one added to it is yellow, fullbright.
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	PositionEntity cube, 0, 0, 4
 	EntityFX cube, 1
 	Local red:Int32 = Plain(255, 0, 0)
@@ -2759,16 +2763,16 @@ Function Test_render_camera_pixels:Void()
 
 
 
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
 	; Two cameras on the left and right half of the screen, with different clear colors.
-	Local left_camera:Int32 = CreateCamera()
+	Local left_camera:CameraEntity = CreateCamera()
 	CameraViewport left_camera, 0, 0, 80, 120
 	CameraClsColor left_camera, 0, 0, 255
 	PositionEntity left_camera, 0, 0, -5
-	Local right_camera:Int32 = CreateCamera()
+	Local right_camera:CameraEntity = CreateCamera()
 	CameraViewport right_camera, 80, 0, 80, 120
 	CameraClsColor right_camera, 0, 255, 0
 	PositionEntity right_camera, 0, 0, -5
@@ -2846,12 +2850,12 @@ Function Test_stencil_pixels:Void()
 
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; The mask is a green cube on the left. Its order draws it before everything else, without depth, so that what comes after is
 	; drawn over it where the stencil lets it.
-	Local mask:Int32 = CreateCube()
+	Local mask:MeshEntity = CreateCube()
 	EntityFX mask, 1
 	EntityColor mask, 0, 255, 0
 	EntityOrder mask, 1
@@ -2859,7 +2863,7 @@ Function Test_stencil_pixels:Void()
 	ScaleEntity mask, 2, 2, 2
 
 	; A blue wall over everything.
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	EntityFX wall, 1
 	EntityColor wall, 0, 0, 255
 	PositionEntity wall, 0, 0, 20

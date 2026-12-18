@@ -144,10 +144,10 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 	Flip 2
 
 	; 3D: a cube in the middle with its own color.
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 	RenderWorld
@@ -157,7 +157,7 @@ Function TryDepth:Void(depth:Int32, deep:Int32)
 
 	; 100 layers that add 0.5 of one step of 8 bits each: 8 bits lose them or double them, deeper ones keep them.
 	Local i:Int32
-	Local layer:Int32
+	Local layer:MeshEntity
 	For i = 1 To 100
 		layer = CreateCube()
 		EntityFX layer, 1

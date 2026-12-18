@@ -19,13 +19,13 @@ Function R:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 AmbientLight 0, 0, 0
 
 ; Twelve small spheres, far apart, with a light each (light fades with distance, so far that the others add nothing).
-Dim spheres:Int32(12)
-Dim lights:Int32(12)
+Dim spheres:MeshEntity(12)
+Dim lights:LightEntity(12)
 Local i:Int32
 For i = 0 To 11
 	spheres(i) = CreateSphere(16)
@@ -36,7 +36,7 @@ For i = 0 To 11
 	PositionEntity lights(i), i * 2000, 0, -4
 Next
 ; And a sphere that none of the lights reach.
-Local dark:Int32 = CreateSphere(16)
+Local dark:MeshEntity = CreateSphere(16)
 PositionEntity dark, 40000, 0, 0
 EntityColor dark, 255, 255, 255
 
@@ -56,7 +56,7 @@ For i = 0 To 11
 	FreeEntity lights(i)
 Next
 FreeEntity dark
-Dim lamps:Int32(10)
+Dim lamps:LightEntity(10)
 For i = 0 To 9
 	lamps(i) = CreateLight(2)
 	LightRange lamps(i), 5
@@ -89,7 +89,7 @@ RenderWorld
 Check "The ninth and tenth light add nothing", R(80, 60), eight, 2
 
 ; The eight are those that do the most, not only the nearest: a bright light that is further away wins over dim ones.
-Local bright:Int32 = CreateLight(2)
+Local bright:LightEntity = CreateLight(2)
 LightRange bright, 5
 LightColor bright, 255, 255, 255
 PositionEntity bright, 0, 0, -8
@@ -98,7 +98,7 @@ CheckTrue "A bright light beats dim ones (" + R(80, 60) + ")", R(80, 60) > eight
 
 ; A negative light darkens, and counts by its strength: a strong one takes a place from the dim lights.
 HideEntity bright
-Local dark_light:Int32 = CreateLight(2)
+Local dark_light:LightEntity = CreateLight(2)
 LightRange dark_light, 5
 LightColor dark_light, -255, -255, -255
 PositionEntity dark_light, 0, 0, -8
@@ -119,13 +119,13 @@ Function Rand01:Float32()
 	seed = (seed * 16807) Mod 2147483647
 	Return Float32(seed) / 2147483647.0
 End Function
-Local cube:Int32
+Local cube:MeshEntity
 For i = 1 To 150
 	cube = CreateCube()
 	ScaleEntity cube, 0.5 + Rand01() * 1.5, 0.5 + Rand01() * 1.5, 0.5 + Rand01() * 1.5
 	PositionEntity cube, Rand01() * 120 - 60, 0, Rand01() * 120 - 60
 Next
-Dim torches:Int32(90)
+Dim torches:LightEntity(90)
 Local scale:Float32
 For i = 1 To 90
 	torches(i) = CreateLight(2)
