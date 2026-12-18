@@ -80,8 +80,10 @@ BB_TEXTURE2D_ARRAY(bb_layer_4, 0, 4)
 BB_TEXTURE2D_ARRAY(bb_layer_5, 0, 5)
 BB_TEXTURE2D_ARRAY(bb_layer_6, 0, 6)
 BB_TEXTURE2D_ARRAY(bb_layer_7, 0, 7)
-BB_BUFFER_FLOAT4(bb_layer_data, 2, 1)
 #endif
+// What each texture layer after the first is (see bb_layer in fragment_3d.bbs): the vertex shader reads the first of them too, to make its
+// coordinates once per vertex (v_uv.zw).
+BB_BUFFER_FLOAT4(bb_layer_data, 2, 1)
 
 #ifdef BB_USER
 // The parameters of custom shaders (BB_PARAMETERS): a block of up to 16 float4 for each shader or shader instance that is drawn, in the
@@ -115,14 +117,16 @@ int bb_user_instance = 0;
 	BB_IO_##X(float4, v_normal, 2)  \
 	BB_IO_##X(float4, v_uvs, 3)     \
 	BB_FLAT_##X(uint4, v_flat, 4)   \
-	BB_IO_##X(float2, v_uv, 5)      \
+	BB_IO_##X(float4, v_uv, 5)      \
 	BB_FLAT_##X(uint4, v_draw, 6)
 // v_color: the lit color. v_world: the world position (xyz) and the depth along the view axis (w), for the fog. v_normal: the normal
 // (xyz), for the lights of EntityLighting 1 and for sphere and cube maps, and the highlight (w), which is white. v_uvs: both sets of
 // coordinates as the mesh has them, which every texture makes its own coordinates from. v_flat, the same for the whole triangle: x the
 // place of the draw in bb_entities, where the fragment shader reads what is the same for the whole entity; for flat shading the color of
 // the first vertex as halves (y red and green, z blue and alpha) and its highlight (w, the bits of the float). v_uv: the plain
-// coordinates of the first texture (see bb_plain_coordinates), which are the same made in the vertex shader. v_draw, also the same for the
+// coordinates of the first texture (xy, see bb_plain_coordinates) and of the first texture layer after it (zw, where v_draw says it has
+// plain ones), which are the same made in the vertex shader. A texture read at coordinates that come straight from the vertex shader can
+// start as soon as the pixel starts; coordinates that the pixel works out first (from the buffers of the draw) make it wait for those. v_draw, also the same for the
 // whole triangle: what every pixel needs of the entity vectors, so that most pixels read none of them (see bb_draw_switches).
 
 // A vertex as a custom shader (LoadShader) sees it in bb_user_vertex, which can change any of it: the vertex shader of the 3D world then
@@ -353,8 +357,9 @@ float4 bb_user_sample_cube(int slot, float3 direction, float lod, bool level)
 
 // What v_draw.w says about the draw, one bit each, worked out by the vertex shader from the entity vectors: a sphere or cube map on the
 // first texture (8.x), EntityLighting 1 (7.w), flat shading (6.z), no fog (6.y), EntityCrossFade (11.z), SpriteDepthFade (10.x) and
-// texture layers after the first (11.y). v_draw.x is the cut-out threshold (6.x, the bits of the float), y the code of the first texture
-// (6.w) and z its layer (10.y).
+// texture layers after the first (11.y), whose first has plain coordinates in v_uv.zw (BB_DRAW_LAYER_PLAIN), and from bit 8 on the code
+// of the first texture (6.w, bb_draw_code). v_draw.x is the cut-out threshold (6.x, the bits of the float), y the layer (frame) of the
+// first texture layer after the first, and z the layer of the first texture (10.y).
 #define BB_DRAW_TEXGEN 1u
 #define BB_DRAW_LIT 2u
 #define BB_DRAW_FLAT 4u
@@ -362,7 +367,15 @@ float4 bb_user_sample_cube(int slot, float3 direction, float lod, bool level)
 #define BB_DRAW_CROSSFADE 16u
 #define BB_DRAW_DEPTH_FADE 32u
 #define BB_DRAW_LAYERS 64u
-uint4 bb_draw_switches(float4 mask, float4 extra, float4 texgen, float4 soft, float4 layers)
+#define BB_DRAW_LAYER_PLAIN 128u
+// The code of the first texture is in v_draw.w from this bit on (see bb_draw_code).
+#define BB_DRAW_CODE_SHIFT 8u
+uint bb_draw_code(uint4 draw)
+{
+	return draw.w >> BB_DRAW_CODE_SHIFT;
+}
+// first_layer is vector 2 of the first texture layer after the first (how its coordinates are made), its frame vector 3 y.
+uint4 bb_draw_switches(float4 mask, float4 extra, float4 texgen, float4 soft, float4 layers, float4 layer_texgen, float layer_frame)
 {
 	uint bits = 0u;
 	bits |= (texgen.x > 0.5) ? BB_DRAW_TEXGEN : 0u;
@@ -372,5 +385,7 @@ uint4 bb_draw_switches(float4 mask, float4 extra, float4 texgen, float4 soft, fl
 	bits |= (layers.z != 0.0) ? BB_DRAW_CROSSFADE : 0u;
 	bits |= (soft.x > 1e-4) ? BB_DRAW_DEPTH_FADE : 0u;
 	bits |= (layers.y > 0.5) ? BB_DRAW_LAYERS : 0u;
-	return uint4(asuint(mask.x), uint(mask.w + 0.5), uint(max(soft.y, 0.0) + 0.5), bits);
+	bits |= ((layers.y > 0.5) && (layer_texgen.x < 0.5)) ? BB_DRAW_LAYER_PLAIN : 0u;
+	bits |= uint(mask.w + 0.5) << BB_DRAW_CODE_SHIFT;
+	return uint4(asuint(mask.x), uint(max(layer_frame, 0.0) + 0.5), uint(max(soft.y, 0.0) + 0.5), bits);
 }

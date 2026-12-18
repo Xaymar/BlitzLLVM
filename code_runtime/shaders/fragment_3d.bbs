@@ -106,17 +106,20 @@ float3 bb_flatten(float3 axis, float3 unit)
 // argument, and its blend is made here instead of by the blender. at is its place in the buffer of layers, which has four float4 for each:
 // 0 scale and offset of the coordinates, 1 the second set of coordinates (x) and the rotation (y, z), 2 how the coordinates are made (as
 // entity vector 8), 3 the blend (x), the layer of the texture (y), whether black is masked (z) and the alpha (w: 0 none, 1 alpha, 2
-// premultiplied).
-float3 bb_layer(BB_TEXTURE2D_ARRAY_PARAM(layer_texture), int at, float3 there, float3 unit, float3 world, float3 eye, float4 uvs, float3 lows, float3 highs)
+// premultiplied). With read true the texel is read here; else it is the one given (read already, see BB_DRAW_LAYER_PLAIN).
+float3 bb_layer(BB_TEXTURE2D_ARRAY_PARAM(layer_texture), int at, float3 there, float3 unit, float3 world, float3 eye, float4 uvs, float3 lows, float3 highs, bool read, float4 given)
 {
-	float4 scale_offset = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 0);
-	float4 second       = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 1);
-	float4 texgen       = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 2);
-	float4 kind         = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 3);
-	float4 look;
-	float2 uv    = bb_texture_coordinates(uvs.xy, uvs.zw, scale_offset, second, texgen, unit, world, eye, look);
-	uv           = bb_cube_sheet_uv(uv, look);
-	float4 texel = BB_SAMPLE(layer_texture, float3(uv, kind.y));
+	float4 kind  = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 3);
+	float4 texel = given;
+	if (read) {
+		float4 scale_offset = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 0);
+		float4 second       = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 1);
+		float4 texgen       = BB_LOAD_FLOAT4(bb_layer_data, at * 4 + 2);
+		float4 look;
+		float2 uv = bb_texture_coordinates(uvs.xy, uvs.zw, scale_offset, second, texgen, unit, world, eye, look);
+		uv        = bb_cube_sheet_uv(uv, look);
+		texel     = BB_SAMPLE(layer_texture, float3(uv, kind.y));
+	}
 	texel        = bb_unpremultiply(texel, step(1.5, kind.w));
 	float3 c     = texel.xyz;
 	// A texture without an alpha channel has an alpha of 1, and black is not there where the texture is masked.
@@ -223,22 +226,32 @@ float4 bb_default_fragment(BB_FragmentData f)
 	// read none.
 	int    instance = f.instance;
 	uint   switches = v_draw.w;
-	float4 mask     = float4(asfloat(v_draw.x), ((switches & BB_DRAW_NO_FOG) != 0u) ? 1.0 : 0.0, ((switches & BB_DRAW_FLAT) != 0u) ? 1.0 : 0.0, float(v_draw.y));
+	float4 mask     = float4(asfloat(v_draw.x), ((switches & BB_DRAW_NO_FOG) != 0u) ? 1.0 : 0.0, ((switches & BB_DRAW_FLAT) != 0u) ? 1.0 : 0.0, float(bb_draw_code(v_draw)));
 	float  layer    = float(v_draw.z);
 	float4 uvs      = float4(f.uv0, f.uv1);
 
-	// The plain coordinates of the first texture come from the vertex shader; sphere and cube maps make theirs here, from the normal of
-	// the pixel.
+	// The plain coordinates of the first texture, and of the first texture layer after it, come from the vertex shader: both are read
+	// first, at coordinates that need nothing of the pixel but the vertex shader's, so that the reads are under way while the rest is
+	// worked out. Sphere and cube maps make their coordinates here, from the normal of the pixel, and read again.
 	float3 world = f.world;
 	float3 eye   = scene_eye[bb_view].xyz;
 	float3 unit  = f.normal;
-	float2 uv    = v_uv;
+	float2 uv    = v_uv.xy;
+	float4 t     = float4(0.0, 0.0, 0.0, 0.0);
+	if ((switches & BB_DRAW_TEXGEN) == 0u) {
+		t = BB_SAMPLE(bb_texture, float3(uv, layer));
+	}
+	bool   layer_plain = bb_layers_on && ((switches & BB_DRAW_LAYER_PLAIN) != 0u);
+	float4 first_layer = float4(0.0, 0.0, 0.0, 0.0);
+	if (layer_plain) {
+		first_layer = BB_SAMPLE(bb_layer_1, float3(v_uv.zw, float(v_draw.y)));
+	}
 	if ((switches & BB_DRAW_TEXGEN) != 0u) {
 		float4 look;
 		uv = bb_texture_coordinates(uvs.xy, uvs.zw, BB_ENTITY(instance, 5), BB_ENTITY(instance, 7), BB_ENTITY(instance, 8), unit, world, eye, look);
 		uv = bb_cube_sheet_uv(uv, look);
+		t  = BB_SAMPLE(bb_texture, float3(uv, layer));
 	}
-	float4 t = BB_SAMPLE(bb_texture, float3(uv, layer));
 	// A texture with premultiplied alpha (flag 8192) has its color times its alpha, which is 32 more in the fourth value of the mask. Its
 	// color is divided by the alpha again right after it was filtered, so everything after this sees the color as it is in any other
 	// texture, and filtering averaged premultiplied texels, so no dark fringes come from it.
@@ -335,13 +348,13 @@ float4 bb_default_fragment(BB_FragmentData f)
 		float4 layers = BB_ENTITY(instance, 11);
 		int    first  = int(layers.x);
 		float  count  = layers.y;
-		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, bent_unit, world, eye, uvs, lows, highs);
-		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, bent_unit, world, eye, uvs, lows, highs);
+		if (count > 0.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_1), first + 0, rgb, bent_unit, world, eye, uvs, lows, highs, !layer_plain, first_layer);
+		if (count > 1.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_2), first + 1, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
+		if (count > 2.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_3), first + 2, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
+		if (count > 3.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_4), first + 3, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
+		if (count > 4.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_5), first + 4, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
+		if (count > 5.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_6), first + 5, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
+		if (count > 6.5) rgb = bb_layer(BB_TEXTURE_ARG(bb_layer_7), first + 6, rgb, bent_unit, world, eye, uvs, lows, highs, true, first_layer);
 	}
 	// The highlight of the lights is added to what the textures made of the color.
 	rgb = rgb + float3(specular, specular, specular);

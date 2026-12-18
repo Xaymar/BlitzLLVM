@@ -208,9 +208,21 @@ BB_MAIN
 
 	// The textures after the first (and sphere and cube maps) make their coordinates in the fragment shader from both sets; the plain ones of
 	// the first texture are made here, once per vertex instead of once per pixel.
+	// So are the ones of the first texture layer after it, when it has plain coordinates: then the pixels read both textures at coordinates
+	// that come straight from here, which can start before anything else of the pixel is worked out.
+	float4 layers       = BB_ENTITY(instance, 11);
+	float4 layer_texgen = float4(1.0, 0.0, 0.0, 0.0);
+	float  layer_frame  = 0.0;
+	float2 layer_uv     = float2(0.0, 0.0);
+	if (layers.y > 0.5) {
+		int at       = int(layers.x) * 4;
+		layer_texgen = BB_LOAD_FLOAT4(bb_layer_data, at + 2);
+		layer_frame  = BB_LOAD_FLOAT4(bb_layer_data, at + 3).y;
+		layer_uv     = bb_plain_coordinates(uv0, uv1, BB_LOAD_FLOAT4(bb_layer_data, at + 0), BB_LOAD_FLOAT4(bb_layer_data, at + 1));
+	}
 	v_uvs  = float4(uv0, uv1);
-	v_uv   = bb_plain_coordinates(uv0, uv1, BB_ENTITY(instance, 5), extra);
-	v_draw = bb_draw_switches(mask, extra, BB_ENTITY(instance, 8), BB_ENTITY(instance, 10), BB_ENTITY(instance, 11));
+	v_uv   = float4(bb_plain_coordinates(uv0, uv1, BB_ENTITY(instance, 5), extra), layer_uv);
+	v_draw = bb_draw_switches(mask, extra, BB_ENTITY(instance, 8), BB_ENTITY(instance, 10), layers, layer_texgen, layer_frame);
 	// The world position and the depth along the view axis, for the fog, which the fragment shader takes care of.
 	v_world = float4(world, clip.w);
 }
