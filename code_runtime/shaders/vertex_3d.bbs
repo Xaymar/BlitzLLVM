@@ -67,10 +67,10 @@ float4 bb_default_fragment(BB_FragmentData f)
 #include "bb_user.bbs"
 #endif
 
-BB_MAIN
+// The vertex of the instance drawn (BB_INSTANCE_ID), see BB_WAVE_UNIFORM_CALL in scene_3d.bbs.
+void bb_vertex_main(int drawn)
 {
 	// The instances of a draw take turns between its views: the entity is the instance divided by the number of views, the view the rest.
-	int    drawn    = BB_INSTANCE_ID;
 	int    views    = int(scene_views.x);
 	int    instance = drawn / views;
 	bb_view         = drawn - instance * views;
@@ -213,4 +213,9 @@ BB_MAIN
 	v_draw = bb_draw_switches(mask, extra, BB_ENTITY(instance, 8), BB_ENTITY(instance, 10), BB_ENTITY(instance, 11));
 	// The world position and the depth along the view axis, for the fog, which the fragment shader takes care of.
 	v_world = float4(world, clip.w);
+}
+
+BB_MAIN
+{
+	BB_WAVE_UNIFORM_CALL(bb_vertex_main, BB_INSTANCE_ID)
 }

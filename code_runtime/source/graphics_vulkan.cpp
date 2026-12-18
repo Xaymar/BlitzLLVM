@@ -663,6 +663,11 @@ namespace bb::gfx {
 		return bb::spirv::available(error);
 	}
 
+	// The stages that have the vote and ballot operations of subgroups: their shaders get BB_SUBGROUPS (see bb_vulkan.h), which lets the 3D
+	// shaders read what is indexed by the draw with scalar reads in waves of one draw (BB_WAVE_UNIFORM_CALL in shaders/scene_3d.bbs). Set
+	// with the device.
+	static VkShaderStageFlags shader_subgroups = 0;
+
 	// A shader of code_runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
 	// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
 	static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code* user, std::string* log)
@@ -676,6 +681,16 @@ namespace bb::gfx {
 		// of VK_EXT_shader_viewport_index_layer, which Vulkan 1.2 has as the feature shaderOutputViewportIndex only for SPIR-V 1.5.
 		if (defines && strstr(defines, "BB_VIEW_VIEWPORTS")) {
 			request.spirv_version = 0x00010500;
+		}
+		// The operations of subgroups are SPIR-V 1.3.
+		std::string with_subgroups;
+		const VkShaderStageFlags this_stage = (stage == 'v') ? VK_SHADER_STAGE_VERTEX_BIT : ((stage == 'f') ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_COMPUTE_BIT);
+		if (shader_subgroups & this_stage) {
+			with_subgroups = std::string("#define BB_SUBGROUPS 1\n") + (defines ? defines : "");
+			defines        = with_subgroups.c_str();
+			if (request.spirv_version < 0x00010300) {
+				request.spirv_version = 0x00010300;
+			}
 		}
 		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines, user));
 		bb::spirv::result compiled = bb::spirv::compile(request);
@@ -1522,6 +1537,19 @@ namespace bb::gfx {
 		vkGetPhysicalDeviceProperties(vkd.physical, &limits);
 		g.can_view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views);
 		enabled.multiViewport = g.can_view_viewports ? VK_TRUE : VK_FALSE;
+
+		// The stages that have subgroups with vote and ballot (Vulkan only asks for them in compute; llvmpipe has none in vertex shaders).
+		// A CPU device (lavapipe) gets none: its lanes share the CPU's caches, so the second copy of the shader only costs time
+		// (the 3D tests ran two to three times slower on lavapipe 26 with it).
+		{
+			VkPhysicalDeviceSubgroupProperties subgroups = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES };
+			VkPhysicalDeviceProperties2        query2    = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
+			query2.pNext = &subgroups;
+			vkGetPhysicalDeviceProperties2(vkd.physical, &query2);
+			const VkSubgroupFeatureFlags operations = VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT;
+			const bool                   cpu        = query2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+			vulkan::shader_subgroups = (!cpu && (subgroups.supportedOperations & operations) == operations) ? subgroups.supportedStages : 0;
+		}
 
 		// Timeline semaphores (every Vulkan 1.2 device has them): the handover of a picture to the thread of a window signals one.
 		VkPhysicalDeviceVulkan12Features features12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
