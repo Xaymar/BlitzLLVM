@@ -19,6 +19,8 @@
 
 #include "../../code_runtime/source/runtime_objects.c"
 
+// Compatibility mode keeps the table of handles 1, 2, 3 of the original (the _compat functions); this tests it.
+
 // What runtime_objects.c needs from the rest of the runtime.
 void* bb_calloc(size_t count, size_t size) { return calloc(count, size); }
 void* bb_realloc(void* ptr, size_t size) { return realloc(ptr, size); }
@@ -56,7 +58,7 @@ static bb_list others;
 
 static bb_object* make(void)
 {
-	return (bb_object*)bb_object_new(sizeof(bb_object) + 8, &things);
+	return (bb_object*)bb_object_new_compat(sizeof(bb_object) + 8, &things);
 }
 
 int main(void)
@@ -64,34 +66,34 @@ int main(void)
 	// The first handles: 1, 2, 3, and a number is kept for its object.
 	bb_object* a = make();
 	bb_object* b = make();
-	check(bb_handle(a, &things) == 1, "first handle is 1");
-	check(bb_handle(b, &things) == 2, "second handle is 2");
-	check(bb_handle(a, &things) == 1, "an object keeps its handle");
-	check(bb_object_from_handle(1, &things) == a, "handle 1 finds its object");
-	check(bb_object_from_handle(2, &others) == NULL, "a handle of another type finds nothing");
-	check(bb_object_from_handle(3, &things) == NULL, "a handle not given out finds nothing");
-	check(bb_object_from_handle(0, &things) == NULL, "handle 0 finds nothing");
+	check(bb_handle_compat(a, &things) == 1, "first handle is 1");
+	check(bb_handle_compat(b, &things) == 2, "second handle is 2");
+	check(bb_handle_compat(a, &things) == 1, "an object keeps its handle");
+	check(bb_object_from_handle_compat(1, &things) == a, "handle 1 finds its object");
+	check(bb_object_from_handle_compat(2, &others) == NULL, "a handle of another type finds nothing");
+	check(bb_object_from_handle_compat(3, &things) == NULL, "a handle not given out finds nothing");
+	check(bb_object_from_handle_compat(0, &things) == NULL, "handle 0 finds nothing");
 	bb_object_delete(a, &things);
-	check(bb_object_from_handle(1, &things) == NULL, "the handle of a deleted object finds nothing");
+	check(bb_object_from_handle_compat(1, &things) == NULL, "the handle of a deleted object finds nothing");
 
 	// Across 2^31: the numbers go on, as negative Int32.
 	bb_handle_next = 0x7FFFFFFFu;
 	bb_object* below = make();
 	bb_object* above = make();
-	check(bb_handle(below, &things) == INT32_MAX, "handle 2^31 - 1 is the highest Int32");
-	check(bb_handle(above, &things) == INT32_MIN, "handle 2^31 is the lowest Int32");
-	check(bb_object_from_handle(INT32_MIN, &things) == above, "a negative handle finds its object");
-	check(bb_object_from_handle(INT32_MIN + 1, &things) == NULL, "a negative handle not given out finds nothing");
-	check(bb_object_from_handle(-1, &things) == NULL, "handle -1 finds nothing before it was given out");
+	check(bb_handle_compat(below, &things) == INT32_MAX, "handle 2^31 - 1 is the highest Int32");
+	check(bb_handle_compat(above, &things) == INT32_MIN, "handle 2^31 is the lowest Int32");
+	check(bb_object_from_handle_compat(INT32_MIN, &things) == above, "a negative handle finds its object");
+	check(bb_object_from_handle_compat(INT32_MIN + 1, &things) == NULL, "a negative handle not given out finds nothing");
+	check(bb_object_from_handle_compat(-1, &things) == NULL, "handle -1 finds nothing before it was given out");
 
 	// A page whose handles were all given out and deleted is freed; one with a handle still in use is not.
 	bb_handle_next      = 5u << BB_HANDLE_PAGE_BITS;
 	bb_object* paged[2] = { make(), make() };
-	bb_handle(paged[0], &things);
-	bb_handle(paged[1], &things);
+	bb_handle_compat(paged[0], &things);
+	bb_handle_compat(paged[1], &things);
 	bb_handle_next = 6u << BB_HANDLE_PAGE_BITS; // The rest of page 5 was given out to objects deleted before.
 	bb_object* next_page = make();
-	bb_handle(next_page, &things);
+	bb_handle_compat(next_page, &things);
 	bb_object_delete(paged[0], &things);
 	check(bb_handle_pages[5] != NULL, "a page with a handle in use stays");
 	bb_object_delete(paged[1], &things);
@@ -103,18 +105,18 @@ int main(void)
 	bb_handle_next = 0xFFFFFFFEu;
 	bb_object* second_last = make();
 	bb_object* last        = make();
-	check(bb_handle(second_last, &things) == -2, "handle 4294967294");
-	check(bb_handle(last, &things) == -1, "handle 4294967295 is -1");
-	check(bb_object_from_handle(-1, &things) == last, "handle -1 finds the last object");
-	check(bb_object_from_handle(INT32_MAX, &things) == below, "an old handle still finds its object after all were given out");
+	check(bb_handle_compat(second_last, &things) == -2, "handle 4294967294");
+	check(bb_handle_compat(last, &things) == -1, "handle 4294967295 is -1");
+	check(bb_object_from_handle_compat(-1, &things) == last, "handle -1 finds the last object");
+	check(bb_object_from_handle_compat(INT32_MAX, &things) == below, "an old handle still finds its object after all were given out");
 	bb_object* one_more = make();
 	if (!setjmp(error_jump)) {
-		bb_handle(one_more, &things);
+		bb_handle_compat(one_more, &things);
 		check(0, "Handle stops once all numbers were given out");
 	} else {
 		check(error_message && strstr(error_message, "4294967295"), "the error says that all handles were used");
 	}
-	check(bb_handle(NULL, &things) == 0, "Handle(Null) is 0 after all were given out");
+	check(bb_handle_compat(NULL, &things) == 0, "Handle(Null) is 0 after all were given out");
 	bb_object_delete(last, &things);
 	check(bb_handle_pages[0xFFFFFFFFu >> BB_HANDLE_PAGE_BITS] != NULL, "the last page keeps the handle still in use");
 	bb_object_delete(second_last, &things);

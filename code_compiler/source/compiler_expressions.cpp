@@ -195,7 +195,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 		// Which type the handle is for is what keeps Object.Type from giving back an object of another type.
 		std::string list = object.sname.empty() ? std::string("null") : need_type(object.sname, node->where).list;
-		return call_runtime("bb_handle", type::INT32, { object, { list, type::STRUCT } });
+		return call_runtime(compatibility ? "bb_handle_compat" : "bb_handle", type::INT32, { object, { list, type::STRUCT } });
 	} else if (key == "int") {
 		need(1, 1);
 		return convert_explicit(gen(node->arguments[0].get()), type::INT32, false, node->where);
