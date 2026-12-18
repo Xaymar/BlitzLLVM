@@ -110,6 +110,8 @@ Types_Each()
 Types_FirstAfter()
 Types_Insert()
 Types_HandleObject()
+Types_HandleObjectRandom()
+Types_NewHandleDelete()
 ; Lists whose order has nothing to do with where the objects are in memory, larger than the cache: every next object is a cache miss
 ; that the hardware prefetcher can't guess.
 Types_ScatteredEachLight()
@@ -1099,6 +1101,60 @@ Function Types_HandleObject%()
 	Wend
 	MicroSinkI = MicroSinkI + s
 	Delete Each MicroItem
+End Function
+
+; Per lookup: Object.Type of the handles of MicroListObjects objects in random order, more than the cache holds, as a program that
+; keeps handles in entity names or arrays finds its objects again.
+Function Types_HandleObjectRandom%()
+	If Not MicroCase("types/handle-object-random") Then Return
+	MicroPer = MicroListObjects
+	Delete Each MicroNode
+	Dim MicroNodes(MicroListObjects - 1)
+	Local i%
+	Local o.MicroNode
+	For i = 0 To MicroListObjects - 1
+		o.MicroNode = New MicroNode
+		o\a = i
+		MicroNodes(i) = Handle(o)
+	Next
+	SeedRnd 12345
+	Local r%
+	Local h%
+	For i = MicroListObjects - 1 To 1 Step -1
+		r = Rand(0, i)
+		h = MicroNodes(i)
+		MicroNodes(i) = MicroNodes(r)
+		MicroNodes(r) = h
+	Next
+	Local s% = 0
+	Local k%
+	While MicroRun()
+		For k = 1 To MicroN
+			For i = 0 To MicroListObjects - 1
+				o.MicroNode = Object.MicroNode(MicroNodes(i))
+				s = s + o\a
+			Next
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
+	Dim MicroNodes(0)
+	Delete Each MicroNode
+End Function
+
+; Per object: New, Handle and Delete, as a program does that names a short-lived entity after its object.
+Function Types_NewHandleDelete%()
+	If Not MicroCase("types/new-handle-delete") Then Return
+	Local s% = 0
+	Local i%
+	Local o.MicroItem
+	While MicroRun()
+		For i = 1 To MicroN
+			o.MicroItem = New MicroItem
+			s = s + Handle(o)
+			Delete o
+		Next
+	Wend
+	MicroSinkI = MicroSinkI + s
 End Function
 
 ; Banks --------------------------------------------------------------------------------------------------------------------------
