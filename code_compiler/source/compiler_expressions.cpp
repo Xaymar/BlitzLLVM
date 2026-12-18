@@ -403,10 +403,22 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			return std::string();
 		}
 		auto name = lower(builtin_handle(entry, index));
+		if (!name.empty() && (name.front() == '@')) {
+			name.erase(0, 1);
+		}
 		if (!name.empty() && (name.back() == '?')) {
 			name.pop_back();
 		}
 		return name;
+	};
+	// A '@' in front of the type says that the _p entry point of the command takes this handle itself (an entity command made with
+	// BB_ENTITY_COMMAND), so a family that the runtime otherwise takes as numbers is passed as it is, without a lookup.
+	auto direct = [&](int index) {
+		if (!typed_handles) {
+			return false;
+		}
+		auto name = builtin_handle(entry, index);
+		return !name.empty() && (name.front() == '@');
 	};
 	auto nullable = [&](size_t index) {
 		auto name = builtin_handle(entry, int(index));
@@ -475,7 +487,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 				                                           wanted + ", not " + describe_type(v.type, v.sname) + " (typed-handles, part of modern).");
 			}
 			values[idx + offset] = convert(v, type::HANDLE, node->arguments[idx]->where, false, is_null ? accepted.front() : v.sname);
-			if (auto numbers = blitz::types::handle_numbers(accepted.front()); !numbers.empty()) {
+			if (auto numbers = blitz::types::handle_numbers(accepted.front()); !numbers.empty() && !direct(int(idx + offset))) {
 				// The runtime takes this family as numbers (the entities): the handle becomes its number, which is a runtime error
 				// for one that was freed, and for Null unless the command takes 0 there.
 				if (is_null && nullable(idx + offset)) {
@@ -519,11 +531,12 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 	}
 	// With typed handles the commands that take or give handles have their own entry points, which take and give the runtime's
 	// objects themselves: the name with _p behind it (see handles.h of the runtime). Families that the runtime takes as numbers (the
-	// entities) were turned into numbers above, and keep the entry point of the numbers unless another handle of the row needs _p.
+	// entities) were turned into numbers above, unless the row has '@' there, and keep the entry point of the numbers unless another
+	// handle of the row needs _p.
 	bool pointers = false;
 	for (int idx = -1; typed_handles && entry->handles && (idx < int(total)); idx++) {
 		auto handle = handle_of(idx);
-		pointers |= !handle.empty() && blitz::types::handle_numbers(handle.substr(0, handle.find('/'))).empty();
+		pointers |= !handle.empty() && (direct(idx) || blitz::types::handle_numbers(handle.substr(0, handle.find('/'))).empty());
 	}
 	std::string symbol  = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
 	auto        result  = handle_of(-1);
