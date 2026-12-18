@@ -585,10 +585,15 @@ namespace bb {
 		int         children = 0; // How many entities have this one as their parent.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
-		int         first_child = 0, last_child = 0, prev_sibling = 0, next_sibling = 0;
+		int         first_child = 0;
+		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
+		// that the arrays beside the entities are indexed by without working it out of the address.
+		int         self = 0;
+		int         prev_sibling = 0, next_sibling = 0;
 		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
 		// that have none, such as the skeleton of an animated model (see pick_count_add).
 		uint32_t    pick_count = 0;
+		int         last_child = 0; // In the 4 bytes before name, out of the first cache line, as only adding a child reads it.
 		char*       name   = nullptr;
 
 		// Appearance (meshes)
@@ -672,6 +677,7 @@ namespace bb {
 	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
 	static_assert(offsetof(entity, pose_linked) == offsetof(entity, unresolved) + 1, "get_entity reads both at once");
+	static_assert(offsetof(entity, self) + sizeof(int) <= 64, "a command given the entity reads its handle from the first cache line");
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
 	    without looking through every pivot (every bone of an animated model is one). */

@@ -314,6 +314,7 @@ namespace bb::scene {
 		first_free = index + 1;
 		entity* e  = new (entity_slot(index)) entity();
 		e->kind   = kind;
+		e->self   = int(index) + 1;
 		e->parent = parent;
 		if (kind == CAMERA) {
 			e->cam = new camera_data();
@@ -534,6 +535,7 @@ namespace bb::scene {
 		copy.parent = parent;
 		copy.children = 0; // The children are copied below, which counts them.
 		copy.first_child = copy.last_child = 0;
+		copy.self        = handle;
 		copy.prev_sibling = to->prev_sibling; // Where add_entity put it in the children of its parent.
 		copy.next_sibling = to->next_sibling;
 		copy.name   = nullptr;
