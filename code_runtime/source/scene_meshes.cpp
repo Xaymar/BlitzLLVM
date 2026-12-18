@@ -647,18 +647,18 @@ void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float
 	}
 }
 
-void bb_update_normals(int32_t mesh)
+BB_ENTITY_COMMAND_KIND(void, bb_update_normals, "UpdateNormals", MESH, (), ())
 {
-	entity* e = need_kind(mesh, MESH, "UpdateNormals");
+	const int32_t mesh = handle;
 	realize_poses(*e);
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		update_normals(e->surfaces[i]);
 	}
 }
 
-void bb_flip_mesh(int32_t mesh)
+BB_ENTITY_COMMAND_KIND(void, bb_flip_mesh, "FlipMesh", MESH, (), ())
 {
-	entity* e = need_kind(mesh, MESH, "FlipMesh");
+	const int32_t mesh = handle;
 	realize_poses(*e);
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface* s = e->surfaces[i];
@@ -687,9 +687,9 @@ void bb_position_mesh(int32_t mesh, float x, float y, float z)
 	transform_mesh(mesh, "PositionMesh", kernel_move_vertices, { x, y, z });
 }
 
-void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
+BB_ENTITY_COMMAND_KIND(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll))
 {
-	entity*   e = need_kind(mesh, MESH, "RotateMesh");
+	const int32_t mesh = handle;
 	realize_poses(*e);
 	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
@@ -703,15 +703,16 @@ void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll)
 ////////////////////////////////////////////////////////////////////////////////
 // Looking at meshes
 ////////////////////////////////////////////////////////////////////////////////
-int32_t bb_count_surfaces(int32_t mesh)
+BB_ENTITY_COMMAND_KIND(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ())
 {
-	return int32_t(need_kind(mesh, MESH, "CountSurfaces")->surfaces.size);
+	const int32_t mesh = handle;
+	return int32_t(e->surfaces.size);
 }
 
 // Surfaces are counted from 1 here, as they are in Blitz.
-int32_t bb_get_surface(int32_t mesh, int32_t index)
+BB_ENTITY_COMMAND_KIND(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index))
 {
-	entity* e = need_kind(mesh, MESH, "GetSurface");
+	const int32_t mesh = handle;
 	if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
 		bb_runtime_error("GetSurface: the mesh does not have that surface.");
 	}
@@ -851,18 +852,19 @@ void bb_add_mesh(int32_t source, int32_t destination)
 }
 
 // A mesh of its own that looks the same, without anything else the entity has.
-int32_t bb_copy_mesh(int32_t mesh, int32_t parent)
+BB_ENTITY_COMMAND_KIND(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
 {
-	entity* from = need_kind(mesh, MESH, "CopyMesh");
+	const int32_t mesh = handle;
+	entity* from = e;
 	int     copy = new_mesh(parent);
 	add_surfaces(copy, *from);
 	return copy;
 }
 
 // Scales and moves the mesh until its box is the one that was given.
-void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, float d, int32_t uniform)
+BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform))
 {
-	entity* e = need_kind(mesh, MESH, "FitMesh");
+	const int32_t mesh = handle;
 	realize_poses(*e);
 	vector3 lo, hi;
 	if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
@@ -894,9 +896,9 @@ void bb_fit_mesh(int32_t mesh, float x, float y, float z, float w, float h, floa
 	}
 }
 
-void bb_mesh_cull_box(int32_t mesh, float x, float y, float z, float width, float height, float depth)
+BB_ENTITY_COMMAND_KIND(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
 {
-	entity* e     = need_kind(mesh, MESH, "MeshCullBox");
+	const int32_t mesh = handle;
 	e->has_cull_box = true;
 	e->cull_box[0]  = { x, y, z };
 	e->cull_box[1]  = { width, height, depth };
@@ -943,9 +945,9 @@ float bb_vertex_w(int32_t handle, int32_t index, int32_t set)
 }
 
 // Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
-void bb_light_mesh(int32_t mesh, float r, float g, float b, float range, float x, float y, float z)
+BB_ENTITY_COMMAND_KIND(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z))
 {
-	entity* e = need_kind(mesh, MESH, "LightMesh");
+	const int32_t mesh = handle;
 	realize_poses(*e);
 	vector3 light = { r / 255.0f, g / 255.0f, b / 255.0f };
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {

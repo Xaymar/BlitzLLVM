@@ -120,6 +120,15 @@ namespace bb::scene {
 		entity_moved(e->self); // Like need: whatever asks for an entity may change it.
 		return e;
 	}
+	/** need_p for a command that only takes one kind of entity (a camera, a light, a mesh), like need_kind. */
+	inline entity* need_kind_p(bb_handle_header* handle, int kind, const char* what)
+	{
+		entity* e = need_p(handle, what);
+		if (e->kind != kind) [[unlikely]] {
+			need_kind(e->self, kind, what); // Gives its runtime error.
+		}
+		return e;
+	}
 } // namespace bb::scene
 
 // An entity command, written once for the entity: the body gets the entity e (never null) and its handle, and the parameters after
@@ -128,6 +137,19 @@ namespace bb::scene {
 // for its runtime errors. params is the list of the other parameters in parentheses, args their names in parentheses:
 //   BB_ENTITY_COMMAND(void, bb_hide_entity, "HideEntity", (), ())
 //   BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
+// BB_ENTITY_COMMAND_KIND is the same for a command that only takes one kind of entity (need_kind).
+#define BB_ENTITY_COMMAND_KIND(ret, name, what, kind, params, args)                                                             \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
+	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
+	{                                                                                                                           \
+		return name##_of(bb::scene::need_kind(handle, kind, what), handle BB_ENTITY_AFTER args);                            \
+	}                                                                                                                           \
+	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params)                                                    \
+	{                                                                                                                           \
+		bb::entity* e = bb::scene::need_kind_p(typed, kind, what);                                                          \
+		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
+	}                                                                                                                           \
+	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
 #define BB_ENTITY_COMMAND(ret, name, what, params, args)                                                                        \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                \
