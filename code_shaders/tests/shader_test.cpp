@@ -358,20 +358,27 @@ void main()
 		CHECK(good == 64, "%d of 64 compiles on 8 threads gave the same words", good.load());
 	}
 
-	// Every variant compiles for Vulkan and for OpenGL with glslang.
+	// Every variant compiles for Vulkan and for OpenGL with glslang, and for Vulkan also as a device with subgroups gets it (BB_SUBGROUPS,
+	// SPIR-V 1.3, see compile_shader_source in graphics_vulkan.cpp).
 	void check_runtime_sources()
 	{
 		for (variant const& v : variants) {
 			std::string label = label_of(v);
-			for (bs_client client : { BS_CLIENT_VULKAN, BS_CLIENT_OPENGL }) {
+			for (int pass = 0; pass < 3; pass++) {
+				bs_client client    = (pass == 1) ? BS_CLIENT_OPENGL : BS_CLIENT_VULKAN;
+				bool      subgroups = (pass == 2);
+				variant   with      = v;
+				std::string defines = std::string(subgroups ? "#define BB_SUBGROUPS 1\n" : "") + (v.defines ? v.defines : "");
+				with.defines        = defines.empty() ? nullptr : defines.c_str();
 				bb::spirv::request what;
-				what.stage     = stage_of(v.stage);
-				what.client    = client;
-				what.name      = v.file;
-				what.sources   = { text_of(v, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl) };
-				what.use_cache = false;
-				auto r         = bb::spirv::compile(what);
-				CHECK(r.ok, "%s (%s): %s", label.c_str(), (client == BS_CLIENT_VULKAN) ? "Vulkan" : "OpenGL", r.log.c_str());
+				what.stage         = stage_of(v.stage);
+				what.client        = client;
+				what.name          = v.file;
+				what.spirv_version = subgroups ? 0x00010300 : 0x00010000;
+				what.sources       = { text_of(with, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl) };
+				what.use_cache     = false;
+				auto r             = bb::spirv::compile(what);
+				CHECK(r.ok, "%s (%s): %s", label.c_str(), (client == BS_CLIENT_OPENGL) ? "OpenGL" : (subgroups ? "Vulkan with subgroups" : "Vulkan"), r.log.c_str());
 			}
 		}
 	}

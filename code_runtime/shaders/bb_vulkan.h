@@ -18,6 +18,16 @@
 #define BB_CONSTANT(type_, name_, id_, default_) layout(constant_id = id_) const type_ name_ = default_;
 #define BB_SWITCH(name_, id_, default_) layout(constant_id = id_) const bool name_ = default_;
 
+// Where the device has the vote and ballot operations of subgroups in the vertex and fragment shaders, the backend defines BB_SUBGROUPS
+// (graphics_vulkan.cpp), and BB_WAVE_ALL_EQUAL(x) (whether x is the same in all lanes of the wave) and BB_WAVE_FIRST(x) (x of the first
+// lane, which the compiler then knows is the same in all lanes) are there. See BB_WAVE_UNIFORM_CALL in scene_3d.bbs.
+#ifdef BB_SUBGROUPS
+#extension GL_KHR_shader_subgroup_vote : require
+#extension GL_KHR_shader_subgroup_ballot : require
+#define BB_WAVE_ALL_EQUAL(x_) subgroupAllEqual(x_)
+#define BB_WAVE_FIRST(x_) subgroupBroadcastFirst(x_)
+#endif
+
 #define BB_VERTEX_ID gl_VertexIndex
 // The instance, counted from the first instance of the draw (which a draw can start at).
 #define BB_INSTANCE_ID gl_InstanceIndex
