@@ -110,7 +110,7 @@ int main(void)
 	}
 	check(bb_handle(first[255], &things) == (1 << BB_CHUNK_BITS) + 255, "the first chunk has 256 slots of 64 bytes");
 	check((bb_handle(first[256], &things) >> BB_CHUNK_BITS) == 3, "the next object starts a new chunk");
-	check(bb_chunks[3]->capacity == 512, "the second chunk has twice as many slots");
+	check(bb_chunks[3].chunk->capacity == 512, "the second chunk has twice as many slots");
 	for (int i = 0; i < 300; i++) {
 		check(bb_object_from_handle(bb_handle(first[i], &things), &things) == first[i], "every handle finds its object");
 	}
@@ -119,16 +119,16 @@ int main(void)
 	for (int i = 0; i < 256; i++) {
 		bb_object_delete(first[i], &things);
 	}
-	check(bb_chunks[1] == NULL || (uintptr_t)bb_chunks[1] < BB_CHUNKS, "a chunk with no objects is freed");
+	check(bb_chunks[1].chunk == NULL && bb_chunks[1].list == NULL, "a chunk with no objects is freed");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &things) == NULL, "a handle of a freed chunk finds nothing");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &others) == NULL, "not for another type either");
 	for (int i = 256; i < 300; i++) {
 		bb_object_delete(first[i], &things);
 	}
-	check(bb_chunks[3] != NULL && (uintptr_t)bb_chunks[3] >= BB_CHUNKS, "the chunk new objects come from stays");
+	check(bb_chunks[3].chunk != NULL, "the chunk new objects come from stays");
 	bb_object* big = make(&large, 20 << 20);
 	check((bb_handle(big, &large) >> BB_CHUNK_BITS) == 1, "a new chunk takes the number of a freed one");
-	check(bb_chunks[1]->capacity == 1, "a type bigger than a chunk has one slot per chunk");
+	check(bb_chunks[1].chunk->capacity == 1, "a type bigger than a chunk has one slot per chunk");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &things) == NULL, "the old handle finds nothing of its type");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &large) == big, "but the new object for its own type");
 

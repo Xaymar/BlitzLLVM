@@ -187,7 +187,7 @@ static bb_type_state* bb_list_state(bb_list* list)
 // never promised it either; compatibility mode still does it like the original (bb_object_new_compat and the others).
 // A chunk without objects is freed, unless it is the one that new slots are taken from.
 ////////////////////////////////////////////////////////////////////////////////
-#define BB_CHUNK_BITS  14
+#define BB_CHUNK_BITS  16
 #define BB_CHUNK_SLOTS (1u << BB_CHUNK_BITS)
 #define BB_CHUNKS      (1u << (32 - BB_CHUNK_BITS))
 #define BB_CHUNK_BYTES (16u << 20) // A chunk of a large type has fewer slots, so that it is at most this big (or one slot).
@@ -201,16 +201,25 @@ typedef struct bb_chunk {
 	uint32_t         stride;
 	uint32_t         number;    // Chunk number: the handles of its slots are number * BB_CHUNK_SLOTS + slot.
 	uint32_t         capacity;  // Slots it has, at most BB_CHUNK_SLOTS.
-	uint32_t         used;      // Slots that were taken at least once, from the start.
 	uint32_t         live;      // Slots that have an object (deleted ones too, until they are released).
 	uint32_t         free_head; // The first free slot + 1, 0 for none; each free slot holds the next one + 1.
 } bb_chunk;
 
+// What Object.Type needs of a chunk, in the table by chunk number, so that it reads one line of the table and then the object: a
+// lookup that went to the chunk first would wait for two loads in a row before the object, as long as the table of handles did.
 // Zero until used, so only the parts of it that chunks were put in take memory. A number of a chunk that was not made yet, or was
-// freed, finds no chunk, so a lookup needs no other check.
-static bb_chunk* bb_chunks[BB_CHUNKS];
-static uint32_t  bb_chunk_next  = 1; // Chunk 0 is never made, so that 0 is never a handle.
-static uint32_t  bb_chunk_spare = 0; // Numbers of freed chunks, to be used again: the first, then each in bb_chunks of the one before.
+// freed, has no list, so it finds no type.
+typedef struct bb_chunk_ref {
+	char*          base;   // Slot i is at base + i * stride.
+	const bb_list* list;   // The type of the objects, NULL for a number without a chunk.
+	bb_chunk*      chunk;
+	uint32_t       stride;
+	uint32_t       used;   // Slots that were taken at least once, from the start; for a freed number, the next freed one.
+} bb_chunk_ref;
+
+static bb_chunk_ref bb_chunks[BB_CHUNKS];
+static uint32_t     bb_chunk_next  = 1; // Chunk 0 is never made, so that 0 is never a handle.
+static uint32_t     bb_chunk_spare = 0; // Numbers of freed chunks, to be used again: the first, then each in used of the one before.
 
 // The bytes from one slot to the next: the size, in steps of 16 bytes so that the fields are aligned like a block of bb_calloc.
 // Slots that are a multiple of 1 KiB apart all land in a few sets of the cache, so such slots get a cache line more.
@@ -230,8 +239,7 @@ static uint32_t bb_chunk_number(void)
 {
 	if (bb_chunk_spare) {
 		uint32_t number = bb_chunk_spare;
-		bb_chunk_spare  = (uint32_t)(uintptr_t)bb_chunks[number];
-		bb_chunks[number] = NULL;
+		bb_chunk_spare  = bb_chunks[number].used;
 		return number;
 	}
 	if (bb_chunk_next >= BB_CHUNKS) {
@@ -270,7 +278,12 @@ static bb_chunk* bb_chunk_new(bb_type_state* state, const bb_list* list)
 	chunk->stride   = state->stride;
 	chunk->number   = bb_chunk_number();
 	chunk->capacity = capacity;
-	bb_chunks[chunk->number] = chunk;
+	bb_chunk_ref* ref = &bb_chunks[chunk->number];
+	ref->base         = base;
+	ref->list         = list;
+	ref->chunk        = chunk;
+	ref->stride       = state->stride;
+	ref->used         = 0;
 	return chunk;
 }
 
@@ -310,11 +323,11 @@ static bb_object* bb_slot_take(bb_list* list, int64_t size)
 		memset(at, 0, chunk->stride);
 	} else {
 		chunk = state->current;
-		if (!chunk || (chunk->used == chunk->capacity)) {
+		if (!chunk || (bb_chunks[chunk->number].used == chunk->capacity)) {
 			chunk          = bb_chunk_new(state, list);
 			state->current = chunk;
 		}
-		slot = chunk->used++;
+		slot = bb_chunks[chunk->number].used++;
 	}
 	chunk->live++;
 	bb_object* object = (bb_object*)(chunk->base + (size_t)slot * chunk->stride);
@@ -326,14 +339,16 @@ static bb_object* bb_slot_take(bb_list* list, int64_t size)
 static void bb_slot_release(bb_object* object)
 {
 	uint32_t       handle = object->handle;
-	bb_chunk*      chunk  = bb_chunks[handle >> BB_CHUNK_BITS];
+	bb_chunk*      chunk  = bb_chunks[handle >> BB_CHUNK_BITS].chunk;
 	bb_type_state* state  = chunk->list->state;
 	if (!--chunk->live && (chunk != state->current)) {
 		if (chunk->free_head) {
 			bb_chunk_unlink_free(state, chunk);
 		}
-		bb_chunks[chunk->number] = (bb_chunk*)(uintptr_t)bb_chunk_spare;
-		bb_chunk_spare           = chunk->number;
+		bb_chunk_ref* ref = &bb_chunks[chunk->number];
+		memset(ref, 0, sizeof(*ref));
+		ref->used      = bb_chunk_spare;
+		bb_chunk_spare = chunk->number;
 		bb_free(chunk->base);
 		bb_free(chunk);
 		return;
@@ -700,17 +715,13 @@ int32_t bb_handle(bb_object* object, const bb_list* list)
 // object that was deleted.
 bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
 {
-	uint32_t  number = (uint32_t)handle;
-	bb_chunk* chunk  = bb_chunks[number >> BB_CHUNK_BITS];
-	// A spare number holds the next spare one, a small number and never the address of a chunk, so it finds no type either.
-	if (((uintptr_t)chunk < BB_CHUNKS) || (chunk->list != list)) {
+	uint32_t            number = (uint32_t)handle;
+	const bb_chunk_ref* ref    = &bb_chunks[number >> BB_CHUNK_BITS];
+	uint32_t            slot   = number & (BB_CHUNK_SLOTS - 1);
+	if ((ref->list != list) || (slot >= ref->used)) {
 		return NULL;
 	}
-	uint32_t slot = number & (BB_CHUNK_SLOTS - 1);
-	if (slot >= chunk->used) {
-		return NULL;
-	}
-	bb_object* object = (bb_object*)(chunk->base + (size_t)slot * chunk->stride);
+	bb_object* object = (bb_object*)(ref->base + (size_t)slot * ref->stride);
 	return (object->flags & BB_OBJECT_DELETED) ? NULL : object;
 }
 
