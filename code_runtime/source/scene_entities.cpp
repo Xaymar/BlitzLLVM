@@ -1123,6 +1123,36 @@ bool bb::crossfade_of(int handle, float& value)
 
 extern "C" {
 
+// Typed handles (modern, docs/Typed-Handles.md): a modern program holds the address of the header of the handle in the slot of the
+// entity (entity_header) instead of its number. The entity commands work on numbers, so the compiler turns the handle into the
+// number with these on the way in and back on the way out. Both only calculate, the lines they read are the first one of the entity,
+// which the command reads next anyway.
+
+// The number of an entity that a command needs: a runtime error if it is Null or was freed, also in release builds.
+int32_t bb_entity_need(bb_handle_header* handle, const char* what)
+{
+	if (!handle) [[unlikely]] {
+		bb_handle_fail(handle, what, "entity");
+	}
+	char* slot = reinterpret_cast<char*>(handle) - entity_header_offset;
+	if (reinterpret_cast<entity*>(slot)->kind == entity_free) [[unlikely]] {
+		bb_handle_fail(handle, what, "entity");
+	}
+	return int32_t(size_t(slot - entity_slots.base) / entity_stride) + 1;
+}
+
+// The same for a parameter where Null means none (a parent, the world of TFormPoint), which gives 0 for it.
+int32_t bb_entity_maybe(bb_handle_header* handle, const char* what)
+{
+	return handle ? bb_entity_need(handle, what) : 0;
+}
+
+// The handle of the entity that a command gave back, Null for 0 (or none).
+bb_handle_header* bb_entity_handle(int32_t number)
+{
+	return get_entity_raw(number) ? entity_header(uint32_t(number) - 1) : nullptr;
+}
+
 // Called at the start of a program that was built with entity-overrides, see bb::entity_overrides.
 void bb_set_entity_overrides(int32_t on)
 {
