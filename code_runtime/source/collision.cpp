@@ -1552,7 +1552,14 @@ static contact const& contact_at(int32_t handle, int32_t index)
 	return contact_lists[uint32_t(handle) - 1].contacts[uint32_t(index) - 1];
 }
 
-BB_ENTITY_COMMAND(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) { return contact_at(handle, index).entity; }
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) { return contact_at(handle, index).entity; }
+
+extern "C" bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index)
+{
+	bb::entity* e = bb::scene::need_p(typed, "CollisionEntity");
+	return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
+}
+
 BB_ENTITY_COMMAND(float, bb_collision_x, "CollisionX", (int32_t index), (index)) { return contact_at(handle, index).point.x; }
 BB_ENTITY_COMMAND(float, bb_collision_y, "CollisionY", (int32_t index), (index)) { return contact_at(handle, index).point.y; }
 BB_ENTITY_COMMAND(float, bb_collision_z, "CollisionZ", (int32_t index), (index)) { return contact_at(handle, index).point.z; }
@@ -1573,7 +1580,7 @@ BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t in
 BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) { return contact_at(handle, index).triangle; }
 
 // The entity of the given type that this one collided with, or 0.
-BB_ENTITY_COMMAND(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type))
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type))
 {
 	if (handle > int32_t(contact_lists.size)) {
 		return 0;
@@ -1587,5 +1594,12 @@ BB_ENTITY_COMMAND(int32_t, bb_entity_collided, "EntityCollided", (int32_t type),
 	}
 	return 0;
 }
+
+extern "C" bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type)
+{
+	bb::entity* e = bb::scene::need_p(typed, "EntityCollided");
+	return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
+}
+
 
 }

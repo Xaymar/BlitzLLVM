@@ -213,7 +213,7 @@ vector3 bb::euler_from_matrix(matrix4x4 const& m)
 extern "C" {
 
 // How far entity would have to turn to look at the target.
-BB_ENTITY_COMMAND(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target))
+BB_ENTITY_COMMAND_NUMBER(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target))
 {
 	need(target, "DeltaYaw");
 	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
@@ -221,7 +221,14 @@ BB_ENTITY_COMMAND(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target))
 	return wrap_angle(deg(atan2f(me[12] - to[12], to[14] - me[14])) - angles[1]);
 }
 
-BB_ENTITY_COMMAND(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target))
+extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target)
+{
+	bb::entity* e = bb::scene::need_p(typed, "DeltaYaw");
+	return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
+}
+
+
+BB_ENTITY_COMMAND_NUMBER(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target))
 {
 	need(target, "DeltaPitch");
 	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
@@ -233,6 +240,13 @@ BB_ENTITY_COMMAND(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target
 	}
 	return wrap_angle(deg(asinf(-d.y / len)) - angles.x);
 }
+
+extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target)
+{
+	bb::entity* e = bb::scene::need_p(typed, "DeltaPitch");
+	return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
+}
+
 
 void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination)
 {

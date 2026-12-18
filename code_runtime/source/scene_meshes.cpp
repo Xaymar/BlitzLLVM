@@ -851,7 +851,7 @@ void bb_add_mesh(int32_t source, int32_t destination)
 }
 
 // A mesh of its own that looks the same, without anything else the entity has.
-BB_ENTITY_COMMAND_KIND(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
+BB_ENTITY_COMMAND_KIND_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
 {
 	const int32_t mesh = handle;
 	entity* from = e;
@@ -859,6 +859,13 @@ BB_ENTITY_COMMAND_KIND(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent)
 	add_surfaces(copy, *from);
 	return copy;
 }
+
+extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent)
+{
+	bb::entity* e = bb::scene::need_kind_p(typed, MESH, "CopyMesh");
+	return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
+}
+
 
 // Scales and moves the mesh until its box is the one that was given.
 BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform))

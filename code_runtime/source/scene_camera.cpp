@@ -90,10 +90,17 @@ void bb_set_camera_view_of(int32_t handle, int32_t primary)
 	e->cam->cam_view_of = (primary == handle) ? 0 : primary;
 }
 
-BB_ENTITY_COMMAND_KIND(int32_t, bb_get_camera_view_of, "GetCameraViewOf", CAMERA, (), ())
+BB_ENTITY_COMMAND_KIND_NUMBER(int32_t, bb_get_camera_view_of, "GetCameraViewOf", CAMERA, (), ())
 {
 	return e->cam->cam_view_of;
 }
+
+extern "C" bb_handle_header* bb_get_camera_view_of_p(bb_handle_header* typed)
+{
+	bb::entity* e = bb::scene::need_kind_p(typed, CAMERA, "GetCameraViewOf");
+	return bb_entity_handle(bb_get_camera_view_of_of(e, e->self));
+}
+
 
 // Lights
 BB_ENTITY_COMMAND_KIND(void, bb_light_color, "LightColor", LIGHT, (float r, float g, float b), (r, g, b))

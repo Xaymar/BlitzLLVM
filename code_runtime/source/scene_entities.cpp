@@ -1238,7 +1238,7 @@ BB_ENTITY_COMMAND(void, bb_free_entity, "FreeEntity", (), ())
 	bb_collect_textures();
 }
 
-BB_ENTITY_COMMAND(void, bb_entity_parent, "EntityParent", (int32_t parent, int32_t global), (parent, global))
+BB_ENTITY_COMMAND_NUMBER(void, bb_entity_parent, "EntityParent", (int32_t parent, int32_t global), (parent, global))
 {
 	if (parent) {
 		need(parent, "EntityParent");
@@ -1279,6 +1279,13 @@ BB_ENTITY_COMMAND(void, bb_entity_parent, "EntityParent", (int32_t parent, int32
 		bb_scale_entity(handle, world_scale[0], world_scale[1], world_scale[2], 1);
 	}
 }
+
+extern "C" void bb_entity_parent_p(bb_handle_header* typed, bb_handle_header* parent, int32_t global)
+{
+	bb::entity* e = bb::scene::need_p(typed, "EntityParent");
+	bb_entity_parent_of(e, e->self, bb_entity_maybe(parent, "EntityParent"), global);
+}
+
 
 BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 {
@@ -1487,7 +1494,7 @@ BB_ENTITY_COMMAND_PAIR(float, bb_entity_distance, "EntityDistance", (), ())
 	return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
-BB_ENTITY_COMMAND(void, bb_point_entity, "PointEntity", (int32_t target, float roll), (target, roll))
+BB_ENTITY_COMMAND_NUMBER(void, bb_point_entity, "PointEntity", (int32_t target, float roll), (target, roll))
 {
 	need(target, "PointEntity");
 	matrix4x4 me = world_matrix(handle), mt = world_matrix(target);
@@ -1500,6 +1507,13 @@ BB_ENTITY_COMMAND(void, bb_point_entity, "PointEntity", (int32_t target, float r
 	(void)e;
 	bb_rotate_entity(handle, pitch, yaw, roll, 1);
 }
+
+extern "C" void bb_point_entity_p(bb_handle_header* typed, bb_handle_header* target, float roll)
+{
+	bb::entity* e = bb::scene::need_p(typed, "PointEntity");
+	bb_point_entity_of(e, e->self, bb_entity_need(target, "PointEntity"), roll);
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////
 // Names, copies, and appearance
@@ -1536,7 +1550,7 @@ int32_t bb_find_child(int32_t parent, const char* name)
 	return 0;
 }
 
-BB_ENTITY_COMMAND(int32_t, bb_copy_entity, "CopyEntity", (int32_t parent), (parent))
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_copy_entity, "CopyEntity", (int32_t parent), (parent))
 {
 	if (parent) {
 		need(parent, "CopyEntity");
@@ -1545,6 +1559,13 @@ BB_ENTITY_COMMAND(int32_t, bb_copy_entity, "CopyEntity", (int32_t parent), (pare
 	copy_now.clear();
 	return copy_entity(handle, parent);
 }
+
+extern "C" bb_handle_header* bb_copy_entity_p(bb_handle_header* typed, bb_handle_header* parent)
+{
+	bb::entity* e = bb::scene::need_p(typed, "CopyEntity");
+	return bb_entity_handle(bb_copy_entity_of(e, e->self, bb_entity_maybe(parent, "CopyEntity")));
+}
+
 
 BB_ENTITY_COMMAND(void, bb_entity_order, "EntityOrder", (int32_t order), (order))
 {
