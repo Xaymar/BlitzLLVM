@@ -1477,10 +1477,9 @@ BB_ENTITY_COMMAND(void, bb_entity_texture, "EntityTexture", (int32_t texture, in
 	}
 }
 
-float bb_entity_distance(int32_t a, int32_t b)
+BB_ENTITY_COMMAND_PAIR(float, bb_entity_distance, "EntityDistance", (), ())
 {
-	need(a, "EntityDistance");
-	need(b, "EntityDistance");
+	const int32_t a = handle, b = other_handle;
 	matrix4x4        scratch_a, scratch_b;
 	matrix4x4 const& ma = world_matrix_of(a, scratch_a);
 	matrix4x4 const& mb = world_matrix_of(b, scratch_b);
