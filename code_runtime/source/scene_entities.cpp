@@ -254,6 +254,8 @@ namespace bb::scene {
 		slots_committed += slots_per_commit;
 	}
 
+	static void entity_handle_release(bb_handle_header* header);
+
 	// A new slot at the end, for add_entity, which makes the entity in it right away. The arrays of the slot start as they are for
 	// a new entity.
 	static void add_slot()
@@ -268,11 +270,27 @@ namespace bb::scene {
 		if (entity_slots.count >= slots_committed) {
 			commit_slots();
 		}
+		// The header of the handle of the slot (see entity_header_offset) stays with the slot: only its holders change.
+		bb_handle_header* header = entity_header(uint32_t(entity_slots.count));
+		header->release  = entity_handle_release;
+		header->kind     = "entity";
+		header->reserved = int32_t(entity_slots.count) + 1;
+		header->flags    = 0;
 		entity_slots.count++;
 		entity_kinds.push(0);
 		entity_links.push(1);
 		cull_records.push(cull_record{});
 		transforms.push(transform_cache{});
+	}
+
+	// The last holder of the handle of a freed entity let go (or nothing held it when it was freed): the slot can take a new entity.
+	static void entity_handle_release(bb_handle_header* header)
+	{
+		header->flags        = 0;
+		const uint32_t index = uint32_t(header->reserved) - 1;
+		if (index < first_free) {
+			first_free = index;
+		}
 	}
 
 	int add_entity(int kind, int parent)
@@ -282,7 +300,9 @@ namespace bb::scene {
 		}
 		// Every slot below first_free is taken, so a program that makes a million entities does not walk over them all each time.
 		uint32_t index = first_free;
-		while ((index < entity_slots.count) && entity_kinds[index]) {
+		// A slot whose entity was freed while a modern program still holds its handle stays out of use until the last holder lets go
+		// (entity_handle_release): the handle has to keep telling that its entity was freed, not become a new one.
+		while ((index < entity_slots.count) && (entity_kinds[index] || entity_header(index)->flags)) {
 			index++;
 		}
 		if (index == entity_slots.count) {
@@ -446,9 +466,8 @@ namespace bb::scene {
 		entity_kinds[uint32_t(handle) - 1] = 0;
 		entity_links[uint32_t(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
 		cull_records[uint32_t(handle) - 1].epoch = 0;
-		if (uint32_t(handle) - 1 < first_free) {
-			first_free = uint32_t(handle) - 1;
-		}
+		// The handle that a modern program may hold is freed too: the slot is free again now, or when the last holder lets go.
+		bb_handle_free(entity_header(uint32_t(handle) - 1));
 	}
 	float clamp255(float v)
 	{

@@ -18,6 +18,7 @@
 #include <type_traits>
 #include "memory.h"
 #include "half.h"
+#include "handles.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -697,8 +698,13 @@ namespace bb {
 	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
 	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
 	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the kind entity_free.
+	// Behind the entity the slot has the header of the handle that modern programs hold (typed handles, handles.h): its address is
+	// the handle, and it counts the variables that hold it, so that a freed slot is not given to a new entity while one still does.
+	// Commands find the entity from it by a constant offset, and only read the header when a holder changes or the entity is freed,
+	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.
+	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
 	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
-	constexpr size_t entity_stride = (sizeof(entity) + 63) & ~size_t(63);
+	constexpr size_t entity_stride = (entity_header_offset + sizeof(bb_handle_header) + 63) & ~size_t(63);
 	constexpr int    entity_free   = -1;
 	// An entity is never destroyed: freeing it only sets its kind, and a new entity is made over it. So nothing may be left for a
 	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
@@ -714,6 +720,12 @@ namespace bb {
 	inline entity* entity_slot(uint32_t index)
 	{
 		return reinterpret_cast<entity*>(entity_slots.base + size_t(index) * entity_stride);
+	}
+
+	/** The header of the handle of the slot of handle index + 1, which a modern program holds (see entity_header_offset). */
+	inline bb_handle_header* entity_header(uint32_t index)
+	{
+		return reinterpret_cast<bb_handle_header*>(entity_slots.base + size_t(index) * entity_stride + entity_header_offset);
 	}
 
 	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
