@@ -237,9 +237,9 @@ void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight
 
 // CaptureRestPose mesh: where the bones and the vertices of a mesh of CreateAnimMesh are now is where animating moves them from, with the
 // weights that VertexWeight gave. What changes after this (VertexCoords, VertexWeight, moving bones, new bones) counts from the next call.
-void bb_capture_rest_pose(int32_t mesh)
+BB_ENTITY_COMMAND(void, bb_capture_rest_pose, "CaptureRestPose", (), ())
 {
-	entity* e = need(mesh, "CaptureRestPose");
+	const int32_t mesh = handle;
 	if (!(e->skeleton & skeleton_mesh)) {
 		anim::fail("CaptureRestPose: the entity is not a mesh of CreateAnimMesh.");
 	}

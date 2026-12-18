@@ -45,22 +45,20 @@ int32_t bb_create_sprite(int32_t parent)
 	return mesh;
 }
 
-void bb_scale_sprite(int32_t handle, float x, float y)
+BB_ENTITY_COMMAND_KIND(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
 {
-	entity* e = need_kind(handle, MESH, "ScaleSprite");
 	e->sprite_scale[0] = x;
 	e->sprite_scale[1] = y;
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 
-void bb_rotate_sprite(int32_t handle, float angle)
+BB_ENTITY_COMMAND_KIND(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
 {
-	need_kind(handle, MESH, "RotateSprite")->sprite_angle = angle;
+	e->sprite_angle = angle;
 }
 
-void bb_sprite_view_mode(int32_t handle, int32_t mode)
+BB_ENTITY_COMMAND_KIND(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
 {
-	entity* e = need_kind(handle, MESH, "SpriteViewMode");
 	if (e->sprite_mode) {
 		e->sprite_mode = (mode < 1 || mode > 4) ? 2 : mode; // Any other number turns it neither way, which is fixed.
 	}
@@ -68,9 +66,8 @@ void bb_sprite_view_mode(int32_t handle, int32_t mode)
 
 // Not in the original: a blended sprite fades out (EntityDepthFade does the same for any entity) over this distance (in world units, the depth between it and what is
 // behind it) where it gets close to something solid, which is what soft particles are. 0 or less turns it off.
-void bb_sprite_depth_fade(int32_t handle, float distance)
+BB_ENTITY_COMMAND_KIND(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance))
 {
-	entity* e = need_kind(handle, MESH, "SpriteDepthFade");
 	if (!e->sprite_mode) {
 		bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
 	}
@@ -97,9 +94,8 @@ int32_t bb_create_plane(int32_t divisions, int32_t parent)
 }
 
 // Where a sprite is held, in half the size of it: the middle is 0, 0. It turns and scales around there.
-void bb_handle_sprite(int32_t handle, float x, float y)
+BB_ENTITY_COMMAND_KIND(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y))
 {
-	entity* e = need_kind(handle, MESH, "HandleSprite");
 	if (!e->sprite_mode) {
 		bb_runtime_error("HandleSprite: the entity is not a sprite.");
 	}
