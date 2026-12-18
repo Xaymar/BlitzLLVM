@@ -1539,13 +1539,16 @@ namespace bb::gfx {
 		enabled.multiViewport = g.can_view_viewports ? VK_TRUE : VK_FALSE;
 
 		// The stages that have subgroups with vote and ballot (Vulkan only asks for them in compute; llvmpipe has none in vertex shaders).
+		// A CPU device (lavapipe) gets none: its lanes share the CPU's caches, so the second copy of the shader only costs time
+		// (the 3D tests ran two to three times slower on lavapipe 26 with it).
 		{
 			VkPhysicalDeviceSubgroupProperties subgroups = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES };
 			VkPhysicalDeviceProperties2        query2    = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2 };
 			query2.pNext = &subgroups;
 			vkGetPhysicalDeviceProperties2(vkd.physical, &query2);
 			const VkSubgroupFeatureFlags operations = VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT;
-			vulkan::shader_subgroups = ((subgroups.supportedOperations & operations) == operations) ? subgroups.supportedStages : 0;
+			const bool                   cpu        = query2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+			vulkan::shader_subgroups = (!cpu && (subgroups.supportedOperations & operations) == operations) ? subgroups.supportedStages : 0;
 		}
 
 		// Timeline semaphores (every Vulkan 1.2 device has them): the handover of a picture to the thread of a window signals one.
