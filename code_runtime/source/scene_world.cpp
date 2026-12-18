@@ -73,20 +73,36 @@ int32_t bb_get_parent(int32_t handle)
 	return need(handle, "GetParent")->parent;
 }
 
+// What EntityClass says about an entity.
+static const char* class_of(entity const& e)
+{
+	if (e.cls) {
+		return e.cls;
+	} else if (e.kind == LIGHT) {
+		return "Light";
+	} else if (e.kind == CAMERA) {
+		return "Camera";
+	} else if (e.kind == MESH) {
+		return e.terrain ? "Terrain" : (e.sprite_mode ? "Sprite" : "Mesh");
+	}
+	return "Pivot";
+}
+
 const char* bb_entity_class(int32_t handle)
 {
-	entity*     e    = need(handle, "EntityClass");
-	const char* name = "Pivot";
-	if (e->cls) {
-		name = e->cls;
-	} else if (e->kind == LIGHT) {
-		name = "Light";
-	} else if (e->kind == CAMERA) {
-		name = "Camera";
-	} else if (e->kind == MESH) {
-		name = e->terrain ? "Terrain" : (e->sprite_mode ? "Sprite" : "Mesh");
-	}
+	const char* name = class_of(*need(handle, "EntityClass"));
 	return bb_copy(name, strlen(name));
+}
+
+// The checked conversion of typed handles (modern), such as MeshEntity(e): the handle if the entity is of the class `cls` (what
+// EntityClass says, "Mesh"), else Null. Null stays Null, a freed entity is a runtime error.
+bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const char* what)
+{
+	if (!handle) {
+		return nullptr;
+	}
+	entity* e = get_entity(bb_entity_need(handle, what));
+	return (strcmp(class_of(*e), cls) == 0) ? handle : nullptr;
 }
 
 int32_t bb_get_entity_type(int32_t handle)
