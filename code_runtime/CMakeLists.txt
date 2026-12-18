@@ -168,6 +168,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics_clipboard.cpp"
 	"source/scene_entities.cpp"
 	"source/scene_math.cpp"
+	"source/scene_entity_entries.cpp"
 	"source/scene_world.cpp"
 	"source/scene_grid.cpp"
 	"source/scene_meshes.cpp"
