@@ -125,9 +125,8 @@ using namespace bb::collision;
 
 extern "C" {
 
-void bb_entity_pick_mode(int32_t handle, int32_t mode, int32_t obscurer)
+BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer))
 {
-	entity* e = need(handle, "EntityPickMode");
 	if ((mode < 0) || (mode > 3)) {
 		fail("EntityPickMode: the mode has to be between 0 and 3.");
 	}
@@ -147,19 +146,24 @@ int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, fl
 }
 
 // Looks along the Z axis of the entity, as far as the range.
-int32_t bb_entity_pick(int32_t handle, float range)
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range))
 {
-	need(handle, "EntityPick");
 	matrix4x4 m = world_matrix(handle);
 	vector3 forward = { m[8], m[9], m[10] }; // Not made one long, so a scaled entity looks further.
 	return set_pick(find_pick({ m[12], m[13], m[14] }, forward * range, 0, handle, 0, false));
 }
 
-// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
-int32_t bb_entity_visible(int32_t source, int32_t destination)
+extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range)
 {
-	need(source, "EntityVisible");
-	need(destination, "EntityVisible");
+	bb::entity* e = bb::scene::need_p(typed, "EntityPick");
+	return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
+}
+
+
+// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
+BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ())
+{
+	const int32_t source = handle, destination = other_handle;
 	matrix4x4 a = world_matrix(source), b = world_matrix(destination);
 	vector3 from = { a[12], a[13], a[14] }, to = { b[12], b[13], b[14] };
 	pick p    = find_pick(from, to - from, 0, source, destination, true);

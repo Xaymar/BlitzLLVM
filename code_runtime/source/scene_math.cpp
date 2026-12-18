@@ -213,18 +213,23 @@ vector3 bb::euler_from_matrix(matrix4x4 const& m)
 extern "C" {
 
 // How far entity would have to turn to look at the target.
-float bb_delta_yaw(int32_t handle, int32_t target)
+BB_ENTITY_COMMAND_NUMBER(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target))
 {
-	need(handle, "DeltaYaw");
 	need(target, "DeltaYaw");
 	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
 	vector3   angles = euler_from_matrix(me);
 	return wrap_angle(deg(atan2f(me[12] - to[12], to[14] - me[14])) - angles[1]);
 }
 
-float bb_delta_pitch(int32_t handle, int32_t target)
+extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target)
 {
-	need(handle, "DeltaPitch");
+	bb::entity* e = bb::scene::need_p(typed, "DeltaYaw");
+	return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
+}
+
+
+BB_ENTITY_COMMAND_NUMBER(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target))
+{
 	need(target, "DeltaPitch");
 	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
 	vector3   angles = euler_from_matrix(me);
@@ -235,6 +240,13 @@ float bb_delta_pitch(int32_t handle, int32_t target)
 	}
 	return wrap_angle(deg(asinf(-d.y / len)) - angles.x);
 }
+
+extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target)
+{
+	bb::entity* e = bb::scene::need_p(typed, "DeltaPitch");
+	return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
+}
+
 
 void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination)
 {
@@ -301,9 +313,8 @@ float bb_vector_pitch(float x, float y, float z)
 
 // Turns an entity, the shortest way, until the axis (1 for x, 2 for y, 3 for z) of it points the way of the vector. A
 // rate below 1 only goes part of the way.
-void bb_align_to_vector(int32_t handle, float nx, float ny, float nz, int32_t axis, float rate)
+BB_ENTITY_COMMAND(void, bb_align_to_vector, "AlignToVector", (float nx, float ny, float nz, int32_t axis, float rate), (nx, ny, nz, axis, rate))
 {
-	need(handle, "AlignToVector");
 	float length = sqrtf(nx * nx + ny * ny + nz * nz);
 	if (length <= 1e-6f) {
 		return;

@@ -187,6 +187,30 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 	};
 
+	if (auto handle = typed_handles ? blitz::types::handle_name(key) : std::string(); !handle.empty()) {
+		// The checked conversion of typed handles (modern): MeshEntity(e) gives e as a MeshEntity, or Null if it is no mesh. The one
+		// way down the tree of handle types, decided at run time where what the entity is was only known then (LoadAnimMesh, GetChild).
+		need(1, 1);
+		auto parent  = blitz::types::handle_parent(handle);
+		auto numbers = blitz::types::handle_numbers(handle);
+		if (parent.empty() || numbers.empty() || (parent.find(',') != std::string::npos)) {
+			throw err(node->where, "There is no conversion to " + blitz::types::a_handle(handle) + ": only the kinds of entities can be checked for (MeshEntity(e), CameraEntity(e), ...).");
+		}
+		auto given = gen(node->arguments[0].get());
+		if ((given.type != type::HANDLE) || !blitz::types::handles_related(handle, given.sname)) {
+			throw err(node->arguments[0]->where, "'" + handle + "' converts " + blitz::types::a_handle(parent) + ", not " + describe_type(given.type, given.sname) + ".");
+		}
+		if (blitz::types::handle_accepts(handle, given.sname)) {
+			given.sname = lower(handle); // Already one: nothing to check.
+			return given;
+		}
+		// The class that EntityClass says for the kind: the name without "Entity" behind it (MeshEntity is a "Mesh").
+		auto cls            = handle.substr(0, handle.size() - parent.size());
+		auto convert_symbol = "bb_" + numbers + "_as";
+		auto made = call_runtime(convert_symbol.c_str(), type::HANDLE, { given, { string_constant(cls), type::STRUCT }, { string_constant(handle), type::STRUCT } });
+		made.sname = lower(handle);
+		return made;
+	}
 	if (key == "handle") {
 		need(1, 1);
 		auto object = gen(node->arguments[0].get());
@@ -372,15 +396,30 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 		given[idx + offset] = true;
 	}
-	// With typed handles the parameters and results that are handles have their handle types (typed-handles).
-	auto handle_of = [&](int index) { return typed_handles ? lower(builtin_handle(entry, index)) : std::string(); };
+	// With typed handles the parameters and results that are handles have their handle types (typed-handles). A '?' behind the type
+	// in builtins.inc says that the command takes Null (0) there although the parameter has to be given (EntityParent).
+	auto handle_of = [&](int index) {
+		if (!typed_handles) {
+			return std::string();
+		}
+		auto name = lower(builtin_handle(entry, index));
+		if (!name.empty() && (name.back() == '?')) {
+			name.pop_back();
+		}
+		return name;
+	};
+	auto nullable = [&](size_t index) {
+		auto name = builtin_handle(entry, int(index));
+		return (index >= size_t(entry->required)) || (!name.empty() && (name.back() == '?'));
+	};
 	for (size_t idx = 0; idx < total; idx++) {
 		if (!given[idx]) {
 			auto want = builtin_type(entry->params[idx]);
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{ "null", type::STRUCT };
 			} else if (auto handle = handle_of(int(idx)); !handle.empty()) {
-				operands[idx].v = value{ "null", type::HANDLE, handle }; // Null, where the number commands take 0.
+				// Null, where the number commands take 0.
+				operands[idx].v = value{ "null", type::HANDLE, handle.substr(0, handle.find('/')) };
 			} else {
 				operands[idx].v = (want == type::STRING) ? zero(want) : constant(want, entry->defaults[idx]);
 			}
@@ -406,7 +445,19 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		if (auto handle = handle_of(int(idx + offset)); !handle.empty()) {
 			auto const& v       = operands[idx + offset].v;
 			bool        is_null = (v.type == type::STRUCT) && v.sname.empty() && (v.repr == "null");
-			if (!is_null && ((v.type != type::HANDLE) || !blitz::types::handle_accepts(handle, v.sname))) {
+			// A parameter can take one of several types, separated by '/' (CountSurfaces takes a MeshEntity or a BSPEntity).
+			std::vector<std::string> accepted;
+			for (size_t start = 0; start <= handle.size();) {
+				auto end = handle.find('/', start);
+				accepted.push_back(handle.substr(start, (end == std::string::npos) ? std::string::npos : end - start));
+				start = (end == std::string::npos) ? handle.size() + 1 : end + 1;
+			}
+			bool fits = (v.type == type::HANDLE) && std::any_of(accepted.begin(), accepted.end(), [&](std::string const& a) { return blitz::types::handle_accepts(a, v.sname); });
+			if (!is_null && !fits) {
+				std::string wanted;
+				for (size_t a = 0; a < accepted.size(); a++) {
+					wanted += (a ? " or " : "") + blitz::types::a_handle(accepted[a]);
+				}
 				std::string names = entry->names, name;
 				for (size_t field = 0, start = 0; start <= names.size(); field++) {
 					auto end = names.find(',', start);
@@ -420,9 +471,9 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 					start = end + 1;
 				}
 				throw err(node->arguments[idx]->where, "The " + (name.empty() ? "parameter " + std::to_string(idx + offset + 1) : "'" + name + "'") + " of '" + entry->name + "' has to be " +
-				                                           blitz::types::a_handle(handle) + ", not " + describe_type(v.type, v.sname) + " (typed-handles, part of modern).");
+				                                           wanted + ", not " + describe_type(v.type, v.sname) + " (typed-handles, part of modern).");
 			}
-			values[idx + offset] = convert(v, type::HANDLE, node->arguments[idx]->where, false, handle);
+			values[idx + offset] = convert(v, type::HANDLE, node->arguments[idx]->where, false, is_null ? accepted.front() : v.sname);
 			continue;
 		}
 		// Anything can be turned into a string without it being surprising, so only warn for the other direction.
@@ -444,37 +495,47 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			values[idx] = operands[idx].v;
 		}
 	}
+	// With typed handles the commands that take or give handles have their own entry points, which take and give the handles
+	// themselves: the name with _p behind it (see handles.h of the runtime, and BB_ENTITY_COMMAND for the entities).
+	bool pointers = false;
+	for (int idx = -1; typed_handles && entry->handles && (idx < int(total)); idx++) {
+		pointers |= !handle_of(idx).empty();
+	}
+	std::string symbol  = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
 	auto ret_shape = builtin_shape(entry->ret);
 	if (!ret_shape.empty()) {
 		// The runtime writes the vector or matrix into a temporary, whose address it gets first.
 		auto result = aggregate_temp(builtin_type(entry->ret), ret_shape);
 		values.insert(values.begin(), value{ result, type::STRUCT });
-		call_runtime(entry->symbol, type::UNKNOWN, values);
+		call_runtime(symbol.c_str(), type::UNKNOWN, values);
 		value made{ result, builtin_type(entry->ret) };
 		made.shape = ret_shape;
 		made.need  = chain;
 		return made;
 	}
-	// With typed handles the commands that take or give handles have their own entry points, which take and give the runtime's
-	// objects themselves: the name with _p behind it (see handles.h of the runtime).
-	std::string symbol  = (typed_handles && entry->handles) ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
-	bool        inlined = false;
-	auto        fast    = inline_builtin(symbol.c_str(), values, inlined);
 	auto        result  = handle_of(-1);
+	if (!result.empty() && (key == "copyentity") && (operands[0].v.type == type::HANDLE)) {
+		result = operands[0].v.sname; // The copy has the type of what is copied (a MeshEntity gives a MeshEntity).
+	}
+	auto as_handle = [&](value v) {
+		v.type  = type::HANDLE;
+		v.sname = result;
+		return v;
+	};
+	bool inlined = false;
+	auto fast    = inline_builtin(symbol.c_str(), values, inlined);
 	if (inlined) {
-		fast.need = chain;
 		if (!result.empty()) {
-			fast.type  = type::HANDLE;
-			fast.sname = result;
+			fast = as_handle(fast);
 		}
+		fast.need = chain;
 		return fast;
 	}
 	auto called = call_runtime(symbol.c_str(), result.empty() ? builtin_type(entry->ret) : type::HANDLE, values);
-	called.need = chain;
 	if (!result.empty()) {
-		called.type  = type::HANDLE;
-		called.sname = result;
+		called = as_handle(called);
 	}
+	called.need = chain;
 	return called;
 }
 

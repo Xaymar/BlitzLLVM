@@ -61,9 +61,9 @@ Global loaded_img:Int32 = LoadImage("suite_tmp_lost.bmp")
 Local gone:Int32 = CreateTexture(4, 4, 1)
 FreeTexture gone
 
-Global camera:Int32 = CreateCamera()
+Global camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Global cube:Int32 = CreateCube()
+Global cube:Entity = CreateCube()
 EntityFX cube, 1
 PositionEntity cube, 0, 0, 3
 

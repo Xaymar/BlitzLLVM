@@ -21,10 +21,10 @@ SetBuffer BackBuffer()
 Dim plain:Int32(SIZE * SIZE - 1)
 Global changed:Int32, biggest:Int32, total_change:Int32, far_changed:Int32
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 
-Local m:Int32 = CreateMesh()
+Local m:MeshEntity = CreateMesh()
 Local s:Int32 = CreateSurface(m)
 Local a:Int32 = AddVertex(s, -48, -8.1, 10)
 Local b:Int32 = AddVertex(s, 48, 11.7, 10)

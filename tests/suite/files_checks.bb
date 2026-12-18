@@ -219,9 +219,9 @@ Function Test_case:Void()
 	Check "WriteFile finds the file", FileSize(name), 8
 
 	; Models, in another case and with backslashes.
-	Local mesh:Int32 = LoadMesh("MODELS\QUAD.3DS")
-	CheckTrue "LoadMesh in another case", mesh <> 0
-	Check "LoadMesh of what is not there in any case", LoadMesh("models/nothing.3ds"), 0
+	Local mesh:MeshEntity = LoadMesh("MODELS\QUAD.3DS")
+	CheckTrue "LoadMesh in another case", mesh <> Null
+	CheckTrue "LoadMesh of what is not there in any case", LoadMesh("models/nothing.3ds") = Null
 
 	DeleteFile name
 	DeleteDir folder + "/Inner"
@@ -1038,9 +1038,9 @@ Function Test_limits:Void()
 	file = WriteFile(name)
 	WriteLine file, "this is not a model"
 	CloseFile file
-	Check "LoadMesh of a file that is not a model", LoadMesh(name), 0
-	Check "LoadAnimMesh of a file that is not a model", LoadAnimMesh(name), 0
-	Check "LoadMesh of a folder", LoadMesh(folder), 0
+	CheckTrue "LoadMesh of a file that is not a model", LoadMesh(name) = Null
+	CheckTrue "LoadAnimMesh of a file that is not a model", LoadAnimMesh(name) = Null
+	CheckTrue "LoadMesh of a folder", LoadMesh(folder) = Null
 
 	DeleteFile name
 End Function

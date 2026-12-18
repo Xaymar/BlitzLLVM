@@ -8,7 +8,7 @@ Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
 
-Local mesh:Int32 = CreateMesh()
+Local mesh:MeshEntity = CreateMesh()
 Local s:Int32 = CreateSurface(mesh)
 Local v0:Int32 = AddVertex(s, 0, 0, 0)
 Local v1:Int32 = AddVertex(s, 1, 0, 0)
@@ -30,14 +30,14 @@ Check "FlipMesh turns them", VertexNY(s, v0), -1
 Check "FlipMesh keeps the ends", LineVertex(s, 0, 0), v0
 
 ; Copies keep the lines, and AddMesh puts them on a surface of their own next to the triangles.
-Local copy:Int32 = CopyMesh(mesh)
+Local copy:MeshEntity = CopyMesh(mesh)
 Check "CopyMesh keeps the lines", CountLines(GetSurface(copy, 1)), 2
-Local both:Int32 = CreateCube()
+Local both:MeshEntity = CreateCube()
 AddMesh mesh, both
 Check "AddMesh puts the lines on a surface of their own", CountSurfaces(both), 2
 Check "The cube's triangles stay", CountTriangles(GetSurface(both, 1)), 12
 Check "The added lines", CountLines(GetSurface(both, 2)), 2
-Local entity_copy:Int32 = CopyEntity(mesh)
+Local entity_copy:MeshEntity = CopyEntity(mesh)
 Check "CopyEntity shares the lines", CountLines(GetSurface(entity_copy, 1)), 2
 
 ; ClearSurface of the triangles clears the lines, and the surface can take triangles then.
@@ -47,16 +47,16 @@ Check "Triangles after the lines", AddTriangle(s, v0, v1, v2), 0
 Check "A triangle surface has no lines", CountLines(s), 0
 
 ; Picks go through lines.
-Local pick:Int32 = CreateMesh()
+Local pick:MeshEntity = CreateMesh()
 Local ps:Int32 = CreateSurface(pick)
 AddVertex ps, -5, 0, 5 : AddVertex ps, 5, 0, 5
 AddLine ps, 0, 1
 EntityPickMode pick, 2
-Check "LinePick ignores lines", LinePick(0, 0, 0, 0, 0, 10), 0
+CheckTrue "LinePick ignores lines", LinePick(0, 0, 0, 0, 0, 10) = Null
 
 ; glTF: a line loop of three becomes three lines, LINES with indices two, and the triangle of the same material a surface of its own.
-Local wires:Int32 = LoadMesh("models/gltf_lines.gltf")
-CheckTrue "LoadMesh of glTF lines", wires <> 0
+Local wires:MeshEntity = LoadMesh("models/gltf_lines.gltf")
+CheckTrue "LoadMesh of glTF lines", wires <> Null
 Local lines:Int32 = 0
 Local triangles:Int32 = 0
 Local i:Int32

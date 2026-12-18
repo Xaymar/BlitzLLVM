@@ -26,15 +26,14 @@ void bb_clear_textures(void);
 void bb_clear_collisions(void);
 void bb_reset_loader_matrix(void);
 
-int32_t bb_count_children(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_count_children, "CountChildren", (), ())
 {
-	return need(handle, "CountChildren")->children;
+	return e->children;
 }
 
 // The children are numbered from 1, in the order they became children.
-int32_t bb_get_child(int32_t handle, int32_t index)
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
 {
-	entity* e = need(handle, "GetChild");
 	if ((index < 1) || (index > e->children)) {
 		return 0;
 	}
@@ -68,36 +67,65 @@ int32_t bb_get_child(int32_t handle, int32_t index)
 	return at;
 }
 
-int32_t bb_get_parent(int32_t handle)
+extern "C" bb_handle_header* bb_get_child_p(bb_handle_header* typed, int32_t index)
 {
-	return need(handle, "GetParent")->parent;
+	bb::entity* e = bb::scene::need_p(typed, "GetChild");
+	return bb_entity_handle(bb_get_child_of(e, e->self, index));
 }
 
-const char* bb_entity_class(int32_t handle)
+
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_parent, "GetParent", (), ())
 {
-	entity*     e    = need(handle, "EntityClass");
-	const char* name = "Pivot";
-	if (e->cls) {
-		name = e->cls;
-	} else if (e->kind == LIGHT) {
-		name = "Light";
-	} else if (e->kind == CAMERA) {
-		name = "Camera";
-	} else if (e->kind == MESH) {
-		name = e->terrain ? "Terrain" : (e->sprite_mode ? "Sprite" : "Mesh");
+	return e->parent;
+}
+
+extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed)
+{
+	bb::entity* e = bb::scene::need_p(typed, "GetParent");
+	return bb_entity_handle(bb_get_parent_of(e, e->self));
+}
+
+
+// What EntityClass says about an entity.
+static const char* class_of(entity const& e)
+{
+	if (e.cls) {
+		return e.cls;
+	} else if (e.kind == LIGHT) {
+		return "Light";
+	} else if (e.kind == CAMERA) {
+		return "Camera";
+	} else if (e.kind == MESH) {
+		return e.terrain ? "Terrain" : (e.sprite_mode ? "Sprite" : "Mesh");
 	}
+	return "Pivot";
+}
+
+BB_ENTITY_COMMAND(const char*, bb_entity_class, "EntityClass", (), ())
+{
+	const char* name = class_of(*e);
 	return bb_copy(name, strlen(name));
 }
 
-int32_t bb_get_entity_type(int32_t handle)
+// The checked conversion of typed handles (modern), such as MeshEntity(e): the handle if the entity is of the class `cls` (what
+// EntityClass says, "Mesh"), else Null. Null stays Null, a freed entity is a runtime error.
+bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const char* what)
 {
-	return need(handle, "GetEntityType")->coll_type;
+	if (!handle) {
+		return nullptr;
+	}
+	entity* e = get_entity(bb_entity_need(handle, what));
+	return (strcmp(class_of(*e), cls) == 0) ? handle : nullptr;
+}
+
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_type, "GetEntityType", (), ())
+{
+	return e->coll_type;
 }
 
 // An element of where the entity is in the world: rows 0 to 2 are the way its axes point, row 3 is the position.
-float bb_get_mat_element(int32_t handle, int32_t row, int32_t column)
+BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int32_t column), (row, column))
 {
-	need(handle, "GetMatElement");
 	if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
 		return 0;
 	}

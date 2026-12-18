@@ -90,6 +90,13 @@ namespace blitz {
 		/** The name of a handle type as it is written (CameraEntity) for its name in any case, empty if it isn't one. */
 		std::string handle_name(std::string const& text);
 
+		/** For a handle type whose commands the runtime keeps taking as numbers (the entities): the name of its conversions, such as
+		 * "entity" for bb_entity_need. Empty for one whose commands take the runtime's objects (_p entry points). */
+		std::string handle_numbers(std::string const& text);
+
+		/** The parents of a handle type, separated by commas: "Entity" for MeshEntity, empty for a type of its own. */
+		std::string handle_parent(std::string const& text);
+
 		/** The name of a handle type with "a" or "an" in front: "an Entity", "a Buffer". */
 		std::string a_handle(std::string const& text);
 

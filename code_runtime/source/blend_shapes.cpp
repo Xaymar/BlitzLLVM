@@ -377,14 +377,13 @@ void bb_set_blend_shape_normal(int32_t handle, int32_t shape, int32_t vertex, fl
 
 // SetBlendShapeWeight entity, name$, weight#: how much of the shape of that name every surface of the mesh mixes in. Any number: 0 is
 // none, 1 all of it, and others go below or beyond.
-void bb_set_blend_shape_weight(int32_t handle, const char* name, float weight)
+BB_ENTITY_COMMAND(void, bb_set_blend_shape_weight, "SetBlendShapeWeight", (const char* name, float weight), (name, weight))
 {
-	blend_set_weight(*need(handle, "SetBlendShapeWeight"), name ? name : "", weight);
+	blend_set_weight(*e, name ? name : "", weight);
 }
 
-float bb_get_blend_shape_weight(int32_t handle, const char* name)
+BB_ENTITY_COMMAND(float, bb_get_blend_shape_weight, "GetBlendShapeWeight", (const char* name), (name))
 {
-	entity* e = need(handle, "GetBlendShapeWeight");
 	for (uint32_t i = 0; i < e->surfaces.size; i++) {
 		surface const& s = *e->surfaces[i];
 		if (s.blend) {

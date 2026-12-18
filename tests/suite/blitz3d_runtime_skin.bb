@@ -11,7 +11,7 @@ Graphics3D 320, 240, 32, 2
 ; Where a vertex at (x, y, z) in the rest pose is in the mesh when one bone moves it: through the bone from where the bone was at rest
 ; (rest_x, rest_y, rest_z, not turned).
 Global want_x:Float32, want_y:Float32, want_z:Float32
-Function Through:Void(bone:Int32, mesh:Int32, x:Float32, y:Float32, z:Float32, rest_x:Float32, rest_y:Float32, rest_z:Float32)
+Function Through:Void(bone:Entity, mesh:Entity, x:Float32, y:Float32, z:Float32, rest_x:Float32, rest_y:Float32, rest_z:Float32)
 	TFormPoint x - rest_x, y - rest_y, z - rest_z, bone, mesh
 	want_x = TFormedX() : want_y = TFormedY() : want_z = TFormedZ()
 End Function
@@ -24,10 +24,10 @@ End Function
 
 ; A root bone at the middle and a tip bone above it; vertex 0 on the root, 1 on the tip, 2 half on each, 3 given 0.3 on the tip and then
 ; 1 (which replaces the weight), 4 given the root and then 0 for it (which takes the bone off: it does not move).
-Local mesh:Int32 = CreateAnimMesh()
+Local mesh:MeshEntity = CreateAnimMesh()
 CheckS "The class of the mesh", EntityClass(mesh), "Mesh"
-Local root:Int32 = CreateBone(mesh, "root")
-Local tip:Int32 = CreateBone(root, "tip")
+Local root:Entity = CreateBone(mesh, "root")
+Local tip:Entity = CreateBone(root, "tip")
 PositionEntity tip, 0, 1, 0
 CheckS "The name of a bone", EntityName(tip), "tip"
 CheckTrue "FindChild finds a bone", FindChild(mesh, "tip") = tip
@@ -87,10 +87,10 @@ CheckVertex "Placed elsewhere, vertex 1", surf, v1, want_x, want_y, want_z
 PositionEntity mesh, 0, 0, 0
 
 ; A copy has its own bones and vertices, and the same rest pose and weights.
-Local copy:Int32 = CopyEntity(mesh)
+Local copy:MeshEntity = CopyEntity(mesh)
 Local copy_surf:Int32 = GetSurface(copy, 1)
-Local copy_tip:Int32 = FindChild(copy, "tip")
-CheckTrue "The copy has its own tip", copy_tip <> 0 And copy_tip <> tip
+Local copy_tip:Entity = FindChild(copy, "tip")
+CheckTrue "The copy has its own tip", copy_tip <> Null And copy_tip <> tip
 SetAnimTime copy, 0, seq
 SetAnimTime mesh, 10, seq
 CheckVertex "The copy at frame 0", copy_surf, v1, 0, 2, 0
@@ -109,13 +109,13 @@ Through tip, mesh, 0, 0, 0, 0, 1, 0
 CheckVertex "Rest pose again, vertex 0 on the tip", surf, v0, want_x, want_y, want_z
 
 ; At most 8 bones per vertex, the heaviest: a lighter ninth is dropped, a heavier one replaces the lightest.
-Local mesh2:Int32 = CreateAnimMesh()
-Dim still:Int32(8)
+Local mesh2:MeshEntity = CreateAnimMesh()
+Dim still:Entity(8)
 Local i:Int32
 For i = 1 To 8
 	still(i) = CreateBone(mesh2)
 Next
-Local mover:Int32 = CreateBone(mesh2)
+Local mover:Entity = CreateBone(mesh2)
 PositionEntity mover, 0, 1, 0
 Local surf2:Int32 = CreateSurface(mesh2)
 Local a:Int32 = AddVertex(surf2, 0, 2, 0)
@@ -140,8 +140,8 @@ CheckVertex "A heavier ninth bone replaces the lightest", surf2, b, 0.7 * 0 + 0.
 
 ; Without CaptureRestPose (the default dialect) the rest pose is taken by itself: the bones where they are at the first SetAnimKey, the
 ; vertices and weights at AddAnimSeq, so weights given after the keys still count.
-Local mesh3:Int32 = CreateAnimMesh()
-Local bone3:Int32 = CreateBone(mesh3)
+Local mesh3:MeshEntity = CreateAnimMesh()
+Local bone3:Entity = CreateBone(mesh3)
 PositionEntity bone3, 0, 1, 0
 Local surf3:Int32 = CreateSurface(mesh3)
 Local p:Int32 = AddVertex(surf3, 0, 2, 0)
