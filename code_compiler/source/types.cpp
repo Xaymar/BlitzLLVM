@@ -50,6 +50,10 @@ namespace {
 	struct handle_type {
 		const char* name;
 		const char* parents; // Separated by commas, empty for a type of its own.
+		// For a family whose commands the runtime keeps taking and giving as numbers: the name of its conversions (bb_<numbers>_need,
+		// bb_<numbers>_maybe, bb_<numbers>_handle, bb_<numbers>_as), which the program calls around the command. Empty for a family
+		// whose commands have entry points that take the runtime's objects (the name with _p behind it).
+		const char* numbers = "";
 	};
 
 	// The handle types of modern programs (docs/Typed-Handles.md) and their parents. A trait (the streams) is a parent that
@@ -70,14 +74,14 @@ namespace {
 		{ "Bank", "" },
 		{ "Timer", "" },
 		{ "Random", "" },
-		{ "Entity", "" },
-		{ "CameraEntity", "Entity" },
-		{ "LightEntity", "Entity" },
-		{ "MeshEntity", "Entity" },
-		{ "SpriteEntity", "Entity" },
-		{ "TerrainEntity", "Entity" },
-		{ "MD2Entity", "Entity" },
-		{ "BSPEntity", "Entity" },
+		{ "Entity", "", "entity" },
+		{ "CameraEntity", "Entity", "entity" },
+		{ "LightEntity", "Entity", "entity" },
+		{ "MeshEntity", "Entity", "entity" },
+		{ "SpriteEntity", "Entity", "entity" },
+		{ "TerrainEntity", "Entity", "entity" },
+		{ "MD2Entity", "Entity", "entity" },
+		{ "BSPEntity", "Entity", "entity" },
 		{ "Surface", "" },
 		{ "Brush", "" },
 		{ "Texture", "" },
@@ -165,6 +169,18 @@ std::string blitz::types::handle_name(std::string const& text)
 {
 	auto h = find_handle(text);
 	return h ? h->name : std::string();
+}
+
+std::string blitz::types::handle_numbers(std::string const& text)
+{
+	auto h = find_handle(text);
+	return h ? h->numbers : std::string();
+}
+
+std::string blitz::types::handle_parent(std::string const& text)
+{
+	auto h = find_handle(text);
+	return h ? h->parents : std::string();
 }
 
 std::string blitz::types::a_handle(std::string const& text)
