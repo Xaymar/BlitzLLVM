@@ -19,6 +19,10 @@ Object.Type(handle)
 
 Converts the integer that [Handle](Handle) gave back to its object. The type name is written behind the dot and has to be the type of the object.
 
+## Differences
+
+* The handle of a deleted object finds nothing, until a new object of the same type takes its place and its handle: then it finds that object. In the original it found nothing forever (and still does in compatibility mode).
+
 ## Examples
 
 ```blitzbasic

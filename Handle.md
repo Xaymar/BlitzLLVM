@@ -20,6 +20,10 @@ Handle:Int32(object)
 
 Converts an object of a custom type to an integer that stands for it, which can be stored in a Bank, a file or passed to code that only knows numbers. [Object](Object) converts it back. Every object has the same handle for as long as it exists.
 
+## Differences
+
+* Once an object is deleted and nothing holds it any more, a new object of the same type can get its handle, so an old handle can find the newer object; the original never gave a number out twice (compatibility mode still doesn't). Handles are not 1, 2, 3 across all types either: each type numbers its objects in chunks of its own, starting at 65536 for the first type that has objects.
+
 ## Examples
 
 ```blitzbasic
