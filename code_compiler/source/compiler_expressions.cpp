@@ -187,6 +187,30 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		}
 	};
 
+	if (auto handle = typed_handles ? blitz::types::handle_name(key) : std::string(); !handle.empty()) {
+		// The checked conversion of typed handles (modern): MeshEntity(e) gives e as a MeshEntity, or Null if it is no mesh. The one
+		// way down the tree of handle types, decided at run time where what the entity is was only known then (LoadAnimMesh, GetChild).
+		need(1, 1);
+		auto parent  = blitz::types::handle_parent(handle);
+		auto numbers = blitz::types::handle_numbers(handle);
+		if (parent.empty() || numbers.empty() || (parent.find(',') != std::string::npos)) {
+			throw err(node->where, "There is no conversion to " + blitz::types::a_handle(handle) + ": only the kinds of entities can be checked for (MeshEntity(e), CameraEntity(e), ...).");
+		}
+		auto given = gen(node->arguments[0].get());
+		if ((given.type != type::HANDLE) || !blitz::types::handles_related(handle, given.sname)) {
+			throw err(node->arguments[0]->where, "'" + handle + "' converts " + blitz::types::a_handle(parent) + ", not " + describe_type(given.type, given.sname) + ".");
+		}
+		if (blitz::types::handle_accepts(handle, given.sname)) {
+			given.sname = lower(handle); // Already one: nothing to check.
+			return given;
+		}
+		// The class that EntityClass says for the kind: the name without "Entity" behind it (MeshEntity is a "Mesh").
+		auto cls            = handle.substr(0, handle.size() - parent.size());
+		auto convert_symbol = "bb_" + numbers + "_as";
+		auto made = call_runtime(convert_symbol.c_str(), type::HANDLE, { given, { string_constant(cls), type::STRUCT }, { string_constant(handle), type::STRUCT } });
+		made.sname = lower(handle);
+		return made;
+	}
 	if (key == "handle") {
 		need(1, 1);
 		auto object = gen(node->arguments[0].get());
