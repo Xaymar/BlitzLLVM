@@ -100,7 +100,47 @@ namespace bb::scene {
 	void    set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
 	/** A part of a stencil for the getters: 0 compare, 1 fail, 2 depth fail, 3 pass (of the back faces with back), 4 reference, 5 read mask, 6 write mask. */
 	int32_t stencil_part(stencil_setting const& s, int part, int32_t back);
+	/** The entity of a typed handle of modern (the header after the entity in its slot, see entity_header_offset), what need is for a
+	    number: a runtime error if it is Null or was freed. It has the entity without a lookup: no table, no bounds, no address to work
+	    out, and the handle the arrays beside the entities want is in the entity's first cache line (entity::self). */
+	inline entity* need_p(bb_handle_header* handle, const char* what)
+	{
+		if (!handle) [[unlikely]] {
+			bb_handle_fail(handle, what, "entity");
+		}
+		entity* e = reinterpret_cast<entity*>(reinterpret_cast<char*>(handle) - entity_header_offset);
+		if (e->kind == entity_free) [[unlikely]] {
+			bb_handle_fail(handle, what, "entity");
+		}
+		uint16_t pending; // unresolved and pose_linked, as get_entity reads them.
+		memcpy(&pending, &e->unresolved, sizeof(pending));
+		if (pending) [[unlikely]] {
+			e = get_entity_finish(e->self, e);
+		}
+		entity_moved(e->self); // Like need: whatever asks for an entity may change it.
+		return e;
+	}
 } // namespace bb::scene
+
+// An entity command, written once for the entity: the body gets the entity e (never null) and its handle, and the parameters after
+// them. It makes the entry for a number, name (classic, and modern with no-typed-handles), which looks the number up with need, and
+// the entry for a typed handle, name_p, which takes the entity straight from the handle with need_p. what is the name of the command
+// for its runtime errors. params is the list of the other parameters in parentheses, args their names in parentheses:
+//   BB_ENTITY_COMMAND(void, bb_hide_entity, "HideEntity", (), ())
+//   BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
+#define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
+#define BB_ENTITY_COMMAND(ret, name, what, params, args)                                                                        \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                \
+	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
+	{                                                                                                                           \
+		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args);                                       \
+	}                                                                                                                           \
+	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params)                                                    \
+	{                                                                                                                           \
+		bb::entity* e = bb::scene::need_p(typed, what);                                                              \
+		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
+	}                                                                                                                           \
+	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 
 namespace bb {
 	/** The bodies of the physics simulation (physics_sim.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
