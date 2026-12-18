@@ -545,7 +545,9 @@ void bb_fragment_main(uint key)
 #endif
 }
 
+// Pixels call bb_fragment_main once, with the key of each lane: a wave-uniform copy doubles the pixel shader, which cost more
+// (instruction cache) than its scalar reads saved in fill-heavy scenes (RX 6600M and 780M, space.py).
 BB_MAIN
 {
-	BB_WAVE_UNIFORM_CALL(bb_fragment_main, v_flat.x)
+	bb_fragment_main(v_flat.x);
 }
