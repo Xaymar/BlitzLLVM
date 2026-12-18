@@ -2392,8 +2392,8 @@ namespace bb::gfx {
 		}
 		light_channels[c->count] = light.light_channel;
 		matrix4x4 m = bb::world_matrix(handle);
-		float* position = c->data->light_position[c->count];
-		float* color    = c->data->light_color[c->count];
+		float* position = c->data->lights[c->count].position;
+		float* color    = c->data->lights[c->count].color;
 		if (light.light_type == 1) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
@@ -2412,7 +2412,7 @@ namespace bb::gfx {
 		color[1] = light.light_color[1];
 		color[2] = light.light_color[2];
 		// The cosines of half the angles of the cone, which only spot lights have.
-		float* direction = c->data->light_direction[c->count];
+		float* direction = c->data->lights[c->count].direction;
 		direction[3]     = -2;
 		color[3]         = 1;
 		if (light.light_type == 3) {
@@ -3280,7 +3280,7 @@ namespace bb::gfx {
 		uint32_t found = 0;
 		for (uint32_t n = 0; n < subset_count; n++) {
 			uint32_t     i      = subset ? subset[n] : n;
-			float        effect = light_effect(current_lights->light_position[i], light_weight[i], center, radius);
+			float        effect = light_effect(current_lights->lights[i].position, light_weight[i], center, radius);
 			if (effect < light_least) {
 				continue; // Too little to see.
 			}
@@ -3358,7 +3358,7 @@ namespace bb::gfx {
 		// What each light does at least and at most to a sphere that is inside the box.
 		float most[max_lights], least[max_lights], sorted[max_lights];
 		for (uint32_t i = 0; i < current_light_count; i++) {
-			const float* light = current_lights->light_position[i];
+			const float* light = current_lights->lights[i].position;
 			if (light[3] <= 0) {
 				most[i] = least[i] = light_weight[i];
 			} else {
@@ -5020,7 +5020,7 @@ namespace bb::gfx {
 			data.eye[0][k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
 		}
 		for (uint32_t i = 0; i < current_light_count; i++) {
-			float* light = data.light_position[i];
+			float* light = data.lights[i].position;
 			if (light[3] > 0) { // Not a direction.
 				for (int k = 0; k < 3; k++) {
 					light[k] = float(double(light[k]) - double(current_origin[k]));
@@ -5055,7 +5055,7 @@ namespace bb::gfx {
 
 		current_lights = &data; // What the draws of this pass choose their lights from.
 		for (uint32_t i = 0; i < current_light_count; i++) {
-			const float* color = data.light_color[i];
+			const float* color = data.lights[i].color;
 			light_weight[i]    = fabsf(color[0]) * 0.3f + fabsf(color[1]) * 0.59f + fabsf(color[2]) * 0.11f;
 		}
 		prepare_light_grid(cam, data, float(viewport.w), float(viewport.h));
@@ -6371,7 +6371,7 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 		// FNV-1a over what decides how much each light does (not the cones, they are not part of that).
 		uint32_t hash = 2166136261u;
 		for (uint32_t i = 0; i < lights.count; i++) {
-			const unsigned char* bytes[2] = { reinterpret_cast<const unsigned char*>(data.light_position[i]), reinterpret_cast<const unsigned char*>(data.light_color[i]) };
+			const unsigned char* bytes[2] = { reinterpret_cast<const unsigned char*>(data.lights[i].position), reinterpret_cast<const unsigned char*>(data.lights[i].color) };
 			for (const unsigned char* b : bytes) {
 				for (size_t k = 0; k < sizeof(float) * 4; k++) {
 					hash = (hash ^ b[k]) * 16777619u;

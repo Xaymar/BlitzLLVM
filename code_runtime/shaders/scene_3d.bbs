@@ -21,12 +21,9 @@ BB_UNIFORM_BLOCK(1, 0)
 	float4   scene_camera_right[BB_MAX_VIEWS];   // The axes of the camera, to find camera space (xyz).
 	float4   scene_camera_up[BB_MAX_VIEWS];
 	float4   scene_camera_forward[BB_MAX_VIEWS];
-	// The table of lights, which entities pick from (see bb_light). Position: the direction towards the light if w is 0, else where it is
-	// and its range (w). Color: the color, and the cosine of half the inner angle of a spot (w). Direction: where a spot shines to, and the
-	// cosine of half its outer angle (w, below -1 if the light is no spot).
-	float4   scene_light_position[BB_MAX_LIGHTS];
-	float4   scene_light_color[BB_MAX_LIGHTS];
-	float4   scene_light_direction[BB_MAX_LIGHTS];
+	// The table of lights, which entities pick from (see bb_light): four float4 for each light, which are one cache line (64 bytes), so that
+	// a light that is read is one line and not three. Read them with bb_light_position, bb_light_color and bb_light_direction.
+	float4   scene_lights[BB_MAX_LIGHTS * 4];
 	float4   scene_projection[BB_MAX_VIEWS]; // Near, far and whether orthographic (to turn depth back into distance), and w: 0 when the camera
 	                                         // does not dither, else 1 plus the shift of the noise of this frame.
 	float4   scene_bayer;                    // The steps of the Bayer pattern of this frame (shift x, shift y, step), see bb_bayer_offset.
@@ -154,14 +151,30 @@ struct BB_FragmentData
 	int    instance;   // The place of the draw in bb_entities, for BB_ENTITY.
 };
 
+// The lights of the table (see scene_lights). Position: the direction towards the light if w is 0, else where it is and its range (w).
+// Color: the color, and the cosine of half the inner angle of a spot (w). Direction: where a spot shines to, and the cosine of half its
+// outer angle (w, below -1 if the light is no spot). The fourth float4 of each light is not used yet.
+float4 bb_light_position(int place)
+{
+	return scene_lights[place * 4 + 0];
+}
+float4 bb_light_color(int place)
+{
+	return scene_lights[place * 4 + 1];
+}
+float4 bb_light_direction(int place)
+{
+	return scene_lights[place * 4 + 2];
+}
+
 // One light of the table (place) on a point: adds the color it gives to lighting and the highlight it leaves to specular. world: the world
 // position, n: the normal (length 1), view: the direction towards the eye (length 1), power: the exponent of the highlight. The lights
 // leave a white highlight, so it is one number.
 void bb_one_light(int place, float3 world, float3 n, float3 view, float power, inout float3 lighting, inout float specular)
 {
-	float4 lp          = scene_light_position[place];
-	float4 lc          = scene_light_color[place];
-	float4 ld          = scene_light_direction[place];
+	float4 lp          = bb_light_position(place);
+	float4 lc          = bb_light_color(place);
+	float4 ld          = bb_light_direction(place);
 	float3 delta       = lp.xyz - world;
 	float  dist        = length(delta);
 	float3 to_light    = delta * (1.0 / max(dist, 1e-4));

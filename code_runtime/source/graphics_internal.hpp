@@ -536,7 +536,7 @@ namespace bb::gfx {
 
 	constexpr uint32_t max_views    = 8;    // Views that one draw goes to (cameras that share a pass): BB_MAX_VIEWS in shaders/scene_3d.bbs.
 
-	constexpr uint32_t scene_stride = 8704; // Distance between the scene data of each, a multiple of what the GPU wants.
+	constexpr uint32_t scene_stride = 10752; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
 	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
@@ -593,9 +593,15 @@ namespace bb::gfx {
 		vector4 fog_color[max_views];
 		vector4 eye[max_views];          // Where the camera is, for the highlights of lights.
 		vector4 camera[3][max_views];    // The right, up and forward axes of the camera, for textures that are made from the view.
-		float light_position[max_lights][4];
-		float light_color[max_lights][4];
-		float light_direction[max_lights][4]; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
+		// The table of lights: one cache line for each, so that the shaders read one line for a light and not three (scene_lights in
+		// shaders/scene_3d.bbs).
+		struct light_entry {
+			float position[4];  // The direction towards the light (w 0), or where it is and its range (w).
+			float color[4];     // The color, and the cosine of half the inner angle of a spot (w).
+			float direction[4]; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
+			float unused[4];
+		};
+		light_entry lights[max_lights];
 		vector4 projection[max_views];   // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
 		vector4 dither;                  // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
 		vector4 clip_planes[max_views][6]; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.

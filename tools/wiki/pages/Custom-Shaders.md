@@ -80,7 +80,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 }
 ```
 
-`BB_ENTITY(f.instance, 4)` has the fullbright flag (x) and the shininess (w), and `BB_ENTITY(f.instance, 9)` the places of the 8 lights in the table of lights, two to a number (`even + 256 * odd`, 127 for none). `bb_one_light(place, world, normal, view, power, lit, spec)` adds one of them, and `scene_light_position`, `scene_light_color` and `scene_light_direction` hold the lights themselves, for a lighting model of the shader's own. `bb_default_fragment(f)` gives the whole built-in look, lights included.
+`BB_ENTITY(f.instance, 4)` has the fullbright flag (x) and the shininess (w), and `BB_ENTITY(f.instance, 9)` the places of the 8 lights in the table of lights, two to a number (`even + 256 * odd`, 127 for none). `bb_one_light(place, world, normal, view, power, lit, spec)` adds one of them, and `bb_light_position(place)`, `bb_light_color(place)` and `bb_light_direction(place)` read the lights themselves, for a lighting model of the shader's own. `bb_default_fragment(f)` gives the whole built-in look, lights included.
 
 ## Parameters and shader instances
 
