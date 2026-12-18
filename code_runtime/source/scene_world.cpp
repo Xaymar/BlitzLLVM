@@ -26,15 +26,14 @@ void bb_clear_textures(void);
 void bb_clear_collisions(void);
 void bb_reset_loader_matrix(void);
 
-int32_t bb_count_children(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_count_children, "CountChildren", (), ())
 {
-	return need(handle, "CountChildren")->children;
+	return e->children;
 }
 
 // The children are numbered from 1, in the order they became children.
-int32_t bb_get_child(int32_t handle, int32_t index)
+BB_ENTITY_COMMAND(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
 {
-	entity* e = need(handle, "GetChild");
 	if ((index < 1) || (index > e->children)) {
 		return 0;
 	}
@@ -68,9 +67,9 @@ int32_t bb_get_child(int32_t handle, int32_t index)
 	return at;
 }
 
-int32_t bb_get_parent(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_parent, "GetParent", (), ())
 {
-	return need(handle, "GetParent")->parent;
+	return e->parent;
 }
 
 // What EntityClass says about an entity.
@@ -88,9 +87,9 @@ static const char* class_of(entity const& e)
 	return "Pivot";
 }
 
-const char* bb_entity_class(int32_t handle)
+BB_ENTITY_COMMAND(const char*, bb_entity_class, "EntityClass", (), ())
 {
-	const char* name = class_of(*need(handle, "EntityClass"));
+	const char* name = class_of(*e);
 	return bb_copy(name, strlen(name));
 }
 
@@ -105,15 +104,14 @@ bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const 
 	return (strcmp(class_of(*e), cls) == 0) ? handle : nullptr;
 }
 
-int32_t bb_get_entity_type(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_type, "GetEntityType", (), ())
 {
-	return need(handle, "GetEntityType")->coll_type;
+	return e->coll_type;
 }
 
 // An element of where the entity is in the world: rows 0 to 2 are the way its axes point, row 3 is the position.
-float bb_get_mat_element(int32_t handle, int32_t row, int32_t column)
+BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int32_t column), (row, column))
 {
-	need(handle, "GetMatElement");
 	if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
 		return 0;
 	}

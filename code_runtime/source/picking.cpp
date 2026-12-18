@@ -125,9 +125,8 @@ using namespace bb::collision;
 
 extern "C" {
 
-void bb_entity_pick_mode(int32_t handle, int32_t mode, int32_t obscurer)
+BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer))
 {
-	entity* e = need(handle, "EntityPickMode");
 	if ((mode < 0) || (mode > 3)) {
 		fail("EntityPickMode: the mode has to be between 0 and 3.");
 	}
@@ -147,9 +146,8 @@ int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, fl
 }
 
 // Looks along the Z axis of the entity, as far as the range.
-int32_t bb_entity_pick(int32_t handle, float range)
+BB_ENTITY_COMMAND(int32_t, bb_entity_pick, "EntityPick", (float range), (range))
 {
-	need(handle, "EntityPick");
 	matrix4x4 m = world_matrix(handle);
 	vector3 forward = { m[8], m[9], m[10] }; // Not made one long, so a scaled entity looks further.
 	return set_pick(find_pick({ m[12], m[13], m[14] }, forward * range, 0, handle, 0, false));
