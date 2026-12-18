@@ -32,7 +32,7 @@ BB_ENTITY_COMMAND(int32_t, bb_count_children, "CountChildren", (), ())
 }
 
 // The children are numbered from 1, in the order they became children.
-BB_ENTITY_COMMAND(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
 {
 	if ((index < 1) || (index > e->children)) {
 		return 0;
@@ -67,10 +67,24 @@ BB_ENTITY_COMMAND(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
 	return at;
 }
 
-BB_ENTITY_COMMAND(int32_t, bb_get_parent, "GetParent", (), ())
+extern "C" bb_handle_header* bb_get_child_p(bb_handle_header* typed, int32_t index)
+{
+	bb::entity* e = bb::scene::need_p(typed, "GetChild");
+	return bb_entity_handle(bb_get_child_of(e, e->self, index));
+}
+
+
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_parent, "GetParent", (), ())
 {
 	return e->parent;
 }
+
+extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed)
+{
+	bb::entity* e = bb::scene::need_p(typed, "GetParent");
+	return bb_entity_handle(bb_get_parent_of(e, e->self));
+}
+
 
 // What EntityClass says about an entity.
 static const char* class_of(entity const& e)

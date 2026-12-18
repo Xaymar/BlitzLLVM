@@ -146,12 +146,19 @@ int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, fl
 }
 
 // Looks along the Z axis of the entity, as far as the range.
-BB_ENTITY_COMMAND(int32_t, bb_entity_pick, "EntityPick", (float range), (range))
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range))
 {
 	matrix4x4 m = world_matrix(handle);
 	vector3 forward = { m[8], m[9], m[10] }; // Not made one long, so a scaled entity looks further.
 	return set_pick(find_pick({ m[12], m[13], m[14] }, forward * range, 0, handle, 0, false));
 }
+
+extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range)
+{
+	bb::entity* e = bb::scene::need_p(typed, "EntityPick");
+	return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
+}
+
 
 // Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
 BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ())
