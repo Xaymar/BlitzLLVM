@@ -150,6 +150,23 @@ namespace bb::scene {
 		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
 	}                                                                                                                           \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
+// BB_ENTITY_COMMAND_PAIR is the same for a command that takes two entities first (EntityDistance): the body gets e and handle for the
+// first, other and other_handle for the second.
+#define BB_ENTITY_COMMAND_PAIR(ret, name, what, params, args)                                                                    \
+	static inline ret name##_of(bb::entity* e, int32_t handle, bb::entity* other, int32_t other_handle BB_ENTITY_AFTER params); \
+	extern "C" ret    name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params)                                         \
+	{                                                                                                                           \
+		bb::entity* e = bb::scene::need(handle, what);                                                                      \
+		return name##_of(e, handle, bb::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args);              \
+	}                                                                                                                           \
+	extern "C" ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params)                     \
+	{                                                                                                                           \
+		bb::entity* e     = bb::scene::need_p(typed, what);                                                                 \
+		bb::entity* other = bb::scene::need_p(other_typed, what);                                                           \
+		return name##_of(e, e->self, other, other->self BB_ENTITY_AFTER args);                                              \
+	}                                                                                                                           \
+	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle, [[maybe_unused]] bb::entity* other, \
+	                            [[maybe_unused]] int32_t other_handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
 #define BB_ENTITY_COMMAND(ret, name, what, params, args)                                                                        \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                \
