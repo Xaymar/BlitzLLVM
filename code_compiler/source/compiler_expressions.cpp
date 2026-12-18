@@ -403,22 +403,10 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			return std::string();
 		}
 		auto name = lower(builtin_handle(entry, index));
-		if (!name.empty() && (name.front() == '@')) {
-			name.erase(0, 1);
-		}
 		if (!name.empty() && (name.back() == '?')) {
 			name.pop_back();
 		}
 		return name;
-	};
-	// A '@' in front of the type says that the _p entry point of the command takes this handle itself (an entity command made with
-	// BB_ENTITY_COMMAND), so a family that the runtime otherwise takes as numbers is passed as it is, without a lookup.
-	auto direct = [&](int index) {
-		if (!typed_handles) {
-			return false;
-		}
-		auto name = builtin_handle(entry, index);
-		return !name.empty() && (name.front() == '@');
 	};
 	auto nullable = [&](size_t index) {
 		auto name = builtin_handle(entry, int(index));
@@ -430,9 +418,8 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{ "null", type::STRUCT };
 			} else if (auto handle = handle_of(int(idx)); !handle.empty()) {
-				// Null, where the number commands take 0. A family that the runtime takes as numbers gets the 0 itself.
-				handle          = handle.substr(0, handle.find('/'));
-				operands[idx].v = blitz::types::handle_numbers(handle).empty() ? value{ "null", type::HANDLE, handle } : constant(type::INT32, 0);
+				// Null, where the number commands take 0.
+				operands[idx].v = value{ "null", type::HANDLE, handle.substr(0, handle.find('/')) };
 			} else {
 				operands[idx].v = (want == type::STRING) ? zero(want) : constant(want, entry->defaults[idx]);
 			}
@@ -487,16 +474,6 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 				                                           wanted + ", not " + describe_type(v.type, v.sname) + " (typed-handles, part of modern).");
 			}
 			values[idx + offset] = convert(v, type::HANDLE, node->arguments[idx]->where, false, is_null ? accepted.front() : v.sname);
-			if (auto numbers = blitz::types::handle_numbers(accepted.front()); !numbers.empty() && !direct(int(idx + offset))) {
-				// The runtime takes this family as numbers (the entities): the handle becomes its number, which is a runtime error
-				// for one that was freed, and for Null unless the command takes 0 there.
-				if (is_null && nullable(idx + offset)) {
-					values[idx + offset] = constant(type::INT32, 0);
-				} else {
-					auto convert_symbol = "bb_" + numbers + (nullable(idx + offset) ? "_maybe" : "_need");
-					values[idx + offset] = call_runtime(convert_symbol.c_str(), type::INT32, { values[idx + offset], { string_constant(entry->name), type::STRUCT } });
-				}
-			}
 			continue;
 		}
 		// Anything can be turned into a string without it being surprising, so only warn for the other direction.
@@ -518,38 +495,29 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 			values[idx] = operands[idx].v;
 		}
 	}
+	// With typed handles the commands that take or give handles have their own entry points, which take and give the handles
+	// themselves: the name with _p behind it (see handles.h of the runtime, and BB_ENTITY_COMMAND for the entities).
+	bool pointers = false;
+	for (int idx = -1; typed_handles && entry->handles && (idx < int(total)); idx++) {
+		pointers |= !handle_of(idx).empty();
+	}
+	std::string symbol  = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
 	auto ret_shape = builtin_shape(entry->ret);
 	if (!ret_shape.empty()) {
 		// The runtime writes the vector or matrix into a temporary, whose address it gets first.
 		auto result = aggregate_temp(builtin_type(entry->ret), ret_shape);
 		values.insert(values.begin(), value{ result, type::STRUCT });
-		call_runtime(entry->symbol, type::UNKNOWN, values);
+		call_runtime(symbol.c_str(), type::UNKNOWN, values);
 		value made{ result, builtin_type(entry->ret) };
 		made.shape = ret_shape;
 		made.need  = chain;
 		return made;
 	}
-	// With typed handles the commands that take or give handles have their own entry points, which take and give the runtime's
-	// objects themselves: the name with _p behind it (see handles.h of the runtime). Families that the runtime takes as numbers (the
-	// entities) were turned into numbers above, unless the row has '@' there, and keep the entry point of the numbers unless another
-	// handle of the row needs _p.
-	bool pointers = false;
-	for (int idx = -1; typed_handles && entry->handles && (idx < int(total)); idx++) {
-		auto handle = handle_of(idx);
-		pointers |= !handle.empty() && (direct(idx) || blitz::types::handle_numbers(handle.substr(0, handle.find('/'))).empty());
-	}
-	std::string symbol  = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
 	auto        result  = handle_of(-1);
 	if (!result.empty() && (key == "copyentity") && (operands[0].v.type == type::HANDLE)) {
 		result = operands[0].v.sname; // The copy has the type of what is copied (a MeshEntity gives a MeshEntity).
 	}
-	auto numbered = result.empty() ? std::string() : blitz::types::handle_numbers(result);
-	// A handle of a family that the runtime gives as a number: the number becomes the handle.
 	auto as_handle = [&](value v) {
-		if (!numbered.empty()) {
-			auto convert_symbol = "bb_" + numbered + "_handle";
-			v = call_runtime(convert_symbol.c_str(), type::HANDLE, { v });
-		}
 		v.type  = type::HANDLE;
 		v.sname = result;
 		return v;
@@ -563,7 +531,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const* node, bool&
 		fast.need = chain;
 		return fast;
 	}
-	auto called = call_runtime(symbol.c_str(), (result.empty() || !numbered.empty()) ? builtin_type(entry->ret) : type::HANDLE, values);
+	auto called = call_runtime(symbol.c_str(), result.empty() ? builtin_type(entry->ret) : type::HANDLE, values);
 	if (!result.empty()) {
 		called = as_handle(called);
 	}
