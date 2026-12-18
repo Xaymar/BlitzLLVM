@@ -17,13 +17,13 @@ Const W:Int32 = 64, H:Int32 = 64, KINDS:Int32 = 6
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera:Int32 = CreateCamera()
+Global camera:CameraEntity = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A square across the whole view at the distance z.
-Function Layer:Int32(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32)
-	Local m:Int32 = CreateMesh()
+Function Layer:MeshEntity(z:Float32, r:Int32, g:Int32, b:Int32, alpha:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -20, -20, z : AddVertex s, 20, -20, z : AddVertex s, 20, 20, z : AddVertex s, -20, 20, z
 	AddTriangle s, 0, 1, 2 : AddTriangle s, 0, 2, 3

@@ -7,7 +7,7 @@ blitz3d_b3d_brush_range: 1 checks passed.
 blitz3d_b3d_limits: 4 checks passed.
 blitz3d_blend_getters: 25 checks passed.
 blitz3d_cameras: 69 checks passed.
-blitz3d_collider_list: 13 checks passed.
+blitz3d_collider_list: 11 checks passed.
 blitz3d_collisions: 76 checks passed.
 blitz3d_collisions_destination_higher_handle: 3 checks passed.
 blitz3d_collisions_many: 10 checks passed.
@@ -45,4 +45,4 @@ blitz3d_skinning: 13 checks passed.
 blitz3d_terrain_ground: 12 checks passed.
 blitz3d_textures_names: 9 checks passed.
 blitz3d_world: 147 checks passed.
-blitz3d_scene: 2927 checks passed.
+blitz3d_scene: 2925 checks passed.

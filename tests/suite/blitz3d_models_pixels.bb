@@ -31,16 +31,16 @@ Function Test_3ds_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 0, 0, 0
 	; A light that shines down on the squares.
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	TurnEntity light, 90, 0, 0
 
 	; Four squares in a row, 2 wide, with the middle of the picture at 80 for 8 pixels to the unit when the camera is 10 above them.
-	Local materials:Int32 = LoadMesh("models/materials.3ds")
-	CheckTrue "LoadMesh of the materials", materials <> 0
+	Local materials:MeshEntity = LoadMesh("models/materials.3ds")
+	CheckTrue "LoadMesh of the materials", materials <> Null
 	PositionEntity camera, 0, 10, 0
 	RotateEntity camera, 90, 0, 0
 	RenderWorld
@@ -69,7 +69,7 @@ Function Test_3ds_pixels:Void()
 	FreeEntity materials
 
 	; A picture that is tiled twice across: red, blue, red, blue.
-	Local picture:Int32 = LoadMesh("models/textured.3ds")
+	Local picture:MeshEntity = LoadMesh("models/textured.3ds")
 	PositionEntity camera, 0, 3, 0
 	RotateEntity camera, 90, 0, 0
 	RenderWorld
@@ -82,7 +82,7 @@ Function Test_3ds_pixels:Void()
 	FreeEntity picture
 
 	; The same picture on a green material is not tinted green (like Blitz3D, which paints a material with a picture white).
-	Local tinted:Int32 = LoadMesh("models/textured_green.3ds")
+	Local tinted:MeshEntity = LoadMesh("models/textured_green.3ds")
 	RenderWorld
 	Check "Tinted material, first quarter red", R_3ds_pixels(60, 60), 255, 12
 	Check "Tinted material, first quarter is not green", G_3ds_pixels(60, 60), 0, 12
@@ -152,9 +152,9 @@ Function Test_async_load_pixels:Void()
 	suite_checks = suite_checks + 1
 
 	; Entities draw with a texture that was loaded this way.
-	Local cam:Int32 = CreateCamera()
+	Local cam:CameraEntity = CreateCamera()
 	PositionEntity cam, 0, 0, -3
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	Local late:Int32 = LoadTexture("../checker.png")
 	EntityTexture cube, late
 	RenderWorld
@@ -190,7 +190,7 @@ End Function
 ; --- async_mesh_pixels ---
 ; Models that are parsed on other threads: AsyncLoading with LoadMesh and LoadAnimMesh, and EntityReady. A model has to be the
 ; same as when it is loaded without threads, a file that is no model still gives 0, and the file can go right after loading.
-Dim many_async_mesh_pixels:Int32(15)
+Dim many_async_mesh_pixels:MeshEntity(15)
 
 Function Test_async_mesh_pixels:Void()
 	Section "blitz3d_async_mesh_pixels"
@@ -202,17 +202,17 @@ Function Test_async_mesh_pixels:Void()
 
 	; Without threads every entity is ready.
 	AsyncLoading False
-	Local blocking_mesh:Int32 = LoadMesh("models/textured.3ds")
-	Local blocking_anim:Int32 = LoadAnimMesh("models/anim.3ds")
+	Local blocking_mesh:MeshEntity = LoadMesh("models/textured.3ds")
+	Local blocking_anim:Entity = LoadAnimMesh("models/anim.3ds")
 	Check "EntityReady of a model without threads", EntityReady(blocking_mesh), 1
 	Check "EntityReady of a pivot", EntityReady(CreatePivot()), 1
-	Check "EntityReady of no entity", EntityReady(0), 0
+	Check "EntityReady of no entity", EntityReady(Null), 0
 
 	AsyncLoading True
-	Local mesh:Int32 = LoadMesh("models/textured.3ds")
-	CheckTrue "Async LoadMesh gives an entity", mesh <> 0
-	Check "Async LoadMesh missing", LoadMesh("suite_does_not_exist.3ds"), 0
-	Check "Async LoadAnimMesh missing", LoadAnimMesh("suite_does_not_exist.3ds"), 0
+	Local mesh:MeshEntity = LoadMesh("models/textured.3ds")
+	CheckTrue "Async LoadMesh gives an entity", mesh <> Null
+	CheckTrue "Async LoadMesh missing", LoadMesh("suite_does_not_exist.3ds") = Null
+	CheckTrue "Async LoadAnimMesh missing", LoadAnimMesh("suite_does_not_exist.3ds") = Null
 
 	; Anything that asks for the model gets it finished.
 	Check "Surfaces of an async mesh", CountSurfaces(mesh), CountSurfaces(blocking_mesh)
@@ -227,17 +227,17 @@ Function Test_async_mesh_pixels:Void()
 	Check "Size of an async mesh", MeshWidth(mesh), MeshWidth(blocking_mesh)
 
 	; A model with a hierarchy.
-	Local anim:Int32 = LoadAnimMesh("models/anim.3ds")
-	CheckTrue "Async LoadAnimMesh gives an entity", anim <> 0
+	Local anim:Entity = LoadAnimMesh("models/anim.3ds")
+	CheckTrue "Async LoadAnimMesh gives an entity", anim <> Null
 	Check "Children of an async model", CountChildren(anim), CountChildren(blocking_anim)
 	Check "Length of an async model", AnimLength(anim), AnimLength(blocking_anim)
 	CheckS "Name of a child of an async model", EntityName(GetChild(anim, 1)), EntityName(GetChild(blocking_anim, 1))
 
 	; Placing it before anything else asks for it works, and so does a parent.
-	Local pivot:Int32 = CreatePivot()
+	Local pivot:Entity = CreatePivot()
 	PositionEntity pivot, 5, 6, 7
-	Local child:Int32 = LoadMesh("models/quad.3ds", pivot)
-	Check "The parent of an async model", GetParent(child), pivot
+	Local child:MeshEntity = LoadMesh("models/quad.3ds", pivot)
+	CheckTrue "The parent of an async model", GetParent(child) = pivot
 	Check "Surface of a child made async", CountSurfaces(child), 1
 	Check "Width of a child made async", MeshWidth(child), 2
 	PositionEntity child, 1, 0, 0
@@ -245,25 +245,25 @@ Function Test_async_mesh_pixels:Void()
 
 	; The file is read when LoadMesh is called, so it can be gone at once.
 	CopyFile "models/quad.3ds", copy_name
-	Local moved:Int32 = LoadMesh(copy_name)
+	Local moved:MeshEntity = LoadMesh(copy_name)
 	DeleteFile copy_name
-	CheckTrue "A model of a deleted file", moved <> 0
+	CheckTrue "A model of a deleted file", moved <> Null
 	Check "A model of a deleted file has its surface", CountSurfaces(moved), 1
 
 	; A file that is no model gives 0 at once, as it does without threads.
 	Local f:Int32 = WriteFile(junk_name)
 	WriteLine f, "this is no model"
 	CloseFile f
-	Check "Async LoadMesh of a file that is no model", LoadMesh(junk_name), 0
-	Check "Async LoadAnimMesh of a file that is no model", LoadAnimMesh(junk_name), 0
+	CheckTrue "Async LoadMesh of a file that is no model", LoadMesh(junk_name) = Null
+	CheckTrue "Async LoadAnimMesh of a file that is no model", LoadAnimMesh(junk_name) = Null
 	DeleteFile junk_name
 
 	; DirectX models are parsed by a thread too, and are the same as when loaded at once.
 	AsyncLoading False
-	Local blocking_x:Int32 = LoadMesh("models/x_text.x")
+	Local blocking_x:MeshEntity = LoadMesh("models/x_text.x")
 	AsyncLoading True
-	Local x:Int32 = LoadMesh("models/x_text.x")
-	CheckTrue "A .x model", x <> 0
+	Local x:MeshEntity = LoadMesh("models/x_text.x")
+	CheckTrue "A .x model", x <> Null
 	Check "Surfaces of an async .x model", CountSurfaces(x), CountSurfaces(blocking_x)
 	Check "Vertices of an async .x model", CountVertices(GetSurface(x, 1)), CountVertices(GetSurface(blocking_x, 1))
 	; Its picture is loaded by a thread as well, so it may take a moment after the model was used.
@@ -287,7 +287,7 @@ Function Test_async_mesh_pixels:Void()
 	Check "Sixteen models loaded and used afterwards", total, 16
 
 	; Waiting for EntityReady alone finishes the model.
-	Local late:Int32 = LoadAnimMesh("models/anim.3ds")
+	Local late:Entity = LoadAnimMesh("models/anim.3ds")
 	waited = 0
 	While EntityReady(late) = 0 And waited < 5000
 		Delay 1
@@ -297,11 +297,11 @@ Function Test_async_mesh_pixels:Void()
 	Check "A model that was waited for", CountChildren(late), CountChildren(blocking_anim)
 
 	; Freeing a model that is still being parsed is fine, and a copy of one is a full copy.
-	Local for_free:Int32 = LoadMesh("models/quad.3ds")
+	Local for_free:MeshEntity = LoadMesh("models/quad.3ds")
 	FreeEntity for_free
 	suite_checks = suite_checks + 1
-	Local original:Int32 = LoadMesh("models/quad.3ds")
-	Local copy:Int32 = CopyEntity(original)
+	Local original:MeshEntity = LoadMesh("models/quad.3ds")
+	Local copy:MeshEntity = CopyEntity(original)
 	Check "A copy of an async mesh", CountSurfaces(copy), 1
 	; Both own their bookkeeping: freeing one must not free the other's.
 	FreeEntity copy
@@ -310,7 +310,7 @@ Function Test_async_mesh_pixels:Void()
 	suite_checks = suite_checks + 1
 
 	; Flip finishes models that are done.
-	Local flipped:Int32 = LoadMesh("models/quad.3ds")
+	Local flipped:MeshEntity = LoadMesh("models/quad.3ds")
 	For i = 1 To 200
 		Flip 2
 		If EntityReady(flipped) Then Exit
@@ -403,7 +403,7 @@ Function Test_bsp_lights_pixels:Void()
 	; The coordinates of Quake are turned: x is z, y is -x and z is y. The wall is at x = 100 and faces back to the camera.
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 90
 	AmbientLight 0, 0, 0
 
@@ -418,10 +418,10 @@ Function Test_bsp_lights_pixels:Void()
 	entities = entities + Chr(34) + "origin" + Chr(34) + " " + Chr(34) + "0 0 0" + Chr(34) + Chr(10) + "}" + Chr(10)
 
 	WriteLevel "suite_bsp_lights.bsp", entities
-	Local level:Int32 = LoadBSP("suite_bsp_lights.bsp")
-	CheckTrue "LoadBSP of a level with lights", level <> 0
+	Local level:BSPEntity = LoadBSP("suite_bsp_lights.bsp")
+	CheckTrue "LoadBSP of a level with lights", level <> Null
 	Check "Only the light entity became a light", CountChildren(level), 1
-	Local light:Int32 = GetChild(level, 1)
+	Local light:Entity = GetChild(level, 1)
 	CheckS "The light is a light", EntityClass(light), "Light"
 	; Quake's 60, 0, 0 is 0, 0, 60 here.
 	Check "The light is where the map says, x", EntityX(light), 0, 0.01
@@ -463,7 +463,7 @@ Function Test_bsp_lights_pixels:Void()
 	Local q:String
 	Local e:String
 	Local target:String
-	Local spot:Int32
+	Local spot:BSPEntity
 	For aim = 0 To 1
 		q = Chr(34)
 		e = "{" + Chr(10) + q + "classname" + q + " " + q + "light" + q + Chr(10) + q + "origin" + q + " " + q + "60 0 0" + q + Chr(10)
@@ -506,14 +506,14 @@ Function Test_directx_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 255, 255, 255
 
 	; The square is at x 0 to 2, y 1 to 3 and z 3. Its triangles are clockwise when seen from the other side of z, where the
 	; camera is, which is why it is turned around. The red triangle has the corners (0, 1), (2, 1) and (2, 3).
-	Local mesh:Int32 = LoadMesh("models/x_text.x")
-	CheckTrue "LoadMesh of the square", mesh <> 0
+	Local mesh:MeshEntity = LoadMesh("models/x_text.x")
+	CheckTrue "LoadMesh of the square", mesh <> Null
 	PositionEntity camera, 1, 2, 10
 	RotateEntity camera, 0, 180, 0
 	RenderWorld
@@ -538,20 +538,20 @@ End Function
 ; A directional light is the same either way, flat shaded entities keep the lighting of their first vertex, and turning the
 ; mode off again gives the first picture back.
 Const W_entity_lighting_pixels:Int32 = 64, H_entity_lighting_pixels:Int32 = 64
-Global camera_entity_lighting_pixels:Int32
-Global mesh_entity_lighting_pixels:Int32
+Global camera_entity_lighting_pixels:CameraEntity
+Global mesh_entity_lighting_pixels:MeshEntity
 Global surf_entity_lighting_pixels:Int32
-Global light_entity_lighting_pixels:Int32
+Global light_entity_lighting_pixels:LightEntity
 Function Grey:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 Function Render:Void()
 	RenderWorld
 End Function
-Global second_entity_lighting_pixels:Int32
-Global third_entity_lighting_pixels:Int32
+Global second_entity_lighting_pixels:MeshEntity
+Global third_entity_lighting_pixels:MeshEntity
 Global surf3_entity_lighting_pixels:Int32
-Global fourth_entity_lighting_pixels:Int32
+Global fourth_entity_lighting_pixels:MeshEntity
 
 Function Test_entity_lighting_pixels:Void()
 	Section "blitz3d_entity_lighting_pixels"
@@ -757,11 +757,11 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	WriteLine file, "}"
 	CloseFile file
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 
-	Local mesh:Int32 = LoadMesh("suite_entity_texture.x")
-	CheckTrue "LoadMesh of the square", mesh <> 0
+	Local mesh:MeshEntity = LoadMesh("suite_entity_texture.x")
+	CheckTrue "LoadMesh of the square", mesh <> Null
 	EntityFX mesh, 1 + 16
 	PositionEntity mesh, 0, 0, 3
 
@@ -849,16 +849,16 @@ Function Test_gltf_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	AmbientLight 0, 0, 0
 	; The fronts of glTF look to +z, so the light shines to -z, and the camera is in front of them and looks back.
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	RotateEntity light, 0, 180, 0
 
 	; Four squares in a row, 2 apart, which are 8 pixels to the unit at 10 away. Seen from the front, the first (red) is on the left.
-	Local row:Int32 = LoadMesh("models/gltf_materials.glb")
-	CheckTrue "LoadMesh of the materials", row <> 0
+	Local row:MeshEntity = LoadMesh("models/gltf_materials.glb")
+	CheckTrue "LoadMesh of the materials", row <> Null
 	Check "Four surfaces, one for each material", CountSurfaces(row), 4
 	PositionEntity camera, 0, 0, 10
 	RotateEntity camera, 0, 180, 0
@@ -926,8 +926,8 @@ Function Covered:Int32(a:Int32)
 	Next
 	Return count
 End Function
-Function CopyOfPose:Int32(entity:Int32, surf:Int32)
-	Local copy:Int32 = CreateMesh()
+Function CopyOfPose:MeshEntity(entity:Entity, surf:Int32)
+	Local copy:MeshEntity = CreateMesh()
 	Local target:Int32 = CreateSurface(copy)
 	Local v:Int32
 	For v = 0 To CountVertices(surf) - 1
@@ -948,12 +948,12 @@ End Function
 Global posed_gpu_posing_pixels:Int32
 Global copied_gpu_posing_pixels:Int32
 Global at_rest_gpu_posing_pixels:Int32
-Function Compare:Void(name:String, model:Int32, surf:Int32)
+Function Compare:Void(name:String, model:Entity, surf:Int32)
 	ShowEntity model
 	RenderWorld
 	Grab posed_gpu_posing_pixels
 	CheckTrue name + ": the model can be seen", Covered(posed_gpu_posing_pixels) > 400
-	Local copy:Int32 = CopyOfPose(model, surf)
+	Local copy:MeshEntity = CopyOfPose(model, surf)
 	HideEntity model
 	RenderWorld
 	Grab copied_gpu_posing_pixels
@@ -998,11 +998,11 @@ Function Test_gpu_posing_pixels:Void()
 	Graphics3D WIDTH_gpu_posing_pixels, HEIGHT_gpu_posing_pixels, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	PositionEntity camera, 0, 0, -7
 	AmbientLight 40, 40, 40
-	Local light:Int32 = CreateLight()
+	Local light:LightEntity = CreateLight()
 	TurnEntity light, 30, 40, 0
 
 	; The picture of the back buffer, 4 bytes for each pixel.
@@ -1098,8 +1098,8 @@ Function Test_gpu_posing_pixels:Void()
 	EndChunk file, top
 	CloseFile file
 
-	Local model:Int32 = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the strip", model <> 0
+	Local model:Entity = LoadAnimMesh(name)
+	CheckTrue "LoadAnimMesh of the strip", model <> Null
 	EntityFX model, 2
 	Local surf:Int32 = GetSurface(model, 1)
 
@@ -1139,7 +1139,7 @@ Function Test_gpu_posing_pixels:Void()
 	SetAnimTime model, 9
 
 	; Two copies of the model in different poses.
-	Local twin:Int32 = CopyEntity(model)
+	Local twin:Entity = CopyEntity(model)
 	PositionEntity twin, 0, 2, 0
 	SetAnimTime twin, 1
 	Compare "First of two skinned strips", model, surf
@@ -1197,8 +1197,8 @@ Function Test_gpu_posing_pixels:Void()
 	Next
 	CloseFile file
 
-	Local md2:Int32 = LoadMD2(name)
-	CheckTrue "LoadMD2", md2 <> 0
+	Local md2:MD2Entity = LoadMD2(name)
+	CheckTrue "LoadMD2", md2 <> Null
 	EntityFX md2, 2
 	surf = GetSurface(md2, 1)
 	AnimateMD2 md2, 3, 0.1, 0, 1
@@ -1215,10 +1215,10 @@ Function Test_gpu_posing_pixels:Void()
 	DeleteFile name
 
 	; A skinned strip that the program built itself (CreateAnimMesh, #992) is posed on the GPU the same way.
-	Local built:Int32 = CreateAnimMesh()
+	Local built:MeshEntity = CreateAnimMesh()
 	EntityFX built, 2
-	Local lower:Int32 = CreateBone(built)
-	Local upper:Int32 = CreateBone(lower)
+	Local lower:Entity = CreateBone(built)
+	Local upper:Entity = CreateBone(lower)
 	PositionEntity upper, 0, 1.5, 0
 	PositionEntity built, 0, -1.5, 0
 	surf = CreateSurface(built)
@@ -1275,14 +1275,14 @@ Function Test_light_channels_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
 
 	; A light that shines the way the camera looks, on a sphere that has a corner in the middle of the picture.
 	AmbientLight 0, 0, 0
-	Local light:Int32 = CreateLight()
-	Local sphere:Int32 = CreateSphere(32)
+	Local light:LightEntity = CreateLight()
+	Local sphere:MeshEntity = CreateSphere(32)
 	EntityColor sphere, 30, 30, 30
 
 	RenderWorld
@@ -1322,7 +1322,7 @@ Function Test_light_channels_pixels:Void()
 	; channel 2 come before a dim one of channel 1, which would be left out if the channels were not looked at first.
 	FreeEntity light
 	Local i:Int32
-	Local bright:Int32
+	Local bright:LightEntity
 	For i = 1 To 8
 		bright = CreateLight()
 		LightColor bright, 0, 255, 255
@@ -1392,13 +1392,13 @@ Function Test_lighting_original_pixels:Void()
 
 	; Grey values of a row of the quad at x = 34, 52, 70, 88, 106 and 124 (y = 60).
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
 	CameraRange camera, 0.1, 100
 
 	; 16 x 16 quads, 6 wide, facing the camera.
-	Local quad:Int32 = CreateMesh()
+	Local quad:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(quad)
 	Local iy:Int32
 	Local ix:Int32
@@ -1420,7 +1420,7 @@ Function Test_lighting_original_pixels:Void()
 
 	AmbientLight 0, 0, 0
 	EntityColor quad, 100, 100, 100
-	Local light:Int32 = CreateLight(2)
+	Local light:LightEntity = CreateLight(2)
 	PositionEntity light, 0, 0, -3
 
 	; The factor is range / distance: 10 / 3 at the middle is above one, and 5 / 3 is not.
@@ -1466,7 +1466,7 @@ Function Test_lighting_original_pixels:Void()
 	FreeEntity light
 	light = CreateLight()
 	RotateEntity light, 30, 20, 0
-	Local l2:Int32 = CreateLight(2)
+	Local l2:LightEntity = CreateLight(2)
 	PositionEntity l2, -1, 0, -2
 	LightRange l2, 8
 	LightColor l2, 0, 200, 255
@@ -1484,7 +1484,7 @@ Function Test_lighting_original_pixels:Void()
 	FreeEntity quad
 	FreeEntity light
 	FreeEntity l2
-	Local m:Int32 = CreateMesh()
+	Local m:MeshEntity = CreateMesh()
 	s = CreateSurface(m)
 	Local iz:Int32
 	Local x:Float32
@@ -1570,7 +1570,7 @@ Function Test_lighting_pixels:Void()
 
 	; The red, green and blue of a pixel, one at a time.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
 
@@ -1579,8 +1579,8 @@ Function Test_lighting_pixels:Void()
 
 	; A light that shines the way the camera looks, on a sphere that has a corner in the middle of the picture.
 	AmbientLight 0, 0, 0
-	Local light:Int32 = CreateLight()
-	Local sphere:Int32 = CreateSphere(32)
+	Local light:LightEntity = CreateLight()
+	Local sphere:MeshEntity = CreateSphere(32)
 	EntityColor sphere, 30, 30, 30
 
 	RenderWorld
@@ -1622,7 +1622,7 @@ Function Test_lighting_pixels:Void()
 	AmbientLight 0, 0, 0
 
 	; EntityFX 2 uses the colors of the vertices instead of the color of the entity.
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	Local surface:Int32 = GetSurface(cube, 1)
 	Local i:Int32
@@ -1666,7 +1666,7 @@ Function Test_lighting_pixels:Void()
 
 	; EntityFX 4 gives a triangle the color of its first corner. This one has the light on the corner at the bottom left
 	; and none on the other two, so without it the right side of the triangle is dark.
-	Local tri:Int32 = CreateMesh()
+	Local tri:MeshEntity = CreateMesh()
 	Local face:Int32 = CreateSurface(tri)
 	Local v0:Int32 = AddVertex(face, -1, -1, 0)
 	Local v1:Int32 = AddVertex(face, 1, -1, 0)
@@ -1712,7 +1712,7 @@ Function Test_lighting_pixels:Void()
 	PositionEntity camera, 0, 10, 0
 	RotateEntity camera, 90, 0, 0
 	FreeEntity light
-	Local plane:Int32 = CreatePlane(20)
+	Local plane:Entity = CreatePlane(20)
 	EntityColor plane, 255, 255, 255
 	light = CreateLight(2)
 	PositionEntity light, 0, 3, 0
@@ -1784,7 +1784,7 @@ Function Test_lighting_pixels:Void()
 	FreeTexture masked
 
 	; Textures that ask for the second set of coordinates (flag 65536) use it instead of the first.
-	Local quad:Int32 = CreateMesh()
+	Local quad:MeshEntity = CreateMesh()
 	face = CreateSurface(quad)
 	For i = 0 To 3
 		AddVertex face, -1 + (i Mod 2) * 2, -1 + (i / 2) * 2, 0
@@ -1821,7 +1821,7 @@ Function Test_lighting_pixels:Void()
 	RenderWorld
 	Check "The cube", R_lighting_pixels(80, 60), 255, 3
 	Check "There is nothing below the cube without a mirror", R_lighting_pixels(80, 84), 10, 3
-	Local mirror:Int32 = CreateMirror()
+	Local mirror:Entity = CreateMirror()
 	PositionEntity mirror, 0, -1.5, 0
 	RenderWorld
 	Check "The cube is still where it was", R_lighting_pixels(80, 60), 255, 3
@@ -1831,11 +1831,11 @@ Function Test_lighting_pixels:Void()
 	RenderWorld
 	Check "A hidden mirror shows nothing", R_lighting_pixels(80, 84), 10, 3
 	; Mirrors are listed as they come and go, so a copy is one and a freed one (also with its parent) is not.
-	Local twin:Int32 = CopyEntity(mirror)
+	Local twin:Entity = CopyEntity(mirror)
 	FreeEntity mirror
 	RenderWorld
 	Check "A copy of a mirror shows the cube below", R_lighting_pixels(80, 84), 255, 3
-	Local holder:Int32 = CreatePivot()
+	Local holder:Entity = CreatePivot()
 	EntityParent twin, holder
 	HideEntity holder
 	RenderWorld
@@ -1868,7 +1868,7 @@ Function Test_lighting_pixels:Void()
 	FreeEntity tri
 
 	; A sprite faces the camera, which the mirror sees from below: it must not turn its back to it.
-	Local spr:Int32 = CreateSprite()
+	Local spr:SpriteEntity = CreateSprite()
 	EntityFX spr, 1
 	EntityColor spr, 255, 0, 0
 	RenderWorld

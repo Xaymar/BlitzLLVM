@@ -24,12 +24,12 @@ Function Near:Void(name:String, red:Int32, green:Int32, blue:Int32)
 	suite_checks = suite_checks + 1
 End Function
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 PositionEntity camera, 0, 0, -3
 
 ; A quad that fills the middle of the view and shows the whole texture.
-Local quad:Int32 = CreateMesh()
+Local quad:MeshEntity = CreateMesh()
 Local s:Int32 = CreateSurface(quad)
 AddVertex s, -1, -1, 0, 0, 1
 AddVertex s, -1, 1, 0, 0, 0

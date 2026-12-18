@@ -18,8 +18,8 @@ Function Test_3ds:Void()
 	Graphics3D 320, 240, 32, 2
 
 	; A mesh with a square: its vertices are as the file says, with y and z swapped, and every face looks up.
-	Local quad:Int32 = LoadMesh("models/quad.3ds")
-	CheckTrue "LoadMesh of a .3ds", quad <> 0
+	Local quad:MeshEntity = LoadMesh("models/quad.3ds")
+	CheckTrue "LoadMesh of a .3ds", quad <> Null
 	Check "The square has a surface", CountSurfaces(quad), 1
 	Local s:Int32 = GetSurface(quad, 1)
 	Check "Square vertices", CountVertices(s), 4
@@ -48,15 +48,15 @@ Function Test_3ds:Void()
 	Check "Square is 2 deep", MeshDepth(quad), 2
 
 	; LoadAnimMesh of a model without keys has a node for each object below a pivot.
-	Local whole:Int32 = LoadAnimMesh("models/quad.3ds")
-	CheckTrue "LoadAnimMesh of a .3ds", whole <> 0
+	Local whole:Entity = LoadAnimMesh("models/quad.3ds")
+	CheckTrue "LoadAnimMesh of a .3ds", whole <> Null
 	Check "A pivot with the square", CountChildren(whole), 1
 	CheckS "The square keeps its name", EntityName(GetChild(whole, 1)), "quad"
 	Check "Not animated", AnimLength(whole), -1
 
 	; The picture of the material is found next to the file, and tiled as the material says.
-	Local tex:Int32 = LoadMesh("models/textured.3ds")
-	CheckTrue "LoadMesh with a picture", tex <> 0
+	Local tex:MeshEntity = LoadMesh("models/textured.3ds")
+	CheckTrue "LoadMesh with a picture", tex <> Null
 	s = GetSurface(tex, 1)
 	Local brush:Int32 = GetSurfaceBrush(s)
 	CheckTrue "The material has a picture", GetBrushTexture(brush) <> 0
@@ -67,7 +67,7 @@ Function Test_3ds:Void()
 	; The original (and so this) makes one vertex of each vertex of the file, whatever the smoothing groups say: "smooth" and "hard" have 4
 	; vertices each, and both folds have the same material, so LoadMesh puts them into one surface of 8. The normal at a position is the sum
 	; of the unit normals of all triangles that touch it, so the vertex on the edge between the faces has one normal in both folds.
-	Local folds:Int32 = LoadMesh("models/smooth.3ds")
+	Local folds:MeshEntity = LoadMesh("models/smooth.3ds")
 	Check "Two folds, one surface for the material", CountSurfaces(folds), 1
 	Local both:Int32 = GetSurface(folds, 1)
 	Check "One vertex for each vertex of the file", CountVertices(both), 8
@@ -85,11 +85,11 @@ Function Test_3ds:Void()
 	Check "One vertex at the edge in each fold", found, 2
 
 	; Keys: nodes are pivots and meshes below the model, in the order that the file makes them.
-	Local model:Int32 = LoadAnimMesh("models/anim.3ds")
-	CheckTrue "LoadAnimMesh with keys", model <> 0
+	Local model:Entity = LoadAnimMesh("models/anim.3ds")
+	CheckTrue "LoadAnimMesh with keys", model <> Null
 	Check "Plays 20 frames", AnimLength(model), 20
-	Local arm:Int32 = FindChild(model, "arm") : Local tip:Int32 = FindChild(model, "tip") : Local holder:Int32 = FindChild(model, "holder") : Local grow:Int32 = FindChild(model, "grow")
-	CheckTrue "The nodes are there", arm <> 0 And tip <> 0 And holder <> 0 And grow <> 0
+	Local arm:Entity = FindChild(model, "arm") : Local tip:Entity = FindChild(model, "tip") : Local holder:Entity = FindChild(model, "holder") : Local grow:Entity = FindChild(model, "grow")
+	CheckTrue "The nodes are there", arm <> Null And tip <> Null And holder <> Null And grow <> Null
 	CheckS "The tip is in the arm", EntityName(GetParent(tip)), "arm"
 	CheckS "The dummy has the name of its instance", EntityClass(holder), "Pivot"
 	CheckS "The grower is in the dummy", EntityName(GetParent(grow)), "holder"
@@ -101,7 +101,7 @@ Function Test_3ds:Void()
 	Check "Tip x at 0", EntityX(tip, True), 7, 0.001
 	Check "Dummy y", EntityY(holder, True), 4, 0.001
 	Check "Grower z", EntityZ(grow, True), 10, 0.001
-	TFormVector 1, 0, 0, grow, 0
+	TFormVector 1, 0, 0, grow, Null
 	Check "Grower scale at 0", TFormedX(), 1, 0.001
 	s = GetSurface(arm, 1)
 	Check "Arm corner is at the origin of the arm", VertexX(s, 0), 0, 0.001
@@ -116,7 +116,7 @@ Function Test_3ds:Void()
 	Check "Arm yaw at 10", EntityYaw(arm), 90, 0.01
 	Check "Tip x at 10", EntityX(tip, True), 2, 0.001
 	Check "Tip z at 10", EntityZ(tip, True), 9, 0.001
-	TFormVector 1, 0, 0, grow, 0
+	TFormVector 1, 0, 0, grow, Null
 	Check "Grower scale at 10", TFormedX(), 2, 0.001
 	; Every key turns on top of the one before it, so the second 90 makes 180.
 	SetAnimTime model, 20
@@ -127,16 +127,16 @@ Function Test_3ds:Void()
 	Check "Arm z at 5", EntityZ(arm, True), 2, 0.001
 
 	; LoadMesh makes one mesh of it, as it is at the start.
-	Local flat:Int32 = LoadMesh("models/anim.3ds")
+	Local flat:MeshEntity = LoadMesh("models/anim.3ds")
 	Check "One mesh has one surface for the brush that every node has", CountSurfaces(flat), 1
 	Check "As the file has it, x", EntityX(flat), 0
 	Check "Reaches the tip", MeshWidth(flat), 8, 0.01
 
 	; Lights and cameras: lights are lights, and a camera is a pivot that looks at its target.
-	Local extras:Int32 = LoadAnimMesh("models/extras.3ds")
-	CheckTrue "LoadAnimMesh with lights", extras <> 0
-	Local omni:Int32 = FindChild(extras, "omni") : Local lamp:Int32 = FindChild(extras, "lamp") : Local mover:Int32 = FindChild(extras, "mover") : Local view:Int32 = FindChild(extras, "view")
-	CheckTrue "The extras are there", omni <> 0 And lamp <> 0 And mover <> 0 And view <> 0
+	Local extras:Entity = LoadAnimMesh("models/extras.3ds")
+	CheckTrue "LoadAnimMesh with lights", extras <> Null
+	Local omni:Entity = FindChild(extras, "omni") : Local lamp:Entity = FindChild(extras, "lamp") : Local mover:Entity = FindChild(extras, "mover") : Local view:Entity = FindChild(extras, "view")
+	CheckTrue "The extras are there", omni <> Null And lamp <> Null And mover <> Null And view <> Null
 	CheckS "A light", EntityClass(omni), "Light"
 	Check "At x", EntityX(omni, True), 1
 	Check "At y (3D Studio z)", EntityY(omni, True), 3
@@ -147,7 +147,7 @@ Function Test_3ds:Void()
 	; Looking along x turns the front to the right, which is a yaw of -90.
 	Check "The spot light looks along x", EntityYaw(lamp, True), -90, 0.1
 	; The ghost is hidden, so a mesh of it all leaves it out.
-	CheckTrue "The hidden mesh is there", FindChild(extras, "ghost") <> 0
+	CheckTrue "The hidden mesh is there", FindChild(extras, "ghost") <> Null
 	Check "A hidden mesh is left out", CountSurfaces(LoadMesh("models/extras.3ds")), 0
 	; The target moves from x to y (z in Blitz3D), so the light that looks at it turns from -90 to 0.
 	SetAnimTime extras, 0
@@ -158,11 +158,11 @@ Function Test_3ds:Void()
 	Check "Between at 5", EntityYaw(mover, True), -45, 0.1
 
 	; Not a model, and not there.
-	CheckFalse "A file that is not there", LoadMesh("models/missing.3ds") <> 0
+	CheckFalse "A file that is not there", LoadMesh("models/missing.3ds") <> Null
 	Local file:Int32 = WriteFile("suite_broken.3ds")
 	WriteShort file, $4D4D : WriteInt file, 200 : WriteShort file, $3D3D : WriteInt file, 5000
 	CloseFile file
-	CheckFalse "A file that ends too early", LoadMesh("suite_broken.3ds") <> 0
+	CheckFalse "A file that ends too early", LoadMesh("suite_broken.3ds") <> Null
 	DeleteFile "suite_broken.3ds"
 	EndGraphics
 End Function
@@ -217,10 +217,10 @@ Function Test_anim_keys:Void()
 	Next
 	CloseFile file
 
-	Local model:Int32 = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the keys", model <> 0
-	Local child:Int32 = GetChild(model, 1)
-	CheckTrue "The node with the keys", child <> 0
+	Local model:Entity = LoadAnimMesh(name)
+	CheckTrue "LoadAnimMesh of the keys", model <> Null
+	Local child:Entity = GetChild(model, 1)
+	CheckTrue "The node with the keys", child <> Null
 
 	; The x where the keys say it is at a frame.
 
@@ -253,8 +253,8 @@ End Function
 ; --- animated_list ---
 ; UpdateWorld moves on every model that has an animation exactly once, also when models are freed, copied and made again
 ; with handles that freed ones had.
-Function MakeAnimated:Int32()
-	Local p:Int32 = CreatePivot()
+Function MakeAnimated:Entity()
+	Local p:Entity = CreatePivot()
 	SetAnimKey p, 0
 	PositionEntity p, 10, 0, 0
 	SetAnimKey p, 10
@@ -263,7 +263,7 @@ Function MakeAnimated:Int32()
 	Animate p, 1, 1, 0
 	Return p
 End Function
-Dim models_animated_list:Int32(40)
+Dim models_animated_list:Entity(40)
 
 Function Test_animated_list:Void()
 	Section "blitz3d_animated_list"
@@ -271,7 +271,7 @@ Function Test_animated_list:Void()
 
 	; A pivot with an animation of 10 frames that moves it from 0 to 10 on x, playing in a loop.
 
-	Local one:Int32 = MakeAnimated()
+	Local one:Entity = MakeAnimated()
 	UpdateWorld
 	Check "a model plays", AnimTime(one), 1
 	UpdateWorld
@@ -279,21 +279,21 @@ Function Test_animated_list:Void()
 
 	; A new model, which may get the handle of the freed one, plays once per UpdateWorld too.
 	FreeEntity one
-	Local again:Int32 = MakeAnimated()
+	Local again:Entity = MakeAnimated()
 	UpdateWorld
 	Check "a model made after one was freed", AnimTime(again), 1
 
 	; A freed model's handle taken by something that is not animated.
 	FreeEntity again
-	Local plain:Int32 = CreatePivot()
+	Local plain:Entity = CreatePivot()
 	UpdateWorld
 	CheckFalse "a pivot is not animated", Animating(plain)
 	FreeEntity plain
 
 	; Copies play on their own, also when the model they were copied from is gone.
-	Local model:Int32 = MakeAnimated()
+	Local model:Entity = MakeAnimated()
 	UpdateWorld
-	Local copy:Int32 = CopyEntity(model)
+	Local copy:Entity = CopyEntity(model)
 	FreeEntity model
 	UpdateWorld
 	Check "a copy plays", AnimTime(copy), 2
@@ -448,10 +448,10 @@ Function Test_animation:Void()
 	WriteNode_animation file, 44, "tip", 0, 0, 10, 1, 0, 0, 0
 	CloseFile file
 
-	Local model:Int32 = LoadAnimMesh("suite_animation.b3d")
-	CheckTrue "LoadAnimMesh of the fixture", model <> 0
-	Local yaw:Int32 = FindChild(model, "yaw") : Local pit:Int32 = FindChild(model, "pit") : Local rol:Int32 = FindChild(model, "rol") : Local key:Int32 = FindChild(model, "key")
-	CheckTrue "The nodes are there", yaw <> 0 And pit <> 0 And rol <> 0 And key <> 0
+	Local model:Entity = LoadAnimMesh("suite_animation.b3d")
+	CheckTrue "LoadAnimMesh of the fixture", model <> Null
+	Local yaw:Entity = FindChild(model, "yaw") : Local pit:Entity = FindChild(model, "pit") : Local rol:Entity = FindChild(model, "rol") : Local key:Entity = FindChild(model, "key")
+	CheckTrue "The nodes are there", yaw <> Null And pit <> Null And rol <> Null And key <> Null
 
 	; Yaw turns the front (z) to the left (-x), pitch turns it down (-y), and roll tilts the right (x) up (y).
 	Check "Yaw angle", EntityYaw(yaw), 90, 0.01
@@ -460,7 +460,7 @@ Function Test_animation:Void()
 	Check "Pitch angle", EntityPitch(pit), 90, 0.01
 	Check "Pitch tip y", EntityY(FindChild(pit, "tip"), True), -10, 0.01
 	Check "Roll angle", EntityRoll(rol), 90, 0.01
-	TFormVector 1, 0, 0, rol, 0
+	TFormVector 1, 0, 0, rol, Null
 	Check "Roll turns the right side up", TFormedY(), 1, 0.01
 
 	; Played frames are turned the same way as the pose.
@@ -537,9 +537,9 @@ Function Test_b3d_brush_range:Void()
 	WriteInt file, 0 : WriteInt file, 2 : WriteInt file, 1
 	CloseFile file
 
-	Local mesh:Int32 = LoadMesh(name)
-	CheckTrue "A mesh with brushes that are not there loads", mesh <> 0
-	If mesh <> 0 Then FreeEntity mesh
+	Local mesh:MeshEntity = LoadMesh(name)
+	CheckTrue "A mesh with brushes that are not there loads", mesh <> Null
+	If mesh <> Null Then FreeEntity mesh
 	DeleteFile name
 	DeleteDir folder
 End Function
@@ -583,8 +583,8 @@ Function Test_b3d_limits:Void()
 		WriteNode_b3d_limits file, 41 + 49 * (depth - 1 - i)
 	Next
 	CloseFile file
-	Check "Nested nodes are refused", LoadMesh(name), 0
-	Check "Nested nodes are refused (animated)", LoadAnimMesh(name), 0
+	CheckTrue "Nested nodes are refused", LoadMesh(name) = Null
+	CheckTrue "Nested nodes are refused (animated)", LoadAnimMesh(name) = Null
 	DeleteFile name
 
 	; A vertex chunk that has 2 billion sets of 2 billion numbers for each vertex, and one vertex.
@@ -603,7 +603,7 @@ Function Test_b3d_limits:Void()
 	WriteInt file, $7FFFFFFF
 	For i = 1 To 3 : WriteFloat file, 0.0 : Next
 	CloseFile file
-	Check "Too many sets are refused", LoadMesh(name), 0
+	CheckTrue "Too many sets are refused", LoadMesh(name) = Null
 	DeleteFile name
 
 	; A brush with 2 billion textures.
@@ -616,7 +616,7 @@ Function Test_b3d_limits:Void()
 	WriteByte file, 0
 	For i = 1 To 8 : WriteFloat file, 0.0 : Next
 	CloseFile file
-	Check "Too many textures are refused", LoadMesh(name), 0
+	CheckTrue "Too many textures are refused", LoadMesh(name) = Null
 	DeleteFile name
 
 	DeleteDir folder
@@ -626,7 +626,7 @@ End Function
 ; What GetEntityBlendSource, GetEntityBlendDestination, GetEntityBlendOp and GetEntityBlendColor (and the brush versions) read back
 ; of SetEntityBlend, SetEntityBlendColor, SetBrushBlend and SetBrushBlendColor (#1060): the parts with the defaults of 0 filled in,
 ; and -1 without a custom blend or blend color of their own.
-Global e_blend_getters:Int32
+Global e_blend_getters:Entity
 Global b_blend_getters:Int32
 
 Function Test_blend_getters:Void()
@@ -689,8 +689,8 @@ Function Test_cameras:Void()
 	SetBuffer BackBuffer()
 
 	; Points that are straight ahead are in the middle of the view.
-	Local camera:Int32 = CreateCamera()
-	CheckTrue "CreateCamera", camera <> 0
+	Local camera:CameraEntity = CreateCamera()
+	CheckTrue "CreateCamera", camera <> Null
 	CameraProject camera, 0, 0, 10
 	Check "Ahead is the middle x", ProjectedX(), 160, 0.5
 	Check "Ahead is the middle y", ProjectedY(), 120, 0.5
@@ -741,7 +741,7 @@ Function Test_cameras:Void()
 	CheckTrue "Behind the camera", ProjectedZ() <= 0 Or ProjectedX() < 0 Or ProjectedX() > 320
 
 	; Things are only in view between the near and far range, and inside the sides.
-	Local thing:Int32 = CreatePivot()
+	Local thing:Entity = CreatePivot()
 	PositionEntity thing, 0, 0, 50
 	CheckTrue "EntityInView ahead", EntityInView(thing, camera)
 	PositionEntity thing, 0, 0, -50
@@ -758,7 +758,7 @@ Function Test_cameras:Void()
 	CheckTrue "EntityInView with a nearer range", EntityInView(thing, camera)
 
 	; A mesh is in view if any part of it is.
-	Local big:Int32 = CreateCube()
+	Local big:MeshEntity = CreateCube()
 	ScaleEntity big, 10, 10, 10
 	PositionEntity big, 14, 0, 12
 	CheckTrue "EntityInView for a part of a mesh", EntityInView(big, camera)
@@ -768,8 +768,8 @@ Function Test_cameras:Void()
 	FreeEntity thing
 
 	; The box around the mesh decides, and not the sphere around that: its corner can be empty.
-	Local view:Int32 = CreateCamera()
-	Local edge:Int32 = CreateCube()
+	Local view:CameraEntity = CreateCamera()
+	Local edge:MeshEntity = CreateCube()
 	ScaleEntity edge, 10, 10, 10
 	PositionEntity edge, -43, 0, 20
 	CheckFalse "EntityInView for a box outside of the view", EntityInView(edge, view)
@@ -792,14 +792,14 @@ Function Test_cameras:Void()
 	suite_checks = suite_checks + 10
 
 	; Lights
-	Local light:Int32 = CreateLight()
-	CheckTrue "CreateLight", light <> 0
+	Local light:LightEntity = CreateLight()
+	CheckTrue "CreateLight", light <> Null
 	LightColor light, 255, 200, 100
 	LightRange light, 50
-	Local point:Int32 = CreateLight(2)
-	Local spot:Int32 = CreateLight(3)
-	CheckTrue "CreateLight point", point <> 0 And point <> light
-	CheckTrue "CreateLight spot", spot <> 0 And spot <> point
+	Local point:LightEntity = CreateLight(2)
+	Local spot:LightEntity = CreateLight(3)
+	CheckTrue "CreateLight point", point <> Null And point <> light
+	CheckTrue "CreateLight spot", spot <> Null And spot <> point
 	LightColor point, 0, 255, 0
 	LightRange point, 10
 	AmbientLight 50, 60, 70
@@ -810,11 +810,11 @@ Function Test_cameras:Void()
 	suite_checks = suite_checks + 4
 
 	; Listeners and what they hear.
-	Local listener:Int32 = CreateListener(camera)
-	CheckTrue "CreateListener", listener <> 0
+	Local listener:Entity = CreateListener(camera)
+	CheckTrue "CreateListener", listener <> Null
 	CheckTrue "CreateListener is not the camera", listener <> camera
 	CheckS "CreateListener class", EntityClass(listener), "Listener"
-	Check "CreateListener parent", GetParent(listener), camera
+	CheckTrue "CreateListener parent", GetParent(listener) = camera
 	PositionEntity camera, 3, 4, 5
 	Check "CreateListener follows parent x", EntityX(listener, True), 3
 	Check "CreateListener follows parent z", EntityZ(listener, True), 5
@@ -844,7 +844,7 @@ Function Test_cameras:Void()
 	CloseFile file
 	Local sound:Int32 = Load3DSound(folder + "/silence.wav")
 	CheckTrue "Load3DSound for EmitSound", sound <> 0
-	Local source:Int32 = CreatePivot()
+	Local source:Entity = CreatePivot()
 	PositionEntity source, 0, 0, 5
 	Local channel:Int32 = EmitSound(sound, source)
 	CheckTrue "EmitSound", channel >= 0
@@ -855,8 +855,8 @@ Function Test_cameras:Void()
 	DeleteFile folder + "/silence.wav"
 
 	; Sprites are flat pictures that face the camera.
-	Local sprite:Int32 = CreateSprite()
-	CheckTrue "CreateSprite", sprite <> 0
+	Local sprite:SpriteEntity = CreateSprite()
+	CheckTrue "CreateSprite", sprite <> Null
 	ScaleSprite sprite, 2, 3
 	RotateSprite sprite, 45
 	SpriteViewMode sprite, 1
@@ -865,26 +865,26 @@ Function Test_cameras:Void()
 	SpriteViewMode sprite, 4
 	PositionEntity sprite, 1, 2, 3
 	Check "A sprite is an entity", EntityX(sprite), 1
-	Local child:Int32 = CreateSprite(sprite)
-	CheckTrue "CreateSprite with a parent", child <> 0
+	Local child:SpriteEntity = CreateSprite(sprite)
+	CheckTrue "CreateSprite with a parent", child <> Null
 	FreeEntity child
 	FreeEntity sprite
 	suite_checks = suite_checks + 5
 
 	; Sprites from files, and where they are held.
-	Local from_file:Int32 = LoadSprite("../checker.png")
-	CheckTrue "LoadSprite", from_file <> 0
+	Local from_file:SpriteEntity = LoadSprite("../checker.png")
+	CheckTrue "LoadSprite", from_file <> Null
 	CheckS "LoadSprite is a sprite", EntityClass(from_file), "Sprite"
-	Check "LoadSprite missing", LoadSprite("suite_does_not_exist.png"), 0
-	Local holder:Int32 = CreatePivot()
-	Local held:Int32 = LoadSprite("../checker.png", 1 + 4, holder)
-	Check "LoadSprite parent", GetParent(held), holder
+	CheckTrue "LoadSprite missing", LoadSprite("suite_does_not_exist.png") = Null
+	Local holder:Entity = CreatePivot()
+	Local held:SpriteEntity = LoadSprite("../checker.png", 1 + 4, holder)
+	CheckTrue "LoadSprite parent", GetParent(held) = holder
 	HandleSprite from_file, 1, -1
 	HandleSprite from_file, 0, 0
 	suite_checks = suite_checks + 1
 
 	; The cone of a spot light.
-	Local cone:Int32 = CreateLight(3)
+	Local cone:LightEntity = CreateLight(3)
 	LightConeAngles cone, 10, 20
 	LightConeAngles cone, 30, 10
 	LightConeAngles cone, -5, 400
@@ -898,28 +898,28 @@ End Function
 ; their handle is taken by a new entity, their type is taken away and given back, or they are copied.
 ; CountCollisions CollisionEntity FreeEntity CopyEntity UpdateWorld EntityType EntityRadius Collisions
 Const T_SHOT_collider_list:Int32 = 1, T_WALL_collider_list:Int32 = 2
-Function MakeWall:Int32(x:Float32)
-	Local wall:Int32 = CreatePivot()
+Function MakeWall:Entity(x:Float32)
+	Local wall:Entity = CreatePivot()
 	EntityType wall, T_WALL_collider_list
 	EntityRadius wall, 1
 	PositionEntity wall, x, 0, 5
 	ResetEntity wall
 	Return wall
 End Function
-Function MakeShot:Int32(x:Float32)
-	Local shot:Int32 = CreatePivot()
+Function MakeShot:Entity(x:Float32)
+	Local shot:Entity = CreatePivot()
 	EntityType shot, T_SHOT_collider_list
 	EntityRadius shot, 1
 	PositionEntity shot, x, 0, 0
 	ResetEntity shot
 	Return shot
 End Function
-Function Fire:Void(shot:Int32)
+Function Fire:Void(shot:Entity)
 	PositionEntity shot, EntityX(shot), 0, 0
 	ResetEntity shot
 	TranslateEntity shot, 0, 0, 5
 End Function
-Dim shots_collider_list:Int32(20)
+Dim shots_collider_list:Entity(20)
 
 Function Test_collider_list:Void()
 	Section "blitz3d_collider_list"
@@ -933,18 +933,18 @@ Function Test_collider_list:Void()
 
 
 	; A shot that is made after many other entities.
-	Local filler:Int32 = CreatePivot()
-	Local spare:Int32 = CreatePivot()
+	Local filler:Entity = CreatePivot()
+	Local spare:Entity = CreatePivot()
 	Local i:Int32
 	For i = 1 To 40
 		CreatePivot()
 	Next
-	Local wall1:Int32 = MakeWall(0)
-	Local shot1:Int32 = MakeShot(0)
+	Local wall1:Entity = MakeWall(0)
+	Local shot1:Entity = MakeShot(0)
 	Fire shot1
 	UpdateWorld
 	Check "A shot hits its wall", CountCollisions(shot1), 1
-	Check "A shot hits its wall, entity", CollisionEntity(shot1, 1), wall1
+	CheckTrue "A shot hits its wall, entity", CollisionEntity(shot1, 1) = wall1
 
 	; Its type taken away: it goes through.
 	EntityType shot1, 0
@@ -961,32 +961,35 @@ Function Test_collider_list:Void()
 	Check "A shot given its type back hits once", CountCollisions(shot1), 1
 
 	; A wall and a shot freed, and their handles taken by new entities: one without a type, one with.
+	; A slot is only free once nothing holds the freed entity any more (typed handles), so the variables let go of them too.
 	FreeEntity filler
 	FreeEntity wall1
-	Local plain:Int32 = CreatePivot()
-	Local wall2:Int32 = MakeWall(0)
-	Check "The new wall took a freed handle", wall2 < shot1, 1
+	filler = Null
+	wall1 = Null
+	Local plain:Entity = CreatePivot()
+	Local wall2:Entity = MakeWall(0)
 	Fire shot1
 	UpdateWorld
-	Check "A shot hits a wall that took a freed handle", CollisionEntity(shot1, 1), wall2
+	CheckTrue "A shot hits a wall that took a freed handle", CollisionEntity(shot1, 1) = wall2
 	Check "It hits it once", CountCollisions(shot1), 1
 	FreeEntity shot1
 	FreeEntity spare
-	Local shot2:Int32 = MakeShot(0)
-	Check "The new shot took a freed handle", shot2 < wall2, 1
+	shot1 = Null
+	spare = Null
+	Local shot2:Entity = MakeShot(0)
 	Fire shot2
 	UpdateWorld
 	Check "A shot that took a freed handle hits once", CountCollisions(shot2), 1
-	Check "A shot that took a freed handle hits the wall", CollisionEntity(shot2, 1), wall2
+	CheckTrue "A shot that took a freed handle hits the wall", CollisionEntity(shot2, 1) = wall2
 
 	; A copy of a shot collides like the shot.
-	Local shot3:Int32 = CopyEntity(shot2)
+	Local shot3:Entity = CopyEntity(shot2)
 	PositionEntity shot3, 10, 0, 0
-	Local wall3:Int32 = MakeWall(10)
+	Local wall3:Entity = MakeWall(10)
 	Fire shot3
 	UpdateWorld
 	Check "A copied shot hits", CountCollisions(shot3), 1
-	Check "A copied shot hits its wall", CollisionEntity(shot3, 1), wall3
+	CheckTrue "A copied shot hits its wall", CollisionEntity(shot3, 1) = wall3
 
 	; Many freed and made again.
 	Dim shots_collider_list(20)
@@ -1026,20 +1029,20 @@ Function Test_collisions:Void()
 
 
 	; The ground is a cube that is 20 wide, 2 high and 20 deep, with its top at y = 0.
-	Local ground:Int32 = CreateCube()
+	Local ground:MeshEntity = CreateCube()
 	ScaleEntity ground, 10, 1, 10
 	PositionEntity ground, 0, -1, 0
 	EntityType ground, T_GROUND_collisions
 	EntityPickMode ground, 2
 
 	; A wall with its face at x = 4.
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 1, 5, 10
 	PositionEntity wall, 5, 5, 0
 	EntityType wall, T_WALL_collisions
 	EntityPickMode wall, 2
 
-	Local player:Int32 = CreatePivot()
+	Local player:Entity = CreatePivot()
 	EntityType player, T_PLAYER_collisions
 	EntityRadius player, 1
 	PositionEntity player, -4, 5, 0
@@ -1048,7 +1051,7 @@ Function Test_collisions:Void()
 	; Without rules nothing collides.
 	UpdateWorld
 	Check "No rules, no collisions", CountCollisions(player), 0
-	Check "No rules, EntityCollided", EntityCollided(player, T_GROUND_collisions), 0
+	CheckTrue "No rules, EntityCollided", EntityCollided(player, T_GROUND_collisions) = Null
 	TranslateEntity player, 0, -10, 0
 	UpdateWorld
 	CheckTrue "No rules, falls through", EntityY(player) < 0
@@ -1071,9 +1074,9 @@ Function Test_collisions:Void()
 	Next
 	CheckTrue "Stats3D counts the triangles that collisions looked at", tested > 0
 	Check "Lands on the ground", EntityY(player), 1, 0.05
-	Check "EntityCollided", EntityCollided(player, T_GROUND_collisions), ground
+	CheckTrue "EntityCollided", EntityCollided(player, T_GROUND_collisions) = ground
 	Check "CountCollisions", CountCollisions(player) > 0, 1
-	Check "CollisionEntity", CollisionEntity(player, 1), ground
+	CheckTrue "CollisionEntity", CollisionEntity(player, 1) = ground
 	Check "CollisionNY of level ground", CollisionNY(player, 1), 1, 0.05
 	Check "CollisionNX of level ground", CollisionNX(player, 1), 0, 0.05
 	Check "CollisionNZ of level ground", CollisionNZ(player, 1), 0, 0.05
@@ -1083,7 +1086,7 @@ Function Test_collisions:Void()
 	CheckTrue "CollisionTime", CollisionTime(player, 1) >= 0 And CollisionTime(player, 1) <= 1
 	Check "CollisionSurface", CollisionSurface(player, 1), GetSurface(ground, 1)
 	CheckTrue "CollisionTriangle", CollisionTriangle(player, 1) >= 0 And CollisionTriangle(player, 1) < CountTriangles(GetSurface(ground, 1))
-	Check "Nothing was hit that was not in the way", EntityCollided(player, T_WALL_collisions), 0
+	CheckTrue "Nothing was hit that was not in the way", EntityCollided(player, T_WALL_collisions) = Null
 
 	; Running into the wall stops at its face, and slides on in the other direction.
 	For i = 1 To 40
@@ -1092,7 +1095,7 @@ Function Test_collisions:Void()
 	Next
 	Check "Stopped by the wall", EntityX(player), 3, 0.05
 	Check "Slid along the wall", EntityZ(player), 8, 0.1
-	Check "EntityCollided with the wall", EntityCollided(player, T_WALL_collisions), wall
+	CheckTrue "EntityCollided with the wall", EntityCollided(player, T_WALL_collisions) = wall
 	Local wallhit:Int32 = 0
 	For i = 1 To CountCollisions(player)
 		If CollisionEntity(player, i) = wall Then wallhit = i
@@ -1125,7 +1128,7 @@ Function Test_collisions:Void()
 	CheckTrue "Stopped dead, z", EntityZ(player) < 2.5
 
 	; Spheres against spheres.
-	Local ball:Int32 = CreatePivot()
+	Local ball:Entity = CreatePivot()
 	EntityType ball, T_BALL_collisions
 	EntityRadius ball, 2
 	PositionEntity ball, 0, 1, -8
@@ -1138,10 +1141,10 @@ Function Test_collisions:Void()
 		UpdateWorld
 	Next
 	Check "Stopped by the ball", EntityZ(player), -5, 0.1
-	Check "Collided with the ball", EntityCollided(player, T_BALL_collisions), ball
+	CheckTrue "Collided with the ball", EntityCollided(player, T_BALL_collisions) = ball
 
 	; Spheres against boxes: the box is the one that the entity was given.
-	Local box:Int32 = CreateCube()
+	Local box:MeshEntity = CreateCube()
 	EntityType box, T_BOX_collisions
 	EntityBox box, -2, -2, -2, 4, 4, 4
 	PositionEntity box, 0, 1, 10
@@ -1154,11 +1157,11 @@ Function Test_collisions:Void()
 		UpdateWorld
 	Next
 	Check "Stopped by the box", EntityZ(player), 7, 0.1
-	Check "Collided with the box", EntityCollided(player, T_BOX_collisions), box
+	CheckTrue "Collided with the box", EntityCollided(player, T_BOX_collisions) = box
 
 	; Picking: lines, from entities and through the camera.
-	Check "LinePick", LinePick(-4, 10, 0, 0, -20, 0), ground
-	Check "PickedEntity", PickedEntity(), ground
+	CheckTrue "LinePick", LinePick(-4, 10, 0, 0, -20, 0) = ground
+	CheckTrue "PickedEntity", PickedEntity() = ground
 	Check "PickedX", PickedX(), -4, 0.01
 	Check "PickedY", PickedY(), 0, 0.01
 	Check "PickedZ", PickedZ(), 0, 0.01
@@ -1168,56 +1171,56 @@ Function Test_collisions:Void()
 	Check "PickedTime", PickedTime(), 0.5, 0.01
 	Check "PickedSurface", PickedSurface(), GetSurface(ground, 1)
 	CheckTrue "PickedTriangle", PickedTriangle() >= 0
-	Check "LinePick that misses", LinePick(0, 10, 0, 0, 5, 0), 0
-	Check "Nothing is picked", PickedEntity(), 0
+	CheckTrue "LinePick that misses", LinePick(0, 10, 0, 0, 5, 0) = Null
+	CheckTrue "Nothing is picked", PickedEntity() = Null
 	Check "Nothing is picked, time", PickedTime(), 1, 0.01
-	Check "LinePick of a wall", LinePick(0, 5, 0, 20, 0, 0), wall
+	CheckTrue "LinePick of a wall", LinePick(0, 5, 0, 20, 0, 0) = wall
 	Check "LinePick of a wall, x", PickedX(), 4, 0.01
 	Check "LinePick of a wall, normal", PickedNX(), -1, 0.01
-	Check "LinePick with a radius", LinePick(-4, 10, 0, 0, -20, 0, 0.5), ground
+	CheckTrue "LinePick with a radius", LinePick(-4, 10, 0, 0, -20, 0, 0.5) = ground
 
 	; A radius makes the line thick for polygons too, not only for spheres. This line passes 0.5 above the top of the wall.
-	Check "LinePick above the wall without a radius", LinePick(0, 10.5, 0, 20, 0, 0), 0
-	Check "LinePick above the wall with a radius", LinePick(0, 10.5, 0, 20, 0, 0, 1), wall
-	Check "LinePick with a radius, nothing in the way", LinePick(0, 12, 0, 20, 0, 0, 1), 0
-	Check "LinePick with a radius, time", LinePick(0, 5, 0, 20, 0, 0, 1), wall
+	CheckTrue "LinePick above the wall without a radius", LinePick(0, 10.5, 0, 20, 0, 0) = Null
+	CheckTrue "LinePick above the wall with a radius", LinePick(0, 10.5, 0, 20, 0, 0, 1) = wall
+	CheckTrue "LinePick with a radius, nothing in the way", LinePick(0, 12, 0, 20, 0, 0, 1) = Null
+	CheckTrue "LinePick with a radius, time", LinePick(0, 5, 0, 20, 0, 0, 1) = wall
 	Check "LinePick with a radius, time", PickedTime(), 3 / 20.0, 0.01
 	Check "LinePick with a radius, x is on the face", PickedX(), 4, 0.01
 	Check "LinePick with a radius, normal", PickedNX(), -1, 0.01
 
 	; Things that are not meant to be picked are not.
 	EntityPickMode wall, 0
-	Check "A wall that can not be picked", LinePick(0, 5, 0, 20, 0, 0), 0
+	CheckTrue "A wall that can not be picked", LinePick(0, 5, 0, 20, 0, 0) = Null
 	EntityPickMode wall, 2, False
-	Check "A wall that does not hide things", LinePick(0, 5, 0, 20, 0, 0), wall
+	CheckTrue "A wall that does not hide things", LinePick(0, 5, 0, 20, 0, 0) = wall
 	EntityPickMode wall, 1
-	CheckTrue "Spheres can be picked", LinePick(0, 5, 0, 20, 0, 0) = wall Or LinePick(0, 5, 0, 20, 0, 0) = 0
+	CheckTrue "Spheres can be picked", LinePick(0, 5, 0, 20, 0, 0) = wall Or LinePick(0, 5, 0, 20, 0, 0) = Null
 	EntityPickMode wall, 3
-	CheckTrue "Boxes can be picked", LinePick(0, 5, 0, 20, 0, 0) = wall Or LinePick(0, 5, 0, 20, 0, 0) = 0
-	Check "A box is hit by a line", LinePick(0, 5, 0, 20, 0, 0), wall
+	CheckTrue "Boxes can be picked", LinePick(0, 5, 0, 20, 0, 0) = wall Or LinePick(0, 5, 0, 20, 0, 0) = Null
+	CheckTrue "A box is hit by a line", LinePick(0, 5, 0, 20, 0, 0) = wall
 	; Like the original the box does not get the scale of the entity, so it is two long here and its top is at y = 6.
-	Check "A box is missed by a thin line above it", LinePick(0, 6.5, 0, 20, 0, 0), 0
-	Check "A box is hit by a thick line above it", LinePick(0, 6.5, 0, 20, 0, 0, 1), wall
+	CheckTrue "A box is missed by a thin line above it", LinePick(0, 6.5, 0, 20, 0, 0) = Null
+	CheckTrue "A box is hit by a thick line above it", LinePick(0, 6.5, 0, 20, 0, 0, 1) = wall
 	EntityPickMode wall, 2
 
 	; An entity picks what is in front of it, as far as it is asked to.
-	Local looker:Int32 = CreatePivot()
+	Local looker:Entity = CreatePivot()
 	PositionEntity looker, -8, 2, 0
 	RotateEntity looker, 0, -90, 0
-	Check "EntityPick", EntityPick(looker, 30), wall
-	Check "EntityPick that is too short", EntityPick(looker, 5), 0
+	CheckTrue "EntityPick", EntityPick(looker, 30) = wall
+	CheckTrue "EntityPick that is too short", EntityPick(looker, 5) = Null
 
 	; The camera picks what is at a place of the screen.
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, -4, 10, 0
 	RotateEntity camera, 90, 0, 0
-	Check "CameraPick", CameraPick(camera, 160, 120), ground
+	CheckTrue "CameraPick", CameraPick(camera, 160, 120) = ground
 	Check "CameraPick at the edge", CameraPick(camera, 0, 0) <> wall, 1
 	Check "CameraPick position", PickedY(), 0, 0.01
-	Check "CameraPick of the sky", CameraPick(camera, 160, 120) <> 0, 1
+	Check "CameraPick of the sky", CameraPick(camera, 160, 120) <> Null, 1
 
 	; Looking through things.
-	Local seen:Int32 = CreatePivot()
+	Local seen:Entity = CreatePivot()
 	PositionEntity seen, 8, 2, 0
 	PositionEntity looker, -8, 2, 0
 	Check "A wall in the way", EntityVisible(looker, seen), 0
@@ -1226,10 +1229,10 @@ Function Test_collisions:Void()
 	Check "Seeing through what does not obscure", EntityVisible(looker, seen), 1
 
 	; Meshes that touch.
-	Local a:Int32 = CreateCube()
-	Local b:Int32 = CreateCube()
+	Local a:MeshEntity = CreateCube()
+	Local b:MeshEntity = CreateCube()
 	PositionEntity b, 1, 0, 0
-	Local c:Int32 = CreateCube()
+	Local c:MeshEntity = CreateCube()
 	PositionEntity c, 5, 0, 0
 	Check "MeshesIntersect", MeshesIntersect(a, b), 1
 	Check "MeshesIntersect apart", MeshesIntersect(a, c), 0
@@ -1251,11 +1254,11 @@ Function Test_collisions_destination_higher_handle:Void()
 	Collisions T_SHOT_collisions_destination_higher_handle, T_ASTEROID_collisions_destination_higher_handle, 1, 1
 
 	; The shot has the lower handle, so it is collided before the asteroid is looked at.
-	Local shot:Int32 = CreatePivot()
+	Local shot:Entity = CreatePivot()
 	EntityType shot, T_SHOT_collisions_destination_higher_handle
 	EntityRadius shot, 1
 
-	Local asteroid:Int32 = CreatePivot()
+	Local asteroid:Entity = CreatePivot()
 	EntityType asteroid, T_ASTEROID_collisions_destination_higher_handle
 	EntityRadius asteroid, 5
 	PositionEntity asteroid, 0, 0, 10
@@ -1265,8 +1268,8 @@ Function Test_collisions_destination_higher_handle:Void()
 	UpdateWorld
 	TranslateEntity shot, 0, 0, 10
 	UpdateWorld
-	Check "The shot hit the asteroid", EntityCollided(shot, T_ASTEROID_collisions_destination_higher_handle), asteroid
-	Check "The asteroid was hit by the shot", EntityCollided(asteroid, T_SHOT_collisions_destination_higher_handle), shot
+	CheckTrue "The shot hit the asteroid", EntityCollided(shot, T_ASTEROID_collisions_destination_higher_handle) = asteroid
+	CheckTrue "The asteroid was hit by the shot", EntityCollided(asteroid, T_SHOT_collisions_destination_higher_handle) = shot
 	Check "The asteroid has one collision", CountCollisions(asteroid), 1
 	EndGraphics
 End Function
@@ -1283,9 +1286,9 @@ Function Test_collisions_many:Void()
 
 
 	; A lot of things that are far from where the movers go.
-	Local far:Int32 = CreateCube()
+	Local far:MeshEntity = CreateCube()
 	Local i:Int32
-	Local e:Int32
+	Local e:Entity
 	For i = 1 To 60
 		e = CopyEntity(far)
 		PositionEntity e, (i Mod 10) * 6 - 30, 0, 200 + (i / 10) * 6
@@ -1301,18 +1304,18 @@ Function Test_collisions_many:Void()
 	FreeEntity far
 
 	; A wall of polygons, a sphere and a box on the way of three movers.
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 1, 5, 5
 	PositionEntity wall, 20, 0, 0
 	EntityType wall, T_STATIC_collisions_many
 
-	Local ball:Int32 = CreateSphere(8)
+	Local ball:MeshEntity = CreateSphere(8)
 	ScaleEntity ball, 2, 2, 2
 	PositionEntity ball, 20, 0, 30
 	EntityType ball, T_SPHERE_collisions_many
 	EntityRadius ball, 2
 
-	Local crate:Int32 = CreateCube()
+	Local crate:MeshEntity = CreateCube()
 	PositionEntity crate, 20, 0, 60
 	EntityType crate, T_BOX_collisions_many
 
@@ -1320,14 +1323,14 @@ Function Test_collisions_many:Void()
 	Collisions T_MOVER_collisions_many, T_SPHERE_collisions_many, 1, 1
 	Collisions T_MOVER_collisions_many, T_BOX_collisions_many, 3, 1
 
-	Local m1:Int32 = CreatePivot()
+	Local m1:Entity = CreatePivot()
 	EntityType m1, T_MOVER_collisions_many
 	EntityRadius m1, 1
-	Local m2:Int32 = CreatePivot()
+	Local m2:Entity = CreatePivot()
 	EntityType m2, T_MOVER_collisions_many
 	EntityRadius m2, 1
 	PositionEntity m2, 0, 0, 30
-	Local m3:Int32 = CreatePivot()
+	Local m3:Entity = CreatePivot()
 	EntityType m3, T_MOVER_collisions_many
 	EntityRadius m3, 1
 	PositionEntity m3, 0, 0, 60
@@ -1340,9 +1343,9 @@ Function Test_collisions_many:Void()
 	Check "Stopped by the wall", EntityX(m1), 18, 0.05
 	Check "Stopped by the sphere", EntityX(m2), 17, 0.05
 	Check "Stopped by the box", EntityX(m3), 18, 0.05
-	Check "The wall is what was hit", CollisionEntity(m1, 1), wall
-	Check "The sphere is what was hit", CollisionEntity(m2, 1), ball
-	Check "The box is what was hit", CollisionEntity(m3, 1), crate
+	CheckTrue "The wall is what was hit", CollisionEntity(m1, 1) = wall
+	CheckTrue "The sphere is what was hit", CollisionEntity(m2, 1) = ball
+	CheckTrue "The box is what was hit", CollisionEntity(m3, 1) = crate
 
 	; What is moved to the path is in the way, and what is moved off it is not.
 	PositionEntity m1, 0, 0, 100
@@ -1350,7 +1353,7 @@ Function Test_collisions_many:Void()
 	PositionEntity wall, 20, 0, 400
 	ResetEntity wall
 	UpdateWorld
-	Local blocker:Int32 = CreateCube()
+	Local blocker:MeshEntity = CreateCube()
 	PositionEntity blocker, 40, 0, 100
 	EntityType blocker, T_STATIC_collisions_many
 	ResetEntity blocker
@@ -1360,14 +1363,14 @@ Function Test_collisions_many:Void()
 	Check "The wall that was moved away is not in the way", EntityZ(m1), 100, 0.001
 
 	; What is below a parent that moves is where the parent put it.
-	Local parent:Int32 = CreatePivot()
+	Local parent:Entity = CreatePivot()
 	PositionEntity parent, 0, 0, -50
-	Local child:Int32 = CreateCube()
+	Local child:MeshEntity = CreateCube()
 	EntityParent child, parent
 	PositionEntity child, 30, 0, 0
 	EntityType child, T_STATIC_collisions_many
 	ResetEntity child
-	Local m4:Int32 = CreatePivot()
+	Local m4:Entity = CreatePivot()
 	EntityType m4, T_MOVER_collisions_many
 	EntityRadius m4, 1
 	PositionEntity m4, 0, 0, -50
@@ -1404,13 +1407,13 @@ Function Test_collisions_response:Void()
 
 
 	; The ground is a cube that is 20 wide, 2 high and 20 deep, with its top at y = 0.
-	Local ground:Int32 = CreateCube()
+	Local ground:MeshEntity = CreateCube()
 	ScaleEntity ground, 10, 1, 10
 	PositionEntity ground, 0, -1, 0
 	EntityType ground, T_GROUND_collisions_response
 	EntityPickMode ground, 2
 
-	Local player:Int32 = CreatePivot()
+	Local player:Entity = CreatePivot()
 	EntityType player, T_PLAYER_collisions_response
 	EntityRadius player, 1
 
@@ -1426,7 +1429,7 @@ Function Test_collisions_response:Void()
 			UpdateWorld
 		Next
 		Check "Response " + response + " lands on the ground", EntityY(player), 1, 0.05
-		Check "Response " + response + " reports the collision", EntityCollided(player, T_GROUND_collisions_response), ground
+		CheckTrue "Response " + response + " reports the collision", EntityCollided(player, T_GROUND_collisions_response) = ground
 	Next
 End Function
 
@@ -1443,12 +1446,12 @@ Function Test_collisions_reused_handle:Void()
 
 	Collisions T_SHOT_collisions_reused_handle, T_ASTEROID_collisions_reused_handle, 1, 1
 
-	Local asteroid:Int32 = CreatePivot()
+	Local asteroid:Entity = CreatePivot()
 	EntityType asteroid, T_ASTEROID_collisions_reused_handle
 	EntityRadius asteroid, 5
 	PositionEntity asteroid, 0, 0, 10
 
-	Local shot:Int32 = CreatePivot()
+	Local shot:Entity = CreatePivot()
 	EntityType shot, T_SHOT_collisions_reused_handle
 	EntityRadius shot, 1
 	PositionEntity shot, 0, 0, 0
@@ -1456,16 +1459,16 @@ Function Test_collisions_reused_handle:Void()
 	TranslateEntity shot, 0, 0, 10
 	UpdateWorld
 	Check "The shot hit the asteroid", CountCollisions(shot), 1
-	Check "The shot hit the asteroid, entity", CollisionEntity(shot, 1), asteroid
+	CheckTrue "The shot hit the asteroid, entity", CollisionEntity(shot, 1) = asteroid
 
 	; Free the shot and the asteroid. A new shot has no collisions yet, whatever the freed entity had.
 	FreeEntity shot
 	FreeEntity asteroid
-	Local shot2:Int32 = CreatePivot()
+	Local shot2:Entity = CreatePivot()
 	EntityType shot2, T_SHOT_collisions_reused_handle
 	EntityRadius shot2, 1
 	Check "A new shot has no collisions", CountCollisions(shot2), 0
-	Check "A new shot has no collided entity", EntityCollided(shot2, T_ASTEROID_collisions_reused_handle), 0
+	CheckTrue "A new shot has no collided entity", EntityCollided(shot2, T_ASTEROID_collisions_reused_handle) = Null
 	EndGraphics
 End Function
 
@@ -1478,17 +1481,17 @@ Function Test_copyentity_original:Void()
 
 	; The original has no copy of a camera, a light or a terrain: what it makes of them is a pivot with the same name, place and
 	; collision type. Everything else keeps its class.
-	Local cam:Int32 = CreateCamera()
+	Local cam:CameraEntity = CreateCamera()
 	NameEntity cam, "cam"
 	PositionEntity cam, 1, 2, 3
 	EntityType cam, 3
-	Local copy:Int32 = CopyEntity(cam)
+	Local copy:CameraEntity = CopyEntity(cam)
 	CheckS "A camera is copied as", EntityClass(copy), "Pivot"
 	CheckS "The copy of a camera keeps the name", EntityName(copy), "cam"
 	Check "The copy of a camera keeps the place", EntityY(copy), 2
 	Check "The copy of a camera keeps the type", GetEntityType(copy), 3
 
-	Local lit:Int32 = CreateLight()
+	Local lit:LightEntity = CreateLight()
 	CheckS "A light is copied as", EntityClass(CopyEntity(lit)), "Pivot"
 	CheckS "A terrain is copied as", EntityClass(CopyEntity(CreateTerrain(32))), "Pivot"
 	CheckS "A cube is copied as", EntityClass(CopyEntity(CreateCube())), "Mesh"
@@ -1498,22 +1501,22 @@ Function Test_copyentity_original:Void()
 	CheckS "A pivot is copied as", EntityClass(CopyEntity(CreatePivot())), "Pivot"
 
 	; The children are numbered in the order they became children, not by the handles that were free when they were made.
-	Local root:Int32 = CreatePivot()
-	Local a:Int32
+	Local root:Entity = CreatePivot()
+	Local a:MeshEntity
 	a = CreateCube(root) : NameEntity a, "A"
-	Local b:Int32
+	Local b:SpriteEntity
 	b = CreateSprite(root) : NameEntity b, "B"
-	Local c:Int32
+	Local c:Entity
 	c = CreatePivot(root) : NameEntity c, "C"
 	FreeEntity b
-	Local d:Int32
+	Local d:MeshEntity
 	d = CreateCube(root) : NameEntity d, "D"
-	Local g:Int32
+	Local g:Entity
 	g = CreatePivot(d) : NameEntity g, "G"
 	CheckS "Child 1", EntityName(GetChild(root, 1)), "A"
 	CheckS "Child 2", EntityName(GetChild(root, 2)), "C"
 	CheckS "Child 3", EntityName(GetChild(root, 3)), "D"
-	Local rc:Int32 = CopyEntity(root)
+	Local rc:Entity = CopyEntity(root)
 	CheckS "Copied child 1", EntityName(GetChild(rc, 1)), "A"
 	CheckS "Copied child 2", EntityName(GetChild(rc, 2)), "C"
 	CheckS "Copied child 3", EntityName(GetChild(rc, 3)), "D"
@@ -1525,28 +1528,28 @@ Function Test_copyentity_original:Void()
 	CheckS "The grandchild order after EntityParent 2", EntityName(GetChild(d, 2)), "A"
 
 	; The parent of the copy is the one that was asked for, not the one of the original, and the place stays as it is in the parent.
-	Local par:Int32 = CreatePivot()
+	Local par:Entity = CreatePivot()
 	PositionEntity par, 10, 0, 0
-	Local ch:Int32 = CreateCube(par)
+	Local ch:MeshEntity = CreateCube(par)
 	PositionEntity ch, 1, 0, 0
-	Local c1:Int32 = CopyEntity(ch)
-	Check "No parent for a copy of a child", GetParent(c1), 0
+	Local c1:MeshEntity = CopyEntity(ch)
+	CheckTrue "No parent for a copy of a child", GetParent(c1) = Null
 	Check "The place of the copy of a child", EntityX(c1), 1
-	Check "The parent of a copy", GetParent(CopyEntity(ch, par)), par
-	Check "A copy can be a child of its original", GetParent(CopyEntity(ch, ch)), ch
+	CheckTrue "The parent of a copy", GetParent(CopyEntity(ch, par)) = par
+	CheckTrue "A copy can be a child of its original", GetParent(CopyEntity(ch, ch)) = ch
 	Check "The original has a child now", CountChildren(ch), 1
 
 	; A copy starts moving from where it is, not from where the original was at the last UpdateWorld, so the wall between does not stop it.
 	Collisions 1, 2, 2, 1
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 1, 100, 100
 	PositionEntity wall, 50, 0, 0
 	EntityType wall, 2
-	Local src:Int32 = CreateSphere()
+	Local src:MeshEntity = CreateSphere()
 	EntityType src, 1
 	UpdateWorld
 	PositionEntity src, 100, 0, 0
-	Local moved:Int32 = CopyEntity(src)
+	Local moved:MeshEntity = CopyEntity(src)
 	UpdateWorld
 	Check "A copy does not collide on the way from the original", EntityX(moved), 100
 
@@ -1558,8 +1561,8 @@ End Function
 ; meshes with materials, normals, texture coordinates and vertex colors, frames, animation keys, and damaged files.
 ; models/ has the models, which tools/generate_x_fixtures.py writes.
 Function CheckQuad:Void(file:String)
-	Local mesh:Int32 = LoadMesh(file)
-	CheckTrue file + ": LoadMesh gives an entity", mesh <> 0
+	Local mesh:MeshEntity = LoadMesh(file)
+	CheckTrue file + ": LoadMesh gives an entity", mesh <> Null
 	Check file + ": one surface for each material", CountSurfaces(mesh), 2
 	Local red:Int32 = GetSurface(mesh, 1)
 	Local blue:Int32 = GetSurface(mesh, 2)
@@ -1588,15 +1591,15 @@ Function CheckQuad:Void(file:String)
 	FreeBrush brush
 	FreeEntity mesh
 
-	Local anim:Int32 = LoadAnimMesh(file)
-	CheckTrue file + ": LoadAnimMesh gives an entity", anim <> 0
+	Local anim:Entity = LoadAnimMesh(file)
+	CheckTrue file + ": LoadAnimMesh gives an entity", anim <> Null
 	Check file + ": one frame at the top", CountChildren(anim), 1
-	Local root:Int32 = GetChild(anim, 1)
+	Local root:Entity = GetChild(anim, 1)
 	CheckS file + ": the frame keeps its name", EntityName(root), "Root"
 	Check file + ": the frame is moved", EntityX(root), 1, 0.001
 	Check file + ": the frame is moved up", EntityY(root), 2, 0.001
-	Local child:Int32 = FindChild(anim, "Child")
-	CheckTrue file + ": the child is there", child <> 0
+	Local child:Entity = FindChild(anim, "Child")
+	CheckTrue file + ": the child is there", child <> Null
 	CheckS file + ": the child is in the root", EntityName(GetParent(child)), "Root"
 	Check file + ": the keys play for 10 frames", AnimLength(anim), 10
 	SetAnimTime anim, 0
@@ -1621,8 +1624,8 @@ Function Test_directx_models:Void()
 	CheckQuad("models/x_bzip.x")
 
 	; A mesh that is not in a frame, without normals, with a face of five corners, and a template that the file makes for itself.
-	Local fan:Int32 = LoadMesh("models/x_nonormals.x")
-	CheckTrue "A mesh without a frame", fan <> 0
+	Local fan:MeshEntity = LoadMesh("models/x_nonormals.x")
+	CheckTrue "A mesh without a frame", fan <> Null
 	Check "One surface", CountSurfaces(fan), 1
 	Local s:Int32 = GetSurface(fan, 1)
 	Check "Five corners", CountVertices(s), 5
@@ -1633,21 +1636,21 @@ Function Test_directx_models:Void()
 	Check "The fan is wide", MeshWidth(fan), 4, 0.001
 
 	; A file that ends in the middle of an object keeps what is before it.
-	Local bad:Int32 = LoadMesh("models/x_bad.x")
-	CheckTrue "A damaged file gives what is before the damage", bad <> 0
+	Local bad:MeshEntity = LoadMesh("models/x_bad.x")
+	CheckTrue "A damaged file gives what is before the damage", bad <> Null
 	Check "The surfaces before the damage", CountSurfaces(bad), 2
 
 	; Templates without members inside arrays of arrays of them read no tokens, so only a limit on the values stops them. This used to hang.
-	Local nested:Int32 = LoadMesh("models/x_nested.x")
-	CheckTrue "Nested empty templates end, and keep what is before them", nested <> 0
+	Local nested:MeshEntity = LoadMesh("models/x_nested.x")
+	CheckTrue "Nested empty templates end, and keep what is before them", nested <> Null
 	Check "The surfaces before the nested templates", CountSurfaces(nested), 2
 
 	; Things that are not models.
-	Check "A .x file that is not there is 0", LoadMesh("models/nothing.x"), 0
+	CheckTrue "A .x file that is not there is 0", LoadMesh("models/nothing.x") = Null
 
 	; LoaderMatrix turns every .x file when it is loaded: z becomes x and x becomes -z.
 	LoaderMatrix "x", 0, 0, -1, 0, 1, 0, 1, 0, 0
-	Local turned:Int32 = LoadMesh("models/x_text.x")
+	Local turned:MeshEntity = LoadMesh("models/x_text.x")
 	s = GetSurface(turned, 1)
 	Check "Turned corner 0 x", VertexX(s, 0), 3, 0.001
 	Check "Turned corner 0 y", VertexY(s, 0), 1, 0.001
@@ -1670,8 +1673,8 @@ Function Test_entities:Void()
 	SetBuffer BackBuffer()
 
 	; New entities are at the origin, facing forward.
-	Local pivot:Int32 = CreatePivot()
-	CheckTrue "CreatePivot", pivot <> 0
+	Local pivot:Entity = CreatePivot()
+	CheckTrue "CreatePivot", pivot <> Null
 	Check "x", EntityX(pivot), 0
 	Check "y", EntityY(pivot), 0
 	Check "z", EntityZ(pivot), 0
@@ -1745,11 +1748,11 @@ Function Test_entities:Void()
 	; Straight up from upside down: yaw and roll are the same turn there, and the axes still have to come out right.
 	RotateEntity pivot, 0, 0, 180
 	TurnEntity pivot, -90, 0, 0
-	TFormVector 0, 0, 1, pivot, 0
+	TFormVector 0, 0, 1, pivot, Null
 	Check "TurnEntity straight up z x", TFormedX(), 0, 0.001
 	Check "TurnEntity straight up z y", TFormedY(), -1, 0.001
 	Check "TurnEntity straight up z z", TFormedZ(), 0, 0.001
-	TFormVector 1, 0, 0, pivot, 0
+	TFormVector 1, 0, 0, pivot, Null
 	Check "TurnEntity straight up x x", TFormedX(), -1, 0.001
 	Check "TurnEntity straight up x y", TFormedY(), 0, 0.001
 	Check "TurnEntity straight up x z", TFormedZ(), 0, 0.001
@@ -1758,46 +1761,46 @@ Function Test_entities:Void()
 	; A ball rolled by a pivot, like in old rolling-ball examples: the ball is put under the pivot (keeping where it is in
 	; the world), the pivot is turned and the ball is let go again (keeping the turn). Each step tilts the top of the ball
 	; forward by 30 degrees, so after three steps it points straight ahead.
-	Local roller:Int32 = CreatePivot()
+	Local roller:Entity = CreatePivot()
 	RotateEntity roller, 0, 0, 180
-	Local ball:Int32 = CreatePivot()
+	Local ball:Entity = CreatePivot()
 	Local roll_step:Int32
 	For roll_step = 1 To 3
 		EntityParent ball, roller
 		TurnEntity roller, -30, 0, 0
-		EntityParent ball, 0
+		EntityParent ball, Null
 	Next
-	TFormVector 0, 1, 0, ball, 0
+	TFormVector 0, 1, 0, ball, Null
 	Check "Rolled ball top x", TFormedX(), 0, 0.001
 	Check "Rolled ball top y", TFormedY(), 0, 0.001
 	Check "Rolled ball top z", TFormedZ(), 1, 0.001
 	FreeEntity ball
 	FreeEntity roller
 
-	Local turner:Int32 = CreatePivot()
+	Local turner:Entity = CreatePivot()
 	RotateEntity turner, 0, 90, 0
-	TFormVector 0, 0, 1, turner, 0
+	TFormVector 0, 0, 1, turner, Null
 	Check "Yaw 90 faces left x", TFormedX(), -1, 0.001
 	Check "Yaw 90 faces left z", TFormedZ(), 0, 0.001
 	RotateEntity turner, 90, 0, 0
-	TFormVector 0, 0, 1, turner, 0
+	TFormVector 0, 0, 1, turner, Null
 	Check "Pitch 90 looks down", TFormedY(), -1, 0.001
 	RotateEntity turner, 0, 0, 90
-	TFormVector 0, 1, 0, turner, 0
+	TFormVector 0, 1, 0, turner, Null
 	Check "Roll 90 tilts left", TFormedX(), -1, 0.001
 	RotateEntity turner, 0, 0, 0
 
 	; Entities turn around their own axes, so moving goes where they face.
-	Local mover:Int32 = CreatePivot()
+	Local mover:Entity = CreatePivot()
 	RotateEntity mover, 0, 90, 0
 	MoveEntity mover, 0, 0, 5
 	Check "MoveEntity follows yaw x", EntityX(mover), -5, 0.001
 	Check "MoveEntity follows yaw z", EntityZ(mover), 0, 0.001
 
 	; Scale changes sizes of what is below and not the entity itself.
-	Local scaler:Int32 = CreatePivot()
+	Local scaler:Entity = CreatePivot()
 	ScaleEntity scaler, 2, 3, 4
-	Local child:Int32 = CreatePivot(scaler)
+	Local child:Entity = CreatePivot(scaler)
 	PositionEntity child, 1, 1, 1
 	Check "Local position under a scale", EntityX(child), 1
 	Check "Global position under a scale x", EntityX(child, True), 2
@@ -1805,9 +1808,9 @@ Function Test_entities:Void()
 	Check "Global position under a scale z", EntityZ(child, True), 4
 
 	; Parents: moving them moves what is below.
-	Local parent:Int32 = CreatePivot()
+	Local parent:Entity = CreatePivot()
 	PositionEntity parent, 10, 0, 0
-	Local kid:Int32 = CreatePivot(parent)
+	Local kid:Entity = CreatePivot(parent)
 	PositionEntity kid, 1, 2, 3
 	Check "Child global x", EntityX(kid, True), 11
 	Check "Child local x", EntityX(kid), 1
@@ -1817,29 +1820,29 @@ Function Test_entities:Void()
 	RotateEntity parent, 0, 90, 0
 	Check "Child yaw follows its parent", EntityYaw(kid, True), 90, 0.01
 	Check "Child local yaw is its own", EntityYaw(kid), 0, 0.01
-	EntityParent kid, 0
+	EntityParent kid, Null
 	Check "EntityParent to nothing keeps the place", EntityX(kid, True), EntityX(kid, True)
 	EntityParent kid, parent
-	EntityParent kid, 0, False
+	EntityParent kid, Null, False
 	Check "EntityParent without keeping the place", EntityX(kid, True), EntityX(kid)
 
 	; Names and finding things by them.
-	Local root:Int32 = CreatePivot()
+	Local root:Entity = CreatePivot()
 	NameEntity root, "Root"
 	CheckS "EntityName$", EntityName(root), "Root"
 	CheckS "EntityName$ without a name", EntityName(CreatePivot()), ""
-	Local arm:Int32 = CreatePivot(root)
+	Local arm:Entity = CreatePivot(root)
 	NameEntity arm, "Arm"
-	Local hand:Int32 = CreatePivot(arm)
+	Local hand:Entity = CreatePivot(arm)
 	NameEntity hand, "Hand"
-	Check "FindChild", FindChild(root, "Arm"), arm
-	Check "FindChild deeper", FindChild(root, "Hand"), hand
-	Check "FindChild missing", FindChild(root, "Foot"), 0
-	Check "FindChild is not about itself", FindChild(root, "Root"), 0
+	CheckTrue "FindChild", FindChild(root, "Arm") = arm
+	CheckTrue "FindChild deeper", FindChild(root, "Hand") = hand
+	CheckTrue "FindChild missing", FindChild(root, "Foot") = Null
+	CheckTrue "FindChild is not about itself", FindChild(root, "Root") = Null
 
 	; Distance and angles to others.
-	Local a:Int32 = CreatePivot()
-	Local b:Int32 = CreatePivot()
+	Local a:Entity = CreatePivot()
+	Local b:Entity = CreatePivot()
 	PositionEntity b, 3, 4, 0
 	Check "EntityDistance", EntityDistance(a, b), 5, 0.001
 	Check "EntityDistance is the same both ways", EntityDistance(b, a), 5, 0.001
@@ -1859,27 +1862,27 @@ Function Test_entities:Void()
 	Check "PointEntity looks down", EntityPitch(a), 90, 0.1
 
 	; Points and directions between the spaces of entities.
-	Local world:Int32 = CreatePivot()
-	Local place:Int32 = CreatePivot()
+	Local world:Entity = CreatePivot()
+	Local place:Entity = CreatePivot()
 	PositionEntity place, 10, 0, 0
-	TFormPoint 1, 2, 3, place, 0
+	TFormPoint 1, 2, 3, place, Null
 	Check "TFormPoint to world x", TFormedX(), 11
 	Check "TFormPoint to world y", TFormedY(), 2
 	Check "TFormPoint to world z", TFormedZ(), 3
-	TFormPoint 11, 2, 3, 0, place
+	TFormPoint 11, 2, 3, Null, place
 	Check "TFormPoint to local x", TFormedX(), 1
 	RotateEntity place, 0, 90, 0
-	TFormPoint 0, 0, 5, place, 0
+	TFormPoint 0, 0, 5, place, Null
 	Check "TFormPoint with a turn x", TFormedX(), 5, 0.001
 	Check "TFormPoint with a turn z", TFormedZ(), 0, 0.001
-	TFormVector 0, 0, 1, place, 0
+	TFormVector 0, 0, 1, place, Null
 	Check "TFormVector ignores the position", TFormedX(), -1, 0.001
-	TFormVector 0, 0, 1, 0, place
+	TFormVector 0, 0, 1, Null, place
 	Check "TFormVector the other way", TFormedX(), 1, 0.001
 	ScaleEntity place, 2, 2, 2
-	TFormVector 1, 0, 0, place, 0
+	TFormVector 1, 0, 0, place, Null
 	Check "TFormVector scales", Sqr(TFormedX() * TFormedX() + TFormedY() * TFormedY() + TFormedZ() * TFormedZ()), 2, 0.001
-	TFormNormal 1, 0, 0, place, 0
+	TFormNormal 1, 0, 0, place, Null
 	Check "TFormNormal keeps the length", Sqr(TFormedX() * TFormedX() + TFormedY() * TFormedY() + TFormedZ() * TFormedZ()), 1, 0.001
 	TFormPoint 1, 1, 1, place, place
 	Check "TFormPoint from an entity to the same one", TFormedX(), 1, 0.001
@@ -1887,7 +1890,7 @@ Function Test_entities:Void()
 	Check "TFormPoint between the same y", TFormedY(), 1, 0.001
 
 	; Meshes are what the rest is about.
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	HideEntity cube
 	ShowEntity cube
 	suite_checks = suite_checks + 2
@@ -1913,25 +1916,25 @@ Function Test_entities:Void()
 	suite_checks = suite_checks + 4
 
 	; Copies are new entities with the same things, that go on independently.
-	Local original:Int32 = CreateCube()
+	Local original:MeshEntity = CreateCube()
 	PositionEntity original, 1, 2, 3
 	NameEntity original, "Original"
-	Local copy:Int32 = CopyEntity(original)
+	Local copy:MeshEntity = CopyEntity(original)
 	CheckTrue "CopyEntity", copy <> original
 	Check "CopyEntity position x", EntityX(copy), 1
 	Check "CopyEntity position z", EntityZ(copy), 3
 	CheckS "CopyEntity copies the name", EntityName(copy), "Original"
 	PositionEntity copy, 5, 5, 5
 	Check "Copies are independent", EntityX(original), 1
-	Local copyparent:Int32 = CreatePivot()
+	Local copyparent:Entity = CreatePivot()
 	PositionEntity copyparent, 100, 0, 0
-	Local copy2:Int32 = CopyEntity(original, copyparent)
+	Local copy2:MeshEntity = CopyEntity(original, copyparent)
 	Check "CopyEntity with a parent", EntityX(copy2, True), 101
-	Local treeroot:Int32 = CreatePivot()
-	Local treechild:Int32 = CreatePivot(treeroot)
+	Local treeroot:Entity = CreatePivot()
+	Local treechild:Entity = CreatePivot(treeroot)
 	NameEntity treechild, "Leaf"
-	Local treecopy:Int32 = CopyEntity(treeroot)
-	CheckTrue "CopyEntity copies what is below", FindChild(treecopy, "Leaf") <> 0
+	Local treecopy:Entity = CopyEntity(treeroot)
+	CheckTrue "CopyEntity copies what is below", FindChild(treecopy, "Leaf") <> Null
 	CheckTrue "CopyEntity copies what is below as new entities", FindChild(treecopy, "Leaf") <> treechild
 
 	; Freed entities are gone with what is below them.
@@ -1943,42 +1946,42 @@ Function Test_entities:Void()
 	suite_checks = suite_checks + 5
 
 	; The tree: the children of an entity are numbered from 1, in the order they were made.
-	Local tree:Int32 = CreatePivot()
-	Local child_a:Int32 = CreatePivot(tree)
-	Local child_b:Int32 = CreateCube(tree)
-	Local child_c:Int32 = CreateSphere(8, tree)
+	Local tree:Entity = CreatePivot()
+	Local child_a:Entity = CreatePivot(tree)
+	Local child_b:MeshEntity = CreateCube(tree)
+	Local child_c:MeshEntity = CreateSphere(8, tree)
 	Check "CountChildren", CountChildren(tree), 3
 	Check "CountChildren of a leaf", CountChildren(child_a), 0
-	Check "GetChild 1", GetChild(tree, 1), child_a
-	Check "GetChild 2", GetChild(tree, 2), child_b
-	Check "GetChild 3", GetChild(tree, 3), child_c
-	Check "GetChild past the end", GetChild(tree, 4), 0
-	Check "GetChild 0", GetChild(tree, 0), 0
-	Check "GetParent", GetParent(child_a), tree
-	Check "GetParent of a root", GetParent(tree), 0
+	CheckTrue "GetChild 1", GetChild(tree, 1) = child_a
+	CheckTrue "GetChild 2", GetChild(tree, 2) = child_b
+	CheckTrue "GetChild 3", GetChild(tree, 3) = child_c
+	CheckTrue "GetChild past the end", GetChild(tree, 4) = Null
+	CheckTrue "GetChild 0", GetChild(tree, 0) = Null
+	CheckTrue "GetParent", GetParent(child_a) = tree
+	CheckTrue "GetParent of a root", GetParent(tree) = Null
 	FreeEntity child_b
 	Check "CountChildren after FreeEntity", CountChildren(tree), 2
-	Check "GetChild after FreeEntity", GetChild(tree, 2), child_c
+	CheckTrue "GetChild after FreeEntity", GetChild(tree, 2) = child_c
 
 	; What kind of entity something is.
 	CheckS "EntityClass pivot", EntityClass(tree), "Pivot"
 	CheckS "EntityClass mesh", EntityClass(child_c), "Mesh"
-	Local kind_camera:Int32 = CreateCamera()
-	Local kind_light:Int32 = CreateLight()
-	Local kind_sprite:Int32 = CreateSprite()
-	Local kind_terrain:Int32 = CreateTerrain(8)
-	Local kind_plane:Int32 = CreatePlane()
-	Local kind_mirror:Int32 = CreateMirror(tree)
+	Local kind_camera:CameraEntity = CreateCamera()
+	Local kind_light:LightEntity = CreateLight()
+	Local kind_sprite:SpriteEntity = CreateSprite()
+	Local kind_terrain:TerrainEntity = CreateTerrain(8)
+	Local kind_plane:Entity = CreatePlane()
+	Local kind_mirror:Entity = CreateMirror(tree)
 	CheckS "EntityClass camera", EntityClass(kind_camera), "Camera"
 	CheckS "EntityClass light", EntityClass(kind_light), "Light"
 	CheckS "EntityClass sprite", EntityClass(kind_sprite), "Sprite"
 	CheckS "EntityClass terrain", EntityClass(kind_terrain), "Terrain"
 	CheckS "EntityClass plane", EntityClass(kind_plane), "Plane"
 	CheckS "EntityClass mirror", EntityClass(kind_mirror), "Mirror"
-	Check "CreateMirror has a parent", GetParent(kind_mirror), tree
+	CheckTrue "CreateMirror has a parent", GetParent(kind_mirror) = tree
 
 	; The matrix of an entity: the rows are where its axes point, the last row is where it is.
-	Local placed:Int32 = CreatePivot()
+	Local placed:Entity = CreatePivot()
 	PositionEntity placed, 1, 2, 3
 	Check "GetMatElement x axis", GetMatElement(placed, 0, 0), 1
 	Check "GetMatElement y axis", GetMatElement(placed, 1, 1), 1
@@ -2002,7 +2005,7 @@ Function Test_entities:Void()
 	Check "VectorPitch down", VectorPitch(0, -1, 0), 90, 0.001
 
 	; AlignToVector turns an entity until one of its axes points the given way.
-	Local aligned:Int32 = CreatePivot()
+	Local aligned:Entity = CreatePivot()
 	AlignToVector aligned, 1, 0, 0, 3
 	Check "AlignToVector z to x", GetMatElement(aligned, 2, 0), 1, 0.001
 	Check "AlignToVector z to x, z", GetMatElement(aligned, 2, 2), 0, 0.001
@@ -2023,7 +2026,7 @@ Function Test_entities:Void()
 	AlignToVector aligned, 0, 0, 1, 3
 	Check "AlignToVector already there", GetMatElement(aligned, 2, 2), 1, 0.001
 	; A turned parent does not matter: it is the way in the world.
-	Local turned_parent:Int32 = CreatePivot()
+	Local turned_parent:Entity = CreatePivot()
 	TurnEntity turned_parent, 0, 90, 0
 	aligned = CreatePivot(turned_parent)
 	AlignToVector aligned, 1, 0, 0, 3
@@ -2039,21 +2042,22 @@ Function Test_entities:Void()
 	ClearWorld False, False, True
 	Check "ClearWorld textures", CreateTexture(4, 4), 1
 	ClearWorld
-	Check "ClearWorld entities", CreatePivot(), 1
+	; A modern program can't see the number of an entity, and the slots of the entities that its variables still hold stay taken.
+	CheckTrue "ClearWorld entities", CreatePivot() <> Null
 	Check "ClearWorld brushes again", CreateBrush(), 1
 	Check "ClearWorld textures again", CreateTexture(4, 4), 1
 
 	; ScaleEntity with the global flag sets the scale in the world: what the parents scale is taken away.
-	Local big:Int32 = CreatePivot()
+	Local big:Entity = CreatePivot()
 	ScaleEntity big, 2, 4, 8
-	Local small:Int32 = CreatePivot(big)
+	Local small:Entity = CreatePivot(big)
 	ScaleEntity small, 1, 1, 1, True
-	TFormVector 1, 1, 1, small, 0
+	TFormVector 1, 1, 1, small, Null
 	Check "Global ScaleEntity x", TFormedX(), 1, 0.001
 	Check "Global ScaleEntity y", TFormedY(), 1, 0.001
 	Check "Global ScaleEntity z", TFormedZ(), 1, 0.001
 	ScaleEntity small, 1, 1, 1
-	TFormVector 1, 1, 1, small, 0
+	TFormVector 1, 1, 1, small, Null
 	Check "Local ScaleEntity x", TFormedX(), 2, 0.001
 	Check "Local ScaleEntity z", TFormedZ(), 8, 0.001
 	FreeEntity small
@@ -2070,45 +2074,45 @@ Function Test_entity_child_order:Void()
 	Section "blitz3d_entity_child_order"
 	Graphics3D 320, 240, 32, 2
 
-	Local parent:Int32 = CreatePivot()
-	Local a:Int32 = CreatePivot(parent)
-	Local b:Int32 = CreatePivot(parent)
-	Local c:Int32 = CreatePivot(parent)
-	Check "First", GetChild(parent, 1), a
-	Check "Second", GetChild(parent, 2), b
-	Check "Third", GetChild(parent, 3), c
+	Local parent:Entity = CreatePivot()
+	Local a:Entity = CreatePivot(parent)
+	Local b:Entity = CreatePivot(parent)
+	Local c:Entity = CreatePivot(parent)
+	CheckTrue "First", GetChild(parent, 1) = a
+	CheckTrue "Second", GetChild(parent, 2) = b
+	CheckTrue "Third", GetChild(parent, 3) = c
 
 	; The middle one is freed, and its handle is used again for the new last child.
 	FreeEntity b
-	Local d:Int32 = CreatePivot(parent)
+	Local d:Entity = CreatePivot(parent)
 	Check "After a free, count", CountChildren(parent), 3
-	Check "After a free, first", GetChild(parent, 1), a
-	Check "After a free, second", GetChild(parent, 2), c
-	Check "After a free, the new one is last", GetChild(parent, 3), d
+	CheckTrue "After a free, first", GetChild(parent, 1) = a
+	CheckTrue "After a free, second", GetChild(parent, 2) = c
+	CheckTrue "After a free, the new one is last", GetChild(parent, 3) = d
 
 	; A child that is moved away and back is the last child.
-	Local other:Int32 = CreatePivot()
+	Local other:Entity = CreatePivot()
 	EntityParent a, other
 	Check "Moved away, count", CountChildren(parent), 2
-	Check "Moved away, first", GetChild(parent, 1), c
+	CheckTrue "Moved away, first", GetChild(parent, 1) = c
 	EntityParent a, parent
-	Check "Moved back, it is last", GetChild(parent, 3), a
+	CheckTrue "Moved back, it is last", GetChild(parent, 3) = a
 	Check "Moved back, count", CountChildren(parent), 3
 	Check "The other one has none", CountChildren(other), 0
 
 	; A copy keeps the order.
-	Local copy:Int32 = CopyEntity(parent)
+	Local copy:Entity = CopyEntity(parent)
 	Check "Copy, count", CountChildren(copy), 3
 	Check "Copy, first is a copy of the first", EntityName(GetChild(copy, 1)), EntityName(GetChild(parent, 1))
 
 	; FindChild goes through the children, and the children go with a freed parent.
 	NameEntity d, "needle"
-	Check "FindChild", FindChild(parent, "needle"), d
+	CheckTrue "FindChild", FindChild(parent, "needle") = d
 	FreeEntity parent
 	Check "The copy is not freed with the original", CountChildren(copy), 3
 
 	; 20000 children are found one by one without every lookup reading every entity (this used to take a minute).
-	Local big:Int32 = CreatePivot()
+	Local big:Entity = CreatePivot()
 	Local i:Int32
 	For i = 1 To 20000
 		CreatePivot big
@@ -2116,7 +2120,7 @@ Function Test_entity_child_order:Void()
 	Local start:Int32 = MilliSecs()
 	Local total:Int32 = 0
 	For i = 1 To 20000
-		If GetChild(big, i) <> 0 Then total = total + 1
+		If GetChild(big, i) <> Null Then total = total + 1
 	Next
 	Check "All children are there", total, 20000
 	CheckTrue "Looking up 20000 children is quick", MilliSecs() - start < 5000
@@ -2129,15 +2133,15 @@ Function Test_entity_children:Void()
 	Section "blitz3d_entity_children"
 	Graphics3D 320, 240, 32, 2
 
-	Local parent:Int32 = CreatePivot()
-	Local a:Int32 = CreatePivot(parent)
-	Local b:Int32 = CreatePivot(parent)
-	Local c:Int32 = CreatePivot(a)
+	Local parent:Entity = CreatePivot()
+	Local a:Entity = CreatePivot(parent)
+	Local b:Entity = CreatePivot(parent)
+	Local c:Entity = CreatePivot(a)
 	Check "Children of the parent", CountChildren(parent), 2
 	Check "Children of a", CountChildren(a), 1
 
 	; A copy has its own copies of the children, at any depth.
-	Local copy:Int32 = CopyEntity(parent)
+	Local copy:Entity = CopyEntity(parent)
 	Check "Children of the copy", CountChildren(copy), 2
 	Check "Grandchildren of the copy", CountChildren(GetChild(copy, 1)) + CountChildren(GetChild(copy, 2)), 1
 	Check "The original keeps its children", CountChildren(parent), 2
@@ -2146,7 +2150,7 @@ Function Test_entity_children:Void()
 	EntityParent b, copy
 	Check "Children of the parent after EntityParent", CountChildren(parent), 1
 	Check "Children of the copy after EntityParent", CountChildren(copy), 3
-	EntityParent b, 0
+	EntityParent b, Null
 	Check "Children of the copy after the child left", CountChildren(copy), 2
 
 	; FreeEntity takes the children with it, FreeEntity of a child tells its parent.
@@ -2155,11 +2159,11 @@ Function Test_entity_children:Void()
 	FreeEntity parent
 	Check "The copy is not touched", CountChildren(copy), 2
 
-	; The slot of a freed entity is used by the next one.
-	Local x:Int32 = CreatePivot()
+	; The slot of a freed entity is used by the next one once nothing holds it (typed handles): x still does.
+	Local x:Entity = CreatePivot()
 	FreeEntity x
-	Local y:Int32 = CreatePivot()
-	Check "A freed handle is used again", y, x
+	Local y:Entity = CreatePivot()
+	CheckTrue "A freed handle that is still held is not used again", y <> x
 	EndGraphics
 End Function
 
@@ -2167,21 +2171,21 @@ End Function
 ; The world matrix of an entity is kept until something it is made of changes (its position, rotation, scale, parent, or the
 ; world matrix of the parent). Every way of changing those has to give the same world values as an entity that was made in that
 ; state and never asked before. EntityX EntityY EntityZ EntityPitch EntityYaw EntityRoll EntityDistance TFormPoint.
-Function Same:Void(name:String, a:Int32, b:Int32)
+Function Same:Void(name:String, a:Entity, b:Entity)
 	Check name + " X", EntityX(a, True), EntityX(b, True)
 	Check name + " Y", EntityY(a, True), EntityY(b, True)
 	Check name + " Z", EntityZ(a, True), EntityZ(b, True)
 	Check name + " pitch", EntityPitch(a, True), EntityPitch(b, True), 0.001
 	Check name + " yaw", EntityYaw(a, True), EntityYaw(b, True), 0.001
 	Check name + " roll", EntityRoll(a, True), EntityRoll(b, True), 0.001
-	TFormPoint 1, 2, 3, a, 0
+	TFormPoint 1, 2, 3, a, Null
 	Local x:Float32 = TFormedX() : Local y:Float32 = TFormedY() : Local z:Float32 = TFormedZ()
-	TFormPoint 1, 2, 3, b, 0
+	TFormPoint 1, 2, 3, b, Null
 	Check name + " TFormPoint X", x, TFormedX()
 	Check name + " TFormPoint Y", y, TFormedY()
 	Check name + " TFormPoint Z", z, TFormedZ()
 End Function
-Function Ask:Int32(e:Int32)
+Function Ask:Int32(e:Entity)
 	Return EntityX(e, True) + EntityPitch(e, True)
 End Function
 
@@ -2194,20 +2198,20 @@ Function Test_entity_matrix_cache:Void()
 	; Asks for the world values, so that they are kept.
 
 	; A grandparent, a parent and a child; the twin chain is made in the end state without being asked before.
-	Local gp:Int32 = CreatePivot()
-	Local p:Int32 = CreatePivot(gp)
-	Local c:Int32 = CreatePivot(p)
+	Local gp:Entity = CreatePivot()
+	Local p:Entity = CreatePivot(gp)
+	Local c:Entity = CreatePivot(p)
 	PositionEntity gp, 1, 2, 3
 	PositionEntity p, 4, 0, 0
 	PositionEntity c, 0, 0, 5
 	Ask c
 
 	PositionEntity c, 0, 1, 5
-	Local twin_gp:Int32
+	Local twin_gp:Entity
 	twin_gp = CreatePivot() : PositionEntity twin_gp, 1, 2, 3
-	Local twin_p:Int32
+	Local twin_p:Entity
 	twin_p = CreatePivot(twin_gp) : PositionEntity twin_p, 4, 0, 0
-	Local twin_c:Int32
+	Local twin_c:Entity
 	twin_c = CreatePivot(twin_p) : PositionEntity twin_c, 0, 1, 5
 	Same "PositionEntity", c, twin_c
 
@@ -2229,7 +2233,7 @@ Function Test_entity_matrix_cache:Void()
 	Same "MoveEntity of the grandparent", c, twin_c
 
 	; MoveEntity goes the way the entity faces now, not the way it faced when it was last moved.
-	Local m:Int32 = CreatePivot()
+	Local m:Entity = CreatePivot()
 	MoveEntity m, 0, 0, 1
 	TurnEntity m, 0, 90, 0
 	MoveEntity m, 0, 0, 1
@@ -2240,7 +2244,7 @@ Function Test_entity_matrix_cache:Void()
 	Check "MoveEntity after RotateEntity Z", EntityZ(m), 2
 
 	; A new parent, keeping the world values and keeping the local ones.
-	Local other:Int32 = CreatePivot()
+	Local other:Entity = CreatePivot()
 	PositionEntity other, -5, 0, 0
 	RotateEntity other, 0, -45, 0
 	Ask c
@@ -2251,16 +2255,16 @@ Function Test_entity_matrix_cache:Void()
 	Check "EntityParent global keeps Z", EntityZ(c, True), wz, 0.001
 	EntityParent c, gp, False
 	Ask c
-	Local twin_c2:Int32 = CopyEntity(c, twin_gp) ; Has the local position, rotation and scale of c, which EntityParent with True changed.
+	Local twin_c2:Entity = CopyEntity(c, twin_gp) ; Has the local position, rotation and scale of c, which EntityParent with True changed.
 	Same "EntityParent local", c, twin_c2
-	EntityParent c, 0
+	EntityParent c, Null
 	Ask c
 	EntityParent c, p, False
-	Local twin_c3:Int32 = CopyEntity(c, twin_p)
+	Local twin_c3:Entity = CopyEntity(c, twin_p)
 	Same "EntityParent back", c, twin_c3
 
 	; EntityDistance after both moved.
-	Local a:Int32 = CreatePivot() : Local b:Int32 = CreatePivot()
+	Local a:Entity = CreatePivot() : Local b:Entity = CreatePivot()
 	PositionEntity b, 3, 4, 0
 	Check "EntityDistance", EntityDistance(a, b), 5
 	PositionEntity b, 0, 0, 2
@@ -2269,32 +2273,32 @@ Function Test_entity_matrix_cache:Void()
 	Check "EntityDistance after the other moved", EntityDistance(a, b), 3
 
 	; A freed entity's handle that a new entity gets starts with nothing kept.
-	Local q:Int32 = CreatePivot(p)
+	Local q:Entity = CreatePivot(p)
 	PositionEntity q, 9, 9, 9
 	Ask q
 	FreeEntity q
-	Local r:Int32 = CreatePivot()
+	Local r:Entity = CreatePivot()
 	PositionEntity r, 9, 9, 9
 	Check "New entity after FreeEntity X", EntityX(r, True), 9
 	Check "New entity after FreeEntity Y", EntityY(r, True), 9
 	Check "New entity after FreeEntity Z", EntityZ(r, True), 9
 
 	; A parent that is freed and replaced: the children go with it, a new entity in the parent's place is not their parent.
-	Local pp:Int32 = CreatePivot()
+	Local pp:Entity = CreatePivot()
 	PositionEntity pp, 100, 0, 0
-	Local kid:Int32 = CreatePivot(pp)
+	Local kid:Entity = CreatePivot(pp)
 	Ask kid
 	FreeEntity pp
-	Local s:Int32 = CreatePivot()
-	Local kid2:Int32 = CreatePivot(s)
+	Local s:Entity = CreatePivot()
+	Local kid2:Entity = CreatePivot(s)
 	Check "Child of a new parent", EntityX(kid2, True), 0
 
 	; CopyEntity copies where the entity is.
-	Local copy:Int32 = CopyEntity(c, p)
+	Local copy:Entity = CopyEntity(c, p)
 	Same "CopyEntity", copy, c
 
 	; Animation keys move the entity without the position functions.
-	Local mover:Int32 = CreatePivot()
+	Local mover:Entity = CreatePivot()
 	SetAnimKey mover, 0
 	PositionEntity mover, 10, 0, 0
 	SetAnimKey mover, 10
@@ -2315,14 +2319,14 @@ Function Test_entity_parent_global:Void()
 	Section "blitz3d_entity_parent_global"
 	Graphics3D 320, 240, 32, 2
 
-	Local plane:Int32 = CreatePivot()
+	Local plane:Entity = CreatePivot()
 	PositionEntity plane, 10, 20, 30
 	RotateEntity plane, 0, 90, 0
 
 	; Like wing_ring: copy under the plane, then let go of it.
-	Local src:Int32 = CreatePivot()
-	Local bullet:Int32 = CopyEntity(src, plane)
-	EntityParent bullet, 0
+	Local src:Entity = CreatePivot()
+	Local bullet:Entity = CopyEntity(src, plane)
+	EntityParent bullet, Null
 	Check "Position kept", EntityX(bullet, True), 10, 0.01
 	Check "Position kept Y", EntityY(bullet, True), 20, 0.01
 	Check "Position kept Z", EntityZ(bullet, True), 30, 0.01
@@ -2332,10 +2336,10 @@ Function Test_entity_parent_global:Void()
 	Check "Flies where the plane faced Z", EntityZ(bullet, True), 30, 0.01
 
 	; Reparenting into a rotated, scaled parent keeps the world values too.
-	Local parent:Int32 = CreatePivot()
+	Local parent:Entity = CreatePivot()
 	RotateEntity parent, 0, 45, 0
 	ScaleEntity parent, 2, 2, 2
-	Local child:Int32 = CreatePivot()
+	Local child:Entity = CreatePivot()
 	RotateEntity child, 10, 20, 30
 	ScaleEntity child, 3, 3, 3
 	EntityParent child, parent
@@ -2344,7 +2348,7 @@ Function Test_entity_parent_global:Void()
 	Check "World roll kept", EntityRoll(child, True), 30, 0.1
 
 	; With global False the local values are kept and the world ones change.
-	Local child2:Int32 = CreatePivot()
+	Local child2:Entity = CreatePivot()
 	RotateEntity child2, 0, 20, 0
 	EntityParent child2, parent, False
 	Check "Local yaw kept", EntityYaw(child2, False), 20, 0.1
@@ -2361,7 +2365,7 @@ Function Test_entity_quaternion:Void()
 	Section "blitz3d_entity_quaternion"
 	Graphics3D 320, 240, 32, 2
 
-	Local e:Int32 = CreatePivot()
+	Local e:Entity = CreatePivot()
 
 	; Angles come back in the original's range: pitch in [-90, 90], yaw and roll in [-180, 180].
 	RotateEntity e, 0, 270, 0
@@ -2388,24 +2392,24 @@ Function Test_entity_quaternion:Void()
 	; TurnEntity turns about the entity's own axes: a yaw after a roll of 90 is a turn about the rolled y axis.
 	RotateEntity e, 0, 0, 90
 	TurnEntity e, 0, 90, 0
-	TFormVector 0, 0, 1, e, 0
+	TFormVector 0, 0, 1, e, Null
 	Check "Turned forward X", TFormedX(), 0, 0.0001
 	Check "Turned forward Y", TFormedY(), -1, 0.0001
 	Check "Turned forward Z", TFormedZ(), 0, 0.0001
 
 	; A global turn turns about the world's axes, whatever the parent is turned to.
-	Local p:Int32 = CreatePivot()
+	Local p:Entity = CreatePivot()
 	RotateEntity p, 0, 90, 0
-	Local c:Int32 = CreatePivot(p)
+	Local c:Entity = CreatePivot(p)
 	TurnEntity c, 0, 30, 0, True
 	Check "Global turn of a child: yaw in the world", EntityYaw(c, True), 120, 0.001
 	Check "Global turn of a child: own yaw", EntityYaw(c), 30, 0.001
 	RotateEntity c, 0, 0, 0
 	TurnEntity c, 30, 0, 0, True
-	TFormVector 0, 0, 1, c, 0
+	TFormVector 0, 0, 1, c, Null
 	Check "Global pitch of a child turns about the world's x: X", TFormedX(), -1, 0.0001
 	Check "Global pitch of a child turns about the world's x: Y", TFormedY(), 0, 0.0001
-	TFormVector 0, 1, 0, c, 0
+	TFormVector 0, 1, 0, c, Null
 	Check "Global pitch of a child turns about the world's x: up Y", TFormedY(), Cos(30), 0.0001
 	Check "Global pitch of a child turns about the world's x: up Z", TFormedZ(), Sin(30), 0.0001
 
@@ -2417,7 +2421,7 @@ Function Test_entity_quaternion:Void()
 	Check "Local yaw", EntityYaw(c), -70, 0.001
 
 	; EntityParent keeps the turn in the world.
-	EntityParent c, 0
+	EntityParent c, Null
 	Check "Unparented pitch", EntityPitch(c), 10, 0.001
 	Check "Unparented yaw", EntityYaw(c), 20, 0.001
 	Check "Unparented roll", EntityRoll(c), 30, 0.001
@@ -2434,8 +2438,8 @@ Function Test_entity_quaternion:Void()
 
 	; The angles an entity's rotation reads back as are kept until it changes, and the turns of angles given before are kept too. Neither
 	; may change a result: the angles of an entity without a parent in the world are worked out anew every time, and must be the same bits.
-	Local a:Int32 = CreatePivot()
-	Local o:Int32 = CreatePivot()
+	Local a:Entity = CreatePivot()
+	Local o:Entity = CreatePivot()
 	Local pass:Int32
 	For i = 1 To 60
 		TurnEntity a, 0, 7, 0
@@ -2462,10 +2466,10 @@ Function Test_gltf:Void()
 	Graphics3D 320, 240, 32, 2
 
 	; A triangle with the buffer inside the file, on a node at x = 2 (which is x = -2 here).
-	Local tri:Int32 = LoadAnimMesh("models/gltf_triangle.gltf")
-	CheckTrue "LoadAnimMesh of a .gltf", tri <> 0
-	Local node:Int32 = FindChild(tri, "tri")
-	CheckTrue "The node is there with its name", node <> 0
+	Local tri:Entity = LoadAnimMesh("models/gltf_triangle.gltf")
+	CheckTrue "LoadAnimMesh of a .gltf", tri <> Null
+	Local node:Entity = FindChild(tri, "tri")
+	CheckTrue "The node is there with its name", node <> Null
 	Check "Node position x is mirrored", EntityX(node), -2
 	Check "Not animated", AnimLength(tri), -1
 	Check "The node has a surface", CountSurfaces(node), 1
@@ -2485,8 +2489,8 @@ Function Test_gltf:Void()
 	CheckTrue "The material is a brush", brush <> 0
 
 	; LoadMesh puts the node in place.
-	Local flat:Int32 = LoadMesh("models/gltf_triangle.gltf")
-	CheckTrue "LoadMesh of a .gltf", flat <> 0
+	Local flat:MeshEntity = LoadMesh("models/gltf_triangle.gltf")
+	CheckTrue "LoadMesh of a .gltf", flat <> Null
 	s = GetSurface(flat, 1)
 	Check "Corner 0 x with the node", VertexX(s, 0), -2
 	Check "Corner 2 x with the node", VertexX(s, 2), -3
@@ -2494,11 +2498,11 @@ Function Test_gltf:Void()
 	Check "Corner 1 y with the node", VertexY(s, 1), 1
 
 	; Files that are not models.
-	CheckFalse "A damaged file gives nothing", LoadMesh("models/gltf_bad.gltf") <> 0
+	CheckFalse "A damaged file gives nothing", LoadMesh("models/gltf_bad.gltf") <> Null
 
 	; Pictures, colors for the vertices, a second set of coordinates, a transform of the coordinates and a clamped sampler, all in a .glb file.
-	Local quad:Int32 = LoadMesh("models/gltf_textured.glb")
-	CheckTrue "LoadMesh of a .glb", quad <> 0
+	Local quad:MeshEntity = LoadMesh("models/gltf_textured.glb")
+	CheckTrue "LoadMesh of a .glb", quad <> Null
 	s = GetSurface(quad, 1)
 	Check "Four vertices", CountVertices(s), 4
 	Check "Two triangles", CountTriangles(s), 2
@@ -2520,8 +2524,8 @@ Function Test_gltf:Void()
 	Check "Vertex color blue", VertexBlue(s, 0), 0, 1
 
 	; A normalTexture becomes a normal map (TextureBlend 6) on the first layer, with the picture on the second.
-	Local nmesh:Int32 = LoadMesh("models/gltf_normal.glb")
-	CheckTrue "LoadMesh of a .glb with a normal map", nmesh <> 0
+	Local nmesh:MeshEntity = LoadMesh("models/gltf_normal.glb")
+	CheckTrue "LoadMesh of a .glb with a normal map", nmesh <> Null
 	Local nbrush:Int32 = GetSurfaceBrush(GetSurface(nmesh, 1))
 	CheckTrue "The normal map is the first texture", GetBrushTexture(nbrush, 0) <> 0
 	Check "The normal map is 4 wide", TextureWidth(GetBrushTexture(nbrush, 0)), 4
@@ -2542,13 +2546,13 @@ Function Test_gltf:Void()
 	CheckFalse "A glTF file without that picture gives 0", LoadImage("models/gltf_triangle.gltf") <> 0
 
 	; A skinned strip with two joints and a node that turns, with the buffer in a file of its own.
-	Local rig:Int32 = LoadAnimMesh("models/gltf_rig.gltf")
-	CheckTrue "LoadAnimMesh of a rig", rig <> 0
-	Local skin:Int32 = FindChild(rig, "skin")
-	Local bone:Int32 = FindChild(rig, "bone_b")
-	Local spinner:Int32 = FindChild(rig, "spinner")
-	Local tip:Int32 = FindChild(spinner, "tip")
-	CheckTrue "The nodes are there", skin <> 0 And bone <> 0 And spinner <> 0 And tip <> 0
+	Local rig:Entity = LoadAnimMesh("models/gltf_rig.gltf")
+	CheckTrue "LoadAnimMesh of a rig", rig <> Null
+	Local skin:Entity = FindChild(rig, "skin")
+	Local bone:Entity = FindChild(rig, "bone_b")
+	Local spinner:Entity = FindChild(rig, "spinner")
+	Local tip:Entity = FindChild(spinner, "tip")
+	CheckTrue "The nodes are there", skin <> Null And bone <> Null And spinner <> Null And tip <> Null
 	; Two animations: the first is 60 frames, the second 60 frames and starts one frame later.
 	Check "Animation length", AnimLength(rig), 121, 0.01
 	Local sf:Int32 = GetSurface(skin, 1)
@@ -2556,21 +2560,21 @@ Function Test_gltf:Void()
 
 	; At the start the node of the mesh is left out: the vertices are where the joints say, not where the node is.
 	SetAnimTime rig, 0
-	TFormPoint VertexX(sf, 0), VertexY(sf, 0), VertexZ(sf, 0), skin, 0
+	TFormPoint VertexX(sf, 0), VertexY(sf, 0), VertexZ(sf, 0), skin, Null
 	Check "Bottom corner x", TFormedX(), 1, 0.01
 	Check "Bottom corner y", TFormedY(), 0, 0.01
-	TFormPoint VertexX(sf, 3), VertexY(sf, 3), VertexZ(sf, 3), skin, 0
+	TFormPoint VertexX(sf, 3), VertexY(sf, 3), VertexZ(sf, 3), skin, Null
 	Check "Top corner x", TFormedX(), -1, 0.01
 	Check "Top corner y", TFormedY(), 2, 0.01
 
 	; Halfway through the first animation the top joint is at x = 1.5 (-1.5 here), and the strip follows with the weight of it.
 	SetAnimTime rig, 30
 	Check "Joint moved", EntityX(bone), -1.5, 0.01
-	TFormPoint VertexX(sf, 0), VertexY(sf, 0), VertexZ(sf, 0), skin, 0
+	TFormPoint VertexX(sf, 0), VertexY(sf, 0), VertexZ(sf, 0), skin, Null
 	Check "A vertex of the first joint stays", TFormedX(), 1, 0.01
-	TFormPoint VertexX(sf, 1), VertexY(sf, 1), VertexZ(sf, 1), skin, 0
+	TFormPoint VertexX(sf, 1), VertexY(sf, 1), VertexZ(sf, 1), skin, Null
 	Check "A vertex of both joints follows halfway", TFormedX(), 1 - 0.75, 0.01
-	TFormPoint VertexX(sf, 3), VertexY(sf, 3), VertexZ(sf, 3), skin, 0
+	TFormPoint VertexX(sf, 3), VertexY(sf, 3), VertexZ(sf, 3), skin, Null
 	Check "Other vertex of both joints", TFormedX(), -1 - 0.75, 0.01
 
 	; The node that turns: yaw 90 about y takes the tip from z to x (-x here).
@@ -2585,12 +2589,12 @@ Function Test_gltf:Void()
 	SetAnimTime rig, 61 + 30
 	Check "Step jumps to the second value", EntityY(bone), 4, 0.01
 	Check "A node of the other animation is at rest", EntityYaw(spinner), 0, 0.01
-	TFormVector 1, 0, 0, tip, 0
+	TFormVector 1, 0, 0, tip, Null
 	Check "A cubic spline in between", TFormedX(), 2, 0.05
 
 	; Without animation, the whole thing as it looks in its bind pose.
-	Local still:Int32 = LoadMesh("models/gltf_rig.gltf")
-	CheckTrue "LoadMesh of a skinned model", still <> 0
+	Local still:MeshEntity = LoadMesh("models/gltf_rig.gltf")
+	CheckTrue "LoadMesh of a skinned model", still <> Null
 	Check "The strip is one surface", CountSurfaces(still), 1
 	sf = GetSurface(still, 1)
 	Check "Vertex 0 x", VertexX(sf, 0), 1, 0.01
@@ -2602,7 +2606,7 @@ Function Test_gltf:Void()
 	Local cut:Int32
 	Local damaged:Int32
 	Local i:Int32
-	Local m:Int32
+	Local m:MeshEntity
 	For cut = 0 To total Step 37
 		SeekFile source, 0
 		damaged = WriteFile("suite_gltf_cut.glb")
@@ -2611,7 +2615,7 @@ Function Test_gltf:Void()
 		Next
 		CloseFile damaged
 		m = LoadMesh("suite_gltf_cut.glb")
-		If m <> 0 Then FreeEntity m
+		If m <> Null Then FreeEntity m
 	Next
 	Local at:Int32
 	Local b:Int32
@@ -2625,7 +2629,7 @@ Function Test_gltf:Void()
 		Next
 		CloseFile damaged
 		m = LoadMesh("suite_gltf_cut.glb")
-		If m <> 0 Then FreeEntity m
+		If m <> Null Then FreeEntity m
 		picture = LoadImage("suite_gltf_cut.glb")
 		If picture <> 0 Then FreeImage picture
 	Next
@@ -2634,15 +2638,15 @@ Function Test_gltf:Void()
 	CheckTrue "Damaged files were survived", True
 
 	; Lights and cameras become entities under the node they sit on, turned around so that they look along -Z of the file.
-	Local rig2:Int32 = LoadAnimMesh("models/gltf_lights.gltf")
-	Local holder:Int32 = FindChild(rig2, "holder")
-	Local lampnode:Int32 = FindChild(rig2, "lamp")
-	Local lamp:Int32 = FindChild(rig2, "lamp light")
-	Local eye:Int32 = FindChild(rig2, "eye camera")
-	Local sun:Int32 = FindChild(rig2, "sun light")
-	CheckTrue "The light is made", lamp <> 0
-	CheckTrue "The camera is made", eye <> 0
-	CheckTrue "The second light is made", sun <> 0
+	Local rig2:Entity = LoadAnimMesh("models/gltf_lights.gltf")
+	Local holder:Entity = FindChild(rig2, "holder")
+	Local lampnode:Entity = FindChild(rig2, "lamp")
+	Local lamp:Entity = FindChild(rig2, "lamp light")
+	Local eye:Entity = FindChild(rig2, "eye camera")
+	Local sun:Entity = FindChild(rig2, "sun light")
+	CheckTrue "The light is made", lamp <> Null
+	CheckTrue "The camera is made", eye <> Null
+	CheckTrue "The second light is made", sun <> Null
 	CheckTrue "The light is under its node", GetParent(lamp) = lampnode
 	CheckTrue "The node is under the holder", GetParent(lampnode) = holder
 	CheckS "A light is a light", EntityClass(lamp), "Light"
@@ -2668,7 +2672,7 @@ Function Test_large_mesh_build:Void()
 	Section "blitz3d_large_mesh_build"
 	Graphics3D 320, 240, 32, 2
 
-	Local Plane:Int32 = CreateMesh()
+	Local Plane:MeshEntity = CreateMesh()
 	Local PlaneSurf:Int32 = CreateSurface(Plane)
 	Local X:Int32, Y:Int32
 	Local VertXY:Int32[SubDiv_large_mesh_build * SubDiv_large_mesh_build]
@@ -2708,9 +2712,9 @@ Function Test_lazy_bones:Void()
 	Graphics3D 320, 240, 32, 2
 
 	; root - arm - hand, all pivots. The arm goes from x = 0 at frame 0 to x = 10 at frame 10, the hand from y = 0 to y = 4.
-	Local root:Int32 = CreatePivot()
-	Local arm:Int32 = CreatePivot(root)
-	Local hand:Int32 = CreatePivot(arm)
+	Local root:Entity = CreatePivot()
+	Local arm:Entity = CreatePivot(root)
+	Local hand:Entity = CreatePivot(arm)
 	PositionEntity arm, 0, 0, 0
 	SetAnimKey arm, 0, True, False, False
 	PositionEntity arm, 10, 0, 0
@@ -2759,12 +2763,12 @@ Function Test_lazy_bones:Void()
 		UpdateWorld
 	Next
 	Check "The arm after 6 frames", EntityX(arm), 6
-	TFormPoint 0, 0, 0, hand, 0
+	TFormPoint 0, 0, 0, hand, Null
 	Check "TFormedX through the hand", TFormedX(), 6
 	Check "TFormedY through the hand", TFormedY(), 2.4
 
 	; Something without a pick mode hung on the hand (a sword) is drawn and read where the hand is.
-	Local sword:Int32 = CreateCube(hand)
+	Local sword:MeshEntity = CreateCube(hand)
 	PositionEntity sword, 0, 0, 1
 	SetAnimTime root, 10
 	Check "The sword at frame 10 x", EntityX(sword, True), 10
@@ -2772,14 +2776,14 @@ Function Test_lazy_bones:Void()
 	Check "The sword at frame 10 z", EntityZ(sword, True), 1
 
 	; A copy of the model has its own pose; before it is posed, its bones are where the original's were.
-	Local copy:Int32 = CopyEntity(root)
-	Local carm:Int32 = GetChild(copy, 1)
+	Local copy:Entity = CopyEntity(root)
+	Local carm:Entity = GetChild(copy, 1)
 	Check "The copied arm starts where the arm was", EntityX(carm), 10
 	SetAnimTime copy, 0
 	SetAnimTime root, 10
 	Check "The copied arm at frame 0", EntityX(carm), 0
 	Check "The arm stays at frame 10", EntityX(arm), 10
-	Local chand:Int32 = GetChild(carm, 1)
+	Local chand:Entity = GetChild(carm, 1)
 	SetAnimTime copy, 5
 	Check "The copied hand at frame 5", EntityY(chand, True), 2
 	FreeEntity copy
@@ -2805,7 +2809,7 @@ Function Test_lazy_bones:Void()
 
 	; Taking a bone out of the model, then freeing the model: the bone keeps its last pose, and nothing moves it any more.
 	SetAnimTime root, 7
-	EntityParent arm, 0
+	EntityParent arm, Null
 	FreeEntity root
 	Check "The arm keeps its last pose", EntityX(arm), 7
 	PositionEntity arm, 1, 2, 3
@@ -2885,9 +2889,9 @@ Function Test_lazy_md2:Void()
 	Next
 	CloseFile file
 
-	Local eager:Int32 = LoadMD2(name)
-	Local lazy:Int32 = LoadMD2(name)
-	CheckTrue "LoadMD2", eager <> 0 And lazy <> 0
+	Local eager:MD2Entity = LoadMD2(name)
+	Local lazy:MD2Entity = LoadMD2(name)
+	CheckTrue "LoadMD2", eager <> Null And lazy <> Null
 	PositionEntity lazy, 20, 0, 0
 	EntityPickMode lazy, 2
 	Local a:Int32 = GetSurface(eager, 1)
@@ -2915,7 +2919,7 @@ Function Test_lazy_md2:Void()
 
 	; CopyMesh of a pose that was not read.
 	UpdateWorld
-	Local copy:Int32 = CopyMesh(lazy)
+	Local copy:MeshEntity = CopyMesh(lazy)
 	CheckTrue "CopyMesh of a pose that was not read", SameVertices_lazy_md2(a, GetSurface(copy, 1))
 	FreeEntity copy
 
@@ -3056,9 +3060,9 @@ Function Test_lazy_skinning:Void()
 
 	; Whether the vertices of two surfaces are the same, to the bit.
 
-	Local eager:Int32 = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the strip", eager <> 0
-	Local lazy:Int32 = CopyEntity(eager)
+	Local eager:Entity = LoadAnimMesh(name)
+	CheckTrue "LoadAnimMesh of the strip", eager <> Null
+	Local lazy:Entity = CopyEntity(eager)
 	PositionEntity lazy, 20, 0, 0
 	EntityPickMode lazy, 2
 	Local a:Int32 = GetSurface(eager, 1)
@@ -3078,13 +3082,13 @@ Function Test_lazy_skinning:Void()
 		Next
 		If frame Mod 7 = 0
 			CheckTrue "The same vertices after frame " + frame, SameVertices_lazy_skinning(a, b)
-			Check "MeshWidth after frame " + frame, MeshWidth(lazy), high - low, 0
+			Check "MeshWidth after frame " + frame, MeshWidth(MeshEntity(lazy)), high - low, 0
 		EndIf
 	Next
 
 	; CopyMesh of a pose that was not read.
 	UpdateWorld
-	Local copy:Int32 = CopyMesh(lazy)
+	Local copy:MeshEntity = CopyMesh(MeshEntity(lazy))
 	CheckTrue "CopyMesh of a pose that was not read", SameVertices_lazy_skinning(a, GetSurface(copy, 1))
 	FreeEntity copy
 
@@ -3104,7 +3108,7 @@ Function Test_lazy_skinning:Void()
 	SetAnimTime lazy, 0
 	Local restX:Float32 = (VertexX(a, 14) + VertexX(a, 15) + VertexX(a, 16) + VertexX(a, 17)) / 4
 	Local restY:Float32 = (VertexY(a, 14) + VertexY(a, 15) + VertexY(a, 16) + VertexY(a, 17)) / 4
-	CheckTrue "LinePick misses where the end was", LinePick(20 + x, y, -5, 0, 0, 10) = 0
+	CheckTrue "LinePick misses where the end was", LinePick(20 + x, y, -5, 0, 0, 10) = Null
 	CheckTrue "LinePick hits where the end is at rest", LinePick(20 + restX, restY, -5, 0, 0, 10) = lazy
 
 	; Changing a vertex of a pose that was not read keeps the pose of the others.
@@ -3180,8 +3184,8 @@ Function Test_md2_pose:Void()
 	Next
 	CloseFile file
 
-	Local md2_model:Int32 = LoadMD2(name)
-	CheckTrue "LoadMD2", md2_model <> 0
+	Local md2_model:MD2Entity = LoadMD2(name)
+	CheckTrue "LoadMD2", md2_model <> Null
 	Local surf:Int32 = GetSurface(md2_model, 1)
 	Check "The first frame: second corner x", VertexX(surf, 1), 10
 
@@ -3213,7 +3217,7 @@ Function Test_mesh_size_changes:Void()
 	Section "blitz3d_mesh_size_changes"
 	Graphics3D 320, 240, 32, 2
 
-	Local mesh:Int32 = CreateCube()
+	Local mesh:MeshEntity = CreateCube()
 	Check "MeshWidth", MeshWidth(mesh), 2
 	Check "MeshHeight", MeshHeight(mesh), 2
 	Check "MeshDepth", MeshDepth(mesh), 2
@@ -3240,13 +3244,13 @@ Function Test_mesh_size_changes:Void()
 	Check "MeshDepth after ClearSurface", MeshDepth(mesh), 5, 0.001
 
 	; AddMesh puts the vertices of one mesh into another.
-	Local big:Int32 = CreateSphere(8)
+	Local big:MeshEntity = CreateSphere(8)
 	ScaleMesh big, 10, 10, 10
 	AddMesh big, mesh
 	Check "MeshWidth after AddMesh", MeshWidth(mesh), 20, 0.001
 
 	Check "MeshWidth of an empty mesh", MeshWidth(CreateMesh()), 0
-	Local m2:Int32 = CreateMesh()
+	Local m2:MeshEntity = CreateMesh()
 	CreateSurface m2
 	Check "MeshWidth of a mesh with an empty surface", MeshWidth(m2), 0
 
@@ -3259,7 +3263,7 @@ End Function
 ; VertexNormal VertexColor VertexRed VertexGreen VertexBlue VertexAlpha VertexU VertexV VertexTexCoords TriangleVertex
 ; UpdateNormals FlipMesh PositionMesh RotateMesh ScaleMesh MeshWidth MeshHeight MeshDepth PaintMesh PaintSurface
 ; GetSurfaceBrush AddMesh CopyMesh FitMesh MeshCullBox ClearSurface VertexCoords VertexW LightMesh.
-Function MeshTriangles:Int32(mesh:Int32)
+Function MeshTriangles:Int32(mesh:MeshEntity)
 	Local total:Int32 = 0
 	Local i:Int32
 	For i = 1 To CountSurfaces(mesh)
@@ -3267,7 +3271,7 @@ Function MeshTriangles:Int32(mesh:Int32)
 	Next
 	Return total
 End Function
-Function Extreme:Float32(mesh:Int32, axis:Int32, biggest:Int32)
+Function Extreme:Float32(mesh:MeshEntity, axis:Int32, biggest:Int32)
 	Local result:Float32 = 0
 	Local found:Int32 = False
 	Local s:Int32
@@ -3286,8 +3290,8 @@ Function Extreme:Float32(mesh:Int32, axis:Int32, biggest:Int32)
 	Next
 	Return result
 End Function
-Function EntityScaleCheck:Int32(entity:Int32)
-	Local scaled:Int32 = CreatePivot(entity)
+Function EntityScaleCheck:Int32(entity:Entity)
+	Local scaled:Entity = CreatePivot(entity)
 	PositionEntity scaled, 1, 0, 0
 	Local result:Float32 = EntityX(scaled, True) - EntityX(entity, True)
 	FreeEntity scaled
@@ -3302,8 +3306,8 @@ Function Test_meshes:Void()
 	SetBuffer BackBuffer()
 
 	; An empty mesh has no surfaces, and surfaces start empty.
-	Local mesh:Int32 = CreateMesh()
-	CheckTrue "CreateMesh", mesh <> 0
+	Local mesh:MeshEntity = CreateMesh()
+	CheckTrue "CreateMesh", mesh <> Null
 	Check "A new mesh has no surfaces", CountSurfaces(mesh), 0
 	Local surface:Int32 = CreateSurface(mesh)
 	CheckTrue "CreateSurface", surface <> 0
@@ -3409,7 +3413,7 @@ Function Test_meshes:Void()
 	FreeEntity mesh
 
 	; The shapes: a cube of 2 by 2 by 2, around the middle.
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	Check "Cube width", MeshWidth(cube), 2, 0.001
 	Check "Cube height", MeshHeight(cube), 2, 0.001
 	Check "Cube depth", MeshDepth(cube), 2, 0.001
@@ -3426,7 +3430,7 @@ Function Test_meshes:Void()
 	Check "Cube triangle 1 corner 1 z", VertexZ(cubeSurface, TriangleVertex(cubeSurface, 1, 1)), -1
 
 	; Spheres, cylinders and cones are 2 high and 2 wide, and have more detail with more segments.
-	Local sphere:Int32 = CreateSphere()
+	Local sphere:MeshEntity = CreateSphere()
 	Check "Sphere width", MeshWidth(sphere), 2, 0.001
 	Check "Sphere height", MeshHeight(sphere), 2, 0.001
 	; The numbers of vertices and triangles are the ones of the original: a pole vertex for every segment, rings with the seam
@@ -3447,21 +3451,21 @@ Function Test_meshes:Void()
 	Check "The pole is a vertex of every segment", VertexY(sphereSurface, 0), 1, 0.001
 	Check "The next pole vertex has its own place in the texture", VertexU(sphereSurface, 1), 1.5 / 16, 0.001
 	Check "The last vertex is the bottom pole", VertexY(sphereSurface, 150), -1, 0.001
-	Local detailed:Int32 = CreateSphere(16)
+	Local detailed:MeshEntity = CreateSphere(16)
 	CheckTrue "More segments make more triangles", CountTriangles(GetSurface(detailed, 1)) > CountTriangles(GetSurface(sphere, 1))
-	Local cylinder:Int32 = CreateCylinder()
+	Local cylinder:MeshEntity = CreateCylinder()
 	Check "Cylinder width", MeshWidth(cylinder), 2, 0.001
 	Check "Cylinder height", MeshHeight(cylinder), 2, 0.001
-	Local open:Int32 = CreateCylinder(8, False)
+	Local open:MeshEntity = CreateCylinder(8, False)
 	; The sides are a surface of their own, and the caps are another with a triangle less than they have corners.
 	Check "Open cylinder surfaces", CountSurfaces(open), 1
 	Check "Open cylinder triangles", MeshTriangles(open), 16
 	Check "Cylinder surfaces", CountSurfaces(cylinder), 2
 	Check "Cylinder triangles", MeshTriangles(cylinder), 4 * 8 - 4
-	Local cone:Int32 = CreateCone()
+	Local cone:MeshEntity = CreateCone()
 	Check "Cone width", MeshWidth(cone), 2, 0.001
 	Check "Cone height", MeshHeight(cone), 2, 0.001
-	Local open_cone:Int32 = CreateCone(8, False)
+	Local open_cone:MeshEntity = CreateCone(8, False)
 	Check "Open cone surfaces", CountSurfaces(open_cone), 1
 	Check "Open cone triangles", MeshTriangles(open_cone), 8
 	Check "Cone surfaces", CountSurfaces(cone), 2
@@ -3470,10 +3474,10 @@ Function Test_meshes:Void()
 	Check "Cylinder with 3 segments", MeshTriangles(CreateCylinder(3)), 4 * 3 - 4
 	Check "Cylinder with 150 segments", MeshTriangles(CreateCylinder(150)), 4 * 150 - 4
 	Check "Cone with 150 segments", MeshTriangles(CreateCone(150)), 2 * 150 - 2
-	Local plane:Int32 = CreatePlane()
-	CheckTrue "CreatePlane", plane <> 0
+	Local plane:Entity = CreatePlane()
+	CheckTrue "CreatePlane", plane <> Null
 	CheckTrue "A plane has triangles", CountTriangles(GetSurface(plane, 1)) >= 2
-	Local child:Int32 = CreateCube(cube)
+	Local child:MeshEntity = CreateCube(cube)
 	Check "CreateCube with a parent keeps the place", EntityX(child, True), 0
 	FreeEntity child
 
@@ -3488,7 +3492,7 @@ Function Test_meshes:Void()
 	Check "ScaleMesh depth", MeshDepth(cube), 8, 0.001
 	Check "ScaleMesh does not scale the entity", EntityScaleCheck(cube), 1
 
-	Local box:Int32 = CreateCube()
+	Local box:MeshEntity = CreateCube()
 	ScaleMesh box, 1, 2, 3
 	RotateMesh box, 0, 90, 0
 	Check "RotateMesh turns width into depth", MeshWidth(box), 6, 0.01
@@ -3497,11 +3501,11 @@ Function Test_meshes:Void()
 
 	; Painting
 	Local brush:Int32 = CreateBrush(10, 20, 30)
-	Local sheet:Int32 = CreateCube()
+	Local sheet:MeshEntity = CreateCube()
 	PaintMesh sheet, brush
 	Local got:Int32 = GetSurfaceBrush(GetSurface(sheet, 1))
 	CheckTrue "GetSurfaceBrush", got <> 0
-	Local partial:Int32 = CreateCube()
+	Local partial:MeshEntity = CreateCube()
 	PaintSurface GetSurface(partial, 1), brush
 	CheckTrue "PaintSurface", GetSurfaceBrush(GetSurface(partial, 1)) <> 0
 	FreeBrush got
@@ -3520,8 +3524,8 @@ Function Test_meshes:Void()
 	; The smallest or biggest value of a coordinate in a mesh, 0 for x, 1 for y and 2 for z.
 
 	; AddMesh puts a mesh into another, and surfaces that look the same become one.
-	Local target:Int32 = CreateCube()
-	Local source:Int32 = CreateCube()
+	Local target:MeshEntity = CreateCube()
+	Local source:MeshEntity = CreateCube()
 	Local vertices_each:Int32 = CountVertices(GetSurface(target, 1))
 	Local triangles_each:Int32 = CountTriangles(GetSurface(target, 1))
 	AddMesh source, target
@@ -3530,7 +3534,7 @@ Function Test_meshes:Void()
 	Check "AddMesh triangles", CountTriangles(GetSurface(target, 1)), triangles_each * 2
 	Check "AddMesh keeps the source", CountVertices(GetSurface(source, 1)), vertices_each
 	Local red:Int32 = CreateBrush(255, 0, 0)
-	Local painted:Int32 = CreateCube()
+	Local painted:MeshEntity = CreateCube()
 	PaintMesh painted, red
 	AddMesh painted, target
 	Check "AddMesh adds a surface for another brush", CountSurfaces(target), 2
@@ -3542,20 +3546,20 @@ Function Test_meshes:Void()
 
 	; A copy is a mesh of its own.
 	Local width:Float32 = MeshWidth(target)
-	Local duplicate:Int32 = CopyMesh(target)
-	CheckTrue "CopyMesh", duplicate <> 0 And duplicate <> target
+	Local duplicate:MeshEntity = CopyMesh(target)
+	CheckTrue "CopyMesh", duplicate <> Null And duplicate <> target
 	Check "CopyMesh surfaces", CountSurfaces(duplicate), 2
 	Check "CopyMesh vertices", CountVertices(GetSurface(duplicate, 1)), vertices_each * 2
 	Check "CopyMesh width", MeshWidth(duplicate), width
 	ScaleMesh duplicate, 3, 1, 1
 	Check "CopyMesh is separate", MeshWidth(target), width
 	Check "ScaleMesh on the copy", MeshWidth(duplicate), width * 3
-	Local holder:Int32 = CreatePivot()
-	Local kept:Int32 = CopyMesh(target, holder)
-	Check "CopyMesh parent", GetParent(kept), holder
+	Local holder:Entity = CreatePivot()
+	Local kept:MeshEntity = CopyMesh(target, holder)
+	CheckTrue "CopyMesh parent", GetParent(kept) = holder
 
 	; FitMesh scales and moves a mesh until it fills a box.
-	Local fitted:Int32 = CreateCube()
+	Local fitted:MeshEntity = CreateCube()
 	FitMesh fitted, 10, 20, 30, 4, 6, 8
 	Check "FitMesh width", MeshWidth(fitted), 4, 0.001
 	Check "FitMesh height", MeshHeight(fitted), 6, 0.001
@@ -3565,7 +3569,7 @@ Function Test_meshes:Void()
 	Check "FitMesh bottom", Extreme(fitted, 1, False), 20, 0.001
 	Check "FitMesh back", Extreme(fitted, 2, True), 38, 0.001
 	; Uniform keeps the shape: the cube stays a cube, as big as fits.
-	Local even:Int32 = CreateCube()
+	Local even:MeshEntity = CreateCube()
 	FitMesh even, 0, 0, 0, 4, 8, 2, True
 	Check "FitMesh uniform width", MeshWidth(even), 2, 0.001
 	Check "FitMesh uniform height", MeshHeight(even), 2, 0.001
@@ -3574,8 +3578,8 @@ Function Test_meshes:Void()
 	Check "FitMesh uniform middle height", Extreme(even, 1, False), 3, 0.001
 
 	; The cull box decides whether a mesh is seen: this cube is far to the side, but its box reaches the middle.
-	Local camera:Int32 = CreateCamera()
-	Local far_off:Int32 = CreateCube()
+	Local camera:CameraEntity = CreateCamera()
+	Local far_off:MeshEntity = CreateCube()
 	PositionEntity far_off, 30, 0, 10
 	Check "Far off, not in view", EntityInView(far_off, camera), 0
 	MeshCullBox far_off, -40, -1, -1, 80, 2, 2
@@ -3583,7 +3587,7 @@ Function Test_meshes:Void()
 	FreeEntity camera
 
 	; Surfaces can be emptied: the vertices, the triangles, or both.
-	Local emptied:Int32 = CreateCube()
+	Local emptied:MeshEntity = CreateCube()
 	Local part:Int32 = GetSurface(emptied, 1)
 	ClearSurface part, False, True
 	Check "ClearSurface triangles", CountTriangles(part), 0
@@ -3611,7 +3615,7 @@ Function Test_meshes:Void()
 	Check "VertexW coord set", VertexW(part, 1, 1), 1
 
 	; LightMesh adds light to the colors of the vertices: everywhere without a range, and only where it shines with one.
-	Local lit:Int32 = CreateCube()
+	Local lit:MeshEntity = CreateCube()
 	Local surf:Int32 = GetSurface(lit, 1)
 	Local v:Int32
 	For v = 0 To CountVertices(surf) - 1
@@ -3726,7 +3730,7 @@ Function Test_physics:Void()
 
 	; ---- A fall, in frame steps and in fixed steps
 	PhysicsMode 1
-	Local box:Int32 = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
+	Local box:Entity = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
 	PositionEntity box, 0, 100, 0
 	CheckTrue "motion of a body", GetPhysicsBodyMotion(box) = 3
 	CheckTrue "shape of a body", GetPhysicsBodyShape(box) = 1
@@ -3760,9 +3764,9 @@ Function Test_physics:Void()
 	FreeEntity box
 
 	; ---- Rest, sleep and the floor
-	Local floor:Int32 = CreatePhysicsBody(1, 1, 20, 0.5, 20)
+	Local floor:Entity = CreatePhysicsBody(1, 1, 20, 0.5, 20)
 	PositionEntity floor, 0, -0.5, 0
-	Local ball:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0)
+	Local ball:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0)
 	PositionEntity ball, 0, 3, 0
 	CheckTrue "awake while it falls", GetPhysicsAwake(ball) = 1
 	Steps_physics 300
@@ -3792,7 +3796,7 @@ Function Test_physics:Void()
 	PhysicsRestitution floor, 0
 
 	; ---- Mass, friction and material
-	Local crate:Int32 = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
+	Local crate:Entity = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
 	PositionEntity crate, 5, 0.5, 0
 	Check "default mass", GetPhysicsMass(crate), 1
 	PhysicsMass crate, 4
@@ -3809,7 +3813,7 @@ Function Test_physics:Void()
 	; ---- Velocities, local and global
 	PhysicsGravity 0, 0, 0
 	Check "gravity set", GetPhysicsGravityY(), 0
-	Local body:Int32 = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
+	Local body:Entity = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5)
 	PositionEntity body, 0, 10, 0
 	PhysicsLinearDamping body, 0
 	PhysicsAngularDamping body, 0
@@ -3882,12 +3886,12 @@ Function Test_physics:Void()
 	PositionEntity floor, 0, -0.5, 0
 	PhysicsLayer floor, 2, -1, -1
 	CheckTrue "layer", GetPhysicsLayer(floor) = 2
-	Local ghost:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0)
+	Local ghost:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0)
 	PositionEntity ghost, 0, 2, 0
 	PhysicsLayer ghost, 1, ~(1 Shl 2), -1
 	CheckTrue "mask low", GetPhysicsMaskLow(ghost) = ~(1 Shl 2)
 	CheckTrue "mask high", GetPhysicsMaskHigh(ghost) = -1
-	Local solid:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0)
+	Local solid:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0)
 	PositionEntity solid, 5, 2, 0
 	PhysicsLayer solid, 3
 	Steps_physics 120
@@ -3898,11 +3902,11 @@ Function Test_physics:Void()
 
 	; ---- Sensors and sleeping
 	PhysicsSleeping floor, False
-	Local region:Int32 = CreatePhysicsBody(1, 1, 5, 1, 5)
+	Local region:Entity = CreatePhysicsBody(1, 1, 5, 1, 5)
 	PositionEntity region, 0, 6, 0
 	PhysicsSensor region, True
 	CheckTrue "sensor", GetPhysicsSensor(region) = 1
-	Local falling:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0)
+	Local falling:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0)
 	PositionEntity falling, 0, 10, 0
 	PhysicsContinuous falling, 1
 	CheckTrue "continuous", GetPhysicsContinuous(falling) = 1
@@ -3912,11 +3916,11 @@ Function Test_physics:Void()
 	FreeEntity falling
 
 	; ---- Bodies from entities
-	Local rock:Int32 = CreateCube()
+	Local rock:MeshEntity = CreateCube()
 	ScaleEntity rock, 1, 2, 1
 	PositionEntity rock, 0, 10, 0
 	RotateEntity rock, 0, 30, 0
-	Local shell:Int32 = CreatePhysicsBodyFromEntity(rock, 3, 1)
+	Local shell:Entity = CreatePhysicsBodyFromEntity(rock, 3, 1)
 	CheckTrue "a box from a cube", GetPhysicsBodyShape(shell) = 1
 	Check "the entity is left where it was", EntityY(rock), 10, 0.0001
 	Check "the body is where the cube is", EntityY(shell), 10, 0.01
@@ -3925,15 +3929,15 @@ Function Test_physics:Void()
 	Steps_physics 90
 	CheckTrue "the cube follows its body", EntityY(rock, True) < 9
 	Check "the cube is on its body", EntityY(rock, True), EntityY(shell, True), 0.01
-	Local hull:Int32 = CreatePhysicsBodyFromEntity(CreateSphere(8), 3, 4)
+	Local hull:Entity = CreatePhysicsBodyFromEntity(CreateSphere(8), 3, 4)
 	CheckTrue "a hull", GetPhysicsBodyShape(hull) = 7
 	PositionEntity hull, 0, 3, 0
 	Steps_physics 200
 	Check "a hull rests on the floor", EntityY(hull), 1, 0.2
-	Local level:Int32 = CreateCube()
+	Local level:MeshEntity = CreateCube()
 	ScaleEntity level, 3, 0.5, 3
 	PositionEntity level, 20, 0, 0
-	Local slab:Int32 = CreatePhysicsBodyFromEntity(level, 1)
+	Local slab:Entity = CreatePhysicsBodyFromEntity(level, 1)
 	CheckTrue "a mesh body is static", GetPhysicsBodyMotion(slab) = 1
 	CheckTrue "a mesh", GetPhysicsBodyShape(slab) = 8
 	PhysicsBodyMotion slab, 2
@@ -3954,7 +3958,7 @@ Function Test_physics:Void()
 	CheckTrue "mode of the default world", GetPhysicsMode() = 0
 	PhysicsRate 30, other
 	Check "rate of the other world", GetPhysicsRate(other), 30
-	Local dropped:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0, 0, other)
+	Local dropped:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0, Null, other)
 	PositionEntity dropped, 0, 20, 0
 	CheckTrue "body in the other world", GetPhysicsBodyWorld(dropped) = other
 	; The floor of the default world is not in the other one: the ball falls through the place of the floor.
@@ -3970,7 +3974,7 @@ Function Test_physics:Void()
 
 	; Freeing a world leaves its entities, without a body.
 	Local third:Int32 = CreatePhysicsWorld(100)
-	Local kept:Int32 = CreatePhysicsBody(1, 3, 1, 1, 1, 0, third)
+	Local kept:Entity = CreatePhysicsBody(1, 3, 1, 1, 1, Null, third)
 	FreePhysicsWorld third
 	PositionEntity kept, 1, 2, 3
 	Check "an entity stays after its world", EntityY(kept), 2
@@ -3979,12 +3983,12 @@ Function Test_physics:Void()
 	; PositionEntity and RotateEntity put a kinematic body there; MoveEntity, TranslateEntity and TurnEntity move it, pushing what is in the
 	; way (#1044). Before, a board put in place before the first step was swept from the origin and threw the book away.
 	Local setup:Int32 = CreatePhysicsWorld()
-	Local ground:Int32
-	ground = CreatePhysicsBody(1, 1, 6, 0.5, 5, 0, setup) : PositionEntity ground, 0, -0.5, 0
-	Local board:Int32
-	board = CreatePhysicsBody(1, 2, 0.25, 0.025, 1.2, 0, setup) : PositionEntity board, 4.7, 0.525, 2.4
-	Local book:Int32
-	book = CreatePhysicsBody(1, 3, 0.11, 0.12, 0.03, 0, setup) : PositionEntity book, 0, 0.124, 0
+	Local ground:Entity
+	ground = CreatePhysicsBody(1, 1, 6, 0.5, 5, Null, setup) : PositionEntity ground, 0, -0.5, 0
+	Local board:Entity
+	board = CreatePhysicsBody(1, 2, 0.25, 0.025, 1.2, Null, setup) : PositionEntity board, 4.7, 0.525, 2.4
+	Local book:Entity
+	book = CreatePhysicsBody(1, 3, 0.11, 0.12, 0.03, Null, setup) : PositionEntity book, 0, 0.124, 0
 	For i = 1 To 60
 		PhysicsUpdate DT_physics, setup
 	Next
@@ -4024,7 +4028,7 @@ Function Steps_physics_constraints:Void(count:Int32, world:Int32 = 0)
 		PhysicsUpdate DT_physics_constraints, world
 	Next
 End Function
-Function Dist:Float32(entity:Int32, x:Float32, y:Float32, z:Float32)
+Function Dist:Float32(entity:Entity, x:Float32, y:Float32, z:Float32)
 	Return Sqr((EntityX(entity, True) - x) ^ 2 + (EntityY(entity, True) - y) ^ 2 + (EntityZ(entity, True) - z) ^ 2)
 End Function
 
@@ -4037,9 +4041,9 @@ Function Test_physics_constraints:Void()
 
 
 	; ---- A ball on a rope of a point constraint swings and keeps its distance
-	Local ball:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0)
+	Local ball:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0)
 	PositionEntity ball, 2, 0, 0
-	Local c:Int32 = CreatePhysicsPointConstraint(ball, 0, 0, 0, 0)
+	Local c:Int32 = CreatePhysicsPointConstraint(ball, Null, 0, 0, 0)
 	Steps_physics_constraints 50
 	CheckTrue "it swung down", EntityY(ball) < -1.5
 	Steps_physics_constraints 70
@@ -4050,9 +4054,9 @@ Function Test_physics_constraints:Void()
 	FreeEntity ball
 
 	; ---- A hinge with limits
-	Local box:Int32 = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
+	Local box:Entity = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
 	PositionEntity box, 1, 0, 0
-	c = CreatePhysicsHingeConstraint(box, 0, 0, 0, 0, 0, 0, 1)
+	c = CreatePhysicsHingeConstraint(box, Null, 0, 0, 0, 0, 0, 1)
 	PhysicsConstraintLimits c, -30, 30
 	Steps_physics_constraints 180
 	Check "the hinge keeps z", EntityZ(box), 0, 0.02
@@ -4064,9 +4068,9 @@ Function Test_physics_constraints:Void()
 	Steps_physics_constraints 1
 
 	; ---- A slider with a motor
-	Local slide:Int32 = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
+	Local slide:Entity = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
 	PhysicsGravityScale slide, 0
-	c = CreatePhysicsSliderConstraint(slide, 0, 1, 0, 0)
+	c = CreatePhysicsSliderConstraint(slide, Null, 1, 0, 0)
 	PhysicsConstraintMotor c, 1, 2, 10000
 	Steps_physics_constraints 60
 	Check "the slider moves at 2 per second", EntityX(slide), 2, 0.2
@@ -4078,11 +4082,11 @@ Function Test_physics_constraints:Void()
 	FreeEntity slide
 
 	; ---- Two bodies welded
-	Local floor:Int32 = CreatePhysicsBody(1, 1, 50, 0.5, 50)
+	Local floor:Entity = CreatePhysicsBody(1, 1, 50, 0.5, 50)
 	PositionEntity floor, 0, -0.5, 0
-	Local a:Int32 = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
+	Local a:Entity = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
 	PositionEntity a, 0, 3, 0
-	Local b:Int32 = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
+	Local b:Entity = CreatePhysicsBody(1, 3, 0.25, 0.25, 0.25)
 	PositionEntity b, 1, 3, 0
 	c = CreatePhysicsFixedConstraint(a, b)
 	Steps_physics_constraints 240
@@ -4093,9 +4097,9 @@ Function Test_physics_constraints:Void()
 	FreeEntity floor
 
 	; ---- A rod (distance constraint)
-	Local rod:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0)
+	Local rod:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0)
 	PositionEntity rod, 3, 0, 0
-	c = CreatePhysicsDistanceConstraint(rod, 0, 0, 0, 0, 3, 3)
+	c = CreatePhysicsDistanceConstraint(rod, Null, 0, 0, 0, 3, 3)
 	Steps_physics_constraints 120
 	Check "the rod keeps its length", Dist(rod, 0, 0, 0), 3, 0.05
 	PhysicsConstraintLimits c, 1, 2
@@ -4103,23 +4107,23 @@ Function Test_physics_constraints:Void()
 	FreeEntity rod
 
 	; ---- A cone
-	Local cone:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0)
+	Local cone:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0)
 	PositionEntity cone, 0, -1, 0
-	c = CreatePhysicsConeConstraint(cone, 0, 0, 0, 0, 0, -1, 0, 30)
+	c = CreatePhysicsConeConstraint(cone, Null, 0, 0, 0, 0, -1, 0, 30)
 	PhysicsConstraintLimits c, 0, 20
 	Steps_physics_constraints 60
 	Check "the cone keeps the distance", Dist(cone, 0, 0, 0), 1, 0.05
 	FreeEntity cone
 
 	; ---- A constraint that breaks
-	Local weak:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0)
+	Local weak:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0)
 	PositionEntity weak, 0, 20, 0
 	PhysicsMass weak, 10
-	Local strong:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0)
+	Local strong:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0)
 	PositionEntity strong, 5, 20, 0
 	PhysicsMass strong, 10
-	Local cw:Int32 = CreatePhysicsPointConstraint(weak, 0, 0, 20, 0)
-	Local cs:Int32 = CreatePhysicsPointConstraint(strong, 0, 5, 20, 0)
+	Local cw:Int32 = CreatePhysicsPointConstraint(weak, Null, 0, 20, 0)
+	Local cs:Int32 = CreatePhysicsPointConstraint(strong, Null, 5, 20, 0)
 	PhysicsConstraintBreakForce cw, 5
 	PhysicsConstraintBreakForce cs, 100000
 	Steps_physics_constraints 90
@@ -4132,8 +4136,8 @@ Function Test_physics_constraints:Void()
 
 	; ---- Constraints of other worlds
 	Local other:Int32 = CreatePhysicsWorld()
-	Local o1:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0, 0, other)
-	Local o2:Int32 = CreatePhysicsBody(2, 3, 0.25, 0, 0, 0, other)
+	Local o1:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0, Null, other)
+	Local o2:Entity = CreatePhysicsBody(2, 3, 0.25, 0, 0, Null, other)
 	c = CreatePhysicsFixedConstraint(o1, o2)
 	FreePhysicsWorld other
 End Function
@@ -4153,83 +4157,83 @@ Function Test_physics_queries:Void()
 
 
 	; The top of the floor is at y = 0.
-	Local floor:Int32 = CreatePhysicsBody(1, 1, 50, 0.5, 50)
+	Local floor:Entity = CreatePhysicsBody(1, 1, 50, 0.5, 50)
 	PositionEntity floor, 0, -0.5, 0
-	Local wall:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local wall:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	PositionEntity wall, 5, 1, 0
 	PhysicsLayer wall, 3, -1, -1
-	Local region:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local region:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	PositionEntity region, 10, 1, 0
 	PhysicsSensor region, True
 	PhysicsLayer region, 4, -1, -1
 	PhysicsUpdate 0 ; Queries see the bodies as the last update left them.
 
 	; ---- A moved body is found at its new place after the next update, not before
-	Local mover:Int32 = CreatePhysicsBody(1, 3, 1, 1, 1)
+	Local mover:Entity = CreatePhysicsBody(1, 3, 1, 1, 1)
 	PositionEntity mover, 30, 1, 0
 	PhysicsUpdate 0
-	Check "found where it was put", PhysicsPointInside(30, 1, 0), mover
+	CheckTrue "found where it was put", PhysicsPointInside(30, 1, 0) = mover
 	PositionEntity mover, 40, 1, 0
-	Check "not moved yet", PhysicsPointInside(40, 1, 0), 0
-	Check "still at the old place", PhysicsPointInside(30, 1, 0), mover
+	CheckTrue "not moved yet", PhysicsPointInside(40, 1, 0) = Null
+	CheckTrue "still at the old place", PhysicsPointInside(30, 1, 0) = mover
 	PhysicsUpdate 0
-	Check "moved after the update", PhysicsPointInside(40, 1, 0), mover
-	Check "gone from the old place", PhysicsPointInside(30, 1, 0), 0
+	CheckTrue "moved after the update", PhysicsPointInside(40, 1, 0) = mover
+	CheckTrue "gone from the old place", PhysicsPointInside(30, 1, 0) = Null
 	FreeEntity mover
 
 	; ---- Rays
-	Local hit:Int32 = PhysicsRayCast(0, 5, 0, 0, -5, 0)
-	Check "the ray hits the floor", hit, floor
-	Check "hit entity", GetPhysicsHitEntity(), floor
+	Local hit:Entity = PhysicsRayCast(0, 5, 0, 0, -5, 0)
+	CheckTrue "the ray hits the floor", hit = floor
+	CheckTrue "hit entity", GetPhysicsHitEntity() = floor
 	Check "hit y", GetPhysicsHitY(), 0, 0.001
 	Check "hit x", GetPhysicsHitX(), 0, 0.001
 	Check "hit normal", GetPhysicsHitNY(), 1, 0.001
 	Check "hit normal x", GetPhysicsHitNX(), 0, 0.001
 	Check "hit distance", GetPhysicsHitDistance(), 5, 0.001
-	Check "a ray that is too short", PhysicsRayCast(0, 5, 0, 0, 3, 0), 0
-	Check "nothing is kept", GetPhysicsHitEntity(), 0
+	CheckTrue "a ray that is too short", PhysicsRayCast(0, 5, 0, 0, 3, 0) = Null
+	CheckTrue "nothing is kept", GetPhysicsHitEntity() = Null
 	hit = PhysicsRayCast(0, 1, 0, 20, 1, 0)
-	Check "the ray hits the wall", hit, wall
+	CheckTrue "the ray hits the wall", hit = wall
 	Check "wall x", GetPhysicsHitX(), 4, 0.001
 	Check "wall normal", GetPhysicsHitNX(), -1, 0.001
 	Check "wall distance", GetPhysicsHitDistance(), 4, 0.001
 	; Layer 3 is left out (bit 3 of the low mask), and the sensor is skipped unless asked for.
-	Check "a layer left out", PhysicsRayCast(0, 1, 0, 20, 1, 0, -1 - 8), 0
-	Check "a sensor is found when asked", PhysicsRayCast(0, 1, 0, 20, 1, 0, -1 - 8, -1, 1), region
+	CheckTrue "a layer left out", PhysicsRayCast(0, 1, 0, 20, 1, 0, -1 - 8) = Null
+	CheckTrue "a sensor is found when asked", PhysicsRayCast(0, 1, 0, 20, 1, 0, -1 - 8, -1, 1) = region
 
 	; ---- Points
-	Check "inside the wall", PhysicsPointInside(5.5, 1, 0), wall
-	Check "outside", PhysicsPointInside(7, 1, 0), 0
-	Check "a sensor is skipped", PhysicsPointInside(10, 1, 0), 0
-	Check "a sensor is found when asked", PhysicsPointInside(10, 1, 0, -1, -1, 1), region
+	CheckTrue "inside the wall", PhysicsPointInside(5.5, 1, 0) = wall
+	CheckTrue "outside", PhysicsPointInside(7, 1, 0) = Null
+	CheckTrue "a sensor is skipped", PhysicsPointInside(10, 1, 0) = Null
+	CheckTrue "a sensor is found when asked", PhysicsPointInside(10, 1, 0, -1, -1, 1) = region
 	Check "the point", GetPhysicsHitX(), 10, 0.001
 
 	; ---- Overlaps
 	Check "a small sphere", PhysicsOverlapSphere(5, 1, 0, 0.5), 1
-	Check "its entity", GetPhysicsOverlap(0), wall
+	CheckTrue "its entity", GetPhysicsOverlap(0) = wall
 	; The big sphere reaches the floor and the wall; with sensors and the sensor too.
 	Check "a big sphere", PhysicsOverlapSphere(7.5, 1, 0, 3), 2
 	Check "a big sphere with sensors", PhysicsOverlapSphere(7.5, 1, 0, 3, -1, -1, 1), 3
-	Check "in the order they were made 1", GetPhysicsOverlap(0), floor
-	Check "in the order they were made 2", GetPhysicsOverlap(1), wall
-	Check "in the order they were made 3", GetPhysicsOverlap(2), region
+	CheckTrue "in the order they were made 1", GetPhysicsOverlap(0) = floor
+	CheckTrue "in the order they were made 2", GetPhysicsOverlap(1) = wall
+	CheckTrue "in the order they were made 3", GetPhysicsOverlap(2) = region
 	Check "a box", PhysicsOverlapBox(0, 0.5, 0, 1, 1, 1), 1
-	Check "its entity (box)", GetPhysicsOverlap(0), floor
+	CheckTrue "its entity (box)", GetPhysicsOverlap(0) = floor
 	Check "no layers", PhysicsOverlapBox(0, 0.5, 0, 1, 1, 1, 0, 0, 0, 0, 0), 0
 
 	; ---- Another world has its own bodies
 	Local other:Int32 = CreatePhysicsWorld()
-	Check "nothing in the other world", PhysicsRayCast(0, 5, 0, 0, -5, 0, -1, -1, 0, other), 0
-	Local alone:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1, 0, other)
+	CheckTrue "nothing in the other world", PhysicsRayCast(0, 5, 0, 0, -5, 0, -1, -1, 0, other) = Null
+	Local alone:Entity = CreatePhysicsBody(1, 1, 1, 1, 1, Null, other)
 	PositionEntity alone, 0, 3, 0
 	PhysicsUpdate 0, other
-	Check "the other world finds its body", PhysicsPointInside(0, 3, 0, -1, -1, 0, other), alone
-	Check "the default world does not", PhysicsPointInside(0, 3, 0), 0
+	CheckTrue "the other world finds its body", PhysicsPointInside(0, 3, 0, -1, -1, 0, other) = alone
+	CheckTrue "the default world does not", PhysicsPointInside(0, 3, 0) = Null
 	FreeEntity alone
 	FreePhysicsWorld other
 
 	; ---- Contacts
-	Local ball:Int32 = CreatePhysicsBody(2, 3, 0.5, 0, 0)
+	Local ball:Entity = CreatePhysicsBody(2, 3, 0.5, 0, 0)
 	PositionEntity ball, 0, 0.6, 0
 	CheckTrue "contacts are not reported by default", GetPhysicsContactReport(ball) = 0
 	PhysicsUpdate DT_physics_queries
@@ -4241,8 +4245,8 @@ Function Test_physics_queries:Void()
 		PhysicsUpdate DT_physics_queries
 	Next
 	Check "ball and floor touch", GetPhysicsContactCount(), 1
-	Local a:Int32 = GetPhysicsContactEntityA(0)
-	Local b:Int32 = GetPhysicsContactEntityB(0)
+	Local a:Entity = GetPhysicsContactEntityA(0)
+	Local b:Entity = GetPhysicsContactEntityB(0)
 	CheckTrue "the pair", (a = ball And b = floor) Or (a = floor And b = ball)
 	Check "no sensor", GetPhysicsContactSensor(0), 0
 	CheckTrue "the contact is at the floor", Abs(GetPhysicsContactY(0)) < 0.2
@@ -4264,25 +4268,25 @@ Function Test_physics_queries:Void()
 	CheckTrue "no longer reporting", GetPhysicsContactReport(ball) = 0
 
 	; ---- Bodies made after others were freed are still listed in the order they were made
-	Local gone1:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
-	Local gone2:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
-	Local gone3:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local gone1:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local gone2:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local gone3:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	FreeEntity gone1 : FreeEntity gone2 : FreeEntity gone3
-	Local made1:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local made1:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	PositionEntity made1, 100, 1, 0
-	Local made2:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local made2:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	PositionEntity made2, 100.5, 1, 0
-	Local made3:Int32 = CreatePhysicsBody(1, 1, 1, 1, 1)
+	Local made3:Entity = CreatePhysicsBody(1, 1, 1, 1, 1)
 	PositionEntity made3, 99.5, 1, 0
 	PhysicsUpdate 0
 	Check "after freeing, a sphere", PhysicsOverlapSphere(100, 1, 0, 3), 3
-	Check "after freeing, made 1", GetPhysicsOverlap(0), made1
-	Check "after freeing, made 2", GetPhysicsOverlap(1), made2
-	Check "after freeing, made 3", GetPhysicsOverlap(2), made3
+	CheckTrue "after freeing, made 1", GetPhysicsOverlap(0) = made1
+	CheckTrue "after freeing, made 2", GetPhysicsOverlap(1) = made2
+	CheckTrue "after freeing, made 3", GetPhysicsOverlap(2) = made3
 	Check "after freeing, a box", PhysicsOverlapBox(100, 1, 0, 3, 3, 3), 3
-	Check "after freeing, box made 1", GetPhysicsOverlap(0), made1
-	Check "after freeing, box made 2", GetPhysicsOverlap(1), made2
-	Check "after freeing, box made 3", GetPhysicsOverlap(2), made3
+	CheckTrue "after freeing, box made 1", GetPhysicsOverlap(0) = made1
+	CheckTrue "after freeing, box made 2", GetPhysicsOverlap(1) = made2
+	CheckTrue "after freeing, box made 3", GetPhysicsOverlap(2) = made3
 	FreeEntity made1 : FreeEntity made2 : FreeEntity made3
 End Function
 
@@ -4292,8 +4296,8 @@ End Function
 ; full world of dynamic bodies resting on meshes in the next ones. Names: CreatePhysicsWorld PhysicsUpdate
 
 ; A flat grid of 16 x 16 cells (512 triangles) at x, z, as a static mesh body in world.
-Function Ground_physics_world_size:Int32(x:Float32, z:Float32, world:Int32)
-	Local m:Int32 = CreateMesh(), s:Int32 = CreateSurface(m), i:Int32, j:Int32
+Function Ground_physics_world_size:Entity(x:Float32, z:Float32, world:Int32)
+	Local m:MeshEntity = CreateMesh(), s:Int32 = CreateSurface(m), i:Int32, j:Int32
 	For j = 0 To 16
 		For i = 0 To 16
 			AddVertex s, i, 0, j
@@ -4306,7 +4310,7 @@ Function Ground_physics_world_size:Int32(x:Float32, z:Float32, world:Int32)
 		Next
 	Next
 	PositionEntity m, x, 0, z
-	Local body:Int32 = CreatePhysicsBodyFromEntity(m, 1, 0, world)
+	Local body:Entity = CreatePhysicsBodyFromEntity(m, 1, 0, world)
 	FreeEntity m
 	Return body
 End Function
@@ -4322,19 +4326,19 @@ Function Test_physics_world_size:Void()
 	Local n:Int32
 	Local size:Int32
 	Local world:Int32
-	Local floor:Int32
+	Local floor:Entity
 	Local count:Int32
 	Local i:Int32
 	For n = 0 To 3
 		size = sizes_physics_world_size(n)
 		world = CreatePhysicsWorld(size)
-		floor = CreatePhysicsBody(1, 1, 20, 0.5, 20, 0, world)
+		floor = CreatePhysicsBody(1, 1, 20, 0.5, 20, Null, world)
 		PositionEntity floor, 0, -0.5, 0
 		count = size - 1
 		If count > 20 Then count = 20
-		Dim boxes_physics_world_size:Int32(count)
+		Dim boxes_physics_world_size:Entity(count)
 		For i = 1 To count
-			boxes_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5, 0, world)
+			boxes_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.5, 0.5, 0.5, Null, world)
 			PositionEntity boxes_physics_world_size(i), ((i - 1) Mod 5) * 2 - 4, 1 + ((i - 1) / 5) * 1.5, 0
 		Next
 		Steps_physics 120, world
@@ -4356,15 +4360,15 @@ Function Test_physics_world_size:Void()
 			made = made + 1
 		Next
 	Next
-	Local stone:Int32
+	Local stone:Entity
 	For i = 0 To 3431
-		stone = CreatePhysicsBody(1, 1, 0.2, 0.2, 0.2, 0, world)
+		stone = CreatePhysicsBody(1, 1, 0.2, 0.2, 0.2, Null, world)
 		PositionEntity stone, (i Mod 64) * 2 + 0.5, -5, (i / 64) * 2 + 0.5
 		made = made + 1
 	Next
-	Dim crates_physics_world_size:Int32(599)
+	Dim crates_physics_world_size:Entity(599)
 	For i = 0 To 599
-		crates_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.4, 0.4, 0.4, 0, world)
+		crates_physics_world_size(i) = CreatePhysicsBody(1, 3, 0.4, 0.4, 0.4, Null, world)
 		PositionEntity crates_physics_world_size(i), (i Mod 25) * 5 + 1.5, 1, (i / 25) * 5 + 1.5
 		made = made + 1
 	Next
@@ -4384,40 +4388,40 @@ Function Test_physics_sweeps:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local floor:Int32 = CreatePhysicsBody(1, 1, 10, 0.5, 10)
+	Local floor:Entity = CreatePhysicsBody(1, 1, 10, 0.5, 10)
 	PositionEntity floor, 0, -0.5, 0
-	Local wall:Int32 = CreatePhysicsBody(1, 1, 0.5, 2, 5)
+	Local wall:Entity = CreatePhysicsBody(1, 1, 0.5, 2, 5)
 	PositionEntity wall, 4, 2, 0
 	PhysicsUpdate 0 ; Casts see the bodies as the last update left them.
 
 	; A sphere of radius 0.5 dropped from y=3 stops at the floor after 2.5
-	Check "sphere hits the floor", PhysicsSphereCast(0, 3, 0, 0, -7, 0, 0.5), floor, 0
+	CheckTrue "sphere hits the floor", PhysicsSphereCast(0, 3, 0, 0, -7, 0, 0.5) = floor
 	Check "sphere distance", GetPhysicsHitDistance(), 2.5, 0.02
 	Check "sphere point", GetPhysicsHitY(), 0, 0.02
 	Check "sphere normal", GetPhysicsHitNY(), 1, 0.02
-	Check "too short to reach", PhysicsSphereCast(0, 3, 0, 0, 1, 0, 0.5), 0, 0
+	CheckTrue "too short to reach", PhysicsSphereCast(0, 3, 0, 0, 1, 0, 0.5) = Null
 	Check "nothing is kept", GetPhysicsHitDistance(), 0, 0
 
 	; A box sweeping sideways stops at the wall
-	Check "box hits the wall", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 0.25, 0.25, 0.25), wall, 0
+	CheckTrue "box hits the wall", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 0.25, 0.25, 0.25) = wall
 	Check "box distance", GetPhysicsHitDistance(), 3.25, 0.03
 	Check "box normal", GetPhysicsHitNX(), -1, 0.02
 
 	; A capsule as well
-	Check "capsule hits the wall", PhysicsCapsuleCast(0, 1, 0, 10, 1, 0, 0.3, 0.5), wall, 0
+	CheckTrue "capsule hits the wall", PhysicsCapsuleCast(0, 1, 0, 10, 1, 0, 0.3, 0.5) = wall
 	Check "capsule distance", GetPhysicsHitDistance(), 3.2, 0.03
 
 	; A turned box is wider: a flat 1.0 x 0.1 slab turned 90 degrees around yaw reaches 0.1 to each side instead of 1.0
-	Check "slab as it is", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 1, 0.1, 0.1), wall, 0
+	CheckTrue "slab as it is", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 1, 0.1, 0.1) = wall
 	Check "slab as it is, distance", GetPhysicsHitDistance(), 2.5, 0.03
-	Check "slab turned", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 1, 0.1, 0.1, 0, 90, 0), wall, 0
+	CheckTrue "slab turned", PhysicsBoxCast(0, 1, 0, 10, 1, 0, 1, 0.1, 0.1, 0, 90, 0) = wall
 	Check "slab turned, distance", GetPhysicsHitDistance(), 3.4, 0.03
-	Check "capsule lying", PhysicsCapsuleCast(0, 1, 0, 10, 1, 0, 0.3, 0.5, 0, 0, 90), wall, 0
+	CheckTrue "capsule lying", PhysicsCapsuleCast(0, 1, 0, 10, 1, 0, 0.3, 0.5, 0, 0, 90) = wall
 	Check "capsule lying, distance", GetPhysicsHitDistance(), 2.7, 0.03
 	Check "overlap box turned", PhysicsOverlapBox(4, 2, 0, 0.1, 0.1, 0.1, 0, 45, 0), 1, 0
 
 	; Layers: leave out layer 0 where the floor is
-	Check "layer left out", PhysicsSphereCast(0, 3, 0, 0, -7, 0, 0.5, -2, -1), 0, 0
+	CheckTrue "layer left out", PhysicsSphereCast(0, 3, 0, 0, -7, 0, 0.5, -2, -1) = Null
 End Function
 
 ; --- pick_animated_children ---
@@ -4430,9 +4434,9 @@ Function Test_pick_animated_children:Void()
 	Section "blitz3d_pick_animated_children"
 	Graphics3D 320, 240, 32, 2
 
-	Local root:Int32 = CreatePivot()
-	Local bone:Int32 = CreatePivot(root)
-	Local held:Int32 = CreateCube(bone) ; Part of the model: a node of the animation.
+	Local root:Entity = CreatePivot()
+	Local bone:Entity = CreatePivot(root)
+	Local held:MeshEntity = CreateCube(bone) ; Part of the model: a node of the animation.
 	PositionEntity held, 0, 0, 5
 	EntityPickMode held, 2
 
@@ -4445,13 +4449,13 @@ Function Test_pick_animated_children:Void()
 	CheckTrue "AddAnimSeq", seq = 0
 
 	; Hung on the bone afterwards: not a node of the animation.
-	Local sword:Int32 = CreateCube(bone)
+	Local sword:MeshEntity = CreateCube(bone)
 	PositionEntity sword, 0, 0, -5
 	EntityPickMode sword, 2
 
 	; Enough other things that can be picked for the picks to keep a tree (from 256 entities on).
 	Local i:Int32
-	Local c:Int32
+	Local c:MeshEntity
 	For i = 0 To 399
 		c = CreateCube()
 		PositionEntity c, (i Mod 20) * 4 - 40, 30, (i / 20) * 4 - 40
@@ -4464,25 +4468,25 @@ Function Test_pick_animated_children:Void()
 
 	SetAnimTime root, 10
 	CheckTrue "The sword at frame 10", LinePick(20, 10, -5, 0, -20, 0) = sword
-	CheckTrue "Nothing where the sword was", LinePick(0, 10, -5, 0, -20, 0) = 0
+	CheckTrue "Nothing where the sword was", LinePick(0, 10, -5, 0, -20, 0) = Null
 	CheckTrue "The held box at frame 10", LinePick(20, 10, 5, 0, -20, 0) = held
-	CheckTrue "Nothing where the held box was", LinePick(0, 10, 5, 0, -20, 0) = 0
+	CheckTrue "Nothing where the held box was", LinePick(0, 10, 5, 0, -20, 0) = Null
 
 	; Halfway.
 	SetAnimTime root, 5
 	CheckTrue "The sword at frame 5", LinePick(10, 10, -5, 0, -20, 0) = sword
-	CheckTrue "Nothing where the sword was at frame 10", LinePick(20, 10, -5, 0, -20, 0) = 0
+	CheckTrue "Nothing where the sword was at frame 10", LinePick(20, 10, -5, 0, -20, 0) = Null
 
 	; Moving the whole model, as a program moves a walker: the sword and the held box follow, though the bones between them and the
 	; model can not be picked.
 	MoveEntity root, 0, 0, 100
 	CheckTrue "The sword after the model moved", LinePick(10, 10, 95, 0, -20, 0) = sword
 	CheckTrue "The held box after the model moved", LinePick(10, 10, 105, 0, -20, 0) = held
-	CheckTrue "Nothing where the sword was before the model moved", LinePick(10, 10, -5, 0, -20, 0) = 0
+	CheckTrue "Nothing where the sword was before the model moved", LinePick(10, 10, -5, 0, -20, 0) = Null
 	MoveEntity root, 0, 0, -100
 
 	; Taking the sword off the bone and putting it back.
-	EntityParent sword, 0
+	EntityParent sword, Null
 	MoveEntity root, 0, 0, 50
 	CheckTrue "The sword stays where it was taken off", LinePick(10, 10, -5, 0, -20, 0) = sword
 	EntityParent sword, bone
@@ -4504,9 +4508,9 @@ End Function
 ; Picking in a scene with many entities that change between picks (the picks look at the entities near the line only, and have to
 ; notice every change): PositionEntity ScaleEntity HideEntity ShowEntity EntityPickMode EntityParent FreeEntity CreateCube ScaleMesh
 ; EntityBox EntityRadius LinePick EntityPick EntityVisible PickedEntity.
-Dim c_pick_changes:Int32(80)
-Dim filler_pick_changes:Int32(300)
-Function Along_pick_changes:Int32(x:Float32)
+Dim c_pick_changes:MeshEntity(80)
+Dim filler_pick_changes:MeshEntity(300)
+Function Along_pick_changes:Entity(x:Float32)
 	Return LinePick(x, 0, 0, 400, 0, 0)
 End Function
 
@@ -4534,75 +4538,75 @@ Function Test_pick_changes:Void()
 
 	; The first thing along the line, starting at x = 2.
 
-	Check "The first cube", Along_pick_changes(0), c_pick_changes(1)
-	Check "The cube after it", Along_pick_changes(6), c_pick_changes(2)
-	Check "The same again", Along_pick_changes(0), c_pick_changes(1)
+	CheckTrue "The first cube", Along_pick_changes(0) = c_pick_changes(1)
+	CheckTrue "The cube after it", Along_pick_changes(6) = c_pick_changes(2)
+	CheckTrue "The same again", Along_pick_changes(0) = c_pick_changes(1)
 
 	; Hidden and shown.
 	HideEntity c_pick_changes(1)
-	Check "A hidden cube is not picked", Along_pick_changes(0), c_pick_changes(2)
+	CheckTrue "A hidden cube is not picked", Along_pick_changes(0) = c_pick_changes(2)
 	ShowEntity c_pick_changes(1)
-	Check "A shown cube is picked", Along_pick_changes(0), c_pick_changes(1)
+	CheckTrue "A shown cube is picked", Along_pick_changes(0) = c_pick_changes(1)
 
 	; Moved away and back.
 	PositionEntity c_pick_changes(1), 4, 50, 0
-	Check "A cube that moved away", Along_pick_changes(0), c_pick_changes(2)
+	CheckTrue "A cube that moved away", Along_pick_changes(0) = c_pick_changes(2)
 	PositionEntity c_pick_changes(1), 4, 0, 0
-	Check "A cube that moved back", Along_pick_changes(0), c_pick_changes(1)
+	CheckTrue "A cube that moved back", Along_pick_changes(0) = c_pick_changes(1)
 
 	; Pick modes.
 	EntityPickMode c_pick_changes(1), 0
-	Check "A cube that can not be picked", Along_pick_changes(0), c_pick_changes(2)
+	CheckTrue "A cube that can not be picked", Along_pick_changes(0) = c_pick_changes(2)
 	EntityPickMode c_pick_changes(1), 2
-	Check "A cube that can be picked again", Along_pick_changes(0), c_pick_changes(1)
+	CheckTrue "A cube that can be picked again", Along_pick_changes(0) = c_pick_changes(1)
 
 	; Scale, which also makes a miss into a hit.
-	Check "A line above the cubes", LinePick(0, 3, 0, 400, 0, 0), 0
+	CheckTrue "A line above the cubes", LinePick(0, 3, 0, 400, 0, 0) = Null
 	ScaleEntity c_pick_changes(2), 1, 5, 1
-	Check "A cube that got taller", LinePick(0, 3, 0, 400, 0, 0), c_pick_changes(2)
+	CheckTrue "A cube that got taller", LinePick(0, 3, 0, 400, 0, 0) = c_pick_changes(2)
 	ScaleEntity c_pick_changes(2), 1, 1, 1
-	Check "A cube that got small again", LinePick(0, 3, 0, 400, 0, 0), 0
+	CheckTrue "A cube that got small again", LinePick(0, 3, 0, 400, 0, 0) = Null
 
 	; A mesh that changed.
-	Check "A line beside a cube", LinePick(0, 0, 3, 400, 0, 0), 0
+	CheckTrue "A line beside a cube", LinePick(0, 0, 3, 400, 0, 0) = Null
 	ScaleMesh c_pick_changes(3), 1, 1, 5
-	Check "A cube whose mesh got deeper", LinePick(0, 0, 3, 400, 0, 0), c_pick_changes(3)
+	CheckTrue "A cube whose mesh got deeper", LinePick(0, 0, 3, 400, 0, 0) = c_pick_changes(3)
 	ScaleMesh c_pick_changes(3), 1, 1, 0.2
-	Check "A cube whose mesh got shallow again", LinePick(0, 0, 3, 400, 0, 0), 0
+	CheckTrue "A cube whose mesh got shallow again", LinePick(0, 0, 3, 400, 0, 0) = Null
 
 	; A parent that moves.
-	Local pivot:Int32 = CreatePivot()
+	Local pivot:Entity = CreatePivot()
 	EntityParent c_pick_changes(4), pivot
-	Check "A child before its parent moved", Along_pick_changes(14), c_pick_changes(4)
+	CheckTrue "A child before its parent moved", Along_pick_changes(14) = c_pick_changes(4)
 	PositionEntity pivot, 0, 50, 0
-	Check "A child after its parent moved", Along_pick_changes(14), c_pick_changes(5)
+	CheckTrue "A child after its parent moved", Along_pick_changes(14) = c_pick_changes(5)
 	HideEntity pivot
 	PositionEntity pivot, 0, 0, 0
-	Check "A child of a hidden parent", Along_pick_changes(14), c_pick_changes(5)
+	CheckTrue "A child of a hidden parent", Along_pick_changes(14) = c_pick_changes(5)
 	ShowEntity pivot
-	Check "A child of a shown parent", Along_pick_changes(14), c_pick_changes(4)
+	CheckTrue "A child of a shown parent", Along_pick_changes(14) = c_pick_changes(4)
 
 	; Freed and created.
 	FreeEntity c_pick_changes(4)
-	Check "A cube that was freed", Along_pick_changes(14), c_pick_changes(5)
-	Local extra:Int32 = CreateCube()
+	CheckTrue "A cube that was freed", Along_pick_changes(14) = c_pick_changes(5)
+	Local extra:MeshEntity = CreateCube()
 	PositionEntity extra, 18, 0, 0
 	EntityPickMode extra, 2
-	Check "A cube that was made", Along_pick_changes(14), extra
+	CheckTrue "A cube that was made", Along_pick_changes(14) = extra
 	FreeEntity extra
 
 	; Boxes and spheres.
 	EntityPickMode c_pick_changes(6), 3
 	EntityBox c_pick_changes(6), -1, -1, -1, 2, 2, 2
-	Check "A box", Along_pick_changes(20), c_pick_changes(6)
+	CheckTrue "A box", Along_pick_changes(20) = c_pick_changes(6)
 	EntityBox c_pick_changes(6), -1, 4, -1, 2, 2, 2
-	Check "A box that moved up", Along_pick_changes(20), c_pick_changes(7)
+	CheckTrue "A box that moved up", Along_pick_changes(20) = c_pick_changes(7)
 	EntityPickMode c_pick_changes(6), 1
 	PositionEntity c_pick_changes(6), 24, 0.5, 0
 	EntityRadius c_pick_changes(6), 1
-	Check "A sphere", Along_pick_changes(20), c_pick_changes(6)
+	CheckTrue "A sphere", Along_pick_changes(20) = c_pick_changes(6)
 	EntityRadius c_pick_changes(6), 0.2
-	Check "A smaller sphere", Along_pick_changes(20), c_pick_changes(7)
+	CheckTrue "A smaller sphere", Along_pick_changes(20) = c_pick_changes(7)
 	EntityPickMode c_pick_changes(6), 2
 	PositionEntity c_pick_changes(6), 24, 0, 0
 
@@ -4614,7 +4618,7 @@ Function Test_pick_changes:Void()
 		For i = 1 To 80
 			PositionEntity c_pick_changes(i), i * 4, round * 0.1, 0
 		Next
-		Check "All moved " + round, LinePick(0, round * 0.1, 0, 400, 0, 0), c_pick_changes(1)
+		CheckTrue "All moved " + round, LinePick(0, round * 0.1, 0, 400, 0, 0) = c_pick_changes(1)
 		Check "All moved, visible " + round, EntityVisible(c_pick_changes(1), c_pick_changes(80)), 0
 	Next
 
@@ -4630,8 +4634,8 @@ End Function
 ; Picking in a scene where many entities change at once, and then many picks follow (the tree of the picks is refitted to where
 ; they are now, or made again when they spread too far): PositionEntity EntityPickMode FreeEntity CreateCube LinePick PickedEntity.
 Const COUNT_pick_refit:Int32 = 400
-Dim c_pick_refit:Int32(COUNT_pick_refit)
-Function Along_pick_refit:Int32(i:Int32, y:Float32 = 0, z:Float32 = 0)
+Dim c_pick_refit:MeshEntity(COUNT_pick_refit)
+Function Along_pick_refit:Entity(i:Int32, y:Float32 = 0, z:Float32 = 0)
 	Return LinePick(i * 4 - 2, y + 0.3, z, 2000, 0, 0)
 End Function
 
@@ -4650,7 +4654,7 @@ Function Test_pick_refit:Void()
 	Next
 
 	; Far above them, 300 more that no line here comes near.
-	Local filler:Int32
+	Local filler:MeshEntity
 	For i = 1 To 300
 		filler = CreateCube()
 		PositionEntity filler, i * 4, 5000, 0
@@ -4669,7 +4673,7 @@ Function Test_pick_refit:Void()
 		Next
 		For p = 1 To 6
 			i = 1 + ((round * 37 + p * 61) Mod COUNT_pick_refit)
-			Check "Moved a little " + round + " " + p, Along_pick_refit(i, round * 0.05), c_pick_refit(i)
+			CheckTrue "Moved a little " + round + " " + p, Along_pick_refit(i, round * 0.05) = c_pick_refit(i)
 		Next
 	Next
 
@@ -4679,11 +4683,11 @@ Function Test_pick_refit:Void()
 	Next
 	For p = 1 To 20
 		i = 1 + ((p * 53) Mod COUNT_pick_refit)
-		Check "Spread " + p, Along_pick_refit(i, 0, (i Mod 7) * 10000), c_pick_refit(i)
+		CheckTrue "Spread " + p, Along_pick_refit(i, 0, (i Mod 7) * 10000) = c_pick_refit(i)
 	Next
 	For p = 1 To 20
 		i = 1 + ((p * 29) Mod COUNT_pick_refit)
-		Check "Spread, a line between the rows " + p, Along_pick_refit(i, 0, (i Mod 7) * 10000 + 50), 0
+		CheckTrue "Spread, a line between the rows " + p, Along_pick_refit(i, 0, (i Mod 7) * 10000 + 50) = Null
 	Next
 
 	; Back in one row, then every other one can not be picked any more.
@@ -4691,30 +4695,30 @@ Function Test_pick_refit:Void()
 		PositionEntity c_pick_refit(i), i * 4, 0, 0
 	Next
 	For p = 1 To 6
-		Check "In a row again " + p, Along_pick_refit(p * 50), c_pick_refit(p * 50)
+		CheckTrue "In a row again " + p, Along_pick_refit(p * 50) = c_pick_refit(p * 50)
 	Next
 	For i = 2 To COUNT_pick_refit Step 2
 		EntityPickMode c_pick_refit(i), 0
 	Next
 	For p = 1 To 6
-		Check "Every other one can not be picked " + p, Along_pick_refit(p * 50), c_pick_refit(p * 50 + 1)
+		CheckTrue "Every other one can not be picked " + p, Along_pick_refit(p * 50) = c_pick_refit(p * 50 + 1)
 	Next
 	For i = 2 To COUNT_pick_refit Step 2
 		EntityPickMode c_pick_refit(i), 2
 	Next
 	For p = 1 To 6
-		Check "All can be picked again " + p, Along_pick_refit(p * 50), c_pick_refit(p * 50)
+		CheckTrue "All can be picked again " + p, Along_pick_refit(p * 50) = c_pick_refit(p * 50)
 	Next
 
 	; A third of them are freed.
 	For i = 3 To COUNT_pick_refit Step 3
 		FreeEntity c_pick_refit(i)
-		c_pick_refit(i) = 0
+		c_pick_refit(i) = Null
 	Next
 	For p = 1 To 6
 		i = p * 60
-		Check "A freed one is not picked " + p, Along_pick_refit(i), c_pick_refit(i + 1)
-		Check "One that was not freed " + p, Along_pick_refit(i + 1), c_pick_refit(i + 1)
+		CheckTrue "A freed one is not picked " + p, Along_pick_refit(i) = c_pick_refit(i + 1)
+		CheckTrue "One that was not freed " + p, Along_pick_refit(i + 1) = c_pick_refit(i + 1)
 	Next
 
 	; What is left moves a little again, many times, with one pick each: a scene that changes between all picks.
@@ -4722,7 +4726,7 @@ Function Test_pick_refit:Void()
 		For i = 1 To COUNT_pick_refit
 			If c_pick_refit(i) Then PositionEntity c_pick_refit(i), i * 4, 0, round * 0.01
 		Next
-		Check "Changes between picks " + round, Along_pick_refit(1, 0), c_pick_refit(1)
+		CheckTrue "Changes between picks " + round, Along_pick_refit(1, 0) = c_pick_refit(1)
 	Next
 
 	EndGraphics
@@ -4733,8 +4737,8 @@ End Function
 ; must be picked and collided with by its new triangles, not by those of the freed one (#966).
 ; CreateMesh CreateSurface AddVertex AddTriangle VertexCoords FreeEntity EntityPickMode LinePick PickedY EntityType EntityRadius Collisions UpdateWorld
 Const T_BALL_pick_reused_mesh:Int32 = 1, T_GROUND_pick_reused_mesh:Int32 = 2
-Function MakeGrid:Int32(y:Float32)
-	Local m:Int32 = CreateMesh(), s:Int32 = CreateSurface(m), x:Int32, z:Int32
+Function MakeGrid:MeshEntity(y:Float32)
+	Local m:MeshEntity = CreateMesh(), s:Int32 = CreateSurface(m), x:Int32, z:Int32
 	For z = 0 To 8
 		For x = 0 To 8
 			AddVertex s, x * 10, 0, z * 10
@@ -4753,7 +4757,7 @@ Function MakeGrid:Int32(y:Float32)
 	EntityType m, T_GROUND_pick_reused_mesh
 	Return m
 End Function
-Function Drop:Float32(ball:Int32, y:Float32)
+Function Drop:Float32(ball:Entity, y:Float32)
 	PositionEntity ball, 40, y + 5, 40
 	ResetEntity ball
 	TranslateEntity ball, 0, -10, 0
@@ -4773,18 +4777,18 @@ Function Test_pick_reused_mesh:Void()
 	; Drops a ball from a little above the height y onto (40, 40) and returns where it stopped. The move is short, so the triangles of
 	; a grid at another height are not near it.
 
-	Local ball:Int32 = CreatePivot()
+	Local ball:Entity = CreatePivot()
 	EntityType ball, T_BALL_pick_reused_mesh
 	EntityRadius ball, 1
 
 	Local round:Int32
 	Local height:Float32
-	Local grid:Int32
+	Local grid:MeshEntity
 	For round = 1 To 4
 		; Each grid is 100 higher than the one before it, and is made right after that one was freed, with no pick in between.
 		height = (round - 1) * 100
 		grid = MakeGrid(height)
-		Check "Picked the grid " + round, LinePick(40, 500, 40, 0, -1000, 0), grid
+		CheckTrue "Picked the grid " + round, LinePick(40, 500, 40, 0, -1000, 0) = grid
 		Check "Picked the height of grid " + round, PickedY(), height, 0.01
 		Check "The ball stopped on grid " + round, Drop(ball, height), height + 1, 0.01
 		FreeEntity grid
@@ -4798,11 +4802,11 @@ End Function
 ; children): a grandchild that a grandparent moves into the line, and entities made past the end of all there ever were, between picks.
 ; Spheres, which the runtime picks itself (polygons go to the physics library, which keeps its own track of what changed).
 ; CreateSphere CreatePivot EntityParent PositionEntity EntityPickMode EntityRadius FreeEntity LinePick.
-Dim filler_pick_touched:Int32(300)
-Function Along_pick_touched:Int32()
+Dim filler_pick_touched:MeshEntity(300)
+Function Along_pick_touched:Entity()
 	Return LinePick(25, 0, 0, 400, 0, 0)
 End Function
-Dim grown_pick_touched:Int32(400)
+Dim grown_pick_touched:Entity(400)
 
 Function Test_pick_touched:Void()
 	Section "blitz3d_pick_touched"
@@ -4817,16 +4821,16 @@ Function Test_pick_touched:Void()
 		PositionEntity filler_pick_touched(i), i * 4, 1000, 0
 		EntityPickMode filler_pick_touched(i), 1
 	Next
-	Local far:Int32 = CreateSphere()
+	Local far:MeshEntity = CreateSphere()
 	PositionEntity far, 40, 0, 0
 	EntityPickMode far, 1
 
 
 	; A sphere that is the grandchild of a pivot, far above the line.
-	Local near:Int32 = CreateSphere()
+	Local near:MeshEntity = CreateSphere()
 	EntityPickMode near, 1
-	Local top:Int32 = CreatePivot()
-	Local middle:Int32 = CreatePivot(top)
+	Local top:Entity = CreatePivot()
+	Local middle:Entity = CreatePivot(top)
 	PositionEntity near, 30, 0, 0
 	EntityParent near, middle
 	PositionEntity top, 0, 50, 0
@@ -4839,28 +4843,28 @@ Function Test_pick_touched:Void()
 	Next
 	; Only the grandparent is touched: the picks have to follow it down to the grandchild, which is now on the line.
 	PositionEntity top, 0, 0, 0
-	Check "After the grandparent moved", Along_pick_touched(), near
+	CheckTrue "After the grandparent moved", Along_pick_touched() = near
 	PositionEntity top, 0, 50, 0
-	Check "After the grandparent moved away again", Along_pick_touched(), far
+	CheckTrue "After the grandparent moved away again", Along_pick_touched() = far
 
 	; More entities than there ever were, made between picks: the new ones are past the end of what the picks knew.
 	Dim grown_pick_touched(400)
 	For i = 1 To 400
 		grown_pick_touched(i) = CreatePivot()
-		If i Mod 50 = 0 Then Check "Made " + i, Along_pick_touched(), far
+		If i Mod 50 = 0 Then CheckTrue "Made " + i, Along_pick_touched() = far
 	Next
 	FreeEntity grown_pick_touched(400)
 	grown_pick_touched(400) = CreateSphere()
 	PositionEntity grown_pick_touched(400), 30, 0, 0
 	EntityPickMode grown_pick_touched(400), 1
-	Check "A new sphere past the old end", Along_pick_touched(), grown_pick_touched(400)
-	Local extra:Int32 = CreateSphere()
+	CheckTrue "A new sphere past the old end", Along_pick_touched() = grown_pick_touched(400)
+	Local extra:MeshEntity = CreateSphere()
 	PositionEntity extra, 28, 0, 0
 	EntityPickMode extra, 1
-	Check "Another new sphere past the old end", Along_pick_touched(), extra
+	CheckTrue "Another new sphere past the old end", Along_pick_touched() = extra
 	FreeEntity extra
 	FreeEntity grown_pick_touched(400)
-	Check "The new spheres freed", Along_pick_touched(), far
+	CheckTrue "The new spheres freed", Along_pick_touched() = far
 
 	EndGraphics
 End Function
@@ -4975,14 +4979,14 @@ Function Test_shared_anim_keys:Void()
 	CloseFile file
 
 
-	Local model:Int32 = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the keys", model <> 0
-	Local a:Int32 = CopyEntity(model)
-	Local b:Int32 = CopyEntity(model)
-	Local c:Int32 = CopyEntity(a)
-	Local childA:Int32 = GetChild(a, 1)
-	Local childB:Int32 = GetChild(b, 1)
-	Local childC:Int32 = GetChild(c, 1)
+	Local model:Entity = LoadAnimMesh(name)
+	CheckTrue "LoadAnimMesh of the keys", model <> Null
+	Local a:Entity = CopyEntity(model)
+	Local b:Entity = CopyEntity(model)
+	Local c:Entity = CopyEntity(a)
+	Local childA:Entity = GetChild(a, 1)
+	Local childB:Entity = GetChild(b, 1)
+	Local childC:Entity = GetChild(c, 1)
 
 	; Each copy is at its own frame.
 	SetAnimTime model, 20
@@ -5108,8 +5112,8 @@ Function Test_skinning:Void()
 	WriteInt file, 1 : WriteFloat file, 1
 	CloseFile file
 
-	Local model:Int32 = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the skinned fixture", model <> 0
+	Local model:Entity = LoadAnimMesh(name)
+	CheckTrue "LoadAnimMesh of the skinned fixture", model <> Null
 	Local surf:Int32 = GetSurface(model, 1)
 	CheckTrue "The mesh has a surface", surf <> 0
 	Check "Vertices before posing", VertexZ(surf, 2), 5
@@ -5174,7 +5178,7 @@ Function Test_skinning:Void()
 	CloseFile file
 
 	model = LoadAnimMesh(name)
-	CheckTrue "LoadAnimMesh of the fixture with nine bones on a vertex", model <> 0
+	CheckTrue "LoadAnimMesh of the fixture with nine bones on a vertex", model <> Null
 	surf = GetSurface(model, 1)
 	SetAnimTime model, 0
 	Check "The 8 heaviest of nine bones move the vertex, scaled to the weight of all", VertexX(surf, 0), 0.85
@@ -5190,7 +5194,7 @@ End Function
 ; The triangles of a terrain are split like the original's: at full detail its binary tree of triangles splits the cells along alternating
 ; diagonals, a checkerboard, and drawing, collisions and picks all use the same triangles. TerrainY stays the original's blend of the four
 ; corners of a cell, which can differ from them on a bent cell (#897).
-Function GroundY:Float32(terrain:Int32, x:Float32, z:Float32)
+Function GroundY:Float32(terrain:Entity, x:Float32, z:Float32)
 	If LinePick(x, 100, z, 0, -200, 0) <> terrain Then Return -1000
 	Return PickedY()
 End Function
@@ -5202,7 +5206,7 @@ Function Test_terrain_ground:Void()
 
 	; Two raised corners: (2, 2), where x + z is even, so the diagonals of all four cells around it start there, and (5, 2), where x + z is
 	; odd, so the diagonals of the cells around it pass it by.
-	Local terrain:Int32 = CreateTerrain(8)
+	Local terrain:TerrainEntity = CreateTerrain(8)
 	ModifyTerrain terrain, 2, 2, 1
 	ModifyTerrain terrain, 5, 2, 1
 	ScaleEntity terrain, 4, 20, 4
@@ -5232,7 +5236,7 @@ Function Test_terrain_ground:Void()
 	; Collisions use the same triangles: a sphere dropped onto the bent cells rests at least its radius above the ground under it.
 	Collisions 1, 2, 2, 2
 	EntityType terrain, 2
-	Local ball:Int32 = CreatePivot()
+	Local ball:Entity = CreatePivot()
 	EntityRadius ball, 0.5
 	EntityType ball, 1
 	PositionEntity ball, -10 + 4.6 * 4, 40, 5 + 2.6 * 4
@@ -5324,8 +5328,8 @@ Function Test_world:Void()
 	SetBuffer BackBuffer()
 
 	; Terrain is a square of heights between 0 and 1.
-	Local terrain:Int32 = CreateTerrain(32)
-	CheckTrue "CreateTerrain", terrain <> 0
+	Local terrain:TerrainEntity = CreateTerrain(32)
+	CheckTrue "CreateTerrain", terrain <> Null
 	Check "TerrainSize", TerrainSize(terrain), 32
 	Check "A new terrain is flat", TerrainHeight(terrain, 5, 5), 0
 	ModifyTerrain terrain, 5, 5, 0.75
@@ -5357,22 +5361,22 @@ Function Test_world:Void()
 
 	; Models come from files. Without a file there is nothing.
 	Local model:String = "../../third_party/Stranded2/mods/Stranded II/gfx/pirate.b3d"
-	Check "LoadMesh missing", LoadMesh("suite_does_not_exist.b3d"), 0
-	Check "LoadAnimMesh missing", LoadAnimMesh("suite_does_not_exist.b3d"), 0
+	CheckTrue "LoadMesh missing", LoadMesh("suite_does_not_exist.b3d") = Null
+	CheckTrue "LoadAnimMesh missing", LoadAnimMesh("suite_does_not_exist.b3d") = Null
 
 	; LoadMesh makes one mesh of everything that is in the file.
-	Local still:Int32 = LoadMesh(model)
-	CheckTrue "LoadMesh", still <> 0
+	Local still:MeshEntity = LoadMesh(model)
+	CheckTrue "LoadMesh", still <> Null
 	CheckTrue "LoadMesh has surfaces", CountSurfaces(still) >= 1
 	CheckTrue "LoadMesh has a size", MeshHeight(still) > 10
 	Check "LoadMesh has nothing to animate", Animating(still), 0
-	Local placed:Int32 = LoadMesh(model, still)
-	CheckTrue "LoadMesh with a parent", placed <> 0
+	Local placed:MeshEntity = LoadMesh(model, still)
+	CheckTrue "LoadMesh with a parent", placed <> Null
 
 	; LoadAnimMesh keeps the parts of the model, with their names and what moves them.
-	Local man:Int32 = LoadAnimMesh(model)
-	CheckTrue "LoadAnimMesh", man <> 0 And man <> still
-	CheckTrue "LoadAnimMesh keeps the parts", FindChild(man, "joint1") <> 0
+	Local man:Entity = LoadAnimMesh(model)
+	CheckTrue "LoadAnimMesh", man <> Null And man <> still
+	CheckTrue "LoadAnimMesh keeps the parts", FindChild(man, "joint1") <> Null
 	Check "A model that is not told to play does not", Animating(man), 0
 	Check "AnimSeq begins with the first", AnimSeq(man), 0
 	Check "AnimLength", AnimLength(man), 30
@@ -5448,8 +5452,8 @@ Function Test_world:Void()
 	WriteFace file, 1, 3, 0, 4, 0, 6, 0, 0
 	CloseFile file
 
-	Local level:Int32 = LoadBSP(name)
-	CheckTrue "LoadBSP", level <> 0
+	Local level:BSPEntity = LoadBSP(name)
+	CheckTrue "LoadBSP", level <> Null
 	CheckS "LoadBSP is a BSP", EntityClass(level), "BSP"
 	Check "LoadBSP makes a surface for every texture that is drawn", CountSurfaces(level), 1
 	Local surf:Int32 = GetSurface(level, 1)
@@ -5472,14 +5476,14 @@ Function Test_world:Void()
 	BSPAmbientLight level, 128, 64, 255
 	BSPLightmapColor level, 128, 64, 255
 	suite_checks = suite_checks + 1
-	Check "LoadBSP missing", LoadBSP("suite_does_not_exist.bsp"), 0
+	CheckTrue "LoadBSP missing", LoadBSP("suite_does_not_exist.bsp") = Null
 	Local junk:Int32 = WriteFile("suite_junk.bsp")
 	WriteString junk, "This is not a level."
 	CloseFile junk
-	Check "LoadBSP of something else", LoadBSP("suite_junk.bsp"), 0
+	CheckTrue "LoadBSP of something else", LoadBSP("suite_junk.bsp") = Null
 	DeleteFile "suite_junk.bsp"
-	Local holder:Int32 = CreatePivot()
-	Check "LoadBSP parent", GetParent(LoadBSP(name, 0, holder)), holder
+	Local holder:Entity = CreatePivot()
+	CheckTrue "LoadBSP parent", GetParent(LoadBSP(name, 0, holder)) = holder
 	DeleteFile name
 
 	; The way models of a file type are turned when they are loaded: models of Blitz3D (.b3d) are not turned by it.
@@ -5528,14 +5532,14 @@ Function Test_world:Void()
 	CheckTrue "Animate in a loop stays inside", AnimTime(man) >= 0 And AnimTime(man) <= 30
 
 	; A copy plays by itself.
-	Local twin:Int32 = CopyEntity(man)
+	Local twin:Entity = CopyEntity(man)
 	Check "A copy plays too", Animating(twin), 1
 	Animate twin, 0
 	Check "A copy can be stopped", Animating(twin), 0
 	Check "The original is not stopped", Animating(man), 1
 
 	; Things that can not be animated say so.
-	Local plain:Int32 = CreateCube()
+	Local plain:MeshEntity = CreateCube()
 	Check "A cube is not animated", Animating(plain), 0
 	Check "AnimSeq of a cube", AnimSeq(plain), -1
 	Check "AnimTime of a cube", AnimTime(plain), -1
@@ -5551,10 +5555,10 @@ Function Test_world:Void()
 	FreeEntity plain
 
 	; Drawing the world, which makes triangles when there is a window to do it.
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
-	Local light:Int32 = CreateLight()
-	Local cube:Int32 = CreateCube()
+	Local light:LightEntity = CreateLight()
+	Local cube:MeshEntity = CreateCube()
 	RenderWorld
 	Wireframe True
 	RenderWorld
@@ -5569,7 +5573,7 @@ Function Test_world:Void()
 
 	; Animation made by hand: the entity is put where it is to be in some frames and remembered with SetAnimKey, and
 	; AddAnimSeq makes the animation of those keys.
-	Local mover:Int32 = CreatePivot()
+	Local mover:Entity = CreatePivot()
 	SetAnimKey mover, 0
 	PositionEntity mover, 10, 0, 0
 	SetAnimKey mover, 10
@@ -5596,7 +5600,7 @@ Function Test_world:Void()
 	SetAnimTime mover, 5, made
 	Check "The first sequence is still there", EntityX(mover), 5, 0.01
 	; Turns are kept as keys too, and a key can be left out.
-	Local turner:Int32 = CreatePivot()
+	Local turner:Entity = CreatePivot()
 	RotateEntity turner, 0, 0, 0
 	SetAnimKey turner, 0
 	RotateEntity turner, 0, 90, 0
@@ -5606,7 +5610,7 @@ Function Test_world:Void()
 	Check "Yaw between the keys", EntityYaw(turner), 45, 1
 	SetAnimTime turner, 10, turned_seq
 	Check "Yaw at the last key", EntityYaw(turner), 90, 0.5
-	Local scaler:Int32 = CreatePivot()
+	Local scaler:Entity = CreatePivot()
 	ScaleEntity scaler, 1, 1, 1
 	SetAnimKey scaler, 0, False, False, True
 	ScaleEntity scaler, 3, 3, 3
@@ -5619,8 +5623,8 @@ Function Test_world:Void()
 	SetAnimTime scaler, 4, scaled_seq
 	Check "Keys that were left out do not move it", EntityX(scaler), 0
 	; Children are part of the animation of their parent.
-	Local parent:Int32 = CreatePivot()
-	Local kid:Int32 = CreatePivot(parent)
+	Local parent:Entity = CreatePivot()
+	Local kid:Entity = CreatePivot(parent)
 	SetAnimKey kid, 0
 	PositionEntity kid, 0, 0, 8
 	SetAnimKey kid, 8
@@ -5664,7 +5668,7 @@ Function Test_world:Void()
 	Next
 	CloseFile file
 	terrain = LoadTerrain(name)
-	CheckTrue "LoadTerrain", terrain <> 0
+	CheckTrue "LoadTerrain", terrain <> Null
 	CheckS "LoadTerrain is a terrain", EntityClass(terrain), "Terrain"
 	Check "LoadTerrain size", TerrainSize(terrain), 4
 	Check "LoadTerrain white", TerrainHeight(terrain, 0, 0), 1, 0.01
@@ -5672,8 +5676,8 @@ Function Test_world:Void()
 	Check "LoadTerrain brightest color", TerrainHeight(terrain, 1, 1), 200.0 / 255.0, 0.01
 	Check "LoadTerrain black", TerrainHeight(terrain, 2, 2), 0, 0.01
 	holder = CreatePivot()
-	Local child:Int32 = LoadTerrain(name, holder)
-	Check "LoadTerrain parent", GetParent(child), holder
+	Local child:Entity = LoadTerrain(name, holder)
+	CheckTrue "LoadTerrain parent", GetParent(child) = holder
 	DeleteFile name
 
 	; A model of Quake 2 with one triangle in two frames, made here. The second frame has twice the size, and is moved.
@@ -5727,8 +5731,8 @@ Function Test_world:Void()
 	Next
 	CloseFile file
 
-	Local md2_model:Int32 = LoadMD2(name)
-	CheckTrue "LoadMD2", md2_model <> 0
+	Local md2_model:MD2Entity = LoadMD2(name)
+	CheckTrue "LoadMD2", md2_model <> Null
 	CheckS "LoadMD2 is an MD2", EntityClass(md2_model), "MD2"
 	Check "MD2AnimLength", MD2AnimLength(md2_model), 2
 	Check "LoadMD2 has a surface", CountSurfaces(md2_model), 1
@@ -5744,18 +5748,18 @@ Function Test_world:Void()
 	Check "LoadMD2 normals have a length", Sqr(VertexNX(surf, 0) ^ 2 + VertexNY(surf, 0) ^ 2 + VertexNZ(surf, 0) ^ 2), 1, 0.01
 	Check "MD2Animating at the start", MD2Animating(md2_model), 0
 	Check "MD2AnimTime at the start", MD2AnimTime(md2_model), 0
-	Check "LoadMD2 missing", LoadMD2("suite_does_not_exist.md2"), 0
+	CheckTrue "LoadMD2 missing", LoadMD2("suite_does_not_exist.md2") = Null
 	junk = WriteFile("suite_junk.md2")
 	WriteString junk, "This is not a md2_model."
 	CloseFile junk
-	Check "LoadMD2 of something else", LoadMD2("suite_junk.md2"), 0
+	CheckTrue "LoadMD2 of something else", LoadMD2("suite_junk.md2") = Null
 	DeleteFile "suite_junk.md2"
 	holder = CreatePivot()
 	child = LoadMD2(name, holder)
-	Check "LoadMD2 parent", GetParent(child), holder
+	CheckTrue "LoadMD2 parent", GetParent(child) = holder
 
 	; Playing once goes to the last frame and stops there.
-	Local copy:Int32 = CopyEntity(md2_model)
+	Local copy:MD2Entity = CopyEntity(md2_model)
 	AnimateMD2 md2_model, 3, 1, 0, 1
 	Check "AnimateMD2 is animating", MD2Animating(md2_model), 1
 	Check "AnimateMD2 starts at the first frame", MD2AnimTime(md2_model), 0

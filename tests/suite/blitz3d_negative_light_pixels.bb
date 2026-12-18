@@ -21,12 +21,12 @@ Function TryDepth:Void(depth:Int32)
 	SetBuffer BackBuffer()
 	Check name + "GraphicsDepth", GraphicsDepth(), depth
 	AmbientLight 128, 128, 128
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 0, 0, 0
-	Local light:Int32 = CreateLight(1)
+	Local light:LightEntity = CreateLight(1)
 	LightColor light, -255, -255, -255
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityColor cube, 255, 255, 255
 	RenderWorld
 	ReadPixel64 32, 32, BackBuffer(), r, g, b, a

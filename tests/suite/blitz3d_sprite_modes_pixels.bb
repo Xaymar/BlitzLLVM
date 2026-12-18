@@ -21,14 +21,14 @@ SetBuffer BackBuffer()
 ; Asymmetric texture: a red block top left, a green stripe at the bottom and an F.
 Local tex:Int32 = LoadTexture("images/sprite_f.png", 1)
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 30, 30, 30
 CameraRange camera, 0.1, 100
-Local light:Int32 = CreateLight()
+Local light:LightEntity = CreateLight()
 RotateEntity light, 50, -30, 0
 AmbientLight 60, 60, 60
 
-Dim s:Int32(20)
+Dim s:SpriteEntity(20)
 ; scene 0: plain camera. grid 5 x 3 at z=12, spacing 3
 Local i:Int32
 For i = 0 To 14
@@ -61,11 +61,11 @@ EntityColor s(11), 200, 200, 255
 ScaleEntity s(12), 2, 0.5, 1
 RotateSprite s(12), 45
 SpriteViewMode s(13), 2 : ScaleEntity s(13), 1.5, 0.6, 1 : RotateEntity s(13), 0, 20, 40
-Local c:Int32
+Local c:SpriteEntity
 c = CopyEntity(s(1)) : PositionEntity c, 0, -3, 6 : ScaleSprite c, 0.5, 0.5
-Local pv:Int32
+Local pv:Entity
 pv = CreatePivot() : PositionEntity pv, 4, -4, 8 : ScaleEntity pv, 2, 1, 1 : RotateEntity pv, 0, 0, 20
-Local p:Int32
+Local p:SpriteEntity
 p = CreateSprite(pv) : EntityTexture p, tex
 SpriteViewMode s(14), 3 : ScaleSprite s(14), 1.2, 1.2
 Dim wanted:Int32(399, 299)

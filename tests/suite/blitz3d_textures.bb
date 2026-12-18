@@ -114,7 +114,7 @@ FreeTexture got
 Check "The other brush is not changed", GetBrushTexture(other), 0
 
 ; Brushes on meshes
-Local cube:Int32 = CreateCube()
+Local cube:MeshEntity = CreateCube()
 PaintMesh cube, brush
 Local surfaceBrush:Int32 = GetSurfaceBrush(GetSurface(cube, 1))
 CheckTrue "A painted mesh has a brush", surfaceBrush <> 0
@@ -125,7 +125,7 @@ FreeBrush surfaceBrush
 FreeEntity cube
 
 ; A brush that has how an entity looks, which finds the surface that is painted with it.
-Local looks:Int32 = CreateCube()
+Local looks:MeshEntity = CreateCube()
 EntityTexture looks, tex_a
 EntityColor looks, 255, 0, 0
 Local from_entity:Int32 = GetEntityBrush(looks)
@@ -133,11 +133,11 @@ CheckTrue "GetEntityBrush", from_entity <> 0
 got = GetBrushTexture(from_entity, 0)
 Check "GetEntityBrush texture", TextureWidth(got), 8
 FreeTexture got
-Local twin:Int32 = CreateCube()
+Local twin:MeshEntity = CreateCube()
 PaintMesh twin, from_entity
 Check "FindSurface", FindSurface(twin, from_entity), GetSurface(twin, 1)
 Check "FindSurface another brush", FindSurface(twin, other), 0
-Local plain:Int32 = CreateCube()
+Local plain:MeshEntity = CreateCube()
 Local plain_brush:Int32 = CreateBrush()
 Check "FindSurface of an unpainted mesh", FindSurface(plain, plain_brush), GetSurface(plain, 1)
 Check "FindSurface of another brush on it", FindSurface(plain, from_entity), 0
@@ -182,7 +182,7 @@ CheckTrue "LoadAnimTexture with the last frame", last_frames <> 0
 CheckTrue "LoadAnimTexture buffer of its frame", TextureBuffer(last_frames, 0) <> Null = 1
 CheckTrue "LoadAnimTexture has no second frame", TextureBuffer(last_frames, 1) = Null
 FreeTexture last_frames
-Local frame_cube:Int32 = CreateCube()
+Local frame_cube:MeshEntity = CreateCube()
 EntityTexture frame_cube, frames, 3
 Local frame_brush:Int32 = GetEntityBrush(frame_cube)
 got = GetBrushTexture(frame_brush)
@@ -207,7 +207,7 @@ FreeTexture tex_b
 
 ; A texture that is freed while something uses it stays for that, and is gone when nothing uses it.
 Local kept:Int32 = CreateTexture(16, 16)
-Local kept_cube:Int32 = CreateCube()
+Local kept_cube:MeshEntity = CreateCube()
 EntityTexture kept_cube, kept
 Local kept_brush:Int32 = CreateBrush()
 BrushTexture kept_brush, kept
