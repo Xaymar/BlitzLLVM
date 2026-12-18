@@ -22,9 +22,9 @@ End Function
 
 Graphics3D 64, 64, 0, 2
 SetBuffer BackBuffer()
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Local cube:Int32 = CreateCube()
+Local cube:MeshEntity = CreateCube()
 PositionEntity cube, 0, 0, 4
 EntityFX cube, 1
 

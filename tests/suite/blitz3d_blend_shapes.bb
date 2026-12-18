@@ -9,7 +9,7 @@ Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
 
-Local mesh:Int32 = CreateMesh()
+Local mesh:MeshEntity = CreateMesh()
 Local surf:Int32 = CreateSurface(mesh)
 AddVertex surf, 0, 0, 0
 AddVertex surf, 1, 0, 0
@@ -74,7 +74,7 @@ SetBlendShapeVertex surf, smile, 1, 1, 6, 0
 Check "Changing a shape that is mixed in", VertexY(surf, 1), 6
 
 ; A copy shares the shapes and has its own weights.
-Local copy:Int32 = CopyEntity(mesh)
+Local copy:MeshEntity = CopyEntity(mesh)
 Local csurf:Int32 = GetSurface(copy, 1)
 Check "The copy starts with the weight", GetBlendShapeWeight(copy, "smile"), 1
 Check "The copy starts mixed", VertexY(csurf, 1), 6
@@ -100,7 +100,7 @@ Local up:Int32 = AddBlendShape(surf, "up")
 SetBlendShapeVertex surf, up, 0, 0, 0, 10
 SetBlendShapeWeight mesh, "up", 1
 UpdateWorld
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 RenderWorld
 Check "Mixed by RenderWorld", VertexZ(surf, 0), 10
 ClearSurface surf
@@ -108,7 +108,7 @@ Check "ClearSurface drops the shapes", CountBlendShapes(surf), 0
 FreeEntity mesh
 
 ; SetAnimKey with its weight key keys the weights of the blend shapes, which AddAnimSeq makes an animation of.
-Local keyed:Int32 = CreateMesh()
+Local keyed:MeshEntity = CreateMesh()
 surf = CreateSurface(keyed)
 AddVertex surf, 0, 0, 0
 AddVertex surf, 1, 0, 0
@@ -208,8 +208,8 @@ EndChunk file, root
 EndChunk file, top
 CloseFile file
 
-Local model:Int32 = LoadAnimMesh(name)
-CheckTrue "LoadAnimMesh of the skinned fixture", model <> 0
+Local model:Entity = LoadAnimMesh(name)
+CheckTrue "LoadAnimMesh of the skinned fixture", model <> Null
 surf = GetSurface(model, 1)
 Local lift:Int32 = AddBlendShape(surf, "lift")
 SetBlendShapeVertex surf, lift, 0, 1, 2, 0
@@ -227,7 +227,7 @@ UpdateWorld
 Check "Posed again y", VertexY(surf, 0), 0.5
 Check "A vertex no shape moves stays", VertexZ(surf, 2), 1
 
-Local twin:Int32 = CopyEntity(model)
+Local twin:Entity = CopyEntity(model)
 Local tsurf:Int32 = GetSurface(twin, 1)
 SetBlendShapeWeight twin, "lift", 1
 SetAnimTime twin, 0

@@ -12,9 +12,9 @@ Include "check.bb"
 ; without one. Every frame is a texture of its own like in the original: filtering, wrapping and mip maps stay inside the frame, and frames
 ; of one texture are still one call.
 Const W_anim_texture_pixels:Int32 = 128, H_anim_texture_pixels:Int32 = 128
-Global camera_anim_texture_pixels:Int32
-Function MakeSquare:Int32(u:Float32)
-	Local m:Int32 = CreateMesh()
+Global camera_anim_texture_pixels:CameraEntity
+Function MakeSquare:MeshEntity(u:Float32)
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	AddVertex s, -1, 1, 0, 0, 0 : AddVertex s, 1, 1, 0, u, 0
 	AddVertex s, 1, -1, 0, u, u : AddVertex s, -1, -1, 0, 0, u
@@ -44,11 +44,11 @@ Function FrameIsPure:Int32(f:Int32)
 	Next
 	Return True
 End Function
-Function Show_anim_texture_pixels:Void(m:Int32, tex:Int32, f:Int32)
+Function Show_anim_texture_pixels:Void(m:Entity, tex:Int32, f:Int32)
 	EntityTexture m, tex, f
 	RenderWorld
 End Function
-Dim copies_anim_texture_pixels:Int32(15)
+Dim copies_anim_texture_pixels:MeshEntity(15)
 Dim seen_anim_texture_pixels:Int32(3)
 
 Function Test_anim_texture_pixels:Void()
@@ -94,7 +94,7 @@ Function Test_anim_texture_pixels:Void()
 	Next
 	SetBuffer BackBuffer()
 
-	Local m:Int32 = MakeSquare(1)
+	Local m:MeshEntity = MakeSquare(1)
 	For f = 0 To 3
 		Show_anim_texture_pixels m, frames, f
 		CheckTrue "Frame " + f + " is only its own color, up to the edges, with linear filtering", FrameIsPure(f)
@@ -158,7 +158,7 @@ Function Test_anim_texture_pixels:Void()
 	FreeEntity m
 
 	; Entities that show different frames of one texture are drawn together.
-	Local original:Int32 = CreateCube()
+	Local original:MeshEntity = CreateCube()
 	HideEntity original
 	Dim copies_anim_texture_pixels(15)
 	Local i:Int32
@@ -227,9 +227,9 @@ Function Test_animated_pictures_pixels:Void()
 		Check "Frame " + f + " of the image, last pixel", Rgb_animated_pictures_pixels(25, 17), want_animated_pictures_pixels(f)
 	Next
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	PositionEntity cube, 0, 0, 3
 	ClearTextureFilters
@@ -247,8 +247,8 @@ End Function
 ; LoadAtlas and AtlasTexture, which need a window and a GPU, so this is skipped without one. A picture of four colored
 ; tiles is loaded once, and a view of each tile is shown fullbright on a cube that is magnified, where linear filtering would
 ; mix in the neighbouring tile at every edge if the views did not keep half a texel away from it.
-Global camera_atlas_pixels:Int32
-Global cube_atlas_pixels:Int32
+Global camera_atlas_pixels:CameraEntity
+Global cube_atlas_pixels:Entity
 Function Rgb_atlas_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And $FFFFFF
 End Function
@@ -422,10 +422,10 @@ Function Test_envmaps_pixels:Void()
 	SetBuffer BackBuffer()
 
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	PositionEntity camera, 0, 0, -5
 	CameraClsColor camera, 10, 20, 30
-	Local ball:Int32 = CreateSphere(24)
+	Local ball:MeshEntity = CreateSphere(24)
 	EntityFX ball, 1
 
 	; A sphere map: red on the left half of the picture and green on the right half.
@@ -488,7 +488,7 @@ Function Test_envmaps_pixels:Void()
 	; A face can be drawn by a camera.
 	SetCubeFace cube, 3
 	SetBuffer TextureBuffer(cube)
-	Local spy:Int32 = CreateCamera()
+	Local spy:CameraEntity = CreateCamera()
 	PositionEntity spy, 0, 100, 0
 	CameraClsColor spy, 255, 128, 0
 	CameraViewport spy, 0, 0, 16, 16
@@ -643,13 +643,13 @@ Function Test_lightmaps_pixels:Void()
 
 	; Header 144 bytes, 12 vertices of 44, 18 mesh vertices of 4, 3 faces of 104 and 2 lightmaps of 128 by 128 pixels.
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 90
 
 	WriteLevel "suite_lightmaps.bsp"
-	Local level:Int32 = LoadBSP("suite_lightmaps.bsp")
+	Local level:BSPEntity = LoadBSP("suite_lightmaps.bsp")
 	EntityFX level, 1 + 16
-	CheckTrue "LoadBSP of a level with lightmaps", level <> 0
+	CheckTrue "LoadBSP of a level with lightmaps", level <> Null
 	Check "A surface for each lightmap", CountSurfaces(level), 3
 	RenderWorld
 	; The quad on the right is at 120, 60: the lightmap is multiplied once, as in the original, so 64 stays 64.
@@ -727,7 +727,7 @@ End Function
 ; and once the first pool is full more pools are added, so any number of textures works. Before, the 8194th texture stopped the
 ; program with "vkAllocateDescriptorSets (too many textures?) failed". Textures of a pool that was added are freed and made again
 ; (their room is used again), and each one still shows its own color when it is drawn. Skipped without a window.
-Global camera_many_textures_pixels:Int32
+Global camera_many_textures_pixels:CameraEntity
 Const COUNT_many_textures_pixels:Int32 = 10500
 Dim tex_many_textures_pixels:Int32(COUNT_many_textures_pixels - 1)
 Function MakeTexture:Int32(i:Int32)
@@ -740,7 +740,7 @@ Function MakeTexture:Int32(i:Int32)
 	Return t
 End Function
 Function ShowTexture:Int32(i:Int32)
-	Local q:Int32 = CreateCube()
+	Local q:MeshEntity = CreateCube()
 	EntityFX q, 1
 	EntityTexture q, tex_many_textures_pixels(i)
 	RenderWorld
@@ -763,7 +763,7 @@ Function CheckTexture:Void(what:String, i:Int32)
 	Check what + " " + i + ": green", (c Shr 8) And 255, (Expected(i) Shr 8) And 255, 8
 	Check what + " " + i + ": blue", c And 255, 200, 8
 End Function
-Dim cube_many_textures_pixels:Int32(COUNT_many_textures_pixels - 1)
+Dim cube_many_textures_pixels:MeshEntity(COUNT_many_textures_pixels - 1)
 
 Function Test_many_textures_pixels:Void()
 	Section "blitz3d_many_textures_pixels"
@@ -812,7 +812,7 @@ Function Test_many_textures_pixels:Void()
 	; middle of the picture.
 	Local side:Int32 = 100
 	Dim cube_many_textures_pixels(COUNT_many_textures_pixels - 1)
-	Local c:Int32
+	Local c:MeshEntity
 	For i = 0 To COUNT_many_textures_pixels - 1
 		cube_many_textures_pixels(i) = CreateCube()
 		c = cube_many_textures_pixels(i)
@@ -838,7 +838,7 @@ End Function
 ; into a CreateTexture texture, and drawn over the texels of a loaded one. Seen from afar, about three in ten of the pixels of the
 ; square are still drawn, in full green; with plain averages the alpha is about 77, which the cut leaves out, and the square
 ; vanishes. Needs a window and a GPU, so this is skipped without one.
-Global square_masked_drawn_mip_coverage_pixels:Int32
+Global square_masked_drawn_mip_coverage_pixels:SpriteEntity
 Global greenCount_masked_drawn_mip_coverage_pixels:Int32, darkest_masked_drawn_mip_coverage_pixels:Int32
 Function Measure_masked_drawn_mip_coverage_pixels:Void()
 	greenCount_masked_drawn_mip_coverage_pixels = 0
@@ -889,7 +889,7 @@ Function Test_masked_drawn_mip_coverage_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 255, 0, 0
 
 	; A square far enough away that it is drawn from the smaller mip levels (16 by 16 pixels, a quarter of the texels on a side).
@@ -968,11 +968,11 @@ Function Test_masked_file_alpha_pixels:Void()
 	Local byBlack:Int32 = LoadTexture(file, 1 + 4)
 	DeleteFile file
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 255, 0, 0
 
 	; A sprite that is as wide as the screen: 2.5 pixels for each texel.
-	Local sprite:Int32 = CreateSprite()
+	Local sprite:SpriteEntity = CreateSprite()
 	EntityFX sprite, 1
 	PositionEntity sprite, 0, 0, 1
 
@@ -1005,8 +1005,8 @@ End Function
 ; about 30% there (alpha 77), which the cut of masked textures leaves out, so the square vanishes in the distance. With the coverage kept,
 ; about three in ten of its pixels are still drawn, and in full green, as the colors are averaged by their alpha and the black that is
 ; not there does not darken them.
-Global camera_masked_mip_coverage_pixels:Int32
-Global square_masked_mip_coverage_pixels:Int32
+Global camera_masked_mip_coverage_pixels:CameraEntity
+Global square_masked_mip_coverage_pixels:SpriteEntity
 Global greenCount_masked_mip_coverage_pixels:Int32, darkest_masked_mip_coverage_pixels:Int32
 Function Measure_masked_mip_coverage_pixels:Void()
 	greenCount_masked_mip_coverage_pixels = 0
@@ -1087,7 +1087,7 @@ End Function
 ; texture only where its alpha is greater than 128 (times the alpha of the entity). Stripes of green and black one texel wide make every
 ; mip level after the first half green and half black, with an alpha of 128: the original leaves those out. BlitzLLVM keeps the alpha
 ; coverage of masked textures in their mip levels (#940), so they are drawn, and in full green, never as dark green.
-Global camera_masked_mipmap_pixels:Int32
+Global camera_masked_mipmap_pixels:CameraEntity
 Function NotRed:Int32()
 	Local count:Int32 = 0
 	Lock Buffer BackBuffer()
@@ -1147,7 +1147,7 @@ Function Test_masked_mipmap_pixels:Void()
 	CameraClsColor camera_masked_mipmap_pixels, 255, 0, 0
 
 	; A square far enough away that it is drawn from the smaller mip levels.
-	Local square:Int32 = CreateSprite()
+	Local square:SpriteEntity = CreateSprite()
 	EntityTexture square, tex
 	EntityFX square, 1
 	PositionEntity square, 0, 0, 20
@@ -1190,8 +1190,8 @@ End Function
 Function B_mipmaps_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Global camera_mipmaps_pixels:Int32
-Global cube_mipmaps_pixels:Int32
+Global camera_mipmaps_pixels:CameraEntity
+Global cube_mipmaps_pixels:Entity
 Function Show_mipmaps_pixels:Void(texture:Int32, distance:Int32)
 	EntityTexture cube_mipmaps_pixels, texture
 	PositionEntity cube_mipmaps_pixels, 0, 0, distance + 1
@@ -1340,10 +1340,10 @@ End Function
 ; second layer multiplies the result. A sphere map on the second layer reflects with the bent normal of a normal map or a dot3 texture on the
 ; first (#1055).
 Const W_normal_map_pixels:Int32 = 64, H_normal_map_pixels:Int32 = 64
-Global camera_normal_map_pixels:Int32
-Global mesh_normal_map_pixels:Int32
+Global camera_normal_map_pixels:CameraEntity
+Global mesh_normal_map_pixels:MeshEntity
 Global surf_normal_map_pixels:Int32
-Global light_normal_map_pixels:Int32
+Global light_normal_map_pixels:LightEntity
 Function MapTexture:Int32(r:Int32, g:Int32, b:Int32)
 	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
@@ -1505,8 +1505,8 @@ End Function
 Function B_samplers_pixels:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
-Global camera_samplers_pixels:Int32
-Global cube_samplers_pixels:Int32
+Global camera_samplers_pixels:CameraEntity
+Global cube_samplers_pixels:Entity
 Function Show_samplers_pixels:Void(texture:Int32, distance:Int32)
 	EntityTexture cube_samplers_pixels, texture
 	PositionEntity cube_samplers_pixels, 0, 0, distance + 1
@@ -1652,9 +1652,9 @@ End Function
 ; is (the original does the same, see /mnt/project-files/texture-alpha), and 2D drawing leaves a texture opaque. Black that is
 ; drawn on a masked texture stays as well: the original only masks pictures it loads, and so do we.
 ; Skipped without a window.
-Global camera_texture_alpha_pixels:Int32
+Global camera_texture_alpha_pixels:CameraEntity
 Function Show_texture_alpha_pixels:Void(tex:Int32)
-	Local q:Int32 = CreateCube()
+	Local q:MeshEntity = CreateCube()
 	ScaleEntity q, 1, 1, 0.01
 	EntityFX q, 1
 	EntityTexture q, tex
@@ -1739,8 +1739,8 @@ End Function
 ; TextureBlend of 0, so the layers after them move up (and one of them can become the base stage), and Dot3 on a stage after the base
 ; is the dot product of the texture and what the stages before it made (the fragment shader blends all the layers, so this needs no
 ; reading of the target). Skipped without a window.
-Global camera_texture_blend_layers_pixels:Int32
-Global quad_texture_blend_layers_pixels:Int32
+Global camera_texture_blend_layers_pixels:CameraEntity
+Global quad_texture_blend_layers_pixels:MeshEntity
 Function Flat_texture_blend_layers_pixels:Int32(r:Int32, g:Int32, b_texture_blend_layers_pixels:Int32)
 	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
@@ -1877,10 +1877,10 @@ End Function
 ; TextureBlend 0 to 5 of the first texture, with and without an alpha channel and vertex colors, against pixels read from the
 ; original Blitz3D 1.118 (Direct3D 7 through Wine) with tests/lighting_compare/texblend.bb. Every channel has to be within 8 levels.
 ; Skipped without a window.
-Global camera_texture_blend_original_pixels:Int32
-Global quad_texture_blend_original_pixels:Int32
+Global camera_texture_blend_original_pixels:CameraEntity
+Global quad_texture_blend_original_pixels:MeshEntity
 Global tex_texture_blend_original_pixels:Int32
-Global light_texture_blend_original_pixels:Int32
+Global light_texture_blend_original_pixels:LightEntity
 Function CheckRow_texture_blend_original_pixels:Void(name:String, r1:Int32, g1:Int32, b1:Int32, r2:Int32, g2:Int32, b2:Int32, r3:Int32, g3:Int32, b3:Int32, r4:Int32, g4:Int32, b4:Int32, r5:Int32, g5:Int32, b5:Int32, r6:Int32, g6:Int32, b6:Int32)
 	RenderWorld
 	Local x:Int32
@@ -2098,8 +2098,8 @@ End Function
 Function R_texture_flags_pixels:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
 End Function
-Global camera_texture_flags_pixels:Int32
-Global cube_texture_flags_pixels:Int32
+Global camera_texture_flags_pixels:CameraEntity
+Global cube_texture_flags_pixels:Entity
 Function Show_texture_flags_pixels:Void(texture:Int32)
 	EntityTexture cube_texture_flags_pixels, texture
 	RenderWorld
@@ -2209,8 +2209,8 @@ End Function
 ; kept as RGBA16, alpha included. A gray ramp that rises by a bit more than a third of a step of 8 bits per texel is shown at a
 ; quarter of its size with mip maps, which are made on the CPU from the 16 bits. The pictures also have to keep their colors and
 ; their mask, and still show after their pixels were read.
-Global camera_texture_formats_pixels:Int32
-Global quad_texture_formats_pixels:Int32
+Global camera_texture_formats_pixels:CameraEntity
+Global quad_texture_formats_pixels:MeshEntity
 Function RampError:Float32(texture:Int32)
 	EntityTexture quad_texture_formats_pixels, texture
 	RenderWorld
@@ -2317,8 +2317,8 @@ End Function
 ; --- texture_layers_mipmaps_pixels ---
 ; Texture layers that have mipmaps and were drawn to with the drawing commands: the layers after the first need their smaller levels as
 ; much as the first texture does. The quad repeats the textures many times, so that the smaller levels are sampled. Skipped without a window.
-Global camera_texture_layers_mipmaps_pixels:Int32
-Global quad_texture_layers_mipmaps_pixels:Int32
+Global camera_texture_layers_mipmaps_pixels:CameraEntity
+Global quad_texture_layers_mipmaps_pixels:MeshEntity
 Function Flat_texture_layers_mipmaps_pixels:Int32(r:Int32, g:Int32, b_texture_layers_mipmaps_pixels:Int32)
 	Local t:Int32 = CreateTexture(32, 32, 1 + 8 + 4096)
 	SetBuffer TextureBuffer(t)
@@ -2393,8 +2393,8 @@ End Function
 ; --- texture_layers_shader_pixels ---
 ; The texture layers of an entity are blended by the fragment shader, in one draw: every TextureBlend on a layer after the first, more than
 ; two layers in a row, a layer with its own coordinates and on something that is see-through. Skipped without a window.
-Global camera_texture_layers_shader_pixels:Int32
-Global quad_texture_layers_shader_pixels:Int32
+Global camera_texture_layers_shader_pixels:CameraEntity
+Global quad_texture_layers_shader_pixels:MeshEntity
 Function Flat_texture_layers_shader_pixels:Int32(r:Int32, g:Int32, b_texture_layers_shader_pixels:Int32)
 	Local t:Int32 = CreateTexture(4, 4, 1 + 4096)
 	SetBuffer TextureBuffer(t)
@@ -2622,9 +2622,9 @@ Function Test_texture_levels_pixels:Void()
 	CheckColor "UnlockBuffer wrote level 3", TextureBuffer(tex, 0, 3), 0, 0, 255, 0, 255
 
 	; Sampled: a face of the cube that is as wide as level 2 shows it, one as wide as the texture shows level 0.
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	Local square:Int32 = CreateTexture(64, 64, 1 + 8 + 4096)
 	Fill TextureBuffer(square), 0, 0, 255
@@ -2678,8 +2678,8 @@ End Function
 ; tests/lighting_compare/pointflag.bb: a texture of two texels, red and blue, magnified over a cube face. With the flag
 ; the texels stay apart, without it they blend. A sampler set with SetTextureSampler overrides the flag.
 ; Skipped without a window.
-Global camera_texture_point_original_pixels:Int32
-Global cube_texture_point_original_pixels:Int32
+Global camera_texture_point_original_pixels:CameraEntity
+Global cube_texture_point_original_pixels:Entity
 Function Strip:Int32(flags:Int32)
 	Local t:Int32 = CreateTexture(2, 1, flags + 4096)
 	SetBuffer TextureBuffer(t)
@@ -2790,8 +2790,8 @@ Function WriteChecker:Void(file:String, clear:Int32)
 	SaveTexture src, file
 	FreeTexture src
 End Function
-Global camera_texture_premultiplied_pixels:Int32
-Global square_texture_premultiplied_pixels:Int32
+Global camera_texture_premultiplied_pixels:CameraEntity
+Global square_texture_premultiplied_pixels:SpriteEntity
 Global greenest_texture_premultiplied_pixels:Int32, palest_texture_premultiplied_pixels:Int32, drawn_texture_premultiplied_pixels:Int32
 Function Measure_texture_premultiplied_pixels:Void()
 	greenest_texture_premultiplied_pixels = 0

@@ -44,9 +44,9 @@ Function Hash:Int32(buffer:Buffer)
 	Return h
 End Function
 
-Global camera:Int32 = CreateCamera()
+Global camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
-Global cube:Int32 = CreateCube()
+Global cube:MeshEntity = CreateCube()
 EntityFX cube, 1
 PositionEntity cube, 0, 0, 3
 
@@ -66,7 +66,7 @@ DrawBlock img, 3, 4
 Color 10, 200, 30
 Rect 40, 40, 30, 30, 1
 Text 5, 60, "lost"
-Local tri:Int32 = CreateMesh()
+Local tri:MeshEntity = CreateMesh()
 Local sf:Int32 = CreateSurface(tri)
 AddVertex sf, 0, 0, 0 : AddVertex sf, 1, 0, 0 : AddVertex sf, 0, 1, 0
 AddTriangle sf, 0, 1, 2

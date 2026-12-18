@@ -201,9 +201,9 @@ If channel <> 0
 Else
 	suite_checks = suite_checks + 1
 EndIf
-Local pivot:Int32 = CreatePivot()
+Local pivot:Entity = CreatePivot()
 EmitMovie movie, pivot
-EmitMovie movie, 0
+EmitMovie movie, Null
 Check "MoviePlaying after EmitMovie", MoviePlaying(movie), 1
 CloseMovie movie
 FreeEntity pivot

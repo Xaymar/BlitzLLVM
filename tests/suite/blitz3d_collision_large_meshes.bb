@@ -13,7 +13,7 @@ SetBuffer BackBuffer()
 
 ; A flat field of 40 by 40 squares at y = 0, x and z from -20 to 20.
 Local grid:Int32 = 40
-Global ground:Int32 = CreateMesh()
+Global ground:MeshEntity = CreateMesh()
 Global surf:Int32 = CreateSurface(ground)
 Local x:Int32, z:Int32, i:Int32
 For z = 0 To grid
@@ -31,7 +31,7 @@ Next
 UpdateNormals ground
 EntityType ground, 2
 
-Global ball:Int32 = CreateSphere(8)
+Global ball:Entity = CreateSphere(8)
 EntityType ball, 1
 EntityRadius ball, 1
 Collisions 1, 2, 2, 2
@@ -49,7 +49,7 @@ Check "Landed on the field", EntityY(ball), 1, 0.01
 Check "Stayed above the spot", EntityX(ball), 2.3, 0.01
 CheckTrue "It collided", CountCollisions(ball) > 0
 Check "Pushed up", CollisionNY(ball, 1), 1, 0.01
-Check "Of the field", EntityCollided(ball, 2), ground
+CheckTrue "Of the field", EntityCollided(ball, 2) = ground
 Check "Of its surface", CollisionSurface(ball, 1), surf
 CheckTrue "Of a triangle of it", CollisionTriangle(ball, 1) >= 0 And CollisionTriangle(ball, 1) < grid * grid * 2
 

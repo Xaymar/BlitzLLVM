@@ -16,13 +16,13 @@ Const W:Int32 = 64, H:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Global camera:Int32 = CreateCamera()
+Global camera:CameraEntity = CreateCamera()
 CameraRange camera, 0.1, 100
 CameraClsColor camera, 0, 0, 0
 
 ; A level line across the view from left to right and a standing one from top to bottom, a bit off the middle, so that each crosses
 ; columns or rows of pixels at their middle.
-Global wires:Int32 = CreateMesh()
+Global wires:MeshEntity = CreateMesh()
 Global s:Int32 = CreateSurface(wires)
 AddVertex s, -20, 0.15, 10 : AddVertex s, 20, 0.15, 10
 AddVertex s, -0.15, -20, 10 : AddVertex s, -0.15, 20, 10
@@ -49,7 +49,7 @@ Check "Nothing between the lines", (ReadPixel(10, 10, BackBuffer()) Shr 16) And 
 Check "No triangles counted", TrisRendered(), 0
 
 ; See-through lines are drawn over what is behind them.
-Global back:Int32 = CreateMesh()
+Global back:MeshEntity = CreateMesh()
 Global bs:Int32 = CreateSurface(back)
 AddVertex bs, -40, -40, 20 : AddVertex bs, 40, -40, 20 : AddVertex bs, 40, 40, 20 : AddVertex bs, -40, 40, 20
 AddTriangle bs, 0, 2, 1 : AddTriangle bs, 0, 3, 2
@@ -120,7 +120,7 @@ Check "As wide as the brush says", wide_green, 5, 1
 ; Two wide lines that share a vertex meet at the corner (no notch on the outside of it), while an end that no other line shares stays
 ; where it is. The corner is in the middle of the view, the level line comes from the left and the standing one goes down.
 HideEntity wires
-Global corner:Int32 = CreateMesh()
+Global corner:MeshEntity = CreateMesh()
 Global cs:Int32 = CreateSurface(corner)
 AddVertex cs, -5, 0, 10 : AddVertex cs, 0, 0, 10 : AddVertex cs, 0, -20, 10
 AddLine cs, 0, 1
@@ -143,7 +143,7 @@ EntityAlpha corner, 1
 
 ; Two lines that go on straight through the point they share keep their width there.
 HideEntity corner
-Global straight:Int32 = CreateMesh()
+Global straight:MeshEntity = CreateMesh()
 Global ss:Int32 = CreateSurface(straight)
 AddVertex ss, -20, 0.15, 10 : AddVertex ss, 0, 0.15, 10 : AddVertex ss, 20, 0.15, 10
 AddLine ss, 0, 1
@@ -158,7 +158,7 @@ Check "Beside it", RedRows(10), 7, 1
 ; A corner too sharp for a miter is cut off (a bevel) and both lines keep their width up to it: here a narrow upside-down V with its
 ; point in the middle of the view.
 HideEntity straight
-Global sharp:Int32 = CreateMesh()
+Global sharp:MeshEntity = CreateMesh()
 Global hs:Int32 = CreateSurface(sharp)
 AddVertex hs, -1.5, -20, 10 : AddVertex hs, 0, 0, 10 : AddVertex hs, 1.5, -20, 10
 AddLine hs, 0, 1

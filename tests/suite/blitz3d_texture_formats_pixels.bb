@@ -117,13 +117,13 @@ CheckS "The first frame stays black", Hex(ReadPixel(0, 0, TextureBuffer(frames, 
 FreeTexture frames
 
 ; RenderWorld into a float target keeps light brighter than white, which an 8 bit target can't.
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 PositionEntity camera, 0, 0, -5
 CameraClsColor camera, 0, 0, 0
 AmbientLight 255, 255, 255
-Local light:Int32 = CreateLight(1)
+Local light:LightEntity = CreateLight(1)
 LightColor light, 255, 255, 255
-Local cube:Int32 = CreateCube()
+Local cube:MeshEntity = CreateCube()
 Local target:Int32 = CreateTexture(64, 64, 1 + 4096, 1, BB_FORMAT_RGBA16F)
 SetBuffer TextureBuffer(target)
 RenderWorld

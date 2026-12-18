@@ -17,24 +17,24 @@ Const W:Int32 = 128, H:Int32 = 64
 Graphics3D W, H, 32, 2
 SetBuffer BackBuffer()
 
-Local cam_a:Int32 = CreateCamera()
+Local cam_a:CameraEntity = CreateCamera()
 CameraViewport cam_a, 0, 0, W / 2, H
 CameraClsColor cam_a, 0, 0, 255
-Local cam_b:Int32 = CreateCamera()
+Local cam_b:CameraEntity = CreateCamera()
 CameraViewport cam_b, W / 2, 0, W / 2, H
 CameraClsColor cam_b, 0, 255, 0
 
-Check "No camera to begin with", GetCameraViewOf(cam_b), 0
+CheckTrue "No camera to begin with", GetCameraViewOf(cam_b) = Null
 SetCameraViewOf cam_b, cam_a
-Check "The camera it is tied to", GetCameraViewOf(cam_b), cam_a
+CheckTrue "The camera it is tied to", GetCameraViewOf(cam_b) = cam_a
 SetCameraViewOf cam_b, cam_b
-Check "Itself ends it", GetCameraViewOf(cam_b), 0
+CheckTrue "Itself ends it", GetCameraViewOf(cam_b) = Null
 SetCameraViewOf cam_b, cam_a
-SetCameraViewOf cam_b, 0
-Check "0 ends it", GetCameraViewOf(cam_b), 0
+SetCameraViewOf cam_b, Null
+CheckTrue "0 ends it", GetCameraViewOf(cam_b) = Null
 
 ; A camera over the whole buffer that RenderWorld draws between the two (EntityOrder: the highest cam_a).
-Local cover:Int32 = CreateCamera()
+Local cover:CameraEntity = CreateCamera()
 CameraClsColor cover, 255, 0, 0
 EntityOrder cam_a, 2
 EntityOrder cover, 1
@@ -51,8 +51,8 @@ PositionEntity cam_a, 0, 0, -6
 PositionEntity cam_b, 400, 0, 0
 TurnEntity cam_b, 0, 90, 0
 Local i:Int32
-Local cube:Int32
-Local copy:Int32
+Local cube:MeshEntity
+Local copy:MeshEntity
 For i = 0 To 7
 	cube = CreateCube()
 	PositionEntity cube, i * 1.5 - 5, Sin(i * 40), 0
@@ -60,7 +60,7 @@ For i = 0 To 7
 	copy = CopyEntity(cube)
 	PositionEntity copy, 406, Cos(i * 40), i * 1.5 - 5
 Next
-Local light:Int32 = CreateLight()
+Local light:LightEntity = CreateLight()
 TurnEntity light, 30, 40, 0
 
 Dim alone:Int32(W - 1, H - 1)

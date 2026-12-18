@@ -15,9 +15,9 @@ Const SIZE_antialias_pixels:Int32 = 128
 Dim shot_antialias_pixels:Int32(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 Dim kept_antialias_pixels:Int32(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 Global ex1_antialias_pixels:Float32, ey1_antialias_pixels:Float32, ex2_antialias_pixels:Float32, ey2_antialias_pixels:Float32 ; The edge, in the world at a distance of 10 from the camera.
-Function MakeTriangle:Int32(x1:Float32, y1:Float32, x2:Float32, y2:Float32)
+Function MakeTriangle:MeshEntity(x1:Float32, y1:Float32, x2:Float32, y2:Float32)
 	ex1_antialias_pixels = x1 : ey1_antialias_pixels = y1 : ex2_antialias_pixels = x2 : ey2_antialias_pixels = y2
-	Local m:Int32 = CreateMesh()
+	Local m:MeshEntity = CreateMesh()
 	Local s:Int32 = CreateSurface(m)
 	Local a:Int32 = AddVertex(s, x1 - (x2 - x1) * 3, y1 - (y2 - y1) * 3, 10)
 	Local b:Int32 = AddVertex(s, x2 + (x2 - x1) * 3, y2 + (y2 - y1) * 3, 10)
@@ -101,7 +101,7 @@ Function Test_antialias_pixels:Void()
 	Dim shot_antialias_pixels(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 	Dim kept_antialias_pixels(SIZE_antialias_pixels * SIZE_antialias_pixels - 1)
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 0, 0, 0
 
 	; The triangle that has the line from (x1, y1) to (x2, y2) as one of its sides and is above it.
@@ -116,7 +116,7 @@ Function Test_antialias_pixels:Void()
 
 	; Without AntiAlias the edge is aliased: every pixel is 0 or 255.
 	Local off_error:Float32, one_error:Float32, two_error:Float32, same:Int32, k:Int32, i:Int32, x:Int32, y:Int32, p:Int32, bad:Int32, tex:Int32
-	Local tri:Int32 = MakeTriangle(-12, -2.7, 12, 3.9)
+	Local tri:MeshEntity = MakeTriangle(-12, -2.7, 12, 3.9)
 	AntiAlias 0
 	Draw()
 	Grab()
@@ -209,8 +209,8 @@ End Function
 ; that step: what the shader makes (lighting, textures, fog) has to land in it as it is, with no noise of 8 bits added, so
 ; a fog gradient is the same with Dither 1 as without. ReadPixel gives the buffer as it is, the red channel in the low 10 bits.
 Const W_dither_deep_pixels:Int32 = 128, H_dither_deep_pixels:Int32 = 96
-Global camera_dither_deep_pixels:Int32
-Global ground_dither_deep_pixels:Int32
+Global camera_dither_deep_pixels:CameraEntity
+Global ground_dither_deep_pixels:Entity
 Dim off_dither_deep_pixels:Int32(H_dither_deep_pixels), plain_dither_deep_pixels:Int32(H_dither_deep_pixels)
 Function Column:Void(level:Int32)
 	Dither level
@@ -267,8 +267,8 @@ End Function
 ; it is rounded to 8 bits, so it is 101 where the threshold of the matrix is 0.61 or more, and 100 elsewhere. Every pixel is
 ; compared with a copy of the function in this file. This needs a window and a GPU, so it is skipped without one.
 Const W_dither_mode_pixels:Int32 = 64, H_dither_mode_pixels:Int32 = 48
-Global camera_dither_mode_pixels:Int32
-Global wall_dither_mode_pixels:Int32
+Global camera_dither_mode_pixels:CameraEntity
+Global wall_dither_mode_pixels:MeshEntity
 Function FMod:Float32(a:Float32, b:Float32)
 	Return a - b * Floor(a / b)
 End Function
@@ -399,8 +399,8 @@ End Function
 ; a step of 8 bits to what it makes (lighting, textures, fog) before it is rounded: a smooth fog gradient then has pixels
 ; that are one step off what it is without Dither, none that are two, and exact colors do not change at all.
 Const W_dither_pixels:Int32 = 128, H_dither_pixels:Int32 = 96
-Global camera_dither_pixels:Int32
-Global ground_dither_pixels:Int32
+Global camera_dither_pixels:CameraEntity
+Global ground_dither_pixels:Entity
 Dim off_dither_pixels:Int32(H_dither_pixels), on_dither_pixels:Int32(H_dither_pixels), again_dither_pixels:Int32(H_dither_pixels)
 Function Render:Void(mode:Int32)
 	Dither mode
@@ -501,8 +501,8 @@ End Function
 ; DitherTemporal in 3D, which needs a window and a GPU, so this is skipped without one. The noise of Dither moves with every
 ; picture that is shown, unless DitherTemporal turns that off: then a gradient is the same pattern in every picture.
 Const W_dither_temporal_pixels:Int32 = 128, H_dither_temporal_pixels:Int32 = 96
-Global camera_dither_temporal_pixels:Int32
-Global ground_dither_temporal_pixels:Int32
+Global camera_dither_temporal_pixels:CameraEntity
+Global ground_dither_temporal_pixels:Entity
 Dim picture_dither_temporal_pixels:Int32(3, H_dither_temporal_pixels * W_dither_temporal_pixels)
 Function Take:Void(n:Int32)
 	Local x:Int32, y:Int32
@@ -584,7 +584,7 @@ End Function
 ; 10 units ahead is lit by nothing and fogged to black from 5 to 15 units. With mode 1 every pixel of it has the same
 ; depth and so the same color. With mode 2 it gets darker towards the edges of the picture, where it is further away
 ; from the camera, by the amount a CPU calculation says.
-Global camera_fog_sphere_pixels:Int32
+Global camera_fog_sphere_pixels:CameraEntity
 Function Expected:Float32(distance:Float32)
 	Local amount:Float32 = (distance - 5) / 10
 	If amount < 0 Then amount = 0
@@ -614,7 +614,7 @@ Function Test_fog_sphere_pixels:Void()
 	CameraFogColor camera_fog_sphere_pixels, 0, 0, 0
 	CameraFogRange camera_fog_sphere_pixels, 5, 15
 
-	Local wall:Int32 = CreateCube()
+	Local wall:MeshEntity = CreateCube()
 	ScaleEntity wall, 40, 40, 0.5
 	PositionEntity wall, 0, 0, 10.5 ; The front is at z = 10.
 	EntityColor wall, 255, 255, 255

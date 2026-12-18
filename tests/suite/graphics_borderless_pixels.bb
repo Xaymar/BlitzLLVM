@@ -64,7 +64,7 @@ CheckTrue "Graphics3D mode 4 is borderless", flags And BORDERLESS
 CheckFalse "Graphics3D mode 4 is not resizable", flags And RESIZABLE
 Check "Graphics3D mode 4 width", GraphicsWidth(), 160
 SetBuffer BackBuffer()
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 255
 RenderWorld
 Check "Graphics3D mode 4 renders", ReadPixel(80, 60) And $FFFFFF, $0000FF
