@@ -484,9 +484,8 @@ namespace bb::scene {
 		return (bb_compatibility() ? std::floor(c) : c) / 255.0f;
 	}
 
-	static float entity_axis(int32_t handle, int axis, int32_t global, const char* what)
+	static float entity_axis(entity* e, int32_t handle, int axis, int32_t global)
 	{
-		entity* e = need(handle, what);
 		if (!global) {
 			return e->position[axis];
 		}
@@ -494,9 +493,8 @@ namespace bb::scene {
 		return world_matrix_of(handle, scratch)[12 + axis];
 	}
 
-	static float entity_angle(int32_t handle, int axis, int32_t global, const char* what)
+	static float entity_angle(entity* e, int32_t handle, int axis, int32_t global)
 	{
-		entity* e = need(handle, what);
 		// Like the original, from the quaternion (quatPitch, quatYaw and quatRoll), of the entity or of it in the world. Those of the
 		// entity itself are kept until its rotation changes, so reading them again costs no atan2.
 		if (!global) {
@@ -1234,16 +1232,14 @@ void bb_entity_cross_fade(int32_t first, int32_t second, float t)
 	crossfade_links = int(crossfades.size());
 }
 
-void bb_free_entity(int32_t handle)
+BB_ENTITY_COMMAND(void, bb_free_entity, "FreeEntity", (), ())
 {
-	need(handle, "FreeEntity");
 	destroy_entity(handle);
 	bb_collect_textures();
 }
 
-void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
+BB_ENTITY_COMMAND(void, bb_entity_parent, "EntityParent", (int32_t parent, int32_t global), (parent, global))
 {
-	entity* e = need(handle, "EntityParent");
 	if (parent) {
 		need(parent, "EntityParent");
 		for (int p = parent; p; p = get_entity(p)->parent) {
@@ -1284,9 +1280,8 @@ void bb_entity_parent(int32_t handle, int32_t parent, int32_t global)
 	}
 }
 
-void bb_position_entity(int32_t handle, float x, float y, float z, int32_t global)
+BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 {
-	entity* e = need(handle, "PositionEntity");
 	vector3 p = { x, y, z };
 	if (physics_bodies_exist) {
 		physics_entity_placed(handle);
@@ -1298,9 +1293,8 @@ void bb_position_entity(int32_t handle, float x, float y, float z, int32_t globa
 	}
 }
 
-void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t global)
+BB_ENTITY_COMMAND(void, bb_translate_entity, "TranslateEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 {
-	entity* e = need(handle, "TranslateEntity");
 	if (global) {
 		matrix4x4 world = world_matrix(handle);
 		e->position     = world_to_local_point(*e, { world[12] + x, world[13] + y, world[14] + z });
@@ -1312,9 +1306,8 @@ void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t glob
 }
 
 // Moves relative to where the entity is facing.
-void bb_move_entity(int32_t handle, float x, float y, float z)
+BB_ENTITY_COMMAND(void, bb_move_entity, "MoveEntity", (float x, float y, float z), (x, y, z))
 {
-	entity*          e = need(handle, "MoveEntity");
 	matrix3x3 const& r = entity_rotation(handle, *e);
 	for (int row = 0; row < 3; row++) {
 		e->position[row] += r[0 + row] * x + r[3 + row] * y + r[6 + row] * z;
@@ -1363,9 +1356,8 @@ namespace {
 } // namespace
 
 // Like the original: the angles become a quaternion (rotationQuat), which is the entity's rotation, or its rotation in the world.
-void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
+BB_ENTITY_COMMAND(void, bb_rotate_entity, "RotateEntity", (float pitch, float yaw, float roll, int32_t global), (pitch, yaw, roll, global))
 {
-	entity*    e = need(handle, "RotateEntity");
 	turn_of const& q = turn_of_angles(pitch, yaw, roll);
 	if (physics_bodies_exist) {
 		physics_entity_placed(handle);
@@ -1379,9 +1371,8 @@ void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_
 
 // Like the original, a turn is a rotation of its own that is put on top of the one the entity has: in the space of the entity
 // (turned with it, so a pitch turns about the entity's own x axis whatever its roll is) or in the world.
-void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global)
+BB_ENTITY_COMMAND(void, bb_turn_entity, "TurnEntity", (float pitch, float yaw, float roll, int32_t global), (pitch, yaw, roll, global))
 {
-	entity*    e  = need(handle, "TurnEntity");
 	quaternion by = turn_of_angles(pitch, yaw, roll).turn;
 	if (global) {
 		set_world_turn(*e, turn::product(by, world_turn(handle)));
@@ -1390,9 +1381,8 @@ void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t 
 	}
 }
 
-void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global)
+BB_ENTITY_COMMAND(void, bb_scale_entity, "ScaleEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 {
-	entity* e = need(handle, "ScaleEntity");
 	if (e->terrain) {
 		e->terrain->dirty = true; // Its normals depend on the scale.
 	}
@@ -1413,72 +1403,67 @@ void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global)
 	e->scale = target;
 }
 
-float bb_entity_x(int32_t handle, int32_t global) { return entity_axis(handle, 0, global, "EntityX"); }
-float bb_entity_y(int32_t handle, int32_t global) { return entity_axis(handle, 1, global, "EntityY"); }
-float bb_entity_z(int32_t handle, int32_t global) { return entity_axis(handle, 2, global, "EntityZ"); }
+BB_ENTITY_COMMAND(float, bb_entity_x, "EntityX", (int32_t global), (global)) { return entity_axis(e, handle, 0, global); }
+BB_ENTITY_COMMAND(float, bb_entity_y, "EntityY", (int32_t global), (global)) { return entity_axis(e, handle, 1, global); }
+BB_ENTITY_COMMAND(float, bb_entity_z, "EntityZ", (int32_t global), (global)) { return entity_axis(e, handle, 2, global); }
 
-float bb_entity_pitch(int32_t handle, int32_t global) { return entity_angle(handle, 0, global, "EntityPitch"); }
-float bb_entity_yaw(int32_t handle, int32_t global) { return entity_angle(handle, 1, global, "EntityYaw"); }
-float bb_entity_roll(int32_t handle, int32_t global) { return entity_angle(handle, 2, global, "EntityRoll"); }
+BB_ENTITY_COMMAND(float, bb_entity_pitch, "EntityPitch", (int32_t global), (global)) { return entity_angle(e, handle, 0, global); }
+BB_ENTITY_COMMAND(float, bb_entity_yaw, "EntityYaw", (int32_t global), (global)) { return entity_angle(e, handle, 1, global); }
+BB_ENTITY_COMMAND(float, bb_entity_roll, "EntityRoll", (int32_t global), (global)) { return entity_angle(e, handle, 2, global); }
 
-void bb_hide_entity(int32_t handle)
+BB_ENTITY_COMMAND(void, bb_hide_entity, "HideEntity", (), ())
 {
-	need(handle, "HideEntity")->hidden = true;
+	e->hidden = true;
 	link_state_changed(handle);
 }
 
 
-void bb_show_entity(int32_t handle)
+BB_ENTITY_COMMAND(void, bb_show_entity, "ShowEntity", (), ())
 {
-	entity* e = need(handle, "ShowEntity");
 	e->hidden = false;
 	link_state_changed(handle);
 	reset_movement(handle); // Like in the original, showing something also forgets where it was, so it does not collide on the way.
 }
 
-void bb_entity_color(int32_t handle, float r, float g, float b)
+BB_ENTITY_COMMAND(void, bb_entity_color, "EntityColor", (float r, float g, float b), (r, g, b))
 {
-	entity* e  = need(handle, "EntityColor");
 	e->color[0] = clamp255(r);
 	e->color[1] = clamp255(g);
 	e->color[2] = clamp255(b);
 	e->overrides |= 1;
 }
 
-void bb_entity_alpha(int32_t handle, float alpha)
+BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
 {
-	entity* e = need(handle, "EntityAlpha");
 	e->color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 	e->overrides |= 2;
 }
 
 // Not in the original: a blended entity fades out over this distance (in world units, the depth between it and what is
 // behind it) where it gets close to something solid, like SpriteDepthFade does for sprites. 0 or less turns it off.
-void bb_entity_depth_fade(int32_t handle, float distance)
+BB_ENTITY_COMMAND(void, bb_entity_depth_fade, "EntityDepthFade", (float distance), (distance))
 {
-	need(handle, "EntityDepthFade")->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
+	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 }
 
-void bb_entity_fx(int32_t handle, int32_t fx)
+BB_ENTITY_COMMAND(void, bb_entity_fx, "EntityFX", (int32_t fx), (fx))
 {
-	entity* e = need(handle, "EntityFX");
 	e->fx     = fx;
 	e->overrides |= 4;
 }
 
-void bb_entity_lighting(int32_t handle, int32_t mode)
+BB_ENTITY_COMMAND(void, bb_entity_lighting, "EntityLighting", (int32_t mode), (mode))
 {
-	need(handle, "EntityLighting")->lighting = (mode != 0) ? 1 : 0;
+	e->lighting = (mode != 0) ? 1 : 0;
 }
 
-void bb_entity_light_channel(int32_t handle, uint64_t channel)
+BB_ENTITY_COMMAND(void, bb_entity_light_channel, "EntityLightChannel", (uint64_t channel), (channel))
 {
-	need(handle, "EntityLightChannel")->light_channel = channel;
+	e->light_channel = channel;
 }
 
-void bb_entity_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index)
+BB_ENTITY_COMMAND(void, bb_entity_texture, "EntityTexture", (int32_t texture, int32_t frame, int32_t index), (texture, frame, index))
 {
-	entity* e = need(handle, "EntityTexture");
 	if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
 		BB_DEBUG_HANDLE_MISSING("EntityTexture", "texture", texture);
 	}
@@ -1503,9 +1488,8 @@ float bb_entity_distance(int32_t a, int32_t b)
 	return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
-void bb_point_entity(int32_t handle, int32_t target, float roll)
+BB_ENTITY_COMMAND(void, bb_point_entity, "PointEntity", (int32_t target, float roll), (target, roll))
 {
-	entity* e = need(handle, "PointEntity");
 	need(target, "PointEntity");
 	matrix4x4 me = world_matrix(handle), mt = world_matrix(target);
 	vector3 d = { mt[12] - me[12], mt[13] - me[13], mt[14] - me[14] };
@@ -1521,18 +1505,16 @@ void bb_point_entity(int32_t handle, int32_t target, float roll)
 ////////////////////////////////////////////////////////////////////////////////
 // Names, copies, and appearance
 ////////////////////////////////////////////////////////////////////////////////
-void bb_name_entity(int32_t handle, const char* name)
+BB_ENTITY_COMMAND(void, bb_name_entity, "NameEntity", (const char* name), (name))
 {
-	entity* e = need(handle, "NameEntity");
 	bb_free(e->name);
 	size_t length = name ? strlen(name) : 0;
 	e->name       = static_cast<char*>(bb_malloc(length + 1));
 	memcpy(e->name, name ? name : "", length + 1);
 }
 
-const char* bb_entity_name(int32_t handle)
+BB_ENTITY_COMMAND(const char*, bb_entity_name, "EntityName", (), ())
 {
-	entity*     e      = need(handle, "EntityName");
 	const char* name   = e->name ? e->name : "";
 	size_t      length = strlen(name);
 	return bb_copy(name, length); // A copy: the name can be changed while the program has this.
@@ -1555,9 +1537,8 @@ int32_t bb_find_child(int32_t parent, const char* name)
 	return 0;
 }
 
-int32_t bb_copy_entity(int32_t handle, int32_t parent)
+BB_ENTITY_COMMAND(int32_t, bb_copy_entity, "CopyEntity", (int32_t parent), (parent))
 {
-	need(handle, "CopyEntity");
 	if (parent) {
 		need(parent, "CopyEntity");
 	}
@@ -1566,9 +1547,9 @@ int32_t bb_copy_entity(int32_t handle, int32_t parent)
 	return copy_entity(handle, parent);
 }
 
-void bb_entity_order(int32_t handle, int32_t order)
+BB_ENTITY_COMMAND(void, bb_entity_order, "EntityOrder", (int32_t order), (order))
 {
-	need(handle, "EntityOrder")->order = order;
+	e->order = order;
 }
 
 // SetEntityStencil entity, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil test of the entity, for cameras with
@@ -1576,10 +1557,9 @@ void bb_entity_order(int32_t handle, int32_t order)
 // the operation of fail (the test failed), depth_fail (it passed, the depth test did not) or pass, in the bits of write_mask. It is for both
 // sides of the triangles; SetEntityStencilBack gives the back faces their own. It wins over SetBrushStencil of the surfaces; compare -1 unsets
 // it again (the brush decides). Compare 7 (always) with every operation 0 (keep) changes nothing. A BlitzLLVM extension.
-void bb_set_entity_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass)
+BB_ENTITY_COMMAND(void, bb_set_entity_stencil, "SetEntityStencil", (int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass), (compare, reference, read_mask, write_mask, fail, depth_fail, pass))
 {
 	const char* what = "SetEntityStencil";
-	entity*     e    = need(handle, what);
 	if (compare == -1) {
 		e->stencil            = stencil_setting();
 		e->stencil.compare[0] = 7 | stencil_unset;
@@ -1590,19 +1570,17 @@ void bb_set_entity_stencil(int32_t handle, int32_t compare, int32_t reference, i
 
 // SetEntityStencilBack entity, compare, fail, depth_fail, pass: the test and the operations for the back faces of the entity (those that
 // face away from the camera, drawn when the entity has EntityFX 16), after SetEntityStencil, which sets both. For shadow volumes and the like.
-void bb_set_entity_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass)
+BB_ENTITY_COMMAND(void, bb_set_entity_stencil_back, "SetEntityStencilBack", (int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass), (compare, fail, depth_fail, pass))
 {
 	const char* what = "SetEntityStencilBack";
-	entity*     e    = need(handle, what);
 	e->stencil.compare[0] &= uint8_t(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
 	set_stencil_back(e->stencil, compare, fail, depth_fail, pass, what);
 }
 
 // SetEntityShader entity, shader: all surfaces of the entity draw with the custom shader (LoadShader), whatever their brushes say
 // (SetBrushShader). 0 takes it off.
-void bb_set_entity_shader(int32_t handle, int32_t shader)
+BB_ENTITY_COMMAND(void, bb_set_entity_shader, "SetEntityShader", (int32_t shader), (shader))
 {
-	entity* e = need(handle, "SetEntityShader");
 	if ((shader != 0) && !bb_shader_exists(shader)) {
 		bb_runtime_error("SetEntityShader: the shader does not exist.");
 		return;
@@ -1613,9 +1591,9 @@ void bb_set_entity_shader(int32_t handle, int32_t shader)
 }
 
 // GetEntityShader(entity): what SetEntityShader gave the entity, 0 for none.
-int32_t bb_get_entity_shader(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_shader, "GetEntityShader", (), ())
 {
-	return render_state_of(need(handle, "GetEntityShader")->render).shader;
+	return render_state_of(e->render).shader;
 }
 
 // GetEntityStencilCompare(entity, back) and the rest: a part of the entity's stencil, from SetEntityStencil or else a brush that PaintEntity
@@ -1637,54 +1615,47 @@ int32_t bb_get_entity_stencil_reference(int32_t handle) { return entity_stencil_
 int32_t bb_get_entity_stencil_read_mask(int32_t handle) { return entity_stencil_part(handle, 5, 0, "GetEntityStencilReadMask"); }
 int32_t bb_get_entity_stencil_write_mask(int32_t handle) { return entity_stencil_part(handle, 6, 0, "GetEntityStencilWriteMask"); }
 
-void bb_entity_blend(int32_t handle, int32_t blend)
+BB_ENTITY_COMMAND(void, bb_entity_blend, "EntityBlend", (int32_t blend), (blend))
 {
-	entity* e   = need(handle, "EntityBlend");
 	e->blend     = (blend < 1 || blend > 3) ? 1 : blend;
 	e->blend_set = true;
 }
 
-void bb_set_entity_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
+BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha), (source, destination, op, source_alpha, destination_alpha))
 {
 	const char*   what   = "SetEntityBlend";
-	entity*       e      = need(handle, what);
 	const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 	// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
 	e->blend     = custom ? custom : 1;
 	e->blend_set = custom != 0;
 }
 
-void bb_set_entity_blend_color(int32_t handle, float r, float g, float b, float a)
+BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float r, float g, float b, float a), (r, g, b, a))
 {
-	entity* e      = need(handle, "SetEntityBlendColor");
 	e->blend_color = blend_color_of(r, g, b, a);
 	e->overrides |= 16;
 }
 
 // The parts of the custom blend of an entity (SetEntityBlend), -1 without one.
-int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_source, "GetEntityBlendSource", (int32_t alpha), (alpha))
 {
-	const entity* e = need(handle, "GetEntityBlendSource");
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 12 : 0) : -1;
 }
 
-int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_destination, "GetEntityBlendDestination", (int32_t alpha), (alpha))
 {
-	const entity* e = need(handle, "GetEntityBlendDestination");
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 16 : 4) : -1;
 }
 
-int32_t bb_get_entity_blend_op(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
 {
-	const entity* e = need(handle, "GetEntityBlendOp");
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, 8) : -1;
 }
 
 // The blend color of an entity as alpha, red, green and blue bytes from the high bits, -1 if it has none of its own (which is also
 // white with an alpha of 255, the color it starts with).
-int32_t bb_get_entity_blend_color(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (), ())
 {
-	const entity* e = need(handle, "GetEntityBlendColor");
 	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
 }
 
@@ -1692,108 +1663,100 @@ int32_t bb_get_entity_blend_color(int32_t handle)
 // there, 4 greater: only where it is hidden, 7 always: on top), -1 to take the brush's or the camera's again. SetEntityDepthWrite, SetEntityDepthBias
 // and SetEntityCull are the other parts of the render state (#1063), each unset until it is set, and winning over the brushes of the surfaces.
 // A BlitzLLVM extension.
-void bb_set_entity_depth_test(int32_t handle, int32_t compare)
+BB_ENTITY_COMMAND(void, bb_set_entity_depth_test, "SetEntityDepthTest", (int32_t compare), (compare))
 {
 	const char*  what  = "SetEntityDepthTest";
-	entity*      e     = need(handle, what);
 	render_state state = render_state_of(e->render);
 	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
 	e->render          = render_state_id(state);
 }
 
-int32_t bb_get_entity_depth_test(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_test, "GetEntityDepthTest", (), ())
 {
-	return render_state_of(need(handle, "GetEntityDepthTest")->render).depth_test;
+	return render_state_of(e->render).depth_test;
 }
 
 // SetEntityDepthWrite entity, mode: 1 writes depth, 0 doesn't, -1 the default (solid draws write, see-through ones don't).
-void bb_set_entity_depth_write(int32_t handle, int32_t mode)
+BB_ENTITY_COMMAND(void, bb_set_entity_depth_write, "SetEntityDepthWrite", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityDepthWrite";
-	entity*      e     = need(handle, what);
 	render_state state = render_state_of(e->render);
 	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
 	e->render          = render_state_id(state);
 }
 
-int32_t bb_get_entity_depth_write(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_write, "GetEntityDepthWrite", (), ())
 {
-	return render_state_of(need(handle, "GetEntityDepthWrite")->render).depth_write;
+	return render_state_of(e->render).depth_write;
 }
 
 // SetEntityDepthBias entity, bias#, slope#: moves the depth of the entity's pixels toward the camera by bias steps of the depth buffer plus
 // slope times how fast the depth changes across a pixel (a slope of 0 takes the bias), for coplanar decals and road markings.
-void bb_set_entity_depth_bias(int32_t handle, float bias, float slope)
+BB_ENTITY_COMMAND(void, bb_set_entity_depth_bias, "SetEntityDepthBias", (float bias, float slope), (bias, slope))
 {
-	entity*      e     = need(handle, "SetEntityDepthBias");
 	render_state state = render_state_of(e->render);
 	set_render_state_bias(state, bias, slope);
 	e->render = render_state_id(state);
 }
 
-float bb_get_entity_depth_bias(int32_t handle, int32_t slope)
+BB_ENTITY_COMMAND(float, bb_get_entity_depth_bias, "GetEntityDepthBias", (int32_t slope), (slope))
 {
-	return render_state_bias(render_state_of(need(handle, "GetEntityDepthBias")->render), slope);
+	return render_state_bias(render_state_of(e->render), slope);
 }
 
 // SetEntityCull entity, mode: 0 draws both sides, 1 culls the back faces (the default), 2 the front faces, -1 the default again
 // (back, or none with EntityFX 16).
-void bb_set_entity_cull(int32_t handle, int32_t mode)
+BB_ENTITY_COMMAND(void, bb_set_entity_cull, "SetEntityCull", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityCull";
-	entity*      e     = need(handle, what);
 	render_state state = render_state_of(e->render);
 	state.cull         = render_state_value(mode, -1, 2, what, "mode");
 	e->render          = render_state_id(state);
 }
 
-int32_t bb_get_entity_cull(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_cull, "GetEntityCull", (), ())
 {
-	return render_state_of(need(handle, "GetEntityCull")->render).cull;
+	return render_state_of(e->render).cull;
 }
 
 // SetEntityFill entity, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (the brush of the surface decides,
 // else solid). WireFrame 1 draws everything as wireframe whatever this says.
-void bb_set_entity_fill(int32_t handle, int32_t mode)
+BB_ENTITY_COMMAND(void, bb_set_entity_fill, "SetEntityFill", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityFill";
-	entity*      e     = need(handle, what);
 	render_state state = render_state_of(e->render);
 	state.fill         = render_state_value(mode, -1, 1, what, "mode");
 	e->render          = render_state_id(state);
 }
 
-int32_t bb_get_entity_fill(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_get_entity_fill, "GetEntityFill", (), ())
 {
-	return render_state_of(need(handle, "GetEntityFill")->render).fill;
+	return render_state_of(e->render).fill;
 }
 
 // SetEntityLineWidth entity, width#: how wide the lines (AddLine) of the entity are drawn, in pixels on the screen, whatever the brushes of
 // its surfaces say (SetBrushLineWidth). 1 is the default, -1 unsets it again.
-void bb_set_entity_line_width(int32_t handle, float width)
+BB_ENTITY_COMMAND(void, bb_set_entity_line_width, "SetEntityLineWidth", (float width), (width))
 {
 	const char*  what  = "SetEntityLineWidth";
-	entity*      e     = need(handle, what);
 	render_state state = render_state_of(e->render);
 	state.line_width   = render_state_line_width(width, what);
 	e->render          = render_state_id(state);
 }
 
-float bb_get_entity_line_width(int32_t handle)
+BB_ENTITY_COMMAND(float, bb_get_entity_line_width, "GetEntityLineWidth", (), ())
 {
-	return render_state_of(need(handle, "GetEntityLineWidth")->render).line_width;
+	return render_state_of(e->render).line_width;
 }
 
-void bb_entity_shininess(int32_t handle, float shininess)
+BB_ENTITY_COMMAND(void, bb_entity_shininess, "EntityShininess", (float shininess), (shininess))
 {
-	entity* e    = need(handle, "EntityShininess");
 	e->shininess = shininess;
 	e->overrides |= 8;
 }
 
-void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance)
+BB_ENTITY_COMMAND(void, bb_entity_auto_fade, "EntityAutoFade", (float near_distance, float far_distance), (near_distance, far_distance))
 {
-	entity* e   = need(handle, "EntityAutoFade");
 	e->fade_near = near_distance;
 	e->fade_far  = far_distance;
 }

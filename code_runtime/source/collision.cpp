@@ -1468,18 +1468,16 @@ void bb_update_world(float speed)
 }
 
 // ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
-void bb_reset_entity(int32_t handle)
+BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ())
 {
-	need(handle, "ResetEntity");
 	reset_movement(handle);
 	if (handle <= int(contact_lists.size)) {
 		contact_lists[uint32_t(handle) - 1].contacts.clear();
 	}
 }
 
-void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
+BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t recursive), (type, recursive))
 {
-	entity* e = need(handle, "EntityType");
 	if ((type < 0) || (type > 999)) {
 		fail("EntityType: the type has to be between 0 and 999.");
 	}
@@ -1502,16 +1500,14 @@ void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
 	}
 }
 
-void bb_entity_radius(int32_t handle, float x_radius, float y_radius)
+BB_ENTITY_COMMAND(void, bb_entity_radius, "EntityRadius", (float x_radius, float y_radius), (x_radius, y_radius))
 {
-	entity* e = need(handle, "EntityRadius");
 	e->radius[0] = x_radius;
 	e->radius[1] = y_radius > 0 ? y_radius : x_radius;
 }
 
-void bb_entity_box(int32_t handle, float x, float y, float z, float w, float h, float d)
+BB_ENTITY_COMMAND(void, bb_entity_box, "EntityBox", (float x, float y, float z, float w, float h, float d), (x, y, z, w, h, d))
 {
-	entity* e = need(handle, "EntityBox");
 	e->has_box = true;
 	e->box[0] = { x, y, z };
 	e->box[1] = { w, h, d };
@@ -1542,9 +1538,8 @@ void bb_clear_collisions(void)
 	release_pick_phase();
 }
 
-int32_t bb_count_collisions(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_count_collisions, "CountCollisions", (), ())
 {
-	need(handle, "CountCollisions");
 	return (handle <= int32_t(contact_lists.size)) ? int32_t(contact_lists[uint32_t(handle) - 1].contacts.size) : 0;
 }
 
@@ -1578,9 +1573,8 @@ int32_t bb_collision_surface(int32_t handle, int32_t index)
 int32_t bb_collision_triangle(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionTriangle").triangle; }
 
 // The entity of the given type that this one collided with, or 0.
-int32_t bb_entity_collided(int32_t handle, int32_t type)
+BB_ENTITY_COMMAND(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type))
 {
-	need(handle, "EntityCollided");
 	if (handle > int32_t(contact_lists.size)) {
 		return 0;
 	}
