@@ -13,6 +13,10 @@
 // numbered pairs a digit (x1, image2). A file name is file, a stream handle stream, and a parameter is named for what it
 // is, never for its type (value, not float).
 // Types are: v = nothing, i = Int32, f = Float32, s = String, u = UInt64 (returns only).
+// An optional last string gives the handle types for typed handles (modern): the result's, a '|', then the parameters', separated by
+// commas, empty for plain numbers ("MeshEntity|Entity"). A '?' behind a type says the parameter takes Null although it has to be
+// given (EntityParent), a '/' separates the types a parameter takes (MeshEntity/BSPEntity), and a '@' in front of an entity type says
+// that the command's _p entry point takes that handle itself (BB_ENTITY_COMMAND in the runtime), so it is not turned into a number.
 		// Console
 		{ "Print", "bb_print", 'v', "s", 0, { 0 }, false, "string" },
 		{ "Write", "bb_write", 'v', "s", 1, {}, false, "string" },
