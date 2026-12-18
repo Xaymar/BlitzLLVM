@@ -333,9 +333,8 @@ namespace bb::scene {
 
 	// Like the original, which keeps the box of a mesh until it changes, this reads the boxes that mesh_bounds keeps for each surface
 	// instead of walking over every vertex: the smallest and largest coordinates are the same either way.
-	static float mesh_extent(int32_t mesh, int axis, const char* what)
+	static float mesh_extent(entity* e, int axis)
 	{
-		entity* e = need_kind(mesh, MESH, what);
 		vector3 lo, hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data())) {
 			return 0;
@@ -785,9 +784,9 @@ int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner)
 	return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
 }
 
-float bb_mesh_width(int32_t mesh) { return mesh_extent(mesh, 0, "MeshWidth"); }
-float bb_mesh_height(int32_t mesh) { return mesh_extent(mesh, 1, "MeshHeight"); }
-float bb_mesh_depth(int32_t mesh) { return mesh_extent(mesh, 2, "MeshDepth"); }
+BB_ENTITY_COMMAND_KIND(float, bb_mesh_width, "MeshWidth", MESH, (), ()) { return mesh_extent(e, 0); }
+BB_ENTITY_COMMAND_KIND(float, bb_mesh_height, "MeshHeight", MESH, (), ()) { return mesh_extent(e, 1); }
+BB_ENTITY_COMMAND_KIND(float, bb_mesh_depth, "MeshDepth", MESH, (), ()) { return mesh_extent(e, 2); }
 
 // Whether two surfaces look the same: they have the same brush.
 static bool same_paint(surface const& a, surface const& b)
