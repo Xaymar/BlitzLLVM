@@ -161,7 +161,9 @@ static void bb_list_unlink(bb_list* list, bb_object* object)
 static int64_t bb_objects_live    = 0; // Objects that were made and not deleted.
 static int64_t bb_objects_deleted = 0; // Objects that were deleted, but whose memory stays because programs may still hold them.
 
-void* bb_object_new(int64_t size, bb_list* list)
+// Compatibility mode makes, numbers and finds objects with these (the _compat functions), like the original: handles 1, 2, 3 and so on
+// across all types, kept in a table.
+void* bb_object_new_compat(int64_t size, bb_list* list)
 {
 	bb_object* object = (bb_object*)bb_calloc(1, (size_t)size);
 	if (!object) {
@@ -445,7 +447,7 @@ void bb_object_insert(bb_object* object, bb_object* other, int32_t after, bb_lis
 
 // The list that a handle was made for says which type its object is. Object.Type(handle) with the handle of an object of another type
 // would give the program an object whose fields it reads as the ones of a different type: numbers as pointers, and pointers as strings.
-int32_t bb_handle(bb_object* object, const bb_list* list)
+int32_t bb_handle_compat(bb_object* object, const bb_list* list)
 {
 	if (!object || (object->flags & BB_OBJECT_DELETED)) {
 		return 0;
@@ -475,7 +477,7 @@ int32_t bb_handle(bb_object* object, const bb_list* list)
 	return (int32_t)object->handle;
 }
 
-bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
+bb_object* bb_object_from_handle_compat(int32_t handle, const bb_list* list)
 {
 	uint32_t        number = (uint32_t)handle; // 0 is never given out: its place stays empty.
 	bb_handle_page* page   = bb_handle_pages[number >> BB_HANDLE_PAGE_BITS];
@@ -483,6 +485,21 @@ bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
 		return NULL;
 	}
 	return page->objects[number & (BB_HANDLE_PAGE_SIZE - 1)];
+}
+
+void* bb_object_new(int64_t size, bb_list* list)
+{
+	return bb_object_new_compat(size, list);
+}
+
+int32_t bb_handle(bb_object* object, const bb_list* list)
+{
+	return bb_handle_compat(object, list);
+}
+
+bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
+{
+	return bb_object_from_handle_compat(handle, list);
 }
 
 void bb_check_index(int32_t index, int32_t count)

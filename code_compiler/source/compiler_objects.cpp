@@ -425,7 +425,7 @@ blitz::compiler::value blitz::compiler::gen_new(ast::new_object const* node)
 	auto end = tmp(), size = tmp();
 	emit(end + " = getelementptr " + info.llvm + ", ptr null, i32 1");
 	emit(size + " = ptrtoint ptr " + end + " to i64");
-	auto object = call_runtime("bb_object_new", type::STRUCT, { { size, type::INT64 }, { info.list, type::STRUCT } });
+	auto object = call_runtime(compatibility ? "bb_object_new_compat" : "bb_object_new", type::STRUCT, { { size, type::INT64 }, { info.list, type::STRUCT } });
 	object.sname = lower(info.name);
 	for (auto const& [field, v] : defaults) {
 		auto p = tmp();
@@ -502,7 +502,7 @@ blitz::compiler::value blitz::compiler::gen_from_handle(ast::object_from_handle 
 {
 	auto& info   = need_type(node->type_name, node->where);
 	auto  handle = convert(gen(node->handle.get()), type::INT32, node->handle->where, true, std::string(), &node->handle->covers);
-	auto  result = call_runtime("bb_object_from_handle", type::STRUCT, { handle, { info.list, type::STRUCT } });
+	auto  result = call_runtime(compatibility ? "bb_object_from_handle_compat" : "bb_object_from_handle", type::STRUCT, { handle, { info.list, type::STRUCT } });
 	result.sname = lower(info.name);
 	return result;
 }
