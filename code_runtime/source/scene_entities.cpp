@@ -1138,7 +1138,7 @@ int32_t bb_entity_need(bb_handle_header* handle, const char* what)
 	if (reinterpret_cast<entity*>(slot)->kind == entity_free) [[unlikely]] {
 		bb_handle_fail(handle, what, "entity");
 	}
-	return int32_t(size_t(slot - entity_slots.base) / entity_stride) + 1;
+	return reinterpret_cast<entity*>(slot)->self; // In the first cache line, which the check above read.
 }
 
 // The same for a parameter where Null means none (a parent, the world of TFormPoint), which gives 0 for it.
