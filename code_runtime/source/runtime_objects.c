@@ -56,13 +56,17 @@ extern int32_t bb_is_debug(void);
 typedef struct bb_object {
 	struct bb_object* next;
 	struct bb_object* prev;
-	uint32_t          handle; // 0 until Handle is asked for one; Int32 to the program, so one past 2^31 reads as negative.
+	uint32_t          handle; // Int32 to the program, so one past 2^31 reads as negative. The number of its slot (see bb_chunk), or
+	                          // in compatibility mode 0 until Handle is asked for one.
 	int32_t           flags;
 } bb_object;
 
 #define BB_OBJECT_DELAY 65536
 
-typedef struct bb_dead {
+struct bb_chunk;
+
+// What the runtime keeps for a type: its deleted objects, and the chunks its objects are made in.
+typedef struct bb_type_state {
 	bb_object** ring;    // With -d: the deleted objects of this type, oldest first, starting at head.
 	int32_t     cap;
 	int32_t     head;
@@ -70,7 +74,12 @@ typedef struct bb_dead {
 	bb_object** pending; // Deleted while a For Each loop was running, freed when the last one ends.
 	int32_t     pending_cap;
 	int32_t     pending_count;
-} bb_dead;
+	struct bb_chunk* current;   // The chunk that new slots are taken from once no chunk has a free slot.
+	struct bb_chunk* with_free; // Chunks with free slots, which New takes first.
+	uint32_t         stride;    // Bytes from one slot to the next.
+	uint32_t         grow;      // How many slots the next chunk gets.
+	int32_t          compat;    // Made by bb_object_new_compat: the objects are blocks of their own, not slots.
+} bb_type_state;
 
 struct bb_list;
 
@@ -85,7 +94,7 @@ typedef struct bb_list {
 	bb_object*         first;
 	bb_object*         last;
 	const int32_t*     strings; // How many fields (or arrays of them) are strings, then the offset and the count of each.
-	bb_dead*           dead;
+	bb_type_state*     state;
 	int64_t            iterating; // How many For Each loops over this type are running.
 	const bb_objfield* objects;   // The fields that hold objects.
 } bb_list;
@@ -157,18 +166,211 @@ static void bb_list_unlink(bb_list* list, bb_object* object)
 	}
 }
 
+static bb_type_state* bb_list_state(bb_list* list)
+{
+	if (!list->state) {
+		list->state = (bb_type_state*)bb_calloc(1, sizeof(bb_type_state));
+	}
+	return list->state;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Slots
+//
+// Outside compatibility mode the objects of a type are made in slots of its own chunks, and the number of a slot is the handle of its
+// object: chunk number * BB_CHUNK_SLOTS + slot. Handle reads that number from the object, and Object.Type works out where the
+// object is from it, through the chunk, without a table with a place for every handle. The chunk says which type it is for, so the
+// handle of an object of another type finds nothing, as in the original.
+//
+// A handle belongs to one object at a time. Once an object is gone its slot is used again, so a handle kept after its object was
+// deleted finds nothing until the slot has a new object, and then it finds that one. The original never used a number twice, but
+// never promised it either; compatibility mode still does it like the original (bb_object_new_compat and the others).
+// A chunk without objects is freed, unless it is the one that new slots are taken from.
+////////////////////////////////////////////////////////////////////////////////
+#define BB_CHUNK_BITS  14
+#define BB_CHUNK_SLOTS (1u << BB_CHUNK_BITS)
+#define BB_CHUNKS      (1u << (32 - BB_CHUNK_BITS))
+#define BB_CHUNK_BYTES (16u << 20) // A chunk of a large type has fewer slots, so that it is at most this big (or one slot).
+#define BB_CHUNK_FIRST (16u << 10) // The first chunk of a type has slots for this many bytes, and every next one twice as many.
+
+typedef struct bb_chunk {
+	char*            base;      // Slot i is at base + i * stride.
+	const bb_list*   list;      // The type of the objects.
+	struct bb_chunk* next_free; // The chunks of the type with free slots.
+	struct bb_chunk* prev_free;
+	uint32_t         stride;
+	uint32_t         number;    // Chunk number: the handles of its slots are number * BB_CHUNK_SLOTS + slot.
+	uint32_t         capacity;  // Slots it has, at most BB_CHUNK_SLOTS.
+	uint32_t         used;      // Slots that were taken at least once, from the start.
+	uint32_t         live;      // Slots that have an object (deleted ones too, until they are released).
+	uint32_t         free_head; // The first free slot + 1, 0 for none; each free slot holds the next one + 1.
+} bb_chunk;
+
+// Zero until used, so only the parts of it that chunks were put in take memory. A number of a chunk that was not made yet, or was
+// freed, finds no chunk, so a lookup needs no other check.
+static bb_chunk* bb_chunks[BB_CHUNKS];
+static uint32_t  bb_chunk_next  = 1; // Chunk 0 is never made, so that 0 is never a handle.
+static uint32_t  bb_chunk_spare = 0; // Numbers of freed chunks, to be used again: the first, then each in bb_chunks of the one before.
+
+// The bytes from one slot to the next: the size, in steps of 16 bytes so that the fields are aligned like a block of bb_calloc.
+// Slots that are a multiple of 1 KiB apart all land in a few sets of the cache, so such slots get a cache line more.
+static uint32_t bb_slot_stride(int64_t size)
+{
+	if ((size <= 0) || (size > (int64_t)UINT32_MAX - 128)) {
+		bb_runtime_error("The type is too big.");
+	}
+	uint32_t stride = (uint32_t)((size + 15) & ~(int64_t)15);
+	if (stride % 1024 == 0) {
+		stride += 64;
+	}
+	return stride;
+}
+
+static uint32_t bb_chunk_number(void)
+{
+	if (bb_chunk_spare) {
+		uint32_t number = bb_chunk_spare;
+		bb_chunk_spare  = (uint32_t)(uintptr_t)bb_chunks[number];
+		bb_chunks[number] = NULL;
+		return number;
+	}
+	if (bb_chunk_next >= BB_CHUNKS) {
+		bb_runtime_error("New: too many objects.");
+	}
+	return bb_chunk_next++;
+}
+
+static bb_chunk* bb_chunk_new(bb_type_state* state, const bb_list* list)
+{
+	uint32_t capacity = state->grow;
+	if (!capacity) {
+		capacity = BB_CHUNK_FIRST / state->stride;
+	}
+	uint32_t largest = BB_CHUNK_BYTES / state->stride;
+	if (capacity > largest) {
+		capacity = largest;
+	}
+	if (capacity > BB_CHUNK_SLOTS) {
+		capacity = BB_CHUNK_SLOTS;
+	}
+	if (capacity < 1) {
+		capacity = 1;
+	}
+	state->grow = (capacity < BB_CHUNK_SLOTS / 2) ? capacity * 2 : BB_CHUNK_SLOTS;
+
+	bb_chunk* chunk = (bb_chunk*)bb_calloc(1, sizeof(bb_chunk));
+	char*     base  = (char*)bb_calloc(capacity, state->stride);
+	if (!chunk || !base) {
+		bb_free(chunk);
+		bb_free(base);
+		bb_runtime_error("Out of memory.");
+	}
+	chunk->base     = base;
+	chunk->list     = list;
+	chunk->stride   = state->stride;
+	chunk->number   = bb_chunk_number();
+	chunk->capacity = capacity;
+	bb_chunks[chunk->number] = chunk;
+	return chunk;
+}
+
+static void bb_chunk_unlink_free(bb_type_state* state, bb_chunk* chunk)
+{
+	if (chunk->prev_free) {
+		chunk->prev_free->next_free = chunk->next_free;
+	} else {
+		state->with_free = chunk->next_free;
+	}
+	if (chunk->next_free) {
+		chunk->next_free->prev_free = chunk->prev_free;
+	}
+	chunk->next_free = NULL;
+	chunk->prev_free = NULL;
+}
+
+// Takes a slot for a new object, zeroed: a free one of a chunk if there is one, else the next one of the newest chunk.
+static bb_object* bb_slot_take(bb_list* list, int64_t size)
+{
+	bb_type_state* state = bb_list_state(list);
+	if (!state) {
+		bb_runtime_error("Out of memory.");
+	}
+	if (!state->stride) {
+		state->stride = bb_slot_stride(size);
+	}
+	bb_chunk* chunk = state->with_free;
+	uint32_t  slot;
+	if (chunk) {
+		slot     = chunk->free_head - 1;
+		char* at = chunk->base + (size_t)slot * chunk->stride;
+		memcpy(&chunk->free_head, at, sizeof(uint32_t));
+		if (!chunk->free_head) {
+			bb_chunk_unlink_free(state, chunk);
+		}
+		memset(at, 0, chunk->stride);
+	} else {
+		chunk = state->current;
+		if (!chunk || (chunk->used == chunk->capacity)) {
+			chunk          = bb_chunk_new(state, list);
+			state->current = chunk;
+		}
+		slot = chunk->used++;
+	}
+	chunk->live++;
+	bb_object* object = (bb_object*)(chunk->base + (size_t)slot * chunk->stride);
+	object->handle    = (chunk->number << BB_CHUNK_BITS) | slot;
+	return object;
+}
+
+// The object of the slot is gone, and the slot free to be used again. It keeps its flags, so that its handle finds nothing.
+static void bb_slot_release(bb_object* object)
+{
+	uint32_t       handle = object->handle;
+	bb_chunk*      chunk  = bb_chunks[handle >> BB_CHUNK_BITS];
+	bb_type_state* state  = chunk->list->state;
+	if (!--chunk->live && (chunk != state->current)) {
+		if (chunk->free_head) {
+			bb_chunk_unlink_free(state, chunk);
+		}
+		bb_chunks[chunk->number] = (bb_chunk*)(uintptr_t)bb_chunk_spare;
+		bb_chunk_spare           = chunk->number;
+		bb_free(chunk->base);
+		bb_free(chunk);
+		return;
+	}
+	memcpy(object, &chunk->free_head, sizeof(uint32_t));
+	if (!chunk->free_head) {
+		chunk->next_free = state->with_free;
+		if (state->with_free) {
+			state->with_free->prev_free = chunk;
+		}
+		state->with_free = chunk;
+	}
+	chunk->free_head = (handle & (BB_CHUNK_SLOTS - 1)) + 1;
+}
+
 // In 64 bits: a program can hold more than 2^31 objects at once on a machine with the memory for them.
 static int64_t bb_objects_live    = 0; // Objects that were made and not deleted.
 static int64_t bb_objects_deleted = 0; // Objects that were deleted, but whose memory stays because programs may still hold them.
+
+void* bb_object_new(int64_t size, bb_list* list)
+{
+	bb_object* object = bb_slot_take(list, size);
+	bb_list_append(list, object);
+	bb_objects_live++;
+	return object;
+}
 
 // Compatibility mode makes, numbers and finds objects with these (the _compat functions), like the original: handles 1, 2, 3 and so on
 // across all types, kept in a table.
 void* bb_object_new_compat(int64_t size, bb_list* list)
 {
-	bb_object* object = (bb_object*)bb_calloc(1, (size_t)size);
-	if (!object) {
+	bb_type_state* state  = bb_list_state(list);
+	bb_object*     object = (bb_object*)bb_calloc(1, (size_t)size);
+	if (!state || !object) {
 		bb_runtime_error("Out of memory.");
 	}
+	state->compat = 1;
 	bb_list_append(list, object);
 	bb_objects_live++;
 	return object;
@@ -182,18 +384,14 @@ void bb_check_object(void* pointer)
 	}
 }
 
-static bb_dead* bb_list_dead(bb_list* list)
-{
-	if (!list->dead) {
-		list->dead = (bb_dead*)bb_calloc(1, sizeof(bb_dead));
-	}
-	return list->dead;
-}
-
-static void bb_object_release(bb_object* object)
+static void bb_object_release(bb_object* object, bb_list* list)
 {
 	bb_objects_deleted--;
-	bb_free(object);
+	if (list->state->compat) {
+		bb_free(object);
+	} else {
+		bb_slot_release(object);
+	}
 }
 
 static void bb_array_push(bb_object*** array, int32_t* count, int32_t* cap, bb_object* object)
@@ -214,7 +412,7 @@ static void bb_array_push(bb_object*** array, int32_t* count, int32_t* cap, bb_o
 static void bb_object_retire(bb_object* object, bb_list* list)
 {
 	object->flags |= BB_OBJECT_RETIRED;
-	bb_dead* dead = bb_list_dead(list);
+	bb_type_state* dead = bb_list_state(list);
 	if (!dead) {
 		return; // The object simply stays deleted.
 	}
@@ -239,7 +437,7 @@ static void bb_object_retire(bb_object* object, bb_list* list)
 		dead->count++;
 		// The oldest are old enough now, unless a loop might still stand on them.
 		while (!list->iterating && (dead->count > BB_OBJECT_DELAY)) {
-			bb_object_release(dead->ring[dead->head]);
+			bb_object_release(dead->ring[dead->head], list);
 			dead->head = (dead->head + 1) % dead->cap;
 			dead->count--;
 		}
@@ -249,7 +447,7 @@ static void bb_object_retire(bb_object* object, bb_list* list)
 		bb_array_push(&dead->pending, &dead->pending_count, &dead->pending_cap, object);
 		return;
 	}
-	bb_object_release(object);
+	bb_object_release(object, list);
 }
 
 // A For Each loop over the type starts. The flag says if this loop already counts (a Goto can jump back into it).
@@ -270,14 +468,14 @@ void bb_loop_leave(bb_list* list, char* flag)
 	if (--list->iterating) {
 		return;
 	}
-	bb_dead* dead = list->dead;
+	bb_type_state* dead = list->state;
 	if (dead) {
 		for (int32_t i = 0; i < dead->pending_count; i++) {
-			bb_object_release(dead->pending[i]);
+			bb_object_release(dead->pending[i], list);
 		}
 		dead->pending_count = 0;
 		while (dead->count > BB_OBJECT_DELAY) {
-			bb_object_release(dead->ring[dead->head]);
+			bb_object_release(dead->ring[dead->head], list);
 			dead->head = (dead->head + 1) % dead->cap;
 			dead->count--;
 		}
@@ -367,9 +565,10 @@ void bb_object_delete(bb_object* object, bb_list* list)
 			bb_object_drop_array(slot, field->count ? field->count : 1, field->list);
 		}
 	}
-	if (object->handle) {
-		bb_handle_forget(object->handle);
-	}	if (object->flags == BB_OBJECT_DELETED) {
+	if (object->handle && list->state->compat) {
+		bb_handle_forget(object->handle); // The number of a slot needs nothing: the deleted flag makes it find nothing.
+	}
+	if (object->flags == BB_OBJECT_DELETED) {
 		bb_object_retire(object, list);
 	}
 }
@@ -487,19 +686,32 @@ bb_object* bb_object_from_handle_compat(int32_t handle, const bb_list* list)
 	return page->objects[number & (BB_HANDLE_PAGE_SIZE - 1)];
 }
 
-void* bb_object_new(int64_t size, bb_list* list)
-{
-	return bb_object_new_compat(size, list);
-}
-
+// The handle of an object is the number of its slot.
 int32_t bb_handle(bb_object* object, const bb_list* list)
 {
-	return bb_handle_compat(object, list);
+	(void)list;
+	if (!object || (object->flags & BB_OBJECT_DELETED)) {
+		return 0;
+	}
+	return (int32_t)object->handle;
 }
 
+// Finds the slot from the number. A number of a chunk of another type finds nothing, as does one that was not made yet, or of an
+// object that was deleted.
 bb_object* bb_object_from_handle(int32_t handle, const bb_list* list)
 {
-	return bb_object_from_handle_compat(handle, list);
+	uint32_t  number = (uint32_t)handle;
+	bb_chunk* chunk  = bb_chunks[number >> BB_CHUNK_BITS];
+	// A spare number holds the next spare one, a small number and never the address of a chunk, so it finds no type either.
+	if (((uintptr_t)chunk < BB_CHUNKS) || (chunk->list != list)) {
+		return NULL;
+	}
+	uint32_t slot = number & (BB_CHUNK_SLOTS - 1);
+	if (slot >= chunk->used) {
+		return NULL;
+	}
+	bb_object* object = (bb_object*)(chunk->base + (size_t)slot * chunk->stride);
+	return (object->flags & BB_OBJECT_DELETED) ? NULL : object;
 }
 
 void bb_check_index(int32_t index, int32_t count)
