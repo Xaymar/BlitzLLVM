@@ -44,6 +44,24 @@ static int bb_view = 0;
 int bb_view = 0;
 #endif
 
+// BB_WAVE_UNIFORM_CALL(function, key) calls function(key). key says which draw (and view) a lane is for, and what the shaders read of
+// the draws and views is indexed by it. A GPU reads such an index that may be different in each lane once for each lane, through the
+// cache of the textures (AMD: the vector memory, the "texture cache"), and one that is the same for the whole wave once, through the small
+// cache of the scalar unit. Almost every wave is of a single draw, but the compiler cannot know that: where the device has subgroups
+// (BB_SUBGROUPS), a wave whose key is the same in all lanes calls the function with the key of the first lane, which the compiler knows to
+// be the same in all of them, so that every read indexed by it is a scalar one. Other waves (and devices without subgroups) call it with
+// their own key, as before. The function is compiled twice, once for each.
+#ifdef BB_WAVE_FIRST
+#define BB_WAVE_UNIFORM_CALL(function_, key_) \
+	if (BB_WAVE_ALL_EQUAL(key_)) {             \
+		function_(BB_WAVE_FIRST(key_));        \
+	} else {                                  \
+		function_(key_);                      \
+	}
+#else
+#define BB_WAVE_UNIFORM_CALL(function_, key_) function_(key_);
+#endif
+
 // The seconds since the program started, for custom shaders that move or change with time. It starts from 0 again every 4096 seconds
 // (about 68 minutes), which keeps it exact to a quarter of a millisecond.
 float bb_time()

@@ -189,11 +189,12 @@ float bb_transparent_rank(int instance, float4 soft, float depth)
 #endif
 
 // What the pixel is before the textures (see BB_FragmentData in scene_3d.bbs), from the varyings.
-BB_FragmentData bb_fragment_data()
+// key is v_flat.x (see bb_fragment_main).
+BB_FragmentData bb_fragment_data(uint key)
 {
 	BB_FragmentData f;
-	f.instance   = int(v_flat.x & 0x0FFFFFFFu); // The view is in the bits above (see vertex_3d.bbs).
-	bb_view      = int(v_flat.x >> 28);
+	f.instance   = int(key & 0x0FFFFFFFu); // The view is in the bits above (see vertex_3d.bbs).
+	bb_view      = int(key >> 28);
 	f.world      = v_world.xyz;
 	f.view_depth = v_world.w;
 	f.normal     = v_normal.xyz * (1.0 / max(length(v_normal.xyz), 1e-6));
@@ -352,9 +353,10 @@ float4 bb_default_fragment(BB_FragmentData f)
 #include "bb_user.bbs"
 #endif
 
-BB_MAIN
+// The pixel of the draw and view that key (v_flat.x) names, see BB_WAVE_UNIFORM_CALL in scene_3d.bbs.
+void bb_fragment_main(uint key)
 {
-	BB_FragmentData f = bb_fragment_data();
+	BB_FragmentData f = bb_fragment_data(key);
 #ifdef BB_USER
 	bb_param_base    = int(BB_ENTITY(f.instance, 11).w);
 	bb_user_instance = f.instance;
@@ -541,4 +543,11 @@ BB_MAIN
 	}
 	out_color = float4(rgb, alpha);
 #endif
+}
+
+// Pixels call bb_fragment_main once, with the key of each lane: a wave-uniform copy doubles the pixel shader, which cost more
+// (instruction cache) than its scalar reads saved in fill-heavy scenes (RX 6600M and 780M, space.py).
+BB_MAIN
+{
+	bb_fragment_main(v_flat.x);
 }
