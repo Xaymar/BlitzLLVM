@@ -5,7 +5,7 @@
 # Model formats
 
 
-`LoadMesh`, `LoadAnimMesh` and `LoadAnimSeq` read Blitz3D's own `.b3d`, DirectX `.x`, 3D Studio `.3ds` and glTF 2.0 files. The format is told by what is in the file, not by its name.
+`LoadMesh`, `LoadAnimMesh` and `LoadAnimSeq` read Blitz3D's own `.b3d`, DirectX `.x`, 3D Studio `.3ds`, glTF 2.0 and FBX files. The format is told by what is in the file, not by its name.
 
 * `LoadMesh` makes one mesh of the model as it looks without animation.
 * `LoadAnimMesh` keeps the nodes as entities with the animation of the file, for [Animate](Animate), [SetAnimTime](SetAnimTime), [FindChild](FindChild) and [LoadAnimSeq](LoadAnimSeq).
@@ -50,3 +50,14 @@ An extension, read with the cgltf library.
 * A node with a `skin` is skinned, with up to eight joints per vertex (`JOINTS_0`, `JOINTS_1`, weights made to add up to 1). The joints are entities that [Animate](Animate) moves. A joint that several skins use has the inverse bind matrix of the first skin that names it.
 * Animations move the translation, rotation and scale of nodes and the `weights` of their morph targets, which set the weights of the blend shapes of the node's mesh ([SetBlendShapeWeight](SetBlendShapeWeight)). One second is 60 frames. They are one animation with several sequences: sequence 0 is everything, and 1, 2 and so on are the animations of the file in order, each starting one frame after the one before. A node an animation does not touch stays in its starting pose. `CUBICSPLINE` is evaluated at eight places between keys.
 * `LoadTexture("model.glb")` gives the first picture of the file and `LoadTexture("model.glb#2")` the third (the numbers are those of `images` in the file); 0 is the result if there is no such picture. `LoadImage`, `LoadAnimImage` and the other commands that load a picture file read them the same way.
+
+## FBX (.fbx)
+
+An extension, read with the ufbx library. Binary and text files of every version that ufbx reads work.
+
+* ufbx turns the axes of the file into y up with the front along +z (a file with z up, as 3ds Max and Blender write them, stands up as it should), then x is mirrored like glTF; a model that faces +z faces +z here. The unit is what the file says: models in centimeters are 100 times larger than in meters.
+* Every node is an entity below one pivot, with its position, rotation and scale (pivots and geometric transforms of the file are worked into them). A node that is hidden in the file is hidden. Point, directional and spot lights become light entities and cameras camera entities (made with `CameraProjMode 0`) below their node, named like the light or camera of the file; area and volume lights are left out.
+* A mesh has a surface for each material. Polygons are cut into triangles. Normals, two sets of coordinates and vertex colors are read; a mesh without normals gets them from ufbx (each face its own where the file says nothing about smoothing).
+* A material becomes a brush: the diffuse (or base) color and factor are the color, the opacity the alpha, the diffuse picture the texture, and `1 - roughness` the shininess (0 without a specular color). A transparency picture gives the texture an alpha channel (flag 2). A normal map is TextureBlend 6 on the first layer with the picture on the second, for materials that are not see-through. Clamped wrapping is the flags 16 and 32. The picture is looked for by its relative name and then by its last part next to the model; pictures that are inside the file are not read yet.
+* A skinned mesh has up to eight bones per vertex (the heaviest, weights made to add up to 1). The bones are entities that [Animate](Animate) moves. Blend shapes are not read yet.
+* Every animation stack is baked by ufbx into keys, 60 to the second. They are one animation with several sequences like glTF: sequence 0 is everything, and 1, 2 and so on are the stacks in order, each starting one frame after the one before.
