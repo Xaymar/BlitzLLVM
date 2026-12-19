@@ -35,6 +35,7 @@ Const BB_FORMAT_R16F:Int32 = 10
 Const BB_FORMAT_RG32F:Int32 = 11
 Const BB_FORMAT_R32F:Int32 = 12
 Const BB_FORMAT_RGBA16:Int32 = 13           ; What LoadTexture makes of files with more than 8 bits per channel
+Const BB_FORMAT_D32F:Int32 = 14             ; Depth (32 bit float): the depth buffer of a camera (SetCameraDepthBuffer), sampled as its red
 
 ; The modes of TextureBlend.
 Const BB_TEXBLEND_NONE:Int32 = 0

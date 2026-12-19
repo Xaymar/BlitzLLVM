@@ -896,7 +896,8 @@ namespace bb::gfx {
 	// Shared functions
 	image_entry* image_of(int handle);
 	void frame_position(image_entry const& e, int frame, int& x, int& y);
-	target_ref resolve_target(int handle);
+	// depth_ok: also depth textures (D32F), which only the 3D scene draws to; everything else sees them as no buffer.
+	target_ref resolve_target(int handle, bool depth_ok = false);
 	[[noreturn]] void fail(const char* what);
 	// A lost device (graphics_recovery.cpp)
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
@@ -1100,6 +1101,9 @@ namespace bb::gfx {
 	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool wide = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
 	/** An empty texture of the format (CreateTexture with a format): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
 	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
+	/** The image of a depth texture (CreateTexture with D32F): a depth buffer that a camera draws into (SetCameraDepthBuffer) and that is sampled
+	    like the other textures, its depth in red (1 at the near plane, 0 at the far plane). It starts as the far plane everywhere. */
+	void create_depth_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::sampler sampler);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
 	void destroy_swapchain();

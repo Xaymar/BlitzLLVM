@@ -55,7 +55,7 @@ namespace bb::gfx {
 		y         = (index / cells) * e.frame_size.y;
 	}
 
-	target_ref resolve_target(int handle)
+	target_ref resolve_target(int handle, bool depth_ok)
 	{
 		target_ref t;
 		if ((handle == front_buffer) || (handle == back_buffer)) {
@@ -69,6 +69,8 @@ namespace bb::gfx {
 				if ((parts.level == 0) && cpu_texture_pixels(*tex) && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 					t.image = &tex->image;
 				}
+			} else if (tex && tex->set && bb::rhi::is_depth(tex->image.format) && !depth_ok) {
+				return t; // A depth texture is only drawn to by cameras (SetCameraDepthBuffer), never by 2D commands.
 			} else if (tex && tex->set && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 				ensure_color_image(tex->image, tex->set);
 				if (tex->image.recipe) {
@@ -747,6 +749,38 @@ namespace bb::gfx {
 			const vector4 black = { 0, 0, 0, 1 };
 			bb::rhi::clear_image(uint64_t(image.image), black, image.mips, layers);
 			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
+			image.layout = bb::rhi::image_state::sampled;
+			submit_commands();
+		}
+		image.width  = width;
+		image.height = height;
+		allocate_descriptor(set);
+		describe_image(set, image, sampler);
+	}
+
+	void create_depth_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::sampler sampler)
+	{
+		const bool arrays = image.array_sets;
+		image             = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, bb::rhi::format::d32f);
+		image.array_sets  = arrays;
+		image.sampler     = sampler;
+		if (image.image) {
+			// What a camera clears it to: the far plane (0, the depth is reversed).
+			begin_commands();
+			barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::depth_target, true);
+			bb::rhi::pass_desc pass;
+			pass.has_depth     = true;
+			pass.depth.view    = image.target_view ? image.target_view : image.view;
+			pass.depth.load    = bb::rhi::load_op::clear;
+			pass.depth.clear[0] = 0.0f;
+			pass.width         = width;
+			pass.height        = height;
+			pass.viewport[2]   = float(width);
+			pass.viewport[3]   = float(height);
+			pass.scissor       = { 0, 0, int32_t(width), int32_t(height) };
+			bb::rhi::begin_pass(pass);
+			bb::rhi::end_pass();
+			barrier(image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::sampled, true);
 			image.layout = bb::rhi::image_state::sampled;
 			submit_commands();
 		}
