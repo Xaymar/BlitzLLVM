@@ -82,13 +82,15 @@ BB_END_PARAMETERS
 // Textures of the shader in the first and the last slot (SetShaderTexture).
 BB_TEXTURE2D_USER(albedo, 0)
 BB_TEXTURE2D_USER(detail, 7)
+// A depth texture compared like a shadow map (bb_sample_compare), in both functions.
+BB_DEPTHTEXTURE_USER(shadow, 3)
 
 void bb_user_vertex(inout BB_VertexData v)
 {
 	v.position.y = v.position.y + sin(v.position.x * EXAMPLE_SCALE + bb_time()) * bb_param(height);
 	v.position   = BB_MUL(bb_param(bend), float4(v.position + bb_param(offset3), 1.0)).xyz;
 	v.uv0        = v.uv0 + bb_param(offset2) * float(bb_param(mode) + bb_param(mode2).x + bb_param(mode3).y + bb_param(mode4).z);
-	v.color      = float4(v.uv0, v.uv1.x, 1.0) * v.color;
+	v.color      = float4(v.uv0, v.uv1.x, 1.0) * v.color * bb_sample_compare(shadow, v.uv1, 0.5);
 	if (v.instance < 0) {
 		v.clip     = float4(v.position, 1.0);
 		v.has_clip = true;
@@ -103,7 +105,8 @@ float4 bb_user_fragment(BB_FragmentData f)
 	wave = wave + ddx(f.view_depth) * 0.0;
 #endif
 	float4 texel = bb_sample(albedo, f.uv0) * bb_sample_lod(detail, f.uv1, 0.0);
-	return float4(base.xyz * wave * bb_param(tint).xyz * texel.xyz + f.normal * f.specular * 0.0, base.w * f.color.w * texel.w);
+	float  lit   = bb_sample_compare(shadow, f.uv1, f.screen.z);
+	return float4(base.xyz * wave * lit * bb_param(tint).xyz * texel.xyz + f.normal * f.specular * 0.0, base.w * f.color.w * texel.w);
 }
 )bbs";
 	const variant variants[] = {

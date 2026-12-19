@@ -124,6 +124,9 @@ int bb_user_instance = 0;
 #define BB_TEXTURE2D_USER(name_, slot_) const int name_ = (slot_);
 #endif
 #define BB_TEXTURECUBE_USER(name_, slot_) BB_TEXTURE2D_USER(name_, slot_)
+// BB_DEPTHTEXTURE_USER(name, slot) names one that has a depth texture (CreateTexture with BB_FORMAT_D32F), which bb_sample(name, uv) reads
+// as its depth in red and bb_sample_compare(name, uv, depth) compares with a depth (both stages, see bb_user_compare).
+#define BB_DEPTHTEXTURE_USER(name_, slot_) BB_TEXTURE2D_USER(name_, slot_)
 #endif
 
 // From the vertex to the fragment shader: seven locations, which every device has room for next to what a custom shader adds.
@@ -367,6 +370,46 @@ float4 bb_user_sample_cube(int slot, float3 direction, float lod, bool level)
 #define bb_sample_lod(name_, uv_, lod_) bb_user_sample((name_), (uv_), (lod_), true)
 #define bb_sample_cube(name_, direction_) bb_user_sample_cube((name_), (direction_), 0.0, false)
 #define bb_sample_cube_lod(name_, direction_, lod_) bb_user_sample_cube((name_), (direction_), (lod_), true)
+
+// The depth of the 2 by 2 texels of a slot around at that bilinear filtering reads (see BB_GATHER_RED), and the size of the slot's texture.
+float4 bb_user_gather(int slot, float3 at)
+{
+	if (slot == 0) return BB_GATHER_RED(bb_texture, at);
+	if (slot == 1) return BB_GATHER_RED(bb_layer_1, at);
+	if (slot == 2) return BB_GATHER_RED(bb_layer_2, at);
+	if (slot == 3) return BB_GATHER_RED(bb_layer_3, at);
+	if (slot == 4) return BB_GATHER_RED(bb_layer_4, at);
+	if (slot == 5) return BB_GATHER_RED(bb_layer_5, at);
+	if (slot == 6) return BB_GATHER_RED(bb_layer_6, at);
+	return BB_GATHER_RED(bb_layer_7, at);
+}
+
+float2 bb_user_size(int slot)
+{
+	if (slot == 0) return float2(BB_TEXTURE_SIZE(bb_texture));
+	if (slot == 1) return float2(BB_TEXTURE_SIZE(bb_layer_1));
+	if (slot == 2) return float2(BB_TEXTURE_SIZE(bb_layer_2));
+	if (slot == 3) return float2(BB_TEXTURE_SIZE(bb_layer_3));
+	if (slot == 4) return float2(BB_TEXTURE_SIZE(bb_layer_4));
+	if (slot == 5) return float2(BB_TEXTURE_SIZE(bb_layer_5));
+	if (slot == 6) return float2(BB_TEXTURE_SIZE(bb_layer_6));
+	return float2(BB_TEXTURE_SIZE(bb_layer_7));
+}
+
+// A depth texture compared with depth at uv, filtered like a shadow map: each of the 2 by 2 texels around uv gives 1 where depth is at
+// least the depth that the texture holds there (with the depth of BlitzLLVM, 1 at the near plane and 0 at the far one, the point is as
+// near to the light as what the light camera saw, or nearer, so it is lit), and the four are blended by where uv is between them, as
+// bilinear filtering does (percentage-closer filtering). One gather of four texels: the same as the comparison sampling of the GPU.
+float bb_user_compare(int slot, float2 uv, float depth)
+{
+	float4 place = bb_user_slot(slot, 0);
+	float2 at    = uv * place.xy + place.zw;
+	float2 f     = frac(at * bb_user_size(slot) - 0.5);
+	float4 lit   = step(bb_user_gather(slot, float3(at, bb_user_frame(slot))), float4(depth, depth, depth, depth));
+	return lerp(lerp(lit.w, lit.z, f.x), lerp(lit.x, lit.y, f.x), f.y);
+}
+
+#define bb_sample_compare(name_, uv_, depth_) bb_user_compare((name_), (uv_), (depth_))
 #endif
 
 // What v_draw.w says about the draw, one bit each, worked out by the vertex shader from the entity vectors: a sphere or cube map on the
