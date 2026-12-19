@@ -381,6 +381,8 @@ EXTENSIONS = {
     "getcameraviewof": ("blitz3d", "GetCameraViewOf:Int32(camera:Int32)"),
     "setcamerabuffer": ("blitz3d", "SetCameraBuffer(camera:Int32, buffer:Int32)"),
     "getcamerabuffer": ("blitz3d", "GetCameraBuffer:Int32(camera:Int32)"),
+    "setcameradepthbuffer": ("blitz3d", "SetCameraDepthBuffer(camera:Int32, buffer:Int32)"),
+    "getcameradepthbuffer": ("blitz3d", "GetCameraDepthBuffer:Int32(camera:Int32)"),
     "setcameraprojectionmatrix": ("blitz3d", "SetCameraProjectionMatrix(camera:Int32, matrix:FloatMatrix4x4)"),
     "getcameraprojectionmatrix": ("blitz3d", "GetCameraProjectionMatrix:FloatMatrix4x4(camera:Int32)"),
     "resetcameraprojectionmatrix": ("blitz3d", "ResetCameraProjectionMatrix(camera:Int32)"),

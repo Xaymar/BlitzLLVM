@@ -390,8 +390,8 @@ namespace bb::gfx {
 	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const& target, int32_rect_t viewport)
 	{
 		antialias_plan plan;
-		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none)) {
-			return plan;
+		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none) || bb::rhi::is_depth(target.image->format)) {
+			return plan; // A depth texture (SetCameraDepthBuffer) has no colour to smooth.
 		}
 		plan.mode = 1;
 		int index = find_slot(camera);

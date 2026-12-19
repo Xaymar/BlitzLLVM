@@ -1374,7 +1374,8 @@ namespace bb::gfx {
 	    buffers that are open) and the formats of CreateTexture with a format. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
 	inline bool has_own_pipelines(bb::rhi::format format)
 	{
-		return is_ex_format(format) || (format == bb::rhi::format::rgba16f) || (format == bb::rhi::format::a2bgr10);
+		// D32F: the 3D pipelines of a camera that draws only the depth (SetCameraDepthBuffer without SetCameraBuffer), without colour attachments.
+		return is_ex_format(format) || (format == bb::rhi::format::rgba16f) || (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::d32f);
 	}
 	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
 	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]);
@@ -1680,6 +1681,8 @@ int32_t bb_canvas_buffer(int32_t handle);
 int32_t bb_desktop_buffer(void);
 void bb_set_camera_buffer(int32_t camera, int32_t buffer);
 int32_t bb_get_camera_buffer(int32_t camera);
+void bb_set_camera_depth_buffer(int32_t camera, int32_t buffer);
+int32_t bb_get_camera_depth_buffer(int32_t camera);
 void bb_app_title(const char* title, const char* close_prompt);
 void bb_flip(int32_t vwait);
 void bb_set_graphics_refresh_rate(float rate);

@@ -739,6 +739,9 @@ namespace bb::gfx {
 
 	/** What a 3D pipeline is, for a target of that format. */
 	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
+	// The built-in fragment shader that cannot discard (BB_CUTOUT 0): a camera that draws only the depth draws what has it without a fragment shader.
+	static bb::rhi::shader solid_fragment_3d;
+
 	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false)
 	{
 		using namespace bb::rhi;
@@ -862,6 +865,17 @@ namespace bb::gfx {
 					at[2].blend.write_mask = 7;
 				}
 				desc.attachment_count = 4;
+			}
+		}
+		if (target == bb::rhi::format::d32f) {
+			// A camera that draws only the depth (SetCameraDepthBuffer without SetCameraBuffer): no colour attachment, and no fragment shader where
+			// nothing can be cut out, so the GPU only rasterizes the depth. What can be cut out (masked textures, alpha tests, custom shaders) keeps its
+			// shader for the discard, whose colour goes nowhere.
+			desc.attachment_count = 0;
+			desc.constants.dither = false;
+			// Only Vulkan takes a pipeline without a fragment shader; the other backends keep it and write nothing.
+			if (solid_fragment_3d && (fs == solid_fragment_3d) && (bb::rhi::selected_backend() == bb::rhi::backend::vulkan)) {
+				desc.fs = bb::rhi::shader();
 			}
 		}
 		return desc;
@@ -1402,6 +1416,7 @@ namespace bb::gfx {
 		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str());
 		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
 		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
+		solid_fragment_3d        = fs_solid;
 		g.opaque3d        = create_pipeline_3d(vs, fs, 0);
 		g.solid3d         = create_pipeline_3d(vs, fs_solid, 0, false, 0, true);
 		g.blend3d         = create_pipeline_3d(vs, fs, 1);
@@ -1543,6 +1558,7 @@ namespace bb::gfx {
 			destroy_shader(module);
 		}
 		layered_sources.clear();
+		solid_fragment_3d = bb::rhi::shader();
 		for (auto& made : masked_clears) {
 			bb::rhi::destroy_pipeline(made.second);
 		}
@@ -1790,11 +1806,13 @@ namespace bb::gfx {
 	void record_scene(uint32_t index, int target_handle)
 	{
 		scene_record& scene  = scenes[index];
-		target_ref    target = resolve_target(target_handle);
+		target_ref    target = resolve_target(target_handle, true);
 		if (!target.image) {
 			return;
 		}
-		gpu_image& depth_image = depth_for(target_width(target), target_height(target));
+		// A depth texture as the target (a camera with SetCameraDepthBuffer and no SetCameraBuffer) is the depth of the pass, which has no colour.
+		const bool depth_only  = bb::rhi::is_depth(target.image->format);
+		gpu_image& depth_image = depth_only ? *target.image : depth_for(target_width(target), target_height(target));
 
 		// What is sampled has to be readable. What it is drawn to can not be.
 		static uint32_t scene_stamp = 0;
@@ -1834,9 +1852,13 @@ namespace bb::gfx {
 				}
 			}
 		}
-		refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
-		transition(*target.image, bb::rhi::image_state::color_target);
-		mark_level_written(*target.image, target.level);
+		if (!depth_only) {
+			refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
+			transition(*target.image, bb::rhi::image_state::color_target);
+			mark_level_written(*target.image, target.level);
+		} else if (depth_image.layout != bb::rhi::image_state::undefined) {
+			transition(depth_image, bb::rhi::image_state::depth_target); // It keeps what it holds, like a colour texture does.
+		}
 		bool fresh_depth = depth_image.layout == bb::rhi::image_state::undefined;
 		if (fresh_depth) {
 			barrier(depth_image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::depth_target, true);
@@ -1854,8 +1876,12 @@ namespace bb::gfx {
 		depth.clear[0] = 0.0f;
 
 		bb::rhi::pass_desc info;
-		info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
-		info.color_count    = 1;
+		if (!depth_only) {
+			info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
+			info.color_count    = 1;
+		} else {
+			info.color_count = 0;
+		}
 		info.has_depth      = true;
 		info.stencil_clear  = scene.stencil_value;
 		info.width          = target_width(target);
@@ -1877,13 +1903,16 @@ namespace bb::gfx {
 			desc.depth = depth;
 			bb::rhi::begin_pass(desc);
 			bound_stencil = bb::rhi::stencil_state();
-			if (scene.channels != 15) {
+			if ((scene.channels != 15) && !depth_only) {
 				bb::rhi::set_color_mask(scene.channels); // SetCameraChannels (a camera with it has nothing order independent).
 			}
 		};
 		begin_shared(info);
 
 		auto clear_area = [&](vector4 const& color, int32_rect_t const& area) {
+			if (depth_only) {
+				return; // There is no colour to clear.
+			}
 			vector4 rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
@@ -1924,7 +1953,7 @@ namespace bb::gfx {
 		if (scene.clear_depth) {
 			bb::rhi::clear_depth(scene.depth_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
-		if (scene.stencil && scene.clear_stencil) {
+		if (scene.stencil && scene.clear_stencil && !depth_only) {
 			bb::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 
@@ -1990,7 +2019,7 @@ namespace bb::gfx {
 		// them (blended things and things that ignore depth don't write it), so from there on the buffer is only read, as
 		// the depth test and as the image they sample, which saves a copy of it.
 		uint32_t soft_first = scene.draw_count;
-		for (uint32_t i = 0; i < scene.draw_count; i++) {
+		for (uint32_t i = 0; !depth_only && (i < scene.draw_count); i++) {
 			if (pushes[draws[scene.first_draw + i].push_index].soft[0] > 0) {
 				soft_first = i;
 				break;
@@ -2146,6 +2175,10 @@ namespace bb::gfx {
 			uint32_t instances = 1;
 			while ((i + instances < scene.draw_count) && (i + instances != soft_first) && same_draw_state(d, draws[scene.first_draw + i + instances])) {
 				instances++;
+			}
+			if (depth_only && (d.oit || !d.depth_write || d.merged)) {
+				i += instances; // Only the depth is drawn: what does not write it (blended, see-through, sorted) leaves nothing.
+				continue;
 			}
 
 			if ((oit_phase == 1) && (d.pipeline != g.blend3d)) {
@@ -5326,12 +5359,16 @@ namespace bb::gfx {
 
 	// The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. A texture that was freed is not drawn to,
 	// the camera goes back to the buffer of SetBuffer.
+	// A camera with only a depth texture (SetCameraDepthBuffer) draws to that, without colour.
 	static int camera_target(bb::entity& cam)
 	{
 		if ((cam.cam->cam_buffer >= texture_buffer_base) && !live_texture_of(texture_of_buffer(cam.cam->cam_buffer))) {
 			cam.cam->cam_buffer = 0;
 		}
-		return cam.cam->cam_buffer ? cam.cam->cam_buffer : g.target;
+		if (cam.cam->cam_depth_buffer && !live_texture_of(texture_of_buffer(cam.cam->cam_depth_buffer))) {
+			cam.cam->cam_depth_buffer = 0;
+		}
+		return cam.cam->cam_buffer ? cam.cam->cam_buffer : (cam.cam->cam_depth_buffer ? cam.cam->cam_depth_buffer : g.target);
 	}
 
 	// While a camera draws to a buffer of its own, that is the buffer that what is recorded goes to, without the 2D viewport of SetBuffer's.
@@ -5361,12 +5398,12 @@ namespace bb::gfx {
 	static void render_camera(int handle, bb::entity& cam, scene_data& data, bb::buffer<int> const& mirrors)
 	{
 		camera_target_scope scope(camera_target(cam));
-		target_ref target = resolve_target(g.target);
+		target_ref target = resolve_target(g.target, true);
 		if (!target.image) {
 			return;
 		}
 		// A camera with stencil draws with a depth buffer that has it (made again with it the first time, before anything of this camera is recorded).
-		if (cam.cam->cam_stencil) {
+		if (cam.cam->cam_stencil && !bb::rhi::is_depth(target.image->format)) {
 			want_stencil_depth(target_width(target), target_height(target));
 		}
 
@@ -5623,7 +5660,7 @@ namespace bb::gfx {
 			return 1;
 		}
 		int        buffer = camera_target(*first);
-		target_ref target = resolve_target(buffer);
+		target_ref target = resolve_target(buffer, true);
 		if (!target.image || !group_member(handles[start], *first, target, views[0])) {
 			return 1;
 		}
@@ -5816,7 +5853,7 @@ namespace bb::gfx {
 	static void render_group(group_view* views, uint32_t count, scene_data const& shared, vector4 const* planes)
 	{
 		camera_target_scope scope(camera_target(*views[0].cam));
-		target_ref target = resolve_target(g.target);
+		target_ref target = resolve_target(g.target, true);
 		if (!target.image) {
 			return;
 		}
@@ -6039,7 +6076,7 @@ namespace bb::gfx {
 	// The size of what a camera draws to, for the matrices that depend on it: its own buffer, the current one, or the size of Graphics.
 	static void camera_target_size(bb::entity& cam, int& w, int& h)
 	{
-		target_ref target = resolve_target(camera_target(cam));
+		target_ref target = resolve_target(camera_target(cam), true);
 		w = target.image ? target.area.w : int(g.width);
 		h = target.image ? target.area.h : int(g.height);
 	}
@@ -6294,6 +6331,10 @@ void bb_set_camera_buffer(int32_t camera, int32_t buffer)
 			bb_runtime_error("SetCameraBuffer: the texture is not a render target, give it flag 4096 when it is made.");
 			return;
 		}
+		if (bb::rhi::is_depth(tex->image.format)) {
+			bb_runtime_error("SetCameraBuffer: the texture holds depth, give it to SetCameraDepthBuffer.");
+			return;
+		}
 	}
 	cam->cam->cam_buffer = buffer;
 }
@@ -6303,6 +6344,32 @@ int32_t bb_get_camera_buffer(int32_t camera)
 {
 	bb::entity* cam = need_camera(camera, "GetCameraBuffer");
 	return (cam->cam->cam_buffer == 0) ? 0 : (camera_target(*cam) == cam->cam->cam_buffer ? cam->cam->cam_buffer : 0);
+}
+
+void bb_set_camera_depth_buffer(int32_t camera, int32_t buffer)
+{
+	bb::entity* cam = need_camera(camera, "SetCameraDepthBuffer");
+	if (buffer != 0) {
+		texture_entry* tex = (buffer >= texture_buffer_base) ? live_texture_of(texture_of_buffer(buffer)) : nullptr;
+		if (!tex) {
+			bb_runtime_error("SetCameraDepthBuffer: the buffer is not the buffer of a texture.");
+			return;
+		}
+		if (tex->image.format != bb::rhi::format::d32f) {
+			bb_runtime_error("SetCameraDepthBuffer: the texture does not hold depth, make it with CreateTexture and format BB_FORMAT_D32F.");
+			return;
+		}
+	}
+	cam->cam->cam_depth_buffer = buffer;
+}
+
+int32_t bb_get_camera_depth_buffer(int32_t camera)
+{
+	bb::entity* cam = need_camera(camera, "GetCameraDepthBuffer");
+	if (cam->cam->cam_depth_buffer && !live_texture_of(texture_of_buffer(cam->cam->cam_depth_buffer))) {
+		cam->cam->cam_depth_buffer = 0;
+	}
+	return cam->cam->cam_depth_buffer;
 }
 
 // The checks that RenderWorld and RenderCamera make of the buffer they draw into.
