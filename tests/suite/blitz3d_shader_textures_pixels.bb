@@ -196,7 +196,7 @@ EntityAlpha rightCube, 1
 ; nothing was drawn, a depth of 0. Red: the middle of the left cube against 0.2 (behind it, 0); green: the same against 0.5 (in front, 1);
 ; blue: a place above the cubes against 0.2 (1).
 Local depthTexture:Int32 = CreateTexture(128, 64, 0, 1, 14)
-Local depthCamera:Int32 = CreateCamera()
+Local depthCamera:CameraEntity = CreateCamera()
 SetCameraDepthBuffer depthCamera, TextureBuffer(depthTexture)
 Local compareCode:String = "BB_DEPTHTEXTURE_USER(shadow, 1)" + Chr(10)
 compareCode = compareCode + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample_compare(shadow, float2(0.25, 0.5), 0.2), "

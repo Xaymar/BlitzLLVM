@@ -326,13 +326,13 @@ Function Test_camera_depth_buffer_pixels:Void()
 	Local db:Buffer = TextureBuffer(depth)
 
 	; The light camera sees a cube and keeps only its depth.
-	Local light:Int32 = CreateCamera()
+	Local light:CameraEntity = CreateCamera()
 	CameraClsColor light, 0, 255, 0
 	PositionEntity light, 0, 0, -5
 	CheckTrue "A new camera has no depth texture", GetCameraDepthBuffer(light) = Null
 	SetCameraDepthBuffer light, db
 	CheckTrue "GetCameraDepthBuffer gives the buffer", GetCameraDepthBuffer(light) = db
-	Local cube:Int32 = CreateCube()
+	Local cube:MeshEntity = CreateCube()
 	EntityFX cube, 1
 	EntityColor cube, 255, 0, 0
 
@@ -346,10 +346,10 @@ Function Test_camera_depth_buffer_pixels:Void()
 	; The main camera shows the depth texture on a flat box in front of it (64 pixels wide around the middle).
 	HideEntity light
 	HideEntity cube
-	Local main:Int32 = CreateCamera()
+	Local main:CameraEntity = CreateCamera()
 	CameraClsColor main, 0, 0, 255
 	PositionEntity main, 0, 0, -5
-	Local board:Int32 = CreateCube()
+	Local board:MeshEntity = CreateCube()
 	ScaleEntity board, 2, 2, 0.01
 	EntityFX board, 1
 	EntityTexture board, depth
