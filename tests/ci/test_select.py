@@ -64,7 +64,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(selected), len(suite_names()) + 9)
 
     def test_audio_change_skips_graphics_and_3d(self):
-        selection, selected, skipped = run("code/runtime/source/sound.c")
+        selection, selected, skipped = run("code/runtime/source/audio/sound.c")
         self.assertEqual(selection["areas"], ["audio"])
         self.assertIn("audio-output", selected)
         self.assertIn("suite-run-audio", selected)
@@ -84,7 +84,7 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-network", selected)
 
     def test_every_compile_and_run_pair_is_selected_together(self):
-        for f in ("code/runtime/source/movie.cpp", "code/runtime/source/gui/widgets.cpp", "code/runtime/source/network/network.c", "tests/suite/images/pixels.webp"):
+        for f in ("code/runtime/source/audio/movie.cpp", "code/runtime/source/gui/widgets.cpp", "code/runtime/source/network/network.c", "tests/suite/images/pixels.webp"):
             _, selected, _ = run(f)
             for n in selected:
                 if "-compile-" in n and not n.endswith(("coverage",)) and n.replace("-compile-", "-run-") in suite_names():
@@ -110,18 +110,18 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-fail-bank_empty", selected)
 
     def test_areas_combine(self):
-        selection, selected, _ = run("code/runtime/source/sound.c", "code/runtime/source/network/network.c")
+        selection, selected, _ = run("code/runtime/source/audio/sound.c", "code/runtime/source/network/network.c")
         self.assertEqual(selection["areas"], ["audio", "network"])
         self.assertIn("suite-run-network", selected)
         self.assertIn("audio-output", selected)
 
     def test_a_shared_file_wins_over_small_ones(self):
-        self.assertEqual(run("code/runtime/source/sound.c", "code/runtime/source/system/system.cpp")[0]["mode"], "all")
+        self.assertEqual(run("code/runtime/source/audio/sound.c", "code/runtime/source/system/system.cpp")[0]["mode"], "all")
 
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_drawn_pixels"), "graphics")
-        _, selected, _ = run("code/runtime/source/movie.cpp")
+        _, selected, _ = run("code/runtime/source/audio/movie.cpp")
         self.assertNotIn("suite-run-graphics_drawn_pixels", selected)
 
     def test_sample_change_only_compiles_the_samples(self):

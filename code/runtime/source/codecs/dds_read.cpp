@@ -1063,7 +1063,7 @@ namespace bb::gfx {
 
 } // namespace bb::gfx
 
-// Opus sounds are loaded by SDL_mixer (sound.c), whose libopusfile is next to the program like the codecs of SDL_image and has to be opened by its path first.
+// Opus sounds are loaded by SDL_mixer (audio/sound.c), whose libopusfile is next to the program like the codecs of SDL_image and has to be opened by its path first.
 extern "C" void bb_open_audio_codecs(void)
 {
 	bb::gfx::open_codec_libraries();
