@@ -223,7 +223,13 @@ Each texture is sampled with its own sampler (`SetTextureSampler`), as layers ar
 with different textures do not merge into one call; that is the same rule as for brush textures today. Instances that differ only in
 parameters do merge. (Merging across textures would need bindless textures or texture arrays, a possible later step.)
 
-Not yet: `BB_TEXTURE3D_USER`, `BB_TEXTURE2DARRAY_USER` and `BB_DEPTHTEXTURE_USER` (depth textures wait for a depth format of `CreateTexture`).
+`BB_DEPTHTEXTURE_USER(name, slot)` names a slot with a depth texture (`CreateTexture` with `BB_FORMAT_D32F`, drawn by a camera with
+`SetCameraDepthBuffer`, #1282). `bb_sample(name, uv)` reads its depth in red; `bb_sample_compare(name, uv, depth)` gives 1 where `depth` is
+at least the texture's depth (reverse Z: 1 near, 0 far, so lit) and blends the 2 by 2 texels around `uv` bilinearly (percentage-closer
+filtering). It is one gather of four texels (`textureGather` / `GatherRed`) with the compare in the shader, which is what comparison
+samplers do in hardware, so the slot keeps the texture's ordinary sampler and needs no comparison sampler state in any backend.
+
+Not yet: `BB_TEXTURE3D_USER` and `BB_TEXTURE2DARRAY_USER` (cascaded shadow maps as depth layers would need the second).
 
 A texture that is also a target of the camera that is drawing (reading and writing the same image) is a runtime error in debug builds and
 draws undefined pixels otherwise, which is what every backend does.
