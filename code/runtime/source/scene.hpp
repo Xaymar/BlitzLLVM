@@ -22,9 +22,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "math_int_vector.hpp"
-#include "math_matrix.hpp"
-#include "math_quaternion.hpp"
+#include "math/int_vector.hpp"
+#include "math/matrix.hpp"
+#include "math/quaternion.hpp"
 #include "scene_turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <xmmintrin.h>

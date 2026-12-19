@@ -7,7 +7,7 @@
 #pragma once
 
 #include "blitzphysics.h"
-#include "math_quaternion.hpp"
+#include "math/quaternion.hpp"
 
 namespace bb::physics {
 	struct api {

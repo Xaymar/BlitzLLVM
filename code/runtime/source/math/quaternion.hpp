@@ -18,13 +18,13 @@
 #include <cstddef>
 #include <type_traits>
 
-#include "math_matrix.hpp"
+#include "math/matrix.hpp"
 
 namespace blitzllvm {
 	// The storage is exactly the four floats of a float[4] in the order w, x, y, z, aligned like a float, so the type can
 	// take the place of those arrays without changing a layout. Like them a quaternion declared without a value is not
 	// set to anything. data() gives the floats to code that still takes a float pointer, and from() makes a quaternion
-	// of such floats. Every function is always inlined, like those of math_vector.hpp and math_matrix.hpp.
+	// of such floats. Every function is always inlined, like those of math/vector.hpp and math/matrix.hpp.
 	struct quaternion {
 		float w;
 		float x;

@@ -14,7 +14,7 @@
 #include "files/path.h"
 #include "text/cp1252.h"
 #include "core/environment.h"
-#include "math_int_vector.hpp"
+#include "math/int_vector.hpp"
 
 extern "C" {
 void    bb_graphics_idle(void);

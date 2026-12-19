@@ -15,7 +15,7 @@
 // faces are made of triangles. A face that has a lightmap is drawn with it as a second layer that multiplies the texture
 // once, as the original does, and the other faces are lit by the colors of their vertices. The visibility data is not used: all of the level is drawn.
 
-#include "math_int_vector.hpp"
+#include "math/int_vector.hpp"
 #include "scene.hpp"
 #include "offscreen_hold.hpp"
 #include "scene_internal.hpp"

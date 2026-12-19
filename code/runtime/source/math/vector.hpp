@@ -65,7 +65,7 @@ namespace blitzllvm {
 	// Like a float[N], a vector that is declared without a value is not set to anything: `vector3 v = {};` and `vector3()`
 	// are all 0. data() gives the floats to code that still takes a float pointer.
 	//
-	// Every function is always inlined, like those of math_matrix.hpp: the compiler is not left to decide, and data()
+	// Every function is always inlined, like those of math/matrix.hpp: the compiler is not left to decide, and data()
 	// and from() are only ever a pointer or a copy that inlining removes.
 	//
 	// The operators work on each component, like + - * / of vectors in a program (vector * vector is not the dot product).

@@ -20,7 +20,7 @@
 #include <cstring>
 #include <type_traits>
 
-#include "math_vector.hpp"
+#include "math/vector.hpp"
 
 namespace blitzllvm {
 	// Column-major, for column vectors, like the matrices of the original: values[column * rows + row], so the columns are
@@ -117,7 +117,7 @@ namespace blitzllvm {
 	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == 16);
 	static_assert(std::is_standard_layout_v<matrix4x4> && std::is_trivial_v<matrix4x4>);
 
-	// The functions below work on whole columns in a float4 (math_vector.hpp): a column of the result is the columns of a
+	// The functions below work on whole columns in a float4 (math/vector.hpp): a column of the result is the columns of a
 	// scaled by the numbers of a column of b (or of a vector) and added up in the same order as one number at a time,
 	// so each lane gets the same bits as before.
 

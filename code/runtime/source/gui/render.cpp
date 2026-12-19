@@ -10,7 +10,7 @@
 #include "graphics_internal.hpp"
 #include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
-#include "math_int_vector.hpp"
+#include "math/int_vector.hpp"
 #include "core/memory.h"
 
 extern "C" {

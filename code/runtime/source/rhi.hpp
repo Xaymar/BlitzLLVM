@@ -21,8 +21,8 @@
 #include <functional>
 #include <vector>
 
-#include "math_int_vector.hpp"
-#include "math_vector.hpp"
+#include "math/int_vector.hpp"
+#include "math/vector.hpp"
 
 namespace bb::rhi {
 	using blitzllvm::int32_rect_t;

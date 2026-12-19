@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "math_int_vector.hpp"
+#include "math/int_vector.hpp"
 #include "scene.hpp"
 
 extern "C" {
