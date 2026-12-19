@@ -21,6 +21,7 @@ blitz3d_entity_children: 11 checks passed.
 blitz3d_entity_matrix_cache: 87 checks passed.
 blitz3d_entity_parent_global: 11 checks passed.
 blitz3d_entity_quaternion: 388 checks passed.
+blitz3d_fbx: 40 checks passed.
 blitz3d_gltf: 83 checks passed.
 blitz3d_large_mesh_build: 7 checks passed.
 blitz3d_lazy_bones: 29 checks passed.
@@ -45,4 +46,4 @@ blitz3d_skinning: 13 checks passed.
 blitz3d_terrain_ground: 12 checks passed.
 blitz3d_textures_names: 9 checks passed.
 blitz3d_world: 147 checks passed.
-blitz3d_scene: 2927 checks passed.
+blitz3d_scene: 2967 checks passed.

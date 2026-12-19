@@ -34,6 +34,11 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/cgltf/cgltf.h")
 	message(FATAL_ERROR "The submodule 'third_party/cgltf' is missing, run 'git submodule update --init' first.")
 endif()
 
+# ufbx is a single source that is compiled into the runtime (ufbx.c, through model_fbx_ufbx.c), so it is not built on its own either.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/ufbx/ufbx.c")
+	message(FATAL_ERROR "The submodule 'third_party/ufbx' is missing, run 'git submodule update --init' first.")
+endif()
+
 # VulkanMemoryAllocator is a single header with its implementation in one source file of the runtime, so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include/vk_mem_alloc.h")
 	message(FATAL_ERROR "The submodule 'third_party/VulkanMemoryAllocator' is missing, run 'git submodule update --init' first.")

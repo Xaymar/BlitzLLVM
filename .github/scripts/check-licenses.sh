@@ -27,6 +27,7 @@ required=(
 	Vulkan-Headers/LICENSE.md
 	stb/LICENSE
 	cgltf/LICENSE
+	ufbx/LICENSE
 	VulkanMemoryAllocator/LICENSE.txt
 	volk/LICENSE.md
 	zlib-ng/LICENSE.md

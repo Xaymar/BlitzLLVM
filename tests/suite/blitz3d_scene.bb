@@ -2453,6 +2453,156 @@ Function Test_entity_quaternion:Void()
 	EndGraphics
 End Function
 
+; --- fbx ---
+; Loading Autodesk FBX models (text and binary) with LoadMesh and LoadAnimMesh: meshes, materials, the hierarchy, skins, animation, lights,
+; cameras and files with z up. models/ has the models, which tools/generate_fbx_fixtures.py writes. FBX is right-handed, so x is mirrored here,
+; and the coordinates of its pictures start at the bottom.
+
+Function Test_fbx:Void()
+	Section "blitz3d_fbx"
+	Graphics3D 320, 240, 32, 2
+
+	; A square on a node at x = 2 (which is x = -2 here), with a material and a picture.
+	Local quad:Int32 = LoadAnimMesh("models/fbx_quad.fbx")
+	CheckTrue "LoadAnimMesh of a text .fbx", quad <> 0
+	Local node:Int32 = FindChild(quad, "quad")
+	CheckTrue "The node is there with its name", node <> 0
+	Check "Node position x is mirrored", EntityX(node), -2
+	Check "Not animated", AnimLength(quad), -1
+	Check "The node has a surface", CountSurfaces(node), 1
+	Local s:Int32 = GetSurface(node, 1)
+	Check "Four vertices", CountVertices(s), 4
+	Check "Two triangles", CountTriangles(s), 2
+	Check "Normal z", VertexNZ(s, 0), 1, 0.001
+	; The corner at x = -1 and y = 1 of the file is at x = 1 here, and its picture coordinates (0, 1) start at the top: (0, 0).
+	Local v:Int32
+	Local found:Int32 = 0
+	For v = 0 To CountVertices(s) - 1
+		If VertexX(s, v) = 1 And VertexY(s, v) = 1 Then
+			found = found + 1
+			Check "Top corner u", VertexU(s, v), 0
+			Check "Top corner v", VertexV(s, v), 0
+		EndIf
+	Next
+	Check "The top corner is mirrored", found, 1
+	Local brush:Int32 = GetSurfaceBrush(s)
+	CheckTrue "The material is a brush", brush <> 0
+	Local tex:Int32 = GetBrushTexture(brush)
+	CheckTrue "The picture is found next to the model", tex <> 0
+	Check "The picture is 2 wide", TextureWidth(tex), 2
+
+	; The same square in a binary file, as one mesh with the node put in.
+	Local flat:Int32 = LoadMesh("models/fbx_quad_bin.fbx")
+	CheckTrue "LoadMesh of a binary .fbx", flat <> 0
+	Check "One surface", CountSurfaces(flat), 1
+	s = GetSurface(flat, 1)
+	Check "The same vertices", CountVertices(s), 4
+	Local least:Float32 = 1000
+	Local most:Float32 = -1000
+	For v = 0 To CountVertices(s) - 1
+		If VertexX(s, v) < least Then least = VertexX(s, v)
+		If VertexX(s, v) > most Then most = VertexX(s, v)
+	Next
+	Check "Left edge with the node", least, -3
+	Check "Right edge with the node", most, -1
+
+	; Files that are not models.
+	CheckFalse "A file that ends in the middle gives nothing", LoadMesh("models/fbx_bad.fbx") <> 0
+
+	; Z up: the node at z = 3 of the file is at y = 3 here, and its triangle stands up along y (the turn can be in the node or in the vertices).
+	Local zup:Int32 = LoadAnimMesh("models/fbx_zup.fbx")
+	Local up:Int32 = FindChild(zup, "up")
+	CheckTrue "LoadAnimMesh of a file with z up", up <> 0
+	Check "Up is y", EntityY(up), 3, 0.001
+	Check "Not along z", EntityZ(up), 0, 0.001
+	s = GetSurface(up, 1)
+	most = -1000
+	For v = 0 To CountVertices(s) - 1
+		TFormPoint VertexX(s, v), VertexY(s, v), VertexZ(s, v), up, 0
+		If TFormedY() > most Then most = TFormedY()
+	Next
+	Check "The triangle stands up", most, 4, 0.001
+
+	; A skinned strip with two bones, a node that turns, a light and a camera.
+	Local rig:Int32 = LoadAnimMesh("models/fbx_rig.fbx")
+	CheckTrue "LoadAnimMesh of a rig", rig <> 0
+	Local skin:Int32 = FindChild(rig, "skin")
+	Local bone:Int32 = FindChild(rig, "bone_b")
+	Local spinner:Int32 = FindChild(rig, "spinner")
+	Local tip:Int32 = FindChild(spinner, "tip")
+	CheckTrue "The nodes are there", skin <> 0 And bone <> 0 And spinner <> 0 And tip <> 0
+	Check "One second is 60 frames", AnimLength(rig), 60, 0.01
+	Local sf:Int32 = GetSurface(skin, 1)
+	; The file has no normals and says nothing about smoothing, so each face gets its own: the two faces do not share vertices.
+	Check "Strip vertices", CountVertices(sf), 8
+
+	; Halfway the second bone is at x = 0.75 (-0.75 here): the vertices at y = 2 follow it all the way, those at y = 1 halfway, those at y = 0 stay.
+	SetAnimTime rig, 0
+	Local rest:Int32 = CreateBank(CountVertices(sf) * 8)
+	For v = 0 To CountVertices(sf) - 1
+		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, 0
+		PokeFloat rest, v * 8, TFormedX()
+		PokeFloat rest, v * 8 + 4, TFormedY()
+	Next
+	SetAnimTime rig, 30
+	Check "Bone moved", EntityX(bone), -0.75, 0.01
+	Local wrong:Int32 = 0
+	Local share:Float32
+	For v = 0 To CountVertices(sf) - 1
+		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, 0
+		share = PeekFloat(rest, v * 8 + 4) / 2
+		If Abs(TFormedX() - (PeekFloat(rest, v * 8) - 0.75 * share)) > 0.01 Then wrong = wrong + 1
+	Next
+	Check "The vertices follow the bones by their weights", wrong, 0
+	FreeBank rest
+
+	; The node that turns: 90 degrees about y take the tip from z to x (-x here).
+	SetAnimTime rig, 60
+	Check "Yaw of the turned node", EntityYaw(spinner), 90, 0.01
+	Check "Tip x", EntityX(tip, True), -1, 0.01
+	Check "Tip z", EntityZ(tip, True), 0, 0.01
+
+	; A light that is not turned shines down, as the lights of FBX do, and a camera that is not turned looks along x of the file (-x here).
+	Local lamp:Int32 = FindChild(rig, "lamp_light")
+	CheckTrue "The light is there", lamp <> 0
+	TFormVector 0, 0, 1, lamp, 0
+	Check "The light shines down", TFormedY(), -1, 0.001
+	Local eye:Int32 = FindChild(rig, "eye_camera")
+	CheckTrue "The camera is there", eye <> 0
+	TFormVector 0, 0, 1, eye, 0
+	Check "The camera looks along -x", TFormedX(), -1, 0.001
+
+	; Without animation, the whole thing as it looks at the start.
+	Local still:Int32 = LoadMesh("models/fbx_rig.fbx")
+	CheckTrue "LoadMesh of a skinned model", still <> 0
+	Check "The strip is one surface", CountSurfaces(still), 1
+
+	; Files that end anywhere, and bytes that are wrong, never crash: the model is found or LoadMesh gives 0.
+	Local source:Int32 = ReadFile("models/fbx_quad_bin.fbx")
+	Local total:Int32 = FileSize("models/fbx_quad_bin.fbx")
+	Local cut:Int32
+	Local damaged:Int32
+	Local i:Int32
+	Local m:Int32
+	Local b:Int32
+	For cut = 27 To total - 1 Step 19
+		SeekFile source, 0
+		damaged = WriteFile("models/suite_fbx_cut.fbx")
+		For i = 0 To total - 1
+			b = ReadByte(source)
+			If i = cut Then b = (b + 77) And 255
+			WriteByte damaged, b
+		Next
+		CloseFile damaged
+		m = LoadMesh("models/suite_fbx_cut.fbx")
+		If m <> 0 Then FreeEntity m
+	Next
+	CloseFile source
+	DeleteFile "models/suite_fbx_cut.fbx"
+	CheckTrue "Damaged files were survived", True
+	EndGraphics
+End Function
+
 ; --- gltf ---
 ; Loading glTF 2.0 models (.gltf and .glb) with LoadMesh and LoadAnimMesh, and their pictures with LoadTexture and LoadImage: meshes, materials,
 ; the hierarchy, skins and animations. models/ has the models, which tools/generate_gltf_fixtures.py writes. glTF is right-handed, so x is mirrored here.
@@ -5829,6 +5979,7 @@ Test_entity_children()
 Test_entity_matrix_cache()
 Test_entity_parent_global()
 Test_entity_quaternion()
+Test_fbx()
 Test_gltf()
 Test_large_mesh_build()
 Test_lazy_bones()

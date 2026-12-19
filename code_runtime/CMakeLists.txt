@@ -184,6 +184,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/model_3ds.cpp"
 	"source/model_x.cpp"
 	"source/model_gltf.cpp"
+	"source/model_fbx.cpp"
+	"source/model_fbx_ufbx.c"
 	"source/gltf.hpp"
 	"source/model_internal.hpp"
 	"source/animation_internal.hpp"
@@ -264,6 +266,7 @@ blitzrt_include_directories(SYSTEM PRIVATE
 	"${PROJECT_SOURCE_DIR}/third_party/stb"
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
+	"${PROJECT_SOURCE_DIR}/third_party/ufbx"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
 	"${PROJECT_SOURCE_DIR}/third_party/volk"
 )

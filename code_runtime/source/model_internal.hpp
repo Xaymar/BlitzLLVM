@@ -190,4 +190,8 @@ namespace bb::models {
 	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix);
 	/** Reads the glTF 2.0 model (.gltf as JSON or .glb as binary) in the data into the model. The path is the file that it came from, which names the buffers and pictures next to it. False if it is not one. */
 	bool read_gltf(const char* path, const uint8_t* data, size_t size, model& m);
+	/** Reads the Autodesk FBX model (binary or text) in the data into the model. False if it is not one. */
+	bool read_fbx(const uint8_t* data, size_t size, model& m);
+	/** Whether the data starts like an FBX file. */
+	bool looks_like_fbx(const uint8_t* data, size_t size);
 } // namespace bb::models

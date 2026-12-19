@@ -197,11 +197,11 @@ namespace {
 		return (got > 20) && (at < got) && (data[at] == '{');
 	}
 
-	// Whether the bytes start like a model that is parsed on another thread: .b3d, .3ds, .x and glTF, which are the ones that need nothing from
-	// the program's thread. Anything else (what is no model at all) is handled before LoadMesh returns.
+	// Whether the bytes start like a model that is parsed on another thread: .b3d, .3ds, .x, glTF and FBX, which are the ones that need nothing
+	// from the program's thread. Anything else (what is no model at all) is handled before LoadMesh returns.
 	bool model_recognized(const uint8_t* data, size_t got)
 	{
-		return ((got > 12) && !memcmp(data, "BB3D", 4)) || ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) || ((got > 16) && !memcmp(data, "xof ", 4)) || looks_like_gltf(data, got);
+		return ((got > 12) && !memcmp(data, "BB3D", 4)) || ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) || ((got > 16) && !memcmp(data, "xof ", 4)) || looks_like_gltf(data, got) || looks_like_fbx(data, got);
 	}
 
 	// Parses the bytes of a model. Only reads its input and fills m, so it can run on a loader thread.
@@ -278,6 +278,8 @@ namespace {
 			ok = read_x(data, got, m, turned ? &matrix : nullptr);
 		} else if (looks_like_gltf(data, got)) {
 			ok = read_gltf(path, data, got, m);
+		} else if (looks_like_fbx(data, got)) {
+			ok = read_fbx(data, got, m);
 		}
 
 		// Textures are found next to the model.
