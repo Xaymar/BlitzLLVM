@@ -6,7 +6,7 @@
 Builds benchmarks/shadow_camera.bb with blitzcc and runs it once for each mode asked for: what a light camera that draws a shadow map
 into a texture before the world costs, by the kind of texture it draws into.
 
-    python3 benchmarks/shadow_camera.py [--modes 0,1,2,3] [--shadow 2048] [--cubes 32] [common options, see --help]
+    python3 benchmarks/shadow_camera.py [--modes 0,1,2,3,4] [--shadow 2048] [--cubes 32] [common options, see --help]
 
 Modes: 0 no light camera, 1 RGBA8 target, 2 RGBA8 target that is masked and mip mapped (flags 4 and 8), 3 R32F target with a custom
 shader that writes the depth. Without a display the program runs under xvfb-run (llvmpipe): the times are then only a smoke test.
@@ -17,7 +17,7 @@ import benchutil
 def main():
     runner = benchutil.Runner("shadow_camera", __doc__, frames=600)
     p = runner.parser
-    p.add_argument("--modes", default="0,1,2,3", help="modes to run, one run each (default %(default)s)")
+    p.add_argument("--modes", default="0,1,2,3,4", help="modes to run, one run each (default %(default)s)")
     p.add_argument("--shadow", type=int, default=2048, help="width and height of the shadow map (default %(default)s)")
     p.add_argument("--cubes", type=int, default=32, help="objects along each side of the field (default %(default)s)")
     args = runner.parse()
