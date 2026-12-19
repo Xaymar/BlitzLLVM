@@ -15,7 +15,7 @@
 
 #include "graphics_internal.hpp"
 #include "kernels/kernels.h"
-#include "memory.h"
+#include "core/memory.h"
 
 extern "C" int32_t bb_is_debug(void);
 

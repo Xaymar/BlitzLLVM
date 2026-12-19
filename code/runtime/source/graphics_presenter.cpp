@@ -34,9 +34,9 @@
 // and it paces itself to the display outside of any lock: with vkWaitForPresentKHR where the driver has it, otherwise with a
 // timer at the refresh rate of the display the window is on.
 
-#include "affinity.h"
+#include "core/affinity.h"
 #include "graphics_internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 
 #include <mutex>
 

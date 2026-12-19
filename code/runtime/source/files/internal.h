@@ -14,7 +14,7 @@
 // What the parts of the file code share: the includes, converting paths and the small helpers.
 #pragma once
 #include <errno.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,7 +33,7 @@
 
 #include "files/streams.h"
 
-#include "runtime_internal.h"
+#include "core/internal.h"
 
 extern const char* bb_str_from_i64(int64_t v);
 

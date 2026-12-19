@@ -25,9 +25,9 @@
 // texture coordinates of .obj go up from the bottom of the picture, those of Blitz3D down from the top.
 
 #include "models/internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 #include "files/path.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 
 #include <algorithm>
 #include <math.h>

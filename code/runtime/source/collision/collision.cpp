@@ -24,7 +24,7 @@
 //
 // Picking: finds what is along a line or a ray, for entities that have a pick mode.
 
-#include "profile.hpp"
+#include "core/profile.hpp"
 #include <algorithm>
 #include <math.h>
 #include <stdint.h>
@@ -33,7 +33,7 @@
 #include <string.h>
 
 #include "collision/internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include "scene_internal.hpp"
 
 extern "C" {

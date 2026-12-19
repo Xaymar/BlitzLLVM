@@ -14,7 +14,7 @@
 // Terrains.
 
 #include "scene_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 using namespace bb;
 using namespace bb::scene;

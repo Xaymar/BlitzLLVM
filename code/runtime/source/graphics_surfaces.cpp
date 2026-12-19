@@ -17,8 +17,8 @@
 // device made before there is a window of Graphics, or without one (ensure_device, see BLITZLLVM_TEST_LAZY_DEVICE).
 
 #include "graphics_internal.hpp"
-#include "environment.h"
-#include "memory.h"
+#include "core/environment.h"
+#include "core/memory.h"
 #include "text/cp1252.h"
 
 using namespace bb::gfx;

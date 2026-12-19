@@ -13,12 +13,12 @@
 
 // Command buffers and the list of operations that 2D drawing and 3D scenes are recorded into.
 
-#include "affinity.h"
+#include "core/affinity.h"
 #include "graphics_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <utility>
-#include "environment.h"
+#include "core/environment.h"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;

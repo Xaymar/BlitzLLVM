@@ -18,7 +18,7 @@
 // cache lines of their own (64 bytes), so threads that use neighbouring slots do not share a line.
 //
 // Unlike the original, a thread that has to wait (pop on an empty queue, push on a full one) spins only briefly and then sleeps on
-// its slot's turn (wait_address.hpp). It marks the turn with the top bit first, and the thread that changes the turn only makes the
+// its slot's turn (core/wait_address.hpp). It marks the turn with the top bit first, and the thread that changes the turn only makes the
 // system call to wake it when that bit is set, so a queue that keeps up never calls the system.
 //
 // On syncbench (benchmarks/sync) on a Ryzen 9 7940HS this did 34 to 44 million items per second with several producers and
@@ -32,7 +32,7 @@
 #include <new>
 #include <utility>
 
-#include "wait_address.hpp"
+#include "core/wait_address.hpp"
 
 #if defined(__x86_64__) || defined(__i386__)
 #define BB_MPMC_PAUSE() __builtin_ia32_pause()

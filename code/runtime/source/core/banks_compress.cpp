@@ -30,8 +30,8 @@
 // each byte, LZ4 at most 255, zstd at most 32768, brotli practically any amount) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
 // anything, so a broken or hostile stream gives 0 instead of a bank, and never writes outside the bank it fills.
 
-#include "runtime_internal.h"
-#include "memory.h"
+#include "core/internal.h"
+#include "core/memory.h"
 
 #include <zlib-ng.h>
 #include <zstd.h>

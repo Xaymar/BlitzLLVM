@@ -27,8 +27,8 @@
 #include "window_thread.hpp"
 #include "rhi_backend.hpp"
 #include "scene.hpp"
-#include "memory.h"
-#include "environment.h"
+#include "core/memory.h"
+#include "core/environment.h"
 #include "shader_text.hpp"
 
 #define GL_GLEXT_PROTOTYPES 1

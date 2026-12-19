@@ -14,10 +14,10 @@
 // Directories, copying and deleting, and what is in the file system.
 
 #include "files/internal.h"
-#include "memory.h"
+#include "core/memory.h"
 #include "system_names.h"
 #include "text/cp1252.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 
 #if !defined(_WIN32)
 #include <sys/stat.h>
@@ -43,7 +43,7 @@ int32_t bb_file_size(const char* path)
 	return result;
 }
 
-// Copies through memory mappings (see mapped_file.h): a large file goes from the system's file cache into the new file's pages in one
+// Copies through memory mappings (see core/mapped_file.h): a large file goes from the system's file cache into the new file's pages in one
 // copy, instead of 8 KiB reads and writes. The size of the new file is the size of the old one, so it is known before writing.
 void bb_copy_file(const char* from, const char* to)
 {

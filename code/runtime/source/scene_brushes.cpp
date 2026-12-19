@@ -15,7 +15,7 @@
 
 #include "scene_internal.hpp"
 #include "offscreen_hold.hpp"
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include <unordered_map>
 #include <vector>
 

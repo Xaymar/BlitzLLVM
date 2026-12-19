@@ -10,7 +10,7 @@
 
 // Half precision floats (1 sign bit, 5 exponent bits, 10 mantissa bits), done with integer math so that no CPU feature (F16C) is
 // needed. They give the same bits as the F16C instructions and the compiler's _Float16 (round to nearest even), and a NaN stays a NaN
-// with the top of its payload. C and C++ share them: half.c (the conversions the compiler emits) and the pixel and HDR code.
+// with the top of its payload. C and C++ share them: core/half.c (the conversions the compiler emits) and the pixel and HDR code.
 
 #ifndef BB_HALF_H
 #define BB_HALF_H

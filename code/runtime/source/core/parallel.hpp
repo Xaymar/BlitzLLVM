@@ -24,8 +24,8 @@
 #include <mutex>
 #include <thread>
 
-#include "affinity.h"
-#include "wait_address.hpp"
+#include "core/affinity.h"
+#include "core/wait_address.hpp"
 
 namespace bb {
 	class work_pool {

@@ -29,8 +29,8 @@ foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	init_project(${_TARGET})
 endforeach()
 set(BLITZRT_TEST_HOOK_SOURCES
-	"source/environment.c"
-	"source/mapped_file.c"
+	"source/core/environment.c"
+	"source/core/mapped_file.c"
 	"source/process.c"
 	"source/graphics_hdr.cpp"
 	"source/graphics_gamma.cpp"
@@ -44,11 +44,11 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/graphics_streaming.cpp"
 	"source/collision/physics.cpp"
 	"source/collision/pick_physics.cpp"
-	"source/cpu.c"
+	"source/core/cpu.c"
 	"source/window_thread.cpp"
 	"source/network/multiplayer.c"
 	"source/text/cp1252.c"
-	"source/affinity.c"
+	"source/core/affinity.c"
 	"source/system.cpp"
 	"source/gui/dialogs.cpp"
 )
@@ -74,7 +74,7 @@ function(blitzrt_include_directories)
 	endforeach()
 endfunction()
 
-# The allocator (memory.cpp) always replaces operator new/delete. On Linux with glibc it also replaces malloc and free (memory_interpose.c),
+# The allocator (core/memory.cpp) always replaces operator new/delete. On Linux with glibc it also replaces malloc and free (core/memory_interpose.c),
 # which puts the libraries a program loads on it too; elsewhere SDL is pointed at it with SDL_SetMemoryFunctions. The runtime's own sources call
 # bb_malloc, bb_free and so on directly.
 include(CheckSymbolExists)
@@ -87,31 +87,31 @@ option(BLITZ_REPLACE_MALLOC "Replace malloc and free of programs with the runtim
 option(BLITZ_CUSTOM_ALLOCATOR "Use the runtime's own allocator at all (OFF is for comparing it with the system's)" ON)
 
 target_sources(blitzrt_objects PRIVATE
-	"source/memory.h"
-	"source/environment.h"
-	"source/runtime.c"
-	"source/affinity.h"
-	"source/runtime_objects.c"
-	"source/handles.c"
-	"source/handles.h"
+	"source/core/memory.h"
+	"source/core/environment.h"
+	"source/core/runtime.c"
+	"source/core/affinity.h"
+	"source/core/objects.c"
+	"source/core/handles.c"
+	"source/core/handles.h"
 	"source/recompiler/blitz32.c"
 	"source/recompiler/blitz32.h"
-	"source/runtime_strings.c"
-	"source/runtime_system.c"
+	"source/core/strings.c"
+	"source/core/runtime_system.c"
 	"source/timers.c"
-	"source/random_generators.c"
+	"source/core/random_generators.c"
 	"source/text/cp1252.h"
 	"source/text/unicode.c"
-	"source/runtime_internal.h"
-	"source/handle_check.h"
+	"source/core/internal.h"
+	"source/core/handle_check.h"
 	"source/files/files.c"
-	"source/mapped_file.h"
+	"source/core/mapped_file.h"
 	"source/files/filesystem.c"
 	"source/system_names.h"
 	"source/system_names.c"
-	"source/banks.c"
-	"source/banks_compress.cpp"
-	"source/cpu.h"
+	"source/core/banks.c"
+	"source/core/banks_compress.cpp"
+	"source/core/cpu.h"
 	"source/kernels/kernels.c"
 	"source/kernels/kernels.h"
 	"source/kernels/kernels.hpp"
@@ -120,8 +120,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/kernels/mesh_geometry.hpp"
 	"source/kernels/vertex_neon.hpp"
 	"source/kernels/vertex_x86.hpp"
-	"source/half.h"
-	"source/half.c"
+	"source/core/half.h"
+	"source/core/half.c"
 	"source/userlib.c"
 	"source/files/internal.h"
 	"source/events.cpp"
@@ -165,7 +165,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics_displays.cpp"
 	"source/input/joystick.cpp"
 	"source/input/devices.cpp"
-	"source/profile.cpp"
+	"source/core/profile.cpp"
 	"source/graphics_clipboard.cpp"
 	"source/scene_entities.cpp"
 	"source/scene_math.cpp"
@@ -250,12 +250,12 @@ endif()
 # out when it is unknown, such as for a source archive without git.
 set_source_files_properties("source/process.c" PROPERTIES COMPILE_DEFINITIONS
 	"BLITZLLVM_VERSION=\"${CMAKE_PROJECT_VERSION}\";BLITZLLVM_COMMIT=\"${BlitzLLVM_COMMIT_DETECTED}\"")
-target_sources(blitzrt_objects PRIVATE "source/memory.cpp")
+target_sources(blitzrt_objects PRIVATE "source/core/memory.cpp")
 if(NOT BLITZ_CUSTOM_ALLOCATOR)
 	# The functions exist (the sources of programs call them) but only pass on to the system; new and delete are not replaced.
 	blitzrt_compile_definitions(PRIVATE BB_ALLOC_PASSTHROUGH)
 elseif(BLITZ_REPLACE_MALLOC)
-	target_sources(blitzrt_objects PRIVATE "source/memory_interpose.c")
+	target_sources(blitzrt_objects PRIVATE "source/core/memory_interpose.c")
 	blitzrt_compile_definitions(PRIVATE BB_INTERPOSE_MALLOC)
 endif()
 blitzrt_include_directories(PRIVATE

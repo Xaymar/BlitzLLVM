@@ -24,8 +24,8 @@ uint32_t bb_unicode_lower(uint32_t codepoint)
 ////////////////////////////////////////////////////////////////////////////////
 // NormalizeString and FoldCase
 ////////////////////////////////////////////////////////////////////////////////
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 #include <ctype.h>
 #include <stdio.h>

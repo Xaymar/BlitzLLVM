@@ -8,7 +8,7 @@
 // program, with positions inside of the canvas.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include "gui/internal.hpp"
 #include "text/cp1252.h"

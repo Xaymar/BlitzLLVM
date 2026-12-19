@@ -9,7 +9,7 @@
 // file has them. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 #include "text/cp1252.h"
 
 #define STBTT_assert(x) ((void)0)

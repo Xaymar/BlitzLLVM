@@ -14,11 +14,11 @@
 // The window, the buffers, Flip, and information about the graphics.
 
 #include "graphics_internal.hpp"
-#include "cpu.h"
-#include "memory.h"
+#include "core/cpu.h"
+#include "core/memory.h"
 #include "codecs/save.hpp"
-#include "environment.h"
-#include "runtime_internal.h"
+#include "core/environment.h"
+#include "core/internal.h"
 #include "text/cp1252.h"
 #include <atomic>
 
@@ -228,7 +228,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	g.height   = uint32_t(height);
 	g.created  = true;
 	g.target   = back_buffer;
-	// From now on Print, Write and Input show their text in the window (see runtime_internal.h).
+	// From now on Print, Write and Input show their text in the window (see core/internal.h).
 	bb_screen_print_hook = bb_screen_print;
 	bb_screen_input_hook = bb_screen_input;
 	if (g.headless) {
@@ -570,7 +570,7 @@ void bb_app_title(const char* title, const char* close_prompt)
 	}
 }
 
-// A program compiled with --profile (or -d) turns the timers of profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
+// A program compiled with --profile (or -d) turns the timers of core/profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
 extern "C" void bb_set_profile(int32_t profile)
 {
 	bb::profile_compiled = ((profile & 1) != 0);

@@ -19,9 +19,9 @@
 // Strings are NUL-terminated UTF-8, where NULL is the empty string. Strings are immutable and currently never freed.
 
 #include <ctype.h>
-#include "memory.h"
-#include "environment.h"
-#include "affinity.h"
+#include "core/memory.h"
+#include "core/environment.h"
+#include "core/affinity.h"
 #include <math.h>
 #include <signal.h>
 #include <stdint.h>
@@ -42,8 +42,8 @@ __declspec(dllimport) void __stdcall DebugBreak(void);
 #include <unistd.h>
 #endif
 
-#include "runtime_internal.h"
-#include "handle_check.h"
+#include "core/internal.h"
+#include "core/handle_check.h"
 
 const char* bb_s(const char* s)
 {

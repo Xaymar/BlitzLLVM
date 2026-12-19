@@ -13,10 +13,10 @@
 // Windows-1252 to and from UTF-8 (see text/cp1252.h).
 
 #include "text/cp1252.h"
-#include "environment.h"
+#include "core/environment.h"
 #include "kernels/kernels.h"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 #include <stdio.h>
 #include <string.h>

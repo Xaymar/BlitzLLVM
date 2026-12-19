@@ -28,7 +28,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "memory.h"
+#include "core/memory.h"
 #include "sound_effects.h"
 
 extern void* bb_malloc_or_fail(size_t size);

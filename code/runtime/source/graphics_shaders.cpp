@@ -17,9 +17,9 @@
 // shader are still one call.
 
 #include "graphics_internal.hpp"
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "files/path.h"
-#include "runtime_internal.h"
+#include "core/internal.h"
 #include "system_names.h"
 
 #include <cstring>

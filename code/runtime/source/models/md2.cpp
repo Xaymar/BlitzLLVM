@@ -24,7 +24,7 @@
 
 #include <unordered_map>
 #include "files/path.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -400,7 +400,7 @@ namespace {
 		unsigned short vertex, texture_coordinate;
 	};
 
-	// The file is read where it is mapped (see mapped_file.h); the parts are copied out, as the file need not keep them aligned.
+	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
 	bool read_at(bb_mapped_file_scope const& f, long offset, void* into, size_t size)
 	{
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {

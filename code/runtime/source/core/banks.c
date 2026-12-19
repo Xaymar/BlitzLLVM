@@ -14,7 +14,7 @@
 // Banks: blocks of memory that programs read and write like files.
 
 #include "files/internal.h"
-#include "memory.h"
+#include "core/memory.h"
 #include "system_names.h"
 #include "text/cp1252.h"
 

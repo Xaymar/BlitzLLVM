@@ -12,9 +12,9 @@
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE // fallocate
 #endif
-#include "mapped_file.h"
-#include "environment.h"
-#include "memory.h"
+#include "core/mapped_file.h"
+#include "core/environment.h"
+#include "core/memory.h"
 #include "system_names.h"
 
 #include <string.h>

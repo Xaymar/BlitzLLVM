@@ -131,7 +131,7 @@ means the recompiler and this mode can't drift apart.
 The special file names `std:in`, `std:out` and `std:err` of `ReadFile`, `WriteFile` and `OpenFile` are turned off with
 a define on the compile command of the runtime (Xaymar, 4 and 5 Dec 2026): `blitzcc` builds the runtime with
 `-DBLITZLLVM_COMPATIBILITY` for a program in compatibility mode, and the name check (`bb_std_name` in
-`runtime_system.c`, a `runtime/inline` source) knows no such names with it. How the runtime is built
+`core/runtime_system.c`, a `runtime/inline` source) knows no such names with it. How the runtime is built
 ([#1001](https://github.com/Xaymar/BlitzLLVM/pull/1001)):
 
 * **cached** (`--runtime-lto cached`, the default): the define is one of the flags of the cache, so compatibility mode

@@ -5,10 +5,10 @@
 
 // Tree views and the nodes in them. A tree view has a root node that is not shown and that all other nodes are in.
 
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "gui/internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 namespace bb::gui {
 	static node* need_node(int handle, const char* what)

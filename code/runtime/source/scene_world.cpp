@@ -14,8 +14,8 @@
 // The tree that entities are in, what kind of entity something is, and the world as a whole.
 
 #include "scene_internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 using namespace bb;
 using namespace bb::scene;

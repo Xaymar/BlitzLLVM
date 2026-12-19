@@ -24,9 +24,9 @@
 
 #include "models/gltf.hpp"
 #include "models/internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 #include "files/path.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 #include "text/cp1252.h"
 
 #define CGLTF_IMPLEMENTATION
@@ -55,7 +55,7 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	// Reading the file with cgltf
 	////////////////////////////////////////////////////////////////////////////
-	// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see mapped_file.h). cgltf only gives the
+	// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see core/mapped_file.h). cgltf only gives the
 	// bytes back to release_file, and not always with the size of the file, so what each one is is kept here. Models are loaded on
 	// loader threads as well, hence the lock.
 	std::mutex                                     open_files_lock;

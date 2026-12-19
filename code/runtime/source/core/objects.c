@@ -14,7 +14,7 @@
 // Objects of Blitz types, handles, arrays and Data.
 
 #include <ctype.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -29,8 +29,8 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
-#include "runtime_internal.h"
-#include "handles.h"
+#include "core/internal.h"
+#include "core/handles.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Objects (Types)

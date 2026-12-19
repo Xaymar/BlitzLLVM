@@ -27,8 +27,8 @@
 // - The Present of a window that has a thread of its own (the presenter) is done by that thread, under the lock of the context.
 #include "rhi_backend.hpp"
 #include "scene.hpp"
-#include "memory.h"
-#include "environment.h"
+#include "core/memory.h"
+#include "core/environment.h"
 #include "shader_d3dcompile.hpp"
 #include "shader_text.hpp"
 

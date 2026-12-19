@@ -29,7 +29,7 @@
 
 #include "graphics_internal.hpp"
 #include "animation_internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 
 #include <map>
 #include <utility>

@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 // Kernels for loops that are hot in programs and that gain from instructions the generic target does not have. Each one has a scalar version
-// that is the specification and the same result on every CPU, and versions for the instruction sets that bb_cpu_has (cpu.h) reports. The
+// that is the specification and the same result on every CPU, and versions for the instruction sets that bb_cpu_has (core/cpu.h) reports. The
 // version is picked at the first call and can be lowered with BLITZLLVM_TEST_CPU, which is also how the tests reach every one of them.
 // Only integer work or work that rounds the same on every version (no fused multiply-add) belongs here, so results never depend on the CPU.
 

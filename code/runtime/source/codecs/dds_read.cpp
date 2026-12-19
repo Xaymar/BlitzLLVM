@@ -18,7 +18,7 @@
 
 #include "graphics_internal.hpp"
 #include "models/gltf.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <algorithm>
 #include "files/path.h"
@@ -975,7 +975,7 @@ namespace bb::gfx {
 
 	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out)
 	{
-		bb_mapped_file_scope bytes; // Mapped where it can be, see mapped_file.h.
+		bb_mapped_file_scope bytes; // Mapped where it can be, see core/mapped_file.h.
 		if (!bytes.open(bb_native_path(file))) {
 			return 0;
 		}

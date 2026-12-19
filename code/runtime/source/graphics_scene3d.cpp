@@ -14,8 +14,8 @@
 // Drawing of the 3D world: lights, meshes, cameras, and what is on the screen.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
-#include "parallel.hpp"
+#include "core/memory.h"
+#include "core/parallel.hpp"
 
 
 #include <algorithm>
@@ -30,7 +30,7 @@
 #include <set>
 #include <unordered_map>
 #include <vector>
-#include "environment.h"
+#include "core/environment.h"
 extern "C" int32_t bb_is_debug(void);
 
 using namespace bb::gfx;

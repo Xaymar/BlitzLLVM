@@ -13,7 +13,7 @@
 
 // Meshes and surfaces: making them, changing them and looking at them.
 
-#include "environment.h"
+#include "core/environment.h"
 #include "scene_internal.hpp"
 #include "animation_internal.hpp"
 #include "blend_shapes.hpp"

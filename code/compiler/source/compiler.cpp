@@ -1523,7 +1523,7 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 		return { intrinsic(it->second, "float", { args[0].repr }), type::FLOAT32 };
 	}
 
-	// Sin and Cos stay calls of bb_sin and bb_cos: the runtime has its own version without the C library (runtime_system.c), which the
+	// Sin and Cos stay calls of bb_sin and bb_cos: the runtime has its own version without the C library (core/runtime_system.c), which the
 	// optimizer inlines with the runtime built together with the program, and then works out once for a Sin and a Cos of the same angle.
 
 	// Peek and Poke on a bank: the table of banks is a global of the runtime, so the lookup and the range check are part of the

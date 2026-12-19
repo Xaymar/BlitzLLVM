@@ -14,7 +14,7 @@ A BlitzLLVM program is the program's IR plus the runtime, which is two kinds of 
 
 | Part | Lines | How it reaches the program |
 | --- | --- | --- |
-| The hot C parts: `runtime.c`, `runtime_objects.c`, `runtime_strings.c`, `runtime_system.c`, `banks.c` | ~2k | Shipped as source in `runtime/inline`, compiled by the user's clang together with the program (`-flto=thin`, [#104](https://github.com/Xaymar/BlitzLLVM/pull/104)) |
+| The hot C parts: `core/runtime.c`, `core/objects.c`, `core/strings.c`, `core/runtime_system.c`, `core/banks.c` | ~2k | Shipped as source in `runtime/inline`, compiled by the user's clang together with the program (`-flto=thin`, [#104](https://github.com/Xaymar/BlitzLLVM/pull/104)) |
 | Everything else, including the whole 3D scene, the renderers, 2D drawing, sound and the GUI | ~58k of C++ and ~6k of C | Prebuilt into `blitzrt.a` / `blitzrt.lib` and linked as machine code |
 
 The second row is where the per-vertex and per-entity commands live. A loop like this one, which is what the
@@ -228,7 +228,7 @@ itself (it writes to temporary files and renames them).
 
 Some runtime code must not go through LTO:
 
-* `memory_interpose.c` (glibc: replaces `malloc`/`free`) and the `operator new`/`delete` of `memory.cpp`: LTO
+* `core/memory_interpose.c` (glibc: replaces `malloc`/`free`) and the `operator new`/`delete` of `core/memory.cpp`: LTO
   treats calls to library functions specially and may optimize them or drop the definitions before the linker sees that
   they are needed. They are compiled to native objects in the cache (still with the user's clang), which also keeps
   them out of the program's imports.

@@ -5,7 +5,7 @@
 // Names for the system, see system_names.h.
 
 #include "system_names.h"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <stdlib.h>
 #include <string.h>

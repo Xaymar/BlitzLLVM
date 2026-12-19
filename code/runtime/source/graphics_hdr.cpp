@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include "graphics_internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

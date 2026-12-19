@@ -18,7 +18,7 @@
 #include <algorithm>
 #include "graphics_internal.hpp"
 #include "palette_search.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include <vector>
 
 using namespace bb::gfx;

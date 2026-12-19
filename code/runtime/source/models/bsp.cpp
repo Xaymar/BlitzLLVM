@@ -19,7 +19,7 @@
 #include "scene.hpp"
 #include "offscreen_hold.hpp"
 #include "scene_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -32,7 +32,7 @@
 #include <vector>
 #include "files/path.h"
 #include "system_names.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 
 extern "C" {
 __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
@@ -363,7 +363,7 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 	if (parent && !get_entity(parent)) {
 		bb_runtime_error("LoadBSP: the parent does not exist.");
 	}
-	bb_mapped_file_scope mapped; // The level is read where it is mapped, see mapped_file.h.
+	bb_mapped_file_scope mapped; // The level is read where it is mapped, see core/mapped_file.h.
 	if (!file || !mapped.open(bb_native_path(file))) {
 		return 0;
 	}

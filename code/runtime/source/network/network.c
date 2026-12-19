@@ -19,7 +19,7 @@
 // then be read from the stream.
 
 #include <stdint.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,9 +46,9 @@ typedef int bb_socket;
 #define bb_close_socket close
 #endif
 
-#include "environment.h"
+#include "core/environment.h"
 #include "files/streams.h"
-#include "runtime_internal.h"
+#include "core/internal.h"
 
 extern __attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);
 extern const char* bb_str_from_i64(int64_t v);

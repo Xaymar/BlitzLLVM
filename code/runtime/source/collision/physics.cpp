@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "collision/internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include "physics/library.hpp"
 #include "scene_internal.hpp"
 

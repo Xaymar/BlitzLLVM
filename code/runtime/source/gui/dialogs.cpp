@@ -10,10 +10,10 @@
 #include "graphics_internal.hpp"
 
 #include "gui/internal.hpp"
-#include "runtime_internal.h"
+#include "core/internal.h"
 #include "files/path.h"
 #include "text/cp1252.h"
-#include "environment.h"
+#include "core/environment.h"
 #include "math_int_vector.hpp"
 
 extern "C" {

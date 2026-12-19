@@ -16,7 +16,7 @@
 #pragma once
 #include "math_vector.hpp"
 #include "animation_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 namespace bb::models {
 	using blitzllvm::vector2;

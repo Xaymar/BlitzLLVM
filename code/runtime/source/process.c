@@ -14,7 +14,7 @@
 // The command line, environment and other things of the program and the system.
 
 #include "files/internal.h"
-#include "memory.h"
+#include "core/memory.h"
 #include "system_names.h"
 #include "text/cp1252.h"
 #if defined(_WIN32)

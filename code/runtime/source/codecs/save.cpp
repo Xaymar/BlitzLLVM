@@ -24,23 +24,23 @@
 #define STBIW_ZLIB_COMPRESS(data, length, out_length, level) bb::gfx::zlib_compress(data, length, out_length, level)
 // zlib_compress returns memory of bb_malloc, and stb_image_write frees it with STBIW_FREE. Where malloc and free are not replaced (everything
 // but glibc) the default free() would be handed a block that it never allocated, which corrupts the heap.
-#include "memory.h"
+#include "core/memory.h"
 #define STBIW_MALLOC(size)          bb_malloc(size)
 #define STBIW_REALLOC(ptr, size)    bb_realloc(ptr, size)
 #define STBIW_FREE(ptr)             bb_free(ptr)
 #include <stb_image_write.h>
 
 #include "graphics_internal.hpp"
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "files/path.h"
-#include "mapped_file.h"
+#include "core/mapped_file.h"
 
 #include <cctype>
 #include <cmath>
 #include <memory>
 #include <mutex>
 #include <set>
-#include "environment.h"
+#include "core/environment.h"
 
 namespace bb::gfx {
 
@@ -667,7 +667,7 @@ namespace bb::gfx {
 			error = "the picture could not be encoded";
 			return false;
 		}
-		// The encoded picture has its size now, so it is written through a mapping (see mapped_file.h).
+		// The encoded picture has its size now, so it is written through a mapping (see core/mapped_file.h).
 		if (!bb_write_whole_file(native_path.c_str(), out.data(), out.size())) {
 			error = "the file could not be written";
 			return false;

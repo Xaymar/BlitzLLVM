@@ -14,8 +14,8 @@
 // The console, math, random numbers, time and timers.
 
 #include <ctype.h>
-#include "handle_check.h"
-#include "memory.h"
+#include "core/handle_check.h"
+#include "core/memory.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,7 +32,7 @@ __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 #include <unistd.h>
 #endif
 
-#include "runtime_internal.h"
+#include "core/internal.h"
 #include "files/streams.h"
 #include "text/cp1252.h"
 

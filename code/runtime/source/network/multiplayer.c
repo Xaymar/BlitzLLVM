@@ -20,14 +20,14 @@
 // The port is 40500 (the tests pick others with BLITZLLVM_TEST_NETGAME_PORT).
 
 #include <stdint.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "files/streams.h"
-#include "runtime_internal.h"
-#include "environment.h"
+#include "core/internal.h"
+#include "core/environment.h"
 
 extern __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
 extern int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that the environment variables of BlitzLLVM follow one scheme (see the wiki page Environment-Variables):
 
-* the runtime reads them only through bb_env* (environment.c), with names that start with BLITZLLVM_;
+* the runtime reads them only through bb_env* (core/environment.c), with names that start with BLITZLLVM_;
 * every BLITZLLVM_ name that the runtime or the compiler reads is listed on the wiki page;
 * the runtime names BLITZLLVM_TEST_ variables only inside #if defined(BB_TEST_HOOKS), in sources that code/runtime/CMakeLists.txt
   lists in BLITZRT_TEST_HOOK_SOURCES, so that the hooks of the tests are only in the runtime of the tests (blitzrt_test).
@@ -38,7 +38,7 @@ for directory in ("code/runtime/source", "code/compiler/source", "code/tidy/sour
                     problems.append("%s: %s reads %s, which does not start with BLITZLLVM_" % (path, function, variable))
                 read_names.add(variable)
             elif variable.startswith("BLITZ_") or variable.startswith("BLITZLLVM_"):
-                if path != "code/runtime/source/environment.c" and not variable.startswith("BLITZLLVM_") or directory == "code/runtime/source":
+                if path != "code/runtime/source/core/environment.c" and not variable.startswith("BLITZLLVM_") or directory == "code/runtime/source":
                     problems.append("%s: reads %s with %s; use bb_env* so the switch rules apply" % (path, variable, function))
                 if variable.startswith("BLITZLLVM_"):
                     read_names.add(variable)

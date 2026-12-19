@@ -14,8 +14,8 @@
 // The clipboard.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 #include "text/cp1252.h"
 
 using namespace bb::gfx;

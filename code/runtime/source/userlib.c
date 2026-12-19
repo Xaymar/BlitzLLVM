@@ -16,8 +16,8 @@
 // Userlibs: the libraries that .decls files name are loaded when the program calls one of their functions, with LoadLibrary
 // or dlopen like the original does, and the functions are looked up with GetProcAddress or dlsym.
 
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 #include "system_names.h"
 #include <stdio.h>
 #include <stdlib.h>

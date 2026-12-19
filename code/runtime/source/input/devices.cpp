@@ -16,8 +16,8 @@
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 using namespace bb::gfx;
 

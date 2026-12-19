@@ -19,7 +19,7 @@
 
 #include "files/internal.h"
 #include "system_names.h"
-#include "memory.h"
+#include "core/memory.h"
 #include "text/cp1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////

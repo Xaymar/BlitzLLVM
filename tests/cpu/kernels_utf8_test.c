@@ -13,7 +13,7 @@
 // characters, where a character starts, and how much is ASCII, for text of every length around the blocks of 16 and 32 bytes, with
 // every byte sequence of up to two bytes and many of three and four at every place in a block.
 
-#include "cpu.h"
+#include "core/cpu.h"
 #include "kernels/kernels.h"
 #include <stdio.h>
 #include <stdlib.h>

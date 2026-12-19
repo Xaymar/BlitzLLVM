@@ -30,11 +30,11 @@
 #include <string.h>
 #include <time.h>
 
-#include "handle_check.h"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/handle_check.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
-uint64_t bb_microseconds(void); // runtime_system.c
+uint64_t bb_microseconds(void); // core/runtime_system.c
 
 #define BB_PCG_MULTIPLIER 6364136223846793005ull
 #define BB_PCG_INCREMENT 1442695040888963407ull
@@ -150,7 +150,7 @@ static uint32_t bb_mt_next(uint32_t* mt)
 	return y ^ (y >> 18u);
 }
 
-// The step of Rnd and Rand (bb_rng_unit in runtime_system.c), on a state of its own.
+// The step of Rnd and Rand (bb_rng_unit in core/runtime_system.c), on a state of its own.
 static float bb_blitz_unit(int32_t* state)
 {
 	int32_t x = 48271 * (*state % 44488) - 3399 * (*state / 44488);

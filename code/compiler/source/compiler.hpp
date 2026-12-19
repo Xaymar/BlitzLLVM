@@ -197,7 +197,7 @@ namespace blitz {
 			std::string pointer;
 			uint32_t    count;
 			std::string sname;
-			bool        handle = false; // A handle of a modern program, see handles.h of the runtime.
+			bool        handle = false; // A handle of a modern program, see core/handles.h of the runtime.
 		};
 		std::vector<object_local>                        _object_locals;      // Where objects are held that are let go when the function ends.
 		std::vector<std::pair<std::string, uint32_t>>    _string_locals;      // Where strings live that are freed when the function ends.

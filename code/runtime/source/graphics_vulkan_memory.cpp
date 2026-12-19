@@ -22,7 +22,7 @@
 // destroy_allocator), and the checks of its own use of Vulkan are for its developers.
 #define VMA_ASSERT(expr)
 #include "graphics_vulkan.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include "scene.hpp"
 #include <atomic>
 #include <mutex>

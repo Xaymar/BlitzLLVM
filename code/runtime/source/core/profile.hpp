@@ -84,7 +84,7 @@ namespace bb {
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "environment.h"
+#include "core/environment.h"
 
 namespace bb {
 	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.

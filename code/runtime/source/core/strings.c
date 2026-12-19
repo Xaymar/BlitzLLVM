@@ -30,8 +30,8 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #endif
 
 #include "kernels/kernels.h"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 #include "text/cp1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////

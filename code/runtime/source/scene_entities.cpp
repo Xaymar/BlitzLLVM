@@ -24,13 +24,13 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uns
 #else
 #include <sys/mman.h>
 #endif
-#include "memory.h"
+#include "core/memory.h"
 #include "animation_internal.hpp"
 #include "scene_internal.hpp"
 #include "blend_shapes.hpp"
-#include "runtime_internal.h"
-#include "handle_check.h"
-#include "environment.h"
+#include "core/internal.h"
+#include "core/handle_check.h"
+#include "core/environment.h"
 #include <cmath>
 
 using namespace bb;

@@ -14,7 +14,7 @@
 // The system around the program, as BlitzPlus has it: message boxes, other programs, and what the program has made.
 
 #include <errno.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,7 +48,7 @@
 
 extern "C" {
 #include "files/streams.h"
-#include "environment.h"
+#include "core/environment.h"
 #include "system_names.h"
 #include "text/cp1252.h"
 }
@@ -1223,7 +1223,7 @@ namespace {
 // file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
 // Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
 // while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
-// written, and every write goes out at once. Which name it is, bb_std_name decides (runtime_system.c, built with the
+// written, and every write goes out at once. Which name it is, bb_std_name decides (core/runtime_system.c, built with the
 // program, where compatibility mode turns the names off).
 int32_t bb_std_open(const char* path)
 {

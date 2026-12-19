@@ -11,7 +11,7 @@
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
-#include "affinity.h"
+#include "core/affinity.h"
 
 #include <stdint.h>
 
@@ -103,7 +103,7 @@ void bb_affinity_helper(unsigned index)
 #endif
 
 #if defined(BB_TEST_HOOKS)
-#include "environment.h"
+#include "core/environment.h"
 #endif
 
 unsigned bb_work_threads(unsigned cores)

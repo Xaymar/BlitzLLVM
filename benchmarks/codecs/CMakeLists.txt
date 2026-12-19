@@ -89,14 +89,14 @@ FetchContent_MakeAvailable(${_FETCH})
 add_library(codecbench_lz4 STATIC "${lz4_SOURCE_DIR}/lib/lz4.c" "${lz4_SOURCE_DIR}/lib/lz4hc.c")
 target_include_directories(codecbench_lz4 PUBLIC "${lz4_SOURCE_DIR}/lib")
 
-# codecbench.cpp includes a copy of banks_compress.cpp, so that the benchmark runs the very code that CompressBank runs. The copy sits in
+# codecbench.cpp includes a copy of core/banks_compress.cpp, so that the benchmark runs the very code that CompressBank runs. The copy sits in
 # the build folder, so that its includes of runtime headers find the stand-ins in stub/ and not the runtime's own headers.
-configure_file("${_ROOT}/code/runtime/source/banks_compress.cpp" "${CMAKE_CURRENT_BINARY_DIR}/banks/banks_compress.cpp" COPYONLY)
+configure_file("${_ROOT}/code/runtime/source/core/banks_compress.cpp" "${CMAKE_CURRENT_BINARY_DIR}/banks/banks_compress.cpp" COPYONLY)
 add_executable(codecbench codecbench.cpp)
 # liblzma keeps its headers private; LZMA_API_STATIC because it is linked statically.
 target_include_directories(codecbench PRIVATE stub "${CMAKE_CURRENT_BINARY_DIR}/banks" "${zstd_SOURCE_DIR}/lib" "${xz_SOURCE_DIR}/src/liblzma/api")
 target_compile_definitions(codecbench PRIVATE LZMA_API_STATIC)
-# banks_compress.cpp calls zlib-ng and zstd directly instead of loading their shared libraries like the runtime does.
+# core/banks_compress.cpp calls zlib-ng and zstd directly instead of loading their shared libraries like the runtime does.
 target_compile_definitions(codecbench PRIVATE BB_COMPRESS_LINKED)
 target_link_libraries(codecbench PRIVATE zlib-ng libzstd_static brotlienc brotlidec codecbench_lz4 libdeflate_static liblzma snappy)
 if(CODECBENCH_ISAL)

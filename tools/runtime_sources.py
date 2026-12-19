@@ -13,7 +13,7 @@
 # command are copied, those of the compiler and the system (the C and C++ libraries) are not, as every clang brings its own.
 #
 #   python3 tools/runtime_sources.py --compile-commands <build>/compile_commands.json --object-dir blitzrt_objects.dir blitzrt.dir --sources <code/runtime/source>
-#                                    --out <dir> [--native memory.cpp ...]
+#                                    --out <dir> [--native core/memory.cpp ...]
 #
 # The output folder gets source/ (the files of code/runtime/source), include/<n>-<name>/ (one for each other include folder) and manifest.txt.
 # Every line of the manifest is one entry, its fields separated by tabs, and one argument per field, so no flag is ever split or quoted:
@@ -183,7 +183,7 @@ def main():
 	parser.add_argument("--object-dir", required=True, nargs="+", help="the parts of the output path that mark the objects of the runtime, such as blitzrt_objects.dir blitzrt.dir")
 	parser.add_argument("--sources", required=True, help="code/runtime/source")
 	parser.add_argument("--out", required=True)
-	parser.add_argument("--native", nargs="*", default=[], help="file names that are compiled to machine code instead of bitcode")
+	parser.add_argument("--native", nargs="*", default=[], help="paths from --sources of the files that are compiled to machine code instead of bitcode")
 	parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
 	options = parser.parse_args()
 
@@ -268,7 +268,7 @@ def main():
 	native = set(options.native)
 	for _, _, source, _, flags, language in sorted(parsed, key=lambda p: p[2]):
 		relative = "source/" + os.path.relpath(source, sources_dir).replace("\\", "/")
-		lines.append("source\t%s\t%s\t%s" % (language, "native" if os.path.basename(source) in native else "lto", relative))
+		lines.append("source\t%s\t%s\t%s" % (language, "native" if relative[len("source/"):] in native else "lto", relative))
 		for flag in flags:
 			if flag not in common[language]:
 				lines.append("extra\t%s\t%s" % (relative, flag))

@@ -25,7 +25,7 @@
 // literals, numbers and what is made of ASCII strings, and never cleared.
 #define BB_STRING_ASCII 0x80000000u
 // Strings that are not ASCII and at least this long have their characters' places remembered (see bb_utf8_at in
-// runtime_strings.c); shorter ones are counted from the start, which is quicker than looking them up.
+// core/strings.c); shorter ones are counted from the start, which is quicker than looking them up.
 #define BB_UTF8_PLACE_MIN 64
 
 #ifdef __cplusplus

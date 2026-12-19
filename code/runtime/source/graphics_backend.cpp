@@ -16,7 +16,7 @@
 // have ends the program with a message.
 // The calls of the backends go through a table (rhi_backend.hpp); the functions at the end of this file call through it.
 #include "rhi_backend.hpp"
-#include "environment.h"
+#include "core/environment.h"
 
 namespace bb::rhi {
 	namespace {

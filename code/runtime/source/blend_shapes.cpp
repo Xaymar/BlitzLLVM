@@ -13,7 +13,7 @@
 // Blend shapes (morph targets, #1043): see blend_shapes.hpp for how they are kept.
 #include "blend_shapes.hpp"
 #include "animation_internal.hpp"
-#include "runtime_internal.h"
+#include "core/internal.h"
 #include "scene_internal.hpp"
 
 #include <algorithm>
