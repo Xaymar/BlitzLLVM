@@ -200,7 +200,7 @@ namespace bb::scene {
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 
 namespace bb {
-	/** The bodies of the physics simulation (physics_sim.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
+	/** The bodies of the physics simulation (physics/simulation.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
 	extern bool physics_bodies_exist;
 	void        physics_entity_destroyed(int handle);
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "collision/internal.hpp"
-#include "physics_library.hpp"
+#include "physics/library.hpp"
 #include "scene_internal.hpp"
 
 namespace bb::collision {

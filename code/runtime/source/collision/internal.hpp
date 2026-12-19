@@ -224,7 +224,7 @@ namespace bb::collision {
 	// handle: the entity, if it may be given to the physics library (collision/physics.cpp) to tell which of its triangles are near the line; 0 if not.
 	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, matrix4x4 const& tform, int method, int handle = 0);
 
-	// What the physics library takes of the meshes (physics_mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
+	// What the physics library takes of the meshes (physics/mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
 	// triangles that are not moved by bones, a number that changes when its triangles do, and the mesh of the library made from it, with the
 	// number of the first triangle of each surface in it.
 	bool     physics_mesh_usable(entity const& e, uint32_t min_triangles);
