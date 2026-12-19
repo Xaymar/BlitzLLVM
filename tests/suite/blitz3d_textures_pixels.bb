@@ -930,9 +930,9 @@ End Function
 ; loading makes on the CPU (coverage_chain): a picture of texels with every alpha and color is saved, loaded as a masked texture with
 ; mip maps (made on the CPU), and its first level (as loading left it, which fills the colors of see-through texels) is copied into a
 ; CreateTexture texture of the same flags (made on the GPU, when its level is read), as plain RGBA8, as sRGB (2048, where the GPU's
-; powers may round one step apart) and premultiplied (8192). Needs a window and a GPU.
-Function CompareLevels_masked_gpu_levels_pixels:Void(what:String, flags:Int32, tolerance:Int32)
-	Local size:Int32 = 32
+; powers may round one step apart) and premultiplied (8192). A texture of 256 by 256 has more texels than one group of the GPU works
+; on, so its counts are added up from many groups. Needs a window and a GPU.
+Function CompareLevels_masked_gpu_levels_pixels:Void(what:String, flags:Int32, tolerance:Int32, size:Int32)
 	Local source:Int32 = CreateTexture(size, size, 1 + 2)
 	SeedRnd 1290
 	Lock Buffer TextureBuffer(source)
@@ -960,7 +960,8 @@ Function CompareLevels_masked_gpu_levels_pixels:Void(what:String, flags:Int32, t
 	Local gpu:Int32 = CreateTexture(size, size, 1 + 2 + 4 + 8 + flags, 1, format)
 	CopyRect 0, 0, size, size, 0, 0, TextureBuffer(cpu), TextureBuffer(gpu)
 	Local level:Int32, worst:Int32 = 0
-	For level = 1 To 5
+	level = 1
+	While (size Shr level) > 0
 		Local w:Int32 = size Shr level
 		For y = 0 To w - 1
 			For x = 0 To w - 1
@@ -973,7 +974,8 @@ Function CompareLevels_masked_gpu_levels_pixels:Void(what:String, flags:Int32, t
 				Next
 			Next
 		Next
-	Next
+		level = level + 1
+	Wend
 	CheckTrue what + ": the levels made on the GPU are those made on loading (at most " + worst + " apart)", worst <= tolerance
 	FreeTexture source
 	FreeTexture cpu
@@ -987,9 +989,10 @@ Function Test_masked_gpu_levels_pixels:Void()
 		Return
 	EndIf
 	Graphics3D 160, 120, 32, 2
-	CompareLevels_masked_gpu_levels_pixels("RGBA8", 0, 0)
-	CompareLevels_masked_gpu_levels_pixels("sRGB", 2048, 1)
-	CompareLevels_masked_gpu_levels_pixels("Premultiplied", 8192, 0)
+	CompareLevels_masked_gpu_levels_pixels("RGBA8", 0, 0, 32)
+	CompareLevels_masked_gpu_levels_pixels("sRGB", 2048, 1, 32)
+	CompareLevels_masked_gpu_levels_pixels("Premultiplied", 8192, 0, 32)
+	CompareLevels_masked_gpu_levels_pixels("RGBA8, 256 by 256", 0, 0, 256)
 End Function
 
 ; --- masked_file_alpha_pixels ---
