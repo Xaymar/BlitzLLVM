@@ -9,8 +9,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME blitz-lsp)
 
 # blitz-format and blitz-tidy are programs; what they do is in these files, which the server uses as well. They go into libraries of
 # their own because they and the compiler have headers of the same name (keywords.hpp, config.hpp).
-set(_FORMAT "${PROJECT_SOURCE_DIR}/../code/format/source")
-set(_TIDY "${PROJECT_SOURCE_DIR}/../code/tidy/source")
+set(_FORMAT "${PROJECT_SOURCE_DIR}/../../code/format/source")
+set(_TIDY "${PROJECT_SOURCE_DIR}/../../code/tidy/source")
 add_library(lsp_format STATIC "source/bridge.hpp" "source/bridge_tools.cpp" "${_FORMAT}/format.cpp" "${_FORMAT}/options.cpp" "${_FORMAT}/split_if.cpp" "${_FORMAT}/array_suffix.cpp")
 init_project(lsp_format)
 target_include_directories(lsp_format PRIVATE "${PROJECT_SOURCE_DIR}/source" "${_FORMAT}")
@@ -40,8 +40,8 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 # them in <prefix>/include or share/blitzllvm/include, where the compiler installs them. In the build tree they are the install() component
 # build_lsp_include (cmake/build_install.cmake).
 include(build_install)
-file(GLOB_RECURSE _LSP_INCLUDE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../code_compiler/include/*")
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/../code_compiler/include/" DESTINATION include COMPONENT build_lsp_include EXCLUDE_FROM_ALL)
+file(GLOB_RECURSE _LSP_INCLUDE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../../code_compiler/include/*")
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/../../code_compiler/include/" DESTINATION include COMPONENT build_lsp_include EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_include COMPONENT build_lsp_include PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS ${_LSP_INCLUDE_FILES} COMMENT "Installing the include files next to blitz-lsp")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_include)
@@ -50,7 +50,7 @@ add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_include)
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
 	add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../tools/generate_lsp_help.py" --output "$<TARGET_FILE_DIR:${PROJECT_NAME}>/help.json")
+		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/generate_lsp_help.py" --output "$<TARGET_FILE_DIR:${PROJECT_NAME}>/help.json")
 	install(FILES "$<TARGET_FILE_DIR:${PROJECT_NAME}>/help.json" DESTINATION bin OPTIONAL)
 	install(FILES "$<TARGET_FILE_DIR:${PROJECT_NAME}>/help.json" DESTINATION share/blitzllvm COMPONENT system EXCLUDE_FROM_ALL OPTIONAL)
 endif()
