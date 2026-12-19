@@ -92,21 +92,27 @@ What it does depends on the type:
 #### Acquiring without stalling (proposal)
 
 Reading a texture back from the GPU waits until the GPU has finished drawing it and copied it down, which can cost a frame. Xaymar
-noted there is no asynchronous acquire yet (19 Dec). It can reuse the shape `Lock` already has:
+noted there is no asynchronous acquire yet (19 Dec).
+
+A first idea, `Try Acquire tex Read For 0 ... Else`, with the copy started on the first try and found on a later one, does not hold
+up (Xaymar, 19 Dec): if `tex` holds another texture by the next try, or the GPU drew into it since, it is unclear which texture and
+which moment the pixels belong to. The copy needs a name of its own, so the request becomes a handle:
 
 ```blitzbasic
-Try Acquire tex Read For 0     ; ready? then take it, else start the copy and go on
-	; pixels are here
+Local copy:PixelCopy = CopyPixels(tex)  ; starts the GPU-to-CPU copy of tex as it is now, returns at once
+...
+Try Acquire copy For 0                  ; done copying? (For 0 = do not wait)
+	r = ReadPixelFast(0, 0, copy)       ; the pixels of tex at the moment of CopyPixels
 Else
-	; not copied yet; the copy keeps running, try again next frame
-End Acquire                    ; or Release, though End reads better after Else
+	; still copying, try again next frame
+End Acquire
+FreePixelCopy copy
 ```
 
-- The first attempt that finds no fresh copy starts the GPU-to-CPU copy in the background and takes `Else` once `For ms` runs out.
-  A later attempt finds the copy done and enters the block without waiting.
-- `Write Only` never waits for the GPU (nothing is read back), so `For` changes nothing for it.
-- Without `For`, `Acquire` waits as it does today. As with `Lock`, `Try` is only sugar and `Else` needs `For`.
-- This is the same idea as the async texture loading (`TextureReady`), but without a second command to poll.
+- `copy` always means that one texture at that one moment. Changing `tex` afterwards, or drawing into it, does not touch it.
+- A `PixelCopy` is read only, so it can only be acquired for reading; writing back an old copy would undo what the GPU drew since.
+- Without `For`, `Acquire copy` waits for the copy to finish, like `Acquire tex Read` waits today.
+- Names (`PixelCopy`, `CopyPixels`) are placeholders.
 
 The pixel commands inside the block still take their buffer as they do today; `Acquire` does not change the current buffer.
 
@@ -160,4 +166,4 @@ are only words right after an acquired object and stay usable as command names.
 
 1. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
 2. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
-3. Async acquire as `[Try] Acquire tex Read For ms ... Else ... End Acquire` (above), or its own command pair.
+3. Async acquire through a copy handle (above): the names, and whether the pixel commands take the copy directly.
