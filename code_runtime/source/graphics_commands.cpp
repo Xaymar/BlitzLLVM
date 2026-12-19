@@ -573,7 +573,7 @@ namespace bb::gfx {
 	void transition(gpu_image& img, bb::rhi::image_state to)
 	{
 		if (img.layout != to) {
-			barrier(img.image, img.layout, to);
+			barrier(img.image, img.layout, to, bb::rhi::is_depth(img.format));
 			img.layout = to;
 		}
 	}
