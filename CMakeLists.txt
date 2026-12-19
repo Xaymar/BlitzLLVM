@@ -164,7 +164,7 @@ add_subdirectory("code/tools")
 add_subdirectory("code/format")
 add_subdirectory("code/tidy")
 add_subdirectory("code/lsp")
-add_subdirectory("code_recompiler")
+add_subdirectory("code/recompiler")
 
 # The HTML help (docs/Help.md): <prefix>/help in a plain install (the zips), <prefix>/share/doc/blitzllvm/help in the
 # packages. It is generated from the wiki text by tools/wiki/wiki.py (and never committed), which needs Python.
