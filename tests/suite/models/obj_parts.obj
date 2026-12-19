@@ -1,0 +1,39 @@
+# Parts, faces that are not convex, smoothing groups, negative numbers, colors for the vertices and lines (see blitz3d_scene.bb).
+# The second library does not exist, which is no error.
+mtllib obj_parts.mtl
+mtllib missing_library.mtl
+
+# A face with five corners and a notch at the second corner (1, 1): cut as a fan from its first corner it would cover the notch.
+g arrow
+usemtl red
+v 2 2 0 1 0 0
+v 1 1 0 0 1 0
+v 0 2 0 0 0 1
+v 0 0 0 1 1 1
+v 2 0 0 1 1 1
+s off
+f 1 2 3 4 5
+
+# Two faces that meet at a ridge along z and share their normals there (smoothing group 1), named back from the last position.
+g roof
+usemtl blue
+v -1 0 0
+v 0 1 0
+v 0 1 -1
+v -1 0 -1
+v 1 0 0
+v 1 0 -1
+s 1
+f -6 -5 -4 -3
+f -5 -2 -1 -4
+
+# The same ridge without smoothing: each face has vertices of its own.
+g sharp
+usemtl blue
+s off
+f -6 -5 -4 -3
+f -5 -2 -1 -4
+
+# Lines through three positions.
+g wire
+l 1 2 3

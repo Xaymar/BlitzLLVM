@@ -1,0 +1,14 @@
+# A square in the x/y plane whose front looks to +z, with coordinates for a picture, a normal and a material (see blitz3d_scene.bb).
+mtllib obj_quad.mtl
+o quad
+v -1 -1 0
+v 1 -1 0
+v 1 1 0
+v -1 1 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 0 1
+usemtl textured
+f 1/1/1 2/2/1 3/3/1 4/4/1

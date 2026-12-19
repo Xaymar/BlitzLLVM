@@ -3798,6 +3798,157 @@ Function Test_meshes:Void()
 	; There is no way to ask for the scale of an entity, so what that is can be seen from where its children end up.
 End Function
 
+; --- obj ---
+; Loading Wavefront models (.obj with the materials of their .mtl files) with LoadMesh and LoadAnimMesh: parts, faces with more corners,
+; smoothing groups, colors for the vertices, lines and materials. models/ has the models. .obj is right-handed, so x is mirrored here, and the
+; coordinates of its pictures start at the bottom.
+
+Function Test_obj:Void()
+	Section "blitz3d_obj"
+	Graphics3D 320, 240, 32, 2
+
+	; A square with a normal, coordinates and a picture: its four corners are cut into two triangles from the first corner.
+	Local quad:Entity = LoadAnimMesh("models/obj_quad.obj")
+	CheckTrue "LoadAnimMesh of an .obj", quad <> Null
+	Local part:Entity = FindChild(quad, "quad")
+	CheckTrue "The part is there with its name", part <> Null
+	Check "The part has a surface", CountSurfaces(part), 1
+	Local s:Int32 = GetSurface(part, 1)
+	Check "Four vertices", CountVertices(s), 4
+	Check "Two triangles", CountTriangles(s), 2
+	Check "Corner 0 x is mirrored", VertexX(s, 0), 1
+	Check "Corner 0 y", VertexY(s, 0), -1
+	; The vertices come in the order that the faces use them, and the corners of a face change places (see below): the file's corners 1, 3, 2, 4.
+	Check "Corner 1 x", VertexX(s, 1), -1
+	Check "Corner 1 y", VertexY(s, 1), 1
+	Check "Corner 2 y", VertexY(s, 2), -1
+	Check "Normal z", VertexNZ(s, 0), 1, 0.001
+	Check "Normal x", VertexNX(s, 0), 0, 0.001
+	Check "Corner 0 u", VertexU(s, 0), 0
+	Check "Corner 0 v starts at the top", VertexV(s, 0), 1
+	Check "Corner 1 v", VertexV(s, 1), 0
+	; The front of a face is where its corners go around the other way, so the second and third corner change places: the pixel test looks
+	; at which side can be seen.
+	Check "Triangle second", TriangleVertex(s, 0, 1), 1
+	Check "Triangle third", TriangleVertex(s, 0, 2), 2
+	Local brush:Int32 = GetSurfaceBrush(s)
+	CheckTrue "The material is a brush", brush <> 0
+	Local tex:Int32 = GetBrushTexture(brush)
+	CheckTrue "map_Kd is the texture", tex <> 0
+	Check "The picture is 2 wide", TextureWidth(tex), 2
+
+	; LoadMesh gives the same square as one mesh.
+	Local flat:MeshEntity = LoadMesh("models/obj_quad.obj")
+	CheckTrue "LoadMesh of an .obj", flat <> Null
+	Check "One surface", CountSurfaces(flat), 1
+	Check "The same vertices", CountVertices(GetSurface(flat, 1)), 4
+
+	; Parts, each a child of its own.
+	Local parts:Entity = LoadAnimMesh("models/obj_parts.obj")
+	CheckTrue "LoadAnimMesh of the parts", parts <> Null
+	Local arrow:Entity = FindChild(parts, "arrow")
+	Local roof:Entity = FindChild(parts, "roof")
+	Local sharp:Entity = FindChild(parts, "sharp")
+	Local wire:Entity = FindChild(parts, "wire")
+	CheckTrue "The parts are there", arrow <> Null And roof <> Null And sharp <> Null And wire <> Null
+
+	; Five corners with a notch: three triangles that cover the face (area 3) and not the notch (a fan from the first corner covers 5).
+	s = GetSurface(arrow, 1)
+	Check "Five vertices", CountVertices(s), 5
+	Check "Three triangles", CountTriangles(s), 3
+	Local area:Float32 = 0
+	Local t:Int32
+	Local a:Int32
+	Local b:Int32
+	Local c:Int32
+	For t = 0 To CountTriangles(s) - 1
+		a = TriangleVertex(s, t, 0)
+		b = TriangleVertex(s, t, 1)
+		c = TriangleVertex(s, t, 2)
+		area = area + Abs((VertexX(s, b) - VertexX(s, a)) * (VertexY(s, c) - VertexY(s, a)) - (VertexX(s, c) - VertexX(s, a)) * (VertexY(s, b) - VertexY(s, a))) / 2
+	Next
+	Check "The triangles cover the face", area, 3, 0.001
+	; A flat face without normals gets the normal of the face, which looks to +z.
+	Check "Made normal z", VertexNZ(s, 0), 1, 0.001
+	; The first vertex is the notch, which is green.
+	Check "Notch x", VertexX(s, 0), -1
+	Check "Vertex color red", VertexRed(s, 0), 0, 1
+	Check "Vertex color green", VertexGreen(s, 0), 255, 1
+	CheckTrue "The red material", GetSurfaceBrush(s) <> 0
+
+	; Smoothing group 1: the faces share the vertices of the ridge, whose normal is between those of the faces (which have y = 0.707).
+	s = GetSurface(roof, 1)
+	Check "Smooth faces share vertices", CountVertices(s), 6
+	Check "The second vertex is on the ridge", VertexY(s, 1), 1
+	CheckTrue "The ridge normal is between the faces", VertexNY(s, 1) > 0.9
+	; Without smoothing each face has its own vertices with the normal of the face.
+	s = GetSurface(sharp, 1)
+	Check "Sharp faces have their own vertices", CountVertices(s), 8
+	Check "A sharp normal", VertexNY(s, 1), 0.7071, 0.001
+
+	; "l" draws lines: three positions are two lines.
+	s = GetSurface(wire, 1)
+	Check "Two lines", CountLines(s), 2
+	Check "No triangles", CountTriangles(s), 0
+
+	; LoadMesh puts the parts into one mesh, a surface for each material that paints differently, and one for the lines.
+	Local merged:MeshEntity = LoadMesh("models/obj_parts.obj")
+	CheckTrue "LoadMesh of the parts", merged <> Null
+	Check "Red, blue and the lines", CountSurfaces(merged), 3
+
+	; Files that are not there or that are broken give nothing and never crash.
+	CheckFalse "A file that is not there gives nothing", LoadMesh("models/obj_missing.obj") <> Null
+	Local damaged:Int32 = WriteFile("suite_obj_bad.obj")
+	WriteLine damaged, "v 1 2"
+	WriteLine damaged, "f 1 2 3"
+	CloseFile damaged
+	CheckFalse "A broken file gives nothing", LoadMesh("suite_obj_bad.obj") <> Null
+	damaged = WriteFile("suite_obj_bad.obj")
+	WriteLine damaged, "v 0 0 0"
+	WriteLine damaged, "v 1 0 0"
+	WriteLine damaged, "f 1 2 3 -9 x/y/z"
+	CloseFile damaged
+	CheckFalse "Faces with positions that are not there give nothing", LoadMesh("suite_obj_bad.obj") <> Null
+	; Files that end anywhere, and bytes that are wrong, never crash.
+	Local source:Int32 = ReadFile("models/obj_parts.obj")
+	Local total:Int32 = FileSize("models/obj_parts.obj")
+	Local cut:Int32
+	Local i:Int32
+	Local m:Entity
+	Local value:Int32
+	For cut = 0 To total Step 13
+		SeekFile source, 0
+		damaged = WriteFile("models/suite_obj_cut.obj")
+		For i = 0 To total - 1
+			value = ReadByte(source)
+			If i < cut Then
+				WriteByte damaged, value
+			ElseIf i = cut Then
+				WriteByte damaged, (value + 77) And 255
+			EndIf
+		Next
+		CloseFile damaged
+		m = LoadMesh("models/suite_obj_cut.obj")
+		If m <> Null Then FreeEntity m
+		; The same with the rest of the file after the wrong byte.
+		SeekFile source, 0
+		damaged = WriteFile("models/suite_obj_cut.obj")
+		For i = 0 To total - 1
+			value = ReadByte(source)
+			If i = cut Then value = (value + 77) And 255
+			WriteByte damaged, value
+		Next
+		CloseFile damaged
+		m = LoadAnimMesh("models/suite_obj_cut.obj")
+		If m <> Null Then FreeEntity m
+	Next
+	CloseFile source
+	DeleteFile "models/suite_obj_cut.obj"
+	DeleteFile "suite_obj_bad.obj"
+	CheckTrue "Damaged files were survived", True
+	EndGraphics
+End Function
+
 ; --- physics ---
 ; The physics simulation: worlds, bodies of the standard shapes and of entities, material, velocities, forces and impulses, layers, the
 ; time step modes and the solver. Names: CreatePhysicsWorld FreePhysicsWorld PhysicsUpdate PhysicsGravity GetPhysicsGravityX
@@ -5992,6 +6143,7 @@ Test_lazy_skinning()
 Test_md2_pose()
 Test_mesh_size_changes()
 Test_meshes()
+Test_obj()
 Test_physics()
 Test_physics_constraints()
 Test_physics_queries()
