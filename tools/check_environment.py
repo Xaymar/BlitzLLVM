@@ -21,11 +21,15 @@ page = read("tools/wiki/pages/Environment-Variables.md")
 documented = set(re.findall(r"`(BLITZLLVM_[A-Z0-9_]+)(?:=[^`]*)?`", page))
 
 read_names = set()
+def sources(directory, endings):
+    """The files of a source folder and its subfolders (the runtime has one per area), by their path from the root."""
+    found = []
+    for folder, _, names in os.walk(os.path.join(root, directory)):
+        found += [os.path.relpath(os.path.join(folder, name), root).replace("\\", "/") for name in names if name.endswith(endings)]
+    return sorted(found)
+
 for directory in ("code/runtime/source", "code/compiler/source", "code/tidy/source", "code/format/source"):
-    for name in sorted(os.listdir(os.path.join(root, directory))):
-        if not name.endswith((".c", ".cpp", ".h", ".hpp", ".inc")):
-            continue
-        path = directory + "/" + name
+    for path in sources(directory, (".c", ".cpp", ".h", ".hpp", ".inc")):
         text = read(path)
         for call in re.finditer(r"\b(bb_env(?:_bool|_int|_double)?|getenv|SDL_getenv|std::getenv)\(\s*\"([A-Za-z0-9_]+)\"", text):
             function, variable = call.groups()
@@ -45,10 +49,8 @@ hook_list = re.search(r"set\(BLITZRT_TEST_HOOK_SOURCES(.*?)\)", cmake, re.S)
 hook_sources = set(re.findall(r'"source/([^"]+)"', hook_list.group(1))) if hook_list else set()
 if not hook_list:
     problems.append("code/runtime/CMakeLists.txt has no BLITZRT_TEST_HOOK_SOURCES")
-for name in sorted(os.listdir(os.path.join(root, "code/runtime/source"))):
-    if not name.endswith((".c", ".cpp")):
-        continue
-    path = "code/runtime/source/" + name
+for path in sources("code/runtime/source", (".c", ".cpp")):
+    name = path[len("code/runtime/source/"):]
     stack = []  # One entry per open #if: whether it is the hook switch and its #if branch is the one that is open.
     uses_switch = False
     for number, line in enumerate(read(path).split("\n"), 1):
