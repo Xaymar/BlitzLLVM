@@ -816,7 +816,7 @@ namespace bb::gfx {
 		stages[0].module                          = vk_shader(desc.vs);
 		stages[0].pName                           = "main";
 		stages[1].stage                           = VK_SHADER_STAGE_FRAGMENT_BIT;
-		stages[1].module                          = vk_shader(desc.fs);
+		stages[1].module                          = desc.fs ? vk_shader(desc.fs) : VK_NULL_HANDLE;
 		stages[1].pName                           = "main";
 
 		// The constants of the 3D shaders.
@@ -981,7 +981,7 @@ namespace bb::gfx {
 
 		VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
 		info.pNext                        = &rendering;
-		info.stageCount                   = 2;
+		info.stageCount                   = desc.fs ? 2 : 1; // Without a fragment shader only the depth is drawn (a camera that draws only the depth).
 		info.pStages                      = stages;
 		info.pVertexInputState            = &input;
 		info.pInputAssemblyState          = &assembly;
