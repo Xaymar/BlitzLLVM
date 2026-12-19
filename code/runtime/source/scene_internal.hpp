@@ -206,9 +206,9 @@ namespace bb {
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not
 	    moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
 	void        physics_entity_placed(int handle);
-	/** Forgets what an entity collided with (collision.cpp), so that a new entity that gets its handle starts with none. */
+	/** Forgets what an entity collided with (collision/collision.cpp), so that a new entity that gets its handle starts with none. */
 	void        collision_entity_destroyed(int handle);
-	/** Tells UpdateWorld (collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
+	/** Tells UpdateWorld (collision/collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
 	void        collision_entity_typed(int handle);
 } // namespace bb
 

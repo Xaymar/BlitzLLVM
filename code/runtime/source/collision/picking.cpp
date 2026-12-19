@@ -16,7 +16,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#include "collision_internal.hpp"
+#include "collision/internal.hpp"
 #include "scene_internal.hpp"
 
 namespace bb::collision {

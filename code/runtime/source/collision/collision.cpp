@@ -32,7 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "collision_internal.hpp"
+#include "collision/internal.hpp"
 #include "environment.h"
 #include "scene_internal.hpp"
 

@@ -606,7 +606,7 @@ namespace bb {
 		vector3 bsp_ambient = { 0, 0, 0 }; // Of a level: BSPAmbientLight, which is added to the light of the level.
 		int   bsp_lights = 0; // Of a level: how many light entities of the map became point lights.
 		vector3 bsp_tint = { 1, 1, 1 }; // Of a level: BSPLightmapColor, which the whole level is multiplied with.
-		// Collisions and picking, see collision.cpp
+		// Collisions and picking, see collision/collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool  has_box   = false;
@@ -813,7 +813,7 @@ namespace bb {
 	 * Goes up whenever an animation posed a surface that only one entity has (track_pose). Such a change does not move
 	 * surface_epoch_count, as it tells the pick tree and the bodies that pick polygons about the entity instead (pick_touched): with many
 	 * animated models a global change every frame made them look at every entity on every first pick. What keeps the triangles of a
-	 * mesh without asking about its entity (collision_physics.cpp) looks at both. Counted like surface_epoch_count.
+	 * mesh without asking about its entity (collision/physics.cpp) looks at both. Counted like surface_epoch_count.
 	 */
 	extern uint32_t surface_pose_count;
 	extern uint32_t surface_pose_pending;
@@ -1051,7 +1051,7 @@ namespace bb {
 	extern bool            pick_touch_tracking;
 	extern buffer<int>     pick_touched_list;
 	extern buffer<uint8_t> pick_touched_flags;
-	// The same for the bodies of the physics library that picks polygons (pick_physics.cpp), which look at other times than the tree and
+	// The same for the bodies of the physics library that picks polygons (collision/pick_physics.cpp), which look at other times than the tree and
 	// so keep a list of their own. Only kept once the bodies were made (body_touch_tracking).
 	extern bool            body_touch_tracking;
 	extern buffer<int>     body_touched_list;

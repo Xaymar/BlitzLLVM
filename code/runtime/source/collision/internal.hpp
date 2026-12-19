@@ -221,7 +221,7 @@ namespace bb::collision {
 	// Tests one entity that is collided with or picked, with the method of it (1 sphere, 2 polygons, 3 box). The matrix is the one of the entity.
 	// The entities (by number, in their order) that a pick along the line could hit. False if every entity is to be looked at.
 	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int> const*& out);
-	// handle: the entity, if it may be given to the physics library (collision_physics.cpp) to tell which of its triangles are near the line; 0 if not.
+	// handle: the entity, if it may be given to the physics library (collision/physics.cpp) to tell which of its triangles are near the line; 0 if not.
 	bool hit_entity(hit_info& c, line3 const& line, float radius, entity& e, matrix4x4 const& tform, int method, int handle = 0);
 
 	// What the physics library takes of the meshes (physics_mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
@@ -257,7 +257,7 @@ namespace bb::collision {
 	// bounds: whether the box around the mesh is part of it, which costs a pass over the surfaces.
 	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds = true);
 
-	// Picks through the physics library (pick_physics.cpp), for the polygons of entities that it can take: the library is asked for the closest one.
+	// Picks through the physics library (collision/pick_physics.cpp), for the polygons of entities that it can take: the library is asked for the closest one.
 	// False if it is not used (BLITZLLVM_TEST_PICK_BACKEND in the tests, or the library is not there); then everything is picked by the runtime.
 	bool pick_physics_begin();
 	// Writes what the physics picks did, for BLITZLLVM_PICK_STATS.
