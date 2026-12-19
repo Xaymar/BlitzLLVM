@@ -65,6 +65,15 @@
 #define BB_SAMPLE_LOD_(t, uv, lod) t.SampleLevel(t##_sampler, uv, lod)
 #define BB_FETCH(t, xy, lod) t.Load(int3(xy, lod))
 #define BB_FETCH_MS(t, xy, index) t.Load(xy, index)
+#define BB_GATHER_RED(t, uv) BB_GATHER_RED_(t, uv)
+#define BB_GATHER_RED_(t, uv) t.GatherRed(t##_sampler, uv)
+int2 bb_texture_size(Texture2DArray<float4> t)
+{
+	uint w, h, layers;
+	t.GetDimensions(w, h, layers);
+	return int2(w, h);
+}
+#define BB_TEXTURE_SIZE(t) bb_texture_size(t)
 
 // A read-only buffer of float4: a raw buffer (ByteAddressBuffer), the view that the backend makes of every buffer.
 #define BB_BUFFER_FLOAT4(name_, set_, place_) ByteAddressBuffer name_ : register(BB_REG(t, set_, place_));
