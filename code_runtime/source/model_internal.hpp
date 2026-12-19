@@ -194,4 +194,8 @@ namespace bb::models {
 	bool read_fbx(const uint8_t* data, size_t size, model& m);
 	/** Whether the data starts like an FBX file. */
 	bool looks_like_fbx(const uint8_t* data, size_t size);
+	/** Reads the Wavefront model (.obj, with the materials of its .mtl files) in the data into the model. The path is the file that it came from, which names the .mtl files next to it. False if it is not one. */
+	bool read_obj(const char* path, const uint8_t* data, size_t size, model& m);
+	/** Whether the path names a Wavefront model: .obj files have nothing at their start that says what they are, so they go by the name. */
+	bool is_obj(const char* path);
 } // namespace bb::models

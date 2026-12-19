@@ -197,11 +197,11 @@ namespace {
 		return (got > 20) && (at < got) && (data[at] == '{');
 	}
 
-	// Whether the bytes start like a model that is parsed on another thread: .b3d, .3ds, .x, glTF and FBX, which are the ones that need nothing
-	// from the program's thread. Anything else (what is no model at all) is handled before LoadMesh returns.
-	bool model_recognized(const uint8_t* data, size_t got)
+	// Whether the bytes start like a model that is parsed on another thread: .b3d, .3ds, .x, glTF, FBX and .obj (which goes by its name), which
+	// are the ones that need nothing from the program's thread. Anything else (what is no model at all) is handled before LoadMesh returns.
+	bool model_recognized(const char* path, const uint8_t* data, size_t got)
 	{
-		return ((got > 12) && !memcmp(data, "BB3D", 4)) || ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) || ((got > 16) && !memcmp(data, "xof ", 4)) || looks_like_gltf(data, got) || looks_like_fbx(data, got);
+		return ((got > 12) && !memcmp(data, "BB3D", 4)) || ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) || ((got > 16) && !memcmp(data, "xof ", 4)) || looks_like_gltf(data, got) || looks_like_fbx(data, got) || is_obj(path);
 	}
 
 	// Parses the bytes of a model. Only reads its input and fills m, so it can run on a loader thread.
@@ -280,6 +280,8 @@ namespace {
 			ok = read_gltf(path, data, got, m);
 		} else if (looks_like_fbx(data, got)) {
 			ok = read_fbx(data, got, m);
+		} else if (is_obj(path)) {
+			ok = read_obj(path, data, got, m);
 		}
 
 		// Textures are found next to the model.
@@ -1030,7 +1032,7 @@ namespace {
 		if (!file || !(gfx::async_loading() ? bb_read_whole_file(bb_native_path(file), &bytes) : read_file_bytes(file, bytes))) {
 			return 0;
 		}
-		bool async = gfx::async_loading() && model_recognized(bytes.data, bytes.size);
+		bool async = gfx::async_loading() && model_recognized(file, bytes.data, bytes.size);
 		model m;
 		if (!async && !parse_model(file, bytes.data, bytes.size, m)) {
 			bb_unmap_file(&bytes);
