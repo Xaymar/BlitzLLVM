@@ -6,7 +6,7 @@
 // Tree views and the nodes in them. A tree view has a root node that is not shown and that all other nodes are in.
 
 #include "handle_check.h"
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "memory.h"
 #include "runtime_internal.h"
 

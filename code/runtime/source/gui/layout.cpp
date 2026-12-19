@@ -6,7 +6,7 @@
 // Where the parts of gadgets are: rows, scroll bars, tabs, toolbar buttons and menus. Drawing a gadget and using it with
 // the mouse both go by what is in here, so that what is shown is what is hit.
 
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 
 extern "C" {
 int32_t bb_gui_font_size(int32_t font);

@@ -9,7 +9,7 @@
 // activated last is on top.
 
 #include "environment.h"
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "memory.h"
 #include "runtime_internal.h"
 

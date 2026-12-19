@@ -10,7 +10,7 @@
 #include "graphics_internal.hpp"
 #include "memory.h"
 
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "text/cp1252.h"
 
 extern "C" {

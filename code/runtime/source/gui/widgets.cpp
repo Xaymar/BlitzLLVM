@@ -6,7 +6,7 @@
 // Labels, buttons, panels, sliders, progress bars, canvases, toolbars and the lists that list boxes, combo boxes and
 // tabbers have.
 
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
 #include "memory.h"
 #include <string>
