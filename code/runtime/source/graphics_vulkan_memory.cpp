@@ -23,7 +23,7 @@
 #define VMA_ASSERT(expr)
 #include "graphics_vulkan.hpp"
 #include "core/environment.h"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include <atomic>
 #include <mutex>
 #include <unordered_map>

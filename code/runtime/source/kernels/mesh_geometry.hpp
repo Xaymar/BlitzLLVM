@@ -14,10 +14,10 @@
 // Loops over vertices and matrices of meshes, as kernels (kernels/kernels.hpp): one version per tier, the same bits on every one of them.
 // They work on plain arrays, so that tests/cpu/kernels_geometry_test.cpp can compare every tier with the scalar version without a scene.
 #pragma once
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 namespace bb {
-	/** Moves the vertices of a skinned surface to where its bones are (animation.cpp, apply_pose). */
+	/** Moves the vertices of a skinned surface to where its bones are (scene/animation.cpp, apply_pose). */
 	struct skin_job {
 		const vector3*   position; // The bind pose in the space of the model, one per vertex.
 		const vector3*   normal;

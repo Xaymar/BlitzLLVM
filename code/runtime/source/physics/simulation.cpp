@@ -20,7 +20,7 @@
 
 #include "collision/internal.hpp"
 #include "physics/library.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
@@ -184,7 +184,7 @@ struct pose {
 	return out;
 }
 
-// The turn of an entity in the space of its parent (the entity's own rotation, in the original's convention, see scene_turn.hpp) from a
+// The turn of an entity in the space of its parent (the entity's own rotation, in the original's convention, see scene/turn.hpp) from a
 // turn in the world of the usual convention, as the physics library has it.
 quaternion local_turn_of(entity const& e, quaternion world)
 {

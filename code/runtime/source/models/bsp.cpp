@@ -16,9 +16,9 @@
 // once, as the original does, and the other faces are lit by the colors of their vertices. The visibility data is not used: all of the level is drawn.
 
 #include "math/int_vector.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "offscreen_hold.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 #include "core/memory.h"
 
 #include <math.h>

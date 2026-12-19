@@ -13,7 +13,7 @@
 
 // The tree that entities are in, what kind of entity something is, and the world as a whole.
 
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 #include "core/memory.h"
 #include "core/internal.h"
 

@@ -13,10 +13,10 @@
 
 // Hand-written arm64 NEON helpers for the vertex kernels of kernels/mesh_geometry.cpp (issue #988), the counterpart of kernels/vertex_x86.hpp:
 // four vertices at a time, turned into one register per field (x, y, z and the packed normal) and back, and the octahedral normal of
-// scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar code of
-// scene.hpp. Selects are bit selects on comparison masks, never vminq/vmaxq, whose NaN and -0 rules differ from the scalar a < b ? a : b.
+// scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar code of
+// scene/scene.hpp. Selects are bit selects on comparison masks, never vminq/vmaxq, whose NaN and -0 rules differ from the scalar a < b ? a : b.
 #pragma once
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 #if defined(__aarch64__) || defined(_M_ARM64)
 #define BB_KERNEL_NEON_HAND 1

@@ -14,7 +14,7 @@
 // Matrices, angles, and moving points between the spaces of entities.
 
 #include "math/matrix.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;

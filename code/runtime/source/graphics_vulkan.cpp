@@ -15,7 +15,7 @@
 
 #include "system/window_thread.hpp"
 #include "graphics_vulkan.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "core/memory.h"
 #include "shader_spirv.hpp"
 #include "shader_text.hpp"

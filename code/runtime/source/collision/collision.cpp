@@ -34,7 +34,7 @@
 
 #include "collision/internal.hpp"
 #include "core/environment.h"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);

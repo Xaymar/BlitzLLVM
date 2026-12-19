@@ -16,7 +16,7 @@
 #include "collision/internal.hpp"
 #include "core/environment.h"
 #include "physics/library.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 namespace bb::collision {
 namespace {

@@ -74,7 +74,7 @@ class Selection(unittest.TestCase):
         self.assertFalse("suite-run-audio" in skipped)
 
     def test_3d_change_keeps_fixtures_together(self):
-        _, selected, skipped = run("code/runtime/source/scene_meshes.cpp")
+        _, selected, skipped = run("code/runtime/source/scene/meshes.cpp")
         for n in selected:
             if n.startswith("suite-compile-"):
                 self.assertTrue(n.replace("-compile-", "-run-") in selected or "reject" in n or "pending" in n, n)

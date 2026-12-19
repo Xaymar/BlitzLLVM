@@ -21,7 +21,7 @@
 #include "system/names.h"
 #include "core/mapped_file.h"
 #include "models/gltf.hpp"
-#include "blend_shapes.hpp"
+#include "scene/blend_shapes.hpp"
 #include <algorithm>
 #include <mutex>
 

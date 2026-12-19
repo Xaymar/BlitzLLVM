@@ -16,7 +16,7 @@
 #include "kernels/vertex_x86.hpp"
 
 namespace bb {
-	// The same as length_normalize (scene_math.cpp), here so that it is inlined into every tier.
+	// The same as length_normalize (scene/transforms.cpp), here so that it is inlined into every tier.
 	[[gnu::always_inline]] static inline void normalize_inline(vector3& v)
 	{
 		float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);

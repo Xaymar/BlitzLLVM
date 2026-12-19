@@ -15,7 +15,7 @@
 // The shape that a sprite is drawn with: not the whole square, but the part of it that a texture is visible in.
 
 #include "graphics_internal.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 #include <algorithm>
 #include <vector>

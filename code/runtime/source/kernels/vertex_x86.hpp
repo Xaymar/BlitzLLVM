@@ -13,11 +13,11 @@
 
 // Hand-written x86-64 helpers for the vertex kernels of kernels/mesh_geometry.cpp (issue #988): four (SSE4.1) or eight (AVX2) vertices at a
 // time, turned from the array of vertex3d into one register per field (x, y, z and the packed normal) and back, and the octahedral
-// normal of scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar
-// code of scene.hpp (normal_decode, normal_encode), so the results are the same bits; kernels_geometry_test checks that.
+// normal of scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar
+// code of scene/scene.hpp (normal_decode, normal_encode), so the results are the same bits; kernels_geometry_test checks that.
 #pragma once
 #include "kernels/kernels.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 #if BB_KERNEL_TARGETS
 #include <immintrin.h>

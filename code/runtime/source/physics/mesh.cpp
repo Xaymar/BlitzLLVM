@@ -9,7 +9,7 @@
 
 #include "collision/internal.hpp"
 #include "physics/library.hpp"
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 
 namespace bb::collision {
 bool physics_mesh_usable(entity const& e, uint32_t min_triangles)

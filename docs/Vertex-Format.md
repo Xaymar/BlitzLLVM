@@ -7,7 +7,7 @@ Status: design agreed (24 Nov 2026), not implemented. Nothing in the runtime cha
 
 ## Why
 
-Every 3D vertex is a `bb::vertex3d` (`code/runtime/source/scene.hpp`), 48 bytes:
+Every 3D vertex is a `bb::vertex3d` (`code/runtime/source/scene/scene.hpp`), 48 bytes:
 
 | Bytes | Field          | Kept as              |
 |------:|----------------|----------------------|
@@ -158,7 +158,7 @@ be done:
 
 | Memory                                  | Today                                                    | Change                                          |
 |-----------------------------------------|----------------------------------------------------------|-------------------------------------------------|
-| `surface::vertices` (`buffer` in scene.hpp) | `bb_realloc`, the runtime's own allocator, 16-byte granules | `buffer` gets an alignment parameter; aligned growth is `bb_aligned_alloc` + copy + `bb_aligned_free` (there is no aligned realloc) |
+| `surface::vertices` (`buffer` in scene/scene.hpp) | `bb_realloc`, the runtime's own allocator, 16-byte granules | `buffer` gets an alignment parameter; aligned growth is `bb_aligned_alloc` + copy + `bb_aligned_free` (there is no aligned realloc) |
 | `skin_data` bind and posed arrays       | `buffer<float>`, same                                    | same aligned `buffer`                           |
 | Vulkan mesh buffers                     | `graphics_vulkan_memory.cpp`, alignment from the buffer's memory requirements | at least 64 for `memory::mesh` vertex buffers, so the mapped pointer is aligned too |
 | Direct3D 11 mesh buffers                | a system-memory shadow copy (`gpu_buffer::mapped`)       | shadow allocated with `bb_aligned_alloc(64, ...)` |
@@ -176,10 +176,10 @@ is 8, 16, 32 or 64 bytes (a size that divides 64), never 40 or 48, and a `static
 ### What reads and writes vertices
 
 - Writers of normals: `VertexNormal`, `UpdateNormals`/`compute_normals`, `FlipMesh`, `RotateMesh`/`ScaleMesh` style transforms in
-  `scene_meshes.cpp`, skinning in `animation.cpp` (once per vertex per frame), loaders (`models/b3d.cpp`, `models/bsp.cpp`, `models/md2.cpp`, glTF, .x, .3ds),
+  `scene/meshes.cpp`, skinning in `scene/animation.cpp` (once per vertex per frame), loaders (`models/b3d.cpp`, `models/bsp.cpp`, `models/md2.cpp`, glTF, .x, .3ds),
   terrain, sprites, and the long-triangle clipper in `graphics_scene3d.cpp` (which interpolates in doubles and writes back). All of them
   go through two small helpers on `vertex3d` (`set_normal(x, y, z)` and `normal(float out[3])`) instead of touching `nx`/`ny`/`nz`.
-- Readers of normals: `VertexNX/NY/NZ`, the facing test in `scene_meshes.cpp`, the clipper, mesh copies. Same helpers.
+- Readers of normals: `VertexNX/NY/NZ`, the facing test in `scene/meshes.cpp`, the clipper, mesh copies. Same helpers.
 - Collisions (`collision/internal.hpp`, `collision/geometry.cpp`) and physics (`physics/simulation.cpp`) read positions only: unaffected.
 - Skinning keeps its bind pose as floats (`skin_data::bind_normal`), so animation does not drift from repeated quantizing; only the
   posed result is packed.

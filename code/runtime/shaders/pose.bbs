@@ -4,8 +4,8 @@
 // The compute shaders that pose animated meshes on the GPU (#959): with BB_SKIN for meshes with bones, with BB_MD2 for models of
 // Quake 2. graphics_pose.cpp says how the data is laid out.
 //
-// They work like the CPU does in animation.cpp (apply_pose) and models/md2.cpp (show), in the same order of operations and without fused
-// multiply-adds (precise), so that the GPU gives the vertices that VertexX and the others read, and normal_encode of scene.hpp packs the
+// They work like the CPU does in scene/animation.cpp (apply_pose) and models/md2.cpp (show), in the same order of operations and without fused
+// multiply-adds (precise), so that the GPU gives the vertices that VertexX and the others read, and normal_encode of scene/scene.hpp packs the
 // normal the same way.
 
 // A block of rest poses and posed vertices, in 32-bit words. A posed vertex is a bb::vertex3d (8 words): the position and the packed normal

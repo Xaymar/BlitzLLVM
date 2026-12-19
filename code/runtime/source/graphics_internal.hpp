@@ -36,7 +36,7 @@
 #include <string>
 #include <vector>
 
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "font8x13.inc"
 
 extern "C" {
