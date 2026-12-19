@@ -1,0 +1,7 @@
+# The material of obj_quad.obj: a clamped picture, half strong highlights.
+newmtl textured
+Kd 1 0.5 0.25
+Ks 0.5 0.5 0.5
+Ns 500
+d 1
+map_Kd -clamp on obj_checker.bmp

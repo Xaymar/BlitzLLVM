@@ -187,6 +187,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/model_gltf.cpp"
 	"source/model_fbx.cpp"
 	"source/model_fbx_ufbx.c"
+	"source/model_obj.cpp"
 	"source/gltf.hpp"
 	"source/model_internal.hpp"
 	"source/animation_internal.hpp"
