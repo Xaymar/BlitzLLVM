@@ -69,6 +69,8 @@
 // reading and writing one word of it.
 #define BB_LOAD_UINT(buffer_, index_) buffer_[index_]
 #define BB_STORE_UINT(buffer_, index_, value_) buffer_[index_] = (value_)
+// An atomic add to one word of it, for counts that many groups add to.
+#define BB_BUFFER_ADD(buffer_, index_, value_) atomicAdd(buffer_[index_], (value_))
 
 // The specialization constants of Vulkan: numbers that a pipeline sets when it is made, which the compiler then treats as constants.
 // BB_CONSTANTS_BLOCK BB_CONSTANT(type, name, id, default) ... BB_END_CONSTANTS, at the top level. A pipeline that has a shader with

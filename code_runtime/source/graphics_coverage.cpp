@@ -20,9 +20,10 @@
 // The levels are copied to one buffer (one word per texel, the layers of a level after each other), worked on there by the compute
 // shaders of shaders/coverage.bbs, and copied back:
 //   1. the first level (and the levels the program wrote itself) to the buffer,
-//   2. BB_SHARE: the texels of the first level of each layer that pass the cut,
-//   3. for each level after the first: BB_HALVE makes it from the one above, BB_PICK finds the scale of its alpha that keeps the share,
-//      BB_SCALE applies it,
+//   2. BB_RESET: the words of each layer to start from, BB_SHARE: the texels of the first level of each layer that pass the cut,
+//   3. for each level after the first: BB_HALVE makes it from the one above and counts its alpha, BB_PICK finds the scale of its alpha
+//      that keeps the share, BB_SCALE applies it,
+// Each layer is worked on by as many groups as its texels need (group_texels each), the layer being the second number of the group.
 //   4. the levels that were made back to the image.
 
 #include "graphics_internal.hpp"
@@ -31,11 +32,13 @@
 
 namespace bb::gfx {
 	namespace {
-		constexpr uint32_t group_size  = 256;   // local_size_x of the shaders.
-		constexpr uint32_t max_row     = 65535; // Groups in a row of a dispatch.
+		constexpr uint32_t group_size   = 256;   // local_size_x of the shaders.
+		constexpr uint32_t max_row      = 65535; // Groups in a row of a dispatch.
+		constexpr uint32_t group_texels = 4096;  // Texels a group works on at least: 16 for each invocation, so that what a group adds to the
+		                                         // histogram of its layer (up to 256 atomic adds) is little next to its work.
 		constexpr uint32_t stats_words = 259;   // BB_STATS: the words of each layer after the levels.
 
-		enum kernel { SHARE, HALVE, PICK, SCALE, KERNELS };
+		enum kernel { RESET, SHARE, HALVE, PICK, SCALE, KERNELS };
 
 		// The push constants of the shaders, as their block has them.
 		struct push_block {
@@ -60,28 +63,26 @@ namespace bb::gfx {
 			desc.push_size   = sizeof(push_block);
 			desc.push_stages = rhi::stage_compute;
 			layout           = rhi::get_layout(desc);
-			static const char* const defines[KERNELS] = { "#define BB_SHARE 1\n", "#define BB_HALVE 1\n", "#define BB_PICK 1\n", "#define BB_SCALE 1\n" };
+			static const char* const defines[KERNELS] = { "#define BB_RESET 1\n", "#define BB_SHARE 1\n", "#define BB_HALVE 1\n", "#define BB_PICK 1\n", "#define BB_SCALE 1\n" };
 			for (int k = 0; k < KERNELS; k++) {
 				shaders[k]   = create_shader_source("coverage.bbs", 'c', defines[k]);
 				pipelines[k] = rhi::create_compute_pipeline(shaders[k], layout);
 			}
 		}
 
-		// Runs the kernel over count invocations (in rows of groups when there are more than one row can have), or over a group for each layer.
-		void run(kernel k, push_block push, uint32_t count, bool per_layer)
+		// Runs the kernel over the texels of a level in each layer (count of them each), or with one group for each layer (count 0).
+		void run(kernel k, push_block push, uint32_t count)
 		{
 			rhi::bind_compute_pipeline(pipelines[k]);
-			uint32_t x = per_layer ? push.layers : (count + group_size - 1) / group_size, y = 1;
-			if (x > max_row) {
-				y = (x + max_row - 1) / max_row;
-				x = max_row;
+			uint32_t texels = group_texels;
+			if ((count + texels - 1) / texels > max_row) {
+				texels = ((count + max_row - 1) / max_row + group_size - 1) / group_size * group_size;
 			}
-			push.row = x * group_size;
+			uint32_t x = count ? (count + texels - 1) / texels : 1;
+			push.row   = texels;
 			rhi::push_constants(layout, rhi::stage_compute, 0, sizeof(push), &push);
-			rhi::dispatch(x, y, 1);
-			// What it wrote is there for the next kernel and for the copies back to the image.
-			rhi::sync_compute_writes();
-			rhi::sync_copy_writes();
+			rhi::dispatch(x, push.layers, 1);
+			rhi::sync_compute_writes(); // What it wrote is there for the next kernel.
 		}
 	} // namespace
 
@@ -157,7 +158,8 @@ namespace bb::gfx {
 		push.from       = first[0];
 		push.width      = w;
 		push.height     = h;
-		run(SHARE, push, 0, true);
+		run(RESET, push, 0);
+		run(SHARE, push, w * h);
 		copies.clear();
 		for (uint32_t level = 1; level < image.mips; level++) {
 			if (written(level)) {
@@ -167,12 +169,12 @@ namespace bb::gfx {
 			push.to     = first[level];
 			push.width  = widths[level - 1];
 			push.height = heights[level - 1];
-			const uint32_t texels = widths[level] * heights[level] * layers;
-			run(HALVE, push, texels, false);
+			const uint32_t texels = widths[level] * heights[level];
+			run(HALVE, push, texels);
 			push.width  = widths[level];
 			push.height = heights[level];
-			run(PICK, push, 0, true);
-			run(SCALE, push, texels, false);
+			run(PICK, push, 0);
+			run(SCALE, push, texels);
 			rhi::buffer_image_copy copy;
 			copy.buffer_offset = uint64_t(first[level]) * 4;
 			copy.image.mip     = level;
@@ -181,6 +183,7 @@ namespace bb::gfx {
 			copy.h             = heights[level];
 			copies.push_back(copy);
 		}
+		rhi::sync_copy_writes(); // What the kernels wrote is there for the copies back to the image.
 		if (!copies.empty()) {
 			transition(image, rhi::image_state::copy_dst);
 			rhi::copy_buffer_to_image(uint64_t(work.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));

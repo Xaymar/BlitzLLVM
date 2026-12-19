@@ -82,6 +82,7 @@ int2 bb_texture_size(Texture2DArray<float4> t)
 #define BB_RW_BUFFER_UINT(name_, set_, place_) RWByteAddressBuffer name_ : register(BB_REG(u, set_, place_));
 #define BB_LOAD_UINT(buffer_, index_) buffer_.Load(uint(index_) * 4u)
 #define BB_STORE_UINT(buffer_, index_, value_) buffer_.Store(uint(index_) * 4u, (value_))
+#define BB_BUFFER_ADD(buffer_, index_, value_) buffer_.InterlockedAdd(uint(index_) * 4u, (value_))
 
 // The specialization constants of Vulkan (see bb_glsl.h) are the members of a constant buffer at b12, each in the 4 bytes at 4 * id,
 // which the backend fills when it makes a pipeline. The defaults are not used.
