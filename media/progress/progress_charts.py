@@ -27,7 +27,8 @@ frame (lower is better), the value is written on each bar and the name of the ve
 every 10 ms and a solid, numbered one every 50 ms on every chart ("grid_step" and "major_step" of a chart change them;
 "label_step" numbers more of the lines). A bar more than three times the next one runs out of the top of the picture,
 fading out, with a dotted outline, so the rest stays readable. --theme auto follows the light or dark mode of whatever
-shows the file; light and dark fix the colors. Only the standard library is needed.
+shows the file; light and dark fix the colors. Each bar gets an equal share of the width, but at most "max_slot" pixels
+(default 64), so a chart with only a few bars keeps them together on the left. Only the standard library is needed.
 """
 import argparse
 import json
@@ -193,7 +194,9 @@ def draw(chart, bars, width, height, theme):
                f'{escape(chart["title"])}<tspan class="m" font-weight="400"> · ms per frame, lower is better · '
                f'{escape(chart["machine_name"])}</tspan></text>')
 
-    slot = pw / len(bars)
+    # Every bar gets an equal slot of the width, but no more than max_slot, so a chart with only a few bars keeps them
+    # at the usual spacing on the left instead of spreading them across the picture.
+    slot = min(pw / len(bars), float(chart.get("max_slot", 64)))
     bw = max(4.0, min(slot - 3, 40))
     notes = []
     for i, b in enumerate(bars):
