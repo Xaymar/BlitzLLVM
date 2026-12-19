@@ -44,7 +44,7 @@ In `code/runtime/source` the only grouping is the file name prefix, and the pref
 | `runtime_system.c` | 376 | System | The console, all of the math functions, random numbers, time and timers |
 | `events.cpp` | 270 | Events | Events, and the forward declarations of `bb_runtime_error` and `bb_gui_translate` |
 | `blitz32.c` | 898 | ? | The memory arena and support functions of blitz-recompiler's programs. Nothing in the name says recompiler |
-| `kernels.c` | 154 | ? | SIMD kernels to swap red and blue |
+| `kernels.c` | 154 | ? | SIMD kernels to swap red and blue (since then also text search and case) |
 | `userlib.c` | 204 | Userlibs | Starts with "Banks: blocks of memory that programs read and write like files" (copied from `banks.c`) |
 | `rhi.hpp` | 703 | The RHI | Says "Only the Vulkan answer exists so far", there are three |
 | `code/compiler/source/main.cpp` | 1124 | `main` | The whole driver: option parsing, usage text, finding clang and the runtime, compiling, linking, running the program. `compiler_main` is one function of about 630 lines |
@@ -153,8 +153,8 @@ code/runtime/source/
   gui/           core.cpp, dialogs.cpp, input.cpp, layout.cpp, render.cpp, text.cpp, tree.cpp, widgets.cpp,
                  windows.cpp, internal.hpp
   recompiler/    blitz32.c, blitz32.h (support code of blitz-recompiler's programs)
-  kernels/       kernels.h, kernels.hpp, swap_rb.c (kernels.c), utf8.c, mesh_geometry.* (kernels_geometry.*),
-                 vertex_x86.hpp, vertex_neon.hpp
+  kernels/       kernels.h, kernels.hpp, kernels.c (the tiers, text search, case, swapping red and blue), utf8.c,
+                 mesh_geometry.* (kernels_geometry.*), vertex_x86.hpp, vertex_neon.hpp
 ```
 
 The exact cuts of `graphics_scene3d.cpp`, `graphics_internal.hpp`, `sound.c` and `main.cpp` are decided in their PRs,
