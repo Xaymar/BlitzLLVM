@@ -47,7 +47,7 @@ typedef int bb_socket;
 #endif
 
 #include "environment.h"
-#include "streams.h"
+#include "files/streams.h"
 #include "runtime_internal.h"
 
 extern __attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);

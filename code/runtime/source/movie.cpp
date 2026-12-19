@@ -35,7 +35,7 @@ extern "C" {
 
 #include "graphics_internal.hpp"
 #include "offscreen_hold.hpp"
-#include "path.h"
+#include "files/path.h"
 #include "handle_check.h"
 
 // The sound of a movie plays on a channel of the mixer (sound.c), so that it goes through the buses and can come from an entity.

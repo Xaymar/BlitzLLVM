@@ -30,7 +30,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "path.h"
+#include "files/path.h"
 #include "system_names.h"
 #include "mapped_file.h"
 

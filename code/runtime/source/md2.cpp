@@ -23,7 +23,7 @@
 #include <string.h>
 
 #include <unordered_map>
-#include "path.h"
+#include "files/path.h"
 #include "mapped_file.h"
 
 extern "C" {

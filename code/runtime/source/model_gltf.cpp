@@ -25,7 +25,7 @@
 #include "gltf.hpp"
 #include "model_internal.hpp"
 #include "memory.h"
-#include "path.h"
+#include "files/path.h"
 #include "mapped_file.h"
 #include "text_1252.h"
 

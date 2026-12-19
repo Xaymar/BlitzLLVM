@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include "memory.h"
 
-// Turns a path from a Blitz program into one for this system (files.c): backslashes become slashes, and names that are not found as written
+// Turns a path from a Blitz program into one for this system (files/files.c): backslashes become slashes, and names that are not found as written
 // are replaced with the ones that differ only in case, as on Windows. The result is bb_free()d by the caller.
 #ifdef __cplusplus
 extern "C" {

@@ -11,7 +11,7 @@
 
 #include "gui_internal.hpp"
 #include "runtime_internal.h"
-#include "path.h"
+#include "files/path.h"
 #include "text_1252.h"
 #include "environment.h"
 #include "math_int_vector.hpp"

@@ -18,7 +18,7 @@
 
 #include "graphics_internal.hpp"
 #include "handle_check.h"
-#include "path.h"
+#include "files/path.h"
 #include "runtime_internal.h"
 #include "system_names.h"
 

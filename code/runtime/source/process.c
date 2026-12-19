@@ -13,7 +13,7 @@
 
 // The command line, environment and other things of the program and the system.
 
-#include "files_internal.h"
+#include "files/internal.h"
 #include "memory.h"
 #include "system_names.h"
 #include "text_1252.h"

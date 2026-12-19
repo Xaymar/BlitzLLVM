@@ -33,7 +33,7 @@ __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 #endif
 
 #include "runtime_internal.h"
-#include "streams.h"
+#include "files/streams.h"
 #include "text_1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////

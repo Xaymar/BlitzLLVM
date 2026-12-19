@@ -25,7 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "streams.h"
+#include "files/streams.h"
 #include "runtime_internal.h"
 #include "environment.h"
 

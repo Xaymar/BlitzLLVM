@@ -17,7 +17,7 @@
 #include "offscreen_hold.hpp"
 #include "memory.h"
 #include "load_pool.hpp"
-#include "path.h"
+#include "files/path.h"
 #include "system_names.h"
 #include "mapped_file.h"
 #include "gltf.hpp"
