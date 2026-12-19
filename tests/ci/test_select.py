@@ -93,7 +93,7 @@ class Selection(unittest.TestCase):
     def test_tools_change_only_runs_tool_tests(self):
         _, selected, skipped = run("code_format/source/main.cpp")
         self.assertIn("format-check_diff", selected)
-        self.assertIn("tidy-fix", selected)  # the tools are one area: they share code_tools
+        self.assertIn("tidy-fix", selected)  # the tools are one area: they share code/tools
         self.assertTrue("cli-run" in skipped)
         self.assertTrue("suite-run-blitz3d_scene" in skipped)
 
