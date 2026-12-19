@@ -9,7 +9,7 @@
 #include "tokens.hpp"
 
 namespace {
-	// Sorted by the lower case spelling. Must have every word of blitz::keywords::language() in code_compiler (the test
+	// Sorted by the lower case spelling. Must have every word of blitz::keywords::language() in code/compiler (the test
 	// format-keywords compares both).
 	constexpr std::string_view spellings[] = {
 		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else",

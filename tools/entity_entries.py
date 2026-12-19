@@ -3,7 +3,7 @@
 that are not written with BB_ENTITY_COMMAND (see scene_internal.hpp)."""
 import re,glob,os
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-inc=open(ROOT+'/code_compiler/source/builtins.inc').read()
+inc=open(ROOT+'/code/compiler/source/builtins.inc').read()
 fams=['Entity','CameraEntity','LightEntity','MeshEntity','SpriteEntity','TerrainEntity','MD2Entity','BSPEntity']
 def is_ent(t):
     t=t.lstrip('@').rstrip('?')
@@ -49,7 +49,7 @@ if todo:
 HEAD = """// The entry points for typed entity handles (modern) of the entity commands that are not written with BB_ENTITY_COMMAND: each takes
 // the handles themselves, gives the command the numbers its entities have (bb_entity_need reads them from the entity, a runtime
 // error for Null or a freed one) and gives back a handle for an entity it gives. Made by tools/entity_entries.py from
-// code_compiler/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
+// code/compiler/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
 #include <stdint.h>
 #include "handles.h"
 

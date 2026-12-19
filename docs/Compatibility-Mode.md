@@ -84,7 +84,7 @@ win = CreateWindow("x", 0, 0, 100, 100) ; Error: CreateWindow is a BlitzPlus com
 The check is generated, not kept by hand. `tools/suite_functions.py` already knows, from the sources of both originals
 in `third_party/`, which original registers which command (`originals()`), which original commands we gave more
 parameters (`EXTENDED`), and which commands are ours (`EXTENSIONS`, 393 today). A new subcommand writes that as a table
-for the compiler, `code_compiler/source/builtin_origins.inc`: per command, whether Blitz3D has it, whether BlitzPlus
+for the compiler, `code/compiler/source/builtin_origins.inc`: per command, whether Blitz3D has it, whether BlitzPlus
 has it, and for an extended command how many parameters the original takes. The file is committed, because the build
 doesn't check out the originals, and `suite_functions.py check` fails in CI when it is out of date.
 

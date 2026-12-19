@@ -7,7 +7,7 @@
 Blitz3D and BlitzPlus executables are a runtime stub plus the compiled program as one RT_RCDATA resource (id 1111).
 The program is a relocatable x86 module: the code, then three symbol tables (labels, runtime references and data
 references). This script finds that resource, parses the tables and reports what the program needs from the runtime,
-and how much of that BlitzLLVM already provides (read from code_compiler/source/builtins.inc).
+and how much of that BlitzLLVM already provides (read from code/compiler/source/builtins.inc).
 
     blitz_exe_info.py program.exe                 summary
     blitz_exe_info.py program.exe --functions     also list the program's own functions
@@ -123,7 +123,7 @@ class Module:
 
 def load_builtins(root):
 	"""lowercase command name -> (runtime symbol, signature) from builtins.inc."""
-	path = os.path.join(root, 'code_compiler', 'source', 'builtins.inc')
+	path = os.path.join(root, 'code/compiler', 'source', 'builtins.inc')
 	out = {}
 	try:
 		with open(path, encoding='utf-8') as f:

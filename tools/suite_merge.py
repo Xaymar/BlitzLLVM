@@ -11,7 +11,7 @@
 # Then make <merged>.out from the old programs: their stdout one after the other, and the merged program's own lines for the programs
 # that printed no "N checks passed" line (see tests/suite/expect_output.cmake). What does not merge as it is: Gosub (not allowed in
 # a function), ;#pragma compatibility (only for a whole program), programs that only pass in a fresh process (handles, global
-# state), and programs that ctest runs with their own environment or locks (code_compiler/CMakeLists.txt).
+# state), and programs that ctest runs with their own environment or locks (code/compiler/CMakeLists.txt).
 import re,sys,os,collections
 out_name=sys.argv[1]; title=sys.argv[2]; files=sys.argv[3:]
 DECL=re.compile(r'^\s*(type|function|global|const|dim)\s+(.*)',re.I)

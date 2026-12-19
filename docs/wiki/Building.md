@@ -125,7 +125,7 @@ The `Build` workflow (`.github/workflows/build.yml`) runs the tests on Linux, Wi
 sudo apt-get install -y mesa-vulkan-drivers xvfb xdotool x11-utils
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBLITZ_TEST_GPU=ON
 cmake --build build
-cd build/code_compiler && xvfb-run -a -s "-noreset" ctest -j8 --output-on-failure
+cd build/code/compiler && xvfb-run -a -s "-noreset" ctest -j8 --output-on-failure
 ```
 
 #### Windows and macOS

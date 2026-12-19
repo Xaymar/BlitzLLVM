@@ -174,7 +174,7 @@ same; Apple's linker does LTO by itself and takes `-Wl,-cache_path_lto,<dir>`.
 
 Where: `BLITZLLVM_CACHE_DIR`, otherwise below Xaymar/BlitzLLVM (publisher/application) in the cache folder of the user:
 `%USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM` on Windows, `$XDG_CACHE_HOME/Xaymar/BlitzLLVM` (`~/.cache/Xaymar/BlitzLLVM`) on
-Linux, `~/Library/Caches/Xaymar/BlitzLLVM` on macOS (`code_compiler/source/user_folders.cpp`).
+Linux, `~/Library/Caches/Xaymar/BlitzLLVM` on macOS (`code/compiler/source/user_folders.cpp`).
 
 ```
 <cache>/
