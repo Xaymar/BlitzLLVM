@@ -29,7 +29,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include "memory.h"
 #include "runtime_internal.h"
 #include "text_1252.h"

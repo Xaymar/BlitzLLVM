@@ -14,7 +14,7 @@
 // Reading and writing pixels, and copying them between buffers.
 
 #include "graphics_internal.hpp"
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include "memory.h"
 
 extern "C" int32_t bb_is_debug(void);

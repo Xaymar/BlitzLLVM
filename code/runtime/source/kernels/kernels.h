@@ -79,7 +79,7 @@ int bb_kernel_ascii_case(char* dst, const char* src, size_t count, int upper);
 /** bb_kernel_ascii_case with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
 int bb_kernel_ascii_case_with(int tier, char* dst, const char* src, size_t count, int upper);
 
-// UTF-8 text (kernels_utf8.c). Valid UTF-8 here is the one of Unicode: no forms that are longer than they need to be, no surrogates
+// UTF-8 text (kernels/utf8.c). Valid UTF-8 here is the one of Unicode: no forms that are longer than they need to be, no surrogates
 // (U+D800 to U+DFFF), nothing above U+10FFFF and no character that the end cuts off. It is the text that bb_utf8_decode reads without
 // taking a byte as its Windows-1252 character.
 

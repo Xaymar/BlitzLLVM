@@ -14,7 +14,7 @@
 
 #include "text_1252.h"
 #include "environment.h"
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include "memory.h"
 #include "runtime_internal.h"
 
