@@ -1938,6 +1938,59 @@ Function Test_lighting_pixels:Void()
 	EndGraphics
 End Function
 
+; --- obj_pixels ---
+; How a model from an .obj file looks, which needs a window and a GPU, so this is skipped without one: the front of its face (which stays the
+; front when x is mirrored) and its picture, which is not mirrored and has its top at the top.
+Function R_obj_pixels:Int32(x:Int32, y:Int32)
+	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
+End Function
+Function G_obj_pixels:Int32(x:Int32, y:Int32)
+	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
+End Function
+Function B_obj_pixels:Int32(x:Int32, y:Int32)
+	Return ReadPixel(x, y, BackBuffer()) And 255
+End Function
+
+Function Test_obj_pixels:Void()
+	Section "blitz3d_obj_pixels"
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
+		Print "blitz3d_obj_pixels: skipped, there is no window."
+		Return
+	EndIf
+
+	Graphics3D 160, 120, 32, 2
+	SetBuffer BackBuffer()
+
+	Local camera:CameraEntity = CreateCamera()
+	CameraClsColor camera, 10, 20, 30
+	; The square is 2 wide, which is 16 pixels at 10 away; its picture has four colors, one in each corner: blue at the top left, white at
+	; the top right, red at the bottom left and green at the bottom right. Full bright, so that only the picture and the color of the material
+	; (1, 0.5, 0.25) count.
+	Local quad:MeshEntity = LoadMesh("models/obj_quad.obj")
+	CheckTrue "LoadMesh of the square", quad <> Null
+	EntityFX quad, 1
+	; The front of the face looks to +z: the camera is in front of it and looks back.
+	PositionEntity camera, 0, 0, 10
+	RotateEntity camera, 0, 180, 0
+	RenderWorld
+	Check "Top left is blue", B_obj_pixels(76, 56), 64, 12
+	Check "Top left has no red", R_obj_pixels(76, 56), 0, 12
+	Check "Top right is white (red)", R_obj_pixels(84, 56), 255, 12
+	Check "Top right is white (green)", G_obj_pixels(84, 56), 128, 12
+	Check "Bottom left is red", R_obj_pixels(76, 64), 255, 12
+	Check "Bottom left has no green", G_obj_pixels(76, 64), 0, 12
+	Check "Bottom right is green", G_obj_pixels(84, 64), 128, 12
+	Check "Bottom right has no red", R_obj_pixels(84, 64), 0, 12
+	Check "Beside the square", R_obj_pixels(60, 60), 10, 4
+
+	; From behind the face is turned away.
+	PositionEntity camera, 0, 0, -10
+	RotateEntity camera, 0, 0, 0
+	RenderWorld
+	Check "The square from behind is not there", R_obj_pixels(80, 60), 10, 4
+	EndGraphics
+End Function
+
 Test_3ds_pixels()
 Test_async_load_pixels()
 Test_async_mesh_pixels()
@@ -1951,4 +2004,5 @@ Test_gpu_posing_pixels()
 Test_light_channels_pixels()
 Test_lighting_original_pixels()
 Test_lighting_pixels()
+Test_obj_pixels()
 Done("blitz3d_models_pixels")

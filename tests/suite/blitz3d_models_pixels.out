@@ -11,4 +11,5 @@ blitz3d_gpu_posing_pixels: 34 checks passed.
 blitz3d_light_channels_pixels: 10 checks passed.
 blitz3d_lighting_original_pixels: 159 checks passed.
 blitz3d_lighting_pixels: 64 checks passed.
-blitz3d_models_pixels: 441 checks passed.
+blitz3d_obj_pixels: 11 checks passed.
+blitz3d_models_pixels: 452 checks passed.
