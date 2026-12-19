@@ -16,6 +16,12 @@ only need to be made again after a release. A baseline can carry a "value" of it
 results (the native original that is too slow to finish the forest). "notes" maps a tag to a footnote, for bars whose
 number needs a warning; bars with the same footnote share its mark.
 
+Tags in a row whose numbers differ by no more than the noise of the machine are drawn as one bar, the latest tag of the
+run with its number; the tooltip of that bar names the tags it stands for. A run ends at the first tag that would make
+its highest and lowest number differ by more than "noise_ms" (default 1 ms) or "noise_percent" of the lowest (default
+4 %), whichever is larger, or at a tag with a different footnote. Both can be set for all charts at the top of the
+config or for one chart; setting both to 0 draws every tag.
+
 One chart is one machine: numbers of different machines are never put next to each other. The bars show milliseconds per
 frame (lower is better), the value is written on each bar and the name of the version along it, with a dashed grid line
 every 10 ms and a solid, numbered one every 50 ms on every chart ("grid_step" and "major_step" of a chart change them;
@@ -105,6 +111,33 @@ def collect(history, chart):
     return bars
 
 
+def merge_noise(bars, noise_ms, noise_percent):
+    """Joins BlitzLLVM bars in a row whose numbers only differ by noise into the latest of them."""
+    out = []
+    run = []
+
+    def flush():
+        if run:
+            last = dict(run[-1])
+            last["covers"] = [b["label"] for b in run[:-1]]
+            out.append(last)
+            run.clear()
+
+    for b in bars:
+        if b["kind"] != "l":
+            flush()
+            out.append(b)
+            continue
+        if run:
+            lo = min([r["value"] for r in run] + [b["value"]])
+            hi = max([r["value"] for r in run] + [b["value"]])
+            if hi - lo > max(noise_ms, lo * noise_percent / 100.0) or b.get("note") != run[0].get("note"):
+                flush()
+        run.append(b)
+    flush()
+    return out
+
+
 def draw(chart, bars, width, height, theme):
     left, right, top, bottom = 30, 4, 24, 4
     pw, ph = width - left - right, height - top - bottom
@@ -169,7 +202,11 @@ def draw(chart, bars, width, height, theme):
         yt = y(b["value"])
         h = base_y - yt
         r = min(3.0, bw / 2, h)
-        tip = f'<title>{escape(b["label"])}: {fmt(b["value"])} ms</title>'
+        covers = b.get("covers")
+        tip = f'{b["label"]}: {fmt(b["value"])} ms'
+        if covers:
+            tip += f' (within noise of {", ".join(covers)})'
+        tip = f'<title>{escape(tip)}</title>'
         clipped = b["value"] > ymax
         if clipped:
             # Off the scale: the bar runs out of the top of the picture, fades out on the way and gets a dotted outline.
@@ -222,6 +259,8 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     for chart in cfg["charts"]:
         bars = collect(args.history, chart)
+        bars = merge_noise(bars, float(chart.get("noise_ms", cfg.get("noise_ms", 1.0))),
+                           float(chart.get("noise_percent", cfg.get("noise_percent", 4.0))))
         if not bars:
             print(f"{chart['output']}: no numbers for {chart['benchmark']} in {chart['machine']}", file=sys.stderr)
             continue
