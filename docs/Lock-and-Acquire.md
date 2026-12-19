@@ -70,6 +70,7 @@ Acquire tex                    ; read and write (today's default)
 	...
 Release                        ; or End Acquire
 
+Acquire tex Read Write        ; the same, spelled out
 Acquire tex Write [Only]       ; write only: no read-back, starts black (today's readback = False, #1230)
 Acquire tex Read [Only]        ; read only: nothing is uploaded at the end
 ```
@@ -87,6 +88,25 @@ What it does depends on the type:
   `Acquire obj`: a `Free...`/`Delete` from another thread waits for the block to end, one inside the block is done at its end.
 - **`:Bank`** (later): `ResizeBank`/`FreeBank` from another thread wait for the block, so a long `PeekInt`/`PokeInt` loop never sees
   the memory move.
+
+#### Acquiring without stalling (proposal)
+
+Reading a texture back from the GPU waits until the GPU has finished drawing it and copied it down, which can cost a frame. Xaymar
+noted there is no asynchronous acquire yet (19 Dec). It can reuse the shape `Lock` already has:
+
+```blitzbasic
+Try Acquire tex Read For 0     ; ready? then take it, else start the copy and go on
+	; pixels are here
+Else
+	; not copied yet; the copy keeps running, try again next frame
+End Acquire                    ; or Release, though End reads better after Else
+```
+
+- The first attempt that finds no fresh copy starts the GPU-to-CPU copy in the background and takes `Else` once `For ms` runs out.
+  A later attempt finds the copy done and enters the block without waiting.
+- `Write Only` never waits for the GPU (nothing is read back), so `For` changes nothing for it.
+- Without `For`, `Acquire` waits as it does today. As with `Lock`, `Try` is only sugar and `Else` needs `For`.
+- This is the same idea as the async texture loading (`TextureReady`), but without a second command to poll.
 
 The pixel commands inside the block still take their buffer as they do today; `Acquire` does not change the current buffer.
 
@@ -140,3 +160,4 @@ are only words right after an acquired object and stay usable as command names.
 
 1. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
 2. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
+3. Async acquire as `[Try] Acquire tex Read For ms ... Else ... End Acquire` (above), or its own command pair.
