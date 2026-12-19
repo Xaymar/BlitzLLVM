@@ -262,8 +262,8 @@ namespace bb::gfx {
 			stencil_views.insert(img.target_view);
 			return;
 		}
-		// Textures are sampled as arrays, with a layer for each frame of an animated one.
-		if ((aspect == VK_IMAGE_ASPECT_COLOR_BIT) && (info.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (info.samples == VK_SAMPLE_COUNT_1_BIT)) {
+		// Textures are sampled as arrays, with a layer for each frame of an animated one. So are depth textures (CreateTexture with D32F).
+		if (((aspect == VK_IMAGE_ASPECT_COLOR_BIT) || (aspect == VK_IMAGE_ASPECT_DEPTH_BIT)) && (info.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (info.samples == VK_SAMPLE_COUNT_1_BIT)) {
 			view.viewType                     = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
 			view.subresourceRange.layerCount = layers;
 			check(vkCreateImageView(vkd.device, &view, nullptr, vk_out<VkImageView>{ img.array_view }), "vkCreateImageView");
