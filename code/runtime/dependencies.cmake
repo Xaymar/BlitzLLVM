@@ -44,7 +44,7 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include/v
 	message(FATAL_ERROR "The submodule 'third_party/VulkanMemoryAllocator' is missing, run 'git submodule update --init' first.")
 endif()
 
-# volk loads the Vulkan functions; its single source is compiled into the runtime (graphics_volk.c), so it is not built on its own either.
+# volk loads the Vulkan functions; its single source is compiled into the runtime (rhi/vulkan/volk_loader.c), so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/volk/volk.c")
 	message(FATAL_ERROR "The submodule 'third_party/volk' is missing, run 'git submodule update --init' first.")
 endif()

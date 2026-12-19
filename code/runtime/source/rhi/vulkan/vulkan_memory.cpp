@@ -13,7 +13,7 @@
 
 // The memory of every buffer and image comes from VulkanMemoryAllocator, which lives in this file: its implementation is
 // compiled here and nowhere else. The Vulkan functions are not linked (SDL loads the loader at runtime): VMA takes the ones that volk
-// loaded (graphics_volk.c).
+// loaded (rhi/vulkan/volk_loader.c).
 #define VMA_IMPLEMENTATION
 #define VMA_STATIC_VULKAN_FUNCTIONS 0
 #define VMA_DYNAMIC_VULKAN_FUNCTIONS 0
@@ -21,7 +21,7 @@
 // A program must not stop because of what the allocator checks: allocations that were not freed are reported when profiling (see
 // destroy_allocator), and the checks of its own use of Vulkan are for its developers.
 #define VMA_ASSERT(expr)
-#include "graphics_vulkan.hpp"
+#include "rhi/vulkan/vulkan.hpp"
 #include "core/environment.h"
 #include "scene/scene.hpp"
 #include <atomic>

@@ -160,7 +160,7 @@ be done:
 |-----------------------------------------|----------------------------------------------------------|-------------------------------------------------|
 | `surface::vertices` (`buffer` in scene/scene.hpp) | `bb_realloc`, the runtime's own allocator, 16-byte granules | `buffer` gets an alignment parameter; aligned growth is `bb_aligned_alloc` + copy + `bb_aligned_free` (there is no aligned realloc) |
 | `skin_data` bind and posed arrays       | `buffer<float>`, same                                    | same aligned `buffer`                           |
-| Vulkan mesh buffers                     | `graphics_vulkan_memory.cpp`, alignment from the buffer's memory requirements | at least 64 for `memory::mesh` vertex buffers, so the mapped pointer is aligned too |
+| Vulkan mesh buffers                     | `rhi/vulkan/vulkan_memory.cpp`, alignment from the buffer's memory requirements | at least 64 for `memory::mesh` vertex buffers, so the mapped pointer is aligned too |
 | Direct3D 11 mesh buffers                | a system-memory shadow copy (`gpu_buffer::mapped`)       | shadow allocated with `bb_aligned_alloc(64, ...)` |
 | OpenGL mesh buffers                     | `glMapBufferRange`                                        | already at least 64 (`GL_MIN_MAP_BUFFER_ALIGNMENT` is at least 64 since 4.2); check and assert |
 

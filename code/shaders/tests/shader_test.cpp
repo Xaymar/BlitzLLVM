@@ -362,7 +362,7 @@ void main()
 	}
 
 	// Every variant compiles for Vulkan and for OpenGL with glslang, and for Vulkan also as a device with subgroups gets it (BB_SUBGROUPS,
-	// SPIR-V 1.3, see compile_shader_source in graphics_vulkan.cpp).
+	// SPIR-V 1.3, see compile_shader_source in rhi/vulkan/vulkan_device.cpp).
 	void check_runtime_sources()
 	{
 		for (variant const& v : variants) {

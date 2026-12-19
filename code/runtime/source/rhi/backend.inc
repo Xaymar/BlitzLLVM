@@ -1,7 +1,7 @@
 // The calls that a backend of the rendering hardware interface implements. Each line gives the result, the name, the parameters and the
-// names of the parameters. BB_RHI_CALL lines are the functions of bb::rhi that rhi.hpp declares, and BB_GFX_CALL lines are the functions
-// of bb::gfx that work on the images and shaders of the shared code (graphics/internal.hpp declares them). rhi_backend.hpp makes the
-// table of a backend from this list, and graphics_backend.cpp the functions that call through the table.
+// names of the parameters. BB_RHI_CALL lines are the functions of bb::rhi that rhi/rhi.hpp declares, and BB_GFX_CALL lines are the functions
+// of bb::gfx that work on the images and shaders of the shared code (graphics/internal.hpp declares them). rhi/backend.hpp makes the
+// table of a backend from this list, and rhi/backend.cpp the functions that call through the table.
 BB_RHI_CALL(sampler, get_sampler, (const sampler_desc& s), (s))
 BB_RHI_CALL(void, destroy_samplers, (), ())
 BB_RHI_CALL(void, forget_samplers, (), ())

@@ -40,7 +40,7 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/graphics/surfaces.cpp"
 	"source/graphics/window.cpp"
 	"source/graphics/recovery.cpp"
-	"source/graphics_vulkan_memory.cpp"
+	"source/rhi/vulkan/vulkan_memory.cpp"
 	"source/graphics/streaming.cpp"
 	"source/collision/physics.cpp"
 	"source/collision/pick_physics.cpp"
@@ -131,11 +131,11 @@ target_sources(blitzrt_objects PRIVATE
 	"source/audio/effects.c"
 	"source/files/streams.h"
 	"source/files/path.h"
-	"source/graphics_backend.cpp"
+	"source/rhi/backend.cpp"
 	"source/graphics/resources.cpp"
 	"source/graphics/buffer_objects.cpp"
-	"source/graphics_vulkan.cpp"
-	"source/graphics_volk.c"
+	"source/rhi/vulkan/vulkan_device.cpp"
+	"source/rhi/vulkan/volk_loader.c"
 	"source/shaders/cache.hpp"
 	"source/shaders/cache.cpp"
 	"source/shaders/spirv.hpp"
@@ -235,14 +235,14 @@ blitzrt_include_directories(PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 # The OpenGL backend (BLITZLLVM_RENDERER=opengl), on Linux and Windows. macOS has no OpenGL 4.3. The backend gets every function of
 # OpenGL from SDL when it starts, so the runtime and the programs do not link to an OpenGL library.
 if(WIN32 OR (UNIX AND NOT APPLE))
-	target_sources(blitzrt_objects PRIVATE "source/graphics_opengl.cpp")
+	target_sources(blitzrt_objects PRIVATE "source/rhi/opengl/opengl_device.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_OPENGL)
 endif()
 
 # The Direct3D 11 backend (BLITZLLVM_RENDERER=d3d11), on Windows. It compiles its shaders at runtime with D3DCompile of Windows' own
 # d3dcompiler_47.dll, loaded from System32 when it is first needed, not linked (docs/Shader-Sources.md).
 if(WIN32)
-	target_sources(blitzrt_objects PRIVATE "source/graphics_d3d11.cpp" "source/shaders/d3dcompile.hpp" "source/shaders/d3dcompile.cpp")
+	target_sources(blitzrt_objects PRIVATE "source/rhi/d3d11/d3d11_device.cpp" "source/shaders/d3dcompile.hpp" "source/shaders/d3dcompile.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_D3D11)
 endif()
 

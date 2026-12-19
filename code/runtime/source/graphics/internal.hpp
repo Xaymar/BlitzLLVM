@@ -18,7 +18,7 @@
 #include "core/load_pool.hpp"
 #include "core/mapped_file.h"
 #include "core/profile.hpp"
-#include "rhi.hpp"
+#include "rhi/rhi.hpp"
 #include "shaders/sources.hpp"
 #include "system/window_thread.hpp"
 
@@ -475,7 +475,7 @@ namespace bb::gfx {
 		uint32_t       index = 0;
 	};
 	struct frame_slot {
-		bb::rhi::frame_sync sync; // Command buffer, fence and the acquire semaphore (see rhi.hpp).
+		bb::rhi::frame_sync sync; // Command buffer, fence and the acquire semaphore (see rhi/rhi.hpp).
 		rhi::gpu_buffer entity_buffer;
 		uint32_t        entity_capacity   = 0;
 		bb::rhi::binding_group entity_set;

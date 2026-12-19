@@ -14,7 +14,7 @@
 // Vulkan: the device, the swapchain, pipelines, and the images and buffers on the GPU.
 
 #include "system/window_thread.hpp"
-#include "graphics_vulkan.hpp"
+#include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "shaders/spirv.hpp"
@@ -3237,7 +3237,7 @@ namespace bb::rhi::vulkan {
 const bb::rhi::backend_table bb::rhi::vulkan_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &bb::rhi::vulkan::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::vulkan::name,
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 };

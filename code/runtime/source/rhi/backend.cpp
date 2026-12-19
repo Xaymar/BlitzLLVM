@@ -14,8 +14,8 @@
 // one of Vulkan, Direct3D 11 and OpenGL is taken that this build has and that can start on this machine (can_start of the backend). If
 // none can, it is the first one that this build has, whose message then says what is missing. Asking for one that this build does not
 // have ends the program with a message.
-// The calls of the backends go through a table (rhi_backend.hpp); the functions at the end of this file call through it.
-#include "rhi_backend.hpp"
+// The calls of the backends go through a table (rhi/backend.hpp); the functions at the end of this file call through it.
+#include "rhi/backend.hpp"
 #include "core/environment.h"
 
 namespace bb::rhi {
@@ -97,7 +97,7 @@ namespace bb::rhi {
 				snprintf(message, sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", name_of(asked), name_of(asked));
 				bb::gfx::fail(message);
 			}
-			active_backend = table_of(asked); // From here on every call of rhi_backend.inc goes to it.
+			active_backend = table_of(asked); // From here on every call of rhi/backend.inc goes to it.
 			return asked;
 		}();
 		return selected;
@@ -138,7 +138,7 @@ namespace bb::rhi {
 #define BB_RHI_CALL(result, name, parameters, arguments) \
 	result name parameters { return active_backend->name arguments; }
 #define BB_GFX_CALL(result, name, parameters, arguments)
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 } // namespace bb::rhi
@@ -147,7 +147,7 @@ namespace bb::gfx {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) \
 	result name parameters { return bb::rhi::active_backend->gfx_##name arguments; }
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 } // namespace bb::gfx

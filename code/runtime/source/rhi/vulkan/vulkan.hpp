@@ -13,10 +13,10 @@
 // What the files of the Vulkan backend share: Vulkan itself, its functions, the state of the device, and the helpers that
 // speak in Vulkan types. The shared graphics code does not include this.
 #pragma once
-#include "rhi_backend.hpp"
+#include "rhi/backend.hpp"
 #include <atomic>
 #include <bit>
-#include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (graphics_volk.c).
+#include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (rhi/vulkan/volk_loader.c).
 #include <vk_mem_alloc.h>
 #include <SDL3/SDL_vulkan.h>
 
@@ -105,7 +105,7 @@ namespace bb::gfx {
 	VkFormat vk_format(bb::rhi::format format);
 	bb::rhi::format rhi_format(VkFormat format);
 	inline VkShaderModule vk_shader(bb::rhi::shader shader) { return VkShaderModule(shader.id); }
-	/** Makes the pipeline of a description: the one translation to Vulkan state, see rhi.hpp. */
+	/** Makes the pipeline of a description: the one translation to Vulkan state, see rhi/rhi.hpp. */
 	VkPipeline build_pipeline(const bb::rhi::pipeline_desc& desc);
 	/** The pipeline to draw to an image of that format, built the first time. */
 	VkPipeline vk_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format);
@@ -140,18 +140,18 @@ namespace bb::gfx {
 	}
 } // namespace bb::gfx
 
-// The calls of rhi_backend.inc as this backend defines them.
+// The calls of rhi/backend.inc as this backend defines them.
 namespace bb::rhi::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments) result name parameters;
 #define BB_GFX_CALL(result, name, parameters, arguments)
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 } // namespace bb::rhi::vulkan
 namespace bb::gfx::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) result name parameters;
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 } // namespace bb::gfx::vulkan

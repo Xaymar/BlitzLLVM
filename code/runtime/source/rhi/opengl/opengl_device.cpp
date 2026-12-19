@@ -25,7 +25,7 @@
 //   that says the set and the binding (see bb_opengl.h), from which the texture units and buffer bindings are given out.
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
 #include "system/window_thread.hpp"
-#include "rhi_backend.hpp"
+#include "rhi/backend.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
@@ -2670,7 +2670,7 @@ namespace bb::rhi::opengl {
 const bb::rhi::backend_table bb::rhi::opengl_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &bb::rhi::opengl::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::opengl::name,
-#include "rhi_backend.inc"
+#include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 };

@@ -456,7 +456,7 @@ static const char* bb_ram_size(void)
 	return bb_copy(buffer, (size_t)n);
 }
 
-const char* bb_renderer_name(void); // graphics_backend.cpp
+const char* bb_renderer_name(void); // rhi/backend.cpp
 
 // An environment variable that holds a path, as a name of the program. NULL if it is not set.
 static const char* bb_env_path(const char* variable)
