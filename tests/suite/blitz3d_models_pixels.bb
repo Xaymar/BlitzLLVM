@@ -848,13 +848,13 @@ Function Test_fbx_pixels:Void()
 	Graphics3D 160, 120, 32, 2
 	SetBuffer BackBuffer()
 
-	Local camera:Int32 = CreateCamera()
+	Local camera:CameraEntity = CreateCamera()
 	CameraClsColor camera, 10, 20, 30
 	; The square is 2 wide, which is 16 pixels at 10 away; its picture has four colors, one in each corner: blue at the top left, white at
 	; the top right, red at the bottom left and green at the bottom right. Full bright, so that only the picture and the color of the material
 	; (1, 0.5, 0.25) count. Its node is at x = 2 of the file (-2 here), which the mesh is moved back by.
-	Local quad:Int32 = LoadMesh("models/fbx_quad_bin.fbx")
-	CheckTrue "LoadMesh of the square", quad <> 0
+	Local quad:MeshEntity = LoadMesh("models/fbx_quad_bin.fbx")
+	CheckTrue "LoadMesh of the square", quad <> Null
 	EntityFX quad, 1
 	PositionEntity quad, 2, 0, 0
 	; The front of the face looks to +z: the camera is in front of it and looks back.

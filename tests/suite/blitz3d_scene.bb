@@ -2467,10 +2467,10 @@ Function Test_fbx:Void()
 	Graphics3D 320, 240, 32, 2
 
 	; A square on a node at x = 2 (which is x = -2 here), with a material and a picture.
-	Local quad:Int32 = LoadAnimMesh("models/fbx_quad.fbx")
-	CheckTrue "LoadAnimMesh of a text .fbx", quad <> 0
-	Local node:Int32 = FindChild(quad, "quad")
-	CheckTrue "The node is there with its name", node <> 0
+	Local quad:Entity = LoadAnimMesh("models/fbx_quad.fbx")
+	CheckTrue "LoadAnimMesh of a text .fbx", quad <> Null
+	Local node:Entity = FindChild(quad, "quad")
+	CheckTrue "The node is there with its name", node <> Null
 	Check "Node position x is mirrored", EntityX(node), -2
 	Check "Not animated", AnimLength(quad), -1
 	Check "The node has a surface", CountSurfaces(node), 1
@@ -2496,8 +2496,8 @@ Function Test_fbx:Void()
 	Check "The picture is 2 wide", TextureWidth(tex), 2
 
 	; The same square in a binary file, as one mesh with the node put in.
-	Local flat:Int32 = LoadMesh("models/fbx_quad_bin.fbx")
-	CheckTrue "LoadMesh of a binary .fbx", flat <> 0
+	Local flat:MeshEntity = LoadMesh("models/fbx_quad_bin.fbx")
+	CheckTrue "LoadMesh of a binary .fbx", flat <> Null
 	Check "One surface", CountSurfaces(flat), 1
 	s = GetSurface(flat, 1)
 	Check "The same vertices", CountVertices(s), 4
@@ -2511,30 +2511,30 @@ Function Test_fbx:Void()
 	Check "Right edge with the node", most, -1
 
 	; Files that are not models.
-	CheckFalse "A file that ends in the middle gives nothing", LoadMesh("models/fbx_bad.fbx") <> 0
+	CheckFalse "A file that ends in the middle gives nothing", LoadMesh("models/fbx_bad.fbx") <> Null
 
 	; Z up: the node at z = 3 of the file is at y = 3 here, and its triangle stands up along y (the turn can be in the node or in the vertices).
-	Local zup:Int32 = LoadAnimMesh("models/fbx_zup.fbx")
-	Local up:Int32 = FindChild(zup, "up")
-	CheckTrue "LoadAnimMesh of a file with z up", up <> 0
+	Local zup:Entity = LoadAnimMesh("models/fbx_zup.fbx")
+	Local up:Entity = FindChild(zup, "up")
+	CheckTrue "LoadAnimMesh of a file with z up", up <> Null
 	Check "Up is y", EntityY(up), 3, 0.001
 	Check "Not along z", EntityZ(up), 0, 0.001
 	s = GetSurface(up, 1)
 	most = -1000
 	For v = 0 To CountVertices(s) - 1
-		TFormPoint VertexX(s, v), VertexY(s, v), VertexZ(s, v), up, 0
+		TFormPoint VertexX(s, v), VertexY(s, v), VertexZ(s, v), up, Null
 		If TFormedY() > most Then most = TFormedY()
 	Next
 	Check "The triangle stands up", most, 4, 0.001
 
 	; A skinned strip with two bones, a node that turns, a light and a camera.
-	Local rig:Int32 = LoadAnimMesh("models/fbx_rig.fbx")
-	CheckTrue "LoadAnimMesh of a rig", rig <> 0
-	Local skin:Int32 = FindChild(rig, "skin")
-	Local bone:Int32 = FindChild(rig, "bone_b")
-	Local spinner:Int32 = FindChild(rig, "spinner")
-	Local tip:Int32 = FindChild(spinner, "tip")
-	CheckTrue "The nodes are there", skin <> 0 And bone <> 0 And spinner <> 0 And tip <> 0
+	Local rig:Entity = LoadAnimMesh("models/fbx_rig.fbx")
+	CheckTrue "LoadAnimMesh of a rig", rig <> Null
+	Local skin:Entity = FindChild(rig, "skin")
+	Local bone:Entity = FindChild(rig, "bone_b")
+	Local spinner:Entity = FindChild(rig, "spinner")
+	Local tip:Entity = FindChild(spinner, "tip")
+	CheckTrue "The nodes are there", skin <> Null And bone <> Null And spinner <> Null And tip <> Null
 	Check "One second is 60 frames", AnimLength(rig), 60, 0.01
 	Local sf:Int32 = GetSurface(skin, 1)
 	; The file has no normals and says nothing about smoothing, so each face gets its own: the two faces do not share vertices.
@@ -2544,7 +2544,7 @@ Function Test_fbx:Void()
 	SetAnimTime rig, 0
 	Local rest:Int32 = CreateBank(CountVertices(sf) * 8)
 	For v = 0 To CountVertices(sf) - 1
-		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, 0
+		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, Null
 		PokeFloat rest, v * 8, TFormedX()
 		PokeFloat rest, v * 8 + 4, TFormedY()
 	Next
@@ -2553,7 +2553,7 @@ Function Test_fbx:Void()
 	Local wrong:Int32 = 0
 	Local share:Float32
 	For v = 0 To CountVertices(sf) - 1
-		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, 0
+		TFormPoint VertexX(sf, v), VertexY(sf, v), VertexZ(sf, v), skin, Null
 		share = PeekFloat(rest, v * 8 + 4) / 2
 		If Abs(TFormedX() - (PeekFloat(rest, v * 8) - 0.75 * share)) > 0.01 Then wrong = wrong + 1
 	Next
@@ -2567,18 +2567,18 @@ Function Test_fbx:Void()
 	Check "Tip z", EntityZ(tip, True), 0, 0.01
 
 	; A light that is not turned shines down, as the lights of FBX do, and a camera that is not turned looks along x of the file (-x here).
-	Local lamp:Int32 = FindChild(rig, "lamp_light")
-	CheckTrue "The light is there", lamp <> 0
-	TFormVector 0, 0, 1, lamp, 0
+	Local lamp:Entity = FindChild(rig, "lamp_light")
+	CheckTrue "The light is there", lamp <> Null
+	TFormVector 0, 0, 1, lamp, Null
 	Check "The light shines down", TFormedY(), -1, 0.001
-	Local eye:Int32 = FindChild(rig, "eye_camera")
-	CheckTrue "The camera is there", eye <> 0
-	TFormVector 0, 0, 1, eye, 0
+	Local eye:Entity = FindChild(rig, "eye_camera")
+	CheckTrue "The camera is there", eye <> Null
+	TFormVector 0, 0, 1, eye, Null
 	Check "The camera looks along -x", TFormedX(), -1, 0.001
 
 	; Without animation, the whole thing as it looks at the start.
-	Local still:Int32 = LoadMesh("models/fbx_rig.fbx")
-	CheckTrue "LoadMesh of a skinned model", still <> 0
+	Local still:MeshEntity = LoadMesh("models/fbx_rig.fbx")
+	CheckTrue "LoadMesh of a skinned model", still <> Null
 	Check "The strip is one surface", CountSurfaces(still), 1
 
 	; Files that end anywhere, and bytes that are wrong, never crash: the model is found or LoadMesh gives 0.
@@ -2587,7 +2587,7 @@ Function Test_fbx:Void()
 	Local cut:Int32
 	Local damaged:Int32
 	Local i:Int32
-	Local m:Int32
+	Local m:MeshEntity
 	Local b:Int32
 	For cut = 27 To total - 1 Step 19
 		SeekFile source, 0
@@ -2599,7 +2599,7 @@ Function Test_fbx:Void()
 		Next
 		CloseFile damaged
 		m = LoadMesh("models/suite_fbx_cut.fbx")
-		If m <> 0 Then FreeEntity m
+		If m <> Null Then FreeEntity m
 	Next
 	CloseFile source
 	DeleteFile "models/suite_fbx_cut.fbx"
