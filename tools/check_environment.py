@@ -21,7 +21,7 @@ page = read("tools/wiki/pages/Environment-Variables.md")
 documented = set(re.findall(r"`(BLITZLLVM_[A-Z0-9_]+)(?:=[^`]*)?`", page))
 
 read_names = set()
-for directory in ("code_runtime/source", "code_compiler/source", "code_tidy/source", "code/format/source"):
+for directory in ("code_runtime/source", "code_compiler/source", "code/tidy/source", "code/format/source"):
     for name in sorted(os.listdir(os.path.join(root, directory))):
         if not name.endswith((".c", ".cpp", ".h", ".hpp", ".inc")):
             continue

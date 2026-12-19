@@ -162,7 +162,7 @@ add_subdirectory("code/shaders")
 add_subdirectory("code_compiler")
 add_subdirectory("code/tools")
 add_subdirectory("code/format")
-add_subdirectory("code_tidy")
+add_subdirectory("code/tidy")
 add_subdirectory("code_lsp")
 add_subdirectory("code_recompiler")
 
