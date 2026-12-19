@@ -139,7 +139,7 @@ A pull request does not run the tests that its changes can not affect. The `Gath
 | What changed | What runs |
 | --- | --- |
 | Documentation, the wiki sources, `extra/`, the benchmarks, other workflows | Nothing. The check succeeds without building. |
-| One part of the runtime, for example `sound.c` (audio), `network.c` (network), `movie.cpp` (movies), `gui_*.cpp` (BlitzPlus GUI), `scene*.cpp` (Blitz3D), `files/files.c` (files), `graphics_*.cpp` (everything that draws) | The tests of that part. |
+| One part of the runtime, for example `sound.c` (audio), `network/network.c` (network), `movie.cpp` (movies), `gui_*.cpp` (BlitzPlus GUI), `scene*.cpp` (Blitz3D), `files/files.c` (files), `graphics_*.cpp` (everything that draws) | The tests of that part. |
 | A test program (`tests/suite/x.bb`) | The compile and run tests of that program only. |
 | A sample, tutorial or game (`samples/**/*.bb`) | The `samples-compile-*` tests, which compile every program in `samples/` (they are not run). Other files in `samples/`, such as screenshots, run nothing. |
 | A test of one tool or the command line (`tests/cli`, `tests/format`, `tests/tidy`, `code/format`, `code/tidy`, `code/tools`) | The tests of that tool. |

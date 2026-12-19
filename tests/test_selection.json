@@ -105,7 +105,7 @@
 		{"match": "^code/compiler/userlibs/", "areas": "cli"},
 
 		{"match": "^code/runtime/source/sound(_effects)?\\.[ch]$", "areas": "audio"},
-		{"match": "^code/runtime/source/(network|multiplayer)\\.c$", "areas": "network"},
+		{"match": "^code/runtime/source/network/", "areas": "network"},
 		{"match": "^code/runtime/source/files/|^code/runtime/source/banks\\.c$", "areas": "files"},
 		{"match": "^code/runtime/source/movie\\.cpp$", "areas": "movies"},
 		{"match": "^code/runtime/source/gui_[a-z_]+\\.(cpp|hpp)$", "areas": "gui"},

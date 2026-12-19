@@ -161,7 +161,7 @@ char* bb_path_utf8(const char* path)
 ////////////////////////////////////////////////////////////////////////////////
 // Streams
 //
-// Files, directories and (see network.c) connections are all handles into this table. Index 0 is never used.
+// Files, directories and (see network/network.c) connections are all handles into this table. Index 0 is never used.
 ////////////////////////////////////////////////////////////////////////////////
 // The file and stream handles of the running program. thread_local, as the program runs on one thread.
 typedef struct bb_file_state {
