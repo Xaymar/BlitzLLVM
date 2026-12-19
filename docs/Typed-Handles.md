@@ -4,7 +4,8 @@
 # Typed handles: `:Entity`, `:Image`, `:Stream` and friends
 
 Status: design for 3.1, tracked in [#917](https://github.com/Xaymar/BlitzLLVM/issues/917). Nothing merged yet.
-`Lock Buffer ... End Lock` ([#1236](https://github.com/Xaymar/BlitzLLVM/issues/1236)) builds on it.
+`Lock Buffer ... End Lock` ([#1236](https://github.com/Xaymar/BlitzLLVM/issues/1236)) builds on it; with typed handles it becomes
+`Acquire ... End Acquire` ([Lock-and-Acquire.md](Lock-and-Acquire.md)).
 
 ## Why
 

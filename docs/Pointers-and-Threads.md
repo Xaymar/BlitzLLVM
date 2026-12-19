@@ -78,7 +78,7 @@ Because modern mode decides for the whole program from its main file, an include
 modern mode fails with the same error, at the line in the included file. There are no separate pragmas for the parts (decided by
 Xaymar, 3 Dec 2026): they all depend on `Global` and `Dim` being gone from functions, which only `modern` guarantees.
 
-The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`, `TryLock`, `Acquire`) are only reserved in modern mode, so a program in the original's
+The keywords this adds (`Pointer`, `Unsafe`, `Thread`, `Extern`, `Signature`, `Lock`, `Try`, `Acquire`) are only reserved in modern mode, so a program in the original's
 syntax can keep using them as names.
 
 ## Prior art: BlitzMax
@@ -402,7 +402,7 @@ numbers but cannot corrupt the runtime. `-d` cannot detect it. The documentation
 
 | Command | What it does |
 |---|---|
-| `CreateMutex()`, `FreeMutex(m)`, and the `Lock` and `TryLock` blocks below | mutual exclusion, not recursive |
+| `CreateMutex()`, `FreeMutex(m)`, and the `Lock` and `Try Lock` blocks (Lock-and-Acquire.md) | mutual exclusion, not recursive |
 | `CreateSemaphore(count)`, `WaitSemaphore(s, timeout)`, `PostSemaphore(s)`, `FreeSemaphore(s)` | counting |
 | `CreateSignal()`, `WaitSignal(s, timeout)`, `SetSignal(s)`, `ResetSignal(s)`, `FreeSignal(s)` | one thread waits for another |
 | `CreateBarrier(count)`, `WaitBarrier(b)`, `FreeBarrier(b)` | all threads meet at one point (per-frame work) |
@@ -413,24 +413,8 @@ Semaphores, signals (events) and condition variables are not settled: Xaymar wan
 language that was not built for objects (9 Dec). The rows above are a starting point, not a decision; open question 12.
 
 A mutex is only locked through a block, so an unlock can't be forgotten (Xaymar, 9 Dec). There are no `LockMutex` and `UnlockMutex`
-commands:
-
-```blitzbasic
-Lock m
-	; only one thread at a time runs this
-End Lock
-
-TryLock m
-	; got the lock without waiting
-Else
-	; another thread has it; nothing was locked
-End Lock
-```
-
-- `End Lock` can also be written `EndLock`, like `End If`/`EndIf`.
-- The block unlocks on every way out: the end of the block, `Return`, `Exit`, `Goto` out of it, and a runtime error.
-- `TryLock m, timeout` waits up to `timeout` milliseconds before taking the `Else` branch; without it, it does not wait.
-- Blocks nest, and the runtime's `-d` checks catch locking the same mutex twice in one thread (it would deadlock).
+commands. The blocks (`Lock m ... End Lock`, `Try Lock m For 2000 ... Else ... End Lock`) and the `Acquire` block are designed in
+[Lock-and-Acquire.md](Lock-and-Acquire.md), together with buffers and other handles (19 Dec).
 
 `-d` checks for locks:
 
@@ -521,7 +505,7 @@ Each step is its own PR, after the current feature set is merged. Every step che
    thread, so every command works on every thread.
 7. Strong and weak references: the strong count, deferred `Delete`, `For Each` and thread arguments as strong, `Acquire ... End Acquire`,
    type list locks, atomic string stores.
-8. Channels, atomics on banks, mutexes with `Lock` and `TryLock` blocks, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
+8. Channels, atomics on banks, mutexes with `Lock` and `Try Lock` blocks, semaphores, signals, barriers, `RunParallel`; `-d` lock checks.
 9. Wiki translation table and compatibility include for BlitzPointer/FastPointer names.
 
 Steps 1 to 4 and 5 to 8 are independent of each other.
