@@ -264,6 +264,7 @@ blitzrt_include_directories(SYSTEM PRIVATE
 	"${PROJECT_SOURCE_DIR}/third_party/stb"
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
+	"${PROJECT_SOURCE_DIR}/third_party/ufbx"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
 	"${PROJECT_SOURCE_DIR}/third_party/volk"
 )

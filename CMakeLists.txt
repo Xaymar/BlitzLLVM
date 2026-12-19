@@ -206,7 +206,7 @@ endif()
 set(BLITZ_REQUIRED_LICENSES BlitzLLVM/LICENSE.adoc utf8proc/LICENSE.md Vulkan-Headers/LICENSE.md VulkanMemoryAllocator/LICENSE.txt volk/LICENSE.md SMAA/LICENSE CourierPrime/OFL.txt glslang/LICENSE.txt ${BLITZRT_REQUIRED_LICENSES})
 # check-licenses.sh reads the same list, so that it does not ask a package for the licenses of libraries that the system provides.
 list(JOIN BLITZ_REQUIRED_LICENSES "\n" _REQUIRED_LICENSES)
-file(WRITE "${CMAKE_BINARY_DIR}/required-licenses.txt" "${_REQUIRED_LICENSES}\nstb/LICENSE\ncgltf/LICENSE\n")
+file(WRITE "${CMAKE_BINARY_DIR}/required-licenses.txt" "${_REQUIRED_LICENSES}\nstb/LICENSE\ncgltf/LICENSE\nufbx/LICENSE\n")
 install(CODE "
 	foreach(_LICENSE IN ITEMS ${BLITZ_REQUIRED_LICENSES})
 		if(NOT EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/licenses/\${_LICENSE}\")

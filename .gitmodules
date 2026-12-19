@@ -91,3 +91,7 @@
 	path = third_party/volk
 	url = https://github.com/zeux/volk
 	shallow = true
+[submodule "third_party/ufbx"]
+	path = third_party/ufbx
+	url = https://github.com/ufbx/ufbx
+	shallow = true
