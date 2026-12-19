@@ -187,6 +187,29 @@ Local r:Int32 = ReadPixel(96, 32, BackBuffer())
 CheckTrue "Order-independent transparency: the left instance is red", (((l Shr 16) And 255) > 100) And (((l Shr 8) And 255) < 20)
 CheckTrue "Order-independent transparency: the right instance is green", (((r Shr 8) And 255) > 100) And (((r Shr 16) And 255) < 20)
 GraphicsOrderIndependentTransparency 0
+EntityAlpha leftCube, 1
+EntityAlpha rightCube, 1
+
+; A depth texture in a slot (BB_DEPTHTEXTURE_USER): a camera at the same place keeps the depth of the cubes in it (SetCameraDepthBuffer,
+; the texture has the size of the window, so its places are those of the window), and bb_sample_compare compares a depth with it, 1
+; where the depth is at least the one there (1 near, 0 far). The front of the left cube is at 3, a depth of about 1 / 3; around the cubes
+; nothing was drawn, a depth of 0. Red: the middle of the left cube against 0.2 (behind it, 0); green: the same against 0.5 (in front, 1);
+; blue: a place above the cubes against 0.2 (1).
+Local depthTexture:Int32 = CreateTexture(128, 64, 0, 1, 14)
+Local depthCamera:Int32 = CreateCamera()
+SetCameraDepthBuffer depthCamera, TextureBuffer(depthTexture)
+Local compareCode:String = "BB_DEPTHTEXTURE_USER(shadow, 1)" + Chr(10)
+compareCode = compareCode + "float4 bb_user_fragment(BB_FragmentData f) { return float4(bb_sample_compare(shadow, float2(0.25, 0.5), 0.2), "
+compareCode = compareCode + "bb_sample_compare(shadow, float2(0.25, 0.5), 0.5), bb_sample_compare(shadow, float2(0.5, 0.1), 0.2), 1.0); }" + Chr(10)
+Local compare:Int32 = CreateShader(compareCode)
+CheckTrue "A shader with a depth texture compiles", compare <> 0
+SetShaderTexture compare, 1, depthTexture
+SetEntityShader leftCube, compare
+SetEntityShader rightCube, compare
+RenderWorld ; The depth camera is made after the main camera, so it draws after it: the second RenderWorld sees its depth.
+RenderWorld
+CheckS "bb_sample_compare: behind the cube, in front of it, and where nothing was drawn", Pixel(32, 32), "0,255,255"
+FreeEntity depthCamera
 Flip
 
 EndGraphics
