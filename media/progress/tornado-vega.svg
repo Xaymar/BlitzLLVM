@@ -12,11 +12,11 @@
 <text class="m" x="26" y="24.0" font-size="9" text-anchor="end" dominant-baseline="central">50</text>
 <text class="m" x="26" y="12" font-size="9" text-anchor="end">ms</text>
 <text class="t" x="546" y="11" font-size="11" text-anchor="end" font-weight="600">Tornado score, 1920x1080<tspan class="m" font-weight="400"> · ms per frame, lower is better · Shibela, Vega 8 iGPU</tspan></text>
-<path fill="url(#bar_l)" d="M139.0,196 V38.4 Q139.0,35.4 142.0,35.4 H176.0 Q179.0,35.4 179.0,38.4 V196 Z"><title>2026.11.27.28792: 46.7 ms</title></path>
-<text class="t" x="159.0" y="32.4" font-size="8.5" text-anchor="middle">46.7</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(159.0,192) rotate(-90)">2026.11.27.28792</text>
-<path fill="url(#bar_l)" d="M397.0,196 V36.0 Q397.0,33.0 400.0,33.0 H434.0 Q437.0,33.0 437.0,36.0 V196 Z"><title>2026.12.4.25447: 47.4 ms</title></path>
-<text class="t" x="417.0" y="30.0" font-size="8.5" text-anchor="middle">47.4</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(417.0,192) rotate(-90)">2026.12.4.25447</text>
+<path fill="url(#bar_l)" d="M42.0,196 V38.4 Q42.0,35.4 45.0,35.4 H79.0 Q82.0,35.4 82.0,38.4 V196 Z"><title>2026.11.27.28792: 46.7 ms</title></path>
+<text class="t" x="62.0" y="32.4" font-size="8.5" text-anchor="middle">46.7</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(62.0,192) rotate(-90)">2026.11.27.28792</text>
+<path fill="url(#bar_l)" d="M106.0,196 V36.0 Q106.0,33.0 109.0,33.0 H143.0 Q146.0,33.0 146.0,36.0 V196 Z"><title>2026.12.4.25447: 47.4 ms</title></path>
+<text class="t" x="126.0" y="30.0" font-size="8.5" text-anchor="middle">47.4</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(126.0,192) rotate(-90)">2026.12.4.25447</text>
 <line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
 </svg>

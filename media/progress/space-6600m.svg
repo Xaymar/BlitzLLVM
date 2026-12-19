@@ -14,11 +14,11 @@
 <text class="m" x="26" y="73.1" font-size="9" text-anchor="end" dominant-baseline="central">50</text>
 <text class="m" x="26" y="12" font-size="9" text-anchor="end">ms</text>
 <text class="t" x="546" y="11" font-size="11" text-anchor="end" font-weight="600">Space journey score, 1920x1080<tspan class="m" font-weight="400"> · ms per frame, lower is better · Shibela, RX 6600M</tspan></text>
-<path fill="url(#bar_l)" d="M139.0,196 V50.6 Q139.0,47.6 142.0,47.6 H176.0 Q179.0,47.6 179.0,50.6 V196 Z"><title>2026.11.27.28792: 60.4 ms</title></path>
-<text class="t" x="159.0" y="44.6" font-size="8.5" text-anchor="middle">60.4</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(159.0,192) rotate(-90)">2026.11.27.28792</text>
-<path fill="url(#bar_l)" d="M397.0,196 V65.1 Q397.0,62.1 400.0,62.1 H434.0 Q437.0,62.1 437.0,65.1 V196 Z"><title>2026.12.4.25447: 54.5 ms</title></path>
-<text class="t" x="417.0" y="59.1" font-size="8.5" text-anchor="middle">54.5</text>
-<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(417.0,192) rotate(-90)">2026.12.4.25447</text>
+<path fill="url(#bar_l)" d="M42.0,196 V50.6 Q42.0,47.6 45.0,47.6 H79.0 Q82.0,47.6 82.0,50.6 V196 Z"><title>2026.11.27.28792: 60.4 ms</title></path>
+<text class="t" x="62.0" y="44.6" font-size="8.5" text-anchor="middle">60.4</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(62.0,192) rotate(-90)">2026.11.27.28792</text>
+<path fill="url(#bar_l)" d="M106.0,196 V65.1 Q106.0,62.1 109.0,62.1 H143.0 Q146.0,62.1 146.0,65.1 V196 Z"><title>2026.12.4.25447: 54.5 ms</title></path>
+<text class="t" x="126.0" y="59.1" font-size="8.5" text-anchor="middle">54.5</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(126.0,192) rotate(-90)">2026.12.4.25447</text>
 <line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
 </svg>
