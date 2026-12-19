@@ -139,6 +139,4 @@ are only words right after an acquired object and stay usable as command names.
 ## Open questions
 
 1. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
-2. `Acquire a:Buffer Read Only` in Xaymar's sketch names the type. The compiler already knows it from the variable, so the proposal
-   leaves it out; the only use would be picking a texture's buffer (`Acquire tex:Buffer`), which `Acquire tex` already does.
-3. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
+2. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
