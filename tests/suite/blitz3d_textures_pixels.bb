@@ -925,6 +925,73 @@ Function Test_masked_drawn_mip_coverage_pixels:Void()
 	CheckFar("LoadTexture, written after")
 End Function
 
+; --- masked_gpu_levels_pixels ---
+; The smaller levels of a masked texture with mip maps that the GPU makes after drawing (graphics_coverage.cpp) are the ones that
+; loading makes on the CPU (coverage_chain): a picture of texels with every alpha and color is saved, loaded as a masked texture with
+; mip maps (made on the CPU), and its first level (as loading left it, which fills the colors of see-through texels) is copied into a
+; CreateTexture texture of the same flags (made on the GPU, when its level is read), as plain RGBA8, as sRGB (2048, where the GPU's
+; powers may round one step apart) and premultiplied (8192). Needs a window and a GPU.
+Function CompareLevels_masked_gpu_levels_pixels:Void(what:String, flags:Int32, tolerance:Int32)
+	Local size:Int32 = 32
+	Local source:Int32 = CreateTexture(size, size, 1 + 2)
+	SeedRnd 1290
+	Lock Buffer TextureBuffer(source)
+		Local x:Int32, y:Int32
+		For y = 0 To size - 1
+			For x = 0 To size - 1
+				Local a:Int32 = Rand(0, 255)
+				Local r:Int32 = Rand(1, 255), g:Int32 = Rand(1, 255), b:Int32 = Rand(1, 255)
+				If (flags And 8192) <> 0 Then
+					r = r * a / 255
+					g = g * a / 255
+					b = b * a / 255
+				EndIf
+				WritePixelFast x, y, (a Shl 24) Or (r Shl 16) Or (g Shl 8) Or b, TextureBuffer(source)
+			Next
+		Next
+	End Lock
+	Local file:String = "blitz3d_masked_gpu_levels_pixels.png"
+	SaveTexture source, file
+	Local cpu:Int32 = LoadTexture(file, 1 + 2 + 4 + 8 + flags)
+	DeleteFile file
+	; CreateTexture makes an sRGB texture by its format (1, BB_FORMAT_RGBA8_SRGB), not by flag 2048.
+	Local format:Int32 = 0
+	If (flags And 2048) <> 0 Then format = 1
+	Local gpu:Int32 = CreateTexture(size, size, 1 + 2 + 4 + 8 + flags, 1, format)
+	CopyRect 0, 0, size, size, 0, 0, TextureBuffer(cpu), TextureBuffer(gpu)
+	Local level:Int32, worst:Int32 = 0
+	For level = 1 To 5
+		Local w:Int32 = size Shr level
+		For y = 0 To w - 1
+			For x = 0 To w - 1
+				Local p:Int32 = ReadPixel(x, y, TextureBuffer(cpu, 0, level))
+				Local q:Int32 = ReadPixel(x, y, TextureBuffer(gpu, 0, level))
+				Local shift:Int32
+				For shift = 0 To 24 Step 8
+					Local d:Int32 = Abs(((p Shr shift) And 255) - ((q Shr shift) And 255))
+					If d > worst Then worst = d
+				Next
+			Next
+		Next
+	Next
+	CheckTrue what + ": the levels made on the GPU are those made on loading (at most " + worst + " apart)", worst <= tolerance
+	FreeTexture source
+	FreeTexture cpu
+	FreeTexture gpu
+End Function
+
+Function Test_masked_gpu_levels_pixels:Void()
+	Section "blitz3d_masked_gpu_levels_pixels"
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
+		Print "blitz3d_masked_gpu_levels_pixels: skipped, there is no window."
+		Return
+	EndIf
+	Graphics3D 160, 120, 32, 2
+	CompareLevels_masked_gpu_levels_pixels("RGBA8", 0, 0)
+	CompareLevels_masked_gpu_levels_pixels("sRGB", 2048, 1)
+	CompareLevels_masked_gpu_levels_pixels("Premultiplied", 8192, 0)
+End Function
+
 ; --- masked_file_alpha_pixels ---
 ; A masked texture loaded with flags 2 + 4 from a file with an alpha channel is cut by that alpha (#953), the way foliage PNGs are
 ; made: the left half is solid green with a black stripe, the right half is white with alpha 0. Cut by the alpha, the right half is
@@ -2889,6 +2956,7 @@ Test_lightmaps_pixels()
 Test_many_textures_pixels()
 Test_masked_drawn_mip_coverage_pixels()
 Test_masked_file_alpha_pixels()
+Test_masked_gpu_levels_pixels()
 Test_masked_mip_coverage_pixels()
 Test_masked_mipmap_pixels()
 Test_mipmaps_pixels()
