@@ -112,43 +112,58 @@ backend; a test can't reach them; and the two styles side by side make it unclea
 
 ```
 code/runtime/source/
-  core/          the inline C set (runtime.c, runtime_objects.c, runtime_strings.c, banks.c, handle_check.h,
-                 runtime_internal.h), memory.*, memory_interpose.c, environment.*, affinity.*, cpu.*, half.c,
-                 parallel.hpp, load_pool.hpp, profile.*, api.h (new, see below), and runtime_system.c split
-                 into console.c, math.c, random.c, timers.c
+  core/          runtime.c, objects.c, strings.c, banks.c, internal.h (the inline C set with runtime_internal.h),
+                 handle_check.h, handles.*, memory.*, memory_interpose.c, environment.*, affinity.*, cpu.*,
+                 half.*, mapped_file.*, banks_compress.cpp, parallel.hpp, load_pool.hpp, mpmc_queue.hpp,
+                 wait_address.hpp, profile.*, api.h (new, see below), and runtime_system.c split into
+                 console.c, math.c, random.c (with random_generators.c) and time.c
+  math/          vector.hpp, int_vector.hpp, matrix.hpp, quaternion.hpp (the math_*.hpp types)
+  text/          unicode.c, cp1252.* (text_1252.*)
   system/        process.c (command line, environment, SystemProperty), datetime.c, system.cpp split into
-                 dialogs.cpp and processes.cpp, objects_live.cpp (the Live* counters), events.cpp, window_thread.*,
-                 userlib.c, clipboard.cpp
-  files/         files.c, filesystem.c, streams.h, path.h, files_internal.h
+                 dialogs.cpp and processes.cpp, objects_live.cpp (the Live* counters), names.* (system_names.*),
+                 events.cpp, timers.c, window_thread.*, userlib.c, clipboard.cpp
+  files/         files.c, filesystem.c, streams.h, path.h, internal.h (files_internal.h)
   network/       network.c, multiplayer.c
-  audio/         sound.c (split along the audio-effects phases once #717/#720/#722 are in), movie.cpp
+  audio/         sound.c, effects.* (sound_effects.*), movie.cpp
   input/         keyboard_mouse.cpp (from graphics_input.cpp), joystick.cpp, devices.cpp
-  graphics/      window.cpp, flip.cpp, info.cpp, displays.cpp, draw2d.cpp, fonts.cpp, images.cpp, pixels.cpp,
-                 textures.cpp, gamma.cpp, hdr.cpp, oit.cpp, smaa.cpp, async.cpp, streaming.cpp, commands.cpp,
-                 resources.cpp, recovery.cpp, surfaces.cpp, presenter.cpp, offscreen_hold.hpp, internal.hpp
+  graphics/      window.cpp, flip.cpp, info.cpp, displays.cpp, draw2d.cpp, fonts.cpp, font8x13.inc (+ its OFL
+                 text), images.cpp, pixels.cpp, palette_search.hpp, textures.cpp, coverage.cpp, gamma.cpp, hdr.cpp,
+                 oit.cpp, smaa.cpp, async.cpp, streaming.cpp, commands.cpp, buffer_objects.cpp, resources.cpp,
+                 recovery.cpp, surfaces.cpp, presenter.cpp, offscreen_hold.hpp, internal.hpp (split, see phase 4)
+  graphics/generated/  smaa.inc
   codecs/        dds_read.cpp, dds_write.cpp, deflate.cpp, jpeg_write.cpp, png16.cpp, save.cpp, save.hpp
+  shaders/       custom.cpp (graphics_shaders.cpp: LoadShader, CreateShader), cache.*, spirv.*, d3dcompile.*,
+                 text.* (shader_text.*: the embedded .bbs sources and the text a backend compiles)
   rhi/           rhi.hpp, backend.hpp, backend.inc, backend.cpp (graphics_backend.cpp)
-  rhi/vulkan/    vulkan_device.cpp, vulkan_memory.cpp, vulkan.hpp (+ the DXGI/WGL present files of #647)
+  rhi/vulkan/    vulkan_device.cpp, vulkan_memory.cpp, vulkan.hpp, volk.c (+ the DXGI/WGL present files)
   rhi/d3d11/     d3d11_device.cpp
   rhi/opengl/    opengl_device.cpp
-  rhi/shaders/   generated: shaders.inc, shaders_opengl.inc, smaa.inc, d3d11/*.hlsl, d3d11/*.json
-  scene/         scene.hpp, internal.hpp, entities.cpp, world.cpp, math.cpp, brushes.cpp, meshes.cpp,
-                 sprites.cpp, sprite_hull.cpp, terrain.cpp, grid.cpp, lights_fog.cpp, camera.cpp (all camera
-                 commands, from scene_camera.cpp and the end of graphics_scene3d.cpp), animation.cpp
+  scene/         scene.hpp, internal.hpp, turn.hpp, entities.cpp, entity_entries.cpp, world.cpp, math.cpp,
+                 brushes.cpp, meshes.cpp, sprites.cpp, sprite_hull.cpp, terrain.cpp, grid.cpp, lights_fog.cpp,
+                 camera.cpp (all camera commands, from scene_camera.cpp and the end of graphics_scene3d.cpp),
+                 animation.cpp, animation_build.cpp, animation_internal.hpp, blend_shapes.*
   scene/render/  graphics_scene3d.cpp split: surface_gpu.cpp, pipelines_3d.cpp, record.cpp, lights.cpp,
-                 culling.cpp, sorting.cpp, clipping.cpp, static_table.cpp, render_world.cpp
-  models/        model.hpp (model_internal.hpp), build.cpp (the entity building half of b3d.cpp), b3d.cpp, 3ds.cpp,
-                 x.cpp, gltf.cpp, gltf.hpp, md2.cpp, bsp.cpp
+                 culling.cpp, sorting.cpp, clipping.cpp, static_table.cpp, render_world.cpp; and pose.cpp,
+                 triangle_sort.cpp (graphics_pose.cpp, graphics_sort.cpp)
+  models/        internal.hpp (model_internal.hpp), load.cpp (LoadMesh/LoadAnimMesh and the table of formats),
+                 build.cpp (the entity building half of b3d.cpp), b3d.cpp, 3ds.cpp, x.cpp, gltf.cpp, gltf.hpp,
+                 obj.cpp, fbx.cpp, ufbx.c (model_fbx_ufbx.c), md2.cpp, bsp.cpp
   collision/     collision.cpp, geometry.cpp, physics.cpp, internal.hpp, picking.cpp, pick_physics.cpp
   physics/       library.cpp, library.hpp, mesh.cpp, simulation.cpp
   gui/           core.cpp, dialogs.cpp, input.cpp, layout.cpp, render.cpp, text.cpp, tree.cpp, widgets.cpp,
                  windows.cpp, internal.hpp
   recompiler/    blitz32.c, blitz32.h (support code of blitz-recompiler's programs)
-  kernels/       swap_rb.c, kernels.h (kernels.c)
+  kernels/       kernels.h, kernels.hpp, swap_rb.c (kernels.c), utf8.c, mesh_geometry.* (kernels_geometry.*),
+                 vertex_x86.hpp, vertex_neon.hpp
 ```
 
-The exact cuts of `graphics_scene3d.cpp`, `sound.c` and `main.cpp` are decided in their PRs, by reading which
-functions call which. The lists above are where they start.
+The exact cuts of `graphics_scene3d.cpp`, `graphics_internal.hpp`, `sound.c` and `main.cpp` are decided in their PRs,
+by reading which functions call which. The lists above are where they start. Where a name in a folder would repeat a
+translation unit's base name elsewhere in the target (rule 2), the move keeps a qualifier (`mesh_geometry.cpp`, not
+a second `geometry.cpp`).
+
+Each folder lists its own sources in `code/runtime/CMakeLists.txt`, sorted by name, so two PRs that add files to
+different folders don't edit the same lines.
 
 ### code/compiler
 
@@ -158,7 +173,8 @@ code/compiler/source/
               runtime, the MinGW sysroot), build.cpp (compile and link), run.cpp, windows_resource.*
   frontend/   lexer.*, parser*.cpp/hpp, ast/ast.hpp, keywords.*, types.*, error.*, warnings.*, stack.*
   codegen/    compiler.cpp, compiler_*.cpp, compiler.hpp, compiler_internal.hpp
-  builtins.inc
+  builtins/   builtins.inc split into one file per area (console.inc, strings.inc, ..., the 28 sections of
+              today), which builtins.inc includes in today's order
 code/compiler/blitz_include/   the shipped .bb include files (today code/compiler/include)
 ```
 
@@ -376,9 +392,11 @@ copies. Those are listed separately in the plan below because they are refactors
   manifest lists paths relative to it, and the cache's `objects/` mirrors them too (or rule 2 above makes a flat
   folder safe). The manifest is written from the CMake target, so it follows the moves by itself.
 * **The inline C set has to keep working until LTO replaces it.** Today `code/compiler/CMakeLists.txt` lists the
-  inline files by path and copies them flat into `runtime/inline/`, where they include each other by bare name. Two
-  ways: keep every inline file and the headers they include in `core/` (the layout above does that), or copy the tree
-  with its folders. The first one changes nothing for blitzcc and is the plan; `core/api.h` is added to the list.
+  inline files by path and copies them flat into `runtime/inline/`, where they include each other by bare name. The
+  inline set now reaches past `core/` (`files/internal.h`, `files/streams.h`, `text/cp1252.h`, `system/names.h`,
+  `kernels/kernels.h`), so `runtime/inline/` keeps the folders: each inline file is installed under its folder, the
+  files include each other from the source root (rule 3), and blitzcc passes `runtime/inline/` as the include path,
+  as it does today. `core/api.h` is added to the list.
 * **`static` and LTO.** ThinLTO promotes an internal function that another module imports (renamed with a
   `.llvm.<hash>` suffix), so `static` does not stop cross-module inlining. It does keep the symbol out of the export
   list, which is what lets the linker drop it.
@@ -420,20 +438,23 @@ Every PR in the plan:
 
 In this order, the areas with no open PR first:
 
-| PR | Moves | Waits for |
-| --- | --- | --- |
-| 1 | `rhi/shaders/` (generated files, the generators' output paths, the workflow check) | nothing |
-| 2 | `files/`, `network/`, `recompiler/`, `kernels/` | nothing |
-| 3 | `gui/` | nothing |
-| 4 | `models/`, `collision/`, `physics/` | nothing |
-| 5 | `codecs/`, `input/` | nothing |
-| 6 | `core/`, `system/` (with the inline list in `code/compiler/CMakeLists.txt`) | nothing |
-| 7 | `scene/` | #709 (`scene_meshes.cpp`, `scene.hpp`) |
-| 8 | `graphics/`, `rhi/`, `rhi/<backend>/` | #646, #647, #723 |
-| 9 | `audio/` | #717, #720, #722 |
-| 10 | `code/compiler/source/{driver,frontend,codegen}` and `blitz_include/` | the audio PRs (`builtins.inc`, `all.bb`) |
-| 11 | `tools/` folders and the benchmarks | nothing |
-| 12 | `tests/suite` folders (renames tests) | the runtime moves, so the test selection is rewritten once |
+The moves build on the `code/<name>` layout (#1211). The PRs they waited for when this plan was written (#709,
+#646, #647, #723, #717, #720, #722) are all closed, so none of them waits for another PR; each starts from root and lands
+on its own, without stacking.
+
+| PR | Moves |
+| --- | --- |
+| 1 | `files/`, `network/`, `recompiler/`, `kernels/`, `text/` |
+| 2 | `gui/` |
+| 3 | `models/`, `collision/`, `physics/` |
+| 4 | `codecs/`, `input/` |
+| 5 | `core/`, `math/`, `system/` (with the inline list in `code/compiler/CMakeLists.txt`) |
+| 6 | `scene/` |
+| 7 | `graphics/`, `shaders/`, `rhi/`, `rhi/<backend>/` |
+| 8 | `audio/` |
+| 9 | `code/compiler/source/{driver,frontend,codegen}` and `blitz_include/` |
+| 10 | `tools/` folders and the benchmarks |
+| 11 | `tests/suite` folders (renames tests), after the runtime moves, so the test selection is rewritten once |
 
 A pure move does not strictly have to wait for an open PR (it rebases across it), but waiting costs nothing and saves
 the open PR a rebase it would have to explain.
@@ -449,13 +470,21 @@ hidden. At the end the check of phase 1 turns from a warning into an error.
 
 One file per PR, each after its area has moved and its open PRs are merged:
 
-1. `graphics_scene3d.cpp` into `scene/render/` and the camera commands into `scene/camera.cpp`.
-2. `b3d.cpp` into the reader and `models/build.cpp`.
-3. `runtime_system.c`, `process.c`, `system.cpp` into the files named in the layout.
-4. `graphics_input.cpp`, `graphics_window.cpp`, `graphics_resources.cpp` (the lost-device part to `recovery.cpp`).
-5. `collision.cpp` (the picking part to `picking.cpp`).
-6. `code/compiler/source/main.cpp` into `driver/`.
-7. `sound.c`, along the parts of the audio-effects design.
+The first four are the files that most PRs touch (each was changed by 30 to 46 commits in the first half of
+December 2026), so they come first:
+
+1. `builtins.inc` into `builtins/<area>.inc`.
+2. `graphics_internal.hpp` into headers per subsystem (textures, images, window, 2D drawing, the 3D pipelines), with
+   `graphics/internal.hpp` including them, so that no file has to change its includes in the same PR.
+3. `graphics_scene3d.cpp` into `scene/render/` and the camera commands into `scene/camera.cpp`.
+4. `b3d.cpp` into the reader, `models/load.cpp` and `models/build.cpp`. `load.cpp` gets a table of the formats (how
+   each is recognized, which reader takes it, whether it is parsed on another thread), so that a new format adds a
+   line to it instead of a branch to the shared `if` chains.
+5. `runtime_system.c`, `process.c`, `system.cpp` into the files named in the layout.
+6. `graphics_input.cpp`, `graphics_window.cpp`, `graphics_resources.cpp` (the lost-device part to `recovery.cpp`).
+7. `collision.cpp` (the picking part to `picking.cpp`).
+8. `code/compiler/source/main.cpp` into `driver/`.
+9. `sound.c`, along the parts of the audio-effects design.
 
 ### Phase 5: shared helpers (refactors)
 
