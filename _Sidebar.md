@@ -830,7 +830,7 @@
 <li><a href="SetBrushStencilBack">SetBrushStencilBack</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 </ul>
 </details></li>
-<li><details><summary>Cameras (42)</summary>
+<li><details><summary>Cameras (44)</summary>
 <ul>
 <li><a href="Blitz3D-Cameras">Overview</a></li>
 <li><a href="CameraAntiAlias">CameraAntiAlias</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
@@ -853,6 +853,7 @@
 <li><a href="GetCameraClipPlane">GetCameraClipPlane</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="GetCameraClipPlaneEnabled">GetCameraClipPlaneEnabled</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="GetCameraClsDepth">GetCameraClsDepth</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
+<li><a href="GetCameraDepthBuffer">GetCameraDepthBuffer</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="GetCameraDepthTest">GetCameraDepthTest</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="GetCameraDepthWrite">GetCameraDepthWrite</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="GetCameraProjectionMatrix">GetCameraProjectionMatrix</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
@@ -868,6 +869,7 @@
 <li><a href="SetCameraClipPlane">SetCameraClipPlane</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="SetCameraClipPlaneEnabled">SetCameraClipPlaneEnabled</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="SetCameraClsDepth">SetCameraClsDepth</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
+<li><a href="SetCameraDepthBuffer">SetCameraDepthBuffer</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="SetCameraDepthTest">SetCameraDepthTest</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="SetCameraDepthWrite">SetCameraDepthWrite</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>
 <li><a href="SetCameraProjectionMatrix">SetCameraProjectionMatrix</a> <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"></li>

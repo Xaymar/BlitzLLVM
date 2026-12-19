@@ -12,7 +12,7 @@ Back to [Home](Home) or the [Command Index](Command-Index).
 * [Animation](Blitz3D-Animation) (28): Bone, vertex, blend shape and MD2 animation.
 * [BSP](Blitz3D-BSP) (4): Quake 3 BSP levels.
 * [Brushes](Blitz3D-Brushes) (39): Reusable material settings applied to meshes, surfaces and entities.
-* [Cameras](Blitz3D-Cameras) (42): Camera range, viewport, fog and projection.
+* [Cameras](Blitz3D-Cameras) (44): Camera range, viewport, fog and projection.
 * [Collisions](Blitz3D-Collisions) (19): Collision types, responses and results.
 * [Display](Blitz3D-Display) (9): Opening 3D modes and querying driver capabilities.
 * [Entities](Blitz3D-Entities) (73): Creating, moving, scaling and querying entities.
