@@ -141,6 +141,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/shader_spirv.hpp"
 	"source/shader_spirv.cpp"
 	"source/graphics_commands.cpp"
+	"source/graphics_coverage.cpp"
 	"source/graphics_draw2d.cpp"
 	"source/graphics_dds.cpp"
 	"source/graphics_png16.cpp"

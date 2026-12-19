@@ -1631,7 +1631,8 @@ namespace bb::rhi::opengl {
 	// What the shaders wrote to storage buffers is read as vertices and by the shaders of the draws that follow.
 	void sync_compute_writes()
 	{
-		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT);
+		// The copies from and to images that read what a compute shader wrote go through the buffer as a pixel buffer (graphics_coverage.cpp).
+		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT | GL_PIXEL_BUFFER_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
 	}
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
@@ -2431,6 +2432,7 @@ namespace bb::rhi::opengl {
 		g.driver_used       = 1;
 		g.can_wireframe     = true;
 		g.can_anisotropy    = glc.anisotropy;
+		g.can_compute_coverage = true;
 		g.can_view_viewports = glc.view_viewports;
 		g.can_custom_border = true;
 		g.can_memory_budget = false;

@@ -138,7 +138,7 @@ namespace bb::gfx {
 		bool           mips_stale = false;        // Something was drawn to a level, so the ones below it are out of date.
 		uint32_t       written_mips = 0;          // Bit n: the program wrote or drew to level n (n > 0) itself, so making the levels again leaves it as it is and the ones below are made from it.
 		uint64_t*      level_targets = nullptr;   // Views to draw to each level of each layer (layer * mips + level), made when first drawn to (target_view_of). Owned like the recipe.
-		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, refresh_coverage_mips makes them again the same way before the next scene.
+		bool           coverage   = false;        // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, they are made again the same way: on the GPU when it is next drawn with or read (coverage_mips_recorded), otherwise by refresh_coverage_mips before the next scene.
 		bool           premultiplied = false;     // The color of the pixels is times their alpha (texture flag 8192): levels made on the CPU average them as they are, and keep_coverage scales the color with the alpha.
 		uint32_t       width = 0, height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
@@ -276,6 +276,8 @@ namespace bb::gfx {
 		bool                  can_view_viewports = false; // Whether the 3D vertex shader can pick the viewport of its view, so that the cameras of a shared pass draw their solid
 		                                                  // entities in one draw (see render_group); Vulkan needs multiViewport and shaderOutputViewportIndex.
 		bool                  can_anisotropy = false;
+		bool                  can_compute_coverage = false; // Whether the levels of masked textures with mip maps are made on the GPU (graphics_coverage.cpp): the backend copies
+		                                                    // between images and buffers on the GPU (Vulkan, OpenGL; Direct3D 11 goes through the CPU).
 		bool                  can_custom_border = false;
 		bool                  can_memory_budget = false; // VK_EXT_memory_budget is on: the allocator knows how much video memory is left.
 		bool                  can_present_wait  = false; // VK_KHR_present_wait is on: a thread can wait for the display without holding a queue.
@@ -1305,6 +1307,12 @@ namespace bb::gfx {
 	void sort_forget_recorded();
 	/** Frees the buffers and pipelines of the sort, with the device. */
 	void destroy_sorts();
+	/** While commands are recorded (outside of a pass): makes the levels of a masked texture with mip maps again on the GPU with the alpha
+	    coverage of the first one (graphics_coverage.cpp), keeping the levels that the program wrote, and leaves it sampled. False if it can't
+	    (g.can_compute_coverage, an image that is not RGBA8 with every level), and nothing was recorded. */
+	bool coverage_mips_recorded(gpu_image& image);
+	/** Frees the buffer and pipelines of coverage_mips_recorded, with the device. */
+	void destroy_coverage();
 	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics_scene3d.cpp), before anything that draws them. */
 	void record_mesh_writes();
 	/** Fills the buffers of a surface with what it has now, if it changed (graphics_scene3d.cpp). */
@@ -1486,7 +1494,7 @@ namespace bb::gfx {
 	bb::rhi::sampler atlas_sampler(bool point, int max_lod);
 	/** Makes the levels below the first of a texture again, if something was drawn to it since. Expects an open command buffer. */
 	void refresh_mips(gpu_image& image);
-	// Before a scene: masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
+	// Before a scene, where the GPU can't make them (g.can_compute_coverage): masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
 	void refresh_coverage_mips();
 	/** Backend: fills every level below the first from the one above it. All levels are in the state from, and can be sampled afterwards. Expects open commands. */
 	void generate_mips(gpu_image& image, bb::rhi::image_state from);

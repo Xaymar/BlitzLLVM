@@ -6,6 +6,7 @@ blitz3d_lightmaps_pixels: 31 checks passed.
 blitz3d_many_textures_pixels: 19 checks passed.
 blitz3d_masked_drawn_mip_coverage_pixels: 6 checks passed.
 blitz3d_masked_file_alpha_pixels: 7 checks passed.
+blitz3d_masked_gpu_levels_pixels: 3 checks passed.
 blitz3d_masked_mip_coverage_pixels: 4 checks passed.
 blitz3d_masked_mipmap_pixels: 4 checks passed.
 blitz3d_mipmaps_pixels: 46 checks passed.
@@ -21,4 +22,4 @@ blitz3d_texture_layers_shader_pixels: 30 checks passed.
 blitz3d_texture_levels_pixels: 88 checks passed.
 blitz3d_texture_point_original_pixels: 153 checks passed.
 blitz3d_texture_premultiplied_pixels: 13 checks passed.
-blitz3d_textures_pixels: 1081 checks passed.
+blitz3d_textures_pixels: 1084 checks passed.

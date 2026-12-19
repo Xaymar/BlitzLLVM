@@ -1460,6 +1460,7 @@ namespace bb::gfx {
 		g.can_wireframe        = supported.fillModeNonSolid == VK_TRUE;
 		enabled.fillModeNonSolid = supported.fillModeNonSolid;
 		g.can_anisotropy         = supported.samplerAnisotropy == VK_TRUE;
+		g.can_compute_coverage   = true;
 		enabled.samplerAnisotropy = supported.samplerAnisotropy;
 		// The clip planes of SetCameraClipPlane are clip distances; without them the 3D vertex shader is the one that has none, and the planes do nothing.
 		g.can_clip_planes          = supported.shaderClipDistance == VK_TRUE;
