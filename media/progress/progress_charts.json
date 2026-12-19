@@ -53,7 +53,9 @@
       "machine": "shibela",
       "machine_name": "Shibela, RX 6600M",
       "benchmark": "rpg",
-      "metric": "score_ms"
+      "metric": "score_ms",
+      "noise_ms": 0,
+      "noise_percent": 0
     },
     {
       "output": "space-6600m.svg",
@@ -61,7 +63,9 @@
       "machine": "shibela",
       "machine_name": "Shibela, RX 6600M",
       "benchmark": "space",
-      "metric": "score_ms"
+      "metric": "score_ms",
+      "noise_ms": 0,
+      "noise_percent": 0
     },
     {
       "output": "tornado-6600m.svg",
@@ -69,7 +73,9 @@
       "machine": "shibela",
       "machine_name": "Shibela, RX 6600M",
       "benchmark": "tornado",
-      "metric": "score_ms"
+      "metric": "score_ms",
+      "noise_ms": 0,
+      "noise_percent": 0
     },
     {
       "output": "tornado-vega.svg",
@@ -77,7 +83,9 @@
       "machine": "shibela/vega",
       "machine_name": "Shibela, Vega 8 iGPU",
       "benchmark": "tornado",
-      "metric": "score_ms"
+      "metric": "score_ms",
+      "noise_ms": 0,
+      "noise_percent": 0
     }
   ]
 }
