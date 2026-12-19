@@ -9,7 +9,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME blitz-lsp)
 
 # blitz-format and blitz-tidy are programs; what they do is in these files, which the server uses as well. They go into libraries of
 # their own because they and the compiler have headers of the same name (keywords.hpp, config.hpp).
-set(_FORMAT "${PROJECT_SOURCE_DIR}/../code_format/source")
+set(_FORMAT "${PROJECT_SOURCE_DIR}/../code/format/source")
 set(_TIDY "${PROJECT_SOURCE_DIR}/../code_tidy/source")
 add_library(lsp_format STATIC "source/bridge.hpp" "source/bridge_tools.cpp" "${_FORMAT}/format.cpp" "${_FORMAT}/options.cpp" "${_FORMAT}/split_if.cpp" "${_FORMAT}/array_suffix.cpp")
 init_project(lsp_format)

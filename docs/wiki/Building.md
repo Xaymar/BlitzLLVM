@@ -142,7 +142,7 @@ A pull request does not run the tests that its changes can not affect. The `Gath
 | One part of the runtime, for example `sound.c` (audio), `network.c` (network), `movie.cpp` (movies), `gui_*.cpp` (BlitzPlus GUI), `scene*.cpp` (Blitz3D), `files.c` (files), `graphics_*.cpp` (everything that draws) | The tests of that part. |
 | A test program (`tests/suite/x.bb`) | The compile and run tests of that program only. |
 | A sample, tutorial or game (`samples/**/*.bb`) | The `samples-compile-*` tests, which compile every program in `samples/` (they are not run). Other files in `samples/`, such as screenshots, run nothing. |
-| A test of one tool or the command line (`tests/cli`, `tests/format`, `tests/tidy`, `code_format`, `code_tidy`, `code/tools`) | The tests of that tool. |
+| A test of one tool or the command line (`tests/cli`, `tests/format`, `tests/tidy`, `code/format`, `code_tidy`, `code/tools`) | The tests of that tool. |
 | The compiler, the core of the runtime, the CMake files, `third_party`, the workflow, the test selection itself, or any file that has no rule | Everything. |
 
 Everything also runs for every push to `root`, for a manual run, and for a pull request with the label `run-all-tests` (add the label, then re-run the workflow; the label is read when the run starts). The push to `root` is the safety net: if a rule skips something it should not have, the run on `root` finds it.
