@@ -122,7 +122,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
     it, and only those (the compiler lists them, `-M`), such as the embedded shader sources (`shader_files.inc`).
   * `manifest.txt`: one entry per line, its fields separated by tabs, one argument per field, so that nothing is ever
     split or quoted: `flag <c|c++> <argument>` (every source of that language), `include`/`system <folder>`,
-    `source <c|c++> <lto|native> <path>`, `extra <path> <argument>` (`process.c` has the version) and
+    `source <c|c++> <lto|native> <path>`, `extra <path> <argument>` (`system/process.c` has the version) and
     `file <sha256> <path>` for every copied file, which puts every shipped file into the cache key.
   The headers of the compiler and the system (the C and C++ libraries) are not copied: every clang brings its own.
   Without `compile_commands.json` (the Visual Studio generator) there is no `runtime/lto`, and programs are linked

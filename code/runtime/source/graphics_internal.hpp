@@ -20,7 +20,7 @@
 #include "core/profile.hpp"
 #include "rhi.hpp"
 #include "shader_text.hpp"
-#include "window_thread.hpp"
+#include "system/window_thread.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>

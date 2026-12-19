@@ -15,7 +15,7 @@
 
 #include "files/internal.h"
 #include "core/memory.h"
-#include "system_names.h"
+#include "system/names.h"
 #include "text/cp1252.h"
 #include "core/mapped_file.h"
 

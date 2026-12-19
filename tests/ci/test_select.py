@@ -116,7 +116,7 @@ class Selection(unittest.TestCase):
         self.assertIn("audio-output", selected)
 
     def test_a_shared_file_wins_over_small_ones(self):
-        self.assertEqual(run("code/runtime/source/sound.c", "code/runtime/source/system.cpp")[0]["mode"], "all")
+        self.assertEqual(run("code/runtime/source/sound.c", "code/runtime/source/system/system.cpp")[0]["mode"], "all")
 
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")

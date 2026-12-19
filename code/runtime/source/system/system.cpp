@@ -49,7 +49,7 @@
 extern "C" {
 #include "files/streams.h"
 #include "core/environment.h"
-#include "system_names.h"
+#include "system/names.h"
 #include "text/cp1252.h"
 }
 

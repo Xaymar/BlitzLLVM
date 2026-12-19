@@ -15,7 +15,7 @@
 #include "core/mapped_file.h"
 #include "core/environment.h"
 #include "core/memory.h"
-#include "system_names.h"
+#include "system/names.h"
 
 #include <string.h>
 
@@ -91,7 +91,7 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	if (!path) {
 		return 0;
 	}
-	// The name is UTF-8 and goes to the W function, as in system_names.h. The same sharing as fopen gives: other programs may
+	// The name is UTF-8 and goes to the W function, as in system/names.h. The same sharing as fopen gives: other programs may
 	// read and write the file while it is open.
 	wchar_t* wide = bb_name_to_wide(path);
 	if (!wide) {
@@ -159,7 +159,7 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out)
 	if (!path) {
 		return 0;
 	}
-	// The name goes to the W function, as in system_names.h. The same sharing as fopen gives.
+	// The name goes to the W function, as in system/names.h. The same sharing as fopen gives.
 	wchar_t* name = bb_name_to_wide(path);
 	if (!name) {
 		return 0;

@@ -469,7 +469,7 @@ static char* bb_utf8_to_program_default(const char* text, size_t length)
 	return bb_text_copy(text, length, NULL);
 }
 
-// The system takes names as UTF-8 everywhere: on Windows through the wide (W) functions (system_names.c).
+// The system takes names as UTF-8 everywhere: on Windows through the wide (W) functions (system/names.c).
 char* bb_program_to_system(const char* text, size_t length)
 {
 	return bb_program_to_utf8(text, length);

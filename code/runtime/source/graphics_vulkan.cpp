@@ -13,7 +13,7 @@
 
 // Vulkan: the device, the swapchain, pipelines, and the images and buffers on the GPU.
 
-#include "window_thread.hpp"
+#include "system/window_thread.hpp"
 #include "graphics_vulkan.hpp"
 #include "scene.hpp"
 #include "core/memory.h"

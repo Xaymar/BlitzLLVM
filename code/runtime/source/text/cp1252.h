@@ -50,7 +50,7 @@ char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 // 932 in Japan), as the original passed them to the ANSI functions of Windows. Where the system is set to UTF-8 for those,
 // Windows-1252.
 //
-// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system_names.h), so
+// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system/names.h), so
 // every character works whatever the code page of the process is. A character that the code page of the program can't spell
 // (compatibility mode) becomes '?'.
 char* bb_program_to_system(const char* text, size_t length);

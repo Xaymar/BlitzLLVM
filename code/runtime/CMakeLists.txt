@@ -31,7 +31,7 @@ endforeach()
 set(BLITZRT_TEST_HOOK_SOURCES
 	"source/core/environment.c"
 	"source/core/mapped_file.c"
-	"source/process.c"
+	"source/system/process.c"
 	"source/graphics_hdr.cpp"
 	"source/graphics_gamma.cpp"
 	"source/input/keyboard_mouse.cpp"
@@ -45,11 +45,11 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/collision/physics.cpp"
 	"source/collision/pick_physics.cpp"
 	"source/core/cpu.c"
-	"source/window_thread.cpp"
+	"source/system/window_thread.cpp"
 	"source/network/multiplayer.c"
 	"source/text/cp1252.c"
 	"source/core/affinity.c"
-	"source/system.cpp"
+	"source/system/system.cpp"
 	"source/gui/dialogs.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
@@ -98,7 +98,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/recompiler/blitz32.h"
 	"source/core/strings.c"
 	"source/core/runtime_system.c"
-	"source/timers.c"
+	"source/system/timers.c"
 	"source/core/random_generators.c"
 	"source/text/cp1252.h"
 	"source/text/unicode.c"
@@ -107,8 +107,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/files/files.c"
 	"source/core/mapped_file.h"
 	"source/files/filesystem.c"
-	"source/system_names.h"
-	"source/system_names.c"
+	"source/system/names.h"
+	"source/system/names.c"
 	"source/core/banks.c"
 	"source/core/banks_compress.cpp"
 	"source/core/cpu.h"
@@ -122,9 +122,9 @@ target_sources(blitzrt_objects PRIVATE
 	"source/kernels/vertex_x86.hpp"
 	"source/core/half.h"
 	"source/core/half.c"
-	"source/userlib.c"
+	"source/system/userlib.c"
 	"source/files/internal.h"
-	"source/events.cpp"
+	"source/system/events.cpp"
 	"source/network/network.c"
 	"source/sound.c"
 	"source/sound_effects.h"
@@ -166,7 +166,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/input/joystick.cpp"
 	"source/input/devices.cpp"
 	"source/core/profile.cpp"
-	"source/graphics_clipboard.cpp"
+	"source/system/clipboard.cpp"
 	"source/scene_entities.cpp"
 	"source/scene_math.cpp"
 	"source/scene_entity_entries.cpp"
@@ -248,7 +248,7 @@ endif()
 
 # What SystemProperty$("runtime") reports: the version and the short commit (see cmake/project_version.cmake). The commit is left
 # out when it is unknown, such as for a source archive without git.
-set_source_files_properties("source/process.c" PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties("source/system/process.c" PROPERTIES COMPILE_DEFINITIONS
 	"BLITZLLVM_VERSION=\"${CMAKE_PROJECT_VERSION}\";BLITZLLVM_COMMIT=\"${BlitzLLVM_COMMIT_DETECTED}\"")
 target_sources(blitzrt_objects PRIVATE "source/core/memory.cpp")
 if(NOT BLITZ_CUSTOM_ALLOCATOR)

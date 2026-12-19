@@ -18,7 +18,7 @@
 #include "core/memory.h"
 #include "core/load_pool.hpp"
 #include "files/path.h"
-#include "system_names.h"
+#include "system/names.h"
 #include "core/mapped_file.h"
 #include "models/gltf.hpp"
 #include "blend_shapes.hpp"

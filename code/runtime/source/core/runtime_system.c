@@ -372,7 +372,7 @@ void bb_delay(int32_t ms)
 // Names of the standard streams
 ////////////////////////////////////////////////////////////////////////////////
 
-// Here and not in system.cpp, as this file is built with the program: blitzcc defines BLITZLLVM_COMPATIBILITY for a program in
+// Here and not in system/system.cpp, as this file is built with the program: blitzcc defines BLITZLLVM_COMPATIBILITY for a program in
 // compatibility mode, which has no such names, like the original.
 int32_t bb_std_name(const char* path)
 {

@@ -18,7 +18,7 @@
 
 #include "core/memory.h"
 #include "core/internal.h"
-#include "system_names.h"
+#include "system/names.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

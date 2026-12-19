@@ -18,7 +18,7 @@
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.h).
 
 #include "files/internal.h"
-#include "system_names.h"
+#include "system/names.h"
 #include "core/memory.h"
 #include "text/cp1252.h"
 
@@ -133,7 +133,7 @@ static char* bb_match_case(char* path)
 
 // Turns a path from a Blitz program into one for this system. Where names are not found as written, the ones that differ only in case
 // are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, through the W functions of
-// system_names.h).
+// system/names.h).
 char* bb_path(const char* path)
 {
 	const char* text = bb_s(path);

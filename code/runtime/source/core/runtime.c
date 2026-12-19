@@ -432,7 +432,7 @@ static void bb_debug_break(void)
 #endif
 }
 
-void bb_show_runtime_error(const char* text); // system.cpp
+void bb_show_runtime_error(const char* text); // system/system.cpp
 
 // Set by programs built with -d before every statement, to "file:line" of the statement that is about to run.
 const char* bb_source_location = NULL;
