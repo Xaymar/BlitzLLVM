@@ -267,7 +267,7 @@ Rules, numbered on from the naming rules:
     blocks inlining, which on hot paths costs more than it gives. Types that differ by kind use the tag they already
     have (`entity::kind`) and a `switch` or a `static_cast` to the derived type, not virtual functions; the RHI backends
     keep their function table. Today the code has 6 `virtual` and 38 `override`: the Jolt interfaces in
-    `code_physics` (needed, Jolt calls them), the loader jobs in `load_pool.hpp` (once per file, not hot) and the AST
+    `code/physics` (needed, Jolt calls them), the loader jobs in `load_pool.hpp` (once per file, not hot) and the AST
     node destructor of the compiler. Those stay; nothing new is added without a reason in its PR.
 
 Structure layout, counted (Xaymar's second list, 26 Nov):
