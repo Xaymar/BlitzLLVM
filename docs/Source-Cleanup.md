@@ -136,7 +136,8 @@ code/runtime/source/
                  sources.* (shader_text.*: the embedded .bbs sources and the text a backend compiles;
                  gui/text.cpp has the base name text)
   rhi/           rhi.hpp, backend.hpp, backend.inc, backend.cpp (graphics_backend.cpp)
-  rhi/vulkan/    vulkan_device.cpp, vulkan_memory.cpp, vulkan.hpp, volk.c (+ the DXGI/WGL present files)
+  rhi/vulkan/    vulkan_device.cpp, vulkan_memory.cpp, vulkan.hpp, volk_loader.c (it includes third_party's
+                 volk.c, so it can't be named that)
   rhi/d3d11/     d3d11_device.cpp
   rhi/opengl/    opengl_device.cpp
   scene/         scene.hpp, internal.hpp, turn.hpp, entities.cpp, entity_entries.cpp, world.cpp,
