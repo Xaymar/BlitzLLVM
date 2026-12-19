@@ -20,11 +20,11 @@ SetBuffer BackBuffer()
 AmbientLight 40, 40, 40
 
 ; Two eyes a little apart, on the left and the right half of the buffer.
-Local left_eye:Int32 = CreateCamera()
+Local left_eye:CameraEntity = CreateCamera()
 CameraViewport left_eye, 0, 0, W / 2, H
 CameraClsColor left_eye, 20, 20, 60
 PositionEntity left_eye, -0.2, 1, -8
-Local right_eye:Int32 = CreateCamera()
+Local right_eye:CameraEntity = CreateCamera()
 CameraViewport right_eye, W / 2, 0, W / 2, H
 CameraClsColor right_eye, 60, 20, 20
 PositionEntity right_eye, 0.2, 1, -8
@@ -37,13 +37,13 @@ CameraFogMode right_eye, 2
 CameraFogRange right_eye, 2, 14
 CameraFogColor right_eye, 0, 90, 0
 
-Local light:Int32 = CreateLight(2)
+Local light:LightEntity = CreateLight(2)
 PositionEntity light, 2, 4, -3
 LightRange light, 10
 
 ; Solid things, shared by both cameras.
 Local i:Int32
-Local cube:Int32
+Local cube:MeshEntity
 For i = 0 To 11
 	cube = CreateCube()
 	PositionEntity cube, (i Mod 4) * 2.5 - 3.75, (i / 4) * 2 - 1, (i Mod 3) * 3
@@ -51,20 +51,20 @@ For i = 0 To 11
 	EntityColor cube, 60 + i * 15, 200 - i * 10, 120
 	EntityShininess cube, 0.6
 Next
-Local ground:Int32 = CreatePlane(4)
+Local ground:Entity = CreatePlane(4)
 PositionEntity ground, 0, -2.5, 0
 EntityColor ground, 100, 160, 100
 
 ; Things that each camera draws for itself.
-Local sprite:Int32 = CreateSprite()
+Local sprite:SpriteEntity = CreateSprite()
 PositionEntity sprite, 0.5, 2.5, 1
 SpriteViewMode sprite, 1
 EntityColor sprite, 255, 200, 0
-Local glass:Int32 = CreateSphere(12)
+Local glass:MeshEntity = CreateSphere(12)
 PositionEntity glass, -1, 0.5, -3
 EntityAlpha glass, 0.5
 EntityColor glass, 80, 80, 255
-Local faded:Int32 = CreateCylinder(12)
+Local faded:MeshEntity = CreateCylinder(12)
 PositionEntity faded, 2, 0, 4
 EntityAutoFade faded, 9, 13
 

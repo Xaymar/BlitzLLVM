@@ -347,8 +347,8 @@ Function Test_headless_shaders:Void()
 	SetShaderTexture made, 0, texture, 0
 	Check "SetShaderTexture", GetShaderTexture(made, 0), texture
 
-	Local camera:Int32 = CreateCamera()
-	Local cube:Int32 = CreateCube()
+	Local camera:CameraEntity = CreateCamera()
+	Local cube:MeshEntity = CreateCube()
 	SetEntityShader cube, instance
 	Check "SetEntityShader", GetEntityShader(cube), instance
 	Local brush:Int32 = CreateBrush()

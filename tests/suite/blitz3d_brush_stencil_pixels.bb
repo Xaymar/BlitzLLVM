@@ -18,12 +18,12 @@ Function Blue:Int32(x:Int32, y:Int32)
 	Return ReadPixel(x, y, BackBuffer()) And 255
 End Function
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 SetCameraStencil camera, True
 
 ; The mask is a green cube on the left, drawn first without depth; its brush marks its pixels with 1.
-Local mask:Int32 = CreateCube()
+Local mask:MeshEntity = CreateCube()
 EntityFX mask, 1
 EntityColor mask, 0, 255, 0
 EntityOrder mask, 1
@@ -35,7 +35,7 @@ PaintSurface GetSurface(mask, 1), marker
 EntityColor mask, 0, 255, 0
 
 ; A blue wall over everything, whose brush only lets it through where the stencil is 1.
-Local wall:Int32 = CreateCube()
+Local wall:MeshEntity = CreateCube()
 EntityFX wall, 1
 PositionEntity wall, 0, 0, 20
 ScaleEntity wall, 30, 30, 1

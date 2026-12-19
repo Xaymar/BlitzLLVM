@@ -8,6 +8,8 @@
 #include "graphics_internal.hpp"
 #include <unordered_map>
 
+extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene_entities.cpp
+
 using namespace bb::gfx;
 
 namespace bb::gfx {
@@ -112,24 +114,25 @@ buffer_object* bb_texture_buffer_p(int32_t texture, int32_t frame, int32_t level
 	return buffer_object_for(bb_texture_buffer(texture, frame, level));
 }
 
-buffer_object* bb_get_camera_buffer_p(int32_t camera)
+// The camera is a typed entity handle too (bb_entity_need gives its number).
+buffer_object* bb_get_camera_buffer_p(bb_handle_header* camera)
 {
-	return buffer_object_for(bb_get_camera_buffer(camera));
+	return buffer_object_for(bb_get_camera_buffer(bb_entity_need(camera, "GetCameraBuffer")));
 }
 
-void bb_set_camera_buffer_p(int32_t camera, buffer_object* buffer)
+void bb_set_camera_buffer_p(bb_handle_header* camera, buffer_object* buffer)
 {
-	bb_set_camera_buffer(camera, buffer_number(buffer, "SetCameraBuffer"));
+	bb_set_camera_buffer(bb_entity_need(camera, "SetCameraBuffer"), buffer_number(buffer, "SetCameraBuffer"));
 }
 
-buffer_object* bb_get_camera_depth_buffer_p(int32_t camera)
+buffer_object* bb_get_camera_depth_buffer_p(bb_handle_header* camera)
 {
-	return buffer_object_for(bb_get_camera_depth_buffer(camera));
+	return buffer_object_for(bb_get_camera_depth_buffer(bb_entity_need(camera, "GetCameraDepthBuffer")));
 }
 
-void bb_set_camera_depth_buffer_p(int32_t camera, buffer_object* buffer)
+void bb_set_camera_depth_buffer_p(bb_handle_header* camera, buffer_object* buffer)
 {
-	bb_set_camera_depth_buffer(camera, buffer_number(buffer, "SetCameraDepthBuffer"));
+	bb_set_camera_depth_buffer(bb_entity_need(camera, "SetCameraDepthBuffer"), buffer_number(buffer, "SetCameraDepthBuffer"));
 }
 
 buffer_object* bb_canvas_buffer_p(int32_t canvas)

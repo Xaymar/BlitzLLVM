@@ -1468,18 +1468,16 @@ void bb_update_world(float speed)
 }
 
 // ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
-void bb_reset_entity(int32_t handle)
+BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ())
 {
-	need(handle, "ResetEntity");
 	reset_movement(handle);
 	if (handle <= int(contact_lists.size)) {
 		contact_lists[uint32_t(handle) - 1].contacts.clear();
 	}
 }
 
-void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
+BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t recursive), (type, recursive))
 {
-	entity* e = need(handle, "EntityType");
 	if ((type < 0) || (type > 999)) {
 		fail("EntityType: the type has to be between 0 and 999.");
 	}
@@ -1502,16 +1500,14 @@ void bb_entity_type(int32_t handle, int32_t type, int32_t recursive)
 	}
 }
 
-void bb_entity_radius(int32_t handle, float x_radius, float y_radius)
+BB_ENTITY_COMMAND(void, bb_entity_radius, "EntityRadius", (float x_radius, float y_radius), (x_radius, y_radius))
 {
-	entity* e = need(handle, "EntityRadius");
 	e->radius[0] = x_radius;
 	e->radius[1] = y_radius > 0 ? y_radius : x_radius;
 }
 
-void bb_entity_box(int32_t handle, float x, float y, float z, float w, float h, float d)
+BB_ENTITY_COMMAND(void, bb_entity_box, "EntityBox", (float x, float y, float z, float w, float h, float d), (x, y, z, w, h, d))
 {
-	entity* e = need(handle, "EntityBox");
 	e->has_box = true;
 	e->box[0] = { x, y, z };
 	e->box[1] = { w, h, d };
@@ -1542,45 +1538,50 @@ void bb_clear_collisions(void)
 	release_pick_phase();
 }
 
-int32_t bb_count_collisions(int32_t handle)
+BB_ENTITY_COMMAND(int32_t, bb_count_collisions, "CountCollisions", (), ())
 {
-	need(handle, "CountCollisions");
 	return (handle <= int32_t(contact_lists.size)) ? int32_t(contact_lists[uint32_t(handle) - 1].contacts.size) : 0;
 }
 
-static contact const& contact_at(int32_t handle, int32_t index, const char* what)
+// The contact of an entity that a command was given (BB_ENTITY_COMMAND looked the entity up).
+static contact const& contact_at(int32_t handle, int32_t index)
 {
-	need(handle, what);
 	if ((handle > int32_t(contact_lists.size)) || (index < 1) || (uint32_t(index) > contact_lists[uint32_t(handle) - 1].contacts.size)) {
 		fail("There is no such collision.");
 	}
 	return contact_lists[uint32_t(handle) - 1].contacts[uint32_t(index) - 1];
 }
 
-int32_t bb_collision_entity(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionEntity").entity; }
-float   bb_collision_x(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionX").point.x; }
-float   bb_collision_y(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionY").point.y; }
-float   bb_collision_z(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionZ").point.z; }
-float   bb_collision_nx(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionNX").normal.x; }
-float   bb_collision_ny(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionNY").normal.y; }
-float   bb_collision_nz(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionNZ").normal.z; }
-float   bb_collision_time(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionTime").time; }
-// The surface is the same handle that GetSurface gives for the entity that was hit; 0 when there is none (spheres, boxes, terrains).
-int32_t bb_collision_surface(int32_t handle, int32_t index)
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) { return contact_at(handle, index).entity; }
+
+extern "C" bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index)
 {
-	contact const& c = contact_at(handle, index, "CollisionSurface");
-	entity*        e = (c.surface > 0) ? get_entity(c.entity) : nullptr;
-	if (!e || (uint32_t(c.surface) > e->surfaces.size)) {
+	bb::entity* e = bb::scene::need_p(typed, "CollisionEntity");
+	return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
+}
+
+BB_ENTITY_COMMAND(float, bb_collision_x, "CollisionX", (int32_t index), (index)) { return contact_at(handle, index).point.x; }
+BB_ENTITY_COMMAND(float, bb_collision_y, "CollisionY", (int32_t index), (index)) { return contact_at(handle, index).point.y; }
+BB_ENTITY_COMMAND(float, bb_collision_z, "CollisionZ", (int32_t index), (index)) { return contact_at(handle, index).point.z; }
+BB_ENTITY_COMMAND(float, bb_collision_nx, "CollisionNX", (int32_t index), (index)) { return contact_at(handle, index).normal.x; }
+BB_ENTITY_COMMAND(float, bb_collision_ny, "CollisionNY", (int32_t index), (index)) { return contact_at(handle, index).normal.y; }
+BB_ENTITY_COMMAND(float, bb_collision_nz, "CollisionNZ", (int32_t index), (index)) { return contact_at(handle, index).normal.z; }
+BB_ENTITY_COMMAND(float, bb_collision_time, "CollisionTime", (int32_t index), (index)) { return contact_at(handle, index).time; }
+// The surface is the same handle that GetSurface gives for the entity that was hit; 0 when there is none (spheres, boxes, terrains).
+BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t index), (index))
+{
+	contact const& c   = contact_at(handle, index);
+	entity*        hit = (c.surface > 0) ? get_entity(c.entity) : nullptr;
+	if (!hit || (uint32_t(c.surface) > hit->surfaces.size)) {
 		return 0;
 	}
-	return bb::scene::surface_handle(e->surfaces[uint32_t(c.surface) - 1]);
+	return bb::scene::surface_handle(hit->surfaces[uint32_t(c.surface) - 1]);
 }
-int32_t bb_collision_triangle(int32_t handle, int32_t index) { return contact_at(handle, index, "CollisionTriangle").triangle; }
+BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) { return contact_at(handle, index).triangle; }
 
 // The entity of the given type that this one collided with, or 0.
-int32_t bb_entity_collided(int32_t handle, int32_t type)
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type))
 {
-	need(handle, "EntityCollided");
 	if (handle > int32_t(contact_lists.size)) {
 		return 0;
 	}
@@ -1593,5 +1594,12 @@ int32_t bb_entity_collided(int32_t handle, int32_t type)
 	}
 	return 0;
 }
+
+extern "C" bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type)
+{
+	bb::entity* e = bb::scene::need_p(typed, "EntityCollided");
+	return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
+}
+
 
 }

@@ -85,7 +85,7 @@ fl = Flags()
 CheckTrue "Graphics3D mode 1 is borderless", fl And BORDERLESS
 CheckLayout "Graphics3D 800x600", 800, 600
 SetBuffer BackBuffer()
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 255
 RenderWorld
 Check "Graphics3D mode 1 renders", ReadPixel(400, 300) And $FFFFFF, $0000FF

@@ -23,13 +23,13 @@ End Function
 
 Graphics3D 128, 64, 0, 2
 SetBuffer BackBuffer()
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 CameraClsColor camera, 0, 0, 0
 ; Two cubes, one on each side: the middle of the left one is at 32, 32 and of the right one at 96, 32.
-Local leftCube:Int32 = CreateCube()
+Local leftCube:MeshEntity = CreateCube()
 PositionEntity leftCube, -2, 0, 4
 EntityFX leftCube, 1
-Local rightCube:Int32 = CreateCube()
+Local rightCube:MeshEntity = CreateCube()
 PositionEntity rightCube, 2, 0, 4
 EntityFX rightCube, 1
 

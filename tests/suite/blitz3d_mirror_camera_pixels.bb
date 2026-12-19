@@ -23,14 +23,14 @@ Function G:Int32(x:Int32, y:Int32)
 	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
 End Function
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 PositionEntity camera, 0, 0, -10
 CameraClsColor camera, 10, 10, 10
-Local mirror:Int32 = CreateMirror()
+Local mirror:Entity = CreateMirror()
 PositionEntity mirror, 0, -1.5, 0
 
 ; Above the mirror: shown again below it.
-Local cube:Int32 = CreateCube()
+Local cube:MeshEntity = CreateCube()
 EntityFX cube, 1
 EntityColor cube, 255, 0, 0
 RenderWorld
@@ -47,7 +47,7 @@ PositionEntity cube, 0, 0, 0
 ; What the mirror shows is not in the depth of the world: a thing below the mirror and far away is drawn over the picture
 ; of a thing near the camera.
 PositionEntity cube, 0, 0, -5
-Local far:Int32 = CreateCube()
+Local far:MeshEntity = CreateCube()
 EntityFX far, 1
 EntityColor far, 0, 255, 0
 ScaleEntity far, 4, 4, 4
@@ -70,7 +70,7 @@ PositionEntity cube, 0, 0, 0
 
 ; A camera that looks up does not see the mirror's plane, so the mirror draws nothing.
 RotateEntity camera, -60, 0, 0
-TFormPoint 0, 0, 10, camera, 0
+TFormPoint 0, 0, 10, camera, Null
 PositionEntity cube, TFormedX(), TFormedY(), TFormedZ()
 RenderWorld
 Check "The cube above the camera", R(80, 60), 255, 3

@@ -8,14 +8,14 @@ Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
 
-Local camera:Int32 = CreateCamera()
+Local camera:CameraEntity = CreateCamera()
 Check "A camera clears its stencil", GetCameraStencilClear(camera), 1
 Check "To 0", GetCameraStencilClearValue(camera), 0
 SetCameraStencilClear camera, False, 7
 Check "Not cleared", GetCameraStencilClear(camera), 0
 Check "Clear value kept", GetCameraStencilClearValue(camera), 7
 
-Local e:Int32 = CreateCube()
+Local e:MeshEntity = CreateCube()
 Check "Entity stencil unset", GetEntityStencilCompare(e), -1
 Check "Entity stencil reference unset", GetEntityStencilReference(e), -1
 SetEntityStencil e, 2, 5, 3, 6, 1, 4, 2
@@ -37,7 +37,7 @@ SetEntityStencil e, -1
 Check "Entity stencil unset again", GetEntityStencilCompare(e), -1
 
 ; SetEntityStencilBack alone sets the stencil, with the front as always and keep.
-Local f:Int32 = CreateCube()
+Local f:MeshEntity = CreateCube()
 SetEntityStencilBack f, 4, 0, 0, 2
 Check "Back alone: front compare", GetEntityStencilCompare(f), 7
 Check "Back alone: back compare", GetEntityStencilCompare(f, True), 4
@@ -59,7 +59,7 @@ Check "Brush write mask", GetBrushStencilWriteMask(b), 255
 Check "Brush read mask", GetBrushStencilReadMask(b), 255
 
 ; PaintEntity puts the brush's stencil on the entity, which its own SetEntityStencil wins over.
-Local g:Int32 = CreateCube()
+Local g:MeshEntity = CreateCube()
 PaintEntity g, b
 Check "PaintEntity gives the brush's stencil", GetEntityStencilCompare(g), 5
 SetEntityStencil g, 3, 1
