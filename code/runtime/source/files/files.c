@@ -15,12 +15,12 @@
 //
 // Blitz programs come from Windows, so paths in them use backslashes and don't care about the case of names. Paths
 // are converted to what the system wants where that is possible. Their names are the text of the program like all of its
-// strings: UTF-8, or Windows-1252 in compatibility mode (see text_1252.h).
+// strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.h).
 
 #include "files/internal.h"
 #include "system_names.h"
 #include "memory.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Paths

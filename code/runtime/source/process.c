@@ -16,7 +16,7 @@
 #include "files/internal.h"
 #include "memory.h"
 #include "system_names.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 #if defined(_WIN32)
 #include <knownfolders.h>
 #include <shlobj.h>
@@ -639,7 +639,7 @@ int32_t bb_exec_file(const char* command)
 }
 
 // LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this many bytes long, like the
-// original (a character of UTF-8 is 1 to 4 bytes, see text_1252.h). RSet pads on the left and keeps the end.
+// original (a character of UTF-8 is 1 to 4 bytes, see text/cp1252.h). RSet pads on the left and keeps the end.
 const char* bb_lset(const char* text, int32_t width)
 {
 	size_t len  = bb_slen(text);

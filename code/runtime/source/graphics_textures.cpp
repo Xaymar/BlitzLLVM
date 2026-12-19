@@ -24,7 +24,7 @@
 #include "handle_check.h"
 #include "files/path.h"
 #include "runtime_internal.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;

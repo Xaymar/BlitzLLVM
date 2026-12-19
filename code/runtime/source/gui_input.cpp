@@ -11,7 +11,7 @@
 #include "memory.h"
 
 #include "gui_internal.hpp"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 extern "C" {
 void bb_minimize_window(int32_t handle);

@@ -185,7 +185,7 @@ std::string blitz::utility::amiga_to_utf8(std::string_view text)
 std::string blitz::utility::program_name_to_utf8(std::string_view text)
 {
 #if defined(_WIN32)
-	// The same choice as bb_program_code_page in the runtime (text_1252.c), without the code page that the tests can pick there.
+	// The same choice as bb_program_code_page in the runtime (text/cp1252.c), without the code page that the tests can pick there.
 	static UINT const code_page = [] {
 		DWORD found = 0;
 		if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, reinterpret_cast<LPWSTR>(&found), sizeof(found) / sizeof(WCHAR)) ||

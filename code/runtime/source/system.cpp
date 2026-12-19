@@ -50,7 +50,7 @@ extern "C" {
 #include "files/streams.h"
 #include "environment.h"
 #include "system_names.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 }
 
 extern "C" {

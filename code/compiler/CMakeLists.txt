@@ -76,7 +76,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
 	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
-	"${_RT}/text_1252.h" "${_RT}/system_names.h" "${_RT}/kernels/kernels.h")
+	"${_RT}/text/cp1252.h" "${_RT}/system_names.h" "${_RT}/kernels/kernels.h")
 # They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.h).
 function(blitzrt_install_inline DESTINATION)
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)

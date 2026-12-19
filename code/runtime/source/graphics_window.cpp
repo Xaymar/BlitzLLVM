@@ -19,7 +19,7 @@
 #include "graphics_save.hpp"
 #include "environment.h"
 #include "runtime_internal.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 #include <atomic>
 
 using namespace bb::gfx;
