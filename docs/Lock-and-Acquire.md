@@ -89,30 +89,8 @@ What it does depends on the type:
 - **`:Bank`** (later): `ResizeBank`/`FreeBank` from another thread wait for the block, so a long `PeekInt`/`PokeInt` loop never sees
   the memory move.
 
-#### Acquiring without stalling (proposal)
-
-Reading a texture back from the GPU waits until the GPU has finished drawing it and copied it down, which can cost a frame. Xaymar
-noted there is no asynchronous acquire yet (19 Dec).
-
-A first idea, `Try Acquire tex Read For 0 ... Else`, with the copy started on the first try and found on a later one, does not hold
-up (Xaymar, 19 Dec): if `tex` holds another texture by the next try, or the GPU drew into it since, it is unclear which texture and
-which moment the pixels belong to. The copy needs a name of its own, so the request becomes a handle:
-
-```blitzbasic
-Local copy:PixelCopy = CopyPixels(tex)  ; starts the GPU-to-CPU copy of tex as it is now, returns at once
-...
-Try Acquire copy For 0                  ; done copying? (For 0 = do not wait)
-	r = ReadPixelFast(0, 0, copy)       ; the pixels of tex at the moment of CopyPixels
-Else
-	; still copying, try again next frame
-End Acquire
-FreePixelCopy copy
-```
-
-- `copy` always means that one texture at that one moment. Changing `tex` afterwards, or drawing into it, does not touch it.
-- A `PixelCopy` is read only, so it can only be acquired for reading; writing back an old copy would undo what the GPU drew since.
-- Without `For`, `Acquire copy` waits for the copy to finish, like `Acquire tex Read` waits today.
-- Names (`PixelCopy`, `CopyPixels`) are placeholders.
+An asynchronous acquire (start the GPU-to-CPU copy now, take the pixels a frame later) is left out for now (Xaymar, 19 Dec). If it
+comes back, the copy needs a handle of its own, so it is clear which texture and which moment the pixels belong to.
 
 The pixel commands inside the block still take their buffer as they do today; `Acquire` does not change the current buffer.
 
@@ -166,4 +144,3 @@ are only words right after an acquired object and stay usable as command names.
 
 1. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
 2. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
-3. Async acquire through a copy handle (above): the names, and whether the pixel commands take the copy directly.
