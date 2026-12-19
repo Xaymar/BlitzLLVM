@@ -323,7 +323,7 @@ static const char* bb_cpu_name(void)
 	return bb_copy(buffer, length);
 }
 
-// The version and commit of the runtime, such as 2026.11.4.27883-b49e213, as the build tells (see code_runtime/CMakeLists.txt).
+// The version and commit of the runtime, such as 2026.11.4.27883-b49e213, as the build tells (see code/runtime/CMakeLists.txt).
 static const char* bb_runtime_version(void)
 {
 #if defined(BLITZLLVM_VERSION)

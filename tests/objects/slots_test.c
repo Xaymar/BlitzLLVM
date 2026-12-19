@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../code_runtime/source/runtime_objects.c"
+#include "../../code/runtime/source/runtime_objects.c"
 
 // What runtime_objects.c needs from the rest of the runtime.
 void* bb_calloc(size_t count, size_t size) { return calloc(count, size); }

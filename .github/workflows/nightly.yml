@@ -40,7 +40,7 @@ jobs:
           import fnmatch, sys
           PATTERNS = [
             "code_compiler/**",
-            "code_runtime/**",
+            "code/runtime/**",
             "cmake/**",
             "third_party/**",
             "CMakeLists.txt",

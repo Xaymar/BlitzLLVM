@@ -10,7 +10,7 @@ set "quick" unless --set real is given).
                                           [--set quick|real] [--gpu N] [--depth N]
 
 --repo is a clone with the submodules (it is checked out and built in, so do not use a clone you are working in). A "code state" is the
-trees of code_compiler, code_runtime and third_party: commits that only change documentation, tests, CI or the wiki have the same state as the
+trees of code_compiler, code/runtime and third_party: commits that only change documentation, tests, CI or the wiki have the same state as the
 commit before, and share its result. The result of every state is saved in commits/<commit>.json in the checkout of the performance-history branch, with the commits that
 share it; a build that fails is saved with the end of its log. Commits that already have a result are skipped, so it can be stopped and
 continued. The commits are taken in the order of `git rev-list --reverse --topo-order`, merge commits included.
@@ -40,7 +40,7 @@ def git(repo, *args, check=True):
 
 
 def code_key(repo, commit):
-    r = procutil.run(["git", "-C", repo, "rev-parse", commit + ":code_compiler", commit + ":code_runtime", commit + ":third_party",
+    r = procutil.run(["git", "-C", repo, "rev-parse", commit + ":code_compiler", commit + ":code/runtime", commit + ":third_party",
                         commit + ":cmake", commit + ":CMakeLists.txt"], capture_output=True, text=True)
     return tuple(r.stdout.split()) if r.returncode == 0 else (commit,)
 

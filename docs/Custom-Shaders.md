@@ -18,7 +18,7 @@ Blitz3D has none of these commands, so nothing changes for existing programs.
 ## What this builds on
 
 - **Shader sources** (`docs/Shader-Sources.md`, #591, migration done in #1025 to #1052): every built-in shader is hand-written `.bbs`
-  source in `code_runtime/shaders/`, in one dialect (HLSL type names plus `BB_` macros) with a prelude per backend (`bb_vulkan.h`,
+  source in `code/runtime/shaders/`, in one dialect (HLSL type names plus `BB_` macros) with a prelude per backend (`bb_vulkan.h`,
   `bb_opengl.h`, `bb_d3d11.h`, `bb_glsl.h`). Vulkan compiles with glslang from `blitzshaders`, OpenGL gets the text, Direct3D 11 compiles
   with `D3DCompile` from System32, with the shader cache (`ShaderCacheFolder`) for compiled code. The 3D shaders are
   `vertex_3d.bbs` and `fragment_3d.bbs` around `scene_3d.bbs`. User shaders use exactly the same dialect and the same compilers, so no

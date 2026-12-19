@@ -212,7 +212,7 @@ namespace bb::rhi {
 		bool  merged       = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics_sort.cpp).
 	};
 
-	/** A compiled shader stage. Made from a source of code_runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
+	/** A compiled shader stage. Made from a source of code/runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
 	struct shader {
 		uint64_t id = 0;
 		explicit operator bool() const { return id != 0; }
