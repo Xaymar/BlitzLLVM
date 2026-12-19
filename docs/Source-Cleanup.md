@@ -115,12 +115,12 @@ code/runtime/source/
   core/          runtime.c, objects.c, strings.c, banks.c, internal.h (the inline C set with runtime_internal.h),
                  handle_check.h, handles.*, memory.*, memory_interpose.c, environment.*, affinity.*, cpu.*,
                  half.*, mapped_file.*, banks_compress.cpp, parallel.hpp, load_pool.hpp, mpmc_queue.hpp,
-                 wait_address.hpp, profile.*, api.h (new, see below), and runtime_system.c split into
-                 console.c, math.c, random.c (with random_generators.c) and time.c
+                 wait_address.hpp, profile.*, random_generators.c, api.h (new, see below), and
+                 runtime_system.c (moved as it is first, then split into console.c, math.c, random.c and time.c)
   math/          vector.hpp, int_vector.hpp, matrix.hpp, quaternion.hpp (the math_*.hpp types)
   text/          unicode.c, cp1252.* (text_1252.*)
   system/        process.c (command line, environment, SystemProperty), datetime.c, system.cpp split into
-                 dialogs.cpp and processes.cpp, objects_live.cpp (the Live* counters), names.* (system_names.*),
+                 message_boxes.cpp and processes.cpp (gui/dialogs.cpp has the base name dialogs), objects_live.cpp (the Live* counters), names.* (system_names.*),
                  events.cpp, timers.c, window_thread.*, userlib.c, clipboard.cpp
   files/         files.c, filesystem.c, streams.h, path.h, internal.h (files_internal.h)
   network/       network.c, multiplayer.c
@@ -133,12 +133,14 @@ code/runtime/source/
   graphics/generated/  smaa.inc
   codecs/        dds_read.cpp, dds_write.cpp, deflate.cpp, jpeg_write.cpp, png16.cpp, save.cpp, save.hpp
   shaders/       custom.cpp (graphics_shaders.cpp: LoadShader, CreateShader), cache.*, spirv.*, d3dcompile.*,
-                 text.* (shader_text.*: the embedded .bbs sources and the text a backend compiles)
+                 sources.* (shader_text.*: the embedded .bbs sources and the text a backend compiles;
+                 gui/text.cpp has the base name text)
   rhi/           rhi.hpp, backend.hpp, backend.inc, backend.cpp (graphics_backend.cpp)
   rhi/vulkan/    vulkan_device.cpp, vulkan_memory.cpp, vulkan.hpp, volk.c (+ the DXGI/WGL present files)
   rhi/d3d11/     d3d11_device.cpp
   rhi/opengl/    opengl_device.cpp
-  scene/         scene.hpp, internal.hpp, turn.hpp, entities.cpp, entity_entries.cpp, world.cpp, math.cpp,
+  scene/         scene.hpp, internal.hpp, turn.hpp, entities.cpp, entity_entries.cpp, world.cpp,
+                 transforms.cpp (scene_math.cpp; core/math.c has the base name math),
                  brushes.cpp, meshes.cpp, sprites.cpp, sprite_hull.cpp, terrain.cpp, grid.cpp, lights_fog.cpp,
                  camera.cpp (all camera commands, from scene_camera.cpp and the end of graphics_scene3d.cpp),
                  animation.cpp, animation_build.cpp, animation_internal.hpp, blend_shapes.*
@@ -147,7 +149,8 @@ code/runtime/source/
                  triangle_sort.cpp (graphics_pose.cpp, graphics_sort.cpp)
   models/        internal.hpp (model_internal.hpp), load.cpp (LoadMesh/LoadAnimMesh and the table of formats),
                  build.cpp (the entity building half of b3d.cpp), b3d.cpp, 3ds.cpp, x.cpp, gltf.cpp, gltf.hpp,
-                 obj.cpp, fbx.cpp, ufbx.c (model_fbx_ufbx.c), md2.cpp, bsp.cpp
+                 obj.cpp, fbx.cpp, fbx_ufbx.c (it includes third_party's ufbx.c, so it can't be named that), md2.cpp,
+                 bsp.cpp
   collision/     collision.cpp, geometry.cpp, physics.cpp, internal.hpp, picking.cpp, pick_physics.cpp
   physics/       library.cpp, library.hpp, mesh.cpp, simulation.cpp
   gui/           core.cpp, dialogs.cpp, input.cpp, layout.cpp, render.cpp, text.cpp, tree.cpp, widgets.cpp,
