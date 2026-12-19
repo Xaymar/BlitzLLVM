@@ -22,7 +22,7 @@ Local tex:Texture = CreateTexture(32, 32)
 Try Lock mtx For 2000          ; wait up to 2 seconds for the mutex
 	Acquire tex                ; map the texture's pixels for this block
 		WritePixelFast 0, 0, $FFFF0000, TextureBuffer(tex)
-	End Acquire                ; pixels go back to the GPU here
+	Release                    ; pixels go back to the GPU here
 Else
 	Print "Failed to lock"     ; nothing was locked
 End Lock
@@ -67,16 +67,20 @@ Unlock                         ; or End Lock
 
 ```blitzbasic
 Acquire tex                    ; read and write (today's default)
-Acquire tex For Write          ; write only: no read-back, starts black (today's readback = False, #1230)
-Acquire tex For Read           ; read only: nothing is uploaded at the end
 	...
-End Acquire
+Release                        ; or End Acquire
+
+Acquire tex Write [Only]       ; write only: no read-back, starts black (today's readback = False, #1230)
+Acquire tex Read [Only]        ; read only: nothing is uploaded at the end
 ```
+
+Following Xaymar's sketch (19 Dec): `Acquire`/`Release` pair up the way `Lock`/`Unlock` do, and `End Acquire` is the other spelling,
+like `End Lock`. `Read` or `Write` after the object sets the access, and `Only` after it is optional sugar like `Try`.
 
 What it does depends on the type:
 
-- **`:Buffer`**: locks its pixels for the pixel commands, as `Lock Buffer` does today. `For Write` is the fast path #1230 measured
-  (26 to 46% less frame time on Irkela); `For Read` is new and skips the upload when nothing was written.
+- **`:Buffer`**: locks its pixels for the pixel commands, as `Lock Buffer` does today. `Write` is the fast path #1230 measured
+  (26 to 46% less frame time on Irkela); `Read` is new and skips the upload when nothing was written.
 - **`:Texture` and `:Image`**: the same for their first frame's buffer, so the common case needs no `TextureBuffer(...)`. Another
   frame is `Acquire TextureBuffer(tex, 3)`.
 - **Type objects and other handles**: a strong reference for the block, as Pointers-and-Threads.md already describes for
@@ -90,7 +94,7 @@ The pixel commands inside the block still take their buffer as they do today; `A
 
 ```blitzbasic
 Lock a, b                      ; both, or wait
-Acquire src For Read, dst For Write
+Acquire src Read Only, dst Write Only
 ```
 
 The runtime takes several locks in one fixed order (by object address), whatever order the program names them in, so two
@@ -112,29 +116,29 @@ These are the rules #1269 already enforces for `Lock Buffer`, kept as they are:
 
 | Before | After |
 |---|---|
-| `Lock Buffer b ... End Lock` (nightly) | `Acquire b ... End Acquire` |
-| `Lock Buffer b, False` | `Acquire b For Write` |
+| `Lock Buffer b ... End Lock` (nightly) | `Acquire b ... Release` |
+| `Lock Buffer b, False` | `Acquire b Write Only` |
 | `Lock Buffer` (current buffer) | `Acquire GraphicsBuffer()`; the implicit current buffer goes away |
 | `TryLock m ... End Lock` (design) | `Lock m For 0 ... Else ... End Lock` |
 | `TryLock m, 2000` (design) | `[Try] Lock m For 2000` |
-| `Acquire obj ... End Acquire` (design) | unchanged |
+| `Acquire obj ... End Acquire` (design) | unchanged, `Release` also ends it |
 
 `Lock Buffer` only shipped in nightlies, so it is replaced without a compatibility path. The feature `lock-blocks` keeps its name and
 now means both blocks; `LockBuffer`/`UnlockBuffer` stay a compile error in modern.
 
-New words reserved in modern mode: `Acquire`, `Try` (only before `Lock`; BlitzLLVM has no exceptions, so no `Try ... Catch` competes for it, Xaymar 19 Dec). `Read` and `Write` after `For` are only read there and stay
-usable as command names.
+New words reserved in modern mode: `Acquire`, `Try` (only before `Lock`; BlitzLLVM has no exceptions, so no `Try ... Catch` competes for it, Xaymar 19 Dec). `Release`; `Read`, `Write` and `Only`
+are only words right after an acquired object and stay usable as command names.
 
 ## Steps
 
-1. 3.1: `Acquire` for `:Buffer`, `:Texture`, `:Image` with `For Read`/`For Write`; remove `Lock Buffer`. Tests and benchmarks that
+1. 3.1: `Acquire ... Release` for `:Buffer`, `:Texture`, `:Image` with `Read`/`Write [Only]`; remove `Lock Buffer`. Tests and benchmarks that
    opt out with `no-lock-blocks` stay as they are.
 2. 3.1: `Acquire` of other handles and Type objects as a strong reference (needs the holder counts of typed handles).
 3. 4.0, with threads: `:Mutex`, `[Try] Lock ... [For ms]` with `Else`, `End Lock`/`Unlock`, several objects at once, `-d` checks.
 
 ## Open questions
 
-1. End of `Acquire`: `End Acquire` (proposed), `Release`, or both like `End Lock`/`Unlock`.
-2. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
-3. `For Read`/`For Write`, or `ReadOnly`/`WriteOnly`, or keep the `True`/`False` argument of `Lock Buffer`.
-4. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
+1. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
+2. `Acquire a:Buffer Read Only` in Xaymar's sketch names the type. The compiler already knows it from the variable, so the proposal
+   leaves it out; the only use would be picking a texture's buffer (`Acquire tex:Buffer`), which `Acquire tex` already does.
+3. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
