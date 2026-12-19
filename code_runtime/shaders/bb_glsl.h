@@ -52,6 +52,9 @@
 #define BB_SAMPLE_LOD(t, uv, lod) textureLod(t, uv, lod)
 #define BB_FETCH(t, xy, lod) texelFetch(t, xy, lod)
 #define BB_FETCH_MS(t, xy, index) texelFetch(t, xy, index)
+// The red of the 2 by 2 texels that bilinear filtering at uv reads (x (0,1), y (1,1), z (1,0), w (0,0) of them), and the size of the first level.
+#define BB_GATHER_RED(t, uv) textureGather(t, uv, 0)
+#define BB_TEXTURE_SIZE(t) textureSize(t, 0).xy
 
 #define BB_END_BLOCK };
 
