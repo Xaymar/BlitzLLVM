@@ -6,7 +6,7 @@
 // (docs/Shader-Sources.md). BlitzLLVM does not ship the DLL: it is loaded from System32 only, so a copy next to the program or in
 // PATH is never used. Windows only.
 //
-// What was compiled goes into the shader cache on disk (shader_cache.hpp). The key holds the source, the defines, entry point,
+// What was compiled goes into the shader cache on disk (shaders/cache.hpp). The key holds the source, the defines, entry point,
 // profile and flags, and the size and time of the DLL, so an update of Windows that brings another compiler compiles again.
 //
 // Nothing here needs SDL, so the tests build it on their own.

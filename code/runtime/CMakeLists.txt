@@ -136,10 +136,10 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics/buffer_objects.cpp"
 	"source/graphics_vulkan.cpp"
 	"source/graphics_volk.c"
-	"source/shader_cache.hpp"
-	"source/shader_cache.cpp"
-	"source/shader_spirv.hpp"
-	"source/shader_spirv.cpp"
+	"source/shaders/cache.hpp"
+	"source/shaders/cache.cpp"
+	"source/shaders/spirv.hpp"
+	"source/shaders/spirv.cpp"
 	"source/graphics/commands.cpp"
 	"source/graphics/coverage.cpp"
 	"source/graphics/draw2d.cpp"
@@ -159,7 +159,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics/info.cpp"
 	"source/graphics/oit.cpp"
 	"source/graphics/pose.cpp"
-	"source/graphics_shaders.cpp"
+	"source/shaders/custom.cpp"
 	"source/graphics/triangle_sort.cpp"
 	"source/graphics/smaa.cpp"
 	"source/graphics/displays.cpp"
@@ -229,7 +229,7 @@ add_custom_target(blitzrt_shader_files DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/shad
 foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	add_dependencies(${_TARGET} blitzrt_shader_files)
 endforeach()
-target_sources(blitzrt_objects PRIVATE "source/shader_text.hpp" "source/shader_text.cpp" ${_SHADER_FILES})
+target_sources(blitzrt_objects PRIVATE "source/shaders/sources.hpp" "source/shaders/sources.cpp" ${_SHADER_FILES})
 blitzrt_include_directories(PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 # The OpenGL backend (BLITZLLVM_RENDERER=opengl), on Linux and Windows. macOS has no OpenGL 4.3. The backend gets every function of
@@ -242,7 +242,7 @@ endif()
 # The Direct3D 11 backend (BLITZLLVM_RENDERER=d3d11), on Windows. It compiles its shaders at runtime with D3DCompile of Windows' own
 # d3dcompiler_47.dll, loaded from System32 when it is first needed, not linked (docs/Shader-Sources.md).
 if(WIN32)
-	target_sources(blitzrt_objects PRIVATE "source/graphics_d3d11.cpp" "source/shader_d3dcompile.hpp" "source/shader_d3dcompile.cpp")
+	target_sources(blitzrt_objects PRIVATE "source/graphics_d3d11.cpp" "source/shaders/d3dcompile.hpp" "source/shaders/d3dcompile.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_D3D11)
 endif()
 

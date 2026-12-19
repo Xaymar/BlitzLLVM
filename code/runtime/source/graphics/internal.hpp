@@ -19,7 +19,7 @@
 #include "core/mapped_file.h"
 #include "core/profile.hpp"
 #include "rhi.hpp"
-#include "shader_text.hpp"
+#include "shaders/sources.hpp"
 #include "system/window_thread.hpp"
 
 #include <SDL3/SDL.h>
@@ -541,7 +541,7 @@ namespace bb::gfx {
 	constexpr uint32_t scene_stride = 8704; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
-	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics/scene3d.cpp made of it for the device,
+	/** A custom shader (LoadShader, CreateShader, shaders/custom.cpp): its code, and what graphics/scene3d.cpp made of it for the device,
 	 * which goes with the 3D pipelines (destroy_pipelines_3d) and is made again when it is next drawn with. */
 	struct user_shader {
 		bool        alive = false;
@@ -1053,7 +1053,7 @@ namespace bb::gfx {
 	void set_entity_lighting_default(int mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
-	void preload_pipelines_3d(bool all); // PreloadShader 0 (graphics_shaders.cpp).
+	void preload_pipelines_3d(bool all); // PreloadShader 0 (shaders/custom.cpp).
 	void preload_oit(bool all);
 	void preload_antialias(bool all);
 	void preload_pose();

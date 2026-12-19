@@ -347,7 +347,7 @@ namespace bb {
 		int8_t has_stencil = 0;  // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
 		float  depth_bias = 0, depth_slope = 0;
 		float  line_width = -1; // SetEntityLineWidth, SetBrushLineWidth: how wide lines (AddLine) are in pixels, -1 unset (1 pixel).
-		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (graphics_shaders.cpp), 0 for none. Here as the material has no room left.
+		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (shaders/custom.cpp), 0 for none. Here as the material has no room left.
 		stencil_setting stencil;
 
 		bool operator==(render_state const& o) const

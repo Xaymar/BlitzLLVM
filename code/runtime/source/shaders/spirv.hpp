@@ -6,7 +6,7 @@
 // loaded from the folder of the program the first time a shader is compiled, like the physics library. The other backends never
 // load it (docs/Shader-Sources.md).
 //
-// What was compiled goes into the shader cache on disk (shader_cache.hpp), so a later start finds it there without loading the library
+// What was compiled goes into the shader cache on disk (shaders/cache.hpp), so a later start finds it there without loading the library
 // at all. The key holds the sources, the stage and options, and the size and time of the library file, so a new library
 // (another glslang) compiles again.
 //

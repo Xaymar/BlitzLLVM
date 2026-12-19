@@ -999,7 +999,7 @@ namespace bb::gfx {
 	}
 
 	////////////////////////////////////////////////////////////////////////////
-	// Custom shaders (graphics_shaders.cpp): their versions of the 3D pipelines
+	// Custom shaders (shaders/custom.cpp): their versions of the 3D pipelines
 	////////////////////////////////////////////////////////////////////////////
 
 	// The defines of the fragment shaders of order-independent transparency, as build_pipelines_3d makes them.
@@ -1299,7 +1299,7 @@ namespace bb::gfx {
 	}
 
 	////////////////////////////////////////////////////////////////////////////
-	// Custom shaders (graphics_shaders.cpp): their versions of the 3D shaders
+	// Custom shaders (shaders/custom.cpp): their versions of the 3D shaders
 	////////////////////////////////////////////////////////////////////////////
 
 	// The defines of the vertex shaders of the 3D world, built-in and custom. The vertex shader writes the distances to the clip planes of the

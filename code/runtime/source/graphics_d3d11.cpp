@@ -15,7 +15,7 @@
 //   Bytes are sent through a dynamic ring buffer that the GPU copies from (send_bytes), constant buffers with UpdateSubresource.
 //   Buffers that are only copied to or from images (staging, readback) have no buffer of the device: the copies read and write the system memory.
 // - Shaders are the sources of code/runtime/shaders (docs/Shader-Sources.md), compiled at run time by D3DCompile of the system with the D3D11 prelude (or found in
-//   the shader cache). Their registers are the fixed ones of shader_text.hpp, which reflection says they use (create_shader_source). The specialization constants
+//   the shader cache). Their registers are the fixed ones of shaders/sources.hpp, which reflection says they use (create_shader_source). The specialization constants
 //   of Vulkan are a constant buffer (bb_constants) that every pipeline has its own immutable copy of, except the switches, which are compiled in (switched_version),
 //   and the push constants a small constant buffer that is updated before a draw.
 // - Clip space: Vulkan has Y pointing down in clip space, Direct3D up. The vertex shaders negate Y (BB_MAIN of bb_d3d11.h), so the viewport,
@@ -29,8 +29,8 @@
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
-#include "shader_d3dcompile.hpp"
-#include "shader_text.hpp"
+#include "shaders/d3dcompile.hpp"
+#include "shaders/sources.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -432,7 +432,7 @@ namespace bb::gfx {
 namespace bb::gfx {
 	namespace {
 		// A shader made from the sources of code/runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
-		// has the registers that its reflection names (the fixed table of shader_text.hpp says what each stands for).
+		// has the registers that its reflection names (the fixed table of shaders/sources.hpp says what each stands for).
 		struct made_shader {
 			std::string                    text; // What it was compiled from, so that the same source and defines give the same shader.
 			std::string                    name;
@@ -537,7 +537,7 @@ namespace bb::gfx {
 				} else if (bb::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
 					made.registers.push_back({ int(set), int(binding), entry.kind, entry.reg });
 				} else {
-					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shader_text.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
+					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shaders/sources.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
 					fail("internal error: a shader reads a register that the backend does not know.");
 				}
 			}

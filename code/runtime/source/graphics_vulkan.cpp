@@ -17,8 +17,8 @@
 #include "graphics_vulkan.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
-#include "shader_spirv.hpp"
-#include "shader_text.hpp"
+#include "shaders/spirv.hpp"
+#include "shaders/sources.hpp"
 
 #include <algorithm>
 #include <cstdio>

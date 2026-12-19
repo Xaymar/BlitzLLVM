@@ -29,7 +29,7 @@
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
-#include "shader_text.hpp"
+#include "shaders/sources.hpp"
 
 #define GL_GLEXT_PROTOTYPES 1
 #include <SDL3/SDL_opengl.h>

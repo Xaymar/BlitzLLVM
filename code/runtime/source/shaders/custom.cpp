@@ -11,7 +11,7 @@
 // messages of the compiler. In a debug build that is a runtime error. The versions for other settings (order-independent transparency,
 // texture layers, blend modes) are made when a draw first needs them.
 //
-// Parameters (BB_PARAMETERS in the code, shader_text.cpp) have defaults in the shader, and shader instances (CreateShaderInstance) have
+// Parameters (BB_PARAMETERS in the code, shaders/sources.cpp) have defaults in the shader, and shader instances (CreateShaderInstance) have
 // values of their own over them. An instance is in the same table as the shaders, so a handle is either; SetEntityShader and SetBrushShader
 // take both. Each draw gets the block of its shader or instance in a buffer (graphics/scene3d.cpp), so draws with different instances of a
 // shader are still one call.
