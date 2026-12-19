@@ -25,7 +25,7 @@
 // The recipe of the texture keeps the whole picture (or the file), so nothing is lost; what reads or draws to a texture makes it whole first
 // (ensure_color_image).
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 #include <algorithm>
 #include <vector>

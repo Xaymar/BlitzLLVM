@@ -13,7 +13,7 @@
 
 
 // The smaller levels of masked textures with mip maps (flags 4 and 8), made on the GPU. Their levels keep the share of texels that pass the
-// cut of masked textures (alpha-coverage preserving mip maps, see keep_coverage in graphics_resources.cpp), so leaves, grass and fences don't
+// cut of masked textures (alpha-coverage preserving mip maps, see keep_coverage in graphics/resources.cpp), so leaves, grass and fences don't
 // thin out in the distance. Loading makes the levels on the CPU (coverage_chain); after the program drew to such a texture (a render target,
 // or 2D drawing), they are made again here, from what is on the GPU, in the commands of the frame, so the program does not wait for the GPU.
 //
@@ -26,7 +26,7 @@
 // Each layer is worked on by as many groups as its texels need (group_texels each), the layer being the second number of the group.
 //   4. the levels that were made back to the image.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 
 #include <vector>
 

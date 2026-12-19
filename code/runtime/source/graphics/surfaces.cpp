@@ -16,7 +16,7 @@
 // are drawn inside the window of Graphics. This is what they will be shown in (see BLITZLLVM_TEST_EXTRA_SURFACES), with the
 // device made before there is a window of Graphics, or without one (ensure_device, see BLITZLLVM_TEST_LAZY_DEVICE).
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 #include "core/memory.h"
 #include "text/cp1252.h"

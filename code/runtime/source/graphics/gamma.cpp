@@ -16,8 +16,8 @@
 // is not touched, so ReadPixel, SaveBuffer and the like see what was drawn.
 
 #include <algorithm>
-#include "graphics_internal.hpp"
-#include "palette_search.hpp"
+#include "graphics/internal.hpp"
+#include "graphics/palette_search.hpp"
 #include "core/environment.h"
 #include <vector>
 

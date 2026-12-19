@@ -12,7 +12,7 @@
 
 // What every backend of the rendering hardware interface shares: the state of the graphics, the tables of images and textures, uploads of
 // pixels and blocks, making images again after a lost device, the buffers of the window, and what a new device starts out with.
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
@@ -612,7 +612,7 @@ namespace bb::gfx {
 	{
 		// Compatibility mode makes the levels by averaging like the original (ddUtil::buildMipMaps), so far masked texels fade out.
 		coverage = coverage && mipmaps && !wide && !bb_compatibility();
-		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics_streaming.cpp).
+		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics/streaming.cpp).
 		const uint32_t whole_width = width, whole_height = height;
 		const uint8_t* whole_pixels = pixels;
 		std::vector<uint8_t> reduced;

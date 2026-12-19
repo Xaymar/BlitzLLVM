@@ -807,7 +807,7 @@ namespace bb::anim {
 						make_bone_boxes(*sk, count + 1);
 						sk->posed = true;
 					}
-					// What the GPU needs to pose the surface (graphics_pose.cpp), and what the CPU poses the vertices from when they are
+					// What the GPU needs to pose the surface (graphics/pose.cpp), and what the CPU poses the vertices from when they are
 					// read (pose_pending_vertices): the matrices, the vertex without a bone first.
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;

@@ -13,7 +13,7 @@
 
 // Reading and writing pixels, and copying them between buffers.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "kernels/kernels.h"
 #include "core/memory.h"
 
@@ -838,7 +838,7 @@ int32_t bb_locked_format(int32_t buffer)
 }
 }
 
-// The pixel commands of modern programs, which hold buffer objects (typed handles, graphics_buffer_objects.cpp). Null is the current
+// The pixel commands of modern programs, which hold buffer objects (typed handles, graphics/buffer_objects.cpp). Null is the current
 // buffer, like 0. The object remembers its lock, so the fast commands find it without searching the locks.
 static locked_buffer* lock_of(buffer_object* object)
 {

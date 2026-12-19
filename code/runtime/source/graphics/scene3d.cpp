@@ -13,7 +13,7 @@
 
 // Drawing of the 3D world: lights, meshes, cameras, and what is on the screen.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "core/parallel.hpp"
 
@@ -149,7 +149,7 @@ namespace bb::gfx {
 	// Makes a vertex or index buffer of a surface on the thread of the program.
 	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage)
 	{
-		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics_sort.cpp).
+		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics/triangle_sort.cpp).
 		if (rhi::mesh_staging()) {
 			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
 		} else {
@@ -806,7 +806,7 @@ namespace bb::gfx {
 			apply_custom_blend(main.blend, custom);
 		}
 
-		// Order-independent transparency draws to four images (see graphics_oit.cpp), of which the blend mode writes the ones it has sums in:
+		// Order-independent transparency draws to four images (see graphics/oit.cpp), of which the blend mode writes the ones it has sums in:
 		// alpha writes 0 (color * alpha * weight and alpha * weight, added) and 1 (the product of 1 - alpha), multiply writes 2 (the product
 		// of the colors), add writes 3 (color * alpha, added).
 		if (oit == 4) {
@@ -975,7 +975,7 @@ namespace bb::gfx {
 		return layered;
 	}
 
-	/** The pipeline of a merged draw of see-through draws (graphics_sort.cpp) with the state of the pipeline: its vertex shader reads the
+	/** The pipeline of a merged draw of see-through draws (graphics/triangle_sort.cpp) with the state of the pipeline: its vertex shader reads the
 	    entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
 	static bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered)
 	{
@@ -2028,7 +2028,7 @@ namespace bb::gfx {
 		bool read_only = false;
 
 		// Order-independent transparency: the draws that are marked for it go to four images of their own, in a pass of their own, and the
-		// pass that follows them puts what they made on the picture (see graphics_oit.cpp).
+		// pass that follows them puts what they made on the picture (see graphics/oit.cpp).
 		bb::rhi::pass_desc        oit_info  = info;
 		bool                      oit_mode  = false;
 		uint32_t                  oit_modes = 0;
@@ -2168,7 +2168,7 @@ namespace bb::gfx {
 			}
 			draw_record& d = draws[scene.first_draw + i];
 			if (d.merged == 2) {
-				i++; // Drawn by the first draw of its run, with the triangles sorted (graphics_sort.cpp).
+				i++; // Drawn by the first draw of its run, with the triangles sorted (graphics/triangle_sort.cpp).
 				continue;
 			}
 
@@ -2298,7 +2298,7 @@ namespace bb::gfx {
 			// its own version of each.
 			bb::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
 			if (d.merged == 1) {
-				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics_sort.cpp).
+				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics/triangle_sort.cpp).
 			}
 			if (d.oit) {
 				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)]);
@@ -2683,7 +2683,7 @@ namespace bb::gfx {
 	static matrix4x4 current_camera; // Where the camera is, for sprites that face it.
 
 	// TransparencyDistanceSortMode: bit 0, whether see-through draws are ordered along the view axis and not by distance in space; bit 1,
-	// whether the triangles of see-through draws of the same state are sorted on the GPU too (graphics_sort.cpp).
+	// whether the triangles of see-through draws of the same state are sorted on the GPU too (graphics/triangle_sort.cpp).
 	static int sort_view = 0;
 	static bool transparency_distance_sort_mode()
 	{
@@ -4239,7 +4239,7 @@ namespace bb::gfx {
 		// Blitz3D takes the surfaces of an entity from the back of its queue, so the last surface is drawn first.
 		for (uint32_t n = 0; n < count; n++) {
 			bb::surface& surface = *surfaces[count - 1 - n];
-			// Skinned meshes and .md2 models are posed by the GPU (graphics_pose.cpp), apart from .md2 models whose long triangles are cut
+			// Skinned meshes and .md2 models are posed by the GPU (graphics/pose.cpp), apart from .md2 models whose long triangles are cut
 			// to the view on the CPU (see clip_surface below).
 			posed_draw   posed;
 			surface_gpu* gpu      = nullptr;
@@ -5280,7 +5280,7 @@ namespace bb::gfx {
 			group_blended(blended_first, draws.size);
 		}
 		if (sort_triangles()) {
-			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics_sort.cpp).
+			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics/triangle_sort.cpp).
 			bb::profile_scope timer(bb::PROFILE_GROUP);
 			vector3 ahead  = { 0, 0, 1 };
 			float   length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
@@ -6248,7 +6248,7 @@ int32_t bb_draw_stats(int32_t which)
 // Draw only the edges of everything, if the GPU can.
 // A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
 // depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
-// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics_sort.cpp). It
+// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics/triangle_sort.cpp). It
 // applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
 void bb_transparency_distance_sort_mode(int32_t mode)
 {

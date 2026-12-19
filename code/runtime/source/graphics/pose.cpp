@@ -27,7 +27,7 @@
 // When a surface was changed in another way than by posing (VertexColor, a new vertex, ...), its vertices are copied again; see
 // track_pose in scene/scene.hpp, which tells the two apart.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "scene/animation_internal.hpp"
 #include "core/environment.h"
 

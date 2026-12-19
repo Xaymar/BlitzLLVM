@@ -37,7 +37,7 @@
 #include <vector>
 
 #include "scene/scene.hpp"
-#include "font8x13.inc"
+#include "graphics/font8x13.inc"
 
 extern "C" {
 void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
@@ -85,7 +85,7 @@ namespace bb::gfx {
 	// The block compressed formats that DDS files can be uploaded as.
 	enum class block_format { none, bc1, bc2, bc3, bc4, bc5, bc7 };
 
-	/** What it takes to make an image again when the device is lost (see graphics_recovery.cpp): how it was created and, for the ones that are loaded or written
+	/** What it takes to make an image again when the device is lost (see graphics/recovery.cpp): how it was created and, for the ones that are loaded or written
 	    by the program, the bytes that were uploaded to it. What the GPU draws or copies into an image is not part of this. Copies of an image share it. */
 	struct image_recipe {
 		enum class content { blank, pixels, blocks };
@@ -194,7 +194,7 @@ namespace bb::gfx {
 		bb::rhi::swapchain chain; // The pictures of the window: handle, images, semaphores and size.
 		uint64_t       acquired = 0; // A backend semaphore.
 		int            vsync    = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
-		struct presenter* show = nullptr; // The thread that shows the window's pictures, where the window has one (graphics_presenter.cpp).
+		struct presenter* show = nullptr; // The thread that shows the window's pictures, where the window has one (graphics/presenter.cpp).
 		bool           gui = false;       // A window of the BlitzPlus GUI: its events go to the gadgets (bb_gui_event, bb_gui_window_event).
 		float          display = 1.0f;    // Of a window of the GUI: the scale of the display it is on (SDL_GetWindowDisplayScale, or BLITZLLVM_GUI_SCALE), what WindowScale tells.
 		float          scale = 1.0f;      // How many pixels a unit of the program is: the scale of the display, BLITZLLVM_GUI_SCALE, or 1 where the program scales by itself (WindowScaling 0).
@@ -276,7 +276,7 @@ namespace bb::gfx {
 		bool                  can_view_viewports = false; // Whether the 3D vertex shader can pick the viewport of its view, so that the cameras of a shared pass draw their solid
 		                                                  // entities in one draw (see render_group); Vulkan needs multiViewport and shaderOutputViewportIndex.
 		bool                  can_anisotropy = false;
-		bool                  can_compute_coverage = false; // Whether the levels of masked textures with mip maps are made on the GPU (graphics_coverage.cpp): the backend copies
+		bool                  can_compute_coverage = false; // Whether the levels of masked textures with mip maps are made on the GPU (graphics/coverage.cpp): the backend copies
 		                                                    // between images and buffers on the GPU (Vulkan, OpenGL; Direct3D 11 goes through the CPU).
 		bool                  can_custom_border = false;
 		bool                  can_memory_budget = false; // VK_EXT_memory_budget is on: the allocator knows how much video memory is left.
@@ -541,7 +541,7 @@ namespace bb::gfx {
 	constexpr uint32_t scene_stride = 8704; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
-	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics_scene3d.cpp made of it for the device,
+	/** A custom shader (LoadShader, CreateShader, graphics_shaders.cpp): its code, and what graphics/scene3d.cpp made of it for the device,
 	 * which goes with the 3D pipelines (destroy_pipelines_3d) and is made again when it is next drawn with. */
 	struct user_shader {
 		bool        alive = false;
@@ -552,7 +552,7 @@ namespace bb::gfx {
 		bb::rhi::shader vs_wide;                                  // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
 		bool            wide_failed = false;                      // It did not compile (said once): those lines use the built-in shader.
 		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
-		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics_scene3d.cpp.
+		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics/scene3d.cpp.
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
 		int32_t                                 parent = 0;
 		std::vector<bb::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
@@ -581,9 +581,9 @@ namespace bb::gfx {
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
 	void for_each_user_shader(void (*what)(user_shader&));
 	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
-	 * them): false with the messages of the compiler in log if it does not compile (graphics_scene3d.cpp). */
+	 * them): false with the messages of the compiler in log if it does not compile (graphics/scene3d.cpp). */
 	bool make_user_shader(user_shader& shader, std::string& log);
-	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (graphics_scene3d.cpp). False with the log if it does not compile. */
+	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (graphics/scene3d.cpp). False with the log if it does not compile. */
 	bool preload_user_shader(user_shader& shader, bool all, std::string& log);
 
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs. What belongs to the camera is there for
@@ -637,7 +637,7 @@ namespace bb::gfx {
 	};
 	extern draw_stats stats3d;
 
-	struct surface_pose; // What a surface that the GPU poses has in the blocks of graphics_pose.cpp.
+	struct surface_pose; // What a surface that the GPU poses has in the blocks of graphics/pose.cpp.
 
 	struct surface_gpu {
 		surface_pose*  pose = nullptr; // When the GPU poses it (#959).
@@ -665,7 +665,7 @@ namespace bb::gfx {
 		static constexpr uint32_t spare_count = frame_slots; // With the one in use: one for each frame that can be on its way to the GPU.
 		spare_vertices spares[spare_count];
 		// The lines of a surface of lines as quads, for when they are drawn wider than a pixel (SetEntityLineWidth): made the first time,
-		// and again when the buffers above were filled with other vertices since (see wide_shape in graphics_scene3d.cpp).
+		// and again when the buffers above were filled with other vertices since (see wide_shape in graphics/scene3d.cpp).
 		struct wide_lines {
 			rhi::gpu_buffer vertices, indices;
 			uint32_t        index_count = 0;
@@ -702,14 +702,14 @@ namespace bb::gfx {
 		bool        unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
 		uint32_t    blend_color; // SetEntityBlendColor or SetBrushBlendColor as bytes (red lowest), 0 for draws that don't use it.
 		vector4       screen;  // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
-		bool        oit;    // Blended by the pass of order-independent transparency (see graphics_oit.cpp), with the pipeline of its blend mode in oit3d.
+		bool        oit;    // Blended by the pass of order-independent transparency (see graphics/oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		float       bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
 		int32_t     shader; // The custom shader (SetEntityShader, SetBrushShader), 0 for the built-in one: pipeline is then the built-in one that it has a version of.
 		uint32_t    vertex_count = 0; // Of the surface in the vertex buffer, from base_vertex on.
 		uint32_t    first_index  = 0; // Where its triangles start in the index buffer.
 		bool        triangles    = true; // Not a surface of lines.
-		uint8_t     merged       = 0; // 1: the draw of a merged run of see-through draws, 2: a draw of such a run, which only has its data (see graphics_sort.cpp).
+		uint8_t     merged       = 0; // 1: the draw of a merged run of see-through draws, 2: a draw of such a run, which only has its data (see graphics/triangle_sort.cpp).
 	};
 
 
@@ -848,11 +848,11 @@ namespace bb::gfx {
 		bb::rhi::format   format  = bb::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
-	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics_buffer_objects.cpp).
+	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics/buffer_objects.cpp).
 	struct buffer_object {
 		bb_handle_header header{};
 		int32_t          buffer = 0;       // The number of the buffer.
-		locked_buffer*   lock   = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics_pixels.cpp).
+		locked_buffer*   lock   = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics/pixels.cpp).
 	};
 	/** The object of a buffer number, made the first time it is asked for. Null for 0. */
 	buffer_object* buffer_object_for(int32_t buffer);
@@ -899,7 +899,7 @@ namespace bb::gfx {
 	// depth_ok: also depth textures (D32F), which only the 3D scene draws to; everything else sees them as no buffer.
 	target_ref resolve_target(int handle, bool depth_ok = false);
 	[[noreturn]] void fail(const char* what);
-	// A lost device (graphics_recovery.cpp)
+	// A lost device (graphics/recovery.cpp)
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
 	bool device_lost();
 	/** The graphics are being made again: errors say so. */
@@ -932,7 +932,7 @@ namespace bb::gfx {
 	};
 	/** Moves textures that may use system memory (no flag 256) out of video memory, biggest first, until 'needed' bytes are free or none is left. False if nothing was moved. */
 	bool textures_evict(uint64_t needed);
-	/** Texture streaming (graphics_streaming.cpp). Drops the biggest mip level of textures that may use system memory, least recently drawn first, one level of each at a time, until 'needed' bytes are freed or none can be made smaller. Returns what was freed. Cheaper for the picture than textures_evict, so it comes first. */
+	/** Texture streaming (graphics/streaming.cpp). Drops the biggest mip level of textures that may use system memory, least recently drawn first, one level of each at a time, until 'needed' bytes are freed or none can be made smaller. Returns what was freed. Cheaper for the picture than textures_evict, so it comes first. */
 	uint64_t textures_drop_mips(uint64_t needed);
 	/** For a texture that is made while video memory is short, or that is bigger than one frame of uploads on a backend that has to send them in pieces: how many of the biggest levels to leave out at first, 0 if it fits or may not be made smaller. */
 	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes);
@@ -1006,9 +1006,9 @@ namespace bb::gfx {
 	gpu_image* apply_gamma(gpu_image& front);
 	/** Whether the gamma tables and the palette leave the picture as it is. */
 	bool gamma_plain();
-	/** AutoHDR mode 2 (graphics_hdr.cpp): whether this buffer goes to the HDR pass as it is, without the 8 bit picture of the gamma pass. */
+	/** AutoHDR mode 2 (graphics/hdr.cpp): whether this buffer goes to the HDR pass as it is, without the 8 bit picture of the gamma pass. */
 	bool hdr_reads_directly(const gpu_image& front);
-	/** AutoHDR (graphics_hdr.cpp): what was asked for, 0 off, 1 the picture in HDR, 2 also buffers of more than 8 bits, as they are. */
+	/** AutoHDR (graphics/hdr.cpp): what was asked for, 0 off, 1 the picture in HDR, 2 also buffers of more than 8 bits, as they are. */
 	int auto_hdr_mode();
 	/** Whether the main window should get an HDR swapchain if the surface offers one. */
 	bool hdr_wanted(const surface_state& s);
@@ -1060,7 +1060,7 @@ namespace bb::gfx {
 	void preload_sort();
 	void destroy_pipelines_3d();
 	void forget_layered_pipelines();
-	// Order-independent transparency (graphics_oit.cpp).
+	// Order-independent transparency (graphics/oit.cpp).
 	bool oit_active();
 	bool oit_moments(); // Whether the moment based kind is on (GraphicsOrderIndependentTransparency 2).
 	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
@@ -1140,7 +1140,7 @@ namespace bb::gfx {
 	void           test_lazy_device(const char* path);
 	void           test_lazy_device_finish(const char* path);
 
-	/** The thread of a window, which shows the newest of its three pictures whenever there is one or the window asks, at the pace of the display (graphics_presenter.cpp). */
+	/** The thread of a window, which shows the newest of its three pictures whenever there is one or the window asks, at the pace of the display (graphics/presenter.cpp). */
 	bool       start_presenter(surface_state& s);
 	void       stop_presenter(surface_state& s);
 	/** The buffer (for SetBuffer) of the picture the program draws into now, and the handover of what was drawn: it is shown next
@@ -1267,7 +1267,7 @@ namespace bb::gfx {
 	void free_internal_image(int handle);
 	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba); // Part of an image of make_internal_image.
 
-	// TrueType fonts, see graphics_fonts.cpp. Null if the system has no font of that name.
+	// TrueType fonts, see graphics/fonts.cpp. Null if the system has no font of that name.
 	struct ttf_font;
 	ttf_font* ttf_open(const char* name, int height, int style);
 	void      ttf_free(ttf_font* font);
@@ -1283,7 +1283,7 @@ namespace bb::gfx {
 	void create_3d();
 	void forget_recorded();
 
-	// Posing animated meshes on the GPU (graphics_pose.cpp, #959).
+	// Posing animated meshes on the GPU (graphics/pose.cpp, #959).
 	/** Where the draw of a surface that the GPU poses reads its vertices: a block, and the base vertex and second set in it. */
 	struct posed_draw {
 		uint64_t buffer      = 0;
@@ -1301,7 +1301,7 @@ namespace bb::gfx {
 	/** Frees the blocks and everything else, with the device. */
 	void destroy_poses();
 	/** Merges the see-through draws from first to before last that can be one (the same state, one after the other) into one draw each, whose
-	    triangles the GPU sorts far to near across all of them in this flush (graphics_sort.cpp). Called once the draws of a camera are in their order,
+	    triangles the GPU sorts far to near across all of them in this flush (graphics/triangle_sort.cpp). Called once the draws of a camera are in their order,
 	    with the data of the draws, the direction of the view (in the space of the camera's draws, where the model matrices are), and whether the
 	    entities are sorted along it (TransparencyDistanceSortMode) and not by their distance in space. */
 	void merge_blended(uint32_t first, uint32_t last, entity_push const* pushes, vector3 const& ahead, bool by_axis);
@@ -1312,14 +1312,14 @@ namespace bb::gfx {
 	/** Frees the buffers and pipelines of the sort, with the device. */
 	void destroy_sorts();
 	/** While commands are recorded (outside of a pass): makes the levels of a masked texture with mip maps again on the GPU with the alpha
-	    coverage of the first one (graphics_coverage.cpp), keeping the levels that the program wrote, and leaves it sampled. False if it can't
+	    coverage of the first one (graphics/coverage.cpp), keeping the levels that the program wrote, and leaves it sampled. False if it can't
 	    (g.can_compute_coverage, an image that is not RGBA8 with every level), and nothing was recorded. */
 	bool coverage_mips_recorded(gpu_image& image);
 	/** Frees the buffer and pipelines of coverage_mips_recorded, with the device. */
 	void destroy_coverage();
-	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics_scene3d.cpp), before anything that draws them. */
+	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics/scene3d.cpp), before anything that draws them. */
 	void record_mesh_writes();
-	/** Fills the buffers of a surface with what it has now, if it changed (graphics_scene3d.cpp). */
+	/** Fills the buffers of a surface with what it has now, if it changed (graphics/scene3d.cpp). */
 	surface_gpu* upload_surface(bb::surface& s);
 	/** The frame slot that is recorded into now. */
 	uint32_t frame_slot_index();
@@ -1447,7 +1447,7 @@ namespace bb::gfx {
 		int32_t  alpha_premultiplied;
 		uint8_t  rest[512];
 	};
-	/** Loading on other threads (graphics_async.cpp). Off, LoadTexture and LoadImage decode before they return. */
+	/** Loading on other threads (graphics/async.cpp). Off, LoadTexture and LoadImage decode before they return. */
 	void async_set_loading(bool enabled);
 	/** Stops the loader threads, once nothing is waiting for them any more. */
 	void async_shutdown();

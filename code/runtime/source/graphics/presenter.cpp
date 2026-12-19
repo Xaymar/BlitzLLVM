@@ -35,7 +35,7 @@
 // timer at the refresh rate of the display the window is on.
 
 #include "core/affinity.h"
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 
 #include <mutex>

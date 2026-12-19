@@ -13,7 +13,7 @@
 
 #pragma once
 
-// The loader threads (graphics_async.cpp), which pictures and models are decoded on.
+// The loader threads (graphics/async.cpp), which pictures and models are decoded on.
 
 #include <atomic>
 #include <cstdint>
@@ -21,7 +21,7 @@
 namespace bb { struct surface; struct vertex3d; struct vertex3d_second; }
 
 namespace bb::gfx {
-	// Work that a loader thread does, see graphics_async.cpp. run() only decodes (and, for models, makes the buffers of surfaces with
+	// Work that a loader thread does, see graphics/async.cpp. run() only decodes (and, for models, makes the buffers of surfaces with
 	// surface_prebuild): it never touches the tables or the queues.
 	struct load_job {
 		virtual ~load_job() = default;

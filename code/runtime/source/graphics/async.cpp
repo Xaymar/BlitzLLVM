@@ -15,7 +15,7 @@
 // worker threads. Whatever needs the picture waits for it, see texture_of and image_of.
 
 #include "core/affinity.h"
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/handle_check.h"
 #include "core/environment.h"
 #include "core/mpmc_queue.hpp"

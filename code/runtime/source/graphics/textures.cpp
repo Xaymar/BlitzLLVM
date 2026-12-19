@@ -20,7 +20,7 @@
 #include "core/memory.h"
 #include <vector>
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/handle_check.h"
 #include "files/path.h"
 #include "core/internal.h"
@@ -1737,7 +1737,7 @@ float bb_get_sampler_border_color_a(int32_t h) { return need_sampler(h, "GetSamp
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// A lost device (see graphics_recovery.cpp)
+// A lost device (see graphics/recovery.cpp)
 ////////////////////////////////////////////////////////////////////////////////
 namespace bb::gfx {
 	// The handles of a copy of an image (an atlas view has one, the image of a cube map has one of its face) that belongs to another.

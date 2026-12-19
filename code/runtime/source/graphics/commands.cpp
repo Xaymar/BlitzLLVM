@@ -14,7 +14,7 @@
 // Command buffers and the list of operations that 2D drawing and 3D scenes are recorded into.
 
 #include "core/affinity.h"
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 
 #include <utility>
@@ -765,7 +765,7 @@ namespace bb::gfx {
 		// The gamma tables change what the window shows, not the buffer.
 		gpu_image* picture = hdr_reads_directly(front) ? &front : apply_gamma(front);
 		if (surface().chain.hdr || hdr_test()) {
-			picture = apply_hdr(*picture); // Linear scRGB for the HDR swapchain, see graphics_hdr.cpp.
+			picture = apply_hdr(*picture); // Linear scRGB for the HDR swapchain, see graphics/hdr.cpp.
 		}
 		gpu_image& shown = *picture;
 

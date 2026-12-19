@@ -29,7 +29,7 @@ int32_t bb_image_height(int32_t handle);
 int32_t bb_image_buffer(int32_t handle, int32_t frame);
 int32_t bb_load_image(const char* file);
 
-// The windows of the computer that windows of the GUI have (graphics_surfaces.cpp). Every one is a window of its own, with a
+// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
 // thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
 int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
 void    bb_gui_window_close(int32_t handle);
@@ -48,7 +48,7 @@ float   bb_gui_window_scale(int32_t handle); // How many pixels a unit of the pr
 float   bb_gui_desktop_scale(void);
 float   bb_gui_window_display_scale(int32_t handle); // The scale of the display the window is on, whether or not the window is scaled by it.
 void    bb_gui_scaling(int32_t on);                  // Whether the runtime scales the windows by their display (WindowScaling).
-// Drawing for the GUI at a scale (graphics_draw2d.cpp, graphics_images.cpp): text in a font that is as many times bigger, and an image
+// Drawing for the GUI at a scale (graphics/draw2d.cpp, graphics/images.cpp): text in a font that is as many times bigger, and an image
 // stretched to w by h pixels.
 void    bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale);
 void    bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh);

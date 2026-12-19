@@ -5,7 +5,7 @@
 // Custom shaders (docs/Custom-Shaders.md): LoadShader and CreateShader take the code of a shader in the dialect of the shaders of the
 // runtime (.bbs), with bb_user_vertex, bb_user_fragment or both, which the 3D shaders call where they change a vertex or make the color of a
 // pixel (shaders/vertex_3d.bbs and fragment_3d.bbs). SetEntityShader and SetBrushShader (scene/entities.cpp, scene/brushes.cpp) give them
-// to what is drawn; graphics_scene3d.cpp makes the pipelines.
+// to what is drawn; graphics/scene3d.cpp makes the pipelines.
 //
 // A shader is compiled when it is made, for the state the device has then, so that a mistake shows at once: ShaderError$ has the
 // messages of the compiler. In a debug build that is a runtime error. The versions for other settings (order-independent transparency,
@@ -13,10 +13,10 @@
 //
 // Parameters (BB_PARAMETERS in the code, shader_text.cpp) have defaults in the shader, and shader instances (CreateShaderInstance) have
 // values of their own over them. An instance is in the same table as the shaders, so a handle is either; SetEntityShader and SetBrushShader
-// take both. Each draw gets the block of its shader or instance in a buffer (graphics_scene3d.cpp), so draws with different instances of a
+// take both. Each draw gets the block of its shader or instance in a buffer (graphics/scene3d.cpp), so draws with different instances of a
 // shader are still one call.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/handle_check.h"
 #include "files/path.h"
 #include "core/internal.h"
@@ -531,7 +531,7 @@ int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index)
 	return int32_t(value);
 }
 
-int32_t bb_texture_exists(int32_t handle); // graphics_textures.cpp
+int32_t bb_texture_exists(int32_t handle); // graphics/textures.cpp
 
 // SetShaderTexture shader, slot%, texture, frame%: the texture a custom shader reads in a slot (0 to 7, BB_TEXTURE2D_USER(name, slot)). On
 // a shader it is the default that every instance follows that has none of its own; on an instance its own. The slots share their places

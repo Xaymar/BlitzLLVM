@@ -4,7 +4,7 @@
 // The offsets of Dither that the passes which show the picture add (included by gamma.bbs, and by more shaders as they are ported).
 
 // The Bayer threshold of DitherMode 1 for a pixel (xy: the pixel, floored), as an offset of less than half a step of 8 bits (the threshold
-// minus half, over 255), the same as noise is. The pattern has `levels` levels (1 to 8, as max_bayer_levels in graphics_internal.hpp) of
+// minus half, over 255), the same as noise is. The pattern has `levels` levels (1 to 8, as max_bayer_levels in graphics/internal.hpp) of
 // 2 x 2, so a matrix of 2^levels pixels on a side; the levels above `levels` count nothing, as levels may come from the CPU each frame.
 // DitherTemporal moves the pattern with the steps of the frame that the CPU makes: shift_x is frame % levels, shift_y is
 // frame % max(levels / 2, 1) and step is frame % 4^levels (all 0 without DitherTemporal). Every frame has each threshold as often as the

@@ -13,7 +13,7 @@
 
 // The clipboard.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "core/internal.h"
 #include "text/cp1252.h"

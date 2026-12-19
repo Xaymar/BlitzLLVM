@@ -8,7 +8,7 @@
 // that picture. Other characters are drawn into more pictures the first time a text needs them, as long as the font
 // file has them. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "text/cp1252.h"
 

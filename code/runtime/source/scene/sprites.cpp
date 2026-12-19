@@ -14,7 +14,7 @@
 // Sprites and planes.
 
 #include "scene/internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 
 using namespace bb;
 using namespace bb::scene;

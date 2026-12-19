@@ -229,7 +229,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   included file may be in a folder below.
 - OpenGL links both stages into one program, where a member of a uniform block without an instance name may be in one block only. A
   shader whose two stages read the same push constants gives the members other names in the vertex stage (`smaa.bbs` does).
-- `generate_smaa.py` only makes the lookup textures now (`smaa.inc`).
+- `generate_smaa.py` only makes the lookup textures now (`graphics/generated/smaa.inc`).
 
 ## As built in step 5
 
@@ -285,7 +285,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   Vulkan and for OpenGL 4.30, and on Windows with `D3DCompile`, a shader with switches with all of them off and all on. The list of
   variants is in `code/shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
   check on Linux, since the Windows tests compile the HLSL with the real compiler.
-- `smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
+- `graphics/generated/smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
 
 ## How the RHI changes
 

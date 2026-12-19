@@ -16,7 +16,7 @@
 // three on it (first alpha, then multiply, then add). The result is approximate: it is what many layers on top of each other
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 #include <map>
 

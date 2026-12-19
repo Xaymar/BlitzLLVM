@@ -8,7 +8,7 @@
 #include <iterator>
 
 namespace bb::gfx {
-	[[noreturn]] void fail(const char* what); // graphics_internal.hpp
+	[[noreturn]] void fail(const char* what); // graphics/internal.hpp
 }
 
 namespace bb::shader_text {

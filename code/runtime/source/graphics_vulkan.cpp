@@ -128,7 +128,7 @@ namespace bb::gfx {
 		return set;
 	}
 
-	// The groups of the kind pose: one for each block of posed vertices and frame slot (see graphics_pose.cpp), so there can be more than the
+	// The groups of the kind pose: one for each block of posed vertices and frame slot (see graphics/pose.cpp), so there can be more than the
 	// pool of the device has room for. They come from pools of their own, added as needed.
 	static constexpr uint32_t                            pose_pool_sets = 30; // Not a power of two, see the cache line rules.
 	static std::vector<VkDescriptorPool>                 pose_pools;
@@ -912,7 +912,7 @@ namespace bb::gfx {
 				attributes[7]   = { 7, 0, VK_FORMAT_R32_SFLOAT, offsetof(bb::vertex3d, w) };
 				attribute_count = 8;
 			} else {
-				attributes[5]   = { 5, 0, VK_FORMAT_R32_UINT, offsetof(bb::vertex3d, w) }; // The draw of a merged vertex, see graphics_sort.cpp.
+				attributes[5]   = { 5, 0, VK_FORMAT_R32_UINT, offsetof(bb::vertex3d, w) }; // The draw of a merged vertex, see graphics/triangle_sort.cpp.
 				attribute_count = 6;
 			}
 		}
@@ -1452,7 +1452,7 @@ namespace bb::gfx {
 		vkGetPhysicalDeviceMemoryProperties(vkd.physical, &vkd.memory);
 
 		// Queue 0 is the one of Graphics. Where the family has more, the threads of windows get queues of their own, so that a present
-		// of one window that waits inside the driver holds up neither the other windows nor Graphics (graphics_presenter.cpp).
+		// of one window that waits inside the driver holds up neither the other windows nor Graphics (graphics/presenter.cpp).
 		g.queue_count = family_queues;
 		if (g.queue_count > uint32_t(std::size(vkd.queues))) {
 			g.queue_count = uint32_t(std::size(vkd.queues));
@@ -2670,7 +2670,7 @@ namespace bb::rhi::vulkan {
 		// Flip 1 is FIFO, which is always available and makes the program wait for the display. Flip 0 shows at once (tearing).
 		// Flip 2 syncs the picture with the display without making the program wait: MAILBOX replaces a picture that was
 		// not shown yet with the newer one. Without MAILBOX it falls back to FIFO, which is synced but can make the program wait.
-		// A window with a thread of its own (graphics_presenter.cpp) uses MAILBOX, or else IMMEDIATE: a present that never waits for the
+		// A window with a thread of its own (graphics/presenter.cpp) uses MAILBOX, or else IMMEDIATE: a present that never waits for the
 		// display, so that the lock of its queue is held only for the call itself; the thread paces itself to the display instead.
 		VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
 		if ((d.vsync != 1) || d.own_thread) {
@@ -2860,7 +2860,7 @@ namespace bb::rhi::vulkan {
 
 namespace bb::rhi::vulkan {
 	namespace {
-		// The barrier of graphics_commands.cpp records into the program's command buffer; the thread of a window has its own.
+		// The barrier of graphics/commands.cpp records into the program's command buffer; the thread of a window has its own.
 		void presenter_barrier(VkCommandBuffer cmd, VkImage image, image_state from, image_state to)
 		{
 			VkImageMemoryBarrier2 b       = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };

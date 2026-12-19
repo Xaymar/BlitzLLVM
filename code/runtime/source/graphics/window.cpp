@@ -13,7 +13,7 @@
 
 // The window, the buffers, Flip, and information about the graphics.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/cpu.h"
 #include "core/memory.h"
 #include "codecs/save.hpp"
@@ -106,7 +106,7 @@ static void quit_window_system()
 }
 
 // What a second call of Graphics takes down before it makes everything again: the window, the device and what the buffers drew. Images and textures stay, with
-// the pixels they have now as the recipe to make them again from (see graphics_recovery.cpp, which does the same for a lost device).
+// the pixels they have now as the recipe to make them again from (see graphics/recovery.cpp, which does the same for a lost device).
 static void keep_pixels(gpu_image& image, bb::rhi::binding_group set)
 {
 	if (!image.image || !image.recipe) {
@@ -205,7 +205,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	}
 #if defined(BB_TEST_HOOKS)
 	if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
-		test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics_surfaces.cpp).
+		test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics/surfaces.cpp).
 	}
 #endif
 	// A device from before there was a window of Graphics (ensure_device) is kept, if it draws with the depth asked for: the
@@ -310,10 +310,10 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 		test_lazy_device_finish(path);
 	}
 	if (const char* path = bb_env("BLITZLLVM_TEST_EXTRA_SURFACES")) {
-		test_extra_surfaces(path); // Test hook: see graphics_surfaces.cpp.
+		test_extra_surfaces(path); // Test hook: see graphics/surfaces.cpp.
 	}
 	if (const char* path = bb_env("BLITZLLVM_TEST_PRESENTERS")) {
-		test_presenters(path); // Test hook: see graphics_presenter.cpp.
+		test_presenters(path); // Test hook: see graphics/presenter.cpp.
 	}
 	if (const char* path = bb_env("BLITZLLVM_TEST_LAYOUT")) {
 		// Test hook: the size of the window in pixels, where the buffer is shown in it, and the buffer coordinates of
@@ -382,7 +382,7 @@ void bb::gfx::destroy_device_objects()
 	bb::rhi::destroy_device();
 }
 
-// A device while there is no window of Graphics, for windows of their own (see graphics_surfaces.cpp). The GPU is picked by
+// A device while there is no window of Graphics, for windows of their own (see graphics/surfaces.cpp). The GPU is picked by
 // what can show pictures in a window, so a hidden one stands in for the windows to come and goes away again at once. The
 // device draws with a depth of 32 until Graphics asks for another one, which makes it again.
 bool bb::gfx::ensure_device()

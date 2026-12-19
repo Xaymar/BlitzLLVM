@@ -20,8 +20,8 @@
 // before or after, is not touched. Where the camera did not clear the picture, only what 3D drew (it has a depth) and
 // its neighbors are smoothed.
 
-#include "graphics_internal.hpp"
-#include "smaa.inc"
+#include "graphics/internal.hpp"
+#include "graphics/generated/smaa.inc"
 #include <cmath>
 
 using namespace bb::gfx;

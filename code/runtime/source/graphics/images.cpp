@@ -16,7 +16,7 @@
 #include <string>
 #include "core/memory.h"
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/handle_check.h"
 #include "codecs/save.hpp"
 #include "files/path.h"
@@ -1676,7 +1676,7 @@ int32_t bb_live_images(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// A lost device (see graphics_recovery.cpp)
+// A lost device (see graphics/recovery.cpp)
 ////////////////////////////////////////////////////////////////////////////////
 namespace bb::gfx {
 	// Lets go of what the images have on the GPU, and keeps the recipe of each.

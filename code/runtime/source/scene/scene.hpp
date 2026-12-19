@@ -255,7 +255,7 @@ namespace bb {
 	static_assert(sizeof(vertex3d_second) == 16 && (vertex_alignment % sizeof(vertex3d_second)) == 0, "The second set has to stay within a cache line.");
 	using second_array = buffer<vertex3d_second, vertex_alignment>;
 
-	/** A vertex of the buffer of wide lines (wide_shape in graphics_scene3d.cpp, rhi::vertex_layout::scene3d_lines): one of the two
+	/** A vertex of the buffer of wide lines (wide_shape in graphics/scene3d.cpp, rhi::vertex_layout::scene3d_lines): one of the two
 	 * corners that a point of the lines is drawn with (BB_WIDE_LINES in shaders/vertex_3d.bbs). vertex.w says how it joins: 0 an end that no
 	 * other line shares (next is the other end), 1 and 3 the corners of the first and of the second line at a point that two lines share
 	 * (previous and next are their other ends; they meet in a miter, or a bevel at a sharp corner), 2 an end that more lines share (next
@@ -379,7 +379,7 @@ namespace bb {
 	};
 	static_assert(sizeof(material) == 64, "A material stays one cache line.");
 
-	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in graphics_scene3d.cpp).
+	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in graphics/scene3d.cpp).
 	struct long_triangle {
 		uint32_t first;     // The index of its first corner.
 		vector3  center; // Where its corners are around, in the space of the surface.
@@ -430,7 +430,7 @@ namespace bb {
 		// when something reads them (realize_pose) or draws them (blend_flush).
 		bool blend_pending = false;
 
-		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics_scene3d.cpp), as the
+		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in graphics/scene3d.cpp), as the
 		// software clipping of Direct3D 7 does. These are for that: whether the surface has such triangles (for the geometry_version
 		// below), the cut copy that is drawn instead, and what it was cut for.
 		bool     long_edges        = false;
@@ -866,7 +866,7 @@ namespace bb {
 	/**
 	 * To be called instead of surface_vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
 	 * pose_version is the vertex_version up to which every change of the vertices was a pose: the renderer sets it when it sent the vertices
-	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics_pose.cpp, #959). Any
+	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics/pose.cpp, #959). Any
 	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
 	inline void track_pose(surface& s, uint32_t& pose_version, int handle)
@@ -978,7 +978,7 @@ namespace bb {
 	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (scene/animation.cpp), so it is among those it moves on. */
 	void      note_animated(int handle);
 	/** Set once a surface got a skin or an .md2 model was loaded: the next RenderWorld builds the pipelines that pose them on the GPU
-	 *  (graphics_pose.cpp), so that the frame that first draws one (often much later, such as a copy that walks into view) does not. */
+	 *  (graphics/pose.cpp), so that the frame that first draws one (often much later, such as a copy that walks into view) does not. */
 	inline std::atomic<bool> posed_models_made{ false };
 	void      destroy_md2(md2_state* s);
 	void      destroy_pending_keys(anim_node* n);
@@ -986,7 +986,7 @@ namespace bb {
 	matrix3x3  euler_to_rotation(vector3 euler);
 	quaternion rotation_to_quaternion(matrix3x3 const& rotation);
 	md2_state* clone_md2(md2_state const& s);
-	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics_pose.cpp). */
+	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics/pose.cpp). */
 	struct md2_pose {
 		const void*  data = nullptr; // The frames of the file, which the copies of the model share.
 		const float* positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.

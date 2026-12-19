@@ -52,7 +52,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(skipped, {})
 
     def test_shared_files_run_everything(self):
-        for f in ("code/compiler/source/parser.cpp", "code/runtime/source/core/runtime.c", "code/runtime/source/graphics_internal.hpp", "CMakeLists.txt",
+        for f in ("code/compiler/source/parser.cpp", "code/runtime/source/core/runtime.c", "code/runtime/source/graphics/internal.hpp", "CMakeLists.txt",
                   "cmake/foo.cmake", "third_party/SDL", ".github/workflows/build.yml", "tests/test_selection.json", ".github/scripts/test-select.py",
                   "code/runtime/CMakeLists.txt", "code/compiler/CMakeLists.txt", "tests/tests.cmake"):
             self.assertEqual(run(f)[0]["mode"], "all", f)

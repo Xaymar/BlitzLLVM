@@ -15,7 +15,7 @@
 // show. Displays and modes are numbered from 1, like the modes of GfxModeWidth, but a number that does not exist gives
 // 0 or an empty text instead of stopping the program, because displays can be unplugged while a program runs.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 
 #include <algorithm>

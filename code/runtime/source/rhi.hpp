@@ -209,7 +209,7 @@ namespace bb::rhi {
 		float bayer_levels = 0;
 		float multiply     = 1;
 		bool  layers       = false;
-		bool  merged       = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics_sort.cpp).
+		bool  merged       = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics/triangle_sort.cpp).
 	};
 
 	/** A compiled shader stage. Made from a source of code/runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
@@ -745,7 +745,7 @@ namespace bb::rhi {
 	/** Whether images get their memory from an allocator that can pack them (see defragment_memory). */
 	bool can_defragment();
 	/** Whether vertex and index buffers that change while the program runs are better in video memory (memory::device), filled by copies
-	    from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see graphics_scene3d.cpp (mesh_target). */
+	    from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see graphics/scene3d.cpp (mesh_target). */
 	bool mesh_staging();
 	/** Packs the memory of images. For every allocation that should move, move(allocation, destination) is asked to make the image again at the destination (gfx::move_image); it answers false to leave that one where it is.
 	    False if nothing was started. The caller has waited for the GPU. */

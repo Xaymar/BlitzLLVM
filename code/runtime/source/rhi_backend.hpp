@@ -15,7 +15,7 @@
 // the few of bb::gfx in that list) call through the table of the backend that draws, so that more than one backend can be built into the
 // runtime. A backend defines the calls in its own namespace (bb::rhi::vulkan and bb::gfx::vulkan for Vulkan) and fills one table with them.
 #pragma once
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 
 namespace bb::rhi {
 	struct backend_table {

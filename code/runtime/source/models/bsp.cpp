@@ -17,7 +17,7 @@
 
 #include "math/int_vector.hpp"
 #include "scene/scene.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 #include "core/memory.h"
 

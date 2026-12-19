@@ -30,7 +30,7 @@
 #define STBIW_FREE(ptr)             bb_free(ptr)
 #include <stb_image_write.h>
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/handle_check.h"
 #include "files/path.h"
 #include "core/mapped_file.h"

@@ -13,7 +13,7 @@
 
 // Keyboard, mouse and the window events that SDL gives us.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 #include "text/cp1252.h"
 

@@ -1632,7 +1632,7 @@ namespace bb::rhi::opengl {
 	// What the shaders wrote to storage buffers is read as vertices and by the shaders of the draws that follow.
 	void sync_compute_writes()
 	{
-		// The copies from and to images that read what a compute shader wrote go through the buffer as a pixel buffer (graphics_coverage.cpp).
+		// The copies from and to images that read what a compute shader wrote go through the buffer as a pixel buffer (graphics/coverage.cpp).
 		gl::MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT | GL_PIXEL_BUFFER_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
 	}
 
@@ -2415,7 +2415,7 @@ namespace bb::rhi::opengl {
 				attribute(6, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, next));
 				attribute(7, 1, GL_FLOAT, false, offsetof(bb::vertex3d, w));
 			} else {
-				gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics_sort.cpp.
+				gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics/triangle_sort.cpp.
 				gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(bb::vertex3d, w)));
 				gl::VertexAttribBinding(5, 0);
 			}

@@ -33,8 +33,8 @@ extern "C" {
 
 #include <opus_multistream.h>
 
-#include "graphics_internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/internal.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "files/path.h"
 #include "core/handle_check.h"
 

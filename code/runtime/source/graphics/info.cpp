@@ -14,7 +14,7 @@
 // What the graphics hardware and the display can do, and the settings of the original that were made for hardware of
 // the time: the graphics drivers are the GPUs, and the modes are the ones of the display.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "core/internal.h"
 #include "core/environment.h"
@@ -301,7 +301,7 @@ int32_t bb_graphics_format(void)
 }
 
 // Settings for the graphics hardware of the time. A GPU does all of them as it sees fit. (Dither is in
-// graphics_gamma.cpp, where the picture is shown, and AntiAlias in graphics_smaa.cpp.)
+// graphics/gamma.cpp, where the picture is shown, and AntiAlias in graphics/smaa.cpp.)
 
 // The depth buffer is always the same float one.
 void bb_w_buffer(int32_t enable)

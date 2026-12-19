@@ -28,7 +28,7 @@
 //   calls of Flip, by making all of it again on a device that is fine. With BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1 the loss is only noticed after the Flip, so the
 //   calls of the program before the next one run on a device that is lost.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/environment.h"
 #include "core/memory.h"
 #include "codecs/save.hpp"

@@ -8,7 +8,7 @@
 
 #include "core/handle_check.h"
 #include "gui/internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "core/memory.h"
 
 #include <SDL3/SDL.h>
