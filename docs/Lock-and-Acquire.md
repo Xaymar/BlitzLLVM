@@ -40,29 +40,28 @@ Anything else is a compile error that says which word fits: `Lock tex` gives "a 
 
 ### `Lock`
 
+Decided by Xaymar on 19 Dec 2026:
+
 ```blitzbasic
-Lock mtx
+; Timed attempt. Try is optional, sugar only.
+[Try] Lock a[, b[, ...]] [For ms]
+	; got every lock in time
+Else
+	; timed out; nothing was locked
+End Lock                       ; or Unlock
+
+; Forced lock, no timeout.
+Lock a[, b[, ...]]
 	; only one thread at a time runs this
-End Lock
-
-Try Lock mtx                   ; does not wait at all
-	; got it
-Else
-	; another thread has it
-End Lock
-
-Try Lock mtx For 2000          ; waits up to 2000 milliseconds
-	...
-Else
-	...
-End Lock
+Unlock                         ; or End Lock
 ```
 
-- Plain `Lock` waits as long as it takes and has no `Else`.
-- `Try Lock` has an optional `Else`, taken when the lock was not taken in time; without `For` it does not wait.
-- `For milliseconds` reads the way the sentence is said ("try to lock it for two seconds") and leaves the comma free for several
-  objects (below).
-- The end is `End Lock` (and `EndLock`, like `EndIf`); `Unlock` as a second spelling is open question 1.
+- Without `For` the block waits as long as it takes. `Else` needs `For`; on a block without it, `Else` is a compile error ("this
+  Lock never times out").
+- `For 0` does not wait at all: it takes the locks if they are free and otherwise goes to `Else`.
+- `Try` changes nothing; it only lets the line read like what it does.
+- `End Lock` (and `EndLock`) and `Unlock` both end the block, whichever reads better.
+- `For milliseconds` leaves the comma free for several objects (below).
 
 ### `Acquire`
 
@@ -95,7 +94,7 @@ Acquire src For Read, dst For Write
 ```
 
 The runtime takes several locks in one fixed order (by object address), whatever order the program names them in, so two
-threads that write `Lock a, b` and `Lock b, a` can't deadlock each other. `Try Lock a, b For 100` takes all or none.
+threads that write `Lock a, b` and `Lock b, a` can't deadlock each other. `Lock a, b For 100` takes all or none.
 
 ## Rules both blocks share
 
@@ -116,8 +115,8 @@ These are the rules #1269 already enforces for `Lock Buffer`, kept as they are:
 | `Lock Buffer b ... End Lock` (nightly) | `Acquire b ... End Acquire` |
 | `Lock Buffer b, False` | `Acquire b For Write` |
 | `Lock Buffer` (current buffer) | `Acquire GraphicsBuffer()`; the implicit current buffer goes away |
-| `TryLock m ... End Lock` (design) | `Try Lock m ... End Lock` |
-| `TryLock m, 2000` (design) | `Try Lock m For 2000` |
+| `TryLock m ... End Lock` (design) | `Lock m For 0 ... Else ... End Lock` |
+| `TryLock m, 2000` (design) | `[Try] Lock m For 2000` |
 | `Acquire obj ... End Acquire` (design) | unchanged |
 
 `Lock Buffer` only shipped in nightlies, so it is replaced without a compatibility path. The feature `lock-blocks` keeps its name and
@@ -131,12 +130,11 @@ usable as command names.
 1. 3.1: `Acquire` for `:Buffer`, `:Texture`, `:Image` with `For Read`/`For Write`; remove `Lock Buffer`. Tests and benchmarks that
    opt out with `no-lock-blocks` stay as they are.
 2. 3.1: `Acquire` of other handles and Type objects as a strong reference (needs the holder counts of typed handles).
-3. 4.0, with threads: `:Mutex`, `Lock`, `Try Lock`, several objects at once, `-d` checks.
+3. 4.0, with threads: `:Mutex`, `[Try] Lock ... [For ms]` with `Else`, `End Lock`/`Unlock`, several objects at once, `-d` checks.
 
 ## Open questions
 
-1. Ends: `End Lock` and `End Acquire` (proposed, every BASIC block ends with `End` and its word), or `Unlock` and `Release`, or both
-   spellings each. Xaymar (19 Dec): `Lock`/`Try Lock`/`End Lock`/`Unlock` fit mutexes; locking words do not fit buffers, hence `Acquire`.
-2. Timeout: `Try Lock m For 2000` (proposed) or `Try Lock m, 2000` (the first sketch). The comma form can't also list several objects.
+1. End of `Acquire`: `End Acquire` (proposed), `Release`, or both like `End Lock`/`Unlock`.
+2. A better word than `Else` for a timed-out `Lock` (proposed: keep `Else`, it reads like `If` and every Blitz user knows it).
 3. `For Read`/`For Write`, or `ReadOnly`/`WriteOnly`, or keep the `True`/`False` argument of `Lock Buffer`.
 4. Does a second thread's `Acquire` of a buffer wait (proposed, like a lock), or is it an error?
