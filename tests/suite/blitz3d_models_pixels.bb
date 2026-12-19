@@ -825,6 +825,60 @@ Function Test_entity_texture_over_mesh_pixels:Void()
 	DeleteFile "suite_entity_texture_mask.bmp"
 End Function
 
+; --- fbx_pixels ---
+; How a model from an FBX file looks, which needs a window and a GPU, so this is skipped without one: the front of its face (which stays the
+; front when x is mirrored) and its picture, which is not mirrored and has its top at the top.
+Function R_fbx_pixels:Int32(x:Int32, y:Int32)
+	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
+End Function
+Function G_fbx_pixels:Int32(x:Int32, y:Int32)
+	Return (ReadPixel(x, y, BackBuffer()) Shr 8) And 255
+End Function
+Function B_fbx_pixels:Int32(x:Int32, y:Int32)
+	Return ReadPixel(x, y, BackBuffer()) And 255
+End Function
+
+Function Test_fbx_pixels:Void()
+	Section "blitz3d_fbx_pixels"
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
+		Print "blitz3d_fbx_pixels: skipped, there is no window."
+		Return
+	EndIf
+
+	Graphics3D 160, 120, 32, 2
+	SetBuffer BackBuffer()
+
+	Local camera:Int32 = CreateCamera()
+	CameraClsColor camera, 10, 20, 30
+	; The square is 2 wide, which is 16 pixels at 10 away; its picture has four colors, one in each corner: blue at the top left, white at
+	; the top right, red at the bottom left and green at the bottom right. Full bright, so that only the picture and the color of the material
+	; (1, 0.5, 0.25) count. Its node is at x = 2 of the file (-2 here), which the mesh is moved back by.
+	Local quad:Int32 = LoadMesh("models/fbx_quad_bin.fbx")
+	CheckTrue "LoadMesh of the square", quad <> 0
+	EntityFX quad, 1
+	PositionEntity quad, 2, 0, 0
+	; The front of the face looks to +z: the camera is in front of it and looks back.
+	PositionEntity camera, 0, 0, 10
+	RotateEntity camera, 0, 180, 0
+	RenderWorld
+	Check "Top left is blue", B_fbx_pixels(76, 56), 64, 12
+	Check "Top left has no red", R_fbx_pixels(76, 56), 0, 12
+	Check "Top right is white (red)", R_fbx_pixels(84, 56), 255, 12
+	Check "Top right is white (green)", G_fbx_pixels(84, 56), 128, 12
+	Check "Bottom left is red", R_fbx_pixels(76, 64), 255, 12
+	Check "Bottom left has no green", G_fbx_pixels(76, 64), 0, 12
+	Check "Bottom right is green", G_fbx_pixels(84, 64), 128, 12
+	Check "Bottom right has no red", R_fbx_pixels(84, 64), 0, 12
+	Check "Beside the square", R_fbx_pixels(60, 60), 10, 4
+
+	; From behind the face is turned away.
+	PositionEntity camera, 0, 0, -10
+	RotateEntity camera, 0, 0, 0
+	RenderWorld
+	Check "The square from behind is not there", R_fbx_pixels(80, 60), 10, 4
+	EndGraphics
+End Function
+
 ; --- gltf_pixels ---
 ; How models from glTF files look, which needs a window and a GPU, so this is skipped without one: the front of a face (which stays the
 ; front when x is mirrored), colors, see-through, two-sided and unlit materials, and the picture inside a .glb file.
@@ -1891,6 +1945,7 @@ Test_bsp_lights_pixels()
 Test_directx_pixels()
 Test_entity_lighting_pixels()
 Test_entity_texture_over_mesh_pixels()
+Test_fbx_pixels()
 Test_gltf_pixels()
 Test_gpu_posing_pixels()
 Test_light_channels_pixels()
