@@ -18,7 +18,7 @@
 //
 // The files in the corpus folder are grouped by the first folder below it (maps/, saves/, snapshots/, ...), see make_corpus.py.
 
-#include <banks_compress.cpp>
+#include <core/banks_compress.cpp>
 
 #include <brotli/decode.h>
 #include <brotli/encode.h>
@@ -43,7 +43,7 @@
 #include <thread>
 #include <vector>
 
-// What banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
+// What core/banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
 void bb_runtime_error(const char* message)
 {
 	fprintf(stderr, "runtime error: %s\n", message);
