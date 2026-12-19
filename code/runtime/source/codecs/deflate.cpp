@@ -16,7 +16,7 @@
 // and picks for every block whichever of stored, fixed and dynamic Huffman codes is smallest. The levels are those of zlib: 0 stores the data as it is,
 // 1 is the fastest and 9 searches the longest.
 
-#include "graphics_save.hpp"
+#include "codecs/save.hpp"
 #include "memory.h"
 
 #include <algorithm>

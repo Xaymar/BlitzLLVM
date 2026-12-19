@@ -1421,7 +1421,7 @@ namespace bb::gfx {
 	    Mapped where it can be (see mapped_file.h); for a loader thread, copy = true reads it into memory, so the program may change or
 	    delete the file right after. */
 	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy);
-	/** PNG files of 16 bits per channel: SDL_image cuts them down to 8, so they are read with all of them (graphics_png16.cpp). */
+	/** PNG files of 16 bits per channel: SDL_image cuts them down to 8, so they are read with all of them (codecs/png16.cpp). */
 	bool png_has_16_bits(const uint8_t* data, size_t size);
 	SDL_Surface* load_png_16(const uint8_t* data, size_t size, bool& has_alpha);
 	/** The same for a file that is in memory already. The name is for what is reported if a codec is missing. */

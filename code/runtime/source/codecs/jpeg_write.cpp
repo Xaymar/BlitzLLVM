@@ -16,7 +16,7 @@
 // It uses the standard quantization and Huffman tables of the JPEG specification (Annex K), and the progressive files are made by spectral selection
 // (the DC coefficients first, then the AC coefficients in bands), which every decoder reads.
 
-#include "graphics_save.hpp"
+#include "codecs/save.hpp"
 
 #include <cmath>
 #include <cstdint>

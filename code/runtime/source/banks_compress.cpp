@@ -54,7 +54,7 @@
 
 #ifndef BB_COMPRESS_LINKED
 namespace bb::gfx {
-	SDL_SharedObject* open_codec_file(const std::string& path); // graphics_dds.cpp: by full path, on Windows without the current directory and PATH.
+	SDL_SharedObject* open_codec_file(const std::string& path); // codecs/dds_read.cpp: by full path, on Windows without the current directory and PATH.
 }
 #endif
 

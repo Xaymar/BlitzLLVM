@@ -228,7 +228,7 @@ static _Thread_local bb_audio_state bb_audio = BB_AUDIO_STATE_INIT;
 // frames, it is the same at every frame rate.
 #define BB_DOPPLER_SMOOTHING 0.01f
 
-// The Opus libraries are next to the program (graphics_dds.cpp), where SDL_mixer does not look for them on its own.
+// The Opus libraries are next to the program (codecs/dds_read.cpp), where SDL_mixer does not look for them on its own.
 void bb_open_audio_codecs(void);
 void bb_report_missing_audio_codec(const char* file);
 
