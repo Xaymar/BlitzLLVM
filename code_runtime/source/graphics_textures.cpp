@@ -455,7 +455,35 @@ static const struct {
 	{ "RG32F", bb::rhi::format::rg32f },           // 11
 	{ "R32F", bb::rhi::format::r32f },             // 12
 	{ "RGBA16", bb::rhi::format::rgba16 },         // 13
+	{ "D32F", bb::rhi::format::d32f },             // 14: depth, see create_depth_texture_entry
 };
+
+// CreateTexture with D32F: a depth texture, which a camera keeps its depth in (SetCameraDepthBuffer) and shaders sample like other textures, its
+// depth in red. It has one frame and no mip maps, and is not drawn to in 2D (SetBuffer, LockBuffer and the like leave it alone).
+static int32_t create_depth_texture_entry(int32_t width, int32_t height, int32_t flags, int32_t frames)
+{
+	if (frames != 1) {
+		bb_runtime_error("CreateTexture: a depth texture (D32F) has one frame.");
+	}
+	if (flags & (64 | 128 | 32768)) {
+		bb_runtime_error("CreateTexture: a depth texture (D32F) can not be a sphere map, cube map or 3D texture.");
+	}
+	flags = (texture_implied_flags(flags) & ~(TEXTURE_MIPMAPS | TEXTURE_MASKED)) | TEXTURE_TARGET;
+	texture_entry entry;
+	entry.used   = true;
+	entry.flags  = flags;
+	entry.width  = width;
+	entry.height = height;
+	entry.frames = 1;
+	if (active()) {
+		// A format without a linear filter is sampled with the nearest texel, as flag 1024 does.
+		const bool linear = (bb::rhi::format_features(bb::rhi::format::d32f) & bb::rhi::format_linear) != 0;
+		entry.image.array_sets = true;
+		image_spill_scope spill(false, true);
+		create_depth_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
+	}
+	return store_texture(entry);
+}
 
 // CreateTexture(width, height, flags, frames, format): an empty texture to draw on, with TextureBuffer. The format is chosen by its number
 // (BB_FORMAT_ of texture.bb): 0 (RGBA8) is the texture of the originals, the others are made by create_format_texture.
@@ -478,6 +506,9 @@ int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t 
 		bb_runtime_error(message.c_str());
 	}
 	const bb::rhi::format chosen = texture_ex_formats[format].format;
+	if (chosen == bb::rhi::format::d32f) {
+		return create_depth_texture_entry(width, height, flags, frames);
+	}
 	if ((chosen == bb::rhi::format::rgba8) || (chosen == bb::rhi::format::rgba8_srgb)) {
 		return create_rgba8_texture(width, height, flags, frames, chosen == bb::rhi::format::rgba8_srgb);
 	}

@@ -303,6 +303,84 @@ Function Test_camera_buffer_pixels:Void()
 	CheckTrue "BackBuffer() as the camera buffer", Red_camera_buffer_pixels(BackBuffer(), 2, 2) > 200 And Blue_camera_buffer_pixels(BackBuffer(), 2, 2) > 200
 End Function
 
+; --- camera_depth_buffer_pixels ---
+; SetCameraDepthBuffer gives a camera a depth texture (CreateTexture with format 14, D32F). Without SetCameraBuffer the camera draws only
+; the depth, into that texture: nothing of its colour goes anywhere. The texture can then be sampled like any other, its red is the depth
+; (1 near, 0 far, which is what it is cleared to). It needs a window and a GPU, so this is skipped without one.
+Function Red_camera_depth_buffer_pixels:Int32(x:Int32, y:Int32)
+	Return (ReadPixel(x, y, BackBuffer()) Shr 16) And 255
+End Function
+
+Function Test_camera_depth_buffer_pixels:Void()
+	Section "blitz3d_camera_depth_buffer_pixels"
+	If GetEnv("BLITZLLVM_HEADLESS") <> "" Then
+		Print "blitz3d_camera_depth_buffer_pixels: skipped, there is no window."
+		Return
+	EndIf
+
+	Graphics3D 160, 120, 32, 2
+	SetBuffer BackBuffer()
+
+	Local depth:Int32 = CreateTexture(64, 64, 0, 1, 14)
+	CheckTrue "A depth texture is made", depth <> 0
+	Local db:Buffer = TextureBuffer(depth)
+
+	; The light camera sees a cube and keeps only its depth.
+	Local light:Int32 = CreateCamera()
+	CameraClsColor light, 0, 255, 0
+	PositionEntity light, 0, 0, -5
+	CheckTrue "A new camera has no depth texture", GetCameraDepthBuffer(light) = Null
+	SetCameraDepthBuffer light, db
+	CheckTrue "GetCameraDepthBuffer gives the buffer", GetCameraDepthBuffer(light) = db
+	Local cube:Int32 = CreateCube()
+	EntityFX cube, 1
+	EntityColor cube, 255, 0, 0
+
+	; Only the light camera draws: the back buffer keeps what Cls put there, neither its clear color nor the cube.
+	ClsColor 255, 0, 255
+	Cls
+	RenderWorld
+	CheckTrue "The back buffer has no green of its clear color", ((ReadPixel(2, 2, BackBuffer()) Shr 8) And 255) < 20
+	CheckTrue "And no cube", (ReadPixel(80, 60, BackBuffer()) And 255) > 200
+
+	; The main camera shows the depth texture on a flat box in front of it (64 pixels wide around the middle).
+	HideEntity light
+	HideEntity cube
+	Local main:Int32 = CreateCamera()
+	CameraClsColor main, 0, 0, 255
+	PositionEntity main, 0, 0, -5
+	Local board:Int32 = CreateCube()
+	ScaleEntity board, 2, 2, 0.01
+	EntityFX board, 1
+	EntityTexture board, depth
+	RenderWorld
+	CheckTrue "The middle of the texture has the depth of the cube", Red_camera_depth_buffer_pixels(80, 60) > 20
+	CheckTrue "Around it the depth is cleared to far", Red_camera_depth_buffer_pixels(52, 32) < 5
+
+	; The cube moves away: what is farther has less depth.
+	Local near:Int32 = Red_camera_depth_buffer_pixels(80, 60)
+	MoveEntity cube, 0, 0, 5
+	ShowEntity light
+	ShowEntity cube
+	HideEntity main
+	RenderWorld
+	ShowEntity main
+	HideEntity light
+	HideEntity cube
+	RenderWorld
+	CheckTrue "Farther is less", Red_camera_depth_buffer_pixels(80, 60) < near And Red_camera_depth_buffer_pixels(80, 60) > 0
+
+	; A freed texture is no depth buffer any more.
+	EntityTexture board, 0
+	FreeTexture depth
+	CheckTrue "A freed texture is no depth buffer", GetCameraDepthBuffer(light) = Null
+	RenderWorld
+	FreeEntity light
+	FreeEntity main
+	FreeEntity board
+	FreeEntity cube
+End Function
+
 ; --- camera_clear_alpha_pixels ---
 ; CameraClsColor takes an optional alpha (255 when it is left out): a camera that draws into a texture with an alpha channel can clear it
 ; to see-through, and what it draws writes its own alpha over that (opaque meshes 255, alpha blended ones their alpha, multiplied ones
@@ -2867,6 +2945,7 @@ End Function
 Test_batching_pixels()
 Test_bigmesh_pixels()
 Test_camera_buffer_pixels()
+Test_camera_depth_buffer_pixels()
 Test_camera_clear_alpha_pixels()
 Test_camera_clip_planes_pixels()
 Test_camera_culling_pixels()

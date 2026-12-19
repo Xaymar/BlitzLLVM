@@ -959,7 +959,8 @@ namespace bb::gfx {
 			image->layers   = layers;
 			image->samples  = samples;
 			image->depth    = bb::rhi::is_depth(format);
-			image->target   = (samples > 1) ? GL_TEXTURE_2D_MULTISAMPLE : (image->depth ? GL_TEXTURE_2D : GL_TEXTURE_2D_ARRAY);
+			// Depth with stencil is a plain texture; depth alone is an array like the colour images, so that a depth texture (CreateTexture with D32F) is sampled as the others are.
+			image->target   = (samples > 1) ? GL_TEXTURE_2D_MULTISAMPLE : ((image->depth && bb::rhi::has_stencil(format)) ? GL_TEXTURE_2D : GL_TEXTURE_2D_ARRAY);
 			gl::GenTextures(1, &image->texture);
 			gl::ActiveTexture(GL_TEXTURE0 + scratch_unit);
 			gl::BindTexture(image->target, image->texture);

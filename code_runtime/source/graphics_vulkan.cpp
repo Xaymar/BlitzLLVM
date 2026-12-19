@@ -262,8 +262,8 @@ namespace bb::gfx {
 			stencil_views.insert(img.target_view);
 			return;
 		}
-		// Textures are sampled as arrays, with a layer for each frame of an animated one.
-		if ((aspect == VK_IMAGE_ASPECT_COLOR_BIT) && (info.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (info.samples == VK_SAMPLE_COUNT_1_BIT)) {
+		// Textures are sampled as arrays, with a layer for each frame of an animated one. So are depth textures (CreateTexture with D32F).
+		if (((aspect == VK_IMAGE_ASPECT_COLOR_BIT) || (aspect == VK_IMAGE_ASPECT_DEPTH_BIT)) && (info.usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (info.samples == VK_SAMPLE_COUNT_1_BIT)) {
 			view.viewType                     = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
 			view.subresourceRange.layerCount = layers;
 			check(vkCreateImageView(vkd.device, &view, nullptr, vk_out<VkImageView>{ img.array_view }), "vkCreateImageView");
@@ -816,7 +816,7 @@ namespace bb::gfx {
 		stages[0].module                          = vk_shader(desc.vs);
 		stages[0].pName                           = "main";
 		stages[1].stage                           = VK_SHADER_STAGE_FRAGMENT_BIT;
-		stages[1].module                          = vk_shader(desc.fs);
+		stages[1].module                          = desc.fs ? vk_shader(desc.fs) : VK_NULL_HANDLE;
 		stages[1].pName                           = "main";
 
 		// The constants of the 3D shaders.
@@ -981,7 +981,7 @@ namespace bb::gfx {
 
 		VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
 		info.pNext                        = &rendering;
-		info.stageCount                   = 2;
+		info.stageCount                   = desc.fs ? 2 : 1; // Without a fragment shader only the depth is drawn (a camera that draws only the depth).
 		info.pStages                      = stages;
 		info.pVertexInputState            = &input;
 		info.pInputAssemblyState          = &assembly;

@@ -723,6 +723,8 @@
 		{ "GetCameraViewOf", "bb_get_camera_view_of", 'i', "i", 1, {}, false, "camera" },
 		{ "SetCameraBuffer", "bb_set_camera_buffer", 'v', "ii", 2, {}, false, "camera,buffer", "|,Buffer" },
 		{ "GetCameraBuffer", "bb_get_camera_buffer", 'i', "i", 1, {}, false, "camera", "Buffer|" },
+		{ "SetCameraDepthBuffer", "bb_set_camera_depth_buffer", 'v', "ii", 2, {}, false, "camera,buffer", "|,Buffer" },
+		{ "GetCameraDepthBuffer", "bb_get_camera_depth_buffer", 'i', "i", 1, {}, false, "camera", "Buffer|" },
 		{ "SetCameraProjectionMatrix", "bb_set_camera_projection_matrix", 'v', "iM", 2, {}, false, "camera,matrix" },
 		{ "GetCameraProjectionMatrix", "bb_get_camera_projection_matrix", 'M', "i", 1, {}, false, "camera" },
 		{ "ResetCameraProjectionMatrix", "bb_reset_camera_projection_matrix", 'v', "i", 1, {}, false, "camera" },

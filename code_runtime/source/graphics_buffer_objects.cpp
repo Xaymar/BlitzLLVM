@@ -122,6 +122,16 @@ void bb_set_camera_buffer_p(int32_t camera, buffer_object* buffer)
 	bb_set_camera_buffer(camera, buffer_number(buffer, "SetCameraBuffer"));
 }
 
+buffer_object* bb_get_camera_depth_buffer_p(int32_t camera)
+{
+	return buffer_object_for(bb_get_camera_depth_buffer(camera));
+}
+
+void bb_set_camera_depth_buffer_p(int32_t camera, buffer_object* buffer)
+{
+	bb_set_camera_depth_buffer(camera, buffer_number(buffer, "SetCameraDepthBuffer"));
+}
+
 buffer_object* bb_canvas_buffer_p(int32_t canvas)
 {
 	return buffer_object_for(bb_canvas_buffer(canvas));

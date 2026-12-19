@@ -9,7 +9,8 @@
 ;
 ; Environment variables:
 ;   BENCH_MODE    0 no light camera; 1 RGBA8 target (flags 1+4096); 2 RGBA8 target that is also masked and mip mapped (1+4+8+4096);
-;                 3 R32F target with a custom shader that writes the depth from the light (the way #1272 names as the workaround)
+;                 3 R32F target with a custom shader that writes the depth from the light (the way #1272 names as the workaround);
+;                 4 depth only: a D32F texture given to SetCameraDepthBuffer, no SetCameraBuffer (no colour, no fragment shader)
 ;   BENCH_SHADOW  width and height of the light camera's texture (default 2048)
 ;   BENCH_CUBES   objects along each side of the field (default 32)
 ;   and the ones of every benchmark (frames, warmup, seed, window, depth, GPU, files), see bench_begin.bi.
@@ -58,6 +59,8 @@ If mode > 0 Then
 		shadow_tex = CreateTexture(shadow_size, shadow_size, 1 + 4096)
 	ElseIf mode = 2 Then
 		shadow_tex = CreateTexture(shadow_size, shadow_size, 1 + 4 + 8 + 4096)
+	ElseIf mode = 4 Then
+		shadow_tex = CreateTexture(shadow_size, shadow_size, 0, 1, BB_FORMAT_D32F)
 	Else
 		shadow_tex = CreateTexture(shadow_size, shadow_size, 1 + 4096, 1, BB_FORMAT_R32F)
 		Local code$ = "float4 bb_user_fragment(BB_FragmentData f) { return float4(f.view_depth, 0.0, 0.0, 1.0); }" + Chr(10)
@@ -65,7 +68,7 @@ If mode > 0 Then
 	EndIf
 	light_cam = CreateCamera()
 	HideEntity light_cam ; Drawn by RenderCamera before the world, not by RenderWorld.
-	SetCameraBuffer light_cam, TextureBuffer(shadow_tex)
+	If mode = 4 Then SetCameraDepthBuffer light_cam, TextureBuffer(shadow_tex) Else SetCameraBuffer light_cam, TextureBuffer(shadow_tex)
 	CameraProjMode light_cam, 2
 	CameraZoom light_cam, 1.0 / (cubes * 2.5)
 	CameraRange light_cam, 1, 400

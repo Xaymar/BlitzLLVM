@@ -1456,7 +1456,7 @@ namespace bb::gfx {
 				whole->rtv = make_rtv(image, info, 0, 0);
 			}
 			img.view = uint64_t(uintptr_t(whole));
-			if (sampled && !image->depth && (samples == 1)) {
+			if (sampled && (!image->depth || !bb::rhi::has_stencil(format)) && (samples == 1)) { // Depth textures (D32F) are sampled as arrays too.
 				d3d_view* array = new d3d_view();
 				array->image    = image;
 				array->srv      = make_srv(true);
