@@ -5,7 +5,7 @@
 # Model formats
 
 
-`LoadMesh`, `LoadAnimMesh` and `LoadAnimSeq` read Blitz3D's own `.b3d`, DirectX `.x`, 3D Studio `.3ds`, glTF 2.0 and FBX files. The format is told by what is in the file, not by its name.
+`LoadMesh`, `LoadAnimMesh` and `LoadAnimSeq` read Blitz3D's own `.b3d`, DirectX `.x`, 3D Studio `.3ds`, glTF 2.0, FBX and Wavefront `.obj` files. The format is told by what is in the file, not by its name, except for `.obj`, whose files have nothing at their start that says what they are.
 
 * `LoadMesh` makes one mesh of the model as it looks without animation.
 * `LoadAnimMesh` keeps the nodes as entities with the animation of the file, for [Animate](Animate), [SetAnimTime](SetAnimTime), [FindChild](FindChild) and [LoadAnimSeq](LoadAnimSeq).
@@ -61,3 +61,15 @@ An extension, read with the ufbx library. Binary and text files of every version
 * A material becomes a brush: the diffuse (or base) color and factor are the color, the opacity the alpha, the diffuse picture the texture, and `1 - roughness` the shininess (0 without a specular color). A transparency picture gives the texture an alpha channel (flag 2). A normal map is TextureBlend 6 on the first layer with the picture on the second, for materials that are not see-through. Clamped wrapping is the flags 16 and 32. The picture is looked for by its relative name and then by its last part next to the model; pictures that are inside the file are not read yet.
 * A skinned mesh has up to eight bones per vertex (the heaviest, weights made to add up to 1). The bones are entities that [Animate](Animate) moves. Blend shapes are not read yet.
 * Every animation stack is baked by ufbx into keys, 60 to the second. They are one animation with several sequences like glTF: sequence 0 is everything, and 1, 2 and so on are the stacks in order, each starting one frame after the one before.
+
+## Wavefront (.obj, .mtl)
+
+An extension, read by BlitzLLVM's own reader.
+
+* The conversion mirrors x to go from right-handed to Blitz3D's left-handed axes, like glTF; a model that faces +z in the file faces +z here. The texture coordinates of `.obj` start at the bottom of the picture and are turned around to start at the top.
+* Every part (`o` or `g`) is an entity with a mesh below one pivot, named like the part. A material (`usemtl`) gives a surface of its own.
+* Faces with more than three corners are cut into triangles, also faces that are not convex. Lines (`l`) become lines ([AddLine](AddLine)). Points, curves and surfaces (`p`, `curv`, `surf` and the like) are not read.
+* Normals (`vn`) are used as they are. Corners without a normal get one made from the faces around them: faces in the same smoothing group (`s 1`) share it, and with `s off` (or without `s`) each face is flat.
+* Colors after a position (`v x y z r g b`, which many tools write) are vertex colors, and the brushes get `EntityFX` 2.
+* The `.mtl` files of `mtllib` are looked for next to the model, and their pictures from the folder of the `.mtl` file. A material becomes a brush: `Kd` is the color, `d` (or `1 - Tr`) the alpha and `map_Kd` the picture. `map_d` gives the picture an alpha channel (flag 2); its own picture is not used, as most tools write the same picture there. `-clamp on` is the clamp flags 16 and 32, and `-o` and `-s` move and scale the coordinates. `Ns` (0 to 1000) divided by 1000 is the shininess, which is 0 for `illum` 0 and 1 and when `Ks` is black. `illum` 0 is `EntityFX` 1. `norm` is a normal map (TextureBlend 6) on the first layer with the picture on the second, for materials that are not see-through.
+* `Ka`, `Ke`, `map_Ks`, `map_Bump`, `bump` (mostly a height map, not a normal map), reflection maps and the PBR values other than `norm` are not used. A material that no `.mtl` file has is drawn like a mesh without a brush.
