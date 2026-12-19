@@ -78,12 +78,23 @@ set(BLITZRT_INLINE_FILES "${_RT}/core/runtime.c" "${_RT}/core/objects.c" "${_RT}
 	"${_RT}/core/internal.h" "${_RT}/core/handle_check.h" "${_RT}/core/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/core/memory.h" "${_RT}/core/environment.h" "${_RT}/core/affinity.h"
 	"${_RT}/text/cp1252.h" "${_RT}/system/names.h" "${_RT}/kernels/kernels.h")
 # They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.h).
+# sources.txt next to them names the C sources that blitzcc compiles, so that a file left behind by an older layout (an install over
+# an older one, or a build folder of before the move) is not compiled too.
+set(_INLINE_SOURCES "")
+foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
+	if(_FILE MATCHES "\\.c$")
+		file(RELATIVE_PATH _PATH "${_RT}" "${_FILE}")
+		string(APPEND _INLINE_SOURCES "${_PATH}\n")
+	endif()
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/inline_sources.txt" "${_INLINE_SOURCES}")
 function(blitzrt_install_inline DESTINATION)
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
 		file(RELATIVE_PATH _PATH "${_RT}" "${_FILE}")
 		get_filename_component(_FOLDER "${_PATH}" DIRECTORY)
 		install(FILES "${_FILE}" DESTINATION "${DESTINATION}/${_FOLDER}" ${ARGN})
 	endforeach()
+	install(FILES "${CMAKE_CURRENT_BINARY_DIR}/inline_sources.txt" DESTINATION "${DESTINATION}" RENAME sources.txt ${ARGN})
 endfunction()
 
 # The libraries of the runtime are per architecture: <runtime>/x86_64, <runtime>/arm64, <runtime>/x86. blitzcc picks the folder of the

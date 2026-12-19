@@ -1538,9 +1538,23 @@ static int compiler_main(int argc, char** argv)
 		}
 		std::vector<std::string> inline_sources;
 		if ((result.code != 0) && (mode == "inline") && std::filesystem::is_directory(runtime_dir / "inline")) {
-			for (auto const& entry : std::filesystem::recursive_directory_iterator(runtime_dir / "inline")) { // Kept in their folders (core/).
-				if (entry.is_regular_file() && (entry.path().extension() == ".c")) {
-					inline_sources.push_back(entry.path().generic_string());
+			// The C sources are named by sources.txt, by their path in the folder (core/runtime.c), so that a file of an older layout
+			// that is still there is left out. Without it, every C source in the folder and its subfolders.
+			std::ifstream listed(runtime_dir / "inline" / "sources.txt");
+			if (listed) {
+				for (std::string line; std::getline(listed, line);) {
+					while (!line.empty() && ((line.back() == '\r') || (line.back() == ' '))) {
+						line.pop_back();
+					}
+					if (!line.empty()) {
+						inline_sources.push_back((runtime_dir / "inline" / line).generic_string());
+					}
+				}
+			} else {
+				for (auto const& entry : std::filesystem::recursive_directory_iterator(runtime_dir / "inline")) {
+					if (entry.is_regular_file() && (entry.path().extension() == ".c")) {
+						inline_sources.push_back(entry.path().generic_string());
+					}
 				}
 			}
 			std::sort(inline_sources.begin(), inline_sources.end());
