@@ -62,7 +62,7 @@ End Lock
 - `Try Lock` has an optional `Else`, taken when the lock was not taken in time; without `For` it does not wait.
 - `For milliseconds` reads the way the sentence is said ("try to lock it for two seconds") and leaves the comma free for several
   objects (below).
-- One spelling for the end: `End Lock` (and `EndLock`, like `EndIf`).
+- The end is `End Lock` (and `EndLock`, like `EndIf`); `Unlock` as a second spelling is open question 1.
 
 ### `Acquire`
 
@@ -135,7 +135,8 @@ usable as command names.
 
 ## Open questions
 
-1. End of `Acquire`: `End Acquire` (proposed, every BASIC block ends with `End` and its word) or `Release`.
+1. Ends: `End Lock` and `End Acquire` (proposed, every BASIC block ends with `End` and its word), or `Unlock` and `Release`, or both
+   spellings each. Xaymar (19 Dec): `Lock`/`Try Lock`/`End Lock`/`Unlock` fit mutexes; locking words do not fit buffers, hence `Acquire`.
 2. Timeout: `Try Lock m For 2000` (proposed) or `Try Lock m, 2000` (the first sketch). The comma form can't also list several objects.
 3. `Try` is a word other languages use for exceptions (`Try ... Catch`). Taking it for `Try Lock` leaves `Try` alone at the start of a
    line free for that later, but both readings would share the word.
