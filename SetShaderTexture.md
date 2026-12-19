@@ -30,6 +30,8 @@ Sets the texture of a slot (0 to 7) of a custom shader, which the shader names w
 
 The slots are the places of the brush textures: a slot with a texture of the shader takes the place of the texture that [EntityTexture](EntityTexture) or [BrushTexture](BrushTexture) put at that index, and a slot without one draws that texture. A texture of 0 leaves the slot to the brush texture. See [Custom Shaders](Custom-Shaders).
 
+A slot with a depth texture (made with [CreateTexture](CreateTexture) and format `BB_FORMAT_D32F`, drawn by a camera with [SetCameraDepthBuffer](SetCameraDepthBuffer)) is named with `BB_DEPTHTEXTURE_USER(name, slot)`. `bb_sample(name, uv)` reads its depth in red, and `bb_sample_compare(name, uv, depth)` compares a depth with it the way shadow maps need: it gives 1 where `depth` is at least the depth in the texture (1 is the near plane, 0 the far plane, so the point is as near to the light as what it saw, or nearer: lit) and 0 where it is less (in shadow), blended over the 2 by 2 texels around `uv` like bilinear filtering (percentage-closer filtering), from one read of four texels.
+
 ## Examples
 
 ```blitzbasic
