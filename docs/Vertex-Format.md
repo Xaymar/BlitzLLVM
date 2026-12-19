@@ -176,7 +176,7 @@ is 8, 16, 32 or 64 bytes (a size that divides 64), never 40 or 48, and a `static
 ### What reads and writes vertices
 
 - Writers of normals: `VertexNormal`, `UpdateNormals`/`compute_normals`, `FlipMesh`, `RotateMesh`/`ScaleMesh` style transforms in
-  `scene_meshes.cpp`, skinning in `animation.cpp` (once per vertex per frame), loaders (`b3d.cpp`, `bsp.cpp`, `md2.cpp`, glTF, .x, .3ds),
+  `scene_meshes.cpp`, skinning in `animation.cpp` (once per vertex per frame), loaders (`models/b3d.cpp`, `models/bsp.cpp`, `models/md2.cpp`, glTF, .x, .3ds),
   terrain, sprites, and the long-triangle clipper in `graphics_scene3d.cpp` (which interpolates in doubles and writes back). All of them
   go through two small helpers on `vertex3d` (`set_normal(x, y, z)` and `normal(float out[3])`) instead of touching `nx`/`ny`/`nz`.
 - Readers of normals: `VertexNX/NY/NZ`, the facing test in `scene_meshes.cpp`, the clipper, mesh copies. Same helpers.

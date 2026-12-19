@@ -29,12 +29,12 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/utf8proc/utf8proc.c")
 	message(FATAL_ERROR "The submodule 'third_party/utf8proc' is missing, run 'git submodule update --init' first.")
 endif()
 
-# cgltf is a single header that is compiled into the runtime (model_gltf.cpp), so it is not built on its own either.
+# cgltf is a single header that is compiled into the runtime (models/gltf.cpp), so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/cgltf/cgltf.h")
 	message(FATAL_ERROR "The submodule 'third_party/cgltf' is missing, run 'git submodule update --init' first.")
 endif()
 
-# ufbx is a single source that is compiled into the runtime (ufbx.c, through model_fbx_ufbx.c), so it is not built on its own either.
+# ufbx is a single source that is compiled into the runtime (ufbx.c, through models/fbx_ufbx.c), so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/ufbx/ufbx.c")
 	message(FATAL_ERROR "The submodule 'third_party/ufbx' is missing, run 'git submodule update --init' first.")
 endif()

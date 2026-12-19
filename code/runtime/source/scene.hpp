@@ -530,7 +530,7 @@ namespace bb {
 		bool   smooth = true;
 	};
 
-	struct model_load; // A model that is still being parsed on a loader thread, see b3d.cpp.
+	struct model_load; // A model that is still being parsed on a loader thread, see models/b3d.cpp.
 
 	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
 	// (a scene has one or two cameras, and thousands of other entities).
@@ -653,7 +653,7 @@ namespace bb {
 		int              plane_divs = 0;        // Above 0 for a plane, which is drawn as the part of the ground that a camera sees.
 		surface*         plane_draw = nullptr;  // Where that part is made for the renderer, as it depends on the camera.
 		animation*       anim    = nullptr; // Of the top of an animated model, see animation.cpp
-		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see md2.cpp
+		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
 		model_load*      loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
 		anim_node*       pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 
@@ -761,7 +761,7 @@ namespace bb {
 		}
 		return e;
 	}
-	/** Waits for the parsing of a model and builds it into the entity that stood in for it (b3d.cpp). */
+	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/b3d.cpp). */
 	void         resolve_model(int handle, entity& e);
 	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (animation.cpp). */
 	void         pose_link_sync(int handle, entity& e);
@@ -892,7 +892,7 @@ namespace bb {
 	}
 
 	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (animation.cpp), of an .md2 model
-	 *  from its frames (md2.cpp), after mixing in the blend shapes whose weights changed. Use realize_pose. */
+	 *  from its frames (models/md2.cpp), after mixing in the blend shapes whose weights changed. Use realize_pose. */
 	void pose_pending_vertices(surface& s);
 	/** Mixes the blend shapes of every surface whose weights changed into its vertices (blend_shapes.cpp). UpdateWorld and RenderWorld call it
 	 *  first, so that what they pose and draw is mixed. */
@@ -900,7 +900,7 @@ namespace bb {
 
 	/**
 	 * Makes the vertices of a surface the ones of its last pose, before anything reads or changes them on the CPU. Posing a skinned mesh
-	 * (apply_pose) only works out the bones, and an .md2 model (md2.cpp) only which frames it shows: the per-vertex work is left for when
+	 * (apply_pose) only works out the bones, and an .md2 model (models/md2.cpp) only which frames it shows: the per-vertex work is left for when
 	 * something needs the vertices (VertexX, picks, collisions,
 	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
@@ -986,7 +986,7 @@ namespace bb {
 	matrix3x3  euler_to_rotation(vector3 euler);
 	quaternion rotation_to_quaternion(matrix3x3 const& rotation);
 	md2_state* clone_md2(md2_state const& s);
-	/** What the surface of an .md2 model shows (what md2.cpp wrote into it last), for posing it on the GPU (graphics_pose.cpp). */
+	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics_pose.cpp). */
 	struct md2_pose {
 		const void*  data = nullptr; // The frames of the file, which the copies of the model share.
 		const float* positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.
