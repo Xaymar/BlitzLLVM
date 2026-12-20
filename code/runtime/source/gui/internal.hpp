@@ -30,7 +30,7 @@ int32_t bb_image_buffer(int32_t handle, int32_t frame);
 int32_t bb_load_image(const char* file);
 
 // The windows of the computer that windows of the GUI have (graphics_surfaces.cpp). Every one is a window of its own, with a
-// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui_windows.cpp).
+// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
 int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
 void    bb_gui_window_close(int32_t handle);
 void    bb_gui_window_set_title(int32_t handle, const char* title);
@@ -219,7 +219,7 @@ namespace bb::gui {
 	};
 
 	////////////////////////////////////////////////////////////////////////////
-	// Tables and helpers (gui_core.cpp)
+	// Tables and helpers (gui/core.cpp)
 	////////////////////////////////////////////////////////////////////////////
 	extern thread_local bool gui_used; // Whether a program has made a gadget, which is when this takes over the window.
 
@@ -282,7 +282,7 @@ namespace bb::gui {
 	void window_decoration(gadget const& g, int* left, int* top, int* right, int* bottom);
 
 	////////////////////////////////////////////////////////////////////////////
-	// Drawing and handling (gui_render.cpp and gui_input.cpp)
+	// Drawing and handling (gui/render.cpp and gui/input.cpp)
 	////////////////////////////////////////////////////////////////////////////
 	constexpr int bar_width = 16; // Of the scroll bars of lists.
 

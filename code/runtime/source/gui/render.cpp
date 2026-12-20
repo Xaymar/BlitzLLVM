@@ -8,7 +8,7 @@
 
 #include "environment.h"
 #include "graphics_internal.hpp"
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
 #include "math_int_vector.hpp"
 #include "memory.h"
@@ -1257,7 +1257,7 @@ namespace bb::gui {
 		}
 	}
 
-	// For what else draws into a window while it is drawn (the requesters, gui_dialogs.cpp): at the scale of that window.
+	// For what else draws into a window while it is drawn (the requesters, gui/dialogs.cpp): at the scale of that window.
 	void gui_fill(int x, int y, int w, int h)
 	{
 		if ((w > 0) && (h > 0)) {

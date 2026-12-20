@@ -7,7 +7,7 @@
 // font, and the layout that makes them follow the group that they are in.
 
 #include "handle_check.h"
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
 #include "memory.h"
 

@@ -9,7 +9,7 @@
 // a position is the number of characters before it. What counts as a line is what is between two of those, text that
 // is wrapped at the edge of a text area is still one line.
 
-#include "gui_internal.hpp"
+#include "gui/internal.hpp"
 #include "runtime_internal.h"
 #include "memory.h"
 

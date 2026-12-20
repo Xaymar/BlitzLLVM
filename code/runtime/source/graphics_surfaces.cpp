@@ -258,7 +258,7 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 ////////////////////////////////////////////////////////////////////////////////
-// The windows of the BlitzPlus GUI (gui_windows.cpp): a top-level CreateWindow is one of these, with a thread that shows its
+// The windows of the BlitzPlus GUI (gui/windows.cpp): a top-level CreateWindow is one of these, with a thread that shows its
 // picture. The gadgets stay with the GUI; this is only the window, its picture and what SDL knows about it.
 ////////////////////////////////////////////////////////////////////////////////
 namespace bb::gfx {
