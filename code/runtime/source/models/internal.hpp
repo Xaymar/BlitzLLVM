@@ -15,7 +15,7 @@
 // The loaders of each file type fill it, and models/b3d.cpp builds the entities of it.
 #pragma once
 #include "math/vector.hpp"
-#include "animation_internal.hpp"
+#include "scene/animation_internal.hpp"
 #include "core/memory.h"
 
 namespace bb::models {

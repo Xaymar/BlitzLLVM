@@ -13,7 +13,7 @@
 
 // Brushes.
 
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 #include "offscreen_hold.hpp"
 #include "core/handle_check.h"
 #include <unordered_map>

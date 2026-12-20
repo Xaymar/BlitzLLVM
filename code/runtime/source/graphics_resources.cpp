@@ -13,7 +13,7 @@
 // What every backend of the rendering hardware interface shares: the state of the graphics, the tables of images and textures, uploads of
 // pixels and blocks, making images again after a lost device, the buffers of the window, and what a new device starts out with.
 #include "graphics_internal.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
 

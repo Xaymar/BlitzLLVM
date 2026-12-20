@@ -8,7 +8,7 @@
 #include "graphics_internal.hpp"
 #include <unordered_map>
 
-extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene_entities.cpp
+extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene/entities.cpp
 
 using namespace bb::gfx;
 

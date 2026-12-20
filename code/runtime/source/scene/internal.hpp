@@ -14,7 +14,7 @@
 // What the parts of the scene code share: the tables of entities and surfaces, and the helpers that look into them.
 // Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +24,7 @@ extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 void bb_release_surface_gpu(void* gpu);
 void bb_paint_surface(int32_t surface, int32_t brush);
-int32_t bb_entity_need(bb_handle_header* handle, const char* what); // Typed handles, see scene_entities.cpp.
+int32_t bb_entity_need(bb_handle_header* handle, const char* what); // Typed handles, see scene/entities.cpp.
 int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
 bb_handle_header* bb_entity_handle(int32_t number);
 }

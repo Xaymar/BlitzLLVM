@@ -16,7 +16,7 @@
 // in happens once for all weight changes, when the vertices are next read or drawn (blend_flush), and before the bones of a skin move
 // them: for a skinned surface the rest is its bind pose, and the mix goes into the bind pose that the skin is posed from.
 #pragma once
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 #include <string>
 #include <vector>

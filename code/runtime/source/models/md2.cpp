@@ -14,7 +14,7 @@
 // Models of Quake 2 (.md2): a mesh whose vertices are in a position for every frame, and move from one to the next.
 
 #include "math/vector.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 #include <math.h>
 #include <stdint.h>

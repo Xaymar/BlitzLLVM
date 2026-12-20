@@ -4,7 +4,7 @@
 
 // Custom shaders (docs/Custom-Shaders.md): LoadShader and CreateShader take the code of a shader in the dialect of the shaders of the
 // runtime (.bbs), with bb_user_vertex, bb_user_fragment or both, which the 3D shaders call where they change a vertex or make the color of a
-// pixel (shaders/vertex_3d.bbs and fragment_3d.bbs). SetEntityShader and SetBrushShader (scene_entities.cpp, scene_brushes.cpp) give them
+// pixel (shaders/vertex_3d.bbs and fragment_3d.bbs). SetEntityShader and SetBrushShader (scene/entities.cpp, scene/brushes.cpp) give them
 // to what is drawn; graphics_scene3d.cpp makes the pipelines.
 //
 // A shader is compiled when it is made, for the state the device has then, so that a mistake shows at once: ShaderError$ has the

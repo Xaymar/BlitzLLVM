@@ -13,7 +13,7 @@
 
 // Sprites and planes.
 
-#include "scene_internal.hpp"
+#include "scene/internal.hpp"
 #include "offscreen_hold.hpp"
 
 using namespace bb;

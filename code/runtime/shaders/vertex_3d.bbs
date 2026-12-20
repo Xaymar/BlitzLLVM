@@ -44,7 +44,7 @@ BB_END_CONSTANTS
 // pipelines read it, so that the entity of every other draw is the same for all its vertices, which the GPU can load once for them.
 BB_SWITCH(bb_merged, 22, false)
 
-// The normal of a vertex, which is kept octahedral in two 16-bit integers (bb::normal_encode in scene.hpp): a first number of -32768 is no
+// The normal of a vertex, which is kept octahedral in two 16-bit integers (bb::normal_encode in scene/scene.hpp): a first number of -32768 is no
 // normal (0, 0, 0). Its length is not 1 yet: that comes after it is turned.
 float3 bb_unfold_normal(int2 code)
 {

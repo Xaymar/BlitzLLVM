@@ -26,7 +26,7 @@
 // - Images are not in states: transition_image does nothing but show the picture of a window when it changes to present.
 // - The Present of a window that has a thread of its own (the presenter) is done by that thread, under the lock of the context.
 #include "rhi_backend.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
 #include "shader_d3dcompile.hpp"

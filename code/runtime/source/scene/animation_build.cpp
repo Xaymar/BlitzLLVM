@@ -20,8 +20,8 @@
 
 #include <unordered_map>
 
-#include "animation_internal.hpp"
-#include "scene_internal.hpp"
+#include "scene/animation_internal.hpp"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;

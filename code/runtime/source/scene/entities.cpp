@@ -25,9 +25,9 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uns
 #include <sys/mman.h>
 #endif
 #include "core/memory.h"
-#include "animation_internal.hpp"
-#include "scene_internal.hpp"
-#include "blend_shapes.hpp"
+#include "scene/animation_internal.hpp"
+#include "scene/internal.hpp"
+#include "scene/blend_shapes.hpp"
 #include "core/internal.h"
 #include "core/handle_check.h"
 #include "core/environment.h"

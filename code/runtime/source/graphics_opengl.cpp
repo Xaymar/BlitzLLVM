@@ -26,7 +26,7 @@
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
 #include "system/window_thread.hpp"
 #include "rhi_backend.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
 #include "shader_text.hpp"

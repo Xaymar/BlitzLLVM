@@ -25,7 +25,7 @@
 #include "math/int_vector.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
-#include "scene_turn.hpp"
+#include "scene/turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <xmmintrin.h>
 #endif
@@ -426,7 +426,7 @@ namespace bb {
 		// The surface was posed (by the bones of a skin, or the frames of an .md2 model) since its vertices were last worked out on the CPU: they are when something reads them
 		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
 		bool pose_pending = false;
-		// The weights of the blend shapes of the surface changed since they were last mixed into its vertices (see blend_shapes.hpp): they are
+		// The weights of the blend shapes of the surface changed since they were last mixed into its vertices (see scene/blend_shapes.hpp): they are
 		// when something reads them (realize_pose) or draws them (blend_flush).
 		bool blend_pending = false;
 
@@ -452,7 +452,7 @@ namespace bb {
 		vector3    pose_box[2] = {};
 		md2_state* pose_md2    = nullptr;
 
-		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (blend_shapes.hpp).
+		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (scene/blend_shapes.hpp).
 
 		// The weights that VertexWeight gave the vertices of a surface of a CreateAnimMesh, which CaptureRestPose makes the skin of.
 		vertex_weights* weights = nullptr;
@@ -573,7 +573,7 @@ namespace bb {
 		int         parent = 0; // Handle, 0 for none.
 		vector3     position = { 0, 0, 0 };
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
-		// turn_matrix in scene_math.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
+		// turn_matrix in scene/transforms.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
 		// EntityRoll read the angles back from it, like the original.
 		quaternion  rotation = quaternion::identity();
 		vector3     scale    = { 1, 1, 1 };
@@ -614,7 +614,7 @@ namespace bb {
 		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
 		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
-		// animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
+		// scene/animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
 		uint8_t skeleton = 0;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		bool  old_valid    = false;
@@ -652,7 +652,7 @@ namespace bb {
 		terrain_data*    terrain = nullptr;
 		int              plane_divs = 0;        // Above 0 for a plane, which is drawn as the part of the ground that a camera sees.
 		surface*         plane_draw = nullptr;  // Where that part is made for the renderer, as it depends on the camera.
-		animation*       anim    = nullptr; // Of the top of an animated model, see animation.cpp
+		animation*       anim    = nullptr; // Of the top of an animated model, see scene/animation.cpp
 		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
 		model_load*      loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
 		anim_node*       pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
@@ -763,9 +763,9 @@ namespace bb {
 	}
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/b3d.cpp). */
 	void         resolve_model(int handle, entity& e);
-	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (animation.cpp). */
+	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (scene/animation.cpp). */
 	void         pose_link_sync(int handle, entity& e);
-	/** An entity with pose_linked is freed: its animation forgets it (animation.cpp). */
+	/** An entity with pose_linked is freed: its animation forgets it (scene/animation.cpp). */
 	void         pose_link_drop(int handle);
 	/** Changes whenever something that decides which nodes of an animation are written only when read (pose_linked) changes for an
 	    entity that is one: it can be picked, collides, changed its kind or was freed. Then every animation looks at its nodes again. */
@@ -891,10 +891,10 @@ namespace bb {
 		}
 	}
 
-	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (animation.cpp), of an .md2 model
+	/** Works out the vertices of the last pose of a surface on the CPU: of a skin from its bone matrices (scene/animation.cpp), of an .md2 model
 	 *  from its frames (models/md2.cpp), after mixing in the blend shapes whose weights changed. Use realize_pose. */
 	void pose_pending_vertices(surface& s);
-	/** Mixes the blend shapes of every surface whose weights changed into its vertices (blend_shapes.cpp). UpdateWorld and RenderWorld call it
+	/** Mixes the blend shapes of every surface whose weights changed into its vertices (scene/blend_shapes.cpp). UpdateWorld and RenderWorld call it
 	 *  first, so that what they pose and draw is mixed. */
 	void blend_flush();
 
@@ -967,7 +967,7 @@ namespace bb {
 	float        tweened_alpha(entity const& e);
 	vector3      tweened_color(entity const& e);
 
-	// For loading models (animation.cpp), which builds entities and surfaces itself.
+	// For loading models (scene/animation.cpp), which builds entities and surfaces itself.
 	int       create_entity(int kind, int parent);
 	surface*  create_surface(int mesh_handle);
 	void      recalculate_normals(surface* s);
@@ -975,7 +975,7 @@ namespace bb {
 	void      compute_normals(vertex_array& vertices, buffer<uint32_t> const& indices);
 	vector3   euler_from_matrix(matrix4x4 const& m);
 	void      destroy_animation(animation* a);
-	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (animation.cpp), so it is among those it moves on. */
+	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (scene/animation.cpp), so it is among those it moves on. */
 	void      note_animated(int handle);
 	/** Set once a surface got a skin or an .md2 model was loaded: the next RenderWorld builds the pipelines that pose them on the GPU
 	 *  (graphics_pose.cpp), so that the frame that first draws one (often much later, such as a copy that walks into view) does not. */
@@ -1038,7 +1038,7 @@ namespace bb {
 	/** Whether an entity has a parent, without reading the entity. */
 	bool         entity_has_parent(int handle);
 
-	// The spatial grid (scene_grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
+	// The spatial grid (scene/grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
 	// It has to be told about everything that can change where a mesh is or what the renderer remembers about it.
 	extern buffer<uint8_t> grid_flags; // Per entity: 1 = is in a cell of the grid, 2 = was touched since the grid looked at it.
 	void grid_leave(int handle);

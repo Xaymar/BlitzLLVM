@@ -17,8 +17,8 @@
 // how big they are and how they are turned at certain frames, and nodes can be bones: they pull the vertices of the
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
-#include "animation_internal.hpp"
-#include "blend_shapes.hpp"
+#include "scene/animation_internal.hpp"
+#include "scene/blend_shapes.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "core/memory.h"
 

@@ -26,7 +26,7 @@ For i = 0 To CountVertices(surf) - 1
 Next
 ```
 
-Each `VertexNormal` call then does the same bookkeeping again (`code/runtime/source/scene_meshes.cpp`, `vertex_of`):
+Each `VertexNormal` call then does the same bookkeeping again (`code/runtime/source/scene/meshes.cpp`, `vertex_of`):
 
 ```cpp
 surface* s = need_surface(handle, what);       // handle -> pointer, bounds check

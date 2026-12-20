@@ -24,7 +24,7 @@ namespace bb::physics {
 #include <stdint.h>
 
 #include "math/vector.hpp"
-#include "scene.hpp"
+#include "scene/scene.hpp"
 
 extern "C" {
 __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
