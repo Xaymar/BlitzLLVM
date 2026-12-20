@@ -12,7 +12,7 @@
 
 
 // See-through triangles in painter's order (#957), with TransparencyDistanceSortMode 2 or 3. What is see-through can not write the depth, so it has to be drawn from far to near
-// to look right. The draws are sorted by entity (graphics/scene3d.cpp, as Blitz3D does), which leaves the order of the triangles inside one
+// to look right. The draws are sorted by entity (scene/render/sorting.cpp, as Blitz3D does), which leaves the order of the triangles inside one
 // mesh (the leaves of a tree) and of entities that reach into each other (the leaves of two trees) as it happens to be.
 //
 // Draws of the same state that come one after the other in that order (all the trees with one leaf texture, sprites of one particle) are

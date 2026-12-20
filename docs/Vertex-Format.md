@@ -20,7 +20,7 @@ Every 3D vertex is a `bb::vertex3d` (`code/runtime/source/scene/scene.hpp`), 48 
 There is no w: `VertexW` returns 1 and the `w` arguments of `AddVertex` and `VertexTexCoords` are dropped.
 
 The CPU copy and the GPU copy are the same bytes, so uploading a surface is one `memcpy` (`surface_prebuild` and the upload in
-`graphics/scene3d.cpp`). That is worth keeping. But meshes that change every frame (animated grass in the forest benchmark, skinned
+`scene/render/surface_gpu.cpp`). That is worth keeping. But meshes that change every frame (animated grass in the forest benchmark, skinned
 models, anything driven by `VertexCoords`) pay for all 48 bytes of every vertex every frame, and in the forest profile that copy was
 bandwidth-bound (about 55 ms of a 516 ms frame on merenka-gpu1 with 10 million blades, together with the indices, which #649 stops copying).
 
@@ -177,7 +177,7 @@ is 8, 16, 32 or 64 bytes (a size that divides 64), never 40 or 48, and a `static
 
 - Writers of normals: `VertexNormal`, `UpdateNormals`/`compute_normals`, `FlipMesh`, `RotateMesh`/`ScaleMesh` style transforms in
   `scene/meshes.cpp`, skinning in `scene/animation.cpp` (once per vertex per frame), loaders (`models/b3d.cpp`, `models/bsp.cpp`, `models/md2.cpp`, glTF, .x, .3ds),
-  terrain, sprites, and the long-triangle clipper in `graphics/scene3d.cpp` (which interpolates in doubles and writes back). All of them
+  terrain, sprites, and the long-triangle clipper in `scene/render/clipping.cpp` (which interpolates in doubles and writes back). All of them
   go through two small helpers on `vertex3d` (`set_normal(x, y, z)` and `normal(float out[3])`) instead of touching `nx`/`ny`/`nz`.
 - Readers of normals: `VertexNX/NY/NZ`, the facing test in `scene/meshes.cpp`, the clipper, mesh copies. Same helpers.
 - Collisions (`collision/internal.hpp`, `collision/geometry.cpp`) and physics (`physics/simulation.cpp`) read positions only: unaffected.

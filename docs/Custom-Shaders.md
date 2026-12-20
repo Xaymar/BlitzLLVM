@@ -427,7 +427,7 @@ Checked against root after the shader migration (7 Dec 2026, `1f9e6539`).
 The user's source is handed to the compiler as a file named `bb_user.bbs` that the hook includes; `shader_text::build` gets an overload
 that takes it as text, next to the embedded files. Each shader is compiled once per variant the camera needs: the solid and cut-out
 fragment forms, OIT 1 to 5 where that mode is on, with and without clip planes. Those are the same variants the built-in shader has
-today (`graphics/scene3d.cpp` around line 700), made on first use and kept in the shader cache.
+today (`scene/render/pipelines_3d.cpp`), made on first use and kept in the shader cache.
 
 **Where the parameters go.** The per-draw data is `bb_entities` (set 2, binding 0), 12 `float4` per draw read by the instance index.
 Parameters get a third binding in the same group (set 2, binding 2, `bb_parameters`), and each draw gives the place of its block in

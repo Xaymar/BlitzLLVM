@@ -282,7 +282,7 @@ inline uint32_t surface_epoch_now() {
 What the readers compare stays true: the renderer only asks whether `geometry_version` and `vertex_version` went up by
 the same amount (only vertices changed), and the pick tree and collision cache only ask whether the epoch moved. Many
 changes between two reads now count as one, which none of them can tell apart. Every reader of `geometry_version`,
-`vertex_version`, `surface_epoch` and `bound_valid` (graphics/scene3d.cpp, collision/collision.cpp, collision/physics.cpp,
+`vertex_version`, `surface_epoch` and `bound_valid` (scene/render/surface_gpu.cpp, draw.cpp and clipping.cpp, collision/collision.cpp, collision/physics.cpp,
 physics/mesh.cpp, MeshWidth and the other bound queries) calls `settle` / `surface_epoch_now` first.
 
 With constant stores the loop body has no loop-carried dependency left except the vertex data itself, and the stores
