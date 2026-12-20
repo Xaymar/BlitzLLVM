@@ -65,4 +65,41 @@ namespace bb::gfx {
 	void ensure_layers(uint32_t count);
 	// Makes room in the buffer of the parameters of custom shaders (in float4), like ensure_layers. Written when the draws are recorded.
 	void ensure_parameters(uint32_t count);
+
+	// Small helpers of the recording of draws that the other parts use too.
+	// What TextureBlend asks of a texture, as the shaders say it: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none, 6 and 7 a normal map.
+	inline int texture_blend_code(int texture_blend)
+	{
+		static const int blend_codes[8] = { 5, 1, 0, 2, 3, 4, 6, 7 };
+		return blend_codes[(texture_blend < 0 || texture_blend > 7) ? 2 : texture_blend];
+	}
+	// What a texture handle is bound as: handles of frames, aliases and views into one image share a descriptor set, so draws with
+	// them are instances of the same call.
+	inline uintptr_t texture_set_of(int handle)
+	{
+		texture_entry* t = texture_of(handle);
+		return (t && t->set) ? uintptr_t(t->set.id) : 0;
+	}
+	// What draws are grouped by for their pipeline: the built-in one, and the custom shader that has a version of it.
+	inline uintptr_t pipeline_key(draw_record const& d)
+	{
+		return uintptr_t(d.pipeline.id) ^ (uintptr_t(uint32_t(d.shader)) << 20);
+	}
+	// Whether two draws only differ in their data, which makes them instances of the same call.
+	inline bool same_draw_state(draw_record const& a, draw_record const& b)
+	{
+		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
+			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
+			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader) && (a.first_index == b.first_index) && !a.merged && !b.merged;
+	}
+
+	// The data of the draws that wait to be recorded (scene/render/record.cpp).
+	extern bb::buffer<entity_push> pushes;
+	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
+	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
+	extern bb::buffer<layer_data> layer_pushes;
+	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
+	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
+	uint32_t parameter_block_of(int32_t shader, int32_t values);
+	uint32_t layer_group_of(int const* handles, uint32_t count);
 } // namespace bb::gfx
