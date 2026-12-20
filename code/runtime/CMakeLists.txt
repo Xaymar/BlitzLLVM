@@ -159,6 +159,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/scene/render/surface_gpu.cpp"
 	"source/scene/render/pipelines_3d.cpp"
 	"source/scene/render/record.cpp"
+	"source/scene/render/lights.cpp"
 	"source/scene/render/sorting.cpp"
 	"source/scene/render/render_world.cpp"
 	"source/graphics/info.cpp"

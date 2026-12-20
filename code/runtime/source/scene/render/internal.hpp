@@ -117,4 +117,20 @@ namespace bb::gfx {
 	// test than the usual one (SetEntityDepthTest: equal, greater, always ...), so they stay where they were, and only the runs of draws
 	// between them are grouped.
 	void group_draws(uint32_t first, uint32_t last);
+
+	// The lights of the camera that is drawn, and the ones each draw is lit by (scene/render/lights.cpp).
+	extern uint64_t light_channels[max_lights];
+	void collect_light(int handle, bb::entity& light, void* user);
+	extern scene_data* current_lights;
+	extern uint32_t    current_light_count;
+	extern uint32_t    current_light_hash;
+	extern uint32_t       channel_answer_count;
+	// How much each light of the camera does where it does the most: its brightness. Negative lights darken, and count as much as
+	// positive ones.
+	extern float light_weight[max_lights];
+	void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height);
+	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
+	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
+	// they always were.
+	void choose_lights(float* out, bool have_sphere, vector3 const& center, float radius, uint64_t channel);
 } // namespace bb::gfx
