@@ -28,7 +28,7 @@ def sources(directory, endings):
         found += [os.path.relpath(os.path.join(folder, name), root).replace("\\", "/") for name in names if name.endswith(endings)]
     return sorted(found)
 
-for directory in ("code/runtime/source", "code/compiler/source", "code/tidy/source", "code/format/source"):
+for directory in ("code/runtime/source", "code/frontend/source", "code/compiler/source", "code/tidy/source", "code/format/source"):
     for path in sources(directory, (".c", ".cpp", ".h", ".hpp", ".inc")):
         text = read(path)
         for call in re.finditer(r"\b(bb_env(?:_bool|_int|_double)?|getenv|SDL_getenv|std::getenv)\(\s*\"([A-Za-z0-9_]+)\"", text):

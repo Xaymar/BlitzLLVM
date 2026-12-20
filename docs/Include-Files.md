@@ -130,7 +130,7 @@ exist. Nothing in `compat/` is part of the first change.
 
 ## Tools
 
-* **Compiler** (`code/compiler/source/parser_declarations.cpp`, `main.cpp`): the form check, the search list, `-I` and
+* **Compiler** (`code/frontend/source/parser_declarations.cpp`, `main.cpp`): the form check, the search list, `-I` and
   `--include-dir`, and the error message. `blitz-tidy` uses the same parser and gets it for free.
 * **Language server** (`code/lsp`): `document::includes()` and the include graph resolve `<...>` through the same
   search list (`find_data("BLITZLLVM_INCLUDE", "include", true)`, already used for `userlibs`), so hover and
