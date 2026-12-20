@@ -179,7 +179,7 @@ code/compiler/source/
   codegen/    compiler.cpp, compiler_*.cpp, compiler.hpp, compiler_internal.hpp
   builtins/   builtins.inc split into one file per area (console.inc, strings.inc, ..., the 28 sections of
               today), which builtins.inc includes in today's order
-code/compiler/blitz_include/   the shipped .bb include files (today code/compiler/include)
+code/blitz_include/            the shipped .bb include files, which blitz-lsp installs too (was code/compiler/include)
 ```
 
 `driver/` is also where the runtime cache of the ThinLTO design goes (`runtime_cache.cpp`), instead of growing
@@ -563,7 +563,8 @@ and they don't make them harder to fix.
 Xaymar, 26 Nov 2026:
 
 * No area prefix inside folders: `gui/render.cpp`.
-* `code/compiler/include` becomes `code/compiler/blitz_include`.
+* `code/compiler/include` becomes `code/compiler/blitz_include`. Changed 9 Dec 2026: `code/blitz_include`, next to the
+  compiler instead of inside it, because code/compiler is only blitzcc and blitz-lsp installs the files as well.
 * `tests/suite` gets folders too, accepting renamed tests (one PR after the runtime moves, with the known-failure lists
   and `tests/test_selection.json` renamed in the same PR).
 * All of it is for 3.0; nothing starts before 2.0 is tagged.

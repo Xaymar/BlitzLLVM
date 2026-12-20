@@ -23,7 +23,7 @@ if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
 endif()
 install(FILES "userlibs/README.txt" DESTINATION userlibs)
-install(DIRECTORY "include/" DESTINATION include)
+install(DIRECTORY "${BLITZ_INCLUDE_DIRECTORY}/" DESTINATION include)
 if(MINGW)
 	# The headers, libraries and runtime libraries of the compiler (llvm-mingw), that blitzcc gives to clang as its sysroot. With them a developer
 	# needs nothing but a clang with lld. They are those of the toolchain that built the runtime, so they match it.
@@ -125,7 +125,7 @@ if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)
 endif()
 install(FILES "userlibs/README.txt" DESTINATION share/blitzllvm/userlibs COMPONENT system EXCLUDE_FROM_ALL)
-install(DIRECTORY "include/" DESTINATION share/blitzllvm/include COMPONENT system EXCLUDE_FROM_ALL)
+install(DIRECTORY "${BLITZ_INCLUDE_DIRECTORY}/" DESTINATION share/blitzllvm/include COMPONENT system EXCLUDE_FROM_ALL)
 blitz_install_licenses(share/licenses/blitzllvm COMPONENT system EXCLUDE_FROM_ALL)
 
 # The samples, tutorials and games of BlitzLLVM itself (samples/ of the repository): <prefix>/samples in a plain install, <prefix>/share/blitzllvm/samples
