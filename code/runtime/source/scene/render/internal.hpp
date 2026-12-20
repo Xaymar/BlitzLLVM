@@ -133,4 +133,24 @@ namespace bb::gfx {
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
 	void choose_lights(float* out, bool have_sphere, vector3 const& center, float radius, uint64_t channel);
+
+	// The camera that is drawn now, as the passes set it for the draws (scene/render/render_world.cpp).
+	extern matrix4x4 current_camera;
+	extern vector3 current_origin;
+	extern vector3 current_view;
+	extern float current_near;
+	extern matrix4x4 current_view_rotation;
+
+	// Triangles with very long edges, cut to the view before they are drawn (scene/render/clipping.cpp).
+	// Whether a surface has triangles with long edges, and which they are. Only they can need cutting, so the work per frame is
+	// only for them and not for every triangle of the surface. Kept until the geometry changes.
+	// When only the vertices moved (VertexCoords, the triangles stayed), an edge is at most the longest edge of the last look plus how far
+	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
+	bool surface_has_long_edges(bb::surface& s);
+	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
+	// the frames of the pose tell that it has no long edges.
+	bool md2_has_long_edges(bb::surface& s);
+	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
+	// nothing to cut. 'm' is the matrix of the entity.
+	bb::surface* clip_surface(bb::surface& src, matrix4x4 const& m);
 } // namespace bb::gfx
