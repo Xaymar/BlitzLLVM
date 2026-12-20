@@ -200,15 +200,15 @@ namespace bb::scene {
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 
 namespace bb {
-	/** The bodies of the physics simulation (physics_sim.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
+	/** The bodies of the physics simulation (physics/simulation.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
 	extern bool physics_bodies_exist;
 	void        physics_entity_destroyed(int handle);
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not
 	    moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
 	void        physics_entity_placed(int handle);
-	/** Forgets what an entity collided with (collision.cpp), so that a new entity that gets its handle starts with none. */
+	/** Forgets what an entity collided with (collision/collision.cpp), so that a new entity that gets its handle starts with none. */
 	void        collision_entity_destroyed(int handle);
-	/** Tells UpdateWorld (collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
+	/** Tells UpdateWorld (collision/collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
 	void        collision_entity_typed(int handle);
 } // namespace bb
 

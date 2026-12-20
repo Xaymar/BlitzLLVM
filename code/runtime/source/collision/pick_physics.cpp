@@ -13,9 +13,9 @@
 #include <string.h>
 #include <vector>
 
-#include "collision_internal.hpp"
+#include "collision/internal.hpp"
 #include "environment.h"
-#include "physics_library.hpp"
+#include "physics/library.hpp"
 #include "scene_internal.hpp"
 
 namespace bb::collision {

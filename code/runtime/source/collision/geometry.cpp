@@ -17,7 +17,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#include "collision_internal.hpp"
+#include "collision/internal.hpp"
 
 namespace bb::collision {
 	// Box that is the mesh of the entity before it is moved. Boxes set with EntityBox are used when there is one.

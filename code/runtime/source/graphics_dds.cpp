@@ -17,7 +17,7 @@
 // kept with their blocks, for textures that use mip maps.
 
 #include "graphics_internal.hpp"
-#include "gltf.hpp"
+#include "models/gltf.hpp"
 #include "memory.h"
 
 #include <algorithm>
