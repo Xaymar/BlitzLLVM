@@ -16,7 +16,7 @@
 // after the first are skipped, the first picture is the one that is wanted. The mip maps of block compressed pictures are
 // kept with their blocks, for textures that use mip maps.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "models/gltf.hpp"
 #include "core/memory.h"
 

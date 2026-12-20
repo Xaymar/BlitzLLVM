@@ -7,7 +7,7 @@
 // the gadgets is taken from that: the program gets events for it instead. What belongs to a canvas stays with the
 // program, with positions inside of the canvas.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 
 #include "gui/internal.hpp"

@@ -14,7 +14,7 @@
 // Loading models: the .b3d files of Blitz3D (and the .3ds files of 3D Studio, see models/3ds.cpp) are read into a tree of nodes, which become entities, meshes and an animation.
 
 #include "models/internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "core/memory.h"
 #include "core/load_pool.hpp"
 #include "files/path.h"

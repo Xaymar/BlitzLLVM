@@ -10,7 +10,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION

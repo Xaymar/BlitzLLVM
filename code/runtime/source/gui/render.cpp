@@ -7,9 +7,9 @@
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
 #include "core/environment.h"
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "gui/internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "math/int_vector.hpp"
 #include "core/memory.h"
 

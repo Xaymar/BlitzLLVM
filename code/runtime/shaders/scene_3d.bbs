@@ -4,12 +4,12 @@
 // What the shaders of the 3D world share (included by vertex_3d.bbs, and by the fragment shaders as they are ported): the block of the
 // camera, the buffer of the draws, the varyings from the vertex to the fragment shader, and the lighting of Direct3D 7.
 
-// The most lights a camera has in its table (graphics_internal.hpp). The last place of the table is a light that is off.
+// The most lights a camera has in its table (graphics/internal.hpp). The last place of the table is a light that is off.
 #define BB_MAX_LIGHTS 128
-// The most views one draw goes to (cameras that share a pass, graphics_internal.hpp max_views).
+// The most views one draw goes to (cameras that share a pass, graphics/internal.hpp max_views).
 #define BB_MAX_VIEWS 8
 
-// What is the same for everything a camera draws: scene_data of graphics_internal.hpp, set 1 binding 0. What belongs to the camera is there
+// What is the same for everything a camera draws: scene_data of graphics/internal.hpp, set 1 binding 0. What belongs to the camera is there
 // once for each view: a draw goes to scene_views.x views, and its instances take turns between them (see vertex_3d.bbs), so that the views
 // of cameras that share a pass are drawn by one call. With one view only the first of each is used.
 BB_UNIFORM_BLOCK(1, 0)
@@ -69,7 +69,7 @@ float bb_time()
 	return scene_time.x;
 }
 
-// What differs for each draw: the entity_push of graphics_internal.hpp, 12 float4 for each instance in the buffer at set 2 binding 0, read
+// What differs for each draw: the entity_push of graphics/internal.hpp, 12 float4 for each instance in the buffer at set 2 binding 0, read
 // with the number of the instance (where the draw says it starts plus the instance), so that many draws of the same thing are one call.
 //   0-2  the rows of the 4x3 model matrix (w: where the entity is)
 //   3    material: the color and alpha of the entity

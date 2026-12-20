@@ -14,7 +14,7 @@
 // Brushes.
 
 #include "scene/internal.hpp"
-#include "offscreen_hold.hpp"
+#include "graphics/offscreen_hold.hpp"
 #include "core/handle_check.h"
 #include <unordered_map>
 #include <vector>
@@ -22,7 +22,7 @@
 using namespace bb;
 using namespace bb::scene;
 
-extern "C" int32_t bb_shader_exists(int32_t handle); // graphics_shaders.cpp
+extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
 
 namespace bb::scene {
 	static buffer<brush_entry> brush_table;

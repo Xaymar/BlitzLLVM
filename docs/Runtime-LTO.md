@@ -117,7 +117,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
   (`compile_commands.json`, which CMake writes for the Ninja and Makefile generators), so it can't drift from how the
   library is built:
   * `source/`: every source of `blitzrt` with the headers it includes from `code/runtime/source`, which holds the
-    generated `smaa.inc`.
+    generated `graphics/generated/smaa.inc`.
   * `include/<n>-<library>/`: for every other include folder of the build, the headers that the sources include from
     it, and only those (the compiler lists them, `-M`), such as the embedded shader sources (`shader_files.inc`).
   * `manifest.txt`: one entry per line, its fields separated by tabs, one argument per field, so that nothing is ever
@@ -133,8 +133,8 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
 | --- | --- | --- |
 | SDL3, SDL3_image, SDL3_mixer | their `include/` folders | Already installed by the dependency build, a few MB |
 | Vulkan-Headers | `vulkan/` (and `vk_video/`, which `vulkan_core.h` includes) | `vulkan_core.h` alone is ~1 MB; parsed once per cache key |
-| VulkanMemoryAllocator | `vk_mem_alloc.h` | ~700 KB, and `graphics_vulkan_memory.cpp` holds its implementation. One module, codegen cached |
-| volk | `volk.h`, `volk.c` | ~540 KB together, `graphics_volk.c` includes the source. One module, codegen cached |
+| VulkanMemoryAllocator | `vk_mem_alloc.h` | ~700 KB, and `rhi/vulkan/vulkan_memory.cpp` holds its implementation. One module, codegen cached |
+| volk | `volk.h`, `volk.c` | ~540 KB together, `rhi/vulkan/volk_loader.c` includes the source. One module, codegen cached |
 | stb, cgltf | the single headers the runtime includes | Their implementations are compiled into one module each |
 | FFmpeg, Opus | `libav*/`, `libswscale/`, `libswresample/`, `opus*.h` | Headers only, the libraries are loaded at run time |
 | blitzphysics | `code/physics/include` | Only the C interface. **Jolt is not needed**: it is inside the `blitzphysics` shared library, which stays prebuilt |
@@ -282,7 +282,7 @@ inline uint32_t surface_epoch_now() {
 What the readers compare stays true: the renderer only asks whether `geometry_version` and `vertex_version` went up by
 the same amount (only vertices changed), and the pick tree and collision cache only ask whether the epoch moved. Many
 changes between two reads now count as one, which none of them can tell apart. Every reader of `geometry_version`,
-`vertex_version`, `surface_epoch` and `bound_valid` (graphics_scene3d.cpp, collision/collision.cpp, collision/physics.cpp,
+`vertex_version`, `surface_epoch` and `bound_valid` (graphics/scene3d.cpp, collision/collision.cpp, collision/physics.cpp,
 physics/mesh.cpp, MeshWidth and the other bound queries) calls `settle` / `surface_epoch_now` first.
 
 With constant stores the loop body has no loop-carried dependency left except the vertex data itself, and the stores

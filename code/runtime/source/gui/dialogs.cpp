@@ -7,7 +7,7 @@
 // ones for colors and fonts are drawn in the active window of the program (the window of Graphics where there is none), over
 // the gadgets, and nothing else can be used while they are shown.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 
 #include "gui/internal.hpp"
 #include "core/internal.h"

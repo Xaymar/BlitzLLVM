@@ -158,7 +158,7 @@ namespace bb {
 		bool              posed = false;
 		vertex_vectors    posed_position;
 		vertex_vectors    posed_normal;
-		// For posing on the GPU (graphics_pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
+		// For posing on the GPU (graphics/pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
 		// more than there are nodes (the first is the one of the vertices that no bone moves, node n is n + 1), and the vertex_version of
 		// the surface up to which every change of its vertices was a pose (see track_pose in scene/scene.hpp).
 		buffer<matrix4x4> palette;
@@ -175,11 +175,11 @@ namespace bb {
 		float             weight_lo = 1, weight_hi = 1;
 		// Blend shapes (scene/blend_shapes.hpp) move the bind pose: the bind matrix of the mesh node that posed_position was made with, and a number
 		// that changes whenever the shapes changed posed_position, from rest_lo to rest_hi (vertices), so that the GPU gets that part of its
-		// rest pose again (graphics_pose.cpp).
+		// rest pose again (graphics/pose.cpp).
 		matrix4x4         bind = {};
 		uint32_t          rest_serial = 0;
 		uint32_t          rest_lo = 0, rest_hi = 0;
-		// Tells the GPU posing (graphics_pose.cpp) that this is another skin than the one whose rest pose it has, also when a new skin was
+		// Tells the GPU posing (graphics/pose.cpp) that this is another skin than the one whose rest pose it has, also when a new skin was
 		// made at the address of an old one (CaptureRestPose again). Never 0.
 		uint32_t          serial = next_serial();
 

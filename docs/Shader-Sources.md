@@ -177,8 +177,8 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - `code/shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
   off. Its interface is `code/shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
   defines and the sources (joined in order: prelude, then shader) and gives SPIR-V words or the messages of glslang with lines.
-- `code/runtime/source/shader_spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
-  compiled in the shader cache; `shader_d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shader_cache.cpp` is the
+- `code/runtime/source/shaders/spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
+  compiled in the shader cache; `shaders/d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shaders/cache.cpp` is the
   cache. None of them uses SDL, so `shader_test` (ctest `shader-compilers`) builds them on their own and checks them, and also compiles
   every shader of today's OpenGL backend through glslang.
 - `blitzcc` copies `blitzshaders` next to every program that opens a window (`cli-shader_compiler`), and the packages ship it with the
@@ -202,7 +202,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   `oit_layer.bbs` (`BB_BINDING` 5 or 0) and `oit_resolve.bbs` (`BB_SLOTS` 4 or 8). One file holds both stages where a pass has both,
   under `#ifdef BB_VERTEX` and `BB_FRAGMENT`.
 - `code/runtime/embed_shaders.cmake` puts them into the runtime as strings, with `#include "file"` replaced by the file.
-  `shader_text.cpp` joins version line, stage, defines, prelude and shader, and `bb::gfx::create_shader_source(file, stage, defines)`
+  `shaders/sources.cpp` joins version line, stage, defines, prelude and shader, and `bb::gfx::create_shader_source(file, stage, defines)`
   is the RHI call that makes a shader from that; the old `create_shader(words)` stays for the shaders that are not ported yet.
 - Stage inputs and outputs are X-macro lists (`BB_VERTEX_INPUTS`, `BB_VARYINGS`, `BB_TARGETS`) followed by `BB_STAGE_IO`, and the body
   is `BB_MAIN`. On Direct3D 11 the prelude makes the input and output structs from the lists (TEXCOORD semantics), copies them into
@@ -210,7 +210,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - Push constants are `BB_PUSH_CONSTANTS ... BB_END_BLOCK` with plain members; a stage whose part does not start at 0 fills the start
   with members it does not read, so the offsets are the same on all three backends (std430 push constants, std140 blocks on OpenGL,
   constant buffer packing on Direct3D 11) as long as members are scalars and vectors.
-- Registers: every (set, binding) has fixed registers on Direct3D 11 (a table in `bb_d3d11.h` and the same one in `shader_text.cpp`),
+- Registers: every (set, binding) has fixed registers on Direct3D 11 (a table in `bb_d3d11.h` and the same one in `shaders/sources.cpp`),
   the push constants are `b13` and the specialization constants will be `b12`. The backend asks `D3DReflect` which registers a
   compiled shader reads and maps them back through the table, so there is no description file any more. OpenGL gives each texture
   the unit of its `t` register with `layout(binding)`, which the backend reads back after linking; uniform blocks are named after their
@@ -229,7 +229,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   included file may be in a folder below.
 - OpenGL links both stages into one program, where a member of a uniform block without an instance name may be in one block only. A
   shader whose two stages read the same push constants gives the members other names in the vertex stage (`smaa.bbs` does).
-- `generate_smaa.py` only makes the lookup textures now (`smaa.inc`).
+- `generate_smaa.py` only makes the lookup textures now (`graphics/generated/smaa.inc`).
 
 ## As built in step 5
 
@@ -285,7 +285,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   Vulkan and for OpenGL 4.30, and on Windows with `D3DCompile`, a shader with switches with all of them off and all on. The list of
   variants is in `code/shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
   check on Linux, since the Windows tests compile the HLSL with the real compiler.
-- `smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
+- `graphics/generated/smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
 
 ## How the RHI changes
 

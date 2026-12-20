@@ -471,11 +471,11 @@ set_tests_properties(physics-simulation physics-simulation-threads PROPERTIES LA
 # The runtime compilers of shaders (docs/Shader-Sources.md): the blitzshaders library through the loader of the runtime, the shader cache on
 # disk, and on Windows D3DCompile of the system; and every variant of every shader of code/runtime/shaders as each backend compiles it
 # (glslang for Vulkan and OpenGL, D3DCompile on Windows). `shader_test <dir> <scratch> --bench` prints how long compiling and the cache take.
-set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_cache.cpp"
-	"${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_spirv.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_text.cpp"
+set(_SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/shaders/tests/shader_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shaders/cache.cpp"
+	"${PROJECT_SOURCE_DIR}/../../code/runtime/source/shaders/spirv.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shaders/sources.cpp"
 	"${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.c")
 if(WIN32)
-	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shader_d3dcompile.cpp")
+	list(APPEND _SHADER_TEST_SOURCES "${PROJECT_SOURCE_DIR}/../../code/runtime/source/shaders/d3dcompile.cpp")
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
 # The shader sources of the runtime (shader_files.inc, made by code/runtime/CMakeLists.txt).

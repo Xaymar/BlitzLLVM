@@ -32,16 +32,16 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/core/environment.c"
 	"source/core/mapped_file.c"
 	"source/system/process.c"
-	"source/graphics_hdr.cpp"
-	"source/graphics_gamma.cpp"
+	"source/graphics/hdr.cpp"
+	"source/graphics/gamma.cpp"
 	"source/input/keyboard_mouse.cpp"
-	"source/graphics_presenter.cpp"
+	"source/graphics/presenter.cpp"
 	"source/gui/render.cpp"
-	"source/graphics_surfaces.cpp"
-	"source/graphics_window.cpp"
-	"source/graphics_recovery.cpp"
-	"source/graphics_vulkan_memory.cpp"
-	"source/graphics_streaming.cpp"
+	"source/graphics/surfaces.cpp"
+	"source/graphics/window.cpp"
+	"source/graphics/recovery.cpp"
+	"source/rhi/vulkan/vulkan_memory.cpp"
+	"source/graphics/streaming.cpp"
 	"source/collision/physics.cpp"
 	"source/collision/pick_physics.cpp"
 	"source/core/cpu.c"
@@ -131,38 +131,38 @@ target_sources(blitzrt_objects PRIVATE
 	"source/audio/effects.c"
 	"source/files/streams.h"
 	"source/files/path.h"
-	"source/graphics_backend.cpp"
-	"source/graphics_resources.cpp"
-	"source/graphics_buffer_objects.cpp"
-	"source/graphics_vulkan.cpp"
-	"source/graphics_volk.c"
-	"source/shader_cache.hpp"
-	"source/shader_cache.cpp"
-	"source/shader_spirv.hpp"
-	"source/shader_spirv.cpp"
-	"source/graphics_commands.cpp"
-	"source/graphics_coverage.cpp"
-	"source/graphics_draw2d.cpp"
+	"source/rhi/backend.cpp"
+	"source/graphics/resources.cpp"
+	"source/graphics/buffer_objects.cpp"
+	"source/rhi/vulkan/vulkan_device.cpp"
+	"source/rhi/vulkan/volk_loader.c"
+	"source/shaders/cache.hpp"
+	"source/shaders/cache.cpp"
+	"source/shaders/spirv.hpp"
+	"source/shaders/spirv.cpp"
+	"source/graphics/commands.cpp"
+	"source/graphics/coverage.cpp"
+	"source/graphics/draw2d.cpp"
 	"source/codecs/dds_read.cpp"
 	"source/codecs/png16.cpp"
-	"source/graphics_images.cpp"
-	"source/graphics_pixels.cpp"
-	"source/graphics_async.cpp"
+	"source/graphics/images.cpp"
+	"source/graphics/pixels.cpp"
+	"source/graphics/async.cpp"
 	"source/codecs/save.cpp"
 	"source/codecs/save.hpp"
 	"source/codecs/jpeg_write.cpp"
 	"source/codecs/deflate.cpp"
 	"source/codecs/dds_write.cpp"
-	"source/graphics_textures.cpp"
-	"source/graphics_fonts.cpp"
-	"source/graphics_scene3d.cpp"
-	"source/graphics_info.cpp"
-	"source/graphics_oit.cpp"
-	"source/graphics_pose.cpp"
-	"source/graphics_shaders.cpp"
-	"source/graphics_sort.cpp"
-	"source/graphics_smaa.cpp"
-	"source/graphics_displays.cpp"
+	"source/graphics/textures.cpp"
+	"source/graphics/fonts.cpp"
+	"source/graphics/scene3d.cpp"
+	"source/graphics/info.cpp"
+	"source/graphics/oit.cpp"
+	"source/graphics/pose.cpp"
+	"source/shaders/custom.cpp"
+	"source/graphics/triangle_sort.cpp"
+	"source/graphics/smaa.cpp"
+	"source/graphics/displays.cpp"
 	"source/input/joystick.cpp"
 	"source/input/devices.cpp"
 	"source/core/profile.cpp"
@@ -213,8 +213,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/gui/layout.cpp"
 	"source/gui/input.cpp"
 	"source/scene/scene.hpp"
-	"source/font8x13.inc"
-	"source/smaa.inc"
+	"source/graphics/font8x13.inc"
+	"source/graphics/generated/smaa.inc"
 )
 # The shader sources of code/runtime/shaders, which the backends compile at runtime (docs/Shader-Sources.md), as strings in the runtime.
 file(GLOB _SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/shaders/bb_*.h" "${CMAKE_CURRENT_LIST_DIR}/shaders/*.bbs" "${CMAKE_CURRENT_LIST_DIR}/shaders/smaa/*.hlsl")
@@ -229,20 +229,20 @@ add_custom_target(blitzrt_shader_files DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/shad
 foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	add_dependencies(${_TARGET} blitzrt_shader_files)
 endforeach()
-target_sources(blitzrt_objects PRIVATE "source/shader_text.hpp" "source/shader_text.cpp" ${_SHADER_FILES})
+target_sources(blitzrt_objects PRIVATE "source/shaders/sources.hpp" "source/shaders/sources.cpp" ${_SHADER_FILES})
 blitzrt_include_directories(PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 # The OpenGL backend (BLITZLLVM_RENDERER=opengl), on Linux and Windows. macOS has no OpenGL 4.3. The backend gets every function of
 # OpenGL from SDL when it starts, so the runtime and the programs do not link to an OpenGL library.
 if(WIN32 OR (UNIX AND NOT APPLE))
-	target_sources(blitzrt_objects PRIVATE "source/graphics_opengl.cpp")
+	target_sources(blitzrt_objects PRIVATE "source/rhi/opengl/opengl_device.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_OPENGL)
 endif()
 
 # The Direct3D 11 backend (BLITZLLVM_RENDERER=d3d11), on Windows. It compiles its shaders at runtime with D3DCompile of Windows' own
 # d3dcompiler_47.dll, loaded from System32 when it is first needed, not linked (docs/Shader-Sources.md).
 if(WIN32)
-	target_sources(blitzrt_objects PRIVATE "source/graphics_d3d11.cpp" "source/shader_d3dcompile.hpp" "source/shader_d3dcompile.cpp")
+	target_sources(blitzrt_objects PRIVATE "source/rhi/d3d11/d3d11_device.cpp" "source/shaders/d3dcompile.hpp" "source/shaders/d3dcompile.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_D3D11)
 endif()
 

@@ -56,7 +56,7 @@ namespace bb {
 		float         transition_time = 0, transition_speed = 0;
 		buffer<float> from_positions, from_normals; // How it looked when the animation was changed.
 		uint32_t      from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
-		// What show wrote into the surface last, for posing on the GPU (graphics_pose.cpp): the two poses (shown_from: the first is the
+		// What show wrote into the surface last, for posing on the GPU (graphics/pose.cpp): the two poses (shown_from: the first is the
 		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
 		bool          shown_from  = false;
 		int           shown_a = 0, shown_b = 0;

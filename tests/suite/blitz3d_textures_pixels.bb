@@ -926,7 +926,7 @@ Function Test_masked_drawn_mip_coverage_pixels:Void()
 End Function
 
 ; --- masked_gpu_levels_pixels ---
-; The smaller levels of a masked texture with mip maps that the GPU makes after drawing (graphics_coverage.cpp) are the ones that
+; The smaller levels of a masked texture with mip maps that the GPU makes after drawing (graphics/coverage.cpp) are the ones that
 ; loading makes on the CPU (coverage_chain): a picture of texels with every alpha and color is saved, loaded as a masked texture with
 ; mip maps (made on the CPU), and its first level (as loading left it, which fills the colors of see-through texels) is copied into a
 ; CreateTexture texture of the same flags (made on the GPU, when its level is read), as plain RGBA8, as sRGB (2048, where the GPU's

@@ -1,6 +1,6 @@
 // Custom shaders (shaders/custom.cpp). Part of the table of builtins.inc, which includes it in its place: see there for what a row holds.
 
-		// Custom shaders (graphics_shaders.cpp)
+		// Custom shaders (shaders/custom.cpp)
 		{ "LoadShader", "bb_load_shader", 'i', "ss", 1, { 0, 0 }, false, "file,defines" },
 		{ "CreateShader", "bb_create_shader", 'i', "ss", 1, { 0, 0 }, false, "code,defines" },
 		{ "ShaderError", "bb_shader_error", 's', "", 0, {}, false, "" },

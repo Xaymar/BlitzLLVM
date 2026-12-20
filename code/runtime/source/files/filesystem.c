@@ -141,7 +141,7 @@ const char* bb_current_dir(void)
 	return result;
 }
 
-// The shader cache (shader_cache.cpp), which is C++.
+// The shader cache (shaders/cache.cpp), which is C++.
 void bb_shader_cache_use_folder(const char* folder);
 
 // ShaderCacheFolder path$: where the renderers keep the shaders they compiled, instead of the default folder.

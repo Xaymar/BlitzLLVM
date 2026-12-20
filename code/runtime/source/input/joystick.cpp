@@ -14,7 +14,7 @@
 // Joysticks and gamepads, as SDL sees them. Like the original does with DirectInput, the ones that are attached when
 // a program first asks for one are the ones it has, in the order they are found.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "core/internal.h"
 

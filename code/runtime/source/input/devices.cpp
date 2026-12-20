@@ -15,7 +15,7 @@
 // removed. Devices get a number counted from 0 in the order they were seen, and keep it for as long as the program runs: a
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
-#include "graphics_internal.hpp"
+#include "graphics/internal.hpp"
 #include "core/memory.h"
 #include "core/internal.h"
 
