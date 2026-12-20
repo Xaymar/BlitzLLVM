@@ -123,16 +123,17 @@ class Module:
 
 def load_builtins(root):
 	"""lowercase command name -> (runtime symbol, signature) from builtins.inc."""
-	path = os.path.join(root, 'code/compiler', 'source', 'builtins.inc')
 	out = {}
 	try:
-		with open(path, encoding='utf-8') as f:
-			for line in f:
-				m = re.match(r'\s*\{\s*"([A-Za-z0-9_]+)",\s*"(\w+)",\s*\'(\w)\',\s*"(\w*)"', line)
-				if m:
-					out[m.group(1).lower()] = (m.group(2), m.group(3) + ':' + m.group(4))
-	except OSError:
+		sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+		import builtins_text
+		text = builtins_text.read(root)
+	except (OSError, ImportError):
 		return None
+	for line in text.split('\n'):
+		m = re.match(r'\s*\{\s*"([A-Za-z0-9_]+)",\s*"(\w+)",\s*\'(\w)\',\s*"(\w*)"', line)
+		if m:
+			out[m.group(1).lower()] = (m.group(2), m.group(3) + ':' + m.group(4))
 	return out
 
 

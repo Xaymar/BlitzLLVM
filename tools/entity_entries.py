@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Writes code/runtime/source/scene_entity_entries.cpp: the _p entry points for typed entity handles of the entity commands
 that are not written with BB_ENTITY_COMMAND (see scene_internal.hpp)."""
-import re,glob,os
+import re,glob,os,sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import builtins_text
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-inc=open(ROOT+'/code/compiler/source/builtins.inc').read()
+inc=builtins_text.read(ROOT)
 fams=['Entity','CameraEntity','LightEntity','MeshEntity','SpriteEntity','TerrainEntity','MD2Entity','BSPEntity']
 def is_ent(t):
     t=t.lstrip('@').rstrip('?')

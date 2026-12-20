@@ -27,6 +27,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import builtins_text  # noqa: E402
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SUITE = os.path.join(ROOT, "tests", "suite")
 PENDING = os.path.join(SUITE, "pending")
@@ -774,7 +777,7 @@ def originals():
 
 
 def implemented():
-    text = open(os.path.join(ROOT, "code/compiler", "source", "builtins.inc")).read()
+    text = builtins_text.read(ROOT)
     return {name.lower() for name in re.findall(r'\{\s*"([A-Za-z0-9_]+)"', text)} | BY_COMPILER
 
 
@@ -786,7 +789,7 @@ BUILTIN_ROW = re.compile(r'^\s*\{\s*"([A-Za-z0-9_]+)",.*?"([A-Za-z0-9_,]*)"(?:\s
 def parameter_names():
     """The names builtins.inc gives the parameters of each function, by lower case name. builtins.inc is where the names
     are kept, so the list (and the wiki and the help of the editor, which are made from it) uses the same ones as blitzcc."""
-    text = open(os.path.join(ROOT, "code/compiler", "source", "builtins.inc")).read()
+    text = builtins_text.read(ROOT)
     return {m.group(1).lower(): [n for n in m.group(2).split(",") if n] for m in BUILTIN_ROW.finditer(text)}
 
 
