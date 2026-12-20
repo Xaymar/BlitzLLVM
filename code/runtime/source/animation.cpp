@@ -19,7 +19,7 @@
 
 #include "animation_internal.hpp"
 #include "blend_shapes.hpp"
-#include "kernels_geometry.hpp"
+#include "kernels/mesh_geometry.hpp"
 #include "memory.h"
 
 #include <algorithm>

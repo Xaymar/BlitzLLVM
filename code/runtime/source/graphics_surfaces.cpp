@@ -19,7 +19,7 @@
 #include "graphics_internal.hpp"
 #include "environment.h"
 #include "memory.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;

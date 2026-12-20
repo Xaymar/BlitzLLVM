@@ -25,9 +25,9 @@
 #include "gltf.hpp"
 #include "model_internal.hpp"
 #include "memory.h"
-#include "path.h"
+#include "files/path.h"
 #include "mapped_file.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
@@ -113,7 +113,7 @@ namespace {
 		return options;
 	}
 
-	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text_1252.h).
+	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text/cp1252.h).
 	// The name a glTF file gives, as the program would write it, so that it joins the path of the program to it.
 	std::string program_name_of_uri(const char* uri)
 	{

@@ -17,7 +17,7 @@
 #include "graphics_internal.hpp"
 #include "memory.h"
 #include "runtime_internal.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 using namespace bb::gfx;
 
@@ -222,7 +222,7 @@ void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid)
 }
 
 // How many characters the first length bytes of a text have, and the glyph of the built-in font for the character at
-// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text_1252.h).
+// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text/cp1252.h).
 static uint32_t char_count(const char* s, size_t length)
 {
 	uint32_t n = 0;

@@ -29,15 +29,15 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 #include <unistd.h>
 #endif
 
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include "memory.h"
 #include "runtime_internal.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // Strings and conversion
 ////////////////////////////////////////////////////////////////////////////////
-// A String holds UTF-8 (see text_1252.h), Windows-1252 in compatibility mode. The classic string commands (Len, Left, Right,
+// A String holds UTF-8 (see text/cp1252.h), Windows-1252 in compatibility mode. The classic string commands (Len, Left, Right,
 // Mid, Instr, Asc, Chr) count bytes like the originals, so programs that use them for sizes in files, banks and messages keep
 // working. The String commands (StringLength, StringLeft, StringRight, StringMid, StringContains) and Char and CodePoint count
 // characters: 1 to 4 bytes of UTF-8, and a byte that is not valid UTF-8 is a character of its own.

@@ -31,7 +31,7 @@
 #include <unistd.h>
 #endif
 
-#include "streams.h"
+#include "files/streams.h"
 
 #include "runtime_internal.h"
 

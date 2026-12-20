@@ -75,8 +75,16 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
 set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
-	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/handles.h" "${_RT}/files_internal.h" "${_RT}/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
-	"${_RT}/text_1252.h" "${_RT}/system_names.h" "${_RT}/kernels.h")
+	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
+	"${_RT}/text/cp1252.h" "${_RT}/system_names.h" "${_RT}/kernels/kernels.h")
+# They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.h).
+function(blitzrt_install_inline DESTINATION)
+	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
+		file(RELATIVE_PATH _PATH "${_RT}" "${_FILE}")
+		get_filename_component(_FOLDER "${_PATH}" DIRECTORY)
+		install(FILES "${_FILE}" DESTINATION "${DESTINATION}/${_FOLDER}" ${ARGN})
+	endforeach()
+endfunction()
 
 # The libraries of the runtime are per architecture: <runtime>/x86_64, <runtime>/arm64, <runtime>/x86. blitzcc picks the folder of the
 # target. macOS has none, where one universal library holds every architecture.
@@ -104,7 +112,7 @@ endif()
 include(build_install)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
 	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
-install(FILES ${BLITZRT_INLINE_FILES} DESTINATION runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
+blitzrt_install_inline(runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS blitzrt blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
 	COMMENT "Installing the runtime next to blitzcc")
@@ -146,7 +154,7 @@ install(FILES "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLIT
 	DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt>"
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
-install(FILES ${BLITZRT_INLINE_FILES} DESTINATION test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+blitzrt_install_inline(test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_test_compiler COMPONENT build_test_compiler PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS ${PROJECT_NAME} blitzrt_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
 	COMMENT "Installing blitzcc and the runtime of the tests to test/")
@@ -179,7 +187,7 @@ blitz_build_install(${PROJECT_NAME}_include COMPONENT build_include PREFIX "$<TA
 # and the sources of the hot parts of the runtime), <prefix>/userlibs and <prefix>/include. blitzcc finds the runtime from where it is.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
-install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline)
+blitzrt_install_inline(lib/blitzllvm/runtime/inline)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
 endif()
@@ -281,7 +289,7 @@ blitz_install_licenses(licenses)
 # <prefix>/share/blitzllvm/userlibs and <prefix>/share/blitzllvm/include. Only the packaging step installs this component, see the end of the top level CMakeLists.txt.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin COMPONENT system EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
-install(FILES ${BLITZRT_INLINE_FILES} DESTINATION lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
+blitzrt_install_inline(lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)
 endif()
@@ -836,15 +844,15 @@ foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "
 endforeach()
 add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
-add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
+add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
-# The UTF-8 kernels of kernels_utf8.c, compared tier by tier with a decoder written out the long way.
-add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels_utf8.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
+# The UTF-8 kernels of kernels/utf8.c, compared tier by tier with a decoder written out the long way.
+add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/utf8.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
-# The kernels of kernels_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
-add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels_geometry.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
+# The kernels of kernels/mesh_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
+add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/mesh_geometry.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/cpu.c" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/environment.c")
 target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see affinity.c and cpu.c.
 target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)

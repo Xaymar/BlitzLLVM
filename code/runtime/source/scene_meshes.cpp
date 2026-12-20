@@ -17,7 +17,7 @@
 #include "scene_internal.hpp"
 #include "animation_internal.hpp"
 #include "blend_shapes.hpp"
-#include "kernels_geometry.hpp"
+#include "kernels/mesh_geometry.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>

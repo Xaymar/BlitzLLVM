@@ -32,7 +32,7 @@
 
 #include "graphics_internal.hpp"
 #include "handle_check.h"
-#include "path.h"
+#include "files/path.h"
 #include "mapped_file.h"
 
 #include <cctype>

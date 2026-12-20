@@ -15,7 +15,7 @@
 
 #include "graphics_internal.hpp"
 #include "environment.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 #include <algorithm>
 

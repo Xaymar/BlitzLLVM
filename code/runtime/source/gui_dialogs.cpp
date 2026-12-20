@@ -11,8 +11,8 @@
 
 #include "gui_internal.hpp"
 #include "runtime_internal.h"
-#include "path.h"
-#include "text_1252.h"
+#include "files/path.h"
+#include "text/cp1252.h"
 #include "environment.h"
 #include "math_int_vector.hpp"
 
@@ -308,7 +308,7 @@ namespace bb::gui {
 			file_result result;
 			SDL_PropertiesID props = SDL_CreateProperties();
 			SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, bb_gui_dialog_window());
-			// SDL takes and gives UTF-8. The program has its text and names as text_1252.h tells.
+			// SDL takes and gives UTF-8. The program has its text and names as text/cp1252.h tells.
 			if (title && *title) {
 				char* text = bb_text_to_utf8(title, strlen(title));
 				SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_TITLE_STRING, text);

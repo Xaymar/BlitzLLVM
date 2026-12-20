@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// Kernels written once in C++ and compiled for every tier of kernels.h. The body of a kernel is an always-inline function, and
+// Kernels written once in C++ and compiled for every tier of kernels/kernels.h. The body of a kernel is an always-inline function, and
 // BB_KERNEL_VERSIONS makes one function per tier that calls it, each compiled for the instructions of that tier with
 // __attribute__((target(...))): the compiler inlines the body (and the always-inline math helpers inside it) into every one of them, so
 // the same code is built five times, once with SSE2 and once each with SSE4.1, AVX, AVX2 and AVX-512. The version is chosen at the
@@ -22,10 +22,10 @@
 // roundings everywhere; what is left are the same IEEE operations in other registers.
 //
 // A kernel can also be written by hand per tier (issue #988), with intrinsics in a function that carries the BB_KERNEL_TARGET_ of its
-// tier; such a kernel builds its bb::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels_geometry.cpp).
+// tier; such a kernel builds its bb::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels/mesh_geometry.cpp).
 // Its scalar version stays the always-inline body, which the hand-written ones also run for the vertices left over at the end.
 #pragma once
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include <atomic>
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -34,7 +34,7 @@
 #define BB_KERNEL_TARGETS 0
 #else
 #define BB_KERNEL_TARGETS 1
-// The features of each tier, as kernels.c checks them. Never "fma".
+// The features of each tier, as kernels/kernels.c checks them. Never "fma".
 #define BB_KERNEL_TARGET_SSE41  __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt")))
 #define BB_KERNEL_TARGET_AVX    __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx")))
 #define BB_KERNEL_TARGET_AVX2   __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c")))

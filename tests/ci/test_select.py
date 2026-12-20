@@ -84,7 +84,7 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-network", selected)
 
     def test_every_compile_and_run_pair_is_selected_together(self):
-        for f in ("code/runtime/source/movie.cpp", "code/runtime/source/gui_widgets.cpp", "code/runtime/source/network.c", "tests/suite/images/pixels.webp"):
+        for f in ("code/runtime/source/movie.cpp", "code/runtime/source/gui_widgets.cpp", "code/runtime/source/network/network.c", "tests/suite/images/pixels.webp"):
             _, selected, _ = run(f)
             for n in selected:
                 if "-compile-" in n and not n.endswith(("coverage",)) and n.replace("-compile-", "-run-") in suite_names():
@@ -110,7 +110,7 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-fail-bank_empty", selected)
 
     def test_areas_combine(self):
-        selection, selected, _ = run("code/runtime/source/sound.c", "code/runtime/source/network.c")
+        selection, selected, _ = run("code/runtime/source/sound.c", "code/runtime/source/network/network.c")
         self.assertEqual(selection["areas"], ["audio", "network"])
         self.assertIn("suite-run-network", selected)
         self.assertIn("audio-output", selected)

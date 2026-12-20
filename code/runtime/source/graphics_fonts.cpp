@@ -10,12 +10,12 @@
 
 #include "graphics_internal.hpp"
 #include "memory.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 
 #define STBTT_assert(x) ((void)0)
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
-#include "path.h"
+#include "files/path.h"
 
 #include <unordered_map>
 #include <vector>

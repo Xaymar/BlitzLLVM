@@ -9,7 +9,7 @@ def is_ent(t):
     t=t.lstrip('@').rstrip('?')
     return any(a in fams for a in t.split('/'))
 src=''
-for f in glob.glob(ROOT+'/code/runtime/source/*.cpp')+glob.glob(ROOT+'/code/runtime/source/*.c'):
+for f in sorted(glob.glob(ROOT+'/code/runtime/source/**/*.cpp', recursive=True)+glob.glob(ROOT+'/code/runtime/source/**/*.c', recursive=True)):
     if f.endswith('scene_entity_entries.cpp'): continue
     src+=open(f).read()+'\n'
 have_p=set(re.findall(r'\b(bb_[a-z_0-9]+)_p\(',src))|set(re.findall(r'BB_ENTITY_COMMAND(?:_KIND|_PAIR)?\([^,]+, (bb_[a-z_0-9]+),',src))

@@ -13,10 +13,10 @@
 
 // Directories, copying and deleting, and what is in the file system.
 
-#include "files_internal.h"
+#include "files/internal.h"
 #include "memory.h"
 #include "system_names.h"
-#include "text_1252.h"
+#include "text/cp1252.h"
 #include "mapped_file.h"
 
 #if !defined(_WIN32)

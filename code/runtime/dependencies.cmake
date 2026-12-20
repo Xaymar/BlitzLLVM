@@ -24,7 +24,7 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/stb/stb_truetype.h")
 	message(FATAL_ERROR "The submodule 'third_party/stb' is missing, run 'git submodule update --init' first.")
 endif()
 
-# utf8proc (the Unicode tables) is a single source that is compiled into the runtime (unicode.c), so it is not built on its own.
+# utf8proc (the Unicode tables) is a single source that is compiled into the runtime (text/unicode.c), so it is not built on its own.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/utf8proc/utf8proc.c")
 	message(FATAL_ERROR "The submodule 'third_party/utf8proc' is missing, run 'git submodule update --init' first.")
 endif()

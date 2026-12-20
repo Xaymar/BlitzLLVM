@@ -19,7 +19,7 @@
 #include "graphics_internal.hpp"
 #include "handle_check.h"
 #include "graphics_save.hpp"
-#include "path.h"
+#include "files/path.h"
 
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;
