@@ -177,9 +177,10 @@ endif()
 # The include files shipped with BlitzLLVM (Include "<keys.bb>"), in 'include' next to the compiler and next to the compiler of the tests,
 # where they find them in the build directory: the component build_include (cmake/build_install.cmake). Its own step, so that a changed
 # file is used without relinking the compiler.
-file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/*")
-install(DIRECTORY "include/" DESTINATION include COMPONENT build_include EXCLUDE_FROM_ALL)
-install(DIRECTORY "include/" DESTINATION test/include COMPONENT build_include EXCLUDE_FROM_ALL)
+set(BLITZ_INCLUDE_DIRECTORY "${PROJECT_SOURCE_DIR}/../blitz_include")
+file(GLOB_RECURSE BLITZ_INCLUDE_FILES CONFIGURE_DEPENDS "${BLITZ_INCLUDE_DIRECTORY}/*")
+install(DIRECTORY "${BLITZ_INCLUDE_DIRECTORY}/" DESTINATION include COMPONENT build_include EXCLUDE_FROM_ALL)
+install(DIRECTORY "${BLITZ_INCLUDE_DIRECTORY}/" DESTINATION test/include COMPONENT build_include EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_include COMPONENT build_include PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 	DEPENDS ${BLITZ_INCLUDE_FILES} COMMENT "Installing the include files next to blitzcc and the compiler of the tests")
 
