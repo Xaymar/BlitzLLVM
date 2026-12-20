@@ -162,6 +162,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/scene/render/lights.cpp"
 	"source/scene/render/sorting.cpp"
 	"source/scene/render/clipping.cpp"
+	"source/scene/render/draw.cpp"
 	"source/scene/render/render_world.cpp"
 	"source/graphics/info.cpp"
 	"source/graphics/oit.cpp"
