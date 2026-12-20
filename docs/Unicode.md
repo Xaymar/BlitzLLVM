@@ -54,7 +54,7 @@ first byte and `Chr(0 to 255)` a string of that one byte, so taking a string apa
 last byte, gives the UTF-8 of that code point. `Replace`, `String` and `Trim` work the same on bytes and on characters.
 
 `Upper` and `Lower` use the simple case mappings of utf8proc (third_party/utf8proc, compiled into the runtime from
-`unicode.c`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
+`text/unicode.c`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
 (Turkish dotted and dotless i) are not part of this design. A byte that is not part of valid UTF-8 stays as it is. In
 compatibility mode they change ASCII only, like the original.
 

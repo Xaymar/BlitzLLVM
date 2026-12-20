@@ -156,15 +156,15 @@ endfunction()
 # blitzcc compiles the runtime itself for whole-program optimization (docs/Runtime-LTO.md), with the flags that the build compiles it with,
 # which tools/runtime_sources.py reads from here. Only the Ninja and Makefile generators write it.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-add_subdirectory("code_runtime")
-add_subdirectory("code_physics")
-add_subdirectory("code_shaders")
-add_subdirectory("code_compiler")
-add_subdirectory("code_tools")
-add_subdirectory("code_format")
-add_subdirectory("code_tidy")
-add_subdirectory("code_lsp")
-add_subdirectory("code_recompiler")
+add_subdirectory("code/runtime")
+add_subdirectory("code/physics")
+add_subdirectory("code/shaders")
+add_subdirectory("code/compiler")
+add_subdirectory("code/tools")
+add_subdirectory("code/format")
+add_subdirectory("code/tidy")
+add_subdirectory("code/lsp")
+add_subdirectory("code/recompiler")
 
 # The HTML help (docs/Help.md): <prefix>/help in a plain install (the zips), <prefix>/share/doc/blitzllvm/help in the
 # packages. It is generated from the wiki text by tools/wiki/wiki.py (and never committed), which needs Python.
@@ -202,7 +202,7 @@ else()
 endif()
 
 # Fail the install when a license is missing, so that rules which silently install nothing (a stale copy of the install
-# rules in code_compiler, say) can not ship a bundle without them. Declared after the sub-projects, so it runs after their installs.
+# rules in code/compiler, say) can not ship a bundle without them. Declared after the sub-projects, so it runs after their installs.
 set(BLITZ_REQUIRED_LICENSES BlitzLLVM/LICENSE.adoc utf8proc/LICENSE.md Vulkan-Headers/LICENSE.md VulkanMemoryAllocator/LICENSE.txt volk/LICENSE.md SMAA/LICENSE CourierPrime/OFL.txt glslang/LICENSE.txt ${BLITZRT_REQUIRED_LICENSES})
 # check-licenses.sh reads the same list, so that it does not ask a package for the licenses of libraries that the system provides.
 list(JOIN BLITZ_REQUIRED_LICENSES "\n" _REQUIRED_LICENSES)
@@ -210,14 +210,14 @@ file(WRITE "${CMAKE_BINARY_DIR}/required-licenses.txt" "${_REQUIRED_LICENSES}\ns
 install(CODE "
 	foreach(_LICENSE IN ITEMS ${BLITZ_REQUIRED_LICENSES})
 		if(NOT EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/licenses/\${_LICENSE}\")
-			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code_compiler/CMakeLists.txt.\")
+			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code/compiler/CMakeLists.txt.\")
 		endif()
 	endforeach()
 ")
 install(CODE "
 	foreach(_LICENSE IN ITEMS ${BLITZ_REQUIRED_LICENSES})
 		if(NOT EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/licenses/blitzllvm/\${_LICENSE}\")
-			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code_compiler/CMakeLists.txt.\")
+			message(FATAL_ERROR \"The license '\${_LICENSE}' was not installed. Delete the build directory's ExternalContentFiles directory and configure again, or check the license install rules in code/compiler/CMakeLists.txt.\")
 		endif()
 	endforeach()
 " COMPONENT system EXCLUDE_FROM_ALL)

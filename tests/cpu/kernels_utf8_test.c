@@ -14,7 +14,7 @@
 // every byte sequence of up to two bytes and many of three and four at every place in a block.
 
 #include "cpu.h"
-#include "kernels.h"
+#include "kernels/kernels.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -244,7 +244,7 @@ int main(void)
 	bb_cpu_describe(description, sizeof(description));
 	printf("kernel tiers: 0x%x (%s)\n", tiers, description);
 	for (int tier = 0; tier < BB_KERNEL_TIERS; tier++) {
-		// The tiers that have versions of their own (see UTF8_MADE in kernels_utf8.c): the others run the next lower one.
+		// The tiers that have versions of their own (see UTF8_MADE in kernels/utf8.c): the others run the next lower one.
 		int own = (tier == BB_KERNEL_SCALAR) || (tier == BB_KERNEL_SSE41) || (tier == BB_KERNEL_AVX2) || (tier == BB_KERNEL_NEON);
 		if (own && (tiers & (1u << tier))) {
 			printf("tier %s\n", bb_kernel_tier_name(tier));

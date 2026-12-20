@@ -49,7 +49,7 @@ wave shaper, EQ, bass boost, DC removal, robotize, FFT), but that port never mad
 
 ### BlitzLLVM
 
-The runtime (`code_runtime/source/sound.c`) does **not** use SoLoud. It plays through SDL3_mixer
+The runtime (`code/runtime/source/sound.c`) does **not** use SoLoud. It plays through SDL3_mixer
 (`third_party/SDL_mixer`): one `MIX_Mixer` on the default device, one `MIX_Track` per channel, panning through
 `MIX_SetTrackStereo`, 3D volume, panning and doppler worked out by the runtime itself (`bb_channel_follow`, with the
 10 ms doppler smoothing of #558), and the falloff curves of `SetFalloff`/`SetChannelFalloff`. `bb_create_listener`
@@ -399,7 +399,7 @@ Bus pause/stop go through the runtime's own channel list (it knows which channel
 
 ### DSP
 
-The effects are written in the runtime (`code_runtime/source/sound_effects.c`), not taken from SDL3_mixer (it has none)
+The effects are written in the runtime (`code/runtime/source/sound_effects.c`), not taken from SDL3_mixer (it has none)
 and not from SoLoud's sources (decided, see *Decisions*). SoLoud's filters were never reachable from Blitz3D code, and
 they are written against SoLoud's own `Filter`/`FilterInstance` classes and sample layout, so using them would mean
 rewriting them anyway. The algorithms are standard and public:

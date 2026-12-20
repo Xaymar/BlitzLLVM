@@ -7,7 +7,7 @@ Status: design agreed (24 Nov 2026), not implemented. Nothing in the runtime cha
 
 ## Why
 
-Every 3D vertex is a `bb::vertex3d` (`code_runtime/source/scene.hpp`), 48 bytes:
+Every 3D vertex is a `bb::vertex3d` (`code/runtime/source/scene.hpp`), 48 bytes:
 
 | Bytes | Field          | Kept as              |
 |------:|----------------|----------------------|

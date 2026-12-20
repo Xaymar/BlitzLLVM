@@ -4,7 +4,7 @@
 # Hand-written shader sources with a runtime glslang
 
 Status: implemented for 2.2 ([#1021](https://github.com/Xaymar/BlitzLLVM/issues/1021)). Every shader of the runtime is a hand-written
-source in `code_runtime/shaders/`, compiled at runtime by each backend. The sections "As built in step N" below say how each step turned
+source in `code/runtime/shaders/`, compiled at runtime by each backend. The sections "As built in step N" below say how each step turned
 out; the rest of this document is the design as it was proposed, written before the migration.
 
 ## Why
@@ -12,10 +12,10 @@ out; the rest of this document is the design as it was proposed, written before 
 Today every shader of the runtime goes through three tools before a backend sees it:
 
 1. `tools/generate_shaders.py` (about 2100 lines) builds SPIR-V by hand, instruction by instruction, and writes
-   `code_runtime/source/shaders.inc` (about 19500 lines of words). `tools/generate_smaa.py` does the same for SMAA, except that SMAA is
+   `code/runtime/source/shaders.inc` (about 19500 lines of words). `tools/generate_smaa.py` does the same for SMAA, except that SMAA is
    real source (`tools/smaa/smaa.glsl` around `SMAA.hlsl`) compiled by `glslangValidator`.
 2. `tools/translate_shaders.py` runs SPIRV-Cross over that SPIR-V and writes GLSL 4.30 for OpenGL (`shaders_opengl.inc`, about 8100 lines)
-   and HLSL SM 5.0 plus a register map (`code_runtime/source/d3d11/*.hlsl` and `*.d3d11.json`) for Direct3D 11.
+   and HLSL SM 5.0 plus a register map (`code/runtime/source/d3d11/*.hlsl` and `*.d3d11.json`) for Direct3D 11.
 3. The Windows build compiles that HLSL with fxc into bytecode headers, and CI checks that the committed GLSL and HLSL match the SPIR-V.
 
 So a change to a shader means editing Python that emits SPIR-V opcodes, regenerating three outputs, and installing SPIR-V tools to do it.
@@ -27,7 +27,7 @@ This document proposes doing that for every shader, and linking glslang into the
 
 ## Proposal in one paragraph
 
-Shaders are written by hand in `code_runtime/shaders/` in one shared dialect: plain shader code that uses HLSL-style type names
+Shaders are written by hand in `code/runtime/shaders/` in one shared dialect: plain shader code that uses HLSL-style type names
 (`float4`, `float4x4`) and a handful of `BB_` macros for everything the languages disagree on (declarations, sampling, stage inputs and
 outputs, constants). A prelude per target (`bb_vulkan.h`, `bb_opengl.h`, `bb_d3d11.h`) defines those macros. At runtime:
 
@@ -157,7 +157,7 @@ kind of linking is fine under all of these. The license text has to be shipped a
 shaders. As a shared library it is a separate file that rarely changes, which keeps update deltas small, the same reason the SDL_image
 codecs and FFmpeg are shared (#160).
 
-**How it is built.** `third_party/glslang` as a pinned submodule, like the others, built through `code_runtime/dependencies.cmake` with
+**How it is built.** `third_party/glslang` as a pinned submodule, like the others, built through `code/runtime/dependencies.cmake` with
 `ENABLE_HLSL=OFF`, `ENABLE_OPT=OFF`, tests and binaries off. glslang is linked statically into one small shared library of ours,
 `blitzshaders` (`blitzshaders.dll`, `libblitzshaders.so`, `libblitzshaders.dylib`), stripped, with RUNPATH `$ORIGIN` / `@loader_path`
 like the codecs. It exports a single C function: source, stage, defines in; SPIR-V words or an error log out. Wrapping glslang this way
@@ -174,10 +174,10 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 
 ## As built in step 2
 
-- `code_shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
-  off. Its interface is `code_shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
+- `code/shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
+  off. Its interface is `code/shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
   defines and the sources (joined in order: prelude, then shader) and gives SPIR-V words or the messages of glslang with lines.
-- `code_runtime/source/shader_spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
+- `code/runtime/source/shader_spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
   compiled in the shader cache; `shader_d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shader_cache.cpp` is the
   cache. None of them uses SDL, so `shader_test` (ctest `shader-compilers`) builds them on their own and checks them, and also compiles
   every shader of today's OpenGL backend through glslang.
@@ -196,12 +196,12 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 
 ## As built in step 3
 
-- `code_runtime/shaders/` holds the preludes (`bb_glsl.h` for both GLSL targets, then `bb_vulkan.h` or `bb_opengl.h`, and `bb_d3d11.h`)
+- `code/runtime/shaders/` holds the preludes (`bb_glsl.h` for both GLSL targets, then `bb_vulkan.h` or `bb_opengl.h`, and `bb_d3d11.h`)
   and the shaders: `draw2d.bbs` (the 2D vertex and fragment shader), `fullscreen.bbs`, `gamma.bbs` (gamma, and the palette with
   `BB_PALETTE`), `dither.bbs` (Bayer and noise offsets, included by gamma), `hdr.bbs`, `oit_composite.bbs` (`BB_MODE` 0 to 3),
   `oit_layer.bbs` (`BB_BINDING` 5 or 0) and `oit_resolve.bbs` (`BB_SLOTS` 4 or 8). One file holds both stages where a pass has both,
   under `#ifdef BB_VERTEX` and `BB_FRAGMENT`.
-- `code_runtime/embed_shaders.cmake` puts them into the runtime as strings, with `#include "file"` replaced by the file.
+- `code/runtime/embed_shaders.cmake` puts them into the runtime as strings, with `#include "file"` replaced by the file.
   `shader_text.cpp` joins version line, stage, defines, prelude and shader, and `bb::gfx::create_shader_source(file, stage, defines)`
   is the RHI call that makes a shader from that; the old `create_shader(words)` stays for the shaders that are not ported yet.
 - Stage inputs and outputs are X-macro lists (`BB_VERTEX_INPUTS`, `BB_VARYINGS`, `BB_TARGETS`) followed by `BB_STAGE_IO`, and the body
@@ -283,7 +283,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   on every Windows build, as it no longer needs fxc.
 - CI: `shader_test` (the `shader-compilers` tests) compiles every variant that the runtime makes of every shader with glslang for
   Vulkan and for OpenGL 4.30, and on Windows with `D3DCompile`, a shader with switches with all of them off and all on. The list of
-  variants is in `code_shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
+  variants is in `code/shaders/tests/shader_test.cpp`: a new shader or variant goes there too. glslang's HLSL frontend is not used as a
   check on Linux, since the Windows tests compile the HLSL with the real compiler.
 - `smaa.inc` stays: it holds the lookup textures of SMAA, which are data, not shaders.
 

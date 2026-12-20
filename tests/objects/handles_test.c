@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../code_runtime/source/runtime_objects.c"
+#include "../../code/runtime/source/runtime_objects.c"
 
 // Compatibility mode keeps the table of handles 1, 2, 3 of the original (the _compat functions); this tests it.
 

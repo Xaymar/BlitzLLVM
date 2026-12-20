@@ -152,7 +152,7 @@ jobs:
           echo "LEAVE_OUT=original" >> "$GITHUB_ENV"
       - name: Run the tests (Linux)
         if: env.RUN == 'true' && inputs.platform == 'Linux'
-        working-directory: build/code_compiler
+        working-directory: build/code/compiler
         env:
           # SDL wants a runtime directory, and complains on stderr without one, which the close prompt test would read as output.
           XDG_RUNTIME_DIR: /tmp/xdg
@@ -168,7 +168,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the GPU tests with OpenGL (Linux)
         if: env.RUN == 'true' && inputs.platform == 'Linux'
-        working-directory: build/code_compiler
+        working-directory: build/code/compiler
         env:
           XDG_RUNTIME_DIR: /tmp/xdg
           BLITZLLVM_RENDERER: opengl
@@ -184,7 +184,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 -L "gpu|suite" -E "$EXCLUDE" -FS "^suite-" --output-junit "$RUNNER_TEMP/junit-opengl.xml" "${SELECTED[@]}"
       - name: Run the tests (Windows)
         if: env.RUN == 'true' && inputs.platform == 'Windows'
-        working-directory: build/code_compiler
+        working-directory: build/code/compiler
         env:
           # Vulkan, so that a driver that does not load ends the tests with an error instead of them drawing with Direct3D 11 (WARP).
           BLITZLLVM_RENDERER: vulkan
@@ -195,7 +195,7 @@ jobs:
           ctest -C Release -j"$(nproc)" --output-on-failure --timeout 600 --output-junit "$RUNNER_TEMP/junit.xml" "${LE[@]}" "${SELECTED[@]}"
       - name: Run the tests (macOS)
         if: env.RUN == 'true' && inputs.platform == 'macOS'
-        working-directory: build/code_compiler
+        working-directory: build/code/compiler
         run: |
           PREFIX="$(brew --prefix molten-vk)"
           export SDL_VULKAN_LIBRARY="$PREFIX/lib/libMoltenVK.dylib" VK_ICD_FILENAMES="$PREFIX/etc/vulkan/icd.d/MoltenVK_icd.json"
@@ -248,7 +248,7 @@ jobs:
         if: failure() && env.RUN == 'true'
         run: |
           # Tarred because upload-artifact rejects file names with characters such as '*' (cli/shell_quoting/star*).
-          existing=(); for p in build/code_compiler/Testing/Temporary/LastTest.log build/code_compiler/gui build/code_compiler/cli build/code_compiler/audio; do [ -e "$p" ] && existing+=("$p"); done
+          existing=(); for p in build/code/compiler/Testing/Temporary/LastTest.log build/code/compiler/gui build/code/compiler/cli build/code/compiler/audio; do [ -e "$p" ] && existing+=("$p"); done
           [ ${#existing[@]} -gt 0 ] && tar -czf "$RUNNER_TEMP/test-output.tar.gz" "${existing[@]}" || true
       - name: Upload what the tests wrote
         if: failure() && env.RUN == 'true'

@@ -4,7 +4,7 @@
 ;#pragma modern no-sane-evaluation-order no-forbid-short-type-names no-forbid-type-suffixes no-typed-handles no-lock-blocks
 ; Movers (ellipsoids and spheres) that fall onto and slide over meshes with many triangles: a hilly field and a few large spheres,
 ; with every response. Every frame the positions are written to a text file (in units of 0.0001), so that two compilers or two collision
-; backends (BLITZLLVM_TEST_COLLISION_BACKEND=legacy|jolt, with build/code_compiler/test/blitzcc) can be compared line by line, and the time of UpdateWorld is written last. Works with the
+; backends (BLITZLLVM_TEST_COLLISION_BACKEND=legacy|jolt, with build/code/compiler/test/blitzcc) can be compared line by line, and the time of UpdateWorld is written last. Works with the
 ; original Blitz3D compiler and BlitzLLVM.
 ;
 ; Environment variables:

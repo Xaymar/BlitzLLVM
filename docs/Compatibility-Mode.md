@@ -84,7 +84,7 @@ win = CreateWindow("x", 0, 0, 100, 100) ; Error: CreateWindow is a BlitzPlus com
 The check is generated, not kept by hand. `tools/suite_functions.py` already knows, from the sources of both originals
 in `third_party/`, which original registers which command (`originals()`), which original commands we gave more
 parameters (`EXTENDED`), and which commands are ours (`EXTENSIONS`, 393 today). A new subcommand writes that as a table
-for the compiler, `code_compiler/source/builtin_origins.inc`: per command, whether Blitz3D has it, whether BlitzPlus
+for the compiler, `code/compiler/source/builtin_origins.inc`: per command, whether Blitz3D has it, whether BlitzPlus
 has it, and for an extended command how many parameters the original takes. The file is committed, because the build
 doesn't check out the originals, and `suite_functions.py check` fails in CI when it is out of date.
 
@@ -121,9 +121,9 @@ Errors in the parser and the type checker, each at the place it is used:
 
 Flags and modes the original didn't know are treated like `blitz-recompiler` treats them (Xaymar, 4 Dec 2026): only
 what the original knew is passed on. The recompiler has that as a table today (`limits` in
-`code_recompiler/source/lift.cpp`: texture flags masked to `0x3FF`, `EntityFX` and `BrushFX` to `0x3F`, `TextureBlend`
+`code/recompiler/source/lift.cpp`: texture flags masked to `0x3FF`, `EntityFX` and `BrushFX` to `0x3F`, `TextureBlend`
 below 6, `CameraFogMode` 1 only, `CameraProjMode` below 3, `CameraClsMode` 0 or 1). It moves to a place both share
-(`code_tools`), and the compiler masks those arguments of the calls in the same way in compatibility mode. One table
+(`code/tools`), and the compiler masks those arguments of the calls in the same way in compatibility mode. One table
 means the recompiler and this mode can't drift apart.
 
 ### File names

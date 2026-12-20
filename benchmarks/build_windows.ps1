@@ -22,7 +22,7 @@ $ErrorActionPreference = "Continue"
 # The dav1d fix below is undone first, so that the submodule update can check out another dav1d.
 if (Test-Path "third_party/SDL_image/external/dav1d/.git") { git -C third_party/SDL_image/external/dav1d checkout -- include/compat/msvc/stdatomic.h 2>&1 | Out-Null }
 git submodule update --init --jobs 8 $present 2>&1 | Out-Null
-# The codecs of SDL_image are fetched by the configure step (code_runtime/dependencies.cmake), after the fix below would run: dav1d is
+# The codecs of SDL_image are fetched by the configure step (code/runtime/dependencies.cmake), after the fix below would run: dav1d is
 # checked out here already, at the commit this SDL_image wants.
 if (Test-Path "third_party/SDL_image/.gitmodules") {
     if (Select-String -Path "third_party/SDL_image/.gitmodules" -Pattern "external/dav1d" -SimpleMatch -Quiet) {

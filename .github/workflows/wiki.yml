@@ -21,7 +21,7 @@ on:
       - 'tools/wiki/**'
       - 'docs/wiki/**'
       - 'tools/suite_functions.py'
-      - 'code_compiler/source/builtins.inc'
+      - 'code/compiler/source/builtins.inc'
       - 'third_party/blitz3d'
       - 'third_party/blitzplus_msvc2017'
       - '.github/workflows/wiki.yml'
