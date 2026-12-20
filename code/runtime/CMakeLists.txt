@@ -157,6 +157,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics/fonts.cpp"
 	"source/scene/render/internal.hpp"
 	"source/scene/render/surface_gpu.cpp"
+	"source/scene/render/pipelines_3d.cpp"
 	"source/scene/render/render_world.cpp"
 	"source/graphics/info.cpp"
 	"source/graphics/oit.cpp"
