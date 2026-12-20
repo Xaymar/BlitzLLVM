@@ -53,37 +53,61 @@ namespace {
 		return (got > 20) && (at < got) && (data[at] == '{');
 	}
 
-	// Whether the bytes start like a model that is parsed on another thread: .b3d, .3ds, .x, glTF, FBX and .obj (which goes by its name), which
-	// are the ones that need nothing from the program's thread. Anything else (what is no model at all) is handled before LoadMesh returns.
+	// How the bytes of each model format are recognized, and the reader that takes them. .obj files have nothing at their start that says
+	// what they are, so they go by the name. The first format that recognizes the bytes reads them; a new format adds a line here.
+	struct model_format {
+		bool (*recognize)(const char* path, const uint8_t* data, size_t size);
+		bool (*read)(const char* path, const uint8_t* data, size_t size, model& m);
+		bool threaded; // Parsed on a loader thread: it needs nothing from the program's thread.
+	};
+
+	const model_format model_formats[] = {
+		{ [](const char*, const uint8_t* data, size_t size) { return (size > 12) && !memcmp(data, "BB3D", 4); },
+		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_b3d(data, size, m); }, true },
+		{ [](const char*, const uint8_t* data, size_t size) { return (size > 6) && (data[0] == 0x4D) && (data[1] == 0x4D); },
+		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_3ds(data, size, m); }, true },
+		{ [](const char*, const uint8_t* data, size_t size) { return (size > 16) && !memcmp(data, "xof ", 4); },
+		  [](const char*, const uint8_t* data, size_t size, model& m) {
+			  matrix3x3 matrix;
+			  bool      turned;
+			  {
+				  std::lock_guard<std::mutex> guard(x_matrix_lock);
+				  turned = x_matrix_set;
+				  matrix = x_matrix;
+			  }
+			  return read_x(data, size, m, turned ? &matrix : nullptr);
+		  },
+		  true },
+		{ [](const char*, const uint8_t* data, size_t size) { return looks_like_gltf(data, size); }, read_gltf, true },
+		{ [](const char*, const uint8_t* data, size_t size) { return looks_like_fbx(data, size); },
+		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_fbx(data, size, m); }, true },
+		{ [](const char* path, const uint8_t*, size_t) { return is_obj(path); }, read_obj, true },
+	};
+
+	// The format of the bytes of a model, or null if none of them recognizes the bytes.
+	const model_format* model_format_of(const char* path, const uint8_t* data, size_t got)
+	{
+		for (const model_format& format : model_formats) {
+			if (format.recognize(path, data, got)) {
+				return &format;
+			}
+		}
+		return nullptr;
+	}
+
+	// Whether the bytes start like a model that is parsed on another thread. Anything else (what is no model at all) is handled before
+	// LoadMesh returns.
 	bool model_recognized(const char* path, const uint8_t* data, size_t got)
 	{
-		return ((got > 12) && !memcmp(data, "BB3D", 4)) || ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) || ((got > 16) && !memcmp(data, "xof ", 4)) || looks_like_gltf(data, got) || looks_like_fbx(data, got) || is_obj(path);
+		const model_format* format = model_format_of(path, data, got);
+		return format && format->threaded;
 	}
 
 	// Parses the bytes of a model. Only reads its input and fills m, so it can run on a loader thread.
 	bool parse_model(const char* path, const uint8_t* data, size_t got, model& m)
 	{
-		bool ok = false;
-		if ((got > 12) && !memcmp(data, "BB3D", 4)) {
-			ok = read_b3d(data, got, m);
-		} else if ((got > 6) && (data[0] == 0x4D) && (data[1] == 0x4D)) {
-			ok = read_3ds(data, got, m);
-		} else if ((got > 16) && !memcmp(data, "xof ", 4)) {
-			matrix3x3 matrix;
-			bool  turned;
-			{
-				std::lock_guard<std::mutex> guard(x_matrix_lock);
-				turned = x_matrix_set;
-				matrix = x_matrix;
-			}
-			ok = read_x(data, got, m, turned ? &matrix : nullptr);
-		} else if (looks_like_gltf(data, got)) {
-			ok = read_gltf(path, data, got, m);
-		} else if (looks_like_fbx(data, got)) {
-			ok = read_fbx(data, got, m);
-		} else if (is_obj(path)) {
-			ok = read_obj(path, data, got, m);
-		}
+		const model_format* format = model_format_of(path, data, got);
+		bool                ok     = format && format->read(path, data, got, m);
 
 		// Textures are found next to the model.
 		const char* slash = strrchr(path, '/');
