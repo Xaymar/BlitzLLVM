@@ -16,6 +16,9 @@
 #include "scene/render/internal.hpp"
 #include <algorithm>
 #include <vector>
+#include <bit>
+#include <unordered_map>
+#include <utility>
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;

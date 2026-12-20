@@ -15,6 +15,7 @@
 
 #include "scene/render/internal.hpp"
 #include "core/environment.h"
+#include <algorithm>
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;

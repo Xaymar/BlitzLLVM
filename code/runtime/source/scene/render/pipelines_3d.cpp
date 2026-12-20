@@ -19,6 +19,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <utility>
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;

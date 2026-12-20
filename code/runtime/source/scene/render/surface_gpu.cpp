@@ -18,6 +18,9 @@
 #include "core/parallel.hpp"
 #include <mutex>
 #include <vector>
+#include <algorithm>
+#include <unordered_map>
+#include <utility>
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;

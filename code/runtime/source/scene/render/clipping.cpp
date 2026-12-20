@@ -14,6 +14,9 @@
 // the rasterizer never gets corners that are far outside of the picture.
 
 #include "scene/render/internal.hpp"
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
