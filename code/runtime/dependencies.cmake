@@ -360,7 +360,7 @@ endif()
 
 # FFmpeg plays the movies (OpenMovie and the other movie commands). It is built as shared libraries and with the LGPL parts only
 # (no --enable-gpl and no --enable-nonfree), so the library that programs load can be replaced by the user, which is what the LGPL asks
-# of programs that use it. The runtime does not link to them: it loads them when a movie is opened (see movie.cpp), so programs
+# of programs that use it. The runtime does not link to them: it loads them when a movie is opened (see audio/movie.cpp), so programs
 # that don't play movies don't need them, and a program whose libraries are missing just gets 0 from OpenMovie. Only the demuxers and
 # decoders listed here are built, and for size (--enable-small), which keeps the libraries at about 6 MiB.
 #
@@ -976,7 +976,7 @@ endif()
 
 # Movies with Opus sound are decoded with the libopus that SDL_mixer built, whose headers it does not install. They are copied next to
 # the other includes of SDL_mixer (which a restored dependency cache keeps), fetching the submodule first if the clone doesn't have it.
-# The runtime only has the headers: it loads the library when a movie has Opus sound (see movie.cpp), the one next to the program or the
+# The runtime only has the headers: it loads the library when a movie has Opus sound (see audio/movie.cpp), the one next to the program or the
 # system's with BLITZ_SYSTEM_AUDIO_CODECS.
 set(_OPUS_HEADERS "${SDL3_mixer_INSTALL_PATH}/include/opus")
 if(_SYSTEM_AUDIO_CODECS OR _SYSTEM_SDL3_MIXER)

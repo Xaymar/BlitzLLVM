@@ -30,7 +30,7 @@
 #include "core/mapped_file.h"
 #include "core/handle_check.h"
 #include "core/environment.h"
-#include "sound_effects.h"
+#include "audio/effects.h"
 
 extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 extern void* bb_malloc_or_fail(size_t size);
@@ -1686,7 +1686,7 @@ void bb_music_bus(int32_t bus)
 ////////////////////////////////////////////////////////////////////////////////
 // Effects
 ////////////////////////////////////////////////////////////////////////////////
-// An effect sits in the chain of a bus and runs on everything the bus mixes (sound_effects.c). Its parameters are numbered constants
+// An effect sits in the chain of a bus and runs on everything the bus mixes (audio/effects.c). Its parameters are numbered constants
 // (BB_EFFECTPARAM_* in audio.bb), shared by all types, and each type takes only its own.
 
 static int32_t bb_effect_slot(int32_t handle)
@@ -2428,7 +2428,7 @@ void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int3
 ////////////////////////////////////////////////////////////////////////////////
 // The sound of movies
 ////////////////////////////////////////////////////////////////////////////////
-// A movie queues its sound on an audio stream (movie.cpp), which a channel of the mixer plays. So its sound goes through the buses like
+// A movie queues its sound on an audio stream (audio/movie.cpp), which a channel of the mixer plays. So its sound goes through the buses like
 // every other channel, and can come from an entity in the world. The movie plays, pauses and stops it.
 
 int32_t bb_movie_channel_open(SDL_AudioStream* stream)

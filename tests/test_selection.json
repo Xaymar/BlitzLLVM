@@ -105,10 +105,10 @@
 		{"match": "^(code/recompiler/|tests/recompiler/|code/runtime/source/recompiler/)", "areas": "recompiler"},
 		{"match": "^code/compiler/userlibs/", "areas": "cli"},
 
-		{"match": "^code/runtime/source/sound(_effects)?\\.[ch]$", "areas": "audio"},
+		{"match": "^code/runtime/source/audio/(sound|effects)\\.[ch]$", "areas": "audio"},
 		{"match": "^code/runtime/source/network/", "areas": "network"},
 		{"match": "^code/runtime/source/files/|^code/runtime/source/banks\\.c$", "areas": "files"},
-		{"match": "^code/runtime/source/movie\\.cpp$", "areas": "movies"},
+		{"match": "^code/runtime/source/audio/movie\\.cpp$", "areas": "movies"},
 		{"match": "^code/runtime/source/gui/", "areas": "gui"},
 		{"match": "^code/runtime/source/(models|collision|scene)/|^code/runtime/source/graphics_scene3d\\.(cpp|hpp)$", "areas": "3d"},
 		{"match": "^code/runtime/source/input/|^code/runtime/source/system/clipboard\\.cpp$", "areas": ["graphics", "gui"]},
