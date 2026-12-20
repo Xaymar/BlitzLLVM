@@ -155,7 +155,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/codecs/dds_write.cpp"
 	"source/graphics/textures.cpp"
 	"source/graphics/fonts.cpp"
-	"source/graphics/scene3d.cpp"
+	"source/scene/render/render_world.cpp"
 	"source/graphics/info.cpp"
 	"source/graphics/oit.cpp"
 	"source/graphics/pose.cpp"
