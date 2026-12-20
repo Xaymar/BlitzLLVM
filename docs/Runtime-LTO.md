@@ -95,7 +95,7 @@ Which runtime a build uses, from best to plainest:
 | Mode | When | What is linked |
 | --- | --- | --- |
 | `cached` | Default for optimized builds when the sources, headers and a clang with lld are there | Whole runtime from the cache, ThinLTO |
-| `inline` | The cache can't be made (no C++ headers for the target, MSVC target, read-only cache, a failed prepare) | Today's path: `runtime/inline/*.c` with the program, rest prebuilt |
+| `inline` | The cache can't be made (no C++ headers for the target, MSVC target, read-only cache, a failed prepare) | Today's path: the C sources of `runtime/inline/sources.txt` with the program, rest prebuilt |
 | `off` | `-d`, `-O0`, `--runtime-lto off` (and `--no-runtime-inline`, kept as its alias) | Prebuilt libraries only, the fastest build |
 
 A failure falls back one row with a warning, like the inline build does today, so a broken cache never breaks a build.

@@ -465,11 +465,14 @@ jobs:
           sysroot="$PWD/dist/lib/blitzllvm/mingw"
           resource="$(echo "$sysroot"/lib/clang/*)"
           test -d "$resource" || { echo "The package has no compiler headers in $sysroot/lib/clang"; exit 1; }
+          inline=dist/lib/blitzllvm/runtime/inline
+          test -s "$inline/sources.txt" || { echo "The package has no list of inline sources in $inline/sources.txt"; exit 1; }
           for target in x86_64-w64-mingw32 aarch64-w64-mingw32; do
-            for source in dist/lib/blitzllvm/runtime/inline/*.c; do
-              clang --target="$target" --sysroot="$sysroot" -resource-dir="$resource" -nostdinc++ -fsyntax-only -Idist/lib/blitzllvm/runtime/inline "$source" \
+            while IFS= read -r source; do
+              [ -n "$source" ] || continue
+              clang --target="$target" --sysroot="$sysroot" -resource-dir="$resource" -nostdinc++ -fsyntax-only -I"$inline" "$inline/$source" \
                 || { echo "$source does not compile against the sysroot of the package for $target"; exit 1; }
-            done
+            done < "$inline/sources.txt"
           done
       - name: Zip (Windows)
         if: matrix.package == 'windows'
