@@ -7,8 +7,8 @@
   suite_functions.py list [file]  Writes the list of functions to the file, or prints it without one.
   suite_functions.py pending      Writes a placeholder test for every function that is not implemented yet.
   suite_functions.py check        Fails if a function has no test, or a placeholder test is for something that exists now,
-                                  or if code/compiler/source/builtin_origins.inc is out of date.
-  suite_functions.py origins      Writes code/compiler/source/builtin_origins.inc, which original has which command, for
+                                  or if code/frontend/source/builtin_origins.inc is out of date.
+  suite_functions.py origins      Writes code/frontend/source/builtin_origins.inc, which original has which command, for
                                   compatibility mode (docs/Compatibility-Mode.md).
 
 The list is not kept in the repository: it is made each time from the original sources in /third_party (the submodules
@@ -19,7 +19,7 @@ The names of the parameters of a function that builtins.inc has come from builti
 The list has one function per line: name, module, state (done or pending) and the signature, written like the
 declaration of a function in BlitzLLVM:  Name:Result(parameter:Type, Out parameter:Type = default). A command without a
 result has no ':Result', Out marks a parameter the command writes to and InOut one it reads and writes. The signatures
-of the originals are converted from the type characters they are registered with (% # $). A function is done once it is in code/compiler/source/builtins.inc, or the compiler handles it.
+of the originals are converted from the type characters they are registered with (% # $). A function is done once it is in code/frontend/source/builtins.inc, or the compiler handles it.
 Done functions have to be named by at least one test in tests/suite. Pending functions have a file of their own in
 tests/suite/pending, which is expected to fail to compile until the function exists.
 """
@@ -694,7 +694,7 @@ SYMBOL = re.compile(r'(?:rtSym|sym)\(\s*"((?:[^"\\]|\\.)+)"')
 NAME = re.compile(r"^[%#$]?([A-Za-z_][A-Za-z0-9_]*)")
 
 
-ORIGINS = os.path.join(ROOT, "code/compiler", "source", "builtin_origins.inc")
+ORIGINS = os.path.join(ROOT, "code/frontend", "source", "builtin_origins.inc")
 
 
 def registered(source):
@@ -804,10 +804,10 @@ def with_names(signature, names):
 def compiler_words():
     """Every word that the compiler sources have in quotes, which is where it handles the functions of BY_COMPILER."""
     words = set()
-    directory = os.path.join(ROOT, "code/compiler", "source")
-    for name in os.listdir(directory):
-        if name.endswith((".cpp", ".hpp")):
-            words |= set(re.findall(r'"([a-z0-9_]+)"', open(os.path.join(directory, name), errors="replace").read().lower()))
+    for directory in (os.path.join(ROOT, "code/frontend", "source"), os.path.join(ROOT, "code/compiler", "source")):
+        for name in os.listdir(directory):
+            if name.endswith((".cpp", ".hpp")):
+                words |= set(re.findall(r'"([a-z0-9_]+)"', open(os.path.join(directory, name), errors="replace").read().lower()))
     return words
 
 

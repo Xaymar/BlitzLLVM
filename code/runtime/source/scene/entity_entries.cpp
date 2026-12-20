@@ -4,7 +4,7 @@
 // The entry points for typed entity handles (modern) of the entity commands that are not written with BB_ENTITY_COMMAND: each takes
 // the handles themselves, gives the command the numbers its entities have (bb_entity_need reads them from the entity, a runtime
 // error for Null or a freed one) and gives back a handle for an entity it gives. Made by tools/entity_entries.py from
-// code/compiler/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
+// code/frontend/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
 #include <stdint.h>
 #include "core/handles.h"
 

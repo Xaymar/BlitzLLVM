@@ -185,6 +185,10 @@ code/blitz_include/            the shipped .bb include files, which blitz-lsp in
 `driver/` is also where the runtime cache of the ThinLTO design goes (`runtime_cache.cpp`), instead of growing
 `main.cpp` further.
 
+Changed 9 Dec 2026 (Xaymar): `code/compiler` holds only blitzcc, so the frontend and the code generator (the `blitzfront`
+library that blitz-tidy, blitz-lsp and blitz-recompiler link too) moved to `code/frontend/source`, `builtins.inc` with
+them. Its `frontend/` and `codegen/` folders are made there; `code/compiler/source` keeps the driver.
+
 ### The tools and the rest
 
 * `code/tools` becomes the one shared library for all executables, and gets the copied helpers (`executable_path`,
