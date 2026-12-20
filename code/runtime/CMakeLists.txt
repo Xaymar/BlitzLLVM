@@ -144,6 +144,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/graphics/coverage.cpp"
 	"source/graphics/draw2d.cpp"
 	"source/codecs/dds_read.cpp"
+	"source/codecs/libraries.cpp"
 	"source/codecs/png16.cpp"
 	"source/graphics/images.cpp"
 	"source/graphics/pixels.cpp"
