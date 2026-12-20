@@ -14,7 +14,7 @@ CFG = sel.load_config()
 
 
 def suite_names():
-    """The ctest names of the suite, named the way code/compiler/CMakeLists.txt does it."""
+    """The ctest names of the suite, named the way tests/tests.cmake does it."""
     names = ["suite-coverage", "lex-test", "tools-library"]
     for path in glob.glob(os.path.join(ROOT, "tests", "suite", "**", "*.bb"), recursive=True):
         rel = os.path.relpath(path, os.path.join(ROOT, "tests", "suite")).replace(os.sep, "/")
@@ -54,7 +54,7 @@ class Selection(unittest.TestCase):
     def test_shared_files_run_everything(self):
         for f in ("code/compiler/source/parser.cpp", "code/runtime/source/runtime.c", "code/runtime/source/graphics_internal.hpp", "CMakeLists.txt",
                   "cmake/foo.cmake", "third_party/SDL", ".github/workflows/build.yml", "tests/test_selection.json", ".github/scripts/test-select.py",
-                  "code/runtime/CMakeLists.txt", "code/compiler/CMakeLists.txt"):
+                  "code/runtime/CMakeLists.txt", "code/compiler/CMakeLists.txt", "tests/tests.cmake"):
             self.assertEqual(run(f)[0]["mode"], "all", f)
 
     def test_empty_change_and_force_run_everything(self):
