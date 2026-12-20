@@ -78,6 +78,7 @@
 		{"match": "^\\.github/scripts/(check-licenses\\.sh|promote\\.py|release\\.py)$", "areas": "none"},
 		{"match": "^\\.github/scripts/test-", "areas": "all", "note": "The test selection and the test comment"},
 		{"match": "^tests/test_selection\\.json$", "areas": "all"},
+		{"match": "^tests/tests\\.cmake$", "areas": "all", "note": "Registers every test"},
 		{"match": "^tests/ci/", "areas": "all"},
 		{"match": "^(tests/original_(run_)?known_failures\\.txt|tools/original_programs\\.py)$", "areas": "original"},
 		{"match": "^samples/.*\\.bb$", "areas": "samples"},
