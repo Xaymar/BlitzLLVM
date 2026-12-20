@@ -530,7 +530,7 @@ namespace bb {
 		bool   smooth = true;
 	};
 
-	struct model_load; // A model that is still being parsed on a loader thread, see models/b3d.cpp.
+	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
 
 	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
 	// (a scene has one or two cameras, and thousands of other entities).
@@ -761,7 +761,7 @@ namespace bb {
 		}
 		return e;
 	}
-	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/b3d.cpp). */
+	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/load.cpp). */
 	void         resolve_model(int handle, entity& e);
 	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (scene/animation.cpp). */
 	void         pose_link_sync(int handle, entity& e);
