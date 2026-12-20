@@ -102,4 +102,19 @@ namespace bb::gfx {
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
 	uint32_t parameter_block_of(int32_t shader, int32_t values);
 	uint32_t layer_group_of(int const* handles, uint32_t count);
+
+	// Ordering the draws of a pass and making instances of them (scene/render/sorting.cpp).
+	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
+	void sort_items(bb::buffer<draw_item>& items, bool by_order);
+	// Whether the screen areas of see-through draws are worth finding: not when the last frame had them in long runs already.
+	extern bool blended_bounds_wanted;
+	// What is see-through has to be drawn from far to near where it overlaps, but two draws that can not be in the same place
+	// of the screen give the same picture in either order. So each draw goes to the first layer after the draws it can overlap
+	// that are not of its state, and the layers are drawn one after the other with the draws of one state next to each other,
+	// which makes them instances of one call. Draws that can overlap stay in their order, so the picture does not change.
+	void group_blended(uint32_t first, uint32_t last);
+	// Draws with stencil depend on the order they are drawn in (one marks the stencil, the next tests it), and so do draws with another depth
+	// test than the usual one (SetEntityDepthTest: equal, greater, always ...), so they stay where they were, and only the runs of draws
+	// between them are grouped.
+	void group_draws(uint32_t first, uint32_t last);
 } // namespace bb::gfx
