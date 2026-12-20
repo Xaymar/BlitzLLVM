@@ -15,9 +15,9 @@
 // the time: the graphics drivers are the GPUs, and the modes are the ones of the display.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
-#include "environment.h"
+#include "core/memory.h"
+#include "core/internal.h"
+#include "core/environment.h"
 
 #include <algorithm>
 

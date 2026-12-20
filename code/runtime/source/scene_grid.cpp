@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 #include "scene.hpp"
-#include "environment.h"
+#include "core/environment.h"
 
 extern "C" __attribute__((noreturn, cold)) void    bb_runtime_error(const char* text);
 extern "C" int32_t bb_is_debug(void);

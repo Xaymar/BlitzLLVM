@@ -8,10 +8,10 @@
 
 #include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
-#include "memory.h"
+#include "core/memory.h"
 #include <string>
 #include <vector>
-#include "runtime_internal.h"
+#include "core/internal.h"
 
 extern "C" {
 int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max);

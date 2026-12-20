@@ -26,7 +26,7 @@
 // (ensure_color_image).
 
 #include "graphics_internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include <algorithm>
 #include <vector>
 

@@ -15,8 +15,8 @@
 // a program first asks for one are the ones it has, in the order they are found.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 using namespace bb::gfx;
 

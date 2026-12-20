@@ -14,9 +14,9 @@
 // What models/b3d.cpp, models/3ds.cpp, models/x.cpp and models/gltf.cpp share: a model that was read from a file, as a tree of nodes with meshes, brushes and keys.
 // The loaders of each file type fill it, and models/b3d.cpp builds the entities of it.
 #pragma once
-#include "math_vector.hpp"
+#include "math/vector.hpp"
 #include "animation_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 namespace bb::models {
 	using blitzllvm::vector2;

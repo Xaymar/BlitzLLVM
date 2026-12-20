@@ -14,10 +14,10 @@
 // Images: loading, frames, handles and drawing them.
 
 #include <string>
-#include "memory.h"
+#include "core/memory.h"
 
 #include "graphics_internal.hpp"
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "codecs/save.hpp"
 #include "files/path.h"
 

@@ -15,11 +15,11 @@
 
 #include "models/internal.hpp"
 #include "offscreen_hold.hpp"
-#include "memory.h"
-#include "load_pool.hpp"
+#include "core/memory.h"
+#include "core/load_pool.hpp"
 #include "files/path.h"
-#include "system_names.h"
-#include "mapped_file.h"
+#include "system/names.h"
+#include "core/mapped_file.h"
 #include "models/gltf.hpp"
 #include "blend_shapes.hpp"
 #include <algorithm>
@@ -177,7 +177,7 @@ namespace {
 	matrix3x3  x_matrix;
 	bool       x_matrix_set = false;
 
-	// The bytes of a file, mapped where it can be (see mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
+	// The bytes of a file, mapped where it can be (see core/mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
 	// such file.
 	bool read_file_bytes(const char* path, bb_mapped_file& file)
 	{

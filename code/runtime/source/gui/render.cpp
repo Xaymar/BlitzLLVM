@@ -6,12 +6,12 @@
 // Drawing the gadgets. Everything is drawn with the functions that programs use for 2D, to the back buffer of the
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
-#include "environment.h"
+#include "core/environment.h"
 #include "graphics_internal.hpp"
 #include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
-#include "math_int_vector.hpp"
-#include "memory.h"
+#include "math/int_vector.hpp"
+#include "core/memory.h"
 
 extern "C" {
 void    bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep);

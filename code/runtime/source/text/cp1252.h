@@ -50,7 +50,7 @@ char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 // 932 in Japan), as the original passed them to the ANSI functions of Windows. Where the system is set to UTF-8 for those,
 // Windows-1252.
 //
-// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system_names.h), so
+// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system/names.h), so
 // every character works whatever the code page of the process is. A character that the code page of the program can't spell
 // (compatibility mode) becomes '?'.
 char* bb_program_to_system(const char* text, size_t length);
@@ -80,7 +80,7 @@ size_t bb_utf8_encode(uint32_t codepoint, char* out);
 // BLITZLLVM_COMPATIBILITY) it is Windows-1252, one byte for each character, like in the original. These convert it to and
 // from UTF-8 for the system (window titles, the clipboard, the console, message boxes), give its characters as code points
 // (and back), and find the glyph of a character in the fonts, which have the 256 characters of Windows-1252.
-// bb_text_compatibility says which: 1 in compatibility mode. It is defined in runtime_system.c, which blitzcc builds with the
+// bb_text_compatibility says which: 1 in compatibility mode. It is defined in core/runtime_system.c, which blitzcc builds with the
 // program (BLITZLLVM_COMPATIBILITY reaches it in every runtime mode), so the parts of the runtime that come from its library
 // ask it at run time instead of checking the define themselves.
 int      bb_text_compatibility(void);

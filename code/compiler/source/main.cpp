@@ -1538,9 +1538,23 @@ static int compiler_main(int argc, char** argv)
 		}
 		std::vector<std::string> inline_sources;
 		if ((result.code != 0) && (mode == "inline") && std::filesystem::is_directory(runtime_dir / "inline")) {
-			for (auto const& entry : std::filesystem::directory_iterator(runtime_dir / "inline")) {
-				if (entry.path().extension() == ".c") {
-					inline_sources.push_back(entry.path().generic_string());
+			// The C sources are named by sources.txt, by their path in the folder (core/runtime.c), so that a file of an older layout
+			// that is still there is left out. Without it, every C source in the folder and its subfolders.
+			std::ifstream listed(runtime_dir / "inline" / "sources.txt");
+			if (listed) {
+				for (std::string line; std::getline(listed, line);) {
+					while (!line.empty() && ((line.back() == '\r') || (line.back() == ' '))) {
+						line.pop_back();
+					}
+					if (!line.empty()) {
+						inline_sources.push_back((runtime_dir / "inline" / line).generic_string());
+					}
+				}
+			} else {
+				for (auto const& entry : std::filesystem::recursive_directory_iterator(runtime_dir / "inline")) {
+					if (entry.is_regular_file() && (entry.path().extension() == ".c")) {
+						inline_sources.push_back(entry.path().generic_string());
+					}
 				}
 			}
 			std::sort(inline_sources.begin(), inline_sources.end());
@@ -1614,7 +1628,7 @@ static int compiler_main(int argc, char** argv)
 		// ones that a program may need are copied from the runtime directory next to it: the libraries of FFmpeg when it opens movies (see
 		// movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
 		// Opus libraries (loaded by SDL_mixer for .opus files, and by movie.cpp) when it loads sounds or opens movies, and zlib-ng, liblz4, zstd and brotli (loaded
-		// by banks_compress.cpp) when it compresses or decompresses banks.
+		// by core/banks_compress.cpp) when it compresses or decompresses banks.
 		if (std::filesystem::is_directory(lib_dir)) {
 			enum class family { ffmpeg, image, audio, physics, vulkan, shaders, compression };
 			auto copy_shared = [&](family wanted, const char* what) {

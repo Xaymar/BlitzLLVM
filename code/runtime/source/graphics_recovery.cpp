@@ -29,8 +29,8 @@
 //   calls of the program before the next one run on a device that is lost.
 
 #include "graphics_internal.hpp"
-#include "environment.h"
-#include "memory.h"
+#include "core/environment.h"
+#include "core/memory.h"
 #include "codecs/save.hpp"
 #include <chrono>
 

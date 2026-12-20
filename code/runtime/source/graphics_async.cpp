@@ -14,12 +14,12 @@
 // Loading pictures on other threads: LoadTexture and LoadImage read the file right away, and the decoding goes to a few
 // worker threads. Whatever needs the picture waits for it, see texture_of and image_of.
 
-#include "affinity.h"
+#include "core/affinity.h"
 #include "graphics_internal.hpp"
-#include "handle_check.h"
-#include "environment.h"
-#include "mpmc_queue.hpp"
-#include "wait_address.hpp"
+#include "core/handle_check.h"
+#include "core/environment.h"
+#include "core/mpmc_queue.hpp"
+#include "core/wait_address.hpp"
 
 namespace bb::gfx {
 

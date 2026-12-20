@@ -16,14 +16,14 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
-#include "environment.h"
-#include "memory.h"
+#include "core/environment.h"
+#include "core/memory.h"
 #include <vector>
 
 #include "graphics_internal.hpp"
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "files/path.h"
-#include "runtime_internal.h"
+#include "core/internal.h"
 #include "text/cp1252.h"
 
 using namespace bb::gfx;

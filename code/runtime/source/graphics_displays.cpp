@@ -16,13 +16,13 @@
 // 0 or an empty text instead of stopping the program, because displays can be unplugged while a program runs.
 
 #include "graphics_internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <algorithm>
 #include <string>
 #include <vector>
-#include "runtime_internal.h"
-#include "environment.h"
+#include "core/internal.h"
+#include "core/environment.h"
 
 using namespace bb::gfx;
 

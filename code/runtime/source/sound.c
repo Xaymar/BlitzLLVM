@@ -17,7 +17,7 @@
 // Without a sound device (or with BLITZLLVM_HEADLESS set) all of this still works, it just stays silent.
 
 #include <math.h>
-#include "memory.h"
+#include "core/memory.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,9 +27,9 @@
 #include <SDL3_mixer/SDL_mixer.h>
 
 #include "files/path.h"
-#include "mapped_file.h"
-#include "handle_check.h"
-#include "environment.h"
+#include "core/mapped_file.h"
+#include "core/handle_check.h"
+#include "core/environment.h"
 #include "sound_effects.h"
 
 extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -385,7 +385,7 @@ static void bb_channel_release(int32_t slot)
 // has its name in a header of its own (MIX_PROP_AUDIO_LOAD_PATH_STRING in SDL_mixer_internal.h).
 #define BB_MIX_LOAD_PATH "SDL_mixer.audio.load.path"
 
-// MIX_LoadAudio, but the decoder reads the file where it is mapped (see mapped_file.h) instead of through buffered reads. SDL_mixer
+// MIX_LoadAudio, but the decoder reads the file where it is mapped (see core/mapped_file.h) instead of through buffered reads. SDL_mixer
 // keeps a copy of what it needs (the decoded samples, or the file), so the mapping is closed again right after.
 static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path)
 {

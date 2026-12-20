@@ -8,10 +8,10 @@
 // A window in another window is drawn inside of that one, in the order that they were last activated in: the one that was
 // activated last is on top.
 
-#include "environment.h"
+#include "core/environment.h"
 #include "gui/internal.hpp"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 namespace bb::gui {
 	static thread_local int active = 0;

@@ -17,8 +17,8 @@ __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long,
 #endif
 
 #include "recompiler/blitz32.h"
-#include "memory.h"
-#include "runtime_internal.h"
+#include "core/memory.h"
+#include "core/internal.h"
 
 const char* bb_str_from_i64(int64_t v);
 const char* bb_str_from_f64(double v);

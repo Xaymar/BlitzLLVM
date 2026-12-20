@@ -23,7 +23,7 @@
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
 #include "models/internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 using namespace bb;
 using namespace bb::anim;

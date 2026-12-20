@@ -74,16 +74,27 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
 set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
-set(BLITZRT_INLINE_FILES "${_RT}/runtime.c" "${_RT}/runtime_objects.c" "${_RT}/runtime_strings.c" "${_RT}/runtime_system.c" "${_RT}/banks.c"
-	"${_RT}/runtime_internal.h" "${_RT}/handle_check.h" "${_RT}/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/memory.h" "${_RT}/environment.h" "${_RT}/affinity.h"
-	"${_RT}/text/cp1252.h" "${_RT}/system_names.h" "${_RT}/kernels/kernels.h")
+set(BLITZRT_INLINE_FILES "${_RT}/core/runtime.c" "${_RT}/core/objects.c" "${_RT}/core/strings.c" "${_RT}/core/runtime_system.c" "${_RT}/core/banks.c"
+	"${_RT}/core/internal.h" "${_RT}/core/handle_check.h" "${_RT}/core/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/core/memory.h" "${_RT}/core/environment.h" "${_RT}/core/affinity.h"
+	"${_RT}/text/cp1252.h" "${_RT}/system/names.h" "${_RT}/kernels/kernels.h")
 # They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.h).
+# sources.txt next to them names the C sources that blitzcc compiles, so that a file left behind by an older layout (an install over
+# an older one, or a build folder of before the move) is not compiled too.
+set(_INLINE_SOURCES "")
+foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
+	if(_FILE MATCHES "\\.c$")
+		file(RELATIVE_PATH _PATH "${_RT}" "${_FILE}")
+		string(APPEND _INLINE_SOURCES "${_PATH}\n")
+	endif()
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/inline_sources.txt" "${_INLINE_SOURCES}")
 function(blitzrt_install_inline DESTINATION)
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
 		file(RELATIVE_PATH _PATH "${_RT}" "${_FILE}")
 		get_filename_component(_FOLDER "${_PATH}" DIRECTORY)
 		install(FILES "${_FILE}" DESTINATION "${DESTINATION}/${_FOLDER}" ${ARGN})
 	endforeach()
+	install(FILES "${CMAKE_CURRENT_BINARY_DIR}/inline_sources.txt" DESTINATION "${DESTINATION}" RENAME sources.txt ${ARGN})
 endfunction()
 
 # The libraries of the runtime are per architecture: <runtime>/x86_64, <runtime>/arm64, <runtime>/x86. blitzcc picks the folder of the
@@ -128,7 +139,7 @@ if(Python3_FOUND AND (CMAKE_GENERATOR MATCHES "Ninja|Makefiles"))
 	add_custom_command(OUTPUT "${_RUNTIME_LTO_STAMP}"
 		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py"
 			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt.dir"
-			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native memory.cpp memory_interpose.c
+			--sources "${_RT}" --out "$<TARGET_FILE_DIR:${PROJECT_NAME}>/runtime/lto" --native core/memory.cpp core/memory_interpose.c
 		COMMAND ${CMAKE_COMMAND} -E touch "${_RUNTIME_LTO_STAMP}"
 		DEPENDS blitzrt "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
 		COMMENT "Collecting the sources of the runtime for blitzcc"
@@ -164,7 +175,7 @@ if(BLITZRT_LTO_DIRECTORY)
 	add_custom_command(OUTPUT "${_TEST_LTO_STAMP}"
 		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py"
 			--compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json" --object-dir "blitzrt_objects.dir" "blitzrt_test.dir"
-			--sources "${_RT}" --out "${BLITZCC_TEST_DIR}/runtime/lto" --native memory.cpp memory_interpose.c
+			--sources "${_RT}" --out "${BLITZCC_TEST_DIR}/runtime/lto" --native core/memory.cpp core/memory_interpose.c
 		COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_LTO_STAMP}"
 		DEPENDS blitzrt_test "${_TEST_COMPILER_STAMP}" "${PROJECT_SOURCE_DIR}/../../tools/runtime_sources.py" "${CMAKE_BINARY_DIR}/compile_commands.json"
 		COMMENT "Collecting the sources of the runtime of the tests"

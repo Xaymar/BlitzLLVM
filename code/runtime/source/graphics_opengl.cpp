@@ -24,11 +24,11 @@
 //   Its specialization constants are #defines, so a program is compiled for each set of constants. What a program reads has a name
 //   that says the set and the binding (see bb_opengl.h), from which the texture units and buffer bindings are given out.
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
-#include "window_thread.hpp"
+#include "system/window_thread.hpp"
 #include "rhi_backend.hpp"
 #include "scene.hpp"
-#include "memory.h"
-#include "environment.h"
+#include "core/memory.h"
+#include "core/environment.h"
 #include "shader_text.hpp"
 
 #define GL_GLEXT_PROTOTYPES 1

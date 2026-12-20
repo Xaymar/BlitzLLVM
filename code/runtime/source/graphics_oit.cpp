@@ -17,7 +17,7 @@
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
 #include "graphics_internal.hpp"
-#include "environment.h"
+#include "core/environment.h"
 #include <map>
 
 using namespace bb::gfx;

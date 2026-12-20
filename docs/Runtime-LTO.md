@@ -14,7 +14,7 @@ A BlitzLLVM program is the program's IR plus the runtime, which is two kinds of 
 
 | Part | Lines | How it reaches the program |
 | --- | --- | --- |
-| The hot C parts: `runtime.c`, `runtime_objects.c`, `runtime_strings.c`, `runtime_system.c`, `banks.c` | ~2k | Shipped as source in `runtime/inline`, compiled by the user's clang together with the program (`-flto=thin`, [#104](https://github.com/Xaymar/BlitzLLVM/pull/104)) |
+| The hot C parts: `core/runtime.c`, `core/objects.c`, `core/strings.c`, `core/runtime_system.c`, `core/banks.c` | ~2k | Shipped as source in `runtime/inline`, compiled by the user's clang together with the program (`-flto=thin`, [#104](https://github.com/Xaymar/BlitzLLVM/pull/104)) |
 | Everything else, including the whole 3D scene, the renderers, 2D drawing, sound and the GUI | ~58k of C++ and ~6k of C | Prebuilt into `blitzrt.a` / `blitzrt.lib` and linked as machine code |
 
 The second row is where the per-vertex and per-entity commands live. A loop like this one, which is what the
@@ -95,7 +95,7 @@ Which runtime a build uses, from best to plainest:
 | Mode | When | What is linked |
 | --- | --- | --- |
 | `cached` | Default for optimized builds when the sources, headers and a clang with lld are there | Whole runtime from the cache, ThinLTO |
-| `inline` | The cache can't be made (no C++ headers for the target, MSVC target, read-only cache, a failed prepare) | Today's path: `runtime/inline/*.c` with the program, rest prebuilt |
+| `inline` | The cache can't be made (no C++ headers for the target, MSVC target, read-only cache, a failed prepare) | Today's path: the C sources of `runtime/inline/sources.txt` with the program, rest prebuilt |
 | `off` | `-d`, `-O0`, `--runtime-lto off` (and `--no-runtime-inline`, kept as its alias) | Prebuilt libraries only, the fastest build |
 
 A failure falls back one row with a warning, like the inline build does today, so a broken cache never breaks a build.
@@ -122,7 +122,7 @@ Everything that compiling the runtime needs, next to the prebuilt libraries in `
     it, and only those (the compiler lists them, `-M`), such as the embedded shader sources (`shader_files.inc`).
   * `manifest.txt`: one entry per line, its fields separated by tabs, one argument per field, so that nothing is ever
     split or quoted: `flag <c|c++> <argument>` (every source of that language), `include`/`system <folder>`,
-    `source <c|c++> <lto|native> <path>`, `extra <path> <argument>` (`process.c` has the version) and
+    `source <c|c++> <lto|native> <path>`, `extra <path> <argument>` (`system/process.c` has the version) and
     `file <sha256> <path>` for every copied file, which puts every shipped file into the cache key.
   The headers of the compiler and the system (the C and C++ libraries) are not copied: every clang brings its own.
   Without `compile_commands.json` (the Visual Studio generator) there is no `runtime/lto`, and programs are linked
@@ -228,7 +228,7 @@ itself (it writes to temporary files and renames them).
 
 Some runtime code must not go through LTO:
 
-* `memory_interpose.c` (glibc: replaces `malloc`/`free`) and the `operator new`/`delete` of `memory.cpp`: LTO
+* `core/memory_interpose.c` (glibc: replaces `malloc`/`free`) and the `operator new`/`delete` of `core/memory.cpp`: LTO
   treats calls to library functions specially and may optimize them or drop the definitions before the linker sees that
   they are needed. They are compiled to native objects in the cache (still with the user's clang), which also keeps
   them out of the program's imports.

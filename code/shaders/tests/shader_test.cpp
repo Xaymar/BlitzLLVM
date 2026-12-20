@@ -37,7 +37,7 @@ namespace bb::gfx {
 	}
 } // namespace bb::gfx
 
-// environment.c asks whether the program is a debug build; this is none.
+// core/environment.c asks whether the program is a debug build; this is none.
 extern "C" int32_t bb_is_debug(void)
 {
 	return 0;

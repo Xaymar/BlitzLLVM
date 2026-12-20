@@ -19,9 +19,9 @@
 
 #include <math.h>
 
-#include "math_matrix.hpp"
-#include "math_quaternion.hpp"
-#include "math_vector.hpp"
+#include "math/matrix.hpp"
+#include "math/quaternion.hpp"
+#include "math/vector.hpp"
 
 namespace bb {
 	namespace turn {

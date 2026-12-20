@@ -23,7 +23,7 @@ namespace bb::physics {
 #include <math.h>
 #include <stdint.h>
 
-#include "math_vector.hpp"
+#include "math/vector.hpp"
 #include "scene.hpp"
 
 extern "C" {

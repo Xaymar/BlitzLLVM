@@ -10,8 +10,8 @@
 // is wrapped at the edge of a text area is still one line.
 
 #include "gui/internal.hpp"
-#include "runtime_internal.h"
-#include "memory.h"
+#include "core/internal.h"
+#include "core/memory.h"
 
 namespace bb::gui {
 	// Turns all the ways to end a line into the one that text areas use.

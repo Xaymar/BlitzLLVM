@@ -6,13 +6,13 @@
 // The tables of the GUI and what all gadgets have: where they are, whether they are shown and enabled, their text and
 // font, and the layout that makes them follow the group that they are in.
 
-#include "handle_check.h"
+#include "core/handle_check.h"
 #include "gui/internal.hpp"
 #include "offscreen_hold.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <SDL3/SDL.h>
-#include "runtime_internal.h"
+#include "core/internal.h"
 
 extern "C" {
 int32_t bb_graphics_width(void);

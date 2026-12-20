@@ -13,10 +13,10 @@
 
 // Vulkan: the device, the swapchain, pipelines, and the images and buffers on the GPU.
 
-#include "window_thread.hpp"
+#include "system/window_thread.hpp"
 #include "graphics_vulkan.hpp"
 #include "scene.hpp"
-#include "memory.h"
+#include "core/memory.h"
 #include "shader_spirv.hpp"
 #include "shader_text.hpp"
 
@@ -29,7 +29,7 @@
 #include <iterator>
 #include <vector>
 
-#include "environment.h"
+#include "core/environment.h"
 
 using namespace bb::gfx;
 

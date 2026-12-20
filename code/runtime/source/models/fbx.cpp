@@ -11,7 +11,7 @@
 // the animations of a glTF file.
 
 #include "models/internal.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include "ufbx.h"
 

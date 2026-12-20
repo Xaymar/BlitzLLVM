@@ -29,7 +29,7 @@ typedef struct bb_stream {
 	int   kind;
 	FILE* file;
 
-	// Directories: a bb_name_dir (system_names.h).
+	// Directories: a bb_name_dir (system/names.h).
 	void* dir_handle;
 
 	// Everything else

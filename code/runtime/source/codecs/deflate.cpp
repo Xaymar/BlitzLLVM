@@ -17,7 +17,7 @@
 // 1 is the fastest and 9 searches the longest.
 
 #include "codecs/save.hpp"
-#include "memory.h"
+#include "core/memory.h"
 
 #include <algorithm>
 #include <cstdint>

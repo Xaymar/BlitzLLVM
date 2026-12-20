@@ -1004,7 +1004,7 @@ endif()
 
 # zlib-ng compresses and decompresses the zlib streams of CompressBank and DecompressBank. Its own API (zng_ names) is used and not
 # the zlib compatible one, so that it can never be mixed up with a zlib that another library brings along. It is a shared library that the
-# runtime loads when a program first compresses or decompresses a zlib bank (see banks_compress.cpp), and blitzcc copies it next to the
+# runtime loads when a program first compresses or decompresses a zlib bank (see core/banks_compress.cpp), and blitzcc copies it next to the
 # programs that use those commands: it gains nothing from being linked into them, and an update of it doesn't change every program. It
 # picks its SIMD code when it is loaded, so programs run on every x86-64 and ARM64 CPU and use what the CPU has.
 blitz_system_library(_SYSTEM_ZLIB_NG ZLIB_NG "zlib-ng >= ${BLITZ_ZLIB_NG_MINIMUM_VERSION}")
@@ -1023,7 +1023,7 @@ else()
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# libzlib-ng2.dll, libz-ng.so.2 and libz-ng.2.dylib, the names that banks_compress.cpp opens.
+	# libzlib-ng2.dll, libz-ng.so.2 and libz-ng.2.dylib, the names that core/banks_compress.cpp opens.
 	blitz_stage_shared_libraries("${ZLIB_NG_INSTALL_PATH}" _ZLIB_NG_LIBRARIES)
 	if(NOT _ZLIB_NG_LIBRARIES)
 		message(FATAL_ERROR "zlib-ng did not install its shared library in '${ZLIB_NG_INSTALL_PATH}'.")
@@ -1061,7 +1061,7 @@ else()
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# libzstd.dll, libzstd.so.1 and libzstd.1.dylib, the names that banks_compress.cpp opens.
+	# libzstd.dll, libzstd.so.1 and libzstd.1.dylib, the names that core/banks_compress.cpp opens.
 	blitz_stage_shared_libraries("${ZSTD_INSTALL_PATH}" _ZSTD_LIBRARIES)
 	if(NOT _ZSTD_LIBRARIES)
 		message(FATAL_ERROR "zstd did not install its shared library in '${ZSTD_INSTALL_PATH}'.")
@@ -1089,7 +1089,7 @@ else()
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# liblz4.dll, liblz4.so.1 and liblz4.1.dylib, the names that banks_compress.cpp opens.
+	# liblz4.dll, liblz4.so.1 and liblz4.1.dylib, the names that core/banks_compress.cpp opens.
 	blitz_stage_shared_libraries("${LZ4_INSTALL_PATH}" _LZ4_LIBRARIES)
 	if(NOT _LZ4_LIBRARIES)
 		message(FATAL_ERROR "liblz4 did not install its shared library in '${LZ4_INSTALL_PATH}'.")
@@ -1205,7 +1205,7 @@ if(NOT _SYSTEM_SDL3_IMAGE AND NOT _SYSTEM_IMAGE_CODECS)
 	if(NOT _SDL3_IMAGE_CODECS)
 		message(FATAL_ERROR "SDL_image did not install its codec libraries (avif, dav1d, jxl, webp and, except on macOS, tiff) in '${SDL3_image_INSTALL_PATH}'.")
 	endif()
-	# The brotli of libjxl is also format 3 of CompressBank (banks_compress.cpp loads it), so its license goes with the others.
+	# The brotli of libjxl is also format 3 of CompressBank (core/banks_compress.cpp loads it), so its license goes with the others.
 	file(COPY_FILE "${PROJECT_SOURCE_DIR}/third_party/SDL_image/external/libjxl/third_party/brotli/LICENSE"
 		"${SDL3_image_INSTALL_PATH}/share/licenses/SDL3_image/optional/LICENSE.brotli.txt" ONLY_IF_DIFFERENT)
 	list(APPEND _SDL3_IMAGE_LICENSES SDL3_image/optional/LICENSE.brotli.txt)
