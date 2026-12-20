@@ -369,7 +369,7 @@ int32_t bb_window_menu(int32_t handle)
 	return window_menu_root(handle);
 }
 
-// What the computer did with a window of the GUI (graphics_input.cpp): 1 moved it to a, b; 2 sized it to a by b; 3 was asked to
+// What the computer did with a window of the GUI (input/keyboard_mouse.cpp): 1 moved it to a, b; 2 sized it to a by b; 3 was asked to
 // close it; 4 gave it the focus; 5 took the focus; 6 minimized it; 7 maximized it; 8 restored it; 9 the mouse came in; 10 it left;
 // 11 scales it differently now. The program is told the way BlitzPlus tells: $801 and $802 for the shape, $803 for the close box,
 // $804 for the focus. Places and sizes are in the units of the program, whatever the display scales them by.

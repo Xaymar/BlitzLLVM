@@ -16,7 +16,7 @@
 #include "graphics_internal.hpp"
 #include "cpu.h"
 #include "memory.h"
-#include "graphics_save.hpp"
+#include "codecs/save.hpp"
 #include "environment.h"
 #include "runtime_internal.h"
 #include "text/cp1252.h"

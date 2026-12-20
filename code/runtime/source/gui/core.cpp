@@ -790,7 +790,7 @@ int32_t bb_desktop_buffer(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// What the graphics side asks (graphics_input.cpp): the windows of the computer and what is in them.
+// What the graphics side asks (input/keyboard_mouse.cpp): the windows of the computer and what is in them.
 ////////////////////////////////////////////////////////////////////////////////
 // Whether the program made gadgets, which is when closing the window of Graphics is for the program to answer.
 int32_t bb_gui_used(void)

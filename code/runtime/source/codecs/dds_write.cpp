@@ -13,7 +13,7 @@
 // Writes DDS files for the save commands: uncompressed pictures, the block compressed formats BC1 to BC5 and BC7 (mode 6 only), and
 // a chain of mip maps. Nothing in here uses the graphics device, so it can run on a loader thread.
 
-#include "graphics_save.hpp"
+#include "codecs/save.hpp"
 
 #include <algorithm>
 #include <cmath>
