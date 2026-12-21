@@ -29,12 +29,13 @@ namespace bb {
 bool physics_bodies_exist = false;
 }
 
-namespace {
+namespace bb::physics::simulation {
 // When PositionEntity or RotateEntity last put each entity somewhere (by handle - 1), counted by placed_serial: a kinematic body is put
 // where it was placed if it or one of its parents was placed since its last step.
-std::vector<uint64_t> placed_at;
-uint64_t              placed_serial = 0;
-} // namespace
+static std::vector<uint64_t> placed_at;
+static uint64_t              placed_serial = 0;
+} // namespace bb::physics::simulation
+using namespace bb::physics::simulation;
 
 void bb::physics_entity_placed(int handle)
 {
@@ -45,8 +46,8 @@ void bb::physics_entity_placed(int handle)
 	placed_at[index] = ++placed_serial;
 }
 
-namespace {
-constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f, rad_to_deg = 180.0f / 3.14159265358979323846f;
+namespace bb::physics::simulation {
+static constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f, rad_to_deg = 180.0f / 3.14159265358979323846f;
 
 struct body_rec {
 	int                world = 0; // Number of the world, 0 for the default one.
@@ -93,20 +94,20 @@ struct world_rec {
 	std::vector<contact_rec>  contacts; // Of the last PhysicsUpdate.
 };
 
-std::unordered_map<int, body_rec> body_table;
-uint64_t                          made_serial = 0; // The last body_rec::made.
+static std::unordered_map<int, body_rec> body_table;
+static uint64_t                          made_serial = 0; // The last body_rec::made.
 struct constraint_rec {
 	int           world = 0;
 	bp_constraint handle = 0;
 	uint32_t      kind = 0;
 };
-std::unordered_map<int, constraint_rec> constraint_table;
-int                                     next_constraint_handle = 1;
-world_rec*                        default_world = nullptr;
-std::vector<world_rec*>           user_worlds; // Number n is at n - 1, nullptr once freed.
-int                               thread_setting = 0;
+static std::unordered_map<int, constraint_rec> constraint_table;
+static int                                     next_constraint_handle = 1;
+static world_rec*                        default_world = nullptr;
+static std::vector<world_rec*>           user_worlds; // Number n is at n - 1, nullptr once freed.
+static int                               thread_setting = 0;
 
-[[noreturn]] void die(const char* what, const char* message)
+[[noreturn]] static void die(const char* what, const char* message)
 {
 	char text[256];
 	snprintf(text, sizeof(text), "%s: %s", what, message);
@@ -114,7 +115,7 @@ int                               thread_setting = 0;
 	exit(1);
 }
 
-physics::api const& lib(const char* what)
+static physics::api const& lib(const char* what)
 {
 	physics::api const* l = physics::library();
 	if (!l) {
@@ -123,7 +124,7 @@ physics::api const& lib(const char* what)
 	return *l;
 }
 
-world_rec& world_of(int number, const char* what)
+static world_rec& world_of(int number, const char* what)
 {
 	if (number == 0) {
 		if (!default_world) {
@@ -143,7 +144,7 @@ world_rec& world_of(int number, const char* what)
 }
 
 // The entity of a body, or an error.
-body_rec& body_of(int handle, const char* what)
+static body_rec& body_of(int handle, const char* what)
 {
 	if (!get_entity(handle)) {
 		die(what, "Object does not exist.");
@@ -166,7 +167,7 @@ struct pose {
 };
 
 // Where the entity is in the world: position, turn and scale.
-[[gnu::always_inline]] inline pose world_pose(int handle)
+[[gnu::always_inline]] static inline pose world_pose(int handle)
 {
 	matrix4x4 m = world_matrix(handle);
 	matrix3x3 r;
@@ -186,14 +187,14 @@ struct pose {
 
 // The turn of an entity in the space of its parent (the entity's own rotation, in the original's convention, see scene/turn.hpp) from a
 // turn in the world of the usual convention, as the physics library has it.
-quaternion local_turn_of(entity const& e, quaternion world)
+static quaternion local_turn_of(entity const& e, quaternion world)
 {
 	quaternion q = turn::from_usual(world);
 	return turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
 // Puts the entity at a place in the world.
-void place(int handle, entity& e, vector3 position, quaternion rotation)
+static void place(int handle, entity& e, vector3 position, quaternion rotation)
 {
 	e.rotation = local_turn_of(e, rotation);
 	e.position = world_to_local_point(e, position);
@@ -202,14 +203,14 @@ void place(int handle, entity& e, vector3 position, quaternion rotation)
 
 // What the entity has to be drawn at: the same, in the space of its parent, as position and a turn (like capt_rot, in the original's
 // convention).
-void local_pose(entity const& e, vector3 position, quaternion rotation, vector3& local_position, quaternion& local_turn)
+static void local_pose(entity const& e, vector3 position, quaternion rotation, vector3& local_position, quaternion& local_turn)
 {
 	local_turn     = local_turn_of(e, rotation);
 	local_position = world_to_local_point(e, position);
 }
 
 // A vector of the entity as one of the world: the turn of the entity applied to it (or nothing, for one that already is).
-void to_world(int handle, bool global, vector3& v)
+static void to_world(int handle, bool global, vector3& v)
 {
 	if (global) {
 		return;
@@ -222,7 +223,7 @@ void to_world(int handle, bool global, vector3& v)
 	v = out;
 }
 
-void from_world(int handle, bool global, vector3& v)
+static void from_world(int handle, bool global, vector3& v)
 {
 	if (global) {
 		return;
@@ -238,7 +239,7 @@ void from_world(int handle, bool global, vector3& v)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Bodies
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-void sync_record(int handle, body_rec& r)
+static void sync_record(int handle, body_rec& r)
 {
 	pose now        = world_pose(handle);
 	r.synced_pos    = now.position;
@@ -247,7 +248,7 @@ void sync_record(int handle, body_rec& r)
 }
 
 // Whether the entity or one of its parents was placed with PositionEntity or RotateEntity since the serial.
-bool placed_since(int handle, uint64_t serial)
+static bool placed_since(int handle, uint64_t serial)
 {
 	for (int h = handle; h != 0;) {
 		size_t index = size_t(uint32_t(h) - 1);
@@ -260,7 +261,7 @@ bool placed_since(int handle, uint64_t serial)
 	return false;
 }
 
-bool pose_changed(int handle, body_rec const& r)
+static bool pose_changed(int handle, body_rec const& r)
 {
 	pose       now = world_pose(handle);
 	vector3    p   = now.position;
@@ -275,7 +276,7 @@ bool pose_changed(int handle, body_rec const& r)
 	return fabsf(dot) < 1.0f - 1e-6f;
 }
 
-bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* velocity_linear, vector3 const* velocity_angular)
+static bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* velocity_linear, vector3 const* velocity_angular)
 {
 	physics::api const& l = lib("CreatePhysicsBody");
 	pose                now = world_pose(handle);
@@ -299,7 +300,7 @@ bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* velocit
 	return true;
 }
 
-void remove_from_world(int handle, body_rec& r, world_rec& w)
+static void remove_from_world(int handle, body_rec& r, world_rec& w)
 {
 	physics::api const& l = *physics::library();
 	l.sim_body_destroy(w.sim, r.body);
@@ -314,7 +315,7 @@ void remove_from_world(int handle, body_rec& r, world_rec& w)
 }
 
 // A new entity for a body, with the description already filled in. The pose of the entity is where the body starts.
-int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose const* start)
+static int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose const* start)
 {
 	int     handle = add_entity(PIVOT, parent);
 	entity* e      = get_entity(handle);
@@ -330,7 +331,7 @@ int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose cons
 	return handle;
 }
 
-uint32_t motion_from_blitz(int32_t motion, const char* what)
+static uint32_t motion_from_blitz(int32_t motion, const char* what)
 {
 	if (motion < 1 || motion > 3) {
 		die(what, "the motion has to be 1 (static), 2 (kinematic) or 3 (dynamic).");
@@ -339,7 +340,7 @@ uint32_t motion_from_blitz(int32_t motion, const char* what)
 }
 
 // The points of the corners of the hull of the entity: up to 126 of those that reach furthest in a spread of directions, and the six along the axes.
-void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
+static void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
 {
 	std::vector<const vertex3d*> all;
 	realize_poses(e);
@@ -384,7 +385,7 @@ void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Stepping
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-void apply_forces(physics::api const& l, world_rec& w)
+static void apply_forces(physics::api const& l, world_rec& w)
 {
 	for (pending_force const& f : w.forces) {
 		auto found = body_table.find(f.entity);
@@ -401,7 +402,7 @@ void apply_forces(physics::api const& l, world_rec& w)
 
 // What the program moved since the last step is where the body is now. A kinematic body that MoveEntity, TranslateEntity or TurnEntity
 // moved goes there during the step, pushing what is in the way; one that PositionEntity or RotateEntity put there is put there at once.
-void sync_poses(world_rec& w, physics::api const& l)
+static void sync_poses(world_rec& w, physics::api const& l)
 {
 	for (int handle : w.bodies) {
 		body_rec& r = body_table[handle];
@@ -420,7 +421,7 @@ void sync_poses(world_rec& w, physics::api const& l)
 	}
 }
 
-void update_world(world_rec& w, float dt)
+static void update_world(world_rec& w, float dt)
 {
 	physics::api const& l = lib("PhysicsUpdate");
 	sync_poses(w, l);
@@ -506,19 +507,19 @@ void update_world(world_rec& w, float dt)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Settings
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-bp_sim_settings get_settings(world_rec& w, const char* what)
+static bp_sim_settings get_settings(world_rec& w, const char* what)
 {
 	bp_sim_settings s;
 	lib(what).sim_get_settings(w.sim, &s);
 	return s;
 }
 
-void put_settings(world_rec& w, bp_sim_settings const& s, const char* what)
+static void put_settings(world_rec& w, bp_sim_settings const& s, const char* what)
 {
 	lib(what).sim_set_settings(w.sim, &s);
 	w.solver = 3;
 }
-} // namespace
+} // namespace bb::physics::simulation
 
 void bb::physics_entity_destroyed(int handle)
 {
