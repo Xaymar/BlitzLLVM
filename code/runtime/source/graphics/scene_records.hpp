@@ -37,7 +37,7 @@ namespace bb::gfx {
 	constexpr uint32_t scene_stride = 8704; // Distance between the scene data of each, a multiple of what the GPU wants.
 
 
-	/** A custom shader (LoadShader, CreateShader, shaders/custom.cpp): its code, and what graphics/scene3d.cpp made of it for the device,
+	/** A custom shader (LoadShader, CreateShader, shaders/custom.cpp): its code, and what scene/render/pipelines_3d.cpp made of it for the device,
 	 * which goes with the 3D pipelines (destroy_pipelines_3d) and is made again when it is next drawn with. */
 	struct user_shader {
 		bool        alive = false;
@@ -48,7 +48,7 @@ namespace bb::gfx {
 		bb::rhi::shader vs_wide;                                  // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
 		bool            wide_failed = false;                      // It did not compile (said once): those lines use the built-in shader.
 		std::map<std::string, bb::rhi::shader> fragments;         // The fragment shaders of order-independent transparency, by their defines.
-		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in graphics/scene3d.cpp.
+		std::map<uint64_t, bb::rhi::pipeline>  pipelines;         // See user_pipeline_3d in scene/render/pipelines_3d.cpp.
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
 		int32_t                                 parent = 0;
 		std::vector<bb::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
@@ -77,9 +77,9 @@ namespace bb::gfx {
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
 	void for_each_user_shader(void (*what)(user_shader&));
 	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
-	 * them): false with the messages of the compiler in log if it does not compile (graphics/scene3d.cpp). */
+	 * them): false with the messages of the compiler in log if it does not compile (scene/render/pipelines_3d.cpp). */
 	bool make_user_shader(user_shader& shader, std::string& log);
-	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (graphics/scene3d.cpp). False with the log if it does not compile. */
+	/** PreloadShader shader, all: the versions of the 3D pipelines of a custom shader, now (scene/render/pipelines_3d.cpp). False with the log if it does not compile. */
 	bool preload_user_shader(user_shader& shader, bool all, std::string& log);
 
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs. What belongs to the camera is there for
@@ -161,7 +161,7 @@ namespace bb::gfx {
 		static constexpr uint32_t spare_count = frame_slots; // With the one in use: one for each frame that can be on its way to the GPU.
 		spare_vertices spares[spare_count];
 		// The lines of a surface of lines as quads, for when they are drawn wider than a pixel (SetEntityLineWidth): made the first time,
-		// and again when the buffers above were filled with other vertices since (see wide_shape in graphics/scene3d.cpp).
+		// and again when the buffers above were filled with other vertices since (see wide_shape in scene/render/surface_gpu.cpp).
 		struct wide_lines {
 			rhi::gpu_buffer vertices, indices;
 			uint32_t        index_count = 0;
@@ -362,9 +362,9 @@ namespace bb::gfx {
 	bool coverage_mips_recorded(gpu_image& image);
 	/** Frees the buffer and pipelines of coverage_mips_recorded, with the device. */
 	void destroy_coverage();
-	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (graphics/scene3d.cpp), before anything that draws them. */
+	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (scene/render/surface_gpu.cpp), before anything that draws them. */
 	void record_mesh_writes();
-	/** Fills the buffers of a surface with what it has now, if it changed (graphics/scene3d.cpp). */
+	/** Fills the buffers of a surface with what it has now, if it changed (scene/render/surface_gpu.cpp). */
 	surface_gpu* upload_surface(bb::surface& s);
 	/** The frame slot that is recorded into now. */
 	uint32_t frame_slot_index();
