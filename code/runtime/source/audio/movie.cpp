@@ -48,7 +48,7 @@ void    bb_movie_channel_volume(int32_t channel, float volume);
 void    bb_movie_channel_emit(int32_t channel, int32_t entity);
 }
 
-namespace {
+namespace bb::audio::movie {
 	// The functions of FFmpeg that are used. Each is a pointer that is filled in when the libraries are loaded.
 #define BB_FFMPEG_FUNCTIONS(X)                                                                                                                                  \
 	X(avutil, av_log_set_level) X(avutil, av_frame_alloc) X(avutil, av_frame_free) X(avutil, av_frame_unref) X(avutil, av_rescale_q)                            \
@@ -64,12 +64,12 @@ namespace {
 		BB_FFMPEG_FUNCTIONS(X)
 #undef X
 	};
-	ffmpeg    ff;
-	bool      ff_tried  = false;
-	bool      ff_loaded = false;
+	static ffmpeg    ff;
+	static bool      ff_tried  = false;
+	static bool      ff_loaded = false;
 
 	// The name that a program opens a library of FFmpeg by: libavcodec.so.61, libavcodec.61.dylib and avcodec-61.dll.
-	std::string library_name(const char* name, int major)
+	static std::string library_name(const char* name, int major)
 	{
 #if defined(_WIN32)
 		return std::string(name) + "-" + std::to_string(major) + ".dll";
@@ -80,7 +80,7 @@ namespace {
 #endif
 	}
 
-	SDL_SharedObject* open_file(const std::string& file)
+	static SDL_SharedObject* open_file(const std::string& file)
 	{
 		// Next to the program first. FFmpeg's libraries depend on each other, which the system finds by the name that is already loaded.
 		if (const char* base = SDL_GetBasePath()) {
@@ -95,12 +95,12 @@ namespace {
 #endif
 	}
 
-	SDL_SharedObject* open_library(const char* name, int major)
+	static SDL_SharedObject* open_library(const char* name, int major)
 	{
 		return open_file(library_name(name, major));
 	}
 
-	bool load_ffmpeg()
+	static bool load_ffmpeg()
 	{
 		if (ff_tried) {
 			return ff_loaded;
@@ -144,15 +144,15 @@ namespace {
 	}
 
 	// libopus is a shared library too (the one that SDL_mixer's opusfile uses for .opus files), loaded when a movie has Opus sound.
-	struct opus_api {
+	static struct opus_api {
 		decltype(&::opus_multistream_decoder_create) create = nullptr;
 		decltype(&::opus_multistream_decoder_destroy) destroy = nullptr;
 		decltype(&::opus_multistream_decode_float) decode_float = nullptr;
 		decltype(&::opus_multistream_decoder_ctl) ctl = nullptr;
 	} opus_fn;
-	bool opus_tried = false, opus_loaded = false;
+	static bool opus_tried = false, opus_loaded = false;
 
-	bool load_opus()
+	static bool load_opus()
 	{
 		if (opus_tried) {
 			return opus_loaded;
@@ -178,10 +178,10 @@ namespace {
 		return opus_loaded;
 	}
 
-	constexpr int    audio_rate     = 44100;
-	constexpr double audio_ahead    = 0.6; // How many seconds of sound are queued in front of the clock.
-	constexpr size_t frames_ahead   = 12;  // How many pictures are decoded in front of the clock normally.
-	constexpr size_t pictures_bytes = 96u << 20; // How many bytes of pictures are kept when the sound is behind them (the file puts it later than the pictures).
+	static constexpr int    audio_rate     = 44100;
+	static constexpr double audio_ahead    = 0.6; // How many seconds of sound are queued in front of the clock.
+	static constexpr size_t frames_ahead   = 12;  // How many pictures are decoded in front of the clock normally.
+	static constexpr size_t pictures_bytes = 96u << 20; // How many bytes of pictures are kept when the sound is behind them (the file puts it later than the pictures).
 
 	struct picture {
 		double               time;
@@ -237,15 +237,15 @@ namespace {
 		Uint64               resumed = 0;      // The time of the program when the clock was last started.
 	};
 
-	std::vector<movie> movies(1); // Handle 0 is not a movie.
+	static std::vector<movie> movies(1); // Handle 0 is not a movie.
 
-	movie* movie_of(int32_t handle)
+	static movie* movie_of(int32_t handle)
 	{
 		return ((handle > 0) && (size_t(handle) < movies.size()) && movies[size_t(handle)].used) ? &movies[size_t(handle)] : nullptr;
 	}
 
 	// The movie of a command. A handle that names none gives nothing in any build but a debug one (-d), which stops at the command.
-	movie* need_movie(int32_t handle, const char* what)
+	static movie* need_movie(int32_t handle, const char* what)
 	{
 		movie* m = movie_of(handle);
 		if (!m) {
@@ -254,7 +254,7 @@ namespace {
 		return m;
 	}
 
-	void release(movie& m)
+	static void release(movie& m)
 	{
 		bb_movie_channel_close(m.channel); // Before the stream that it plays goes.
 		if (m.stream) {
@@ -291,7 +291,7 @@ namespace {
 	}
 
 	// Closes the movies that the program left open: their sound streams, pictures and decoders go before the libraries do.
-	void release_all()
+	static void release_all()
 	{
 		for (movie& m : movies) {
 			if (m.used) {
@@ -300,7 +300,7 @@ namespace {
 		}
 	}
 
-	bool open_decoder(AVFormatContext* format, int index, AVCodecContext*& context)
+	static bool open_decoder(AVFormatContext* format, int index, AVCodecContext*& context)
 	{
 		AVCodecParameters* parameters = format->streams[index]->codecpar;
 		const AVCodec*     codec      = ff.avcodec_find_decoder(parameters->codec_id);
@@ -318,7 +318,7 @@ namespace {
 	}
 
 	// The format that SDL plays a sample format of FFmpeg as, if it does.
-	bool sdl_format(int format, SDL_AudioFormat& sdl)
+	static bool sdl_format(int format, SDL_AudioFormat& sdl)
 	{
 		switch (format) {
 		case AV_SAMPLE_FMT_U8:
@@ -344,7 +344,7 @@ namespace {
 
 	// How many channels of the frame are played. SDL orders 1 to 8 channels like FFmpeg does for mono, stereo, 2.1, quad, 5.1, 6.1 and 7.1, and mixes
 	// them for the device. Any other layout (3.0, 4.0, 5.0, ...) has its first two channels played instead.
-	int playable_channels(AVFrame* frame)
+	static int playable_channels(AVFrame* frame)
 	{
 		static const AVChannel orders[9][8] = {
 			{},
@@ -378,7 +378,7 @@ namespace {
 	}
 
 	// The stream is fed in this format from now on.
-	bool set_input(movie& m, SDL_AudioSpec const& spec)
+	static bool set_input(movie& m, SDL_AudioSpec const& spec)
 	{
 		if ((spec.format != m.input.format) || (spec.channels != m.input.channels) || (spec.freq != m.input.freq)) {
 			if (!SDL_SetAudioStreamFormat(m.stream, &spec, nullptr)) {
@@ -391,7 +391,7 @@ namespace {
 
 	// The sound of the movie goes into the stream as it was decoded. SDL converts the rate, the sample format and the channels to what the device
 	// plays, so this only interleaves it, as SDL has no planar formats.
-	void queue_audio(movie& m, AVFrame* frame)
+	static void queue_audio(movie& m, AVFrame* frame)
 	{
 		SDL_AudioFormat format;
 		if (!m.stream || !sdl_format(frame->format, format) || (frame->sample_rate <= 0) || (frame->nb_samples <= 0)) {
@@ -427,7 +427,7 @@ namespace {
 
 	// Opus sound: the headers of the stream (OpusHead) tell the channels and how libopus puts them together. The order of 3 to 8 channels is
 	// the one of Vorbis, which is put in the order that SDL plays them in. Layouts that SDL has no order for play their front left and right.
-	bool open_opus(movie& m, AVCodecParameters* parameters)
+	static bool open_opus(movie& m, AVCodecParameters* parameters)
 	{
 		const uint8_t* head = parameters->extradata;
 		int            size = parameters->extradata_size;
@@ -480,7 +480,7 @@ namespace {
 		return true;
 	}
 
-	void queue_opus(movie& m, AVPacket* packet)
+	static void queue_opus(movie& m, AVPacket* packet)
 	{
 		// Up to 120 ms at 48 kHz in a packet.
 		m.opus_pcm.resize(size_t(5760) * size_t(m.opus_channels));
@@ -512,7 +512,7 @@ namespace {
 	}
 
 	// A picture that was decoded: its time and its pixels as RGBA.
-	void queue_picture(movie& m, AVFrame* frame)
+	static void queue_picture(movie& m, AVFrame* frame)
 	{
 		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (m.last_time + m.frame_time) : double(frame->best_effort_timestamp) * m.video_base - m.origin;
 		// The first picture is there from the start.
@@ -546,7 +546,7 @@ namespace {
 		m.pictures.push_back(std::move(p));
 	}
 
-	void receive(movie& m, AVCodecContext* context, bool video)
+	static void receive(movie& m, AVCodecContext* context, bool video)
 	{
 		while (ff.avcodec_receive_frame(context, m.frame) >= 0) {
 			if (video) {
@@ -559,7 +559,7 @@ namespace {
 	}
 
 	// Reads the next packet of the file and decodes it. Returns false at the end of the file.
-	bool read_packet(movie& m)
+	static bool read_packet(movie& m)
 	{
 		if (ff.av_read_frame(m.format, m.packet) < 0) {
 			// The end: the decoders hand over what they still hold.
@@ -594,12 +594,12 @@ namespace {
 	}
 
 	// The position of the movie in seconds.
-	double clock_of(movie const& m)
+	static double clock_of(movie const& m)
 	{
 		return m.running ? m.base + double(SDL_GetTicksNS() - m.resumed) / 1e9 : m.base;
 	}
 
-	void start_clock(movie& m)
+	static void start_clock(movie& m)
 	{
 		if (!m.running) {
 			m.running = true;
@@ -608,7 +608,7 @@ namespace {
 		}
 	}
 
-	void stop_clock(movie& m)
+	static void stop_clock(movie& m)
 	{
 		if (m.running) {
 			m.base    = clock_of(m);
@@ -617,14 +617,14 @@ namespace {
 		}
 	}
 
-	double queued_seconds(movie& m)
+	static double queued_seconds(movie& m)
 	{
 		return m.stream ? double(SDL_GetAudioStreamQueued(m.stream)) / double(SDL_AUDIO_FRAMESIZE(m.input) * m.input.freq) : 0.0;
 	}
 
 	// Puts the movie at a position in seconds. The decoders start from the picture before it that stands on its own, so what they decode
 	// up to the position is thrown away, except for the last picture that is shown.
-	void seek(movie& m, double seconds)
+	static void seek(movie& m, double seconds)
 	{
 		// The time of the first picture is not known before it was decoded, which positions are counted from.
 		while (!m.origin_set && !m.ended_input) {
@@ -667,7 +667,7 @@ namespace {
 		m.resumed  = SDL_GetTicksNS();
 	}
 
-	void update(movie& m)
+	static void update(movie& m)
 	{
 		if (m.finished) {
 			return;
@@ -714,7 +714,8 @@ namespace {
 			}
 		}
 	}
-} // namespace
+} // namespace bb::audio::movie
+using namespace bb::audio::movie;
 
 extern "C" {
 
