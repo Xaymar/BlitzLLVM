@@ -42,22 +42,22 @@ namespace blitz {
 			   "</assembly>\r\n";
 	}
 
-	namespace {
-		void put32(std::string& out, uint32_t value)
+	namespace windows_resource {
+		static void put32(std::string& out, uint32_t value)
 		{
 			for (int i = 0; i < 4; i++) {
 				out.push_back(char((value >> (8 * i)) & 0xFF));
 			}
 		}
 
-		void put16(std::string& out, uint16_t value)
+		static void put16(std::string& out, uint16_t value)
 		{
 			out.push_back(char(value & 0xFF));
 			out.push_back(char(value >> 8));
 		}
 
 		// One entry of a .res file with a numeric type and name, in the language neutral.
-		void put_resource(std::string& out, uint16_t type, uint16_t name, std::string const& data, uint16_t flags)
+		static void put_resource(std::string& out, uint16_t type, uint16_t name, std::string const& data, uint16_t flags)
 		{
 			put32(out, uint32_t(data.size()));
 			put32(out, 32); // Size of this header.
@@ -75,7 +75,7 @@ namespace blitz {
 				out.push_back('\0');
 			}
 		}
-	} // namespace
+} // namespace windows_resource
 
 	std::string windows_icon_entries(const unsigned char* ico, unsigned long size)
 	{
@@ -91,29 +91,29 @@ namespace blitz {
 		}
 		std::string out;
 		std::string group;
-		put16(group, 0);
-		put16(group, 1);
-		put16(group, count);
+		windows_resource::put16(group, 0);
+		windows_resource::put16(group, 1);
+		windows_resource::put16(group, count);
 		for (uint16_t i = 0; i < count; i++) {
 			unsigned long entry = 6ul + 16ul * i;
 			uint32_t bytes = get32(entry + 8), offset = get32(entry + 12);
 			if (uint64_t(offset) + bytes > size) {
 				return std::string();
 			}
-			put_resource(out, 3, uint16_t(i + 1), std::string(reinterpret_cast<const char*>(ico + offset), bytes), 0x1030); // RT_ICON, moveable, pure, discardable
+			windows_resource::put_resource(out, 3, uint16_t(i + 1), std::string(reinterpret_cast<const char*>(ico + offset), bytes), 0x1030); // RT_ICON, moveable, pure, discardable
 			// GRPICONDIRENTRY: the same as the entry of the file, except that the last field is the ID of the RT_ICON instead of its offset.
 			group.append(reinterpret_cast<const char*>(ico + entry), 12);
-			put16(group, uint16_t(i + 1));
+			windows_resource::put16(group, uint16_t(i + 1));
 		}
-		put_resource(out, 14, 1, group, 0x1030); // RT_GROUP_ICON, ID 1: the icon that Explorer shows
+		windows_resource::put_resource(out, 14, 1, group, 0x1030); // RT_GROUP_ICON, ID 1: the icon that Explorer shows
 		return out;
 	}
 
 	std::string windows_default_resources(std::string const& icon)
 	{
 		std::string out;
-		put_resource(out, 0, 0, std::string(), 0); // The empty entry that marks the file as a 32-bit resource file.
-		put_resource(out, 24, 1, windows_manifest(), 0x1030); // RT_MANIFEST, CREATEPROCESS_MANIFEST_RESOURCE_ID, moveable, pure, discardable
+		windows_resource::put_resource(out, 0, 0, std::string(), 0); // The empty entry that marks the file as a 32-bit resource file.
+		windows_resource::put_resource(out, 24, 1, windows_manifest(), 0x1030); // RT_MANIFEST, CREATEPROCESS_MANIFEST_RESOURCE_ID, moveable, pure, discardable
 		if (icon.empty()) {
 			out += windows_icon_entries(windows_icon_data, windows_icon_size);
 		} else {
