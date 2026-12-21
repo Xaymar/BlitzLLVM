@@ -69,10 +69,10 @@ namespace bb::gfx {
 		SDL_Condition*  cond   = nullptr;
 	};
 
-	namespace {
+	namespace presentation {
 		// Waits, on the thread of the window, until the timeline has reached the number of the picture: its drawing is done on the
 		// GPU. False when the thread was asked to quit, or the wait failed (the device is lost).
-		bool wait_for_drawing(presenter& p, uint64_t number)
+		static bool wait_for_drawing(presenter& p, uint64_t number)
 		{
 			for (;;) {
 				bb::rhi::wait_status status = bb::rhi::wait_timeline(p.wp, number, 100000000ull); // A tenth of a second at a time, to notice quit.
@@ -95,7 +95,7 @@ namespace bb::gfx {
 		// What the thread sent with the old one is waited for (its own queue), but not the program's thread or its work on the GPU.
 		// The graphics state belongs to the program's thread, so the device is the presenter's copy. A window without a size
 		// (minimized) gets none.
-		void remake_swapchain(presenter& p, surface_state& s)
+		static void remake_swapchain(presenter& p, surface_state& s)
 		{
 			if (s.chain.handle) {
 				bb::rhi::wait_presenter_idle(p.wp);
@@ -114,14 +114,14 @@ namespace bb::gfx {
 			bb::rhi::create_swapchain(s.chain, desc);
 		}
 
-		void ask_for_swapchain(presenter& p)
+		static void ask_for_swapchain(presenter& p)
 		{
 			SDL_LockMutex(p.mutex);
 			p.needs_swapchain = true;
 			SDL_UnlockMutex(p.mutex);
 		}
 
-		int SDLCALL presenter_main(void* argument)
+		static int SDLCALL presenter_main(void* argument)
 		{
 			bb_affinity_helper(3);
 			presenter& p = *static_cast<presenter*>(argument);
@@ -246,13 +246,13 @@ namespace bb::gfx {
 				SDL_UnlockMutex(p.mutex);
 			}
 		}
-	} // namespace
+} // namespace presentation
 
-	namespace {
+	namespace presentation {
 		// The windows that have a thread, for the watch of the events below, which the thread of the window system calls.
-		std::recursive_mutex presenters_lock; // Recursive: the watch can be called again while it handles the messages sent to it.
-		presenter*           presenters[max_extra_surfaces] = {};
-		uint32_t             presenter_count = 0;
+		static std::recursive_mutex presenters_lock; // Recursive: the watch can be called again while it handles the messages sent to it.
+		static presenter*           presenters[max_extra_surfaces] = {};
+		static uint32_t             presenter_count = 0;
 
 		// A window got another size in pixels. The watch is called by the thread that took the event from the window system, the
 		// moment it did: on Windows that is the thread of the window system, inside the loop of a window that is being dragged or
@@ -263,7 +263,7 @@ namespace bb::gfx {
 		// When the program waits for this thread (it resized the window itself, with SetGadgetShape), it draws nothing, so then only
 		// the stretched picture is waited for. The program's thread never waits here (where it takes the events itself, the thread of
 		// the window is only told).
-		bool SDLCALL watch_window_size(void*, SDL_Event* event)
+		static bool SDLCALL watch_window_size(void*, SDL_Event* event)
 		{
 			if (event->type != SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
 				return true;
@@ -307,7 +307,7 @@ namespace bb::gfx {
 			return true;
 		}
 
-		void add_presenter(presenter* p)
+		static void add_presenter(presenter* p)
 		{
 			std::lock_guard<std::recursive_mutex> guard(presenters_lock);
 			if (presenter_count == 0) {
@@ -316,7 +316,7 @@ namespace bb::gfx {
 			presenters[presenter_count++] = p;
 		}
 
-		void remove_presenter(presenter* p)
+		static void remove_presenter(presenter* p)
 		{
 			std::lock_guard<std::recursive_mutex> guard(presenters_lock);
 			for (uint32_t i = 0; i < presenter_count; i++) {
@@ -329,7 +329,7 @@ namespace bb::gfx {
 				SDL_RemoveEventWatch(watch_window_size, nullptr);
 			}
 		}
-	} // namespace
+} // namespace presentation
 
 	bool start_presenter(surface_state& s)
 	{
@@ -360,11 +360,11 @@ namespace bb::gfx {
 		create_swapchain(s);
 		p->chain_w = s.chain.width;
 		p->chain_h = s.chain.height;
-		p->thread = SDL_CreateThread(presenter_main, "BlitzLLVM window", p);
+		p->thread = SDL_CreateThread(presentation::presenter_main, "BlitzLLVM window", p);
 		if (!p->thread) {
 			fail("The thread of the window could not be started.");
 		}
-		add_presenter(p);
+		presentation::add_presenter(p);
 		return true;
 	}
 
@@ -374,7 +374,7 @@ namespace bb::gfx {
 		if (!p) {
 			return;
 		}
-		remove_presenter(p);
+		presentation::remove_presenter(p);
 		SDL_LockMutex(p->mutex);
 		p->quit = true;
 		SDL_BroadcastCondition(p->cond);
@@ -498,10 +498,10 @@ namespace bb::gfx {
 	}
 
 #if defined(BB_TEST_HOOKS)
-	namespace {
+	namespace presentation {
 		// The prototype's drawing: the picture is cleared to a color, on the program's thread, and the GPU is waited for.
 		// Draws the way a program does: SetBuffer on the picture of the window, then the 2D commands; nothing waits for the GPU.
-		void draw_color(surface_state& s, float r, float gr, float b)
+		static void draw_color(surface_state& s, float r, float gr, float b)
 		{
 			int32_t saved = bb_graphics_buffer();
 			bb_set_buffer(presenter_buffer(s));
@@ -513,7 +513,7 @@ namespace bb::gfx {
 		}
 
 		// The width of the swapchain of the window that the last picture was shown in.
-		uint32_t shown_width(surface_state& s)
+		static uint32_t shown_width(surface_state& s)
 		{
 			presenter& p = *s.show;
 			SDL_LockMutex(p.mutex);
@@ -522,7 +522,7 @@ namespace bb::gfx {
 			return width;
 		}
 
-		void idle_for(Uint32 ms)
+		static void idle_for(Uint32 ms)
 		{
 			Uint64 until = SDL_GetTicks() + ms;
 			while (SDL_GetTicks() < until) {
@@ -530,7 +530,8 @@ namespace bb::gfx {
 				SDL_Delay(1);
 			}
 		}
-	} // namespace
+} // namespace presentation
+using namespace presentation;
 
 	// The test hook BLITZLLVM_TEST_PRESENTERS=<file>: two windows with a thread each. For 600 ms the program hands the first a new
 	// picture as fast as it can and the second one every 50 ms; then it does nothing for 300 ms; then it waits for a picture to be
