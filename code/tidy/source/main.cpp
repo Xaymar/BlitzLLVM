@@ -19,20 +19,6 @@ namespace blitz::tidy::program {
 	namespace tidy = blitz::tidy;
 
 	// The same userlibs as blitzcc: $BLITZLLVM_USERLIBS, else the one of the installation next to the executable.
-	static std::filesystem::path find_userlibs()
-	{
-		if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
-			return env;
-		}
-		auto bin_dir = blitz::tools::executable_path().parent_path();
-		for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
-			if (std::filesystem::is_directory(candidate)) {
-				return std::filesystem::weakly_canonical(candidate);
-			}
-		}
-		return {};
-	}
-
 	static void list_rules()
 	{
 		std::cout << "Rules (the name of each is also the name of the warning of blitzcc that it is built on):\n\n";
@@ -80,7 +66,7 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		// The compiler needs a place for the file, which stdin does not have: pretend it is in the current directory.
 		cfg.file = (name == "<stdin>") ? std::filesystem::current_path() / "stdin.bb" : std::filesystem::path(name);
 		if (cfg.userlibs_dir.empty()) {
-			cfg.userlibs_dir = find_userlibs();
+			cfg.userlibs_dir = blitz::tools::find_userlibs();
 		}
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
 		if (blitz::parser::default_include_dirs.empty()) {

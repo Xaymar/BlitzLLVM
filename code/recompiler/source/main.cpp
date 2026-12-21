@@ -184,19 +184,7 @@ int main(int argc, char** argv)
 		options.verbose    = verbose;
 		options.compatibility = compatibility;
 		// The user libraries are declared in the .decls files, where blitzcc looks for them too.
-		if (userlibs.empty()) {
-			if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
-				userlibs = env;
-			} else {
-				auto bin_dir = blitz::tools::executable_path().parent_path();
-				for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
-					if (fs::is_directory(candidate)) {
-						userlibs = fs::weakly_canonical(candidate);
-						break;
-					}
-				}
-			}
-		}
+		userlibs = blitz::tools::find_userlibs(userlibs);
 		if (!userlibs.empty()) {
 			options.userlibs     = blitz::keywords::load_userlibs(userlibs);
 			options.userlibs_dir = fs::absolute(userlibs).generic_string();

@@ -10,4 +10,9 @@ namespace blitz::tools {
 	 */
 	std::filesystem::path executable_path();
 
+	/** The folder of the user libraries (.decls files): the one given (a command line option), else BLITZLLVM_USERLIBS, else the first
+	 *  of ../userlibs, userlibs and ../share/blitzllvm/userlibs beside the program that exists. Empty if there is none.
+	 */
+	std::filesystem::path find_userlibs(std::filesystem::path const& given = {});
+
 } // namespace blitz::tools

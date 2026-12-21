@@ -810,23 +810,6 @@ namespace blitz::blitzcc {
 	// The 'userlibs' directory: --userlibs-dir, else the environment variable BLITZLLVM_USERLIBS, else the one of the installation, which
 	// is <prefix>/userlibs (portable layout, with the compiler in <prefix>/bin), next to the compiler (<prefix>/userlibs for a flat zip) or
 	// <prefix>/share/blitzllvm/userlibs for packages.
-	static std::filesystem::path find_userlibs(options const& opt)
-	{
-		if (!opt.userlibs_dir.empty()) {
-			return opt.userlibs_dir;
-		}
-		if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
-			return env;
-		}
-		auto bin_dir = blitz::tools::executable_path().parent_path();
-		for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
-			if (std::filesystem::is_directory(candidate)) {
-				return std::filesystem::weakly_canonical(candidate);
-			}
-		}
-		return {};
-	}
-
 } // namespace blitz::blitzcc
 using namespace blitz::blitzcc;
 
@@ -853,7 +836,7 @@ static int compiler_main(int argc, char** argv)
 			return 0;
 		}
 		if (opt.dump_keys) {
-			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), find_userlibs(opt));
+			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), blitz::tools::find_userlibs(opt.userlibs_dir));
 		}
 		if (opt.version) {
 			std::cout << "Compiler version:" << BLITZLLVM_VERSION << "\n"
@@ -1028,7 +1011,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.quiet      = opt.quiet;
 			compiler.silent     = opt.very_quiet;
 			compiler.warning_options = opt.warnings;
-			auto userlibs_dir = find_userlibs(opt);
+			auto userlibs_dir = blitz::tools::find_userlibs(opt.userlibs_dir);
 			compiler.userlibs = blitz::keywords::load_userlibs(userlibs_dir);
 			// Where the program looks for the libraries when it runs: here, next to itself, next to the source, and then the system.
 			compiler.userlibs_dir = userlibs_dir.empty() ? std::string() : std::filesystem::absolute(userlibs_dir).generic_string();
