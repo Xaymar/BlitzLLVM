@@ -19,8 +19,8 @@
 #include "core/environment.h"
 
 namespace bb::rhi {
-	namespace {
-		const char* name_of(backend which)
+	namespace backend_selection {
+		static const char* name_of(backend which)
 		{
 			switch (which) {
 			case backend::vulkan: return "vulkan";
@@ -31,7 +31,7 @@ namespace bb::rhi {
 		}
 
 		// What the name of BLITZLLVM_RENDERER stands for; none for "auto", for nothing and for a name that is not known.
-		backend asked_backend()
+		static backend asked_backend()
 		{
 			const char* wanted = bb_env("BLITZLLVM_RENDERER");
 			if (!wanted || !wanted[0] || !SDL_strcasecmp(wanted, "auto")) {
@@ -45,11 +45,11 @@ namespace bb::rhi {
 			fprintf(stderr, "warning: BLITZLLVM_RENDERER=%s is not a renderer (auto, vulkan, d3d11, opengl); the renderer is picked as for auto.\n", wanted);
 			return backend::none;
 		}
-	} // namespace
+} // namespace backend_selection
 
-	namespace {
+	namespace backend_selection {
 		// The table of a backend, null for one that this build does not have.
-		const backend_table* table_of(backend which)
+		static const backend_table* table_of(backend which)
 		{
 			switch (which) {
 			case backend::vulkan: return &vulkan_backend;
@@ -62,21 +62,21 @@ namespace bb::rhi {
 			default: return nullptr;
 			}
 		}
-	} // namespace
+} // namespace backend_selection
 
 	bool backend_built(backend which)
 	{
-		return table_of(which) != nullptr;
+		return backend_selection::table_of(which) != nullptr;
 	}
 
 	backend selected_backend()
 	{
 		static const backend selected = [] {
-			backend asked = asked_backend();
+			backend asked = backend_selection::asked_backend();
 			if (asked == backend::none) {
 				backend first = backend::none;
 				for (backend which : { backend::vulkan, backend::d3d11, backend::opengl }) { // The order of auto.
-					const backend_table* table = table_of(which);
+					const backend_table* table = backend_selection::table_of(which);
 					if (!table) {
 						continue;
 					}
@@ -94,10 +94,10 @@ namespace bb::rhi {
 			}
 			if (!backend_built(asked)) {
 				char message[160];
-				snprintf(message, sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", name_of(asked), name_of(asked));
+				snprintf(message, sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", backend_selection::name_of(asked), backend_selection::name_of(asked));
 				bb::gfx::fail(message);
 			}
-			active_backend = table_of(asked); // From here on every call of rhi/backend.inc goes to it.
+			active_backend = backend_selection::table_of(asked); // From here on every call of rhi/backend.inc goes to it.
 			return asked;
 		}();
 		return selected;
@@ -122,7 +122,7 @@ namespace bb::rhi {
 
 	const char* backend_name()
 	{
-		return name_of(selected_backend());
+		return backend_selection::name_of(selected_backend());
 	}
 } // namespace bb::rhi
 
