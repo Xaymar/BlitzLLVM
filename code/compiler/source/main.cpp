@@ -90,7 +90,7 @@
 //
 // As this is a Basic language, there is no concept of undefined or uninitialized anything. Every behavior is "well" defined even if confusing.
 
-namespace {
+namespace blitz::blitzcc {
 	struct options {
 		std::filesystem::path    input;
 		std::filesystem::path    output;
@@ -148,7 +148,7 @@ namespace {
 		std::vector<std::string> run_args; // For the program, when it is run.
 	};
 
-	void usage(const char* self)
+	static void usage(const char* self)
 	{
 		std::cout << "Usage: " << self << " [options] <input.bb|input.ll> [program arguments]\n"
 				  << "\n"
@@ -300,7 +300,7 @@ namespace {
 	}
 
 	// x86_64, x86 or arm64: the architecture of the target triple, or of this computer when there is no target.
-	std::string architecture_of(std::string const& target)
+	static std::string architecture_of(std::string const& target)
 	{
 		if (target.empty()) {
 #if defined(__aarch64__) || defined(_M_ARM64)
@@ -324,7 +324,7 @@ namespace {
 		return name;
 	}
 
-	std::filesystem::path executable_path()
+	static std::filesystem::path executable_path()
 	{
 #if defined(_WIN32)
 		wchar_t buffer[32768];
@@ -346,7 +346,7 @@ namespace {
 	// A new folder for the files of one build, that nobody else has made or can write to. The name can't be guessed from the files
 	// that are built, as anyone else who can write to the temporary folder could otherwise make the folder first (or replace the
 	// files in it while they are built), and have the compiler write to where they point or build what they wrote.
-	std::filesystem::path make_temp_dir()
+	static std::filesystem::path make_temp_dir()
 	{
 		std::random_device                      device;
 		std::uniform_int_distribution<uint64_t> any;
@@ -376,7 +376,7 @@ namespace {
 	// driver profiles) know some names of executables as games, and force VSync or Auto HDR on a program of that name while it is in
 	// the foreground, whatever it asks for. A name that is new for every build matches none of them. The random part is hexadecimal,
 	// which is safe in every file system and can't spell "patch", "setup" or "install", which make Windows ask for administrator rights.
-	std::string random_program_name()
+	static std::string random_program_name()
 	{
 		std::random_device                      device;
 		std::uniform_int_distribution<uint64_t> any(0, 0xFFFFFFFFFFFFull);
@@ -393,7 +393,7 @@ namespace {
 	};
 
 	// Says how a process ended in words for an error message, such as "returned 1" or "was killed by signal 9 (Killed)".
-	std::string describe(process_result const& result)
+	static std::string describe(process_result const& result)
 	{
 		char buffer[160];
 		if (result.signal != 0) {
@@ -414,7 +414,7 @@ namespace {
 	}
 
 	// Only what no shell does anything with is left as it is, for the command line that --verbose prints.
-	std::string quote(std::string const& arg)
+	static std::string quote(std::string const& arg)
 	{
 		if (!arg.empty() && (arg.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-+=:,./@") == std::string::npos)) {
 			return arg;
@@ -435,7 +435,7 @@ namespace {
 	// registry (HKCU and HKLM\Software\Microsoft\Command Processor), and an AutoRun with a "cd" in it (conda, clink and others set one
 	// up) moved the program away from the folder of its source. It also can't take a command line longer than 8191 characters, which
 	// the link line of a program in a deep folder reaches, and it expands %NAME% even inside quotes.
-	std::wstring widen(std::string const& text)
+	static std::wstring widen(std::string const& text)
 	{
 		if (text.empty()) {
 			return {};
@@ -448,7 +448,7 @@ namespace {
 
 	// One argument as CommandLineToArgvW and the C runtime split it again: quotes around it when needed, a quote inside it and the
 	// backslashes before a quote doubled.
-	std::wstring quote_argument(std::wstring const& arg)
+	static std::wstring quote_argument(std::wstring const& arg)
 	{
 		if (!arg.empty() && (arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)) {
 			return arg;
@@ -470,7 +470,7 @@ namespace {
 
 	// Starts the command and waits for it. With search, the first word is looked up like a command (in PATH, with .exe added), else it
 	// is the path of the program.
-	process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
+	static process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
 	{
 		std::wstring line;
 		for (auto const& part : command) {
@@ -508,7 +508,7 @@ namespace {
 #else
 	// Processes are started straight away with fork and exec, without a shell in between that could change the folder or what the
 	// arguments are. That exec failed comes back through a pipe, so it isn't mistaken for a program that returned 127.
-	process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
+	static process_result spawn(std::vector<std::string> const& command, std::filesystem::path const& directory, bool search, bool verbose)
 	{
 		if (verbose) {
 			std::string line;
@@ -590,18 +590,18 @@ namespace {
 #endif
 
 	// A tool (clang), looked up in PATH unless it is given as a path.
-	process_result run(std::vector<std::string> const& command, bool verbose)
+	static process_result run(std::vector<std::string> const& command, bool verbose)
 	{
 		return spawn(command, {}, command.front().find_first_of("/\\") == std::string::npos, verbose);
 	}
 
 	// The built program, in the folder of its source like the original does it.
-	int run_program(std::vector<std::string> const& command, std::filesystem::path const& directory, bool verbose)
+	static int run_program(std::vector<std::string> const& command, std::filesystem::path const& directory, bool verbose)
 	{
 		return spawn(command, directory, false, verbose).code;
 	}
 
-	void write_file(std::filesystem::path const& path, std::string const& data)
+	static void write_file(std::filesystem::path const& path, std::string const& data)
 	{
 		std::ofstream stream(path, std::ios_base::binary);
 		stream.write(data.data(), std::streamsize(data.size()));
@@ -610,7 +610,7 @@ namespace {
 		}
 	}
 
-	bool parse_arguments(int argc, char** argv, options& opt)
+	static bool parse_arguments(int argc, char** argv, options& opt)
 	{
 		// --help and --version answer before anything else is looked at, so a bad option next to them does not matter. What is
 		// after --args or -- belongs to the program or to clang, and the value of an option such as -o is skipped. Whichever of the two
@@ -834,7 +834,7 @@ namespace {
 	// The 'userlibs' directory: --userlibs-dir, else the environment variable BLITZLLVM_USERLIBS, else the one of the installation, which
 	// is <prefix>/userlibs (portable layout, with the compiler in <prefix>/bin), next to the compiler (<prefix>/userlibs for a flat zip) or
 	// <prefix>/share/blitzllvm/userlibs for packages.
-	std::filesystem::path find_userlibs(options const& opt)
+	static std::filesystem::path find_userlibs(options const& opt)
 	{
 		if (!opt.userlibs_dir.empty()) {
 			return opt.userlibs_dir;
@@ -851,7 +851,8 @@ namespace {
 		return {};
 	}
 
-} // namespace
+} // namespace blitz::blitzcc
+using namespace blitz::blitzcc;
 
 static int compiler_main(int argc, char** argv)
 {
