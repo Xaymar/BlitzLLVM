@@ -20,23 +20,23 @@ namespace bb {
 	buffer<uint8_t> grid_flags;
 }
 
-namespace {
+namespace bb::scene::grid {
 	using namespace bb;
 
 	// Below this many meshes reading all of them is quick enough, and nothing is done.
-	constexpr uint32_t min_meshes = 4096;
+	static constexpr uint32_t min_meshes = 4096;
 	// The grid is only made once the meshes have stayed as they are for this many looks, which is when their records are made.
-	constexpr int      settle_looks = 3;
+	static constexpr int      settle_looks = 3;
 	// A mesh much larger than the cells would be in the way of many, so it is looked at every time instead.
-	constexpr float    oversize = 2.0f;
+	static constexpr float    oversize = 2.0f;
 	// The grid costs a little for every mesh that is touched between two frames (it leaves its cell and goes back in later), so when
 	// more than this share of the meshes are touched in one frame, reading all of them is quicker and the grid is not used. It is used again
 	// when the share has dropped to 90% of this.
-	constexpr double   move_share = 0.05;
-	constexpr double   move_hysteresis = 0.9;
+	static constexpr double   move_share = 0.05;
+	static constexpr double   move_hysteresis = 0.9;
 	// Sorting the members of the cells in view and visiting them in order costs more than reading every mesh once this share of the
 	// meshes are in cells that are in view, so the grid is not used for that look.
-	constexpr double   scan_share = 0.1;
+	static constexpr double   scan_share = 0.1;
 
 	// What stands in a list for an entity. It only counts as long as the generation is the one the entity has now, which is changed
 	// whenever the entity leaves the place it was put in, so that a list never has to be searched to take something out.
@@ -53,23 +53,23 @@ namespace {
 		std::vector<entry> members; // Including the ones that do not any more.
 	};
 
-	std::vector<uint32_t>   generations;
-	std::vector<uint32_t>   cell_of;
-	std::vector<cell>       cells;
-	std::unordered_map<uint64_t, uint32_t> cell_index;
-	std::vector<entry>      loose;     // The meshes that are not in a cell.
-	std::vector<uint32_t>   candidates;
-	std::vector<cell*>      seen_cells; // The cells that are in view for the look being made.
-	uint32_t                mesh_count = 0;
-	bool                    active     = false;
-	float                   cell_size  = 0;
-	uint32_t                seen_epoch = 0;
-	int                     settled    = 0;
-	std::vector<uint32_t>   touched;   // The meshes that something asked for since the last frame was drawn.
-	size_t                  moved      = 0; // How many that were, when this frame began.
-	bool                    suppressed = false; // So many are touched that the grid is not used, see move_share.
+	static std::vector<uint32_t>   generations;
+	static std::vector<uint32_t>   cell_of;
+	static std::vector<cell>       cells;
+	static std::unordered_map<uint64_t, uint32_t> cell_index;
+	static std::vector<entry>      loose;     // The meshes that are not in a cell.
+	static std::vector<uint32_t>   candidates;
+	static std::vector<cell*>      seen_cells; // The cells that are in view for the look being made.
+	static uint32_t                mesh_count = 0;
+	static bool                    active     = false;
+	static float                   cell_size  = 0;
+	static uint32_t                seen_epoch = 0;
+	static int                     settled    = 0;
+	static std::vector<uint32_t>   touched;   // The meshes that something asked for since the last frame was drawn.
+	static size_t                  moved      = 0; // How many that were, when this frame began.
+	static bool                    suppressed = false; // So many are touched that the grid is not used, see move_share.
 
-	void reset_cell(cell& c)
+	static void reset_cell(cell& c)
 	{
 		c.lo[0] = c.lo[1] = c.lo[2] = 1e30f;
 		c.hi[0] = c.hi[1] = c.hi[2] = -1e30f;
@@ -78,7 +78,7 @@ namespace {
 		c.members.clear();
 	}
 
-	void deactivate()
+	static void deactivate()
 	{
 		if (!active) {
 			return;
@@ -93,14 +93,14 @@ namespace {
 		}
 	}
 
-	bool record_holds(int handle, entity& e)
+	static bool record_holds(int handle, entity& e)
 	{
 		cull_record& r = cull_record_of(handle);
 		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && (memcmp(r.state, e.position.data(), sizeof(r.state)) == 0) && isfinite(r.radius)
 			&& isfinite(r.center[0]) && isfinite(r.center[1]) && isfinite(r.center[2]);
 	}
 
-	bool cell_key(const float* center, uint64_t& key)
+	static bool cell_key(const float* center, uint64_t& key)
 	{
 		int64_t part[3];
 		for (int k = 0; k < 3; k++) {
@@ -115,7 +115,7 @@ namespace {
 	}
 
 	// Puts a mesh in the cell its sphere is in, if the grid can hold it.
-	bool promote(int handle, entity& e)
+	static bool promote(int handle, entity& e)
 	{
 		cull_record& r = cull_record_of(handle);
 		uint64_t key;
@@ -153,7 +153,7 @@ namespace {
 
 	// The cells are a few times as wide as the typical mesh (of the first ones that have a record), as a cell that holds hundreds
 	// of them is read for any one that is in view, and one per mesh is no better than reading the meshes.
-	void choose_cell_size()
+	static void choose_cell_size()
 	{
 		double   sum   = 0;
 		uint32_t count = 0;
@@ -172,7 +172,7 @@ namespace {
 		}
 	}
 
-	void activate()
+	static void activate()
 	{
 		active = true;
 		loose.clear();
@@ -186,7 +186,7 @@ namespace {
 	}
 
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
-	bool box_may_be_seen(const cell& c, vector3 const& origin, const vector4* planes, float inflate)
+	static bool box_may_be_seen(const cell& c, vector3 const& origin, const vector4* planes, float inflate)
 	{
 		vector3 middle, half;
 		for (int k = 0; k < 3; k++) {
@@ -203,14 +203,15 @@ namespace {
 		return true;
 	}
 
-	void fail_verify(int handle, const char* why)
+	static void fail_verify(int handle, const char* why)
 	{
 		char text[160];
 		snprintf(text, sizeof(text), "Internal error: the spatial grid skipped mesh %d, but %s.", handle, why);
 		bb_runtime_error(text);
 		exit(1);
 	}
-} // namespace
+} // namespace bb::scene::grid
+using namespace bb::scene::grid;
 
 void bb::grid_entity_added(int handle, int kind)
 {

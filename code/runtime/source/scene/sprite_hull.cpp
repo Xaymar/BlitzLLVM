@@ -21,13 +21,13 @@
 #include <vector>
 
 namespace bb::gfx {
-	namespace {
+	namespace hull_clipping {
 		struct corner {
 			float x, y;
 		};
 
 		// Keeps the part of the polygon where a * x + b * y <= c.
-		void clip(std::vector<corner>& polygon, float a, float b, float c)
+		static void clip(std::vector<corner>& polygon, float a, float b, float c)
 		{
 			std::vector<corner> out;
 			for (size_t i = 0; i < polygon.size(); i++) {
@@ -44,7 +44,7 @@ namespace bb::gfx {
 			polygon = std::move(out);
 		}
 
-		float area(std::vector<corner> const& polygon)
+		static float area(std::vector<corner> const& polygon)
 		{
 			float sum = 0;
 			for (size_t i = 0; i < polygon.size(); i++) {
@@ -53,7 +53,7 @@ namespace bb::gfx {
 			}
 			return 0.5f * fabsf(sum);
 		}
-	} // namespace
+} // namespace hull_clipping
 
 	// Finds the smallest octagon (a square with its corners cut off along the 4 diagonal directions) that has all of the
 	// visible pixels in it, and makes it a bit bigger so that filtering and mip maps do not show a cut. A round texture such as a
@@ -115,7 +115,7 @@ namespace bb::gfx {
 		lo[3] -= px + py;
 		hi[3] += px + py;
 
-		std::vector<corner> polygon = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+		std::vector<hull_clipping::corner> polygon = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
 		clip(polygon, 1, 0, hi[0]);
 		clip(polygon, -1, 0, -lo[0]);
 		clip(polygon, 0, 1, hi[1]);

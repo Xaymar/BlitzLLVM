@@ -1162,9 +1162,9 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	}
 }
 
-namespace {
+namespace bb::scene::animation_nodes {
 	// Nodes for an entity and everything below it, parents before the children.
-	void add_nodes(animation& a, int handle, int parent)
+	static void add_nodes(animation& a, int handle, int parent)
 	{
 		entity*    e = get_entity(handle);
 		anim_node* n = new anim_node();
@@ -1189,7 +1189,7 @@ namespace {
 	}
 
 	// Moves the keys of the entity of a node to the node, for the frames from an offset on, and forgets them.
-	bool take_pending_keys(anim_node& n, float offset)
+	static bool take_pending_keys(anim_node& n, float offset)
 	{
 		entity* e = get_entity(n.handle);
 		if (!e || !e->pending_keys) {
@@ -1223,7 +1223,8 @@ namespace {
 		e->pending_keys = nullptr;
 		return true;
 	}
-} // namespace
+} // namespace bb::scene::animation_nodes
+using namespace bb::scene::animation_nodes;
 
 // AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
 // that has no animation yet gets one, for itself and everything below it.

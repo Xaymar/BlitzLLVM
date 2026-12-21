@@ -789,10 +789,10 @@ void bb::scene::set_world_turn(entity& e, quaternion q)
 	e.rotation = turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
-namespace {
+namespace bb::scene::entities {
 	// The world matrix of an entity, from the cache if nothing it is made of changed. stamp is that of the matrix, or 0 if it can't be
 	// kept (the entity or one of its parents is between two captures, see local_tweened); then the matrix is in scratch.
-	matrix4x4 const& cached_world(int handle, uint64_t& stamp, matrix4x4& scratch)
+	static matrix4x4 const& cached_world(int handle, uint64_t& stamp, matrix4x4& scratch)
 	{
 		entity* e = get_entity(handle);
 		stamp     = 0;
@@ -829,7 +829,8 @@ namespace {
 		}
 		return out;
 	}
-} // namespace
+} // namespace bb::scene::entities
+using namespace bb::scene::entities;
 
 matrix4x4 bb::world_matrix(int handle)
 {
@@ -844,16 +845,16 @@ matrix4x4 const& bb::scene::world_matrix_of(int handle, matrix4x4& scratch)
 	return cached_world(handle, stamp, scratch);
 }
 
-namespace {
+namespace bb::scene::entities {
 	// Whether an entity and all of its parents are shown, for each entity (handle - 1) that was a parent during a scan of
 	// for_each_visible: the number of that scan times two, plus 1 if shown. Usually everything hangs off a few parents (a scene pivot,
 	// a level, a model), so working this out again for every entity would read the same few parents over and over, each far from
 	// the entity in memory. With the marks every parent is read once per scan; a mark of an older scan is not looked at.
-	buffer<uint32_t> shown_marks;
-	uint32_t         shown_scan = 0;
+	static buffer<uint32_t> shown_marks;
+	static uint32_t         shown_scan = 0;
 
 	// A new scan number; on overflow the marks are cleared so that no old one can match.
-	uint32_t next_shown_scan()
+	static uint32_t next_shown_scan()
 	{
 		if (++shown_scan > (UINT32_MAX >> 1)) {
 			memset(shown_marks.data, 0, size_t(shown_marks.size) * sizeof(uint32_t));
@@ -864,7 +865,7 @@ namespace {
 
 	// Whether parent and all of its parents are shown. Goes up until a hidden one, a missing one, one already known in this scan or
 	// the top, then marks every one on the way with the answer.
-	bool parents_shown(int parent, uint32_t scan)
+	static bool parents_shown(int parent, uint32_t scan)
 	{
 		static buffer<int> chain;
 		chain.clear();
@@ -895,11 +896,11 @@ namespace {
 		}
 		return shown;
 	}
-} // namespace
+} // namespace bb::scene::entities
 
-namespace {
+namespace bb::scene::entities {
 	// Whether the entity (handle - 1) and all of its parents are shown, from entity_links alone.
-	__attribute__((always_inline)) inline bool links_shown(uint32_t index, uint32_t scan)
+	static __attribute__((always_inline)) inline bool links_shown(uint32_t index, uint32_t scan)
 	{
 		const uint32_t link = entity_links[index];
 		if (link & 1) {
@@ -918,13 +919,13 @@ namespace {
 
 	// Debug programs check that the links say what the entities say, so that a place that changes parent or hidden without
 	// link_state_changed shows up.
-	inline void verify_link(bool check, int handle, entity const& e)
+	static inline void verify_link(bool check, int handle, entity const& e)
 	{
 		if (__builtin_expect(check, 0) && (entity_links[uint32_t(handle) - 1] != link_of(e))) {
 			bb_runtime_error("Internal error: the parent or the visibility of an entity changed without the scene being told.");
 		}
 	}
-} // namespace
+} // namespace bb::scene::entities
 
 void bb::set_entity_hidden(int handle, bool hidden)
 {
@@ -1321,7 +1322,7 @@ BB_ENTITY_COMMAND(void, bb_move_entity, "MoveEntity", (float x, float y, float z
 	}
 }
 
-namespace {
+namespace bb::scene::entities {
 	// turn::from_angles, remembering the angles it was last given: games turn many entities by the same angles each frame (TurnEntity e,
 	// 0, speed, 0), which then cost no sine or cosine. A frame often has a few such angles (the player turns by one, the camera is set to
 	// another), so the turns of the last angles are kept in a small table, one place for each set of angles (picked by their bits). The
@@ -1331,9 +1332,9 @@ namespace {
 		quaternion turn;
 		quaternion normalized;
 	};
-	constexpr uint32_t turn_table_bits = 6;
+	static constexpr uint32_t turn_table_bits = 6;
 
-	turn_of* make_turn_table()
+	static turn_of* make_turn_table()
 	{
 		static turn_of table[1u << turn_table_bits];
 		turn_of        zero = { { 0, 0, 0 }, turn::from_angles(0, 0, 0), {} };
@@ -1343,9 +1344,9 @@ namespace {
 		}
 		return table;
 	}
-	turn_of* const turn_table = make_turn_table();
+	static turn_of* const turn_table = make_turn_table();
 
-	[[gnu::always_inline]] inline turn_of const& turn_of_angles(float pitch, float yaw, float roll)
+	[[gnu::always_inline]] static inline turn_of const& turn_of_angles(float pitch, float yaw, float roll)
 	{
 		uint32_t bits[3];
 		memcpy(&bits[0], &pitch, 4);
@@ -1360,7 +1361,7 @@ namespace {
 		}
 		return entry;
 	}
-} // namespace
+} // namespace bb::scene::entities
 
 // Like the original: the angles become a quaternion (rotationQuat), which is the entity's rotation, or its rotation in the world.
 BB_ENTITY_COMMAND(void, bb_rotate_entity, "RotateEntity", (float pitch, float yaw, float roll, int32_t global), (pitch, yaw, roll, global))
