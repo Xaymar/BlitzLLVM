@@ -49,8 +49,8 @@ using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace {
-	constexpr float frames_per_second = 60;
+namespace gltf {
+	static constexpr float frames_per_second = 60;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Reading the file with cgltf
@@ -58,11 +58,11 @@ namespace {
 	// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see core/mapped_file.h). cgltf only gives the
 	// bytes back to release_file, and not always with the size of the file, so what each one is is kept here. Models are loaded on
 	// loader threads as well, hence the lock.
-	std::mutex                                     open_files_lock;
-	std::unordered_map<const void*, bb_mapped_file> open_files;
+	static std::mutex                                     open_files_lock;
+	static std::unordered_map<const void*, bb_mapped_file> open_files;
 
 	// Files are opened by the paths of programs, which are not always the ones of the system.
-	cgltf_result read_file(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data)
+	static cgltf_result read_file(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data)
 	{
 		bb_mapped_file file;
 		if (!bb_map_file(bb_native_path(path), &file)) {
@@ -87,7 +87,7 @@ namespace {
 		return cgltf_result_success;
 	}
 
-	void release_file(const cgltf_memory_options*, const cgltf_file_options*, void* data, cgltf_size)
+	static void release_file(const cgltf_memory_options*, const cgltf_file_options*, void* data, cgltf_size)
 	{
 		bb_mapped_file file = {};
 		{
@@ -105,7 +105,7 @@ namespace {
 		}
 	}
 
-	cgltf_options make_options()
+	static cgltf_options make_options()
 	{
 		cgltf_options options = {};
 		options.file.read     = read_file;
@@ -115,7 +115,7 @@ namespace {
 
 	// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text/cp1252.h).
 	// The name a glTF file gives, as the program would write it, so that it joins the path of the program to it.
-	std::string program_name_of_uri(const char* uri)
+	static std::string program_name_of_uri(const char* uri)
 	{
 		std::string decoded = uri;
 		decoded.resize(cgltf_decode_uri(&decoded[0]));
@@ -134,7 +134,7 @@ namespace {
 	};
 
 	// Parses the bytes and reads the buffers. With checks, the accessors are verified to stay inside their buffers.
-	bool open_document(const uint8_t* bytes, size_t size, const char* path, document& d, bool checks)
+	static bool open_document(const uint8_t* bytes, size_t size, const char* path, document& d, bool checks)
 	{
 		cgltf_options options = make_options();
 		if (cgltf_parse(&options, bytes, size, &d.data) != cgltf_result_success) {
@@ -165,7 +165,7 @@ namespace {
 		return !checks || (cgltf_validate(d.data) == cgltf_result_success);
 	}
 
-	bool read_whole_file(const std::string& path, std::vector<uint8_t>& out)
+	static bool read_whole_file(const std::string& path, std::vector<uint8_t>& out)
 	{
 		cgltf_size size = 0;
 		void*      data = nullptr;
@@ -177,7 +177,7 @@ namespace {
 		return true;
 	}
 
-	std::string name_of_file(const char* path)
+	static std::string name_of_file(const char* path)
 	{
 		const char* slash = strrchr(path, '/');
 		const char* back  = strrchr(path, '\\');
@@ -187,7 +187,7 @@ namespace {
 		return slash ? std::string(slash + 1) : std::string(path);
 	}
 
-	bool has_extension(const std::string& s, const char* ext)
+	static bool has_extension(const std::string& s, const char* ext)
 	{
 		size_t n = strlen(ext);
 		if (s.size() < n) {
@@ -201,7 +201,7 @@ namespace {
 		return true;
 	}
 
-	char* duplicate(const std::string& s)
+	static char* duplicate(const std::string& s)
 	{
 		char* out = static_cast<char*>(bb_malloc(s.size() + 1));
 		memcpy(out, s.c_str(), s.size() + 1);
@@ -209,7 +209,7 @@ namespace {
 	}
 
 	// All of an accessor as floats, with the number of values for each element.
-	bool floats(const cgltf_accessor* a, std::vector<float>& out, int& comps, uint32_t& count)
+	static bool floats(const cgltf_accessor* a, std::vector<float>& out, int& comps, uint32_t& count)
 	{
 		if (!a || !a->count || (a->count > 100000000)) {
 			return false;
@@ -224,13 +224,13 @@ namespace {
 	// glTF to Blitz3D
 	////////////////////////////////////////////////////////////////////////////
 	// A quaternion of glTF (x, y, z, w) as the model has it (w, x, y, z).
-	quaternion quaternion_in(const float* q)
+	static quaternion quaternion_in(const float* q)
 	{
 		return { q[3], -q[0], q[1], q[2] };
 	}
 
 	// The position, scale and rotation of a node, from its matrix or its parts.
-	void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot)
+	static void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot)
 	{
 		float t[3] = { 0, 0, 0 }, s[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 };
 		if (node.has_matrix) {
@@ -1293,15 +1293,15 @@ namespace {
 			return any || (m.nodes.size > 1);
 		}
 	};
-} // namespace
+} // namespace gltf
 
 bool read_gltf(const char* path, const uint8_t* data, size_t size, model& m)
 {
-	document d;
+	gltf::document d;
 	if (!open_document(data, size, path, d, true)) {
 		return false;
 	}
-	builder b(d.data, m, path);
+	gltf::builder b(d.data, m, path);
 	return b.build();
 }
 
@@ -1313,13 +1313,13 @@ bool gltf_split(const char* reference, std::string& file, int& index)
 	if ((hash != std::string::npos) && (hash + 1 < s.size())) {
 		std::string digits = s.substr(hash + 1);
 		std::string before = s.substr(0, hash);
-		if ((digits.find_first_not_of("0123456789") == std::string::npos) && digits.size() < 9 && (has_extension(before, ".glb") || has_extension(before, ".gltf"))) {
+		if ((digits.find_first_not_of("0123456789") == std::string::npos) && digits.size() < 9 && (gltf::has_extension(before, ".glb") || gltf::has_extension(before, ".gltf"))) {
 			file  = before;
 			index = atoi(digits.c_str());
 			return true;
 		}
 	}
-	if (has_extension(s, ".glb") || has_extension(s, ".gltf")) {
+	if (gltf::has_extension(s, ".glb") || gltf::has_extension(s, ".gltf")) {
 		file = s;
 		return true;
 	}
@@ -1332,7 +1332,7 @@ bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& 
 	if (!whole.open(bb_native_path(file.c_str()))) {
 		return false;
 	}
-	document d;
+	gltf::document d;
 	// Not every buffer has to be there: only the ones that hold the picture are used.
 	if (!open_document(whole.data(), whole.size(), file.c_str(), d, false) || (index < 0) || (size_t(index) >= d.data->images_count)) {
 		return false;
@@ -1352,19 +1352,19 @@ bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& 
 		}
 		size_t decoded = length / 4 * 3 - pad;
 		void*  out     = nullptr;
-		cgltf_options options = make_options();
+		cgltf_options options = gltf::make_options();
 		if (cgltf_load_buffer_base64(&options, decoded, comma + 1, &out) != cgltf_result_success) {
 			return false;
 		}
 		bytes.assign(static_cast<uint8_t*>(out), static_cast<uint8_t*>(out) + decoded);
 		free(out);
 	} else if (image.uri) {
-		std::string uri = program_name_of_uri(image.uri);
+		std::string uri = gltf::program_name_of_uri(image.uri);
 		for (char& c : uri) {
 			if (c == '\\') c = '/';
 		}
 		size_t slash = file.find_last_of("/\\");
-		if (!read_whole_file((slash == std::string::npos ? std::string() : file.substr(0, slash + 1)) + uri, bytes)) {
+		if (!gltf::read_whole_file((slash == std::string::npos ? std::string() : file.substr(0, slash + 1)) + uri, bytes)) {
 			return false;
 		}
 		hint = uri;
