@@ -26,8 +26,8 @@ int32_t bb_gui_live(void);
 using blitzllvm::int32_rect_t;
 
 namespace bb::gui {
-	namespace {
-		int requested[3] = { 0, 0, 0 };
+	namespace dialogs {
+		static int requested[3] = { 0, 0, 0 };
 
 		struct modal_state {
 			bool done = false, accepted = false;
@@ -38,43 +38,43 @@ namespace bb::gui {
 			int  window = 0, surface = 0; // The window of the GUI that it is drawn in and the window of the computer that is.
 			int  w = 0, h = 0;            // How big that is, which it is drawn in the middle of.
 		};
-		modal_state dialog;
+		static modal_state dialog;
 
-		constexpr int font_sizes[] = { 8, 10, 12, 14, 16, 18, 20, 24, 28, 32 };
-		constexpr int font_count   = int(sizeof(font_sizes) / sizeof(font_sizes[0]));
+		static constexpr int font_sizes[] = { 8, 10, 12, 14, 16, 18, 20, 24, 28, 32 };
+		static constexpr int font_count   = int(sizeof(font_sizes) / sizeof(font_sizes[0]));
 
-		int32_rect_t window_box()
+		static int32_rect_t window_box()
 		{
 			int w = dialog.w, h = dialog.h;
 			int dw = dialog.kind ? 260 : 340, dh = dialog.kind ? 60 + font_count * 20 + 40 : 190;
 			return { (w - dw) / 2, (h - dh) / 2, dw, dh };
 		}
 
-		int32_rect_t ok_box()
+		static int32_rect_t ok_box()
 		{
 			int32_rect_t b = window_box();
 			return { b.x + b.w - 170, b.y + b.h - 34, 76, 24 };
 		}
 
-		int32_rect_t cancel_box()
+		static int32_rect_t cancel_box()
 		{
 			int32_rect_t b = window_box();
 			return { b.x + b.w - 88, b.y + b.h - 34, 76, 24 };
 		}
 
-		int32_rect_t bar_box(int i)
+		static int32_rect_t bar_box(int i)
 		{
 			int32_rect_t b = window_box();
 			return { b.x + 70, b.y + 44 + i * 30, 256 + 0, 16 };
 		}
 
-		void rectangle(int32_rect_t b, int r, int g, int bl)
+		static void rectangle(int32_rect_t b, int r, int g, int bl)
 		{
 			bb_color(r, g, bl);
 			gui_fill(b.x, b.y, b.w, b.h);
 		}
 
-		void draw_dialog(int window, int width, int height)
+		static void draw_dialog(int window, int width, int height)
 		{
 			if (window != dialog.window) {
 				return; // Another window: the requester is not in it.
@@ -130,7 +130,7 @@ namespace bb::gui {
 			gui_text(cancel.x + 10, cancel.y + 6, "Cancel", 0, 12);
 		}
 
-		void set_bar(int i, int x)
+		static void set_bar(int i, int x)
 		{
 			int32_rect_t b  = bar_box(i);
 			int v = x - b.x;
@@ -138,7 +138,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void mouse_position(SDL_Event const& e, int* x, int* y)
+		static void mouse_position(SDL_Event const& e, int* x, int* y)
 		{
 			float ex = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.x : e.button.x;
 			float ey = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.y : e.button.y;
@@ -148,7 +148,7 @@ namespace bb::gui {
 
 		// What the windows tell while the requester is shown, with the window of the computer it came from (0 for the one of
 		// Graphics). The mouse counts in the requester's window only; the keys count wherever they are pressed.
-		bool on_event(void const* data, int window)
+		static bool on_event(void const* data, int window)
 		{
 			SDL_Event const& e = *static_cast<SDL_Event const*>(data);
 			bool             mine = window == dialog.surface;
@@ -223,7 +223,7 @@ namespace bb::gui {
 		// Shows a requester and waits for the person to be done with it: in the active window of the GUI, or in a window of its own
 		// in the middle of the desktop when there is none (the window of Graphics is the program's alone). False where it can't be
 		// shown, which is taken as cancelled.
-		bool run_modal()
+		static bool run_modal()
 		{
 			ui.modal      = 1;
 			modal_handler = on_event; // Before a window of its own is made, so that what that window tells goes to the requester.
@@ -271,7 +271,7 @@ namespace bb::gui {
 
 		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> answers a requester without showing it, for the tests: 0 accepts what it starts with, anything else
 		// cancels it. Without the hooks of the tests (BB_TEST_HOOKS) nothing answers in place of the user.
-		bool answered(bool& accepted)
+		static bool answered(bool& accepted)
 		{
 #if defined(BB_TEST_HOOKS)
 			const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER");
@@ -290,7 +290,7 @@ namespace bb::gui {
 			char*         path = nullptr;
 		};
 
-		void SDLCALL file_done(void* userdata, const char* const* list, int filter)
+		static void SDLCALL file_done(void* userdata, const char* const* list, int filter)
 		{
 			(void)filter;
 			file_result* r = static_cast<file_result*>(userdata);
@@ -300,7 +300,7 @@ namespace bb::gui {
 			r->done = true;
 		}
 
-		const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int count)
+		static const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int count)
 		{
 			if (!bb_gui_live()) {
 				return string_result("");
@@ -336,10 +336,11 @@ namespace bb::gui {
 			bb_free(result.path);
 			return out;
 		}
-	} // namespace
+} // namespace dialogs
 } // namespace bb::gui
 
 using namespace bb::gui;
+using namespace bb::gui::dialogs;
 
 extern "C" {
 
