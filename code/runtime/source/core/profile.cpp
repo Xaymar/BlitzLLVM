@@ -20,11 +20,11 @@
 
 // Where the text of the profiling goes (stderr, a file, a string the program can take) and the numbers of the last frame.
 namespace bb {
-	namespace {
-		FILE*       output_file    = nullptr;
+	namespace profile {
+		static FILE*       output_file    = nullptr;
 
 		// Sections of the program (ProfileSectionStart/End): their keys come after the ones above, in the order they were first used.
-		constexpr int custom_max = 64;
+		static constexpr int custom_max = 64;
 		struct section {
 			char     key[64];
 			Uint64   start;
@@ -33,10 +33,10 @@ namespace bb {
 			double   last;  // Milliseconds in the last measured frame.
 			double   total; // Milliseconds since the start, which the report of a second takes the difference of.
 		};
-		section sections[custom_max];
-		int     section_count = 0;
+		static section sections[custom_max];
+		static int     section_count = 0;
 
-		bool same_key(const char* a, const char* b)
+		static bool same_key(const char* a, const char* b)
 		{
 			while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
 				a++;
@@ -45,7 +45,7 @@ namespace bb {
 			return !*a && !*b;
 		}
 
-		section* find_section(const char* key, bool create)
+		static section* find_section(const char* key, bool create)
 		{
 			for (int i = 0; i < section_count; i++) {
 				if (same_key(key, sections[i].key)) {
@@ -66,9 +66,9 @@ namespace bb {
 			return result;
 		}
 
-		uint32_t last_number = 0;               // The Flip that ended the last measured frame.
-		float    last_values[PROFILE_ITEMS] = {}; // And what it measured.
-	} // namespace
+		static uint32_t last_number = 0;               // The Flip that ended the last measured frame.
+		static float    last_values[PROFILE_ITEMS] = {}; // And what it measured.
+} // namespace profile
 
 	const char* const profile_item_names[PROFILE_ITEMS] = { "frame", "UpdateWorld", "animation", "RenderWorld", "EntityInView", "CopyRect", "Flip", "Delay", "RenderWorld: lights+cameras", "RenderWorld: collect", "RenderWorld: draws", "RenderWorld: sort+group", "record commands", "waiting for the GPU", "gpu scene", "gpu 2d", "gpu copy", "gpu present", "gpu frame", "vkQueueSubmit", "vkQueuePresentKHR", "gpu idle", "gpu drains", "memory blocks", "memory freed", "pipelines built" };
 
@@ -92,20 +92,20 @@ namespace bb {
 		if (length <= 0) {
 			return;
 		}
-		FILE* target = output_file ? output_file : stderr;
+		FILE* target = profile::output_file ? profile::output_file : stderr;
 		fwrite(text, 1, size_t(length), target);
 		fflush(target);
 	}
 
 	void profile_set_output(const char* path)
 	{
-		if (output_file) {
-			fclose(output_file);
-			output_file = nullptr;
+		if (profile::output_file) {
+			fclose(profile::output_file);
+			profile::output_file = nullptr;
 		}
 		if (path && *path) {
-			output_file = fopen(path, "wb");
-			if (!output_file) {
+			profile::output_file = fopen(path, "wb");
+			if (!profile::output_file) {
 				fprintf(stderr, "warning: the profiling output file %s could not be opened, using stderr\n", path);
 			}
 		}
@@ -116,7 +116,7 @@ namespace bb {
 		if (!profile_enabled) {
 			return;
 		}
-		if (section* s = find_section(key, true)) {
+		if (profile::section* s = profile::find_section(key, true)) {
 			s->start = SDL_GetPerformanceCounter();
 			s->open  = true;
 		}
@@ -127,7 +127,7 @@ namespace bb {
 		if (!profile_enabled) {
 			return;
 		}
-		if (section* s = find_section(key, false)) {
+		if (profile::section* s = profile::find_section(key, false)) {
 			if (s->open) {
 				double ms = double(SDL_GetPerformanceCounter() - s->start) * 1000.0 / double(SDL_GetPerformanceFrequency());
 				s->frame += ms;
@@ -139,22 +139,22 @@ namespace bb {
 
 	int profile_section_count()
 	{
-		return section_count;
+		return profile::section_count;
 	}
 
 	const char* profile_section_key(int index)
 	{
-		return sections[index].key;
+		return profile::sections[index].key;
 	}
 
 	double profile_section_last(int index)
 	{
-		return sections[index].last;
+		return profile::sections[index].last;
 	}
 
 	double profile_section_total(int index)
 	{
-		return sections[index].total;
+		return profile::sections[index].total;
 	}
 
 	const char* profile_item_name(int item)
@@ -163,24 +163,24 @@ namespace bb {
 			return profile_item_names[item];
 		}
 		item -= PROFILE_ITEMS;
-		return (item >= 0 && item < section_count) ? sections[item].key : "";
+		return (item >= 0 && item < profile::section_count) ? profile::sections[item].key : "";
 	}
 
 	void profile_set_last_frame(uint32_t number, const double* values)
 	{
-		for (int i = 0; i < section_count; i++) {
-			sections[i].last  = sections[i].frame;
-			sections[i].frame = 0.0;
+		for (int i = 0; i < profile::section_count; i++) {
+			profile::sections[i].last  = profile::sections[i].frame;
+			profile::sections[i].frame = 0.0;
 		}
-		last_number = number;
+		profile::last_number = number;
 		for (int i = 0; i < PROFILE_ITEMS; i++) {
-			last_values[i] = float(values[i]);
+			profile::last_values[i] = float(values[i]);
 		}
 	}
 
 	int profile_last_frame_number()
 	{
-		return int(last_number);
+		return int(profile::last_number);
 	}
 
 	// The key of an item is its name, in any case: "frame", "RenderWorld", "RenderWorld: draws", "waiting for the GPU", ...
@@ -194,13 +194,13 @@ namespace bb {
 				b++;
 			}
 			if (!*a && !*b) {
-				return last_values[item];
+				return profile::last_values[item];
 			}
 		}
 		if (key) {
-			for (int i = 0; i < section_count; i++) {
-				if (same_key(key, sections[i].key)) {
-					return float(sections[i].last);
+			for (int i = 0; i < profile::section_count; i++) {
+				if (profile::same_key(key, profile::sections[i].key)) {
+					return float(profile::sections[i].last);
 				}
 			}
 		}
