@@ -20,7 +20,7 @@
 #include <stdexcept>
 #include "compiler_internal.hpp"
 
-namespace {
+namespace blitz::frontend::keyword_table {
 	// Same tokens as the original: Identifiers, quoted strings, and everything else as itself.
 	struct decls_reader {
 		std::string text;
@@ -66,7 +66,7 @@ namespace {
 
 	// The type that ends a name, in the short form (% %% # ## $ *) or the long form (:Type, with Pointer for '*'). Leaves the
 	// reader on the token after it. Returns false if there is no type.
-	bool read_type(decls_reader& r, blitz::types::type& type, bool& pointer, bool allow_void)
+	static bool read_type(decls_reader& r, blitz::types::type& type, bool& pointer, bool allow_void)
 	{
 		pointer = false;
 		switch (r.curr) {
@@ -108,7 +108,7 @@ namespace {
 		return false;
 	}
 
-	void load_userlib(std::filesystem::path const& file, std::set<std::string>& seen, std::vector<blitz::keywords::user_function>& into)
+	static void load_userlib(std::filesystem::path const& file, std::set<std::string>& seen, std::vector<blitz::keywords::user_function>& into)
 	{
 		std::ifstream     in(file, std::ios_base::binary);
 		std::stringstream buffer;
@@ -190,7 +190,7 @@ namespace {
 
 	// How a type is written after a name, like the original does: % for every integer type, # for every float type, $ for
 	// strings. Nothing for no type.
-	std::string suffix_of(char code)
+	static std::string suffix_of(char code)
 	{
 		if (!blitz::compiler_detail::builtin_shape(code).empty()) {
 			return ""; // A vector or matrix has no sign of its own.
@@ -208,7 +208,7 @@ namespace {
 
 	// Name and syntax byte for byte like the original quick help ('Name% ( a%,b#[,c$] )'), except for the types: Every
 	// function has the '( )', and every parameter with a default value is in a bracket of its own, with its comma in it.
-	std::string syntax_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const& params, size_t required)
+	static std::string syntax_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const& params, size_t required)
 	{
 		name += suffix_of(ret);
 		std::string list;
@@ -220,7 +220,7 @@ namespace {
 	}
 
 	// The type by its full name, as the wiki lists it, for the codes of the tables ('p' is the address of a bank or object).
-	std::string native_type_of(char code)
+	static std::string native_type_of(char code)
 	{
 		if (code == 'p') {
 			return "Pointer";
@@ -238,7 +238,7 @@ namespace {
 		return blitz::types::long_name(blitz::compiler_detail::builtin_type(code));
 	}
 
-	std::string number_of(double value)
+	static std::string number_of(double value)
 	{
 		std::ostringstream out;
 		out << value;
@@ -247,7 +247,7 @@ namespace {
 
 	// The signature of a function from the codes of the tables. With one argument for two parameters (lead), the argument is the second
 	// one: Rand(10) is Rand(1, 10), so the first parameter is the one that can be left out.
-	blitz::keywords::signature signature_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const& params, size_t required, double const* defaults, bool lead = false)
+	static blitz::keywords::signature signature_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const& params, size_t required, double const* defaults, bool lead = false)
 	{
 		blitz::keywords::signature fn;
 		fn.name  = std::move(name);
@@ -268,7 +268,8 @@ namespace {
 		}
 		return fn;
 	}
-} // namespace
+} // namespace blitz::frontend::keyword_table
+using namespace blitz::frontend::keyword_table;
 
 std::vector<std::string> blitz::keywords::language()
 {
@@ -308,9 +309,9 @@ std::vector<blitz::keywords::user_function> blitz::keywords::load_userlibs(std::
 	return functions;
 }
 
-namespace {
+namespace blitz::frontend::keyword_table {
 	// The parameters of a runtime function by the names builtins.inc gives them.
-	std::vector<std::pair<std::string, char>> params_of(blitz::compiler_detail::builtin const& entry)
+	static std::vector<std::pair<std::string, char>> params_of(blitz::compiler_detail::builtin const& entry)
 	{
 		std::vector<std::pair<std::string, char>> params;
 		std::stringstream                         names(entry.names);
@@ -322,7 +323,7 @@ namespace {
 		return params;
 	}
 
-	std::vector<std::pair<std::string, char>> params_of(blitz::keywords::user_function const& fn)
+	static std::vector<std::pair<std::string, char>> params_of(blitz::keywords::user_function const& fn)
 	{
 		std::vector<std::pair<std::string, char>> params;
 		for (auto const& param : fn.params) {
@@ -330,7 +331,7 @@ namespace {
 		}
 		return params;
 	}
-} // namespace
+} // namespace blitz::frontend::keyword_table
 
 std::vector<blitz::keywords::signature> blitz::keywords::runtime_functions()
 {

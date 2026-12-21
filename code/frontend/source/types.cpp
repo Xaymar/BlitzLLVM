@@ -45,7 +45,7 @@ const std::pair<const char*, blitz::types::type> _map_to[] = {
 	{ "string", blitz::types::type::STRING },   //
 };
 
-namespace {
+namespace blitz::frontend::type_rules {
 	// A handle type and the types it goes in place of, see docs/Typed-Handles.md.
 	struct handle_type {
 		const char* name;
@@ -58,7 +58,7 @@ namespace {
 
 	// The handle types of modern programs (docs/Typed-Handles.md) and their parents. A trait (the streams) is a parent that
 	// nothing is created as; a type can have several.
-	const handle_type _handles[] = {
+	static const handle_type _handles[] = {
 		{ "ReadableStream", "" },
 		{ "WritableStream", "" },
 		{ "SeekableStream", "" },
@@ -123,13 +123,13 @@ namespace {
 		{ "TreeViewNode", "" },
 	};
 
-	std::string lower_ascii(std::string text)
+	static std::string lower_ascii(std::string text)
 	{
 		std::transform(text.begin(), text.end(), text.begin(), [](char c) { return (c & 0b10000000) ? c : (char)std::tolower(c); });
 		return text;
 	}
 
-	handle_type const* find_handle(std::string const& text)
+	static handle_type const* find_handle(std::string const& text)
 	{
 		auto key = lower_ascii(text);
 		for (auto const& h : _handles) {
@@ -141,7 +141,7 @@ namespace {
 	}
 
 	// Whether `given` is `wanted` or one of its children, following every parent.
-	bool descends(handle_type const* given, std::string const& wanted)
+	static bool descends(handle_type const* given, std::string const& wanted)
 	{
 		if (!given) {
 			return false;
@@ -163,7 +163,8 @@ namespace {
 		}
 		return false;
 	}
-} // namespace
+} // namespace blitz::frontend::type_rules
+using namespace blitz::frontend::type_rules;
 
 std::string blitz::types::handle_name(std::string const& text)
 {
@@ -199,14 +200,14 @@ bool blitz::types::handles_related(std::string const& a, std::string const& b)
 	return handle_accepts(a, b) || handle_accepts(b, a);
 }
 
-namespace {
-	std::string lower_long_name(blitz::types::type type)
+namespace blitz::frontend::type_rules {
+	static std::string lower_long_name(blitz::types::type type)
 	{
 		std::string name = blitz::types::long_name(type);
 		std::transform(name.begin(), name.end(), name.begin(), [](char c) { return (char)std::tolower(c); });
 		return name;
 	}
-} // namespace
+} // namespace blitz::frontend::type_rules
 
 std::string blitz::types::to_string(blitz::types::type type)
 {

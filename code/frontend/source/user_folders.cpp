@@ -24,69 +24,67 @@
 #endif
 
 namespace blitz::user_folders {
-	namespace {
-		// A variable of the environment as a path, empty if it is not set or empty. On Windows it is read as UTF-16, so that a name of the
-		// user that the code page can't hold still works.
-		std::filesystem::path env_path(const char* name)
-		{
+	// A variable of the environment as a path, empty if it is not set or empty. On Windows it is read as UTF-16, so that a name of the
+	// user that the code page can't hold still works.
+	static std::filesystem::path env_path(const char* name)
+	{
 #if defined(_WIN32)
-			std::wstring wide(name, name + std::strlen(name));
-			if (const wchar_t* value = _wgetenv(wide.c_str()); value && *value) {
-				return std::filesystem::path(value);
-			}
-#else
-			if (const char* value = std::getenv(name); value && *value) {
-				return std::filesystem::path(value);
-			}
-#endif
-			return {};
+		std::wstring wide(name, name + std::strlen(name));
+		if (const wchar_t* value = _wgetenv(wide.c_str()); value && *value) {
+			return std::filesystem::path(value);
 		}
+#else
+		if (const char* value = std::getenv(name); value && *value) {
+			return std::filesystem::path(value);
+		}
+#endif
+		return {};
+	}
 
 #if !defined(_WIN32)
-		// The home folder from $HOME, or from the user database if that is not set.
-		std::filesystem::path home()
-		{
-			if (auto path = env_path("HOME"); !path.empty()) {
-				return path;
-			}
-			struct passwd* user = ::getpwuid(::getuid());
-			return (user && user->pw_dir && *user->pw_dir) ? std::filesystem::path(user->pw_dir) : std::filesystem::path();
-		}
-#endif
-
-#if defined(_WIN32)
-		// A known folder of the user, empty if Windows has none.
-		std::filesystem::path known_folder(KNOWNFOLDERID const& id)
-		{
-			std::filesystem::path path;
-			PWSTR                 wide = nullptr;
-			if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &wide)) && wide) {
-				path = wide;
-			}
-			CoTaskMemFree(wide);
+	// The home folder from $HOME, or from the user database if that is not set.
+	static std::filesystem::path home()
+	{
+		if (auto path = env_path("HOME"); !path.empty()) {
 			return path;
 		}
+		struct passwd* user = ::getpwuid(::getuid());
+		return (user && user->pw_dir && *user->pw_dir) ? std::filesystem::path(user->pw_dir) : std::filesystem::path();
+	}
 #endif
 
-		// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
-		std::filesystem::path system_cache()
-		{
 #if defined(_WIN32)
-			// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches; it has no variable of the environment.
-			return known_folder(FOLDERID_LocalAppDataLow);
-#elif defined(__APPLE__)
-			auto base = home();
-			return base.empty() ? base : base / "Library" / "Caches";
-#else
-			// The XDG specification says to ignore a relative value.
-			if (auto xdg = env_path("XDG_CACHE_HOME"); xdg.is_absolute()) {
-				return xdg;
-			}
-			auto base = home();
-			return base.empty() ? base : base / ".cache";
-#endif
+	// A known folder of the user, empty if Windows has none.
+	static std::filesystem::path known_folder(KNOWNFOLDERID const& id)
+	{
+		std::filesystem::path path;
+		PWSTR                 wide = nullptr;
+		if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &wide)) && wide) {
+			path = wide;
 		}
-	} // namespace
+		CoTaskMemFree(wide);
+		return path;
+	}
+#endif
+
+	// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
+	static std::filesystem::path system_cache()
+	{
+#if defined(_WIN32)
+		// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches; it has no variable of the environment.
+		return known_folder(FOLDERID_LocalAppDataLow);
+#elif defined(__APPLE__)
+		auto base = home();
+		return base.empty() ? base : base / "Library" / "Caches";
+#else
+		// The XDG specification says to ignore a relative value.
+		if (auto xdg = env_path("XDG_CACHE_HOME"); xdg.is_absolute()) {
+			return xdg;
+		}
+		auto base = home();
+		return base.empty() ? base : base / ".cache";
+#endif
+	}
 
 	std::filesystem::path cache()
 	{

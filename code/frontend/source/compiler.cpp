@@ -238,9 +238,10 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 // stored in a variable, field or element are copied out of it (bb_str_assign), and Return copies too (bb_str_return), so nothing
 // keeps a pointer into it after the statement. The stack is finite (1 MB on Windows) and a recursive function has this in every
 // frame, so a function gets at most STRBUF_LIMIT bytes, and what doesn't fit is made on the heap like before.
-namespace {
-	constexpr uint32_t STRBUF_LIMIT = 256;
-}
+namespace blitz::frontend::compiling {
+	static constexpr uint32_t STRBUF_LIMIT = 256;
+} // namespace blitz::frontend::compiling
+using namespace blitz::frontend::compiling;
 
 // A buffer of the given size for a temporary string, or "" when the function has no room left for it.
 std::string blitz::compiler::stack_string(uint32_t size)
@@ -337,9 +338,9 @@ bool blitz::compiler::is_lossy(type from, type to, std::string const& literal, a
 	return t::bits(to) < t::bits(from);
 }
 
-namespace {
+namespace blitz::frontend::compiling {
 	// Puts the expression in a call of the function: `2.5` becomes `Int(2.5)`.
-	std::vector<blitz::edit> wrap_in(blitz::ast::location const& where, blitz::ast::range const* covers, std::string const& function)
+	static std::vector<blitz::edit> wrap_in(blitz::ast::location const& where, blitz::ast::range const* covers, std::string const& function)
 	{
 		if (!covers || function.empty() || !where.file || (covers->line == 0)) {
 			return {};
@@ -348,7 +349,7 @@ namespace {
 		blitz::ast::range end{ covers->end_line, covers->end_column, covers->end_line, covers->end_column };
 		return { blitz::edit{ *where.file, begin, function + "(" }, blitz::edit{ *where.file, end, ")" } };
 	}
-} // namespace
+} // namespace blitz::frontend::compiling
 
 blitz::compiler::value blitz::compiler::convert(value from, type to, ast::location const& where, bool warn_lossy, std::string const& to_sname, ast::range const* covers)
 {
@@ -1042,7 +1043,7 @@ void blitz::compiler::collect_globals(ast::block const& block)
 // docs/Modern-Mode.md.
 ////////////////////////////////////////////////////////////////////////////////
 
-namespace {
+namespace blitz::frontend::compiling {
 	struct feature {
 		const char*             name;
 		bool blitz::compiler::* flag;
@@ -1051,7 +1052,7 @@ namespace {
 	};
 
 	// Every feature that `modern` turns on. Each has a CLI option --<name> and --no-<name> as well.
-	feature const features[] = {
+	static feature const features[] = {
 		{ "sane-evaluation-order", &blitz::compiler::sane_evaluation_order, "evaluates from left to right", "evaluates in the order of the original" },
 		{ "field-defaults", &blitz::compiler::field_defaults, "lets New apply the default values of fields", "ignores the default values of fields like the original" },
 		{ "entity-overrides", &blitz::compiler::entity_overrides, "lets EntityColor, EntityAlpha, EntityFX and EntityShininess replace the brushes of a model", "combines them with the brushes like the original" },
@@ -1072,7 +1073,7 @@ namespace {
 		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
 	};
 
-	feature const* find_feature(std::string const& name)
+	static feature const* find_feature(std::string const& name)
 	{
 		for (auto const& f : features) {
 			if (name == f.name) {
@@ -1081,7 +1082,7 @@ namespace {
 		}
 		return nullptr;
 	}
-} // namespace
+} // namespace blitz::frontend::compiling
 
 std::vector<blitz::compiler::pragma_feature> blitz::compiler::pragma_features()
 {
@@ -1092,21 +1093,21 @@ std::vector<blitz::compiler::pragma_feature> blitz::compiler::pragma_features()
 	return out;
 }
 
-namespace {
+namespace blitz::frontend::compiling {
 	// `Wno-x`, `warning(push)` and the like, which go to apply_warning_pragmas. The parser turns the C forms into the -W form, or into
 	// `#push`, `#pop` and `#?`.
-	bool is_warning_pragma(blitz::ast::pragma const& p)
+	static bool is_warning_pragma(blitz::ast::pragma const& p)
 	{
 		return !p.name.empty() && ((p.name[0] == '#') || ((p.name[0] == 'w') && !find_feature(p.name)));
 	}
 
 	// `encoding` says what the strings of its own file are written in, which the parser already used. It switches no feature, so it
 	// works in compatibility mode too, and doesn't count as the first pragma there.
-	bool is_encoding_pragma(blitz::ast::pragma const& p)
+	static bool is_encoding_pragma(blitz::ast::pragma const& p)
 	{
 		return p.name == "encoding";
 	}
-} // namespace
+} // namespace blitz::frontend::compiling
 
 blitz::warning_settings const& blitz::compiler::warnings_at(ast::location const& where) const
 {
@@ -1326,7 +1327,7 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 	return true;
 }
 
-namespace {
+namespace blitz::frontend::compiling {
 	// A command that is deprecated: it still compiles (with the warning deprecated-command, an error with forbid-deprecated-commands),
 	// and why, for the message.
 	struct deprecated_command {
@@ -1334,10 +1335,10 @@ namespace {
 		const char* reason;
 	};
 
-	deprecated_command const deprecated_commands[] = {
+	static deprecated_command const deprecated_commands[] = {
 		{ "cameraculling", "does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything" },
 	};
-} // namespace
+} // namespace blitz::frontend::compiling
 
 // A call of a deprecated command. It still does what it does now (often nothing), but will be removed.
 void blitz::compiler::warn_deprecated_command(ast::location const& where, std::string const& name)

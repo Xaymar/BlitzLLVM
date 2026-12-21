@@ -887,20 +887,21 @@ void blitz::compiler::gen_copy_outs()
 	}
 }
 
-namespace {
+namespace blitz::frontend::compiler_functions {
 	using blitz::compiler_detail::lower;
 	namespace ast = blitz::ast;
 
 	// How far a function got with writing to an Out or InOut parameter. Unreachable is a state too, so that paths merge properly.
 	enum written : int { UNREACHABLE = 0, UNWRITTEN = 1, WRITTEN = 2 };
 
-	int merge(int a, int b)
+	static int merge(int a, int b)
 	{
 		if (a == UNREACHABLE) return b;
 		if (b == UNREACHABLE) return a;
 		return std::min(a, b);
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_functions
+using namespace blitz::frontend::compiler_functions;
 
 // Out parameters have to be written on every path that leaves the function, and InOut parameters should be.
 void blitz::compiler::check_written(ast::function const& fn)

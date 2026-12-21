@@ -20,7 +20,7 @@
 using blitz::types::type;
 using namespace blitz::compiler_detail;
 
-namespace {
+namespace blitz::frontend::compiler_numeric {
 	namespace t = blitz::types;
 
 	struct conversion {
@@ -30,7 +30,7 @@ namespace {
 
 	// The functions that turn a number or a string into one of the sized types. The plain ones wrap integers around and round
 	// reals, the Sat ones stop at the smallest and largest number of the type. Reals always stop there, as nothing else is defined.
-	const std::map<std::string, conversion> conversions = {
+	static const std::map<std::string, conversion> conversions = {
 		{ "byte", { type::INT8, false } },     { "ubyte", { type::UINT8, false } },   { "short", { type::INT16, false } },
 		{ "ushort", { type::UINT16, false } }, { "uint", { type::UINT32, false } },   { "long", { type::INT64, false } },
 		{ "ulong", { type::UINT64, false } },  { "half", { type::FLOAT16, false } },  { "double", { type::FLOAT64, false } },
@@ -48,17 +48,17 @@ namespace {
 		{ "satint64", { type::INT64, true } }, { "satuint64", { type::UINT64, true } },
 	};
 
-	const std::map<std::string, const char*> bit_functions = {
+	static const std::map<std::string, const char*> bit_functions = {
 		{ "popcount", "ctpop" }, { "leadingzeros", "ctlz" }, { "trailingzeros", "cttz" }, { "rotl", "fshl" }, { "rotr", "fshr" }, { "byteswap", "bswap" },
 	};
 
 	// The math functions that work with doubles when they are given one. The runtime has a version of each that ends in _d.
-	const std::map<std::string, unsigned> double_math = {
+	static const std::map<std::string, unsigned> double_math = {
 		{ "sin", 1 }, { "cos", 1 }, { "tan", 1 },  { "asin", 1 },  { "acos", 1 },  { "atan", 1 }, { "atan2", 2 },
 		{ "sqr", 1 }, { "floor", 1 }, { "ceil", 1 }, { "exp", 1 }, { "log", 1 }, { "log10", 1 },
 	};
 
-	std::string int_min(type to)
+	static std::string int_min(type to)
 	{
 		if (!t::is_signed(to)) {
 			return "0";
@@ -66,12 +66,13 @@ namespace {
 		return "-" + std::to_string(uint64_t(1) << (t::bits(to) - 1)); // -2^(bits-1), also for 64 bits.
 	}
 
-	std::string int_max(type to)
+	static std::string int_max(type to)
 	{
 		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		return (bits == 64) ? std::string("18446744073709551615") : std::to_string((uint64_t(1) << bits) - 1);
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_numeric
+using namespace blitz::frontend::compiler_numeric;
 
 bool blitz::compiler_detail::is_numeric_conversion(std::string const& key)
 {

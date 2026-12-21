@@ -199,12 +199,13 @@ blitz::compiler::value blitz::compiler::convert_aggregate(value const& v, type t
 	});
 }
 
-namespace {
-	bool is_constant_index(std::string const& index)
+namespace blitz::frontend::compiler_vectors {
+	static bool is_constant_index(std::string const& index)
 	{
 		return !index.empty() && (index.find_first_not_of("0123456789") == std::string::npos);
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_vectors
+using namespace blitz::frontend::compiler_vectors;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Construction: Float3(x, y, z), Float3(v2, z), Float3(s), Double3(v), Float4x3(column, column, ...)
@@ -427,8 +428,8 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const* node,
 ////////////////////////////////////////////////////////////////////////////////
 // Components: v\x v\y v\z v\w (or v\r v\g v\b v\a), and v\xy, v\zyx to read several at once
 ////////////////////////////////////////////////////////////////////////////////
-namespace {
-	int component_index(char c)
+namespace blitz::frontend::compiler_vectors {
+	static int component_index(char c)
 	{
 		switch (c) {
 		case 'x':
@@ -447,7 +448,7 @@ namespace {
 			return -1;
 		}
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_vectors
 
 blitz::compiler::address blitz::compiler::component_address(value const& object, ast::field_access const* node)
 {

@@ -20,8 +20,8 @@ using namespace blitz::compiler_detail;
 // Debug information is emitted as LLVM metadata (DIBuilder in text form), so that a debugger can map every instruction
 // back to the file, line and column it was made from. Every instruction gets a `!dbg` location while debug_info is set.
 
-namespace {
-	std::string md_string(std::string const& text)
+namespace blitz::frontend::compiler_debug {
+	static std::string md_string(std::string const& text)
 	{
 		std::string out = "\"";
 		for (unsigned char c : text) {
@@ -34,13 +34,14 @@ namespace {
 		return out + "\"";
 	}
 
-	std::filesystem::path absolute_path(std::filesystem::path const& path)
+	static std::filesystem::path absolute_path(std::filesystem::path const& path)
 	{
 		std::error_code ec;
 		auto            abs = std::filesystem::absolute(path, ec);
 		return ec ? path : abs.lexically_normal();
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_debug
+using namespace blitz::frontend::compiler_debug;
 
 std::string blitz::compiler::md(std::string const& node, bool distinct)
 {
@@ -86,12 +87,12 @@ std::string blitz::compiler::dbg()
 }
 
 // The size and alignment in bits of what a variable, field or element of this type is in memory.
-namespace {
-	uint64_t di_bits(type t)
+namespace blitz::frontend::compiler_debug {
+	static uint64_t di_bits(type t)
 	{
 		return ((t == type::STRING) || (t == type::STRUCT) || (t == type::HANDLE)) ? 64 : blitz::types::bits(t);
 	}
-} // namespace
+} // namespace blitz::frontend::compiler_debug
 
 // A String is a pointer to its characters (which end in a NUL, its length is in front of them), so a debugger shows the text.
 // An empty string is a null pointer.
