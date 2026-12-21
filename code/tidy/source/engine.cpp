@@ -29,7 +29,7 @@
 
 using namespace blitz;
 
-namespace {
+namespace blitz::tidy::engine {
 	namespace tidy = blitz::tidy;
 
 	////////////////////////////////////////////////////////////////////////////
@@ -119,7 +119,7 @@ namespace {
 		}
 	};
 
-	std::string rewrite(std::string const& text, std::vector<text_edit> const& edits)
+	static std::string rewrite(std::string const& text, std::vector<text_edit> const& edits)
 	{
 		std::vector<blitz::tools::edit> converted;
 		for (auto const& e : edits) {
@@ -196,14 +196,14 @@ namespace {
 		std::map<std::string, size_t> mentions; // How often each name (lower case) is written in the file.
 	};
 
-	std::string lower(std::string text)
+	static std::string lower(std::string text)
 	{
 		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
 		return text;
 	}
 
 	// Parses and compiles (to IR that is thrown away) the file, with every warning on. False and the reason if it has an error.
-	bool analyze(std::filesystem::path const& file, std::vector<keywords::user_function> const& userlibs, std::filesystem::path const& userlibs_dir, bool sized_names, analysis& out, std::string& why)
+	static bool analyze(std::filesystem::path const& file, std::vector<keywords::user_function> const& userlibs, std::filesystem::path const& userlibs_dir, bool sized_names, analysis& out, std::string& why)
 	{
 		try {
 			blitz::parser parser;
@@ -245,7 +245,7 @@ namespace {
 		ast::block* top; // The block of the function or the main program that this one is in.
 	};
 
-	void gather(ast::block& block, bool in_function, ast::block* top, std::vector<block_ref>& out)
+	static void gather(ast::block& block, bool in_function, ast::block* top, std::vector<block_ref>& out)
 	{
 		out.push_back({ &block, in_function, top });
 		for (auto& stmt : block) {
@@ -269,22 +269,22 @@ namespace {
 		}
 	}
 
-	std::string normal(std::filesystem::path const& path)
+	static std::string normal(std::filesystem::path const& path)
 	{
 		return path.lexically_normal().generic_string();
 	}
 
-	bool is_file(ast::location const& where, std::string const& primary)
+	static bool is_file(ast::location const& where, std::string const& primary)
 	{
 		return where.file && (normal(*where.file) == primary);
 	}
 
-	bool at(ast::location const& where, uint64_t line, uint64_t column)
+	static bool at(ast::location const& where, uint64_t line, uint64_t column)
 	{
 		return (where.line == line) && (where.column == column);
 	}
 
-	bool inside(ast::range const& r, uint64_t line, uint64_t column)
+	static bool inside(ast::range const& r, uint64_t line, uint64_t column)
 	{
 		if ((r.line == 0) || (line < r.line) || (line > r.end_line)) {
 			return false;
@@ -293,7 +293,7 @@ namespace {
 	}
 
 	// An expression that can be thrown away: it has no calls (a name on its own can be a call too) and nothing happens when it is evaluated.
-	bool pure(ast::expression const* expr)
+	static bool pure(ast::expression const* expr)
 	{
 		if (!expr || dynamic_cast<ast::literal const*>(expr)) {
 			return true;
@@ -340,7 +340,7 @@ namespace {
 	};
 
 	// Whole lines from the first to the last line of the range, if nothing else is on them but white space and comments.
-	bool delete_lines(lines const& ln, ast::range const& first, ast::range const& last, std::vector<text_edit>& out)
+	static bool delete_lines(lines const& ln, ast::range const& first, ast::range const& last, std::vector<text_edit>& out)
 	{
 		size_t begin = ln.offset(first.line, first.column), end = ln.offset(last.end_line, last.end_column);
 		if (!ln.only_blank_before(begin) || !ln.only_blank_after(end)) {
@@ -350,7 +350,7 @@ namespace {
 		return true;
 	}
 
-	std::string mode_note(bool unsafe_blocked)
+	static std::string mode_note(bool unsafe_blocked)
 	{
 		return unsafe_blocked ? "not fixed: it can change the program, turn on \"unsafe\" to fix it" : "no safe fix, change it by hand";
 	}
@@ -361,7 +361,7 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	// Whether the expression has no side effects, and which variables it reads. A name counts as a variable only if the program declares
 	// it somewhere (and has no function of that name), as a name on its own can be a call.
-	bool free_of_effects(ast::expression const* expr, std::set<std::string> const& variables, std::set<std::string>& reads)
+	static bool free_of_effects(ast::expression const* expr, std::set<std::string> const& variables, std::set<std::string>& reads)
 	{
 		if (!expr) {
 			return false;
@@ -383,7 +383,7 @@ namespace {
 	}
 
 	// What a new variable has before anything is assigned to it.
-	std::string default_value(ast::declaration const& var)
+	static std::string default_value(ast::declaration const& var)
 	{
 		if (var.type == blitz::types::type::STRING) {
 			return "\"\"";
@@ -395,12 +395,12 @@ namespace {
 		return "0";
 	}
 
-	std::string line_break(std::string const& text)
+	static std::string line_break(std::string const& text)
 	{
 		return (text.find("\r\n") != std::string::npos) ? "\r\n" : "\n";
 	}
 
-	plan make_plan(analysis& a, std::string const& text, std::string const& primary, tidy::config const& cfg, std::set<std::string> const& rejected)
+	static plan make_plan(analysis& a, std::string const& text, std::string const& primary, tidy::config const& cfg, std::set<std::string> const& rejected)
 	{
 		plan                 out;
 		lines                ln(text);
@@ -898,7 +898,7 @@ namespace {
 	}
 
 	// The fixes that don't touch each other, the first ones in the file win. The others are found again after the next compile.
-	std::vector<fix> select(std::vector<fix> fixes)
+	static std::vector<fix> select(std::vector<fix> fixes)
 	{
 		std::stable_sort(fixes.begin(), fixes.end(), [](fix const& x, fix const& y) { return x.begin() < y.begin(); });
 		std::vector<fix> chosen;
@@ -915,7 +915,7 @@ namespace {
 		return chosen;
 	}
 
-	std::vector<text_edit> edits_of(std::vector<fix> const& fixes)
+	static std::vector<text_edit> edits_of(std::vector<fix> const& fixes)
 	{
 		std::vector<text_edit> all;
 		for (auto const& f : fixes) {
@@ -923,7 +923,8 @@ namespace {
 		}
 		return all;
 	}
-} // namespace
+} // namespace blitz::tidy::engine
+using namespace blitz::tidy::engine;
 
 blitz::tidy::result blitz::tidy::run(std::string const& text, config const& cfg)
 {

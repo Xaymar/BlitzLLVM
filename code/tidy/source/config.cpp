@@ -7,14 +7,14 @@
 #include <cctype>
 #include <stdexcept>
 
-namespace {
-	std::string lower(std::string text)
+namespace blitz::tidy::config_file {
+	static std::string lower(std::string text)
 	{
 		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
 		return text;
 	}
 
-	bool boolean(std::string const& key, std::string const& value)
+	static bool boolean(std::string const& key, std::string const& value)
 	{
 		auto text = lower(value);
 		if ((text == "true") || (text == "yes") || (text == "on") || (text == "1")) {
@@ -24,7 +24,8 @@ namespace {
 		}
 		throw std::runtime_error("'" + key + "' is true or false, not '" + value + "'.");
 	}
-} // namespace
+} // namespace blitz::tidy::config_file
+using namespace blitz::tidy::config_file;
 
 blitz::tidy::mode blitz::tidy::config::mode_of(std::string const& rule) const
 {
