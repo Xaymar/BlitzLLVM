@@ -40,7 +40,7 @@
 using namespace JPH;
 using bp_shapes::ellipsoid_shape;
 
-namespace {
+namespace blitzphysics::library {
 // One layer for everything: what can be hit is decided by the caller.
 class one_layer_broad_phase final : public BroadPhaseLayerInterface {
 	public:
@@ -59,10 +59,11 @@ class object_pair final : public ObjectLayerPairFilter {
 	bool ShouldCollide(ObjectLayer, ObjectLayer) const override { return true; }
 };
 
-constexpr ObjectLayer layer_static = 0, layer_moving = 0;
-} // namespace
+static constexpr ObjectLayer layer_static = 0, layer_moving = 0;
+} // namespace blitzphysics::library
+using namespace blitzphysics::library;
 
-namespace {
+namespace blitzphysics::library {
 enum class kind { mesh, box, ellipsoid };
 
 struct body_entry {
@@ -75,7 +76,7 @@ struct body_entry {
 };
 
 // Scale of 0 would make a shape that Jolt refuses.
-Vec3 clean_scale(const float* s)
+static Vec3 clean_scale(const float* s)
 {
 	Vec3 v = to_vec(s);
 	for (int i = 0; i < 3; i++) {
@@ -85,7 +86,7 @@ Vec3 clean_scale(const float* s)
 	}
 	return v;
 }
-} // namespace
+} // namespace blitzphysics::library
 
 struct bp_world {
 	one_layer_broad_phase                    layers;
@@ -98,8 +99,8 @@ struct bp_world {
 	bool                                     dirty = false;
 };
 
-namespace {
-RefConst<Shape> make_shape(const body_entry& entry)
+namespace blitzphysics::library {
+static RefConst<Shape> make_shape(const body_entry& entry)
 {
 	Vec3 scale = entry.scale;
 	switch (entry.type) {
@@ -118,7 +119,7 @@ RefConst<Shape> make_shape(const body_entry& entry)
 	return nullptr;
 }
 
-bp_body add(bp_world* world, body_entry entry, const float* position, const float* rotation, int moves)
+static bp_body add(bp_world* world, body_entry entry, const float* position, const float* rotation, int moves)
 {
 	RefConst<Shape> shape = make_shape(entry);
 	if (!shape) {
@@ -191,7 +192,7 @@ private:
 	const bp_cast* cast_;
 };
 
-void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scratch& scratch)
+static void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scratch& scratch)
 {
 	*hit = bp_hit{};
 	const NarrowPhaseQuery& query = world->system.GetNarrowPhaseQuery();
@@ -269,7 +270,7 @@ void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scratch& s
 		}
 	}
 }
-} // namespace
+} // namespace blitzphysics::library
 
 extern "C" {
 
@@ -340,7 +341,7 @@ void bp_mesh_destroy(bp_mesh* mesh)
 	release_mesh(mesh);
 }
 
-namespace {
+namespace blitzphysics::library {
 // Every triangle that a box touches, as the number of the triangle.
 class touched_triangles final : public CollideShapeCollector {
 public:
@@ -356,7 +357,7 @@ public:
 private:
 	const MeshShape* mesh_;
 };
-} // namespace
+} // namespace blitzphysics::library
 
 uint32_t bp_mesh_query_box(bp_mesh* mesh, const float lo[3], const float hi[3], uint32_t* out, uint32_t capacity)
 {
