@@ -601,7 +601,7 @@ static int32_t add_texture(texture_entry const& entry)
 
 extern "C++" {
 namespace bb::gfx {
-	namespace {
+	namespace textures {
 		// What the flags make of a decoded picture: either blocks that go to the GPU as they are, or RGBA pixels.
 		struct prepared_texture {
 			picture      source;
@@ -612,7 +612,7 @@ namespace bb::gfx {
 		};
 
 		// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
-		bool uniform_alpha(SDL_Surface* rgba)
+		static bool uniform_alpha(SDL_Surface* rgba)
 		{
 			const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
 			for (int y = 0; y < rgba->h; y++) {
@@ -630,7 +630,7 @@ namespace bb::gfx {
 		// of the picture (white or green where the alpha is 0), which filtering would blend into the edge of what is drawn. They get the
 		// colors of the drawn texels next to them instead, spread out a few texels (enough for the edges of the first mip levels, whose
 		// colors are averaged by alpha), and whatever is further away the average color of the drawn ones. The alpha stays as it is.
-		void spread_colors(SDL_Surface* rgba)
+		static void spread_colors(SDL_Surface* rgba)
 		{
 			constexpr uint32_t cut   = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
 			constexpr int      steps = 8;
@@ -728,7 +728,7 @@ namespace bb::gfx {
 
 		// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
 		// are depends on the device, so the caller says (block_ok) instead of this asking the device.
-		bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out)
+		static bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out)
 		{
 			flags = texture_implied_flags(flags);
 			// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
@@ -913,7 +913,7 @@ namespace bb::gfx {
 		};
 
 		// Gives the texture its GPU data from a prepared picture.
-		void finish_texture(texture_entry& entry, prepared_texture& p, int flags)
+		static void finish_texture(texture_entry& entry, prepared_texture& p, int flags)
 		{
 			if (p.compressed) {
 				entry.width  = p.source.width;
@@ -951,7 +951,8 @@ namespace bb::gfx {
 				recipe->data.shrink_to_fit();
 			}
 		}
-	} // namespace
+} // namespace textures
+using namespace textures;
 
 	bool wide_supported()
 	{
@@ -1547,8 +1548,8 @@ int32_t bb_live_textures(void)
 ////////////////////////////////////////////////////////////////////////////////
 // Samplers (an extension): how a texture is read, set apart from the texture itself.
 ////////////////////////////////////////////////////////////////////////////////
-namespace {
-	sampler_entry* need_sampler(int32_t handle, const char* what)
+namespace bb::gfx::textures {
+	static sampler_entry* need_sampler(int32_t handle, const char* what)
 	{
 		if ((handle < 1) || (uint32_t(handle) > sampler_table.size) || !sampler_table[uint32_t(handle) - 1].used) {
 			char message[96];
@@ -1559,13 +1560,13 @@ namespace {
 	}
 
 	// The sampler of a sampler, made when it is needed (the cache gives the same one for the same settings).
-	bb::rhi::sampler sampler_vk(sampler_entry& s)
+	static bb::rhi::sampler sampler_vk(sampler_entry& s)
 	{
 		return bb::rhi::get_sampler(sampler_desc_of(s));
 	}
 
 	// Every texture that is read through this sampler uses the new settings.
-	void apply_sampler(int32_t handle)
+	static void apply_sampler(int32_t handle)
 	{
 		sampler_entry& s = sampler_table[uint32_t(handle) - 1];
 		if (!bb::rhi::has_device()) {
@@ -1579,7 +1580,7 @@ namespace {
 		}
 	}
 
-	void check_mode(const char* what, int32_t mode, int32_t count)
+	static void check_mode(const char* what, int32_t mode, int32_t count)
 	{
 		if ((mode < 0) || (mode >= count)) {
 			char message[96];
@@ -1587,7 +1588,8 @@ namespace {
 			bb_runtime_error(message);
 		}
 	}
-} // namespace
+} // namespace bb::gfx::textures
+using namespace bb::gfx::textures;
 
 extern "C" {
 

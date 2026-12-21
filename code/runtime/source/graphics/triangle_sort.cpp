@@ -42,13 +42,13 @@
 #include <vector>
 
 namespace bb::gfx {
-	namespace {
-		constexpr uint32_t draw_vectors   = 6;    // Vectors of a draw in the table (BB_DRAW_VECTORS).
-		constexpr uint32_t tile           = 1024; // Keys a group of the sort works on (BB_TILE).
-		constexpr uint32_t group_size     = 64;   // local_size_x of the shaders that work on one triangle or vertex each.
-		constexpr uint32_t max_row        = 65535;
-		constexpr uint32_t max_triangles  = 1u << 24; // More see-through triangles in one flush are drawn as they come, unsorted.
-		constexpr uint32_t min_triangles  = 3;        // A run with fewer is not worth merging (a sprite has 2, which face the same way).
+	namespace triangle_sort {
+		static constexpr uint32_t draw_vectors   = 6;    // Vectors of a draw in the table (BB_DRAW_VECTORS).
+		static constexpr uint32_t tile           = 1024; // Keys a group of the sort works on (BB_TILE).
+		static constexpr uint32_t group_size     = 64;   // local_size_x of the shaders that work on one triangle or vertex each.
+		static constexpr uint32_t max_row        = 65535;
+		static constexpr uint32_t max_triangles  = 1u << 24; // More see-through triangles in one flush are drawn as they come, unsorted.
+		static constexpr uint32_t min_triangles  = 3;        // A run with fewer is not worth merging (a sprite has 2, which face the same way).
 
 		// A draw of a run, as the table of the shaders has it, and where its parts come from.
 		struct merged_draw {
@@ -67,20 +67,20 @@ namespace bb::gfx {
 			uint32_t head, first_triangle, triangles;
 		};
 
-		std::vector<merged_draw> merged;
-		std::vector<merged_run>  runs;
-		uint32_t                 merged_triangles = 0, merged_vertices = 0;
-		bool                     any_second       = false;
+		static std::vector<merged_draw> merged;
+		static std::vector<merged_run>  runs;
+		static uint32_t                 merged_triangles = 0, merged_vertices = 0;
+		static bool                     any_second       = false;
 
-		rhi::gpu_buffer      work[frame_slots], tables[frame_slots];
-		rhi::binding_group   groups[frame_slots];
-		uint64_t             group_work[frame_slots] = {}, group_table[frame_slots] = {};
-		rhi::pipeline_layout layout;
-		rhi::shader          shaders[6];
-		rhi::pipeline        pipelines[6];
+		static rhi::gpu_buffer      work[frame_slots], tables[frame_slots];
+		static rhi::binding_group   groups[frame_slots];
+		static uint64_t             group_work[frame_slots] = {}, group_table[frame_slots] = {};
+		static rhi::pipeline_layout layout;
+		static rhi::shader          shaders[6];
+		static rhi::pipeline        pipelines[6];
 		enum kernel { PREPARE, STAMP, HISTOGRAM, SCAN, SCATTER, EMIT };
 
-		uint64_t line(uint64_t bytes)
+		static uint64_t line(uint64_t bytes)
 		{
 			return (bytes + 63) & ~uint64_t(63);
 		}
@@ -88,7 +88,7 @@ namespace bb::gfx {
 		// Whether a draw can be in a run: one draw of its surface (no layers drawn over it), triangles, blended in its place among the sorted ones,
 		// not reading the depth behind it (SpriteDepthFade, which comes after everything that writes depth), with the built-in shader (whose
 		// merged version of its pipeline reads the entity of each vertex, see merged_pipeline_of).
-		bool can_merge(uint32_t i, uint32_t last, entity_push const* pushes)
+		static bool can_merge(uint32_t i, uint32_t last, entity_push const* pushes)
 		{
 			draw_record const& d = draws[i];
 			return !d.oit && !d.shader && d.unit_start && ((i + 1 == last) || draws[i + 1].unit_start) && d.triangles && (d.index_count >= 3) && (d.vertex_count > 0)
@@ -98,7 +98,7 @@ namespace bb::gfx {
 		// Whether the pixels of a draw of a run can read the data of the first draw of the run instead of their own (bit 22 of the draw in the
 		// vertex, see vertex_3d.bbs): everything that the built-in fragment shader reads of an entity is the same. The pixels of one merged draw
 		// then share one entity, and do not load the data of many entities next to each other. A custom shader may read anything of its entity.
-		bool same_pixel_data(draw_record const& head, entity_push const& a, entity_push const& b)
+		static bool same_pixel_data(draw_record const& head, entity_push const& a, entity_push const& b)
 		{
 			if (head.shader != 0) {
 				return false;
@@ -110,13 +110,14 @@ namespace bb::gfx {
 		}
 
 		// Whether two draws can be in one run: everything but their geometry and data is the same.
-		bool same_state(draw_record const& a, draw_record const& b)
+		static bool same_state(draw_record const& a, draw_record const& b)
 		{
 			return (a.pipeline == b.pipeline) && (a.shader == b.shader) && (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull)
 				&& (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.depth_compare == b.depth_compare) && (a.stencil == b.stencil)
 				&& (a.uses_color == b.uses_color) && (a.blend_color == b.blend_color) && (a.bias == b.bias) && (a.slope == b.slope);
 		}
-	} // namespace
+} // namespace triangle_sort
+using namespace triangle_sort;
 
 	void merge_blended(uint32_t first, uint32_t last, entity_push const* pushes, vector3 const& ahead, bool by_axis)
 	{

@@ -26,7 +26,7 @@
 
 using namespace bb::gfx;
 
-namespace {
+namespace bb::gfx::display_list {
 	struct display_mode {
 		int width, height, depth, rate;
 	};
@@ -39,16 +39,16 @@ namespace {
 		std::vector<display_mode> modes;
 	};
 
-	std::vector<display_info> displays;
-	int                       primary = 1;
-	bool                      listed  = false;
+	static std::vector<display_info> displays;
+	static int                       primary = 1;
+	static bool                      listed  = false;
 
-	bool operator==(const display_mode& a, const display_mode& b)
+	static bool operator==(const display_mode& a, const display_mode& b)
 	{
 		return (a.width == b.width) && (a.height == b.height) && (a.depth == b.depth) && (a.rate == b.rate);
 	}
 
-	bool operator<(const display_mode& a, const display_mode& b)
+	static bool operator<(const display_mode& a, const display_mode& b)
 	{
 		if (a.width != b.width) {
 			return a.width < b.width;
@@ -62,7 +62,7 @@ namespace {
 		return a.rate < b.rate;
 	}
 
-	display_mode convert(const SDL_DisplayMode& mode)
+	static display_mode convert(const SDL_DisplayMode& mode)
 	{
 		// A display that does not tell its rate, like the dummy driver, is taken to show 60 pictures per second.
 		int rate = int(mode.refresh_rate + 0.5f);
@@ -73,14 +73,14 @@ namespace {
 
 	// Lists are sorted from small to large, and every mode is in one of them once, even when SDL has the same mode
 	// several times with different pixel densities or rates that only differ after the decimal point.
-	void sort_modes(std::vector<display_mode>& modes)
+	static void sort_modes(std::vector<display_mode>& modes)
 	{
 		std::sort(modes.begin(), modes.end());
 		modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
 	}
 
 	// What there is when SDL does not know of a display: no display driver, or a program that never has a window.
-	void list_fallback()
+	static void list_fallback()
 	{
 		display_info info;
 		info.name    = "Default";
@@ -92,7 +92,7 @@ namespace {
 		displays.push_back(info);
 	}
 
-	void list_displays()
+	static void list_displays()
 	{
 		displays.clear();
 		primary = 1;
@@ -150,7 +150,7 @@ namespace {
 	}
 
 	// The display with the given number (from 1), or null.
-	const display_info* display_at(int32_t number)
+	static const display_info* display_at(int32_t number)
 	{
 		if (!listed) {
 			list_displays();
@@ -161,7 +161,7 @@ namespace {
 		return &displays[size_t(number) - 1];
 	}
 
-	const display_mode* mode_of(int32_t display, int32_t number)
+	static const display_mode* mode_of(int32_t display, int32_t number)
 	{
 		const display_info* info = display_at(display);
 		if (!info || (number < 1) || (size_t(number) > info->modes.size())) {
@@ -171,7 +171,7 @@ namespace {
 	}
 
 	// The refresh rates that a display has for a size, from the lowest.
-	std::vector<int> rates_of(int32_t display, int32_t width, int32_t height)
+	static std::vector<int> rates_of(int32_t display, int32_t width, int32_t height)
 	{
 		std::vector<int>    rates;
 		const display_info* info = display_at(display);
@@ -185,11 +185,12 @@ namespace {
 		return rates;
 	}
 
-	const char* text(const std::string& value)
+	static const char* text(const std::string& value)
 	{
 		return bb_copy(value.c_str(), value.size());
 	}
-} // namespace
+} // namespace bb::gfx::display_list
+using namespace bb::gfx::display_list;
 
 extern "C" {
 

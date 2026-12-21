@@ -27,9 +27,10 @@ using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace {
-	surface_state* extras[max_extra_surfaces]; // Handle n is extras[n - 1].
-} // namespace
+namespace bb::gfx::surfaces {
+	static surface_state* extras[max_extra_surfaces]; // Handle n is extras[n - 1].
+} // namespace bb::gfx::surfaces
+using namespace bb::gfx::surfaces;
 
 namespace bb::gfx {
 	surface_state* extra_surface(int handle)
@@ -224,9 +225,9 @@ namespace bb::gfx {
 			fclose(file);
 		}
 	}
-	namespace {
-		uint32_t lazy_device = 0; // Which device (devices_made) test_lazy_device made, to tell whether Graphics kept it.
-	} // namespace
+	namespace surfaces {
+		static uint32_t lazy_device = 0; // Which device (devices_made) test_lazy_device made, to tell whether Graphics kept it.
+} // namespace surfaces
 
 	// Test hook: the device is made before the window of Graphics, as it will be for programs that open their own windows
 	// first, and shows a color in a window of its own. Writes to the file whether there is a device, whether the window

@@ -25,14 +25,14 @@ using namespace bb::gfx;
 
 extern "C" int32_t bb_is_debug(void);
 
-namespace {
+namespace bb::gfx::info {
 	struct mode {
 		int width, height, depth;
 	};
-	bb::buffer<mode> modes;
-	bool             modes_listed = false;
+	static bb::buffer<mode> modes;
+	static bool             modes_listed = false;
 
-	void add_mode(int width, int height, int depth)
+	static void add_mode(int width, int height, int depth)
 	{
 		for (uint32_t i = 0; i < modes.size; i++) {
 			if ((modes[i].width == width) && (modes[i].height == height) && (modes[i].depth == depth)) {
@@ -44,7 +44,7 @@ namespace {
 
 	// The fullscreen modes of the display. Without one (and without a window, as with BLITZLLVM_HEADLESS, which is looked at
 	// here because Graphics may not have been called yet) a few common sizes are listed.
-	void list_modes()
+	static void list_modes()
 	{
 		if (modes_listed) {
 			return;
@@ -76,7 +76,7 @@ namespace {
 		}
 	}
 
-	mode& mode_at(int32_t index, const char* what)
+	static mode& mode_at(int32_t index, const char* what)
 	{
 		list_modes();
 		if ((index < 1) || (uint32_t(index) > modes.size)) {
@@ -88,13 +88,13 @@ namespace {
 	}
 
 	// The GPUs of the backend that draws. Which backend that is has to be decided first, or the list would be the one of Vulkan.
-	void list_drivers()
+	static void list_drivers()
 	{
 		bb::rhi::selected_backend();
 		list_gpus();
 	}
 
-	void need_driver(int32_t driver, const char* what)
+	static void need_driver(int32_t driver, const char* what)
 	{
 		list_drivers();
 		if ((driver < 1) || (uint32_t(driver) > gpu_total)) {
@@ -105,7 +105,7 @@ namespace {
 	}
 
 	// Whether anything that needs the GPU was made, after which the GPU can not be chosen any more.
-	bool gpu_in_use()
+	static bool gpu_in_use()
 	{
 		if (g.created) {
 			return true;
@@ -122,7 +122,8 @@ namespace {
 		}
 		return false;
 	}
-} // namespace
+} // namespace bb::gfx::info
+using namespace bb::gfx::info;
 
 extern "C" {
 

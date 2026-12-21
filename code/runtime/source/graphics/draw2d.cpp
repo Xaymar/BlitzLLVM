@@ -584,7 +584,7 @@ void bb_locate(int32_t x, int32_t y)
 }
 
 
-namespace {
+namespace bb::gfx::draw2d {
 	// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
 	// it back when they are done.
 	struct front_drawing {
@@ -609,7 +609,8 @@ namespace {
 			g.color    = color;
 		}
 	};
-} // namespace
+} // namespace bb::gfx::draw2d
+using namespace bb::gfx::draw2d;
 
 // Print and Write show their text in the window, from where Locate put the cursor, on the front buffer. Returns 0 if
 // there is no window to show it in.

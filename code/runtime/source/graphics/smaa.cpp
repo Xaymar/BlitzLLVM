@@ -31,8 +31,8 @@ using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace {
-	constexpr int max_slots = 8; // Cameras that are smoothed at once.
+namespace bb::gfx::smaa {
+	static constexpr int max_slots = 8; // Cameras that are smoothed at once.
 
 	struct constants {
 		vector4 metrics;   // 1 / width, 1 / height, width, height.
@@ -63,28 +63,28 @@ namespace {
 		bool         history = false; // The other one has the picture before.
 	};
 
-	int      setting       = 0;
-	int      camera_most   = 0; // The most that CameraAntiAlias gave a camera.
-	uint32_t frame_serial  = 0;
-	uint32_t use_counter   = 0;
-	slot     slots[max_slots];
-	uint32_t slot_used[max_slots];
+	static int      setting       = 0;
+	static int      camera_most   = 0; // The most that CameraAntiAlias gave a camera.
+	static uint32_t frame_serial  = 0;
+	static uint32_t use_counter   = 0;
+	static slot     slots[max_slots];
+	static uint32_t slot_used[max_slots];
 
-	bool                  ready = false;
-	bb::rhi::pipeline_layout layout;
-	bb::rhi::sampler      linear, nearest; // From the cache of samplers, which frees them.
-	bb::rhi::shader        vertex_modules[4], fragment_modules[4]; // Edges, weights, blend, resolve.
-	bb::rhi::pipeline     edges_pipeline, weights_pipeline;
+	static bool                  ready = false;
+	static bb::rhi::pipeline_layout layout;
+	static bb::rhi::sampler      linear, nearest; // From the cache of samplers, which frees them.
+	static bb::rhi::shader        vertex_modules[4], fragment_modules[4]; // Edges, weights, blend, resolve.
+	static bb::rhi::pipeline     edges_pipeline, weights_pipeline;
 	struct format_pipelines {
 		bb::rhi::format   format = bb::rhi::format::undefined;
 		bb::rhi::pipeline blend, resolve;
 	};
-	format_pipelines pipelines[8];
-	gpu_image        area_texture, search_texture;
-	bb::rhi::gpu_buffer area_staging, search_staging;
+	static format_pipelines pipelines[8];
+	static gpu_image        area_texture, search_texture;
+	static bb::rhi::gpu_buffer area_staging, search_staging;
 
 	// Matrices are in the order of the rest of the runtime: columns first.
-	void multiply(const double* a, const double* b, double* out)
+	static void multiply(const double* a, const double* b, double* out)
 	{
 		double r[16];
 		for (int c = 0; c < 4; c++) {
@@ -99,7 +99,7 @@ namespace {
 		memcpy(out, r, sizeof(r));
 	}
 
-	bool invert(const double* m, double* out)
+	static bool invert(const double* m, double* out)
 	{
 		double inv[16];
 		inv[0]  = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
@@ -128,7 +128,7 @@ namespace {
 		return true;
 	}
 
-	void identity(double* m)
+	static void identity(double* m)
 	{
 		memset(m, 0, sizeof(double) * 16);
 		m[0] = m[5] = m[10] = m[15] = 1;
@@ -138,7 +138,7 @@ namespace {
 	// picture to the clip space of the one before. The shift of the two pictures is left in on purpose: the same pixel
 	// of both looks at two different places in it, which is what the second sample is. Returns false if the matrix can
 	// not be inverted.
-	bool reprojection(slot const& s, matrix4x4 const& vp, const double* origin, matrix4x4& out)
+	static bool reprojection(slot const& s, matrix4x4 const& vp, const double* origin, matrix4x4& out)
 	{
 		double now[16], before[16], inverse[16], move[16], a[16], b[16];
 		for (int i = 0; i < 16; i++) {
@@ -161,12 +161,12 @@ namespace {
 	}
 
 	// Whether the picture of the one before is the one that this blends with.
-	bool continues(slot const& s, int width, int height)
+	static bool continues(slot const& s, int width, int height)
 	{
 		return s.has_last && (s.serial + 1 == frame_serial) && (s.last_width == uint32_t(width)) && (s.last_height == uint32_t(height));
 	}
 
-	int find_slot(int camera)
+	static int find_slot(int camera)
 	{
 		int oldest = 0;
 		for (int i = 0; i < max_slots; i++) {
@@ -180,14 +180,14 @@ namespace {
 		return oldest;
 	}
 
-	bb::rhi::sampler make_sampler(bb::rhi::filter filter)
+	static bb::rhi::sampler make_sampler(bb::rhi::filter filter)
 	{
 		bb::rhi::sampler_desc d;
 		d.min = d.mag = filter; // Nearest between levels, clamped.
 		return bb::rhi::get_sampler(d);
 	}
 
-	gpu_image upload_lookup(bb::rhi::format format, uint32_t width, uint32_t height, const unsigned char* data, size_t size, bb::rhi::gpu_buffer& staging)
+	static gpu_image upload_lookup(bb::rhi::format format, uint32_t width, uint32_t height, const unsigned char* data, size_t size, bb::rhi::gpu_buffer& staging)
 	{
 		void* mapped;
 		bb::rhi::create_buffer(staging, size, bb::rhi::transfer_source, bb::rhi::memory::mapped);
@@ -203,7 +203,7 @@ namespace {
 		return image;
 	}
 
-	void create_resources()
+	static void create_resources()
 	{
 		bb::rhi::layout_desc desc;
 		desc.sets[0]     = bb::rhi::group_kind::images3;
@@ -229,7 +229,7 @@ namespace {
 		ready          = true;
 	}
 
-	format_pipelines& pipelines_for(bb::rhi::format format)
+	static format_pipelines& pipelines_for(bb::rhi::format format)
 	{
 		int free_index = -1;
 		for (int i = 0; i < 8; i++) {
@@ -253,19 +253,19 @@ namespace {
 		return p;
 	}
 
-	void write_set(bb::rhi::binding_group set, gpu_image const* a, bb::rhi::sampler sa, gpu_image const* b, bb::rhi::sampler sb, uint64_t c, bb::rhi::sampler sc)
+	static void write_set(bb::rhi::binding_group set, gpu_image const* a, bb::rhi::sampler sa, gpu_image const* b, bb::rhi::sampler sb, uint64_t c, bb::rhi::sampler sc)
 	{
 		bb::rhi::set_group_image(set, 0, uint64_t(a->view), sa);
 		bb::rhi::set_group_image(set, 1, uint64_t(b->view), sb);
 		bb::rhi::set_group_image(set, 2, uint64_t(c), sc);
 	}
 
-	void allocate_set(bb::rhi::binding_group& set)
+	static void allocate_set(bb::rhi::binding_group& set)
 	{
 		set = bb::rhi::create_group(bb::rhi::group_kind::images3);
 	}
 
-	void release_slot(slot& s)
+	static void release_slot(slot& s)
 	{
 		destroy_image(s.src);
 		destroy_image(s.edges);
@@ -283,7 +283,7 @@ namespace {
 	}
 
 	// Makes what a camera needs on the GPU, if it has not got it or has the wrong size.
-	void prepare_slot(slot& s, int camera, uint32_t width, uint32_t height, bb::rhi::format format, bool temporal, gpu_image& depth)
+	static void prepare_slot(slot& s, int camera, uint32_t width, uint32_t height, bb::rhi::format format, bool temporal, gpu_image& depth)
 	{
 		if ((s.owner != camera) || (s.width != width) || (s.height != height) || (s.format != format) || (s.temporal != temporal)) {
 			wait_gpu(); // The frame before may still use them.
@@ -319,7 +319,7 @@ namespace {
 		}
 	}
 
-	void begin_pass(gpu_image& image, int32_rect_t area, bool clear, bool load = false)
+	static void begin_pass(gpu_image& image, int32_rect_t area, bool clear, bool load = false)
 	{
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(image.view);
@@ -335,7 +335,7 @@ namespace {
 		bb::rhi::begin_pass(pass);
 	}
 
-	void draw_pass(bb::rhi::pipeline pipeline, bb::rhi::binding_group set, constants const& c)
+	static void draw_pass(bb::rhi::pipeline pipeline, bb::rhi::binding_group set, constants const& c)
 	{
 		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
 		bb::rhi::bind_group(layout, 0, set);
@@ -343,7 +343,8 @@ namespace {
 		bb::rhi::draw(3, 1, 0, 0);
 		bb::rhi::end_pass();
 	}
-} // namespace
+} // namespace bb::gfx::smaa
+using namespace bb::gfx::smaa;
 
 namespace bb::gfx {
 	// PreloadShader 0: the passes of SMAA, for the targets of 3D, which are otherwise made when a picture is first smoothed. Only if

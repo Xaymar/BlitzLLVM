@@ -36,24 +36,24 @@
 
 using namespace bb::gfx;
 
-namespace {
-	constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
-	constexpr long long default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
+namespace bb::gfx::recovery {
+	static constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
+	static constexpr long long default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
 
-	bool        lost          = false;       // A loss was noted, the graphics are made again at the next safe point.
-	int32_t     lost_result   = 0;          // The backend's own result code.
-	const char* lost_what     = "";
-	bool        simulated     = false;       // The note is from the test hook.
-	int         recoveries    = 0;           // How often the graphics were made again since the cooldown.
-	bool        had_loss      = false;
-	std::chrono::steady_clock::time_point last_loss; // When the previous loss was noted.
-	int         unreported    = 0;           // Losses that GraphicsLost did not tell the program about yet.
-	bool        recovering    = false;
-	uint32_t    flips         = 0;           // Calls of Flip that got as far as the safe point.
-	std::vector<void*> dummies;              // Memory that stood in for buffers that could not be made.
+	static bool        lost          = false;       // A loss was noted, the graphics are made again at the next safe point.
+	static int32_t     lost_result   = 0;          // The backend's own result code.
+	static const char* lost_what     = "";
+	static bool        simulated     = false;       // The note is from the test hook.
+	static int         recoveries    = 0;           // How often the graphics were made again since the cooldown.
+	static bool        had_loss      = false;
+	static std::chrono::steady_clock::time_point last_loss; // When the previous loss was noted.
+	static int         unreported    = 0;           // Losses that GraphicsLost did not tell the program about yet.
+	static bool        recovering    = false;
+	static uint32_t    flips         = 0;           // Calls of Flip that got as far as the safe point.
+	static std::vector<void*> dummies;              // Memory that stood in for buffers that could not be made.
 
 	// How long without a loss makes the next one count as the first again. The tests shorten it with BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS.
-	long long cooldown_ms()
+	static long long cooldown_ms()
 	{
 #if defined(BB_TEST_HOOKS)
 		double ms = bb_env_double("BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS", double(default_cooldown_ms));
@@ -69,7 +69,7 @@ namespace {
 		std::vector<uint32_t> at;
 		bool     late = false;
 	};
-	simulation& simulation_state()
+	static simulation& simulation_state()
 	{
 		static simulation s;
 		if (!s.read) {
@@ -93,7 +93,7 @@ namespace {
 		return s;
 	}
 
-	bool simulation_due(uint32_t flip)
+	static bool simulation_due(uint32_t flip)
 	{
 		for (uint32_t number : simulation_state().at) {
 			if (number == flip) {
@@ -105,7 +105,7 @@ namespace {
 
 	// Everything of the state that Vulkan made, after the device and its objects are gone. What the program set (the window, the
 	// buffers' size, drawing state, input) stays.
-	void reset_device_state()
+	static void reset_device_state()
 	{
 		bb::rhi::forget_device(); // The handles of the device, the instance and the surface, and the layouts and pipelines that hang from it.
 		surface().chain = {};
@@ -159,7 +159,7 @@ namespace {
 		g.scene_buffer = bb::rhi::gpu_buffer();
 	}
 
-	void free_dummies()
+	static void free_dummies()
 	{
 		for (void* memory : dummies) {
 			free(memory);
@@ -168,7 +168,7 @@ namespace {
 	}
 
 	// Gives back everything of the old device. Calls that fail because the device is lost note it again, which does not matter here.
-	void teardown_graphics()
+	static void teardown_graphics()
 	{
 		// What was recorded and not sent is not drawn: the frame is gone, the program draws the next one.
 		g.op_count      = 0;
@@ -188,7 +188,7 @@ namespace {
 	}
 
 	// Makes everything again, on a device that is back (or that is fine, for the test hook).
-	void create_graphics()
+	static void create_graphics()
 	{
 		bb::rhi::create_device();
 		create_buffers(g.width, g.height);
@@ -196,7 +196,8 @@ namespace {
 		textures_rebuild();
 		images_rebuild();
 	}
-} // namespace
+} // namespace bb::gfx::recovery
+using namespace bb::gfx::recovery;
 
 namespace bb::gfx {
 	bool device_lost()

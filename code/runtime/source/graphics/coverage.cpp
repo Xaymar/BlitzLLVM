@@ -31,12 +31,12 @@
 #include <vector>
 
 namespace bb::gfx {
-	namespace {
-		constexpr uint32_t group_size   = 256;   // local_size_x of the shaders.
-		constexpr uint32_t max_row      = 65535; // Groups in a row of a dispatch.
-		constexpr uint32_t group_texels = 4096;  // Texels a group works on at least: 16 for each invocation, so that what a group adds to the
+	namespace coverage {
+		static constexpr uint32_t group_size   = 256;   // local_size_x of the shaders.
+		static constexpr uint32_t max_row      = 65535; // Groups in a row of a dispatch.
+		static constexpr uint32_t group_texels = 4096;  // Texels a group works on at least: 16 for each invocation, so that what a group adds to the
 		                                         // histogram of its layer (up to 256 atomic adds) is little next to its work.
-		constexpr uint32_t stats_words = 259;   // BB_STATS: the words of each layer after the levels.
+		static constexpr uint32_t stats_words = 259;   // BB_STATS: the words of each layer after the levels.
 
 		enum kernel { RESET, SHARE, HALVE, PICK, SCALE, KERNELS };
 
@@ -45,14 +45,14 @@ namespace bb::gfx {
 			uint32_t from, to, width, height, layers, stats, row, flags;
 		};
 
-		rhi::gpu_buffer      work;
-		rhi::binding_group   groups[frame_slots];
-		uint64_t             group_work[frame_slots] = {};
-		rhi::pipeline_layout layout;
-		rhi::shader          shaders[KERNELS];
-		rhi::pipeline        pipelines[KERNELS];
+		static rhi::gpu_buffer      work;
+		static rhi::binding_group   groups[frame_slots];
+		static uint64_t             group_work[frame_slots] = {};
+		static rhi::pipeline_layout layout;
+		static rhi::shader          shaders[KERNELS];
+		static rhi::pipeline        pipelines[KERNELS];
 
-		void preload_coverage()
+		static void preload_coverage()
 		{
 			if (layout) {
 				return;
@@ -71,7 +71,7 @@ namespace bb::gfx {
 		}
 
 		// Runs the kernel over the texels of a level in each layer (count of them each), or with one group for each layer (count 0).
-		void run(kernel k, push_block push, uint32_t count)
+		static void run(kernel k, push_block push, uint32_t count)
 		{
 			rhi::bind_compute_pipeline(pipelines[k]);
 			uint32_t texels = group_texels;
@@ -84,7 +84,8 @@ namespace bb::gfx {
 			rhi::dispatch(x, push.layers, 1);
 			rhi::sync_compute_writes(); // What it wrote is there for the next kernel.
 		}
-	} // namespace
+} // namespace coverage
+using namespace coverage;
 
 	bool coverage_mips_recorded(gpu_image& image)
 	{
