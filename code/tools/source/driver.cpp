@@ -15,8 +15,8 @@
 #include <io.h>
 #endif
 
-namespace {
-	void write_out(std::string const& text)
+namespace blitz::tools::driver_output {
+	static void write_out(std::string const& text)
 	{
 #ifdef _WIN32
 		_setmode(_fileno(stdout), _O_BINARY);
@@ -25,12 +25,12 @@ namespace {
 		std::fflush(stdout);
 	}
 
-	void merge(blitz::tools::settings& into, blitz::tools::settings const& from)
+	static void merge(blitz::tools::settings& into, blitz::tools::settings const& from)
 	{
 		into.insert(into.end(), from.begin(), from.end()); // Later entries win, the tools apply them in order.
 	}
 
-	void print_help(blitz::tools::driver const& tool)
+	static void print_help(blitz::tools::driver const& tool)
 	{
 		std::cout << tool.name << " - " << tool.summary << "\n\n"
 				  << "Usage: " << tool.name << " [options] [file...]\n\n"
@@ -54,7 +54,8 @@ namespace {
 		std::cout << " in the directory of the file or the nearest parent directory.\n\n"
 				  << tool.options_help;
 	}
-} // namespace
+} // namespace blitz::tools::driver_output
+using namespace blitz::tools::driver_output;
 
 int blitz::tools::run(driver const& tool, int argc, char** argv)
 {

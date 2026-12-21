@@ -6,8 +6,8 @@
 #include <algorithm>
 #include <vector>
 
-namespace {
-	std::vector<std::string> lines_of(std::string const& text)
+namespace blitz::tools::diff {
+	static std::vector<std::string> lines_of(std::string const& text)
 	{
 		std::vector<std::string> lines;
 		size_t                   start = 0;
@@ -23,7 +23,7 @@ namespace {
 		return lines;
 	}
 
-	std::string body(std::string line)
+	static std::string body(std::string line)
 	{
 		while (!line.empty() && ((line.back() == '\n') || (line.back() == '\r'))) {
 			line.pop_back();
@@ -37,7 +37,7 @@ namespace {
 	};
 
 	// Myers' O(ND) difference. The kept lines at both ends are cut off first, which is most of a file.
-	std::vector<edit> diff_lines(std::vector<std::string> const& a, std::vector<std::string> const& b)
+	static std::vector<edit> diff_lines(std::vector<std::string> const& a, std::vector<std::string> const& b)
 	{
 		size_t head = 0;
 		while ((head < a.size()) && (head < b.size()) && (a[head] == b[head])) {
@@ -127,7 +127,8 @@ namespace {
 		}
 		return out;
 	}
-} // namespace
+} // namespace blitz::tools::diff
+using namespace blitz::tools::diff;
 
 std::string blitz::tools::unified_diff(std::string const& old_text, std::string const& new_text, std::string const& old_name, std::string const& new_name)
 {
