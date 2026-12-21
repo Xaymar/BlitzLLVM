@@ -19,8 +19,8 @@
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-namespace {
-	constexpr uint64_t obscure_bit = 1ull << 40;
+namespace pick_physics {
+	static constexpr uint64_t obscure_bit = 1ull << 40;
 
 	enum class state : uint8_t { none, legacy, body };
 
@@ -37,16 +37,16 @@ namespace {
 		buffer<int>     first_triangle; // Of each surface, as the mesh numbers them.
 	};
 
-	physics::api const* lib = nullptr;
-	bp_world*           world = nullptr;
-	buffer<record*>     records; // By entity number - 1.
-	bool                tried = false, enabled = false;
-	uint32_t            seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
-	buffer<int>         walk; // The touched entities and their children still to be looked at.
-	uint64_t            stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
-	constexpr uint32_t  min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
+	static physics::api const* lib = nullptr;
+	static bp_world*           world = nullptr;
+	static buffer<record*>     records; // By entity number - 1.
+	static bool                tried = false, enabled = false;
+	static uint32_t            seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
+	static buffer<int>         walk; // The touched entities and their children still to be looked at.
+	static uint64_t            stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
+	static constexpr uint32_t  min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
 
-	void drop_body(record& r)
+	static void drop_body(record& r)
 	{
 		if (r.body) {
 			lib->body_remove(world, r.body);
@@ -54,7 +54,7 @@ namespace {
 		}
 	}
 
-	void drop_mesh(record& r)
+	static void drop_mesh(record& r)
 	{
 		drop_body(r);
 		if (r.mesh) {
@@ -64,11 +64,11 @@ namespace {
 		r.first_triangle.clear();
 	}
 
-	uint64_t geometry_of(entity const& e) { return physics_mesh_geometry(e); }
+	static uint64_t geometry_of(entity const& e) { return physics_mesh_geometry(e); }
 
-	bool can_take(entity const& e) { return physics_mesh_usable(e, min_triangles); }
+	static bool can_take(entity const& e) { return physics_mesh_usable(e, min_triangles); }
 
-	bool make_mesh(entity const& e, record& r)
+	static bool make_mesh(entity const& e, record& r)
 	{
 		r.mesh = physics_mesh_build(*lib, e, r.first_triangle);
 		if (r.mesh) {
@@ -78,7 +78,7 @@ namespace {
 	}
 
 	// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
-	bool decompose(matrix4x4 const& m, vector3& position, quaternion& rotation, vector3& scale)
+	static bool decompose(matrix4x4 const& m, vector3& position, quaternion& rotation, vector3& scale)
 	{
 		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 		vector3 s;
@@ -105,7 +105,7 @@ namespace {
 		return true;
 	}
 
-	void update_entity(int handle, entity* e, record& r)
+	static void update_entity(int handle, entity* e, record& r)
 	{
 		if (!e || (e->pick_mode != 2) || r.churn || !can_take(*e)) {
 			if (!r.churn || !e) {
@@ -185,7 +185,7 @@ namespace {
 	}
 
 	// Makes the record of an entity match it, starting one for an entity that the library may take.
-	void look_at(int handle, entity* e)
+	static void look_at(int handle, entity* e)
 	{
 		record* r = records[uint32_t(handle) - 1];
 		if (!r) {
@@ -197,7 +197,8 @@ namespace {
 		stat_looks++;
 		update_entity(handle, e, *r);
 	}
-} // namespace
+} // namespace pick_physics
+using namespace pick_physics;
 
 bool pick_physics_begin()
 {

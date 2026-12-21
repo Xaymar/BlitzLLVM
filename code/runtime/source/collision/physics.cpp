@@ -17,8 +17,8 @@
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-namespace {
-	constexpr uint32_t min_triangles = 64; // Fewer are tested faster one by one than by asking the library.
+namespace physics_world {
+	static constexpr uint32_t min_triangles = 64; // Fewer are tested faster one by one than by asking the library.
 
 	struct cache {
 		bp_mesh*    mesh = nullptr;
@@ -30,12 +30,12 @@ namespace {
 		buffer<int> first_triangle;
 	};
 
-	physics::api const* lib = nullptr;
-	buffer<cache*>      caches; // By entity number - 1.
-	bool                tried = false, enabled = false;
-	std::vector<uint32_t> found;
+	static physics::api const* lib = nullptr;
+	static buffer<cache*>      caches; // By entity number - 1.
+	static bool                tried = false, enabled = false;
+	static std::vector<uint32_t> found;
 
-	void drop(cache& c)
+	static void drop(cache& c)
 	{
 		if (c.mesh) {
 			lib->mesh_destroy(c.mesh);
@@ -45,13 +45,13 @@ namespace {
 	}
 
 	// Changes when the vertices of any surface may have changed: a posed surface only moves the pose count (see track_pose).
-	uint64_t epoch_now()
+	static uint64_t epoch_now()
 	{
 		return (uint64_t(bb::surface_epoch_now()) << 32) | bb::surface_pose_now();
 	}
 
 	// Makes the mesh current. False if the entity is not for the library.
-	bool refresh(entity& e, cache& c)
+	static bool refresh(entity& e, cache& c)
 	{
 		if (c.churn) {
 			return false;
@@ -83,7 +83,8 @@ namespace {
 		}
 		return c.mesh != nullptr;
 	}
-} // namespace
+} // namespace physics_world
+using namespace physics_world;
 
 bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& area, buffer<candidate_triangle>& out)
 {
