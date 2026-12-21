@@ -314,6 +314,8 @@ endif()
 if(Python3_FOUND)
 	add_test(NAME include-keys-generated COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/generate_include_keys.py" --check)
 	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/../..")
+	# No source outside third_party has an unnamed namespace (docs/Source-Cleanup.md); the pre-commit hook checks the staged files too.
+	add_test(NAME unnamed-namespaces COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_unnamed_namespaces.py" "${PROJECT_SOURCE_DIR}/../..")
 endif()
 
 # ProfileFPS only reports in programs that were compiled with --profile (or -d, which implies it); without them the commands do nothing.
