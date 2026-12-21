@@ -26,14 +26,14 @@
 using namespace bb;
 using namespace bb::scene;
 
-namespace {
+namespace bb::scene::animation_build {
 	// Whether any mesh of CreateAnimMesh was made, so that the commands of animations don't look for one in programs that have none.
-	bool anim_meshes_made = false;
+	static bool anim_meshes_made = false;
 	// The program was built with the modern feature forbid-implicit-rest-pose: the rest pose is only ever taken by CaptureRestPose.
-	bool forbid_implicit = false;
+	static bool forbid_implicit = false;
 
 	// The mesh of CreateAnimMesh that an entity is part of: itself or the closest one above it, 0 for none.
-	int anim_mesh_of(int handle)
+	static int anim_mesh_of(int handle)
 	{
 		for (int h = handle; h;) {
 			entity* e = get_entity(h);
@@ -49,7 +49,7 @@ namespace {
 	}
 
 	// A skin for each surface of the mesh that has weights, with its vertices where they are now, and its bones as nodes of the animation.
-	void build_skins(int mesh, animation const& a)
+	static void build_skins(int mesh, animation const& a)
 	{
 		std::unordered_map<int, int> node_of; // The node of each bone, by the handle of its entity.
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
@@ -104,7 +104,7 @@ namespace {
 	}
 
 	// Takes the rest pose of a mesh of CreateAnimMesh: where its bones are (nodes) and where its vertices are and what pulls on them (skins).
-	void capture(int mesh, bool nodes, bool skins)
+	static void capture(int mesh, bool nodes, bool skins)
 	{
 		animation* a = get_entity(mesh)->anim;
 		if (nodes || !a) {
@@ -114,7 +114,8 @@ namespace {
 			build_skins(mesh, *a);
 		}
 	}
-} // namespace
+} // namespace bb::scene::animation_build
+using namespace bb::scene::animation_build;
 
 void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what)
 {
