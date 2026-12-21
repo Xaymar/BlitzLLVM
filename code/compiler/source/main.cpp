@@ -33,6 +33,7 @@
 #include "warnings.hpp"
 #include "runtime_cache.hpp"
 #include "windows_resource.hpp"
+#include "command_line.hpp"
 #include "installation.hpp"
 
 #if defined(_WIN32)
@@ -389,23 +390,6 @@ namespace blitz::blitzcc {
 		return buffer;
 	}
 
-	// Only what no shell does anything with is left as it is, for the command line that --verbose prints.
-	static std::string quote(std::string const& arg)
-	{
-		if (!arg.empty() && (arg.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-+=:,./@") == std::string::npos)) {
-			return arg;
-		}
-#if defined(_WIN32)
-		return "\"" + arg + "\"";
-#else
-		std::string out = "'";
-		for (char c : arg) {
-			out += (c == '\'') ? std::string("'\\''") : std::string(1, c);
-		}
-		return out + "'";
-#endif
-	}
-
 #if defined(_WIN32)
 	// Processes are started straight away with CreateProcess, never through cmd.exe: cmd.exe first runs the AutoRun commands of the
 	// registry (HKCU and HKLM\Software\Microsoft\Command Processor), and an AutoRun with a "cd" in it (conda, clink and others set one
@@ -489,7 +473,7 @@ namespace blitz::blitzcc {
 		if (verbose) {
 			std::string line;
 			for (auto const& part : command) {
-				line += (line.empty() ? "" : " ") + quote(part);
+				line += (line.empty() ? "" : " ") + blitz::tools::shell_quote(part);
 			}
 			std::cout << line << std::endl;
 		}
