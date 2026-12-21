@@ -505,15 +505,15 @@ int32_t bb_selected_gadget_item(int32_t handle)
 // There is no browser to embed yet, so an HTML view is a label that shows the address it was sent to. The pages are not loaded, but
 // Go, Back and Forward keep their history and the events of the original are posted, so that programs which build a browser around
 // the gadget keep working.
-namespace {
+namespace bb::gui::widgets {
 struct html_state {
 	int                      handle = 0;
 	std::vector<std::string> history;
 	int                      position = -1;
 };
-thread_local std::vector<html_state> html_views;
+static thread_local std::vector<html_state> html_views;
 
-html_state& html_of(int32_t handle, const char* what)
+static html_state& html_of(int32_t handle, const char* what)
 {
 	bb::gui::need_kind(handle, bb::gui::K_LABEL, what);
 	for (auto& view : html_views) {
@@ -526,12 +526,13 @@ html_state& html_of(int32_t handle, const char* what)
 	return html_views.back();
 }
 
-void html_show(html_state& view)
+static void html_show(html_state& view)
 {
 	std::string shown = view.position >= 0 ? view.history[size_t(view.position)] : std::string();
 	bb::gui::set_string(bb::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
 }
-} // namespace
+} // namespace bb::gui::widgets
+using namespace bb::gui::widgets;
 
 int32_t bb_create_html_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
 {
