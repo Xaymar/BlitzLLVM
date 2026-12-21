@@ -62,13 +62,13 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	// Finding font files
 	////////////////////////////////////////////////////////////////////////////////
-	namespace {
+	namespace fonts {
 		struct font_file {
 			char* path = nullptr;
 			char* key  = nullptr; // The name of the file in lower case, without what is not a letter or a digit and without the extension.
 		};
-		bb::buffer<font_file> font_files;
-		bool                  scanned = false;
+		static bb::buffer<font_file> font_files;
+		static bool                  scanned = false;
 
 		// What a file name says about the font, as in "arialbd" or "DejaVuSans-BoldOblique".
 		struct style_guess {
@@ -77,7 +77,7 @@ namespace bb::gfx {
 		};
 
 		// Lower case letters and digits only.
-		char* normalize(const char* text, size_t length)
+		static char* normalize(const char* text, size_t length)
 		{
 			char* out = static_cast<char*>(bb_malloc(length + 1));
 			size_t n = 0;
@@ -94,20 +94,20 @@ namespace bb::gfx {
 			return out;
 		}
 
-		bool has_extension(const char* name, const char* extension)
+		static bool has_extension(const char* name, const char* extension)
 		{
 			size_t a = strlen(name), b = strlen(extension);
 			return (a > b) && (SDL_strcasecmp(name + a - b, extension) == 0);
 		}
 
-		bool is_font_file(const char* name)
+		static bool is_font_file(const char* name)
 		{
 			return has_extension(name, ".ttf") || has_extension(name, ".otf") || has_extension(name, ".ttc");
 		}
 
-		void scan_folder(const char* folder, int depth);
+		static void scan_folder(const char* folder, int depth);
 
-		SDL_EnumerationResult SDLCALL scan_entry(void* user, const char* directory, const char* name)
+		static SDL_EnumerationResult SDLCALL scan_entry(void* user, const char* directory, const char* name)
 		{
 			(void)user;
 			if (font_files.size >= 8192) {
@@ -136,12 +136,12 @@ namespace bb::gfx {
 			return SDL_ENUM_CONTINUE;
 		}
 
-		void scan_folder(const char* folder, int depth)
+		static void scan_folder(const char* folder, int depth)
 		{
 			SDL_EnumerateDirectory(folder, scan_entry, &depth);
 		}
 
-		void scan_fonts()
+		static void scan_fonts()
 		{
 			if (scanned) {
 				return;
@@ -178,7 +178,7 @@ namespace bb::gfx {
 		}
 
 		// Reads what the end of a file name (after the name of the family) says about bold and italic.
-		style_guess guess_style(const char* rest)
+		static style_guess guess_style(const char* rest)
 		{
 			style_guess guess;
 			char        left[64];
@@ -214,7 +214,7 @@ namespace bb::gfx {
 			const char* name;
 			const char* keys[7];
 		};
-		const alias aliases[] = {
+		static const alias aliases[] = {
 			{ "arial", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
 			{ "helvetica", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
 			{ "mssansserif", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
@@ -238,7 +238,7 @@ namespace bb::gfx {
 		};
 
 		// The best file of a family for a style: the one with exactly that style, else the plain one.
-		found_file find_file(const char* key, bool bold, bool italic)
+		static found_file find_file(const char* key, bool bold, bool italic)
 		{
 			found_file plain, exact;
 			size_t     key_length = strlen(key);
@@ -261,7 +261,7 @@ namespace bb::gfx {
 			return exact.file ? exact : plain;
 		}
 
-		found_file find_font(const char* name, bool bold, bool italic)
+		static found_file find_font(const char* name, bool bold, bool italic)
 		{
 			scan_fonts();
 			char* key = normalize(name, strlen(name));
@@ -282,7 +282,7 @@ namespace bb::gfx {
 		}
 
 		// The Windows ANSI set, which is what the characters of a program are, as the characters of Unicode.
-		int unicode_of(int c)
+		static int unicode_of(int c)
 		{
 			static const int windows_1252[32] = { 0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
 				                                  0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178 };
@@ -291,7 +291,7 @@ namespace bb::gfx {
 			}
 			return c;
 		}
-	} // namespace
+} // namespace fonts
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Making a font
@@ -415,11 +415,11 @@ namespace bb::gfx {
 		}
 		bool       bold = (style & 1) != 0, italic = (style & 2) != 0;
 		char*      path = nullptr;
-		found_file found;
+		fonts::found_file found;
 		if (strchr(name, '.')) {
 			path = SDL_strdup(bb_utf8_path(name)); // A font file of the program.
 		} else {
-			found = find_font(name, bold, italic);
+			found = fonts::find_font(name, bold, italic);
 			if (!found.file) {
 				return nullptr;
 			}
@@ -460,7 +460,7 @@ namespace bb::gfx {
 		raster rasters[char_count];
 		int    area = 0;
 		for (int c = first_char; c <= last_char; c++) {
-			int glyph_index = stbtt_FindGlyphIndex(&font->info, unicode_of(c));
+			int glyph_index = stbtt_FindGlyphIndex(&font->info, fonts::unicode_of(c));
 			if (!glyph_index) {
 				font->lacks[c - first_char] = true;
 				glyph_index                 = stbtt_FindGlyphIndex(&font->info, '?');
