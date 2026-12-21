@@ -730,11 +730,11 @@ namespace bb::gfx {
 	}
 	} // namespace vulkan
 
-	namespace {
+	namespace vulkan_device {
 		// A version of a pipeline for a target: the format of the target, plus stencil_key when the depth attachment of the pass has stencil,
 		// plus 15 minus the color mask (set_color_mask) of a 3D pipeline from mask_shift on, which is 0 for all colors.
-		constexpr uint32_t stencil_key = 0x100;
-		constexpr uint32_t mask_shift  = 9;
+		static constexpr uint32_t stencil_key = 0x100;
+		static constexpr uint32_t mask_shift  = 9;
 		struct built_pipeline {
 			VkPipeline pipeline = VK_NULL_HANDLE;
 			bool       stencil  = false; // A 3D pipeline for a pass with stencil: its stencil state is dynamic.
@@ -749,8 +749,9 @@ namespace bb::gfx {
 			bool                                                     lines3d = false; // Reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool                                                     is3d    = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.
 		};
-		std::vector<pipeline_object> pipeline_objects;
-	} // namespace
+		static std::vector<pipeline_object> pipeline_objects;
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	/** The Vulkan pipeline to draw to an image of that format, in a pass whose depth attachment has stencil or not, and for a 3D pipeline with
 	    the color mask of set_color_mask. A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8. */
@@ -1075,13 +1076,14 @@ namespace bb::gfx {
 }
 
 namespace bb::rhi::vulkan {
-	namespace {
+	namespace vulkan_device {
 		struct sampler_cache_entry {
 			sampler_desc desc;
 			VkSampler    vk;
 		};
-		std::vector<sampler_cache_entry> sampler_cache;
-	} // namespace
+		static std::vector<sampler_cache_entry> sampler_cache;
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	sampler get_sampler(const sampler_desc& s)
 	{
@@ -2015,8 +2017,8 @@ namespace bb::rhi::vulkan {
 namespace bb::rhi::vulkan {
 	// The vertex buffer that the draws read. The strides of a pipeline of vertex3d are dynamic, and binding a pipeline whose strides
 	// are not forgets them, so the buffers are bound again before a draw when they or the kind of pipeline changed.
-	namespace {
-		struct {
+	namespace vulkan_device {
+		static struct {
 			VkBuffer buffer = VK_NULL_HANDLE;
 			uint64_t second = 0;     // Where the second set of texture coordinates is, 0 for none.
 			bool     scene3d = false; // The pipeline that is bound reads vertex3d.
@@ -2024,7 +2026,7 @@ namespace bb::rhi::vulkan {
 			bool     dirty   = true;
 		} vertices;
 
-		void flush_vertices()
+		static void flush_vertices()
 		{
 			if (!vertices.dirty || !vertices.buffer) {
 				return;
@@ -2041,7 +2043,8 @@ namespace bb::rhi::vulkan {
 			VkDeviceSize strides[2] = { stride, vertices.second ? sizeof(bb::vertex3d_second) : stride };
 			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers, offsets, nullptr, strides);
 		}
-	}
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	void bind_pipeline(pipeline p, format target)
 	{
@@ -2332,10 +2335,11 @@ namespace bb::rhi::vulkan {
 }
 
 namespace bb::rhi::vulkan {
-	namespace {
-		VkQueryPool timestamp_pool   = VK_NULL_HANDLE;
-		float       timestamp_period = 1.0f;
-	}
+	namespace vulkan_device {
+		static VkQueryPool timestamp_pool   = VK_NULL_HANDLE;
+		static float       timestamp_period = 1.0f;
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	bool create_timestamps(uint32_t count)
 	{
@@ -2394,8 +2398,8 @@ namespace bb::rhi::vulkan {
 }
 
 namespace bb::rhi::vulkan {
-	namespace {
-		gfx::vk_timeline* make_timeline()
+	namespace vulkan_device {
+		static gfx::vk_timeline* make_timeline()
 		{
 			VkSemaphoreTypeCreateInfo type = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO };
 			type.semaphoreType             = VK_SEMAPHORE_TYPE_TIMELINE;
@@ -2407,7 +2411,7 @@ namespace bb::rhi::vulkan {
 			return timeline;
 		}
 
-		void free_timeline(gfx::vk_timeline* timeline)
+		static void free_timeline(gfx::vk_timeline* timeline)
 		{
 			if (timeline) {
 				vkDestroySemaphore(gfx::vkd.device, timeline->semaphore, nullptr);
@@ -2416,7 +2420,7 @@ namespace bb::rhi::vulkan {
 		}
 
 		// Waits until the GPU did the last submission that signals the timeline. Nothing to wait for when there was none.
-		VkResult wait_timeline_done(VkDevice device, const gfx::vk_timeline* timeline)
+		static VkResult wait_timeline_done(VkDevice device, const gfx::vk_timeline* timeline)
 		{
 			uint64_t value = timeline ? timeline->submitted.load() : 0;
 			if (!value) {
@@ -2428,7 +2432,8 @@ namespace bb::rhi::vulkan {
 			info.pValues             = &value;
 			return vkWaitSemaphores(device, &info, UINT64_MAX);
 		}
-	} // namespace
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	bool submit_and_wait(uint64_t wait_semaphore, uint64_t signal_semaphore)
 	{
@@ -2800,8 +2805,8 @@ namespace bb::rhi::vulkan {
 }
 
 namespace bb::rhi::vulkan {
-	namespace {
-		present_result vk_present_result(VkResult result)
+	namespace vulkan_device {
+		static present_result vk_present_result(VkResult result)
 		{
 			switch (result) {
 			case VK_SUCCESS:
@@ -2818,7 +2823,8 @@ namespace bb::rhi::vulkan {
 				return { present_status::error, int32_t(result) };
 			}
 		}
-	} // namespace
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	present_result acquire_image(swapchain& chain, uint64_t signal_semaphore, uint64_t timeout_ns, bool serialize, uint32_t& index)
 	{
@@ -2859,9 +2865,9 @@ namespace bb::rhi::vulkan {
 } // namespace bb::rhi::vulkan
 
 namespace bb::rhi::vulkan {
-	namespace {
+	namespace vulkan_device {
 		// The barrier of graphics/commands.cpp records into the program's command buffer; the thread of a window has its own.
-		void presenter_barrier(VkCommandBuffer cmd, VkImage image, image_state from, image_state to)
+		static void presenter_barrier(VkCommandBuffer cmd, VkImage image, image_state from, image_state to)
 		{
 			VkImageMemoryBarrier2 b       = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
 			b.srcStageMask                = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -2881,7 +2887,8 @@ namespace bb::rhi::vulkan {
 			info.pImageMemoryBarriers     = &b;
 			vkCmdPipelineBarrier2(cmd, &info);
 		}
-	} // namespace
+} // namespace vulkan_device
+using namespace vulkan_device;
 
 	void create_window_presenter(window_presenter& presenter, uint32_t queue_index)
 	{
