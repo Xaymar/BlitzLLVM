@@ -20,26 +20,26 @@
 #include <cmath>
 
 namespace bb {
-	namespace {
+	namespace shape_blending {
 		// The surfaces whose weights changed since they were last mixed (blend_shape_state::queued).
-		buffer<surface*> blend_queue;
+		static buffer<surface*> blend_queue;
 
-		char lower(char c)
+		static char lower(char c)
 		{
 			return ((c >= 'A') && (c <= 'Z')) ? char(c - 'A' + 'a') : c;
 		}
 
 		// The rest of the vertex of a slot comes from the bind pose of a skin, which is what the shapes move for a skinned surface.
-		bool rest_from_skin(surface const& s)
+		static bool rest_from_skin(surface const& s)
 		{
 			return s.skin && (s.skin->bind_position.size == s.vertices.size) && (s.skin->bind_normal.size == s.vertices.size);
 		}
-	} // namespace
+} // namespace shape_blending
 
 	bool blend_same_name(const char* a, const char* b)
 	{
 		for (; *a && *b; a++, b++) {
-			if (lower(*a) != lower(*b)) {
+			if (shape_blending::lower(*a) != shape_blending::lower(*b)) {
 				return false;
 			}
 		}
@@ -107,7 +107,7 @@ namespace bb {
 		uint32_t        slot = uint32_t(b.vertex.size());
 		vertex3d const& v    = s.vertices[vertex];
 		vector3         position, normal;
-		if (rest_from_skin(s)) {
+		if (shape_blending::rest_from_skin(s)) {
 			position = s.skin->bind_position[vertex];
 			normal   = s.skin->bind_normal[vertex];
 		} else {
@@ -134,14 +134,14 @@ namespace bb {
 		s.blend_pending = true;
 		if (!s.blend->queued) {
 			s.blend->queued = true;
-			blend_queue.push(&s);
+			shape_blending::blend_queue.push(&s);
 		}
 	}
 
-	namespace {
+	namespace shape_blending {
 		// Where the vertices of the slots are with the weights as they are now. moved says which slots a shape moved at all: the others are
 		// given back exactly as they were at rest.
-		void mix(blend_shape_state const& st, std::vector<vector3>& position, std::vector<vector3>& normal, std::vector<uint8_t>& moved)
+		static void mix(blend_shape_state const& st, std::vector<vector3>& position, std::vector<vector3>& normal, std::vector<uint8_t>& moved)
 		{
 			blend_shapes const& b = *st.shapes;
 			position              = b.rest_position;
@@ -170,7 +170,7 @@ namespace bb {
 				}
 			}
 		}
-	} // namespace
+} // namespace shape_blending
 
 	void blend_write_posed(surface& s)
 	{
@@ -181,7 +181,7 @@ namespace bb {
 		blend_shapes const&  b = *s.blend->shapes;
 		std::vector<vector3> position, normal;
 		std::vector<uint8_t> moved;
-		mix(*s.blend, position, normal, moved);
+		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
 			uint32_t v = b.vertex[slot];
 			if (v < sk->posed_position.size) {
@@ -201,7 +201,7 @@ namespace bb {
 			return;
 		}
 		skin_data* sk = s.skin;
-		if (sk && sk->posed && rest_from_skin(s)) {
+		if (sk && sk->posed && shape_blending::rest_from_skin(s)) {
 			// Into the bind pose that the skin is posed from, which is posed again with the bones as they are.
 			blend_write_posed(s);
 			anim::make_bone_boxes(*sk, sk->palette.size ? sk->palette.size : sk->bone_boxes.size);
@@ -218,7 +218,7 @@ namespace bb {
 		blend_shapes const&  b = *s.blend->shapes;
 		std::vector<vector3> position, normal;
 		std::vector<uint8_t> moved;
-		mix(*s.blend, position, normal, moved);
+		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
 			uint32_t v = b.vertex[slot];
 			if (v >= s.vertices.size) {
@@ -240,14 +240,14 @@ namespace bb {
 
 	void blend_flush()
 	{
-		for (uint32_t i = 0; i < blend_queue.size; i++) {
-			surface* s = blend_queue[i];
+		for (uint32_t i = 0; i < shape_blending::blend_queue.size; i++) {
+			surface* s = shape_blending::blend_queue[i];
 			s->blend->queued = false;
 			if (s->blend_pending) {
 				blend_apply(*s);
 			}
 		}
-		blend_queue.clear();
+		shape_blending::blend_queue.clear();
 	}
 
 	blend_shape_state* clone_blend(blend_shape_state const& b)
@@ -265,10 +265,10 @@ namespace bb {
 			return;
 		}
 		if (s.blend->queued) {
-			for (uint32_t i = 0; i < blend_queue.size; i++) {
-				if (blend_queue[i] == &s) {
-					blend_queue[i] = blend_queue[blend_queue.size - 1];
-					blend_queue.size--;
+			for (uint32_t i = 0; i < shape_blending::blend_queue.size; i++) {
+				if (shape_blending::blend_queue[i] == &s) {
+					shape_blending::blend_queue[i] = shape_blending::blend_queue[shape_blending::blend_queue.size - 1];
+					shape_blending::blend_queue.size--;
 					break;
 				}
 			}
@@ -285,8 +285,8 @@ namespace bb {
 using namespace bb;
 using namespace bb::scene;
 
-namespace {
-	blend_target& need_target(surface& s, int32_t shape, const char* what)
+namespace bb::shape_blending {
+	static blend_target& need_target(surface& s, int32_t shape, const char* what)
 	{
 		if (!s.blend || (shape < 0) || (size_t(shape) >= s.blend->shapes->targets.size())) {
 			char message[128];
@@ -297,7 +297,7 @@ namespace {
 	}
 
 	// The entry of a slot in a shape, made (with no movement) if the shape does not move the slot yet.
-	size_t target_entry(blend_target& t, uint32_t slot)
+	static size_t target_entry(blend_target& t, uint32_t slot)
 	{
 		auto   at    = std::lower_bound(t.slot.begin(), t.slot.end(), slot);
 		size_t index = size_t(at - t.slot.begin());
@@ -309,7 +309,7 @@ namespace {
 		return index;
 	}
 
-	void set_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, vector3 value, bool normal, const char* what)
+	static void set_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, vector3 value, bool normal, const char* what)
 	{
 		surface* s = need_surface(handle, what);
 		if ((vertex < 0) || (uint32_t(vertex) >= s->vertices.size)) {
@@ -329,7 +329,8 @@ namespace {
 			blend_changed(*s);
 		}
 	}
-} // namespace
+} // namespace bb::shape_blending
+using namespace bb::shape_blending;
 
 extern "C" {
 // AddBlendShape(surface, name$): a new blend shape of the surface, which does not move any vertex yet. Its index, from 0; the index of the
