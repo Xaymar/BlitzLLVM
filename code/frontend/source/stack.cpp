@@ -21,9 +21,9 @@
 #include <pthread.h>
 #endif
 
-namespace {
+namespace blitz::frontend::stack {
 	// Large enough for hundreds of thousands of nested terms, small enough to be reserved on 32 bit systems too.
-	constexpr size_t stack_size = (sizeof(void*) >= 8) ? (size_t(512) << 20) : (size_t(128) << 20);
+	static constexpr size_t stack_size = (sizeof(void*) >= 8) ? (size_t(512) << 20) : (size_t(128) << 20);
 
 	struct job {
 		int (*entry)(int, char**);
@@ -31,7 +31,8 @@ namespace {
 		char** argv;
 		int    result;
 	};
-} // namespace
+} // namespace blitz::frontend::stack
+using namespace blitz::frontend::stack;
 
 #if defined(_WIN32)
 static DWORD WINAPI run_job(LPVOID data)
