@@ -10,7 +10,7 @@
 using blitz::tools::kind;
 using blitz::tools::token;
 
-namespace {
+namespace blitz::format::if_splitting {
 	// A line of the source: its tokens without the line break, and the line break.
 	struct raw_line {
 		std::vector<token> tokens;
@@ -24,7 +24,7 @@ namespace {
 		bool        separator = false; // A : between statements (not the one of x:Int32)
 	};
 
-	std::vector<raw_line> split_raw(std::string const& source)
+	static std::vector<raw_line> split_raw(std::string const& source)
 	{
 		std::vector<raw_line> lines(1);
 		for (auto& t : blitz::tools::tokenize(source)) {
@@ -38,7 +38,7 @@ namespace {
 		return lines;
 	}
 
-	std::vector<sig> significant(raw_line const& line)
+	static std::vector<sig> significant(raw_line const& line)
 	{
 		std::vector<sig> out;
 		auto const&      t = line.tokens;
@@ -57,12 +57,12 @@ namespace {
 		return out;
 	}
 
-	bool is_word(raw_line const& line, sig const& s, const char* lower)
+	static bool is_word(raw_line const& line, sig const& s, const char* lower)
 	{
 		return line.tokens[s.at].is(kind::word) && (s.lower == lower);
 	}
 
-	bool is_keyword(raw_line const& line, sig const& s)
+	static bool is_keyword(raw_line const& line, sig const& s)
 	{
 		auto const& text = line.tokens[s.at].text;
 		char        last = text.empty() ? 0 : text.back();
@@ -70,7 +70,7 @@ namespace {
 	}
 
 	// Where the Then of the If at 'at' is (at the top level of parentheses), or 0 if it has none.
-	size_t find_then(raw_line const& line, std::vector<sig> const& s, size_t at)
+	static size_t find_then(raw_line const& line, std::vector<sig> const& s, size_t at)
 	{
 		int depth = 0;
 		for (size_t i = at + 1; i < s.size(); i++) {
@@ -88,7 +88,7 @@ namespace {
 
 	// A call statement Name(...) whose ) is right in front of an Else, with no or more than one argument: the original reads the
 	// parentheses as an expression there and rejects the line.
-	bool rejected_call(raw_line const& line, std::vector<sig> const& s)
+	static bool rejected_call(raw_line const& line, std::vector<sig> const& s)
 	{
 		bool start = true;
 		for (size_t i = 0; i < s.size(); i++) {
@@ -122,7 +122,7 @@ namespace {
 	}
 
 	// The tokens from s[first] up to s[last] (exclusive), without white space at either end.
-	raw_line piece(raw_line const& line, std::vector<sig> const& s, size_t first, size_t last)
+	static raw_line piece(raw_line const& line, std::vector<sig> const& s, size_t first, size_t last)
 	{
 		raw_line out;
 		if (first >= last) {
@@ -135,7 +135,7 @@ namespace {
 
 	// Splits the first one-line If of the line into an If block. Returns the lines that take its place, or nothing if it has none
 	// (or one that can't be split safely).
-	std::vector<raw_line> split(raw_line const& line, blitz::format::split_if mode)
+	static std::vector<raw_line> split(raw_line const& line, blitz::format::split_if mode)
 	{
 		auto s = significant(line);
 		for (auto const& x : s) {
@@ -228,7 +228,8 @@ namespace {
 		out.push_back(raw_line{ { token{ kind::word, "EndIf" } }, "" });
 		return out;
 	}
-} // namespace
+} // namespace blitz::format::if_splitting
+using namespace blitz::format::if_splitting;
 
 std::string blitz::format::split_one_line_ifs(std::string const& source, split_if mode)
 {

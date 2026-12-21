@@ -16,7 +16,7 @@
 using blitz::tools::kind;
 using blitz::tools::token;
 
-namespace {
+namespace blitz::format::formatter {
 	using namespace blitz::format;
 
 	struct item {
@@ -37,7 +37,7 @@ namespace {
 		bool              has_comment = false;
 	};
 
-	std::vector<source_line> split_lines(std::vector<token> const& tokens, std::string& first_newline)
+	static std::vector<source_line> split_lines(std::vector<token> const& tokens, std::string& first_newline)
 	{
 		std::vector<source_line> lines(1);
 		std::string              pending;
@@ -76,23 +76,23 @@ namespace {
 		return lines;
 	}
 
-	bool is_operator_symbol(std::string const& s)
+	static bool is_operator_symbol(std::string const& s)
 	{
 		static const char* ops[] = { "+", "-", "*", "/", "^", "=", "+=", "-=", "*=", "/=", "^=", "<", ">", "<=", ">=", "<>", "=>", "=<", "><", "==", "~", "|", "&" };
 		return std::any_of(std::begin(ops), std::end(ops), [&](const char* o) { return s == o; });
 	}
 
-	bool is_open(item const& i)
+	static bool is_open(item const& i)
 	{
 		return i.tok.is_symbol("(") || i.tok.is_symbol("[");
 	}
-	bool is_close(item const& i)
+	static bool is_close(item const& i)
 	{
 		return i.tok.is_symbol(")") || i.tok.is_symbol("]");
 	}
 
 	// Mark the keywords and decide for each + - ~ whether it is a sign or an operator.
-	void classify_items(std::vector<item>& items)
+	static void classify_items(std::vector<item>& items)
 	{
 		for (size_t i = 0; i < items.size(); i++) {
 			auto& it = items[i];
@@ -138,7 +138,7 @@ namespace {
 		}
 	}
 
-	std::string render_word(item const& it, options const& o)
+	static std::string render_word(item const& it, options const& o)
 	{
 		if (!it.keyword || (o.keyword_case == keyword_style::preserve)) {
 			return it.tok.text;
@@ -158,12 +158,12 @@ namespace {
 		}
 	}
 
-	bool word_like(item const& i)
+	static bool word_like(item const& i)
 	{
 		return i.tok.is(kind::word) || i.tok.is(kind::number) || i.tok.is(kind::string) || i.tok.is(kind::other);
 	}
 
-	std::string spacing_gap(spacing s, bool original)
+	static std::string spacing_gap(spacing s, bool original)
 	{
 		switch (s) {
 		case spacing::spaced:
@@ -176,7 +176,7 @@ namespace {
 	}
 
 	// The white space between two items on a line.
-	std::string gap_between(item const& prev, item const& cur, options const& o)
+	static std::string gap_between(item const& prev, item const& cur, options const& o)
 	{
 		bool orig = cur.space_before;
 
@@ -251,7 +251,7 @@ namespace {
 		block kind = block::function;
 	};
 
-	std::optional<block> opener_of(std::string const& word)
+	static std::optional<block> opener_of(std::string const& word)
 	{
 		if (word == "function") return block::function;
 		if (word == "type") return block::type;
@@ -262,7 +262,7 @@ namespace {
 		return std::nullopt;
 	}
 
-	std::optional<block> closer_of(std::string const& word)
+	static std::optional<block> closer_of(std::string const& word)
 	{
 		if (word == "next") return block::loop_for;
 		if (word == "wend") return block::loop_while;
@@ -275,7 +275,7 @@ namespace {
 	}
 
 	// 'statement' is the items of one statement, 'last' tells whether it is the last one on its line.
-	role classify(std::vector<item> const& s, bool last)
+	static role classify(std::vector<item> const& s, bool last)
 	{
 		role r;
 		if (s.empty()) {
@@ -394,7 +394,7 @@ namespace {
 	};
 
 	// 'starts' gets the offset in the result at which the white space in front of each item starts.
-	std::string render_line(source_line const& line, std::vector<item> const& items, options const& o, std::vector<size_t>* starts = nullptr, std::vector<size_t>* begins = nullptr)
+	static std::string render_line(source_line const& line, std::vector<item> const& items, options const& o, std::vector<size_t>* starts = nullptr, std::vector<size_t>* begins = nullptr)
 	{
 		std::string out;
 		for (size_t i = 0; i < items.size(); i++) {
@@ -413,7 +413,7 @@ namespace {
 	}
 
 	// The index of the first item behind the target of an assignment (a name, with fields and indexes), or 0 if the line doesn't start with one.
-	size_t end_of_target(std::vector<item> const& items)
+	static size_t end_of_target(std::vector<item> const& items)
 	{
 		size_t i = 0;
 		if (items.empty() || !items[0].tok.is(kind::word) || items[0].keyword) {
@@ -446,7 +446,7 @@ namespace {
 
 	// Works out whether the line is one that align_assignments or align_declares lines up, and where its parts are. Lines with more than one
 	// statement are not: `a = 1 : b = 2` has two assignments, and lining up one of them says nothing.
-	void describe_alignment(std::vector<item> const& items, std::vector<size_t> const& starts, std::vector<size_t> const& begins, out_line& ol)
+	static void describe_alignment(std::vector<item> const& items, std::vector<size_t> const& starts, std::vector<size_t> const& begins, out_line& ol)
 	{
 		if (items.size() < 2) {
 			return;
@@ -505,7 +505,7 @@ namespace {
 
 	// Lines that follow each other with the same indent and the same kind are lined up: the = of assignments and declarations, and the names
 	// of declarations (Const, Local, Global and Dim have different lengths).
-	void align_lines(std::vector<out_line>& lines, options const& o)
+	static void align_lines(std::vector<out_line>& lines, options const& o)
 	{
 		for (size_t first = 0; first < lines.size();) {
 			auto what = lines[first].align;
@@ -566,7 +566,7 @@ namespace {
 	// Breaks a line that is longer than wrap_after at a : between statements, which is the only place where the language allows it
 	// (there is no way to continue a statement on the next line). Statements after the start of an If stay where they are: in
 	// `If a Then b : c` the c is part of the If, and on a line of its own it would not be. Returns whether the line was split.
-	bool wrap_line(std::vector<source_line>& lines, size_t n, int depth, options const& o)
+	static bool wrap_line(std::vector<source_line>& lines, size_t n, int depth, options const& o)
 	{
 		auto& line = lines[n];
 		classify_items(line.items);
@@ -619,7 +619,7 @@ namespace {
 		return true;
 	}
 
-	std::string render_comment(std::string text, options const& o)
+	static std::string render_comment(std::string text, options const& o)
 	{
 		if (o.trim_trailing_space) {
 			while (!text.empty() && ((text.back() == ' ') || (text.back() == '\t'))) {
@@ -631,7 +631,8 @@ namespace {
 		}
 		return text;
 	}
-} // namespace
+} // namespace blitz::format::formatter
+using namespace blitz::format::formatter;
 
 std::string blitz::format::format_source(std::string const& source_in, options const& o)
 {
