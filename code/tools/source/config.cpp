@@ -8,13 +8,13 @@
 #include <stdexcept>
 #include "files.hpp"
 
-namespace {
-	[[noreturn]] void fail(std::string const& name, size_t line, std::string const& what)
+namespace blitz::tools::config {
+	[[noreturn]] static void fail(std::string const& name, size_t line, std::string const& what)
 	{
 		throw std::runtime_error(name + ":" + std::to_string(line) + ": " + what);
 	}
 
-	std::string trim(std::string text)
+	static std::string trim(std::string text)
 	{
 		size_t begin = 0;
 		while ((begin < text.size()) && std::isspace((unsigned char)text[begin])) {
@@ -116,7 +116,8 @@ namespace {
 			}
 		}
 	};
-} // namespace
+} // namespace blitz::tools::config
+using namespace blitz::tools::config;
 
 std::string blitz::tools::normalize_key(std::string key)
 {
