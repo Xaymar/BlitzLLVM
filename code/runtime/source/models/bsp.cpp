@@ -44,7 +44,7 @@ int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32
 using namespace bb;
 using blitzllvm::int32_vector2_t;
 
-namespace {
+namespace bb::models::bsp {
 #pragma pack(push, 1)
 	struct lump {
 		int offset, length;
@@ -82,18 +82,18 @@ namespace {
 		LUMP_LIGHTMAPS = 14,
 	};
 
-	constexpr int lightmap_size = 128; // Every lightmap of a level is this many pixels wide and high, 3 bytes each.
-	constexpr int lightmap_flags = 1 | 16 | 32 | 0x10000; // Color, not repeated, and read with the second texture coordinates.
-	constexpr int lightmap_blend = 2;                     // Multiplies, like the original.
+	static constexpr int lightmap_size = 128; // Every lightmap of a level is this many pixels wide and high, 3 bytes each.
+	static constexpr int lightmap_flags = 1 | 16 | 32 | 0x10000; // Color, not repeated, and read with the second texture coordinates.
+	static constexpr int lightmap_blend = 2;                     // Multiplies, like the original.
 
-	constexpr int tessellation = 2; // How many times a segment of a curved face is cut in two.
+	static constexpr int tessellation = 2; // How many times a segment of a curved face is cut in two.
 
 	// A vertex, as numbers that can be averaged.
 	struct blend_vertex {
 		float v[14]; // coordinates 3, texture coordinates 4, normal 3, color 4
 	};
 
-	blend_vertex to_blend(level_vertex const& in)
+	static blend_vertex to_blend(level_vertex const& in)
 	{
 		blend_vertex b;
 		memcpy(b.v, in.coordinates.data(), 3 * sizeof(float));
@@ -105,7 +105,7 @@ namespace {
 		return b;
 	}
 
-	blend_vertex average(blend_vertex const& a, blend_vertex const& b)
+	static blend_vertex average(blend_vertex const& a, blend_vertex const& b)
 	{
 		blend_vertex out;
 		for (int i = 0; i < 14; i++) {
@@ -115,7 +115,7 @@ namespace {
 	}
 
 	// Cuts a row of control points of a curved face into more, along the curve that they make.
-	void subdivide(blend_vertex* verts, int level, int index, int step)
+	static void subdivide(blend_vertex* verts, int level, int index, int step)
 	{
 		if (!level) {
 			blend_vertex t1 = average(verts[index], verts[index + step]);
@@ -131,12 +131,12 @@ namespace {
 	}
 
 	// The coordinates of the level are the ones of Quake: x forward, y left and z up.
-	vector3 convert(vector3 in)
+	static vector3 convert(vector3 in)
 	{
 		return { -in[1], in[2], in[0] };
 	}
 
-	void add_vertex(surface& s, blend_vertex const& b)
+	static void add_vertex(surface& s, blend_vertex const& b)
 	{
 		vertex3d v = {};
 		vector3  coordinates = { b.v[0], b.v[1], b.v[2] }, normal = { b.v[7], b.v[8], b.v[9] };
@@ -152,7 +152,7 @@ namespace {
 	}
 
 	// The texture of one lightmap of the level, with the gamma of LoadBSP applied.
-	int make_lightmap(const uint8_t* rgb, float gamma)
+	static int make_lightmap(const uint8_t* rgb, float gamma)
 	{
 		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(lightmap_size) * lightmap_size * 4));
 		uint8_t  curve[256];
@@ -171,12 +171,12 @@ namespace {
 		return texture;
 	}
 
-	bool in_file(lump const& l, size_t size)
+	static bool in_file(lump const& l, size_t size)
 	{
 		return (l.offset >= 0) && (l.length >= 0) && (size_t(l.offset) + size_t(l.length) <= size);
 	}
 
-	bool exists(const char* path)
+	static bool exists(const char* path)
 	{
 		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (f) {
@@ -187,7 +187,7 @@ namespace {
 	}
 
 	// The texture of a name in the level, looked for next to the level and in the folders above it.
-	int find_texture(const char* directory, const char* name)
+	static int find_texture(const char* directory, const char* name)
 	{
 		static const char* extensions[] = { ".tga", ".jpg", ".png", ".dds" };
 		size_t             length       = strlen(directory) + strlen(name) + 64;
@@ -214,7 +214,7 @@ namespace {
 	}
 
 	// Reads the next quoted string of the entities lump into out. Returns false at the end.
-	bool next_quoted(const char*& p, const char* end, char* out, size_t capacity)
+	static bool next_quoted(const char*& p, const char* end, char* out, size_t capacity)
 	{
 		while (p < end && *p != '"') {
 			p++;
@@ -245,7 +245,7 @@ namespace {
 	};
 	// The light entities of a level become point lights, or spot lights when they have a target, that are children of the level,
 	// at the place that the map says. The level itself is not lit by them while its lightmaps are used, as the lightmaps already hold their light.
-	int make_lights(int level, const char* text, size_t length)
+	static int make_lights(int level, const char* text, size_t length)
 	{
 		int         count = 0;
 		const char* p     = text;
@@ -353,7 +353,8 @@ namespace {
 		}
 		return count;
 	}
-} // namespace
+} // namespace bb::models::bsp
+using namespace bb::models::bsp;
 
 extern "C" {
 // A level from a file. 0 if the file is not a level of Quake 3. The textures are looked for next to the file, and in
