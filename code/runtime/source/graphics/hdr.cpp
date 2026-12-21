@@ -37,27 +37,27 @@ using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace {
-	constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
+namespace bb::gfx::hdr {
+	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
 
-	int   mode         = 1;     // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
-	float white_nits   = 0.0f;  // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
-	float meta_min     = 0.0f;  // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
-	float meta_max     = 0.0f;
-	bool  meta_dirty   = true;
+	static int   mode         = 1;     // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
+	static float white_nits   = 0.0f;  // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
+	static float meta_min     = 0.0f;  // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
+	static float meta_max     = 0.0f;
+	static bool  meta_dirty   = true;
 
-	bb::rhi::pipeline_layout layout;
-	bb::rhi::pipeline        pipeline;
-	bb::rhi::binding_group   set;
-	uint64_t                 set_view = 0;      // What set samples.
-	gpu_image                scrgb;             // The picture in scRGB, which is what is blitted to the swapchain.
+	static bb::rhi::pipeline_layout layout;
+	static bb::rhi::pipeline        pipeline;
+	static bb::rhi::binding_group   set;
+	static uint64_t                 set_view = 0;      // What set samples.
+	static gpu_image                scrgb;             // The picture in scRGB, which is what is blitted to the swapchain.
 
-	bb::rhi::gpu_buffer dump_buffer;
-	uint8_t*      dump_mapped     = nullptr;
-	uint32_t      dump_size       = 0;
-	bool          dumped          = false; // The picture of this present was copied to the buffer.
+	static bb::rhi::gpu_buffer dump_buffer;
+	static uint8_t*      dump_mapped     = nullptr;
+	static uint32_t      dump_size       = 0;
+	static bool          dumped          = false; // The picture of this present was copied to the buffer.
 
-	const char* test_path()
+	static const char* test_path()
 	{
 #if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_HDR");
@@ -90,7 +90,7 @@ namespace {
 		ULONG                            level; // 1000 is 80 nits.
 	};
 
-	bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int& bits_out)
+	static bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int& bits_out)
 	{
 		hdr             = false;
 		bits_out        = 0;
@@ -184,7 +184,7 @@ namespace {
 	}
 
 	// What windows_hdr said, kept for half a second.
-	bool windows_levels(SDL_Window* window, system_levels& levels)
+	static bool windows_levels(SDL_Window* window, system_levels& levels)
 	{
 		static Uint64 asked = 0;
 		static bool   hdr   = false;
@@ -211,7 +211,7 @@ namespace {
 	}
 #endif
 
-	system_levels ask_system()
+	static system_levels ask_system()
 	{
 		system_levels levels;
 		if (!g.headless && surface().window) {
@@ -244,19 +244,19 @@ namespace {
 	}
 
 	// SDR white in nits: asked for, else what the system has (it follows the slider of the system), else the usual 203.
-	float effective_white(const system_levels& levels)
+	static float effective_white(const system_levels& levels)
 	{
 		return (white_nits > 0.0f) ? white_nits : ((levels.white > 0.0f) ? levels.white : 203.0f);
 	}
 
 	// The brightest the display shows in nits: asked for, else what the system says, else 1000.
-	float effective_peak(const system_levels& levels, float white)
+	static float effective_peak(const system_levels& levels, float white)
 	{
 		float peak = (meta_max > 0.0f) ? meta_max : ((levels.hdr && (levels.headroom > 1.0f) && (levels.white > 0.0f)) ? levels.white * levels.headroom : 1000.0f);
 		return std::max(peak, white);
 	}
 
-	void create_resources()
+	static void create_resources()
 	{
 		bb::rhi::layout_desc desc; // A sampled image.
 		desc.sets[0]     = bb::rhi::group_kind::texture;
@@ -274,7 +274,7 @@ namespace {
 	}
 
 	// Primaries of sRGB and BT.709, with the D65 white point: scRGB shares them.
-	void tell_system(surface_state& s)
+	static void tell_system(surface_state& s)
 	{
 		if (!s.chain.hdr) {
 			return;
@@ -289,7 +289,8 @@ namespace {
 		metadata.max_frame_average = white;
 		bb::rhi::set_hdr_metadata(s.chain, metadata);
 	}
-} // namespace
+} // namespace bb::gfx::hdr
+using namespace bb::gfx::hdr;
 
 namespace bb::gfx {
 	int auto_hdr_mode()
