@@ -26,6 +26,7 @@
 // - Images are not in states: transition_image does nothing but show the picture of a window when it changes to present.
 // - The Present of a window that has a thread of its own (the presenter) is done by that thread, under the lock of the context.
 #include "rhi/backend.hpp"
+#include "rhi/call_tape.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
 #include "core/environment.h"
@@ -265,55 +266,8 @@ namespace bb::gfx {
 		static std::mutex                              buffer_lock;
 		static std::vector<d3d_buffer*>                orphans; // Buffers that another thread gave back.
 
-		// The calls that wait for the end of the recording: each is a function and what it was called with, one after the other in the tape.
-		// kept holds copies of the arrays that calls were given, until the calls are done.
-		static std::vector<uint64_t> tape;
-		static std::vector<void*>    kept;
-
-		template <class F>
-		static void record(F&& call)
-		{
-			using T = std::decay_t<F>;
-			static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>, "a recorded call holds plain values only");
-			void (*run)(const void*);
-			if constexpr (alignof(T) <= alignof(uint64_t)) {
-				run = [](const void* what) { (*static_cast<const T*>(what))(); };
-			} else {
-				// A call that holds a vector4 or matrix4x4 (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
-				run = [](const void* what) {
-					alignas(T) unsigned char copy[sizeof(T)];
-					memcpy(copy, what, sizeof(T));
-					(*std::launder(reinterpret_cast<const T*>(copy)))();
-				};
-			}
-			size_t words = 2 + (sizeof(T) + 7) / 8;
-			size_t at    = tape.size();
-			tape.resize(at + words);
-			tape[at]     = uint64_t(reinterpret_cast<uintptr_t>(run));
-			tape[at + 1] = words;
-			memcpy(&tape[at + 2], &call, sizeof(T));
-		}
-
-		template <class T>
-		static const T* keep(const T* data, size_t count)
-		{
-			T* copy = static_cast<T*>(bb_malloc(count * sizeof(T) + 1));
-			if (!copy) {
-				fail("Out of memory.");
-			}
-			memcpy(static_cast<void*>(copy), data, count * sizeof(T));
-			kept.push_back(copy);
-			return copy;
-		}
-
-		static void forget_recorded_calls()
-		{
-			tape.clear();
-			for (void* copy : kept) {
-				bb_free(copy);
-			}
-			kept.clear();
-		}
+		// The calls that wait for the end of the recording (see rhi/call_tape.hpp).
+		static bb::rhi::call_tape calls;
 
 		static void copy_ring_writes(); // Sends what mesh_write gave out (below, with the upload ring).
 
@@ -323,10 +277,7 @@ namespace bb::gfx {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
 			copy_ring_writes(); // What mesh_write gave out was written (by the thread of the context, before it played), and no draw that waits reads those buffers.
 			dx.play_number++;
-			for (size_t at = 0; at < tape.size(); at += size_t(tape[at + 1])) {
-				reinterpret_cast<void (*)(const void*)>(uintptr_t(tape[at]))(&tape[at + 2]);
-			}
-			forget_recorded_calls();
+			calls.play();
 		}
 
 		static bool on_context_thread()
@@ -2602,120 +2553,120 @@ namespace bb::rhi::d3d11 {
 		d3d_image* target = image_of(image);
 		if ((to == image_state::present) && target && target->chain) {
 			d3d_chain* chain = target->chain;
-			record([=] { direct::show_window(chain); });
+			calls.record([=] { direct::show_window(chain); });
 		}
 	}
 
 	// What the shared code calls while it records: the call is written down with what it was given (arrays are copied).
-	void set_viewport(float x, float y, float w, float h) { record([=] { direct::set_viewport(x, y, w, h); }); }
-	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::set_scissor(x, y, w, h); }); }
+	void set_viewport(float x, float y, float w, float h) { calls.record([=] { direct::set_viewport(x, y, w, h); }); }
+	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::set_scissor(x, y, w, h); }); }
 	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
 	{
-		const bb::rhi::viewport* kept_list = keep(list, count);
-		const int32_rect_t* kept_scissors = keep(scissors, count);
-		record([=] { direct::set_viewports(kept_list, kept_scissors, count); });
+		const bb::rhi::viewport* kept_list = calls.keep(list, count);
+		const int32_rect_t* kept_scissors = calls.keep(scissors, count);
+		calls.record([=] { direct::set_viewports(kept_list, kept_scissors, count); });
 	}
-	void begin_pass(const pass_desc& desc) { record([=] { direct::begin_pass(desc); }); }
+	void begin_pass(const pass_desc& desc) { calls.record([=] { direct::begin_pass(desc); }); }
 	void end_pass() {}
 
 	// The objects of the pipeline are made here and not when the recording is played, so that prebuild_pipeline and this take the same time as on Vulkan.
 	void bind_pipeline(pipeline p, format target)
 	{
 		const d3d_pipeline* built = &pipeline_for(p, target);
-		record([=] { direct::bind_pipeline(built); });
+		calls.record([=] { direct::bind_pipeline(built); });
 	}
 
 	void bind_compute_pipeline(pipeline p)
 	{
 		const d3d_pipeline* built = &pipeline_objects[p.id - 1].built[format::undefined];
-		record([=] { direct::bind_compute_pipeline(built); });
+		calls.record([=] { direct::bind_compute_pipeline(built); });
 	}
 
 	void bind_compute_group(pipeline_layout, uint32_t index, binding_group group)
 	{
 		d3d_group* bound = group_of(group);
-		record([=] { direct::bind_compute_group(index, bound); });
+		calls.record([=] { direct::bind_compute_group(index, bound); });
 	}
 
 	void bind_group(pipeline_layout, uint32_t index, binding_group group)
 	{
 		d3d_group* bound = group_of(group);
-		record([=] { direct::bind_group_at(index, bound, 0); });
+		calls.record([=] { direct::bind_group_at(index, bound, 0); });
 	}
 
 	void bind_group_at(pipeline_layout, uint32_t index, binding_group group, uint32_t offset)
 	{
 		d3d_group* bound = group_of(group);
-		record([=] { direct::bind_group_at(index, bound, offset); });
+		calls.record([=] { direct::bind_group_at(index, bound, offset); });
 	}
 
 	void push_constants(pipeline_layout, uint32_t, uint32_t offset, uint32_t size, const void* data)
 	{
 		if (offset + size <= push_bytes) {
-			const uint8_t* bytes = keep(static_cast<const uint8_t*>(data), size);
-			record([=] { direct::push_constants(offset, size, bytes); });
+			const uint8_t* bytes = calls.keep(static_cast<const uint8_t*>(data), size);
+			calls.record([=] { direct::push_constants(offset, size, bytes); });
 		}
 	}
 
-	void bind_vertex_buffer(uint64_t buffer, uint64_t second) { record([=] { direct::bind_vertex_buffer(buffer, second); }); }
-	void bind_index_buffer(uint64_t buffer) { record([=] { direct::bind_index_buffer(buffer); }); }
-	void set_cull(cull_mode mode) { record([=] { direct::set_cull(mode); }); }
-	void set_blend_constants(blitzllvm::vector4 const& rgba) { record([=] { direct::set_blend_constants(rgba); }); }
-	void set_depth_test(bool enable) { record([=] { direct::set_depth_test(enable); }); }
-	void set_depth_write(bool enable) { record([=] { direct::set_depth_write(enable); }); }
-	void set_depth_compare(compare c) { record([=] { direct::set_depth_compare(c); }); }
-	void set_depth_bias(float constant, float slope) { record([=] { direct::set_depth_bias(constant, slope); }); }
-	void set_color_mask(uint8_t mask) { record([=] { direct::set_color_mask(mask); }); }
-	void set_stencil(const stencil_state& state) { record([=] { direct::set_stencil(state); }); }
+	void bind_vertex_buffer(uint64_t buffer, uint64_t second) { calls.record([=] { direct::bind_vertex_buffer(buffer, second); }); }
+	void bind_index_buffer(uint64_t buffer) { calls.record([=] { direct::bind_index_buffer(buffer); }); }
+	void set_cull(cull_mode mode) { calls.record([=] { direct::set_cull(mode); }); }
+	void set_blend_constants(blitzllvm::vector4 const& rgba) { calls.record([=] { direct::set_blend_constants(rgba); }); }
+	void set_depth_test(bool enable) { calls.record([=] { direct::set_depth_test(enable); }); }
+	void set_depth_write(bool enable) { calls.record([=] { direct::set_depth_write(enable); }); }
+	void set_depth_compare(compare c) { calls.record([=] { direct::set_depth_compare(c); }); }
+	void set_depth_bias(float constant, float slope) { calls.record([=] { direct::set_depth_bias(constant, slope); }); }
+	void set_color_mask(uint8_t mask) { calls.record([=] { direct::set_color_mask(mask); }); }
+	void set_stencil(const stencil_state& state) { calls.record([=] { direct::set_stencil(state); }); }
 	format depth_stencil_format() { return format::d32f_s8; } // Every Direct3D 11 device has it.
 
 	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
 	{
 		vector4 color = rgba;
-		record([=] { direct::clear_color(color, x, y, w, h); });
+		calls.record([=] { direct::clear_color(color, x, y, w, h); });
 	}
 
-	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::clear_depth(depth, x, y, w, h); }); }
-	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) { record([=] { direct::clear_stencil(value, x, y, w, h); }); }
-	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) { record([=] { direct::draw(vertices, instances, first_vertex, first_instance); }); }
-	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) { record([=] { direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance); }); }
-	void dispatch(uint32_t x, uint32_t y, uint32_t z) { record([=] { direct::dispatch(x, y, z); }); }
+	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::clear_depth(depth, x, y, w, h); }); }
+	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::clear_stencil(value, x, y, w, h); }); }
+	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) { calls.record([=] { direct::draw(vertices, instances, first_vertex, first_instance); }); }
+	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) { calls.record([=] { direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance); }); }
+	void dispatch(uint32_t x, uint32_t y, uint32_t z) { calls.record([=] { direct::dispatch(x, y, z); }); }
 	void sync_compute_writes() {} // Direct3D 11 makes what a dispatch wrote visible to what follows by itself.
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
 	{
-		const image_copy* copies = keep(regions, count);
-		record([=] { direct::copy_image(src, dst, copies, count); });
+		const image_copy* copies = calls.keep(regions, count);
+		calls.record([=] { direct::copy_image(src, dst, copies, count); });
 	}
 
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode)
 	{
-		const image_blit* copies = keep(regions, count);
-		record([=] { direct::blit_image(src, dst, copies, count, mode); });
+		const image_blit* copies = calls.keep(regions, count);
+		calls.record([=] { direct::blit_image(src, dst, copies, count, mode); });
 	}
 
 	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
 	{
 		vector4 color = rgba;
-		record([=] { direct::clear_image(image, color, mips, layers); });
+		calls.record([=] { direct::clear_image(image, color, mips, layers); });
 	}
 
 	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
 	{
-		const buffer_copy* copies = keep(regions, count);
-		record([=] { direct::copy_buffer(src, dst, copies, count); });
+		const buffer_copy* copies = calls.keep(regions, count);
+		calls.record([=] { direct::copy_buffer(src, dst, copies, count); });
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
 	{
-		const buffer_image_copy* copies = keep(regions, count);
-		record([=] { direct::copy_buffer_to_image(buffer, image, copies, count); });
+		const buffer_image_copy* copies = calls.keep(regions, count);
+		calls.record([=] { direct::copy_buffer_to_image(buffer, image, copies, count); });
 	}
 
 	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count)
 	{
-		const buffer_image_copy* copies = keep(regions, count);
-		record([=] { direct::copy_image_to_buffer(image, buffer, copies, count); });
+		const buffer_image_copy* copies = calls.keep(regions, count);
+		calls.record([=] { direct::copy_image_to_buffer(image, buffer, copies, count); });
 	}
 
 	// GPU timestamps (ProfileFPS): a timestamp query per slot. Direct3D 11 only says how fast its clock ticks, and whether it ticked evenly, through a
@@ -2776,7 +2727,7 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 		ID3D11Query* q = disjoint;
-		record([=] {
+		calls.record([=] {
 			end_open_disjoint();
 			dx.context->Begin(q);
 			timestamp_open = q;
@@ -2789,7 +2740,7 @@ namespace bb::rhi::d3d11 {
 			return;
 		}
 		ID3D11Query* q = timestamp_queries[index];
-		record([=] { dx.context->End(q); });
+		calls.record([=] { dx.context->End(q); });
 	}
 
 	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds)
@@ -2876,7 +2827,7 @@ namespace bb::rhi::d3d11 {
 
 	void begin_commands()
 	{
-		forget_recorded_calls();
+		calls.clear();
 		delete_orphans();
 	}
 
@@ -3479,7 +3430,7 @@ namespace bb::rhi::d3d11 {
 	// Everything that was made with the device goes with it.
 	static void drop_device(bool free)
 	{
-		forget_recorded_calls();
+		calls.clear();
 		if (free && dx.context) {
 			dx.context->ClearState();
 			dx.context->Flush();
