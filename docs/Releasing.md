@@ -38,7 +38,7 @@ To build and release a tag that exists already (a failed run, or to replace the 
 
 * A platform fails to build (or GitHub has no runner for it, which happens with macOS): only that platform is missing. The other platforms publish the release with their files, and the run is marked as failed. Use "Re-run failed jobs" on the run once the cause is gone (a runner shortage) or fixed: it builds that platform again and adds its files to the release. A cause in the code has to be fixed on `root`, and then the tag moved or recreated and the workflow run again.
 * No platform built: the release stays a draft, visible only to the maintainers, with no files. Re-run the failed jobs, or delete the draft.
-* Re-running the workflow for an existing release replaces its description and the assets of the platforms that are built again, and keeps the others.
+* Re-running the workflow for an existing release replaces its description and the assets of the platforms that are built again, and keeps the others. A published release stays what it is, so a full release is not turned back into a pre-release.
 
 ## Trying the release notes
 

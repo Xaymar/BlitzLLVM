@@ -190,6 +190,12 @@ def release_exists(repo, tag):
     return gh("release", "view", tag, "--repo", repo, check=False).returncode == 0
 
 
+def is_draft(repo, tag):
+    """Whether the release of the tag is a draft (made by --prepare and not published yet)."""
+    result = gh("release", "view", tag, "--repo", repo, "--json", "isDraft", check=False)
+    return result.returncode == 0 and json.loads(result.stdout)["isDraft"]
+
+
 def asset_names(repo, tag):
     """The names of the files that the release has, none if it does not exist."""
     result = gh("release", "view", tag, "--repo", repo, "--json", "assets", check=False)
@@ -244,6 +250,9 @@ def publish(repo, tag, notes_file, files, make_notes):
     # Never --latest: a release is a pre-release until it is made a full release by hand (see the top of this file).
     flags = ["--prerelease", "--latest=false"]
     if release_exists(repo, tag):
+        # A release that is published already (a re-run) keeps what it is, so one that was made a full release by hand stays one.
+        if not is_draft(repo, tag):
+            flags = []
         # A draft from prepare, another platform's release, or a re-run: replace these assets, keep the others.
         print(f"Release {tag} exists, adding the files to it.")
         for file in files:
