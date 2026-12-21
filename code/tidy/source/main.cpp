@@ -20,10 +20,10 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace {
+namespace blitz::tidy::program {
 	namespace tidy = blitz::tidy;
 
-	std::filesystem::path executable_path()
+	static std::filesystem::path executable_path()
 	{
 #if defined(_WIN32)
 		wchar_t buffer[32768];
@@ -43,7 +43,7 @@ namespace {
 	}
 
 	// The same userlibs as blitzcc: $BLITZLLVM_USERLIBS, else the one of the installation next to the executable.
-	std::filesystem::path find_userlibs()
+	static std::filesystem::path find_userlibs()
 	{
 		if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
 			return env;
@@ -57,7 +57,7 @@ namespace {
 		return {};
 	}
 
-	void list_rules()
+	static void list_rules()
 	{
 		std::cout << "Rules (the name of each is also the name of the warning of blitzcc that it is built on):\n\n";
 		for (auto const& rule : tidy::all_rules()) {
@@ -72,7 +72,7 @@ namespace {
 		}
 	}
 
-	const char* help = R"(Settings (as --name=value, or name = value in the configuration file):
+	static const char* help = R"(Settings (as --name=value, or name = value in the configuration file):
   <rule>=off|report|fix   What happens with the findings of a rule, see --rules. Without a value: fix.
   default=off|report|fix  The mode of every rule that is not set.
   type-notation=keep|short|long  How types are written: x:Int32 (long, the default), x% (short) or as they are (keep).
@@ -84,7 +84,7 @@ Rules are the warnings of blitzcc. Every fix is checked by compiling the result,
 The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report" }) or lines of "name = value". Use --rules to list the rules.
 )";
 
-	std::string print_config(blitz::tools::settings const& values)
+	static std::string print_config(blitz::tools::settings const& values)
 	{
 		tidy::config cfg;
 		cfg.apply(values);
@@ -97,7 +97,7 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		return out;
 	}
 
-	std::string process(std::string const& text, blitz::tools::settings const& values, std::string const& name)
+	static std::string process(std::string const& text, blitz::tools::settings const& values, std::string const& name)
 	{
 		tidy::config cfg;
 		cfg.apply(values);
@@ -124,7 +124,8 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		}
 		return result.text;
 	}
-} // namespace
+} // namespace blitz::tidy::program
+using namespace blitz::tidy::program;
 
 static int tidy_main(int argc, char** argv)
 {
