@@ -657,7 +657,7 @@ extern "C" const char* bb_profile_item_name(int32_t item)
 	return bb_copy(name, strlen(name));
 }
 
-namespace {
+namespace bb::gfx::window {
 	// Everything the profiling counts only goes up (the reports take the difference to the last time), so that the report of a second, the list of the
 	// slow frames and the numbers of the last frame can all use the same counters.
 	struct profile_counters {
@@ -669,7 +669,7 @@ namespace {
 		uint32_t events[bb::PROFILE_EVENTS];
 	};
 
-	profile_counters profile_now()
+	static profile_counters profile_now()
 	{
 		profile_counters now = {};
 		now.time = SDL_GetPerformanceCounter();
@@ -691,15 +691,15 @@ namespace {
 		return now;
 	}
 
-	double profile_ms(Uint64 ticks)
+	static double profile_ms(Uint64 ticks)
 	{
 		return double(ticks) * 1000.0 / double(SDL_GetPerformanceFrequency());
 	}
 
 	// The profiling of one Flip: the numbers of the frame that ends here, the list of slow frames and the report of a second.
-	bool profile_was_enabled = false;
+	static bool profile_was_enabled = false;
 
-	void profile_flip()
+	static void profile_flip()
 	{
 		if (!bb::profile_enabled) {
 			profile_was_enabled = false;
@@ -808,7 +808,8 @@ namespace {
 			}
 		}
 	}
-} // namespace
+} // namespace bb::gfx::window
+using namespace bb::gfx::window;
 
 
 // SetGraphicsRefreshRate: the most frames per second that Flip 1 and Flip 2 show. 0 is no limit. Flip 1 waits for the limit. Flip 2 never
