@@ -20,7 +20,9 @@ A release is a version tag on a commit of the `root` branch. Pushing the tag mak
 
 2. Watch the Release workflow. It first creates the release as a draft, with the tag as its title and the notes but no files. The first platform that is built adds its files and publishes the release, the others add theirs as they finish.
 
-Tag names are the version only, with no `v`: `2026.11.5.19421`. A suffix after a dash such as `2026.11.5.19421-rc1` makes it a pre-release. The `nightly` tag never matches, so it is unaffected. It stays on its own blank commit, and the release workflow never touches it.
+   Every release is published as a pre-release and never as "Latest", so tagging commits between releases (to have their builds for the Performance History, for example) leaves the last full release as the one that GitHub offers. To make a full release, edit it on GitHub once it is published: clear "Set as a pre-release" and tick "Set as the latest release".
+
+Tag names are the version only, with no `v`: `2026.11.5.19421`. A suffix after a dash such as `2026.11.5.19421-rc1` is allowed, but changes nothing: every release starts as a pre-release. The `nightly` tag never matches, so it is unaffected. It stays on its own blank commit, and the release workflow never touches it.
 
 To build and release a tag that exists already (a failed run, or to replace the binaries), start the workflow by hand: Actions > Release > Run workflow, with the tag in the `tag` field. Start it from `root`: the run then uses the workflow and the release scripts of `root`, and builds the code of the tag, so fixes to the release process also work for older tags. Tags from before the version scheme (`0.1.0` to `0.12.0`) are not the version of their commit, so the workflow refuses them. The workflow never creates tags, and refuses names that are not release tags.
 
@@ -30,13 +32,13 @@ To build and release a tag that exists already (a failed run, or to replace the 
 
 * The assets are the packages of the clean build, named like the nightly release: `blitzllvm-<version>-<commit>-windows.zip` and `-windows-setup.exe` for Windows (one package for x64 and arm64), the `.pkg` (macOS), and for Linux `-linux-installer.sh` (one self-installing script for x64 and arm64) plus `-linux-x64.tar.gz` and `-linux-arm64.tar.gz`. Linux has no zip, no Flatpak and no distribution packages. The `<version>` in the file names is the timestamp version of the tagged commit (see `cmake/project_version.cmake`), not the tag name, and `<commit>` is its 7 character hash.
 * The description lists the commit subjects since the previous release tag, grouped into Added, Fixed, Documentation and Changed by the first word of the subject, and ends with a compare link. Merge commits, bot commits and `Update copyright headers` are left out. Write commit subjects accordingly.
-* The previous release tag is the highest lower version tag, ignoring `nightly`. A stable release compares against the last stable release, a pre-release against the last tag of any kind. The first release lists the whole history.
+* The previous release tag is the highest lower version tag of a full release on GitHub (published, not a pre-release), ignoring `nightly`, so every pre-release lists everything since the last full release, and the notes are already right when a pre-release is made the next full release. A dry run can not ask GitHub and takes the highest lower tag without a suffix. The first release lists the whole history.
 
 ## Failures
 
 * A platform fails to build (or GitHub has no runner for it, which happens with macOS): only that platform is missing. The other platforms publish the release with their files, and the run is marked as failed. Use "Re-run failed jobs" on the run once the cause is gone (a runner shortage) or fixed: it builds that platform again and adds its files to the release. A cause in the code has to be fixed on `root`, and then the tag moved or recreated and the workflow run again.
 * No platform built: the release stays a draft, visible only to the maintainers, with no files. Re-run the failed jobs, or delete the draft.
-* Re-running the workflow for an existing release replaces its description and the assets of the platforms that are built again, and keeps the others.
+* Re-running the workflow for an existing release replaces its description and the assets of the platforms that are built again, and keeps the others. A published release stays what it is, so a full release is not turned back into a pre-release.
 
 ## Trying the release notes
 
