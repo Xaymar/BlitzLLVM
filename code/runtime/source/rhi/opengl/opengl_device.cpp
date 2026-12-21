@@ -112,7 +112,7 @@ using blitzllvm::int32_rect_t;
 using namespace bb::gfx;
 
 namespace bb::gfx {
-	namespace {
+	namespace opengl_device {
 		// An image: a texture, or the picture of a window (window is set, there is no texture).
 		struct gl_image {
 			GLuint          texture = 0;
@@ -174,8 +174,8 @@ namespace bb::gfx {
 		struct gl_fence {
 			GLsync sync = nullptr;
 		};
-		std::mutex             fence_lock;
-		std::vector<gl_fence*> spare_fences;
+		static std::mutex             fence_lock;
+		static std::vector<gl_fence*> spare_fences;
 
 		// What stands in for a timeline semaphore: the number of the last handover of a picture that was sent, and the fence of the slot that sent it.
 		struct gl_timeline {
@@ -207,9 +207,9 @@ namespace bb::gfx {
 			GLenum target  = 0;
 			GLuint texture = 0, sampler = 0;
 		};
-		constexpr uint32_t unit_count   = 32;
-		constexpr uint32_t scratch_unit = 40; // Textures are bound here to change them, away from the units that draws use.
-		constexpr uint32_t push_bytes   = 256;
+		static constexpr uint32_t unit_count   = 32;
+		static constexpr uint32_t scratch_unit = 40; // Textures are bound here to change them, away from the units that draws use.
+		static constexpr uint32_t push_bytes   = 256;
 
 		struct gl_state {
 			SDL_GLContext context = nullptr;
@@ -259,14 +259,14 @@ namespace bb::gfx {
 
 			std::vector<GLuint> queries;
 		};
-		gl_state glc;
+		static gl_state glc;
 
-		std::vector<pipeline_object>                 pipeline_objects;
-		std::vector<bb::rhi::layout_desc>            layouts;
-		std::unordered_map<std::string, gl_program*> programs; // By the two shaders and the constants.
-		std::unordered_map<GLuint, uint64_t>         buffer_sizes;
-		std::mutex                                   orphan_lock;
-		std::vector<GLuint>                          orphans; // Buffers that another thread gave back, deleted by the thread of the context.
+		static std::vector<pipeline_object>                 pipeline_objects;
+		static std::vector<bb::rhi::layout_desc>            layouts;
+		static std::unordered_map<std::string, gl_program*> programs; // By the two shaders and the constants.
+		static std::unordered_map<GLuint, uint64_t>         buffer_sizes;
+		static std::mutex                                   orphan_lock;
+		static std::vector<GLuint>                          orphans; // Buffers that another thread gave back, deleted by the thread of the context.
 
 		struct shader_source {
 			const char* name;
@@ -274,21 +274,21 @@ namespace bb::gfx {
 			const char* source;
 		};
 		// The shaders made from the sources of code/runtime/shaders (create_shader_source): their texts and entries.
-		std::deque<std::string>   made_texts;
-		std::deque<shader_source> made_sources;
+		static std::deque<std::string>   made_texts;
+		static std::deque<shader_source> made_sources;
 
-		const shader_source& source_of(bb::rhi::shader shader)
+		static const shader_source& source_of(bb::rhi::shader shader)
 		{
 			return made_sources[size_t(shader.id - 1)];
 		}
 
 		// The calls that wait for the end of the recording: each is a function and what it was called with, one after the other in tape.
 		// kept holds copies of the arrays that calls were given, until the calls are done.
-		std::vector<uint64_t> tape;
-		std::vector<void*>    kept;
+		static std::vector<uint64_t> tape;
+		static std::vector<void*>    kept;
 
 		template <class F>
-		void record(F&& call)
+		static void record(F&& call)
 		{
 			using T = std::decay_t<F>;
 			static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>, "a recorded call holds plain values only");
@@ -312,7 +312,7 @@ namespace bb::gfx {
 		}
 
 		template <class T>
-		const T* keep(const T* data, size_t count)
+		static const T* keep(const T* data, size_t count)
 		{
 			T* copy = static_cast<T*>(bb_malloc(count * sizeof(T) + 1));
 			if (!copy) {
@@ -323,7 +323,7 @@ namespace bb::gfx {
 			return copy;
 		}
 
-		void forget_recorded_calls()
+		static void forget_recorded_calls()
 		{
 			tape.clear();
 			for (void* copy : kept) {
@@ -333,7 +333,7 @@ namespace bb::gfx {
 		}
 
 		// Does everything that was recorded, in order.
-		void play()
+		static void play()
 		{
 			for (size_t at = 0; at < tape.size(); at += size_t(tape[at + 1])) {
 				reinterpret_cast<void (*)(const void*)>(uintptr_t(tape[at]))(&tape[at + 2]);
@@ -341,7 +341,7 @@ namespace bb::gfx {
 			forget_recorded_calls();
 		}
 
-		bool on_context_thread()
+		static bool on_context_thread()
 		{
 			return glc.context && (SDL_GetCurrentThreadID() == glc.thread);
 		}
@@ -351,7 +351,7 @@ namespace bb::gfx {
 			GLenum          internal, format, type;
 			uint32_t        bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones (type is 0 then).
 		};
-		const format_info format_infos[] = {
+		static const format_info format_infos[] = {
 			{ bb::rhi::format::rgba8, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4 },
 			{ bb::rhi::format::rgba8_srgb, GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, 4 },
 			{ bb::rhi::format::a2bgr10, GL_RGB10_A2, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV, 4 },
@@ -386,7 +386,7 @@ namespace bb::gfx {
 			{ bb::rhi::format::bc7_srgb, GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM, 0, 0, 16 },
 		};
 
-		const format_info* info_of(bb::rhi::format format)
+		static const format_info* info_of(bb::rhi::format format)
 		{
 			for (const format_info& info : format_infos) {
 				if (info.neutral == format) {
@@ -396,28 +396,28 @@ namespace bb::gfx {
 			return nullptr;
 		}
 
-		bool is_srgb(bb::rhi::format format)
+		static bool is_srgb(bb::rhi::format format)
 		{
 			return (format == bb::rhi::format::rgba8_srgb) || (format == bb::rhi::format::bc1_srgb) || (format == bb::rhi::format::bc2_srgb) || (format == bb::rhi::format::bc3_srgb) || (format == bb::rhi::format::bc7_srgb);
 		}
 
-		gl_image* image_of(uint64_t handle)
+		static gl_image* image_of(uint64_t handle)
 		{
 			return reinterpret_cast<gl_image*>(uintptr_t(handle));
 		}
 
-		gl_view* view_of(uint64_t handle)
+		static gl_view* view_of(uint64_t handle)
 		{
 			return reinterpret_cast<gl_view*>(uintptr_t(handle));
 		}
 
-		gl_group* group_of(bb::rhi::binding_group group)
+		static gl_group* group_of(bb::rhi::binding_group group)
 		{
 			return reinterpret_cast<gl_group*>(uintptr_t(group.id));
 		}
 
 		// Makes the context draw into a window (or into nothing that is seen, for null).
-		void make_current(SDL_Window* window)
+		static void make_current(SDL_Window* window)
 		{
 			if (!window) {
 				window = glc.helper;
@@ -428,7 +428,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void bind_unit(uint32_t unit, GLenum target, GLuint texture, GLuint sampler)
+		static void bind_unit(uint32_t unit, GLenum target, GLuint texture, GLuint sampler)
 		{
 			unit_state& state = glc.units[unit];
 			if ((state.target != target) || (state.texture != texture)) {
@@ -443,7 +443,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void forget_texture(GLuint texture)
+		static void forget_texture(GLuint texture)
 		{
 			for (unit_state& state : glc.units) {
 				if (state.texture == texture) {
@@ -466,7 +466,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void attach(GLenum framebuffer, GLenum attachment, const gl_image* image, uint32_t mip, uint32_t layer)
+		static void attach(GLenum framebuffer, GLenum attachment, const gl_image* image, uint32_t mip, uint32_t layer)
 		{
 			if (!image) {
 				gl::FramebufferTexture2D(framebuffer, attachment, GL_TEXTURE_2D, 0, 0);
@@ -478,7 +478,7 @@ namespace bb::gfx {
 		}
 
 		// Binds one of the two framebuffers for copies with a level and layer of an image as its colour (or its depth), or the window of the image.
-		void bind_copy_framebuffer(GLenum framebuffer, const gl_image* image, uint32_t mip, uint32_t layer)
+		static void bind_copy_framebuffer(GLenum framebuffer, const gl_image* image, uint32_t mip, uint32_t layer)
 		{
 			if (image->window) {
 				make_current(image->window);
@@ -492,7 +492,7 @@ namespace bb::gfx {
 		}
 
 		// The stencil of a 3D draw: the test and the operations in the order of OpenGL (GL_NEVER + the comparison), only in a pass with stencil.
-		void apply_stencil()
+		static void apply_stencil()
 		{
 			const bb::rhi::stencil_state& st = glc.stencil;
 			if (!glc.pass_stencil || !st.enable) {
@@ -509,7 +509,7 @@ namespace bb::gfx {
 		}
 
 		// The state of the pipeline that is bound, set again after something changed it for a clear or a copy.
-		void apply_state()
+		static void apply_state()
 		{
 			gl::Enable(GL_SCISSOR_TEST);
 			gl::Scissor(glc.scissor.x, glc.scissor.y, glc.scissor.w, glc.scissor.h);
@@ -572,7 +572,7 @@ namespace bb::gfx {
 		}
 
 		// Clears an attachment of the framebuffer that is bound, whatever the state of the pipeline is. rect: x, y, w, h, or null for all of it.
-		void clear_attachment(GLenum buffer, GLint index, const float* value, const int32_rect_t* rect)
+		static void clear_attachment(GLenum buffer, GLint index, const float* value, const int32_rect_t* rect)
 		{
 			if (rect) {
 				gl::Scissor(rect->x, rect->y, rect->w, rect->h);
@@ -588,7 +588,7 @@ namespace bb::gfx {
 			apply_state();
 		}
 
-		void clear_stencil_attachment(uint8_t value, const int32_rect_t* rect)
+		static void clear_stencil_attachment(uint8_t value, const int32_rect_t* rect)
 		{
 			if (rect) {
 				gl::Scissor(rect->x, rect->y, rect->w, rect->h);
@@ -602,7 +602,7 @@ namespace bb::gfx {
 		}
 
 		// The shader of one stage. With log it gives 0 and what the driver said where it does not compile (a custom shader); without, that ends the program.
-		GLuint compile(const shader_source& source, const std::string& defines, std::string* log = nullptr)
+		static GLuint compile(const shader_source& source, const std::string& defines, std::string* log = nullptr)
 		{
 			GLenum kind   = (source.stage == 'v') ? GL_VERTEX_SHADER : ((source.stage == 'f') ? GL_FRAGMENT_SHADER : GL_COMPUTE_SHADER);
 			GLuint shader = gl::CreateShader(kind);
@@ -632,7 +632,7 @@ namespace bb::gfx {
 		}
 
 		// Reads the names of what the program uses (bb_t<set>_<place>_<stage> and so on) and gives each a texture unit or a binding.
-		void assign_bindings(gl_program& program)
+		static void assign_bindings(gl_program& program)
 		{
 			gl::UseProgram(program.id);
 			glc.program = program.id;
@@ -692,7 +692,7 @@ namespace bb::gfx {
 			program.base_instance = gl::GetUniformLocation(program.id, "SPIRV_Cross_BaseInstance");
 		}
 
-		void add_define(std::string& defines, uint32_t id, float value)
+		static void add_define(std::string& defines, uint32_t id, float value)
 		{
 			uint32_t bits = std::bit_cast<uint32_t>(value);
 			char line[96];
@@ -700,7 +700,7 @@ namespace bb::gfx {
 			defines += line;
 		}
 
-		void add_define(std::string& defines, uint32_t id, bool value)
+		static void add_define(std::string& defines, uint32_t id, bool value)
 		{
 			char line[96];
 			snprintf(line, sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u %s\n", id, value ? "true" : "false");
@@ -708,7 +708,7 @@ namespace bb::gfx {
 		}
 
 		// The defines that give the constants their values, for the vertex (0) and the fragment shader (1).
-		void constant_defines(const bb::rhi::shader_constants& constants, std::string defines[2])
+		static void constant_defines(const bb::rhi::shader_constants& constants, std::string defines[2])
 		{
 			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 			add_define(defines[0], 0, constants.limit[0]);
@@ -730,7 +730,7 @@ namespace bb::gfx {
 		}
 
 		// The program of one or two shaders with their constants: made when first asked for, then the same one.
-		gl_program* program_of(bb::rhi::shader first, bb::rhi::shader second, const bb::rhi::shader_constants* constants)
+		static gl_program* program_of(bb::rhi::shader first, bb::rhi::shader second, const bb::rhi::shader_constants* constants)
 		{
 			std::string defines[2];
 			if (constants) {
@@ -774,7 +774,7 @@ namespace bb::gfx {
 			return program;
 		}
 
-		gl_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc)
+		static gl_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc)
 		{
 			gl_pipeline pipeline;
 			pipeline.desc    = desc;
@@ -782,7 +782,7 @@ namespace bb::gfx {
 			return pipeline;
 		}
 
-		const gl_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format)
+		static const gl_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format)
 		{
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
@@ -794,7 +794,7 @@ namespace bb::gfx {
 			return object.built[key] = build_pipeline(object.recipe(key));
 		}
 
-		void use_program(const gl_program* program)
+		static void use_program(const gl_program* program)
 		{
 			if (glc.program != program->id) {
 				gl::UseProgram(program->id);
@@ -803,7 +803,7 @@ namespace bb::gfx {
 		}
 
 		// Binds what the program reads from the groups: textures with samplers, and buffers.
-		void apply_bindings(const gl_program* program, gl_group** groups, const uint32_t* offsets)
+		static void apply_bindings(const gl_program* program, gl_group** groups, const uint32_t* offsets)
 		{
 			static const gl_slot nothing;
 			for (const gl_binding& binding : program->textures) {
@@ -832,7 +832,7 @@ namespace bb::gfx {
 		}
 
 		// Readies everything for a draw of the pipeline that is bound. Answers the kind of primitive.
-		GLenum prepare_draw(uint32_t first_instance)
+		static GLenum prepare_draw(uint32_t first_instance)
 		{
 			const gl_pipeline* pipeline = glc.pipeline;
 			use_program(pipeline->program);
@@ -860,7 +860,7 @@ namespace bb::gfx {
 			return (pipeline->desc.primitives == bb::rhi::topology::lines) ? GL_LINES : GL_TRIANGLES;
 		}
 
-		void forget_buffer(GLuint buffer)
+		static void forget_buffer(GLuint buffer)
 		{
 			buffer_sizes.erase(buffer);
 			for (uint32_t i = 0; i < 4; i++) {
@@ -869,7 +869,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void delete_orphans()
+		static void delete_orphans()
 		{
 			std::lock_guard<std::mutex> guard(orphan_lock);
 			for (GLuint buffer : orphans) {
@@ -879,7 +879,7 @@ namespace bb::gfx {
 			orphans.clear();
 		}
 
-		bool has_extension(const char* wanted)
+		static bool has_extension(const char* wanted)
 		{
 			GLint count = 0;
 			gl::GetIntegerv(GL_NUM_EXTENSIONS, &count);
@@ -892,7 +892,7 @@ namespace bb::gfx {
 			return false;
 		}
 
-		void APIENTRY debug_message(GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* message, const void*)
+		static void APIENTRY debug_message(GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* message, const void*)
 		{
 			if (severity != GL_DEBUG_SEVERITY_NOTIFICATION) {
 				fprintf(stderr, "OpenGL%s: %s\n", (type == GL_DEBUG_TYPE_ERROR) ? " error" : "", message);
@@ -900,7 +900,7 @@ namespace bb::gfx {
 		}
 
 		// Shows the picture that was copied into the window.
-		void show_window(const gl_image* image)
+		static void show_window(const gl_image* image)
 		{
 			make_current(image->window);
 			gl_chain* chain = static_cast<gl_chain*>(SDL_GetPointerProperty(SDL_GetWindowProperties(image->window), "blitzllvm.opengl.chain", nullptr));
@@ -911,7 +911,8 @@ namespace bb::gfx {
 			}
 			SDL_GL_SwapWindow(image->window);
 		}
-	} // namespace
+} // namespace opengl_device
+using namespace opengl_device;
 
 	namespace opengl {
 		void free_group(bb::rhi::binding_group group)
@@ -1182,13 +1183,11 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 namespace bb::rhi::opengl {
-	namespace {
-		struct sampler_cache_entry {
-			sampler_desc desc;
-			GLuint       id;
-		};
-		std::vector<sampler_cache_entry> sampler_cache;
-	} // namespace
+	struct sampler_cache_entry {
+		sampler_desc desc;
+		GLuint       id;
+	};
+	static std::vector<sampler_cache_entry> sampler_cache;
 
 	sampler get_sampler(const sampler_desc& s)
 	{
@@ -1503,24 +1502,24 @@ namespace bb::rhi::opengl {
 		apply_state();
 	}
 
-	void bind_pipeline(const gl_pipeline* built)
+	static void bind_pipeline(const gl_pipeline* built)
 	{
 		glc.pipeline = built;
 		use_program(glc.pipeline->program);
 		apply_state();
 	}
 
-	void bind_compute_pipeline(const gl_pipeline* built)
+	static void bind_compute_pipeline(const gl_pipeline* built)
 	{
 		glc.compute = built;
 	}
 
-	void bind_compute_group(uint32_t index, gl_group* group)
+	static void bind_compute_group(uint32_t index, gl_group* group)
 	{
 		glc.compute_groups[index] = group;
 	}
 
-	void bind_group_at(uint32_t index, gl_group* group, uint32_t offset)
+	static void bind_group_at(uint32_t index, gl_group* group, uint32_t offset)
 	{
 		glc.groups[index]  = group;
 		glc.offsets[index] = offset;
