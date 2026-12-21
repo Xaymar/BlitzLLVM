@@ -20,10 +20,10 @@
 
 using namespace bb::gfx;
 
-namespace {
-	constexpr int   max_joysticks = 4;
-	constexpr int   buttons       = 32;
-	constexpr float threshold     = 1.0f / 3.0f; // How far a stick has to be pushed for the Dir functions.
+namespace bb::input::joystick {
+	static constexpr int   max_joysticks = 4;
+	static constexpr int   buttons       = 32;
+	static constexpr float threshold     = 1.0f / 3.0f; // How far a stick has to be pushed for the Dir functions.
 
 	struct joystick {
 		SDL_Joystick* handle = nullptr; // Null once the joystick was removed, the port stays and is not connected.
@@ -41,13 +41,13 @@ namespace {
 		char          path[256]  = {};
 	};
 
-	joystick joysticks[max_joysticks];
-	int      joystick_count = 0;
-	bool     any_changed = false;
-	int      last_changed = -1;
-	constexpr int dead_zone = 8192; // An axis has to be moved further than a quarter to count as used.
+	static joystick joysticks[max_joysticks];
+	static int      joystick_count = 0;
+	static bool     any_changed = false;
+	static int      last_changed = -1;
+	static constexpr int dead_zone = 8192; // An axis has to be moved further than a quarter to count as used.
 
-	void mark_used(SDL_JoystickID id)
+	static void mark_used(SDL_JoystickID id)
 	{
 		for (int i = 0; i < joystick_count; i++) {
 			if (joysticks[i].handle && (joysticks[i].id == id)) {
@@ -57,11 +57,11 @@ namespace {
 			}
 		}
 	}
-	bool     scanned        = false;
-	bool     direct_input   = true;
+	static bool     scanned        = false;
+	static bool     direct_input   = true;
 
 	// Gives a joystick that is attached a port, unless it has one already or there are no ports left.
-	void open_joystick(SDL_JoystickID id)
+	static void open_joystick(SDL_JoystickID id)
 	{
 		for (int i = 0; i < joystick_count; i++) {
 			if (joysticks[i].handle && (joysticks[i].id == id)) {
@@ -114,7 +114,7 @@ namespace {
 		}
 	}
 
-	void scan()
+	static void scan()
 	{
 		if (scanned) {
 			return;
@@ -132,7 +132,7 @@ namespace {
 	}
 
 	// The joystick of a port, brought up to date, or nothing if there is none.
-	joystick* port_of(int32_t port)
+	static joystick* port_of(int32_t port)
 	{
 		scan();
 		if ((port < 0) || (port >= joystick_count) || !joysticks[port].handle) {
@@ -157,7 +157,7 @@ namespace {
 
 	// An axis from -1 to 1. The order is the one DirectInput has: X, Y, Z, two sliders, then the rotations.
 	// Like in the original, an axis the joystick doesn't have is read as if it was all the way down: -1.
-	float axis(int32_t port, int index)
+	static float axis(int32_t port, int index)
 	{
 		joystick* j = port_of(port);
 		if (!j) {
@@ -170,12 +170,13 @@ namespace {
 		return value < -1.0f ? -1.0f : value;
 	}
 
-	int32_t direction(int32_t port, int index)
+	static int32_t direction(int32_t port, int index)
 	{
 		float value = axis(port, index);
 		return value < -threshold ? -1 : (value > threshold ? 1 : 0);
 	}
-} // namespace
+} // namespace bb::input::joystick
+using namespace bb::input::joystick;
 
 namespace bb::gfx {
 	// A joystick was plugged in or removed. Ports are not handed out again: a removed joystick leaves its port not connected.
