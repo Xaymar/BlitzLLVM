@@ -19,10 +19,10 @@
 #include "x86.hpp"
 
 namespace blitz::recompiler {
-	namespace {
+	namespace lifting {
 		using namespace x86;
 
-		constexpr uint32_t IMG = 0x10000; // BB32_IMAGE_BASE of the runtime
+		static constexpr uint32_t IMG = 0x10000; // BB32_IMAGE_BASE of the runtime
 
 		// The functions that the original compiler expects from its runtime, and the ones of recompiler/blitz32.h that take their place.
 		// sig: the return type, then the arguments: v nothing, i Int32, f Float32.
@@ -31,7 +31,7 @@ namespace blitz::recompiler {
 			char const* function;
 			char const* sig;
 		};
-		const support_fn supports[] = {
+		static const support_fn supports[] = {
 			{ "__bbStrLoad", "bb32_str_load", "ii" },
 			{ "__bbStrRelease", "bb32_str_release", "vi" },
 			{ "__bbStrStore", "bb32_str_store", "vii" },
@@ -85,12 +85,12 @@ namespace blitz::recompiler {
 		};
 
 		// The tags of BBType that the program refers to: BBTYPE_INT, FLT, STR, CSTR.
-		const struct {
+		static const struct {
 			char const* symbol;
 			uint32_t    tag;
 		} type_tags[] = { { "__bbIntType", 1 }, { "__bbFltType", 2 }, { "__bbStrType", 3 }, { "__bbCStrType", 4 } };
 
-		char const* ll_type(char c)
+		static char const* ll_type(char c)
 		{
 			switch (c) {
 			case 'i':
@@ -155,20 +155,20 @@ namespace blitz::recompiler {
 			std::string s;
 		};
 
-		val konst(int32_t c)
+		static val konst(int32_t c)
 		{
 			val v;
 			v.c = c;
 			return v;
 		}
-		val ssa(std::string s)
+		static val ssa(std::string s)
 		{
 			val v;
 			v.k = val::kind::ssa;
 			v.s = std::move(s);
 			return v;
 		}
-		val stack_at(int32_t offset)
+		static val stack_at(int32_t offset)
 		{
 			val v;
 			v.k = val::kind::stack;
@@ -330,7 +330,7 @@ namespace blitz::recompiler {
 		}
 
 		// Where a jump or call goes, if inside the program.
-		std::optional<uint32_t> target_of(unit& u, insn const& i)
+		static std::optional<uint32_t> target_of(unit& u, insn const& i)
 		{
 			if (i.a.type != operand::kind::imm) {
 				return std::nullopt;
@@ -454,7 +454,7 @@ namespace blitz::recompiler {
 		}
 
 		// What the x87 stack looks like after an instruction.
-		int fp_delta(unit& u, insn const& i, function const& f)
+		static int fp_delta(unit& u, insn const& i, function const& f)
 		{
 			switch (i.code) {
 			case op::FLD:
@@ -2208,14 +2208,14 @@ namespace blitz::recompiler {
 			res.ir = o.str();
 			return res;
 		}
-	} // namespace
+} // namespace lifting
 
 	lift_result lift(blitz_module const& program, lift_options const& options)
 	{
-		unit u(program, options);
+		lifting::unit u(program, options);
 		try {
 			return u.run();
-		} catch (unsupported const& ex) {
+		} catch (lifting::unsupported const& ex) {
 			throw std::runtime_error(ex.what());
 		}
 	}
