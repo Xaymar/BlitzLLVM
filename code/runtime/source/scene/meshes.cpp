@@ -359,13 +359,13 @@ void bb::recalculate_normals(surface* s)
 	update_normals(s);
 }
 
-namespace {
+namespace bb::scene::meshes {
 	// The box around the positions of the vertices. A vertex starts with x, y and z, so one four wide load reads the
 	// position and the first normal component, which is ignored. Each min and max keeps the box when a position is NaN, which
 	// is what the plain compare and select did, so the box is the same as before without the branches. Four boxes are kept
 	// side by side and joined at the end: one box makes every min and max wait for the one before it, which is 3 to 4 cycles
 	// on Intel and on Arm, so a surface that fits in the cache took about three times as long.
-	void vertex_bounds(const vertex3d* vertices, uint32_t count, float* lo, float* hi)
+	static void vertex_bounds(const vertex3d* vertices, uint32_t count, float* lo, float* hi)
 	{
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && (_M_IX86_FP >= 1))
 		__m128   lo0 = _mm_set1_ps(1e30f), hi0 = _mm_set1_ps(-1e30f);
@@ -460,7 +460,8 @@ namespace {
 		}
 #endif
 	}
-} // namespace
+} // namespace bb::scene::meshes
+using namespace bb::scene::meshes;
 
 // The box of the vertices of the surfaces of a mesh; while drawing, see mesh_draw_bounds.
 static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
