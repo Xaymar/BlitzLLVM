@@ -20,7 +20,9 @@ A release is a version tag on a commit of the `root` branch. Pushing the tag mak
 
 2. Watch the Release workflow. It first creates the release as a draft, with the tag as its title and the notes but no files. The first platform that is built adds its files and publishes the release, the others add theirs as they finish.
 
-Tag names are the version only, with no `v`: `2026.11.5.19421`. A suffix after a dash such as `2026.11.5.19421-rc1` makes it a pre-release. The `nightly` tag never matches, so it is unaffected. It stays on its own blank commit, and the release workflow never touches it.
+   Every release is published as a pre-release and never as "Latest", so tagging commits between releases (to have their builds for the Performance History, for example) leaves the last full release as the one that GitHub offers. To make a full release, edit it on GitHub once it is published: clear "Set as a pre-release" and tick "Set as the latest release".
+
+Tag names are the version only, with no `v`: `2026.11.5.19421`. A suffix after a dash such as `2026.11.5.19421-rc1` is allowed, but changes nothing: every release starts as a pre-release. The `nightly` tag never matches, so it is unaffected. It stays on its own blank commit, and the release workflow never touches it.
 
 To build and release a tag that exists already (a failed run, or to replace the binaries), start the workflow by hand: Actions > Release > Run workflow, with the tag in the `tag` field. Start it from `root`: the run then uses the workflow and the release scripts of `root`, and builds the code of the tag, so fixes to the release process also work for older tags. Tags from before the version scheme (`0.1.0` to `0.12.0`) are not the version of their commit, so the workflow refuses them. The workflow never creates tags, and refuses names that are not release tags.
 

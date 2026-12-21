@@ -1,6 +1,7 @@
 name: Release
 
-# Builds a version tag (2026.11.5.19421, 2026.11.5.19421-rc1) from scratch and publishes a GitHub release with the resulting binaries. Nothing is
+# Builds a version tag (2026.11.5.19421, 2026.11.5.19421-rc1) from scratch and publishes a GitHub pre-release with the resulting binaries (a full
+# release is made by hand from it, see docs/Releasing.md). Nothing is
 # restored from or saved to a cache, so the binaries are clean. The moving tags (nightly) do not
 # match these patterns. A release can also be made, or its binaries replaced, by hand for a tag that exists already.
 # See docs/Releasing.md.
@@ -60,7 +61,7 @@ jobs:
           EXPECTED="$(cmake -P cmake/project_version.cmake)"
           ACTUAL="${TAG%%-*}"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::The tag '$TAG' is not the version of its commit. The compiler built from it reports $EXPECTED, so the tag has to be $EXPECTED (or $EXPECTED-rc1 for a pre-release). Print it with: .github/scripts/release_version.py <commit>"
+            echo "::error::The tag '$TAG' is not the version of its commit. The compiler built from it reports $EXPECTED, so the tag has to be $EXPECTED (or $EXPECTED-rc1). Print it with: .github/scripts/release_version.py <commit>"
             exit 1
           fi
 

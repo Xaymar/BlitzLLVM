@@ -6,6 +6,9 @@
 With --files, every file in DIR (the clean build of the tag, made by the Release workflow) is attached, and the release is
 published. Without it, the binaries that the Nightly workflow built for the tagged commit are used.
 
+Every release is published as a pre-release, so a tag never takes "Latest" from the last full release. A full release is made by hand
+on GitHub: edit the release, clear "Set as a pre-release" and tick "Set as the latest release".
+
 The Release workflow publishes each platform on its own: --prepare first creates the release as a draft with its notes
 and no files, then every platform that built calls --files with its own files. The first one publishes the draft, the
 others add their files to it, so a platform that failed holds back nothing but its own files (re-run it to add them).
@@ -222,7 +225,7 @@ def write_notes(notes_file, text):
         f.write(text)
 
 
-def prepare(repo, tag, prerelease, notes_file, make_notes):
+def prepare(repo, tag, notes_file, make_notes):
     """Creates the release as a draft with its notes and no files, for the platforms to publish (see publish). A release that
     exists already (a re-run) only gets its notes and title replaced, and stays published if it was. make_notes(assets) gives the
     notes with the download table of these file names."""
@@ -232,14 +235,14 @@ def prepare(repo, tag, prerelease, notes_file, make_notes):
         gh("release", "edit", tag, "--repo", repo, "--title", tag, "--notes-file", notes_file)
     else:
         write_notes(notes_file, make_notes([]))
-        flags = ["--prerelease"] if prerelease else []
-        gh("release", "create", tag, "--repo", repo, "--draft", "--verify-tag", "--title", tag, "--notes-file", notes_file, *flags)
+        gh("release", "create", tag, "--repo", repo, "--draft", "--prerelease", "--verify-tag", "--title", tag, "--notes-file", notes_file)
 
 
-def publish(repo, tag, prerelease, notes_file, files, make_notes):
+def publish(repo, tag, notes_file, files, make_notes):
     """Attaches the files (replacing assets of the same name) and publishes the release, also a draft made by prepare. The notes
     get the download table of every file that the release has then, so the platform that publishes last links all of them."""
-    flags = ["--prerelease"] if prerelease else ["--latest"]
+    # Never --latest: a release is a pre-release until it is made a full release by hand (see the top of this file).
+    flags = ["--prerelease", "--latest=false"]
     if release_exists(repo, tag):
         # A draft from prepare, another platform's release, or a re-run: replace these assets, keep the others.
         print(f"Release {tag} exists, adding the files to it.")
@@ -274,7 +277,6 @@ def main():
 
     if tag == "nightly" or not parse_tag(tag):
         raise ReleaseError(f"'{tag}' is not a release tag. Release tags look like 1.2.3 or 1.2.3-rc1; the moving tags (nightly) are never released.")
-    prerelease = bool(parse_tag(tag)[1])
     exists = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"], capture_output=True, text=True)
     if exists.returncode == 0:
         sha = exists.stdout.strip()
@@ -294,7 +296,7 @@ def main():
     # The files that a dry run with --files would attach, to show their table; the real runs read the assets of the release.
     shown = sorted(os.listdir(args.files)) if args.dry_run and args.files else []
     text = make_notes(shown)
-    print(f"Release {tag}{' (pre-release)' if prerelease else ''} of {sha}")
+    print(f"Pre-release {tag} of {sha}")
     print(f"Previous release tag: {previous or 'none, listing the whole history'}\n")
     print(text)
 
@@ -311,7 +313,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         notes_file = args.notes_file or os.path.join(directory, "notes.md")
         if args.prepare:
-            prepare(args.repo, tag, prerelease, notes_file, make_notes)
+            prepare(args.repo, tag, notes_file, make_notes)
             print(f"Prepared https://github.com/{args.repo}/releases/tag/{tag}")
             return
         if args.files:
@@ -323,7 +325,7 @@ def main():
             run_id = find_nightly_run(args.repo, sha, args.timeout)
             print(f"Using Nightly run {run_id}")
             files = collect_assets(args.repo, run_id, directory)
-        publish(args.repo, tag, prerelease, notes_file, files, make_notes)
+        publish(args.repo, tag, notes_file, files, make_notes)
     print(f"Published https://github.com/{args.repo}/releases/tag/{tag}")
 
 
