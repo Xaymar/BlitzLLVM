@@ -94,9 +94,9 @@ bool blitz::utility::is_ascii(std::string_view text)
 	return true;
 }
 
-namespace {
+namespace blitz::frontend::util {
 	/** Decodes one UTF-8 character at `at`: Returns its length and sets `code`, or returns 0 if the bytes there aren't valid UTF-8. */
-	size_t decode_utf8(std::string_view text, size_t at, char32_t& code)
+	static size_t decode_utf8(std::string_view text, size_t at, char32_t& code)
 	{
 		auto byte = [&](size_t off) -> unsigned { return (at + off < text.size()) ? static_cast<unsigned char>(text[at + off]) : 0u; };
 		unsigned lead = byte(0);
@@ -129,13 +129,13 @@ namespace {
 
 	/** The characters of Windows-1252 from 0x80 to 0x9F. The five bytes that Windows-1252 leaves free (0x81, 0x8D, 0x8F, 0x90
 	 * and 0x9D) are the control characters of the same number, like Windows turns them into Unicode. */
-	constexpr char32_t windows1252_80_9f[32] = {
+	static constexpr char32_t windows1252_80_9f[32] = {
 		0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F, //
 		0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178, //
 	};
 
 	/** The Windows-1252 byte for the character, or -1 if it has none. */
-	int to_windows1252(char32_t code)
+	static int to_windows1252(char32_t code)
 	{
 		if ((code < 0x80) || ((code >= 0xA0) && (code <= 0xFF))) {
 			return int(code);
@@ -147,7 +147,8 @@ namespace {
 		}
 		return -1;
 	}
-} // namespace
+} // namespace blitz::frontend::util
+using namespace blitz::frontend::util;
 
 bool blitz::utility::is_utf8(std::string_view text)
 {
