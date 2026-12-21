@@ -30,57 +30,55 @@
 #endif
 
 namespace bb::wnd {
-	namespace {
-		struct job {
-			void (*function)(void*);
-			void*       data;
-			bool        done = false;
-			std::string error; // What SDL_GetError said after the job: errors of SDL belong to the thread that sets them.
-		};
+	struct job {
+		void (*function)(void*);
+		void*       data;
+		bool        done = false;
+		std::string error; // What SDL_GetError said after the job: errors of SDL belong to the thread that sets them.
+	};
 
-		std::mutex              lock;
-		std::condition_variable wake; // The thread has a job to do.
-		std::condition_variable finished; // A job is done.
-		std::deque<job*>        jobs;
-		SDL_Thread*             thread = nullptr;
-		std::atomic<SDL_ThreadID> thread_id{ 0 };
-		bool                    started = false;
-		std::atomic<bool>       cursor_owned{ true }; // The last change of the pointer was made on the thread that owns the windows.
-		std::atomic<int>        waiting{ 0 }; // Calls of run that wait for the thread: the program's thread draws nothing meanwhile.
+	static std::mutex              lock;
+	static std::condition_variable wake; // The thread has a job to do.
+	static std::condition_variable finished; // A job is done.
+	static std::deque<job*>        jobs;
+	static SDL_Thread*             thread = nullptr;
+	static std::atomic<SDL_ThreadID> thread_id{ 0 };
+	static bool                    started = false;
+	static std::atomic<bool>       cursor_owned{ true }; // The last change of the pointer was made on the thread that owns the windows.
+	static std::atomic<int>        waiting{ 0 }; // Calls of run that wait for the thread: the program's thread draws nothing meanwhile.
 
-		int thread_main(void*)
-		{
-			std::unique_lock<std::mutex> guard(lock);
-			thread_id = SDL_GetCurrentThreadID();
-			for (;;) {
-				while (!jobs.empty()) {
-					job* next = jobs.front();
-					jobs.pop_front();
-					guard.unlock();
-					SDL_ClearError();
-					next->function(next->data);
-					const char* error = SDL_GetError();
-					guard.lock();
-					if (error && *error) {
-						next->error = error;
-					}
-					next->done = true;
-					finished.notify_all();
-				}
+	static int thread_main(void*)
+	{
+		std::unique_lock<std::mutex> guard(lock);
+		thread_id = SDL_GetCurrentThreadID();
+		for (;;) {
+			while (!jobs.empty()) {
+				job* next = jobs.front();
+				jobs.pop_front();
 				guard.unlock();
-				// The messages of the windows are handled here, and the events they make wait in the queue of SDL for the program.
-				if (SDL_WasInit(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
-					SDL_PumpEvents();
-				}
+				SDL_ClearError();
+				next->function(next->data);
+				const char* error = SDL_GetError();
 				guard.lock();
-				if (jobs.empty()) {
-					wake.wait_for(guard, std::chrono::milliseconds(1));
+				if (error && *error) {
+					next->error = error;
 				}
+				next->done = true;
+				finished.notify_all();
 			}
-			return 0;
+			guard.unlock();
+			// The messages of the windows are handled here, and the events they make wait in the queue of SDL for the program.
+			if (SDL_WasInit(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+				SDL_PumpEvents();
+			}
+			guard.lock();
+			if (jobs.empty()) {
+				wake.wait_for(guard, std::chrono::milliseconds(1));
+			}
 		}
+		return 0;
+	}
 
-	} // namespace
 
 	bool on_thread()
 	{

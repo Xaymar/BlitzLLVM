@@ -29,16 +29,16 @@ int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
 void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks));
 }
 
-namespace {
+namespace bb::system::events {
 	// What kinds of events there are. The high digits say what group a kind is in, which FlushEvents can use.
-	constexpr int event_timer_tick = 0x4001;
+	static constexpr int event_timer_tick = 0x4001;
 
 	struct event {
 		int kind = 0, data = 0, x = 0, y = 0, z = 0;
 		int source = 0;
 	};
 
-	constexpr unsigned queue_size = 256;
+	static constexpr unsigned queue_size = 256;
 
 	struct queue {
 		event    items[queue_size];
@@ -112,19 +112,19 @@ namespace {
 		}
 	};
 
-	queue normal, idle; // The ticks of timers wait in the second, so that they don't hold anything else up.
-	event current;
-	bool  used = false; // Whether the program has asked for events, in which case closing the window is one.
+	static queue normal, idle; // The ticks of timers wait in the second, so that they don't hold anything else up.
+	static event current;
+	static bool  used = false; // Whether the program has asked for events, in which case closing the window is one.
 
 	struct hotkey {
 		int   scan = 0, mod = 0;
 		event ev;
 	};
-	constexpr int max_hotkeys = 100;
-	hotkey        hotkeys[max_hotkeys];
-	int           hotkey_count = 0;
+	static constexpr int max_hotkeys = 100;
+	static hotkey        hotkeys[max_hotkeys];
+	static int           hotkey_count = 0;
 
-	void post_tick(int32_t timer, int32_t ticks)
+	static void post_tick(int32_t timer, int32_t ticks)
 	{
 		event e;
 		e.kind   = event_timer_tick;
@@ -138,20 +138,21 @@ namespace {
 	}
 
 	// Brings in whatever happened since: the window, and the timers.
-	void poll()
+	static void poll()
 	{
 		bb_graphics_idle();
 		bb_timers_poll(post_tick);
 	}
 
-	int next_event(event* out, bool remove)
+	static int next_event(event* out, bool remove)
 	{
 		if (int kind = normal.next(out, remove)) {
 			return kind;
 		}
 		return idle.next(out, remove);
 	}
-} // namespace
+} // namespace bb::system::events
+using namespace bb::system::events;
 
 extern "C" {
 
