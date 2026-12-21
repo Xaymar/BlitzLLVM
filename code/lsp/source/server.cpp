@@ -16,9 +16,9 @@
 #include "warnings.hpp"
 
 namespace blitz::lsp {
-	namespace {
+	namespace server_requests {
 		// BLITZLLVM_LSP_TRACE=1: what the server is doing, on standard error.
-		void trace(const char* what)
+		static void trace(const char* what)
 		{
 			static const bool on = [] {
 				const char* env = std::getenv("BLITZLLVM_LSP_TRACE");
@@ -29,7 +29,7 @@ namespace blitz::lsp {
 				std::fflush(stderr);
 			}
 		}
-	} // namespace
+} // namespace server_requests
 
 	////////////////////////////////////////////////////////////////////////////
 	// Paths and URIs
@@ -87,20 +87,20 @@ namespace blitz::lsp {
 		return key;
 	}
 
-	namespace {
-		json position_json(position p)
+	namespace server_requests {
+		static json position_json(position p)
 		{
 			json j = json::object();
 			j.set("line", int64_t(p.line)).set("character", int64_t(p.character));
 			return j;
 		}
 
-		position position_from(json const& j)
+		static position position_from(json const& j)
 		{
 			return position{ uint32_t(j["line"].as_int()), uint32_t(j["character"].as_int()) };
 		}
 
-		json edit_json(document const& doc, size_t begin, size_t end, std::string text)
+		static json edit_json(document const& doc, size_t begin, size_t end, std::string text)
 		{
 			json e = json::object();
 			json r = json::object();
@@ -109,12 +109,12 @@ namespace blitz::lsp {
 			return e;
 		}
 
-		const char* const KEYWORDS[] = { "After", "And", "Before", "Case", "Const", "Data", "Default", "Delete", "Dim", "Each", "Else", "ElseIf", "End",
+		static const char* const KEYWORDS[] = { "After", "And", "Before", "Case", "Const", "Data", "Default", "Delete", "Dim", "Each", "Else", "ElseIf", "End",
 			"EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "For", "Forever", "Function", "Gosub", "Global", "Goto", "If",
 			"Include", "Insert", "Last", "Local", "Mod", "New", "Next", "Not", "Null", "Or", "Pi", "Read", "Repeat", "Restore", "Return", "Sar", "Select",
 			"Shl", "Shr", "Step", "Stop", "Then", "To", "True", "Type", "Until", "Wend", "While", "Xor" };
 
-		std::string line_of(document const& doc, size_t offset)
+		static std::string line_of(document const& doc, size_t offset)
 		{
 			size_t begin = offset;
 			while (begin > 0 && doc.text[begin - 1] != '\n' && doc.text[begin - 1] != '\r') begin--;
@@ -125,11 +125,11 @@ namespace blitz::lsp {
 			return (first == std::string::npos) ? std::string() : line.substr(first);
 		}
 
-		json code_block(std::string const& code)
+		static json code_block(std::string const& code)
 		{
 			return json("```blitzbasic\n" + code + "\n```");
 		}
-	} // namespace
+} // namespace server_requests
 
 	////////////////////////////////////////////////////////////////////////////
 	// Life cycle
@@ -180,7 +180,7 @@ namespace blitz::lsp {
 
 	void server::reply(json const& id, json result)
 	{
-		trace("reply");
+		server_requests::trace("reply");
 		json m = json::object();
 		m.set("jsonrpc", "2.0").set("id", id).set("result", std::move(result));
 		_send(m);
@@ -262,16 +262,16 @@ namespace blitz::lsp {
 
 	json server::initialize(json const& params)
 	{
-		trace("initialize: options");
+		server_requests::trace("initialize: options");
 		configuration(params["initializationOptions"]);
-		trace("initialize: workspace");
+		server_requests::trace("initialize: workspace");
 		_workspace.clear();
 		for (auto const& folder : params["workspaceFolders"].items()) {
 			if (folder["uri"].is_string()) _workspace.emplace_back(path_from_uri(folder["uri"].as_string()));
 		}
 		if (_workspace.empty() && params["rootUri"].is_string()) _workspace.emplace_back(path_from_uri(params["rootUri"].as_string()));
 		_refresh_semantic = params["capabilities"]["workspace"]["semanticTokens"]["refreshSupport"].as_bool();
-		trace("initialize: capabilities");
+		server_requests::trace("initialize: capabilities");
 		json caps = json::object();
 		json sync = json::object();
 		sync.set("openClose", true).set("change", 1).set("save", json::object());
@@ -316,7 +316,7 @@ namespace blitz::lsp {
 		info.set("name", "blitz-lsp");
 		json result = json::object();
 		result.set("capabilities", caps).set("serverInfo", info);
-		trace("initialize: done");
+		server_requests::trace("initialize: done");
 		return result;
 	}
 
@@ -495,7 +495,7 @@ namespace blitz::lsp {
 		json      r   = json::object();
 		if (!doc) {
 			position p{ uint32_t(line ? line - 1 : 0), uint32_t(column ? column - 1 : 0) };
-			r.set("start", position_json(p)).set("end", position_json(position{ p.line, p.character + 1 }));
+			r.set("start", server_requests::position_json(p)).set("end", server_requests::position_json(position{ p.line, p.character + 1 }));
 			return r;
 		}
 		size_t begin = doc->offset_of(line, column);
@@ -514,7 +514,7 @@ namespace blitz::lsp {
 	json server::range_json(range r) const
 	{
 		json j = json::object();
-		j.set("start", position_json(r.start)).set("end", position_json(r.end));
+		j.set("start", server_requests::position_json(r.start)).set("end", server_requests::position_json(r.end));
 		return j;
 	}
 
@@ -790,7 +790,7 @@ namespace blitz::lsp {
 	{
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (!s) return json();
-		size_t offset = s->doc->to_offset(position_from(params["position"]));
+		size_t offset = s->doc->to_offset(server_requests::position_from(params["position"]));
 		auto*  w      = s->doc->word_at(offset);
 		if (!w) return json();
 		size_t p = s->doc->previous_token(w->token);
@@ -844,7 +844,7 @@ namespace blitz::lsp {
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (!s) return json::array();
 		std::string why;
-		auto        targets = s->doc->rename_targets(s->doc->to_offset(position_from(params["position"])), why);
+		auto        targets = s->doc->rename_targets(s->doc->to_offset(server_requests::position_from(params["position"])), why);
 		json        result  = json::array();
 		for (auto const& [b, e] : targets) {
 			json l = json::object();
@@ -867,7 +867,7 @@ namespace blitz::lsp {
 			for (auto const& d : s.doc->declarations_of(w.name)) {
 				bool local = (d.scope_begin != 0 || d.what == document::declaration::kind::parameter);
 				if (local && inside && d.scope_begin == fb && d.what != document::declaration::kind::function) {
-					return "```blitzbasic\n" + line_of(*s.doc, d.begin) + "\n```";
+					return "```blitzbasic\n" + server_requests::line_of(*s.doc, d.begin) + "\n```";
 				}
 			}
 		}
@@ -875,7 +875,7 @@ namespace blitz::lsp {
 			if (sym.lower != w.name || field != (sym.what == symbol::kind::field)) continue;
 			if (document* doc = document_for(sym.file)) {
 				size_t at = doc->offset_of(sym.line, sym.column);
-				return "```blitzbasic\n" + line_of(*doc, at) + "\n```";
+				return "```blitzbasic\n" + server_requests::line_of(*doc, at) + "\n```";
 			}
 		}
 		if (!field) {
@@ -896,7 +896,7 @@ namespace blitz::lsp {
 	{
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (!s) return json();
-		size_t offset = s->doc->to_offset(position_from(params["position"]));
+		size_t offset = s->doc->to_offset(server_requests::position_from(params["position"]));
 		auto*  w      = s->doc->word_at(offset);
 		if (!w) return json();
 		std::string text = describe(*w, *s, offset);
@@ -1055,7 +1055,7 @@ namespace blitz::lsp {
 	{
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (s) {
-			size_t offset  = s->doc->to_offset(position_from(params["position"]));
+			size_t offset  = s->doc->to_offset(server_requests::position_from(params["position"]));
 			json   shipped = shipped_completion(*s, offset);
 			if (!shipped.is_null()) return shipped;
 			json pragma = pragma_completion(*s, offset);
@@ -1071,7 +1071,7 @@ namespace blitz::lsp {
 			if (!detail.empty()) i.set("detail", detail);
 			items.push(std::move(i));
 		};
-		for (auto const* k : KEYWORDS) add(k, 14, "");
+		for (auto const* k : server_requests::KEYWORDS) add(k, 14, "");
 		for (auto const& k : keywords::language()) add(k, 14, "");
 		for (auto const& [key, c] : _commands.all()) add(c.name, 3, c.signature());
 		if (s) {
@@ -1101,7 +1101,7 @@ namespace blitz::lsp {
 	{
 		json edits = json::array();
 		auto change = minimal_change(s.doc->text, result);
-		if (change.any) edits.push(edit_json(*s.doc, change.begin, change.end, change.replacement));
+		if (change.any) edits.push(server_requests::edit_json(*s.doc, change.begin, change.end, change.replacement));
 		return edits;
 	}
 
@@ -1144,8 +1144,8 @@ namespace blitz::lsp {
 
 		// The fixes the compiler suggests for the warnings in the requested range.
 		if (wants("quickfix")) {
-			size_t from = s->doc->to_offset(position_from(params["range"]["start"]));
-			size_t to   = s->doc->to_offset(position_from(params["range"]["end"]));
+			size_t from = s->doc->to_offset(server_requests::position_from(params["range"]["start"]));
+			size_t to   = s->doc->to_offset(server_requests::position_from(params["range"]["end"]));
 			for (auto const& d : s->diagnostics) {
 				if (d.edit_texts.empty() || path_key(d.file) != s->key) continue;
 				size_t begin = s->doc->offset_of(d.line, d.column);
@@ -1160,7 +1160,7 @@ namespace blitz::lsp {
 					}
 					size_t b = s->doc->offset_of(d.edit_ranges[i].first.first, d.edit_ranges[i].first.second);
 					size_t e = s->doc->offset_of(d.edit_ranges[i].second.first, d.edit_ranges[i].second.second);
-					edits.push(edit_json(*s->doc, b, e, d.edit_texts[i]));
+					edits.push(server_requests::edit_json(*s->doc, b, e, d.edit_texts[i]));
 				}
 				if (!usable) continue;
 				json changes = json::object();
@@ -1221,7 +1221,7 @@ namespace blitz::lsp {
 		return out;
 	}
 
-	namespace {
+	namespace server_requests {
 		struct signature_data {
 			std::string                           label;
 			std::vector<std::pair<int, int>>      parameters; // Ranges in the label
@@ -1230,7 +1230,7 @@ namespace blitz::lsp {
 		};
 
 		// The ranges of the parameters in `Name(a, b%, c.Foo)`, found from the parentheses.
-		void split_parameters(signature_data& out)
+		static void split_parameters(signature_data& out)
 		{
 			size_t open = out.label.find('(');
 			if (open == std::string::npos) return;
@@ -1264,13 +1264,13 @@ namespace blitz::lsp {
 				}
 			}
 		}
-	} // namespace
+} // namespace server_requests
 
 	json server::signature_help(json const& params)
 	{
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (!s) return json();
-		size_t   offset = s->doc->to_offset(position_from(params["position"]));
+		size_t   offset = s->doc->to_offset(server_requests::position_from(params["position"]));
 		std::string const& text = s->doc->text;
 		size_t   line_start = s->doc->starts()[s->doc->to_position(offset).line];
 
@@ -1311,7 +1311,7 @@ namespace blitz::lsp {
 		if (in_string) return json();
 
 		auto make = [&](std::string const& name, int active) -> json {
-			signature_data sig;
+			server_requests::signature_data sig;
 			sig.lower_name = name;
 			if (auto* c = _commands.find(name)) {
 				sig.label = c->signature();
@@ -1326,7 +1326,7 @@ namespace blitz::lsp {
 					if (d.what == document::declaration::kind::function) places.emplace_back(s->doc.get(), d.begin);
 				}
 				for (auto const& [doc, at] : places) {
-					std::string line = line_of(*doc, at);
+					std::string line = server_requests::line_of(*doc, at);
 					size_t      open = line.find('(');
 					if (open == std::string::npos) continue;
 					int depth = 0;
@@ -1447,7 +1447,7 @@ namespace blitz::lsp {
 	{
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (!s) return json();
-		size_t offset = s->doc->to_offset(position_from(params["position"]));
+		size_t offset = s->doc->to_offset(server_requests::position_from(params["position"]));
 		auto*  w      = s->doc->word_at(offset);
 		if (!w) throw std::runtime_error("There is no name here.");
 		std::string hint;
@@ -1576,7 +1576,7 @@ namespace blitz::lsp {
 		prepare_rename(params); // Refuses what can't be renamed
 		_files.clear(); // The files on disk may have changed
 		ensure_graph(true);
-		size_t offset = s->doc->to_offset(position_from(params["position"]));
+		size_t offset = s->doc->to_offset(server_requests::position_from(params["position"]));
 		bool global_known   = false;
 		bool function_known = false;
 		if (auto* w = s->doc->word_at(offset)) {
@@ -1593,7 +1593,7 @@ namespace blitz::lsp {
 			auto targets = doc->apply_rename(plan, origin, offset);
 			if (targets.empty()) return;
 			json edits = json::array();
-			for (auto const& [b, e] : targets) edits.push(edit_json(*doc, b, e, name));
+			for (auto const& [b, e] : targets) edits.push(server_requests::edit_json(*doc, b, e, name));
 			std::string key = path_key(file);
 			std::string uri = origin ? s->uri : uri_from_path(file.generic_string());
 			for (auto const& [open_uri, other] : _states) {

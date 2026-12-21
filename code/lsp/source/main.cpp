@@ -20,10 +20,10 @@
 #endif
 #endif
 
-namespace {
+namespace blitz::lsp::program {
 	// BLITZLLVM_LSP_TRACE=1 writes what the server does to standard error (the editor shows that as the output of the server).
-	bool tracing = false;
-	void trace(const char* what, long long value = -1)
+	static bool tracing = false;
+	static void trace(const char* what, long long value = -1)
 	{
 		if (!tracing) return;
 		if (value < 0) std::fprintf(stderr, "blitz-lsp: %s\n", what);
@@ -31,7 +31,7 @@ namespace {
 		std::fflush(stderr);
 	}
 
-	std::filesystem::path executable_path()
+	static std::filesystem::path executable_path()
 	{
 #if defined(_WIN32)
 		wchar_t buffer[32768];
@@ -49,7 +49,7 @@ namespace {
 	}
 
 	// A file of the installation: next to the executable, or in share/blitzllvm of the prefix.
-	std::filesystem::path find_data(const char* env, const char* name, bool directory)
+	static std::filesystem::path find_data(const char* env, const char* name, bool directory)
 	{
 		if (const char* value = std::getenv(env); value && *value) return value;
 		auto bin = executable_path().parent_path();
@@ -113,7 +113,7 @@ namespace {
 		}
 	};
 
-	int lsp_main(int argc, char** argv)
+	static int lsp_main(int argc, char** argv)
 	{
 		for (int i = 1; i < argc; i++) {
 			if (!std::strcmp(argv[i], "--version") || !std::strcmp(argv[i], "-v")) {
@@ -195,7 +195,8 @@ namespace {
 			}
 		}
 	}
-} // namespace
+} // namespace blitz::lsp::program
+using namespace blitz::lsp::program;
 
 int main(int argc, char** argv)
 {

@@ -13,9 +13,9 @@ namespace blitz::lsp {
 		return tools::lower(text);
 	}
 
-	namespace {
+	namespace document_parsing {
 		// The UTF-16 length of the UTF-8 sequence that starts with this byte.
-		size_t sequence_length(unsigned char lead)
+		static size_t sequence_length(unsigned char lead)
 		{
 			if (lead < 0x80) return 1;
 			if ((lead >> 5) == 0x6) return 2;
@@ -23,7 +23,7 @@ namespace blitz::lsp {
 			if ((lead >> 3) == 0x1E) return 4;
 			return 1;
 		}
-	} // namespace
+} // namespace document_parsing
 
 	document::document(std::string source)
 	{
@@ -81,7 +81,7 @@ namespace blitz::lsp {
 		uint32_t units = 0;
 		while (at < end && units < p.character) {
 			if (text[at] == '\n' || text[at] == '\r') break;
-			size_t len = sequence_length(static_cast<unsigned char>(text[at]));
+			size_t len = document_parsing::sequence_length(static_cast<unsigned char>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
@@ -95,7 +95,7 @@ namespace blitz::lsp {
 		size_t line = size_t(it - _starts.begin()) - 1;
 		uint32_t units = 0;
 		for (size_t at = _starts[line]; at < offset;) {
-			size_t len = sequence_length(static_cast<unsigned char>(text[at]));
+			size_t len = document_parsing::sequence_length(static_cast<unsigned char>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
@@ -141,12 +141,12 @@ namespace blitz::lsp {
 		return size_t(-1);
 	}
 
-	namespace {
-		bool is_word(tools::token const& t, const char* keyword)
+	namespace document_parsing {
+		static bool is_word(tools::token const& t, const char* keyword)
 		{
 			return t.is(tools::kind::word) && lower(t.text) == keyword;
 		}
-	} // namespace
+} // namespace document_parsing
 
 	void document::find_functions()
 	{
@@ -175,7 +175,7 @@ namespace blitz::lsp {
 				bool closes = (l == "endfunction");
 				if (l == "end") {
 					size_t n = next_token(i);
-					closes = (n != size_t(-1)) && is_word(_tokens[n], "function");
+					closes = (n != size_t(-1)) && document_parsing::is_word(_tokens[n], "function");
 				}
 				if (closes) {
 					current.end = _offsets[i] + _tokens[i].text.size();
@@ -267,7 +267,7 @@ namespace blitz::lsp {
 		}
 		// Parameters: names inside the parentheses of the Function line.
 		for (size_t i = 0; i < _tokens.size(); i++) {
-			if (!is_word(_tokens[i], "function")) continue;
+			if (!document_parsing::is_word(_tokens[i], "function")) continue;
 			size_t p = previous_token(i);
 			if (p != size_t(-1) && _tokens[p].is_symbol("\\")) continue;
 			size_t open = i;
@@ -572,7 +572,7 @@ namespace blitz::lsp {
 		std::vector<size_t>       offsets(_tokens.size() + 1, 0); // The tokens are the text, so the offset of each is the length of those before it
 		for (size_t i = 0; i < _tokens.size(); i++) offsets[i + 1] = offsets[i] + _tokens[i].text.size();
 		for (size_t i = 0; i < _tokens.size(); i++) {
-			if (!is_word(_tokens[i], "include")) continue;
+			if (!document_parsing::is_word(_tokens[i], "include")) continue;
 			size_t n = next_token(i);
 			if (n == size_t(-1) || !_tokens[n].is(tools::kind::string)) continue;
 			std::string const& t      = _tokens[n].text;
