@@ -51,476 +51,474 @@ extern char** environ;
 // system (the C and C++ libraries, which every clang has its own of) are not in it: deps.txt lists them with their size and time, and a
 // runtime whose headers changed is made again.
 namespace blitz::runtime_cache {
-	namespace {
-		constexpr const char* format = "blitzllvm-runtime-cache 1";
-		constexpr size_t      keep   = 4;  // runtimes, the most recently used ones.
-		constexpr auto        unused = std::chrono::hours(24 * 30); // A runtime not used for that long is deleted when another is made.
+	static constexpr const char* format = "blitzllvm-runtime-cache 1";
+	static constexpr size_t      keep   = 4;  // runtimes, the most recently used ones.
+	static constexpr auto        unused = std::chrono::hours(24 * 30); // A runtime not used for that long is deleted when another is made.
 
-		////////////////////////////////////////////////////////////////////////////////
-		// SHA-256 (FIPS 180-4), for the key.
-		////////////////////////////////////////////////////////////////////////////////
-		class sha256 {
-			public:
-			void add(std::string const& text)
-			{
-				for (unsigned char c : text) {
-					block[used++] = c;
-					length += 8;
-					if (used == 64) {
-						compress();
-						used = 0;
-					}
-				}
-			}
-			std::string hex()
-			{
-				uint64_t bits = length;
-				add_byte(0x80);
-				while (used != 56) {
-					add_byte(0);
-				}
-				for (int i = 7; i >= 0; i--) {
-					add_byte(uint8_t(bits >> (i * 8)));
-				}
-				char out[65];
-				for (int i = 0; i < 8; i++) {
-					snprintf(out + i * 8, 9, "%08x", state[i]);
-				}
-				return std::string(out, 64);
-			}
-
-			private:
-			void add_byte(uint8_t c)
-			{
+	////////////////////////////////////////////////////////////////////////////////
+	// SHA-256 (FIPS 180-4), for the key.
+	////////////////////////////////////////////////////////////////////////////////
+	class sha256 {
+		public:
+		void add(std::string const& text)
+		{
+			for (unsigned char c : text) {
 				block[used++] = c;
+				length += 8;
 				if (used == 64) {
 					compress();
 					used = 0;
 				}
 			}
-			static uint32_t rotate(uint32_t x, int n)
-			{
-				return (x >> n) | (x << (32 - n));
-			}
-			void compress()
-			{
-				static const uint32_t k[64] = { 0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-												0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-												0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-												0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2 };
-				uint32_t              w[64];
-				for (int i = 0; i < 16; i++) {
-					w[i] = (uint32_t(block[i * 4]) << 24) | (uint32_t(block[i * 4 + 1]) << 16) | (uint32_t(block[i * 4 + 2]) << 8) | uint32_t(block[i * 4 + 3]);
-				}
-				for (int i = 16; i < 64; i++) {
-					uint32_t s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ (w[i - 15] >> 3);
-					uint32_t s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
-					w[i]        = w[i - 16] + s0 + w[i - 7] + s1;
-				}
-				uint32_t a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
-				for (int i = 0; i < 64; i++) {
-					uint32_t t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
-					uint32_t t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
-					h           = g;
-					g           = f;
-					f           = e;
-					e           = d + t1;
-					d           = c;
-					c           = b;
-					b           = a;
-					a           = t1 + t2;
-				}
-				state[0] += a;
-				state[1] += b;
-				state[2] += c;
-				state[3] += d;
-				state[4] += e;
-				state[5] += f;
-				state[6] += g;
-				state[7] += h;
-			}
-			uint32_t state[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
-			uint8_t  block[64] = {};
-			size_t   used      = 0;
-			uint64_t length    = 0;
-		};
-
-		std::string read_text(std::filesystem::path const& path)
+		}
+		std::string hex()
 		{
-			std::ifstream in(path, std::ios::binary);
-			return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+			uint64_t bits = length;
+			add_byte(0x80);
+			while (used != 56) {
+				add_byte(0);
+			}
+			for (int i = 7; i >= 0; i--) {
+				add_byte(uint8_t(bits >> (i * 8)));
+			}
+			char out[65];
+			for (int i = 0; i < 8; i++) {
+				snprintf(out + i * 8, 9, "%08x", state[i]);
+			}
+			return std::string(out, 64);
 		}
 
-		bool write_text(std::filesystem::path const& path, std::string const& text)
+		private:
+		void add_byte(uint8_t c)
 		{
-			std::ofstream out(path, std::ios::binary | std::ios::trunc);
-			out << text;
-			return bool(out);
+			block[used++] = c;
+			if (used == 64) {
+				compress();
+				used = 0;
+			}
 		}
+		static uint32_t rotate(uint32_t x, int n)
+		{
+			return (x >> n) | (x << (32 - n));
+		}
+		void compress()
+		{
+			static const uint32_t k[64] = { 0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+											0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+											0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+											0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2 };
+			uint32_t              w[64];
+			for (int i = 0; i < 16; i++) {
+				w[i] = (uint32_t(block[i * 4]) << 24) | (uint32_t(block[i * 4 + 1]) << 16) | (uint32_t(block[i * 4 + 2]) << 8) | uint32_t(block[i * 4 + 3]);
+			}
+			for (int i = 16; i < 64; i++) {
+				uint32_t s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ (w[i - 15] >> 3);
+				uint32_t s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
+				w[i]        = w[i - 16] + s0 + w[i - 7] + s1;
+			}
+			uint32_t a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+			for (int i = 0; i < 64; i++) {
+				uint32_t t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+				uint32_t t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+				h           = g;
+				g           = f;
+				f           = e;
+				e           = d + t1;
+				d           = c;
+				c           = b;
+				b           = a;
+				a           = t1 + t2;
+			}
+			state[0] += a;
+			state[1] += b;
+			state[2] += c;
+			state[3] += d;
+			state[4] += e;
+			state[5] += f;
+			state[6] += g;
+			state[7] += h;
+		}
+		uint32_t state[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+		uint8_t  block[64] = {};
+		size_t   used      = 0;
+		uint64_t length    = 0;
+	};
 
-		////////////////////////////////////////////////////////////////////////////////
-		// Running clang, with what it prints going to a file.
-		////////////////////////////////////////////////////////////////////////////////
+	static std::string read_text(std::filesystem::path const& path)
+	{
+		std::ifstream in(path, std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+
+	static bool write_text(std::filesystem::path const& path, std::string const& text)
+	{
+		std::ofstream out(path, std::ios::binary | std::ios::trunc);
+		out << text;
+		return bool(out);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Running clang, with what it prints going to a file.
+	////////////////////////////////////////////////////////////////////////////////
 #if defined(_WIN32)
-		std::wstring widen(std::string const& text)
-		{
-			if (text.empty()) {
-				return {};
-			}
-			int          length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
-			std::wstring wide(size_t(length), L'\0');
-			MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), length);
-			return wide;
-		}
-
-		// As CommandLineToArgvW and the C runtime split it again.
-		std::wstring quote_argument(std::wstring const& arg)
-		{
-			if (!arg.empty() && (arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)) {
-				return arg;
-			}
-			std::wstring out = L"\"";
-			size_t       slashes = 0;
-			for (wchar_t c : arg) {
-				if (c == L'\\') {
-					slashes++;
-					continue;
-				}
-				out.append(c == L'"' ? slashes * 2 + 1 : slashes, L'\\');
-				slashes = 0;
-				out += c;
-			}
-			out.append(slashes * 2, L'\\');
-			return out + L"\"";
-		}
-#endif
-
-		/** Runs a command and waits for it; stdout and stderr go to `log`. Returns the exit code, or -1 when it could not be started. */
-		int run(std::vector<std::string> const& command, std::filesystem::path const& log)
-		{
-#if defined(_WIN32)
-			std::wstring line;
-			for (auto const& part : command) {
-				line += (line.empty() ? L"" : L" ") + quote_argument(widen(part));
-			}
-			SECURITY_ATTRIBUTES inherit = { sizeof(inherit), nullptr, TRUE };
-			HANDLE              file    = CreateFileW(log.wstring().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-			if (file == INVALID_HANDLE_VALUE) {
-				return -1;
-			}
-			STARTUPINFOW        startup = {};
-			PROCESS_INFORMATION process = {};
-			startup.cb                  = sizeof(startup);
-			startup.dwFlags             = STARTF_USESTDHANDLES;
-			startup.hStdInput           = GetStdHandle(STD_INPUT_HANDLE);
-			startup.hStdOutput          = file;
-			startup.hStdError           = file;
-			std::vector<wchar_t> buffer(line.begin(), line.end());
-			buffer.push_back(L'\0');
-			BOOL started = CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
-			CloseHandle(file);
-			if (!started) {
-				return -1;
-			}
-			WaitForSingleObject(process.hProcess, INFINITE);
-			DWORD code = 1;
-			GetExitCodeProcess(process.hProcess, &code);
-			CloseHandle(process.hThread);
-			CloseHandle(process.hProcess);
-			return int(code);
-#else
-			posix_spawn_file_actions_t actions;
-			posix_spawn_file_actions_init(&actions);
-			posix_spawn_file_actions_addopen(&actions, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-			posix_spawn_file_actions_adddup2(&actions, 1, 2);
-			std::vector<char*> argv;
-			for (auto const& part : command) {
-				argv.push_back(const_cast<char*>(part.c_str()));
-			}
-			argv.push_back(nullptr);
-			pid_t pid    = 0;
-			int   result = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
-			posix_spawn_file_actions_destroy(&actions);
-			if (result != 0) {
-				return -1;
-			}
-			int status = 0;
-			while (waitpid(pid, &status, 0) < 0) {
-				if (errno != EINTR) {
-					return -1;
-				}
-			}
-			return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-#endif
-		}
-
-		/** The file of a program that is looked up in PATH, for its size and time in the key. Empty when it is not found. */
-		std::filesystem::path find_program(std::string const& name)
-		{
-			std::error_code ec;
-			if (name.find_first_of("/\\") != std::string::npos) {
-				std::filesystem::path path(name);
-#if defined(_WIN32)
-				if (!std::filesystem::exists(path, ec)) {
-					path += ".exe";
-				}
-#endif
-				return std::filesystem::exists(path, ec) ? std::filesystem::weakly_canonical(path, ec) : std::filesystem::path();
-			}
-			const char* env = std::getenv("PATH");
-			if (!env) {
-				return {};
-			}
-#if defined(_WIN32)
-			const char separator = ';';
-#else
-			const char separator = ':';
-#endif
-			std::stringstream folders(env);
-			std::string       folder;
-			while (std::getline(folders, folder, separator)) {
-				if (folder.empty()) {
-					continue;
-				}
-				for (auto const& file : { std::filesystem::path(folder) / name, std::filesystem::path(folder) / (name + ".exe") }) {
-					if (std::filesystem::is_regular_file(file, ec)) {
-						return std::filesystem::weakly_canonical(file, ec);
-					}
-				}
-			}
+	static std::wstring widen(std::string const& text)
+	{
+		if (text.empty()) {
 			return {};
 		}
+		int          length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
+		std::wstring wide(size_t(length), L'\0');
+		MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), length);
+		return wide;
+	}
 
-		std::string stamp_of(std::filesystem::path const& path)
-		{
-			std::error_code ec;
-			auto            size = std::filesystem::file_size(path, ec);
-			if (ec) {
-				return "missing";
-			}
-			auto time = std::filesystem::last_write_time(path, ec);
-			// The tick count is __int128 on macOS (libc++), which std::to_string has no overload for.
-			return std::to_string(static_cast<unsigned long long>(size)) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
+	// As CommandLineToArgvW and the C runtime split it again.
+	static std::wstring quote_argument(std::wstring const& arg)
+	{
+		if (!arg.empty() && (arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)) {
+			return arg;
 		}
+		std::wstring out = L"\"";
+		size_t       slashes = 0;
+		for (wchar_t c : arg) {
+			if (c == L'\\') {
+				slashes++;
+				continue;
+			}
+			out.append(c == L'"' ? slashes * 2 + 1 : slashes, L'\\');
+			slashes = 0;
+			out += c;
+		}
+		out.append(slashes * 2, L'\\');
+		return out + L"\"";
+	}
+#endif
 
-		////////////////////////////////////////////////////////////////////////////////
-		// The manifest, see tools/runtime_sources.py.
-		////////////////////////////////////////////////////////////////////////////////
-		struct source {
-			std::string              language; // c or c++
-			bool                     native = false;
-			std::string              path;
-			std::vector<std::string> extra;
-		};
-		struct manifest {
-			std::map<std::string, std::vector<std::string>> flags; // by language
-			std::vector<std::pair<std::string, std::string>> includes; // -I or -isystem, folder
-			std::vector<source>                              sources;
-		};
-
-		std::vector<std::string> fields_of(std::string const& line)
-		{
-			std::vector<std::string> fields;
-			size_t                   start = 0;
-			while (true) {
-				size_t tab = line.find('\t', start);
-				fields.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
-				if (tab == std::string::npos) {
-					return fields;
-				}
-				start = tab + 1;
+	/** Runs a command and waits for it; stdout and stderr go to `log`. Returns the exit code, or -1 when it could not be started. */
+	static int run(std::vector<std::string> const& command, std::filesystem::path const& log)
+	{
+#if defined(_WIN32)
+		std::wstring line;
+		for (auto const& part : command) {
+			line += (line.empty() ? L"" : L" ") + quote_argument(widen(part));
+		}
+		SECURITY_ATTRIBUTES inherit = { sizeof(inherit), nullptr, TRUE };
+		HANDLE              file    = CreateFileW(log.wstring().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE) {
+			return -1;
+		}
+		STARTUPINFOW        startup = {};
+		PROCESS_INFORMATION process = {};
+		startup.cb                  = sizeof(startup);
+		startup.dwFlags             = STARTF_USESTDHANDLES;
+		startup.hStdInput           = GetStdHandle(STD_INPUT_HANDLE);
+		startup.hStdOutput          = file;
+		startup.hStdError           = file;
+		std::vector<wchar_t> buffer(line.begin(), line.end());
+		buffer.push_back(L'\0');
+		BOOL started = CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+		CloseHandle(file);
+		if (!started) {
+			return -1;
+		}
+		WaitForSingleObject(process.hProcess, INFINITE);
+		DWORD code = 1;
+		GetExitCodeProcess(process.hProcess, &code);
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
+		return int(code);
+#else
+		posix_spawn_file_actions_t actions;
+		posix_spawn_file_actions_init(&actions);
+		posix_spawn_file_actions_addopen(&actions, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+		posix_spawn_file_actions_adddup2(&actions, 1, 2);
+		std::vector<char*> argv;
+		for (auto const& part : command) {
+			argv.push_back(const_cast<char*>(part.c_str()));
+		}
+		argv.push_back(nullptr);
+		pid_t pid    = 0;
+		int   result = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+		posix_spawn_file_actions_destroy(&actions);
+		if (result != 0) {
+			return -1;
+		}
+		int status = 0;
+		while (waitpid(pid, &status, 0) < 0) {
+			if (errno != EINTR) {
+				return -1;
 			}
 		}
+		return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+	}
 
-		bool parse_manifest(std::string const& text, manifest& out, std::string& error)
-		{
-			std::stringstream lines(text);
-			std::string       line;
-			bool              first = true;
-			std::map<std::string, size_t> by_path;
-			while (std::getline(lines, line)) {
-				if (!line.empty() && line.back() == '\r') {
-					line.pop_back();
+	/** The file of a program that is looked up in PATH, for its size and time in the key. Empty when it is not found. */
+	static std::filesystem::path find_program(std::string const& name)
+	{
+		std::error_code ec;
+		if (name.find_first_of("/\\") != std::string::npos) {
+			std::filesystem::path path(name);
+#if defined(_WIN32)
+			if (!std::filesystem::exists(path, ec)) {
+				path += ".exe";
+			}
+#endif
+			return std::filesystem::exists(path, ec) ? std::filesystem::weakly_canonical(path, ec) : std::filesystem::path();
+		}
+		const char* env = std::getenv("PATH");
+		if (!env) {
+			return {};
+		}
+#if defined(_WIN32)
+		const char separator = ';';
+#else
+		const char separator = ':';
+#endif
+		std::stringstream folders(env);
+		std::string       folder;
+		while (std::getline(folders, folder, separator)) {
+			if (folder.empty()) {
+				continue;
+			}
+			for (auto const& file : { std::filesystem::path(folder) / name, std::filesystem::path(folder) / (name + ".exe") }) {
+				if (std::filesystem::is_regular_file(file, ec)) {
+					return std::filesystem::weakly_canonical(file, ec);
 				}
-				if (line.empty()) {
-					continue;
-				}
-				auto f = fields_of(line);
-				if (first) {
-					if ((f.size() != 2) || (f[0] != "blitzllvm-runtime-manifest") || (f[1] != "1")) {
-						error = "the manifest of the runtime is of another version";
-						return false;
-					}
-					first = false;
-				} else if ((f[0] == "flag") && (f.size() == 3)) {
-					out.flags[f[1]].push_back(f[2]);
-				} else if ((f[0] == "include" || f[0] == "system") && (f.size() == 2)) {
-					out.includes.push_back({ f[0] == "include" ? "-I" : "-isystem", f[1] });
-				} else if ((f[0] == "source") && (f.size() == 4)) {
-					by_path[f[3]] = out.sources.size();
-					out.sources.push_back({ f[1], f[2] == "native", f[3], {} });
-				} else if ((f[0] == "extra") && (f.size() == 3) && by_path.count(f[1])) {
-					out.sources[by_path[f[1]]].extra.push_back(f[2]);
-				} else if (f[0] != "file") {
-					error = "the manifest of the runtime has a line that is not understood: " + line;
+			}
+		}
+		return {};
+	}
+
+	static std::string stamp_of(std::filesystem::path const& path)
+	{
+		std::error_code ec;
+		auto            size = std::filesystem::file_size(path, ec);
+		if (ec) {
+			return "missing";
+		}
+		auto time = std::filesystem::last_write_time(path, ec);
+		// The tick count is __int128 on macOS (libc++), which std::to_string has no overload for.
+		return std::to_string(static_cast<unsigned long long>(size)) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// The manifest, see tools/runtime_sources.py.
+	////////////////////////////////////////////////////////////////////////////////
+	struct source {
+		std::string              language; // c or c++
+		bool                     native = false;
+		std::string              path;
+		std::vector<std::string> extra;
+	};
+	struct manifest {
+		std::map<std::string, std::vector<std::string>> flags; // by language
+		std::vector<std::pair<std::string, std::string>> includes; // -I or -isystem, folder
+		std::vector<source>                              sources;
+	};
+
+	static std::vector<std::string> fields_of(std::string const& line)
+	{
+		std::vector<std::string> fields;
+		size_t                   start = 0;
+		while (true) {
+			size_t tab = line.find('\t', start);
+			fields.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+			if (tab == std::string::npos) {
+				return fields;
+			}
+			start = tab + 1;
+		}
+	}
+
+	static bool parse_manifest(std::string const& text, manifest& out, std::string& error)
+	{
+		std::stringstream lines(text);
+		std::string       line;
+		bool              first = true;
+		std::map<std::string, size_t> by_path;
+		while (std::getline(lines, line)) {
+			if (!line.empty() && line.back() == '\r') {
+				line.pop_back();
+			}
+			if (line.empty()) {
+				continue;
+			}
+			auto f = fields_of(line);
+			if (first) {
+				if ((f.size() != 2) || (f[0] != "blitzllvm-runtime-manifest") || (f[1] != "1")) {
+					error = "the manifest of the runtime is of another version";
 					return false;
 				}
-			}
-			if (first || out.sources.empty()) {
-				error = "the manifest of the runtime is empty";
+				first = false;
+			} else if ((f[0] == "flag") && (f.size() == 3)) {
+				out.flags[f[1]].push_back(f[2]);
+			} else if ((f[0] == "include" || f[0] == "system") && (f.size() == 2)) {
+				out.includes.push_back({ f[0] == "include" ? "-I" : "-isystem", f[1] });
+			} else if ((f[0] == "source") && (f.size() == 4)) {
+				by_path[f[3]] = out.sources.size();
+				out.sources.push_back({ f[1], f[2] == "native", f[3], {} });
+			} else if ((f[0] == "extra") && (f.size() == 3) && by_path.count(f[1])) {
+				out.sources[by_path[f[1]]].extra.push_back(f[2]);
+			} else if (f[0] != "file") {
+				error = "the manifest of the runtime has a line that is not understood: " + line;
 				return false;
 			}
-			return true;
 		}
+		if (first || out.sources.empty()) {
+			error = "the manifest of the runtime is empty";
+			return false;
+		}
+		return true;
+	}
 
-		////////////////////////////////////////////////////////////////////////////////
-		// The lock of one runtime, released when the process ends in whatever way.
-		////////////////////////////////////////////////////////////////////////////////
-		class file_lock {
-			public:
-			explicit file_lock(std::filesystem::path const& path)
-			{
+	////////////////////////////////////////////////////////////////////////////////
+	// The lock of one runtime, released when the process ends in whatever way.
+	////////////////////////////////////////////////////////////////////////////////
+	class file_lock {
+		public:
+		explicit file_lock(std::filesystem::path const& path)
+		{
 #if defined(_WIN32)
-				handle = CreateFileW(path.wstring().c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-				if (handle != INVALID_HANDLE_VALUE) {
-					OVERLAPPED at = {};
-					locked        = LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &at) != 0;
-				}
-#else
-				fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-				if (fd >= 0) {
-					while (!(locked = (flock(fd, LOCK_EX) == 0)) && (errno == EINTR)) {
-					}
-				}
-#endif
+			handle = CreateFileW(path.wstring().c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (handle != INVALID_HANDLE_VALUE) {
+				OVERLAPPED at = {};
+				locked        = LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &at) != 0;
 			}
-			~file_lock()
-			{
+#else
+			fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+			if (fd >= 0) {
+				while (!(locked = (flock(fd, LOCK_EX) == 0)) && (errno == EINTR)) {
+				}
+			}
+#endif
+		}
+		~file_lock()
+		{
 #if defined(_WIN32)
-				if (handle != INVALID_HANDLE_VALUE) {
-					CloseHandle(handle); // Releases the lock.
-				}
+			if (handle != INVALID_HANDLE_VALUE) {
+				CloseHandle(handle); // Releases the lock.
+			}
 #else
-				if (fd >= 0) {
-					close(fd); // Releases the lock.
-				}
+			if (fd >= 0) {
+				close(fd); // Releases the lock.
+			}
 #endif
-			}
-			bool held() const
-			{
-				return locked;
-			}
+		}
+		bool held() const
+		{
+			return locked;
+		}
 
-			private:
+		private:
 #if defined(_WIN32)
-			HANDLE handle = INVALID_HANDLE_VALUE;
+		HANDLE handle = INVALID_HANDLE_VALUE;
 #else
-			int fd = -1;
+		int fd = -1;
 #endif
-			bool locked = false;
-		};
+		bool locked = false;
+	};
 
-		/** The files of a dependency file of clang ("<object>: <file> <file> \<newline> ..."), see runtime_sources.py. */
-		std::vector<std::string> dependencies_of(std::filesystem::path const& depfile)
-		{
-			std::string text = read_text(depfile);
-			for (std::string from : { "\\\r\n", "\\\n" }) {
-				for (size_t at = text.find(from); at != std::string::npos; at = text.find(from, at)) {
-					text.replace(at, from.size(), " ");
-				}
-			}
-			size_t colon = text.find(": ");
-			if (colon == std::string::npos) {
-				return {};
-			}
-			std::vector<std::string> files;
-			std::string              token;
-			for (size_t i = colon + 2; i < text.size(); i++) {
-				char c = text[i];
-				if ((c == '\\') && (i + 1 < text.size()) && (text[i + 1] == ' ' || text[i + 1] == '#')) {
-					token += text[++i];
-				} else if (std::isspace(static_cast<unsigned char>(c))) {
-					if (!token.empty()) {
-						files.push_back(token);
-					}
-					token.clear();
-				} else {
-					token += c;
-				}
-			}
-			if (!token.empty()) {
-				files.push_back(token);
-			}
-			return files;
-		}
-
-		bool inside(std::filesystem::path const& path, std::filesystem::path const& folder)
-		{
-			auto relative = path.lexically_normal().lexically_relative(folder.lexically_normal());
-			return !relative.empty() && (relative.native().find(std::filesystem::path("..").native()) != 0);
-		}
-
-		/** Whether the headers of the system that the runtime was made with are still the same (deps.txt). */
-		bool system_headers_unchanged(std::filesystem::path const& entry)
-		{
-			std::stringstream lines(read_text(entry / "deps.txt"));
-			std::string       line;
-			while (std::getline(lines, line)) {
-				auto f = fields_of(line);
-				if ((f.size() == 3) && (stamp_of(f[2]) != f[0] + "\t" + f[1])) {
-					return false;
-				}
-			}
-			return true;
-		}
-
-		/** Marks a runtime as used (for which ones are kept), at most once an hour, so that a build does not always write to the cache. */
-		void touch_used(std::filesystem::path const& entry)
-		{
-			std::error_code ec;
-			auto            used = entry / "used";
-			auto            now  = std::filesystem::file_time_type::clock::now();
-			auto            time = std::filesystem::last_write_time(used, ec);
-			if (ec || (now - time > std::chrono::hours(1))) {
-				write_text(used, "");
+	/** The files of a dependency file of clang ("<object>: <file> <file> \<newline> ..."), see runtime_sources.py. */
+	static std::vector<std::string> dependencies_of(std::filesystem::path const& depfile)
+	{
+		std::string text = read_text(depfile);
+		for (std::string from : { "\\\r\n", "\\\n" }) {
+			for (size_t at = text.find(from); at != std::string::npos; at = text.find(from, at)) {
+				text.replace(at, from.size(), " ");
 			}
 		}
+		size_t colon = text.find(": ");
+		if (colon == std::string::npos) {
+			return {};
+		}
+		std::vector<std::string> files;
+		std::string              token;
+		for (size_t i = colon + 2; i < text.size(); i++) {
+			char c = text[i];
+			if ((c == '\\') && (i + 1 < text.size()) && (text[i + 1] == ' ' || text[i + 1] == '#')) {
+				token += text[++i];
+			} else if (std::isspace(static_cast<unsigned char>(c))) {
+				if (!token.empty()) {
+					files.push_back(token);
+				}
+				token.clear();
+			} else {
+				token += c;
+			}
+		}
+		if (!token.empty()) {
+			files.push_back(token);
+		}
+		return files;
+	}
 
-		/** Deletes the runtimes that were not used for a long time, and all but the most recently used ones. */
-		void prune(std::filesystem::path const& runtimes, std::string const& current)
-		{
-			std::error_code ec;
-			std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> entries;
-			for (auto const& item : std::filesystem::directory_iterator(runtimes, ec)) {
-				auto name = item.path().filename().string();
-				if (!item.is_directory(ec) || (name == current) || (name.find('.') != std::string::npos)) {
-					continue;
-				}
-				auto time = std::filesystem::last_write_time(item.path() / "used", ec);
-				if (ec) {
-					time = std::filesystem::last_write_time(item.path(), ec);
-				}
-				entries.push_back({ time, item.path() });
+	static bool inside(std::filesystem::path const& path, std::filesystem::path const& folder)
+	{
+		auto relative = path.lexically_normal().lexically_relative(folder.lexically_normal());
+		return !relative.empty() && (relative.native().find(std::filesystem::path("..").native()) != 0);
+	}
+
+	/** Whether the headers of the system that the runtime was made with are still the same (deps.txt). */
+	static bool system_headers_unchanged(std::filesystem::path const& entry)
+	{
+		std::stringstream lines(read_text(entry / "deps.txt"));
+		std::string       line;
+		while (std::getline(lines, line)) {
+			auto f = fields_of(line);
+			if ((f.size() == 3) && (stamp_of(f[2]) != f[0] + "\t" + f[1])) {
+				return false;
 			}
-			std::sort(entries.begin(), entries.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
-			auto now = std::filesystem::file_time_type::clock::now();
-			for (size_t i = 0; i < entries.size(); i++) {
-				if ((i + 1 >= keep) || (now - entries[i].first > unused)) {
-					// Another blitzcc may be using it right now; it is only deleted when its lock can be had.
-					file_lock lock(entries[i].second.string() + ".lock");
-					if (lock.held()) {
-						std::filesystem::remove_all(entries[i].second, ec);
-					}
+		}
+		return true;
+	}
+
+	/** Marks a runtime as used (for which ones are kept), at most once an hour, so that a build does not always write to the cache. */
+	static void touch_used(std::filesystem::path const& entry)
+	{
+		std::error_code ec;
+		auto            used = entry / "used";
+		auto            now  = std::filesystem::file_time_type::clock::now();
+		auto            time = std::filesystem::last_write_time(used, ec);
+		if (ec || (now - time > std::chrono::hours(1))) {
+			write_text(used, "");
+		}
+	}
+
+	/** Deletes the runtimes that were not used for a long time, and all but the most recently used ones. */
+	static void prune(std::filesystem::path const& runtimes, std::string const& current)
+	{
+		std::error_code ec;
+		std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> entries;
+		for (auto const& item : std::filesystem::directory_iterator(runtimes, ec)) {
+			auto name = item.path().filename().string();
+			if (!item.is_directory(ec) || (name == current) || (name.find('.') != std::string::npos)) {
+				continue;
+			}
+			auto time = std::filesystem::last_write_time(item.path() / "used", ec);
+			if (ec) {
+				time = std::filesystem::last_write_time(item.path(), ec);
+			}
+			entries.push_back({ time, item.path() });
+		}
+		std::sort(entries.begin(), entries.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+		auto now = std::filesystem::file_time_type::clock::now();
+		for (size_t i = 0; i < entries.size(); i++) {
+			if ((i + 1 >= keep) || (now - entries[i].first > unused)) {
+				// Another blitzcc may be using it right now; it is only deleted when its lock can be had.
+				file_lock lock(entries[i].second.string() + ".lock");
+				if (lock.held()) {
+					std::filesystem::remove_all(entries[i].second, ec);
 				}
 			}
-			// Folders of runtimes that were never finished (a blitzcc that was killed while it made one).
-			for (auto const& item : std::filesystem::directory_iterator(runtimes, ec)) {
-				auto name = item.path().filename().string();
-				if (item.is_directory(ec) && (name.find(".tmp-") != std::string::npos) && (now - std::filesystem::last_write_time(item.path(), ec) > std::chrono::hours(24))) {
-					std::filesystem::remove_all(item.path(), ec);
-				} else if ((item.path().extension() == ".failed") && (now - std::filesystem::last_write_time(item.path(), ec) > unused)) {
-					std::filesystem::remove(item.path(), ec);
-				}
+		}
+		// Folders of runtimes that were never finished (a blitzcc that was killed while it made one).
+		for (auto const& item : std::filesystem::directory_iterator(runtimes, ec)) {
+			auto name = item.path().filename().string();
+			if (item.is_directory(ec) && (name.find(".tmp-") != std::string::npos) && (now - std::filesystem::last_write_time(item.path(), ec) > std::chrono::hours(24))) {
+				std::filesystem::remove_all(item.path(), ec);
+			} else if ((item.path().extension() == ".failed") && (now - std::filesystem::last_write_time(item.path(), ec) > unused)) {
+				std::filesystem::remove(item.path(), ec);
 			}
 		}
 	}
