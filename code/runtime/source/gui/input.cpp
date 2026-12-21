@@ -22,7 +22,7 @@ void bb_restore_window(int32_t handle);
 namespace bb::gui {
 	thread_local bool (*modal_handler)(void const* event, int window) = nullptr;
 
-	namespace {
+	namespace input {
 		enum part {
 			PART_NONE,
 			PART_GADGET,
@@ -62,20 +62,20 @@ namespace bb::gui {
 			int vertical = 1;
 		};
 
-		drag_state      drag;
-		int32_vector2_t mouse     = {};
-		bool            swallow   = false; // The press was used up by closing something, so the release is too.
-		int             last_char = 0;
+		static drag_state      drag;
+		static int32_vector2_t mouse     = {};
+		static bool            swallow   = false; // The press was used up by closing something, so the release is too.
+		static int             last_char = 0;
 
 		enum bar_part { BP_NONE, BP_DEC, BP_INC, BP_PAGE_DEC, BP_PAGE_INC, BP_THUMB };
 
-		bool inside(int x, int y, int rx, int ry, int rw, int rh)
+		static bool inside(int x, int y, int rx, int ry, int rw, int rh)
 		{
 			return (x >= rx) && (y >= ry) && (x < rx + rw) && (y < ry + rh);
 		}
 
 		// Says what a position along a scroll bar is on.
-		int bar_hit(int along, int position, int visible, int total, int length, int* grab)
+		static int bar_hit(int along, int position, int visible, int total, int length, int* grab)
 		{
 			if (along < 0 || along >= length) {
 				return BP_NONE;
@@ -98,12 +98,12 @@ namespace bb::gui {
 			return BP_THUMB;
 		}
 
-		int clampi(int v, int lo, int hi)
+		static int clampi(int v, int lo, int hi)
 		{
 			return v < lo ? lo : (v > hi ? hi : v);
 		}
 
-		int& scroll_of(gadget& g)
+		static int& scroll_of(gadget& g)
 		{
 			return g.kind == K_TEXTAREA ? g.scroll_y : g.scroll;
 		}
@@ -111,7 +111,7 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		// Finding what is under the mouse
 		////////////////////////////////////////////////////////////////////
-		int pick_gadget(int group, int px, int py)
+		static int pick_gadget(int group, int px, int py)
 		{
 			gadget* parent = gadget_of(group);
 			for (int k = int(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
@@ -134,7 +134,7 @@ namespace bb::gui {
 			return 0;
 		}
 
-		target pick(int x, int y)
+		static target pick(int x, int y)
 		{
 			target t;
 			gadget* desk = gadget_of(desktop_handle());
@@ -247,7 +247,7 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		// Menus
 		////////////////////////////////////////////////////////////////////
-		void close_menus()
+		static void close_menus()
 		{
 			if (ui.menu_window || ui.menu_path.size) {
 				ui.menu_window = 0;
@@ -256,7 +256,7 @@ namespace bb::gui {
 			}
 		}
 
-		void fire_menu(int window, int handle)
+		static void fire_menu(int window, int handle)
 		{
 			menu* m = menu_of(handle);
 			if (!m || !m->enabled) {
@@ -267,7 +267,7 @@ namespace bb::gui {
 		}
 
 		// What is in a menu at a position, or -1.
-		int menu_row_at(int window, int level, int x, int y)
+		static int menu_row_at(int window, int level, int x, int y)
 		{
 			gadget* g = gadget_of(window);
 			menu*   m = menu_of(ui.menu_path[uint32_t(level)]);
@@ -281,7 +281,7 @@ namespace bb::gui {
 		}
 
 		// Press or move over menus that are open. Says whether the mouse is in them.
-		bool menu_mouse(int x, int y, bool press)
+		static bool menu_mouse(int x, int y, bool press)
 		{
 			int window = ui.menu_window;
 			gadget* g  = gadget_of(window);
@@ -316,7 +316,7 @@ namespace bb::gui {
 			return false;
 		}
 
-		void open_menu_bar(int window, int index)
+		static void open_menu_bar(int window, int index)
 		{
 			gadget* g    = gadget_of(window);
 			menu*   root = g ? menu_of(g->menu) : nullptr;
@@ -338,13 +338,13 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		// Text
 		////////////////////////////////////////////////////////////////////
-		int text_len(gadget const& g)
+		static int text_len(gadget const& g)
 		{
 			return g.text ? int(strlen(g.text)) : 0;
 		}
 
 		// Which character a position in a text field or text area is at.
-		int caret_at(gadget& g, int lx, int ly)
+		static int caret_at(gadget& g, int lx, int ly)
 		{
 			if (g.kind == K_TEXTFIELD) {
 				if (g.style & 1) {
@@ -370,7 +370,7 @@ namespace bb::gui {
 			return result;
 		}
 
-		void selection_changed(int handle, gadget& g)
+		static void selection_changed(int handle, gadget& g)
 		{
 			if ((g.kind == K_TEXTAREA) && !g.locked) {
 				post_action(handle, 0);
@@ -378,7 +378,7 @@ namespace bb::gui {
 		}
 
 		// Puts text in place of what is selected.
-		void replace_selection(int handle, gadget& g, const char* insert, int key)
+		static void replace_selection(int handle, gadget& g, const char* insert, int key)
 		{
 			int lo = g.caret < g.anchor ? g.caret : g.anchor, hi = g.caret < g.anchor ? g.anchor : g.caret;
 			int before = text_len(g);
@@ -414,7 +414,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void move_caret(int handle, gadget& g, int to, bool extend)
+		static void move_caret(int handle, gadget& g, int to, bool extend)
 		{
 			to = clampi(to, 0, text_len(g));
 			to = int(bb_text_start(g.text, size_t(text_len(g)), size_t(to))); // Never into the middle of a character.
@@ -430,7 +430,7 @@ namespace bb::gui {
 		}
 
 		// The line that a character is on, and how far in it is.
-		int visual_row(buffer<visual_line> const& lines, int pos, gadget const& g)
+		static int visual_row(buffer<visual_line> const& lines, int pos, gadget const& g)
 		{
 			int row = 0;
 			for (uint32_t i = 0; i < lines.size; i++) {
@@ -444,7 +444,7 @@ namespace bb::gui {
 			return row;
 		}
 
-		bool edit_key(int handle, gadget& g, SDL_Scancode key, SDL_Keymod mods)
+		static bool edit_key(int handle, gadget& g, SDL_Scancode key, SDL_Keymod mods)
 		{
 			bool shift = (mods & SDL_KMOD_SHIFT) != 0, ctrl = (mods & SDL_KMOD_CTRL) != 0;
 			int  n = text_len(g);
@@ -597,7 +597,7 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		// Lists, trees and sliders with the keyboard
 		////////////////////////////////////////////////////////////////////
-		void trigger_button(int handle, gadget& g)
+		static void trigger_button(int handle, gadget& g)
 		{
 			if (!g.enabled) {
 				return;
@@ -618,7 +618,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void slider_set(int handle, gadget& g, int value, bool post)
+		static void slider_set(int handle, gadget& g, int value, bool post)
 		{
 			value = clampi(value, 0, slider_limit(g));
 			if (value != g.state) {
@@ -630,14 +630,14 @@ namespace bb::gui {
 			}
 		}
 
-		void scroll_by(gadget& g, int amount)
+		static void scroll_by(gadget& g, int amount)
 		{
 			scroll_of(g) += amount;
 			clamp_scroll(g);
 			dirty();
 		}
 
-		bool list_key(int handle, gadget& g, SDL_Scancode key)
+		static bool list_key(int handle, gadget& g, SDL_Scancode key)
 		{
 			int n = int(g.items.size);
 			switch (g.kind) {
@@ -782,7 +782,7 @@ namespace bb::gui {
 		}
 
 		// Everything in a window that can be used with the keyboard, in the order of the tab key.
-		void collect_focusable(int group, buffer<int>& out)
+		static void collect_focusable(int group, buffer<int>& out)
 		{
 			gadget* parent = gadget_of(group);
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
@@ -813,7 +813,7 @@ namespace bb::gui {
 			}
 		}
 
-		void focus_next(bool backwards)
+		static void focus_next(bool backwards)
 		{
 			int window = active_window();
 			if (!window) {
@@ -842,7 +842,7 @@ namespace bb::gui {
 		}
 
 		// Finds the button that Return or Escape press.
-		int default_button(int group, int style)
+		static int default_button(int group, int style)
 		{
 			gadget* parent = gadget_of(group);
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
@@ -865,7 +865,7 @@ namespace bb::gui {
 		////////////////////////////////////////////////////////////////////
 		// The mouse
 		////////////////////////////////////////////////////////////////////
-		void set_hover(int hover)
+		static void set_hover(int hover)
 		{
 			if (hover == ui.hover) {
 				return;
@@ -889,7 +889,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void resize_to(int handle, gadget& w, int x, int y)
+		static void resize_to(int handle, gadget& w, int x, int y)
 		{
 			int dx = x - drag.grab_at.x, dy = y - drag.grab_at.y;
 			int nx = drag.start.x, ny = drag.start.y, nw = drag.start.w, nh = drag.start.h;
@@ -916,7 +916,7 @@ namespace bb::gui {
 			(void)w;
 		}
 
-		void on_motion(int x, int y)
+		static void on_motion(int x, int y)
 		{
 			mouse = { x, y };
 			switch (drag.kind) {
@@ -1072,7 +1072,7 @@ namespace bb::gui {
 			}
 		}
 
-		void start_scroll_drag(int handle, int grab)
+		static void start_scroll_drag(int handle, int grab)
 		{
 			drag.kind   = D_SCROLL;
 			drag.handle = handle;
@@ -1080,7 +1080,7 @@ namespace bb::gui {
 		}
 
 		// A press on the scroll bar of a list, text area or tree view.
-		void bar_press(int handle, gadget& g, int ax, int ay, int x, int y)
+		static void bar_press(int handle, gadget& g, int ax, int ay, int x, int y)
 		{
 			int sx, sy, sw, sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
@@ -1109,7 +1109,7 @@ namespace bb::gui {
 			(void)x;
 		}
 
-		bool on_hbar(gadget const& g, int lx, int ly)
+		static bool on_hbar(gadget const& g, int lx, int ly)
 		{
 			int hx, hy, hw, hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
@@ -1117,7 +1117,7 @@ namespace bb::gui {
 		}
 
 		// A press on the bar along the bottom of a text area: arrows go four characters, the track a page.
-		void hbar_press(int handle, gadget& g, int ax, int x)
+		static void hbar_press(int handle, gadget& g, int ax, int x)
 		{
 			int hx, hy, hw, hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
@@ -1149,7 +1149,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		bool on_bar(gadget const& g, int lx, int ly)
+		static bool on_bar(gadget const& g, int lx, int ly)
 		{
 			int sx, sy, sw, sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
@@ -1157,7 +1157,7 @@ namespace bb::gui {
 			return shown_bar && inside(lx, ly, sx, sy, sw, sh);
 		}
 
-		void press_gadget(int handle, gadget& g, int x, int y, int ax, int ay)
+		static void press_gadget(int handle, gadget& g, int x, int y, int ax, int ay)
 		{
 			int lx = x - ax, ly = y - ay;
 			if (!g.enabled) {
@@ -1285,7 +1285,7 @@ namespace bb::gui {
 			}
 		}
 
-		void on_down(int x, int y, int button)
+		static void on_down(int x, int y, int button)
 		{
 			mouse = { x, y };
 			swallow = false;
@@ -1402,7 +1402,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void on_up(int x, int y, int button)
+		static void on_up(int x, int y, int button)
 		{
 			mouse = { x, y };
 			if (swallow) {
@@ -1459,7 +1459,7 @@ namespace bb::gui {
 			dirty();
 		}
 
-		void on_wheel(int amount)
+		static void on_wheel(int amount)
 		{
 			gadget* g = gadget_of(ui.combo ? ui.combo : ui.hover);
 			if (!g) {
@@ -1481,7 +1481,7 @@ namespace bb::gui {
 			}
 		}
 
-		bool on_key(SDL_Scancode key, SDL_Keymod mods)
+		static bool on_key(SDL_Scancode key, SDL_Keymod mods)
 		{
 			if (ui.menu_window) {
 				if (key == SDL_SCANCODE_ESCAPE) {
@@ -1548,7 +1548,7 @@ namespace bb::gui {
 			return false;
 		}
 
-		bool on_text(const char* text)
+		static bool on_text(const char* text)
 		{
 			gadget* f = gadget_of(ui.focus);
 			if (!f || !f->enabled || ((f->kind != K_TEXTFIELD) && (f->kind != K_TEXTAREA)) || ui.menu_window) {
@@ -1583,7 +1583,7 @@ namespace bb::gui {
 			}
 			return true;
 		}
-	} // namespace
+} // namespace input
 
 	void text_changed(int handle, int key)
 	{
@@ -1617,31 +1617,31 @@ namespace bb::gui {
 		case SDL_EVENT_MOUSE_MOTION: {
 			int x, y;
 			at(e.motion.x, e.motion.y, &x, &y);
-			on_motion(x, y);
+			input::on_motion(x, y);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_DOWN: {
 			int x, y;
 			at(e.button.x, e.button.y, &x, &y);
 			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
-			on_motion(x, y);
-			on_down(x, y, button);
+			input::on_motion(x, y);
+			input::on_down(x, y, button);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_UP: {
 			int x, y;
 			at(e.button.x, e.button.y, &x, &y);
 			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
-			on_up(x, y, button);
+			input::on_up(x, y, button);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_WHEEL:
-			on_wheel(int(e.wheel.y));
+			input::on_wheel(int(e.wheel.y));
 			return false;
 		case SDL_EVENT_KEY_DOWN:
-			return on_key(e.key.scancode, SDL_GetModState());
+			return input::on_key(e.key.scancode, SDL_GetModState());
 		case SDL_EVENT_TEXT_INPUT:
-			return on_text(e.text.text);
+			return input::on_text(e.text.text);
 		default:
 			return false;
 		}
