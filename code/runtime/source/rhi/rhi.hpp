@@ -745,7 +745,7 @@ namespace bb::rhi {
 	/** Whether images get their memory from an allocator that can pack them (see defragment_memory). */
 	bool can_defragment();
 	/** Whether vertex and index buffers that change while the program runs are better in video memory (memory::device), filled by copies
-	    from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see graphics/scene3d.cpp (mesh_target). */
+	    from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see scene/render/surface_gpu.cpp (mesh_target). */
 	bool mesh_staging();
 	/** Packs the memory of images. For every allocation that should move, move(allocation, destination) is asked to make the image again at the destination (gfx::move_image); it answers false to leave that one where it is.
 	    False if nothing was started. The caller has waited for the GPU. */
