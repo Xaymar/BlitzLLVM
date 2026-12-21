@@ -30,7 +30,7 @@ using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace {
+namespace x {
 	////////////////////////////////////////////////////////////////////////////
 	// Compressed files: raw deflate in blocks, where a block can refer to what the blocks before it gave.
 	////////////////////////////////////////////////////////////////////////////
@@ -73,13 +73,13 @@ namespace {
 		}
 	};
 
-	const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-	const uint16_t length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-	const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-	const uint16_t dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+	static const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
+	static const uint16_t length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+	static const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
+	static const uint16_t dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
 
 	// False if the lengths give more codes than there can be.
-	bool build_huffman(huffman& h, const uint16_t* length, int n)
+	static bool build_huffman(huffman& h, const uint16_t* length, int n)
 	{
 		memset(h.count, 0, sizeof(h.count));
 		for (int s = 0; s < n; s++) {
@@ -106,7 +106,7 @@ namespace {
 		return true;
 	}
 
-	int decode(inflater& z, huffman const& h)
+	static int decode(inflater& z, huffman const& h)
 	{
 		int code = 0, first = 0, index = 0;
 		for (int len = 1; len < 16; len++) {
@@ -128,9 +128,9 @@ namespace {
 
 	// What a compressed file may give: a few bytes can say that a thousand times as much is to be repeated, which is how a file that is a
 	// few hundred KiB takes all of the memory. Models are far from this size.
-	constexpr size_t max_inflated = size_t(256) * 1024 * 1024;
+	static constexpr size_t max_inflated = size_t(256) * 1024 * 1024;
 
-	bool inflate_codes(inflater& z, huffman const& lengths, huffman const& distances)
+	static bool inflate_codes(inflater& z, huffman const& lengths, huffman const& distances)
 	{
 		for (;;) {
 			int symbol = decode(z, lengths);
@@ -167,7 +167,7 @@ namespace {
 	}
 
 	// Inflates a stream of deflate blocks, adding to what is in out. Gives how many bytes of the source it used, or -1.
-	long inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out)
+	static long inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out)
 	{
 		inflater z;
 		z.source = source;
@@ -277,7 +277,7 @@ namespace {
 	// The MSZip blocks of a compressed file, which come after the 16 bytes of the header: the size of all of it, and then for each
 	// block its size (or two), the letters CK and the deflate data. The sizes are not trusted: where the data of a block ends is
 	// where its deflate stream ends.
-	bool decompress(const uint8_t* data, size_t size, buffer<uint8_t>& out)
+	static bool decompress(const uint8_t* data, size_t size, buffer<uint8_t>& out)
 	{
 		size_t start = 0;
 		for (size_t p = 18; (p <= 26) && (p + 2 <= size); p += 2) {
@@ -580,7 +580,7 @@ namespace {
 	};
 
 	// DirectX does not care about the case of names: a file with TextureFileName is a TextureFilename.
-	bool same_name(const char* a, const char* b)
+	static bool same_name(const char* a, const char* b)
 	{
 		for (; *a && *b; a++, b++) {
 			if (tolower(static_cast<unsigned char>(*a)) != tolower(static_cast<unsigned char>(*b))) {
@@ -590,11 +590,11 @@ namespace {
 		return *a == *b;
 	}
 
-	bool is_punct(token const& t, char c) { return (t.type == t_punct) && (t.punct == c); }
+	static bool is_punct(token const& t, char c) { return (t.type == t_punct) && (t.punct == c); }
 
-	bool same(token const& t, const char* s) { return (strlen(s) == t.length) && !memcmp(t.text, s, t.length); }
+	static bool same(token const& t, const char* s) { return (strlen(s) == t.length) && !memcmp(t.text, s, t.length); }
 
-	char* copy_token(token const& t)
+	static char* copy_token(token const& t)
 	{
 		uint32_t length = t.text ? t.length : 0; // The numbers of a binary file have no text.
 		char*    out    = static_cast<char*>(malloc(length + 1));
@@ -643,7 +643,7 @@ namespace {
 		buffer<object*>  children;
 	};
 
-	void release_object(object* o)
+	static void release_object(object* o)
 	{
 		free(o->type);
 		free(o->name);
@@ -659,7 +659,7 @@ namespace {
 		delete o;
 	}
 
-	const char* const standard_templates =
+	static const char* const standard_templates =
 		"template Header { WORD major; WORD minor; DWORD flags; }\n"
 		"template Vector { FLOAT x; FLOAT y; FLOAT z; }\n"
 		"template Coords2d { FLOAT u; FLOAT v; }\n"
@@ -1003,9 +1003,9 @@ namespace {
 	////////////////////////////////////////////////////////////////////////////
 	// Building the model
 	////////////////////////////////////////////////////////////////////////////
-	const float epsilon = 0.000001f;
+	static const float epsilon = 0.000001f;
 
-	void normalize3(vector3& v)
+	static void normalize3(vector3& v)
 	{
 		float l = length(v);
 		if (l > 0) {
@@ -1016,13 +1016,13 @@ namespace {
 	}
 
 	// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
-	matrix3x3 cofactor3(matrix3x3 const& a)
+	static matrix3x3 cofactor3(matrix3x3 const& a)
 	{
 		vector3   x = cross(a.column(1), a.column(2)), y = cross(a.column(2), a.column(0)), z = cross(a.column(0), a.column(1));
 		return { x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2] };
 	}
 
-	bool inverse3(matrix3x3 const& a, matrix3x3& out)
+	static bool inverse3(matrix3x3 const& a, matrix3x3& out)
 	{
 		matrix3x3 c   = cofactor3(a);
 		float     det = dot(a.column(0), c.column(0));
@@ -1037,7 +1037,7 @@ namespace {
 		return true;
 	}
 
-	char* copy_string(const char* s)
+	static char* copy_string(const char* s)
 	{
 		if (!s) {
 			return nullptr;
@@ -1490,7 +1490,7 @@ namespace {
 	};
 
 	// Every named object, also the ones below another, for references.
-	void collect(object* o, buffer<object*>& named)
+	static void collect(object* o, buffer<object*>& named)
 	{
 		if (!o->reference && o->name) {
 			named.push(o);
@@ -1499,7 +1499,7 @@ namespace {
 			collect(o->children[i], named);
 		}
 	}
-} // namespace
+} // namespace x
 
 bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 {
@@ -1524,7 +1524,7 @@ bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 	const uint8_t*  body      = data + 16;
 	size_t          body_size = size - 16;
 	if (compressed) {
-		if (!decompress(data, size, inflated)) {
+		if (!x::decompress(data, size, inflated)) {
 			inflated.release();
 			return false;
 		}
@@ -1536,7 +1536,7 @@ bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 		}
 	}
 
-	parser p;
+	x::parser p;
 	p.lex.d          = body;
 	p.lex.n          = body_size;
 	p.lex.p          = 0;
@@ -1545,14 +1545,14 @@ bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 
 	// The templates that Direct3D knows come first, so that the ones in the file replace them.
 	{
-		parser     builtin;
-		const char* text = standard_templates;
+		x::parser     builtin;
+		const char* text = x::standard_templates;
 		builtin.lex.d          = reinterpret_cast<const uint8_t*>(text);
 		builtin.lex.n          = strlen(text);
 		builtin.lex.p          = 0;
 		builtin.lex.binary     = false;
 		builtin.lex.float_bits = 32;
-		for (token t = builtin.lex.next(); t.type == t_name; t = builtin.lex.next()) {
+		for (x::token t = builtin.lex.next(); t.type == x::t_name; t = builtin.lex.next()) {
 			builtin.read_template();
 		}
 		for (uint32_t i = 0; i < builtin.templates.size; i++) {
@@ -1571,25 +1571,25 @@ bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
 		return false;
 	}
 
-	buffer<object*> named;
+	buffer<x::object*> named;
 	for (uint32_t i = 0; i < p.roots.size; i++) {
 		collect(p.roots[i], named);
 	}
 
-	builder b(m);
+	x::builder b(m);
 	b.set_matrix(matrix);
 	b.add_node(-1, nullptr); // What everything hangs from; its meshes are the ones outside of any frame.
 	for (uint32_t i = 0; i < p.roots.size; i++) {
-		object& root = *p.roots[i];
-		if (same_name(root.type, "Mesh")) {
+		x::object& root = *p.roots[i];
+		if (x::same_name(root.type, "Mesh")) {
 			b.read_mesh(root, *m.nodes[0], named);
-		} else if (same_name(root.type, "Frame")) {
+		} else if (x::same_name(root.type, "Frame")) {
 			b.read_frame(root, 0, named);
 		}
 	}
 	for (uint32_t i = 0; i < p.roots.size; i++) {
-		object& root = *p.roots[i];
-		if (same_name(root.type, "AnimationSet")) {
+		x::object& root = *p.roots[i];
+		if (x::same_name(root.type, "AnimationSet")) {
 			b.read_animation_set(root);
 		}
 	}

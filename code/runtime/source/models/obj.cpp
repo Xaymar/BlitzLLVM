@@ -41,9 +41,9 @@ using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace {
+namespace obj {
 	// The most corners of one face (more is no face any tool writes, and would only make the triangulation slow).
-	constexpr size_t max_face_corners = 4096;
+	static constexpr size_t max_face_corners = 4096;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Text
@@ -164,7 +164,7 @@ namespace {
 	};
 
 	// Whether two names are the same, ignoring the case of ASCII letters (commands are written in any case).
-	bool same_word(const std::string& a, const char* b)
+	static bool same_word(const std::string& a, const char* b)
 	{
 		size_t length = strlen(b);
 		if (a.size() != length) {
@@ -181,7 +181,7 @@ namespace {
 		return true;
 	}
 
-	char* duplicate(const std::string& s)
+	static char* duplicate(const std::string& s)
 	{
 		char* out = static_cast<char*>(bb_malloc(s.size() + 1));
 		memcpy(out, s.data(), s.size());
@@ -190,7 +190,7 @@ namespace {
 	}
 
 	// The folder part of a name, with its last slash ("" if it has none).
-	std::string folder_of(const std::string& name)
+	static std::string folder_of(const std::string& name)
 	{
 		size_t slash = name.find_last_of("/\\");
 		return slash == std::string::npos ? std::string() : name.substr(0, slash + 1);
@@ -223,7 +223,7 @@ namespace {
 
 	// A picture of a material: options first ("-clamp on", "-o u v", "-s u v" and others that are skipped), then the name, which can have
 	// spaces in it. The name is made relative to the folder of the model.
-	map_info read_map(line_reader& line, const std::string& folder)
+	static map_info read_map(line_reader& line, const std::string& folder)
 	{
 		map_info out;
 		while (true) {
@@ -277,7 +277,7 @@ namespace {
 		return out;
 	}
 
-	void read_mtl(const char* text, size_t size, const std::string& folder, std::unordered_map<std::string, material_info>& materials)
+	static void read_mtl(const char* text, size_t size, const std::string& folder, std::unordered_map<std::string, material_info>& materials)
 	{
 		text_lines     lines   = { text, text + size, {} };
 		line_reader    line    = { nullptr, nullptr };
@@ -358,7 +358,7 @@ namespace {
 	};
 
 	// Mixes the numbers well (they are small and close together, which a plain hash of MSVC puts into few buckets).
-	inline uint64_t mix(uint64_t x)
+	static inline uint64_t mix(uint64_t x)
 	{
 		x ^= x >> 30;
 		x *= 0xbf58476d1ce4e5b9ull;
@@ -959,11 +959,11 @@ namespace {
 			return any;
 		}
 	};
-} // namespace
+} // namespace obj
 
 bool read_obj(const char* path, const uint8_t* data, size_t size, model& m)
 {
-	builder b(path, m);
+	obj::builder b(path, m);
 	if (!b.read(reinterpret_cast<const char*>(data), size)) {
 		return false;
 	}

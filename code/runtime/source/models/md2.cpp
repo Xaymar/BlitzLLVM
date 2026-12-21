@@ -379,7 +379,7 @@ namespace bb {
 using namespace bb;
 using blitzllvm::vector3;
 
-namespace {
+namespace bb::models::md2 {
 #pragma pack(push, 1)
 	struct header {
 		int magic, version, skin_width, skin_height, frame_size, skins, vertices, texture_coordinates, triangles, commands, frames;
@@ -401,7 +401,7 @@ namespace {
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
-	bool read_at(bb_mapped_file_scope const& f, long offset, void* into, size_t size)
+	static bool read_at(bb_mapped_file_scope const& f, long offset, void* into, size_t size)
 	{
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
 			return false;
@@ -411,9 +411,9 @@ namespace {
 	}
 
 	// How much memory the positions and normals of the frames of a model can take.
-	constexpr uint64_t max_data_bytes = uint64_t(256) << 20;
+	static constexpr uint64_t max_data_bytes = uint64_t(256) << 20;
 
-	md2_data* read_md2(const char* path)
+	static md2_data* read_md2(const char* path)
 	{
 		bb_mapped_file_scope f;
 		if (!f.open(bb_native_path(path))) {
@@ -554,7 +554,7 @@ namespace {
 		return d;
 	}
 
-	md2_state& need_md2(int32_t handle, const char* what)
+	static md2_state& need_md2(int32_t handle, const char* what)
 	{
 		entity* e = get_entity(handle);
 		if (!e || !e->md2) {
@@ -564,7 +564,8 @@ namespace {
 		}
 		return *e->md2;
 	}
-} // namespace
+} // namespace bb::models::md2
+using namespace bb::models::md2;
 
 extern "C" {
 // A model from a file, standing in its first frame. 0 if the file is not one.
