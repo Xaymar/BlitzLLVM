@@ -26,22 +26,22 @@ using namespace bb;
 using namespace bb::anim;
 using namespace bb::models;
 
-namespace {
+namespace bb::models::load {
 
 	// The matrix of LoaderMatrix for .x files, which loader threads read.
-	std::mutex x_matrix_lock;
-	matrix3x3  x_matrix;
-	bool       x_matrix_set = false;
+	static std::mutex x_matrix_lock;
+	static matrix3x3  x_matrix;
+	static bool       x_matrix_set = false;
 
 	// The bytes of a file, mapped where it can be (see core/mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
 	// such file.
-	bool read_file_bytes(const char* path, bb_mapped_file& file)
+	static bool read_file_bytes(const char* path, bb_mapped_file& file)
 	{
 		return bb_map_file(bb_native_path(path), &file) != 0;
 	}
 
 	// A .glb file starts with "glTF", a .gltf file is JSON: the first thing in it that is no white space (or byte order mark) is a brace.
-	bool looks_like_gltf(const uint8_t* data, size_t got)
+	static bool looks_like_gltf(const uint8_t* data, size_t got)
 	{
 		if ((got > 20) && !memcmp(data, "glTF", 4)) {
 			return true;
@@ -61,7 +61,7 @@ namespace {
 		bool threaded; // Parsed on a loader thread: it needs nothing from the program's thread.
 	};
 
-	const model_format model_formats[] = {
+	static const model_format model_formats[] = {
 		{ [](const char*, const uint8_t* data, size_t size) { return (size > 12) && !memcmp(data, "BB3D", 4); },
 		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_b3d(data, size, m); }, true },
 		{ [](const char*, const uint8_t* data, size_t size) { return (size > 6) && (data[0] == 0x4D) && (data[1] == 0x4D); },
@@ -85,7 +85,7 @@ namespace {
 	};
 
 	// The format of the bytes of a model, or null if none of them recognizes the bytes.
-	const model_format* model_format_of(const char* path, const uint8_t* data, size_t got)
+	static const model_format* model_format_of(const char* path, const uint8_t* data, size_t got)
 	{
 		for (const model_format& format : model_formats) {
 			if (format.recognize(path, data, got)) {
@@ -97,14 +97,14 @@ namespace {
 
 	// Whether the bytes start like a model that is parsed on another thread. Anything else (what is no model at all) is handled before
 	// LoadMesh returns.
-	bool model_recognized(const char* path, const uint8_t* data, size_t got)
+	static bool model_recognized(const char* path, const uint8_t* data, size_t got)
 	{
 		const model_format* format = model_format_of(path, data, got);
 		return format && format->threaded;
 	}
 
 	// Parses the bytes of a model. Only reads its input and fills m, so it can run on a loader thread.
-	bool parse_model(const char* path, const uint8_t* data, size_t got, model& m)
+	static bool parse_model(const char* path, const uint8_t* data, size_t got, model& m)
 	{
 		const model_format* format = model_format_of(path, data, got);
 		bool                ok     = format && format->read(path, data, got, m);
@@ -122,7 +122,7 @@ namespace {
 		return ok;
 	}
 
-	bool read_model(const char* path, model& m)
+	static bool read_model(const char* path, model& m)
 	{
 		bb_mapped_file_scope file;
 		if (!read_file_bytes(path, file.file)) {
@@ -130,7 +130,8 @@ namespace {
 		}
 		return parse_model(path, file.data(), file.size(), m);
 	}
-} // namespace
+} // namespace bb::models::load
+using namespace bb::models::load;
 
 // A model that is parsed on a loader thread: the entity exists, with nothing in it, until the first time something asks for it.
 struct bb::model_load {
@@ -161,10 +162,10 @@ struct bb::model_load {
 	buffer<int> textures; // What the model loaded, for EntityReady.
 };
 
-namespace {
-	buffer<int> waiting_models; // Handles of entities that are still being parsed.
+namespace bb::models::load {
+	static buffer<int> waiting_models; // Handles of entities that are still being parsed.
 
-	void forget_waiting(int handle)
+	static void forget_waiting(int handle)
 	{
 		for (uint32_t i = 0; i < waiting_models.size; i++) {
 			if (waiting_models[i] == handle) {
@@ -175,7 +176,7 @@ namespace {
 		}
 	}
 
-	void collect_textures(model_load& l, model& m)
+	static void collect_textures(model_load& l, model& m)
 	{
 		for (uint32_t i = 0; i < m.textures.size; i++) {
 			if (m.textures[i].handle > 0) {
@@ -184,7 +185,7 @@ namespace {
 		}
 	}
 
-	int load_model(const char* file, int parent, bool anim, const char* what)
+	static int load_model(const char* file, int parent, bool anim, const char* what)
 	{
 		// A model loaded on a loader thread is read into memory now, so that the program may change or delete the file right after.
 		bb_mapped_file bytes = {};
@@ -229,7 +230,7 @@ namespace {
 		gfx::async_submit(job);
 		return handle;
 	}
-} // namespace
+} // namespace bb::models::load
 
 // Waits for the parsing of a model and builds it into the entity that stands in for it.
 void bb::resolve_model(int handle, entity& e)
