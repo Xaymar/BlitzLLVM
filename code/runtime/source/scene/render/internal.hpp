@@ -252,4 +252,18 @@ namespace bb::gfx {
 	// Places per unit of distance between the nearest and the farthest see-through entity, so that a fragment can move from the place of its entity.
 	extern float blended_scale;
 	void draw_entity(draw_item const& item, int pass, bool depth_test);
+
+	// What the camera commands (scene/camera.cpp) read of the renderer (scene/render/render_world.cpp).
+	/** The camera entity of the handle; a runtime error naming the command (what) if it is not a camera. */
+	bb::entity* need_camera(int32_t handle, const char* what);
+	/** The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. Textures that were freed are forgotten. */
+	int camera_target(bb::entity& cam);
+	/** The size of what a camera draws to: its own buffer, the current one, or the size of Graphics. */
+	void camera_target_size(bb::entity& cam, int& w, int& h);
+	/** The part of a buffer of the given size that the camera draws to. Returns false if there is none. */
+	bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
+	/** Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix. */
+	void camera_view(int handle, bb::entity const& cam, matrix4x4& world, matrix4x4& view);
+	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
+	void projection(matrix4x4& p, bb::entity const& cam, float width, float height);
 } // namespace bb::gfx
