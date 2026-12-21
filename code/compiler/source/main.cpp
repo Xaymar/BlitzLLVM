@@ -33,15 +33,10 @@
 #include "warnings.hpp"
 #include "runtime_cache.hpp"
 #include "windows_resource.hpp"
+#include "installation.hpp"
 
 #if defined(_WIN32)
 #include <windows.h>
-#elif defined(__APPLE__)
-#include <mach-o/dyld.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -322,25 +317,6 @@ namespace blitz::blitzcc {
 			return "x86";
 		}
 		return name;
-	}
-
-	static std::filesystem::path executable_path()
-	{
-#if defined(_WIN32)
-		wchar_t buffer[32768];
-		DWORD   length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
-		return std::filesystem::path(std::wstring(buffer, length));
-#elif defined(__APPLE__)
-		char     buffer[4096];
-		uint32_t size = sizeof(buffer);
-		if (_NSGetExecutablePath(buffer, &size) == 0) {
-			return std::filesystem::weakly_canonical(buffer);
-		}
-		return {};
-#else
-		std::error_code ec;
-		return std::filesystem::read_symlink("/proc/self/exe", ec);
-#endif
 	}
 
 	// A new folder for the files of one build, that nobody else has made or can write to. The name can't be guessed from the files
@@ -834,23 +810,6 @@ namespace blitz::blitzcc {
 	// The 'userlibs' directory: --userlibs-dir, else the environment variable BLITZLLVM_USERLIBS, else the one of the installation, which
 	// is <prefix>/userlibs (portable layout, with the compiler in <prefix>/bin), next to the compiler (<prefix>/userlibs for a flat zip) or
 	// <prefix>/share/blitzllvm/userlibs for packages.
-	static std::filesystem::path find_userlibs(options const& opt)
-	{
-		if (!opt.userlibs_dir.empty()) {
-			return opt.userlibs_dir;
-		}
-		if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
-			return env;
-		}
-		auto bin_dir = executable_path().parent_path();
-		for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
-			if (std::filesystem::is_directory(candidate)) {
-				return std::filesystem::weakly_canonical(candidate);
-			}
-		}
-		return {};
-	}
-
 } // namespace blitz::blitzcc
 using namespace blitz::blitzcc;
 
@@ -877,7 +836,7 @@ static int compiler_main(int argc, char** argv)
 			return 0;
 		}
 		if (opt.dump_keys) {
-			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), find_userlibs(opt));
+			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), blitz::tools::find_userlibs(opt.userlibs_dir));
 		}
 		if (opt.version) {
 			std::cout << "Compiler version:" << BLITZLLVM_VERSION << "\n"
@@ -1008,7 +967,7 @@ static int compiler_main(int argc, char** argv)
 			parser.include_dirs = opt.include_dirs;
 			parser.typed_handles = opt.typed_handles;
 			parser.lock_blocks   = opt.lock_blocks;
-			if (auto installed = blitz::parser::installed_include_dir(executable_path().parent_path()); !installed.empty()) {
+			if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
 				parser.include_dirs.push_back(installed);
 			}
 			auto            program = parser.parse(opt.input);
@@ -1052,7 +1011,7 @@ static int compiler_main(int argc, char** argv)
 			compiler.quiet      = opt.quiet;
 			compiler.silent     = opt.very_quiet;
 			compiler.warning_options = opt.warnings;
-			auto userlibs_dir = find_userlibs(opt);
+			auto userlibs_dir = blitz::tools::find_userlibs(opt.userlibs_dir);
 			compiler.userlibs = blitz::keywords::load_userlibs(userlibs_dir);
 			// Where the program looks for the libraries when it runs: here, next to itself, next to the source, and then the system.
 			compiler.userlibs_dir = userlibs_dir.empty() ? std::string() : std::filesystem::absolute(userlibs_dir).generic_string();
@@ -1153,7 +1112,7 @@ static int compiler_main(int argc, char** argv)
 		// Everything in the runtime directory is part of the runtime, and gets linked in. It is <prefix>/lib/blitzllvm/runtime when the
 		// compiler is <prefix>/bin/blitzcc (zips and packages), and 'runtime' next to the compiler in the build directory.
 		auto runtime_dir = opt.runtime_dir;
-		std::vector<std::filesystem::path> runtime_candidates{ executable_path().parent_path() / ".." / "lib" / "blitzllvm" / "runtime", executable_path().parent_path() / ".." / ".." / "lib" / "blitzllvm" / "runtime", executable_path().parent_path() / "runtime" };
+		std::vector<std::filesystem::path> runtime_candidates{ blitz::tools::executable_path().parent_path() / ".." / "lib" / "blitzllvm" / "runtime", blitz::tools::executable_path().parent_path() / ".." / ".." / "lib" / "blitzllvm" / "runtime", blitz::tools::executable_path().parent_path() / "runtime" };
 		if (runtime_dir.empty()) {
 			runtime_dir = runtime_candidates.front();
 			for (auto const& candidate : runtime_candidates) {

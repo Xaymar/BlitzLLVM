@@ -13,50 +13,12 @@
 #include "parser.hpp"
 #include "rules.hpp"
 #include "warnings.hpp"
-
-#if defined(_WIN32)
-#include <windows.h>
-#elif defined(__APPLE__)
-#include <mach-o/dyld.h>
-#endif
+#include "installation.hpp"
 
 namespace blitz::tidy::program {
 	namespace tidy = blitz::tidy;
 
-	static std::filesystem::path executable_path()
-	{
-#if defined(_WIN32)
-		wchar_t buffer[32768];
-		DWORD   length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
-		return std::filesystem::path(std::wstring(buffer, length));
-#elif defined(__APPLE__)
-		char     buffer[4096];
-		uint32_t size = sizeof(buffer);
-		if (_NSGetExecutablePath(buffer, &size) == 0) {
-			return std::filesystem::weakly_canonical(buffer);
-		}
-		return {};
-#else
-		std::error_code ec;
-		return std::filesystem::read_symlink("/proc/self/exe", ec);
-#endif
-	}
-
 	// The same userlibs as blitzcc: $BLITZLLVM_USERLIBS, else the one of the installation next to the executable.
-	static std::filesystem::path find_userlibs()
-	{
-		if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
-			return env;
-		}
-		auto bin_dir = executable_path().parent_path();
-		for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
-			if (std::filesystem::is_directory(candidate)) {
-				return std::filesystem::weakly_canonical(candidate);
-			}
-		}
-		return {};
-	}
-
 	static void list_rules()
 	{
 		std::cout << "Rules (the name of each is also the name of the warning of blitzcc that it is built on):\n\n";
@@ -104,11 +66,11 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		// The compiler needs a place for the file, which stdin does not have: pretend it is in the current directory.
 		cfg.file = (name == "<stdin>") ? std::filesystem::current_path() / "stdin.bb" : std::filesystem::path(name);
 		if (cfg.userlibs_dir.empty()) {
-			cfg.userlibs_dir = find_userlibs();
+			cfg.userlibs_dir = blitz::tools::find_userlibs();
 		}
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
 		if (blitz::parser::default_include_dirs.empty()) {
-			if (auto installed = blitz::parser::installed_include_dir(executable_path().parent_path()); !installed.empty()) {
+			if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
 				blitz::parser::default_include_dirs.push_back(installed);
 			}
 		}
