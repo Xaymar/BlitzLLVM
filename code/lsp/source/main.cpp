@@ -7,17 +7,14 @@
 #include <cstring>
 #include <iostream>
 #include "parser.hpp"
+#include "installation.hpp"
 #include "server.hpp"
 #include "stack.hpp"
 #if defined(_WIN32)
 #include <fcntl.h>
 #include <io.h>
-#include <windows.h>
 #else
 #include <unistd.h>
-#if defined(__APPLE__)
-#include <mach-o/dyld.h>
-#endif
 #endif
 
 namespace blitz::lsp::program {
@@ -31,28 +28,11 @@ namespace blitz::lsp::program {
 		std::fflush(stderr);
 	}
 
-	static std::filesystem::path executable_path()
-	{
-#if defined(_WIN32)
-		wchar_t buffer[32768];
-		DWORD   length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
-		return std::filesystem::path(std::wstring(buffer, length));
-#elif defined(__APPLE__)
-		char     buffer[4096];
-		uint32_t size = sizeof(buffer);
-		if (_NSGetExecutablePath(buffer, &size) == 0) return std::filesystem::weakly_canonical(buffer);
-		return {};
-#else
-		std::error_code ec;
-		return std::filesystem::read_symlink("/proc/self/exe", ec);
-#endif
-	}
-
 	// A file of the installation: next to the executable, or in share/blitzllvm of the prefix.
 	static std::filesystem::path find_data(const char* env, const char* name, bool directory)
 	{
 		if (const char* value = std::getenv(env); value && *value) return value;
-		auto bin = executable_path().parent_path();
+		auto bin = blitz::tools::executable_path().parent_path();
 		for (auto const& candidate : { bin / name, bin / ".." / name, bin / ".." / "share" / "blitzllvm" / name }) {
 			std::error_code ec;
 			if (directory ? std::filesystem::is_directory(candidate, ec) : std::filesystem::is_regular_file(candidate, ec)) {
@@ -163,7 +143,7 @@ namespace blitz::lsp::program {
 			find_data("BLITZLLVM_USERLIBS", "userlibs", true), find_data("BLITZLLVM_HELP", "help.json", false));
 
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
-		if (auto installed = blitz::parser::installed_include_dir(executable_path().parent_path()); !installed.empty()) {
+		if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
 			blitz::parser::default_include_dirs.push_back(installed);
 		}
 		trace("server ready");

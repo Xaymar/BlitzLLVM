@@ -16,7 +16,7 @@ add_executable(${PROJECT_NAME})
 init_project(${PROJECT_NAME})
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME blitzcc)
 target_sources(${PROJECT_NAME} PRIVATE "source/main.cpp" "source/windows_resource.hpp" "source/windows_resource.cpp" "source/runtime_cache.hpp" "source/runtime_cache.cpp")
-target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront)
+target_link_libraries(${PROJECT_NAME} PRIVATE blitzfront tools)
 # For the generated windows_icon_data.cpp in the build directory, which includes windows_resource.hpp.
 target_include_directories(${PROJECT_NAME} PRIVATE "${PROJECT_SOURCE_DIR}/source")
 

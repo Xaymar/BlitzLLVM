@@ -15,10 +15,8 @@
 #include <random>
 #include <string>
 #include <vector>
-#if defined(_WIN32)
-#include <windows.h>
-#endif
 #include "commands.hpp"
+#include "installation.hpp"
 #include "keywords.hpp"
 #include "lift.hpp"
 #include "module.hpp"
@@ -54,19 +52,6 @@ namespace blitz::recompiler::program {
 				  << "  -q               Print nothing except errors.\n"
 				  << "  -h, --help       This text.\n"
 				  << "Everything after a lone '--' is passed to blitzcc as-is (-O3, --target, ...).\n";
-	}
-
-	static fs::path executable_path()
-	{
-#if defined(_WIN32)
-		wchar_t buffer[32768];
-		DWORD   n = GetModuleFileNameW(nullptr, buffer, 32768);
-		return fs::path(std::wstring(buffer, n));
-#else
-		std::error_code ec;
-		auto            p = fs::read_symlink("/proc/self/exe", ec);
-		return ec ? fs::path() : p;
-#endif
 	}
 
 	static std::string quote(std::string const& a)
@@ -203,7 +188,7 @@ int main(int argc, char** argv)
 			if (const char* env = std::getenv("BLITZLLVM_USERLIBS"); env && *env) {
 				userlibs = env;
 			} else {
-				auto bin_dir = executable_path().parent_path();
+				auto bin_dir = blitz::tools::executable_path().parent_path();
 				for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
 					if (fs::is_directory(candidate)) {
 						userlibs = fs::weakly_canonical(candidate);
@@ -251,7 +236,7 @@ int main(int argc, char** argv)
 
 		// The back-end is blitzcc, which accepts the IR.
 		if (blitzcc.empty()) {
-			blitzcc = executable_path().parent_path() / "blitzcc";
+			blitzcc = blitz::tools::executable_path().parent_path() / "blitzcc";
 #if defined(_WIN32)
 			blitzcc.replace_extension(".exe");
 #endif
