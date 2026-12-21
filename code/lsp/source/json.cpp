@@ -118,7 +118,7 @@ namespace blitz::lsp {
 		return out;
 	}
 
-	namespace {
+	namespace json_text {
 		struct reader {
 			std::string const& s;
 			size_t             at = 0;
@@ -223,11 +223,11 @@ namespace blitz::lsp {
 				return json(number);
 			}
 		};
-	} // namespace
+} // namespace json_text
 
 	json json::parse(std::string const& text)
 	{
-		reader r{ text };
+		json_text::reader r{ text };
 		json   v = r.value();
 		r.skip();
 		if (r.at != text.size()) r.fail("trailing characters");
