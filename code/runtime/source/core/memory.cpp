@@ -69,25 +69,25 @@ void  __libc_free(void*);
 #define SYS_FREE free
 #endif
 
-namespace {
-	constexpr size_t GRANULE      = 65536;  // Windows' allocation granularity; the unit of the class table.
-	constexpr size_t TINY_SPAN    = 65536;  // Tiny blocks are cut from spans of this size ...
-	constexpr size_t SMALL_SPAN   = 262144; // ... small blocks from these (at least 8 blocks of the biggest class).
-	constexpr int    TINY_CLASSES = 24;     // Classes 0-23: 16 to 2048 bytes.
-	constexpr int    CLASSES      = 40;     // Classes 24-39: 2560 to 32768 bytes.
-	constexpr size_t MAX_SMALL    = 32768;
+namespace bb::core::memory {
+	static constexpr size_t GRANULE      = 65536;  // Windows' allocation granularity; the unit of the class table.
+	static constexpr size_t TINY_SPAN    = 65536;  // Tiny blocks are cut from spans of this size ...
+	static constexpr size_t SMALL_SPAN   = 262144; // ... small blocks from these (at least 8 blocks of the biggest class).
+	static constexpr int    TINY_CLASSES = 24;     // Classes 0-23: 16 to 2048 bytes.
+	static constexpr int    CLASSES      = 40;     // Classes 24-39: 2560 to 32768 bytes.
+	static constexpr size_t MAX_SMALL    = 32768;
 
-	constexpr uint32_t RELEASE_AFTER_MS = 1000; // A span has to be empty this long before it goes back to the system.
-	constexpr uint32_t SWEEP_MS         = 250;  // How often the tick looks (at most), and the least time between two looks at a class.
-	constexpr uint32_t SWEEP_MAX_MS     = 4000; // Classes that have nothing empty are looked at less and less often, up to this.
-	constexpr int      RESERVE_SPANS    = 1;    // Empty spans that stay per class, so that a program which frees and allocates in turns finds one.
+	static constexpr uint32_t RELEASE_AFTER_MS = 1000; // A span has to be empty this long before it goes back to the system.
+	static constexpr uint32_t SWEEP_MS         = 250;  // How often the tick looks (at most), and the least time between two looks at a class.
+	static constexpr uint32_t SWEEP_MAX_MS     = 4000; // Classes that have nothing empty are looked at less and less often, up to this.
+	static constexpr int      RESERVE_SPANS    = 1;    // Empty spans that stay per class, so that a program which frees and allocates in turns finds one.
 
 #if UINTPTR_MAX > 0xFFFFFFFFu
-	constexpr size_t REGION_TRY[] = { size_t(16) << 30, size_t(4) << 30, size_t(1) << 30, size_t(256) << 20 };
+	static constexpr size_t REGION_TRY[] = { size_t(16) << 30, size_t(4) << 30, size_t(1) << 30, size_t(256) << 20 };
 #else
-	constexpr size_t REGION_TRY[] = { size_t(192) << 20, size_t(64) << 20 };
+	static constexpr size_t REGION_TRY[] = { size_t(192) << 20, size_t(64) << 20 };
 #endif
-	constexpr size_t MAX_GRANULES = (size_t(16) << 30) / GRANULE;
+	static constexpr size_t MAX_GRANULES = (size_t(16) << 30) / GRANULE;
 
 	// Free blocks are kept as their addresses, packed in arrays, and never written to: the arrays of the threads, and batches in the
 	// pools (a segmented list). The release sweep only reads the addresses, so it does not have to visit every free block, which is a
@@ -101,52 +101,52 @@ namespace {
 	// The arrays and the batches live on pages of their own, taken from the system without its allocator: on Linux `malloc` is ours
 	// and libc's own heap is not safe to use from inside `free` while a thread ends, and on every platform taking them from the
 	// classes would make freeing allocate.
-	constexpr size_t BATCH_SLOT = 512;   // Every batch takes one slot (the biggest batch: 62 addresses).
-	constexpr size_t META_CHUNK = 65536; // Slots come in chunks of this many bytes, which stay.
+	static constexpr size_t BATCH_SLOT = 512;   // Every batch takes one slot (the biggest batch: 62 addresses).
+	static constexpr size_t META_CHUNK = 65536; // Slots come in chunks of this many bytes, which stay.
 
 	// Hot path state: written once during initialisation.
-	uintptr_t           g_base  = 0;
-	size_t              g_size  = 0;
-	std::atomic<size_t> g_used{ 0 };
-	uint8_t             g_class_of[MAX_GRANULES]; // For each 64 KiB of the region that was handed out: class + 1 in the low 6 bits, the number of 64 KiB before it in its span in the high 2 bits.
-	size_t              g_class_size[CLASSES];
-	uint32_t            g_batch[CLASSES]; // Blocks that move between a thread and the pool at once.
-	size_t              g_items_at[CLASSES];    // Where the array of free blocks of the class starts in the block of a thread.
-	size_t              g_items_bytes = 0;      // The size of that block: 3 batches of each class.
+	static uintptr_t           g_base  = 0;
+	static size_t              g_size  = 0;
+	static std::atomic<size_t> g_used{ 0 };
+	static uint8_t             g_class_of[MAX_GRANULES]; // For each 64 KiB of the region that was handed out: class + 1 in the low 6 bits, the number of 64 KiB before it in its span in the high 2 bits.
+	static size_t              g_class_size[CLASSES];
+	static uint32_t            g_batch[CLASSES]; // Blocks that move between a thread and the pool at once.
+	static size_t              g_items_at[CLASSES];    // Where the array of free blocks of the class starts in the block of a thread.
+	static size_t              g_items_bytes = 0;      // The size of that block: 3 batches of each class.
 
-	std::atomic<int> g_state{ 0 }; // 0 = not initialised, 1 = initialising, 2 = ready.
-	bool             g_debug = false; // Poison freed memory and report double frees and writes after free.
-	bool             g_stats = false; // Count live blocks.
-	bool             g_system = false; // Everything goes to the system (for tools that watch it, like valgrind).
-	bool             g_log_release = false; // Every sweep that gives spans back says so on stderr (BLITZLLVM_DEBUG_ALLOC_RELEASE).
+	static std::atomic<int> g_state{ 0 }; // 0 = not initialised, 1 = initialising, 2 = ready.
+	static bool             g_debug = false; // Poison freed memory and report double frees and writes after free.
+	static bool             g_stats = false; // Count live blocks.
+	static bool             g_system = false; // Everything goes to the system (for tools that watch it, like valgrind).
+	static bool             g_log_release = false; // Every sweep that gives spans back says so on stderr (BLITZLLVM_DEBUG_ALLOC_RELEASE).
 
-	std::atomic<size_t> g_tiny_spans{ 0 };
-	std::atomic<size_t> g_small_spans{ 0 };
-	std::atomic<size_t> g_live_blocks{ 0 };
-	std::atomic<size_t> g_live_bytes{ 0 };
-	std::atomic<size_t> g_system_blocks{ 0 };
-	std::atomic<size_t> g_released_spans{ 0 };
-	std::atomic<size_t> g_reused_spans{ 0 };
-	std::atomic<size_t> g_spare_spans{ 0 }; // Spans that were given back and wait to be used again.
+	static std::atomic<size_t> g_tiny_spans{ 0 };
+	static std::atomic<size_t> g_small_spans{ 0 };
+	static std::atomic<size_t> g_live_blocks{ 0 };
+	static std::atomic<size_t> g_live_bytes{ 0 };
+	static std::atomic<size_t> g_system_blocks{ 0 };
+	static std::atomic<size_t> g_released_spans{ 0 };
+	static std::atomic<size_t> g_reused_spans{ 0 };
+	static std::atomic<size_t> g_spare_spans{ 0 }; // Spans that were given back and wait to be used again.
 
 	// Spans that were given back: the address range stays ours, only the memory behind it went. Taken from first when a thread needs a span.
-	std::atomic<bool>      g_spare_lock{ false };
-	uint32_t*              g_spare_tiny  = nullptr; // First granule of each.
-	uint32_t*              g_spare_small = nullptr;
-	size_t                 g_spare_tiny_count  = 0;
-	size_t                 g_spare_small_count = 0;
-	std::atomic<uint32_t>  g_sweep_lock{ 0 };
-	std::atomic<uint32_t>  g_last_tick{ 0 };
-	uint32_t*              g_empty_since = nullptr; // Per first granule of a span: when a sweep first found it empty (milliseconds, 0 = not).
-	uint32_t               g_next_sweep[CLASSES]; // Per class: not looked at before this.
-	uint32_t               g_wait[CLASSES];       // Per class: how long to wait after a look that found nothing empty.
+	static std::atomic<bool>      g_spare_lock{ false };
+	static uint32_t*              g_spare_tiny  = nullptr; // First granule of each.
+	static uint32_t*              g_spare_small = nullptr;
+	static size_t                 g_spare_tiny_count  = 0;
+	static size_t                 g_spare_small_count = 0;
+	static std::atomic<uint32_t>  g_sweep_lock{ 0 };
+	static std::atomic<uint32_t>  g_last_tick{ 0 };
+	static uint32_t*              g_empty_since = nullptr; // Per first granule of a span: when a sweep first found it empty (milliseconds, 0 = not).
+	static uint32_t               g_next_sweep[CLASSES]; // Per class: not looked at before this.
+	static uint32_t               g_wait[CLASSES];       // Per class: how long to wait after a look that found nothing empty.
 
 	struct alignas(64) pool {
 		std::atomic<bool>     lock{ false };
 		std::atomic<uint32_t> count{ 0 }; // Batches in the pool, so that threads only lock it when there is something to take.
 		batch*                batches = nullptr;
 	};
-	pool g_pool[CLASSES];
+	static pool g_pool[CLASSES];
 
 	struct cache {
 		void**   items[CLASSES]; // The free blocks of the thread, in one block of pages made the first time the thread frees.
@@ -157,11 +157,11 @@ namespace {
 		void*    block;
 		bool     ended; // The block went back when the thread ended: what it frees after that goes straight to the pools.
 	};
-	thread_local cache t_cache; // Plain data: no constructor, so no check on each use.
+	static thread_local cache t_cache; // Plain data: no constructor, so no check on each use.
 
 	// Tells the core that this is a spin-wait: the other hardware thread of the core runs on in the meantime, and leaving the loop
 	// does not flush the pipeline for the store of the thread that let go.
-	inline void spin_pause()
+	static inline void spin_pause()
 	{
 #if defined(_MSC_VER) && !defined(__clang__) && (defined(_M_X64) || defined(_M_IX86))
 		_mm_pause();
@@ -172,7 +172,7 @@ namespace {
 #endif
 	}
 
-	void pool_lock(pool& p)
+	static void pool_lock(pool& p)
 	{
 		while (p.lock.exchange(true, std::memory_order_acquire)) {
 			while (p.lock.load(std::memory_order_relaxed)) {
@@ -180,19 +180,19 @@ namespace {
 			}
 		}
 	}
-	void pool_unlock(pool& p)
+	static void pool_unlock(pool& p)
 	{
 		p.lock.store(false, std::memory_order_release);
 	}
 
-	[[noreturn]] void fatal(const char* text, void* ptr)
+	[[noreturn]] static void fatal(const char* text, void* ptr)
 	{
 		fprintf(stderr, "Memory error: %s (%p).\n", text, ptr);
 		fflush(stderr);
 		abort();
 	}
 
-	void report_at_exit()
+	static void report_at_exit()
 	{
 		size_t live = g_live_blocks.load();
 		if (live) {
@@ -200,7 +200,7 @@ namespace {
 		}
 	}
 
-	void init_classes()
+	static void init_classes()
 	{
 		for (int c = 0; c < CLASSES; c++) {
 			if (c < 8) {
@@ -220,7 +220,7 @@ namespace {
 		}
 	}
 
-	void reserve_region()
+	static void reserve_region()
 	{
 		for (size_t size : REGION_TRY) {
 #if defined(_WIN32)
@@ -247,7 +247,7 @@ namespace {
 		}
 	}
 
-	void init_slow()
+	static void init_slow()
 	{
 		int expected = 0;
 		if (g_state.compare_exchange_strong(expected, 1)) {
@@ -272,14 +272,14 @@ namespace {
 		}
 	}
 
-	inline void ensure_init()
+	static inline void ensure_init()
 	{
 		if (BB_UNLIKELY(g_state.load(std::memory_order_acquire) != 2)) {
 			init_slow();
 		}
 	}
 
-	inline int log2_floor(size_t n)
+	static inline int log2_floor(size_t n)
 	{
 #if defined(_MSC_VER) && !defined(__clang__)
 		unsigned long index;
@@ -294,7 +294,7 @@ namespace {
 #endif
 	}
 
-	inline int class_of(size_t size)
+	static inline int class_of(size_t size)
 	{
 		if (size <= 128) {
 			return size ? int((size - 1) >> 4) : 0;
@@ -304,20 +304,20 @@ namespace {
 		return 8 + (lg - 7) * 4 + int((n >> (lg - 2)) & 3);
 	}
 
-	inline bool ours(const void* p)
+	static inline bool ours(const void* p)
 	{
 		return uintptr_t(p) - g_base < g_size;
 	}
 
-	inline int class_at(size_t granule)
+	static inline int class_at(size_t granule)
 	{
 		return int(g_class_of[granule] & 63) - 1;
 	}
 
 	// Poison for freed memory in debug mode.
-	constexpr unsigned char DEAD = 0xDD, FRESH = 0xCD;
+	static constexpr unsigned char DEAD = 0xDD, FRESH = 0xCD;
 
-	void spare_lock()
+	static void spare_lock()
 	{
 		while (g_spare_lock.exchange(true, std::memory_order_acquire)) {
 			while (g_spare_lock.load(std::memory_order_relaxed)) {
@@ -325,19 +325,19 @@ namespace {
 			}
 		}
 	}
-	void spare_unlock()
+	static void spare_unlock()
 	{
 		g_spare_lock.store(false, std::memory_order_release);
 	}
 
-	void mark_span(size_t first, size_t granules, int c)
+	static void mark_span(size_t first, size_t granules, int c)
 	{
 		for (size_t g = 0; g < granules; g++) {
 			g_class_of[first + g] = uint8_t((c + 1) | (g << 6));
 		}
 	}
 
-	void* take_span(int c)
+	static void* take_span(int c)
 	{
 		bool   tiny  = c < TINY_CLASSES;
 		size_t bytes = tiny ? TINY_SPAN : SMALL_SPAN;
@@ -385,7 +385,7 @@ namespace {
 	}
 
 	// Pages from the system, without its allocator. nullptr when there is no memory.
-	void* os_alloc(size_t bytes)
+	static void* os_alloc(size_t bytes)
 	{
 #if defined(_WIN32)
 		return VirtualAlloc(nullptr, bytes, 0x3000 /*MEM_COMMIT | MEM_RESERVE*/, 4 /*PAGE_READWRITE*/);
@@ -394,7 +394,7 @@ namespace {
 		return p == MAP_FAILED ? nullptr : p;
 #endif
 	}
-	void os_free(void* p, size_t bytes)
+	static void os_free(void* p, size_t bytes)
 	{
 #if defined(_WIN32)
 		(void)bytes;
@@ -405,12 +405,12 @@ namespace {
 	}
 
 	// The slots of the batches: a list of free ones (through their first word) and a chunk that is cut from its start.
-	std::atomic<bool> g_meta_lock{ false };
-	batch*            g_meta_free = nullptr;
-	char*             g_meta_bump = nullptr;
-	char*             g_meta_end  = nullptr;
+	static std::atomic<bool> g_meta_lock{ false };
+	static batch*            g_meta_free = nullptr;
+	static char*             g_meta_bump = nullptr;
+	static char*             g_meta_end  = nullptr;
 
-	void meta_lock()
+	static void meta_lock()
 	{
 		while (g_meta_lock.exchange(true, std::memory_order_acquire)) {
 			while (g_meta_lock.load(std::memory_order_relaxed)) {
@@ -420,7 +420,7 @@ namespace {
 	}
 
 	// An empty batch (nullptr when the system has no memory).
-	batch* take_batch()
+	static batch* take_batch()
 	{
 		meta_lock();
 		batch* b = g_meta_free;
@@ -447,7 +447,7 @@ namespace {
 	}
 
 	// Gives a batch with blocks to the pool, or an empty one back to the slots.
-	void give_to_pool(int c, batch* b)
+	static void give_to_pool(int c, batch* b)
 	{
 		if (!b->count) {
 			meta_lock();
@@ -465,7 +465,7 @@ namespace {
 	}
 
 	// Moves the last n free blocks of the thread into a batch of the pool. False when there was no memory for the batch.
-	bool spill(int c, uint32_t n)
+	static bool spill(int c, uint32_t n)
 	{
 		cache& t = t_cache;
 		batch* b = take_batch();
@@ -480,7 +480,7 @@ namespace {
 	}
 
 	// Gives what the cache of a thread holds back to the pool, when the thread ends.
-	void flush_cache()
+	static void flush_cache()
 	{
 		cache& t = t_cache;
 		t.ended  = true;
@@ -503,10 +503,10 @@ namespace {
 		char touched = 0;
 		~cache_guard() { flush_cache(); }
 	};
-	thread_local cache_guard t_guard;
+	static thread_local cache_guard t_guard;
 
 	// Makes the arrays of free blocks of the thread, for every class at once. False after the thread ended or without memory.
-	bool make_block()
+	static bool make_block()
 	{
 		cache& t = t_cache;
 		if (t.ended) {
@@ -529,7 +529,7 @@ namespace {
 		return true;
 	}
 
-	void* refill(int c, bool* fresh)
+	static void* refill(int c, bool* fresh)
 	{
 		cache& t = t_cache;
 		pool&  p = g_pool[c];
@@ -574,7 +574,7 @@ namespace {
 	}
 
 	// The array of the thread is full (or not made yet): hands a batch to the pool, for the threads that allocate more than they free.
-	void free_slow(int c, void* ptr)
+	static void free_slow(int c, void* ptr)
 	{
 		cache& t = t_cache;
 		if (t.cap[c] ? spill(c, g_batch[c]) : make_block()) {
@@ -592,7 +592,7 @@ namespace {
 		}
 	}
 
-	inline void* alloc_region(size_t size, bool* fresh)
+	static inline void* alloc_region(size_t size, bool* fresh)
 	{
 		int    c = class_of(size);
 		cache&   t = t_cache;
@@ -628,7 +628,7 @@ namespace {
 		return p;
 	}
 
-	inline void free_region(void* ptr)
+	static inline void free_region(void* ptr)
 	{
 		int c = class_at((uintptr_t(ptr) - g_base) / GRANULE);
 		if (BB_UNLIKELY(g_stats)) {
@@ -662,20 +662,20 @@ namespace {
 	// span: the system's allocator only promises 16 bytes. The block is asked for with room for that and for a header right in front of
 	// what is handed out, which holds where the system's block starts and a key, which tells it from a block of the system that was not
 	// made here (the system, other libraries). Only addresses on a line can be ours, so only those are looked at.
-	constexpr size_t LINE = 64;
+	static constexpr size_t LINE = 64;
 	struct large_header {
 		size_t    size; // What was asked for, which the system can not always tell (macOS has no malloc_usable_size).
 		uintptr_t key;  // The address handed out, mixed with LARGE_KEY.
 		void*     raw;  // What the system returned.
 	};
-	constexpr uintptr_t LARGE_KEY = uintptr_t(0x9E3779B97F4A7C15ull);
+	static constexpr uintptr_t LARGE_KEY = uintptr_t(0x9E3779B97F4A7C15ull);
 
-	inline size_t large_padding(size_t alignment)
+	static inline size_t large_padding(size_t alignment)
 	{
 		return alignment + sizeof(large_header);
 	}
 
-	inline void* large_place(void* raw, size_t alignment, size_t size)
+	static inline void* large_place(void* raw, size_t alignment, size_t size)
 	{
 		uintptr_t at = (uintptr_t(raw) + sizeof(large_header) + alignment - 1) & ~uintptr_t(alignment - 1);
 		auto*     h  = reinterpret_cast<large_header*>(at) - 1;
@@ -685,7 +685,7 @@ namespace {
 		return reinterpret_cast<void*>(at);
 	}
 
-	inline large_header* large_of(const void* p)
+	static inline large_header* large_of(const void* p)
 	{
 		if (uintptr_t(p) & (LINE - 1)) {
 			return nullptr;
@@ -694,14 +694,14 @@ namespace {
 		return (h->key == (uintptr_t(p) ^ LARGE_KEY)) ? h : nullptr;
 	}
 
-	inline void large_free(large_header* h)
+	static inline void large_free(large_header* h)
 	{
 		void* raw = h->raw;
 		h->key    = 0; // A stale pointer to it is not taken for a block of ours again.
 		SYS_FREE(raw);
 	}
 
-	inline void* system_alloc(size_t size, size_t alignment = LINE, bool zero = false)
+	static inline void* system_alloc(size_t size, size_t alignment = LINE, bool zero = false)
 	{
 		size_t pad = large_padding(alignment);
 		if (size > SIZE_MAX - pad) {
@@ -717,7 +717,7 @@ namespace {
 		return large_place(raw, alignment, size);
 	}
 
-	uint32_t now_ms()
+	static uint32_t now_ms()
 	{
 #if defined(_WIN32)
 		return uint32_t(GetTickCount64());
@@ -729,7 +729,7 @@ namespace {
 	}
 
 	// Gives the memory of a span back to the system. It reads as zero again when it is used, on every platform.
-	bool decommit(void* span, size_t bytes)
+	static bool decommit(void* span, size_t bytes)
 	{
 #if defined(_WIN32)
 		return VirtualFree(span, bytes, 0x4000 /*MEM_DECOMMIT*/) != 0;
@@ -744,7 +744,7 @@ namespace {
 #endif
 	}
 
-	bool prepare_sweeps()
+	static bool prepare_sweeps()
 	{
 		if (g_empty_since) {
 			return true;
@@ -770,7 +770,7 @@ namespace {
 
 	// Looks for spans in which every block is free (the free blocks of the pools and of the calling thread, which are all that can
 	// be seen; blocks in the lists of other threads keep their span alive) and gives the ones that stayed empty back. Returns how many.
-	size_t sweep(uint32_t now)
+	static size_t sweep(uint32_t now)
 	{
 		uint32_t expected = 0;
 		if (!g_sweep_lock.compare_exchange_strong(expected, 1) ) {
@@ -929,7 +929,8 @@ namespace {
 		}
 		return released;
 	}
-} // namespace
+} // namespace bb::core::memory
+using namespace bb::core::memory;
 
 extern "C" {
 
@@ -1149,8 +1150,8 @@ void bb_mem_tick(void)
 ////////////////////////////////////////////////////////////////////////////////
 // operator new and delete
 ////////////////////////////////////////////////////////////////////////////////
-namespace {
-	void* new_or_die(size_t size)
+namespace bb::core::memory {
+	static void* new_or_die(size_t size)
 	{
 		void* p = bb_malloc(size);
 		if (!p) {
@@ -1163,7 +1164,7 @@ namespace {
 		}
 		return p;
 	}
-	void* new_aligned_or_die(size_t size, size_t alignment)
+	static void* new_aligned_or_die(size_t size, size_t alignment)
 	{
 		void* p = bb_aligned_alloc(alignment, size);
 		if (!p) {
@@ -1176,7 +1177,7 @@ namespace {
 		}
 		return p;
 	}
-} // namespace
+} // namespace bb::core::memory
 
 #if !defined(BB_ALLOC_PASSTHROUGH)
 void* operator new(size_t size) { return new_or_die(size); }
@@ -1209,9 +1210,9 @@ void operator delete[](void* p, std::align_val_t, const std::nothrow_t&) noexcep
 #if !defined(BB_INTERPOSE_MALLOC) && !defined(BB_ALLOC_NO_SDL) && !defined(BB_ALLOC_PASSTHROUGH)
 // Everything SDL (and the libraries that use its allocation functions) allocates comes from here too. With the C functions
 // replaced this is not needed.
-namespace {
-	struct sdl_hook {
+namespace bb::core::memory {
+	static struct sdl_hook {
 		sdl_hook() { SDL_SetMemoryFunctions(bb_malloc, bb_calloc, bb_realloc, bb_free); }
 	} g_sdl_hook;
-} // namespace
+} // namespace bb::core::memory
 #endif
