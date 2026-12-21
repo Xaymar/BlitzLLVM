@@ -8,10 +8,10 @@
 #include <iterator>
 #include "tokens.hpp"
 
-namespace {
+namespace blitz::tools::keywords {
 	// Sorted by the lower case spelling. Must have every word of blitz::keywords::language() in code/compiler (the test
 	// format-keywords compares both).
-	constexpr std::string_view spellings[] = {
+	static constexpr std::string_view spellings[] = {
 		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else",
 		"ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "Float16", "Float32",
 		"Float64", "For", "Forever", "Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int",
@@ -21,7 +21,8 @@ namespace {
 		"SatULong", "SatUShort", "Select", "Sgn", "Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True",
 		"Type", "UByte", "UInt", "UInt16", "UInt32", "UInt64", "UInt8", "ULong", "Until", "UShort", "Wend", "While", "Xor",
 	};
-} // namespace
+} // namespace blitz::tools::keywords
+using namespace blitz::tools::keywords;
 
 std::string_view blitz::tools::keyword_spelling(std::string_view word)
 {
