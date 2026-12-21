@@ -8,10 +8,10 @@
 #include "config.hpp"
 #include "tokens.hpp"
 
-namespace {
+namespace blitz::format::option_table {
 	using blitz::format::options;
 
-	bool parse_bool(std::string const& value, bool& out)
+	static bool parse_bool(std::string const& value, bool& out)
 	{
 		std::string v = blitz::tools::lower(value);
 		if ((v == "true") || (v == "yes") || (v == "on") || (v == "1")) {
@@ -25,7 +25,7 @@ namespace {
 		return false;
 	}
 
-	bool parse_int(std::string const& value, int min, int max, int& out)
+	static bool parse_int(std::string const& value, int min, int max, int& out)
 	{
 		char* end = nullptr;
 		long  v   = std::strtol(value.c_str(), &end, 10);
@@ -37,7 +37,7 @@ namespace {
 	}
 
 	template<typename T>
-	bool parse_enum(std::string const& value, std::initializer_list<std::pair<const char*, T>> names, T& out)
+	static bool parse_enum(std::string const& value, std::initializer_list<std::pair<const char*, T>> names, T& out)
 	{
 		std::string v = blitz::tools::lower(value);
 		for (auto const& [name, id] : names) {
@@ -48,7 +48,8 @@ namespace {
 		}
 		return false;
 	}
-} // namespace
+} // namespace blitz::format::option_table
+using namespace blitz::format::option_table;
 
 std::vector<blitz::format::option_info> const& blitz::format::option_list()
 {
