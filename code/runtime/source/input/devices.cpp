@@ -21,8 +21,8 @@
 
 using namespace bb::gfx;
 
-namespace {
-	constexpr int max_devices = 16;
+namespace bb::input::devices {
+	static constexpr int max_devices = 16;
 
 	struct device {
 		SDL_MouseID id        = 0; // Mouse and keyboard IDs are both Uint32 in SDL.
@@ -38,22 +38,22 @@ namespace {
 		bool   implicit = false; // The only device is the one the system has when SDL can't tell.
 	};
 
-	device_list mice;
-	device_list keyboards;
+	static device_list mice;
+	static device_list keyboards;
 
 	// Which device did something last, and whether any did since it was asked for.
 	struct usage {
 		bool any  = false;
 		int  last = -1;
 	};
-	usage mouse_use, keyboard_use;
+	static usage mouse_use, keyboard_use;
 
-	const char* name_of(bool mouse, Uint32 id)
+	static const char* name_of(bool mouse, Uint32 id)
 	{
 		return mouse ? SDL_GetMouseNameForID(id) : SDL_GetKeyboardNameForID(id);
 	}
 
-	device* find(device_list& l, Uint32 id)
+	static device* find(device_list& l, Uint32 id)
 	{
 		for (int i = 0; i < l.count; i++) {
 			if (l.list[i].id == id) {
@@ -64,7 +64,7 @@ namespace {
 	}
 
 	// Says if the device is one that was not known before.
-	bool add(device_list& l, bool mouse, Uint32 id)
+	static bool add(device_list& l, bool mouse, Uint32 id)
 	{
 		if (device* d = find(l, id)) {
 			d->connected = true;
@@ -100,7 +100,7 @@ namespace {
 		return true;
 	}
 
-	void mark(device_list& l, usage& u, device* d)
+	static void mark(device_list& l, usage& u, device* d)
 	{
 		u.any  = true;
 		u.last = d ? int(d - l.list) : -1;
@@ -109,7 +109,7 @@ namespace {
 		}
 	}
 
-	void scan(device_list& l, bool mouse)
+	static void scan(device_list& l, bool mouse)
 	{
 		if (l.scanned) {
 			return;
@@ -142,7 +142,7 @@ namespace {
 	}
 
 	// The device an event came from. A device that SDL didn't announce yet is added.
-	device* from_event(device_list& l, bool mouse, Uint32 which)
+	static device* from_event(device_list& l, bool mouse, Uint32 which)
 	{
 		if (which == Uint32(SDL_TOUCH_MOUSEID) || which == Uint32(SDL_PEN_MOUSEID)) {
 			return nullptr;
@@ -158,19 +158,20 @@ namespace {
 		return find(l, which);
 	}
 
-	device* get(device_list& l, bool mouse, int32_t index)
+	static device* get(device_list& l, bool mouse, int32_t index)
 	{
 		scan(l, mouse);
 		bb_input_pump();
 		return ((index >= 0) && (index < l.count)) ? &l.list[index] : nullptr;
 	}
 
-	const char* name_copy(const device* d)
+	static const char* name_copy(const device* d)
 	{
 		const char* name = d ? d->name : "";
 		return bb_copy(name, strlen(name));
 	}
-} // namespace
+} // namespace bb::input::devices
+using namespace bb::input::devices;
 
 namespace bb::gfx {
 	void device_used(bool mouse, Uint32 which)
