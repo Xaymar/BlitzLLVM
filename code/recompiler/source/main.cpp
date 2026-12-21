@@ -27,10 +27,10 @@
 #define BLITZLLVM_VERSION "0"
 #endif
 
-namespace {
+namespace blitz::recompiler::program {
 	namespace fs = std::filesystem;
 
-	void usage(char const* self)
+	static void usage(char const* self)
 	{
 		std::cout << "blitz-recompiler V" << BLITZLLVM_VERSION << "\n"
 				  << "Usage: " << self << " [options] <program.exe|module> [-- <blitzcc options>]\n"
@@ -56,7 +56,7 @@ namespace {
 				  << "Everything after a lone '--' is passed to blitzcc as-is (-O3, --target, ...).\n";
 	}
 
-	fs::path executable_path()
+	static fs::path executable_path()
 	{
 #if defined(_WIN32)
 		wchar_t buffer[32768];
@@ -69,7 +69,7 @@ namespace {
 #endif
 	}
 
-	std::string quote(std::string const& a)
+	static std::string quote(std::string const& a)
 	{
 #if defined(_WIN32)
 		return "\"" + a + "\"";
@@ -82,7 +82,7 @@ namespace {
 #endif
 	}
 
-	std::vector<uint8_t> read_file(fs::path const& p)
+	static std::vector<uint8_t> read_file(fs::path const& p)
 	{
 		std::ifstream in(p, std::ios::binary);
 		if (!in) {
@@ -90,7 +90,8 @@ namespace {
 		}
 		return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 	}
-} // namespace
+} // namespace blitz::recompiler::program
+using namespace blitz::recompiler::program;
 
 int main(int argc, char** argv)
 {

@@ -6,101 +6,99 @@
 #include <cstdio>
 
 namespace blitz::recompiler::x86 {
-	namespace {
-		struct reader {
-			std::vector<uint8_t> const& code;
-			uint32_t                    start;
-			uint32_t                    at;
+	struct reader {
+		std::vector<uint8_t> const& code;
+		uint32_t                    start;
+		uint32_t                    at;
 
-			uint8_t u8()
-			{
-				if (at >= code.size()) {
-					throw bad_code(start, "instruction runs past the end of the code");
-				}
-				return code[at++];
-			}
-			int32_t i8() { return int8_t(u8()); }
-			int32_t i32()
-			{
-				uint32_t v = u8();
-				v |= uint32_t(u8()) << 8;
-				v |= uint32_t(u8()) << 16;
-				v |= uint32_t(u8()) << 24;
-				return int32_t(v);
-			}
-			uint16_t u16()
-			{
-				uint16_t v = u8();
-				v |= uint16_t(u8()) << 8;
-				return v;
-			}
-		};
-
-		operand reg_op(int r, int size = 4)
+		uint8_t u8()
 		{
-			operand o;
-			o.type = operand::kind::reg;
-			o.r    = r;
-			o.size = size;
-			return o;
+			if (at >= code.size()) {
+				throw bad_code(start, "instruction runs past the end of the code");
+			}
+			return code[at++];
 		}
-
-		operand imm_op(int32_t v, int pos = -1)
+		int32_t i8() { return int8_t(u8()); }
+		int32_t i32()
 		{
-			operand o;
-			o.type  = operand::kind::imm;
-			o.value = v;
-			o.pos   = pos;
-			return o;
+			uint32_t v = u8();
+			v |= uint32_t(u8()) << 8;
+			v |= uint32_t(u8()) << 16;
+			v |= uint32_t(u8()) << 24;
+			return int32_t(v);
 		}
-
-		// ModRM: returns the register field, and the r/m operand (a register or memory).
-		operand modrm(reader& r, int& regfield, int size)
+		uint16_t u16()
 		{
-			uint8_t m   = r.u8();
-			int     mod = m >> 6, rm = m & 7;
-			regfield    = (m >> 3) & 7;
-			if (mod == 3) {
-				return reg_op(rm, size);
-			}
-			operand o;
-			o.type = operand::kind::mem;
-			o.size = size;
-			if (rm == 4) {
-				uint8_t sib = r.u8();
-				o.scale     = 1 << (sib >> 6);
-				int idx     = (sib >> 3) & 7;
-				int base    = sib & 7;
-				o.index     = idx == 4 ? int(NONE) : idx;
-				if (base == 5 && mod == 0) {
-					o.base = NONE;
-					o.pos  = int(r.at);
-					o.disp = r.i32();
-					return o;
-				}
-				o.base = base;
-			} else if (rm == 5 && mod == 0) {
+			uint16_t v = u8();
+			v |= uint16_t(u8()) << 8;
+			return v;
+		}
+	};
+
+	static operand reg_op(int r, int size = 4)
+	{
+		operand o;
+		o.type = operand::kind::reg;
+		o.r    = r;
+		o.size = size;
+		return o;
+	}
+
+	static operand imm_op(int32_t v, int pos = -1)
+	{
+		operand o;
+		o.type  = operand::kind::imm;
+		o.value = v;
+		o.pos   = pos;
+		return o;
+	}
+
+	// ModRM: returns the register field, and the r/m operand (a register or memory).
+	static operand modrm(reader& r, int& regfield, int size)
+	{
+		uint8_t m   = r.u8();
+		int     mod = m >> 6, rm = m & 7;
+		regfield    = (m >> 3) & 7;
+		if (mod == 3) {
+			return reg_op(rm, size);
+		}
+		operand o;
+		o.type = operand::kind::mem;
+		o.size = size;
+		if (rm == 4) {
+			uint8_t sib = r.u8();
+			o.scale     = 1 << (sib >> 6);
+			int idx     = (sib >> 3) & 7;
+			int base    = sib & 7;
+			o.index     = idx == 4 ? int(NONE) : idx;
+			if (base == 5 && mod == 0) {
+				o.base = NONE;
 				o.pos  = int(r.at);
 				o.disp = r.i32();
 				return o;
-			} else {
-				o.base = rm;
 			}
-			if (mod == 1) {
-				o.disp = r.i8();
-			} else if (mod == 2) {
-				o.pos  = int(r.at);
-				o.disp = r.i32();
-			}
+			o.base = base;
+		} else if (rm == 5 && mod == 0) {
+			o.pos  = int(r.at);
+			o.disp = r.i32();
 			return o;
+		} else {
+			o.base = rm;
 		}
+		if (mod == 1) {
+			o.disp = r.i8();
+		} else if (mod == 2) {
+			o.pos  = int(r.at);
+			o.disp = r.i32();
+		}
+		return o;
+	}
 
-		op alu(int n)
-		{
-			static const op table[8] = { op::ADD, op::OR, op::ADC, op::SBB, op::AND, op::SUB, op::XOR, op::CMP };
-			return table[n];
-		}
-	} // namespace
+	static op alu(int n)
+	{
+		static const op table[8] = { op::ADD, op::OR, op::ADC, op::SBB, op::AND, op::SUB, op::XOR, op::CMP };
+		return table[n];
+	}
 
 	insn decode(std::vector<uint8_t> const& code, uint32_t address)
 	{

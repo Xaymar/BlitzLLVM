@@ -6,8 +6,8 @@
 #include <cctype>
 #include <cstring>
 
-namespace {
-	uint16_t u16(std::vector<uint8_t> const& d, size_t o)
+namespace blitz::recompiler::module_reading {
+	static uint16_t u16(std::vector<uint8_t> const& d, size_t o)
 	{
 		if (o + 2 > d.size()) {
 			throw blitz::recompiler::not_blitz("truncated file");
@@ -15,7 +15,7 @@ namespace {
 		return uint16_t(d[o] | (d[o + 1] << 8));
 	}
 
-	uint32_t u32(std::vector<uint8_t> const& d, size_t o)
+	static uint32_t u32(std::vector<uint8_t> const& d, size_t o)
 	{
 		if (o + 4 > d.size()) {
 			throw blitz::recompiler::not_blitz("truncated file");
@@ -23,9 +23,10 @@ namespace {
 		return uint32_t(d[o]) | (uint32_t(d[o + 1]) << 8) | (uint32_t(d[o + 2]) << 16) | (uint32_t(d[o + 3]) << 24);
 	}
 
-	constexpr uint32_t RT_RCDATA = 10;
-	constexpr uint32_t PROGRAM   = 1111;
-} // namespace
+	static constexpr uint32_t RT_RCDATA = 10;
+	static constexpr uint32_t PROGRAM   = 1111;
+} // namespace blitz::recompiler::module_reading
+using namespace blitz::recompiler::module_reading;
 
 namespace blitz::recompiler {
 
