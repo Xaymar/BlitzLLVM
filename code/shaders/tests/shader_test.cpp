@@ -43,8 +43,8 @@ extern "C" int32_t bb_is_debug(void)
 	return 0;
 }
 
-namespace {
-	int failures = 0;
+namespace bb::gfx::shader_test {
+	static int failures = 0;
 
 #define CHECK(condition, ...)                                                       \
 	do {                                                                            \
@@ -65,7 +65,7 @@ namespace {
 		const char* user = nullptr; // The code of a custom shader (LoadShader) for the 3D shaders, which shader_text::build puts in.
 	};
 	// A custom shader with both functions, so that the hooks of the 3D shaders are compiled with code in them in every variant.
-	const char* const example_user = R"bbs(
+	static const char* const example_user = R"bbs(
 // Every type of parameter, so that each backend compiles the functions of bb_param.
 BB_PARAMETERS(P)
 	P(float, height)    // A comment in the list.
@@ -109,7 +109,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 	return float4(base.xyz * wave * lit * bb_param(tint).xyz * texel.xyz + f.normal * f.specular * 0.0, base.w * f.color.w * texel.w);
 }
 )bbs";
-	const variant variants[] = {
+	static const variant variants[] = {
 		{ "draw2d.bbs", 'v', nullptr },
 		{ "draw2d.bbs", 'f', nullptr },
 		{ "fullscreen.bbs", 'v', nullptr },
@@ -175,7 +175,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 		std::string value; // The default.
 	};
 
-	std::vector<constant> constants_of(const char* file)
+	static std::vector<constant> constants_of(const char* file)
 	{
 		std::vector<constant> found;
 		std::string           text = bb::shader_text::file(file);
@@ -204,7 +204,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 		return found;
 	}
 
-	std::string label_of(variant const& v)
+	static std::string label_of(variant const& v)
 	{
 		// "fragment_3d.bbs f BB_OIT 4, BB_SLOTS 8" for "#define BB_OIT 4\n#define BB_SLOTS 8\n".
 		std::string label   = std::string(v.file) + " " + v.stage;
@@ -223,7 +223,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 
 	// The text that a backend compiles for a variant, with what the backend adds for the constants: on OpenGL a define of each value after
 	// the version line (their defaults here), on Direct3D 11 a define of each switch (all on, or all off).
-	std::string text_of(variant const& v, bb::shader_text::target to, bool switches_on = false)
+	static std::string text_of(variant const& v, bb::shader_text::target to, bool switches_on = false)
 	{
 		std::string defines = v.defines ? v.defines : "";
 		if (to == bb::shader_text::target::d3d11) {
@@ -250,12 +250,12 @@ float4 bb_user_fragment(BB_FragmentData f)
 		return text;
 	}
 
-	bs_stage stage_of(char stage)
+	static bs_stage stage_of(char stage)
 	{
 		return (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'c') ? BS_STAGE_COMPUTE : BS_STAGE_FRAGMENT);
 	}
 
-	const char* vertex_source = R"(#version 450
+	static const char* vertex_source = R"(#version 450
 layout(location = 0) in vec2 position;
 layout(location = 0) out vec4 color;
 layout(push_constant) uniform push { vec4 tint; } constants;
@@ -269,7 +269,7 @@ void main()
 	gl_Position = vec4(position, 0.0, 1.0);
 }
 )";
-	const char* fragment_source = R"(#version 450
+	static const char* fragment_source = R"(#version 450
 layout(location = 0) in vec4 color;
 layout(location = 0) out vec4 target;
 layout(set = 0, binding = 0) uniform sampler2D picture;
@@ -278,7 +278,7 @@ void main()
 	target = color * texture(picture, gl_FragCoord.xy / 64.0);
 }
 )";
-	const char* compute_source = R"(#version 450
+	static const char* compute_source = R"(#version 450
 layout(local_size_x = 64) in;
 layout(std430, set = 0, binding = 0) buffer data { float values[]; };
 void main()
@@ -286,9 +286,9 @@ void main()
 	values[gl_GlobalInvocationID.x] *= SCALE;
 }
 )";
-	const char* broken_source = "#version 450\nvoid main()\n{\n\tundefined_name = 1.0;\n}\n";
+	static const char* broken_source = "#version 450\nvoid main()\n{\n\tundefined_name = 1.0;\n}\n";
 
-	bb::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false)
+	static bb::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false)
 	{
 		bb::spirv::request what;
 		what.stage     = stage;
@@ -299,7 +299,7 @@ void main()
 		return bb::spirv::compile(what);
 	}
 
-	void check_library()
+	static void check_library()
 	{
 		std::string error;
 		CHECK(bb::spirv::available(&error), "%s", error.c_str());
@@ -363,7 +363,7 @@ void main()
 
 	// Every variant compiles for Vulkan and for OpenGL with glslang, and for Vulkan also as a device with subgroups gets it (BB_SUBGROUPS,
 	// SPIR-V 1.3, see compile_shader_source in rhi/vulkan/vulkan_device.cpp).
-	void check_runtime_sources()
+	static void check_runtime_sources()
 	{
 		for (variant const& v : variants) {
 			std::string label = label_of(v);
@@ -386,7 +386,7 @@ void main()
 		}
 	}
 
-	std::filesystem::path only_entry(std::filesystem::path const& dir)
+	static std::filesystem::path only_entry(std::filesystem::path const& dir)
 	{
 		std::filesystem::path found;
 		int                   count = 0;
@@ -399,7 +399,7 @@ void main()
 		return (count == 1) ? found : std::filesystem::path();
 	}
 
-	void check_cache(std::filesystem::path const& scratch)
+	static void check_cache(std::filesystem::path const& scratch)
 	{
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
@@ -447,7 +447,7 @@ void main()
 	}
 
 #if defined(_WIN32)
-	const char* hlsl_source = R"(
+	static const char* hlsl_source = R"(
 cbuffer push : register(b0) { float4 tint; };
 Texture2D picture : register(t0);
 SamplerState picture_sampler : register(s0);
@@ -461,7 +461,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 }
 )";
 
-	void check_d3dcompile(std::filesystem::path const& scratch)
+	static void check_d3dcompile(std::filesystem::path const& scratch)
 	{
 		std::string error;
 		CHECK(bb::d3dcompile::available(&error), "%s", error.c_str());
@@ -486,12 +486,12 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		bb::shader_cache::set_folder("");
 	}
 
-	const char* profile_of(char stage)
+	static const char* profile_of(char stage)
 	{
 		return (stage == 'v') ? "vs_5_0" : ((stage == 'c') ? "cs_5_0" : "ps_5_0");
 	}
 
-	bool has_switches(variant const& v)
+	static bool has_switches(variant const& v)
 	{
 		for (constant const& c : constants_of(v.file)) {
 			if (c.is_switch) {
@@ -502,7 +502,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	}
 
 	// Every variant compiles with D3DCompile, a shader with switches with all of them off and all of them on.
-	void check_runtime_sources_d3d11()
+	static void check_runtime_sources_d3d11()
 	{
 		for (variant const& v : variants) {
 			std::string label = label_of(v);
@@ -519,14 +519,14 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	}
 #endif
 
-	double milliseconds_since(std::chrono::steady_clock::time_point start)
+	static double milliseconds_since(std::chrono::steady_clock::time_point start)
 	{
 		return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 	}
 
 	// Times, printed as a table: what the first compile of a process costs (glslang builds its tables then), every variant of the runtime
 	// for each backend, and the same again from the cache.
-	int bench(std::filesystem::path const& scratch)
+	static int bench(std::filesystem::path const& scratch)
 	{
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
@@ -616,7 +616,8 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		std::filesystem::remove_all(dir);
 		return 0;
 	}
-} // namespace
+} // namespace bb::gfx::shader_test
+using namespace bb::gfx::shader_test;
 
 int main(int argc, char** argv)
 {

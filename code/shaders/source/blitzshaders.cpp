@@ -21,17 +21,17 @@ struct bs_output {
 	std::string           log;
 };
 
-namespace {
+namespace blitzshaders::library {
 	// glslang builds its tables of built-in functions once per process (about 100 ms), on the first compile and not when the library
 	// is loaded, so that a program that never compiles never pays for it. They are kept until the process ends.
-	std::once_flag initialized;
+	static std::once_flag initialized;
 
-	void initialize()
+	static void initialize()
 	{
 		std::call_once(initialized, [] { glslang::InitializeProcess(); });
 	}
 
-	EShLanguage language_of(bs_stage stage)
+	static EShLanguage language_of(bs_stage stage)
 	{
 		switch (stage) {
 		case BS_STAGE_FRAGMENT:
@@ -44,7 +44,7 @@ namespace {
 		}
 	}
 
-	glslang::EShTargetLanguageVersion spirv_version_of(uint32_t version)
+	static glslang::EShTargetLanguageVersion spirv_version_of(uint32_t version)
 	{
 		switch (version) {
 		case 0x00010100:
@@ -65,7 +65,7 @@ namespace {
 	}
 
 	// The defines as the lines of a preamble, which glslang puts before the source and before its #version line.
-	std::string preamble_of(const bs_options& options)
+	static std::string preamble_of(const bs_options& options)
 	{
 		std::string preamble;
 		for (uint32_t i = 0; options.defines && (i < options.define_count); i++) {
@@ -86,7 +86,7 @@ namespace {
 		return preamble;
 	}
 
-	void append_log(std::string& log, const char* text)
+	static void append_log(std::string& log, const char* text)
 	{
 		if (text && *text) {
 			log += text;
@@ -95,7 +95,8 @@ namespace {
 			}
 		}
 	}
-} // namespace
+} // namespace blitzshaders::library
+using namespace blitzshaders::library;
 
 extern "C" {
 BS_API uint32_t bs_version(void)
