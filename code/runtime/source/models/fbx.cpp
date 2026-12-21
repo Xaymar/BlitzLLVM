@@ -27,10 +27,10 @@ using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace {
-	constexpr float frames_per_second = 60;
+namespace fbx {
+	static constexpr float frames_per_second = 60;
 
-	char* duplicate(const std::string& s)
+	static char* duplicate(const std::string& s)
 	{
 		char* out = static_cast<char*>(bb_malloc(s.size() + 1));
 		memcpy(out, s.data(), s.size());
@@ -38,19 +38,19 @@ namespace {
 		return out;
 	}
 
-	std::string text(ufbx_string const& s)
+	static std::string text(ufbx_string const& s)
 	{
 		return std::string(s.data, s.length);
 	}
 
 	// A position of the file as the model has it: x mirrored.
-	vector3 point_in(ufbx_vec3 const& v)
+	static vector3 point_in(ufbx_vec3 const& v)
 	{
 		return { -float(v.x), float(v.y), float(v.z) };
 	}
 
 	// A rotation of the file (x, y, z, w) as the model has it (w, x, y, z), mirrored in x like the positions.
-	quaternion rotation_in(ufbx_quat const& q)
+	static quaternion rotation_in(ufbx_quat const& q)
 	{
 		float len = float(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
 		if (len < 1e-12f) {
@@ -60,7 +60,7 @@ namespace {
 	}
 
 	// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
-	matrix4x4 matrix_in(ufbx_matrix const& m)
+	static matrix4x4 matrix_in(ufbx_matrix const& m)
 	{
 		matrix4x4 out = {};
 		for (int col = 0; col < 4; col++) {
@@ -82,7 +82,7 @@ namespace {
 		}
 	};
 
-	inline uint64_t mix(uint64_t x)
+	static inline uint64_t mix(uint64_t x)
 	{
 		x ^= x >> 30;
 		x *= 0xbf58476d1ce4e5b9ull;
@@ -655,7 +655,7 @@ namespace {
 		}
 	};
 
-	ufbx_load_opts load_options()
+	static ufbx_load_opts load_options()
 	{
 		ufbx_load_opts opts                = {};
 		opts.target_axes                   = ufbx_axes_right_handed_y_up;
@@ -671,17 +671,17 @@ namespace {
 		opts.ignore_missing_external_files = true;
 		return opts;
 	}
-} // namespace
+} // namespace fbx
 
 bool read_fbx(const uint8_t* data, size_t size, model& m)
 {
-	ufbx_load_opts opts  = load_options();
+	ufbx_load_opts opts  = fbx::load_options();
 	ufbx_error     error = {};
 	ufbx_scene*    scene = ufbx_load_memory(data, size, &opts, &error);
 	if (!scene) {
 		return false;
 	}
-	builder b(scene, m);
+	fbx::builder b(scene, m);
 	bool    ok = b.build();
 	ufbx_free_scene(scene);
 	return ok;
