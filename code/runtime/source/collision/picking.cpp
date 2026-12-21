@@ -20,7 +20,7 @@
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-namespace {
+namespace picking {
 	struct pick {
 		int   entity = 0;
 		vector3  point = {};
@@ -29,18 +29,18 @@ namespace {
 		int   surface = 0, triangle = 0;
 		int   surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
 	};
-	pick last_pick;
+	static pick last_pick;
 
 	// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
 	// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
-	struct polygon_memory {
+	static struct polygon_memory {
 		int entity = 0, surface = 0, triangle = 65535;
 	} remembered;
 
 	// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
 	// This is the same test that collisions use, as in the original: a sphere of the given radius moves along the line and is tested
 	// against the sphere, the polygons or the box of every entity that can be picked, so the numbers are the same as there.
-	pick find_pick(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring)
+	static pick find_pick(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring)
 	{
 		pick     best;
 		hit_info hit;
@@ -107,7 +107,7 @@ namespace {
 		return best;
 	}
 
-	int set_pick(pick const& p)
+	static int set_pick(pick const& p)
 	{
 		if ((p.entity == 0) || (p.time > 1)) {
 			// Like the original, a miss only says that nothing was hit, and that it took the whole line.
@@ -118,7 +118,8 @@ namespace {
 		last_pick = p;
 		return p.entity;
 	}
-} // namespace
+} // namespace picking
+using namespace picking;
 } // namespace bb::collision
 
 using namespace bb::collision;
