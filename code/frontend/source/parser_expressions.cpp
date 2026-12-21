@@ -22,9 +22,9 @@
 #include "parser_internal.hpp"
 #include "util.hpp"
 
-namespace {
+namespace blitz::frontend::parser_expressions {
 	// Splits the text of a number token into what the digits are and the suffix that says its type (lower case, may be empty).
-	void split_number(std::string const& text, std::string& body, std::string& suffix)
+	static void split_number(std::string const& text, std::string& body, std::string& suffix)
 	{
 		size_t end = 0;
 		auto   is_hex = [](char c) { return isxdigit((unsigned char)c) != 0; };
@@ -51,13 +51,14 @@ namespace {
 		}
 	}
 
-	bool has_typed_suffix(blitz::token const& token)
+	static bool has_typed_suffix(blitz::token const& token)
 	{
 		std::string body, suffix;
 		split_number(token.text, body, suffix);
 		return !suffix.empty() && (suffix != "u");
 	}
-} // namespace
+} // namespace blitz::frontend::parser_expressions
+using namespace blitz::frontend::parser_expressions;
 
 using namespace blitz::parser_detail;
 
