@@ -16,76 +16,74 @@
 #include <d3d11shader.h>
 
 namespace bb::d3dcompile {
-namespace {
-	std::mutex  lock;
-	bool        tried    = false;
-	pD3DCompile function = nullptr;
-	using reflect_function = HRESULT(WINAPI*)(LPCVOID data, SIZE_T size, REFIID iid, void** reflector);
-	reflect_function reflect = nullptr;
-	std::string failure;
-	std::string identity; // Size and time of the DLL, for the keys of the cache.
+static std::mutex  lock;
+static bool        tried    = false;
+static pD3DCompile function = nullptr;
+using reflect_function = HRESULT(WINAPI*)(LPCVOID data, SIZE_T size, REFIID iid, void** reflector);
+static reflect_function reflect = nullptr;
+static std::string failure;
+static std::string identity; // Size and time of the DLL, for the keys of the cache.
 
-	bool load()
-	{
-		if (tried) {
-			return function != nullptr;
-		}
-		tried = true;
-		// System32 only: never a copy next to the program, in the current folder or in PATH.
-		HMODULE module = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-		if (!module) {
-			failure = "d3dcompiler_47.dll could not be loaded from the system folder (error " + std::to_string(GetLastError()) + ").";
-			return false;
-		}
-		function = reinterpret_cast<pD3DCompile>(reinterpret_cast<void*>(GetProcAddress(module, "D3DCompile")));
-		if (!function) {
-			failure = "d3dcompiler_47.dll has no D3DCompile.";
-			return false;
-		}
-		reflect = reinterpret_cast<reflect_function>(reinterpret_cast<void*>(GetProcAddress(module, "D3DReflect")));
-		wchar_t path[MAX_PATH * 2];
-		DWORD   length = GetModuleFileNameW(module, path, DWORD(std::size(path)));
-		WIN32_FILE_ATTRIBUTE_DATA data;
-		if (length && (length < std::size(path)) && GetFileAttributesExW(path, GetFileExInfoStandard, &data)) {
-			identity = std::to_string((uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow) + ":"
-			           + std::to_string((uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
-		}
-		return true;
+static bool load()
+{
+	if (tried) {
+		return function != nullptr;
 	}
+	tried = true;
+	// System32 only: never a copy next to the program, in the current folder or in PATH.
+	HMODULE module = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	if (!module) {
+		failure = "d3dcompiler_47.dll could not be loaded from the system folder (error " + std::to_string(GetLastError()) + ").";
+		return false;
+	}
+	function = reinterpret_cast<pD3DCompile>(reinterpret_cast<void*>(GetProcAddress(module, "D3DCompile")));
+	if (!function) {
+		failure = "d3dcompiler_47.dll has no D3DCompile.";
+		return false;
+	}
+	reflect = reinterpret_cast<reflect_function>(reinterpret_cast<void*>(GetProcAddress(module, "D3DReflect")));
+	wchar_t path[MAX_PATH * 2];
+	DWORD   length = GetModuleFileNameW(module, path, DWORD(std::size(path)));
+	WIN32_FILE_ATTRIBUTE_DATA data;
+	if (length && (length < std::size(path)) && GetFileAttributesExW(path, GetFileExInfoStandard, &data)) {
+		identity = std::to_string((uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow) + ":"
+		           + std::to_string((uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
+	}
+	return true;
+}
 
-	std::string key_of(request const& what, uint32_t flags)
-	{
-		std::string key = "d3dcompile1";
-		auto        add = [&](std::string const& part) {
-			key += '\0';
-			key += std::to_string(part.size());
-			key += ':';
-			key += part;
-		};
-		add(identity);
-		add(what.entry ? what.entry : "");
-		add(what.profile ? what.profile : "");
-		add(std::to_string(flags));
-		add(std::to_string(what.defines.size()));
-		for (auto const& define : what.defines) {
-			add(define);
-		}
-		add(what.source);
-		return key;
+static std::string key_of(request const& what, uint32_t flags)
+{
+	std::string key = "d3dcompile1";
+	auto        add = [&](std::string const& part) {
+		key += '\0';
+		key += std::to_string(part.size());
+		key += ':';
+		key += part;
+	};
+	add(identity);
+	add(what.entry ? what.entry : "");
+	add(what.profile ? what.profile : "");
+	add(std::to_string(flags));
+	add(std::to_string(what.defines.size()));
+	for (auto const& define : what.defines) {
+		add(define);
 	}
+	add(what.source);
+	return key;
+}
 
-	std::string text_of(ID3DBlob* blob)
-	{
-		if (!blob || !blob->GetBufferSize()) {
-			return {};
-		}
-		std::string text(static_cast<const char*>(blob->GetBufferPointer()), blob->GetBufferSize());
-		while (!text.empty() && (text.back() == '\0')) {
-			text.pop_back();
-		}
-		return text;
+static std::string text_of(ID3DBlob* blob)
+{
+	if (!blob || !blob->GetBufferSize()) {
+		return {};
 	}
-} // namespace
+	std::string text(static_cast<const char*>(blob->GetBufferPointer()), blob->GetBufferSize());
+	while (!text.empty() && (text.back() == '\0')) {
+		text.pop_back();
+	}
+	return text;
+}
 
 bool available(std::string* error)
 {

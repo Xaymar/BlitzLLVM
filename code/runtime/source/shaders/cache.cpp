@@ -24,239 +24,237 @@
 #endif
 
 namespace bb::shader_cache {
-namespace {
-	// The header of an entry, then the key, then the data.
-	struct header {
-		char     magic[4];  // "BBSC"
-		uint32_t format;    // entry_format
-		uint64_t key_size;
-		uint64_t data_size;
-		uint64_t data_hash; // Of the data, so that a file that was cut or damaged is not used.
-	};
-	constexpr uint32_t entry_format = 1;
-	// Entries that were not written for this long are deleted, once per process, when something new is stored. A shader that is still
-	// used is then compiled again once: cheaper than writing the time of every use.
-	constexpr int64_t stale_seconds = int64_t(90) * 24 * 60 * 60;
-	// No entry is this big; a header that says so is damaged.
-	constexpr uint64_t largest_entry = uint64_t(256) << 20;
+// The header of an entry, then the key, then the data.
+struct header {
+	char     magic[4];  // "BBSC"
+	uint32_t format;    // entry_format
+	uint64_t key_size;
+	uint64_t data_size;
+	uint64_t data_hash; // Of the data, so that a file that was cut or damaged is not used.
+};
+static constexpr uint32_t entry_format = 1;
+// Entries that were not written for this long are deleted, once per process, when something new is stored. A shader that is still
+// used is then compiled again once: cheaper than writing the time of every use.
+static constexpr int64_t stale_seconds = int64_t(90) * 24 * 60 * 60;
+// No entry is this big; a header that says so is damaged.
+static constexpr uint64_t largest_entry = uint64_t(256) << 20;
 
-	// Files, folders and the user's cache folder by UTF-8 paths, without SDL and without std::filesystem (which the runtime does not use).
+// Files, folders and the user's cache folder by UTF-8 paths, without SDL and without std::filesystem (which the runtime does not use).
 #if defined(_WIN32)
-	constexpr char separator = '\\';
+static constexpr char separator = '\\';
 
-	std::wstring wide(std::string const& utf8)
-	{
-		int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
-		if (length <= 0) {
-			return {};
+static std::wstring wide(std::string const& utf8)
+{
+	int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+	if (length <= 0) {
+		return {};
+	}
+	std::wstring result(size_t(length), L'\0');
+	MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, result.data(), length);
+	result.resize(size_t(length - 1));
+	return result;
+}
+
+static std::string utf8(const wchar_t* text)
+{
+	int length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+	if (length <= 0) {
+		return {};
+	}
+	std::string result(size_t(length), '\0');
+	WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), length, nullptr, nullptr);
+	result.resize(size_t(length - 1));
+	return result;
+}
+
+static FILE* open_file(std::string const& path, bool write)
+{
+	return _wfopen(wide(path).c_str(), write ? L"wb" : L"rb");
+}
+
+static bool make_folder(std::string const& path)
+{
+	return CreateDirectoryW(wide(path).c_str(), nullptr) || (GetLastError() == ERROR_ALREADY_EXISTS);
+}
+
+static bool replace_file(std::string const& from, std::string const& to)
+{
+	return MoveFileExW(wide(from).c_str(), wide(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
+static void remove_file(std::string const& path)
+{
+	DeleteFileW(wide(path).c_str());
+}
+
+// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches, as the compiler does for its own.
+static std::string system_cache()
+{
+	std::string path;
+	PWSTR       folder = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppDataLow, 0, nullptr, &folder)) && folder) {
+		path = utf8(folder);
+	}
+	CoTaskMemFree(folder);
+	return path;
+}
+
+// Calls found(name, seconds since it was written) for every file of the folder whose name ends with suffix.
+template<typename F>
+static void for_each_file(std::string const& dir, const char* suffix, F found)
+{
+	WIN32_FIND_DATAW data;
+	HANDLE           find = FindFirstFileW(wide(dir + "*" + suffix).c_str(), &data);
+	if (find == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	FILETIME now_file;
+	GetSystemTimeAsFileTime(&now_file);
+	uint64_t now = (uint64_t(now_file.dwHighDateTime) << 32) | now_file.dwLowDateTime;
+	do {
+		if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+			uint64_t written = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+			found(utf8(data.cFileName), (now > written) ? int64_t((now - written) / 10000000u) : 0);
 		}
-		std::wstring result(size_t(length), L'\0');
-		MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, result.data(), length);
-		result.resize(size_t(length - 1));
-		return result;
-	}
-
-	std::string utf8(const wchar_t* text)
-	{
-		int length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-		if (length <= 0) {
-			return {};
-		}
-		std::string result(size_t(length), '\0');
-		WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), length, nullptr, nullptr);
-		result.resize(size_t(length - 1));
-		return result;
-	}
-
-	FILE* open_file(std::string const& path, bool write)
-	{
-		return _wfopen(wide(path).c_str(), write ? L"wb" : L"rb");
-	}
-
-	bool make_folder(std::string const& path)
-	{
-		return CreateDirectoryW(wide(path).c_str(), nullptr) || (GetLastError() == ERROR_ALREADY_EXISTS);
-	}
-
-	bool replace_file(std::string const& from, std::string const& to)
-	{
-		return MoveFileExW(wide(from).c_str(), wide(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
-	}
-
-	void remove_file(std::string const& path)
-	{
-		DeleteFileW(wide(path).c_str());
-	}
-
-	// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches, as the compiler does for its own.
-	std::string system_cache()
-	{
-		std::string path;
-		PWSTR       folder = nullptr;
-		if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppDataLow, 0, nullptr, &folder)) && folder) {
-			path = utf8(folder);
-		}
-		CoTaskMemFree(folder);
-		return path;
-	}
-
-	// Calls found(name, seconds since it was written) for every file of the folder whose name ends with suffix.
-	template<typename F>
-	void for_each_file(std::string const& dir, const char* suffix, F found)
-	{
-		WIN32_FIND_DATAW data;
-		HANDLE           find = FindFirstFileW(wide(dir + "*" + suffix).c_str(), &data);
-		if (find == INVALID_HANDLE_VALUE) {
-			return;
-		}
-		FILETIME now_file;
-		GetSystemTimeAsFileTime(&now_file);
-		uint64_t now = (uint64_t(now_file.dwHighDateTime) << 32) | now_file.dwLowDateTime;
-		do {
-			if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-				uint64_t written = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
-				found(utf8(data.cFileName), (now > written) ? int64_t((now - written) / 10000000u) : 0);
-			}
-		} while (FindNextFileW(find, &data));
-		FindClose(find);
-	}
+	} while (FindNextFileW(find, &data));
+	FindClose(find);
+}
 #else
-	constexpr char separator = '/';
+static constexpr char separator = '/';
 
-	FILE* open_file(std::string const& path, bool write)
-	{
-		return std::fopen(path.c_str(), write ? "wb" : "rb");
+static FILE* open_file(std::string const& path, bool write)
+{
+	return std::fopen(path.c_str(), write ? "wb" : "rb");
+}
+
+static bool make_folder(std::string const& path)
+{
+	return (::mkdir(path.c_str(), 0755) == 0) || (errno == EEXIST);
+}
+
+static bool replace_file(std::string const& from, std::string const& to)
+{
+	return std::rename(from.c_str(), to.c_str()) == 0;
+}
+
+static void remove_file(std::string const& path)
+{
+	::unlink(path.c_str());
+}
+
+static std::string system_cache()
+{
+	std::string home;
+	if (const char* value = std::getenv("HOME"); value && *value) {
+		home = value;
+	} else if (struct passwd* user = ::getpwuid(::getuid()); user && user->pw_dir && *user->pw_dir) {
+		home = user->pw_dir;
 	}
-
-	bool make_folder(std::string const& path)
-	{
-		return (::mkdir(path.c_str(), 0755) == 0) || (errno == EEXIST);
-	}
-
-	bool replace_file(std::string const& from, std::string const& to)
-	{
-		return std::rename(from.c_str(), to.c_str()) == 0;
-	}
-
-	void remove_file(std::string const& path)
-	{
-		::unlink(path.c_str());
-	}
-
-	std::string system_cache()
-	{
-		std::string home;
-		if (const char* value = std::getenv("HOME"); value && *value) {
-			home = value;
-		} else if (struct passwd* user = ::getpwuid(::getuid()); user && user->pw_dir && *user->pw_dir) {
-			home = user->pw_dir;
-		}
 #if defined(__APPLE__)
-		return home.empty() ? home : home + "/Library/Caches";
+	return home.empty() ? home : home + "/Library/Caches";
 #else
-		// The specification says to ignore a relative XDG_CACHE_HOME.
-		if (const char* value = std::getenv("XDG_CACHE_HOME"); value && (value[0] == '/')) {
-			return value;
-		}
-		return home.empty() ? home : home + "/.cache";
+	// The specification says to ignore a relative XDG_CACHE_HOME.
+	if (const char* value = std::getenv("XDG_CACHE_HOME"); value && (value[0] == '/')) {
+		return value;
+	}
+	return home.empty() ? home : home + "/.cache";
 #endif
-	}
+}
 
-	template<typename F>
-	void for_each_file(std::string const& dir, const char* suffix, F found)
-	{
-		DIR* handle = ::opendir(dir.c_str());
-		if (!handle) {
-			return;
-		}
-		size_t suffix_length = std::strlen(suffix);
-		time_t now           = std::time(nullptr);
-		while (struct dirent* entry = ::readdir(handle)) {
-			std::string name = entry->d_name;
-			struct stat info;
-			if ((name.size() > suffix_length) && (name.compare(name.size() - suffix_length, suffix_length, suffix) == 0) && (::stat((dir + name).c_str(), &info) == 0) && S_ISREG(info.st_mode)) {
-				found(name, (now > info.st_mtime) ? int64_t(now - info.st_mtime) : 0);
-			}
-		}
-		::closedir(handle);
+template<typename F>
+static void for_each_file(std::string const& dir, const char* suffix, F found)
+{
+	DIR* handle = ::opendir(dir.c_str());
+	if (!handle) {
+		return;
 	}
+	size_t suffix_length = std::strlen(suffix);
+	time_t now           = std::time(nullptr);
+	while (struct dirent* entry = ::readdir(handle)) {
+		std::string name = entry->d_name;
+		struct stat info;
+		if ((name.size() > suffix_length) && (name.compare(name.size() - suffix_length, suffix_length, suffix) == 0) && (::stat((dir + name).c_str(), &info) == 0) && S_ISREG(info.st_mode)) {
+			found(name, (now > info.st_mtime) ? int64_t(now - info.st_mtime) : 0);
+		}
+	}
+	::closedir(handle);
+}
 #endif
 
-	// Makes the folder and the ones above it.
-	bool make_folders(std::string const& path)
-	{
-		for (size_t i = 1; i < path.size(); i++) {
-			if ((path[i] == '/' || path[i] == '\\') && (path[i - 1] != ':') && (path[i - 1] != '/') && (path[i - 1] != '\\')) {
-				make_folder(path.substr(0, i));
-			}
+// Makes the folder and the ones above it.
+static bool make_folders(std::string const& path)
+{
+	for (size_t i = 1; i < path.size(); i++) {
+		if ((path[i] == '/' || path[i] == '\\') && (path[i - 1] != ':') && (path[i - 1] != '/') && (path[i - 1] != '\\')) {
+			make_folder(path.substr(0, i));
 		}
-		return make_folder(path);
 	}
+	return make_folder(path);
+}
 
-	uint64_t process_id()
-	{
+static uint64_t process_id()
+{
 #if defined(_WIN32)
-		return GetCurrentProcessId();
+	return GetCurrentProcessId();
 #else
-		return uint64_t(::getpid());
+	return uint64_t(::getpid());
 #endif
-	}
+}
 
-	std::string with_separator(std::string path)
-	{
-		if (!path.empty() && (path.back() != '/') && (path.back() != '\\')) {
-			path += separator;
+static std::string with_separator(std::string path)
+{
+	if (!path.empty() && (path.back() != '/') && (path.back() != '\\')) {
+		path += separator;
+	}
+	return path;
+}
+
+static std::mutex            lock;
+static bool                  found  = false;
+static bool                  pruned = false;
+static std::string           where;
+static std::atomic<uint32_t> counter{ 0 };
+
+static std::string find_folder()
+{
+	std::string base = system_cache();
+	if (base.empty()) {
+		return {};
+	}
+	return with_separator(base) + "Xaymar" + separator + "BlitzLLVM" + separator + "shader-cache" + separator;
+}
+
+static std::string entry_name(std::string const& key)
+{
+	char name[32];
+	std::snprintf(name, sizeof(name), "%016llx.bin", static_cast<unsigned long long>(hash(key.data(), key.size())));
+	return name;
+}
+
+static void prune(std::string const& dir)
+{
+	for_each_file(dir, ".bin", [&](std::string const& name, int64_t age) {
+		if (age > stale_seconds) {
+			remove_file(dir + name);
 		}
-		return path;
-	}
-
-	std::mutex            lock;
-	bool                  found  = false;
-	bool                  pruned = false;
-	std::string           where;
-	std::atomic<uint32_t> counter{ 0 };
-
-	std::string find_folder()
-	{
-		std::string base = system_cache();
-		if (base.empty()) {
-			return {};
+	});
+	// What a program that ended while it wrote left behind.
+	for_each_file(dir, ".part", [&](std::string const& name, int64_t age) {
+		if (age > 60 * 60) {
+			remove_file(dir + name);
 		}
-		return with_separator(base) + "Xaymar" + separator + "BlitzLLVM" + separator + "shader-cache" + separator;
-	}
+	});
+}
 
-	std::string entry_name(std::string const& key)
+struct closer {
+	FILE* file;
+	~closer()
 	{
-		char name[32];
-		std::snprintf(name, sizeof(name), "%016llx.bin", static_cast<unsigned long long>(hash(key.data(), key.size())));
-		return name;
-	}
-
-	void prune(std::string const& dir)
-	{
-		for_each_file(dir, ".bin", [&](std::string const& name, int64_t age) {
-			if (age > stale_seconds) {
-				remove_file(dir + name);
-			}
-		});
-		// What a program that ended while it wrote left behind.
-		for_each_file(dir, ".part", [&](std::string const& name, int64_t age) {
-			if (age > 60 * 60) {
-				remove_file(dir + name);
-			}
-		});
-	}
-
-	struct closer {
-		FILE* file;
-		~closer()
-		{
-			if (file) {
-				std::fclose(file);
-			}
+		if (file) {
+			std::fclose(file);
 		}
-	};
-} // namespace
+	}
+};
 
 uint64_t hash(const void* data, size_t size, uint64_t hash)
 {

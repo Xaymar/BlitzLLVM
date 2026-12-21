@@ -26,21 +26,21 @@
 #include <deque>
 
 namespace bb::gfx {
-	namespace {
+	namespace custom_shaders {
 		// Every shader that was made, by its handle - 1. A freed one keeps its place, so that a handle never stands for another shader
 		// (an entity that still has it draws with the built-in shader).
-		std::deque<user_shader> shaders;
-		std::string             last_error; // ShaderError$.
-		uint64_t                parameter_changes = 1; // See user_parameter_changes.
+		static std::deque<user_shader> shaders;
+		static std::string             last_error; // ShaderError$.
+		static uint64_t                parameter_changes = 1; // See user_parameter_changes.
 
 		// The entry of a handle, freed ones too, or null.
-		user_shader* entry_of(int32_t handle)
+		static user_shader* entry_of(int32_t handle)
 		{
 			return ((handle >= 1) && (size_t(handle) <= shaders.size())) ? &shaders[size_t(handle) - 1] : nullptr;
 		}
 
 		// "NAME=value;OTHER" as "#define NAME value" lines.
-		std::string defines_of(const char* text)
+		static std::string defines_of(const char* text)
 		{
 			std::string lines;
 			std::string all = text ? text : "";
@@ -71,7 +71,7 @@ namespace bb::gfx {
 		// Makes a shader of the code and compiles it: its handle, or 0 with the messages in last_error. Headless (BLITZLLVM_HEADLESS) there
 		// is no device to compile for, so after Graphics3D the shader is made without being compiled: its parameters and textures work, and
 		// nothing is ever drawn with it (issue #1257). Mistakes of the compiler only show where there is a device.
-		int32_t make_shader(const char* what, std::string name, std::string code, const char* defines)
+		static int32_t make_shader(const char* what, std::string name, std::string code, const char* defines)
 		{
 			const bool headless = g.created && g.headless;
 			if (!headless && !bb::rhi::has_device()) {
@@ -108,18 +108,18 @@ namespace bb::gfx {
 			shaders.push_back(std::move(made));
 			return int32_t(shaders.size());
 		}
-	} // namespace
+} // namespace custom_shaders
 
 	user_shader* user_shader_of(int32_t handle)
 	{
-		user_shader* found = entry_of(handle);
+		user_shader* found = custom_shaders::entry_of(handle);
 		return (found && found->alive && !found->parent) ? found : nullptr;
 	}
 
 	int32_t user_shader_use(int32_t handle, int32_t& values)
 	{
 		values             = 0;
-		user_shader* found = entry_of(handle);
+		user_shader* found = custom_shaders::entry_of(handle);
 		if (!found) {
 			return 0;
 		}
@@ -143,8 +143,8 @@ namespace bb::gfx {
 
 	void user_parameter_block(int32_t values, vector4* out)
 	{
-		user_shader* from   = entry_of(values);
-		user_shader* shader = from ? (from->parent ? entry_of(from->parent) : from) : nullptr;
+		user_shader* from   = custom_shaders::entry_of(values);
+		user_shader* shader = from ? (from->parent ? custom_shaders::entry_of(from->parent) : from) : nullptr;
 		if (!shader) {
 			return;
 		}
@@ -166,24 +166,24 @@ namespace bb::gfx {
 
 	int32_t user_shader_texture(int32_t values, int slot)
 	{
-		user_shader* from = entry_of(values);
+		user_shader* from = custom_shaders::entry_of(values);
 		if (!from || (slot < 0) || (slot >= 8)) {
 			return 0;
 		}
 		if (from->parent && !(from->own_textures & (1u << slot))) {
-			from = entry_of(from->parent);
+			from = custom_shaders::entry_of(from->parent);
 		}
 		return from ? from->textures[size_t(slot)] : 0;
 	}
 
 	uint64_t user_parameter_changes()
 	{
-		return parameter_changes;
+		return custom_shaders::parameter_changes;
 	}
 
 	void for_each_user_shader(void (*what)(user_shader&))
 	{
-		for (user_shader& shader : shaders) {
+		for (user_shader& shader : custom_shaders::shaders) {
 			what(shader);
 		}
 	}
@@ -194,7 +194,7 @@ extern "C" {
 // Whether the handle is a shader or a shader instance that is there (SetEntityShader and SetBrushShader check what they get with it).
 int32_t bb_shader_exists(int32_t handle)
 {
-	bb::gfx::user_shader* found = bb::gfx::entry_of(handle);
+	bb::gfx::user_shader* found = bb::gfx::custom_shaders::entry_of(handle);
 	return (found && found->alive) ? 1 : 0;
 }
 
@@ -203,9 +203,9 @@ int32_t bb_load_shader(const char* file, const char* defines)
 {
 	FILE* opened = bb_name_fopen(bb_native_path(file), "rb");
 	if (!opened) {
-		bb::gfx::last_error = std::string(file) + " cannot be read.";
+		bb::gfx::custom_shaders::last_error = std::string(file) + " cannot be read.";
 		if (bb_is_debug()) {
-			std::string message = "LoadShader: " + bb::gfx::last_error;
+			std::string message = "LoadShader: " + bb::gfx::custom_shaders::last_error;
 			bb_runtime_error(message.c_str());
 		}
 		return 0;
@@ -220,19 +220,19 @@ int32_t bb_load_shader(const char* file, const char* defines)
 	if ((code.size() >= 3) && ((unsigned char)code[0] == 0xEF) && ((unsigned char)code[1] == 0xBB) && ((unsigned char)code[2] == 0xBF)) {
 		code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
 	}
-	return bb::gfx::make_shader("LoadShader", file, std::move(code), defines);
+	return bb::gfx::custom_shaders::make_shader("LoadShader", file, std::move(code), defines);
 }
 
 // CreateShader(code$, defines$): the same from the code in a string.
 int32_t bb_create_shader(const char* code, const char* defines)
 {
-	return bb::gfx::make_shader("CreateShader", "CreateShader", code ? code : "", defines);
+	return bb::gfx::custom_shaders::make_shader("CreateShader", "CreateShader", code ? code : "", defines);
 }
 
 // ShaderError$(): what the compiler said about the last shader that LoadShader or CreateShader could not make, empty after one that it could.
 const char* bb_shader_error(void)
 {
-	return bb_copy(bb::gfx::last_error.c_str(), bb::gfx::last_error.size());
+	return bb_copy(bb::gfx::custom_shaders::last_error.c_str(), bb::gfx::custom_shaders::last_error.size());
 }
 
 // FreeShader shader: what still has it draws with the built-in shaders again. Its pipelines stay until the 3D pipelines go (a frame that
@@ -252,9 +252,9 @@ void bb_free_shader(int32_t handle)
 } // extern "C"
 
 namespace bb::gfx {
-	namespace {
+	namespace custom_shaders {
 		// The shader or instance of a handle for a command (what), or null after a runtime error.
-		user_shader* need_shader_or_instance(int32_t handle, const char* what)
+		static user_shader* need_shader_or_instance(int32_t handle, const char* what)
 		{
 			user_shader* found = entry_of(handle);
 			if (!found || !found->alive) {
@@ -267,7 +267,7 @@ namespace bb::gfx {
 
 		// The parameter of that name of the shader of a shader or instance, or null. A name the shader does not have is a runtime error in
 		// a debug build, and ignored otherwise.
-		bb::shader_text::parameter const* parameter_of(user_shader& of, const char* name, const char* what, size_t* index = nullptr)
+		static bb::shader_text::parameter const* parameter_of(user_shader& of, const char* name, const char* what, size_t* index = nullptr)
 		{
 			user_shader* shader = of.parent ? entry_of(of.parent) : &of;
 			if (shader) {
@@ -288,7 +288,7 @@ namespace bb::gfx {
 		}
 
 		// Sets values of a parameter from offset (in floats from its start): ints are kept as their bits.
-		void set_values(int32_t handle, const char* name, const float* values, uint32_t first, uint32_t count, const char* what, bool matrix)
+		static void set_values(int32_t handle, const char* name, const float* values, uint32_t first, uint32_t count, const char* what, bool matrix)
 		{
 			user_shader* of = need_shader_or_instance(handle, what);
 			if (!of) {
@@ -320,7 +320,7 @@ namespace bb::gfx {
 		}
 
 		// A value of a parameter as a float: the instance's own, else the shader's default.
-		bool get_value(int32_t handle, const char* name, int32_t component, const char* what, float& value)
+		static bool get_value(int32_t handle, const char* name, int32_t component, const char* what, float& value)
 		{
 			value            = 0.0f;
 			user_shader* of = need_shader_or_instance(handle, what);
@@ -344,7 +344,7 @@ namespace bb::gfx {
 			return true;
 		}
 
-		int32_t make_instance(int32_t of, const char* what)
+		static int32_t make_instance(int32_t of, const char* what)
 		{
 			user_shader* source = need_shader_or_instance(of, what);
 			if (!source) {
@@ -360,7 +360,7 @@ namespace bb::gfx {
 			shaders.push_back(std::move(made));
 			return int32_t(shaders.size());
 		}
-	} // namespace
+} // namespace custom_shaders
 } // namespace bb::gfx
 
 extern "C" {
@@ -369,13 +369,13 @@ extern "C" {
 // parameter follows the shader's default until the instance is given one.
 int32_t bb_create_shader_instance(int32_t shader)
 {
-	return bb::gfx::make_instance(shader, "CreateShaderInstance");
+	return bb::gfx::custom_shaders::make_instance(shader, "CreateShaderInstance");
 }
 
 // CopyShaderInstance(instance): a new instance of the same shader with the same values of its own.
 int32_t bb_copy_shader_instance(int32_t instance)
 {
-	bb::gfx::user_shader* from = bb::gfx::need_shader_or_instance(instance, "CopyShaderInstance");
+	bb::gfx::user_shader* from = bb::gfx::custom_shaders::need_shader_or_instance(instance, "CopyShaderInstance");
 	if (!from) {
 		return 0;
 	}
@@ -387,32 +387,32 @@ int32_t bb_copy_shader_instance(int32_t instance)
 	std::vector<uint8_t>            own    = from->own;
 	std::array<int32_t, 8>          textures     = from->textures;
 	uint8_t                         own_textures = from->own_textures;
-	int32_t                         made   = bb::gfx::make_instance(instance, "CopyShaderInstance");
-	bb::gfx::user_shader*           copy   = bb::gfx::entry_of(made);
+	int32_t                         made   = bb::gfx::custom_shaders::make_instance(instance, "CopyShaderInstance");
+	bb::gfx::user_shader*           copy   = bb::gfx::custom_shaders::entry_of(made);
 	copy->values                           = std::move(values);
 	copy->own                              = std::move(own);
 	copy->textures                         = textures;
 	copy->own_textures                     = own_textures;
-	bb::gfx::parameter_changes++;
+	bb::gfx::custom_shaders::parameter_changes++;
 	return made;
 }
 
 // FreeShaderInstance instance: what still has it draws with its shader and the shader's defaults.
 void bb_free_shader_instance(int32_t instance)
 {
-	bb::gfx::user_shader* found = bb::gfx::entry_of(instance);
+	bb::gfx::user_shader* found = bb::gfx::custom_shaders::entry_of(instance);
 	if (!found || !found->alive || !found->parent) {
 		bb_runtime_error("FreeShaderInstance: the shader instance does not exist.");
 		return;
 	}
 	found->alive = false;
-	bb::gfx::parameter_changes++;
+	bb::gfx::custom_shaders::parameter_changes++;
 }
 
 // GetShaderInstanceShader(instance): the shader the instance belongs to.
 int32_t bb_get_shader_instance_shader(int32_t instance)
 {
-	bb::gfx::user_shader* found = bb::gfx::entry_of(instance);
+	bb::gfx::user_shader* found = bb::gfx::custom_shaders::entry_of(instance);
 	if (!found || !found->alive || !found->parent) {
 		bb_runtime_error("GetShaderInstanceShader: the shader instance does not exist.");
 		return 0;
@@ -423,11 +423,11 @@ int32_t bb_get_shader_instance_shader(int32_t instance)
 // ShaderParameterExists(shader, name$): 1 if the shader (or the shader of the instance) has a parameter of that name in BB_PARAMETERS.
 int32_t bb_shader_parameter_exists(int32_t handle, const char* name)
 {
-	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "ShaderParameterExists");
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::need_shader_or_instance(handle, "ShaderParameterExists");
 	if (!of) {
 		return 0;
 	}
-	bb::gfx::user_shader* shader = of->parent ? bb::gfx::entry_of(of->parent) : of;
+	bb::gfx::user_shader* shader = of->parent ? bb::gfx::custom_shaders::entry_of(of->parent) : of;
 	for (bb::shader_text::parameter const& p : shader->parameters) {
 		if (p.name == (name ? name : "")) {
 			return 1;
@@ -440,16 +440,16 @@ int32_t bb_shader_parameter_exists(int32_t handle, const char* name)
 // every instance follows that has none of its own; on an instance its own value. An int parameter gets the value without its fraction.
 void bb_set_shader_float(int32_t handle, const char* name, float value)
 {
-	bb::gfx::set_values(handle, name ? name : "", &value, 0, 1, "SetShaderFloat", false);
+	bb::gfx::custom_shaders::set_values(handle, name ? name : "", &value, 0, 1, "SetShaderFloat", false);
 }
 
 // SetShaderInt shader, name$, value%: the same for a whole number.
 void bb_set_shader_int(int32_t handle, const char* name, int32_t value)
 {
 	const float as_float = float(value);
-	bb::gfx::user_shader* of = bb::gfx::entry_of(handle);
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::entry_of(handle);
 	size_t                index = 0;
-	bb::shader_text::parameter const* p = (of && of->alive) ? bb::gfx::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
+	bb::shader_text::parameter const* p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
 	if (of && of->alive && !p) {
 		return; // Not a parameter of the shader (a runtime error in a debug build).
 	}
@@ -459,17 +459,17 @@ void bb_set_shader_int(int32_t handle, const char* name, int32_t value)
 		if (of->parent) {
 			of->own[index] = 1;
 		}
-		bb::gfx::parameter_changes++;
+		bb::gfx::custom_shaders::parameter_changes++;
 		return;
 	}
-	bb::gfx::set_values(handle, name ? name : "", &as_float, 0, 1, "SetShaderInt", false);
+	bb::gfx::custom_shaders::set_values(handle, name ? name : "", &as_float, 0, 1, "SetShaderInt", false);
 }
 
 // SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
 void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w)
 {
 	const float values[4] = { x, y, z, w };
-	bb::gfx::set_values(handle, name ? name : "", values, 0, 4, "SetShaderVector", false);
+	bb::gfx::custom_shaders::set_values(handle, name ? name : "", values, 0, 4, "SetShaderVector", false);
 }
 
 // SetShaderMatrix shader, name$, row%, x#, y#, z#, w#: one row (0 to 3) of a float4x4 parameter, as BB_MUL(m, v) uses it: row i of the
@@ -481,13 +481,13 @@ void bb_set_shader_matrix(int32_t handle, const char* name, int32_t row, float x
 		return;
 	}
 	const float values[4] = { x, y, z, w };
-	bb::gfx::set_values(handle, name ? name : "", values, uint32_t(row) * 4, 4, "SetShaderMatrix", true);
+	bb::gfx::custom_shaders::set_values(handle, name ? name : "", values, uint32_t(row) * 4, 4, "SetShaderMatrix", true);
 }
 
 // ClearShaderParameter instance, name$: the instance follows the default of its shader for that parameter again.
 void bb_clear_shader_parameter(int32_t instance, const char* name)
 {
-	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(instance, "ClearShaderParameter");
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::need_shader_or_instance(instance, "ClearShaderParameter");
 	if (!of) {
 		return;
 	}
@@ -496,9 +496,9 @@ void bb_clear_shader_parameter(int32_t instance, const char* name)
 		return;
 	}
 	size_t index = 0;
-	if (bb::gfx::parameter_of(*of, name ? name : "", "ClearShaderParameter", &index)) {
+	if (bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "ClearShaderParameter", &index)) {
 		of->own[index] = 0;
-		bb::gfx::parameter_changes++;
+		bb::gfx::custom_shaders::parameter_changes++;
 	}
 }
 
@@ -507,27 +507,27 @@ void bb_clear_shader_parameter(int32_t instance, const char* name)
 float bb_get_shader_float(int32_t handle, const char* name, int32_t index)
 {
 	float value = 0.0f;
-	bb::gfx::get_value(handle, name ? name : "", index, "GetShaderFloat", value);
+	bb::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderFloat", value);
 	return value;
 }
 
 // GetShaderInt(shader, name$, index%): the same as a whole number.
 int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index)
 {
-	bb::gfx::user_shader* of = bb::gfx::entry_of(handle);
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::entry_of(handle);
 	size_t                k  = 0;
-	bb::shader_text::parameter const* p = (of && of->alive) ? bb::gfx::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
+	bb::shader_text::parameter const* p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
 	if (of && of->alive && !p) {
 		return 0;
 	}
 	if (p && p->integer && (index >= 0) && (uint32_t(index) < p->components)) {
-		bb::gfx::user_shader* from = (of->parent && of->own[k]) ? of : (of->parent ? bb::gfx::entry_of(of->parent) : of);
+		bb::gfx::user_shader* from = (of->parent && of->own[k]) ? of : (of->parent ? bb::gfx::custom_shaders::entry_of(of->parent) : of);
 		int32_t               whole = 0;
 		memcpy(&whole, from->values[p->offset].data() + index, sizeof(whole));
 		return whole;
 	}
 	float value = 0.0f;
-	bb::gfx::get_value(handle, name ? name : "", index, "GetShaderInt", value);
+	bb::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderInt", value);
 	return int32_t(value);
 }
 
@@ -540,7 +540,7 @@ int32_t bb_texture_exists(int32_t handle); // graphics/textures.cpp
 // still in place of its shader's, see ClearShaderTexture).
 void bb_set_shader_texture(int32_t handle, int32_t slot, int32_t texture, int32_t frame)
 {
-	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "SetShaderTexture");
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::need_shader_or_instance(handle, "SetShaderTexture");
 	if (!of) {
 		return;
 	}
@@ -564,7 +564,7 @@ void bb_set_shader_texture(int32_t handle, int32_t slot, int32_t texture, int32_
 // GetShaderTexture(shader, slot%): the texture of a slot: of an instance its own, or its shader's where it has none of its own. 0 for none.
 int32_t bb_get_shader_texture(int32_t handle, int32_t slot)
 {
-	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "GetShaderTexture");
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::need_shader_or_instance(handle, "GetShaderTexture");
 	if (!of || (slot < 0) || (slot > 7)) {
 		return 0;
 	}
@@ -575,7 +575,7 @@ int32_t bb_get_shader_texture(int32_t handle, int32_t slot)
 // more (the brush texture of that index is drawn).
 void bb_clear_shader_texture(int32_t handle, int32_t slot)
 {
-	bb::gfx::user_shader* of = bb::gfx::need_shader_or_instance(handle, "ClearShaderTexture");
+	bb::gfx::user_shader* of = bb::gfx::custom_shaders::need_shader_or_instance(handle, "ClearShaderTexture");
 	if (!of) {
 		return;
 	}
