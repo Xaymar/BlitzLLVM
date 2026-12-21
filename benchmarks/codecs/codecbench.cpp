@@ -70,7 +70,7 @@ extern "C" void bb_free_bank(int32_t)
 	abort();
 }
 
-namespace {
+namespace codecbench::bench {
 	struct codec {
 		std::string name;
 		int         level = 0;
@@ -369,7 +369,7 @@ namespace {
 #endif
 
 	template<typename T>
-	void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int> levels)
+	static void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int> levels)
 	{
 		for (int level : levels) {
 			auto c   = std::make_unique<T>();
@@ -379,7 +379,7 @@ namespace {
 		}
 	}
 
-	std::vector<std::unique_ptr<codec>> all_codecs()
+	static std::vector<std::unique_ptr<codec>> all_codecs()
 	{
 		std::vector<std::unique_ptr<codec>> list;
 		add<zlibng>(list, "zlib-ng", {1, 3, 6, 9});
@@ -425,15 +425,15 @@ namespace {
 
 	using clock_type = std::chrono::steady_clock;
 
-	double elapsed_ns(clock_type::time_point start)
+	static double elapsed_ns(clock_type::time_point start)
 	{
 		return double(std::chrono::duration_cast<std::chrono::nanoseconds>(clock_type::now() - start).count());
 	}
 
 	// Keeps the compiler from dropping calls whose results nothing reads.
-	volatile size_t sink = 0;
+	static volatile size_t sink = 0;
 
-	double time_compress(job& j, uint64_t reps)
+	static double time_compress(job& j, uint64_t reps)
 	{
 		auto start = clock_type::now();
 		for (uint64_t i = 0; i < reps; i++) {
@@ -442,7 +442,7 @@ namespace {
 		return elapsed_ns(start) / double(reps);
 	}
 
-	double time_decompress(job& j, uint64_t reps)
+	static double time_decompress(job& j, uint64_t reps)
 	{
 		auto start = clock_type::now();
 		for (uint64_t i = 0; i < reps; i++) {
@@ -452,12 +452,12 @@ namespace {
 	}
 
 	// Enough calls to fill min_ns, from the time of one call; at least one.
-	uint64_t reps_for(double one_ns, double min_ns)
+	static uint64_t reps_for(double one_ns, double min_ns)
 	{
 		return std::max<uint64_t>(1, uint64_t(min_ns / std::max(one_ns, 1.0)) + 1);
 	}
 
-	std::string csv_escape(const std::string& s)
+	static std::string csv_escape(const std::string& s)
 	{
 		if (s.find_first_of(",\"\n") == std::string::npos) {
 			return s;
@@ -472,12 +472,13 @@ namespace {
 		return out + "\"";
 	}
 
-	void usage()
+	static void usage()
 	{
 		fprintf(stderr, "usage: codecbench --corpus <folder> [--rounds 30] [--min-ms 20] [--codecs a,b] [--machine name] [--seed 1]"
 		                " [--out results.csv]\n       codecbench --list\n");
 	}
-} // namespace
+} // namespace codecbench::bench
+using namespace codecbench::bench;
 
 int main(int argc, char** argv)
 {
