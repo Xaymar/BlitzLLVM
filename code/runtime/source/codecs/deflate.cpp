@@ -27,17 +27,17 @@
 
 namespace bb::gfx {
 
-	namespace {
-		const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-		const uint8_t  length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-		const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-		const uint8_t  dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
-		const uint8_t  clen_order[19]   = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
+	namespace deflate {
+		static const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
+		static const uint8_t  length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+		static const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
+		static const uint8_t  dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+		static const uint8_t  clen_order[19]   = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
 
 		struct level_config {
 			int good, lazy, nice, chain;
 		};
-		const level_config levels[10] = { { 0, 0, 0, 0 },     { 4, 4, 8, 4 },     { 4, 5, 16, 8 },    { 4, 6, 32, 32 },    { 4, 4, 16, 16 },
+		static const level_config levels[10] = { { 0, 0, 0, 0 },     { 4, 4, 8, 4 },     { 4, 5, 16, 8 },    { 4, 6, 32, 32 },    { 4, 4, 16, 16 },
 										  { 8, 16, 32, 32 }, { 8, 16, 128, 128 }, { 8, 32, 128, 256 }, { 32, 128, 258, 1024 }, { 32, 258, 258, 4096 } };
 
 		struct bits_out {
@@ -63,7 +63,7 @@ namespace bb::gfx {
 			}
 		};
 
-		int length_symbol(int length)
+		static int length_symbol(int length)
 		{
 			int s = 28;
 			while (length_base[s] > length) {
@@ -72,7 +72,7 @@ namespace bb::gfx {
 			return s;
 		}
 
-		int dist_symbol(int distance)
+		static int dist_symbol(int distance)
 		{
 			int s = 29;
 			while (dist_base[s] > distance) {
@@ -81,7 +81,7 @@ namespace bb::gfx {
 			return s;
 		}
 
-		uint32_t reverse_bits(uint32_t code, int n)
+		static uint32_t reverse_bits(uint32_t code, int n)
 		{
 			uint32_t r = 0;
 			for (int i = 0; i < n; i++) {
@@ -92,7 +92,7 @@ namespace bb::gfx {
 
 		// Code lengths of at most `limit` bits for the frequencies, the way zlib finds them: a Huffman tree, then the longest codes are shortened
 		// where it made some too long, which keeps the code complete.
-		void code_lengths(const uint32_t* freq, int n, int limit, uint8_t* lengths)
+		static void code_lengths(const uint32_t* freq, int n, int limit, uint8_t* lengths)
 		{
 			memset(lengths, 0, size_t(n));
 			std::vector<int> symbols;
@@ -164,7 +164,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void assign_codes(const uint8_t* lengths, int n, uint16_t* codes)
+		static void assign_codes(const uint8_t* lengths, int n, uint16_t* codes)
 		{
 			int count[16] = {};
 			for (int i = 0; i < n; i++) {
@@ -189,7 +189,7 @@ namespace bb::gfx {
 			uint16_t distance;          // 0 for a byte.
 		};
 
-		void fixed_lengths(uint8_t* lit, uint8_t* dist)
+		static void fixed_lengths(uint8_t* lit, uint8_t* dist)
 		{
 			for (int i = 0; i < 144; i++) {
 				lit[i] = 8;
@@ -209,7 +209,7 @@ namespace bb::gfx {
 		}
 
 		// Writes the tokens of a block: the one of the three kinds that is the smallest. raw/raw_size is what the tokens stand for.
-		void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last)
+		static void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last)
 		{
 			uint32_t lit_freq[288] = {}, dist_freq[30] = {};
 			for (const token& t : tokens) {
@@ -364,7 +364,7 @@ namespace bb::gfx {
 			out.put(lit_code[256], use_lit[256]);
 		}
 
-		uint32_t adler32(const uint8_t* data, size_t size)
+		static uint32_t adler32(const uint8_t* data, size_t size)
 		{
 			uint32_t a = 1, b = 0;
 			while (size) {
@@ -380,7 +380,7 @@ namespace bb::gfx {
 			}
 			return (b << 16) | a;
 		}
-	} // namespace
+} // namespace deflate
 
 	unsigned char* zlib_compress(const unsigned char* data, int size_in, int* out_size, int level)
 	{
@@ -398,7 +398,7 @@ namespace bb::gfx {
 		uint8_t flags  = uint8_t(flevel << 6);
 		flags         = uint8_t(flags + (31 - ((0x7800 + flags) % 31)) % 31);
 		out.push_back(flags);
-		bits_out bits(out);
+		deflate::bits_out bits(out);
 
 		if (level == 0 || size == 0) {
 			size_t pos = 0;
@@ -416,11 +416,11 @@ namespace bb::gfx {
 				pos += n;
 			} while (pos < size);
 		} else {
-			const level_config& cfg     = levels[level];
+			const deflate::level_config& cfg     = deflate::levels[level];
 			const bool          lazy    = level >= 4;
 			const size_t        window  = 32768;
 			std::vector<int32_t> head(1 << 15, -1), previous(window, -1);
-			std::vector<token>   tokens;
+			std::vector<deflate::token>   tokens;
 			tokens.reserve(1 << 15);
 			size_t block_start = 0;
 
@@ -527,7 +527,7 @@ namespace bb::gfx {
 			flush(size, true);
 		}
 		bits.align();
-		uint32_t adler = adler32(data, size);
+		uint32_t adler = deflate::adler32(data, size);
 		out.push_back(uint8_t(adler >> 24));
 		out.push_back(uint8_t(adler >> 16));
 		out.push_back(uint8_t(adler >> 8));
