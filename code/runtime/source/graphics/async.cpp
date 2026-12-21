@@ -23,16 +23,16 @@
 
 namespace bb::gfx {
 
-	namespace {
+	namespace async {
 		// The jobs, taken by the loader threads in order. A null job tells a loader thread to end. Waiting for a job happens on
 		// finished_count, which goes up with every job that is done, so nothing touches a job after it is done.
-		bb::mpmc_queue<load_job*>* queue = nullptr;
-		SDL_Thread*    workers[4]  = {};
-		int            worker_count = 0;
-		std::atomic<uint32_t> finished_count{ 0 };
-		int            setting = 0; // AsyncLoading: 0 or 1.
+		static bb::mpmc_queue<load_job*>* queue = nullptr;
+		static SDL_Thread*    workers[4]  = {};
+		static int            worker_count = 0;
+		static std::atomic<uint32_t> finished_count{ 0 };
+		static int            setting = 0; // AsyncLoading: 0 or 1.
 
-		int SDLCALL worker_main(void*)
+		static int SDLCALL worker_main(void*)
 		{
 			bb_affinity_helper(1);
 			for (;;) {
@@ -52,7 +52,7 @@ namespace bb::gfx {
 			}
 		}
 
-		void start_workers()
+		static void start_workers()
 		{
 			if (worker_count) {
 				return;
@@ -68,7 +68,7 @@ namespace bb::gfx {
 		}
 
 		// Sleeps until the job is done.
-		void wait_done(load_job* job)
+		static void wait_done(load_job* job)
 		{
 			for (;;) {
 				uint32_t seen = finished_count.load(std::memory_order_acquire);
@@ -78,36 +78,36 @@ namespace bb::gfx {
 				address_wait(finished_count, seen);
 			}
 		}
-	} // namespace
+} // namespace async
 
 	void async_shutdown()
 	{
-		if (!worker_count) {
+		if (!async::worker_count) {
 			return;
 		}
 		// The threads do the jobs that are still queued first, then each takes one of the null jobs and ends.
-		for (int i = 0; i < worker_count; i++) {
-			queue->push(nullptr);
+		for (int i = 0; i < async::worker_count; i++) {
+			async::queue->push(nullptr);
 		}
-		for (int i = 0; i < worker_count; i++) {
-			SDL_WaitThread(workers[i], nullptr);
-			workers[i] = nullptr;
+		for (int i = 0; i < async::worker_count; i++) {
+			SDL_WaitThread(async::workers[i], nullptr);
+			async::workers[i] = nullptr;
 		}
-		delete queue;
-		queue        = nullptr;
-		worker_count = 0;
+		delete async::queue;
+		async::queue        = nullptr;
+		async::worker_count = 0;
 	}
 
 	void async_pump()
 	{
-		if (!worker_count) {
+		if (!async::worker_count) {
 			return;
 		}
 		// Nothing to do until a job is done, which most frames none is: the tables are not read for nothing. Jobs that failed stay in
 		// them (the error is for whoever uses the picture) and would be asked about every frame otherwise.
 		static uint32_t seen     = 0;
 		static bool     leftover = false;
-		uint32_t        done     = finished_count.load();
+		uint32_t        done     = async::finished_count.load();
 		if ((done == seen) && !leftover) {
 			return;
 		}
@@ -159,18 +159,18 @@ namespace bb::gfx {
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build loads on the spot, so that a file that can't be loaded stops the program at the call that asked for it.
 		}
-		return setting == 1;
+		return async::setting == 1;
 	}
 
 	void async_set_loading(bool enabled)
 	{
-		setting = enabled ? 1 : 0;
+		async::setting = enabled ? 1 : 0;
 	}
 
 	void async_submit(load_job* job)
 	{
-		start_workers();
-		queue->push(job);
+		async::start_workers();
+		async::queue->push(job);
 	}
 
 	bool async_finished(load_job* job)
@@ -180,12 +180,12 @@ namespace bb::gfx {
 
 	uint32_t async_finished_count()
 	{
-		return finished_count.load();
+		return async::finished_count.load();
 	}
 
 	void async_wait(load_job* job)
 	{
-		wait_done(job);
+		async::wait_done(job);
 	}
 
 	void async_discard(load_job* job)
@@ -197,7 +197,7 @@ namespace bb::gfx {
 		if (job->state.compare_exchange_strong(waiting, 3, std::memory_order_acq_rel)) {
 			return; // Still queued: the loader thread that takes it deletes it.
 		}
-		wait_done(job); // Running: the loader thread is still using it.
+		async::wait_done(job); // Running: the loader thread is still using it.
 		delete job;
 	}
 } // namespace bb::gfx
