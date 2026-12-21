@@ -364,7 +364,13 @@ elseif(PLATFORM STREQUAL "linux")
 				set(_SUDO sudo)
 			endif()
 			message(STATUS "Installing: ${_TEXT}")
-			_run("apt-get update failed" ${_SUDO} apt-get update)
+			# A broken source that has nothing to do with these packages (the runners' packages.microsoft.com answered 403 on
+			# 21 Dec 2026) makes apt-get update fail as a whole. The lists of the other sources are still updated, so that is
+			# only a warning: when a package really can't be found, apt-get install fails and says which.
+			execute_process(COMMAND ${_SUDO} apt-get update RESULT_VARIABLE _RESULT)
+			if(NOT _RESULT EQUAL 0)
+				message(WARNING "apt-get update failed (${_RESULT}); installing with the package lists that it could update")
+			endif()
 			_run("apt-get install failed" ${_SUDO} apt-get install -y --no-install-recommends ${_MISSING})
 		endif()
 	else()
