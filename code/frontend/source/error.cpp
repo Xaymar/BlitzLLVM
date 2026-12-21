@@ -59,7 +59,7 @@ std::string blitz::format(const char* format, ...)
 	return {buffer.data(), buffer.data() + length};
 }
 
-namespace {
+namespace blitz::frontend::error_text {
 	// The last file an excerpt was taken from, with where its lines begin.
 	struct excerpt_data {
 		std::filesystem::path           file;
@@ -69,12 +69,13 @@ namespace {
 		std::vector<size_t>             line_starts;
 	};
 
-	excerpt_data& excerpt_cache()
+	static excerpt_data& excerpt_cache()
 	{
 		static excerpt_data cache;
 		return cache;
 	}
-} // namespace
+} // namespace blitz::frontend::error_text
+using namespace blitz::frontend::error_text;
 
 void blitz::forget_source_excerpts()
 {
