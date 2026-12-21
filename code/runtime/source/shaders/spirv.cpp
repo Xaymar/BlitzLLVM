@@ -15,169 +15,167 @@
 #endif
 
 namespace bb::spirv {
-namespace {
-	struct api {
-		decltype(&::bs_version)          version;
-		decltype(&::bs_compile)          compile;
-		decltype(&::bs_output_ok)        ok;
-		decltype(&::bs_output_words)     words;
-		decltype(&::bs_output_log)       log;
-		decltype(&::bs_output_free)      free;
-	};
+struct api {
+	decltype(&::bs_version)          version;
+	decltype(&::bs_compile)          compile;
+	decltype(&::bs_output_ok)        ok;
+	decltype(&::bs_output_words)     words;
+	decltype(&::bs_output_log)       log;
+	decltype(&::bs_output_free)      free;
+};
 
-	std::mutex  lock;
-	std::string folder;
-	bool        tried = false;
-	bool        loaded = false;
-	std::string failure;
-	api         functions{};
-	std::string identity; // Size and time of the library file, for the keys of the cache. Empty if there is no file.
+static std::mutex  lock;
+static std::string folder;
+static bool        tried = false;
+static bool        loaded = false;
+static std::string failure;
+static api         functions{};
+static std::string identity; // Size and time of the library file, for the keys of the cache. Empty if there is no file.
 
 #if defined(_WIN32)
-	std::wstring wide(std::string const& utf8)
-	{
-		int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
-		if (length <= 0) {
-			return {};
-		}
-		std::wstring result(size_t(length), L'\0');
-		MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, result.data(), length);
-		result.resize(size_t(length - 1));
-		return result;
+static std::wstring wide(std::string const& utf8)
+{
+	int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+	if (length <= 0) {
+		return {};
 	}
+	std::wstring result(size_t(length), L'\0');
+	MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, result.data(), length);
+	result.resize(size_t(length - 1));
+	return result;
+}
 
-	std::string file_identity(std::string const& path)
-	{
-		WIN32_FILE_ATTRIBUTE_DATA data;
-		if (!GetFileAttributesExW(wide(path).c_str(), GetFileExInfoStandard, &data)) {
-			return {};
-		}
-		return std::to_string((uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow) + ":" + std::to_string((uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
+static std::string file_identity(std::string const& path)
+{
+	WIN32_FILE_ATTRIBUTE_DATA data;
+	if (!GetFileAttributesExW(wide(path).c_str(), GetFileExInfoStandard, &data)) {
+		return {};
 	}
+	return std::to_string((uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow) + ":" + std::to_string((uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
+}
 
-	void* open_library(std::string const& path, std::string& error)
-	{
-		// By its full path, without the current folder and PATH, like the codecs. LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR refuses a relative path
-		// (error 87), so a relative folder is made absolute first.
-		std::wstring relative = wide(path);
-		DWORD        length   = GetFullPathNameW(relative.c_str(), 0, nullptr, nullptr);
-		std::wstring full(length ? length : 1, L'\0');
-		length = length ? GetFullPathNameW(relative.c_str(), length, full.data(), nullptr) : 0;
-		full.resize(length);
-		HMODULE module = LoadLibraryExW(length ? full.c_str() : relative.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
-		if (!module) {
-			error = "error " + std::to_string(GetLastError());
-		}
-		return module;
+static void* open_library(std::string const& path, std::string& error)
+{
+	// By its full path, without the current folder and PATH, like the codecs. LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR refuses a relative path
+	// (error 87), so a relative folder is made absolute first.
+	std::wstring relative = wide(path);
+	DWORD        length   = GetFullPathNameW(relative.c_str(), 0, nullptr, nullptr);
+	std::wstring full(length ? length : 1, L'\0');
+	length = length ? GetFullPathNameW(relative.c_str(), length, full.data(), nullptr) : 0;
+	full.resize(length);
+	HMODULE module = LoadLibraryExW(length ? full.c_str() : relative.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
+	if (!module) {
+		error = "error " + std::to_string(GetLastError());
 	}
+	return module;
+}
 
-	void* find_function(void* library, const char* name)
-	{
-		return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(library), name));
-	}
+static void* find_function(void* library, const char* name)
+{
+	return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(library), name));
+}
 #else
-	std::string file_identity(std::string const& path)
-	{
-		struct stat info;
-		if (::stat(path.c_str(), &info) != 0) {
-			return {};
-		}
+static std::string file_identity(std::string const& path)
+{
+	struct stat info;
+	if (::stat(path.c_str(), &info) != 0) {
+		return {};
+	}
 #if defined(__APPLE__)
-		int64_t nanoseconds = int64_t(info.st_mtimespec.tv_sec) * 1000000000 + info.st_mtimespec.tv_nsec;
+	int64_t nanoseconds = int64_t(info.st_mtimespec.tv_sec) * 1000000000 + info.st_mtimespec.tv_nsec;
 #else
-		int64_t nanoseconds = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
+	int64_t nanoseconds = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
 #endif
-		return std::to_string(uint64_t(info.st_size)) + ":" + std::to_string(nanoseconds);
-	}
+	return std::to_string(uint64_t(info.st_size)) + ":" + std::to_string(nanoseconds);
+}
 
-	void* open_library(std::string const& path, std::string& error)
-	{
-		void* library = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-		if (!library) {
-			const char* message = ::dlerror();
-			error               = message ? message : "unknown error";
-		}
-		return library;
+static void* open_library(std::string const& path, std::string& error)
+{
+	void* library = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+	if (!library) {
+		const char* message = ::dlerror();
+		error               = message ? message : "unknown error";
 	}
+	return library;
+}
 
-	void* find_function(void* library, const char* name)
-	{
-		return ::dlsym(library, name);
-	}
+static void* find_function(void* library, const char* name)
+{
+	return ::dlsym(library, name);
+}
 #endif
 
-	std::string library_path()
-	{
-		return folder + library_name;
-	}
+static std::string library_path()
+{
+	return folder + library_name;
+}
 
-	// The identity of the library file, worked out once (under lock).
-	std::string const& library_identity()
-	{
-		static bool known = false;
-		if (!known) {
-			identity = file_identity(library_path());
-			known    = true;
-		}
-		return identity;
+// The identity of the library file, worked out once (under lock).
+static std::string const& library_identity()
+{
+	static bool known = false;
+	if (!known) {
+		identity = file_identity(library_path());
+		known    = true;
 	}
+	return identity;
+}
 
-	bool load()
-	{
-		if (tried) {
-			return loaded;
-		}
-		tried            = true;
-		std::string path = library_path();
-		std::string error;
-		void*       library = open_library(path, error);
-		if (!library) {
-			failure = "The shader compiler '" + path + "' could not be loaded (" + error + "). It is copied next to the program by blitzcc.";
-			return false;
-		}
+static bool load()
+{
+	if (tried) {
+		return loaded;
+	}
+	tried            = true;
+	std::string path = library_path();
+	std::string error;
+	void*       library = open_library(path, error);
+	if (!library) {
+		failure = "The shader compiler '" + path + "' could not be loaded (" + error + "). It is copied next to the program by blitzcc.";
+		return false;
+	}
 #define BB_BS(field, name) functions.field = reinterpret_cast<decltype(functions.field)>(find_function(library, name))
-		BB_BS(version, "bs_version");
-		BB_BS(compile, "bs_compile");
-		BB_BS(ok, "bs_output_ok");
-		BB_BS(words, "bs_output_words");
-		BB_BS(log, "bs_output_log");
-		BB_BS(free, "bs_output_free");
+	BB_BS(version, "bs_version");
+	BB_BS(compile, "bs_compile");
+	BB_BS(ok, "bs_output_ok");
+	BB_BS(words, "bs_output_words");
+	BB_BS(log, "bs_output_log");
+	BB_BS(free, "bs_output_free");
 #undef BB_BS
-		if (!functions.version || (functions.version() != BS_VERSION)) {
-			failure = "The shader compiler '" + path + "' is of another version of BlitzLLVM than the program (expected interface " + std::to_string(BS_VERSION) + ").";
-			return false;
-		}
-		if (!functions.compile || !functions.ok || !functions.words || !functions.log || !functions.free) {
-			failure = "The shader compiler '" + path + "' lacks functions that the program needs.";
-			return false;
-		}
-		loaded = true;
-		return true;
+	if (!functions.version || (functions.version() != BS_VERSION)) {
+		failure = "The shader compiler '" + path + "' is of another version of BlitzLLVM than the program (expected interface " + std::to_string(BS_VERSION) + ").";
+		return false;
 	}
+	if (!functions.compile || !functions.ok || !functions.words || !functions.log || !functions.free) {
+		failure = "The shader compiler '" + path + "' lacks functions that the program needs.";
+		return false;
+	}
+	loaded = true;
+	return true;
+}
 
-	// Everything that the words depend on, in one string.
-	std::string key_of(request const& what, std::string const& library)
-	{
-		std::string key = "spirv1";
-		auto        add = [&](std::string const& part) {
-			key += '\0';
-			key += std::to_string(part.size());
-			key += ':';
-			key += part;
-		};
-		add(library);
-		add(std::to_string(int(what.stage)) + "," + std::to_string(int(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
-		add(std::to_string(what.defines.size()));
-		for (auto const& define : what.defines) {
-			add(define);
-		}
-		add(std::to_string(what.sources.size()));
-		for (auto const& source : what.sources) {
-			add(source);
-		}
-		return key;
+// Everything that the words depend on, in one string.
+static std::string key_of(request const& what, std::string const& library)
+{
+	std::string key = "spirv1";
+	auto        add = [&](std::string const& part) {
+		key += '\0';
+		key += std::to_string(part.size());
+		key += ':';
+		key += part;
+	};
+	add(library);
+	add(std::to_string(int(what.stage)) + "," + std::to_string(int(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
+	add(std::to_string(what.defines.size()));
+	for (auto const& define : what.defines) {
+		add(define);
 	}
-} // namespace
+	add(std::to_string(what.sources.size()));
+	for (auto const& source : what.sources) {
+		add(source);
+	}
+	return key;
+}
 
 void set_library_folder(std::string const& path)
 {
