@@ -36,12 +36,12 @@
 #include <vector>
 
 namespace bb::gfx {
-	namespace {
-		constexpr uint64_t block_size      = uint64_t(8) << 20; // A block that one surface does not need more of.
-		constexpr uint64_t block_alignment = 64;                // Parts start on a cache line, so posed vertices are a whole number of them from the start.
-		constexpr uint32_t skin_words      = 20;                // A vertex of a rest pose.
-		constexpr uint32_t md2_words       = 6;                 // A vertex of an .md2 frame or of the pose a change started from.
-		constexpr uint32_t group_size      = 64;                // local_size_x of the shaders.
+	namespace pose {
+		static constexpr uint64_t block_size      = uint64_t(8) << 20; // A block that one surface does not need more of.
+		static constexpr uint64_t block_alignment = 64;                // Parts start on a cache line, so posed vertices are a whole number of them from the start.
+		static constexpr uint32_t skin_words      = 20;                // A vertex of a rest pose.
+		static constexpr uint32_t md2_words       = 6;                 // A vertex of an .md2 frame or of the pose a change started from.
+		static constexpr uint32_t group_size      = 64;                // local_size_x of the shaders.
 
 		struct free_range {
 			uint64_t offset, size;
@@ -80,23 +80,23 @@ namespace bb::gfx {
 			uint32_t vertices;
 		};
 
-		std::vector<pose_block*>                                       blocks;
-		std::map<std::pair<const void*, uint32_t>, md2_frames>         md2_in_block; // By the frames of a file and the block.
-		std::vector<pending_free>                                      pending;
-		std::vector<pose_copy>                                         pose_copies;
-		std::vector<pose_job>                                          jobs;
-		bb::buffer<uint8_t, 64>                                        frame_bytes; // What goes to the buffer of the frame slot.
-		rhi::gpu_buffer                                                frame_buffers[frame_slots];
-		rhi::pipeline_layout                                           layout;
-		rhi::pipeline                                                  skin_pipeline, md2_pipeline;
-		rhi::shader                                                    skin_shader, md2_shader;
+		static std::vector<pose_block*>                                       blocks;
+		static std::map<std::pair<const void*, uint32_t>, md2_frames>         md2_in_block; // By the frames of a file and the block.
+		static std::vector<pending_free>                                      pending;
+		static std::vector<pose_copy>                                         pose_copies;
+		static std::vector<pose_job>                                          jobs;
+		static bb::buffer<uint8_t, 64>                                        frame_bytes; // What goes to the buffer of the frame slot.
+		static rhi::gpu_buffer                                                frame_buffers[frame_slots];
+		static rhi::pipeline_layout                                           layout;
+		static rhi::pipeline                                                  skin_pipeline, md2_pipeline;
+		static rhi::shader                                                    skin_shader, md2_shader;
 
-		uint64_t aligned(uint64_t bytes)
+		static uint64_t aligned(uint64_t bytes)
 		{
 			return (bytes + block_alignment - 1) / block_alignment * block_alignment;
 		}
 
-		bool take_range(pose_block& b, uint64_t size, uint64_t& offset)
+		static bool take_range(pose_block& b, uint64_t size, uint64_t& offset)
 		{
 			for (size_t i = 0; i < b.free.size(); i++) {
 				free_range& r = b.free[i];
@@ -113,7 +113,7 @@ namespace bb::gfx {
 			return false;
 		}
 
-		void give_range(pose_block& b, uint64_t offset, uint64_t size)
+		static void give_range(pose_block& b, uint64_t offset, uint64_t size)
 		{
 			size_t at = 0;
 			while ((at < b.free.size()) && (b.free[at].offset < offset)) {
@@ -130,7 +130,7 @@ namespace bb::gfx {
 			}
 		}
 
-		uint32_t new_block(uint64_t at_least)
+		static uint32_t new_block(uint64_t at_least)
 		{
 			pose_block* b = new pose_block();
 			b->size       = at_least > block_size ? aligned(at_least) : block_size;
@@ -141,7 +141,7 @@ namespace bb::gfx {
 		}
 
 		// Bytes for the buffer of the frame, 16 aligned (the bone matrices are read as vectors). Where they start in it.
-		uint64_t frame_space(uint64_t size)
+		static uint64_t frame_space(uint64_t size)
 		{
 			uint64_t at = (uint64_t(frame_bytes.size) + 15) & ~uint64_t(15);
 			if (at + size > UINT32_MAX) {
@@ -153,7 +153,7 @@ namespace bb::gfx {
 		}
 
 		// Copies bytes into a block when the frame is recorded.
-		void upload(uint32_t block, uint64_t to, const void* data, uint64_t size)
+		static void upload(uint32_t block, uint64_t to, const void* data, uint64_t size)
 		{
 			if (!size) {
 				return;
@@ -162,7 +162,8 @@ namespace bb::gfx {
 			memcpy(frame_bytes.data + from, data, size_t(size));
 			pose_copies.push_back({ block, from, to, size });
 		}
-	} // namespace
+} // namespace pose
+using namespace pose;
 
 	// What one surface has in a block.
 	struct surface_pose {
@@ -181,15 +182,15 @@ namespace bb::gfx {
 		uint32_t posed_flush = UINT32_MAX, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
 	};
 
-	namespace {
-		void free_later(uint32_t block, uint64_t offset, uint64_t size)
+	namespace pose {
+		static void free_later(uint32_t block, uint64_t offset, uint64_t size)
 		{
 			if (size) {
 				pending.push_back({ block, offset, size, flush_number });
 			}
 		}
 
-		void release_parts(surface_pose& p)
+		static void release_parts(surface_pose& p)
 		{
 			if (p.block == UINT32_MAX) {
 				return;
@@ -208,7 +209,7 @@ namespace bb::gfx {
 		}
 
 		// Finds room for the parts of a surface in one block, with the frames of its .md2 file if the block does not have them yet.
-		bool place_parts(surface_pose& p, uint64_t vertices_size, uint64_t rest_size, bb::md2_pose const* md2)
+		static bool place_parts(surface_pose& p, uint64_t vertices_size, uint64_t rest_size, bb::md2_pose const* md2)
 		{
 			const uint64_t frames_size = md2 ? aligned(uint64_t(md2->frames) * md2->vertices * md2_words * 4) : 0;
 			for (uint32_t pass = 0; pass < 2; pass++) {
@@ -271,7 +272,7 @@ namespace bb::gfx {
 
 		// The rest pose of a skinned surface in the layout of the shader, from vertex first to before end, and the vertices that no bone moves
 		// pointed at the first matrix.
-		void send_rest(surface_pose& p, bb::skin_data const& sk, uint32_t first, uint32_t end)
+		static void send_rest(surface_pose& p, bb::skin_data const& sk, uint32_t first, uint32_t end)
 		{
 			if (end <= first) {
 				return;
@@ -301,7 +302,7 @@ namespace bb::gfx {
 			}
 			upload(p.block, p.rest + uint64_t(first) * skin_words * 4, words.data(), uint64_t(words.size()) * 4);
 		}
-	} // namespace
+} // namespace pose
 
 	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out)
 	{
