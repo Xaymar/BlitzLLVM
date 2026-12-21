@@ -41,15 +41,15 @@
 using namespace JPH;
 using bp_shapes::ellipsoid_shape;
 
-namespace {
+namespace blitzphysics::simulation {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // The job system is shared by all simulations: threads of one are not worth more than the cores of the machine.
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-std::mutex                           jobs_lock;
-std::unique_ptr<JobSystemThreadPool> jobs;
-uint32_t                             jobs_users = 0;
+static std::mutex                           jobs_lock;
+static std::unique_ptr<JobSystemThreadPool> jobs;
+static uint32_t                             jobs_users = 0;
 
-JobSystemThreadPool* jobs_acquire(uint32_t threads)
+static JobSystemThreadPool* jobs_acquire(uint32_t threads)
 {
 	std::lock_guard<std::mutex> guard(jobs_lock);
 	if (jobs_users++ == 0) {
@@ -62,7 +62,7 @@ JobSystemThreadPool* jobs_acquire(uint32_t threads)
 	return jobs.get();
 }
 
-void jobs_release()
+static void jobs_release()
 {
 	std::lock_guard<std::mutex> guard(jobs_lock);
 	if (--jobs_users == 0) {
@@ -73,8 +73,8 @@ void jobs_release()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Two layers for Jolt: what does not move, and what does. Which bodies collide is decided by the masks of the bodies.
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-constexpr ObjectLayer       layer_static = 0, layer_moving = 1;
-constexpr BroadPhaseLayer   broad_static(0), broad_moving(1);
+static constexpr ObjectLayer       layer_static = 0, layer_moving = 1;
+static constexpr BroadPhaseLayer   broad_static(0), broad_moving(1);
 
 class broad_phase_layers final : public BroadPhaseLayerInterface {
 	public:
@@ -184,8 +184,9 @@ struct sim_body {
 	Quat      target_rotation = Quat::sIdentity();
 };
 
-EMotionType to_motion(uint32_t motion) { return (motion == BP_DYNAMIC) ? EMotionType::Dynamic : (motion == BP_KINEMATIC) ? EMotionType::Kinematic : EMotionType::Static; }
-} // namespace
+static EMotionType to_motion(uint32_t motion) { return (motion == BP_DYNAMIC) ? EMotionType::Dynamic : (motion == BP_KINEMATIC) ? EMotionType::Kinematic : EMotionType::Static; }
+} // namespace blitzphysics::simulation
+using namespace blitzphysics::simulation;
 
 struct sim_constraint {
 	Ref<TwoBodyConstraint> constraint;
@@ -210,8 +211,8 @@ struct bp_sim {
 	bp_sim_settings                   settings{};
 };
 
-namespace {
-void apply_settings(bp_sim* sim)
+namespace blitzphysics::simulation {
+static void apply_settings(bp_sim* sim)
 {
 	const bp_sim_settings& s = sim->settings;
 	PhysicsSettings        p = sim->system.GetPhysicsSettings();
@@ -227,15 +228,15 @@ void apply_settings(bp_sim* sim)
 	sim->system.SetPhysicsSettings(p);
 }
 
-sim_body* find(const bp_sim* sim, bp_body body)
+static sim_body* find(const bp_sim* sim, bp_body body)
 {
 	auto found = const_cast<bp_sim*>(sim)->bodies.find(body);
 	return (found == sim->bodies.end()) ? nullptr : &found->second;
 }
 
-bool finite(float v) { return std::isfinite(v); }
+static bool finite(float v) { return std::isfinite(v); }
 
-RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
+static RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
 {
 	is_mesh = false;
 	Vec3 scale = to_vec(d->scale);
@@ -311,12 +312,12 @@ RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
 	return nullptr;
 }
 
-EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular)
+static EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular)
 {
 	uint8_t all = 0b111111, locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
 	return EAllowedDOFs(all & ~locked);
 }
-} // namespace
+} // namespace blitzphysics::simulation
 
 extern "C" {
 BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads)
@@ -887,7 +888,7 @@ BP_API void bp_sim_contacts_clear(bp_sim* sim)
 	sim->listener.listed = false;
 }
 
-namespace {
+namespace blitzphysics::simulation {
 // Lets through the bodies of the layers that a query asks for.
 class query_filter final : public BodyFilter {
 	public:
@@ -900,14 +901,14 @@ class query_filter final : public BodyFilter {
 	uint32_t      flags;
 };
 
-void fill_hit(const bp_sim* sim, const Body& body, bp_query_hit* hit)
+static void fill_hit(const bp_sim* sim, const Body& body, bp_query_hit* hit)
 {
 	hit->body = body.GetID().GetIndexAndSequenceNumber();
 	hit->user = body.GetUserData();
 	(void)sim;
 }
 
-uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uint64_t* out, uint32_t capacity)
+static uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uint64_t* out, uint32_t capacity)
 {
 	std::sort(found.begin(), found.end());
 	found.erase(std::unique(found.begin(), found.end()), found.end());
@@ -917,7 +918,7 @@ uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uint64_t* 
 	}
 	return uint32_t(found.size());
 }
-} // namespace
+} // namespace blitzphysics::simulation
 
 BP_API int bp_sim_ray_cast(const bp_sim* sim, const float origin[3], const float direction[3], uint64_t mask, uint32_t flags, bp_query_hit* hit)
 {
@@ -1074,13 +1075,13 @@ BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, const float center[3], con
 	return overlap(sim, shape, to_vec(center), rotation ? to_quat(rotation) : Quat::sIdentity(), mask, flags, out, capacity);
 }
 
-namespace {
-sim_constraint* find_constraint(const bp_sim* sim, bp_constraint c)
+namespace blitzphysics::simulation {
+static sim_constraint* find_constraint(const bp_sim* sim, bp_constraint c)
 {
 	auto found = const_cast<bp_sim*>(sim)->constraints.find(c);
 	return (found == sim->constraints.end()) ? nullptr : &found->second;
 }
-} // namespace
+} // namespace blitzphysics::simulation
 
 BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* d)
 {
