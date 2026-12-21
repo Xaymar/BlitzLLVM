@@ -79,11 +79,25 @@ def sort_key(tag):
     return numbers, (1, []) if parts is None else (0, parts)
 
 
-def previous_tag(tag):
-    """The closest lower version tag. A stable release compares against the last stable one, a pre-release against any."""
+def full_release_tags(repo):
+    """The tags of the full releases on GitHub: published and not pre-releases (made so by hand, see the top of this file)."""
+    tags, page = set(), 1
+    while True:
+        batch = json.loads(gh("api", f"repos/{repo}/releases?per_page=100&page={page}").stdout)
+        tags |= {r["tag_name"] for r in batch if not r["draft"] and not r["prerelease"]}
+        if len(batch) < 100:
+            return tags
+        page += 1
+
+
+def previous_tag(tag, full_releases=None):
+    """The closest lower version tag of a full release, so that the notes list everything since the last full release (also those of a
+    pre-release, which may become the next full release). Without the list of full releases (a dry run) the tags without a suffix count."""
     candidates = [t for t in git("tag", "--list").splitlines() if t != tag and parse_tag(t)]
-    if not parse_tag(tag)[1]:
+    if full_releases is None:
         candidates = [t for t in candidates if not parse_tag(t)[1]]
+    else:
+        candidates = [t for t in candidates if t in full_releases]
     lower = [t for t in candidates if sort_key(t) < sort_key(tag)]
     return max(lower, key=sort_key) if lower else None
 
@@ -297,7 +311,7 @@ def main():
     if git("rev-parse", "--is-shallow-repository") == "true" and not args.dry_run:
         raise ReleaseError("The clone is shallow, the changelog needs the full history (fetch-depth: 0).")
 
-    previous = previous_tag(tag)
+    previous = previous_tag(tag, None if args.dry_run else full_release_tags(args.repo))
 
     def make_notes(assets):
         return notes(args.repo, tag, previous, target, assets)
