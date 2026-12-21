@@ -64,6 +64,7 @@
 		{"match": "^(docs|extra|third_party/(blitz3d|blitz3d_soloud|blitzplus_msvc2017|blitzforum-help))(/|$)", "areas": "none", "note": "Documentation and reference sources"},
 		{"match": "^(README\\.adoc|BlitzLLVM\\.code-workspace|\\.gitignore|\\.gitattributes|\\.editorconfig|\\.clang-format|\\.clang-tidy)$", "areas": "none"},
 		{"match": "^tools/(check_environment\\.py|wiki/pages/Environment-Variables\\.md)$", "areas": [], "note": "Only the test environment-variables, which no area owns, runs"},
+		{"match": "^tools/check_unnamed_namespaces\\.py$", "areas": [], "note": "Only the test unnamed-namespaces, which no area owns, runs"},
 		{"match": "^tools/(wiki/|benchmark_|generate_(?!shaders)|render_|culling_|extract_font)", "areas": "none", "note": "Wiki, benchmarks and fixture generators"},
 		{"match": "^tools/suite_(functions|signatures)\\.py$", "areas": []},
 		{"match": "^tools/suite_merge\\.py$", "areas": "none", "note": "Only run by hand when programs of the suite are merged"},
