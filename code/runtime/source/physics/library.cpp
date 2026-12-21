@@ -12,11 +12,11 @@ namespace bb::gfx {
 }
 
 namespace bb::physics {
-namespace {
-	api  functions = {};
-	bool tried = false, loaded = false;
+namespace loader {
+	static api  functions = {};
+	static bool tried = false, loaded = false;
 
-	SDL_SharedObject* open_file(const std::string& file)
+	static SDL_SharedObject* open_file(const std::string& file)
 	{
 		if (const char* base = SDL_GetBasePath()) {
 			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
@@ -25,7 +25,8 @@ namespace {
 		}
 		return nullptr;
 	}
-} // namespace
+} // namespace loader
+using namespace loader;
 
 api const* library()
 {
