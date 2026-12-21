@@ -22,8 +22,8 @@
 
 using namespace bb::gfx;
 
-namespace {
-	int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
+namespace bb::gfx::oit {
+	static int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
@@ -36,16 +36,16 @@ namespace {
 		bb::rhi::binding_group set;
 		uint32_t        width  = 0, height = 0;
 	};
-	constexpr uint32_t max_sizes = 4;
-	image_set        cache[max_sizes];
-	bb::rhi::pipeline_layout layout;
-	std::map<bb::rhi::format, bb::rhi::pipeline[7]> composites;
-	bb::rhi::pipeline_layout layout3d_moments;
+	static constexpr uint32_t max_sizes = 4;
+	static image_set        cache[max_sizes];
+	static bb::rhi::pipeline_layout layout;
+	static std::map<bb::rhi::format, bb::rhi::pipeline[7]> composites;
+	static bb::rhi::pipeline_layout layout3d_moments;
 
-	constexpr bb::rhi::format formats[5] = { bb::rhi::format::rgba16f, bb::rhi::format::r32f, bb::rhi::format::rgba16f, bb::rhi::format::rgba16f, bb::rhi::format::rgba32f };
+	static constexpr bb::rhi::format formats[5] = { bb::rhi::format::rgba16f, bb::rhi::format::r32f, bb::rhi::format::rgba16f, bb::rhi::format::rgba16f, bb::rhi::format::rgba32f };
 
 	// The layout of the passes over the picture: they read the group of the sums.
-	void create_set_layout()
+	static void create_set_layout()
 	{
 		bb::rhi::layout_desc desc;
 		desc.sets[0]   = bb::rhi::group_kind::images8;
@@ -53,7 +53,7 @@ namespace {
 		layout         = bb::rhi::get_layout(desc);
 	}
 
-	image_set& images_for(uint32_t width, uint32_t height)
+	static image_set& images_for(uint32_t width, uint32_t height)
 	{
 		for (image_set& entry : cache) {
 			if (entry.images[0].image && (entry.width == width) && (entry.height == height)) {
@@ -96,7 +96,7 @@ namespace {
 	}
 
 	// The passes over the picture for a target of the format: blend state is what makes each put its sums on it.
-	bb::rhi::pipeline* composites_for(bb::rhi::format format)
+	static bb::rhi::pipeline* composites_for(bb::rhi::format format)
 	{
 		auto found = composites.find(format);
 		if (found != composites.end()) {
@@ -152,7 +152,8 @@ namespace {
 		destroy_shader(vs);
 		return made;
 	}
-} // namespace
+} // namespace bb::gfx::oit
+using namespace bb::gfx::oit;
 
 namespace bb::gfx {
 	// PreloadShader 0: the passes that put the sums on the picture, for the targets of 3D (the buffers of Graphics, and RGBA8 textures),
