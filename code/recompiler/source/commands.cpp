@@ -9,8 +9,8 @@
 #include <unordered_map>
 
 namespace blitz::recompiler {
-	namespace {
-		std::vector<command> build()
+	namespace commands {
+		static std::vector<command> build()
 		{
 			std::vector<command> list;
 			for (auto const& e : blitz::compiler_detail::builtins) {
@@ -22,7 +22,7 @@ namespace blitz::recompiler {
 			return list;
 		}
 
-		std::unordered_map<std::string, size_t> index(std::vector<command> const& list)
+		static std::unordered_map<std::string, size_t> index(std::vector<command> const& list)
 		{
 			std::unordered_map<std::string, size_t> m;
 			for (size_t i = 0; i < list.size(); i++) {
@@ -30,17 +30,17 @@ namespace blitz::recompiler {
 			}
 			return m;
 		}
-	} // namespace
+} // namespace commands
 
 	std::vector<command> const& all_commands()
 	{
-		static const std::vector<command> list = build();
+		static const std::vector<command> list = commands::build();
 		return list;
 	}
 
 	command const* find_command(std::string const& name)
 	{
-		static const auto idx = index(all_commands());
+		static const auto idx = commands::index(all_commands());
 		auto              it  = idx.find(name);
 		return it == idx.end() ? nullptr : &all_commands()[it->second];
 	}
