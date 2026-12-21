@@ -129,17 +129,17 @@ void blitz::parser::parse_function()
 	_program->functions.push_back(std::move(fn));
 }
 
-namespace {
+namespace blitz::frontend::parser_declarations {
 	// Windows opens a device for these names in any folder, with any extension (`COM1.bb`, `nul.txt`), which can block the compiler or
 	// send data to real hardware. They are never a file that can be included.
 	/** The path as UTF-8. Not string(), which throws on Windows for characters outside of its code page. */
-	std::string utf8_text(std::filesystem::path const& path)
+	static std::string utf8_text(std::filesystem::path const& path)
 	{
 		auto text = path.u8string();
 		return std::string(text.begin(), text.end());
 	}
 
-	bool is_device_name(std::filesystem::path const& part)
+	static bool is_device_name(std::filesystem::path const& part)
 	{
 		std::string name = utf8_text(part);
 		name             = name.substr(0, name.find('.'));
@@ -157,7 +157,8 @@ namespace {
 		}
 		return false;
 	}
-} // namespace
+} // namespace blitz::frontend::parser_declarations
+using namespace blitz::frontend::parser_declarations;
 
 std::filesystem::path blitz::parser::find_include(std::string const& name, std::filesystem::path const& from_dir, std::filesystem::path const& root_dir,
                                                   std::vector<std::filesystem::path> const& include_dirs, std::string& why, bool utf8)
