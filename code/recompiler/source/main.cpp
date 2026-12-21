@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 #include "commands.hpp"
+#include "command_line.hpp"
 #include "installation.hpp"
 #include "keywords.hpp"
 #include "lift.hpp"
@@ -52,19 +53,6 @@ namespace blitz::recompiler::program {
 				  << "  -q               Print nothing except errors.\n"
 				  << "  -h, --help       This text.\n"
 				  << "Everything after a lone '--' is passed to blitzcc as-is (-O3, --target, ...).\n";
-	}
-
-	static std::string quote(std::string const& a)
-	{
-#if defined(_WIN32)
-		return "\"" + a + "\"";
-#else
-		std::string r = "'";
-		for (char c : a) {
-			r += (c == '\'') ? std::string("'\\''") : std::string(1, c);
-		}
-		return r + "'";
-#endif
 	}
 
 	static std::vector<uint8_t> read_file(fs::path const& p)
@@ -253,14 +241,14 @@ int main(int argc, char** argv)
 				throw std::runtime_error("Writing '" + ir_file.generic_string() + "' failed.");
 			}
 		}
-		std::string command = quote(blitzcc.string()) + " -q";
+		std::string command = blitz::tools::shell_quote(blitzcc.string()) + " -q";
 		if (compatibility) {
 			command += " --compatibility"; // The runtime is built for it too (docs/Compatibility-Mode.md, File names).
 		}
 		for (auto const& p : passthrough) {
-			command += " " + quote(p);
+			command += " " + blitz::tools::shell_quote(p);
 		}
-		command += " -o " + quote(output.string()) + " " + quote(ir_file.string());
+		command += " -o " + blitz::tools::shell_quote(output.string()) + " " + blitz::tools::shell_quote(ir_file.string());
 		if (verbose) {
 			std::cout << command << std::endl;
 		}

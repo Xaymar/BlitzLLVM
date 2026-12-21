@@ -20,6 +20,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 	"source/diff.cpp"
 	"source/files.hpp"
 	"source/files.cpp"
+	"source/command_line.hpp"
+	"source/command_line.cpp"
 	"source/installation.hpp"
 	"source/installation.cpp"
 	"source/edits.hpp"
