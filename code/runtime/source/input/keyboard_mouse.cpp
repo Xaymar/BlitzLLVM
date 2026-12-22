@@ -140,13 +140,13 @@ namespace bb::gfx {
 		char* rest = nullptr;
 		for (char* item = SDL_strtok_r(copy, ",", &rest); item; item = SDL_strtok_r(nullptr, ",", &rest)) {
 			SDL_Event event = {};
-			int       n     = atoi(item + 1);
+			int       value = atoi(item + 1);
 			switch (item[0]) {
 			case 'd':
-				which = Uint32(n);
+				which = Uint32(value);
 				break;
 			case 'k':
-				if (SDL_Scancode sdl = sdl_key(n)) {
+				if (SDL_Scancode sdl = sdl_key(value)) {
 					event.key.scancode = sdl;
 					event.key.windowID = window;
 					event.key.which    = which;
@@ -159,9 +159,9 @@ namespace bb::gfx {
 				}
 				break;
 			case 'm':
-				event.button.button   = (n == 1) ? SDL_BUTTON_LEFT : ((n == 2) ? SDL_BUTTON_RIGHT : ((n == 4) ? SDL_BUTTON_X1 : ((n == 5) ? SDL_BUTTON_X2 : SDL_BUTTON_MIDDLE)));
+				event.button.button   = (value == 1) ? SDL_BUTTON_LEFT : ((value == 2) ? SDL_BUTTON_RIGHT : ((value == 4) ? SDL_BUTTON_X1 : ((value == 5) ? SDL_BUTTON_X2 : SDL_BUTTON_MIDDLE)));
 				event.button.windowID = window;
-				event.button.which   = which;
+				event.button.which    = which;
 				event.button.x        = float(g.input.mouse_position.x);
 				event.button.y        = float(g.input.mouse_position.y);
 				if ((window != graphics_window) && (placed_window == window)) {
@@ -200,30 +200,30 @@ namespace bb::gfx {
 				}
 				break;
 			case 'w':
-				event.type         = SDL_EVENT_MOUSE_WHEEL;
+				event.type           = SDL_EVENT_MOUSE_WHEEL;
 				event.wheel.windowID = window;
 				event.wheel.which    = which;
-				event.wheel.y      = float(n);
+				event.wheel.y        = float(value);
 				SDL_PushEvent(&event);
 				break;
 			case '@': // @N: what follows goes to the window of gadget N (a window of the GUI); @0 is the window of Graphics again.
 				window = graphics_window;
-				if (surface_state* s = extra_surface(bb_gui_window_surface(n)); s && s->window) {
-					window = SDL_GetWindowID(s->window);
+				if (surface_state* extra = extra_surface(bb_gui_window_surface(value)); extra && extra->window) {
+					window = SDL_GetWindowID(extra->window);
 				}
 				break;
 			case 'p': // pX:Y, the mouse moves to X,Y of the window (of the buffer, for the window of Graphics).
 				event.type            = SDL_EVENT_MOUSE_MOTION;
 				event.motion.windowID = window;
-				event.motion.x        = float(n);
+				event.motion.x        = float(value);
 				if (const char* colon = strchr(item, ':')) {
 					event.motion.y = float(atoi(colon + 1));
 				}
 				if (window == graphics_window) {
 					buffer_to_window(event.motion.x, event.motion.y, &event.motion.x, &event.motion.y);
-				} else if (surface_state* s = extra_surface_of_window(window); s && s->gui) {
-					event.motion.x *= s->units; // A window of the GUI is scaled: the mouse of SDL is in its units.
-					event.motion.y *= s->units;
+				} else if (surface_state* extra = extra_surface_of_window(window); extra && extra->gui) {
+					event.motion.x *= extra->units; // A window of the GUI is scaled: the mouse of SDL is in its units.
+					event.motion.y *= extra->units;
 				}
 				placed_window = window;
 				placed_x      = event.motion.x;
@@ -231,10 +231,10 @@ namespace bb::gfx {
 				SDL_PushEvent(&event);
 				break;
 			case 'r': // rX:Y, the mouse moves by X and Y without anything telling where it is.
-				event.type             = SDL_EVENT_MOUSE_MOTION;
-				event.motion.windowID  = window;
-				event.motion.which     = which;
-				event.motion.xrel      = float(n);
+				event.type            = SDL_EVENT_MOUSE_MOTION;
+				event.motion.windowID = window;
+				event.motion.which    = which;
+				event.motion.xrel     = float(value);
 				if (const char* colon = strchr(item, ':')) {
 					event.motion.yrel = float(atoi(colon + 1));
 				}
@@ -246,7 +246,7 @@ namespace bb::gfx {
 				event.type           = SDL_EVENT_MOUSE_WHEEL;
 				event.wheel.windowID = window;
 				event.wheel.which    = which;
-				event.wheel.y        = float(n) / 10.0f;
+				event.wheel.y        = float(value) / 10.0f;
 				SDL_PushEvent(&event);
 				break;
 			case 't':
@@ -292,7 +292,7 @@ namespace bb::gfx {
 		return int(lroundf(float(value) / (units > 0.0f ? units : 1.0f)));
 	}
 
-	static void gui_window_event(surface_state& s, int handle, SDL_Event const& event)
+	static void gui_window_event(surface_state& extra, int handle, SDL_Event const& event)
 	{
 		switch (event.type) {
 		case SDL_EVENT_WINDOW_MOVED: {
@@ -301,10 +301,10 @@ namespace bb::gfx {
 			break;
 		}
 		case SDL_EVENT_WINDOW_RESIZED:
-			bb_gui_window_event(handle, 2, in_program_units(event.window.data1, s.units), in_program_units(event.window.data2, s.units));
+			bb_gui_window_event(handle, 2, in_program_units(event.window.data1, extra.units), in_program_units(event.window.data2, extra.units));
 			break;
 		case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-			if (update_gui_scale(s)) {
+			if (update_gui_scale(extra)) {
 				bb_gui_window_event(handle, 11, 0, 0);
 			}
 			break;
@@ -470,11 +470,11 @@ namespace bb::gfx {
 				}
 				int key = blitz_key(event.key.scancode);
 				if (key) {
-					if (device_input* d = keyboard_device_input(event.key.which)) {
-						if (!d->keys[key]) {
-							d->key_hits[key]++;
+					if (device_input* device = keyboard_device_input(event.key.which)) {
+						if (!device->keys[key]) {
+							device->key_hits[key]++;
 						}
-						d->keys[key] = true;
+						device->keys[key] = true;
 					}
 					if (!g.input.keys[key]) {
 						g.input.key_hits[key]++;
@@ -548,13 +548,13 @@ namespace bb::gfx {
 				// as ToAscii did for the originals (128 for the euro sign), and its code point otherwise. In compatibility mode
 				// strings are Windows-1252, so a character that it does not have gives nothing.
 				const char* text = event.text.text;
-				while (uint32_t c = bb_utf8_next(&text)) {
-					if (((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
+				while (uint32_t codepoint = bb_utf8_next(&text)) {
+					if (((codepoint >= 0x80) && (codepoint < 0xA0)) || (codepoint == 0xFFFD)) {
 						continue; // Not the C1 controls, nor what was not UTF-8.
 					}
-					int code = bb_1252_from_codepoint(c);
+					int code = bb_1252_from_codepoint(codepoint);
 					if ((code < 0) && !bb_text_compatibility()) {
-						code = int(c);
+						code = int(codepoint);
 					}
 					if (code > 0) {
 						push_key(code);
@@ -564,15 +564,15 @@ namespace bb::gfx {
 			}
 			case SDL_EVENT_MOUSE_WHEEL:
 				device_used(true, event.wheel.which);
-				if (device_input* d = mouse_device_input(event.wheel.which)) {
-					d->dz += event.wheel.y;
+				if (device_input* device = mouse_device_input(event.wheel.which)) {
+					device->dz += event.wheel.y;
 					if (g.input.raw_input) {
-						d->z_frac += event.wheel.y;
-						int whole = int(d->z_frac);
-						d->z_frac -= float(whole);
-						d->z += whole;
+						device->z_frac += event.wheel.y;
+						int whole = int(device->z_frac);
+						device->z_frac -= float(whole);
+						device->z += whole;
 					} else {
-						d->z += int(event.wheel.y);
+						device->z += int(event.wheel.y);
 					}
 				}
 				g.input.mouse_dz += event.wheel.y;
@@ -594,8 +594,8 @@ namespace bb::gfx {
 				device_used(false, event.key.which);
 				int key = blitz_key(event.key.scancode);
 				if (key) {
-					if (device_input* d = keyboard_device_input(event.key.which)) {
-						d->keys[key] = false;
+					if (device_input* device = keyboard_device_input(event.key.which)) {
+						device->keys[key] = false;
 					}
 					g.input.keys[key] = false;
 					if (key < key_extended) {
@@ -610,16 +610,16 @@ namespace bb::gfx {
 				buffer_pixel_size(&px, &py);
 				float dx = event.motion.xrel / px, dy = event.motion.yrel / py;
 				device_used(true, event.motion.which);
-				if (device_input* d = mouse_device_input(event.motion.which)) {
-					if (!d->placed) {
-						d->placed = true;
-						d->px     = float(g.width - 1) / 2;
-						d->py     = float(g.height - 1) / 2;
+				if (device_input* device = mouse_device_input(event.motion.which)) {
+					if (!device->placed) {
+						device->placed = true;
+						device->px     = float(g.width - 1) / 2;
+						device->py     = float(g.height - 1) / 2;
 					}
-					d->px = fminf(fmaxf(d->px + dx, 0.0f), float(g.width - 1));
-					d->py = fminf(fmaxf(d->py + dy, 0.0f), float(g.height - 1));
-					d->dx += dx;
-					d->dy += dy;
+					device->px = fminf(fmaxf(device->px + dx, 0.0f), float(g.width - 1));
+					device->py = fminf(fmaxf(device->py + dy, 0.0f), float(g.height - 1));
+					device->dx += dx;
+					device->dy += dy;
 				}
 				if (g.input.mouse_relative && !gui_window) {
 					g.input.mouse_px = fminf(fmaxf(g.input.mouse_px + dx, 0.0f), float(g.width - 1));
@@ -634,20 +634,20 @@ namespace bb::gfx {
 				break;
 			}
 			case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-				int b = button_index(event.button.button);
+				int button = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y); // The button says where it was pressed.
 				}
-				if (b) {
-					if (device_input* d = mouse_device_input(event.button.which)) {
-						d->mouse[b] = true;
-						d->mouse_hits[b]++;
+				if (button) {
+					if (device_input* device = mouse_device_input(event.button.which)) {
+						device->mouse[button] = true;
+						device->mouse_hits[button]++;
 					}
-					g.input.mouse[b]      = true;
-					g.input.mouse_hits[b]++;
-					bb_event_post(0x201, b, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
-					g.input.mouse_queue[g.input.mouse_tail] = b;
+					g.input.mouse[button]      = true;
+					g.input.mouse_hits[button]++;
+					bb_event_post(0x201, button, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
+					g.input.mouse_queue[g.input.mouse_tail] = button;
 					g.input.mouse_tail = (g.input.mouse_tail + 1) % 16;
 					if (g.input.mouse_tail == g.input.mouse_head) {
 						g.input.mouse_head = (g.input.mouse_head + 1) % 16; // Forget the oldest.
@@ -656,17 +656,17 @@ namespace bb::gfx {
 				break;
 			}
 			case SDL_EVENT_MOUSE_BUTTON_UP: {
-				int b = button_index(event.button.button);
+				int button = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y);
 				}
-				if (b) {
-					if (device_input* d = mouse_device_input(event.button.which)) {
-						d->mouse[b] = false;
+				if (button) {
+					if (device_input* device = mouse_device_input(event.button.which)) {
+						device->mouse[button] = false;
 					}
-					g.input.mouse[b] = false;
-					bb_event_post(0x202, b, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
+					g.input.mouse[button] = false;
+					bb_event_post(0x202, button, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
 				}
 				break;
 			}
@@ -706,9 +706,9 @@ namespace bb::gfx {
 				} else {
 					by_rect = true;
 					if (area) {
-						window = static_cast<SDL_Window*>(bb_gui_window_sdl(area));
-						float u = bb_gui_window_units(area); // The gadget is in the units of the program, the mouse in those of SDL.
-						rect    = { int(floorf(float(x) * u)), int(floorf(float(y) * u)), std::max(1, int(ceilf(float(w) * u))), std::max(1, int(ceilf(float(h) * u))) };
+						window      = static_cast<SDL_Window*>(bb_gui_window_sdl(area));
+						float units = bb_gui_window_units(area); // The gadget is in the units of the program, the mouse in those of SDL.
+						rect        = { int(floorf(float(x) * units)), int(floorf(float(y) * units)), std::max(1, int(ceilf(float(w) * units))), std::max(1, int(ceilf(float(h) * units))) };
 					} else {
 						float x0, y0, x1, y1;
 						buffer_to_window(float(x), float(y), &x0, &y0);
@@ -898,13 +898,13 @@ int32_t bb_mouse_x_speed(int32_t canvas, int32_t device)
 		return device_mouse_speed(device, 0);
 	}
 	if (g.input.mouse_relative) {
-		int32_t v  = int32_t(g.input.mouse_dx);
-		g.input.mouse_dx -= float(v);
-		return v;
+		int32_t speed  = int32_t(g.input.mouse_dx);
+		g.input.mouse_dx -= float(speed);
+		return speed;
 	}
-	int32_t v   = g.input.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
-	mouse_ref.x = g.input.mouse_position.x;
-	return v;
+	int32_t speed = g.input.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.x   = g.input.mouse_position.x;
+	return speed;
 }
 
 int32_t bb_mouse_y_speed(int32_t canvas, int32_t device)
@@ -918,13 +918,13 @@ int32_t bb_mouse_y_speed(int32_t canvas, int32_t device)
 		return device_mouse_speed(device, 1);
 	}
 	if (g.input.mouse_relative) {
-		int32_t v  = int32_t(g.input.mouse_dy);
-		g.input.mouse_dy -= float(v);
-		return v;
+		int32_t speed  = int32_t(g.input.mouse_dy);
+		g.input.mouse_dy -= float(speed);
+		return speed;
 	}
-	int32_t v   = g.input.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
-	mouse_ref.y = g.input.mouse_position.y;
-	return v;
+	int32_t speed = g.input.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.y   = g.input.mouse_position.y;
+	return speed;
 }
 
 int32_t bb_mouse_z_speed(int32_t device)
@@ -935,9 +935,9 @@ int32_t bb_mouse_z_speed(int32_t device)
 	if (device >= 0) {
 		return device_mouse_speed(device, 2);
 	}
-	int32_t v  = int32_t(g.input.mouse_dz);
-	g.input.mouse_dz -= float(v);
-	return v;
+	int32_t speed  = int32_t(g.input.mouse_dz);
+	g.input.mouse_dz -= float(speed);
+	return speed;
 }
 
 // A BlitzLLVM extension: asks for the mouse as the hardware reports it, see bb_mouse_x_speed and the wheel in drain.
