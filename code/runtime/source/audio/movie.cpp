@@ -247,55 +247,55 @@ namespace bb::audio::movie {
 	// The movie of a command. A handle that names none gives nothing in any build but a debug one (-d), which stops at the command.
 	static movie* need_movie(int32_t handle, const char* what)
 	{
-		movie* m = movie_of(handle);
-		if (!m) {
+		movie* clip = movie_of(handle);
+		if (!clip) {
 			BB_DEBUG_HANDLE_MISSING(what, "movie", handle);
 		}
-		return m;
+		return clip;
 	}
 
-	static void release(movie& m)
+	static void release(movie& clip)
 	{
-		bb_movie_channel_close(m.channel); // Before the stream that it plays goes.
-		if (m.stream) {
-			SDL_DestroyAudioStream(m.stream);
+		bb_movie_channel_close(clip.channel); // Before the stream that it plays goes.
+		if (clip.stream) {
+			SDL_DestroyAudioStream(clip.stream);
 		}
-		if (m.opus) {
-			opus_fn.destroy(m.opus);
+		if (clip.opus) {
+			opus_fn.destroy(clip.opus);
 		}
-		if (m.image) {
-			bb_free_image(m.image);
+		if (clip.image) {
+			bb_free_image(clip.image);
 		}
-		if (m.texture) {
-			bb_free_texture(m.texture);
+		if (clip.texture) {
+			bb_free_texture(clip.texture);
 		}
-		if (m.scaler) {
-			ff.sws_freeContext(m.scaler);
+		if (clip.scaler) {
+			ff.sws_freeContext(clip.scaler);
 		}
-		if (m.video) {
-			ff.avcodec_free_context(&m.video);
+		if (clip.video) {
+			ff.avcodec_free_context(&clip.video);
 		}
-		if (m.audio) {
-			ff.avcodec_free_context(&m.audio);
+		if (clip.audio) {
+			ff.avcodec_free_context(&clip.audio);
 		}
-		if (m.frame) {
-			ff.av_frame_free(&m.frame);
+		if (clip.frame) {
+			ff.av_frame_free(&clip.frame);
 		}
-		if (m.packet) {
-			ff.av_packet_free(&m.packet);
+		if (clip.packet) {
+			ff.av_packet_free(&clip.packet);
 		}
-		if (m.format) {
-			ff.avformat_close_input(&m.format);
+		if (clip.format) {
+			ff.avformat_close_input(&clip.format);
 		}
-		m = movie();
+		clip = movie();
 	}
 
 	// Closes the movies that the program left open: their sound streams, pictures and decoders go before the libraries do.
 	static void release_all()
 	{
-		for (movie& m : movies) {
-			if (m.used) {
-				release(m);
+		for (movie& clip : movies) {
+			if (clip.used) {
+				release(clip);
 			}
 		}
 	}
@@ -378,28 +378,28 @@ namespace bb::audio::movie {
 	}
 
 	// The stream is fed in this format from now on.
-	static bool set_input(movie& m, SDL_AudioSpec const& spec)
+	static bool set_input(movie& clip, SDL_AudioSpec const& spec)
 	{
-		if ((spec.format != m.input.format) || (spec.channels != m.input.channels) || (spec.freq != m.input.freq)) {
-			if (!SDL_SetAudioStreamFormat(m.stream, &spec, nullptr)) {
+		if ((spec.format != clip.input.format) || (spec.channels != clip.input.channels) || (spec.freq != clip.input.freq)) {
+			if (!SDL_SetAudioStreamFormat(clip.stream, &spec, nullptr)) {
 				return false;
 			}
-			m.input = spec;
+			clip.input = spec;
 		}
 		return true;
 	}
 
 	// The sound of the movie goes into the stream as it was decoded. SDL converts the rate, the sample format and the channels to what the device
 	// plays, so this only interleaves it, as SDL has no planar formats.
-	static void queue_audio(movie& m, AVFrame* frame)
+	static void queue_audio(movie& clip, AVFrame* frame)
 	{
 		SDL_AudioFormat format;
-		if (!m.stream || !sdl_format(frame->format, format) || (frame->sample_rate <= 0) || (frame->nb_samples <= 0)) {
+		if (!clip.stream || !sdl_format(frame->format, format) || (frame->sample_rate <= 0) || (frame->nb_samples <= 0)) {
 			return;
 		}
-		if ((m.floor > 0.0) && (frame->best_effort_timestamp != AV_NOPTS_VALUE)) {
-			double end = double(frame->best_effort_timestamp) * m.audio_base - m.origin + double(frame->nb_samples) / double(frame->sample_rate);
-			if (end <= m.floor) {
+		if ((clip.floor > 0.0) && (frame->best_effort_timestamp != AV_NOPTS_VALUE)) {
+			double end = double(frame->best_effort_timestamp) * clip.audio_base - clip.origin + double(frame->nb_samples) / double(frame->sample_rate);
+			if (end <= clip.floor) {
 				return;
 			}
 		}
@@ -408,26 +408,26 @@ namespace bb::audio::movie {
 			return;
 		}
 		SDL_AudioSpec spec = { format, channels, frame->sample_rate };
-		if (!set_input(m, spec)) {
+		if (!set_input(clip, spec)) {
 			return;
 		}
 		size_t width   = SDL_AUDIO_BYTESIZE(format);
 		size_t total   = size_t(frame->nb_samples);
 		bool   planar  = ff.av_sample_fmt_is_planar(AVSampleFormat(frame->format)) != 0;
 		size_t source  = size_t(frame->ch_layout.nb_channels);
-		m.samples.resize(total * size_t(channels) * width);
+		clip.samples.resize(total * size_t(channels) * width);
 		for (size_t i = 0; i < total; i++) {
 			for (size_t c = 0; c < size_t(channels); c++) {
 				const uint8_t* from = planar ? (frame->extended_data[c] + i * width) : (frame->extended_data[0] + (i * source + c) * width);
-				std::memcpy(m.samples.data() + (i * size_t(channels) + c) * width, from, width);
+				std::memcpy(clip.samples.data() + (i * size_t(channels) + c) * width, from, width);
 			}
 		}
-		SDL_PutAudioStreamData(m.stream, m.samples.data(), int(m.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int(clip.samples.size()));
 	}
 
 	// Opus sound: the headers of the stream (OpusHead) tell the channels and how libopus puts them together. The order of 3 to 8 channels is
 	// the one of Vorbis, which is put in the order that SDL plays them in. Layouts that SDL has no order for play their front left and right.
-	static bool open_opus(movie& m, AVCodecParameters* parameters)
+	static bool open_opus(movie& clip, AVCodecParameters* parameters)
 	{
 		const uint8_t* head = parameters->extradata;
 		int            size = parameters->extradata_size;
@@ -457,260 +457,260 @@ namespace bb::audio::movie {
 		int played = (channels <= 8) ? channels : 2;
 		if ((family == 1) && (channels >= 3) && (channels <= 8)) {
 			played = (channels == 3 || channels == 5) ? 2 : channels;
-			SDL_memcpy(m.opus_order, vorbis[channels], size_t(played));
+			SDL_memcpy(clip.opus_order, vorbis[channels], size_t(played));
 		} else {
 			played = (channels <= 2) ? channels : 2;
 			for (int i = 0; i < played; i++) {
-				m.opus_order[i] = uint8_t(i);
+				clip.opus_order[i] = uint8_t(i);
 			}
 		}
 		int error = 0;
-		m.opus    = opus_fn.create(48000, channels, streams, coupled, mapping, &error);
-		if (!m.opus || (error != OPUS_OK)) {
-			m.opus = nullptr;
+		clip.opus = opus_fn.create(48000, channels, streams, coupled, mapping, &error);
+		if (!clip.opus || (error != OPUS_OK)) {
+			clip.opus = nullptr;
 			return false;
 		}
 		int gain = int(int16_t(head[16] | (head[17] << 8)));
 		if (gain != 0) {
-			opus_fn.ctl(m.opus, OPUS_SET_GAIN(gain));
+			opus_fn.ctl(clip.opus, OPUS_SET_GAIN(gain));
 		}
-		m.opus_channels = channels;
-		m.opus_played   = played;
-		m.opus_skip     = head[10] | (head[11] << 8);
+		clip.opus_channels = channels;
+		clip.opus_played   = played;
+		clip.opus_skip     = head[10] | (head[11] << 8);
 		return true;
 	}
 
-	static void queue_opus(movie& m, AVPacket* packet)
+	static void queue_opus(movie& clip, AVPacket* packet)
 	{
 		// Up to 120 ms at 48 kHz in a packet.
-		m.opus_pcm.resize(size_t(5760) * size_t(m.opus_channels));
-		int count = opus_fn.decode_float(m.opus, packet->data, packet->size, m.opus_pcm.data(), 5760, 0);
-		if (!m.stream || (count <= 0)) {
+		clip.opus_pcm.resize(size_t(5760) * size_t(clip.opus_channels));
+		int count = opus_fn.decode_float(clip.opus, packet->data, packet->size, clip.opus_pcm.data(), 5760, 0);
+		if (!clip.stream || (count <= 0)) {
 			return;
 		}
-		int skipped = SDL_min(m.opus_skip, count);
-		m.opus_skip -= skipped;
+		int skipped = SDL_min(clip.opus_skip, count);
+		clip.opus_skip -= skipped;
 		count -= skipped;
 		if (count <= 0) {
 			return;
 		}
-		if ((m.floor > 0.0) && (packet->pts != AV_NOPTS_VALUE) && (double(packet->pts) * m.audio_base - m.origin + double(count) / 48000.0 <= m.floor)) {
+		if ((clip.floor > 0.0) && (packet->pts != AV_NOPTS_VALUE) && (double(packet->pts) * clip.audio_base - clip.origin + double(count) / 48000.0 <= clip.floor)) {
 			return;
 		}
-		SDL_AudioSpec spec = { SDL_AUDIO_F32, m.opus_played, 48000 };
-		if (!set_input(m, spec)) {
+		SDL_AudioSpec spec = { SDL_AUDIO_F32, clip.opus_played, 48000 };
+		if (!set_input(clip, spec)) {
 			return;
 		}
-		m.samples.resize(size_t(count) * size_t(m.opus_played) * sizeof(float));
-		float* out = reinterpret_cast<float*>(m.samples.data());
+		clip.samples.resize(size_t(count) * size_t(clip.opus_played) * sizeof(float));
+		float* out = reinterpret_cast<float*>(clip.samples.data());
 		for (int i = 0; i < count; i++) {
-			for (int c = 0; c < m.opus_played; c++) {
-				out[i * m.opus_played + c] = m.opus_pcm[size_t(i + skipped) * size_t(m.opus_channels) + m.opus_order[c]];
+			for (int c = 0; c < clip.opus_played; c++) {
+				out[i * clip.opus_played + c] = clip.opus_pcm[size_t(i + skipped) * size_t(clip.opus_channels) + clip.opus_order[c]];
 			}
 		}
-		SDL_PutAudioStreamData(m.stream, m.samples.data(), int(m.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int(clip.samples.size()));
 	}
 
 	// A picture that was decoded: its time and its pixels as RGBA.
-	static void queue_picture(movie& m, AVFrame* frame)
+	static void queue_picture(movie& clip, AVFrame* frame)
 	{
-		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (m.last_time + m.frame_time) : double(frame->best_effort_timestamp) * m.video_base - m.origin;
+		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (clip.last_time + clip.frame_time) : double(frame->best_effort_timestamp) * clip.video_base - clip.origin;
 		// The first picture is there from the start.
-		if (!m.origin_set) {
-			m.origin_set = true;
-			m.origin += time;
+		if (!clip.origin_set) {
+			clip.origin_set = true;
+			clip.origin += time;
 			time = 0.0;
 		}
-		if (time <= m.last_time) {
-			time = m.last_time + m.frame_time;
+		if (time <= clip.last_time) {
+			time = clip.last_time + clip.frame_time;
 		}
-		m.last_time = time;
-		m.end_time  = time + m.frame_time;
-		m.scaler    = ff.sws_getCachedContext(m.scaler, frame->width, frame->height, AVPixelFormat(frame->format), m.width, m.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-		if (!m.scaler) {
+		clip.last_time = time;
+		clip.end_time  = time + clip.frame_time;
+		clip.scaler    = ff.sws_getCachedContext(clip.scaler, frame->width, frame->height, AVPixelFormat(frame->format), clip.width, clip.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+		if (!clip.scaler) {
 			return;
 		}
-		picture p;
-		p.time = time;
-		p.rgba.resize(size_t(m.width) * size_t(m.height) * 4);
-		uint8_t* planes[4]  = { p.rgba.data(), nullptr, nullptr, nullptr };
-		int      strides[4] = { m.width * 4, 0, 0, 0 };
-		ff.sws_scale(m.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
+		picture queued;
+		queued.time = time;
+		queued.rgba.resize(size_t(clip.width) * size_t(clip.height) * 4);
+		uint8_t* planes[4]  = { queued.rgba.data(), nullptr, nullptr, nullptr };
+		int      strides[4] = { clip.width * 4, 0, 0, 0 };
+		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
 		// A picture from before a seek is only there to be shown, as the newest picture whose time has come.
-		if (time < m.floor) {
-			m.current = std::move(p.rgba);
-			m.changed = true;
-			m.texture_changed = true;
+		if (time < clip.floor) {
+			clip.current = std::move(queued.rgba);
+			clip.changed = true;
+			clip.texture_changed = true;
 			return;
 		}
-		m.pictures.push_back(std::move(p));
+		clip.pictures.push_back(std::move(queued));
 	}
 
-	static void receive(movie& m, AVCodecContext* context, bool video)
+	static void receive(movie& clip, AVCodecContext* context, bool video)
 	{
-		while (ff.avcodec_receive_frame(context, m.frame) >= 0) {
+		while (ff.avcodec_receive_frame(context, clip.frame) >= 0) {
 			if (video) {
-				queue_picture(m, m.frame);
+				queue_picture(clip, clip.frame);
 			} else {
-				queue_audio(m, m.frame);
+				queue_audio(clip, clip.frame);
 			}
-			ff.av_frame_unref(m.frame);
+			ff.av_frame_unref(clip.frame);
 		}
 	}
 
 	// Reads the next packet of the file and decodes it. Returns false at the end of the file.
-	static bool read_packet(movie& m)
+	static bool read_packet(movie& clip)
 	{
-		if (ff.av_read_frame(m.format, m.packet) < 0) {
+		if (ff.av_read_frame(clip.format, clip.packet) < 0) {
 			// The end: the decoders hand over what they still hold.
-			if (m.video) {
-				ff.avcodec_send_packet(m.video, nullptr);
-				receive(m, m.video, true);
+			if (clip.video) {
+				ff.avcodec_send_packet(clip.video, nullptr);
+				receive(clip, clip.video, true);
 			}
-			if (m.audio) {
-				ff.avcodec_send_packet(m.audio, nullptr);
-				receive(m, m.audio, false);
+			if (clip.audio) {
+				ff.avcodec_send_packet(clip.audio, nullptr);
+				receive(clip, clip.audio, false);
 			}
 			// The rest of the sound that SDL holds back for converting the rate is played too.
-			if (m.stream) {
-				SDL_FlushAudioStream(m.stream);
+			if (clip.stream) {
+				SDL_FlushAudioStream(clip.stream);
 			}
-			m.ended_input = true;
+			clip.ended_input = true;
 			return false;
 		}
-		if (m.packet->stream_index == m.video_index) {
-			if (ff.avcodec_send_packet(m.video, m.packet) >= 0) {
-				receive(m, m.video, true);
+		if (clip.packet->stream_index == clip.video_index) {
+			if (ff.avcodec_send_packet(clip.video, clip.packet) >= 0) {
+				receive(clip, clip.video, true);
 			}
-		} else if ((m.packet->stream_index == m.audio_index) && m.audio) {
-			if (ff.avcodec_send_packet(m.audio, m.packet) >= 0) {
-				receive(m, m.audio, false);
+		} else if ((clip.packet->stream_index == clip.audio_index) && clip.audio) {
+			if (ff.avcodec_send_packet(clip.audio, clip.packet) >= 0) {
+				receive(clip, clip.audio, false);
 			}
-		} else if ((m.packet->stream_index == m.audio_index) && m.opus) {
-			queue_opus(m, m.packet);
+		} else if ((clip.packet->stream_index == clip.audio_index) && clip.opus) {
+			queue_opus(clip, clip.packet);
 		}
-		ff.av_packet_unref(m.packet);
+		ff.av_packet_unref(clip.packet);
 		return true;
 	}
 
 	// The position of the movie in seconds.
-	static double clock_of(movie const& m)
+	static double clock_of(movie const& clip)
 	{
-		return m.running ? m.base + double(SDL_GetTicksNS() - m.resumed) / 1e9 : m.base;
+		return clip.running ? clip.base + double(SDL_GetTicksNS() - clip.resumed) / 1e9 : clip.base;
 	}
 
-	static void start_clock(movie& m)
+	static void start_clock(movie& clip)
 	{
-		if (!m.running) {
-			m.running = true;
-			m.resumed = SDL_GetTicksNS();
-			bb_movie_channel_run(m.channel, 1);
+		if (!clip.running) {
+			clip.running = true;
+			clip.resumed = SDL_GetTicksNS();
+			bb_movie_channel_run(clip.channel, 1);
 		}
 	}
 
-	static void stop_clock(movie& m)
+	static void stop_clock(movie& clip)
 	{
-		if (m.running) {
-			m.base    = clock_of(m);
-			m.running = false;
-			bb_movie_channel_run(m.channel, 0);
+		if (clip.running) {
+			clip.base    = clock_of(clip);
+			clip.running = false;
+			bb_movie_channel_run(clip.channel, 0);
 		}
 	}
 
-	static double queued_seconds(movie& m)
+	static double queued_seconds(movie& clip)
 	{
-		return m.stream ? double(SDL_GetAudioStreamQueued(m.stream)) / double(SDL_AUDIO_FRAMESIZE(m.input) * m.input.freq) : 0.0;
+		return clip.stream ? double(SDL_GetAudioStreamQueued(clip.stream)) / double(SDL_AUDIO_FRAMESIZE(clip.input) * clip.input.freq) : 0.0;
 	}
 
 	// Puts the movie at a position in seconds. The decoders start from the picture before it that stands on its own, so what they decode
 	// up to the position is thrown away, except for the last picture that is shown.
-	static void seek(movie& m, double seconds)
+	static void seek(movie& clip, double seconds)
 	{
 		// The time of the first picture is not known before it was decoded, which positions are counted from.
-		while (!m.origin_set && !m.ended_input) {
-			read_packet(m);
+		while (!clip.origin_set && !clip.ended_input) {
+			read_packet(clip);
 		}
 		if (seconds < 0.0) {
 			seconds = 0.0;
 		}
-		m.floor = seconds;
-		m.base  = seconds;
+		clip.floor = seconds;
+		clip.base  = seconds;
 
 		// Up to the first picture that is at the position or after it. Some files (MPEG programs) put the pictures that stand on their own so
 		// far apart that the seek lands after the position, and those are decoded from their start instead.
 		for (int attempt = 0; attempt < 2; attempt++) {
 			double from = (attempt == 0) ? seconds : 0.0;
-			ff.av_seek_frame(m.format, -1, int64_t((from + m.origin) * double(AV_TIME_BASE)), AVSEEK_FLAG_BACKWARD);
-			ff.avcodec_flush_buffers(m.video);
-			if (m.audio) {
-				ff.avcodec_flush_buffers(m.audio);
+			ff.av_seek_frame(clip.format, -1, int64_t((from + clip.origin) * double(AV_TIME_BASE)), AVSEEK_FLAG_BACKWARD);
+			ff.avcodec_flush_buffers(clip.video);
+			if (clip.audio) {
+				ff.avcodec_flush_buffers(clip.audio);
 			}
-			if (m.opus) {
-				opus_fn.ctl(m.opus, OPUS_RESET_STATE);
-				m.opus_skip = 0;
+			if (clip.opus) {
+				opus_fn.ctl(clip.opus, OPUS_RESET_STATE);
+				clip.opus_skip = 0;
 			}
-			if (m.stream) {
-				SDL_ClearAudioStream(m.stream);
+			if (clip.stream) {
+				SDL_ClearAudioStream(clip.stream);
 			}
-			m.pictures.clear();
-			m.ended_input = false;
-			m.last_time   = -1.0;
-			m.end_time    = 0.0;
-			while (m.pictures.empty() && !m.ended_input) {
-				read_packet(m);
+			clip.pictures.clear();
+			clip.ended_input = false;
+			clip.last_time   = -1.0;
+			clip.end_time    = 0.0;
+			while (clip.pictures.empty() && !clip.ended_input) {
+				read_packet(clip);
 			}
-			if ((seconds <= 0.0) || m.pictures.empty() || (m.pictures.front().time <= seconds + m.frame_time * 1.5)) {
+			if ((seconds <= 0.0) || clip.pictures.empty() || (clip.pictures.front().time <= seconds + clip.frame_time * 1.5)) {
 				break;
 			}
 		}
-		m.finished = false;
-		m.resumed  = SDL_GetTicksNS();
+		clip.finished = false;
+		clip.resumed  = SDL_GetTicksNS();
 	}
 
-	static void update(movie& m)
+	static void update(movie& clip)
 	{
-		if (m.finished) {
+		if (clip.finished) {
 			return;
 		}
-		if (!m.started) {
-			m.started = true;
-			if (!m.paused) {
-				start_clock(m);
+		if (!clip.started) {
+			clip.started = true;
+			if (!clip.paused) {
+				start_clock(clip);
 			}
 		}
-		double clock = clock_of(m);
+		double clock = clock_of(clip);
 
 		// Decode in front of the clock, as far as the sound and the pictures ahead are wanted.
 		// Files that store the sound later than the pictures need more pictures kept for the sound to be there in time.
-		size_t picture_bytes = size_t(m.width) * size_t(m.height) * 4;
-		while (!m.ended_input) {
-			bool sound_wanted = m.stream && (queued_seconds(m) < audio_ahead) && ((m.pictures.size() + 1) * picture_bytes < pictures_bytes);
-			bool room         = m.pictures.size() < frames_ahead;
-			if (!sound_wanted && !(room && (m.pictures.empty() || (m.pictures.back().time < clock + 0.2)))) {
+		size_t picture_bytes = size_t(clip.width) * size_t(clip.height) * 4;
+		while (!clip.ended_input) {
+			bool sound_wanted = clip.stream && (queued_seconds(clip) < audio_ahead) && ((clip.pictures.size() + 1) * picture_bytes < pictures_bytes);
+			bool room         = clip.pictures.size() < frames_ahead;
+			if (!sound_wanted && !(room && (clip.pictures.empty() || (clip.pictures.back().time < clock + 0.2)))) {
 				break;
 			}
-			read_packet(m);
+			read_packet(clip);
 		}
-		if (m.running) {
-			bb_movie_channel_keep(m.channel);
+		if (clip.running) {
+			bb_movie_channel_keep(clip.channel);
 		}
 
 		// The newest picture whose time has come is the one to show.
-		while (!m.pictures.empty() && (m.pictures.front().time <= clock)) {
-			m.current = std::move(m.pictures.front().rgba);
-			m.pictures.pop_front();
-			m.changed = true;
-			m.texture_changed = true;
+		while (!clip.pictures.empty() && (clip.pictures.front().time <= clock)) {
+			clip.current = std::move(clip.pictures.front().rgba);
+			clip.pictures.pop_front();
+			clip.changed = true;
+			clip.texture_changed = true;
 		}
-		if (m.texture && m.texture_changed) {
-			bb::gfx::replace_texture_pixels(m.texture, m.current.data());
-			m.texture_changed = false;
+		if (clip.texture && clip.texture_changed) {
+			bb::gfx::replace_texture_pixels(clip.texture, clip.current.data());
+			clip.texture_changed = false;
 		}
-		if (m.ended_input && m.pictures.empty() && (clock >= m.end_time) && (queued_seconds(m) <= 0.0)) {
-			if (m.loop) {
-				seek(m, 0.0);
+		if (clip.ended_input && clip.pictures.empty() && (clock >= clip.end_time) && (queued_seconds(clip) <= 0.0)) {
+			if (clip.loop) {
+				seek(clip, 0.0);
 			} else {
-				m.finished = true;
+				clip.finished = true;
 			}
 		}
 	}
@@ -733,66 +733,66 @@ int32_t bb_open_movie(const char* file)
 	if (slot == movies.size()) {
 		movies.emplace_back();
 	}
-	movie& m = movies[slot];
-	m        = movie();
-	m.used   = true;
+	movie& clip = movies[slot];
+	clip        = movie();
+	clip.used   = true;
 
-	bool opened = (ff.avformat_open_input(&m.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(m.format, nullptr) >= 0);
-	for (unsigned i = 0; opened && (i < m.format->nb_streams); i++) {
-		AVCodecParameters* parameters = m.format->streams[i]->codecpar;
-		if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (m.video_index < 0) && !(m.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-			m.video_index = int(i);
-		} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (m.audio_index < 0)) {
-			m.audio_index = int(i);
+	bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
+	for (unsigned i = 0; opened && (i < clip.format->nb_streams); i++) {
+		AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
+		if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+			clip.video_index = int(i);
+		} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
+			clip.audio_index = int(i);
 		}
 	}
-	if (!opened || (m.video_index < 0) || !open_decoder(m.format, m.video_index, m.video)) {
-		release(m);
+	if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
+		release(clip);
 		return 0;
 	}
-	AVStream* stream = m.format->streams[m.video_index];
-	m.width          = m.video->width;
-	m.height         = m.video->height;
-	m.video_base     = double(stream->time_base.num) / double(stream->time_base.den);
-	m.origin         = (m.format->start_time != AV_NOPTS_VALUE) ? double(m.format->start_time) / double(AV_TIME_BASE) : 0.0;
+	AVStream* stream = clip.format->streams[clip.video_index];
+	clip.width       = clip.video->width;
+	clip.height      = clip.video->height;
+	clip.video_base  = double(stream->time_base.num) / double(stream->time_base.den);
+	clip.origin      = (clip.format->start_time != AV_NOPTS_VALUE) ? double(clip.format->start_time) / double(AV_TIME_BASE) : 0.0;
 	if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
-		m.frame_time = double(stream->avg_frame_rate.den) / double(stream->avg_frame_rate.num);
+		clip.frame_time = double(stream->avg_frame_rate.den) / double(stream->avg_frame_rate.num);
 	}
-	if ((m.width <= 0) || (m.height <= 0)) {
-		release(m);
+	if ((clip.width <= 0) || (clip.height <= 0)) {
+		release(clip);
 		return 0;
 	}
-	m.packet = ff.av_packet_alloc();
-	m.frame  = ff.av_frame_alloc();
+	clip.packet = ff.av_packet_alloc();
+	clip.frame  = ff.av_frame_alloc();
 
 	// The sound is optional: without a device or a decoder the movie plays without it.
-	bool opus_sound = (m.audio_index >= 0) && (m.format->streams[m.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && open_opus(m, m.format->streams[m.audio_index]->codecpar);
-	if ((m.audio_index >= 0) && (opus_sound || open_decoder(m.format, m.audio_index, m.audio))) {
-		m.audio_base = double(m.format->streams[m.audio_index]->time_base.num) / double(m.format->streams[m.audio_index]->time_base.den);
-		m.stream = SDL_CreateAudioStream(&m.input, &m.input);
-		if (m.stream) {
+	bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && open_opus(clip, clip.format->streams[clip.audio_index]->codecpar);
+	if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
+		clip.audio_base = double(clip.format->streams[clip.audio_index]->time_base.num) / double(clip.format->streams[clip.audio_index]->time_base.den);
+		clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
+		if (clip.stream) {
 			// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
-			SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(m.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
+			SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(clip.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
 		}
-		m.channel = bb_movie_channel_open(m.stream);
-		if (!m.channel && m.stream) {
-			SDL_DestroyAudioStream(m.stream); // No sound device: the movie plays without its sound.
-			m.stream = nullptr;
+		clip.channel = bb_movie_channel_open(clip.stream);
+		if (!clip.channel && clip.stream) {
+			SDL_DestroyAudioStream(clip.stream); // No sound device: the movie plays without its sound.
+			clip.stream = nullptr;
 		}
 	}
 
-	m.current.assign(size_t(m.width) * size_t(m.height) * 4, 0);
+	clip.current.assign(size_t(clip.width) * size_t(clip.height) * 4, 0);
 	{
 		offscreen_hold hold;
-		m.image = bb_create_image(m.width, m.height, 1);
+		clip.image = bb_create_image(clip.width, clip.height, 1);
 	}
 	return int32_t(slot);
 }
 
 void bb_close_movie(int32_t handle)
 {
-	if (movie* m = movie_of(handle)) {
-		release(*m);
+	if (movie* clip = movie_of(handle)) {
+		release(*clip);
 	} else {
 		BB_DEBUG_HANDLE_MISSING("CloseMovie", "movie", handle);
 	}
@@ -807,52 +807,52 @@ void bb_close_movies(void)
 // Gives 1 while the movie is still playing and 0 once it has ended or was stopped, like MoviePlaying.
 int32_t bb_draw_movie(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h)
 {
-	movie* m = need_movie(handle, "DrawMovie");
-	if (!m) {
+	movie* clip = need_movie(handle, "DrawMovie");
+	if (!clip) {
 		return 0;
 	}
-	update(*m);
-	if (m->changed) {
-		bb::gfx::replace_pixels(m->image, m->current.data());
-		m->changed = false;
+	update(*clip);
+	if (clip->changed) {
+		bb::gfx::replace_pixels(clip->image, clip->current.data());
+		clip->changed = false;
 	}
-	bb::gfx::draw_stretched(m->image, x, y, w > 0 ? w : m->width, h > 0 ? h : m->height);
-	return (m->finished || m->stopped) ? 0 : 1;
+	bb::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
+	return (clip->finished || clip->stopped) ? 0 : 1;
 }
 
 int32_t bb_movie_width(int32_t handle)
 {
-	movie* m = need_movie(handle, "MovieWidth");
-	return m ? m->width : 0;
+	movie* clip = need_movie(handle, "MovieWidth");
+	return clip ? clip->width : 0;
 }
 
 int32_t bb_movie_height(int32_t handle)
 {
-	movie* m = need_movie(handle, "MovieHeight");
-	return m ? m->height : 0;
+	movie* clip = need_movie(handle, "MovieHeight");
+	return clip ? clip->height : 0;
 }
 
 int32_t bb_movie_playing(int32_t handle)
 {
-	movie* m = need_movie(handle, "MoviePlaying");
-	if (!m) {
+	movie* clip = need_movie(handle, "MoviePlaying");
+	if (!clip) {
 		return 0;
 	}
-	update(*m);
-	return (m->finished || m->stopped) ? 0 : 1;
+	update(*clip);
+	return (clip->finished || clip->stopped) ? 0 : 1;
 }
 
 // How long the movie is in seconds. The file says how long it is, which some formats estimate from their bit rate. Once the end has
 // been decoded the time of the last picture is known, and the longer of the two is used.
 float bb_movie_length(int32_t handle)
 {
-	movie* m = need_movie(handle, "MovieLength");
-	if (!m) {
+	movie* clip = need_movie(handle, "MovieLength");
+	if (!clip) {
 		return 0.0f;
 	}
-	double length = (m->format->duration > 0) ? double(m->format->duration) / double(AV_TIME_BASE) : 0.0;
-	if (m->ended_input && (m->end_time > length)) {
-		length = m->end_time;
+	double length = (clip->format->duration > 0) ? double(clip->format->duration) / double(AV_TIME_BASE) : 0.0;
+	if (clip->ended_input && (clip->end_time > length)) {
+		length = clip->end_time;
 	}
 	return float(length);
 }
@@ -860,27 +860,27 @@ float bb_movie_length(int32_t handle)
 // Where the movie is in seconds, which is the clock that the pictures and the sound follow.
 float bb_movie_position(int32_t handle)
 {
-	movie* m = need_movie(handle, "MoviePosition");
-	if (!m) {
+	movie* clip = need_movie(handle, "MoviePosition");
+	if (!clip) {
 		return 0.0f;
 	}
-	update(*m);
-	double position = clock_of(*m);
-	if (m->finished && (position > m->end_time)) {
-		position = m->end_time;
+	update(*clip);
+	double position = clock_of(*clip);
+	if (clip->finished && (position > clip->end_time)) {
+		position = clip->end_time;
 	}
 	return float(position);
 }
 
 void bb_seek_movie(int32_t handle, float seconds)
 {
-	if (movie* m = need_movie(handle, "SeekMovie")) {
-		seek(*m, double(seconds));
-		m->started = true;
-		if (!m->paused) {
-			start_clock(*m);
+	if (movie* clip = need_movie(handle, "SeekMovie")) {
+		seek(*clip, double(seconds));
+		clip->started = true;
+		if (!clip->paused) {
+			start_clock(*clip);
 		}
-		update(*m);
+		update(*clip);
 	}
 }
 
@@ -888,87 +888,87 @@ void bb_seek_movie(int32_t handle, float seconds)
 // The movie owns the texture: it is freed with the movie.
 int32_t bb_get_movie_texture(int32_t handle)
 {
-	movie* m = need_movie(handle, "GetMovieTexture");
-	if (!m) {
+	movie* clip = need_movie(handle, "GetMovieTexture");
+	if (!clip) {
 		return 0;
 	}
-	if (!m->texture) {
+	if (!clip->texture) {
 		{
 			offscreen_hold hold;
-			m->texture = bb_create_texture(m->width, m->height, 1, 1, 0);
+			clip->texture = bb_create_texture(clip->width, clip->height, 1, 1, 0);
 		}
-		m->texture_changed = true;
+		clip->texture_changed = true;
 	}
-	if (!m->started) {
-		m->started = true;
-		if (!m->paused) {
-			start_clock(*m);
+	if (!clip->started) {
+		clip->started = true;
+		if (!clip->paused) {
+			start_clock(*clip);
 		}
 	}
-	update(*m);
-	return m->texture;
+	update(*clip);
+	return clip->texture;
 }
 
 void bb_movie_volume(int32_t handle, float volume)
 {
-	if (movie* m = need_movie(handle, "MovieVolume")) {
-		m->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
-		bb_movie_channel_volume(m->channel, m->volume); // The same as ChannelVolume on MovieChannel.
+	if (movie* clip = need_movie(handle, "MovieVolume")) {
+		clip->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
+		bb_movie_channel_volume(clip->channel, clip->volume); // The same as ChannelVolume on MovieChannel.
 	}
 }
 
 void bb_loop_movie(int32_t handle, int32_t loop)
 {
-	if (movie* m = need_movie(handle, "LoopMovie")) {
-		m->loop = (loop != 0);
+	if (movie* clip = need_movie(handle, "LoopMovie")) {
+		clip->loop = (loop != 0);
 	}
 }
 
 void bb_stop_movie(int32_t handle)
 {
-	if (movie* m = need_movie(handle, "StopMovie")) {
-		seek(*m, 0.0);
-		m->started = true;
-		m->paused  = true;
-		m->stopped = true;
-		stop_clock(*m);
-		update(*m);
+	if (movie* clip = need_movie(handle, "StopMovie")) {
+		seek(*clip, 0.0);
+		clip->started = true;
+		clip->paused  = true;
+		clip->stopped = true;
+		stop_clock(*clip);
+		update(*clip);
 	}
 }
 
 void bb_play_movie(int32_t handle)
 {
-	if (movie* m = need_movie(handle, "PlayMovie")) {
-		if (m->finished) {
-			seek(*m, 0.0);
+	if (movie* clip = need_movie(handle, "PlayMovie")) {
+		if (clip->finished) {
+			seek(*clip, 0.0);
 		}
-		m->paused  = false;
-		m->stopped = false;
-		m->started = true;
-		start_clock(*m);
+		clip->paused  = false;
+		clip->stopped = false;
+		clip->started = true;
+		start_clock(*clip);
 	}
 }
 
 void bb_pause_movie(int32_t handle)
 {
-	if (movie* m = need_movie(handle, "PauseMovie")) {
-		m->paused = true;
-		stop_clock(*m);
+	if (movie* clip = need_movie(handle, "PauseMovie")) {
+		clip->paused = true;
+		stop_clock(*clip);
 	}
 }
 
 // The channel that the sound of the movie plays on, for ChannelVolume, ChannelPan, ChannelBus and the 3D sound commands. 0 without sound.
 int32_t bb_movie_channel_of(int32_t handle)
 {
-	movie* m = need_movie(handle, "MovieChannel");
-	return m ? m->channel : 0;
+	movie* clip = need_movie(handle, "MovieChannel");
+	return clip ? clip->channel : 0;
 }
 
 // The sound of the movie comes from an entity, or from the speakers again with 0.
 void bb_emit_movie(int32_t handle, int32_t entity)
 {
-	if (movie* m = need_movie(handle, "EmitMovie")) {
-		bb_movie_channel_emit(m->channel, entity);
+	if (movie* clip = need_movie(handle, "EmitMovie")) {
+		bb_movie_channel_emit(clip->channel, entity);
 	}
 }
 

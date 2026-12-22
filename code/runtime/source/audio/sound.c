@@ -318,12 +318,12 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 		float* res = (float*)bb_malloc_or_fail(out * (size_t)channels * sizeof(float));
 		double step = (double)file->freq / device.freq;
 		for (size_t i = 0; i < out; i++) {
-			double  at = (double)i * step;
-			size_t  a  = (size_t)at;
-			size_t  b  = (a + 1 < frames) ? a + 1 : a;
-			float   t  = (float)(at - (double)a);
-			for (int c = 0; c < channels; c++) {
-				res[i * channels + c] = in[a * channels + c] * (1.0f - t) + in[b * channels + c] * t;
+			double  at          = (double)i * step;
+			size_t  source      = (size_t)at;
+			size_t  next_source = (source + 1 < frames) ? source + 1 : source;
+			float   fraction    = (float)(at - (double)source);
+			for (int channel_index = 0; channel_index < channels; channel_index++) {
+				res[i * channels + channel_index] = in[source * channels + channel_index] * (1.0f - fraction) + in[next_source * channels + channel_index] * fraction;
 			}
 		}
 		SDL_AudioSpec result;
@@ -337,9 +337,9 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 	return audio;
 }
 
-static float bb_clamp(float v, float lo, float hi)
+static float bb_clamp(float value, float lo, float hi)
 {
-	return v < lo ? lo : (v > hi ? hi : v);
+	return value < lo ? lo : (value > hi ? hi : value);
 }
 
 static bb_sound* bb_sound_get(int32_t handle, const char* what)
@@ -881,8 +881,8 @@ static float bb_fade_value(const bb_fade* fade, Uint64 now)
 	if ((fade->length == 0) || (now >= fade->start + fade->length)) {
 		return fade->to;
 	}
-	float t = (float)(now - fade->start) / (float)fade->length;
-	return fade->from + (fade->to - fade->from) * t;
+	float progress = (float)(now - fade->start) / (float)fade->length;
+	return fade->from + (fade->to - fade->from) * progress;
 }
 
 // Lets a setting glide from what it is now to `value` over `milliseconds` (0 changes it at once).
@@ -1217,10 +1217,10 @@ static void bb_bus_ramp(bb_bus_mix* mix, float gain, float* pcm, int samples, in
 		return;
 	}
 	int frames = channels > 0 ? samples / channels : samples;
-	for (int f = 0; f < frames; f++) {
-		float g = (frames > 1) ? from + (gain - from) * (float)f / (float)(frames - 1) : gain;
-		for (int c = 0; c < channels; c++) {
-			pcm[f * channels + c] *= g;
+	for (int frame = 0; frame < frames; frame++) {
+		float gain_now = (frames > 1) ? from + (gain - from) * (float)frame / (float)(frames - 1) : gain;
+		for (int channel_index = 0; channel_index < channels; channel_index++) {
+			pcm[frame * channels + channel_index] *= gain_now;
 		}
 	}
 }
@@ -1254,8 +1254,8 @@ static float bb_bus_peak(const float* pcm, int samples)
 {
 	float peak = 0.0f;
 	for (int i = 0; i < samples; i++) {
-		float v = fabsf(pcm[i]);
-		peak    = v > peak ? v : peak;
+		float level = fabsf(pcm[i]);
+		peak        = level > peak ? level : peak;
 	}
 	return peak;
 }
@@ -1537,8 +1537,8 @@ void bb_free_audio_bus(int32_t handle)
 	bb_bus_mix* to = bb_audio.buses[parent].mix;
 	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
 		bb_channel_mix* cm = bb_audio.channels[i].used ? bb_audio.channels[i].mix : NULL;
-		for (int k = 0; cm && (k < BB_CHANNEL_SENDS); k++) {
-			if (cm->sends[k].bus != mix) {
+		for (int slot = 0; cm && (slot < BB_CHANNEL_SENDS); slot++) {
+			if (cm->sends[slot].bus != mix) {
 				continue;
 			}
 			bb_send* same = NULL;
@@ -1546,10 +1546,10 @@ void bb_free_audio_bus(int32_t handle)
 				same = (cm->sends[j].bus == to) ? &cm->sends[j] : same;
 			}
 			if (same) {
-				same->level += cm->sends[k].level;
-				memset(&cm->sends[k], 0, sizeof(bb_send));
+				same->level += cm->sends[slot].level;
+				memset(&cm->sends[slot], 0, sizeof(bb_send));
 			} else {
-				cm->sends[k].bus = to;
+				cm->sends[slot].bus = to;
 			}
 		}
 	}
@@ -1877,8 +1877,8 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 		bb_fx_run(fx, pcm, frames, channels, spec->freq, now, length);
 	}
 	int device = mix->master ? mix->master->channels : 0;
-	for (int k = 0; (k < BB_CHANNEL_SENDS) && (device > 0); k++) {
-		bb_send*    send = &mix->sends[k];
+	for (int slot = 0; (slot < BB_CHANNEL_SENDS) && (device > 0); slot++) {
+		bb_send*    send = &mix->sends[slot];
 		bb_bus_mix* bus  = send->bus;
 		if (!bus) {
 			continue;
@@ -1902,16 +1902,16 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 			bus->send_cap = need;
 		}
 		// The same panning as SDL3_mixer's: a stereo track goes to the front pair, a mono one (on a mono device) gets half of each side.
-		for (int f = 0; f < frames; f++) {
-			float  g   = (frames > 1) ? from + (to - from) * (float)f / (float)(frames - 1) : to;
-			float* dst = bus->send + f * device;
+		for (int frame = 0; frame < frames; frame++) {
+			float  gain_now   = (frames > 1) ? from + (to - from) * (float)frame / (float)(frames - 1) : to;
+			float* dst = bus->send + frame * device;
 			if (channels >= 2) {
-				dst[0] += pcm[f * channels] * mix->left * g;
+				dst[0] += pcm[frame * channels] * mix->left * gain_now;
 				if (device >= 2) {
-					dst[1] += pcm[f * channels + 1] * mix->right * g;
+					dst[1] += pcm[frame * channels + 1] * mix->right * gain_now;
 				}
 			} else {
-				dst[0] += pcm[f] * (mix->left + mix->right) * 0.5f * g;
+				dst[0] += pcm[frame] * (mix->left + mix->right) * 0.5f * gain_now;
 			}
 		}
 		bus->send_channels = device;
@@ -1991,11 +1991,11 @@ void bb_channel_send(int32_t handle, int32_t bus, float level)
 	bb_channel_mix* mix    = bb_channel_mix_get(channel);
 	bb_bus_mix*     target = bb_audio.buses[bus].mix;
 	bb_send*        send   = NULL;
-	for (int k = 0; k < BB_CHANNEL_SENDS; k++) {
-		send = (mix->sends[k].bus == target) ? &mix->sends[k] : send;
+	for (int slot = 0; slot < BB_CHANNEL_SENDS; slot++) {
+		send = (mix->sends[slot].bus == target) ? &mix->sends[slot] : send;
 	}
-	for (int k = 0; !send && (level > 0.0f) && (k < BB_CHANNEL_SENDS); k++) {
-		send = (!mix->sends[k].bus || (mix->sends[k].level == 0.0f)) ? &mix->sends[k] : NULL; // A removed one is free again.
+	for (int slot = 0; !send && (level > 0.0f) && (slot < BB_CHANNEL_SENDS); slot++) {
+		send = (!mix->sends[slot].bus || (mix->sends[slot].level == 0.0f)) ? &mix->sends[slot] : NULL; // A removed one is free again.
 	}
 	if (!send) {
 		if (level > 0.0f) {
@@ -2021,8 +2021,8 @@ float bb_get_channel_send(int32_t handle, int32_t bus)
 		return 0.0f;
 	}
 	float level = 0.0f;
-	for (int k = 0; k < BB_CHANNEL_SENDS; k++) {
-		level += (channel->mix->sends[k].bus == bb_audio.buses[bus].mix) ? channel->mix->sends[k].level : 0.0f;
+	for (int slot = 0; slot < BB_CHANNEL_SENDS; slot++) {
+		level += (channel->mix->sends[slot].bus == bb_audio.buses[bus].mix) ? channel->mix->sends[slot].level : 0.0f;
 	}
 	return level;
 }
@@ -2411,16 +2411,16 @@ void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int3
 	bb_fade_check(milliseconds, "BlendAudioScene: the fade time can't be below 0");
 	float w = bb_clamp(weight, 0.0f, 1.0f);
 	for (int32_t i = 0; i < a->count; i++) {
-		bb_scene_value* v     = &a->values[i];
-		bb_scene_value* other = bb_scene_find(b, v->kind, v->target, v->param);
-		float           to    = other ? other->value : bb_scene_default(v->kind, v->target, v->param);
-		bb_scene_value_apply(v->kind, v->target, v->param, v->value + (to - v->value) * w, milliseconds);
+		bb_scene_value* value = &a->values[i];
+		bb_scene_value* other = bb_scene_find(b, value->kind, value->target, value->param);
+		float           to    = other ? other->value : bb_scene_default(value->kind, value->target, value->param);
+		bb_scene_value_apply(value->kind, value->target, value->param, value->value + (to - value->value) * w, milliseconds);
 	}
 	for (int32_t i = 0; i < b->count; i++) {
-		bb_scene_value* v = &b->values[i];
-		if (!bb_scene_find(a, v->kind, v->target, v->param)) {
-			float from = bb_scene_default(v->kind, v->target, v->param);
-			bb_scene_value_apply(v->kind, v->target, v->param, from + (v->value - from) * w, milliseconds);
+		bb_scene_value* value = &b->values[i];
+		if (!bb_scene_find(a, value->kind, value->target, value->param)) {
+			float from = bb_scene_default(value->kind, value->target, value->param);
+			bb_scene_value_apply(value->kind, value->target, value->param, from + (value->value - from) * w, milliseconds);
 		}
 	}
 }
