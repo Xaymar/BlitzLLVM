@@ -318,6 +318,8 @@ namespace bb::scene {
 		e->parent = parent;
 		if (kind == CAMERA) {
 			e->cam = new camera_data();
+		} else if (kind == LIGHT) {
+			e->light = new light_data();
 		}
 		const int handle = int(index) + 1;
 		entity_kinds[index]       = uint8_t(kind + 1);
@@ -459,6 +461,7 @@ namespace bb::scene {
 		}
 		bb_free(e->name);
 		delete e->cam;
+		delete e->light;
 		grid_entity_removed(handle, e->kind);
 		kind_list_remove(handle, e->kind);
 		pick_touched(handle);
@@ -538,6 +541,7 @@ namespace bb::scene {
 		copy.next_sibling = to->next_sibling;
 		copy.name   = nullptr;
 		copy.cam    = nullptr; // A camera is copied as a pivot.
+		copy.light  = nullptr; // So is a light.
 		copy.anim   = nullptr;
 		copy.md2    = nullptr;
 		copy.pending_keys = nullptr;
@@ -743,6 +747,11 @@ void bb::set_entity_kind(int handle, int kind)
 	kind_list_add(handle, kind);
 	entity_slot(uint32_t(handle) - 1)->kind     = kind;
 	entity_kinds[uint32_t(handle) - 1]       = uint8_t(kind + 1);
+	// A node of a model that turns out to be a light gets the part that a light has.
+	entity* e = entity_slot(uint32_t(handle) - 1);
+	if ((kind == LIGHT) && !e->light) {
+		e->light = new light_data();
+	}
 }
 
 bb::cull_record& bb::cull_record_of(int handle)
@@ -1203,7 +1212,7 @@ int32_t bb_create_light(int32_t type, int32_t parent)
 {
 	int     handle = add_entity(LIGHT, parent);
 	entity* e      = get_entity(handle);
-	e->light_type  = (type < 1 || type > 3) ? 1 : type;
+	e->light->type = (type < 1 || type > 3) ? 1 : type;
 	return handle;
 }
 
