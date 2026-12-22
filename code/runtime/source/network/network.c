@@ -51,7 +51,7 @@ typedef int bb_socket;
 #include "core/internal.h"
 
 extern __attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);
-extern const char* bb_str_from_i64(int64_t v);
+extern const char* bb_str_from_i64(int64_t value);
 
 #define BB_MAX_HOST_IPS 64
 
@@ -286,8 +286,8 @@ static int bb_resolve(const char* name, struct in_addr* out)
 const char* bb_dotted_ip(int32_t ip)
 {
 	char          buffer[32];
-	int n = snprintf(buffer, sizeof(buffer), "%u.%u.%u.%u", ((unsigned)ip >> 24) & 255, ((unsigned)ip >> 16) & 255, ((unsigned)ip >> 8) & 255, (unsigned)ip & 255);
-	return bb_copy(buffer, (size_t)n);
+	int length = snprintf(buffer, sizeof(buffer), "%u.%u.%u.%u", ((unsigned)ip >> 24) & 255, ((unsigned)ip >> 16) & 255, ((unsigned)ip >> 8) & 255, (unsigned)ip & 255);
+	return bb_copy(buffer, (size_t)length);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -311,11 +311,11 @@ static size_t bb_tcp_read(bb_stream* stream, void* data, size_t size)
 		if (!bb_available(tcp->sock) && !bb_wait_readable(tcp->sock, bb_net.read_timeout)) {
 			break;
 		}
-		int n = recv(tcp->sock, dest + got, (int)(size - got), 0);
-		if (n <= 0) {
+		int received = recv(tcp->sock, dest + got, (int)(size - got), 0);
+		if (received <= 0) {
 			break;
 		}
-		got += (size_t)n;
+		got += (size_t)received;
 	}
 	return got;
 }
@@ -326,11 +326,11 @@ static size_t bb_tcp_write(bb_stream* stream, const void* data, size_t size)
 	size_t      sent = 0;
 	const char* src  = (const char*)data;
 	while (sent < size) {
-		int n = send(tcp->sock, src + sent, (int)(size - sent), BB_SEND_FLAGS);
-		if (n <= 0) {
+		int sent_now = send(tcp->sock, src + sent, (int)(size - sent), BB_SEND_FLAGS);
+		if (sent_now <= 0) {
 			break;
 		}
-		sent += (size_t)n;
+		sent += (size_t)sent_now;
 	}
 	return sent;
 }
@@ -350,8 +350,8 @@ static int32_t bb_tcp_at_end(bb_stream* stream)
 	if (!bb_wait_readable(tcp->sock, 0)) {
 		return 0;
 	}
-	char c;
-	return recv(tcp->sock, &c, 1, MSG_PEEK) <= 0;
+	char peeked;
+	return recv(tcp->sock, &peeked, 1, MSG_PEEK) <= 0;
 }
 
 static void bb_tcp_close(bb_stream* stream)
@@ -933,17 +933,17 @@ int32_t bb_recv_udp_msg(int32_t handle)
 	bb_addr remote;
 	memset(&remote, 0, sizeof(remote));
 	remote.length = (socklen_t)sizeof(remote.storage);
-	int n         = recvfrom(udp->sock, (char*)udp->in, BB_UDP_MAX_MESSAGE + 1, 0, (struct sockaddr*)&remote.storage, &remote.length);
-	if ((n < 0) || (n > BB_UDP_MAX_MESSAGE)) {
+	int length    = recvfrom(udp->sock, (char*)udp->in, BB_UDP_MAX_MESSAGE + 1, 0, (struct sockaddr*)&remote.storage, &remote.length);
+	if ((length < 0) || (length > BB_UDP_MAX_MESSAGE)) {
 		udp->in_size = udp->in_pos = 0;
 		return 0;
 	}
-	udp->in_size   = (size_t)n;
+	udp->in_size   = (size_t)length;
 	udp->in_pos    = 0;
 	udp->from_ip   = bb_sockaddr_ip((struct sockaddr*)&remote.storage);
 	udp->from_port = bb_sockaddr_port((struct sockaddr*)&remote.storage);
 	bb_sockaddr_text((struct sockaddr*)&remote.storage, udp->from_text, sizeof(udp->from_text));
-	return n;
+	return length;
 }
 
 void bb_udp_timeouts(int32_t receive)
