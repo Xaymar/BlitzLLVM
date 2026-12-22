@@ -47,12 +47,12 @@ namespace bb::system::events {
 		bool empty() const { return put == get; }
 		unsigned size() const { return put - get; }
 
-		bool add(event const& e)
+		bool add(event const& item)
 		{
 			if (size() == queue_size) {
 				return false;
 			}
-			items[put++ % queue_size] = e;
+			items[put++ % queue_size] = item;
 			return true;
 		}
 
@@ -65,11 +65,11 @@ namespace bb::system::events {
 			if (empty()) {
 				return 0;
 			}
-			event* q = first();
+			event* item = first();
 			if (out) {
-				*out = *q;
+				*out = *item;
 			}
-			int kind = q->kind;
+			int kind = item->kind;
 			if (remove) {
 				get++;
 			}
@@ -84,28 +84,28 @@ namespace bb::system::events {
 				mask = int(0xffffff00u);
 			}
 			for (unsigned k = get; k != put; k++) {
-				event* q = &items[k % queue_size];
-				if (!source || (q->source == source)) {
+				event* item = &items[k % queue_size];
+				if (!source || (item->source == source)) {
 					if (mask & 0xff) {
-						if (q->kind == mask) {
+						if (item->kind == mask) {
 							continue;
 						}
-					} else if (q->kind & mask) {
+					} else if (item->kind & mask) {
 						continue;
 					}
 				}
-				items[out++ % queue_size] = *q;
+				items[out++ % queue_size] = *item;
 			}
 			get = put;
 			put = out;
 		}
 
-		event* find(event const& e)
+		event* find(event const& wanted)
 		{
 			for (unsigned k = get; k != put; k++) {
-				event* q = &items[k % queue_size];
-				if ((q->kind == e.kind) && (q->source == e.source)) {
-					return q;
+				event* item = &items[k % queue_size];
+				if ((item->kind == wanted.kind) && (item->source == wanted.source)) {
+					return item;
 				}
 			}
 			return nullptr;
@@ -126,14 +126,14 @@ namespace bb::system::events {
 
 	static void post_tick(int32_t timer, int32_t ticks)
 	{
-		event e;
-		e.kind   = event_timer_tick;
-		e.data   = ticks;
-		e.source = timer;
-		if (event* q = idle.find(e)) {
-			*q = e;
+		event posted;
+		posted.kind   = event_timer_tick;
+		posted.data   = ticks;
+		posted.source = timer;
+		if (event* item = idle.find(posted)) {
+			*item = posted;
 		} else {
-			idle.add(e);
+			idle.add(posted);
 		}
 	}
 
@@ -163,23 +163,23 @@ void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, 
 	if (!source && !bb_gui_translate(kind, &x, &y, &source)) {
 		return;
 	}
-	event e;
-	e.kind   = kind;
-	e.data   = data;
-	e.x      = x;
-	e.y      = y;
-	e.z      = z;
-	e.source = source;
+	event posted;
+	posted.kind   = kind;
+	posted.data   = data;
+	posted.x      = x;
+	posted.y      = y;
+	posted.z      = z;
+	posted.source = source;
 	if (kind == 0x203) {
 		// A mouse that moves a lot is one move to where it ended.
-		if (event* q = normal.last()) {
-			if ((q->kind == 0x203) && (q->source == source)) {
-				*q = e;
+		if (event* item = normal.last()) {
+			if ((item->kind == 0x203) && (item->source == source)) {
+				*item = posted;
 				return;
 			}
 		}
 	}
-	normal.add(e);
+	normal.add(posted);
 }
 
 int32_t bb_events_used(void)
@@ -192,8 +192,8 @@ int32_t bb_event_hotkey(int32_t scan, int32_t mods)
 {
 	for (int k = 0; k < hotkey_count; k++) {
 		if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mods)) {
-			event const& e = hotkeys[k].ev;
-			bb_event_post(e.kind, e.data, e.x, e.y, e.z, e.source);
+			event const& item = hotkeys[k].ev;
+			bb_event_post(item.kind, item.data, item.x, item.y, item.z, item.source);
 			return 1;
 		}
 	}

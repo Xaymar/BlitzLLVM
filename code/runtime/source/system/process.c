@@ -102,10 +102,10 @@ static char* bb_app_path(void)
 	return bb_name_app_path();
 #else
 	char    buffer[BB_APP_PATH];
-	size_t  length = 0;
-	ssize_t n      = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
-	if (n > 0) {
-		length = (size_t)n;
+	size_t  length      = 0;
+	ssize_t read_length = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
+	if (read_length > 0) {
+		length = (size_t)read_length;
 	} else if (bb_argc > 0 && bb_argv[0]) {
 		char* resolved = realpath(bb_argv[0], NULL); // Where the system has no /proc (macOS, BSD) and the program was started by path.
 		if (resolved && (strlen(resolved) < BB_APP_PATH)) {
@@ -337,8 +337,8 @@ static const char* bb_runtime_version(void)
 	const char* commit = "";
 #endif
 	char buffer[128];
-	int  n = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
-	return bb_copy(buffer, (size_t)n);
+	int  written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
+	return bb_copy(buffer, (size_t)written);
 }
 
 // The time the program was compiled in UTC, as 2026-11-05T11:00:05Z. The compiler puts it into the start of every program.
@@ -399,20 +399,20 @@ static const char* bb_os_name(void)
 		char line[400];
 		while (fgets(line, sizeof(line), file)) {
 			if (strncmp(line, "PRETTY_NAME=", 12) == 0) {
-				const char* value = line + 12;
-				size_t      n     = strlen(value);
-				while (n && (value[n - 1] == '\n' || value[n - 1] == '\r')) {
-					n--;
+				const char* value        = line + 12;
+				size_t      value_length = strlen(value);
+				while (value_length && (value[value_length - 1] == '\n' || value[value_length - 1] == '\r')) {
+					value_length--;
 				}
-				if (n >= 2 && (value[0] == '"' || value[0] == '\'') && value[n - 1] == value[0]) {
+				if (value_length >= 2 && (value[0] == '"' || value[0] == '\'') && value[value_length - 1] == value[0]) {
 					value++;
-					n -= 2;
+					value_length -= 2;
 				}
-				if (n >= sizeof(name)) {
-					n = sizeof(name) - 1;
+				if (value_length >= sizeof(name)) {
+					value_length = sizeof(name) - 1;
 				}
-				memcpy(name, value, n);
-				name[n] = 0;
+				memcpy(name, value, value_length);
+				name[value_length] = 0;
 				break;
 			}
 		}
@@ -452,8 +452,8 @@ static const char* bb_ram_size(void)
 	}
 #endif
 	char buffer[32];
-	int  n = snprintf(buffer, sizeof(buffer), "%llu", total);
-	return bb_copy(buffer, (size_t)n);
+	int  written = snprintf(buffer, sizeof(buffer), "%llu", total);
+	return bb_copy(buffer, (size_t)written);
 }
 
 const char* bb_renderer_name(void); // rhi/backend.cpp
@@ -616,8 +616,8 @@ const char* bb_current_date(void)
 	time_t             now      = time(NULL);
 	struct tm*         local    = localtime(&now);
 	char               buffer[32];
-	int                n = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
-	return bb_copy(buffer, (size_t)n);
+	int                written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
+	return bb_copy(buffer, (size_t)written);
 }
 
 const char* bb_current_time(void)
@@ -625,8 +625,8 @@ const char* bb_current_time(void)
 	time_t     now   = time(NULL);
 	struct tm* local = localtime(&now);
 	char       buffer[16];
-	int        n = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
-	return bb_copy(buffer, (size_t)n);
+	int        written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
+	return bb_copy(buffer, (size_t)written);
 }
 
 int32_t bb_exec_file(const char* command)

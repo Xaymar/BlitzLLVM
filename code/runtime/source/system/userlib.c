@@ -105,9 +105,9 @@ static void* bb_userlib_open_in(const char* dir, const char* name)
 {
 	char        stem[256];
 	const char* base  = name;
-	for (const char* c = name; *c; c++) {
-		if (*c == '/' || *c == '\\') {
-			base = c + 1;
+	for (const char* cursor = name; *cursor; cursor++) {
+		if (*cursor == '/' || *cursor == '\\') {
+			base = cursor + 1;
 		}
 	}
 	snprintf(stem, sizeof(stem), "%s", base);

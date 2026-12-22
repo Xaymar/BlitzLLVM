@@ -278,15 +278,15 @@ namespace bb::system::host {
 	static size_t pipe_end_read(pipe_end* end, void* data, size_t size)
 	{
 		while (!end->done && (size > 0)) {
-			ssize_t n = read(end->system, data, size);
-			if (n < 0 && errno == EINTR) {
+			ssize_t count = read(end->system, data, size);
+			if (count < 0 && errno == EINTR) {
 				continue;
 			}
-			if (n <= 0) {
+			if (count <= 0) {
 				end->done = true;
 				break;
 			}
-			return size_t(n);
+			return size_t(count);
 		}
 		return 0;
 	}
@@ -295,14 +295,14 @@ namespace bb::system::host {
 	{
 		size_t sent = 0;
 		while (sent < size) {
-			ssize_t n = write(end->system, static_cast<const char*>(data) + sent, size - sent);
-			if (n < 0 && errno == EINTR) {
+			ssize_t count = write(end->system, static_cast<const char*>(data) + sent, size - sent);
+			if (count < 0 && errno == EINTR) {
 				continue;
 			}
-			if (n <= 0) {
+			if (count <= 0) {
 				break; // The program does not read any more.
 			}
-			sent += size_t(n);
+			sent += size_t(count);
 		}
 		return sent;
 	}
@@ -406,12 +406,12 @@ namespace bb::system::host {
 #if defined(_WIN32)
 	static void process_close(bb_stream* stream)
 	{
-		process_pipes* p = static_cast<process_pipes*>(stream->user);
-		pipe_end_release(p->in);
-		pipe_end_release(p->out);
-		pipe_end_release(p->errors);
-		CloseHandle(p->process);
-		delete p;
+		process_pipes* pipes = static_cast<process_pipes*>(stream->user);
+		pipe_end_release(pipes->in);
+		pipe_end_release(pipes->out);
+		pipe_end_release(pipes->errors);
+		CloseHandle(pipes->process);
+		delete pipes;
 	}
 #else
 	// Programs whose stream was closed while they still ran. They are waited for later, without waiting, so that none of
@@ -434,11 +434,11 @@ namespace bb::system::host {
 
 	// Whether the program has ended, waiting for it if asked to. Only this pid is waited for, never any child, so
 	// ExecFile and others that wait for their own programs are not disturbed.
-	static bool process_reap(process_pipes* p, bool wait)
+	static bool process_reap(process_pipes* pipes, bool wait)
 	{
-		while (!p->ended) {
+		while (!pipes->ended) {
 			int   status = 0;
-			pid_t result = waitpid(p->pid, &status, wait ? 0 : WNOHANG);
+			pid_t result = waitpid(pipes->pid, &status, wait ? 0 : WNOHANG);
 			if (result == 0) {
 				return false;
 			}
@@ -446,26 +446,26 @@ namespace bb::system::host {
 				if (errno == EINTR) {
 					continue;
 				}
-				p->ended = true; // Already waited for by someone else: ended, with no exit code to tell.
+				pipes->ended = true; // Already waited for by someone else: ended, with no exit code to tell.
 				break;
 			}
-			p->ended  = true;
-			p->status = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);
+			pipes->ended  = true;
+			pipes->status = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);
 		}
 		return true;
 	}
 
 	static void process_close(bb_stream* stream)
 	{
-		process_pipes* p = static_cast<process_pipes*>(stream->user);
-		pipe_end_release(p->in);
-		pipe_end_release(p->out);
-		pipe_end_release(p->errors);
+		process_pipes* pipes = static_cast<process_pipes*>(stream->user);
+		pipe_end_release(pipes->in);
+		pipe_end_release(pipes->out);
+		pipe_end_release(pipes->errors);
 		// Closing the stream does not end the program, as it never did.
-		if (!process_reap(p, false)) {
-			process_orphans.push_back(p->pid);
+		if (!process_reap(pipes, false)) {
+			process_orphans.push_back(pipes->pid);
 		}
-		delete p;
+		delete pipes;
 		process_reap_orphans();
 	}
 
@@ -515,14 +515,14 @@ namespace bb::system::host {
 		}
 		char        name[1024];
 		size_t      length = 0;
-		const char* p      = command;
-		if (*p == '"') {
-			for (p++; *p && (*p != '"') && (length < sizeof(name) - 1); p++) {
-				name[length++] = *p;
+		const char* cursor = command;
+		if (*cursor == '"') {
+			for (cursor++; *cursor && (*cursor != '"') && (length < sizeof(name) - 1); cursor++) {
+				name[length++] = *cursor;
 			}
 		} else {
-			for (; *p && (*p != ' ') && (length < sizeof(name) - 1); p++) {
-				name[length++] = *p;
+			for (; *cursor && (*cursor != ' ') && (length < sizeof(name) - 1); cursor++) {
+				name[length++] = *cursor;
 			}
 		}
 		name[length] = 0;
@@ -853,9 +853,9 @@ namespace bb::system::host {
 	}
 
 #if defined(_WIN32)
-	static bool process_ended(process_pipes* p)
+	static bool process_ended(process_pipes* pipes)
 	{
-		return WaitForSingleObject(p->process, 0) == WAIT_OBJECT_0;
+		return WaitForSingleObject(pipes->process, 0) == WAIT_OBJECT_0;
 	}
 #endif
 } // namespace bb::system::host
@@ -897,12 +897,12 @@ namespace bb::system::host {
 // which stays open until the last stream on it, the program's own included, is closed.
 int32_t bb_read_process_stream(int32_t process, const char* name)
 {
-	process_pipes* p = process_of(process, "ReadProcessStream");
+	process_pipes* pipes = process_of(process, "ReadProcessStream");
 	if (name && process_stream_name_is(name, "std:out")) {
-		return process_stream(p->in, true);
+		return process_stream(pipes->in, true);
 	}
 	if (name && process_stream_name_is(name, "std:err")) {
-		return p->errors ? process_stream(p->errors, true) : 0;
+		return pipes->errors ? process_stream(pipes->errors, true) : 0;
 	}
 	bb_runtime_error("ReadProcessStream: the name must be std:out or std:err.");
 	return 0;
@@ -912,9 +912,9 @@ int32_t bb_read_process_stream(int32_t process, const char* name)
 // on it, the program's own included, is closed.
 int32_t bb_write_process_stream(int32_t process, const char* name)
 {
-	process_pipes* p = process_of(process, "WriteProcessStream");
+	process_pipes* pipes = process_of(process, "WriteProcessStream");
 	if (name && process_stream_name_is(name, "std:in")) {
-		return process_stream(p->out, false);
+		return process_stream(pipes->out, false);
 	}
 	bb_runtime_error("WriteProcessStream: the name must be std:in.");
 	return 0;
@@ -923,11 +923,11 @@ int32_t bb_write_process_stream(int32_t process, const char* name)
 // 1 while the program runs, 0 once it has ended. Never waits.
 int32_t bb_process_running(int32_t process)
 {
-	process_pipes* p = process_of(process, "ProcessRunning");
+	process_pipes* pipes = process_of(process, "ProcessRunning");
 #if defined(_WIN32)
-	return process_ended(p) ? 0 : 1;
+	return process_ended(pipes) ? 0 : 1;
 #else
-	return process_reap(p, false) ? 0 : 1;
+	return process_reap(pipes, false) ? 0 : 1;
 #endif
 }
 
@@ -935,15 +935,15 @@ int32_t bb_process_running(int32_t process)
 // signal, as shells do.
 int32_t bb_process_exit_code(int32_t process)
 {
-	process_pipes* p = process_of(process, "ProcessExitCode");
+	process_pipes* pipes = process_of(process, "ProcessExitCode");
 #if defined(_WIN32)
 	DWORD code = 0;
-	if (!process_ended(p) || !GetExitCodeProcess(p->process, &code)) {
+	if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process, &code)) {
 		return -1;
 	}
 	return int32_t(code);
 #else
-	return process_reap(p, false) ? p->status : -1;
+	return process_reap(pipes, false) ? pipes->status : -1;
 #endif
 }
 
@@ -952,15 +952,15 @@ int32_t bb_process_exit_code(int32_t process)
 // signal would give elsewhere (143, or 137 with force). Nothing happens when it has already ended.
 void bb_kill_process(int32_t process, int32_t force)
 {
-	process_pipes* p = process_of(process, "KillProcess");
+	process_pipes* pipes = process_of(process, "KillProcess");
 #if defined(_WIN32)
-	if (!process_ended(p)) {
-		TerminateProcess(p->process, force ? 137 : 143);
+	if (!process_ended(pipes)) {
+		TerminateProcess(pipes->process, force ? 137 : 143);
 	}
 #else
 	// Until it is waited for, the pid stays the program's even when it has ended, so the signal can't hit another.
-	if (!process_reap(p, false)) {
-		kill(p->pid, force ? SIGKILL : SIGTERM);
+	if (!process_reap(pipes, false)) {
+		kill(pipes->pid, force ? SIGKILL : SIGTERM);
 	}
 #endif
 }
@@ -969,17 +969,17 @@ void bb_kill_process(int32_t process, int32_t force)
 // when it has ended, and 0 when it still runs.
 int32_t bb_wait_process(int32_t process, int32_t timeout)
 {
-	process_pipes* p = process_of(process, "WaitProcess");
+	process_pipes* pipes = process_of(process, "WaitProcess");
 #if defined(_WIN32)
-	return WaitForSingleObject(p->process, timeout < 0 ? INFINITE : DWORD(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
+	return WaitForSingleObject(pipes->process, timeout < 0 ? INFINITE : DWORD(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
 #else
 	if (timeout < 0) {
-		return process_reap(p, true) ? 1 : 0;
+		return process_reap(pipes, true) ? 1 : 0;
 	}
 	// There is no waitpid with a timeout, so it is asked every millisecond until the time is up.
 	timespec start;
 	clock_gettime(CLOCK_MONOTONIC, &start);
-	while (!process_reap(p, false)) {
+	while (!process_reap(pipes, false)) {
 		timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		int64_t elapsed = int64_t(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
@@ -996,11 +996,11 @@ int32_t bb_wait_process(int32_t process, int32_t timeout)
 // The id the system gave the program, for logs and other tools.
 int32_t bb_process_id(int32_t process)
 {
-	process_pipes* p = process_of(process, "ProcessID");
+	process_pipes* pipes = process_of(process, "ProcessID");
 #if defined(_WIN32)
-	return int32_t(GetProcessId(p->process));
+	return int32_t(GetProcessId(pipes->process));
 #else
-	return int32_t(p->pid);
+	return int32_t(pipes->pid);
 #endif
 }
 
@@ -1046,24 +1046,24 @@ namespace bb::system::host {
 
 	static int32_t std_available(bb_stream* stream)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		if (s->done || !s->system) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->done || !state->system) {
 			return 0;
 		}
-		switch (GetFileType(s->system)) {
+		switch (GetFileType(state->system)) {
 		case FILE_TYPE_PIPE: {
 			DWORD waiting = 0;
-			if (!PeekNamedPipe(s->system, nullptr, 0, nullptr, &waiting, nullptr)) {
-				s->done = true;
+			if (!PeekNamedPipe(state->system, nullptr, 0, nullptr, &waiting, nullptr)) {
+				state->done = true;
 				return 0;
 			}
 			return int32_t(waiting);
 		}
 		case FILE_TYPE_CHAR:
-			return std_console_available(s->system);
+			return std_console_available(state->system);
 		case FILE_TYPE_DISK: {
 			LARGE_INTEGER size = {}, here = {}, zero = {};
-			if (GetFileSizeEx(s->system, &size) && SetFilePointerEx(s->system, zero, &here, FILE_CURRENT)) {
+			if (GetFileSizeEx(state->system, &size) && SetFilePointerEx(state->system, zero, &here, FILE_CURRENT)) {
 				int64_t left = size.QuadPart - here.QuadPart;
 				return int32_t(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
 			}
@@ -1076,57 +1076,57 @@ namespace bb::system::host {
 
 	static int32_t std_at_end(bb_stream* stream)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		if (!s->system) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (!state->system) {
 			return 1;
 		}
-		DWORD type    = GetFileType(s->system);
+		DWORD type    = GetFileType(state->system);
 		int32_t ready = std_available(stream);
 		if (type == FILE_TYPE_DISK) {
 			return ready == 0 ? 1 : 0;
 		}
-		return (s->done && (ready == 0)) ? 1 : 0; // A console never ends.
+		return (state->done && (ready == 0)) ? 1 : 0; // A console never ends.
 	}
 
 	static size_t std_read(bb_stream* stream, void* data, size_t size)
 	{
-		std_stream* s   = static_cast<std_stream*>(stream->user);
-		DWORD       got = 0;
-		if (s->done || !s->system || !size) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		DWORD       got   = 0;
+		if (state->done || !state->system || !size) {
 			return 0;
 		}
-		if (!ReadFile(s->system, data, DWORD(size), &got, nullptr) || ((got == 0) && (GetFileType(s->system) != FILE_TYPE_CHAR))) {
-			s->done = true;
+		if (!ReadFile(state->system, data, DWORD(size), &got, nullptr) || ((got == 0) && (GetFileType(state->system) != FILE_TYPE_CHAR))) {
+			state->done = true;
 		}
 		return got;
 	}
 
 	static size_t std_write(bb_stream* stream, const void* data, size_t size)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		if (!s->system) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (!state->system) {
 			return size; // Nobody to read it.
 		}
-		fflush(s == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
 		DWORD sent = 0;
-		if (!WriteFile(s->system, data, DWORD(size), &sent, nullptr)) {
-			s->done = true;
+		if (!WriteFile(state->system, data, DWORD(size), &sent, nullptr)) {
+			state->done = true;
 		}
 		return sent;
 	}
 
-	static void std_open(std_stream* s, int which)
+	static void std_open(std_stream* state, int which)
 	{
 		static const DWORD ids[] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
 		HANDLE             h     = GetStdHandle(ids[which]);
-		s->system                = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
+		state->system            = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
 	}
 #else
 	static int32_t std_available(bb_stream* stream)
 	{
-		std_stream* s       = static_cast<std_stream*>(stream->user);
+		std_stream* state   = static_cast<std_stream*>(stream->user);
 		int         waiting = 0;
-		if (s->done || (s->system < 0) || (ioctl(s->system, FIONREAD, &waiting) < 0)) {
+		if (state->done || (state->system < 0) || (ioctl(state->system, FIONREAD, &waiting) < 0)) {
 			return 0;
 		}
 		return waiting;
@@ -1135,64 +1135,64 @@ namespace bb::system::host {
 	// The end is there when reading would not wait and gives nothing: the writer closed its end, or the file is read.
 	static int32_t std_at_end(bb_stream* stream)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		if (s->done || (s->system < 0)) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->done || (state->system < 0)) {
 			return 1;
 		}
 		if (std_available(stream) > 0) {
 			return 0;
 		}
-		pollfd fd = { s->system, POLLIN, 0 };
+		pollfd fd = { state->system, POLLIN, 0 };
 		if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL))) {
 			int waiting = 0;
-			if ((fd.revents & POLLNVAL) || (ioctl(s->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
-				s->done = true;
+			if ((fd.revents & POLLNVAL) || (ioctl(state->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
+				state->done = true;
 			}
 		}
-		return s->done ? 1 : 0;
+		return state->done ? 1 : 0;
 	}
 
 	static size_t std_read(bb_stream* stream, void* data, size_t size)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		while (!s->done && (s->system >= 0) && (size > 0)) {
-			ssize_t n = read(s->system, data, size);
-			if (n < 0 && errno == EINTR) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		while (!state->done && (state->system >= 0) && (size > 0)) {
+			ssize_t count = read(state->system, data, size);
+			if (count < 0 && errno == EINTR) {
 				continue;
 			}
-			if (n <= 0) {
-				s->done = true;
+			if (count <= 0) {
+				state->done = true;
 				break;
 			}
-			return size_t(n);
+			return size_t(count);
 		}
 		return 0;
 	}
 
 	static size_t std_write(bb_stream* stream, const void* data, size_t size)
 	{
-		std_stream* s = static_cast<std_stream*>(stream->user);
-		if (s->system < 0) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->system < 0) {
 			return size;
 		}
-		fflush(s == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
 		size_t sent = 0;
 		while (sent < size) {
-			ssize_t n = write(s->system, static_cast<const char*>(data) + sent, size - sent);
-			if (n < 0 && errno == EINTR) {
+			ssize_t count = write(state->system, static_cast<const char*>(data) + sent, size - sent);
+			if (count < 0 && errno == EINTR) {
 				continue;
 			}
-			if (n <= 0) {
+			if (count <= 0) {
 				break; // Nobody reads any more.
 			}
-			sent += size_t(n);
+			sent += size_t(count);
 		}
 		return sent;
 	}
 
-	static void std_open(std_stream* s, int which)
+	static void std_open(std_stream* state, int which)
 	{
-		s->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
+		state->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
 		if (which != 0) {
 			// Writing when nobody reads any more is a short write, and not the end of the program.
 			signal(SIGPIPE, SIG_IGN);
@@ -1204,13 +1204,13 @@ namespace bb::system::host {
 	// the other streams on it still work.
 	static int32_t std_get(int which)
 	{
-		std_stream* s = &std_streams[which];
-		std_open(s, which);
-		s->done = false;
+		std_stream* state = &std_streams[which];
+		std_open(state, which);
+		state->done = false;
 		bb_stream stream;
 		memset(&stream, 0, sizeof(stream));
 		stream.kind      = BB_STREAM_NET;
-		stream.user      = s;
+		stream.user      = state;
 		stream.read      = which == 0 ? std_read : nullptr;
 		stream.write     = which == 0 ? nullptr : std_write;
 		stream.available = which == 0 ? std_available : nullptr;
