@@ -37,7 +37,7 @@ namespace bb::gfx {
 		matrix4x4 m = bb::world_matrix(handle);
 		float* position = c->data->light_position[c->count];
 		float* color    = c->data->light_color[c->count];
-		if (light.light_type == 1) {
+		if (light.light->type == 1) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len       = len > 1e-9f ? len : 1.0f;
@@ -49,23 +49,23 @@ namespace bb::gfx {
 			position[0] = m[12];
 			position[1] = m[13];
 			position[2] = m[14];
-			position[3] = light.light_range > 1e-3f ? light.light_range : 1e-3f;
+			position[3] = light.light->range > 1e-3f ? light.light->range : 1e-3f;
 		}
-		color[0] = light.light_color[0];
-		color[1] = light.light_color[1];
-		color[2] = light.light_color[2];
+		color[0] = light.light->color[0];
+		color[1] = light.light->color[1];
+		color[2] = light.light->color[2];
 		// The cosines of half the angles of the cone, which only spot lights have.
 		float* direction = c->data->light_direction[c->count];
 		direction[3]     = -2;
 		color[3]         = 1;
-		if (light.light_type == 3) {
+		if (light.light->type == 3) {
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len       = len > 1e-9f ? len : 1.0f;
 			direction[0] = m[8] / len;
 			direction[1] = m[9] / len;
 			direction[2] = m[10] / len;
-			direction[3] = cosf(light.light_cone[1] * 0.5f * 3.14159265358979f / 180.0f);
-			color[3]     = cosf(light.light_cone[0] * 0.5f * 3.14159265358979f / 180.0f);
+			direction[3] = cosf(light.light->cone[1] * 0.5f * 3.14159265358979f / 180.0f);
+			color[3]     = cosf(light.light->cone[0] * 0.5f * 3.14159265358979f / 180.0f);
 		}
 		c->count++;
 	}

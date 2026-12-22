@@ -530,6 +530,14 @@ namespace bb {
 		bool   smooth = true;
 	};
 
+	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
+	struct light_data {
+		int     type  = 1; // 1 = directional, 2 = point, 3 = spot
+		vector3 color = { 1, 1, 1 };
+		float   range = 1000;
+		vector2 cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
+	};
+
 	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
 
 	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
@@ -660,11 +668,8 @@ namespace bb {
 		// Of a camera only (made with it by add_entity, freed with it): see camera_data.
 		camera_data* cam = nullptr;
 
-		// Light
-		int   light_type = 1; // 1 = directional, 2 = point, 3 = spot
-		vector3 light_color = { 1, 1, 1 };
-		float light_range    = 1000;
-		vector2 light_cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
+		// Of a light only (made with it by add_entity or set_entity_kind, freed with it): see light_data.
+		light_data* light = nullptr;
 
 		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
