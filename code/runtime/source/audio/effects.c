@@ -229,8 +229,8 @@ static float bb_fx_fade_value(const bb_fx_fade* fade, uint64_t now)
 	if (now <= fade->start) {
 		return fade->from;
 	}
-	float t = (float)(now - fade->start) / (float)fade->length;
-	return fade->from + (fade->to - fade->from) * t;
+	float progress = (float)(now - fade->start) / (float)fade->length;
+	return fade->from + (fade->to - fade->from) * progress;
 }
 
 bb_fx* bb_fx_create(int type)
@@ -294,9 +294,9 @@ int bb_fx_bypassed(const bb_fx* fx)
 // The audio side
 ////////////////////////////////////////////////////////////////////////////////
 
-static float bb_fx_quiet(float v)
+static float bb_fx_quiet(float value)
 {
-	return (fabsf(v) < 1e-20f) ? 0.0f : v; // Denormal numbers would make the tails of the echo and reverb slow.
+	return (fabsf(value) < 1e-20f) ? 0.0f : value; // Denormal numbers would make the tails of the echo and reverb slow.
 }
 
 static const int bb_fx_comb_tuning[8]    = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };
@@ -441,17 +441,17 @@ static void bb_fx_follow(bb_fx* fx, uint64_t when, float pull)
 {
 	memcpy(fx->before, fx->now, sizeof(fx->now));
 	for (int i = 0; (i < 7) && bb_fx_params[fx->type][i].param; i++) {
-		int   p      = bb_fx_params[fx->type][i].param;
-		float target = bb_fx_fade_value(&fx->params[p], when);
+		int   param  = bb_fx_params[fx->type][i].param;
+		float target = bb_fx_fade_value(&fx->params[param], when);
 		if (!fx->primed) {
-			fx->now[p] = target;
-		} else if (p == BB_FXP_FREQUENCY) { // Frequencies glide evenly in octaves.
-			fx->now[p] = expf(logf(fx->now[p]) + (logf(target) - logf(fx->now[p])) * pull);
+			fx->now[param] = target;
+		} else if (param == BB_FXP_FREQUENCY) { // Frequencies glide evenly in octaves.
+			fx->now[param] = expf(logf(fx->now[param]) + (logf(target) - logf(fx->now[param])) * pull);
 		} else {
-			fx->now[p] += (target - fx->now[p]) * pull;
+			fx->now[param] += (target - fx->now[param]) * pull;
 		}
-		if (fabsf(target - fx->now[p]) <= 1e-6f * (1.0f + fabsf(target))) {
-			fx->now[p] = target;
+		if (fabsf(target - fx->now[param]) <= 1e-6f * (1.0f + fabsf(target))) {
+			fx->now[param] = target;
 		}
 	}
 	if (!fx->primed) {
@@ -472,21 +472,21 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LOWSHELF:
 	case BB_FX_HIGHSHELF: {
 		bb_fx_coefficients(fx);
-		for (int c = 0; c < used; c++) {
-			double x1 = fx->x1[c], x2 = fx->x2[c], y1 = fx->y1[c], y2 = fx->y2[c];
-			for (int f = 0; f < frames; f++) {
-				double x          = in[f * channels + c];
-				double y          = fx->b0 * x + fx->b1 * x1 + fx->b2 * x2 - fx->a1 * y1 - fx->a2 * y2;
-				x2                = x1;
-				x1                = x;
-				y2                = y1;
-				y1                = y;
-				out[f * used + c] = (float)y;
+		for (int channel = 0; channel < used; channel++) {
+			double x1 = fx->x1[channel], x2 = fx->x2[channel], y1 = fx->y1[channel], y2 = fx->y2[channel];
+			for (int frame = 0; frame < frames; frame++) {
+				double x                    = in[frame * channels + channel];
+				double y                    = fx->b0 * x + fx->b1 * x1 + fx->b2 * x2 - fx->a1 * y1 - fx->a2 * y2;
+				x2                          = x1;
+				x1                          = x;
+				y2                          = y1;
+				y1                          = y;
+				out[frame * used + channel] = (float)y;
 			}
-			fx->x1[c] = x1;
-			fx->x2[c] = x2;
-			fx->y1[c] = fabs(y1) < 1e-30 ? 0.0 : y1;
-			fx->y2[c] = fabs(y2) < 1e-30 ? 0.0 : y2;
+			fx->x1[channel] = x1;
+			fx->x2[channel] = x2;
+			fx->y1[channel] = fabs(y1) < 1e-30 ? 0.0 : y1;
+			fx->y2[channel] = fabs(y2) < 1e-30 ? 0.0 : y2;
 		}
 		break;
 	}
@@ -496,18 +496,18 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 		float threshold = fx->now[BB_FXP_THRESHOLD];
 		float slope     = 1.0f - 1.0f / fx->now[BB_FXP_RATIO];
 		float makeup    = fx->now[BB_FXP_GAIN];
-		for (int f = 0; f < frames; f++) {
+		for (int frame = 0; frame < frames; frame++) {
 			float level = 0.0f;
-			for (int c = 0; c < used; c++) {
-				level = SDL_max(level, fabsf(in[f * channels + c]));
+			for (int channel = 0; channel < used; channel++) {
+				level = SDL_max(level, fabsf(in[frame * channels + channel]));
 			}
-			float k       = level > fx->envelope ? attack : release;
-			fx->envelope  = bb_fx_quiet(k * fx->envelope + (1.0f - k) * level);
-			float over    = 20.0f * log10f(fx->envelope + 1e-30f) - threshold;
-			float reduced = over > 0.0f ? over * slope : 0.0f;
-			float g       = powf(10.0f, (makeup - reduced) / 20.0f);
-			for (int c = 0; c < used; c++) {
-				out[f * used + c] = in[f * channels + c] * g;
+			float smoothing = level > fx->envelope ? attack : release;
+			fx->envelope    = bb_fx_quiet(smoothing * fx->envelope + (1.0f - smoothing) * level);
+			float over      = 20.0f * log10f(fx->envelope + 1e-30f) - threshold;
+			float reduced   = over > 0.0f ? over * slope : 0.0f;
+			float gain      = powf(10.0f, (makeup - reduced) / 20.0f);
+			for (int channel = 0; channel < used; channel++) {
+				out[frame * used + channel] = in[frame * channels + channel] * gain;
 			}
 		}
 		break;
@@ -515,25 +515,25 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LIMITER: {
 		float ceiling = powf(10.0f, fx->now[BB_FXP_CEILING] / 20.0f);
 		float release = fx->now[BB_FXP_RELEASE] > 0.0f ? expf(-1.0f / (fx->now[BB_FXP_RELEASE] * fx->rate)) : 0.0f;
-		for (int f = 0; f < frames; f++) {
+		for (int frame = 0; frame < frames; frame++) {
 			float peak = 0.0f;
-			for (int c = 0; c < used; c++) {
-				peak = SDL_max(peak, fabsf(in[f * channels + c]));
+			for (int channel = 0; channel < used; channel++) {
+				peak = SDL_max(peak, fabsf(in[frame * channels + channel]));
 			}
 			float wanted = peak > ceiling ? ceiling / peak : 1.0f;
 			fx->gain     = wanted < fx->gain ? wanted : wanted + (fx->gain - wanted) * release; // Down at once, up with the release.
-			for (int c = 0; c < used; c++) {
-				out[f * used + c] = in[f * channels + c] * fx->gain;
+			for (int channel = 0; channel < used; channel++) {
+				out[frame * used + channel] = in[frame * channels + channel] * fx->gain;
 			}
 		}
 		break;
 	}
 	case BB_FX_DISTORTION: {
-		float k     = SDL_max(30.0f * fx->now[BB_FXP_DRIVE], 0.001f);
-		float scale = 1.0f / tanhf(k); // So that full scale stays full scale.
-		for (int f = 0; f < frames; f++) {
-			for (int c = 0; c < used; c++) {
-				out[f * used + c] = tanhf(k * in[f * channels + c]) * scale;
+		float drive = SDL_max(30.0f * fx->now[BB_FXP_DRIVE], 0.001f);
+		float scale = 1.0f / tanhf(drive); // So that full scale stays full scale.
+		for (int frame = 0; frame < frames; frame++) {
+			for (int channel = 0; channel < used; channel++) {
+				out[frame * used + channel] = tanhf(drive * in[frame * channels + channel]) * scale;
 			}
 		}
 		break;
@@ -541,17 +541,17 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LOFI: {
 		float step  = fx->now[BB_FXP_RATE] / (float)fx->rate;
 		float steps = powf(2.0f, fx->now[BB_FXP_BITS] - 1.0f);
-		for (int f = 0; f < frames; f++) {
+		for (int frame = 0; frame < frames; frame++) {
 			fx->phase += step;
 			int take = fx->phase >= 1.0f;
 			if (take) {
 				fx->phase -= floorf(fx->phase);
 			}
-			for (int c = 0; c < used; c++) {
+			for (int channel = 0; channel < used; channel++) {
 				if (take) {
-					fx->hold[c] = in[f * channels + c];
+					fx->hold[channel] = in[frame * channels + channel];
 				}
-				out[f * used + c] = floorf(fx->hold[c] * steps + 0.5f) / steps;
+				out[frame * used + channel] = floorf(fx->hold[channel] * steps + 0.5f) / steps;
 			}
 		}
 		break;
@@ -567,27 +567,27 @@ static void bb_fx_echo(bb_fx* fx, float* pcm, int frames, int channels, int used
 	float feedback = fx->now[BB_FXP_FEEDBACK];
 	float damping  = fx->now[BB_FXP_DAMPING] * 0.95f;
 	int   length   = fx->line_length;
-	for (int f = 0; f < frames; f++) {
-		float t     = (float)(f + 1) / (float)frames;
-		float mix   = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * t;
-		float delay = fx->before[BB_FXP_DELAY] + (fx->now[BB_FXP_DELAY] - fx->before[BB_FXP_DELAY]) * t;
+	for (int frame = 0; frame < frames; frame++) {
+		float progress = (float)(frame + 1) / (float)frames;
+		float mix      = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
+		float delay    = fx->before[BB_FXP_DELAY] + (fx->now[BB_FXP_DELAY] - fx->before[BB_FXP_DELAY]) * progress;
 		fx->active += SDL_clamp(target - fx->active, -glide, glide);
-		float wet = SDL_min(1.0f, 2.0f * mix);
-		float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
-		float d   = SDL_clamp(delay * (float)fx->rate, 1.0f, (float)(length - 3));
-		int   whole = (int)d;
-		float part  = d - (float)whole;
-		int   a     = fx->line_at - whole;
-		int   b     = a - 1;
-		a += a < 0 ? length : 0;
-		b += b < 0 ? length : 0;
-		for (int c = 0; c < used; c++) {
-			float* line   = fx->memory + (size_t)c * (size_t)length;
-			float  read   = line[a] + (line[b] - line[a]) * part;
-			float  x      = pcm[f * channels + c];
-			fx->damped[c] = bb_fx_quiet(read * (1.0f - damping) + fx->damped[c] * damping);
-			line[fx->line_at] = bb_fx_quiet(x * fx->active + fx->damped[c] * feedback);
-			pcm[f * channels + c] = x * dry + read * wet;
+		float wet          = SDL_min(1.0f, 2.0f * mix);
+		float dry          = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
+		float delay_frames = SDL_clamp(delay * (float)fx->rate, 1.0f, (float)(length - 3));
+		int   whole        = (int)delay_frames;
+		float part         = delay_frames - (float)whole;
+		int   newer_tap    = fx->line_at - whole;
+		int   older_tap    = newer_tap - 1;
+		newer_tap += newer_tap < 0 ? length : 0;
+		older_tap += older_tap < 0 ? length : 0;
+		for (int channel = 0; channel < used; channel++) {
+			float* line                     = fx->memory + (size_t)channel * (size_t)length;
+			float  read                     = line[newer_tap] + (line[older_tap] - line[newer_tap]) * part;
+			float  x                        = pcm[frame * channels + channel];
+			fx->damped[channel]             = bb_fx_quiet(read * (1.0f - damping) + fx->damped[channel] * damping);
+			line[fx->line_at]               = bb_fx_quiet(x * fx->active + fx->damped[channel] * feedback);
+			pcm[frame * channels + channel] = x * dry + read * wet;
 		}
 		if (++fx->line_at >= length) {
 			fx->line_at = 0;
@@ -608,15 +608,15 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 	float in_scale = 0.015f * 2.0f / (float)used;
 	int   pre      = (int)(fx->now[BB_FXP_PREDELAY] * (float)fx->rate + 0.5f);
 	pre            = SDL_clamp(pre, 0, fx->predelay_length - 1);
-	for (int f = 0; f < frames; f++) {
-		float t   = (float)(f + 1) / (float)frames;
-		float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * t;
+	for (int frame = 0; frame < frames; frame++) {
+		float progress = (float)(frame + 1) / (float)frames;
+		float mix      = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 		fx->active += SDL_clamp(target - fx->active, -glide, glide);
 		float wet = SDL_min(1.0f, 2.0f * mix);
 		float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
 		float input = 0.0f;
-		for (int c = 0; c < used; c++) {
-			input += pcm[f * channels + c];
+		for (int channel = 0; channel < used; channel++) {
+			input += pcm[frame * channels + channel];
 		}
 		input *= in_scale * fx->active;
 		fx->predelay[fx->predelay_at] = input;
@@ -629,31 +629,31 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 		float out[2] = { 0.0f, 0.0f };
 		for (int side = 0; side < 2; side++) {
 			for (int i = 0; i < 8; i++) {
-				bb_fx_comb* comb          = &fx->comb[side][i];
-				float       o             = comb->buffer[comb->at];
-				comb->store               = bb_fx_quiet(o * damp2 + comb->store * damp1);
-				comb->buffer[comb->at]    = bb_fx_quiet(input + comb->store * room);
-				comb->at                  = comb->at + 1 >= comb->length ? 0 : comb->at + 1;
-				out[side] += o;
+				bb_fx_comb* comb       = &fx->comb[side][i];
+				float       output     = comb->buffer[comb->at];
+				comb->store            = bb_fx_quiet(output * damp2 + comb->store * damp1);
+				comb->buffer[comb->at] = bb_fx_quiet(input + comb->store * room);
+				comb->at               = comb->at + 1 >= comb->length ? 0 : comb->at + 1;
+				out[side] += output;
 			}
 			for (int i = 0; i < 4; i++) {
-				bb_fx_allpass* allpass          = &fx->allpass[side][i];
-				float          o                = allpass->buffer[allpass->at];
-				allpass->buffer[allpass->at]    = bb_fx_quiet(out[side] + o * 0.5f);
-				allpass->at                     = allpass->at + 1 >= allpass->length ? 0 : allpass->at + 1;
-				out[side]                       = o - out[side];
+				bb_fx_allpass* allpass       = &fx->allpass[side][i];
+				float          output        = allpass->buffer[allpass->at];
+				allpass->buffer[allpass->at] = bb_fx_quiet(out[side] + output * 0.5f);
+				allpass->at                  = allpass->at + 1 >= allpass->length ? 0 : allpass->at + 1;
+				out[side]                    = output - out[side];
 			}
 		}
 		float left  = (out[0] * wet1 + out[1] * wet2) * wet;
 		float right = (out[1] * wet1 + out[0] * wet2) * wet;
-		for (int c = 0; c < used; c++) {
-			pcm[f * channels + c] *= dry;
+		for (int channel = 0; channel < used; channel++) {
+			pcm[frame * channels + channel] *= dry;
 		}
 		if (used >= 2) {
-			pcm[f * channels + 0] += left;
-			pcm[f * channels + 1] += right;
+			pcm[frame * channels + 0] += left;
+			pcm[frame * channels + 1] += right;
 		} else {
-			pcm[f * channels] += (left + right) * 0.5f;
+			pcm[frame * channels] += (left + right) * 0.5f;
 		}
 	}
 }
@@ -688,14 +688,14 @@ void bb_fx_run(bb_fx* fx, float* pcm, int frames, int channels, int rate, uint64
 			continue; // Bypassed: the sound goes through as it is.
 		}
 		bb_fx_process(fx, at, out, count, channels, used);
-		for (int f = 0; f < count; f++) {
-			float t   = (float)(f + 1) / (float)count;
-			float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * t;
+		for (int frame = 0; frame < count; frame++) {
+			float progress = (float)(frame + 1) / (float)count;
+			float mix      = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 			fx->active += SDL_clamp(target - fx->active, -glide, glide);
-			float m = mix * fx->active;
-			for (int c = 0; c < used; c++) {
-				float x = at[f * channels + c];
-				at[f * channels + c] = x + (out[f * used + c] - x) * m;
+			float wet = mix * fx->active;
+			for (int channel = 0; channel < used; channel++) {
+				float x = at[frame * channels + channel];
+				at[frame * channels + channel] = x + (out[frame * used + channel] - x) * wet;
 			}
 		}
 	}
