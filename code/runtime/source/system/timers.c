@@ -184,9 +184,9 @@ int32_t bb_wait_timer(int32_t handle)
 	for (;;) {
 		int64_t ticks = bb_timer_ticks(timer);
 		if (ticks > timer->delivered) {
-			int32_t n        = (int32_t)(ticks - timer->delivered);
-			timer->delivered = ticks;
-			return n;
+			int32_t ticks_passed = (int32_t)(ticks - timer->delivered);
+			timer->delivered     = ticks;
+			return ticks_passed;
 		}
 		bb_graphics_idle();
 		timer = bb_timer_get(handle, "WaitTimer"); // The program can't free it meanwhile, but the table can move.
