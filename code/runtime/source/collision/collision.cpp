@@ -1254,7 +1254,7 @@ namespace bb::collision {
 					// Each test reads the entity and then its record, one after the other: the entity a few ahead and the record of
 					// the next one are fetched early, so the two loads do not wait in a row.
 					if (n + 4 < count) {
-						bb::prefetch(get_entity(objects[near_objects ? uint32_t((*near_objects)[n + 4]) : n + 4]));
+						bb::prefetch(entity_slot(uint32_t(objects[near_objects ? uint32_t((*near_objects)[n + 4]) : n + 4]) - 1));
 					}
 					int other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
 					if (other == handle) {
