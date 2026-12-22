@@ -538,6 +538,19 @@ namespace bb {
 		vector2 cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
 	};
 
+	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
+	struct level_data {
+		vector3 ambient = { 0, 0, 0 }; // BSPAmbientLight, which is added to the light of the level.
+		int     lights  = 0;           // How many light entities of the map became point lights.
+		vector3 tint    = { 1, 1, 1 }; // BSPLightmapColor, which the whole level is multiplied with.
+	};
+
+	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
+	struct plane_data {
+		int      divisions = 1;       // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
+		surface* draw      = nullptr; // Where that part is made for the renderer, as it depends on the camera.
+	};
+
 	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
 
 	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
@@ -611,9 +624,7 @@ namespace bb {
 		int   fx       = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
 		int   texture  = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		vector3 bsp_ambient = { 0, 0, 0 }; // Of a level: BSPAmbientLight, which is added to the light of the level.
-		int   bsp_lights = 0; // Of a level: how many light entities of the map became point lights.
-		vector3 bsp_tint = { 1, 1, 1 }; // Of a level: BSPLightmapColor, which the whole level is multiplied with.
+		level_data* level = nullptr; // Of a level (LoadBSP) only: see level_data.
 		// Collisions and picking, see collision/collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
@@ -647,7 +658,7 @@ namespace bb {
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
 		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
-		// Here in the byte after the stencil, so the entity stays at 592 bytes, a multiple of 16 (it holds aligned vector4 and matrix4x4).
+		// Here in the byte after the stencil, so that it takes no room of its own in the entity.
 		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
@@ -658,8 +669,7 @@ namespace bb {
 		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
 		buffer<surface*> surfaces;
 		terrain_data*    terrain = nullptr;
-		int              plane_divs = 0;        // Above 0 for a plane, which is drawn as the part of the ground that a camera sees.
-		surface*         plane_draw = nullptr;  // Where that part is made for the renderer, as it depends on the camera.
+		plane_data*      plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
 		animation*       anim    = nullptr; // Of the top of an animated model, see scene/animation.cpp
 		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
 		model_load*      loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.

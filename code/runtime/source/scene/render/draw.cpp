@@ -106,7 +106,7 @@ namespace bb::gfx {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
 		vector3 lo, hi;
-		if (e.plane_divs || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (e.plane || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
 		vector3 c[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
@@ -153,10 +153,10 @@ namespace bb::gfx {
 	// and cut off where it is above the horizon. Returns nothing if the camera is below the plane.
 	static bb::surface* build_plane(bb::entity& e, matrix4x4 const& model)
 	{
-		if (!e.plane_draw) {
-			e.plane_draw = new bb::surface();
+		if (!e.plane->draw) {
+			e.plane->draw = new bb::surface();
 		}
-		bb::surface& s = *e.plane_draw;
+		bb::surface& s = *e.plane->draw;
 		s.vertices.clear();
 		s.indices.clear();
 		s.dirty       = true;
@@ -189,7 +189,7 @@ namespace bb::gfx {
 		to_local(-half_w, -half_h, far_z, corner[3]);
 
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
-		const int divs  = e.plane_divs;
+		const int divs  = e.plane->divisions;
 		auto      point = [&](int x, int y, vector3& out) {
 			float t = float(x) / float(divs), u = float(y) / float(divs);
 			for (int k = 0; k < 3; k++) {
@@ -379,7 +379,7 @@ namespace bb::gfx {
 			vector3 lo, hi, center = {}; float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
-			bool  have_sphere = (current_light_count > draw_lights) && !fullbright && !e->plane_divs && !e->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+			bool  have_sphere = (current_light_count > draw_lights) && !fullbright && !e->plane && !e->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				vector3 world;
@@ -424,7 +424,7 @@ namespace bb::gfx {
 		bb::surface** surfaces = e->surfaces.data;
 		uint32_t      count    = e->surfaces.size;
 		bb::surface*  plane[1];
-		if (e->plane_divs) {
+		if (e->plane) {
 			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
 				return;
@@ -443,7 +443,7 @@ namespace bb::gfx {
 			// to the view on the CPU (see clip_surface below).
 			posed_draw   posed;
 			surface_gpu* gpu      = nullptr;
-			const bool   may_pose = !e->sprite_mode && !e->plane_divs && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
+			const bool   may_pose = !e->sprite_mode && !e->plane && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
 			const bool   on_gpu   = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);
@@ -570,7 +570,7 @@ namespace bb::gfx {
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && !e->sprite_mode && !e->plane_divs && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
+			if (current_clip_ok && !e->sprite_mode && !e->plane && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
 				if (bb::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;
@@ -724,12 +724,12 @@ namespace bb::gfx {
 
 			// The color of a level, BSPLightmapColor, multiplies what has been drawn so far, whether that came from a
 			// lightmap, a texture or the colors of the vertices.
-			if (e->cls && !surface_blended && (e->bsp_tint[0] < 1 || e->bsp_tint[1] < 1 || e->bsp_tint[2] < 1) && !strcmp(e->cls, "BSP")) {
+			if (e->level && !surface_blended && (e->level->tint[0] < 1 || e->level->tint[1] < 1 || e->level->tint[2] < 1)) {
 				draw_record tint      = record;
 				entity_push tint_push = pushes[record.push_index];
-				tint_push.material[0] = e->bsp_tint[0];
-				tint_push.material[1] = e->bsp_tint[1];
-				tint_push.material[2] = e->bsp_tint[2];
+				tint_push.material[0] = e->level->tint[0];
+				tint_push.material[1] = e->level->tint[1];
+				tint_push.material[2] = e->level->tint[2];
 				tint_push.material[3] = 1;
 				tint_push.params[0]   = 1; // Not lit again.
 				tint_push.params[1]   = 0; // The color, not the colors of the vertices.
@@ -755,12 +755,12 @@ namespace bb::gfx {
 
 			// The ambient light of a level, BSPAmbientLight, is light like the lightmap is, so it is added to what the
 			// texture of the face gets: the texture drawn again in the color of the ambient light, added on.
-			if (e->cls && !surface_blended && (e->bsp_ambient[0] > 0 || e->bsp_ambient[1] > 0 || e->bsp_ambient[2] > 0) && !strcmp(e->cls, "BSP")) {
+			if (e->level && !surface_blended && (e->level->ambient[0] > 0 || e->level->ambient[1] > 0 || e->level->ambient[2] > 0)) {
 				draw_record ambient      = record;
 				entity_push ambient_push = pushes[record.push_index];
-				ambient_push.material[0] = e->bsp_ambient[0];
-				ambient_push.material[1] = e->bsp_ambient[1];
-				ambient_push.material[2] = e->bsp_ambient[2];
+				ambient_push.material[0] = e->level->ambient[0];
+				ambient_push.material[1] = e->level->ambient[1];
+				ambient_push.material[2] = e->level->ambient[2];
 				ambient_push.material[3] = 1;
 				ambient_push.params[0]   = 1; // Not lit again.
 				ambient_push.params[1]   = 0; // The color, not the colors of the vertices.
