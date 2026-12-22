@@ -30,22 +30,22 @@
 #include <unistd.h>
 
 // A Windows-1252 letter in lower case, so that names compare as Windows compares them: É is é, Š is š and Ÿ is ÿ.
-static unsigned char bb_lower_1252(unsigned char c)
+static unsigned char bb_lower_1252(unsigned char letter)
 {
-	if (((c >= 'A') && (c <= 'Z')) || ((c >= 0xC0) && (c <= 0xDE) && (c != 0xD7))) {
-		return (unsigned char)(c + 32);
+	if (((letter >= 'A') && (letter <= 'Z')) || ((letter >= 0xC0) && (letter <= 0xDE) && (letter != 0xD7))) {
+		return (unsigned char)(letter + 32);
 	}
-	if ((c == 0x8A) || (c == 0x8C) || (c == 0x8E)) {
-		return (unsigned char)(c + 16); // Š, Œ and Ž.
+	if ((letter == 0x8A) || (letter == 0x8C) || (letter == 0x8E)) {
+		return (unsigned char)(letter + 16); // Š, Œ and Ž.
 	}
-	return (c == 0x9F) ? 0xFF : c; // Ÿ.
+	return (letter == 0x9F) ? 0xFF : letter; // Ÿ.
 }
 
 // A character in lower case for comparing names: the letters of Windows-1252 as above, the others as they are.
-static uint32_t bb_lower_name(uint32_t c)
+static uint32_t bb_lower_name(uint32_t codepoint)
 {
-	int byte = bb_1252_from_codepoint(c);
-	return (byte < 0) ? c : bb_1252_to_codepoint(bb_lower_1252((unsigned char)byte));
+	int byte = bb_1252_from_codepoint(codepoint);
+	return (byte < 0) ? codepoint : bb_1252_to_codepoint(bb_lower_1252((unsigned char)byte));
 }
 
 // Finds the name in directory that only differs in case, as Windows would. Both are UTF-8. Returns a copy, or NULL.
@@ -57,14 +57,14 @@ static char* bb_find_name(const char* directory, const char* name)
 	}
 	char* found = NULL;
 	for (struct dirent* entry = readdir(handle); entry && !found; entry = readdir(handle)) {
-		const char* a = name;
-		const char* b = entry->d_name;
-		uint32_t    ca, cb;
+		const char* wanted = name;
+		const char* candidate = entry->d_name;
+		uint32_t    wanted_codepoint, candidate_codepoint;
 		do {
-			ca = bb_utf8_next(&a);
-			cb = bb_utf8_next(&b);
-		} while (ca && (ca != 0xFFFD) && (bb_lower_name(ca) == bb_lower_name(cb)));
-		if (!ca && !cb) {
+			wanted_codepoint = bb_utf8_next(&wanted);
+			candidate_codepoint = bb_utf8_next(&candidate);
+		} while (wanted_codepoint && (wanted_codepoint != 0xFFFD) && (bb_lower_name(wanted_codepoint) == bb_lower_name(candidate_codepoint)));
+		if (!wanted_codepoint && !candidate_codepoint) {
 			found = bb_dup(entry->d_name, strlen(entry->d_name));
 		}
 	}
@@ -139,9 +139,9 @@ char* bb_path(const char* path)
 	const char* text = bb_s(path);
 	char*       out  = bb_program_to_system(text, strlen(text));
 #if !defined(_WIN32)
-	for (char* c = out; *c; c++) {
-		if (*c == '\\') {
-			*c = '/';
+	for (char* cursor = out; *cursor; cursor++) {
+		if (*cursor == '\\') {
+			*cursor = '/';
 		}
 	}
 	if (*out && (access(out, F_OK) != 0)) {
@@ -303,11 +303,11 @@ int32_t bb_eof(int32_t handle)
 {
 	bb_stream* stream = bb_stream_get(handle, "Eof");
 	if (stream->kind == BB_STREAM_FILE) {
-		int c = fgetc(stream->file);
-		if (c == EOF) {
+		int next = fgetc(stream->file);
+		if (next == EOF) {
 			return 1;
 		}
-		ungetc(c, stream->file);
+		ungetc(next, stream->file);
 		return 0;
 	}
 	return bb_stream_eof(stream);
@@ -360,9 +360,9 @@ void bb_copy_stream(int32_t source, int32_t destination, int32_t buffer_size)
 	}
 	// A file that is written to is always "at the end", which does not stop anything. A connection that is gone does.
 	while (!bb_eof(source) && ((target->kind == BB_STREAM_FILE) || !bb_eof(destination))) {
-		size_t n = bb_read_bytes(source, buffer, (size_t)buffer_size, "CopyStream");
-		bb_write_bytes(destination, buffer, n, "CopyStream");
-		if (n < (size_t)buffer_size) {
+		size_t count = bb_read_bytes(source, buffer, (size_t)buffer_size, "CopyStream");
+		bb_write_bytes(destination, buffer, count, "CopyStream");
+		if (count < (size_t)buffer_size) {
 			break;
 		}
 	}
@@ -371,9 +371,9 @@ void bb_copy_stream(int32_t source, int32_t destination, int32_t buffer_size)
 
 int32_t bb_read_byte(int32_t handle)
 {
-	uint8_t v = 0;
-	bb_read_bytes(handle, &v, 1, "ReadByte");
-	return v;
+	uint8_t byte = 0;
+	bb_read_bytes(handle, &byte, 1, "ReadByte");
+	return byte;
 }
 
 int32_t bb_read_short(int32_t handle)
@@ -393,9 +393,9 @@ int32_t bb_read_int(int32_t handle)
 float bb_read_float(int32_t handle)
 {
 	int32_t bits = bb_read_int(handle);
-	float   v;
-	memcpy(&v, &bits, sizeof(v));
-	return v;
+	float   number;
+	memcpy(&number, &bits, sizeof(number));
+	return number;
 }
 
 // Text read from a file or stream becomes a string. Outside compatibility mode a string holds UTF-8, so a byte that is not
@@ -418,9 +418,9 @@ const char* bb_read_line(int32_t handle)
 {
 	size_t cap = 128, len = 0;
 	char*  buffer = (char*)bb_malloc_or_fail(cap);
-	uint8_t c;
-	while (bb_read_bytes(handle, &c, 1, "ReadLine") == 1) {
-		if (c == '\n') {
+	uint8_t byte;
+	while (bb_read_bytes(handle, &byte, 1, "ReadLine") == 1) {
+		if (byte == '\n') {
 			break;
 		}
 		if (len + 1 >= 16 * 1024 * 1024) {
@@ -430,7 +430,7 @@ const char* bb_read_line(int32_t handle)
 			cap *= 2;
 			buffer = (char*)bb_realloc_or_fail(buffer, cap);
 		}
-		buffer[len++] = (char)c;
+		buffer[len++] = (char)byte;
 	}
 	if (len && (buffer[len - 1] == '\r')) {
 		len--;
@@ -474,8 +474,8 @@ const char* bb_read_string(int32_t handle)
 
 void bb_write_byte(int32_t handle, int32_t value)
 {
-	uint8_t v = (uint8_t)value;
-	bb_write_bytes(handle, &v, 1, "WriteByte");
+	uint8_t byte = (uint8_t)value;
+	bb_write_bytes(handle, &byte, 1, "WriteByte");
 }
 
 void bb_write_short(int32_t handle, int32_t value)
