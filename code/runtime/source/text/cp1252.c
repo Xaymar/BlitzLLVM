@@ -54,25 +54,25 @@ int bb_1252_from_codepoint(uint32_t codepoint)
 
 char* bb_1252_to_utf8_n(const char* text, size_t length, size_t* result_length)
 {
-	const unsigned char* in  = (const unsigned char*)(text ? text : "");
-	char*                out = (char*)bb_malloc_or_fail(length * 3 + 1); // No byte needs more than 3 (the highest is U+2122).
-	size_t               n   = 0;
+	const unsigned char* in    = (const unsigned char*)(text ? text : "");
+	char*                out   = (char*)bb_malloc_or_fail(length * 3 + 1); // No byte needs more than 3 (the highest is U+2122).
+	size_t               count = 0;
 	for (size_t i = 0; i < length; i++) {
-		uint32_t c = bb_1252_to_codepoint(in[i]);
-		if (c < 0x80) {
-			out[n++] = (char)c;
-		} else if (c < 0x800) {
-			out[n++] = (char)(0xC0 | (c >> 6));
-			out[n++] = (char)(0x80 | (c & 0x3F));
+		uint32_t codepoint = bb_1252_to_codepoint(in[i]);
+		if (codepoint < 0x80) {
+			out[count++] = (char)codepoint;
+		} else if (codepoint < 0x800) {
+			out[count++] = (char)(0xC0 | (codepoint >> 6));
+			out[count++] = (char)(0x80 | (codepoint & 0x3F));
 		} else {
-			out[n++] = (char)(0xE0 | (c >> 12));
-			out[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
-			out[n++] = (char)(0x80 | (c & 0x3F));
+			out[count++] = (char)(0xE0 | (codepoint >> 12));
+			out[count++] = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+			out[count++] = (char)(0x80 | (codepoint & 0x3F));
 		}
 	}
-	out[n] = 0;
+	out[count] = 0;
 	if (result_length) {
-		*result_length = n;
+		*result_length = count;
 	}
 	return out;
 }
@@ -84,26 +84,26 @@ char* bb_1252_to_utf8(const char* text, size_t length)
 
 char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length)
 {
-	const unsigned char* in  = (const unsigned char*)(text ? text : "");
-	char*                out = (char*)bb_malloc_or_fail(length + 1); // Never longer than the UTF-8.
-	size_t               n   = 0;
-	size_t               i   = 0;
+	const unsigned char* in    = (const unsigned char*)(text ? text : "");
+	char*                out   = (char*)bb_malloc_or_fail(length + 1); // Never longer than the UTF-8.
+	size_t               count = 0;
+	size_t               i     = 0;
 	while (i < length) {
 		unsigned char lead = in[i];
 		if (lead < 0x80) {
-			out[n++] = (char)lead;
+			out[count++] = (char)lead;
 			i++;
 			continue;
 		}
 		// The length of the sequence and the smallest code point it may hold (longer forms of smaller ones are invalid).
 		size_t   extra = 0;
-		uint32_t c = 0, least = 0;
+		uint32_t codepoint = 0, least = 0;
 		if ((lead & 0xE0) == 0xC0) {
-			extra = 1, c = lead & 0x1F, least = 0x80;
+			extra = 1, codepoint = lead & 0x1F, least = 0x80;
 		} else if ((lead & 0xF0) == 0xE0) {
-			extra = 2, c = lead & 0x0F, least = 0x800;
+			extra = 2, codepoint = lead & 0x0F, least = 0x800;
 		} else if ((lead & 0xF8) == 0xF0) {
-			extra = 3, c = lead & 0x07, least = 0x10000;
+			extra = 3, codepoint = lead & 0x07, least = 0x10000;
 		}
 		size_t taken = 1;
 		int    valid = (extra != 0);
@@ -112,19 +112,19 @@ char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length)
 				valid = 0; // A cut sequence: only the lead byte is used up, so the next one is read again.
 				break;
 			}
-			c = (c << 6) | (in[i + k] & 0x3F);
+			codepoint = (codepoint << 6) | (in[i + k] & 0x3F);
 			taken++;
 		}
-		if (valid && ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000)))) {
+		if (valid && ((codepoint < least) || (codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000)))) {
 			valid = 0;
 		}
-		int byte = valid ? bb_1252_from_codepoint(c) : -1;
-		out[n++] = (byte < 0) ? '?' : (char)byte;
+		int byte = valid ? bb_1252_from_codepoint(codepoint) : -1;
+		out[count++] = (byte < 0) ? '?' : (char)byte;
 		i += valid ? taken : 1;
 	}
-	out[n] = 0;
+	out[count] = 0;
 	if (result_length) {
-		*result_length = n;
+		*result_length = count;
 	}
 	return out;
 }
@@ -145,13 +145,13 @@ uint32_t bb_utf8_next(const char** text)
 		return lead;
 	}
 	size_t   extra = 0;
-	uint32_t c = 0, least = 0;
+	uint32_t codepoint = 0, least = 0;
 	if ((lead & 0xE0) == 0xC0) {
-		extra = 1, c = lead & 0x1F, least = 0x80;
+		extra = 1, codepoint = lead & 0x1F, least = 0x80;
 	} else if ((lead & 0xF0) == 0xE0) {
-		extra = 2, c = lead & 0x0F, least = 0x800;
+		extra = 2, codepoint = lead & 0x0F, least = 0x800;
 	} else if ((lead & 0xF8) == 0xF0) {
-		extra = 3, c = lead & 0x07, least = 0x10000;
+		extra = 3, codepoint = lead & 0x07, least = 0x10000;
 	}
 	(*text)++;
 	if (!extra) {
@@ -161,13 +161,13 @@ uint32_t bb_utf8_next(const char** text)
 		if ((in[k] & 0xC0) != 0x80) { // Also stops at the NUL of a cut sequence.
 			return 0xFFFD;
 		}
-		c = (c << 6) | (in[k] & 0x3F);
+		codepoint = (codepoint << 6) | (in[k] & 0x3F);
 	}
-	if ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+	if ((codepoint < least) || (codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000))) {
 		return 0xFFFD;
 	}
 	*text = (const char*)(in + 1 + extra);
-	return c;
+	return codepoint;
 }
 
 uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
@@ -179,13 +179,13 @@ uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
 		return lead;
 	}
 	size_t   extra = 0;
-	uint32_t c = 0, least = 0;
+	uint32_t codepoint = 0, least = 0;
 	if ((lead & 0xE0) == 0xC0) {
-		extra = 1, c = lead & 0x1F, least = 0x80;
+		extra = 1, codepoint = lead & 0x1F, least = 0x80;
 	} else if ((lead & 0xF0) == 0xE0) {
-		extra = 2, c = lead & 0x0F, least = 0x800;
+		extra = 2, codepoint = lead & 0x0F, least = 0x800;
 	} else if ((lead & 0xF8) == 0xF0) {
-		extra = 3, c = lead & 0x07, least = 0x10000;
+		extra = 3, codepoint = lead & 0x07, least = 0x10000;
 	} else {
 		return bb_1252_to_codepoint(lead); // A byte that can't start a sequence: Windows-1252.
 	}
@@ -196,13 +196,13 @@ uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used)
 		if ((in[k] & 0xC0) != 0x80) {
 			return bb_1252_to_codepoint(lead);
 		}
-		c = (c << 6) | (in[k] & 0x3F);
+		codepoint = (codepoint << 6) | (in[k] & 0x3F);
 	}
-	if ((c < least) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
+	if ((codepoint < least) || (codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000))) {
 		return bb_1252_to_codepoint(lead); // Too long a form, past the end of Unicode, or a surrogate.
 	}
 	*used = 1 + extra;
-	return c;
+	return codepoint;
 }
 
 int bb_utf8_valid(const char* text, size_t length)
@@ -210,33 +210,33 @@ int bb_utf8_valid(const char* text, size_t length)
 	return bb_kernel_utf8_count(text, length, NULL); // The same rules as bb_utf8_decode, many bytes at once.
 }
 
-size_t bb_utf8_encode(uint32_t c, char* out)
+size_t bb_utf8_encode(uint32_t codepoint, char* out)
 {
-	unsigned char* o = (unsigned char*)out;
-	if ((c >= 0xDC80) && (c <= 0xDCFF)) {
-		o[0] = (unsigned char)(c - 0xDC00);
+	unsigned char* bytes_out = (unsigned char*)out;
+	if ((codepoint >= 0xDC80) && (codepoint <= 0xDCFF)) {
+		bytes_out[0] = (unsigned char)(codepoint - 0xDC00);
 		return 1;
 	}
-	if ((c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
-		c = 0xFFFD;
+	if ((codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000))) {
+		codepoint = 0xFFFD;
 	}
-	if (c < 0x80) {
-		o[0] = (unsigned char)c;
+	if (codepoint < 0x80) {
+		bytes_out[0] = (unsigned char)codepoint;
 		return 1;
-	} else if (c < 0x800) {
-		o[0] = (unsigned char)(0xC0 | (c >> 6));
-		o[1] = (unsigned char)(0x80 | (c & 0x3F));
+	} else if (codepoint < 0x800) {
+		bytes_out[0] = (unsigned char)(0xC0 | (codepoint >> 6));
+		bytes_out[1] = (unsigned char)(0x80 | (codepoint & 0x3F));
 		return 2;
-	} else if (c < 0x10000) {
-		o[0] = (unsigned char)(0xE0 | (c >> 12));
-		o[1] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
-		o[2] = (unsigned char)(0x80 | (c & 0x3F));
+	} else if (codepoint < 0x10000) {
+		bytes_out[0] = (unsigned char)(0xE0 | (codepoint >> 12));
+		bytes_out[1] = (unsigned char)(0x80 | ((codepoint >> 6) & 0x3F));
+		bytes_out[2] = (unsigned char)(0x80 | (codepoint & 0x3F));
 		return 3;
 	}
-	o[0] = (unsigned char)(0xF0 | (c >> 18));
-	o[1] = (unsigned char)(0x80 | ((c >> 12) & 0x3F));
-	o[2] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
-	o[3] = (unsigned char)(0x80 | (c & 0x3F));
+	bytes_out[0] = (unsigned char)(0xF0 | (codepoint >> 18));
+	bytes_out[1] = (unsigned char)(0x80 | ((codepoint >> 12) & 0x3F));
+	bytes_out[2] = (unsigned char)(0x80 | ((codepoint >> 6) & 0x3F));
+	bytes_out[3] = (unsigned char)(0x80 | (codepoint & 0x3F));
 	return 4;
 }
 
@@ -260,22 +260,22 @@ static char* bb_text_utf8_fix(const char* text, size_t length, size_t* result_le
 	if (bb_utf8_valid(text, length)) {
 		return bb_text_copy(text, length, result_length);
 	}
-	char*  out = (char*)bb_malloc_or_fail(length * 3 + 1); // A byte read as Windows-1252 takes up to 3.
-	size_t n   = 0;
+	char*  out   = (char*)bb_malloc_or_fail(length * 3 + 1); // A byte read as Windows-1252 takes up to 3.
+	size_t count = 0;
 	for (size_t at = 0; at < length;) {
-		size_t   used = 1;
-		uint32_t c    = bb_utf8_decode(text + at, length - at, &used);
+		size_t   used      = 1;
+		uint32_t codepoint = bb_utf8_decode(text + at, length - at, &used);
 		if (used == 1) {
-			n += bb_utf8_encode(c, out + n);
+			count += bb_utf8_encode(codepoint, out + count);
 		} else {
-			memcpy(out + n, text + at, used);
-			n += used;
+			memcpy(out + count, text + at, used);
+			count += used;
 		}
 		at += used;
 	}
-	out[n] = 0;
+	out[count] = 0;
 	if (result_length) {
-		*result_length = n;
+		*result_length = count;
 	}
 	return out;
 }
@@ -507,18 +507,18 @@ enum {
 static int bb_encoding_of(const char* name)
 {
 	char   key[24];
-	size_t n = 0;
-	for (; *name && (n + 1 < sizeof(key)); name++) {
+	size_t count = 0;
+	for (; *name && (count + 1 < sizeof(key)); name++) {
 		char c = *name;
 		if ((c == '-') || (c == '_') || (c == ' ')) {
 			continue;
 		}
-		key[n++] = ((c >= 'A') && (c <= 'Z')) ? (char)(c - 'A' + 'a') : c;
+		key[count++] = ((c >= 'A') && (c <= 'Z')) ? (char)(c - 'A' + 'a') : c;
 	}
 	if (*name) {
 		return bb_encoding_unknown;
 	}
-	key[n] = 0;
+	key[count] = 0;
 	static const struct {
 		const char* name;
 		int         encoding;
@@ -537,15 +537,15 @@ static int bb_encoding_of(const char* name)
 
 // One character of text in an encoding, and how many bytes it took. What is not valid is U+FFFD, or for UTF-8 the Windows-1252
 // character of the byte (see text/cp1252.h), so that converting to Windows-1252 gives the byte again.
-static uint32_t bb_decode_in(int encoding, const unsigned char* s, size_t length, size_t* used)
+static uint32_t bb_decode_in(int encoding, const unsigned char* bytes, size_t length, size_t* used)
 {
 	switch (encoding) {
 	case bb_encoding_1252:
 		*used = 1;
-		return bb_1252_to_codepoint(s[0]);
+		return bb_1252_to_codepoint(bytes[0]);
 	case bb_encoding_latin1:
 		*used = 1;
-		return s[0];
+		return bytes[0];
 	case bb_encoding_utf16le:
 	case bb_encoding_utf16be: {
 		int le = (encoding == bb_encoding_utf16le);
@@ -553,48 +553,48 @@ static uint32_t bb_decode_in(int encoding, const unsigned char* s, size_t length
 			*used = length;
 			return 0xFFFD;
 		}
-		uint32_t u = le ? (uint32_t)(s[0] | (s[1] << 8)) : (uint32_t)((s[0] << 8) | s[1]);
-		*used      = 2;
-		if ((u >= 0xD800) && (u < 0xDC00) && (length >= 4)) {
-			uint32_t v = le ? (uint32_t)(s[2] | (s[3] << 8)) : (uint32_t)((s[2] << 8) | s[3]);
-			if ((v >= 0xDC00) && (v < 0xE000)) {
+		uint32_t high_unit = le ? (uint32_t)(bytes[0] | (bytes[1] << 8)) : (uint32_t)((bytes[0] << 8) | bytes[1]);
+		*used              = 2;
+		if ((high_unit >= 0xD800) && (high_unit < 0xDC00) && (length >= 4)) {
+			uint32_t low_unit = le ? (uint32_t)(bytes[2] | (bytes[3] << 8)) : (uint32_t)((bytes[2] << 8) | bytes[3]);
+			if ((low_unit >= 0xDC00) && (low_unit < 0xE000)) {
 				*used = 4;
-				return 0x10000 + ((u - 0xD800) << 10) + (v - 0xDC00);
+				return 0x10000 + ((high_unit - 0xD800) << 10) + (low_unit - 0xDC00);
 			}
 		}
-		return ((u >= 0xD800) && (u < 0xE000)) ? 0xFFFD : u;
+		return ((high_unit >= 0xD800) && (high_unit < 0xE000)) ? 0xFFFD : high_unit;
 	}
 	default:
-		return bb_utf8_decode((const char*)s, length, used);
+		return bb_utf8_decode((const char*)bytes, length, used);
 	}
 }
 
 // One character in an encoding, into out (room for 4 bytes). What the encoding does not have becomes '?' (U+FFFD in UTF-16).
-static size_t bb_encode_in(int encoding, uint32_t c, char* out)
+static size_t bb_encode_in(int encoding, uint32_t codepoint, char* out)
 {
 	switch (encoding) {
 	case bb_encoding_1252: {
-		int byte = bb_1252_from_codepoint(c);
+		int byte = bb_1252_from_codepoint(codepoint);
 		out[0]   = (char)((byte < 0) ? '?' : byte);
 		return 1;
 	}
 	case bb_encoding_latin1:
-		out[0] = (char)((c < 0x100) ? c : '?');
+		out[0] = (char)((codepoint < 0x100) ? codepoint : '?');
 		return 1;
 	case bb_encoding_utf16le:
 	case bb_encoding_utf16be: {
 		int      le = (encoding == bb_encoding_utf16le);
 		uint32_t units[2];
 		size_t   count = 1;
-		if ((c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
-			c = 0xFFFD;
+		if ((codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000))) {
+			codepoint = 0xFFFD;
 		}
-		if (c >= 0x10000) {
-			units[0] = 0xD800 + ((c - 0x10000) >> 10);
-			units[1] = 0xDC00 + ((c - 0x10000) & 0x3FF);
+		if (codepoint >= 0x10000) {
+			units[0] = 0xD800 + ((codepoint - 0x10000) >> 10);
+			units[1] = 0xDC00 + ((codepoint - 0x10000) & 0x3FF);
 			count    = 2;
 		} else {
-			units[0] = c;
+			units[0] = codepoint;
 		}
 		for (size_t i = 0; i < count; i++) {
 			out[i * 2 + (le ? 0 : 1)] = (char)(units[i] & 0xFF);
@@ -603,7 +603,7 @@ static size_t bb_encode_in(int encoding, uint32_t c, char* out)
 		return count * 2;
 	}
 	default:
-		return bb_utf8_encode(c, out);
+		return bb_utf8_encode(codepoint, out);
 	}
 }
 
@@ -611,15 +611,15 @@ static size_t bb_encode_in(int encoding, uint32_t c, char* out)
 // counts the NUL bytes of UTF-16.
 static char* bb_convert_encoding(const char* text, size_t length, int from, int to, size_t* result_length)
 {
-	char*  out = (char*)bb_malloc_or_fail(length * 4 + 4); // A byte becomes at most 3 (€ of Windows-1252 in UTF-8).
-	size_t n   = 0;
+	char*  out   = (char*)bb_malloc_or_fail(length * 4 + 4); // A byte becomes at most 3 (€ of Windows-1252 in UTF-8).
+	size_t count = 0;
 	for (size_t at = 0; at < length;) {
-		size_t   used = 1;
-		uint32_t c    = bb_decode_in(from, (const unsigned char*)text + at, length - at, &used);
+		size_t   used      = 1;
+		uint32_t codepoint = bb_decode_in(from, (const unsigned char*)text + at, length - at, &used);
 		at += used ? used : 1;
-		n += bb_encode_in(to, c, out + n);
+		count += bb_encode_in(to, codepoint, out + count);
 	}
-	*result_length = n;
+	*result_length = count;
 	return out;
 }
 
