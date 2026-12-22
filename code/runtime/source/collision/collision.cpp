@@ -148,7 +148,7 @@ namespace bb::collision {
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int     handle = colliders[i];
 			entity* e      = get_entity(handle);
-			if (e && (e->collision->coll_type != 0)) {
+			if (e && (e->coll_type != 0)) {
 				colliders[kept++] = handle;
 			} else {
 				in_colliders[uint32_t(handle) - 1] = 0;
@@ -438,7 +438,7 @@ namespace bb::collision {
 	bool moves_in_update(entity const& e)
 	{
 		for (entity const* p = &e;;) {
-			if ((p->collision->coll_type != 0) && is_source(p->collision->coll_type)) {
+			if ((p->coll_type != 0) && is_source(p->coll_type)) {
 				return true;
 			}
 			if (!p->parent) {
@@ -1234,7 +1234,7 @@ namespace bb::collision {
 			int      coll_object   = 0;
 			int      coll_response = 0;
 			for (uint32_t r = 0; r < rules.size; r++) {
-				if (rules[r].source != src.collision->coll_type) {
+				if (rules[r].source != src.coll_type) {
 					continue;
 				}
 				buffer<int> const& objects = by_type[rules[r].destination];
@@ -1380,8 +1380,8 @@ namespace bb::collision {
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int     handle = colliders[i];
 			entity* e      = get_entity(handle);
-			if ((e->collision->coll_type > 0) && (e->collision->coll_type < 1000) && is_destination[e->collision->coll_type] && is_enabled(handle)) {
-				by_type[e->collision->coll_type].push(handle);
+			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
+				by_type[e->coll_type].push(handle);
 			}
 		}
 		drop_stale_broad_phases();
@@ -1411,7 +1411,7 @@ namespace bb::collision {
 				part.old_pos[2] = m[14];
 				part.old_valid  = true;
 			}
-			if (is_source(e->collision->coll_type)) {
+			if (is_source(e->coll_type)) {
 				collide(handle, *e);
 				m = world_matrix(handle);
 			}
@@ -1482,7 +1482,7 @@ BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t rec
 	if ((type < 0) || (type > 999)) {
 		fail("EntityType: the type has to be between 0 and 999.");
 	}
-	writable_collision(*e).coll_type = type;
+	e->coll_type = type;
 	if (e->pose_linked) {
 		pose_link_epoch++; // A bone that collides is written right away again.
 	}
@@ -1591,7 +1591,7 @@ BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t
 	buffer<contact>& list = contact_lists[uint32_t(handle) - 1].contacts;
 	for (uint32_t i = 0; i < list.size; i++) {
 		entity* other = get_entity(list[i].entity);
-		if (other && (other->collision->coll_type == type)) {
+		if (other && (other->coll_type == type)) {
 			return list[i].entity;
 		}
 	}

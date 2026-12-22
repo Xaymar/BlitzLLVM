@@ -590,7 +590,7 @@ namespace bb::scene {
 		if (is_mirror(*to)) {
 			mirror_added(handle);
 		}
-		if (to->collision->coll_type != 0) {
+		if (to->coll_type != 0) {
 			collision_entity_typed(handle);
 		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.

@@ -591,7 +591,6 @@ namespace bb {
 	// (the bones of a model, the pivots that hold things together) never collide and are never picked. An entity reads it through
 	// entity::collision, which points at no_collision until something sets it (writable_collision). Freed with the entity.
 	struct collision_data {
-		int     coll_type    = 0;        // 0 = does not collide
 		vector2 radius       = { 1, 1 }; // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool    has_box      = false;
 		vector3 box[2]       = {};       // The corner (x, y, z) and the size (width, height, depth)
@@ -681,6 +680,8 @@ namespace bb {
 		// In the padding after skeleton.
 		uint8_t pick_mode    = 0;    // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool    pick_obscure = true; // EntityPickMode's obscurer: it hides what is behind it from EntityVisible.
+		// EntityType, 0 for none: kept here and not in collision_data, as the loops of UpdateWorld test it for every collider.
+		int     coll_type    = 0;
 		// How it collides and is picked (see collision_data). Every entity that never had EntityType, EntityRadius, EntityBox or
 		// EntityPickMode points at no_collision, which is never written: writable_collision gives it a part of its own.
 		const collision_data* collision = &no_collision;
