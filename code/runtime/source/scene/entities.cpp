@@ -460,6 +460,7 @@ namespace bb::scene {
 			physics_entity_destroyed(handle);
 		}
 		collision_entity_destroyed(handle);
+		free_collision(*e);
 		if (is_mirror(*e)) {
 			mirror_removed(handle);
 		}
@@ -560,7 +561,15 @@ namespace bb::scene {
 		copy.terrain = nullptr;
 		copy.surfaces.data = nullptr;
 		copy.surfaces.size = copy.surfaces.cap = 0;
+		copy.collision     = 0; // Its own record is made below, as a copy of the original's.
 		*to = copy;
+		if (from->collision) {
+			collision_record record = collision_of(*from); // By value: making the copy's record can move the list.
+			collision_record& own   = writable_collision(handle, *to);
+			record.owner            = own.owner;
+			record.handle           = own.handle;
+			own                     = record;
+		}
 		link_state_changed(handle); // The copy can be hidden.
 		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
 		to->pick_count = 0;
@@ -1107,11 +1116,70 @@ void bb::reset_movement(int handle)
 	if (!e) {
 		return;
 	}
-	e->old_matrix = world_matrix(handle);
-	e->old_pos[0] = e->old_matrix[12];
-	e->old_pos[1] = e->old_matrix[13];
-	e->old_pos[2] = e->old_matrix[14];
-	e->old_valid  = true;
+	if (!e->collision) {
+		return; // Nothing collides with it (EntityType gives it a record first): where it was does not matter.
+	}
+	collision_record& record = collision_records[e->collision - 1];
+	record.old_matrix        = world_matrix(handle);
+	record.old_pos[0]        = record.old_matrix[12];
+	record.old_pos[1]        = record.old_matrix[13];
+	record.old_pos[2]        = record.old_matrix[14];
+	record.old_valid         = true;
+}
+
+bb::buffer<bb::collision_record> bb::collision_records;
+const bb::collision_record       bb::no_collision_record = {};
+
+namespace bb::scene::collision_list {
+	bool unsorted = false; // A record was added out of the order of the handles, or freed.
+}
+
+bb::collision_record& bb::writable_collision(int handle, entity& e)
+{
+	using namespace bb::scene::collision_list;
+	if (!e.collision) {
+		collision_record record;
+		record.owner     = &e;
+		record.handle    = handle;
+		record.coll_type = e.coll_type;
+		if (collision_records.size && (collision_records[collision_records.size - 1].handle > handle)) {
+			unsorted = true;
+		}
+		collision_records.push(record);
+		e.collision = collision_records.size;
+	}
+	return collision_records[e.collision - 1];
+}
+
+void bb::free_collision(entity& e)
+{
+	if (e.collision) {
+		collision_records[e.collision - 1].handle = 0;
+		collision_records[e.collision - 1].owner  = nullptr;
+		e.collision                               = 0;
+		bb::scene::collision_list::unsorted       = true;
+	}
+}
+
+void bb::sort_collision_records()
+{
+	using namespace bb::scene::collision_list;
+	if (!unsorted) {
+		return;
+	}
+	uint32_t kept = 0;
+	for (uint32_t i = 0; i < collision_records.size; i++) {
+		if (collision_records[i].handle) {
+			collision_records[kept++] = collision_records[i];
+		}
+	}
+	collision_records.size = kept;
+	std::sort(collision_records.data, collision_records.data + kept,
+	          [](collision_record const& a, collision_record const& b) { return a.handle < b.handle; });
+	for (uint32_t i = 0; i < kept; i++) {
+		collision_records[i].owner->collision = i + 1;
+	}
+	unsorted = false;
 }
 
 int bb::crossfade_links = 0;

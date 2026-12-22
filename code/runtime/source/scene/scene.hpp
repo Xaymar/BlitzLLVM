@@ -531,6 +531,26 @@ namespace bb {
 	};
 
 	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
+	// How an entity collides and is picked, apart from its type and pick mode, which stay in entity: only entities that were given
+	// EntityType, EntityRadius, EntityBox or EntityPickMode have one. They are in collision_records in the order of their handles (as the
+	// original goes through what collides), so that UpdateWorld walks them in a row without reading every entity. A record added out of
+	// order or freed only marks the list as unsorted; sort_collision_records puts it in order again and tells the entities where their
+	// records went, before anything walks the list. Until then an entity's index stays valid, as records are only added at the end.
+	struct entity;
+	struct collision_record {
+		entity*   owner      = nullptr;  // Entity slots never move, so the walks need no handle to find it.
+		int       handle     = 0;        // Its order; 0 for a record whose entity is gone, which sort_collision_records takes out.
+		int       coll_type  = 0;        // The same as entity::coll_type, for the walk of UpdateWorld.
+		vector2   radius     = { 1, 1 }; // Of the ellipsoid that collides, and of the sphere that is picked.
+		bool      has_box    = false;
+		bool      old_valid  = false;
+		vector3   box[2]     = {}; // The corner (x, y, z) and the size (width, height, depth)
+		vector3   old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
+		matrix4x4 old_matrix = {};          // Where it was, for what collides with it.
+	};
+	extern buffer<collision_record> collision_records;
+	extern const collision_record   no_collision_record;
+
 	struct light_data {
 		int     type  = 1; // 1 = directional, 2 = point, 3 = spot
 		vector3 color = { 1, 1, 1 };
@@ -618,6 +638,9 @@ namespace bb {
 		uint32_t    pick_count = 0;
 		int         last_child = 0; // In the 4 bytes before name, out of the first cache line, as only adding a child reads it.
 		char*       name   = nullptr;
+		// In the 8 bytes before color, which is aligned to 16 (see collision_record):
+		int         coll_type = 0; // EntityType, 0 = does not collide
+		uint32_t    collision = 0; // Its collision_record in collision_records plus 1, 0 for none (collision_of reads no_collision_record).
 
 		// Appearance (meshes)
 		vector4 color  = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
@@ -625,19 +648,13 @@ namespace bb {
 		int   texture  = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
 		level_data* level = nullptr; // Of a level (LoadBSP) only: see level_data.
-		// Collisions and picking, see collision/collision.cpp
-		int   coll_type = 0;              // 0 = does not collide
-		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
-		bool  has_box   = false;
-		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
-		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
+		// Collisions and picking, see collision/collision.cpp. What every loop over the entities tests stays here; the rest (radius,
+		// box, where it was at the last UpdateWorld) is in a collision_record of its own, see there.
+		uint8_t pick_mode = 0;            // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
 		bool  pick_obscure = true;
 		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
-		// scene/animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
+		// scene/animation_build.cpp.
 		uint8_t skeleton = 0;
-		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
-		bool  old_valid    = false;
-		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
 
 		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
 		vector2 sprite_scale = { 1, 1 };
@@ -685,7 +702,22 @@ namespace bb {
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
 		uint64_t light_channel = ~uint64_t(0);
 
+
 	};
+
+	// The collision_record of an entity: its own, or no_collision_record (radius 1, no box, never moved) if it has none.
+	inline collision_record const& collision_of(entity const& e)
+	{
+		return e.collision ? collision_records[e.collision - 1] : no_collision_record;
+	}
+	// The record of an entity to write to, made at the end of collision_records if it has none. A reference stays valid only until the
+	// next record is made (the list can move), so it is taken again after writable_collision for another entity.
+	collision_record& writable_collision(int handle, entity& e);
+	// Lets go of the record of an entity that is freed (or copied over), marking it for sort_collision_records to take out.
+	void free_collision(entity& e);
+	// Puts collision_records in the order of the handles and takes out freed records, then tells the entities their new places. Called
+	// before a walk over the list; does nothing when nothing changed.
+	void sort_collision_records();
 
 	/** How many floats the position, rotation and scale of an entity are: they follow each other, so that what was made of them
 	    (matrices, cull records, the snapshots of collisions and picks) can be told to be still right by comparing them at once. */

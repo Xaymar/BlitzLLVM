@@ -24,9 +24,9 @@ namespace bb::collision {
 	box3 local_bounds(entity const& e)
 	{
 		box3 box;
-		if (e.has_box) {
-			box.add(e.box[0]);
-			box.add(e.box[0] + e.box[1]);
+		if (collision_of(e).has_box) {
+			box.add(collision_of(e).box[0]);
+			box.add(collision_of(e).box[0] + collision_of(e).box[1]);
 			return box;
 		}
 		realize_poses(e);
