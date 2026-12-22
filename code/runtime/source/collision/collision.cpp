@@ -1488,6 +1488,9 @@ BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t rec
 	}
 	rules_version++;
 	if (type != 0) {
+		// A part of its own before reset_movement, which skips entities without one: where it is now is where its first
+		// UpdateWorld sweeps from, even if it is positioned before then.
+		writable_collision(*e);
 		add_collider(handle);
 	}
 	reset_movement(handle);
