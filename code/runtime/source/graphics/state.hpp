@@ -276,7 +276,6 @@ namespace bb::gfx {
 		int32_vector2_t mouse_position      = { 0, 0 }; // In the coordinates of the program (MouseX, MouseY).
 		bool    mouse[6]      = {};
 		int     mouse_hits[6] = {}; // The same for the mouse buttons.
-		int     last_char     = 0;
 		int     key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
 		int     key_head = 0, key_tail = 0;
 		int     mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
