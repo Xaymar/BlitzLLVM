@@ -117,20 +117,20 @@ static int                               thread_setting = 0;
 
 static physics::api const& lib(const char* what)
 {
-	physics::api const* l = physics::library();
-	if (!l) {
+	physics::api const* api = physics::library();
+	if (!api) {
 		die(what, "the physics library is missing or is not the version of this program.");
 	}
-	return *l;
+	return *api;
 }
 
 static world_rec& world_of(int number, const char* what)
 {
 	if (number == 0) {
 		if (!default_world) {
-			physics::api const& l = lib(what);
-			default_world         = new world_rec();
-			default_world->sim    = l.sim_create(0, uint32_t(thread_setting));
+			physics::api const& api = lib(what);
+			default_world           = new world_rec();
+			default_world->sim      = api.sim_create(0, uint32_t(thread_setting));
 			if (!default_world->sim) {
 				die(what, "the physics world could not be made.");
 			}
@@ -189,8 +189,8 @@ struct pose {
 // turn in the world of the usual convention, as the physics library has it.
 static quaternion local_turn_of(entity const& e, quaternion world)
 {
-	quaternion q = turn::from_usual(world);
-	return turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
+	quaternion rotation = turn::from_usual(world);
+	return turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), rotation) : rotation);
 }
 
 // Puts the entity at a place in the world.
@@ -263,29 +263,29 @@ static bool placed_since(int handle, uint64_t serial)
 
 static bool pose_changed(int handle, body_rec const& r)
 {
-	pose       now = world_pose(handle);
-	vector3    p   = now.position;
-	quaternion q   = now.rotation;
+	pose       now      = world_pose(handle);
+	vector3    position = now.position;
+	quaternion rotation = now.rotation;
 	for (int i = 0; i < 3; i++) {
-		if (fabsf(p[i] - r.synced_pos[i]) > 1e-4f * (1.0f + fabsf(r.synced_pos[i]))) {
+		if (fabsf(position[i] - r.synced_pos[i]) > 1e-4f * (1.0f + fabsf(r.synced_pos[i]))) {
 			return true;
 		}
 	}
 	// The same turn as q or -q.
-	float dot = p[0] * 0 + q.x * r.synced_rot.x + q.y * r.synced_rot.y + q.z * r.synced_rot.z + q.w * r.synced_rot.w;
+	float dot = position[0] * 0 + rotation.x * r.synced_rot.x + rotation.y * r.synced_rot.y + rotation.z * r.synced_rot.z + rotation.w * r.synced_rot.w;
 	return fabsf(dot) < 1.0f - 1e-6f;
 }
 
 static bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* velocity_linear, vector3 const* velocity_angular)
 {
-	physics::api const& l = lib("CreatePhysicsBody");
+	physics::api const& api = lib("CreatePhysicsBody");
 	pose                now = world_pose(handle);
 	memcpy(r.desc.position, now.position.data(), sizeof(r.desc.position));
 	physics::quaternion_to_library(now.rotation, r.desc.rotation);
 	r.desc.user   = uint64_t(handle);
 	r.desc.points = r.points.empty() ? nullptr : r.points.data();
 	r.desc.mesh   = r.mesh;
-	r.body        = l.sim_body_create(w.sim, &r.desc);
+	r.body        = api.sim_body_create(w.sim, &r.desc);
 	if (!r.body) {
 		return false;
 	}
@@ -293,7 +293,7 @@ static bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* 
 	r.slot  = uint32_t(w.bodies.size());
 	w.bodies.push_back(handle);
 	if (velocity_linear) {
-		l.sim_body_set_velocity(w.sim, r.body, velocity_linear->data(), velocity_angular->data());
+		api.sim_body_set_velocity(w.sim, r.body, velocity_linear->data(), velocity_angular->data());
 	}
 	sync_record(handle, r);
 	physics_bodies_exist = true;
@@ -302,8 +302,8 @@ static bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const* 
 
 static void remove_from_world(int handle, body_rec& r, world_rec& w)
 {
-	physics::api const& l = *physics::library();
-	l.sim_body_destroy(w.sim, r.body);
+	physics::api const& api = *physics::library();
+	api.sim_body_destroy(w.sim, r.body);
 	r.body = 0;
 	uint32_t last = uint32_t(w.bodies.size()) - 1;
 	if (r.slot != last) {
@@ -385,34 +385,34 @@ static void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Stepping
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-static void apply_forces(physics::api const& l, world_rec& w)
+static void apply_forces(physics::api const& api, world_rec& w)
 {
-	for (pending_force const& f : w.forces) {
-		auto found = body_table.find(f.entity);
+	for (pending_force const& force : w.forces) {
+		auto found = body_table.find(force.entity);
 		if (found == body_table.end() || found->second.world != w.number) {
 			continue;
 		}
-		if (f.kind == 2) {
-			l.sim_body_add_torque(w.sim, found->second.body, f.value.data());
+		if (force.kind == 2) {
+			api.sim_body_add_torque(w.sim, found->second.body, force.value.data());
 		} else {
-			l.sim_body_add_force(w.sim, found->second.body, f.value.data(), (f.kind == 1) ? f.point.data() : nullptr);
+			api.sim_body_add_force(w.sim, found->second.body, force.value.data(), (force.kind == 1) ? force.point.data() : nullptr);
 		}
 	}
 }
 
 // What the program moved since the last step is where the body is now. A kinematic body that MoveEntity, TranslateEntity or TurnEntity
 // moved goes there during the step, pushing what is in the way; one that PositionEntity or RotateEntity put there is put there at once.
-static void sync_poses(world_rec& w, physics::api const& l)
+static void sync_poses(world_rec& w, physics::api const& api)
 {
 	for (int handle : w.bodies) {
 		body_rec& r = body_table[handle];
 		if (r.desc.motion == BP_DYNAMIC || r.desc.motion == BP_KINEMATIC || r.desc.motion == BP_STATIC) {
 			if (pose_changed(handle, r)) {
 				pose  now = world_pose(handle);
-				float q[4];
-				physics::quaternion_to_library(now.rotation, q);
+				float library_rotation[4];
+				physics::quaternion_to_library(now.rotation, library_rotation);
 				int teleport = (r.desc.motion != BP_KINEMATIC) || placed_since(handle, r.synced_serial);
-				l.sim_body_set_transform(w.sim, r.body, now.position.data(), q, teleport);
+				api.sim_body_set_transform(w.sim, r.body, now.position.data(), library_rotation, teleport);
 				r.synced_pos    = now.position;
 				r.synced_rot    = now.rotation;
 				r.synced_serial = placed_serial;
@@ -423,17 +423,17 @@ static void sync_poses(world_rec& w, physics::api const& l)
 
 static void update_world(world_rec& w, float dt)
 {
-	physics::api const& l = lib("PhysicsUpdate");
-	sync_poses(w, l);
+	physics::api const& api = lib("PhysicsUpdate");
+	sync_poses(w, api);
 
-	l.sim_contacts_clear(w.sim);
+	api.sim_contacts_clear(w.sim);
 	const float step = 1.0f / w.rate;
 	int         steps = 0;
 	if (w.mode == 0) {
 		w.accumulator += dt;
 		while (w.accumulator >= step - 1e-9 && steps < w.max_steps) {
-			apply_forces(l, w);
-			l.sim_step(w.sim, step);
+			apply_forces(api, w);
+			api.sim_step(w.sim, step);
 			w.accumulator -= step;
 			steps++;
 		}
@@ -445,8 +445,8 @@ static void update_world(world_rec& w, float dt)
 	} else {
 		float clamped = (dt > w.max_delta) ? w.max_delta : dt;
 		if (clamped > 0) {
-			apply_forces(l, w);
-			l.sim_step(w.sim, clamped);
+			apply_forces(api, w);
+			api.sim_step(w.sim, clamped);
 			steps = 1;
 		}
 		w.alpha = 1.0f;
@@ -455,9 +455,9 @@ static void update_world(world_rec& w, float dt)
 
 	// What touched during this call, with the entities of the bodies.
 	w.contacts.clear();
-	for (uint32_t i = 0, n = l.sim_contact_count(w.sim); i < n; i++) {
+	for (uint32_t i = 0, n = api.sim_contact_count(w.sim); i < n; i++) {
 		bp_contact c;
-		l.sim_contact_get(w.sim, i, &c);
+		api.sim_contact_get(w.sim, i, &c);
 		contact_rec r;
 		r.a = int(c.user_a);
 		r.b = int(c.user_b);
@@ -478,18 +478,18 @@ static void update_world(world_rec& w, float dt)
 		if (!e) {
 			continue;
 		}
-		bool awake = l.sim_body_is_awake(w.sim, r.body) != 0;
+		bool awake = api.sim_body_is_awake(w.sim, r.body) != 0;
 		if (awake && steps > 0) {
-			vector3 p;
-			float   q[4];
-			l.sim_body_get_transform(w.sim, r.body, p.data(), q);
-			place(handle, *e, p, physics::quaternion_from_library(q));
+			vector3 position;
+			float   library_rotation[4];
+			api.sim_body_get_transform(w.sim, r.body, position.data(), library_rotation);
+			place(handle, *e, position, physics::quaternion_from_library(library_rotation));
 			sync_record(handle, r); // As the entity has it now, so that the rounding of the angles is not taken for the program moving it.
 		}
 		if (w.mode == 0 && awake) {
 			vector3 p0;
 			float   q0[4];
-			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
+			api.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
 			local_pose(*e, p0, physics::quaternion_from_library(q0), e->capt_pos, e->capt_rot);
 			e->capt_scl    = e->scale;
 			e->capt_color  = e->color;
@@ -509,14 +509,14 @@ static void update_world(world_rec& w, float dt)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 static bp_sim_settings get_settings(world_rec& w, const char* what)
 {
-	bp_sim_settings s;
-	lib(what).sim_get_settings(w.sim, &s);
-	return s;
+	bp_sim_settings settings;
+	lib(what).sim_get_settings(w.sim, &settings);
+	return settings;
 }
 
-static void put_settings(world_rec& w, bp_sim_settings const& s, const char* what)
+static void put_settings(world_rec& w, bp_sim_settings const& settings, const char* what)
 {
-	lib(what).sim_set_settings(w.sim, &s);
+	lib(what).sim_set_settings(w.sim, &settings);
 	w.solver = 3;
 }
 } // namespace bb::physics::simulation
@@ -528,7 +528,7 @@ void bb::physics_entity_destroyed(int handle)
 		return;
 	}
 	body_rec& r = found->second;
-	if (physics::api const* l = physics::library()) {
+	if (physics::api const* api = physics::library()) {
 		world_rec* w = nullptr;
 		if (r.world == 0) {
 			w = default_world;
@@ -539,7 +539,7 @@ void bb::physics_entity_destroyed(int handle)
 			remove_from_world(handle, r, *w);
 		}
 		if (r.mesh) {
-			l->mesh_destroy(r.mesh);
+			api->mesh_destroy(r.mesh);
 		}
 	}
 	body_table.erase(handle);
@@ -551,11 +551,11 @@ void bb::physics_entity_destroyed(int handle)
 extern "C" {
 int32_t bb_create_physics_world(int32_t max_bodies)
 {
-	physics::api const& l = lib("CreatePhysicsWorld");
+	physics::api const& api = lib("CreatePhysicsWorld");
 	if (max_bodies < 0) {
 		die("CreatePhysicsWorld", "the number of bodies can not be negative.");
 	}
-	bp_sim* sim = l.sim_create(uint32_t(max_bodies), uint32_t(thread_setting));
+	bp_sim* sim = api.sim_create(uint32_t(max_bodies), uint32_t(thread_setting));
 	if (!sim) {
 		die("CreatePhysicsWorld", "the physics world could not be made.");
 	}
@@ -580,12 +580,12 @@ void bb_free_physics_world(int32_t world)
 		die("FreePhysicsWorld", "the default world can not be freed.");
 	}
 	world_rec& w = world_of(world, "FreePhysicsWorld");
-	physics::api const& l = lib("FreePhysicsWorld");
+	physics::api const& api = lib("FreePhysicsWorld");
 	// The entities stay, without a body.
 	for (int handle : w.bodies) {
 		body_rec& r = body_table[handle];
 		if (r.mesh) {
-			l.mesh_destroy(r.mesh);
+			api.mesh_destroy(r.mesh);
 		}
 		if (entity* e = get_entity(handle)) {
 			e->tween_alpha = -1;
@@ -596,7 +596,7 @@ void bb_free_physics_world(int32_t world)
 	for (auto it = constraint_table.begin(); it != constraint_table.end();) { // They go with their world.
 		it = (it->second.world == world) ? constraint_table.erase(it) : std::next(it);
 	}
-	l.sim_destroy(w.sim);
+	api.sim_destroy(w.sim);
 	user_worlds[size_t(world) - 1] = nullptr;
 	delete &w;
 }
@@ -620,7 +620,7 @@ void bb_physics_update(float delta, int32_t world)
 int32_t bb_create_physics_body(int32_t shape, int32_t motion, float a, float b, float c, int32_t parent, int32_t world)
 {
 	world_rec& w = world_of(world, "CreatePhysicsBody");
-	physics::api const& l = lib("CreatePhysicsBody");
+	physics::api const& api = lib("CreatePhysicsBody");
 	if (shape < 1 || shape > 6) {
 		die("CreatePhysicsBody", "the shape has to be 1 (box), 2 (sphere), 3 (ellipsoid), 4 (capsule), 5 (cylinder) or 6 (tapered capsule).");
 	}
@@ -628,7 +628,7 @@ int32_t bb_create_physics_body(int32_t shape, int32_t motion, float a, float b, 
 		need(parent, "CreatePhysicsBody");
 	}
 	body_rec rec;
-	l.body_desc_default(&rec.desc);
+	api.body_desc_default(&rec.desc);
 	rec.desc.shape  = uint32_t(shape);
 	rec.desc.motion = motion_from_blitz(motion, "CreatePhysicsBody");
 	rec.desc.a      = a;
@@ -641,13 +641,13 @@ int32_t bb_create_physics_body(int32_t shape, int32_t motion, float a, float b, 
 int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32_t shape, int32_t world)
 {
 	world_rec& w = world_of(world, "CreatePhysicsBodyFromEntity");
-	physics::api const& l = lib("CreatePhysicsBodyFromEntity");
+	physics::api const& api = lib("CreatePhysicsBodyFromEntity");
 	entity* e = need(source, "CreatePhysicsBodyFromEntity");
 	if (shape < 0 || shape > 5 || shape == 2) {
 		die("CreatePhysicsBodyFromEntity", "the shape has to be 0 (automatic), 1 (box), 3 (ellipsoid), 4 (convex hull) or 5 (triangle mesh).");
 	}
 	body_rec rec;
-	l.body_desc_default(&rec.desc);
+	api.body_desc_default(&rec.desc);
 	rec.desc.motion = motion_from_blitz(motion, "CreatePhysicsBodyFromEntity");
 	pose    source_pose = world_pose(source);
 	vector3 position    = source_pose.position;
@@ -712,7 +712,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 		rec.desc.point_count = uint32_t(rec.points.size() / 3);
 	} else {
 		buffer<int> first;
-		bp_mesh*    mesh = collision::physics_mesh_build(l, *e, first);
+		bp_mesh*    mesh = collision::physics_mesh_build(api, *e, first);
 		if (!mesh) {
 			die("CreatePhysicsBodyFromEntity", "the entity has no triangles for a mesh.");
 		}
@@ -768,10 +768,10 @@ void bb_physics_body_world(int32_t entity, int32_t world)
 	if (r.world == to.number) {
 		return;
 	}
-	physics::api const& l = lib("PhysicsBodyWorld");
+	physics::api const& api = lib("PhysicsBodyWorld");
 	world_rec&          from = world_of(r.world, "PhysicsBodyWorld");
 	vector3             linear, angular;
-	l.sim_body_get_velocity(from.sim, r.body, linear.data(), angular.data());
+	api.sim_body_get_velocity(from.sim, r.body, linear.data(), angular.data());
 	remove_from_world(entity, r, from);
 	if (!make_in_world(entity, r, to, &linear, &angular)) {
 		die("PhysicsBodyWorld", "the body could not be made in the other world (there is no room for it).");
@@ -891,22 +891,22 @@ void bb_physics_linear_velocity(int32_t entity, float x, float y, float z, int32
 {
 	body_rec& r = body_of(entity, "PhysicsLinearVelocity");
 	world_rec& w = world_of(r.world, "PhysicsLinearVelocity");
-	physics::api const& l = lib("PhysicsLinearVelocity");
+	physics::api const& api = lib("PhysicsLinearVelocity");
 	vector3             linear = { x, y, z }, current, angular;
 	to_world(entity, global != 0, linear);
-	l.sim_body_get_velocity(w.sim, r.body, current.data(), angular.data());
-	l.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
+	api.sim_body_get_velocity(w.sim, r.body, current.data(), angular.data());
+	api.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
 }
 
 void bb_physics_angular_velocity(int32_t entity, float x, float y, float z, int32_t global)
 {
 	body_rec& r = body_of(entity, "PhysicsAngularVelocity");
 	world_rec& w = world_of(r.world, "PhysicsAngularVelocity");
-	physics::api const& l = lib("PhysicsAngularVelocity");
+	physics::api const& api = lib("PhysicsAngularVelocity");
 	vector3             angular = { x * deg_to_rad, -y * deg_to_rad, z * deg_to_rad }, linear, current;
 	to_world(entity, global != 0, angular);
-	l.sim_body_get_velocity(w.sim, r.body, linear.data(), current.data());
-	l.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
+	api.sim_body_get_velocity(w.sim, r.body, linear.data(), current.data());
+	api.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
 }
 
 static float velocity_axis(int32_t entity, int axis, bool angular, int32_t global, const char* what)
@@ -922,23 +922,23 @@ static float velocity_axis(int32_t entity, int axis, bool angular, int32_t globa
 	from_world(entity, global != 0, spin);
 	return (axis == 1 ? -spin[1] : spin[axis]) * rad_to_deg;
 }
-float bb_get_physics_linear_velocity_x(int32_t e, int32_t g) { return velocity_axis(e, 0, false, g, "GetPhysicsLinearVelocityX"); }
-float bb_get_physics_linear_velocity_y(int32_t e, int32_t g) { return velocity_axis(e, 1, false, g, "GetPhysicsLinearVelocityY"); }
-float bb_get_physics_linear_velocity_z(int32_t e, int32_t g) { return velocity_axis(e, 2, false, g, "GetPhysicsLinearVelocityZ"); }
-float bb_get_physics_angular_velocity_x(int32_t e, int32_t g) { return velocity_axis(e, 0, true, g, "GetPhysicsAngularVelocityX"); }
-float bb_get_physics_angular_velocity_y(int32_t e, int32_t g) { return velocity_axis(e, 1, true, g, "GetPhysicsAngularVelocityY"); }
-float bb_get_physics_angular_velocity_z(int32_t e, int32_t g) { return velocity_axis(e, 2, true, g, "GetPhysicsAngularVelocityZ"); }
+float bb_get_physics_linear_velocity_x(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 0, false, global, "GetPhysicsLinearVelocityX"); }
+float bb_get_physics_linear_velocity_y(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 1, false, global, "GetPhysicsLinearVelocityY"); }
+float bb_get_physics_linear_velocity_z(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 2, false, global, "GetPhysicsLinearVelocityZ"); }
+float bb_get_physics_angular_velocity_x(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 0, true, global, "GetPhysicsAngularVelocityX"); }
+float bb_get_physics_angular_velocity_y(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 1, true, global, "GetPhysicsAngularVelocityY"); }
+float bb_get_physics_angular_velocity_z(int32_t entity_handle, int32_t global) { return velocity_axis(entity_handle, 2, true, global, "GetPhysicsAngularVelocityZ"); }
 
 // A force or torque stays for every step of the next PhysicsUpdate; an impulse is given at once.
 static void apply(int32_t entity, int kind, float x, float y, float z, bool at, float px, float py, float pz, int32_t global, const char* what)
 {
 	body_rec& r = body_of(entity, what);
 	world_rec& w = world_of(r.world, what);
-	physics::api const& l = lib(what);
+	physics::api const& api = lib(what);
 	if (r.desc.motion != BP_DYNAMIC) {
 		die(what, "only a dynamic body takes forces and impulses.");
 	}
-	vector3 v = { x, y, z }, p = { px, py, pz };
+	vector3 v = { x, y, z }, position = { px, py, pz };
 	if (kind == 2 || kind == 5) {
 		v[1] = -v[1]; // Torque and turning impulse in the sense of TurnEntity.
 	}
@@ -951,48 +951,48 @@ static void apply(int32_t entity, int kind, float x, float y, float z, bool at, 
 			matrix3x3 rm  = rotation_from_quaternion(now.rotation);
 			vector3 world_p;
 			for (int row = 0; row < 3; row++) {
-				world_p[row] = pos[row] + rm[0 + row] * p[0] + rm[3 + row] * p[1] + rm[6 + row] * p[2];
+				world_p[row] = pos[row] + rm[0 + row] * position[0] + rm[3 + row] * position[1] + rm[6 + row] * position[2];
 			}
-			p = world_p;
+			position = world_p;
 		}
 	}
 	switch (kind) {
 	case 0:
 	case 1:
 	case 2: {
-		pending_force f = { entity, kind, { v[0], v[1], v[2] }, { p[0], p[1], p[2] } };
-		w.forces.push_back(f);
+		pending_force force = { entity, kind, { v[0], v[1], v[2] }, { position[0], position[1], position[2] } };
+		w.forces.push_back(force);
 		break;
 	}
 	case 3:
 	case 4:
-		l.sim_body_add_impulse(w.sim, r.body, v.data(), at ? p.data() : nullptr);
+		api.sim_body_add_impulse(w.sim, r.body, v.data(), at ? position.data() : nullptr);
 		break;
 	case 5:
-		l.sim_body_add_angular_impulse(w.sim, r.body, v.data());
+		api.sim_body_add_angular_impulse(w.sim, r.body, v.data());
 		break;
 	}
 }
-void bb_physics_apply_force(int32_t e, float x, float y, float z, int32_t g) { apply(e, 0, x, y, z, false, 0, 0, 0, g, "PhysicsApplyForce"); }
-void bb_physics_apply_force_at(int32_t e, float x, float y, float z, float px, float py, float pz, int32_t g) { apply(e, 1, x, y, z, true, px, py, pz, g, "PhysicsApplyForceAt"); }
-void bb_physics_apply_torque(int32_t e, float x, float y, float z, int32_t g) { apply(e, 2, x, y, z, false, 0, 0, 0, g, "PhysicsApplyTorque"); }
-void bb_physics_apply_impulse(int32_t e, float x, float y, float z, int32_t g) { apply(e, 3, x, y, z, false, 0, 0, 0, g, "PhysicsApplyImpulse"); }
-void bb_physics_apply_impulse_at(int32_t e, float x, float y, float z, float px, float py, float pz, int32_t g) { apply(e, 4, x, y, z, true, px, py, pz, g, "PhysicsApplyImpulseAt"); }
-void bb_physics_apply_angular_impulse(int32_t e, float x, float y, float z, int32_t g) { apply(e, 5, x, y, z, false, 0, 0, 0, g, "PhysicsApplyAngularImpulse"); }
+void bb_physics_apply_force(int32_t entity_handle, float x, float y, float z, int32_t global) { apply(entity_handle, 0, x, y, z, false, 0, 0, 0, global, "PhysicsApplyForce"); }
+void bb_physics_apply_force_at(int32_t entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global) { apply(entity_handle, 1, x, y, z, true, px, py, pz, global, "PhysicsApplyForceAt"); }
+void bb_physics_apply_torque(int32_t entity_handle, float x, float y, float z, int32_t global) { apply(entity_handle, 2, x, y, z, false, 0, 0, 0, global, "PhysicsApplyTorque"); }
+void bb_physics_apply_impulse(int32_t entity_handle, float x, float y, float z, int32_t global) { apply(entity_handle, 3, x, y, z, false, 0, 0, 0, global, "PhysicsApplyImpulse"); }
+void bb_physics_apply_impulse_at(int32_t entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global) { apply(entity_handle, 4, x, y, z, true, px, py, pz, global, "PhysicsApplyImpulseAt"); }
+void bb_physics_apply_angular_impulse(int32_t entity_handle, float x, float y, float z, int32_t global) { apply(entity_handle, 5, x, y, z, false, 0, 0, 0, global, "PhysicsApplyAngularImpulse"); }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // The world: gravity, time step and solver
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void bb_physics_gravity(float x, float y, float z, int32_t world)
 {
-	vector3 g = { x, y, z };
-	lib("PhysicsGravity").sim_set_gravity(world_of(world, "PhysicsGravity").sim, g.data());
+	vector3 gravity = { x, y, z };
+	lib("PhysicsGravity").sim_set_gravity(world_of(world, "PhysicsGravity").sim, gravity.data());
 }
 static float gravity_axis(int axis, int32_t world, const char* what)
 {
-	vector3 g;
-	lib(what).sim_get_gravity(world_of(world, what).sim, g.data());
-	return g[axis];
+	vector3 gravity;
+	lib(what).sim_get_gravity(world_of(world, what).sim, gravity.data());
+	return gravity[axis];
 }
 float bb_get_physics_gravity_x(int32_t world) { return gravity_axis(0, world, "GetPhysicsGravityX"); }
 float bb_get_physics_gravity_y(int32_t world) { return gravity_axis(1, world, "GetPhysicsGravityY"); }
@@ -1045,9 +1045,9 @@ void bb_physics_solver(int32_t preset, int32_t world)
 	}
 	world_rec& w = world_of(world, "PhysicsSolver");
 	if (preset < 3) {
-		bp_sim_settings s;
-		lib("PhysicsSolver").sim_settings_preset(uint32_t(preset), &s);
-		lib("PhysicsSolver").sim_set_settings(w.sim, &s);
+		bp_sim_settings settings;
+		lib("PhysicsSolver").sim_settings_preset(uint32_t(preset), &settings);
+		lib("PhysicsSolver").sim_set_settings(w.sim, &settings);
 	}
 	w.solver = preset;
 }
@@ -1056,19 +1056,19 @@ int32_t bb_get_physics_solver(int32_t world) { return world_of(world, "GetPhysic
 #define BB_PHYSICS_INT(name, getter, field, clamp_low, clamp_high)                                \
 	void name(int32_t value, int32_t world)                                                       \
 	{                                                                                             \
-		world_rec&      w = world_of(world, #name);                                               \
-		bp_sim_settings s = get_settings(w, #name);                                               \
-		s.field           = uint32_t(value < clamp_low ? clamp_low : (value > clamp_high ? clamp_high : value)); \
-		put_settings(w, s, #name);                                                                \
+		world_rec&      w        = world_of(world, #name);                                               \
+		bp_sim_settings settings = get_settings(w, #name);                                               \
+		settings.field           = uint32_t(value < clamp_low ? clamp_low : (value > clamp_high ? clamp_high : value)); \
+		put_settings(w, settings, #name);                                                                \
 	}                                                                                             \
 	int32_t getter(int32_t world) { return int32_t(get_settings(world_of(world, #getter), #getter).field); }
 #define BB_PHYSICS_FLOAT(name, getter, field)                                                     \
 	void name(float value, int32_t world)                                                         \
 	{                                                                                             \
-		world_rec&      w = world_of(world, #name);                                               \
-		bp_sim_settings s = get_settings(w, #name);                                               \
-		s.field           = value < 0 ? 0 : value;                                                \
-		put_settings(w, s, #name);                                                                \
+		world_rec&      w        = world_of(world, #name);                                               \
+		bp_sim_settings settings = get_settings(w, #name);                                               \
+		settings.field           = value < 0 ? 0 : value;                                                \
+		put_settings(w, settings, #name);                                                                \
 	}                                                                                             \
 	float getter(int32_t world) { return get_settings(world_of(world, #getter), #getter).field; }
 
@@ -1111,11 +1111,11 @@ static void clear_hit()
 int32_t bb_physics_ray_cast(float x1, float y1, float z1, float x2, float y2, float z2, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
 	world_rec&          w = world_of(world, "PhysicsRayCast");
-	physics::api const& l = lib("PhysicsRayCast");
+	physics::api const& api = lib("PhysicsRayCast");
 	vector3             from = { x1, y1, z1 }, along = { x2 - x1, y2 - y1, z2 - z1 };
 	bp_query_hit        hit{};
 	clear_hit();
-	if (!l.sim_ray_cast(w.sim, from.data(), along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!api.sim_ray_cast(w.sim, from.data(), along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1131,15 +1131,15 @@ static quaternion euler_quat(float pitch, float yaw, float roll)
 static int32_t shape_cast(const char* name, uint32_t kind, vector3 size, quaternion const* rotation, float x1, float y1, float z1, float x2, float y2, float z2, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
 	world_rec&          w = world_of(world, name);
-	physics::api const& l = lib(name);
+	physics::api const& api = lib(name);
 	vector3             from = { x1, y1, z1 }, along = { x2 - x1, y2 - y1, z2 - z1 };
-	float               q[4];
+	float               library_rotation[4];
 	if (rotation) {
-		physics::quaternion_to_library(*rotation, q);
+		physics::quaternion_to_library(*rotation, library_rotation);
 	}
 	bp_query_hit hit{};
 	clear_hit();
-	if (!l.sim_shape_cast(w.sim, kind, size.data(), from.data(), rotation ? q : nullptr, along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!api.sim_shape_cast(w.sim, kind, size.data(), from.data(), rotation ? library_rotation : nullptr, along.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1154,26 +1154,26 @@ int32_t bb_physics_sphere_cast(float x1, float y1, float z1, float x2, float y2,
 
 int32_t bb_physics_box_cast(float x1, float y1, float z1, float x2, float y2, float z2, float half_x, float half_y, float half_z, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
-	vector3    size = { half_x, half_y, half_z };
-	quaternion q    = euler_quat(pitch, yaw, roll);
-	return shape_cast("PhysicsBoxCast", BP_SHAPE_BOX, size, &q, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
+	vector3    size     = { half_x, half_y, half_z };
+	quaternion rotation = euler_quat(pitch, yaw, roll);
+	return shape_cast("PhysicsBoxCast", BP_SHAPE_BOX, size, &rotation, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
 }
 
 int32_t bb_physics_capsule_cast(float x1, float y1, float z1, float x2, float y2, float z2, float radius, float half_height, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
-	vector3    size = { radius, half_height, 0 };
-	quaternion q    = euler_quat(pitch, yaw, roll);
-	return shape_cast("PhysicsCapsuleCast", BP_SHAPE_CAPSULE, size, &q, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
+	vector3    size     = { radius, half_height, 0 };
+	quaternion rotation = euler_quat(pitch, yaw, roll);
+	return shape_cast("PhysicsCapsuleCast", BP_SHAPE_CAPSULE, size, &rotation, x1, y1, z1, x2, y2, z2, mask_low, mask_high, sensors, world);
 }
 
 int32_t bb_physics_point_inside(float x, float y, float z, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
 	world_rec&          w = world_of(world, "PhysicsPointInside");
-	physics::api const& l = lib("PhysicsPointInside");
-	vector3             p = { x, y, z };
+	physics::api const& api = lib("PhysicsPointInside");
+	vector3             position = { x, y, z };
 	bp_query_hit        hit{};
 	clear_hit();
-	if (!l.sim_point_inside(w.sim, p.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
+	if (!api.sim_point_inside(w.sim, position.data(), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
 		return 0;
 	}
 	keep_hit(hit);
@@ -1199,15 +1199,15 @@ static int32_t keep_overlaps(uint32_t count, std::vector<uint64_t>& users)
 
 int32_t bb_physics_overlap_sphere(float x, float y, float z, float radius, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
-	world_rec&          w = world_of(world, "PhysicsOverlapSphere");
-	physics::api const& l = lib("PhysicsOverlapSphere");
+	world_rec&          w       = world_of(world, "PhysicsOverlapSphere");
+	physics::api const& api     = lib("PhysicsOverlapSphere");
 	vector3               c     = { x, y, z };
-	uint64_t            mask = layer_mask(mask_low, mask_high);
-	uint32_t            flags = sensors ? BP_QUERY_SENSORS : 0;
-	uint32_t              count = l.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, nullptr, 0);
+	uint64_t            mask    = layer_mask(mask_low, mask_high);
+	uint32_t            flags   = sensors ? BP_QUERY_SENSORS : 0;
+	uint32_t              count = api.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, nullptr, 0);
 	std::vector<uint64_t> users(count);
 	if (count) {
-		l.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, users.data(), count);
+		api.sim_overlap_sphere(w.sim, c.data(), radius, mask, flags, users.data(), count);
 	}
 	return keep_overlaps(count, users);
 }
@@ -1215,16 +1215,16 @@ int32_t bb_physics_overlap_sphere(float x, float y, float z, float radius, int32
 int32_t bb_physics_overlap_box(float x, float y, float z, float half_x, float half_y, float half_z, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world)
 {
 	world_rec&          w = world_of(world, "PhysicsOverlapBox");
-	physics::api const& l = lib("PhysicsOverlapBox");
+	physics::api const& api = lib("PhysicsOverlapBox");
 	vector3             c = { x, y, z }, half = { half_x, half_y, half_z };
-	float               q[4];
-	physics::quaternion_to_library(euler_quat(pitch, yaw, roll), q);
+	float               library_rotation[4];
+	physics::quaternion_to_library(euler_quat(pitch, yaw, roll), library_rotation);
 	uint64_t            mask = layer_mask(mask_low, mask_high);
 	uint32_t            flags = sensors ? BP_QUERY_SENSORS : 0;
-	uint32_t              count = l.sim_overlap_box(w.sim, c.data(), half.data(), q, mask, flags, nullptr, 0);
+	uint32_t              count = api.sim_overlap_box(w.sim, c.data(), half.data(), library_rotation, mask, flags, nullptr, 0);
 	std::vector<uint64_t> users(count);
 	if (count) {
-		l.sim_overlap_box(w.sim, c.data(), half.data(), q, mask, flags, users.data(), count);
+		api.sim_overlap_box(w.sim, c.data(), half.data(), library_rotation, mask, flags, users.data(), count);
 	}
 	return keep_overlaps(count, users);
 }
@@ -1334,135 +1334,135 @@ static vector3 world_pos(int32_t entity)
 
 int32_t bb_create_physics_fixed_constraint(int32_t a, int32_t b)
 {
-	bp_constraint_desc d{};
-	d.kind = BP_CONSTRAINT_FIXED;
-	return make_constraint("CreatePhysicsFixedConstraint", a, b, d);
+	bp_constraint_desc desc{};
+	desc.kind = BP_CONSTRAINT_FIXED;
+	return make_constraint("CreatePhysicsFixedConstraint", a, b, desc);
 }
 
 int32_t bb_create_physics_point_constraint(int32_t a, int32_t b, float x, float y, float z)
 {
-	bp_constraint_desc d{};
-	d.kind     = BP_CONSTRAINT_POINT;
-	d.point[0] = x;
-	d.point[1] = y;
-	d.point[2] = z;
-	return make_constraint("CreatePhysicsPointConstraint", a, b, d);
+	bp_constraint_desc desc{};
+	desc.kind     = BP_CONSTRAINT_POINT;
+	desc.point[0] = x;
+	desc.point[1] = y;
+	desc.point[2] = z;
+	return make_constraint("CreatePhysicsPointConstraint", a, b, desc);
 }
 
 int32_t bb_create_physics_hinge_constraint(int32_t a, int32_t b, float x, float y, float z, float ax, float ay, float az)
 {
-	bp_constraint_desc d{};
-	d.kind     = BP_CONSTRAINT_HINGE;
-	d.point[0] = x;
-	d.point[1] = y;
-	d.point[2] = z;
-	d.axis[0]  = ax;
-	d.axis[1]  = ay;
-	d.axis[2]  = az;
-	return make_constraint("CreatePhysicsHingeConstraint", a, b, d);
+	bp_constraint_desc desc{};
+	desc.kind     = BP_CONSTRAINT_HINGE;
+	desc.point[0] = x;
+	desc.point[1] = y;
+	desc.point[2] = z;
+	desc.axis[0]  = ax;
+	desc.axis[1]  = ay;
+	desc.axis[2]  = az;
+	return make_constraint("CreatePhysicsHingeConstraint", a, b, desc);
 }
 
 int32_t bb_create_physics_slider_constraint(int32_t a, int32_t b, float ax, float ay, float az)
 {
-	bp_constraint_desc d{};
-	d.kind    = BP_CONSTRAINT_SLIDER;
-	d.axis[0] = ax;
-	d.axis[1] = ay;
-	d.axis[2] = az;
-	return make_constraint("CreatePhysicsSliderConstraint", a, b, d);
+	bp_constraint_desc desc{};
+	desc.kind    = BP_CONSTRAINT_SLIDER;
+	desc.axis[0] = ax;
+	desc.axis[1] = ay;
+	desc.axis[2] = az;
+	return make_constraint("CreatePhysicsSliderConstraint", a, b, desc);
 }
 
 int32_t bb_create_physics_distance_constraint(int32_t a, int32_t b, float x, float y, float z, float min, float max)
 {
-	bp_constraint_desc d{};
-	d.kind = BP_CONSTRAINT_DISTANCE;
+	bp_constraint_desc desc{};
+	desc.kind = BP_CONSTRAINT_DISTANCE;
 	body_of(a, "CreatePhysicsDistanceConstraint");
-	memcpy(d.point, world_pos(a).data(), sizeof(d.point));
-	d.point2[0] = x;
-	d.point2[1] = y;
-	d.point2[2] = z;
-	d.min       = min;
-	d.max       = max;
+	memcpy(desc.point, world_pos(a).data(), sizeof(desc.point));
+	desc.point2[0] = x;
+	desc.point2[1] = y;
+	desc.point2[2] = z;
+	desc.min       = min;
+	desc.max       = max;
 	if (min < 0 || max < min) {
 		die("CreatePhysicsDistanceConstraint", "the distances have to be 0 or more, and the maximum at least the minimum.");
 	}
-	return make_constraint("CreatePhysicsDistanceConstraint", a, b, d);
+	return make_constraint("CreatePhysicsDistanceConstraint", a, b, desc);
 }
 
 int32_t bb_create_physics_cone_constraint(int32_t a, int32_t b, float x, float y, float z, float ax, float ay, float az, float half_angle)
 {
-	bp_constraint_desc d{};
-	d.kind     = BP_CONSTRAINT_CONE;
-	d.point[0] = x;
-	d.point[1] = y;
-	d.point[2] = z;
-	d.axis[0]  = ax;
-	d.axis[1]  = ay;
-	d.axis[2]  = az;
+	bp_constraint_desc desc{};
+	desc.kind     = BP_CONSTRAINT_CONE;
+	desc.point[0] = x;
+	desc.point[1] = y;
+	desc.point[2] = z;
+	desc.axis[0]  = ax;
+	desc.axis[1]  = ay;
+	desc.axis[2]  = az;
 	if (half_angle < 0 || half_angle > 180) {
 		die("CreatePhysicsConeConstraint", "the half angle has to be from 0 to 180 degrees.");
 	}
-	d.max = half_angle * deg_to_rad;
-	return make_constraint("CreatePhysicsConeConstraint", a, b, d);
+	desc.max = half_angle * deg_to_rad;
+	return make_constraint("CreatePhysicsConeConstraint", a, b, desc);
 }
 
 void bb_free_physics_constraint(int32_t constraint)
 {
-	constraint_rec& c = constraint_of(constraint, "FreePhysicsConstraint");
-	lib("FreePhysicsConstraint").sim_constraint_destroy(constraint_world(c, "FreePhysicsConstraint").sim, c.handle);
+	constraint_rec& record = constraint_of(constraint, "FreePhysicsConstraint");
+	lib("FreePhysicsConstraint").sim_constraint_destroy(constraint_world(record, "FreePhysicsConstraint").sim, record.handle);
 	constraint_table.erase(constraint);
 }
 
 void bb_physics_constraint_limits(int32_t constraint, float lo, float hi)
 {
-	constraint_rec& c = constraint_of(constraint, "PhysicsConstraintLimits");
+	constraint_rec& record = constraint_of(constraint, "PhysicsConstraintLimits");
 	if (lo > hi) {
 		die("PhysicsConstraintLimits", "the lower limit is more than the upper limit.");
 	}
-	bool turns = c.kind == BP_CONSTRAINT_HINGE || c.kind == BP_CONSTRAINT_CONE;
-	if (!lib("PhysicsConstraintLimits").sim_constraint_set_limits(constraint_world(c, "PhysicsConstraintLimits").sim, c.handle, turns ? lo * deg_to_rad : lo, turns ? hi * deg_to_rad : hi)) {
+	bool turns = record.kind == BP_CONSTRAINT_HINGE || record.kind == BP_CONSTRAINT_CONE;
+	if (!lib("PhysicsConstraintLimits").sim_constraint_set_limits(constraint_world(record, "PhysicsConstraintLimits").sim, record.handle, turns ? lo * deg_to_rad : lo, turns ? hi * deg_to_rad : hi)) {
 		die("PhysicsConstraintLimits", "this kind of constraint has no limits.");
 	}
 }
 
 void bb_physics_constraint_motor(int32_t constraint, int32_t mode, float target, float max_force)
 {
-	constraint_rec& c = constraint_of(constraint, "PhysicsConstraintMotor");
+	constraint_rec& record = constraint_of(constraint, "PhysicsConstraintMotor");
 	if (mode < 0 || mode > 2) {
 		die("PhysicsConstraintMotor", "the mode has to be 0 (off), 1 (speed) or 2 (position).");
 	}
 	if (max_force < 0) {
 		die("PhysicsConstraintMotor", "the largest force can not be negative.");
 	}
-	bool turns = c.kind == BP_CONSTRAINT_HINGE;
-	if (!lib("PhysicsConstraintMotor").sim_constraint_set_motor(constraint_world(c, "PhysicsConstraintMotor").sim, c.handle, uint32_t(mode), turns ? target * deg_to_rad : target, max_force)) {
+	bool turns = record.kind == BP_CONSTRAINT_HINGE;
+	if (!lib("PhysicsConstraintMotor").sim_constraint_set_motor(constraint_world(record, "PhysicsConstraintMotor").sim, record.handle, uint32_t(mode), turns ? target * deg_to_rad : target, max_force)) {
 		die("PhysicsConstraintMotor", "only hinge and slider constraints have a motor.");
 	}
 }
 
 void bb_physics_constraint_spring(int32_t constraint, float frequency, float damping)
 {
-	constraint_rec& c = constraint_of(constraint, "PhysicsConstraintSpring");
+	constraint_rec& record = constraint_of(constraint, "PhysicsConstraintSpring");
 	if (frequency < 0 || damping < 0) {
 		die("PhysicsConstraintSpring", "the frequency and the damping can not be negative.");
 	}
-	if (!lib("PhysicsConstraintSpring").sim_constraint_set_spring(constraint_world(c, "PhysicsConstraintSpring").sim, c.handle, frequency, damping)) {
+	if (!lib("PhysicsConstraintSpring").sim_constraint_set_spring(constraint_world(record, "PhysicsConstraintSpring").sim, record.handle, frequency, damping)) {
 		die("PhysicsConstraintSpring", "only distance and slider constraints can be soft.");
 	}
 }
 
 void bb_physics_constraint_break_force(int32_t constraint, float force)
 {
-	constraint_rec& c = constraint_of(constraint, "PhysicsConstraintBreakForce");
+	constraint_rec& record = constraint_of(constraint, "PhysicsConstraintBreakForce");
 	if (force < 0) {
 		die("PhysicsConstraintBreakForce", "the force can not be negative.");
 	}
-	lib("PhysicsConstraintBreakForce").sim_constraint_set_break_force(constraint_world(c, "PhysicsConstraintBreakForce").sim, c.handle, force);
+	lib("PhysicsConstraintBreakForce").sim_constraint_set_break_force(constraint_world(record, "PhysicsConstraintBreakForce").sim, record.handle, force);
 }
 
 int32_t bb_get_physics_constraint_broken(int32_t constraint)
 {
-	constraint_rec& c = constraint_of(constraint, "GetPhysicsConstraintBroken");
-	return lib("GetPhysicsConstraintBroken").sim_constraint_state(constraint_world(c, "GetPhysicsConstraintBroken").sim, c.handle) == 2 ? 1 : 0;
+	constraint_rec& record = constraint_of(constraint, "GetPhysicsConstraintBroken");
+	return lib("GetPhysicsConstraintBroken").sim_constraint_state(constraint_world(record, "GetPhysicsConstraintBroken").sim, record.handle) == 2 ? 1 : 0;
 }
 } // extern "C"
