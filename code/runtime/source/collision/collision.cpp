@@ -1251,6 +1251,11 @@ namespace bb::collision {
 				}
 				uint32_t count = near_objects ? near_objects->size : objects.size;
 				for (uint32_t n = 0; n < count; n++) {
+					// Each test reads the entity and then its record, one after the other: the entity a few ahead and the record of
+					// the next one are fetched early, so the two loads do not wait in a row.
+					if (n + 4 < count) {
+						bb::prefetch(get_entity(objects[near_objects ? uint32_t((*near_objects)[n + 4]) : n + 4]));
+					}
 					int other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
 					if (other == handle) {
 						continue;
@@ -1403,6 +1408,9 @@ namespace bb::collision {
 		// entity only to move it: what is only collided with needs nothing but its record and its matrix.
 		sort_collision_records();
 		for (uint32_t i = 0; i < collision_records.size; i++) {
+			if (i + 4 < collision_records.size && collision_records[i + 4].owner) {
+				bb::prefetch(collision_records[i + 4].owner); // Its entity is read next to the record: fetched a few ahead.
+			}
 			int handle = collision_records[i].handle;
 			if (!collision_records[i].coll_type || !is_enabled(handle)) {
 				continue;
