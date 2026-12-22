@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 #include <new>
+#include <utility>
 #include <stddef.h>
 #if defined(_WIN32)
 extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
@@ -77,6 +78,56 @@ namespace bb {
 }
 
 bb::entity_slot_range bb::entity_slots;
+
+// The parts of entities (mesh_data, collision_data) come from pools of their own, a block of many at a time, so that the parts of
+// entities that were made one after the other lie one after the other too, like the entities do: walking the meshes then walks
+// their parts in order instead of all over the heap. A freed part goes on a list that the next one is taken from first. Blocks are
+// kept, like the slots of the entities.
+namespace bb::scene::part_pools {
+	template <typename T>
+	class part_pool {
+		struct free_part {
+			free_part* next;
+		};
+		static_assert(sizeof(T) >= sizeof(free_part), "a free part holds the next one");
+		static constexpr size_t block_parts = 256;
+
+		free_part* free_list = nullptr;
+		char*      block     = nullptr;
+		size_t     used      = block_parts;
+
+		public:
+		template <typename... Args>
+		T* make(Args&&... args)
+		{
+			void* at = nullptr;
+			if (free_list) {
+				at        = free_list;
+				free_list = free_list->next;
+			} else {
+				if (used == block_parts) {
+					block = static_cast<char*>(::operator new(block_parts * sizeof(T), std::align_val_t(alignof(T))));
+					used  = 0;
+				}
+				at = block + (used++ * sizeof(T));
+			}
+			return new (at) T(std::forward<Args>(args)...);
+		}
+
+		void release(const T* part)
+		{
+			T* own = const_cast<T*>(part);
+			own->~T();
+			free_part* entry = reinterpret_cast<free_part*>(own);
+			entry->next      = free_list;
+			free_list        = entry;
+		}
+	};
+
+	static part_pool<mesh_data>      mesh_parts;
+	static part_pool<collision_data> collision_parts;
+} // namespace bb::scene::part_pools
+using namespace bb::scene::part_pools;
 
 namespace bb::scene {
 
@@ -470,11 +521,11 @@ namespace bb::scene {
 		delete e->cam;
 		delete e->light;
 		if (e->mesh != &no_mesh) {
-			delete e->mesh;
+			mesh_parts.release(e->mesh);
 			e->mesh = &no_mesh;
 		}
 		if (e->collision != &no_collision) {
-			delete e->collision;
+			collision_parts.release(e->collision);
 			e->collision = &no_collision;
 		}
 		grid_entity_removed(handle, e->kind);
@@ -566,11 +617,11 @@ namespace bb::scene {
 			copy.hidden = false; // The copy of a hidden model, which is how programs keep their templates, can be seen.
 		}
 		// So is how it collides and is picked.
-		copy.collision = (from->collision != &no_collision) ? new collision_data(*from->collision) : &no_collision;
+		copy.collision = (from->collision != &no_collision) ? collision_parts.make(*from->collision) : &no_collision;
 		// The mesh part is copied too (a pivot made of a camera, a light or a terrain has none), except what owns memory.
 		copy.mesh = &no_mesh;
 		if (!plain && (from->mesh != &no_mesh)) {
-			mesh_data* mesh = new mesh_data(*from->mesh);
+			mesh_data* mesh = mesh_parts.make(*from->mesh);
 			mesh->md2       = nullptr;
 			mesh->plane     = from->mesh->plane ? new plane_data{ from->mesh->plane->divisions, nullptr } : nullptr; // Its part of the ground is made again when it is drawn.
 			mesh->level     = from->mesh->level ? new level_data(*from->mesh->level) : nullptr;
@@ -767,7 +818,7 @@ const bb::collision_data bb::no_collision = {};
 bb::collision_data& bb::writable_collision(entity& e)
 {
 	if (e.collision == &no_collision) {
-		e.collision = new collision_data();
+		e.collision = collision_parts.make();
 	}
 	return const_cast<collision_data&>(*e.collision);
 }
@@ -775,7 +826,7 @@ bb::collision_data& bb::writable_collision(entity& e)
 bb::mesh_data& bb::writable_mesh(entity& e)
 {
 	if (e.mesh == &no_mesh) {
-		e.mesh = new mesh_data();
+		e.mesh = mesh_parts.make();
 	}
 	return const_cast<mesh_data&>(*e.mesh);
 }
