@@ -79,12 +79,12 @@ static void bb_make_one_dir(const char* real)
 	bb_name_mkdir(real);
 }
 
-static int bb_is_dir_separator(char c)
+static int bb_is_dir_separator(char character)
 {
 #if defined(_WIN32)
-	return (c == '/') || (c == '\\');
+	return (character == '/') || (character == '\\');
 #else
-	return c == '/';
+	return character == '/';
 #endif
 }
 
@@ -94,13 +94,13 @@ void bb_create_dir(const char* path, int32_t recursive)
 {
 	char* real = bb_path(path);
 	if (recursive) {
-		for (char* c = real; *c; c++) {
+		for (char* cursor = real; *cursor; cursor++) {
 			// A separator ends a parent, unless it ends the root (/ or C:\ ) or follows another one (a//b, or the start of \\server\share).
-			if (bb_is_dir_separator(*c) && (c != real) && !bb_is_dir_separator(c[-1]) && (c[-1] != ':') && c[1]) {
-				char separator = *c;
-				*c             = 0;
+			if (bb_is_dir_separator(*cursor) && (cursor != real) && !bb_is_dir_separator(cursor[-1]) && (cursor[-1] != ':') && cursor[1]) {
+				char separator = *cursor;
+				*cursor        = 0;
 				bb_make_one_dir(real);
-				*c = separator;
+				*cursor = separator;
 			}
 		}
 	}
