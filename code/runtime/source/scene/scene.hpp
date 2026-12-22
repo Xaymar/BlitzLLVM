@@ -756,7 +756,7 @@ namespace bb {
 	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.
 	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
 	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
-	constexpr size_t entity_stride = (entity_header_offset + sizeof(bb_handle_header) + 63) & ~size_t(63);
+	constexpr size_t entity_stride = 512; // Benchmark only: fixed slot size to measure the stride.
 	constexpr int    entity_free   = -1;
 	// An entity is never destroyed: freeing it only sets its kind, and a new entity is made over it. So nothing may be left for a
 	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
