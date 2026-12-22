@@ -1108,7 +1108,7 @@ using namespace vulkan_device;
 		float limit              = properties.limits.maxSamplerLodBias;
 		info.mipLodBias          = s.lod_bias > limit ? limit : (s.lod_bias < -limit ? -limit : s.lod_bias);
 		float max_aniso          = properties.limits.maxSamplerAnisotropy;
-		if (g.can_anisotropy && (s.anisotropy > 1.0f)) {
+		if (g.can.anisotropy && (s.anisotropy > 1.0f)) {
 			info.anisotropyEnable = VK_TRUE;
 			info.maxAnisotropy    = s.anisotropy > max_aniso ? max_aniso : s.anisotropy;
 		}
@@ -1116,7 +1116,7 @@ using namespace vulkan_device;
 		info.maxLod       = s.lod_max < s.lod_min ? s.lod_min : s.lod_max;
 		// Without the extension the border is the closest of transparent black, opaque black and opaque white.
 		VkSamplerCustomBorderColorCreateInfoEXT custom = { VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT };
-		if (g.can_custom_border) {
+		if (g.can.custom_border) {
 			for (int i = 0; i < 4; i++) {
 				custom.customBorderColor.float32[i] = s.border[i];
 			}
@@ -1474,13 +1474,13 @@ namespace bb::gfx {
 		// Drawing edges only is an optional feature.
 		VkPhysicalDeviceFeatures supported = {}, enabled = {};
 		vkGetPhysicalDeviceFeatures(vkd.physical, &supported);
-		g.can_wireframe        = supported.fillModeNonSolid == VK_TRUE;
+		g.can.wireframe        = supported.fillModeNonSolid == VK_TRUE;
 		enabled.fillModeNonSolid = supported.fillModeNonSolid;
-		g.can_anisotropy         = supported.samplerAnisotropy == VK_TRUE;
-		g.can_compute_coverage   = true;
+		g.can.anisotropy         = supported.samplerAnisotropy == VK_TRUE;
+		g.can.compute_coverage   = true;
 		enabled.samplerAnisotropy = supported.samplerAnisotropy;
 		// The clip planes of SetCameraClipPlane are clip distances; without them the 3D vertex shader is the one that has none, and the planes do nothing.
-		g.can_clip_planes          = supported.shaderClipDistance == VK_TRUE;
+		g.can.clip_planes          = supported.shaderClipDistance == VK_TRUE;
 		enabled.shaderClipDistance = supported.shaderClipDistance;
 
 		// Border colors that are not black or white need an extension.
@@ -1490,10 +1490,10 @@ namespace bb::gfx {
 		vkEnumerateDeviceExtensionProperties(vkd.physical, nullptr, &device_extension_count, available.data());
 		VkPhysicalDeviceCustomBorderColorFeaturesEXT border_features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT };
 		bool has_present_id = false, has_present_wait = false, has_hdr_metadata = false, has_portability_subset = false;
-		g.can_memory_budget = false;
+		g.can.memory_budget = false;
 		for (VkExtensionProperties const& e : available) {
 			has_hdr_metadata |= strcmp(e.extensionName, VK_EXT_HDR_METADATA_EXTENSION_NAME) == 0;
-			g.can_memory_budget |= strcmp(e.extensionName, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME) == 0;
+			g.can.memory_budget |= strcmp(e.extensionName, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME) == 0;
 			has_present_id |= strcmp(e.extensionName, VK_KHR_PRESENT_ID_EXTENSION_NAME) == 0;
 			has_present_wait |= strcmp(e.extensionName, VK_KHR_PRESENT_WAIT_EXTENSION_NAME) == 0;
 			// A device that lists it (MoltenVK) must have it enabled. Its name is in the beta header, which the runtime does not include.
@@ -1504,7 +1504,7 @@ namespace bb::gfx {
 				query2.pNext = &query;
 				vkGetPhysicalDeviceFeatures2(vkd.physical, &query2);
 				if (query.customBorderColors && query.customBorderColorWithoutFormat) {
-					g.can_custom_border = true;
+					g.can.custom_border = true;
 					border_features.customBorderColors = border_features.customBorderColorWithoutFormat = VK_TRUE;
 				}
 			}
@@ -1513,7 +1513,7 @@ namespace bb::gfx {
 		// The threads of windows wait for the display with vkWaitForPresentKHR, outside the lock of their queue, where the driver has it.
 		VkPhysicalDevicePresentIdFeaturesKHR   present_id_features   = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR };
 		VkPhysicalDevicePresentWaitFeaturesKHR present_wait_features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR };
-		g.can_present_wait = false;
+		g.can.present_wait = false;
 		if (has_present_id && has_present_wait) {
 			VkPhysicalDevicePresentIdFeaturesKHR   query_id   = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR };
 			VkPhysicalDevicePresentWaitFeaturesKHR query_wait = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR };
@@ -1522,7 +1522,7 @@ namespace bb::gfx {
 			query2.pNext     = &query_id;
 			vkGetPhysicalDeviceFeatures2(vkd.physical, &query2);
 			if (query_id.presentId && query_wait.presentWait) {
-				g.can_present_wait                 = true;
+				g.can.present_wait                 = true;
 				present_id_features.presentId      = VK_TRUE;
 				present_wait_features.presentWait  = VK_TRUE;
 			}
@@ -1538,8 +1538,8 @@ namespace bb::gfx {
 		}
 		VkPhysicalDeviceProperties limits = {};
 		vkGetPhysicalDeviceProperties(vkd.physical, &limits);
-		g.can_view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views);
-		enabled.multiViewport = g.can_view_viewports ? VK_TRUE : VK_FALSE;
+		g.can.view_viewports = (supported.multiViewport == VK_TRUE) && (query12.shaderOutputViewportIndex == VK_TRUE) && (limits.limits.maxViewports >= max_views);
+		enabled.multiViewport = g.can.view_viewports ? VK_TRUE : VK_FALSE;
 
 		// The stages that have subgroups with vote and ballot (Vulkan only asks for them in compute; llvmpipe has none in vertex shaders).
 		// A CPU device (lavapipe) gets none: its lanes share the CPU's caches, so the second copy of the shader only costs time
@@ -1557,16 +1557,16 @@ namespace bb::gfx {
 		// Timeline semaphores (every Vulkan 1.2 device has them): the handover of a picture to the thread of a window signals one.
 		VkPhysicalDeviceVulkan12Features features12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
 		features12.timelineSemaphore                = VK_TRUE;
-		features12.shaderOutputViewportIndex        = g.can_view_viewports ? VK_TRUE : VK_FALSE;
+		features12.shaderOutputViewportIndex        = g.can.view_viewports ? VK_TRUE : VK_FALSE;
 		VkPhysicalDeviceVulkan13Features features13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
 		features13.dynamicRendering                 = VK_TRUE;
 		features13.synchronization2                 = VK_TRUE;
 		features13.pNext                            = &features12;
-		if (g.can_custom_border) {
+		if (g.can.custom_border) {
 			border_features.pNext = features13.pNext;
 			features13.pNext      = &border_features;
 		}
-		if (g.can_present_wait) {
+		if (g.can.present_wait) {
 			present_wait_features.pNext = present_id_features.pNext = nullptr;
 			present_id_features.pNext   = &present_wait_features;
 			present_wait_features.pNext = features13.pNext;
@@ -1578,13 +1578,13 @@ namespace bb::gfx {
 		if (has_portability_subset) {
 			device_extensions[device_extension_total++] = "VK_KHR_portability_subset";
 		}
-		if (g.can_custom_border) {
+		if (g.can.custom_border) {
 			device_extensions[device_extension_total++] = VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME;
 		}
-		if (g.can_memory_budget) {
+		if (g.can.memory_budget) {
 			device_extensions[device_extension_total++] = VK_EXT_MEMORY_BUDGET_EXTENSION_NAME;
 		}
-		if (g.can_present_wait) {
+		if (g.can.present_wait) {
 			device_extensions[device_extension_total++] = VK_KHR_PRESENT_ID_EXTENSION_NAME;
 			device_extensions[device_extension_total++] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
 		}
@@ -1593,8 +1593,8 @@ namespace bb::gfx {
 		// (1.0 is SDR white) almost black. Without it, the EXTENDED_SRGB_LINEAR layer already shows 1.0 as SDR white and EDR above it.
 		has_hdr_metadata = false;
 #endif
-		g.can_hdr_metadata = has_hdr_metadata;
-		if (g.can_hdr_metadata) {
+		g.can.hdr_metadata = has_hdr_metadata;
+		if (g.can.hdr_metadata) {
 			device_extensions[device_extension_total++] = VK_EXT_HDR_METADATA_EXTENSION_NAME;
 		}
 		VkDeviceCreateInfo device_info         = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
@@ -2771,7 +2771,7 @@ namespace bb::rhi::vulkan {
 
 	void set_hdr_metadata(swapchain& sc, const hdr_metadata& m)
 	{
-		if (!sc.hdr || !sc.handle || !gfx::g.can_hdr_metadata || !vkSetHdrMetadataEXT) {
+		if (!sc.hdr || !sc.handle || !gfx::g.can.hdr_metadata || !vkSetHdrMetadataEXT) {
 			return;
 		}
 		VkHdrMetadataEXT metadata          = { VK_STRUCTURE_TYPE_HDR_METADATA_EXT };
@@ -2897,7 +2897,7 @@ using namespace vulkan_device;
 		presenter.physical     = uint64_t(vkd.physical);
 		presenter.queue_index  = queue_index;
 		presenter.queue        = uint64_t(vkd.queues[queue_index]);
-		presenter.present_wait = g.can_present_wait;
+		presenter.present_wait = g.can.present_wait;
 
 		// The pictures are blitted from once they were handed over, which puts them in the layout for that; nothing is shown before.
 		VkSemaphoreTypeCreateInfo timeline_info = { VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO };

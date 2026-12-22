@@ -155,7 +155,7 @@ namespace bb::gfx::recovery {
 		g.oit_moments3d = bb::rhi::pipeline();
 		g.oit_slots3d   = bb::rhi::pipeline();
 		g.oit_peel3d    = bb::rhi::pipeline();
-		g.can_wireframe = g.can_anisotropy = g.can_custom_border = g.can_compute_coverage = false;
+		g.can.wireframe = g.can.anisotropy = g.can.custom_border = g.can.compute_coverage = false;
 		g.scene_buffer = bb::rhi::gpu_buffer();
 	}
 

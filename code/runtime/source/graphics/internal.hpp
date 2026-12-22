@@ -171,7 +171,7 @@ namespace bb::gfx {
 	bb::rhi::sampler atlas_sampler(bool point, int max_lod);
 	/** Makes the levels below the first of a texture again, if something was drawn to it since. Expects an open command buffer. */
 	void refresh_mips(gpu_image& image);
-	// Before a scene, where the GPU can't make them (g.can_compute_coverage): masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
+	// Before a scene, where the GPU can't make them (g.can.compute_coverage): masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
 	void refresh_coverage_mips();
 	/** Backend: fills every level below the first from the one above it. All levels are in the state from, and can be sampled afterwards. Expects open commands. */
 	void generate_mips(gpu_image& image, bb::rhi::image_state from);

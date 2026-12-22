@@ -749,24 +749,24 @@ void bb_get_color(int32_t x, int32_t y)
 	if (!usable(0) || !fetch_canonical(x, y, 0, canonical, format)) {
 		return;
 	}
-	g.color[0] = uint8_t(narrow(canonical, 32, 255));
-	g.color[1] = uint8_t(narrow(canonical, 16, 255));
-	g.color[2] = uint8_t(narrow(canonical, 0, 255));
+	g.draw2d.color[0] = uint8_t(narrow(canonical, 32, 255));
+	g.draw2d.color[1] = uint8_t(narrow(canonical, 16, 255));
+	g.draw2d.color[2] = uint8_t(narrow(canonical, 0, 255));
 }
 
 int32_t bb_color_red(void)
 {
-	return g.color[0];
+	return g.draw2d.color[0];
 }
 
 int32_t bb_color_green(void)
 {
-	return g.color[1];
+	return g.draw2d.color[1];
 }
 
 int32_t bb_color_blue(void)
 {
-	return g.color[2];
+	return g.draw2d.color[2];
 }
 
 // BlitzPlus gives the pixels of a locked buffer as a bank: 4 bytes for each pixel, blue first, one row after the other.

@@ -573,8 +573,8 @@ namespace bb::gfx {
 	// go to all cameras of a shared pass at once (render_group).
 	static std::string vertex_defines_3d()
 	{
-		std::string defines = g.can_clip_planes ? "#define BB_CLIP_PLANES 6\n" : "";
-		if (g.can_view_viewports) {
+		std::string defines = g.can.clip_planes ? "#define BB_CLIP_PLANES 6\n" : "";
+		if (g.can.view_viewports) {
 			defines += "#define BB_VIEW_VIEWPORTS 1\n";
 		}
 		return defines;
@@ -720,7 +720,7 @@ namespace bb::gfx {
 			g.oit_peel3d = create_oit_pipeline_3d(vs, fs_peel, 1, bb::rhi::format::rgba16f, 5);
 			kept_oit_shaders.push_back(fs_peel);
 		}
-		if (g.can_wireframe) {
+		if (g.can.wireframe) {
 			for (int mode = 0; mode < 4; mode++) {
 				g.wire3d[mode] = create_pipeline_3d(vs, fs, mode, true);
 			}

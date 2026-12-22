@@ -46,20 +46,20 @@ namespace bb::gfx {
 	// Courier raster font that the originals use then, and as high as was asked for when a font is not on the system.
 	static float font_scale()
 	{
-		font_entry* f = font_of(g.font);
+		font_entry* f = font_of(g.draw2d.font);
 		return f ? float(f->height) / float(BB_FONT_HEIGHT) : 1.0f;
 	}
 
 	// The height of a line of the font that text is drawn with, and the width of its widest character.
 	static int current_height()
 	{
-		font_entry* f = font_of(g.font);
+		font_entry* f = font_of(g.draw2d.font);
 		return (f && f->ttf) ? ttf_height(f->ttf) : int(BB_FONT_HEIGHT * font_scale() + 0.5f);
 	}
 
 	static int current_width()
 	{
-		font_entry* f = font_of(g.font);
+		font_entry* f = font_of(g.draw2d.font);
 		return (f && f->ttf) ? ttf_width(f->ttf) : int(BB_FONT_WIDTH * font_scale() + 0.5f);
 	}
 
@@ -92,24 +92,24 @@ void bb_cls(void)
 		return;
 	}
 	operation& op = add_operation(OP_CLEAR, 0, 0);
-	op.color[0]   = g.clscolor[0] / 255.0f;
-	op.color[1]   = g.clscolor[1] / 255.0f;
-	op.color[2]   = g.clscolor[2] / 255.0f;
+	op.color[0]   = g.draw2d.clscolor[0] / 255.0f;
+	op.color[1]   = g.draw2d.clscolor[1] / 255.0f;
+	op.color[2]   = g.draw2d.clscolor[2] / 255.0f;
 	op.color[3]   = 1.0f;
 }
 
 void bb_color(int32_t r, int32_t g_, int32_t b)
 {
-	g.color[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
-	g.color[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-	g.color[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
+	g.draw2d.color[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
+	g.draw2d.color[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+	g.draw2d.color[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
 }
 
 void bb_clscolor(int32_t r, int32_t g_, int32_t b)
 {
-	g.clscolor[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
-	g.clscolor[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-	g.clscolor[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
+	g.draw2d.clscolor[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
+	g.draw2d.clscolor[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+	g.draw2d.clscolor[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
 }
 
 void bb_plot(int32_t x, int32_t y)
@@ -242,7 +242,7 @@ static int next_glyph(const char* s, size_t length, size_t* at)
 
 int32_t bb_string_width(const char* s)
 {
-	if (font_entry* f = font_of(g.font); f && f->ttf) {
+	if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 		return ttf_string_width(f->ttf, s);
 	}
 	return s ? int32_t(float(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
@@ -263,7 +263,7 @@ void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t cent
 	size_t length = strlen(s);
 	float  scale  = font_scale();
 	float  px = float(x), py = float(y);
-	if (font_entry* f = font_of(g.font); f && f->ttf) {
+	if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 		if (center_x) {
 			px -= float(ttf_string_width(f->ttf, s)) / 2;
 		}
@@ -442,7 +442,7 @@ void bb_set_font(int32_t handle)
 	if (handle && !font_of(handle)) {
 		bb_runtime_error("SetFont: the font does not exist.");
 	}
-	g.font = handle;
+	g.draw2d.font = handle;
 }
 
 void bb_free_font(int32_t handle)
@@ -458,8 +458,8 @@ void bb_free_font(int32_t handle)
 	bb_free(f->name);
 	ttf_free(f->ttf);
 	*f = font_entry();
-	if (g.font == handle) {
-		g.font = 0;
+	if (g.draw2d.font == handle) {
+		g.draw2d.font = 0;
 	}
 	// Fonts that fell back on this one have no fallback any more.
 	for (uint32_t i = 0; i < font_table.size; i++) {
@@ -554,7 +554,7 @@ int32_t bb_font_descent(int32_t handle)
 // Origin x, y: where 0, 0 is for what is drawn after.
 void bb_origin(int32_t x, int32_t y)
 {
-	g.origin = { x, y };
+	g.draw2d.origin = { x, y };
 }
 
 // Viewport x, y, width, height: drawing is limited to this part of the buffer.
@@ -569,7 +569,7 @@ void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h)
 	y                 = y < 0 ? 0 : y;
 	x1                = x1 > target.area.w ? target.area.w : x1;
 	y1                = y1 > target.area.h ? target.area.h : y1;
-	g.view            = { x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0 };
+	g.draw2d.view            = { x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0 };
 }
 
 // Locate x, y: where Print and Write continue, in the window.
@@ -580,7 +580,7 @@ void bb_locate(int32_t x, int32_t y)
 	}
 	gpu_image& front = g.buffers[0];
 	int        w = front.width ? int(front.width) : int(g.width), h = front.height ? int(front.height) : int(g.height);
-	g.cursor = { x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y) };
+	g.draw2d.cursor = { x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y) };
 }
 
 
@@ -594,19 +594,19 @@ namespace bb::gfx::draw2d {
 		std::array<uint8_t, 3> color;
 
 		front_drawing()
-			: target(g.target), origin(g.origin), view(g.view), color(g.color)
+			: target(g.target), origin(g.draw2d.origin), view(g.draw2d.view), color(g.draw2d.color)
 		{
 			g.target   = front_buffer;
-			g.origin   = { 0, 0 };
-			g.view     = { 0, 0, -1, -1 };
+			g.draw2d.origin   = { 0, 0 };
+			g.draw2d.view     = { 0, 0, -1, -1 };
 		}
 
 		~front_drawing()
 		{
 			g.target   = target;
-			g.origin   = origin;
-			g.view     = view;
-			g.color    = color;
+			g.draw2d.origin   = origin;
+			g.draw2d.view     = view;
+			g.draw2d.color    = color;
 		}
 	};
 } // namespace bb::gfx::draw2d
@@ -624,21 +624,21 @@ int32_t bb_screen_print(const char* s, int32_t newline)
 	int        width = int(front.width), screen = int(front.height);
 
 	front_drawing drawing;
-	int           scroll = g.cursor.y + height - screen;
+	int           scroll = g.draw2d.cursor.y + height - screen;
 	if (scroll > 0) {
-		g.cursor.y = screen - height;
+		g.draw2d.cursor.y = screen - height;
 		bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
-		g.color = g.clscolor;
+		g.draw2d.color = g.draw2d.clscolor;
 		add_rect(0, float(screen - scroll), float(width), float(scroll));
-		g.color = drawing.color;
+		g.draw2d.color = drawing.color;
 	}
 	if (s && *s) {
-		bb_text(g.cursor.x, g.cursor.y, s, 0, 0);
+		bb_text(g.draw2d.cursor.x, g.draw2d.cursor.y, s, 0, 0);
 	}
 	if (newline) {
-		g.cursor = { 0, g.cursor.y + height };
+		g.draw2d.cursor = { 0, g.draw2d.cursor.y + height };
 	} else {
-		g.cursor.x += bb_string_width(s);
+		g.draw2d.cursor.x += bb_string_width(s);
 	}
 	return 1;
 }
@@ -656,7 +656,7 @@ const char* bb_screen_input(const char* prompt)
 	constexpr int capacity = 1024;
 	int           height   = current_height();
 	int           width    = int(g.buffers[0].width);
-	int           x = g.cursor.x, y = g.cursor.y;
+	int           x = g.draw2d.cursor.x, y = g.draw2d.cursor.y;
 
 	// What is behind the line is kept, so that it can be put back whenever the line changes.
 	int behind = bb_create_image(width, height, 1);
@@ -722,20 +722,20 @@ const char* bb_screen_input(const char* prompt)
 			int cx       = x + bb_string_width(line);
 			line[cursor] = under;
 			for (int c = 0; c < 3; c++) {
-				g.color[c] = uint8_t(g.clscolor[c] ^ 0xFF);
+				g.draw2d.color[c] = uint8_t(g.draw2d.clscolor[c] ^ 0xFF);
 			}
 			bb_rect(cx, y, current_width(), height, 1);
 			if (under) {
 				char shown[2] = { under, 0 };
-				g.color = g.clscolor;
+				g.draw2d.color = g.draw2d.clscolor;
 				bb_text(cx, y, shown, 0, 0);
 			}
-			g.color = drawing.color;
+			g.draw2d.color = drawing.color;
 		}
 	}
 
 	bb_free_image(behind);
-	g.cursor = { 0, y + height };
+	g.draw2d.cursor = { 0, y + height };
 	return bb_copy(line, size_t(length));
 }
 

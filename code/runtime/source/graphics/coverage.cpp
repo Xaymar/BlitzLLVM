@@ -90,7 +90,7 @@ using namespace coverage;
 	bool coverage_mips_recorded(gpu_image& image)
 	{
 		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
-		if (!g.can_compute_coverage || image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips)
+		if (!g.can.compute_coverage || image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips)
 			|| ((image.format != rhi::format::rgba8) && (image.format != rhi::format::rgba8_srgb))) {
 			return false;
 		}

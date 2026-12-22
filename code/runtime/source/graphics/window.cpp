@@ -138,10 +138,10 @@ static void reset_state()
 {
 	char close_prompt[sizeof(g.close_prompt)];
 	memcpy(close_prompt, g.close_prompt, sizeof(close_prompt));
-	bool pointer_hidden = g.pointer_hidden;
+	bool pointer_hidden = g.input.pointer_hidden;
 	g = state();
 	memcpy(g.close_prompt, close_prompt, sizeof(close_prompt));
-	g.pointer_hidden = pointer_hidden;
+	g.input.pointer_hidden = pointer_hidden;
 }
 
 static void release_for_new_graphics()
@@ -296,7 +296,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	create_buffers(uint32_t(width), uint32_t(height));
 	create_swapchain();
 	if (keep) {
-		g.wireframe = wireframe && g.can_wireframe;
+		g.wireframe = wireframe && g.can.wireframe;
 	}
 	if (remake) {
 		textures_rebuild();
@@ -553,9 +553,9 @@ int32_t bb_set_buffer(int32_t buffer)
 		fail("SetBuffer: the buffer does not exist.");
 	}
 	g.target = buffer; // What is drawn to it is only recorded for now, each operation knows its buffer.
-	g.origin = { 0, 0 };
-	g.view   = { 0, 0, -1, -1 };
-	g.cursor = { 0, 0 };
+	g.draw2d.origin = { 0, 0 };
+	g.draw2d.view   = { 0, 0, -1, -1 };
+	g.draw2d.cursor = { 0, 0 };
 	return previous;
 }
 

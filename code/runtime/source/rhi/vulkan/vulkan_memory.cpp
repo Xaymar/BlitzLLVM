@@ -58,7 +58,7 @@ namespace bb::gfx {
 			nullptr,
 		};
 		info.pDeviceMemoryCallbacks = &memory_callbacks;
-		if (g.can_memory_budget) {
+		if (g.can.memory_budget) {
 			info.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT; // Usage and budget come from the driver, which sees the other programs too.
 		}
 		// The functions that volk loaded for the device (create_device), so VMA looks none of them up again.

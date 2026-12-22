@@ -3315,15 +3315,15 @@ namespace bb::rhi::d3d11 {
 		g.family            = 0;
 		g.queue_count       = 1;
 		g.driver_used       = int(chosen) + 1;
-		g.can_wireframe     = true;
-		g.can_anisotropy    = true;
-		g.can_custom_border = true;
-		g.can_memory_budget = dx.adapter3 != nullptr;
-		g.can_present_wait  = false;
+		g.can.wireframe     = true;
+		g.can.anisotropy    = true;
+		g.can.custom_border = true;
+		g.can.memory_budget = dx.adapter3 != nullptr;
+		g.can.present_wait  = false;
 		// The cameras of a shared pass draw their solid entities in one draw when a vertex shader can pick the viewport (Direct3D 11.3,
 		// optional): SV_ViewportArrayIndex of shaders/bb_d3d11.h.
 		D3D11_FEATURE_DATA_D3D11_OPTIONS3 options3 = {};
-		g.can_view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) &&
+		g.can.view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) &&
 			options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer;
 		devices_made++;
 		// The fences of the frame slots, which keep the program from writing to what the GPU still reads (see acquire_frame).
