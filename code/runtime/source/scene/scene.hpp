@@ -660,7 +660,6 @@ namespace bb {
 		vector2 sprite_scale = { 1, 1 };
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
-		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
 		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
@@ -670,8 +669,12 @@ namespace bb {
 		// Before capt_color, which is aligned to 16: these two fill the 8 bytes after capt_rot.
 		float sprite_angle    = 0;
 		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
+		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally. These four fill the bytes before capt_color.
+		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
+		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
+		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
+		uint64_t light_channel = ~uint64_t(0);
 		vector4 capt_color = { 1, 1, 1, 1 };
-		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
 		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
@@ -697,10 +700,6 @@ namespace bb {
 
 		// Of a light only (made with it by add_entity or set_entity_kind, freed with it): see light_data.
 		light_data* light = nullptr;
-
-		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
-		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
-		uint64_t light_channel = ~uint64_t(0);
 
 
 	};
