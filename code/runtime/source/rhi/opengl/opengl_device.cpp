@@ -2381,13 +2381,13 @@ namespace bb::rhi::opengl {
 		g.family            = 0;
 		g.queue_count       = 1;
 		g.driver_used       = 1;
-		g.can_wireframe     = true;
-		g.can_anisotropy    = glc.anisotropy;
-		g.can_compute_coverage = true;
-		g.can_view_viewports = glc.view_viewports;
-		g.can_custom_border = true;
-		g.can_memory_budget = false;
-		g.can_present_wait  = false;
+		g.can.wireframe     = true;
+		g.can.anisotropy    = glc.anisotropy;
+		g.can.compute_coverage = true;
+		g.can.view_viewports = glc.view_viewports;
+		g.can.custom_border = true;
+		g.can.memory_budget = false;
+		g.can.present_wait  = false;
 		devices_made++;
 		// The fences of the frame slots, which keep the program from writing to what the GPU still reads (see acquire_frame).
 		create_frame_slots();

@@ -548,7 +548,7 @@ namespace bb::gfx {
 		if ((level == 0) || !image.mips_stale || (image.mips < 2) || !image.image || image.cpu) {
 			return;
 		}
-		if (image.coverage && !g.can_compute_coverage && refresh_coverage_image(image)) {
+		if (image.coverage && !g.can.compute_coverage && refresh_coverage_image(image)) {
 			return;
 		}
 		begin_commands();
@@ -561,7 +561,7 @@ namespace bb::gfx {
 	void refresh_coverage_mips()
 	{
 		// Where the GPU makes them, the levels are made again when the texture is next drawn with (refresh_mips) or read (refresh_for_level).
-		if (g.headless || !g.created || g.can_compute_coverage) {
+		if (g.headless || !g.created || g.can.compute_coverage) {
 			return;
 		}
 		// The textures that are masked with mip maps: what is to be drawn to them waits in the recorded operations, or was already drawn.

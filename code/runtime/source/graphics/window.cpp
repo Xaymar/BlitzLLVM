@@ -296,7 +296,7 @@ void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int
 	create_buffers(uint32_t(width), uint32_t(height));
 	create_swapchain();
 	if (keep) {
-		g.wireframe = wireframe && g.can_wireframe;
+		g.wireframe = wireframe && g.can.wireframe;
 	}
 	if (remake) {
 		textures_rebuild();

@@ -717,7 +717,7 @@ namespace bb::gfx {
 		}
 		// What a mirror shows is cut at its plane, in the first clip plane that the camera does not use (with all six used, only
 		// the culling below keeps what is behind the mirror out).
-		for (int i = 0; mirror && g.can_clip_planes && (i < 6); i++) {
+		for (int i = 0; mirror && g.can.clip_planes && (i < 6); i++) {
 			if (!(cam.cam->cam_clip_enabled & (1 << i))) {
 				vector4 const& plane = mirror->plane;
 				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
@@ -1467,7 +1467,7 @@ namespace bb::gfx {
 	// of each camera, so a pass that has any draws them camera by camera as before.
 	static bool views_together(group_view const* views, uint32_t count, std::vector<group_candidate> const& candidates)
 	{
-		if (!g.can_view_viewports || (count < 2) || (count > max_views)) {
+		if (!g.can.view_viewports || (count < 2) || (count > max_views)) {
 			return false;
 		}
 		for (uint32_t v = 0; v < count; v++) {
@@ -1897,7 +1897,7 @@ void bb_transparency_distance_sort_mode(int32_t mode)
 
 void bb_wire_frame(int32_t on)
 {
-	g.wireframe = (on != 0) && g.can_wireframe;
+	g.wireframe = (on != 0) && g.can.wireframe;
 }
 
 // Picks what is under a pixel of the camera's view.

@@ -194,6 +194,23 @@ namespace bb::gfx {
 		float   mouse_z_frac = 0; // Wheel movement that is not a whole step yet, only counted with raw_input.
 	};
 
+	// What the device and its backend can do, found when the device is made.
+	struct device_capabilities {
+		bool wireframe     = false;
+		bool clip_planes   = true; // Whether the 3D vertex shader can write clip distances (SetCameraClipPlane); Vulkan needs the feature shaderClipDistance.
+		// Whether the 3D vertex shader can pick the viewport of its view, so that the cameras of a shared pass draw their solid entities in one
+		// draw (see render_group); Vulkan needs multiViewport and shaderOutputViewportIndex.
+		bool view_viewports = false;
+		bool anisotropy    = false;
+		// Whether the levels of masked textures with mip maps are made on the GPU (graphics/coverage.cpp): the backend copies between images and
+		// buffers on the GPU (Vulkan, OpenGL; Direct3D 11 goes through the CPU).
+		bool compute_coverage = false;
+		bool custom_border = false;
+		bool memory_budget = false; // VK_EXT_memory_budget is on: the allocator knows how much video memory is left.
+		bool present_wait  = false; // VK_KHR_present_wait is on: a thread can wait for the display without holding a queue.
+		bool hdr_metadata  = false; // VK_EXT_hdr_metadata is on: the luminance of the display can be told to the system.
+	};
+
 	struct state {
 		bool headless = false;
 		bool created  = false;
@@ -264,17 +281,7 @@ namespace bb::gfx {
 		bb::rhi::pipeline            mul2x3d        ; // Multiplies by twice the color.
 		bb::rhi::pipeline            add3d          ;
 		bb::rhi::pipeline            wire3d[4];  // The same, drawing only the edges.
-		bool                  can_wireframe  = false;
-		bool                  can_clip_planes = true; // Whether the 3D vertex shader can write clip distances (SetCameraClipPlane); Vulkan needs the feature shaderClipDistance.
-		bool                  can_view_viewports = false; // Whether the 3D vertex shader can pick the viewport of its view, so that the cameras of a shared pass draw their solid
-		                                                  // entities in one draw (see render_group); Vulkan needs multiViewport and shaderOutputViewportIndex.
-		bool                  can_anisotropy = false;
-		bool                  can_compute_coverage = false; // Whether the levels of masked textures with mip maps are made on the GPU (graphics/coverage.cpp): the backend copies
-		                                                    // between images and buffers on the GPU (Vulkan, OpenGL; Direct3D 11 goes through the CPU).
-		bool                  can_custom_border = false;
-		bool                  can_memory_budget = false; // VK_EXT_memory_budget is on: the allocator knows how much video memory is left.
-		bool                  can_present_wait  = false; // VK_KHR_present_wait is on: a thread can wait for the display without holding a queue.
-		bool                  can_hdr_metadata  = false; // VK_EXT_hdr_metadata is on: the luminance of the display can be told to the system.
+		device_capabilities can; // What the device can do: g.can.wireframe and the others.
 		bool                  wireframe      = false;
 		rhi::gpu_buffer       scene_buffer; // One block of scene data for each scene that is waiting.
 		int   target = back_buffer;

@@ -358,7 +358,7 @@ namespace bb::gfx {
 	void destroy_sorts();
 	/** While commands are recorded (outside of a pass): makes the levels of a masked texture with mip maps again on the GPU with the alpha
 	    coverage of the first one (graphics/coverage.cpp), keeping the levels that the program wrote, and leaves it sampled. False if it can't
-	    (g.can_compute_coverage, an image that is not RGBA8 with every level), and nothing was recorded. */
+	    (g.can.compute_coverage, an image that is not RGBA8 with every level), and nothing was recorded. */
 	bool coverage_mips_recorded(gpu_image& image);
 	/** Frees the buffer and pipelines of coverage_mips_recorded, with the device. */
 	void destroy_coverage();
