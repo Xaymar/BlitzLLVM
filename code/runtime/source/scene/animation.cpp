@@ -698,7 +698,7 @@ namespace bb::anim {
 			anim_node& n = *a.nodes[i];
 			entity*    e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
 			bool       keyed = n.pos_keys.size || n.scale_keys.size || n.rot_keys.size;
-			bool       want = e && (i > 0) && keyed && (e->kind == PIVOT) && !e->pick_count && !e->coll_type && !e->unresolved;
+			bool       want = e && (i > 0) && keyed && (e->kind == PIVOT) && !e->pick_count && !e->collision->coll_type && !e->unresolved;
 			bool       mine = e && e->pose_linked && linked_to(a, i, n.handle);
 			if (want && !mine && !e->pose_linked) {
 				link_node(a, i, n.handle, *e);

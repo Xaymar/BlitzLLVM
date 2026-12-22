@@ -110,7 +110,7 @@ namespace bb::collision {
 	}
 
 	// The radii that the original uses: the one for the width is also the one for the depth.
-	vector3 radii_of(entity const& e) { return { e.radius[0], e.radius[1] > 0 ? e.radius[1] : e.radius[0], e.radius[0] }; }
+	vector3 radii_of(entity const& e) { return { e.collision->radius[0], e.collision->radius[1] > 0 ? e.collision->radius[1] : e.collision->radius[0], e.collision->radius[0] }; }
 
 	// Everything that can be collided with, by type.
 	buffer<int> by_type[1000];
@@ -148,7 +148,7 @@ namespace bb::collision {
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int     handle = colliders[i];
 			entity* e      = get_entity(handle);
-			if (e && (e->coll_type != 0)) {
+			if (e && (e->collision->coll_type != 0)) {
 				colliders[kept++] = handle;
 			} else {
 				in_colliders[uint32_t(handle) - 1] = 0;
@@ -188,9 +188,9 @@ namespace bb::collision {
 	box3 collision_box(entity const& e)
 	{
 		box3 box;
-		if (e.has_box) {
-			box.add(e.box[0]);
-			box.add(e.box[0] + e.box[1]);
+		if (e.collision->has_box) {
+			box.add(e.collision->box[0]);
+			box.add(e.collision->box[0] + e.collision->box[1]);
 		} else {
 			box.add({ -1, -1, -1 });
 			box.add({ 1, 1, 1 });
@@ -203,7 +203,7 @@ namespace bb::collision {
 	{
 		switch (method) {
 		case 1:
-			if (hit_sphere(c, line, radius, { tform[12], tform[13], tform[14] }, e.radius[0])) {
+			if (hit_sphere(c, line, radius, { tform[12], tform[13], tform[14] }, e.collision->radius[0])) {
 				// The original has no triangle for a sphere: its CollisionTriangle is 65535 (and the surface 0).
 				c.surface  = 0;
 				c.triangle = 65535;
@@ -361,8 +361,8 @@ namespace bb::collision {
 	// With now, where it is instead.
 	void destination_matrix(entity const& dst, int handle, float y_scale, bool now, matrix4x4& m)
 	{
-		if (dst.old_valid && !now) {
-			m = dst.old_matrix;
+		if (dst.collision->old_valid && !now) {
+			m = dst.collision->old_matrix;
 		} else {
 			m = world_matrix(handle);
 		}
@@ -380,7 +380,7 @@ namespace bb::collision {
 		box3 box;
 		switch (method) {
 		case 1: {
-			float r = fabsf(e.radius[0]);
+			float r = fabsf(e.collision->radius[0]);
 			box.add({ tform[12] - r, tform[13] - r, tform[14] - r });
 			box.add({ tform[12] + r, tform[13] + r, tform[14] + r });
 			break;
@@ -438,7 +438,7 @@ namespace bb::collision {
 	bool moves_in_update(entity const& e)
 	{
 		for (entity const* p = &e;;) {
-			if ((p->coll_type != 0) && is_source(p->coll_type)) {
+			if ((p->collision->coll_type != 0) && is_source(p->collision->coll_type)) {
 				return true;
 			}
 			if (!p->parent) {
@@ -470,11 +470,11 @@ namespace bb::collision {
 		if (e->parent) {
 			s.world = world_matrix(handle);
 		}
-		s.old_matrix = e->old_matrix;
-		s.old_valid = e->old_valid;
-		s.radius    = e->radius[0];
-		s.has_box   = e->has_box;
-		memcpy(s.box, e->box, sizeof(s.box));
+		s.old_matrix = e->collision->old_matrix;
+		s.old_valid = e->collision->old_valid;
+		s.radius    = e->collision->radius[0];
+		s.has_box   = e->collision->has_box;
+		memcpy(s.box, e->collision->box, sizeof(s.box));
 		if (method == 2) {
 			s.has_mesh = mesh_bounds(*e, s.mesh_lo.data(), s.mesh_hi.data());
 		}
@@ -733,7 +733,7 @@ namespace bb::collision {
 		if (!e) {
 			return;
 		}
-		s.mode = uint8_t(e->pick_mode);
+		s.mode = uint8_t(e->collision->pick_mode);
 		if (s.mode == 0) {
 			return; // Can not be picked, so nothing else matters.
 		}
@@ -741,9 +741,9 @@ namespace bb::collision {
 		s.hidden  = e->hidden;
 		s.terrain = e->mesh->terrain != nullptr;
 		memcpy(s.state, e->position.data(), sizeof(s.state));
-		s.radius = e->radius;
-		s.has_box = e->has_box;
-		memcpy(s.box, e->box, sizeof(s.box));
+		s.radius = e->collision->radius;
+		s.has_box = e->collision->has_box;
+		memcpy(s.box, e->collision->box, sizeof(s.box));
 		if (bounds && s.mode == 2 && !s.terrain) {
 			s.has_mesh = mesh_bounds(*e, s.mesh[0].data(), s.mesh[1].data());
 		}
@@ -864,14 +864,14 @@ namespace bb::collision {
 	// Where the tree keeps an entity now, by what build_pick_phase does with it: pick_slot_none, pick_slot_always, or 0 with its box.
 	uint32_t pick_slot_of(int handle, entity* e, pick_signature const& sig, bp_box& box)
 	{
-		if (!e || (e->pick_mode == 0)) {
+		if (!e || (e->collision->pick_mode == 0)) {
 			return pick_slot_none;
 		}
-		if (sig.deep || (e->pick_mode == 2 && e->mesh->terrain)) {
+		if (sig.deep || (e->collision->pick_mode == 2 && e->mesh->terrain)) {
 			return pick_slot_always;
 		}
 		matrix4x4 m = world_matrix(handle);
-		if (!destination_box(*e, m, e->pick_mode, box)) {
+		if (!destination_box(*e, m, e->collision->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
 		if (!box_is_finite(box)) {
@@ -1205,7 +1205,7 @@ namespace bb::collision {
 	{
 		matrix4x4 now_matrix = world_matrix(handle);
 		vector3 dv = { now_matrix[12], now_matrix[13], now_matrix[14] };
-		vector3 sv = { src.old_pos[0], src.old_pos[1], src.old_pos[2] };
+		vector3 sv = { src.collision->old_pos[0], src.collision->old_pos[1], src.collision->old_pos[2] };
 		if ((sv.x == dv.x) && (sv.y == dv.y) && (sv.z == dv.z)) {
 			return;
 		}
@@ -1234,7 +1234,7 @@ namespace bb::collision {
 			int      coll_object   = 0;
 			int      coll_response = 0;
 			for (uint32_t r = 0; r < rules.size; r++) {
-				if (rules[r].source != src.coll_type) {
+				if (rules[r].source != src.collision->coll_type) {
 					continue;
 				}
 				buffer<int> const& objects = by_type[rules[r].destination];
@@ -1380,8 +1380,8 @@ namespace bb::collision {
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int     handle = colliders[i];
 			entity* e      = get_entity(handle);
-			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
-				by_type[e->coll_type].push(handle);
+			if ((e->collision->coll_type > 0) && (e->collision->coll_type < 1000) && is_destination[e->collision->coll_type] && is_enabled(handle)) {
+				by_type[e->collision->coll_type].push(handle);
 			}
 		}
 		drop_stale_broad_phases();
@@ -1401,23 +1401,24 @@ namespace bb::collision {
 			if (!is_enabled(handle)) {
 				continue;
 			}
-			matrix4x4 m = world_matrix(handle);
-			if (!e->old_valid) {
+			matrix4x4       m    = world_matrix(handle);
+			collision_data& part = writable_collision(*e); // A collider has one (EntityType gave it).
+			if (!part.old_valid) {
 				// It was just made or reset: nothing to sweep from.
-				e->old_matrix = m;
-				e->old_pos[0] = m[12];
-				e->old_pos[1] = m[13];
-				e->old_pos[2] = m[14];
-				e->old_valid  = true;
+				part.old_matrix = m;
+				part.old_pos[0] = m[12];
+				part.old_pos[1] = m[13];
+				part.old_pos[2] = m[14];
+				part.old_valid  = true;
 			}
-			if (is_source(e->coll_type)) {
+			if (is_source(e->collision->coll_type)) {
 				collide(handle, *e);
 				m = world_matrix(handle);
 			}
-			e->old_matrix = m;
-			e->old_pos[0] = m[12];
-			e->old_pos[1] = m[13];
-			e->old_pos[2] = m[14];
+			part.old_matrix = m;
+			part.old_pos[0] = m[12];
+			part.old_pos[1] = m[13];
+			part.old_pos[2] = m[14];
 		}
 	}
 } // namespace bb::collision
@@ -1481,7 +1482,7 @@ BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t rec
 	if ((type < 0) || (type > 999)) {
 		fail("EntityType: the type has to be between 0 and 999.");
 	}
-	e->coll_type = type;
+	writable_collision(*e).coll_type = type;
 	if (e->pose_linked) {
 		pose_link_epoch++; // A bone that collides is written right away again.
 	}
@@ -1502,15 +1503,17 @@ BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t rec
 
 BB_ENTITY_COMMAND(void, bb_entity_radius, "EntityRadius", (float x_radius, float y_radius), (x_radius, y_radius))
 {
-	e->radius[0] = x_radius;
-	e->radius[1] = y_radius > 0 ? y_radius : x_radius;
+	collision_data& part = writable_collision(*e);
+	part.radius[0]       = x_radius;
+	part.radius[1]       = y_radius > 0 ? y_radius : x_radius;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_box, "EntityBox", (float x, float y, float z, float w, float h, float d), (x, y, z, w, h, d))
 {
-	e->has_box = true;
-	e->box[0] = { x, y, z };
-	e->box[1] = { w, h, d };
+	collision_data& part = writable_collision(*e);
+	part.has_box         = true;
+	part.box[0]          = { x, y, z };
+	part.box[1]          = { w, h, d };
 }
 // Response: 1 = stop, 2 = slide, 3 = slide, but not down slopes. Any other value slides like 2 without limiting how far, as in the original.
 void bb_collisions(int32_t source, int32_t destination, int32_t method, int32_t response)
@@ -1588,7 +1591,7 @@ BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t
 	buffer<contact>& list = contact_lists[uint32_t(handle) - 1].contacts;
 	for (uint32_t i = 0; i < list.size; i++) {
 		entity* other = get_entity(list[i].entity);
-		if (other && (other->coll_type == type)) {
+		if (other && (other->collision->coll_type == type)) {
 			return list[i].entity;
 		}
 	}

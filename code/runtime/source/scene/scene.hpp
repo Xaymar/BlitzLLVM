@@ -587,6 +587,23 @@ namespace bb {
 		vector3 fog_color = { 0, 0, 0 };
 	};
 
+	// How an entity collides and is picked, see collision/collision.cpp. Kept out of entity like mesh_data: most entities of a scene
+	// (the bones of a model, the pivots that hold things together) never collide and are never picked. An entity reads it through
+	// entity::collision, which points at no_collision until something sets it (writable_collision). Freed with the entity.
+	struct collision_data {
+		int     coll_type    = 0;        // 0 = does not collide
+		vector2 radius       = { 1, 1 }; // Of the ellipsoid that collides, and of the sphere that is picked.
+		bool    has_box      = false;
+		vector3 box[2]       = {};       // The corner (x, y, z) and the size (width, height, depth)
+		int     pick_mode    = 0;        // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
+		bool    pick_obscure = true;
+		bool    old_valid    = false;
+		vector3 old_pos      = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
+		matrix4x4 old_matrix = {};          // Where it was, for what collides with it.
+	};
+	// What every entity that does not collide and can not be picked points at. Never written.
+	extern const collision_data no_collision;
+
 	// What only a mesh (or a sprite, plane or terrain, which are meshes too) has, kept out of entity like camera_data: pivots, bones and
 	// lights don't need it, and they are most of the entities of a scene. An entity reads it through entity::mesh, which points at
 	// no_mesh until something sets what a mesh has (writable_mesh), so reading needs no test. Freed with the entity.
@@ -659,19 +676,12 @@ namespace bb {
 		// an entity a part of its own the first time something sets what a mesh has.
 		const mesh_data* mesh = &no_mesh;
 
-		// Collisions and picking, see collision/collision.cpp
-		int   coll_type = 0;              // 0 = does not collide
-		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
-		bool  has_box   = false;
-		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
-		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
-		bool  pick_obscure = true;
 		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
-		// scene/animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
+		// scene/animation_build.cpp.
 		uint8_t skeleton = 0;
-		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
-		bool  old_valid    = false;
-		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
+		// How it collides and is picked (see collision_data). Every entity that never had EntityType, EntityRadius, EntityBox or
+		// EntityPickMode points at no_collision, which is never written: writable_collision gives it a part of its own.
+		const collision_data* collision = &no_collision;
 
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
@@ -696,6 +706,8 @@ namespace bb {
 
 	/** The mesh part of an entity, to change: an entity that still points at no_mesh gets a part of its own first. */
 	mesh_data& writable_mesh(entity& e);
+	/** The collision part of an entity, to change: an entity that still points at no_collision gets a part of its own first. */
+	collision_data& writable_collision(entity& e);
 
 	/** How many floats the position, rotation and scale of an entity are: they follow each other, so that what was made of them
 	    (matrices, cull records, the snapshots of collisions and picks) can be told to be still right by comparing them at once. */

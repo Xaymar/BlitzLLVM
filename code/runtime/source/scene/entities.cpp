@@ -473,6 +473,10 @@ namespace bb::scene {
 			delete e->mesh;
 			e->mesh = &no_mesh;
 		}
+		if (e->collision != &no_collision) {
+			delete e->collision;
+			e->collision = &no_collision;
+		}
 		grid_entity_removed(handle, e->kind);
 		kind_list_remove(handle, e->kind);
 		pick_touched(handle);
@@ -561,6 +565,8 @@ namespace bb::scene {
 		if (copy_was.size == 1) {
 			copy.hidden = false; // The copy of a hidden model, which is how programs keep their templates, can be seen.
 		}
+		// So is how it collides and is picked.
+		copy.collision = (from->collision != &no_collision) ? new collision_data(*from->collision) : &no_collision;
 		// The mesh part is copied too (a pivot made of a camera, a light or a terrain has none), except what owns memory.
 		copy.mesh = &no_mesh;
 		if (!plain && (from->mesh != &no_mesh)) {
@@ -577,14 +583,14 @@ namespace bb::scene {
 		link_state_changed(handle); // The copy can be hidden.
 		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
 		to->pick_count = 0;
-		if (to->pick_mode) {
+		if (to->collision->pick_mode) {
 			pick_count_add(handle, 1);
 		}
 		to->captured = false;
 		if (is_mirror(*to)) {
 			mirror_added(handle);
 		}
-		if (to->coll_type != 0) {
+		if (to->collision->coll_type != 0) {
 			collision_entity_typed(handle);
 		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
@@ -755,7 +761,16 @@ int bb::entity_count()
 	return e;
 }
 
-const bb::mesh_data bb::no_mesh = {};
+const bb::mesh_data      bb::no_mesh      = {};
+const bb::collision_data bb::no_collision = {};
+
+bb::collision_data& bb::writable_collision(entity& e)
+{
+	if (e.collision == &no_collision) {
+		e.collision = new collision_data();
+	}
+	return const_cast<collision_data&>(*e.collision);
+}
 
 bb::mesh_data& bb::writable_mesh(entity& e)
 {
@@ -1130,11 +1145,15 @@ void bb::reset_movement(int handle)
 	if (!e) {
 		return;
 	}
-	e->old_matrix = world_matrix(handle);
-	e->old_pos[0] = e->old_matrix[12];
-	e->old_pos[1] = e->old_matrix[13];
-	e->old_pos[2] = e->old_matrix[14];
-	e->old_valid  = true;
+	if (e->collision == &no_collision) {
+		return; // Nothing collides with it or picks it: where it was does not matter.
+	}
+	collision_data& part = writable_collision(*e);
+	part.old_matrix      = world_matrix(handle);
+	part.old_pos[0]      = part.old_matrix[12];
+	part.old_pos[1]      = part.old_matrix[13];
+	part.old_pos[2]      = part.old_matrix[14];
+	part.old_valid       = true;
 }
 
 int bb::crossfade_links = 0;

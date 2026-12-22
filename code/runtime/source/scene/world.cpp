@@ -120,7 +120,7 @@ bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const 
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_type, "GetEntityType", (), ())
 {
-	return e->coll_type;
+	return e->collision->coll_type;
 }
 
 // An element of where the entity is in the world: rows 0 to 2 are the way its axes point, row 3 is the position.
