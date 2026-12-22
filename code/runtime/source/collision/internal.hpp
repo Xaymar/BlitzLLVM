@@ -80,7 +80,7 @@ namespace bb::collision {
 	// The triangle of a surface in world coordinates, with the number of the surface (from 1) and the number of the triangle in it.
 	inline triangle world_triangle(entity const& e, uint32_t s, uint32_t number, matrix4x4 const& m)
 	{
-		surface const& surf = *e.surfaces[s];
+		surface const& surf = *e.mesh->surfaces[s];
 		uint32_t       i    = number * 3;
 		vertex3d const &a = surf.vertices[surf.indices[i]], &b = surf.vertices[surf.indices[i + 1]], &c = surf.vertices[surf.indices[i + 2]];
 		return { transform_point(m, { a.x, a.y, a.z }), transform_point(m, { b.x, b.y, b.z }), transform_point(m, { c.x, c.y, c.z }), int(s) + 1, int(i / 3) };
@@ -91,7 +91,7 @@ namespace bb::collision {
 	void each_triangle_matrix(entity& e, matrix4x4 const& m, box3 const& area, F&& visit)
 	{
 
-		if (e.terrain) {
+		if (e.mesh->terrain) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
 			matrix4x4 inverse = affine_inverse(m);
@@ -99,14 +99,14 @@ namespace bb::collision {
 			for (int corner = 0; corner < 8; corner++) {
 				local.add(transform_point(inverse, { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
 			}
-			int n  = e.terrain->size;
+			int n  = e.mesh->terrain->size;
 			int x0 = int(floorf(local.lo.x)) - 1, x1 = int(ceilf(local.hi.x)) + 1;
 			int z0 = int(floorf(local.lo.z)) - 1, z1 = int(ceilf(local.hi.z)) + 1;
 			x0 = x0 < 0 ? 0 : x0;
 			z0 = z0 < 0 ? 0 : z0;
 			x1 = x1 > n - 1 ? n - 1 : x1;
 			z1 = z1 > n - 1 ? n - 1 : z1;
-			const float* h = e.terrain->heights;
+			const float* h = e.mesh->terrain->heights;
 			for (int z = z0; z <= z1; z++) {
 				for (int x = x0; x <= x1; x++) {
 					vector3 p00 = transform_point(m, { float(x), h[z * (n + 1) + x], float(z) });
@@ -126,8 +126,8 @@ namespace bb::collision {
 			return;
 		}
 
-		for (uint32_t s = 0; s < e.surfaces.size; s++) {
-			surface& surf = *e.surfaces[s];
+		for (uint32_t s = 0; s < e.mesh->surfaces.size; s++) {
+			surface& surf = *e.mesh->surfaces[s];
 			realize_pose(surf);
 			for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
 				triangle t = world_triangle(e, s, i / 3, m);

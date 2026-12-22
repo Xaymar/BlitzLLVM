@@ -538,14 +538,14 @@ namespace bb {
 		vector2 cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
 	};
 
-	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
+	// What only a level of LoadBSP has, kept out of mesh_data (made by the loader, freed with the entity).
 	struct level_data {
 		vector3 ambient = { 0, 0, 0 }; // BSPAmbientLight, which is added to the light of the level.
 		int     lights  = 0;           // How many light entities of the map became point lights.
 		vector3 tint    = { 1, 1, 1 }; // BSPLightmapColor, which the whole level is multiplied with.
 	};
 
-	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
+	// What only a plane of CreatePlane has, kept out of mesh_data (made by CreatePlane, freed with the entity).
 	struct plane_data {
 		int      divisions = 1;       // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
 		surface* draw      = nullptr; // Where that part is made for the renderer, as it depends on the camera.
@@ -587,6 +587,43 @@ namespace bb {
 		vector3 fog_color = { 0, 0, 0 };
 	};
 
+	// What only a mesh (or a sprite, plane or terrain, which are meshes too) has, kept out of entity like camera_data: pivots, bones and
+	// lights don't need it, and they are most of the entities of a scene. An entity reads it through entity::mesh, which points at
+	// no_mesh until something sets what a mesh has (writable_mesh), so reading needs no test. Freed with the entity.
+	struct mesh_data {
+		vector4 color   = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
+		vector4 capt_color = { 1, 1, 1, 1 }; // The color at CaptureWorld, to draw it between there and now.
+		int     fx      = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
+		int     texture = 0; // Handle, 0 for none.
+		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
+		int     sprite_mode   = 0;          // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
+		vector2 sprite_scale  = { 1, 1 };
+		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
+		float   sprite_angle  = 0;
+		uint32_t blend_color  = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
+		bool    has_cull_box  = false;       // MeshCullBox: the box that decides whether the mesh is seen.
+		vector3 cull_box[2]   = {};          // The corner (x, y, z) and the size (width, height, depth)
+		float   depth_fade    = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
+		int     order         = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
+		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
+		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
+		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
+		int8_t   lighting  = -1;
+		uint8_t  overrides = 0; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
+		uint16_t render    = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
+		int      blend     = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
+		bool     blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
+		float    shininess = 0;
+		float    fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
+		buffer<surface*> surfaces;
+		terrain_data*    terrain = nullptr;
+		plane_data*      plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
+		level_data*      level   = nullptr; // Of a level (LoadBSP) only: see level_data.
+		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
+	};
+	// What every entity that is not a mesh (or has not been given anything of one yet) points at. Never written.
+	extern const mesh_data no_mesh;
+
 	struct entity {
 		// The first cache line has what nearly every command reads: the parent, where the entity is, whether it is hidden, still loading
 		// or captured, and the tree of children.
@@ -618,13 +655,10 @@ namespace bb {
 		uint32_t    pick_count = 0;
 		int         last_child = 0; // In the 4 bytes before name, out of the first cache line, as only adding a child reads it.
 		char*       name   = nullptr;
+		// What only a mesh has (see mesh_data). Every other entity points at no_mesh, which is never written: writable_mesh gives
+		// an entity a part of its own the first time something sets what a mesh has.
+		const mesh_data* mesh = &no_mesh;
 
-		// Appearance (meshes)
-		vector4 color  = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
-		int   fx       = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
-		int   texture  = 0; // Handle, 0 for none.
-		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		level_data* level = nullptr; // Of a level (LoadBSP) only: see level_data.
 		// Collisions and picking, see collision/collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
@@ -639,39 +673,12 @@ namespace bb {
 		bool  old_valid    = false;
 		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
 
-		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
-		vector2 sprite_scale = { 1, 1 };
-		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
-		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
-		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
-		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
 		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
 		quaternion capt_rot = quaternion::identity();
-		// Before capt_color, which is aligned to 16: these two fill the 8 bytes after capt_rot.
-		float sprite_angle    = 0;
-		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
-		vector4 capt_color = { 1, 1, 1, 1 };
-		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
-		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
-		// Here in the byte after the stencil, so that it takes no room of its own in the entity.
-		int8_t lighting = -1;
-		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
-		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
-		// SetEntityDepthTest and the rest: a render_state_id, 0 for none. In the 2 bytes after overrides.
-		uint16_t render = 0;
-		float shininess = 0;
-		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
-		buffer<surface*> surfaces;
-		terrain_data*    terrain = nullptr;
-		plane_data*      plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
 		animation*       anim    = nullptr; // Of the top of an animated model, see scene/animation.cpp
-		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
 		model_load*      loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
 		anim_node*       pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 
@@ -686,6 +693,9 @@ namespace bb {
 		uint64_t light_channel = ~uint64_t(0);
 
 	};
+
+	/** The mesh part of an entity, to change: an entity that still points at no_mesh gets a part of its own first. */
+	mesh_data& writable_mesh(entity& e);
 
 	/** How many floats the position, rotation and scale of an entity are: they follow each other, so that what was made of them
 	    (matrices, cull records, the snapshots of collisions and picks) can be told to be still right by comparing them at once. */
@@ -928,8 +938,8 @@ namespace bb {
 	}
 	inline void realize_poses(entity const& e)
 	{
-		for (uint32_t i = 0; i < e.surfaces.size; i++) {
-			realize_pose(*e.surfaces[i]);
+		for (uint32_t i = 0; i < e.mesh->surfaces.size; i++) {
+			realize_pose(*e.mesh->surfaces[i]);
 		}
 	}
 

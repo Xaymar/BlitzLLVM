@@ -344,9 +344,9 @@ static void hull_points(entity const& e, vector3 scale, std::vector<float>& out)
 {
 	std::vector<const vertex3d*> all;
 	realize_poses(e);
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		for (uint32_t v = 0; v < e.surfaces[s]->vertices.size; v++) {
-			all.push_back(&e.surfaces[s]->vertices[v]);
+	for (uint32_t s = 0; s < e.mesh->surfaces.size; s++) {
+		for (uint32_t v = 0; v < e.mesh->surfaces[s]->vertices.size; v++) {
+			all.push_back(&e.mesh->surfaces[s]->vertices[v]);
 		}
 	}
 	if (all.size() < 4) {
@@ -492,7 +492,9 @@ static void update_world(world_rec& w, float dt)
 			l.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
 			local_pose(*e, p0, physics::quaternion_from_library(q0), e->capt_pos, e->capt_rot);
 			e->capt_scl    = e->scale;
-			e->capt_color  = e->color;
+			if (e->mesh != &no_mesh) { // Only a mesh has a color.
+				writable_mesh(*e).capt_color = e->mesh->color;
+			}
 			e->captured    = true;
 			e->tween_alpha = w.alpha;
 			r.interpolating = true;
@@ -656,9 +658,9 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 	bool has_geometry = false;
 	vector3 lo = { 1e30f, 1e30f, 1e30f }, hi = { -1e30f, -1e30f, -1e30f };
 	realize_poses(*e);
-	for (uint32_t s = 0; s < e->surfaces.size; s++) {
-		for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
-			vertex3d const& vert = e->surfaces[s]->vertices[v];
+	for (uint32_t s = 0; s < e->mesh->surfaces.size; s++) {
+		for (uint32_t v = 0; v < e->mesh->surfaces[s]->vertices.size; v++) {
+			vertex3d const& vert = e->mesh->surfaces[s]->vertices[v];
 			const vector3   at   = { vert.x, vert.y, vert.z };
 			for (int i = 0; i < 3; i++) {
 				lo[i] = fminf(lo[i], at[i]);
@@ -667,7 +669,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 			has_geometry = true;
 		}
 	}
-	if (!has_geometry || e->terrain) {
+	if (!has_geometry || e->mesh->terrain) {
 		die("CreatePhysicsBodyFromEntity", "the entity has no geometry to make a body from.");
 	}
 	if (shape == 0) {

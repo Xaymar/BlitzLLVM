@@ -48,8 +48,8 @@ namespace bb {
 
 	void blend_set_weight(entity& e, const char* name, float weight)
 	{
-		for (uint32_t i = 0; i < e.surfaces.size; i++) {
-			surface& s = *e.surfaces[i];
+		for (uint32_t i = 0; i < e.mesh->surfaces.size; i++) {
+			surface& s = *e.mesh->surfaces[i];
 			if (!s.blend) {
 				continue;
 			}
@@ -385,8 +385,8 @@ BB_ENTITY_COMMAND(void, bb_set_blend_shape_weight, "SetBlendShapeWeight", (const
 
 BB_ENTITY_COMMAND(float, bb_get_blend_shape_weight, "GetBlendShapeWeight", (const char* name), (name))
 {
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface const& s = *e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface const& s = *e->mesh->surfaces[i];
 		if (s.blend) {
 			int shape = blend_find(*s.blend->shapes, name);
 			if (shape >= 0) {

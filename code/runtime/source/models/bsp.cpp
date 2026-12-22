@@ -411,11 +411,11 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 	int      handle = create_entity(MESH, parent);
 	entity*  e      = get_entity(handle);
 	e->cls          = "BSP";
-	e->level        = new level_data();
+	writable_mesh(*e).level        = new level_data();
 	// The lights of the map, which are children of the level. The lightmaps hold their light already, so only the colors of the
 	// vertices are lit by them when the lightmaps are not used (BSPLighting).
-	e->level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), size_t(h.lumps[LUMP_ENTITIES].length));
-	e->fx           = 1; // It is not lit by lights. What lights it is a lightmap, or the colors of its vertices where there is none.
+	e->mesh->level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), size_t(h.lumps[LUMP_ENTITIES].length));
+	writable_mesh(*e).fx           = 1; // It is not lit by lights. What lights it is a lightmap, or the colors of its vertices where there is none.
 	int*      handle_of_texture  = static_cast<int*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(int)));
 	bool*     tried              = static_cast<bool*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(bool)));
 
@@ -563,8 +563,8 @@ void bb_bsp_lighting(int32_t handle, int32_t lightmaps)
 {
 	need_bsp(handle, "BSPLighting");
 	entity* e = get_entity(handle);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface* s = e->mesh->surfaces[i];
 		if (!s->lightmap) {
 			continue;
 		}
@@ -572,7 +572,7 @@ void bb_bsp_lighting(int32_t handle, int32_t lightmaps)
 		s->paint.fx        = lightmaps ? 0 : 2;
 	}
 	// Without lightmaps the lights of the map light the level, if it has any.
-	e->fx = (lightmaps || !e->level->lights) ? 1 : 0;
+	writable_mesh(*e).fx = (lightmaps || !writable_mesh(*e).level->lights) ? 1 : 0;
 }
 
 // The color that the level is multiplied with: 255, 255, 255 leaves it as it is, smaller values tint and darken it.
@@ -580,9 +580,9 @@ void bb_bsp_lightmap_color(int32_t handle, float r, float g, float b)
 {
 	need_bsp(handle, "BSPLightmapColor");
 	entity* e = get_entity(handle);
-	e->level->tint[0] = (r < 0 ? 0 : (r > 255 ? 255 : r)) / 255.0f;
-	e->level->tint[1] = (g < 0 ? 0 : (g > 255 ? 255 : g)) / 255.0f;
-	e->level->tint[2] = (b < 0 ? 0 : (b > 255 ? 255 : b)) / 255.0f;
+	e->mesh->level->tint[0] = (r < 0 ? 0 : (r > 255 ? 255 : r)) / 255.0f;
+	e->mesh->level->tint[1] = (g < 0 ? 0 : (g > 255 ? 255 : g)) / 255.0f;
+	e->mesh->level->tint[2] = (b < 0 ? 0 : (b > 255 ? 255 : b)) / 255.0f;
 }
 
 // How bright the level is without light, as colors of 0 to 255. It is added to the light of the level, which is a lightmap
@@ -591,8 +591,8 @@ void bb_bsp_ambient_light(int32_t handle, float r, float g, float b)
 {
 	need_bsp(handle, "BSPAmbientLight");
 	entity* e = get_entity(handle);
-	e->level->ambient[0] = bb::scene::clamp255_8bit(r);
-	e->level->ambient[1] = bb::scene::clamp255_8bit(g);
-	e->level->ambient[2] = bb::scene::clamp255_8bit(b);
+	e->mesh->level->ambient[0] = bb::scene::clamp255_8bit(r);
+	e->mesh->level->ambient[1] = bb::scene::clamp255_8bit(g);
+	e->mesh->level->ambient[2] = bb::scene::clamp255_8bit(b);
 }
 }

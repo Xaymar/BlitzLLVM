@@ -316,7 +316,7 @@ using namespace pose;
 				return false;
 			}
 			chain = &sk->pose_version;
-		} else if (e.md2 && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && bb::md2_shown_pose(e, md2) && (md2.vertices == count)) {
+		} else if (e.mesh->md2 && (e.mesh->surfaces.size > 0) && (e.mesh->surfaces[0] == &s) && bb::md2_shown_pose(e, md2) && (md2.vertices == count)) {
 			chain = md2.pose_version;
 		} else {
 			return false;

@@ -493,11 +493,11 @@ int32_t bb_texture_in_use(int32_t texture)
 		if (!e) {
 			continue;
 		}
-		if ((e->texture & texture_handle_mask) == texture) {
+		if ((e->mesh->texture & texture_handle_mask) == texture) {
 			return 1;
 		}
 		for (int i = 0; i < 7; i++) {
-			if ((e->layers[i] & texture_handle_mask) == texture) {
+			if ((e->mesh->layers[i] & texture_handle_mask) == texture) {
 				return 1;
 			}
 		}
@@ -517,9 +517,9 @@ BB_ENTITY_COMMAND_KIND(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), 
 {
 	const int32_t mesh = handle;
 	material look = need_brush(brush, "PaintMesh").look;
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		e->surfaces[i]->paint   = look;
-		e->surfaces[i]->painted = true;
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		e->mesh->surfaces[i]->paint   = look;
+		e->mesh->surfaces[i]->painted = true;
 		bb::surface_epoch_changed();
 	}
 }
@@ -547,17 +547,18 @@ int32_t bb_get_brush_shader(int32_t handle)
 
 BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush))
 {
-	material& look = need_brush(brush, "PaintEntity").look;
-	e->color     = look.color;
-	e->shininess = look.shininess;
-	e->texture   = look.texture;
-	e->layers    = look.layers;
-	e->blend     = look.blend ? look.blend : 1;
-	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
-	e->blend_color = look.blend_color;
-	e->fx        = look.fx;
-	e->render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
-	e->overrides = 1 | 2 | 4 | 8 | 16;
+	material& look   = need_brush(brush, "PaintEntity").look;
+	mesh_data& mesh  = writable_mesh(*e);
+	mesh.color       = look.color;
+	mesh.shininess   = look.shininess;
+	mesh.texture     = look.texture;
+	mesh.layers      = look.layers;
+	mesh.blend       = look.blend ? look.blend : 1;
+	mesh.blend_set   = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
+	mesh.blend_color = look.blend_color;
+	mesh.fx          = look.fx;
+	mesh.render      = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
+	mesh.overrides   = 1 | 2 | 4 | 8 | 16;
 }
 
 int32_t bb_get_surface_brush(int32_t surface_handle)
@@ -580,8 +581,8 @@ BB_ENTITY_COMMAND_KIND(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t b
 	const int32_t mesh = handle;
 	material const& look = need_brush(brush, "FindSurface").look;
 	material       none;
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface*        s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface*        s = e->mesh->surfaces[i];
 		material const& m = s->painted ? s->paint : none;
 		if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess)
 		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color) && (m.render == look.render)) {
@@ -594,19 +595,19 @@ BB_ENTITY_COMMAND_KIND(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t b
 // A brush that has how an entity looks.
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 {
-	int32_t brush = bb_create_brush(255, 255, 255);
-	brush_entry& b = brush_table[uint32_t(brush) - 1];
-	b.look.color     = e->color;
-	b.look.shininess = e->shininess;
-	b.look.texture   = e->texture;
-	b.look.layers    = e->layers;
-	b.look.blend = e->blend;
-	b.look.blend_color = e->blend_color;
-	b.look.fx    = int16_t(e->fx);
-	b.look.render = e->render;
-	b.layers[0]  = e->texture;
+	int32_t brush      = bb_create_brush(255, 255, 255);
+	brush_entry& b     = brush_table[uint32_t(brush) - 1];
+	b.look.color       = e->mesh->color;
+	b.look.shininess   = e->mesh->shininess;
+	b.look.texture     = e->mesh->texture;
+	b.look.layers      = e->mesh->layers;
+	b.look.blend       = e->mesh->blend;
+	b.look.blend_color = e->mesh->blend_color;
+	b.look.fx          = int16_t(e->mesh->fx);
+	b.look.render      = e->mesh->render;
+	b.layers[0]        = e->mesh->texture;
 	for (int k = 0; k < 7; k++) {
-		b.layers[k + 1] = e->layers[k];
+		b.layers[k + 1] = e->mesh->layers[k];
 	}
 	return brush;
 }

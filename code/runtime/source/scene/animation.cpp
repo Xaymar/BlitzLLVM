@@ -785,8 +785,8 @@ namespace bb::anim {
 					local_skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 				}
 				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
-				for (uint32_t s = 0; s < e->surfaces.size; s++) {
-					surface*   surf = e->surfaces[s];
+				for (uint32_t s = 0; s < e->mesh->surfaces.size; s++) {
+					surface*   surf = e->mesh->surfaces[s];
 					skin_data* sk   = surf->skin;
 					if (!sk) {
 						continue;
@@ -888,7 +888,7 @@ void bb_animation_update(float world_speed)
 	for (uint32_t i = 0; i < animated_entities.size; i++) {
 		int     handle = animated_entities[i];
 		entity* e      = get_entity(handle);
-		if (!e || (!e->anim && !e->md2)) {
+		if (!e || (!e->anim && !e->mesh->md2)) {
 			continue;
 		}
 		animated_entities[kept++] = handle;
@@ -948,7 +948,7 @@ void bb_animation_update(float world_speed)
 	// Models from .md2 files are moved on in the same time.
 	for (uint32_t i = 0; i < animated_entities.size; i++) {
 		entity* e = get_entity(animated_entities[i]);
-		if (e && e->md2) {
+		if (e && e->mesh->md2) {
 			md2_animate(animated_entities[i], world_speed);
 		}
 	}
@@ -1145,13 +1145,13 @@ void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t ro
 	}
 	if (weights) {
 		// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			surface const& s = *e->surfaces[i];
+		for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+			surface const& s = *e->mesh->surfaces[i];
 			for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
 				const char* name  = s.blend->shapes->targets[t].name.c_str();
 				bool        first = true;
 				for (uint32_t k = 0; first && (k < i); k++) {
-					surface const& before = *e->surfaces[k];
+					surface const& before = *e->mesh->surfaces[k];
 					first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
 				}
 				if (first) {

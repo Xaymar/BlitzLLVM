@@ -58,16 +58,16 @@ namespace bb {
 	{
 		material look = s.painted ? s.paint : material();
 		if (entity_overrides) {
-			if (e.overrides & 1) {
+			if (e.mesh->overrides & 1) {
 				look.color[0] = look.color[1] = look.color[2] = 1.0f;
 			}
-			if (e.overrides & 2) {
+			if (e.mesh->overrides & 2) {
 				look.color.w = 1.0f;
 			}
-			if (e.overrides & 4) {
+			if (e.mesh->overrides & 4) {
 				look.fx = 0;
 			}
-			if (e.overrides & 8) {
+			if (e.mesh->overrides & 8) {
 				look.shininess = 0.0f;
 			}
 		}
@@ -208,7 +208,8 @@ namespace bb::scene {
 	// How many slots the range of entity_slots has room for, and how many of them have memory (committed) to be written to.
 	static size_t slots_reserved  = 0;
 	static size_t slots_committed = 0;
-	// Slots are committed this many at a time: 576 KiB with slots of 576 bytes, a multiple of the 64 KiB that Windows reserves in.
+	// Slots are committed this many at a time: as many KiB as a slot has bytes (384 KiB with slots of 384 bytes), which for any
+	// stride of whole cache lines is a multiple of the 64 KiB that Windows reserves in.
 	constexpr size_t slots_per_commit = 1024;
 
 	static void reserve_slots()
@@ -426,17 +427,19 @@ namespace bb::scene {
 		if (e->parent) {
 			unlink_child(handle);
 		}
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			release_surface(e->surfaces[i]);
+		for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+			release_surface(e->mesh->surfaces[i]);
 		}
-		e->surfaces.release();
-		if (e->plane) {
-			if (e->plane->draw) {
-				release_surface(e->plane->draw);
+		if (e->mesh != &no_mesh) {
+			const_cast<mesh_data*>(e->mesh)->surfaces.release();
+		}
+		if (e->mesh->plane) {
+			if (e->mesh->plane->draw) {
+				release_surface(e->mesh->plane->draw);
 			}
-			delete e->plane;
+			delete e->mesh->plane;
 		}
-		delete e->level;
+		delete e->mesh->level;
 		if (e->loading) {
 			destroy_model_load(e->loading, handle);
 		}
@@ -446,15 +449,15 @@ namespace bb::scene {
 		if (e->anim) {
 			destroy_animation(e->anim);
 		}
-		if (e->md2) {
-			destroy_md2(e->md2);
+		if (e->mesh->md2) {
+			destroy_md2(e->mesh->md2);
 		}
 		if (e->pending_keys) {
 			destroy_pending_keys(e->pending_keys);
 		}
-		if (e->terrain) {
-			bb_free(e->terrain->heights);
-			delete e->terrain;
+		if (e->mesh->terrain) {
+			bb_free(e->mesh->terrain->heights);
+			delete e->mesh->terrain;
 		}
 		if (physics_bodies_exist) {
 			physics_entity_destroyed(handle);
@@ -466,6 +469,10 @@ namespace bb::scene {
 		bb_free(e->name);
 		delete e->cam;
 		delete e->light;
+		if (e->mesh != &no_mesh) {
+			delete e->mesh;
+			e->mesh = &no_mesh;
+		}
 		grid_entity_removed(handle, e->kind);
 		kind_list_remove(handle, e->kind);
 		pick_touched(handle);
@@ -528,7 +535,7 @@ namespace bb::scene {
 	{
 		entity* from = get_entity(source);
 		// The original has no copy of a camera, a light or a terrain: what it makes of them is a pivot in the same place.
-		bool    plain  = from->kind == CAMERA || from->kind == LIGHT || from->terrain;
+		bool    plain  = from->kind == CAMERA || from->kind == LIGHT || from->mesh->terrain;
 		int     handle = add_entity(plain ? PIVOT : from->kind, parent);
 		entity* to     = get_entity(handle);
 		copy_was.push(source);
@@ -547,7 +554,6 @@ namespace bb::scene {
 		copy.cam    = nullptr; // A camera is copied as a pivot.
 		copy.light  = nullptr; // So is a light.
 		copy.anim   = nullptr;
-		copy.md2    = nullptr;
 		copy.pending_keys = nullptr;
 		copy.loading      = nullptr; // The copy of a model that came from a loader thread owns no part of that.
 		copy.unresolved   = false;
@@ -555,11 +561,18 @@ namespace bb::scene {
 		if (copy_was.size == 1) {
 			copy.hidden = false; // The copy of a hidden model, which is how programs keep their templates, can be seen.
 		}
-		copy.plane = from->plane ? new plane_data{ from->plane->divisions, nullptr } : nullptr; // Its part of the ground is made again when it is drawn.
-		copy.level = from->level ? new level_data(*from->level) : nullptr;
-		copy.terrain = nullptr;
-		copy.surfaces.data = nullptr;
-		copy.surfaces.size = copy.surfaces.cap = 0;
+		// The mesh part is copied too (a pivot made of a camera, a light or a terrain has none), except what owns memory.
+		copy.mesh = &no_mesh;
+		if (!plain && (from->mesh != &no_mesh)) {
+			mesh_data* mesh = new mesh_data(*from->mesh);
+			mesh->md2       = nullptr;
+			mesh->plane     = from->mesh->plane ? new plane_data{ from->mesh->plane->divisions, nullptr } : nullptr; // Its part of the ground is made again when it is drawn.
+			mesh->level     = from->mesh->level ? new level_data(*from->mesh->level) : nullptr;
+			mesh->terrain   = nullptr;
+			mesh->surfaces.data = nullptr;
+			mesh->surfaces.size = mesh->surfaces.cap = 0;
+			copy.mesh           = mesh;
+		}
 		*to = copy;
 		link_state_changed(handle); // The copy can be hidden.
 		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
@@ -575,10 +588,10 @@ namespace bb::scene {
 			collision_entity_typed(handle);
 		}
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
-		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
-			surface* original = from->surfaces[i];
+		for (uint32_t i = 0; !plain && i < from->mesh->surfaces.size; i++) {
+			surface* original = from->mesh->surfaces[i];
 			realize_pose(*original); // Its vertices are copied as they are after the last pose.
-			if (original->skin || from->md2 || original->blend || (from->skeleton & skeleton_mesh)) {
+			if (original->skin || from->mesh->md2 || original->blend || (from->skeleton & skeleton_mesh)) {
 				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
 				// shapes its weights, so they can not be shared. Neither can those of a mesh of CreateAnimMesh, which may become skinned later.
 				surface* own = create_surface(handle);
@@ -603,7 +616,7 @@ namespace bb::scene {
 				own->weights = original->weights ? clone_weights(*original->weights) : nullptr; // Its bones are found below.
 			} else {
 				original->refs++; // Shares the geometry.
-				to->surfaces.push(original);
+				writable_mesh(*to).surfaces.push(original);
 			}
 		}
 		if (from->name) {
@@ -627,8 +640,8 @@ namespace bb::scene {
 			to->anim = clone_animation(*from->anim, copy_was, copy_now);
 		}
 		// The weights of VertexWeight name the bones of the copy, which are known now that everything below it was copied.
-		for (uint32_t i = 0; (from->skeleton & skeleton_mesh) && (i < to->surfaces.size); i++) {
-			vertex_weights* w = to->surfaces[i]->weights;
+		for (uint32_t i = 0; (from->skeleton & skeleton_mesh) && (i < to->mesh->surfaces.size); i++) {
+			vertex_weights* w = to->mesh->surfaces[i]->weights;
 			for (uint32_t v = 0; w && (v < w->vertices.size); v++) {
 				vertex_bones& bones = w->vertices[v];
 				for (uint32_t k = 0; k < bones.count; k++) {
@@ -641,10 +654,10 @@ namespace bb::scene {
 				}
 			}
 		}
-		if (from->md2) {
-			to->md2 = clone_md2(*from->md2);
+		if (from->mesh->md2) {
+			writable_mesh(*to).md2 = clone_md2(*from->mesh->md2);
 		}
-		if (to->anim || to->md2) {
+		if (to->anim || to->mesh->md2) {
 			note_animated(handle);
 		}
 		return handle;
@@ -740,6 +753,16 @@ int bb::entity_count()
 		bb::pose_link_sync(handle, *e);
 	}
 	return e;
+}
+
+const bb::mesh_data bb::no_mesh = {};
+
+bb::mesh_data& bb::writable_mesh(entity& e)
+{
+	if (e.mesh == &no_mesh) {
+		e.mesh = new mesh_data();
+	}
+	return const_cast<mesh_data&>(*e.mesh);
 }
 
 void bb::set_entity_kind(int handle, int kind)
@@ -1405,8 +1428,8 @@ BB_ENTITY_COMMAND(void, bb_turn_entity, "TurnEntity", (float pitch, float yaw, f
 
 BB_ENTITY_COMMAND(void, bb_scale_entity, "ScaleEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 {
-	if (e->terrain) {
-		e->terrain->dirty = true; // Its normals depend on the scale.
+	if (e->mesh->terrain) {
+		e->mesh->terrain->dirty = true; // Its normals depend on the scale.
 	}
 	vector3 target = { x, y, z };
 	if (global) {
@@ -1449,34 +1472,35 @@ BB_ENTITY_COMMAND(void, bb_show_entity, "ShowEntity", (), ())
 
 BB_ENTITY_COMMAND(void, bb_entity_color, "EntityColor", (float r, float g, float b), (r, g, b))
 {
-	e->color[0] = clamp255(r);
-	e->color[1] = clamp255(g);
-	e->color[2] = clamp255(b);
-	e->overrides |= 1;
+	mesh_data& mesh = writable_mesh(*e);
+	mesh.color[0] = clamp255(r);
+	mesh.color[1] = clamp255(g);
+	mesh.color[2] = clamp255(b);
+	mesh.overrides |= 1;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
 {
-	e->color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
-	e->overrides |= 2;
+	writable_mesh(*e).color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
+	writable_mesh(*e).overrides |= 2;
 }
 
 // Not in the original: a blended entity fades out over this distance (in world units, the depth between it and what is
 // behind it) where it gets close to something solid, like SpriteDepthFade does for sprites. 0 or less turns it off.
 BB_ENTITY_COMMAND(void, bb_entity_depth_fade, "EntityDepthFade", (float distance), (distance))
 {
-	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
+	writable_mesh(*e).depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_fx, "EntityFX", (int32_t fx), (fx))
 {
-	e->fx     = fx;
-	e->overrides |= 4;
+	writable_mesh(*e).fx     = fx;
+	writable_mesh(*e).overrides |= 4;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_lighting, "EntityLighting", (int32_t mode), (mode))
 {
-	e->lighting = (mode != 0) ? 1 : 0;
+	writable_mesh(*e).lighting = (mode != 0) ? 1 : 0;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_light_channel, "EntityLightChannel", (uint64_t channel), (channel))
@@ -1493,9 +1517,9 @@ BB_ENTITY_COMMAND(void, bb_entity_texture, "EntityTexture", (int32_t texture, in
 		texture |= frame << texture_frame_shift;
 	}
 	if (index == 0) {
-		e->texture = texture;
+		writable_mesh(*e).texture = texture;
 	} else if ((index > 0) && (index < 8)) {
-		e->layers[index - 1] = texture;
+		writable_mesh(*e).layers[index - 1] = texture;
 	}
 }
 
@@ -1584,7 +1608,7 @@ extern "C" bb_handle_header* bb_copy_entity_p(bb_handle_header* typed, bb_handle
 
 BB_ENTITY_COMMAND(void, bb_entity_order, "EntityOrder", (int32_t order), (order))
 {
-	e->order = order;
+	writable_mesh(*e).order = order;
 }
 
 // SetEntityStencil entity, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil test of the entity, for cameras with
@@ -1596,11 +1620,11 @@ BB_ENTITY_COMMAND(void, bb_set_entity_stencil, "SetEntityStencil", (int32_t comp
 {
 	const char* what = "SetEntityStencil";
 	if (compare == -1) {
-		e->stencil            = stencil_setting();
-		e->stencil.compare[0] = 7 | stencil_unset;
+		writable_mesh(*e).stencil            = stencil_setting();
+		writable_mesh(*e).stencil.compare[0] = 7 | stencil_unset;
 		return;
 	}
-	e->stencil = stencil_of(compare, reference, read_mask, write_mask, fail, depth_fail, pass, what);
+	writable_mesh(*e).stencil = stencil_of(compare, reference, read_mask, write_mask, fail, depth_fail, pass, what);
 }
 
 // SetEntityStencilBack entity, compare, fail, depth_fail, pass: the test and the operations for the back faces of the entity (those that
@@ -1608,8 +1632,8 @@ BB_ENTITY_COMMAND(void, bb_set_entity_stencil, "SetEntityStencil", (int32_t comp
 BB_ENTITY_COMMAND(void, bb_set_entity_stencil_back, "SetEntityStencilBack", (int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass), (compare, fail, depth_fail, pass))
 {
 	const char* what = "SetEntityStencilBack";
-	e->stencil.compare[0] &= uint8_t(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
-	set_stencil_back(e->stencil, compare, fail, depth_fail, pass, what);
+	writable_mesh(*e).stencil.compare[0] &= uint8_t(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
+	set_stencil_back(writable_mesh(*e).stencil, compare, fail, depth_fail, pass, what);
 }
 
 // SetEntityShader entity, shader: all surfaces of the entity draw with the custom shader (LoadShader), whatever their brushes say
@@ -1620,15 +1644,15 @@ BB_ENTITY_COMMAND(void, bb_set_entity_shader, "SetEntityShader", (int32_t shader
 		bb_runtime_error("SetEntityShader: the shader does not exist.");
 		return;
 	}
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.shader       = shader;
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 // GetEntityShader(entity): what SetEntityShader gave the entity, 0 for none.
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_shader, "GetEntityShader", (), ())
 {
-	return render_state_of(e->render).shader;
+	return render_state_of(e->mesh->render).shader;
 }
 
 // GetEntityStencilCompare(entity, back) and the rest: a part of the entity's stencil, from SetEntityStencil or else a brush that PaintEntity
@@ -1636,10 +1660,10 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_shader, "GetEntityShader", (), ())
 static int32_t entity_stencil_part(int32_t handle, int part, int32_t back, const char* what)
 {
 	entity const* e = need(handle, what);
-	if (!(e->stencil.compare[0] & stencil_unset)) {
-		return stencil_part(e->stencil, part, back);
+	if (!(e->mesh->stencil.compare[0] & stencil_unset)) {
+		return stencil_part(e->mesh->stencil, part, back);
 	}
-	render_state const& state = render_state_of(e->render);
+	render_state const& state = render_state_of(e->mesh->render);
 	return state.has_stencil ? stencil_part(state.stencil, part, back) : -1;
 }
 int32_t bb_get_entity_stencil_compare(int32_t handle, int32_t back) { return entity_stencil_part(handle, 0, back, "GetEntityStencilCompare"); }
@@ -1652,8 +1676,8 @@ int32_t bb_get_entity_stencil_write_mask(int32_t handle) { return entity_stencil
 
 BB_ENTITY_COMMAND(void, bb_entity_blend, "EntityBlend", (int32_t blend), (blend))
 {
-	e->blend     = (blend < 1 || blend > 3) ? 1 : blend;
-	e->blend_set = true;
+	writable_mesh(*e).blend     = (blend < 1 || blend > 3) ? 1 : blend;
+	writable_mesh(*e).blend_set = true;
 }
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha), (source, destination, op, source_alpha, destination_alpha))
@@ -1661,37 +1685,37 @@ BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, 
 	const char*   what   = "SetEntityBlend";
 	const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 	// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
-	e->blend     = custom ? custom : 1;
-	e->blend_set = custom != 0;
+	writable_mesh(*e).blend     = custom ? custom : 1;
+	writable_mesh(*e).blend_set = custom != 0;
 }
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float r, float g, float b, float a), (r, g, b, a))
 {
-	e->blend_color = blend_color_of(r, g, b, a);
-	e->overrides |= 16;
+	writable_mesh(*e).blend_color = blend_color_of(r, g, b, a);
+	writable_mesh(*e).overrides |= 16;
 }
 
 // The parts of the custom blend of an entity (SetEntityBlend), -1 without one.
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_source, "GetEntityBlendSource", (int32_t alpha), (alpha))
 {
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 12 : 0) : -1;
+	return (e->mesh->blend_set && is_custom_blend(e->mesh->blend)) ? custom_blend_part(e->mesh->blend, alpha ? 12 : 0) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_destination, "GetEntityBlendDestination", (int32_t alpha), (alpha))
 {
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 16 : 4) : -1;
+	return (e->mesh->blend_set && is_custom_blend(e->mesh->blend)) ? custom_blend_part(e->mesh->blend, alpha ? 16 : 4) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
 {
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, 8) : -1;
+	return (e->mesh->blend_set && is_custom_blend(e->mesh->blend)) ? custom_blend_part(e->mesh->blend, 8) : -1;
 }
 
 // The blend color of an entity as alpha, red, green and blue bytes from the high bits, -1 if it has none of its own (which is also
 // white with an alpha of 255, the color it starts with).
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (), ())
 {
-	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
+	return (e->mesh->overrides & 16) ? argb_of_blend_color(e->mesh->blend_color) : -1;
 }
 
 // SetEntityDepthTest entity, compare: the depth test of the entity's draws, 0 never .. 7 always (1 less: only where it is nearer than what is
@@ -1701,42 +1725,42 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (),
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_test, "SetEntityDepthTest", (int32_t compare), (compare))
 {
 	const char*  what  = "SetEntityDepthTest";
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_test, "GetEntityDepthTest", (), ())
 {
-	return render_state_of(e->render).depth_test;
+	return render_state_of(e->mesh->render).depth_test;
 }
 
 // SetEntityDepthWrite entity, mode: 1 writes depth, 0 doesn't, -1 the default (solid draws write, see-through ones don't).
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_write, "SetEntityDepthWrite", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityDepthWrite";
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_write, "GetEntityDepthWrite", (), ())
 {
-	return render_state_of(e->render).depth_write;
+	return render_state_of(e->mesh->render).depth_write;
 }
 
 // SetEntityDepthBias entity, bias#, slope#: moves the depth of the entity's pixels toward the camera by bias steps of the depth buffer plus
 // slope times how fast the depth changes across a pixel (a slope of 0 takes the bias), for coplanar decals and road markings.
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_bias, "SetEntityDepthBias", (float bias, float slope), (bias, slope))
 {
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	set_render_state_bias(state, bias, slope);
-	e->render = render_state_id(state);
+	writable_mesh(*e).render = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(float, bb_get_entity_depth_bias, "GetEntityDepthBias", (int32_t slope), (slope))
 {
-	return render_state_bias(render_state_of(e->render), slope);
+	return render_state_bias(render_state_of(e->mesh->render), slope);
 }
 
 // SetEntityCull entity, mode: 0 draws both sides, 1 culls the back faces (the default), 2 the front faces, -1 the default again
@@ -1744,14 +1768,14 @@ BB_ENTITY_COMMAND(float, bb_get_entity_depth_bias, "GetEntityDepthBias", (int32_
 BB_ENTITY_COMMAND(void, bb_set_entity_cull, "SetEntityCull", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityCull";
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.cull         = render_state_value(mode, -1, 2, what, "mode");
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_cull, "GetEntityCull", (), ())
 {
-	return render_state_of(e->render).cull;
+	return render_state_of(e->mesh->render).cull;
 }
 
 // SetEntityFill entity, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (the brush of the surface decides,
@@ -1759,14 +1783,14 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_cull, "GetEntityCull", (), ())
 BB_ENTITY_COMMAND(void, bb_set_entity_fill, "SetEntityFill", (int32_t mode), (mode))
 {
 	const char*  what  = "SetEntityFill";
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.fill         = render_state_value(mode, -1, 1, what, "mode");
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_fill, "GetEntityFill", (), ())
 {
-	return render_state_of(e->render).fill;
+	return render_state_of(e->mesh->render).fill;
 }
 
 // SetEntityLineWidth entity, width#: how wide the lines (AddLine) of the entity are drawn, in pixels on the screen, whatever the brushes of
@@ -1774,25 +1798,25 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_fill, "GetEntityFill", (), ())
 BB_ENTITY_COMMAND(void, bb_set_entity_line_width, "SetEntityLineWidth", (float width), (width))
 {
 	const char*  what  = "SetEntityLineWidth";
-	render_state state = render_state_of(e->render);
+	render_state state = render_state_of(e->mesh->render);
 	state.line_width   = render_state_line_width(width, what);
-	e->render          = render_state_id(state);
+	writable_mesh(*e).render          = render_state_id(state);
 }
 
 BB_ENTITY_COMMAND(float, bb_get_entity_line_width, "GetEntityLineWidth", (), ())
 {
-	return render_state_of(e->render).line_width;
+	return render_state_of(e->mesh->render).line_width;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_shininess, "EntityShininess", (float shininess), (shininess))
 {
-	e->shininess = shininess;
-	e->overrides |= 8;
+	writable_mesh(*e).shininess = shininess;
+	writable_mesh(*e).overrides |= 8;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_auto_fade, "EntityAutoFade", (float near_distance, float far_distance), (near_distance, far_distance))
 {
-	e->fade_near = near_distance;
-	e->fade_far  = far_distance;
+	writable_mesh(*e).fade_near = near_distance;
+	writable_mesh(*e).fade_far  = far_distance;
 }
 }

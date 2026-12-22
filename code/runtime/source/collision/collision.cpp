@@ -217,7 +217,7 @@ namespace bb::collision {
 			area.lo = area.lo - vector3{ radius, radius, radius };
 			area.hi = area.hi + vector3{ radius, radius, radius };
 			// Most objects are nowhere near, so they are skipped from the box around them before looking at triangles.
-			if (!e.terrain) {
+			if (!e.mesh->terrain) {
 				vector3 lo;
 				vector3 hi;
 				if (!mesh_bounds(e, lo.data(), hi.data())) {
@@ -243,7 +243,7 @@ namespace bb::collision {
 			// The physics library can tell which triangles are near the path: those are the ones that the box would let through as well.
 			static buffer<candidate_triangle> near_triangles;
 			realize_poses(e);
-			if (handle && !e.terrain && collision_triangles(handle, e, tform, area, near_triangles)) {
+			if (handle && !e.mesh->terrain && collision_triangles(handle, e, tform, area, near_triangles)) {
 				for (uint32_t k = 0; k < near_triangles.size; k++) {
 					triangle t = world_triangle(e, near_triangles[k].surface, near_triangles[k].index, tform);
 					box3     tb;
@@ -462,7 +462,7 @@ namespace bb::collision {
 		}
 		s.parent  = e->parent;
 		s.moves   = moves_in_update(*e);
-		s.terrain = e->terrain != nullptr;
+		s.terrain = e->mesh->terrain != nullptr;
 		if (s.moves || s.terrain) {
 			return; // Always tested, so its numbers do not matter.
 		}
@@ -565,7 +565,7 @@ namespace bb::collision {
 			bp->signatures.push(signature);
 			bp_box  was, now;
 			// Terrains are too big for a box to help, and what moves during the update is not where the tree has it.
-			if (!e || ((method == 2) && e->terrain) || moves_in_update(*e)) {
+			if (!e || ((method == 2) && e->mesh->terrain) || moves_in_update(*e)) {
 				bp->always.push(int(k));
 				continue;
 			}
@@ -739,7 +739,7 @@ namespace bb::collision {
 		}
 		s.parent  = e->parent;
 		s.hidden  = e->hidden;
-		s.terrain = e->terrain != nullptr;
+		s.terrain = e->mesh->terrain != nullptr;
 		memcpy(s.state, e->position.data(), sizeof(s.state));
 		s.radius = e->radius;
 		s.has_box = e->has_box;
@@ -867,7 +867,7 @@ namespace bb::collision {
 		if (!e || (e->pick_mode == 0)) {
 			return pick_slot_none;
 		}
-		if (sig.deep || (e->pick_mode == 2 && e->terrain)) {
+		if (sig.deep || (e->pick_mode == 2 && e->mesh->terrain)) {
 			return pick_slot_always;
 		}
 		matrix4x4 m = world_matrix(handle);
@@ -1572,10 +1572,10 @@ BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t in
 {
 	contact const& c   = contact_at(handle, index);
 	entity*        hit = (c.surface > 0) ? get_entity(c.entity) : nullptr;
-	if (!hit || (uint32_t(c.surface) > hit->surfaces.size)) {
+	if (!hit || (uint32_t(c.surface) > hit->mesh->surfaces.size)) {
 		return 0;
 	}
-	return bb::scene::surface_handle(hit->surfaces[uint32_t(c.surface) - 1]);
+	return bb::scene::surface_handle(hit->mesh->surfaces[uint32_t(c.surface) - 1]);
 }
 BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) { return contact_at(handle, index).triangle; }
 

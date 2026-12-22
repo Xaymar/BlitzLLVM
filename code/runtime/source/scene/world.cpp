@@ -96,7 +96,7 @@ static const char* class_of(entity const& e)
 	} else if (e.kind == CAMERA) {
 		return "Camera";
 	} else if (e.kind == MESH) {
-		return e.terrain ? "Terrain" : (e.sprite_mode ? "Sprite" : "Mesh");
+		return e.mesh->terrain ? "Terrain" : (e.mesh->sprite_mode ? "Sprite" : "Mesh");
 	}
 	return "Pivot";
 }

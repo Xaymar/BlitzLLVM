@@ -161,7 +161,7 @@ namespace bb::gfx {
 	// nothing on. The faces of a level keep their own textures and lightmap.
 	inline int layer_texture(bb::entity const& e, bb::material const* paint, int layer)
 	{
-		int own     = (layer == 0) ? e.texture : e.layers[layer - 1];
+		int own     = (layer == 0) ? e.mesh->texture : e.mesh->layers[layer - 1];
 		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[layer - 1]) : 0;
 		if (e.cls && !strcmp(e.cls, "BSP")) {
 			return painted ? painted : own;
@@ -174,8 +174,8 @@ namespace bb::gfx {
 	// surface (from the model or PaintSurface) is, if it has one.
 	inline int surface_blend(bb::entity const& e, bb::material const* paint)
 	{
-		if (e.blend_set || !paint || !paint->blend) {
-			return e.blend;
+		if (e.mesh->blend_set || !paint || !paint->blend) {
+			return e.mesh->blend;
 		}
 		return paint->blend;
 	}
@@ -184,8 +184,8 @@ namespace bb::gfx {
 	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
 	inline uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
 	{
-		if ((e.overrides & 16) || !paint) {
-			return e.blend_color;
+		if ((e.mesh->overrides & 16) || !paint) {
+			return e.mesh->blend_color;
 		}
 		return paint->blend_color;
 	}
@@ -202,7 +202,7 @@ namespace bb::gfx {
 		// The original looks at the textures of a brush by how many there are: without BrushBlend or EntityBlend of 1 only a lone
 		// texture makes the surface see-through, with it any of them does. So four layers of textures with alpha that were made
 		// for a sprite (bumpyfun) are drawn solid and not blended with what is behind them.
-		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.blend_set;
+		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.mesh->blend_set;
 		int  top_layer      = texture_handle ? 0 : -1;
 		bool any_alpha      = see_through;
 		for (int layer = 1; layer < 8; layer++) {
@@ -216,7 +216,7 @@ namespace bb::gfx {
 		if (top_layer > 0) {
 			see_through = explicit_alpha ? any_alpha : false;
 		}
-		bool vertex_alpha = ((e.fx | look.fx) & 32) != 0;
+		bool vertex_alpha = ((e.mesh->fx | look.fx) & 32) != 0;
 		return (alpha * look.color.w < 0.999f) || (blend != 1) || see_through || vertex_alpha;
 	}
 

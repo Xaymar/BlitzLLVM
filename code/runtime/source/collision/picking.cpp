@@ -183,10 +183,10 @@ float   bb_picked_time(void) { return last_pick.time; }
 int32_t bb_picked_surface(void)
 {
 	entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
-	if (!e || (uint32_t(last_pick.surface) > e->surfaces.size)) {
+	if (!e || (uint32_t(last_pick.surface) > e->mesh->surfaces.size)) {
 		return 0;
 	}
-	return bb::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
+	return bb::scene::surface_handle(e->mesh->surfaces[uint32_t(last_pick.surface) - 1]);
 }
 int32_t bb_picked_triangle(void) { return last_pick.triangle; }
 

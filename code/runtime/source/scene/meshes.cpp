@@ -41,7 +41,7 @@ namespace bb::scene {
 	{
 		entity* mesh = need_kind(mesh_handle, MESH, "CreateSurface");
 		surface* s   = new surface();
-		mesh->surfaces.push(s);
+		writable_mesh(*mesh).surfaces.push(s);
 		cull_record_of(mesh_handle).epoch = 0; // The box around the mesh is a different one now.
 
 		for (uint32_t i = 0; i < surface_table.size; i++) {
@@ -306,8 +306,8 @@ namespace bb::scene {
 	{
 		entity* e = need_kind(mesh, MESH, what);
 		realize_poses(*e);
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			surface* s = e->surfaces[i];
+		for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+			surface* s = e->mesh->surfaces[i];
 			apply(s->vertices.data, s->vertices.size, arg);
 			s->dirty = true;
 			bb::surface_vertices_changed(*s);
@@ -469,8 +469,8 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 	lo[0] = lo[1] = lo[2] = 1e30f;
 	hi[0] = hi[1] = hi[2] = -1e30f;
 	bool any = false;
-	for (uint32_t i = 0; i < e.surfaces.size; i++) {
-		surface& s = *e.surfaces[i];
+	for (uint32_t i = 0; i < e.mesh->surfaces.size; i++) {
+		surface& s = *e.mesh->surfaces[i];
 		if (s.vertices.size == 0) {
 			continue;
 		}
@@ -651,8 +651,8 @@ BB_ENTITY_COMMAND_KIND(void, bb_update_normals, "UpdateNormals", MESH, (), ())
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		update_normals(e->surfaces[i]);
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		update_normals(e->mesh->surfaces[i]);
 	}
 }
 
@@ -660,8 +660,8 @@ BB_ENTITY_COMMAND_KIND(void, bb_flip_mesh, "FlipMesh", MESH, (), ())
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface* s = e->mesh->surfaces[i];
 		for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
 			uint32_t tmp       = s->indices[t + 1];
 			s->indices[t + 1]  = s->indices[t + 2];
@@ -692,8 +692,8 @@ BB_ENTITY_COMMAND_KIND(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, f
 	const int32_t mesh = handle;
 	realize_poses(*e);
 	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface* s = e->mesh->surfaces[i];
 		kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
 		s->dirty = true;
 		bb::surface_changed(*s);
@@ -706,17 +706,17 @@ BB_ENTITY_COMMAND_KIND(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, f
 BB_ENTITY_COMMAND_KIND(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ())
 {
 	const int32_t mesh = handle;
-	return int32_t(e->surfaces.size);
+	return int32_t(e->mesh->surfaces.size);
 }
 
 // Surfaces are counted from 1 here, as they are in Blitz.
 BB_ENTITY_COMMAND_KIND(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index))
 {
 	const int32_t mesh = handle;
-	if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
+	if ((index < 1) || (uint32_t(index) > e->mesh->surfaces.size)) {
 		bb_runtime_error("GetSurface: the mesh does not have that surface.");
 	}
-	return surface_handle(e->surfaces[uint32_t(index) - 1]);
+	return surface_handle(e->mesh->surfaces[uint32_t(index) - 1]);
 }
 
 int32_t bb_count_vertices(int32_t surface)
@@ -805,14 +805,14 @@ static void add_surfaces(int32_t destination, entity const& source, const char* 
 	entity* to = get_entity(destination);
 	realize_poses(source);
 	realize_poses(*to);
-	for (uint32_t i = 0; i < source.surfaces.size; i++) {
-		surface const& from = *source.surfaces[i];
+	for (uint32_t i = 0; i < source.mesh->surfaces.size; i++) {
+		surface const& from = *source.mesh->surfaces[i];
 		surface*       into = nullptr;
-		for (uint32_t k = 0; k < to->surfaces.size && !into; k++) {
+		for (uint32_t k = 0; k < to->mesh->surfaces.size && !into; k++) {
 			// Lines and triangles stay on surfaces of their own.
-			surface const& other = *to->surfaces[k];
+			surface const& other = *to->mesh->surfaces[k];
 			if (same_paint(other, from) && (!other.indices.size || !from.indices.size || (other.lines == from.lines))) {
-				into = to->surfaces[k];
+				into = to->mesh->surfaces[k];
 			}
 		}
 		if (!into) {
@@ -894,8 +894,8 @@ BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, fl
 			scale[0] = scale[1] = scale[2];
 		}
 	}
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface* s = e->mesh->surfaces[i];
 		kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
 		s->dirty       = true;
 		bb::surface_vertices_changed(*s);
@@ -906,9 +906,10 @@ BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, fl
 BB_ENTITY_COMMAND_KIND(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
 {
 	const int32_t mesh = handle;
-	e->has_cull_box = true;
-	e->cull_box[0]  = { x, y, z };
-	e->cull_box[1]  = { width, height, depth };
+	mesh_data& part    = writable_mesh(*e);
+	part.has_cull_box  = true;
+	part.cull_box[0]   = { x, y, z };
+	part.cull_box[1]   = { width, height, depth };
 }
 
 void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles)
@@ -957,8 +958,8 @@ BB_ENTITY_COMMAND_KIND(void, bb_light_mesh, "LightMesh", MESH, (float r, float g
 	const int32_t mesh = handle;
 	realize_poses(*e);
 	vector3 light = { r / 255.0f, g / 255.0f, b / 255.0f };
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
+	for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+		surface* s = e->mesh->surfaces[i];
 		for (uint32_t v = 0; v < s->vertices.size; v++) {
 			vertex3d& vert = s->vertices[v];
 			float     amount = 1;

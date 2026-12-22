@@ -100,7 +100,7 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 			enabled = lib != nullptr;
 		}
 	}
-	if (!enabled || (e.surfaces.size == 0) || area.empty) {
+	if (!enabled || (e.mesh->surfaces.size == 0) || area.empty) {
 		return false;
 	}
 	while (caches.size < uint32_t(handle)) {

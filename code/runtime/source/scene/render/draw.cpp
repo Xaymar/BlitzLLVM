@@ -51,9 +51,9 @@ namespace bb::gfx {
 		if (!current_stencil) {
 			return st;
 		}
-		bb::stencil_setting const* from = &e.stencil;
-		if (e.stencil.compare[0] & bb::stencil_unset) {
-			bb::render_state const& mine  = bb::render_state_of(e.render);
+		bb::stencil_setting const* from = &e.mesh->stencil;
+		if (e.mesh->stencil.compare[0] & bb::stencil_unset) {
+			bb::render_state const& mine  = bb::render_state_of(e.mesh->render);
 			bb::render_state const& brush = bb::render_state_of(brush_render);
 			from = mine.has_stencil ? &mine.stencil : (brush.has_stencil ? &brush.stencil : nullptr);
 			if (!from) {
@@ -106,7 +106,7 @@ namespace bb::gfx {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
 		vector3 lo, hi;
-		if (e.plane || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (e.mesh->plane || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
 		vector3 c[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
@@ -153,19 +153,19 @@ namespace bb::gfx {
 	// and cut off where it is above the horizon. Returns nothing if the camera is below the plane.
 	static bb::surface* build_plane(bb::entity& e, matrix4x4 const& model)
 	{
-		if (!e.plane->draw) {
-			e.plane->draw = new bb::surface();
+		if (!e.mesh->plane->draw) {
+			e.mesh->plane->draw = new bb::surface();
 		}
-		bb::surface& s = *e.plane->draw;
+		bb::surface& s = *e.mesh->plane->draw;
 		s.vertices.clear();
 		s.indices.clear();
 		s.dirty       = true;
 		s.bound_valid = false;
-		if (!e.surfaces.size) {
+		if (!e.mesh->surfaces.size) {
 			return nullptr;
 		}
-		s.painted = e.surfaces[0]->painted;
-		s.paint   = e.surfaces[0]->paint;
+		s.painted = e.mesh->surfaces[0]->painted;
+		s.paint   = e.mesh->surfaces[0]->paint;
 
 		matrix4x4 inverse = affine_inverse(model);
 		auto to_local = [&](float x, float y, float z, vector3& out) {
@@ -189,7 +189,7 @@ namespace bb::gfx {
 		to_local(-half_w, -half_h, far_z, corner[3]);
 
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
-		const int divs  = e.plane->divisions;
+		const int divs  = e.mesh->plane->divisions;
 		auto      point = [&](int x, int y, vector3& out) {
 			float t = float(x) / float(divs), u = float(y) / float(divs);
 			for (int k = 0; k < 3; k++) {
@@ -283,17 +283,17 @@ namespace bb::gfx {
 			return;
 		}
 		matrix4x4 m = bb::world_matrix(item.handle);
-		bool fullbright = (e->fx & 1) != 0;
-		bool two_sided  = (e->fx & 16) != 0;
+		bool fullbright = (e->mesh->fx & 1) != 0;
+		bool two_sided  = (e->mesh->fx & 16) != 0;
 
 		float sprite_pixels = 0.0f;
-		if (e->sprite_mode) {
+		if (e->mesh->sprite_mode) {
 			// Sprites are a square of 2 by 2 that is turned by what the mode says, rolled and then scaled.
 			vector3 cm[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
 			vector3 em[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 			vector3 t[3];
 			memcpy(t, em, sizeof(t));
-			if (e->sprite_mode == 1) {
+			if (e->mesh->sprite_mode == 1) {
 				// Faces the camera from any side.
 				memcpy(t, cm, sizeof(t));
 				if (current_reflected) {
@@ -303,7 +303,7 @@ namespace bb::gfx {
 						t[0][k] = -t[0][k];
 					}
 				}
-			} else if (e->sprite_mode == 3) {
+			} else if (e->mesh->sprite_mode == 3) {
 				// Faces the camera, but stays up like the entity says.
 				t[2] = cm[2];
 				normalize3(t[2]);
@@ -313,7 +313,7 @@ namespace bb::gfx {
 				t[1][0] = t[2][1] * t[0][2] - t[2][2] * t[0][1];
 				t[1][1] = t[2][2] * t[0][0] - t[2][0] * t[0][2];
 				t[1][2] = t[2][0] * t[0][1] - t[2][1] * t[0][0];
-			} else if (e->sprite_mode == 4) {
+			} else if (e->mesh->sprite_mode == 4) {
 				// Turns around the way the camera looks, but not further than that.
 				float yaw_x = cm[2][0], yaw_z = cm[2][2];
 				float len   = sqrtf(yaw_x * yaw_x + yaw_z * yaw_z);
@@ -332,7 +332,7 @@ namespace bb::gfx {
 					}
 				}
 			}
-			float angle = e->sprite_angle * 3.14159265358979f / 180.0f, ca = cosf(angle), sa = sinf(angle);
+			float angle = e->mesh->sprite_angle * 3.14159265358979f / 180.0f, ca = cosf(angle), sa = sinf(angle);
 			vector3 position = { m[12], m[13], m[14] };
 			{
 				// How many pixels the square covers: the lengths of its sides in the world, as big as they look from the depth it is at.
@@ -342,16 +342,16 @@ namespace bb::gfx {
 					float length     = sqrtf(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
 					depth            = length > 0 ? ((position[0] - current_camera[12]) * forward[0] + (position[1] - current_camera[13]) * forward[1] + (position[2] - current_camera[14]) * forward[2]) / length : 0.0f;
 				}
-				float width  = 2.0f * e->sprite_scale[0], height = 2.0f * e->sprite_scale[1];
+				float width  = 2.0f * e->mesh->sprite_scale[0], height = 2.0f * e->mesh->sprite_scale[1];
 				float per_unit = depth > 0 ? current_pixels[0] / depth : 0.0f;
 				sprite_pixels = fabsf(width * height) * per_unit * per_unit;
 			}
 			for (int axis = 0; axis < 3; axis++) {
-				m[0 + axis]  = (t[0][axis] * ca + t[1][axis] * sa) * e->sprite_scale[0];
-				m[4 + axis]  = (t[1][axis] * ca - t[0][axis] * sa) * e->sprite_scale[1];
+				m[0 + axis]  = (t[0][axis] * ca + t[1][axis] * sa) * e->mesh->sprite_scale[0];
+				m[4 + axis]  = (t[1][axis] * ca - t[0][axis] * sa) * e->mesh->sprite_scale[1];
 				m[8 + axis]  = t[2][axis];
 				// Held somewhere else than in the middle, it hangs from there.
-				m[12 + axis] = position[axis] - e->sprite_handle[0] * m[0 + axis] - e->sprite_handle[1] * m[4 + axis];
+				m[12 + axis] = position[axis] - e->mesh->sprite_handle[0] * m[0 + axis] - e->mesh->sprite_handle[1] * m[4 + axis];
 			}
 			if (mesh_outside_view(*e, m, current_origin, current_planes)) {
 				return;
@@ -379,7 +379,7 @@ namespace bb::gfx {
 			vector3 lo, hi, center = {}; float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
-			bool  have_sphere = (current_light_count > draw_lights) && !fullbright && !e->plane && !e->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+			bool  have_sphere = (current_light_count > draw_lights) && !fullbright && !e->mesh->plane && !e->mesh->terrain && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				vector3 world;
@@ -421,10 +421,10 @@ namespace bb::gfx {
 			}
 		}
 
-		bb::surface** surfaces = e->surfaces.data;
-		uint32_t      count    = e->surfaces.size;
+		bb::surface** surfaces = e->mesh->surfaces.data;
+		uint32_t      count    = e->mesh->surfaces.size;
 		bb::surface*  plane[1];
-		if (e->plane) {
+		if (e->mesh->plane) {
 			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
 				return;
@@ -443,7 +443,7 @@ namespace bb::gfx {
 			// to the view on the CPU (see clip_surface below).
 			posed_draw   posed;
 			surface_gpu* gpu      = nullptr;
-			const bool   may_pose = !e->sprite_mode && !e->plane && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
+			const bool   may_pose = !e->mesh->sprite_mode && !e->mesh->plane && (surface.skin || (e->mesh->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
 			const bool   on_gpu   = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);
@@ -503,11 +503,11 @@ namespace bb::gfx {
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];
 			push.material[3] = item.alpha * paint.color.w;
-			int fx = e->fx | paint.fx;
+			int fx = e->mesh->fx | paint.fx;
 			push.params[0]   = (fullbright || (fx & 1)) ? 1.0f : 0.0f;
 			push.params[1]   = (fx & 2) ? 1.0f : 0.0f; // Vertex colors instead of the color of the entity.
 			push.params[2]   = (fx & (2 | 32)) ? 1.0f : 0.0f; // Alpha of the vertices: it counts whenever the surface is blended and has vertex colors, or when 32 forces it.
-			push.params[3]   = e->shininess + paint.shininess;
+			push.params[3]   = e->mesh->shininess + paint.shininess;
 			texture_entry* texture = texture_of(texture_handle);
 			texture_uv(texture, texture_handle, push.uv.data());
 			push.soft[1] = texture_layer(texture, texture_handle);
@@ -524,7 +524,7 @@ namespace bb::gfx {
 			push.mask[2] = (fx & 4) ? 1.0f : 0.0f; // Flat shading.
 			push.extra[0] = (texture && (texture->flags & 0x10000)) ? 1.0f : 0.0f;
 			texture_rotation(texture, push.extra.data());
-			push.extra[3] = (e->lighting < 0 ? entity_lighting_default() : e->lighting) ? 1.0f : 0.0f; // EntityLighting.
+			push.extra[3] = (e->mesh->lighting < 0 ? entity_lighting_default() : e->mesh->lighting) ? 1.0f : 0.0f; // EntityLighting.
 			texture_texgen(texture, push.texgen.data());
 			// Masking is the alpha of the texture alone, as in the original: a file that is loaded loses its black then, while black that the
 			// program draws (Color, Cls, Rect, ...) is solid, as drawing makes pixels solid.
@@ -549,11 +549,11 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			if (!bb_compatibility() && !user_shader && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && !user_shader && e->mesh->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
-					layered = layered || paint.layers[layer] || e->layers[layer];
+					layered = layered || paint.layers[layer] || e->mesh->layers[layer];
 				}
 				if (!layered) {
 					if (bb::surface* hull = sprite_hull_surface(texture->hull)) {
@@ -565,12 +565,12 @@ namespace bb::gfx {
 			}
 
 			// Only alpha and add blending look at the alpha, which is what the depth fade changes.
-			push.soft[0] = (surface_blended && (blend != 2) && depth_test) ? e->depth_fade : 0.0f;
+			push.soft[0] = (surface_blended && (blend != 2) && depth_test) ? e->mesh->depth_fade : 0.0f;
 			push.soft[2] = blended_rank;
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && !e->sprite_mode && !e->plane && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
+			if (current_clip_ok && !e->mesh->sprite_mode && !e->mesh->plane && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
 				if (bb::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;
@@ -644,15 +644,15 @@ namespace bb::gfx {
 			// pipeline it would have; the fill and WireFrame have nothing to change on it.
 			const bool lines = surface.lines;
 			bool       wire  = g.wireframe && !lines;
-			if ((e->render || paint.render) && !wire && !lines) {
-				const int fill = (bb::render_state_of(e->render).fill >= 0) ? bb::render_state_of(e->render).fill : bb::render_state_of(paint.render).fill;
+			if ((e->mesh->render || paint.render) && !wire && !lines) {
+				const int fill = (bb::render_state_of(e->mesh->render).fill >= 0) ? bb::render_state_of(e->mesh->render).fill : bb::render_state_of(paint.render).fill;
 				wire           = (fill == 1);
 			}
 			record.pipeline     = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
 			if (lines) {
 				// SetEntityLineWidth / SetBrushLineWidth above 1 (the entity wins) draws the lines as quads of that many pixels (wide_shape). A
 				// surface whose vertices the GPU poses (bones) has no quads of its pose, so it keeps lines of one pixel.
-				const float mine   = bb::render_state_of(e->render).line_width;
+				const float mine   = bb::render_state_of(e->mesh->render).line_width;
 				const float width  = (mine > 0.0f) ? mine : bb::render_state_of(paint.render).line_width;
 				surface_gpu::wide_lines* wide = ((width > 1.0f) && !on_gpu && (shape == gpu)) ? wide_shape(surface, gpu) : nullptr;
 				if (wide) {
@@ -670,7 +670,7 @@ namespace bb::gfx {
 			record.triangles    = !lines;
 			record.blend_color  = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
 			record.uses_color   = custom && bb::custom_blend_uses_color(blend);
-			record.cull          = (lines || two_sided || ((e->fx | paint.fx) & 16)) ? 0 : 1;
+			record.cull          = (lines || two_sided || ((e->mesh->fx | paint.fx) & 16)) ? 0 : 1;
 			record.depth_test    = depth_test;
 			record.depth_write   = !surface_blended && depth_test && current_depth_write;
 			record.depth_compare = backend_compare(current_depth_test);
@@ -678,9 +678,9 @@ namespace bb::gfx {
 			record.slope         = 0.0f;
 			// SetEntityDepthTest and the rest: the entity wins over the brush of the surface, which wins over the camera and the defaults above.
 			// A render state that only sets a custom shader changes nothing here.
-			const bool render_state = (e->render && bb::render_state_of(e->render).sets_depth()) || (paint.render && bb::render_state_of(paint.render).sets_depth());
+			const bool render_state = (e->mesh->render && bb::render_state_of(e->mesh->render).sets_depth()) || (paint.render && bb::render_state_of(paint.render).sets_depth());
 			if (render_state) {
-				bb::render_state const& mine  = bb::render_state_of(e->render);
+				bb::render_state const& mine  = bb::render_state_of(e->mesh->render);
 				bb::render_state const& brush = bb::render_state_of(paint.render);
 				const int test  = (mine.depth_test >= 0) ? mine.depth_test : brush.depth_test;
 				const int write = (mine.depth_write >= 0) ? mine.depth_write : brush.depth_write;
@@ -724,12 +724,12 @@ namespace bb::gfx {
 
 			// The color of a level, BSPLightmapColor, multiplies what has been drawn so far, whether that came from a
 			// lightmap, a texture or the colors of the vertices.
-			if (e->level && !surface_blended && (e->level->tint[0] < 1 || e->level->tint[1] < 1 || e->level->tint[2] < 1)) {
+			if (e->mesh->level && !surface_blended && (e->mesh->level->tint[0] < 1 || e->mesh->level->tint[1] < 1 || e->mesh->level->tint[2] < 1)) {
 				draw_record tint      = record;
 				entity_push tint_push = pushes[record.push_index];
-				tint_push.material[0] = e->level->tint[0];
-				tint_push.material[1] = e->level->tint[1];
-				tint_push.material[2] = e->level->tint[2];
+				tint_push.material[0] = e->mesh->level->tint[0];
+				tint_push.material[1] = e->mesh->level->tint[1];
+				tint_push.material[2] = e->mesh->level->tint[2];
 				tint_push.material[3] = 1;
 				tint_push.params[0]   = 1; // Not lit again.
 				tint_push.params[1]   = 0; // The color, not the colors of the vertices.
@@ -755,12 +755,12 @@ namespace bb::gfx {
 
 			// The ambient light of a level, BSPAmbientLight, is light like the lightmap is, so it is added to what the
 			// texture of the face gets: the texture drawn again in the color of the ambient light, added on.
-			if (e->level && !surface_blended && (e->level->ambient[0] > 0 || e->level->ambient[1] > 0 || e->level->ambient[2] > 0)) {
+			if (e->mesh->level && !surface_blended && (e->mesh->level->ambient[0] > 0 || e->mesh->level->ambient[1] > 0 || e->mesh->level->ambient[2] > 0)) {
 				draw_record ambient      = record;
 				entity_push ambient_push = pushes[record.push_index];
-				ambient_push.material[0] = e->level->ambient[0];
-				ambient_push.material[1] = e->level->ambient[1];
-				ambient_push.material[2] = e->level->ambient[2];
+				ambient_push.material[0] = e->mesh->level->ambient[0];
+				ambient_push.material[1] = e->mesh->level->ambient[1];
+				ambient_push.material[2] = e->mesh->level->ambient[2];
 				ambient_push.material[3] = 1;
 				ambient_push.params[0]   = 1; // Not lit again.
 				ambient_push.params[1]   = 0; // The color, not the colors of the vertices.

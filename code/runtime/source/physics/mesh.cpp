@@ -14,15 +14,15 @@
 namespace bb::collision {
 bool physics_mesh_usable(entity const& e, uint32_t min_triangles)
 {
-	if (e.terrain || !e.surfaces.size) {
+	if (e.mesh->terrain || !e.mesh->surfaces.size) {
 		return false;
 	}
 	uint32_t triangles = 0;
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		if (e.surfaces[s]->skin) {
+	for (uint32_t s = 0; s < e.mesh->surfaces.size; s++) {
+		if (e.mesh->surfaces[s]->skin) {
 			return false; // The bones move its vertices.
 		}
-		triangles += e.surfaces[s]->lines ? 0 : e.surfaces[s]->indices.size / 3; // Lines are no shape.
+		triangles += e.mesh->surfaces[s]->lines ? 0 : e.mesh->surfaces[s]->indices.size / 3; // Lines are no shape.
 	}
 	return triangles >= min_triangles;
 }
@@ -31,9 +31,9 @@ uint64_t physics_mesh_geometry(entity const& e)
 {
 	uint64_t h = 1469598103934665603ull;
 	auto     mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
-	mix(e.surfaces.size);
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		surface const& surf = *e.surfaces[s];
+	mix(e.mesh->surfaces.size);
+	for (uint32_t s = 0; s < e.mesh->surfaces.size; s++) {
+		surface const& surf = *e.mesh->surfaces[s];
 		mix(reinterpret_cast<uintptr_t>(&surf));
 		mix(bb::geometry_version(surf));
 		mix(surf.vertices.size);
@@ -48,8 +48,8 @@ bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int
 	std::vector<uint32_t> indices;
 	first_triangle.clear();
 	uint32_t base = 0;
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		surface const& surf = *e.surfaces[s];
+	for (uint32_t s = 0; s < e.mesh->surfaces.size; s++) {
+		surface const& surf = *e.mesh->surfaces[s];
 		first_triangle.push(int(indices.size() / 3));
 		for (uint32_t v = 0; v < surf.vertices.size; v++) {
 			positions.push_back(surf.vertices[v].x);

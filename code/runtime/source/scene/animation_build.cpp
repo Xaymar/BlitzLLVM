@@ -58,8 +58,8 @@ namespace bb::scene::animation_build {
 			}
 		}
 		entity* e = get_entity(mesh);
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			surface* s = e->surfaces[i];
+		for (uint32_t i = 0; i < e->mesh->surfaces.size; i++) {
+			surface* s = e->mesh->surfaces[i];
 			realize_pose(*s); // The rest pose is where the vertices are now, which is the last pose if they were posed.
 			if (s->skin) {
 				destroy_skin(s->skin);
@@ -188,8 +188,8 @@ void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight
 	int     mesh  = anim_mesh_of(bone);
 	entity* m     = mesh ? get_entity(mesh) : nullptr;
 	bool    found = false;
-	for (uint32_t i = 0; m && (i < m->surfaces.size) && !found; i++) {
-		found = m->surfaces[i] == s;
+	for (uint32_t i = 0; m && (i < m->mesh->surfaces.size) && !found; i++) {
+		found = m->mesh->surfaces[i] == s;
 	}
 	if (!found) {
 		anim::fail("VertexWeight: the surface is not one of the mesh of CreateAnimMesh that the bone belongs to.");

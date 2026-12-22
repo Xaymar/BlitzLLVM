@@ -40,27 +40,27 @@ int32_t bb_create_sprite(int32_t parent)
 		s->vertices[i].set_normal(0, 0, 0);
 	}
 	entity* e      = get_entity(mesh);
-	e->sprite_mode = 1;
-	e->fx          = 1; // Fullbright, which EntityFX can take away again.
+	writable_mesh(*e).sprite_mode = 1;
+	writable_mesh(*e).fx          = 1; // Fullbright, which EntityFX can take away again.
 	return mesh;
 }
 
 BB_ENTITY_COMMAND_KIND(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
 {
-	e->sprite_scale[0] = x;
-	e->sprite_scale[1] = y;
+	writable_mesh(*e).sprite_scale[0] = x;
+	writable_mesh(*e).sprite_scale[1] = y;
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 
 BB_ENTITY_COMMAND_KIND(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
 {
-	e->sprite_angle = angle;
+	writable_mesh(*e).sprite_angle = angle;
 }
 
 BB_ENTITY_COMMAND_KIND(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
 {
-	if (e->sprite_mode) {
-		e->sprite_mode = (mode < 1 || mode > 4) ? 2 : mode; // Any other number turns it neither way, which is fixed.
+	if (e->mesh->sprite_mode) {
+		writable_mesh(*e).sprite_mode = (mode < 1 || mode > 4) ? 2 : mode; // Any other number turns it neither way, which is fixed.
 	}
 }
 
@@ -68,10 +68,10 @@ BB_ENTITY_COMMAND_KIND(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32
 // behind it) where it gets close to something solid, which is what soft particles are. 0 or less turns it off.
 BB_ENTITY_COMMAND_KIND(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance))
 {
-	if (!e->sprite_mode) {
+	if (!e->mesh->sprite_mode) {
 		bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
 	}
-	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
+	writable_mesh(*e).depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 }
 
 // A plane that has no end in Blitz. The renderer makes the part of it that the camera can see out of squares, as many
@@ -89,19 +89,19 @@ int32_t bb_create_plane(int32_t divisions, int32_t parent)
 	add_oriented_triangle(s, 0, 2, 3);
 	entity* e     = get_entity(mesh);
 	e->cls        = "Plane";
-	e->plane      = new plane_data();
-	e->plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
+	writable_mesh(*e).plane      = new plane_data();
+	e->mesh->plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
 	return mesh;
 }
 
 // Where a sprite is held, in half the size of it: the middle is 0, 0. It turns and scales around there.
 BB_ENTITY_COMMAND_KIND(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y))
 {
-	if (!e->sprite_mode) {
+	if (!e->mesh->sprite_mode) {
 		bb_runtime_error("HandleSprite: the entity is not a sprite.");
 	}
-	e->sprite_handle[0] = x;
-	e->sprite_handle[1] = y;
+	writable_mesh(*e).sprite_handle[0] = x;
+	writable_mesh(*e).sprite_handle[1] = y;
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 

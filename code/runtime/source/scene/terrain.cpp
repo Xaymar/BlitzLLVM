@@ -27,7 +27,7 @@ namespace bb::scene {
 	static entity* need_terrain(int32_t handle, const char* what)
 	{
 		entity* e = need_kind(handle, MESH, what);
-		if (!e->terrain) {
+		if (!e->mesh->terrain) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: this is not a terrain.", what);
 			bb_runtime_error(message);
@@ -41,13 +41,13 @@ namespace bb::scene {
 	// collisions did not match either; the wiki page of TerrainY says by how much.
 	static float terrain_local_height(entity const& e, float x, float z)
 	{
-		int n = e.terrain->size;
+		int n = e.mesh->terrain->size;
 		x     = x < 0 ? 0 : (x > float(n) ? float(n) : x);
 		z     = z < 0 ? 0 : (z > float(n) ? float(n) : z);
 		int   x0 = int(x), z0 = int(z);
 		int   x1 = x0 < n ? x0 + 1 : x0, z1 = z0 < n ? z0 + 1 : z0;
 		float fx = x - float(x0), fz = z - float(z0);
-		const float* h = e.terrain->heights;
+		const float* h = e.mesh->terrain->heights;
 		float top    = h[z0 * (n + 1) + x0] * (1 - fx) + h[z0 * (n + 1) + x1] * fx;
 		float bottom = h[z1 * (n + 1) + x0] * (1 - fx) + h[z1 * (n + 1) + x1] * fx;
 		return top * (1 - fz) + bottom * fz;
@@ -68,13 +68,13 @@ namespace bb::scene {
 
 void bb::update_terrain(entity& e)
 {
-	if (!e.terrain || !e.terrain->dirty || (e.surfaces.size == 0)) {
+	if (!e.mesh->terrain || !e.mesh->terrain->dirty || (e.mesh->surfaces.size == 0)) {
 		return;
 	}
-	terrain_data& t = *e.terrain;
-	surface*      s = e.surfaces[0];
+	terrain_data& t = *e.mesh->terrain;
+	surface*      s = e.mesh->surfaces[0];
 	int           n = t.size;
-	e.terrain->dirty = false;
+	e.mesh->terrain->dirty = false;
 
 	// One vertex for each height. The triangles stay the same, and are made only once.
 	bool first = (s->vertices.size == 0);
@@ -130,9 +130,9 @@ int32_t bb_create_terrain(int32_t size, int32_t parent)
 	}
 	int     mesh = new_mesh(parent);
 	entity* e    = get_entity(mesh);
-	e->terrain   = new terrain_data();
-	e->terrain->size    = size;
-	e->terrain->heights = static_cast<float*>(bb_calloc(size_t(size + 1) * size_t(size + 1), sizeof(float)));
+	writable_mesh(*e).terrain   = new terrain_data();
+	e->mesh->terrain->size    = size;
+	e->mesh->terrain->heights = static_cast<float*>(bb_calloc(size_t(size + 1) * size_t(size + 1), sizeof(float)));
 	new_surface(mesh);
 	return mesh;
 }
@@ -141,33 +141,33 @@ void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32
 {
 	(void)realtime; // The terrain is always updated when it is drawn next.
 	entity* e = need_terrain(handle, "ModifyTerrain");
-	int     n = e->terrain->size;
+	int     n = e->mesh->terrain->size;
 	if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
 		return;
 	}
-	e->terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
-	e->terrain->dirty                    = true;
+	e->mesh->terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
+	e->mesh->terrain->dirty                    = true;
 }
 
 float bb_terrain_height(int32_t handle, int32_t x, int32_t z)
 {
 	entity* e = need_terrain(handle, "TerrainHeight");
-	int     n = e->terrain->size;
+	int     n = e->mesh->terrain->size;
 	x         = x < 0 ? 0 : (x > n ? n : x);
 	z         = z < 0 ? 0 : (z > n ? n : z);
-	return e->terrain->heights[z * (n + 1) + x];
+	return e->mesh->terrain->heights[z * (n + 1) + x];
 }
 
 int32_t bb_terrain_size(int32_t handle)
 {
-	return need_terrain(handle, "TerrainSize")->terrain->size;
+	return need_terrain(handle, "TerrainSize")->mesh->terrain->size;
 }
 
 void bb_terrain_shading(int32_t handle, int32_t smooth)
 {
 	entity* e         = need_terrain(handle, "TerrainShading");
-	e->terrain->smooth = smooth != 0;
-	e->terrain->dirty  = true;
+	e->mesh->terrain->smooth = smooth != 0;
+	e->mesh->terrain->dirty  = true;
 }
 
 // Terrains are always drawn in full detail, this is accepted for programs that set it.
