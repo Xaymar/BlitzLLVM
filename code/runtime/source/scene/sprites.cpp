@@ -89,7 +89,8 @@ int32_t bb_create_plane(int32_t divisions, int32_t parent)
 	add_oriented_triangle(s, 0, 2, 3);
 	entity* e     = get_entity(mesh);
 	e->cls        = "Plane";
-	e->plane_divs = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
+	e->plane      = new plane_data();
+	e->plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
 	return mesh;
 }
 

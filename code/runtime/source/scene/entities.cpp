@@ -208,7 +208,7 @@ namespace bb::scene {
 	// How many slots the range of entity_slots has room for, and how many of them have memory (committed) to be written to.
 	static size_t slots_reserved  = 0;
 	static size_t slots_committed = 0;
-	// Slots are committed this many at a time: 640 KiB with slots of 640 bytes, a multiple of the 64 KiB that Windows reserves in.
+	// Slots are committed this many at a time: 576 KiB with slots of 576 bytes, a multiple of the 64 KiB that Windows reserves in.
 	constexpr size_t slots_per_commit = 1024;
 
 	static void reserve_slots()
@@ -430,9 +430,13 @@ namespace bb::scene {
 			release_surface(e->surfaces[i]);
 		}
 		e->surfaces.release();
-		if (e->plane_draw) {
-			release_surface(e->plane_draw);
+		if (e->plane) {
+			if (e->plane->draw) {
+				release_surface(e->plane->draw);
+			}
+			delete e->plane;
 		}
+		delete e->level;
 		if (e->loading) {
 			destroy_model_load(e->loading, handle);
 		}
@@ -551,7 +555,8 @@ namespace bb::scene {
 		if (copy_was.size == 1) {
 			copy.hidden = false; // The copy of a hidden model, which is how programs keep their templates, can be seen.
 		}
-		copy.plane_draw = nullptr; // Made again when it is drawn.
+		copy.plane = from->plane ? new plane_data{ from->plane->divisions, nullptr } : nullptr; // Its part of the ground is made again when it is drawn.
+		copy.level = from->level ? new level_data(*from->level) : nullptr;
 		copy.terrain = nullptr;
 		copy.surfaces.data = nullptr;
 		copy.surfaces.size = copy.surfaces.cap = 0;

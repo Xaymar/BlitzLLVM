@@ -93,7 +93,7 @@ namespace bb::gfx {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 lo, hi;
-		if (!planes || mesh.plane_divs || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (!planes || mesh.plane || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
 		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
@@ -145,7 +145,7 @@ namespace bb::gfx {
 	{
 		bb::cull_record& r = bb::cull_record_of(handle);
 		vector3 lo, hi;
-		if (mesh.parent || mesh.plane_divs || mesh.terrain || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (mesh.parent || mesh.plane || mesh.terrain || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			r.epoch = 0;
 			return;
 		}
@@ -800,7 +800,7 @@ namespace bb::gfx {
 
 		bool shareable(bb::entity& e) const
 		{
-			if (e.sprite_mode || e.plane_divs || (e.fade_far > 0)) {
+			if (e.sprite_mode || e.plane || (e.fade_far > 0)) {
 				return false;
 			}
 			if (!clips || (e.kind != bb::MESH)) {
@@ -1374,7 +1374,7 @@ namespace bb::gfx {
 		}
 		c.position = { m[12], m[13], m[14] };
 		vector3 lo, hi;
-		c.boxed = !mesh.sprite_mode && !mesh.plane_divs && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+		c.boxed = !mesh.sprite_mode && !mesh.plane && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (int corner = 0; corner < 8; corner++) {
 				vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
