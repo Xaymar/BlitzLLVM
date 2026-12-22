@@ -1018,11 +1018,11 @@ namespace bb::gfx {
 		bool changed;
 
 		explicit camera_target_scope(int buffer)
-			: saved_target(g.target), saved_view(g.view), changed(buffer != g.target)
+			: saved_target(g.target), saved_view(g.draw2d.view), changed(buffer != g.target)
 		{
 			if (changed) {
 				g.target = buffer;
-				g.view   = { 0, 0, -1, -1 };
+				g.draw2d.view   = { 0, 0, -1, -1 };
 			}
 		}
 
@@ -1030,7 +1030,7 @@ namespace bb::gfx {
 		{
 			if (changed) {
 				g.target = saved_target;
-				g.view   = saved_view;
+				g.draw2d.view   = saved_view;
 			}
 		}
 	};

@@ -63,22 +63,22 @@ namespace bb::gui {
 			{
 				bb::gfx::state& s = bb::gfx::g;
 				target            = s.target;
-				color             = s.color;
-				clscolor          = s.clscolor;
-				origin            = s.origin;
-				view              = s.view;
-				cursor            = s.cursor;
+				color             = s.draw2d.color;
+				clscolor          = s.draw2d.clscolor;
+				origin            = s.draw2d.origin;
+				view              = s.draw2d.view;
+				cursor            = s.draw2d.cursor;
 			}
 
 			~drawing_guard()
 			{
 				bb::gfx::state& s = bb::gfx::g;
 				bb_set_buffer(target);
-				s.color    = color;
-				s.clscolor = clscolor;
-				s.origin   = origin;
-				s.view     = view;
-				s.cursor   = cursor;
+				s.draw2d.color    = color;
+				s.draw2d.clscolor = clscolor;
+				s.draw2d.origin   = origin;
+				s.draw2d.view     = view;
+				s.draw2d.cursor   = cursor;
 			}
 		};
 

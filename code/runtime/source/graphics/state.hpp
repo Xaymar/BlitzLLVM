@@ -211,6 +211,16 @@ namespace bb::gfx {
 		bool hdr_metadata  = false; // VK_EXT_hdr_metadata is on: the luminance of the display can be told to the system.
 	};
 
+	// The colors of 2D drawing (Color, ClsColor) and where it goes (Origin, Viewport, Locate, SetFont), which SetBuffer puts back.
+	struct draw2d_state {
+		std::array<uint8_t, 3> color    = { 255, 255, 255 };
+		std::array<uint8_t, 3> clscolor = { 0, 0, 0 };
+		int32_vector2_t        origin   = { 0, 0 };
+		int32_rect_t           view     = { 0, 0, -1, -1 }; // The viewport, with a width below 0 for the whole buffer.
+		int32_vector2_t        cursor   = { 0, 0 };         // Where Print and Write go on.
+		int                    font     = 0;                // What text is drawn with, 0 is the built-in font.
+	};
+
 	struct state {
 		bool headless = false;
 		bool created  = false;
@@ -292,15 +302,7 @@ namespace bb::gfx {
 		uint32_t   op_count = 0;
 		uint32_t   op_cap   = 0;
 
-		// Drawing state
-		std::array<uint8_t, 3> color    = { 255, 255, 255 };
-		std::array<uint8_t, 3> clscolor = { 0, 0, 0 };
-
-		// Where 2D drawing goes, which SetBuffer puts back.
-		int32_vector2_t origin = { 0, 0 };
-		int32_rect_t    view   = { 0, 0, -1, -1 };                           // The viewport, with a width below 0 for the whole buffer.
-		int32_vector2_t cursor = { 0, 0 };                                   // Where Print and Write go on.
-		int font = 0;                                          // What text is drawn with, 0 is the built-in font.
+		draw2d_state draw2d; // The colors of 2D drawing and where it goes.
 
 		input_state input; // The keyboard and the mouse (input/keyboard_mouse.cpp).
 		uint32_t triangles_drawn = 0;

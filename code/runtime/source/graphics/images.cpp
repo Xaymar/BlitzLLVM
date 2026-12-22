@@ -683,7 +683,7 @@ namespace bb::gfx {
 		frame_position(*e, frame, cx, cy);
 		float u0 = float(cx + rx) / float(e->sheet_size.x), v0 = float(cy + ry) / float(e->sheet_size.y);
 		float u1 = float(cx + rx + rw) / float(e->sheet_size.x), v1 = float(cy + ry + rh) / float(e->sheet_size.y);
-		float x0 = float(dx + g.origin.x), y0 = float(dy + g.origin.y);
+		float x0 = float(dx + g.draw2d.origin.x), y0 = float(dy + g.draw2d.origin.y);
 		float x1 = x0 + float(rw) * stretch_x, y1 = y0 + float(rh) * stretch_y;
 
 		vector4 mask = { 0, 0, 0, 0 };

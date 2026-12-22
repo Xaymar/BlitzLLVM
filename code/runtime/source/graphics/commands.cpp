@@ -868,7 +868,7 @@ namespace bb::gfx {
 		// Merge with the previous operation if possible.
 		if (g.op_count > 0) {
 			operation& last = g.ops[g.op_count - 1];
-			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask.data(), mask, sizeof(last.mask)) == 0) && (last.clip.x == g.view.x) && (last.clip.y == g.view.y) && (last.clip.w == g.view.w) && (last.clip.h == g.view.h)) {
+			if ((last.kind == kind) && ((kind == OP_TRIANGLES) || (kind == OP_LINES)) && (last.target == g.target) && (last.texture == texture) && (last.image == image) && (memcmp(last.mask.data(), mask, sizeof(last.mask)) == 0) && (last.clip.x == g.draw2d.view.x) && (last.clip.y == g.draw2d.view.y) && (last.clip.w == g.draw2d.view.w) && (last.clip.h == g.draw2d.view.h)) {
 				last.count += vertices;
 				g.vertex_count += vertices;
 				return last;
@@ -887,7 +887,7 @@ namespace bb::gfx {
 		op.texture    = texture;
 		op.image      = image;
 		memcpy(op.mask.data(), mask, sizeof(op.mask));
-		op.clip       = g.view;
+		op.clip       = g.draw2d.view;
 		op.first      = g.vertex_count;
 		op.count      = vertices;
 		g.vertex_count += vertices;
@@ -923,7 +923,7 @@ namespace bb::gfx {
 
 	void set_vertex(vertex& v, float x, float y, float u, float vv)
 	{
-		v = { x + float(g.origin.x), y + float(g.origin.y), u, vv, g.color[0], g.color[1], g.color[2], 255 };
+		v = { x + float(g.draw2d.origin.x), y + float(g.draw2d.origin.y), u, vv, g.draw2d.color[0], g.draw2d.color[1], g.draw2d.color[2], 255 };
 	}
 
 	void add_rect(float x, float y, float w, float h)
