@@ -67,19 +67,19 @@ namespace picking {
 		for (uint32_t n = 0; n < count; n++) {
 			int     handle = near_entities ? (*near_entities)[n] : int(n) + 1;
 			entity* e      = get_entity(handle);
-			if (!e || (handle == ignore) || (handle == ignore2) || (e->collision->pick_mode == 0) || !is_enabled(handle)) {
+			if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
 				continue;
 			}
 			if (physics && pick_physics_serves(handle)) {
 				continue;
 			}
-			if (only_obscuring && !e->collision->pick_obscure) {
+			if (only_obscuring && !e->pick_obscure) {
 				continue;
 			}
 			matrix4x4 m = world_matrix(handle);
 			int surface = hit.surface, triangle = hit.triangle;
-			if (hit_entity(hit, { origin, direction }, radius, *e, m, e->collision->pick_mode)) {
-				if (e->collision->pick_mode == 2) {
+			if (hit_entity(hit, { origin, direction }, radius, *e, m, e->pick_mode)) {
+				if (e->pick_mode == 2) {
 					memory.entity = handle;
 				} else {
 					// Only polygons say which triangle was hit: a sphere or a box leaves what was there before.
@@ -131,12 +131,11 @@ BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, in
 	if ((mode < 0) || (mode > 3)) {
 		fail("EntityPickMode: the mode has to be between 0 and 3.");
 	}
-	if ((e->collision->pick_mode != 0) != (mode != 0)) {
+	if ((e->pick_mode != 0) != (mode != 0)) {
 		pick_count_add(handle, mode ? 1 : -1);
 	}
-	collision_data& part = writable_collision(*e);
-	part.pick_mode    = mode;
-	part.pick_obscure = obscurer != 0;
+	e->pick_mode    = uint8_t(mode);
+	e->pick_obscure = obscurer != 0;
 	entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
 }
 

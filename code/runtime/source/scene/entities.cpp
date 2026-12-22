@@ -583,7 +583,7 @@ namespace bb::scene {
 		link_state_changed(handle); // The copy can be hidden.
 		// Linked by add_entity as an entity that can not be picked: its children add themselves as they are copied.
 		to->pick_count = 0;
-		if (to->collision->pick_mode) {
+		if (to->pick_mode) {
 			pick_count_add(handle, 1);
 		}
 		to->captured = false;
@@ -1146,7 +1146,7 @@ void bb::reset_movement(int handle)
 		return;
 	}
 	if (e->collision == &no_collision) {
-		return; // Nothing collides with it or picks it: where it was does not matter.
+		return; // Nothing collides with it: where it was does not matter.
 	}
 	collision_data& part = writable_collision(*e);
 	part.old_matrix      = world_matrix(handle);

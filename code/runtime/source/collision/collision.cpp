@@ -733,7 +733,7 @@ namespace bb::collision {
 		if (!e) {
 			return;
 		}
-		s.mode = uint8_t(e->collision->pick_mode);
+		s.mode = uint8_t(e->pick_mode);
 		if (s.mode == 0) {
 			return; // Can not be picked, so nothing else matters.
 		}
@@ -864,14 +864,14 @@ namespace bb::collision {
 	// Where the tree keeps an entity now, by what build_pick_phase does with it: pick_slot_none, pick_slot_always, or 0 with its box.
 	uint32_t pick_slot_of(int handle, entity* e, pick_signature const& sig, bp_box& box)
 	{
-		if (!e || (e->collision->pick_mode == 0)) {
+		if (!e || (e->pick_mode == 0)) {
 			return pick_slot_none;
 		}
-		if (sig.deep || (e->collision->pick_mode == 2 && e->mesh->terrain)) {
+		if (sig.deep || (e->pick_mode == 2 && e->mesh->terrain)) {
 			return pick_slot_always;
 		}
 		matrix4x4 m = world_matrix(handle);
-		if (!destination_box(*e, m, e->collision->pick_mode, box)) {
+		if (!destination_box(*e, m, e->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
 		if (!box_is_finite(box)) {

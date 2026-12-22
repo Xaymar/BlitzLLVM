@@ -595,8 +595,6 @@ namespace bb {
 		vector2 radius       = { 1, 1 }; // Of the ellipsoid that collides, and of the sphere that is picked.
 		bool    has_box      = false;
 		vector3 box[2]       = {};       // The corner (x, y, z) and the size (width, height, depth)
-		int     pick_mode    = 0;        // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
-		bool    pick_obscure = true;
 		bool    old_valid    = false;
 		vector3 old_pos      = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		matrix4x4 old_matrix = {};          // Where it was, for what collides with it.
@@ -679,6 +677,10 @@ namespace bb {
 		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
 		// scene/animation_build.cpp.
 		uint8_t skeleton = 0;
+		// How it is picked: kept here and not in collision_data, as picking tests it for every entity, and most are skipped by it.
+		// In the padding after skeleton.
+		uint8_t pick_mode    = 0;    // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
+		bool    pick_obscure = true; // EntityPickMode's obscurer: it hides what is behind it from EntityVisible.
 		// How it collides and is picked (see collision_data). Every entity that never had EntityType, EntityRadius, EntityBox or
 		// EntityPickMode points at no_collision, which is never written: writable_collision gives it a part of its own.
 		const collision_data* collision = &no_collision;

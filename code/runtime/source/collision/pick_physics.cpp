@@ -107,7 +107,7 @@ namespace pick_physics {
 
 	static void update_entity(int handle, entity* e, record& r)
 	{
-		if (!e || (e->collision->pick_mode != 2) || r.churn || !can_take(*e)) {
+		if (!e || (e->pick_mode != 2) || r.churn || !can_take(*e)) {
 			if (!r.churn || !e) {
 				drop_mesh(r);
 				r.mode = state::none;
@@ -122,7 +122,7 @@ namespace pick_physics {
 			return;
 		}
 		uint64_t geometry = geometry_of(*e);
-		bool     obscure  = e->collision->pick_obscure != 0;
+		bool     obscure  = e->pick_obscure != 0;
 		bool     same     = (memcmp(&now, &r.signature, sizeof(now)) == 0) && (geometry == r.geometry) && (obscure == r.obscure);
 		if (same && (r.mode != state::none)) {
 			return; // Nothing changed since it was looked at, whether it is a body or nothing for the library.
@@ -189,7 +189,7 @@ namespace pick_physics {
 	{
 		record* r = records[uint32_t(handle) - 1];
 		if (!r) {
-			if (!e || (e->collision->pick_mode != 2) || !can_take(*e)) {
+			if (!e || (e->pick_mode != 2) || !can_take(*e)) {
 				return;
 			}
 			r = records[uint32_t(handle) - 1] = new record();
