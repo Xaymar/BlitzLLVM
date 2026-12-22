@@ -138,10 +138,10 @@ static void reset_state()
 {
 	char close_prompt[sizeof(g.close_prompt)];
 	memcpy(close_prompt, g.close_prompt, sizeof(close_prompt));
-	bool pointer_hidden = g.pointer_hidden;
+	bool pointer_hidden = g.input.pointer_hidden;
 	g = state();
 	memcpy(g.close_prompt, close_prompt, sizeof(close_prompt));
-	g.pointer_hidden = pointer_hidden;
+	g.input.pointer_hidden = pointer_hidden;
 }
 
 static void release_for_new_graphics()

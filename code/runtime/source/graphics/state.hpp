@@ -169,6 +169,31 @@ namespace bb::gfx {
 		float          units = 1.0f;      // How many units of SDL (positions, sizes and the mouse of the window) a unit of the program is: scale over the pixel density.
 	};
 
+	// What the keyboard and the mouse did, as KeyDown, MouseX and the others read it (input/keyboard_mouse.cpp).
+	struct input_state {
+		bool    keys[key_count]     = {};
+		int     key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
+		int32_vector2_t mouse_position      = { 0, 0 }; // In the coordinates of the program (MouseX, MouseY).
+		bool    mouse[6]      = {};
+		int     mouse_hits[6] = {}; // The same for the mouse buttons.
+		int     key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
+		int     key_head = 0, key_tail = 0;
+		int     mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
+		int     mouse_head = 0, mouse_tail = 0;
+		float   mouse_dx = 0, mouse_dy = 0, mouse_dz = 0; // Movement since it was asked for last.
+		// While a program puts the mouse back in the middle every frame, the mouse is kept in the window, hidden, and only
+		// how far it moved is looked at, as DirectInput does for the original. The position is then made up from that.
+		bool    mouse_locked = false; // LockMouse: the pointer stays in the window, or in mouse_lock_window if not 0.
+		int32_t mouse_lock_window = 0;
+		bool    pointer_hidden = false; // HidePointer / SetPointer 0: kept here so it also holds for a window made later.
+		bool    mouse_relative = false;
+		float   mouse_px = 0, mouse_py = 0;
+		Uint64  mouse_move_tick = 0;
+		int     mouse_z = 0;
+		bool    raw_input = false; // RawInput: unaccelerated mouse motion and the fractions of the wheel.
+		float   mouse_z_frac = 0; // Wheel movement that is not a whole step yet, only counted with raw_input.
+	};
+
 	struct state {
 		bool headless = false;
 		bool created  = false;
@@ -270,28 +295,7 @@ namespace bb::gfx {
 		int32_vector2_t cursor = { 0, 0 };                                   // Where Print and Write go on.
 		int font = 0;                                          // What text is drawn with, 0 is the built-in font.
 
-		// Input
-		bool    keys[key_count]     = {};
-		int     key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
-		int32_vector2_t mouse_position      = { 0, 0 }; // In the coordinates of the program (MouseX, MouseY).
-		bool    mouse[6]      = {};
-		int     mouse_hits[6] = {}; // The same for the mouse buttons.
-		int     key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
-		int     key_head = 0, key_tail = 0;
-		int     mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
-		int     mouse_head = 0, mouse_tail = 0;
-		float   mouse_dx = 0, mouse_dy = 0, mouse_dz = 0; // Movement since it was asked for last.
-		// While a program puts the mouse back in the middle every frame, the mouse is kept in the window, hidden, and only
-		// how far it moved is looked at, as DirectInput does for the original. The position is then made up from that.
-		bool    mouse_locked = false; // LockMouse: the pointer stays in the window, or in mouse_lock_window if not 0.
-		int32_t mouse_lock_window = 0;
-		bool    pointer_hidden = false; // HidePointer / SetPointer 0: kept here so it also holds for a window made later.
-		bool    mouse_relative = false;
-		float   mouse_px = 0, mouse_py = 0;
-		Uint64  mouse_move_tick = 0;
-		int     mouse_z = 0;
-		bool    raw_input = false; // RawInput: unaccelerated mouse motion and the fractions of the wheel.
-		float   mouse_z_frac = 0; // Wheel movement that is not a whole step yet, only counted with raw_input.
+		input_state input; // The keyboard and the mouse (input/keyboard_mouse.cpp).
 		uint32_t triangles_drawn = 0;
 	};
 } // namespace bb::gfx
