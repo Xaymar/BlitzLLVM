@@ -1256,6 +1256,13 @@ namespace bb::collision {
 					if (n + 4 < count) {
 						bb::prefetch(get_entity(objects[near_objects ? uint32_t((*near_objects)[n + 4]) : n + 4]));
 					}
+					if (n + 1 < count) {
+						entity const* next = get_entity(objects[near_objects ? uint32_t((*near_objects)[n + 1]) : n + 1]);
+						if (next->collision) {
+							bb::prefetch(&collision_records[next->collision - 1]);
+							bb::prefetch(reinterpret_cast<char const*>(&collision_records[next->collision - 1]) + 64);
+						}
+					}
 					int other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
 					if (other == handle) {
 						continue;

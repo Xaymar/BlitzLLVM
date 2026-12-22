@@ -65,6 +65,14 @@ namespace picking {
 		}
 		uint32_t count = near_entities ? near_entities->size : uint32_t(entity_count());
 		for (uint32_t n = 0; n < count; n++) {
+			// The test reads the entity and then its collision record, one after the other: the record of the next entity is
+			// fetched early, so the two loads do not wait in a row.
+			if (n + 1 < count) {
+				entity const* next = get_entity(near_entities ? (*near_entities)[n + 1] : int(n) + 2);
+				if (next && next->pick_mode && next->collision) {
+					bb::prefetch(&collision_records[next->collision - 1]);
+				}
+			}
 			int     handle = near_entities ? (*near_entities)[n] : int(n) + 1;
 			entity* e      = get_entity(handle);
 			if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
