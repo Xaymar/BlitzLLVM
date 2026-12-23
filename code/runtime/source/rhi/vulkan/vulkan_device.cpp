@@ -645,24 +645,6 @@ namespace bb::gfx {
 	} // namespace vulkan
 
 	namespace vulkan {
-	// glslang is the blitzshaders library next to the program (not in the current folder, which the tests and many programs change).
-	static void find_shader_compiler()
-	{
-		static bool folder_set = false;
-		if (!folder_set) {
-			folder_set = true;
-			const char* base = SDL_GetBasePath();
-			bb::spirv::set_library_folder(base ? base : "");
-		}
-	}
-
-	// Whether glslang can be loaded, which compiles the shaders. error says why not.
-	static bool shader_compiler_available(std::string* error)
-	{
-		find_shader_compiler();
-		return bb::spirv::available(error);
-	}
-
 	// The stages that have the vote and ballot operations of subgroups: their shaders get BB_SUBGROUPS (see bb_vulkan.h), which lets the 3D
 	// shaders read what is indexed by the draw with scalar reads in waves of one draw (BB_WAVE_UNIFORM_CALL in shaders/scene_3d.bbs). Set
 	// with the device.
@@ -672,7 +654,6 @@ namespace bb::gfx {
 	// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
 	static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code* user, std::string* log)
 	{
-		find_shader_compiler(); // Before the first compile: the shader cache answers without the library, but a new shader needs it.
 		bb::spirv::request request;
 		request.stage  = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 		request.client = BS_CLIENT_VULKAN;
@@ -695,13 +676,6 @@ namespace bb::gfx {
 		request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines, user));
 		bb::spirv::result compiled = bb::spirv::compile(request);
 		if (!compiled.ok) {
-			std::string why;
-			if (!compiled.from_cache && !shader_compiler_available(&why)) {
-				fprintf(stderr, "Vulkan: %s\n", why.c_str());
-				static std::string message;
-				message = std::string("The shader compiler of the Vulkan renderer (") + bb::spirv::library_name + ") is missing next to the program or cannot be loaded.";
-				fail(message.c_str());
-			}
 			if (log) {
 				*log = compiled.log;
 				return bb::rhi::shader();
@@ -1354,12 +1328,6 @@ namespace bb::gfx {
 		list_gpus();
 		for (uint32_t i = 0; i < gpu_total; i++) {
 			if (!gpus[i].fallback && gpus[i].usable) {
-				// The shaders are compiled when they are first used, by the library next to the program: without it nothing can be drawn.
-				std::string why;
-				if (!shader_compiler_available(&why)) {
-					fprintf(stderr, "Vulkan: %s\n", why.c_str());
-					return false;
-				}
 				return true;
 			}
 		}

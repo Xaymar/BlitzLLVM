@@ -72,7 +72,12 @@ endif()
 # step (cmake/build_install.cmake, component build_runtime) that depends on the files it installs, so a build that only changes the runtime
 # (or one of its inline sources) still updates it, which a step after linking the compiler would skip.
 include(build_install)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
+# The shared libraries that programs import, with the import libraries that link them on Windows.
+set(BLITZRT_IMPORTED_FILES "$<TARGET_FILE:blitzshaders>")
+if(WIN32)
+	list(APPEND BLITZRT_IMPORTED_FILES "$<TARGET_LINKER_FILE:blitzshaders>")
+endif()
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES}
 	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitzrt_install_inline(runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
@@ -112,7 +117,7 @@ set(BLITZCC_TEST "${BLITZCC_TEST_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>")
 # Installed there as the component build_test_compiler (cmake/build_install.cmake). blitzcc is installed as a program, not as a target, so
 # that it stays the file that was linked (an installed target gets the RPATH of an installation).
 install(PROGRAMS "$<TARGET_FILE:${PROJECT_NAME}>" DESTINATION test COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
-install(FILES "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
+install(FILES "$<TARGET_FILE:blitzphysics>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES}
 	DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt>"
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)

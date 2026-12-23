@@ -144,9 +144,9 @@ What this means for startup:
 
 - Compile on first use of a shader, not all at `Graphics`: a 2D-only program then pays only the 120 ms setup and a few small shaders.
 - Compile the 3D shaders on a worker thread at `Graphics3D` so the first `RenderWorld` rarely waits.
-- Keep compiled SPIR-V in the shader cache on disk that Direct3D 11 uses (keyed by the sources, defines, options and the size and time of
-  the library file). A hit costs well under a millisecond and does not even load `blitzshaders`, so only the first start of a program
-  after an update pays for compiling. A `VkPipelineCache` (the runtime has none today) is a possible later step.
+- Keep compiled SPIR-V in the shader cache on disk that Direct3D 11 uses (keyed by the sources, defines, options and the versions of
+  `blitzshaders` and glslang). A hit costs well under a millisecond, so only the first start of a program after an update pays for
+  compiling. A `VkPipelineCache` (the runtime has none today) is a possible later step.
 
 **Licensing.** glslang is under 3-clause BSD, 2-clause BSD, MIT and Apache 2.0, plus a permissive NVIDIA notice for some preprocessor
 files. Its `LICENSE.txt` also carries "GPL 3 with special bison exception", which covers the Bison-generated grammar; the exception lets
@@ -160,15 +160,19 @@ codecs and FFmpeg are shared (#160).
 **How it is built.** `third_party/glslang` as a pinned submodule, like the others, built through `code/runtime/dependencies.cmake` with
 `ENABLE_HLSL=OFF`, `ENABLE_OPT=OFF`, tests and binaries off. glslang is linked statically into one small shared library of ours,
 `blitzshaders` (`blitzshaders.dll`, `libblitzshaders.so`, `libblitzshaders.dylib`), stripped, with RUNPATH `$ORIGIN` / `@loader_path`
-like the codecs. It exports a single C function: source, stage, defines in; SPIR-V words or an error log out. Wrapping glslang this way
-keeps its C++ ABI and its library names out of the runtime, and only that one function has to stay stable.
+like the codecs. It exports a few C functions: source, stage, defines in; SPIR-V words or an error log out. Wrapping glslang this way
+keeps its C++ ABI and its library names out of the runtime, and only those functions have to stay stable.
 
-- **Shipping.** blitzcc copies `blitzshaders` next to every program that uses `@bb_graphics`, as it does for the codecs, and the
-  packages ship it in the same place.
-- **Loading.** The Vulkan backend loads it by path from the program's folder (`LoadLibraryExW` / `dlopen`) the first time it needs to
-  compile, and looks up the function. Nothing else in the runtime touches it, so OpenGL and Direct3D 11 programs do not load it at all.
-- **Missing or broken.** If it cannot be loaded, the Vulkan backend reports itself as unavailable with a message that names the file, and
-  renderer selection falls back as it does for any backend that cannot start.
+- **Library, not Module (Xaymar, 23 Dec 2026).** `blitzshaders` is a *Library*: a shared library that the program imports (the import
+  table on Windows, `DT_NEEDED` on Linux, a load command on macOS), so the system loads it when the program starts. FFmpeg and the codecs
+  are *Modules*: the runtime opens them by hand when it first needs them. (*Static* is the third kind: inside the program.) At first
+  `blitzshaders` was a Module too.
+- **Shipping.** The runtime calls the `bs_` functions directly. blitzcc links the library (its import library on Windows) and the linker
+  drops the import when nothing of the Vulkan backend is left in the program, so a program without a window does not need the file. Then
+  blitzcc looks which libraries the program names and copies those next to it. The packages ship them with the runtime. Builds without
+  link time optimization that use the GNU linker (debug builds on Linux) keep the import even then, and get the file too.
+- **Missing.** The system refuses to start the program and names the file. That is so for every renderer: a program that always draws with
+  OpenGL or Direct3D 11 needs the file as well, because the renderer is only picked when the program runs.
 - **Includes.** glslang's own `#include` handling is not used; the build resolves includes and embeds each shader in the runtime as one
   string, because OpenGL needs the text without includes anyway.
 
@@ -180,11 +184,11 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
 - `code/runtime/source/shaders/spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
   compiled in the shader cache; `shaders/d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shaders/cache.cpp` is the
   cache. None of them uses SDL, so `shader_test` (ctest `shader-compilers`) builds them on their own and checks them, and also compiles
-  every shader of today's OpenGL backend through glslang.
-- `blitzcc` copies `blitzshaders` next to every program that opens a window (`cli-shader_compiler`), and the packages ship it with the
+  every shader of today's OpenGL backend through glslang. (`blitzshaders` is no longer loaded by hand, see *Library, not Module* above.)
+- `blitzcc` copies `blitzshaders` next to every program that imports it (`cli-shader_compiler`), and the packages ship it with the
   physics library, with the glslang notice in `licenses/glslang`.
 - Size of the library: 1.62 MB on Linux x86-64 (GCC), 2.06 MB on Windows x64 and 1.94 MB on Windows arm64 (llvm-mingw, libc++ inside).
-- `shader_test <folder> <scratch> --bench [hlsl folder]` prints the times: loading the library, the first compile, all shaders of the
+- `shader_test <scratch> --bench` prints the times: the first compile, all shaders of the
   OpenGL backend compiled and found in the cache, and on Windows the same for the HLSL of the Direct3D 11 backend through `D3DCompile`.
   In the Linux container: first compile 113 to 132 ms, all 32 shaders 264 to 288 ms (largest the 3D vertex shader at 41 to 46 ms), all
   32 from the cache 2.3 ms. On Irkela (Ryzen 9 7940HS, Windows 10, 5 runs): glslang first compile 98 to 108 ms, all 32 shaders 296 to
@@ -215,8 +219,7 @@ keeps its C++ ABI and its library names out of the runtime, and only that one fu
   compiled shader reads and maps them back through the table, so there is no description file any more. OpenGL gives each texture
   the unit of its `t` register with `layout(binding)`, which the backend reads back after linking; uniform blocks are named after their
   set and binding as before.
-- Vulkan needs `blitzshaders` now: without it the backend reports itself as unable to start (renderer `auto` takes another one), and a
-  shader that does not compile ends the program with the messages of glslang.
+- Vulkan needs `blitzshaders` now. A shader that does not compile ends the program with the messages of glslang.
 
 ## As built in step 4
 

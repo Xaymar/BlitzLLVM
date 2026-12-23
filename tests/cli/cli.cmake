@@ -1997,8 +1997,8 @@ elseif(CASE STREQUAL "image_codecs")
 	endforeach()
 
 elseif(CASE STREQUAL "shader_compiler")
-	# The shader compiler blitzshaders (glslang behind a C interface, docs/Shader-Sources.md) is a shared library that the Vulkan renderer loads
-	# to compile its shaders. A program that has a window gets it copied next to it from the runtime directory, one that has none does not.
+	# The shader compiler blitzshaders (glslang behind a C interface, docs/Shader-Sources.md) is a shared library that programs with a window
+	# import. They get it copied next to them from the runtime directory, and one without a window neither imports nor gets it.
 	file(MAKE_DIRECTORY "${WORK}/gfx" "${WORK}/text")
 	blitzcc("${TESTS}/cli/image_codecs.bb" -o "${WORK}/gfx/shader_compiler${CMAKE_EXECUTABLE_SUFFIX}")
 	expect_ok()
@@ -2008,6 +2008,13 @@ elseif(CASE STREQUAL "shader_compiler")
 	if(NOT _FOUND)
 		message(FATAL_ERROR "The program with a window did not get the shader compiler blitzshaders copied next to it.")
 	endif()
+	file(STRINGS "${WORK}/gfx/shader_compiler${CMAKE_EXECUTABLE_SUFFIX}" _IMPORT REGEX "blitzshaders\\.(dll|so|dylib)")
+	if(NOT _IMPORT)
+		message(FATAL_ERROR "The program with a window does not import the shader compiler blitzshaders.")
+	endif()
+	# The system loads it from the directory of the program, whatever the current directory is.
+	execute_process(COMMAND "${WORK}/text/program${CMAKE_EXECUTABLE_SUFFIX}" WORKING_DIRECTORY "${TESTS}" RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR)
+	expect_ok()
 	file(GLOB _FOUND "${WORK}/text/*blitzshaders*")
 	if(_FOUND)
 		message(FATAL_ERROR "The program without a window got '${_FOUND}' copied next to it.")

@@ -1158,6 +1158,23 @@ static int compiler_main(int argc, char** argv)
 				libraries.erase(found);
 			}
 		}
+		// The shared libraries of the runtime that programs import (docs/Shader-Sources.md). Windows links their import libraries, which are
+		// among the libraries above; elsewhere the program links the shared library itself.
+		struct imported_library {
+			const char* name;
+			const char* prefix; // What the names of its functions start with.
+		};
+		static const imported_library imported_names[] = { { "blitzshaders", "bs_" } };
+		std::vector<std::filesystem::path> imported;
+		for (auto [name, prefix] : imported_names) {
+			(void)prefix;
+			for (auto const& file : { std::string(name) + ".dll", "lib" + std::string(name) + ".so", "lib" + std::string(name) + ".dylib" }) {
+				std::error_code ec;
+				if (std::filesystem::is_regular_file(lib_dir / file, ec)) {
+					imported.push_back(lib_dir / file);
+				}
+			}
+		}
 		if (libraries.empty()) {
 			if (opt.runtime_dir.empty()) {
 				std::string looked;
@@ -1297,6 +1314,22 @@ static int compiler_main(int argc, char** argv)
 		if (grouped) {
 			command.push_back("-Wl,--end-group");
 		}
+		// The system loads what the program imports when it starts, from the directory of the program. A program that uses nothing of a
+		// library does not import it. The linker of Apple has no --as-needed that knows what -dead_strip removed, see below.
+		if (!windows_target && !imported.empty()) {
+#ifdef __APPLE__
+			command.push_back("-Wl,-rpath,@loader_path");
+#else
+			command.push_back("-Wl,-rpath,$ORIGIN");
+			command.push_back("-Wl,--push-state,--as-needed");
+#endif
+			for (auto const& library : imported) {
+				command.push_back(library.generic_string());
+			}
+#ifndef __APPLE__
+			command.push_back("-Wl,--pop-state");
+#endif
+		}
 		for (auto const& flag : system_libraries) {
 			command.push_back(flag);
 		}
@@ -1420,7 +1453,12 @@ static int compiler_main(int argc, char** argv)
 								false
 #endif
 								: (opt.target.find("apple") != std::string::npos);
-		process_result result;
+		process_result           result;
+		std::vector<std::string> linked; // The command that made the program.
+		auto                     link = [&](std::vector<std::string> const& with) {
+			linked = with;
+			return run(with, opt.verbose);
+		};
 		result.code = 1;
 		if (mode == "cached") {
 			std::error_code ec;
@@ -1485,7 +1523,7 @@ static int compiler_main(int argc, char** argv)
 					// Two weeks, and at most 1 GiB of the code that lld made.
 					with.insert(with.begin() + 2, "-Wl,--thinlto-cache-policy=cache_size_bytes=1g:prune_after=336h");
 				}
-				result = run(with, opt.verbose);
+				result = link(with);
 				if ((result.code != 0) && !opt.quiet) {
 					std::cerr << "warning: Linking the program with the runtime of the cache failed (" << cc << " " << describe(result) << "), building it with --runtime-lto inline." << std::endl;
 				}
@@ -1529,14 +1567,40 @@ static int compiler_main(int argc, char** argv)
 			if (compatible) {
 				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
 			}
-			result = run(with, opt.verbose);
+			result = link(with);
 			if ((result.code != 0) && !opt.quiet) {
 				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
 			}
 		}
 		if (result.code != 0) {
-			result = run(command, opt.verbose);
+			result = link(command);
 		}
+#ifdef __APPLE__
+		// The linker of Apple imports every library that it was given and that some code used, even if -dead_strip then removed that code
+		// (-dead_strip_dylibs counts it too, and -mark_dead_strippable_dylib is obsolete). So the program is asked which functions it has
+		// left, and linked once more without the libraries that it has none of. The table of symbols has their names, each on its own
+		// between zeros and with an underscore in front. Text of the program that looks the same only keeps an import.
+		if ((result.code == 0) && !windows_target && !imported.empty()) {
+			std::ifstream stream(opt.output, std::ios_base::binary);
+			std::string   program{ std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>() };
+			stream.close();
+			auto first = linked;
+			auto fewer = linked;
+			for (auto const& library : imported) {
+				for (auto [name, prefix] : imported_names) {
+					if ((library.stem().string() == "lib" + std::string(name)) && (program.find(std::string(1, '\0') + "_" + prefix) == std::string::npos)) {
+						fewer.erase(std::remove(fewer.begin(), fewer.end(), library.generic_string()), fewer.end());
+					}
+				}
+			}
+			if (!program.empty() && (fewer.size() != first.size())) {
+				result = link(fewer);
+				if (result.code != 0) {
+					result = link(first); // It works, it only imports more than it needs.
+				}
+			}
+		}
+#endif
 		// The executable has to be there too: a clang that says it succeeded without making it would otherwise leave nothing to run.
 		std::string failure;
 		if (result.code != 0) {
@@ -1573,13 +1637,46 @@ static int compiler_main(int argc, char** argv)
 				std::filesystem::rename(with_extension, opt.output, ec);
 			}
 		}
-		// Shared libraries are not linked into the program but loaded by it when it needs them, from the directory of the program. So the
+		// Copies a shared library next to the program. Programs that are running from that directory have these libraries mapped, and writing
+		// into the file they are mapped from crashes them. So a copy that is there already is kept, and a new one is made beside it and moved
+		// over it.
+		auto copy_beside = [&](std::filesystem::path const& library) {
+			std::error_code ec;
+			auto            target = opt.output.parent_path() / library.filename();
+			if (std::filesystem::exists(target, ec) && (std::filesystem::file_size(target, ec) == std::filesystem::file_size(library, ec)) && (std::filesystem::last_write_time(target, ec) >= std::filesystem::last_write_time(library, ec))) {
+				return true;
+			}
+			auto partial = target;
+			partial += ".part" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+			std::filesystem::copy_file(library, partial, std::filesystem::copy_options::overwrite_existing, ec);
+			if (!ec) {
+				std::filesystem::rename(partial, target, ec);
+			}
+			if (ec) {
+				std::filesystem::remove(partial, ec);
+			}
+			return std::filesystem::exists(target, ec);
+		};
+		// What the program imports has to be next to it, or it does not start. Only the linker knows what is left of the runtime in the
+		// program, so the program is asked: its list of imports has the names of the files.
+		if (!imported.empty()) {
+			std::ifstream stream(opt.output, std::ios_base::binary);
+			std::string   program{ std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>() };
+			stream.close();
+			for (auto const& library : imported) {
+				auto name = library.filename().string();
+				if ((program.find(name) != std::string::npos) && !copy_beside(library) && !opt.quiet) {
+					std::cerr << "warning: The program needs '" << name << "' next to it to start, but it could not be copied from '" << lib_dir.generic_string() << "'." << std::endl;
+				}
+			}
+		}
+		// Modules are not linked into the program but loaded by it when it needs them, from the directory of the program. So the
 		// ones that a program may need are copied from the runtime directory next to it: the libraries of FFmpeg when it opens movies (see
 		// audio/movie.cpp), the image codecs (AVIF, JPEG XL, TIFF and WebP, loaded by SDL_image) when it has a window, which is what loads images, and the
 		// Opus libraries (loaded by SDL_mixer for .opus files, and by audio/movie.cpp) when it loads sounds or opens movies, and zlib-ng, liblz4, zstd and brotli (loaded
 		// by core/banks_compress.cpp) when it compresses or decompresses banks.
 		if (std::filesystem::is_directory(lib_dir)) {
-			enum class family { ffmpeg, image, audio, physics, vulkan, shaders, compression };
+			enum class family { ffmpeg, image, audio, physics, vulkan, compression };
 			auto copy_shared = [&](family wanted, const char* what) {
 				const char* system = (wanted == family::ffmpeg) ? "ffmpeg" : (wanted == family::image) ? "image-codecs" : (wanted == family::audio) ? "audio-codecs" : (wanted == family::compression) ? "compression" : nullptr;
 				if (system && system_loaded.count(system)) {
@@ -1590,7 +1687,7 @@ static int compiler_main(int argc, char** argv)
 				for (auto const& entry : std::filesystem::directory_iterator(lib_dir)) {
 					auto name      = entry.path().filename().string();
 					auto ext       = entry.path().extension().string();
-					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos) || (ext == ".so" && (name.find("blitzphysics") != std::string::npos || name.find("blitzshaders") != std::string::npos));
+					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos) || (ext == ".so" && name.find("blitzphysics") != std::string::npos);
 					family has = family::image;
 					for (auto library : { "avcodec", "avformat", "avutil", "swscale", "swresample" }) {
 						has = (name.find(library) != std::string::npos) ? family::ffmpeg : has;
@@ -1599,31 +1696,15 @@ static int compiler_main(int argc, char** argv)
 						has = (name.find(library) != std::string::npos) ? family::audio : has;
 					}
 					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
-					has = (name.find("blitzshaders") != std::string::npos) ? family::shaders : has;
 					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
 					for (auto library : { "z-ng", "zlib-ng", "zstd", "lz4" }) {
 						has = (name.find(library) != std::string::npos) ? family::compression : has;
 					}
 					// brotli is a codec of SDL_image (for libjxl) and format 3 of CompressBank at once.
 					bool also = (wanted == family::compression) && (name.find("brotli") != std::string::npos);
-					if (shared && ((has == wanted) || also)) {
-						// Programs that are running from that directory have these libraries mapped, and writing into the file they are mapped from
-						// crashes them. So a copy that is there already is kept, and a new one is made beside it and moved over it.
-						auto target = opt.output.parent_path() / name;
-						if (std::filesystem::exists(target, ec) && (std::filesystem::file_size(target, ec) == entry.file_size(ec)) && (std::filesystem::last_write_time(target, ec) >= entry.last_write_time(ec))) {
-							copied++;
-							continue;
-						}
-						auto partial = target;
-						partial += ".part" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-						std::filesystem::copy_file(entry.path(), partial, std::filesystem::copy_options::overwrite_existing, ec);
-						if (!ec) {
-							std::filesystem::rename(partial, target, ec);
-						}
-						if (ec) {
-							std::filesystem::remove(partial, ec);
-						}
-						copied += std::filesystem::exists(target, ec) ? 1 : 0;
+					bool own  = std::find(imported.begin(), imported.end(), entry.path()) != imported.end(); // Copied above.
+					if (shared && !own && ((has == wanted) || also)) {
+						copied += copy_beside(entry.path()) ? 1 : 0;
 					}
 				}
 				if ((copied == 0) && !opt.quiet) {
@@ -1644,10 +1725,6 @@ static int compiler_main(int argc, char** argv)
 			// macOS has no Vulkan driver: the runtime ships MoltenVK, which programs that open a window load from their directory.
 			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {
 				copy_shared(family::vulkan, "opens a window (needs MoltenVK, the Vulkan driver of macOS, which a build with BLITZLLVM_BUNDLE_MOLTENVK=OFF lacks)");
-			}
-			// The shader compiler (glslang behind a C interface, code/shaders), which the Vulkan backend loads to compile its shaders (docs/Shader-Sources.md).
-			if (ir.find("@bb_graphics") != std::string::npos) {
-				copy_shared(family::shaders, "opens a window (needs the shader compiler blitzshaders for the Vulkan renderer)");
 			}
 			if (ir.find("@bb_graphics") != std::string::npos) {
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");
