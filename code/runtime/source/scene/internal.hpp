@@ -114,9 +114,7 @@ namespace bb::scene {
 		if (e->type == entity_type::INVALID) [[unlikely]] {
 			bb_handle_fail(handle, what, "entity");
 		}
-		uint16_t pending; // unresolved and pose_linked, as get_entity reads them.
-		memcpy(&pending, &e->unresolved, sizeof(pending));
-		if (pending) [[unlikely]] {
+		if (e->unresolved || e->pose_linked) [[unlikely]] {
 			e = get_entity_finish(e->self, e);
 		}
 		entity_moved(e->self); // Like need: whatever asks for an entity may change it.

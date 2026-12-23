@@ -40,7 +40,6 @@ int32_t bb_create_sprite(int32_t parent)
 		s->vertices[i].set_normal(0, 0, 0);
 	}
 	entity* e      = get_entity(mesh);
-	e->sprite_mode = 1;
 	e->fx          = 1; // Fullbright, which EntityFX can take away again.
 	return mesh;
 }
@@ -60,7 +59,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_rotate_sprite, "RotateSprite", MESH, (float angl
 BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
 {
 	if (e->type == entity_type::SPRITE) {
-		e->sprite_mode = (mode < 1 || mode > 4) ? 2 : mode; // Any other number turns it neither way, which is fixed.
+		e->drawn.sprite_mode = (mode < 1 || mode > 4) ? sprite_fixed : uint8_t(mode - 1); // Any other number turns it neither way, which is fixed.
 	}
 }
 

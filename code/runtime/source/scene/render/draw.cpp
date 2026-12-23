@@ -293,7 +293,7 @@ namespace bb::gfx {
 			vector3 em[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 			vector3 t[3];
 			memcpy(t, em, sizeof(t));
-			if (e->sprite_mode == 1) {
+			if (e->drawn.sprite_mode == bb::sprite_facing) {
 				// Faces the camera from any side.
 				memcpy(t, cm, sizeof(t));
 				if (current_reflected) {
@@ -303,7 +303,7 @@ namespace bb::gfx {
 						t[0][k] = -t[0][k];
 					}
 				}
-			} else if (e->sprite_mode == 3) {
+			} else if (e->drawn.sprite_mode == bb::sprite_free) {
 				// Faces the camera, but stays up like the entity says.
 				t[2] = cm[2];
 				normalize3(t[2]);
@@ -313,7 +313,7 @@ namespace bb::gfx {
 				t[1][0] = t[2][1] * t[0][2] - t[2][2] * t[0][1];
 				t[1][1] = t[2][2] * t[0][0] - t[2][0] * t[0][2];
 				t[1][2] = t[2][0] * t[0][1] - t[2][1] * t[0][0];
-			} else if (e->sprite_mode == 4) {
+			} else if (e->drawn.sprite_mode == bb::sprite_upright) {
 				// Turns around the way the camera looks, but not further than that.
 				float yaw_x = cm[2][0], yaw_z = cm[2][2];
 				float len   = sqrtf(yaw_x * yaw_x + yaw_z * yaw_z);
@@ -524,7 +524,7 @@ namespace bb::gfx {
 			push.mask[2] = (fx & 4) ? 1.0f : 0.0f; // Flat shading.
 			push.extra[0] = (texture && (texture->flags & 0x10000)) ? 1.0f : 0.0f;
 			texture_rotation(texture, push.extra.data());
-			push.extra[3] = (e->lighting < 0 ? entity_lighting_default() : e->lighting) ? 1.0f : 0.0f; // EntityLighting.
+			push.extra[3] = ((e->drawn.lighting == 0) ? (entity_lighting_default() != 0) : (e->drawn.lighting == 2)) ? 1.0f : 0.0f; // EntityLighting.
 			texture_texgen(texture, push.texgen.data());
 			// Masking is the alpha of the texture alone, as in the original: a file that is loaded loses its black then, while black that the
 			// program draws (Color, Cls, Rect, ...) is solid, as drawing makes pixels solid.

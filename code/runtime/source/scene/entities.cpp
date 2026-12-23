@@ -58,16 +58,16 @@ namespace bb {
 	{
 		material look = s.painted ? s.paint : material();
 		if (entity_overrides) {
-			if (e.overrides & 1) {
+			if (e.drawn.overrides & 1) {
 				look.color[0] = look.color[1] = look.color[2] = 1.0f;
 			}
-			if (e.overrides & 2) {
+			if (e.drawn.overrides & 2) {
 				look.color.w = 1.0f;
 			}
-			if (e.overrides & 4) {
+			if (e.drawn.overrides & 4) {
 				look.fx = 0;
 			}
-			if (e.overrides & 8) {
+			if (e.drawn.overrides & 8) {
 				look.shininess = 0.0f;
 			}
 		}
@@ -542,6 +542,9 @@ namespace bb::scene {
 		// Everything is copied over, except what owns memory.
 		entity copy = *from;
 		copy.type   = to->type;
+		if (is_drawn(from->type) != is_drawn(to->type)) {
+			copy.pivot = {}; // The flags of the terrain mean something else for the pivot.
+		}
 		copy.parent = parent;
 		copy.children = 0; // The children are copied below, which counts them.
 		copy.first_child = copy.last_child = 0;
@@ -583,7 +586,7 @@ namespace bb::scene {
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
 			realize_pose(*original); // Its vertices are copied as they are after the last pose.
-			if (original->skin || from->md2 || original->blend || (from->skeleton & skeleton_mesh)) {
+			if (original->skin || from->md2 || original->blend || is_anim_mesh(*from)) {
 				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
 				// shapes its weights, so they can not be shared. Neither can those of a mesh of CreateAnimMesh, which may become skinned later.
 				surface* own = create_surface(handle);
@@ -630,7 +633,7 @@ namespace bb::scene {
 			to->anim = clone_animation(*from->anim, copy_was, copy_now);
 		}
 		// The weights of VertexWeight name the bones of the copy, which are known now that everything below it was copied.
-		for (uint32_t i = 0; (from->skeleton & skeleton_mesh) && (i < to->surfaces.size); i++) {
+		for (uint32_t i = 0; is_anim_mesh(*from) && (i < to->surfaces.size); i++) {
 			vertex_weights* w = to->surfaces[i]->weights;
 			for (uint32_t v = 0; w && (v < w->vertices.size); v++) {
 				vertex_bones& bones = w->vertices[v];
@@ -761,6 +764,9 @@ void bb::set_entity_type(int handle, entity_type type)
 	grid_type_changed(handle, e->type, type);
 	type_list_remove(handle, e->type);
 	type_list_add(handle, type);
+	if (type != e->type) {
+		e->drawn = {}; // The flags of the old type mean something else for the new one.
+	}
 	e->type                            = type;
 	entity_types[uint32_t(handle) - 1] = type;
 	// A node of a model that turns out to be a camera or a light gets the part that one has.
@@ -1466,7 +1472,7 @@ BB_ENTITY_COMMAND(void, bb_entity_color, "EntityColor", (float r, float g, float
 	e->color[0] = clamp255(r);
 	e->color[1] = clamp255(g);
 	e->color[2] = clamp255(b);
-	e->overrides |= 1;
+	e->drawn.overrides |= 1;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
@@ -1475,7 +1481,7 @@ BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
 		return;
 	}
 	e->color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
-	e->overrides |= 2;
+	e->drawn.overrides |= 2;
 }
 
 // Not in the original: a blended entity fades out over this distance (in world units, the depth between it and what is
@@ -1494,7 +1500,7 @@ BB_ENTITY_COMMAND(void, bb_entity_fx, "EntityFX", (int32_t fx), (fx))
 		return;
 	}
 	e->fx     = fx;
-	e->overrides |= 4;
+	e->drawn.overrides |= 4;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_lighting, "EntityLighting", (int32_t mode), (mode))
@@ -1502,7 +1508,7 @@ BB_ENTITY_COMMAND(void, bb_entity_lighting, "EntityLighting", (int32_t mode), (m
 	if (!is_drawn(e->type)) {
 		return;
 	}
-	e->lighting = (mode != 0) ? 1 : 0;
+	e->drawn.lighting = (mode != 0) ? 2 : 1;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_light_channel, "EntityLightChannel", (uint64_t channel), (channel))
@@ -1694,8 +1700,8 @@ BB_ENTITY_COMMAND(void, bb_entity_blend, "EntityBlend", (int32_t blend), (blend)
 	if (!is_drawn(e->type)) {
 		return;
 	}
-	e->blend     = (blend < 1 || blend > 3) ? 1 : blend;
-	e->blend_set = true;
+	set_blend(*e, (blend < 1 || blend > 3) ? 1 : blend);
+	e->drawn.blend_set = true;
 }
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha), (source, destination, op, source_alpha, destination_alpha))
@@ -1706,8 +1712,8 @@ BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, 
 	const char*   what   = "SetEntityBlend";
 	const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 	// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
-	e->blend     = custom ? custom : 1;
-	e->blend_set = custom != 0;
+	set_blend(*e, custom ? custom : 1);
+	e->drawn.blend_set = custom != 0;
 }
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float r, float g, float b, float a), (r, g, b, a))
@@ -1716,7 +1722,7 @@ BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float
 		return;
 	}
 	e->blend_color = blend_color_of(r, g, b, a);
-	e->overrides |= 16;
+	e->drawn.overrides |= 16;
 }
 
 // The parts of the custom blend of an entity (SetEntityBlend), -1 without one.
@@ -1725,7 +1731,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_source, "GetEntityBlendSource", (
 	if (!is_drawn(e->type)) {
 		return -1;
 	}
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 12 : 0) : -1;
+	return (e->drawn.blend_set && (e->drawn.blend == blend_is_custom)) ? custom_blend_part(e->custom_blend, alpha ? 12 : 0) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_destination, "GetEntityBlendDestination", (int32_t alpha), (alpha))
@@ -1733,7 +1739,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_destination, "GetEntityBlendDesti
 	if (!is_drawn(e->type)) {
 		return -1;
 	}
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 16 : 4) : -1;
+	return (e->drawn.blend_set && (e->drawn.blend == blend_is_custom)) ? custom_blend_part(e->custom_blend, alpha ? 16 : 4) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
@@ -1741,7 +1747,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
 	if (!is_drawn(e->type)) {
 		return -1;
 	}
-	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, 8) : -1;
+	return (e->drawn.blend_set && (e->drawn.blend == blend_is_custom)) ? custom_blend_part(e->custom_blend, 8) : -1;
 }
 
 // The blend color of an entity as alpha, red, green and blue bytes from the high bits, -1 if it has none of its own (which is also
@@ -1751,7 +1757,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (),
 	if (!is_drawn(e->type)) {
 		return -1;
 	}
-	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
+	return (e->drawn.overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
 }
 
 // SetEntityDepthTest entity, compare: the depth test of the entity's draws, 0 never .. 7 always (1 less: only where it is nearer than what is
@@ -1886,7 +1892,7 @@ BB_ENTITY_COMMAND(void, bb_entity_shininess, "EntityShininess", (float shininess
 		return;
 	}
 	e->shininess = shininess;
-	e->overrides |= 8;
+	e->drawn.overrides |= 8;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_auto_fade, "EntityAutoFade", (float near_distance, float far_distance), (near_distance, far_distance))

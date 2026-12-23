@@ -1294,7 +1294,7 @@ animation& bb::anim::capture_nodes(int handle)
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
 		anim_node& n  = *a->nodes[i];
 		entity*    ne = get_entity(n.handle);
-		n.is_bone     = ne && (ne->skeleton & skeleton_bone);
+		n.is_bone     = ne && is_bone(*ne);
 		for (uint32_t k = 0; k < old.size; k++) {
 			anim_node* o = old[k];
 			if (o && (o->handle == n.handle)) {

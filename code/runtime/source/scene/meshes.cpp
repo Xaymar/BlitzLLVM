@@ -906,7 +906,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, fl
 BB_ENTITY_COMMAND_TYPE(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
 {
 	const int32_t mesh = handle;
-	e->has_cull_box = true;
+	e->drawn.has_cull_box = true;
 	e->cull_box[0]  = { x, y, z };
 	e->cull_box[1]  = { width, height, depth };
 }

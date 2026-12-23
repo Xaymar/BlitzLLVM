@@ -174,8 +174,8 @@ namespace bb::gfx {
 	// surface (from the model or PaintSurface) is, if it has one.
 	inline int surface_blend(bb::entity const& e, bb::material const* paint)
 	{
-		if (e.blend_set || !paint || !paint->blend) {
-			return e.blend;
+		if (e.drawn.blend_set || !paint || !paint->blend) {
+			return bb::entity_blend(e);
 		}
 		return paint->blend;
 	}
@@ -184,7 +184,7 @@ namespace bb::gfx {
 	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
 	inline uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
 	{
-		if ((e.overrides & 16) || !paint) {
+		if ((e.drawn.overrides & 16) || !paint) {
 			return e.blend_color;
 		}
 		return paint->blend_color;
@@ -202,7 +202,7 @@ namespace bb::gfx {
 		// The original looks at the textures of a brush by how many there are: without BrushBlend or EntityBlend of 1 only a lone
 		// texture makes the surface see-through, with it any of them does. So four layers of textures with alpha that were made
 		// for a sprite (bumpyfun) are drawn solid and not blended with what is behind them.
-		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.blend_set;
+		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.drawn.blend_set;
 		int  top_layer      = texture_handle ? 0 : -1;
 		bool any_alpha      = see_through;
 		for (int layer = 1; layer < 8; layer++) {

@@ -41,7 +41,7 @@ namespace bb::scene::animation_build {
 			if (!e) {
 				return 0;
 			}
-			if (e->skeleton & skeleton_mesh) {
+			if (is_anim_mesh(*e)) {
 				return h;
 			}
 			h = e->parent;
@@ -128,7 +128,7 @@ void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what)
 		return;
 	}
 	entity* e = get_entity(mesh);
-	if ((e->skeleton & skeleton_rest) || (keys && (e->skeleton & skeleton_nodes))) {
+	if ((e->drawn.skeleton & skeleton_rest) || (keys && (e->drawn.skeleton & skeleton_nodes))) {
 		return;
 	}
 	if (forbid_implicit) {
@@ -136,8 +136,8 @@ void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what)
 		snprintf(message, sizeof(message), "%s: the rest pose of the mesh of CreateAnimMesh was not taken, call CaptureRestPose first or turn off forbid-implicit-rest-pose.", what);
 		fail(message);
 	}
-	capture(mesh, !(e->skeleton & skeleton_nodes), !keys);
-	get_entity(mesh)->skeleton |= keys ? skeleton_nodes : uint8_t(skeleton_nodes | skeleton_rest);
+	capture(mesh, !(e->drawn.skeleton & skeleton_nodes), !keys);
+	get_entity(mesh)->drawn.skeleton |= keys ? skeleton_nodes : uint8_t(skeleton_nodes | skeleton_rest);
 }
 
 extern "C" {
@@ -154,7 +154,7 @@ int32_t bb_create_anim_mesh(int32_t parent)
 		need(parent, "CreateAnimMesh");
 	}
 	int handle                    = new_mesh(parent);
-	get_entity(handle)->skeleton = skeleton_mesh;
+	get_entity(handle)->drawn.skeleton = skeleton_mesh;
 	anim_meshes_made             = true;
 	return handle;
 }
@@ -163,11 +163,11 @@ int32_t bb_create_anim_mesh(int32_t parent)
 int32_t bb_create_bone(int32_t parent, const char* name)
 {
 	entity* p = need(parent, "CreateBone");
-	if (!(p->skeleton & (skeleton_mesh | skeleton_bone))) {
+	if (!is_anim_mesh(*p) && !is_bone(*p)) {
 		anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
 	}
 	int handle                    = add_entity(entity_type::PIVOT, parent);
-	get_entity(handle)->skeleton = skeleton_bone;
+	get_entity(handle)->pivot.is_bone = true;
 	if (bb_slen(name)) {
 		bb_name_entity(handle, name);
 	}
@@ -183,7 +183,7 @@ void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight
 		anim::fail("VertexWeight: the vertex does not exist.");
 	}
 	entity* b = need(bone, "VertexWeight");
-	if (!(b->skeleton & skeleton_bone)) {
+	if (!is_bone(*b)) {
 		anim::fail("VertexWeight: the entity is not a bone of CreateBone.");
 	}
 	int     mesh  = anim_mesh_of(bone);
@@ -242,10 +242,10 @@ void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight
 BB_ENTITY_COMMAND(void, bb_capture_rest_pose, "CaptureRestPose", (), ())
 {
 	const int32_t mesh = handle;
-	if (!(e->skeleton & skeleton_mesh)) {
+	if (!is_anim_mesh(*e)) {
 		anim::fail("CaptureRestPose: the entity is not a mesh of CreateAnimMesh.");
 	}
 	capture(mesh, true, true);
-	get_entity(mesh)->skeleton |= skeleton_nodes | skeleton_rest;
+	get_entity(mesh)->drawn.skeleton |= skeleton_nodes | skeleton_rest;
 }
 }

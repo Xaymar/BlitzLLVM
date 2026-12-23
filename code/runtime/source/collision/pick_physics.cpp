@@ -122,7 +122,7 @@ namespace pick_physics {
 			return;
 		}
 		uint64_t geometry = geometry_of(*e);
-		bool     obscure  = e->pick_obscure != 0;
+		bool     obscure  = !e->pick_ignored;
 		bool     same     = (memcmp(&now, &r.signature, sizeof(now)) == 0) && (geometry == r.geometry) && (obscure == r.obscure);
 		if (same && (r.mode != state::none)) {
 			return; // Nothing changed since it was looked at, whether it is a body or nothing for the library.

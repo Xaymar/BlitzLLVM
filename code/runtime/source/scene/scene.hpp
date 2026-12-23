@@ -555,9 +555,15 @@ namespace bb {
 		return (type == entity_type::PIVOT) || (type == entity_type::LISTENER) || (type == entity_type::MIRROR);
 	}
 
-	// The bits of entity::skeleton: a bone of CreateBone, a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and
-	// a mesh whose bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
-	constexpr uint8_t skeleton_bone = 1, skeleton_mesh = 2, skeleton_rest = 4, skeleton_nodes = 8;
+	// The bits of entity::drawn.skeleton: a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and a mesh whose
+	// bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
+	constexpr uint8_t skeleton_mesh = 1, skeleton_rest = 2, skeleton_nodes = 4;
+
+	// The values of entity::drawn.sprite_mode, which are those of SpriteViewMode minus 1.
+	constexpr uint8_t sprite_facing = 0, sprite_fixed = 1, sprite_free = 2, sprite_upright = 3;
+
+	// The value of entity::drawn.blend for a blend of SetEntityBlend. The others are those of EntityBlend minus 1.
+	constexpr uint8_t blend_is_custom = 3;
 
 	// A heightmap that is drawn as a mesh. Heights go from 0 to 1.
 	struct terrain_data {
@@ -634,9 +640,45 @@ namespace bb {
 	};
 
 	struct entity {
-		// The first cache line has what nearly every command reads: the parent, where the entity is, whether it is hidden, still loading
-		// or captured, and the tree of children.
-		entity_type type   = entity_type::INVALID;
+		// The first cache line has what nearly every command reads: the type and flags, the parent, where the entity is, and the tree of
+		// children.
+		// The type and the flags share 32 bits. Everything in them starts as 0, so a new entity only has to be given its type.
+		// Only the thread of the program may write them: two threads that set different flags of one entity would undo each other.
+		union {
+			uint32_t flags_and_type = 0;
+			struct {
+				// The first 2 bytes mean the same for every type.
+				entity_type type        : 4; // INVALID is a free slot.
+				bool        hidden      : 1; // Changes only together with entity_links (see set_entity_hidden).
+				bool        unresolved  : 1; // The model of loading is not built yet; get_entity reads it every time.
+				// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
+				// get_entity writes the last pose into it when something reads it (see pose_link_sync). In the byte of type and
+				// unresolved, so that get_entity asks about all of them with one load.
+				bool        pose_linked : 1;
+				bool        captured    : 1; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
+				uint8_t     pick_mode   : 2; // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
+				bool        pick_ignored : 1; // EntityPickMode said that it does not obscure others.
+				bool        has_box     : 1; // EntityBox was called: see box.
+				bool        old_valid   : 1; // old_pos and old_matrix are of the last UpdateWorld.
+				uint8_t     unused      : 3;
+				// The other 2 bytes depend on the type: only read or write the ones of the type that the entity has. When the type changes
+				// they start at 0 again (set_entity_type, copy_entity).
+				union {
+					struct {
+						uint8_t overrides    : 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
+						uint8_t lighting     : 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
+						bool    blend_set    : 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
+						uint8_t blend        : 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity_blend.
+						uint8_t sprite_mode  : 2; // Of a SPRITE: sprite_facing and the rest.
+						uint8_t skeleton     : 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
+						bool    has_cull_box : 1; // MeshCullBox: see cull_box.
+					} drawn; // Of the types that are drawn (is_drawn).
+					struct {
+						bool is_bone : 1; // Made by CreateBone.
+					} pivot; // Of a PIVOT.
+				};
+			};
+		};
 		int         parent = 0; // Handle, 0 for none.
 		vector3     position = { 0, 0, 0 };
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
@@ -644,13 +686,6 @@ namespace bb {
 		// EntityRoll read the angles back from it, like the original.
 		quaternion  rotation = quaternion::identity();
 		vector3     scale    = { 1, 1, 1 };
-		bool        hidden = false;
-		bool        unresolved = false; // The model of loading is not built yet; get_entity reads it every time.
-		// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
-		// get_entity writes the last pose into it when something reads it (see pose_link_sync). Right after unresolved, so that
-		// get_entity asks about both with one load.
-		bool        pose_linked = false;
-		bool        captured = false; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
 		int         children = 0; // How many entities have this one as their parent.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
@@ -674,25 +709,13 @@ namespace bb {
 		// Collisions and picking, see collision/collision.cpp
 		int   coll_type = 0;              // 0 = does not collide
 		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
-		bool  has_box   = false;
 		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
-		int   pick_mode = 0;              // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
-		bool  pick_obscure = true;
-		// What CreateBone and CreateAnimMesh made of the entity (skeleton_bone, skeleton_mesh, skeleton_rest, skeleton_nodes), see
-		// scene/animation_build.cpp. In the padding after pick_obscure, so the entity keeps its size.
-		uint8_t skeleton = 0;
 		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
-		bool  old_valid    = false;
 		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
 
-		int   sprite_mode = 0;           // 0 = not a sprite, 1 = faces the camera, 2 = fixed, 3 = free, 4 = upright
 		vector2 sprite_scale = { 1, 1 };
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
-		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
-		// These two are in the padding after has_cull_box, so that render has 4 bytes and the entity keeps its size.
-		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-		uint8_t overrides = 0;   // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
 		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
@@ -705,10 +728,7 @@ namespace bb {
 		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
-		// EntityLighting: 0 lights the vertices (like the original), 1 every pixel, -1 whatever DefaultEntityLighting says.
-		// Here in the byte after the stencil, so that it takes no room of its own in the entity.
-		int8_t lighting = -1;
-		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
+		int   custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
 		// SetEntityDepthTest and the rest: a render_state_id, 0 for none.
 		uint32_t render = 0;
 		float shininess = 0;
@@ -739,8 +759,30 @@ namespace bb {
 	static_assert(offsetof(entity, rotation) == offsetof(entity, position) + 3 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
 	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
-	static_assert(offsetof(entity, pose_linked) == offsetof(entity, unresolved) + 1, "get_entity reads both at once");
+	static_assert(offsetof(entity, parent) == sizeof(uint32_t), "the type and the flags take 32 bits");
 	static_assert(offsetof(entity, self) + sizeof(int) <= 64, "a command given the entity reads its handle from the first cache line");
+
+	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
+	inline int entity_blend(entity const& e)
+	{
+		return (e.drawn.blend == blend_is_custom) ? e.custom_blend : (e.drawn.blend + 1);
+	}
+
+	/** Gives a drawn entity a blend, in the numbers of entity_blend. */
+	inline void set_blend(entity& e, int blend)
+	{
+		if (is_custom_blend(blend)) {
+			e.drawn.blend  = blend_is_custom;
+			e.custom_blend = blend;
+		} else {
+			e.drawn.blend = uint8_t(blend - 1);
+		}
+	}
+
+	/** Whether the entity is a mesh of CreateAnimMesh. */
+	inline bool is_anim_mesh(entity const& e) { return (e.type == entity_type::MESH) && (e.drawn.skeleton & skeleton_mesh); }
+	/** Whether the entity is a bone of CreateBone. */
+	inline bool is_bone(entity const& e) { return (e.type == entity_type::PIVOT) && e.pivot.is_bone; }
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
 	    without looking through every pivot (every bone of an animated model is one). */
@@ -813,9 +855,7 @@ namespace bb {
 	{
 		entity* e = get_entity_raw(handle);
 		if (e) {
-			uint16_t pending; // unresolved and pose_linked, which follow each other.
-			memcpy(&pending, &e->unresolved, sizeof(pending));
-			if (pending) [[unlikely]] {
+			if (e->unresolved || e->pose_linked) [[unlikely]] {
 				return get_entity_finish(handle, e);
 			}
 		}

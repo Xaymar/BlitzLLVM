@@ -610,12 +610,12 @@ BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush)
 	e->shininess = look.shininess;
 	e->texture   = look.texture;
 	e->layers    = look.layers;
-	e->blend     = look.blend ? look.blend : 1;
-	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
+	set_blend(*e, look.blend ? look.blend : 1);
+	e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
 	e->blend_color = look.blend_color;
 	e->fx        = look.fx;
 	e->render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
-	e->overrides = 1 | 2 | 4 | 8 | 16;
+	e->drawn.overrides = 1 | 2 | 4 | 8 | 16;
 }
 
 int32_t bb_get_surface_brush(int32_t surface_handle)
@@ -662,7 +662,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 	b.look.shininess = e->shininess;
 	b.look.texture   = e->texture;
 	b.look.layers    = e->layers;
-	b.look.blend = e->blend;
+	b.look.blend = entity_blend(*e);
 	b.look.blend_color = e->blend_color;
 	b.look.fx    = uint8_t(e->fx);
 	b.look.render = e->render;

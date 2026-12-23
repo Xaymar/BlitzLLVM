@@ -1811,7 +1811,7 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		bb::update_terrain(*e);
 		vector3 mesh_lo, mesh_hi;
 		bool  any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
-		if (e->has_cull_box) {
+		if (e->drawn.has_cull_box) {
 			// MeshCullBox says what box decides.
 			for (int k = 0; k < 3; k++) {
 				mesh_lo[k] = e->cull_box[0][k];
