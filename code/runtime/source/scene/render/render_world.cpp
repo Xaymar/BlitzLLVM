@@ -185,7 +185,7 @@ namespace bb::gfx {
 			r.radius = growth * sqrtf(diagonal) * 1.001f + 1e-5f * magnitude + 1e-3f;
 		}
 		r.sprite = (mesh.type == bb::entity_type::SPRITE) ? 1 : 0;
-		memcpy(r.state, mesh.position.data(), sizeof(r.state));
+		bb::keep_state(r.state, mesh);
 		r.epoch = bb::mesh_epoch;
 		for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
 			mesh.surfaces[i]->cull_cached = true;
@@ -218,9 +218,9 @@ namespace bb::gfx {
 	{
 		mesh_collector* c = static_cast<mesh_collector*>(user);
 		// What is outside of the view is found from the record, without reading the rest of the entity or making its matrix.
-		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_floats).
+		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_size).
 		bb::cull_record& record = bb::cull_record_of(handle);
-		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0)
+		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh)
 			&& sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
 			return;
 		}
@@ -1357,7 +1357,7 @@ namespace bb::gfx {
 		group_candidate     c;
 		c.handle    = handle;
 		c.mesh      = &mesh;
-		c.record_ok = !mesh.parent && (record.epoch == bb::mesh_epoch) && (memcmp(record.state, mesh.position.data(), sizeof(record.state)) == 0);
+		c.record_ok = !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh);
 		const vector4* planes = walk->collector.planes;
 		if (planes && c.record_ok && sphere_outside_view(record, origin, *walk->collector.lanes, walk->collector.camera_growth)) {
 			return; // Seen by none of the cameras.

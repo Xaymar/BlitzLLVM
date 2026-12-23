@@ -146,7 +146,7 @@ namespace bb::scene {
 		uint64_t stamp        = 0; // Different for every world matrix worked out, 0 if world holds nothing.
 		uint64_t parent_stamp = 0;
 		int      parent       = 0;
-		float    made_of[entity_state_floats] = {};
+		entity_state made_of = {};
 		alignas(64) matrix4x4 world = {};
 		// The matrix of the turn rotation_of, for MoveEntity as well as for world, and the angles EntityPitch, EntityYaw and EntityRoll
 		// read back from that turn (NaN until one is asked for). An entry starts with the identity turn and its matrix (turn::matrix of
@@ -847,7 +847,7 @@ namespace bb::scene::entities {
 		transform_cache& c        = transforms[uint32_t(handle) - 1];
 		const bool       keepable = !parent || parent_stamp;
 		if (keepable && c.stamp && (c.parent == e->parent) && (c.parent_stamp == parent_stamp)
-		    && !memcmp(c.made_of, e->position.data(), sizeof(c.made_of))) {
+		    && same_state(c.made_of, *e)) {
 			stamp = c.stamp;
 			return c.world;
 		}
@@ -857,7 +857,7 @@ namespace bb::scene::entities {
 		if (keepable) {
 			c.parent       = e->parent;
 			c.parent_stamp = parent_stamp;
-			memcpy(c.made_of, e->position.data(), sizeof(c.made_of));
+			keep_state(c.made_of, *e);
 			c.stamp = stamp = ++transform_stamps;
 		}
 		return out;
@@ -1004,8 +1004,8 @@ void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), 
 	}
 	for (uint32_t i = 0; i < entity_slots.count; i++) {
 		const bool now = shown[i & (prefetch_distance - 1)];
-		// An entity is spread over nine cache lines of which a scan reads the ones with its place, look, fade and surfaces. They
-		// are far apart from each other and from the previous entity, so they are asked for a few entities before they are used, if
+		// An entity is spread over nine cache lines of which a scan reads the first three, with its place, surfaces and look. They
+		// are far apart from the previous entity, so they are asked for a few entities before they are used, if
 		// they will be: an entity in a hidden branch is passed over by its type and link alone, without reading any of its lines.
 		if (i + prefetch_distance < entity_slots.count) {
 			const uint32_t later = i + prefetch_distance;
@@ -1015,7 +1015,7 @@ void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), 
 				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
 				bb::prefetch(ahead);
 				if (type == entity_type::MESH) { // The other types are few, and are found by their first line.
-					for (size_t line : { size_t(1), size_t(4), size_t(5), size_t(6) }) {
+					for (size_t line : { size_t(1), size_t(2) }) {
 						bb::prefetch(ahead + line * 64);
 					}
 				}
