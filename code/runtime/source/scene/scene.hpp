@@ -640,8 +640,15 @@ namespace bb {
 	};
 
 	struct entity {
-		// The first cache line has what nearly every command reads: the type and flags, the parent, where the entity is, and the tree of
-		// children.
+		// The members are in groups of whole cache lines, by what reads them together (see the static_asserts below). A few are kept away
+		// from their group on purpose, which says so.
+
+		// Cache line 1: what nearly every command reads.
+		int         parent      = 0; // Handle, 0 for none.
+		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
+		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
+		// The first is here and not with the others below, as walks down the tree read it together with the flags.
+		int         first_child = 0;
 		// The type and the flags share 32 bits. Everything in them starts as 0, so a new entity only has to be given its type.
 		// Only the thread of the program may write them: two threads that set different flags of one entity would undo each other.
 		union {
@@ -679,88 +686,94 @@ namespace bb {
 				};
 			};
 		};
-		int         parent = 0; // Handle, 0 for none.
-		vector3     position = { 0, 0, 0 };
+		int         children = 0; // How many entities have this one as their parent.
+		// Rotation, position and scale each start at a multiple of 16 bytes. The numbers after position and scale are not theirs: only
+		// ever write 12 bytes there. rotation to scale are compared in one piece to see whether an entity moved (entity_state_size).
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
 		// turn_matrix in scene/transforms.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
 		// EntityRoll read the angles back from it, like the original.
 		quaternion  rotation = quaternion::identity();
+		vector3     position = { 0, 0, 0 };
+		int         order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		vector3     scale    = { 1, 1, 1 };
-		int         children = 0; // How many entities have this one as their parent.
-		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
-		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
-		int         first_child = 0;
 		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
 		// that the arrays beside the entities are indexed by without working it out of the address.
 		int         self = 0;
-		int         prev_sibling = 0, next_sibling = 0;
-		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
-		// that have none, such as the skeleton of an animated model (see pick_count_add).
-		uint32_t    pick_count = 0;
-		int         last_child = 0; // In the 4 bytes before name, out of the first cache line, as only adding a child reads it.
-		char*       name   = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
 
-		// Appearance (meshes)
-		vector4 color  = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
-		int   fx       = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
-		int   texture  = 0; // Handle, 0 for none.
-		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		level_data* level = nullptr; // Of a level (LoadBSP) only: see level_data.
-		// Collisions and picking, see collision/collision.cpp
-		int   coll_type = 0;              // 0 = does not collide
-		vector2 radius = { 1, 1 };       // Of the ellipsoid that collides, and of the sphere that is picked.
-		vector3 box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
-		vector3 old_pos    = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
-		matrix4x4 old_matrix = {};        // Where it was, for what collides with it.
-
-		vector2 sprite_scale = { 1, 1 };
-		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
-		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
-		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
-		// Where it was at CaptureWorld, to draw it between there and where it is now.
-		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
-		vector3 capt_pos = { 0, 0, 0 }, capt_scl = { 1, 1, 1 };
-		quaternion capt_rot = quaternion::identity();
-		// Before capt_color, which is aligned to 16: these two fill the 8 bytes after capt_rot.
-		float sprite_angle    = 0;
-		float depth_fade = 0;             // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
-		vector4 capt_color = { 1, 1, 1, 1 };
-		int   order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
-		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
-		int   custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
-		// SetEntityDepthTest and the rest: a render_state_id, 0 for none.
-		uint32_t render = 0;
-		float shininess = 0;
-		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
+		// Cache lines 2 and 3: how it looks, which drawing reads for every mesh.
 		buffer<surface*> surfaces;
-		terrain_data*    terrain = nullptr;
-		plane_data*      plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
-		animation*       anim    = nullptr; // Of the top of an animated model, see scene/animation.cpp
-		md2_state*       md2     = nullptr; // Of a model from an .md2 file, see models/md2.cpp
-		model_load*      loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
-		anim_node*       pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
-
-		// Of a camera only (made with it by add_entity, freed with it): see camera_data.
-		camera_data* cam = nullptr;
-
-		// Of a light only (made with it by add_entity or set_entity_type, freed with it): see light_data.
-		light_data* light = nullptr;
-
+		vector4 color    = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
+		int   texture    = 0; // Handle, 0 for none.
+		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
+		int   fx         = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
+		int   custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
+		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
+		uint32_t render  = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
+		float shininess  = 0;
+		float depth_fade = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
+		float fade_near  = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
 		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
 		uint64_t light_channel = ~uint64_t(0);
+		terrain_data* terrain = nullptr;
+		plane_data*   plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
+		level_data*   level   = nullptr; // Of a level (LoadBSP) only: see level_data.
 
+		// Cache line 4: what only some entities have.
+		md2_state*  md2          = nullptr; // Of a model from an .md2 file, see models/md2.cpp
+		animation*  anim         = nullptr; // Of the top of an animated model, see scene/animation.cpp
+		model_load* loading      = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
+		anim_node*  pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
+		// Of a camera only (made with it by add_entity, freed with it): see camera_data.
+		camera_data* cam   = nullptr;
+		// Of a light only (made with it by add_entity or set_entity_type, freed with it): see light_data.
+		light_data*  light = nullptr;
+		vector2 sprite_scale  = { 1, 1 };
+		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
+
+		// Cache line 5: its name, the rest of the tree, and what is read less often than the lines above.
+		char*   name         = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
+		int     last_child   = 0;
+		int     prev_sibling = 0, next_sibling = 0;
+		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
+		// that have none, such as the skeleton of an animated model (see pick_count_add).
+		uint32_t pick_count  = 0;
+		vector3 cull_box[2]  = {}; // The corner (x, y, z) and the size (width, height, depth)
+		float   sprite_angle = 0;  // Here and not with the rest of the sprite, as it fills the line.
+		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
+		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
+
+		// Cache line 6: where it was at CaptureWorld, to draw it between there and where it is now. Whether it was captured is a flag in the
+		// first line, so that an entity that never was doesn't cost this one.
+		alignas(64) vector4 capt_color = { 1, 1, 1, 1 };
+		quaternion capt_rot   = quaternion::identity();
+		vector3    capt_pos   = { 0, 0, 0 };
+		float      tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
+		vector3    capt_scl   = { 1, 1, 1 };
+
+		// Cache lines 7 and 8: collisions and picking, see collision/collision.cpp.
+		alignas(64) matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
+		vector3 old_pos   = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
+		int     coll_type = 0;           // 0 = does not collide
+		vector2 radius    = { 1, 1 };    // Of the ellipsoid that collides, and of the sphere that is picked.
+		vector3 box[2]    = {};          // The corner (x, y, z) and the size (width, height, depth)
 	};
 
-	/** How many floats the position, rotation and scale of an entity are: they follow each other, so that what was made of them
-	    (matrices, cull records, the snapshots of collisions and picks) can be told to be still right by comparing them at once. */
-	constexpr size_t entity_state_floats = 3 + 4 + 3;
-	static_assert(offsetof(entity, rotation) == offsetof(entity, position) + 3 * sizeof(float), "position, rotation and scale follow each other");
-	static_assert(offsetof(entity, scale) == offsetof(entity, rotation) + 4 * sizeof(float), "position, rotation and scale follow each other");
-	static_assert(offsetof(entity, scale) + 3 * sizeof(float) <= 64, "position, rotation and scale stay on the first cache line");
-	static_assert(offsetof(entity, parent) == sizeof(uint32_t), "the type and the flags take 32 bits");
-	static_assert(offsetof(entity, self) + sizeof(int) <= 64, "a command given the entity reads its handle from the first cache line");
+	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
+	    collisions and picks) can be told to be still right by comparing them at once. order lies between them, so EntityOrder looks like
+	    a move, which only works something out again. */
+	constexpr size_t entity_state_size = offsetof(entity, scale) + 3 * sizeof(float) - offsetof(entity, rotation);
+	using entity_state = std::array<uint32_t, entity_state_size / sizeof(uint32_t)>;
+	/** Copies the state of an entity out, to compare it later. */
+	inline void keep_state(entity_state& state, entity const& e) { memcpy(state.data(), e.rotation.data(), entity_state_size); }
+	/** Whether the entity still has the state that was kept. */
+	inline bool same_state(entity_state const& state, entity const& e) { return memcmp(state.data(), e.rotation.data(), entity_state_size) == 0; }
+	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
+	static_assert(entity_state_size == 44, "only order lies between rotation, position and scale");
+	static_assert(offsetof(entity, self) + sizeof(int) == 64, "a command given the entity reads its handle from the first cache line");
+	static_assert((offsetof(entity, surfaces) == 64) && (offsetof(entity, fx) == 128) && (offsetof(entity, md2) == 192) && (offsetof(entity, name) == 256), "each group starts on a cache line");
+	static_assert((offsetof(entity, capt_color) == 320) && (offsetof(entity, old_matrix) == 384), "each group starts on a cache line");
+	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
 	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
 	inline int entity_blend(entity const& e)
@@ -1033,7 +1046,7 @@ namespace bb {
 	 * An epoch of 0 is a record that was not made, or has to be made again.
 	 */
 	struct cull_record {
-		float    state[entity_state_floats]; // position, rotation and scale of the entity, as they are in it.
+		entity_state state; // Rotation, position and scale of the entity.
 		uint32_t epoch;
 		vector3  center;
 		float    radius;

@@ -316,7 +316,7 @@ namespace bb::collision {
 	// none of these changed. What moves in the update is always tested, and its numbers change all the time, so they are left out.
 	struct bp_signature {
 		int   handle, parent;
-		float     state[entity_state_floats]; // Position, rotation and scale.
+		entity_state state; // Rotation, position and scale.
 		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
 		matrix4x4 old_matrix;
 		float radius;
@@ -466,7 +466,7 @@ namespace bb::collision {
 		if (s.moves || s.terrain) {
 			return; // Always tested, so its numbers do not matter.
 		}
-		memcpy(s.state, e->position.data(), sizeof(s.state));
+		keep_state(s.state, *e);
 		if (e->parent) {
 			s.world = world_matrix(handle);
 		}
@@ -740,7 +740,7 @@ namespace bb::collision {
 		s.parent  = e->parent;
 		s.hidden  = e->hidden;
 		s.terrain = e->terrain != nullptr;
-		memcpy(s.state, e->position.data(), sizeof(s.state));
+		keep_state(s.state, *e);
 		s.radius = e->radius;
 		s.has_box = e->has_box;
 		memcpy(s.box, e->box, sizeof(s.box));
@@ -760,7 +760,7 @@ namespace bb::collision {
 			}
 			s.above[level].handle = up;
 			s.above[level].hidden = a->hidden;
-			memcpy(s.above[level].state, a->position.data(), sizeof(s.above[level].state));
+			keep_state(s.above[level].state, *a);
 			up = a->parent;
 		}
 		(void)handle;
