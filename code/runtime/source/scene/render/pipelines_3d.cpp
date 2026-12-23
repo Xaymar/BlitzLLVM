@@ -104,7 +104,7 @@ namespace bb::gfx {
 		memcpy(k.limit.data(), limits.data(), sizeof(limits));
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
 		const packed_layout* packed = packed_layout_of(color_format);
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			k.scale[c] = packed ? 255.0f / float((1u << packed->bits[c]) - 1u) : 1.0f;
 		}
 

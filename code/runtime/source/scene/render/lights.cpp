@@ -201,13 +201,13 @@ namespace bb::gfx {
 		vector2 v = { float(vi) * 0.5f - 1.0f, float(vi + 1) * 0.5f - 1.0f };
 		vector3& lo   = grid.lo[cell];
 		vector3& hi   = grid.hi[cell];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			lo[k] = 1e30f;
 			hi[k] = -1e30f;
 		}
 		for (int corner = 0; corner < 8; corner++) {
 			float zc = z[corner & 1], xc = u[(corner >> 1) & 1] * zc / grid.sx, yc = v[(corner >> 2) & 1] * zc / grid.sy;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float p = xc * grid.axes[0][k] + yc * grid.axes[1][k] + zc * grid.axes[2][k];
 				lo[k]   = fminf(lo[k], p);
 				hi[k]   = fmaxf(hi[k], p);
@@ -221,7 +221,7 @@ namespace bb::gfx {
 				most[i] = least[i] = light_weight[i];
 			} else {
 				float nearest = 0, farthest = 0;
-				for (int k = 0; k < 3; k++) {
+				for (uint32_t k = 0; k < 3; k++) {
 					float below = lo[k] - light[k], above = light[k] - hi[k];
 					float d     = fmaxf(fmaxf(below, above), 0.0f);
 					nearest += d * d;
@@ -250,7 +250,7 @@ namespace bb::gfx {
 	static bool grid_cell_of(vector3 const& center, float radius, uint32_t& cell)
 	{
 		vector3 c;
-		for (int axis = 0; axis < 3; axis++) {
+		for (uint32_t axis = 0; axis < 3; axis++) {
 			c[axis] = center[0] * grid.axes[axis][0] + center[1] * grid.axes[axis][1] + center[2] * grid.axes[axis][2];
 		}
 		if (c[2] <= grid.near_plane) {
@@ -266,7 +266,7 @@ namespace bb::gfx {
 			build_grid_cell(cell);
 		}
 		float margin = 1e-3f * (1.0f + radius);
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			if (center[k] - radius < grid.lo[cell][k] + margin || center[k] + radius > grid.hi[cell][k] - margin) {
 				return false;
 			}

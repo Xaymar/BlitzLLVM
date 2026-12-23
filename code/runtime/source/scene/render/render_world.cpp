@@ -101,10 +101,10 @@ namespace bb::gfx {
 		const float4 lx = { lo[0], hi[0], lo[0], hi[0] }, ly = { lo[1], lo[1], hi[1], hi[1] };
 		const float4 lz[2] = { splat(lo[2]), splat(hi[2]) };
 		float4 corner[3][2]; // [x, y, z][corners 0-3, 4-7]
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			const float4 xy = splat(m[0 + row]) * lx + splat(m[4 + row]) * ly;
 			const float4 t  = splat(float(double(m[12 + row]) - double(origin[row])));
-			for (int half = 0; half < 2; half++) {
+			for (uint32_t half = 0; half < 2; half++) {
 				corner[row][half] = xy + splat(m[8 + row]) * lz[half] + t;
 			}
 		}
@@ -130,7 +130,7 @@ namespace bb::gfx {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 center;
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			center[row] = float(double(r.center[row]) - double(origin[row]));
 		}
 		const float4 x = splat(center[0]), y = splat(center[1]), z = splat(center[2]);
@@ -151,7 +151,7 @@ namespace bb::gfx {
 			return;
 		}
 		float norm = 0;
-		for (int i = 0; i < 12; i++) {
+		for (uint32_t i = 0; i < 12; i++) {
 			if ((i & 3) != 3) {
 				norm += m[i] * m[i];
 			}
@@ -162,24 +162,24 @@ namespace bb::gfx {
 			// A sprite is turned towards the camera when it is drawn: its corners are around the position, at most as far as the
 			// corner of the square and where it is held are away, times the size it was given and the scale of the entity.
 			float reach = 0, held = sqrtf(mesh.look.sprite.handle[0] * mesh.look.sprite.handle[0] + mesh.look.sprite.handle[1] * mesh.look.sprite.handle[1]);
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float far_side = fmaxf(fabsf(lo[k]), fabsf(hi[k]));
 				reach += far_side * far_side;
 			}
 			float size = fmaxf(fabsf(mesh.look.sprite.scale[0]), fabsf(mesh.look.sprite.scale[1]));
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				r.center[row] = m[12 + row];
 			}
 			float magnitude = fabsf(r.center[0]) + fabsf(r.center[1]) + fabsf(r.center[2]);
 			r.radius = (sqrtf(reach) + held) * size * fmaxf(1.0f, growth) * 1.01f + 1e-5f * magnitude + 1e-3f;
 		} else {
 			vector3 local, half; float diagonal = 0;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				local[k] = 0.5f * (lo[k] + hi[k]);
 				half[k]  = 0.5f * (hi[k] - lo[k]);
 				diagonal += half[k] * half[k];
 			}
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				r.center[row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
 			}
 			float magnitude = fabsf(r.center[0]) + fabsf(r.center[1]) + fabsf(r.center[2]);
@@ -301,7 +301,7 @@ namespace bb::gfx {
 			// The matrix of the program has Y up and the depth from 0 at the near plane to 1 at the far plane. The renderer's Y points
 			// down and its depth is reversed: the second row is negated and the third becomes the fourth minus the third.
 			matrix4x4 const& m = cam.cam->cam_projection_matrix;
-			for (int c = 0; c < 4; c++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				p[c * 4 + 0] = m[c * 4 + 0];
 				p[c * 4 + 1] = -m[c * 4 + 1];
 				p[c * 4 + 2] = m[c * 4 + 3] - m[c * 4 + 2];
@@ -410,12 +410,12 @@ namespace bb::gfx {
 	static void view_planes(matrix4x4 const& vp, vector4* planes)
 	{
 		vector4 row[4];
-		for (int r = 0; r < 4; r++) {
-			for (int c = 0; c < 4; c++) {
+		for (uint32_t r = 0; r < 4; r++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				row[r][c] = vp[c * 4 + r];
 			}
 		}
-		for (int c = 0; c < 4; c++) {
+		for (uint32_t c = 0; c < 4; c++) {
 			planes[0][c] = row[3][c] + row[0][c];
 			planes[1][c] = row[3][c] - row[0][c];
 			planes[2][c] = row[3][c] + row[1][c];
@@ -423,9 +423,9 @@ namespace bb::gfx {
 			planes[4][c] = row[2][c];
 			planes[5][c] = row[3][c] - row[2][c];
 		}
-		for (int i = 0; i < 6; i++) {
+		for (uint32_t i = 0; i < 6; i++) {
 			float len = sqrtf(planes[i][0] * planes[i][0] + planes[i][1] * planes[i][1] + planes[i][2] * planes[i][2]);
-			for (int c = 0; c < 4 && len > 1e-12f; c++) {
+			for (uint32_t c = 0; c < 4 && len > 1e-12f; c++) {
 				planes[i][c] /= len;
 			}
 		}
@@ -495,8 +495,8 @@ namespace bb::gfx {
 	static bool full_inverse(matrix4x4 const& m, double* out)
 	{
 		double a[4][8];
-		for (int r = 0; r < 4; r++) {
-			for (int c = 0; c < 4; c++) {
+		for (uint32_t r = 0; r < 4; r++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				a[r][c]     = double(m[c * 4 + r]);
 				a[r][c + 4] = (r == c) ? 1.0 : 0.0;
 			}
@@ -652,25 +652,25 @@ namespace bb::gfx {
 			// SMAA T2x: the picture moves by a fraction of a pixel, which the pass after the camera undoes by looking at where everything was.
 			if (!reflected) {
 				aa_vp = proj * view_rotation;
-				for (int k = 0; k < 3; k++) {
+				for (uint32_t k = 0; k < 3; k++) {
 					aa_origin[k] = double(eye[k]); // A float each, not the bytes of doubles.
 				}
 			}
 			// Moves the picture in clip space: what the fourth row gives (z for a perspective, 1 for an orthographic matrix) times the jitter.
-			for (int c = 0; c < 4; c++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				proj[c * 4 + 0] += aa_plan.jitter[0] * proj[c * 4 + 3];
 				proj[c * 4 + 1] += aa_plan.jitter[1] * proj[c * 4 + 3];
 			}
 		}
 		matrix4x4 to_eye = matrix4x4::identity();
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			to_eye[12 + k] = float(shift_to_eye[k]);
 		}
 		data.views          = { 1, 0, 0, 0 };
 		data.viewport[0]    = { float(viewport.w), float(viewport.h), 0, 0 };
 		data.viewprojection[0] = proj * view_rotation * to_eye;
-		for (int axis = 0; axis < 3; axis++) {
-			for (int k = 0; k < 3; k++) {
+		for (uint32_t axis = 0; axis < 3; axis++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				data.camera[axis][0][k] = view_rotation[k * 4 + axis]; // The rows of the view are the axes of the camera.
 			}
 			data.camera[axis][0][3] = 0;
@@ -690,13 +690,13 @@ namespace bb::gfx {
 		// Whole nanoseconds wrap in integers, so the only float work is one multiply (no fmod, nothing to fuse).
 		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
 		data.time                 = { float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f };
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			data.eye[0][k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
 		}
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			float* light = data.light_position[i];
 			if (light[3] > 0) { // Not a direction.
-				for (int k = 0; k < 3; k++) {
+				for (uint32_t k = 0; k < 3; k++) {
 					light[k] = float(double(light[k]) - double(current_origin[k]));
 				}
 			}
@@ -753,10 +753,10 @@ namespace bb::gfx {
 			planes[5] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
 		}
 		if (culling.has_source && !reflected) {
-			for (int i = 0; i < 6; i++) {
+			for (uint32_t i = 0; i < 6; i++) {
 				vector4 const& source = culling.planes[i];
 				double         shift  = 0;
-				for (int k = 0; k < 3; k++) {
+				for (uint32_t k = 0; k < 3; k++) {
 					shift += double(source[k]) * (double(current_origin[k]) - double(culling.origin[k]));
 				}
 				memcpy(planes[i].data(), source.data(), sizeof(float) * 3);
@@ -765,7 +765,7 @@ namespace bb::gfx {
 		}
 		memcpy(current_planes, planes, sizeof(current_planes));
 		float camera_norm = 0;
-		for (int i = 0; i < 12; i++) {
+		for (uint32_t i = 0; i < 12; i++) {
 			if ((i & 3) != 3) {
 				camera_norm += current_camera[i] * current_camera[i];
 			}
@@ -1142,7 +1142,7 @@ namespace bb::gfx {
 			return false;
 		}
 		// The corners of the view in clip space: x and y from -1 to 1, the depth 1 at the near and 0 at the far plane (it is reversed).
-		for (int corner = 0; corner < 8; corner++) {
+		for (uint32_t corner = 0; corner < 8; corner++) {
 			double c[4] = { (corner & 1) ? 1.0 : -1.0, (corner & 2) ? 1.0 : -1.0, (corner & 4) ? 0.0 : 1.0, 1.0 }, p[4];
 			for (int r = 0; r < 4; r++) {
 				p[r] = inverse[r] * c[0] + inverse[4 + r] * c[1] + inverse[8 + r] * c[2] + inverse[12 + r] * c[3];
@@ -1150,7 +1150,7 @@ namespace bb::gfx {
 			if (!(fabs(p[3]) > 1e-12) || !std::isfinite(p[0] / p[3]) || !std::isfinite(p[1] / p[3]) || !std::isfinite(p[2] / p[3])) {
 				return false;
 			}
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				out.corners[corner][k] = p[k] / p[3];
 			}
 		}
@@ -1164,21 +1164,21 @@ namespace bb::gfx {
 	{
 		matrix4x4 const& basis = views[0].world;
 		double axes[3][3];
-		for (int a = 0; a < 3; a++) {
+		for (uint32_t a = 0; a < 3; a++) {
 			double len = sqrt(double(basis[a * 4]) * basis[a * 4] + double(basis[a * 4 + 1]) * basis[a * 4 + 1] + double(basis[a * 4 + 2]) * basis[a * 4 + 2]);
 			if (len < 1e-9) {
 				return false;
 			}
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				axes[a][k] = double(basis[a * 4 + k]) / len;
 			}
 		}
 		double lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 }, near_z = 1e300, far_z = 0, widest = 0;
 		for (uint32_t v = 0; v < count; v++) {
 			double vlo[2] = { 1e300, 1e300 }, vhi[2] = { -1e300, -1e300 };
-			for (int corner = 0; corner < 8; corner++) {
+			for (uint32_t corner = 0; corner < 8; corner++) {
 				double rel[3], c[3];
-				for (int k = 0; k < 3; k++) {
+				for (uint32_t k = 0; k < 3; k++) {
 					rel[k] = views[v].corners[corner][k] - double(basis[12 + k]);
 				}
 				for (int a = 0; a < 3; a++) {
@@ -1206,7 +1206,7 @@ namespace bb::gfx {
 		}
 		// Inside is where a * x + b * y + c * z + d >= 0, with x, y and z relative to the eye: x - lo * z >= 0 is right of the left plane, and so on.
 		double n[6][4] = {};
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			n[0][k] = axes[0][k] - lo[0] * axes[2][k];
 			n[1][k] = hi[0] * axes[2][k] - axes[0][k];
 			n[2][k] = axes[1][k] - lo[1] * axes[2][k];
@@ -1216,9 +1216,9 @@ namespace bb::gfx {
 		}
 		n[4][3] = far_z;
 		n[5][3] = -near_z;
-		for (int i = 0; i < 6; i++) {
+		for (uint32_t i = 0; i < 6; i++) {
 			double len = sqrt(n[i][0] * n[i][0] + n[i][1] * n[i][1] + n[i][2] * n[i][2]);
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				planes[i][k] = float(n[i][k] / len);
 			}
 		}
@@ -1313,7 +1313,7 @@ namespace bb::gfx {
 			}
 			const bool tied = roots[i] == roots[start]; // Only cameras of one SetCameraViewOf chain have the same root.
 			double distance = 0;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				double d = double(views[count].world[12 + k]) - double(views[0].world[12 + k]);
 				distance += d * d;
 			}
@@ -1377,9 +1377,9 @@ namespace bb::gfx {
 		vector3 lo, hi;
 		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !plane_of(mesh) && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
-			for (int corner = 0; corner < 8; corner++) {
+			for (uint32_t corner = 0; corner < 8; corner++) {
 				vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-				for (int row = 0; row < 3; row++) {
+				for (uint32_t row = 0; row < 3; row++) {
 					c.corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
 				}
 			}
@@ -1506,7 +1506,7 @@ namespace bb::gfx {
 			}
 			clips = clips || views[v].clips;
 			float norm = 0;
-			for (int i = 0; i < 12; i++) {
+			for (uint32_t i = 0; i < 12; i++) {
 				norm += ((i & 3) != 3) ? views[v].world[i] * views[v].world[i] : 0.0f;
 			}
 			growth = fmaxf(growth, sqrtf(norm));
@@ -1648,7 +1648,7 @@ namespace bb::gfx {
 		vp = proj * view;
 
 		vector4 clip;
-		for (int row = 0; row < 4; row++) {
+		for (uint32_t row = 0; row < 4; row++) {
 			clip[row] = vp[0 + row] * x + vp[4 + row] * y + vp[8 + row] * z + vp[12 + row];
 		}
 		out[2] = clip[3];
@@ -1676,8 +1676,8 @@ namespace bb::gfx {
 	static bool invert_matrix(matrix4x4 const& m, double* out)
 	{
 		double a[4][8];
-		for (int r = 0; r < 4; r++) {
-			for (int c = 0; c < 4; c++) {
+		for (uint32_t r = 0; r < 4; r++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				a[r][c]     = m[c * 4 + r];
 				a[r][c + 4] = (r == c) ? 1 : 0;
 			}
@@ -1814,7 +1814,7 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		bool  any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
 		if (e->drawn.has_cull_box) {
 			// MeshCullBox says what box decides.
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				mesh_lo[k] = e->look.cull_box[0][k];
 				mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
 			}
@@ -1828,9 +1828,9 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 
 	matrix4x4 m = bb::world_matrix(entity);
 	vector3 corners[8];
-	for (int corner = 0; corner < 8; corner++) {
+	for (uint32_t corner = 0; corner < 8; corner++) {
 		vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
 		}
 	}
@@ -1842,13 +1842,13 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 
 	// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
 	vector4 row[4];
-	for (int r = 0; r < 4; r++) {
-		for (int c = 0; c < 4; c++) {
+	for (uint32_t r = 0; r < 4; r++) {
+		for (uint32_t c = 0; c < 4; c++) {
 			row[r][c] = vp[c * 4 + r];
 		}
 	}
 	vector4 planes[6];
-	for (int c = 0; c < 4; c++) {
+	for (uint32_t c = 0; c < 4; c++) {
 		planes[0][c] = row[3][c] + row[0][c];
 		planes[1][c] = row[3][c] - row[0][c];
 		planes[2][c] = row[3][c] + row[1][c];
@@ -1923,18 +1923,18 @@ int32_t bb_camera_pick(int32_t camera, float x, float y)
 		double ends[2][3];
 		for (int end = 0; end < 2; end++) {
 			double clip[4] = { ndc_x, -ndc_y, double(end), 1 }, p[4];
-			for (int r = 0; r < 4; r++) {
+			for (uint32_t r = 0; r < 4; r++) {
 				p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
 			}
 			if (fabs(p[3]) < 1e-12) {
 				return 0;
 			}
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				ends[end][r] = p[r] / p[3];
 			}
 		}
 		double start[3], finish[3];
-		for (int r = 0; r < 3; r++) {
+		for (uint32_t r = 0; r < 3; r++) {
 			start[r]  = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
 			finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
 		}

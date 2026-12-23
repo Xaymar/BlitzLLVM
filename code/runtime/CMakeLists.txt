@@ -346,7 +346,7 @@ list(APPEND _SOURCES ${BLITZRT_TEST_HOOK_SOURCES})
 
 # Counts, sizes and indices are unsigned in these areas (docs/Source-Cleanup.md, rule 10), so a comparison or conversion that mixes
 # signed and unsigned is an error there. An area joins the list once it is converted.
-set(BLITZRT_UNSIGNED_AREAS audio codecs collision core files graphics gui input kernels models network physics recompiler rhi shaders system text)
+set(BLITZRT_UNSIGNED_AREAS audio codecs collision core files graphics gui input kernels models network physics recompiler rhi scene/render shaders system text)
 if(MSVC)
 	set(_SIGN_ERRORS /clang:-Werror=sign-compare /clang:-Werror=sign-conversion)
 else()

@@ -120,7 +120,7 @@ namespace bb::gfx {
 		// texture, for example), and grouping them again would cost more than the calls it saves.
 		uint32_t runs = 1;
 		for (uint32_t i = first + 1; i < last; i++) {
-			runs += same_draw_state(draws[i - 1], draws[i]) ? 0 : 1;
+			runs += same_draw_state(draws[i - 1], draws[i]) ? 0u : 1u;
 		}
 		blended_bounds_wanted = runs * 32 >= last - first;
 		if (!blended_bounds_wanted) {
@@ -170,7 +170,7 @@ namespace bb::gfx {
 				h        = mix(h, k.index_count);
 				h        = mix(h, k.texture_set);
 				h        = mix(h, k.layer_group);
-				return mix(h, k.cull + (k.depth_write ? 4 : 0) + (k.stencil.enable ? 8 : 0) + (uint32_t(k.depth_compare) << 4));
+				return mix(h, k.cull + (k.depth_write ? 4u : 0u) + (k.stencil.enable ? 8u : 0u) + (uint32_t(k.depth_compare) << 4));
 			}
 		};
 		std::unordered_map<state_key, int, state_hash> states;
@@ -204,7 +204,7 @@ namespace bb::gfx {
 			int at = 0;
 			for (int y = y0; y <= y1; y++) {
 				for (int x = x0; x <= x1; x++) {
-					int i = y * grid + x;
+					size_t i = size_t(y * grid + x);
 					if (cell_layer[i] >= 0) {
 						at = std::max(at, (cell_state[i] == state[u]) ? cell_layer[i] : cell_layer[i] + 1);
 					}
@@ -213,8 +213,8 @@ namespace bb::gfx {
 			layer[u] = at;
 			for (int y = y0; y <= y1; y++) {
 				for (int x = x0; x <= x1; x++) {
-					cell_layer[y * grid + x] = at;
-					cell_state[y * grid + x] = state[u];
+					cell_layer[size_t(y * grid + x)] = at;
+					cell_state[size_t(y * grid + x)] = state[u];
 				}
 			}
 		}
