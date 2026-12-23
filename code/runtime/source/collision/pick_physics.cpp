@@ -82,7 +82,7 @@ namespace pick_physics {
 	{
 		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
 		vector3 s;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			s[k] = length(axis[k]);
 			if (!(s[k] > 1e-6f) || !isfinite(s[k])) {
 				return false;
