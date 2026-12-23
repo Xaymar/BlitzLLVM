@@ -166,7 +166,7 @@ int32_t bb_create_bone(int32_t parent, const char* name)
 	if (!(p->skeleton & (skeleton_mesh | skeleton_bone))) {
 		anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
 	}
-	int handle                    = add_entity(PIVOT, parent);
+	int handle                    = add_entity(entity_type::PIVOT, parent);
 	get_entity(handle)->skeleton = skeleton_bone;
 	if (bb_slen(name)) {
 		bb_name_entity(handle, name);

@@ -522,7 +522,38 @@ namespace bb {
 	constexpr int texture_frame_shift = 20;
 	constexpr int texture_handle_mask  = (1 << texture_frame_shift) - 1;
 
-	enum entity_kind { PIVOT = 0, CAMERA = 1, LIGHT = 2, MESH = 3 };
+	/** What an entity is. It never changes while the entity lives, except for the stand-in of LoadAnimMesh with AsyncLoading (set_entity_type). */
+	enum class entity_type : uint8_t {
+		INVALID = 0, // A free slot.
+		// Not drawn:
+		PIVOT    = 1,
+		CAMERA   = 2,
+		LIGHT    = 3,
+		LISTENER = 4,
+		MIRROR   = 5,
+		// Drawn, all with bit 3 set (see is_drawn):
+		MESH    = 8, // Also the models of LoadMD2.
+		SPRITE  = 9,
+		PLANE   = 10,
+		TERRAIN = 11,
+		BSP     = 12,
+	};
+
+	/** Whether entities of the type have surfaces and a look. The mesh commands take all of them, not only MESH. */
+	constexpr bool is_drawn(entity_type type) { return (uint8_t(type) & 8) != 0; }
+
+	/** Whether the type is one that was asked for. Asking for MESH means everything that is drawn: to a program sprites, planes, terrains
+	    and levels are meshes too. */
+	constexpr bool is_type(entity_type type, entity_type wanted)
+	{
+		return (wanted == entity_type::MESH) ? is_drawn(type) : (type == wanted);
+	}
+
+	/** Whether the entity is only a place in the scene: nothing of it is drawn, and it is neither a camera nor a light. */
+	constexpr bool is_place(entity_type type)
+	{
+		return (type == entity_type::PIVOT) || (type == entity_type::LISTENER) || (type == entity_type::MIRROR);
+	}
 
 	// The bits of entity::skeleton: a bone of CreateBone, a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and
 	// a mesh whose bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
@@ -596,7 +627,7 @@ namespace bb {
 	struct entity {
 		// The first cache line has what nearly every command reads: the parent, where the entity is, whether it is hidden, still loading
 		// or captured, and the tree of children.
-		int         kind   = PIVOT;
+		entity_type type   = entity_type::INVALID;
 		int         parent = 0; // Handle, 0 for none.
 		vector3     position = { 0, 0, 0 };
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
@@ -649,7 +680,6 @@ namespace bb {
 		vector2 sprite_scale = { 1, 1 };
 		vector2 sprite_handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
-		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
 		// These two are in the padding after has_cull_box, so that render has 4 bytes and the entity keeps its size.
 		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
@@ -685,7 +715,7 @@ namespace bb {
 		// Of a camera only (made with it by add_entity, freed with it): see camera_data.
 		camera_data* cam = nullptr;
 
-		// Of a light only (made with it by add_entity or set_entity_kind, freed with it): see light_data.
+		// Of a light only (made with it by add_entity or set_entity_type, freed with it): see light_data.
 		light_data* light = nullptr;
 
 		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
@@ -709,7 +739,7 @@ namespace bb {
 	/** Calls visit for every mirror that can be seen (neither it nor any of its parents is hidden), in the order of their handles. */
 	void         for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user);
 	/** Whether an entity is of the class Mirror (CreateMirror). */
-	inline bool  is_mirror(entity const& e) { return e.cls && !strcmp(e.cls, "Mirror"); }
+	inline bool  is_mirror(entity const& e) { return e.type == entity_type::MIRROR; }
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
 	extern int   crossfade_links;
 	/** EntityCrossFade: whether the links of crossfades are there at all, so that draws without them don't look. Inline, as every drawn
@@ -725,7 +755,7 @@ namespace bb {
 	// Every entity lives in one range of addresses that is reserved when the first one is made, in a slot of entity_stride bytes:
 	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
 	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
-	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the kind entity_free.
+	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the type INVALID.
 	// Behind the entity the slot has the header of the handle that modern programs hold (typed handles, core/handles.h): its address is
 	// the handle, and it counts the variables that hold it, so that a freed slot is not given to a new entity while one still does.
 	// Commands find the entity from it by a constant offset, and only read the header when a holder changes or the entity is freed,
@@ -733,8 +763,7 @@ namespace bb {
 	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
 	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
 	constexpr size_t entity_stride = (entity_header_offset + sizeof(bb_handle_header) + 63) & ~size_t(63);
-	constexpr int    entity_free   = -1;
-	// An entity is never destroyed: freeing it only sets its kind, and a new entity is made over it. So nothing may be left for a
+	// An entity is never destroyed: freeing it only sets its type, and a new entity is made over it. So nothing may be left for a
 	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
 	static_assert(std::is_trivially_destructible_v<entity>, "entity slots are reused without destructors");
 	// Where the slots are and how many there are, together so that a lookup reads both from one line.
@@ -764,7 +793,7 @@ namespace bb {
 			return nullptr;
 		}
 		entity* e = entity_slot(index);
-		return (e->kind != entity_free) ? e : nullptr;
+		return (e->type != entity_type::INVALID) ? e : nullptr;
 	}
 
 	/** What get_entity does for an entity that is still loading or is a lazy node of an animation. */
@@ -790,13 +819,13 @@ namespace bb {
 	/** An entity with pose_linked is freed: its animation forgets it (scene/animation.cpp). */
 	void         pose_link_drop(int handle);
 	/** Changes whenever something that decides which nodes of an animation are written only when read (pose_linked) changes for an
-	    entity that is one: it can be picked, collides, changed its kind or was freed. Then every animation looks at its nodes again. */
+	    entity that is one: it can be picked, collides, changed its type or was freed. Then every animation looks at its nodes again. */
 	extern uint32_t pose_link_epoch;
 	/** Builds one model that is done being parsed, if there is one. */
 	bool         models_pump_one();
 	void         destroy_model_load(model_load* l, int handle);
-	/** For loading models: the kind that an entity turned out to be. */
-	void         set_entity_kind(int handle, int kind);
+	/** For loading models: the type that an entity turned out to be. */
+	void         set_entity_type(int handle, entity_type type);
 	/** Gives an entity a copy of the text as its name. The text of model files ends at its NUL, but that of a program can hold some. */
 	void         name_entity(entity& e, const char* text, size_t length);
 	matrix4x4    world_matrix(int handle);
@@ -992,7 +1021,7 @@ namespace bb {
 	vector3      tweened_color(entity const& e);
 
 	// For loading models (scene/animation.cpp), which builds entities and surfaces itself.
-	int       create_entity(int kind, int parent);
+	int       create_entity(entity_type type, int parent);
 	surface*  create_surface(int mesh_handle);
 	void      recalculate_normals(surface* s);
 	/** The normals of UpdateNormals for vertices that are not in a surface (yet), which loader threads may call. */
@@ -1046,12 +1075,12 @@ namespace bb {
 	/** Makes the mesh of a terrain match its heights, if they changed. */
 	void update_terrain(entity& e);
 
-	/** Calls the function for every visible entity of the given kind. */
-	void         for_each_visible(int kind, void (*visit)(int handle, entity& e, void* user), void* user);
+	/** Calls the function for every visible entity of the given type (see is_type: MESH stands for everything that is drawn). */
+	void         for_each_visible(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
 	/** The same in the order of the tree, like the original walks it: an entity, then its children in the order they became
 	    children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
 	    original takes them in the order they were made or lost their parent. */
-	void         for_each_visible_in_tree(int kind, void (*visit)(int handle, entity& e, void* user), void* user);
+	void         for_each_visible_in_tree(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
 	/** Hides or shows an entity like HideEntity and ShowEntity, for the loaders. Whatever changes entity::hidden or entity::parent
 	    goes through here, HideEntity, ShowEntity or EntityParent, as the scans for visible entities keep their own copy of both. */
 	void         set_entity_hidden(int handle, bool hidden);
@@ -1134,9 +1163,9 @@ namespace bb {
 			}
 		}
 	}
-	void grid_entity_added(int handle, int kind);
-	void grid_entity_removed(int handle, int kind);
-	void grid_kind_changed(int handle, int was, int now);
+	void grid_entity_added(int handle, entity_type type);
+	void grid_entity_removed(int handle, entity_type type);
+	void grid_type_changed(int handle, entity_type was, entity_type now);
 	/**
 	 * Calls the function for the visible meshes that may be in view of a camera, in the order of their handles, without reading
 	 * those that are known to be outside. Returns false if the grid is not used (then the caller has to visit every mesh). The

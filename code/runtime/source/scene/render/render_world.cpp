@@ -157,7 +157,7 @@ namespace bb::gfx {
 		}
 		// The length of a vector does not grow by more than the norm of the matrix, which the one over the entries is above.
 		float growth = sqrtf(norm);
-		if (mesh.sprite_mode) {
+		if (mesh.type == bb::entity_type::SPRITE) {
 			// A sprite is turned towards the camera when it is drawn: its corners are around the position, at most as far as the
 			// corner of the square and where it is held are away, times the size it was given and the scale of the entity.
 			float reach = 0, held = sqrtf(mesh.sprite_handle[0] * mesh.sprite_handle[0] + mesh.sprite_handle[1] * mesh.sprite_handle[1]);
@@ -184,7 +184,7 @@ namespace bb::gfx {
 			float magnitude = fabsf(r.center[0]) + fabsf(r.center[1]) + fabsf(r.center[2]);
 			r.radius = growth * sqrtf(diagonal) * 1.001f + 1e-5f * magnitude + 1e-3f;
 		}
-		r.sprite = mesh.sprite_mode ? 1 : 0;
+		r.sprite = (mesh.type == bb::entity_type::SPRITE) ? 1 : 0;
 		memcpy(r.state, mesh.position.data(), sizeof(r.state));
 		r.epoch = bb::mesh_epoch;
 		for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
@@ -252,7 +252,7 @@ namespace bb::gfx {
 		// Each surface is either solid or see-through, and a model can have both: the trunk of a tree and its leaves.
 		bb::update_terrain(mesh);
 		// Sprites turn towards the camera when they are drawn, so their box is checked then.
-		if (!mesh.sprite_mode && mesh_outside_view(mesh, m, *c->origin, c->planes)) {
+		if ((mesh.type != bb::entity_type::SPRITE) && mesh_outside_view(mesh, m, *c->origin, c->planes)) {
 			if (record.epoch != bb::mesh_epoch) {
 				remember_mesh(handle, mesh, m);
 			}
@@ -470,7 +470,7 @@ namespace bb::gfx {
 			for (int i = 0; i < count; i++) {
 				loops = loops || (seen[i] == next);
 			}
-			if (!n || (n->kind != bb::CAMERA) || loops) {
+			if (!n || (n->type != bb::entity_type::CAMERA) || loops) {
 				break;
 			}
 			current = next;
@@ -800,10 +800,10 @@ namespace bb::gfx {
 
 		bool shareable(bb::entity& e) const
 		{
-			if (e.sprite_mode || e.plane || (e.fade_far > 0)) {
+			if ((e.type == bb::entity_type::SPRITE) || e.plane || (e.fade_far > 0)) {
 				return false;
 			}
-			if (!clips || (e.kind != bb::MESH)) {
+			if (!clips || !bb::is_drawn(e.type)) {
 				return true;
 			}
 			for (uint32_t i = 0; i < e.surfaces.size; i++) {
@@ -982,7 +982,7 @@ namespace bb::gfx {
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
-				bb::for_each_visible(bb::MESH, collect_mesh, &collector);
+				bb::for_each_visible(bb::entity_type::MESH, collect_mesh, &collector);
 			}
 		}
 		{
@@ -1233,7 +1233,7 @@ namespace bb::gfx {
 			bb::entity* e    = bb::get_entity(current);
 			int         next = e ? e->cam->cam_view_of : 0;
 			bb::entity* n    = next ? bb::get_entity(next) : nullptr;
-			if (!n || (n->kind != bb::CAMERA) || (next == handle)) {
+			if (!n || (n->type != bb::entity_type::CAMERA) || (next == handle)) {
 				break;
 			}
 			current = next;
@@ -1374,7 +1374,7 @@ namespace bb::gfx {
 		}
 		c.position = { m[12], m[13], m[14] };
 		vector3 lo, hi;
-		c.boxed = !mesh.sprite_mode && !mesh.plane && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !mesh.plane && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (int corner = 0; corner < 8; corner++) {
 				vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
@@ -1523,7 +1523,7 @@ namespace bb::gfx {
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(planes, origin, growth, collect_candidate, &walk, mesh_skippable)) {
-				bb::for_each_visible(bb::MESH, collect_candidate, &walk);
+				bb::for_each_visible(bb::entity_type::MESH, collect_candidate, &walk);
 			}
 		}
 
@@ -1663,7 +1663,7 @@ namespace bb::gfx {
 	bb::entity* need_camera(int32_t handle, const char* what)
 	{
 		bb::entity* e = bb::get_entity(handle);
-		if (!e || (e->kind != bb::CAMERA)) {
+		if (!e || (e->type != bb::entity_type::CAMERA)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: this is not a camera.", what);
 			bb_runtime_error(message);
@@ -1725,7 +1725,7 @@ namespace bb::gfx {
 	{
 		for (int h = 1; h <= bb::entity_count(); h++) {
 			bb::entity* e = bb::get_entity(h);
-			if (e && (e->kind == bb::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
+			if (e && (e->type == bb::entity_type::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
 				e->cam->cam_buffer = 0;
 			}
 		}
@@ -1807,7 +1807,7 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 
 	// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
 	vector3 lo = { 0, 0, 0 }, hi = { 0, 0, 0 };
-	if (e->kind == bb::MESH) {
+	if (bb::is_drawn(e->type)) {
 		bb::update_terrain(*e);
 		vector3 mesh_lo, mesh_hi;
 		bool  any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
@@ -2003,9 +2003,9 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 		// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
 		// original (gxScene::begin); the others light nothing.
 		if (bb_compatibility()) {
-			bb::for_each_visible_in_tree(bb::LIGHT, collect_light, &lights);
+			bb::for_each_visible_in_tree(bb::entity_type::LIGHT, collect_light, &lights);
 		} else {
-			bb::for_each_visible(bb::LIGHT, collect_light, &lights);
+			bb::for_each_visible(bb::entity_type::LIGHT, collect_light, &lights);
 		}
 		current_light_count = lights.count;
 		channel_answer_count = 0;
@@ -2053,7 +2053,7 @@ void bb_render_world(float tween)
 		bb::gfx::preload_pose(); // Nothing once they are there.
 	}
 	camera_collector cameras;
-	bb::for_each_visible(bb::CAMERA, collect_camera, &cameras);
+	bb::for_each_visible(bb::entity_type::CAMERA, collect_camera, &cameras);
 	// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
 	// have the same order keep the order they were made in.
 	std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int a, int b) {

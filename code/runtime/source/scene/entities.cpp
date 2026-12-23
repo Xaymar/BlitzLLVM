@@ -82,7 +82,7 @@ namespace bb::scene {
 
 	static uint32_t         first_free = 0; // No slot below this is free.
 	static buffer<cull_record> cull_records; // What the renderer remembers of each entity to cull it, see cull_record.
-	static buffer<uint8_t>  entity_kinds; // The kind of each entity (by handle - 1), plus 1; 0 if the slot is free. A scan for one kind reads this and not the entities.
+	static buffer<entity_type> entity_types; // The type of each entity (by handle - 1), INVALID if the slot is free. A scan for one type reads this and not the entities.
 	// The parent of each entity (by handle - 1) times two, plus 1 if the entity is hidden (or the slot is free). A scan for the visible
 	// entities reads this and not the entities, so a hidden scene branch costs it four bytes per entity in one array and not the
 	// lines of every entity in it, which lie far apart in memory. Kept by link_state_changed wherever parent or hidden change.
@@ -98,17 +98,17 @@ namespace bb::scene {
 		entity_links[uint32_t(handle) - 1] = link_of(*entity_slot(uint32_t(handle) - 1));
 	}
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
-	// among many other entities, so it reads these lists and not entity_kinds.
-	static buffer<int> kind_lists[2];
+	// among many other entities, so it reads these lists and not entity_types.
+	static buffer<int> camera_list, light_list;
 
-	static buffer<int>* kind_list(int kind)
+	static buffer<int>* type_list(entity_type type)
 	{
-		return ((kind == CAMERA) || (kind == LIGHT)) ? &kind_lists[kind - CAMERA] : nullptr;
+		return (type == entity_type::CAMERA) ? &camera_list : ((type == entity_type::LIGHT) ? &light_list : nullptr);
 	}
 
-	static void kind_list_add(int handle, int kind)
+	static void type_list_add(int handle, entity_type type)
 	{
-		buffer<int>* list = kind_list(kind);
+		buffer<int>* list = type_list(type);
 		if (!list) {
 			return;
 		}
@@ -121,9 +121,9 @@ namespace bb::scene {
 		}
 	}
 
-	static void kind_list_remove(int handle, int kind)
+	static void type_list_remove(int handle, entity_type type)
 	{
-		buffer<int>* list = kind_list(kind);
+		buffer<int>* list = type_list(type);
 		if (!list) {
 			return;
 		}
@@ -182,10 +182,10 @@ namespace bb::scene {
 		return e;
 	}
 
-	entity* need_kind(int handle, int kind, const char* what)
+	entity* need_type(int handle, entity_type type, const char* what)
 	{
 		entity* e = need(handle, what);
-		if (e->kind != kind) {
+		if (!is_type(e->type, type)) {
 			char buffer[128];
 			snprintf(buffer, sizeof(buffer), "%s: entity %d is not the right kind of entity.", what, handle);
 			bb_runtime_error(buffer);
@@ -277,7 +277,7 @@ namespace bb::scene {
 		header->reserved = int32_t(entity_slots.count) + 1;
 		header->flags    = 0;
 		entity_slots.count++;
-		entity_kinds.push(0);
+		entity_types.push(entity_type::INVALID);
 		entity_links.push(1);
 		cull_records.push(cull_record{});
 		transforms.push(transform_cache{});
@@ -293,7 +293,7 @@ namespace bb::scene {
 		}
 	}
 
-	int add_entity(int kind, int parent)
+	int add_entity(entity_type type, int parent)
 	{
 		if (parent) {
 			need(parent, "CreateEntity");
@@ -302,7 +302,7 @@ namespace bb::scene {
 		uint32_t index = first_free;
 		// A slot whose entity was freed while a modern program still holds its handle stays out of use until the last holder lets go
 		// (entity_handle_release): the handle has to keep telling that its entity was freed, not become a new one.
-		while ((index < entity_slots.count) && (entity_kinds[index] || entity_header(index)->flags)) {
+		while ((index < entity_slots.count) && ((entity_types[index] != entity_type::INVALID) || entity_header(index)->flags)) {
 			index++;
 		}
 		if (index == entity_slots.count) {
@@ -313,20 +313,20 @@ namespace bb::scene {
 		}
 		first_free = index + 1;
 		entity* e  = new (entity_slot(index)) entity();
-		e->kind   = kind;
+		e->type   = type;
 		e->self   = int(index) + 1;
 		e->parent = parent;
-		if (kind == CAMERA) {
+		if (type == entity_type::CAMERA) {
 			e->cam = new camera_data();
-		} else if (kind == LIGHT) {
+		} else if (type == entity_type::LIGHT) {
 			e->light = new light_data();
 		}
 		const int handle = int(index) + 1;
-		entity_kinds[index]       = uint8_t(kind + 1);
+		entity_types[index]       = type;
 		entity_links[index]       = link_of(*e);
-		grid_entity_added(handle, kind);
+		grid_entity_added(handle, type);
 		pick_touched(handle);
-		kind_list_add(handle, kind);
+		type_list_add(handle, type);
 		if (parent) {
 			link_child(handle);
 		}
@@ -466,12 +466,12 @@ namespace bb::scene {
 		bb_str_free(e->name);
 		delete e->cam;
 		delete e->light;
-		grid_entity_removed(handle, e->kind);
-		kind_list_remove(handle, e->kind);
+		grid_entity_removed(handle, e->type);
+		type_list_remove(handle, e->type);
 		pick_touched(handle);
-		// The slot keeps the entity with only its kind changed, which get_entity_raw tells to be free by.
-		e->kind = entity_free;
-		entity_kinds[uint32_t(handle) - 1] = 0;
+		// The slot keeps the entity with only its type changed, which get_entity_raw tells to be free by.
+		e->type = entity_type::INVALID;
+		entity_types[uint32_t(handle) - 1] = entity_type::INVALID;
 		entity_links[uint32_t(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
 		cull_records[uint32_t(handle) - 1].epoch = 0;
 		// The handle that a modern program may hold is freed too: the slot is free again now, or when the last holder lets go.
@@ -533,15 +533,15 @@ namespace bb::scene {
 	{
 		entity* from = get_entity(source);
 		// The original has no copy of a camera, a light or a terrain: what it makes of them is a pivot in the same place.
-		bool    plain  = from->kind == CAMERA || from->kind == LIGHT || from->terrain;
-		int     handle = add_entity(plain ? PIVOT : from->kind, parent);
+		bool    plain  = (from->type == entity_type::CAMERA) || (from->type == entity_type::LIGHT) || (from->type == entity_type::TERRAIN);
+		int     handle = add_entity(plain ? entity_type::PIVOT : from->type, parent);
 		entity* to     = get_entity(handle);
 		copy_was.push(source);
 		copy_now.push(handle);
 
 		// Everything is copied over, except what owns memory.
 		entity copy = *from;
-		copy.kind   = plain ? PIVOT : from->kind;
+		copy.type   = to->type;
 		copy.parent = parent;
 		copy.children = 0; // The children are copied below, which counts them.
 		copy.first_child = copy.last_child = 0;
@@ -657,9 +657,9 @@ namespace bb::scene {
 ////////////////////////////////////////////////////////////////////////////////
 // Shared with the renderer
 ////////////////////////////////////////////////////////////////////////////////
-int bb::create_entity(int kind, int parent)
+int bb::create_entity(entity_type type, int parent)
 {
-	return add_entity(kind, parent);
+	return add_entity(type, parent);
 }
 
 uint32_t bb::child_list_version = 0;
@@ -752,19 +752,22 @@ void bb::name_entity(entity& e, const char* text, size_t length)
 	e.name = name;
 }
 
-void bb::set_entity_kind(int handle, int kind)
+void bb::set_entity_type(int handle, entity_type type)
 {
-	if (entity_slot(uint32_t(handle) - 1)->pose_linked) {
+	entity* e = entity_slot(uint32_t(handle) - 1);
+	if (e->pose_linked) {
 		pose_link_epoch++; // Only pivots are linked.
 	}
-	grid_kind_changed(handle, entity_slot(uint32_t(handle) - 1)->kind, kind);
-	kind_list_remove(handle, entity_slot(uint32_t(handle) - 1)->kind);
-	kind_list_add(handle, kind);
-	entity_slot(uint32_t(handle) - 1)->kind     = kind;
-	entity_kinds[uint32_t(handle) - 1]       = uint8_t(kind + 1);
-	// A node of a model that turns out to be a light gets the part that a light has.
-	entity* e = entity_slot(uint32_t(handle) - 1);
-	if ((kind == LIGHT) && !e->light) {
+	grid_type_changed(handle, e->type, type);
+	type_list_remove(handle, e->type);
+	type_list_add(handle, type);
+	e->type                            = type;
+	entity_types[uint32_t(handle) - 1] = type;
+	// A node of a model that turns out to be a camera or a light gets the part that one has.
+	if ((type == entity_type::CAMERA) && !e->cam) {
+		e->cam = new camera_data();
+	}
+	if ((type == entity_type::LIGHT) && !e->light) {
 		e->light = new light_data();
 	}
 }
@@ -972,11 +975,11 @@ bool bb::entity_shown(int handle, uint32_t scan)
 	return links_shown(uint32_t(handle) - 1, scan);
 }
 
-void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* user)
+void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), void* user)
 {
 	const uint32_t scan  = next_shown_scan();
 	const bool     check = bb_is_debug() != 0;
-	if (buffer<int>* list = kind_list(kind)) {
+	if (buffer<int>* list = type_list(type)) {
 		for (uint32_t i = 0; i < list->size; i++) {
 			int handle = (*list)[i];
 			if (links_shown(uint32_t(handle) - 1, scan)) {
@@ -987,26 +990,25 @@ void bb::for_each_visible(int kind, void (*visit)(int, entity&, void*), void* us
 		}
 		return;
 	}
-	const uint8_t  wanted            = uint8_t(kind + 1);
 	const uint32_t prefetch_distance = 8; // A power of two: shown is a ring of that many.
-	// Whether the entity (i) is of the kind and can be seen, worked out when it was prefetch_distance ahead.
+	// Whether the entity (i) is of the type and can be seen, worked out when it was prefetch_distance ahead.
 	bool shown[prefetch_distance] = {};
 	for (uint32_t i = 0; i < prefetch_distance && i < entity_slots.count; i++) {
-		shown[i] = (entity_kinds[i] == wanted) && links_shown(i, scan);
+		shown[i] = is_type(entity_types[i], type) && links_shown(i, scan);
 	}
 	for (uint32_t i = 0; i < entity_slots.count; i++) {
 		const bool now = shown[i & (prefetch_distance - 1)];
 		// An entity is spread over nine cache lines of which a scan reads the ones with its place, look, fade and surfaces. They
 		// are far apart from each other and from the previous entity, so they are asked for a few entities before they are used, if
-		// they will be: an entity in a hidden branch is passed over by its kind and link alone, without reading any of its lines.
+		// they will be: an entity in a hidden branch is passed over by its type and link alone, without reading any of its lines.
 		if (i + prefetch_distance < entity_slots.count) {
 			const uint32_t later = i + prefetch_distance;
-			const bool     will  = (entity_kinds[later] == wanted) && links_shown(later, scan);
+			const bool     will  = is_type(entity_types[later], type) && links_shown(later, scan);
 			shown[later & (prefetch_distance - 1)] = will;
 			if (will) {
 				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
 				bb::prefetch(ahead);
-				if (kind == MESH) { // The other kinds are few, and are found by their first line.
+				if (type == entity_type::MESH) { // The other types are few, and are found by their first line.
 					for (size_t line : { size_t(1), size_t(4), size_t(5), size_t(6) }) {
 						bb::prefetch(ahead + line * 64);
 					}
@@ -1037,17 +1039,17 @@ void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
 		int     handle = mirror_list[i];
 		entity* e      = get_entity(handle);
-		if (!e || (e->kind != PIVOT) || !links_shown(uint32_t(handle) - 1, scan)) {
+		if (!e || (e->type != entity_type::MIRROR) || !links_shown(uint32_t(handle) - 1, scan)) {
 			continue;
 		}
 		visit(handle, *e, user);
 	}
 }
 
-void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), void* user)
+void bb::for_each_visible_in_tree(entity_type type, void (*visit)(int, entity&, void*), void* user)
 {
-	if (buffer<int>* list = kind_list(kind)) {
-		// The few entities of the kind, in the order a walk of the tree would find them (see below), without walking the whole tree:
+	if (buffer<int>* list = type_list(type)) {
+		// The few entities of the type, in the order a walk of the tree would find them (see below), without walking the whole tree:
 		// each one's place is the handle of its root and then, at every level down to it, how many siblings come before it.
 		struct placed {
 			int              handle;
@@ -1086,7 +1088,7 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 		return;
 	}
 	for (uint32_t i = 0; i < entity_slots.count; i++) {
-		if (!entity_kinds[i] || entity_slot(i)->parent) {
+		if ((entity_types[i] == entity_type::INVALID) || entity_slot(i)->parent) {
 			continue;
 		}
 		// Depth first through the lists of children, without recursion: down to the first child, else on to the next sibling of the
@@ -1096,7 +1098,7 @@ void bb::for_each_visible_in_tree(int kind, void (*visit)(int, entity&, void*), 
 		while (handle) {
 			entity* e    = entity_slot(uint32_t(handle) - 1);
 			bool    open = !e->hidden;
-			if (open && (e->kind == kind)) {
+			if (open && is_type(e->type, type)) {
 				visit(handle, *e, user);
 			}
 			if (open && e->first_child) {
@@ -1160,7 +1162,7 @@ int32_t bb_entity_need(bb_handle_header* handle, const char* what)
 		bb_handle_fail(handle, what, "entity");
 	}
 	char* slot = reinterpret_cast<char*>(handle) - entity_header_offset;
-	if (reinterpret_cast<entity*>(slot)->kind == entity_free) [[unlikely]] {
+	if (reinterpret_cast<entity*>(slot)->type == entity_type::INVALID) [[unlikely]] {
 		bb_handle_fail(handle, what, "entity");
 	}
 	return reinterpret_cast<entity*>(slot)->self; // In the first cache line, which the check above read.
@@ -1205,27 +1207,24 @@ int bb_entity_world_matrix(int32_t handle, float* matrix)
 
 int32_t bb_create_pivot(int32_t parent)
 {
-	return add_entity(PIVOT, parent);
+	return add_entity(entity_type::PIVOT, parent);
 }
 
 // The listener of the sound system is an entity of its own, like in the original: it sits at the position of its parent and can be
 // moved, turned, parented and freed like any other entity.
 int32_t bb_create_listener_entity(int32_t parent)
 {
-	int     handle = add_entity(PIVOT, parent);
-	entity* e      = get_entity(handle);
-	e->cls         = "Listener";
-	return handle;
+	return add_entity(entity_type::LISTENER, parent);
 }
 
 int32_t bb_create_camera(int32_t parent)
 {
-	return add_entity(CAMERA, parent);
+	return add_entity(entity_type::CAMERA, parent);
 }
 
 int32_t bb_create_light(int32_t type, int32_t parent)
 {
-	int     handle = add_entity(LIGHT, parent);
+	int     handle = add_entity(entity_type::LIGHT, parent);
 	entity* e      = get_entity(handle);
 	e->light->type = (type < 1 || type > 3) ? 1 : type;
 	return handle;

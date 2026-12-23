@@ -287,7 +287,7 @@ namespace bb::gfx {
 		bool two_sided  = (e->fx & 16) != 0;
 
 		float sprite_pixels = 0.0f;
-		if (e->sprite_mode) {
+		if (e->type == bb::entity_type::SPRITE) {
 			// Sprites are a square of 2 by 2 that is turned by what the mode says, rolled and then scaled.
 			vector3 cm[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
 			vector3 em[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
@@ -443,7 +443,7 @@ namespace bb::gfx {
 			// to the view on the CPU (see clip_surface below).
 			posed_draw   posed;
 			surface_gpu* gpu      = nullptr;
-			const bool   may_pose = !e->sprite_mode && !e->plane && (surface.skin || (e->md2 && !(current_clip_ok && (e->kind == bb::MESH) && md2_has_long_edges(surface))));
+			const bool   may_pose = (e->type != bb::entity_type::SPRITE) && !e->plane && (surface.skin || (e->md2 && !(current_clip_ok && bb::is_drawn(e->type) && md2_has_long_edges(surface))));
 			const bool   on_gpu   = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);
@@ -459,7 +459,7 @@ namespace bb::gfx {
 			// Direct3D 7 gets the stages of Blitz3D without the layers that have no texture or a TextureBlend of 0, so the layers that follow
 			// move up: the first texture that counts is the first stage, whatever layer it is on, and the others are the stages after it.
 			// The faces of a level keep their first layer as it is: the ambient light and the color of the level are made from it.
-			const bool bsp = e->cls && !strcmp(e->cls, "BSP");
+			const bool bsp = e->type == bb::entity_type::BSP;
 			int        stages[8], stage_count = 0;
 			if (bsp) {
 				stages[stage_count++] = texture_handle;
@@ -549,7 +549,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			if (!bb_compatibility() && !user_shader && e->sprite_mode && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!bb_compatibility() && !user_shader && (e->type == bb::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {
@@ -570,7 +570,7 @@ namespace bb::gfx {
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && !e->sprite_mode && !e->plane && (e->kind == bb::MESH) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
+			if (current_clip_ok && (e->type != bb::entity_type::SPRITE) && !e->plane && bb::is_drawn(e->type) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
 				if (bb::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;

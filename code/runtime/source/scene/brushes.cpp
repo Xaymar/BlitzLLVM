@@ -568,7 +568,7 @@ void bb_paint_surface(int32_t surface_handle, int32_t brush)
 	bb::surface_epoch_changed();
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush))
+BB_ENTITY_COMMAND_TYPE(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush))
 {
 	const int32_t mesh = handle;
 	material look = need_brush(brush, "PaintMesh").look;
@@ -630,7 +630,7 @@ int32_t bb_get_surface_brush(int32_t surface_handle)
 }
 
 // The surface of a mesh that has this brush, or 0.
-BB_ENTITY_COMMAND_KIND(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush))
+BB_ENTITY_COMMAND_TYPE(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush))
 {
 	const int32_t mesh = handle;
 	material const& look = need_brush(brush, "FindSurface").look;

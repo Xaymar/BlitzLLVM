@@ -26,7 +26,7 @@ namespace bb::scene {
 	////////////////////////////////////////////////////////////////////////////////
 	static entity* need_terrain(int32_t handle, const char* what)
 	{
-		entity* e = need_kind(handle, MESH, what);
+		entity* e = need_type(handle, entity_type::MESH, what);
 		if (!e->terrain) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: this is not a terrain.", what);
@@ -128,7 +128,7 @@ int32_t bb_create_terrain(int32_t size, int32_t parent)
 	if ((size < 2) || (size > 4096)) {
 		bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
 	}
-	int     mesh = new_mesh(parent);
+	int     mesh = new_mesh(parent, entity_type::TERRAIN);
 	entity* e    = get_entity(mesh);
 	e->terrain   = new terrain_data();
 	e->terrain->size    = size;

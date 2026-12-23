@@ -27,7 +27,7 @@ extern "C" {
 // Sprites are a square that normally turns towards the camera, which the renderer takes care of.
 int32_t bb_create_sprite(int32_t parent)
 {
-	int      mesh = new_mesh(parent);
+	int      mesh = new_mesh(parent, entity_type::SPRITE);
 	surface* s    = surface_of(new_surface(mesh));
 	static const vector2 corners[4] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
 	for (int i = 0; i < 4; i++) {
@@ -45,30 +45,30 @@ int32_t bb_create_sprite(int32_t parent)
 	return mesh;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
+BB_ENTITY_COMMAND_TYPE(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
 {
 	e->sprite_scale[0] = x;
 	e->sprite_scale[1] = y;
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
+BB_ENTITY_COMMAND_TYPE(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
 {
 	e->sprite_angle = angle;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
+BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
 {
-	if (e->sprite_mode) {
+	if (e->type == entity_type::SPRITE) {
 		e->sprite_mode = (mode < 1 || mode > 4) ? 2 : mode; // Any other number turns it neither way, which is fixed.
 	}
 }
 
 // Not in the original: a blended sprite fades out (EntityDepthFade does the same for any entity) over this distance (in world units, the depth between it and what is
 // behind it) where it gets close to something solid, which is what soft particles are. 0 or less turns it off.
-BB_ENTITY_COMMAND_KIND(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance))
+BB_ENTITY_COMMAND_TYPE(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance))
 {
-	if (!e->sprite_mode) {
+	if (e->type != entity_type::SPRITE) {
 		bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
 	}
 	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
@@ -78,7 +78,7 @@ BB_ENTITY_COMMAND_KIND(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (flo
 // per side as the segments say, which is also why lights show on it. The large square here is for collisions and picking.
 int32_t bb_create_plane(int32_t divisions, int32_t parent)
 {
-	int      mesh = new_mesh(parent);
+	int      mesh = new_mesh(parent, entity_type::PLANE);
 	surface* s    = surface_of(new_surface(mesh));
 	const float size = 10000.0f;
 	static const vector2 corners[4] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
@@ -88,16 +88,15 @@ int32_t bb_create_plane(int32_t divisions, int32_t parent)
 	add_oriented_triangle(s, 0, 1, 2);
 	add_oriented_triangle(s, 0, 2, 3);
 	entity* e     = get_entity(mesh);
-	e->cls        = "Plane";
 	e->plane      = new plane_data();
 	e->plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
 	return mesh;
 }
 
 // Where a sprite is held, in half the size of it: the middle is 0, 0. It turns and scales around there.
-BB_ENTITY_COMMAND_KIND(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y))
+BB_ENTITY_COMMAND_TYPE(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y))
 {
-	if (!e->sprite_mode) {
+	if (e->type != entity_type::SPRITE) {
 		bb_runtime_error("HandleSprite: the entity is not a sprite.");
 	}
 	e->sprite_handle[0] = x;

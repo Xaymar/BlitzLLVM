@@ -163,7 +163,7 @@ namespace bb::gfx {
 	{
 		int own     = (layer == 0) ? e.texture : e.layers[layer - 1];
 		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[layer - 1]) : 0;
-		if (e.cls && !strcmp(e.cls, "BSP")) {
+		if (e.type == bb::entity_type::BSP) {
 			return painted ? painted : own;
 		}
 		return own ? own : painted;
