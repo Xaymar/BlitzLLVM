@@ -16,6 +16,7 @@
 
 #include "models/internal.hpp"
 #include "models/build.hpp"
+#include "core/internal.h"
 #include "core/memory.h"
 #include "core/load_pool.hpp"
 #include "files/path.h"
@@ -340,9 +341,10 @@ int32_t bb_load_anim_seq(int32_t handle, const char* file)
 		if (!own) {
 			continue;
 		}
+		size_t own_length = bb_slen(own); // The program can have named it, also with a NUL in the name.
 		for (uint32_t k = 0; k < m.nodes.size; k++) {
 			node_info& source = *m.nodes[k];
-			if (!source.name || strcmp(source.name, own) != 0) {
+			if (!source.name || strlen(source.name) != own_length || memcmp(source.name, own, own_length) != 0) {
 				continue;
 			}
 			own_keys(n);

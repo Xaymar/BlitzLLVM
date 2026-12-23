@@ -617,7 +617,7 @@ namespace bb {
 		// that have none, such as the skeleton of an animated model (see pick_count_add).
 		uint32_t    pick_count = 0;
 		int         last_child = 0; // In the 4 bytes before name, out of the first cache line, as only adding a child reads it.
-		char*       name   = nullptr;
+		char*       name   = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
 
 		// Appearance (meshes)
 		vector4 color  = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
@@ -790,6 +790,8 @@ namespace bb {
 	void         destroy_model_load(model_load* l, int handle);
 	/** For loading models: the kind that an entity turned out to be. */
 	void         set_entity_kind(int handle, int kind);
+	/** Gives an entity a copy of the text as its name. The text of model files ends at its NUL, but that of a program can hold some. */
+	void         name_entity(entity& e, const char* text, size_t length);
 	matrix4x4    world_matrix(int handle);
 	/** The handles of the children of an entity, in the order they became its children. */
 	void         children_of(int handle, buffer<int>& out);

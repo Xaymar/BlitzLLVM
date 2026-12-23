@@ -20,6 +20,7 @@
 
 #include <unordered_map>
 
+#include "core/internal.h"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 
@@ -167,7 +168,7 @@ int32_t bb_create_bone(int32_t parent, const char* name)
 	}
 	int handle                    = add_entity(PIVOT, parent);
 	get_entity(handle)->skeleton = skeleton_bone;
-	if (name && *name) {
+	if (bb_slen(name)) {
 		bb_name_entity(handle, name);
 	}
 	return handle;

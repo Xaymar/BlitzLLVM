@@ -372,7 +372,7 @@ namespace bb::models {
 				set_entity_hidden(handle, true);
 			}
 			if (n.name) {
-				bb_name_entity(handle, n.name);
+				name_entity(*get_entity(handle), n.name, strlen(n.name));
 			}
 
 			anim_node* node = new anim_node();
@@ -516,7 +516,7 @@ namespace bb::models {
 	{
 		int mesh = reuse ? reuse : create_entity(MESH, parent);
 		if (m.nodes[0]->name) {
-			bb_name_entity(mesh, m.nodes[0]->name);
+			name_entity(*get_entity(mesh), m.nodes[0]->name, strlen(m.nodes[0]->name));
 		}
 		// The parts are put together the way the original does it: below a node before the node, which decides in what order the
 		// surfaces are made.
