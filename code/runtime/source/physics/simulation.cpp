@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <deque>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -102,7 +103,14 @@ struct constraint_rec {
 	uint32_t      kind = 0;
 };
 static std::unordered_map<int, constraint_rec> constraint_table;
-static int                                     next_constraint_handle = 1;
+static std::deque<int>                         constraint_free;                // Handles of the ones that are gone, the first to go first.
+static size_t                                  constraint_sweep_limit = 256; // How many there are when the next one looks for ones that went with a body.
+
+static std::unordered_map<int, constraint_rec>::iterator forget_constraint(std::unordered_map<int, constraint_rec>::iterator it)
+{
+	constraint_free.push_back(it->first);
+	return constraint_table.erase(it);
+}
 static world_rec*                        default_world = nullptr;
 static std::vector<world_rec*>           user_worlds; // Number n is at n - 1, nullptr once freed.
 static int                               thread_setting = 0;
@@ -596,7 +604,7 @@ void bb_free_physics_world(int32_t world)
 		body_table.erase(handle);
 	}
 	for (auto it = constraint_table.begin(); it != constraint_table.end();) { // They go with their world.
-		it = (it->second.world == world) ? constraint_table.erase(it) : std::next(it);
+		it = (it->second.world == world) ? forget_constraint(it) : std::next(it);
 	}
 	api.sim_destroy(w.sim);
 	user_worlds[size_t(world) - 1] = nullptr;
@@ -1281,21 +1289,26 @@ int32_t bb_get_physics_contact_sensor(int32_t index, int32_t world) { return con
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Constraints
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Whether it went with one of its bodies, or with its world.
+static bool constraint_gone(constraint_rec const& c, const char* what)
+{
+	world_rec* w = nullptr;
+	if (c.world == 0) {
+		w = default_world;
+	} else if (size_t(c.world) <= user_worlds.size()) {
+		w = user_worlds[size_t(c.world) - 1];
+	}
+	return !w || lib(what).sim_constraint_state(w->sim, c.handle) == 0;
+}
+
 static constraint_rec& constraint_of(int handle, const char* what)
 {
 	auto found = constraint_table.find(handle);
 	if (found == constraint_table.end()) {
 		die(what, "Object does not exist.");
 	}
-	world_rec* w = nullptr;
-	if (found->second.world == 0) {
-		w = default_world;
-	} else if (size_t(found->second.world) <= user_worlds.size()) {
-		w = user_worlds[size_t(found->second.world) - 1];
-	}
-	// Gone with one of its bodies, or with its world.
-	if (!w || lib(what).sim_constraint_state(w->sim, found->second.handle) == 0) {
-		constraint_table.erase(found);
+	if (constraint_gone(found->second, what)) {
+		forget_constraint(found);
 		die(what, "Object does not exist.");
 	}
 	return found->second;
@@ -1324,7 +1337,18 @@ static int32_t make_constraint(const char* what, int32_t a, int32_t b, bp_constr
 	if (!made) {
 		die(what, "the constraint could not be made (an axis of length 0, or neither body is dynamic).");
 	}
-	int handle = next_constraint_handle++;
+	// The ones that went with a body are still in the table until something asks for them, so they are looked for once in a while.
+	if (constraint_free.empty() && constraint_table.size() >= constraint_sweep_limit) {
+		for (auto it = constraint_table.begin(); it != constraint_table.end();) {
+			it = constraint_gone(it->second, what) ? forget_constraint(it) : std::next(it);
+		}
+		constraint_sweep_limit = std::max<size_t>(256, constraint_table.size() * 2);
+	}
+	int handle = int(constraint_table.size()) + 1; // Without a free one, 1 to the size are all in use.
+	if (!constraint_free.empty()) {
+		handle = constraint_free.front();
+		constraint_free.pop_front();
+	}
 	constraint_table[handle] = constraint_rec{ world, made, d.kind };
 	return handle;
 }
@@ -1412,7 +1436,7 @@ void bb_free_physics_constraint(int32_t constraint)
 {
 	constraint_rec& record = constraint_of(constraint, "FreePhysicsConstraint");
 	lib("FreePhysicsConstraint").sim_constraint_destroy(constraint_world(record, "FreePhysicsConstraint").sim, record.handle);
-	constraint_table.erase(constraint);
+	forget_constraint(constraint_table.find(constraint));
 }
 
 void bb_physics_constraint_limits(int32_t constraint, float lo, float hi)
