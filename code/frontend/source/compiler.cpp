@@ -1500,9 +1500,14 @@ std::string blitz::compiler::generate(ast::program const& program)
 }
 
 // Builtins that are a single instruction or a libm call become LLVM intrinsics, so that they can be folded, hoisted and selected
-// as instructions, where a call into the runtime library would stop the optimizer at its boundary.
+// as instructions, where a call into the runtime library would stop the optimizer at its boundary. A debug build is the code as it is
+// written: every command stays a call of the runtime, whose functions do the same.
 blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol, std::vector<value> const& args, bool& handled)
 {
+	if (debug) {
+		handled = false;
+		return {};
+	}
 	handled = true;
 	auto intrinsic = [&](const char* name, const char* t, std::vector<std::string> const& operands) {
 		std::string params, list;
