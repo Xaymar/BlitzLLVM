@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 
@@ -136,7 +137,7 @@ namespace blitzllvm {
 		float4 c0, c1, c2;
 		columns_of(a, c0, c1, c2);
 		float4 r[3];
-		for (int col = 0; col < 3; col++) {
+		for (uint32_t col = 0; col < 3; col++) {
 			r[col] = c0 * simd::splat(b[col * 3]) + c1 * simd::splat(b[col * 3 + 1]) + c2 * simd::splat(b[col * 3 + 2]);
 		}
 		matrix3x3 out;
@@ -161,7 +162,7 @@ namespace blitzllvm {
 	{
 		float4    c0 = a.columns[0], c1 = a.columns[1], c2 = a.columns[2], c3 = a.columns[3];
 		matrix4x4 r;
-		for (int c = 0; c < 4; c++) {
+		for (uint32_t c = 0; c < 4; c++) {
 			float4 sum = {};
 			sum += c0 * simd::splat(b[c * 4]);
 			sum += c1 * simd::splat(b[c * 4 + 1]);
@@ -201,8 +202,8 @@ namespace blitzllvm {
 			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
 		};
 		matrix4x4 out = matrix4x4::identity();
-		for (int row = 0; row < 3; row++) {
-			for (int col = 0; col < 3; col++) {
+		for (uint32_t row = 0; row < 3; row++) {
+			for (uint32_t col = 0; col < 3; col++) {
 				out[col * 4 + row] = r[row * 3 + col];
 			}
 		}
