@@ -39,14 +39,14 @@ namespace bb::gfx {
 	frame_slot                  frames[frame_slots];
 	static uint32_t             current_slot  = 0;
 	static bool                 slot_acquired = false; // The GPU is done with what the current slot has been used for.
-	static int64_t              completed_flush = -1;  // The last flush that the GPU is known to be done with.
+	static uint32_t             completed_flush = flush_before(0); // The last flush that the GPU is known to be done with.
 
 	// Destroys what was freed before the flushes that are done.
 	static void retire_graveyard(bool all)
 	{
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < graveyard.size; i++) {
-			if (all || (graveyard[i].flush <= completed_flush)) {
+			if (all || flush_is_done(graveyard[i].flush)) {
 				bb::rhi::destroy_retired_buffer(graveyard[i].buffer, graveyard[i].allocation);
 			} else {
 				graveyard[kept++] = graveyard[i];
@@ -63,7 +63,7 @@ namespace bb::gfx {
 	// Whether the GPU can not look at what was used for the flush any more.
 	bool flush_is_done(uint32_t flush)
 	{
-		return int64_t(flush) <= completed_flush;
+		return flush_reached(flush, completed_flush);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -322,7 +322,7 @@ namespace bb::gfx {
 		profile_wait += BB_PROFILE_NOW() - wait_start;
 		slot.state = 0;
 		bb::rhi::reset_frame_groups(slot.layer_groups);
-		if (slot.flush_id > completed_flush) {
+		if (!flush_is_done(slot.flush_id)) {
 			completed_flush = slot.flush_id;
 		}
 		profile_gpu_collect(index);
@@ -466,7 +466,7 @@ namespace bb::gfx {
 	{
 		current_slot    = 0;
 		slot_acquired   = false;
-		completed_flush = int64_t(flush_number) - 1;
+		completed_flush = flush_before(flush_number);
 		for (frame_slot& slot : frames) {
 			slot      = frame_slot();
 			slot.sync = bb::rhi::create_frame_sync();
@@ -514,14 +514,14 @@ namespace bb::gfx {
 		Uint64 wait_start = BB_PROFILE_NOW();
 		if (!bb::rhi::submit_and_wait(wait, signal)) {
 			// Nothing can be sent to a device that is lost. The graphics are made again where the next frame begins.
-			completed_flush = int64_t(flush_number) - 1;
+			completed_flush = flush_before(flush_number);
 			retire_graveyard(false);
 			return;
 		}
 		profile_submits++;
 		profile_wait += BB_PROFILE_NOW() - wait_start;
 		profile_gpu_collect(current_slot);
-		completed_flush = int64_t(flush_number) - 1; // Everything before was done by wait_gpu, and what was recorded just now is.
+		completed_flush = flush_before(flush_number); // Everything before was done by wait_gpu, and what was recorded just now is.
 		retire_graveyard(false);
 	}
 
@@ -544,7 +544,7 @@ namespace bb::gfx {
 		}
 		profile_submits++;
 		frame_slot& slot = frames[current_slot];
-		slot.flush_id    = int64_t(flush_number) - 1;
+		slot.flush_id    = flush_before(flush_number);
 		slot.job         = { { wait, signal, timeline, timeline_value }, present, surface().chain.handle, index };
 		SDL_LockMutex(gpu_mutex);
 		slot.state = 1;

@@ -179,7 +179,7 @@ using namespace pose;
 		uint32_t rest_serial = 0;                  // The skin_data::rest_serial of the rest pose in the block (blend shapes change it).
 		uint32_t skin_serial = 0;                  // The skin_data::serial of the skin whose rest pose is in the block.
 		uint32_t from_serial = UINT32_MAX;         // Of the pose a change started from that the block has.
-		uint32_t posed_flush = UINT32_MAX, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
+		uint32_t posed_flush = no_flush, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
 	};
 
 	namespace pose {

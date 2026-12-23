@@ -83,10 +83,10 @@ namespace bb::gfx {
 		delete gpu;
 	}
 
-	// Whether the GPU is done with a buffer that draws of that flush used (0xFFFFFFFF: none did).
+	// Whether the GPU is done with a buffer that draws of that flush used (no_flush: none did).
 	static bool buffer_is_free(uint32_t used_by_flush)
 	{
-		return (used_by_flush == 0xFFFFFFFFu) || ((used_by_flush != flush_number) && flush_is_done(used_by_flush));
+		return (used_by_flush == no_flush) || ((used_by_flush != flush_number) && flush_is_done(used_by_flush));
 	}
 
 	// Spares that were not taken again for this many flushes (a surface that stopped changing) are given back.
@@ -121,7 +121,7 @@ namespace bb::gfx {
 		struct chunk {
 			rhi::gpu_buffer buffer;
 			uint64_t        used          = 0;
-			uint32_t        used_by_flush = 0xFFFFFFFFu;
+			uint32_t        used_by_flush = no_flush;
 		};
 		struct write {
 			uint64_t         source, destination;
@@ -233,7 +233,7 @@ namespace bb::gfx {
 
 	void surface_buffers_flushed()
 	{
-		flush_number++; // What was recorded has been drawn, so its buffers can be filled again.
+		flush_number = flush_after(flush_number); // What was recorded has been drawn, so its buffers can be filled again.
 		mesh_staging_state::writes.clear(); // Recorded, or dropped with the frame when the device was lost.
 		if ((flush_number % 64) == 0) {
 			drop_old_spares();
@@ -274,7 +274,7 @@ namespace bb::gfx {
 			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = gpu->vertex_count = 0;
-			gpu->used_by_flush  = 0xFFFFFFFFu;
+			gpu->used_by_flush  = no_flush;
 		}
 	}
 
