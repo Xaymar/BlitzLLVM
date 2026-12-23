@@ -63,8 +63,8 @@ namespace fbx {
 	static matrix4x4 matrix_in(ufbx_matrix const& m)
 	{
 		matrix4x4 out = {};
-		for (int col = 0; col < 4; col++) {
-			for (int row = 0; row < 3; row++) {
+		for (uint32_t col = 0; col < 4; col++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				float sign             = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
 				out[col * 4 + row]     = sign * float(m.cols[col].v[row]);
 			}
@@ -175,7 +175,7 @@ namespace fbx {
 				const ufbx_material_fbx_maps& fbx = material->fbx;
 				float factor = pbr.base_factor.has_value ? float(pbr.base_factor.value_real) : 1.0f;
 				if (pbr.base_color.has_value) {
-					for (int c = 0; c < 3; c++) {
+					for (uint32_t c = 0; c < 3; c++) {
 						b.color[c] = std::min(std::max(float(pbr.base_color.value_vec4.v[c]) * factor, 0.0f), 1.0f);
 					}
 				}
@@ -481,7 +481,7 @@ namespace fbx {
 					vector3 q           = transform_direction(inverse, vertex.normal);
 					float   len         = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 					if (len > 1e-20f) {
-						for (int c = 0; c < 3; c++) q[c] /= len;
+						for (uint32_t c = 0; c < 3; c++) q[c] /= len;
 					}
 					vertex.normal = q;
 				}

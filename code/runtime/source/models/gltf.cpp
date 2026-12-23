@@ -239,17 +239,17 @@ namespace gltf {
 			t[1] = m[13];
 			t[2] = m[14];
 			vector3 col[3];
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				float len = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 				s[c]      = len;
-				for (int r = 0; r < 3; r++) {
+				for (uint32_t r = 0; r < 3; r++) {
 					col[c][r] = len > 1e-12f ? m[c * 4 + r] / len : (c == r ? 1.0f : 0.0f);
 				}
 			}
 			float det = col[0][0] * (col[1][1] * col[2][2] - col[1][2] * col[2][1]) - col[1][0] * (col[0][1] * col[2][2] - col[0][2] * col[2][1]) + col[2][0] * (col[0][1] * col[1][2] - col[0][2] * col[1][1]);
 			if (det < 0) {
 				s[0] = -s[0];
-				for (int r = 0; r < 3; r++) {
+				for (uint32_t r = 0; r < 3; r++) {
 					col[0][r] = -col[0][r];
 				}
 			}
@@ -665,8 +665,8 @@ namespace gltf {
 				for (size_t i = 0; i < kept.size(); i += 3) {
 					const float *p0 = &position[kept[i] * 3], *p1 = &position[kept[i + 1] * 3], *p2 = &position[kept[i + 2] * 3];
 					vector3      f = cross(vector3::from(p1) - vector3::from(p0), vector3::from(p2) - vector3::from(p0));
-					for (int k = 0; k < 3; k++) {
-						for (int c = 0; c < 3; c++) {
+					for (uint32_t k = 0; k < 3; k++) {
+						for (uint32_t c = 0; c < 3; c++) {
 							normal[kept[i + size_t(k)] * 3 + size_t(c)] += f[c];
 						}
 					}
@@ -706,7 +706,7 @@ namespace gltf {
 				out.normal[1] = normal[size_t(v) * 3 + 1];
 				out.normal[2] = normal[size_t(v) * 3 + 2];
 				if (has_color) {
-					for (int c = 0; c < c_color; c++) out.color[c] = color[size_t(v) * size_t(c_color) + size_t(c)];
+					for (int c = 0; c < c_color; c++) out.color[size_t(c)] = color[size_t(v) * size_t(c_color) + size_t(c)];
 				}
 				if (primary) {
 					float u = (*primary)[size_t(v) * 2], w = (*primary)[size_t(v) * 2 + 1];
@@ -845,7 +845,7 @@ namespace gltf {
 		{
 			node_info* n = attachment(light.name, " light", parent);
 			n->light     = light.type == cgltf_light_type_directional ? 1 : (light.type == cgltf_light_type_spot ? 3 : 2);
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				n->light_color[c] = std::min(std::max(light.color[c], 0.0f), 1.0f);
 			}
 			if (light.range > 0) {
@@ -920,8 +920,8 @@ namespace gltf {
 						any              = true;
 						// Where the vertices go into the space of the joint, mirrored in x like everything else: (F M F) for F that flips x.
 						if (!joint.has_inverse_bind && ((j + 1) * 16 <= matrices.size())) {
-							for (int col = 0; col < 4; col++) {
-								for (int row = 0; row < 4; row++) {
+							for (uint32_t col = 0; col < 4; col++) {
+								for (uint32_t row = 0; row < 4; row++) {
 									float sign = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
 									joint.inverse_bind[col * 4 + row] = sign * matrices[j * 16 + size_t(col) * 4 + size_t(row)];
 								}
@@ -945,7 +945,7 @@ namespace gltf {
 					vector3 q           = transform_direction(inverse, vertex.normal);
 					float   len         = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 					if (len > 1e-20f) {
-						for (int c = 0; c < 3; c++)
+						for (uint32_t c = 0; c < 3; c++)
 							q[c] /= len;
 					}
 					vertex.normal = q;

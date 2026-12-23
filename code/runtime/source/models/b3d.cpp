@@ -53,21 +53,21 @@ namespace bb::models {
 				node.has_normals = (flags & 1) != 0;
 				while ((r.pos < stop) && !r.failed) {
 					vertex_info v;
-					for (int i = 0; i < 3; i++) {
+					for (uint32_t i = 0; i < 3; i++) {
 						v.pos[i] = r.read_float();
 					}
 					if (flags & 1) {
-						for (int i = 0; i < 3; i++) {
+						for (uint32_t i = 0; i < 3; i++) {
 							v.normal[i] = r.read_float();
 						}
 					}
 					if (flags & 2) {
-						for (int i = 0; i < 4; i++) {
+						for (uint32_t i = 0; i < 4; i++) {
 							v.color[i] = r.read_float();
 						}
 					}
 					for (int s = 0; s < sets; s++) {
-						for (int i = 0; i < set_size; i++) {
+						for (uint32_t i = 0; i < uint32_t(set_size); i++) {
 							float c = r.read_float();
 							if ((s == 0) && (i < 2)) {
 								v.uv[i] = c;
@@ -87,7 +87,7 @@ namespace bb::models {
 				triangle_group* group = new triangle_group();
 				group->brush          = r.read_int();
 				while ((r.pos + 12 <= stop) && !r.failed) {
-					for (int i = 0; i < 3; i++) {
+					for (uint32_t i = 0; i < 3; i++) {
 						group->indices.push(uint32_t(r.read_int()));
 					}
 				}
@@ -106,9 +106,9 @@ namespace bb::models {
 		node_info* node = new node_info();
 		node->parent    = parent;
 		node->name      = r.read_string();
-		for (int i = 0; i < 3; i++) node->pos[i] = r.read_float();
-		for (int i = 0; i < 3; i++) node->scale[i] = r.read_float();
-		for (int i = 0; i < 4; i++) node->rot[i] = r.read_float();
+		for (uint32_t i = 0; i < 3; i++) node->pos[i] = r.read_float();
+		for (uint32_t i = 0; i < 3; i++) node->scale[i] = r.read_float();
+		for (uint32_t i = 0; i < 4; i++) node->rot[i] = r.read_float();
 		int index = int(m.nodes.size);
 		m.nodes.push(node);
 
@@ -188,7 +188,7 @@ namespace bb::models {
 					t.name  = r.read_string();
 					t.flags = r.read_int();
 					r.read_int(); // Blend
-					for (int i = 0; i < 5; i++) {
+					for (uint32_t i = 0; i < 5; i++) {
 						r.read_float(); // Position, scale and rotation, which are not supported.
 					}
 					m.textures.push(t);
@@ -202,7 +202,7 @@ namespace bb::models {
 				while ((r.pos < stop) && !r.failed) {
 					brush_info b;
 					bb_free(r.read_string());
-					for (int i = 0; i < 4; i++) b.color[i] = r.read_float();
+					for (uint32_t i = 0; i < 4; i++) b.color[i] = r.read_float();
 					b.shininess = r.read_float();
 					b.blend     = r.read_int();
 					b.fx        = r.read_int();
