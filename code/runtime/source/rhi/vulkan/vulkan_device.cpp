@@ -1117,7 +1117,7 @@ using namespace vulkan_device;
 		// Without the extension the border is the closest of transparent black, opaque black and opaque white.
 		VkSamplerCustomBorderColorCreateInfoEXT custom = { VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT };
 		if (g.can.custom_border) {
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				custom.customBorderColor.float32[i] = s.border[i];
 			}
 			custom.format = VK_FORMAT_UNDEFINED;
@@ -1901,7 +1901,7 @@ namespace bb::rhi::vulkan {
 		out.imageLayout               = gfx::is_stencil_view(a.view) ? gfx::vk_stencil_layout_of(usage) : gfx::vk_layout_of(usage);
 		out.loadOp                    = a.load == load_op::clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : (a.load == load_op::load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE);
 		out.storeOp                   = a.store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			out.clearValue.color.float32[i] = a.clear[i];
 		}
 		return out;

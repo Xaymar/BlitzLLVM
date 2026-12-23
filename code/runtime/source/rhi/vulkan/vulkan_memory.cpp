@@ -177,7 +177,7 @@ namespace bb::gfx {
 
 	static VkDeviceSize image_size_estimate(const VkImageCreateInfo& info)
 	{
-		VkDeviceSize size = VkDeviceSize(info.extent.width) * info.extent.height * 4 * info.arrayLayers * info.samples;
+		VkDeviceSize size = VkDeviceSize(info.extent.width) * info.extent.height * 4 * info.arrayLayers * VkDeviceSize(info.samples);
 		return (info.mipLevels > 1) ? size + size / 3 : size;
 	}
 
