@@ -24,14 +24,13 @@ namespace bb::gui {
 
 	static int new_node(int tree, int parent, const char* text, int icon)
 	{
-		node* n   = new node();
-		n->used   = true;
+		int   handle;
+		node* n   = new_node_slot(&handle);
 		n->tree   = tree;
 		n->parent = parent;
 		n->text   = copy_string(text);
 		n->icon   = icon;
-		nodes.push(n);
-		return int(nodes.size) + node_base;
+		return handle;
 	}
 
 	void free_node(int handle)
@@ -65,7 +64,7 @@ namespace bb::gui {
 		bb_free(n->text);
 		n->text = nullptr;
 		n->kids.release();
-		n->used = false;
+		nodes.remove(handle);
 		dirty();
 	}
 

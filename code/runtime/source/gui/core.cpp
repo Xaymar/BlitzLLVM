@@ -27,10 +27,10 @@ void    bb_cls(void);
 
 namespace bb::gui {
 	thread_local bool            gui_used = false;
-	thread_local buffer<gadget*> gadgets;
-	thread_local buffer<menu*>   menus;
-	thread_local buffer<node*>   nodes;
-	thread_local buffer<icon_strip*> strips;
+	thread_local handle_table<gadget, gadget_base> gadgets;
+	thread_local handle_table<menu, menu_base>     menus;
+	thread_local handle_table<node, node_base>     nodes;
+	thread_local handle_table<icon_strip, strip_base> strips;
 
 	static thread_local int desktop = 0;
 
@@ -71,11 +71,7 @@ namespace bb::gui {
 
 	gadget* gadget_of(int handle)
 	{
-		int index = handle - gadget_base - 1;
-		if ((index < 0) || (uint32_t(index) >= gadgets.size) || !gadgets[uint32_t(index)]->used) {
-			return nullptr;
-		}
-		return gadgets[uint32_t(index)];
+		return gadgets.find(handle);
 	}
 
 	gadget* need_gadget(int handle, const char* what)
@@ -105,8 +101,8 @@ namespace bb::gui {
 		if (!surface) {
 			return 0;
 		}
-		for (uint32_t i = 0; i < gadgets.size; i++) {
-			gadget* g = gadgets[i];
+		for (uint32_t i = 0; i < gadgets.slots.size; i++) {
+			gadget* g = gadgets.slots[i];
 			if (g && g->used && (g->kind == K_WINDOW) && (g->surface == surface)) {
 				return handle_of(g);
 			}
@@ -116,8 +112,8 @@ namespace bb::gui {
 
 	int handle_of(gadget const* g)
 	{
-		for (uint32_t i = 0; i < gadgets.size; i++) {
-			if (gadgets[i] == g) {
+		for (uint32_t i = 0; i < gadgets.slots.size; i++) {
+			if (gadgets.slots[i] == g) {
 				return int(i) + gadget_base + 1;
 			}
 		}
@@ -126,35 +122,56 @@ namespace bb::gui {
 
 	menu* menu_of(int handle)
 	{
-		int index = handle - menu_base - 1;
-		if ((index < 0) || (uint32_t(index) >= menus.size) || !menus[uint32_t(index)]->used) {
-			return nullptr;
-		}
-		return menus[uint32_t(index)];
+		return menus.find(handle);
 	}
 
 	node* node_of(int handle)
 	{
-		int index = handle - node_base - 1;
-		if ((index < 0) || (uint32_t(index) >= nodes.size) || !nodes[uint32_t(index)]->used) {
-			return nullptr;
-		}
-		return nodes[uint32_t(index)];
+		return nodes.find(handle);
 	}
 
 	icon_strip* strip_of(int handle)
 	{
-		int index = handle - strip_base - 1;
-		if ((index < 0) || (uint32_t(index) >= strips.size) || !strips[uint32_t(index)]->used) {
-			return nullptr;
-		}
-		return strips[uint32_t(index)];
+		return strips.find(handle);
 	}
 
-	static int new_handle(gadget* g)
+	// A handle that an event is still from, or that the input still knows, waits: the program would take the event for one of the new gadget.
+	static gadget* new_gadget(int* handle)
 	{
-		gadgets.push(g);
-		return int(gadgets.size) + gadget_base;
+		return gadgets.add(handle, [](int old) { return bb_event_refers_to(old) || input_refers_to(old); });
+	}
+
+	menu* new_menu(int* handle)
+	{
+		return menus.add(handle, [](int old) {
+			for (uint32_t i = 0; i < ui.menu_path.size; i++) {
+				if (ui.menu_path[i] == old) {
+					return true;
+				}
+			}
+			return false;
+		});
+	}
+
+	node* new_node_slot(int* handle)
+	{
+		return nodes.add(handle, [](int) { return false; });
+	}
+
+	int new_strip(int image, int count, int size)
+	{
+		int         handle;
+		icon_strip* strip = strips.add(&handle, [](int) { return false; });
+		strip->image      = image;
+		strip->count      = count;
+		strip->size       = size;
+		return handle;
+	}
+
+	void free_strip(int handle)
+	{
+		bb_free_image(strip_of(handle)->image);
+		strips.remove(handle);
 	}
 
 	// The desktop is the group of the windows. It is as big as the window of the program.
@@ -165,15 +182,13 @@ namespace bb::gui {
 	int desktop_handle()
 	{
 		if (!desktop) {
-			gadget* g  = new gadget();
-			g->used    = true;
+			gadget* g  = new_gadget(&desktop);
 			g->kind    = K_DESKTOP;
 			g->visible = true;
 			int width = 0, height = 0;
 			screen_size(&width, &height);
 			g->shape.w = g->client_size.x = width > 0 ? width : 1024;
 			g->shape.h = g->client_size.y = height > 0 ? height : 768;
-			desktop = new_handle(g);
 		}
 		return desktop;
 	}
@@ -476,13 +491,12 @@ namespace bb::gui {
 			snprintf(message, sizeof(message), "%s: only windows can be on the desktop.", what);
 			gui_error(message);
 		}
-		gadget* g = new gadget();
-		g->used   = true;
+		int     handle;
+		gadget* g = new_gadget(&handle);
 		g->kind   = kind;
 		g->style  = style;
 		g->parent = group;
 		g->text   = copy_string("");
-		int handle = new_handle(g);
 		parent->kids.push(handle);
 		int cx, cy;
 		client_rect(handle, &cx, &cy, &g->client_size.x, &g->client_size.y);
@@ -531,6 +545,10 @@ namespace bb::gui {
 		g->kids.release();
 		g->formats.release();
 		g->tool_enabled.release();
+		g->tool_blank.release();
+		if ((g->kind == K_TOOLBAR) && strip_of(g->strip)) {
+			free_strip(g->strip); // A toolbar has its own.
+		}
 		bb_free(g->tips);
 		g->tips = nullptr;
 		bb_free(g->status);
@@ -550,7 +568,7 @@ namespace bb::gui {
 		if (g->picture) {
 			bb_free_image(g->picture);
 		}
-		g->used = false;
+		gadgets.remove(handle);
 		dirty();
 	}
 } // namespace bb::gui
