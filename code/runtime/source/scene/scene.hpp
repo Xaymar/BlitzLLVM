@@ -769,6 +769,14 @@ namespace bb {
 	using entity_state = std::array<uint32_t, entity_state_size / sizeof(uint32_t)>;
 	/** Copies the state of an entity out, to compare it later. */
 	inline void keep_state(entity_state& state, entity const& e) { memcpy(state.data(), e.rotation.data(), entity_state_size); }
+	/** The same without the order, for the snapshots of collisions and picks: they are compared with each other and not with an entity, so
+	    they don't have to be one piece of it, and a pick compares one for everything that moved. */
+	using entity_place = std::array<float, 10>;
+	inline void keep_place(entity_place& place, entity const& e)
+	{
+		memcpy(place.data(), e.rotation.data(), 7 * sizeof(float)); // And the position, which follows it.
+		memcpy(place.data() + 7, e.scale.data(), 3 * sizeof(float));
+	}
 	/** Whether the entity still has the state that was kept. */
 	inline bool same_state(entity_state const& state, entity const& e) { return memcmp(state.data(), e.rotation.data(), entity_state_size) == 0; }
 	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
