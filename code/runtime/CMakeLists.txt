@@ -316,4 +316,18 @@ endif()
 
 get_target_property(_SOURCES blitzrt_objects SOURCES)
 list(APPEND _SOURCES ${BLITZRT_TEST_HOOK_SOURCES})
+
+# Counts, sizes and indices are unsigned in these areas (docs/Source-Cleanup.md, rule 10), so a comparison or conversion that mixes
+# signed and unsigned is an error there. An area joins the list once it is converted.
+set(BLITZRT_UNSIGNED_AREAS files text)
+if(MSVC)
+	set(_SIGN_ERRORS /clang:-Werror=sign-compare /clang:-Werror=sign-conversion)
+else()
+	set(_SIGN_ERRORS -Werror=sign-compare -Werror=sign-conversion)
+endif()
+foreach(_AREA IN LISTS BLITZRT_UNSIGNED_AREAS)
+	set(_AREA_SOURCES ${_SOURCES})
+	list(FILTER _AREA_SOURCES INCLUDE REGEX "^source/${_AREA}/.*\\.(c|cpp)$")
+	set_property(SOURCE ${_AREA_SOURCES} APPEND PROPERTY COMPILE_OPTIONS ${_SIGN_ERRORS})
+endforeach()
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${_SOURCES})
