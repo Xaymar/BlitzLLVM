@@ -39,20 +39,20 @@ namespace bb {
 			// Quat( w*q.w-v.dot(q.v),q.v.cross(v)+q.v*w+v*q.w ) with this = a and q = b.
 			float dot = a.x * b.x + a.y * b.y + a.z * b.z;
 			float cx = b.y * a.z - b.z * a.y, cy = b.z * a.x - b.x * a.z, cz = b.x * a.y - b.y * a.x;
-			return { a.w * b.w - dot, cx + b.x * a.w + a.x * b.w, cy + b.y * a.w + a.y * b.w, cz + b.z * a.w + a.z * b.w };
+			return { .x = cx + b.x * a.w + a.x * b.w, .y = cy + b.y * a.w + a.y * b.w, .z = cz + b.z * a.w + a.z * b.w, .w = a.w * b.w - dot };
 		}
 
 		/** Quat::operator- (unary): the turn back. */
 		[[gnu::always_inline]] inline quaternion inverse(quaternion q)
 		{
-			return { q.w, -q.x, -q.y, -q.z };
+			return { .x = -q.x, .y = -q.y, .z = -q.z, .w = q.w };
 		}
 
 		/** Quat::normalized: what Entity::setLocalRotation keeps. */
 		[[gnu::always_inline]] inline quaternion normalized(quaternion q)
 		{
 			float length = sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
-			return { q.w / length, q.x / length, q.y / length, q.z / length };
+			return { .x = q.x / length, .y = q.y / length, .z = q.z / length, .w = q.w / length };
 		}
 
 		/** Matrix(const Quat&): the axes the turn gives +X, +Y and +Z as the columns of a 3x3 matrix. */
@@ -95,8 +95,8 @@ namespace bb {
 			half_angle(p / -2, cp, sp); // pitchQuat
 			half_angle(y / 2, cy, sy);  // yawQuat
 			half_angle(r / -2, cr, sr); // rollQuat
-			quaternion q = product({ cy, 0, sy, 0 }, { cp, sp, 0, 0 });
-			return product(q, { cr, 0, 0, sr });
+			quaternion q = product({ .x = 0, .y = sy, .z = 0, .w = cy }, { .x = sp, .y = 0, .z = 0, .w = cp });
+			return product(q, { .x = 0, .y = 0, .z = sr, .w = cr });
 		}
 
 		/** quatPitch, quatYaw and quatRoll of the original, in degrees: the pitch and yaw of the turned +Z axis (Quat::k), and the roll
@@ -158,7 +158,7 @@ namespace bb {
 				z = t / 4;
 				w = (j.x - i.y) / t;
 			}
-			return { w, x, y, z };
+			return { .x = x, .y = y, .z = z, .w = w };
 		}
 
 		/** The turn of the usual convention (quaternion_from_rotation, rotation_from_quaternion, the physics library) as one of the

@@ -1411,29 +1411,26 @@ namespace x {
 					length = time;
 				}
 				if ((type == 0) && (n == 4)) {
-					key4 q = { time, { number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3) } };
+					float wxyz[4] = { number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3) };
+					key4  q       = { time, quaternion::from_wxyz(wxyz) };
 					if (convert) {
-						float w = q.q[0];
+						float w = q.q.w;
 						if (fabsf(w) < 1 - epsilon) {
-							float l = sqrtf(q.q[0] * q.q[0] + q.q[1] * q.q[1] + q.q[2] * q.q[2] + q.q[3] * q.q[3]);
+							float l = sqrtf(q.q.w * q.q.w + q.q.x * q.q.x + q.q.y * q.q.y + q.q.z * q.q.z);
 							if (l > 0) {
 								for (uint32_t i = 0; i < 4; i++) q.q[i] /= l;
 							}
-							float half = acosf(fminf(1.0f, fmaxf(-1.0f, q.q[0])));
+							float half = acosf(fminf(1.0f, fmaxf(-1.0f, q.q.w)));
 							if (flip) {
 								half = -half;
 							}
-							vector3 axis = { q.q[1], q.q[2], q.q[3] };
+							vector3 axis = { q.q.x, q.q.y, q.q.z };
 							axis = conv * axis;
 							normalize3(axis);
 							float s = sinf(half);
-							q.q[0] = cosf(half);
-							q.q[1] = axis[0] * s;
-							q.q[2] = axis[1] * s;
-							q.q[3] = axis[2] * s;
+							q.q     = { .x = axis[0] * s, .y = axis[1] * s, .z = axis[2] * s, .w = cosf(half) };
 						} else {
-							q.q[0] = 1;
-							q.q[1] = q.q[2] = q.q[3] = 0;
+							q.q = quaternion::identity();
 						}
 					}
 					put_key(node.rot_keys, q);

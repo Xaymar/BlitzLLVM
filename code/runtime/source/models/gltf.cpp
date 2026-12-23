@@ -223,10 +223,10 @@ namespace gltf {
 	////////////////////////////////////////////////////////////////////////////
 	// glTF to Blitz3D
 	////////////////////////////////////////////////////////////////////////////
-	// A quaternion of glTF (x, y, z, w) as the model has it (w, x, y, z).
+	// A quaternion of glTF as the model has it, mirrored in x like the positions.
 	static quaternion quaternion_in(const float* q)
 	{
-		return { q[3], -q[0], q[1], q[2] };
+		return { .x = -q[0], .y = q[1], .z = q[2], .w = q[3] };
 	}
 
 	// The position, scale and rotation of a node, from its matrix or its parts.
@@ -831,10 +831,7 @@ namespace gltf {
 		{
 			node_info* n = new node_info();
 			n->parent    = parent;
-			n->rot[0]    = 0; // A half turn about y: w, x, y, z.
-			n->rot[1]    = 0;
-			n->rot[2]    = 1;
-			n->rot[3]    = 0;
+			n->rot       = { .x = 0, .y = 1, .z = 0, .w = 0 }; // A half turn about y.
 			std::string label = (name && name[0]) ? name : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
 			n->name      = duplicate(label);
 			m.nodes.push(n);
@@ -956,7 +953,7 @@ namespace gltf {
 		////////////////////////////////////////////////////////////////////////
 		// Animations
 		////////////////////////////////////////////////////////////////////////
-		// A value of the output of a channel as the model has it (3 numbers, or the quaternion as w, x, y, z).
+		// A value of the output of a channel as the model has it (3 numbers, or the quaternion).
 		static void convert(int path, const float* in, float* out)
 		{
 			if (path == 0) {

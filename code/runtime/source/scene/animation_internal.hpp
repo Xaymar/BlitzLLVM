@@ -101,7 +101,7 @@ namespace bb {
 		bool  lazy      = false; // Its entity is pose_linked: apply_pose keeps its pose in animation::pose instead of writing it there.
 		vector3 pos = { 0, 0, 0 };
 		vector3 scale = { 1, 1, 1 };
-		quaternion        rot       = { 1, 0, 0, 0 };
+		quaternion        rot       = quaternion::identity();
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
 		key_share*   shared = nullptr; // Set when the keys belong to more than this node (see key_share).

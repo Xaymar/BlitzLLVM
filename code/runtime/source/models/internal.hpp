@@ -110,7 +110,7 @@ namespace bb::models {
 		int    parent = -1;
 		vector3 pos   = { 0, 0, 0 };
 		vector3 scale = { 1, 1, 1 };
-		quaternion              rot      = { 1, 0, 0, 0 };
+		quaternion              rot      = quaternion::identity();
 		bool   has_mesh = false, has_normals = true, is_bone = false;
 		bool   hidden = false;
 		bool   has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.

@@ -10,9 +10,10 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The quaternion type that the C++ code of the runtime shares: blitzllvm::quaternion, a rotation as w, x, y, z like the
-// quaternions of the .b3d, .x and .3ds formats and of the original. It replaces the float[4] arrays that held one
-// (docs/Source-Cleanup.md, rule 13), one area at a time.
+// The quaternion type that the C++ code of the runtime shares: blitzllvm::quaternion, a rotation as x, y, z, w like the
+// quaternions of the physics library (Jolt), glTF and the GPU, so that x, y and z sit where those of a vector4 do. The
+// .b3d, .x and .3ds formats and the original store w first: their loaders turn that order around once, with from_wxyz().
+// It replaces the float[4] arrays that held one (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
 
 #include <cstddef>
@@ -21,33 +22,41 @@
 #include "math/matrix.hpp"
 
 namespace blitzllvm {
-	// The storage is exactly the four floats of a float[4] in the order w, x, y, z, aligned like a float, so the type can
+	// The storage is exactly the four floats of a float[4] in the order x, y, z, w, aligned like a float, so the type can
 	// take the place of those arrays without changing a layout. Like them a quaternion declared without a value is not
 	// set to anything. data() gives the floats to code that still takes a float pointer, and from() makes a quaternion
-	// of such floats. Every function is always inlined, like those of math/vector.hpp and math/matrix.hpp.
+	// of such floats (from_wxyz() of floats in the order w, x, y, z). Make one with designated initializers
+	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of math/vector.hpp and math/matrix.hpp.
 	struct quaternion {
-		float w;
 		float x;
 		float y;
 		float z;
+		float w;
 
+		// Four floats in the order of the type: x, y, z, w.
 		[[gnu::always_inline]] static quaternion from(const float* q)
 		{
-			return { q[0], q[1], q[2], q[3] };
+			return { .x = q[0], .y = q[1], .z = q[2], .w = q[3] };
+		}
+
+		// Four floats in the order of the .b3d, .x and .3ds formats and of the original: w, x, y, z.
+		[[gnu::always_inline]] static quaternion from_wxyz(const float* q)
+		{
+			return { .x = q[1], .y = q[2], .z = q[3], .w = q[0] };
 		}
 
 		[[gnu::always_inline]] static quaternion identity()
 		{
-			return { 1, 0, 0, 0 };
+			return { .x = 0, .y = 0, .z = 0, .w = 1 };
 		}
 
 		[[gnu::always_inline]] float* data()
 		{
-			return &w;
+			return &x;
 		}
 		[[gnu::always_inline]] const float* data() const
 		{
-			return &w;
+			return &x;
 		}
 		[[gnu::always_inline]] float& operator[](size_t i)
 		{
@@ -61,7 +70,7 @@ namespace blitzllvm {
 
 	static_assert(sizeof(quaternion) == 4 * sizeof(float) && alignof(quaternion) == alignof(float));
 	static_assert(std::is_standard_layout_v<quaternion> && std::is_trivial_v<quaternion>);
-	static_assert(offsetof(quaternion, z) == 3 * sizeof(float));
+	static_assert(offsetof(quaternion, w) == 3 * sizeof(float));
 
 	// The dot product, summed in the order w, x, y, z.
 	[[gnu::always_inline]] inline float dot(quaternion a, quaternion b)
@@ -69,38 +78,24 @@ namespace blitzllvm {
 		return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
 	}
 
-	// The turn of a rotation matrix (3x3, columns) as a quaternion of w, x, y and z, and back.
+	// The turn of a rotation matrix (3x3, columns) as a quaternion, and back.
 	[[gnu::always_inline]] inline quaternion quaternion_from_rotation(matrix3x3 const& r)
 	{
-		quaternion q;
 		float m00 = r[0], m10 = r[1], m20 = r[2], m01 = r[3], m11 = r[4], m21 = r[5], m02 = r[6], m12 = r[7], m22 = r[8];
 		float trace = m00 + m11 + m22;
 		if (trace > 0) {
 			float s = sqrtf(trace + 1) * 2;
-			q[0] = s / 4;
-			q[1] = (m21 - m12) / s;
-			q[2] = (m02 - m20) / s;
-			q[3] = (m10 - m01) / s;
+			return { .x = (m21 - m12) / s, .y = (m02 - m20) / s, .z = (m10 - m01) / s, .w = s / 4 };
 		} else if (m00 > m11 && m00 > m22) {
 			float s = sqrtf(1 + m00 - m11 - m22) * 2;
-			q[0] = (m21 - m12) / s;
-			q[1] = s / 4;
-			q[2] = (m01 + m10) / s;
-			q[3] = (m02 + m20) / s;
+			return { .x = s / 4, .y = (m01 + m10) / s, .z = (m02 + m20) / s, .w = (m21 - m12) / s };
 		} else if (m11 > m22) {
 			float s = sqrtf(1 + m11 - m00 - m22) * 2;
-			q[0] = (m02 - m20) / s;
-			q[1] = (m01 + m10) / s;
-			q[2] = s / 4;
-			q[3] = (m12 + m21) / s;
+			return { .x = (m01 + m10) / s, .y = s / 4, .z = (m12 + m21) / s, .w = (m02 - m20) / s };
 		} else {
 			float s = sqrtf(1 + m22 - m00 - m11) * 2;
-			q[0] = (m10 - m01) / s;
-			q[1] = (m02 + m20) / s;
-			q[2] = (m12 + m21) / s;
-			q[3] = s / 4;
+			return { .x = (m02 + m20) / s, .y = (m12 + m21) / s, .z = s / 4, .w = (m10 - m01) / s };
 		}
-		return q;
 	}
 
 	[[gnu::always_inline]] inline matrix3x3 rotation_from_quaternion(quaternion q)
