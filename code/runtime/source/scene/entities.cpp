@@ -542,6 +542,22 @@ namespace bb::scene {
 		return true;
 	}
 
+	// FindChild of the original: the case of the name counts, the entity itself comes first, and one without a name has the empty one.
+	static int find_child_original(int handle, const char* name)
+	{
+		entity const* e      = get_entity_raw(handle);
+		size_t        length = bb_slen(name);
+		if (bb_slen(e->name) == length && memcmp(bb_s(e->name), bb_s(name), length) == 0) {
+			return handle;
+		}
+		for (int child = e->first_child; child; child = get_entity_raw(child)->next_sibling) {
+			if (int found = find_child_original(child, name)) {
+				return found;
+			}
+		}
+		return 0;
+	}
+
 	static buffer<int> copy_was, copy_now;
 
 	static int copy_entity(int source, int parent)
@@ -1599,10 +1615,13 @@ BB_ENTITY_COMMAND(const char*, bb_entity_name, "EntityName", (), ())
 	return bb_copy(bb_s(e->name), bb_slen(e->name)); // A copy: the name can be changed while the program has this.
 }
 
-// Looks for a child (or a child of a child, and so on) with the name.
+// Looks for a child (or a child of a child, and so on) with the name. Compatibility mode searches like the original instead.
 int32_t bb_find_child(int32_t parent, const char* name)
 {
 	need(parent, "FindChild");
+	if (bb_compatibility()) {
+		return find_child_original(parent, name);
+	}
 	for (int child = get_entity_raw(parent)->first_child; child; child = get_entity_raw(child)->next_sibling) {
 		entity* e = get_entity_raw(child);
 		if (e->name && name && same_name(e->name, name)) {

@@ -38,6 +38,11 @@ CheckTrue "FindChild finds the name without a NUL", FindChild(root, "n") = below
 CheckTrue "FindChild compares the length", FindChild(root, "n" + nul) = Null
 CheckTrue "FindChild finds no name that goes on", FindChild(root, "n" + nul + "12") = Null
 
+; The case of A to Z does not count, and the entity itself is not looked at (compatibility mode does both like the original, see
+; blitz3d_compatibility_find_child.bb).
+CheckTrue "FindChild ignores the case", FindChild(root, "N" + nul + "2") = two
+CheckTrue "FindChild only looks below the entity", FindChild(below, "n") = Null
+
 ; A copy has the whole name, and one of its own.
 Global copy:Entity = CopyEntity(root)
 CheckS "The copy of a name with a NUL", EntityName(GetChild(copy, 1)), "n" + nul + "1"

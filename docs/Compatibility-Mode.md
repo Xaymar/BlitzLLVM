@@ -163,6 +163,7 @@ Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the s
 | Sound | Clean resampling. | The FMOD-like sound of the original. |
 | Cut-out sprites | Drawn as octagons. | Drawn as quads (same picture, different overdraw and timing; [#1017](https://github.com/Xaymar/BlitzLLVM/pull/1017)). |
 | Mirrors | A reflected camera cut at the mirror's plane, drawn only where the plane can be seen, skipped behind it or out of view ([#1073](https://github.com/Xaymar/BlitzLLVM/issues/1073)). | The whole world again, flipped, over the whole view, like the original: also what is below the mirror and from behind it. |
+| `FindChild` | Ignores the case of A to Z and only looks below the entity. | The case counts, and the entity itself is the first one it looks at ([#1387](https://github.com/Xaymar/BlitzLLVM/pull/1387)). |
 | Brushes, evaluation order, field defaults | Already the original's by default. | Stay so: the modern features can't be turned on. |
 
 ### Improvements that stay
