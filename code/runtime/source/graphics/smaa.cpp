@@ -87,10 +87,10 @@ namespace bb::gfx::smaa {
 	static void multiply(const double* a, const double* b, double* out)
 	{
 		double r[16];
-		for (int c = 0; c < 4; c++) {
-			for (int row = 0; row < 4; row++) {
+		for (uint32_t c = 0; c < 4; c++) {
+			for (uint32_t row = 0; row < 4; row++) {
 				double sum = 0;
-				for (int k = 0; k < 4; k++) {
+				for (uint32_t k = 0; k < 4; k++) {
 					sum += a[k * 4 + row] * b[c * 4 + k];
 				}
 				r[c * 4 + row] = sum;
@@ -122,7 +122,7 @@ namespace bb::gfx::smaa {
 		if (det == 0.0) {
 			return false;
 		}
-		for (int i = 0; i < 16; i++) {
+		for (uint32_t i = 0; i < 16; i++) {
 			out[i] = inv[i] / det;
 		}
 		return true;
@@ -141,7 +141,7 @@ namespace bb::gfx::smaa {
 	static bool reprojection(slot const& s, matrix4x4 const& vp, const double* origin, matrix4x4& out)
 	{
 		double now[16], before[16], inverse[16], move[16], a[16], b[16];
-		for (int i = 0; i < 16; i++) {
+		for (uint32_t i = 0; i < 16; i++) {
 			now[i]    = vp[i];
 			before[i] = s.vp[i];
 		}
@@ -149,12 +149,12 @@ namespace bb::gfx::smaa {
 			return false;
 		}
 		identity(move); // Positions are relative to the camera: from the origin of this time to the one before.
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			move[12 + k] = origin[k] - s.origin[k];
 		}
 		multiply(move, inverse, a);
 		multiply(before, a, b);
-		for (int i = 0; i < 16; i++) {
+		for (uint32_t i = 0; i < 16; i++) {
 			out[i] = float(b[i]);
 		}
 		return true;
@@ -217,7 +217,7 @@ namespace bb::gfx::smaa {
 
 		// smaa.bbs, one pass for each BB_PASS.
 		static const char* const passes[4] = { "#define BB_PASS 0\n", "#define BB_PASS 1\n", "#define BB_PASS 2\n", "#define BB_PASS 3\n" };
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			vertex_modules[i]   = create_shader_source("smaa.bbs", 'v', passes[i]);
 			fragment_modules[i] = create_shader_source("smaa.bbs", 'f', passes[i]);
 		}
@@ -232,12 +232,12 @@ namespace bb::gfx::smaa {
 	static format_pipelines& pipelines_for(bb::rhi::format format)
 	{
 		int free_index = -1;
-		for (int i = 0; i < 8; i++) {
+		for (uint32_t i = 0; i < 8; i++) {
 			if (pipelines[i].format == format) {
 				return pipelines[i];
 			}
 			if ((free_index < 0) && (pipelines[i].format == bb::rhi::format::undefined)) {
-				free_index = i;
+				free_index = int(i);
 			}
 		}
 		if (free_index < 0) {
@@ -588,7 +588,7 @@ namespace bb::gfx {
 		bb::rhi::destroy_pipeline(edges_pipeline);
 		bb::rhi::destroy_pipeline(weights_pipeline);
 		edges_pipeline = weights_pipeline = bb::rhi::pipeline();
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			destroy_shader(vertex_modules[i]);
 			destroy_shader(fragment_modules[i]);
 		}
