@@ -49,14 +49,14 @@ namespace fbx {
 		return { -float(v.x), float(v.y), float(v.z) };
 	}
 
-	// A rotation of the file (x, y, z, w) as the model has it (w, x, y, z), mirrored in x like the positions.
+	// A rotation of the file as the model has it, mirrored in x like the positions.
 	static quaternion rotation_in(ufbx_quat const& q)
 	{
 		float len = float(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
 		if (len < 1e-12f) {
-			return { 1, 0, 0, 0 };
+			return quaternion::identity();
 		}
-		return { float(q.w) / len, -float(q.x) / len, float(q.y) / len, float(q.z) / len };
+		return { .x = -float(q.x) / len, .y = float(q.y) / len, .z = float(q.z) / len, .w = float(q.w) / len };
 	}
 
 	// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
@@ -352,7 +352,7 @@ namespace fbx {
 		{
 			node_info* n = new node_info();
 			n->parent    = parent;
-			n->rot       = { 0, 0, 1, 0 }; // A half turn about y: w, x, y, z.
+			n->rot       = { .x = 0, .y = 1, .z = 0, .w = 0 }; // A half turn about y.
 			std::string own = text(name);
 			std::string label = !own.empty() ? own : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
 			n->name      = duplicate(label);

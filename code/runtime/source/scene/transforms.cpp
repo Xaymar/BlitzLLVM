@@ -65,12 +65,10 @@ namespace bb::scene {
 			wa = sinf((1 - t) * angle) / s;
 			wb = sinf(t * angle) / s;
 		}
-		float length = 0;
 		for (int i = 0; i < 4; i++) {
 			out[i] = a[i] * wa + end[i] * wb;
-			length += out[i] * out[i];
 		}
-		length = sqrtf(length);
+		float length = sqrtf(out.w * out.w + out.x * out.x + out.y * out.y + out.z * out.z); // Summed in this order, as it always was.
 		for (int i = 0; i < 4; i++) {
 			out[i] /= length;
 		}
@@ -295,7 +293,7 @@ quaternion bb::rotation_to_quaternion(matrix3x3 const& rotation)
 {
 	quaternion q = quaternion_from_rotation(rotation);
 	// The quaternions of Blitz3D, and so of the animation keys, are the conjugates of the usual ones (see compose).
-	return { q.w, -q.x, -q.y, -q.z };
+	return { .x = -q.x, .y = -q.y, .z = -q.z, .w = q.w };
 }
 }
 

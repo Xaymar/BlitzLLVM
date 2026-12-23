@@ -99,7 +99,7 @@ namespace pick_physics {
 		matrix3x3  turn = { axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z };
 		quaternion q    = quaternion_from_rotation(turn);
 		float      n    = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-		rotation        = { q.w / n, q.x / n, q.y / n, q.z / n };
+		rotation        = { .x = q.x / n, .y = q.y / n, .z = q.z / n, .w = q.w / n };
 		position        = { m[12], m[13], m[14] };
 		scale           = s;
 		return true;

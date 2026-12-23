@@ -580,12 +580,10 @@ namespace bb::anim {
 				w1          = sinf(t * angle) / sine * sign;
 			}
 			quaternion q;
-			float      len = 0;
 			for (int k = 0; k < 4; k++) {
 				q[k] = from.rot[k] * w0 + rot[k] * w1;
-				len += q[k] * q[k];
 			}
-			len = sqrtf(len);
+			float len = sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z); // Summed in this order, as it always was.
 			for (int k = 0; k < 4; k++) {
 				rot[k] = len > 1e-9f ? q[k] / len : rot[k];
 			}

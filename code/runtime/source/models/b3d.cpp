@@ -108,7 +108,9 @@ namespace bb::models {
 		node->name      = r.read_string();
 		for (uint32_t i = 0; i < 3; i++) node->pos[i] = r.read_float();
 		for (uint32_t i = 0; i < 3; i++) node->scale[i] = r.read_float();
-		for (uint32_t i = 0; i < 4; i++) node->rot[i] = r.read_float();
+		float wxyz[4];
+		for (uint32_t i = 0; i < 4; i++) wxyz[i] = r.read_float();
+		node->rot = quaternion::from_wxyz(wxyz);
 		int index = int(m.nodes.size);
 		m.nodes.push(node);
 
@@ -143,7 +145,8 @@ namespace bb::models {
 						node->scale_keys.push(k);
 					}
 					if (flags & 4) {
-						key4 k = { frame, { r.read_float(), r.read_float(), r.read_float(), r.read_float() } };
+						float wxyz[4] = { r.read_float(), r.read_float(), r.read_float(), r.read_float() };
+						key4  k       = { frame, quaternion::from_wxyz(wxyz) };
 						node->rot_keys.push(k);
 					}
 				}
