@@ -81,16 +81,17 @@ typedef struct bb_timer {
 } bb_timer;
 
 static bb_timer* bb_timers      = NULL;
-static int32_t   bb_timer_count = 1;
+static uint32_t  bb_timer_count = 1; // The slots in use or free again, slot 0 included.
 
 static bb_timer* bb_timer_get(int32_t handle, const char* what)
 {
-	if ((handle <= 0) || (handle >= bb_timer_count) || !bb_timers[handle].used) {
+	// 0 and negative handles wrap past every slot.
+	if (((uint32_t)handle - 1u >= bb_timer_count - 1u) || !bb_timers[(uint32_t)handle].used) {
 		char message[96];
 		snprintf(message, sizeof(message), "%s: the timer does not exist.", what);
 		bb_runtime_error(message);
 	}
-	return &bb_timers[handle];
+	return &bb_timers[(uint32_t)handle];
 }
 
 // When tick 0 was, on the clock of Microseconds. As if it had never been paused.
@@ -144,24 +145,27 @@ int32_t bb_create_timer(float hertz)
 	if (!(hertz > 0.0f)) {
 		bb_runtime_error("CreateTimer: the frequency has to be above 0.");
 	}
-	int32_t handle = 1;
-	while ((handle < bb_timer_count) && bb_timers[handle].used) {
-		handle++;
+	uint32_t slot = 1;
+	while ((slot < bb_timer_count) && bb_timers[slot].used) {
+		slot++;
 	}
-	if (handle == bb_timer_count) {
+	if (slot == bb_timer_count) {
+		if (bb_timer_count > (uint32_t)INT32_MAX) {
+			bb_runtime_error("CreateTimer: too many timers.");
+		}
 		bb_timers = (bb_timer*)bb_realloc(bb_timers, (size_t)(bb_timer_count + 1) * sizeof(bb_timer));
 		if (!bb_timers) {
 			bb_runtime_error("Out of memory.");
 		}
 		bb_timer_count++;
 	}
-	bb_timer* timer = &bb_timers[handle];
+	bb_timer* timer = &bb_timers[slot];
 	memset(timer, 0, sizeof(*timer));
 	timer->used      = 1;
 	timer->frequency = hertz;
 	timer->resumed   = bb_microseconds();
 	bb_timer_wake_start(timer);
-	return handle;
+	return (int32_t)slot;
 }
 
 void bb_free_timer(int32_t handle)
@@ -232,26 +236,26 @@ void bb_reset_timer(int32_t handle)
 // Tells the events about the timers that ticked since they were looked at last.
 void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks))
 {
-	for (int32_t handle = 1; handle < bb_timer_count; handle++) {
-		bb_timer* timer = &bb_timers[handle];
+	for (uint32_t slot = 1; slot < bb_timer_count; slot++) {
+		bb_timer* timer = &bb_timers[slot];
 		if (!timer->used || timer->paused) {
 			continue;
 		}
 		int64_t ticks = bb_timer_ticks(timer);
 		if (ticks > timer->announced) {
 			timer->announced = ticks;
-			post(handle, (int32_t)ticks);
+			post((int32_t)slot, (int32_t)ticks);
 		}
 	}
 }
 
 int32_t bb_live_timers(void)
 {
-	int32_t count = 0;
-	for (int32_t handle = 1; handle < bb_timer_count; handle++) {
-		count += bb_timers[handle].used ? 1 : 0;
+	uint32_t count = 0;
+	for (uint32_t slot = 1; slot < bb_timer_count; slot++) {
+		count += bb_timers[slot].used ? 1u : 0u;
 	}
-	return count;
+	return (int32_t)count;
 }
 
 void bb_pause_timer(int32_t handle)

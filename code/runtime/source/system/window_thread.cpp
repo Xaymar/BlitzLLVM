@@ -238,6 +238,6 @@ namespace bb::wnd {
 			SDL_WaitEventTimeout(nullptr, milliseconds);
 			return;
 		}
-		SDL_Delay(milliseconds < 5 ? milliseconds : 5);
+		SDL_Delay(Uint32(milliseconds < 5 ? milliseconds : 5));
 	}
 } // namespace bb::wnd
