@@ -631,6 +631,29 @@ namespace bb::gfx {
 		shader.wide_failed = false;
 	}
 
+	// What freed custom shaders had, with the flush that may still use it.
+	struct retired_shader {
+		user_shader shader;
+		uint32_t    flush;
+	};
+	static std::vector<retired_shader> retired_shaders;
+
+	void retire_user_shader(user_shader& shader)
+	{
+		for (size_t i = 0; i < retired_shaders.size();) {
+			if ((retired_shaders[i].flush != flush_number) && flush_is_done(retired_shaders[i].flush)) {
+				destroy_user_shader(retired_shaders[i].shader);
+				std::swap(retired_shaders[i], retired_shaders.back());
+				retired_shaders.pop_back();
+			} else {
+				i++;
+			}
+		}
+		if (shader.vs) {
+			retired_shaders.push_back({ std::move(shader), flush_number });
+		}
+	}
+
 	static void forget_user_shader(user_shader& shader)
 	{
 		shader.pipelines.clear();
@@ -795,6 +818,7 @@ namespace bb::gfx {
 		kept_oit_shaders.clear();
 		custom_pipelines.clear();
 		for_each_user_shader(&forget_user_shader);
+		retired_shaders.clear();
 		line_pipelines.clear();
 		wide_pipelines.clear();
 		wide_vs = bb::rhi::shader();
@@ -803,6 +827,10 @@ namespace bb::gfx {
 	void destroy_pipelines_3d()
 	{
 		for_each_user_shader(&destroy_user_shader);
+		for (retired_shader& retired : retired_shaders) {
+			destroy_user_shader(retired.shader);
+		}
+		retired_shaders.clear();
 		for (auto& made : layered_pipelines) {
 			bb::rhi::destroy_pipeline(made.second);
 		}

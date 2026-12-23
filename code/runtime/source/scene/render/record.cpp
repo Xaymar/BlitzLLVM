@@ -103,6 +103,14 @@ namespace bb::gfx {
 	static bb::buffer<vector4>                                     parameter_pushes;
 	static std::unordered_map<int32_t, std::pair<uint32_t, uint64_t>> parameter_blocks;
 
+	size_t mark_waiting_shaders(std::vector<uint8_t>& used)
+	{
+		for (uint32_t i = 0; i < draws.size; i++) {
+			used[size_t(draws[i].shader)] = 1;
+		}
+		return draws.size;
+	}
+
 	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
 	uint32_t parameter_block_of(int32_t shader, int32_t values)

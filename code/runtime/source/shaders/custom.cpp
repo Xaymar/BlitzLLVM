@@ -22,14 +22,18 @@
 #include "core/internal.h"
 #include "system/names.h"
 
+#include <algorithm>
 #include <cstring>
 #include <deque>
 
 namespace bb::gfx {
 	namespace custom_shaders {
-		// Every shader that was made, by its handle - 1. A freed one keeps its place, so that a handle never stands for another shader
-		// (an entity that still has it draws with the built-in shader).
+		// Every shader and shader instance, by its handle - 1. A freed one keeps its place as long as something still has it: an entity or a
+		// brush with it draws with the built-in shader (or the defaults of the shader of an instance), not with one that was made since.
 		static std::deque<user_shader> shaders;
+		static std::vector<int32_t>    unused;             // Handles that nothing has any more, for the next ones (see collect).
+		static size_t                  freed       = 0;    // How many were freed since the last collect,
+		static size_t                  freed_limit = 256;  // and how many it takes for the next.
 		static std::string             last_error; // ShaderError$.
 		static uint64_t                parameter_changes = 1; // See user_parameter_changes.
 
@@ -37,6 +41,54 @@ namespace bb::gfx {
 		static user_shader* entry_of(int32_t handle)
 		{
 			return ((handle >= 1) && (size_t(handle) <= shaders.size())) ? &shaders[size_t(handle) - 1] : nullptr;
+		}
+
+		// Finds the freed shaders and instances that nothing has any more: no entity, surface or brush, no draw that waits, and no instance.
+		static void collect()
+		{
+			std::vector<uint8_t> used(shaders.size() + 1, 0);
+			const size_t         looked_at = bb::render_states_mark_shaders(used) + mark_waiting_shaders(used) + shaders.size();
+			unused.clear();
+			// The instances first, as the ones that stay need their shader.
+			for (int pass = 0; pass < 2; pass++) {
+				for (size_t i = shaders.size(); i-- > 0;) { // From the end, so that the lowest handles are given out first.
+					user_shader& shader = shaders[i];
+					if ((pass == 0) != (shader.parent != 0)) {
+						continue;
+					}
+					if (shader.alive || used[i + 1]) {
+						used[size_t(shader.parent)] = 1;
+						continue;
+					}
+					retire_user_shader(shader);
+					shader = user_shader();
+				}
+			}
+			for (size_t i = shaders.size(); i-- > 0;) {
+				if (!shaders[i].alive && !used[i + 1]) {
+					unused.push_back(int32_t(i + 1));
+				}
+			}
+			// The next time is after so many were freed that looking at everything is a small part of what making them cost.
+			freed       = 0;
+			freed_limit = std::max<size_t>(256, looked_at / 4);
+		}
+
+		// Puts a new shader or instance into the table: its handle.
+		static int32_t add(user_shader&& made)
+		{
+			if (unused.empty() && (freed >= freed_limit)) {
+				collect();
+			}
+			if (unused.empty()) {
+				shaders.push_back(std::move(made));
+				return int32_t(shaders.size());
+			}
+			const int32_t handle = unused.back();
+			unused.pop_back();
+			shaders[size_t(handle) - 1] = std::move(made);
+			parameter_changes++; // The draws that wait may have a block of parameters by this handle.
+			return handle;
 		}
 
 		// "NAME=value;OTHER" as "#define NAME value" lines.
@@ -105,8 +157,7 @@ namespace bb::gfx {
 				return 0;
 			}
 			last_error.clear();
-			shaders.push_back(std::move(made));
-			return int32_t(shaders.size());
+			return add(std::move(made));
 		}
 } // namespace custom_shaders
 
@@ -235,8 +286,8 @@ const char* bb_shader_error(void)
 	return bb_copy(bb::gfx::custom_shaders::last_error.c_str(), bb::gfx::custom_shaders::last_error.size());
 }
 
-// FreeShader shader: what still has it draws with the built-in shaders again. Its pipelines stay until the 3D pipelines go (a frame that
-// is still drawn may use them).
+// FreeShader shader: what still has it draws with the built-in shaders again. Its pipelines stay until nothing has it any more (see
+// custom_shaders::collect), and until the frames that may use them are done.
 void bb_free_shader(int32_t handle)
 {
 	bb::gfx::user_shader* shader = bb::gfx::user_shader_of(handle);
@@ -247,6 +298,7 @@ void bb_free_shader(int32_t handle)
 	shader->alive = false;
 	shader->code.clear();
 	shader->code.shrink_to_fit();
+	bb::gfx::custom_shaders::freed++;
 }
 
 } // extern "C"
@@ -357,8 +409,7 @@ namespace bb::gfx {
 			made.name   = entry_of(shader)->name;
 			made.values.assign(bb::shader_text::parameter_block_vectors, vector4{});
 			made.own.assign(entry_of(shader)->parameters.size(), 0);
-			shaders.push_back(std::move(made));
-			return int32_t(shaders.size());
+			return add(std::move(made));
 		}
 } // namespace custom_shaders
 } // namespace bb::gfx
@@ -406,6 +457,7 @@ void bb_free_shader_instance(int32_t instance)
 		return;
 	}
 	found->alive = false;
+	bb::gfx::custom_shaders::freed++;
 	bb::gfx::custom_shaders::parameter_changes++;
 }
 

@@ -16,6 +16,7 @@
 #include <bit>
 #include <stdint.h>
 #include <type_traits>
+#include <vector>
 #include "core/memory.h"
 #include "core/half.h"
 #include "core/handles.h"
@@ -369,6 +370,8 @@ namespace bb {
 	uint32_t            render_state_id(render_state const& state);
 	/** The render state of a number of render_state_id. */
 	render_state const& render_state_of(uint32_t id);
+	// Marks the custom shaders of the states that an entity, surface or brush has, by handle, and says how many things it looked at.
+	size_t render_states_mark_shaders(std::vector<uint8_t>& used);
 	/** The bits that a material has for the number: more states at once than there is memory for the entities that would have them. */
 	inline constexpr int render_state_bits = 24;
 
