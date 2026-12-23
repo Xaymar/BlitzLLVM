@@ -742,8 +742,10 @@ namespace bb::collision {
 		s.terrain = e->terrain != nullptr;
 		keep_state(s.state, *e);
 		s.radius = e->radius;
-		s.has_box = e->has_box;
-		memcpy(s.box, e->box, sizeof(s.box));
+		if (e->has_box) { // Nothing reads the box without it, and it is on another cache line than the rest.
+			s.has_box = 1;
+			memcpy(s.box, e->box, sizeof(s.box));
+		}
 		if (bounds && s.mode == 2 && !s.terrain) {
 			s.has_mesh = mesh_bounds(*e, s.mesh[0].data(), s.mesh[1].data());
 		}

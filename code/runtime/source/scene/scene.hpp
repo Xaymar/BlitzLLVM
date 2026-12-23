@@ -717,13 +717,15 @@ namespace bb {
 		uint64_t light_channel = ~uint64_t(0);
 		terrain_data* terrain = nullptr;
 		plane_data*   plane   = nullptr; // Of a plane (CreatePlane) only: see plane_data.
-		level_data*   level   = nullptr; // Of a level (LoadBSP) only: see level_data.
+		// Of the ellipsoid that collides, and of the sphere that is picked. Here and not with the rest of the collisions, as picks read it for
+		// everything that moved, and it needs no line of its own beside what drawing reads anyway.
+		vector2 radius = { 1, 1 };
 
 		// Cache line 4: what only some entities have.
+		level_data* level        = nullptr; // Of a level (LoadBSP) only: see level_data.
 		md2_state*  md2          = nullptr; // Of a model from an .md2 file, see models/md2.cpp
 		animation*  anim         = nullptr; // Of the top of an animated model, see scene/animation.cpp
 		model_load* loading      = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
-		anim_node*  pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 		// Of a camera only (made with it by add_entity, freed with it): see camera_data.
 		camera_data* cam   = nullptr;
 		// Of a light only (made with it by add_entity or set_entity_type, freed with it): see light_data.
@@ -755,8 +757,9 @@ namespace bb {
 		alignas(64) matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
 		vector3 old_pos   = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
 		int     coll_type = 0;           // 0 = does not collide
-		vector2 radius    = { 1, 1 };    // Of the ellipsoid that collides, and of the sphere that is picked.
 		vector3 box[2]    = {};          // The corner (x, y, z) and the size (width, height, depth)
+		// Not of the collisions, but it is rarely read and there is room for it here.
+		anim_node* pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 	};
 
 	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
@@ -771,7 +774,7 @@ namespace bb {
 	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
 	static_assert(entity_state_size == 44, "only order lies between rotation, position and scale");
 	static_assert(offsetof(entity, self) + sizeof(int) == 64, "a command given the entity reads its handle from the first cache line");
-	static_assert((offsetof(entity, surfaces) == 64) && (offsetof(entity, fx) == 128) && (offsetof(entity, md2) == 192) && (offsetof(entity, name) == 256), "each group starts on a cache line");
+	static_assert((offsetof(entity, surfaces) == 64) && (offsetof(entity, fx) == 128) && (offsetof(entity, level) == 192) && (offsetof(entity, name) == 256), "each group starts on a cache line");
 	static_assert((offsetof(entity, capt_color) == 320) && (offsetof(entity, old_matrix) == 384), "each group starts on a cache line");
 	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
