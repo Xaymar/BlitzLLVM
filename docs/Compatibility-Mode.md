@@ -129,29 +129,33 @@ means the recompiler and this mode can't drift apart.
 ### File names
 
 The special file names `std:in`, `std:out` and `std:err` of `ReadFile`, `WriteFile` and `OpenFile` are turned off with
-a define on the compile command of the runtime (Xaymar, 4 and 5 Dec 2026): `blitzcc` builds the runtime with
-`-DBLITZLLVM_COMPATIBILITY` for a program in compatibility mode, and the name check (`bb_std_name` in
-`core/runtime_system.c`, a `runtime/inline` source) knows no such names with it. How the runtime is built
-([#1001](https://github.com/Xaymar/BlitzLLVM/pull/1001)):
+a define on the compile command of the runtime (Xaymar, 4 and 5 Dec 2026): the name check (`bb_std_name` in
+`core/runtime_system.c`) knows no such names with it.
+
+### How the runtime is built for this mode
+
+The mode is decided when the runtime is compiled, never while the program runs (Xaymar, 23 Dec 2026). A program in
+compatibility mode gets a runtime that was compiled with `-DBLITZLLVM_COMPATIBILITY`, in every way that `blitzcc` builds:
 
 * **cached** (`--runtime-lto cached`, the default): the define is one of the flags of the cache, so compatibility mode
   has a second cached runtime of its own.
-* **inline**: the `runtime/inline` sources are compiled with the define.
-* **off**, debug and `-O0` builds: these only link the library, which can't have the define, so compatibility mode
-  builds them inline.
+* **inline**: the `runtime/inline` sources are compiled with the define, the rest is linked like with **off**.
+* **off**, debug and `-O0` builds: these link the library. The sources that differ in this mode are compiled a second
+  time with the define, into the small library `blitzrt_compatibility`, which is linked ahead of the runtime's library.
+  The linker takes the code of those sources from it and everything else from `blitzrt`.
 
-A failed step is an error in compatibility mode instead of the warning that builds with the library today, as the
-program would silently keep the extension. Runtime code that differs in this mode therefore goes into a `runtime/inline`
-source (or is reached from one); library-only code only sees the define in the cached runtime.
+In the runtime, `BB_COMPATIBILITY` (`core/compatibility.h`) is the constant 1 or 0, so the compiler checks the code of
+both modes and keeps only that of one. A source that uses it has to be in `BLITZRT_COMPATIBILITY_SOURCES`
+(`code/runtime/CMakeLists.txt`), and headers can't use it; `tools/check_environment.py` checks both.
 
 ### Loading formats
 
-Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the same define, or a runtime setting from
-`bb_set_compatibility` where the loader is library only: in this mode they fail to load like they do in the original.
+Formats the originals can't read (glTF, WebP, AVIF, JPEG XL, DDS, ...) use the same define: in this mode they
+fail to load like they do in the original.
 
 ## Behaviour that goes back to the original
 
-`bb_set_compatibility` tells the runtime when the program starts, like `--blitzplus` does with `bb_set_blitzplus`.
+All of it is behind `BB_COMPATIBILITY`, see "How the runtime is built for this mode".
 
 | What | BlitzLLVM | Compatibility mode |
 | --- | --- | --- |
@@ -188,8 +192,8 @@ driver quirks; behaviour that is undefined in the original (decided: UB is not c
 ## blitz-recompiler
 
 The recompiler builds its output in compatibility mode by default (Xaymar, 4 Dec 2026), with `--no-compatibility` as a
-way out. Done in [#1050](https://github.com/Xaymar/BlitzLLVM/pull/1050): the IR calls `bb_set_compatibility(1)` and blitzcc gets
-`--compatibility`. The improvements under *Improvements that stay* stay for it too.
+way out. Done in [#1050](https://github.com/Xaymar/BlitzLLVM/pull/1050): blitzcc gets `--compatibility`, which builds
+the program with the runtime of this mode. The improvements under *Improvements that stay* stay for it too.
 
 ## What else needs to know
 
@@ -214,7 +218,7 @@ In this order, one PR each:
 3. The language extensions and the `-Wcompatibility` warnings as errors.
 4. The shared flag table, used by the compiler.
 5. `-DBLITZLLVM_COMPATIBILITY` for the file names ([#1001](https://github.com/Xaymar/BlitzLLVM/pull/1001)), loading formats later.
-6. One PR per behaviour that goes back to the original; the first adds `bb_set_compatibility`.
+6. One PR per behaviour that goes back to the original.
 7. blitz-recompiler default.
 8. blitz-lsp and the wiki page.
 
@@ -227,7 +231,7 @@ All by Xaymar, 4 Dec 2026:
 2. **One switch**: no umbrella of parts; they would allow combinations that are impossible to test.
 3. **Which original**: `--dialect` picks it, the default is Blitz3D.
 4. **Run time only extensions**: flags are checked like the recompiler does; the special file names are turned off with
-   a `-D` on the compile command, with a second runtime cache and inline sources in debug builds (5 Dec 2026).
+   a `-D` on the compile command, with a second runtime cache (5 Dec 2026). The mode is never checked while the program runs (23 Dec 2026).
 5. **blitz-recompiler**: compatibility mode by default, keeping the improvements that make sense (Dither, AntiAlias,
    W-buffer-like depth).
 6. **Performance features**: stay on.
