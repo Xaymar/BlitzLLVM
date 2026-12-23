@@ -21,7 +21,7 @@ Converts the integer that [Handle](Handle) gave back to its object. The type nam
 
 ## Differences
 
-* The handle of a deleted object finds nothing, until a new object of the same type takes its place and its handle: then it finds that object. In the original it found nothing forever (and still does in compatibility mode).
+* The handle of a deleted object finds nothing, until a new object of the same type takes its place and its handle: then it finds that object. In the original it found nothing forever.
 
 ## Examples
 
