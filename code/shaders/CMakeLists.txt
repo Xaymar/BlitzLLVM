@@ -53,8 +53,7 @@ else()
 endif()
 # Unused code goes, and so do the symbols that are not exported (the runtime only uses the bs_ functions).
 if(APPLE)
-	# A program that uses nothing of the library does not import it (what --as-needed does elsewhere).
-	target_link_options(blitzshaders PRIVATE -Wl,-mark_dead_strippable_dylib -Wl,-dead_strip $<$<NOT:$<CONFIG:Debug>>:-Wl,-x>)
+	target_link_options(blitzshaders PRIVATE -Wl,-dead_strip $<$<NOT:$<CONFIG:Debug>>:-Wl,-x>)
 elseif(NOT MSVC)
 	target_link_options(blitzshaders PRIVATE -Wl,--gc-sections $<$<NOT:$<CONFIG:Debug>>:-s>)
 	if(UNIX)

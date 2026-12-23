@@ -1160,9 +1160,14 @@ static int compiler_main(int argc, char** argv)
 		}
 		// The shared libraries of the runtime that programs import (docs/Shader-Sources.md). Windows links their import libraries, which are
 		// among the libraries above; elsewhere the program links the shared library itself.
-		static const char* const imported_names[] = { "blitzshaders" };
+		struct imported_library {
+			const char* name;
+			const char* prefix; // What the names of its functions start with.
+		};
+		static const imported_library imported_names[] = { { "blitzshaders", "bs_" } };
 		std::vector<std::filesystem::path> imported;
-		for (auto name : imported_names) {
+		for (auto [name, prefix] : imported_names) {
+			(void)prefix;
 			for (auto const& file : { std::string(name) + ".dll", "lib" + std::string(name) + ".so", "lib" + std::string(name) + ".dylib" }) {
 				std::error_code ec;
 				if (std::filesystem::is_regular_file(lib_dir / file, ec)) {
@@ -1310,7 +1315,7 @@ static int compiler_main(int argc, char** argv)
 			command.push_back("-Wl,--end-group");
 		}
 		// The system loads what the program imports when it starts, from the directory of the program. A program that uses nothing of a
-		// library does not import it: the linker of Apple drops it because of how the library is linked (code/shaders/CMakeLists.txt).
+		// library does not import it. The linker of Apple has no --as-needed that knows what -dead_strip removed, see below.
 		if (!windows_target && !imported.empty()) {
 #ifdef __APPLE__
 			command.push_back("-Wl,-rpath,@loader_path");
@@ -1448,7 +1453,12 @@ static int compiler_main(int argc, char** argv)
 								false
 #endif
 								: (opt.target.find("apple") != std::string::npos);
-		process_result result;
+		process_result           result;
+		std::vector<std::string> linked; // The command that made the program.
+		auto                     link = [&](std::vector<std::string> const& with) {
+			linked = with;
+			return run(with, opt.verbose);
+		};
 		result.code = 1;
 		if (mode == "cached") {
 			std::error_code ec;
@@ -1513,7 +1523,7 @@ static int compiler_main(int argc, char** argv)
 					// Two weeks, and at most 1 GiB of the code that lld made.
 					with.insert(with.begin() + 2, "-Wl,--thinlto-cache-policy=cache_size_bytes=1g:prune_after=336h");
 				}
-				result = run(with, opt.verbose);
+				result = link(with);
 				if ((result.code != 0) && !opt.quiet) {
 					std::cerr << "warning: Linking the program with the runtime of the cache failed (" << cc << " " << describe(result) << "), building it with --runtime-lto inline." << std::endl;
 				}
@@ -1557,14 +1567,40 @@ static int compiler_main(int argc, char** argv)
 			if (compatible) {
 				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
 			}
-			result = run(with, opt.verbose);
+			result = link(with);
 			if ((result.code != 0) && !opt.quiet) {
 				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
 			}
 		}
 		if (result.code != 0) {
-			result = run(command, opt.verbose);
+			result = link(command);
 		}
+#ifdef __APPLE__
+		// The linker of Apple imports every library that it was given and that some code used, even if -dead_strip then removed that code
+		// (-dead_strip_dylibs counts it too, and -mark_dead_strippable_dylib is obsolete). So the program is asked which functions it has
+		// left, and linked once more without the libraries that it has none of. The table of symbols has their names, each on its own
+		// between zeros and with an underscore in front. Text of the program that looks the same only keeps an import.
+		if ((result.code == 0) && !windows_target && !imported.empty()) {
+			std::ifstream stream(opt.output, std::ios_base::binary);
+			std::string   program{ std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>() };
+			stream.close();
+			auto first = linked;
+			auto fewer = linked;
+			for (auto const& library : imported) {
+				for (auto [name, prefix] : imported_names) {
+					if ((library.stem().string() == "lib" + std::string(name)) && (program.find(std::string(1, '\0') + "_" + prefix) == std::string::npos)) {
+						fewer.erase(std::remove(fewer.begin(), fewer.end(), library.generic_string()), fewer.end());
+					}
+				}
+			}
+			if (!program.empty() && (fewer.size() != first.size())) {
+				result = link(fewer);
+				if (result.code != 0) {
+					result = link(first); // It works, it only imports more than it needs.
+				}
+			}
+		}
+#endif
 		// The executable has to be there too: a clang that says it succeeded without making it would otherwise leave nothing to run.
 		std::string failure;
 		if (result.code != 0) {
