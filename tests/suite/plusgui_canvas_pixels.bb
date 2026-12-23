@@ -127,6 +127,24 @@ Check "RequestColor cancelled with Escape", RequestColor(1, 2, 3), 0
 SetEnv "BLITZLLVM_TEST_EVENTS", "@" + b + ",p238:223,m1,@" + a + ",k1"
 Check "A press in another window does not answer the requester", RequestColor(1, 2, 3), 0
 
+; A program may free the canvas or the image that it draws into and only choose another buffer later: the windows are still drawn
+; in between, and what is drawn goes nowhere (Bombfinder of BlitzPlus, #1309).
+Local gone:Int32 = CreateCanvas(200, 10, 50, 50, a)
+SetBuffer CanvasBuffer(gone)
+FreeGadget gone
+SetGadgetText a, "Freed canvas"
+Pump()
+Color 255, 0, 0
+Rect 0, 0, 50, 50, 1
+Pump()
+gone = CreateImage(50, 50)
+SetBuffer ImageBuffer(gone)
+FreeImage gone
+SetGadgetText a, "Freed image"
+Pump()
+SetBuffer BackBuffer()
+CheckTrue "The windows are drawn after the program's buffer was freed", GraphicsBuffer() = BackBuffer()
+
 FreeGadget a
 FreeGadget b
 Done "plusgui_canvas_pixels"
