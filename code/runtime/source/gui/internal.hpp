@@ -388,6 +388,8 @@ namespace bb::gui {
 	extern thread_local bool (*modal_handler)(void const* sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.
 	extern thread_local void (*overlay_draw)(int window, int w, int h);           // What is drawn on top of the gadgets of a window of this size, before they are shown.
 	void render();
+	bool requester_window(int handle); // Whether the window was made for a requester (gui/dialogs.cpp), so that the program is told nothing about it.
+	void cancel_requester();
 	void show_window(int window, bool wait); // Draws one window and shows it now (FlipCanvas); wait returns once it was shown.
 	// Drawing into the window that is being drawn, at its scale, for the requesters: positions are in the units of the program.
 	void gui_fill(int x, int y, int w, int h);
