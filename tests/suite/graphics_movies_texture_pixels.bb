@@ -44,7 +44,18 @@ files(0) = "movies/colors.mpg"
 files(1) = "movies/colors.avi"
 files(2) = "movies/colors.mp4"
 
+; The first draw with a texture builds pipelines, which can take longer than the red second of a movie lasts here on a busy machine: done before
+; a movie plays.
+Local plain:Int32 = CreateTexture(16, 16)
+EntityTexture quad, plain
+RenderWorld
+Local warm:Int32 = ReadPixel(80, 60, BackBuffer())
+Flip 2
+EntityTexture quad, 0
+FreeTexture plain
+
 Local i:Int32
+Local begun:Int32
 Local movie:Int32
 Local texture:Int32
 Local started:Int32
@@ -63,11 +74,13 @@ For i = 0 To 2
 
 	started = MilliSecs()
 	While MoviePlaying(movie)
+		begun = MilliSecs() - started
 		RenderWorld
 		t = MilliSecs() - started
-		If t > 400 And t < 700 Then Near files(i) + " red on the quad", 255, 0, 0 : seen_red = 1
-		If t > 1400 And t < 1700 Then Near files(i) + " green on the quad", 0, 255, 0 : seen_green = 1
-		If t > 2400 And t < 2700 Then Near files(i) + " blue on the quad", 0, 0, 255 : seen_blue = 1
+		; The picture is from between the two times, so both have to be in the same color of the movie.
+		If begun > 400 And t < 700 Then Near files(i) + " red on the quad", 255, 0, 0 : seen_red = 1
+		If begun > 1400 And t < 1700 Then Near files(i) + " green on the quad", 0, 255, 0 : seen_green = 1
+		If begun > 2400 And t < 2700 Then Near files(i) + " blue on the quad", 0, 0, 255 : seen_blue = 1
 		Flip 2
 		Delay 10
 		If t > 6000 Then RuntimeError files(i) + " did not end"
