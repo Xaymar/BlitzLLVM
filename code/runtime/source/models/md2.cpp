@@ -300,7 +300,7 @@ namespace bb {
 		const float* box_a = s.shown_from ? s.from_box : d.frame_boxes.data + size_t(s.shown_a) * 6;
 		const float* box_b = d.frame_boxes.data + size_t(s.shown_b) * 6;
 		if ((blend >= 0) && (blend <= 1) && (surf.vertices.size == uint32_t(d.verts)) && (d.verts > 0)) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float lo = box_a[k] < box_b[k] ? box_a[k] : box_b[k];
 				float hi = box_a[3 + k] > box_b[3 + k] ? box_a[3 + k] : box_b[3 + k];
 				float pad = (hi - lo) * 1e-4f + (fabsf(lo) + fabsf(hi)) * 1e-5f + 1e-6f;

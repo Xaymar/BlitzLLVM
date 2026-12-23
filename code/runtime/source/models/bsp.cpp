@@ -303,7 +303,7 @@ namespace bb::models::bsp {
 					vector3 c;
 					if (sscanf(value, "%f %f %f", &c[0], &c[1], &c[2]) == 3) {
 						// The colors of a map are 0 to 1.
-						for (int i = 0; i < 3; i++) {
+						for (uint32_t i = 0; i < 3; i++) {
 							color[i] = c[i] < 0 ? 0 : (c[i] > 1 ? 1 : c[i]);
 						}
 					}

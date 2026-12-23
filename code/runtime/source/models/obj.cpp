@@ -296,7 +296,7 @@ namespace obj {
 				continue;
 			}
 			if (same_word(command, "Kd")) {
-				for (int c = 0; c < 3; c++) {
+				for (uint32_t c = 0; c < 3; c++) {
 					float v;
 					if (!line.number(v)) break;
 					current->color[c] = v;
@@ -567,15 +567,15 @@ namespace obj {
 				n[1] += (a[2] - b[2]) * (a[0] + b[0]);
 				n[2] += (a[0] - b[0]) * (a[1] + b[1]);
 			}
-			int drop = 2;
+			uint32_t drop = 2;
 			if ((fabsf(n[0]) > fabsf(n[1])) && (fabsf(n[0]) > fabsf(n[2]))) {
 				drop = 0;
 			} else if (fabsf(n[1]) > fabsf(n[2])) {
 				drop = 1;
 			}
-			int   ax = (drop + 1) % 3, ay = (drop + 2) % 3;
-			float sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
-			auto  at   = [&](size_t i, float& x, float& y) {
+			uint32_t ax = (drop + 1) % 3, ay = (drop + 2) % 3;
+			float    sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
+			auto     at   = [&](size_t i, float& x, float& y) {
                 const vector3& p = positions[size_t(corners[i].pos)];
                 x                = p[ax];
                 y                = p[ay] * sign;

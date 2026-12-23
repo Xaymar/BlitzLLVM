@@ -185,7 +185,7 @@ namespace x {
 				if (z.pos + 4 > size) {
 					return -1;
 				}
-				uint32_t length = source[z.pos] | (source[z.pos + 1] << 8);
+				uint32_t length = uint32_t(source[z.pos] | (source[z.pos + 1] << 8));
 				z.pos += 4;
 				if ((z.pos + length > size) || (length > max_inflated - out.size)) {
 					return -1;
@@ -1029,8 +1029,8 @@ namespace x {
 		if (fabsf(det) < 1e-20f) {
 			return false;
 		}
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
+		for (uint32_t col = 0; col < 3; col++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				out[col * 3 + row] = c[row * 3 + col] / det;
 			}
 		}
@@ -1323,7 +1323,7 @@ namespace x {
 		void set_matrix_of(node_info& node, object& matrix)
 		{
 			matrix4x4 m4;
-			for (int i = 0; i < 16; i++) {
+			for (uint32_t i = 0; i < 16; i++) {
 				m4[i] = number(matrix, uint32_t(i));
 			}
 			if (convert) {
@@ -1338,11 +1338,11 @@ namespace x {
 				m4[12] = t[0]; m4[13] = t[1]; m4[14] = t[2];
 			}
 			matrix3x3 r;
-			for (int col = 0; col < 3; col++) {
+			for (uint32_t col = 0; col < 3; col++) {
 				const float* c  = m4.data() + col * 4;
 				float        s = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
 				node.scale[col] = s;
-				for (int row = 0; row < 3; row++) {
+				for (uint32_t row = 0; row < 3; row++) {
 					r[col * 3 + row] = s > epsilon ? c[row] / s : (row == col ? 1.0f : 0.0f);
 				}
 			}
@@ -1417,7 +1417,7 @@ namespace x {
 						if (fabsf(w) < 1 - epsilon) {
 							float l = sqrtf(q.q[0] * q.q[0] + q.q[1] * q.q[1] + q.q[2] * q.q[2] + q.q[3] * q.q[3]);
 							if (l > 0) {
-								for (int i = 0; i < 4; i++) q.q[i] /= l;
+								for (uint32_t i = 0; i < 4; i++) q.q[i] /= l;
 							}
 							float half = acosf(fminf(1.0f, fmaxf(-1.0f, q.q[0])));
 							if (flip) {
@@ -1442,7 +1442,7 @@ namespace x {
 					if (convert) {
 						s.v = conv * s.v;
 					}
-					for (int i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
+					for (uint32_t i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
 					put_key(node.scale_keys, s);
 				} else if ((type == 2) && (n == 3)) {
 					key3 p = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };

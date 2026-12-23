@@ -48,7 +48,7 @@ namespace studio3d {
 	{
 		uint32_t v = 0;
 		if (r.have(2)) {
-			v = r.data[r.pos] | (r.data[r.pos + 1] << 8);
+			v = uint32_t(r.data[r.pos] | (r.data[r.pos + 1] << 8));
 			r.pos += 2;
 		}
 		return v;
@@ -183,13 +183,13 @@ namespace studio3d {
 	static bool read_color(reader& r, uint32_t id, vector3& out)
 	{
 		if ((id == 0x0010) || (id == 0x0013)) {
-			for (int i = 0; i < 3; i++) {
+			for (uint32_t i = 0; i < 3; i++) {
 				out[i] = r.read_float();
 			}
 			return true;
 		}
 		if ((id == 0x0011) || (id == 0x0012)) {
-			for (int i = 0; i < 3; i++) {
+			for (uint32_t i = 0; i < 3; i++) {
 				out[i] = float(u8(r)) / 255.0f;
 			}
 			return true;
@@ -334,7 +334,7 @@ namespace studio3d {
 				read_mesh(r, stop, scene, o.mesh);
 			} else if (id == 0x4600) {
 				o.kind = 1;
-				for (int i = 0; i < 3; i++) {
+				for (uint32_t i = 0; i < 3; i++) {
 					o.position[i] = r.read_float();
 				}
 				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
@@ -343,7 +343,7 @@ namespace studio3d {
 					}
 					switch (sub) {
 					case 0x4610:
-						for (int i = 0; i < 3; i++) {
+						for (uint32_t i = 0; i < 3; i++) {
 							o.target[i] = r.read_float();
 						}
 						o.has_target = true;
@@ -364,10 +364,10 @@ namespace studio3d {
 				});
 			} else if (id == 0x4700) {
 				o.kind = 2;
-				for (int i = 0; i < 3; i++) {
+				for (uint32_t i = 0; i < 3; i++) {
 					o.position[i] = r.read_float();
 				}
-				for (int i = 0; i < 3; i++) {
+				for (uint32_t i = 0; i < 3; i++) {
 					o.target[i] = r.read_float();
 				}
 				o.has_target = true;
@@ -482,7 +482,7 @@ namespace studio3d {
 	////////////////////////////////////////////////////////////////////////////
 	// Math: 3x3 matrices are columns, 4x4 matrices are columns, both for column vectors
 	////////////////////////////////////////////////////////////////////////////
-	static int swapped(int axis)
+	static uint32_t swapped(uint32_t axis)
 	{
 		return axis == 0 ? 0 : 3 - axis;
 	}
@@ -543,8 +543,8 @@ namespace studio3d {
 	static quaternion quaternion_of(matrix3x3 const& r)
 	{
 		matrix3x3 turned;
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
+		for (uint32_t col = 0; col < 3; col++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
 			}
 		}
@@ -554,8 +554,8 @@ namespace studio3d {
 	static matrix4x4 matrix_of(vector3 pos, vector3 scale, matrix3x3 const& r)
 	{
 		matrix4x4 m = {};
-		for (int col = 0; col < 3; col++) {
-			for (int row = 0; row < 3; row++) {
+		for (uint32_t col = 0; col < 3; col++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				m[col * 4 + row] = r[col * 3 + row] * scale[col];
 			}
 		}
@@ -584,7 +584,7 @@ namespace studio3d {
 		for (uint32_t i = 0; i < scene.materials.size; i++) {
 			material3ds& in = *scene.materials[i];
 			brush_info   b;
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				b.color[c] = in.diffuse[c];
 			}
 			b.color[3]   = 1 - in.transparency;
@@ -727,8 +727,8 @@ namespace studio3d {
 			vector3      n      = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
 			float        length = blitzllvm::length(n);
 			if (length > 1e-6f) { // A triangle without an area has no direction to add.
-				for (int c2 = 0; c2 < 3; c2++) {
-					for (int i = 0; i < 3; i++) {
+				for (uint32_t c2 = 0; c2 < 3; c2++) {
+					for (uint32_t i = 0; i < 3; i++) {
 						(*sums[g])[place[corner[c2]] * 3 + uint32_t(i)] += n[i] / length;
 					}
 				}
@@ -753,7 +753,7 @@ namespace studio3d {
 					vector3     n      = { (*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2] };
 					float       length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 					if (length > 1e-20f) {
-						for (int i = 0; i < 3; i++) {
+						for (uint32_t i = 0; i < 3; i++) {
 							n[i] /= length;
 						}
 					} else {
@@ -774,7 +774,7 @@ namespace studio3d {
 						}
 						uv[1] = 1 - uv[1]; // Pictures in 3D Studio start at the bottom.
 					}
-					for (int i = 0; i < 3; i++) {
+					for (uint32_t i = 0; i < 3; i++) {
 						out.pos[i]    = position[v * 3 + uint32_t(i)];
 						out.normal[i] = n[i];
 					}
@@ -925,7 +925,7 @@ namespace studio3d {
 		if (tag && tag->color.count()) {
 			evaluate(tag->color, tag->color.at(0)[0], color.data());
 		}
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			float v = color[c] * light.multiplier;
 			out.light_color[c] = v < 0 ? 0 : (v > 1 ? 1 : v);
 		}
