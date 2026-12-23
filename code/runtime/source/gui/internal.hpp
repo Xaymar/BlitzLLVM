@@ -257,6 +257,7 @@ namespace bb::gui {
 		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_size).
 		int canvas_image = 0;
 		int32_vector2_t canvas_size = {};
+		int32_vector2_t painted_size = {}; // The size of the canvas when the window system asked for it last (paint_canvases), 0 by 0 while it is not seen.
 	};
 
 	struct menu {

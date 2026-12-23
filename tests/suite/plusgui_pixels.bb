@@ -110,6 +110,7 @@ HideGadget pb
 
 ; A canvas shows what was drawn to its buffer when it is flipped.
 Local cv:Int32 = CreateCanvas(0, 0, 60, 40, win)
+Show(win) ; The new canvas is painted here, still empty: what is drawn from now on waits for FlipCanvas.
 SetBuffer CanvasBuffer(cv)
 Color 0, 255, 0
 Rect 0, 0, 60, 40, 1
