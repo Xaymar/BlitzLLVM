@@ -567,9 +567,18 @@ namespace bb {
 		bool   smooth = true;
 	};
 
+	/** The types of CreateLight, with the numbers that programs use. */
+	enum class light_type : int8_t { DIRECTIONAL = 1, POINT = 2, SPOT = 3 };
+
+	/** The type of a light from the number of a program or a model: everything that is none is DIRECTIONAL. */
+	constexpr light_type light_type_of(int type)
+	{
+		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : light_type(type);
+	}
+
 	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
 	struct light_data {
-		int     type  = 1; // 1 = directional, 2 = point, 3 = spot
+		light_type type = light_type::DIRECTIONAL;
 		vector3 color = { 1, 1, 1 };
 		float   range = 1000;
 		vector2 cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.

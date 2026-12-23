@@ -1226,7 +1226,7 @@ int32_t bb_create_light(int32_t type, int32_t parent)
 {
 	int     handle = add_entity(entity_type::LIGHT, parent);
 	entity* e      = get_entity(handle);
-	e->light->type = (type < 1 || type > 3) ? 1 : type;
+	e->light->type = light_type_of(type);
 	return handle;
 }
 
