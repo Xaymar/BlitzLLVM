@@ -8,6 +8,7 @@
 
 #include "blitzphysics.h"
 #include "math/quaternion.hpp"
+#include "math/vector.hpp"
 
 namespace bb::physics {
 	struct api {
@@ -75,17 +76,22 @@ namespace bb::physics {
 	// The library, or null if it is not next to the program or is not the version that the runtime is made for. Looked for once.
 	api const* library();
 
-	// The quaternions of the library and of the runtime are both x, y, z, w: these copy one where it goes into or comes out
-	// of the library.
-	[[gnu::always_inline]] inline blitzllvm::quaternion quaternion_from_library(const float* q)
+	// The vectors and quaternions of the library are plain C structs with the same members, in the same order, as the ones of the
+	// runtime: these copy one where it goes into or comes out of the library.
+	[[gnu::always_inline]] inline bp_vector3 to_library(blitzllvm::vector3 v)
 	{
-		return blitzllvm::quaternion::from(q);
+		return { v.x, v.y, v.z };
 	}
-	[[gnu::always_inline]] inline void quaternion_to_library(blitzllvm::quaternion q, float* out)
+	[[gnu::always_inline]] inline bp_quaternion to_library(blitzllvm::quaternion q)
 	{
-		out[0] = q.x;
-		out[1] = q.y;
-		out[2] = q.z;
-		out[3] = q.w;
+		return { q.x, q.y, q.z, q.w };
+	}
+	[[gnu::always_inline]] inline blitzllvm::vector3 from_library(bp_vector3 v)
+	{
+		return { v.x, v.y, v.z };
+	}
+	[[gnu::always_inline]] inline blitzllvm::quaternion from_library(bp_quaternion q)
+	{
+		return { .x = q.x, .y = q.y, .z = q.z, .w = q.w };
 	}
 } // namespace bb::physics

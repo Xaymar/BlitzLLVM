@@ -44,17 +44,15 @@ uint64_t physics_mesh_geometry(entity const& e)
 
 bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int>& first_triangle)
 {
-	std::vector<float>    positions;
-	std::vector<uint32_t> indices;
+	std::vector<bp_vector3> positions;
+	std::vector<uint32_t>   indices;
 	first_triangle.clear();
 	uint32_t base = 0;
 	for (uint32_t s = 0; s < e.surfaces.size; s++) {
 		surface const& surf = *e.surfaces[s];
 		first_triangle.push(int(indices.size() / 3));
 		for (uint32_t v = 0; v < surf.vertices.size; v++) {
-			positions.push_back(surf.vertices[v].x);
-			positions.push_back(surf.vertices[v].y);
-			positions.push_back(surf.vertices[v].z);
+			positions.push_back({ surf.vertices[v].x, surf.vertices[v].y, surf.vertices[v].z });
 		}
 		for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
 			for (uint32_t k = 0; k < 3; k++) {
@@ -66,6 +64,6 @@ bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int
 	if (indices.empty()) {
 		return nullptr;
 	}
-	return lib.mesh_create(positions.data(), uint32_t(positions.size() / 3), indices.data(), uint32_t(indices.size() / 3));
+	return lib.mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 }
 } // namespace bb::collision

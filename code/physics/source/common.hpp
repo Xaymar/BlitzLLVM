@@ -5,6 +5,8 @@
 // ellipsoid, meshes and the conversions of the C interface.
 #pragma once
 
+#include "blitzphysics.h"
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -36,13 +38,15 @@ inline void release_mesh(bp_mesh* mesh)
 	}
 }
 
-inline JPH::Vec3 to_vec(const float* v) { return JPH::Vec3(v[0], v[1], v[2]); }
+inline JPH::Vec3 to_vec(bp_vector3 v) { return JPH::Vec3(v.x, v.y, v.z); }
+inline bp_vector3 from_vec(JPH::Vec3Arg v) { return { v.GetX(), v.GetY(), v.GetZ() }; }
 
-inline JPH::Quat to_quat(const float* q)
+inline JPH::Quat to_quat(bp_quaternion q)
 {
-	JPH::Quat r(q[0], q[1], q[2], q[3]);
+	JPH::Quat r(q.x, q.y, q.z, q.w);
 	return (r.LengthSq() > 1e-12f) ? r.Normalized() : JPH::Quat::sIdentity();
 }
+inline bp_quaternion from_quat(JPH::QuatArg q) { return { q.GetX(), q.GetY(), q.GetZ(), q.GetW() }; }
 
 namespace bp_shapes {
 using namespace JPH;

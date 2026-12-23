@@ -161,19 +161,18 @@ namespace pick_physics {
 			r.mode = state::legacy;
 			return;
 		}
-		float rotation[4];
-		physics::quaternion_to_library(turn, rotation);
+		bp_quaternion rotation = physics::to_library(turn);
 		if (r.body && r.kinematic && (obscure == r.obscure)) {
 			if (moved) {
 				stat_moves++;
-				lib->body_set_transform(world, r.body, position.data(), rotation, scale.data());
+				lib->body_set_transform(world, r.body, physics::to_library(position), rotation, physics::to_library(scale));
 			}
 		} else {
 			// A body that was there and has to change is moved from now on, which is cheaper than making it again every time.
 			bool kinematic = (r.body != 0);
 			drop_body(r);
 			stat_adds++;
-			r.body = lib->body_add_mesh(world, r.mesh, position.data(), rotation, scale.data(), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
+			r.body = lib->body_add_mesh(world, r.mesh, physics::to_library(position), rotation, physics::to_library(scale), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
 			if (!r.body) {
 				r.mode = state::legacy;
 				return;
@@ -306,13 +305,9 @@ int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignor
 	}
 	bp_cast  cast = {};
 	uint64_t ignored[4];
-	cast.origin[0]       = origin.x;
-	cast.origin[1]       = origin.y;
-	cast.origin[2]       = origin.z;
-	cast.displacement[0] = direction.x;
-	cast.displacement[1] = direction.y;
-	cast.displacement[2] = direction.z;
-	cast.radii[0] = cast.radii[1] = cast.radii[2] = radius;
+	cast.origin           = physics::to_library(origin);
+	cast.displacement     = physics::to_library(direction);
+	cast.radii            = { radius, radius, radius };
 	cast.front_faces_only = 1; // The picks of the original only hit a triangle that the line goes against...
 	cast.ignore_overlaps  = 1; // ... and not one that the sphere has started inside of.
 	// The user value of a body is the entity, and a bit for whether it obscures, so an entity is ignored with and without it.
@@ -345,7 +340,7 @@ int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignor
 		}
 	}
 	hit.time     = result.fraction;
-	hit.normal   = { result.normal[0], result.normal[1], result.normal[2] };
+	hit.normal   = physics::from_library(result.normal);
 	hit.surface  = surface + 1;
 	hit.triangle = int(result.triangle) - r->first_triangle[uint32_t(surface)];
 	return handle;
