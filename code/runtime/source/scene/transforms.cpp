@@ -31,7 +31,7 @@ namespace bb::scene {
 		// The columns of Ry * Rx * Rz are the images of +X, +Y and +Z. Start with those of Rz:
 		// +X -> (cr, sr, 0), +Y -> (-sr, cr, 0), +Z -> (0, 0, 1). A positive roll turns the top to the left, like a positive yaw.
 		vector3 in[3] = { { cr, sr, 0 }, { -sr, cr, 0 }, { 0, 0, 1 } };
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			vector3 const& v = in[c];
 			// Rx: y' = y cp - z sp, z' = y sp + z cp
 			float x1 = v[0], y1 = v[1] * cp - v[2] * sp, z1 = v[1] * sp + v[2] * cp;
@@ -52,7 +52,7 @@ namespace bb::scene {
 		quaternion out;
 		if (dot < 0) {
 			dot = -dot;
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				end[i] = -end[i];
 			}
 		}
@@ -65,11 +65,11 @@ namespace bb::scene {
 			wa = sinf((1 - t) * angle) / s;
 			wb = sinf(t * angle) / s;
 		}
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			out[i] = a[i] * wa + end[i] * wb;
 		}
 		float length = sqrtf(out.w * out.w + out.x * out.x + out.y * out.y + out.z * out.z); // Summed in this order, as it always was.
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			out[i] /= length;
 		}
 		return out;
@@ -89,8 +89,8 @@ namespace bb::scene {
 	matrix4x4 compose_local(matrix3x3 const& r, vector3 position, vector3 scale)
 	{
 		matrix4x4 m;
-		for (int c = 0; c < 3; c++) {
-			for (int row = 0; row < 3; row++) {
+		for (uint32_t c = 0; c < 3; c++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				m[c * 4 + row] = r[c * 3 + row] * scale[c];
 			}
 			m[c * 4 + 3] = 0;
@@ -111,7 +111,7 @@ namespace bb::scene {
 		if (local_tweened(e)) {
 			// Between where it was at CaptureWorld (or at the step of the physics simulation before) and where it is.
 			r = turn::matrix(quaternion_slerp(e.capt_rot, e.rotation, between));
-			for (int i = 0; i < 3; i++) {
+			for (uint32_t i = 0; i < 3; i++) {
 				position[i] = (e.position[i] - e.capt_pos[i]) * between + e.capt_pos[i];
 				scale[i]    = (e.scale[i] - e.capt_scl[i]) * between + e.capt_scl[i];
 			}
@@ -189,7 +189,7 @@ namespace bb {
 	{
 		bool    tween = (render_tween != 1.0f) && e.captured;
 		vector3 out;
-		for (int i = 0; i < 3; i++) {
+		for (uint32_t i = 0; i < 3; i++) {
 			out[i] = tween ? (e.look.color[i] - e.capt_color[i]) * render_tween + e.capt_color[i] : e.look.color[i];
 		}
 		return out;
@@ -321,7 +321,7 @@ BB_ENTITY_COMMAND(void, bb_align_to_vector, "AlignToVector", (float nx, float ny
 
 	matrix4x4 world = world_matrix(handle);
 	vector3   c[3];
-	for (int col = 0; col < 3; col++) {
+	for (uint32_t col = 0; col < 3; col++) {
 		c[col] = vector3::from(world.data() + col * 4);
 		length_normalize(c[col]);
 	}
@@ -346,11 +346,11 @@ BB_ENTITY_COMMAND(void, bb_align_to_vector, "AlignToVector", (float nx, float ny
 	}
 	float cs = cosf(angle), sn = sinf(angle);
 	matrix4x4 turned = {};
-	for (int col = 0; col < 3; col++) {
+	for (uint32_t col = 0; col < 3; col++) {
 		vector3 const& v     = c[col];
 		vector3        cross = { about[1] * v[2] - about[2] * v[1], about[2] * v[0] - about[0] * v[2], about[0] * v[1] - about[1] * v[0] };
 		float along    = about[0] * v[0] + about[1] * v[1] + about[2] * v[2];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			turned[col * 4 + k] = v[k] * cs + cross[k] * sn + about[k] * along * (1 - cs);
 		}
 	}

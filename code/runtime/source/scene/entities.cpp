@@ -507,7 +507,7 @@ namespace bb::scene {
 		return (BB_COMPATIBILITY ? std::floor(c) : c) / 255.0f;
 	}
 
-	static float entity_axis(entity* e, int32_t handle, int axis, int32_t global)
+	static float entity_axis(entity* e, int32_t handle, uint32_t axis, int32_t global)
 	{
 		if (!global) {
 			return e->position[axis];
@@ -1325,7 +1325,7 @@ BB_ENTITY_COMMAND_NUMBER(void, bb_entity_parent, "EntityParent", (int32_t parent
 		if (!old_parent) {
 			break;
 		}
-		for (int axis = 0; axis < 3; axis++) {
+		for (uint32_t axis = 0; axis < 3; axis++) {
 			world_scale[axis] *= old_parent->scale[axis];
 		}
 		p = old_parent->parent;
@@ -1384,7 +1384,7 @@ BB_ENTITY_COMMAND(void, bb_translate_entity, "TranslateEntity", (float x, float 
 BB_ENTITY_COMMAND(void, bb_move_entity, "MoveEntity", (float x, float y, float z), (x, y, z))
 {
 	matrix3x3 const& r = entity_rotation(handle, *e);
-	for (int row = 0; row < 3; row++) {
+	for (uint32_t row = 0; row < 3; row++) {
 		e->position[row] += r[0 + row] * x + r[3 + row] * y + r[6 + row] * z;
 	}
 }
@@ -1469,7 +1469,7 @@ BB_ENTITY_COMMAND(void, bb_scale_entity, "ScaleEntity", (float x, float y, float
 			if (!parent) {
 				break;
 			}
-			for (int axis = 0; axis < 3; axis++) {
+			for (uint32_t axis = 0; axis < 3; axis++) {
 				target[axis] /= parent->scale[axis];
 			}
 			p = parent->parent;
@@ -1568,7 +1568,7 @@ BB_ENTITY_COMMAND(void, bb_entity_texture, "EntityTexture", (int32_t texture, in
 	if (index == 0) {
 		e->look.texture = texture;
 	} else if ((index > 0) && (index < 8)) {
-		e->look.layers[index - 1] = texture;
+		e->look.layers[size_t(index - 1)] = texture;
 	}
 }
 

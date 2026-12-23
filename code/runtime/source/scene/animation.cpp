@@ -536,7 +536,7 @@ namespace bb::anim {
 		if (d < 0) {
 			sign = -1; // The short way around.
 		}
-		for (int i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			out[i] = keys[a].q[i] + (keys[b].q[i] * sign - keys[a].q[i]) * t;
 		}
 	}
@@ -580,11 +580,11 @@ namespace bb::anim {
 				w1          = sinf(t * angle) / sine * sign;
 			}
 			quaternion q;
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				q[k] = from.rot[k] * w0 + rot[k] * w1;
 			}
 			float len = sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z); // Summed in this order, as it always was.
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				rot[k] = len > 1e-9f ? q[k] / len : rot[k];
 			}
 		}
@@ -609,7 +609,7 @@ namespace bb::anim {
 		float lo = 1e30f, hi = 0;
 		auto  add = [&](uint32_t b, vector3 const& p) {
 			skin_data::bone_box& box = sk.bone_boxes[b];
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				box.lo[k] = p[k] < box.lo[k] ? p[k] : box.lo[k];
 				box.hi[k] = p[k] > box.hi[k] ? p[k] : box.hi[k];
 			}
@@ -656,7 +656,7 @@ namespace bb::anim {
 			vector3          axes[3] = { transform_direction(m, { 1, 0, 0 }), transform_direction(m, { 0, 1, 0 }), transform_direction(m, { 0, 0, 1 }) };
 			vector3&         lo     = b ? moved_lo : still_lo;
 			vector3&         hi     = b ? moved_hi : still_hi;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float reach = fabsf(axes[0][k]) * half[0] + fabsf(axes[1][k]) * half[1] + fabsf(axes[2][k]) * half[2];
 				lo[k]       = center[k] - reach < lo[k] ? center[k] - reach : lo[k];
 				hi[k]       = center[k] + reach > hi[k] ? center[k] + reach : hi[k];
@@ -664,7 +664,7 @@ namespace bb::anim {
 		}
 		// The vertices that bones move are their weighted sum, which is the sum of the weights times a point in the box.
 		if (moved_lo[0] <= moved_hi[0]) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float a = moved_lo[k] * sk.weight_lo, b = moved_lo[k] * sk.weight_hi;
 				float c = moved_hi[k] * sk.weight_lo, d = moved_hi[k] * sk.weight_hi;
 				float l = a < b ? a : b, h = c > d ? c : d;
@@ -676,7 +676,7 @@ namespace bb::anim {
 			return false;
 		}
 		// A little bigger, for the rounding of the vertices that are worked out one by one.
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			float pad   = (still_hi[k] - still_lo[k]) * 1e-4f + (fabsf(still_lo[k]) + fabsf(still_hi[k])) * 1e-5f + 1e-6f;
 			box[0][k] = still_lo[k] - pad;
 			box[1][k] = still_hi[k] + pad;

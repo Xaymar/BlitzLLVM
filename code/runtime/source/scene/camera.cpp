@@ -205,7 +205,7 @@ void bb_get_camera_projection_matrix(float* out, int32_t camera)
 	projection(p, *cam, float(viewport.w), float(viewport.h)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
 
 	// The renderer's matrix has Y down and the depth reversed, which is undone the same way it was done.
-	for (int c = 0; c < 4; c++) {
+	for (uint32_t c = 0; c < 4; c++) {
 		out[c * 4 + 0] = p[c * 4 + 0];
 		out[c * 4 + 1] = -p[c * 4 + 1];
 		out[c * 4 + 2] = p[c * 4 + 3] - p[c * 4 + 2];
@@ -225,8 +225,8 @@ void bb_set_camera_view_matrix(int32_t camera, const float* matrix)
 {
 	bb::entity* cam = need_camera(camera, "SetCameraViewMatrix");
 	cam->cam->cam_view_matrix = blitzllvm::matrix4x4::identity();
-	for (int c = 0; c < 4; c++) {
-		for (int r = 0; r < 3; r++) {
+	for (uint32_t c = 0; c < 4; c++) {
+		for (uint32_t r = 0; r < 3; r++) {
 			cam->cam->cam_view_matrix[c * 4 + r] = matrix[c * 3 + r];
 		}
 	}
@@ -239,8 +239,8 @@ void bb_get_camera_view_matrix(float* out, int32_t camera)
 	bb::entity* cam = need_camera(camera, "GetCameraViewMatrix");
 	matrix4x4 world, view;
 	camera_view(camera, *cam, world, view);
-	for (int c = 0; c < 4; c++) {
-		for (int r = 0; r < 3; r++) {
+	for (uint32_t c = 0; c < 4; c++) {
+		for (uint32_t r = 0; r < 3; r++) {
 			out[c * 3 + r] = view[c * 4 + r];
 		}
 	}
