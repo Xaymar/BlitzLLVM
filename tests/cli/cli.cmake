@@ -1204,6 +1204,24 @@ elseif(CASE STREQUAL "compatibility")
 		endforeach()
 	endif()
 
+	# The mode is decided when the runtime is compiled, so the program does not tell the runtime about it, and what differs in the parts of
+	# the runtime that only its library has (the search of FindChild) is there in every way of building. The other mode has none of it.
+	set(ENV{BLITZLLVM_HEADLESS} "1")
+	file(WRITE "${WORK}/compat_library.bb" "Graphics3D 64, 64, 32, 2\np = CreatePivot()\nNameEntity CreatePivot(p), \"arm\"\nPrint \"found \" + (FindChild(p, \"ARM\") <> 0)\n")
+	foreach(_HOW "" "-d" "-O0" "--runtime-lto;inline" "--runtime-lto;off" "--runtime-lto;cached")
+		foreach(_MODE IN ITEMS "--compatibility" "")
+			blitzcc(+q ${_MODE} ${_HOW} "${WORK}/compat_library.bb")
+			expect_ok()
+			set(_WANT "found 1\n")
+			if(_MODE)
+				set(_WANT "found 0\n")
+			endif()
+			if(NOT OUT STREQUAL _WANT)
+				message(FATAL_ERROR "Expected '${_WANT}' (${_MODE} ${_HOW}), got:\n${OUT}\n${ERR}")
+			endif()
+		endforeach()
+	endforeach()
+
 	# A surface holds at most 65535 vertices in compatibility mode, like in the original (16-bit triangle corners): the vertex after
 	# that, from AddVertex or AddMesh, stops the program with an error. Without the mode a surface takes more.
 	set(ENV{BLITZLLVM_HEADLESS} "1")
