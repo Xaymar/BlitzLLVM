@@ -198,9 +198,11 @@ namespace bb::scene {
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 
 namespace bb {
-	/** The bodies of the physics simulation (physics/simulation.cpp) go with their entity. Set once any body was made, so that freeing entities costs nothing before. */
+	/** Set once any body of the physics simulation (physics/simulation.cpp) was made, so that placing entities costs nothing before. */
 	extern bool physics_bodies_exist;
-	void        physics_entity_destroyed(int handle);
+	/** The bodies go with their entity. Null until any body was made: a direct call from FreeEntity would make every 3D program import the
+	    physics library. */
+	extern void (*physics_entity_destroyed)(int handle);
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not
 	    moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
 	void        physics_entity_placed(int handle);

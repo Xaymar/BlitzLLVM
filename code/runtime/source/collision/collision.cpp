@@ -1437,8 +1437,12 @@ void bb::collision_entity_destroyed(int handle)
 		contact_lists[uint32_t(handle) - 1].contacts.clear();
 	}
 	// What the physics library keeps of it is keyed by the handle, which a new entity may get: one built the same way could look unchanged.
-	collision_physics_forget(handle);
-	pick_physics_forget(handle);
+	if (collision_physics_forget) {
+		collision_physics_forget(handle);
+	}
+	if (pick_physics_forget) {
+		pick_physics_forget(handle);
+	}
 }
 
 extern "C" {

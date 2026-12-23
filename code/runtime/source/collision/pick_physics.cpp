@@ -37,7 +37,6 @@ namespace pick_physics {
 		buffer<int>     first_triangle; // Of each surface, as the mesh numbers them.
 	};
 
-	static physics::api const* lib = nullptr;
 	static bp_world*           world = nullptr;
 	static buffer<record*>     records; // By entity number - 1.
 	static bool                tried = false, enabled = false;
@@ -49,7 +48,7 @@ namespace pick_physics {
 	static void drop_body(record& r)
 	{
 		if (r.body) {
-			lib->body_remove(world, r.body);
+			bp_body_remove(world, r.body);
 			r.body = 0;
 		}
 	}
@@ -58,7 +57,7 @@ namespace pick_physics {
 	{
 		drop_body(r);
 		if (r.mesh) {
-			lib->mesh_destroy(r.mesh);
+			bp_mesh_destroy(r.mesh);
 			r.mesh = nullptr;
 		}
 		r.first_triangle.clear();
@@ -70,7 +69,7 @@ namespace pick_physics {
 
 	static bool make_mesh(entity const& e, record& r)
 	{
-		r.mesh = physics_mesh_build(*lib, e, r.first_triangle);
+		r.mesh = physics_mesh_build(e, r.first_triangle);
 		if (r.mesh) {
 			stat_meshes++;
 		}
@@ -165,14 +164,14 @@ namespace pick_physics {
 		if (r.body && r.kinematic && (obscure == r.obscure)) {
 			if (moved) {
 				stat_moves++;
-				lib->body_set_transform(world, r.body, physics::to_library(position), rotation, physics::to_library(scale));
+				bp_body_set_transform(world, r.body, physics::to_library(position), rotation, physics::to_library(scale));
 			}
 		} else {
 			// A body that was there and has to change is moved from now on, which is cheaper than making it again every time.
 			bool kinematic = (r.body != 0);
 			drop_body(r);
 			stat_adds++;
-			r.body = lib->body_add_mesh(world, r.mesh, physics::to_library(position), rotation, physics::to_library(scale), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
+			r.body = bp_body_add_mesh(world, r.mesh, physics::to_library(position), rotation, physics::to_library(scale), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
 			if (!r.body) {
 				r.mode = state::legacy;
 				return;
@@ -196,8 +195,21 @@ namespace pick_physics {
 		stat_looks++;
 		update_entity(handle, e, *r);
 	}
+
+	static void forget(int handle)
+	{
+		if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
+			return;
+		}
+		record*& r = records[uint32_t(handle) - 1];
+		drop_mesh(*r);
+		delete r;
+		r = nullptr;
+	}
 } // namespace pick_physics
 using namespace pick_physics;
+
+void (*pick_physics_forget)(int handle) = nullptr;
 
 bool pick_physics_begin()
 {
@@ -210,11 +222,9 @@ bool pick_physics_begin()
 #endif
 		// The physics library is the default, "legacy" (or 0) makes the runtime test every entity itself.
 		if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
-			lib = physics::library();
-			if (lib) {
-				world = lib->world_create(0);
-			}
-			enabled = (lib != nullptr) && (world != nullptr);
+			world               = bp_world_create(0);
+			enabled             = world != nullptr;
+			pick_physics_forget = &forget;
 		}
 	}
 	if (!enabled) {
@@ -282,17 +292,6 @@ void pick_physics_stats(FILE* f)
 	        (unsigned long long)stat_casts);
 }
 
-void pick_physics_forget(int handle)
-{
-	if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
-		return;
-	}
-	record*& r = records[uint32_t(handle) - 1];
-	drop_mesh(*r);
-	delete r;
-	r = nullptr;
-}
-
 bool pick_physics_serves(int handle)
 {
 	return enabled && (uint32_t(handle) - 1 < records.size) && records[uint32_t(handle) - 1] && (records[uint32_t(handle) - 1]->mode == state::body);
@@ -324,7 +323,7 @@ int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignor
 	}
 	stat_casts++;
 	bp_hit result;
-	lib->cast_closest(world, &cast, &result);
+	bp_cast_closest(world, &cast, &result);
 	if (!result.hit || !(result.fraction < hit.time)) {
 		return 0;
 	}

@@ -42,7 +42,7 @@ uint64_t physics_mesh_geometry(entity const& e)
 	return h;
 }
 
-bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int>& first_triangle)
+bp_mesh* physics_mesh_build(entity const& e, buffer<int>& first_triangle)
 {
 	std::vector<bp_vector3> positions;
 	std::vector<uint32_t>   indices;
@@ -64,6 +64,6 @@ bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int
 	if (indices.empty()) {
 		return nullptr;
 	}
-	return lib.mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
+	return bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 }
 } // namespace bb::collision

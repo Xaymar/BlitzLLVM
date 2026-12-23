@@ -166,7 +166,7 @@ keeps its C++ ABI and its library names out of the runtime, and only those funct
 - **Library, not Module (Xaymar, 23 Dec 2026).** `blitzshaders` is a *Library*: a shared library that the program imports (the import
   table on Windows, `DT_NEEDED` on Linux, a load command on macOS), so the system loads it when the program starts. FFmpeg and the codecs
   are *Modules*: the runtime opens them by hand when it first needs them. (*Static* is the third kind: inside the program.) At first
-  `blitzshaders` was a Module too.
+  `blitzshaders` was a Module too. `blitzphysics` is a Library in the same way.
 - **Shipping.** The runtime calls the `bs_` functions directly. blitzcc links the library (its import library on Windows) and the linker
   drops the import when nothing of the Vulkan backend is left in the program, so a program without a window does not need the file. Then
   blitzcc looks which libraries the program names and copies those next to it. The packages ship them with the runtime. Builds without
