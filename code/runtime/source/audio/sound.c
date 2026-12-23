@@ -175,11 +175,11 @@ typedef struct bb_audio_state {
 	MIX_Mixer*  mixer;
 	int         tried;
 	bb_sound*   sounds;
-	int32_t     sound_count;
-	int32_t     sound_cap;
+	uint32_t    sound_count;
+	uint32_t    sound_cap;
 	bb_channel* channels;
-	int32_t     channel_count;
-	int32_t     channel_cap;
+	uint32_t    channel_count;
+	uint32_t    channel_cap;
 	// The listener, who 3D sounds are heard from.
 	int32_t   listener_entity;
 	bb_fade   listener_rolloff;
@@ -192,19 +192,19 @@ typedef struct bb_audio_state {
 	int       falloff_known;   // 0 until SetFalloff set falloff_default.
 	// Buses, made by CreateAudioBus. The first one is the master bus, made with the first bus command.
 	bb_bus* buses;
-	int32_t bus_count;
-	int32_t bus_cap;
+	uint32_t bus_count;
+	uint32_t bus_cap;
 	int32_t music_bus;     // MusicBus: the bus that PlayMusic channels start on.
 	int     master_hooked; // Whether the volume of the master bus is put on the final mix.
 	int32_t movie_bus;     // MovieBus: the bus that the sound of movies starts on.
 	// Effects, made by AddAudioEffect. Their handles start at BB_EFFECT_HANDLES, so that they are never the handle of a bus.
 	bb_effect* effects;
-	int32_t    effect_count;
-	int32_t    effect_cap;
+	uint32_t   effect_count;
+	uint32_t   effect_cap;
 	// Audio scenes, made by CreateAudioScene.
 	bb_scene* scenes;
-	int32_t   scene_count;
-	int32_t   scene_cap;
+	uint32_t  scene_count;
+	uint32_t  scene_cap;
 	int       listener_created;     // Whether CreateListener was called, and so listener_defaults is known.
 	float     listener_defaults[3]; // What CreateListener was last given (rolloff, doppler, distance), which BlendAudioScene blends with.
 	float     air_absorption;       // ListenerAirAbsorption, 0 for none.
@@ -238,13 +238,13 @@ void bb_on_exit(void (*hook)(void));
 // Takes the sound device down before the program ends, as its thread would run on while the libraries unwind.
 static void bb_audio_shutdown(void)
 {
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used) {
 			MIX_DestroyTrack(bb_audio.channels[i].track);
 			bb_audio.channels[i].used = 0; // Movies that are closed after this let go of nothing.
 		}
 	}
-	for (int32_t i = 1; i < bb_audio.sound_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.sound_count; i++) {
 		if (bb_audio.sounds[i].audio) {
 			MIX_DestroyAudio(bb_audio.sounds[i].audio);
 		}
@@ -322,8 +322,8 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 			size_t  source      = (size_t)at;
 			size_t  next_source = (source + 1 < frames) ? source + 1 : source;
 			float   fraction    = (float)(at - (double)source);
-			for (int channel_index = 0; channel_index < channels; channel_index++) {
-				res[i * channels + channel_index] = in[source * channels + channel_index] * (1.0f - fraction) + in[next_source * channels + channel_index] * fraction;
+			for (size_t channel_index = 0; channel_index < (size_t)channels; channel_index++) {
+				res[i * (size_t)channels + channel_index] = in[source * (size_t)channels + channel_index] * (1.0f - fraction) + in[next_source * (size_t)channels + channel_index] * fraction;
 			}
 		}
 		SDL_AudioSpec result;
@@ -349,7 +349,7 @@ static bb_sound* bb_sound_get(int32_t handle, const char* what)
 		memset(&none, 0, sizeof(none));
 		return &none;
 	}
-	if ((handle < 0) || (handle >= bb_audio.sound_count) || !bb_audio.sounds[handle].used) {
+	if ((handle < 0) || ((uint32_t)handle >= bb_audio.sound_count) || !bb_audio.sounds[handle].used) {
 		bb_handle_error(what, "sound", handle);
 	}
 	return &bb_audio.sounds[handle];
@@ -357,10 +357,10 @@ static bb_sound* bb_sound_get(int32_t handle, const char* what)
 
 static bb_channel* bb_channel_get(int32_t handle, const char* what)
 {
-	if (((handle < 0) || (handle >= bb_audio.channel_count)) && bb_audio.channel_count > 0) {
+	if (((handle < 0) || ((uint32_t)handle >= bb_audio.channel_count)) && bb_audio.channel_count > 0) {
 		BB_DEBUG_HANDLE_MISSING(what, "channel", handle); // A channel that was never given out. The ones that are over are fine to ask about.
 	}
-	if ((handle <= 0) || (handle >= bb_audio.channel_count) || !bb_audio.channels[handle].used) {
+	if ((handle <= 0) || ((uint32_t)handle >= bb_audio.channel_count) || !bb_audio.channels[handle].used) {
 		return NULL; // Channels end by themselves, programs can still hold on to them.
 	}
 	return &bb_audio.channels[handle];
@@ -456,10 +456,10 @@ static int32_t bb_load(const char* path, int is_3d)
 	}
 	bb_free(real);
 
-	for (int32_t i = 1; i < bb_audio.sound_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.sound_count; i++) {
 		if (!bb_audio.sounds[i].used) {
 			bb_audio.sounds[i] = sound;
-			return i;
+			return (int32_t)i;
 		}
 	}
 	if (bb_audio.sound_count >= bb_audio.sound_cap) {
@@ -467,13 +467,13 @@ static int32_t bb_load(const char* path, int is_3d)
 		bb_audio.sounds    = (bb_sound*)bb_realloc_or_fail(bb_audio.sounds, (size_t)bb_audio.sound_cap * sizeof(bb_sound));
 	}
 	bb_audio.sounds[bb_audio.sound_count] = sound;
-	return bb_audio.sound_count++;
+	return (int32_t)bb_audio.sound_count++;
 }
 
 int32_t bb_live_sounds(void)
 {
 	int32_t count = 0;
-	for (int32_t i = 1; i < bb_audio.sound_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.sound_count; i++) {
 		count += bb_audio.sounds[i].used ? 1 : 0;
 	}
 	return count;
@@ -491,14 +491,14 @@ int32_t bb_load_3d_sound(const char* path)
 
 void bb_free_sound(int32_t handle)
 {
-	if ((handle > 0) && (handle < bb_audio.sound_count) && !bb_audio.sounds[handle].used) {
+	if ((handle > 0) && ((uint32_t)handle < bb_audio.sound_count) && !bb_audio.sounds[handle].used) {
 		BB_DEBUG_HANDLE_MISSING("FreeSound", "sound", handle); // Freed already: only a debug build stops, like FreeImage.
 		return;
 	}
 	bb_sound* sound = bb_sound_get(handle, "FreeSound");
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && (bb_audio.channels[i].sound == handle)) {
-			bb_channel_release(i);
+			bb_channel_release((int32_t)i);
 		}
 	}
 	if (sound->audio) {
@@ -579,13 +579,13 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 
 	// Reuse the slot of a channel that is over.
 	int32_t slot = 0;
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && !MIX_TrackPlaying(bb_audio.channels[i].track) &&
 		    !MIX_TrackPaused(bb_audio.channels[i].track)) {
-			bb_channel_release(i);
+			bb_channel_release((int32_t)i);
 		}
 		if (!slot && !bb_audio.channels[i].used) {
-			slot = i;
+			slot = (int32_t)i;
 		}
 	}
 	if (!slot) {
@@ -593,7 +593,7 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 			bb_audio.channel_cap = bb_audio.channel_cap ? bb_audio.channel_cap * 2 : 64;
 			bb_audio.channels    = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
 		}
-		slot = bb_audio.channel_count++;
+		slot = (int32_t)bb_audio.channel_count++;
 	}
 
 	bb_channel* channel = &bb_audio.channels[slot];
@@ -892,7 +892,7 @@ static void bb_fade_to(bb_fade* fade, float value, int32_t milliseconds)
 	fade->from   = bb_fade_value(fade, now);
 	fade->to     = value;
 	fade->start  = now;
-	fade->length = milliseconds > 0 ? (Uint64)milliseconds * 1000000ull : 0;
+	fade->length = milliseconds > 0 ? (Uint64)milliseconds * UINT64_C(1000000) : 0;
 }
 
 static void bb_fade_set(bb_fade* fade, float value)
@@ -994,7 +994,7 @@ float bb_get_speed_of_sound(void)
 void bb_listener_falloff(int32_t mode)
 {
 	bb_set_falloff(mode);
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used) {
 			bb_audio.channels[i].falloff = bb_audio.falloff_default;
 		}
@@ -1185,7 +1185,7 @@ void bb_sound_update(void)
 	float listener[16];
 	bb_listener_matrix(listener);
 	bb_motion_update(&bb_audio.listener_motion, listener + 12, now);
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		bb_channel* channel = &bb_audio.channels[i];
 		if (channel->used && channel->entity) {
 			bb_channel_follow(channel, listener, now);
@@ -1304,7 +1304,7 @@ static void SDLCALL bb_bus_master_mixed(void* userdata, MIX_Mixer* mixer, const 
 	bb_bus_mix* master = (bb_bus_mix*)userdata;
 	Uint64      now    = SDL_GetTicksNS();
 	int         frames = spec->channels > 0 ? samples / spec->channels : 0;
-	Uint64      length = (spec->freq > 0) ? (Uint64)frames * 1000000000ull / (Uint64)spec->freq : 0;
+	Uint64      length = (spec->freq > 0) ? (Uint64)frames * UINT64_C(1000000000) / (Uint64)spec->freq : 0;
 	int         deepest = 0;
 	master->channels    = spec->channels;
 	for (bb_bus_mix* mix = master->others; mix; mix = mix->others) {
@@ -1382,7 +1382,7 @@ static void bb_bus_table(void)
 
 static int bb_bus_valid(int32_t bus)
 {
-	return (bus >= 0) && (bus < bb_audio.bus_count) && bb_audio.buses[bus].used;
+	return (bus >= 0) && ((uint32_t)bus < bb_audio.bus_count) && bb_audio.buses[bus].used;
 }
 
 static bb_bus* bb_bus_get(int32_t bus, const char* what)
@@ -1396,7 +1396,7 @@ static bb_bus* bb_bus_get(int32_t bus, const char* what)
 
 static int bb_bus_paused(int32_t bus)
 {
-	for (int guard = 0; bb_bus_valid(bus) && guard < bb_audio.bus_count; guard++) {
+	for (uint32_t guard = 0; bb_bus_valid(bus) && guard < bb_audio.bus_count; guard++) {
 		if (bb_audio.buses[bus].paused) {
 			return 1;
 		}
@@ -1411,7 +1411,7 @@ static int bb_bus_paused(int32_t bus)
 // Whether `bus` is `ancestor` or feeds into it, through any number of buses.
 static int bb_bus_under(int32_t bus, int32_t ancestor)
 {
-	for (int guard = 0; bb_bus_valid(bus) && guard <= bb_audio.bus_count; guard++) {
+	for (uint32_t guard = 0; bb_bus_valid(bus) && guard <= bb_audio.bus_count; guard++) {
 		if (bus == ancestor) {
 			return 1;
 		}
@@ -1456,9 +1456,9 @@ int32_t bb_create_audio_bus(int32_t parent)
 {
 	bb_bus_get(parent, "CreateAudioBus");
 	int32_t slot = 0;
-	for (int32_t i = 1; i < bb_audio.bus_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.bus_count; i++) {
 		if (!bb_audio.buses[i].used) {
-			slot = i;
+			slot = (int32_t)i;
 			break;
 		}
 	}
@@ -1470,7 +1470,7 @@ int32_t bb_create_audio_bus(int32_t parent)
 		if (bb_audio.bus_count >= BB_EFFECT_HANDLES) {
 			bb_runtime_error("CreateAudioBus: there can't be more than 65535 buses at once");
 		}
-		slot = bb_audio.bus_count++;
+		slot = (int32_t)bb_audio.bus_count++;
 	}
 	bb_bus_mix* mix = (bb_bus_mix*)bb_malloc_or_fail(sizeof(bb_bus_mix));
 	memset(mix, 0, sizeof(*mix));
@@ -1492,7 +1492,7 @@ int32_t bb_create_audio_bus(int32_t parent)
 // Pauses or resumes the tracks of every channel on a bus and the buses that feed it, as their buses and they themselves say.
 static void bb_bus_update_pause(int32_t handle)
 {
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		bb_channel* channel = &bb_audio.channels[i];
 		if (!channel->used || !bb_bus_under(channel->bus, handle)) {
 			continue;
@@ -1513,7 +1513,7 @@ void bb_free_audio_bus(int32_t handle)
 	}
 	bb_bus* bus    = bb_bus_get(handle, "FreeAudioBus");
 	int32_t parent = bus->parent;
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && (bb_audio.channels[i].bus == handle)) {
 			bb_audio.channels[i].bus = parent;
 			MIX_SetTrackGroup(bb_audio.channels[i].track, bb_bus_group(parent));
@@ -1521,7 +1521,7 @@ void bb_free_audio_bus(int32_t handle)
 	}
 	bb_bus_mix* mix = bus->mix;
 	bb_bus_lock();
-	for (int32_t i = 1; i < bb_audio.bus_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.bus_count; i++) {
 		if (bb_audio.buses[i].used && (bb_audio.buses[i].parent == handle)) {
 			bb_audio.buses[i].parent      = parent;
 			bb_audio.buses[i].mix->parent = bb_audio.buses[parent].mix;
@@ -1535,7 +1535,7 @@ void bb_free_audio_bus(int32_t handle)
 	}
 	// What channels sent to it goes to its parent, like its channels do.
 	bb_bus_mix* to = bb_audio.buses[parent].mix;
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		bb_channel_mix* cm = bb_audio.channels[i].used ? bb_audio.channels[i].mix : NULL;
 		for (int slot = 0; cm && (slot < BB_CHANNEL_SENDS); slot++) {
 			if (cm->sends[slot].bus != mix) {
@@ -1554,7 +1554,7 @@ void bb_free_audio_bus(int32_t handle)
 		}
 	}
 	bb_bus_unlock();
-	for (int32_t i = 1; i < bb_audio.sound_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.sound_count; i++) {
 		if (bb_audio.sounds[i].bus == handle) {
 			bb_audio.sounds[i].bus = parent;
 		}
@@ -1570,9 +1570,9 @@ void bb_free_audio_bus(int32_t handle)
 		MIX_DestroyGroup(bus->group);
 	}
 	// Its group is gone and it is out of the list, so nothing on the audio thread still reads it or its effects.
-	for (int32_t i = 0; i < bb_audio.effect_count; i++) {
+	for (uint32_t i = 0; i < bb_audio.effect_count; i++) {
 		if (bb_audio.effects[i].used && (bb_audio.effects[i].bus == handle)) {
-			bb_effect_forget(i);
+			bb_effect_forget((int32_t)i);
 		}
 	}
 	SDL_free(mix->buffer);
@@ -1640,9 +1640,9 @@ void bb_resume_audio_bus(int32_t handle)
 void bb_stop_audio_bus(int32_t handle)
 {
 	bb_bus_get(handle, "StopAudioBus");
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && bb_bus_under(bb_audio.channels[i].bus, handle)) {
-			bb_stop_channel(i); // Movies stop with StopMovie: their sound is silent while the bus is paused or turned down instead.
+			bb_stop_channel((int32_t)i); // Movies stop with StopMovie: their sound is silent while the bus is paused or turned down instead.
 		}
 	}
 }
@@ -1692,7 +1692,7 @@ void bb_music_bus(int32_t bus)
 static int32_t bb_effect_slot(int32_t handle)
 {
 	int32_t slot = handle - BB_EFFECT_HANDLES;
-	return ((handle >= BB_EFFECT_HANDLES) && (slot < bb_audio.effect_count) && bb_audio.effects[slot].used) ? slot : -1;
+	return ((handle >= BB_EFFECT_HANDLES) && ((uint32_t)slot < bb_audio.effect_count) && bb_audio.effects[slot].used) ? slot : -1;
 }
 
 static bb_effect* bb_effect_get(int32_t handle, const char* what)
@@ -1760,16 +1760,16 @@ static int32_t bb_effect_new(int32_t type, int32_t position, const char* what)
 		bb_runtime_error(message);
 	}
 	int32_t slot = -1;
-	for (int32_t i = 0; i < bb_audio.effect_count; i++) {
+	for (uint32_t i = 0; i < bb_audio.effect_count; i++) {
 		if (!bb_audio.effects[i].used) {
-			slot = i;
+			slot = (int32_t)i;
 			break;
 		}
 	}
-	for (int32_t i = 0; (slot < 0) && (i < bb_audio.effect_count); i++) {
+	for (uint32_t i = 0; (slot < 0) && (i < bb_audio.effect_count); i++) {
 		if (bb_audio.effects[i].ended) {
-			bb_effect_forget(i);
-			slot = i;
+			bb_effect_forget((int32_t)i);
+			slot = (int32_t)i;
 		}
 	}
 	if (slot < 0) {
@@ -1777,7 +1777,7 @@ static int32_t bb_effect_new(int32_t type, int32_t position, const char* what)
 			bb_audio.effect_cap = bb_audio.effect_cap ? bb_audio.effect_cap * 2 : 16;
 			bb_audio.effects    = (bb_effect*)bb_realloc_or_fail(bb_audio.effects, (size_t)bb_audio.effect_cap * sizeof(bb_effect));
 		}
-		slot = bb_audio.effect_count++;
+		slot = (int32_t)bb_audio.effect_count++;
 	}
 	bb_effect* effect = &bb_audio.effects[slot];
 	memset(effect, 0, sizeof(*effect));
@@ -1869,7 +1869,7 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 	}
 	int    frames = samples / channels;
 	Uint64 now    = SDL_GetTicksNS();
-	Uint64 length = (Uint64)frames * 1000000000ull / (Uint64)spec->freq;
+	Uint64 length = (Uint64)frames * UINT64_C(1000000000) / (Uint64)spec->freq;
 	if (mix->air) {
 		bb_fx_run(mix->air, pcm, frames, channels, spec->freq, now, length);
 	}
@@ -1943,7 +1943,7 @@ static void bb_channel_mix_free(int32_t slot)
 	if (!channel->mix) {
 		return;
 	}
-	for (int32_t i = 0; i < bb_audio.effect_count; i++) {
+	for (uint32_t i = 0; i < bb_audio.effect_count; i++) {
 		bb_effect* effect = &bb_audio.effects[i];
 		if (effect->used && !effect->ended && (effect->channel == slot)) {
 			*bb_fx_next(effect->fx) = NULL;
@@ -2072,13 +2072,13 @@ void bb_listener_air_absorption(float amount)
 		bb_runtime_error("ListenerAirAbsorption: the amount can't be below 0");
 	}
 	bb_audio.air_absorption = amount;
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used) {
 			bb_channel_air_start(&bb_audio.channels[i]);
 		}
 	}
 	Uint64 now = SDL_GetTicksNS();
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && bb_audio.channels[i].entity) {
 			bb_channel_air(&bb_audio.channels[i], bb_audio.channels[i].meters, now);
 		}
@@ -2097,7 +2097,7 @@ void bb_audio_effect_param(int32_t handle, int32_t param, float value, int32_t m
 	bb_effect_value_check(param, value, "AudioEffectParam");
 	bb_fade_check(milliseconds, "AudioEffectParam: the fade time can't be below 0");
 	bb_bus_lock();
-	bb_fx_set(effect->fx, param, value, SDL_GetTicksNS(), (Uint64)milliseconds * 1000000ull);
+	bb_fx_set(effect->fx, param, value, SDL_GetTicksNS(), (Uint64)milliseconds * UINT64_C(1000000));
 	bb_bus_unlock();
 }
 
@@ -2130,7 +2130,7 @@ void bb_audio_effect_bypass(int32_t handle, int32_t bypass)
 
 static bb_scene* bb_scene_get(int32_t handle, const char* what)
 {
-	if ((handle <= 0) || (handle >= bb_audio.scene_count) || !bb_audio.scenes[handle].used) {
+	if ((handle <= 0) || ((uint32_t)handle >= bb_audio.scene_count) || !bb_audio.scenes[handle].used) {
 		bb_handle_error(what, "audio scene", handle);
 	}
 	return &bb_audio.scenes[handle];
@@ -2177,7 +2177,7 @@ static void bb_scene_remove(bb_scene* scene, int kind, int32_t target)
 // A bus or effect that is freed drops out of every scene, so that an old scene never touches the one that gets its handle next.
 static void bb_scenes_forget(int kind, int32_t target)
 {
-	for (int32_t i = 1; i < bb_audio.scene_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.scene_count; i++) {
 		if (bb_audio.scenes[i].used) {
 			bb_scene_remove(&bb_audio.scenes[i], kind, target);
 		}
@@ -2190,9 +2190,9 @@ int32_t bb_create_audio_scene(void)
 		bb_audio.scene_count = 1; // 0 is no scene.
 	}
 	int32_t slot = 0;
-	for (int32_t i = 1; i < bb_audio.scene_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.scene_count; i++) {
 		if (!bb_audio.scenes[i].used) {
-			slot = i;
+			slot = (int32_t)i;
 			break;
 		}
 	}
@@ -2201,7 +2201,7 @@ int32_t bb_create_audio_scene(void)
 			bb_audio.scene_cap = bb_audio.scene_cap ? bb_audio.scene_cap * 2 : 8;
 			bb_audio.scenes    = (bb_scene*)bb_realloc_or_fail(bb_audio.scenes, (size_t)bb_audio.scene_cap * sizeof(bb_scene));
 		}
-		slot = bb_audio.scene_count++;
+		slot = (int32_t)bb_audio.scene_count++;
 	}
 	memset(&bb_audio.scenes[slot], 0, sizeof(bb_scene));
 	bb_audio.scenes[slot].used = 1;
@@ -2347,22 +2347,22 @@ void bb_capture_audio_scene(int32_t handle)
 	scene->count    = 0;
 	Uint64 now      = SDL_GetTicksNS();
 	bb_bus_table();
-	for (int32_t i = 0; i < bb_audio.bus_count; i++) {
+	for (uint32_t i = 0; i < bb_audio.bus_count; i++) {
 		if (bb_audio.buses[i].used) {
-			bb_scene_set(scene, BB_SCENE_BUS_VOLUME, i, 0, bb_fade_value(&bb_audio.buses[i].mix->volume, now));
+			bb_scene_set(scene, BB_SCENE_BUS_VOLUME, (int32_t)i, 0, bb_fade_value(&bb_audio.buses[i].mix->volume, now));
 		}
 	}
-	for (int32_t i = 0; i < bb_audio.effect_count; i++) {
+	for (uint32_t i = 0; i < bb_audio.effect_count; i++) {
 		if (!bb_audio.effects[i].used || (bb_audio.effects[i].bus < 0)) {
 			continue; // The effects of channels end with their sounds, so scenes hold them only when asked to.
 		}
 		bb_fx* fx = bb_audio.effects[i].fx;
 		for (int32_t param = 1; param <= BB_FXP_COUNT; param++) {
 			if (bb_fx_has(bb_fx_type(fx), param)) {
-				bb_scene_set(scene, BB_SCENE_EFFECT_PARAM, BB_EFFECT_HANDLES + i, param, bb_fx_get(fx, param, now));
+				bb_scene_set(scene, BB_SCENE_EFFECT_PARAM, BB_EFFECT_HANDLES + (int32_t)i, param, bb_fx_get(fx, param, now));
 			}
 		}
-		bb_scene_set(scene, BB_SCENE_EFFECT_BYPASS, BB_EFFECT_HANDLES + i, 0, bb_fx_bypassed(fx) ? 1.0f : 0.0f);
+		bb_scene_set(scene, BB_SCENE_EFFECT_BYPASS, BB_EFFECT_HANDLES + (int32_t)i, 0, bb_fx_bypassed(fx) ? 1.0f : 0.0f);
 	}
 	for (int32_t setting = BB_LISTENER_ROLLOFF; setting <= BB_LISTENER_RADIUS; setting++) {
 		bb_scene_set(scene, BB_SCENE_LISTENER, setting, 0, bb_fade_value(bb_listener_fade(setting), now));
@@ -2379,7 +2379,7 @@ static void bb_scene_value_apply(int kind, int32_t target, int32_t param, float 
 		int32_t slot = bb_effect_slot(target);
 		if (slot >= 0) {
 			bb_bus_lock();
-			bb_fx_set(bb_audio.effects[slot].fx, param, value, SDL_GetTicksNS(), (Uint64)milliseconds * 1000000ull);
+			bb_fx_set(bb_audio.effects[slot].fx, param, value, SDL_GetTicksNS(), (Uint64)milliseconds * UINT64_C(1000000));
 			bb_bus_unlock();
 		}
 	} else if (kind == BB_SCENE_EFFECT_BYPASS) {
@@ -2437,9 +2437,9 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 		return 0;
 	}
 	int32_t slot = 0;
-	for (int32_t i = 1; i < bb_audio.channel_count; i++) {
+	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (!bb_audio.channels[i].used) {
-			slot = i;
+			slot = (int32_t)i;
 			break;
 		}
 	}
@@ -2448,7 +2448,7 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 			bb_audio.channel_cap = bb_audio.channel_cap ? bb_audio.channel_cap * 2 : 64;
 			bb_audio.channels    = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
 		}
-		slot = bb_audio.channel_count++;
+		slot = (int32_t)bb_audio.channel_count++;
 	}
 	bb_channel* channel = &bb_audio.channels[slot];
 	memset(channel, 0, sizeof(*channel));
@@ -2479,7 +2479,7 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 
 static bb_channel* bb_movie_channel(int32_t handle)
 {
-	if ((handle <= 0) || (handle >= bb_audio.channel_count) || !bb_audio.channels[handle].used || !bb_audio.channels[handle].movie) {
+	if ((handle <= 0) || ((uint32_t)handle >= bb_audio.channel_count) || !bb_audio.channels[handle].used || !bb_audio.channels[handle].movie) {
 		return NULL;
 	}
 	return &bb_audio.channels[handle];
