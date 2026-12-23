@@ -603,6 +603,9 @@ int32_t bb_get_brush_shader(int32_t handle)
 BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush))
 {
 	material& look = need_brush(brush, "PaintEntity").look;
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->color     = look.color;
 	e->shininess = look.shininess;
 	e->texture   = look.texture;
@@ -651,6 +654,10 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 {
 	int32_t brush = bb_create_brush(255, 255, 255);
 	brush_entry& b = brush_table[uint32_t(brush) - 1];
+	if (!is_drawn(e->type)) { // It has no look: the brush is that of an entity that nothing was set on.
+		b.look.blend = 1;
+		return brush;
+	}
 	b.look.color     = e->color;
 	b.look.shininess = e->shininess;
 	b.look.texture   = e->texture;

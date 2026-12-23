@@ -1456,8 +1456,13 @@ BB_ENTITY_COMMAND(void, bb_show_entity, "ShowEntity", (), ())
 	reset_movement(handle); // Like in the original, showing something also forgets where it was, so it does not collide on the way.
 }
 
+// How something looks. Only what is drawn has a look (is_drawn), so these do nothing to a pivot, a camera or a light, and the commands that
+// read it back give what an entity starts with. The original takes only models too: its debug mode stops with an error, else it is undefined.
 BB_ENTITY_COMMAND(void, bb_entity_color, "EntityColor", (float r, float g, float b), (r, g, b))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->color[0] = clamp255(r);
 	e->color[1] = clamp255(g);
 	e->color[2] = clamp255(b);
@@ -1466,6 +1471,9 @@ BB_ENTITY_COMMAND(void, bb_entity_color, "EntityColor", (float r, float g, float
 
 BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 	e->overrides |= 2;
 }
@@ -1474,17 +1482,26 @@ BB_ENTITY_COMMAND(void, bb_entity_alpha, "EntityAlpha", (float alpha), (alpha))
 // behind it) where it gets close to something solid, like SpriteDepthFade does for sprites. 0 or less turns it off.
 BB_ENTITY_COMMAND(void, bb_entity_depth_fade, "EntityDepthFade", (float distance), (distance))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_fx, "EntityFX", (int32_t fx), (fx))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->fx     = fx;
 	e->overrides |= 4;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_lighting, "EntityLighting", (int32_t mode), (mode))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->lighting = (mode != 0) ? 1 : 0;
 }
 
@@ -1495,6 +1512,9 @@ BB_ENTITY_COMMAND(void, bb_entity_light_channel, "EntityLightChannel", (uint64_t
 
 BB_ENTITY_COMMAND(void, bb_entity_texture, "EntityTexture", (int32_t texture, int32_t frame, int32_t index), (texture, frame, index))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
 		BB_DEBUG_HANDLE_MISSING("EntityTexture", "texture", texture);
 	}
@@ -1598,6 +1618,9 @@ BB_ENTITY_COMMAND(void, bb_entity_order, "EntityOrder", (int32_t order), (order)
 // it again (the brush decides). Compare 7 (always) with every operation 0 (keep) changes nothing. A BlitzLLVM extension.
 BB_ENTITY_COMMAND(void, bb_set_entity_stencil, "SetEntityStencil", (int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass), (compare, reference, read_mask, write_mask, fail, depth_fail, pass))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char* what = "SetEntityStencil";
 	if (compare == -1) {
 		e->stencil            = stencil_setting();
@@ -1611,6 +1634,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_stencil, "SetEntityStencil", (int32_t comp
 // face away from the camera, drawn when the entity has EntityFX 16), after SetEntityStencil, which sets both. For shadow volumes and the like.
 BB_ENTITY_COMMAND(void, bb_set_entity_stencil_back, "SetEntityStencilBack", (int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass), (compare, fail, depth_fail, pass))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char* what = "SetEntityStencilBack";
 	e->stencil.compare[0] &= uint8_t(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
 	set_stencil_back(e->stencil, compare, fail, depth_fail, pass, what);
@@ -1620,6 +1646,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_stencil_back, "SetEntityStencilBack", (int
 // (SetBrushShader). 0 takes it off.
 BB_ENTITY_COMMAND(void, bb_set_entity_shader, "SetEntityShader", (int32_t shader), (shader))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	if ((shader != 0) && !bb_shader_exists(shader)) {
 		bb_runtime_error("SetEntityShader: the shader does not exist.");
 		return;
@@ -1632,6 +1661,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_shader, "SetEntityShader", (int32_t shader
 // GetEntityShader(entity): what SetEntityShader gave the entity, 0 for none.
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_shader, "GetEntityShader", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return 0;
+	}
 	return render_state_of(e->render).shader;
 }
 
@@ -1640,6 +1672,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_shader, "GetEntityShader", (), ())
 static int32_t entity_stencil_part(int32_t handle, int part, int32_t back, const char* what)
 {
 	entity const* e = need(handle, what);
+	if (!is_drawn(e->type)) {
+		return -1;
+	}
 	if (!(e->stencil.compare[0] & stencil_unset)) {
 		return stencil_part(e->stencil, part, back);
 	}
@@ -1656,12 +1691,18 @@ int32_t bb_get_entity_stencil_write_mask(int32_t handle) { return entity_stencil
 
 BB_ENTITY_COMMAND(void, bb_entity_blend, "EntityBlend", (int32_t blend), (blend))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->blend     = (blend < 1 || blend > 3) ? 1 : blend;
 	e->blend_set = true;
 }
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha), (source, destination, op, source_alpha, destination_alpha))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*   what   = "SetEntityBlend";
 	const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 	// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
@@ -1671,6 +1712,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_blend, "SetEntityBlend", (int32_t source, 
 
 BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float r, float g, float b, float a), (r, g, b, a))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->blend_color = blend_color_of(r, g, b, a);
 	e->overrides |= 16;
 }
@@ -1678,16 +1722,25 @@ BB_ENTITY_COMMAND(void, bb_set_entity_blend_color, "SetEntityBlendColor", (float
 // The parts of the custom blend of an entity (SetEntityBlend), -1 without one.
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_source, "GetEntityBlendSource", (int32_t alpha), (alpha))
 {
+	if (!is_drawn(e->type)) {
+		return -1;
+	}
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 12 : 0) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_destination, "GetEntityBlendDestination", (int32_t alpha), (alpha))
 {
+	if (!is_drawn(e->type)) {
+		return -1;
+	}
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, alpha ? 16 : 4) : -1;
 }
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return -1;
+	}
 	return (e->blend_set && is_custom_blend(e->blend)) ? custom_blend_part(e->blend, 8) : -1;
 }
 
@@ -1695,6 +1748,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_op, "GetEntityBlendOp", (), ())
 // white with an alpha of 255, the color it starts with).
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return -1;
+	}
 	return (e->overrides & 16) ? argb_of_blend_color(e->blend_color) : -1;
 }
 
@@ -1704,6 +1760,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_blend_color, "GetEntityBlendColor", (),
 // A BlitzLLVM extension.
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_test, "SetEntityDepthTest", (int32_t compare), (compare))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*  what  = "SetEntityDepthTest";
 	render_state state = render_state_of(e->render);
 	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
@@ -1712,12 +1771,18 @@ BB_ENTITY_COMMAND(void, bb_set_entity_depth_test, "SetEntityDepthTest", (int32_t
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_test, "GetEntityDepthTest", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return render_state().depth_test;
+	}
 	return render_state_of(e->render).depth_test;
 }
 
 // SetEntityDepthWrite entity, mode: 1 writes depth, 0 doesn't, -1 the default (solid draws write, see-through ones don't).
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_write, "SetEntityDepthWrite", (int32_t mode), (mode))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*  what  = "SetEntityDepthWrite";
 	render_state state = render_state_of(e->render);
 	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
@@ -1726,6 +1791,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_depth_write, "SetEntityDepthWrite", (int32
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_write, "GetEntityDepthWrite", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return render_state().depth_write;
+	}
 	return render_state_of(e->render).depth_write;
 }
 
@@ -1733,6 +1801,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_depth_write, "GetEntityDepthWrite", (),
 // slope times how fast the depth changes across a pixel (a slope of 0 takes the bias), for coplanar decals and road markings.
 BB_ENTITY_COMMAND(void, bb_set_entity_depth_bias, "SetEntityDepthBias", (float bias, float slope), (bias, slope))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	render_state state = render_state_of(e->render);
 	set_render_state_bias(state, bias, slope);
 	e->render = render_state_id(state);
@@ -1740,6 +1811,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_depth_bias, "SetEntityDepthBias", (float b
 
 BB_ENTITY_COMMAND(float, bb_get_entity_depth_bias, "GetEntityDepthBias", (int32_t slope), (slope))
 {
+	if (!is_drawn(e->type)) {
+		return render_state_bias(render_state(), slope);
+	}
 	return render_state_bias(render_state_of(e->render), slope);
 }
 
@@ -1747,6 +1821,9 @@ BB_ENTITY_COMMAND(float, bb_get_entity_depth_bias, "GetEntityDepthBias", (int32_
 // (back, or none with EntityFX 16).
 BB_ENTITY_COMMAND(void, bb_set_entity_cull, "SetEntityCull", (int32_t mode), (mode))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*  what  = "SetEntityCull";
 	render_state state = render_state_of(e->render);
 	state.cull         = render_state_value(mode, -1, 2, what, "mode");
@@ -1755,6 +1832,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_cull, "SetEntityCull", (int32_t mode), (mo
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_cull, "GetEntityCull", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return render_state().cull;
+	}
 	return render_state_of(e->render).cull;
 }
 
@@ -1762,6 +1842,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_cull, "GetEntityCull", (), ())
 // else solid). WireFrame 1 draws everything as wireframe whatever this says.
 BB_ENTITY_COMMAND(void, bb_set_entity_fill, "SetEntityFill", (int32_t mode), (mode))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*  what  = "SetEntityFill";
 	render_state state = render_state_of(e->render);
 	state.fill         = render_state_value(mode, -1, 1, what, "mode");
@@ -1770,6 +1853,9 @@ BB_ENTITY_COMMAND(void, bb_set_entity_fill, "SetEntityFill", (int32_t mode), (mo
 
 BB_ENTITY_COMMAND(int32_t, bb_get_entity_fill, "GetEntityFill", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return render_state().fill;
+	}
 	return render_state_of(e->render).fill;
 }
 
@@ -1777,6 +1863,9 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_fill, "GetEntityFill", (), ())
 // its surfaces say (SetBrushLineWidth). 1 is the default, -1 unsets it again.
 BB_ENTITY_COMMAND(void, bb_set_entity_line_width, "SetEntityLineWidth", (float width), (width))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	const char*  what  = "SetEntityLineWidth";
 	render_state state = render_state_of(e->render);
 	state.line_width   = render_state_line_width(width, what);
@@ -1785,17 +1874,26 @@ BB_ENTITY_COMMAND(void, bb_set_entity_line_width, "SetEntityLineWidth", (float w
 
 BB_ENTITY_COMMAND(float, bb_get_entity_line_width, "GetEntityLineWidth", (), ())
 {
+	if (!is_drawn(e->type)) {
+		return render_state().line_width;
+	}
 	return render_state_of(e->render).line_width;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_shininess, "EntityShininess", (float shininess), (shininess))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->shininess = shininess;
 	e->overrides |= 8;
 }
 
 BB_ENTITY_COMMAND(void, bb_entity_auto_fade, "EntityAutoFade", (float near_distance, float far_distance), (near_distance, far_distance))
 {
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->fade_near = near_distance;
 	e->fade_far  = far_distance;
 }

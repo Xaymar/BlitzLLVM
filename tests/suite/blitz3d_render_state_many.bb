@@ -14,7 +14,7 @@ Const CHANGES:Int32 = 200000
 Const ALIVE:Int32   = 70000
 
 ; What has to keep its state while others come and go: an entity, a brush, a surface whose brush is freed, and a copy of a freed entity.
-Global kept:Entity = CreatePivot()
+Global kept:Entity = CreateMesh()
 SetEntityDepthBias kept, -1, -2
 Global brush:Int32 = CreateBrush()
 SetBrushDepthBias brush, -3, -4
@@ -23,7 +23,7 @@ Global painter:Int32 = CreateBrush()
 SetBrushDepthBias painter, -5, -6
 Global painted:Int32 = CreateSurface(mesh, painter)
 FreeBrush painter
-Global source:Entity = CreatePivot()
+Global source:Entity = CreateMesh()
 SetEntityDepthBias source, -7, -8
 Global copy:Entity = CopyEntity(source)
 FreeEntity source
@@ -40,7 +40,7 @@ Function CheckKept:Void(when:String)
 End Function
 
 ; One entity whose depth bias is another one every time.
-Global moving:Entity = CreatePivot()
+Global moving:Entity = CreateMesh()
 Local wrong:Int32 = 0
 For Local i:Int32 = 1 To CHANGES
 	SetEntityDepthBias moving, Float32(i), 1
@@ -52,7 +52,7 @@ CheckKept "after many changes"
 ; More states in use at once than 16 bits can number.
 Dim many:Entity(ALIVE)
 For Local i:Int32 = 1 To ALIVE
-	many(i) = CreatePivot()
+	many(i) = CreateMesh()
 	SetEntityDepthBias many(i), Float32(i), 2
 Next
 wrong = 0
