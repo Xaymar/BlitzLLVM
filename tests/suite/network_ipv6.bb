@@ -93,6 +93,7 @@ CheckTrue "CountHostAddresses of this computer", CountHostAddresses("") >= 1
 CheckTrue "GetHostAddress$ 1", Len(GetHostAddress(1)) > 0
 CheckS "GetHostAddress$ past the last one", GetHostAddress(CountHostAddresses("") + 1), ""
 CheckS "GetHostAddress$ 0", GetHostAddress(0), ""
+CheckS "GetHostAddress$ -1", GetHostAddress(-1), ""
 Check "CountHostAddresses of an IPv4 address", CountHostAddresses("127.0.0.1"), 1
 CheckS "GetHostAddress$ of an IPv4 address", GetHostAddress(1), "127.0.0.1"
 Check "CountHostAddresses of a host that is not there", CountHostAddresses("host.invalid"), 0

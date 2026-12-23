@@ -319,7 +319,7 @@ list(APPEND _SOURCES ${BLITZRT_TEST_HOOK_SOURCES})
 
 # Counts, sizes and indices are unsigned in these areas (docs/Source-Cleanup.md, rule 10), so a comparison or conversion that mixes
 # signed and unsigned is an error there. An area joins the list once it is converted.
-set(BLITZRT_UNSIGNED_AREAS files text)
+set(BLITZRT_UNSIGNED_AREAS files network text)
 if(MSVC)
 	set(_SIGN_ERRORS /clang:-Werror=sign-compare /clang:-Werror=sign-conversion)
 else()
