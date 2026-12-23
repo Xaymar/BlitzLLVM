@@ -546,11 +546,7 @@ if(BLITZ_HAS_FLOAT16)
 	add_test(NAME half-conversions COMMAND half_test)
 	set_tests_properties(half-conversions PROPERTIES LABELS "cpu")
 endif()
-# Handle and Object.Type of compatibility mode over all 32 bits (core/objects.c, included by the test so that it can start near the limits).
-add_executable(handles_test "${TEST_DIRECTORY}/objects/handles_test.c")
-target_include_directories(handles_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
-add_test(NAME object-handles COMMAND handles_test)
-# The slots that objects are made in outside compatibility mode, whose numbers are the handles.
+# The slots that objects are made in, whose numbers are the handles (core/objects.c, which the test includes).
 add_executable(slots_test "${TEST_DIRECTORY}/objects/slots_test.c")
 target_include_directories(slots_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 add_test(NAME object-slots COMMAND slots_test)
