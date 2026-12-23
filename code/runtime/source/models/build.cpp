@@ -446,7 +446,7 @@ namespace bb::models {
 
 				surface*   surf = surfaces[s];
 				skin_data* skin = new skin_data();
-				skin->mesh_node = int(i);
+				skin->mesh_node = i;
 				for (uint32_t v = 0; v < ids.size; v++) {
 					vertex_info const& original = n.vertices[ids[v]];
 					skin->bind_position.push(original.pos);

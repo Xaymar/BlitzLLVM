@@ -518,7 +518,7 @@ void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t in
 	if (index == 0) {
 		e.look.texture = texture;
 	} else {
-		e.look.layers[index - 1] = texture;
+		e.look.layers[size_t(index - 1)] = texture;
 	}
 }
 
@@ -537,7 +537,7 @@ int32_t bb_texture_in_use(int32_t texture)
 		if ((look.texture & texture_handle_mask) == texture) {
 			return true;
 		}
-		for (int i = 0; i < 7; i++) {
+		for (uint32_t i = 0; i < 7; i++) {
 			if ((look.layers[i] & texture_handle_mask) == texture) {
 				return true;
 			}
@@ -562,7 +562,7 @@ int32_t bb_texture_in_use(int32_t texture)
 		if ((e->look.texture & texture_handle_mask) == texture) {
 			return 1;
 		}
-		for (int i = 0; i < 7; i++) {
+		for (uint32_t i = 0; i < 7; i++) {
 			if ((e->look.layers[i] & texture_handle_mask) == texture) {
 				return 1;
 			}
@@ -636,7 +636,7 @@ int32_t bb_get_surface_brush(int32_t surface_handle)
 	if (s->painted) {
 		brush_table[uint32_t(b) - 1].look      = s->paint;
 		brush_table[uint32_t(b) - 1].layers[0] = s->paint.texture;
-		for (int k = 0; k < 7; k++) {
+		for (uint32_t k = 0; k < 7; k++) {
 			brush_table[uint32_t(b) - 1].layers[k + 1] = s->paint.layers[k];
 		}
 	}
@@ -678,7 +678,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 	b.look.fx    = uint8_t(e->look.fx);
 	b.look.render = e->look.render;
 	b.layers[0]  = e->look.texture;
-	for (int k = 0; k < 7; k++) {
+	for (uint32_t k = 0; k < 7; k++) {
 		b.layers[k + 1] = e->look.layers[k];
 	}
 	return brush;

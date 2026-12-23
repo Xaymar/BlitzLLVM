@@ -144,7 +144,7 @@ BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int3
 		return 0;
 	}
 	matrix4x4 world = world_matrix(handle);
-	return world[row * 4 + column];
+	return world[size_t(row * 4 + column)];
 }
 
 // A mirror is only an entity: there is no reflection drawn.

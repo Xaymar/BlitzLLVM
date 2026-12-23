@@ -147,7 +147,7 @@ namespace bb {
 	// For each vertex of a surface: where it was and by which bones it is moved.
 	struct skin_data {
 		using vertex_vectors        = buffer<vector3, vertex_alignment>; // One per vertex, so aligned like the vertices.
-		int               mesh_node = 0;
+		uint32_t          mesh_node = 0;
 		vertex_vectors    bind_position;
 		vertex_vectors    bind_normal;
 		buffer<uint32_t>  start;         // Where the weights of a vertex start, one more than there are vertices.

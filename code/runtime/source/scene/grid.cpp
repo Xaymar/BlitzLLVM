@@ -103,7 +103,7 @@ namespace bb::scene::grid {
 	static bool cell_key(const float* center, uint64_t& key)
 	{
 		int64_t part[3];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			float at = floorf(center[k] / cell_size);
 			if (!(fabsf(at) < 1000000.0f)) {
 				return false;
@@ -133,7 +133,7 @@ namespace bb::scene::grid {
 			index = found->second;
 		}
 		cell& c = cells[index];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			c.lo[k] = fminf(c.lo[k], r.center[k]);
 			c.hi[k] = fmaxf(c.hi[k], r.center[k]);
 		}
@@ -189,7 +189,7 @@ namespace bb::scene::grid {
 	static bool box_may_be_seen(const cell& c, vector3 const& origin, const vector4* planes, float inflate)
 	{
 		vector3 middle, half;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
 			half[k]   = 0.5f * (c.hi[k] - c.lo[k]);
 		}

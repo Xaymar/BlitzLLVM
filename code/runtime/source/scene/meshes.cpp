@@ -334,7 +334,7 @@ namespace bb::scene {
 
 	// Like the original, which keeps the box of a mesh until it changes, this reads the boxes that mesh_bounds keeps for each surface
 	// instead of walking over every vertex: the smallest and largest coordinates are the same either way.
-	static float mesh_extent(entity* e, int axis)
+	static float mesh_extent(entity* e, uint32_t axis)
 	{
 		vector3 lo, hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data())) {
@@ -441,7 +441,7 @@ namespace bb::scene::meshes {
 			const vertex3d& b = vertices[v + 1];
 			const float     ca[3] = { a.x, a.y, a.z };
 			const float     cb[3] = { b.x, b.y, b.z };
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				l0[k] = ca[k] < l0[k] ? ca[k] : l0[k];
 				h0[k] = ca[k] > h0[k] ? ca[k] : h0[k];
 				l1[k] = cb[k] < l1[k] ? cb[k] : l1[k];
@@ -450,12 +450,12 @@ namespace bb::scene::meshes {
 		}
 		for (; v < count; v++) {
 			const float c[3] = { vertices[v].x, vertices[v].y, vertices[v].z };
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				l0[k] = c[k] < l0[k] ? c[k] : l0[k];
 				h0[k] = c[k] > h0[k] ? c[k] : h0[k];
 			}
 		}
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			lo[k] = l1[k] < l0[k] ? l1[k] : l0[k];
 			hi[k] = h1[k] > h0[k] ? h1[k] : h0[k];
 		}
@@ -477,7 +477,7 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 		}
 		// A pose that the CPU did not work out yet: the renderer takes the box from the bones, anything else has the vertices posed.
 		if (s.pose_pending && !s.blend_pending && drawing) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				lo[k] = s.pose_box[0][k] < lo[k] ? s.pose_box[0][k] : lo[k];
 				hi[k] = s.pose_box[1][k] > hi[k] ? s.pose_box[1][k] : hi[k];
 			}
@@ -493,7 +493,7 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 			s.bound_max = shi;
 			s.bound_valid = true;
 		}
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			lo[k] = s.bound_min[k] < lo[k] ? s.bound_min[k] : lo[k];
 			hi[k] = s.bound_max[k] > hi[k] ? s.bound_max[k] : hi[k];
 		}
@@ -740,7 +740,7 @@ int32_t bb_count_lines(int32_t surface)
 float bb_vertex_x(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexX").x; }
 float bb_vertex_y(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexY").y; }
 float bb_vertex_z(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexZ").z; }
-static float vertex_normal(int32_t surface, int32_t index, int axis, const char* what)
+static float vertex_normal(int32_t surface, int32_t index, uint32_t axis, const char* what)
 {
 	vector3 n;
 	read_vertex(surface, index, what).get_normal(n.data());
@@ -880,7 +880,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, fl
 	}
 	vector3 scale, from, to;
 	vector3 target = { w, h, d }, origin = { x, y, z };
-	for (int k = 0; k < 3; k++) {
+	for (uint32_t k = 0; k < 3; k++) {
 		float size = hi[k] - lo[k];
 		scale[k]   = size > 0 ? target[k] / size : 1.0f;
 		from[k]    = (lo[k] + hi[k]) * 0.5f;
@@ -977,7 +977,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g
 			}
 			vector4 color;
 			vert.get_color(color.data());
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float value = color[k] + light[k] * amount;
 				color[k]    = value < 0 ? 0 : (value > 1 ? 1 : value);
 			}
