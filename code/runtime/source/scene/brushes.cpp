@@ -70,7 +70,8 @@ namespace bb {
 	// Finds the states that no entity, surface or brush has any more, so that their numbers can be given out again: a depth bias that moves
 	// or a shader instance for every entity makes new states for as long as the program runs. Looking at all of them once in a while costs
 	// the commands and the copies of brushes nothing, which counting the users of each state would.
-	static void render_states_collect()
+	// Says how many things it looked at.
+	static size_t render_states_collect()
 	{
 		std::vector<uint8_t> used(render_states.size(), 0);
 		used[0] = 1;
@@ -104,6 +105,16 @@ namespace bb {
 		const size_t looked_at  = size_t(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
 		render_states_new       = 0;
 		render_states_new_limit = std::max<size_t>(4096, looked_at / 4);
+		return looked_at;
+	}
+
+	size_t render_states_mark_shaders(std::vector<uint8_t>& used)
+	{
+		const size_t looked_at = render_states_collect();
+		for (auto const& state : render_state_ids) {
+			used[size_t(state.first.shader)] = 1;
+		}
+		return looked_at;
 	}
 
 	uint32_t render_state_id(render_state const& state)

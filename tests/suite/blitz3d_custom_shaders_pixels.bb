@@ -128,5 +128,32 @@ CheckS "The shader of the file draws", Middle(), "255,255,0"
 CheckTrue "LoadShader of a file that is not there gives 0", LoadShader(file) = 0
 Flip
 
+; A shader that is made after others were freed can get the handle of one of them: it draws with its own code, while frames that used the old
+; one may still be on their way. Handles are used again after 256 were freed, so only the first shaders and those that get their handles draw,
+; as the first draw of a shader is slow.
+Local wrong:Int32 = 0
+Local highest:Int32 = 0
+Local lowest:Int32 = 0
+Local drawn:Int32 = 0
+For Local i:Int32 = 1 To 290
+	Local first_color:Int32 = i And 1
+	Local again:Int32 = CreateShader("float4 bb_user_fragment(BB_FragmentData f) { return float4(VALUE, 1.0 - VALUE, 0.0, 1.0); }", "VALUE=" + first_color + ".0")
+	If i = 1 Then lowest = again
+	If again > highest Then highest = again
+	If again < lowest + 8 Then
+		SetEntityShader cube, again
+		RenderWorld
+		If first_color And Middle() <> "255,0,0" Then wrong = wrong + 1
+		If first_color = 0 And Middle() <> "0,255,0" Then wrong = wrong + 1
+		Flip False
+		SetEntityShader cube, 0
+		drawn = drawn + 1
+	End If
+	FreeShader again
+Next
+Check "Shaders with the handles of freed ones draw with their own code", wrong, 0
+CheckTrue "Shaders use the handles of freed ones", highest < 280
+CheckTrue "Shaders with the handles of drawn ones were drawn", drawn = 16
+
 EndGraphics
 Done "blitz3d_custom_shaders_pixels"

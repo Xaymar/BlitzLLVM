@@ -76,6 +76,11 @@ namespace bb::gfx {
 	uint64_t user_parameter_changes();
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
 	void for_each_user_shader(void (*what)(user_shader&));
+	/** Takes what was made for the device off a freed custom shader, to destroy it once the GPU is done with what was drawn so far
+	 * (scene/render/pipelines_3d.cpp). */
+	void retire_user_shader(user_shader& shader);
+	/** Marks the custom shaders of the draws that wait, by handle, and says how many draws there are (scene/render/record.cpp). */
+	size_t mark_waiting_shaders(std::vector<uint8_t>& used);
 	/** Compiles the vertex and fragment shaders of a custom shader for the current state of the device (destroy_pipelines_3d lets go of
 	 * them): false with the messages of the compiler in log if it does not compile (scene/render/pipelines_3d.cpp). */
 	bool make_user_shader(user_shader& shader, std::string& log);
