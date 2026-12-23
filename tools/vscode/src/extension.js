@@ -218,12 +218,41 @@ function build(file, mode) {
   });
 }
 
+/** The extensions that bring the native debuggers. */
+const CPPTOOLS = { id: 'ms-vscode.cpptools', name: 'C/C++' };
+const CODELLDB = { id: 'vadimcn.vscode-lldb', name: 'CodeLLDB' };
+
+/** Whether an installed and enabled extension has the debugger. Asked by debugger, not by extension: other editors have the C/C++ one from elsewhere. */
+function hasAdapter(type) {
+  return vscode.extensions.all.some((extension) => {
+    const contributes = (extension.packageJSON && extension.packageJSON.contributes) || {};
+    return (contributes.debuggers || []).some((entry) => entry.type === type);
+  });
+}
+
+/** The debugger to use: the setting, or the first installed one that suits the system. If it is missing: { missing } with the extension to install. */
 function pickAdapter() {
   const chosen = settings().get('debug.adapter', 'auto');
-  if (chosen !== 'auto') return chosen;
-  if (process.platform === 'win32') return 'cppvsdbg';
-  if (vscode.extensions.getExtension('vadimcn.vscode-lldb')) return 'lldb';
-  return 'cppdbg';
+  const candidates = chosen !== 'auto' ? [chosen] : process.platform === 'win32' ? ['cppvsdbg', 'lldb'] : ['lldb', 'cppdbg'];
+  const adapter = candidates.find(hasAdapter);
+  if (adapter) return { adapter };
+  return { missing: chosen === 'lldb' ? CODELLDB : CPPTOOLS };
+}
+
+async function reportMissingDebugger(extension, file) {
+  const show = `Show ${extension.name}`;
+  const run = 'Run without a Debugger';
+  const choice = await vscode.window.showErrorMessage(`Debugging needs the extension "${extension.name}" (${extension.id}), which is not installed or is disabled.`, show, run);
+  if (choice === show) vscode.commands.executeCommand('workbench.extensions.search', `@id:${extension.id}`);
+  else if (choice === run) vscode.tasks.executeTask(makeTask('run', 'debug', file));
+}
+
+/** The Debug button: what F5 does without a launch.json, for the program that Run would run. */
+function debugProgram() {
+  const file = activeProgram();
+  if (!file) return undefined;
+  const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+  return vscode.debug.startDebugging(folder, { type: 'blitz', request: 'launch', name: `Debug ${path.basename(file)}`, program: file });
 }
 
 class BlitzDebugConfigurationProvider {
@@ -238,6 +267,11 @@ class BlitzDebugConfigurationProvider {
     if (!file || file === '${file}') file = activeProgram();
     if (!file) return undefined;
     await vscode.workspace.saveAll(false);
+    const { adapter, missing } = pickAdapter();
+    if (missing) { // Not awaited: the start of the debugger would wait until the message is closed
+      reportMissingDebugger(missing, file);
+      return undefined;
+    }
     let exe;
     try {
       exe = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Building with debug information' }, () => build(file, 'debug'));
@@ -245,7 +279,6 @@ class BlitzDebugConfigurationProvider {
       vscode.window.showErrorMessage(error.message);
       return undefined;
     }
-    const adapter = pickAdapter();
     const cwd = config.cwd || path.dirname(file);
     const native = { name: config.name, request: 'launch', type: adapter, program: exe, args: config.args || [], cwd };
     if (adapter === 'cppdbg') {
@@ -342,7 +375,8 @@ function activate(context) {
   startServer(context);
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('blitz.run.debug', runTask('run', 'debug')),
+    vscode.commands.registerCommand('blitz.run.debug', debugProgram),
+    vscode.commands.registerCommand('blitz.run.withoutDebugger', runTask('run', 'debug')),
     vscode.commands.registerCommand('blitz.run.release', runTask('run', 'release')),
     vscode.commands.registerCommand('blitz.build.debug', runTask('build', 'debug')),
     vscode.commands.registerCommand('blitz.build.release', runTask('build', 'release')),
