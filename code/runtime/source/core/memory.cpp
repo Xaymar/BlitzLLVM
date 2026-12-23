@@ -333,7 +333,7 @@ namespace bb::core::memory {
 	static void mark_span(size_t first, size_t granules, int c)
 	{
 		for (size_t g = 0; g < granules; g++) {
-			g_class_of[first + g] = uint8_t((c + 1) | (g << 6));
+			g_class_of[first + g] = uint8_t(size_t(c + 1) | (g << 6));
 		}
 	}
 
