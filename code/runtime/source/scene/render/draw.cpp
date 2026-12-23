@@ -13,6 +13,7 @@
 // Drawing an entity: the state of the camera that the draws of a pass read, the draw records of each surface (pipeline, textures,
 // lights, stencil and the data of its instance), sprites, planes and the parts of meshes that are cut to the view.
 
+#include "core/compatibility.h"
 #include "scene/render/internal.hpp"
 #include "core/environment.h"
 
@@ -549,7 +550,7 @@ namespace bb::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			if (!bb_compatibility() && !user_shader && (e->type == bb::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
+			if (!BB_COMPATIBILITY && !user_shader && (e->type == bb::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (int layer = 0; layer < 7; layer++) {

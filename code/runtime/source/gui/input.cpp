@@ -7,6 +7,7 @@
 // the gadgets is taken from that: the program gets events for it instead. What belongs to a canvas stays with the
 // program, with positions inside of the canvas.
 
+#include "core/compatibility.h"
 #include "graphics/internal.hpp"
 #include "core/memory.h"
 
@@ -1569,7 +1570,7 @@ namespace bb::gui {
 				}
 				int code = bb_1252_from_codepoint(c); // What the gadget's event tells: the character as Asc gives it.
 				if (code < 0) {
-					if (bb_text_compatibility()) {
+					if (BB_COMPATIBILITY) {
 						continue;
 					}
 					code = int(c);

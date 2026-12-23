@@ -122,24 +122,9 @@ elseif(CASE STREQUAL "userlib_wide_parameter")
 	expect_in("passes only 32 bit values" ERR)
 
 elseif(CASE STREQUAL "compatibility")
-	# The program is built in compatibility mode by default, like it ran with the original: the IR turns it on in the runtime, and
-	# blitzcc gets --compatibility. --no-compatibility leaves both out, --compatibility turns it on again.
+	# The program is built in compatibility mode by default, like it ran with the original: blitzcc gets --compatibility, which builds it
+	# with the runtime of that mode. --no-compatibility leaves it out, --compatibility turns it on again.
 	build_ulib("${WORK}/userlibs")
-	recompiler(-q -S --userlibs-dir "${WORK}/userlibs" "${MODULE}" -o "${WORK}/call.ll")
-	expect_ok()
-	file(READ "${WORK}/call.ll" IR)
-	expect_in("call void @bb_set_compatibility(i32 1)" IR)
-	recompiler(-q -S --no-compatibility --userlibs-dir "${WORK}/userlibs" "${MODULE}" -o "${WORK}/call.ll")
-	expect_ok()
-	file(READ "${WORK}/call.ll" IR)
-	string(FIND "${IR}" "bb_set_compatibility" _AT)
-	if(NOT _AT EQUAL -1)
-		message(FATAL_ERROR "Expected no compatibility mode with --no-compatibility, got:\n${IR}")
-	endif()
-	recompiler(-q -S --no-compatibility --compatibility --userlibs-dir "${WORK}/userlibs" "${MODULE}" -o "${WORK}/call.ll")
-	expect_ok()
-	file(READ "${WORK}/call.ll" IR)
-	expect_in("call void @bb_set_compatibility(i32 1)" IR)
 	# The program still runs, and blitzcc was asked for compatibility mode (-v prints its command).
 	recompiler(-v --blitzcc "${BLITZCC}" --userlibs-dir "${WORK}/userlibs" "${MODULE}" -o "${WORK}/call")
 	expect_ok()
@@ -155,6 +140,9 @@ elseif(CASE STREQUAL "compatibility")
 	if(NOT _AT EQUAL -1)
 		message(FATAL_ERROR "Expected blitzcc without --compatibility, got:\n${OUT}")
 	endif()
+	recompiler(-v --no-compatibility --compatibility --blitzcc "${BLITZCC}" --userlibs-dir "${WORK}/userlibs" "${MODULE}" -o "${WORK}/call")
+	expect_ok()
+	expect_in(" -q --compatibility" OUT)
 
 else()
 	message(FATAL_ERROR "Unknown case '${CASE}'.")

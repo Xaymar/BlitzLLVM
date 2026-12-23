@@ -24,6 +24,7 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uns
 #else
 #include <sys/mman.h>
 #endif
+#include "core/compatibility.h"
 #include "core/memory.h"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
@@ -503,7 +504,7 @@ namespace bb::scene {
 	float clamp255_8bit(float v)
 	{
 		float c = v < 0 ? 0 : (v > 255 ? 255 : v);
-		return (bb_compatibility() ? std::floor(c) : c) / 255.0f;
+		return (BB_COMPATIBILITY ? std::floor(c) : c) / 255.0f;
 	}
 
 	static float entity_axis(entity* e, int32_t handle, int axis, int32_t global)
@@ -1619,7 +1620,7 @@ BB_ENTITY_COMMAND(const char*, bb_entity_name, "EntityName", (), ())
 int32_t bb_find_child(int32_t parent, const char* name)
 {
 	need(parent, "FindChild");
-	if (bb_compatibility()) {
+	if (BB_COMPATIBILITY) {
 		return find_child_original(parent, name);
 	}
 	for (int child = get_entity_raw(parent)->first_child; child; child = get_entity_raw(child)->next_sibling) {

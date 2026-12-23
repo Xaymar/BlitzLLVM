@@ -13,6 +13,7 @@
 
 // Keyboard, mouse and the window events that SDL gives us.
 
+#include "core/compatibility.h"
 #include "graphics/internal.hpp"
 #include "core/environment.h"
 #include "text/cp1252.h"
@@ -553,7 +554,7 @@ namespace bb::gfx {
 						continue; // Not the C1 controls, nor what was not UTF-8.
 					}
 					int code = bb_1252_from_codepoint(codepoint);
-					if ((code < 0) && !bb_text_compatibility()) {
+					if ((code < 0) && !BB_COMPATIBILITY) {
 						code = int(codepoint);
 					}
 					if (code > 0) {

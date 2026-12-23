@@ -13,6 +13,7 @@
 
 // Meshes and surfaces: making them, changing them and looking at them.
 
+#include "core/compatibility.h"
 #include "core/environment.h"
 #include "scene/internal.hpp"
 #include "scene/animation_internal.hpp"
@@ -563,7 +564,7 @@ constexpr uint32_t original_max_vertices = 65535;
 
 static void need_original_room(surface const& s, uint32_t more, const char* message)
 {
-	if (bb_compatibility() && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
+	if (BB_COMPATIBILITY && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
 		bb_runtime_error(message);
 	}
 }

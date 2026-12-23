@@ -13,6 +13,7 @@
 // The lights of the camera that is drawn: collecting them, the grid over the view that tells which of them reach a place, and
 // picking the eight that light each draw.
 
+#include "core/compatibility.h"
 #include "scene/render/internal.hpp"
 #include "core/environment.h"
 #include <algorithm>
@@ -30,7 +31,7 @@ namespace bb::gfx {
 	void collect_light(int handle, bb::entity& light, void* user)
 	{
 		light_collector* c = static_cast<light_collector*>(user);
-		if (c->count >= (bb_compatibility() ? original_lights : no_light)) {
+		if (c->count >= (BB_COMPATIBILITY ? original_lights : no_light)) {
 			return;
 		}
 		light_channels[c->count] = light.light_channel;

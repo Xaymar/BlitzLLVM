@@ -17,6 +17,7 @@
 // are converted to what the system wants where that is possible. Their names are the text of the program like all of its
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.h).
 
+#include "core/compatibility.h"
 #include "files/internal.h"
 #include "system/names.h"
 #include "core/memory.h"
@@ -407,7 +408,7 @@ float bb_read_float(int32_t handle)
 // line then compares equal to the same text in the source ("Über" = "Über"), and Instr and Replace find it.
 static const char* bb_read_text(const char* data, size_t length)
 {
-	if (bb_text_compatibility() || bb_utf8_valid(data, length)) {
+	if (BB_COMPATIBILITY || bb_utf8_valid(data, length)) {
 		return bb_copy(data, length);
 	}
 	size_t converted_length = 0;
@@ -468,7 +469,7 @@ const char* bb_read_string(int32_t handle)
 	}
 	char*  buffer = bb_alloc((size_t)length);
 	size_t got    = bb_read_bytes(handle, buffer, (size_t)length, "ReadString");
-	if ((got < (size_t)length) || (!bb_text_compatibility() && !bb_utf8_valid(buffer, got))) {
+	if ((got < (size_t)length) || (!BB_COMPATIBILITY && !bb_utf8_valid(buffer, got))) {
 		const char* text = bb_read_text(buffer, got); // The file ended early: what was there is the string.
 		bb_str_free(buffer);
 		return text;

@@ -18,7 +18,6 @@ namespace blitz::recompiler {
 	struct lift_options {
 		bool keep_going = true;  // Functions that can't be translated raise a runtime error when they are called, instead of failing the whole program
 		bool verbose    = false;
-		bool compatibility = true; // The program runs in compatibility mode (bb_set_compatibility), like the original.
 		// The user libraries of the program are the .decls files of this directory (userlibs): a call is only translated if a declaration matches.
 		std::vector<blitz::keywords::user_function> userlibs;
 		std::string                                 userlibs_dir; // Where the program looks for the libraries when it runs, as an absolute path
