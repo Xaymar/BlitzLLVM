@@ -881,7 +881,11 @@ namespace bb {
 	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.
 	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
 	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
-	constexpr size_t entity_stride = (entity_header_offset + sizeof(bb_handle_header) + 63) & ~size_t(63);
+	constexpr size_t entity_lines  = (entity_header_offset + sizeof(bb_handle_header) + 63) / 64;
+	// It is never a power of two, but one line more: with 512 bytes the first lines of all entities share an eighth of the sets of the
+	// caches and push each other out, even when they would all fit. That made commands on many entities in a random order 27 to 79%
+	// slower than with 576 bytes (benchmarks of #1388 on a Ryzen 7 5800H).
+	constexpr size_t entity_stride = ((entity_lines & (entity_lines - 1)) == 0 ? entity_lines + 1 : entity_lines) * 64;
 	// An entity is never destroyed: freeing it only sets its type, and a new entity is made over it. So nothing may be left for a
 	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
 	static_assert(std::is_trivially_destructible_v<entity>, "entity slots are reused without destructors");
