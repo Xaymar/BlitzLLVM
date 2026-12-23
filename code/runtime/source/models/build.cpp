@@ -356,10 +356,10 @@ namespace bb::models {
 			set_transform(*get_entity(handle), n);
 			if (n.light) {
 				entity* light     = get_entity(handle);
-				light->light->type  = light_type_of(n.light);
-				light->light->color = n.light_color;
-				light->light->range = n.light_range;
-				light->light->cone  = n.light_cone;
+				light->light.type  = light_type_of(n.light);
+				light->light.color = n.light_color;
+				light->light.range = n.light_range;
+				light->light.cone  = n.light_cone;
 			}
 			if (n.camera) {
 				entity* camera       = get_entity(handle);

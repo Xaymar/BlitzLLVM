@@ -492,7 +492,9 @@ static void update_world(world_rec& w, float dt)
 			api.sim_body_get_transform_interpolated(w.sim, r.body, 0.0f, p0.data(), q0);
 			local_pose(*e, p0, physics::quaternion_from_library(q0), e->capt_pos, e->capt_rot);
 			e->capt_scl    = e->scale;
-			e->capt_color  = e->color;
+			if (is_drawn(e->type)) {
+				e->capt_color = e->look.color;
+			}
 			e->captured    = true;
 			e->tween_alpha = w.alpha;
 			r.interpolating = true;
@@ -667,7 +669,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 			has_geometry = true;
 		}
 	}
-	if (!has_geometry || e->terrain) {
+	if (!has_geometry || terrain_of(*e)) {
 		die("CreatePhysicsBodyFromEntity", "the entity has no geometry to make a body from.");
 	}
 	if (shape == 0) {
