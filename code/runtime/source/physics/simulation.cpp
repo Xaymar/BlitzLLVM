@@ -172,11 +172,11 @@ struct pose {
 	matrix4x4 m = world_matrix(handle);
 	matrix3x3 r;
 	pose      out;
-	for (int c = 0; c < 3; c++) {
+	for (uint32_t c = 0; c < 3; c++) {
 		float length = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 		out.scale[c] = length;
 		float inverse = (length > 1e-12f) ? 1.0f / length : 0.0f;
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			r[c * 3 + row] = m[c * 4 + row] * inverse;
 		}
 	}
@@ -217,7 +217,7 @@ static void to_world(int handle, bool global, vector3& v)
 	}
 	matrix3x3 r = rotation_from_quaternion(world_pose(handle).rotation);
 	vector3   out;
-	for (int row = 0; row < 3; row++) {
+	for (uint32_t row = 0; row < 3; row++) {
 		out[row] = r[0 + row] * v[0] + r[3 + row] * v[1] + r[6 + row] * v[2];
 	}
 	v = out;
@@ -230,7 +230,7 @@ static void from_world(int handle, bool global, vector3& v)
 	}
 	matrix3x3 r = rotation_from_quaternion(world_pose(handle).rotation);
 	vector3   out;
-	for (int col = 0; col < 3; col++) {
+	for (uint32_t col = 0; col < 3; col++) {
 		out[col] = r[col * 3 + 0] * v[0] + r[col * 3 + 1] * v[1] + r[col * 3 + 2] * v[2];
 	}
 	v = out;
@@ -266,7 +266,7 @@ static bool pose_changed(int handle, body_rec const& r)
 	pose       now      = world_pose(handle);
 	vector3    position = now.position;
 	quaternion rotation = now.rotation;
-	for (int i = 0; i < 3; i++) {
+	for (uint32_t i = 0; i < 3; i++) {
 		if (fabsf(position[i] - r.synced_pos[i]) > 1e-4f * (1.0f + fabsf(r.synced_pos[i]))) {
 			return true;
 		}
@@ -660,7 +660,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 		for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
 			vertex3d const& vert = e->surfaces[s]->vertices[v];
 			const vector3   at   = { vert.x, vert.y, vert.z };
-			for (int i = 0; i < 3; i++) {
+			for (uint32_t i = 0; i < 3; i++) {
 				lo[i] = fminf(lo[i], at[i]);
 				hi[i] = fmaxf(hi[i], at[i]);
 			}
@@ -684,13 +684,13 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 	if (shape == 1 || shape == 3) {
 		// Around the middle of the box that holds the mesh, so the body is placed there and not at the origin of the entity.
 		vector3 centre, half, local_centre;
-		for (int i = 0; i < 3; i++) {
+		for (uint32_t i = 0; i < 3; i++) {
 			centre[i] = (lo[i] + hi[i]) * 0.5f * scale[i];
 			half[i]   = fmaxf((hi[i] - lo[i]) * 0.5f * scale[i], 1e-4f);
 			local_centre[i] = centre[i];
 		}
 		matrix3x3 r = rotation_from_quaternion(source_pose.rotation);
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			body_position[row] += r[0 + row] * local_centre[0] + r[3 + row] * local_centre[1] + r[6 + row] * local_centre[2];
 		}
 		rec.desc.shape = (shape == 1) ? BP_SHAPE_BOX : BP_SHAPE_ELLIPSOID;
@@ -719,7 +719,7 @@ int32_t bb_create_physics_body_from_entity(int32_t source, int32_t motion, int32
 		rec.mesh       = mesh;
 		rec.desc.shape = BP_SHAPE_MESH;
 		rec.desc.mesh  = mesh;
-		for (int i = 0; i < 3; i++) {
+		for (uint32_t i = 0; i < 3; i++) {
 			rec.desc.scale[i] = scale[i];
 		}
 	}
@@ -909,7 +909,7 @@ void bb_physics_angular_velocity(int32_t entity, float x, float y, float z, int3
 	api.sim_body_set_velocity(w.sim, r.body, linear.data(), angular.data());
 }
 
-static float velocity_axis(int32_t entity, int axis, bool angular, int32_t global, const char* what)
+static float velocity_axis(int32_t entity, uint32_t axis, bool angular, int32_t global, const char* what)
 {
 	body_rec& r = body_of(entity, what);
 	world_rec& w = world_of(r.world, what);
@@ -950,7 +950,7 @@ static void apply(int32_t entity, int kind, float x, float y, float z, bool at, 
 			vector3   pos = now.position;
 			matrix3x3 rm  = rotation_from_quaternion(now.rotation);
 			vector3 world_p;
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				world_p[row] = pos[row] + rm[0 + row] * position[0] + rm[3 + row] * position[1] + rm[6 + row] * position[2];
 			}
 			position = world_p;
@@ -988,7 +988,7 @@ void bb_physics_gravity(float x, float y, float z, int32_t world)
 	vector3 gravity = { x, y, z };
 	lib("PhysicsGravity").sim_set_gravity(world_of(world, "PhysicsGravity").sim, gravity.data());
 }
-static float gravity_axis(int axis, int32_t world, const char* what)
+static float gravity_axis(uint32_t axis, int32_t world, const char* what)
 {
 	vector3 gravity;
 	lib(what).sim_get_gravity(world_of(world, what).sim, gravity.data());
