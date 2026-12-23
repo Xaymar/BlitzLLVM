@@ -60,6 +60,12 @@ async function main() {
   fs.writeFileSync(exe, '');
   fs.chmodSync(exe, 0o755);
   assert.strictEqual(help.prefixOfProgram(exe), prefix);
+  // The unpacked Windows zip has the programs of each architecture in a folder of bin/
+  const nested = path.join(prefix, 'bin', 'x86_64', path.basename(exe));
+  fs.mkdirSync(path.dirname(nested));
+  fs.writeFileSync(nested, '');
+  fs.chmodSync(nested, 0o755);
+  assert.strictEqual(help.prefixOfProgram(nested), prefix);
   const which = help.whichProgram('blitzcc', { PATH: path.join(prefix, 'bin'), PATHEXT: '.EXE' });
   // Windows: the name gets the extension as PATHEXT spells it (blitzcc.EXE), which is the same file there.
   assert.strictEqual(process.platform === 'win32' ? which.toLowerCase() : which, process.platform === 'win32' ? exe.toLowerCase() : exe);

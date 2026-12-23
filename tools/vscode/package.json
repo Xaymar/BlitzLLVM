@@ -79,7 +79,7 @@
 					"order": 0,
 					"type": "string",
 					"default": "",
-					"markdownDescription": "The folder BlitzLLVM is installed in (the one that has `bin/blitzcc` and `bin/blitz-lsp`). Empty: the programs are looked for in `PATH`."
+					"markdownDescription": "The folder BlitzLLVM is installed in (the one that has the `bin` folder, installed or unpacked from the Windows zip). Empty: the programs are looked for in `PATH`."
 				},
 				"blitz.server.path": {
 					"order": 1,
