@@ -17,7 +17,7 @@
 # Install layout, the same as the system layout of the packages below: <prefix>/bin/blitzcc, <prefix>/lib/blitzllvm/runtime (the libraries
 # and the sources of the hot parts of the runtime), <prefix>/userlibs and <prefix>/include. blitzcc finds the runtime from where it is.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR})
 blitzrt_install_inline(lib/blitzllvm/runtime/inline)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto)
@@ -119,7 +119,7 @@ blitz_install_licenses(licenses)
 # System layout for packages (deb, rpm, pkg), left out of a plain install: <prefix>/bin/blitzcc, <prefix>/lib/blitzllvm/runtime
 # <prefix>/share/blitzllvm/userlibs and <prefix>/share/blitzllvm/include. Only the packaging step installs this component, see the end of the top level CMakeLists.txt.
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin COMPONENT system EXCLUDE_FROM_ALL)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES} DESTINATION lib/blitzllvm/runtime${BLITZRT_ARCH_DIR} COMPONENT system EXCLUDE_FROM_ALL)
 blitzrt_install_inline(lib/blitzllvm/runtime/inline COMPONENT system EXCLUDE_FROM_ALL)
 if(BLITZRT_LTO_DIRECTORY)
 	install(DIRECTORY "${BLITZRT_LTO_DIRECTORY}" DESTINATION lib/blitzllvm/runtime/lto COMPONENT system EXCLUDE_FROM_ALL)

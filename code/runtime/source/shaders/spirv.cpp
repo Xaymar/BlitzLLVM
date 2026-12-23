@@ -6,156 +6,10 @@
 #include "shaders/cache.hpp"
 
 #include <cstring>
-#include <mutex>
-#if defined(_WIN32)
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#include <sys/stat.h>
-#endif
 
 namespace bb::spirv {
-struct api {
-	decltype(&::bs_version)          version;
-	decltype(&::bs_compile)          compile;
-	decltype(&::bs_output_ok)        ok;
-	decltype(&::bs_output_words)     words;
-	decltype(&::bs_output_log)       log;
-	decltype(&::bs_output_free)      free;
-};
-
-static std::mutex  lock;
-static std::string folder;
-static bool        tried = false;
-static bool        loaded = false;
-static std::string failure;
-static api         functions{};
-static std::string identity; // Size and time of the library file, for the keys of the cache. Empty if there is no file.
-
-#if defined(_WIN32)
-static std::wstring wide(std::string const& utf8)
-{
-	int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
-	if (length <= 0) {
-		return {};
-	}
-	std::wstring result(size_t(length), L'\0');
-	MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, result.data(), length);
-	result.resize(size_t(length - 1));
-	return result;
-}
-
-static std::string file_identity(std::string const& path)
-{
-	WIN32_FILE_ATTRIBUTE_DATA data;
-	if (!GetFileAttributesExW(wide(path).c_str(), GetFileExInfoStandard, &data)) {
-		return {};
-	}
-	return std::to_string((uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow) + ":" + std::to_string((uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
-}
-
-static void* open_library(std::string const& path, std::string& error)
-{
-	// By its full path, without the current folder and PATH, like the codecs. LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR refuses a relative path
-	// (error 87), so a relative folder is made absolute first.
-	std::wstring relative = wide(path);
-	DWORD        length   = GetFullPathNameW(relative.c_str(), 0, nullptr, nullptr);
-	std::wstring full(length ? length : 1, L'\0');
-	length = length ? GetFullPathNameW(relative.c_str(), length, full.data(), nullptr) : 0;
-	full.resize(length);
-	HMODULE module = LoadLibraryExW(length ? full.c_str() : relative.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
-	if (!module) {
-		error = "error " + std::to_string(GetLastError());
-	}
-	return module;
-}
-
-static void* find_function(void* library, const char* name)
-{
-	return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(library), name));
-}
-#else
-static std::string file_identity(std::string const& path)
-{
-	struct stat info;
-	if (::stat(path.c_str(), &info) != 0) {
-		return {};
-	}
-#if defined(__APPLE__)
-	int64_t nanoseconds = int64_t(info.st_mtimespec.tv_sec) * 1000000000 + info.st_mtimespec.tv_nsec;
-#else
-	int64_t nanoseconds = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
-#endif
-	return std::to_string(uint64_t(info.st_size)) + ":" + std::to_string(nanoseconds);
-}
-
-static void* open_library(std::string const& path, std::string& error)
-{
-	void* library = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-	if (!library) {
-		const char* message = ::dlerror();
-		error               = message ? message : "unknown error";
-	}
-	return library;
-}
-
-static void* find_function(void* library, const char* name)
-{
-	return ::dlsym(library, name);
-}
-#endif
-
-static std::string library_path()
-{
-	return folder + library_name;
-}
-
-// The identity of the library file, worked out once (under lock).
-static std::string const& library_identity()
-{
-	static bool known = false;
-	if (!known) {
-		identity = file_identity(library_path());
-		known    = true;
-	}
-	return identity;
-}
-
-static bool load()
-{
-	if (tried) {
-		return loaded;
-	}
-	tried            = true;
-	std::string path = library_path();
-	std::string error;
-	void*       library = open_library(path, error);
-	if (!library) {
-		failure = "The shader compiler '" + path + "' could not be loaded (" + error + "). It is copied next to the program by blitzcc.";
-		return false;
-	}
-#define BB_BS(field, name) functions.field = reinterpret_cast<decltype(functions.field)>(find_function(library, name))
-	BB_BS(version, "bs_version");
-	BB_BS(compile, "bs_compile");
-	BB_BS(ok, "bs_output_ok");
-	BB_BS(words, "bs_output_words");
-	BB_BS(log, "bs_output_log");
-	BB_BS(free, "bs_output_free");
-#undef BB_BS
-	if (!functions.version || (functions.version() != BS_VERSION)) {
-		failure = "The shader compiler '" + path + "' is of another version of BlitzLLVM than the program (expected interface " + std::to_string(BS_VERSION) + ").";
-		return false;
-	}
-	if (!functions.compile || !functions.ok || !functions.words || !functions.log || !functions.free) {
-		failure = "The shader compiler '" + path + "' lacks functions that the program needs.";
-		return false;
-	}
-	loaded = true;
-	return true;
-}
-
 // Everything that the words depend on, in one string.
-static std::string key_of(request const& what, std::string const& library)
+static std::string key_of(request const& what)
 {
 	std::string key = "spirv1";
 	auto        add = [&](std::string const& part) {
@@ -164,7 +18,7 @@ static std::string key_of(request const& what, std::string const& library)
 		key += ':';
 		key += part;
 	};
-	add(library);
+	add(std::to_string(bs_version()) + "," + bs_compiler_version());
 	add(std::to_string(int(what.stage)) + "," + std::to_string(int(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
 	add(std::to_string(what.defines.size()));
 	for (auto const& define : what.defines) {
@@ -177,55 +31,22 @@ static std::string key_of(request const& what, std::string const& library)
 	return key;
 }
 
-void set_library_folder(std::string const& path)
-{
-	std::lock_guard guard(lock);
-	if (!tried) {
-		folder = path;
-	}
-}
-
-bool available(std::string* error)
-{
-	std::lock_guard guard(lock);
-	bool            ok = load();
-	if (!ok && error) {
-		*error = failure;
-	}
-	return ok;
-}
-
 result compile(request const& what)
 {
 	result out;
 	std::string key;
 	if (what.use_cache) {
-		std::string identity_now;
-		{
-			std::lock_guard guard(lock);
-			identity_now = library_identity();
-		}
-		// Without the file there is nothing that the words could have been compiled by, so the cache is not asked.
-		if (!identity_now.empty()) {
-			key = key_of(what, identity_now);
-			std::vector<uint8_t> bytes;
-			if (shader_cache::load(key, bytes) && !bytes.empty() && ((bytes.size() % 4) == 0)) {
-				out.words.resize(bytes.size() / 4);
-				std::memcpy(out.words.data(), bytes.data(), bytes.size());
-				if (out.words[0] == 0x07230203u) { // The magic number of SPIR-V.
-					out.ok         = true;
-					out.from_cache = true;
-					return out;
-				}
-				out.words.clear();
+		key = key_of(what);
+		std::vector<uint8_t> bytes;
+		if (shader_cache::load(key, bytes) && !bytes.empty() && ((bytes.size() % 4) == 0)) {
+			out.words.resize(bytes.size() / 4);
+			std::memcpy(out.words.data(), bytes.data(), bytes.size());
+			if (out.words[0] == 0x07230203u) { // The magic number of SPIR-V.
+				out.ok         = true;
+				out.from_cache = true;
+				return out;
 			}
-		}
-	}
-	{
-		std::lock_guard guard(lock);
-		if (!load()) {
-			out.log = failure;
-			return out;
+			out.words.clear();
 		}
 	}
 	bs_options options{};
@@ -246,19 +67,19 @@ result compile(request const& what)
 	}
 	options.defines      = defines.data();
 	options.define_count = uint32_t(defines.size());
-	bs_output* output    = functions.compile(&options, sources.data(), lengths.data(), uint32_t(sources.size()));
+	bs_output* output    = bs_compile(&options, sources.data(), lengths.data(), uint32_t(sources.size()));
 	if (!output) {
 		out.log = "The shader compiler ran out of memory.";
 		return out;
 	}
-	out.log = functions.log(output);
-	if (functions.ok(output)) {
+	out.log = bs_output_log(output);
+	if (bs_output_ok(output)) {
 		size_t          count = 0;
-		const uint32_t* words = functions.words(output, &count);
+		const uint32_t* words = bs_output_words(output, &count);
 		out.words.assign(words, words + count);
 		out.ok = !out.words.empty();
 	}
-	functions.free(output);
+	bs_output_free(output);
 	if (out.ok && !key.empty()) {
 		shader_cache::store(key, out.words.data(), out.words.size() * 4);
 	}
