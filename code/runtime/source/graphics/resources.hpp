@@ -145,11 +145,21 @@ namespace bb::gfx {
 
 
 	// Buffers of geometry that was replaced or freed, which can only be destroyed once what was recorded has run.
-	extern uint32_t flush_number; // Counts flushes (of what was asked for), to know whether something that waits to be drawn uses a buffer.
+	// Counts flushes (of what was asked for), to know whether something that waits to be drawn uses a buffer. It starts over after 4294967295
+	// of them, which takes a program that draws 1000 frames a second about 50 days, so flushes are only compared by how far they are apart.
+	extern uint32_t    flush_number;
+	constexpr uint32_t no_flush = 0xFFFFFFFFu; // What nothing was drawn with has instead of the number of a flush.
+	constexpr uint32_t flush_after(uint32_t flush) { return (flush + 1 == no_flush) ? 0 : flush + 1; }
+	constexpr uint32_t flush_before(uint32_t flush) { return flush ? flush - 1 : no_flush - 1; }
+	/** Whether the flush is that one or an earlier one, for flushes that are less than 2147483648 apart. */
+	constexpr bool     flush_reached(uint32_t flush, uint32_t by) { return int32_t(by - flush) >= 0; }
+	static_assert(flush_after(no_flush - 1) == 0 && flush_before(0) == no_flush - 1 && flush_before(flush_after(7)) == 7, "No flush has the number no_flush.");
+	static_assert(flush_reached(5, 5) && flush_reached(4, 5) && !flush_reached(6, 5), "Flushes in order.");
+	static_assert(flush_reached(no_flush - 1, 0) && flush_reached(no_flush - 3, 2) && !flush_reached(0, no_flush - 1), "Flushes in order where the number starts over.");
 	struct graveyard_entry {
 		uint64_t      buffer;     // Handles of the backend, as in bb::rhi::gpu_buffer.
 		uint64_t      allocation;
-		int64_t       flush = int64_t(flush_number); // Destroyed once the flushes up to this one are done on the GPU.
+		uint32_t      flush = flush_number; // Destroyed once the flushes up to this one are done on the GPU.
 	};
 
 	// The program records the next frame while the GPU still draws the one before, so everything that the program writes
@@ -174,7 +184,7 @@ namespace bb::gfx {
 		bb::rhi::binding_group scene_set;
 		bb::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
 		int             state    = 0;  // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
-		int64_t         flush_id = -1; // The last flush that is in it.
+		uint32_t        flush_id = no_flush; // The last flush that is in it.
 		submit_job      job;
 	};
 
