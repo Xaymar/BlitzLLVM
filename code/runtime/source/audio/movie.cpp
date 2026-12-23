@@ -178,6 +178,12 @@ namespace bb::audio::movie {
 		return opus_loaded;
 	}
 
+	// The bytes of one sample of a format. SDL_AUDIO_BYTESIZE mixes an int with an unsigned mask, which -Wsign-conversion reports.
+	static size_t sample_bytes(SDL_AudioFormat format)
+	{
+		return size_t(Uint16(format) & Uint16(SDL_AUDIO_MASK_BITSIZE)) / 8;
+	}
+
 	static constexpr int    audio_rate     = 44100;
 	static constexpr double audio_ahead    = 0.6; // How many seconds of sound are queued in front of the clock.
 	static constexpr size_t frames_ahead   = 12;  // How many pictures are decoded in front of the clock normally.
@@ -411,7 +417,7 @@ namespace bb::audio::movie {
 		if (!set_input(clip, spec)) {
 			return;
 		}
-		size_t width   = SDL_AUDIO_BYTESIZE(format);
+		size_t width   = sample_bytes(format);
 		size_t total   = size_t(frame->nb_samples);
 		bool   planar  = ff.av_sample_fmt_is_planar(AVSampleFormat(frame->format)) != 0;
 		size_t source  = size_t(frame->ch_layout.nb_channels);
@@ -619,7 +625,7 @@ namespace bb::audio::movie {
 
 	static double queued_seconds(movie& clip)
 	{
-		return clip.stream ? double(SDL_GetAudioStreamQueued(clip.stream)) / double(SDL_AUDIO_FRAMESIZE(clip.input) * clip.input.freq) : 0.0;
+		return clip.stream ? double(SDL_GetAudioStreamQueued(clip.stream)) / (double(sample_bytes(clip.input.format)) * double(clip.input.channels) * double(clip.input.freq)) : 0.0;
 	}
 
 	// Puts the movie at a position in seconds. The decoders start from the picture before it that stands on its own, so what they decode
