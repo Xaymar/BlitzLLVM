@@ -171,7 +171,7 @@ namespace blitz::blitzcc {
 				  << "  -c                    Compile only: Check the program and generate the code, but don't run it or create an\n"
 				  << "                        executable unless -o is given.\n"
 				  << "  -d                    Debug compile: Always -O0 and with debug information, which maps instructions back to the\n"
-				  << "                        file, line and column of the source (DWARF, or CodeView and a .pdb for Windows targets).\n"
+				  << "                        file, line and column of the source (DWARF), or file and line (CodeView and a .pdb, for Windows targets).\n"
 				  << "  -g                    Add the debug information to any build, such as an optimized one. Implied by -d.\n"
 				  << "  -k                    Dump all keywords: The language, the runtime and the functions of the userlibs.\n"
 				  << "  +k                    Dump all keywords, followed by their syntax, like Blitz3D: Every integer type is a '%' and every float type\n"
