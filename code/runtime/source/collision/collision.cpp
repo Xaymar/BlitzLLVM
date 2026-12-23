@@ -262,7 +262,7 @@ namespace bb::collision {
 		default: {
 			// The box is in the space of the entity, with its axes one long so that the box is not stretched.
 			matrix4x4 m = tform;
-			for (int axis = 0; axis < 3; axis++) {
+			for (uint32_t axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
 				if (len > 1e-12f) {
@@ -349,7 +349,7 @@ namespace bb::collision {
 
 	bool box_is_finite(bp_box const& b)
 	{
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			if (!isfinite(b.lo[k]) || !isfinite(b.hi[k])) {
 				return false;
 			}
@@ -399,7 +399,7 @@ namespace bb::collision {
 		default: {
 			// Like hit_entity: the axes are made one long, then the corners are turned.
 			matrix4x4 m = tform;
-			for (int axis = 0; axis < 3; axis++) {
+			for (uint32_t axis = 0; axis < 3; axis++) {
 				vector3  col = { m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2] };
 				float len = length(col);
 				if (len > 1e-12f) {
@@ -505,7 +505,7 @@ namespace bb::collision {
 		bp_node node;
 		node.box = bp.items[first].box;
 		for (uint32_t i = first + 1; i < first + count; i++) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				node.box.lo[k] = fminf(node.box.lo[k], bp.items[i].box.lo[k]);
 				node.box.hi[k] = fmaxf(node.box.hi[k], bp.items[i].box.hi[k]);
 			}
@@ -521,18 +521,18 @@ namespace bb::collision {
 		// Split at the middle of the boxes along the longest side of the box around their centers.
 		vector3 clo;
 		vector3 chi;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			clo[k] = chi[k] = bp.items[first].box.lo[k] + bp.items[first].box.hi[k];
 		}
 		for (uint32_t i = first + 1; i < first + count; i++) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float c = bp.items[i].box.lo[k] + bp.items[i].box.hi[k];
 				clo[k]  = fminf(clo[k], c);
 				chi[k]  = fmaxf(chi[k], c);
 			}
 		}
-		int axis = 0;
-		for (int k = 1; k < 3; k++) {
+		uint32_t axis = 0;
+		for (uint32_t k = 1; k < 3; k++) {
 			if (chi[k] - clo[k] > chi[axis] - clo[axis]) {
 				axis = k;
 			}
@@ -583,7 +583,7 @@ namespace bb::collision {
 			} else if (!has_now) {
 				now = was;
 			}
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				was.lo[c] = fminf(was.lo[c], now.lo[c]);
 				was.hi[c] = fmaxf(was.hi[c], now.hi[c]);
 			}
@@ -645,7 +645,7 @@ namespace bb::collision {
 	{
 		bp_box area;
 		float  size = 0;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
@@ -653,7 +653,7 @@ namespace bb::collision {
 		}
 		// Rounding must not make something that touches be left out.
 		float pad = 4 * collision_epsilon + 1e-5f * size;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			area.lo[k] -= pad;
 			area.hi[k] += pad;
 		}
@@ -788,7 +788,7 @@ namespace bb::collision {
 		bp_node node;
 		node.box = pick_tree.items[first].box;
 		for (uint32_t i = first + 1; i < first + count; i++) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				node.box.lo[k] = fminf(node.box.lo[k], pick_tree.items[i].box.lo[k]);
 				node.box.hi[k] = fmaxf(node.box.hi[k], pick_tree.items[i].box.hi[k]);
 			}
@@ -803,18 +803,18 @@ namespace bb::collision {
 		}
 		vector3 clo;
 		vector3 chi;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			clo[k] = chi[k] = pick_tree.items[first].box.lo[k] + pick_tree.items[first].box.hi[k];
 		}
 		for (uint32_t i = first + 1; i < first + count; i++) {
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float c = pick_tree.items[i].box.lo[k] + pick_tree.items[i].box.hi[k];
 				clo[k]  = fminf(clo[k], c);
 				chi[k]  = fmaxf(chi[k], c);
 			}
 		}
-		int axis = 0;
-		for (int k = 1; k < 3; k++) {
+		uint32_t axis = 0;
+		for (uint32_t k = 1; k < 3; k++) {
 			if (chi[k] - clo[k] > chi[axis] - clo[axis]) {
 				axis = k;
 			}
@@ -920,7 +920,7 @@ namespace bb::collision {
 					pick_tree.items[had].box = box;
 					back                     = true;
 				} else if (where == pick_slot_none) {
-					for (int a = 0; a < 3; a++) {
+					for (uint32_t a = 0; a < 3; a++) {
 						pick_tree.items[had].box.lo[a] = INFINITY;
 						pick_tree.items[had].box.hi[a] = -INFINITY;
 					}
@@ -944,12 +944,12 @@ namespace bb::collision {
 		for (uint32_t i = pick_tree.nodes.size; i-- > 0;) {
 			bp_node& node = pick_tree.nodes[i];
 			bp_box   box;
-			for (int a = 0; a < 3; a++) {
+			for (uint32_t a = 0; a < 3; a++) {
 				box.lo[a] = INFINITY;
 				box.hi[a] = -INFINITY;
 			}
 			auto add = [&box](bp_box const& b) {
-				for (int a = 0; a < 3; a++) {
+				for (uint32_t a = 0; a < 3; a++) {
 					box.lo[a] = fminf(box.lo[a], b.lo[a]);
 					box.hi[a] = fmaxf(box.hi[a], b.hi[a]);
 				}
@@ -1149,14 +1149,14 @@ namespace bb::collision {
 		bp_box area;
 		float  size = 0;
 		line3  line = { origin, direction };
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			float a = line.o[k], b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size       = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
 		}
 		float pad = 4 * collision_epsilon + 1e-5f * size;
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			area.lo[k] -= pad;
 			area.hi[k] += pad;
 		}
