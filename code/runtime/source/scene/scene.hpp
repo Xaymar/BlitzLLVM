@@ -361,10 +361,16 @@ namespace bb {
 			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0) || (fill >= 0) || (has_stencil != 0);
 		}
 	};
-	/** The number of a render state (the same for equal states), 0 for the one that sets nothing. */
-	uint16_t            render_state_id(render_state const& state);
+	/**
+	 * The number of a render state (the same for equal states), 0 for the one that sets nothing. A number stays the one of its state for as
+	 * long as an entity, a surface or a brush has it: a call can take back the numbers that none of them has any more and give them to other
+	 * states. So a number is put into one of those before the next call, and nothing else keeps one (see render_states_collect).
+	 */
+	uint32_t            render_state_id(render_state const& state);
 	/** The render state of a number of render_state_id. */
-	render_state const& render_state_of(uint16_t id);
+	render_state const& render_state_of(uint32_t id);
+	/** The bits that a material has for the number: more states at once than there is memory for the entities that would have them. */
+	inline constexpr int render_state_bits = 24;
 
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
@@ -373,8 +379,8 @@ namespace bb {
 		int   texture   = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
 		int   blend     = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
-		int16_t  fx     = 0; // 16 bits, so that render fits next to it and the material stays at 64 bytes.
-		uint16_t render = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
+		uint32_t fx     : 8 = 0; // The flags of BrushFX, which end at 32: 8 bits, so that render fits next to it and the material stays at 64 bytes.
+		uint32_t render : render_state_bits = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetBrushBlendColor, as red, green, blue and alpha bytes from the low bits.
 	};
 	static_assert(sizeof(material) == 64, "A material stays one cache line.");
@@ -645,6 +651,9 @@ namespace bb {
 		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits. In the 4 bytes after sprite_handle.
 		const char* cls = nullptr;       // What EntityClass says for the entities that are made from another kind.
 		bool  has_cull_box = false;      // MeshCullBox: the box that decides whether the mesh is seen.
+		// These two are in the padding after has_cull_box, so that render has 4 bytes and the entity keeps its size.
+		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
+		uint8_t overrides = 0;   // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
 		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// Where it was at CaptureWorld, to draw it between there and where it is now.
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
@@ -661,10 +670,8 @@ namespace bb {
 		// Here in the byte after the stencil, so that it takes no room of its own in the entity.
 		int8_t lighting = -1;
 		int   blend    = 1; // 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend)
-		bool  blend_set = false; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-		uint8_t          overrides = 0;     // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
-		// SetEntityDepthTest and the rest: a render_state_id, 0 for none. In the 2 bytes after overrides.
-		uint16_t render = 0;
+		// SetEntityDepthTest and the rest: a render_state_id, 0 for none.
+		uint32_t render = 0;
 		float shininess = 0;
 		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
 		buffer<surface*> surfaces;

@@ -45,7 +45,7 @@ namespace bb::gfx {
 	// The stencil of a draw as the backend wants it, for the camera that draws: none if the camera has no stencil or nothing asked for one.
 	// SetEntityStencil wins, then the stencil of a brush that PaintEntity put on the entity, then SetBrushStencil of the surface's brush.
 	// Seen in a mirror the triangles turn around, so the front faces are the ones that were the back ones.
-	static bb::rhi::stencil_state entity_stencil(bb::entity const& e, uint16_t brush_render)
+	static bb::rhi::stencil_state entity_stencil(bb::entity const& e, uint32_t brush_render)
 	{
 		bb::rhi::stencil_state st;
 		if (!current_stencil) {
