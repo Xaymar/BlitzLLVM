@@ -1585,6 +1585,12 @@ namespace bb::gui {
 		}
 } // namespace input
 
+	bool input_refers_to(int gadget)
+	{
+		return (ui.focus == gadget) || (ui.pressed == gadget) || (ui.hover == gadget) || (ui.combo == gadget) || (ui.menu_window == gadget)
+		    || (input::drag.handle == gadget);
+	}
+
 	void text_changed(int handle, int key)
 	{
 		post_action(handle, key);

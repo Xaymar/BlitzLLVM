@@ -78,12 +78,9 @@ namespace bb::gui {
 			return 0;
 		}
 		if (!g->menu) {
-			menu* m = new menu();
-			m->used = true;
+			menu* m = new_menu(&g->menu);
 			m->text = copy_string("");
 			m->tag  = -1;
-			menus.push(m);
-			g->menu = int(menus.size) + menu_base;
 		}
 		return g->menu;
 	}
@@ -111,7 +108,7 @@ namespace bb::gui {
 		bb_free(m->text);
 		m->text = nullptr;
 		m->kids.release();
-		m->used = false;
+		menus.remove(handle);
 		dirty();
 	}
 
@@ -468,13 +465,11 @@ static menu* need_menu(int32_t handle, const char* what)
 int32_t bb_create_menu(const char* text, int32_t tag, int32_t parent)
 {
 	menu* p = need_menu(parent, "CreateMenu");
-	menu* m = new menu();
-	m->used   = true;
+	int   handle;
+	menu* m   = new_menu(&handle);
 	m->text   = copy_string(text);
 	m->tag    = tag;
 	m->parent = parent;
-	menus.push(m);
-	int handle = int(menus.size) + menu_base;
 	p->kids.push(handle);
 	dirty();
 	return handle;

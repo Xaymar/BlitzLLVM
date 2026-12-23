@@ -16,12 +16,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <new>
+
 #include "math/int_vector.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
 __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
 void    bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
+int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
 int32_t bb_create_image(int32_t width, int32_t height, int32_t frames);
 void    bb_free_image(int32_t handle);
 int32_t bb_image_width(int32_t handle);
@@ -110,6 +113,68 @@ namespace bb::gui {
 	constexpr int menu_base   = 0x05000000;
 	constexpr int node_base   = 0x06000000;
 	constexpr int strip_base  = 0x07000000;
+	constexpr uint32_t max_handles = 0x00FFFFFF; // Of each kind at once, so that the handles of one kind don't run into the next.
+
+	void gui_error(const char* message);
+
+	// The things of one kind, and the handles that programs know them by: base + 1 is the first. The handle of what was freed is given out
+	// again, the one that was freed first before the others, so that a program that kept an old handle does not hit something new right away.
+	template<typename T, int Base>
+	struct handle_table {
+		buffer<T*> slots;
+		uint32_t   first_free = 0, last_free = 0; // The freed ones as a list through T::next_free, by index + 1; 0 is none.
+
+		T* find(int handle) const
+		{
+			int index = handle - Base - 1;
+			if ((index < 0) || (uint32_t(index) >= slots.size) || !slots[uint32_t(index)]->used) {
+				return nullptr;
+			}
+			return slots[uint32_t(index)];
+		}
+
+		// Makes one that is as new. held says whether something still refers to the handle of a freed one, which then has to wait.
+		template<typename Held>
+		T* add(int* handle, Held const& held)
+		{
+			uint32_t previous = 0;
+			for (uint32_t at = first_free; at; at = slots[at - 1]->next_free) {
+				if (held(int(at) + Base)) {
+					previous = at;
+					continue;
+				}
+				T*       item = slots[at - 1];
+				uint32_t next = item->next_free;
+				(previous ? slots[previous - 1]->next_free : first_free) = next;
+				if (last_free == at) {
+					last_free = previous;
+				}
+				item->~T();
+				new (item) T();
+				item->used = true;
+				*handle    = int(at) + Base;
+				return item;
+			}
+			if (slots.size >= max_handles) {
+				gui_error("Too many gadgets, menus, tree view nodes or icon strips at once.");
+			}
+			T* item    = new T();
+			item->used = true;
+			slots.push(item);
+			*handle = int(slots.size) + Base;
+			return item;
+		}
+
+		// The item has let go of all that it had.
+		void remove(int handle)
+		{
+			uint32_t at = uint32_t(handle - Base);
+			slots[at - 1]->used      = false;
+			slots[at - 1]->next_free = 0;
+			(last_free ? slots[last_free - 1]->next_free : first_free) = at;
+			last_free = at;
+		}
+	};
 
 	struct list_item {
 		char* text = nullptr;
@@ -124,6 +189,7 @@ namespace bb::gui {
 
 	struct gadget {
 		bool used = false;
+		uint32_t next_free = 0; // See handle_table.
 		int  kind = K_PANEL, style = 0;
 		int  parent = 0; // The group that it is in.
 		int32_rect_t shape   = {}; // In the client area of the group, for windows on the desktop.
@@ -195,6 +261,7 @@ namespace bb::gui {
 
 	struct menu {
 		bool used = false;
+		uint32_t next_free = 0;
 		int  parent = 0;
 		char* text = nullptr;
 		int  tag = 0;
@@ -204,6 +271,7 @@ namespace bb::gui {
 
 	struct node {
 		bool used = false;
+		uint32_t next_free = 0;
 		int  tree = 0;   // Gadget that it is in.
 		int  parent = 0; // Node, 0 for the root of the tree.
 		char* text = nullptr;
@@ -214,6 +282,7 @@ namespace bb::gui {
 
 	struct icon_strip {
 		bool used = false;
+		uint32_t next_free = 0;
 		int  image = 0;
 		int  count = 0, size = 0;
 	};
@@ -248,17 +317,20 @@ namespace bb::gui {
 	int     window_of(int handle);
 	int     active_window();
 	void    set_active_window(int handle, bool post);
-	void    gui_error(const char* message);
 	void    dirty();
 
 	menu*   menu_of(int handle);
 	node*   node_of(int handle);
 	icon_strip* strip_of(int handle);
 	void    free_gadget_tree(int handle);
-	extern thread_local buffer<gadget*> gadgets;
-	extern thread_local buffer<menu*>   menus;
-	extern thread_local buffer<node*>   nodes;
-	extern thread_local buffer<icon_strip*> strips;
+	menu*   new_menu(int* handle);
+	node*   new_node_slot(int* handle);
+	int     new_strip(int image, int count, int size);
+	void    free_strip(int handle);
+	extern thread_local handle_table<gadget, gadget_base> gadgets;
+	extern thread_local handle_table<menu, menu_base>     menus;
+	extern thread_local handle_table<node, node_base>     nodes;
+	extern thread_local handle_table<icon_strip, strip_base> strips;
 
 	int     window_menu_root(int window);
 	void    free_node(int handle);
@@ -310,6 +382,7 @@ namespace bb::gui {
 	extern thread_local ui_state ui;
 
 	void update();
+	bool input_refers_to(int gadget); // Whether what the person using the program is doing still knows a gadget, also one that is gone.
 	bool handle_event(void const* sdl_event, int window); // Says whether the gadgets used it. The window is the one of the computer it came from, 0 for the one of Graphics.
 	bool translate(int kind, int* x, int* y, int* source);
 	extern thread_local bool (*modal_handler)(void const* sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.

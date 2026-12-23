@@ -158,14 +158,8 @@ int32_t bb_create_tool_bar(const char* icons, int32_t x, int32_t y, int32_t w, i
 	}
 	int handle = make(K_TOOLBAR, style, group, x, y, w, h, "CreateToolBar");
 	// The strip belongs to the toolbar, and the blank icons are the spaces between its buttons.
-	icon_strip* strip = new icon_strip();
-	strip->used       = true;
-	strip->image      = image;
-	strip->count      = count;
-	strip->size       = size;
-	strips.push(strip);
 	gadget* g = gadget_of(handle);
-	g->strip  = int(strips.size) + strip_base;
+	g->strip  = new_strip(image, count, size);
 	for (int i = 0; i < count; i++) {
 		bool space = (i < 256) && blank[i];
 		g->tool_blank.push(space ? 1 : 0);
@@ -308,29 +302,22 @@ int32_t bb_load_icon_strip(const char* file)
 	if (!image) {
 		return 0;
 	}
-	icon_strip* strip = new icon_strip();
-	strip->used       = true;
-	strip->image      = image;
-	strip->count      = count;
-	strip->size       = size;
-	strips.push(strip);
-	return int(strips.size) + strip_base;
+	return new_strip(image, count, size);
 }
 
 void bb_free_icon_strip(int32_t handle)
 {
-	icon_strip* s = strip_of(handle);
-	if (!s) {
+	if (!strip_of(handle)) {
 		gui_error("FreeIconStrip: the icon strip does not exist.");
 	}
 	// Gadgets that use it stop doing so.
-	for (uint32_t i = 0; i < gadgets.size; i++) {
-		if (gadgets[i]->used && (gadgets[i]->strip == handle) && (gadgets[i]->kind != K_TOOLBAR)) {
-			gadgets[i]->strip = 0;
+	for (uint32_t i = 0; i < gadgets.slots.size; i++) {
+		gadget* g = gadgets.slots[i];
+		if (g->used && (g->strip == handle) && (g->kind != K_TOOLBAR)) {
+			g->strip = 0;
 		}
 	}
-	bb_free_image(s->image);
-	s->used = false;
+	free_strip(handle);
 	dirty();
 }
 

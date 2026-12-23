@@ -100,6 +100,16 @@ namespace bb::system::events {
 			put = out;
 		}
 
+		bool has(int source) const
+		{
+			for (unsigned k = get; k != put; k++) {
+				if (items[k % queue_size].source == source) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		event* find(event const& wanted)
 		{
 			for (unsigned k = get; k != put; k++) {
@@ -235,6 +245,20 @@ int32_t bb_event_x(void) { return current.x; }
 int32_t bb_event_y(void) { return current.y; }
 int32_t bb_event_z(void) { return current.z; }
 int32_t bb_event_source(void) { return current.source; }
+
+// Whether an event that is waiting, the current one or a hotkey is from this source, whose handle the GUI does not give to a new gadget then.
+int32_t bb_event_refers_to(int32_t source)
+{
+	if ((current.source == source) || normal.has(source) || idle.has(source)) {
+		return 1;
+	}
+	for (uint32_t k = 0; k < hotkey_count; k++) {
+		if (hotkeys[k].ev.source == source) {
+			return 1;
+		}
+	}
+	return 0;
+}
 
 // Takes events out that are waiting. A kind of -1 is all of them, the kind of a group (like $100 for keys) is all in
 // the group, and a source limits it to what came from there.
