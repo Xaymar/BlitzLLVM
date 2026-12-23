@@ -42,18 +42,18 @@ namespace bb::input::joystick {
 	};
 
 	static joystick joysticks[max_joysticks];
-	static int      joystick_count = 0;
+	static uint32_t joystick_count = 0;
 	static bool     any_changed = false;
 	static int      last_changed = -1;
 	static constexpr int dead_zone = 8192; // An axis has to be moved further than a quarter to count as used.
 
 	static void mark_used(SDL_JoystickID id)
 	{
-		for (int i = 0; i < joystick_count; i++) {
+		for (uint32_t i = 0; i < joystick_count; i++) {
 			if (joysticks[i].handle && (joysticks[i].id == id)) {
 				joysticks[i].changed = true;
 				any_changed          = true;
-				last_changed         = i;
+				last_changed         = (int)i;
 			}
 		}
 	}
@@ -63,7 +63,7 @@ namespace bb::input::joystick {
 	// Gives a joystick that is attached a port, unless it has one already or there are no ports left.
 	static void open_joystick(SDL_JoystickID id)
 	{
-		for (int i = 0; i < joystick_count; i++) {
+		for (uint32_t i = 0; i < joystick_count; i++) {
 			if (joysticks[i].handle && (joysticks[i].id == id)) {
 				return;
 			}
@@ -82,15 +82,15 @@ namespace bb::input::joystick {
 		}
 		// A joystick that comes back takes the port it had: the same place first, then the same serial number.
 		int port = -1;
-		for (int i = 0; i < joystick_count; i++) {
+		for (uint32_t i = 0; i < joystick_count; i++) {
 			if (!joysticks[i].handle && !SDL_strcmp(joysticks[i].guid, guid) && !SDL_strcmp(joysticks[i].path, path) && !SDL_strcmp(joysticks[i].serial, serial)) {
-				port = i;
+				port = (int)i;
 				break;
 			}
 		}
-		for (int i = 0; (port < 0) && serial[0] && (i < joystick_count); i++) {
+		for (uint32_t i = 0; (port < 0) && serial[0] && (i < joystick_count); i++) {
 			if (!joysticks[i].handle && !SDL_strcmp(joysticks[i].guid, guid) && !SDL_strcmp(joysticks[i].serial, serial)) {
-				port = i;
+				port = (int)i;
 			}
 		}
 		if ((port < 0) && (joystick_count >= max_joysticks)) {
@@ -99,7 +99,7 @@ namespace bb::input::joystick {
 		}
 		{
 			if (port < 0) {
-				port = joystick_count++;
+				port = (int)joystick_count++;
 			}
 			joystick& stick = joysticks[port];
 			stick           = joystick();
@@ -135,7 +135,7 @@ namespace bb::input::joystick {
 	static joystick* port_of(int32_t port)
 	{
 		scan();
-		if ((port < 0) || (port >= joystick_count) || !joysticks[port].handle) {
+		if ((port < 0) || ((uint32_t)port >= joystick_count) || !joysticks[port].handle) {
 			return nullptr;
 		}
 		joystick& stick = joysticks[port];
@@ -193,7 +193,7 @@ namespace bb::gfx {
 		} else if (event.type == SDL_EVENT_JOYSTICK_HAT_MOTION) {
 			mark_used(event.jhat.which);
 		} else if (event.type == SDL_EVENT_JOYSTICK_AXIS_MOTION) {
-			for (int i = 0; i < joystick_count; i++) {
+			for (uint32_t i = 0; i < joystick_count; i++) {
 				joystick& stick = joysticks[i];
 				if (stick.handle && (stick.id == event.jaxis.which) && (event.jaxis.axis < 16)) {
 					bool resting = (event.jaxis.value == SDL_JOYSTICK_AXIS_MIN) && (stick.axis_last[event.jaxis.axis] == 0);
@@ -207,7 +207,7 @@ namespace bb::gfx {
 				}
 			}
 		} else if (event.type == SDL_EVENT_JOYSTICK_REMOVED) {
-			for (int i = 0; i < joystick_count; i++) {
+			for (uint32_t i = 0; i < joystick_count; i++) {
 				if (joysticks[i].handle && (joysticks[i].id == event.jdevice.which)) {
 					SDL_CloseJoystick(joysticks[i].handle);
 					joysticks[i].handle = nullptr;
@@ -226,14 +226,14 @@ int32_t bb_joy_device_count(void)
 {
 	scan();
 	bb_input_pump();
-	return joystick_count;
+	return (int32_t)joystick_count;
 }
 
 const char* bb_joy_device_name(int32_t port)
 {
 	scan();
 	bb_input_pump();
-	const char* name = ((port >= 0) && (port < joystick_count)) ? joysticks[port].name : "";
+	const char* name = ((port >= 0) && ((uint32_t)port < joystick_count)) ? joysticks[port].name : "";
 	return bb_copy(name, strlen(name));
 }
 
@@ -241,7 +241,7 @@ int32_t bb_joy_device_connected(int32_t port)
 {
 	scan();
 	bb_input_pump();
-	return ((port >= 0) && (port < joystick_count) && joysticks[port].handle) ? 1 : 0;
+	return ((port >= 0) && ((uint32_t)port < joystick_count) && joysticks[port].handle) ? 1 : 0;
 }
 
 // True if the joystick on the port (or any joystick, for -1) was used since this was asked last.
@@ -255,7 +255,7 @@ int32_t bb_joy_changed(int32_t port)
 		any_changed  = false;
 		return changed ? 1 : 0;
 	}
-	if ((port >= joystick_count) || !joysticks[port].handle) {
+	if (((uint32_t)port >= joystick_count) || !joysticks[port].handle) {
 		return 0;
 	}
 	bool changed             = joysticks[port].changed;
@@ -276,7 +276,7 @@ int32_t bb_last_joy_device(void)
 void bb_joy_virtual_input(int32_t kind, int32_t index, int32_t value)
 {
 	scan();
-	for (int i = joystick_count - 1; i >= 0; i--) {
+	for (uint32_t i = joystick_count; i-- > 0;) {
 		if (joysticks[i].handle && SDL_IsJoystickVirtual(joysticks[i].id)) {
 			if (kind == 0) {
 				SDL_SetJoystickVirtualButton(joysticks[i].handle, index - 1, true);
@@ -295,7 +295,7 @@ void bb_joy_virtual_input(int32_t kind, int32_t index, int32_t value)
 void bb_joy_attach_virtual(int32_t attach)
 {
 	static SDL_JoystickID virtual_ids[8];
-	static int            virtual_count = 0;
+	static uint32_t       virtual_count = 0;
 	scan();
 	if (attach) {
 		// SDL drops the button and axis events of every joystick while no window has the keyboard focus. Tests run
@@ -358,7 +358,7 @@ int32_t bb_get_joy(int32_t port)
 int32_t bb_wait_joy(int32_t port)
 {
 	scan();
-	if ((port < 0) || (port >= joystick_count) || !joysticks[port].handle) {
+	if ((port < 0) || ((uint32_t)port >= joystick_count) || !joysticks[port].handle) {
 		return 0;
 	}
 	for (;;) {
@@ -375,8 +375,8 @@ int32_t bb_wait_joy(int32_t port)
 
 void bb_flush_joy(void)
 {
-	for (int port = 0; port < joystick_count; port++) {
-		if (joystick* stick = port_of(port)) {
+	for (uint32_t port = 0; port < joystick_count; port++) {
+		if (joystick* stick = port_of((int32_t)port)) {
 			memset(stick->hits, 0, sizeof(stick->hits));
 			stick->head = stick->tail = 0;
 		}
