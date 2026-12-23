@@ -166,8 +166,8 @@ char* bb_path_utf8(const char* path)
 // The file and stream handles of the running program. thread_local, as the program runs on one thread.
 typedef struct bb_file_state {
 	bb_stream* streams;
-	int32_t    stream_count;
-	int32_t    stream_cap;
+	uint32_t   stream_count; // The slots in use or free again, slot 0 included.
+	uint32_t   stream_cap;
 } bb_file_state;
 
 #if defined(_MSC_VER)
@@ -182,51 +182,55 @@ void bb_on_exit(void (*hook)(void));
 // are shut down before the libraries are, not whenever exit() gets to them. Directories hold nothing that needs closing.
 static void bb_close_all_streams(void)
 {
-	for (int32_t i = 1; i < bb_files.stream_count; i++) {
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
 		bb_stream* stream = &bb_files.streams[i];
 		if (stream->kind == BB_STREAM_FILE) {
 			fclose(stream->file);
 		} else if ((stream->kind != BB_STREAM_NONE) && stream->close) {
 			stream->close(stream);
 		}
-		bb_stream_remove(i);
+		memset(stream, 0, sizeof(bb_stream));
 	}
 }
 
 int32_t bb_stream_add(bb_stream stream)
 {
 	bb_on_exit(bb_close_all_streams);
-	for (int32_t i = 1; i < bb_files.stream_count; i++) {
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
 		if (bb_files.streams[i].kind == BB_STREAM_NONE) {
 			bb_files.streams[i] = stream;
-			return i;
+			return (int32_t)i;
 		}
 	}
 	if (bb_files.stream_count >= bb_files.stream_cap) {
-		bb_files.stream_cap = bb_files.stream_cap ? bb_files.stream_cap * 2 : 64;
+		bb_files.stream_cap = bb_files.stream_cap ? bb_files.stream_cap * 2 : 64u;
 		bb_files.streams    = (bb_stream*)bb_realloc(bb_files.streams, (size_t)bb_files.stream_cap * sizeof(bb_stream));
 		if (!bb_files.streams) {
 			bb_runtime_error("Out of memory.");
 		}
 	}
+	if (bb_files.stream_count > (uint32_t)INT32_MAX) {
+		bb_runtime_error("Too many files and streams are open.");
+	}
 	bb_files.streams[bb_files.stream_count] = stream;
-	return bb_files.stream_count++;
+	return (int32_t)bb_files.stream_count++;
 }
 
 bb_stream* bb_stream_get(int32_t handle, const char* what)
 {
-	if ((handle <= 0) || (handle >= bb_files.stream_count) || (bb_files.streams[handle].kind == BB_STREAM_NONE)) {
+	// 0 and negative handles wrap past every slot.
+	if (((uint32_t)handle - 1u >= bb_files.stream_count - 1u) || (bb_files.streams[(uint32_t)handle].kind == BB_STREAM_NONE)) {
 		char message[96];
 		snprintf(message, sizeof(message), "%s: the file or stream does not exist.", what);
 		bb_runtime_error(message);
 	}
-	return &bb_files.streams[handle];
+	return &bb_files.streams[(uint32_t)handle];
 }
 
 void bb_stream_remove(int32_t handle)
 {
-	if ((handle > 0) && (handle < bb_files.stream_count)) {
-		memset(&bb_files.streams[handle], 0, sizeof(bb_stream));
+	if ((uint32_t)handle - 1u < bb_files.stream_count - 1u) {
+		memset(&bb_files.streams[(uint32_t)handle], 0, sizeof(bb_stream));
 	}
 }
 
@@ -527,9 +531,9 @@ int32_t bb_read_avail(int32_t handle)
 
 int32_t bb_live_streams(void)
 {
-	int32_t count = 0;
-	for (int32_t i = 1; i < bb_files.stream_count; i++) {
-		count += (bb_files.streams[i].kind != BB_STREAM_NONE) ? 1 : 0;
+	uint32_t count = 0;
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
+		count += (bb_files.streams[i].kind != BB_STREAM_NONE) ? 1u : 0u;
 	}
-	return count;
+	return (int32_t)count;
 }
