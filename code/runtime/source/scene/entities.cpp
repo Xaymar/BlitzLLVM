@@ -463,7 +463,7 @@ namespace bb::scene {
 		if (is_mirror(*e)) {
 			mirror_removed(handle);
 		}
-		bb_free(e->name);
+		bb_str_free(e->name);
 		delete e->cam;
 		delete e->light;
 		grid_entity_removed(handle, e->kind);
@@ -511,15 +511,20 @@ namespace bb::scene {
 		return axis == 0 ? turn::pitch_of(q) : (axis == 1 ? turn::yaw_of(q) : turn::roll_of(q));
 	}
 
+	// Both are strings of the program, compared to their ends: a NUL in them is a character like any other.
 	static bool same_name(const char* a, const char* b)
 	{
-		for (; *a && *b; a++, b++) {
+		size_t length = bb_slen(a);
+		if (length != bb_slen(b)) {
+			return false;
+		}
+		for (size_t i = 0; i < length; i++, a++, b++) {
 			char x = (*a >= 'A' && *a <= 'Z') ? char(*a + 32) : *a, y = (*b >= 'A' && *b <= 'Z') ? char(*b + 32) : *b;
 			if (x != y) {
 				return false;
 			}
 		}
-		return !*a && !*b;
+		return true;
 	}
 
 	static buffer<int> copy_was, copy_now;
@@ -607,9 +612,7 @@ namespace bb::scene {
 			}
 		}
 		if (from->name) {
-			size_t length = strlen(from->name);
-			to->name      = static_cast<char*>(bb_malloc(length + 1));
-			memcpy(to->name, from->name, length + 1);
+			name_entity(*to, from->name, bb_slen(from->name));
 		}
 
 		// An entity without children is the common case, and finding children reads every entity: copying a million of them would read a million squared.
@@ -740,6 +743,13 @@ int bb::entity_count()
 		bb::pose_link_sync(handle, *e);
 	}
 	return e;
+}
+
+void bb::name_entity(entity& e, const char* text, size_t length)
+{
+	char* name = bb_copy(text, length);
+	bb_str_free(e.name);
+	e.name = name;
 }
 
 void bb::set_entity_kind(int handle, int kind)
@@ -1535,17 +1545,12 @@ extern "C" void bb_point_entity_p(bb_handle_header* typed, bb_handle_header* tar
 ////////////////////////////////////////////////////////////////////////////////
 BB_ENTITY_COMMAND(void, bb_name_entity, "NameEntity", (const char* name), (name))
 {
-	bb_free(e->name);
-	size_t length = name ? strlen(name) : 0;
-	e->name       = static_cast<char*>(bb_malloc(length + 1));
-	memcpy(e->name, name ? name : "", length + 1);
+	name_entity(*e, bb_s(name), bb_slen(name));
 }
 
 BB_ENTITY_COMMAND(const char*, bb_entity_name, "EntityName", (), ())
 {
-	const char* name   = e->name ? e->name : "";
-	size_t      length = strlen(name);
-	return bb_copy(name, length); // A copy: the name can be changed while the program has this.
+	return bb_copy(bb_s(e->name), bb_slen(e->name)); // A copy: the name can be changed while the program has this.
 }
 
 // Looks for a child (or a child of a child, and so on) with the name.
