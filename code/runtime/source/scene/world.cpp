@@ -89,14 +89,28 @@ extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed)
 // What EntityClass says about an entity.
 static const char* class_of(entity const& e)
 {
-	if (e.cls) {
-		return e.cls;
-	} else if (e.kind == LIGHT) {
-		return "Light";
-	} else if (e.kind == CAMERA) {
-		return "Camera";
-	} else if (e.kind == MESH) {
-		return e.terrain ? "Terrain" : (e.sprite_mode ? "Sprite" : "Mesh");
+	switch (e.type) {
+		case entity_type::CAMERA:
+			return "Camera";
+		case entity_type::LIGHT:
+			return "Light";
+		case entity_type::LISTENER:
+			return "Listener";
+		case entity_type::MIRROR:
+			return "Mirror";
+		case entity_type::MESH:
+			return e.md2 ? "MD2" : "Mesh";
+		case entity_type::SPRITE:
+			return "Sprite";
+		case entity_type::PLANE:
+			return "Plane";
+		case entity_type::TERRAIN:
+			return "Terrain";
+		case entity_type::BSP:
+			return "BSP";
+		case entity_type::INVALID:
+		case entity_type::PIVOT:
+			break;
 	}
 	return "Pivot";
 }
@@ -136,8 +150,7 @@ BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int3
 // A mirror is only an entity: there is no reflection drawn.
 int32_t bb_create_mirror(int32_t parent)
 {
-	int handle = add_entity(PIVOT, parent);
-	get_entity(handle)->cls = "Mirror";
+	int handle = add_entity(entity_type::MIRROR, parent);
 	mirror_added(handle);
 	return handle;
 }

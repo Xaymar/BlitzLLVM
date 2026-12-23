@@ -578,9 +578,8 @@ int32_t bb_load_md2(const char* file, int32_t parent)
 	if (!d) {
 		return 0;
 	}
-	int      handle = create_entity(MESH, parent);
+	int      handle = create_entity(entity_type::MESH, parent);
 	entity*  e      = get_entity(handle);
-	e->cls          = "MD2";
 	e->md2          = new md2_state();
 	note_animated(handle);
 	posed_models_made.store(true, std::memory_order_relaxed);

@@ -178,7 +178,7 @@ namespace bb::scene::grid {
 		loose.clear();
 		for (int h = 1; h <= entity_count(); h++) {
 			entity* e = get_entity_raw(h);
-			if (e && e->kind == MESH) {
+			if (e && is_drawn(e->type)) {
 				grid_flags[uint32_t(h) - 1] = 0; // The looks before this one made the records, so what was touched before does not matter.
 				loose.push_back({ uint32_t(h), generations[uint32_t(h) - 1] });
 			}
@@ -213,7 +213,7 @@ namespace bb::scene::grid {
 } // namespace bb::scene::grid
 using namespace bb::scene::grid;
 
-void bb::grid_entity_added(int handle, int kind)
+void bb::grid_entity_added(int handle, entity_type type)
 {
 	uint32_t index = uint32_t(handle) - 1;
 	while (grid_flags.size <= index) {
@@ -223,7 +223,7 @@ void bb::grid_entity_added(int handle, int kind)
 	}
 	grid_flags[index] = 0;
 	generations[index]++;
-	if (kind == MESH) {
+	if (is_drawn(type)) {
 		mesh_count++;
 		if (active) {
 			loose.push_back({ uint32_t(handle), generations[index] });
@@ -231,7 +231,7 @@ void bb::grid_entity_added(int handle, int kind)
 	}
 }
 
-void bb::grid_entity_removed(int handle, int kind)
+void bb::grid_entity_removed(int handle, entity_type type)
 {
 	uint32_t index = uint32_t(handle) - 1;
 	if (grid_flags[index] & 1) {
@@ -239,14 +239,14 @@ void bb::grid_entity_removed(int handle, int kind)
 	}
 	grid_flags[index] = 0;
 	generations[index]++;
-	if (kind == MESH) {
+	if (is_drawn(type)) {
 		mesh_count--;
 	}
 }
 
-void bb::grid_kind_changed(int handle, int was, int now)
+void bb::grid_type_changed(int handle, entity_type was, entity_type now)
 {
-	if ((was == MESH) == (now == MESH)) {
+	if (is_drawn(was) == is_drawn(now)) {
 		return;
 	}
 	uint32_t index = uint32_t(handle) - 1;
@@ -255,7 +255,7 @@ void bb::grid_kind_changed(int handle, int was, int now)
 	}
 	grid_flags[index] = 0;
 	generations[index]++; // Whatever list had it does not count it any more.
-	if (now == MESH) {
+	if (is_drawn(now)) {
 		mesh_count++;
 		if (active) {
 			loose.push_back({ uint32_t(handle), generations[index] });
@@ -404,7 +404,7 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 		// Everything that was not asked about has to be outside of the view, and be where the grid thinks it is.
 		for (int handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity_raw(handle);
-			if (!e || (e->kind != MESH) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle))) {
+			if (!e || !is_drawn(e->type) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle))) {
 				continue;
 			}
 			if (!(grid_flags[uint32_t(handle) - 1] & 1)) {

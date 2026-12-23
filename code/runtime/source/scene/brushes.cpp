@@ -568,7 +568,7 @@ void bb_paint_surface(int32_t surface_handle, int32_t brush)
 	bb::surface_epoch_changed();
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush))
+BB_ENTITY_COMMAND_TYPE(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush))
 {
 	const int32_t mesh = handle;
 	material look = need_brush(brush, "PaintMesh").look;
@@ -603,16 +603,19 @@ int32_t bb_get_brush_shader(int32_t handle)
 BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush))
 {
 	material& look = need_brush(brush, "PaintEntity").look;
+	if (!is_drawn(e->type)) {
+		return;
+	}
 	e->color     = look.color;
 	e->shininess = look.shininess;
 	e->texture   = look.texture;
 	e->layers    = look.layers;
-	e->blend     = look.blend ? look.blend : 1;
-	e->blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
+	set_blend(*e, look.blend ? look.blend : 1);
+	e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
 	e->blend_color = look.blend_color;
 	e->fx        = look.fx;
 	e->render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
-	e->overrides = 1 | 2 | 4 | 8 | 16;
+	e->drawn.overrides = 1 | 2 | 4 | 8 | 16;
 }
 
 int32_t bb_get_surface_brush(int32_t surface_handle)
@@ -630,7 +633,7 @@ int32_t bb_get_surface_brush(int32_t surface_handle)
 }
 
 // The surface of a mesh that has this brush, or 0.
-BB_ENTITY_COMMAND_KIND(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush))
+BB_ENTITY_COMMAND_TYPE(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush))
 {
 	const int32_t mesh = handle;
 	material const& look = need_brush(brush, "FindSurface").look;
@@ -651,11 +654,15 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 {
 	int32_t brush = bb_create_brush(255, 255, 255);
 	brush_entry& b = brush_table[uint32_t(brush) - 1];
+	if (!is_drawn(e->type)) { // It has no look: the brush is that of an entity that nothing was set on.
+		b.look.blend = 1;
+		return brush;
+	}
 	b.look.color     = e->color;
 	b.look.shininess = e->shininess;
 	b.look.texture   = e->texture;
 	b.look.layers    = e->layers;
-	b.look.blend = e->blend;
+	b.look.blend = entity_blend(*e);
 	b.look.blend_color = e->blend_color;
 	b.look.fx    = uint8_t(e->fx);
 	b.look.render = e->render;

@@ -317,7 +317,7 @@ static void remove_from_world(int handle, body_rec& r, world_rec& w)
 // A new entity for a body, with the description already filled in. The pose of the entity is where the body starts.
 static int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose const* start)
 {
-	int     handle = add_entity(PIVOT, parent);
+	int     handle = add_entity(entity_type::PIVOT, parent);
 	entity* e      = get_entity(handle);
 	if (start) {
 		place(handle, *e, start->position, start->rotation);

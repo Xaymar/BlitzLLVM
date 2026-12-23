@@ -634,7 +634,7 @@ Function Test_blend_getters:Void()
 	Graphics3D 320, 240, 32, 2
 	SetBuffer BackBuffer()
 
-	e_blend_getters = CreatePivot()
+	e_blend_getters = CreateMesh()
 	Check "No custom blend, source", GetEntityBlendSource(e_blend_getters), -1
 	Check "No custom blend, destination", GetEntityBlendDestination(e_blend_getters, True), -1
 	Check "No custom blend, op", GetEntityBlendOp(e_blend_getters), -1

@@ -31,7 +31,7 @@ extern "C" {
 // Cameras
 // The alpha (255 when it is left out, as in the originals) only shows in a target that keeps it, such as a texture with flags 2 + 4096 for
 // SetCameraBuffer: 0 clears it to see-through, and what is drawn over it writes its own alpha (opaque meshes 255).
-BB_ENTITY_COMMAND_KIND(void, bb_camera_cls_color, "CameraClsColor", CAMERA, (float r, float g, float b, float a), (r, g, b, a))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_cls_color, "CameraClsColor", CAMERA, (float r, float g, float b, float a), (r, g, b, a))
 {
 	e->cam->cam_color[0] = clamp255_8bit(r);
 	e->cam->cam_color[1] = clamp255_8bit(g);
@@ -39,13 +39,13 @@ BB_ENTITY_COMMAND_KIND(void, bb_camera_cls_color, "CameraClsColor", CAMERA, (flo
 	e->cam->cam_color[3] = clamp255(a);
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_cls_mode, "CameraClsMode", CAMERA, (int32_t color, int32_t depth), (color, depth))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_cls_mode, "CameraClsMode", CAMERA, (int32_t color, int32_t depth), (color, depth))
 {
 	e->cam->cam_clear_color = color != 0;
 	e->cam->cam_clear_depth = depth != 0;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_range, "CameraRange", CAMERA, (float near_plane, float far_plane), (near_plane, far_plane))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_range, "CameraRange", CAMERA, (float near_plane, float far_plane), (near_plane, far_plane))
 {
 	if ((near_plane <= 0) || (far_plane <= near_plane)) {
 		bb_runtime_error("CameraRange: needs 0 < near < far.");
@@ -55,17 +55,17 @@ BB_ENTITY_COMMAND_KIND(void, bb_camera_range, "CameraRange", CAMERA, (float near
 	e->cam->cam_far  = far_plane;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_viewport, "CameraViewport", CAMERA, (int32_t x, int32_t y, int32_t w, int32_t h), (x, y, w, h))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_viewport, "CameraViewport", CAMERA, (int32_t x, int32_t y, int32_t w, int32_t h), (x, y, w, h))
 {
 	e->cam->cam_viewport = { x, y, w, h };
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_zoom, "CameraZoom", CAMERA, (float zoom), (zoom))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_zoom, "CameraZoom", CAMERA, (float zoom), (zoom))
 {
 	e->cam->cam_zoom = zoom > 0.001f ? zoom : 0.001f;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_proj_mode, "CameraProjMode", CAMERA, (int32_t mode), (mode))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_proj_mode, "CameraProjMode", CAMERA, (int32_t mode), (mode))
 {
 	e->cam->cam_projection = mode == 0 ? 0 : (mode == 2 ? 2 : 1);
 }
@@ -75,14 +75,14 @@ BB_ENTITY_COMMAND_KIND(void, bb_camera_proj_mode, "CameraProjMode", CAMERA, (int
 void bb_camera_culling(int32_t handle, int32_t flags)
 {
 	(void)flags;
-	need_kind(handle, CAMERA, "CameraCulling");
+	need_type(handle, entity_type::CAMERA, "CameraCulling");
 }
 
 void bb_camera_culling_source(int32_t handle, int32_t source)
 {
-	entity* e = need_kind(handle, CAMERA, "CameraCullingSource");
+	entity* e = need_type(handle, entity_type::CAMERA, "CameraCullingSource");
 	if (source) {
-		need_kind(source, CAMERA, "CameraCullingSource");
+		need_type(source, entity_type::CAMERA, "CameraCullingSource");
 	}
 	e->cam->cam_cull_source = (source == handle) ? 0 : source;
 }
@@ -91,21 +91,21 @@ void bb_camera_culling_source(int32_t handle, int32_t source)
 // 0 (or the camera itself) ends that. A BlitzLLVM extension.
 void bb_set_camera_view_of(int32_t handle, int32_t primary)
 {
-	entity* e = need_kind(handle, CAMERA, "SetCameraViewOf");
+	entity* e = need_type(handle, entity_type::CAMERA, "SetCameraViewOf");
 	if (primary) {
-		need_kind(primary, CAMERA, "SetCameraViewOf");
+		need_type(primary, entity_type::CAMERA, "SetCameraViewOf");
 	}
 	e->cam->cam_view_of = (primary == handle) ? 0 : primary;
 }
 
-BB_ENTITY_COMMAND_KIND_NUMBER(int32_t, bb_get_camera_view_of, "GetCameraViewOf", CAMERA, (), ())
+BB_ENTITY_COMMAND_TYPE_NUMBER(int32_t, bb_get_camera_view_of, "GetCameraViewOf", CAMERA, (), ())
 {
 	return e->cam->cam_view_of;
 }
 
 extern "C" bb_handle_header* bb_get_camera_view_of_p(bb_handle_header* typed)
 {
-	bb::entity* e = bb::scene::need_kind_p(typed, CAMERA, "GetCameraViewOf");
+	bb::entity* e = bb::scene::need_type_p(typed, entity_type::CAMERA, "GetCameraViewOf");
 	return bb_entity_handle(bb_get_camera_view_of_of(e, e->self));
 }
 
@@ -420,7 +420,7 @@ void bb_camera_anti_alias(int32_t camera, int32_t mode)
 }
 
 // Lights
-BB_ENTITY_COMMAND_KIND(void, bb_light_color, "LightColor", LIGHT, (float r, float g, float b), (r, g, b))
+BB_ENTITY_COMMAND_TYPE(void, bb_light_color, "LightColor", LIGHT, (float r, float g, float b), (r, g, b))
 {
 	// Not limited to 0..255: a light with a negative color takes light away.
 	e->light->color[0] = r / 255.0f;
@@ -428,24 +428,24 @@ BB_ENTITY_COMMAND_KIND(void, bb_light_color, "LightColor", LIGHT, (float r, floa
 	e->light->color[2] = b / 255.0f;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_light_range, "LightRange", LIGHT, (float range), (range))
+BB_ENTITY_COMMAND_TYPE(void, bb_light_range, "LightRange", LIGHT, (float range), (range))
 {
 	e->light->range = range;
 }
 
 // Camera fog.
-BB_ENTITY_COMMAND_KIND(void, bb_camera_fog_mode, "CameraFogMode", CAMERA, (int32_t mode), (mode))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_fog_mode, "CameraFogMode", CAMERA, (int32_t mode), (mode))
 {
 	e->cam->fog_mode = (mode == 2) ? 2 : (mode ? 1 : 0); // Anything else that is not 0 is linear, as before.
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_fog_range, "CameraFogRange", CAMERA, (float near_distance, float far_distance), (near_distance, far_distance))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_fog_range, "CameraFogRange", CAMERA, (float near_distance, float far_distance), (near_distance, far_distance))
 {
 	e->cam->fog_near = near_distance;
 	e->cam->fog_far  = far_distance;
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_camera_fog_color, "CameraFogColor", CAMERA, (float r, float g, float b), (r, g, b))
+BB_ENTITY_COMMAND_TYPE(void, bb_camera_fog_color, "CameraFogColor", CAMERA, (float r, float g, float b), (r, g, b))
 {
 	e->cam->fog_color[0] = clamp255_8bit(r);
 	e->cam->fog_color[1] = clamp255_8bit(g);
@@ -453,7 +453,7 @@ BB_ENTITY_COMMAND_KIND(void, bb_camera_fog_color, "CameraFogColor", CAMERA, (flo
 }
 
 // The cone of a spot light, which is stored: lights are drawn in all directions.
-BB_ENTITY_COMMAND_KIND(void, bb_light_cone_angles, "LightConeAngles", LIGHT, (float inner, float outer), (inner, outer))
+BB_ENTITY_COMMAND_TYPE(void, bb_light_cone_angles, "LightConeAngles", LIGHT, (float inner, float outer), (inner, outer))
 {
 	inner     = inner < 0 ? 0 : (inner > 180 ? 180 : inner);
 	outer     = outer < inner ? inner : (outer > 180 ? 180 : outer);

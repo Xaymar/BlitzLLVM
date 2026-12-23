@@ -37,7 +37,7 @@ namespace bb::gfx {
 		matrix4x4 m = bb::world_matrix(handle);
 		float* position = c->data->light_position[c->count];
 		float* color    = c->data->light_color[c->count];
-		if (light.light->type == 1) {
+		if (light.light->type == bb::light_type::DIRECTIONAL) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len       = len > 1e-9f ? len : 1.0f;
@@ -58,7 +58,7 @@ namespace bb::gfx {
 		float* direction = c->data->light_direction[c->count];
 		direction[3]     = -2;
 		color[3]         = 1;
-		if (light.light->type == 3) {
+		if (light.light->type == bb::light_type::SPOT) {
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len       = len > 1e-9f ? len : 1.0f;
 			direction[0] = m[8] / len;

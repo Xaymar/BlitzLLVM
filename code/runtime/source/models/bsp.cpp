@@ -408,9 +408,8 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 		directory[0] = 0;
 	}
 
-	int      handle = create_entity(MESH, parent);
+	int      handle = create_entity(entity_type::BSP, parent);
 	entity*  e      = get_entity(handle);
-	e->cls          = "BSP";
 	e->level        = new level_data();
 	// The lights of the map, which are children of the level. The lightmaps hold their light already, so only the colors of the
 	// vertices are lit by them when the lightmaps are not used (BSPLighting).
@@ -551,7 +550,7 @@ int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
 static void need_bsp(int32_t handle, const char* what)
 {
 	entity* e = get_entity(handle);
-	if (!e || !e->cls || strcmp(e->cls, "BSP") != 0) {
+	if (!e || (e->type != entity_type::BSP)) {
 		char message[96];
 		snprintf(message, sizeof(message), "%s: the entity is not a BSP model.", what);
 		bb_runtime_error(message);

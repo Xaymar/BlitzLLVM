@@ -73,7 +73,7 @@ namespace picking {
 			if (physics && pick_physics_serves(handle)) {
 				continue;
 			}
-			if (only_obscuring && !e->pick_obscure) {
+			if (only_obscuring && e->pick_ignored) {
 				continue;
 			}
 			matrix4x4 m = world_matrix(handle);
@@ -134,8 +134,8 @@ BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, in
 	if ((e->pick_mode != 0) != (mode != 0)) {
 		pick_count_add(handle, mode ? 1 : -1);
 	}
-	e->pick_mode    = mode;
-	e->pick_obscure = obscurer != 0;
+	e->pick_mode    = uint8_t(mode);
+	e->pick_ignored = obscurer == 0;
 	entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
 }
 

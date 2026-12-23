@@ -214,7 +214,7 @@ namespace bb::models::load {
 			m.release();
 			return handle;
 		}
-		int           handle = create_entity(anim ? PIVOT : MESH, parent);
+		int           handle = create_entity(anim ? entity_type::PIVOT : entity_type::MESH, parent);
 		model_load*   l      = new model_load();
 		model_load::job_t* job = new model_load::job_t();
 		job->file = bytes; // The loader thread closes it.

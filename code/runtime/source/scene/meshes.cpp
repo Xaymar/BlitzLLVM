@@ -39,7 +39,7 @@ namespace bb::scene {
 	////////////////////////////////////////////////////////////////////////////
 	int new_surface(int mesh_handle)
 	{
-		entity* mesh = need_kind(mesh_handle, MESH, "CreateSurface");
+		entity* mesh = need_type(mesh_handle, entity_type::MESH, "CreateSurface");
 		surface* s   = new surface();
 		mesh->surfaces.push(s);
 		cull_record_of(mesh_handle).epoch = 0; // The box around the mesh is a different one now.
@@ -277,9 +277,9 @@ namespace bb::scene {
 		kernel_smooth_normals(job);
 	}
 
-	int new_mesh(int parent)
+	int new_mesh(int parent, entity_type type)
 	{
-		return add_entity(MESH, parent);
+		return add_entity(type, parent);
 	}
 
 	// The original takes 2 to 100 segments for a sphere and 3 to 100 for a cylinder or a cone. There is no upper limit here, as
@@ -304,7 +304,7 @@ namespace bb::scene {
 	// Transforms the vertices of a mesh itself, instead of the entity.
 	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg)
 	{
-		entity* e = need_kind(mesh, MESH, what);
+		entity* e = need_type(mesh, entity_type::MESH, what);
 		realize_poses(*e);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
@@ -647,7 +647,7 @@ void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float
 	}
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_update_normals, "UpdateNormals", MESH, (), ())
+BB_ENTITY_COMMAND_TYPE(void, bb_update_normals, "UpdateNormals", MESH, (), ())
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
@@ -656,7 +656,7 @@ BB_ENTITY_COMMAND_KIND(void, bb_update_normals, "UpdateNormals", MESH, (), ())
 	}
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_flip_mesh, "FlipMesh", MESH, (), ())
+BB_ENTITY_COMMAND_TYPE(void, bb_flip_mesh, "FlipMesh", MESH, (), ())
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
@@ -687,7 +687,7 @@ void bb_position_mesh(int32_t mesh, float x, float y, float z)
 	transform_mesh(mesh, "PositionMesh", kernel_move_vertices, { x, y, z });
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll))
+BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll))
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
@@ -703,14 +703,14 @@ BB_ENTITY_COMMAND_KIND(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, f
 ////////////////////////////////////////////////////////////////////////////////
 // Looking at meshes
 ////////////////////////////////////////////////////////////////////////////////
-BB_ENTITY_COMMAND_KIND(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ())
+BB_ENTITY_COMMAND_TYPE(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ())
 {
 	const int32_t mesh = handle;
 	return int32_t(e->surfaces.size);
 }
 
 // Surfaces are counted from 1 here, as they are in Blitz.
-BB_ENTITY_COMMAND_KIND(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index))
+BB_ENTITY_COMMAND_TYPE(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index))
 {
 	const int32_t mesh = handle;
 	if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
@@ -785,9 +785,9 @@ int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner)
 	return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
 }
 
-BB_ENTITY_COMMAND_KIND(float, bb_mesh_width, "MeshWidth", MESH, (), ()) { return mesh_extent(e, 0); }
-BB_ENTITY_COMMAND_KIND(float, bb_mesh_height, "MeshHeight", MESH, (), ()) { return mesh_extent(e, 1); }
-BB_ENTITY_COMMAND_KIND(float, bb_mesh_depth, "MeshDepth", MESH, (), ()) { return mesh_extent(e, 2); }
+BB_ENTITY_COMMAND_TYPE(float, bb_mesh_width, "MeshWidth", MESH, (), ()) { return mesh_extent(e, 0); }
+BB_ENTITY_COMMAND_TYPE(float, bb_mesh_height, "MeshHeight", MESH, (), ()) { return mesh_extent(e, 1); }
+BB_ENTITY_COMMAND_TYPE(float, bb_mesh_depth, "MeshDepth", MESH, (), ()) { return mesh_extent(e, 2); }
 
 // Whether two surfaces look the same: they have the same brush.
 static bool same_paint(surface const& a, surface const& b)
@@ -843,8 +843,8 @@ static void add_surfaces(int32_t destination, entity const& source, const char* 
 // AddMesh source, destination: what is in the first is put into the second, as it is in the mesh itself.
 void bb_add_mesh(int32_t source, int32_t destination)
 {
-	entity* from = need_kind(source, MESH, "AddMesh");
-	need_kind(destination, MESH, "AddMesh");
+	entity* from = need_type(source, entity_type::MESH, "AddMesh");
+	need_type(destination, entity_type::MESH, "AddMesh");
 	if (source == destination) {
 		bb_runtime_error("A mesh cannot be added to itself");
 	}
@@ -852,7 +852,7 @@ void bb_add_mesh(int32_t source, int32_t destination)
 }
 
 // A mesh of its own that looks the same, without anything else the entity has.
-BB_ENTITY_COMMAND_KIND_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
+BB_ENTITY_COMMAND_TYPE_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
 {
 	const int32_t mesh = handle;
 	entity* from = e;
@@ -863,13 +863,13 @@ BB_ENTITY_COMMAND_KIND_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t 
 
 extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent)
 {
-	bb::entity* e = bb::scene::need_kind_p(typed, MESH, "CopyMesh");
+	bb::entity* e = bb::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
 	return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
 }
 
 
 // Scales and moves the mesh until its box is the one that was given.
-BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform))
+BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform))
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);
@@ -903,10 +903,10 @@ BB_ENTITY_COMMAND_KIND(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, fl
 	}
 }
 
-BB_ENTITY_COMMAND_KIND(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
+BB_ENTITY_COMMAND_TYPE(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
 {
 	const int32_t mesh = handle;
-	e->has_cull_box = true;
+	e->drawn.has_cull_box = true;
 	e->cull_box[0]  = { x, y, z };
 	e->cull_box[1]  = { width, height, depth };
 }
@@ -952,7 +952,7 @@ float bb_vertex_w(int32_t handle, int32_t index, int32_t set)
 }
 
 // Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
-BB_ENTITY_COMMAND_KIND(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z))
+BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z))
 {
 	const int32_t mesh = handle;
 	realize_poses(*e);

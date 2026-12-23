@@ -51,9 +51,9 @@ namespace bb::scene {
 	float rad(float degrees);
 	float deg(float radians);
 	entity* need(int handle, const char* what);
-	entity* need_kind(int handle, int kind, const char* what);
+	entity* need_type(int handle, entity_type type, const char* what);
 	surface* need_surface(int handle, const char* what);
-	int add_entity(int kind, int parent);
+	int add_entity(entity_type type, int parent);
 	int surface_handle(surface* s);
 	float clamp255(float v);
 	float clamp255_8bit(float v); // clamp255, cut to whole steps in compatibility mode like the original.
@@ -81,7 +81,7 @@ namespace bb::scene {
 	surface* surface_of(int handle);
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v);
 	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c);
-	int new_mesh(int parent);
+	int new_mesh(int parent, entity_type type = entity_type::MESH);
 	/** The custom blend of SetEntityBlend or SetBrushBlend (what names the command) with the defaults of 0 filled in, or 0 when the
 	 * color factors and the operation are all 0 (no custom blend). A runtime error for a part out of range. */
 	int32_t argb_of_blend_color(uint32_t color); // The blend color as GetEntityBlendColor gives it (alpha in the high bits).
@@ -111,23 +111,21 @@ namespace bb::scene {
 			bb_handle_fail(handle, what, "entity");
 		}
 		entity* e = reinterpret_cast<entity*>(reinterpret_cast<char*>(handle) - entity_header_offset);
-		if (e->kind == entity_free) [[unlikely]] {
+		if (e->type == entity_type::INVALID) [[unlikely]] {
 			bb_handle_fail(handle, what, "entity");
 		}
-		uint16_t pending; // unresolved and pose_linked, as get_entity reads them.
-		memcpy(&pending, &e->unresolved, sizeof(pending));
-		if (pending) [[unlikely]] {
+		if (e->unresolved || e->pose_linked) [[unlikely]] {
 			e = get_entity_finish(e->self, e);
 		}
 		entity_moved(e->self); // Like need: whatever asks for an entity may change it.
 		return e;
 	}
-	/** need_p for a command that only takes one kind of entity (a camera, a light, a mesh), like need_kind. */
-	inline entity* need_kind_p(bb_handle_header* handle, int kind, const char* what)
+	/** need_p for a command that only takes one type of entity (a camera, a light, anything drawn for MESH), like need_type. */
+	inline entity* need_type_p(bb_handle_header* handle, entity_type type, const char* what)
 	{
 		entity* e = need_p(handle, what);
-		if (e->kind != kind) [[unlikely]] {
-			need_kind(e->self, kind, what); // Gives its runtime error.
+		if (!is_type(e->type, type)) [[unlikely]] {
+			need_type(e->self, type, what); // Gives its runtime error.
 		}
 		return e;
 	}
@@ -139,16 +137,16 @@ namespace bb::scene {
 // for its runtime errors. params is the list of the other parameters in parentheses, args their names in parentheses:
 //   BB_ENTITY_COMMAND(void, bb_hide_entity, "HideEntity", (), ())
 //   BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
-// BB_ENTITY_COMMAND_KIND is the same for a command that only takes one kind of entity (need_kind).
-#define BB_ENTITY_COMMAND_KIND(ret, name, what, kind, params, args)                                                             \
+// BB_ENTITY_COMMAND_TYPE is the same for a command that only takes one type of entity (need_type).
+#define BB_ENTITY_COMMAND_TYPE(ret, name, what, type, params, args)                                                             \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
 	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
 	{                                                                                                                           \
-		return name##_of(bb::scene::need_kind(handle, kind, what), handle BB_ENTITY_AFTER args);                            \
+		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args);                            \
 	}                                                                                                                           \
 	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params)                                                    \
 	{                                                                                                                           \
-		bb::entity* e = bb::scene::need_kind_p(typed, kind, what);                                                          \
+		bb::entity* e = bb::scene::need_type_p(typed, bb::entity_type::type, what);                                                          \
 		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
 	}                                                                                                                           \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
@@ -169,7 +167,7 @@ namespace bb::scene {
 	}                                                                                                                           \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle, [[maybe_unused]] bb::entity* other, \
 	                            [[maybe_unused]] int32_t other_handle BB_ENTITY_AFTER params)
-// BB_ENTITY_COMMAND_NUMBER and BB_ENTITY_COMMAND_KIND_NUMBER make only the entry for a number, for a command whose _p entry is
+// BB_ENTITY_COMMAND_NUMBER and BB_ENTITY_COMMAND_TYPE_NUMBER make only the entry for a number, for a command whose _p entry is
 // written by hand because it takes or gives other entities (EntityParent, GetChild): name_of is there for it.
 #define BB_ENTITY_COMMAND_NUMBER(ret, name, what, params, args)                                                                  \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
@@ -178,11 +176,11 @@ namespace bb::scene {
 		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args);                                       \
 	}                                                                                                                           \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
-#define BB_ENTITY_COMMAND_KIND_NUMBER(ret, name, what, kind, params, args)                                                      \
+#define BB_ENTITY_COMMAND_TYPE_NUMBER(ret, name, what, type, params, args)                                                      \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
 	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
 	{                                                                                                                           \
-		return name##_of(bb::scene::need_kind(handle, kind, what), handle BB_ENTITY_AFTER args);                            \
+		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args);                            \
 	}                                                                                                                           \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__

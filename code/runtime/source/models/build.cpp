@@ -347,16 +347,16 @@ namespace bb::models {
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
 			int        up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
-			int        kind   = n.has_mesh ? MESH : (n.light ? LIGHT : (n.camera ? CAMERA : PIVOT));
-			int        handle = i == 0 && reuse ? reuse : create_entity(kind, up);
+			entity_type type  = n.has_mesh ? entity_type::MESH : (n.light ? entity_type::LIGHT : (n.camera ? entity_type::CAMERA : entity_type::PIVOT));
+			int        handle = i == 0 && reuse ? reuse : create_entity(type, up);
 			if (reuse && (handle == reuse)) {
-				set_entity_kind(handle, kind);
+				set_entity_type(handle, type);
 			}
 			handles.push(handle);
 			set_transform(*get_entity(handle), n);
 			if (n.light) {
 				entity* light     = get_entity(handle);
-				light->light->type  = n.light;
+				light->light->type  = light_type_of(n.light);
 				light->light->color = n.light_color;
 				light->light->range = n.light_range;
 				light->light->cone  = n.light_cone;
@@ -514,7 +514,7 @@ namespace bb::models {
 	// The whole model as one mesh, as it looks without animation.
 	int build_static(model& m, prepared_model& prepared, int parent, int reuse)
 	{
-		int mesh = reuse ? reuse : create_entity(MESH, parent);
+		int mesh = reuse ? reuse : create_entity(entity_type::MESH, parent);
 		if (m.nodes[0]->name) {
 			name_entity(*get_entity(mesh), m.nodes[0]->name, strlen(m.nodes[0]->name));
 		}
