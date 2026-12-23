@@ -33,7 +33,7 @@ namespace bb::input::devices {
 
 	struct device_list {
 		device list[max_devices];
-		int    count    = 0;
+		uint32_t count  = 0;
 		bool   scanned  = false;
 		bool   implicit = false; // The only device is the one the system has when SDL can't tell.
 	};
@@ -55,7 +55,7 @@ namespace bb::input::devices {
 
 	static device* find(device_list& devices, Uint32 id)
 	{
-		for (int i = 0; i < devices.count; i++) {
+		for (uint32_t i = 0; i < devices.count; i++) {
 			if (devices.list[i].id == id) {
 				return &devices.list[i];
 			}
@@ -72,7 +72,7 @@ namespace bb::input::devices {
 		}
 		// A device that comes back gets the slot it had, if the system names it the same as before.
 		if (const char* name = name_of(mouse, id); name && *name) {
-			for (int i = 0; i < devices.count; i++) {
+			for (uint32_t i = 0; i < devices.count; i++) {
 				if (!devices.list[i].connected && !SDL_strcmp(devices.list[i].name, name)) {
 					devices.list[i].id        = id;
 					devices.list[i].connected = true;
@@ -162,7 +162,7 @@ namespace bb::input::devices {
 	{
 		scan(devices, mouse);
 		bb_input_pump();
-		return ((index >= 0) && (index < devices.count)) ? &devices.list[index] : nullptr;
+		return ((index >= 0) && ((uint32_t)index < devices.count)) ? &devices.list[index] : nullptr;
 	}
 
 	static const char* name_copy(const device* entry)
@@ -382,13 +382,13 @@ int32_t bb_last_keyboard_device(void)
 int32_t bb_mouse_device_count(void)
 {
 	get(mice, true, 0);
-	return mice.count;
+	return (int32_t)mice.count;
 }
 
 int32_t bb_keyboard_device_count(void)
 {
 	get(keyboards, false, 0);
-	return keyboards.count;
+	return (int32_t)keyboards.count;
 }
 
 const char* bb_mouse_device_name(int32_t device_index)
