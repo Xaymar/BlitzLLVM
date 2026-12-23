@@ -657,7 +657,7 @@ namespace bb::gfx {
 			done = save::encode_jxl(rgba, width, height, alpha, settings, exif, meta, out);
 			break;
 		case save_format::dds:
-			done = dds_encode(rgba, width, height, settings.dds, out);
+			done = dds_encode(rgba, uint32_t(width), uint32_t(height), settings.dds, out);
 			break;
 		case save_format::avif:
 			error = "AVIF files can't be written, the encoder is not part of BlitzLLVM";
