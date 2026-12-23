@@ -56,8 +56,7 @@ extern int32_t bb_is_debug(void);
 typedef struct bb_object {
 	struct bb_object* next;
 	struct bb_object* prev;
-	uint32_t          handle; // Int32 to the program, so one past 2^31 reads as negative. The number of its slot (see bb_chunk), or
-	                          // in compatibility mode 0 until Handle is asked for one.
+	uint32_t          handle; // Int32 to the program, so one past 2^31 reads as negative. The number of its slot (see bb_chunk).
 	int32_t           flags;
 } bb_object;
 
@@ -78,7 +77,6 @@ typedef struct bb_type_state {
 	struct bb_chunk* with_free; // Chunks with free slots, which New takes first.
 	uint32_t         stride;    // Bytes from one slot to the next.
 	uint32_t         grow;      // How many slots the next chunk gets.
-	int32_t          compat;    // Made by bb_object_new_compat: the objects are blocks of their own, not slots.
 } bb_type_state;
 
 struct bb_list;
@@ -101,43 +99,6 @@ typedef struct bb_list {
 
 // Stands in for the list of a field that holds handles of a modern program (typed handles), which deleting the object lets go of.
 bb_list bb_handle_fields;
-
-// Handles are numbers that stand in for objects. Like in the original, every Handle gives a new number and a number is never
-// given again: a handle kept after its object was deleted finds nothing instead of some other object. So the numbers keep rising for
-// as long as the program runs, up to all 4294967295 of 32 bits (0 is never one), the ones past 2^31 being negative as Int32.
-// They are kept in pages of BB_HANDLE_PAGE_SIZE: a page whose numbers were all given out and whose objects are all deleted is freed,
-// so the memory follows the handles still in use and not every handle ever made.
-#define BB_HANDLE_PAGE_BITS 14
-#define BB_HANDLE_PAGE_SIZE (1u << BB_HANDLE_PAGE_BITS)
-#define BB_HANDLE_PAGES     (1u << (32 - BB_HANDLE_PAGE_BITS))
-
-typedef struct bb_handle_page {
-	bb_object*     objects[BB_HANDLE_PAGE_SIZE];
-	const struct bb_list* lists[BB_HANDLE_PAGE_SIZE]; // The list of the type of each handle.
-	uint32_t       live; // Handles of the page that still have their object.
-} bb_handle_page;
-
-// Zero until used, so only the parts of it that pages were put in take memory. A number that was not given out yet finds a missing
-// page, or an empty place in the page that gives out numbers now, so a lookup needs no other check.
-static bb_handle_page*  bb_handle_pages[BB_HANDLE_PAGES];
-static uint32_t         bb_handle_next  = 1;    // The next number to give out; 0 once all of them were.
-static int              bb_handles_used_up = 0;
-
-// The object of a handle was deleted: the number finds nothing from now on.
-static void bb_handle_forget(uint32_t handle)
-{
-	uint32_t        index = handle >> BB_HANDLE_PAGE_BITS;
-	bb_handle_page* page  = bb_handle_pages[index];
-	page->objects[handle & (BB_HANDLE_PAGE_SIZE - 1)] = NULL;
-	page->lists[handle & (BB_HANDLE_PAGE_SIZE - 1)]   = NULL;
-	page->live--;
-	// A page none of whose numbers can be given out any more, and with no object left, is not needed again.
-	const int given_out = bb_handles_used_up || (index < (bb_handle_next >> BB_HANDLE_PAGE_BITS));
-	if (!page->live && given_out) {
-		bb_free(page);
-		bb_handle_pages[index] = NULL;
-	}
-}
 
 static void bb_list_append(bb_list* list, bb_object* object)
 {
@@ -177,14 +138,14 @@ static bb_type_state* bb_list_state(bb_list* list)
 ////////////////////////////////////////////////////////////////////////////////
 // Slots
 //
-// Outside compatibility mode the objects of a type are made in slots of its own chunks, and the number of a slot is the handle of its
-// object: chunk number * BB_CHUNK_SLOTS + slot. Handle reads that number from the object, and Object.Type works out where the
+// The objects of a type are made in slots of its own chunks, and the number of a slot is the handle of its object: chunk number *
+// BB_CHUNK_SLOTS + slot. Handle reads that number from the object, and Object.Type works out where the
 // object is from it, through the chunk, without a table with a place for every handle. The chunk says which type it is for, so the
 // handle of an object of another type finds nothing, as in the original.
 //
 // A handle belongs to one object at a time. Once an object is gone its slot is used again, so a handle kept after its object was
 // deleted finds nothing until the slot has a new object, and then it finds that one. The original never used a number twice, but
-// never promised it either; compatibility mode still does it like the original (bb_object_new_compat and the others).
+// never promised it either, so compatibility mode does it the same way.
 // A chunk without objects is freed, unless it is the one that new slots are taken from.
 ////////////////////////////////////////////////////////////////////////////////
 #define BB_CHUNK_BITS  16
@@ -376,21 +337,6 @@ void* bb_object_new(int64_t size, bb_list* list)
 	return object;
 }
 
-// Compatibility mode makes, numbers and finds objects with these (the _compat functions), like the original: handles 1, 2, 3 and so on
-// across all types, kept in a table.
-void* bb_object_new_compat(int64_t size, bb_list* list)
-{
-	bb_type_state* state  = bb_list_state(list);
-	bb_object*     object = (bb_object*)bb_calloc(1, (size_t)size);
-	if (!state || !object) {
-		bb_runtime_error("Out of memory.");
-	}
-	state->compat = 1;
-	bb_list_append(list, object);
-	bb_objects_live++;
-	return object;
-}
-
 void bb_check_object(void* pointer)
 {
 	bb_object* object = (bb_object*)pointer;
@@ -399,14 +345,10 @@ void bb_check_object(void* pointer)
 	}
 }
 
-static void bb_object_release(bb_object* object, bb_list* list)
+static void bb_object_release(bb_object* object)
 {
 	bb_objects_deleted--;
-	if (list->state->compat) {
-		bb_free(object);
-	} else {
-		bb_slot_release(object);
-	}
+	bb_slot_release(object);
 }
 
 static void bb_array_push(bb_object*** array, int32_t* count, int32_t* cap, bb_object* object)
@@ -452,7 +394,7 @@ static void bb_object_retire(bb_object* object, bb_list* list)
 		dead->count++;
 		// The oldest are old enough now, unless a loop might still stand on them.
 		while (!list->iterating && (dead->count > BB_OBJECT_DELAY)) {
-			bb_object_release(dead->ring[dead->head], list);
+			bb_object_release(dead->ring[dead->head]);
 			dead->head = (dead->head + 1) % dead->cap;
 			dead->count--;
 		}
@@ -462,7 +404,7 @@ static void bb_object_retire(bb_object* object, bb_list* list)
 		bb_array_push(&dead->pending, &dead->pending_count, &dead->pending_cap, object);
 		return;
 	}
-	bb_object_release(object, list);
+	bb_object_release(object);
 }
 
 // A For Each loop over the type starts. The flag says if this loop already counts (a Goto can jump back into it).
@@ -486,11 +428,11 @@ void bb_loop_leave(bb_list* list, char* flag)
 	bb_type_state* dead = list->state;
 	if (dead) {
 		for (int32_t i = 0; i < dead->pending_count; i++) {
-			bb_object_release(dead->pending[i], list);
+			bb_object_release(dead->pending[i]);
 		}
 		dead->pending_count = 0;
 		while (dead->count > BB_OBJECT_DELAY) {
-			bb_object_release(dead->ring[dead->head], list);
+			bb_object_release(dead->ring[dead->head]);
 			dead->head = (dead->head + 1) % dead->cap;
 			dead->count--;
 		}
@@ -580,9 +522,6 @@ void bb_object_delete(bb_object* object, bb_list* list)
 			bb_object_drop_array(slot, field->count ? field->count : 1, field->list);
 		}
 	}
-	if (object->handle && list->state->compat) {
-		bb_handle_forget(object->handle); // The number of a slot needs nothing: the deleted flag makes it find nothing.
-	}
 	if (object->flags == BB_OBJECT_DELETED) {
 		bb_object_retire(object, list);
 	}
@@ -657,48 +596,6 @@ void bb_object_insert(bb_object* object, bb_object* other, int32_t after, bb_lis
 		}
 		other->prev = object;
 	}
-}
-
-// The list that a handle was made for says which type its object is. Object.Type(handle) with the handle of an object of another type
-// would give the program an object whose fields it reads as the ones of a different type: numbers as pointers, and pointers as strings.
-int32_t bb_handle_compat(bb_object* object, const bb_list* list)
-{
-	if (!object || (object->flags & BB_OBJECT_DELETED)) {
-		return 0;
-	}
-	if (object->handle == 0) {
-		if (bb_handles_used_up) {
-			bb_runtime_error("Handle: all 4294967295 handles have been used; a handle is never given out twice.");
-		}
-		uint32_t        handle = bb_handle_next;
-		bb_handle_page* page   = bb_handle_pages[handle >> BB_HANDLE_PAGE_BITS];
-		if (!page) {
-			page = (bb_handle_page*)bb_calloc(1, sizeof(bb_handle_page));
-			if (!page) {
-				bb_runtime_error("Out of memory.");
-			}
-			bb_handle_pages[handle >> BB_HANDLE_PAGE_BITS] = page;
-		}
-		page->objects[handle & (BB_HANDLE_PAGE_SIZE - 1)] = object;
-		page->lists[handle & (BB_HANDLE_PAGE_SIZE - 1)]   = list;
-		page->live++;
-		object->handle = handle;
-		bb_handle_next = handle + 1;
-		if (bb_handle_next == 0) {
-			bb_handles_used_up = 1;
-		}
-	}
-	return (int32_t)object->handle;
-}
-
-bb_object* bb_object_from_handle_compat(int32_t handle, const bb_list* list)
-{
-	uint32_t        number = (uint32_t)handle; // 0 is never given out: its place stays empty.
-	bb_handle_page* page   = bb_handle_pages[number >> BB_HANDLE_PAGE_BITS];
-	if (!page || (page->lists[number & (BB_HANDLE_PAGE_SIZE - 1)] != list)) {
-		return NULL;
-	}
-	return page->objects[number & (BB_HANDLE_PAGE_SIZE - 1)];
 }
 
 // The handle of an object is the number of its slot.
