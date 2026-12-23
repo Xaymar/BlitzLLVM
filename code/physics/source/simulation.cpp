@@ -121,14 +121,11 @@ class contacts final : public ContactListener {
 		if (n.depth != o.depth) {
 			return n.depth > o.depth;
 		}
-		for (int i = 0; i < 3; i++) {
-			if (n.point[i] != o.point[i]) {
-				return n.point[i] < o.point[i];
-			}
-		}
-		for (int i = 0; i < 3; i++) {
-			if (n.normal[i] != o.normal[i]) {
-				return n.normal[i] < o.normal[i];
+		const float left[6]  = { n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z };
+		const float right[6] = { o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z };
+		for (int i = 0; i < 6; i++) {
+			if (left[i] != right[i]) {
+				return left[i] < right[i];
 			}
 		}
 		return false;
@@ -148,10 +145,8 @@ class contacts final : public ContactListener {
 		c.user_b = b.GetUserData();
 		RVec3 point = swap ? manifold.GetWorldSpaceContactPointOn2(0) : manifold.GetWorldSpaceContactPointOn1(0);
 		Vec3  normal = swap ? -manifold.mWorldSpaceNormal : manifold.mWorldSpaceNormal;
-		for (int i = 0; i < 3; i++) {
-			c.point[i]  = point[i];
-			c.normal[i] = normal[i];
-		}
+		c.point  = from_vec(Vec3(point));
+		c.normal = from_vec(normal);
 		c.depth  = manifold.mPenetrationDepth;
 		c.sensor = (a.IsSensor() || b.IsSensor()) ? 1 : 0;
 
@@ -235,6 +230,7 @@ static sim_body* find(const bp_sim* sim, bp_body body)
 }
 
 static bool finite(float v) { return std::isfinite(v); }
+static bool finite(bp_vector3 v) { return finite(v.x) && finite(v.y) && finite(v.z); }
 
 static RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
 {
@@ -288,7 +284,7 @@ static RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
 		Array<Vec3>  points;
 		for (uint32_t i = 0; i < count; i++) {
 			uint32_t at = (uint64_t(i) * step_count) / count;
-			Vec3     p  = to_vec(d->points + at * 3) * scale;
+			Vec3     p  = to_vec(d->points[at]) * scale;
 			if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
 				return nullptr;
 			}
@@ -418,20 +414,17 @@ BP_API void bp_sim_set_settings(bp_sim* sim, const bp_sim_settings* settings)
 	apply_settings(sim);
 }
 
-BP_API void bp_sim_set_gravity(bp_sim* sim, const float gravity[3])
+BP_API void bp_sim_set_gravity(bp_sim* sim, bp_vector3 gravity)
 {
 	if (sim) {
 		sim->system.SetGravity(to_vec(gravity));
 	}
 }
 
-BP_API void bp_sim_get_gravity(const bp_sim* sim, float gravity[3])
+BP_API void bp_sim_get_gravity(const bp_sim* sim, bp_vector3* gravity)
 {
 	if (sim) {
-		Vec3 g = sim->system.GetGravity();
-		gravity[0] = g.GetX();
-		gravity[1] = g.GetY();
-		gravity[2] = g.GetZ();
+		*gravity = from_vec(sim->system.GetGravity());
 	}
 }
 
@@ -441,8 +434,8 @@ BP_API void bp_body_desc_default(bp_body_desc* d)
 	d->shape = BP_SHAPE_BOX;
 	d->a = d->b = d->c = 0.5f;
 	d->motion = BP_DYNAMIC;
-	d->rotation[3] = 1.0f;
-	d->scale[0] = d->scale[1] = d->scale[2] = 1.0f;
+	d->rotation = { 0.0f, 0.0f, 0.0f, 1.0f };
+	d->scale    = { 1.0f, 1.0f, 1.0f };
 	d->mass = 1.0f;
 	d->friction = 0.2f;
 	d->restitution = 0.0f;
@@ -556,7 +549,7 @@ BP_API void bp_sim_body_destroy(bp_sim* sim, bp_body body)
 	sim->bodies.erase(body);
 }
 
-BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, float position[3], float rotation[4])
+BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, bp_vector3* position, bp_quaternion* rotation)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (!b) {
@@ -565,11 +558,11 @@ BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, float pos
 	RVec3 p;
 	Quat  q;
 	sim->system.GetBodyInterface().GetPositionAndRotation(b->id, p, q);
-	position[0] = p.GetX(); position[1] = p.GetY(); position[2] = p.GetZ();
-	rotation[0] = q.GetX(); rotation[1] = q.GetY(); rotation[2] = q.GetZ(); rotation[3] = q.GetW();
+	*position = from_vec(Vec3(p));
+	*rotation = from_quat(q);
 }
 
-BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, float position[3], float rotation[4])
+BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, bp_vector3* position, bp_quaternion* rotation)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (!b) {
@@ -583,11 +576,11 @@ BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body bo
 		p = b->prev_position + (p - b->prev_position) * alpha;
 		q = b->prev_rotation.SLERP(q, alpha);
 	}
-	position[0] = p.GetX(); position[1] = p.GetY(); position[2] = p.GetZ();
-	rotation[0] = q.GetX(); rotation[1] = q.GetY(); rotation[2] = q.GetZ(); rotation[3] = q.GetW();
+	*position = from_vec(Vec3(p));
+	*rotation = from_quat(q);
 }
 
-BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, const float position[3], const float rotation[4], int teleport)
+BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (!b) {
@@ -733,7 +726,7 @@ BP_API int bp_sim_body_is_awake(const bp_sim* sim, bp_body body)
 	return (b && sim->system.GetBodyInterface().IsActive(b->id)) ? 1 : 0;
 }
 
-BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, const float linear[3], const float angular[3])
+BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, bp_vector3 linear, bp_vector3 angular)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (b && b->motion != BP_STATIC) {
@@ -741,7 +734,7 @@ BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, const float line
 	}
 }
 
-BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, float linear[3], float angular[3])
+BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	Vec3      l = Vec3::sZero(), a = Vec3::sZero();
@@ -749,25 +742,23 @@ BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, float line
 		l = sim->system.GetBodyInterface().GetLinearVelocity(b->id);
 		a = sim->system.GetBodyInterface().GetAngularVelocity(b->id);
 	}
-	for (int i = 0; i < 3; i++) {
-		linear[i]  = l[i];
-		angular[i] = a[i];
-	}
+	*linear  = from_vec(l);
+	*angular = from_vec(a);
 }
 
-BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, const float force[3], const float* point)
+BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, bp_vector3 force, const bp_vector3* point)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (b && b->motion == BP_DYNAMIC) {
 		if (point) {
-			sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), RVec3(to_vec(point)));
+			sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), RVec3(to_vec(*point)));
 		} else {
 			sim->system.GetBodyInterface().AddForce(b->id, to_vec(force));
 		}
 	}
 }
 
-BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, const float torque[3])
+BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, bp_vector3 torque)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (b && b->motion == BP_DYNAMIC) {
@@ -775,19 +766,19 @@ BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, const float torque
 	}
 }
 
-BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, const float impulse[3], const float* point)
+BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse, const bp_vector3* point)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (b && b->motion == BP_DYNAMIC) {
 		if (point) {
-			sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), RVec3(to_vec(point)));
+			sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), RVec3(to_vec(*point)));
 		} else {
 			sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse));
 		}
 	}
 }
 
-BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, const float impulse[3])
+BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse)
 {
 	sim_body* b = sim ? find(sim, body) : nullptr;
 	if (b && b->motion == BP_DYNAMIC) {
@@ -920,9 +911,9 @@ static uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uin
 }
 } // namespace blitzphysics::simulation
 
-BP_API int bp_sim_ray_cast(const bp_sim* sim, const float origin[3], const float direction[3], uint64_t mask, uint32_t flags, bp_query_hit* hit)
+BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit)
 {
-	if (!sim || !origin || !direction || !hit) {
+	if (!sim || !hit) {
 		return 0;
 	}
 	Vec3 dir = to_vec(direction);
@@ -943,17 +934,15 @@ BP_API int bp_sim_ray_cast(const bp_sim* sim, const float origin[3], const float
 	RVec3       point = ray.GetPointOnRay(result.mFraction);
 	Vec3        normal = body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point);
 	fill_hit(sim, body, hit);
-	for (int i = 0; i < 3; i++) {
-		hit->point[i]  = point[i];
-		hit->normal[i] = normal[i];
-	}
+	hit->point    = from_vec(Vec3(point));
+	hit->normal   = from_vec(normal);
 	hit->distance = result.mFraction * dir.Length();
 	return 1;
 }
 
-BP_API int bp_sim_point_inside(const bp_sim* sim, const float point[3], uint64_t mask, uint32_t flags, bp_query_hit* hit)
+BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit)
 {
-	if (!sim || !point || !hit) {
+	if (!sim || !hit) {
 		return 0;
 	}
 	AllHitCollisionCollector<CollidePointCollector> collector;
@@ -971,23 +960,16 @@ BP_API int bp_sim_point_inside(const bp_sim* sim, const float point[3], uint64_t
 		return 0;
 	}
 	fill_hit(sim, lock.GetBody(), hit);
-	for (int i = 0; i < 3; i++) {
-		hit->point[i]  = point[i];
-		hit->normal[i] = 0.0f;
-	}
+	hit->point    = point;
+	hit->normal   = {};
 	hit->distance = 0.0f;
 	return 1;
 }
 
-BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, const float size[3], const float origin[3], const float* rotation, const float direction[3], uint64_t mask, uint32_t flags, bp_query_hit* hit)
+BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit)
 {
-	if (!sim || !size || !origin || !direction || !hit) {
+	if (!sim || !hit || !finite(size) || !finite(origin) || !finite(direction)) {
 		return 0;
-	}
-	for (int i = 0; i < 3; i++) {
-		if (!finite(size[i]) || !finite(origin[i]) || !finite(direction[i])) {
-			return 0;
-		}
 	}
 	Vec3 dir = to_vec(direction);
 	if (!(dir.LengthSq() > 0.0f)) {
@@ -996,29 +978,29 @@ BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, const float
 	Ref<Shape> shape;
 	switch (shape_kind) {
 	case BP_SHAPE_SPHERE:
-		if (!(size[0] > 0.0f)) {
+		if (!(size.x > 0.0f)) {
 			return 0;
 		}
-		shape = new SphereShape(size[0]);
+		shape = new SphereShape(size.x);
 		break;
 	case BP_SHAPE_BOX: {
-		if (!(size[0] > 0.0f) || !(size[1] > 0.0f) || !(size[2] > 0.0f)) {
+		if (!(size.x > 0.0f) || !(size.y > 0.0f) || !(size.z > 0.0f)) {
 			return 0;
 		}
-		float min_half = std::min(size[0], std::min(size[1], size[2]));
+		float min_half = std::min(size.x, std::min(size.y, size.z));
 		shape          = new BoxShape(to_vec(size), std::min(cDefaultConvexRadius, min_half * 0.5f));
 		break;
 	}
 	case BP_SHAPE_CAPSULE:
-		if (!(size[0] > 0.0f) || !(size[1] > 0.0f)) {
+		if (!(size.x > 0.0f) || !(size.y > 0.0f)) {
 			return 0;
 		}
-		shape = new CapsuleShape(size[1], size[0]);
+		shape = new CapsuleShape(size.y, size.x);
 		break;
 	default:
 		return 0;
 	}
-	RShapeCast                                    cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(rotation) : Quat::sIdentity(), RVec3(to_vec(origin))), dir);
+	RShapeCast                                    cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(*rotation) : Quat::sIdentity(), RVec3(to_vec(origin))), dir);
 	ShapeCastSettings                             settings;
 	settings.mReturnDeepestPoint = false;
 	ClosestHitCollisionCollector<CastShapeCollector> collector;
@@ -1035,10 +1017,8 @@ BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, const float
 	fill_hit(sim, lock.GetBody(), hit);
 	Vec3 normal = -result.mPenetrationAxis;
 	normal      = normal.LengthSq() > 0.0f ? normal.Normalized() : Vec3::sZero();
-	for (int i = 0; i < 3; i++) {
-		hit->point[i]  = result.mContactPointOn2[i];
-		hit->normal[i] = normal[i];
-	}
+	hit->point    = from_vec(Vec3(result.mContactPointOn2));
+	hit->normal   = from_vec(normal);
 	hit->distance = result.mFraction * dir.Length();
 	return 1;
 }
@@ -1056,23 +1036,23 @@ static uint32_t overlap(const bp_sim* sim, const Shape* shape, const Vec3& cente
 	return finish_list(sim, found, out, capacity);
 }
 
-BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, const float center[3], float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
+BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, bp_vector3 center, float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
 {
-	if (!sim || !center || !(radius > 0.0f) || !finite(radius)) {
+	if (!sim || !(radius > 0.0f) || !finite(radius)) {
 		return 0;
 	}
 	Ref<Shape> shape = new SphereShape(radius);
 	return overlap(sim, shape, to_vec(center), Quat::sIdentity(), mask, flags, out, capacity);
 }
 
-BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, const float center[3], const float half_extents[3], const float* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
+BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, bp_vector3 center, bp_vector3 half_extents, const bp_quaternion* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
 {
-	if (!sim || !center || !half_extents || !(half_extents[0] > 0.0f) || !(half_extents[1] > 0.0f) || !(half_extents[2] > 0.0f)) {
+	if (!sim || !(half_extents.x > 0.0f) || !(half_extents.y > 0.0f) || !(half_extents.z > 0.0f)) {
 		return 0;
 	}
-	float min_half = std::min(half_extents[0], std::min(half_extents[1], half_extents[2]));
+	float min_half = std::min(half_extents.x, std::min(half_extents.y, half_extents.z));
 	Ref<Shape> shape = new BoxShape(to_vec(half_extents), std::min(cDefaultConvexRadius, min_half * 0.5f));
-	return overlap(sim, shape, to_vec(center), rotation ? to_quat(rotation) : Quat::sIdentity(), mask, flags, out, capacity);
+	return overlap(sim, shape, to_vec(center), rotation ? to_quat(*rotation) : Quat::sIdentity(), mask, flags, out, capacity);
 }
 
 namespace blitzphysics::simulation {
@@ -1095,10 +1075,8 @@ BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_d
 	if ((!ba || ba->motion != BP_DYNAMIC) && (!bb || bb->motion != BP_DYNAMIC)) {
 		return 0; // Nothing would move.
 	}
-	for (int i = 0; i < 3; i++) {
-		if (!finite(d->point[i]) || !finite(d->point2[i]) || !finite(d->axis[i])) {
-			return 0;
-		}
+	if (!finite(d->point) || !finite(d->point2) || !finite(d->axis)) {
+		return 0;
 	}
 	Vec3 axis = to_vec(d->axis);
 	bool needs_axis = d->kind == BP_CONSTRAINT_HINGE || d->kind == BP_CONSTRAINT_SLIDER || d->kind == BP_CONSTRAINT_CONE;

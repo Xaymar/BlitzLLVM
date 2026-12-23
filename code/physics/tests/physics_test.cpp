@@ -23,16 +23,16 @@ static int failures = 0;
 
 static bool near(float a, float b, float epsilon = 1e-3f) { return std::fabs(a - b) <= epsilon; }
 
-static const float zero[3]  = { 0, 0, 0 };
-static const float turn0[4] = { 0, 0, 0, 1 };
-static const float one[3]   = { 1, 1, 1 };
+static const bp_vector3 zero  = { 0, 0, 0 };
+static const bp_quaternion turn0 = { 0, 0, 0, 1 };
+static const bp_vector3 one   = { 1, 1, 1 };
 
 // A floor of two triangles at y = 0, 20 by 20 around the origin. Triangle 0 is the one with x + z < 0 side... which is which is
 // found out by the test, not assumed.
 static bp_mesh* make_floor(float y)
 {
-	const float    positions[] = { -10, y, -10, 10, y, -10, 10, y, 10, -10, y, 10 };
-	const uint32_t indices[]   = { 0, 2, 1, 0, 3, 2 };
+	const bp_vector3 positions[] = { { -10, y, -10 }, { 10, y, -10 }, { 10, y, 10 }, { -10, y, 10 } };
+	const uint32_t   indices[]   = { 0, 2, 1, 0, 3, 2 };
 	return bp_mesh_create(positions, 4, indices, 2);
 }
 
@@ -49,8 +49,8 @@ static void test_line()
 	bp_cast_closest(world, &cast, &hit);
 	CHECK(hit.hit == 1);
 	CHECK(near(hit.fraction, 0.5f));
-	CHECK(near(hit.point[0], 2) && near(hit.point[1], 0) && near(hit.point[2], 3));
-	CHECK(near(std::fabs(hit.normal[1]), 1));
+	CHECK(near(hit.point.x, 2) && near(hit.point.y, 0) && near(hit.point.z, 3));
+	CHECK(near(std::fabs(hit.normal.y), 1));
 	CHECK(hit.user == 77);
 	CHECK(hit.body == body);
 	CHECK(hit.triangle < 2);
@@ -115,7 +115,7 @@ static void test_moving_mesh()
 	bp_hit  hit;
 	bp_cast_closest(world, &ray, &hit);
 	CHECK(hit.hit == 1);
-	float moved[3] = { 0, 2, 0 };
+	bp_vector3 moved = { 0, 2, 0 };
 	bp_body_set_transform(world, body, moved, turn0, one);
 	bp_cast_closest(world, &ray, &hit);
 	CHECK(hit.hit == 1);
@@ -127,13 +127,11 @@ static void test_moving_mesh()
 static void test_mesh_query()
 {
 	// A flat grid of 20 by 20 cells at y = 0, two triangles each, from -10 to 10.
-	std::vector<float>    positions;
-	std::vector<uint32_t> indices;
+	std::vector<bp_vector3> positions;
+	std::vector<uint32_t>   indices;
 	for (int z = 0; z <= 20; z++) {
 		for (int x = 0; x <= 20; x++) {
-			positions.push_back(float(x) - 10);
-			positions.push_back(0);
-			positions.push_back(float(z) - 10);
+			positions.push_back({ float(x) - 10, 0, float(z) - 10 });
 		}
 	}
 	for (int z = 0; z < 20; z++) {
@@ -142,10 +140,10 @@ static void test_mesh_query()
 			indices.insert(indices.end(), { i, i + 21, i + 1, i + 1, i + 21, i + 22 });
 		}
 	}
-	bp_mesh* grid = bp_mesh_create(positions.data(), uint32_t(positions.size() / 3), indices.data(), uint32_t(indices.size() / 3));
+	bp_mesh* grid = bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 	CHECK(grid != nullptr);
 	uint32_t found[1024];
-	float    lo[3] = { 1.2f, -0.1f, 2.2f }, hi[3] = { 2.8f, 0.1f, 3.8f };
+	bp_vector3 lo = { 1.2f, -0.1f, 2.2f }, hi = { 2.8f, 0.1f, 3.8f };
 	uint32_t count = bp_mesh_query_box(grid, lo, hi, found, 1024);
 	// The cells x 11 to 12 and z 12 to 13 are touched: at most 3 by 3 cells.
 	CHECK(count >= 8);
@@ -153,7 +151,7 @@ static void test_mesh_query()
 	for (uint32_t i = 1; i < count; i++) {
 		CHECK(found[i - 1] < found[i]);
 	}
-	float above_lo[3] = { 1.2f, 5.0f, 2.2f }, above_hi[3] = { 2.8f, 6.0f, 3.8f };
+	bp_vector3 above_lo = { 1.2f, 5.0f, 2.2f }, above_hi = { 2.8f, 6.0f, 3.8f };
 	CHECK(bp_mesh_query_box(grid, above_lo, above_hi, found, 1024) == 0);
 	// A buffer that is too small still says how many there are.
 	uint32_t one[1];
@@ -174,8 +172,8 @@ static void test_ellipsoid()
 	bp_cast_closest(world, &sphere, &hit);
 	CHECK(hit.hit == 1);
 	CHECK(near(hit.fraction, 0.45f, 2e-3f));
-	CHECK(near(hit.point[1], 0, 2e-3f));
-	CHECK(hit.normal[1] > 0.99f);
+	CHECK(near(hit.point.y, 0, 2e-3f));
+	CHECK(hit.normal.y > 0.99f);
 
 	// The same with a taller ellipsoid touches earlier, a flat one later.
 	bp_cast tall = { { 2, 5, 3 }, { 0, -10, 0 }, { 0.5f, 2.0f, 0.5f } };
@@ -192,8 +190,8 @@ static void test_ellipsoid()
 static void test_bodies()
 {
 	bp_world* world = bp_world_create(1);
-	const float half[3] = { 1, 1, 1 };
-	const float at[3]   = { 0, 0, 5 };
+	const bp_vector3 half = { 1, 1, 1 };
+	const bp_vector3 at   = { 0, 0, 5 };
 	bp_body     box     = bp_body_add_box(world, half, at, turn0, one, 5, 1);
 	CHECK(box != 0);
 	bp_hit  hit;
@@ -202,18 +200,18 @@ static void test_bodies()
 	CHECK(hit.hit == 1 && near(hit.fraction, 0.4f) && hit.user == 5 && hit.triangle == 0);
 
 	// Moved, scaled.
-	const float moved[3] = { 0, 0, 8 };
+	const bp_vector3 moved = { 0, 0, 8 };
 	bp_body_set_transform(world, box, moved, turn0, one);
 	bp_cast_closest(world, &line, &hit);
 	CHECK(hit.hit == 1 && near(hit.fraction, 0.7f));
-	const float twice[3] = { 2, 2, 2 };
+	const bp_vector3 twice = { 2, 2, 2 };
 	bp_body_set_transform(world, box, moved, turn0, twice);
 	bp_cast_closest(world, &line, &hit);
 	CHECK(hit.hit == 1 && near(hit.fraction, 0.6f));
 
 	// An ellipsoid is hit where its surface is.
-	const float radii[3] = { 1, 1, 3 };
-	const float far_at[3] = { 0, 0, 30 };
+	const bp_vector3 radii = { 1, 1, 3 };
+	const bp_vector3 far_at = { 0, 0, 30 };
 	bp_body     ball      = bp_body_add_ellipsoid(world, radii, far_at, turn0, one, 6, 0);
 	CHECK(ball != 0);
 	bp_cast far_line = { { 0, 0, 20 }, { 0, 0, 20 }, { 0, 0, 0 } };
@@ -222,8 +220,8 @@ static void test_bodies()
 
 	// Nothing that is not valid becomes a body.
 	CHECK(bp_mesh_create(nullptr, 0, nullptr, 0) == nullptr);
-	const float    positions[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
-	const uint32_t bad[]       = { 0, 1, 5 };
+	const bp_vector3 positions[] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 } };
+	const uint32_t   bad[]       = { 0, 1, 5 };
 	CHECK(bp_mesh_create(positions, 3, bad, 1) == nullptr);
 	CHECK(bp_body_add_mesh(world, nullptr, zero, turn0, one, 0, 0) == 0);
 	bp_world_destroy(world);
@@ -233,13 +231,11 @@ static void test_bodies()
 static void test_batch()
 {
 	const int      n = 40;
-	std::vector<float>    positions;
-	std::vector<uint32_t> indices;
+	std::vector<bp_vector3> positions;
+	std::vector<uint32_t>   indices;
 	for (int z = 0; z <= n; z++) {
 		for (int x = 0; x <= n; x++) {
-			positions.push_back(float(x));
-			positions.push_back(0.4f * std::sin(x * 0.7f) * std::cos(z * 0.5f));
-			positions.push_back(float(z));
+			positions.push_back({ float(x), 0.4f * std::sin(x * 0.7f) * std::cos(z * 0.5f), float(z) });
 		}
 	}
 	for (int z = 0; z < n; z++) {
@@ -248,7 +244,7 @@ static void test_batch()
 			indices.insert(indices.end(), { a, c, b, b, c, d });
 		}
 	}
-	bp_mesh* mesh = bp_mesh_create(positions.data(), uint32_t(positions.size() / 3), indices.data(), uint32_t(indices.size() / 3));
+	bp_mesh* mesh = bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 	CHECK(mesh != nullptr);
 	bp_world* world = bp_world_create(4);
 	bp_body   body  = bp_body_add_mesh(world, mesh, zero, turn0, one, 9, 0);
@@ -263,9 +259,9 @@ static void test_batch()
 	for (int i = 0; i < 3000; i++) {
 		bp_cast cast = { { random() * n, 3.0f, random() * n }, { 0, -5.0f, 0 }, { 0, 0, 0 } };
 		if (i % 2) {
-			cast.radii[0] = 0.5f;
-			cast.radii[1] = 0.8f;
-			cast.radii[2] = 0.5f;
+			cast.radii.x = 0.5f;
+			cast.radii.y = 0.8f;
+			cast.radii.z = 0.5f;
 		}
 		casts.push_back(cast);
 	}

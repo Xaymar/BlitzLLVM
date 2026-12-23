@@ -76,7 +76,7 @@ struct body_entry {
 };
 
 // Scale of 0 would make a shape that Jolt refuses.
-static Vec3 clean_scale(const float* s)
+static Vec3 clean_scale(bp_vector3 s)
 {
 	Vec3 v = to_vec(s);
 	for (int i = 0; i < 3; i++) {
@@ -119,7 +119,7 @@ static RefConst<Shape> make_shape(const body_entry& entry)
 	return nullptr;
 }
 
-static bp_body add(bp_world* world, body_entry entry, const float* position, const float* rotation, int moves)
+static bp_body add(bp_world* world, body_entry entry, bp_vector3 position, bp_quaternion rotation, int moves)
 {
 	RefConst<Shape> shape = make_shape(entry);
 	if (!shape) {
@@ -151,7 +151,7 @@ static bp_body add(bp_world* world, body_entry entry, const float* position, con
 }
 
 struct cast_scratch {
-	float        radii[3] = { -1, -1, -1 };
+	bp_vector3   radii = { -1, -1, -1 };
 	RefConst<Shape> shape;
 };
 
@@ -197,7 +197,7 @@ static void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scr
 	*hit = bp_hit{};
 	const NarrowPhaseQuery& query = world->system.GetNarrowPhaseQuery();
 	Vec3                    origin = to_vec(cast->origin), displacement = to_vec(cast->displacement);
-	bool                    is_ray = (cast->radii[0] == 0.0f) && (cast->radii[1] == 0.0f) && (cast->radii[2] == 0.0f);
+	bool                    is_ray = (cast->radii.x == 0.0f) && (cast->radii.y == 0.0f) && (cast->radii.z == 0.0f);
 	BodyID                  body_id;
 	SubShapeID              sub_shape;
 	Vec3                    normal = Vec3::sAxisY(), point = origin;
@@ -221,17 +221,15 @@ static void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scr
 			normal = lock.GetBody().GetWorldSpaceSurfaceNormal(sub_shape, RVec3(point));
 		}
 	} else {
-		if (scratch.radii[0] != cast->radii[0] || scratch.radii[1] != cast->radii[1] || scratch.radii[2] != cast->radii[2]) {
-			Vec3 radii = Vec3::sMax(Vec3(std::abs(cast->radii[0]), std::abs(cast->radii[1]), std::abs(cast->radii[2])), Vec3::sReplicate(1e-6f));
+		if (scratch.radii.x != cast->radii.x || scratch.radii.y != cast->radii.y || scratch.radii.z != cast->radii.z) {
+			Vec3 radii = Vec3::sMax(to_vec(cast->radii).Abs(), Vec3::sReplicate(1e-6f));
 			// A sphere has a shape of its own in Jolt, which is exact and does not need to iterate to the surface like the support function of an ellipsoid.
 			if ((radii.GetX() == radii.GetY()) && (radii.GetX() == radii.GetZ())) {
 				scratch.shape = new SphereShape(radii.GetX());
 			} else {
 				scratch.shape = new ellipsoid_shape(radii);
 			}
-			scratch.radii[0] = cast->radii[0];
-			scratch.radii[1] = cast->radii[1];
-			scratch.radii[2] = cast->radii[2];
+			scratch.radii = cast->radii;
 		}
 		ShapeCastSettings settings;
 		settings.mBackFaceModeTriangles = cast->front_faces_only ? EBackFaceMode::IgnoreBackFaces : EBackFaceMode::CollideWithBackFaces;
@@ -254,8 +252,8 @@ static void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scr
 	hit->hit      = 1;
 	hit->body     = body_id.GetIndexAndSequenceNumber();
 	hit->fraction = fraction;
-	point.StoreFloat3(reinterpret_cast<Float3*>(hit->point));
-	normal.StoreFloat3(reinterpret_cast<Float3*>(hit->normal));
+	hit->point    = from_vec(point);
+	hit->normal   = from_vec(normal);
 	BodyLockRead lock(world->system.GetBodyLockInterfaceNoLock(), body_id);
 	if (lock.Succeeded()) {
 		const Body& body = lock.GetBody();
@@ -302,7 +300,7 @@ void bp_world_destroy(bp_world* world)
 	jolt_release();
 }
 
-bp_mesh* bp_mesh_create(const float* positions, uint32_t vertex_count, const uint32_t* indices, uint32_t triangle_count)
+bp_mesh* bp_mesh_create(const bp_vector3* positions, uint32_t vertex_count, const uint32_t* indices, uint32_t triangle_count)
 {
 	if (!positions || !indices || !triangle_count || !vertex_count) {
 		return nullptr;
@@ -316,7 +314,7 @@ bp_mesh* bp_mesh_create(const float* positions, uint32_t vertex_count, const uin
 	VertexList vertices;
 	vertices.reserve(vertex_count);
 	for (uint32_t i = 0; i < vertex_count; i++) {
-		vertices.push_back(Float3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]));
+		vertices.push_back(Float3(positions[i].x, positions[i].y, positions[i].z));
 	}
 	IndexedTriangleList triangles;
 	triangles.reserve(triangle_count);
@@ -359,9 +357,9 @@ private:
 };
 } // namespace blitzphysics::library
 
-uint32_t bp_mesh_query_box(bp_mesh* mesh, const float lo[3], const float hi[3], uint32_t* out, uint32_t capacity)
+uint32_t bp_mesh_query_box(bp_mesh* mesh, bp_vector3 lo, bp_vector3 hi, uint32_t* out, uint32_t capacity)
 {
-	if (!mesh || !lo || !hi || (mesh->shape->GetSubType() != EShapeSubType::Mesh)) {
+	if (!mesh || (mesh->shape->GetSubType() != EShapeSubType::Mesh)) {
 		return 0;
 	}
 	Vec3 low = to_vec(lo), high = to_vec(hi);
@@ -382,7 +380,7 @@ uint32_t bp_mesh_query_box(bp_mesh* mesh, const float lo[3], const float hi[3], 
 	return count;
 }
 
-bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, const float position[3], const float rotation[4], const float scale[3], uint64_t user, int moves)
+bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves)
 {
 	if (!world || !mesh) {
 		return 0;
@@ -395,27 +393,27 @@ bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, const float position[3]
 	return add(world, entry, position, rotation, moves);
 }
 
-bp_body bp_body_add_box(bp_world* world, const float half_extents[3], const float position[3], const float rotation[4], const float scale[3], uint64_t user, int moves)
+bp_body bp_body_add_box(bp_world* world, bp_vector3 half_extents, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves)
 {
 	if (!world) {
 		return 0;
 	}
 	body_entry entry;
 	entry.type  = kind::box;
-	entry.size  = Vec3(std::abs(half_extents[0]), std::abs(half_extents[1]), std::abs(half_extents[2]));
+	entry.size  = to_vec(half_extents).Abs();
 	entry.scale = clean_scale(scale);
 	entry.user  = user;
 	return add(world, entry, position, rotation, moves);
 }
 
-bp_body bp_body_add_ellipsoid(bp_world* world, const float radii[3], const float position[3], const float rotation[4], const float scale[3], uint64_t user, int moves)
+bp_body bp_body_add_ellipsoid(bp_world* world, bp_vector3 radii, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves)
 {
 	if (!world) {
 		return 0;
 	}
 	body_entry entry;
 	entry.type  = kind::ellipsoid;
-	entry.size  = Vec3(std::abs(radii[0]), std::abs(radii[1]), std::abs(radii[2]));
+	entry.size  = to_vec(radii).Abs();
 	entry.scale = clean_scale(scale);
 	entry.user  = user;
 	return add(world, entry, position, rotation, moves);
@@ -438,7 +436,7 @@ void bp_body_remove(bp_world* world, bp_body body)
 	world->dirty = true;
 }
 
-void bp_body_set_transform(bp_world* world, bp_body body, const float position[3], const float rotation[4], const float scale[3])
+void bp_body_set_transform(bp_world* world, bp_body body, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale)
 {
 	if (!world) {
 		return;

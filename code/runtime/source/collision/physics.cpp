@@ -136,10 +136,10 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 	if (found.size() < 4096) {
 		found.resize(4096);
 	}
-	uint32_t count = lib->mesh_query_box(c->mesh, lo.data(), hi.data(), found.data(), uint32_t(found.size()));
+	uint32_t count = lib->mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
 	if (count > found.size()) {
 		found.resize(count);
-		count = lib->mesh_query_box(c->mesh, lo.data(), hi.data(), found.data(), uint32_t(found.size()));
+		count = lib->mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
 	}
 	out.clear();
 	uint32_t surface = 0;
