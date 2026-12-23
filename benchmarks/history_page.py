@@ -332,7 +332,9 @@ def render_tags(results_dir, out):
     if not parts:
         text += render_tables(revs, results, "##")
     else:
-        text += ["## %s" % machine.get("title", "BlitzLLVM on the %s" % machine.get("gpu", "GPU")), ""] + render_tables(revs, results, "###")
+        # Without a title of its own the section names the hardware, CPU and GPU, without the details in brackets.
+        hardware = " with the ".join(re.sub(r"\s*\(.*\)\s*$", "", machine[k]) for k in ("cpu", "gpu") if machine.get(k))
+        text += ["## %s" % machine.get("title", "BlitzLLVM on the %s" % (hardware or "GPU")), ""] + render_tables(revs, results, "###")
         for p, pm, prevs, presults, pmissing, _ in parts:
             text += ["## %s" % p["title"], ""]
             if pm.get("note"):
