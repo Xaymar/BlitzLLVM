@@ -457,7 +457,7 @@ blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const* n
 	}
 	auto result  = call_runtime(node->after ? "bb_object_next" : "bb_object_prev", type::STRUCT, { object });
 	result.sname = object.sname;
-	if (!object.sname.empty()) {
+	if (!debug && !object.sname.empty()) {
 		// A While loop that walks the list with After (or Before) goes on to the neighbour of this object next: ask for it now.
 		// Null has no neighbour, and then the end of the list stands in for it (first and last are where next and previous are).
 		auto& info = need_type(object.sname, node->where);
@@ -569,7 +569,7 @@ void blitz::compiler::gen_for_each(ast::for_statement const* node)
 	// The next object can come into the cache while the body works on this one (Delete leaves the next pointer of an object as it
 	// is). That only pays when the body takes a while, which here means it calls something: a body of a few loads and sums waits for
 	// each object anyway, and with a list that is in the cache the prefetch costs about half a nanosecond per object.
-	if (each_body_calls(_body.text, top)) {
+	if (!debug && each_body_calls(_body.text, top)) {
 		auto        ahead = tmp();
 		std::string text  = "  " + ahead + " = load ptr, ptr " + current + "\n";
 		for (auto const& line : prefetch_object(ahead, info)) {
