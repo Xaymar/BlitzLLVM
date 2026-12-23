@@ -24,7 +24,13 @@ include("${CMAKE_CURRENT_LIST_DIR}/dependencies.cmake")
 add_library(blitzrt_objects OBJECT)
 add_library(blitzrt STATIC)
 add_library(blitzrt_test STATIC)
-set(BLITZRT_TARGETS blitzrt_objects blitzrt blitzrt_test)
+# Compatibility mode (--compatibility) is decided when the runtime is compiled: BLITZLLVM_COMPATIBILITY, see core/compatibility.h. The
+# sources that differ in it are compiled a second time with the define into blitzrt_compatibility, which blitzcc links ahead of blitzrt for
+# such a program: the linker takes their code from there, and everything else from blitzrt. blitzrt_compatibility_test is the same for
+# blitzrt_test. A source that uses BB_COMPATIBILITY or BLITZLLVM_COMPATIBILITY has to be listed here (tools/check_environment.py checks it).
+add_library(blitzrt_compatibility STATIC)
+add_library(blitzrt_compatibility_test STATIC)
+set(BLITZRT_TARGETS blitzrt_objects blitzrt blitzrt_test blitzrt_compatibility blitzrt_compatibility_test)
 foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	init_project(${_TARGET})
 endforeach()
@@ -56,6 +62,26 @@ foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_TEST_HOOK_SOURCES} $<TARGET_OBJECTS:blitzrt_objects>)
 endforeach()
 target_compile_definitions(blitzrt_test PRIVATE BB_TEST_HOOKS)
+set(BLITZRT_COMPATIBILITY_SOURCES
+	"source/audio/sound.c"
+	"source/core/runtime_system.c"
+	"source/core/strings.c"
+	"source/files/files.c"
+	"source/graphics/resources.cpp"
+	"source/gui/input.cpp"
+	"source/input/keyboard_mouse.cpp"
+	"source/scene/entities.cpp"
+	"source/scene/meshes.cpp"
+	"source/scene/render/draw.cpp"
+	"source/scene/render/lights.cpp"
+	"source/scene/render/render_world.cpp"
+	"source/text/cp1252.c"
+)
+foreach(_TARGET IN ITEMS blitzrt_compatibility blitzrt_compatibility_test)
+	target_sources(${_TARGET} PRIVATE ${BLITZRT_COMPATIBILITY_SOURCES})
+	target_compile_definitions(${_TARGET} PRIVATE BLITZLLVM_COMPATIBILITY)
+endforeach()
+target_compile_definitions(blitzrt_compatibility_test PRIVATE BB_TEST_HOOKS)
 
 # The settings of the runtime go to all of its targets, so that the sources of both libraries are compiled the same way.
 function(blitzrt_compile_definitions)
@@ -87,6 +113,7 @@ option(BLITZ_REPLACE_MALLOC "Replace malloc and free of programs with the runtim
 option(BLITZ_CUSTOM_ALLOCATOR "Use the runtime's own allocator at all (OFF is for comparing it with the system's)" ON)
 
 target_sources(blitzrt_objects PRIVATE
+	"source/core/compatibility.h"
 	"source/core/memory.h"
 	"source/core/environment.h"
 	"source/core/runtime.c"
