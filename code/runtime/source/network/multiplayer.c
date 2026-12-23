@@ -103,12 +103,12 @@ static int32_t       bb_net_server = 0;
 static char*         bb_net_game   = NULL;
 static bb_connection bb_net_connections[MAX_CONNECTIONS];
 static bb_player*    bb_net_players      = NULL;
-static int           bb_net_player_count = 0;
+static uint32_t      bb_net_player_count = 0;
 static int32_t       bb_net_next_id      = 1;
 static int32_t*      bb_net_new          = NULL; // Players that appeared, which RecvNetMsg tells about.
-static int           bb_net_new_count    = 0;
+static uint32_t      bb_net_new_count    = 0;
 static bb_message*   bb_net_inbox        = NULL;
-static int           bb_net_inbox_count  = 0;
+static uint32_t      bb_net_inbox_count  = 0;
 static int           bb_net_lost         = 0;
 static int32_t       bb_net_created      = -1; // The reply to CreateNetPlayer.
 static int32_t       bb_net_refused      = 0;
@@ -137,7 +137,7 @@ static void bb_net_check(void)
 
 static bb_player* bb_net_find(int32_t id)
 {
-	for (int i = 0; i < bb_net_player_count; i++) {
+	for (uint32_t i = 0; i < bb_net_player_count; i++) {
 		if (bb_net_players[i].id == id) {
 			return &bb_net_players[i];
 		}
@@ -163,7 +163,7 @@ static bb_player* bb_net_add_player(int32_t id, const char* name, size_t length,
 
 static void bb_net_remove_player(int32_t id)
 {
-	for (int i = 0; i < bb_net_player_count; i++) {
+	for (uint32_t i = 0; i < bb_net_player_count; i++) {
 		if (bb_net_players[i].id == id) {
 			bb_free(bb_net_players[i].name);
 			bb_net_players[i] = bb_net_players[--bb_net_player_count];
@@ -171,7 +171,7 @@ static void bb_net_remove_player(int32_t id)
 		}
 	}
 	// A player that nobody was told about has no news to tell.
-	for (int i = 0; i < bb_net_new_count; i++) {
+	for (uint32_t i = 0; i < bb_net_new_count; i++) {
 		if (bb_net_new[i] == id) {
 			bb_net_new[i] = bb_net_new[--bb_net_new_count];
 			break;
@@ -315,7 +315,7 @@ static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* paylo
 		if ((kind == FRAME_HELLO) && bb_net_game && (length == strlen(bb_net_game)) && !memcmp(payload, bb_net_game, length)) {
 			peer->greeted = 1;
 			bb_net_send(connection, FRAME_WELCOME, NULL, 0);
-			for (int i = 0; i < bb_net_player_count; i++) {
+			for (uint32_t i = 0; i < bb_net_player_count; i++) {
 				bb_net_send_player(connection, &bb_net_players[i]);
 			}
 		} else {
@@ -327,7 +327,7 @@ static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* paylo
 	switch (kind) {
 	case FRAME_CREATE: {
 		int owned = 0;
-		for (int i = 0; i < bb_net_player_count; i++) {
+		for (uint32_t i = 0; i < bb_net_player_count; i++) {
 			owned += (bb_net_players[i].connection == connection) ? 1 : 0;
 		}
 		if ((owned >= MAX_PLAYERS_PER_CONNECTION) || (length > MAX_PLAYER_NAME)) {
@@ -532,7 +532,7 @@ static void bb_net_poll(void)
 		if (!bb_net_read(i)) {
 			if (bb_net_host) {
 				// Its players are gone with it.
-				for (int index = bb_net_player_count - 1; index >= 0; index--) {
+				for (uint32_t index = bb_net_player_count; index-- > 0;) {
 					if (bb_net_players[index].connection == i) {
 						bb_net_gone(bb_net_players[index].id, i);
 					}
@@ -555,10 +555,10 @@ static void bb_net_reset(void)
 	if (bb_net_server) {
 		bb_close_tcp_server(bb_net_server);
 	}
-	for (int i = 0; i < bb_net_player_count; i++) {
+	for (uint32_t i = 0; i < bb_net_player_count; i++) {
 		bb_free(bb_net_players[i].name);
 	}
-	for (int i = 0; i < bb_net_inbox_count; i++) {
+	for (uint32_t i = 0; i < bb_net_inbox_count; i++) {
 		bb_free(bb_net_inbox[i].data);
 	}
 	bb_free(bb_net_players);

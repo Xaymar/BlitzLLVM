@@ -55,6 +55,16 @@ extern const char* bb_str_from_i64(int64_t value);
 
 #define BB_MAX_HOST_IPS 64
 
+// The length that send, recv and sendto take, and the buffer size that getnameinfo takes: int and DWORD on Windows, size_t and
+// socklen_t elsewhere.
+#if defined(_WIN32)
+typedef int   bb_io_length;
+typedef DWORD bb_name_length;
+#else
+typedef size_t    bb_io_length;
+typedef socklen_t bb_name_length;
+#endif
+
 // Writing to a connection that the other side closed is a short write and not the end of the program, which is what the signal that
 // Linux sends for it would be. macOS has a socket option for it instead, see bb_tcp_add.
 #if defined(MSG_NOSIGNAL)
@@ -69,10 +79,10 @@ typedef struct bb_network_state {
 	int32_t accept_timeout;
 	int32_t udp_timeout; // How long RecvUDPMsg waits for a message.
 	int32_t host_ips[BB_MAX_HOST_IPS];
-	int32_t host_ip_count;
+	uint32_t host_ip_count;
 	int     host_looked_up; // Whether CountHostIPs was called, so that HostIP does not guess.
 	char    host_addrs[BB_MAX_HOST_IPS][64]; // What CountHostAddresses found, as text.
-	int32_t host_addr_count;
+	uint32_t host_addr_count;
 	int     host_addr_looked_up;
 } bb_network_state;
 
@@ -199,13 +209,13 @@ static void bb_sockaddr_text(const struct sockaddr* address, char* out, size_t s
 		memset(&v4, 0, sizeof(v4));
 		v4.sin_family = AF_INET;
 		v4.sin_addr   = bb_int_to_ip(bb_sockaddr_ip(address));
-		getnameinfo((struct sockaddr*)&v4, sizeof(v4), out, (socklen_t)size, NULL, 0, NI_NUMERICHOST);
+		getnameinfo((struct sockaddr*)&v4, sizeof(v4), out, (bb_name_length)size, NULL, 0, NI_NUMERICHOST);
 		return;
 	}
 	if (address->sa_family != AF_INET && address->sa_family != AF_INET6) {
 		return;
 	}
-	getnameinfo(address, address->sa_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6), out, (socklen_t)size, NULL, 0, NI_NUMERICHOST);
+	getnameinfo(address, address->sa_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6), out, (bb_name_length)size, NULL, 0, NI_NUMERICHOST);
 }
 
 // Makes a socket for the kind of connection, for both IPv4 and IPv6 if the system can. *dual says whether it can.
@@ -311,7 +321,7 @@ static size_t bb_tcp_read(bb_stream* stream, void* data, size_t size)
 		if (!bb_available(tcp->sock) && !bb_wait_readable(tcp->sock, bb_net.read_timeout)) {
 			break;
 		}
-		int received = recv(tcp->sock, dest + got, (int)(size - got), 0);
+		int received = recv(tcp->sock, dest + got, (bb_io_length)(size - got), 0);
 		if (received <= 0) {
 			break;
 		}
@@ -326,7 +336,7 @@ static size_t bb_tcp_write(bb_stream* stream, const void* data, size_t size)
 	size_t      sent = 0;
 	const char* src  = (const char*)data;
 	while (sent < size) {
-		int sent_now = send(tcp->sock, src + sent, (int)(size - sent), BB_SEND_FLAGS);
+		int sent_now = send(tcp->sock, src + sent, (bb_io_length)(size - sent), BB_SEND_FLAGS);
 		if (sent_now <= 0) {
 			break;
 		}
@@ -540,9 +550,9 @@ int32_t bb_accept_tcp_stream(int32_t server)
 	return bb_tcp_add(client, (struct sockaddr*)&remote.storage, bb_sockaddr_port((struct sockaddr*)&remote.storage), 0, tcp->dual);
 }
 
-static void bb_host_ip_add(int32_t* list, int32_t* count, int32_t ip)
+static void bb_host_ip_add(int32_t* list, uint32_t* count, int32_t ip)
 {
-	for (int32_t i = 0; i < *count; i++) {
+	for (uint32_t i = 0; i < *count; i++) {
 		if (list[i] == ip) {
 			return;
 		}
@@ -553,9 +563,9 @@ static void bb_host_ip_add(int32_t* list, int32_t* count, int32_t ip)
 }
 
 // The IPv4 addresses of this computer, with the ones that other computers can reach first and 127.0.0.1 last.
-static int32_t bb_local_ips(int32_t* list)
+static uint32_t bb_local_ips(int32_t* list)
 {
-	int32_t count = 0;
+	uint32_t count = 0;
 #if !defined(_WIN32)
 	struct ifaddrs *interfaces = NULL, *entry;
 	if (getifaddrs(&interfaces) == 0) {
@@ -602,7 +612,7 @@ int32_t bb_count_host_ips(const char* host)
 	bb_net.host_looked_up = 1;
 	if (!*name) {
 		bb_net.host_ip_count = bb_local_ips(bb_net.host_ips);
-		return bb_net.host_ip_count;
+		return (int32_t)bb_net.host_ip_count;
 	}
 	struct addrinfo hints, *result = NULL, *entry;
 	memset(&hints, 0, sizeof(hints));
@@ -615,7 +625,7 @@ int32_t bb_count_host_ips(const char* host)
 		bb_host_ip_add(bb_net.host_ips, &bb_net.host_ip_count, bb_ip_to_int(((struct sockaddr_in*)entry->ai_addr)->sin_addr));
 	}
 	freeaddrinfo(result);
-	return bb_net.host_ip_count;
+	return (int32_t)bb_net.host_ip_count;
 }
 
 // HostIP(index): an address found by the last CountHostIPs, counting from 1. Without one, the addresses of this computer.
@@ -626,17 +636,18 @@ int32_t bb_host_ip(int32_t index)
 		bb_net.host_looked_up = 1;
 		bb_net.host_ip_count  = bb_local_ips(bb_net.host_ips);
 	}
-	return ((index >= 1) && (index <= bb_net.host_ip_count)) ? bb_net.host_ips[index - 1] : 0;
+	// 0 and negative indices wrap past every address.
+	return ((uint32_t)index - 1u < bb_net.host_ip_count) ? bb_net.host_ips[(uint32_t)index - 1u] : 0;
 }
 
-static void bb_host_addr_add(char (*list)[64], int32_t* count, const struct sockaddr* address)
+static void bb_host_addr_add(char (*list)[64], uint32_t* count, const struct sockaddr* address)
 {
 	char text[64];
 	bb_sockaddr_text(address, text, sizeof(text));
 	if (!text[0]) {
 		return;
 	}
-	for (int32_t i = 0; i < *count; i++) {
+	for (uint32_t i = 0; i < *count; i++) {
 		if (strcmp(list[i], text) == 0) {
 			return;
 		}
@@ -648,9 +659,9 @@ static void bb_host_addr_add(char (*list)[64], int32_t* count, const struct sock
 
 // The IPv4 and IPv6 addresses of this computer: the ones other computers can reach first, then the ones that only work on the same
 // network link (fe80::), and the loopback addresses last.
-static int32_t bb_local_addresses(char (*list)[64])
+static uint32_t bb_local_addresses(char (*list)[64])
 {
-	int32_t count = 0;
+	uint32_t count = 0;
 #if !defined(_WIN32)
 	struct ifaddrs *interfaces = NULL, *entry;
 	if (getifaddrs(&interfaces) == 0) {
@@ -706,7 +717,7 @@ int32_t bb_count_host_addresses(const char* host)
 	bb_net.host_addr_looked_up = 1;
 	if (!*name) {
 		bb_net.host_addr_count = bb_local_addresses(bb_net.host_addrs);
-		return bb_net.host_addr_count;
+		return (int32_t)bb_net.host_addr_count;
 	}
 	struct addrinfo* result = bb_resolve_all(name, SOCK_STREAM);
 	struct addrinfo* entry;
@@ -716,7 +727,7 @@ int32_t bb_count_host_addresses(const char* host)
 	if (result) {
 		freeaddrinfo(result);
 	}
-	return bb_net.host_addr_count;
+	return (int32_t)bb_net.host_addr_count;
 }
 
 // GetHostAddress$(index): an address found by the last CountHostAddresses, counting from 1, as text. Empty if there is none.
@@ -727,10 +738,11 @@ const char* bb_get_host_address(int32_t index)
 		bb_net.host_addr_looked_up = 1;
 		bb_net.host_addr_count     = bb_local_addresses(bb_net.host_addrs);
 	}
-	if ((index < 1) || (index > bb_net.host_addr_count)) {
+	if ((uint32_t)index - 1u >= bb_net.host_addr_count) { // 0 and negative indices wrap past every address.
 		return bb_copy("", 0);
 	}
-	return bb_copy(bb_net.host_addrs[index - 1], strlen(bb_net.host_addrs[index - 1]));
+	const char* address = bb_net.host_addrs[(uint32_t)index - 1u];
+	return bb_copy(address, strlen(address));
 }
 
 // The address on the other end of a TCP stream, as text. For a stream that was made by OpenTCPStream, the address that connected.
@@ -877,7 +889,7 @@ void bb_close_udp_stream(int32_t handle)
 
 static void bb_udp_send(bb_udp* udp, const bb_addr* remote)
 {
-	sendto(udp->sock, (const char*)udp->out, (int)udp->out_size, 0, (const struct sockaddr*)&remote->storage, remote->length);
+	sendto(udp->sock, (const char*)udp->out, (bb_io_length)udp->out_size, 0, (const struct sockaddr*)&remote->storage, remote->length);
 	udp->out_size = 0;
 }
 
