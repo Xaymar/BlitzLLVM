@@ -71,7 +71,7 @@ namespace bb::gui {
 		static int32_rect_t bar_box(int i)
 		{
 			int32_rect_t b = window_box();
-			return { b.x + 70, b.y + 44 + i * 30, 256 + 0, 16 };
+			return { b.x + 50, b.y + 44 + i * 30, 256, 16 };
 		}
 
 		static void rectangle(int32_rect_t b, int r, int g, int bl)
