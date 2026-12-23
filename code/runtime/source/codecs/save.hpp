@@ -44,7 +44,7 @@ namespace bb::gfx {
 	/** The format a name says ("bc3", "rgba8"...). False if there is no such format. */
 	bool parse_dds_format(const char* name, dds_format& out);
 	/** Encodes RGBA pixels (without row padding) to a DDS file in memory. */
-	bool dds_encode(const uint8_t* rgba, int width, int height, const dds_options& options, std::vector<uint8_t>& out);
+	bool dds_encode(const uint8_t* rgba, uint32_t width, uint32_t height, const dds_options& options, std::vector<uint8_t>& out);
 
 	/** What the settings string of the save commands says. A value that is -1 (or unset) was not given and the format picks. */
 	struct save_settings {

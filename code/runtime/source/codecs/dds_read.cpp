@@ -75,7 +75,7 @@ namespace bb::gfx::dds_read {
 	// see-through black otherwise. BC2 and BC3 blocks always have 4.
 	static void decode_bc1_colors(const uint8_t* src, rgba* palette, bool transparency)
 	{
-		uint32_t c0 = src[0] | (src[1] << 8), c1 = src[2] | (src[3] << 8);
+		uint32_t c0 = uint32_t(src[0] | (src[1] << 8)), c1 = uint32_t(src[2] | (src[3] << 8));
 		auto     unpack = [](uint32_t c) { return rgba{ expand((c >> 11) & 31, 5), expand((c >> 5) & 63, 6), expand(c & 31, 5), 255 }; };
 		palette[0] = unpack(c0);
 		palette[1] = unpack(c1);

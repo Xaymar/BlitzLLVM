@@ -45,10 +45,10 @@ namespace bb::gfx {
 		}
 
 		// The 4x4 block at (bx, by) of a picture, the edge repeated where the picture ends.
-		static void fetch_block(const uint8_t* rgba, int w, int h, int bx, int by, pixel* out)
+		static void fetch_block(const uint8_t* rgba, uint32_t w, uint32_t h, uint32_t bx, uint32_t by, pixel* out)
 		{
-			for (int i = 0; i < 16; i++) {
-				int x = std::min(bx * 4 + (i & 3), w - 1), y = std::min(by * 4 + (i >> 2), h - 1);
+			for (uint32_t i = 0; i < 16; i++) {
+				uint32_t x = std::min(bx * 4 + (i & 3), w - 1), y = std::min(by * 4 + (i >> 2), h - 1);
 				memcpy(out[i].c, rgba + (size_t(y) * w + x) * 4, 4);
 			}
 		}
@@ -616,7 +616,7 @@ namespace bb::gfx {
 			}
 		}
 
-		static size_t level_bytes(dds_format f, int w, int h)
+		static size_t level_bytes(dds_format f, uint32_t w, uint32_t h)
 		{
 			if (is_block(f)) {
 				return size_t((w + 3) / 4) * size_t((h + 3) / 4) * block_bytes(f);
@@ -625,15 +625,15 @@ namespace bb::gfx {
 		}
 
 		// One level of the picture in the format, appended to out.
-		static void encode_level(const uint8_t* rgba, int w, int h, dds_format f, bool punch, std::vector<uint8_t>& out)
+		static void encode_level(const uint8_t* rgba, uint32_t w, uint32_t h, dds_format f, bool punch, std::vector<uint8_t>& out)
 		{
 			size_t at = out.size();
 			out.resize(at + level_bytes(f, w, h));
 			uint8_t* dst = out.data() + at;
 			if (is_block(f)) {
 				pixel block[16];
-				for (int by = 0; by < (h + 3) / 4; by++) {
-					for (int bx = 0; bx < (w + 3) / 4; bx++) {
+				for (uint32_t by = 0; by < (h + 3) / 4; by++) {
+					for (uint32_t bx = 0; bx < (w + 3) / 4; bx++) {
 						fetch_block(rgba, w, h, bx, by, block);
 						switch (f) {
 						case dds_format::bc1:
@@ -693,15 +693,15 @@ namespace bb::gfx {
 		}
 
 		// The next smaller level: every pixel is the average of 4 (fewer at an odd edge, where the last row or column is repeated).
-		static void halve(const uint8_t* src, int w, int h, std::vector<uint8_t>& out, int& nw, int& nh)
+		static void halve(const uint8_t* src, uint32_t w, uint32_t h, std::vector<uint8_t>& out, uint32_t& nw, uint32_t& nh)
 		{
-			nw = std::max(w / 2, 1);
-			nh = std::max(h / 2, 1);
+			nw = std::max(w / 2, 1u);
+			nh = std::max(h / 2, 1u);
 			out.resize(size_t(nw) * nh * 4);
-			for (int y = 0; y < nh; y++) {
-				for (int x = 0; x < nw; x++) {
-					int x0 = std::min(2 * x, w - 1), x1 = std::min(2 * x + 1, w - 1), y0 = std::min(2 * y, h - 1), y1 = std::min(2 * y + 1, h - 1);
-					for (int k = 0; k < 4; k++) {
+			for (uint32_t y = 0; y < nh; y++) {
+				for (uint32_t x = 0; x < nw; x++) {
+					uint32_t x0 = std::min(2 * x, w - 1), x1 = std::min(2 * x + 1, w - 1), y0 = std::min(2 * y, h - 1), y1 = std::min(2 * y + 1, h - 1);
+					for (uint32_t k = 0; k < 4; k++) {
 						int sum = src[(size_t(y0) * w + x0) * 4 + k] + src[(size_t(y0) * w + x1) * 4 + k] + src[(size_t(y1) * w + x0) * 4 + k] + src[(size_t(y1) * w + x1) * 4 + k];
 						out[(size_t(y) * nw + x) * 4 + k] = uint8_t((sum + 2) / 4);
 					}
@@ -721,7 +721,7 @@ namespace bb::gfx {
 		return false;
 	}
 
-	bool dds_encode(const uint8_t* rgba, int width, int height, const dds_options& options, std::vector<uint8_t>& out)
+	bool dds_encode(const uint8_t* rgba, uint32_t width, uint32_t height, const dds_options& options, std::vector<uint8_t>& out)
 	{
 		dds_format f = options.format;
 		if (options.srgb && f == dds_format::bgr8) {
@@ -733,7 +733,7 @@ namespace bb::gfx {
 		int  levels = 1;
 		if (options.levels != 1) {
 			int full = 1;
-			for (int s = std::max(width, height); s > 1; s >>= 1) {
+			for (uint32_t s = std::max(width, height); s > 1; s >>= 1) {
 				full++;
 			}
 			levels = (options.levels <= 0) ? full : std::min(options.levels, full);
@@ -749,8 +749,8 @@ namespace bb::gfx {
 		dds_write::put32(out, 0x20534444); // "DDS "
 		dds_write::put32(out, 124);
 		dds_write::put32(out, flags);
-		dds_write::put32(out, uint32_t(height));
-		dds_write::put32(out, uint32_t(width));
+		dds_write::put32(out, height);
+		dds_write::put32(out, width);
 		dds_write::put32(out, uint32_t(block ? dds_write::level_bytes(f, width, height) : size_t(width) * dds_write::pixel_bytes(f)));
 		dds_write::put32(out, 0);
 		dds_write::put32(out, uint32_t(levels > 1 ? levels : 0));
@@ -811,11 +811,11 @@ namespace bb::gfx {
 			dds_write::put32(out, 0);
 		}
 		std::vector<uint8_t> current(rgba, rgba + size_t(width) * height * 4), next;
-		int                  w = width, h = height;
+		uint32_t             w = width, h = height;
 		for (int level = 0; level < levels; level++) {
 			dds_write::encode_level(current.data(), w, h, f, punch, out);
 			if (level + 1 < levels) {
-				int nw, nh;
+				uint32_t nw, nh;
 				dds_write::halve(current.data(), w, h, next, nw, nh);
 				current.swap(next);
 				w = nw;
