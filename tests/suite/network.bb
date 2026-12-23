@@ -29,6 +29,7 @@ For i = 1 To count
 Next
 Check "HostIP after the last one", HostIP(count + 1), 0
 Check "HostIP 0", HostIP(0), 0
+Check "HostIP -1", HostIP(-1), 0
 If count > 1 Then CheckTrue "HostIP 1 is not the loopback address while there are others", HostIP(1) <> $7F000001
 Check "CountHostIPs of a host that is not there", CountHostIPs("host.invalid"), 0
 Check "HostIP of a host that is not there", HostIP(1), 0
