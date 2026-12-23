@@ -249,8 +249,8 @@ static inline uint64_t ascii_case_8(uint64_t x, int upper)
 {
 	const uint64_t ones     = 0x0101010101010101ull;
 	const uint64_t low7     = x & (0x7F * ones);
-	const uint64_t at_least = low7 + (0x80 - (upper ? 'a' : 'A')) * ones;
-	const uint64_t past     = low7 + (0x80 - (upper ? 'z' : 'Z') - 1) * ones;
+	const uint64_t at_least = low7 + (uint64_t)(0x80 - (upper ? 'a' : 'A')) * ones;
+	const uint64_t past     = low7 + (uint64_t)(0x80 - (upper ? 'z' : 'Z') - 1) * ones;
 	const uint64_t letters  = at_least & ~past & ~x & (0x80 * ones);
 	return x ^ (letters >> 2);
 }

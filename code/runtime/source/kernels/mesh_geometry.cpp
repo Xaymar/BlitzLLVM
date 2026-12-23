@@ -54,7 +54,7 @@ namespace bb {
 			vert.x         = local[0];
 			vert.y         = local[1];
 			vert.z         = local[2];
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				box_lo[k] = local[k] < box_lo[k] ? local[k] : box_lo[k];
 				box_hi[k] = local[k] > box_hi[k] ? local[k] : box_hi[k];
 			}
@@ -120,7 +120,7 @@ namespace bb {
 		rest.out += v;
 		rest.count -= v;
 		skin_body(&rest);
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			box_lo[k] = l[k];
 			box_hi[k] = h[k];
 			if (rest.count) {
@@ -138,7 +138,7 @@ namespace bb {
 		uint32_t v  = 0;
 		for (; v + 4 <= job->count; v += 4) {
 			__m128 p[4], n[4];
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				skin_vertex(job, v + i, p[i], n[i]);
 				skin_box(p[i], lo, hi);
 			}
@@ -156,14 +156,14 @@ namespace bb {
 		for (; v + 8 <= job->count; v += 8) {
 			// Vertex v + i in the low half of register i, v + 4 + i in the high half: the layout that store8 takes.
 			__m256 p[4], n[4];
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				__m128 a, na;
 				skin_vertex(job, v + i, a, na);
 				skin_box(a, lo, hi);
 				p[i] = _mm256_castps128_ps256(a);
 				n[i] = _mm256_castps128_ps256(na);
 			}
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				__m128 b, nb;
 				skin_vertex(job, v + 4 + i, b, nb);
 				skin_box(b, lo, hi);
@@ -213,7 +213,7 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
 			float32x4_t p[4], n[4];
-			for (int i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				skin_vertex_neon(job, v + i, p[i], n[i]);
 				// local < lo ? local : lo, and local > hi ? local : hi, vertex by vertex as in skin_body.
 				const float32x4_t l = vreinterpretq_f32_u32(lo), h = vreinterpretq_f32_u32(hi);
@@ -234,7 +234,7 @@ namespace bb {
 		rest.out += v;
 		rest.count -= v;
 		skin_body(&rest);
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			box_lo[k] = l[k];
 			box_hi[k] = h[k];
 			if (rest.count) {
@@ -275,7 +275,7 @@ namespace bb {
 		for (uint32_t i = 0; i < count; i++) {
 			const float* r = right[i].values;
 			float*       o = out[i].values;
-			for (int half = 0; half < 2; half++) {
+			for (uint32_t half = 0; half < 2; half++) {
 				// Columns 2 * half and 2 * half + 1 of r, one per 128-bit lane.
 				const __m256 rc  = _mm256_loadu_ps(r + half * 8);
 				__m256       sum = _mm256_setzero_ps();
@@ -315,7 +315,7 @@ namespace bb {
 		for (uint32_t i = 0; i < count; i++) {
 			const float* r = right[i].values;
 			float*       o = out[i].values;
-			for (int c = 0; c < 4; c++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				const float32x4_t rc  = vld1q_f32(r + c * 4);
 				float32x4_t       sum = vdupq_n_f32(0.0f);
 				sum                   = vaddq_f32(sum, vmulq_laneq_f32(l0, rc, 0));
@@ -338,7 +338,7 @@ namespace bb {
 			vertex3d& vert = vertices[v];
 			vector3   p    = { vert.x, vert.y, vert.z }, n, turned;
 			vert.get_normal(n.data());
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
 				turned[row]    = r[0 + row] * n[0] + r[3 + row] * n[1] + r[6 + row] * n[2];
 			}
@@ -353,7 +353,7 @@ namespace bb {
 	{
 		const matrix3x3 r = *matrix;
 		__m128          m[9];
-		for (int k = 0; k < 9; k++) {
+		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm_set1_ps(r[k]);
 		}
 		uint32_t v = 0;
@@ -362,7 +362,7 @@ namespace bb {
 			__m128                nx, ny, nz;
 			simd::decode4(in.n, nx, ny, nz);
 			__m128 p[3], n[3];
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], in.x), _mm_mul_ps(m[3 + row], in.y)), _mm_mul_ps(m[6 + row], in.z));
 				n[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], nx), _mm_mul_ps(m[3 + row], ny)), _mm_mul_ps(m[6 + row], nz));
 			}
@@ -375,7 +375,7 @@ namespace bb {
 	{
 		const matrix3x3 r = *matrix;
 		__m256          m[9];
-		for (int k = 0; k < 9; k++) {
+		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm256_set1_ps(r[k]);
 		}
 		uint32_t v = 0;
@@ -384,7 +384,7 @@ namespace bb {
 			__m256                nx, ny, nz;
 			simd::decode8(in.n, nx, ny, nz);
 			__m256 p[3], n[3];
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], in.x), _mm256_mul_ps(m[3 + row], in.y)), _mm256_mul_ps(m[6 + row], in.z));
 				n[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], nx), _mm256_mul_ps(m[3 + row], ny)), _mm256_mul_ps(m[6 + row], nz));
 			}
@@ -397,7 +397,7 @@ namespace bb {
 	{
 		const matrix3x3 r = *matrix;
 		__m512          m[9];
-		for (int k = 0; k < 9; k++) {
+		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm512_set1_ps(r[k]);
 		}
 		uint32_t v = 0;
@@ -406,7 +406,7 @@ namespace bb {
 			__m512                 nx, ny, nz;
 			simd::decode16(in.n, nx, ny, nz);
 			__m512 p[3], n[3];
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], in.x), _mm512_mul_ps(m[3 + row], in.y)), _mm512_mul_ps(m[6 + row], in.z));
 				n[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], nx), _mm512_mul_ps(m[3 + row], ny)), _mm512_mul_ps(m[6 + row], nz));
 			}
@@ -421,7 +421,7 @@ namespace bb {
 	{
 		const matrix3x3 r = *matrix;
 		float32x4_t     m[9];
-		for (int k = 0; k < 9; k++) {
+		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = vdupq_n_f32(r[k]);
 		}
 		uint32_t v = 0;
@@ -430,7 +430,7 @@ namespace bb {
 			float32x4_t            nx, ny, nz;
 			simd::decode4n(in.n, nx, ny, nz);
 			float32x4_t p[3], n[3];
-			for (int row = 0; row < 3; row++) {
+			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], in.x), vmulq_f32(m[3 + row], in.y)), vmulq_f32(m[6 + row], in.z));
 				n[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], nx), vmulq_f32(m[3 + row], ny)), vmulq_f32(m[6 + row], nz));
 			}
@@ -473,7 +473,7 @@ namespace bb {
 		for (uint32_t v = 0; v < count; v++) {
 			vertex3d& vert = vertices[v];
 			float*    p    = &vert.x;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				p[k] = (p[k] - from[k]) * scale[k] + to[k];
 			}
 			// A normal turns by the inverse of how the mesh is stretched.
@@ -496,7 +496,7 @@ namespace bb {
 	BB_KERNEL_TARGET_SSE41 static void fit_vertices_sse41(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
 	{
 		__m128 f[3], s[3], t[3];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm_set1_ps(from[k]);
 			s[k] = _mm_set1_ps(scale[k]);
 			t[k] = _mm_set1_ps(to[k]);
@@ -527,7 +527,7 @@ namespace bb {
 	BB_KERNEL_TARGET_AVX2 static void fit_vertices_avx2(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
 	{
 		__m256 f[3], s[3], t[3];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm256_set1_ps(from[k]);
 			s[k] = _mm256_set1_ps(scale[k]);
 			t[k] = _mm256_set1_ps(to[k]);
@@ -557,7 +557,7 @@ namespace bb {
 	BB_KERNEL_TARGET_AVX512 static void fit_vertices_avx512(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
 	{
 		__m512 f[3], s[3], t[3];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm512_set1_ps(from[k]);
 			s[k] = _mm512_set1_ps(scale[k]);
 			t[k] = _mm512_set1_ps(to[k]);
@@ -590,7 +590,7 @@ namespace bb {
 	static void fit_vertices_neon(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to)
 	{
 		float32x4_t f[3], s[3], t[3];
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = vdupq_n_f32(from[k]);
 			s[k] = vdupq_n_f32(scale[k]);
 			t[k] = vdupq_n_f32(to[k]);
@@ -666,10 +666,10 @@ namespace bb {
 	// measured on Areldir, mesh/updatenormals-grid64 (the sort is most of it): SSE4.1 n.s., AVX -2.1%, AVX2 -4.8%; AVX-512 +4.3% slower.
 
 	/** Adds the unit normals (nx, ny, nz per triangle, lanes) of count triangles starting at index i to the sums, as the scalar loop does. */
-	static inline void smooth_normals_scatter(smooth_normals_job const* job, uint32_t i, int count, const float* nx, const float* ny, const float* nz,
+	static inline void smooth_normals_scatter(smooth_normals_job const* job, uint32_t i, uint32_t count, const float* nx, const float* ny, const float* nz,
 	                                          const uint32_t* keep)
 	{
-		for (int t = 0; t < count; t++) {
+		for (uint32_t t = 0; t < count; t++) {
 			if (!keep[t]) {
 				continue;
 			}
@@ -745,7 +745,7 @@ namespace bb {
 		uint32_t     v    = 0;
 		for (; v + 4 <= job->count; v += 4) {
 			alignas(16) float sx[4], sy[4], sz[4];
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				const uint32_t g = job->group[v + uint32_t(k)];
 				const float*   sum = job->sums + size_t(g) * 3;
 				const bool     on  = job->hit[g] != 0;
@@ -811,7 +811,7 @@ namespace bb {
 		for (; v + 8 <= job->count; v += 8) {
 			// In the order of load8: vertex v + k in lane k for k below 4, v + 4 + k in lane 4 + k.
 			alignas(32) float sx[8], sy[8], sz[8];
-			for (int k = 0; k < 8; k++) {
+			for (uint32_t k = 0; k < 8; k++) {
 				const uint32_t g   = job->group[v + uint32_t(k)];
 				const float*   sum = job->sums + size_t(g) * 3;
 				const bool     on  = job->hit[g] != 0;
