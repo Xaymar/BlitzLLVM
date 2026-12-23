@@ -1158,13 +1158,14 @@ static int compiler_main(int argc, char** argv)
 				libraries.erase(found);
 			}
 		}
-		// The shared libraries of the runtime that programs import (docs/Shader-Sources.md). Windows links their import libraries, which are
+		// The shared libraries of the runtime that programs import: Jolt, which finds what picks hit, which triangles collisions look at and does the
+		// Physics commands, and the shader compiler (docs/Shader-Sources.md). Windows links their import libraries, which are
 		// among the libraries above; elsewhere the program links the shared library itself.
 		struct imported_library {
 			const char* name;
 			const char* prefix; // What the names of its functions start with.
 		};
-		static const imported_library imported_names[] = { { "blitzshaders", "bs_" } };
+		static const imported_library imported_names[] = { { "blitzphysics", "bp_" }, { "blitzshaders", "bs_" } };
 		std::vector<std::filesystem::path> imported;
 		for (auto [name, prefix] : imported_names) {
 			(void)prefix;
@@ -1676,7 +1677,7 @@ static int compiler_main(int argc, char** argv)
 		// Opus libraries (loaded by SDL_mixer for .opus files, and by audio/movie.cpp) when it loads sounds or opens movies, and zlib-ng, liblz4, zstd and brotli (loaded
 		// by core/banks_compress.cpp) when it compresses or decompresses banks.
 		if (std::filesystem::is_directory(lib_dir)) {
-			enum class family { ffmpeg, image, audio, physics, vulkan, compression };
+			enum class family { ffmpeg, image, audio, vulkan, compression };
 			auto copy_shared = [&](family wanted, const char* what) {
 				const char* system = (wanted == family::ffmpeg) ? "ffmpeg" : (wanted == family::image) ? "image-codecs" : (wanted == family::audio) ? "audio-codecs" : (wanted == family::compression) ? "compression" : nullptr;
 				if (system && system_loaded.count(system)) {
@@ -1687,7 +1688,7 @@ static int compiler_main(int argc, char** argv)
 				for (auto const& entry : std::filesystem::directory_iterator(lib_dir)) {
 					auto name      = entry.path().filename().string();
 					auto ext       = entry.path().extension().string();
-					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos) || (ext == ".so" && name.find("blitzphysics") != std::string::npos);
+					bool shared    = (ext == ".dll") || (ext == ".dylib") || (name.find(".so.") != std::string::npos);
 					family has = family::image;
 					for (auto library : { "avcodec", "avformat", "avutil", "swscale", "swresample" }) {
 						has = (name.find(library) != std::string::npos) ? family::ffmpeg : has;
@@ -1695,7 +1696,6 @@ static int compiler_main(int argc, char** argv)
 					for (auto library : { "opus", "ogg" }) {
 						has = (name.find(library) != std::string::npos) ? family::audio : has;
 					}
-					has = (name.find("blitzphysics") != std::string::npos) ? family::physics : has;
 					has = (name.find("MoltenVK") != std::string::npos) ? family::vulkan : has;
 					for (auto library : { "z-ng", "zlib-ng", "zstd", "lz4" }) {
 						has = (name.find(library) != std::string::npos) ? family::compression : has;
@@ -1714,13 +1714,6 @@ static int compiler_main(int argc, char** argv)
 			if (ir.find("@bb_open_movie") != std::string::npos) {
 				copy_shared(family::ffmpeg, "opens movies (needs the libraries of FFmpeg)");
 				copy_shared(family::audio, "opens movies (needs libopus to play Opus sound)");
-			}
-			// Jolt, behind a C interface, finds what picks hit and which triangles collisions look at (see collision/pick_physics.cpp and collision/physics.cpp). The runtime picks by itself without it (and in the tests, with BLITZLLVM_TEST_PICK_BACKEND=legacy). The Physics commands (physics/simulation.cpp) need it always.
-			for (auto pick : { "@bb_line_pick", "@bb_entity_pick", "@bb_camera_pick", "@bb_entity_visible", "@bb_update_world", "@bb_physics_", "@bb_get_physics_", "@bb_create_physics_", "@bb_free_physics_" }) {
-				if (ir.find(pick) != std::string::npos) {
-					copy_shared(family::physics, "picks or collides (the physics library finds what is near)");
-					break;
-				}
 			}
 			// macOS has no Vulkan driver: the runtime ships MoltenVK, which programs that open a window load from their directory.
 			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {

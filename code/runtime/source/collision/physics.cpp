@@ -30,7 +30,6 @@ namespace physics_world {
 		buffer<int> first_triangle;
 	};
 
-	static physics::api const* lib = nullptr;
 	static buffer<cache*>      caches; // By entity number - 1.
 	static bool                tried = false, enabled = false;
 	static std::vector<uint32_t> found;
@@ -38,7 +37,7 @@ namespace physics_world {
 	static void drop(cache& c)
 	{
 		if (c.mesh) {
-			lib->mesh_destroy(c.mesh);
+			bp_mesh_destroy(c.mesh);
 			c.mesh = nullptr;
 		}
 		c.first_triangle.clear();
@@ -77,14 +76,27 @@ namespace physics_world {
 			c.churn = true;
 			return false;
 		}
-		c.mesh = physics_mesh_build(*lib, e, c.first_triangle);
+		c.mesh = physics_mesh_build(e, c.first_triangle);
 		if (!c.mesh) {
 			c.usable = false;
 		}
 		return c.mesh != nullptr;
 	}
+
+	static void forget(int handle)
+	{
+		if ((handle <= 0) || (uint32_t(handle) > caches.size) || !caches[uint32_t(handle) - 1]) {
+			return;
+		}
+		cache*& c = caches[uint32_t(handle) - 1];
+		drop(*c);
+		delete c;
+		c = nullptr;
+	}
 } // namespace physics_world
 using namespace physics_world;
+
+void (*collision_physics_forget)(int handle) = nullptr;
 
 bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& area, buffer<candidate_triangle>& out)
 {
@@ -96,8 +108,8 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 		const char* backend = nullptr;
 #endif
 		if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
-			lib     = physics::library();
-			enabled = lib != nullptr;
+			enabled                  = true;
+			collision_physics_forget = &forget;
 		}
 	}
 	if (!enabled || (e.surfaces.size == 0) || area.empty) {
@@ -136,10 +148,10 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 	if (found.size() < 4096) {
 		found.resize(4096);
 	}
-	uint32_t count = lib->mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
+	uint32_t count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
 	if (count > found.size()) {
 		found.resize(count);
-		count = lib->mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
+		count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
 	}
 	out.clear();
 	uint32_t surface = 0;
@@ -150,15 +162,5 @@ bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& 
 		out.push({ surface, found[k] - uint32_t(c->first_triangle[surface]) });
 	}
 	return true;
-}
-void collision_physics_forget(int handle)
-{
-	if ((handle <= 0) || (uint32_t(handle) > caches.size) || !caches[uint32_t(handle) - 1]) {
-		return;
-	}
-	cache*& c = caches[uint32_t(handle) - 1];
-	drop(*c);
-	delete c;
-	c = nullptr;
 }
 } // namespace bb::collision

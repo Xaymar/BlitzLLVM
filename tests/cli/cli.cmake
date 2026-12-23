@@ -2020,6 +2020,35 @@ elseif(CASE STREQUAL "shader_compiler")
 		message(FATAL_ERROR "The program without a window got '${_FOUND}' copied next to it.")
 	endif()
 
+elseif(CASE STREQUAL "physics_library")
+	# The physics library blitzphysics (Jolt behind a C interface) is a shared library that programs which pick, collide or simulate import.
+	# They get it copied next to them, and a program that only draws in 3D, frees entities or opens a window neither imports nor gets it.
+	file(WRITE "${WORK}/draw.bb" "Graphics3D 64, 64, 0, 2\nCreateCamera()\ncube = CreateCube()\nPositionEntity cube, 0, 0, 5\nRenderWorld\nFreeEntity cube\nEnd\n")
+	file(WRITE "${WORK}/pick.bb" "cube = CreateCube()\nEntityPickMode cube, 2\nIf LinePick(0, 0, -5, 0, 0, 10) = cube Then Print \"picked\"\nEnd\n")
+	file(WRITE "${WORK}/collide.bb" "a = CreateCube()\nb = CreateCube()\nEntityType a, 1\nEntityType b, 2\nCollisions 1, 2, 2, 2\nMoveEntity a, 0, 0, 1\nUpdateWorld\nPrint \"updated\"\nEnd\n")
+	file(WRITE "${WORK}/simulate.bb" "cube = CreateCube()\nCreatePhysicsBodyFromEntity cube, 3, 1\nPhysicsUpdate\nPrint \"simulated\"\nEnd\n")
+	foreach(_CASE IN ITEMS draw pick collide simulate)
+		file(MAKE_DIRECTORY "${WORK}/${_CASE}")
+		set(_EXE "${WORK}/${_CASE}/${_CASE}${CMAKE_EXECUTABLE_SUFFIX}")
+		blitzcc("${WORK}/${_CASE}.bb" -o "${_EXE}")
+		expect_ok()
+		file(GLOB _FOUND "${WORK}/${_CASE}/*blitzphysics*")
+		file(STRINGS "${_EXE}" _IMPORT REGEX "blitzphysics\\.(dll|so|dylib)")
+		if(_CASE STREQUAL "draw")
+			if(_FOUND OR _IMPORT)
+				message(FATAL_ERROR "The program that only draws imports the physics library or got it copied next to it ('${_FOUND}').")
+			endif()
+		elseif(NOT _FOUND OR NOT _IMPORT)
+			message(FATAL_ERROR "The program '${_CASE}' does not import the physics library or did not get it copied next to it ('${_FOUND}').")
+		endif()
+	endforeach()
+	# The system loads it from the directory of the program, whatever the current directory is.
+	foreach(_CASE IN ITEMS pick collide simulate)
+		execute_process(COMMAND "${WORK}/${_CASE}/${_CASE}${CMAKE_EXECUTABLE_SUFFIX}" WORKING_DIRECTORY "${TESTS}" RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR)
+		expect_ok()
+		expect_contains("ed")
+	endforeach()
+
 elseif(CASE STREQUAL "audio_codecs")
 	# Opus (libopus, opusfile and libogg) is a set of shared libraries that are loaded when a program plays an Opus file or a movie with Opus
 	# sound. A program that loads sounds gets them copied next to it from the runtime directory, one that does not load sounds or movies does not.

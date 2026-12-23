@@ -16,9 +16,6 @@
 #pragma once
 
 struct bp_mesh;
-namespace bb::physics {
-	struct api;
-}
 #include <stdio.h>
 #include <math.h>
 #include <stdint.h>
@@ -229,7 +226,7 @@ namespace bb::collision {
 	// number of the first triangle of each surface in it.
 	bool     physics_mesh_usable(entity const& e, uint32_t min_triangles);
 	uint64_t physics_mesh_geometry(entity const& e);
-	bp_mesh* physics_mesh_build(physics::api const& lib, entity const& e, buffer<int>& first_triangle);
+	bp_mesh* physics_mesh_build(entity const& e, buffer<int>& first_triangle);
 
 	// Which triangles of the entity can be hit by something in the world box (the entity is at the matrix): false if the runtime is to look at
 	// all of them. The triangles are the surface (from 0) and the number of the triangle in it, in the order of the entity.
@@ -238,7 +235,7 @@ namespace bb::collision {
 	};
 	bool collision_triangles(int handle, entity& e, matrix4x4 const& m, box3 const& area, buffer<candidate_triangle>& out);
 	// Lets go of the mesh of the library that was made for a freed entity, as a new entity may get its handle (#966).
-	void collision_physics_forget(int handle);
+	extern void (*collision_physics_forget)(int handle);
 
 	// Everything that the place and the shape of a pickable entity are made from, to tell that it changed without making its matrix.
 	struct pick_signature {
@@ -258,14 +255,15 @@ namespace bb::collision {
 	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds = true);
 
 	// Picks through the physics library (collision/pick_physics.cpp), for the polygons of entities that it can take: the library is asked for the closest one.
-	// False if it is not used (BLITZLLVM_TEST_PICK_BACKEND in the tests, or the library is not there); then everything is picked by the runtime.
+	// False if it is not used (BLITZLLVM_TEST_PICK_BACKEND in the tests); then everything is picked by the runtime.
 	bool pick_physics_begin();
 	// Writes what the physics picks did, for BLITZLLVM_PICK_STATS.
 	void pick_physics_stats(FILE* f);
 	// Whether the polygons of the entity are picked by the library, which is only so after pick_physics_begin said yes.
 	bool pick_physics_serves(int handle);
-	// Takes the body and the mesh of a freed entity out of the world of the library, as a new entity may get its handle (#966).
-	void pick_physics_forget(int handle);
+	// Takes the body and the mesh of a freed entity out of the world of the library, as a new entity may get its handle (#966). Null until
+	// the library is used: a direct call from FreeEntity would make every 3D program import the library.
+	extern void (*pick_physics_forget)(int handle);
 	// Finds the closest polygon of the entities that the library serves, and if it is nearer than the hit, puts it in. Returns its entity or 0.
 	int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring, hit_info& hit);
 

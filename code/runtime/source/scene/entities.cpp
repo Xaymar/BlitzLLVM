@@ -474,7 +474,7 @@ namespace bb::scene {
 		if (e->pending_keys) {
 			destroy_pending_keys(e->pending_keys);
 		}
-		if (physics_bodies_exist) {
+		if (physics_entity_destroyed) {
 			physics_entity_destroyed(handle);
 		}
 		collision_entity_destroyed(handle);

@@ -241,7 +241,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/math/quaternion.hpp"
 	"source/collision/picking.cpp"
 	"source/physics/mesh.cpp"
-	"source/physics/library.cpp"
 	"source/physics/simulation.cpp"
 	"source/physics/library.hpp"
 	"source/gui/core.cpp"
