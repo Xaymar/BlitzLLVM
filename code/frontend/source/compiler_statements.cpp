@@ -42,15 +42,26 @@ void blitz::compiler::gen_block(ast::block const& block)
 	}
 }
 
+// A debug build tells the runtime where it is, so that runtime errors can name the line that caused them. Statements do this when they
+// start. Code that runs after other statements did has to do it again: the condition of a loop, and what is left of a statement after
+// a function of the program returned.
+void blitz::compiler::mark_source_location(ast::location const& where)
+{
+	if (!debug || !where.line || _terminated) {
+		return;
+	}
+	_marked_location = where;
+	std::string file = where.file ? where.file->generic_string() : std::filesystem::path(source).generic_string();
+	declare("bb_source_location", "@bb_source_location = external global ptr");
+	emit("store ptr " + string_constant(file + ":" + std::to_string(where.line)) + ", ptr @bb_source_location");
+}
+
 void blitz::compiler::gen_statement(ast::statement const* node)
 {
 	at here(*this, node->where);
 
-	// A debug build tells the runtime where it is, so that runtime errors can name the line that caused them.
-	if (debug && node->where.line && !_terminated && !dynamic_cast<ast::label_statement const*>(node) && !dynamic_cast<ast::data_statement const*>(node)) {
-		std::string file = node->where.file ? node->where.file->generic_string() : std::filesystem::path(source).generic_string();
-		declare("bb_source_location", "@bb_source_location = external global ptr");
-		emit("store ptr " + string_constant(file + ":" + std::to_string(node->where.line)) + ", ptr @bb_source_location");
+	if (!dynamic_cast<ast::label_statement const*>(node) && !dynamic_cast<ast::data_statement const*>(node)) {
+		mark_source_location(node->where);
 	}
 
 	// Statements that make temporary strings free them when they are done.
@@ -511,6 +522,9 @@ void blitz::compiler::gen_if(ast::if_statement const* node)
 		auto then_l = label("if.then"), next_l = label("if.next");
 		scope sc;
 		scope_begin(sc);
+		if (idx > 0) {
+			mark_source_location(branch.condition->where); // An ElseIf is on a line of its own.
+		}
 		auto cond = truthy(gen(branch.condition.get()), branch.condition->where);
 		scope_end(sc);
 		emit_terminator("br i1 " + cond + ", label %" + then_l + ", label %" + next_l);
@@ -530,6 +544,7 @@ void blitz::compiler::gen_while(ast::while_statement const* node)
 	begin_label(cond_l);
 	scope sc;
 	scope_begin(sc);
+	mark_source_location(node->condition->where); // The body ran before, unless this is the first pass.
 	auto cond = truthy(gen(node->condition.get()), node->condition->where);
 	scope_end(sc);
 	emit_terminator("br i1 " + cond + ", label %" + body_l + ", label %" + end_l);
@@ -599,6 +614,7 @@ void blitz::compiler::gen_repeat(ast::repeat_statement const* node)
 	if (node->condition) {
 		scope sc;
 		scope_begin(sc);
+		mark_source_location(node->condition->where);
 		auto cond = truthy(gen(node->condition.get()), node->condition->where);
 		scope_end(sc);
 		emit_terminator("br i1 " + cond + ", label %" + end_l + ", label %" + body_l);
@@ -764,6 +780,7 @@ void blitz::compiler::gen_for_range(ast::for_statement const* node)
 	// Like in the original, the limit is worked out again before every pass, so changing what it uses changes the loop.
 	scope limit_scope;
 	scope_begin(limit_scope);
+	mark_source_location(node->to->where);
 	auto to_raw = gen(node->to.get());
 	auto to     = convert(to_raw, var.type, node->to->where, true, std::string(), &node->to->covers);
 	scope_end(limit_scope);
@@ -823,7 +840,10 @@ void blitz::compiler::gen_select(ast::select_statement const* node)
 		}
 		for (auto const& expr : entry.values) {
 			auto next_l = label("select.next");
-			auto given  = gen(expr.get());
+			if (!dynamic_cast<ast::literal const*>(expr.get())) {
+				mark_source_location(expr->where); // A Case is on a line of its own. A literal can't fail.
+			}
+			auto given = gen(expr.get());
 			if (is_number(subject.type) || (subject.type == type::STRING)) {
 				// The cases are converted to the type of what is selected, so Select 2 Case 2.4 matches.
 				given = convert(given, subject.type, expr->where, false);

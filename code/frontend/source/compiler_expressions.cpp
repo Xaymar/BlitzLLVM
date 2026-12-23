@@ -836,17 +836,20 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const* node)
 		value out{ aggregate_temp(fn.type, fn.shape), fn.type };
 		out.shape = fn.shape;
 		emit("call void " + it->second.symbol + "(ptr " + out.repr + (list.empty() ? "" : ", " + list) + ")");
+		mark_source_location(_marked_location);
 		out.need = chain;
 		return out;
 	}
 	if (fn.is_void) {
 		emit("call void " + it->second.symbol + "(" + list + ")");
+		mark_source_location(_marked_location);
 		value none{ "", type::UNKNOWN };
 		none.need = chain;
 		return none;
 	}
 	auto r   = tmp();
 	emit(r + " = call " + blitz::types::to_llvm(ret) + " " + it->second.symbol + "(" + list + ")");
+	mark_source_location(_marked_location);
 	if (ret == type::STRING) {
 		_string_temps++; // The function returns it as a temporary of this statement.
 		_uses_strings = true;

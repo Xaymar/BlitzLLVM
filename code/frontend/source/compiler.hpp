@@ -229,6 +229,7 @@ namespace blitz {
 		std::string                                  _di_scope;
 		std::filesystem::path                        _di_sp_file;
 		ast::location                                _loc;       // Where the instructions that are emitted come from.
+		ast::location                                _marked_location; // What mark_source_location told the runtime last.
 		struct copy_out {
 			std::string        local;   // Where the function keeps the parameter.
 			std::string        target;  // The pointer that the caller passed.
@@ -595,6 +596,7 @@ namespace blitz {
 		// Statements
 		void gen_block(ast::block const& block);
 		void gen_statement(ast::statement const* node);
+		void mark_source_location(ast::location const& where);
 		void        gen_statement_inner(ast::statement const* node);
 		void gen_declare(ast::declare const* node);
 		void gen_assign(ast::assign const* node);
