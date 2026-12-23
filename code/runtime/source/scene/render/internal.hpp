@@ -161,8 +161,8 @@ namespace bb::gfx {
 	// nothing on. The faces of a level keep their own textures and lightmap.
 	inline int layer_texture(bb::entity const& e, bb::material const* paint, int layer)
 	{
-		int own     = (layer == 0) ? e.look.texture : e.look.layers[layer - 1];
-		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[layer - 1]) : 0;
+		int own     = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
+		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
 		if (e.type == bb::entity_type::BSP) {
 			return painted ? painted : own;
 		}

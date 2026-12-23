@@ -111,7 +111,7 @@ namespace bb::gfx {
 			return;
 		}
 		vector3 c[3] = { { current_camera[0], current_camera[1], current_camera[2] }, { current_camera[4], current_camera[5], current_camera[6] }, { current_camera[8], current_camera[9], current_camera[10] } };
-		for (int k = 0; k < 3; k++) {
+		for (uint32_t k = 0; k < 3; k++) {
 			float len = c[k][0] * c[k][0] + c[k][1] * c[k][1] + c[k][2] * c[k][2];
 			if (fabsf(len - 1.0f) > 1e-3f) {
 				return;
@@ -122,14 +122,14 @@ namespace bb::gfx {
 		vector3 lc = { 0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2]) };
 		vector3 hl = { 0.5f * (hi[0] - lo[0]), 0.5f * (hi[1] - lo[1]), 0.5f * (hi[2] - lo[2]) };
 		vector3 rel;
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			rel[row] = m[0 + row] * lc[0] + m[4 + row] * lc[1] + m[8 + row] * lc[2] + float(double(m[12 + row]) - double(current_origin[row]));
 		}
 		vector3 centre, reach;
-		for (int j = 0; j < 3; j++) {
+		for (uint32_t j = 0; j < 3; j++) {
 			centre[j] = c[j][0] * rel[0] + c[j][1] * rel[1] + c[j][2] * rel[2];
 			reach[j]  = 0;
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float w = c[j][0] * m[4 * k + 0] + c[j][1] * m[4 * k + 1] + c[j][2] * m[4 * k + 2];
 				reach[j] += fabsf(w) * hl[k];
 			}
@@ -171,10 +171,10 @@ namespace bb::gfx {
 		matrix4x4 inverse = affine_inverse(model);
 		auto to_local = [&](float x, float y, float z, vector3& out) {
 			vector3 world, p = { x, y, z };
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				world[r] = current_camera[r] * p[0] + current_camera[4 + r] * p[1] + current_camera[8 + r] * p[2] + current_camera[12 + r];
 			}
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				out[r] = inverse[r] * world[0] + inverse[4 + r] * world[1] + inverse[8 + r] * world[2] + inverse[12 + r];
 			}
 		};
@@ -193,7 +193,7 @@ namespace bb::gfx {
 		const int divs  = e.look.plane->divisions;
 		auto      point = [&](int x, int y, vector3& out) {
 			float t = float(x) / float(divs), u = float(y) / float(divs);
-			for (int k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				float top    = (corner[1][k] - corner[0][k]) * t + corner[0][k];
 				float bottom = (corner[2][k] - corner[3][k]) * t + corner[3][k];
 				out[k]       = (bottom - top) * u + top;
@@ -213,7 +213,7 @@ namespace bb::gfx {
 					// Where the edge to the previous corner crosses the ground.
 					auto cross_ground = [&](vector3& result) {
 						float t = previous[1] / (previous[1] - vert[1]);
-						for (int a = 0; a < 3; a++) {
+						for (uint32_t a = 0; a < 3; a++) {
 							result[a] = (vert[a] - previous[a]) * t + previous[a];
 						}
 					};
@@ -228,7 +228,7 @@ namespace bb::gfx {
 						// A corner above the horizon is put where the line from the eye to it hits the ground.
 						float dy = vert[1] - eye[1];
 						float t  = dy != 0 ? -eye[1] / dy : 0;
-						for (int a = 0; a < 3; a++) {
+						for (uint32_t a = 0; a < 3; a++) {
 							out[count][a] = eye[a] + (vert[a] - eye[a]) * t;
 						}
 						count++;
@@ -300,7 +300,7 @@ namespace bb::gfx {
 				if (current_reflected) {
 					// The mirrored camera turns the other way around, which would give the square the back of its triangles
 					// to the camera and have the mirror cut it away. Flipping one axis gives it back its front.
-					for (int k = 0; k < 3; k++) {
+					for (uint32_t k = 0; k < 3; k++) {
 						t[0][k] = -t[0][k];
 					}
 				}
@@ -327,8 +327,8 @@ namespace bb::gfx {
 				}
 				// The matrix of that yaw, with its columns in the order of the entity.
 				vector3 r[3] = { { yaw_z, 0, -yaw_x }, { 0, 1, 0 }, { yaw_x, 0, yaw_z } };
-				for (int col = 0; col < 3; col++) {
-					for (int row = 0; row < 3; row++) {
+				for (uint32_t col = 0; col < 3; col++) {
+					for (uint32_t row = 0; row < 3; row++) {
 						t[col][row] = r[0][row] * em[col][0] + r[1][row] * em[col][1] + r[2][row] * em[col][2];
 					}
 				}
@@ -347,7 +347,7 @@ namespace bb::gfx {
 				float per_unit = depth > 0 ? current_pixels[0] / depth : 0.0f;
 				sprite_pixels = fabsf(width * height) * per_unit * per_unit;
 			}
-			for (int axis = 0; axis < 3; axis++) {
+			for (uint32_t axis = 0; axis < 3; axis++) {
 				m[0 + axis]  = (t[0][axis] * ca + t[1][axis] * sa) * e->look.sprite.scale[0];
 				m[4 + axis]  = (t[1][axis] * ca - t[0][axis] * sa) * e->look.sprite.scale[1];
 				m[8 + axis]  = t[2][axis];
@@ -368,7 +368,7 @@ namespace bb::gfx {
 		// The rows of the 4x3 matrix: row r is (m[0 + r], m[4 + r], m[8 + r], m[12 + r]) in column-major order. The
 		// matrix moves vertices to where they are relative to the camera, which is subtracted in double precision
 		// here and not for every vertex on the GPU: far from the origin that would leave vertices on a grid.
-		for (int row = 0; row < 3; row++) {
+		for (uint32_t row = 0; row < 3; row++) {
 			push.model[row][0] = m[0 + row];
 			push.model[row][1] = m[4 + row];
 			push.model[row][2] = m[8 + row];
@@ -384,14 +384,14 @@ namespace bb::gfx {
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				vector3 world;
-				for (int row = 0; row < 3; row++) {
+				for (uint32_t row = 0; row < 3; row++) {
 					world[row] = m[12 + row];
-					for (int axis = 0; axis < 3; axis++) {
+					for (uint32_t axis = 0; axis < 3; axis++) {
 						world[row] += m[axis * 4 + row] * 0.5f * (lo[axis] + hi[axis]);
 					}
 					center[row] = float(double(world[row]) - double(current_origin[row]));
 				}
-				for (int axis = 0; axis < 3; axis++) {
+				for (uint32_t axis = 0; axis < 3; axis++) {
 					float column = sqrtf(m[axis * 4] * m[axis * 4] + m[axis * 4 + 1] * m[axis * 4 + 1] + m[axis * 4 + 2] * m[axis * 4 + 2]);
 					radius += column * 0.5f * (hi[axis] - lo[axis]);
 				}
@@ -553,7 +553,7 @@ namespace bb::gfx {
 			if (!BB_COMPATIBILITY && !user_shader && (e->type == bb::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas
 				&& texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
-				for (int layer = 0; layer < 7; layer++) {
+				for (uint32_t layer = 0; layer < 7; layer++) {
 					layered = layered || paint.layers[layer] || e->look.layers[layer];
 				}
 				if (!layered) {

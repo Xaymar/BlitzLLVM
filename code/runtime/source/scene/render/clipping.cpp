@@ -191,16 +191,16 @@ namespace bb::gfx {
 
 		// Every vertex as the camera sees it, relative to the camera in double precision. Only the vertices of the triangles with long edges.
 		double t[3];
-		for (int r = 0; r < 3; r++) {
+		for (uint32_t r = 0; r < 3; r++) {
 			t[r] = double(m[12 + r]) - double(current_origin[r]);
 		}
 		auto to_camera = [&](uint32_t id, clip_point& point) {
 			bb::vertex3d const& v = src.vertices[id];
 			double rel[3];
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = double(m[r]) * v.x + double(m[4 + r]) * v.y + double(m[8 + r]) * v.z + t[r];
 			}
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				point.c[r] = double(current_view_rotation[r]) * rel[0] + double(current_view_rotation[4 + r]) * rel[1] + double(current_view_rotation[8 + r]) * rel[2];
 			}
 		};
@@ -219,7 +219,7 @@ namespace bb::gfx {
 		};
 		// How big the entity can make a length at most.
 		double scale = 0;
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			scale = std::max(scale, std::sqrt(double(m[c * 4]) * m[c * 4] + double(m[c * 4 + 1]) * m[c * 4 + 1] + double(m[c * 4 + 2]) * m[c * 4 + 2]));
 		}
 		// What a pixel takes from a corner is only as exact as the corner is near the pixel: so a triangle is cut into pieces that are no
@@ -229,7 +229,7 @@ namespace bb::gfx {
 		auto classify = [&](bb::long_triangle const& triangle, clip_point* points) {
 			// Where the triangle is at least that near, and at most that long: if even that is no reason, there is no need to look further.
 			double rel[3];
-			for (int r = 0; r < 3; r++) {
+			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = double(m[r]) * triangle.center[0] + double(m[4 + r]) * triangle.center[1] + double(m[8 + r]) * triangle.center[2] + t[r];
 			}
 			const double z     = double(current_view_rotation[2]) * rel[0] + double(current_view_rotation[6]) * rel[1] + double(current_view_rotation[10]) * rel[2];
@@ -336,7 +336,7 @@ namespace bb::gfx {
 				bb::vertex3d_second second = bb::second_of(src, ids[k]);
 				const double        values[10] = { v.x, v.y, v.z, n[0], n[1], n[2], v.u, v.v, second.u, second.v };
 				memcpy(p.v, values, sizeof(values));
-				for (int c = 0; c < 4; c++) {
+				for (uint32_t c = 0; c < 4; c++) {
 					p.color[c] = color[c];
 				}
 				polygon.push_back(p);
