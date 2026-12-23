@@ -8,7 +8,7 @@
 		},
 		"files": {
 			"description": "Files, streams and banks.",
-			"tests": ["^suite-(debug-)?(compile|run)-(files|streams|banks|fail-bank_)"]
+			"tests": ["^suite-(debug-)?(compile|run)-(files|streams|banks|fail-(bank|stream)_)"]
 		},
 		"audio": {
 			"description": "Sound, music and what comes out of the speakers.",
