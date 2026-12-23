@@ -26,6 +26,10 @@ FindChild:Int32 entity:Int32, name:String
 
 Searches the children of an entity, and their children, for one with the given name, ignoring case. It returns the first match, or 0 if there is none. It is the usual way to reach a part, such as a hand or a wheel, of a loaded model.
 
+## Differences
+
+* By its source, the original tells upper and lower case apart and checks the entity itself first. `--compatibility` does the same.
+
 ## Related Commands
 
 [EntityYaw](EntityYaw) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [EntityZ](EntityZ) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [FreeEntity](FreeEntity) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">, [GetChild](GetChild) <img class="product" src="media/b3d-20x14.png" alt="Blitz3D" title="Blitz3D" width="20" height="14">
