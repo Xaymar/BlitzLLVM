@@ -184,7 +184,7 @@ namespace bb::gfx {
 			SDL_Window*     window = nullptr;
 			IDXGISwapChain* swap   = nullptr;
 			d3d_image*      image  = nullptr;
-			int             interval = 0;
+			UINT            interval = 0;
 			UINT            present_flags = 0; // DXGI_PRESENT_ALLOW_TEARING for Flip 0, so that it does not wait for the display.
 			HANDLE          latency = nullptr; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
 			bool            hdr      = false; // The buffers are scRGB (16-bit floats, 1.0 = 80 nits).
@@ -1055,7 +1055,7 @@ namespace bb::gfx {
 			if ((id >= 1) && (id <= 5)) return bits_f(k.factor[id - 1]);
 			if (id == 6) return bits_f(k.limit[0]);
 			if (id == 7) return bits_f(k.limit[1]);
-			if ((id >= 8) && (id <= 10)) return bits_f(k.scale[id - 8]);
+			if ((id >= 8) && (id <= 10)) return bits_f(k.scale[size_t(id - 8)]);
 			if (id == 11) return k.palette ? 1u : 0u;
 			if (id == 12) return bits_f(k.bayer_levels);
 			if (id == 20) return bits_f(k.multiply);
