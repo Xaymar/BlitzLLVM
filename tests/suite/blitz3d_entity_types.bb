@@ -5,7 +5,8 @@
 ; Every type of entity keeps its own flags (#1369): what EntityClass says, the look commands on what is not drawn, and the flags of pivots,
 ; bones, sprites and meshes that share their memory, also after CopyEntity: EntityClass CopyEntity EntityColor EntityAlpha EntityFX
 ; EntityShininess EntityBlend SetEntityBlend SetEntityBlendColor SetEntityDepthTest SetEntityCull EntityLighting EntityAutoFade
-; EntityDepthFade PaintEntity GetEntityBrush CreateAnimMesh CreateBone VertexWeight CaptureRestPose EntityPickMode HideEntity.
+; EntityDepthFade PaintEntity GetEntityBrush CreateAnimMesh CreateBone VertexWeight CaptureRestPose EntityPickMode HideEntity
+; ScaleSprite RotateSprite HandleSprite LightColor LightRange LightConeAngles.
 Include "check.bb"
 
 Graphics3D 320, 240, 32, 2
@@ -87,6 +88,46 @@ CheckDrawn CreateTerrain(4), "Terrain"
 CheckS "The copy of a camera", EntityClass(CopyEntity(CreateCamera())), "Pivot"
 CheckS "The copy of a light", EntityClass(CopyEntity(CreateLight())), "Pivot"
 CheckS "The copy of a mirror", EntityClass(CopyEntity(CreateMirror())), "Mirror"
+
+; What only one type has shares its memory (#1369): the numbers of a light are not taken for the texture or the look of something else, not
+; even by an entity that gets the slot of a freed one.
+Function CheckPlain:Void(e:Entity, what:String)
+	Local brush:Int32 = GetEntityBrush(e)
+	Check what + " has no depth test", GetBrushDepthTest(brush), -1
+	Check what + " has no fill mode", GetBrushFill(brush), -1
+	Check what + " has no texture", GetBrushTexture(brush), 0
+	FreeBrush brush
+End Function
+
+Local lamp:LightEntity = CreateLight(3)
+LightColor lamp, 12, 34, 56
+LightRange lamp, 78
+LightConeAngles lamp, 20, 40
+CheckPlain CopyEntity(lamp), "The copy of a light"
+UpdateWorld
+CaptureWorld
+RenderWorld 0.5
+FreeEntity lamp
+CheckPlain CreateCube(), "A mesh in the slot of a light"
+Local dressed:Entity = CreateSprite()
+Dress(dressed)
+FreeEntity dressed
+Local reused:LightEntity = CreateLight(2)
+CheckPlain reused, "A light in the slot of a sprite"
+CheckPlain CreatePivot(), "A pivot"
+
+; A sprite with its numbers set, and its copy, next to a mesh.
+Local flat:SpriteEntity = CreateSprite()
+ScaleSprite flat, 3, 4
+RotateSprite flat, 45
+HandleSprite flat, 1, 1
+Local flatCopy:Entity = CopyEntity(flat)
+PositionEntity CreateCamera(), 0, 0, -10
+CaptureWorld
+RenderWorld 0.5
+CheckPlain flatCopy, "The copy of a sprite"
+FreeEntity flatCopy
+FreeEntity flat
 
 ; A bone is a pivot with a flag that the look commands must not change, and its copy is still one.
 Local skinned:MeshEntity = CreateAnimMesh()

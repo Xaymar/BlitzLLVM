@@ -161,7 +161,7 @@ namespace bb::gfx {
 	// nothing on. The faces of a level keep their own textures and lightmap.
 	inline int layer_texture(bb::entity const& e, bb::material const* paint, int layer)
 	{
-		int own     = (layer == 0) ? e.texture : e.layers[layer - 1];
+		int own     = (layer == 0) ? e.look.texture : e.look.layers[layer - 1];
 		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[layer - 1]) : 0;
 		if (e.type == bb::entity_type::BSP) {
 			return painted ? painted : own;
@@ -185,7 +185,7 @@ namespace bb::gfx {
 	inline uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
 	{
 		if ((e.drawn.overrides & 16) || !paint) {
-			return e.blend_color;
+			return e.look.blend_color;
 		}
 		return paint->blend_color;
 	}
@@ -216,7 +216,7 @@ namespace bb::gfx {
 		if (top_layer > 0) {
 			see_through = explicit_alpha ? any_alpha : false;
 		}
-		bool vertex_alpha = ((e.fx | look.fx) & 32) != 0;
+		bool vertex_alpha = ((e.look.fx | look.fx) & 32) != 0;
 		return (alpha * look.color.w < 0.999f) || (blend != 1) || see_through || vertex_alpha;
 	}
 

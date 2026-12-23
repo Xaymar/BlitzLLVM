@@ -423,14 +423,14 @@ void bb_camera_anti_alias(int32_t camera, int32_t mode)
 BB_ENTITY_COMMAND_TYPE(void, bb_light_color, "LightColor", LIGHT, (float r, float g, float b), (r, g, b))
 {
 	// Not limited to 0..255: a light with a negative color takes light away.
-	e->light->color[0] = r / 255.0f;
-	e->light->color[1] = g / 255.0f;
-	e->light->color[2] = b / 255.0f;
+	e->light.color[0] = r / 255.0f;
+	e->light.color[1] = g / 255.0f;
+	e->light.color[2] = b / 255.0f;
 }
 
 BB_ENTITY_COMMAND_TYPE(void, bb_light_range, "LightRange", LIGHT, (float range), (range))
 {
-	e->light->range = range;
+	e->light.range = range;
 }
 
 // Camera fog.
@@ -457,7 +457,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_light_cone_angles, "LightConeAngles", LIGHT, (fl
 {
 	inner     = inner < 0 ? 0 : (inner > 180 ? 180 : inner);
 	outer     = outer < inner ? inner : (outer > 180 ? 180 : outer);
-	e->light->cone[0] = inner;
-	e->light->cone[1] = outer;
+	e->light.cone[0] = inner;
+	e->light.cone[1] = outer;
 }
 }

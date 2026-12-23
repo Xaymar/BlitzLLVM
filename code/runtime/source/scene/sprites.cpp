@@ -40,20 +40,24 @@ int32_t bb_create_sprite(int32_t parent)
 		s->vertices[i].set_normal(0, 0, 0);
 	}
 	entity* e      = get_entity(mesh);
-	e->fx          = 1; // Fullbright, which EntityFX can take away again.
+	e->look.fx     = 1; // Fullbright, which EntityFX can take away again.
 	return mesh;
 }
 
 BB_ENTITY_COMMAND_TYPE(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
 {
-	e->sprite_scale[0] = x;
-	e->sprite_scale[1] = y;
+	if (e->type != entity_type::SPRITE) {
+		return; // Only a sprite has it.
+	}
+	e->look.sprite.scale = { x, y };
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 
 BB_ENTITY_COMMAND_TYPE(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
 {
-	e->sprite_angle = angle;
+	if (e->type == entity_type::SPRITE) {
+		e->look.sprite.angle = angle;
+	}
 }
 
 BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
@@ -70,7 +74,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (flo
 	if (e->type != entity_type::SPRITE) {
 		bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
 	}
-	e->depth_fade = (distance > 1e-4f) ? distance : 0.0f;
+	e->look.depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 }
 
 // A plane that has no end in Blitz. The renderer makes the part of it that the camera can see out of squares, as many
@@ -87,8 +91,8 @@ int32_t bb_create_plane(int32_t divisions, int32_t parent)
 	add_oriented_triangle(s, 0, 1, 2);
 	add_oriented_triangle(s, 0, 2, 3);
 	entity* e     = get_entity(mesh);
-	e->plane      = new plane_data();
-	e->plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
+	e->look.plane = new plane_data();
+	e->look.plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
 	return mesh;
 }
 
@@ -98,8 +102,7 @@ BB_ENTITY_COMMAND_TYPE(void, bb_handle_sprite, "HandleSprite", MESH, (float x, f
 	if (e->type != entity_type::SPRITE) {
 		bb_runtime_error("HandleSprite: the entity is not a sprite.");
 	}
-	e->sprite_handle[0] = x;
-	e->sprite_handle[1] = y;
+	e->look.sprite.handle = { x, y };
 	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 }
 

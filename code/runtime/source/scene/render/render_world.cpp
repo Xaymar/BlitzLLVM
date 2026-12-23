@@ -93,7 +93,7 @@ namespace bb::gfx {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 lo, hi;
-		if (!planes || mesh.plane || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (!planes || plane_of(mesh) || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
 		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
@@ -145,7 +145,7 @@ namespace bb::gfx {
 	{
 		bb::cull_record& r = bb::cull_record_of(handle);
 		vector3 lo, hi;
-		if (mesh.parent || mesh.plane || mesh.terrain || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (mesh.parent || plane_of(mesh) || terrain_of(mesh) || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			r.epoch = 0;
 			return;
 		}
@@ -160,12 +160,12 @@ namespace bb::gfx {
 		if (mesh.type == bb::entity_type::SPRITE) {
 			// A sprite is turned towards the camera when it is drawn: its corners are around the position, at most as far as the
 			// corner of the square and where it is held are away, times the size it was given and the scale of the entity.
-			float reach = 0, held = sqrtf(mesh.sprite_handle[0] * mesh.sprite_handle[0] + mesh.sprite_handle[1] * mesh.sprite_handle[1]);
+			float reach = 0, held = sqrtf(mesh.look.sprite.handle[0] * mesh.look.sprite.handle[0] + mesh.look.sprite.handle[1] * mesh.look.sprite.handle[1]);
 			for (int k = 0; k < 3; k++) {
 				float far_side = fmaxf(fabsf(lo[k]), fabsf(hi[k]));
 				reach += far_side * far_side;
 			}
-			float size = fmaxf(fabsf(mesh.sprite_scale[0]), fabsf(mesh.sprite_scale[1]));
+			float size = fmaxf(fabsf(mesh.look.sprite.scale[0]), fabsf(mesh.look.sprite.scale[1]));
 			for (int row = 0; row < 3; row++) {
 				r.center[row] = m[12 + row];
 			}
@@ -232,12 +232,12 @@ namespace bb::gfx {
 
 		// Things can fade out with distance.
 		float alpha = bb::tweened_alpha(mesh);
-		if (mesh.fade_far > 0) {
-			if (depth >= mesh.fade_far) {
+		if (mesh.look.fade_far > 0) {
+			if (depth >= mesh.look.fade_far) {
 				return;
 			}
-			if (depth > mesh.fade_near) {
-				alpha *= 1.0f - (depth - mesh.fade_near) / (mesh.fade_far - mesh.fade_near);
+			if (depth > mesh.look.fade_near) {
+				alpha *= 1.0f - (depth - mesh.look.fade_near) / (mesh.look.fade_far - mesh.look.fade_near);
 			}
 		}
 		if (alpha <= 0.001f) {
@@ -800,7 +800,7 @@ namespace bb::gfx {
 
 		bool shareable(bb::entity& e) const
 		{
-			if ((e.type == bb::entity_type::SPRITE) || e.plane || (e.fade_far > 0)) {
+			if ((e.type == bb::entity_type::SPRITE) || plane_of(e) || (e.look.fade_far > 0)) {
 				return false;
 			}
 			if (!clips || !bb::is_drawn(e.type)) {
@@ -811,7 +811,7 @@ namespace bb::gfx {
 				if (surface.skin) {
 					continue; // Posed by the GPU and never cut.
 				}
-				if (e.md2 ? md2_has_long_edges(surface) : surface_has_long_edges(surface)) {
+				if (md2_of(e) ? md2_has_long_edges(surface) : surface_has_long_edges(surface)) {
 					return false;
 				}
 			}
@@ -1374,7 +1374,7 @@ namespace bb::gfx {
 		}
 		c.position = { m[12], m[13], m[14] };
 		vector3 lo, hi;
-		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !mesh.plane && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !plane_of(mesh) && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (int corner = 0; corner < 8; corner++) {
 				vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
@@ -1418,12 +1418,12 @@ namespace bb::gfx {
 			float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 			float alpha = c.alpha;
 			bool  has_solid = c.has_solid, has_blended = c.has_blended;
-			if (mesh.fade_far > 0) {
-				if (depth >= mesh.fade_far) {
+			if (mesh.look.fade_far > 0) {
+				if (depth >= mesh.look.fade_far) {
 					continue;
 				}
-				if (depth > mesh.fade_near) {
-					alpha *= 1.0f - (depth - mesh.fade_near) / (mesh.fade_far - mesh.fade_near);
+				if (depth > mesh.look.fade_near) {
+					alpha *= 1.0f - (depth - mesh.look.fade_near) / (mesh.look.fade_far - mesh.look.fade_near);
 				}
 				has_solid   = mesh.surfaces.size == 0;
 				has_blended = false;
@@ -1814,8 +1814,8 @@ int32_t bb_entity_in_view(int32_t entity, int32_t camera)
 		if (e->drawn.has_cull_box) {
 			// MeshCullBox says what box decides.
 			for (int k = 0; k < 3; k++) {
-				mesh_lo[k] = e->cull_box[0][k];
-				mesh_hi[k] = e->cull_box[0][k] + e->cull_box[1][k];
+				mesh_lo[k] = e->look.cull_box[0][k];
+				mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
 			}
 			any = true;
 		}

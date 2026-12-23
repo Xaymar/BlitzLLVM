@@ -91,7 +91,7 @@ namespace bb::collision {
 	void each_triangle_matrix(entity& e, matrix4x4 const& m, box3 const& area, F&& visit)
 	{
 
-		if (e.terrain) {
+		if (terrain_of(e)) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
 			matrix4x4 inverse = affine_inverse(m);
@@ -99,14 +99,14 @@ namespace bb::collision {
 			for (int corner = 0; corner < 8; corner++) {
 				local.add(transform_point(inverse, { (corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z }));
 			}
-			int n  = e.terrain->size;
+			int n  = e.look.terrain->size;
 			int x0 = int(floorf(local.lo.x)) - 1, x1 = int(ceilf(local.hi.x)) + 1;
 			int z0 = int(floorf(local.lo.z)) - 1, z1 = int(ceilf(local.hi.z)) + 1;
 			x0 = x0 < 0 ? 0 : x0;
 			z0 = z0 < 0 ? 0 : z0;
 			x1 = x1 > n - 1 ? n - 1 : x1;
 			z1 = z1 > n - 1 ? n - 1 : z1;
-			const float* h = e.terrain->heights;
+			const float* h = e.look.terrain->heights;
 			for (int z = z0; z <= z1; z++) {
 				for (int x = x0; x <= x1; x++) {
 					vector3 p00 = transform_point(m, { float(x), h[z * (n + 1) + x], float(z) });

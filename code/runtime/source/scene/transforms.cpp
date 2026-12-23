@@ -182,9 +182,9 @@ namespace bb {
 	float tweened_alpha(entity const& e)
 	{
 		if ((render_tween != 1.0f) && e.captured) {
-			return (e.color.w - e.capt_color.w) * render_tween + e.capt_color.w;
+			return (e.look.color.w - e.capt_color.w) * render_tween + e.capt_color.w;
 		}
-		return e.color.w;
+		return e.look.color.w;
 	}
 
 	vector3 tweened_color(entity const& e)
@@ -192,7 +192,7 @@ namespace bb {
 		bool    tween = (render_tween != 1.0f) && e.captured;
 		vector3 out;
 		for (int i = 0; i < 3; i++) {
-			out[i] = tween ? (e.color[i] - e.capt_color[i]) * render_tween + e.capt_color[i] : e.color[i];
+			out[i] = tween ? (e.look.color[i] - e.capt_color[i]) * render_tween + e.capt_color[i] : e.look.color[i];
 		}
 		return out;
 	}
@@ -372,7 +372,9 @@ void bb_capture_world(void)
 		e->capt_rot   = e->rotation;
 		e->capt_pos   = e->position;
 		e->capt_scl   = e->scale;
-		e->capt_color = e->color;
+		if (is_drawn(e->type)) {
+			e->capt_color = e->look.color;
+		}
 		e->captured = true;
 		entity_moved(handle);
 	}

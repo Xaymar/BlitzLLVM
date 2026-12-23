@@ -75,8 +75,8 @@ namespace bb {
 		std::vector<uint8_t> used(render_states.size(), 0);
 		used[0] = 1;
 		for (uint32_t i = 0; i < entity_slots.count; i++) {
-			if (entity const* e = get_entity_raw(int(i) + 1)) {
-				used[e->render] = 1;
+			if (entity const* e = get_entity_raw(int(i) + 1); e && is_drawn(e->type)) {
+				used[e->look.render] = 1;
 			}
 		}
 		for (uint32_t i = 0; i < surface_table.size; i++) {
@@ -545,14 +545,14 @@ int32_t bb_texture_in_use(int32_t texture)
 	}
 	for (int h = 1; h <= entity_count(); h++) {
 		entity* e = get_entity(h);
-		if (!e) {
+		if (!e || !is_drawn(e->type)) {
 			continue;
 		}
-		if ((e->texture & texture_handle_mask) == texture) {
+		if ((e->look.texture & texture_handle_mask) == texture) {
 			return 1;
 		}
 		for (int i = 0; i < 7; i++) {
-			if ((e->layers[i] & texture_handle_mask) == texture) {
+			if ((e->look.layers[i] & texture_handle_mask) == texture) {
 				return 1;
 			}
 		}
@@ -606,15 +606,15 @@ BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush)
 	if (!is_drawn(e->type)) {
 		return;
 	}
-	e->color     = look.color;
-	e->shininess = look.shininess;
-	e->texture   = look.texture;
-	e->layers    = look.layers;
+	e->look.color     = look.color;
+	e->look.shininess = look.shininess;
+	e->look.texture   = look.texture;
+	e->look.layers    = look.layers;
 	set_blend(*e, look.blend ? look.blend : 1);
 	e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
-	e->blend_color = look.blend_color;
-	e->fx        = look.fx;
-	e->render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
+	e->look.blend_color = look.blend_color;
+	e->look.fx        = look.fx;
+	e->look.render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
 	e->drawn.overrides = 1 | 2 | 4 | 8 | 16;
 }
 
@@ -658,17 +658,17 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 		b.look.blend = 1;
 		return brush;
 	}
-	b.look.color     = e->color;
-	b.look.shininess = e->shininess;
-	b.look.texture   = e->texture;
-	b.look.layers    = e->layers;
+	b.look.color     = e->look.color;
+	b.look.shininess = e->look.shininess;
+	b.look.texture   = e->look.texture;
+	b.look.layers    = e->look.layers;
 	b.look.blend = entity_blend(*e);
-	b.look.blend_color = e->blend_color;
-	b.look.fx    = uint8_t(e->fx);
-	b.look.render = e->render;
-	b.layers[0]  = e->texture;
+	b.look.blend_color = e->look.blend_color;
+	b.look.fx    = uint8_t(e->look.fx);
+	b.look.render = e->look.render;
+	b.layers[0]  = e->look.texture;
 	for (int k = 0; k < 7; k++) {
-		b.layers[k + 1] = e->layers[k];
+		b.layers[k + 1] = e->look.layers[k];
 	}
 	return brush;
 }

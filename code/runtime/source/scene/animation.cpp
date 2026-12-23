@@ -888,7 +888,7 @@ void bb_animation_update(float world_speed)
 	for (uint32_t i = 0; i < animated_entities.size; i++) {
 		int     handle = animated_entities[i];
 		entity* e      = get_entity(handle);
-		if (!e || (!e->anim && !e->md2)) {
+		if (!e || (!e->anim && !md2_of(*e))) {
 			continue;
 		}
 		animated_entities[kept++] = handle;
@@ -948,7 +948,7 @@ void bb_animation_update(float world_speed)
 	// Models from .md2 files are moved on in the same time.
 	for (uint32_t i = 0; i < animated_entities.size; i++) {
 		entity* e = get_entity(animated_entities[i]);
-		if (e && e->md2) {
+		if (e && md2_of(*e)) {
 			md2_animate(animated_entities[i], world_speed);
 		}
 	}

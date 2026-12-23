@@ -91,10 +91,10 @@ namespace bb {
 
 	bool md2_shown_pose(entity const& e, md2_pose& out)
 	{
-		if (!e.md2 || !e.md2->data || (e.surfaces.size == 0)) {
+		if (!md2_of(e) || !e.look.md2->data || (e.surfaces.size == 0)) {
 			return false;
 		}
-		md2_state&       s = *e.md2;
+		md2_state&       s = *e.look.md2;
 		md2_data const&  d = *s.data;
 		out.data           = &d;
 		out.positions      = d.positions.data;
@@ -261,7 +261,7 @@ namespace bb {
 	// leaves the vertices to the CPU for when something reads them (realize_pose), with a box around them for culling.
 	static void show(entity& e, int handle)
 	{
-		md2_state& s = *e.md2;
+		md2_state& s = *e.look.md2;
 		if (e.surfaces.size == 0) {
 			return;
 		}
@@ -319,10 +319,10 @@ namespace bb {
 	void md2_animate(int handle, float elapsed)
 	{
 		entity* e = get_entity(handle);
-		if (!e || !e->md2 || !e->md2->mode) {
+		if (!e || !md2_of(*e) || !e->look.md2->mode) {
 			return;
 		}
-		md2_state& s = *e->md2;
+		md2_state& s = *e->look.md2;
 		if (s.mode & 0x8000) {
 			s.transition_time += s.transition_speed;
 			if (s.transition_time < 1) {
@@ -557,12 +557,12 @@ namespace bb::models::md2 {
 	static md2_state& need_md2(int32_t handle, const char* what)
 	{
 		entity* e = get_entity(handle);
-		if (!e || !e->md2) {
+		if (!e || !md2_of(*e)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the entity is not an MD2 model.", what);
 			bb_runtime_error(message);
 		}
-		return *e->md2;
+		return *e->look.md2;
 	}
 } // namespace bb::models::md2
 using namespace bb::models::md2;
@@ -580,11 +580,11 @@ int32_t bb_load_md2(const char* file, int32_t parent)
 	}
 	int      handle = create_entity(entity_type::MESH, parent);
 	entity*  e      = get_entity(handle);
-	e->md2          = new md2_state();
+	e->look.md2     = new md2_state();
 	note_animated(handle);
 	posed_models_made.store(true, std::memory_order_relaxed);
-	e->md2->data    = d;
-	e->md2->frame_a = e->md2->frame_b = 0;
+	e->look.md2->data = d;
+	e->look.md2->frame_a = e->look.md2->frame_b = 0;
 
 	surface* s = create_surface(handle);
 	for (int i = 0; i < d->verts; i++) {

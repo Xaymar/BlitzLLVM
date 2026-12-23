@@ -99,7 +99,7 @@ static const char* class_of(entity const& e)
 		case entity_type::MIRROR:
 			return "Mirror";
 		case entity_type::MESH:
-			return e.md2 ? "MD2" : "Mesh";
+			return e.look.md2 ? "MD2" : "Mesh";
 		case entity_type::SPRITE:
 			return "Sprite";
 		case entity_type::PLANE:

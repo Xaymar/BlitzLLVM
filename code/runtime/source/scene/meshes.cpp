@@ -907,8 +907,8 @@ BB_ENTITY_COMMAND_TYPE(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, fl
 {
 	const int32_t mesh = handle;
 	e->drawn.has_cull_box = true;
-	e->cull_box[0]  = { x, y, z };
-	e->cull_box[1]  = { width, height, depth };
+	e->look.cull_box[0]  = { x, y, z };
+	e->look.cull_box[1]  = { width, height, depth };
 }
 
 void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles)

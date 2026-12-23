@@ -485,7 +485,7 @@ namespace bb::gfx {
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
 	int32_t user_shader_for(bb::entity const& e, bb::material const& look, int32_t& values)
 	{
-		const int32_t mine   = e.render ? bb::render_state_of(e.render).shader : 0;
+		const int32_t mine   = e.look.render ? bb::render_state_of(e.look.render).shader : 0;
 		const int32_t given  = mine ? mine : (look.render ? bb::render_state_of(look.render).shader : 0);
 		const int32_t handle = given ? user_shader_use(given, values) : 0;
 		user_shader*  shader = user_shader_of(handle);
