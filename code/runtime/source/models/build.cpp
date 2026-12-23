@@ -118,7 +118,7 @@ namespace bb::models {
 			}
 		}
 		out.blend     = (b.blend == 3 || b.blend == 2) ? b.blend : 0;
-		out.fx        = int16_t(b.fx);
+		out.fx        = uint8_t(b.fx);
 		return true;
 	}
 

@@ -16,6 +16,7 @@
 #include "scene/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "core/handle_check.h"
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
 
@@ -40,8 +41,12 @@ namespace bb::scene {
 } // namespace bb::scene
 
 namespace bb {
-	// The render states that were asked for, by number: 0 is the one that sets nothing. They are never freed, as a program uses few.
+	// The render states by number: 0 is the one that sets nothing. The numbers that nothing has any more are given out again, see
+	// render_states_collect.
 	static std::vector<render_state> render_states = { render_state() };
+	static std::vector<uint32_t>     render_states_free;           // Numbers of states that nothing has.
+	static size_t                    render_states_new       = 0;    // How many states were made since the last render_states_collect,
+	static size_t                    render_states_new_limit = 4096; // and how many it takes for the next.
 
 	struct render_state_hash {
 		size_t operator()(render_state const& r) const
@@ -60,25 +65,75 @@ namespace bb {
 			return size_t(h * 0xbf58476d1ce4e5b9ull);
 		}
 	};
-	static std::unordered_map<render_state, uint16_t, render_state_hash> render_state_ids = { { render_state(), 0 } };
+	static std::unordered_map<render_state, uint32_t, render_state_hash> render_state_ids = { { render_state(), 0 } };
 
-	uint16_t render_state_id(render_state const& state)
+	// Finds the states that no entity, surface or brush has any more, so that their numbers can be given out again: a depth bias that moves
+	// or a shader instance for every entity makes new states for as long as the program runs. Looking at all of them once in a while costs
+	// the commands and the copies of brushes nothing, which counting the users of each state would.
+	static void render_states_collect()
+	{
+		std::vector<uint8_t> used(render_states.size(), 0);
+		used[0] = 1;
+		for (uint32_t i = 0; i < entity_slots.count; i++) {
+			if (entity const* e = get_entity_raw(int(i) + 1)) {
+				used[e->render] = 1;
+			}
+		}
+		for (uint32_t i = 0; i < surface_table.size; i++) {
+			if (surface const* s = surface_table[i]) {
+				used[s->paint.render] = 1;
+				if (s->clip_draw) {
+					used[s->clip_draw->paint.render] = 1;
+				}
+			}
+		}
+		for (uint32_t i = 0; i < brush_table.size; i++) {
+			used[brush_table[i].look.render] = 1;
+		}
+		// Made new instead of taking states out of it: one with a number that is not a number (NaN) is never found again.
+		render_state_ids.clear();
+		render_states_free.clear();
+		for (size_t i = render_states.size(); i-- > 0;) { // From the end, so that the lowest numbers are given out first.
+			if (used[i]) {
+				render_state_ids.emplace(render_states[i], uint32_t(i));
+			} else {
+				render_states_free.push_back(uint32_t(i));
+			}
+		}
+		// The next time is after so many new states that looking at everything is a small part of what making them cost.
+		const size_t looked_at  = size_t(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
+		render_states_new       = 0;
+		render_states_new_limit = std::max<size_t>(4096, looked_at / 4);
+	}
+
+	uint32_t render_state_id(render_state const& state)
 	{
 		auto found = render_state_ids.find(state);
 		if (found != render_state_ids.end()) {
 			return found->second;
 		}
-		if (render_states.size() > 0xFFFF) {
-			bb_runtime_error("Too many different render states (SetEntityDepthTest, SetEntityDepthBias and the like): at most 65535.");
-			exit(1);
+		if (render_states_new >= render_states_new_limit) {
+			render_states_collect();
 		}
-		const uint16_t id = uint16_t(render_states.size());
-		render_states.push_back(state);
+		render_states_new++;
+		uint32_t id;
+		if (!render_states_free.empty()) {
+			id = render_states_free.back();
+			render_states_free.pop_back();
+			render_states[id] = state;
+		} else {
+			if (render_states.size() >> render_state_bits) {
+				bb_runtime_error("Too many different render states (SetEntityDepthTest, SetEntityDepthBias and the like) in use at once: at most 16777215.");
+				exit(1);
+			}
+			id = uint32_t(render_states.size());
+			render_states.push_back(state);
+		}
 		render_state_ids.emplace(state, id);
 		return id;
 	}
 
-	render_state const& render_state_of(uint16_t id)
+	render_state const& render_state_of(uint32_t id)
 	{
 		return render_states[id];
 	}
@@ -432,7 +487,7 @@ int32_t bb_get_brush_stencil_write_mask(int32_t handle) { return brush_stencil_p
 
 void bb_brush_fx(int32_t handle, int32_t fx)
 {
-	need_brush(handle, "BrushFX").look.fx = int16_t(fx);
+	need_brush(handle, "BrushFX").look.fx = uint8_t(fx);
 }
 
 // Only the first texture of a brush is used.
@@ -602,7 +657,7 @@ BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
 	b.look.layers    = e->layers;
 	b.look.blend = e->blend;
 	b.look.blend_color = e->blend_color;
-	b.look.fx    = int16_t(e->fx);
+	b.look.fx    = uint8_t(e->fx);
 	b.look.render = e->render;
 	b.layers[0]  = e->texture;
 	for (int k = 0; k < 7; k++) {
