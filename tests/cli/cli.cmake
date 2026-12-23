@@ -296,6 +296,11 @@ elseif(CASE STREQUAL "debug_info")
 	if(NOT _AT EQUAL -1)
 		message(FATAL_ERROR "A CodeView target got DWARF.")
 	endif()
+	# Without columns: a debugger stops at a breakpoint once for every column that its line has in the .pdb.
+	string(REGEX MATCH "!DILocation\\(line: [0-9]+, column: [1-9]" _COLUMN "${_IR}")
+	if(_COLUMN)
+		message(FATAL_ERROR "The CodeView IR has columns: ${_COLUMN}")
+	endif()
 	# MinGW gets CodeView too, so that the linker makes a .pdb.
 	blitzcc(-S -d --target x86_64-w64-mingw32 "${DEBUG_PROGRAM}" -o "${WORK}/mingw.ll")
 	expect_ok()
