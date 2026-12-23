@@ -120,9 +120,9 @@ namespace bb::system::events {
 		int   scan = 0, mod = 0;
 		event ev;
 	};
-	static constexpr int max_hotkeys = 100;
+	static constexpr uint32_t max_hotkeys = 100;
 	static hotkey        hotkeys[max_hotkeys];
-	static int           hotkey_count = 0;
+	static uint32_t      hotkey_count = 0;
 
 	static void post_tick(int32_t timer, int32_t ticks)
 	{
@@ -190,7 +190,7 @@ int32_t bb_events_used(void)
 // A key that was pressed with the modifiers (1 shift, 2 control, 4 alt) can be an event of its own.
 int32_t bb_event_hotkey(int32_t scan, int32_t mods)
 {
-	for (int k = 0; k < hotkey_count; k++) {
+	for (uint32_t k = 0; k < hotkey_count; k++) {
 		if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mods)) {
 			event const& item = hotkeys[k].ev;
 			bb_event_post(item.kind, item.data, item.x, item.y, item.z, item.source);
@@ -254,7 +254,7 @@ void bb_flush_events(int32_t kind, int32_t source)
 void bb_hotkey_event(int32_t scan, int32_t mod, int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source)
 {
 	used = true;
-	for (int k = 0; k < hotkey_count; k++) {
+	for (uint32_t k = 0; k < hotkey_count; k++) {
 		if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mod)) {
 			hotkeys[k].ev = { kind, data, x, y, z, source };
 			return;

@@ -204,7 +204,7 @@ namespace bb {
 		void set_color(float r, float g, float b, float a)
 		{
 			const vector4 in = { r, g, b, a };
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				float value     = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
 				stored_color[k] = uint8_t(value * 255.0f + 0.5f);
 			}
@@ -213,7 +213,7 @@ namespace bb {
 		void set_color_255(float r, float g, float b, float a)
 		{
 			const vector4 in = { r, g, b, a };
-			for (int k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				float value     = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
 				stored_color[k] = uint8_t(value);
 			}
