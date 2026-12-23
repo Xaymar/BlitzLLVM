@@ -17,6 +17,7 @@
 // Without a sound device (or with BLITZLLVM_HEADLESS set) all of this still works, it just stays silent.
 
 #include <math.h>
+#include "core/compatibility.h"
 #include "core/memory.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -437,7 +438,7 @@ static int32_t bb_load(const char* path, int is_3d)
 		SDL_AudioSpec spec;
 		if (MIX_GetAudioFormat(sound.audio, &spec)) {
 			sound.frequency = spec.freq;
-			if (bb_compatibility()) {
+			if (BB_COMPATIBILITY) {
 				MIX_Audio* classic = bb_classic_audio(real, &spec);
 				if (classic) {
 					MIX_DestroyAudio(sound.audio);

@@ -12,6 +12,7 @@
 
 // Windows-1252 to and from UTF-8 (see text/cp1252.h).
 
+#include "core/compatibility.h"
 #include "text/cp1252.h"
 #include "core/environment.h"
 #include "kernels/kernels.h"
@@ -282,7 +283,7 @@ static char* bb_text_utf8_fix(const char* text, size_t length, size_t* result_le
 
 char* bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length)
 {
-	if (bb_text_compatibility()) {
+	if (BB_COMPATIBILITY) {
 		return bb_1252_to_utf8_n(text, length, result_length);
 	}
 	return bb_text_utf8_fix(text, length, result_length);
@@ -295,7 +296,7 @@ char* bb_text_to_utf8(const char* text, size_t length)
 
 char* bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length)
 {
-	if (bb_text_compatibility()) {
+	if (BB_COMPATIBILITY) {
 		return bb_utf8_to_1252_n(text, length, result_length);
 	}
 	return bb_text_copy(text, length, result_length);
@@ -308,7 +309,7 @@ char* bb_utf8_to_text(const char* text, size_t length)
 
 uint32_t bb_text_decode(const char* text, size_t length, size_t* used)
 {
-	if (bb_text_compatibility()) {
+	if (BB_COMPATIBILITY) {
 		*used = 1;
 		return bb_1252_to_codepoint((unsigned char)text[0]);
 	}
@@ -317,7 +318,7 @@ uint32_t bb_text_decode(const char* text, size_t length, size_t* used)
 
 size_t bb_text_encode(uint32_t codepoint, char* out)
 {
-	if (bb_text_compatibility()) {
+	if (BB_COMPATIBILITY) {
 		int byte = bb_1252_from_codepoint(codepoint);
 		out[0]   = (char)((byte < 0) ? '?' : byte);
 		return 1;
@@ -340,7 +341,7 @@ size_t bb_text_prev(const char* text, size_t pos)
 	if (pos == 0) {
 		return 0;
 	}
-	if (bb_text_compatibility() || (((unsigned char)text[pos - 1] & 0xC0) != 0x80)) {
+	if (BB_COMPATIBILITY || (((unsigned char)text[pos - 1] & 0xC0) != 0x80)) {
 		return pos - 1; // ASCII, or a byte that can't end a sequence.
 	}
 	for (size_t back = 2; (back <= 4) && (back <= pos); back++) {
@@ -482,12 +483,12 @@ char* bb_system_to_program(const char* text, size_t length)
 
 char* bb_program_to_utf8(const char* text, size_t length)
 {
-	return bb_text_compatibility() ? bb_program_to_utf8_compat(text, length) : bb_program_to_utf8_default(text, length);
+	return BB_COMPATIBILITY ? bb_program_to_utf8_compat(text, length) : bb_program_to_utf8_default(text, length);
 }
 
 char* bb_utf8_to_program(const char* text, size_t length)
 {
-	return bb_text_compatibility() ? bb_utf8_to_program_compat(text, length) : bb_utf8_to_program_default(text, length);
+	return BB_COMPATIBILITY ? bb_utf8_to_program_compat(text, length) : bb_utf8_to_program_default(text, length);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -4,7 +4,8 @@
 * the runtime reads them only through bb_env* (core/environment.c), with names that start with BLITZLLVM_;
 * every BLITZLLVM_ name that the runtime or the compiler reads is listed on the wiki page;
 * the runtime names BLITZLLVM_TEST_ variables only inside #if defined(BB_TEST_HOOKS), in sources that code/runtime/CMakeLists.txt
-  lists in BLITZRT_TEST_HOOK_SOURCES, so that the hooks of the tests are only in the runtime of the tests (blitzrt_test).
+  lists in BLITZRT_TEST_HOOK_SOURCES, so that the hooks of the tests are only in the runtime of the tests (blitzrt_test);
+* the sources that differ in compatibility mode are the ones in BLITZRT_COMPATIBILITY_SOURCES, which are compiled for both modes.
 
 Usage: check_environment.py [repository root]
 """
@@ -72,6 +73,30 @@ for path in sources("code/runtime/source", (".c", ".cpp")):
 for name in sorted(hook_sources):
     if not os.path.exists(os.path.join(root, "code/runtime/source", name)):
         problems.append("BLITZRT_TEST_HOOK_SOURCES lists %s, which does not exist" % name)
+
+# Compatibility mode is a define of the compiler (core/compatibility.h), so only the sources that the runtime compiles for both modes can
+# ask about it, and no header, which others include too.
+compatibility_list = re.search(r"set\(BLITZRT_COMPATIBILITY_SOURCES(.*?)\)", cmake, re.S)
+compatibility_sources = set(re.findall(r'"source/([^"]+)"', compatibility_list.group(1))) if compatibility_list else set()
+if not compatibility_list:
+    problems.append("code/runtime/CMakeLists.txt has no BLITZRT_COMPATIBILITY_SOURCES")
+for path in sources("code/runtime/source", (".c", ".cpp", ".h", ".hpp", ".inc")):
+    name = path[len("code/runtime/source/"):]
+    if name == "core/compatibility.h":
+        continue
+    code = re.sub(r"//[^\n]*|/\*.*?\*/", "", read(path), flags=re.S)
+    uses_mode = re.search(r"\b(BB_COMPATIBILITY|BLITZLLVM_COMPATIBILITY)\b", code) is not None
+    if uses_mode and name.endswith((".h", ".hpp", ".inc")):
+        problems.append("%s asks about compatibility mode: a header can't, as sources that are only compiled for one mode include it" % path)
+    elif uses_mode and name not in compatibility_sources:
+        problems.append("%s asks about compatibility mode but is not in BLITZRT_COMPATIBILITY_SOURCES of code/runtime/CMakeLists.txt" % path)
+    if not uses_mode and name in compatibility_sources:
+        problems.append("%s is in BLITZRT_COMPATIBILITY_SOURCES but does not ask about the mode: it would be compiled twice for nothing" % path)
+    if "BB_COMPATIBILITY" in code and '#include "core/compatibility.h"' not in code:
+        problems.append("%s uses BB_COMPATIBILITY without including core/compatibility.h" % path)
+for name in sorted(compatibility_sources):
+    if not os.path.exists(os.path.join(root, "code/runtime/source", name)):
+        problems.append("BLITZRT_COMPATIBILITY_SOURCES lists %s, which does not exist" % name)
 
 for variable in sorted(read_names - documented):
     problems.append("%s is read but not on the wiki page Environment-Variables" % variable)

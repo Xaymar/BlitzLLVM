@@ -15,6 +15,7 @@
 // pass. The camera commands of the Blitz API that the drawing reads (buffers, matrices, clip planes, stencil) are in scene/camera.cpp.
 // The other parts of the 3D renderer are in the files next to this one, see scene/render/internal.hpp.
 
+#include "core/compatibility.h"
 #include "scene/render/internal.hpp"
 #include "core/memory.h"
 #include "core/parallel.hpp"
@@ -1061,7 +1062,7 @@ namespace bb::gfx {
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
 		// A mirror is a camera on the other side of its ground that only draws what is in front of the mirror, where the mirror can
 		// be seen. With --compatibility it draws all of the world over the whole view, as Blitz3D does.
-		bool      whole_world = bb_compatibility() != 0;
+		bool      whole_world = BB_COMPATIBILITY;
 		bool      drew_mirror = false;
 		matrix4x4 vp;
 		if (mirrors.size && !whole_world) {
@@ -2002,7 +2003,7 @@ static bool world_begin(float tween, bool every_call, scene_data& data, camera_c
 		bb::profile_scope scan(bb::PROFILE_SCAN);
 		// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
 		// original (gxScene::begin); the others light nothing.
-		if (bb_compatibility()) {
+		if (BB_COMPATIBILITY) {
 			bb::for_each_visible_in_tree(bb::entity_type::LIGHT, collect_light, &lights);
 		} else {
 			bb::for_each_visible(bb::entity_type::LIGHT, collect_light, &lights);

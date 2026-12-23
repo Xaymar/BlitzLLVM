@@ -26,7 +26,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
 set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/core/runtime.c" "${_RT}/core/objects.c" "${_RT}/core/strings.c" "${_RT}/core/runtime_system.c" "${_RT}/core/banks.c"
-	"${_RT}/core/internal.h" "${_RT}/core/handle_check.h" "${_RT}/core/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/core/memory.h" "${_RT}/core/environment.h" "${_RT}/core/affinity.h"
+	"${_RT}/core/internal.h" "${_RT}/core/handle_check.h" "${_RT}/core/handles.h" "${_RT}/files/internal.h" "${_RT}/files/streams.h" "${_RT}/core/memory.h" "${_RT}/core/environment.h" "${_RT}/core/compatibility.h" "${_RT}/core/affinity.h"
 	"${_RT}/text/cp1252.h" "${_RT}/system/names.h" "${_RT}/kernels/kernels.h")
 # They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.h).
 # sources.txt next to them names the C sources that blitzcc compiles, so that a file left behind by an older layout (an install over
@@ -72,11 +72,11 @@ endif()
 # step (cmake/build_install.cmake, component build_runtime) that depends on the files it installs, so a build that only changes the runtime
 # (or one of its inline sources) still updates it, which a step after linking the compiler would skip.
 include(build_install)
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLITZRT_LIBRARIES}
 	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitzrt_install_inline(runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS blitzrt blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	DEPENDS blitzrt blitzrt_compatibility blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
 	COMMENT "Installing the runtime next to blitzcc")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
@@ -116,9 +116,11 @@ install(FILES "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzshaders>" ${BLIT
 	DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt>"
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE:blitzrt_compatibility_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt_compatibility>"
+	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitzrt_install_inline(test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_test_compiler COMPONENT build_test_compiler PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS ${PROJECT_NAME} blitzrt_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	DEPENDS ${PROJECT_NAME} blitzrt_test blitzrt_compatibility_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
 	COMMENT "Installing blitzcc and the runtime of the tests to test/")
 set(_TEST_COMPILER_STAMP "${${PROJECT_NAME}_test_compiler_STAMP}")
 if(BLITZRT_LTO_DIRECTORY)

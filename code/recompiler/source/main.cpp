@@ -170,7 +170,6 @@ int main(int argc, char** argv)
 		lift_options options;
 		options.keep_going = !strict;
 		options.verbose    = verbose;
-		options.compatibility = compatibility;
 		// The user libraries are declared in the .decls files, where blitzcc looks for them too.
 		userlibs = blitz::tools::find_userlibs(userlibs);
 		if (!userlibs.empty()) {
@@ -243,7 +242,7 @@ int main(int argc, char** argv)
 		}
 		std::string command = blitz::tools::shell_quote(blitzcc.string()) + " -q";
 		if (compatibility) {
-			command += " --compatibility"; // The runtime is built for it too (docs/Compatibility-Mode.md, File names).
+			command += " --compatibility"; // What makes the program run like the original: the runtime built for it (docs/Compatibility-Mode.md).
 		}
 		for (auto const& p : passthrough) {
 			command += " " + blitz::tools::shell_quote(p);

@@ -12,6 +12,7 @@
 
 // What every backend of the rendering hardware interface shares: the state of the graphics, the tables of images and textures, uploads of
 // pixels and blocks, making images again after a lost device, the buffers of the window, and what a new device starts out with.
+#include "core/compatibility.h"
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 #include "core/memory.h"
@@ -611,7 +612,7 @@ namespace bb::gfx {
 	static void upload_pixels(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels, bool mipmaps, bool srgb = false, bool wide = false, bool remember = true, uint32_t layers = 1, uint32_t drop = 0, bool coverage = false, bool premultiplied = false)
 	{
 		// Compatibility mode makes the levels by averaging like the original (ddUtil::buildMipMaps), so far masked texels fade out.
-		coverage = coverage && mipmaps && !wide && !bb_compatibility();
+		coverage = coverage && mipmaps && !wide && !BB_COMPATIBILITY;
 		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics/streaming.cpp).
 		const uint32_t whole_width = width, whole_height = height;
 		const uint8_t* whole_pixels = pixels;

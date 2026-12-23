@@ -25,11 +25,6 @@ int32_t bb_env_bool(const char* name, int32_t fallback);
 // The variable as a number; fallback is what is returned when it is not set or not a number.
 double  bb_env_double(const char* name, double fallback);
 int32_t bb_env_int(const char* name, int32_t fallback);
-
-// Whether the program was built in compatibility mode (--compatibility, ;#pragma compatibility): it then runs like the original did.
-// The compiler calls bb_set_compatibility(1) when the program starts. For library code, which BLITZLLVM_COMPATIBILITY doesn't reach.
-void    bb_set_compatibility(int32_t on);
-int32_t bb_compatibility(void);
 #ifdef __cplusplus
 }
 #endif

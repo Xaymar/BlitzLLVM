@@ -70,8 +70,6 @@ static const char* snapshot_get(const char* name)
 	return NULL;
 }
 
-static int32_t compatibility_mode = 0;
-
 static const char* lookup(const char* name)
 {
 	const char* value = snapshot_get(name);
@@ -127,14 +125,4 @@ int32_t bb_env_int(const char* name, int32_t fallback)
 	char* end;
 	long  number = strtol(value, &end, 0);
 	return (end != value) ? (int32_t)number : fallback;
-}
-
-void bb_set_compatibility(int32_t on)
-{
-	compatibility_mode = on;
-}
-
-int32_t bb_compatibility(void)
-{
-	return compatibility_mode;
 }

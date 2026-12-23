@@ -1146,6 +1146,18 @@ static int compiler_main(int argc, char** argv)
 			}
 			std::sort(libraries.begin(), libraries.end());
 		}
+		// The parts of the runtime that are different in compatibility mode, built for it. They define the same symbols as those in the
+		// library of the runtime, so they come first for a program in that mode, and are left out for every other one.
+		std::string compatibility_library;
+		{
+			auto found = std::find_if(libraries.begin(), libraries.end(), [](std::string const& library) {
+				return std::filesystem::path(library).filename().string().rfind("blitzrt_compatibility.", 0) == 0;
+			});
+			if (found != libraries.end()) {
+				compatibility_library = *found;
+				libraries.erase(found);
+			}
+		}
 		if (libraries.empty()) {
 			if (opt.runtime_dir.empty()) {
 				std::string looked;
@@ -1155,6 +1167,9 @@ static int compiler_main(int argc, char** argv)
 				throw std::runtime_error("No runtime libraries found, looked in " + looked + ". Keep the 'lib' directory next to 'bin', or use --runtime-dir.");
 			}
 			throw std::runtime_error("No runtime libraries found in '" + runtime_dir.generic_string() + "', use --runtime-dir.");
+		}
+		if (compatible && compatibility_library.empty()) {
+			throw std::runtime_error("The runtime in '" + lib_dir.generic_string() + "' has no blitzrt_compatibility library, which compatibility mode needs.");
 		}
 		// Libraries of the system that the runtime was built to use instead of its own copies (packages of Linux), one linker flag per line.
 		// A line "#system <name>" says that the system provides what is loaded at run time instead of shipped next to the programs:
@@ -1272,6 +1287,9 @@ static int compiler_main(int argc, char** argv)
 #endif
 		if (grouped) {
 			command.push_back("-Wl,--start-group");
+		}
+		if (compatible) {
+			command.push_back(compatibility_library);
 		}
 		for (auto const& lib : libraries) {
 			command.push_back(lib);
@@ -1393,11 +1411,6 @@ static int compiler_main(int argc, char** argv)
 		if ((opt.optimization == "-O0") || opt.debug) {
 			mode = "off";
 		}
-		// Compatibility mode needs the runtime built with BLITZLLVM_COMPATIBILITY (no std:in, std:out and std:err), which the library
-		// isn't: the inline parts are built with the program even for debugging, and the cached runtime has a cache of its own.
-		if (compatible && (mode == "off")) {
-			mode = "inline";
-		}
 		// clang only does LTO with lld on most platforms (Windows reports "LTO requires -fuse-ld=lld"), and lld ships with clang.
 		// The linker of Apple does LTO by itself, and is not tried with the cached runtime yet.
 		bool apple_target = opt.target.empty() ?
@@ -1441,6 +1454,9 @@ static int compiler_main(int argc, char** argv)
 			// The objects take the place of the runtime library. They go to clang in a response file: their paths are too long together for
 			// the command line of cmd.exe, which std::system goes through on Windows.
 			auto with  = command;
+			if (compatible) {
+				with.erase(std::find(with.begin(), with.end(), compatibility_library)); // The cache has all of the runtime built for the mode.
+			}
 			auto found = prepared ? std::find_if(with.begin(), with.end(), [](std::string const& part) {
 				auto name = std::filesystem::path(part).filename().string();
 				return name.rfind("blitzrt.", 0) == 0;
@@ -1514,20 +1530,9 @@ static int compiler_main(int argc, char** argv)
 				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
 			}
 			result = run(with, opt.verbose);
-			if ((result.code != 0) && !opt.quiet && !compatible) {
+			if ((result.code != 0) && !opt.quiet) {
 				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
 			}
-		}
-		if ((result.code != 0) && compatible) {
-			// Without the runtime built for it, the program would keep what the original doesn't have.
-			if (!opt.very_quiet) {
-				std::cerr << "error: Compatibility mode needs the runtime built together with the program, which failed (" << (inline_sources.empty() ? std::string("no runtime/inline sources") : cc + " " + describe(result)) << ")." << std::endl;
-			}
-			if (!keep) {
-				std::error_code ec;
-				std::filesystem::remove_all(temp_dir, ec);
-			}
-			return 1;
 		}
 		if (result.code != 0) {
 			result = run(command, opt.verbose);

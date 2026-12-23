@@ -1119,9 +1119,6 @@ void blitz::compiler::gen_main(ast::program const& program)
 	if (blitzplus) {
 		call_runtime("bb_set_blitzplus", type::UNKNOWN, { { "1", type::INT32 } });
 	}
-	if (compatibility) {
-		call_runtime("bb_set_compatibility", type::UNKNOWN, { { "1", type::INT32 } });
-	}
 	if (entity_overrides) {
 		call_runtime("bb_set_entity_overrides", type::UNKNOWN, { { "1", type::INT32 } });
 	}
