@@ -214,12 +214,12 @@ namespace bb::gfx {
 		int      w = entry.width, h = entry.height;
 		uint8_t* face_pixels = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(h), 4));
 		entry.cube           = new cube_data();
-		for (int face = 0; face < 6; face++) {
+		for (uint32_t face = 0; face < 6; face++) {
 			for (int y = 0; y < h; y++) {
 				for (int x = 0; x < w; x++) {
 					uint8_t* px = face_pixels + (size_t(y) * size_t(w) + size_t(x)) * 4;
 					if (strip) {
-						memcpy(px, strip + (size_t(y) * size_t(strip_width) + size_t(face * w + x)) * 4, 4);
+						memcpy(px, strip + (size_t(y) * size_t(strip_width) + size_t(face) * size_t(w) + size_t(x)) * 4, 4);
 					} else {
 						px[0] = px[1] = px[2] = 0;
 						px[3] = 255;
@@ -698,7 +698,7 @@ namespace bb::gfx {
 							n++;
 						}
 					}
-					for (int k = 0; k < 3; k++) {
+					for (uint32_t k = 0; k < 3; k++) {
 						colors[f * 3 + size_t(k)] = uint8_t((c[k] + n / 2) / n);
 					}
 				}
@@ -855,7 +855,7 @@ namespace bb::gfx {
 						int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
 						for (int y = 0; y < nh; y++) {
 							for (int x = 0; x < nw; x++) {
-								for (int k = 0; k < 4; k++) {
+								for (uint32_t k = 0; k < 4; k++) {
 									uint32_t sum = 0;
 									for (int dy = 0; dy < 2; dy++) {
 										for (int dx = 0; dx < 2; dx++) {
@@ -1715,7 +1715,7 @@ void bb_set_sampler_border_color(int32_t handle, float r, float g, float b, floa
 {
 	sampler_entry* s = need_sampler(handle, "SetSamplerBorderColor");
 	vector4 v = { r, g, b, a };
-	for (int i = 0; i < 4; i++) {
+	for (uint32_t i = 0; i < 4; i++) {
 		s->border[i] = v[i] < 0.0f ? 0.0f : (v[i] > 1.0f ? 1.0f : v[i]);
 	}
 	apply_sampler(handle);

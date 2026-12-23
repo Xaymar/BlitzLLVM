@@ -187,7 +187,7 @@ using namespace triangle_sort;
 		desc.push_stages = rhi::stage_compute;
 		layout           = rhi::get_layout(desc);
 		static const char* const defines[6] = { "#define BB_PREPARE 1\n", "#define BB_STAMP 1\n", "#define BB_HISTOGRAM 1\n", "#define BB_SCAN 1\n", "#define BB_SCATTER 1\n", "#define BB_EMIT 1\n" };
-		for (int k = 0; k < 6; k++) {
+		for (uint32_t k = 0; k < 6; k++) {
 			shaders[k]   = create_shader_source("sort.bbs", 'c', defines[k]);
 			pipelines[k] = rhi::create_compute_pipeline(shaders[k], layout);
 		}
@@ -212,7 +212,7 @@ using namespace triangle_sort;
 			uint32_t draw, at; // The first draw of the part, and where it is in the shared vertices or triangles.
 		};
 		std::vector<shared_copy> shared_vertex_copies, shared_triangle_copies;
-		auto share = [&](auto key_of, uint32_t merged_draw::* count, uint32_t& shared_count, std::vector<shared_copy>& copies, int component) {
+		auto share = [&](auto key_of, uint32_t merged_draw::* count, uint32_t& shared_count, std::vector<shared_copy>& copies, uint32_t component) {
 			for (uint32_t k = 0; k < n; k++) {
 				order[k] = k;
 			}
@@ -438,7 +438,7 @@ using namespace triangle_sort;
 			}
 			work[slot] = tables[slot] = rhi::gpu_buffer();
 		}
-		for (int k = 0; k < 6; k++) {
+		for (uint32_t k = 0; k < 6; k++) {
 			rhi::destroy_pipeline(pipelines[k]);
 			if (shaders[k]) {
 				destroy_shader(shaders[k]);

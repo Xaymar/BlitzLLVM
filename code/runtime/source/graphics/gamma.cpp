@@ -79,8 +79,8 @@ namespace bb::gfx::gamma {
 	{
 		if (!ready) {
 			ready = true;
-			for (int c = 0; c < 3; c++) {
-				for (int i = 0; i < 256; i++) {
+			for (uint32_t c = 0; c < 3; c++) {
+				for (uint32_t i = 0; i < 256; i++) {
 					working[c][i] = applied[c][i] = float(i);
 				}
 			}
@@ -90,7 +90,7 @@ namespace bb::gfx::gamma {
 	// All the colors there are with 3 bits of red and green and 2 of blue, from 0,0,0 to 255,255,255, with the blue in the lowest 2 bits of the index.
 	static void default_palette()
 	{
-		for (int i = 0; i < 256; i++) {
+		for (uint32_t i = 0; i < 256; i++) {
 			palette[i][0] = uint8_t(((i >> 5) * 255 + 3) / 7);
 			palette[i][1] = uint8_t((((i >> 2) & 7) * 255 + 3) / 7);
 			palette[i][2] = uint8_t(((i & 3) * 255 + 1) / 3);
@@ -109,10 +109,10 @@ namespace bb::gfx::gamma {
 		}
 		palette_dirty = false;
 		// The noise of a channel is the average gap between the values it has: a palette with 8 values of red has gaps of 36.4.
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			bool seen[256] = {};
 			int  count     = 0;
-			for (int i = 0; i < 256; i++) {
+			for (uint32_t i = 0; i < 256; i++) {
 				if (!seen[palette[i][c]]) {
 					seen[palette[i][c]] = true;
 					count++;
@@ -127,9 +127,9 @@ namespace bb::gfx::gamma {
 	static void update_palette_lookup()
 	{
 		std::vector<uint8_t> pixels(size_t(4096) * 68 * 4);
-		for (int z = 0; z < 64; z++) {
-			for (int y = 0; y < 64; y++) {
-				for (int x = 0; x < 64; x++) {
+		for (uint32_t z = 0; z < 64; z++) {
+			for (uint32_t y = 0; y < 64; y++) {
+				for (uint32_t x = 0; x < 64; x++) {
 					uint8_t rgb[3] = { uint8_t((x * 255 + 31) / 63), uint8_t((y * 255 + 31) / 63), uint8_t((z * 255 + 31) / 63) };
 					int     index  = palette_nearest(rgb[0], rgb[1], rgb[2]);
 					uint8_t* out   = &pixels[(size_t(y) * 4096 + size_t(z) * 64 + size_t(x)) * 4];
@@ -145,14 +145,14 @@ namespace bb::gfx::gamma {
 		// of the levels of its channels (the default one is), for which the rows 65 to 67 have the nearest level of red, green and blue
 		// for every value of 8 bits, so that it is found exactly instead of by the 6 bit lookup.
 		uint8_t* gap_row = &pixels[size_t(64) * 4096 * 4];
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			gap_row[c] = uint8_t(palette_steps[c] + 0.5f);
 		}
 		gap_row[3] = 255;
 		std::vector<int> levels[3];
-		for (int c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			bool seen[256] = {};
-			for (int i = 0; i < 256; i++) {
+			for (uint32_t i = 0; i < 256; i++) {
 				seen[palette[i][c]] = true;
 			}
 			for (int v = 0; v < 256; v++) {
@@ -162,7 +162,7 @@ namespace bb::gfx::gamma {
 			}
 		}
 		std::vector<uint32_t> colors;
-		for (int i = 0; i < 256; i++) {
+		for (uint32_t i = 0; i < 256; i++) {
 			colors.push_back(uint32_t(palette[i][0]) | (uint32_t(palette[i][1]) << 8) | (uint32_t(palette[i][2]) << 16));
 		}
 		std::sort(colors.begin(), colors.end());
@@ -171,7 +171,7 @@ namespace bb::gfx::gamma {
 		gap_row[4] = grid ? 255 : 0;
 		gap_row[7] = 255;
 		if (grid) {
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				for (int v = 0; v < 256; v++) {
 					int best = levels[c][0];
 					for (int level : levels[c]) {
@@ -201,8 +201,8 @@ namespace bb::gfx::gamma {
 
 	static bool is_identity()
 	{
-		for (int c = 0; c < 3; c++) {
-			for (int i = 0; i < 256; i++) {
+		for (uint32_t c = 0; c < 3; c++) {
+			for (uint32_t i = 0; i < 256; i++) {
 				if (applied[c][i] != float(i)) {
 					return false;
 				}
@@ -406,7 +406,7 @@ namespace bb::gfx {
 		if (changed) {
 			changed = false;
 			wait_gpu(); // The frame before may still read the tables.
-			for (int i = 0; i < 256; i++) {
+			for (uint32_t i = 0; i < 256; i++) {
 				table_mapped[i * 4 + 0] = applied[0][i] / 255.0f;
 				table_mapped[i * 4 + 1] = applied[1][i] / 255.0f;
 				table_mapped[i * 4 + 2] = applied[2][i] / 255.0f;
@@ -614,9 +614,9 @@ void bb_graphics_palette(const char* file)
 			bb_runtime_error("GraphicsPalette: the picture has to be 16 by 16 pixels.");
 			return;
 		}
-		for (int y = 0; y < 16; y++) {
+		for (uint32_t y = 0; y < 16; y++) {
 			const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-			for (int x = 0; x < 16; x++) {
+			for (uint32_t x = 0; x < 16; x++) {
 				memcpy(palette[y * 16 + x], row + x * 4, 3);
 			}
 		}

@@ -151,7 +151,7 @@ namespace bb::gfx {
 	{
 		float f[4];
 		texel_to_float4(format, texel, f);
-		for (int c = 0; c < 4; c++) {
+		for (uint32_t c = 0; c < 4; c++) {
 			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
 			rgba[c] = uint8_t(v * 255.0f + 0.5f);
 		}
@@ -257,7 +257,7 @@ namespace bb::gfx {
 		} else if (const packed_layout* l = packed_layout_of(img.format)) {
 			const uint16_t* packed = static_cast<const uint16_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
-				for (int c = 0; c < 4; c++) {
+				for (uint32_t c = 0; c < 4; c++) {
 					out[i * 4 + c] = l->bits[c] ? expand_field((packed[i] >> l->shift[c]) & ((1u << l->bits[c]) - 1u), l->bits[c]) : 255;
 				}
 			}
@@ -354,7 +354,7 @@ namespace bb::gfx {
 			uint16_t* packed = static_cast<uint16_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
 				uint32_t word = 0;
-				for (int c = 0; c < 4; c++) {
+				for (uint32_t c = 0; c < 4; c++) {
 					word |= l->bits[c] ? (narrow_field(rgba[i * 4 + c], l->bits[c]) << l->shift[c]) : 0u;
 				}
 				packed[i] = uint16_t(word);
@@ -1517,7 +1517,7 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 	vector4 cx = { -ox, float(e->frame_size.x) - ox, float(e->frame_size.x) - ox, -ox };
 	vector4 cy = { -oy, -oy, float(e->frame_size.y) - oy, float(e->frame_size.y) - oy };
 	float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
-	for (int i = 0; i < 4; i++) {
+	for (uint32_t i = 0; i < 4; i++) {
 		float x = m[0][0] * cx[i] + m[0][1] * cy[i], y = m[1][0] * cx[i] + m[1][1] * cy[i];
 		minx = x < minx ? x : minx;
 		maxx = x > maxx ? x : maxx;
@@ -1548,11 +1548,11 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 		int fx, fy;
 		frame_position(*e, frame, fx, fy);
 		// A pixel of this frame, outside of it there is nothing.
-		auto fetch = [&](int px, int py, int channel) -> float {
+		auto fetch = [&](int px, int py, uint32_t channel) -> float {
 			if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
 				return outside[channel];
 			}
-			return old[(size_t(fy + py) * size_t(e->sheet_size.x) + size_t(fx + px)) * 4 + size_t(channel)];
+			return old[(size_t(fy + py) * size_t(e->sheet_size.x) + size_t(fx + px)) * 4 + channel];
 		};
 		for (int y = 0; y < ih; y++) {
 			for (int x = 0; x < iw; x++) {
@@ -1566,12 +1566,12 @@ void bb_tform_image(int32_t handle, float a, float b, float c, float d)
 					int   ix = int(flx), iy = int(fly);
 					float tx = sx - flx, ty = sy - fly;
 					float w1 = (1 - tx) * (1 - ty), w2 = tx * (1 - ty), w3 = (1 - tx) * ty, w4 = tx * ty;
-					for (int ch = 0; ch < 3; ch++) {
+					for (uint32_t ch = 0; ch < 3; ch++) {
 						float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
 						pixel[ch] = uint8_t(int(v + 0.5f));
 					}
 				} else {
-					for (int ch = 0; ch < 3; ch++) {
+					for (uint32_t ch = 0; ch < 3; ch++) {
 						pixel[ch] = uint8_t(fetch(int(floorf(qx)), int(floorf(qy)), ch));
 					}
 				}
@@ -1646,7 +1646,7 @@ int32_t bb_load_buffer(int32_t buffer, const char* file)
 			float sx = (float(x) + 0.5f) * float(width) / float(target.area.w) - 0.5f;
 			int   x0 = int(floorf(sx));
 			float fx = sx - float(x0);
-			for (int ch = 0; ch < 4; ch++) {
+			for (uint32_t ch = 0; ch < 4; ch++) {
 				auto at = [&](int px, int py) -> float {
 					px = px < 0 ? 0 : (px >= width ? width - 1 : px);
 					py = py < 0 ? 0 : (py >= height ? height - 1 : py);

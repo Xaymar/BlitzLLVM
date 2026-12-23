@@ -373,7 +373,7 @@ namespace bb::gfx {
 				uint32_t       x0 = (x * 2 < width) ? x * 2 : width - 1, x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
 				const uint8_t* p[4] = { in + (size_t(y0) * width + x0) * 4, in + (size_t(y0) * width + x1) * 4, in + (size_t(y1) * width + x0) * 4, in + (size_t(y1) * width + x1) * 4 };
 				uint8_t*       o     = out + (size_t(y) * nw + x) * 4;
-				uint32_t       alpha = p[0][3] + p[1][3] + p[2][3] + p[3][3];
+				uint32_t       alpha = uint32_t(p[0][3] + p[1][3] + p[2][3] + p[3][3]);
 				for (uint32_t c = 0; c < 3; c++) {
 					if ((weighted || premultiplied) && srgb) {
 						float sum = 0.0f, weights = 0.0f;
@@ -384,7 +384,7 @@ namespace bb::gfx {
 						}
 						o[c] = linear_to_srgb(sum / weights);
 					} else if (weighted && alpha) {
-						uint32_t sum = p[0][c] * p[0][3] + p[1][c] * p[1][3] + p[2][c] * p[2][3] + p[3][c] * p[3][3];
+						uint32_t sum = uint32_t(p[0][c] * p[0][3] + p[1][c] * p[1][3] + p[2][c] * p[2][3] + p[3][c] * p[3][3]);
 						o[c]         = uint8_t((sum + alpha / 2) / alpha);
 					} else {
 						o[c] = uint8_t((p[0][c] + p[1][c] + p[2][c] + p[3][c] + 2) / 4);

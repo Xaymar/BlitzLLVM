@@ -254,7 +254,7 @@ using namespace pose;
 							// The frames, interleaved: for every frame, for every vertex, the position and the normal.
 							std::vector<float> words(size_t(md2->frames) * md2->vertices * md2_words);
 							for (size_t v = 0; v < size_t(md2->frames) * md2->vertices; v++) {
-								for (int k = 0; k < 3; k++) {
+								for (uint32_t k = 0; k < 3; k++) {
 									words[v * md2_words + k]     = md2->positions[v * 3 + size_t(k)];
 									words[v * md2_words + 3 + k] = md2->normals[v * 3 + size_t(k)];
 								}
@@ -397,7 +397,7 @@ using namespace pose;
 				if (md2.from && (p->from_serial != md2.from_serial)) {
 					std::vector<float> words(size_t(count) * md2_words);
 					for (size_t v = 0; v < count; v++) {
-						for (int k = 0; k < 3; k++) {
+						for (uint32_t k = 0; k < 3; k++) {
 							words[v * md2_words + size_t(k)]     = md2.from_positions[v * 3 + size_t(k)];
 							words[v * md2_words + 3 + size_t(k)] = md2.from_normals[v * 3 + size_t(k)];
 						}

@@ -721,7 +721,7 @@ const char* bb_screen_input(const char* prompt)
 			line[cursor] = 0;
 			int cx       = x + bb_string_width(line);
 			line[cursor] = under;
-			for (int c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				g.draw2d.color[c] = uint8_t(g.draw2d.clscolor[c] ^ 0xFF);
 			}
 			bb_rect(cx, y, current_width(), height, 1);
