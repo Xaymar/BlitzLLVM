@@ -56,7 +56,8 @@ namespace blitz::recompiler::x86 {
 	// ModRM: returns the register field, and the r/m operand (a register or memory).
 	static operand modrm(reader& r, int& regfield, int size) {
 		uint8_t m = r.u8();
-		int mod = m >> 6, rm = m & 7;
+		int mod = m >> 6;
+		int rm = m & 7;
 		regfield = (m >> 3) & 7;
 		if (mod == 3) {
 			return reg_op(rm, size);
