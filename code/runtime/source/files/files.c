@@ -57,7 +57,8 @@ static char* bb_find_name(const char* directory, const char* name) {
 	for (struct dirent* entry = readdir(handle); entry && !found; entry = readdir(handle)) {
 		const char* wanted = name;
 		const char* candidate = entry->d_name;
-		uint32_t wanted_codepoint, candidate_codepoint;
+		uint32_t wanted_codepoint;
+		uint32_t candidate_codepoint;
 		do {
 			wanted_codepoint = bb_utf8_next(&wanted);
 			candidate_codepoint = bb_utf8_next(&candidate);
@@ -392,7 +393,8 @@ static const char* bb_read_text(const char* data, size_t length) {
 
 // A line, without the line break. Both \r\n and \n end a line.
 const char* bb_read_line(int32_t handle) {
-	size_t cap = 128, len = 0;
+	size_t cap = 128;
+	size_t len = 0;
 	char* buffer = (char*)bb_malloc_or_fail(cap);
 	uint8_t byte;
 	while (bb_read_bytes(handle, &byte, 1, "ReadLine") == 1) {
