@@ -339,6 +339,8 @@ namespace bb::gfx {
 	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out);
 	/** Gives back what a surface had in the blocks, once the GPU is done with it. */
 	void pose_release(surface_pose*& pose);
+	/** Deletes what the GPU posed for a surface without giving its parts back: for when the blocks go with the device (destroy_poses). */
+	void pose_delete(surface_pose*& pose);
 	/** Records the copies and dispatches of the poses of the flush, before anything that draws them. */
 	void record_poses();
 	/** After a flush: forgets its poses, and frees the parts that no flush uses any more. */

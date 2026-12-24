@@ -420,6 +420,11 @@ namespace bb::gfx {
 		}
 	}
 
+	void pose_delete(surface_pose*& pose) {
+		delete pose;
+		pose = nullptr;
+	}
+
 	// The compute pipelines that pose skinned and MD2 meshes, made when the first one is posed, or by PreloadShader 0.
 	void preload_pose() {
 		if (layout) {
