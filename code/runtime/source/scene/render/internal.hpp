@@ -26,7 +26,7 @@ namespace bb::gfx {
 	void surface_buffers_flushed();
 	/** The buffers of the wide lines of a surface (SetEntityLineWidth above 1), made again when the buffers of the surface were filled
 	 *  with other vertices since (gpu is what upload_surface gave for it); null without lines. */
-	surface_gpu::wide_lines* wide_shape(bb::surface const& s, surface_gpu* gpu);
+	surface_gpu::wide_lines* wide_shape(bb::surface const & s, surface_gpu* gpu);
 
 	// The pipelines of 3D drawing, custom shaders and the depth buffers (scene/render/pipelines_3d.cpp).
 	/** The pipeline of a custom blend (see bb::custom_blend), made when first needed; wire for the wireframe version. */
@@ -34,7 +34,7 @@ namespace bb::gfx {
 	/** The pipeline to draw what has texture layers with the same state as the pipeline: its shader has the layers, made when this is first asked. */
 	bb::rhi::pipeline layered_pipeline_of(bb::rhi::pipeline base);
 	/** The pipeline of a merged draw of see-through draws (graphics/triangle_sort.cpp) with the state of the pipeline: its vertex shader reads the
-	    entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
+		entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
 	bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered);
 	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
 	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
@@ -45,17 +45,17 @@ namespace bb::gfx {
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
-	int32_t user_shader_for(bb::entity const& e, bb::material const& look, int32_t& values);
+	int32_t user_shader_for(bb::entity const & e, bb::material const & look, int32_t& values);
 	/** The version of a 3D pipeline that draws lines (surfaces with AddLine), made the first time a line surface is drawn with it. */
 	bb::rhi::pipeline line_pipeline_of(bb::rhi::pipeline base);
 	/** The version of a 3D pipeline that draws lines wider than 1 pixel as quads (BB_WIDE_LINES), made when first needed. */
 	bb::rhi::pipeline wide_pipeline_of(bb::rhi::pipeline base);
 	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
-	void masked_clear(vector4 const& rgba, uint8_t channels, bb::rhi::format format);
+	void masked_clear(vector4 const & rgba, uint8_t channels, bb::rhi::format format);
 	/** A depth buffer as something to sample, made when a sprite with a depth fade needs it. */
 	bb::rhi::binding_group depth_set_for(gpu_image& depth);
 	// The view that a pass draws to a depth buffer through: one of both depth and stencil, where the backend has a view of the depth alone for sampling.
-	uint64_t depth_target_view(gpu_image const& depth);
+	uint64_t depth_target_view(gpu_image const & depth);
 
 	// The buffers of the data of the draws (scene/render/record.cpp).
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
@@ -68,29 +68,26 @@ namespace bb::gfx {
 
 	// Small helpers of the recording of draws that the other parts use too.
 	// What TextureBlend asks of a texture, as the shaders say it: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none, 6 and 7 a normal map.
-	inline int texture_blend_code(int texture_blend)
-	{
-		static const int blend_codes[8] = { 5, 1, 0, 2, 3, 4, 6, 7 };
+	inline int texture_blend_code(int texture_blend) {
+		static const int blend_codes[8] = {5, 1, 0, 2, 3, 4, 6, 7};
 		return blend_codes[(texture_blend < 0 || texture_blend > 7) ? 2 : texture_blend];
 	}
+
 	// What a texture handle is bound as: handles of frames, aliases and views into one image share a descriptor set, so draws with
 	// them are instances of the same call.
-	inline uintptr_t texture_set_of(int handle)
-	{
+	inline uintptr_t texture_set_of(int handle) {
 		texture_entry* t = texture_of(handle);
 		return (t && t->set) ? uintptr_t(t->set.id) : 0;
 	}
+
 	// What draws are grouped by for their pipeline: the built-in one, and the custom shader that has a version of it.
-	inline uintptr_t pipeline_key(draw_record const& d)
-	{
+	inline uintptr_t pipeline_key(draw_record const & d) {
 		return uintptr_t(d.pipeline.id) ^ (uintptr_t(uint32_t(d.shader)) << 20);
 	}
+
 	// Whether two draws only differ in their data, which makes them instances of the same call.
-	inline bool same_draw_state(draw_record const& a, draw_record const& b)
-	{
-		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count)
-			&& (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color)
-			&& (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader) && (a.first_index == b.first_index) && !a.merged && !b.merged;
+	inline bool same_draw_state(draw_record const & a, draw_record const & b) {
+		return (a.pipeline == b.pipeline) && (a.vertex_buffer == b.vertex_buffer) && (a.base_vertex == b.base_vertex) && (a.vertex_second == b.vertex_second) && (a.index_buffer == b.index_buffer) && (a.index_count == b.index_count) && (a.texture_set == b.texture_set) && (a.layer_group == b.layer_group) && (a.cull == b.cull) && (a.depth_test == b.depth_test) && (a.depth_write == b.depth_write) && (a.oit == b.oit) && (a.stencil == b.stencil) && (a.blend_color == b.blend_color) && (a.depth_compare == b.depth_compare) && (a.bias == b.bias) && (a.slope == b.slope) && (a.shader == b.shader) && (a.first_index == b.first_index) && !a.merged && !b.merged;
 	}
 
 	// The data of the draws that wait to be recorded (scene/render/record.cpp).
@@ -101,7 +98,7 @@ namespace bb::gfx {
 	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
 	uint32_t parameter_block_of(int32_t shader, int32_t values);
-	uint32_t layer_group_of(int const* handles, uint32_t count);
+	uint32_t layer_group_of(int const * handles, uint32_t count);
 
 	// Ordering the draws of a pass and making instances of them (scene/render/sorting.cpp).
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
@@ -122,17 +119,17 @@ namespace bb::gfx {
 	extern uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
 	void collect_light(int handle, bb::entity& light, void* user);
 	extern scene_data* current_lights; // The lights of the camera that is being collected for, relative to it.
-	extern uint32_t    current_light_count; // How many of them there are.
-	extern uint32_t    current_light_hash; // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
-	extern uint32_t       channel_answer_count;
+	extern uint32_t current_light_count; // How many of them there are.
+	extern uint32_t current_light_hash; // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
+	extern uint32_t channel_answer_count;
 	// How much each light of the camera does where it does the most: its brightness. Negative lights darken, and count as much as
 	// positive ones.
 	extern float light_weight[max_lights];
-	void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height);
+	void prepare_light_grid(bb::entity const & cam, scene_data const & data, float width, float height);
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
-	void choose_lights(float* out, bool have_sphere, vector3 const& center, float radius, uint64_t channel);
+	void choose_lights(float* out, bool have_sphere, vector3 const & center, float radius, uint64_t channel);
 
 	// The camera that is drawn now, as the passes set it for the draws (scene/render/render_world.cpp).
 	extern matrix4x4 current_camera; // Where the camera is, for sprites that face it.
@@ -152,16 +149,15 @@ namespace bb::gfx {
 	bool md2_has_long_edges(bb::surface& s);
 	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
 	// nothing to cut. 'm' is the matrix of the entity.
-	bb::surface* clip_surface(bb::surface& src, matrix4x4 const& m);
+	bb::surface* clip_surface(bb::surface& src, matrix4x4 const & m);
 
 	// How the surfaces of an entity are painted, which finding the meshes of a pass and drawing them both ask.
 	// The texture on a layer (0 is the first) of a surface of an entity. Blitz3D puts the brush of the entity over the brush of the
 	// surface, a layer at a time: what EntityTexture or PaintEntity put on a layer is drawn instead of what the surface has there (a
 	// texture that LoadMesh found for the model, or PaintSurface), and the surface only shows through on layers the entity has
 	// nothing on. The faces of a level keep their own textures and lightmap.
-	inline int layer_texture(bb::entity const& e, bb::material const* paint, int layer)
-	{
-		int own     = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
+	inline int layer_texture(bb::entity const & e, bb::material const * paint, int layer) {
+		int own = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
 		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
 		if (e.type == bb::entity_type::BSP) {
 			return painted ? painted : own;
@@ -172,8 +168,7 @@ namespace bb::gfx {
 	// The blend mode of a surface of an entity. Like the textures, the brush of the entity is put over the brush of the surface:
 	// a blend that EntityBlend or PaintEntity gave the entity is used whatever the surface has, and otherwise the blend of the
 	// surface (from the model or PaintSurface) is, if it has one.
-	inline int surface_blend(bb::entity const& e, bb::material const* paint)
-	{
+	inline int surface_blend(bb::entity const & e, bb::material const * paint) {
 		if (e.drawn.blend_set || !paint || !paint->blend) {
 			return bb::entity_blend(e);
 		}
@@ -182,8 +177,7 @@ namespace bb::gfx {
 
 	// The blend color of a surface of an entity (SetEntityBlendColor, SetBrushBlendColor). Like everything else, what the entity
 	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
-	inline uint32_t surface_blend_color(bb::entity const& e, bb::material const* paint)
-	{
+	inline uint32_t surface_blend_color(bb::entity const & e, bb::material const * paint) {
 		if ((e.drawn.overrides & 16) || !paint) {
 			return e.look.blend_color;
 		}
@@ -191,23 +185,22 @@ namespace bb::gfx {
 	}
 
 	// Whether the surface has to be drawn with the see-through things, after what is solid.
-	inline bool surface_is_blended(bb::entity const& e, bb::surface const& s, float alpha)
-	{
-		bb::material const* paint     = s.painted ? &s.paint : nullptr;
-		int            texture_handle = layer_texture(e, paint, 0);
-		int            blend          = surface_blend(e, paint);
-		bb::material        look           = bb::surface_look(e, s);
-		texture_entry* texture        = texture_of(texture_handle);
-		bool           see_through    = texture && (texture->flags & TEXTURE_ALPHA) && !(texture->flags & TEXTURE_MASKED);
+	inline bool surface_is_blended(bb::entity const & e, bb::surface const & s, float alpha) {
+		bb::material const * paint = s.painted ? &s.paint : nullptr;
+		int texture_handle = layer_texture(e, paint, 0);
+		int blend = surface_blend(e, paint);
+		bb::material look = bb::surface_look(e, s);
+		texture_entry* texture = texture_of(texture_handle);
+		bool see_through = texture && (texture->flags & TEXTURE_ALPHA) && !(texture->flags & TEXTURE_MASKED);
 		// The original looks at the textures of a brush by how many there are: without BrushBlend or EntityBlend of 1 only a lone
 		// texture makes the surface see-through, with it any of them does. So four layers of textures with alpha that were made
 		// for a sprite (bumpyfun) are drawn solid and not blended with what is behind them.
 		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.drawn.blend_set;
-		int  top_layer      = texture_handle ? 0 : -1;
-		bool any_alpha      = see_through;
+		int top_layer = texture_handle ? 0 : -1;
+		bool any_alpha = see_through;
 		for (int layer = 1; layer < 8; layer++) {
-			int            handle = layer_texture(e, paint, layer);
-			texture_entry* extra  = texture_of(handle);
+			int handle = layer_texture(e, paint, layer);
+			texture_entry* extra = texture_of(handle);
 			if (handle && extra) {
 				top_layer = layer;
 				any_alpha = any_alpha || ((extra->flags & TEXTURE_ALPHA) && !(extra->flags & TEXTURE_MASKED));
@@ -224,8 +217,7 @@ namespace bb::gfx {
 	// pass: 0 draws what is solid, 1 what is see-through, 2 everything (for what has an order).
 	// The items are in the order of their depth, which is not the order the entities are in memory, so the lines of the entity
 	// that draw_entity reads are asked for a few items before.
-	inline void prefetch_entity(bb::buffer<draw_item> const& items, uint32_t index)
-	{
+	inline void prefetch_entity(bb::buffer<draw_item> const & items, uint32_t index) {
 		if (index < items.size) {
 			if (const char* ahead = reinterpret_cast<const char*>(bb::get_entity(items[index].handle))) {
 				for (size_t line = 0; line < 9; line++) {
@@ -236,22 +228,22 @@ namespace bb::gfx {
 	}
 
 	// Where a mesh is outside of the view (scene/render/render_world.cpp).
-	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const& m, vector3 const& origin, const vector4* planes);
+	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes);
 
 	// The state of the camera that the draws of a pass read, and drawing an entity (scene/render/draw.cpp).
-	extern bool  current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
-	extern bool  current_stencil; // Whether the camera has stencil (SetCameraStencil), which the stencil of the entities needs.
-	extern int   current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
-	extern bool  current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
-	extern bool  current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
+	extern bool current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
+	extern bool current_stencil; // Whether the camera has stencil (SetCameraStencil), which the stencil of the entities needs.
+	extern int current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
+	extern bool current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
+	extern bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
 	extern vector4 current_planes[6]; // The planes of what the camera sees, see mesh_collector.
 	extern vector2 current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
-	extern bool  current_clip_ok; // Whether triangles are cut to the view (perspective cameras only).
+	extern bool current_clip_ok; // Whether triangles are cut to the view (perspective cameras only).
 	// Where the entity that is drawn is among the see-through ones of the scene, from 0 for the farthest to 1 for the nearest (what order-independent transparency weighs by).
 	extern float blended_rank;
 	// Places per unit of distance between the nearest and the farthest see-through entity, so that a fragment can move from the place of its entity.
 	extern float blended_scale;
-	void draw_entity(draw_item const& item, int pass, bool depth_test);
+	void draw_entity(draw_item const & item, int pass, bool depth_test);
 
 	// What the camera commands (scene/camera.cpp) read of the renderer (scene/render/render_world.cpp).
 	/** The camera entity of the handle; a runtime error naming the command (what) if it is not a camera. */
@@ -261,9 +253,9 @@ namespace bb::gfx {
 	/** The size of what a camera draws to: its own buffer, the current one, or the size of Graphics. */
 	void camera_target_size(bb::entity& cam, int& w, int& h);
 	/** The part of a buffer of the given size that the camera draws to. Returns false if there is none. */
-	bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
+	bool camera_viewport(bb::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
 	/** Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix. */
-	void camera_view(int handle, bb::entity const& cam, matrix4x4& world, matrix4x4& view);
+	void camera_view(int handle, bb::entity const & cam, matrix4x4& world, matrix4x4& view);
 	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
-	void projection(matrix4x4& p, bb::entity const& cam, float width, float height);
+	void projection(matrix4x4& p, bb::entity const & cam, float width, float height);
 } // namespace bb::gfx

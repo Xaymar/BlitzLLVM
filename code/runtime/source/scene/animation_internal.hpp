@@ -22,20 +22,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
-
 #include <string>
+#include <time.h>
 #include <vector>
-
 #include "scene/scene.hpp"
 
 extern "C" {
-__attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
-int32_t bb_load_texture_flags(const char* file, int32_t flags);
-int32_t bb_texture_loading(int32_t handle);
-int32_t bb_filter_texture_flags(const char* file, int32_t flags);
-void    bb_texture_blend(int32_t handle, int32_t mode);
-void    bb_name_entity(int32_t handle, const char* name);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	int32_t bb_load_texture_flags(const char* file, int32_t flags);
+	int32_t bb_texture_loading(int32_t handle);
+	int32_t bb_filter_texture_flags(const char* file, int32_t flags);
+	void bb_texture_blend(int32_t handle, int32_t mode);
+	void bb_name_entity(int32_t handle, const char* name);
 }
 
 namespace bb {
@@ -53,9 +51,9 @@ namespace bb {
 	// are in the order of their frames (as far as they were looked at), and the place that was found last, which the next frame is
 	// almost always at or next to.
 	struct key_cache {
-		uint32_t hint    = 0;
+		uint32_t hint = 0;
 		uint32_t checked = 0;
-		bool     sorted  = true;
+		bool sorted = true;
 	};
 
 	// How many nodes use the same keys. Copies of a model (CopyEntity) read the keys of the model they were copied from instead of their own
@@ -73,16 +71,17 @@ namespace bb {
 	// How the weights of the blend shapes of a mesh change over time: one track for each shape, by its name, with its keys in the order
 	// of their frames. Shared by the copies of a model (CopyEntity) until one changes them.
 	struct weight_track {
-		std::string       name;
+		std::string name;
 		std::vector<key1> keys;
 	};
+
 	struct weight_tracks {
-		uint32_t                  refs = 1;
+		uint32_t refs = 1;
 		std::vector<weight_track> tracks;
 	};
 
 	/** The weight of a track at a frame: between the keys around it, the first before the first key and the last after the last. */
-	float sample_weight(std::vector<key1> const& keys, float frame);
+	float sample_weight(std::vector<key1> const & keys, float frame);
 	/** The track of that name (ASCII letters in any case), made if there is none; the tracks are made the node's own first. */
 	weight_track& weight_track_of(weight_tracks*& tracks, const char* name);
 	/** Puts a key into a track at its frame, or replaces the key of that frame. */
@@ -93,28 +92,28 @@ namespace bb {
 
 	// What a node does over time, and where it started.
 	struct anim_node {
-		int   parent = -1; // Index of another node, which always comes before this one.
-		int   handle = 0;  // The entity of this node.
-		bool  has_mesh = false;
-		bool  is_bone  = false;
-		bool  user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
-		bool  lazy      = false; // Its entity is pose_linked: apply_pose keeps its pose in animation::pose instead of writing it there.
-		vector3 pos = { 0, 0, 0 };
-		vector3 scale = { 1, 1, 1 };
-		quaternion        rot       = quaternion::identity();
+		int parent = -1; // Index of another node, which always comes before this one.
+		int handle = 0; // The entity of this node.
+		bool has_mesh = false;
+		bool is_bone = false;
+		bool user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
+		bool lazy = false; // Its entity is pose_linked: apply_pose keeps its pose in animation::pose instead of writing it there.
+		vector3 pos = {0, 0, 0};
+		vector3 scale = {1, 1, 1};
+		quaternion rot = quaternion::identity();
 		buffer<key3> pos_keys, scale_keys;
 		buffer<key4> rot_keys;
-		key_share*   shared = nullptr; // Set when the keys belong to more than this node (see key_share).
+		key_share* shared = nullptr; // Set when the keys belong to more than this node (see key_share).
 		weight_tracks* weights = nullptr; // The weights of the blend shapes of the mesh of this node over time, if they change.
 		mutable key_cache pos_cache, scale_cache, rot_cache;
-		matrix4x4 bind_model;    // Where the node is in the model, when nothing is animated.
+		matrix4x4 bind_model; // Where the node is in the model, when nothing is animated.
 		matrix4x4 inverse_bind;
 	};
 
 	// Where a node is at a time.
 	struct node_pose {
-		vector3    pos;
-		vector3    scale;
+		vector3 pos;
+		vector3 scale;
 		quaternion rot;
 	};
 
@@ -124,45 +123,46 @@ namespace bb {
 
 	// The animation of a model, kept by its top entity.
 	struct animation {
-		float             frames = 1, fps = 60;
+		float frames = 1, fps = 60;
 		buffer<anim_node*> nodes;
-		buffer<seq_range>  sequences; // 0 is all of the frames.
-		int               mode      = 0; // 0 = not playing, 1 = loop, 2 = ping pong, 3 = once
-		float             speed     = 1;
-		int               sequence  = 0;
-		float             time      = 0;
-		float             direction = 1;
+		buffer<seq_range> sequences; // 0 is all of the frames.
+		int mode = 0; // 0 = not playing, 1 = loop, 2 = ping pong, 3 = once
+		float speed = 1;
+		int sequence = 0;
+		float time = 0;
+		float direction = 1;
 		// A change from the pose a model had to the first pose of its new animation: where each node was, how many frames the
 		// change takes and how many have gone by.
 		buffer<node_pose> trans_from;
-		float             trans_length = 0, trans_time = 0;
+		float trans_length = 0, trans_time = 0;
 		// The last pose of every node, of which the nodes that are lazy (see pose_linked) are written into their entities only when
 		// something reads them (pose_link_sync): reading the entity of every bone every frame is most of the time of posing a model
 		// whose bones nothing looks at. pose_serial counts the poses, link_epoch is the pose_link_epoch the nodes were linked at.
 		buffer<node_pose> pose;
-		uint32_t          pose_serial = 1;
-		uint32_t          link_epoch  = 0;
+		uint32_t pose_serial = 1;
+		uint32_t link_epoch = 0;
 	};
 
 	// For each vertex of a surface: where it was and by which bones it is moved.
 	struct skin_data {
-		using vertex_vectors        = buffer<vector3, vertex_alignment>; // One per vertex, so aligned like the vertices.
-		uint32_t          mesh_node = 0;
-		vertex_vectors    bind_position;
-		vertex_vectors    bind_normal;
-		buffer<uint32_t>  start;         // Where the weights of a vertex start, one more than there are vertices.
-		buffer<int>       bone;          // Node index
-		buffer<float>     weight;
+		using vertex_vectors = buffer<vector3, vertex_alignment>; // One per vertex, so aligned like the vertices.
+		uint32_t mesh_node = 0;
+		vertex_vectors bind_position;
+		vertex_vectors bind_normal;
+		buffer<uint32_t> start; // Where the weights of a vertex start, one more than there are vertices.
+		buffer<int> bone; // Node index
+		buffer<float> weight;
 		// The bind pose in the space of the model (bind_position and bind_normal turned by the bind matrix of the mesh node), which
 		// only has to be worked out once. It is made the first time the model is posed.
-		bool              posed = false;
-		vertex_vectors    posed_position;
-		vertex_vectors    posed_normal;
+		bool posed = false;
+		vertex_vectors posed_position;
+		vertex_vectors posed_normal;
 		// For posing on the GPU (graphics/pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
 		// more than there are nodes (the first is the one of the vertices that no bone moves, node n is n + 1), and the vertex_version of
 		// the surface up to which every change of its vertices was a pose (see track_pose in scene/scene.hpp).
 		buffer<matrix4x4> palette;
-		uint32_t          pose_version = UINT32_MAX;
+		uint32_t pose_version = UINT32_MAX;
+
 		// For culling a pose whose vertices were not worked out on the CPU (see realize_pose in scene/scene.hpp): for each matrix of the palette,
 		// the box of the bind pose (posed_position) of the vertices that it moves (lo above hi for none), and the smallest and largest sum
 		// of the weights of a vertex that bones move. A vertex is a weighted sum of its point through the matrices of its bones, so it lies
@@ -171,20 +171,20 @@ namespace bb {
 		struct bone_box {
 			vector3 lo, hi;
 		};
-		buffer<bone_box>  bone_boxes;
-		float             weight_lo = 1, weight_hi = 1;
+
+		buffer<bone_box> bone_boxes;
+		float weight_lo = 1, weight_hi = 1;
 		// Blend shapes (scene/blend_shapes.hpp) move the bind pose: the bind matrix of the mesh node that posed_position was made with, and a number
 		// that changes whenever the shapes changed posed_position, from rest_lo to rest_hi (vertices), so that the GPU gets that part of its
 		// rest pose again (graphics/pose.cpp).
-		matrix4x4         bind = {};
-		uint32_t          rest_serial = 0;
-		uint32_t          rest_lo = 0, rest_hi = 0;
+		matrix4x4 bind = {};
+		uint32_t rest_serial = 0;
+		uint32_t rest_lo = 0, rest_hi = 0;
 		// Tells the GPU posing (graphics/pose.cpp) that this is another skin than the one whose rest pose it has, also when a new skin was
 		// made at the address of an old one (CaptureRestPose again). Never 0.
-		uint32_t          serial = next_serial();
+		uint32_t serial = next_serial();
 
-		static uint32_t next_serial()
-		{
+		static uint32_t next_serial() {
 			static uint32_t count = 0;
 			count = (count + 1) ? (count + 1) : 1;
 			return count;
@@ -197,8 +197,8 @@ namespace bb {
 	// The bones and weights of one vertex that VertexWeight gave, by the handles of the bones (CreateBone), as the nodes of the animation
 	// are only known when CaptureRestPose makes them. At most max_vertex_bones, the heaviest.
 	struct vertex_bones {
-		int      bone[max_vertex_bones];
-		float    weight[max_vertex_bones];
+		int bone[max_vertex_bones];
+		float weight[max_vertex_bones];
 		uint32_t count;
 	};
 
@@ -207,8 +207,8 @@ namespace bb {
 		buffer<vertex_bones> vertices;
 	};
 
-	void            destroy_weights(vertex_weights* w);
-	vertex_weights* clone_weights(vertex_weights const& w);
+	void destroy_weights(vertex_weights* w);
+	vertex_weights* clone_weights(vertex_weights const & w);
 
 	/**
 	 * Keeps the max_vertex_bones heaviest bones of each vertex that has more (.b3d files allow any number), and scales their weights so
@@ -217,8 +217,7 @@ namespace bb {
 	void limit_skin_bones(skin_data& s);
 
 	template<typename T, size_t Align>
-	inline void copy_buffer(buffer<T, Align>& to, buffer<T, Align> const& from)
-	{
+	inline void copy_buffer(buffer<T, Align>& to, buffer<T, Align> const & from) {
 		to.data = nullptr;
 		to.size = to.cap = 0;
 		to.reserve(from.size);
@@ -234,7 +233,8 @@ namespace bb {
 } // namespace bb
 
 namespace bb::anim {
-	[[noreturn]] void fail(const char* what);
+	[[noreturn]]
+	void fail(const char* what);
 	/** The matrix for a position, a scale and a rotation. */
 	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q);
 	/** The animation of the model that an entity is part of: the closest one above it that has one. */

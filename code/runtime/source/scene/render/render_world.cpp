@@ -15,25 +15,23 @@
 // pass. The camera commands of the Blitz API that the drawing reads (buffers, matrices, clip planes, stencil) are in scene/camera.cpp.
 // The other parts of the 3D renderer are in the files next to this one, see scene/render/internal.hpp.
 
-#include "core/compatibility.h"
-#include "scene/render/internal.hpp"
-#include "core/memory.h"
-#include "core/parallel.hpp"
-
-
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <bit>
 #include <chrono>
 #include <cmath>
-#include <mutex>
-#include <tuple>
 #include <map>
+#include <mutex>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
+#include "core/compatibility.h"
 #include "core/environment.h"
+#include "core/memory.h"
+#include "core/parallel.hpp"
+#include "scene/render/internal.hpp"
 extern "C" int32_t bb_is_debug(void);
 
 using namespace bb::gfx;
@@ -49,16 +47,15 @@ namespace bb::gfx {
 	typedef int int4 __attribute__((vector_size(16)));
 
 	// The planes of the view by component (see plane_lanes); the two lanes after the 6 planes are 0 and never looked at.
-	static plane_lanes planes_by_lane(const vector4* planes)
-	{
+	static plane_lanes planes_by_lane(const vector4* planes) {
 		plane_lanes l;
 		for (int half = 0; half < 2; half++) {
 			for (int lane = 0; lane < 4; lane++) {
-				int plane         = half * 4 + lane;
-				l.x[half][lane]   = (plane < 6) ? planes[plane][0] : 0.0f;
-				l.y[half][lane]   = (plane < 6) ? planes[plane][1] : 0.0f;
-				l.z[half][lane]   = (plane < 6) ? planes[plane][2] : 0.0f;
-				l.w[half][lane]   = (plane < 6) ? planes[plane][3] : 0.0f;
+				int plane = half * 4 + lane;
+				l.x[half][lane] = (plane < 6) ? planes[plane][0] : 0.0f;
+				l.y[half][lane] = (plane < 6) ? planes[plane][1] : 0.0f;
+				l.z[half][lane] = (plane < 6) ? planes[plane][2] : 0.0f;
+				l.w[half][lane] = (plane < 6) ? planes[plane][3] : 0.0f;
 			}
 		}
 		return l;
@@ -73,11 +70,10 @@ namespace bb::gfx {
 	// the corners and the answer are the same to the bit.
 	// Whether 8 corners (relative to the camera) are all on the outer side of one of the planes of a view: the box of a candidate of a
 	// shared pass (collect_view), whose corners are made once for all cameras.
-	static bool corners_outside_view(vector3 const* corners, const vector4* planes)
-	{
+	static bool corners_outside_view(vector3 const * corners, const vector4* planes) {
 		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p       = planes[plane];
-			bool           outside = true;
+			vector4 const & p = planes[plane];
+			bool outside = true;
 			for (int corner = 0; corner < 8 && outside; corner++) {
 				// A bit of room, so that what only touches the edge of the view is still drawn.
 				outside = p[0] * corners[corner][0] + p[1] * corners[corner][1] + p[2] * corners[corner][2] + p[3] < -0.01f;
@@ -89,8 +85,7 @@ namespace bb::gfx {
 		return false;
 	}
 
-	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const& m, vector3 const& origin, const vector4* planes)
-	{
+	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 lo, hi;
@@ -98,12 +93,12 @@ namespace bb::gfx {
 			return false;
 		}
 		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
-		const float4 lx = { lo[0], hi[0], lo[0], hi[0] }, ly = { lo[1], lo[1], hi[1], hi[1] };
-		const float4 lz[2] = { splat(lo[2]), splat(hi[2]) };
+		const float4 lx = {lo[0], hi[0], lo[0], hi[0]}, ly = {lo[1], lo[1], hi[1], hi[1]};
+		const float4 lz[2] = {splat(lo[2]), splat(hi[2])};
 		float4 corner[3][2]; // [x, y, z][corners 0-3, 4-7]
 		for (uint32_t row = 0; row < 3; row++) {
 			const float4 xy = splat(m[0 + row]) * lx + splat(m[4 + row]) * ly;
-			const float4 t  = splat(float(double(m[12 + row]) - double(origin[row])));
+			const float4 t = splat(float(double(m[12 + row]) - double(origin[row])));
 			for (uint32_t half = 0; half < 2; half++) {
 				corner[row][half] = xy + splat(m[8 + row]) * lz[half] + t;
 			}
@@ -111,10 +106,9 @@ namespace bb::gfx {
 		// A bit of room, so that what only touches the edge of the view is still drawn.
 		const float4 limit = splat(-0.01f);
 		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p  = planes[plane];
-			const float4   px = splat(p[0]), py = splat(p[1]), pz = splat(p[2]), pw = splat(p[3]);
-			const int4     outside = ((px * corner[0][0] + py * corner[1][0] + pz * corner[2][0] + pw) < limit)
-			                     & ((px * corner[0][1] + py * corner[1][1] + pz * corner[2][1] + pw) < limit);
+			vector4 const & p = planes[plane];
+			const float4 px = splat(p[0]), py = splat(p[1]), pz = splat(p[2]), pw = splat(p[3]);
+			const int4 outside = ((px * corner[0][0] + py * corner[1][0] + pz * corner[2][0] + pw) < limit) & ((px * corner[0][1] + py * corner[1][1] + pz * corner[2][1] + pw) < limit);
 			if (outside[0] & outside[1] & outside[2] & outside[3]) {
 				return true;
 			}
@@ -125,8 +119,7 @@ namespace bb::gfx {
 	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
 	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats. All 6
 	// planes are tested at once, with the planes by component (the same operations in the same order as one plane at a time).
-	static bool sphere_outside_view(bb::cull_record const& r, vector3 const& origin, plane_lanes const& planes, float camera_growth)
-	{
+	static bool sphere_outside_view(bb::cull_record const & r, vector3 const & origin, plane_lanes const & planes, float camera_growth) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 center;
@@ -134,16 +127,15 @@ namespace bb::gfx {
 			center[row] = float(double(r.center[row]) - double(origin[row]));
 		}
 		const float4 x = splat(center[0]), y = splat(center[1]), z = splat(center[2]);
-		const float4 limit  = splat(-((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f));
-		const int4   first  = (planes.x[0] * x + planes.y[0] * y + planes.z[0] * z + planes.w[0]) < limit;
-		const int4   second = (planes.x[1] * x + planes.y[1] * y + planes.z[1] * z + planes.w[1]) < limit;
+		const float4 limit = splat(-((r.sprite ? r.radius * camera_growth : r.radius) + 0.01f));
+		const int4 first = (planes.x[0] * x + planes.y[0] * y + planes.z[0] * z + planes.w[0]) < limit;
+		const int4 second = (planes.x[1] * x + planes.y[1] * y + planes.z[1] * z + planes.w[1]) < limit;
 		return (first[0] | first[1] | first[2] | first[3] | second[0] | second[1]) != 0;
 	}
 
 	// Remembers the sphere around a mesh for as long as it stays where it is and its vertices do not change. Anything that
 	// can not be told from its place and vertices (planes, terrain, children) is drawn as before.
-	static void remember_mesh(int handle, bb::entity& mesh, matrix4x4 const& m)
-	{
+	static void remember_mesh(int handle, bb::entity& mesh, matrix4x4 const & m) {
 		bb::cull_record& r = bb::cull_record_of(handle);
 		vector3 lo, hi;
 		if (mesh.parent || plane_of(mesh) || terrain_of(mesh) || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
@@ -173,10 +165,11 @@ namespace bb::gfx {
 			float magnitude = fabsf(r.center[0]) + fabsf(r.center[1]) + fabsf(r.center[2]);
 			r.radius = (sqrtf(reach) + held) * size * fmaxf(1.0f, growth) * 1.01f + 1e-5f * magnitude + 1e-3f;
 		} else {
-			vector3 local, half; float diagonal = 0;
+			vector3 local, half;
+			float diagonal = 0;
 			for (uint32_t k = 0; k < 3; k++) {
 				local[k] = 0.5f * (lo[k] + hi[k]);
-				half[k]  = 0.5f * (hi[k] - lo[k]);
+				half[k] = 0.5f * (hi[k] - lo[k]);
 				diagonal += half[k] * half[k];
 			}
 			for (uint32_t row = 0; row < 3; row++) {
@@ -194,8 +187,7 @@ namespace bb::gfx {
 	}
 
 	// Whether a mesh that the spatial grid did not ask about is really outside of the view, which debug programs check.
-	static bool mesh_skippable(int handle, bb::entity&, void* user)
-	{
+	static bool mesh_skippable(int handle, bb::entity&, void* user) {
 		mesh_collector* c = static_cast<mesh_collector*>(user);
 		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, *c->lanes, c->camera_growth);
 	}
@@ -205,29 +197,26 @@ namespace bb::gfx {
 	// TransparencyDistanceSortMode: bit 0, whether see-through draws are ordered along the view axis and not by distance in space; bit 1,
 	// whether the triangles of see-through draws of the same state are sorted on the GPU too (graphics/triangle_sort.cpp).
 	static int sort_view = 0;
-	static bool transparency_distance_sort_mode()
-	{
+
+	static bool transparency_distance_sort_mode() {
 		return (sort_view & 1) != 0;
 	}
 
-	static bool sort_triangles()
-	{
+	static bool sort_triangles() {
 		return (sort_view & 2) != 0;
 	}
 
-	static void collect_mesh(int handle, bb::entity& mesh, void* user)
-	{
+	static void collect_mesh(int handle, bb::entity& mesh, void* user) {
 		mesh_collector* c = static_cast<mesh_collector*>(user);
 		// What is outside of the view is found from the record, without reading the rest of the entity or making its matrix.
 		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_size).
 		bb::cull_record& record = bb::cull_record_of(handle);
-		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh)
-			&& sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
+		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh) && sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
 			return;
 		}
 		matrix4x4 m = bb::world_matrix(handle);
 		// The distance is the one in space, not the one in front of the camera: it is what Blitz3D sorts and fades by.
-		vector3 const& origin = c->eye ? *c->eye : *c->origin;
+		vector3 const & origin = c->eye ? *c->eye : *c->origin;
 		float dx = float(double(m[12]) - double(origin[0])), dy = float(double(m[13]) - double(origin[1])), dz = float(double(m[14]) - double(origin[2]));
 		float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 
@@ -275,9 +264,9 @@ namespace bb::gfx {
 		float sort = depth;
 		if (transparency_distance_sort_mode()) {
 			float length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
-			sort         = (length > 0) ? (dx * current_camera[8] + dy * current_camera[9] + dz * current_camera[10]) / length : depth;
+			sort = (length > 0) ? (dx * current_camera[8] + dy * current_camera[9] + dz * current_camera[10]) / length : depth;
 		}
-		draw_item item         = { handle, alpha, depth, sort, mesh.order };
+		draw_item item = {handle, alpha, depth, sort, mesh.order};
 		if (mesh.order > 0) {
 			c->list->behind.push(item);
 		} else if (mesh.order < 0) {
@@ -292,15 +281,13 @@ namespace bb::gfx {
 		}
 	}
 
-
 	// and 0 at the far plane, which together with the float depth buffer keeps the precision even over the whole range
 	// instead of using most of it close to the camera.
-	void projection(matrix4x4& p, bb::entity const& cam, float width, float height)
-	{
+	void projection(matrix4x4& p, bb::entity const & cam, float width, float height) {
 		if (cam.cam->cam_custom_projection) {
 			// The matrix of the program has Y up and the depth from 0 at the near plane to 1 at the far plane. The renderer's Y points
 			// down and its depth is reversed: the second row is negated and the third becomes the fourth minus the third.
-			matrix4x4 const& m = cam.cam->cam_projection_matrix;
+			matrix4x4 const & m = cam.cam->cam_projection_matrix;
 			for (uint32_t c = 0; c < 4; c++) {
 				p[c * 4 + 0] = m[c * 4 + 0];
 				p[c * 4 + 1] = -m[c * 4 + 1];
@@ -314,17 +301,17 @@ namespace bb::gfx {
 		p = {};
 		if (cam.cam->cam_projection == 2) {
 			// Orthographic: the view is as wide as the perspective one is at the near plane, and depth is linear.
-			sx    = cam.cam->cam_zoom / n;
-			sy    = sx * (width / height);
-			p[0]  = sx;
-			p[5]  = -sy; // Vulkan's Y points down.
+			sx = cam.cam->cam_zoom / n;
+			sy = sx * (width / height);
+			p[0] = sx;
+			p[5] = -sy; // Vulkan's Y points down.
 			p[10] = -1 / (f - n);
 			p[14] = f / (f - n);
 			p[15] = 1;
 			return;
 		}
-		p[0]  = sx;
-		p[5]  = -sy; // Vulkan's Y points down.
+		p[0] = sx;
+		p[5] = -sy; // Vulkan's Y points down.
 		p[10] = -n / (f - n);
 		p[11] = 1;
 		p[14] = f * n / (f - n);
@@ -336,22 +323,21 @@ namespace bb::gfx {
 	// picture sees off to one side), and 'pixels' the scale of the first column, which says how big sprites are.
 	struct camera_lens {
 		float near_plane, far_plane, zoom, pixels;
-		bool  ortho, custom;
+		bool ortho, custom;
 	};
 
-	static camera_lens lens_of(bb::entity const& cam, float width, float height)
-	{
-		camera_lens lens = { cam.cam->cam_near, cam.cam->cam_far, cam.cam->cam_zoom, cam.cam->cam_zoom, cam.cam->cam_projection == 2, false };
+	static camera_lens lens_of(bb::entity const & cam, float width, float height) {
+		camera_lens lens = {cam.cam->cam_near, cam.cam->cam_far, cam.cam->cam_zoom, cam.cam->cam_zoom, cam.cam->cam_projection == 2, false};
 		if (lens.ortho) {
 			lens.pixels = cam.cam->cam_zoom / cam.cam->cam_near;
 		}
 		if (!cam.cam->cam_custom_projection) {
 			return lens;
 		}
-		matrix4x4 const& m = cam.cam->cam_projection_matrix;
-		lens.custom    = true;
-		lens.ortho     = (fabsf(m[3]) < 1e-7f) && (fabsf(m[7]) < 1e-7f) && (fabsf(m[11]) < 1e-7f);
-		double w       = lens.ortho ? 1.0 : double(m[11]); // How much of z the fourth row takes.
+		matrix4x4 const & m = cam.cam->cam_projection_matrix;
+		lens.custom = true;
+		lens.ortho = (fabsf(m[3]) < 1e-7f) && (fabsf(m[7]) < 1e-7f) && (fabsf(m[11]) < 1e-7f);
+		double w = lens.ortho ? 1.0 : double(m[11]); // How much of z the fourth row takes.
 		double a = double(m[10]) / w, b = double(m[14]) / w;
 		double n = (a != 0) ? -b / a : 0, f = 0;
 		if (lens.ortho) {
@@ -361,54 +347,64 @@ namespace bb::gfx {
 		}
 		if (std::isfinite(n) && std::isfinite(f) && (n > 0) && (f > n)) {
 			lens.near_plane = float(n);
-			lens.far_plane  = float(f);
+			lens.far_plane = float(f);
 		}
 		// Where the edges of the view are at a distance of 1 (perspective), or at all (orthographic): x from (-1 - m8) / m0 to (1 - m8) / m0.
 		double sx = double(m[0]) / w, sy = double(m[5]) / w, ox = double(lens.ortho ? m[12] : m[8]) / w, oy = double(lens.ortho ? m[13] : m[9]) / w;
 		lens.pixels = float(sx);
 		if ((sx != 0) && (sy != 0)) {
 			double half_x = (1 + fabs(ox)) / fabs(sx), half_y = (1 + fabs(oy)) / fabs(sy);
-			double zoom   = std::min(1 / half_x, (1 / half_y) * (double(height) / double(width)));
-			lens.zoom     = float(lens.ortho ? zoom * lens.near_plane : zoom);
+			double zoom = std::min(1 / half_x, (1 / half_y) * (double(height) / double(width)));
+			lens.zoom = float(lens.ortho ? zoom * lens.near_plane : zoom);
 		}
 		return lens;
 	}
 
 	// Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix.
-	void camera_view(int handle, bb::entity const& cam, matrix4x4& world, matrix4x4& view)
-	{
+	void camera_view(int handle, bb::entity const & cam, matrix4x4& world, matrix4x4& view) {
 		if (cam.cam->cam_custom_view) {
-			view  = cam.cam->cam_view_matrix;
+			view = cam.cam->cam_view_matrix;
 			world = affine_inverse(view);
 			return;
 		}
 		world = bb::world_matrix(handle);
-		view  = affine_inverse(world);
+		view = affine_inverse(world);
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
-	bool camera_viewport(bb::entity const& cam, int buffer_w, int buffer_h, int32_rect_t& viewport)
-	{
+	bool camera_viewport(bb::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport) {
 		viewport = cam.cam->cam_viewport;
-		if (viewport.w < 0) { viewport.w = buffer_w; }
-		if (viewport.h < 0) { viewport.h = buffer_h; }
-		if (viewport.x < 0) { viewport.w += viewport.x; viewport.x = 0; }
-		if (viewport.y < 0) { viewport.h += viewport.y; viewport.y = 0; }
-		if (viewport.x + viewport.w > buffer_w) { viewport.w = buffer_w - viewport.x; }
-		if (viewport.y + viewport.h > buffer_h) { viewport.h = buffer_h - viewport.y; }
+		if (viewport.w < 0) {
+			viewport.w = buffer_w;
+		}
+		if (viewport.h < 0) {
+			viewport.h = buffer_h;
+		}
+		if (viewport.x < 0) {
+			viewport.w += viewport.x;
+			viewport.x = 0;
+		}
+		if (viewport.y < 0) {
+			viewport.h += viewport.y;
+			viewport.y = 0;
+		}
+		if (viewport.x + viewport.w > buffer_w) {
+			viewport.w = buffer_w - viewport.x;
+		}
+		if (viewport.y + viewport.h > buffer_h) {
+			viewport.h = buffer_h - viewport.y;
+		}
 		return (viewport.w > 0) && (viewport.h > 0) && ((cam.cam->cam_projection != 0) || cam.cam->cam_custom_projection);
 	}
 
 	// Mirrors are pivots of the class Mirror, and show the world as it would be seen from the other side of their ground.
-	static void collect_mirror(int handle, bb::entity&, void* user)
-	{
+	static void collect_mirror(int handle, bb::entity&, void* user) {
 		static_cast<camera_collector*>(user)->handles.push(handle);
 	}
 
 	// The planes of what a view-projection matrix (without a translation) sees, with normals of length 1: left, right, bottom,
 	// top, far and near (the depth is reversed).
-	static void view_planes(matrix4x4 const& vp, vector4* planes)
-	{
+	static void view_planes(matrix4x4 const & vp, vector4* planes) {
 		vector4 row[4];
 		for (uint32_t r = 0; r < 4; r++) {
 			for (uint32_t c = 0; c < 4; c++) {
@@ -433,13 +429,12 @@ namespace bb::gfx {
 
 	// What a camera culls by: its own view, or the view that CameraCullingSource names. Frustum culling is always on.
 	struct culling_choice {
-		bool  has_source = false; // Whether the planes are the ones of another camera.
+		bool has_source = false; // Whether the planes are the ones of another camera.
 		vector4 planes[6] = {}; // Of that camera, for positions relative to 'origin'.
 		vector3 origin = {};
 	};
 
-	static void culling_planes_of(bb::entity const& cam, int handle, int target_w, int target_h, vector4* planes, vector3& origin)
-	{
+	static void culling_planes_of(bb::entity const & cam, int handle, int target_w, int target_h, vector4* planes, vector3& origin) {
 		int32_rect_t viewport;
 		if (!camera_viewport(cam, target_w, target_h, viewport)) {
 			viewport.w = target_w;
@@ -451,22 +446,21 @@ namespace bb::gfx {
 		projection(proj, cam, float(viewport.w), float(viewport.h));
 		vp = proj * view;
 		view_planes(vp, planes);
-		origin = { world[12], world[13], world[14] };
+		origin = {world[12], world[13], world[14]};
 	}
 
 	// Follows the chain of CameraCullingSource to the camera that does its own culling. A chain that is a loop, or ends in a
 	// camera that is gone, stops where it is. A camera that does not draw (CameraProjMode 0) can still be the one that decides.
-	static culling_choice choose_culling(int handle, bb::entity const& cam, int target_w, int target_h)
-	{
+	static culling_choice choose_culling(int handle, bb::entity const & cam, int target_w, int target_h) {
 		culling_choice choice;
-		int            seen[8];
-		int            count   = 0;
-		int            current = handle;
-		bb::entity const* e = &cam;
+		int seen[8];
+		int count = 0;
+		int current = handle;
+		bb::entity const * e = &cam;
 		while (e->cam->cam_cull_source && count < 8) {
 			seen[count++] = current;
 			int next = e->cam->cam_cull_source;
-			bb::entity const* n = bb::get_entity(next);
+			bb::entity const * n = bb::get_entity(next);
 			bool loops = false;
 			for (int i = 0; i < count; i++) {
 				loops = loops || (seen[i] == next);
@@ -475,7 +469,7 @@ namespace bb::gfx {
 				break;
 			}
 			current = next;
-			e       = n;
+			e = n;
 		}
 		if (current != handle) {
 			choice.has_source = true;
@@ -487,17 +481,16 @@ namespace bb::gfx {
 	// The part of a camera's picture that a mirror can be seen in, and the plane of the mirror (its ground, the X and Z axes of the
 	// entity), in the world. What is in front of the mirror (the side its Y axis points to) has a*x + b*y + c*z + d above 0.
 	struct mirror_view {
-		vector4      plane;
+		vector4 plane;
 		int32_rect_t pixels; // In the viewport, a pixel wider on every side than where the plane is.
 	};
 
 	// The inverse of any 4x4 matrix with doubles (Gauss-Jordan with the largest pivot). False if it flattens everything.
-	static bool full_inverse(matrix4x4 const& m, double* out)
-	{
+	static bool full_inverse(matrix4x4 const & m, double* out) {
 		double a[4][8];
 		for (uint32_t r = 0; r < 4; r++) {
 			for (uint32_t c = 0; c < 4; c++) {
-				a[r][c]     = double(m[c * 4 + r]);
+				a[r][c] = double(m[c * 4 + r]);
 				a[r][c + 4] = (r == c) ? 1.0 : 0.0;
 			}
 		}
@@ -540,12 +533,11 @@ namespace bb::gfx {
 	// Where the mirror at t can be seen by the camera at cam_world with the view-projection vp (with the translation): the plane is cut
 	// by the box of what the camera sees (bounded by its far plane), and the corners of that cut, on the screen, give a rectangle. False
 	// when the camera is behind the mirror or does not see its plane, then the mirror is not drawn at all.
-	static bool mirror_in_view(matrix4x4 const& t, matrix4x4 const& cam_world, matrix4x4 const& vp, int32_rect_t const& viewport, mirror_view& out)
-	{
+	static bool mirror_in_view(matrix4x4 const & t, matrix4x4 const & cam_world, matrix4x4 const & vp, int32_rect_t const & viewport, mirror_view& out) {
 		// The normal of the ground of the mirror, to the side its Y axis points to (a scale of the entity can make X and Z not at right angles to Y).
-		double ax[3] = { t[0], t[1], t[2] }, ay[3] = { t[4], t[5], t[6] }, az[3] = { t[8], t[9], t[10] };
-		double n[3]  = { az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0] };
-		double len   = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+		double ax[3] = {t[0], t[1], t[2]}, ay[3] = {t[4], t[5], t[6]}, az[3] = {t[8], t[9], t[10]};
+		double n[3] = {az[1] * ax[2] - az[2] * ax[1], az[2] * ax[0] - az[0] * ax[2], az[0] * ax[1] - az[1] * ax[0]};
+		double len = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 		if (len < 1e-20) {
 			return false; // A mirror that is flattened to a line has no plane.
 		}
@@ -557,28 +549,28 @@ namespace bb::gfx {
 		if (n[0] * cam_world[12] + n[1] * cam_world[13] + n[2] * cam_world[14] + d <= 0) {
 			return false; // The camera is behind the mirror (or in it).
 		}
-		out.plane = { float(n[0]), float(n[1]), float(n[2]), float(d) };
+		out.plane = {float(n[0]), float(n[1]), float(n[2]), float(d)};
 
 		// The plane in the coordinates after the projection: a point there is (x, y, z, 1) times a positive number in front of the camera.
 		double inv[16];
 		if (!full_inverse(vp, inv)) {
 			return false;
 		}
-		double pw[4] = { n[0], n[1], n[2], d }, q[4];
+		double pw[4] = {n[0], n[1], n[2], d}, q[4];
 		for (int c = 0; c < 4; c++) {
 			q[c] = pw[0] * inv[c * 4 + 0] + pw[1] * inv[c * 4 + 1] + pw[2] * inv[c * 4 + 2] + pw[3] * inv[c * 4 + 3];
 		}
 		// The edges of the box from -1 to 1 across and up and 0 to 1 deep, where they go through the plane.
-		double lo[2] = { 2, 2 }, hi[2] = { -2, -2 };
-		bool   seen  = false;
+		double lo[2] = {2, 2}, hi[2] = {-2, -2};
+		bool seen = false;
 		for (int a = 0; a < 8; a++) {
 			for (int axis = 0; axis < 3; axis++) {
 				int b = a | (1 << axis);
 				if (b == a) {
 					continue;
 				}
-				double pa[3] = { (a & 1) ? 1.0 : -1.0, (a & 2) ? 1.0 : -1.0, (a & 4) ? 1.0 : 0.0 };
-				double pb[3] = { (b & 1) ? 1.0 : -1.0, (b & 2) ? 1.0 : -1.0, (b & 4) ? 1.0 : 0.0 };
+				double pa[3] = {(a & 1) ? 1.0 : -1.0, (a & 2) ? 1.0 : -1.0, (a & 4) ? 1.0 : 0.0};
+				double pb[3] = {(b & 1) ? 1.0 : -1.0, (b & 2) ? 1.0 : -1.0, (b & 4) ? 1.0 : 0.0};
 				double fa = q[0] * pa[0] + q[1] * pa[1] + q[2] * pa[2] + q[3];
 				double fb = q[0] * pb[0] + q[1] * pb[1] + q[2] * pb[2] + q[3];
 				if ((fa < 0) == (fb < 0)) {
@@ -587,8 +579,8 @@ namespace bb::gfx {
 				double s = fa / (fa - fb);
 				for (int k = 0; k < 2; k++) {
 					double p = pa[k] + (pb[k] - pa[k]) * s;
-					lo[k]    = std::min(lo[k], p);
-					hi[k]    = std::max(hi[k], p);
+					lo[k] = std::min(lo[k], p);
+					hi[k] = std::max(hi[k], p);
 				}
 				seen = true;
 			}
@@ -603,37 +595,36 @@ namespace bb::gfx {
 		y0 = std::max(y0, 0);
 		x1 = std::min(x1, viewport.w);
 		y1 = std::min(y1, viewport.h);
-		out.pixels = { x0, y0, x1 - x0, y1 - y0 };
+		out.pixels = {x0, y0, x1 - x0, y1 - y0};
 		return (x1 > x0) && (y1 > y0);
 	}
 
 	// Draws the world for a camera that is at cam_world and looks through view. The pictures that mirrors make are
 	// drawn first and keep to the depth of each other, with the triangles the other way around as the image is reversed.
-	static antialias_plan aa_plan;     // What AntiAlias does for the camera that is drawn.
-	static matrix4x4 aa_vp;   // The view and projection of the camera without the jitter, and where it is.
-	static double         aa_origin[3];
+	static antialias_plan aa_plan; // What AntiAlias does for the camera that is drawn.
+	static matrix4x4 aa_vp; // The view and projection of the camera without the jitter, and where it is.
+	static double aa_origin[3];
 
 	// Sets up what the draws of one camera's picture are made with: the camera state that draw_entity reads, the scene data of the picture
 	// (data, which the draws choose their lights from, so it has to live until they are made), and the planes it culls with. Positions are
 	// relative to origin, which is where the camera is, unless it shares the pass of other cameras (see render_group).
-	static void enter_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, int32_rect_t viewport, vector3 const& origin, scene_data& data, vector4* planes, float& camera_growth, mirror_view const* mirror)
-	{
+	static void enter_pass(bb::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, int32_rect_t viewport, vector3 const & origin, scene_data& data, vector4* planes, float& camera_growth, mirror_view const * mirror) {
 		data = shared; // Each pass moves the lights by where its camera is.
 		matrix4x4 proj;
-		current_camera    = cam_world;
+		current_camera = cam_world;
 		current_reflected = reflected;
-		current_stencil   = cam.cam->cam_stencil;
-		current_depth_test  = cam.cam->cam_depth_test;
+		current_stencil = cam.cam->cam_stencil;
+		current_depth_test = cam.cam->cam_depth_test;
 		current_depth_write = cam.cam->cam_depth_write;
-		current_plain       = (cam.cam->cam_depth_test == 3) && (cam.cam->cam_channels == 15);
+		current_plain = (cam.cam->cam_depth_test == 3) && (cam.cam->cam_channels == 15);
 		camera_lens lens = lens_of(cam, float(viewport.w), float(viewport.h));
 		current_view[0] = lens.zoom;
 		current_view[1] = lens.far_plane;
 		current_view[2] = float(viewport.h) / float(viewport.w);
 		projection(proj, cam, float(viewport.w), float(viewport.h));
-		current_near     = lens.near_plane;
+		current_near = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
-		current_clip_ok  = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
+		current_clip_ok = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 
@@ -645,8 +636,8 @@ namespace bb::gfx {
 		view_rotation[12] = view_rotation[13] = view_rotation[14] = 0;
 		current_origin = origin;
 		// A camera that shares the pass of others (see render_group) is not at the origin: its view moves by the rest, in double.
-		const vector3 eye   = { cam_world[12], cam_world[13], cam_world[14] };
-		const double  shift_to_eye[3] = { double(origin[0]) - double(eye[0]), double(origin[1]) - double(eye[1]), double(origin[2]) - double(eye[2]) };
+		const vector3 eye = {cam_world[12], cam_world[13], cam_world[14]};
+		const double shift_to_eye[3] = {double(origin[0]) - double(eye[0]), double(origin[1]) - double(eye[1]), double(origin[2]) - double(eye[2])};
 		memcpy(current_view_rotation.data(), view_rotation.data(), sizeof(current_view_rotation));
 		if (aa_plan.mode) {
 			// SMAA T2x: the picture moves by a fraction of a pixel, which the pass after the camera undoes by looking at where everything was.
@@ -666,8 +657,8 @@ namespace bb::gfx {
 		for (uint32_t k = 0; k < 3; k++) {
 			to_eye[12 + k] = float(shift_to_eye[k]);
 		}
-		data.views          = { 1, 0, 0, 0 };
-		data.viewport[0]    = { float(viewport.w), float(viewport.h), 0, 0 };
+		data.views = {1, 0, 0, 0};
+		data.viewport[0] = {float(viewport.w), float(viewport.h), 0, 0};
 		data.viewprojection[0] = proj * view_rotation * to_eye;
 		for (uint32_t axis = 0; axis < 3; axis++) {
 			for (uint32_t k = 0; k < 3; k++) {
@@ -689,7 +680,7 @@ namespace bb::gfx {
 		static const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 		// Whole nanoseconds wrap in integers, so the only float work is one multiply (no fmod, nothing to fuse).
 		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
-		data.time                 = { float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f };
+		data.time = {float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f};
 		for (uint32_t k = 0; k < 3; k++) {
 			data.eye[0][k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
 		}
@@ -704,7 +695,7 @@ namespace bb::gfx {
 		memcpy(data.fog_color[0].data(), cam.cam->fog_color.data(), sizeof(cam.cam->fog_color));
 		// The clip planes move with everything else to be relative to the camera: d grows by the distance of the camera along the normal.
 		for (int i = 0; i < 6; i++) {
-			vector4 const& plane = cam.cam->cam_clip_planes[i];
+			vector4 const & plane = cam.cam->cam_clip_planes[i];
 			if (cam.cam->cam_clip_enabled & (1 << i)) {
 				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
 				data.clip_planes[0][i][0] = plane[0];
@@ -720,9 +711,9 @@ namespace bb::gfx {
 		// the culling below keeps what is behind the mirror out).
 		for (int i = 0; mirror && g.can.clip_planes && (i < 6); i++) {
 			if (!(cam.cam->cam_clip_enabled & (1 << i))) {
-				vector4 const& plane = mirror->plane;
+				vector4 const & plane = mirror->plane;
 				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-				data.clip_planes[0][i] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
+				data.clip_planes[0][i] = {plane[0], plane[1], plane[2], float(double(plane[3]) + shift)};
 				break;
 			}
 		}
@@ -730,7 +721,7 @@ namespace bb::gfx {
 		current_lights = &data; // What the draws of this pass choose their lights from.
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			const float* color = data.light_color[i];
-			light_weight[i]    = fabsf(color[0]) * 0.3f + fabsf(color[1]) * 0.59f + fabsf(color[2]) * 0.11f;
+			light_weight[i] = fabsf(color[0]) * 0.3f + fabsf(color[1]) * 0.59f + fabsf(color[2]) * 0.11f;
 		}
 		prepare_light_grid(cam, data, float(viewport.w), float(viewport.h));
 
@@ -743,19 +734,19 @@ namespace bb::gfx {
 			float x0 = 2.0f * float(mirror->pixels.x) / float(viewport.w) - 1.0f, x1 = 2.0f * float(mirror->pixels.x + mirror->pixels.w) / float(viewport.w) - 1.0f;
 			float y0 = 2.0f * float(mirror->pixels.y) / float(viewport.h) - 1.0f, y1 = 2.0f * float(mirror->pixels.y + mirror->pixels.h) / float(viewport.h) - 1.0f;
 			matrix4x4 narrow = matrix4x4::identity();
-			narrow[0]  = 2.0f / (x1 - x0);
+			narrow[0] = 2.0f / (x1 - x0);
 			narrow[12] = -(x1 + x0) / (x1 - x0);
-			narrow[5]  = 2.0f / (y1 - y0);
+			narrow[5] = 2.0f / (y1 - y0);
 			narrow[13] = -(y1 + y0) / (y1 - y0);
 			view_planes(narrow * data.viewprojection[0], planes);
-			vector4 const& plane = mirror->plane;
+			vector4 const & plane = mirror->plane;
 			double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-			planes[5] = { plane[0], plane[1], plane[2], float(double(plane[3]) + shift) };
+			planes[5] = {plane[0], plane[1], plane[2], float(double(plane[3]) + shift)};
 		}
 		if (culling.has_source && !reflected) {
 			for (uint32_t i = 0; i < 6; i++) {
-				vector4 const& source = culling.planes[i];
-				double         shift  = 0;
+				vector4 const & source = culling.planes[i];
+				double shift = 0;
 				for (uint32_t k = 0; k < 3; k++) {
 					shift += double(source[k]) * (double(current_origin[k]) - double(culling.origin[k]));
 				}
@@ -782,15 +773,14 @@ namespace bb::gfx {
 	// With together, the shared draws are not in the passes of the cameras at all: records holds each once, and they are drawn to every
 	// camera at once by a scene of their own (see render_group).
 	struct shared_draws {
-		bool                     clips  = false; // Whether a camera of the pass cuts long triangles to its view (current_clip_ok).
-		bool                     together = false;
-		uint32_t                 serial = 0;     // Of the pass: an entity whose stamp is this has its draws in records.
-		std::vector<uint32_t>    stamp, first, count; // By entity handle.
+		bool clips = false; // Whether a camera of the pass cuts long triangles to its view (current_clip_ok).
+		bool together = false;
+		uint32_t serial = 0; // Of the pass: an entity whose stamp is this has its draws in records.
+		std::vector<uint32_t> stamp, first, count; // By entity handle.
 		std::vector<draw_record> records;
 
-		void begin(bool any_clips, bool all_at_once)
-		{
-			clips    = any_clips;
+		void begin(bool any_clips, bool all_at_once) {
+			clips = any_clips;
 			together = all_at_once;
 			records.clear();
 			if (++serial == 0) {
@@ -799,8 +789,7 @@ namespace bb::gfx {
 			}
 		}
 
-		bool shareable(bb::entity& e) const
-		{
+		bool shareable(bb::entity& e) const {
 			if ((e.type == bb::entity_type::SPRITE) || plane_of(e) || (e.look.fade_far > 0)) {
 				return false;
 			}
@@ -820,8 +809,7 @@ namespace bb::gfx {
 		}
 
 		// Whether the entity of an item was drawn by a camera of the pass before (and is copied).
-		bool made(bb::buffer<draw_item> const& items, uint32_t index) const
-		{
+		bool made(bb::buffer<draw_item> const & items, uint32_t index) const {
 			if (index >= items.size) {
 				return true;
 			}
@@ -829,8 +817,7 @@ namespace bb::gfx {
 			return (h < stamp.size()) && (stamp[h] == serial) && (count[h] != 0xFFFFFFFFu);
 		}
 
-		void draw(draw_item const& item)
-		{
+		void draw(draw_item const & item) {
 			constexpr uint32_t own = 0xFFFFFFFFu; // The count of an entity that each camera draws itself.
 			uint32_t h = uint32_t(item.handle);
 			if (h >= stamp.size()) {
@@ -847,7 +834,7 @@ namespace bb::gfx {
 					ensure_entities(draws.size + count[h] + 7);
 				}
 				for (uint32_t k = 0; k < count[h]; k++) {
-					draw_record const& r = records[first[h] + k];
+					draw_record const & r = records[first[h] + k];
 					if (!together) {
 						draws.push(r);
 					}
@@ -857,8 +844,8 @@ namespace bb::gfx {
 				}
 				return;
 			}
-			stamp[h]       = serial;
-			bb::entity* e  = bb::get_entity(item.handle);
+			stamp[h] = serial;
+			bb::entity* e = bb::get_entity(item.handle);
 			if (!e || !shareable(*e)) {
 				count[h] = own;
 				draw_entity(item, 0, true);
@@ -875,8 +862,7 @@ namespace bb::gfx {
 		}
 	};
 
-	static void draw_sections(draw_list& list, shared_draws* shared)
-	{
+	static void draw_sections(draw_list& list, shared_draws* shared) {
 		// Entities with an order are drawn behind or in front of everything, without looking at the depth.
 		for (uint32_t i = 0; i < list.behind.size; i++) {
 			draw_entity(list.behind[i], 2, false);
@@ -923,10 +909,10 @@ namespace bb::gfx {
 		if (sort_triangles()) {
 			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics/triangle_sort.cpp).
 			bb::profile_scope timer(bb::PROFILE_GROUP);
-			vector3 ahead  = { 0, 0, 1 };
-			float   length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
+			vector3 ahead = {0, 0, 1};
+			float length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
 			if (length > 0) {
-				ahead = { current_camera[8] / length, current_camera[9] / length, current_camera[10] / length };
+				ahead = {current_camera[8] / length, current_camera[9] / length, current_camera[10] / length};
 			}
 			merge_blended(blended_first, draws.size, pushes.data, ahead, transparency_distance_sort_mode());
 		}
@@ -936,50 +922,47 @@ namespace bb::gfx {
 	}
 
 	// Puts what was drawn since first_draw on the list of pictures to draw, with the scene data of the camera.
-	static void finish_pass(bb::entity& cam, scene_data const& data, uint32_t first_draw, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const& target, mirror_view const* mirror = nullptr)
-	{
+	static void finish_pass(bb::entity& cam, scene_data const & data, uint32_t first_draw, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
 		scene_record scene = {};
-		scene.slot         = scenes.size;
-		scene.reflected    = reflected;
-		scene.first_draw   = first_draw;
+		scene.slot = scenes.size;
+		scene.reflected = reflected;
+		scene.first_draw = first_draw;
 		memcpy(static_cast<char*>(g.scene_buffer.mapped) + size_t(scene.slot) * scene_stride, &data, sizeof(data));
-		scene.draw_count  = draws.size - scene.first_draw;
+		scene.draw_count = draws.size - scene.first_draw;
 		scene.clear_color = clear_color;
 		scene.clear_depth = clear_depth;
-		scene.stencil       = cam.cam->cam_stencil;
+		scene.stencil = cam.cam->cam_stencil;
 		scene.clear_stencil = clear_stencil;
 		scene.stencil_value = cam.cam->cam_stencil_value;
-		scene.channels      = cam.cam->cam_channels;
-		scene.depth_value   = 1.0f - cam.cam->cam_cls_depth; // The depth of the renderer is 1 at the near plane.
+		scene.channels = cam.cam->cam_channels;
+		scene.depth_value = 1.0f - cam.cam->cam_cls_depth; // The depth of the renderer is 1 at the near plane.
 		scene.color = cam.cam->cam_color;
-		scene.area  = { target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h };
+		scene.area = {target.area.x + viewport.x, target.area.y + viewport.y, viewport.w, viewport.h};
 		scene.scissor = scene.area;
 		if (mirror) {
-			scene.scissor = { scene.area.x + mirror->pixels.x, scene.area.y + mirror->pixels.y, mirror->pixels.w, mirror->pixels.h };
+			scene.scissor = {scene.area.x + mirror->pixels.x, scene.area.y + mirror->pixels.y, mirror->pixels.w, mirror->pixels.h};
 		}
 		scenes.push(scene);
 
 		operation& op = add_operation(OP_SCENE, 0, 0);
-		op.first      = scenes.size - 1;
+		op.first = scenes.size - 1;
 	}
 
-
-	static void render_pass(bb::entity& cam, culling_choice const& culling, scene_data const& shared, matrix4x4 const& cam_world, matrix4x4 const& view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const& target, mirror_view const* mirror = nullptr)
-	{
+	static void render_pass(bb::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
 		if (scenes.size >= max_scenes) {
 			flush();
 		}
 		acquire_frame(); // The scenes are written again from the first, the frame that read them before is done.
 
 		scene_data data;
-		vector4    planes[6];
-		float      camera_growth;
-		const vector3 origin = { cam_world[12], cam_world[13], cam_world[14] };
+		vector4 planes[6];
+		float camera_growth;
+		const vector3 origin = {cam_world[12], cam_world[13], cam_world[14]};
 		enter_pass(cam, culling, shared, cam_world, view, reflected, viewport, origin, data, planes, camera_growth, mirror);
 
 		draw_list list;
-		plane_lanes    lanes     = planes_by_lane(planes);
-		mesh_collector collector = { &list, &view, &current_origin, planes, &lanes, camera_growth };
+		plane_lanes lanes = planes_by_lane(planes);
+		mesh_collector collector = {&list, &view, &current_origin, planes, &lanes, camera_growth};
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
@@ -1001,8 +984,7 @@ namespace bb::gfx {
 	// The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. A texture that was freed is not drawn to,
 	// the camera goes back to the buffer of SetBuffer.
 	// A camera with only a depth texture (SetCameraDepthBuffer) draws to that, without colour.
-	int camera_target(bb::entity& cam)
-	{
+	int camera_target(bb::entity& cam) {
 		if ((cam.cam->cam_buffer >= texture_buffer_base) && !live_texture_of(texture_of_buffer(cam.cam->cam_buffer))) {
 			cam.cam->cam_buffer = 0;
 		}
@@ -1014,30 +996,29 @@ namespace bb::gfx {
 
 	// While a camera draws to a buffer of its own, that is the buffer that what is recorded goes to, without the 2D viewport of SetBuffer's.
 	struct camera_target_scope {
-		int          saved_target;
+		int saved_target;
 		int32_rect_t saved_view;
 		bool changed;
 
 		explicit camera_target_scope(int buffer)
-			: saved_target(g.target), saved_view(g.draw2d.view), changed(buffer != g.target)
-		{
+			: saved_target(g.target),
+			  saved_view(g.draw2d.view),
+			  changed(buffer != g.target) {
 			if (changed) {
 				g.target = buffer;
-				g.draw2d.view   = { 0, 0, -1, -1 };
+				g.draw2d.view = {0, 0, -1, -1};
 			}
 		}
 
-		~camera_target_scope()
-		{
+		~camera_target_scope() {
 			if (changed) {
 				g.target = saved_target;
-				g.draw2d.view   = saved_view;
+				g.draw2d.view = saved_view;
 			}
 		}
 	};
 
-	static void render_camera(int handle, bb::entity& cam, scene_data& data, bb::buffer<int> const& mirrors)
-	{
+	static void render_camera(int handle, bb::entity& cam, scene_data& data, bb::buffer<int> const & mirrors) {
 		camera_target_scope scope(camera_target(cam));
 		target_ref target = resolve_target(g.target, true);
 		if (!target.image) {
@@ -1062,8 +1043,8 @@ namespace bb::gfx {
 		bool clear_color = cam.cam->cam_clear_color, clear_depth = cam.cam->cam_clear_depth, clear_stencil = cam.cam->cam_stencil && cam.cam->cam_stencil_clear;
 		// A mirror is a camera on the other side of its ground that only draws what is in front of the mirror, where the mirror can
 		// be seen. With --compatibility it draws all of the world over the whole view, as Blitz3D does.
-		bool      whole_world = BB_COMPATIBILITY;
-		bool      drew_mirror = false;
+		bool whole_world = BB_COMPATIBILITY;
+		bool drew_mirror = false;
 		matrix4x4 vp;
 		if (mirrors.size && !whole_world) {
 			matrix4x4 proj;
@@ -1072,14 +1053,14 @@ namespace bb::gfx {
 		}
 		for (uint32_t i = 0; i < mirrors.size; i++) {
 			// Where the camera would have to be to see what a mirror shows: on the other side of its ground.
-			matrix4x4   t = bb::world_matrix(mirrors[i]);
+			matrix4x4 t = bb::world_matrix(mirrors[i]);
 			mirror_view seen;
 			if (!whole_world && !mirror_in_view(t, world, vp, viewport, seen)) {
 				continue;
 			}
-			matrix4x4 flip          = matrix4x4::identity();
-			flip[5]                 = -1;
-			matrix4x4 mirrored      = t * flip * affine_inverse(t) * world;
+			matrix4x4 flip = matrix4x4::identity();
+			flip[5] = -1;
+			matrix4x4 mirrored = t * flip * affine_inverse(t) * world;
 			matrix4x4 mirrored_view = affine_inverse(mirrored);
 			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target, whole_world ? nullptr : &seen);
 			clear_color = clear_depth = clear_stencil = false;
@@ -1104,26 +1085,25 @@ namespace bb::gfx {
 	// are found with one walk over the scene, against a frustum around all of their views, and the solid draws that do not depend on the
 	// camera are made once (see shared_draws). Everything else stays per camera, so that each picture is the one the camera draws on its own,
 	// up to the rounding of positions, which are relative to the first camera of the group.
-	constexpr uint32_t max_group   = 8;
-	constexpr double   group_reach = 256.0; // How far from the first camera of a group the others can be.
+	constexpr uint32_t max_group = 8;
+	constexpr double group_reach = 256.0; // How far from the first camera of a group the others can be.
 
 	struct group_view {
-		int          handle;
-		bb::entity*  cam;
-		matrix4x4    world, view;
+		int handle;
+		bb::entity* cam;
+		matrix4x4 world, view;
 		int32_rect_t viewport;
-		double       corners[8][3]; // Of what it sees, in the world.
-		bool         clips;      // Whether it cuts long triangles to its view (see current_clip_ok).
+		double corners[8][3]; // Of what it sees, in the world.
+		bool clips; // Whether it cuts long triangles to its view (see current_clip_ok).
 	};
 
-	static bool invert_matrix(matrix4x4 const& m, double* out);
+	static bool invert_matrix(matrix4x4 const & m, double* out);
 
 	// Whether a camera can be part of a shared pass, and what it sees. Cameras that take their culling from another, and
 	// matrices whose frustum has no far end, can not. Neither can cameras with render state of their own (SetCameraChannels,
 	// SetCameraDepthTest, SetCameraDepthWrite, SetCameraClsDepth): the draws that are shared carry the depth state of the camera that made them.
-	static bool group_member(int handle, bb::entity& cam, target_ref const& target, group_view& out)
-	{
-		auto const& c = *cam.cam;
+	static bool group_member(int handle, bb::entity& cam, target_ref const & target, group_view& out) {
+		auto const & c = *cam.cam;
 		if ((c.cam_channels != 15) || (c.cam_depth_test != 3) || !c.cam_depth_write || (c.cam_cls_depth != 1.0f)) {
 			return false;
 		}
@@ -1131,10 +1111,10 @@ namespace bb::gfx {
 			return false;
 		}
 		out.handle = handle;
-		out.cam    = &cam;
+		out.cam = &cam;
 		camera_view(handle, cam, out.world, out.view);
 		camera_lens lens = lens_of(cam, float(out.viewport.w), float(out.viewport.h));
-		out.clips        = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
+		out.clips = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		matrix4x4 proj;
 		projection(proj, cam, float(out.viewport.w), float(out.viewport.h));
 		double inverse[16];
@@ -1143,7 +1123,7 @@ namespace bb::gfx {
 		}
 		// The corners of the view in clip space: x and y from -1 to 1, the depth 1 at the near and 0 at the far plane (it is reversed).
 		for (uint32_t corner = 0; corner < 8; corner++) {
-			double c[4] = { (corner & 1) ? 1.0 : -1.0, (corner & 2) ? 1.0 : -1.0, (corner & 4) ? 0.0 : 1.0, 1.0 }, p[4];
+			double c[4] = {(corner & 1) ? 1.0 : -1.0, (corner & 2) ? 1.0 : -1.0, (corner & 4) ? 0.0 : 1.0, 1.0}, p[4];
 			for (int r = 0; r < 4; r++) {
 				p[r] = inverse[r] * c[0] + inverse[4 + r] * c[1] + inverse[8 + r] * c[2] + inverse[12 + r] * c[3];
 			}
@@ -1160,9 +1140,8 @@ namespace bb::gfx {
 	// The frustum around the views of a group, as seen from the first camera: planes through its eye at the widest angles that a corner of
 	// any view is at, and the nearest and the farthest depth of them, for positions relative to the eye. Returns false if a corner is not in
 	// front of the first camera, or the frustum is much wider than the views: cameras that look different ways gain nothing from sharing.
-	static bool group_frustum(group_view const* views, uint32_t count, vector4* planes)
-	{
-		matrix4x4 const& basis = views[0].world;
+	static bool group_frustum(group_view const * views, uint32_t count, vector4* planes) {
+		matrix4x4 const & basis = views[0].world;
 		double axes[3][3];
 		for (uint32_t a = 0; a < 3; a++) {
 			double len = sqrt(double(basis[a * 4]) * basis[a * 4] + double(basis[a * 4 + 1]) * basis[a * 4 + 1] + double(basis[a * 4 + 2]) * basis[a * 4 + 2]);
@@ -1173,9 +1152,9 @@ namespace bb::gfx {
 				axes[a][k] = double(basis[a * 4 + k]) / len;
 			}
 		}
-		double lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 }, near_z = 1e300, far_z = 0, widest = 0;
+		double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300}, near_z = 1e300, far_z = 0, widest = 0;
 		for (uint32_t v = 0; v < count; v++) {
-			double vlo[2] = { 1e300, 1e300 }, vhi[2] = { -1e300, -1e300 };
+			double vlo[2] = {1e300, 1e300}, vhi[2] = {-1e300, -1e300};
 			for (uint32_t corner = 0; corner < 8; corner++) {
 				double rel[3], c[3];
 				for (uint32_t k = 0; k < 3; k++) {
@@ -1188,7 +1167,7 @@ namespace bb::gfx {
 					return false;
 				}
 				near_z = std::min(near_z, c[2]);
-				far_z  = std::max(far_z, c[2]);
+				far_z = std::max(far_z, c[2]);
 				for (int a = 0; a < 2; a++) {
 					double t = c[a] / c[2];
 					vlo[a] = std::min(vlo[a], t);
@@ -1227,13 +1206,12 @@ namespace bb::gfx {
 
 	// The camera whose pass a camera shares through SetCameraViewOf, followed to the end of the chain: at most 8 steps, and a loop or a camera
 	// that is gone ends it. The camera itself if it has none.
-	static int view_root(int handle)
-	{
+	static int view_root(int handle) {
 		int current = handle;
 		for (int step = 0; step < 8; step++) {
-			bb::entity* e    = bb::get_entity(current);
-			int         next = e ? e->cam->cam_view_of : 0;
-			bb::entity* n    = next ? bb::get_entity(next) : nullptr;
+			bb::entity* e = bb::get_entity(current);
+			int next = e ? e->cam->cam_view_of : 0;
+			bb::entity* n = next ? bb::get_entity(next) : nullptr;
 			if (!n || (n->type != bb::entity_type::CAMERA) || (next == handle)) {
 				break;
 			}
@@ -1244,8 +1222,7 @@ namespace bb::gfx {
 
 	// Cameras that SetCameraViewOf ties to another camera that RenderWorld draws are drawn right after it, in the order they had. roots gets the
 	// camera each one is tied to (itself if none).
-	static void order_views(bb::buffer<int>& handles, bb::buffer<int>& roots)
-	{
+	static void order_views(bb::buffer<int>& handles, bb::buffer<int>& roots) {
 		roots.clear();
 		bool any = false;
 		for (uint32_t i = 0; i < handles.size; i++) {
@@ -1293,14 +1270,13 @@ namespace bb::gfx {
 	// How many of the cameras from start on (in the order RenderWorld draws them) share a pass with the first, at least 1. views gets them,
 	// planes the frustum around them. Cameras tied together by SetCameraViewOf (the same root) always share it, as long as they draw to the
 	// same buffer and cull: then the frustum may be any size, and walk_all says when there is none and the walk looks at every mesh.
-	static uint32_t form_group(bb::buffer<int> const& handles, bb::buffer<int> const& roots, uint32_t start, group_view* views, vector4* planes, bool& walk_all)
-	{
-		walk_all          = false;
+	static uint32_t form_group(bb::buffer<int> const & handles, bb::buffer<int> const & roots, uint32_t start, group_view* views, vector4* planes, bool& walk_all) {
+		walk_all = false;
 		bb::entity* first = bb::get_entity(handles[start]);
 		if (!first || (start + 1 >= handles.size)) {
 			return 1;
 		}
-		int        buffer = camera_target(*first);
+		int buffer = camera_target(*first);
 		target_ref target = resolve_target(buffer, true);
 		if (!target.image || !group_member(handles[start], *first, target, views[0])) {
 			return 1;
@@ -1318,7 +1294,7 @@ namespace bb::gfx {
 				distance += d * d;
 			}
 			vector4 wider[6];
-			bool    framed = group_frustum(views, count + 1, wider);
+			bool framed = group_frustum(views, count + 1, wider);
 			if (!tied && (walk_all || (distance > group_reach * group_reach) || !framed)) {
 				break;
 			}
@@ -1334,37 +1310,36 @@ namespace bb::gfx {
 
 	// A mesh that a camera of a shared pass may see, with what does not depend on the camera worked out once for all of them.
 	struct group_candidate {
-		int         handle;
+		int handle;
 		bb::entity* mesh;
-		float       alpha;       // tweened_alpha, before EntityAutoFade.
-		bool        has_solid, has_blended; // From that alpha (an entity that fades works it out again per camera).
-		bool        record_ok;   // Its cull record is up to date, so its sphere can be culled against (see collect_mesh).
-		bool        boxed;       // corners holds its box, which culls it (no box: never culled, like mesh_outside_view).
-		vector3     position;    // Where it is in the world.
-		vector3     corners[8];  // Of its box, relative to the first camera of the pass.
+		float alpha; // tweened_alpha, before EntityAutoFade.
+		bool has_solid, has_blended; // From that alpha (an entity that fades works it out again per camera).
+		bool record_ok; // Its cull record is up to date, so its sphere can be culled against (see collect_mesh).
+		bool boxed; // corners holds its box, which culls it (no box: never culled, like mesh_outside_view).
+		vector3 position; // Where it is in the world.
+		vector3 corners[8]; // Of its box, relative to the first camera of the pass.
 	};
 
 	struct candidate_walk {
-		mesh_collector                collector; // First, so that mesh_skippable reads it.
+		mesh_collector collector; // First, so that mesh_skippable reads it.
 		std::vector<group_candidate>* out;
 	};
 
 	// The part of collect_mesh that is the same for every camera.
-	static void collect_candidate(int handle, bb::entity& mesh, void* user)
-	{
-		candidate_walk*     walk   = static_cast<candidate_walk*>(user);
-		vector3 const&      origin = *walk->collector.origin;
-		bb::cull_record&    record = bb::cull_record_of(handle);
-		group_candidate     c;
-		c.handle    = handle;
-		c.mesh      = &mesh;
+	static void collect_candidate(int handle, bb::entity& mesh, void* user) {
+		candidate_walk* walk = static_cast<candidate_walk*>(user);
+		vector3 const & origin = *walk->collector.origin;
+		bb::cull_record& record = bb::cull_record_of(handle);
+		group_candidate c;
+		c.handle = handle;
+		c.mesh = &mesh;
 		c.record_ok = !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh);
 		const vector4* planes = walk->collector.planes;
 		if (planes && c.record_ok && sphere_outside_view(record, origin, *walk->collector.lanes, walk->collector.camera_growth)) {
 			return; // Seen by none of the cameras.
 		}
 		matrix4x4 m = bb::world_matrix(handle);
-		c.alpha     = bb::tweened_alpha(mesh);
+		c.alpha = bb::tweened_alpha(mesh);
 		float crossfade = 0;
 		if (bb::crossfade_any() && !bb::crossfade_of(handle, crossfade)) {
 			return;
@@ -1373,12 +1348,12 @@ namespace bb::gfx {
 		if (record.epoch != bb::mesh_epoch) {
 			remember_mesh(handle, mesh, m);
 		}
-		c.position = { m[12], m[13], m[14] };
+		c.position = {m[12], m[13], m[14]};
 		vector3 lo, hi;
 		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !plane_of(mesh) && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (uint32_t corner = 0; corner < 8; corner++) {
-				vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
+				vector3 local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
 				for (uint32_t row = 0; row < 3; row++) {
 					c.corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
 				}
@@ -1387,7 +1362,7 @@ namespace bb::gfx {
 				return;
 			}
 		}
-		c.has_solid   = mesh.surfaces.size == 0;
+		c.has_solid = mesh.surfaces.size == 0;
 		c.has_blended = false;
 		for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
 			if (surface_is_blended(mesh, *mesh.surfaces[i], c.alpha)) {
@@ -1400,12 +1375,11 @@ namespace bb::gfx {
 	}
 
 	// The part of collect_mesh that is the camera's own, for the candidates of a shared pass: culling, fading and the distances.
-	static void collect_view(std::vector<group_candidate> const& candidates, mesh_collector const& view)
-	{
-		vector3 const& eye    = *view.eye;
-		const bool     by_axis = transparency_distance_sort_mode();
-		float          length  = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
-		for (group_candidate const& c : candidates) {
+	static void collect_view(std::vector<group_candidate> const & candidates, mesh_collector const & view) {
+		vector3 const & eye = *view.eye;
+		const bool by_axis = transparency_distance_sort_mode();
+		float length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
+		for (group_candidate const & c : candidates) {
 			if (view.planes) {
 				if (c.record_ok && sphere_outside_view(bb::cull_record_of(c.handle), *view.origin, *view.lanes, view.camera_growth)) {
 					continue;
@@ -1418,7 +1392,7 @@ namespace bb::gfx {
 			float dx = float(double(c.position[0]) - double(eye[0])), dy = float(double(c.position[1]) - double(eye[1])), dz = float(double(c.position[2]) - double(eye[2]));
 			float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 			float alpha = c.alpha;
-			bool  has_solid = c.has_solid, has_blended = c.has_blended;
+			bool has_solid = c.has_solid, has_blended = c.has_blended;
 			if (mesh.look.fade_far > 0) {
 				if (depth >= mesh.look.fade_far) {
 					continue;
@@ -1426,7 +1400,7 @@ namespace bb::gfx {
 				if (depth > mesh.look.fade_near) {
 					alpha *= 1.0f - (depth - mesh.look.fade_near) / (mesh.look.fade_far - mesh.look.fade_near);
 				}
-				has_solid   = mesh.surfaces.size == 0;
+				has_solid = mesh.surfaces.size == 0;
 				has_blended = false;
 				for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
 					if (surface_is_blended(mesh, *mesh.surfaces[i], alpha)) {
@@ -1443,7 +1417,7 @@ namespace bb::gfx {
 			if (by_axis) {
 				sort = (length > 0) ? (dx * current_camera[8] + dy * current_camera[9] + dz * current_camera[10]) / length : depth;
 			}
-			draw_item item = { c.handle, alpha, depth, sort, mesh.order };
+			draw_item item = {c.handle, alpha, depth, sort, mesh.order};
 			if (mesh.order > 0) {
 				view.list->behind.push(item);
 			} else if (mesh.order < 0) {
@@ -1459,31 +1433,30 @@ namespace bb::gfx {
 		}
 	}
 
-	static shared_draws                 group_shared;
+	static shared_draws group_shared;
 	static std::vector<group_candidate> group_candidates;
 
 	// Whether the cameras of a shared pass can draw the solid entities that they share in one draw for all of them: the vertex shader picks
 	// the viewport of each (where the device can), the viewports do not overlap (each keeps its own depth and clears), and none uses the
 	// stencil. Entities with EntityOrder above 0 are drawn behind everything without depth, which has to come before the solid entities
 	// of each camera, so a pass that has any draws them camera by camera as before.
-	static bool views_together(group_view const* views, uint32_t count, std::vector<group_candidate> const& candidates)
-	{
+	static bool views_together(group_view const * views, uint32_t count, std::vector<group_candidate> const & candidates) {
 		if (!g.can.view_viewports || (count < 2) || (count > max_views)) {
 			return false;
 		}
 		for (uint32_t v = 0; v < count; v++) {
-			int32_rect_t const& a = views[v].viewport;
+			int32_rect_t const & a = views[v].viewport;
 			if (views[v].cam->cam->cam_stencil || (a.w <= 0) || (a.h <= 0)) {
 				return false;
 			}
 			for (uint32_t w = 0; w < v; w++) {
-				int32_rect_t const& b = views[w].viewport;
+				int32_rect_t const & b = views[w].viewport;
 				if ((a.x < b.x + b.w) && (b.x < a.x + a.w) && (a.y < b.y + b.h) && (b.y < a.y + a.h)) {
 					return false;
 				}
 			}
 		}
-		for (group_candidate const& c : candidates) {
+		for (group_candidate const & c : candidates) {
 			if (c.mesh->order > 0) {
 				return false;
 			}
@@ -1491,8 +1464,7 @@ namespace bb::gfx {
 		return true;
 	}
 
-	static void render_group(group_view* views, uint32_t count, scene_data const& shared, vector4 const* planes)
-	{
+	static void render_group(group_view* views, uint32_t count, scene_data const & shared, vector4 const * planes) {
 		camera_target_scope scope(camera_target(*views[0].cam));
 		target_ref target = resolve_target(g.target, true);
 		if (!target.image) {
@@ -1517,10 +1489,13 @@ namespace bb::gfx {
 		acquire_frame();
 
 		// One walk over the scene for all of them.
-		const vector3 origin = { views[0].world[12], views[0].world[13], views[0].world[14] };
+		const vector3 origin = {views[0].world[12], views[0].world[13], views[0].world[14]};
 		group_candidates.clear();
-		plane_lanes    walk_lanes = planes ? planes_by_lane(planes) : plane_lanes{};
-		candidate_walk walk = { { nullptr, &views[0].view, &origin, planes, &walk_lanes, growth }, &group_candidates };
+		plane_lanes walk_lanes = planes ? planes_by_lane(planes) : plane_lanes{};
+		candidate_walk walk = {
+			{nullptr, &views[0].view, &origin, planes, &walk_lanes, growth},
+            &group_candidates
+		};
 		{
 			bb::profile_scope timer(bb::PROFILE_COLLECT);
 			if (!bb::grid_visit(planes, origin, growth, collect_candidate, &walk, mesh_skippable)) {
@@ -1531,30 +1506,30 @@ namespace bb::gfx {
 		// The scene that draws the shared solid entities to all cameras at once goes before the scenes of the cameras, which draw the
 		// rest of what each sees; it is filled in once all of them are made.
 		const bool together = views_together(views, count, group_candidates);
-		uint32_t   together_scene = 0;
+		uint32_t together_scene = 0;
 		scene_data together_data;
 		if (together) {
 			together_scene = scenes.size;
 			scenes.push(scene_record{});
 			operation& op = add_operation(OP_SCENE, 0, 0);
-			op.first      = together_scene;
+			op.first = together_scene;
 		}
 
 		group_shared.begin(clips, together);
 		for (uint32_t v = 0; v < count; v++) {
-			group_view&    view = views[v];
-			bb::entity&    cam  = *view.cam;
+			group_view& view = views[v];
+			bb::entity& cam = *view.cam;
 			culling_choice culling = choose_culling(view.handle, cam, target.area.w, target.area.h);
 			aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), view.handle, int(g.target), target, view.viewport);
 
 			scene_data data;
-			vector4    view_planes_[6];
-			float      camera_growth;
+			vector4 view_planes_[6];
+			float camera_growth;
 			enter_pass(cam, culling, shared, view.world, view.view, false, view.viewport, origin, data, view_planes_, camera_growth, nullptr);
-			const vector3 eye = { view.world[12], view.world[13], view.world[14] };
-			draw_list      list;
-			plane_lanes    lanes     = planes_by_lane(view_planes_);
-			mesh_collector collector = { &list, &view.view, &current_origin, view_planes_, &lanes, camera_growth, &eye };
+			const vector3 eye = {view.world[12], view.world[13], view.world[14]};
+			draw_list list;
+			plane_lanes lanes = planes_by_lane(view_planes_);
+			mesh_collector collector = {&list, &view.view, &current_origin, view_planes_, &lanes, camera_growth, &eye};
 			{
 				bb::profile_scope timer(bb::PROFILE_COLLECT);
 				collect_view(group_candidates, collector);
@@ -1575,11 +1550,11 @@ namespace bb::gfx {
 					together_data = data;
 				}
 				together_data.viewprojection[v] = data.viewprojection[0];
-				together_data.fog[v]            = data.fog[0];
-				together_data.fog_color[v]      = data.fog_color[0];
-				together_data.eye[v]            = data.eye[0];
-				together_data.projection[v]     = data.projection[0];
-				together_data.viewport[v]       = data.viewport[0];
+				together_data.fog[v] = data.fog[0];
+				together_data.fog_color[v] = data.fog_color[0];
+				together_data.eye[v] = data.eye[0];
+				together_data.projection[v] = data.projection[0];
+				together_data.viewport[v] = data.viewport[0];
 				for (int axis = 0; axis < 3; axis++) {
 					together_data.camera[axis][v] = data.camera[axis][0];
 				}
@@ -1587,8 +1562,8 @@ namespace bb::gfx {
 					together_data.clip_planes[v][i] = data.clip_planes[0][i];
 				}
 				scene_view_record record;
-				record.color       = cam.cam->cam_color;
-				record.area        = { target.area.x + view.viewport.x, target.area.y + view.viewport.y, view.viewport.w, view.viewport.h };
+				record.color = cam.cam->cam_color;
+				record.area = {target.area.x + view.viewport.x, target.area.y + view.viewport.y, view.viewport.w, view.viewport.h};
 				record.clear_color = cam.cam->cam_clear_color;
 				record.clear_depth = cam.cam->cam_clear_depth;
 				scene_views.push(record);
@@ -1602,10 +1577,10 @@ namespace bb::gfx {
 			}
 		}
 		if (together) {
-			together_data.views = { float(count), 0, 0, 0 };
+			together_data.views = {float(count), 0, 0, 0};
 			uint32_t first_draw = draws.size;
 			ensure_entities(draws.size + uint32_t(group_shared.records.size()) + 7);
-			for (draw_record const& r : group_shared.records) {
+			for (draw_record const & r : group_shared.records) {
 				draws.push(r);
 			}
 			{
@@ -1613,31 +1588,29 @@ namespace bb::gfx {
 				group_draws(first_draw, draws.size);
 			}
 			scene_record& scene = scenes[together_scene];
-			scene.slot          = together_scene;
-			scene.first_draw    = first_draw;
-			scene.draw_count    = draws.size - first_draw;
-			scene.views         = count;
-			scene.first_view    = scene_views.size - count;
-			scene.area          = scene_views[scene.first_view].area;
-			scene.scissor       = scene.area;
-			scene.channels      = 15; // Cameras with their own channels do not share a pass (see group_member).
+			scene.slot = together_scene;
+			scene.first_draw = first_draw;
+			scene.draw_count = draws.size - first_draw;
+			scene.views = count;
+			scene.first_view = scene_views.size - count;
+			scene.area = scene_views[scene.first_view].area;
+			scene.scissor = scene.area;
+			scene.channels = 15; // Cameras with their own channels do not share a pass (see group_member).
 			memcpy(static_cast<char*>(g.scene_buffer.mapped) + size_t(scene.slot) * scene_stride, &together_data, sizeof(together_data));
 		}
 	}
 
-	static void collect_camera(int handle, bb::entity&, void* user)
-	{
+	static void collect_camera(int handle, bb::entity&, void* user) {
 		static_cast<camera_collector*>(user)->handles.push(handle);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Where things are on the screen
 	////////////////////////////////////////////////////////////////////////////////
-	static vector3 projected = { 0, 0, 0 };
+	static vector3 projected = {0, 0, 0};
 
 	// Where a point in the world ends up on the screen of the camera. Z is the distance in front of the camera.
-	static bool project_point(bb::entity const& cam, int cam_handle, float x, float y, float z, vector3& out)
-	{
+	static bool project_point(bb::entity const & cam, int cam_handle, float x, float y, float z, vector3& out) {
 		int32_rect_t viewport;
 		if (!camera_viewport(cam, int(g.width), int(g.height), viewport)) {
 			return false;
@@ -1661,8 +1634,7 @@ namespace bb::gfx {
 		return true;
 	}
 
-	bb::entity* need_camera(int32_t handle, const char* what)
-	{
+	bb::entity* need_camera(int32_t handle, const char* what) {
 		bb::entity* e = bb::get_entity(handle);
 		if (!e || (e->type != bb::entity_type::CAMERA)) {
 			char message[96];
@@ -1673,12 +1645,11 @@ namespace bb::gfx {
 	}
 
 	// The inverse of a 4x4 matrix (column-major), by Gauss-Jordan elimination in double. False if it has none.
-	static bool invert_matrix(matrix4x4 const& m, double* out)
-	{
+	static bool invert_matrix(matrix4x4 const & m, double* out) {
 		double a[4][8];
 		for (uint32_t r = 0; r < 4; r++) {
 			for (uint32_t c = 0; c < 4; c++) {
-				a[r][c]     = m[c * 4 + r];
+				a[r][c] = m[c * 4 + r];
 				a[r][c + 4] = (r == c) ? 1 : 0;
 			}
 		}
@@ -1715,15 +1686,13 @@ namespace bb::gfx {
 	}
 
 	// The size of what a camera draws to, for the matrices that depend on it: its own buffer, the current one, or the size of Graphics.
-	void camera_target_size(bb::entity& cam, int& w, int& h)
-	{
+	void camera_target_size(bb::entity& cam, int& w, int& h) {
 		target_ref target = resolve_target(camera_target(cam), true);
 		w = target.image ? target.area.w : int(g.width);
 		h = target.image ? target.area.h : int(g.height);
 	}
 
-	void camera_buffers_forget(int texture)
-	{
+	void camera_buffers_forget(int texture) {
 		for (int h = 1; h <= bb::entity_count(); h++) {
 			bb::entity* e = bb::get_entity(h);
 			if (e && (e->type == bb::entity_type::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
@@ -1735,397 +1704,393 @@ namespace bb::gfx {
 
 extern "C" {
 
-// PreloadShader shader, all: compiles shaders and builds their pipelines now instead of at the first draw that needs them, so that a
-// program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
-// layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
-// 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
-// device it does nothing. A shader of the program (LoadShader, CreateShader): its versions of the 3D pipelines that the current settings
-// use, and with all 1 the ones of every kind of order-independent transparency too (see preload_user_shader).
-void bb_preload_shader(int32_t shader, int32_t all)
-{
-	const bool every = (all != 0);
-	if (shader != 0) {
-		int32_t               values = 0;
-		bb::gfx::user_shader* custom = bb::gfx::user_shader_of(bb::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
-		if (!custom) {
-			bb_runtime_error("PreloadShader: the shader does not exist.");
+	// PreloadShader shader, all: compiles shaders and builds their pipelines now instead of at the first draw that needs them, so that a
+	// program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
+	// layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
+	// 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
+	// device it does nothing. A shader of the program (LoadShader, CreateShader): its versions of the 3D pipelines that the current settings
+	// use, and with all 1 the ones of every kind of order-independent transparency too (see preload_user_shader).
+	void bb_preload_shader(int32_t shader, int32_t all) {
+		const bool every = (all != 0);
+		if (shader != 0) {
+			int32_t values = 0;
+			bb::gfx::user_shader* custom = bb::gfx::user_shader_of(bb::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
+			if (!custom) {
+				bb_runtime_error("PreloadShader: the shader does not exist.");
+				return;
+			}
+			if (!bb::rhi::has_device()) {
+				return;
+			}
+			std::string log;
+			if (!bb::gfx::preload_user_shader(*custom, every, log)) {
+				std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
+				bb_runtime_error(message.c_str());
+				custom->alive = false;
+			}
 			return;
 		}
 		if (!bb::rhi::has_device()) {
 			return;
 		}
-		std::string log;
-		if (!bb::gfx::preload_user_shader(*custom, every, log)) {
-			std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
-			bb_runtime_error(message.c_str());
-			custom->alive = false;
+		bb::gfx::preload_pipelines_3d(every);
+		bb::gfx::preload_oit(every);
+		bb::gfx::preload_antialias(every);
+		bb::gfx::preload_pose();
+		bb::gfx::preload_sort();
+	}
+
+	// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
+	void bb_default_entity_lighting(int32_t mode) {
+		bb::gfx::set_entity_lighting_default(mode);
+	}
+
+	int32_t bb_get_default_entity_lighting(void) {
+		return bb::gfx::entity_lighting_default();
+	}
+
+	void bb_camera_project(int32_t camera, float x, float y, float z) {
+		project_point(*need_camera(camera, "CameraProject"), camera, x, y, z, projected);
+	}
+
+	float bb_projected_x(void) {
+		return projected[0];
+	}
+
+	float bb_projected_y(void) {
+		return projected[1];
+	}
+
+	float bb_projected_z(void) {
+		return projected[2];
+	}
+
+	// Whether any part of the entity is in the picture of the camera. Meshes count with a sphere around them.
+	int32_t bb_entity_in_view(int32_t entity, int32_t camera) {
+		bb::profile_scope timer(bb::PROFILE_IN_VIEW);
+		bb::entity* e = bb::get_entity(entity);
+		if (!e) {
+			bb_runtime_error("EntityInView: the entity does not exist.");
 		}
-		return;
-	}
-	if (!bb::rhi::has_device()) {
-		return;
-	}
-	bb::gfx::preload_pipelines_3d(every);
-	bb::gfx::preload_oit(every);
-	bb::gfx::preload_antialias(every);
-	bb::gfx::preload_pose();
-	bb::gfx::preload_sort();
-}
+		bb::entity* cam = need_camera(camera, "EntityInView");
+		int32_rect_t viewport;
+		if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
+			return 0;
+		}
 
-// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
-void bb_default_entity_lighting(int32_t mode)
-{
-	bb::gfx::set_entity_lighting_default(mode);
-}
-
-int32_t bb_get_default_entity_lighting(void)
-{
-	return bb::gfx::entity_lighting_default();
-}
-
-void bb_camera_project(int32_t camera, float x, float y, float z)
-{
-	project_point(*need_camera(camera, "CameraProject"), camera, x, y, z, projected);
-}
-
-float bb_projected_x(void) { return projected[0]; }
-float bb_projected_y(void) { return projected[1]; }
-float bb_projected_z(void) { return projected[2]; }
-
-// Whether any part of the entity is in the picture of the camera. Meshes count with a sphere around them.
-int32_t bb_entity_in_view(int32_t entity, int32_t camera)
-{
-	bb::profile_scope timer(bb::PROFILE_IN_VIEW);
-	bb::entity* e = bb::get_entity(entity);
-	if (!e) {
-		bb_runtime_error("EntityInView: the entity does not exist.");
-	}
-	bb::entity* cam = need_camera(camera, "EntityInView");
-	int32_rect_t viewport;
-	if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
-		return 0;
-	}
-
-	// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
-	vector3 lo = { 0, 0, 0 }, hi = { 0, 0, 0 };
-	if (bb::is_drawn(e->type)) {
-		bb::update_terrain(*e);
-		vector3 mesh_lo, mesh_hi;
-		bool  any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
-		if (e->drawn.has_cull_box) {
-			// MeshCullBox says what box decides.
-			for (uint32_t k = 0; k < 3; k++) {
-				mesh_lo[k] = e->look.cull_box[0][k];
-				mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
+		// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
+		vector3 lo = {0, 0, 0}, hi = {0, 0, 0};
+		if (bb::is_drawn(e->type)) {
+			bb::update_terrain(*e);
+			vector3 mesh_lo, mesh_hi;
+			bool any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
+			if (e->drawn.has_cull_box) {
+				// MeshCullBox says what box decides.
+				for (uint32_t k = 0; k < 3; k++) {
+					mesh_lo[k] = e->look.cull_box[0][k];
+					mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
+				}
+				any = true;
 			}
-			any = true;
+			if (any) {
+				memcpy(lo.data(), mesh_lo.data(), sizeof(lo));
+				memcpy(hi.data(), mesh_hi.data(), sizeof(hi));
+			}
 		}
-		if (any) {
-			memcpy(lo.data(), mesh_lo.data(), sizeof(lo));
-			memcpy(hi.data(), mesh_hi.data(), sizeof(hi));
+
+		matrix4x4 m = bb::world_matrix(entity);
+		vector3 corners[8];
+		for (uint32_t corner = 0; corner < 8; corner++) {
+			vector3 local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
+			for (uint32_t row = 0; row < 3; row++) {
+				corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
+			}
 		}
-	}
 
-	matrix4x4 m = bb::world_matrix(entity);
-	vector3 corners[8];
-	for (uint32_t corner = 0; corner < 8; corner++) {
-		vector3 local = { (corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2] };
-		for (uint32_t row = 0; row < 3; row++) {
-			corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
+		matrix4x4 world, view, proj, vp;
+		camera_view(camera, *cam, world, view);
+		projection(proj, *cam, float(viewport.w), float(viewport.h));
+		vp = proj * view;
+
+		// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
+		vector4 row[4];
+		for (uint32_t r = 0; r < 4; r++) {
+			for (uint32_t c = 0; c < 4; c++) {
+				row[r][c] = vp[c * 4 + r];
+			}
 		}
-	}
-
-	matrix4x4 world, view, proj, vp;
-	camera_view(camera, *cam, world, view);
-	projection(proj, *cam, float(viewport.w), float(viewport.h));
-	vp = proj * view;
-
-	// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
-	vector4 row[4];
-	for (uint32_t r = 0; r < 4; r++) {
+		vector4 planes[6];
 		for (uint32_t c = 0; c < 4; c++) {
-			row[r][c] = vp[c * 4 + r];
+			planes[0][c] = row[3][c] + row[0][c];
+			planes[1][c] = row[3][c] - row[0][c];
+			planes[2][c] = row[3][c] + row[1][c];
+			planes[3][c] = row[3][c] - row[1][c];
+			planes[4][c] = row[2][c];
+			planes[5][c] = row[3][c] - row[2][c];
 		}
-	}
-	vector4 planes[6];
-	for (uint32_t c = 0; c < 4; c++) {
-		planes[0][c] = row[3][c] + row[0][c];
-		planes[1][c] = row[3][c] - row[0][c];
-		planes[2][c] = row[3][c] + row[1][c];
-		planes[3][c] = row[3][c] - row[1][c];
-		planes[4][c] = row[2][c];
-		planes[5][c] = row[3][c] - row[2][c];
-	}
-	// It is seen unless all of the corners of the box are on the outside of one of the planes.
-	for (int i = 0; i < 6; i++) {
-		int outside = 0;
-		for (int corner = 0; corner < 8; corner++) {
-			float distance = planes[i][0] * corners[corner][0] + planes[i][1] * corners[corner][1] + planes[i][2] * corners[corner][2] + planes[i][3];
-			outside += distance < 0 ? 1 : 0;
-		}
-		if (outside == 8) {
-			return 0;
-		}
-	}
-	return 1;
-}
-
-// Stats3D 1000 to 1003: draw calls, pipeline binds, texture binds and buffer binds of what RenderWorld drew since it began.
-int32_t bb_draw_stats(int32_t which)
-{
-	if (!active()) {
-		return 0;
-	}
-	flush(); // What waits to be drawn counts too.
-	switch (which) {
-	case 0: return int32_t(stats3d.draws);
-	case 1: return int32_t(stats3d.pipelines);
-	case 2: return int32_t(stats3d.textures);
-	case 3: return int32_t(stats3d.buffers);
-	}
-	return 0;
-}
-
-// Draw only the edges of everything, if the GPU can.
-// A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
-// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
-// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics/triangle_sort.cpp). It
-// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
-void bb_transparency_distance_sort_mode(int32_t mode)
-{
-	sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
-}
-
-void bb_wire_frame(int32_t on)
-{
-	g.wireframe = (on != 0) && g.can.wireframe;
-}
-
-// Picks what is under a pixel of the camera's view.
-int32_t bb_camera_pick(int32_t camera, float x, float y)
-{
-	bb::entity* cam = need_camera(camera, "CameraPick");
-	int32_rect_t viewport;
-	if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
-		return 0;
-	}
-	float sx = cam->cam->cam_zoom, sy = cam->cam->cam_zoom * (float(viewport.w) / float(viewport.h));
-	float ndc_x = (x - float(viewport.x)) / float(viewport.w) * 2 - 1, ndc_y = (y - float(viewport.y)) / float(viewport.h) * 2 - 1;
-	vector3 local = { ndc_x / sx, -ndc_y / sy, 1 };
-	matrix4x4 m, view;
-	camera_view(camera, *cam, m, view);
-	if (cam->cam->cam_custom_projection) {
-		// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
-		double inverse[16];
-		if (!invert_matrix(cam->cam->cam_projection_matrix, inverse)) {
-			return 0;
-		}
-		double ends[2][3];
-		for (int end = 0; end < 2; end++) {
-			double clip[4] = { ndc_x, -ndc_y, double(end), 1 }, p[4];
-			for (uint32_t r = 0; r < 4; r++) {
-				p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
+		// It is seen unless all of the corners of the box are on the outside of one of the planes.
+		for (int i = 0; i < 6; i++) {
+			int outside = 0;
+			for (int corner = 0; corner < 8; corner++) {
+				float distance = planes[i][0] * corners[corner][0] + planes[i][1] * corners[corner][1] + planes[i][2] * corners[corner][2] + planes[i][3];
+				outside += distance < 0 ? 1 : 0;
 			}
-			if (fabs(p[3]) < 1e-12) {
+			if (outside == 8) {
 				return 0;
 			}
-			for (uint32_t r = 0; r < 3; r++) {
-				ends[end][r] = p[r] / p[3];
+		}
+		return 1;
+	}
+
+	// Stats3D 1000 to 1003: draw calls, pipeline binds, texture binds and buffer binds of what RenderWorld drew since it began.
+	int32_t bb_draw_stats(int32_t which) {
+		if (!active()) {
+			return 0;
+		}
+		flush(); // What waits to be drawn counts too.
+		switch (which) {
+		case 0:
+			return int32_t(stats3d.draws);
+		case 1:
+			return int32_t(stats3d.pipelines);
+		case 2:
+			return int32_t(stats3d.textures);
+		case 3:
+			return int32_t(stats3d.buffers);
+		}
+		return 0;
+	}
+
+	// Draw only the edges of everything, if the GPU can.
+	// A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
+	// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
+	// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics/triangle_sort.cpp). It
+	// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
+	void bb_transparency_distance_sort_mode(int32_t mode) {
+		sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
+	}
+
+	void bb_wire_frame(int32_t on) {
+		g.wireframe = (on != 0) && g.can.wireframe;
+	}
+
+	// Picks what is under a pixel of the camera's view.
+	int32_t bb_camera_pick(int32_t camera, float x, float y) {
+		bb::entity* cam = need_camera(camera, "CameraPick");
+		int32_rect_t viewport;
+		if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
+			return 0;
+		}
+		float sx = cam->cam->cam_zoom, sy = cam->cam->cam_zoom * (float(viewport.w) / float(viewport.h));
+		float ndc_x = (x - float(viewport.x)) / float(viewport.w) * 2 - 1, ndc_y = (y - float(viewport.y)) / float(viewport.h) * 2 - 1;
+		vector3 local = {ndc_x / sx, -ndc_y / sy, 1};
+		matrix4x4 m, view;
+		camera_view(camera, *cam, m, view);
+		if (cam->cam->cam_custom_projection) {
+			// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
+			double inverse[16];
+			if (!invert_matrix(cam->cam->cam_projection_matrix, inverse)) {
+				return 0;
 			}
-		}
-		double start[3], finish[3];
-		for (uint32_t r = 0; r < 3; r++) {
-			start[r]  = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
-			finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
-		}
-		return bb_line_pick(float(start[0]), float(start[1]), float(start[2]), float(finish[0] - start[0]), float(finish[1] - start[1]), float(finish[2] - start[2]), 0);
-	}
-	// Like the original the line ends as far along the view direction as the far plane, so its time is the depth over the far plane.
-	float range = cam->cam->cam_far;
-	float dx = (m[0] * local[0] + m[4] * local[1] + m[8] * local[2]) * range;
-	float dy = (m[1] * local[0] + m[5] * local[1] + m[9] * local[2]) * range;
-	float dz = (m[2] * local[0] + m[6] * local[1] + m[10] * local[2]) * range;
-	return bb_line_pick(m[12], m[13], m[14], dx, dy, dz, 0);
-}
-
-// The checks that RenderWorld and RenderCamera make of the buffer they draw into.
-static void check_world_target(int32_t buffer, const char* what)
-{
-	char message[160];
-	// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
-	if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
-		texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
-		if (tex && !(tex->flags & TEXTURE_TARGET)) {
-			snprintf(message, sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
-			bb_runtime_error(message);
-		}
-	}
-	if (active() && resolve_target(buffer).image && (buffer >= image_buffer_base) && (buffer < texture_buffer_base)) {
-		snprintf(message, sizeof(message), "%s can not draw to an image, use a texture.", what);
-		fail(message);
-	}
-}
-
-// What is the same for every camera that draws the world: the lights, the mirrors and the tween. What is only done once a frame (movies, sounds,
-// the statistics and the frame of antialiasing) is done when every_call is set (RenderWorld), and otherwise only for the first call after a Flip.
-static uint32_t prepared_flip = ~0u;
-
-static bool world_begin(float tween, bool every_call, scene_data& data, camera_collector& mirrors)
-{
-	if (!active()) {
-		return false;
-	}
-	bb::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
-	bool new_frame = every_call || (prepared_flip != flip_serial);
-	prepared_flip  = flip_serial;
-	if (new_frame) {
-		bb_movie_update(); // The textures of movies are up to date for this frame.
-		bb_sound_update(); // Programs that render every frame never wait with Delay, the sounds of entities follow them here.
-	}
-	acquire_frame(); // The buffers that the scene is written to are not read by the frame before any more.
-	if (new_frame) {
-		antialias_new_frame();
-		g.triangles_drawn = 0;
-		stats3d           = {};
-	}
-
-	data = {};
-	data.ambient[0] = bb::ambient_light[0];
-	data.ambient[1] = bb::ambient_light[1];
-	data.ambient[2] = bb::ambient_light[2];
-	data.ambient[3] = 1;
-	// Things captured by CaptureWorld are drawn between where they were and where they are.
-	bb::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
-	bb::rendering_world = true;
-	bb::grid_begin_frame();
-	light_collector lights = { &data, 0 };
-	{
-		bb::profile_scope scan(bb::PROFILE_SCAN);
-		// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
-		// original (gxScene::begin); the others light nothing.
-		if (BB_COMPATIBILITY) {
-			bb::for_each_visible_in_tree(bb::entity_type::LIGHT, collect_light, &lights);
-		} else {
-			bb::for_each_visible(bb::entity_type::LIGHT, collect_light, &lights);
-		}
-		current_light_count = lights.count;
-		channel_answer_count = 0;
-	{
-		// FNV-1a over what decides how much each light does (not the cones, they are not part of that).
-		uint32_t hash = 2166136261u;
-		for (uint32_t i = 0; i < lights.count; i++) {
-			const unsigned char* bytes[2] = { reinterpret_cast<const unsigned char*>(data.light_position[i]), reinterpret_cast<const unsigned char*>(data.light_color[i]) };
-			for (const unsigned char* b : bytes) {
-				for (size_t k = 0; k < sizeof(float) * 4; k++) {
-					hash = (hash ^ b[k]) * 16777619u;
+			double ends[2][3];
+			for (int end = 0; end < 2; end++) {
+				double clip[4] = {ndc_x, -ndc_y, double(end), 1}, p[4];
+				for (uint32_t r = 0; r < 4; r++) {
+					p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
+				}
+				if (fabs(p[3]) < 1e-12) {
+					return 0;
+				}
+				for (uint32_t r = 0; r < 3; r++) {
+					ends[end][r] = p[r] / p[3];
 				}
 			}
-			for (int k = 0; k < 8; k++) {
-				hash = (hash ^ uint32_t((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
+			double start[3], finish[3];
+			for (uint32_t r = 0; r < 3; r++) {
+				start[r] = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
+				finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
+			}
+			return bb_line_pick(float(start[0]), float(start[1]), float(start[2]), float(finish[0] - start[0]), float(finish[1] - start[1]), float(finish[2] - start[2]), 0);
+		}
+		// Like the original the line ends as far along the view direction as the far plane, so its time is the depth over the far plane.
+		float range = cam->cam->cam_far;
+		float dx = (m[0] * local[0] + m[4] * local[1] + m[8] * local[2]) * range;
+		float dy = (m[1] * local[0] + m[5] * local[1] + m[9] * local[2]) * range;
+		float dz = (m[2] * local[0] + m[6] * local[1] + m[10] * local[2]) * range;
+		return bb_line_pick(m[12], m[13], m[14], dx, dy, dz, 0);
+	}
+
+	// The checks that RenderWorld and RenderCamera make of the buffer they draw into.
+	static void check_world_target(int32_t buffer, const char* what) {
+		char message[160];
+		// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
+		if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
+			texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
+			if (tex && !(tex->flags & TEXTURE_TARGET)) {
+				snprintf(message, sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
+				bb_runtime_error(message);
 			}
 		}
-		current_light_hash = hash | 1u;
-	}
-		bb::for_each_visible_mirror(collect_mirror, &mirrors);
-	}
-	return true;
-}
-
-static void world_end(camera_collector& mirrors)
-{
-	mirrors.handles.release();
-	bb::grid_end_frame();
-	bb::render_tween = 1.0f;
-	bb::rendering_world = false;
-}
-
-// RenderWorld: draws everything the cameras see into the current buffer.
-void bb_render_world(float tween)
-{
-	bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
-	check_world_target(g.target, "RenderWorld");
-	refresh_coverage_mips();
-	scene_data       data;
-	camera_collector mirrors;
-	if (!world_begin(tween, true, data, mirrors)) {
-		return;
-	}
-	if (bb::posed_models_made.load(std::memory_order_relaxed)) {
-		bb::gfx::preload_pose(); // Nothing once they are there.
-	}
-	camera_collector cameras;
-	bb::for_each_visible(bb::entity_type::CAMERA, collect_camera, &cameras);
-	// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
-	// have the same order keep the order they were made in.
-	std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int a, int b) {
-		bb::entity* ea = bb::get_entity(a);
-		bb::entity* eb = bb::get_entity(b);
-		return (ea ? ea->order : 0) > (eb ? eb->order : 0);
-	});
-	bb::buffer<int> roots;
-	order_views(cameras.handles, roots);
-	for (uint32_t i = 0; i < cameras.handles.size; i++) {
-		bb::entity* cam = bb::get_entity(cameras.handles[i]);
-		if (!cam) {
-			continue;
-		}
-		// Cameras that look at nearly the same thing share a pass (see render_group). Mirrors draw a picture of their own for each camera.
-		static group_view views[max_group];
-		vector4           planes[6];
-		bool              walk_all = false;
-		uint32_t          grouped  = mirrors.handles.size ? 1 : form_group(cameras.handles, roots, i, views, planes, walk_all);
-		if (grouped > 1) {
-			render_group(views, grouped, data, walk_all ? nullptr : planes);
-			i += grouped - 1;
-		} else {
-			render_camera(cameras.handles[i], *cam, data, mirrors.handles);
+		if (active() && resolve_target(buffer).image && (buffer >= image_buffer_base) && (buffer < texture_buffer_base)) {
+			snprintf(message, sizeof(message), "%s can not draw to an image, use a texture.", what);
+			fail(message);
 		}
 	}
-	cameras.handles.release();
-	roots.release();
-	world_end(mirrors);
-}
 
-// RenderCamera camera [, tween]: draws the world as this one camera sees it, into its buffer (SetCameraBuffer) or the current one, and no other
-// camera. The camera is drawn even if it is hidden, so hidden cameras can be left to RenderCamera while RenderWorld draws the others. A camera
-// with CameraProjMode 0 draws nothing. Movies and the sounds of entities are brought up to date once a frame, by the first RenderWorld or
-// RenderCamera after a Flip, and TrisRendered counts what all RenderCamera calls of a frame drew. A BlitzLLVM extension.
-void bb_render_camera(int32_t camera, float tween)
-{
-	bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
-	bb::entity* cam = need_camera(camera, "RenderCamera");
-	check_world_target(cam->cam->cam_buffer ? cam->cam->cam_buffer : g.target, "RenderCamera");
-	if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
-		return;
-	}
-	refresh_coverage_mips();
-	scene_data       data;
-	camera_collector mirrors;
-	if (!world_begin(tween, false, data, mirrors)) {
-		return;
-	}
-	render_camera(camera, *cam, data, mirrors.handles);
-	world_end(mirrors);
-}
+	// What is the same for every camera that draws the world: the lights, the mirrors and the tween. What is only done once a frame (movies, sounds,
+	// the statistics and the frame of antialiasing) is done when every_call is set (RenderWorld), and otherwise only for the first call after a Flip.
+	static uint32_t prepared_flip = ~0u;
 
-// The scene lets go of a surface: its GPU buffers go with it.
-void bb_release_surface_gpu(void* gpu)
-{
-	if (gpu && bb::rhi::has_device()) {
-		release_surface_gpu(static_cast<surface_gpu*>(gpu));
-	}
-}
+	static bool world_begin(float tween, bool every_call, scene_data& data, camera_collector& mirrors) {
+		if (!active()) {
+			return false;
+		}
+		bb::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
+		bool new_frame = every_call || (prepared_flip != flip_serial);
+		prepared_flip = flip_serial;
+		if (new_frame) {
+			bb_movie_update(); // The textures of movies are up to date for this frame.
+			bb_sound_update(); // Programs that render every frame never wait with Delay, the sounds of entities follow them here.
+		}
+		acquire_frame(); // The buffers that the scene is written to are not read by the frame before any more.
+		if (new_frame) {
+			antialias_new_frame();
+			g.triangles_drawn = 0;
+			stats3d = {};
+		}
 
-// Called by Delay, so programs that wait keep their window alive and showing what they drew.
-void bb_graphics_idle(void)
-{
-	bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
-	bb_sound_update();
-	bb_movie_update();
-	if (active()) {
-		flush();
-		pump();
-		bb_gui_idle(); // Gadgets that changed are drawn.
+		data = {};
+		data.ambient[0] = bb::ambient_light[0];
+		data.ambient[1] = bb::ambient_light[1];
+		data.ambient[2] = bb::ambient_light[2];
+		data.ambient[3] = 1;
+		// Things captured by CaptureWorld are drawn between where they were and where they are.
+		bb::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
+		bb::rendering_world = true;
+		bb::grid_begin_frame();
+		light_collector lights = {&data, 0};
+		{
+			bb::profile_scope scan(bb::PROFILE_SCAN);
+			// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
+			// original (gxScene::begin); the others light nothing.
+			if (BB_COMPATIBILITY) {
+				bb::for_each_visible_in_tree(bb::entity_type::LIGHT, collect_light, &lights);
+			} else {
+				bb::for_each_visible(bb::entity_type::LIGHT, collect_light, &lights);
+			}
+			current_light_count = lights.count;
+			channel_answer_count = 0;
+			{
+				// FNV-1a over what decides how much each light does (not the cones, they are not part of that).
+				uint32_t hash = 2166136261u;
+				for (uint32_t i = 0; i < lights.count; i++) {
+					const unsigned char* bytes[2] = {reinterpret_cast<const unsigned char*>(data.light_position[i]), reinterpret_cast<const unsigned char*>(data.light_color[i])};
+					for (const unsigned char* b : bytes) {
+						for (size_t k = 0; k < sizeof(float) * 4; k++) {
+							hash = (hash ^ b[k]) * 16777619u;
+						}
+					}
+					for (int k = 0; k < 8; k++) {
+						hash = (hash ^ uint32_t((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
+					}
+				}
+				current_light_hash = hash | 1u;
+			}
+			bb::for_each_visible_mirror(collect_mirror, &mirrors);
+		}
+		return true;
 	}
-}
+
+	static void world_end(camera_collector& mirrors) {
+		mirrors.handles.release();
+		bb::grid_end_frame();
+		bb::render_tween = 1.0f;
+		bb::rendering_world = false;
+	}
+
+	// RenderWorld: draws everything the cameras see into the current buffer.
+	void bb_render_world(float tween) {
+		bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
+		check_world_target(g.target, "RenderWorld");
+		refresh_coverage_mips();
+		scene_data data;
+		camera_collector mirrors;
+		if (!world_begin(tween, true, data, mirrors)) {
+			return;
+		}
+		if (bb::posed_models_made.load(std::memory_order_relaxed)) {
+			bb::gfx::preload_pose(); // Nothing once they are there.
+		}
+		camera_collector cameras;
+		bb::for_each_visible(bb::entity_type::CAMERA, collect_camera, &cameras);
+		// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
+		// have the same order keep the order they were made in.
+		std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int a, int b) {
+			bb::entity* ea = bb::get_entity(a);
+			bb::entity* eb = bb::get_entity(b);
+			return (ea ? ea->order : 0) > (eb ? eb->order : 0);
+		});
+		bb::buffer<int> roots;
+		order_views(cameras.handles, roots);
+		for (uint32_t i = 0; i < cameras.handles.size; i++) {
+			bb::entity* cam = bb::get_entity(cameras.handles[i]);
+			if (!cam) {
+				continue;
+			}
+			// Cameras that look at nearly the same thing share a pass (see render_group). Mirrors draw a picture of their own for each camera.
+			static group_view views[max_group];
+			vector4 planes[6];
+			bool walk_all = false;
+			uint32_t grouped = mirrors.handles.size ? 1 : form_group(cameras.handles, roots, i, views, planes, walk_all);
+			if (grouped > 1) {
+				render_group(views, grouped, data, walk_all ? nullptr : planes);
+				i += grouped - 1;
+			} else {
+				render_camera(cameras.handles[i], *cam, data, mirrors.handles);
+			}
+		}
+		cameras.handles.release();
+		roots.release();
+		world_end(mirrors);
+	}
+
+	// RenderCamera camera [, tween]: draws the world as this one camera sees it, into its buffer (SetCameraBuffer) or the current one, and no other
+	// camera. The camera is drawn even if it is hidden, so hidden cameras can be left to RenderCamera while RenderWorld draws the others. A camera
+	// with CameraProjMode 0 draws nothing. Movies and the sounds of entities are brought up to date once a frame, by the first RenderWorld or
+	// RenderCamera after a Flip, and TrisRendered counts what all RenderCamera calls of a frame drew. A BlitzLLVM extension.
+	void bb_render_camera(int32_t camera, float tween) {
+		bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
+		bb::entity* cam = need_camera(camera, "RenderCamera");
+		check_world_target(cam->cam->cam_buffer ? cam->cam->cam_buffer : g.target, "RenderCamera");
+		if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
+			return;
+		}
+		refresh_coverage_mips();
+		scene_data data;
+		camera_collector mirrors;
+		if (!world_begin(tween, false, data, mirrors)) {
+			return;
+		}
+		render_camera(camera, *cam, data, mirrors.handles);
+		world_end(mirrors);
+	}
+
+	// The scene lets go of a surface: its GPU buffers go with it.
+	void bb_release_surface_gpu(void* gpu) {
+		if (gpu && bb::rhi::has_device()) {
+			release_surface_gpu(static_cast<surface_gpu*>(gpu));
+		}
+	}
+
+	// Called by Delay, so programs that wait keep their window alive and showing what they drew.
+	void bb_graphics_idle(void) {
+		bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
+		bb_sound_update();
+		bb_movie_update();
+		if (active()) {
+			flush();
+			pump();
+			bb_gui_idle(); // Gadgets that changed are drawn.
+		}
+	}
 }

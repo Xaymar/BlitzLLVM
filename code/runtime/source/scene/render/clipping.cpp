@@ -13,10 +13,10 @@
 // Triangles with very long edges are cut to the view before they are drawn, as the software clipping of Direct3D 7 does, so that
 // the rasterizer never gets corners that are far outside of the picture.
 
-#include "scene/render/internal.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include "scene/render/internal.hpp"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
@@ -31,8 +31,8 @@ namespace bb::gfx {
 	// edges and its texture coordinates, which gives streaks of noise close to the camera. Cut to the part that can be seen (with a wide
 	// band around the picture, like the guard band of Direct3D), the corners are near and every value of them is small again.
 	constexpr float clip_edge_limit = 64.0f; // Triangles with shorter edges than this are left to the GPU.
-	constexpr float clip_band       = 3.0f;  // How many times the size of the picture the cut view is.
-	constexpr float clip_reach      = 32.0f; // The longest a piece can be, in times its distance to the camera.
+	constexpr float clip_band = 3.0f; // How many times the size of the picture the cut view is.
+	constexpr float clip_reach = 32.0f; // The longest a piece can be, in times its distance to the camera.
 
 	// How far the vertices of a surface moved at most since long_edges_from was taken: one pass over the positions, in order, which costs
 	// much less than looking at every triangle (three indices and three vertices from anywhere for each).
@@ -41,24 +41,22 @@ namespace bb::gfx {
 	// x, y and z of the 4 by register, and the largest squared distance is kept per lane. Each lane does the operations of one vertex in
 	// the same order, and the largest of a set does not depend on the order it is looked at in (a NaN is passed over in both), so the
 	// result is the same to the bit as one vertex at a time.
-	static float surface_moved_since(bb::surface const& s)
-	{
+	static float surface_moved_since(bb::surface const & s) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::load4;
-		float const*        from = s.long_edges_from.data;
-		bb::vertex3d const* v    = s.vertices.data;
-		const uint32_t      n    = s.vertices.size;
-		static_assert(offsetof(bb::vertex3d, x) == 0 && offsetof(bb::vertex3d, y) == 4 && offsetof(bb::vertex3d, z) == 8 && sizeof(bb::vertex3d) >= 16,
-					  "The position has to be the first 3 floats of a vertex, with at least 4 bytes after it.");
-		float4   most4 = { 0, 0, 0, 0 };
-		uint32_t i     = 0;
+		float const * from = s.long_edges_from.data;
+		bb::vertex3d const * v = s.vertices.data;
+		const uint32_t n = s.vertices.size;
+		static_assert(offsetof(bb::vertex3d, x) == 0 && offsetof(bb::vertex3d, y) == 4 && offsetof(bb::vertex3d, z) == 8 && sizeof(bb::vertex3d) >= 16, "The position has to be the first 3 floats of a vertex, with at least 4 bytes after it.");
+		float4 most4 = {0, 0, 0, 0};
+		uint32_t i = 0;
 		for (; i + 4 <= n; i += 4) {
 			const float4 a = load4(&v[i].x), b = load4(&v[i + 1].x), c = load4(&v[i + 2].x), d = load4(&v[i + 3].x);
 			const float4 ab_xy = __builtin_shufflevector(a, b, 0, 4, 1, 5), cd_xy = __builtin_shufflevector(c, d, 0, 4, 1, 5);
-			const float4 ab_z  = __builtin_shufflevector(a, b, 2, 6, 3, 7), cd_z = __builtin_shufflevector(c, d, 2, 6, 3, 7);
-			const float4 x     = __builtin_shufflevector(ab_xy, cd_xy, 0, 1, 4, 5);
-			const float4 y     = __builtin_shufflevector(ab_xy, cd_xy, 2, 3, 6, 7);
-			const float4 z     = __builtin_shufflevector(ab_z, cd_z, 0, 1, 4, 5);
+			const float4 ab_z = __builtin_shufflevector(a, b, 2, 6, 3, 7), cd_z = __builtin_shufflevector(c, d, 2, 6, 3, 7);
+			const float4 x = __builtin_shufflevector(ab_xy, cd_xy, 0, 1, 4, 5);
+			const float4 y = __builtin_shufflevector(ab_xy, cd_xy, 2, 3, 6, 7);
+			const float4 z = __builtin_shufflevector(ab_z, cd_z, 0, 1, 4, 5);
 			// x0 y0 z0 x1, y1 z1 x2 y2, z2 x3 y3 z3.
 			const float4 f0 = load4(from + i * 3), f1 = load4(from + i * 3 + 4), f2 = load4(from + i * 3 + 8);
 			const float4 fx = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 0, 3, 6, 6), f2, 0, 1, 2, 5);
@@ -66,12 +64,12 @@ namespace bb::gfx {
 			const float4 fz = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 2, 5, 5, 5), f2, 0, 1, 4, 7);
 			const float4 dx = x - fx, dy = y - fy, dz = z - fz;
 			const float4 squared = dx * dx + dy * dy + dz * dz;
-			most4                = (squared > most4) ? squared : most4;
+			most4 = (squared > most4) ? squared : most4;
 		}
 		float most = std::max(std::max(most4[0], most4[1]), std::max(most4[2], most4[3]));
 		for (; i < n; i++) {
 			float dx = v[i].x - from[i * 3 + 0], dy = v[i].y - from[i * 3 + 1], dz = v[i].z - from[i * 3 + 2];
-			most     = std::max(most, dx * dx + dy * dy + dz * dz);
+			most = std::max(most, dx * dx + dy * dy + dz * dz);
 		}
 		return sqrtf(most);
 	}
@@ -80,8 +78,7 @@ namespace bb::gfx {
 	// only for them and not for every triangle of the surface. Kept until the geometry changes.
 	// When only the vertices moved (VertexCoords, the triangles stayed), an edge is at most the longest edge of the last look plus how far
 	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
-	bool surface_has_long_edges(bb::surface& s)
-	{
+	bool surface_has_long_edges(bb::surface& s) {
 		if (s.lines) {
 			return false; // Lines are clipped to the view by the GPU however long they are.
 		}
@@ -89,20 +86,20 @@ namespace bb::gfx {
 		if (s.long_edges_version == version) {
 			return s.long_edges;
 		}
-		const uint32_t vertices     = bb::vertex_version(s);
-		const bool     only_moved   = (s.long_edges_version != 0xFFFFFFFFu) && (version - s.long_edges_version == vertices - s.long_edges_vertices);
-		const bool     have_from    = only_moved && !s.long_edges && (s.long_edges_from.size == s.vertices.size * 3);
-		s.long_edges_version        = version;
-		s.long_edges_vertices       = vertices;
+		const uint32_t vertices = bb::vertex_version(s);
+		const bool only_moved = (s.long_edges_version != 0xFFFFFFFFu) && (version - s.long_edges_version == vertices - s.long_edges_vertices);
+		const bool have_from = only_moved && !s.long_edges && (s.long_edges_from.size == s.vertices.size * 3);
+		s.long_edges_version = version;
+		s.long_edges_vertices = vertices;
 		if (have_from && (s.long_edges_longest + 2.0f * surface_moved_since(s) < clip_edge_limit * 0.999f)) {
 			return false; // long_edges stays false, long_triangles stays empty.
 		}
 		s.long_edges = false;
 		s.long_triangles.clear();
-		const float limit    = clip_edge_limit * clip_edge_limit;
-		float       all_most = 0;
+		const float limit = clip_edge_limit * clip_edge_limit;
+		float all_most = 0;
 		for (uint32_t i = 0; i + 2 < s.indices.size; i += 3) {
-			uint32_t ids[3] = { s.indices[i], s.indices[i + 1], s.indices[i + 2] };
+			uint32_t ids[3] = {s.indices[i], s.indices[i + 1], s.indices[i + 2]};
 			if ((ids[0] >= s.vertices.size) || (ids[1] >= s.vertices.size) || (ids[2] >= s.vertices.size)) {
 				continue;
 			}
@@ -110,12 +107,15 @@ namespace bb::gfx {
 			for (int k = 0; k < 3; k++) {
 				bb::vertex3d const &a = s.vertices[ids[k]], &b = s.vertices[ids[(k + 1) % 3]];
 				float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-				longest  = std::max(longest, dx * dx + dy * dy + dz * dz);
+				longest = std::max(longest, dx * dx + dy * dy + dz * dz);
 			}
 			all_most = std::max(all_most, longest);
 			if (longest > limit) {
 				bb::vertex3d const &a = s.vertices[ids[0]], &b = s.vertices[ids[1]], &c = s.vertices[ids[2]];
-				bb::long_triangle   entry = { i, { (a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f }, sqrtf(longest) };
+				bb::long_triangle entry = {
+					i, {(a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f},
+                     sqrtf(longest)
+				};
 				s.long_triangles.push(entry);
 			}
 		}
@@ -139,8 +139,7 @@ namespace bb::gfx {
 
 	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
 	// the frames of the pose tell that it has no long edges.
-	bool md2_has_long_edges(bb::surface& s)
-	{
+	bool md2_has_long_edges(bb::surface& s) {
 		if (s.pose_pending && s.pose_md2 && !bb::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
 			return false;
 		}
@@ -149,13 +148,12 @@ namespace bb::gfx {
 	}
 
 	struct clip_point {
-		double          c[3]; // Where it is for the camera.
-		double          v[10]; // x, y, z, nx, ny, nz, u, v, u2, v2
-		double          color[4];
+		double c[3]; // Where it is for the camera.
+		double v[10]; // x, y, z, nx, ny, nz, u, v, u2, v2
+		double color[4];
 	};
 
-	static clip_point clip_lerp(clip_point const& a, clip_point const& b, double t)
-	{
+	static clip_point clip_lerp(clip_point const & a, clip_point const & b, double t) {
 		clip_point r;
 		for (int k = 0; k < 3; k++) {
 			r.c[k] = a.c[k] + (b.c[k] - a.c[k]) * t;
@@ -171,8 +169,7 @@ namespace bb::gfx {
 
 	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
 	// nothing to cut. 'm' is the matrix of the entity.
-	bb::surface* clip_surface(bb::surface& src, matrix4x4 const& m)
-	{
+	bb::surface* clip_surface(bb::surface& src, matrix4x4 const & m) {
 		float key[40] = {};
 		memcpy(key, current_camera.data(), sizeof(float) * 16);
 		memcpy(key + 16, m.data(), sizeof(float) * 16);
@@ -183,9 +180,9 @@ namespace bb::gfx {
 			return (src.clip_key[39] > 0.5f) ? src.clip_draw : nullptr;
 		}
 		memcpy(src.clip_key, key, sizeof(key));
-		src.clip_key_valid   = true;
+		src.clip_key_valid = true;
 		src.clip_key_version = bb::geometry_version(src);
-		src.clip_key[39]     = 0.0f;
+		src.clip_key[39] = 0.0f;
 
 		const uint32_t count = src.vertices.size;
 
@@ -195,7 +192,7 @@ namespace bb::gfx {
 			t[r] = double(m[12 + r]) - double(current_origin[r]);
 		}
 		auto to_camera = [&](uint32_t id, clip_point& point) {
-			bb::vertex3d const& v = src.vertices[id];
+			bb::vertex3d const & v = src.vertices[id];
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = double(m[r]) * v.x + double(m[4 + r]) * v.y + double(m[8 + r]) * v.z + t[r];
@@ -209,12 +206,18 @@ namespace bb::gfx {
 		const double side_x = double(clip_band) / sx, side_y = double(clip_band) / sy, near_z = double(current_near), far_z = double(current_view[1]);
 		auto distance = [&](const double* c, int plane) {
 			switch (plane) {
-			case 0: return c[2] - near_z;
-			case 1: return side_x * c[2] - c[0];
-			case 2: return side_x * c[2] + c[0];
-			case 3: return side_y * c[2] - c[1];
-			case 4: return side_y * c[2] + c[1];
-			default: return far_z - c[2];
+			case 0:
+				return c[2] - near_z;
+			case 1:
+				return side_x * c[2] - c[0];
+			case 2:
+				return side_x * c[2] + c[0];
+			case 3:
+				return side_y * c[2] - c[1];
+			case 4:
+				return side_y * c[2] + c[1];
+			default:
+				return far_z - c[2];
 			}
 		};
 		// How big the entity can make a length at most.
@@ -226,27 +229,27 @@ namespace bb::gfx {
 		// longer than clip_reach times their distance to the camera. Others are left to the GPU, however long their edges are and wherever
 		// they are, which is what almost all of the triangles of a landscape are.
 		// 0 if the triangle is drawn as it is, 2 if it has to be cut. 'points' get where its corners are.
-		auto classify = [&](bb::long_triangle const& triangle, clip_point* points) {
+		auto classify = [&](bb::long_triangle const & triangle, clip_point* points) {
 			// Where the triangle is at least that near, and at most that long: if even that is no reason, there is no need to look further.
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = double(m[r]) * triangle.center[0] + double(m[4 + r]) * triangle.center[1] + double(m[8 + r]) * triangle.center[2] + t[r];
 			}
-			const double z     = double(current_view_rotation[2]) * rel[0] + double(current_view_rotation[6]) * rel[1] + double(current_view_rotation[10]) * rel[2];
+			const double z = double(current_view_rotation[2]) * rel[0] + double(current_view_rotation[6]) * rel[1] + double(current_view_rotation[10]) * rel[2];
 			const double reach = scale * double(triangle.length) * 1.001;
 			if (reach <= double(clip_reach) * std::max(z - reach, near_z)) {
 				return 0;
 			}
 			const uint32_t first_index = triangle.first;
-			uint32_t ids[3] = { src.indices[first_index], src.indices[first_index + 1], src.indices[first_index + 2] };
+			uint32_t ids[3] = {src.indices[first_index], src.indices[first_index + 1], src.indices[first_index + 2]};
 			for (int k = 0; k < 3; k++) {
 				to_camera(ids[k], points[k]);
 			}
 			double longest = 0, nearest = points[0].c[2];
 			for (int k = 0; k < 3; k++) {
 				double e0 = points[k].c[0] - points[(k + 1) % 3].c[0], e1 = points[k].c[1] - points[(k + 1) % 3].c[1], e2 = points[k].c[2] - points[(k + 1) % 3].c[2];
-				longest   = std::max(longest, std::sqrt(e0 * e0 + e1 * e1 + e2 * e2));
-				nearest   = std::min(nearest, points[k].c[2]);
+				longest = std::max(longest, std::sqrt(e0 * e0 + e1 * e1 + e2 * e2));
+				nearest = std::min(nearest, points[k].c[2]);
 			}
 			if (!(longest > double(clip_reach) * std::max(nearest, near_z))) {
 				return 0;
@@ -266,7 +269,7 @@ namespace bb::gfx {
 
 		// Most of the time nothing needs to be cut, which costs a look at the triangles with long edges and nothing else.
 		clip_point corners[3];
-		bool       needed = false;
+		bool needed = false;
 		for (uint32_t n = 0; n < src.long_triangles.size && !needed; n++) {
 			needed = classify(src.long_triangles[n], corners) != 0;
 		}
@@ -280,10 +283,10 @@ namespace bb::gfx {
 		bb::surface& out = *src.clip_draw;
 		out.vertices.clear();
 		out.indices.clear();
-		out.dirty       = true;
+		out.dirty = true;
 		out.bound_valid = false;
-		out.painted     = src.painted;
-		out.paint       = src.paint;
+		out.painted = src.painted;
+		out.paint = src.paint;
 		out.vertices.reserve(count);
 		memcpy(out.vertices.data, src.vertices.data, size_t(count) * sizeof(bb::vertex3d));
 		out.vertices.size = count;
@@ -302,13 +305,14 @@ namespace bb::gfx {
 		struct clip_piece {
 			clip_point p[3];
 		};
+
 		std::vector<clip_point> polygon, next;
 		std::vector<clip_piece> pieces;
-		uint32_t                copied = 0; // The indices before this one are in the copy.
+		uint32_t copied = 0; // The indices before this one are in the copy.
 		for (uint32_t n = 0; n <= src.long_triangles.size; n++) {
-			const bool     last    = n == src.long_triangles.size;
-			const uint32_t i       = last ? (src.indices.size - src.indices.size % 3) : src.long_triangles[n].first;
-			int            verdict = 0;
+			const bool last = n == src.long_triangles.size;
+			const uint32_t i = last ? (src.indices.size - src.indices.size % 3) : src.long_triangles[n].first;
+			int verdict = 0;
 			if (!last) {
 				verdict = classify(src.long_triangles[n], corners);
 				if (verdict == 0) {
@@ -325,16 +329,17 @@ namespace bb::gfx {
 				break;
 			}
 			copied = i + 3;
-			const uint32_t ids[3] = { src.indices[i], src.indices[i + 1], src.indices[i + 2] };
+			const uint32_t ids[3] = {src.indices[i], src.indices[i + 1], src.indices[i + 2]};
 			polygon.clear();
 			for (int k = 0; k < 3; k++) {
-				bb::vertex3d const& v = src.vertices[ids[k]];
+				bb::vertex3d const & v = src.vertices[ids[k]];
 				clip_point p = corners[k];
-				vector3 n; vector4 color;
+				vector3 n;
+				vector4 color;
 				v.get_normal(n.data());
 				v.get_color(color.data());
 				bb::vertex3d_second second = bb::second_of(src, ids[k]);
-				const double        values[10] = { v.x, v.y, v.z, n[0], n[1], n[2], v.u, v.v, second.u, second.v };
+				const double values[10] = {v.x, v.y, v.z, n[0], n[1], n[2], v.u, v.v, second.u, second.v};
 				memcpy(p.v, values, sizeof(values));
 				for (uint32_t c = 0; c < 4; c++) {
 					p.color[c] = color[c];
@@ -360,40 +365,49 @@ namespace bb::gfx {
 			}
 			pieces.clear();
 			for (size_t k = 1; k + 1 < polygon.size(); k++) {
-				pieces.push_back({ { polygon[0], polygon[k], polygon[k + 1] } });
+				pieces.push_back({
+					{polygon[0], polygon[k], polygon[k + 1]}
+				});
 			}
 			int budget = 4096; // Pieces that one triangle can be cut into at most.
 			while (!pieces.empty()) {
 				clip_piece piece = pieces.back();
 				pieces.pop_back();
 				double edge[3], farthest = 0, reach = piece.p[0].c[2];
-				int    longest_edge = 0;
+				int longest_edge = 0;
 				for (int k = 0; k < 3; k++) {
 					double e0 = piece.p[k].c[0] - piece.p[(k + 1) % 3].c[0], e1 = piece.p[k].c[1] - piece.p[(k + 1) % 3].c[1], e2 = piece.p[k].c[2] - piece.p[(k + 1) % 3].c[2];
-					edge[k]   = std::sqrt(e0 * e0 + e1 * e1 + e2 * e2);
-					reach     = std::min(reach, piece.p[k].c[2]);
+					edge[k] = std::sqrt(e0 * e0 + e1 * e1 + e2 * e2);
+					reach = std::min(reach, piece.p[k].c[2]);
 					if (edge[k] > farthest) {
-						farthest     = edge[k];
+						farthest = edge[k];
 						longest_edge = k;
 					}
 				}
 				if ((budget > 0) && (farthest > double(clip_edge_limit)) && (farthest > double(clip_reach) * std::max(reach, near_z))) {
 					budget--;
 					clip_point const &p0 = piece.p[longest_edge], &p1 = piece.p[(longest_edge + 1) % 3], &p2 = piece.p[(longest_edge + 2) % 3];
-					clip_point        middle = clip_lerp(p0, p1, 0.5);
-					pieces.push_back({ { middle, p1, p2 } });
-					pieces.push_back({ { p0, middle, p2 } });
+					clip_point middle = clip_lerp(p0, p1, 0.5);
+					pieces.push_back({
+						{middle, p1, p2}
+					});
+					pieces.push_back({
+						{p0, middle, p2}
+					});
 					continue;
 				}
 				uint32_t first = out.vertices.size;
 				for (int k = 0; k < 3; k++) {
-					clip_point const& p = piece.p[k];
+					clip_point const & p = piece.p[k];
 					bb::vertex3d v = {};
-					v.x = float(p.v[0]); v.y = float(p.v[1]); v.z = float(p.v[2]);
+					v.x = float(p.v[0]);
+					v.y = float(p.v[1]);
+					v.z = float(p.v[2]);
 					v.set_normal(float(p.v[3]), float(p.v[4]), float(p.v[5]));
-					v.u = float(p.v[6]); v.v = float(p.v[7]);
+					v.u = float(p.v[6]);
+					v.v = float(p.v[7]);
 					v.set_color(float(p.color[0]), float(p.color[1]), float(p.color[2]), float(p.color[3]));
-					bb::push_vertex(out, v, { float(p.v[8]), float(p.v[9]), 0, 0 });
+					bb::push_vertex(out, v, {float(p.v[8]), float(p.v[9]), 0, 0});
 					out.indices.push(first + uint32_t(k));
 				}
 			}

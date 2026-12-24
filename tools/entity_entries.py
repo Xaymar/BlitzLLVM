@@ -14,7 +14,7 @@ src=''
 for f in sorted(glob.glob(ROOT+'/code/runtime/source/**/*.cpp', recursive=True)+glob.glob(ROOT+'/code/runtime/source/**/*.c', recursive=True)):
     if f.endswith('scene/entity_entries.cpp'): continue
     src+=open(f).read()+'\n'
-have_p=set(re.findall(r'\b(bb_[a-z_0-9]+)_p\(',src))|set(re.findall(r'BB_ENTITY_COMMAND(?:_KIND|_PAIR)?\([^,]+, (bb_[a-z_0-9]+),',src))
+have_p=set(re.findall(r'\b(bb_[a-z_0-9]+)_p\(',src))|set(re.findall(r'BB_ENTITY_COMMAND(?:_[A-Z]+)?\([^,]+, (bb_[a-z_0-9]+),',src))
 out=[];todo=[];seen=set()
 for m in re.finditer(r'\{ "([^"]+)", "(bb_[a-z_0-9]+)", \'(.)\', "([^"]*)",.*"([^"]*\|[^"]*)" \}',inc):
     name,sym,ret,codes,h=m.groups()
@@ -22,7 +22,7 @@ for m in re.finditer(r'\{ "([^"]+)", "(bb_[a-z_0-9]+)", \'(.)\', "([^"]*)",.*"([
     if not (is_ent(rt) or any(is_ent(p) for p in ps)): continue
     if sym in have_p or sym in seen: continue
     seen.add(sym)
-    d=re.search(r'^([a-zA-Z_0-9\* ]+?)\s*\b%s\(([^)]*)\)\s*\{'%sym,src,re.M)
+    d=re.search(r'^[ \t]*([a-zA-Z_0-9\* ]+?)\s*\b%s\(([^)]*)\)\s*\{'%sym,src,re.M)
     if not d: todo.append(name+' (no definition)'); continue
     cret=d.group(1).strip(); params=[x.strip() for x in d.group(2).split(',') if x.strip() and x.strip()!='void']
     # vector/matrix results put an out pointer first
@@ -43,9 +43,10 @@ for m in re.finditer(r'\{ "([^"]+)", "(bb_[a-z_0-9]+)", \'(.)\', "([^"]*)",.*"([
         body='return bb_entity_handle(%s);'%call; r='bb_handle_header*'
     else:
         r=cret; body=('' if cret=='void' else 'return ')+call+';'
-    out.append('%s %s_p(%s)\n{\n\t%s\n}\n'%(r,sym,', '.join(newp) or 'void',body))
+    # Laid out as .clang-format lays it out (the block of extern "C" indented, the brace after the parameters).
+    out.append('\t%s %s_p(%s) {\n\t\t%s\n\t}\n'%(r,sym,', '.join(newp) or 'void',body))
     decl=d.group(0)[:-1].strip()
-    out[-1]=('%s;\n'%decl)+out[-1]
+    out[-1]=('\t%s;\n\n'%decl)+out[-1]
 if todo:
     raise SystemExit('No definition found for: ' + ', '.join(todo))
 HEAD = """// The entry points for typed entity handles (modern) of the entity commands that are not written with BB_ENTITY_COMMAND: each takes
@@ -56,9 +57,9 @@ HEAD = """// The entry points for typed entity handles (modern) of the entity co
 #include "core/handles.h"
 
 extern "C" {
-int32_t           bb_entity_need(bb_handle_header* handle, const char* what);
-int32_t           bb_entity_maybe(bb_handle_header* handle, const char* what);
-bb_handle_header* bb_entity_handle(int32_t number);
+	int32_t bb_entity_need(bb_handle_header* handle, const char* what);
+	int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
+	bb_handle_header* bb_entity_handle(int32_t number);
 
 """
 with open(os.path.join(ROOT, 'code/runtime', 'source', 'scene/entity_entries.cpp'), 'w', newline='\n') as f:

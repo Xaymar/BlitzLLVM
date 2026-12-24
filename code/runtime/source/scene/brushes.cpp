@@ -13,12 +13,12 @@
 
 // Brushes.
 
-#include "scene/internal.hpp"
-#include "graphics/offscreen_hold.hpp"
-#include "core/handle_check.h"
 #include <algorithm>
 #include <unordered_map>
 #include <vector>
+#include "core/handle_check.h"
+#include "graphics/offscreen_hold.hpp"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
@@ -28,8 +28,7 @@ extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
 namespace bb::scene {
 	static buffer<brush_entry> brush_table;
 
-	static brush_entry& need_brush(int32_t handle, const char* what)
-	{
+	static brush_entry& need_brush(int32_t handle, const char* what) {
 		if ((handle < 1) || (uint32_t(handle) > brush_table.size) || !brush_table[uint32_t(handle) - 1].used) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the brush does not exist.", what);
@@ -43,45 +42,46 @@ namespace bb::scene {
 namespace bb {
 	// The render states by number: 0 is the one that sets nothing. The numbers that nothing has any more are given out again, see
 	// render_states_collect.
-	static std::vector<render_state> render_states = { render_state() };
-	static std::vector<uint32_t>     render_states_free;           // Numbers of states that nothing has.
-	static size_t                    render_states_new       = 0;    // How many states were made since the last render_states_collect,
-	static size_t                    render_states_new_limit = 4096; // and how many it takes for the next.
+	static std::vector<render_state> render_states = {render_state()};
+	static std::vector<uint32_t> render_states_free; // Numbers of states that nothing has.
+	static size_t render_states_new = 0; // How many states were made since the last render_states_collect,
+	static size_t render_states_new_limit = 4096; // and how many it takes for the next.
 
 	struct render_state_hash {
-		size_t operator()(render_state const& r) const
-		{
+		size_t operator()(render_state const & r) const {
 			uint32_t bias, slope;
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
 			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
 			uint32_t width;
 			memcpy(&width, &r.line_width, sizeof(width));
-			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xd6e8feb86659fd93ull) ^ (uint64_t(width) * 0x2545f4914f6cdd1dull);
+			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9E3779B97F4A7C15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xD6E8FEB86659FD93ull) ^ (uint64_t(width) * 0x2545F4914F6CDD1Dull);
 			uint64_t stencil[2] = {};
 			memcpy(stencil, &r.stencil, sizeof(r.stencil));
-			h ^= (stencil[0] + uint64_t(uint8_t(r.has_stencil))) * 0x94d049bb133111ebull ^ stencil[1];
+			h ^= (stencil[0] + uint64_t(uint8_t(r.has_stencil))) * 0x94D049BB133111EBull ^ stencil[1];
 			h ^= h >> 29;
-			return size_t(h * 0xbf58476d1ce4e5b9ull);
+			return size_t(h * 0xBF58476D1CE4E5B9ull);
 		}
 	};
-	static std::unordered_map<render_state, uint32_t, render_state_hash> render_state_ids = { { render_state(), 0 } };
+
+	static std::unordered_map<render_state, uint32_t, render_state_hash> render_state_ids = {
+		{render_state(), 0}
+	};
 
 	// Finds the states that no entity, surface or brush has any more, so that their numbers can be given out again: a depth bias that moves
 	// or a shader instance for every entity makes new states for as long as the program runs. Looking at all of them once in a while costs
 	// the commands and the copies of brushes nothing, which counting the users of each state would.
 	// Says how many things it looked at.
-	static size_t render_states_collect()
-	{
+	static size_t render_states_collect() {
 		std::vector<uint8_t> used(render_states.size(), 0);
 		used[0] = 1;
 		for (uint32_t i = 0; i < entity_slots.count; i++) {
-			if (entity const* e = get_entity_raw(int(i) + 1); e && is_drawn(e->type)) {
+			if (entity const * e = get_entity_raw(int(i) + 1); e && is_drawn(e->type)) {
 				used[e->look.render] = 1;
 			}
 		}
 		for (uint32_t i = 0; i < surface_table.size; i++) {
-			if (surface const* s = surface_table[i]) {
+			if (surface const * s = surface_table[i]) {
 				used[s->paint.render] = 1;
 				if (s->clip_draw) {
 					used[s->clip_draw->paint.render] = 1;
@@ -102,23 +102,21 @@ namespace bb {
 			}
 		}
 		// The next time is after so many new states that looking at everything is a small part of what making them cost.
-		const size_t looked_at  = size_t(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
-		render_states_new       = 0;
+		const size_t looked_at = size_t(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
+		render_states_new = 0;
 		render_states_new_limit = std::max<size_t>(4096, looked_at / 4);
 		return looked_at;
 	}
 
-	size_t render_states_mark_shaders(std::vector<uint8_t>& used)
-	{
+	size_t render_states_mark_shaders(std::vector<uint8_t>& used) {
 		const size_t looked_at = render_states_collect();
-		for (auto const& state : render_state_ids) {
+		for (auto const & state : render_state_ids) {
 			used[size_t(state.first.shader)] = 1;
 		}
 		return looked_at;
 	}
 
-	uint32_t render_state_id(render_state const& state)
-	{
+	uint32_t render_state_id(render_state const & state) {
 		auto found = render_state_ids.find(state);
 		if (found != render_state_ids.end()) {
 			return found->second;
@@ -144,15 +142,13 @@ namespace bb {
 		return id;
 	}
 
-	render_state const& render_state_of(uint32_t id)
-	{
+	render_state const & render_state_of(uint32_t id) {
 		return render_states[id];
 	}
 } // namespace bb
 
 namespace bb::scene {
-	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what)
-	{
+	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what) {
 		auto check_factor = [&](int32_t value, const char* name) {
 			if ((value != 0) && !is_custom_blend_factor(value)) {
 				char message[160];
@@ -173,22 +169,20 @@ namespace bb::scene {
 			return 0;
 		}
 		// 0 is what the default blend (alpha) does: source alpha and one minus it, added. The alpha takes the factors of the color.
-		source            = source ? source : 5;
-		destination       = destination ? destination : 6;
-		op                = op ? op : 1;
-		source_alpha      = source_alpha ? source_alpha : source;
+		source = source ? source : 5;
+		destination = destination ? destination : 6;
+		op = op ? op : 1;
+		source_alpha = source_alpha ? source_alpha : source;
 		destination_alpha = destination_alpha ? destination_alpha : destination;
 		return custom_blend(source, destination, op, source_alpha, destination_alpha);
 	}
 
-	int32_t argb_of_blend_color(uint32_t color)
-	{
+	int32_t argb_of_blend_color(uint32_t color) {
 		const uint32_t r = color & 255u, g = (color >> 8) & 255u, b = (color >> 16) & 255u, a = color >> 24;
 		return int32_t((a << 24) | (r << 16) | (g << 8) | b);
 	}
 
-	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name)
-	{
+	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name) {
 		if ((value < low) || (value > high)) {
 			char message[160];
 			snprintf(message, sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, int(low), int(high), int(value));
@@ -198,8 +192,7 @@ namespace bb::scene {
 		return int8_t(value);
 	}
 
-	float render_state_line_width(float width, const char* what)
-	{
+	float render_state_line_width(float width, const char* what) {
 		if ((width == -1.0f) || (width > 0.0f)) {
 			return width;
 		}
@@ -209,27 +202,23 @@ namespace bb::scene {
 		return -1.0f;
 	}
 
-	void set_render_state_bias(render_state& state, float bias, float slope)
-	{
-		state.has_bias    = 1;
-		state.depth_bias  = bias;
+	void set_render_state_bias(render_state& state, float bias, float slope) {
+		state.has_bias = 1;
+		state.depth_bias = bias;
 		state.depth_slope = (slope != 0.0f) ? slope : bias;
 	}
 
-	float render_state_bias(render_state const& state, int32_t slope)
-	{
+	float render_state_bias(render_state const & state, int32_t slope) {
 		return state.has_bias ? (slope ? state.depth_slope : state.depth_bias) : 0.0f;
 	}
 
 	// The numbers of the stencil commands: a comparison (0 never, 1 less, 2 equal, 3 less or equal, 4 greater, 5 not equal, 6 greater or equal,
 	// 7 always) or an operation (0 keep, 1 zero, 2 replace, 3 increment, 4 decrement, 5 invert, 6 increment and wrap, 7 decrement and wrap).
-	static uint8_t stencil_code(int32_t value, const char* what, const char* name)
-	{
+	static uint8_t stencil_code(int32_t value, const char* what, const char* name) {
 		return uint8_t(render_state_value(value, 0, 7, what, name));
 	}
 
-	static uint8_t stencil_byte(int32_t value, const char* what, const char* name)
-	{
+	static uint8_t stencil_byte(int32_t value, const char* what, const char* name) {
 		if ((value < 0) || (value > 255)) {
 			char message[128];
 			snprintf(message, sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, int(value));
@@ -238,475 +227,459 @@ namespace bb::scene {
 		return uint8_t(value);
 	}
 
-	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what)
-	{
+	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what) {
 		stencil_setting s;
 		s.compare[0] = s.compare[1] = stencil_code(compare, what, "comparison");
 		s.fail[0] = s.fail[1] = stencil_code(fail, what, "fail operation");
 		s.depth_fail[0] = s.depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
 		s.pass[0] = s.pass[1] = stencil_code(pass, what, "pass operation");
-		s.reference  = stencil_byte(reference, what, "reference");
-		s.read_mask  = stencil_byte(read_mask, what, "read mask");
+		s.reference = stencil_byte(reference, what, "reference");
+		s.read_mask = stencil_byte(read_mask, what, "read mask");
 		s.write_mask = stencil_byte(write_mask, what, "write mask");
 		return s;
 	}
 
-	void set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what)
-	{
-		s.compare[1]    = stencil_code(compare, what, "comparison");
-		s.fail[1]       = stencil_code(fail, what, "fail operation");
+	void set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what) {
+		s.compare[1] = stencil_code(compare, what, "comparison");
+		s.fail[1] = stencil_code(fail, what, "fail operation");
 		s.depth_fail[1] = stencil_code(depth_fail, what, "depth fail operation");
-		s.pass[1]       = stencil_code(pass, what, "pass operation");
+		s.pass[1] = stencil_code(pass, what, "pass operation");
 	}
 
-	int32_t stencil_part(stencil_setting const& s, int part, int32_t back)
-	{
+	int32_t stencil_part(stencil_setting const & s, int part, int32_t back) {
 		const int face = back ? 1 : 0;
 		switch (part) {
-		case 0: return s.compare[face] & 7;
-		case 1: return s.fail[face];
-		case 2: return s.depth_fail[face];
-		case 3: return s.pass[face];
-		case 4: return s.reference;
-		case 5: return s.read_mask;
-		default: return s.write_mask;
+		case 0:
+			return s.compare[face] & 7;
+		case 1:
+			return s.fail[face];
+		case 2:
+			return s.depth_fail[face];
+		case 3:
+			return s.pass[face];
+		case 4:
+			return s.reference;
+		case 5:
+			return s.read_mask;
+		default:
+			return s.write_mask;
 		}
 	}
 
-	uint32_t blend_color_of(float r, float g, float b, float a)
-	{
-		auto byte = [](float v) { return uint32_t(clamp255(v) * 255.0f + 0.5f) & 255u; };
+	uint32_t blend_color_of(float r, float g, float b, float a) {
+		auto byte = [](float v) {
+			return uint32_t(clamp255(v) * 255.0f + 0.5f) & 255u;
+		};
 		return byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
 	}
 } // namespace bb::scene
 
 extern "C" {
 
-int32_t bb_create_brush(float r, float g, float b)
-{
-	brush_entry entry;
-	entry.used          = true;
-	entry.look.color[0] = clamp255(r);
-	entry.look.color[1] = clamp255(g);
-	entry.look.color[2] = clamp255(b);
-	for (uint32_t i = 0; i < brush_table.size; i++) {
-		if (!brush_table[i].used) {
-			brush_table[i] = entry;
-			return int32_t(i) + 1;
-		}
-	}
-	brush_table.push(entry);
-	return int32_t(brush_table.size);
-}
-
-void bb_free_brush(int32_t handle)
-{
-	need_brush(handle, "FreeBrush") = brush_entry();
-	bb_collect_textures();
-}
-
-void bb_brush_color(int32_t handle, float r, float g, float b)
-{
-	brush_entry& e = need_brush(handle, "BrushColor");
-	e.look.color[0] = clamp255(r);
-	e.look.color[1] = clamp255(g);
-	e.look.color[2] = clamp255(b);
-}
-
-void bb_brush_alpha(int32_t handle, float alpha)
-{
-	need_brush(handle, "BrushAlpha").look.color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
-}
-
-void bb_brush_shininess(int32_t handle, float shininess)
-{
-	need_brush(handle, "BrushShininess").look.shininess = shininess;
-}
-
-void bb_brush_blend(int32_t handle, int32_t blend)
-{
-	need_brush(handle, "BrushBlend").look.blend = (blend < 1 || blend > 3) ? 0 : blend;
-}
-
-void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha)
-{
-	const char* what = "SetBrushBlend";
-	brush_entry& b   = need_brush(handle, what);
-	// No custom blend leaves the brush without a blend of its own, like BrushBlend of something else than 1 to 3.
-	b.look.blend = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
-}
-
-void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a)
-{
-	need_brush(handle, "SetBrushBlendColor").look.blend_color = blend_color_of(r, g, b, a);
-}
-
-// The parts of the custom blend of a brush (SetBrushBlend), -1 without one.
-int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha)
-{
-	const int32_t blend = need_brush(handle, "GetBrushBlendSource").look.blend;
-	return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 12 : 0) : -1;
-}
-
-int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha)
-{
-	const int32_t blend = need_brush(handle, "GetBrushBlendDestination").look.blend;
-	return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 16 : 4) : -1;
-}
-
-int32_t bb_get_brush_blend_op(int32_t handle)
-{
-	const int32_t blend = need_brush(handle, "GetBrushBlendOp").look.blend;
-	return is_custom_blend(blend) ? custom_blend_part(blend, 8) : -1;
-}
-
-// The blend color of a brush as alpha, red, green and blue bytes from the high bits (white with an alpha of 255, -1, until it is set).
-int32_t bb_get_brush_blend_color(int32_t handle)
-{
-	return argb_of_blend_color(need_brush(handle, "GetBrushBlendColor").look.blend_color);
-}
-
-// SetBrushDepthTest brush, compare and the rest: the render state of the surfaces painted with the brush (see SetEntityDepthTest), which
-// the entity's own wins over. A BlitzLLVM extension.
-void bb_set_brush_depth_test(int32_t handle, int32_t compare)
-{
-	const char*  what  = "SetBrushDepthTest";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.depth_test   = render_state_value(compare, -1, 7, what, "comparison");
-	look.render        = render_state_id(state);
-}
-
-int32_t bb_get_brush_depth_test(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushDepthTest").look.render).depth_test;
-}
-
-void bb_set_brush_depth_write(int32_t handle, int32_t mode)
-{
-	const char*  what  = "SetBrushDepthWrite";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.depth_write  = render_state_value(mode, -1, 1, what, "mode");
-	look.render        = render_state_id(state);
-}
-
-int32_t bb_get_brush_depth_write(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushDepthWrite").look.render).depth_write;
-}
-
-void bb_set_brush_depth_bias(int32_t handle, float bias, float slope)
-{
-	material&    look  = need_brush(handle, "SetBrushDepthBias").look;
-	render_state state = render_state_of(look.render);
-	set_render_state_bias(state, bias, slope);
-	look.render = render_state_id(state);
-}
-
-float bb_get_brush_depth_bias(int32_t handle, int32_t slope)
-{
-	return render_state_bias(render_state_of(need_brush(handle, "GetBrushDepthBias").look.render), slope);
-}
-
-void bb_set_brush_cull(int32_t handle, int32_t mode)
-{
-	const char*  what  = "SetBrushCull";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.cull         = render_state_value(mode, -1, 2, what, "mode");
-	look.render        = render_state_id(state);
-}
-
-int32_t bb_get_brush_cull(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushCull").look.render).cull;
-}
-
-// SetBrushFill brush, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (solid unless WireFrame 1).
-void bb_set_brush_fill(int32_t handle, int32_t mode)
-{
-	const char*  what  = "SetBrushFill";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.fill         = render_state_value(mode, -1, 1, what, "mode");
-	look.render        = render_state_id(state);
-}
-
-int32_t bb_get_brush_fill(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushFill").look.render).fill;
-}
-
-// SetBrushLineWidth brush, width#: how wide the lines (AddLine) of the surfaces painted with the brush are drawn, in pixels on the screen
-// (SetEntityLineWidth wins). 1 is the default, -1 unsets it again.
-void bb_set_brush_line_width(int32_t handle, float width)
-{
-	const char*  what  = "SetBrushLineWidth";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.line_width   = render_state_line_width(width, what);
-	look.render        = render_state_id(state);
-}
-
-float bb_get_brush_line_width(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushLineWidth").look.render).line_width;
-}
-
-// SetBrushStencil brush, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil of the surfaces painted with the brush,
-// the same as SetEntityStencil, which wins over it. Compare -1 unsets it.
-void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass)
-{
-	const char*  what  = "SetBrushStencil";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	if (compare == -1) {
-		state.has_stencil = 0;
-		state.stencil     = stencil_setting();
-	} else {
-		state.has_stencil = 1;
-		state.stencil     = stencil_of(compare, reference, read_mask, write_mask, fail, depth_fail, pass, what);
-	}
-	look.render = render_state_id(state);
-}
-
-// SetBrushStencilBack brush, compare, fail, depth_fail, pass: the back faces' own, after SetBrushStencil (like SetEntityStencilBack).
-void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass)
-{
-	const char*  what  = "SetBrushStencilBack";
-	material&    look  = need_brush(handle, what).look;
-	render_state state = render_state_of(look.render);
-	state.has_stencil  = 1;
-	set_stencil_back(state.stencil, compare, fail, depth_fail, pass, what);
-	look.render = render_state_id(state);
-}
-
-// GetBrushStencilCompare(brush, back) and the rest: a part of SetBrushStencil, -1 if the brush has none.
-static int32_t brush_stencil_part(int32_t handle, int part, int32_t back, const char* what)
-{
-	render_state const& state = render_state_of(need_brush(handle, what).look.render);
-	return state.has_stencil ? stencil_part(state.stencil, part, back) : -1;
-}
-int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back) { return brush_stencil_part(handle, 0, back, "GetBrushStencilCompare"); }
-int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back) { return brush_stencil_part(handle, 1, back, "GetBrushStencilFail"); }
-int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back) { return brush_stencil_part(handle, 2, back, "GetBrushStencilDepthFail"); }
-int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back) { return brush_stencil_part(handle, 3, back, "GetBrushStencilPass"); }
-int32_t bb_get_brush_stencil_reference(int32_t handle) { return brush_stencil_part(handle, 4, 0, "GetBrushStencilReference"); }
-int32_t bb_get_brush_stencil_read_mask(int32_t handle) { return brush_stencil_part(handle, 5, 0, "GetBrushStencilReadMask"); }
-int32_t bb_get_brush_stencil_write_mask(int32_t handle) { return brush_stencil_part(handle, 6, 0, "GetBrushStencilWriteMask"); }
-
-void bb_brush_fx(int32_t handle, int32_t fx)
-{
-	need_brush(handle, "BrushFX").look.fx = uint8_t(fx);
-}
-
-// Only the first texture of a brush is used.
-void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index)
-{
-	brush_entry& e = need_brush(handle, "BrushTexture");
-	if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
-		BB_DEBUG_HANDLE_MISSING("BrushTexture", "texture", texture);
-	}
-	if (texture && (frame > 0)) {
-		texture |= frame << texture_frame_shift;
-	}
-	if ((index < 0) || (index > 7)) {
-		bb_runtime_error("BrushTexture: the layer has to be 0 to 7.");
-	}
-	e.layers[index] = texture;
-	if (index == 0) {
-		e.look.texture = texture;
-	} else {
-		e.look.layers[size_t(index - 1)] = texture;
-	}
-}
-
-// A new handle for the texture, which is freed on its own like in the original. 0 if the layer has none.
-int32_t bb_get_brush_texture(int32_t handle, int32_t index)
-{
-	brush_entry& e = need_brush(handle, "GetBrushTexture");
-	int          texture = ((index >= 0) && (index < 8)) ? (e.layers[index] & texture_handle_mask) : 0;
-	return texture ? bb_texture_alias(texture) : 0;
-}
-
-// Does anything still draw with this texture? Handles of textures that were freed are kept for as long as that is so.
-int32_t bb_texture_in_use(int32_t texture)
-{
-	auto uses = [&](material const& look) {
-		if ((look.texture & texture_handle_mask) == texture) {
-			return true;
-		}
-		for (uint32_t i = 0; i < 7; i++) {
-			if ((look.layers[i] & texture_handle_mask) == texture) {
-				return true;
+	int32_t bb_create_brush(float r, float g, float b) {
+		brush_entry entry;
+		entry.used = true;
+		entry.look.color[0] = clamp255(r);
+		entry.look.color[1] = clamp255(g);
+		entry.look.color[2] = clamp255(b);
+		for (uint32_t i = 0; i < brush_table.size; i++) {
+			if (!brush_table[i].used) {
+				brush_table[i] = entry;
+				return int32_t(i) + 1;
 			}
 		}
-		return false;
-	};
-	for (uint32_t i = 0; i < brush_table.size; i++) {
-		if (brush_table[i].used && uses(brush_table[i].look)) {
-			return 1;
+		brush_table.push(entry);
+		return int32_t(brush_table.size);
+	}
+
+	void bb_free_brush(int32_t handle) {
+		need_brush(handle, "FreeBrush") = brush_entry();
+		bb_collect_textures();
+	}
+
+	void bb_brush_color(int32_t handle, float r, float g, float b) {
+		brush_entry& e = need_brush(handle, "BrushColor");
+		e.look.color[0] = clamp255(r);
+		e.look.color[1] = clamp255(g);
+		e.look.color[2] = clamp255(b);
+	}
+
+	void bb_brush_alpha(int32_t handle, float alpha) {
+		need_brush(handle, "BrushAlpha").look.color.w = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
+	}
+
+	void bb_brush_shininess(int32_t handle, float shininess) {
+		need_brush(handle, "BrushShininess").look.shininess = shininess;
+	}
+
+	void bb_brush_blend(int32_t handle, int32_t blend) {
+		need_brush(handle, "BrushBlend").look.blend = (blend < 1 || blend > 3) ? 0 : blend;
+	}
+
+	void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha) {
+		const char* what = "SetBrushBlend";
+		brush_entry& b = need_brush(handle, what);
+		// No custom blend leaves the brush without a blend of its own, like BrushBlend of something else than 1 to 3.
+		b.look.blend = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
+	}
+
+	void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a) {
+		need_brush(handle, "SetBrushBlendColor").look.blend_color = blend_color_of(r, g, b, a);
+	}
+
+	// The parts of the custom blend of a brush (SetBrushBlend), -1 without one.
+	int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha) {
+		const int32_t blend = need_brush(handle, "GetBrushBlendSource").look.blend;
+		return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 12 : 0) : -1;
+	}
+
+	int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha) {
+		const int32_t blend = need_brush(handle, "GetBrushBlendDestination").look.blend;
+		return is_custom_blend(blend) ? custom_blend_part(blend, alpha ? 16 : 4) : -1;
+	}
+
+	int32_t bb_get_brush_blend_op(int32_t handle) {
+		const int32_t blend = need_brush(handle, "GetBrushBlendOp").look.blend;
+		return is_custom_blend(blend) ? custom_blend_part(blend, 8) : -1;
+	}
+
+	// The blend color of a brush as alpha, red, green and blue bytes from the high bits (white with an alpha of 255, -1, until it is set).
+	int32_t bb_get_brush_blend_color(int32_t handle) {
+		return argb_of_blend_color(need_brush(handle, "GetBrushBlendColor").look.blend_color);
+	}
+
+	// SetBrushDepthTest brush, compare and the rest: the render state of the surfaces painted with the brush (see SetEntityDepthTest), which
+	// the entity's own wins over. A BlitzLLVM extension.
+	void bb_set_brush_depth_test(int32_t handle, int32_t compare) {
+		const char* what = "SetBrushDepthTest";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.depth_test = render_state_value(compare, -1, 7, what, "comparison");
+		look.render = render_state_id(state);
+	}
+
+	int32_t bb_get_brush_depth_test(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushDepthTest").look.render).depth_test;
+	}
+
+	void bb_set_brush_depth_write(int32_t handle, int32_t mode) {
+		const char* what = "SetBrushDepthWrite";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.depth_write = render_state_value(mode, -1, 1, what, "mode");
+		look.render = render_state_id(state);
+	}
+
+	int32_t bb_get_brush_depth_write(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushDepthWrite").look.render).depth_write;
+	}
+
+	void bb_set_brush_depth_bias(int32_t handle, float bias, float slope) {
+		material& look = need_brush(handle, "SetBrushDepthBias").look;
+		render_state state = render_state_of(look.render);
+		set_render_state_bias(state, bias, slope);
+		look.render = render_state_id(state);
+	}
+
+	float bb_get_brush_depth_bias(int32_t handle, int32_t slope) {
+		return render_state_bias(render_state_of(need_brush(handle, "GetBrushDepthBias").look.render), slope);
+	}
+
+	void bb_set_brush_cull(int32_t handle, int32_t mode) {
+		const char* what = "SetBrushCull";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.cull = render_state_value(mode, -1, 2, what, "mode");
+		look.render = render_state_id(state);
+	}
+
+	int32_t bb_get_brush_cull(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushCull").look.render).cull;
+	}
+
+	// SetBrushFill brush, mode: 0 draws the faces solid, 1 only their edges (wireframe), -1 unset again (solid unless WireFrame 1).
+	void bb_set_brush_fill(int32_t handle, int32_t mode) {
+		const char* what = "SetBrushFill";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.fill = render_state_value(mode, -1, 1, what, "mode");
+		look.render = render_state_id(state);
+	}
+
+	int32_t bb_get_brush_fill(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushFill").look.render).fill;
+	}
+
+	// SetBrushLineWidth brush, width#: how wide the lines (AddLine) of the surfaces painted with the brush are drawn, in pixels on the screen
+	// (SetEntityLineWidth wins). 1 is the default, -1 unsets it again.
+	void bb_set_brush_line_width(int32_t handle, float width) {
+		const char* what = "SetBrushLineWidth";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.line_width = render_state_line_width(width, what);
+		look.render = render_state_id(state);
+	}
+
+	float bb_get_brush_line_width(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushLineWidth").look.render).line_width;
+	}
+
+	// SetBrushStencil brush, compare, reference, read_mask, write_mask, fail, depth_fail, pass: the stencil of the surfaces painted with the brush,
+	// the same as SetEntityStencil, which wins over it. Compare -1 unsets it.
+	void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass) {
+		const char* what = "SetBrushStencil";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		if (compare == -1) {
+			state.has_stencil = 0;
+			state.stencil = stencil_setting();
+		} else {
+			state.has_stencil = 1;
+			state.stencil = stencil_of(compare, reference, read_mask, write_mask, fail, depth_fail, pass, what);
+		}
+		look.render = render_state_id(state);
+	}
+
+	// SetBrushStencilBack brush, compare, fail, depth_fail, pass: the back faces' own, after SetBrushStencil (like SetEntityStencilBack).
+	void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass) {
+		const char* what = "SetBrushStencilBack";
+		material& look = need_brush(handle, what).look;
+		render_state state = render_state_of(look.render);
+		state.has_stencil = 1;
+		set_stencil_back(state.stencil, compare, fail, depth_fail, pass, what);
+		look.render = render_state_id(state);
+	}
+
+	// GetBrushStencilCompare(brush, back) and the rest: a part of SetBrushStencil, -1 if the brush has none.
+	static int32_t brush_stencil_part(int32_t handle, int part, int32_t back, const char* what) {
+		render_state const & state = render_state_of(need_brush(handle, what).look.render);
+		return state.has_stencil ? stencil_part(state.stencil, part, back) : -1;
+	}
+
+	int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back) {
+		return brush_stencil_part(handle, 0, back, "GetBrushStencilCompare");
+	}
+
+	int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back) {
+		return brush_stencil_part(handle, 1, back, "GetBrushStencilFail");
+	}
+
+	int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back) {
+		return brush_stencil_part(handle, 2, back, "GetBrushStencilDepthFail");
+	}
+
+	int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back) {
+		return brush_stencil_part(handle, 3, back, "GetBrushStencilPass");
+	}
+
+	int32_t bb_get_brush_stencil_reference(int32_t handle) {
+		return brush_stencil_part(handle, 4, 0, "GetBrushStencilReference");
+	}
+
+	int32_t bb_get_brush_stencil_read_mask(int32_t handle) {
+		return brush_stencil_part(handle, 5, 0, "GetBrushStencilReadMask");
+	}
+
+	int32_t bb_get_brush_stencil_write_mask(int32_t handle) {
+		return brush_stencil_part(handle, 6, 0, "GetBrushStencilWriteMask");
+	}
+
+	void bb_brush_fx(int32_t handle, int32_t fx) {
+		need_brush(handle, "BrushFX").look.fx = uint8_t(fx);
+	}
+
+	// Only the first texture of a brush is used.
+	void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index) {
+		brush_entry& e = need_brush(handle, "BrushTexture");
+		if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
+			BB_DEBUG_HANDLE_MISSING("BrushTexture", "texture", texture);
+		}
+		if (texture && (frame > 0)) {
+			texture |= frame << texture_frame_shift;
+		}
+		if ((index < 0) || (index > 7)) {
+			bb_runtime_error("BrushTexture: the layer has to be 0 to 7.");
+		}
+		e.layers[index] = texture;
+		if (index == 0) {
+			e.look.texture = texture;
+		} else {
+			e.look.layers[size_t(index - 1)] = texture;
 		}
 	}
-	for (uint32_t i = 0; i < surface_table.size; i++) {
-		if (surface_table[i] && uses(surface_table[i]->paint)) {
-			return 1;
-		}
+
+	// A new handle for the texture, which is freed on its own like in the original. 0 if the layer has none.
+	int32_t bb_get_brush_texture(int32_t handle, int32_t index) {
+		brush_entry& e = need_brush(handle, "GetBrushTexture");
+		int texture = ((index >= 0) && (index < 8)) ? (e.layers[index] & texture_handle_mask) : 0;
+		return texture ? bb_texture_alias(texture) : 0;
 	}
-	for (int h = 1; h <= entity_count(); h++) {
-		entity* e = get_entity(h);
-		if (!e || !is_drawn(e->type)) {
-			continue;
-		}
-		if ((e->look.texture & texture_handle_mask) == texture) {
-			return 1;
-		}
-		for (uint32_t i = 0; i < 7; i++) {
-			if ((e->look.layers[i] & texture_handle_mask) == texture) {
+
+	// Does anything still draw with this texture? Handles of textures that were freed are kept for as long as that is so.
+	int32_t bb_texture_in_use(int32_t texture) {
+		auto uses = [&](material const & look) {
+			if ((look.texture & texture_handle_mask) == texture) {
+				return true;
+			}
+			for (uint32_t i = 0; i < 7; i++) {
+				if ((look.layers[i] & texture_handle_mask) == texture) {
+					return true;
+				}
+			}
+			return false;
+		};
+		for (uint32_t i = 0; i < brush_table.size; i++) {
+			if (brush_table[i].used && uses(brush_table[i].look)) {
 				return 1;
 			}
 		}
-	}
-	return 0;
-}
-
-void bb_paint_surface(int32_t surface_handle, int32_t brush)
-{
-	surface* s = need_surface(surface_handle, "PaintSurface");
-	s->paint   = need_brush(brush, "PaintSurface").look;
-	s->painted = true;
-	bb::surface_epoch_changed();
-}
-
-BB_ENTITY_COMMAND_TYPE(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush))
-{
-	const int32_t mesh = handle;
-	material look = need_brush(brush, "PaintMesh").look;
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		e->surfaces[i]->paint   = look;
-		e->surfaces[i]->painted = true;
-		bb::surface_epoch_changed();
-	}
-}
-
-// SetBrushShader brush, shader: the surfaces painted with the brush draw with the custom shader (LoadShader), where their entity has none
-// of its own (SetEntityShader wins). 0 takes it off.
-void bb_set_brush_shader(int32_t handle, int32_t shader)
-{
-	const char* what = "SetBrushShader";
-	brush_entry& b   = need_brush(handle, what);
-	if ((shader != 0) && !bb_shader_exists(shader)) {
-		bb_runtime_error("SetBrushShader: the shader does not exist.");
-		return;
-	}
-	render_state state = render_state_of(b.look.render);
-	state.shader       = shader;
-	b.look.render      = render_state_id(state);
-}
-
-// GetBrushShader(brush): what SetBrushShader gave the brush, 0 for none.
-int32_t bb_get_brush_shader(int32_t handle)
-{
-	return render_state_of(need_brush(handle, "GetBrushShader").look.render).shader;
-}
-
-BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush))
-{
-	material& look = need_brush(brush, "PaintEntity").look;
-	if (!is_drawn(e->type)) {
-		return;
-	}
-	e->look.color     = look.color;
-	e->look.shininess = look.shininess;
-	e->look.texture   = look.texture;
-	e->look.layers    = look.layers;
-	set_blend(*e, look.blend ? look.blend : 1);
-	e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
-	e->look.blend_color = look.blend_color;
-	e->look.fx        = look.fx;
-	e->look.render    = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
-	e->drawn.overrides = 1 | 2 | 4 | 8 | 16;
-}
-
-int32_t bb_get_surface_brush(int32_t surface_handle)
-{
-	surface* s = need_surface(surface_handle, "GetSurfaceBrush");
-	int32_t  b = bb_create_brush(255, 255, 255);
-	if (s->painted) {
-		brush_table[uint32_t(b) - 1].look      = s->paint;
-		brush_table[uint32_t(b) - 1].layers[0] = s->paint.texture;
-		for (uint32_t k = 0; k < 7; k++) {
-			brush_table[uint32_t(b) - 1].layers[k + 1] = s->paint.layers[k];
+		for (uint32_t i = 0; i < surface_table.size; i++) {
+			if (surface_table[i] && uses(surface_table[i]->paint)) {
+				return 1;
+			}
 		}
-	}
-	return b;
-}
-
-// The surface of a mesh that has this brush, or 0.
-BB_ENTITY_COMMAND_TYPE(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush))
-{
-	const int32_t mesh = handle;
-	material const& look = need_brush(brush, "FindSurface").look;
-	material       none;
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface*        s = e->surfaces[i];
-		material const& m = s->painted ? s->paint : none;
-		if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess)
-		    && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color) && (m.render == look.render)) {
-			return surface_handle(s);
+		for (int h = 1; h <= entity_count(); h++) {
+			entity* e = get_entity(h);
+			if (!e || !is_drawn(e->type)) {
+				continue;
+			}
+			if ((e->look.texture & texture_handle_mask) == texture) {
+				return 1;
+			}
+			for (uint32_t i = 0; i < 7; i++) {
+				if ((e->look.layers[i] & texture_handle_mask) == texture) {
+					return 1;
+				}
+			}
 		}
-	}
-	return 0;
-}
-
-// A brush that has how an entity looks.
-BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ())
-{
-	int32_t brush = bb_create_brush(255, 255, 255);
-	brush_entry& b = brush_table[uint32_t(brush) - 1];
-	if (!is_drawn(e->type)) { // It has no look: the brush is that of an entity that nothing was set on.
-		b.look.blend = 1;
-		return brush;
-	}
-	b.look.color     = e->look.color;
-	b.look.shininess = e->look.shininess;
-	b.look.texture   = e->look.texture;
-	b.look.layers    = e->look.layers;
-	b.look.blend = entity_blend(*e);
-	b.look.blend_color = e->look.blend_color;
-	b.look.fx    = uint8_t(e->look.fx);
-	b.look.render = e->look.render;
-	b.layers[0]  = e->look.texture;
-	for (uint32_t k = 0; k < 7; k++) {
-		b.layers[k + 1] = e->look.layers[k];
-	}
-	return brush;
-}
-
-// A brush with a texture from a file, which is scaled by the numbers. 0 if the file can't be loaded.
-int32_t bb_load_brush(const char* file, int32_t flags, float u_scale, float v_scale)
-{
-	offscreen_hold hold;
-	int32_t texture = bb_load_texture(file, flags);
-	if (!texture) {
 		return 0;
 	}
-	if ((u_scale != 1) || (v_scale != 1)) {
-		bb_scale_texture(texture, u_scale, v_scale);
-	}
-	int32_t brush = bb_create_brush(255, 255, 255);
-	bb_brush_texture(brush, texture, 0, 0);
-	return brush;
-}
 
-// ClearWorld takes all brushes away.
-void bb_clear_brushes(void)
-{
-	for (uint32_t i = 0; i < brush_table.size; i++) {
-		if (brush_table[i].used) {
-			bb_free_brush(int32_t(i) + 1);
+	void bb_paint_surface(int32_t surface_handle, int32_t brush) {
+		surface* s = need_surface(surface_handle, "PaintSurface");
+		s->paint = need_brush(brush, "PaintSurface").look;
+		s->painted = true;
+		bb::surface_epoch_changed();
+	}
+
+	BB_ENTITY_COMMAND_TYPE(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush)) {
+		const int32_t mesh = handle;
+		material look = need_brush(brush, "PaintMesh").look;
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			e->surfaces[i]->paint = look;
+			e->surfaces[i]->painted = true;
+			bb::surface_epoch_changed();
 		}
 	}
-}
+
+	// SetBrushShader brush, shader: the surfaces painted with the brush draw with the custom shader (LoadShader), where their entity has none
+	// of its own (SetEntityShader wins). 0 takes it off.
+	void bb_set_brush_shader(int32_t handle, int32_t shader) {
+		const char* what = "SetBrushShader";
+		brush_entry& b = need_brush(handle, what);
+		if ((shader != 0) && !bb_shader_exists(shader)) {
+			bb_runtime_error("SetBrushShader: the shader does not exist.");
+			return;
+		}
+		render_state state = render_state_of(b.look.render);
+		state.shader = shader;
+		b.look.render = render_state_id(state);
+	}
+
+	// GetBrushShader(brush): what SetBrushShader gave the brush, 0 for none.
+	int32_t bb_get_brush_shader(int32_t handle) {
+		return render_state_of(need_brush(handle, "GetBrushShader").look.render).shader;
+	}
+
+	BB_ENTITY_COMMAND(void, bb_paint_entity, "PaintEntity", (int32_t brush), (brush)) {
+		material& look = need_brush(brush, "PaintEntity").look;
+		if (!is_drawn(e->type)) {
+			return;
+		}
+		e->look.color = look.color;
+		e->look.shininess = look.shininess;
+		e->look.texture = look.texture;
+		e->look.layers = look.layers;
+		set_blend(*e, look.blend ? look.blend : 1);
+		e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
+		e->look.blend_color = look.blend_color;
+		e->look.fx = look.fx;
+		e->look.render = look.render; // The render state too (SetBrushDepthTest and the rest), which then wins over the surfaces' like the rest.
+		e->drawn.overrides = 1 | 2 | 4 | 8 | 16;
+	}
+
+	int32_t bb_get_surface_brush(int32_t surface_handle) {
+		surface* s = need_surface(surface_handle, "GetSurfaceBrush");
+		int32_t b = bb_create_brush(255, 255, 255);
+		if (s->painted) {
+			brush_table[uint32_t(b) - 1].look = s->paint;
+			brush_table[uint32_t(b) - 1].layers[0] = s->paint.texture;
+			for (uint32_t k = 0; k < 7; k++) {
+				brush_table[uint32_t(b) - 1].layers[k + 1] = s->paint.layers[k];
+			}
+		}
+		return b;
+	}
+
+	// The surface of a mesh that has this brush, or 0.
+	BB_ENTITY_COMMAND_TYPE(int32_t, bb_find_surface, "FindSurface", MESH, (int32_t brush), (brush)) {
+		const int32_t mesh = handle;
+		material const & look = need_brush(brush, "FindSurface").look;
+		material none;
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			material const & m = s->painted ? s->paint : none;
+			if (!memcmp(m.color.data(), look.color.data(), 3 * sizeof(float)) && (m.color.w == look.color.w) && (m.shininess == look.shininess) && (m.texture == look.texture) && (m.layers == look.layers) && (m.blend == look.blend) && (m.fx == look.fx) && (m.blend_color == look.blend_color) && (m.render == look.render)) {
+				return surface_handle(s);
+			}
+		}
+		return 0;
+	}
+
+	// A brush that has how an entity looks.
+	BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ()) {
+		int32_t brush = bb_create_brush(255, 255, 255);
+		brush_entry& b = brush_table[uint32_t(brush) - 1];
+		if (!is_drawn(e->type)) { // It has no look: the brush is that of an entity that nothing was set on.
+			b.look.blend = 1;
+			return brush;
+		}
+		b.look.color = e->look.color;
+		b.look.shininess = e->look.shininess;
+		b.look.texture = e->look.texture;
+		b.look.layers = e->look.layers;
+		b.look.blend = entity_blend(*e);
+		b.look.blend_color = e->look.blend_color;
+		b.look.fx = uint8_t(e->look.fx);
+		b.look.render = e->look.render;
+		b.layers[0] = e->look.texture;
+		for (uint32_t k = 0; k < 7; k++) {
+			b.layers[k + 1] = e->look.layers[k];
+		}
+		return brush;
+	}
+
+	// A brush with a texture from a file, which is scaled by the numbers. 0 if the file can't be loaded.
+	int32_t bb_load_brush(const char* file, int32_t flags, float u_scale, float v_scale) {
+		offscreen_hold hold;
+		int32_t texture = bb_load_texture(file, flags);
+		if (!texture) {
+			return 0;
+		}
+		if ((u_scale != 1) || (v_scale != 1)) {
+			bb_scale_texture(texture, u_scale, v_scale);
+		}
+		int32_t brush = bb_create_brush(255, 255, 255);
+		bb_brush_texture(brush, texture, 0, 0);
+		return brush;
+	}
+
+	// ClearWorld takes all brushes away.
+	void bb_clear_brushes(void) {
+		for (uint32_t i = 0; i < brush_table.size; i++) {
+			if (brush_table[i].used) {
+				bb_free_brush(int32_t(i) + 1);
+			}
+		}
+	}
 }

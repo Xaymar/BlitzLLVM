@@ -13,114 +13,116 @@
 
 // Sprites and planes.
 
-#include "scene/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
 
 extern "C" {
 
-////////////////////////////////////////////////////////////////////////////////
-// Sprites and planes
-////////////////////////////////////////////////////////////////////////////////
-// Sprites are a square that normally turns towards the camera, which the renderer takes care of.
-int32_t bb_create_sprite(int32_t parent)
-{
-	int      mesh = new_mesh(parent, entity_type::SPRITE);
-	surface* s    = surface_of(new_surface(mesh));
-	static const vector2 corners[4] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-	for (int i = 0; i < 4; i++) {
-		add_vertex(s, corners[i][0], corners[i][1], 0, 0, 0, -1, (corners[i][0] + 1) / 2, 1 - (corners[i][1] + 1) / 2);
+	////////////////////////////////////////////////////////////////////////////////
+	// Sprites and planes
+	////////////////////////////////////////////////////////////////////////////////
+	// Sprites are a square that normally turns towards the camera, which the renderer takes care of.
+	int32_t bb_create_sprite(int32_t parent) {
+		int mesh = new_mesh(parent, entity_type::SPRITE);
+		surface* s = surface_of(new_surface(mesh));
+		static const vector2 corners[4] = {
+			{-1, -1},
+            { 1, -1},
+            { 1,  1},
+            {-1,  1}
+		};
+		for (int i = 0; i < 4; i++) {
+			add_vertex(s, corners[i][0], corners[i][1], 0, 0, 0, -1, (corners[i][0] + 1) / 2, 1 - (corners[i][1] + 1) / 2);
+		}
+		add_oriented_triangle(s, 0, 1, 2);
+		add_oriented_triangle(s, 0, 2, 3);
+		// The original has no normals on a sprite, so nothing lights it beyond the ambient light once EntityFX takes fullbright away.
+		for (uint32_t i = 0; i < 4; i++) {
+			s->vertices[i].set_normal(0, 0, 0);
+		}
+		entity* e = get_entity(mesh);
+		e->look.fx = 1; // Fullbright, which EntityFX can take away again.
+		return mesh;
 	}
-	add_oriented_triangle(s, 0, 1, 2);
-	add_oriented_triangle(s, 0, 2, 3);
-	// The original has no normals on a sprite, so nothing lights it beyond the ambient light once EntityFX takes fullbright away.
-	for (uint32_t i = 0; i < 4; i++) {
-		s->vertices[i].set_normal(0, 0, 0);
-	}
-	entity* e      = get_entity(mesh);
-	e->look.fx     = 1; // Fullbright, which EntityFX can take away again.
-	return mesh;
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y))
-{
-	if (e->type != entity_type::SPRITE) {
-		return; // Only a sprite has it.
+	BB_ENTITY_COMMAND_TYPE(void, bb_scale_sprite, "ScaleSprite", MESH, (float x, float y), (x, y)) {
+		if (e->type != entity_type::SPRITE) {
+			return; // Only a sprite has it.
+		}
+		e->look.sprite.scale = {x, y};
+		cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 	}
-	e->look.sprite.scale = { x, y };
-	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle))
-{
-	if (e->type == entity_type::SPRITE) {
-		e->look.sprite.angle = angle;
+	BB_ENTITY_COMMAND_TYPE(void, bb_rotate_sprite, "RotateSprite", MESH, (float angle), (angle)) {
+		if (e->type == entity_type::SPRITE) {
+			e->look.sprite.angle = angle;
+		}
 	}
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode))
-{
-	if (e->type == entity_type::SPRITE) {
-		e->drawn.sprite_mode = (mode < 1 || mode > 4) ? sprite_fixed : uint8_t(mode - 1); // Any other number turns it neither way, which is fixed.
+	BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode)) {
+		if (e->type == entity_type::SPRITE) {
+			e->drawn.sprite_mode = (mode < 1 || mode > 4) ? sprite_fixed : uint8_t(mode - 1); // Any other number turns it neither way, which is fixed.
+		}
 	}
-}
 
-// Not in the original: a blended sprite fades out (EntityDepthFade does the same for any entity) over this distance (in world units, the depth between it and what is
-// behind it) where it gets close to something solid, which is what soft particles are. 0 or less turns it off.
-BB_ENTITY_COMMAND_TYPE(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance))
-{
-	if (e->type != entity_type::SPRITE) {
-		bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
+	// Not in the original: a blended sprite fades out (EntityDepthFade does the same for any entity) over this distance (in world units, the depth between it and what is
+	// behind it) where it gets close to something solid, which is what soft particles are. 0 or less turns it off.
+	BB_ENTITY_COMMAND_TYPE(void, bb_sprite_depth_fade, "SpriteDepthFade", MESH, (float distance), (distance)) {
+		if (e->type != entity_type::SPRITE) {
+			bb_runtime_error("SpriteDepthFade: the entity is not a sprite.");
+		}
+		e->look.depth_fade = (distance > 1e-4f) ? distance : 0.0f;
 	}
-	e->look.depth_fade = (distance > 1e-4f) ? distance : 0.0f;
-}
 
-// A plane that has no end in Blitz. The renderer makes the part of it that the camera can see out of squares, as many
-// per side as the segments say, which is also why lights show on it. The large square here is for collisions and picking.
-int32_t bb_create_plane(int32_t divisions, int32_t parent)
-{
-	int      mesh = new_mesh(parent, entity_type::PLANE);
-	surface* s    = surface_of(new_surface(mesh));
-	const float size = 10000.0f;
-	static const vector2 corners[4] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-	for (int i = 0; i < 4; i++) {
-		add_vertex(s, corners[i][0] * size, 0, corners[i][1] * size, 0, 1, 0, corners[i][0] * size, corners[i][1] * size);
+	// A plane that has no end in Blitz. The renderer makes the part of it that the camera can see out of squares, as many
+	// per side as the segments say, which is also why lights show on it. The large square here is for collisions and picking.
+	int32_t bb_create_plane(int32_t divisions, int32_t parent) {
+		int mesh = new_mesh(parent, entity_type::PLANE);
+		surface* s = surface_of(new_surface(mesh));
+		const float size = 10000.0f;
+		static const vector2 corners[4] = {
+			{-1, -1},
+            { 1, -1},
+            { 1,  1},
+            {-1,  1}
+		};
+		for (int i = 0; i < 4; i++) {
+			add_vertex(s, corners[i][0] * size, 0, corners[i][1] * size, 0, 1, 0, corners[i][0] * size, corners[i][1] * size);
+		}
+		add_oriented_triangle(s, 0, 1, 2);
+		add_oriented_triangle(s, 0, 2, 3);
+		entity* e = get_entity(mesh);
+		e->look.plane = new plane_data();
+		e->look.plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
+		return mesh;
 	}
-	add_oriented_triangle(s, 0, 1, 2);
-	add_oriented_triangle(s, 0, 2, 3);
-	entity* e     = get_entity(mesh);
-	e->look.plane = new plane_data();
-	e->look.plane->divisions = divisions < 1 ? 1 : divisions; // No upper limit: more only costs time when it is drawn.
-	return mesh;
-}
 
-// Where a sprite is held, in half the size of it: the middle is 0, 0. It turns and scales around there.
-BB_ENTITY_COMMAND_TYPE(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y))
-{
-	if (e->type != entity_type::SPRITE) {
-		bb_runtime_error("HandleSprite: the entity is not a sprite.");
+	// Where a sprite is held, in half the size of it: the middle is 0, 0. It turns and scales around there.
+	BB_ENTITY_COMMAND_TYPE(void, bb_handle_sprite, "HandleSprite", MESH, (float x, float y), (x, y)) {
+		if (e->type != entity_type::SPRITE) {
+			bb_runtime_error("HandleSprite: the entity is not a sprite.");
+		}
+		e->look.sprite.handle = {x, y};
+		cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
 	}
-	e->look.sprite.handle = { x, y };
-	cull_record_of(handle).epoch = 0; // The sphere around the sprite depends on it.
-}
 
-// A sprite with a texture from a file: lit by nothing, and see-through the way the flags say. 0 if the file can't be loaded.
-int32_t bb_load_sprite(const char* file, int32_t flags, int32_t parent)
-{
-	if (parent) {
-		need(parent, "LoadSprite");
+	// A sprite with a texture from a file: lit by nothing, and see-through the way the flags say. 0 if the file can't be loaded.
+	int32_t bb_load_sprite(const char* file, int32_t flags, int32_t parent) {
+		if (parent) {
+			need(parent, "LoadSprite");
+		}
+		offscreen_hold hold;
+		int32_t texture = bb_load_texture(file, flags);
+		if (!texture) {
+			return 0;
+		}
+		int32_t sprite = bb_create_sprite(parent);
+		bb_entity_texture(sprite, texture, 0, 0);
+		bb_entity_fx(sprite, 1);
+		bb_entity_blend(sprite, (flags & 4) ? 0 : ((flags & 2) ? 1 : 3));
+		return sprite;
 	}
-	offscreen_hold hold;
-	int32_t texture = bb_load_texture(file, flags);
-	if (!texture) {
-		return 0;
-	}
-	int32_t sprite = bb_create_sprite(parent);
-	bb_entity_texture(sprite, texture, 0, 0);
-	bb_entity_fx(sprite, 1);
-	bb_entity_blend(sprite, (flags & 4) ? 0 : ((flags & 2) ? 1 : 3));
-	return sprite;
-}
 }

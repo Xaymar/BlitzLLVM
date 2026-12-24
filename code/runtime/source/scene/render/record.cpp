@@ -13,12 +13,12 @@
 // Recording what waits to be drawn into the frame's command buffer: the data of the draws and the buffers it goes to, the passes of the
 // scenes (cameras) with their order-independent transparency, and the copies between buffers.
 
-#include "scene/render/internal.hpp"
 #include <array>
 #include <map>
 #include <unordered_map>
-#include <vector>
 #include <utility>
+#include <vector>
+#include "scene/render/internal.hpp"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
@@ -30,11 +30,9 @@ using blitzllvm::vector4;
 namespace bb::gfx {
 	draw_stats stats3d; // What the recorded draws cost, for Stats3D and ProfileFPS.
 
-
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
 	// what was drawn before has been waited for, so the old buffer can go. It is filled when the draws are recorded.
-	void ensure_entities(uint32_t count)
-	{
+	void ensure_entities(uint32_t count) {
 		acquire_frame(); // The frame before in this slot may still read the descriptor set and the buffer.
 		if (count <= g.entity_capacity) {
 			return;
@@ -44,7 +42,7 @@ namespace bb::gfx {
 			capacity *= 2;
 		}
 		if (g.entity_buffer) {
-			graveyard.push({ g.entity_buffer.vk, g.entity_buffer.allocation });
+			graveyard.push({g.entity_buffer.vk, g.entity_buffer.allocation});
 		}
 		rhi::create_buffer(g.entity_buffer, uint64_t(capacity) * sizeof(entity_push), rhi::storage_data, rhi::memory::mapped);
 		g.entity_capacity = capacity;
@@ -53,8 +51,7 @@ namespace bb::gfx {
 	}
 
 	// Makes room in the buffer of what the texture layers need, like ensure_entities does for the draws. Written when the draws are recorded.
-	void ensure_layers(uint32_t count)
-	{
+	void ensure_layers(uint32_t count) {
 		acquire_frame();
 		if (count <= g.layer_capacity) {
 			return;
@@ -64,7 +61,7 @@ namespace bb::gfx {
 			capacity *= 2;
 		}
 		if (g.layer_buffer) {
-			graveyard.push({ g.layer_buffer.vk, g.layer_buffer.allocation });
+			graveyard.push({g.layer_buffer.vk, g.layer_buffer.allocation});
 		}
 		rhi::create_buffer(g.layer_buffer, uint64_t(capacity) * sizeof(layer_data), rhi::storage_data, rhi::memory::mapped);
 		g.layer_capacity = capacity;
@@ -73,8 +70,7 @@ namespace bb::gfx {
 	}
 
 	// Makes room in the buffer of the parameters of custom shaders (in float4), like ensure_layers. Written when the draws are recorded.
-	void ensure_parameters(uint32_t count)
-	{
+	void ensure_parameters(uint32_t count) {
 		acquire_frame();
 		if (count <= g.parameter_capacity) {
 			return;
@@ -84,7 +80,7 @@ namespace bb::gfx {
 			capacity *= 2;
 		}
 		if (g.parameter_buffer) {
-			graveyard.push({ g.parameter_buffer.vk, g.parameter_buffer.allocation });
+			graveyard.push({g.parameter_buffer.vk, g.parameter_buffer.allocation});
 		}
 		rhi::create_buffer(g.parameter_buffer, uint64_t(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
 		g.parameter_capacity = capacity;
@@ -92,19 +88,17 @@ namespace bb::gfx {
 		bb::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
 	}
 
-
-	bb::buffer<draw_record>  draws;
+	bb::buffer<draw_record> draws;
 	bb::buffer<entity_push> pushes; // The data of the draws, in the order they were made: the draws point to it, so that they are small to move.
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
 	bb::buffer<layer_data> layer_pushes;
 	// The blocks of parameters of custom shaders of the draws that wait, and where the block of each shader or instance is, with the
 	// user_parameter_changes() it was made at: a value that changes between two renders of a flush makes a new block for the draws after.
-	static bb::buffer<vector4>                                     parameter_pushes;
+	static bb::buffer<vector4> parameter_pushes;
 	static std::unordered_map<int32_t, std::pair<uint32_t, uint64_t>> parameter_blocks;
 
-	size_t mark_waiting_shaders(std::vector<uint8_t>& used)
-	{
+	size_t mark_waiting_shaders(std::vector<uint8_t>& used) {
 		for (uint32_t i = 0; i < draws.size; i++) {
 			used[size_t(draws[i].shader)] = 1;
 		}
@@ -113,14 +107,13 @@ namespace bb::gfx {
 
 	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
-	uint32_t parameter_block_of(int32_t shader, int32_t values)
-	{
+	uint32_t parameter_block_of(int32_t shader, int32_t values) {
 		const uint32_t vectors = user_parameter_vectors(shader);
 		if (!vectors) {
 			return 0;
 		}
 		const uint64_t changes = user_parameter_changes();
-		auto           found   = parameter_blocks.find(values);
+		auto found = parameter_blocks.find(values);
 		if ((found != parameter_blocks.end()) && (found->second.second == changes)) {
 			return found->second.first;
 		}
@@ -130,19 +123,18 @@ namespace bb::gfx {
 			parameter_pushes.push(vector4{});
 		}
 		user_parameter_block(values, &parameter_pushes[first]);
-		parameter_blocks[values] = { first, changes };
+		parameter_blocks[values] = {first, changes};
 		return first;
 	}
+
 	static std::vector<std::array<int, max_texture_layers>> layer_groups;
 	static std::map<std::array<int, max_texture_layers>, uint32_t> layer_group_ids;
 	bb::buffer<scene_record> scenes;
 	bb::buffer<scene_view_record> scene_views;
-	bb::buffer<copy_record>  copies;
+	bb::buffer<copy_record> copies;
 	bb::buffer<antialias_record> antialiases;
 
-
-	void forget_recorded()
-	{
+	void forget_recorded() {
 		surface_buffers_flushed();
 		draws.clear();
 		pushes.clear();
@@ -163,8 +155,7 @@ namespace bb::gfx {
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
 
-	uint32_t layer_group_of(int const* handles, uint32_t count)
-	{
+	uint32_t layer_group_of(int const * handles, uint32_t count) {
 		std::array<int, max_texture_layers> key = {};
 		for (uint32_t i = 0; i < count; i++) {
 			key[i] = handles[i];
@@ -178,11 +169,12 @@ namespace bb::gfx {
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
-	void cube_refresh(texture_entry& t)
-	{
+	void cube_refresh(texture_entry& t) {
 		cube_data& c = *t.cube;
 		// The face that is chosen lives in the image of the texture, which is what the buffers draw to and keep the state of.
-		auto face = [&](int i) -> gpu_image& { return i == c.face ? t.image : c.faces[i]; };
+		auto face = [&](int i) -> gpu_image& {
+			return i == c.face ? t.image : c.faces[i];
+		};
 		for (int i = 0; i < 6; i++) {
 			transition(face(i), bb::rhi::image_state::copy_src);
 		}
@@ -191,23 +183,22 @@ namespace bb::gfx {
 			bb::rhi::image_copy region;
 			region.dst.x = (i % 3) * t.width;
 			region.dst.y = (i / 3) * t.height;
-			region.w     = uint32_t(t.width);
-			region.h     = uint32_t(t.height);
+			region.w = uint32_t(t.width);
+			region.h = uint32_t(t.height);
 			bb::rhi::copy_image(uint64_t(face(i).image), uint64_t(c.sheet.image), &region, 1);
 		}
 		transition(c.sheet, bb::rhi::image_state::sampled);
 	}
 
 	// Draws what a camera had waiting.
-	void record_scene(uint32_t index, int target_handle)
-	{
-		scene_record& scene  = scenes[index];
-		target_ref    target = resolve_target(target_handle, true);
+	void record_scene(uint32_t index, int target_handle) {
+		scene_record& scene = scenes[index];
+		target_ref target = resolve_target(target_handle, true);
 		if (!target.image) {
 			return;
 		}
 		// A depth texture as the target (a camera with SetCameraDepthBuffer and no SetCameraBuffer) is the depth of the pass, which has no colour.
-		const bool depth_only  = bb::rhi::is_depth(target.image->format);
+		const bool depth_only = bb::rhi::is_depth(target.image->format);
 		gpu_image& depth_image = depth_only ? *target.image : depth_for(target_width(target), target_height(target));
 
 		// What is sampled has to be readable. What it is drawn to can not be.
@@ -262,34 +253,34 @@ namespace bb::gfx {
 		}
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
-		bb::rhi::viewport viewport = { float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h) };
-		int32_rect_t      scissor  = scene.scissor;
+		bb::rhi::viewport viewport = {float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h)};
+		int32_rect_t scissor = scene.scissor;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
 		bb::rhi::pass_attachment depth;
-		depth.view     = depth_target_view(depth_image);
-		depth.load     = fresh_depth ? bb::rhi::load_op::clear : bb::rhi::load_op::load;
+		depth.view = depth_target_view(depth_image);
+		depth.load = fresh_depth ? bb::rhi::load_op::clear : bb::rhi::load_op::load;
 		depth.clear[0] = 0.0f;
 
 		bb::rhi::pass_desc info;
 		if (!depth_only) {
 			info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
-			info.color_count    = 1;
+			info.color_count = 1;
 		} else {
 			info.color_count = 0;
 		}
-		info.has_depth      = true;
-		info.stencil_clear  = scene.stencil_value;
-		info.width          = target_width(target);
-		info.height         = target_height(target);
-		info.viewport[0]    = viewport.x;
-		info.viewport[1]    = viewport.y;
-		info.viewport[2]    = viewport.w;
-		info.viewport[3]    = viewport.h;
-		info.scissor        = scissor;
+		info.has_depth = true;
+		info.stencil_clear = scene.stencil_value;
+		info.width = target_width(target);
+		info.height = target_height(target);
+		info.viewport[0] = viewport.x;
+		info.viewport[1] = viewport.y;
+		info.viewport[2] = viewport.w;
+		info.viewport[3] = viewport.h;
+		info.scissor = scissor;
 		// The stencil state that the backend has: every pass starts without one.
 		bb::rhi::stencil_state bound_stencil;
-		auto use_stencil = [&](bb::rhi::stencil_state const& wanted) {
+		auto use_stencil = [&](bb::rhi::stencil_state const & wanted) {
 			if (wanted != bound_stencil) {
 				bb::rhi::set_stencil(wanted);
 				bound_stencil = wanted;
@@ -305,14 +296,14 @@ namespace bb::gfx {
 		};
 		begin_shared(info);
 
-		auto clear_area = [&](vector4 const& color, int32_rect_t const& area) {
+		auto clear_area = [&](vector4 const & color, int32_rect_t const & area) {
 			if (depth_only) {
 				return; // There is no colour to clear.
 			}
 			vector4 rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
-				uint8_t rgba[4] = { uint8_t(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255 };
+				uint8_t rgba[4] = {uint8_t(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
 				palette_snap(rgba, 1);
 				rgba_clear[0] = rgba[0] / 255.0f;
 				rgba_clear[1] = rgba[1] / 255.0f;
@@ -329,16 +320,16 @@ namespace bb::gfx {
 		const uint32_t views = (scene.views > 1) ? scene.views : 1;
 		if (views > 1) {
 			bb::rhi::viewport view_ports[max_views];
-			int32_rect_t      view_scissors[max_views];
+			int32_rect_t view_scissors[max_views];
 			for (uint32_t v = 0; v < views; v++) {
-				scene_view_record const& view = scene_views[scene.first_view + v];
+				scene_view_record const & view = scene_views[scene.first_view + v];
 				if (view.clear_color) {
 					clear_area(view.color, view.area);
 				}
 				if (view.clear_depth) {
 					bb::rhi::clear_depth(0.0f, view.area.x, view.area.y, view.area.w, view.area.h);
 				}
-				view_ports[v]    = { float(view.area.x) + 0.5f, float(view.area.y) + 0.5f, float(view.area.w), float(view.area.h) };
+				view_ports[v] = {float(view.area.x) + 0.5f, float(view.area.y) + 0.5f, float(view.area.w), float(view.area.h)};
 				view_scissors[v] = view.area;
 			}
 			bb::rhi::set_viewports(view_ports, view_scissors, views);
@@ -374,24 +365,26 @@ namespace bb::gfx {
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
 		std::map<std::pair<uint32_t, bb::rhi::binding_group>, bb::rhi::binding_group> layered_sets;
 		auto set_for_draw = [&](int texture_handle, uint32_t group) -> bb::rhi::binding_group {
-			auto usable = [&](texture_entry* tex) { return tex && tex->set && (tex->cube || (tex->image.image != target.image->image)); };
-			texture_entry*  tex = texture_of(texture_handle);
+			auto usable = [&](texture_entry* tex) {
+				return tex && tex->set && (tex->cube || (tex->image.image != target.image->image));
+			};
+			texture_entry* tex = texture_of(texture_handle);
 			bb::rhi::binding_group set = usable(tex) ? tex->set : g.sets[TEXTURE_WHITE_3D];
 			if (!group) {
 				return set;
 			}
-			bb::rhi::binding_group& made = layered_sets[{ group, set }];
+			bb::rhi::binding_group& made = layered_sets[{group, set}];
 			if (!made) {
 				bb::rhi::binding_group layer_sets[max_texture_layers];
 				// A slot that a custom shader leaves empty between its textures (0) gets white, like a texture that is not there.
-				std::array<int, max_texture_layers> const& handles = layer_groups[group - 1];
-				uint32_t        count = 0;
+				std::array<int, max_texture_layers> const & handles = layer_groups[group - 1];
+				uint32_t count = 0;
 				for (uint32_t k = 0; k < max_texture_layers; k++) {
 					count = handles[k] ? k + 1 : count;
 				}
 				for (uint32_t k = 0; k < count; k++) {
 					texture_entry* layer = texture_of(handles[k]);
-					layer_sets[k]        = usable(layer) ? layer->set : g.sets[TEXTURE_WHITE_3D];
+					layer_sets[k] = usable(layer) ? layer->set : g.sets[TEXTURE_WHITE_3D];
 				}
 				made = layered_texture_set(set, layer_sets, count);
 			}
@@ -400,16 +393,16 @@ namespace bb::gfx {
 
 		bb::rhi::pipeline bound_pipeline;
 		bb::rhi::binding_group bound_set;
-		uint64_t        bound_vertices = 0, bound_second = 0, bound_indices = 0;
-		int             bound_cull = -1, bound_test = -1, bound_write = -1, bound_compare = -1;
-		float           bound_bias = 0.0f, bound_slope = 0.0f;
-		bool            bias_known = false;
+		uint64_t bound_vertices = 0, bound_second = 0, bound_indices = 0;
+		int bound_cull = -1, bound_test = -1, bound_write = -1, bound_compare = -1;
+		float bound_bias = 0.0f, bound_slope = 0.0f;
+		bool bias_known = false;
 		// After a pass begins or a pipeline that is not 3D was bound, the dynamic state of the 3D draws has to be set again.
 		auto forget_state = [&]() {
 			bound_cull = bound_test = bound_write = bound_compare = -1;
 			bias_known = false;
 		};
-		int64_t         bound_color = -1; // The blend color that was set, -1 for none since the pipeline was bound.
+		int64_t bound_color = -1; // The blend color that was set, -1 for none since the pipeline was bound.
 
 		// Sprites with a depth fade read the depth of what is behind them. Everything that writes depth comes before the first of
 		// them (blended things and things that ignore depth don't write it), so from there on the buffer is only read, as
@@ -425,29 +418,33 @@ namespace bb::gfx {
 
 		// Order-independent transparency: the draws that are marked for it go to four images of their own, in a pass of their own, and the
 		// pass that follows them puts what they made on the picture (see graphics/oit.cpp).
-		bb::rhi::pass_desc        oit_info  = info;
-		bool                      oit_mode  = false;
-		uint32_t                  oit_modes = 0;
+		bb::rhi::pass_desc oit_info = info;
+		bool oit_mode = false;
+		uint32_t oit_modes = 0;
 		// The moment based kind draws what is see-through twice: first (phase 1) to the sums of the optical depth and the moments, then (phase 2) the colors.
-		int                       oit_phase = 0;
-		uint32_t                  oit_begin = 0, oit_end = 0;
-		bb::rhi::pass_desc        moment_info = info;
+		int oit_phase = 0;
+		uint32_t oit_begin = 0, oit_end = 0;
+		bb::rhi::pass_desc moment_info = info;
 		// The slots of samples kind draws the alpha-blended things (phase 3) to a multisampled color and depth, then the multiplied and added ones (phase 4) to the sums.
-		bb::rhi::pass_desc        slot_info = info;
+		bb::rhi::pass_desc slot_info = info;
 		// The depth peeling (the exact reference) draws the alpha-blended things once per layer, from the farthest, and blends each layer into a float image.
-		bb::rhi::pass_desc        peel_info = info, accumulate_info = info;
-		uint32_t                  peel_layer = 0;
-		const uint32_t            oit_w = target_width(target), oit_h = target_height(target);
-		auto oit_bit = [&](bb::rhi::pipeline pipeline) -> uint32_t { return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u); };
-		auto oit_index = [&](bb::rhi::pipeline pipeline) -> int { return (pipeline == g.blend3d) ? 0 : ((pipeline == g.mul3d) ? 1 : ((pipeline == g.add3d) ? 2 : 3)); };
+		bb::rhi::pass_desc peel_info = info, accumulate_info = info;
+		uint32_t peel_layer = 0;
+		const uint32_t oit_w = target_width(target), oit_h = target_height(target);
+		auto oit_bit = [&](bb::rhi::pipeline pipeline) -> uint32_t {
+			return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u);
+		};
+		auto oit_index = [&](bb::rhi::pipeline pipeline) -> int {
+			return (pipeline == g.blend3d) ? 0 : ((pipeline == g.mul3d) ? 1 : ((pipeline == g.add3d) ? 2 : 3));
+		};
 		auto leave_oit = [&]() {
 			bb::rhi::end_pass();
 			oit_to_sampled(oit_w, oit_h);
 			depth.load = bb::rhi::load_op::load;
-			oit_mode   = false;
-			oit_phase  = 0;
+			oit_mode = false;
+			oit_phase = 0;
 			begin_shared(info);
-			bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
+			bb::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
 			bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
 			bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 			oit_composite(target.image->format, oit_w, oit_h, oit_modes);
@@ -458,16 +455,16 @@ namespace bb::gfx {
 			bb::rhi::binding_group depth_bound = read_only ? depth_set_for(depth_image) : g.sets[TEXTURE_WHITE];
 			bb::rhi::bind_group(g.layout3d, 3, depth_bound);
 			bound_pipeline = bb::rhi::pipeline();
-			bound_set      = bb::rhi::binding_group();
+			bound_set = bb::rhi::binding_group();
 			forget_state();
 		};
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
 				// This layer is drawn: it goes into the accumulated layers, and the next one is peeled off, or the accumulated layers go on the picture.
-				bb::rhi::viewport whole = { float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h) };
+				bb::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
 				bb::rhi::end_pass();
 				oit_peel_to_sampled(oit_w, oit_h, peel_layer);
-				accumulate_info             = info;
+				accumulate_info = info;
 				accumulate_info.color_count = 1;
 				oit_accumulate_begin(oit_w, oit_h, peel_layer, &accumulate_info.colors[0]);
 				depth.load = bb::rhi::load_op::load;
@@ -480,9 +477,9 @@ namespace bb::gfx {
 				bound_pipeline = bb::rhi::pipeline();
 				forget_state();
 				if (peel_layer < oit_peel_layers()) {
-					peel_info             = info;
+					peel_info = info;
 					peel_info.color_count = 1;
-					peel_info.has_depth   = true;
+					peel_info.has_depth = true;
 					bb::rhi::binding_group before = oit_peel_begin(oit_w, oit_h, peel_layer, &peel_info.colors[0], &peel_info.depth);
 					bb::rhi::begin_pass(peel_info);
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
@@ -503,14 +500,14 @@ namespace bb::gfx {
 				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 				oit_modes = 0; // The draws of the layers added their blend modes; nothing is left for leave_oit to put on the picture.
 				oit_phase = 0; // The pass that is open is the one of the scene, and leave_oit closes it when the next draw is not see-through.
-				i         = oit_end;
+				i = oit_end;
 				continue;
 			}
 			if ((oit_phase == 3) && (i >= oit_end)) {
 				// The slots are filled: the multiplied and added things are drawn to the sums, then both are put on the picture.
 				bb::rhi::end_pass();
 				oit_slots_to_sampled(oit_w, oit_h);
-				oit_info             = info;
+				oit_info = info;
 				oit_info.color_count = 4;
 				oit_attachments(oit_w, oit_h, oit_info.colors);
 				depth.load = bb::rhi::load_op::load;
@@ -523,14 +520,14 @@ namespace bb::gfx {
 				bound_pipeline = bb::rhi::pipeline();
 				forget_state();
 				oit_phase = 4;
-				i         = oit_begin;
+				i = oit_begin;
 				continue;
 			}
 			if ((oit_phase == 1) && (i >= oit_end)) {
 				// The sums are done: the second pass draws the same range again, with the colors.
 				bb::rhi::end_pass();
 				oit_moments_to_sampled(oit_w, oit_h);
-				oit_info             = info;
+				oit_info = info;
 				oit_info.color_count = 4;
 				oit_attachments_color(oit_w, oit_h, oit_info.colors);
 				depth.load = bb::rhi::load_op::load;
@@ -545,14 +542,14 @@ namespace bb::gfx {
 				bound_pipeline = bb::rhi::pipeline();
 				forget_state();
 				oit_phase = 2;
-				i         = oit_begin;
+				i = oit_begin;
 				continue;
 			}
 			if ((i == soft_first) && !read_only) {
 				bb::rhi::end_pass();
 				barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
 				depth.read_only = true;
-				depth.load      = bb::rhi::load_op::load;
+				depth.load = bb::rhi::load_op::load;
 				begin_shared(oit_mode ? oit_info : info);
 				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
@@ -589,7 +586,7 @@ namespace bb::gfx {
 				if (d.oit && oit_peel()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
-					oit_end   = i;
+					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
 						oit_end++;
 					}
@@ -597,16 +594,16 @@ namespace bb::gfx {
 						// The first layer tests against the depth of the scene in the shader, so it is only read from here on.
 						barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
 						depth.read_only = true;
-						read_only         = true;
+						read_only = true;
 					}
 					depth.load = bb::rhi::load_op::load;
 					peel_layer = 0;
-					peel_info             = info;
+					peel_info = info;
 					peel_info.color_count = 1;
 					oit_peel_begin(oit_w, oit_h, 0, &peel_info.colors[0], &peel_info.depth);
-					oit_mode                       = true;
-					oit_modes                      = 0;
-					oit_phase                      = 5;
+					oit_mode = true;
+					oit_modes = 0;
+					oit_phase = 5;
 					bb::rhi::begin_pass(peel_info);
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
@@ -617,7 +614,7 @@ namespace bb::gfx {
 				} else if (d.oit && oit_slots()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
-					oit_end   = i;
+					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
 						oit_end++;
 					}
@@ -625,16 +622,16 @@ namespace bb::gfx {
 						// The slots test against the depth of the scene in the shader, so it is only read from here on (as with a depth fade).
 						barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
 						depth.read_only = true;
-						read_only         = true;
+						read_only = true;
 					}
 					bb::rhi::binding_group depth_set = depth_set_for(depth_image);
 					bb::rhi::bind_group(g.layout3d, 3, depth_set);
-					slot_info             = info;
+					slot_info = info;
 					slot_info.color_count = 2;
 					oit_attachments_slots(oit_w, oit_h, slot_info.colors, &slot_info.depth);
-					oit_mode                       = true;
-					oit_modes                      = 0;
-					oit_phase                      = 3;
+					oit_mode = true;
+					oit_modes = 0;
+					oit_phase = 3;
 					bb::rhi::begin_pass(slot_info);
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
@@ -643,7 +640,7 @@ namespace bb::gfx {
 				} else if (d.oit && oit_moments()) {
 					bb::rhi::end_pass();
 					oit_begin = i;
-					oit_end   = i;
+					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
 						oit_end++;
 					}
@@ -655,13 +652,13 @@ namespace bb::gfx {
 						bb::rhi::bind_group(g.layout3d, 3, depth_set);
 						read_only = true;
 					}
-					moment_info             = info;
+					moment_info = info;
 					moment_info.color_count = 2;
 					oit_attachments_moments(oit_w, oit_h, moment_info.colors);
-					depth.load              = bb::rhi::load_op::load;
-					oit_mode                          = true;
-					oit_modes                         = 0;
-					oit_phase                         = 1;
+					depth.load = bb::rhi::load_op::load;
+					oit_mode = true;
+					oit_modes = 0;
+					oit_phase = 1;
 					begin_shared(moment_info);
 					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
@@ -669,12 +666,12 @@ namespace bb::gfx {
 					forget_state();
 				} else if (d.oit) {
 					bb::rhi::end_pass();
-					oit_info             = info;
+					oit_info = info;
 					oit_info.color_count = 4;
 					oit_attachments(oit_w, oit_h, oit_info.colors);
-					depth.load  = bb::rhi::load_op::load;
-					oit_mode    = true;
-					oit_modes   = 0;
+					depth.load = bb::rhi::load_op::load;
+					oit_mode = true;
+					oit_modes = 0;
 					begin_shared(oit_info);
 					for (bb::rhi::pass_attachment& attachment : oit_info.colors) {
 						attachment.load = bb::rhi::load_op::load; // For when a depth fade restarts the pass.
@@ -706,11 +703,11 @@ namespace bb::gfx {
 				bb::rhi::bind_pipeline(wanted, target.image->format);
 				bound_pipeline = wanted;
 				stats3d.pipelines++;
-				bound_color    = -1; // A pipeline that blends with the blend color takes it after it is bound.
+				bound_color = -1; // A pipeline that blends with the blend color takes it after it is bound.
 			}
 			if (d.uses_color && (int64_t(d.blend_color) != bound_color)) {
 				const uint32_t c = d.blend_color;
-				bb::rhi::set_blend_constants(vector4{ float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f });
+				bb::rhi::set_blend_constants(vector4{float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f});
 				bound_color = int64_t(c);
 			}
 			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.
@@ -738,9 +735,9 @@ namespace bb::gfx {
 			}
 			if (!bias_known || (d.bias != bound_bias) || (d.slope != bound_slope)) {
 				bb::rhi::set_depth_bias(d.bias, d.slope);
-				bound_bias  = d.bias;
+				bound_bias = d.bias;
 				bound_slope = d.slope;
-				bias_known  = true;
+				bias_known = true;
 			}
 			use_stencil(d.stencil);
 			bb::rhi::binding_group set = set_for_draw(d.texture, d.layer_group);
@@ -753,8 +750,8 @@ namespace bb::gfx {
 				bb::rhi::bind_vertex_buffer(uint64_t(d.vertex_buffer), d.vertex_second);
 				bb::rhi::bind_index_buffer(uint64_t(d.index_buffer));
 				bound_vertices = d.vertex_buffer;
-				bound_second   = d.vertex_second;
-				bound_indices  = d.index_buffer;
+				bound_second = d.vertex_second;
+				bound_indices = d.index_buffer;
 				stats3d.buffers++;
 			}
 			// The instances of a draw to several views take turns between them (shaders/vertex_3d.bbs): instance / views is the draw.
@@ -772,10 +769,9 @@ namespace bb::gfx {
 	}
 
 	// Copies a part of a buffer to another.
-	void record_copy(uint32_t index)
-	{
-		copy_record& c    = copies[index];
-		target_ref   from = resolve_target(c.source), to = resolve_target(c.destination);
+	void record_copy(uint32_t index) {
+		copy_record& c = copies[index];
+		target_ref from = resolve_target(c.source), to = resolve_target(c.destination);
 		if (!from.image || !to.image) {
 			return;
 		}
@@ -786,20 +782,20 @@ namespace bb::gfx {
 		if (from.image->image == to.image->image) {
 			// The parts may overlap, so the pixels take a detour through a buffer.
 			bb::rhi::buffer_image_copy part;
-			part.image.mip   = from.level;
+			part.image.mip = from.level;
 			part.image.layer = from.layer;
-			part.image.x     = from.area.x + c.area.x;
-			part.image.y     = from.area.y + c.area.y;
-			part.w           = uint32_t(c.area.w);
-			part.h           = uint32_t(c.area.h);
+			part.image.x = from.area.x + c.area.x;
+			part.image.y = from.area.y + c.area.y;
+			part.w = uint32_t(c.area.w);
+			part.h = uint32_t(c.area.h);
 			transition(*from.image, bb::rhi::image_state::copy_src);
 			bb::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
 			transition(*to.image, bb::rhi::image_state::copy_dst);
 			bb::rhi::sync_copy_writes();
-			part.image.mip   = to.level;
+			part.image.mip = to.level;
 			part.image.layer = to.layer;
-			part.image.x     = to.area.x + c.at.x;
-			part.image.y     = to.area.y + c.at.y;
+			part.image.x = to.area.x + c.at.x;
+			part.image.y = to.area.y + c.at.y;
 			bb::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;

@@ -19,7 +19,6 @@
 // SetAnimKey and AddAnimSeq, as for any tree of entities.
 
 #include <unordered_map>
-
 #include "core/internal.h"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
@@ -34,8 +33,7 @@ namespace bb::scene::animation_build {
 	static bool forbid_implicit = false;
 
 	// The mesh of CreateAnimMesh that an entity is part of: itself or the closest one above it, 0 for none.
-	static int anim_mesh_of(int handle)
-	{
+	static int anim_mesh_of(int handle) {
 		for (int h = handle; h;) {
 			entity* e = get_entity(h);
 			if (!e) {
@@ -50,8 +48,7 @@ namespace bb::scene::animation_build {
 	}
 
 	// A skin for each surface of the mesh that has weights, with its vertices where they are now, and its bones as nodes of the animation.
-	static void build_skins(int mesh, animation const& a)
-	{
+	static void build_skins(int mesh, animation const & a) {
 		std::unordered_map<int, int> node_of; // The node of each bone, by the handle of its entity.
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			if (a.nodes[i]->is_bone) {
@@ -66,23 +63,23 @@ namespace bb::scene::animation_build {
 				destroy_skin(s->skin);
 				s->skin = nullptr;
 			}
-			vertex_weights const* w = s->weights;
+			vertex_weights const * w = s->weights;
 			if (!w) {
 				continue;
 			}
 			skin_data* sk = new skin_data();
 			sk->mesh_node = 0; // The mesh is the top of its model.
 			for (uint32_t v = 0; v < s->vertices.size; v++) {
-				vertex3d const& vertex = s->vertices[v];
-				vector3         normal;
+				vertex3d const & vertex = s->vertices[v];
+				vector3 normal;
 				vertex.get_normal(normal.data());
-				sk->bind_position.push({ vertex.x, vertex.y, vertex.z });
+				sk->bind_position.push({vertex.x, vertex.y, vertex.z});
 				sk->bind_normal.push(normal);
 				sk->start.push(sk->bone.size);
 				if (v >= w->vertices.size) {
 					continue;
 				}
-				vertex_bones const& bones = w->vertices[v];
+				vertex_bones const & bones = w->vertices[v];
 				for (uint32_t k = 0; k < bones.count; k++) {
 					// A bone that was freed, or moved out of the model, pulls on nothing.
 					auto found = node_of.find(bones.bone[k]);
@@ -97,7 +94,7 @@ namespace bb::scene::animation_build {
 				destroy_skin(sk); // Nothing pulls on the surface: it stays as it is.
 				continue;
 			}
-			s->skin  = sk;
+			s->skin = sk;
 			s->dirty = true;
 			posed_models_made.store(true, std::memory_order_relaxed);
 			surface_vertices_changed(*s);
@@ -105,8 +102,7 @@ namespace bb::scene::animation_build {
 	}
 
 	// Takes the rest pose of a mesh of CreateAnimMesh: where its bones are (nodes) and where its vertices are and what pulls on them (skins).
-	static void capture(int mesh, bool nodes, bool skins)
-	{
+	static void capture(int mesh, bool nodes, bool skins) {
 		animation* a = get_entity(mesh)->anim;
 		if (nodes || !a) {
 			a = &anim::capture_nodes(mesh);
@@ -116,10 +112,10 @@ namespace bb::scene::animation_build {
 		}
 	}
 } // namespace bb::scene::animation_build
+
 using namespace bb::scene::animation_build;
 
-void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what)
-{
+void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what) {
 	if (!anim_meshes_made) {
 		return;
 	}
@@ -141,111 +137,106 @@ void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what)
 }
 
 extern "C" {
-// Called at the start of a program that was built with forbid-implicit-rest-pose (part of modern).
-void bb_set_forbid_implicit_rest_pose(int32_t on)
-{
-	forbid_implicit = (on != 0);
-}
+	// Called at the start of a program that was built with forbid-implicit-rest-pose (part of modern).
+	void bb_set_forbid_implicit_rest_pose(int32_t on) {
+		forbid_implicit = (on != 0);
+	}
 
-// CreateAnimMesh([parent]): a mesh that is the top of a skinned model, whose bones CreateBone makes.
-int32_t bb_create_anim_mesh(int32_t parent)
-{
-	if (parent) {
-		need(parent, "CreateAnimMesh");
-	}
-	int handle                    = new_mesh(parent);
-	get_entity(handle)->drawn.skeleton = skeleton_mesh;
-	anim_meshes_made             = true;
-	return handle;
-}
-
-// CreateBone(parent[, name$]): a bone below a mesh of CreateAnimMesh or below another bone of one.
-int32_t bb_create_bone(int32_t parent, const char* name)
-{
-	entity* p = need(parent, "CreateBone");
-	if (!is_anim_mesh(*p) && !is_bone(*p)) {
-		anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
-	}
-	int handle                    = add_entity(entity_type::PIVOT, parent);
-	get_entity(handle)->pivot.is_bone = true;
-	if (bb_slen(name)) {
-		bb_name_entity(handle, name);
-	}
-	return handle;
-}
-
-// VertexWeight surface, vertex, bone, weight#: how much a bone pulls on a vertex. Again for the same bone replaces the weight, 0 takes the
-// bone off. A vertex keeps the max_vertex_bones heaviest: a weight heavier than the lightest of them replaces it, a lighter one is dropped.
-void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight)
-{
-	surface* s = need_surface(handle, "VertexWeight");
-	if ((vertex < 0) || (uint32_t(vertex) >= s->vertices.size)) {
-		anim::fail("VertexWeight: the vertex does not exist.");
-	}
-	entity* b = need(bone, "VertexWeight");
-	if (!is_bone(*b)) {
-		anim::fail("VertexWeight: the entity is not a bone of CreateBone.");
-	}
-	int     mesh  = anim_mesh_of(bone);
-	entity* m     = mesh ? get_entity(mesh) : nullptr;
-	bool    found = false;
-	for (uint32_t i = 0; m && (i < m->surfaces.size) && !found; i++) {
-		found = m->surfaces[i] == s;
-	}
-	if (!found) {
-		anim::fail("VertexWeight: the surface is not one of the mesh of CreateAnimMesh that the bone belongs to.");
-	}
-	if (!s->weights) {
-		s->weights = new vertex_weights();
-	}
-	buffer<vertex_bones>& vertices = s->weights->vertices;
-	while (vertices.size <= uint32_t(vertex)) {
-		vertices.push(vertex_bones {});
-	}
-	vertex_bones& v = vertices[uint32_t(vertex)];
-	for (uint32_t k = 0; k < v.count; k++) {
-		if (v.bone[k] != bone) {
-			continue;
+	// CreateAnimMesh([parent]): a mesh that is the top of a skinned model, whose bones CreateBone makes.
+	int32_t bb_create_anim_mesh(int32_t parent) {
+		if (parent) {
+			need(parent, "CreateAnimMesh");
 		}
-		if (weight != 0) {
-			v.weight[k] = weight;
+		int handle = new_mesh(parent);
+		get_entity(handle)->drawn.skeleton = skeleton_mesh;
+		anim_meshes_made = true;
+		return handle;
+	}
+
+	// CreateBone(parent[, name$]): a bone below a mesh of CreateAnimMesh or below another bone of one.
+	int32_t bb_create_bone(int32_t parent, const char* name) {
+		entity* p = need(parent, "CreateBone");
+		if (!is_anim_mesh(*p) && !is_bone(*p)) {
+			anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
+		}
+		int handle = add_entity(entity_type::PIVOT, parent);
+		get_entity(handle)->pivot.is_bone = true;
+		if (bb_slen(name)) {
+			bb_name_entity(handle, name);
+		}
+		return handle;
+	}
+
+	// VertexWeight surface, vertex, bone, weight#: how much a bone pulls on a vertex. Again for the same bone replaces the weight, 0 takes the
+	// bone off. A vertex keeps the max_vertex_bones heaviest: a weight heavier than the lightest of them replaces it, a lighter one is dropped.
+	void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight) {
+		surface* s = need_surface(handle, "VertexWeight");
+		if ((vertex < 0) || (uint32_t(vertex) >= s->vertices.size)) {
+			anim::fail("VertexWeight: the vertex does not exist.");
+		}
+		entity* b = need(bone, "VertexWeight");
+		if (!is_bone(*b)) {
+			anim::fail("VertexWeight: the entity is not a bone of CreateBone.");
+		}
+		int mesh = anim_mesh_of(bone);
+		entity* m = mesh ? get_entity(mesh) : nullptr;
+		bool found = false;
+		for (uint32_t i = 0; m && (i < m->surfaces.size) && !found; i++) {
+			found = m->surfaces[i] == s;
+		}
+		if (!found) {
+			anim::fail("VertexWeight: the surface is not one of the mesh of CreateAnimMesh that the bone belongs to.");
+		}
+		if (!s->weights) {
+			s->weights = new vertex_weights();
+		}
+		buffer<vertex_bones>& vertices = s->weights->vertices;
+		while (vertices.size <= uint32_t(vertex)) {
+			vertices.push(vertex_bones{});
+		}
+		vertex_bones& v = vertices[uint32_t(vertex)];
+		for (uint32_t k = 0; k < v.count; k++) {
+			if (v.bone[k] != bone) {
+				continue;
+			}
+			if (weight != 0) {
+				v.weight[k] = weight;
+				return;
+			}
+			for (uint32_t at = k + 1; at < v.count; at++) {
+				v.bone[at - 1] = v.bone[at];
+				v.weight[at - 1] = v.weight[at];
+			}
+			v.count--;
 			return;
 		}
-		for (uint32_t at = k + 1; at < v.count; at++) {
-			v.bone[at - 1]   = v.bone[at];
-			v.weight[at - 1] = v.weight[at];
+		if (weight == 0) {
+			return;
 		}
-		v.count--;
-		return;
+		if (v.count < max_vertex_bones) {
+			v.bone[v.count] = bone;
+			v.weight[v.count] = weight;
+			v.count++;
+			return;
+		}
+		uint32_t lightest = 0;
+		for (uint32_t k = 1; k < v.count; k++) {
+			lightest = v.weight[k] < v.weight[lightest] ? k : lightest;
+		}
+		if (weight > v.weight[lightest]) {
+			v.bone[lightest] = bone;
+			v.weight[lightest] = weight;
+		}
 	}
-	if (weight == 0) {
-		return;
-	}
-	if (v.count < max_vertex_bones) {
-		v.bone[v.count]   = bone;
-		v.weight[v.count] = weight;
-		v.count++;
-		return;
-	}
-	uint32_t lightest = 0;
-	for (uint32_t k = 1; k < v.count; k++) {
-		lightest = v.weight[k] < v.weight[lightest] ? k : lightest;
-	}
-	if (weight > v.weight[lightest]) {
-		v.bone[lightest]   = bone;
-		v.weight[lightest] = weight;
-	}
-}
 
-// CaptureRestPose mesh: where the bones and the vertices of a mesh of CreateAnimMesh are now is where animating moves them from, with the
-// weights that VertexWeight gave. What changes after this (VertexCoords, VertexWeight, moving bones, new bones) counts from the next call.
-BB_ENTITY_COMMAND(void, bb_capture_rest_pose, "CaptureRestPose", (), ())
-{
-	const int32_t mesh = handle;
-	if (!is_anim_mesh(*e)) {
-		anim::fail("CaptureRestPose: the entity is not a mesh of CreateAnimMesh.");
+	// CaptureRestPose mesh: where the bones and the vertices of a mesh of CreateAnimMesh are now is where animating moves them from, with the
+	// weights that VertexWeight gave. What changes after this (VertexCoords, VertexWeight, moving bones, new bones) counts from the next call.
+	BB_ENTITY_COMMAND(void, bb_capture_rest_pose, "CaptureRestPose", (), ()) {
+		const int32_t mesh = handle;
+		if (!is_anim_mesh(*e)) {
+			anim::fail("CaptureRestPose: the entity is not a mesh of CreateAnimMesh.");
+		}
+		capture(mesh, true, true);
+		get_entity(mesh)->drawn.skeleton |= skeleton_nodes | skeleton_rest;
 	}
-	capture(mesh, true, true);
-	get_entity(mesh)->drawn.skeleton |= skeleton_nodes | skeleton_rest;
-}
 }

@@ -16,37 +16,36 @@
 // in happens once for all weight changes, when the vertices are next read or drawn (blend_flush), and before the bones of a skin move
 // them: for a skinned surface the rest is its bind pose, and the mix goes into the bind pose that the skin is posed from.
 #pragma once
-#include "scene/scene.hpp"
-
 #include <string>
 #include <vector>
+#include "scene/scene.hpp"
 
 namespace bb {
 	// One shape: the slots that it moves (ascending) and by how much.
 	struct blend_target {
-		std::string           name;
+		std::string name;
 		std::vector<uint32_t> slot;
-		std::vector<vector3>  position; // Added to the rest position at a weight of 1.
-		std::vector<vector3>  normal;   // Added to the rest normal at a weight of 1, then the sum is made 1 long.
+		std::vector<vector3> position; // Added to the rest position at a weight of 1.
+		std::vector<vector3> normal; // Added to the rest normal at a weight of 1, then the sum is made 1 long.
 	};
 
 	// The shapes of a surface, which the copies of its entity share until one of them changes them.
 	struct blend_shapes {
-		uint32_t                  refs = 1;
+		uint32_t refs = 1;
 		std::vector<blend_target> targets;
-		std::vector<uint32_t>     vertex;        // The vertex of each slot.
-		std::vector<vector3>      rest_position; // Where the vertex of a slot is at rest: in the space of the surface, the bind pose for a skin.
-		std::vector<vector3>      rest_normal;
-		std::vector<uint32_t>     rest_code;     // The packed normal of the vertex at rest (vertex3d::stored_normal), so 0 weights give it back as it was.
-		std::vector<uint32_t>     slot_of;       // The slot of each vertex, UINT32_MAX for none; may be shorter than the vertices.
-		uint32_t                  vertex_lo = UINT32_MAX, vertex_hi = 0; // The lowest and highest vertex that has a slot.
+		std::vector<uint32_t> vertex; // The vertex of each slot.
+		std::vector<vector3> rest_position; // Where the vertex of a slot is at rest: in the space of the surface, the bind pose for a skin.
+		std::vector<vector3> rest_normal;
+		std::vector<uint32_t> rest_code; // The packed normal of the vertex at rest (vertex3d::stored_normal), so 0 weights give it back as it was.
+		std::vector<uint32_t> slot_of; // The slot of each vertex, UINT32_MAX for none; may be shorter than the vertices.
+		uint32_t vertex_lo = UINT32_MAX, vertex_hi = 0; // The lowest and highest vertex that has a slot.
 	};
 
 	// What a surface with blend shapes keeps (surface::blend).
 	struct blend_shape_state {
-		blend_shapes*      shapes = nullptr;
+		blend_shapes* shapes = nullptr;
 		std::vector<float> weights; // One for each target, any number (glTF allows any), 0 for none.
-		bool               queued = false; // In the list of surfaces whose weights changed (see blend_flush).
+		bool queued = false; // In the list of surfaces whose weights changed (see blend_flush).
 	};
 
 	/** Gives the surface blend shapes of its own if it has none, or shares them with a copy: then it gets its own copy to change. */
@@ -56,9 +55,9 @@ namespace bb {
 	/** Sets the weight of the shape of that name on every surface of the mesh that has one (SetBlendShapeWeight). */
 	void blend_set_weight(entity& e, const char* name, float weight);
 	/** The shape of that name (ASCII letters in any case), -1 for none. */
-	int  blend_find(blend_shapes const& b, const char* name);
+	int blend_find(blend_shapes const & b, const char* name);
 	/** Adds a shape that does not move anything yet, and gives back its index. */
-	int  blend_add(surface& s, const char* name);
+	int blend_add(surface& s, const char* name);
 	/** The slot of a vertex, which is made if it has none: with its rest from the surface (or the bind pose of its skin). */
 	uint32_t blend_slot(surface& s, uint32_t vertex);
 	/** Says that the vertices of a surface have to be mixed again before they are next read or drawn. */
@@ -68,7 +67,7 @@ namespace bb {
 	/** For a skin whose bind pose in the space of the model (posed_position) was just made: mixes the shapes into it. */
 	void blend_write_posed(surface& s);
 	/** A copy of the blend state of a surface for a copy of its entity, which shares the shapes. */
-	blend_shape_state* clone_blend(blend_shape_state const& b);
+	blend_shape_state* clone_blend(blend_shape_state const & b);
 	/** The surface is gone or has no vertices any more: its shapes go. */
 	void destroy_blend(surface& s);
 } // namespace bb

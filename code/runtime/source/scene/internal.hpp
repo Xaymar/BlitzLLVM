@@ -14,38 +14,37 @@
 // What the parts of the scene code share: the tables of entities and surfaces, and the helpers that look into them.
 // Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
-#include "scene/scene.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "scene/scene.hpp"
 
 extern "C" {
-__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
-void bb_release_surface_gpu(void* gpu);
-void bb_paint_surface(int32_t surface, int32_t brush);
-int32_t bb_entity_need(bb_handle_header* handle, const char* what); // Typed handles, see scene/entities.cpp.
-int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
-bb_handle_header* bb_entity_handle(int32_t number);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	void bb_release_surface_gpu(void* gpu);
+	void bb_paint_surface(int32_t surface, int32_t brush);
+	int32_t bb_entity_need(bb_handle_header* handle, const char* what); // Typed handles, see scene/entities.cpp.
+	int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
+	bb_handle_header* bb_entity_handle(int32_t number);
 }
 
 namespace bb::scene {
 
 	constexpr float pi = 3.14159265358979323846f;
 
-
 	////////////////////////////////////////////////////////////////////////////////
 	// Brushes
 	////////////////////////////////////////////////////////////////////////////////
 	struct brush_entry {
-		bool     used = false;
+		bool used = false;
 		material look;
-		int      layers[8] = {}; // The textures on each layer. Only the first is drawn.
+		int layers[8] = {}; // The textures on each layer. Only the first is drawn.
 	};
 
 	// Shared state
 	extern buffer<surface*> surface_table;
-	extern vector3          tformed;
+	extern vector3 tformed;
 
 	// Shared functions
 	float rad(float degrees);
@@ -58,24 +57,24 @@ namespace bb::scene {
 	float clamp255(float v);
 	float clamp255_8bit(float v); // clamp255, cut to whole steps in compatibility mode like the original.
 	matrix3x3 rotation_matrix(vector3 rotation);
-	matrix4x4 local_matrix(entity const& e);
+	matrix4x4 local_matrix(entity const & e);
 	/** Whether local_matrix of the entity is between where it was captured and where it is (see CaptureWorld), and so changes with the tween. */
-	bool local_tweened(entity const& e);
+	bool local_tweened(entity const & e);
 	/** The local matrix of a rotation matrix (columns), a position and a scale, the way local_matrix makes it. */
-	matrix4x4 compose_local(matrix3x3 const& r, vector3 position, vector3 scale);
+	matrix4x4 compose_local(matrix3x3 const & r, vector3 position, vector3 scale);
 	/** The turn of the entity in the world, like the original's getWorldRotation: the turns of its parents and its own. */
 	quaternion world_turn(int handle);
 	/** Turns the entity so that its turn in the world is q, like the original's setWorldRotation. */
 	void set_world_turn(entity& e, quaternion q);
 	/** The matrix of the entity's rotation (turn::matrix), kept until the rotation changes. */
-	matrix3x3 const& entity_rotation(int handle, entity const& e);
+	matrix3x3 const & entity_rotation(int handle, entity const & e);
 	/** EntityPitch (axis 0), EntityYaw (1) or EntityRoll (2) of the entity's own rotation, kept with that matrix until it changes. */
-	float entity_local_angle(int handle, entity const& e, int axis);
+	float entity_local_angle(int handle, entity const & e, int axis);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
-	matrix4x4 const& world_matrix_of(int handle, matrix4x4& scratch);
-	matrix4x4 parent_matrix(entity const& e);
-	vector3 world_to_local_point(entity const& e, vector3 world);
+	matrix4x4 const & world_matrix_of(int handle, matrix4x4& scratch);
+	matrix4x4 parent_matrix(entity const & e);
+	vector3 world_to_local_point(entity const & e, vector3 world);
 	void length_normalize(vector3& v);
 	int new_surface(int mesh_handle);
 	surface* surface_of(int handle);
@@ -89,24 +88,24 @@ namespace bb::scene {
 	/** SetEntityBlendColor and SetBrushBlendColor: red, green, blue and alpha from 0 to 255 as bytes. */
 	uint32_t blend_color_of(float r, float g, float b, float a);
 	/** A value of a part of a render state (SetEntityDepthTest and the like) that has to be from low to high, or a runtime error naming what and name. */
-	int8_t   render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name);
+	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name);
 	/** The width of SetEntityLineWidth or SetBrushLineWidth (what names the command): above 0, or -1 for unset; else a runtime error and -1. */
-	float    render_state_line_width(float width, const char* what);
+	float render_state_line_width(float width, const char* what);
 	/** SetEntityDepthBias / SetBrushDepthBias into a render state: a slope of 0 is the bias. */
-	void     set_render_state_bias(render_state& state, float bias, float slope);
+	void set_render_state_bias(render_state& state, float bias, float slope);
 	/** GetEntityDepthBias / GetBrushDepthBias of a render state: the bias, or the slope with slope not 0; 0 if none was set. */
-	float    render_state_bias(render_state const& state, int32_t slope);
+	float render_state_bias(render_state const & state, int32_t slope);
 	/** SetEntityStencil / SetBrushStencil: the stencil for both faces, or a runtime error naming what for a part out of range. */
 	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
 	/** SetEntityStencilBack / SetBrushStencilBack: the back faces' own. */
-	void    set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
+	void set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
 	/** A part of a stencil for the getters: 0 compare, 1 fail, 2 depth fail, 3 pass (of the back faces with back), 4 reference, 5 read mask, 6 write mask. */
-	int32_t stencil_part(stencil_setting const& s, int part, int32_t back);
+	int32_t stencil_part(stencil_setting const & s, int part, int32_t back);
+
 	/** The entity of a typed handle of modern (the header after the entity in its slot, see entity_header_offset), what need is for a
-	    number: a runtime error if it is Null or was freed. It has the entity without a lookup: no table, no bounds, no address to work
-	    out, and the handle the arrays beside the entities want is in the entity's first cache line (entity::self). */
-	inline entity* need_p(bb_handle_header* handle, const char* what)
-	{
+		number: a runtime error if it is Null or was freed. It has the entity without a lookup: no table, no bounds, no address to work
+		out, and the handle the arrays beside the entities want is in the entity's first cache line (entity::self). */
+	inline entity* need_p(bb_handle_header* handle, const char* what) {
 		if (!handle) [[unlikely]] {
 			bb_handle_fail(handle, what, "entity");
 		}
@@ -120,9 +119,9 @@ namespace bb::scene {
 		entity_moved(e->self); // Like need: whatever asks for an entity may change it.
 		return e;
 	}
+
 	/** need_p for a command that only takes one type of entity (a camera, a light, anything drawn for MESH), like need_type. */
-	inline entity* need_type_p(bb_handle_header* handle, entity_type type, const char* what)
-	{
+	inline entity* need_type_p(bb_handle_header* handle, entity_type type, const char* what) {
 		entity* e = need_p(handle, what);
 		if (!is_type(e->type, type)) [[unlikely]] {
 			need_type(e->self, type, what); // Gives its runtime error.
@@ -138,277 +137,268 @@ namespace bb::scene {
 //   BB_ENTITY_COMMAND(void, bb_hide_entity, "HideEntity", (), ())
 //   BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global))
 // BB_ENTITY_COMMAND_TYPE is the same for a command that only takes one type of entity (need_type).
-#define BB_ENTITY_COMMAND_TYPE(ret, name, what, type, params, args)                                                             \
-	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
-	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
-	{                                                                                                                           \
-		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args);                            \
-	}                                                                                                                           \
-	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params)                                                    \
-	{                                                                                                                           \
-		bb::entity* e = bb::scene::need_type_p(typed, bb::entity_type::type, what);                                                          \
-		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
-	}                                                                                                                           \
+#define BB_ENTITY_COMMAND_TYPE(ret, name, what, type, params, args) \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
+	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
+	} \
+	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
+		bb::entity* e = bb::scene::need_type_p(typed, bb::entity_type::type, what); \
+		return name##_of(e, e->self BB_ENTITY_AFTER args); \
+	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 // BB_ENTITY_COMMAND_PAIR is the same for a command that takes two entities first (EntityDistance): the body gets e and handle for the
 // first, other and other_handle for the second.
-#define BB_ENTITY_COMMAND_PAIR(ret, name, what, params, args)                                                                    \
+#define BB_ENTITY_COMMAND_PAIR(ret, name, what, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle, bb::entity* other, int32_t other_handle BB_ENTITY_AFTER params); \
-	extern "C" ret    name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params)                                         \
-	{                                                                                                                           \
-		bb::entity* e = bb::scene::need(handle, what);                                                                      \
-		return name##_of(e, handle, bb::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args);              \
-	}                                                                                                                           \
-	extern "C" ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params)                     \
-	{                                                                                                                           \
-		bb::entity* e     = bb::scene::need_p(typed, what);                                                                 \
-		bb::entity* other = bb::scene::need_p(other_typed, what);                                                           \
-		return name##_of(e, e->self, other, other->self BB_ENTITY_AFTER args);                                              \
-	}                                                                                                                           \
-	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle, [[maybe_unused]] bb::entity* other, \
-	                            [[maybe_unused]] int32_t other_handle BB_ENTITY_AFTER params)
+	extern "C" ret name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params) { \
+		bb::entity* e = bb::scene::need(handle, what); \
+		return name##_of(e, handle, bb::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args); \
+	} \
+	extern "C" ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params) { \
+		bb::entity* e = bb::scene::need_p(typed, what); \
+		bb::entity* other = bb::scene::need_p(other_typed, what); \
+		return name##_of(e, e->self, other, other->self BB_ENTITY_AFTER args); \
+	} \
+	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle, [[maybe_unused]] bb::entity* other, [[maybe_unused]] int32_t other_handle BB_ENTITY_AFTER params)
 // BB_ENTITY_COMMAND_NUMBER and BB_ENTITY_COMMAND_TYPE_NUMBER make only the entry for a number, for a command whose _p entry is
 // written by hand because it takes or gives other entities (EntityParent, GetChild): name_of is there for it.
-#define BB_ENTITY_COMMAND_NUMBER(ret, name, what, params, args)                                                                  \
-	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
-	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
-	{                                                                                                                           \
-		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args);                                       \
-	}                                                                                                                           \
+#define BB_ENTITY_COMMAND_NUMBER(ret, name, what, params, args) \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
+	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
+	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
-#define BB_ENTITY_COMMAND_TYPE_NUMBER(ret, name, what, type, params, args)                                                      \
-	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                       \
-	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
-	{                                                                                                                           \
-		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args);                            \
-	}                                                                                                                           \
+#define BB_ENTITY_COMMAND_TYPE_NUMBER(ret, name, what, type, params, args) \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
+	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
+	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
-#define BB_ENTITY_COMMAND(ret, name, what, params, args)                                                                        \
-	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params);                                \
-	extern "C" ret    name(int32_t handle BB_ENTITY_AFTER params)                                                                \
-	{                                                                                                                           \
-		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args);                                       \
-	}                                                                                                                           \
-	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params)                                                    \
-	{                                                                                                                           \
-		bb::entity* e = bb::scene::need_p(typed, what);                                                              \
-		return name##_of(e, e->self BB_ENTITY_AFTER args);                                                                  \
-	}                                                                                                                           \
+#define BB_ENTITY_COMMAND(ret, name, what, params, args) \
+	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
+	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
+	} \
+	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
+		bb::entity* e = bb::scene::need_p(typed, what); \
+		return name##_of(e, e->self BB_ENTITY_AFTER args); \
+	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 
 namespace bb {
 	/** Set once any body of the physics simulation (physics/simulation.cpp) was made, so that placing entities costs nothing before. */
 	extern bool physics_bodies_exist;
 	/** The bodies go with their entity. Null until any body was made: a direct call from FreeEntity would make every 3D program import the
-	    physics library. */
+		physics library. */
 	extern void (*physics_entity_destroyed)(int handle);
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not
-	    moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
-	void        physics_entity_placed(int handle);
+		moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
+	void physics_entity_placed(int handle);
 	/** Forgets what an entity collided with (collision/collision.cpp), so that a new entity that gets its handle starts with none. */
-	void        collision_entity_destroyed(int handle);
+	void collision_entity_destroyed(int handle);
 	/** Tells UpdateWorld (collision/collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
-	void        collision_entity_typed(int handle);
+	void collision_entity_typed(int handle);
 } // namespace bb
 
 ////////////////////////////////////////////////////////////////////////////////
 // The Blitz API, which the parts call each other through
 ////////////////////////////////////////////////////////////////////////////////
 extern "C" {
-int32_t bb_load_texture(const char* file, int32_t flags);
-int32_t bb_texture_alias(int32_t handle);
-int32_t bb_texture_exists(int32_t handle);
-void bb_collect_textures(void);
-void bb_scale_texture(int32_t handle, float u, float v);
-int32_t bb_create_brush(float r, float g, float b);
-void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
-int32_t bb_create_sprite(int32_t parent);
-void bb_entity_blend(int32_t handle, int32_t blend);
-void bb_entity_fx(int32_t handle, int32_t fx);
-uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height);
-void bb_ambient_light(float r, float g, float b);
-int bb_entity_world_matrix(int32_t handle, float* matrix);
-int32_t bb_create_pivot(int32_t parent);
-int32_t bb_create_listener_entity(int32_t parent);
-int32_t bb_create_camera(int32_t parent);
-int32_t bb_create_light(int32_t type, int32_t parent);
-void bb_free_entity(int32_t handle);
-void bb_entity_parent(int32_t handle, int32_t parent, int32_t global);
-void bb_position_entity(int32_t handle, float x, float y, float z, int32_t global);
-void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t global);
-void bb_move_entity(int32_t handle, float x, float y, float z);
-void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global);
-void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global);
-void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global);
-float bb_entity_x(int32_t handle, int32_t global);
-float bb_entity_y(int32_t handle, int32_t global);
-float bb_entity_z(int32_t handle, int32_t global);
-float bb_entity_pitch(int32_t handle, int32_t global);
-float bb_entity_yaw(int32_t handle, int32_t global);
-float bb_entity_roll(int32_t handle, int32_t global);
-void bb_hide_entity(int32_t handle);
-void bb_show_entity(int32_t handle);
-void bb_entity_color(int32_t handle, float r, float g, float b);
-void bb_entity_alpha(int32_t handle, float alpha);
-void bb_entity_fx(int32_t handle, int32_t fx);
-void bb_entity_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
-float bb_entity_distance(int32_t a, int32_t b);
-void bb_point_entity(int32_t handle, int32_t target, float roll);
-void bb_name_entity(int32_t handle, const char* name);
-const char* bb_entity_name(int32_t handle);
-int32_t bb_find_child(int32_t parent, const char* name);
-int32_t bb_copy_entity(int32_t handle, int32_t parent);
-void bb_entity_order(int32_t handle, int32_t order);
-void bb_entity_blend(int32_t handle, int32_t blend);
-void bb_set_entity_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
-void bb_set_entity_blend_color(int32_t handle, float r, float g, float b, float a);
-int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha);
-int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha);
-int32_t bb_get_entity_blend_op(int32_t handle);
-int32_t bb_get_entity_blend_color(int32_t handle);
-void bb_set_entity_depth_test(int32_t handle, int32_t compare);
-int32_t bb_get_entity_depth_test(int32_t handle);
-void bb_set_entity_depth_write(int32_t handle, int32_t mode);
-int32_t bb_get_entity_depth_write(int32_t handle);
-void bb_set_entity_depth_bias(int32_t handle, float bias, float slope);
-float bb_get_entity_depth_bias(int32_t handle, int32_t slope);
-void bb_set_entity_cull(int32_t handle, int32_t mode);
-int32_t bb_get_entity_cull(int32_t handle);
-void bb_set_entity_fill(int32_t handle, int32_t mode);
-int32_t bb_get_entity_fill(int32_t handle);
-void bb_set_entity_line_width(int32_t handle, float width);
-float bb_get_entity_line_width(int32_t handle);
-int32_t bb_get_entity_stencil_compare(int32_t handle, int32_t back);
-int32_t bb_get_entity_stencil_fail(int32_t handle, int32_t back);
-int32_t bb_get_entity_stencil_depth_fail(int32_t handle, int32_t back);
-int32_t bb_get_entity_stencil_pass(int32_t handle, int32_t back);
-int32_t bb_get_entity_stencil_reference(int32_t handle);
-int32_t bb_get_entity_stencil_read_mask(int32_t handle);
-int32_t bb_get_entity_stencil_write_mask(int32_t handle);
-void bb_entity_shininess(int32_t handle, float shininess);
-void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);
-float bb_delta_yaw(int32_t handle, int32_t target);
-float bb_delta_pitch(int32_t handle, int32_t target);
-void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination);
-void bb_tform_vector(float x, float y, float z, int32_t source, int32_t destination);
-void bb_tform_normal(float x, float y, float z, int32_t source, int32_t destination);
-float bb_tformed_x(void);
-float bb_tformed_y(void);
-float bb_tformed_z(void);
-int32_t bb_create_cube(int32_t parent);
-int32_t bb_create_sphere(int32_t segments, int32_t parent);
-int32_t bb_create_cylinder(int32_t segments, int32_t solid, int32_t parent);
-int32_t bb_create_cone(int32_t segments, int32_t solid, int32_t parent);
-int32_t bb_create_mesh(int32_t parent);
-int32_t bb_create_surface(int32_t mesh, int32_t brush);
-int32_t bb_add_vertex(int32_t handle, float x, float y, float z, float u, float v, float w);
-int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c);
-int32_t bb_add_line(int32_t handle, int32_t a, int32_t b);
-void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a);
-void bb_vertex_normal(int32_t handle, int32_t index, float x, float y, float z);
-void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float w, int32_t set);
-void bb_update_normals(int32_t mesh);
-void bb_flip_mesh(int32_t mesh);
-void bb_scale_mesh(int32_t mesh, float x, float y, float z);
-void bb_position_mesh(int32_t mesh, float x, float y, float z);
-void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll);
-int32_t bb_count_surfaces(int32_t mesh);
-int32_t bb_get_surface(int32_t mesh, int32_t index);
-int32_t bb_count_vertices(int32_t surface);
-int32_t bb_count_triangles(int32_t surface);
-int32_t bb_count_lines(int32_t surface);
-float bb_vertex_x(int32_t surface, int32_t index);
-float bb_vertex_y(int32_t surface, int32_t index);
-float bb_vertex_z(int32_t surface, int32_t index);
-float bb_vertex_nx(int32_t surface, int32_t index);
-float bb_vertex_ny(int32_t surface, int32_t index);
-float bb_vertex_nz(int32_t surface, int32_t index);
-float bb_vertex_u(int32_t surface, int32_t index, int32_t set);
-float bb_vertex_v(int32_t surface, int32_t index, int32_t set);
-float bb_vertex_red(int32_t surface, int32_t index);
-float bb_vertex_green(int32_t surface, int32_t index);
-float bb_vertex_blue(int32_t surface, int32_t index);
-float bb_vertex_alpha(int32_t surface, int32_t index);
-int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner);
-int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner);
-float bb_mesh_width(int32_t mesh);
-float bb_mesh_height(int32_t mesh);
-float bb_mesh_depth(int32_t mesh);
-int32_t bb_create_terrain(int32_t size, int32_t parent);
-void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime);
-float bb_terrain_height(int32_t handle, int32_t x, int32_t z);
-int32_t bb_terrain_size(int32_t handle);
-void bb_terrain_shading(int32_t handle, int32_t smooth);
-void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph);
-float bb_terrain_x(int32_t handle, float x, float y, float z);
-float bb_terrain_y(int32_t handle, float x, float y, float z);
-float bb_terrain_z(int32_t handle, float x, float y, float z);
-void bb_camera_cls_color(int32_t handle, float r, float g, float b, float a);
-void bb_camera_cls_mode(int32_t handle, int32_t color, int32_t depth);
-void bb_camera_range(int32_t handle, float near_plane, float far_plane);
-void bb_camera_viewport(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
-void bb_camera_zoom(int32_t handle, float zoom);
-void bb_camera_proj_mode(int32_t handle, int32_t mode);
-void bb_camera_culling(int32_t handle, int32_t flags);
-void bb_camera_culling_source(int32_t handle, int32_t source);
-void bb_set_camera_view_of(int32_t handle, int32_t primary);
-int32_t bb_get_camera_view_of(int32_t handle);
-void bb_light_color(int32_t handle, float r, float g, float b);
-void bb_light_range(int32_t handle, float range);
-void bb_entity_light_channel(int32_t handle, uint64_t channel);
-void bb_entity_lighting(int32_t handle, int32_t mode);
-void bb_default_entity_lighting(int32_t mode);
-int32_t bb_get_default_entity_lighting(void);
-void bb_entity_cross_fade(int32_t first, int32_t second, float t);
-void bb_camera_fog_mode(int32_t handle, int32_t mode);
-void bb_camera_fog_range(int32_t handle, float near_distance, float far_distance);
-void bb_camera_fog_color(int32_t handle, float r, float g, float b);
-int32_t bb_create_sprite(int32_t parent);
-void bb_scale_sprite(int32_t handle, float x, float y);
-void bb_rotate_sprite(int32_t handle, float angle);
-void bb_sprite_view_mode(int32_t handle, int32_t mode);
-void bb_sprite_depth_fade(int32_t handle, float distance);
-void bb_entity_depth_fade(int32_t handle, float distance);
-int32_t bb_create_plane(int32_t divisions, int32_t parent);
-int32_t bb_create_brush(float r, float g, float b);
-void bb_free_brush(int32_t handle);
-void bb_brush_color(int32_t handle, float r, float g, float b);
-void bb_brush_alpha(int32_t handle, float alpha);
-void bb_brush_shininess(int32_t handle, float shininess);
-void bb_brush_blend(int32_t handle, int32_t blend);
-void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
-void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a);
-int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha);
-int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha);
-int32_t bb_get_brush_blend_op(int32_t handle);
-int32_t bb_get_brush_blend_color(int32_t handle);
-void bb_set_brush_depth_test(int32_t handle, int32_t compare);
-int32_t bb_get_brush_depth_test(int32_t handle);
-void bb_set_brush_depth_write(int32_t handle, int32_t mode);
-int32_t bb_get_brush_depth_write(int32_t handle);
-void bb_set_brush_depth_bias(int32_t handle, float bias, float slope);
-float bb_get_brush_depth_bias(int32_t handle, int32_t slope);
-void bb_set_brush_cull(int32_t handle, int32_t mode);
-int32_t bb_get_brush_cull(int32_t handle);
-void bb_set_brush_fill(int32_t handle, int32_t mode);
-int32_t bb_get_brush_fill(int32_t handle);
-void bb_set_brush_line_width(int32_t handle, float width);
-float bb_get_brush_line_width(int32_t handle);
-void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass);
-void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass);
-int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back);
-int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back);
-int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back);
-int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back);
-int32_t bb_get_brush_stencil_reference(int32_t handle);
-int32_t bb_get_brush_stencil_read_mask(int32_t handle);
-int32_t bb_get_brush_stencil_write_mask(int32_t handle);
-void bb_brush_fx(int32_t handle, int32_t fx);
-void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
-int32_t bb_get_brush_texture(int32_t handle, int32_t index);
-void bb_paint_surface(int32_t surface_handle, int32_t brush);
-void bb_paint_mesh(int32_t mesh, int32_t brush);
-void bb_paint_entity(int32_t handle, int32_t brush);
-int32_t bb_get_surface_brush(int32_t surface_handle);
+	int32_t bb_load_texture(const char* file, int32_t flags);
+	int32_t bb_texture_alias(int32_t handle);
+	int32_t bb_texture_exists(int32_t handle);
+	void bb_collect_textures(void);
+	void bb_scale_texture(int32_t handle, float u, float v);
+	int32_t bb_create_brush(float r, float g, float b);
+	void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
+	int32_t bb_create_sprite(int32_t parent);
+	void bb_entity_blend(int32_t handle, int32_t blend);
+	void bb_entity_fx(int32_t handle, int32_t fx);
+	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height);
+	void bb_ambient_light(float r, float g, float b);
+	int bb_entity_world_matrix(int32_t handle, float* matrix);
+	int32_t bb_create_pivot(int32_t parent);
+	int32_t bb_create_listener_entity(int32_t parent);
+	int32_t bb_create_camera(int32_t parent);
+	int32_t bb_create_light(int32_t type, int32_t parent);
+	void bb_free_entity(int32_t handle);
+	void bb_entity_parent(int32_t handle, int32_t parent, int32_t global);
+	void bb_position_entity(int32_t handle, float x, float y, float z, int32_t global);
+	void bb_translate_entity(int32_t handle, float x, float y, float z, int32_t global);
+	void bb_move_entity(int32_t handle, float x, float y, float z);
+	void bb_rotate_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global);
+	void bb_turn_entity(int32_t handle, float pitch, float yaw, float roll, int32_t global);
+	void bb_scale_entity(int32_t handle, float x, float y, float z, int32_t global);
+	float bb_entity_x(int32_t handle, int32_t global);
+	float bb_entity_y(int32_t handle, int32_t global);
+	float bb_entity_z(int32_t handle, int32_t global);
+	float bb_entity_pitch(int32_t handle, int32_t global);
+	float bb_entity_yaw(int32_t handle, int32_t global);
+	float bb_entity_roll(int32_t handle, int32_t global);
+	void bb_hide_entity(int32_t handle);
+	void bb_show_entity(int32_t handle);
+	void bb_entity_color(int32_t handle, float r, float g, float b);
+	void bb_entity_alpha(int32_t handle, float alpha);
+	void bb_entity_fx(int32_t handle, int32_t fx);
+	void bb_entity_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
+	float bb_entity_distance(int32_t a, int32_t b);
+	void bb_point_entity(int32_t handle, int32_t target, float roll);
+	void bb_name_entity(int32_t handle, const char* name);
+	const char* bb_entity_name(int32_t handle);
+	int32_t bb_find_child(int32_t parent, const char* name);
+	int32_t bb_copy_entity(int32_t handle, int32_t parent);
+	void bb_entity_order(int32_t handle, int32_t order);
+	void bb_entity_blend(int32_t handle, int32_t blend);
+	void bb_set_entity_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
+	void bb_set_entity_blend_color(int32_t handle, float r, float g, float b, float a);
+	int32_t bb_get_entity_blend_source(int32_t handle, int32_t alpha);
+	int32_t bb_get_entity_blend_destination(int32_t handle, int32_t alpha);
+	int32_t bb_get_entity_blend_op(int32_t handle);
+	int32_t bb_get_entity_blend_color(int32_t handle);
+	void bb_set_entity_depth_test(int32_t handle, int32_t compare);
+	int32_t bb_get_entity_depth_test(int32_t handle);
+	void bb_set_entity_depth_write(int32_t handle, int32_t mode);
+	int32_t bb_get_entity_depth_write(int32_t handle);
+	void bb_set_entity_depth_bias(int32_t handle, float bias, float slope);
+	float bb_get_entity_depth_bias(int32_t handle, int32_t slope);
+	void bb_set_entity_cull(int32_t handle, int32_t mode);
+	int32_t bb_get_entity_cull(int32_t handle);
+	void bb_set_entity_fill(int32_t handle, int32_t mode);
+	int32_t bb_get_entity_fill(int32_t handle);
+	void bb_set_entity_line_width(int32_t handle, float width);
+	float bb_get_entity_line_width(int32_t handle);
+	int32_t bb_get_entity_stencil_compare(int32_t handle, int32_t back);
+	int32_t bb_get_entity_stencil_fail(int32_t handle, int32_t back);
+	int32_t bb_get_entity_stencil_depth_fail(int32_t handle, int32_t back);
+	int32_t bb_get_entity_stencil_pass(int32_t handle, int32_t back);
+	int32_t bb_get_entity_stencil_reference(int32_t handle);
+	int32_t bb_get_entity_stencil_read_mask(int32_t handle);
+	int32_t bb_get_entity_stencil_write_mask(int32_t handle);
+	void bb_entity_shininess(int32_t handle, float shininess);
+	void bb_entity_auto_fade(int32_t handle, float near_distance, float far_distance);
+	float bb_delta_yaw(int32_t handle, int32_t target);
+	float bb_delta_pitch(int32_t handle, int32_t target);
+	void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination);
+	void bb_tform_vector(float x, float y, float z, int32_t source, int32_t destination);
+	void bb_tform_normal(float x, float y, float z, int32_t source, int32_t destination);
+	float bb_tformed_x(void);
+	float bb_tformed_y(void);
+	float bb_tformed_z(void);
+	int32_t bb_create_cube(int32_t parent);
+	int32_t bb_create_sphere(int32_t segments, int32_t parent);
+	int32_t bb_create_cylinder(int32_t segments, int32_t solid, int32_t parent);
+	int32_t bb_create_cone(int32_t segments, int32_t solid, int32_t parent);
+	int32_t bb_create_mesh(int32_t parent);
+	int32_t bb_create_surface(int32_t mesh, int32_t brush);
+	int32_t bb_add_vertex(int32_t handle, float x, float y, float z, float u, float v, float w);
+	int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c);
+	int32_t bb_add_line(int32_t handle, int32_t a, int32_t b);
+	void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a);
+	void bb_vertex_normal(int32_t handle, int32_t index, float x, float y, float z);
+	void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float w, int32_t set);
+	void bb_update_normals(int32_t mesh);
+	void bb_flip_mesh(int32_t mesh);
+	void bb_scale_mesh(int32_t mesh, float x, float y, float z);
+	void bb_position_mesh(int32_t mesh, float x, float y, float z);
+	void bb_rotate_mesh(int32_t mesh, float pitch, float yaw, float roll);
+	int32_t bb_count_surfaces(int32_t mesh);
+	int32_t bb_get_surface(int32_t mesh, int32_t index);
+	int32_t bb_count_vertices(int32_t surface);
+	int32_t bb_count_triangles(int32_t surface);
+	int32_t bb_count_lines(int32_t surface);
+	float bb_vertex_x(int32_t surface, int32_t index);
+	float bb_vertex_y(int32_t surface, int32_t index);
+	float bb_vertex_z(int32_t surface, int32_t index);
+	float bb_vertex_nx(int32_t surface, int32_t index);
+	float bb_vertex_ny(int32_t surface, int32_t index);
+	float bb_vertex_nz(int32_t surface, int32_t index);
+	float bb_vertex_u(int32_t surface, int32_t index, int32_t set);
+	float bb_vertex_v(int32_t surface, int32_t index, int32_t set);
+	float bb_vertex_red(int32_t surface, int32_t index);
+	float bb_vertex_green(int32_t surface, int32_t index);
+	float bb_vertex_blue(int32_t surface, int32_t index);
+	float bb_vertex_alpha(int32_t surface, int32_t index);
+	int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner);
+	int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner);
+	float bb_mesh_width(int32_t mesh);
+	float bb_mesh_height(int32_t mesh);
+	float bb_mesh_depth(int32_t mesh);
+	int32_t bb_create_terrain(int32_t size, int32_t parent);
+	void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime);
+	float bb_terrain_height(int32_t handle, int32_t x, int32_t z);
+	int32_t bb_terrain_size(int32_t handle);
+	void bb_terrain_shading(int32_t handle, int32_t smooth);
+	void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph);
+	float bb_terrain_x(int32_t handle, float x, float y, float z);
+	float bb_terrain_y(int32_t handle, float x, float y, float z);
+	float bb_terrain_z(int32_t handle, float x, float y, float z);
+	void bb_camera_cls_color(int32_t handle, float r, float g, float b, float a);
+	void bb_camera_cls_mode(int32_t handle, int32_t color, int32_t depth);
+	void bb_camera_range(int32_t handle, float near_plane, float far_plane);
+	void bb_camera_viewport(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
+	void bb_camera_zoom(int32_t handle, float zoom);
+	void bb_camera_proj_mode(int32_t handle, int32_t mode);
+	void bb_camera_culling(int32_t handle, int32_t flags);
+	void bb_camera_culling_source(int32_t handle, int32_t source);
+	void bb_set_camera_view_of(int32_t handle, int32_t primary);
+	int32_t bb_get_camera_view_of(int32_t handle);
+	void bb_light_color(int32_t handle, float r, float g, float b);
+	void bb_light_range(int32_t handle, float range);
+	void bb_entity_light_channel(int32_t handle, uint64_t channel);
+	void bb_entity_lighting(int32_t handle, int32_t mode);
+	void bb_default_entity_lighting(int32_t mode);
+	int32_t bb_get_default_entity_lighting(void);
+	void bb_entity_cross_fade(int32_t first, int32_t second, float t);
+	void bb_camera_fog_mode(int32_t handle, int32_t mode);
+	void bb_camera_fog_range(int32_t handle, float near_distance, float far_distance);
+	void bb_camera_fog_color(int32_t handle, float r, float g, float b);
+	int32_t bb_create_sprite(int32_t parent);
+	void bb_scale_sprite(int32_t handle, float x, float y);
+	void bb_rotate_sprite(int32_t handle, float angle);
+	void bb_sprite_view_mode(int32_t handle, int32_t mode);
+	void bb_sprite_depth_fade(int32_t handle, float distance);
+	void bb_entity_depth_fade(int32_t handle, float distance);
+	int32_t bb_create_plane(int32_t divisions, int32_t parent);
+	int32_t bb_create_brush(float r, float g, float b);
+	void bb_free_brush(int32_t handle);
+	void bb_brush_color(int32_t handle, float r, float g, float b);
+	void bb_brush_alpha(int32_t handle, float alpha);
+	void bb_brush_shininess(int32_t handle, float shininess);
+	void bb_brush_blend(int32_t handle, int32_t blend);
+	void bb_set_brush_blend(int32_t handle, int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha);
+	void bb_set_brush_blend_color(int32_t handle, float r, float g, float b, float a);
+	int32_t bb_get_brush_blend_source(int32_t handle, int32_t alpha);
+	int32_t bb_get_brush_blend_destination(int32_t handle, int32_t alpha);
+	int32_t bb_get_brush_blend_op(int32_t handle);
+	int32_t bb_get_brush_blend_color(int32_t handle);
+	void bb_set_brush_depth_test(int32_t handle, int32_t compare);
+	int32_t bb_get_brush_depth_test(int32_t handle);
+	void bb_set_brush_depth_write(int32_t handle, int32_t mode);
+	int32_t bb_get_brush_depth_write(int32_t handle);
+	void bb_set_brush_depth_bias(int32_t handle, float bias, float slope);
+	float bb_get_brush_depth_bias(int32_t handle, int32_t slope);
+	void bb_set_brush_cull(int32_t handle, int32_t mode);
+	int32_t bb_get_brush_cull(int32_t handle);
+	void bb_set_brush_fill(int32_t handle, int32_t mode);
+	int32_t bb_get_brush_fill(int32_t handle);
+	void bb_set_brush_line_width(int32_t handle, float width);
+	float bb_get_brush_line_width(int32_t handle);
+	void bb_set_brush_stencil(int32_t handle, int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass);
+	void bb_set_brush_stencil_back(int32_t handle, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass);
+	int32_t bb_get_brush_stencil_compare(int32_t handle, int32_t back);
+	int32_t bb_get_brush_stencil_fail(int32_t handle, int32_t back);
+	int32_t bb_get_brush_stencil_depth_fail(int32_t handle, int32_t back);
+	int32_t bb_get_brush_stencil_pass(int32_t handle, int32_t back);
+	int32_t bb_get_brush_stencil_reference(int32_t handle);
+	int32_t bb_get_brush_stencil_read_mask(int32_t handle);
+	int32_t bb_get_brush_stencil_write_mask(int32_t handle);
+	void bb_brush_fx(int32_t handle, int32_t fx);
+	void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index);
+	int32_t bb_get_brush_texture(int32_t handle, int32_t index);
+	void bb_paint_surface(int32_t surface_handle, int32_t brush);
+	void bb_paint_mesh(int32_t mesh, int32_t brush);
+	void bb_paint_entity(int32_t handle, int32_t brush);
+	int32_t bb_get_surface_brush(int32_t surface_handle);
 }

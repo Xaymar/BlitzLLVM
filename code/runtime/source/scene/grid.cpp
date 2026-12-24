@@ -10,15 +10,15 @@
 #include <stdlib.h>
 #include <unordered_map>
 #include <vector>
-#include "scene/scene.hpp"
 #include "core/environment.h"
+#include "scene/scene.hpp"
 
-extern "C" __attribute__((noreturn, cold)) void    bb_runtime_error(const char* text);
+extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* text);
 extern "C" int32_t bb_is_debug(void);
 
 namespace bb {
 	buffer<uint8_t> grid_flags;
-}
+} // namespace bb
 
 namespace bb::scene::grid {
 	using namespace bb;
@@ -26,17 +26,17 @@ namespace bb::scene::grid {
 	// Below this many meshes reading all of them is quick enough, and nothing is done.
 	static constexpr uint32_t min_meshes = 4096;
 	// The grid is only made once the meshes have stayed as they are for this many looks, which is when their records are made.
-	static constexpr int      settle_looks = 3;
+	static constexpr int settle_looks = 3;
 	// A mesh much larger than the cells would be in the way of many, so it is looked at every time instead.
-	static constexpr float    oversize = 2.0f;
+	static constexpr float oversize = 2.0f;
 	// The grid costs a little for every mesh that is touched between two frames (it leaves its cell and goes back in later), so when
 	// more than this share of the meshes are touched in one frame, reading all of them is quicker and the grid is not used. It is used again
 	// when the share has dropped to 90% of this.
-	static constexpr double   move_share = 0.05;
-	static constexpr double   move_hysteresis = 0.9;
+	static constexpr double move_share = 0.05;
+	static constexpr double move_hysteresis = 0.9;
 	// Sorting the members of the cells in view and visiting them in order costs more than reading every mesh once this share of the
 	// meshes are in cells that are in view, so the grid is not used for that look.
-	static constexpr double   scan_share = 0.1;
+	static constexpr double scan_share = 0.1;
 
 	// What stands in a list for an entity. It only counts as long as the generation is the one the entity has now, which is changed
 	// whenever the entity leaves the place it was put in, so that a list never has to be searched to take something out.
@@ -46,31 +46,30 @@ namespace bb::scene::grid {
 	};
 
 	struct cell {
-		vector3 lo, hi;      // The box around the centers of the meshes in it.
-		float    radius;            // The largest sphere of a mesh in it.
-		float    sprite_radius;     // The same for sprites, which grow with the camera.
-		uint32_t live;              // How many entries count.
+		vector3 lo, hi; // The box around the centers of the meshes in it.
+		float radius; // The largest sphere of a mesh in it.
+		float sprite_radius; // The same for sprites, which grow with the camera.
+		uint32_t live; // How many entries count.
 		std::vector<entry> members; // Including the ones that do not any more.
 	};
 
-	static std::vector<uint32_t>   generations;
-	static std::vector<uint32_t>   cell_of;
-	static std::vector<cell>       cells;
+	static std::vector<uint32_t> generations;
+	static std::vector<uint32_t> cell_of;
+	static std::vector<cell> cells;
 	static std::unordered_map<uint64_t, uint32_t> cell_index;
-	static std::vector<entry>      loose;     // The meshes that are not in a cell.
-	static std::vector<uint32_t>   candidates;
-	static std::vector<cell*>      seen_cells; // The cells that are in view for the look being made.
-	static uint32_t                mesh_count = 0;
-	static bool                    active     = false;
-	static float                   cell_size  = 0;
-	static uint32_t                seen_epoch = 0;
-	static int                     settled    = 0;
-	static std::vector<uint32_t>   touched;   // The meshes that something asked for since the last frame was drawn.
-	static size_t                  moved      = 0; // How many that were, when this frame began.
-	static bool                    suppressed = false; // So many are touched that the grid is not used, see move_share.
+	static std::vector<entry> loose; // The meshes that are not in a cell.
+	static std::vector<uint32_t> candidates;
+	static std::vector<cell*> seen_cells; // The cells that are in view for the look being made.
+	static uint32_t mesh_count = 0;
+	static bool active = false;
+	static float cell_size = 0;
+	static uint32_t seen_epoch = 0;
+	static int settled = 0;
+	static std::vector<uint32_t> touched; // The meshes that something asked for since the last frame was drawn.
+	static size_t moved = 0; // How many that were, when this frame began.
+	static bool suppressed = false; // So many are touched that the grid is not used, see move_share.
 
-	static void reset_cell(cell& c)
-	{
+	static void reset_cell(cell& c) {
 		c.lo[0] = c.lo[1] = c.lo[2] = 1e30f;
 		c.hi[0] = c.hi[1] = c.hi[2] = -1e30f;
 		c.radius = c.sprite_radius = 0;
@@ -78,8 +77,7 @@ namespace bb::scene::grid {
 		c.members.clear();
 	}
 
-	static void deactivate()
-	{
+	static void deactivate() {
 		if (!active) {
 			return;
 		}
@@ -93,15 +91,12 @@ namespace bb::scene::grid {
 		}
 	}
 
-	static bool record_holds(int handle, entity& e)
-	{
+	static bool record_holds(int handle, entity& e) {
 		cull_record& r = cull_record_of(handle);
-		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && same_state(r.state, e) && isfinite(r.radius)
-			&& isfinite(r.center[0]) && isfinite(r.center[1]) && isfinite(r.center[2]);
+		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && same_state(r.state, e) && isfinite(r.radius) && isfinite(r.center[0]) && isfinite(r.center[1]) && isfinite(r.center[2]);
 	}
 
-	static bool cell_key(const float* center, uint64_t& key)
-	{
+	static bool cell_key(const float* center, uint64_t& key) {
 		int64_t part[3];
 		for (uint32_t k = 0; k < 3; k++) {
 			float at = floorf(center[k] / cell_size);
@@ -115,14 +110,13 @@ namespace bb::scene::grid {
 	}
 
 	// Puts a mesh in the cell its sphere is in, if the grid can hold it.
-	static bool promote(int handle, entity& e)
-	{
+	static bool promote(int handle, entity& e) {
 		cull_record& r = cull_record_of(handle);
 		uint64_t key;
 		if ((r.radius > cell_size * oversize) || !cell_key(r.center.data(), key)) {
 			return false;
 		}
-		auto     found = cell_index.find(key);
+		auto found = cell_index.find(key);
 		uint32_t index;
 		if (found == cell_index.end()) {
 			index = uint32_t(cells.size());
@@ -144,7 +138,7 @@ namespace bb::scene::grid {
 		}
 		c.live++;
 		generations[uint32_t(handle) - 1]++;
-		c.members.push_back({ uint32_t(handle), generations[uint32_t(handle) - 1] });
+		c.members.push_back({uint32_t(handle), generations[uint32_t(handle) - 1]});
 		cell_of[uint32_t(handle) - 1] = index;
 		grid_flags[uint32_t(handle) - 1] |= 1;
 		(void)e;
@@ -153,9 +147,8 @@ namespace bb::scene::grid {
 
 	// The cells are a few times as wide as the typical mesh (of the first ones that have a record), as a cell that holds hundreds
 	// of them is read for any one that is in view, and one per mesh is no better than reading the meshes.
-	static void choose_cell_size()
-	{
-		double   sum   = 0;
+	static void choose_cell_size() {
+		double sum = 0;
 		uint32_t count = 0;
 		for (size_t i = 0; i < loose.size() && count < 4096; i += 1 + loose.size() / 8192) {
 			if (entity_has_parent(int(loose[i].handle))) {
@@ -172,30 +165,28 @@ namespace bb::scene::grid {
 		}
 	}
 
-	static void activate()
-	{
+	static void activate() {
 		active = true;
 		loose.clear();
 		for (int h = 1; h <= entity_count(); h++) {
 			entity* e = get_entity_raw(h);
 			if (e && is_drawn(e->type)) {
 				grid_flags[uint32_t(h) - 1] = 0; // The looks before this one made the records, so what was touched before does not matter.
-				loose.push_back({ uint32_t(h), generations[uint32_t(h) - 1] });
+				loose.push_back({uint32_t(h), generations[uint32_t(h) - 1]});
 			}
 		}
 	}
 
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
-	static bool box_may_be_seen(const cell& c, vector3 const& origin, const vector4* planes, float inflate)
-	{
+	static bool box_may_be_seen(const cell& c, vector3 const & origin, const vector4* planes, float inflate) {
 		vector3 middle, half;
 		for (uint32_t k = 0; k < 3; k++) {
 			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
-			half[k]   = 0.5f * (c.hi[k] - c.lo[k]);
+			half[k] = 0.5f * (c.hi[k] - c.lo[k]);
 		}
 		for (int plane = 0; plane < 6; plane++) {
-			vector4 const& p     = planes[plane];
-			float          reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
+			vector4 const & p = planes[plane];
+			float reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
 			if (p[0] * middle[0] + p[1] * middle[1] + p[2] * middle[2] + p[3] < -(inflate + reach + 0.01f)) {
 				return false;
 			}
@@ -203,18 +194,17 @@ namespace bb::scene::grid {
 		return true;
 	}
 
-	static void fail_verify(int handle, const char* why)
-	{
+	static void fail_verify(int handle, const char* why) {
 		char text[160];
 		snprintf(text, sizeof(text), "Internal error: the spatial grid skipped mesh %d, but %s.", handle, why);
 		bb_runtime_error(text);
 		exit(1);
 	}
 } // namespace bb::scene::grid
+
 using namespace bb::scene::grid;
 
-void bb::grid_entity_added(int handle, entity_type type)
-{
+void bb::grid_entity_added(int handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	while (grid_flags.size <= index) {
 		grid_flags.push(0);
@@ -226,13 +216,12 @@ void bb::grid_entity_added(int handle, entity_type type)
 	if (is_drawn(type)) {
 		mesh_count++;
 		if (active) {
-			loose.push_back({ uint32_t(handle), generations[index] });
+			loose.push_back({uint32_t(handle), generations[index]});
 		}
 	}
 }
 
-void bb::grid_entity_removed(int handle, entity_type type)
-{
+void bb::grid_entity_removed(int handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	if (grid_flags[index] & 1) {
 		grid_leave(handle);
@@ -244,8 +233,7 @@ void bb::grid_entity_removed(int handle, entity_type type)
 	}
 }
 
-void bb::grid_type_changed(int handle, entity_type was, entity_type now)
-{
+void bb::grid_type_changed(int handle, entity_type was, entity_type now) {
 	if (is_drawn(was) == is_drawn(now)) {
 		return;
 	}
@@ -258,15 +246,14 @@ void bb::grid_type_changed(int handle, entity_type was, entity_type now)
 	if (is_drawn(now)) {
 		mesh_count++;
 		if (active) {
-			loose.push_back({ uint32_t(handle), generations[index] });
+			loose.push_back({uint32_t(handle), generations[index]});
 		}
 	} else {
 		mesh_count--;
 	}
 }
 
-void bb::grid_leave(int handle)
-{
+void bb::grid_leave(int handle) {
 	uint32_t index = uint32_t(handle) - 1;
 	grid_flags[index] &= uint8_t(~1);
 	generations[index]++;
@@ -274,11 +261,10 @@ void bb::grid_leave(int handle)
 	if (--c.live == 0) {
 		reset_cell(c);
 	}
-	loose.push_back({ uint32_t(handle), generations[index] });
+	loose.push_back({uint32_t(handle), generations[index]});
 }
 
-static void promote_loose()
-{
+static void promote_loose() {
 	// Meshes that stayed the same since they were looked at (and so have a record) go in a cell, if they are not asked about all
 	// the time. They are not put in the cells before the looks above, as these are what makes the records.
 	if (cell_size == 0) {
@@ -287,7 +273,7 @@ static void promote_loose()
 	if (cell_size > 0) {
 		size_t kept = 0;
 		for (size_t i = 0; i < loose.size(); i++) {
-			entry    m     = loose[i];
+			entry m = loose[i];
 			uint32_t index = m.handle - 1;
 			if (generations[index] != m.generation) {
 				continue;
@@ -312,9 +298,7 @@ static void promote_loose()
 	}
 }
 
-bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_growth, void (*visit)(int, entity&, void*), void* user,
-					bool (*outside)(int, entity&, void*))
-{
+bool bb::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int, entity&, void*), void* user, bool (*outside)(int, entity&, void*)) {
 	if (!planes || (mesh_count < min_meshes) || suppressed) {
 		if (!suppressed) {
 			deactivate();
@@ -325,7 +309,7 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 		// Something changed what the records are made of: they are all made again, by looking at everything.
 		deactivate();
 		seen_epoch = mesh_epoch;
-		settled    = 0;
+		settled = 0;
 	}
 	if (!active) {
 		if (++settled <= settle_looks) {
@@ -359,7 +343,7 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 
 	candidates.clear();
 	for (cell* cp : seen_cells) {
-		cell&    c    = *cp;
+		cell& c = *cp;
 		uint32_t kept = 0;
 		for (size_t i = 0; i < c.members.size(); i++) {
 			entry m = c.members[i];
@@ -385,7 +369,7 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 	std::sort(candidates.begin(), candidates.end());
 
 	// Hidden entities, and the children of hidden parents, are passed over without reading them (each parent once).
-	const uint32_t scan  = begin_visibility_scan();
+	const uint32_t scan = begin_visibility_scan();
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
 		if (i + ahead < candidates.size() && entity_shown(int(candidates[i + ahead]), scan)) {
@@ -423,13 +407,11 @@ bool bb::grid_visit(const vector4* planes, vector3 const& origin, float camera_g
 	return true;
 }
 
-void bb::grid_touched(int handle)
-{
+void bb::grid_touched(int handle) {
 	touched.push_back(uint32_t(handle));
 }
 
-void bb::grid_begin_frame()
-{
+void bb::grid_begin_frame() {
 	moved = touched.size();
 	double limit = move_share * double(mesh_count);
 	if (!suppressed && double(moved) > limit) {
@@ -437,12 +419,11 @@ void bb::grid_begin_frame()
 		deactivate();
 	} else if (suppressed && double(moved) < limit * move_hysteresis) {
 		suppressed = false;
-		settled    = 0;
+		settled = 0;
 	}
 }
 
-void bb::grid_end_frame()
-{
+void bb::grid_end_frame() {
 	for (uint32_t h : touched) {
 		if (h - 1 < grid_flags.size) {
 			grid_flags[h - 1] &= uint8_t(~2);
