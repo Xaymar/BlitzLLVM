@@ -393,9 +393,15 @@ namespace bb::gfx {
 
 		bb::rhi::pipeline bound_pipeline;
 		bb::rhi::binding_group bound_set;
-		uint64_t bound_vertices = 0, bound_second = 0, bound_indices = 0;
-		int bound_cull = -1, bound_test = -1, bound_write = -1, bound_compare = -1;
-		float bound_bias = 0.0f, bound_slope = 0.0f;
+		uint64_t bound_vertices = 0;
+		uint64_t bound_second = 0;
+		uint64_t bound_indices = 0;
+		int bound_cull = -1;
+		int bound_test = -1;
+		int bound_write = -1;
+		int bound_compare = -1;
+		float bound_bias = 0.0f;
+		float bound_slope = 0.0f;
 		bool bias_known = false;
 		// After a pass begins or a pipeline that is not 3D was bound, the dynamic state of the 3D draws has to be set again.
 		auto forget_state = [&]() {
@@ -423,14 +429,17 @@ namespace bb::gfx {
 		uint32_t oit_modes = 0;
 		// The moment based kind draws what is see-through twice: first (phase 1) to the sums of the optical depth and the moments, then (phase 2) the colors.
 		int oit_phase = 0;
-		uint32_t oit_begin = 0, oit_end = 0;
+		uint32_t oit_begin = 0;
+		uint32_t oit_end = 0;
 		bb::rhi::pass_desc moment_info = info;
 		// The slots of samples kind draws the alpha-blended things (phase 3) to a multisampled color and depth, then the multiplied and added ones (phase 4) to the sums.
 		bb::rhi::pass_desc slot_info = info;
 		// The depth peeling (the exact reference) draws the alpha-blended things once per layer, from the farthest, and blends each layer into a float image.
-		bb::rhi::pass_desc peel_info = info, accumulate_info = info;
+		bb::rhi::pass_desc peel_info = info;
+		bb::rhi::pass_desc accumulate_info = info;
 		uint32_t peel_layer = 0;
-		const uint32_t oit_w = target_width(target), oit_h = target_height(target);
+		const uint32_t oit_w = target_width(target);
+		const uint32_t oit_h = target_height(target);
 		auto oit_bit = [&](bb::rhi::pipeline pipeline) -> uint32_t {
 			return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u);
 		};
@@ -771,13 +780,15 @@ namespace bb::gfx {
 	// Copies a part of a buffer to another.
 	void record_copy(uint32_t index) {
 		copy_record& c = copies[index];
-		target_ref from = resolve_target(c.source), to = resolve_target(c.destination);
+		target_ref from = resolve_target(c.source);
+		target_ref to = resolve_target(c.destination);
 		if (!from.image || !to.image) {
 			return;
 		}
 		refresh_for_level_recorded(*from.image, from.level);
 		refresh_for_level_recorded(*to.image, to.level);
-		bb::rhi::image_state previous_from = from.image->layout, previous_to = to.image->layout;
+		bb::rhi::image_state previous_from = from.image->layout;
+		bb::rhi::image_state previous_to = to.image->layout;
 		mark_level_written(*to.image, to.level);
 		if (from.image->image == to.image->image) {
 			// The parts may overlap, so the pixels take a detour through a buffer.

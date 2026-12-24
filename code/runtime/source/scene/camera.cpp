@@ -175,7 +175,8 @@ extern "C" {
 			memcpy(out, cam->cam->cam_projection_matrix.data(), sizeof(cam->cam->cam_projection_matrix));
 			return;
 		}
-		int w, h;
+		int w;
+		int h;
 		int32_rect_t viewport;
 		camera_target_size(*cam, w, h);
 		if (!camera_viewport(*cam, w, h, viewport)) {
@@ -215,7 +216,8 @@ extern "C" {
 	// GetCameraViewMatrix(camera): the matrix of SetCameraViewMatrix, or the one that the camera entity has (the inverse of where it is).
 	void bb_get_camera_view_matrix(float* out, int32_t camera) {
 		bb::entity* cam = need_camera(camera, "GetCameraViewMatrix");
-		matrix4x4 world, view;
+		matrix4x4 world;
+		matrix4x4 view;
 		camera_view(camera, *cam, world, view);
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t r = 0; r < 3; r++) {

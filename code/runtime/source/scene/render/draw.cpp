@@ -102,7 +102,8 @@ namespace bb::gfx {
 	static void screen_bounds(bb::entity& e, matrix4x4 const & m, vector4& out) {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
-		vector3 lo, hi;
+		vector3 lo;
+		vector3 hi;
 		if (plane_of(e) || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
@@ -125,7 +126,8 @@ namespace bb::gfx {
 		for (uint32_t row = 0; row < 3; row++) {
 			rel[row] = m[0 + row] * lc[0] + m[4 + row] * lc[1] + m[8 + row] * lc[2] + float(double(m[12 + row]) - double(current_origin[row]));
 		}
-		vector3 centre, reach;
+		vector3 centre;
+		vector3 reach;
 		for (uint32_t j = 0; j < 3; j++) {
 			centre[j] = c[j][0] * rel[0] + c[j][1] * rel[1] + c[j][2] * rel[2];
 			reach[j] = 0;
@@ -134,11 +136,15 @@ namespace bb::gfx {
 				reach[j] += fabsf(w) * hl[k];
 			}
 		}
-		float near_z = centre[2] - reach[2], far_z = centre[2] + reach[2];
+		float near_z = centre[2] - reach[2];
+		float far_z = centre[2] + reach[2];
 		if (near_z < 0.01f) {
 			return;
 		}
-		float x0 = centre[0] - reach[0], x1 = centre[0] + reach[0], y0 = centre[1] - reach[1], y1 = centre[1] + reach[1];
+		float x0 = centre[0] - reach[0];
+		float x1 = centre[0] + reach[0];
+		float y0 = centre[1] - reach[1];
+		float y1 = centre[1] + reach[1];
 		float scale_y = current_view[0] / current_view[2];
 		float left = current_view[0] * x0 / (x0 >= 0 ? far_z : near_z);
 		float right = current_view[0] * x1 / (x1 >= 0 ? near_z : far_z);
@@ -169,7 +175,8 @@ namespace bb::gfx {
 
 		matrix4x4 inverse = affine_inverse(model);
 		auto to_local = [&](float x, float y, float z, vector3& out) {
-			vector3 world, p = {x, y, z};
+			vector3 world;
+			vector3 p = {x, y, z};
 			for (uint32_t r = 0; r < 3; r++) {
 				world[r] = current_camera[r] * p[0] + current_camera[4 + r] * p[1] + current_camera[8 + r] * p[2] + current_camera[12 + r];
 			}
@@ -177,12 +184,15 @@ namespace bb::gfx {
 				out[r] = inverse[r] * world[0] + inverse[4 + r] * world[1] + inverse[8 + r] * world[2] + inverse[12 + r];
 			}
 		};
-		vector3 eye, corner[4];
+		vector3 eye;
+		vector3 corner[4];
 		to_local(0, 0, 0, eye);
 		if (eye[1] <= 0) {
 			return nullptr;
 		}
-		float half_w = current_view[1] / current_view[0], half_h = half_w * current_view[2], far_z = current_view[1];
+		float half_w = current_view[1] / current_view[0];
+		float half_h = half_w * current_view[2];
+		float far_z = current_view[1];
 		to_local(-half_w, half_h, far_z, corner[0]);
 		to_local(half_w, half_h, far_z, corner[1]);
 		to_local(half_w, -half_h, far_z, corner[2]);
@@ -191,7 +201,8 @@ namespace bb::gfx {
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
 		const int divs = e.look.plane->divisions;
 		auto point = [&](int x, int y, vector3& out) {
-			float t = float(x) / float(divs), u = float(y) / float(divs);
+			float t = float(x) / float(divs);
+			float u = float(y) / float(divs);
 			for (uint32_t k = 0; k < 3; k++) {
 				float top = (corner[1][k] - corner[0][k]) * t + corner[0][k];
 				float bottom = (corner[2][k] - corner[3][k]) * t + corner[3][k];
@@ -208,7 +219,8 @@ namespace bb::gfx {
 				vector3 out[5];
 				int count = 0;
 				for (int k = 0; k < 4; k++) {
-					const vector3 &vert = grid[k], &previous = grid[(k + 3) & 3];
+					const vector3& vert = grid[k];
+					const vector3& previous = grid[(k + 3) & 3];
 					// Where the edge to the previous corner crosses the ground.
 					auto cross_ground = [&](vector3& result) {
 						float t = previous[1] / (previous[1] - vert[1]);
@@ -243,7 +255,9 @@ namespace bb::gfx {
 				}
 				for (int k = 2; k < count; k++) {
 					uint32_t corners[3] = {first, first + uint32_t(k) - 1, first + uint32_t(k)};
-					bb::vertex3d const &a = s.vertices[corners[0]], &b = s.vertices[corners[1]], &c = s.vertices[corners[2]];
+					bb::vertex3d const & a = s.vertices[corners[0]];
+					bb::vertex3d const & b = s.vertices[corners[1]];
+					bb::vertex3d const & c = s.vertices[corners[2]];
 					// Seen from above, which is where it is drawn from, the front is clockwise.
 					float facing = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
 					if (facing < 0) {
@@ -312,7 +326,9 @@ namespace bb::gfx {
 				// Faces the camera, but stays up like the entity says.
 				t[2] = cm[2];
 				normalize3(t[2]);
-				float cx = t[1][1] * t[2][2] - t[1][2] * t[2][1], cy = t[1][2] * t[2][0] - t[1][0] * t[2][2], cz = t[1][0] * t[2][1] - t[1][1] * t[2][0];
+				float cx = t[1][1] * t[2][2] - t[1][2] * t[2][1];
+				float cy = t[1][2] * t[2][0] - t[1][0] * t[2][2];
+				float cz = t[1][0] * t[2][1] - t[1][1] * t[2][0];
 				t[0][0] = cx;
 				t[0][1] = cy;
 				t[0][2] = cz;
@@ -322,7 +338,8 @@ namespace bb::gfx {
 				t[1][2] = t[2][0] * t[0][1] - t[2][1] * t[0][0];
 			} else if (e->drawn.sprite_mode == bb::sprite_upright) {
 				// Turns around the way the camera looks, but not further than that.
-				float yaw_x = cm[2][0], yaw_z = cm[2][2];
+				float yaw_x = cm[2][0];
+				float yaw_z = cm[2][2];
 				float len = sqrtf(yaw_x * yaw_x + yaw_z * yaw_z);
 				if (len > 1e-9f) {
 					yaw_x /= len;
@@ -343,7 +360,9 @@ namespace bb::gfx {
 					}
 				}
 			}
-			float angle = e->look.sprite.angle * 3.14159265358979f / 180.0f, ca = cosf(angle), sa = sinf(angle);
+			float angle = e->look.sprite.angle * 3.14159265358979f / 180.0f;
+			float ca = cosf(angle);
+			float sa = sinf(angle);
 			vector3 position = {m[12], m[13], m[14]};
 			{
 				// How many pixels the square covers: the lengths of its sides in the world, as big as they look from the depth it is at.
@@ -353,7 +372,8 @@ namespace bb::gfx {
 					float length = sqrtf(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
 					depth = length > 0 ? ((position[0] - current_camera[12]) * forward[0] + (position[1] - current_camera[13]) * forward[1] + (position[2] - current_camera[14]) * forward[2]) / length : 0.0f;
 				}
-				float width = 2.0f * e->look.sprite.scale[0], height = 2.0f * e->look.sprite.scale[1];
+				float width = 2.0f * e->look.sprite.scale[0];
+				float height = 2.0f * e->look.sprite.scale[1];
 				float per_unit = depth > 0 ? current_pixels[0] / depth : 0.0f;
 				sprite_pixels = fabsf(width * height) * per_unit * per_unit;
 			}
@@ -387,7 +407,9 @@ namespace bb::gfx {
 
 		// The eight lights that reach this entity: from the sphere around its box (planes and terrain have none).
 		{
-			vector3 lo, hi, center = {};
+			vector3 lo;
+			vector3 hi;
+			vector3 center = {};
 			float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
@@ -471,7 +493,8 @@ namespace bb::gfx {
 			// move up: the first texture that counts is the first stage, whatever layer it is on, and the others are the stages after it.
 			// The faces of a level keep their first layer as it is: the ambient light and the color of the level are made from it.
 			const bool bsp = e->type == bb::entity_type::BSP;
-			int stages[8], stage_count = 0;
+			int stages[8];
+			int stage_count = 0;
 			if (bsp) {
 				stages[stage_count++] = texture_handle;
 			}

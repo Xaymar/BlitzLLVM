@@ -74,7 +74,8 @@ namespace bb {
 		buffer<uint32_t> order;
 		for (uint32_t v = 0; v < vertices; v++) {
 			start.push(bone.size);
-			uint32_t first = s.start[v], count = s.start[v + 1] - first;
+			uint32_t first = s.start[v];
+			uint32_t count = s.start[v + 1] - first;
 			if (count <= max_vertex_bones) {
 				for (uint32_t w = first; w < first + count; w++) {
 					bone.push(s.bone[w]);
@@ -84,7 +85,8 @@ namespace bb {
 			}
 			// The heaviest first: an insertion sort that moves a weight only past lighter ones, so equal weights keep their order.
 			order.clear();
-			float total = 0, kept_total = 0;
+			float total = 0;
+			float kept_total = 0;
 			for (uint32_t w = 0; w < count; w++) {
 				total += s.weight[first + w];
 				order.push(w);
@@ -137,7 +139,8 @@ namespace bb {
 		if (!n.shared) {
 			return;
 		}
-		buffer<key3> pos, scale;
+		buffer<key3> pos;
+		buffer<key3> scale;
 		buffer<key4> rot;
 		copy_buffer(pos, n.pos_keys);
 		copy_buffer(scale, n.scale_keys);
@@ -409,7 +412,10 @@ namespace bb::anim {
 	////////////////////////////////////////////////////////////////////////////
 	// Matrix for a position, a scale and a rotation: scaled along the turned axes, then moved.
 	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q) {
-		float w = q.w, x = q.x, y = q.y, z = q.z;
+		float w = q.w;
+		float x = q.x;
+		float y = q.y;
+		float z = q.z;
 		float len = sqrtf(w * w + x * x + y * y + z * z);
 		if (len > 1e-12f) {
 			w /= len;
@@ -417,7 +423,15 @@ namespace bb::anim {
 			y /= len;
 			z /= len;
 		}
-		float xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+		float xx = x * x;
+		float yy = y * y;
+		float zz = z * z;
+		float xy = x * y;
+		float xz = x * z;
+		float yz = y * z;
+		float wx = w * x;
+		float wy = w * y;
+		float wz = w * z;
 		// The axes of the turned space, one per column. The matrices of the original hold them as columns, which is the
 		// transpose of the usual quaternion matrix: the same quaternion turns the other way round than it would in a
 		// right-handed library.
@@ -469,7 +483,8 @@ namespace bb::anim {
 			} else if ((h >= 1) && (h + 1 < n) && (keys[h].frame < frame) && (frame <= keys[h + 1].frame)) {
 				i = h + 1;
 			} else {
-				uint32_t low = 1, high = n - 1; // keys[high] is not before the frame
+				uint32_t low = 1;
+				uint32_t high = n - 1; // keys[high] is not before the frame
 				while (low < high) {
 					uint32_t middle = low + (high - low) / 2;
 					if (frame <= keys[middle].frame) {
@@ -497,7 +512,8 @@ namespace bb::anim {
 		if (keys.size == 0) {
 			return;
 		}
-		uint32_t a, b;
+		uint32_t a;
+		uint32_t b;
 		float t;
 		find_keys(keys, cache, frame, a, b, t);
 		out = keys[a].v + (keys[b].v - keys[a].v) * t;
@@ -507,7 +523,8 @@ namespace bb::anim {
 		if (keys.size == 0) {
 			return;
 		}
-		uint32_t a, b;
+		uint32_t a;
+		uint32_t b;
 		float t;
 		find_keys(keys, cache, frame, a, b, t);
 		float sign = 1;
@@ -549,7 +566,8 @@ namespace bb::anim {
 			float d = dot(from.rot, rot);
 			float sign = d < 0 ? -1.0f : 1.0f;
 			d *= sign;
-			float w0 = 1 - t, w1 = t * sign;
+			float w0 = 1 - t;
+			float w1 = t * sign;
 			if (d < 0.9995f) {
 				float angle = acosf(d);
 				float sine = sinf(angle);
@@ -585,7 +603,8 @@ namespace bb::anim {
                 {-1e30f, -1e30f, -1e30f}
 			};
 		}
-		float lo = 1e30f, hi = 0;
+		float lo = 1e30f;
+		float hi = 0;
 		auto add = [&](uint32_t b, vector3 const & p) {
 			skin_data::bone_box& box = sk.bone_boxes[b];
 			for (uint32_t k = 0; k < 3; k++) {
@@ -620,8 +639,10 @@ namespace bb::anim {
 		if (sk.bone_boxes.size != sk.palette.size) {
 			return false;
 		}
-		vector3 moved_lo = {1e30f, 1e30f, 1e30f}, moved_hi = {-1e30f, -1e30f, -1e30f};
-		vector3 still_lo = moved_lo, still_hi = moved_hi;
+		vector3 moved_lo = {1e30f, 1e30f, 1e30f};
+		vector3 moved_hi = {-1e30f, -1e30f, -1e30f};
+		vector3 still_lo = moved_lo;
+		vector3 still_hi = moved_hi;
 		for (uint32_t b = 0; b < sk.bone_boxes.size; b++) {
 			skin_data::bone_box const & box = sk.bone_boxes[b];
 			if (box.lo[0] > box.hi[0]) {
@@ -643,9 +664,12 @@ namespace bb::anim {
 		// The vertices that bones move are their weighted sum, which is the sum of the weights times a point in the box.
 		if (moved_lo[0] <= moved_hi[0]) {
 			for (uint32_t k = 0; k < 3; k++) {
-				float a = moved_lo[k] * sk.weight_lo, b = moved_lo[k] * sk.weight_hi;
-				float c = moved_hi[k] * sk.weight_lo, d = moved_hi[k] * sk.weight_hi;
-				float l = a < b ? a : b, h = c > d ? c : d;
+				float a = moved_lo[k] * sk.weight_lo;
+				float b = moved_lo[k] * sk.weight_hi;
+				float c = moved_hi[k] * sk.weight_lo;
+				float d = moved_hi[k] * sk.weight_hi;
+				float l = a < b ? a : b;
+				float h = c > d ? c : d;
 				still_lo[k] = l < still_lo[k] ? l : still_lo[k];
 				still_hi[k] = h > still_hi[k] ? h : still_hi[k];
 			}

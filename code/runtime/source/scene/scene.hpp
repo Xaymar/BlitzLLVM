@@ -173,7 +173,8 @@ namespace bb {
 			code[1] = 0;
 			return;
 		}
-		float px = x / l1, py = y / l1;
+		float px = x / l1;
+		float py = y / l1;
 		if (z < 0) {
 			float fx = (1.0f - fabsf(py)) * (px >= 0 ? 1.0f : -1.0f);
 			float fy = (1.0f - fabsf(px)) * (py >= 0 ? 1.0f : -1.0f);
@@ -190,10 +191,15 @@ namespace bb {
 	// only reached through the functions below (docs/Vertex-Format.md): the normal is octahedral (see normal_encode), the color 8 bits
 	// per channel like the D3DCOLOR of the original.
 	struct vertex3d {
-		float x, y, z;
+		float x;
+		float y;
+		float z;
 		int16_t stored_normal[2];
 		uint8_t stored_color[4]; // Red, green, blue, alpha.
-		float u, v, w; // The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
+		// The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
+		float u;
+		float v;
+		float w;
 
 		void set_normal(float nx, float ny, float nz) {
 			normal_encode(nx, ny, nz, stored_normal);
@@ -268,7 +274,9 @@ namespace bb {
 	// The second set of texture coordinates of a vertex, which only surfaces that have one keep (surface::second), in an array of its own
 	// next to the vertices. A surface without it uses the first set where the second is asked for, which is what AddVertex makes.
 	struct vertex3d_second {
-		float u, v, w;
+		float u;
+		float v;
+		float w;
 		float unused; // So that the size divides a cache line.
 	};
 
@@ -337,8 +345,13 @@ namespace bb {
 	 */
 	struct stencil_setting {
 		// Bit 7 of compare[0] marks an entity's as unset (stencil_unset): its brush decides then. Brushes keep theirs in render_state with has_stencil.
-		uint8_t compare[2] = {7, 7}, fail[2] = {0, 0}, depth_fail[2] = {0, 0}, pass[2] = {0, 0};
-		uint8_t reference = 0, read_mask = 0xFF, write_mask = 0xFF;
+		uint8_t compare[2] = {7, 7};
+		uint8_t fail[2] = {0, 0};
+		uint8_t depth_fail[2] = {0, 0};
+		uint8_t pass[2] = {0, 0};
+		uint8_t reference = 0;
+		uint8_t read_mask = 0xFF;
+		uint8_t write_mask = 0xFF;
 
 		bool operator==(stencil_setting const & o) const {
 			return !memcmp(this, &o, sizeof(*this));
@@ -361,7 +374,8 @@ namespace bb {
 		int8_t has_bias = 0; // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
 		int8_t fill = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
 		int8_t has_stencil = 0; // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
-		float depth_bias = 0, depth_slope = 0;
+		float depth_bias = 0;
+		float depth_slope = 0;
 		float line_width = -1; // SetEntityLineWidth, SetBrushLineWidth: how wide lines (AddLine) are in pixels, -1 unset (1 pixel).
 		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (shaders/custom.cpp), 0 for none. Here as the material has no room left.
 		stencil_setting stencil;
@@ -415,7 +429,8 @@ namespace bb {
 		// The flags that the commands which change vertices write (bound_valid, pending_change, pending_topology, dirty) are 32 bits wide, not bool:
 		// a loop of VertexCoords or VertexNormal stores them on every call, and on Zen 3 a byte store costs much more than a dword store there.
 		uint32_t bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
-		vector3 bound_min = {0, 0, 0}, bound_max = {0, 0, 0};
+		vector3 bound_min = {0, 0, 0};
+		vector3 bound_max = {0, 0, 0};
 		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a vector4).
 		int lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
 		bool painted = false;
@@ -570,10 +585,15 @@ namespace bb {
 
 	// The bits of entity::drawn.skeleton: a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and a mesh whose
 	// bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
-	constexpr uint8_t skeleton_mesh = 1, skeleton_rest = 2, skeleton_nodes = 4;
+	constexpr uint8_t skeleton_mesh = 1;
+	constexpr uint8_t skeleton_rest = 2;
+	constexpr uint8_t skeleton_nodes = 4;
 
 	// The values of entity::drawn.sprite_mode, which are those of SpriteViewMode minus 1.
-	constexpr uint8_t sprite_facing = 0, sprite_fixed = 1, sprite_free = 2, sprite_upright = 3;
+	constexpr uint8_t sprite_facing = 0;
+	constexpr uint8_t sprite_fixed = 1;
+	constexpr uint8_t sprite_free = 2;
+	constexpr uint8_t sprite_upright = 3;
 
 	// The value of entity::drawn.blend for a blend of SetEntityBlend. The others are those of EntityBlend minus 1.
 	constexpr uint8_t blend_is_custom = 3;
@@ -620,9 +640,12 @@ namespace bb {
 	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
 	// (a scene has one or two cameras, and thousands of other entities).
 	struct camera_data {
-		float cam_near = 1, cam_far = 1000, cam_zoom = 1;
+		float cam_near = 1;
+		float cam_far = 1000;
+		float cam_zoom = 1;
 		vector4 cam_color = {0, 0, 0, 1}; // CameraClsColor: red, green, blue and alpha between 0 and 1.
-		bool cam_clear_color = true, cam_clear_depth = true;
+		bool cam_clear_color = true;
+		bool cam_clear_depth = true;
 		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
 		int8_t cam_dither = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
 		int8_t cam_antialias = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
@@ -647,7 +670,8 @@ namespace bb {
 		int cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
 		uint8_t cam_stencil_value = 0;
 		int fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
-		float fog_near = 1, fog_far = 1000;
+		float fog_near = 1;
+		float fog_far = 1000;
 		vector3 fog_color = {0, 0, 0};
 	};
 
@@ -669,7 +693,9 @@ namespace bb {
 		uint32_t render = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
 		float shininess = 0;
 		float depth_fade = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
-		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
+		// Fades out between these distances to the camera, if far is not 0.
+		float fade_near = 0;
+		float fade_far = 0;
 
 		// What only one type of them has. Use terrain_of and the rest to ask an entity whose type is not known.
 		union {
@@ -789,7 +815,8 @@ namespace bb {
 		// Its name and the rest of the tree.
 		char* name = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
 		int last_child = 0;
-		int prev_sibling = 0, next_sibling = 0;
+		int prev_sibling = 0;
+		int next_sibling = 0;
 		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
 		// that have none, such as the skeleton of an animated model (see pick_count_add).
 		uint32_t pick_count = 0;
@@ -1212,12 +1239,17 @@ namespace bb {
 	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics/pose.cpp). */
 	struct md2_pose {
 		const void* data = nullptr; // The frames of the file, which the copies of the model share.
-		const float *positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.
-		uint32_t frames = 0, vertices = 0;
+		// For every frame, for every vertex: x, y, z.
+		const float* positions = nullptr;
+		const float* normals = nullptr;
+		uint32_t frames = 0;
+		uint32_t vertices = 0;
 		bool from = false; // The first pose is the one a change of animation started from (from_positions), not frame_a.
-		const float *from_positions = nullptr, *from_normals = nullptr;
+		const float* from_positions = nullptr;
+		const float* from_normals = nullptr;
 		uint32_t from_serial = 0;
-		uint32_t frame_a = 0, frame_b = 0;
+		uint32_t frame_a = 0;
+		uint32_t frame_b = 0;
 		float blend = 0;
 		uint32_t* pose_version = nullptr; // See track_pose.
 	};

@@ -97,7 +97,8 @@ namespace bb {
 		// skin are not its rest, which is the bind pose.
 		uint32_t slot = uint32_t(b.vertex.size());
 		vertex3d const & v = s.vertices[vertex];
-		vector3 position, normal;
+		vector3 position;
+		vector3 normal;
 		if (shape_blending::rest_from_skin(s)) {
 			position = s.skin->bind_position[vertex];
 			normal = s.skin->bind_normal[vertex];
@@ -167,7 +168,8 @@ namespace bb {
 			return; // Called by apply_pose right after it made posed_position, before it sets posed.
 		}
 		blend_shapes const & b = *s.blend->shapes;
-		std::vector<vector3> position, normal;
+		std::vector<vector3> position;
+		std::vector<vector3> normal;
 		std::vector<uint8_t> moved;
 		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
@@ -203,7 +205,8 @@ namespace bb {
 			return;
 		}
 		blend_shapes const & b = *s.blend->shapes;
-		std::vector<vector3> position, normal;
+		std::vector<vector3> position;
+		std::vector<vector3> normal;
 		std::vector<uint8_t> moved;
 		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {

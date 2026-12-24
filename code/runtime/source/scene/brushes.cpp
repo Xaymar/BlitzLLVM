@@ -49,7 +49,8 @@ namespace bb {
 
 	struct render_state_hash {
 		size_t operator()(render_state const & r) const {
-			uint32_t bias, slope;
+			uint32_t bias;
+			uint32_t slope;
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
 			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
@@ -178,7 +179,10 @@ namespace bb::scene {
 	}
 
 	int32_t argb_of_blend_color(uint32_t color) {
-		const uint32_t r = color & 255u, g = (color >> 8) & 255u, b = (color >> 16) & 255u, a = color >> 24;
+		const uint32_t r = color & 255u;
+		const uint32_t g = (color >> 8) & 255u;
+		const uint32_t b = (color >> 16) & 255u;
+		const uint32_t a = color >> 24;
 		return int32_t((a << 24) | (r << 16) | (g << 8) | b);
 	}
 

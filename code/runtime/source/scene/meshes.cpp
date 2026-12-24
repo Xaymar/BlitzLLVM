@@ -68,10 +68,15 @@ namespace bb::scene {
 	// Adds a triangle, flipping it if needed so that it is a front face (clockwise) when seen from the side its
 	// vertex normals point to.
 	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c) {
-		vertex3d const &va = s->vertices[a], &vb = s->vertices[b], &vc = s->vertices[c];
-		vector3 e1 = {vb.x - va.x, vb.y - va.y, vb.z - va.z}, e2 = {vc.x - va.x, vc.y - va.y, vc.z - va.z};
+		vertex3d const & va = s->vertices[a];
+		vertex3d const & vb = s->vertices[b];
+		vertex3d const & vc = s->vertices[c];
+		vector3 e1 = {vb.x - va.x, vb.y - va.y, vb.z - va.z};
+		vector3 e2 = {vc.x - va.x, vc.y - va.y, vc.z - va.z};
 		vector3 n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
-		vector3 na, nb, nc;
+		vector3 na;
+		vector3 nb;
+		vector3 nc;
 		va.get_normal(na.data());
 		vb.get_normal(nb.data());
 		vc.get_normal(nc.data());
@@ -129,7 +134,8 @@ namespace bb::scene {
 	// Made the way the original does: a pole vertex for every segment (so a pole has no seam), rings of lon + 1 vertices with the
 	// seam vertex repeated, and the same triangles. That is 2 * lon + (lat - 1) * (lon + 1) vertices and 2 * lon * (lat - 1) triangles.
 	static void make_sphere(surface* s, int segments) {
-		int lon = segments * 2, lat = segments;
+		int lon = segments * 2;
+		int lat = segments;
 		for (int i = 0; i < lon; i++) {
 			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(lon), 0);
 		}
@@ -137,7 +143,9 @@ namespace bb::scene {
 			float phi = pi * float(j) / float(lat);
 			for (int i = 0; i <= lon; i++) {
 				float theta = 2 * pi * float(i % lon) / float(lon);
-				float x = -sinf(phi) * sinf(theta), y = cosf(phi), z = sinf(phi) * cosf(theta);
+				float x = -sinf(phi) * sinf(theta);
+				float y = cosf(phi);
+				float z = sinf(phi) * cosf(theta);
 				add_vertex(s, x, y, z, x, y, z, float(i) / float(lon), float(j) / float(lat));
 			}
 		}
@@ -151,13 +159,17 @@ namespace bb::scene {
 		}
 		for (int j = 1; j < lat - 1; j++) {
 			for (int i = 0; i < lon; i++) {
-				uint32_t a = uint32_t(j) * ring + uint32_t(i) - 1, b = a + 1, c = b + ring, d = c - 1;
+				uint32_t a = uint32_t(j) * ring + uint32_t(i) - 1;
+				uint32_t b = a + 1;
+				uint32_t c = b + ring;
+				uint32_t d = c - 1;
 				add_triangle(s, a, b, c);
 				add_triangle(s, a, c, d);
 			}
 		}
 		for (int i = 0; i < lon; i++) {
-			uint32_t a = uint32_t(lat - 1) * ring + uint32_t(i) - 1, b = a + 1;
+			uint32_t a = uint32_t(lat - 1) * ring + uint32_t(i) - 1;
+			uint32_t b = a + 1;
 			add_triangle(s, a, b, b + ring - 1);
 		}
 	}
@@ -168,7 +180,8 @@ namespace bb::scene {
 		surface* s = surface_of(new_surface(mesh));
 		for (int i = 0; i <= segments; i++) {
 			float theta = 2 * pi * float(i % segments) / float(segments);
-			float x = -sinf(theta), z = cosf(theta);
+			float x = -sinf(theta);
+			float z = cosf(theta);
 			float u = float(i) / float(segments);
 			add_vertex(s, x, 1, z, x, 0, z, u, 0);
 			add_vertex(s, x, -1, z, x, 0, z, u, 1);
@@ -184,7 +197,8 @@ namespace bb::scene {
 		s = surface_of(new_surface(mesh));
 		for (int i = 0; i < segments; i++) {
 			float theta = 2 * pi * float(i) / float(segments);
-			float x = -sinf(theta), z = cosf(theta);
+			float x = -sinf(theta);
+			float z = cosf(theta);
 			add_vertex(s, x, 1, z, 0, 1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 			add_vertex(s, x, -1, z, 0, -1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
@@ -201,7 +215,8 @@ namespace bb::scene {
 		}
 		for (int i = 0; i <= segments; i++) {
 			float theta = 2 * pi * float(i % segments) / float(segments);
-			float x = -sinf(theta), z = cosf(theta);
+			float x = -sinf(theta);
+			float z = cosf(theta);
 			add_vertex(s, x, -1, z, x, 0, z, float(i) / float(segments), 1);
 		}
 		for (int i = 0; i < segments; i++) {
@@ -213,7 +228,8 @@ namespace bb::scene {
 		s = surface_of(new_surface(mesh));
 		for (int i = 0; i < segments; i++) {
 			float theta = 2 * pi * float(i) / float(segments);
-			float x = -sinf(theta), z = cosf(theta);
+			float x = -sinf(theta);
+			float z = cosf(theta);
 			add_vertex(s, x, -1, z, x, 0, z, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
 		for (int i = 2; i < segments; i++) {
@@ -331,7 +347,8 @@ namespace bb::scene {
 	// Like the original, which keeps the box of a mesh until it changes, this reads the boxes that mesh_bounds keeps for each surface
 	// instead of walking over every vertex: the smallest and largest coordinates are the same either way.
 	static float mesh_extent(entity* e, uint32_t axis) {
-		vector3 lo, hi;
+		vector3 lo;
+		vector3 hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data())) {
 			return 0;
 		}
@@ -359,8 +376,14 @@ namespace bb::scene::meshes {
 	// on Intel and on Arm, so a surface that fits in the cache took about three times as long.
 	static void vertex_bounds(const vertex3d* vertices, uint32_t count, float* lo, float* hi) {
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && (_M_IX86_FP >= 1))
-		__m128 lo0 = _mm_set1_ps(1e30f), hi0 = _mm_set1_ps(-1e30f);
-		__m128 lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
+		__m128 lo0 = _mm_set1_ps(1e30f);
+		__m128 hi0 = _mm_set1_ps(-1e30f);
+		__m128 lo1 = lo0;
+		__m128 hi1 = hi0;
+		__m128 lo2 = lo0;
+		__m128 hi2 = hi0;
+		__m128 lo3 = lo0;
+		__m128 hi3 = hi0;
 		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const __m128 c0 = _mm_loadu_ps(&vertices[v].x);
@@ -383,15 +406,22 @@ namespace bb::scene::meshes {
 		}
 		lo0 = _mm_min_ps(_mm_min_ps(lo0, lo1), _mm_min_ps(lo2, lo3));
 		hi0 = _mm_max_ps(_mm_max_ps(hi0, hi1), _mm_max_ps(hi2, hi3));
-		vector4 a, b;
+		vector4 a;
+		vector4 b;
 		_mm_storeu_ps(a.data(), lo0);
 		_mm_storeu_ps(b.data(), hi0);
 		memcpy(lo, a.data(), 3 * sizeof(float));
 		memcpy(hi, b.data(), 3 * sizeof(float));
 #elif defined(__ARM_NEON) || defined(_M_ARM64)
 		// The same with compare and select instead of min and max: vminq_f32 would make the box NaN.
-		float32x4_t lo0 = vdupq_n_f32(1e30f), hi0 = vdupq_n_f32(-1e30f);
-		float32x4_t lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
+		float32x4_t lo0 = vdupq_n_f32(1e30f);
+		float32x4_t hi0 = vdupq_n_f32(-1e30f);
+		float32x4_t lo1 = lo0;
+		float32x4_t hi1 = hi0;
+		float32x4_t lo2 = lo0;
+		float32x4_t hi2 = hi0;
+		float32x4_t lo3 = lo0;
+		float32x4_t hi3 = hi0;
 		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const float32x4_t c0 = vld1q_f32(&vertices[v].x);
@@ -415,7 +445,8 @@ namespace bb::scene::meshes {
 		// Neither box holds a NaN, so min and max are fine here.
 		lo0 = vminq_f32(vminq_f32(lo0, lo1), vminq_f32(lo2, lo3));
 		hi0 = vmaxq_f32(vmaxq_f32(hi0, hi1), vmaxq_f32(hi2, hi3));
-		vector4 a, b;
+		vector4 a;
+		vector4 b;
 		vst1q_f32(a.data(), lo0);
 		vst1q_f32(b.data(), hi0);
 		memcpy(lo, a.data(), 3 * sizeof(float));
@@ -424,7 +455,8 @@ namespace bb::scene::meshes {
 		// The box is kept in locals: written straight to lo and hi, which might point into the vertices as far as the compiler
 		// knows, it was stored and loaded again for every vertex.
 		vector3 l0 = {1e30f, 1e30f, 1e30f}, h0 = {-1e30f, -1e30f, -1e30f};
-		vector3 l1 = l0, h1 = h0;
+		vector3 l1 = l0;
+		vector3 h1 = h0;
 		uint32_t v = 0;
 		for (; v + 2 <= count; v += 2) {
 			const vertex3d& a = vertices[v];
@@ -477,7 +509,8 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
 		realize_pose(s);
 		// The box of a surface is kept until it changes, which is when surface_changed makes it invalid.
 		if (!s.bound_valid) {
-			vector3 slo, shi;
+			vector3 slo;
+			vector3 shi;
 			vertex_bounds(s.vertices.data, s.vertices.size, slo.data(), shi.data());
 			s.bound_min = slo;
 			s.bound_max = shi;
@@ -866,12 +899,16 @@ extern "C" {
 	BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform)) {
 		const int32_t mesh = handle;
 		realize_poses(*e);
-		vector3 lo, hi;
+		vector3 lo;
+		vector3 hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
-		vector3 scale, from, to;
-		vector3 target = {w, h, d}, origin = {x, y, z};
+		vector3 scale;
+		vector3 from;
+		vector3 to;
+		vector3 target = {w, h, d};
+		vector3 origin = {x, y, z};
 		for (uint32_t k = 0; k < 3; k++) {
 			float size = hi[k] - lo[k];
 			scale[k] = size > 0 ? target[k] / size : 1.0f;
