@@ -276,8 +276,8 @@ Rules, numbered on from the naming rules:
     names.
 15. **`.clang-format` is the formatting.** It is run over each area once, in a commit that changes nothing else and is
     listed in `.git-blame-ignore-revs`, and from then on the pre-commit hook checks the staged files and CI checks the
-    PR. The file needs clang-format 22 or newer; CI uses the one of the pinned llvm-mingw (23), in the test
-    `source-format` (`tools/check_format.py`). Not formatted: third_party, the code generator data in `*.inc` and the
+    PR. The file needs clang-format 23 or newer; CI uses 23 (the one of the pinned llvm-mingw on Windows, the one of
+    apt.llvm.org on Linux) in the test `source-format` (`tools/check_format.py`). Not formatted: third_party, the code generator data in `*.inc` and the
     shader-language headers `code/runtime/shaders/bb_*.h`.
 16. **Platform defines come from CMake**: `NOMINMAX`, `WIN32_LEAN_AND_MEAN` (and `UNICODE` if wanted) as
     `target_compile_definitions` on Windows, never in a source file. blitzcc passes the same defines when it compiles

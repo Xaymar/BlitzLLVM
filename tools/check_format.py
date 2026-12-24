@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """Checks that every C and C++ source of BlitzLLVM is formatted as .clang-format says (docs/Source-Cleanup.md, rule 15).
 
-.clang-format needs clang-format 22 or newer (older versions refuse its options). This script uses the clang-format that it is
-given, or else the newest of clang-format-23, clang-format-22 and clang-format on the PATH that is 22 or newer.
+.clang-format needs clang-format 23 or newer (older versions refuse its options, such as BreakBeforeReturnType). This script uses
+the clang-format that it is given, or else the first of clang-format-40 down to clang-format-23, then clang-format, on the PATH that
+is 23 or newer. CI uses 23: the one of llvm-mingw on Windows, the one of apt.llvm.org on Linux.
 
 Not checked: third_party, build folders, the code generator data in *.inc and the shader-language headers
 code/runtime/shaders/bb_*.h, which are not C or C++ for clang-format.
 
 Usage: check_format.py [--clang-format PATH] [repository root]  checks every source outside third_party
        check_format.py [--clang-format PATH] --files FILE...    checks the files given
-Prints each file that clang-format would change and returns 1 if there is one, 2 if there is no clang-format 22 or newer.
+Prints each file that clang-format would change and returns 1 if there is one, 77 (skipped, for ctest) if there is no clang-format
+23 or newer.
 """
 import concurrent.futures, os, re, shutil, subprocess, sys
 
 ENDINGS = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".m", ".mm")
 SKIP = {"third_party", "third-party", "dist", ".git", ".tools", "node_modules"}  # and build* at the root: build folders
-MINIMUM = 22
+MINIMUM = 23
 
 def skipped(relative):
     parts = relative.replace("\\", "/").split("/")
@@ -34,7 +36,7 @@ def version(program):
 def find_clang_format(given):
     if given:
         return given if version(given) >= MINIMUM else None
-    for name in ("clang-format-23", "clang-format-22", "clang-format"):
+    for name in ["clang-format-%d" % number for number in range(40, MINIMUM - 1, -1)] + ["clang-format"]:
         program = shutil.which(name)
         if program and version(program) >= MINIMUM:
             return program
@@ -59,8 +61,8 @@ def main(arguments):
         given, arguments = arguments[1], arguments[2:]
     program = find_clang_format(given)
     if not program:
-        print("check_format: needs clang-format %d or newer (llvm-mingw 20261020 has 23); none found." % MINIMUM)
-        return 2
+        print("check_format: needs clang-format %d or newer (llvm-mingw 20261020 has 23); none found, so nothing was checked." % MINIMUM)
+        return 77
     if arguments[:1] == ["--files"]:
         root = os.getcwd()
         files = [path for path in arguments[1:] if path.endswith(ENDINGS) and not skipped(path)]

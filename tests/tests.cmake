@@ -317,27 +317,10 @@ if(Python3_FOUND)
 	# No source outside third_party has an unnamed namespace (docs/Source-Cleanup.md); the pre-commit hook checks the staged files too.
 	add_test(NAME unnamed-namespaces COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_unnamed_namespaces.py" "${PROJECT_SOURCE_DIR}/../..")
 	# Every source outside third_party is formatted as .clang-format says (docs/Source-Cleanup.md, rule 15); the pre-commit hook checks the
-	# staged files too. .clang-format needs clang-format 22 or newer: llvm-mingw's (23) builds Windows, so CI checks it there; elsewhere the
-	# test is only there when such a clang-format is found, next to the compiler or on the PATH.
-	get_filename_component(_COMPILER_DIRECTORY "${CMAKE_CXX_COMPILER}" DIRECTORY)
-	foreach(_NAME IN ITEMS clang-format-23 clang-format-22 clang-format)
-		find_program(_CLANG_FORMAT_${_NAME} NAMES ${_NAME} HINTS "${_COMPILER_DIRECTORY}")
-		if(_CLANG_FORMAT_${_NAME})
-			execute_process(COMMAND "${_CLANG_FORMAT_${_NAME}}" --version OUTPUT_VARIABLE _CLANG_FORMAT_VERSION ERROR_QUIET)
-			if(_CLANG_FORMAT_VERSION MATCHES "version ([0-9]+)" AND CMAKE_MATCH_1 GREATER_EQUAL 22)
-				set(BLITZ_CLANG_FORMAT "${_CLANG_FORMAT_${_NAME}}")
-				break()
-			endif()
-		endif()
-	endforeach()
-	if(BLITZ_CLANG_FORMAT)
-		add_test(
-			NAME source-format
-			COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_format.py" --clang-format "${BLITZ_CLANG_FORMAT}" "${PROJECT_SOURCE_DIR}/../.."
-		)
-	else()
-		message(STATUS "No clang-format 22 or newer found: the test source-format is left out.")
-	endif()
+	# staged files too. It needs clang-format 23 or newer on the PATH when the test runs, and is skipped without one: CI has llvm-mingw's
+	# on Windows and installs apt.llvm.org's on Linux.
+	add_test(NAME source-format COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_format.py" "${PROJECT_SOURCE_DIR}/../..")
+	set_tests_properties(source-format PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 # ProfileFPS only reports in programs that were compiled with --profile (or -d, which implies it); without them the commands do nothing.
