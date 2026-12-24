@@ -32,19 +32,19 @@ extern "C" {
 // Bumped when the interface changes, or what the library makes of the same source: it is part of the key of the shader cache.
 #define BS_VERSION 1
 
-typedef enum bs_stage {
-	BS_STAGE_VERTEX   = 0,
-	BS_STAGE_FRAGMENT = 1,
-	BS_STAGE_COMPUTE  = 2,
-} bs_stage;
+	typedef enum bs_stage {
+		BS_STAGE_VERTEX = 0,
+		BS_STAGE_FRAGMENT = 1,
+		BS_STAGE_COMPUTE = 2,
+	} bs_stage;
 
-// What the SPIR-V is for. Vulkan: SPIR-V for vkCreateShaderModule. OpenGL: the source is checked by the rules of OpenGL GLSL (what the
-// OpenGL backend hands to the driver), and the SPIR-V that comes out is only good for comparing. Blocks and textures without a
-// binding get one, as with BS_FLAG_AUTO_MAP.
-typedef enum bs_client {
-	BS_CLIENT_VULKAN = 0,
-	BS_CLIENT_OPENGL = 1,
-} bs_client;
+	// What the SPIR-V is for. Vulkan: SPIR-V for vkCreateShaderModule. OpenGL: the source is checked by the rules of OpenGL GLSL (what the
+	// OpenGL backend hands to the driver), and the SPIR-V that comes out is only good for comparing. Blocks and textures without a
+	// binding get one, as with BS_FLAG_AUTO_MAP.
+	typedef enum bs_client {
+		BS_CLIENT_VULKAN = 0,
+		BS_CLIENT_OPENGL = 1,
+	} bs_client;
 
 // Gives every block and texture without a binding one, and every input and output without a location one, in the order they are
 // declared. For checking source written for OpenGL (which leaves them out) as Vulkan.
@@ -52,41 +52,41 @@ typedef enum bs_client {
 // Keeps the names and lines of the source in the SPIR-V (OpName, OpLine), for debuggers such as RenderDoc.
 #define BS_FLAG_DEBUG_INFO 2u
 
-typedef struct bs_options {
-	uint32_t    size;           // sizeof(bs_options), so that a later version of the library can tell which fields the caller knows.
-	bs_stage    stage;
-	bs_client   client;
-	uint32_t    spirv_version;  // The SPIR-V version as it is written in the header (0x00010000 for 1.0, 0x00010300 for 1.3), 0 for 1.0.
-	uint32_t    flags;          // BS_FLAG_*.
-	const char* name;           // The name of the shader in messages, may be null.
-	// Defines, as if each were a "#define NAME VALUE" line before the source: "NAME" or "NAME=VALUE".
-	const char* const* defines;
-	uint32_t           define_count;
-} bs_options;
+	typedef struct bs_options {
+		uint32_t size; // sizeof(bs_options), so that a later version of the library can tell which fields the caller knows.
+		bs_stage stage;
+		bs_client client;
+		uint32_t spirv_version; // The SPIR-V version as it is written in the header (0x00010000 for 1.0, 0x00010300 for 1.3), 0 for 1.0.
+		uint32_t flags; // BS_FLAG_*.
+		const char* name; // The name of the shader in messages, may be null.
+		// Defines, as if each were a "#define NAME VALUE" line before the source: "NAME" or "NAME=VALUE".
+		const char* const * defines;
+		uint32_t define_count;
+	} bs_options;
 
-typedef struct bs_output bs_output;
+	typedef struct bs_output bs_output;
 
-// The BS_VERSION that the library was built with.
-BS_API uint32_t bs_version(void);
+	// The BS_VERSION that the library was built with.
+	BS_API uint32_t bs_version(void);
 
-// The version of glslang inside, such as "16.6.0". Part of the key of a cache of compiled shaders, since another version may make
-// other words from the same source.
-BS_API const char* bs_compiler_version(void);
+	// The version of glslang inside, such as "16.6.0". Part of the key of a cache of compiled shaders, since another version may make
+	// other words from the same source.
+	BS_API const char* bs_compiler_version(void);
 
-// Compiles the sources, which are joined in order (the first one has the #version line). lengths may be null when the sources end with
-// NUL, and a length of -1 also means up to the NUL. Never null: check bs_output_ok, and bs_output_log says what was wrong.
-BS_API bs_output* bs_compile(const bs_options* options, const char* const* sources, const int* lengths, uint32_t count);
+	// Compiles the sources, which are joined in order (the first one has the #version line). lengths may be null when the sources end with
+	// NUL, and a length of -1 also means up to the NUL. Never null: check bs_output_ok, and bs_output_log says what was wrong.
+	BS_API bs_output* bs_compile(const bs_options* options, const char* const * sources, const int* lengths, uint32_t count);
 
-// Whether the shader compiled.
-BS_API int bs_output_ok(const bs_output* output);
+	// Whether the shader compiled.
+	BS_API int bs_output_ok(const bs_output* output);
 
-// The SPIR-V words, and their number in *count. Null with a count of 0 if the shader did not compile.
-BS_API const uint32_t* bs_output_words(const bs_output* output, size_t* count);
+	// The SPIR-V words, and their number in *count. Null with a count of 0 if the shader did not compile.
+	BS_API const uint32_t* bs_output_words(const bs_output* output, size_t* count);
 
-// The messages of the compiler: errors with the line they are on, and warnings. An empty string if there are none.
-BS_API const char* bs_output_log(const bs_output* output);
+	// The messages of the compiler: errors with the line they are on, and warnings. An empty string if there are none.
+	BS_API const char* bs_output_log(const bs_output* output);
 
-BS_API void bs_output_free(bs_output* output);
+	BS_API void bs_output_free(bs_output* output);
 
 #ifdef __cplusplus
 }

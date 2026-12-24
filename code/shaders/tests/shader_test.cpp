@@ -10,11 +10,11 @@
 //   shader_test <scratch folder> --bench   times of every shader the runtime has, through glslang and (Windows) D3DCompile, compiled and
 //                                          found in the cache
 #include "shaders/cache.hpp"
-#include "shaders/spirv.hpp"
 #include "shaders/sources.hpp"
+#include "shaders/spirv.hpp"
 #if defined(_WIN32)
-#include "shaders/d3dcompile.hpp"
-#include <windows.h>
+	#include <windows.h>
+	#include "shaders/d3dcompile.hpp"
 #endif
 
 #include <atomic>
@@ -22,48 +22,48 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
 
 // shaders/sources.cpp stops with this where a shader file is missing (graphics.cpp in the runtime).
 namespace bb::gfx {
-	[[noreturn]] void fail(const char* what)
-	{
+	[[noreturn]]
+	void fail(const char* what) {
 		std::printf("FAIL: %s\n", what);
 		std::exit(1);
 	}
 } // namespace bb::gfx
 
 // core/environment.c asks whether the program is a debug build; this is none.
-extern "C" int32_t bb_is_debug(void)
-{
+extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
 namespace bb::gfx::shader_test {
 	static int failures = 0;
 
-#define CHECK(condition, ...)                                                       \
-	do {                                                                            \
-		if (!(condition)) {                                                         \
-			std::printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #condition);        \
-			std::printf(__VA_ARGS__);                                               \
-			std::printf("\n");                                                      \
-			failures++;                                                             \
-		}                                                                           \
+#define CHECK(condition, ...) \
+	do { \
+		if (!(condition)) { \
+			std::printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #condition); \
+			std::printf(__VA_ARGS__); \
+			std::printf("\n"); \
+			failures++; \
+		} \
 	} while (0)
 
 	// Every shader of code/runtime/shaders in every variant that the runtime makes (create_shader_source in code/runtime/source): the file,
 	// the stage and the defines. A new variant or a new shader goes here too.
 	struct variant {
 		const char* file;
-		char        stage;
+		char stage;
 		const char* defines;
 		const char* user = nullptr; // The code of a custom shader (LoadShader) for the 3D shaders, which shader_text::build puts in.
 	};
+
 	// A custom shader with both functions, so that the hooks of the 3D shaders are compiled with code in them in every variant.
 	static const char* const example_user = R"bbs(
 // Every type of parameter, so that each backend compiles the functions of bb_param.
@@ -110,79 +110,78 @@ float4 bb_user_fragment(BB_FragmentData f)
 }
 )bbs";
 	static const variant variants[] = {
-		{ "draw2d.bbs", 'v', nullptr },
-		{ "draw2d.bbs", 'f', nullptr },
-		{ "fullscreen.bbs", 'v', nullptr },
-		{ "hdr.bbs", 'f', nullptr },
-		{ "gamma.bbs", 'f', nullptr },
-		{ "gamma.bbs", 'f', "#define BB_PALETTE 1\n" },
-		{ "oit_composite.bbs", 'f', "#define BB_MODE 0\n" },
-		{ "oit_composite.bbs", 'f', "#define BB_MODE 1\n" },
-		{ "oit_composite.bbs", 'f', "#define BB_MODE 2\n" },
-		{ "oit_composite.bbs", 'f', "#define BB_MODE 3\n" },
-		{ "oit_resolve.bbs", 'f', "#define BB_SLOTS 4\n" },
-		{ "oit_resolve.bbs", 'f', "#define BB_SLOTS 8\n" },
-		{ "oit_layer.bbs", 'f', "#define BB_BINDING 5\n" },
-		{ "oit_layer.bbs", 'f', "#define BB_BINDING 0\n" },
-		{ "clear.bbs", 'f', nullptr },
-		{ "smaa.bbs", 'v', "#define BB_PASS 0\n" },
-		{ "smaa.bbs", 'f', "#define BB_PASS 0\n" },
-		{ "smaa.bbs", 'v', "#define BB_PASS 1\n" },
-		{ "smaa.bbs", 'f', "#define BB_PASS 1\n" },
-		{ "smaa.bbs", 'v', "#define BB_PASS 2\n" },
-		{ "smaa.bbs", 'f', "#define BB_PASS 2\n" },
-		{ "smaa.bbs", 'v', "#define BB_PASS 3\n" },
-		{ "smaa.bbs", 'f', "#define BB_PASS 3\n" },
-		{ "pose.bbs", 'c', "#define BB_SKIN 1\n" },
-		{ "pose.bbs", 'c', "#define BB_MD2 1\n" },
-		{ "sort.bbs", 'c', "#define BB_PREPARE 1\n" },
-		{ "sort.bbs", 'c', "#define BB_STAMP 1\n" },
-		{ "sort.bbs", 'c', "#define BB_HISTOGRAM 1\n" },
-		{ "sort.bbs", 'c', "#define BB_SCAN 1\n" },
-		{ "sort.bbs", 'c', "#define BB_SCATTER 1\n" },
-		{ "sort.bbs", 'c', "#define BB_EMIT 1\n" },
-		{ "vertex_3d.bbs", 'v', nullptr },
-		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n" },
-		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_VIEW_VIEWPORTS 1\n" },
-		{ "vertex_3d.bbs", 'v', "#define BB_WIDE_LINES 1\n" },
-		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_VIEW_VIEWPORTS 1\n#define BB_WIDE_LINES 1\n" },
-		{ "fragment_3d.bbs", 'f', nullptr },
-		{ "fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 1\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 2\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 3\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n" },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 5\n" },
-		{ "vertex_3d.bbs", 'v', nullptr, example_user },
-		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n", example_user },
-		{ "vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_WIDE_LINES 1\n", example_user },
-		{ "fragment_3d.bbs", 'f', nullptr, example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 1\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 2\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 3\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n", example_user },
-		{ "fragment_3d.bbs", 'f', "#define BB_OIT 5\n", example_user },
+		{"draw2d.bbs", 'v', nullptr},
+        {"draw2d.bbs", 'f', nullptr},
+        {"fullscreen.bbs", 'v', nullptr},
+        {"hdr.bbs", 'f', nullptr},
+        {"gamma.bbs", 'f', nullptr},
+        {"gamma.bbs", 'f', "#define BB_PALETTE 1\n"},
+        {"oit_composite.bbs", 'f', "#define BB_MODE 0\n"},
+        {"oit_composite.bbs", 'f', "#define BB_MODE 1\n"},
+        {"oit_composite.bbs", 'f', "#define BB_MODE 2\n"},
+        {"oit_composite.bbs", 'f', "#define BB_MODE 3\n"},
+        {"oit_resolve.bbs", 'f', "#define BB_SLOTS 4\n"},
+        {"oit_resolve.bbs", 'f', "#define BB_SLOTS 8\n"},
+        {"oit_layer.bbs", 'f', "#define BB_BINDING 5\n"},
+        {"oit_layer.bbs", 'f', "#define BB_BINDING 0\n"},
+        {"clear.bbs", 'f', nullptr},
+        {"smaa.bbs", 'v', "#define BB_PASS 0\n"},
+        {"smaa.bbs", 'f', "#define BB_PASS 0\n"},
+        {"smaa.bbs", 'v', "#define BB_PASS 1\n"},
+        {"smaa.bbs", 'f', "#define BB_PASS 1\n"},
+        {"smaa.bbs", 'v', "#define BB_PASS 2\n"},
+        {"smaa.bbs", 'f', "#define BB_PASS 2\n"},
+        {"smaa.bbs", 'v', "#define BB_PASS 3\n"},
+        {"smaa.bbs", 'f', "#define BB_PASS 3\n"},
+        {"pose.bbs", 'c', "#define BB_SKIN 1\n"},
+        {"pose.bbs", 'c', "#define BB_MD2 1\n"},
+        {"sort.bbs", 'c', "#define BB_PREPARE 1\n"},
+        {"sort.bbs", 'c', "#define BB_STAMP 1\n"},
+        {"sort.bbs", 'c', "#define BB_HISTOGRAM 1\n"},
+        {"sort.bbs", 'c', "#define BB_SCAN 1\n"},
+        {"sort.bbs", 'c', "#define BB_SCATTER 1\n"},
+        {"sort.bbs", 'c', "#define BB_EMIT 1\n"},
+        {"vertex_3d.bbs", 'v', nullptr},
+        {"vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n"},
+        {"vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_VIEW_VIEWPORTS 1\n"},
+        {"vertex_3d.bbs", 'v', "#define BB_WIDE_LINES 1\n"},
+        {"vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_VIEW_VIEWPORTS 1\n#define BB_WIDE_LINES 1\n"},
+        {"fragment_3d.bbs", 'f', nullptr},
+        {"fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 1\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 2\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 3\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n"},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 5\n"},
+        {"vertex_3d.bbs", 'v', nullptr, example_user},
+        {"vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n", example_user},
+        {"vertex_3d.bbs", 'v', "#define BB_CLIP_PLANES 6\n#define BB_WIDE_LINES 1\n", example_user},
+        {"fragment_3d.bbs", 'f', nullptr, example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 1\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 2\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 3\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n", example_user},
+        {"fragment_3d.bbs", 'f', "#define BB_OIT 5\n", example_user},
 	};
 
 	// A constant of a pipeline that a shader declares (BB_CONSTANT(type, name, id, default) or BB_SWITCH(name, id, default) at the start of a
 	// line), which the OpenGL and Direct3D 11 backends give a value with defines.
 	struct constant {
-		bool        is_switch;
-		int         id;
+		bool is_switch;
+		int id;
 		std::string value; // The default.
 	};
 
-	static std::vector<constant> constants_of(const char* file)
-	{
+	static std::vector<constant> constants_of(const char* file) {
 		std::vector<constant> found;
-		std::string           text = bb::shader_text::file(file);
-		for (const char* word : { "BB_CONSTANT(", "BB_SWITCH(" }) {
+		std::string text = bb::shader_text::file(file);
+		for (const char* word : {"BB_CONSTANT(", "BB_SWITCH("}) {
 			for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
 				size_t line = text.rfind('\n', at);
-				line        = (line == std::string::npos) ? 0 : line + 1;
+				line = (line == std::string::npos) ? 0 : line + 1;
 				if (text.find_first_not_of(" \t", line) != at) {
 					continue;
 				}
@@ -197,19 +196,18 @@ float4 bb_user_fragment(BB_FragmentData f)
 				}
 				bool is_switch = (word[3] == 'S');
 				if (fields.size() == (is_switch ? 3u : 4u)) {
-					found.push_back({ is_switch, std::atoi(fields[fields.size() - 2].c_str()), fields.back() });
+					found.push_back({is_switch, std::atoi(fields[fields.size() - 2].c_str()), fields.back()});
 				}
 			}
 		}
 		return found;
 	}
 
-	static std::string label_of(variant const& v)
-	{
+	static std::string label_of(variant const & v) {
 		// "fragment_3d.bbs f BB_OIT 4, BB_SLOTS 8" for "#define BB_OIT 4\n#define BB_SLOTS 8\n".
-		std::string label   = std::string(v.file) + " " + v.stage;
+		std::string label = std::string(v.file) + " " + v.stage;
 		std::string defines = v.defines ? v.defines : "";
-		const char* comma   = " ";
+		const char* comma = " ";
 		for (size_t at = defines.find("#define "); at != std::string::npos; at = defines.find("#define ", at + 1)) {
 			size_t end = defines.find('\n', at);
 			label += comma + defines.substr(at + 8, (end == std::string::npos ? defines.size() : end) - at - 8);
@@ -223,21 +221,20 @@ float4 bb_user_fragment(BB_FragmentData f)
 
 	// The text that a backend compiles for a variant, with what the backend adds for the constants: on OpenGL a define of each value after
 	// the version line (their defaults here), on Direct3D 11 a define of each switch (all on, or all off).
-	static std::string text_of(variant const& v, bb::shader_text::target to, bool switches_on = false)
-	{
+	static std::string text_of(variant const & v, bb::shader_text::target to, bool switches_on = false) {
 		std::string defines = v.defines ? v.defines : "";
 		if (to == bb::shader_text::target::d3d11) {
-			for (constant const& c : constants_of(v.file)) {
+			for (constant const & c : constants_of(v.file)) {
 				if (c.is_switch) {
 					defines += "#define BB_SWITCH_" + std::to_string(c.id) + (switches_on ? " true\n" : " false\n");
 				}
 			}
 		}
-		bb::shader_text::user_code user = { v.user, "example.bbs", "#define EXAMPLE_SCALE 0.5\n" };
+		bb::shader_text::user_code user = {v.user, "example.bbs", "#define EXAMPLE_SCALE 0.5\n"};
 		std::string text = bb::shader_text::build(to, v.stage, v.file, defines.c_str(), v.user ? &user : nullptr);
 		if (to == bb::shader_text::target::opengl) {
 			std::string values;
-			for (constant const& c : constants_of(v.file)) {
+			for (constant const & c : constants_of(v.file)) {
 				values += "#define SPIRV_CROSS_CONSTANT_ID_" + std::to_string(c.id) + " " + c.value + "\n";
 			}
 			text.insert(text.find('\n') + 1, values);
@@ -250,8 +247,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 		return text;
 	}
 
-	static bs_stage stage_of(char stage)
-	{
+	static bs_stage stage_of(char stage) {
 		return (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'c') ? BS_STAGE_COMPUTE : BS_STAGE_FRAGMENT);
 	}
 
@@ -288,19 +284,17 @@ void main()
 )";
 	static const char* broken_source = "#version 450\nvoid main()\n{\n\tundefined_name = 1.0;\n}\n";
 
-	static bb::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false)
-	{
+	static bb::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false) {
 		bb::spirv::request what;
-		what.stage     = stage;
-		what.name      = "test";
-		what.defines   = std::move(defines);
-		what.sources   = { source };
+		what.stage = stage;
+		what.name = "test";
+		what.defines = std::move(defines);
+		what.sources = {source};
 		what.use_cache = cache;
 		return bb::spirv::compile(what);
 	}
 
-	static void check_library()
-	{
+	static void check_library() {
 		CHECK(bs_version() == BS_VERSION, "the library is version %u, the header %u", bs_version(), unsigned(BS_VERSION));
 
 		auto vs = compile(BS_STAGE_VERTEX, vertex_source);
@@ -309,11 +303,11 @@ void main()
 		CHECK(!vs.words.empty() && (vs.words[1] == 0x00010000u), "SPIR-V version %08x instead of 1.0", vs.words.empty() ? 0u : vs.words[1]);
 		auto fs = compile(BS_STAGE_FRAGMENT, fragment_source);
 		CHECK(fs.ok, "%s", fs.log.c_str());
-		auto cs = compile(BS_STAGE_COMPUTE, compute_source, { "SCALE=2.0" });
+		auto cs = compile(BS_STAGE_COMPUTE, compute_source, {"SCALE=2.0"});
 		CHECK(cs.ok, "%s", cs.log.c_str());
 
 		// A define picks the other branch, which compiles to other words.
-		auto red = compile(BS_STAGE_VERTEX, vertex_source, { "BB_TEST_RED" });
+		auto red = compile(BS_STAGE_VERTEX, vertex_source, {"BB_TEST_RED"});
 		CHECK(red.ok, "%s", red.log.c_str());
 		CHECK(red.words != vs.words, "the define changed nothing");
 		// Without SCALE the compute shader does not compile.
@@ -328,23 +322,23 @@ void main()
 
 		// SPIR-V 1.3 for Vulkan 1.3.
 		bb::spirv::request newer;
-		newer.stage         = BS_STAGE_FRAGMENT;
-		newer.sources       = { fragment_source };
+		newer.stage = BS_STAGE_FRAGMENT;
+		newer.sources = {fragment_source};
 		newer.spirv_version = 0x00010300;
-		newer.use_cache     = false;
-		auto v13            = bb::spirv::compile(newer);
+		newer.use_cache = false;
+		auto v13 = bb::spirv::compile(newer);
 		CHECK(v13.ok && (v13.words[1] == 0x00010300u), "SPIR-V 1.3 was not made: %s", v13.log.c_str());
 
 		// Sources are joined in order: a prelude with a function, then the shader that calls it.
 		bb::spirv::request joined;
-		joined.stage     = BS_STAGE_FRAGMENT;
-		joined.sources   = { "#version 450\nvec4 bb_tint(vec4 c) { return c * 0.5; }\n", "layout(location = 0) out vec4 target;\nvoid main() { target = bb_tint(vec4(1.0)); }\n" };
+		joined.stage = BS_STAGE_FRAGMENT;
+		joined.sources = {"#version 450\nvec4 bb_tint(vec4 c) { return c * 0.5; }\n", "layout(location = 0) out vec4 target;\nvoid main() { target = bb_tint(vec4(1.0)); }\n"};
 		joined.use_cache = false;
-		auto both        = bb::spirv::compile(joined);
+		auto both = bb::spirv::compile(joined);
 		CHECK(both.ok, "%s", both.log.c_str());
 
 		// Many threads at once.
-		std::atomic<int>         good{ 0 };
+		std::atomic<int> good{0};
 		std::vector<std::thread> threads;
 		for (int i = 0; i < 8; i++) {
 			threads.emplace_back([&, i] {
@@ -362,34 +356,32 @@ void main()
 
 	// Every variant compiles for Vulkan and for OpenGL with glslang, and for Vulkan also as a device with subgroups gets it (BB_SUBGROUPS,
 	// SPIR-V 1.3, see compile_shader_source in rhi/vulkan/vulkan_device.cpp).
-	static void check_runtime_sources()
-	{
-		for (variant const& v : variants) {
+	static void check_runtime_sources() {
+		for (variant const & v : variants) {
 			std::string label = label_of(v);
 			for (int pass = 0; pass < 3; pass++) {
-				bs_client client    = (pass == 1) ? BS_CLIENT_OPENGL : BS_CLIENT_VULKAN;
-				bool      subgroups = (pass == 2);
-				variant   with      = v;
+				bs_client client = (pass == 1) ? BS_CLIENT_OPENGL : BS_CLIENT_VULKAN;
+				bool subgroups = (pass == 2);
+				variant with = v;
 				std::string defines = std::string(subgroups ? "#define BB_SUBGROUPS 1\n" : "") + (v.defines ? v.defines : "");
-				with.defines        = defines.empty() ? nullptr : defines.c_str();
+				with.defines = defines.empty() ? nullptr : defines.c_str();
 				bb::spirv::request what;
-				what.stage         = stage_of(v.stage);
-				what.client        = client;
-				what.name          = v.file;
+				what.stage = stage_of(v.stage);
+				what.client = client;
+				what.name = v.file;
 				what.spirv_version = subgroups ? 0x00010300 : 0x00010000;
-				what.sources       = { text_of(with, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl) };
-				what.use_cache     = false;
-				auto r             = bb::spirv::compile(what);
+				what.sources = {text_of(with, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl)};
+				what.use_cache = false;
+				auto r = bb::spirv::compile(what);
 				CHECK(r.ok, "%s (%s): %s", label.c_str(), (client == BS_CLIENT_OPENGL) ? "OpenGL" : (subgroups ? "Vulkan with subgroups" : "Vulkan"), r.log.c_str());
 			}
 		}
 	}
 
-	static std::filesystem::path only_entry(std::filesystem::path const& dir)
-	{
+	static std::filesystem::path only_entry(std::filesystem::path const & dir) {
 		std::filesystem::path found;
-		int                   count = 0;
-		for (auto const& entry : std::filesystem::directory_iterator(dir)) {
+		int count = 0;
+		for (auto const & entry : std::filesystem::directory_iterator(dir)) {
 			if (entry.path().extension() == ".bin") {
 				found = entry.path();
 				count++;
@@ -398,8 +390,7 @@ void main()
 		return (count == 1) ? found : std::filesystem::path();
 	}
 
-	static void check_cache(std::filesystem::path const& scratch)
-	{
+	static void check_cache(std::filesystem::path const & scratch) {
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
 		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
@@ -435,7 +426,7 @@ void main()
 		auto second = compile(BS_STAGE_FRAGMENT, fragment_source, {}, true);
 		CHECK(second.ok && second.from_cache, "the second compile was not found in the cache");
 		CHECK(second.words == first.words, "the cache gave other words");
-		auto other = compile(BS_STAGE_FRAGMENT, fragment_source, { "BB_SOMETHING" }, true);
+		auto other = compile(BS_STAGE_FRAGMENT, fragment_source, {"BB_SOMETHING"}, true);
 		CHECK(other.ok && !other.from_cache, "a define did not change the key");
 		std::filesystem::remove_all(dir);
 
@@ -460,23 +451,22 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 }
 )";
 
-	static void check_d3dcompile(std::filesystem::path const& scratch)
-	{
+	static void check_d3dcompile(std::filesystem::path const & scratch) {
 		std::string error;
 		CHECK(bb::d3dcompile::available(&error), "%s", error.c_str());
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
 		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
 		bb::d3dcompile::request what;
-		what.name    = "test";
+		what.name = "test";
 		what.profile = "ps_5_0";
-		what.source  = hlsl_source;
-		auto first   = bb::d3dcompile::compile(what);
+		what.source = hlsl_source;
+		auto first = bb::d3dcompile::compile(what);
 		CHECK(first.ok && !first.from_cache && (first.bytecode.size() > 4) && !std::memcmp(first.bytecode.data(), "DXBC", 4), "%s", first.log.c_str());
 		auto second = bb::d3dcompile::compile(what);
 		CHECK(second.ok && second.from_cache && (second.bytecode == first.bytecode), "the second compile was not found in the cache");
-		what.defines = { "BB_TEST_RED" };
-		auto red     = bb::d3dcompile::compile(what);
+		what.defines = {"BB_TEST_RED"};
+		auto red = bb::d3dcompile::compile(what);
 		CHECK(red.ok && !red.from_cache && (red.bytecode != first.bytecode), "a define changed nothing: %s", red.log.c_str());
 		what.source = "float4 main() : SV_Target { return undefined_name; }";
 		auto broken = bb::d3dcompile::compile(what);
@@ -485,14 +475,12 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		bb::shader_cache::set_folder("");
 	}
 
-	static const char* profile_of(char stage)
-	{
+	static const char* profile_of(char stage) {
 		return (stage == 'v') ? "vs_5_0" : ((stage == 'c') ? "cs_5_0" : "ps_5_0");
 	}
 
-	static bool has_switches(variant const& v)
-	{
-		for (constant const& c : constants_of(v.file)) {
+	static bool has_switches(variant const & v) {
+		for (constant const & c : constants_of(v.file)) {
 			if (c.is_switch) {
 				return true;
 			}
@@ -501,32 +489,29 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	}
 
 	// Every variant compiles with D3DCompile, a shader with switches with all of them off and all of them on.
-	static void check_runtime_sources_d3d11()
-	{
-		for (variant const& v : variants) {
+	static void check_runtime_sources_d3d11() {
+		for (variant const & v : variants) {
 			std::string label = label_of(v);
 			for (int on = 0; on < (has_switches(v) ? 2 : 1); on++) {
 				bb::d3dcompile::request what;
-				what.name      = v.file;
-				what.profile   = profile_of(v.stage);
-				what.source    = text_of(v, bb::shader_text::target::d3d11, on != 0);
+				what.name = v.file;
+				what.profile = profile_of(v.stage);
+				what.source = text_of(v, bb::shader_text::target::d3d11, on != 0);
 				what.use_cache = false;
-				auto r         = bb::d3dcompile::compile(what);
+				auto r = bb::d3dcompile::compile(what);
 				CHECK(r.ok, "%s (Direct3D 11%s): %s", label.c_str(), on ? ", switches on" : "", r.log.c_str());
 			}
 		}
 	}
 #endif
 
-	static double milliseconds_since(std::chrono::steady_clock::time_point start)
-	{
+	static double milliseconds_since(std::chrono::steady_clock::time_point start) {
 		return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 	}
 
 	// Times, printed as a table: what the first compile of a process costs (glslang builds its tables then), every variant of the runtime
 	// for each backend, and the same again from the cache.
-	static int bench(std::filesystem::path const& scratch)
-	{
+	static int bench(std::filesystem::path const & scratch) {
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
 		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
@@ -534,35 +519,35 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		auto start = std::chrono::steady_clock::now();
 		{
 			bb::spirv::request what;
-			what.stage     = BS_STAGE_VERTEX;
-			what.sources   = { "#version 450\nvoid main() { gl_Position = vec4(0.0); }\n" };
+			what.stage = BS_STAGE_VERTEX;
+			what.sources = {"#version 450\nvoid main() { gl_Position = vec4(0.0); }\n"};
 			what.use_cache = false;
 			bb::spirv::compile(what);
 		}
 		std::printf("  first compile (tables)      %8.2f ms\n", milliseconds_since(start));
 		// Each line: the backend, compiled or found in the cache, the total, and the slowest variant.
-		auto line = [](const char* backend, int pass, double total, std::string const& largest_name, double largest, int cached, int failed) {
+		auto line = [](const char* backend, int pass, double total, std::string const & largest_name, double largest, int cached, int failed) {
 			std::printf("  %-7s %s %8.2f ms (largest %s %.2f ms, %d from the cache, %d failed)\n", backend, pass ? "cache hit:" : "compile:  ", total, largest_name.c_str(), largest, cached, failed);
 		};
-		for (bs_client client : { BS_CLIENT_VULKAN, BS_CLIENT_OPENGL }) {
+		for (bs_client client : {BS_CLIENT_VULKAN, BS_CLIENT_OPENGL}) {
 			for (int pass = 0; pass < 2; pass++) {
-				double      total = 0, largest = 0;
+				double total = 0, largest = 0;
 				std::string largest_name;
-				int         cached = 0, failed = 0;
-				for (variant const& v : variants) {
+				int cached = 0, failed = 0;
+				for (variant const & v : variants) {
 					bb::spirv::request what;
-					what.stage   = stage_of(v.stage);
-					what.client  = client;
-					what.name    = v.file;
-					what.sources = { text_of(v, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl) };
-					auto begin   = std::chrono::steady_clock::now();
-					auto r       = bb::spirv::compile(what);
-					double ms    = milliseconds_since(begin);
+					what.stage = stage_of(v.stage);
+					what.client = client;
+					what.name = v.file;
+					what.sources = {text_of(v, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl)};
+					auto begin = std::chrono::steady_clock::now();
+					auto r = bb::spirv::compile(what);
+					double ms = milliseconds_since(begin);
 					total += ms;
 					cached += r.from_cache ? 1 : 0;
 					failed += r.ok ? 0 : 1;
 					if (ms > largest) {
-						largest      = ms;
+						largest = ms;
 						largest_name = label_of(v);
 					}
 				}
@@ -572,7 +557,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 #if defined(_WIN32)
 		std::printf("D3DCompile (System32 d3dcompiler_47.dll), the same variants with their switches off:\n");
 		std::string error;
-		start       = std::chrono::steady_clock::now();
+		start = std::chrono::steady_clock::now();
 		bool loaded = bb::d3dcompile::available(&error);
 		std::printf("  load the DLL                %8.2f ms\n", milliseconds_since(start));
 		if (!loaded) {
@@ -580,17 +565,17 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 			return 1;
 		}
 		for (int pass = 0; pass < 2; pass++) {
-			double      total = 0, largest = 0;
+			double total = 0, largest = 0;
 			std::string largest_name;
-			int         cached = 0, failed = 0;
-			for (variant const& v : variants) {
+			int cached = 0, failed = 0;
+			for (variant const & v : variants) {
 				bb::d3dcompile::request what;
-				what.name    = v.file;
+				what.name = v.file;
 				what.profile = profile_of(v.stage);
-				what.source  = text_of(v, bb::shader_text::target::d3d11);
-				auto begin   = std::chrono::steady_clock::now();
-				auto r       = bb::d3dcompile::compile(what);
-				double ms    = milliseconds_since(begin);
+				what.source = text_of(v, bb::shader_text::target::d3d11);
+				auto begin = std::chrono::steady_clock::now();
+				auto r = bb::d3dcompile::compile(what);
+				double ms = milliseconds_since(begin);
 				total += ms;
 				cached += r.from_cache ? 1 : 0;
 				if (!r.ok) {
@@ -598,7 +583,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 					std::printf("  %s failed: %s\n", label_of(v).c_str(), r.log.c_str());
 				}
 				if (ms > largest) {
-					largest      = ms;
+					largest = ms;
 					largest_name = label_of(v);
 				}
 			}
@@ -609,10 +594,10 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		return 0;
 	}
 } // namespace bb::gfx::shader_test
+
 using namespace bb::gfx::shader_test;
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	if (argc < 2) {
 		std::printf("usage: shader_test <scratch folder> [--bench]\n");
 		return 2;
