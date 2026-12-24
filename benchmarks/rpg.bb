@@ -16,7 +16,8 @@
 ;
 ; The HUD, the inventory and everything on the screen is one mesh built every frame (journey_ui.bi), from the state of journey_game.bi.
 ; Each segment starts from the state the ones before it would have left, so that it plays the same when it runs alone.
-; BlitzLLVM only (glTF models from benchmarks/assets/journey): python3 benchmarks/rpg.py builds and runs it, see there and journey_frame.bi.
+; Made for BlitzLLVM (glTF models from benchmarks/assets/journey); the original Blitz3D runs it with the stand-ins of
+; journey_original.bi. python3 benchmarks/rpg.py builds and runs it, see there and journey_frame.bi.
 
 Include "bench_compiler.bi"
 Include "journey_compiler.bi"

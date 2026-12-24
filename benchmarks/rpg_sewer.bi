@@ -171,39 +171,48 @@ End Function
 ; and sags a little (not at the walls, nor around a grating at local z = grate).
 Function SewerVault(p, l#, q#, grate#)
 	mesh = CreateMesh(p)
-	surf = CreateSurface(mesh)
 	rings = Int(l * q) : If rings < 2 Then rings = 2
 	segs = Int(24 * q) : If segs < 16 Then segs = 16
-	For r = 0 To rings
-		z# = r * l / rings
-		near# = (Abs(z - grate) - 1.2) / 1.5
-		If near < 0 Then near = 0
-		If near > 1 Then near = 1
-		dist# = 0
-		For s = 0 To segs
-			px# = se_wx : py# = se_wz
-			SewerProfile Float(s) / segs
-			x# = se_wx : y# = se_wz
-			If s > 0 Then dist = dist + Sqr((x - px) * (x - px) + (y - py) * (y - py))
-			If y > SE_WALLTOP + 0.05 Then
-				amount# = (y - SE_WALLTOP) / (SE_TOP - SE_WALLTOP)
-				If Abs(x) < 1.6 Then amount = amount * near
-				; None at the ends either, where the arch meets a chamber's or an end wall.
-				ends# = z : If l - z < ends Then ends = l - z
-				If ends < 1.5 Then amount = amount * ends / 1.5
-				sag# = amount * (0.04 * JourneyFractal(x * 0.9 + p, z * 1.1, 3) + 0.25 * JourneyFractal(x * 0.2 + 7, z * 0.08 + 3, 2))
-				y = y - sag
-			EndIf
-			AddVertex surf, x, y, z, z / SE_STONETILE, -dist / SE_STONETILE
+	; The rings in runs that fit into one surface each (JourneySurfaceMax); a run starts on the last ring of the run before it.
+	run = JourneySurfaceMax() / (segs + 1) - 1
+	If (JourneySurfaceMax() / (2 * segs)) < run Then run = JourneySurfaceMax() / (2 * segs)
+	If run > rings Then run = rings
+	r0 = 0
+	While r0 < rings
+		r1 = r0 + run : If r1 > rings Then r1 = rings
+		surf = CreateSurface(mesh)
+		For r = r0 To r1
+			z# = r * l / rings
+			near# = (Abs(z - grate) - 1.2) / 1.5
+			If near < 0 Then near = 0
+			If near > 1 Then near = 1
+			dist# = 0
+			For s = 0 To segs
+				px# = se_wx : py# = se_wz
+				SewerProfile Float(s) / segs
+				x# = se_wx : y# = se_wz
+				If s > 0 Then dist = dist + Sqr((x - px) * (x - px) + (y - py) * (y - py))
+				If y > SE_WALLTOP + 0.05 Then
+					amount# = (y - SE_WALLTOP) / (SE_TOP - SE_WALLTOP)
+					If Abs(x) < 1.6 Then amount = amount * near
+					; None at the ends either, where the arch meets a chamber's or an end wall.
+					ends# = z : If l - z < ends Then ends = l - z
+					If ends < 1.5 Then amount = amount * ends / 1.5
+					sag# = amount * (0.04 * JourneyFractal(x * 0.9 + p, z * 1.1, 3) + 0.25 * JourneyFractal(x * 0.2 + 7, z * 0.08 + 3, 2))
+					y = y - sag
+				EndIf
+				AddVertex surf, x, y, z, z / SE_STONETILE, -dist / SE_STONETILE
+			Next
 		Next
-	Next
-	For r = 0 To rings - 1
-		For s = 0 To segs - 1
-			v = r * (segs + 1) + s
-			AddTriangle surf, v, v + segs + 1, v + 1
-			AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
+		For r = 0 To r1 - r0 - 1
+			For s = 0 To segs - 1
+				v = r * (segs + 1) + s
+				AddTriangle surf, v, v + segs + 1, v + 1
+				AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
+			Next
 		Next
-	Next
+		r0 = r1
+	Wend
 	se_ground = se_ground + rings * segs * 2
 	UpdateNormals mesh
 	JourneyMaterialApply mesh, TEX_STONE, 128, 1, 1

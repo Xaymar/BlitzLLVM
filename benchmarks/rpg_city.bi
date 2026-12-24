@@ -35,7 +35,7 @@ Type CityPerson
 	Field ent, role
 	Field x#, z#, tx#, tz#, speed#
 	Field wait, stall, waypoint, moving
-	Field ci, cj, pi, pj, lane#
+	Field ci, cj, pci, pcj, lane#
 End Type
 
 ; The middle of cell i (on either axis).
@@ -119,17 +119,17 @@ End Function
 ; The next cell for someone walking the streets: a neighbouring street cell, not back where they came from unless it is a dead end.
 Function CityNextCell(p.CityPerson)
 	d0 = JourneyRndInt(0, 3)
-	ni = p\pi : nj = p\pj
+	ni = p\pci : nj = p\pcj
 	For t = 0 To 3
 		d = (d0 + t) Mod 4
 		i = p\ci + CiDirX(d) : j = p\cj + CiDirZ(d)
-		If CiStreet(i, j) And (i <> p\pi Or j <> p\pj) Then
+		If CiStreet(i, j) And (i <> p\pci Or j <> p\pcj) Then
 			ni = i : nj = j
 			Exit
 		EndIf
 	Next
 	dx = ni - p\ci : dz = nj - p\cj
-	p\pi = p\ci : p\pj = p\cj : p\ci = ni : p\cj = nj
+	p\pci = p\ci : p\pcj = p\cj : p\ci = ni : p\cj = nj
 	; Keep to one side of the street: the lane is across the direction of walking.
 	p\tx = CiPos(ni) - dz * p\lane : p\tz = CiPos(nj) + dx * p\lane
 End Function
@@ -386,7 +386,7 @@ Function CityCreate()
 			p\role = CI_WANDER
 			JourneyTint p\ent, JourneyRndInt(100, 255), JourneyRndInt(80, 220), JourneyRndInt(60, 200)
 			s = JourneyRndInt(0, ci_streets - 1)
-			p\ci = CiStreetI(s) : p\cj = CiStreetJ(s) : p\pi = p\ci : p\pj = p\cj
+			p\ci = CiStreetI(s) : p\cj = CiStreetJ(s) : p\pci = p\ci : p\pcj = p\cj
 			p\lane = BenchRnd(-2.5, 2.5)
 			p\x = CiPos(p\ci) + BenchRnd(-2, 2) : p\z = CiPos(p\cj) + BenchRnd(-2, 2)
 			CityNextCell p

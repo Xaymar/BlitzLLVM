@@ -213,7 +213,7 @@ Function FloraBuild(species, lod, seed, leaves)
 		Case FLORA_DEAD : BrushColor FloraBarkBrush, 170, 165, 160
 	End Select
 	FloraLeafBrush = CreateBrush()
-	BrushTexture FloraLeafBrush, leaves
+	If leaves <> 0 Then BrushTexture FloraLeafBrush, leaves
 	BrushFX FloraLeafBrush, 2 + 16
 	If lod = 0 Then
 		FloraSides = 14 : FloraRings = 4 : FloraLeaves = 24 : FloraLeafSize = 0.9

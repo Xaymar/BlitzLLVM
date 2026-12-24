@@ -98,16 +98,17 @@ def copy_synced(source, target):
     sys.exit("Could not read back %s." % target)
 
 
-def copy_includes(directory, name, llvm, profile=False):
+def copy_includes(directory, name, llvm, profile=False, own_variant=None):
     """Copies the Blitz include files of benchmark name next to its source in directory: the shared ones, the one of the compiler as
-    bench_compiler.bi, the benchmark's own part for the compiler (<name>_llvm.bi or <name>_original.bi) as <name>_compiler.bi, and
-    bench_profile_on.bi (a BlitzLLVM build with --profile) or bench_profile_off.bi as bench_profile.bi."""
+    bench_compiler.bi, the benchmark's own part for the compiler (<name>_llvm.bi or <name>_original.bi, or <name>_<own_variant>.bi
+    when given) as <name>_compiler.bi, and bench_profile_on.bi (a BlitzLLVM build with --profile) or bench_profile_off.bi as
+    bench_profile.bi."""
     variant = "llvm" if llvm else "original"
     copy_synced(os.path.join(HERE, "bench_profile_%s.bi" % ("on" if llvm and profile else "off")), os.path.join(directory, "bench_profile.bi"))
     for f in SHARED_INCLUDES:
         copy_synced(os.path.join(HERE, f), os.path.join(directory, f))
     copy_synced(os.path.join(HERE, "bench_%s.bi" % variant), os.path.join(directory, "bench_compiler.bi"))
-    own = os.path.join(HERE, "%s_%s.bi" % (name, variant))
+    own = os.path.join(HERE, "%s_%s.bi" % (name, own_variant or variant))
     if os.path.isfile(own):
         copy_synced(own, os.path.join(directory, name + "_compiler.bi"))
 
@@ -148,6 +149,8 @@ class Runner:
         benchmark (loading_meshes uses the ones of loading)."""
         self.name = name
         self.own = own or name
+        # The benchmark's own include of another compiler (journey.py --as-original builds BlitzLLVM with journey_original.bi).
+        self.own_variant = None
         self.parser = argparse.ArgumentParser(description=doc.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=doc)
         p = self.parser
         p.add_argument("--blitzcc", help="the compiler: BlitzLLVM's blitzcc or the original Blitz3D's bin/blitzcc.exe")
@@ -223,7 +226,7 @@ class Runner:
         # includes from.
         source = os.path.join(directory, self.name + ".bb")
         copy_synced(os.path.join(HERE, self.name + ".bb"), source)
-        copy_includes(directory, self.own, self.llvm, self.args.profile)
+        copy_includes(directory, self.own, self.llvm, self.args.profile, self.own_variant)
         for f in files:
             shutil.copy(f, directory)
         # A build that fails with an include error (a file that is not visible yet right after it was written, seen with the

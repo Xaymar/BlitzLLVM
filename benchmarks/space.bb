@@ -23,7 +23,8 @@
 ;
 ; Dust streaks past the ship in space and the engines leave trails (space_trails.bi). The HUD (tapes, cells, radar, corner
 ; brackets around enemies, cargo hold, galaxy map) is one mesh built every frame (journey_ui.bi, space_hud.bi).
-; BlitzLLVM only (glTF models from benchmarks/assets/journey): python3 benchmarks/space.py builds and runs it, see there.
+; Made for BlitzLLVM (glTF models from benchmarks/assets/journey); the original Blitz3D runs it with the stand-ins of
+; journey_original.bi. python3 benchmarks/space.py builds and runs it, see there.
 
 Include "bench_compiler.bi"
 Include "journey_compiler.bi"
@@ -597,8 +598,7 @@ Function SegmentUpdate(segment, frame, u#)
 	If segment = 3 Then SpBrackets UiH / 720.0
 End Function
 
-; Brackets around the ten nearest enemies in front of the ship.
-Dim SpNear.BaShip(9), SpNearD#(9)
+; Brackets around the ten nearest enemies in front of the ship (SpNear and SpNearD are in space_battle.bi).
 Function SpBrackets(k#)
 	If k < 0.5 Then k = 0.5
 	n = 0

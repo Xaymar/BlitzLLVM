@@ -27,6 +27,10 @@ Type BaShip
 	Field speed#, turn#, cool, slot
 End Type
 
+; The ten nearest enemies in front of the ship, for the brackets of the HUD (SpBrackets in space.bb). Dimmed here, before the first
+; use below: the original Blitz3D only knows an array after its Dim.
+Dim SpNear.BaShip(9), SpNearD#(9)
+
 Function BattleCreate()
 	panel = SpPanelTexture(128)
 	For team = 0 To 1
