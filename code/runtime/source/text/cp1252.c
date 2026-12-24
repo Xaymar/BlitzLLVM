@@ -91,7 +91,8 @@ char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length) 
 		}
 		// The length of the sequence and the smallest code point it may hold (longer forms of smaller ones are invalid).
 		size_t extra = 0;
-		uint32_t codepoint = 0, least = 0;
+		uint32_t codepoint = 0;
+		uint32_t least = 0;
 		if ((lead & 0xE0) == 0xC0) {
 			extra = 1, codepoint = lead & 0x1F, least = 0x80;
 		} else if ((lead & 0xF0) == 0xE0) {
@@ -137,7 +138,8 @@ uint32_t bb_utf8_next(const char** text) {
 		return lead;
 	}
 	size_t extra = 0;
-	uint32_t codepoint = 0, least = 0;
+	uint32_t codepoint = 0;
+	uint32_t least = 0;
 	if ((lead & 0xE0) == 0xC0) {
 		extra = 1, codepoint = lead & 0x1F, least = 0x80;
 	} else if ((lead & 0xF0) == 0xE0) {
@@ -170,7 +172,8 @@ uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used) {
 		return lead;
 	}
 	size_t extra = 0;
-	uint32_t codepoint = 0, least = 0;
+	uint32_t codepoint = 0;
+	uint32_t least = 0;
 	if ((lead & 0xE0) == 0xC0) {
 		extra = 1, codepoint = lead & 0x1F, least = 0x80;
 	} else if ((lead & 0xF0) == 0xE0) {
@@ -593,7 +596,8 @@ static char* bb_convert_encoding(const char* text, size_t length, int from, int 
 }
 
 const char* bb_convert_string(const char* text, const char* from_name, const char* to_name) {
-	int from = bb_encoding_of(bb_s(from_name)), to = bb_encoding_of(bb_s(to_name));
+	int from = bb_encoding_of(bb_s(from_name));
+	int to = bb_encoding_of(bb_s(to_name));
 	if (!from || !to) {
 		char message[160];
 		snprintf(message, sizeof(message), "ConvertString: '%.40s' is not an encoding (utf-8, windows-1252, iso-8859-1, utf-16le, utf-16be or system).", bb_s(from ? to_name : from_name));
