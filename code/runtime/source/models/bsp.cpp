@@ -15,30 +15,28 @@
 // faces are made of triangles. A face that has a lightmap is drawn with it as a second layer that multiplies the texture
 // once, as the original does, and the other faces are lit by the colors of their vertices. The visibility data is not used: all of the level is drawn.
 
-#include "math/int_vector.hpp"
-#include "scene/scene.hpp"
-#include "graphics/offscreen_hold.hpp"
-#include "scene/internal.hpp"
-#include "core/memory.h"
-
+#include <map>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <map>
 #include <string>
 #include <vector>
-#include "files/path.h"
-#include "system/names.h"
 #include "core/mapped_file.h"
+#include "core/memory.h"
+#include "files/path.h"
+#include "graphics/offscreen_hold.hpp"
+#include "math/int_vector.hpp"
+#include "scene/internal.hpp"
+#include "scene/scene.hpp"
+#include "system/names.h"
 
 extern "C" {
-__attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
-int32_t bb_load_texture(const char* file, int32_t flags);
-void    bb_light_cone_angles(int32_t handle, float inner, float outer);
-int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	int32_t bb_load_texture(const char* file, int32_t flags);
+	void bb_light_cone_angles(int32_t handle, float inner, float outer);
+	int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels);
 }
 
 using namespace bb;
@@ -46,30 +44,36 @@ using blitzllvm::int32_vector2_t;
 
 namespace bb::models::bsp {
 #pragma pack(push, 1)
+
 	struct lump {
 		int offset, length;
 	};
+
 	struct header {
 		unsigned magic;
-		int      version;
-		lump     lumps[17];
+		int version;
+		lump lumps[17];
 	};
+
 	struct texture_info {
 		char name[64];
-		int  flags, contents;
+		int flags, contents;
 	};
+
 	struct level_vertex {
-		vector3       coordinates;
-		vector2       texture_coordinates[2]; // The surface's, then the lightmap's.
-		vector3       normal;
+		vector3 coordinates;
+		vector2 texture_coordinates[2]; // The surface's, then the lightmap's.
+		vector3 normal;
 		unsigned char color[4];
 	};
+
 	struct level_face {
-		int             texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
+		int texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
 		int32_vector2_t lightmap_start, lightmap_size;
-		vector3         lightmap_origin, lightmap_vectors[2], normal;
+		vector3 lightmap_origin, lightmap_vectors[2], normal;
 		int32_vector2_t patch_size;
 	};
+
 	static_assert(sizeof(level_face) == 104, "a face is 104 bytes in the file");
 #pragma pack(pop)
 
@@ -84,7 +88,7 @@ namespace bb::models::bsp {
 
 	static constexpr int lightmap_size = 128; // Every lightmap of a level is this many pixels wide and high, 3 bytes each.
 	static constexpr int lightmap_flags = 1 | 16 | 32 | 0x10000; // Color, not repeated, and read with the second texture coordinates.
-	static constexpr int lightmap_blend = 2;                     // Multiplies, like the original.
+	static constexpr int lightmap_blend = 2; // Multiplies, like the original.
 
 	static constexpr int tessellation = 2; // How many times a segment of a curved face is cut in two.
 
@@ -93,8 +97,7 @@ namespace bb::models::bsp {
 		float v[14]; // coordinates 3, texture coordinates 4, normal 3, color 4
 	};
 
-	static blend_vertex to_blend(level_vertex const& in)
-	{
+	static blend_vertex to_blend(level_vertex const & in) {
 		blend_vertex b;
 		memcpy(b.v, in.coordinates.data(), 3 * sizeof(float));
 		memcpy(b.v + 3, in.texture_coordinates, 4 * sizeof(float));
@@ -105,8 +108,7 @@ namespace bb::models::bsp {
 		return b;
 	}
 
-	static blend_vertex average(blend_vertex const& a, blend_vertex const& b)
-	{
+	static blend_vertex average(blend_vertex const & a, blend_vertex const & b) {
 		blend_vertex out;
 		for (int i = 0; i < 14; i++) {
 			out.v[i] = (a.v[i] + b.v[i]) * 0.5f;
@@ -115,32 +117,29 @@ namespace bb::models::bsp {
 	}
 
 	// Cuts a row of control points of a curved face into more, along the curve that they make.
-	static void subdivide(blend_vertex* verts, int level, int index, int step)
-	{
+	static void subdivide(blend_vertex* verts, int level, int index, int step) {
 		if (!level) {
 			blend_vertex t1 = average(verts[index], verts[index + step]);
 			blend_vertex t2 = average(verts[index + step], verts[index + step * 2]);
 			verts[index + step] = average(t1, t2);
 			return;
 		}
-		verts[index + step / 2]        = average(verts[index], verts[index + step]);
+		verts[index + step / 2] = average(verts[index], verts[index + step]);
 		verts[index + step + step / 2] = average(verts[index + step], verts[index + step * 2]);
-		verts[index + step]            = average(verts[index + step / 2], verts[index + step + step / 2]);
+		verts[index + step] = average(verts[index + step / 2], verts[index + step + step / 2]);
 		subdivide(verts, level - 1, index, step / 2);
 		subdivide(verts, level - 1, index + step, step / 2);
 	}
 
 	// The coordinates of the level are the ones of Quake: x forward, y left and z up.
-	static vector3 convert(vector3 in)
-	{
-		return { -in[1], in[2], in[0] };
+	static vector3 convert(vector3 in) {
+		return {-in[1], in[2], in[0]};
 	}
 
-	static void add_vertex(surface& s, blend_vertex const& b)
-	{
+	static void add_vertex(surface& s, blend_vertex const & b) {
 		vertex3d v = {};
-		vector3  coordinates = { b.v[0], b.v[1], b.v[2] }, normal = { b.v[7], b.v[8], b.v[9] };
-		vector3  c = convert(coordinates), n = convert(normal);
+		vector3 coordinates = {b.v[0], b.v[1], b.v[2]}, normal = {b.v[7], b.v[8], b.v[9]};
+		vector3 c = convert(coordinates), n = convert(normal);
 		v.x = c[0];
 		v.y = c[1];
 		v.z = c[2];
@@ -148,15 +147,14 @@ namespace bb::models::bsp {
 		v.u = b.v[3];
 		v.v = b.v[4];
 		v.set_color(b.v[10] / 255.0f, b.v[11] / 255.0f, b.v[12] / 255.0f, 1);
-		push_vertex(s, v, { b.v[5], b.v[6], 0, 0 }); // The second set is where the lightmap is.
+		push_vertex(s, v, {b.v[5], b.v[6], 0, 0}); // The second set is where the lightmap is.
 	}
 
 	// The texture of one lightmap of the level, with the gamma of LoadBSP applied.
-	static int make_lightmap(const uint8_t* rgb, float gamma)
-	{
+	static int make_lightmap(const uint8_t* rgb, float gamma) {
 		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(lightmap_size) * lightmap_size * 4));
-		uint8_t  curve[256];
-		float    power = 1.0f - (gamma < 0 ? 0.0f : (gamma > 1 ? 1.0f : gamma)); // Each value is raised to 1 - gamma, as in the original.
+		uint8_t curve[256];
+		float power = 1.0f - (gamma < 0 ? 0.0f : (gamma > 1 ? 1.0f : gamma)); // Each value is raised to 1 - gamma, as in the original.
 		for (int i = 0; i < 256; i++) {
 			curve[i] = uint8_t(255.0f * powf(float(i) / 255.0f, power) + 0.5f);
 		}
@@ -171,13 +169,11 @@ namespace bb::models::bsp {
 		return texture;
 	}
 
-	static bool in_file(lump const& l, size_t size)
-	{
+	static bool in_file(lump const & l, size_t size) {
 		return (l.offset >= 0) && (l.length >= 0) && (size_t(l.offset) + size_t(l.length) <= size);
 	}
 
-	static bool exists(const char* path)
-	{
+	static bool exists(const char* path) {
 		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
 		if (f) {
 			fclose(f);
@@ -187,13 +183,12 @@ namespace bb::models::bsp {
 	}
 
 	// The texture of a name in the level, looked for next to the level and in the folders above it.
-	static int find_texture(const char* directory, const char* name)
-	{
-		static const char* extensions[] = { ".tga", ".jpg", ".png", ".dds" };
-		size_t             length       = strlen(directory) + strlen(name) + 64;
-		char*              path         = static_cast<char*>(bb_malloc(length));
-		char*              up           = static_cast<char*>(bb_malloc(length));
-		int                texture      = 0;
+	static int find_texture(const char* directory, const char* name) {
+		static const char* extensions[] = {".tga", ".jpg", ".png", ".dds"};
+		size_t length = strlen(directory) + strlen(name) + 64;
+		char* path = static_cast<char*>(bb_malloc(length));
+		char* up = static_cast<char*>(bb_malloc(length));
+		int texture = 0;
 		strcpy(up, directory);
 		for (int depth = 0; depth < 4 && !texture; depth++) {
 			for (const char* extension : extensions) {
@@ -214,8 +209,7 @@ namespace bb::models::bsp {
 	}
 
 	// Reads the next quoted string of the entities lump into out. Returns false at the end.
-	static bool next_quoted(const char*& p, const char* end, char* out, size_t capacity)
-	{
+	static bool next_quoted(const char*& p, const char* end, char* out, size_t capacity) {
 		while (p < end && *p != '"') {
 			p++;
 		}
@@ -239,23 +233,23 @@ namespace bb::models::bsp {
 
 	// What a light entity of the map says.
 	struct map_light {
-		vector3     origin, color;
-		float       intensity, radius;
+		vector3 origin, color;
+		float intensity, radius;
 		std::string target;
 	};
+
 	// The light entities of a level become point lights, or spot lights when they have a target, that are children of the level,
 	// at the place that the map says. The level itself is not lit by them while its lightmaps are used, as the lightmaps already hold their light.
-	static int make_lights(int level, const char* text, size_t length)
-	{
-		int         count = 0;
-		const char* p     = text;
-		const char* end   = text + length;
-		char        key[64], value[256];
-		vector3                                                 origin = {}, color = { 1, 1, 1 };
-		float                                                   intensity = 300, radius = 64;
-		bool        is_light = false, has_origin = false;
+	static int make_lights(int level, const char* text, size_t length) {
+		int count = 0;
+		const char* p = text;
+		const char* end = text + length;
+		char key[64], value[256];
+		vector3 origin = {}, color = {1, 1, 1};
+		float intensity = 300, radius = 64;
+		bool is_light = false, has_origin = false;
 		std::string target, targetname;
-		std::vector<map_light>                  lights;
+		std::vector<map_light> lights;
 		std::vector<std::pair<std::string, std::vector<float>>> named; // The origins of entities that a light can point at.
 		while (p < end) {
 			while (p < end && *p != '{' && *p != '}') {
@@ -271,9 +265,9 @@ namespace bb::models::bsp {
 			p++;
 			origin[0] = origin[1] = origin[2] = 0;
 			color[0] = color[1] = color[2] = 1;
-			intensity  = 300;
-			radius     = 64;
-			is_light   = has_origin = false;
+			intensity = 300;
+			radius = 64;
+			is_light = has_origin = false;
 			target.clear();
 			targetname.clear();
 			// Pairs of key and value until the closing brace.
@@ -316,37 +310,43 @@ namespace bb::models::bsp {
 				}
 			}
 			if (has_origin && !targetname.empty()) {
-				named.push_back({ targetname, { origin[0], origin[1], origin[2] } });
+				named.push_back({
+					targetname, {origin[0], origin[1], origin[2]}
+				});
 			}
 			if (!is_light || !has_origin || intensity <= 0) {
 				continue;
 			}
-			map_light l = { { origin[0], origin[1], origin[2] }, { color[0], color[1], color[2] }, intensity, radius, target };
+			map_light l = {
+				{origin[0], origin[1], origin[2]},
+                { color[0],  color[1],  color[2]},
+                intensity, radius, target
+			};
 			lights.push_back(l);
 		}
-		for (map_light const& l : lights) {
+		for (map_light const & l : lights) {
 			// A light with a target is a spot light that points at it, and its cone reaches the radius around the target.
 			const std::vector<float>* aim = nullptr;
-			for (auto const& n : named) {
+			for (auto const & n : named) {
 				if (!l.target.empty() && n.first == l.target) {
 					aim = &n.second;
 					break;
 				}
 			}
-			int   light = bb_create_light(aim ? 3 : 2, level);
+			int light = bb_create_light(aim ? 3 : 2, level);
 			vector3 converted = convert(l.origin);
 			bb_position_entity(light, converted[0], converted[1], converted[2], 0);
 			bb_light_color(light, l.color[0] * 255.0f, l.color[1] * 255.0f, l.color[2] * 255.0f);
 			bb_light_range(light, l.intensity);
 			if (aim) {
-				vector3 t = convert({ (*aim)[0], (*aim)[1], (*aim)[2] });
-				vector3 d    = { t[0] - converted[0], t[1] - converted[1], t[2] - converted[2] };
+				vector3 t = convert({(*aim)[0], (*aim)[1], (*aim)[2]});
+				vector3 d = {t[0] - converted[0], t[1] - converted[1], t[2] - converted[2]};
 				float flat = sqrtf(d[0] * d[0] + d[2] * d[2]);
 				float dist = sqrtf(flat * flat + d[1] * d[1]);
 				// Blitz3D looks down the Z axis: yaw turns it around Y, a positive pitch looks down.
 				bb_rotate_entity(light, -atan2f(d[1], flat) * 57.29578f, atan2f(d[0], d[2]) * 57.29578f, 0, 0);
 				float outer = dist > 1e-3f ? 2.0f * atanf(l.radius / dist) * 57.29578f : 90.0f;
-				outer       = outer < 1 ? 1 : (outer > 179 ? 179 : outer);
+				outer = outer < 1 ? 1 : (outer > 179 ? 179 : outer);
 				bb_light_cone_angles(light, outer * 0.6f, outer);
 			}
 			count++;
@@ -354,244 +354,240 @@ namespace bb::models::bsp {
 		return count;
 	}
 } // namespace bb::models::bsp
+
 using namespace bb::models::bsp;
 
 extern "C" {
-// A level from a file. 0 if the file is not a level of Quake 3. The textures are looked for next to the file, and in
-// the folders above it.
-int32_t bb_load_bsp(const char* file, float gamma, int32_t parent)
-{
-	if (parent && !get_entity(parent)) {
-		bb_runtime_error("LoadBSP: the parent does not exist.");
-	}
-	bb_mapped_file_scope mapped; // The level is read where it is mapped, see core/mapped_file.h.
-	if (!file || !mapped.open(bb_native_path(file))) {
-		return 0;
-	}
-	size_t size = mapped.size();
-	if ((size < sizeof(header)) || (size > size_t(512) * 1024 * 1024)) {
-		return 0;
-	}
-	const uint8_t* data = mapped.data();
-
-	header const& h = *reinterpret_cast<header const*>(data);
-	if ((h.magic != 0x50534249u) || (h.version != 46)) {
-		return 0;
-	}
-	for (int i = 0; i < 17; i++) {
-		if (!in_file(h.lumps[i], size)) {
+	// A level from a file. 0 if the file is not a level of Quake 3. The textures are looked for next to the file, and in
+	// the folders above it.
+	int32_t bb_load_bsp(const char* file, float gamma, int32_t parent) {
+		if (parent && !get_entity(parent)) {
+			bb_runtime_error("LoadBSP: the parent does not exist.");
+		}
+		bb_mapped_file_scope mapped; // The level is read where it is mapped, see core/mapped_file.h.
+		if (!file || !mapped.open(bb_native_path(file))) {
 			return 0;
 		}
-	}
-	const texture_info* textures  = reinterpret_cast<const texture_info*>(data + h.lumps[LUMP_TEXTURES].offset);
-	const level_vertex* vertices  = reinterpret_cast<const level_vertex*>(data + h.lumps[LUMP_VERTICES].offset);
-	const int*          meshverts = reinterpret_cast<const int*>(data + h.lumps[LUMP_MESHVERTS].offset);
-	const level_face*   faces     = reinterpret_cast<const level_face*>(data + h.lumps[LUMP_FACES].offset);
-	int                 texture_count  = h.lumps[LUMP_TEXTURES].length / int(sizeof(texture_info));
-	int                 vertex_count   = h.lumps[LUMP_VERTICES].length / int(sizeof(level_vertex));
-	int                 meshvert_count = h.lumps[LUMP_MESHVERTS].length / int(sizeof(int));
-	int                 face_count     = h.lumps[LUMP_FACES].length / int(sizeof(level_face));
-	const uint8_t*      lightmaps      = data + h.lumps[LUMP_LIGHTMAPS].offset;
-	int                 lightmap_count = h.lumps[LUMP_LIGHTMAPS].length / (lightmap_size * lightmap_size * 3);
-	int*                lightmap_handle = static_cast<int*>(bb_calloc(size_t(lightmap_count > 0 ? lightmap_count : 1), sizeof(int)));
-	std::map<uint64_t, surface*> surface_of; // By texture and lightmap.
+		size_t size = mapped.size();
+		if ((size < sizeof(header)) || (size > size_t(512) * 1024 * 1024)) {
+			return 0;
+		}
+		const uint8_t* data = mapped.data();
 
-	// Where the level is, for finding the textures.
-	char* directory = static_cast<char*>(bb_malloc(strlen(file) + 1));
-	strcpy(directory, file);
-	char* slash = strrchr(directory, '/');
-	char* back  = strrchr(directory, '\\');
-	slash       = (back && (!slash || back > slash)) ? back : slash;
-	if (slash) {
-		slash[1] = 0;
-	} else {
-		directory[0] = 0;
-	}
+		header const & h = *reinterpret_cast<header const *>(data);
+		if ((h.magic != 0x50534249u) || (h.version != 46)) {
+			return 0;
+		}
+		for (int i = 0; i < 17; i++) {
+			if (!in_file(h.lumps[i], size)) {
+				return 0;
+			}
+		}
+		const texture_info* textures = reinterpret_cast<const texture_info*>(data + h.lumps[LUMP_TEXTURES].offset);
+		const level_vertex* vertices = reinterpret_cast<const level_vertex*>(data + h.lumps[LUMP_VERTICES].offset);
+		const int* meshverts = reinterpret_cast<const int*>(data + h.lumps[LUMP_MESHVERTS].offset);
+		const level_face* faces = reinterpret_cast<const level_face*>(data + h.lumps[LUMP_FACES].offset);
+		int texture_count = h.lumps[LUMP_TEXTURES].length / int(sizeof(texture_info));
+		int vertex_count = h.lumps[LUMP_VERTICES].length / int(sizeof(level_vertex));
+		int meshvert_count = h.lumps[LUMP_MESHVERTS].length / int(sizeof(int));
+		int face_count = h.lumps[LUMP_FACES].length / int(sizeof(level_face));
+		const uint8_t* lightmaps = data + h.lumps[LUMP_LIGHTMAPS].offset;
+		int lightmap_count = h.lumps[LUMP_LIGHTMAPS].length / (lightmap_size * lightmap_size * 3);
+		int* lightmap_handle = static_cast<int*>(bb_calloc(size_t(lightmap_count > 0 ? lightmap_count : 1), sizeof(int)));
+		std::map<uint64_t, surface*> surface_of; // By texture and lightmap.
 
-	int      handle = create_entity(entity_type::BSP, parent);
-	entity*  e      = get_entity(handle);
-	e->look.level   = new level_data();
-	// The lights of the map, which are children of the level. The lightmaps hold their light already, so only the colors of the
-	// vertices are lit by them when the lightmaps are not used (BSPLighting).
-	e->look.level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), size_t(h.lumps[LUMP_ENTITIES].length));
-	e->look.fx      = 1; // It is not lit by lights. What lights it is a lightmap, or the colors of its vertices where there is none.
-	int*      handle_of_texture  = static_cast<int*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(int)));
-	bool*     tried              = static_cast<bool*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(bool)));
-
-	for (int k = 0; k < face_count; k++) {
-		level_face const& face = faces[k];
-		if (face.type == 1 || face.type == 3) {
-			if (!face.meshverts || (face.meshverts % 3)) {
-				continue;
-			}
-		} else if (face.type != 2) {
-			continue;
-		}
-		if ((face.vertex < 0) || (face.vertices < 0) || (face.vertex > vertex_count) || (face.vertices > vertex_count - face.vertex)) {
-			continue;
-		}
-		if (face.texture >= texture_count) {
-			continue;
-		}
-		if (face.texture >= 0) {
-			texture_info const& tex = textures[face.texture];
-			if (!(tex.contents & 1) || (tex.flags & 0x84)) {
-				continue; // Not solid, or not drawn (the sky, or hidden).
-			}
-		}
-
-		int lightmap = (face.lightmap >= 0 && face.lightmap < lightmap_count) ? face.lightmap : -1;
-		if ((lightmap >= 0) && !lightmap_handle[lightmap]) {
-			lightmap_handle[lightmap] = make_lightmap(lightmaps + size_t(lightmap) * lightmap_size * lightmap_size * 3, gamma);
-		}
-		uint64_t key  = (uint64_t(uint32_t(face.texture + 1)) << 32) | uint32_t(lightmap + 1);
-		surface*& slot_value = surface_of[key];
-		surface** slot = &slot_value;
-		if (!*slot) {
-			*slot = create_surface(handle);
-			if (face.texture >= 0) {
-				if (!tried[face.texture]) {
-					tried[face.texture] = true;
-					char name[65];
-					memcpy(name, textures[face.texture].name, 64);
-					name[64] = 0;
-					handle_of_texture[face.texture] = find_texture(directory, name);
-				}
-				if (handle_of_texture[face.texture]) {
-					(*slot)->paint.texture = handle_of_texture[face.texture];
-				}
-			}
-			surface& made = **slot;
-			made.painted = (made.paint.texture != 0);
-			if (lightmap >= 0) {
-				made.lightmap        = lightmap_handle[lightmap];
-				made.paint.layers[0] = made.lightmap;
-				made.painted         = true;
-			} else {
-				made.paint.fx = 2; // The colors of the vertices.
-				made.painted  = true;
-			}
-		}
-		surface& s    = **slot;
-		uint32_t base = s.vertices.size;
-
-		if (face.type == 2) {
-			// A curved face: 3x3 control points for every piece, cut into many triangles.
-			int px = face.patch_size.x, py = face.patch_size.y;
-			if ((px < 3) || (py < 3) || (px > 33) || (py > 33) || (px % 2 == 0) || (py % 2 == 0) || (px * py != face.vertices)) {
-				continue;
-			}
-			int step = 1 << tessellation;
-			int sx = (px - 1) * step + 1, sy = (py - 1) * step + 1;
-			blend_vertex* grid = static_cast<blend_vertex*>(bb_calloc(size_t(sx) * size_t(sy), sizeof(blend_vertex)));
-			const level_vertex* control = vertices + face.vertex;
-			for (int y = 0; y < sy; y += step) {
-				for (int x = 0; x < sx; x += step) {
-					grid[y * sx + x] = to_blend(*control++);
-				}
-			}
-			for (int y = 0; y < sy; y += step) {
-				for (int x = 0; x < sx - 1; x += step * 2) {
-					subdivide(grid, tessellation, y * sx + x, step);
-				}
-			}
-			for (int x = 0; x < sx; x++) {
-				for (int y = 0; y < sy - 1; y += step * 2) {
-					subdivide(grid, tessellation, y * sx + x, sx * step);
-				}
-			}
-			for (int i = 0; i < sx * sy; i++) {
-				add_vertex(s, grid[i]);
-			}
-			for (int y = 0; y < sy - 1; y++) {
-				uint32_t n = base + uint32_t(y * sx);
-				for (int x = 0; x < sx - 1; x++, n++) {
-					s.indices.push(n);
-					s.indices.push(n + uint32_t(sx));
-					s.indices.push(n + 1);
-					s.indices.push(n + uint32_t(sx) + 1);
-					s.indices.push(n + 1);
-					s.indices.push(n + uint32_t(sx));
-				}
-			}
-			bb_free(grid);
+		// Where the level is, for finding the textures.
+		char* directory = static_cast<char*>(bb_malloc(strlen(file) + 1));
+		strcpy(directory, file);
+		char* slash = strrchr(directory, '/');
+		char* back = strrchr(directory, '\\');
+		slash = (back && (!slash || back > slash)) ? back : slash;
+		if (slash) {
+			slash[1] = 0;
 		} else {
-			if ((face.meshvert < 0) || (face.meshvert > meshvert_count) || (face.meshverts > meshvert_count - face.meshvert)) {
+			directory[0] = 0;
+		}
+
+		int handle = create_entity(entity_type::BSP, parent);
+		entity* e = get_entity(handle);
+		e->look.level = new level_data();
+		// The lights of the map, which are children of the level. The lightmaps hold their light already, so only the colors of the
+		// vertices are lit by them when the lightmaps are not used (BSPLighting).
+		e->look.level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), size_t(h.lumps[LUMP_ENTITIES].length));
+		e->look.fx = 1; // It is not lit by lights. What lights it is a lightmap, or the colors of its vertices where there is none.
+		int* handle_of_texture = static_cast<int*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(int)));
+		bool* tried = static_cast<bool*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(bool)));
+
+		for (int k = 0; k < face_count; k++) {
+			level_face const & face = faces[k];
+			if (face.type == 1 || face.type == 3) {
+				if (!face.meshverts || (face.meshverts % 3)) {
+					continue;
+				}
+			} else if (face.type != 2) {
 				continue;
 			}
-			bool valid = true;
-			for (int j = 0; j < face.meshverts; j++) {
-				if ((meshverts[face.meshvert + j] < 0) || (meshverts[face.meshvert + j] >= face.vertices)) {
-					valid = false;
+			if ((face.vertex < 0) || (face.vertices < 0) || (face.vertex > vertex_count) || (face.vertices > vertex_count - face.vertex)) {
+				continue;
+			}
+			if (face.texture >= texture_count) {
+				continue;
+			}
+			if (face.texture >= 0) {
+				texture_info const & tex = textures[face.texture];
+				if (!(tex.contents & 1) || (tex.flags & 0x84)) {
+					continue; // Not solid, or not drawn (the sky, or hidden).
 				}
 			}
-			if (!valid) {
+
+			int lightmap = (face.lightmap >= 0 && face.lightmap < lightmap_count) ? face.lightmap : -1;
+			if ((lightmap >= 0) && !lightmap_handle[lightmap]) {
+				lightmap_handle[lightmap] = make_lightmap(lightmaps + size_t(lightmap) * lightmap_size * lightmap_size * 3, gamma);
+			}
+			uint64_t key = (uint64_t(uint32_t(face.texture + 1)) << 32) | uint32_t(lightmap + 1);
+			surface*& slot_value = surface_of[key];
+			surface** slot = &slot_value;
+			if (!*slot) {
+				*slot = create_surface(handle);
+				if (face.texture >= 0) {
+					if (!tried[face.texture]) {
+						tried[face.texture] = true;
+						char name[65];
+						memcpy(name, textures[face.texture].name, 64);
+						name[64] = 0;
+						handle_of_texture[face.texture] = find_texture(directory, name);
+					}
+					if (handle_of_texture[face.texture]) {
+						(*slot)->paint.texture = handle_of_texture[face.texture];
+					}
+				}
+				surface& made = **slot;
+				made.painted = (made.paint.texture != 0);
+				if (lightmap >= 0) {
+					made.lightmap = lightmap_handle[lightmap];
+					made.paint.layers[0] = made.lightmap;
+					made.painted = true;
+				} else {
+					made.paint.fx = 2; // The colors of the vertices.
+					made.painted = true;
+				}
+			}
+			surface& s = **slot;
+			uint32_t base = s.vertices.size;
+
+			if (face.type == 2) {
+				// A curved face: 3x3 control points for every piece, cut into many triangles.
+				int px = face.patch_size.x, py = face.patch_size.y;
+				if ((px < 3) || (py < 3) || (px > 33) || (py > 33) || (px % 2 == 0) || (py % 2 == 0) || (px * py != face.vertices)) {
+					continue;
+				}
+				int step = 1 << tessellation;
+				int sx = (px - 1) * step + 1, sy = (py - 1) * step + 1;
+				blend_vertex* grid = static_cast<blend_vertex*>(bb_calloc(size_t(sx) * size_t(sy), sizeof(blend_vertex)));
+				const level_vertex* control = vertices + face.vertex;
+				for (int y = 0; y < sy; y += step) {
+					for (int x = 0; x < sx; x += step) {
+						grid[y * sx + x] = to_blend(*control++);
+					}
+				}
+				for (int y = 0; y < sy; y += step) {
+					for (int x = 0; x < sx - 1; x += step * 2) {
+						subdivide(grid, tessellation, y * sx + x, step);
+					}
+				}
+				for (int x = 0; x < sx; x++) {
+					for (int y = 0; y < sy - 1; y += step * 2) {
+						subdivide(grid, tessellation, y * sx + x, sx * step);
+					}
+				}
+				for (int i = 0; i < sx * sy; i++) {
+					add_vertex(s, grid[i]);
+				}
+				for (int y = 0; y < sy - 1; y++) {
+					uint32_t n = base + uint32_t(y * sx);
+					for (int x = 0; x < sx - 1; x++, n++) {
+						s.indices.push(n);
+						s.indices.push(n + uint32_t(sx));
+						s.indices.push(n + 1);
+						s.indices.push(n + uint32_t(sx) + 1);
+						s.indices.push(n + 1);
+						s.indices.push(n + uint32_t(sx));
+					}
+				}
+				bb_free(grid);
+			} else {
+				if ((face.meshvert < 0) || (face.meshvert > meshvert_count) || (face.meshverts > meshvert_count - face.meshvert)) {
+					continue;
+				}
+				bool valid = true;
+				for (int j = 0; j < face.meshverts; j++) {
+					if ((meshverts[face.meshvert + j] < 0) || (meshverts[face.meshvert + j] >= face.vertices)) {
+						valid = false;
+					}
+				}
+				if (!valid) {
+					continue;
+				}
+				for (int j = 0; j < face.vertices; j++) {
+					add_vertex(s, to_blend(vertices[face.vertex + j]));
+				}
+				for (int j = 0; j < face.meshverts; j++) {
+					s.indices.push(base + uint32_t(meshverts[face.meshvert + j]));
+				}
+			}
+			s.dirty = true;
+			bb::surface_changed(s);
+			s.bound_valid = false;
+		}
+
+		bb_free(lightmap_handle);
+		bb_free(handle_of_texture);
+		bb_free(tried);
+		bb_free(directory);
+		return handle;
+	}
+
+	static void need_bsp(int32_t handle, const char* what) {
+		entity* e = get_entity(handle);
+		if (!e || (e->type != entity_type::BSP)) {
+			char message[96];
+			snprintf(message, sizeof(message), "%s: the entity is not a BSP model.", what);
+			bb_runtime_error(message);
+		}
+	}
+
+	// Whether the lightmaps are used, or the colors of the vertices light the level.
+	void bb_bsp_lighting(int32_t handle, int32_t lightmaps) {
+		need_bsp(handle, "BSPLighting");
+		entity* e = get_entity(handle);
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			if (!s->lightmap) {
 				continue;
 			}
-			for (int j = 0; j < face.vertices; j++) {
-				add_vertex(s, to_blend(vertices[face.vertex + j]));
-			}
-			for (int j = 0; j < face.meshverts; j++) {
-				s.indices.push(base + uint32_t(meshverts[face.meshvert + j]));
-			}
+			s->paint.layers[0] = lightmaps ? s->lightmap : 0;
+			s->paint.fx = lightmaps ? 0 : 2;
 		}
-		s.dirty       = true;
-		bb::surface_changed(s);
-		s.bound_valid = false;
+		// Without lightmaps the lights of the map light the level, if it has any.
+		e->look.fx = (lightmaps || !e->look.level->lights) ? 1 : 0;
 	}
 
-	bb_free(lightmap_handle);
-	bb_free(handle_of_texture);
-	bb_free(tried);
-	bb_free(directory);
-	return handle;
-}
-
-static void need_bsp(int32_t handle, const char* what)
-{
-	entity* e = get_entity(handle);
-	if (!e || (e->type != entity_type::BSP)) {
-		char message[96];
-		snprintf(message, sizeof(message), "%s: the entity is not a BSP model.", what);
-		bb_runtime_error(message);
+	// The color that the level is multiplied with: 255, 255, 255 leaves it as it is, smaller values tint and darken it.
+	void bb_bsp_lightmap_color(int32_t handle, float r, float g, float b) {
+		need_bsp(handle, "BSPLightmapColor");
+		entity* e = get_entity(handle);
+		e->look.level->tint[0] = (r < 0 ? 0 : (r > 255 ? 255 : r)) / 255.0f;
+		e->look.level->tint[1] = (g < 0 ? 0 : (g > 255 ? 255 : g)) / 255.0f;
+		e->look.level->tint[2] = (b < 0 ? 0 : (b > 255 ? 255 : b)) / 255.0f;
 	}
-}
 
-// Whether the lightmaps are used, or the colors of the vertices light the level.
-void bb_bsp_lighting(int32_t handle, int32_t lightmaps)
-{
-	need_bsp(handle, "BSPLighting");
-	entity* e = get_entity(handle);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
-		if (!s->lightmap) {
-			continue;
-		}
-		s->paint.layers[0] = lightmaps ? s->lightmap : 0;
-		s->paint.fx        = lightmaps ? 0 : 2;
+	// How bright the level is without light, as colors of 0 to 255. It is added to the light of the level, which is a lightmap
+	// or the colors of the vertices, and is 0, 0, 0 for a new level.
+	void bb_bsp_ambient_light(int32_t handle, float r, float g, float b) {
+		need_bsp(handle, "BSPAmbientLight");
+		entity* e = get_entity(handle);
+		e->look.level->ambient[0] = bb::scene::clamp255_8bit(r);
+		e->look.level->ambient[1] = bb::scene::clamp255_8bit(g);
+		e->look.level->ambient[2] = bb::scene::clamp255_8bit(b);
 	}
-	// Without lightmaps the lights of the map light the level, if it has any.
-	e->look.fx = (lightmaps || !e->look.level->lights) ? 1 : 0;
-}
-
-// The color that the level is multiplied with: 255, 255, 255 leaves it as it is, smaller values tint and darken it.
-void bb_bsp_lightmap_color(int32_t handle, float r, float g, float b)
-{
-	need_bsp(handle, "BSPLightmapColor");
-	entity* e = get_entity(handle);
-	e->look.level->tint[0] = (r < 0 ? 0 : (r > 255 ? 255 : r)) / 255.0f;
-	e->look.level->tint[1] = (g < 0 ? 0 : (g > 255 ? 255 : g)) / 255.0f;
-	e->look.level->tint[2] = (b < 0 ? 0 : (b > 255 ? 255 : b)) / 255.0f;
-}
-
-// How bright the level is without light, as colors of 0 to 255. It is added to the light of the level, which is a lightmap
-// or the colors of the vertices, and is 0, 0, 0 for a new level.
-void bb_bsp_ambient_light(int32_t handle, float r, float g, float b)
-{
-	need_bsp(handle, "BSPAmbientLight");
-	entity* e = get_entity(handle);
-	e->look.level->ambient[0] = bb::scene::clamp255_8bit(r);
-	e->look.level->ambient[1] = bb::scene::clamp255_8bit(g);
-	e->look.level->ambient[2] = bb::scene::clamp255_8bit(b);
-}
 }

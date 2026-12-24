@@ -24,11 +24,6 @@
 // look, but its front is where its corners go around the other way, so two corners of each face change places (as for glTF). The
 // texture coordinates of .obj go up from the bottom of the picture, those of Blitz3D down from the top.
 
-#include "models/internal.hpp"
-#include "core/memory.h"
-#include "files/path.h"
-#include "core/mapped_file.h"
-
 #include <algorithm>
 #include <math.h>
 #include <stdlib.h>
@@ -36,947 +31,925 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "core/mapped_file.h"
+#include "core/memory.h"
+#include "files/path.h"
+#include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace obj {
-	// The most corners of one face (more is no face any tool writes, and would only make the triangulation slow).
-	static constexpr size_t max_face_corners = 4096;
+	namespace obj {
+		// The most corners of one face (more is no face any tool writes, and would only make the triangulation slow).
+		static constexpr size_t max_face_corners = 4096;
 
-	////////////////////////////////////////////////////////////////////////////
-	// Text
-	////////////////////////////////////////////////////////////////////////////
-	// One line of the file, without its end, and words of it.
-	struct line_reader {
-		const char* at;
-		const char* end;
+		////////////////////////////////////////////////////////////////////////////
+		// Text
+		////////////////////////////////////////////////////////////////////////////
+		// One line of the file, without its end, and words of it.
+		struct line_reader {
+			const char* at;
+			const char* end;
 
-		bool done() const
-		{
-			return at >= end;
+			bool done() const {
+				return at >= end;
+			}
+
+			void skip_space() {
+				while ((at < end) && ((*at == ' ') || (*at == '\t'))) {
+					at++;
+				}
+			}
+
+			// The next word: what is up to the next space.
+			std::string word() {
+				skip_space();
+				const char* start = at;
+				while ((at < end) && (*at != ' ') && (*at != '\t')) {
+					at++;
+				}
+				return std::string(start, at);
+			}
+
+			// The rest of the line without the spaces around it, which is how names with spaces in them are written.
+			std::string rest() {
+				skip_space();
+				const char* stop = end;
+				while ((stop > at) && ((stop[-1] == ' ') || (stop[-1] == '\t'))) {
+					stop--;
+				}
+				std::string out(at, stop);
+				at = end;
+				return out;
+			}
+
+			// A number, false if the next word is none.
+			bool number(float& out) {
+				skip_space();
+				char buf[64];
+				size_t length = 0;
+				while ((at < end) && (*at != ' ') && (*at != '\t') && (length + 1 < sizeof(buf))) {
+					buf[length++] = *at++;
+				}
+				while ((at < end) && (*at != ' ') && (*at != '\t')) { // A word too long for a number.
+					at++;
+					length = 0;
+				}
+				if (length == 0) {
+					return false;
+				}
+				buf[length] = 0;
+				char* stop = nullptr;
+				double v = strtod(buf, &stop);
+				if (stop == buf) {
+					return false;
+				}
+				out = float(v);
+				return true;
+			}
+		};
+
+		// Goes through the lines of a text: a line that ends in a backslash goes on in the next one, "#" starts a comment.
+		struct text_lines {
+			const char* at;
+			const char* end;
+			std::string joined; // A line put together from lines that end in backslashes.
+
+			bool next(line_reader& line) {
+				joined.clear();
+				while (at < end) {
+					const char* start = at;
+					while ((at < end) && (*at != '\n') && (*at != '\r')) {
+						at++;
+					}
+					const char* stop = at;
+					while ((at < end) && ((*at == '\n') || (*at == '\r'))) {
+						if (*at == '\n') {
+							at++;
+							break;
+						}
+						at++;
+					}
+					const char* hash = static_cast<const char*>(memchr(start, '#', size_t(stop - start)));
+					if (hash) {
+						stop = hash;
+					}
+					bool goes_on = !hash && (stop > start) && (stop[-1] == '\\');
+					if (goes_on || !joined.empty()) {
+						joined.append(start, goes_on ? stop - 1 : stop);
+						joined.push_back(' ');
+						if (goes_on) {
+							continue;
+						}
+						line = {joined.data(), joined.data() + joined.size()};
+						return true;
+					}
+					line = {start, stop};
+					return true;
+				}
+				if (!joined.empty()) {
+					line = {joined.data(), joined.data() + joined.size()};
+					return true;
+				}
+				return false;
+			}
+		};
+
+		// Whether two names are the same, ignoring the case of ASCII letters (commands are written in any case).
+		static bool same_word(const std::string& a, const char* b) {
+			size_t length = strlen(b);
+			if (a.size() != length) {
+				return false;
+			}
+			for (size_t i = 0; i < length; i++) {
+				char x = a[i], y = b[i];
+				if ((x >= 'A') && (x <= 'Z'))
+					x = char(x - 'A' + 'a');
+				if ((y >= 'A') && (y <= 'Z'))
+					y = char(y - 'A' + 'a');
+				if (x != y) {
+					return false;
+				}
+			}
+			return true;
 		}
 
-		void skip_space()
-		{
-			while ((at < end) && ((*at == ' ') || (*at == '\t'))) {
-				at++;
-			}
-		}
-
-		// The next word: what is up to the next space.
-		std::string word()
-		{
-			skip_space();
-			const char* start = at;
-			while ((at < end) && (*at != ' ') && (*at != '\t')) {
-				at++;
-			}
-			return std::string(start, at);
-		}
-
-		// The rest of the line without the spaces around it, which is how names with spaces in them are written.
-		std::string rest()
-		{
-			skip_space();
-			const char* stop = end;
-			while ((stop > at) && ((stop[-1] == ' ') || (stop[-1] == '\t'))) {
-				stop--;
-			}
-			std::string out(at, stop);
-			at = end;
+		static char* duplicate(const std::string& s) {
+			char* out = static_cast<char*>(bb_malloc(s.size() + 1));
+			memcpy(out, s.data(), s.size());
+			out[s.size()] = 0;
 			return out;
 		}
 
-		// A number, false if the next word is none.
-		bool number(float& out)
-		{
-			skip_space();
-			char   buf[64];
-			size_t length = 0;
-			while ((at < end) && (*at != ' ') && (*at != '\t') && (length + 1 < sizeof(buf))) {
-				buf[length++] = *at++;
-			}
-			while ((at < end) && (*at != ' ') && (*at != '\t')) { // A word too long for a number.
-				at++;
-				length = 0;
-			}
-			if (length == 0) {
-				return false;
-			}
-			buf[length] = 0;
-			char*  stop = nullptr;
-			double v    = strtod(buf, &stop);
-			if (stop == buf) {
-				return false;
-			}
-			out = float(v);
-			return true;
+		// The folder part of a name, with its last slash ("" if it has none).
+		static std::string folder_of(const std::string& name) {
+			size_t slash = name.find_last_of("/\\");
+			return slash == std::string::npos ? std::string() : name.substr(0, slash + 1);
 		}
-	};
 
-	// Goes through the lines of a text: a line that ends in a backslash goes on in the next one, "#" starts a comment.
-	struct text_lines {
-		const char* at;
-		const char* end;
-		std::string joined; // A line put together from lines that end in backslashes.
+		////////////////////////////////////////////////////////////////////////////
+		// Materials (.mtl)
+		////////////////////////////////////////////////////////////////////////////
+		struct map_info {
+			std::string name; // The picture, as the model names it (from the folder of the model), empty for none.
+			bool clamp = false;
+			float offset[2] = {0, 0};
+			float scale[2] = {1, 1};
 
-		bool next(line_reader& line)
-		{
-			joined.clear();
-			while (at < end) {
-				const char* start = at;
-				while ((at < end) && (*at != '\n') && (*at != '\r')) {
-					at++;
+			bool moves() const {
+				return (offset[0] != 0) || (offset[1] != 0) || (scale[0] != 1) || (scale[1] != 1);
+			}
+		};
+
+		struct material_info {
+			vector4 color = {1, 1, 1, 1};
+			float specular = 0; // The strongest part of Ks.
+			float exponent = 0; // Ns
+			int illum = 2;
+			bool has_ks = false;
+			map_info diffuse, alpha, normal;
+			int made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
+		};
+
+		// A picture of a material: options first ("-clamp on", "-o u v", "-s u v" and others that are skipped), then the name, which can have
+		// spaces in it. The name is made relative to the folder of the model.
+		static map_info read_map(line_reader& line, const std::string& folder) {
+			map_info out;
+			while (true) {
+				line.skip_space();
+				if (line.done() || (*line.at != '-')) {
+					break;
 				}
-				const char* stop = at;
-				while ((at < end) && ((*at == '\n') || (*at == '\r'))) {
-					if (*at == '\n') {
-						at++;
-						break;
-					}
-					at++;
-				}
-				const char* hash = static_cast<const char*>(memchr(start, '#', size_t(stop - start)));
-				if (hash) {
-					stop = hash;
-				}
-				bool goes_on = !hash && (stop > start) && (stop[-1] == '\\');
-				if (goes_on || !joined.empty()) {
-					joined.append(start, goes_on ? stop - 1 : stop);
-					joined.push_back(' ');
-					if (goes_on) {
-						continue;
-					}
-					line = { joined.data(), joined.data() + joined.size() };
-					return true;
-				}
-				line = { start, stop };
-				return true;
-			}
-			if (!joined.empty()) {
-				line = { joined.data(), joined.data() + joined.size() };
-				return true;
-			}
-			return false;
-		}
-	};
-
-	// Whether two names are the same, ignoring the case of ASCII letters (commands are written in any case).
-	static bool same_word(const std::string& a, const char* b)
-	{
-		size_t length = strlen(b);
-		if (a.size() != length) {
-			return false;
-		}
-		for (size_t i = 0; i < length; i++) {
-			char x = a[i], y = b[i];
-			if ((x >= 'A') && (x <= 'Z')) x = char(x - 'A' + 'a');
-			if ((y >= 'A') && (y <= 'Z')) y = char(y - 'A' + 'a');
-			if (x != y) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	static char* duplicate(const std::string& s)
-	{
-		char* out = static_cast<char*>(bb_malloc(s.size() + 1));
-		memcpy(out, s.data(), s.size());
-		out[s.size()] = 0;
-		return out;
-	}
-
-	// The folder part of a name, with its last slash ("" if it has none).
-	static std::string folder_of(const std::string& name)
-	{
-		size_t slash = name.find_last_of("/\\");
-		return slash == std::string::npos ? std::string() : name.substr(0, slash + 1);
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Materials (.mtl)
-	////////////////////////////////////////////////////////////////////////////
-	struct map_info {
-		std::string name; // The picture, as the model names it (from the folder of the model), empty for none.
-		bool        clamp = false;
-		float       offset[2] = { 0, 0 };
-		float       scale[2]  = { 1, 1 };
-
-		bool moves() const
-		{
-			return (offset[0] != 0) || (offset[1] != 0) || (scale[0] != 1) || (scale[1] != 1);
-		}
-	};
-
-	struct material_info {
-		vector4  color     = { 1, 1, 1, 1 };
-		float    specular  = 0; // The strongest part of Ks.
-		float    exponent  = 0; // Ns
-		int      illum     = 2;
-		bool     has_ks    = false;
-		map_info diffuse, alpha, normal;
-		int      made[2] = { -1, -1 }; // The brushes made from it, without and with vertex colors.
-	};
-
-	// A picture of a material: options first ("-clamp on", "-o u v", "-s u v" and others that are skipped), then the name, which can have
-	// spaces in it. The name is made relative to the folder of the model.
-	static map_info read_map(line_reader& line, const std::string& folder)
-	{
-		map_info out;
-		while (true) {
-			line.skip_space();
-			if (line.done() || (*line.at != '-')) {
-				break;
-			}
-			const char*  before = line.at;
-			std::string option = line.word();
-			// How many words each option has after it; those with a number of them that can vary read numbers while there are any.
-			auto numbers = [&](int most, float* into) {
-				for (int i = 0; i < most; i++) {
-					line_reader probe = line;
-					float       v;
-					if (!probe.number(v)) {
-						break;
-					}
-					line = probe;
-					if (into) into[i] = v;
-				}
-			};
-			if (same_word(option, "-clamp")) {
-				out.clamp = same_word(line.word(), "on");
-			} else if (same_word(option, "-o")) {
-				float v[3] = { 0, 0, 0 };
-				numbers(3, v);
-				out.offset[0] = v[0];
-				out.offset[1] = v[1];
-			} else if (same_word(option, "-s")) {
-				float v[3] = { 1, 1, 1 };
-				numbers(3, v);
-				out.scale[0] = v[0];
-				out.scale[1] = v[1];
-			} else if (same_word(option, "-t")) {
-				numbers(3, nullptr);
-			} else if (same_word(option, "-mm")) {
-				numbers(2, nullptr);
-			} else if (same_word(option, "-bm") || same_word(option, "-boost") || same_word(option, "-texres")) {
-				numbers(1, nullptr);
-			} else if (same_word(option, "-blendu") || same_word(option, "-blendv") || same_word(option, "-cc") || same_word(option, "-imfchan") || same_word(option, "-type") || same_word(option, "-colorspace")) {
-				line.word();
-			} else if ((option.size() > 1) && ((option[1] >= '0' && option[1] <= '9') || option[1] == '.')) {
-				line.at = before; // A name that starts with a minus.
-				break;
-			}
-		}
-		std::string name = line.rest();
-		if (!name.empty()) {
-			out.name = folder + name;
-		}
-		return out;
-	}
-
-	static void read_mtl(const char* text, size_t size, const std::string& folder, std::unordered_map<std::string, material_info>& materials)
-	{
-		text_lines     lines   = { text, text + size, {} };
-		line_reader    line    = { nullptr, nullptr };
-		material_info* current = nullptr;
-		while (lines.next(line)) {
-			std::string command = line.word();
-			if (command.empty()) {
-				continue;
-			}
-			if (same_word(command, "newmtl")) {
-				current  = &materials[line.rest()];
-				*current = material_info();
-				continue;
-			}
-			if (!current) {
-				continue;
-			}
-			if (same_word(command, "Kd")) {
-				for (uint32_t c = 0; c < 3; c++) {
-					float v;
-					if (!line.number(v)) break;
-					current->color[c] = v;
-				}
-			} else if (same_word(command, "Ks")) {
-				float best = 0;
-				for (int c = 0; c < 3; c++) {
-					float v;
-					if (!line.number(v)) break;
-					best = std::max(best, v);
-				}
-				current->specular = best;
-				current->has_ks   = true;
-			} else if (same_word(command, "Ns")) {
-				line.number(current->exponent);
-			} else if (same_word(command, "d")) {
-				// "d -halo 0.5" is a kind of fading that nothing draws: it is read as the plain value.
-				line_reader probe = line;
-				if (probe.word() == "-halo") {
-					line = probe;
-				}
-				float v;
-				if (line.number(v)) current->color[3] = std::min(std::max(v, 0.0f), 1.0f);
-			} else if (same_word(command, "Tr")) {
-				float v;
-				if (line.number(v)) current->color[3] = std::min(std::max(1 - v, 0.0f), 1.0f);
-			} else if (same_word(command, "illum")) {
-				float v;
-				if (line.number(v)) current->illum = int(v);
-			} else if (same_word(command, "map_Kd")) {
-				current->diffuse = read_map(line, folder);
-			} else if (same_word(command, "map_d")) {
-				current->alpha = read_map(line, folder);
-			} else if (same_word(command, "norm") || same_word(command, "map_Kn")) {
-				current->normal = read_map(line, folder);
-			}
-		}
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Building the model
-	////////////////////////////////////////////////////////////////////////////
-	// A corner of a face: its position, texture coordinate and normal in the lists of the file (-1 for none).
-	struct corner {
-		int pos = -1, uv = -1, normal = -1;
-	};
-
-	// What tells the vertices of a part apart: corners with the same position, coordinates and normal (or the same smoothing, for those
-	// whose normals are made here) are one vertex.
-	struct vertex_key {
-		int      pos, uv, normal;
-		uint32_t smooth; // For a corner without a normal: its smoothing group (or a number of its own for a face that is flat).
-		uint32_t material;
-
-		bool operator==(const vertex_key& o) const
-		{
-			return (pos == o.pos) && (uv == o.uv) && (normal == o.normal) && (smooth == o.smooth) && (material == o.material);
-		}
-	};
-
-	// Mixes the numbers well (they are small and close together, which a plain hash of MSVC puts into few buckets).
-	static inline uint64_t mix(uint64_t x)
-	{
-		x ^= x >> 30;
-		x *= 0xbf58476d1ce4e5b9ull;
-		x ^= x >> 27;
-		x *= 0x94d049bb133111ebull;
-		x ^= x >> 31;
-		return x;
-	}
-
-	struct vertex_key_hash {
-		size_t operator()(const vertex_key& k) const
-		{
-			uint64_t h = mix(uint64_t(uint32_t(k.pos)) | (uint64_t(uint32_t(k.uv)) << 32));
-			h          = mix(h ^ (uint64_t(uint32_t(k.normal)) | (uint64_t(k.smooth) << 32)));
-			return size_t(mix(h ^ k.material));
-		}
-	};
-
-	struct smooth_key {
-		int      pos;
-		uint32_t smooth;
-
-		bool operator==(const smooth_key& o) const
-		{
-			return (pos == o.pos) && (smooth == o.smooth);
-		}
-	};
-
-	struct smooth_key_hash {
-		size_t operator()(const smooth_key& k) const
-		{
-			return size_t(mix(uint64_t(uint32_t(k.pos)) | (uint64_t(k.smooth) << 32)));
-		}
-	};
-
-	// One part of the file ("o" or "g") while it is read.
-	struct part {
-		std::string                                              name;
-		std::vector<vertex_info>                                 vertices;
-		std::vector<int>                                         made_normal; // For each vertex: -1 if the file has its normal, else its entry in normals.
-		std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
-		std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
-		std::vector<vector3>                                     normals; // The normals that are made, added up from the faces.
-		std::vector<std::vector<uint32_t>>                       triangles, lines; // For each material.
-	};
-
-	class builder {
-		const char* path;
-		model&      m;
-		std::string folder; // The folder of the model, where the .mtl files are.
-
-		std::vector<vector3>     positions;
-		std::vector<vector4>     colors;
-		bool                     colored = false;
-		std::vector<vector2>     uvs;
-		std::vector<vector3>     file_normals;
-		std::vector<std::string> material_names; // Each used one, in the order they first come.
-		std::unordered_map<std::string, uint32_t>      material_numbers;
-		std::unordered_map<std::string, material_info> materials;
-		std::vector<part*>       parts;
-		part*                    current       = nullptr;
-		uint32_t                 material      = 0; // Index in material_names; 0 is "no material".
-		uint32_t                 smooth        = 0; // 0 = off
-		uint32_t                 flat_faces    = 0; // Numbers for faces that are flat, above every smoothing group.
-
-	public:
-		builder(const char* path, model& m) : path(path), m(m)
-		{
-			std::string p(path);
-			folder = folder_of(p);
-			material_names.push_back(std::string());
-			material_numbers[std::string()] = 0;
-		}
-
-		~builder()
-		{
-			for (part* p : parts) {
-				delete p;
-			}
-		}
-
-		// A number of the file ("3", "-1") as an index into a list of the given size, -1 if it is none.
-		static int index_of(const char* start, const char* stop, size_t size)
-		{
-			if (start >= stop) {
-				return -1;
-			}
-			bool negative = *start == '-';
-			if (negative || (*start == '+')) {
-				start++;
-			}
-			int64_t value = 0;
-			for (const char* c = start; c < stop; c++) {
-				if ((*c < '0') || (*c > '9') || (value > int64_t(1) << 40)) {
-					return -1;
-				}
-				value = value * 10 + (*c - '0');
-			}
-			int64_t index = negative ? int64_t(size) - value : value - 1;
-			return ((index >= 0) && (index < int64_t(size))) ? int(index) : -1;
-		}
-
-		// A corner as "v", "v/vt", "v//vn" or "v/vt/vn". False if its position does not exist.
-		bool read_corner(const std::string& word, corner& out)
-		{
-			const char* s     = word.data();
-			const char* end   = s + word.size();
-			const char* slash = static_cast<const char*>(memchr(s, '/', word.size()));
-			out               = corner();
-			out.pos           = index_of(s, slash ? slash : end, positions.size());
-			if (slash) {
-				const char* uv_start = slash + 1;
-				const char* slash2   = static_cast<const char*>(memchr(uv_start, '/', size_t(end - uv_start)));
-				out.uv               = index_of(uv_start, slash2 ? slash2 : end, uvs.size());
-				if (slash2) {
-					out.normal = index_of(slash2 + 1, end, file_normals.size());
-				}
-			}
-			return out.pos >= 0;
-		}
-
-		part& part_now()
-		{
-			if (!current) {
-				current = new part();
-				parts.push_back(current);
-			}
-			return *current;
-		}
-
-		// Starts a new part, unless the one now has nothing in it yet, which just gets the name.
-		void start_part(const std::string& name)
-		{
-			if (current && current->vertices.empty()) {
-				current->name = name;
-				return;
-			}
-			current       = new part();
-			current->name = name;
-			parts.push_back(current);
-		}
-
-		uint32_t vertex_of(part& p, const corner& c, uint32_t smoothing)
-		{
-			vertex_key key = { c.pos, c.uv, c.normal, c.normal >= 0 ? 0u : smoothing, material };
-			auto       it  = p.lookup.find(key);
-			if (it != p.lookup.end()) {
-				return it->second;
-			}
-			vertex_info v;
-			vector3     pos = positions[size_t(c.pos)];
-			v.pos           = { -pos[0], pos[1], pos[2] };
-			if (c.normal >= 0) {
-				vector3 n = file_normals[size_t(c.normal)];
-				v.normal  = { -n[0], n[1], n[2] };
-			}
-			if (colored) {
-				v.color = colors[size_t(c.pos)];
-			}
-			if (c.uv >= 0) {
-				vector2 uv = uvs[size_t(c.uv)];
-				v.uv       = { uv[0], 1 - uv[1] };
-				v.uv2      = v.uv;
-			}
-			uint32_t index = uint32_t(p.vertices.size());
-			p.vertices.push_back(v);
-			int made = -1;
-			if (c.normal < 0) {
-				smooth_key sk = { c.pos, smoothing };
-				auto       si = p.smooth_lookup.find(sk);
-				if (si == p.smooth_lookup.end()) {
-					si = p.smooth_lookup.emplace(sk, uint32_t(p.normals.size())).first;
-					p.normals.push_back({ 0, 0, 0 });
-				}
-				made = int(si->second);
-			}
-			p.made_normal.push_back(made);
-			p.lookup.emplace(key, index);
-			return index;
-		}
-
-		std::vector<uint32_t>& triangles_of(part& p)
-		{
-			if (p.triangles.size() <= material) {
-				p.triangles.resize(material + 1);
-			}
-			return p.triangles[material];
-		}
-
-		// The corners of a face as triangles (as three numbers each into the corners), the way the file goes around: by cutting off ears
-		// in the plane the face is most in, which also works for faces that are not convex. Faces that are not flat or cross themselves
-		// get what is left as a fan.
-		void triangulate(const std::vector<corner>& corners, std::vector<uint32_t>& out)
-		{
-			size_t count = corners.size();
-			if (count == 3) {
-				out.insert(out.end(), { 0, 1, 2 });
-				return;
-			}
-			// The normal of the face by Newell's method, and the two axes of the plane it is most in.
-			vector3 n = { 0, 0, 0 };
-			for (size_t i = 0; i < count; i++) {
-				const vector3& a = positions[size_t(corners[i].pos)];
-				const vector3& b = positions[size_t(corners[(i + 1) % count].pos)];
-				n[0] += (a[1] - b[1]) * (a[2] + b[2]);
-				n[1] += (a[2] - b[2]) * (a[0] + b[0]);
-				n[2] += (a[0] - b[0]) * (a[1] + b[1]);
-			}
-			uint32_t drop = 2;
-			if ((fabsf(n[0]) > fabsf(n[1])) && (fabsf(n[0]) > fabsf(n[2]))) {
-				drop = 0;
-			} else if (fabsf(n[1]) > fabsf(n[2])) {
-				drop = 1;
-			}
-			uint32_t ax = (drop + 1) % 3, ay = (drop + 2) % 3;
-			float    sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
-			auto     at   = [&](size_t i, float& x, float& y) {
-                const vector3& p = positions[size_t(corners[i].pos)];
-                x                = p[ax];
-                y                = p[ay] * sign;
-			};
-			std::vector<uint32_t> left(count);
-			for (size_t i = 0; i < count; i++) {
-				left[i] = uint32_t(i);
-			}
-			size_t guard = count * count;
-			while ((left.size() > 3) && guard--) {
-				bool cut = false;
-				// Starting at the second corner makes a convex face the fan around its first corner, as most tools cut it.
-				for (size_t k = 0; k < left.size(); k++) {
-					size_t i  = (k + 1) % left.size();
-					size_t ip = (i + left.size() - 1) % left.size(), in = (i + 1) % left.size();
-					float  x0, y0, x1, y1, x2, y2;
-					at(left[ip], x0, y0);
-					at(left[i], x1, y1);
-					at(left[in], x2, y2);
-					float area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
-					if (area <= 0) {
-						continue; // Not convex here.
-					}
-					bool inside = false;
-					for (size_t j = 0; (j < left.size()) && !inside; j++) {
-						if ((j == ip) || (j == i) || (j == in)) {
-							continue;
+				const char* before = line.at;
+				std::string option = line.word();
+				// How many words each option has after it; those with a number of them that can vary read numbers while there are any.
+				auto numbers = [&](int most, float* into) {
+					for (int i = 0; i < most; i++) {
+						line_reader probe = line;
+						float v;
+						if (!probe.number(v)) {
+							break;
 						}
-						float px, py;
-						at(left[j], px, py);
-						float d0 = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
-						float d1 = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
-						float d2 = (x0 - x2) * (py - y2) - (px - x2) * (y0 - y2);
-						inside   = (d0 >= 0) && (d1 >= 0) && (d2 >= 0);
+						line = probe;
+						if (into)
+							into[i] = v;
 					}
-					if (inside) {
-						continue;
-					}
-					out.insert(out.end(), { left[ip], left[i], left[in] });
-					left.erase(left.begin() + ptrdiff_t(i));
-					cut = true;
+				};
+				if (same_word(option, "-clamp")) {
+					out.clamp = same_word(line.word(), "on");
+				} else if (same_word(option, "-o")) {
+					float v[3] = {0, 0, 0};
+					numbers(3, v);
+					out.offset[0] = v[0];
+					out.offset[1] = v[1];
+				} else if (same_word(option, "-s")) {
+					float v[3] = {1, 1, 1};
+					numbers(3, v);
+					out.scale[0] = v[0];
+					out.scale[1] = v[1];
+				} else if (same_word(option, "-t")) {
+					numbers(3, nullptr);
+				} else if (same_word(option, "-mm")) {
+					numbers(2, nullptr);
+				} else if (same_word(option, "-bm") || same_word(option, "-boost") || same_word(option, "-texres")) {
+					numbers(1, nullptr);
+				} else if (same_word(option, "-blendu") || same_word(option, "-blendv") || same_word(option, "-cc") || same_word(option, "-imfchan") || same_word(option, "-type") || same_word(option, "-colorspace")) {
+					line.word();
+				} else if ((option.size() > 1) && ((option[1] >= '0' && option[1] <= '9') || option[1] == '.')) {
+					line.at = before; // A name that starts with a minus.
 					break;
 				}
-				if (!cut) {
-					break;
-				}
 			}
-			for (size_t i = 1; i + 1 < left.size(); i++) {
-				out.insert(out.end(), { left[0], left[i], left[i + 1] });
+			std::string name = line.rest();
+			if (!name.empty()) {
+				out.name = folder + name;
 			}
+			return out;
 		}
 
-		void add_face(line_reader& line)
-		{
-			std::vector<corner> corners;
-			while (!line.done() && (corners.size() < max_face_corners)) {
-				std::string word = line.word();
-				if (word.empty()) {
-					break;
-				}
-				corner c;
-				if (read_corner(word, c)) {
-					corners.push_back(c);
-				}
-			}
-			if (corners.size() < 3) {
-				return;
-			}
-			part&    p         = part_now();
-			uint32_t smoothing = smooth ? smooth : (0x80000000u | (flat_faces++ & 0x7FFFFFFFu));
-			std::vector<uint32_t> order;
-			triangulate(corners, order);
-			std::vector<uint32_t>& into = triangles_of(p);
-			for (size_t i = 0; i + 2 < order.size(); i += 3) {
-				const corner& a = corners[order[i]];
-				const corner& b = corners[order[i + 1]];
-				const corner& c = corners[order[i + 2]];
-				if ((a.pos == b.pos) || (b.pos == c.pos) || (a.pos == c.pos)) {
-					continue;
-				}
-				uint32_t va = vertex_of(p, a, smoothing), vb = vertex_of(p, b, smoothing), vc = vertex_of(p, c, smoothing);
-				// The normal of the face (as large as it is), for the corners whose normals are made here.
-				const vector3 &pa = positions[size_t(a.pos)], &pb = positions[size_t(b.pos)], &pc = positions[size_t(c.pos)];
-				vector3        f  = cross(pb - pa, pc - pa);
-				for (uint32_t v : { va, vb, vc }) {
-					int made = p.made_normal[v];
-					if (made >= 0) {
-						p.normals[size_t(made)] += f;
-					}
-				}
-				// The front of a face is where its corners go around the other way here, so two corners change places.
-				into.insert(into.end(), { va, vc, vb });
-			}
-		}
-
-		void add_line(line_reader& line)
-		{
-			std::vector<corner> ends;
-			while (!line.done()) {
-				std::string word = line.word();
-				if (word.empty()) {
-					break;
-				}
-				corner c;
-				if (read_corner(word, c)) {
-					c.normal = -1;
-					ends.push_back(c);
-				}
-			}
-			if (ends.size() < 2) {
-				return;
-			}
-			part& p = part_now();
-			if (p.lines.size() <= material) {
-				p.lines.resize(material + 1);
-			}
-			for (size_t i = 0; i + 1 < ends.size(); i++) {
-				if (ends[i].pos == ends[i + 1].pos) {
-					continue;
-				}
-				// Lines have no faces to make normals from: theirs point up (as for glTF). A smoothing group of their own keeps them apart from faces.
-				p.lines[material].push_back(vertex_of(p, ends[i], 0xFFFFFFFFu));
-				p.lines[material].push_back(vertex_of(p, ends[i + 1], 0xFFFFFFFFu));
-			}
-		}
-
-		// Reads the .mtl files of an "mtllib" line: the whole rest of the line names one file, or else each word does.
-		void add_library(line_reader& line)
-		{
-			std::string whole = line.rest();
-			if (whole.empty()) {
-				return;
-			}
-			if (read_library(whole)) {
-				return;
-			}
-			line_reader words = { whole.data(), whole.data() + whole.size() };
-			while (!words.done()) {
-				std::string name = words.word();
-				if (!name.empty()) {
-					read_library(name);
-				}
-			}
-		}
-
-		bool read_library(const std::string& name)
-		{
-			std::string          file = folder + name;
-			bb_mapped_file_scope mapped;
-			if (!mapped.open(bb_native_path(file.c_str()))) {
-				return false;
-			}
-			std::string texture_folder = folder_of(name);
-			for (char& c : texture_folder) {
-				if (c == '\\') c = '/';
-			}
-			read_mtl(reinterpret_cast<const char*>(mapped.data()), mapped.size(), texture_folder, materials);
-			return true;
-		}
-
-		void use_material(const std::string& name)
-		{
-			auto it = material_numbers.find(name);
-			if (it == material_numbers.end()) {
-				it = material_numbers.emplace(name, uint32_t(material_names.size())).first;
-				material_names.push_back(name);
-			}
-			material = it->second;
-		}
-
-		bool read(const char* text, size_t size)
-		{
-			text_lines  lines = { text, text + size, {} };
-			line_reader line  = { nullptr, nullptr };
+		static void read_mtl(const char* text, size_t size, const std::string& folder, std::unordered_map<std::string, material_info>& materials) {
+			text_lines lines = {text, text + size, {}};
+			line_reader line = {nullptr, nullptr};
+			material_info* current = nullptr;
 			while (lines.next(line)) {
 				std::string command = line.word();
 				if (command.empty()) {
 					continue;
 				}
-				if (command == "v") {
-					vector3 p = { 0, 0, 0 };
-					float   v[4];
-					int     got = 0;
-					while ((got < 4) && line.number(v[got])) {
-						got++;
-					}
-					if (got < 3) {
-						return false;
-					}
-					p = { v[0], v[1], v[2] };
-					positions.push_back(p);
-					vector4 c = { 1, 1, 1, 1 };
-					if (got == 4) {
-						// A color has three numbers after the position; a fourth number alone is the weight of a rational curve.
-						float g, b;
-						if (line.number(g) && line.number(b)) {
-							c       = { v[3], g, b, 1 };
-							colored = true;
-						}
-					}
-					colors.push_back(c);
-				} else if (command == "vt") {
-					vector2 uv = { 0, 0 };
-					line.number(uv[0]);
-					line.number(uv[1]);
-					uvs.push_back(uv);
-				} else if (command == "vn") {
-					vector3 n = { 0, 0, 0 };
-					line.number(n[0]);
-					line.number(n[1]);
-					line.number(n[2]);
-					file_normals.push_back(n);
-				} else if (command == "f" || command == "fo") {
-					add_face(line);
-				} else if (command == "l") {
-					add_line(line);
-				} else if (command == "o" || command == "g") {
-					start_part(line.rest());
-				} else if (command == "usemtl") {
-					use_material(line.rest());
-				} else if (command == "mtllib") {
-					add_library(line);
-				} else if (command == "s") {
-					std::string word = line.word();
-					if (same_word(word, "off")) {
-						smooth = 0;
-					} else {
-						smooth = uint32_t(strtoul(word.c_str(), nullptr, 10)) & 0x7FFFFFFFu;
-					}
-				}
-			}
-			return true;
-		}
-
-		// The brush of a material, for parts with or without vertex colors.
-		int brush_of(uint32_t number)
-		{
-			auto           found = materials.find(material_names[number]);
-			material_info* info  = (number != 0) && (found != materials.end()) ? &found->second : nullptr;
-			if (!info && !colored) {
-				return -1; // No material: what LoadMesh gives anything without a brush.
-			}
-			material_info& data = info ? *info : plain;
-			int&           slot = info ? data.made[colored ? 1 : 0] : plain.made[1];
-			if (slot >= 0) {
-				return slot;
-			}
-			brush_info b;
-			b.color = data.color;
-			// Ns is the exponent of the highlight (0 to 1000), which Blitz3D does not have: it only has how strong the highlight is. A material
-			// without Ks or one that is drawn without highlights (illum 0 and 1) has none.
-			bool shiny  = info && (data.illum >= 2) && (!data.has_ks || (data.specular > 0));
-			b.shininess = shiny ? std::min(std::max(data.exponent / 1000.0f, 0.0f), 1.0f) : 0.0f;
-			if (info && (data.illum == 0)) {
-				b.fx |= 1; // Only the color, no light.
-			}
-			if (colored) {
-				b.fx |= 2;
-			}
-			if (!data.diffuse.name.empty()) {
-				int flags = 1 | 8;
-				if (!data.alpha.name.empty()) {
-					flags |= 2; // The picture has the see-through parts (map_d is mostly the same picture).
-				}
-				if (data.diffuse.clamp) {
-					flags |= 16 | 32;
-				}
-				b.texture = texture_of(data.diffuse.name, flags, 0);
-				// A normal map (TextureBlend 6) takes the first layer and the picture the second, which only solid drawing does.
-				if (!data.normal.name.empty() && (flags & 2) == 0 && (b.color[3] >= 1)) {
-					b.normal = texture_of(data.normal.name, 1 | 8, 6);
-				}
-			}
-			m.brushes.push(b);
-			slot = int(m.brushes.size) - 1;
-			return slot;
-		}
-
-		material_info plain; // For faces without a material (or one that no .mtl file has) in a model with vertex colors.
-		std::unordered_map<std::string, int> texture_numbers;
-
-		int texture_of(const std::string& name, int flags, int blend)
-		{
-			std::string key = name + "\n" + std::to_string(flags) + "\n" + std::to_string(blend);
-			auto        it  = texture_numbers.find(key);
-			if (it != texture_numbers.end()) {
-				return it->second;
-			}
-			tex_info info;
-			info.name  = duplicate(name);
-			info.flags = flags;
-			info.blend = blend;
-			m.textures.push(info);
-			int index            = int(m.textures.size) - 1;
-			texture_numbers[key] = index;
-			return index;
-		}
-
-		// The coordinates of the picture as -o and -s move them: the first set is moved, the second keeps them as the file has them.
-		void move_coordinates(part& p, uint32_t number, std::vector<bool>& moved)
-		{
-			auto found = materials.find(material_names[number]);
-			if ((number == 0) || (found == materials.end()) || !found->second.diffuse.moves() || found->second.diffuse.name.empty()) {
-				return;
-			}
-			const map_info& map = found->second.diffuse;
-			for (uint32_t v : p.triangles[number]) {
-				if (moved[v]) continue;
-				moved[v]              = true;
-				vertex_info& vertex   = p.vertices[v];
-				// The file's v goes up: the move is made there, then turned back to Blitz3D's.
-				float u = vertex.uv2[0], w = 1 - vertex.uv2[1];
-				u               = u * map.scale[0] + map.offset[0];
-				w               = w * map.scale[1] + map.offset[1];
-				vertex.uv[0]    = u;
-				vertex.uv[1]    = 1 - w;
-			}
-		}
-
-		bool build()
-		{
-			// Everything hangs from one node at the top.
-			node_info* top = new node_info();
-			m.nodes.push(top);
-			bool any = false;
-			for (part* p : parts) {
-				if (p->vertices.empty()) {
+				if (same_word(command, "newmtl")) {
+					current = &materials[line.rest()];
+					*current = material_info();
 					continue;
 				}
-				// The normals that are made: those of the faces around each, mirrored like the positions.
-				for (size_t v = 0; v < p->vertices.size(); v++) {
-					int made = p->made_normal[v];
-					if (made < 0) {
+				if (!current) {
+					continue;
+				}
+				if (same_word(command, "Kd")) {
+					for (uint32_t c = 0; c < 3; c++) {
+						float v;
+						if (!line.number(v))
+							break;
+						current->color[c] = v;
+					}
+				} else if (same_word(command, "Ks")) {
+					float best = 0;
+					for (int c = 0; c < 3; c++) {
+						float v;
+						if (!line.number(v))
+							break;
+						best = std::max(best, v);
+					}
+					current->specular = best;
+					current->has_ks = true;
+				} else if (same_word(command, "Ns")) {
+					line.number(current->exponent);
+				} else if (same_word(command, "d")) {
+					// "d -halo 0.5" is a kind of fading that nothing draws: it is read as the plain value.
+					line_reader probe = line;
+					if (probe.word() == "-halo") {
+						line = probe;
+					}
+					float v;
+					if (line.number(v))
+						current->color[3] = std::min(std::max(v, 0.0f), 1.0f);
+				} else if (same_word(command, "Tr")) {
+					float v;
+					if (line.number(v))
+						current->color[3] = std::min(std::max(1 - v, 0.0f), 1.0f);
+				} else if (same_word(command, "illum")) {
+					float v;
+					if (line.number(v))
+						current->illum = int(v);
+				} else if (same_word(command, "map_Kd")) {
+					current->diffuse = read_map(line, folder);
+				} else if (same_word(command, "map_d")) {
+					current->alpha = read_map(line, folder);
+				} else if (same_word(command, "norm") || same_word(command, "map_Kn")) {
+					current->normal = read_map(line, folder);
+				}
+			}
+		}
+
+		////////////////////////////////////////////////////////////////////////////
+		// Building the model
+		////////////////////////////////////////////////////////////////////////////
+		// A corner of a face: its position, texture coordinate and normal in the lists of the file (-1 for none).
+		struct corner {
+			int pos = -1, uv = -1, normal = -1;
+		};
+
+		// What tells the vertices of a part apart: corners with the same position, coordinates and normal (or the same smoothing, for those
+		// whose normals are made here) are one vertex.
+		struct vertex_key {
+			int pos, uv, normal;
+			uint32_t smooth; // For a corner without a normal: its smoothing group (or a number of its own for a face that is flat).
+			uint32_t material;
+
+			bool operator==(const vertex_key& o) const {
+				return (pos == o.pos) && (uv == o.uv) && (normal == o.normal) && (smooth == o.smooth) && (material == o.material);
+			}
+		};
+
+		// Mixes the numbers well (they are small and close together, which a plain hash of MSVC puts into few buckets).
+		static inline uint64_t mix(uint64_t x) {
+			x ^= x >> 30;
+			x *= 0xBF58476D1CE4E5B9ull;
+			x ^= x >> 27;
+			x *= 0x94D049BB133111EBull;
+			x ^= x >> 31;
+			return x;
+		}
+
+		struct vertex_key_hash {
+			size_t operator()(const vertex_key& k) const {
+				uint64_t h = mix(uint64_t(uint32_t(k.pos)) | (uint64_t(uint32_t(k.uv)) << 32));
+				h = mix(h ^ (uint64_t(uint32_t(k.normal)) | (uint64_t(k.smooth) << 32)));
+				return size_t(mix(h ^ k.material));
+			}
+		};
+
+		struct smooth_key {
+			int pos;
+			uint32_t smooth;
+
+			bool operator==(const smooth_key& o) const {
+				return (pos == o.pos) && (smooth == o.smooth);
+			}
+		};
+
+		struct smooth_key_hash {
+			size_t operator()(const smooth_key& k) const {
+				return size_t(mix(uint64_t(uint32_t(k.pos)) | (uint64_t(k.smooth) << 32)));
+			}
+		};
+
+		// One part of the file ("o" or "g") while it is read.
+		struct part {
+			std::string name;
+			std::vector<vertex_info> vertices;
+			std::vector<int> made_normal; // For each vertex: -1 if the file has its normal, else its entry in normals.
+			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
+			std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
+			std::vector<vector3> normals; // The normals that are made, added up from the faces.
+			std::vector<std::vector<uint32_t>> triangles, lines; // For each material.
+		};
+
+		class builder {
+			const char* path;
+			model& m;
+			std::string folder; // The folder of the model, where the .mtl files are.
+
+			std::vector<vector3> positions;
+			std::vector<vector4> colors;
+			bool colored = false;
+			std::vector<vector2> uvs;
+			std::vector<vector3> file_normals;
+			std::vector<std::string> material_names; // Each used one, in the order they first come.
+			std::unordered_map<std::string, uint32_t> material_numbers;
+			std::unordered_map<std::string, material_info> materials;
+			std::vector<part*> parts;
+			part* current = nullptr;
+			uint32_t material = 0; // Index in material_names; 0 is "no material".
+			uint32_t smooth = 0; // 0 = off
+			uint32_t flat_faces = 0; // Numbers for faces that are flat, above every smoothing group.
+
+			public:
+			builder(const char* path, model& m)
+				: path(path),
+				  m(m) {
+				std::string p(path);
+				folder = folder_of(p);
+				material_names.push_back(std::string());
+				material_numbers[std::string()] = 0;
+			}
+
+			~builder() {
+				for (part* p : parts) {
+					delete p;
+				}
+			}
+
+			// A number of the file ("3", "-1") as an index into a list of the given size, -1 if it is none.
+			static int index_of(const char* start, const char* stop, size_t size) {
+				if (start >= stop) {
+					return -1;
+				}
+				bool negative = *start == '-';
+				if (negative || (*start == '+')) {
+					start++;
+				}
+				int64_t value = 0;
+				for (const char* c = start; c < stop; c++) {
+					if ((*c < '0') || (*c > '9') || (value > int64_t(1) << 40)) {
+						return -1;
+					}
+					value = value * 10 + (*c - '0');
+				}
+				int64_t index = negative ? int64_t(size) - value : value - 1;
+				return ((index >= 0) && (index < int64_t(size))) ? int(index) : -1;
+			}
+
+			// A corner as "v", "v/vt", "v//vn" or "v/vt/vn". False if its position does not exist.
+			bool read_corner(const std::string& word, corner& out) {
+				const char* s = word.data();
+				const char* end = s + word.size();
+				const char* slash = static_cast<const char*>(memchr(s, '/', word.size()));
+				out = corner();
+				out.pos = index_of(s, slash ? slash : end, positions.size());
+				if (slash) {
+					const char* uv_start = slash + 1;
+					const char* slash2 = static_cast<const char*>(memchr(uv_start, '/', size_t(end - uv_start)));
+					out.uv = index_of(uv_start, slash2 ? slash2 : end, uvs.size());
+					if (slash2) {
+						out.normal = index_of(slash2 + 1, end, file_normals.size());
+					}
+				}
+				return out.pos >= 0;
+			}
+
+			part& part_now() {
+				if (!current) {
+					current = new part();
+					parts.push_back(current);
+				}
+				return *current;
+			}
+
+			// Starts a new part, unless the one now has nothing in it yet, which just gets the name.
+			void start_part(const std::string& name) {
+				if (current && current->vertices.empty()) {
+					current->name = name;
+					return;
+				}
+				current = new part();
+				current->name = name;
+				parts.push_back(current);
+			}
+
+			uint32_t vertex_of(part& p, const corner& c, uint32_t smoothing) {
+				vertex_key key = {c.pos, c.uv, c.normal, c.normal >= 0 ? 0u : smoothing, material};
+				auto it = p.lookup.find(key);
+				if (it != p.lookup.end()) {
+					return it->second;
+				}
+				vertex_info v;
+				vector3 pos = positions[size_t(c.pos)];
+				v.pos = {-pos[0], pos[1], pos[2]};
+				if (c.normal >= 0) {
+					vector3 n = file_normals[size_t(c.normal)];
+					v.normal = {-n[0], n[1], n[2]};
+				}
+				if (colored) {
+					v.color = colors[size_t(c.pos)];
+				}
+				if (c.uv >= 0) {
+					vector2 uv = uvs[size_t(c.uv)];
+					v.uv = {uv[0], 1 - uv[1]};
+					v.uv2 = v.uv;
+				}
+				uint32_t index = uint32_t(p.vertices.size());
+				p.vertices.push_back(v);
+				int made = -1;
+				if (c.normal < 0) {
+					smooth_key sk = {c.pos, smoothing};
+					auto si = p.smooth_lookup.find(sk);
+					if (si == p.smooth_lookup.end()) {
+						si = p.smooth_lookup.emplace(sk, uint32_t(p.normals.size())).first;
+						p.normals.push_back({0, 0, 0});
+					}
+					made = int(si->second);
+				}
+				p.made_normal.push_back(made);
+				p.lookup.emplace(key, index);
+				return index;
+			}
+
+			std::vector<uint32_t>& triangles_of(part& p) {
+				if (p.triangles.size() <= material) {
+					p.triangles.resize(material + 1);
+				}
+				return p.triangles[material];
+			}
+
+			// The corners of a face as triangles (as three numbers each into the corners), the way the file goes around: by cutting off ears
+			// in the plane the face is most in, which also works for faces that are not convex. Faces that are not flat or cross themselves
+			// get what is left as a fan.
+			void triangulate(const std::vector<corner>& corners, std::vector<uint32_t>& out) {
+				size_t count = corners.size();
+				if (count == 3) {
+					out.insert(out.end(), {0, 1, 2});
+					return;
+				}
+				// The normal of the face by Newell's method, and the two axes of the plane it is most in.
+				vector3 n = {0, 0, 0};
+				for (size_t i = 0; i < count; i++) {
+					const vector3& a = positions[size_t(corners[i].pos)];
+					const vector3& b = positions[size_t(corners[(i + 1) % count].pos)];
+					n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+					n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+					n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+				}
+				uint32_t drop = 2;
+				if ((fabsf(n[0]) > fabsf(n[1])) && (fabsf(n[0]) > fabsf(n[2]))) {
+					drop = 0;
+				} else if (fabsf(n[1]) > fabsf(n[2])) {
+					drop = 1;
+				}
+				uint32_t ax = (drop + 1) % 3, ay = (drop + 2) % 3;
+				float sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
+				auto at = [&](size_t i, float& x, float& y) {
+					const vector3& p = positions[size_t(corners[i].pos)];
+					x = p[ax];
+					y = p[ay] * sign;
+				};
+				std::vector<uint32_t> left(count);
+				for (size_t i = 0; i < count; i++) {
+					left[i] = uint32_t(i);
+				}
+				size_t guard = count * count;
+				while ((left.size() > 3) && guard--) {
+					bool cut = false;
+					// Starting at the second corner makes a convex face the fan around its first corner, as most tools cut it.
+					for (size_t k = 0; k < left.size(); k++) {
+						size_t i = (k + 1) % left.size();
+						size_t ip = (i + left.size() - 1) % left.size(), in = (i + 1) % left.size();
+						float x0, y0, x1, y1, x2, y2;
+						at(left[ip], x0, y0);
+						at(left[i], x1, y1);
+						at(left[in], x2, y2);
+						float area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+						if (area <= 0) {
+							continue; // Not convex here.
+						}
+						bool inside = false;
+						for (size_t j = 0; (j < left.size()) && !inside; j++) {
+							if ((j == ip) || (j == i) || (j == in)) {
+								continue;
+							}
+							float px, py;
+							at(left[j], px, py);
+							float d0 = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
+							float d1 = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
+							float d2 = (x0 - x2) * (py - y2) - (px - x2) * (y0 - y2);
+							inside = (d0 >= 0) && (d1 >= 0) && (d2 >= 0);
+						}
+						if (inside) {
+							continue;
+						}
+						out.insert(out.end(), {left[ip], left[i], left[in]});
+						left.erase(left.begin() + ptrdiff_t(i));
+						cut = true;
+						break;
+					}
+					if (!cut) {
+						break;
+					}
+				}
+				for (size_t i = 1; i + 1 < left.size(); i++) {
+					out.insert(out.end(), {left[0], left[i], left[i + 1]});
+				}
+			}
+
+			void add_face(line_reader& line) {
+				std::vector<corner> corners;
+				while (!line.done() && (corners.size() < max_face_corners)) {
+					std::string word = line.word();
+					if (word.empty()) {
+						break;
+					}
+					corner c;
+					if (read_corner(word, c)) {
+						corners.push_back(c);
+					}
+				}
+				if (corners.size() < 3) {
+					return;
+				}
+				part& p = part_now();
+				uint32_t smoothing = smooth ? smooth : (0x80000000u | (flat_faces++ & 0x7FFFFFFFu));
+				std::vector<uint32_t> order;
+				triangulate(corners, order);
+				std::vector<uint32_t>& into = triangles_of(p);
+				for (size_t i = 0; i + 2 < order.size(); i += 3) {
+					const corner& a = corners[order[i]];
+					const corner& b = corners[order[i + 1]];
+					const corner& c = corners[order[i + 2]];
+					if ((a.pos == b.pos) || (b.pos == c.pos) || (a.pos == c.pos)) {
 						continue;
 					}
-					vector3 n   = p->normals[size_t(made)];
-					float   len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-					if (len > 1e-20f) {
-						p->vertices[v].normal = { -n[0] / len, n[1] / len, n[2] / len };
-					} else {
-						p->vertices[v].normal = { 0, 1, 0 };
+					uint32_t va = vertex_of(p, a, smoothing), vb = vertex_of(p, b, smoothing), vc = vertex_of(p, c, smoothing);
+					// The normal of the face (as large as it is), for the corners whose normals are made here.
+					const vector3 &pa = positions[size_t(a.pos)], &pb = positions[size_t(b.pos)], &pc = positions[size_t(c.pos)];
+					vector3 f = cross(pb - pa, pc - pa);
+					for (uint32_t v : {va, vb, vc}) {
+						int made = p.made_normal[v];
+						if (made >= 0) {
+							p.normals[size_t(made)] += f;
+						}
 					}
+					// The front of a face is where its corners go around the other way here, so two corners change places.
+					into.insert(into.end(), {va, vc, vb});
 				}
-				std::vector<bool> moved(p->vertices.size(), false);
-				for (uint32_t number = 0; number < p->triangles.size(); number++) {
-					move_coordinates(*p, number, moved);
-				}
-
-				node_info* n = new node_info();
-				n->parent    = 0;
-				if (!p->name.empty()) {
-					n->name = duplicate(p->name);
-				}
-				n->vertices.reserve(uint32_t(p->vertices.size()));
-				for (const vertex_info& v : p->vertices) {
-					n->vertices.push(v);
-				}
-				auto add_group = [&](std::vector<uint32_t>& indices, uint32_t number, bool lines) {
-					if (indices.empty()) {
-						return;
-					}
-					triangle_group* g = new triangle_group();
-					g->brush          = brush_of(number);
-					g->lines          = lines;
-					g->indices.reserve(uint32_t(indices.size()));
-					for (uint32_t i : indices) {
-						g->indices.push(i);
-					}
-					n->groups.push(g);
-				};
-				for (uint32_t number = 0; number < p->triangles.size(); number++) {
-					add_group(p->triangles[number], number, false);
-				}
-				for (uint32_t number = 0; number < p->lines.size(); number++) {
-					add_group(p->lines[number], number, true);
-				}
-				n->has_mesh = n->groups.size > 0;
-				any         = any || n->has_mesh;
-				m.nodes.push(n);
 			}
-			return any;
+
+			void add_line(line_reader& line) {
+				std::vector<corner> ends;
+				while (!line.done()) {
+					std::string word = line.word();
+					if (word.empty()) {
+						break;
+					}
+					corner c;
+					if (read_corner(word, c)) {
+						c.normal = -1;
+						ends.push_back(c);
+					}
+				}
+				if (ends.size() < 2) {
+					return;
+				}
+				part& p = part_now();
+				if (p.lines.size() <= material) {
+					p.lines.resize(material + 1);
+				}
+				for (size_t i = 0; i + 1 < ends.size(); i++) {
+					if (ends[i].pos == ends[i + 1].pos) {
+						continue;
+					}
+					// Lines have no faces to make normals from: theirs point up (as for glTF). A smoothing group of their own keeps them apart from faces.
+					p.lines[material].push_back(vertex_of(p, ends[i], 0xFFFFFFFFu));
+					p.lines[material].push_back(vertex_of(p, ends[i + 1], 0xFFFFFFFFu));
+				}
+			}
+
+			// Reads the .mtl files of an "mtllib" line: the whole rest of the line names one file, or else each word does.
+			void add_library(line_reader& line) {
+				std::string whole = line.rest();
+				if (whole.empty()) {
+					return;
+				}
+				if (read_library(whole)) {
+					return;
+				}
+				line_reader words = {whole.data(), whole.data() + whole.size()};
+				while (!words.done()) {
+					std::string name = words.word();
+					if (!name.empty()) {
+						read_library(name);
+					}
+				}
+			}
+
+			bool read_library(const std::string& name) {
+				std::string file = folder + name;
+				bb_mapped_file_scope mapped;
+				if (!mapped.open(bb_native_path(file.c_str()))) {
+					return false;
+				}
+				std::string texture_folder = folder_of(name);
+				for (char& c : texture_folder) {
+					if (c == '\\')
+						c = '/';
+				}
+				read_mtl(reinterpret_cast<const char*>(mapped.data()), mapped.size(), texture_folder, materials);
+				return true;
+			}
+
+			void use_material(const std::string& name) {
+				auto it = material_numbers.find(name);
+				if (it == material_numbers.end()) {
+					it = material_numbers.emplace(name, uint32_t(material_names.size())).first;
+					material_names.push_back(name);
+				}
+				material = it->second;
+			}
+
+			bool read(const char* text, size_t size) {
+				text_lines lines = {text, text + size, {}};
+				line_reader line = {nullptr, nullptr};
+				while (lines.next(line)) {
+					std::string command = line.word();
+					if (command.empty()) {
+						continue;
+					}
+					if (command == "v") {
+						vector3 p = {0, 0, 0};
+						float v[4];
+						int got = 0;
+						while ((got < 4) && line.number(v[got])) {
+							got++;
+						}
+						if (got < 3) {
+							return false;
+						}
+						p = {v[0], v[1], v[2]};
+						positions.push_back(p);
+						vector4 c = {1, 1, 1, 1};
+						if (got == 4) {
+							// A color has three numbers after the position; a fourth number alone is the weight of a rational curve.
+							float g, b;
+							if (line.number(g) && line.number(b)) {
+								c = {v[3], g, b, 1};
+								colored = true;
+							}
+						}
+						colors.push_back(c);
+					} else if (command == "vt") {
+						vector2 uv = {0, 0};
+						line.number(uv[0]);
+						line.number(uv[1]);
+						uvs.push_back(uv);
+					} else if (command == "vn") {
+						vector3 n = {0, 0, 0};
+						line.number(n[0]);
+						line.number(n[1]);
+						line.number(n[2]);
+						file_normals.push_back(n);
+					} else if (command == "f" || command == "fo") {
+						add_face(line);
+					} else if (command == "l") {
+						add_line(line);
+					} else if (command == "o" || command == "g") {
+						start_part(line.rest());
+					} else if (command == "usemtl") {
+						use_material(line.rest());
+					} else if (command == "mtllib") {
+						add_library(line);
+					} else if (command == "s") {
+						std::string word = line.word();
+						if (same_word(word, "off")) {
+							smooth = 0;
+						} else {
+							smooth = uint32_t(strtoul(word.c_str(), nullptr, 10)) & 0x7FFFFFFFu;
+						}
+					}
+				}
+				return true;
+			}
+
+			// The brush of a material, for parts with or without vertex colors.
+			int brush_of(uint32_t number) {
+				auto found = materials.find(material_names[number]);
+				material_info* info = (number != 0) && (found != materials.end()) ? &found->second : nullptr;
+				if (!info && !colored) {
+					return -1; // No material: what LoadMesh gives anything without a brush.
+				}
+				material_info& data = info ? *info : plain;
+				int& slot = info ? data.made[colored ? 1 : 0] : plain.made[1];
+				if (slot >= 0) {
+					return slot;
+				}
+				brush_info b;
+				b.color = data.color;
+				// Ns is the exponent of the highlight (0 to 1000), which Blitz3D does not have: it only has how strong the highlight is. A material
+				// without Ks or one that is drawn without highlights (illum 0 and 1) has none.
+				bool shiny = info && (data.illum >= 2) && (!data.has_ks || (data.specular > 0));
+				b.shininess = shiny ? std::min(std::max(data.exponent / 1000.0f, 0.0f), 1.0f) : 0.0f;
+				if (info && (data.illum == 0)) {
+					b.fx |= 1; // Only the color, no light.
+				}
+				if (colored) {
+					b.fx |= 2;
+				}
+				if (!data.diffuse.name.empty()) {
+					int flags = 1 | 8;
+					if (!data.alpha.name.empty()) {
+						flags |= 2; // The picture has the see-through parts (map_d is mostly the same picture).
+					}
+					if (data.diffuse.clamp) {
+						flags |= 16 | 32;
+					}
+					b.texture = texture_of(data.diffuse.name, flags, 0);
+					// A normal map (TextureBlend 6) takes the first layer and the picture the second, which only solid drawing does.
+					if (!data.normal.name.empty() && (flags & 2) == 0 && (b.color[3] >= 1)) {
+						b.normal = texture_of(data.normal.name, 1 | 8, 6);
+					}
+				}
+				m.brushes.push(b);
+				slot = int(m.brushes.size) - 1;
+				return slot;
+			}
+
+			material_info plain; // For faces without a material (or one that no .mtl file has) in a model with vertex colors.
+			std::unordered_map<std::string, int> texture_numbers;
+
+			int texture_of(const std::string& name, int flags, int blend) {
+				std::string key = name + "\n" + std::to_string(flags) + "\n" + std::to_string(blend);
+				auto it = texture_numbers.find(key);
+				if (it != texture_numbers.end()) {
+					return it->second;
+				}
+				tex_info info;
+				info.name = duplicate(name);
+				info.flags = flags;
+				info.blend = blend;
+				m.textures.push(info);
+				int index = int(m.textures.size) - 1;
+				texture_numbers[key] = index;
+				return index;
+			}
+
+			// The coordinates of the picture as -o and -s move them: the first set is moved, the second keeps them as the file has them.
+			void move_coordinates(part& p, uint32_t number, std::vector<bool>& moved) {
+				auto found = materials.find(material_names[number]);
+				if ((number == 0) || (found == materials.end()) || !found->second.diffuse.moves() || found->second.diffuse.name.empty()) {
+					return;
+				}
+				const map_info& map = found->second.diffuse;
+				for (uint32_t v : p.triangles[number]) {
+					if (moved[v])
+						continue;
+					moved[v] = true;
+					vertex_info& vertex = p.vertices[v];
+					// The file's v goes up: the move is made there, then turned back to Blitz3D's.
+					float u = vertex.uv2[0], w = 1 - vertex.uv2[1];
+					u = u * map.scale[0] + map.offset[0];
+					w = w * map.scale[1] + map.offset[1];
+					vertex.uv[0] = u;
+					vertex.uv[1] = 1 - w;
+				}
+			}
+
+			bool build() {
+				// Everything hangs from one node at the top.
+				node_info* top = new node_info();
+				m.nodes.push(top);
+				bool any = false;
+				for (part* p : parts) {
+					if (p->vertices.empty()) {
+						continue;
+					}
+					// The normals that are made: those of the faces around each, mirrored like the positions.
+					for (size_t v = 0; v < p->vertices.size(); v++) {
+						int made = p->made_normal[v];
+						if (made < 0) {
+							continue;
+						}
+						vector3 n = p->normals[size_t(made)];
+						float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+						if (len > 1e-20f) {
+							p->vertices[v].normal = {-n[0] / len, n[1] / len, n[2] / len};
+						} else {
+							p->vertices[v].normal = {0, 1, 0};
+						}
+					}
+					std::vector<bool> moved(p->vertices.size(), false);
+					for (uint32_t number = 0; number < p->triangles.size(); number++) {
+						move_coordinates(*p, number, moved);
+					}
+
+					node_info* n = new node_info();
+					n->parent = 0;
+					if (!p->name.empty()) {
+						n->name = duplicate(p->name);
+					}
+					n->vertices.reserve(uint32_t(p->vertices.size()));
+					for (const vertex_info& v : p->vertices) {
+						n->vertices.push(v);
+					}
+					auto add_group = [&](std::vector<uint32_t>& indices, uint32_t number, bool lines) {
+						if (indices.empty()) {
+							return;
+						}
+						triangle_group* g = new triangle_group();
+						g->brush = brush_of(number);
+						g->lines = lines;
+						g->indices.reserve(uint32_t(indices.size()));
+						for (uint32_t i : indices) {
+							g->indices.push(i);
+						}
+						n->groups.push(g);
+					};
+					for (uint32_t number = 0; number < p->triangles.size(); number++) {
+						add_group(p->triangles[number], number, false);
+					}
+					for (uint32_t number = 0; number < p->lines.size(); number++) {
+						add_group(p->lines[number], number, true);
+					}
+					n->has_mesh = n->groups.size > 0;
+					any = any || n->has_mesh;
+					m.nodes.push(n);
+				}
+				return any;
+			}
+		};
+	} // namespace obj
+
+	bool read_obj(const char* path, const uint8_t* data, size_t size, model& m) {
+		obj::builder b(path, m);
+		if (!b.read(reinterpret_cast<const char*>(data), size)) {
+			return false;
 		}
-	};
-} // namespace obj
-
-bool read_obj(const char* path, const uint8_t* data, size_t size, model& m)
-{
-	obj::builder b(path, m);
-	if (!b.read(reinterpret_cast<const char*>(data), size)) {
-		return false;
+		return b.build();
 	}
-	return b.build();
-}
 
-bool is_obj(const char* path)
-{
-	size_t length = path ? strlen(path) : 0;
-	if (length < 4) {
-		return false;
+	bool is_obj(const char* path) {
+		size_t length = path ? strlen(path) : 0;
+		if (length < 4) {
+			return false;
+		}
+		const char* ext = path + length - 4;
+		return (ext[0] == '.') && ((ext[1] | 0x20) == 'o') && ((ext[2] | 0x20) == 'b') && ((ext[3] | 0x20) == 'j');
 	}
-	const char* ext = path + length - 4;
-	return (ext[0] == '.') && ((ext[1] | 0x20) == 'o') && ((ext[2] | 0x20) == 'b') && ((ext[3] | 0x20) == 'j');
-}
 } // namespace bb::models

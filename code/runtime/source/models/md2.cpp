@@ -13,31 +13,29 @@
 
 // Models of Quake 2 (.md2): a mesh whose vertices are in a position for every frame, and move from one to the next.
 
-#include "math/vector.hpp"
-#include "scene/scene.hpp"
-
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include <unordered_map>
-#include "files/path.h"
 #include "core/mapped_file.h"
+#include "files/path.h"
+#include "math/vector.hpp"
+#include "scene/scene.hpp"
 
 extern "C" {
-__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
 namespace bb {
 	// What is in the file, and is the same for all copies of the model.
 	struct md2_data {
-		int           refs   = 1;
-		int           frames = 0, verts = 0, tris = 0;
+		int refs = 1;
+		int frames = 0, verts = 0, tris = 0;
 		buffer<float> positions; // For every frame, for every vertex: x, y, z.
-		buffer<float> normals;   // The same.
-		buffer<float> uvs;       // For every vertex: u, v.
+		buffer<float> normals; // The same.
+		buffer<float> uvs; // For every vertex: u, v.
 		buffer<uint32_t> indices;
 		// For a pose that is not worked out on the CPU yet (surface::pose_pending): for every frame, the box around its positions (lowest x,
 		// y, z, then highest) and the square of its longest edge of a triangle, made the first time the model is shown.
@@ -47,28 +45,27 @@ namespace bb {
 
 	// What one copy of the model is doing.
 	struct md2_state {
-		md2_data*     data = nullptr;
-		int           mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
-		float         time = 0, speed = 0;
-		int           first = 0, last = 0, length = 0;
-		int           frame_a = 0, frame_b = 0;
-		float         blend = 0;
-		float         transition_time = 0, transition_speed = 0;
+		md2_data* data = nullptr;
+		int mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
+		float time = 0, speed = 0;
+		int first = 0, last = 0, length = 0;
+		int frame_a = 0, frame_b = 0;
+		float blend = 0;
+		float transition_time = 0, transition_speed = 0;
 		buffer<float> from_positions, from_normals; // How it looked when the animation was changed.
-		uint32_t      from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
+		uint32_t from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
 		// What show wrote into the surface last, for posing on the GPU (graphics/pose.cpp): the two poses (shown_from: the first is the
 		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
-		bool          shown_from  = false;
-		int           shown_a = 0, shown_b = 0;
-		float         shown_blend  = 0;
-		uint32_t      pose_version = UINT32_MAX;
+		bool shown_from = false;
+		int shown_a = 0, shown_b = 0;
+		float shown_blend = 0;
+		uint32_t pose_version = UINT32_MAX;
 		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
-		float         from_box[6] = {};
-		float         from_edge   = 0;
+		float from_box[6] = {};
+		float from_edge = 0;
 	};
 
-	static void release_data(md2_data* d)
-	{
+	static void release_data(md2_data* d) {
 		if (--d->refs > 0) {
 			return;
 		}
@@ -81,39 +78,36 @@ namespace bb {
 		delete d;
 	}
 
-	void destroy_md2(md2_state* s)
-	{
+	void destroy_md2(md2_state* s) {
 		s->from_positions.release();
 		s->from_normals.release();
 		release_data(s->data);
 		delete s;
 	}
 
-	bool md2_shown_pose(entity const& e, md2_pose& out)
-	{
+	bool md2_shown_pose(entity const & e, md2_pose& out) {
 		if (!md2_of(e) || !e.look.md2->data || (e.surfaces.size == 0)) {
 			return false;
 		}
-		md2_state&       s = *e.look.md2;
-		md2_data const&  d = *s.data;
-		out.data           = &d;
-		out.positions      = d.positions.data;
-		out.normals        = d.normals.data;
-		out.frames         = uint32_t(d.frames);
-		out.vertices       = uint32_t(d.verts);
-		out.from           = s.shown_from;
+		md2_state& s = *e.look.md2;
+		md2_data const & d = *s.data;
+		out.data = &d;
+		out.positions = d.positions.data;
+		out.normals = d.normals.data;
+		out.frames = uint32_t(d.frames);
+		out.vertices = uint32_t(d.verts);
+		out.from = s.shown_from;
 		out.from_positions = s.from_positions.data;
-		out.from_normals   = s.from_normals.data;
-		out.from_serial    = s.from_serial;
-		out.frame_a        = uint32_t(s.shown_a);
-		out.frame_b        = uint32_t(s.shown_b);
-		out.blend          = s.shown_blend;
-		out.pose_version   = &s.pose_version;
+		out.from_normals = s.from_normals.data;
+		out.from_serial = s.from_serial;
+		out.frame_a = uint32_t(s.shown_a);
+		out.frame_b = uint32_t(s.shown_b);
+		out.blend = s.shown_blend;
+		out.pose_version = &s.pose_version;
 		return !s.shown_from || (s.from_positions.size == out.vertices * 3);
 	}
 
-	static void copy_floats(buffer<float>& to, buffer<float> const& from)
-	{
+	static void copy_floats(buffer<float>& to, buffer<float> const & from) {
 		to.reserve(from.size);
 		if (from.size) {
 			memcpy(to.data, from.data, size_t(from.size) * sizeof(float));
@@ -121,16 +115,15 @@ namespace bb {
 		to.size = from.size;
 	}
 
-	md2_state* clone_md2(md2_state const& from)
-	{
+	md2_state* clone_md2(md2_state const & from) {
 		md2_state* copy = new md2_state();
-		copy->data      = from.data;
+		copy->data = from.data;
 		copy->data->refs++;
 		// It stands still, whatever the original is doing, in the pose that the original showed (its vertices are copied), which the GPU
 		// has to be able to make again.
-		copy->shown_from  = from.shown_from;
-		copy->shown_a     = from.shown_a;
-		copy->shown_b     = from.shown_b;
+		copy->shown_from = from.shown_from;
+		copy->shown_a = from.shown_a;
+		copy->shown_b = from.shown_b;
 		copy->shown_blend = from.shown_blend;
 		if (from.shown_from) {
 			copy_floats(copy->from_positions, from.from_positions);
@@ -141,8 +134,7 @@ namespace bb {
 		return copy;
 	}
 
-	static void normalize(vector3& v)
-	{
+	static void normalize(vector3& v) {
 		float length = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (length > 1e-12f) {
 			v[0] /= length;
@@ -152,31 +144,29 @@ namespace bb {
 	}
 
 	// How the model looks, between two frames, as positions and normals for the vertices.
-	static void pose(md2_data const& d, int frame_a, int frame_b, float blend, float* positions, float* normals)
-	{
+	static void pose(md2_data const & d, int frame_a, int frame_b, float blend, float* positions, float* normals) {
 		const float* pa = d.positions.data + size_t(frame_a) * size_t(d.verts) * 3;
 		const float* pb = d.positions.data + size_t(frame_b) * size_t(d.verts) * 3;
 		const float* na = d.normals.data + size_t(frame_a) * size_t(d.verts) * 3;
 		const float* nb = d.normals.data + size_t(frame_b) * size_t(d.verts) * 3;
 		for (size_t i = 0; i < size_t(d.verts) * 3; i++) {
 			positions[i] = (pb[i] - pa[i]) * blend + pa[i];
-			normals[i]   = (nb[i] - na[i]) * blend + na[i];
+			normals[i] = (nb[i] - na[i]) * blend + na[i];
 		}
 	}
 
 	// Where the vertices are now, which is what a change of animation starts from.
-	static void current_pose(md2_state const& s, float* positions, float* normals)
-	{
-		md2_data const& d = *s.data;
+	static void current_pose(md2_state const & s, float* positions, float* normals) {
+		md2_data const & d = *s.data;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
-			int          frame = int(s.time);
-			frame              = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
-			const float* pf    = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
-			const float* nf    = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
+			int frame = int(s.time);
+			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
+			const float* pf = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
+			const float* nf = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
 			for (size_t i = 0; i < size_t(d.verts) * 3; i++) {
 				positions[i] = (pf[i] - s.from_positions[uint32_t(i)]) * s.transition_time + s.from_positions[uint32_t(i)];
-				normals[i]   = (nf[i] - s.from_normals[uint32_t(i)]) * s.transition_time + s.from_normals[uint32_t(i)];
+				normals[i] = (nf[i] - s.from_normals[uint32_t(i)]) * s.transition_time + s.from_normals[uint32_t(i)];
 			}
 		} else {
 			pose(d, s.frame_a, s.frame_b, s.blend, positions, normals);
@@ -184,14 +174,13 @@ namespace bb {
 	}
 
 	// The box around the positions of a pose (lowest x, y, z, then highest), and the square of the longest edge of its triangles.
-	static void measure_pose(md2_data const& d, const float* positions, float* box, float& edge)
-	{
+	static void measure_pose(md2_data const & d, const float* positions, float* box, float& edge) {
 		box[0] = box[1] = box[2] = 1e30f;
 		box[3] = box[4] = box[5] = -1e30f;
 		for (size_t i = 0; i < size_t(d.verts); i++) {
 			for (int k = 0; k < 3; k++) {
-				float p    = positions[i * 3 + size_t(k)];
-				box[k]     = p < box[k] ? p : box[k];
+				float p = positions[i * 3 + size_t(k)];
+				box[k] = p < box[k] ? p : box[k];
 				box[3 + k] = p > box[3 + k] ? p : box[3 + k];
 			}
 		}
@@ -204,18 +193,17 @@ namespace bb {
 				}
 				const float* pa = positions + size_t(a) * 3;
 				const float* pb = positions + size_t(b) * 3;
-				float        dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
-				float        l  = dx * dx + dy * dy + dz * dz;
-				edge            = l > edge ? l : edge;
+				float dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
+				float l = dx * dx + dy * dy + dz * dz;
+				edge = l > edge ? l : edge;
 			}
 		}
 	}
 
 	// The two poses that the surface shows (what show recorded): the positions and normals of the first, of the second, and the blend.
-	static void shown_poses(md2_state const& s, const float*& pa, const float*& na, const float*& pb, const float*& nb)
-	{
-		md2_data const& d = *s.data;
-		const size_t    frame = size_t(d.verts) * 3;
+	static void shown_poses(md2_state const & s, const float*& pa, const float*& na, const float*& pb, const float*& nb) {
+		md2_data const & d = *s.data;
+		const size_t frame = size_t(d.verts) * 3;
 		if (s.shown_from) {
 			pa = s.from_positions.data;
 			na = s.from_normals.data;
@@ -229,28 +217,26 @@ namespace bb {
 
 	// Writes the pose that the model shows into its surface, straight from the frames of the file: every vertex is a blend of two positions
 	// (and of two normals), which are two frames, or the pose that a change of animation started from and the first frame of the new one.
-	void md2_pose_vertices(surface& surf, md2_state& s)
-	{
-		md2_data const& d = *s.data;
+	void md2_pose_vertices(surface& surf, md2_state& s) {
+		md2_data const & d = *s.data;
 		const float *pa, *pb, *na, *nb;
 		shown_poses(s, pa, na, pb, nb);
 		const float blend = s.shown_blend;
 		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
-			vertex3d&    v = surf.vertices[uint32_t(i)];
+			vertex3d& v = surf.vertices[uint32_t(i)];
 			const size_t k = size_t(i) * 3;
-			v.x            = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
-			v.y            = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
-			v.z            = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
-			vector3 n      = { (nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2] };
+			v.x = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
+			v.y = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
+			v.z = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
+			vector3 n = {(nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2]};
 			normalize(n);
 			v.set_normal(n);
 		}
 	}
 
-	bool md2_pose_may_have_long_edges(surface const& surf, float limit)
-	{
-		md2_state const& s = *surf.pose_md2;
-		md2_data const&  d = *s.data;
+	bool md2_pose_may_have_long_edges(surface const & surf, float limit) {
+		md2_state const & s = *surf.pose_md2;
+		md2_data const & d = *s.data;
 		// An edge of a blend of two poses is the same blend of the edge in both, so it is no longer than the longer of the two.
 		float a = s.shown_from ? s.from_edge : d.frame_edges[uint32_t(s.shown_a)];
 		float b = d.frame_edges[uint32_t(s.shown_b)];
@@ -259,28 +245,27 @@ namespace bb {
 
 	// Shows the pose that the animation is at: records which two poses and the blend (what the GPU poses from, see md2_shown_pose), and
 	// leaves the vertices to the CPU for when something reads them (realize_pose), with a box around them for culling.
-	static void show(entity& e, int handle)
-	{
+	static void show(entity& e, int handle) {
 		md2_state& s = *e.look.md2;
 		if (e.surfaces.size == 0) {
 			return;
 		}
-		md2_data&  d    = *s.data;
-		surface&   surf = *e.surfaces[0];
-		float      blend;
+		md2_data& d = *s.data;
+		surface& surf = *e.surfaces[0];
+		float blend;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
 			int frame = int(s.time);
-			frame     = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
-			blend     = s.transition_time;
+			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
+			blend = s.transition_time;
 			s.shown_from = true;
-			s.shown_a    = 0;
-			s.shown_b    = frame;
+			s.shown_a = 0;
+			s.shown_b = frame;
 		} else {
 			blend = s.blend;
 			s.shown_from = false;
-			s.shown_a    = s.frame_a;
-			s.shown_b    = s.frame_b;
+			s.shown_a = s.frame_a;
+			s.shown_b = s.frame_b;
 		}
 		s.shown_blend = blend;
 		if (d.frame_boxes.size == 0) {
@@ -307,7 +292,7 @@ namespace bb {
 				surf.pose_box[0][k] = lo - pad;
 				surf.pose_box[1][k] = hi + pad;
 			}
-			surf.pose_md2     = &s;
+			surf.pose_md2 = &s;
 			surf.pose_pending = true;
 		} else {
 			surf.pose_pending = false;
@@ -316,8 +301,7 @@ namespace bb {
 	}
 
 	// Moves the animation of a model on by some frames.
-	void md2_animate(int handle, float elapsed)
-	{
+	void md2_animate(int handle, float elapsed) {
 		entity* e = get_entity(handle);
 		if (!e || !md2_of(*e) || !e->look.md2->mode) {
 			return;
@@ -342,7 +326,7 @@ namespace bb {
 				if (s.mode == 1) {
 					s.time += float(s.length);
 				} else if (s.mode == 2) {
-					s.time  = float(s.first) + (float(s.first) - s.time);
+					s.time = float(s.first) + (float(s.first) - s.time);
 					s.speed = -s.speed;
 				} else {
 					s.time = float(s.first);
@@ -353,7 +337,7 @@ namespace bb {
 				if (s.mode == 1) {
 					s.time -= float(s.length);
 				} else if (s.mode == 2) {
-					s.time  = float(s.last) - (s.time - float(s.last));
+					s.time = float(s.last) - (s.time - float(s.last));
 					s.speed = -s.speed;
 				} else {
 					s.time = float(s.last);
@@ -371,7 +355,7 @@ namespace bb {
 		}
 		s.frame_a = s.frame_a >= s.data->frames ? s.data->frames - 1 : s.frame_a;
 		s.frame_b = s.frame_b >= s.data->frames ? s.data->frames - 1 : s.frame_b;
-		s.blend   = s.time - floorf(s.time);
+		s.blend = s.time - floorf(s.time);
 		show(*e, handle);
 	}
 } // namespace bb
@@ -381,19 +365,24 @@ using blitzllvm::vector3;
 
 namespace bb::models::md2 {
 #pragma pack(push, 1)
+
 	struct header {
 		int magic, version, skin_width, skin_height, frame_size, skins, vertices, texture_coordinates, triangles, commands, frames;
 		int skins_at, texture_coordinates_at, triangles_at, frames_at, commands_at, end_at;
 	};
+
 	struct texture_coordinate {
 		short u, v;
 	};
+
 	struct file_vertex {
 		unsigned char x, y, z, normal;
 	};
+
 	struct file_triangle {
 		unsigned short vertices[3], texture_coordinates[3];
 	};
+
 #pragma pack(pop)
 
 	struct corner {
@@ -401,8 +390,7 @@ namespace bb::models::md2 {
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
-	static bool read_at(bb_mapped_file_scope const& f, long offset, void* into, size_t size)
-	{
+	static bool read_at(bb_mapped_file_scope const & f, long offset, void* into, size_t size) {
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
 			return false;
 		}
@@ -413,8 +401,7 @@ namespace bb::models::md2 {
 	// How much memory the positions and normals of the frames of a model can take.
 	static constexpr uint64_t max_data_bytes = uint64_t(256) << 20;
 
-	static md2_data* read_md2(const char* path)
-	{
+	static md2_data* read_md2(const char* path) {
 		bb_mapped_file_scope f;
 		if (!f.open(bb_native_path(path))) {
 			return nullptr;
@@ -425,12 +412,7 @@ namespace bb::models::md2 {
 		}
 		// Counts from a file can say anything, so they have to fit in it.
 		long size = long(f.size());
-		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535)
-		    || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1)
-		    || (long(h.frames_at) < 0) || (long(h.frames_at) + long(h.frames) * long(h.frame_size) > size)
-		    || (h.frame_size < long(40 + h.vertices * 4))
-		    || (long(h.texture_coordinates_at) + long(h.texture_coordinates) * 4 > size)
-		    || (long(h.triangles_at) + long(h.triangles) * 12 > size)) {
+		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (long(h.frames_at) < 0) || (long(h.frames_at) + long(h.frames) * long(h.frame_size) > size) || (h.frame_size < long(40 + h.vertices * 4)) || (long(h.texture_coordinates_at) + long(h.texture_coordinates) * 4 > size) || (long(h.triangles_at) + long(h.triangles) * 12 > size)) {
 			return nullptr;
 		}
 
@@ -438,16 +420,15 @@ namespace bb::models::md2 {
 		uvs.reserve(uint32_t(h.texture_coordinates));
 		buffer<file_triangle> tris;
 		tris.reserve(uint32_t(h.triangles));
-		if (!read_at(f, h.texture_coordinates_at, uvs.data, size_t(h.texture_coordinates) * sizeof(texture_coordinate))
-		    || !read_at(f, h.triangles_at, tris.data, size_t(h.triangles) * sizeof(file_triangle))) {
+		if (!read_at(f, h.texture_coordinates_at, uvs.data, size_t(h.texture_coordinates) * sizeof(texture_coordinate)) || !read_at(f, h.triangles_at, tris.data, size_t(h.triangles) * sizeof(file_triangle))) {
 			uvs.release();
 			tris.release();
 			return nullptr;
 		}
 
 		md2_data* d = new md2_data();
-		d->frames   = h.frames;
-		d->tris     = h.triangles;
+		d->frames = h.frames;
+		d->tris = h.triangles;
 
 		// A vertex of the model is a vertex of the file with a texture coordinate, so the same one can be several.
 		buffer<corner> corners;
@@ -455,12 +436,12 @@ namespace bb::models::md2 {
 		for (int t = 0; t < h.triangles; t++) {
 			unsigned short triangle[3];
 			for (int c = 0; c < 3; c++) {
-				corner k = { tris.data[t].vertices[c], tris.data[t].texture_coordinates[c] };
+				corner k = {tris.data[t].vertices[c], tris.data[t].texture_coordinates[c]};
 				if ((k.vertex >= h.vertices) || (k.texture_coordinate >= h.texture_coordinates)) {
-					k = { 0, 0 };
+					k = {0, 0};
 				}
 				uint32_t found = corners.size;
-				auto     known = corner_of.find((uint32_t(k.vertex) << 16) | k.texture_coordinate);
+				auto known = corner_of.find((uint32_t(k.vertex) << 16) | k.texture_coordinate);
 				if (known != corner_of.end()) {
 					found = known->second;
 				}
@@ -496,7 +477,7 @@ namespace bb::models::md2 {
 		bool ok = true;
 		for (int frame = 0; frame < d->frames && ok; frame++) {
 			unsigned char block[40];
-			long          at = long(h.frames_at) + long(frame) * long(h.frame_size);
+			long at = long(h.frames_at) + long(frame) * long(h.frame_size);
 			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, size_t(h.vertices) * sizeof(file_vertex))) {
 				ok = false;
 				break;
@@ -505,12 +486,12 @@ namespace bb::models::md2 {
 			memcpy(scale.data(), block, 12);
 			memcpy(translate.data(), block + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
-			vector3 s = { scale[1], scale[2], scale[0] }, t = { translate[1], translate[2], translate[0] };
+			vector3 s = {scale[1], scale[2], scale[0]}, t = {translate[1], translate[2], translate[0]};
 
 			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
-			float* normals   = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
+			float* normals = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
 			for (int i = 0; i < d->verts; i++) {
-				file_vertex const& v = raw.data[corners[uint32_t(i)].vertex];
+				file_vertex const & v = raw.data[corners[uint32_t(i)].vertex];
 				positions[i * 3 + 0] = float(v.y) * s[0] + t[0];
 				positions[i * 3 + 1] = float(v.z) * s[1] + t[1];
 				positions[i * 3 + 2] = float(v.x) * s[2] + t[2];
@@ -523,8 +504,8 @@ namespace bb::models::md2 {
 			for (int t3 = 0; t3 < d->tris; t3++) {
 				uint32_t a = d->indices[uint32_t(t3) * 3], b = d->indices[uint32_t(t3) * 3 + 1], c = d->indices[uint32_t(t3) * 3 + 2];
 				const float *pa = positions + a * 3, *pb = positions + b * 3, *pc = positions + c * 3;
-				vector3      n      = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
-				uint32_t     ids[3] = { a, b, c };
+				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
+				uint32_t ids[3] = {a, b, c};
 				for (uint32_t id : ids) {
 					float* sum = sums.data + size_t(corners[id].vertex) * 3;
 					sum[0] += n[0];
@@ -550,12 +531,11 @@ namespace bb::models::md2 {
 			return nullptr;
 		}
 		d->positions.size = uint32_t(d->frames) * uint32_t(d->verts) * 3;
-		d->normals.size   = d->positions.size;
+		d->normals.size = d->positions.size;
 		return d;
 	}
 
-	static md2_state& need_md2(int32_t handle, const char* what)
-	{
+	static md2_state& need_md2(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e || !md2_of(*e)) {
 			char message[96];
@@ -565,101 +545,97 @@ namespace bb::models::md2 {
 		return *e->look.md2;
 	}
 } // namespace bb::models::md2
+
 using namespace bb::models::md2;
 
 extern "C" {
-// A model from a file, standing in its first frame. 0 if the file is not one.
-int32_t bb_load_md2(const char* file, int32_t parent)
-{
-	if (parent && !get_entity(parent)) {
-		bb_runtime_error("LoadMD2: the parent does not exist.");
-	}
-	md2_data* d = file ? read_md2(file) : nullptr;
-	if (!d) {
-		return 0;
-	}
-	int      handle = create_entity(entity_type::MESH, parent);
-	entity*  e      = get_entity(handle);
-	e->look.md2     = new md2_state();
-	note_animated(handle);
-	posed_models_made.store(true, std::memory_order_relaxed);
-	e->look.md2->data = d;
-	e->look.md2->frame_a = e->look.md2->frame_b = 0;
+	// A model from a file, standing in its first frame. 0 if the file is not one.
+	int32_t bb_load_md2(const char* file, int32_t parent) {
+		if (parent && !get_entity(parent)) {
+			bb_runtime_error("LoadMD2: the parent does not exist.");
+		}
+		md2_data* d = file ? read_md2(file) : nullptr;
+		if (!d) {
+			return 0;
+		}
+		int handle = create_entity(entity_type::MESH, parent);
+		entity* e = get_entity(handle);
+		e->look.md2 = new md2_state();
+		note_animated(handle);
+		posed_models_made.store(true, std::memory_order_relaxed);
+		e->look.md2->data = d;
+		e->look.md2->frame_a = e->look.md2->frame_b = 0;
 
-	surface* s = create_surface(handle);
-	for (int i = 0; i < d->verts; i++) {
-		vertex3d v = {};
-		v.u        = d->uvs[uint32_t(i) * 2];
-		v.v        = d->uvs[uint32_t(i) * 2 + 1];
-		v.set_white();
-		s->vertices.push(v);
-	}
-	for (uint32_t i = 0; i < d->indices.size; i++) {
-		s->indices.push(d->indices[i]);
-	}
-	show(*e, handle);
-	return handle;
-}
-
-// AnimateMD2 model, mode, speed, first frame, last frame, transition: mode 0 stops, 1 loops, 2 goes back and forth and
-// 3 plays once. With a transition the model changes into the first frame over that many frames.
-void bb_animate_md2(int32_t handle, int32_t mode, float speed, int32_t first, int32_t last, float transition)
-{
-	md2_state& s = need_md2(handle, "AnimateMD2");
-	int        frames = s.data->frames;
-	if (last < first) {
-		int t = first;
-		first = last;
-		last  = t;
-	}
-	first = first < 0 ? 0 : (first >= frames ? frames - 1 : first);
-	last  = last < 0 ? 0 : (last >= frames ? frames - 1 : last);
-
-	if (transition > 0) {
-		uint32_t count = uint32_t(s.data->verts) * 3;
-		buffer<float> positions, normals;
-		positions.reserve(count);
-		normals.reserve(count);
-		current_pose(s, positions.data, normals.data);
-		// The surface may still show the old pose from these, if nothing read it.
-		realize_poses(*get_entity(handle));
-		s.from_positions.release();
-		s.from_normals.release();
-		s.from_positions = positions;
-		s.from_normals   = normals;
-		s.from_positions.size = s.from_normals.size = count;
-		s.from_serial++;
-		measure_pose(*s.data, s.from_positions.data, s.from_box, s.from_edge);
-		s.transition_speed = 1.0f / transition;
-		s.transition_time  = 0;
-		mode |= 0x8000;
+		surface* s = create_surface(handle);
+		for (int i = 0; i < d->verts; i++) {
+			vertex3d v = {};
+			v.u = d->uvs[uint32_t(i) * 2];
+			v.v = d->uvs[uint32_t(i) * 2 + 1];
+			v.set_white();
+			s->vertices.push(v);
+		}
+		for (uint32_t i = 0; i < d->indices.size; i++) {
+			s->indices.push(d->indices[i]);
+		}
+		show(*e, handle);
+		return handle;
 	}
 
-	s.first  = first;
-	s.last   = last;
-	s.length = last - first;
-	s.speed  = speed;
-	s.time   = (((mode & 0x7fff) == 1) || (speed >= 0)) ? float(first) : float(last);
-	s.mode   = mode;
-	if ((speed == 0) || (s.length == 0)) {
-		s.frame_a = s.frame_b = int(s.time);
-		s.blend   = 0;
-		s.mode &= 0x8000;
+	// AnimateMD2 model, mode, speed, first frame, last frame, transition: mode 0 stops, 1 loops, 2 goes back and forth and
+	// 3 plays once. With a transition the model changes into the first frame over that many frames.
+	void bb_animate_md2(int32_t handle, int32_t mode, float speed, int32_t first, int32_t last, float transition) {
+		md2_state& s = need_md2(handle, "AnimateMD2");
+		int frames = s.data->frames;
+		if (last < first) {
+			int t = first;
+			first = last;
+			last = t;
+		}
+		first = first < 0 ? 0 : (first >= frames ? frames - 1 : first);
+		last = last < 0 ? 0 : (last >= frames ? frames - 1 : last);
+
+		if (transition > 0) {
+			uint32_t count = uint32_t(s.data->verts) * 3;
+			buffer<float> positions, normals;
+			positions.reserve(count);
+			normals.reserve(count);
+			current_pose(s, positions.data, normals.data);
+			// The surface may still show the old pose from these, if nothing read it.
+			realize_poses(*get_entity(handle));
+			s.from_positions.release();
+			s.from_normals.release();
+			s.from_positions = positions;
+			s.from_normals = normals;
+			s.from_positions.size = s.from_normals.size = count;
+			s.from_serial++;
+			measure_pose(*s.data, s.from_positions.data, s.from_box, s.from_edge);
+			s.transition_speed = 1.0f / transition;
+			s.transition_time = 0;
+			mode |= 0x8000;
+		}
+
+		s.first = first;
+		s.last = last;
+		s.length = last - first;
+		s.speed = speed;
+		s.time = (((mode & 0x7FFF) == 1) || (speed >= 0)) ? float(first) : float(last);
+		s.mode = mode;
+		if ((speed == 0) || (s.length == 0)) {
+			s.frame_a = s.frame_b = int(s.time);
+			s.blend = 0;
+			s.mode &= 0x8000;
+		}
 	}
-}
 
-float bb_md2_anim_time(int32_t handle)
-{
-	return need_md2(handle, "MD2AnimTime").time;
-}
+	float bb_md2_anim_time(int32_t handle) {
+		return need_md2(handle, "MD2AnimTime").time;
+	}
 
-int32_t bb_md2_anim_length(int32_t handle)
-{
-	return need_md2(handle, "MD2AnimLength").data->frames;
-}
+	int32_t bb_md2_anim_length(int32_t handle) {
+		return need_md2(handle, "MD2AnimLength").data->frames;
+	}
 
-int32_t bb_md2_animating(int32_t handle)
-{
-	return need_md2(handle, "MD2Animating").mode ? 1 : 0;
-}
+	int32_t bb_md2_animating(int32_t handle) {
+		return need_md2(handle, "MD2Animating").mode ? 1 : 0;
+	}
 }

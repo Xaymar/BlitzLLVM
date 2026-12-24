@@ -10,11 +10,6 @@
 // each vertex, and the animation stacks are baked by ufbx into keys for the position, rotation and scale of the nodes, one after the other like
 // the animations of a glTF file.
 
-#include "models/internal.hpp"
-#include "core/memory.h"
-
-#include "ufbx.h"
-
 #include <algorithm>
 #include <map>
 #include <math.h>
@@ -22,681 +17,671 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "core/memory.h"
+#include "models/internal.hpp"
+#include "ufbx.h"
 
 using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace fbx {
-	static constexpr float frames_per_second = 60;
+	namespace fbx {
+		static constexpr float frames_per_second = 60;
 
-	static char* duplicate(const std::string& s)
-	{
-		char* out = static_cast<char*>(bb_malloc(s.size() + 1));
-		memcpy(out, s.data(), s.size());
-		out[s.size()] = 0;
-		return out;
-	}
-
-	static std::string text(ufbx_string const& s)
-	{
-		return std::string(s.data, s.length);
-	}
-
-	// A position of the file as the model has it: x mirrored.
-	static vector3 point_in(ufbx_vec3 const& v)
-	{
-		return { -float(v.x), float(v.y), float(v.z) };
-	}
-
-	// A rotation of the file as the model has it, mirrored in x like the positions.
-	static quaternion rotation_in(ufbx_quat const& q)
-	{
-		float len = float(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
-		if (len < 1e-12f) {
-			return quaternion::identity();
-		}
-		return { .x = -float(q.x) / len, .y = float(q.y) / len, .z = float(q.z) / len, .w = float(q.w) / len };
-	}
-
-	// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
-	static matrix4x4 matrix_in(ufbx_matrix const& m)
-	{
-		matrix4x4 out = {};
-		for (uint32_t col = 0; col < 4; col++) {
-			for (uint32_t row = 0; row < 3; row++) {
-				float sign             = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
-				out[col * 4 + row]     = sign * float(m.cols[col].v[row]);
-			}
-			out[col * 4 + 3] = col == 3 ? 1.0f : 0.0f;
-		}
-		return out;
-	}
-
-	struct vertex_key {
-		uint32_t pos, normal, uv, uv2, color;
-
-		bool operator==(const vertex_key& o) const
-		{
-			return (pos == o.pos) && (normal == o.normal) && (uv == o.uv) && (uv2 == o.uv2) && (color == o.color);
-		}
-	};
-
-	static inline uint64_t mix(uint64_t x)
-	{
-		x ^= x >> 30;
-		x *= 0xbf58476d1ce4e5b9ull;
-		x ^= x >> 27;
-		x *= 0x94d049bb133111ebull;
-		x ^= x >> 31;
-		return x;
-	}
-
-	struct vertex_key_hash {
-		size_t operator()(const vertex_key& k) const
-		{
-			uint64_t h = mix(uint64_t(k.pos) | (uint64_t(k.normal) << 32));
-			h          = mix(h ^ (uint64_t(k.uv) | (uint64_t(k.uv2) << 32)));
-			return size_t(mix(h ^ k.color));
-		}
-	};
-
-	struct sample {
-		float frame;
-		float v[4];
-	};
-
-	struct pending_skin {
-		int                       node;
-		const ufbx_skin_deformer* skin;
-	};
-
-	class builder {
-		const ufbx_scene* scene;
-		model&            m;
-		std::unordered_map<const ufbx_node*, int>     node_map;
-		std::unordered_map<const ufbx_material*, int> brush_plain, brush_colored;
-		std::map<std::pair<std::string, int>, int>    texture_numbers;
-		std::vector<pending_skin>                     skins;
-		std::vector<matrix4x4>                        binds;
-
-	public:
-		builder(const ufbx_scene* scene, model& m) : scene(scene), m(m) {}
-
-		////////////////////////////////////////////////////////////////////////
-		// Materials
-		////////////////////////////////////////////////////////////////////////
-		// The texture of the model for a picture of the file, made once for each set of flags. The name is the one next to the model if the file
-		// has it, else the full one (of which the loader also tries the last part).
-		int model_texture(const ufbx_texture* texture, int flags, int blend)
-		{
-			if (!texture) {
-				return -1;
-			}
-			// A layered or procedural texture: its first picture.
-			if (!texture->has_file && (texture->file_textures.count > 0)) {
-				texture = texture->file_textures.data[0];
-			}
-			std::string name = text(texture->relative_filename);
-			if (name.empty()) {
-				name = text(texture->filename);
-			}
-			if (name.empty()) {
-				return -1;
-			}
-			if (texture->wrap_u == UFBX_WRAP_CLAMP) flags |= 16;
-			if (texture->wrap_v == UFBX_WRAP_CLAMP) flags |= 32;
-			auto key = std::make_pair(name, flags | (blend << 20));
-			auto it  = texture_numbers.find(key);
-			if (it != texture_numbers.end()) {
-				return it->second;
-			}
-			tex_info info;
-			info.name  = duplicate(name);
-			info.flags = flags;
-			info.blend = blend;
-			m.textures.push(info);
-			int index            = int(m.textures.size) - 1;
-			texture_numbers[key] = index;
-			return index;
+		static char* duplicate(const std::string& s) {
+			char* out = static_cast<char*>(bb_malloc(s.size() + 1));
+			memcpy(out, s.data(), s.size());
+			out[s.size()] = 0;
+			return out;
 		}
 
-		// The brush of a material (null for a mesh without one), for meshes with or without vertex colors.
-		int brush_of(const ufbx_material* material, bool colored)
-		{
-			auto& cache = colored ? brush_colored : brush_plain;
-			auto  it    = cache.find(material);
-			if (it != cache.end()) {
-				return it->second;
+		static std::string text(ufbx_string const & s) {
+			return std::string(s.data, s.length);
+		}
+
+		// A position of the file as the model has it: x mirrored.
+		static vector3 point_in(ufbx_vec3 const & v) {
+			return {-float(v.x), float(v.y), float(v.z)};
+		}
+
+		// A rotation of the file as the model has it, mirrored in x like the positions.
+		static quaternion rotation_in(ufbx_quat const & q) {
+			float len = float(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
+			if (len < 1e-12f) {
+				return quaternion::identity();
 			}
-			brush_info b;
-			if (material) {
-				const ufbx_material_pbr_maps& pbr = material->pbr;
-				const ufbx_material_fbx_maps& fbx = material->fbx;
-				float factor = pbr.base_factor.has_value ? float(pbr.base_factor.value_real) : 1.0f;
-				if (pbr.base_color.has_value) {
-					for (uint32_t c = 0; c < 3; c++) {
-						b.color[c] = std::min(std::max(float(pbr.base_color.value_vec4.v[c]) * factor, 0.0f), 1.0f);
+			return {.x = -float(q.x) / len, .y = float(q.y) / len, .z = float(q.z) / len, .w = float(q.w) / len};
+		}
+
+		// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
+		static matrix4x4 matrix_in(ufbx_matrix const & m) {
+			matrix4x4 out = {};
+			for (uint32_t col = 0; col < 4; col++) {
+				for (uint32_t row = 0; row < 3; row++) {
+					float sign = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
+					out[col * 4 + row] = sign * float(m.cols[col].v[row]);
+				}
+				out[col * 4 + 3] = col == 3 ? 1.0f : 0.0f;
+			}
+			return out;
+		}
+
+		struct vertex_key {
+			uint32_t pos, normal, uv, uv2, color;
+
+			bool operator==(const vertex_key& o) const {
+				return (pos == o.pos) && (normal == o.normal) && (uv == o.uv) && (uv2 == o.uv2) && (color == o.color);
+			}
+		};
+
+		static inline uint64_t mix(uint64_t x) {
+			x ^= x >> 30;
+			x *= 0xBF58476D1CE4E5B9ull;
+			x ^= x >> 27;
+			x *= 0x94D049BB133111EBull;
+			x ^= x >> 31;
+			return x;
+		}
+
+		struct vertex_key_hash {
+			size_t operator()(const vertex_key& k) const {
+				uint64_t h = mix(uint64_t(k.pos) | (uint64_t(k.normal) << 32));
+				h = mix(h ^ (uint64_t(k.uv) | (uint64_t(k.uv2) << 32)));
+				return size_t(mix(h ^ k.color));
+			}
+		};
+
+		struct sample {
+			float frame;
+			float v[4];
+		};
+
+		struct pending_skin {
+			int node;
+			const ufbx_skin_deformer* skin;
+		};
+
+		class builder {
+			const ufbx_scene* scene;
+			model& m;
+			std::unordered_map<const ufbx_node*, int> node_map;
+			std::unordered_map<const ufbx_material*, int> brush_plain, brush_colored;
+			std::map<std::pair<std::string, int>, int> texture_numbers;
+			std::vector<pending_skin> skins;
+			std::vector<matrix4x4> binds;
+
+			public:
+			builder(const ufbx_scene* scene, model& m)
+				: scene(scene),
+				  m(m) {}
+
+			////////////////////////////////////////////////////////////////////////
+			// Materials
+			////////////////////////////////////////////////////////////////////////
+			// The texture of the model for a picture of the file, made once for each set of flags. The name is the one next to the model if the file
+			// has it, else the full one (of which the loader also tries the last part).
+			int model_texture(const ufbx_texture* texture, int flags, int blend) {
+				if (!texture) {
+					return -1;
+				}
+				// A layered or procedural texture: its first picture.
+				if (!texture->has_file && (texture->file_textures.count > 0)) {
+					texture = texture->file_textures.data[0];
+				}
+				std::string name = text(texture->relative_filename);
+				if (name.empty()) {
+					name = text(texture->filename);
+				}
+				if (name.empty()) {
+					return -1;
+				}
+				if (texture->wrap_u == UFBX_WRAP_CLAMP)
+					flags |= 16;
+				if (texture->wrap_v == UFBX_WRAP_CLAMP)
+					flags |= 32;
+				auto key = std::make_pair(name, flags | (blend << 20));
+				auto it = texture_numbers.find(key);
+				if (it != texture_numbers.end()) {
+					return it->second;
+				}
+				tex_info info;
+				info.name = duplicate(name);
+				info.flags = flags;
+				info.blend = blend;
+				m.textures.push(info);
+				int index = int(m.textures.size) - 1;
+				texture_numbers[key] = index;
+				return index;
+			}
+
+			// The brush of a material (null for a mesh without one), for meshes with or without vertex colors.
+			int brush_of(const ufbx_material* material, bool colored) {
+				auto& cache = colored ? brush_colored : brush_plain;
+				auto it = cache.find(material);
+				if (it != cache.end()) {
+					return it->second;
+				}
+				brush_info b;
+				if (material) {
+					const ufbx_material_pbr_maps& pbr = material->pbr;
+					const ufbx_material_fbx_maps& fbx = material->fbx;
+					float factor = pbr.base_factor.has_value ? float(pbr.base_factor.value_real) : 1.0f;
+					if (pbr.base_color.has_value) {
+						for (uint32_t c = 0; c < 3; c++) {
+							b.color[c] = std::min(std::max(float(pbr.base_color.value_vec4.v[c]) * factor, 0.0f), 1.0f);
+						}
+					}
+					float opacity = pbr.opacity.has_value ? float(pbr.opacity.value_real) : 1.0f;
+					b.color[3] = std::min(std::max(opacity, 0.0f), 1.0f);
+					// The highlight: none without a specular color, else as strong as the surface is smooth.
+					float specular = 1;
+					if (fbx.specular_color.has_value) {
+						float f = fbx.specular_factor.has_value ? float(fbx.specular_factor.value_real) : 1.0f;
+						specular = std::max({float(fbx.specular_color.value_vec3.x), float(fbx.specular_color.value_vec3.y), float(fbx.specular_color.value_vec3.z)}) * f;
+					}
+					float rough = pbr.roughness.has_value ? float(pbr.roughness.value_real) : 1.0f;
+					b.shininess = specular > 0 ? std::min(std::max(1 - rough, 0.0f), 1.0f) : 0.0f;
+					const ufbx_texture* picture = pbr.base_color.texture ? pbr.base_color.texture : fbx.diffuse_color.texture;
+					const ufbx_texture* alpha = pbr.opacity.texture ? pbr.opacity.texture : fbx.transparency_factor.texture;
+					if (!alpha) {
+						alpha = fbx.transparency_color.texture;
+					}
+					int flags = 1 | 8;
+					if (alpha) {
+						flags |= 2; // The see-through parts are in a picture, mostly the same one.
+					}
+					if (picture) {
+						b.texture = model_texture(picture, flags, 0);
+					}
+					// A normal map (TextureBlend 6) takes the first layer and the picture the second, which only solid drawing does.
+					const ufbx_texture* normal = pbr.normal_map.texture ? pbr.normal_map.texture : fbx.normal_map.texture;
+					if (normal && !alpha && (b.color[3] >= 1)) {
+						b.normal = model_texture(normal, 1 | 8, 6);
 					}
 				}
-				float opacity = pbr.opacity.has_value ? float(pbr.opacity.value_real) : 1.0f;
-				b.color[3]    = std::min(std::max(opacity, 0.0f), 1.0f);
-				// The highlight: none without a specular color, else as strong as the surface is smooth.
-				float specular = 1;
-				if (fbx.specular_color.has_value) {
-					float f  = fbx.specular_factor.has_value ? float(fbx.specular_factor.value_real) : 1.0f;
-					specular = std::max({ float(fbx.specular_color.value_vec3.x), float(fbx.specular_color.value_vec3.y), float(fbx.specular_color.value_vec3.z) }) * f;
+				if (colored) {
+					b.fx |= 2;
 				}
-				float rough = pbr.roughness.has_value ? float(pbr.roughness.value_real) : 1.0f;
-				b.shininess = specular > 0 ? std::min(std::max(1 - rough, 0.0f), 1.0f) : 0.0f;
-				const ufbx_texture* picture = pbr.base_color.texture ? pbr.base_color.texture : fbx.diffuse_color.texture;
-				const ufbx_texture* alpha   = pbr.opacity.texture ? pbr.opacity.texture : fbx.transparency_factor.texture;
-				if (!alpha) {
-					alpha = fbx.transparency_color.texture;
+				if (!material && !colored) {
+					cache[material] = -1;
+					return -1;
 				}
-				int flags = 1 | 8;
-				if (alpha) {
-					flags |= 2; // The see-through parts are in a picture, mostly the same one.
-				}
-				if (picture) {
-					b.texture = model_texture(picture, flags, 0);
-				}
-				// A normal map (TextureBlend 6) takes the first layer and the picture the second, which only solid drawing does.
-				const ufbx_texture* normal = pbr.normal_map.texture ? pbr.normal_map.texture : fbx.normal_map.texture;
-				if (normal && !alpha && (b.color[3] >= 1)) {
-					b.normal = model_texture(normal, 1 | 8, 6);
-				}
-			}
-			if (colored) {
-				b.fx |= 2;
-			}
-			if (!material && !colored) {
-				cache[material] = -1;
-				return -1;
-			}
-			m.brushes.push(b);
-			int index       = int(m.brushes.size) - 1;
-			cache[material] = index;
-			return index;
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		// Meshes
-		////////////////////////////////////////////////////////////////////////
-		void add_mesh(node_info& n, const ufbx_node& node, const ufbx_mesh& mesh, bool skinned)
-		{
-			if (!mesh.vertex_position.exists || (mesh.num_faces == 0)) {
-				return;
-			}
-			const ufbx_vertex_vec2* uv2     = mesh.uv_sets.count > 1 ? &mesh.uv_sets.data[1].vertex_uv : nullptr;
-			bool                    colored = mesh.vertex_color.exists;
-			// The materials of the instance, if it has its own, else those of the mesh.
-			const ufbx_material_list& materials = (node.materials.count == mesh.materials.count) && node.materials.count ? node.materials : mesh.materials;
-			// The skin, and for each vertex of the mesh where it is at the start (the geometry of a skinned mesh is placed by its joints).
-			const ufbx_skin_deformer* skin = skinned ? mesh.skin_deformers.data[0] : nullptr;
-			matrix4x4                 to_world;
-			if (skin) {
-				to_world = matrix_in(skin->clusters.data[0]->geometry_to_world);
+				m.brushes.push(b);
+				int index = int(m.brushes.size) - 1;
+				cache[material] = index;
+				return index;
 			}
 
-			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
-			std::vector<std::vector<uint32_t>>                        groups(std::max<size_t>(materials.count, 1));
-			std::vector<uint32_t>                                     corners(mesh.max_face_triangles * 3);
-			uint32_t none = 0xFFFFFFFFu;
-			for (size_t f = 0; f < mesh.num_faces; f++) {
-				ufbx_face face = mesh.faces.data[f];
-				if ((face.num_indices < 3) || (mesh.face_hole.count > f && mesh.face_hole.data[f])) {
-					continue;
+			////////////////////////////////////////////////////////////////////////
+			// Meshes
+			////////////////////////////////////////////////////////////////////////
+			void add_mesh(node_info& n, const ufbx_node& node, const ufbx_mesh& mesh, bool skinned) {
+				if (!mesh.vertex_position.exists || (mesh.num_faces == 0)) {
+					return;
 				}
-				uint32_t material = (mesh.face_material.count > f) ? mesh.face_material.data[f] : 0;
-				if (material >= groups.size()) {
-					material = 0;
+				const ufbx_vertex_vec2* uv2 = mesh.uv_sets.count > 1 ? &mesh.uv_sets.data[1].vertex_uv : nullptr;
+				bool colored = mesh.vertex_color.exists;
+				// The materials of the instance, if it has its own, else those of the mesh.
+				const ufbx_material_list& materials = (node.materials.count == mesh.materials.count) && node.materials.count ? node.materials : mesh.materials;
+				// The skin, and for each vertex of the mesh where it is at the start (the geometry of a skinned mesh is placed by its joints).
+				const ufbx_skin_deformer* skin = skinned ? mesh.skin_deformers.data[0] : nullptr;
+				matrix4x4 to_world;
+				if (skin) {
+					to_world = matrix_in(skin->clusters.data[0]->geometry_to_world);
 				}
-				uint32_t triangles = ufbx_triangulate_face(corners.data(), corners.size(), &mesh, face);
-				for (uint32_t t = 0; t < triangles; t++) {
-					uint32_t made[3];
-					for (int k = 0; k < 3; k++) {
-						uint32_t   ix  = corners[t * 3 + uint32_t(k)];
-						vertex_key key = {
-							mesh.vertex_position.indices.data[ix],
-							mesh.vertex_normal.exists ? mesh.vertex_normal.indices.data[ix] : none,
-							mesh.vertex_uv.exists ? mesh.vertex_uv.indices.data[ix] : none,
-							(uv2 && uv2->exists) ? uv2->indices.data[ix] : none,
-							colored ? mesh.vertex_color.indices.data[ix] : none,
-						};
-						auto found = lookup.find(key);
-						if (found != lookup.end()) {
-							made[k] = found->second;
-							continue;
-						}
-						vertex_info v;
-						v.pos = point_in(ufbx_get_vertex_vec3(&mesh.vertex_position, ix));
-						if (mesh.vertex_normal.exists) {
-							v.normal = point_in(ufbx_get_vertex_vec3(&mesh.vertex_normal, ix));
-						}
-						if (mesh.vertex_uv.exists) {
-							ufbx_vec2 uv = ufbx_get_vertex_vec2(&mesh.vertex_uv, ix);
-							v.uv         = { float(uv.x), 1 - float(uv.y) };
-							v.uv2        = v.uv;
-						}
-						if (uv2 && uv2->exists) {
-							ufbx_vec2 uv = ufbx_get_vertex_vec2(uv2, ix);
-							v.uv2        = { float(uv.x), 1 - float(uv.y) };
-						}
-						if (colored) {
-							ufbx_vec4 c = ufbx_get_vertex_vec4(&mesh.vertex_color, ix);
-							v.color     = { float(c.x), float(c.y), float(c.z), float(c.w) };
-						}
-						if (skin) {
-							v.pos    = transform_point(to_world, v.pos);
-							v.normal = transform_direction(to_world, v.normal);
-							// Up to eight joints, the heaviest, made to add up to 1.
-							float    w[8] = {};
-							int      j[8] = {};
-							uint32_t vertex = mesh.vertex_indices.data[ix];
-							if (vertex < skin->vertices.count) {
-								ufbx_skin_vertex sv = skin->vertices.data[vertex];
-								for (uint32_t i = 0; i < sv.num_weights; i++) {
-									ufbx_skin_weight sw     = skin->weights.data[sv.weight_begin + i];
-									float            weight = float(sw.weight);
-									// Keep the eight heaviest: replace the lightest one if this is heavier.
-									int lightest = 0;
-									for (int s = 1; s < 8; s++) {
-										if (w[s] < w[lightest]) lightest = s;
-									}
-									if (weight > w[lightest]) {
-										w[lightest] = weight;
-										j[lightest] = int(sw.cluster_index);
-									}
-								}
-							}
-							float sum = 0;
-							for (float x : w) sum += x;
-							for (int s = 0; s < 8; s++) {
-								n.skin_joint.push(j[s]);
-								n.skin_weight.push(sum > 1e-12f ? w[s] / sum : 0.0f);
-							}
-						}
-						made[k] = n.vertices.size;
-						n.vertices.push(v);
-						lookup.emplace(key, made[k]);
-					}
-					if ((made[0] == made[1]) || (made[1] == made[2]) || (made[0] == made[2])) {
+
+				std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
+				std::vector<std::vector<uint32_t>> groups(std::max<size_t>(materials.count, 1));
+				std::vector<uint32_t> corners(mesh.max_face_triangles * 3);
+				uint32_t none = 0xFFFFFFFFu;
+				for (size_t f = 0; f < mesh.num_faces; f++) {
+					ufbx_face face = mesh.faces.data[f];
+					if ((face.num_indices < 3) || (mesh.face_hole.count > f && mesh.face_hole.data[f])) {
 						continue;
 					}
-					// The front of a face is where its corners go around the other way here, so two corners change places.
-					groups[material].insert(groups[material].end(), { made[0], made[2], made[1] });
-				}
-			}
-			for (size_t g = 0; g < groups.size(); g++) {
-				if (groups[g].empty()) {
-					continue;
-				}
-				triangle_group* group = new triangle_group();
-				group->brush          = brush_of(g < materials.count ? materials.data[g] : nullptr, colored);
-				group->indices.reserve(uint32_t(groups[g].size()));
-				for (uint32_t i : groups[g]) {
-					group->indices.push(i);
-				}
-				n.groups.push(group);
-				n.has_mesh = true;
-			}
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		// Nodes
-		////////////////////////////////////////////////////////////////////////
-		// Lights and cameras look down their -z here (as in glTF), those of Blitz3D along +z: they are entities of their own below the node,
-		// turned around.
-		node_info* attachment(ufbx_string const& name, const char* fallback, int parent)
-		{
-			node_info* n = new node_info();
-			n->parent    = parent;
-			n->rot       = { .x = 0, .y = 1, .z = 0, .w = 0 }; // A half turn about y.
-			std::string own = text(name);
-			std::string label = !own.empty() ? own : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
-			n->name      = duplicate(label);
-			m.nodes.push(n);
-			return n;
-		}
-
-		void add_light(const ufbx_light& light, int parent)
-		{
-			if ((light.type != UFBX_LIGHT_POINT) && (light.type != UFBX_LIGHT_DIRECTIONAL) && (light.type != UFBX_LIGHT_SPOT)) {
-				return; // Area and volume lights have nothing like them in Blitz3D.
-			}
-			node_info* n = attachment(light.name, " light", parent);
-			n->light     = light.type == UFBX_LIGHT_DIRECTIONAL ? 1 : (light.type == UFBX_LIGHT_SPOT ? 3 : 2);
-			n->light_color = { std::min(std::max(float(light.color.x), 0.0f), 1.0f), std::min(std::max(float(light.color.y), 0.0f), 1.0f), std::min(std::max(float(light.color.z), 0.0f), 1.0f) };
-			if (n->light == 3) {
-				// The angles of FBX are across the cone, like those of Blitz3D.
-				n->light_cone = { float(light.inner_angle), float(light.outer_angle) };
-			}
-		}
-
-		void add_camera(const ufbx_camera& camera, int parent)
-		{
-			node_info* n = attachment(camera.name, " camera", parent);
-			n->cam_near  = std::max(float(camera.near_plane), 1e-4f);
-			n->cam_far   = float(camera.far_plane) > n->cam_near ? float(camera.far_plane) : 1000.0f;
-			if (camera.projection_mode == UFBX_PROJECTION_MODE_ORTHOGRAPHIC) {
-				n->camera   = 2;
-				float half  = float(camera.orthographic_size.x) * 0.5f;
-				n->cam_zoom = half > 1e-6f ? n->cam_near / half : 1.0f;
-			} else {
-				// The zoom of Blitz3D is for the width: 1 is 90 degrees.
-				n->camera   = 1;
-				float half  = float(camera.field_of_view_tan.x);
-				n->cam_zoom = half > 1e-6f ? 1.0f / half : 1.0f;
-			}
-		}
-
-		void add_node(const ufbx_node* node, int parent)
-		{
-			if (!node || node_map.count(node) || (node->node_depth > 256)) {
-				return;
-			}
-			node_info* n = new node_info();
-			n->parent    = parent;
-			std::string name = text(node->name);
-			if (!name.empty()) {
-				n->name = duplicate(name);
-			}
-			n->pos    = point_in(node->local_transform.translation);
-			n->scale  = { float(node->local_transform.scale.x), float(node->local_transform.scale.y), float(node->local_transform.scale.z) };
-			n->rot    = rotation_in(node->local_transform.rotation);
-			n->hidden = !node->visible;
-			m.nodes.push(n);
-			int index      = int(m.nodes.size) - 1;
-			node_map[node] = index;
-			if (node->mesh) {
-				bool skinned = (node->mesh->skin_deformers.count > 0) && (node->mesh->skin_deformers.data[0]->clusters.count > 0);
-				add_mesh(*n, *node, *node->mesh, skinned);
-				if (skinned && n->has_mesh) {
-					skins.push_back({ index, node->mesh->skin_deformers.data[0] });
-				} else {
-					n->skin_joint.release();
-					n->skin_weight.release();
-				}
-			}
-			if (node->light) {
-				add_light(*node->light, index);
-			}
-			if (node->camera) {
-				add_camera(*node->camera, index);
-			}
-			for (size_t i = 0; i < node->children.count; i++) {
-				add_node(node->children.data[i], index);
-			}
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		// Skins
-		////////////////////////////////////////////////////////////////////////
-		matrix4x4 const& bind_of(uint32_t index)
-		{
-			while (binds.size() <= index) {
-				uint32_t   i     = uint32_t(binds.size());
-				node_info& n     = *m.nodes[i];
-				matrix4x4  local = compose(n.pos, n.scale, n.rot);
-				binds.push_back(n.parent >= 0 ? binds[size_t(n.parent)] * local : local);
-			}
-			return binds[index];
-		}
-
-		void finish_skins()
-		{
-			for (pending_skin const& pending : skins) {
-				node_info& n   = *m.nodes[uint32_t(pending.node)];
-				bool       any = false;
-				for (size_t c = 0; c < pending.skin->clusters.count; c++) {
-					const ufbx_skin_cluster* cluster = pending.skin->clusters.data[c];
-					auto                     at      = cluster->bone_node ? node_map.find(cluster->bone_node) : node_map.end();
-					int                      found   = (at != node_map.end()) ? at->second : -1;
-					n.skin_nodes.push(found);
-					if (found < 0) {
-						continue;
+					uint32_t material = (mesh.face_material.count > f) ? mesh.face_material.data[f] : 0;
+					if (material >= groups.size()) {
+						material = 0;
 					}
-					node_info& joint = *m.nodes[uint32_t(found)];
-					joint.is_bone    = true;
-					any              = true;
-					// Where the vertices (which are in the world now) go into the space of the joint: the opposite of where it was bound.
-					if (!joint.has_inverse_bind) {
-						joint.inverse_bind     = affine_inverse(matrix_in(cluster->bind_to_world));
-						joint.has_inverse_bind = true;
-					}
-				}
-				if (!any) {
-					n.skin_nodes.release();
-					n.skin_joint.release();
-					n.skin_weight.release();
-					continue;
-				}
-				// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
-				// the animation puts back in, so they are moved by the opposite of it here (as for glTF).
-				matrix4x4 inverse = affine_inverse(bind_of(uint32_t(pending.node)));
-				for (uint32_t v = 0; v < n.vertices.size; v++) {
-					vertex_info& vertex = n.vertices[v];
-					vertex.pos          = transform_point(inverse, vertex.pos);
-					vector3 q           = transform_direction(inverse, vertex.normal);
-					float   len         = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
-					if (len > 1e-20f) {
-						for (uint32_t c = 0; c < 3; c++) q[c] /= len;
-					}
-					vertex.normal = q;
-				}
-			}
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		// Animations
-		////////////////////////////////////////////////////////////////////////
-		void read_animations()
-		{
-			struct baked {
-				ufbx_baked_anim* anim;
-				float            start, end;
-			};
-			std::vector<baked> list;
-			float              start = 0;
-			ufbx_bake_opts     opts  = {};
-			opts.trim_start_time     = true;
-			opts.resample_rate       = frames_per_second;
-			for (size_t s = 0; s < scene->anim_stacks.count; s++) {
-				const ufbx_anim_stack* stack = scene->anim_stacks.data[s];
-				ufbx_error             error;
-				ufbx_baked_anim*       anim = ufbx_bake_anim(scene, stack->anim, &opts, &error);
-				if (!anim) {
-					continue;
-				}
-				bool moves = false;
-				for (size_t i = 0; i < anim->nodes.count && !moves; i++) {
-					const ufbx_baked_node& bn = anim->nodes.data[i];
-					moves = !bn.constant_translation || !bn.constant_rotation || !bn.constant_scale;
-				}
-				double duration = anim->playback_duration > 0 ? anim->playback_duration : anim->key_time_max;
-				if (!moves || !(duration > 0)) {
-					ufbx_free_baked_anim(anim);
-					continue;
-				}
-				float end = start + float(duration) * frames_per_second;
-				list.push_back({ anim, start, end });
-				start = end + 1;
-			}
-			if (list.empty()) {
-				return;
-			}
-			bool multiple = list.size() > 1;
-			m.frames      = list.back().end;
-			m.fps         = frames_per_second;
-			if (multiple) {
-				for (baked const& b : list) {
-					m.sequences.push({ b.start, b.end });
-				}
-			}
-			// For each node, the keys of each animation, holding where it is at rest in the animations that leave it alone.
-			std::map<int, std::vector<const ufbx_baked_node*>> by_node;
-			for (size_t a = 0; a < list.size(); a++) {
-				for (size_t i = 0; i < list[a].anim->nodes.count; i++) {
-					const ufbx_baked_node& bn = list[a].anim->nodes.data[i];
-					if (bn.typed_id >= scene->nodes.count) {
-						continue;
-					}
-					auto at = node_map.find(scene->nodes.data[bn.typed_id]);
-					if (at == node_map.end()) {
-						continue;
-					}
-					auto& slot = by_node[at->second];
-					slot.resize(list.size(), nullptr);
-					slot[a] = &bn;
-				}
-			}
-			for (auto& entry : by_node) {
-				node_info& node = *m.nodes[uint32_t(entry.first)];
-				for (int path = 0; path < 3; path++) {
-					std::vector<sample> keys;
-					for (size_t a = 0; a < list.size(); a++) {
-						const ufbx_baked_node* bn = entry.second[a];
-						std::vector<sample>    run;
-						if (!bn) {
-							if (!multiple) {
+					uint32_t triangles = ufbx_triangulate_face(corners.data(), corners.size(), &mesh, face);
+					for (uint32_t t = 0; t < triangles; t++) {
+						uint32_t made[3];
+						for (int k = 0; k < 3; k++) {
+							uint32_t ix = corners[t * 3 + uint32_t(k)];
+							vertex_key key = {
+								mesh.vertex_position.indices.data[ix], mesh.vertex_normal.exists ? mesh.vertex_normal.indices.data[ix] : none, mesh.vertex_uv.exists ? mesh.vertex_uv.indices.data[ix] : none, (uv2 && uv2->exists) ? uv2->indices.data[ix] : none, colored ? mesh.vertex_color.indices.data[ix] : none,
+							};
+							auto found = lookup.find(key);
+							if (found != lookup.end()) {
+								made[k] = found->second;
 								continue;
 							}
-							sample rest = {};
-							if (path == 0) memcpy(rest.v, node.pos.data(), sizeof(node.pos));
-							if (path == 1) memcpy(rest.v, node.rot.data(), sizeof(node.rot));
-							if (path == 2) memcpy(rest.v, node.scale.data(), sizeof(node.scale));
-							rest.frame = list[a].start;
-							run.push_back(rest);
-							rest.frame = list[a].end;
-							run.push_back(rest);
-						} else if (path == 1) {
-							for (size_t k = 0; k < bn->rotation_keys.count; k++) {
-								sample s    = {};
-								s.frame     = list[a].start + float(bn->rotation_keys.data[k].time) * frames_per_second;
-								quaternion q = rotation_in(bn->rotation_keys.data[k].value);
-								memcpy(s.v, q.data(), sizeof(q));
-								run.push_back(s);
+							vertex_info v;
+							v.pos = point_in(ufbx_get_vertex_vec3(&mesh.vertex_position, ix));
+							if (mesh.vertex_normal.exists) {
+								v.normal = point_in(ufbx_get_vertex_vec3(&mesh.vertex_normal, ix));
 							}
-						} else {
-							const ufbx_baked_vec3_list& list3 = path == 0 ? bn->translation_keys : bn->scale_keys;
-							for (size_t k = 0; k < list3.count; k++) {
-								sample  s = {};
-								s.frame   = list[a].start + float(list3.data[k].time) * frames_per_second;
-								vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3 { float(list3.data[k].value.x), float(list3.data[k].value.y), float(list3.data[k].value.z) };
-								memcpy(s.v, v.data(), sizeof(v));
-								run.push_back(s);
+							if (mesh.vertex_uv.exists) {
+								ufbx_vec2 uv = ufbx_get_vertex_vec2(&mesh.vertex_uv, ix);
+								v.uv = {float(uv.x), 1 - float(uv.y)};
+								v.uv2 = v.uv;
 							}
+							if (uv2 && uv2->exists) {
+								ufbx_vec2 uv = ufbx_get_vertex_vec2(uv2, ix);
+								v.uv2 = {float(uv.x), 1 - float(uv.y)};
+							}
+							if (colored) {
+								ufbx_vec4 c = ufbx_get_vertex_vec4(&mesh.vertex_color, ix);
+								v.color = {float(c.x), float(c.y), float(c.z), float(c.w)};
+							}
+							if (skin) {
+								v.pos = transform_point(to_world, v.pos);
+								v.normal = transform_direction(to_world, v.normal);
+								// Up to eight joints, the heaviest, made to add up to 1.
+								float w[8] = {};
+								int j[8] = {};
+								uint32_t vertex = mesh.vertex_indices.data[ix];
+								if (vertex < skin->vertices.count) {
+									ufbx_skin_vertex sv = skin->vertices.data[vertex];
+									for (uint32_t i = 0; i < sv.num_weights; i++) {
+										ufbx_skin_weight sw = skin->weights.data[sv.weight_begin + i];
+										float weight = float(sw.weight);
+										// Keep the eight heaviest: replace the lightest one if this is heavier.
+										int lightest = 0;
+										for (int s = 1; s < 8; s++) {
+											if (w[s] < w[lightest])
+												lightest = s;
+										}
+										if (weight > w[lightest]) {
+											w[lightest] = weight;
+											j[lightest] = int(sw.cluster_index);
+										}
+									}
+								}
+								float sum = 0;
+								for (float x : w)
+									sum += x;
+								for (int s = 0; s < 8; s++) {
+									n.skin_joint.push(j[s]);
+									n.skin_weight.push(sum > 1e-12f ? w[s] / sum : 0.0f);
+								}
+							}
+							made[k] = n.vertices.size;
+							n.vertices.push(v);
+							lookup.emplace(key, made[k]);
 						}
-						if (run.empty()) {
+						if ((made[0] == made[1]) || (made[1] == made[2]) || (made[0] == made[2])) {
 							continue;
 						}
-						if (multiple) {
-							// The animations are one after the other in time: the ends hold, so that they do not blend into each other.
-							if (run.front().frame > list[a].start + 0.001f) {
-								sample first = run.front();
-								first.frame  = list[a].start;
-								run.insert(run.begin(), first);
-							}
-							if (run.back().frame < list[a].end - 0.001f) {
-								sample last = run.back();
-								last.frame  = list[a].end;
-								run.push_back(last);
-							}
-						}
-						keys.insert(keys.end(), run.begin(), run.end());
+						// The front of a face is where its corners go around the other way here, so two corners change places.
+						groups[material].insert(groups[material].end(), {made[0], made[2], made[1]});
 					}
-					for (size_t i = 0; (path == 1) && (i + 1 < keys.size()); i++) {
-						float dot = 0;
-						for (int c = 0; c < 4; c++) dot += keys[i].v[c] * keys[i + 1].v[c];
-						if (dot < 0) {
-							for (int c = 0; c < 4; c++) keys[i + 1].v[c] = -keys[i + 1].v[c];
+				}
+				for (size_t g = 0; g < groups.size(); g++) {
+					if (groups[g].empty()) {
+						continue;
+					}
+					triangle_group* group = new triangle_group();
+					group->brush = brush_of(g < materials.count ? materials.data[g] : nullptr, colored);
+					group->indices.reserve(uint32_t(groups[g].size()));
+					for (uint32_t i : groups[g]) {
+						group->indices.push(i);
+					}
+					n.groups.push(group);
+					n.has_mesh = true;
+				}
+			}
+
+			////////////////////////////////////////////////////////////////////////
+			// Nodes
+			////////////////////////////////////////////////////////////////////////
+			// Lights and cameras look down their -z here (as in glTF), those of Blitz3D along +z: they are entities of their own below the node,
+			// turned around.
+			node_info* attachment(ufbx_string const & name, const char* fallback, int parent) {
+				node_info* n = new node_info();
+				n->parent = parent;
+				n->rot = {.x = 0, .y = 1, .z = 0, .w = 0}; // A half turn about y.
+				std::string own = text(name);
+				std::string label = !own.empty() ? own : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
+				n->name = duplicate(label);
+				m.nodes.push(n);
+				return n;
+			}
+
+			void add_light(const ufbx_light& light, int parent) {
+				if ((light.type != UFBX_LIGHT_POINT) && (light.type != UFBX_LIGHT_DIRECTIONAL) && (light.type != UFBX_LIGHT_SPOT)) {
+					return; // Area and volume lights have nothing like them in Blitz3D.
+				}
+				node_info* n = attachment(light.name, " light", parent);
+				n->light = light.type == UFBX_LIGHT_DIRECTIONAL ? 1 : (light.type == UFBX_LIGHT_SPOT ? 3 : 2);
+				n->light_color = {std::min(std::max(float(light.color.x), 0.0f), 1.0f), std::min(std::max(float(light.color.y), 0.0f), 1.0f), std::min(std::max(float(light.color.z), 0.0f), 1.0f)};
+				if (n->light == 3) {
+					// The angles of FBX are across the cone, like those of Blitz3D.
+					n->light_cone = {float(light.inner_angle), float(light.outer_angle)};
+				}
+			}
+
+			void add_camera(const ufbx_camera& camera, int parent) {
+				node_info* n = attachment(camera.name, " camera", parent);
+				n->cam_near = std::max(float(camera.near_plane), 1e-4f);
+				n->cam_far = float(camera.far_plane) > n->cam_near ? float(camera.far_plane) : 1000.0f;
+				if (camera.projection_mode == UFBX_PROJECTION_MODE_ORTHOGRAPHIC) {
+					n->camera = 2;
+					float half = float(camera.orthographic_size.x) * 0.5f;
+					n->cam_zoom = half > 1e-6f ? n->cam_near / half : 1.0f;
+				} else {
+					// The zoom of Blitz3D is for the width: 1 is 90 degrees.
+					n->camera = 1;
+					float half = float(camera.field_of_view_tan.x);
+					n->cam_zoom = half > 1e-6f ? 1.0f / half : 1.0f;
+				}
+			}
+
+			void add_node(const ufbx_node* node, int parent) {
+				if (!node || node_map.count(node) || (node->node_depth > 256)) {
+					return;
+				}
+				node_info* n = new node_info();
+				n->parent = parent;
+				std::string name = text(node->name);
+				if (!name.empty()) {
+					n->name = duplicate(name);
+				}
+				n->pos = point_in(node->local_transform.translation);
+				n->scale = {float(node->local_transform.scale.x), float(node->local_transform.scale.y), float(node->local_transform.scale.z)};
+				n->rot = rotation_in(node->local_transform.rotation);
+				n->hidden = !node->visible;
+				m.nodes.push(n);
+				int index = int(m.nodes.size) - 1;
+				node_map[node] = index;
+				if (node->mesh) {
+					bool skinned = (node->mesh->skin_deformers.count > 0) && (node->mesh->skin_deformers.data[0]->clusters.count > 0);
+					add_mesh(*n, *node, *node->mesh, skinned);
+					if (skinned && n->has_mesh) {
+						skins.push_back({index, node->mesh->skin_deformers.data[0]});
+					} else {
+						n->skin_joint.release();
+						n->skin_weight.release();
+					}
+				}
+				if (node->light) {
+					add_light(*node->light, index);
+				}
+				if (node->camera) {
+					add_camera(*node->camera, index);
+				}
+				for (size_t i = 0; i < node->children.count; i++) {
+					add_node(node->children.data[i], index);
+				}
+			}
+
+			////////////////////////////////////////////////////////////////////////
+			// Skins
+			////////////////////////////////////////////////////////////////////////
+			matrix4x4 const & bind_of(uint32_t index) {
+				while (binds.size() <= index) {
+					uint32_t i = uint32_t(binds.size());
+					node_info& n = *m.nodes[i];
+					matrix4x4 local = compose(n.pos, n.scale, n.rot);
+					binds.push_back(n.parent >= 0 ? binds[size_t(n.parent)] * local : local);
+				}
+				return binds[index];
+			}
+
+			void finish_skins() {
+				for (pending_skin const & pending : skins) {
+					node_info& n = *m.nodes[uint32_t(pending.node)];
+					bool any = false;
+					for (size_t c = 0; c < pending.skin->clusters.count; c++) {
+						const ufbx_skin_cluster* cluster = pending.skin->clusters.data[c];
+						auto at = cluster->bone_node ? node_map.find(cluster->bone_node) : node_map.end();
+						int found = (at != node_map.end()) ? at->second : -1;
+						n.skin_nodes.push(found);
+						if (found < 0) {
+							continue;
+						}
+						node_info& joint = *m.nodes[uint32_t(found)];
+						joint.is_bone = true;
+						any = true;
+						// Where the vertices (which are in the world now) go into the space of the joint: the opposite of where it was bound.
+						if (!joint.has_inverse_bind) {
+							joint.inverse_bind = affine_inverse(matrix_in(cluster->bind_to_world));
+							joint.has_inverse_bind = true;
 						}
 					}
-					for (sample const& s : keys) {
-						if (path == 1) {
-							key4 k;
-							k.frame = s.frame;
-							k.q     = quaternion::from(s.v);
-							node.rot_keys.push(k);
-						} else {
-							key3 k;
-							k.frame = s.frame;
-							memcpy(k.v.data(), s.v, sizeof(k.v));
-							(path == 0 ? node.pos_keys : node.scale_keys).push(k);
+					if (!any) {
+						n.skin_nodes.release();
+						n.skin_joint.release();
+						n.skin_weight.release();
+						continue;
+					}
+					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
+					// the animation puts back in, so they are moved by the opposite of it here (as for glTF).
+					matrix4x4 inverse = affine_inverse(bind_of(uint32_t(pending.node)));
+					for (uint32_t v = 0; v < n.vertices.size; v++) {
+						vertex_info& vertex = n.vertices[v];
+						vertex.pos = transform_point(inverse, vertex.pos);
+						vector3 q = transform_direction(inverse, vertex.normal);
+						float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
+						if (len > 1e-20f) {
+							for (uint32_t c = 0; c < 3; c++)
+								q[c] /= len;
 						}
+						vertex.normal = q;
 					}
 				}
 			}
-			for (baked& b : list) {
-				ufbx_free_baked_anim(b.anim);
-			}
-		}
 
-		bool build()
-		{
-			// Everything hangs from one node at the top, which the animation does not move.
-			node_info* top = new node_info();
-			m.nodes.push(top);
-			const ufbx_node* root = scene->root_node;
-			if (root) {
-				node_map[root] = 0;
-				for (size_t i = 0; i < root->children.count; i++) {
-					add_node(root->children.data[i], 0);
+			////////////////////////////////////////////////////////////////////////
+			// Animations
+			////////////////////////////////////////////////////////////////////////
+			void read_animations() {
+				struct baked {
+					ufbx_baked_anim* anim;
+					float start, end;
+				};
+
+				std::vector<baked> list;
+				float start = 0;
+				ufbx_bake_opts opts = {};
+				opts.trim_start_time = true;
+				opts.resample_rate = frames_per_second;
+				for (size_t s = 0; s < scene->anim_stacks.count; s++) {
+					const ufbx_anim_stack* stack = scene->anim_stacks.data[s];
+					ufbx_error error;
+					ufbx_baked_anim* anim = ufbx_bake_anim(scene, stack->anim, &opts, &error);
+					if (!anim) {
+						continue;
+					}
+					bool moves = false;
+					for (size_t i = 0; i < anim->nodes.count && !moves; i++) {
+						const ufbx_baked_node& bn = anim->nodes.data[i];
+						moves = !bn.constant_translation || !bn.constant_rotation || !bn.constant_scale;
+					}
+					double duration = anim->playback_duration > 0 ? anim->playback_duration : anim->key_time_max;
+					if (!moves || !(duration > 0)) {
+						ufbx_free_baked_anim(anim);
+						continue;
+					}
+					float end = start + float(duration) * frames_per_second;
+					list.push_back({anim, start, end});
+					start = end + 1;
+				}
+				if (list.empty()) {
+					return;
+				}
+				bool multiple = list.size() > 1;
+				m.frames = list.back().end;
+				m.fps = frames_per_second;
+				if (multiple) {
+					for (baked const & b : list) {
+						m.sequences.push({b.start, b.end});
+					}
+				}
+				// For each node, the keys of each animation, holding where it is at rest in the animations that leave it alone.
+				std::map<int, std::vector<const ufbx_baked_node*>> by_node;
+				for (size_t a = 0; a < list.size(); a++) {
+					for (size_t i = 0; i < list[a].anim->nodes.count; i++) {
+						const ufbx_baked_node& bn = list[a].anim->nodes.data[i];
+						if (bn.typed_id >= scene->nodes.count) {
+							continue;
+						}
+						auto at = node_map.find(scene->nodes.data[bn.typed_id]);
+						if (at == node_map.end()) {
+							continue;
+						}
+						auto& slot = by_node[at->second];
+						slot.resize(list.size(), nullptr);
+						slot[a] = &bn;
+					}
+				}
+				for (auto& entry : by_node) {
+					node_info& node = *m.nodes[uint32_t(entry.first)];
+					for (int path = 0; path < 3; path++) {
+						std::vector<sample> keys;
+						for (size_t a = 0; a < list.size(); a++) {
+							const ufbx_baked_node* bn = entry.second[a];
+							std::vector<sample> run;
+							if (!bn) {
+								if (!multiple) {
+									continue;
+								}
+								sample rest = {};
+								if (path == 0)
+									memcpy(rest.v, node.pos.data(), sizeof(node.pos));
+								if (path == 1)
+									memcpy(rest.v, node.rot.data(), sizeof(node.rot));
+								if (path == 2)
+									memcpy(rest.v, node.scale.data(), sizeof(node.scale));
+								rest.frame = list[a].start;
+								run.push_back(rest);
+								rest.frame = list[a].end;
+								run.push_back(rest);
+							} else if (path == 1) {
+								for (size_t k = 0; k < bn->rotation_keys.count; k++) {
+									sample s = {};
+									s.frame = list[a].start + float(bn->rotation_keys.data[k].time) * frames_per_second;
+									quaternion q = rotation_in(bn->rotation_keys.data[k].value);
+									memcpy(s.v, q.data(), sizeof(q));
+									run.push_back(s);
+								}
+							} else {
+								const ufbx_baked_vec3_list& list3 = path == 0 ? bn->translation_keys : bn->scale_keys;
+								for (size_t k = 0; k < list3.count; k++) {
+									sample s = {};
+									s.frame = list[a].start + float(list3.data[k].time) * frames_per_second;
+									vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3{float(list3.data[k].value.x), float(list3.data[k].value.y), float(list3.data[k].value.z)};
+									memcpy(s.v, v.data(), sizeof(v));
+									run.push_back(s);
+								}
+							}
+							if (run.empty()) {
+								continue;
+							}
+							if (multiple) {
+								// The animations are one after the other in time: the ends hold, so that they do not blend into each other.
+								if (run.front().frame > list[a].start + 0.001f) {
+									sample first = run.front();
+									first.frame = list[a].start;
+									run.insert(run.begin(), first);
+								}
+								if (run.back().frame < list[a].end - 0.001f) {
+									sample last = run.back();
+									last.frame = list[a].end;
+									run.push_back(last);
+								}
+							}
+							keys.insert(keys.end(), run.begin(), run.end());
+						}
+						for (size_t i = 0; (path == 1) && (i + 1 < keys.size()); i++) {
+							float dot = 0;
+							for (int c = 0; c < 4; c++)
+								dot += keys[i].v[c] * keys[i + 1].v[c];
+							if (dot < 0) {
+								for (int c = 0; c < 4; c++)
+									keys[i + 1].v[c] = -keys[i + 1].v[c];
+							}
+						}
+						for (sample const & s : keys) {
+							if (path == 1) {
+								key4 k;
+								k.frame = s.frame;
+								k.q = quaternion::from(s.v);
+								node.rot_keys.push(k);
+							} else {
+								key3 k;
+								k.frame = s.frame;
+								memcpy(k.v.data(), s.v, sizeof(k.v));
+								(path == 0 ? node.pos_keys : node.scale_keys).push(k);
+							}
+						}
+					}
+				}
+				for (baked& b : list) {
+					ufbx_free_baked_anim(b.anim);
 				}
 			}
-			finish_skins();
-			read_animations();
-			bool any = false;
-			for (uint32_t i = 0; i < m.nodes.size; i++) {
-				any = any || m.nodes[i]->has_mesh;
+
+			bool build() {
+				// Everything hangs from one node at the top, which the animation does not move.
+				node_info* top = new node_info();
+				m.nodes.push(top);
+				const ufbx_node* root = scene->root_node;
+				if (root) {
+					node_map[root] = 0;
+					for (size_t i = 0; i < root->children.count; i++) {
+						add_node(root->children.data[i], 0);
+					}
+				}
+				finish_skins();
+				read_animations();
+				bool any = false;
+				for (uint32_t i = 0; i < m.nodes.size; i++) {
+					any = any || m.nodes[i]->has_mesh;
+				}
+				return any || (m.nodes.size > 1);
 			}
-			return any || (m.nodes.size > 1);
+		};
+
+		static ufbx_load_opts load_options() {
+			ufbx_load_opts opts = {};
+			opts.target_axes = ufbx_axes_right_handed_y_up;
+			opts.target_camera_axes = ufbx_axes_right_handed_y_up;
+			opts.target_light_axes = ufbx_axes_right_handed_y_up;
+			opts.space_conversion = UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY;
+			opts.geometry_transform_handling = UFBX_GEOMETRY_TRANSFORM_HANDLING_HELPER_NODES;
+			opts.inherit_mode_handling = UFBX_INHERIT_MODE_HANDLING_COMPENSATE;
+			opts.generate_missing_normals = true;
+			opts.clean_skin_weights = true;
+			opts.node_depth_limit = 256;
+			opts.load_external_files = false;
+			opts.ignore_missing_external_files = true;
+			return opts;
 		}
-	};
+	} // namespace fbx
 
-	static ufbx_load_opts load_options()
-	{
-		ufbx_load_opts opts                = {};
-		opts.target_axes                   = ufbx_axes_right_handed_y_up;
-		opts.target_camera_axes            = ufbx_axes_right_handed_y_up;
-		opts.target_light_axes             = ufbx_axes_right_handed_y_up;
-		opts.space_conversion              = UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY;
-		opts.geometry_transform_handling   = UFBX_GEOMETRY_TRANSFORM_HANDLING_HELPER_NODES;
-		opts.inherit_mode_handling         = UFBX_INHERIT_MODE_HANDLING_COMPENSATE;
-		opts.generate_missing_normals      = true;
-		opts.clean_skin_weights            = true;
-		opts.node_depth_limit              = 256;
-		opts.load_external_files           = false;
-		opts.ignore_missing_external_files = true;
-		return opts;
+	bool read_fbx(const uint8_t* data, size_t size, model& m) {
+		ufbx_load_opts opts = fbx::load_options();
+		ufbx_error error = {};
+		ufbx_scene* scene = ufbx_load_memory(data, size, &opts, &error);
+		if (!scene) {
+			return false;
+		}
+		fbx::builder b(scene, m);
+		bool ok = b.build();
+		ufbx_free_scene(scene);
+		return ok;
 	}
-} // namespace fbx
 
-bool read_fbx(const uint8_t* data, size_t size, model& m)
-{
-	ufbx_load_opts opts  = fbx::load_options();
-	ufbx_error     error = {};
-	ufbx_scene*    scene = ufbx_load_memory(data, size, &opts, &error);
-	if (!scene) {
-		return false;
+	bool looks_like_fbx(const uint8_t* data, size_t size) {
+		static const char binary[] = "Kaydara FBX Binary  ";
+		if ((size > 27) && !memcmp(data, binary, sizeof(binary) - 1)) {
+			return true;
+		}
+		// A text file has FBXHeaderExtension near its start, mostly after a comment ("; FBX 7.4.0 project file").
+		static const char header[] = "FBXHeaderExtension";
+		size_t look = std::min<size_t>(size, 1024);
+		const char* start = reinterpret_cast<const char*>(data);
+		return (look > 20) && (std::search(start, start + look, header, header + sizeof(header) - 1) != start + look);
 	}
-	fbx::builder b(scene, m);
-	bool    ok = b.build();
-	ufbx_free_scene(scene);
-	return ok;
-}
-
-bool looks_like_fbx(const uint8_t* data, size_t size)
-{
-	static const char binary[] = "Kaydara FBX Binary  ";
-	if ((size > 27) && !memcmp(data, binary, sizeof(binary) - 1)) {
-		return true;
-	}
-	// A text file has FBXHeaderExtension near its start, mostly after a comment ("; FBX 7.4.0 project file").
-	static const char header[] = "FBXHeaderExtension";
-	size_t            look     = std::min<size_t>(size, 1024);
-	const char*       start    = reinterpret_cast<const char*>(data);
-	return (look > 20) && (std::search(start, start + look, header, header + sizeof(header) - 1) != start + look);
-}
 } // namespace bb::models

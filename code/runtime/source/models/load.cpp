@@ -14,14 +14,14 @@
 // Loading models: LoadMesh, LoadAnimMesh and LoadAnimSeq read a file of any of the model formats (models/b3d.cpp, models/3ds.cpp, ...)
 // into a model, on a loader thread where it can, and models/build.cpp makes it into entities.
 
-#include "models/internal.hpp"
-#include "models/build.hpp"
-#include "core/internal.h"
-#include "core/memory.h"
-#include "core/load_pool.hpp"
-#include "files/path.h"
-#include "core/mapped_file.h"
 #include <mutex>
+#include "core/internal.h"
+#include "core/load_pool.hpp"
+#include "core/mapped_file.h"
+#include "core/memory.h"
+#include "files/path.h"
+#include "models/build.hpp"
+#include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
@@ -31,19 +31,17 @@ namespace bb::models::load {
 
 	// The matrix of LoaderMatrix for .x files, which loader threads read.
 	static std::mutex x_matrix_lock;
-	static matrix3x3  x_matrix;
-	static bool       x_matrix_set = false;
+	static matrix3x3 x_matrix;
+	static bool x_matrix_set = false;
 
 	// The bytes of a file, mapped where it can be (see core/mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
 	// such file.
-	static bool read_file_bytes(const char* path, bb_mapped_file& file)
-	{
+	static bool read_file_bytes(const char* path, bb_mapped_file& file) {
 		return bb_map_file(bb_native_path(path), &file) != 0;
 	}
 
 	// A .glb file starts with "glTF", a .gltf file is JSON: the first thing in it that is no white space (or byte order mark) is a brace.
-	static bool looks_like_gltf(const uint8_t* data, size_t got)
-	{
+	static bool looks_like_gltf(const uint8_t* data, size_t got) {
 		if ((got > 20) && !memcmp(data, "glTF", 4)) {
 			return true;
 		}
@@ -63,31 +61,43 @@ namespace bb::models::load {
 	};
 
 	static const model_format model_formats[] = {
-		{ [](const char*, const uint8_t* data, size_t size) { return (size > 12) && !memcmp(data, "BB3D", 4); },
-		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_b3d(data, size, m); }, true },
-		{ [](const char*, const uint8_t* data, size_t size) { return (size > 6) && (data[0] == 0x4D) && (data[1] == 0x4D); },
-		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_3ds(data, size, m); }, true },
-		{ [](const char*, const uint8_t* data, size_t size) { return (size > 16) && !memcmp(data, "xof ", 4); },
-		  [](const char*, const uint8_t* data, size_t size, model& m) {
-			  matrix3x3 matrix;
-			  bool      turned;
-			  {
-				  std::lock_guard<std::mutex> guard(x_matrix_lock);
-				  turned = x_matrix_set;
-				  matrix = x_matrix;
-			  }
-			  return read_x(data, size, m, turned ? &matrix : nullptr);
-		  },
-		  true },
-		{ [](const char*, const uint8_t* data, size_t size) { return looks_like_gltf(data, size); }, read_gltf, true },
-		{ [](const char*, const uint8_t* data, size_t size) { return looks_like_fbx(data, size); },
-		  [](const char*, const uint8_t* data, size_t size, model& m) { return read_fbx(data, size, m); }, true },
-		{ [](const char* path, const uint8_t*, size_t) { return is_obj(path); }, read_obj, true },
+		{[](const char*, const uint8_t* data, size_t size) {
+			 return (size > 12) && !memcmp(data, "BB3D", 4);
+		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
+			 return read_b3d(data, size, m);
+		 }, true},
+		{[](const char*, const uint8_t* data, size_t size) {
+			 return (size > 6) && (data[0] == 0x4D) && (data[1] == 0x4D);
+		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
+			 return read_3ds(data, size, m);
+		 }, true},
+		{[](const char*, const uint8_t* data, size_t size) {
+			 return (size > 16) && !memcmp(data, "xof ", 4);
+		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
+			 matrix3x3 matrix;
+			 bool turned;
+			 {
+				 std::lock_guard<std::mutex> guard(x_matrix_lock);
+				 turned = x_matrix_set;
+				 matrix = x_matrix;
+			 }
+			 return read_x(data, size, m, turned ? &matrix : nullptr);
+		 }, true},
+		{[](const char*, const uint8_t* data, size_t size) {
+			 return looks_like_gltf(data, size);
+		 }, read_gltf, true},
+		{[](const char*, const uint8_t* data, size_t size) {
+			 return looks_like_fbx(data, size);
+		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
+			 return read_fbx(data, size, m);
+		 }, true},
+		{[](const char* path, const uint8_t*, size_t) {
+			 return is_obj(path);
+		 }, read_obj, true},
 	};
 
 	// The format of the bytes of a model, or null if none of them recognizes the bytes.
-	static const model_format* model_format_of(const char* path, const uint8_t* data, size_t got)
-	{
+	static const model_format* model_format_of(const char* path, const uint8_t* data, size_t got) {
 		for (const model_format& format : model_formats) {
 			if (format.recognize(path, data, got)) {
 				return &format;
@@ -98,33 +108,30 @@ namespace bb::models::load {
 
 	// Whether the bytes start like a model that is parsed on another thread. Anything else (what is no model at all) is handled before
 	// LoadMesh returns.
-	static bool model_recognized(const char* path, const uint8_t* data, size_t got)
-	{
+	static bool model_recognized(const char* path, const uint8_t* data, size_t got) {
 		const model_format* format = model_format_of(path, data, got);
 		return format && format->threaded;
 	}
 
 	// Parses the bytes of a model. Only reads its input and fills m, so it can run on a loader thread.
-	static bool parse_model(const char* path, const uint8_t* data, size_t got, model& m)
-	{
+	static bool parse_model(const char* path, const uint8_t* data, size_t got, model& m) {
 		const model_format* format = model_format_of(path, data, got);
-		bool                ok     = format && format->read(path, data, got, m);
+		bool ok = format && format->read(path, data, got, m);
 
 		// Textures are found next to the model.
 		const char* slash = strrchr(path, '/');
-		const char* back  = strrchr(path, '\\');
+		const char* back = strrchr(path, '\\');
 		if (back && (!slash || (back > slash))) {
 			slash = back;
 		}
 		size_t length_dir = slash ? size_t(slash - path) + 1 : 0;
-		m.directory       = static_cast<char*>(bb_malloc(length_dir + 1));
+		m.directory = static_cast<char*>(bb_malloc(length_dir + 1));
 		memcpy(m.directory, path, length_dir);
 		m.directory[length_dir] = 0;
 		return ok;
 	}
 
-	static bool read_model(const char* path, model& m)
-	{
+	static bool read_model(const char* path, model& m) {
 		bb_mapped_file_scope file;
 		if (!read_file_bytes(path, file.file)) {
 			return false;
@@ -132,42 +139,43 @@ namespace bb::models::load {
 		return parse_model(path, file.data(), file.size(), m);
 	}
 } // namespace bb::models::load
+
 using namespace bb::models::load;
 
 // A model that is parsed on a loader thread: the entity exists, with nothing in it, until the first time something asks for it.
 struct bb::model_load {
 	struct job_t : gfx::load_job {
 		bb_mapped_file file = {};
-		char*          path = nullptr;
-		bool     anim = false;
-		model    m;
+		char* path = nullptr;
+		bool anim = false;
+		model m;
 		prepared_model prepared; // The vertices and indices of the surfaces, made on the loader thread as well.
-		void     run() override
-		{
+
+		void run() override {
 			ok = parse_model(path, file.data, file.size, m);
 			if (ok) {
 				prepare_model(m, anim, true, prepared);
 			}
 		}
-		~job_t() override
-		{
+
+		~job_t() override {
 			bb_unmap_file(&file);
 			bb_free(path);
 			m.release();
 			prepared.release();
 		}
 	};
-	job_t*      job   = nullptr; // Null once the model is built.
-	bool        anim  = false;
-	const char* what  = nullptr;
+
+	job_t* job = nullptr; // Null once the model is built.
+	bool anim = false;
+	const char* what = nullptr;
 	buffer<int> textures; // What the model loaded, for EntityReady.
 };
 
 namespace bb::models::load {
 	static buffer<int> waiting_models; // Handles of entities that are still being parsed.
 
-	static void forget_waiting(int handle)
-	{
+	static void forget_waiting(int handle) {
 		for (uint32_t i = 0; i < waiting_models.size; i++) {
 			if (waiting_models[i] == handle) {
 				waiting_models[i] = waiting_models[waiting_models.size - 1];
@@ -177,8 +185,7 @@ namespace bb::models::load {
 		}
 	}
 
-	static void collect_textures(model_load& l, model& m)
-	{
+	static void collect_textures(model_load& l, model& m) {
 		for (uint32_t i = 0; i < m.textures.size; i++) {
 			if (m.textures[i].handle > 0) {
 				l.textures.push(m.textures[i].handle);
@@ -186,8 +193,7 @@ namespace bb::models::load {
 		}
 	}
 
-	static int load_model(const char* file, int parent, bool anim, const char* what)
-	{
+	static int load_model(const char* file, int parent, bool anim, const char* what) {
 		// A model loaded on a loader thread is read into memory now, so that the program may change or delete the file right after.
 		bb_mapped_file bytes = {};
 		if (!file || !(gfx::async_loading() ? bb_read_whole_file(bb_native_path(file), &bytes) : read_file_bytes(file, bytes))) {
@@ -214,18 +220,18 @@ namespace bb::models::load {
 			m.release();
 			return handle;
 		}
-		int           handle = create_entity(anim ? entity_type::PIVOT : entity_type::MESH, parent);
-		model_load*   l      = new model_load();
+		int handle = create_entity(anim ? entity_type::PIVOT : entity_type::MESH, parent);
+		model_load* l = new model_load();
 		model_load::job_t* job = new model_load::job_t();
 		job->file = bytes; // The loader thread closes it.
 		job->anim = anim;
 		job->path = static_cast<char*>(bb_malloc(strlen(file) + 1));
 		strcpy(job->path, file);
-		l->job  = job;
+		l->job = job;
 		l->anim = anim;
 		l->what = what;
 		entity* placeholder = get_entity(handle);
-		placeholder->loading    = l;
+		placeholder->loading = l;
 		placeholder->unresolved = true;
 		waiting_models.push(handle);
 		gfx::async_submit(job);
@@ -234,12 +240,11 @@ namespace bb::models::load {
 } // namespace bb::models::load
 
 // Waits for the parsing of a model and builds it into the entity that stands in for it.
-void bb::resolve_model(int handle, entity& e)
-{
-	model_load* l   = e.loading;
-	auto*       job = l->job;
-	e.unresolved    = false;
-	l->job          = nullptr; // Building asks for the entity again, which must not come back here.
+void bb::resolve_model(int handle, entity& e) {
+	model_load* l = e.loading;
+	auto* job = l->job;
+	e.unresolved = false;
+	l->job = nullptr; // Building asks for the entity again, which must not come back here.
 	forget_waiting(handle);
 	gfx::async_wait(job);
 	if (!job->ok) {
@@ -256,11 +261,10 @@ void bb::resolve_model(int handle, entity& e)
 }
 
 // Builds one model whose parsing is done. False if there was none.
-bool bb::models_pump_one()
-{
+bool bb::models_pump_one() {
 	for (uint32_t i = 0; i < waiting_models.size; i++) {
-		int     handle = waiting_models[i];
-		entity* e      = get_entity_raw(handle);
+		int handle = waiting_models[i];
+		entity* e = get_entity_raw(handle);
 		if (e && e->loading && e->loading->job && gfx::async_finished(e->loading->job)) {
 			resolve_model(handle, *e);
 			return true;
@@ -269,8 +273,7 @@ bool bb::models_pump_one()
 	return false;
 }
 
-void bb::destroy_model_load(model_load* l, int handle)
-{
+void bb::destroy_model_load(model_load* l, int handle) {
 	if (l->job) {
 		forget_waiting(handle);
 		gfx::async_discard(l->job);
@@ -280,131 +283,125 @@ void bb::destroy_model_load(model_load* l, int handle)
 }
 
 extern "C" {
-int32_t bb_load_anim_mesh(const char* file, int32_t parent)
-{
-	return load_model(file, parent, true, "LoadAnimMesh: the file is not a model that can be read.");
-}
-
-int32_t bb_load_mesh(const char* file, int32_t parent)
-{
-	return load_model(file, parent, false, "LoadMesh: the file is not a model that can be read.");
-}
-
-// EntityReady(entity): 1 once a model from LoadMesh or LoadAnimMesh is built and its textures are loaded, without waiting for it.
-// Every other entity is ready all the time.
-int32_t bb_entity_ready(int32_t handle)
-{
-	entity* e = get_entity_raw(handle);
-	if (!e) {
-		return 0;
+	int32_t bb_load_anim_mesh(const char* file, int32_t parent) {
+		return load_model(file, parent, true, "LoadAnimMesh: the file is not a model that can be read.");
 	}
-	if (!e->loading) {
+
+	int32_t bb_load_mesh(const char* file, int32_t parent) {
+		return load_model(file, parent, false, "LoadMesh: the file is not a model that can be read.");
+	}
+
+	// EntityReady(entity): 1 once a model from LoadMesh or LoadAnimMesh is built and its textures are loaded, without waiting for it.
+	// Every other entity is ready all the time.
+	int32_t bb_entity_ready(int32_t handle) {
+		entity* e = get_entity_raw(handle);
+		if (!e) {
+			return 0;
+		}
+		if (!e->loading) {
+			return 1;
+		}
+		if (e->loading->job) {
+			if (!gfx::async_finished(e->loading->job)) {
+				return 0;
+			}
+			resolve_model(handle, *e);
+		}
+		buffer<int>& list = e->loading->textures;
+		for (uint32_t i = 0; i < list.size; i++) {
+			if (bb_texture_loading(list[i])) {
+				return 0;
+			}
+		}
 		return 1;
 	}
-	if (e->loading->job) {
-		if (!gfx::async_finished(e->loading->job)) {
-			return 0;
-		}
-		resolve_model(handle, *e);
-	}
-	buffer<int>& list = e->loading->textures;
-	for (uint32_t i = 0; i < list.size; i++) {
-		if (bb_texture_loading(list[i])) {
-			return 0;
-		}
-	}
-	return 1;
-}
 
-// LoadAnimSeq entity, file: the animation of a model in a file becomes a new sequence of the entity, for the parts that
-// have the same names, with the weights of their blend shapes by the names of the shapes. Gives the number of the new sequence, or -1 if the entity has no animation.
-int32_t bb_load_anim_seq(int32_t handle, const char* file)
-{
-	if (!get_entity(handle)) {
-		fail("LoadAnimSeq: the entity does not exist.");
-	}
-	animation* a = animation_of(handle);
-	if (!a) {
-		return -1;
-	}
-	model m;
-	if (!file || !read_model(file, m)) {
+	// LoadAnimSeq entity, file: the animation of a model in a file becomes a new sequence of the entity, for the parts that
+	// have the same names, with the weights of their blend shapes by the names of the shapes. Gives the number of the new sequence, or -1 if the entity has no animation.
+	int32_t bb_load_anim_seq(int32_t handle, const char* file) {
+		if (!get_entity(handle)) {
+			fail("LoadAnimSeq: the entity does not exist.");
+		}
+		animation* a = animation_of(handle);
+		if (!a) {
+			return -1;
+		}
+		model m;
+		if (!file || !read_model(file, m)) {
+			m.release();
+			return int32_t(a->sequences.size) - 1;
+		}
+		float length = m.frames > 0 ? m.frames : 1;
+		float offset = a->frames;
+		for (uint32_t i = 0; i < a->nodes.size; i++) {
+			anim_node& n = *a->nodes[i];
+			entity* e = get_entity(n.handle);
+			const char* own = e ? e->name : nullptr;
+			if (!own) {
+				continue;
+			}
+			size_t own_length = bb_slen(own); // The program can have named it, also with a NUL in the name.
+			for (uint32_t k = 0; k < m.nodes.size; k++) {
+				node_info& source = *m.nodes[k];
+				if (!source.name || strlen(source.name) != own_length || memcmp(source.name, own, own_length) != 0) {
+					continue;
+				}
+				own_keys(n);
+				for (uint32_t j = 0; j < source.pos_keys.size; j++) {
+					key3 key = source.pos_keys[j];
+					key.frame += offset;
+					n.pos_keys.push(key);
+				}
+				for (uint32_t j = 0; j < source.scale_keys.size; j++) {
+					key3 key = source.scale_keys[j];
+					key.frame += offset;
+					n.scale_keys.push(key);
+				}
+				for (uint32_t j = 0; j < source.rot_keys.size; j++) {
+					key4 key = source.rot_keys[j];
+					key.frame += offset;
+					n.rot_keys.push(key);
+				}
+				// The weights of the blend shapes, by the names of the shapes. Like the other keys, a key at the frame where the new
+				// sequence starts goes after the key of the sequence before at that frame, so that neither replaces the other.
+				for (size_t t = 0; t < source.weight_keys.size() && t < source.morph_names.size(); t++) {
+					if (source.weight_keys[t].empty()) {
+						continue;
+					}
+					weight_track& into = weight_track_of(n.weights, source.morph_names[t].c_str());
+					for (key1 const & key : source.weight_keys[t]) {
+						append_weight_key(into, key.frame + offset, key.v);
+					}
+				}
+				break;
+			}
+		}
+		a->sequences.push({offset, offset + length});
+		a->frames += length;
 		m.release();
 		return int32_t(a->sequences.size) - 1;
 	}
-	float length = m.frames > 0 ? m.frames : 1;
-	float offset = a->frames;
-	for (uint32_t i = 0; i < a->nodes.size; i++) {
-		anim_node& n    = *a->nodes[i];
-		entity*    e    = get_entity(n.handle);
-		const char* own = e ? e->name : nullptr;
-		if (!own) {
-			continue;
-		}
-		size_t own_length = bb_slen(own); // The program can have named it, also with a NUL in the name.
-		for (uint32_t k = 0; k < m.nodes.size; k++) {
-			node_info& source = *m.nodes[k];
-			if (!source.name || strlen(source.name) != own_length || memcmp(source.name, own, own_length) != 0) {
-				continue;
-			}
-			own_keys(n);
-			for (uint32_t j = 0; j < source.pos_keys.size; j++) {
-				key3 key = source.pos_keys[j];
-				key.frame += offset;
-				n.pos_keys.push(key);
-			}
-			for (uint32_t j = 0; j < source.scale_keys.size; j++) {
-				key3 key = source.scale_keys[j];
-				key.frame += offset;
-				n.scale_keys.push(key);
-			}
-			for (uint32_t j = 0; j < source.rot_keys.size; j++) {
-				key4 key = source.rot_keys[j];
-				key.frame += offset;
-				n.rot_keys.push(key);
-			}
-			// The weights of the blend shapes, by the names of the shapes. Like the other keys, a key at the frame where the new
-			// sequence starts goes after the key of the sequence before at that frame, so that neither replaces the other.
-			for (size_t t = 0; t < source.weight_keys.size() && t < source.morph_names.size(); t++) {
-				if (source.weight_keys[t].empty()) {
-					continue;
-				}
-				weight_track& into = weight_track_of(n.weights, source.morph_names[t].c_str());
-				for (key1 const& key : source.weight_keys[t]) {
-					append_weight_key(into, key.frame + offset, key.v);
-				}
-			}
-			break;
-		}
-	}
-	a->sequences.push({ offset, offset + length });
-	a->frames += length;
-	m.release();
-	return int32_t(a->sequences.size) - 1;
-}
 
-// LoaderMatrix extension, the nine numbers of a matrix: how models of that file type are turned when they are loaded.
-// Only the one for .x files is used. 3D Studio models always have y and z swapped, and .b3d files are never turned, as in the original.
-void bb_loader_matrix(const char* extension, float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz)
-{
-	if (!extension) {
-		return;
+	// LoaderMatrix extension, the nine numbers of a matrix: how models of that file type are turned when they are loaded.
+	// Only the one for .x files is used. 3D Studio models always have y and z swapped, and .b3d files are never turned, as in the original.
+	void bb_loader_matrix(const char* extension, float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz) {
+		if (!extension) {
+			return;
+		}
+		if (extension[0] == '.') {
+			extension++;
+		}
+		if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
+			const matrix3x3 matrix = {xx, xy, xz, yx, yy, yz, zx, zy, zz};
+			std::lock_guard<std::mutex> guard(x_matrix_lock);
+			x_matrix = matrix;
+			x_matrix_set = true;
+		}
 	}
-	if (extension[0] == '.') {
-		extension++;
-	}
-	if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
-		const matrix3x3             matrix = { xx, xy, xz, yx, yy, yz, zx, zy, zz };
+
+	// Graphics and EndGraphics forget what LoaderMatrix set, as the original did.
+	void bb_reset_loader_matrix(void) {
 		std::lock_guard<std::mutex> guard(x_matrix_lock);
-		x_matrix     = matrix;
-		x_matrix_set = true;
+		x_matrix_set = false;
 	}
-}
-
-// Graphics and EndGraphics forget what LoaderMatrix set, as the original did.
-void bb_reset_loader_matrix(void)
-{
-	std::lock_guard<std::mutex> guard(x_matrix_lock);
-	x_matrix_set = false;
-}
 }

@@ -14,21 +14,21 @@
 // What models/b3d.cpp, models/3ds.cpp, models/x.cpp and models/gltf.cpp share: a model that was read from a file, as a tree of nodes with meshes, brushes and keys.
 // The loaders of each file type fill it, models/load.cpp picks the loader, and models/build.cpp builds the entities of it.
 #pragma once
+#include "core/memory.h"
 #include "math/vector.hpp"
 #include "scene/animation_internal.hpp"
-#include "core/memory.h"
 
 namespace bb::models {
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
+
 	struct reader {
 		const uint8_t* data;
-		size_t         size;
-		size_t         pos;
-		bool           failed;
+		size_t size;
+		size_t pos;
+		bool failed;
 
-		bool have(size_t count)
-		{
+		bool have(size_t count) {
 			if (pos + count > size) {
 				failed = true;
 				return false;
@@ -36,8 +36,7 @@ namespace bb::models {
 			return true;
 		}
 
-		int32_t read_int()
-		{
+		int32_t read_int() {
 			int32_t v = 0;
 			if (have(4)) {
 				memcpy(&v, data + pos, 4);
@@ -46,8 +45,7 @@ namespace bb::models {
 			return v;
 		}
 
-		float read_float()
-		{
+		float read_float() {
 			float v = 0;
 			if (have(4)) {
 				memcpy(&v, data + pos, 4);
@@ -57,8 +55,7 @@ namespace bb::models {
 		}
 
 		// A string that ends with a zero byte.
-		char* read_string()
-		{
+		char* read_string() {
 			size_t start = pos;
 			while ((pos < size) && data[pos]) {
 				pos++;
@@ -68,7 +65,7 @@ namespace bb::models {
 				return nullptr;
 			}
 			size_t length = pos - start;
-			char*  out    = static_cast<char*>(bb_malloc(length + 1));
+			char* out = static_cast<char*>(bb_malloc(length + 1));
 			memcpy(out, data + start, length);
 			out[length] = 0;
 			pos++;
@@ -77,84 +74,83 @@ namespace bb::models {
 	};
 
 	struct tex_info {
-		char* name  = nullptr;
-		int   flags = 0;
-		int   handle = -1; // Loaded when it is first needed, 0 if that failed.
-		int   blend = 0;   // TextureBlend to give it once loaded, 0 to leave the default.
+		char* name = nullptr;
+		int flags = 0;
+		int handle = -1; // Loaded when it is first needed, 0 if that failed.
+		int blend = 0; // TextureBlend to give it once loaded, 0 to leave the default.
 	};
 
 	struct brush_info {
-		vector4 color     = { 1, 1, 1, 1 };
+		vector4 color = {1, 1, 1, 1};
 		float shininess = 0;
-		int   blend = 1, fx = 0;
-		int   texture = -1;
-		int   normal  = -1; // A normal map (TextureBlend 6) that goes on the first layer, with the texture above on the second.
+		int blend = 1, fx = 0;
+		int texture = -1;
+		int normal = -1; // A normal map (TextureBlend 6) that goes on the first layer, with the texture above on the second.
 	};
 
 	struct vertex_info {
-		vector3 pos    = { 0, 0, 0 };
-		vector3 normal = { 0, 0, 0 };
-		vector4 color  = { 1, 1, 1, 1 };
-		vector2 uv     = { 0, 0 };
-		vector2 uv2    = { 0, 0 }; // The second set, the first if there is none.
+		vector3 pos = {0, 0, 0};
+		vector3 normal = {0, 0, 0};
+		vector4 color = {1, 1, 1, 1};
+		vector2 uv = {0, 0};
+		vector2 uv2 = {0, 0}; // The second set, the first if there is none.
 	};
 
 	struct triangle_group {
-		int              brush = -1;
+		int brush = -1;
 		buffer<uint32_t> indices;
-		bool             lines = false; // The indices are pairs of a line each (glTF LINES), for a surface of lines (AddLine).
+		bool lines = false; // The indices are pairs of a line each (glTF LINES), for a surface of lines (AddLine).
 	};
 
 	struct node_info {
-		char*  name = nullptr;
-		int    parent = -1;
-		vector3 pos   = { 0, 0, 0 };
-		vector3 scale = { 1, 1, 1 };
-		quaternion              rot      = quaternion::identity();
-		bool   has_mesh = false, has_normals = true, is_bone = false;
-		bool   hidden = false;
-		bool   has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
-		matrix4x4               inverse_bind     = {};
-		int    light = 0;                   // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
-		vector3                 light_color      = { 1, 1, 1 };
-		float  light_range    = 1000;
-		vector2                 light_cone       = { 0, 90 };
-		int    camera = 0;                  // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
-		float  cam_zoom = 1, cam_near = 1, cam_far = 1000;
-		int    mesh_brush = -1;
-		buffer<vertex_info>    vertices;
+		char* name = nullptr;
+		int parent = -1;
+		vector3 pos = {0, 0, 0};
+		vector3 scale = {1, 1, 1};
+		quaternion rot = quaternion::identity();
+		bool has_mesh = false, has_normals = true, is_bone = false;
+		bool hidden = false;
+		bool has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
+		matrix4x4 inverse_bind = {};
+		int light = 0; // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
+		vector3 light_color = {1, 1, 1};
+		float light_range = 1000;
+		vector2 light_cone = {0, 90};
+		int camera = 0; // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
+		float cam_zoom = 1, cam_near = 1, cam_far = 1000;
+		int mesh_brush = -1;
+		buffer<vertex_info> vertices;
 		buffer<triangle_group*> groups;
-		buffer<int>            bone_vertex; // What a bone pulls on, and how hard.
-		buffer<float>          bone_weight;
-		buffer<key3>           pos_keys, scale_keys;
-		buffer<key4>           rot_keys;
+		buffer<int> bone_vertex; // What a bone pulls on, and how hard.
+		buffer<float> bone_weight;
+		buffer<key3> pos_keys, scale_keys;
+		buffer<key4> rot_keys;
 		// Skinning that is stated for each vertex, as glTF does it (and not by the bones with the vertices they pull on): up to eight joints for
 		// each vertex of the node, and the nodes that the joints are. Empty for what is not skinned this way.
-		buffer<int>            skin_nodes;  // Joint number to node index, -1 for a joint that is not part of the model.
-		buffer<int>            skin_joint;  // 8 for each vertex
-		buffer<float>          skin_weight; // 8 for each vertex
+		buffer<int> skin_nodes; // Joint number to node index, -1 for a joint that is not part of the model.
+		buffer<int> skin_joint; // 8 for each vertex
+		buffer<float> skin_weight; // 8 for each vertex
 		// Blend shapes (morph targets of glTF): for each shape its name, its weight when nothing animates it, and how far it moves the
 		// position and the normal of each vertex of the node (zero for those it does not move; normal empty if it moves no normal).
 		// weight_keys: how the weights change over time, a track for each shape (empty for none).
-		std::vector<std::string>          morph_names;
-		std::vector<float>                morph_weights;
+		std::vector<std::string> morph_names;
+		std::vector<float> morph_weights;
 		std::vector<std::vector<vector3>> morph_position, morph_normal;
-		std::vector<std::vector<key1>>    weight_keys;
+		std::vector<std::vector<key1>> weight_keys;
 	};
 
 	struct model {
-		buffer<tex_info>   textures;
+		buffer<tex_info> textures;
 		buffer<brush_info> brushes;
 		buffer<node_info*> nodes; // Parents before children.
-		float              frames = 0, fps = 60;
-		buffer<seq_range>  sequences; // The animations of the file after the first one, which are in the frames of this one (a glTF file can have more than one).
-		bool               animated = false; // Has an animation of its own even without keys, as a .x model has in the original: its length is 0.
-		char*              directory = nullptr;
+		float frames = 0, fps = 60;
+		buffer<seq_range> sequences; // The animations of the file after the first one, which are in the frames of this one (a glTF file can have more than one).
+		bool animated = false; // Has an animation of its own even without keys, as a .x model has in the original: its length is 0.
+		char* directory = nullptr;
 
 		~model() {}
 
-		void release()
-		{
+		void release() {
 			for (uint32_t i = 0; i < textures.size; i++) {
 				bb_free(textures[i].name);
 			}
@@ -184,12 +180,13 @@ namespace bb::models {
 			bb_free(directory);
 		}
 	};
+
 	/** Reads the Blitz3D model (.b3d) in the data into the model. False if it is not one. */
 	bool read_b3d(const uint8_t* data, size_t size, model& m);
 	/** Reads the 3D Studio model in the data into the model. False if it is not one. */
 	bool read_3ds(const uint8_t* data, size_t size, model& m);
 	/** Reads the DirectX model (text, binary or compressed) in the data into the model, with the matrix of LoaderMatrix (nine floats, or null). False if it is not one. */
-	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix);
+	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const * matrix);
 	/** Reads the glTF 2.0 model (.gltf as JSON or .glb as binary) in the data into the model. The path is the file that it came from, which names the buffers and pictures next to it. False if it is not one. */
 	bool read_gltf(const char* path, const uint8_t* data, size_t size, model& m);
 	/** Reads the Autodesk FBX model (binary or text) in the data into the model. False if it is not one. */
