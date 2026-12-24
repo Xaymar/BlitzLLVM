@@ -76,6 +76,20 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           packages: ninja-build nasm pkg-config libavif-dev libjxl-dev libtiff-dev libwebp-dev libopusfile-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl1 libglx-mesa0 libegl-mesa0 libgl1-mesa-dri mesa-vulkan-drivers xvfb xdotool x11-utils
+      - name: Install LLVM (Linux)
+        # The latest release of LLVM, from the packages of the LLVM project through their script (apt.llvm.org), instead of the older one
+        # of Ubuntu: blitzcc compiles the programs of the tests with the 'clang' on the PATH, and the test source-format needs clang-format
+        # 23 or newer. Its bin folder comes first on the PATH of the later steps (clang, clang-format, ld.lld, llvm-ar).
+        if: env.RUN == 'true' && inputs.platform == 'Linux'
+        run: |
+          wget -qO "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
+          version="$(sed -n 's/^CURRENT_LLVM_STABLE=\([0-9]*\).*/\1/p' "$RUNNER_TEMP/llvm.sh")"
+          [ -n "$version" ] || { echo "::error::llvm.sh names no CURRENT_LLVM_STABLE"; exit 1; }
+          sudo bash "$RUNNER_TEMP/llvm.sh" "$version"
+          sudo apt-get install -y --no-install-recommends "clang-format-$version"
+          echo "/usr/lib/llvm-$version/bin" >> "$GITHUB_PATH"
+          "/usr/lib/llvm-$version/bin/clang" --version
+          [ "$version" -ge 23 ] || echo "::warning::LLVM $version: the test source-format needs clang-format 23 or newer and skips itself"
       - name: Install the Vulkan loader (Windows)
         # The Vulkan loader (vulkan-1.dll). The software driver comes from the next step.
         if: env.RUN == 'true' && inputs.platform == 'Windows'
