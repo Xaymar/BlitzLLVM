@@ -21,16 +21,18 @@ const exeName = (name) => (process.platform === 'win32' ? name + '.exe' : name);
 const settings = () => vscode.workspace.getConfiguration('blitz');
 
 /**
- * A program of the installation as { command, args }: the setting for the program, then bin/ of the installation folder, then the extension's own bin,
- * then PATH.
+ * A program of the installation as { command, args }: the setting for the program, then bin/ of the installation folder (in an unpacked Windows zip
+ * bin/<architecture>/), then the extension's own bin, then PATH.
  */
 function findProgram(setting, name) {
   const configured = settings().get(setting, '');
   if (configured) return { command: configured, args: [] };
   const installed = settings().get('installPath', '');
   if (installed) {
-    const candidate = path.join(installed, 'bin', exeName(name));
-    if (fs.existsSync(candidate)) return { command: candidate, args: [] };
+    for (const folder of ['bin', path.join('bin', help.ARCHITECTURE)]) {
+      const candidate = path.join(installed, folder, exeName(name));
+      if (fs.existsSync(candidate)) return { command: candidate, args: [] };
+    }
   }
   const bundled = path.join(__dirname, '..', 'bin', exeName(name));
   if (fs.existsSync(bundled)) return { command: bundled, args: [] };
