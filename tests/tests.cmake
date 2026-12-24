@@ -316,6 +316,11 @@ if(Python3_FOUND)
 	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/../..")
 	# No source outside third_party has an unnamed namespace (docs/Source-Cleanup.md); the pre-commit hook checks the staged files too.
 	add_test(NAME unnamed-namespaces COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_unnamed_namespaces.py" "${PROJECT_SOURCE_DIR}/../..")
+	# Every source outside third_party is formatted as .clang-format says (docs/Source-Cleanup.md, rule 15); the pre-commit hook checks the
+	# staged files too. It needs clang-format 23 or newer on the PATH when the test runs, and is skipped without one: CI has llvm-mingw's
+	# on Windows and installs apt.llvm.org's on Linux.
+	add_test(NAME source-format COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_format.py" "${PROJECT_SOURCE_DIR}/../..")
+	set_tests_properties(source-format PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 # ProfileFPS only reports in programs that were compiled with --profile (or -d, which implies it); without them the commands do nothing.
